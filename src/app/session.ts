@@ -10,7 +10,7 @@ import { validateKillTable } from '../data/types/kills.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
-import { BodyModelLibrary, validateBodyModelTable } from '../actors/bodyModelLibrary.ts';
+import { BodyModelLibrary, residentModelIds, streamedModelIds, validateBodyModelTable } from '../actors/bodyModelLibrary.ts';
 import objectivesJson from '../data/objectives.json';
 import { objectivesValidator } from '../data/types/objectives.ts';
 import { createDebugTools, type DebugTools } from '../core/debug.ts';
@@ -29,6 +29,9 @@ import type { SoundName } from '../audio/sounds.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
 import { WarmBodies } from '../actors/warmBodies.ts';
+import { BodyModelRange } from './bodyModelRange.ts';
+import { warmSteps } from './bodyModelStreamer.ts';
+import { BodyStreaming } from './bodyStreaming.ts';
 import { ProgramWatch, programWarning } from '../render/programWatch.ts';
 import { createMaterialsAsync, disposeMaterials, textureSizeFor, type Materials } from '../render/materials.ts';
 import { collectTextures } from '../render/textures.ts';
@@ -237,6 +240,53 @@ function clearSessionUi(uiRoot: HTMLElement): void {
  * Create, asynchronously load, GPU pre-warm, and start a full 3D `PlaySession`.
  * If any step fails, partially allocated resources are disposed before rethrowing.
  */
+/**
+ * The debug jumps (`?jump=<key>`): where each lands (a checkpoint id, or `anchor:<id>`) and the story flags it sets on top
+ * of the ones before it.
+ */
+const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolean | number | string>]> = [
+    ['r05', 'cp_first_contact', {}],
+    ['r06_entry', 'anchor:r06_entry_start', { contact_done: true }],
+    ['r06', 'cp_cover_me', { contact_done: true }],
+    ['r07', 'cp_security', { cover_done: true }],
+    ['r09', 'cp_flooded', { armory_open: true, glass_near: true, sec_done: true, medlab_open: true, 'weapon:shotgun': true }],
+    // Just before the valve and the flood cutscene (overhaul-flooded-tunnel): an anchor, not a checkpoint.
+    ['r10_flood', 'anchor:r10_valve_stand', { tunnel_started: true }],
+    // Right after the valve slam, facing the R09/R11 doors just outside trig_r10_ambush.
+    ['r10_ambush', 'anchor:r10_run_stop', { valve_done: true }],
+    ['r11', 'cp_climax', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, 'weapon:shotgun': true }],
+    ['r15a', 'anchor:r15a_platform', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, 'weapon:shotgun': true }],
+    ['transit_ride', 'anchor:r15a_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, 'weapon:shotgun': true }],
+    ['r16', 'anchor:r16_train_exit', { tunnel_started: true, valve_done: true }],
+    ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
+    ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
+    ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
+];
+
+/**
+ * The room a session starts in (body-model-streaming "A session loads only what is near its start", openspec
+ * stream-cast-body-models D8): a loaded save's position, a debug jump's landing, or the level's player start.
+ */
+function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | null): string | null {
+  const at = new THREE.Vector3();
+  const roomOf = (x: number, y: number, z: number): string | null => level.roomAt(at.set(x, y + 0.5, z))?.data.id ?? null;
+  if (intent.kind === 'load') {
+    const [x, y, z] = intent.save.player.position;
+    return roomOf(x, y, z) ?? level.source.playerStart.room;
+  }
+  if (jump) {
+    const ref = jump === 'drop' ? 'anchor:kitchen_stand' : jump === 'hydro' ? (level.anchor('cp_round_hydro') ? 'anchor:cp_round_hydro' : 'anchor:hydro_entry') : DEBUG_JUMPS.find(([k]) => k === jump)?.[1];
+    if (ref?.startsWith('anchor:')) {
+      const anchor = level.anchor(ref.slice(7));
+      if (anchor) return roomOf(anchor.pos.x, anchor.pos.y, anchor.pos.z);
+    } else if (ref) {
+      const cp = level.source.checkpoints?.find((c) => c.id === ref);
+      if (cp) return cp.room ?? roomOf(cp.pos[0], cp.pos[1], cp.pos[2]);
+    }
+  }
+  return level.source.playerStart.room;
+}
+
 export async function createPlaySession(shell: SessionShellDeps, intent: SessionIntent, preload: TitlePreload | null = null): Promise<PlaySession> {
   const { settings, saves, keymap, difficulties, itemTable, uiText, scores, audio, menuAudio, audioBytes, menuMusic, shellEvents, memProbe, launch, loading } = shell;
   const canvas = el<HTMLCanvasElement>('#game');
@@ -300,6 +350,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let juggernaut: Juggernaut | null = null;
   /** Sample bodies whose materials keep their shader programs alive for the session. */
   let warmBodies: WarmBodies | null = null;
+  /** Streamed body models (body-model-streaming); null with `?bodyStream=off`, where every model is resident. */
+  let bodyStreaming: BodyStreaming | null = null;
   let gore: GoreSystem | null = null;
   let waterSystem: WaterSystem | null = null;
   let sparks: Sparks | null = null;
@@ -446,6 +498,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     juggernaut = null;
     warmBodies?.dispose();
     warmBodies = null;
+    bodyStreaming?.dispose();
+    bodyStreaming = null;
     bodyModels?.dispose();
     bodyModels = null;
     clearSharedMocapLibrary();
@@ -543,9 +597,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const inventory = bundle?.inventory ?? new Inventory(itemTable, events);
 
     // Start independent cast, physics, and station GLB loads concurrently with textures+audio so cold loads avoid a waterfall.
+    // The resident body models load here; the streamed ones near the start room once the level says where that is (D8).
     const bodyModelsReady = adopt(ITEMS.bodyModels, async () => {
       const lib = new BodyModelLibrary(validate(validateBodyModelTable, bodyModelsJson, 'data/bodyModelFiles.ts'));
-      await lib.load(import.meta.env.BASE_URL);
+      lib.baseUrl = import.meta.env.BASE_URL;
+      await lib.loadSet(residentModelIds(lib.table));
       return lib;
     }).then((lib) => {
       if (disposed) lib.dispose(); // the load failed elsewhere while this was in flight
@@ -711,6 +767,77 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const [, [bodyLibrary, , weaponModels], physicsFactory] = await Promise.all([navPromise, castAssetsPromise, physicsPromise, juggernautPromise]);
     bodyModels = bodyLibrary;
     level?.setBodyModels(bodyModels);
+    const sequenceDefs = loadSequences();
+    // Streamed body models (body-model-streaming, openspec stream-cast-body-models): the loading screen loads those in
+    // range of the start room, and a streamer takes over after the fade. `?bodyStream=off` makes every model resident.
+    const bodyStream = new URLSearchParams(location.search).get('bodyStream') !== 'off';
+    if (level && bodyStream) {
+      const lib = bodyLibrary;
+      const lvl = level;
+      const streamed = streamedModelIds(lib.table);
+      const streamedSet = new Set(streamed);
+      const range = new BodyModelRange(lvl.source, sequenceDefs, (m) => streamedSet.has(m));
+      const roomPoint = new THREE.Vector3();
+      const surfaceTextures = (id: string): THREE.Texture[] => {
+        const out = new Set<THREE.Texture>();
+        for (const surf of Object.values(lib.get(id)?.surfaces ?? {})) {
+          if (surf.map) out.add(surf.map);
+          if (surf.normalMap) out.add(surf.normalMap);
+        }
+        return [...out];
+      };
+      const streaming = new BodyStreaming({
+        library: lib,
+        range,
+        streamed,
+        doors: lvl.source.doors,
+        playerRoom: () => lvl.currentRoomId(),
+        roomOf: (p) => lvl.roomAt(roomPoint.set(p.x, p.y + 0.5, p.z))?.data.id ?? null,
+        runningScenes: () => sequences?.running().map((r) => r.id) ?? [],
+        npcs: {
+          bodyPlaces: () => npcs?.bodyPlaces() ?? [],
+          modelPinned: (m) => npcs?.modelPinned(m) ?? false,
+          dropBodies: (m) => npcs?.dropBodies(m),
+          buildWaiting: (m) => npcs?.buildWaiting(m) ?? false,
+        },
+        // D5: upload a few textures a frame, compile a sample under the scene's lights out of view, keep its materials.
+        warm: (id) =>
+          warmSteps(id, {
+            renderer: renderer!,
+            textures: surfaceTextures,
+            sample: (m) => {
+              warmBodies?.addModel(m);
+              warmBodies?.group.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
+              warmBodies?.group.updateMatrixWorld(true);
+              return warmBodies?.group ?? new THREE.Group();
+            },
+            compile: (root) => {
+              const linked = compileForPlay(renderer!, root, camera, scene);
+              // Built before any body using them is visible: not the first-use compiles the report is for.
+              programWatch?.accept(renderer!.info.programs ?? []);
+              return linked;
+            },
+            releaseSample: () => warmBodies?.release(),
+            buildOne: () => false,
+            // One 1024 px texture (and its mipmaps) a frame.
+            texturesPerStep: 1,
+          }),
+      });
+      bodyStreaming = streaming;
+      const jump = launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null;
+      const startRoom = sessionStartRoom(lvl, intent, jump);
+      const start = streaming.startSet(startRoom);
+      if (launch.debug.seq) for (const m of range.scenes.get(launch.debug.seq) ?? []) start.add(m);
+      await lib.loadSet(start);
+      // Warmed with the rest by the loading screen below.
+      streaming.streamer.adoptWarmed(start);
+      lvl.setDoorHold(streaming.holds);
+      events.on('room:entered', () => streaming.roomChanged());
+      console.info(`[body-models] start room ${startRoom ?? 'unknown'}: ${start.size} of ${streamed.length} streamed models loaded${start.size ? ` (${[...start].join(', ')})` : ''}`);
+      if (launch.debug.enabled) (globalThis as { __bodyStreaming?: unknown }).__bodyStreaming = streaming;
+    } else {
+      await bodyLibrary.loadSet(Object.keys(bodyLibrary.table));
+    }
     stages.begin('simulation');
     loading.setProgress(0.7, 'Initializing simulation…');
     await yieldFrame();
@@ -1086,6 +1213,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       interact: (item) => interactions.add(item),
       emit: (name, payload) => events.emit(name as never, payload as never),
       sequenceRunning: () => (sequences?.running().length ?? 0) > 0,
+      ...(bodyStreaming ? { bodyReady: bodyStreaming.bodyReady } : {}),
       walk: (id) => level?.walk(id) ?? null,
       setPropTransform: (id, pos, yaw) => level?.setPropTransform(id, pos, yaw) ?? false,
       setPropVisible: (id, visible) => level?.setPropVisible(id, visible) ?? false,
@@ -2054,24 +2182,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       }
       if (jump && jump !== 'drop' && jump !== 'hydro' && level) {
         const base: Record<string, boolean | number> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
-        const steps: Array<[string, string, Record<string, boolean | number | string>]> = [
-          ['r05', 'cp_first_contact', {}],
-          ['r06_entry', 'anchor:r06_entry_start', { contact_done: true }],
-          ['r06', 'cp_cover_me', { contact_done: true }],
-          ['r07', 'cp_security', { cover_done: true }],
-          ['r09', 'cp_flooded', { armory_open: true, glass_near: true, sec_done: true, medlab_open: true, 'weapon:shotgun': true }],
-          // Just before the valve and the flood cutscene (overhaul-flooded-tunnel): an anchor, not a checkpoint.
-          ['r10_flood', 'anchor:r10_valve_stand', { tunnel_started: true }],
-          // Right after the valve slam, facing the R09/R11 doors just outside trig_r10_ambush.
-          ['r10_ambush', 'anchor:r10_run_stop', { valve_done: true }],
-          ['r11', 'cp_climax', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, 'weapon:shotgun': true }],
-          ['r15a', 'anchor:r15a_platform', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, 'weapon:shotgun': true }],
-          ['transit_ride', 'anchor:r15a_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, 'weapon:shotgun': true }],
-          ['r16', 'anchor:r16_train_exit', { tunnel_started: true, valve_done: true }],
-          ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
-          ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
-          ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
-        ];
+        const steps = DEBUG_JUMPS;
         const off = events.on('game:mode', ({ mode }) => {
           if (mode !== 'playing') return;
           off();
@@ -2242,6 +2353,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           input!.endStep();
           return;
         }
+        bodyStreaming?.tick(dt);
         if (game.mode === 'playing') {
           sceneTimers.update(dt);
           speech!.update(dt);
@@ -2436,7 +2548,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         loop!.clock.scale = scale;
       },
     });
-    sequences = new SequenceManager(gameHost, loadSequences());
+    sequences = new SequenceManager(gameHost, sequenceDefs);
     sequences.registerHook('jayArmed', ({ flags: f }) => {
       f['jay_armed'] = viewmodel!.owns('pistol') || viewmodel!.owns('shotgun');
     });
@@ -2530,6 +2642,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     warmShadowPass(renderer, scene, camera, flashlight.light);
     warmGore.removeFromParent();
     warmBodies.release();
+    // From here each step of a streamed model's prepare waits for a frame of its own (D3).
+    if (bodyStreaming) {
+      bodyModels.yieldTo = bodyStreaming.streamer.gate;
+      // A step at most about this long, so a step and the frame's own work fit one 60 Hz frame: Heins' prepare is some
+      // 100 steps rather than one 0.7 s frame (task 2.4).
+      bodyModels.sliceMs = 4;
+    }
     for (const o of hiddenToRestore) o.visible = false;
 
     // Warm render passes through the real post-processing + shadow + water chain while loading screen is still opaque.

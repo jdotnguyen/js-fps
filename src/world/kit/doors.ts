@@ -80,7 +80,7 @@ function portholeLeafGeometry(cy: number, r: number): THREE.BufferGeometry {
   return g;
 }
 
-export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean }): DoorVisual {
+export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; holding?: () => boolean }): DoorVisual {
   const porthole = kit === 'pressure_slide' && opts?.porthole === true;
   const pb = new PieceBuilder();
   const frontPal: AreaPalette | undefined = areas?.front ? AREA_PALETTES[areas.front] : undefined;
@@ -184,7 +184,8 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   }
 
   // Status screen on both faces of the right jamb.
-  const screen = new CanvasScreen(160, 200, (ctx, t, w, h) => drawDoorStatus(ctx, t, w, h, state(), kit), 1.6, 4);
+  const holding = opts?.holding ?? ((): boolean => false);
+  const screen = new CanvasScreen(160, 200, (ctx, t, w, h) => drawDoorStatus(ctx, t, w, h, state(), kit, holding()), 1.6, 4);
   for (const fz of [-1, 1]) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_JAMB_SCREEN.width, DOOR_JAMB_SCREEN.height), screen.material);
     panel.position.set(DOOR_JAMB_SCREEN.x, DOOR_JAMB_SCREEN.y, DOOR_JAMB_SCREEN.z + fz * DOOR_JAMB_SCREEN.offset);
@@ -205,8 +206,15 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   };
 }
 
-function drawDoorStatus(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, state: DoorState, kit: DoorKit): void {
-  const color = DOOR_COLORS[state];
+/** What a holding door's screens say in place of its state (body-model-streaming D6). */
+export const DOOR_HOLD_TEXT = 'AUTHENTICATING…';
+
+/**
+ * Paint a jamb screen: the state's colour, icon and name. While `holding` (a closed door waiting on the rooms behind it,
+ * body-model-streaming D6), amber with a turning ring of segments and AUTHENTICATING… instead.
+ */
+export function drawDoorStatus(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, state: DoorState, kit: DoorKit, holding = false): void {
+  const color = holding ? DOOR_COLORS.jammed : DOOR_COLORS[state];
   ctx.fillStyle = '#05080a';
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = color;
@@ -216,7 +224,18 @@ function drawDoorStatus(ctx: CanvasRenderingContext2D, t: number, w: number, h: 
   const blink = Math.floor(t * 1.5) % 2 === 0;
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
-  if (state === 'locked' || state === 'sealed') {
+  if (holding) {
+    // A ring of eight segments, one bright one going round.
+    const lit = Math.floor(t * 8) % 8;
+    ctx.lineWidth = 7;
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * 2 * PI - PI / 2 + 0.08;
+      ctx.strokeStyle = k === lit ? color : k === (lit + 7) % 8 ? '#a8721a' : '#4a3410';
+      ctx.beginPath();
+      ctx.arc(w / 2, 100, 24, a0, a0 + (2 * PI) / 8 - 0.16);
+      ctx.stroke();
+    }
+  } else if (state === 'locked' || state === 'sealed') {
     ctx.strokeStyle = ctx.fillStyle = blink ? color : '#7a1d16';
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -239,9 +258,9 @@ function drawDoorStatus(ctx: CanvasRenderingContext2D, t: number, w: number, h: 
       ctx.stroke();
     }
   }
-  ctx.font = `700 24px ${SCREEN_FONT}`;
+  ctx.font = holding ? `700 15px ${SCREEN_FONT}` : `700 24px ${SCREEN_FONT}`;
   ctx.fillStyle = color;
-  ctx.fillText(state.toUpperCase(), w / 2, 160);
+  ctx.fillText(holding ? DOOR_HOLD_TEXT : state.toUpperCase(), w / 2, 160);
   ctx.font = `12px ${SCREEN_FONT}`;
   ctx.fillStyle = '#7f9aa0';
   ctx.fillText(kit === 'bulkhead' ? 'BULKHEAD' : kit === 'glass_slide' ? 'GLASS DOOR' : 'PRESSURE DOOR', w / 2, 182);

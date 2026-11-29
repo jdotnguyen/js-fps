@@ -1990,6 +1990,10 @@ export class Humanoid {
     this.castTells?.dispose();
     this.group.removeFromParent();
     for (const m of this.meshes) m.geometry.dispose();
+    // The bone texture three.js made for the skeleton (one per body); left alone it outlives the body on the GPU.
+    const skeletons = new Set<THREE.Skeleton>();
+    for (const m of this.meshes) if (m instanceof THREE.SkinnedMesh) skeletons.add(m.skeleton);
+    for (const s of skeletons) s.dispose();
     for (const g of this.sampleGeometries) g.dispose();
     for (const p of this.geo.parts) p.geometry.dispose();
     for (const h of this.hitboxes) if (h instanceof THREE.LineSegments) h.geometry.dispose();

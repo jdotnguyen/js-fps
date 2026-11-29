@@ -1,0 +1,216 @@
+import { castSpec } from '../actors/castLooks.ts';
+
+/**
+ * Which streamed body models a room or a scene needs, and which rooms are near the player (body-model-streaming,
+ * openspec stream-cast-body-models D2). Pure: built once at level load from the level data and the sequences.
+ */
+
+/** The parts of the level data the tables read. */
+export interface RangeLevel {
+  rooms: ReadonlyArray<{
+    id: string;
+    visibleFrom?: readonly string[] | undefined;
+    npcs?: ReadonlyArray<{ id: string; look: string; model?: string | undefined }> | undefined;
+  }>;
+  doors: ReadonlyArray<{ id: string; between: readonly [string, string] | readonly string[] }>;
+}
+
+/** The parts of a sequence the tables read. */
+export interface RangeSequence {
+  id: string;
+  steps: readonly unknown[];
+}
+
+/** A level NPC's body model, resolved the way `NpcDirector.create` resolves it (null: a procedural body). */
+export function npcModel(look: string, npcId: string, model?: string): string | null {
+  return model ?? castSpec(look, npcId).model ?? null;
+}
+
+/** Each level NPC's id, authored room and body model. */
+export function levelNpcModels(level: RangeLevel): Array<{ id: string; room: string; model: string | null }> {
+  return level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => ({ id: n.id, room: r.id, model: npcModel(n.look, n.id, n.model) })));
+}
+
+/** Room id -> the streamed models its NPCs use. Rooms with none are left out. */
+export function roomModels(level: RangeLevel, streamed: (model: string) => boolean): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const n of levelNpcModels(level)) {
+    if (!n.model || !streamed(n.model)) continue;
+    let set = out.get(n.room);
+    if (!set) out.set(n.room, (set = new Set()));
+    set.add(n.model);
+  }
+  return out;
+}
+
+/** Fields of a step that name an NPC by id. Other string fields name one as `npc:<id>`. */
+const NPC_FIELDS = new Set(['npc', 'attacker', 'victim']);
+
+/** The NPC ids a list of steps names, at any depth. */
+function stepNpcs(steps: unknown, out: Set<string>): void {
+  if (Array.isArray(steps)) {
+    for (const s of steps) stepNpcs(s, out);
+    return;
+  }
+  if (!steps || typeof steps !== 'object') return;
+  for (const [key, value] of Object.entries(steps)) {
+    if (typeof value === 'string') {
+      if (NPC_FIELDS.has(key)) out.add(value);
+      else if (value.startsWith('npc:')) out.add(value.slice(4));
+    } else if (value && typeof value === 'object') {
+      stepNpcs(value, out);
+    }
+  }
+}
+
+/** Sequence id -> the streamed models of the level NPCs it names. Sequences with none are left out. */
+export function sceneModels(sequences: readonly RangeSequence[], level: RangeLevel, streamed: (model: string) => boolean): Map<string, Set<string>> {
+  const byNpc = new Map(levelNpcModels(level).map((n) => [n.id, n.model]));
+  const out = new Map<string, Set<string>>();
+  for (const seq of sequences) {
+    const ids = new Set<string>();
+    stepNpcs(seq.steps, ids);
+    const set = new Set<string>();
+    for (const id of ids) {
+      const m = byNpc.get(id);
+      if (m && streamed(m)) set.add(m);
+    }
+    if (set.size) out.set(seq.id, set);
+  }
+  return out;
+}
+
+/** The level's rooms as a graph: a door is one step, a room seen from another (an open passage, glass) is none. */
+export interface RoomGraph {
+  /** Room -> rooms one door away, with the door. */
+  doors: Map<string, Array<{ room: string; door: string }>>;
+  /** Room -> rooms zero steps away (`visibleFrom`, either way round). */
+  open: Map<string, Set<string>>;
+}
+
+export function roomGraph(level: RangeLevel): RoomGraph {
+  const doors = new Map<string, Array<{ room: string; door: string }>>();
+  const open = new Map<string, Set<string>>();
+  const link = (a: string, b: string): void => {
+    if (a === b) return;
+    let s = open.get(a);
+    if (!s) open.set(a, (s = new Set()));
+    s.add(b);
+  };
+  for (const r of level.rooms) {
+    for (const other of r.visibleFrom ?? []) {
+      link(r.id, other);
+      link(other, r.id);
+    }
+  }
+  for (const d of level.doors) {
+    const [a, b] = d.between as readonly [string, string];
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      let list = doors.get(from);
+      if (!list) doors.set(from, (list = []));
+      list.push({ room: to, door: d.id });
+    }
+  }
+  return { doors, open };
+}
+
+/** Rooms within `steps` doors of `room`, each with its distance in steps (`room` itself is 0). */
+export function roomsWithin(graph: RoomGraph, room: string, steps: number): Map<string, number> {
+  const dist = new Map<string, number>();
+  // 0-1 breadth-first: open links cost nothing, doors one step.
+  const deque: string[] = [room];
+  dist.set(room, 0);
+  while (deque.length) {
+    const cur = deque.shift()!;
+    const d = dist.get(cur)!;
+    for (const next of graph.open.get(cur) ?? []) {
+      if ((dist.get(next) ?? Infinity) <= d) continue;
+      dist.set(next, d);
+      deque.unshift(next);
+    }
+    if (d >= steps) continue;
+    for (const { room: next } of graph.doors.get(cur) ?? []) {
+      if ((dist.get(next) ?? Infinity) <= d + 1) continue;
+      dist.set(next, d + 1);
+      deque.push(next);
+    }
+  }
+  return dist;
+}
+
+/**
+ * The streamed models in range now (D2): those the rooms within reach of the player's room place, those of every
+ * running scene, and those of NPCs standing in a room within reach, wherever they were placed.
+ */
+export function modelsInRange(
+  range: BodyModelRange,
+  playerRoom: string | null,
+  scenes: Iterable<string>,
+  places: Iterable<{ model: string; pos: { x: number; y: number; z: number } }>,
+  roomOf: (pos: { x: number; y: number; z: number }) => string | null,
+  out = new Set<string>(),
+): Set<string> {
+  for (const s of scenes) for (const m of range.scenes.get(s) ?? []) out.add(m);
+  if (!playerRoom) return out;
+  range.modelsNear(playerRoom, out);
+  const reach = range.reach(playerRoom);
+  for (const p of places) {
+    if (out.has(p.model)) continue;
+    const room = roomOf(p.pos);
+    if (room && reach.has(room)) out.add(p.model);
+  }
+  return out;
+}
+
+/** How many doors of lead time a streamed model gets (D2). */
+export const STREAM_STEPS = 2;
+
+/**
+ * The range tables for one level: what each room and scene needs, and the reach from each room. Built at level load.
+ */
+export class BodyModelRange {
+  readonly graph: RoomGraph;
+  readonly rooms: Map<string, Set<string>>;
+  readonly scenes: Map<string, Set<string>>;
+  private readonly reachCache = new Map<string, Map<string, number>>();
+  private readonly farCache = new Map<string, string[]>();
+
+  constructor(level: RangeLevel, sequences: readonly RangeSequence[], streamed: (model: string) => boolean) {
+    this.graph = roomGraph(level);
+    this.rooms = roomModels(level, streamed);
+    this.scenes = sceneModels(sequences, level, streamed);
+  }
+
+  /** Rooms within STREAM_STEPS of `room`, with their distance. */
+  reach(room: string): Map<string, number> {
+    let r = this.reachCache.get(room);
+    if (!r) this.reachCache.set(room, (r = roomsWithin(this.graph, room, STREAM_STEPS)));
+    return r;
+  }
+
+  /** The streamed models the rooms within reach of `room` place. */
+  modelsNear(room: string, out = new Set<string>()): Set<string> {
+    for (const r of this.reach(room).keys()) for (const m of this.rooms.get(r) ?? []) out.add(m);
+    return out;
+  }
+
+  /**
+   * The rooms behind `door` seen from room `from`: the door's other room and every room open to it, less those open to
+   * `from` (already in view).
+   */
+  farSide(door: { between: readonly string[] }, from: string): string[] {
+    const [a, b] = door.between as readonly [string, string];
+    const key = `${a}|${b}|${from}`;
+    let out = this.farCache.get(key);
+    if (!out) {
+      const other = from === a ? b : a;
+      const near = roomsWithin(this.graph, from, 0);
+      out = [...roomsWithin(this.graph, other, 0).keys()].filter((r) => !near.has(r));
+      this.farCache.set(key, out);
+    }
+    return out;
+  }
+}

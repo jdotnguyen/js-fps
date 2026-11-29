@@ -335,7 +335,39 @@ interface Vert {
  * Re-pose, re-rig and split a loaded model (the GLTF scene). Needs at least one SkinnedMesh with a
  * humanoid skeleton: hips/pelvis, spine, neck, head, both arms and both legs.
  */
+/** How a stepped prepare splits its work (openspec stream-cast-body-models task 2.4). */
+export interface PrepareSlices {
+  /** Hand back once a step has run this long (ms). Default: never (one step). */
+  sliceMs?: number;
+  /** Milliseconds (default `performance.now`). */
+  now?: () => number;
+}
+
+/** Prepare a model in one go (the loading screen, the sandboxes, the tests). */
 export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}): PreparedBodyModel {
+  const steps = prepareBodyModelSteps(root, opts);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * Prepare a model in steps: each `next()` works until about `sliceMs` have passed, then hands back, so a model streamed in
+ * during play costs a few milliseconds a frame rather than one long frame (body-model-streaming). The result is the same
+ * as `prepareBodyModel`'s, however it is sliced.
+ */
+export function* prepareBodyModelSteps(root: THREE.Object3D, opts: PrepareOptions = {}, slices: PrepareSlices = {}): Generator<void, PreparedBodyModel, void> {
+  const sliceMs = slices.sliceMs ?? Infinity;
+  const now = slices.now ?? ((): number => performance.now());
+  let deadline = sliceMs === Infinity ? Infinity : now() + sliceMs;
+  let work = 0;
+  /** Checked in the loops over vertices and triangles: every 256 units of work, is the slice used up? */
+  const due = (): boolean => (++work & 0xff) === 0 && deadline !== Infinity && now() >= deadline;
+  function* pause(): Generator<void, void, void> {
+    yield;
+    deadline = now() + sliceMs;
+  }
   root.updateMatrixWorld(true);
   const meshes: THREE.SkinnedMesh[] = [];
   root.traverse((o) => {
@@ -514,7 +546,10 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       const si = mesh.geometry.getAttribute('skinIndex');
       const sw = mesh.geometry.getAttribute('skinWeight');
       const map = mesh.skeleton.bones.map((b) => bones.indexOf(b));
-      for (let v = 0; v < si.count; v++) for (let k = 0; k < 4; k++) if (sw.getComponent(v, k) > 0) weighted.add(map[si.getComponent(v, k)] ?? -1);
+      for (let v = 0; v < si.count; v++) {
+        for (let k = 0; k < 4; k++) if (sw.getComponent(v, k) > 0) weighted.add(map[si.getComponent(v, k)] ?? -1);
+        if (due()) yield* pause();
+      }
     }
     const index = new Map(bones.map((b, i) => [b, i]));
     for (const limb of opts.creature.limbs) {
@@ -608,6 +643,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     const bindN = new THREE.Matrix3().getNormalMatrix(bindM);
     const verts: Vert[] = [];
     for (let v = 0; v < pos.count; v++) {
+      if (due()) yield* pause();
       tmpP.fromBufferAttribute(pos, v).applyMatrix4(bindM);
       if (nor) tmpN.fromBufferAttribute(nor, v).applyMatrix3(bindN);
       else tmpN.set(0, 1, 0);
@@ -647,6 +683,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     const index = geo.getIndex();
     const count = index ? index.count : pos.count;
     for (let t = 0; t + 2 < count; t += 3) {
+      if (due()) yield* pause();
       const a = index ? index.getX(t) : t;
       const b = index ? index.getX(t + 1) : t + 1;
       const c = index ? index.getX(t + 2) : t + 2;
@@ -657,7 +694,10 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
 
   // Normalise: feet on the floor, pelvis over the origin, REFERENCE_HEIGHT tall (hair included).
   const box = new THREE.Box3();
-  for (const t of tris) for (const v of t.v) box.expandByPoint(v.p);
+  for (const t of tris) {
+    for (const v of t.v) box.expandByPoint(v.p);
+    if (due()) yield* pause();
+  }
   const scale = REFERENCE_HEIGHT / (box.max.y - box.min.y);
   const pelvis = poser.pos(pv.pelvis);
   const norm = new THREE.Matrix4()
@@ -665,6 +705,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     .multiply(new THREE.Matrix4().makeTranslation(-pelvis.x, -box.min.y, -pelvis.z));
   const done = new Set<Vert>();
   for (const t of tris) {
+    if (due()) yield* pause();
     for (const v of t.v) {
       if (done.has(v)) continue;
       done.add(v);
@@ -755,6 +796,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     const paintedPerSlot = new Map<number, number>();
     const seenVerts = new Set<Vert>();
     for (const t of tris) {
+      if (due()) yield* pause();
       for (const v of t.v) {
         if (seenVerts.has(v)) continue;
         seenVerts.add(v);
@@ -785,6 +827,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       const f = handFrame[s];
       const handVerts: Vert[] = [];
       for (const v of seenVerts) {
+        if (due()) yield* pause();
         if ((v.joints.find(([j]) => j === handSlot)?.[1] ?? 0) >= 0.5 && v.p.distanceTo(handPos) < 0.25) handVerts.push(v);
       }
       // Non-thumb fingers keep to a lane across the hand (the curl swings a finger within its own lane).
@@ -1011,6 +1054,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       const keyOf = (p: THREE.Vector3): string => `${Math.round(p.x / 1e-4)},${Math.round(p.y / 1e-4)},${Math.round(p.z / 1e-4)}`;
       const nodes = new Map<string, Node>();
       for (const v of seenVerts) {
+        if (due()) yield* pause();
         const handW = v.joints.find(([j]) => j === handSlot)?.[1] ?? 0;
         if (handW < 0.5) continue;
         const key = keyOf(v.p);
@@ -1052,6 +1096,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       // edges. Only the shares are smoothed, never the profiles, so a phalanx's skin does not bleed along the finger into the next.
       const neighbours = new Map<Node, Set<Node>>();
       for (const t of tris) {
+        if (due()) yield* pause();
         const ns = t.v.map((v) => nodes.get(keyOf(v.p)));
         for (const a of ns) {
           if (!a?.free) continue;
@@ -1066,6 +1111,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       for (let pass = 0; pass < SMOOTH_PASSES; pass++) {
         const next = new Map<Node, Map<Owner, number>>();
         for (const [node, ns] of neighbours) {
+          if (due()) yield* pause();
           const acc = new Map<Owner, number>();
           for (const [o, w] of node.share) acc.set(o, w * (1 - SMOOTH_RATE));
           for (const n of ns) for (const [o, w] of n.share) acc.set(o, (acc.get(o) ?? 0) + (w * SMOOTH_RATE) / ns.size);
@@ -1074,6 +1120,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
         for (const [node, share] of next) node.share = share;
       }
       for (const node of nodes.values()) {
+        if (due()) yield* pause();
         if (!node.free) continue;
         const mix = new Map<number, number>();
         for (const [o, k] of node.share) {
@@ -1114,6 +1161,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
   // Split triangles by the core joint that carries most of their weight (finger/twist weights belong to hand/foreArm).
   const groups = new Map<string, { joint: JointName; surface: string; tris: Array<[Vert, Vert, Vert]> }>();
   for (const t of tris) {
+    if (due()) yield* pause();
     const score = new Map<number, number>();
     for (const v of t.v) {
       for (const [slot, w] of v.joints) {
@@ -1131,7 +1179,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     g.tris.push(t.v);
   }
   const parts: ModelPart[] = [];
-  for (const g of groups.values()) parts.push({ joint: g.joint, surface: g.surface, geometry: buildPart(g.tris, world[g.joint]) });
+  for (const g of groups.values()) parts.push({ joint: g.joint, surface: g.surface, geometry: yield* buildPart(g.tris, world[g.joint], due, pause) });
 
   // Wound caps: median distance from the bone axis of the skin just past each severable joint.
   const stumpRadius: Partial<Record<JointName, number>> = {};
@@ -1141,6 +1189,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     // Limbs: the limb's own skin just below the joint. Head: the neck just below the skull, where the cap sits.
     const idx = JOINT_INDEX[j === 'head' ? 'neck' : j];
     for (const t of tris) {
+      if (due()) yield* pause();
       for (const v of t.v) {
         const topSlot = v.joints[0]?.[0] ?? -1;
         const ownerIdx = topSlot >= 0 ? JOINT_INDEX[slotOwner[topSlot] ?? 'pelvis'] : -1;
@@ -1168,6 +1217,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       if (part.joint !== joint) continue;
       const pos = part.geometry.getAttribute('position');
       for (let i = 0; i < pos.count; i++) {
+        if (due()) yield* pause();
         xs.push(pos.getX(i));
         ys.push(pos.getY(i));
         zs.push(pos.getZ(i));
@@ -1175,6 +1225,7 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
     }
     if (xs.length < 24) continue;
     xs.sort((a, b) => a - b);
+    if (deadline !== Infinity && now() >= deadline) yield* pause();
     ys.sort((a, b) => a - b);
     zs.sort((a, b) => a - b);
     const xLo = quantile(xs, 0.08);
@@ -1278,11 +1329,18 @@ function fitCapsules(
   return { capsules, tips };
 }
 
-function buildPart(tris: Array<[Vert, Vert, Vert]>, origin: THREE.Vector3): THREE.BufferGeometry {
+/** One piece's geometry; `due` and `pause` are the stepped prepare's (it hands back between triangles and vertices). */
+function* buildPart(
+  tris: Array<[Vert, Vert, Vert]>,
+  origin: THREE.Vector3,
+  due: () => boolean,
+  pause: () => Generator<void, void, void>,
+): Generator<void, THREE.BufferGeometry, void> {
   const map = new Map<Vert, number>();
   const list: Vert[] = [];
   const index: number[] = [];
   for (const t of tris) {
+    if (due()) yield* pause();
     for (const v of t) {
       let i = map.get(v);
       if (i === undefined) {
@@ -1299,7 +1357,9 @@ function buildPart(tris: Array<[Vert, Vert, Vert]>, origin: THREE.Vector3): THRE
   const uv = new Float32Array(n * 2);
   const si = new Uint16Array(n * 4);
   const sw = new Float32Array(n * 4);
-  list.forEach((v, i) => {
+  for (let i = 0; i < n; i++) {
+    if (due()) yield* pause();
+    const v = list[i]!;
     pos.set([v.p.x - origin.x, v.p.y - origin.y, v.p.z - origin.z], i * 3);
     nor.set([v.n.x, v.n.y, v.n.z], i * 3);
     uv.set(v.uv, i * 2);
@@ -1307,7 +1367,7 @@ function buildPart(tris: Array<[Vert, Vert, Vert]>, origin: THREE.Vector3): THRE
       si[i * 4 + k] = j;
       sw[i * 4 + k] = w;
     });
-  });
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));

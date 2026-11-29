@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { castSpec } from '../actors/castLooks.ts';
 import { Humanoid, type HumanoidContext } from '../actors/humanoid.ts';
-import type { SeverableRegion } from '../actors/skeleton.ts';
+import { REGIONS, type SeverableRegion } from '../actors/skeleton.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { trackAsset } from '../core/pendingAssets.ts';
 import type { Interactable } from '../actors/interaction.ts';
@@ -105,8 +105,37 @@ export interface NpcDirectorDeps {
   setPropTransform?: (id: string, pos: { x: number; y: number; z: number }, yaw: number) => boolean;
   setPropVisible?: (id: string, visible: boolean) => boolean;
   propState?: (id: string) => { pos: THREE.Vector3; yaw: number; visible: boolean } | null;
+  /**
+   * Streamed body models (body-model-streaming, openspec stream-cast-body-models D4): may a body using `model` be built
+   * now? A level NPC whose model is not ready waits, body-less, until `buildWaiting`. Absent: every model is ready.
+   */
+  bodyReady?: (model: string) => boolean;
   /** Resolve the physical wall device surface for a squad panel/door job (hand IK + gaze). */
   panelDevice?: (panel: string | null, near?: P3 | null) => { pos: P3; normal: P3; width: number; height: number } | null;
+}
+
+/** How a non-squad body was made, to make it again (a reset, or a streamed model coming back, D4). */
+interface BodyArgs {
+  look: string;
+  transformable: boolean;
+  model: string | undefined;
+  dead: boolean;
+  blood: boolean;
+}
+
+/**
+ * A level NPC with no body while its streamed model is not ready (D4): where it is and how it stands, and the scene
+ * steps given to it meanwhile, applied once the body exists.
+ */
+interface WaitingBody extends BodyArgs {
+  /** The model the body will use. */
+  bodyModel: string;
+  pos: P3;
+  yaw: number;
+  pose: string | undefined;
+  infection: number;
+  /** Scene steps to apply once the body exists (as skipped steps: they land at once). */
+  queued: Array<{ action: string; step: Readonly<Record<string, unknown>> }>;
 }
 
 /** Names a sequence may use for the squad. */
@@ -232,6 +261,12 @@ export class NpcDirector {
   private readonly parked = new Set<SquadId>();
   private readonly levelSpawns = new Map<string, NpcSpawn>();
   private readonly spawned = new Set<string>();
+  /** How each non-squad body was made. */
+  private readonly bodyArgs = new Map<string, BodyArgs>();
+  /** Level NPCs waiting for their streamed model (D4). */
+  private readonly waiting = new Map<string, WaitingBody>();
+  /** NPCs a scene has given a step to, until it ends or the level resets. */
+  private readonly sceneHeld = new Set<string>();
   private readonly offers = new Map<string, () => void>();
   private timers: Array<{ left: number; fn: () => void }> = [];
   /** `npcMoveTo { whenUnseen }`: moves made the moment Jay cannot see the NPC, even while it is walking. */
@@ -331,13 +366,118 @@ export class NpcDirector {
   }
 
   has(id: string): boolean {
-    return this.actors.has(id) || (id in SQUAD_NAMES && !!this.deps.squad);
+    return this.actors.has(id) || this.waiting.has(id) || (id in SQUAD_NAMES && !!this.deps.squad);
   }
 
-  /** Eye point of an NPC, for `npc:<id>` targets. */
+  /** Eye point of an NPC, for `npc:<id>` targets. A body-less NPC's is where its head will be. */
   head(id: string, out = new THREE.Vector3()): THREE.Vector3 | null {
+    const w = this.waiting.get(id);
+    if (w) return out.set(w.pos.x, w.pos.y + 1.6, w.pos.z);
     const a = this.actor(id, false);
     return a ? a.head(out) : null;
+  }
+
+  // ------------------------------------------------------------------ streamed bodies (D4)
+
+  /** Level NPCs with no body yet, waiting for their model. */
+  waitingIds(): string[] {
+    return [...this.waiting.keys()];
+  }
+
+  /** Has this level NPC no body yet (its streamed model is not ready). */
+  isWaiting(id: string): boolean {
+    return this.waiting.has(id);
+  }
+
+  /** Where each non-squad NPC is and which model its body uses (or will), for the streaming range (D2). */
+  *bodyPlaces(): Iterable<{ id: string; model: string; pos: P3 }> {
+    for (const [id, a] of this.actors) {
+      if (this.isSquad(id) || !a.body.modelId) continue;
+      yield { id, model: a.body.modelId, pos: a.position };
+    }
+    for (const [id, w] of this.waiting) yield { id, model: w.bodyModel, pos: w.pos };
+  }
+
+  /**
+   * Bodies using `model` carry state a rebuild cannot restore (D4): lost limbs, gore, a scene-driven pose or move in
+   * progress, a kill, a corpse a scene made, a body a scene spawned. The model must stay loaded.
+   */
+  modelPinned(model: string): boolean {
+    for (const [id, a] of this.actors) {
+      if (this.isSquad(id) || a.body.modelId !== model) continue;
+      if (this.spawned.has(id) || a.offering !== null || a.towed || a.gripped) return true;
+      const b = a.body;
+      if (b.killing || b.chestTorn || b.transforming || b.performancePlaying) return true;
+      if (b.alive === (this.bodyArgs.get(id)?.dead ?? false)) return true; // died, or rose, in play
+      if (b.damage.severedRegions().size > 0 || REGIONS.some((r) => b.damage.hpOf(r) < b.damage.maxHp[r])) return true;
+      if (this.sceneHeld.has(id) && a.busy) return true;
+    }
+    return false;
+  }
+
+  /** Build one waiting body that uses `model`, with its NPC's current state. False when none is left. */
+  buildWaiting(model: string): boolean {
+    for (const [id, w] of this.waiting) {
+      if (w.bodyModel !== model) continue;
+      this.buildWaitingBody(id, w);
+      return true;
+    }
+    return false;
+  }
+
+  /** Build waiting bodies now, ready or not (a scene stopped waiting: a missing model gives a procedural body). */
+  buildAllWaiting(ids?: Iterable<string>): void {
+    const only = ids ? new Set(ids) : null;
+    for (const [id, w] of [...this.waiting]) if (!only || only.has(id)) this.buildWaitingBody(id, w);
+  }
+
+  private buildWaitingBody(id: string, w: WaitingBody): void {
+    this.waiting.delete(id);
+    const a = this.create(id, w.look, w.pos, w.yaw, w.pose, w.transformable, w.model, w.dead, w.blood);
+    if (w.infection > 0) a.body.setInfection(w.infection);
+    for (const q of w.queued) void this.command(q.action, { ...q.step, instant: true });
+  }
+
+  /** `model` is being released: its bodies go, their NPCs keep where they are and how they stand (D4). */
+  dropBodies(model: string): void {
+    for (const [id, a] of [...this.actors]) {
+      if (this.isSquad(id) || this.spawned.has(id) || a.body.modelId !== model) continue;
+      const args = this.bodyArgs.get(id);
+      if (!args) continue;
+      const p = a.position;
+      const w: WaitingBody = { ...args, bodyModel: model, pos: { x: p.x, y: p.y, z: p.z }, yaw: a.body.heading, pose: a.basePose, infection: a.body.infection, queued: [] };
+      this.remove(id);
+      this.waiting.set(id, w);
+    }
+  }
+
+  /** A scene step for a body-less NPC (D4): a move takes it there at once; the rest apply once the body exists. */
+  private deferCommand(npc: string, action: string, step: Readonly<Record<string, unknown>>): Promise<void> {
+    const w = this.waiting.get(npc)!;
+    if (action === 'despawn') {
+      this.waiting.delete(npc);
+      return Promise.resolve();
+    }
+    if (action === 'npcMoveTo') {
+      const at = this.target(step['to'], action, npc);
+      if (at) {
+        w.pos = { x: at.pos.x, y: at.pos.y, z: at.pos.z };
+        if (at.yaw !== undefined) w.yaw = at.yaw;
+        if (typeof step['settle'] === 'string') w.pose = step['settle'];
+      }
+      return Promise.resolve();
+    }
+    w.queued.push({ action, step });
+    return Promise.resolve();
+  }
+
+  /** Make a level NPC's body, or leave it waiting while its streamed model is not ready (D4). */
+  private createOrWait(id: string, look: string, at: Vec3Like, yaw: number, pose: string | undefined, transformable: boolean, model?: string, dead = false, blood = false): NpcActor | null {
+    const bodyModel = model ?? castSpec(look, id).model;
+    if (!bodyModel || !this.deps.bodyReady || this.deps.bodyReady(bodyModel)) return this.create(id, look, at, yaw, pose, transformable, model, dead, blood);
+    this.remove(id);
+    this.waiting.set(id, { look, transformable, model, dead, blood, bodyModel, pos: { x: at.x, y: at.y, z: at.z }, yaw, pose, infection: 0, queued: [] });
+    return null;
   }
 
   /** The actor for an id, wrapping a squadmate on first use. */
@@ -401,6 +541,7 @@ export class NpcDirector {
    */
   endScene(ids: readonly string[]): void {
     for (const id of ids) {
+      this.sceneHeld.delete(id);
       if (this.isSquad(id)) this.release(id);
       const a = this.actor(id, false);
       if (!a) continue;
@@ -463,7 +604,7 @@ export class NpcDirector {
         continue;
       }
       this.levelSpawns.set(s.id, s);
-      this.create(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
+      this.createOrWait(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
     }
     // ADR-0029: NPCs sharing a chat id talk to each other.
     const byChat = new Map<string, string[]>();
@@ -492,7 +633,7 @@ export class NpcDirector {
         a?.place(s.pos, s.yaw);
       } else {
         this.levelSpawns.set(s.id, s);
-        this.create(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
+        this.createOrWait(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
         created++;
         if (created % batchSize === 0) await yieldFrame();
       }
@@ -754,9 +895,17 @@ export class NpcDirector {
     for (const a of this.actors.values()) a.talkLook = null;
     this.timers = [];
     this.parked.clear();
+    this.sceneHeld.clear();
     for (const a of this.actors.values()) a.untow();
     for (const s of this.levelSpawns.values()) {
-      const a = this.actors.get(s.id) ?? this.create(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
+      const waiting = this.waiting.get(s.id);
+      if (waiting) {
+        // Body-less: back to where the level puts it, with nothing queued.
+        Object.assign(waiting, { pos: { x: s.pos.x, y: s.pos.y, z: s.pos.z }, yaw: s.yaw, pose: s.pose, infection: 0, queued: [] });
+        continue;
+      }
+      const a = this.actors.get(s.id) ?? this.createOrWait(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
+      if (!a) continue;
       a.stopMove();
       a.followTarget(null);
       a.lookAt(null);
@@ -780,6 +929,7 @@ export class NpcDirector {
 
   private create(id: string, look: string, at: Vec3Like, yaw: number, pose: string | undefined, transformable: boolean, model?: string, dead = false, blood = false): NpcActor {
     this.remove(id);
+    this.waiting.delete(id);
     const spec = { ...castSpec(look, id, (m) => this.warnOnce(m)), ...(model ? { model } : {}) };
     let idle = pose ?? spec.pose ?? 'idle';
     if (!this.deps.ctx.poses.has(idle)) {
@@ -794,6 +944,7 @@ export class NpcDirector {
     }
     a.place(at, yaw);
     this.actors.set(id, a);
+    this.bodyArgs.set(id, { look, transformable, model, dead, blood });
     this.group.add(body.group);
     return a;
   }
@@ -808,6 +959,7 @@ export class NpcDirector {
     a.body.dispose();
     this.actors.delete(id);
     this.spawned.delete(id);
+    this.bodyArgs.delete(id);
   }
 
   // ------------------------------------------------------------------ commands
@@ -886,6 +1038,7 @@ export class NpcDirector {
         return Promise.resolve();
       }
       case 'despawn':
+        if (this.waiting.has(npc)) return this.deferCommand(npc, action, step);
         if (this.isSquad(npc)) {
           this.warnOnce(`despawn: the squad cannot be despawned (${npc})`);
           return Promise.resolve();
@@ -895,10 +1048,12 @@ export class NpcDirector {
       default:
         break;
     }
+    if (this.waiting.has(npc)) return this.deferCommand(npc, action, step);
     const a = this.actor(npc);
     if (!a) return Promise.resolve();
     this.ambientLife?.interrupt(npc);
     this.scriptListener?.(npc);
+    if (!this.isSquad(npc)) this.sceneHeld.add(npc);
     switch (action) {
       case 'npcMoveTo': {
         const at = this.target(step['to'], action, npc);
@@ -1420,6 +1575,9 @@ export class NpcDirector {
     this.actors.clear();
     this.spawned.clear();
     this.levelSpawns.clear();
+    this.waiting.clear();
+    this.bodyArgs.clear();
+    this.sceneHeld.clear();
     this.timers = [];
     this.parked.clear();
     this.chats.clear();

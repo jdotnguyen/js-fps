@@ -4,6 +4,7 @@
     "variants": [],
     "share": 0,
     "gender": "f",
+    "resident": true,
     "sickTint": 0.3,
     "credit": {
       "title": "Blue Overalls Technician",

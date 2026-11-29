@@ -156,9 +156,13 @@ export function realSharedLoaders(options: { baseUrl: string; physicsSetting: ()
     },
     [ITEMS.weapons]: async () => (await import('../render/viewmodel/glbWeapons.ts')).loadWeaponModels(),
     [ITEMS.bodyModels]: async () => {
-      const [{ BodyModelLibrary, validateBodyModelTable }, { bodyModelsJson: table }] = await Promise.all([import('../actors/bodyModelLibrary.ts'), import('../data/bodyModelFiles.ts')]);
+      const [{ BodyModelLibrary, residentModelIds, validateBodyModelTable }, { bodyModelsJson: table }] = await Promise.all([import('../actors/bodyModelLibrary.ts'), import('../data/bodyModelFiles.ts')]);
       const lib = new BodyModelLibrary(validate(validateBodyModelTable, table, 'data/bodyModelFiles.ts'));
-      await lib.load(baseUrl, yieldTo);
+      // The resident models only: the title does not know where the slot starts, so the session adds the streamed ones
+      // near its start room (body-model-streaming, openspec stream-cast-body-models D8).
+      lib.baseUrl = baseUrl;
+      if (yieldTo) lib.yieldTo = yieldTo;
+      await lib.loadSet(residentModelIds(lib.table));
       return lib;
     },
   };

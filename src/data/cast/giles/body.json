@@ -4,6 +4,7 @@
     "variants": [],
     "share": 0,
     "gender": "m",
+    "resident": true,
     "sickTint": 0.3,
     "handRig": true,
     "credit": {

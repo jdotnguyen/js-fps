@@ -192,6 +192,8 @@ interface DoorRuntime {
   useBox: Aabb;
   /** `access:granted` already sent this session. */
   granted: boolean;
+  /** Used (a bulkhead) while held: it opens by itself once the hold lifts (body-model-streaming D6). */
+  openOnRelease?: boolean;
 }
 
 interface VentRuntime {
@@ -1670,7 +1672,7 @@ export class Level implements World, CaptureHost {
       rng.fork(d.id),
       this.deps.materials,
       { ...(frontArea !== undefined ? { front: frontArea } : {}), ...(backArea !== undefined ? { back: backArea } : {}) },
-      { porthole: d.params?.['porthole'] === true },
+      { porthole: d.params?.['porthole'] === true, holding: () => (ref ? this.holding(ref) : false) },
     );
     const matrix = cellMatrix(d.cell, d.rot);
     const group = new THREE.Group();
@@ -2065,7 +2067,30 @@ export class Level implements World, CaptureHost {
   private actorPoints: (() => Iterable<{ x: number; y: number; z: number }>) | null = null;
 
   private opensForActors(d: DoorRuntime): boolean {
-    return d.auto && !d.data.access && d.state !== 'locked';
+    return d.auto && !d.data.access && d.state !== 'locked' && !this.holding(d);
+  }
+
+  private doorHold: ((doorId: string) => boolean) | null = null;
+
+  /**
+   * Hold doors shut while `fn` says so (body-model-streaming "A door holds until the rooms behind it are ready", openspec
+   * stream-cast-body-models D6). A held door is a closed door that would open: it does not open by proximity or for
+   * other bodies, navigation treats it as shut, a bulkhead used meanwhile opens once the hold lifts, and its jamb screens
+   * say it is authenticating. Its state, as saved and as scenes see it, does not change. Null lifts every hold.
+   */
+  setDoorHold(fn: ((doorId: string) => boolean) | null): void {
+    this.doorHold = fn;
+  }
+
+  /** Is door `id` holding now. */
+  doorHolding(id: string): boolean {
+    const d = this.doors.find((x) => x.data.id === id);
+    return d ? this.holding(d) : false;
+  }
+
+  /** Only a closed door the player could open holds: locked, sealed and jammed doors keep their own screens. */
+  private holding(d: DoorRuntime): boolean {
+    return d.state === 'closed' && d.open === 0 && this.doorHold !== null && this.doorAccessOpen(d) && this.doorHold(d.data.id);
   }
 
   /** Distance from the door to the nearest actor (Infinity if none). */
@@ -2144,6 +2169,8 @@ export class Level implements World, CaptureHost {
       this.deps.events.emit('door:denied', { id, reason: 'Jammed. It will not budge.' });
     } else if (door.state === 'sealed') {
       this.deps.events.emit('door:denied', { id, reason: 'Sealed from the other side.' });
+    } else if (this.holding(door)) {
+      door.openOnRelease = true;
     } else {
       this.openDoor(door);
     }
@@ -2685,9 +2712,13 @@ export class Level implements World, CaptureHost {
       const dz = eye.z - d.center.z;
       const dist = Math.hypot(dx, dz);
       const nearY = Math.abs(eye.y - EYE_HEIGHT - (d.center.y - 1.2)) < 1.5;
+      if (d.openOnRelease && (d.state !== 'closed' || !this.holding(d))) {
+        d.openOnRelease = false;
+        if (d.state === 'closed') this.openDoor(d);
+      }
       if (d.auto) {
         const actor = this.nearestActor(d);
-        if (d.state === 'closed' && dist < 2.6 && nearY && this.doorAccessOpen(d)) {
+        if (d.state === 'closed' && dist < 2.6 && nearY && this.doorAccessOpen(d) && !this.holding(d)) {
           if (d.data.access) this.gate('door', d.data.id, d.data.access, d);
           this.openDoor(d);
         }
