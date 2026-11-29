@@ -69,3 +69,10 @@ test('HUD settings default for a save from before them, and stay inside their ra
   const bad = mergeSettings({ hudOpacity: 0, hudScale: 4, calmHud: 'no' });
   assert.deepEqual([bad.hudOpacity, bad.hudScale, bad.calmHud], [0.85, 1, true]);
 });
+
+test('frame rate cap: off by default; 60 and 30 are kept; anything else falls back to off', () => {
+  assert.equal(mergeSettings({}).frameRateCap, 0);
+  assert.equal(mergeSettings({ frameRateCap: 60 }).frameRateCap, 60);
+  assert.equal(mergeSettings({ frameRateCap: 30 }).frameRateCap, 30);
+  for (const bad of [45, 144, '60', -1, null]) assert.equal(mergeSettings({ frameRateCap: bad }).frameRateCap, 0, String(bad));
+});

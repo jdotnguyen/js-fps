@@ -4,6 +4,10 @@ import type { EventBus } from './events.ts';
 export const TUTORIAL_MODES = ['first', 'always', 'off'] as const;
 export type TutorialMode = (typeof TUTORIAL_MODES)[number];
 
+/** Setting `frameRateCap`: the most frames a second the game runs; 0 = no cap (the display's rate). */
+export const FRAME_RATE_CAPS = [0, 60, 30] as const;
+export type FrameRateCap = (typeof FRAME_RATE_CAPS)[number];
+
 /** Physics features (adopt-physics-engine, design D9). */
 export const PHYSICS_FEATURES = ['debris', 'ragdoll', 'powered', 'interact'] as const;
 export type PhysicsFeature = (typeof PHYSICS_FEATURES)[number];
@@ -23,6 +27,8 @@ export interface Settings {
   invertY: boolean;
   fov: number;
   quality: 'low' | 'medium' | 'high';
+  /** Frames a second at most (60 or 30), or 0 for the display's own rate. */
+  frameRateCap: FrameRateCap;
   subtitles: boolean;
   reducedFlashing: boolean;
   reducedMotion: boolean;
@@ -55,6 +61,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   invertY: false,
   fov: 80,
   quality: 'medium',
+  frameRateCap: 0,
   subtitles: true,
   reducedFlashing: false,
   reducedMotion: false,
@@ -97,6 +104,7 @@ export function mergeSettings(stored: unknown): Settings {
     if (typeof v !== typeof DEFAULT_SETTINGS[key]) continue;
     if (key === 'quality' && !qualities.includes(v as string)) continue;
     if (key === 'tutorialPrompts' && !(TUTORIAL_MODES as readonly unknown[]).includes(v)) continue;
+    if (key === 'frameRateCap' && !(FRAME_RATE_CAPS as readonly unknown[]).includes(v)) continue;
     if (typeof v === 'number' && !Number.isFinite(v)) continue;
     if (key.endsWith('Volume') && ((v as number) < 0 || (v as number) > 1)) continue;
     const range = (SETTING_RANGES as Partial<Record<keyof Settings, readonly [number, number]>>)[key];

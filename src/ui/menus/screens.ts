@@ -1,5 +1,5 @@
 import type { EventBus } from '../../core/events.ts';
-import { SETTING_RANGES, TUTORIAL_MODES, type Settings, type SettingsStore } from '../../core/settings.ts';
+import { FRAME_RATE_CAPS, SETTING_RANGES, TUTORIAL_MODES, type FrameRateCap, type Settings, type SettingsStore } from '../../core/settings.ts';
 import { DIFFICULTY_IDS, type DifficultyId, type DifficultyTable } from '../../data/types/difficulty.ts';
 import { formatPlayTime, type SaveData, type SaveEntry, type SaveStore, type SlotSummary } from '../../game/save.ts';
 import { button, h } from '../dom.ts';
@@ -178,6 +178,18 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
     return h('div', { class: 'menu-field' }, h('label', { for: id, text: 'Graphics quality' }), select);
   };
 
+  const frameRateCap = (): Node => {
+    const id = 'set-frameRateCap';
+    const labels: Record<FrameRateCap, string> = { 0: 'Off', 60: '60 fps', 30: '30 fps' };
+    const select = h(
+      'select',
+      { id },
+      ...FRAME_RATE_CAPS.map((c) => h('option', { value: String(c), text: labels[c], selected: settings.get().frameRateCap === c })),
+    );
+    select.addEventListener('change', () => settings.set('frameRateCap', Number(select.value) as FrameRateCap));
+    return h('div', { class: 'menu-field' }, h('label', { for: id, text: 'Frame rate cap' }), select);
+  };
+
   // Tutorial pop-ups (ADR-0025): mode plus a reset of the profile's "seen" list.
   const tutorials = (): Node[] => {
     const id = 'set-tutorialPrompts';
@@ -210,6 +222,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
       range('Field of view', 'fov', 70, 95, 1, (v) => `${v}°`),
       h('h2', { text: 'Graphics' }),
       quality(),
+      frameRateCap(),
       toggle('Film grain', 'filmGrain'),
       toggle('Eye adaptation', 'eyeAdaptation', 'Exposure adjusts slowly when you move between dark and bright rooms.'),
       h('h2', { text: 'HUD' }),

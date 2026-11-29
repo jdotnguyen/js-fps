@@ -2327,7 +2327,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
         debug?.endFrame();
       },
-    });
+    },
+    undefined,
+    undefined,
+    // The Frame rate cap setting, read every frame so a change in the pause menu applies at once.
+    () => settings.get().frameRateCap,
+    );
 
     const gameHost = createGameHost({
       saves,
