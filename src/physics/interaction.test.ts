@@ -243,3 +243,15 @@ test('placing a loose object puts it at rest where it is told, silently', async 
   assert.deepEqual(g.heard, [], 'and makes no sound');
   g.world.destroy();
 });
+
+test('destroying the pusher after the world was destroyed makes no engine call', async () => {
+  const world = await PhysicsWorld.create(createRapierEngine, floorRoom());
+  const pusher = new PlayerPusher(world, DEFAULT_MOTOR.radius);
+  pusher.update({ x: 0, y: 0, z: 0 });
+  assert.equal(world.engine.liveCounts().bodies, 1);
+  let destroyed = 0;
+  world.engine.destroyBody = () => void destroyed++;
+  world.destroy();
+  pusher.destroy();
+  assert.equal(destroyed, 0);
+});

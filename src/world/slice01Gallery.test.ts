@@ -73,8 +73,10 @@ test('R03 light slots: six ceilings, then the west lamp and the east pair; every
   assert.deepEqual(slots.map((s) => s.kind), ['ceiling', 'ceiling', 'ceiling', 'ceiling', 'ceiling', 'ceiling', 'pendant', 'pendant', 'pendant']);
   assert.deepEqual(slots.slice(6).map((s) => s.x), [3.9, 11.55, 12.45], 'lamp over the console, pair over the coffee table');
   assert.ok(slots.every((s) => s.claimed), 'no dead fixture in the gallery');
-  // Lamps elsewhere (commons, admin) keep their static bulbs: the gallery's are the only pendant slots in slice01.
-  assert.equal(level.debug.slots.filter((s) => s.kind === 'pendant').length, 3);
+  // Lamps elsewhere (commons, admin) keep their static bulbs: apart from the gallery's, the only pendant slot in slice01 is
+  // the Armory's rack light over the shotgun rack (security-medbay).
+  const elsewhere = level.debug.slots.filter((s) => s.kind === 'pendant' && !(s.pos.x > 2 && s.pos.x < 14 && s.pos.z > 14 && s.pos.z < 22));
+  assert.deepEqual(elsewhere.map((s) => [Math.round(s.pos.x * 100) / 100, Math.round(s.pos.z * 100) / 100]), [[8.8, 40]]);
 });
 
 // render-lighting spec (fidelity-first-rendering): every R03 fixture is a real light, and on every tier

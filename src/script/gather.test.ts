@@ -162,23 +162,28 @@ test('slice01 data: the gallery drop catches the squad up during the walk and se
   const seal = all.findIndex((s) => s['do'] === 'doorState' && s['id'] === 'D_R02_R03');
   assert.ok(catchUp >= 0 && seal > catchUp, 'the squad is caught up before the seal');
   assert.equal(all[seal]!['ifAllIn'], 'R03', 'the seal waits for everyone inside');
-  assert.ok(all.slice(catchUp, seal).filter((s) => s['do'] === 'npcMoveTo').length === 2, 'both squadmates then take their marks');
-  for (const [file, id] of [['action_contact', 'cover_me'], ['action_tunnel', 'medlab_door'], ['action_climax', 'climax']] as const) {
+  // The squad is caught up as the drop starts and again a few steps in (gallery-drop); each time both take their marks.
+  const catchUps = all.flatMap((s, i) => (s['do'] === 'squadCatchUpIn' && s['room'] === 'R03' && i < seal ? [i] : []));
+  for (const i of catchUps) {
+    assert.deepEqual(all.slice(i + 1, i + 3).map((s) => [s['do'], s['npc']]), [['npcMoveTo', 'giles'], ['npcMoveTo', 'okafor']], 'both squadmates then take their marks');
+  }
+  for (const [file, id] of [['action_contact', 'cover_me'], ['action_tunnel', 'medlab_door'], ['action_climax', 'r11_power_bay']] as const) {
     assert.equal(load(file).find((s) => s.id === id)!.steps[0]!['do'], 'squadRegroup', `${id} starts with squadRegroup`);
   }
 });
 
-test('slice01 data: the climax opens R13d without referencing removed D_R13b_R13d and gathers in R11 before sealing R11', async () => {
+// transit-wing "Phased generator startup rumble and progression to R13d": the Power Bay replaced the wave-defense climax
+// that gathered in R11 and sealed it.
+test('slice01 data: the Power Bay opens R13d once powered, never seals it behind the squad, and never references removed D_R13b_R13d', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (f: string) => readFileSync(new URL(`../data/sequences/${f}.json`, import.meta.url), 'utf8');
-  const climax = (JSON.parse(read('action_climax')) as Array<{ id: string; steps: Array<Record<string, unknown>> }>).find((s) => s.id === 'climax')!.steps;
-  const at = (pred: (s: Record<string, unknown>) => boolean) => climax.findIndex(pred);
-  assert.ok(at((s) => s['do'] === 'doorState' && s['id'] === 'D_R13d_R11' && s['state'] === 'open') >= 0, 'north entrance opens');
+  const bay = (JSON.parse(read('action_climax')) as Array<{ id: string; steps: Array<Record<string, unknown>> }>).find((s) => s.id === 'r11_power_bay')!.steps;
+  const at = (pred: (s: Record<string, unknown>) => boolean) => bay.findIndex(pred);
+  const powered = at((s) => s['do'] === 'setFlag' && s['flag'] === 'r11_powered' && s['value'] === true);
+  const opens = at((s) => s['do'] === 'doorState' && s['id'] === 'D_R13d_R11' && s['state'] === 'open');
+  assert.ok(powered >= 0 && opens > powered, 'the north entrance opens once the bay is powered');
+  assert.ok(at((s) => s['do'] === 'checkpoint') > opens, 'then a checkpoint saves');
+  assert.equal(/"id":\s*"D_R13d_R11",\s*"state":\s*"sealed"/.test(read('action_climax')), false, 'D_R13d_R11 is never sealed behind the squad');
   assert.equal(read('action_climax').includes('D_R13b_R13d'), false, 'removed dive-bay door is not referenced');
   assert.equal(read('action_restore').includes('D_R13b_R13d'), false, 'restore does not reference removed dive-bay door');
-  const gather = at((s) => s['do'] === 'gatherIn' && s['room'] === 'R11');
-  const line = at((s) => s['do'] === 'say' && s['line'] === 'climax_giles_03');
-  const seal = at((s) => s['do'] === 'doorState' && s['id'] === 'D_R10_R11' && s['state'] === 'sealed');
-  assert.ok(gather > at((s) => 'parallel' in s), 'after power job');
-  assert.ok(gather < line && line < seal, 'gather, then "Doors sealing", then the seal');
 });

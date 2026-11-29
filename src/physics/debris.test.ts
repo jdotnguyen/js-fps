@@ -232,3 +232,27 @@ test('level friction follows the surface: glass and wet floors are slick, gratin
   assert.ok(frictionOf({ surface: 'grate' }) > frictionOf({ surface: 'concrete' }));
   assert.equal(frictionOf({ surface: null }), frictionOf({ surface: 'concrete' }));
 });
+
+test('releasing a piece after the world was destroyed calls nothing on the freed engine', async () => {
+  const world = await PhysicsWorld.create(createRapierEngine, room());
+  const backend = physicsDebris(world);
+  const piece: Parameters<typeof backend.release>[0] = {
+    object: new THREE.Group(),
+    velocity: new THREE.Vector3(),
+    spin: new THREE.Vector3(),
+    probes: [new THREE.Vector3()],
+    radius: 0.1,
+    age: 0,
+    asleep: false,
+    fading: -1,
+    dispose: noop,
+    backend,
+  };
+  backend.add(piece);
+  assert.equal(world.engine.liveCounts().bodies, 1);
+  let destroyed = 0;
+  world.engine.destroyBody = () => void destroyed++;
+  world.destroy();
+  assert.doesNotThrow(() => backend.release(piece));
+  assert.equal(destroyed, 0);
+});

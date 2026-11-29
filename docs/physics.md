@@ -57,6 +57,13 @@ the engine has loaded, and for good if the engine fails to load (one `[physics]`
 - **Restarts.** New game, loads and death restarts rebuild the world empty, so nothing survives from the last
   attempt and nothing leaks.
 
+### Handle lifetime
+
+Body and collider handles belong to one engine. Both `PhysicsWorld.reset()` and `PhysicsWorld.destroy()` invalidate
+them and move `world.generation` on. Anything that keeps handles stores the generation it made them in, compares it
+with `world.generation` before touching its bodies, and drops them when it changed. Teardown can then dispose systems
+in any order without calling into a freed engine.
+
 ## Severed debris (`debris`)
 
 `GoreSystem` owns severed pieces, the 24-piece cap and the fade-out. How a live piece moves is up to a **debris

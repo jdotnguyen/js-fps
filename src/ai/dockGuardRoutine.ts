@@ -51,6 +51,23 @@ export function chairBackGrip(pos: Vec3Like, yaw: number, out = new THREE.Vector
   return out.set(pos.x + CHAIR_BACK_LOCAL.z * Math.sin(yaw), pos.y + CHAIR_BACK_LOCAL.y, pos.z + CHAIR_BACK_LOCAL.z * Math.cos(yaw));
 }
 
+/**
+ * How far the pull may slide the guard: beyond this an upright leg overstretches and a held foot lets go (it would pop
+ * after the body instead of staying planted).
+ */
+const PULL_SHIFT_MAX = 0.3;
+/** `Humanoid.holdFeet` through the pull: far enough that only an overstretched leg lets its foot go. */
+const PULL_HOLD = 1;
+/** `Humanoid.holdFeet` the release eases down to, drawing the held feet in under him before he steps (foot IK's settle zone). */
+const RELEASE_HOLD = 0.045;
+
+/** Where the pull leaves the guard: toward `toward`, at most PULL_SHIFT_MAX from where he gripped the chair. */
+function pullShiftEnd(grip: THREE.Vector3, toward: THREE.Vector3): THREE.Vector3 {
+  const d = toward.clone().sub(grip);
+  const len = Math.hypot(d.x, d.z);
+  return len > PULL_SHIFT_MAX ? grip.clone().addScaledVector(d, PULL_SHIFT_MAX / len) : toward;
+}
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / Math.max(1e-6, edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -89,7 +106,7 @@ const PHASE_DUR = {
   reachChair: 0.45,
   pullChair: 1.0,
   release: 0.3,
-  stepAround: 0.95,
+  stepAround: 1.05,
   sitDown: 0.9,
 } as const;
 
@@ -182,8 +199,9 @@ export class DockGuardRoutine {
         deskApproachYaw,
         chairGripPos,
         chairGripYaw,
-        // Small ~0.41 m weight-transfer shift behind the backrest (inside FootIkSolver's world-space pin radius so the planted foot holds).
-        pullGuardEndPos: new THREE.Vector3(seatPos.x - 0.23, seatPos.y, seatPos.z - 0.56),
+        // A weight shift behind the backrest toward the seat, short enough for a planted foot to hold through it (`holdFeet`);
+        // the step around the chair covers the rest.
+        pullGuardEndPos: pullShiftEnd(chairGripPos, new THREE.Vector3(seatPos.x - 0.23, seatPos.y, seatPos.z - 0.56)),
         pullGuardEndYaw: 175 * DEG,
         walkDone: false,
         generation: gen,
@@ -209,6 +227,7 @@ export class DockGuardRoutine {
     actor.body.handTargets.R = null;
     actor.body.handTargetWeights.R = 1;
     actor.body.plantFeet = false;
+    actor.body.holdFeet = 0;
     actor.body.setHeldItem(null);
 
     this.world.setPropVisible?.('dock_wand', true);
@@ -229,6 +248,7 @@ export class DockGuardRoutine {
       actor.body.handTargets.R = null;
       actor.body.handTargetWeights.R = 1;
       actor.body.plantFeet = false;
+      actor.body.holdFeet = 0;
       actor.body.setHeldItem(undefined);
     }
   }
@@ -242,6 +262,7 @@ export class DockGuardRoutine {
     run.actor.body.handTargets.R = null;
     run.actor.body.handTargetWeights.R = 1;
     run.actor.body.plantFeet = false;
+    run.actor.body.holdFeet = 0;
     run.resolve();
   }
 
@@ -315,6 +336,8 @@ export class DockGuardRoutine {
           run.phase = 'pull_chair';
           run.t = 0;
           this._phase = 'pull_chair';
+          // The pull slides him: hold his planted feet through it instead of letting both settle after the body.
+          actor.body.holdFeet = PULL_HOLD;
         }
         break;
       }
@@ -325,7 +348,7 @@ export class DockGuardRoutine {
         const chairYaw = lerpAngle(run.chairStartYaw, run.seatYaw, u);
         this.world.setPropTransform?.('dock_chair', this.chairPos, chairYaw);
 
-        // Shift weight cleanly over planted foot (<= 0.42 m FootIk pin radius) while pulling the chair.
+        // Shift weight over the planted foot (held by `holdFeet`) while pulling the chair.
         const gx = THREE.MathUtils.lerp(run.chairGripPos.x, run.pullGuardEndPos.x, u);
         const gz = THREE.MathUtils.lerp(run.chairGripPos.z, run.pullGuardEndPos.z, u);
         const gyaw = lerpAngle(run.chairGripYaw, run.pullGuardEndYaw, u);
@@ -354,10 +377,15 @@ export class DockGuardRoutine {
           chairBackGrip(run.seatPos, run.seatYaw, this.handTarget);
           actor.body.handTargets.R = this.handTarget;
           actor.body.handTargetWeights.R = 1 - smoothstep(0, PHASE_DUR.release, t);
+          // As he lets go of the chair his held feet draw in under him (from as far as the pull left them), so the step
+          // starts from feet under the body instead of snapping them there.
+          actor.body.holdFeet = THREE.MathUtils.lerp(PULL_SHIFT_MAX + 0.05, RELEASE_HOLD, smoothstep(0, PHASE_DUR.release, t));
           break;
         }
         actor.body.handTargets.R = null;
         actor.body.handTargetWeights.R = 1;
+        // Stepping, his feet plant with the gait again.
+        actor.body.holdFeet = 0;
         const stepT = t - PHASE_DUR.release;
         const u = smoothstep(0, PHASE_DUR.stepAround, stepT);
         // Step cleanly around the east side of the chair to stand in front of the seat facing the keyboard.

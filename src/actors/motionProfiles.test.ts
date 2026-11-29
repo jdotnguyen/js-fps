@@ -287,10 +287,17 @@ test('dock_guard motion binding: dock_guard resolves to his own relaxed low carr
   assert.equal(guardBody.holding, 'wand');
   assert.equal(otherBody.poseName, 'idle_wand');
   assert.equal(otherBody.holding, 'wand');
-  // Relaxed low carry: the guard's right hand rests lower (closer to thigh) than the raised default wand pose.
-  const guardHandY = guardBody.jointWorld('hand_R').y;
-  const otherHandY = otherBody.jointWorld('hand_R').y;
-  assert.ok(guardHandY < otherHandY - 0.08, `dock_guard hand (${guardHandY.toFixed(3)} m) rests lower than default (${otherHandY.toFixed(3)} m)`);
+  // Relaxed low carry (dock-checkpoint "the wand rests low by his thigh"): once the poses have blended in, the guard's right
+  // hand hangs like an arm at his side, clearly below the raised default carry. Measured from the pelvis, because the guard
+  // stands on a straight planted leg and so a little taller than the crew idle (fix-dock-guard-posture-and-wand).
+  const idleBody = new Humanoid({ ...guardSpec, height: 1.78, role: 'npc', pose: 'idle' }, ctx());
+  for (let i = 0; i < 60; i++) for (const b of [guardBody, otherBody, idleBody]) b.update(1 / 30);
+  const handOverPelvis = (b: InstanceType<typeof Humanoid>): number => b.jointWorld('hand_R').y - b.jointWorld('pelvis').y;
+  const guardHand = handOverPelvis(guardBody);
+  const otherHand = handOverPelvis(otherBody);
+  const hanging = handOverPelvis(idleBody);
+  assert.ok(guardHand < otherHand - 0.05, `dock_guard hand (${guardHand.toFixed(3)} m from the pelvis) rests lower than the default carry (${otherHand.toFixed(3)} m)`);
+  assert.ok(guardHand < hanging + 0.01, `and no higher than an arm hanging at his side (${hanging.toFixed(3)} m)`);
 });
 
 test('dock_guard standing on guard1 keeps pelvis upright without FootIK ankle-height knee collapse', async () => {

@@ -215,6 +215,13 @@ export class Humanoid {
   readonly handTargetWeights: { L: number; R: number } = { L: 1, R: 1 };
   /** Keep feet planted on the floor (crouching, kneeling work poses). */
   plantFeet = false;
+  /**
+   * While a script slides the standing body (the dock guard's chair pull): hold each planted foot where it landed, up to
+   * this far (m) from where the animation puts it, letting a foot go only once its leg would overstretch, as a kill route
+   * does. Easing it back down draws the feet in smoothly. At 0 (the default), planted feet settle after the body, never
+   * trailing it by more than MAX_PIN_DRIFT.
+   */
+  holdFeet = 0;
   /** Standing-still pose for npcs; animation picks walk/crawl variants itself. */
   idlePose: string;
 
@@ -2540,7 +2547,9 @@ export class Humanoid {
       forcePlant,
       dt,
       // The blade creature holds each planted foot where it landed, through corners and changes of speed (design D6a).
-      ...(this.blade ? { ankleHeight: this.blade.ankleHeight, holdPlanted: 0.45 } : { ankleHeight: this.restAnkleHeight }),
+      ...(this.blade
+        ? { ankleHeight: this.blade.ankleHeight, holdPlanted: 0.45 }
+        : { ankleHeight: this.restAnkleHeight, ...(this.holdFeet > 0 ? { holdPlanted: this.holdFeet, releaseOverstretch: true } : {}) }),
     });
 
     if (this.speed <= 0.1) {

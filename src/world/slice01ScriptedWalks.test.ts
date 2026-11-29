@@ -44,11 +44,16 @@ function moves(): Move[] {
         if (to) {
           const from = last.get(who);
           const via = typeof s['via'] === 'string' ? level.walk(s['via']) : null;
-          if (from && Math.hypot(from.x - to.p.x, from.z - to.p.z) > 0.5) out.push({ file, who, from, to: to.p, toName: to.name, curve: via?.points.map((p) => ({ ...p, y: p.y < 0.5 ? p.y : 0 })) });
+          // `instant` and `whenUnseen` moves place the body (off-stage once Jay can't see it): nobody walks them.
+          const placed = s['instant'] === true || s['whenUnseen'] === true;
+          if (from && !placed && Math.hypot(from.x - to.p.x, from.z - to.p.z) > 0.5) out.push({ file, who, from, to: to.p, toName: to.name, curve: via?.points.map((p) => ({ ...p, y: p.y < 0.5 ? p.y : 0 })) });
           last.set(who, to.p);
         }
       } else if ((s['do'] === 'playerPlace' || s['do'] === 'npcPlace' || s['do'] === 'spawn') && anchor(s['at'] ?? s['to'])) {
         last.set(s['do'] === 'playerPlace' ? 'jay' : String(s['npc']), anchor(s['at'] ?? s['to'])!.p);
+      } else if (s['do'] === 'emit' && s['event'] === 'transit:start_ride') {
+        // The train carries everyone aboard from R15a to R16: where they stood before is not where they set off from.
+        last.clear();
       }
       for (const v of Object.values(s)) if (v && typeof v === 'object') visit(v);
     };

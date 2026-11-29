@@ -260,7 +260,8 @@ test('profiles on today\'s clips: a named character whose own motion has not lan
   const anim = (h: Humanoid): Animator => h['animator'];
   const named = { giles: GILES, okafor: OKAFOR, ...CAST };
   for (const [id, look] of Object.entries(named)) {
-    if (id === 'lab_creature' || id === 'cook') continue;
+    // Creatures are not named characters and have no motion profile of their own (castMotionCoverage.test.ts).
+    if (id === 'lab_creature' || id === 'flood_elite' || id === 'cook') continue;
     if (OWN_MOTION_LANDED.has(id)) {
       const a = anim(new Humanoid({ ...look, role: 'npc' }, ctx()));
       // Its own capture for each (Voss, who has no lines, talks with her idle).

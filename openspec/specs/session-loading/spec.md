@@ -74,6 +74,15 @@ Selecting **Quit to title** SHALL stop the simulation and render loop, dispose t
 - **WHEN** the player quits to the title screen and starts a new game or loads a save
 - **THEN** the previous session has been fully torn down and a fresh session loads cleanly without duplicated event listeners, leaked audio loops, or stale level state
 
+#### Scenario: Quit with physics debris in the level
+- **GIVEN** severed debris with live physics bodies lies in the level (for example after a full playthrough to the end credits)
+- **WHEN** the player quits to the title screen, or closes the end credits
+- **THEN** the title backdrop and title menu are shown, and no error is raised by releasing physics bodies after the physics world was disposed
+
+#### Scenario: A teardown error still reaches the title
+- **WHEN** disposing the play session raises an error while returning to the title screen
+- **THEN** the error is logged, and the title backdrop and title menu are still shown instead of the last frame of the session
+
 ### Requirement: Developer and sandbox URLs auto-trigger session loading
 Opening the game with developer or sandbox URL parameters that target an in-world state (`?debug&jump=`, `?level=`, `?enemies=`, `?seq=`) SHALL automatically bypass the title menu and run the session loading pipeline directly into the requested level or jump state.
 

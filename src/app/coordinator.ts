@@ -73,7 +73,12 @@ export class SessionCoordinator {
     if (this.session) {
       const s = this.session;
       this.session = null;
-      s.dispose();
+      try {
+        s.dispose();
+      } catch (err) {
+        // A half-torn-down session must not leave its last frame on screen: log it and carry on to the title.
+        console.error('[session] dispose failed', err);
+      }
     }
     // A new holder per title: nothing a disposed session adopted is ever reused (title-preload spec).
     this.preload?.dispose();

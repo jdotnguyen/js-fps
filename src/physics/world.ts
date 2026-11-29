@@ -87,8 +87,8 @@ export class PhysicsWorld {
   }
 
   /**
-   * Bumped by every `reset()`. Handles from an earlier generation belong to a destroyed engine: owners compare this
-   * before touching their bodies and drop them when it changed.
+   * Bumped by every `reset()` or `destroy()`. Handles from an earlier generation belong to a destroyed engine: owners
+   * compare this before touching their bodies and drop them when it changed.
    */
   get generation(): number {
     return this.gen;
@@ -172,6 +172,7 @@ export class PhysicsWorld {
     if (this.destroyed) return;
     this.destroyed = true;
     this.current.destroy();
+    this.gen++;
     this.mirrored = [];
   }
 

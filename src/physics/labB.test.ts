@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { afterGroup, GROUPS, labBProps, type Pose } from './labBTestKit.ts';
+import killsJson from '../data/kills.json' with { type: 'json' };
 
 // physical-interaction spec (voss-death-scene §5): the real Lab B, with the real Voss kill sweeping her bench and pulling
 // the cart over. Run this file alone while iterating (it loads the whole level several times).
@@ -13,6 +14,11 @@ const ROOM = { x0: 2.3, x1: 13.9, z1: 29.9 };
 const PLAY_S = 17;
 
 const moved = (a: Pose, b: Pose): number => a.pos.distanceTo(b.pos);
+
+/** Her kill's `panic` beat (it starts as Okafor's question ends): when she tips the cart, and when its crash plays. */
+const PANIC = (killsJson.grownInside.beats as Array<{ events?: Array<{ t: number; do: string; prop?: string; id?: unknown }> }>)[1]!.events!;
+const TIP_AT = PANIC.find((e) => e.do === 'tip' && e.prop === 'labb_cart')!.t;
+const CRASH_AT = PANIC.find((e) => e.do === 'sfx' && JSON.stringify(e.id).includes('cart_crash'))!.t;
 
 test('physical-interaction "At rest before the kill" and "Her bench": the glassware on her bench and the cart\'s load are loose, the cart is scripted, and nothing moves or sounds as the room settles', async () => {
   const g = await labBProps();
@@ -75,8 +81,8 @@ test('physical-interaction "The cart on its frame": it starts over at the same m
   const on = await cartRun(true);
   const off = await cartRun(false);
   const frame = 1 / 60;
-  // The tip is at 5.5 s into `panic`, which starts as the question ends.
-  assert.ok(Math.abs(on.left - 5.5) <= frame + 1e-6, `it starts going over 5.5 s in (${on.left.toFixed(3)} s)`);
+  // The tip is TIP_AT s into `panic`, which starts as the question ends.
+  assert.ok(Math.abs(on.left - TIP_AT) <= frame + 1e-6, `it starts going over ${TIP_AT} s in (${on.left.toFixed(3)} s)`);
   assert.ok(Math.abs(on.left - off.left) <= frame + 1e-6, `on the same frame either way (${on.left.toFixed(3)} / ${off.left.toFixed(3)} s)`);
   const after = afterGroup(GROUPS.cart).get('labb_cart')!;
   for (const r of [on.rest, off.rest]) {
@@ -100,8 +106,8 @@ for (const physics of [true, false]) {
     g.run(PLAY_S);
     const crashes = g.sounds.filter((s) => s.id === 'cart_crash');
     assert.equal(crashes.length, 1, 'one crash');
-    // The tip starts at 5.5 s and lasts 0.7 s.
-    assert.ok(Math.abs(crashes[0]!.at - asked - 6.2) <= 2 / 60, `as it lands (${(crashes[0]!.at - asked).toFixed(3)} s)`);
+    // The crash is timed to the end of the tip.
+    assert.ok(Math.abs(crashes[0]!.at - asked - CRASH_AT) <= 2 / 60, `as it lands at ${CRASH_AT} s (${(crashes[0]!.at - asked).toFixed(3)} s)`);
     const off = crashes[0]!.pos.distanceTo(afterGroup(GROUPS.cart).get('labb_cart')!.pos);
     assert.ok(off < 0.1, `from the cart (${off.toFixed(2)} m off)`);
     g.world?.destroy();
@@ -125,7 +131,7 @@ test('physical-interaction "Played kill": she sweeps two things off her bench an
   for (const d of g.ducked) {
     const t = d.at - asked;
     if (d.id.startsWith('labb_bench_')) assert.ok(Math.abs(t - 0.55) < 0.02, `${d.id} swept at 0.55 s (${t.toFixed(2)})`);
-    else assert.ok(Math.abs(t - 5.5) < 0.02, `${d.id} thrown as the cart goes over at 5.5 s (${t.toFixed(2)})`);
+    else assert.ok(Math.abs(t - TIP_AT) < 0.02, `${d.id} thrown as the cart goes over at ${TIP_AT} s (${t.toFixed(2)})`);
   }
   assert.deepEqual(g.ducked.map((d) => d.id).sort(), expected, 'each thrown thing is ducked once');
 
@@ -173,7 +179,7 @@ test('physical-interaction "Physics off": at the sweep and as the cart goes over
     }
   });
   for (const id of bench.keys()) assert.ok(Math.abs(appeared.get(id)! - 0.55) <= 1 / 60 + 1e-6, `${id} lies where it lands at the sweep (${appeared.get(id)?.toFixed(3)} s)`);
-  for (const id of load.keys()) assert.ok(Math.abs(appeared.get(id)! - 5.5) <= 1 / 60 + 1e-6, `${id} lies where it lands as the cart goes over (${appeared.get(id)?.toFixed(3)} s)`);
+  for (const id of load.keys()) assert.ok(Math.abs(appeared.get(id)! - TIP_AT) <= 1 / 60 + 1e-6, `${id} lies where it lands as the cart goes over (${appeared.get(id)?.toFixed(3)} s)`);
   for (const [id, now] of g.poses()) {
     const at = bench.get(id) ?? load.get(id);
     if (at) assert.ok(now.pos.distanceTo(at.pos) < 1e-4 && now.quat.angleTo(at.quat) < 1e-3, `${id} stayed there`);

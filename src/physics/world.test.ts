@@ -83,3 +83,10 @@ test('five restarts leave no bodies, colliders or joints behind, and free every 
   world.destroy();
   assert.equal(live.length, 0);
 });
+
+test('destroy() moves on the generation, so owners drop their handles', async () => {
+  const world = await PhysicsWorld.create(createRapierEngine, floorOnly());
+  const before = world.generation;
+  world.destroy();
+  assert.notEqual(world.generation, before);
+});
