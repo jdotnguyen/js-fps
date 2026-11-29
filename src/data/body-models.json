@@ -29,6 +29,21 @@
       "license": "CC-BY-4.0"
     }
   },
+  "rusher": {
+    "url": "assets/models/infected/rusher.glb",
+    "variants": [
+      "rusher"
+    ],
+    "share": 1,
+    "gender": "m",
+    "sickTint": 0.25,
+    "credit": {
+      "title": "Zombie Monster Walk",
+      "author": "LostBoyz2078",
+      "source": "https://sketchfab.com/3d-models/zombie-monster-walk-a271cc8970384f5b807a73fb7d1fe09e",
+      "license": "CC-BY-NC-4.0"
+    }
+  },
   "assistant": {
     "url": "assets/models/crew/assistant.glb",
     "variants": [],

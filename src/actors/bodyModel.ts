@@ -91,6 +91,10 @@ export function normaliseBoneName(name: string): string {
     .replace(/^mixamorig\d*[:_]?/i, '')
     .replace(/_\d+$/, '')
     .replace(/^bip\d*[\s_]/i, '')
+    // Exporter prefixes on the rusher's rig (Bone_SM_Pelvis_1, _guideBn_UpperArm_L_19), openspec add-rusher-monster D2. `null_` is
+    // left on: null_Spine_13 is an unweighted helper at Spine1's pivot, and as a third spine bone it would put the spine joint there
+    // with zero length and hand the whole torso to the chest.
+    .replace(/^(?:bone_sm_|_guidebn_)/i, '')
     .toLowerCase();
 }
 

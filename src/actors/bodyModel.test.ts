@@ -1089,3 +1089,144 @@ test('hand-rigged bodies: left and right hands mirror each other and curl the sa
   }
   assert.deepEqual(problems, []);
 });
+
+// The rusher's body (data/body-models.json "rusher"): the "Zombie Monster Walk" 59-bone rig as scripts/fix-rusher-glb.mjs ships
+// it, bones named with exporter prefixes (Bone_SM_Pelvis_1, _guideBn_UpperArm_L_19) and bound mid-stride (openspec add-rusher-monster).
+const RUSHER = new URL('../../public/assets/models/infected/rusher.glb', import.meta.url);
+let rusherCached: { scene: THREE.Group; model: PreparedBodyModel } | null = null;
+async function rusher(): Promise<{ scene: THREE.Group; model: PreparedBodyModel }> {
+  if (!rusherCached) {
+    const scene = await loadWithoutTextures(RUSHER);
+    rusherCached = { scene, model: prepareBodyModel(await loadWithoutTextures(RUSHER)) };
+  }
+  return rusherCached;
+}
+
+function rusherMesh(scene: THREE.Group): THREE.SkinnedMesh {
+  const meshes: THREE.Mesh[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  assert.equal(meshes.length, 1, 'one mesh');
+  assert.ok((meshes[0] as THREE.SkinnedMesh).isSkinnedMesh, 'skinned');
+  return meshes[0] as THREE.SkinnedMesh;
+}
+
+test('rusher GLB: one skinned mesh, under the crowd budget, at most 2 MB', async () => {
+  const bytes = readFileSync(RUSHER).length;
+  assert.ok(bytes <= 2 * 1024 * 1024, `${bytes} bytes`);
+  const mesh = rusherMesh((await rusher()).scene);
+  assert.equal(mesh.skeleton.bones.length, 59);
+  assert.ok(mesh.geometry.getIndex()!.count / 3 < 30000);
+});
+
+test('rusher exporter prefixes normalise', () => {
+  assert.equal(normaliseBoneName('Bone_SM_Pelvis_1'), 'pelvis');
+  assert.equal(normaliseBoneName('Bone_SM_Spine2_15'), 'spine2');
+  assert.equal(normaliseBoneName('_guideBn_UpperArm_L_19'), 'upperarm_l');
+  assert.equal(normaliseBoneName('Bone_SM_ForeArm_R_54'), 'forearm_r');
+  // The unweighted helper at Spine1's pivot keeps its prefix, so it is not a third spine bone.
+  assert.equal(normaliseBoneName('null_Spine_13'), 'null_spine');
+});
+
+test('rusher model: every joint mapped, the arms pivot on the guide bones, the spine split across Spine1 and Spine2', async () => {
+  const { scene, model } = await rusher();
+  const mesh = rusherMesh(scene);
+  const bones = mesh.skeleton.bones;
+  const rig = mapRig(bones, [mesh]);
+  const pivot = (j: JointName): string | undefined => (rig.pivot[j] === undefined ? undefined : bones[rig.pivot[j]!]!.name);
+  for (const name of JOINT_NAMES) assert.ok(model.jointOffsets[name], `${name} placed`);
+  for (const name of JOINT_NAMES.filter((n) => n !== 'root' && n !== 'jaw')) assert.ok(pivot(name), `${name} has a bone`);
+  assert.equal(pivot('pelvis'), 'Bone_SM_Pelvis_1');
+  assert.equal(pivot('spine'), 'Bone_SM_Spine1_14');
+  assert.equal(pivot('chest'), 'Bone_SM_Spine2_15');
+  assert.equal(pivot('neck'), 'Bone_SM_Neck_16');
+  assert.equal(pivot('head'), 'Bone_SM_Head_17');
+  for (const s of ['L', 'R'] as const) {
+    assert.equal(pivot(`upperArm_${s}`), `_guideBn_UpperArm_${s}_${s === 'L' ? 19 : 41}`);
+    assert.equal(pivot(`foreArm_${s}`), `_guideBn_ForeArm_${s}_${s === 'L' ? 20 : 42}`);
+  }
+  // Only the exporter's wrappers, the spine helper and the guts (folded onto the torso) are detail bones.
+  assert.deepEqual([...rig.unmapped].sort(), ['Bone_SM_Guts1_60', 'Bone_SM_Guts2_62', 'Bone_SM_Guts3_61', 'GLTF_created_0_rootJoint', 'null_Spine_13', 'walk_0']);
+});
+
+test('rusher model: straightened from its mid-stride bind pose, standing facing -Z, every limb a piece of its own', async () => {
+  const { model: m } = await rusher();
+  const w = worldJoints(m);
+  assert.ok(w.pelvis.y > 0.85 && w.pelvis.y < 1.05, `pelvis at ${w.pelvis.y}`);
+  assert.ok(w.head.y > 1.4 && w.head.y < 1.7, `head at ${w.head.y}`);
+  assert.ok(w.chest.y - w.spine.y > 0.08, `spine segment ${w.chest.y - w.spine.y} m long`);
+  assert.ok(w.neck.y > w.chest.y && w.head.y > w.neck.y, 'neck over chest, head over neck');
+  for (const s of ['L', 'R'] as const) {
+    const out = s === 'L' ? -1 : 1;
+    assert.ok(w[`thigh_${s}`].x * out > 0.03, `thigh_${s} on its own side`);
+    assert.ok(w[`upperArm_${s}`].x * out > 0.1, `upperArm_${s} on its own side`);
+    // The lifted right knee and the hanging arms come out straight: no kink at hip, knee, shoulder or elbow.
+    for (const [a, b] of [[`upperArm_${s}`, `foreArm_${s}`], [`foreArm_${s}`, `hand_${s}`], [`thigh_${s}`, `shin_${s}`], [`shin_${s}`, `foot_${s}`]] as const) {
+      const d = w[b].clone().sub(w[a]).normalize();
+      assert.ok(d.y < -0.98, `${a} -> ${b} points down (${d.toArray().map((x) => x.toFixed(2))})`);
+    }
+    assert.ok(w[`foot_${s}`].y > 0.04 && w[`foot_${s}`].y < 0.2, `ankle height ${w[`foot_${s}`].y}`);
+  }
+  // Both legs the same length once straightened, though the right one was bound bent.
+  assert.ok(Math.abs(w.thigh_L.distanceTo(w.foot_L) - w.thigh_R.distanceTo(w.foot_R)) < 0.04, 'legs match');
+  // The oversized right arm stays the longer one.
+  assert.ok(w.upperArm_R.distanceTo(w.hand_R) > w.upperArm_L.distanceTo(w.hand_L), 'right arm longer');
+  let tris = 0;
+  for (const p of m.parts) {
+    tris += (p.geometry.getIndex()?.count ?? 0) / 3;
+    if (p.joint.startsWith('foot_')) {
+      p.geometry.computeBoundingBox();
+      assert.ok(p.geometry.boundingBox!.min.z < -0.08, `${p.joint} toes reach ${p.geometry.boundingBox!.min.z} toward -Z`);
+    }
+  }
+  assert.equal(tris, m.triangles);
+  assert.equal(m.triangles, 22044);
+  for (const j of JOINT_NAMES.filter((n) => !['root', 'jaw', 'shoulder_L', 'shoulder_R'].includes(n))) {
+    assert.ok(m.parts.some((p) => p.joint === j), `a piece for ${j}`);
+  }
+  for (const [j, r] of Object.entries(m.stumpRadius)) assert.ok(r > 0.02 && r < 0.13, `${j} stump ${r}`);
+});
+
+test('a rusher humanoid: hit capsules on the body, the head takes a head shot, each forearm can be shot off', async () => {
+  const { model: m } = await rusher();
+  const library = { get: (id: string) => (id === 'rusher' ? m : undefined) } as unknown as BodyModelLibrary;
+  for (const s of ['L', 'R'] as const) {
+    const h = new Humanoid({ seed: `rusher-${s}`, outfit: 'crew', role: 'enemy', infection: 2, model: 'rusher', height: 1.8 }, { ...enemyCtx(), bodyModels: library });
+    assert.equal(h.modelId, 'rusher');
+    for (const dt of Array(30).fill(1 / 30)) {
+      h.move(new THREE.Vector3(0, 0, -1), dt);
+      h.update(dt);
+    }
+    const head = h.jointWorld('head');
+    const from = head.clone().add(new THREE.Vector3(0, 0.08, -3).applyQuaternion(h.group.quaternion));
+    const hit = h.raycast(from, head.clone().add(new THREE.Vector3(0, 0.08, 0)).sub(from).normalize());
+    assert.ok(hit, 'head hit');
+    assert.equal(hit.region, 'head');
+    const arm = h.bones[`foreArm_${s}`].localToWorld(new THREE.Vector3(0, -0.12, 0));
+    const side = new THREE.Vector3(s === 'L' ? -2 : 2, 0, 0).applyQuaternion(h.group.quaternion);
+    const fromArm = arm.clone().add(side);
+    const armHit = h.raycast(fromArm, arm.clone().sub(fromArm).normalize());
+    assert.ok(armHit, `foreArm_${s} hit`);
+    let severed = false;
+    for (let i = 0; i < 20 && !severed; i++) severed = h.applyHit(armHit, 40, side.clone().negate().normalize()).severed !== null;
+    assert.ok(severed, `foreArm_${s} severed`);
+    h.update(1 / 30);
+    h.dispose();
+  }
+});
+
+test('the rusher prefixes change no other model\'s bone names', () => {
+  // normaliseBoneName as it was before add-rusher-monster.
+  const before = (name: string): string => name.replace(/^mixamorig\d*[:_]?/i, '').replace(/_\d+$/, '').replace(/^bip\d*[\s_]/i, '').toLowerCase();
+  const models = bodyModelsJson as Record<string, { url: string }>;
+  let checked = 0;
+  for (const [id, { url }] of Object.entries(models)) {
+    if (id === 'rusher') continue;
+    for (const b of rigBones(new URL(`../../public/${url}`, import.meta.url))) {
+      assert.equal(normaliseBoneName(b.name), before(b.name), `${id}: ${b.name}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 500, `${checked} bones checked`);
+});

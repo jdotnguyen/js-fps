@@ -5,7 +5,7 @@ import { ValidationError, arr, num, numRange, obj, optional, type Infer, type Va
  * the difficulty preset's `enemyHp` and lurch intervals by `enemyLurchInterval` (ADR-0008) at spawn.
  */
 
-export const ENEMY_VARIANT_IDS = ['shambler', 'hero', 'playDead'] as const;
+export const ENEMY_VARIANT_IDS = ['shambler', 'hero', 'playDead', 'rusher'] as const;
 export type EnemyVariantId = (typeof ENEMY_VARIANT_IDS)[number];
 
 const pair: Validator<[number, number]> = (v, p) => {
@@ -46,4 +46,4 @@ export type EnemyVariant = Infer<typeof variantShape>;
 export type EnemyTable = Record<EnemyVariantId, EnemyVariant>;
 
 export const validateEnemyTable: Validator<EnemyTable> = (v, p) =>
-  obj({ shambler: obj(variantShape), hero: obj(variantShape), playDead: obj(variantShape) })(v, p);
+  obj({ shambler: obj(variantShape), hero: obj(variantShape), playDead: obj(variantShape), rusher: obj(variantShape) })(v, p);

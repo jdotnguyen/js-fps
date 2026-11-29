@@ -58,7 +58,7 @@ export type SpotKind = (typeof SPOT_KINDS)[number];
 export const TRIGGER_KINDS = ['enter', 'exit', 'use'] as const;
 export const SPAWN_KINDS = ['vent', 'floor', 'ceiling', 'door', 'corpse'] as const;
 /** Enemy variants a spawn point can make (ADR-0007, `data/enemies.json`). */
-export const SPAWN_VARIANTS = ['shambler', 'hero', 'playDead'] as const;
+export const SPAWN_VARIANTS = ['shambler', 'hero', 'playDead', 'rusher'] as const;
 /** How a spawn point's enemies arrive when not the kind's default (enemy-encounters): `drop` falls from the point. */
 export const SPAWN_STARTS = ['drop'] as const;
 export const SPAWN_OUTFITS = ['security', 'engineer', 'medic', 'lab', 'crew'] as const;

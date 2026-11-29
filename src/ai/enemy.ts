@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Humanoid, type HumanoidContext, type HumanoidSpec } from '../actors/humanoid.ts';
+import { ENEMY_WALK_SPEED, Humanoid, type HumanoidContext, type HumanoidSpec } from '../actors/humanoid.ts';
 import { DEFAULT_MOTOR, moveBody, type ColliderQuery, type MotorConfig, type MotorState } from '../actors/motor.ts';
 import { SLAM } from '../actors/slam.ts';
 import type { Rng } from '../core/rng.ts';
@@ -400,7 +400,9 @@ export class Enemy {
           desired = this.heroChase(dt, host, dist, recent);
           break;
         }
-        // Lurch bursts: 2.4 m/s for 0.6 s every 4-7 s (scaled by difficulty), walking bodies only.
+        // Pursuit at the variant's own walk speed (m/s): a rusher hunts at twice a shambler's (add-rusher-monster).
+        body.speedScale = this.tuning.walk / ENEMY_WALK_SPEED;
+        // Lurch bursts at the variant's lurch speed (m/s) for its lurch seconds, every min-max s (scaled by difficulty), walking bodies only.
         this.lurchT -= dt;
         if (this.lurchT <= 0) {
           this.lurchT = host.rng.range(this.tuning.lurch[2], this.tuning.lurch[3]) * host.lurchScale;
@@ -408,7 +410,7 @@ export class Enemy {
           if (loc.mode === 'walk' && loc.limp < LIMP_NO_LURCH && dist > 1.6 && dist < 12) this.lurchLeft = this.tuning.lurch[1] * (1 - loc.limp * 0.5);
         }
         this.lurchLeft -= dt;
-        if (this.lurchLeft > 0) body.speedScale = this.tuning.lurch[0] / this.tuning.walk;
+        if (this.lurchLeft > 0) body.speedScale = this.tuning.lurch[0] / ENEMY_WALK_SPEED;
         body.charge = recent && !loc.blind && dist < 2.6 ? 1 : 0;
         const reach = this.reach();
         if (recent && dist <= reach && this.sameLevel() && this.canStartAttack(toX, toZ)) {

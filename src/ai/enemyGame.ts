@@ -21,7 +21,7 @@ import { spawnPointsOf, type SpawnPointData } from './spawner.ts';
  * audio, and the `?enemies=` and `?debug` tools. Kept out of main.ts so the shared file only gains
  * a few lines.
  *
- * Try it: `?level=kit_test&enemies=shambler:2,hero,playDead` spawns those near the player when play
+ * Try it: `?level=kit_test&enemies=shambler:2,hero,playDead,rusher` spawns those near the player when play
  * starts; `?debug` adds an Enemies folder (spawn in front, kill all, freeze, ignore player).
  * `window.__enemies` is the director (console).
  */
@@ -171,6 +171,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
         shambler: () => spawnAhead('shambler'),
         hero: () => spawnAhead('hero', 8),
         playDead: () => spawnAhead('playDead', 4),
+        rusher: () => spawnAhead('rusher', 9),
         modelShambler: () => {
           const id = firstModel();
           if (id) spawnAhead('shambler', 6, id);
@@ -184,6 +185,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
       f.add(actions, 'shambler').name('spawn shambler ahead');
       f.add(actions, 'hero').name('spawn hero ahead');
       f.add(actions, 'playDead').name('spawn play-dead ahead');
+      f.add(actions, 'rusher').name('spawn rusher ahead');
       f.add(actions, 'modelShambler').name('spawn model shambler ahead');
       f.add(actions, 'killAll').name('kill all');
       f.add(actions, 'clear').name('remove all');

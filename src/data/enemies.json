@@ -29,5 +29,14 @@
     "wakeRadius": 3,
     "wakeBehind": 6,
     "getUp": 1.2
+  },
+  "rusher": {
+    "baseHp": 80,
+    "walk": 1.6,
+    "lurch": [1.85, 0.9, 2.2, 4.0],
+    "attack": { "range": 1.65, "windup": 0.48, "recover": 0.45, "cooldown": 0.75, "damage": 22, "biteDamage": 12, "grabChance": 0.15, "grabDps": 10 },
+    "stagger": 0.55,
+    "alertDelay": [0.15, 0.3],
+    "wanderRadius": 4
   }
 }

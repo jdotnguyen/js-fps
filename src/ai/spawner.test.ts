@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_MAX_ACTIVE, Spawner, variantOf, type SpawnPointData, type SpawnRequest } from './spawner.ts';
+import { readFileSync } from 'node:fs';
+import { validate } from '../core/validate.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import { levelValidator, SPAWN_VARIANTS } from '../data/types/level.ts';
+import { KitRegistry, validateKitManifest } from '../world/registry.ts';
+import { ENEMY_VARIANT_IDS } from './enemyData.ts';
+import { DEFAULT_MAX_ACTIVE, Spawner, spawnPointsOf, variantOf, type SpawnPointData, type SpawnRequest } from './spawner.ts';
 
 const pt = (id: string, extra: Partial<SpawnPointData> = {}): SpawnPointData => ({ id, pos: [0, 0, 0], kind: 'floor', ...extra });
 
@@ -97,4 +103,25 @@ test('variant defaults: corpse spawns are play-deads', () => {
   assert.equal(variantOf(pt('x', { kind: 'corpse' })), 'playDead');
   assert.equal(variantOf(pt('x', { kind: 'corpse', variant: 'shambler' })), 'shambler');
   assert.equal(variantOf(pt('x', { variant: 'hero' })), 'hero');
+  assert.equal(variantOf(pt('x', { variant: 'rusher' })), 'rusher');
+  assert.equal(variantOf(pt('x', { kind: 'corpse', variant: 'rusher' })), 'rusher');
+});
+
+test('spawn points accept every enemy variant, the rusher included, and nothing else', () => {
+  assert.deepEqual([...SPAWN_VARIANTS].sort(), [...ENEMY_VARIANT_IDS].sort());
+  assert.ok((SPAWN_VARIANTS as readonly string[]).includes('rusher'));
+});
+
+test('a level spawn point with "variant": "rusher" validates and spawns rushers', () => {
+  const raw = readLevel('kit_test') as { rooms: Array<{ id: string; spawns?: unknown[] }> };
+  const kits = new KitRegistry(validate(validateKitManifest, JSON.parse(readFileSync(new URL('../data/kit-manifest.json', import.meta.url), 'utf8')), 'kit-manifest'), undefined).ids();
+  const room = raw.rooms[0]!;
+  room.spawns = [{ id: 'sp_rush', pos: [0, 0, 5], kind: 'door', variant: 'rusher', count: 2, interval: 0.2 }];
+  const data = validate(levelValidator(kits), raw, 'kit_test+rusher');
+  const h = harness(spawnPointsOf(data));
+  h.s.reset();
+  h.step(1);
+  assert.deepEqual(h.live.map((r) => r.variant), ['rusher', 'rusher']);
+  room.spawns = [{ id: 'sp_bad', pos: [0, 0, 5], kind: 'door', variant: 'sprinter' }];
+  assert.throws(() => validate(levelValidator(kits), raw, 'kit_test+bad'), /variant/);
 });

@@ -335,3 +335,73 @@ test('reach: Jay on a 1 m crate is still in reach of an enemy beside it', () => 
   run(dir, 10, () => p.hits.length > 0, () => e.sense(p.pos, 'sound', 'player', dir));
   assert.ok(p.hits.length > 0, `no hit (state ${e.state})`);
 });
+
+// The rusher (openspec add-rusher-monster): fast pursuit, frequent lurches, health between a shambler's and a hero's, quick slashes.
+test('rusher: spawns with its own tuning, tougher than a shambler and weaker than a hero', () => {
+  const { dir, log } = director();
+  const r = dir.spawn('rusher', { x: 0, y: 0, z: 0 }, 0);
+  const s = dir.spawn('shambler', { x: 3, y: 0, z: 0 }, 0);
+  const h = dir.spawn('hero', { x: -3, y: 0, z: 0 }, 0);
+  assert.equal(r.variant, 'rusher');
+  assert.equal(r.hero, false);
+  assert.equal(r.body.damage.baseHp, 80);
+  assert.ok(s.body.damage.baseHp < r.body.damage.baseHp && r.body.damage.baseHp < h.body.damage.baseHp);
+  assert.ok(r.tuning.walk > s.tuning.walk, 'walks faster');
+  assert.ok(r.tuning.attack.windup < s.tuning.attack.windup, 'winds up faster');
+  assert.ok(r.tuning.attack.range > s.tuning.attack.range, 'reaches further');
+  assert.ok(r.tuning.attack.grabChance < s.tuning.attack.grabChance, 'grabs less, slashes more');
+  assert.ok(r.tuning.lurch[3] < s.tuning.lurch[2], 'lurches more often');
+  assert.ok((kinds(log, 'enemy:spawned') as Array<{ variant: string }>).some((x) => x.variant === 'rusher'));
+});
+
+/** Metres per second covered in a steady chase toward a player 16 m away (lurches included). */
+function chaseSpeed(variant: 'rusher' | 'shambler'): number {
+  const { dir } = director();
+  const p = stubTarget('player', [0, 0, 8], { grabbable: false });
+  dir.addTarget(p);
+  const e = dir.spawn(variant, { x: 0, y: 0, z: -8 }, Math.PI);
+  e.sense(p.pos, 'sound', 'player', dir);
+  let chaseT = 0;
+  let from = 0;
+  let to = 0;
+  let timed = 0;
+  run(dir, 12, () => e.motor.z > 3, () => {
+    e.sense(p.pos, 'sound', 'player', dir);
+    if (e.state !== 'chase') return;
+    chaseT += 1 / 60;
+    // Past the first half second (turning and getting up to speed).
+    if (chaseT < 0.5) return;
+    if (timed === 0) from = e.motor.z;
+    to = e.motor.z;
+    timed += 1 / 60;
+  });
+  assert.ok(timed > 0.5, `${variant} chased for ${timed.toFixed(2)} s`);
+  return (to - from) / timed;
+}
+
+test('rusher: pursues at about twice a shambler\'s speed', () => {
+  const rusher = chaseSpeed('rusher');
+  const shambler = chaseSpeed('shambler');
+  assert.ok(rusher > 1.4 && rusher < 2.0, `rusher ${rusher.toFixed(2)} m/s`);
+  assert.ok(shambler > 0.6 && shambler < 1.0, `shambler ${shambler.toFixed(2)} m/s, as before the rusher`);
+  assert.ok(rusher > 1.7 * shambler, `rusher ${rusher.toFixed(2)} vs shambler ${shambler.toFixed(2)} m/s`);
+});
+
+test('rusher: a quick slash, landing about half a second after the windup starts', () => {
+  const { dir } = director();
+  const p = stubTarget('player', [0, 0, 0], { grabbable: false });
+  dir.addTarget(p);
+  dir.rng.chance = () => false; // no grab: a slash
+  const e = dir.spawn('rusher', { x: 0, y: 0, z: -1.5 }, Math.PI);
+  e.sense(p.pos, 'sound', 'player', dir);
+  let windup = -1;
+  let t = 0;
+  run(dir, 6, () => p.hits.length > 0, () => {
+    t += 1 / 60;
+    if (windup < 0 && e.state === 'windup') windup = t;
+  });
+  assert.ok(windup >= 0, 'wound up');
+  assert.equal(p.hits[0]?.kind, 'swipe');
+  assert.equal(p.hits[0]?.amount, 22);
+  assert.ok(t - windup < 0.6, `hit ${(t - windup).toFixed(2)} s after the windup (a shambler takes 0.8 s)`);
+});
