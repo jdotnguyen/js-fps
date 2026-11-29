@@ -5,12 +5,20 @@
   display: flex;
   align-items: center;
   padding: 0 7vw;
-  background: linear-gradient(90deg, rgb(3 7 9 / 0.88) 0%, rgb(3 7 9 / 0.6) 45%, rgb(3 7 9 / 0.15) 100%);
   backdrop-filter: blur(2px);
   font-family: var(--mono);
   color: var(--visor);
 }
 #menu[hidden] { display: none; }
+/* The shade behind the panel, a layer of its own so it can fade with the panel. */
+#menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(3 7 9 / 0.88) 0%, rgb(3 7 9 / 0.6) 45%, rgb(3 7 9 / 0.15) 100%);
+}
 .menu-panel {
   width: min(460px, 90vw);
   max-height: 86vh;
@@ -111,6 +119,75 @@
 .menu-field.toggle input { accent-color: #9fd8e6; width: 1rem; height: 1rem; }
 .menu-field.toggle small { grid-column: 2; color: rgb(207 232 240 / 0.5); font-size: 0.72rem; margin-top: -0.3rem; }
 .menu-field :focus-visible { outline: 2px solid #9fd8e6; outline-offset: 2px; }
+
+/*
+ * The visor entrance and leave (pause-transitions; openspec animate-pause-menu D3). Menu (menu.ts) adds the classes.
+ * The panel opens with a mask, not a clip-path, and nothing animates `display`, `visibility` or `pointer-events`: every
+ * button takes clicks from the first frame.
+ */
+#menu:has(> .menu-enter-visor)::before { animation: menu-plain-fade 150ms linear; }
+.menu-enter-visor {
+  /* The line drawn down the left border, which stays clear over it until the line is down. */
+  background-image: linear-gradient(#4fd6d0, #4fd6d0);
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(#000, #000);
+  mask-repeat: no-repeat;
+  animation:
+    menu-visor-line 80ms ease-out both,
+    menu-visor-unfold 140ms cubic-bezier(0.2, 0.7, 0.2, 1) 40ms both,
+    menu-visor-tear 50ms steps(1, end) 240ms,
+    /* Last to end: menu.ts ends the entrance on it. */
+    menu-visor-settle 400ms linear both;
+}
+.menu-enter-visor .menu-btn {
+  /* Only the opacity fills backwards, so a button still to appear is already in its place. */
+  animation:
+    menu-plain-fade 100ms linear calc(120ms + var(--i, 0) * 30ms) backwards,
+    menu-visor-slide 100ms ease-out calc(120ms + var(--i, 0) * 30ms);
+}
+.menu-leave {
+  border-left-color: #4fd6d0;
+  mask-image: linear-gradient(#000, #000);
+  mask-repeat: no-repeat;
+  animation: menu-leave 120ms ease-in forwards;
+}
+#menu.menu-leaving { pointer-events: none; backdrop-filter: none; }
+#menu.menu-leaving::before { animation: menu-plain-out 120ms linear forwards; }
+
+.reduced-flashing .menu-enter-visor {
+  animation:
+    menu-visor-line 80ms ease-out both,
+    menu-visor-unfold 140ms cubic-bezier(0.2, 0.7, 0.2, 1) 40ms both,
+    menu-visor-settle 400ms linear both;
+}
+/* Reduced motion: a plain fade in and out. After the reduced-flashing rule, which it overrides. */
+.reduced-motion .menu-enter-visor { background-image: none; mask-image: none; animation: menu-plain-fade 150ms linear both; }
+.reduced-motion .menu-enter-visor .menu-btn { animation: none; }
+.reduced-motion .menu-leave { border-left-color: rgb(207 232 240 / 0.35); mask-image: none; animation: menu-plain-out 150ms linear forwards; }
+#menu.reduced-motion.menu-leaving::before { animation-duration: 150ms; }
+.menu-instant, .menu-instant * { animation: none !important; }
+
+@keyframes menu-visor-line { from { background-size: 2px 0; } to { background-size: 2px 100%; } }
+@keyframes menu-visor-unfold { from { mask-size: 2px 100%; } to { mask-size: 100% 100%; } }
+/* One glitch frame as the panel lands. */
+@keyframes menu-visor-tear {
+  from, to { translate: 6px 0; filter: brightness(1.9) saturate(1.5); box-shadow: inset -4px 0 0 rgb(79 214 208 / 0.85); }
+}
+@keyframes menu-visor-settle {
+  0%, 60% { border-left-color: transparent; }
+  61% { border-left-color: #4fd6d0; }
+  100% { border-left-color: rgb(207 232 240 / 0.35); }
+}
+@keyframes menu-visor-slide { from { translate: -10px 0; } }
+/* Back to the line. */
+@keyframes menu-leave {
+  0% { mask-size: 100% 100%; opacity: 1; }
+  70% { opacity: 1; }
+  100% { mask-size: 2px 100%; opacity: 0; }
+}
+@keyframes menu-plain-fade { from { opacity: 0; } }
+@keyframes menu-plain-out { to { opacity: 0; } }
 
 #interact {
   position: absolute;

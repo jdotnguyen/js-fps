@@ -98,7 +98,7 @@ export function createAudioContext(): AudioContext {
 /** Procedural sounds needed on the title screen before any 3D session loads. */
 export const UI_SOUND_NAMES: ReadonlyArray<keyof typeof SOUND_SPECS> = ['uiHover', 'uiSelect'];
 /** Recorded samples needed on the title screen before any 3D session loads. */
-export const UI_SAMPLE_NAMES: ReadonlyArray<SampleName> = ['uiHover', 'uiSelect', 'uiMenuOpen'];
+export const UI_SAMPLE_NAMES: ReadonlyArray<SampleName> = ['uiHover', 'uiSelect', 'uiMenuOpen', 'uiVisorEngage', 'uiVisorDisengage'];
 
 function isPrioritySample(name: SampleName): boolean {
   return (
@@ -490,7 +490,7 @@ export class AudioEngine {
     await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
   }
 
-  /** Load only the 3 menu UI samples for fast shell boot. */
+  /** Load only the menu UI samples for fast shell boot. */
   loadUiSamples(): Promise<void> {
     return this.loadSamples({ names: UI_SAMPLE_NAMES, concurrency: 3 });
   }

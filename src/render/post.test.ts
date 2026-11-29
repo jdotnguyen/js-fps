@@ -76,6 +76,21 @@ test('the grade effect uses the uniform objects post.grade hands out', () => {
   assert.equal(effect.uniforms.get('uDamage')!.value, 0.8);
 });
 
+test('the paused look: off by default, where every term of it leaves the grade unchanged', () => {
+  const { effect, grade } = createGradeEffect();
+  for (const name of ['uPause', 'uPauseFringe'] as const) {
+    assert.equal(grade[name].value, 0, `${name} is off by default`);
+    assert.equal(effect.uniforms.get(name), grade[name], name);
+  }
+  // At 0 the fringe adds nothing to the aberration and both mixes have a weight of 0; nothing else reads either.
+  const shader = effect.getFragmentShader();
+  assert.match(shader, /c \* \(uAberration \+ uPauseFringe \* [\d.]+\) \* length\(c\)/);
+  assert.match(shader, /col = mix\(col, grey \* vec3\([^)]*\), uPause \* [\d.]+\);/);
+  assert.match(shader, /col = mix\(col, vec3\([^)]*\), uPause \* [\d.]+\);/);
+  assert.equal(shader.match(/\buPause\b/g)!.length, 3, 'declared and used twice');
+  assert.equal(shader.match(/\buPauseFringe\b/g)!.length, 2, 'declared and used once');
+});
+
 test('the grade is handed the live claw marks and nothing for an empty slot', () => {
   const { grade } = createGradeEffect();
   const marks = new HitMarks(() => 0.5);

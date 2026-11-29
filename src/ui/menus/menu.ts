@@ -12,34 +12,86 @@ export interface Screen {
   onBack?: () => void;
 }
 
+/** How a panel arrives when it opens from gameplay (pause-transitions). */
+export type Entrance = 'visor';
+
+export interface MenuOptions {
+  /** Settings > Accessibility, read at each render and close. */
+  reducedMotion?: () => boolean;
+  reducedFlashing?: () => boolean;
+}
+
+/** Ends the entrance if no `animationend` does; the CSS timeline (menu.css) runs 400 ms. */
+const ENTRANCE_TIMEOUT = 450;
+/** The panel's last animation in each entrance, and so the one whose end is the entrance's. */
+const ENTRANCE_ENDS: ReadonlySet<string> = new Set(['menu-visor-settle', 'menu-plain-fade']);
+/** The longest a closing panel stays in the page. */
+const LEAVE_TIMEOUT = 200;
+/** When the title starts to decode, and how long it takes, ms (openspec animate-pause-menu D3, D6). */
+const DECODE_DELAY = 80;
+const DECODE_TIME = 160;
+/** All one cell wide in the menu's monospace font, so the title never changes width. */
+const GLYPHS = '#/\\<>=+01_';
+
+const scramble = (text: string): string => text.replace(/\S/g, () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]!);
+
 /**
  * A stack of menu screens rendered into one overlay. Keyboard: Tab/arrow keys move
  * focus, Enter/Space activate, Esc goes back.
  */
 export class Menu {
   readonly root: HTMLElement;
+  private readonly opts: MenuOptions;
   private stack: Screen[] = [];
+  private panel: HTMLElement | null = null;
+  private lastEntrance: Entrance | null = null;
+  /** Set while an entrance is playing: ends it at once. */
+  private stopEntrance: (() => void) | null = null;
+  /** Set while the panel is closing: undoes the closing state. */
+  private stopLeave: (() => void) | null = null;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, opts: MenuOptions = {}) {
     this.root = root;
+    this.opts = opts;
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        this.back();
+        // The menu's alone, as on the map and terminal: reaching the game's own Esc, the press that resumes would pause
+        // again at once. A held key acts once.
+        e.stopPropagation();
+        if (!e.repeat) this.back();
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         this.moveFocus(e.key === 'ArrowDown' ? 1 : -1);
       }
     });
+    // A hidden tab plays no animation: whatever is half way is finished, so it is never seen half way on return.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      if (this.stopLeave) this.clear();
+      else if (this.stopEntrance) {
+        this.panel?.classList.add('menu-instant');
+        this.stopEntrance();
+      }
+    });
   }
 
+  /** A screen is open. False as soon as a close starts, while the panel is still animating out. */
   get visible(): boolean {
-    return !this.root.hidden;
+    return !this.root.hidden && this.stack.length > 0;
   }
 
-  show(screen: Screen): void {
+  /** The entrance of the last `show`, kept through an animated close; a plain `hide` forgets it. */
+  get entrance(): Entrance | null {
+    return this.lastEntrance;
+  }
+
+  show(screen: Screen, { entrance }: { entrance?: Entrance } = {}): void {
+    // A show during a close is a new opening: toggling `hidden` lets whatever watches for one (the open sound) see it.
+    if (this.endLeave()) this.root.hidden = true;
+    this.lastEntrance = entrance ?? null;
     this.stack = [screen];
-    this.render();
+    this.render(this.lastEntrance);
   }
 
   push(screen: Screen): void {
@@ -61,20 +113,77 @@ export class Menu {
     }
   }
 
-  hide(): void {
+  /**
+   * Close the menu. With `leave`, the panel animates out over whatever is behind it, taking no input: the menu counts as
+   * closed from this call.
+   */
+  hide({ leave = false }: { leave?: boolean } = {}): void {
+    if (leave && this.stopLeave) return;
+    const panel = this.panel;
+    if (!leave || !panel || !this.visible || document.hidden) {
+      this.lastEntrance = null;
+      this.clear();
+      return;
+    }
+    this.stopEntrance?.();
     this.stack = [];
+    this.applyAccessibility();
+    const root = this.root;
+    if (root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    root.inert = true;
+    root.setAttribute('aria-hidden', 'true');
+    root.classList.add('menu-leaving');
+    panel.classList.add('menu-leave');
+    const onEnd = (e: AnimationEvent): void => {
+      if (e.target === panel) this.clear();
+    };
+    panel.addEventListener('animationend', onEnd);
+    const timeout = setTimeout(() => this.clear(), LEAVE_TIMEOUT);
+    this.stopLeave = () => {
+      clearTimeout(timeout);
+      panel.removeEventListener('animationend', onEnd);
+      root.inert = false;
+      root.removeAttribute('aria-hidden');
+      root.classList.remove('menu-leaving');
+    };
+  }
+
+  /** Empty the overlay and hide it. */
+  private clear(): void {
+    this.stopEntrance?.();
+    this.endLeave();
+    this.stack = [];
+    this.panel = null;
     this.root.hidden = true;
     this.root.replaceChildren();
   }
 
-  private render(): void {
+  private endLeave(): boolean {
+    const stop = this.stopLeave;
+    if (!stop) return false;
+    this.stopLeave = null;
+    stop();
+    return true;
+  }
+
+  private applyAccessibility(): void {
+    this.root.classList.toggle('reduced-motion', this.opts.reducedMotion?.() ?? false);
+    this.root.classList.toggle('reduced-flashing', this.opts.reducedFlashing?.() ?? false);
+  }
+
+  private render(entrance: Entrance | null = null): void {
     const screen = this.stack[this.stack.length - 1];
     if (!screen) return this.hide();
+    this.stopEntrance?.();
+    this.applyAccessibility();
+    // An entrance's heading keeps the real title for screen readers beside the one that decodes on screen.
+    const decoding = entrance && !screen.titleArt ? h('span', { 'aria-hidden': 'true', text: screen.title }) : null;
+    const art = screen.titleArt?.() ?? decoding;
     const panel = h(
       'section',
       { class: `menu-panel ${screen.variant ?? ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'menu-title' },
-      screen.titleArt
-        ? h('h1', { id: 'menu-title' }, h('span', { class: 'sr-only', text: screen.title }), screen.titleArt())
+      art
+        ? h('h1', { id: 'menu-title' }, h('span', { class: 'sr-only', text: screen.title }), art)
         : h('h1', { id: 'menu-title', text: screen.title }),
       screen.subtitle ? h('p', { class: 'menu-sub', text: screen.subtitle }) : null,
       ...screen.build(this),
@@ -82,10 +191,47 @@ export class Menu {
     if (this.stack.length > 1) {
       panel.append(h('p', { class: 'menu-hint', text: 'Esc to go back' }));
     }
+    this.panel = panel;
+    if (entrance) {
+      if (document.hidden) panel.classList.add('menu-instant');
+      else this.enter(panel, screen.title, decoding);
+    }
     this.root.replaceChildren(panel);
     this.root.hidden = false;
     const first = panel.querySelector<HTMLElement>('[autofocus]') ?? panel.querySelector<HTMLElement>('button, input, select');
     first?.focus();
+  }
+
+  /** Play the entrance on a new panel. The motion is CSS (menu.css); only the title's decode is scripted. */
+  private enter(panel: HTMLElement, title: string, decoding: HTMLElement | null): void {
+    panel.classList.add('menu-enter-visor');
+    panel.querySelectorAll<HTMLElement>('.menu-btn').forEach((b, i) => b.style.setProperty('--i', String(i)));
+    let frame: number | null = null;
+    if (decoding && !(this.opts.reducedMotion?.() ?? false)) {
+      let start: number | null = null;
+      const tick = (now: number): void => {
+        start ??= now;
+        const done = Math.min(1, Math.max(0, (now - start - DECODE_DELAY) / DECODE_TIME));
+        const resolved = Math.floor(done * title.length);
+        decoding.textContent = title.slice(0, resolved) + scramble(title.slice(resolved));
+        frame = done < 1 ? requestAnimationFrame(tick) : null;
+      };
+      decoding.textContent = scramble(title);
+      frame = requestAnimationFrame(tick);
+    }
+    const onEnd = (e: AnimationEvent): void => {
+      if (e.target === panel && ENTRANCE_ENDS.has(e.animationName)) this.stopEntrance?.();
+    };
+    panel.addEventListener('animationend', onEnd);
+    const timeout = setTimeout(() => this.stopEntrance?.(), ENTRANCE_TIMEOUT);
+    this.stopEntrance = () => {
+      this.stopEntrance = null;
+      clearTimeout(timeout);
+      if (frame !== null) cancelAnimationFrame(frame);
+      if (decoding) decoding.textContent = title;
+      panel.removeEventListener('animationend', onEnd);
+      panel.classList.remove('menu-enter-visor');
+    };
   }
 
   private moveFocus(dir: number): void {

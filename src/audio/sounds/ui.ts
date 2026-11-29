@@ -65,8 +65,11 @@ export const specs = {
 
 export const samples = {
   // Menu UI one-shots (trimmed from Universfield "interface click" and Dragon Studio "menu open").
-  // uiHover / uiSelect replace the procedural versions once loaded; uiMenuOpen has no procedural fallback.
+  // uiHover / uiSelect replace the procedural versions once loaded; the others have no procedural fallback.
   uiHover: 'assets/audio/ui/ui-hover.mp3',
   uiSelect: 'assets/audio/ui/ui-click.mp3',
   uiMenuOpen: 'assets/audio/ui/ui-menu-open.mp3',
+  // The visor taking over and letting go (pause-transitions); Kenney "Interface Sounds". No procedural fallback.
+  uiVisorEngage: 'assets/audio/ui/ui-visor-engage.mp3',
+  uiVisorDisengage: 'assets/audio/ui/ui-visor-disengage.mp3',
 } as const satisfies Record<string, string | readonly string[]>;

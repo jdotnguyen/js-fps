@@ -18,7 +18,7 @@ import { CLEAR_RADIUS, MARK_SLOTS, markRect, markState, type HitMarks } from './
 import { RENDER_TIERS } from './tiers.ts';
 import { createAdaptUniforms, EyeAdaptationPass, type AdaptUniforms } from './eyeAdaptation.ts';
 
-/** Final grade (ADR-0002): eye adaptation, chromatic aberration, lift/gain, vignette, film grain, damage tint, claw marks. */
+/** Final grade (ADR-0002): eye adaptation, chromatic aberration, lift/gain, vignette, film grain, damage tint, claw marks, paused look. */
 export interface GradeUniforms extends AdaptUniforms {
   uTime: THREE.Uniform<number>;
   uResolution: THREE.Uniform<THREE.Vector2>;
@@ -36,6 +36,9 @@ export interface GradeUniforms extends AdaptUniforms {
   uMarkRect: THREE.Uniform<THREE.Vector4[]>;
   uMarkPlace: THREE.Uniform<THREE.Vector4[]>;
   uMarkState: THREE.Uniform<THREE.Vector2[]>;
+  /** The paused world's look and its brief colour fringe, 0..1 (pause-transitions; driven by `ui/pauseLook.ts`). */
+  uPause: THREE.Uniform<number>;
+  uPauseFringe: THREE.Uniform<number>;
 }
 
 /**
@@ -58,6 +61,8 @@ uniform sampler2D uMarks;
 uniform vec4 uMarkRect[${MARK_SLOTS}];
 uniform vec4 uMarkPlace[${MARK_SLOTS}];
 uniform vec2 uMarkState[${MARK_SLOTS}];
+uniform float uPause;
+uniform float uPauseFringe;
 uniform sampler2D uAdaptState;
 uniform float uAdaptKey;
 uniform float uAdaptOn;
@@ -98,7 +103,7 @@ void gradeMarks(const in vec2 uv, out vec2 cover, out vec2 warp) {
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec2 c = uv - 0.5;
-  vec2 off = c * uAberration * length(c) * 2.0;
+  vec2 off = c * (uAberration + uPauseFringe * 0.012) * length(c) * 2.0;
   vec2 cover;
   vec2 warp;
   gradeMarks(uv, cover, warp);
@@ -131,6 +136,12 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float shown = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(col, vec3(shown * 0.75 + 0.085, shown * 0.03, shown * 0.025), cover.y * 0.7);
   col = mix(col, vec3(shown * 0.22 + 0.032, shown * 0.012, shown * 0.01), cover.x);
+
+  // Paused: the frozen world drains towards a cold grey, then dims towards a lifted floor rather than being multiplied
+  // down, so a dark room or a low-health frame is not crushed to black.
+  float grey = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(col, grey * vec3(0.82, 1.04, 1.12), uPause * 0.75);
+  col = mix(col, vec3(0.004, 0.009, 0.012), uPause * 0.35);
 
   col *= 1.0 - uVignette * smoothstep(0.2, 0.85, length(c) * 1.45);
 
@@ -193,6 +204,8 @@ export function createGradeEffect(adapt: AdaptUniforms = createAdaptUniforms()):
     uMarkRect: new THREE.Uniform(Array.from({ length: MARK_SLOTS }, () => new THREE.Vector4())),
     uMarkPlace: new THREE.Uniform(Array.from({ length: MARK_SLOTS }, () => new THREE.Vector4(0.5, 0.5, 1, 0))),
     uMarkState: new THREE.Uniform(Array.from({ length: MARK_SLOTS }, () => new THREE.Vector2())),
+    uPause: new THREE.Uniform(0),
+    uPauseFringe: new THREE.Uniform(0),
   };
   const effect = new Effect('GradeEffect', GRADE_FRAG, {
     blendFunction: BlendFunction.SRC,

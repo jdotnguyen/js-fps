@@ -350,12 +350,22 @@ export async function bootApp(): Promise<void> {
       }
     });
     const playMenuOpen = (): void => {
+      // Opened from gameplay, the visor engages instead (pause-transitions); the general sound stands in until its sample
+      // is in.
+      const visor = menu.entrance === 'visor' && menuAudio.hasSound('uiVisorEngage');
       try {
-        menuAudio.play('uiMenuOpen', { bus: 'ui', gain: 0.8, reverb: 0.1 });
+        if (visor) menuAudio.play('uiVisorEngage', { bus: 'ui', gain: 1, reverb: 0.1 });
+        else menuAudio.play('uiMenuOpen', { bus: 'ui', gain: 0.8, reverb: 0.1 });
       } catch {
         /* sample not loaded (yet) */
       }
     };
+    // Resuming from the pause menu or a save station. The map and terminal hid the menu, which forgot the entrance.
+    shellEvents.on('game:mode', ({ mode, from }) => {
+      if (from !== 'paused' || mode !== 'playing' || menu.entrance !== 'visor') return;
+      // Quieter than the engage: the menu output is no longer dipped for the pause.
+      if (menuAudio.hasSound('uiVisorDisengage')) menuAudio.play('uiVisorDisengage', { bus: 'ui', gain: 0.45, reverb: 0.1 });
+    });
     let menuOpenPending = false;
     const onMenuShown = (): void => {
       if (credits?.open) return;

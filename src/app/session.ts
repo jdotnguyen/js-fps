@@ -149,6 +149,7 @@ import { Subtitles } from '../ui/hud/subtitles.ts';
 import type { LoadingScreen } from '../ui/loadingScreen.ts';
 import { DEFAULT_LEVEL, type AutoLoadPlan, type LaunchPlan } from './launch.ts';
 import { ContactShadows, contactBodies } from '../render/contactShadows.ts';
+import { snap as snapPauseLook, step as stepPauseLook } from '../ui/pauseLook.ts';
 
 const GRAIN = 0.035;
 const TEXTURE_UPLOAD_BATCH = 8;
@@ -1549,6 +1550,31 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const sceneFreeze = (freeze = new SceneFreeze({ frozen: () => held || game.mode === 'paused' || tutorials.blocking, audio }));
     events.on('game:mode', () => sceneFreeze.sync());
     cleanups.push(pauseWhenHidden(document, game));
+    // The paused world's look (pause-transitions, openspec animate-pause-menu D4): it runs on real frame time over the
+    // held picture, and never outlives the playthrough.
+    let pauseLook = snapPauseLook(0);
+    const applyPauseLook = (): void => {
+      if (!post) return;
+      post.grade.uPause.value = pauseLook.amount;
+      post.grade.uPauseFringe.value = pauseLook.fringe;
+    };
+    const resetPauseLook = (): void => {
+      pauseLook = snapPauseLook(0);
+      applyPauseLook();
+    };
+    events.on('game:mode', ({ mode }) => {
+      if (mode === 'title') resetPauseLook();
+    });
+    // A hidden tab has no frames to play the change over, so it is already finished on return (D8). Registered after
+    // `pauseWhenHidden`, which pauses first.
+    const snapHiddenPause = (): void => {
+      if (document.hidden && game.mode === 'paused') pauseLook = snapPauseLook(1);
+    };
+    document.addEventListener('visibilitychange', snapHiddenPause);
+    cleanups.push(() => {
+      document.removeEventListener('visibilitychange', snapHiddenPause);
+      resetPauseLook();
+    });
     events.on('game:saveStation', () => shellEvents.emit('game:saveStation', {}));
     events.on('game:map', () => shellEvents.emit('game:map', {}));
 
@@ -2338,6 +2364,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         post!.grade.uDamage.value = showHurt ? player.damageFx : 0;
         post!.grade.uHitFlash.value = showHurt ? player.hitFlash : 0;
         post!.grade.uHitDir.value.copy(player.hitDir);
+        const { reducedMotion, reducedFlashing } = settings.get();
+        pauseLook = stepPauseLook(pauseLook, { target: game.mode === 'paused' ? 1 : 0, dt: frameDt, reducedMotion, reducedFlashing });
+        applyPauseLook();
         hurtAudio.update(showHurt && player.vitals.low);
         hitMarks.update(sceneDt);
         setHitMarks(post!.grade, showHurt ? hitMarks : null);

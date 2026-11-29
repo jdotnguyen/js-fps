@@ -7,7 +7,7 @@ Defines what holds still and what is still heard while the game is paused or wai
 ## Requirements
 
 ### Requirement: A frozen scene holds still
-The scene SHALL be frozen while the pause menu, the map, a save station screen or a tutorial pop-up is open. While frozen, nothing in the scene SHALL advance: characters, doors, reloads, the weapon, effects, water, surveillance feeds and anything due after an amount of play time. Menus, HUD highlights and interface messages SHALL keep working.
+The scene SHALL be frozen while the pause menu, the map, a save station screen or a tutorial pop-up is open. While frozen, nothing in the scene SHALL advance: characters, doors, reloads, the weapon, effects, water, surveillance feeds and anything due after an amount of play time. Menus, HUD highlights and interface messages SHALL keep working. The paused world's colour treatment (pause-transitions) is presentation over the frozen picture and SHALL NOT count as the scene advancing.
 
 #### Scenario: Pause during a reload
 - **WHEN** the player pauses halfway through a reload, waits 10 s and resumes
@@ -24,6 +24,10 @@ The scene SHALL be frozen while the pause menu, the map, a save station screen o
 #### Scenario: Pause during a title card
 - **WHEN** the player pauses while a title card is up
 - **THEN** the card is still up on resume and stays for the rest of its time
+
+#### Scenario: The paused look changes while the scene holds
+- **WHEN** the player pauses and the world drains of colour over the next 250 ms
+- **THEN** no character, door, effect or timer in the scene moves on during that change or after it
 
 ### Requirement: Scene sound holds and resumes in place
 When the scene freezes, all scene sound SHALL stop within about 50 ms without an audible click: voices, effects, ambience, loops, scripted music, score, in-world radio, and any fade or echo in progress. On resume each SHALL continue from where it stopped. Nothing SHALL play late or in a burst because of the freeze.

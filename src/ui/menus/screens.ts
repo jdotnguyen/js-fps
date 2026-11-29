@@ -38,7 +38,10 @@ type BoolKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never 
 /** Wires the title, pause, save-station, load, new-game and settings screens (ADR-0016). */
 export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
   const { game, saves, settings, difficulties, events } = deps;
-  const menu = new Menu(root);
+  const menu = new Menu(root, {
+    reducedMotion: () => settings.get().reducedMotion,
+    reducedFlashing: () => settings.get().reducedFlashing,
+  });
 
   const diffLabel = (id: DifficultyId): string => difficulties[id].label;
   const describe = (s: SaveData): string =>
@@ -316,12 +319,14 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
     };
   };
 
-  events.on('game:mode', ({ mode }) => {
+  // The pause menu and save station arrive from gameplay with the visor entrance, and leave over the resumed game
+  // (pause-transitions).
+  events.on('game:mode', ({ mode, from }) => {
     if (mode === 'title') menu.show(titleScreen());
-    else if (mode === 'paused') menu.show(pauseScreen());
-    else menu.hide();
+    else if (mode === 'paused') menu.show(pauseScreen(), { entrance: 'visor' });
+    else menu.hide({ leave: from === 'paused' });
   });
-  events.on('game:saveStation', () => menu.show(saveStationScreen()));
+  events.on('game:saveStation', () => menu.show(saveStationScreen(), { entrance: 'visor' }));
   // The map overlay pauses the game but draws its own screen (ADR-0024).
   events.on('game:map', () => menu.hide());
   return menu;
