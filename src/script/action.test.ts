@@ -510,7 +510,7 @@ test('R05 first contact (trim-lab-wing-encounters): no fight; the creature passe
   // station-power spec: the blackout follows the last bang, then the door closes and the checkpoint saves on backup power.
   const lastBang = g.log.lastIndexOf('sfx ductBang');
   assert.ok(lastBang < at(g, 'say blackout_radio_ops_01 overlap'));
-  inOrder(g, [...['blackout_radio_ops_01', 'blackout_radio_dock_01', 'blackout_radio_launch_01', 'blackout_radio_ops_02'].map((l) => `say ${l} overlap`), 'say blackout_pa_power_01 overlap', 'sfx powerDown', 'power backup', 'door D_R05_R06 closed', 'checkpoint cp_contact_clear']);
+  inOrder(g, [...['blackout_radio_ops_01', 'blackout_radio_launch_01', 'blackout_radio_ops_02'].map((l) => `say ${l} overlap`), 'say blackout_pa_power_01 overlap', 'sfx powerDown', 'power backup', 'door D_R05_R06 closed', 'checkpoint cp_contact_clear']);
   assert.equal(g.host.flags['contact_done'], true);
   assert.equal(count(g, 'checkpoint cp_contact_clear'), 1);
   assert.equal(g.host.flags['station_power'], 'backup');
@@ -1457,12 +1457,12 @@ test('checkpoint-restore "Resume after a pause": returning from pause mid-scene 
 
 test('station-power "Panicked radio chatter": the calls come one after another, each letting the next start about 1 s before it ends', () => {
   const steps = byId.get('contact')!.steps as Array<Record<string, unknown>>;
-  const calls = ['blackout_radio_ops_01', 'blackout_radio_dock_01', 'blackout_radio_launch_01'];
+  const calls = ['blackout_radio_ops_01', 'blackout_radio_launch_01'];
   for (const line of calls) {
     const i = steps.findIndex((s) => s['line'] === line);
     assert.ok(i >= 0 && steps[i]!['overlap'] === true && steps[i]!['wait'] === false, line);
     const next = steps[i + 1]!;
-    // The wait is the clip's length minus about 1 s; the shortest clip runs 3.7 s.
+    // The wait is the clip's length minus about 1 s; the shortest clip runs 4 s.
     assert.ok(next['do'] === 'wait' && (next['s'] as number) >= 2.5, `${line} is followed by a wait of at least 2.5 s`);
   }
 });

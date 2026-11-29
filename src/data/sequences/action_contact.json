@@ -104,17 +104,7 @@
    },
    {
     "do": "wait",
-    "s": 2.7
-   },
-   {
-    "do": "say",
-    "line": "blackout_radio_dock_01",
-    "wait": false,
-    "overlap": true
-   },
-   {
-    "do": "wait",
-    "s": 5
+    "s": 3
    },
    {
     "do": "say",

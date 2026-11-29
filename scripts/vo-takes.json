@@ -3220,5 +3220,20 @@
     ],
     "at": "2026-11-29T16:29:26.842Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_radio_ops_01",
+    "speakers": [
+      "radio_ops"
+    ],
+    "voices": [
+      "Zephyr"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "blackout_radio_ops_01"
+    ],
+    "at": "2026-11-29T18:42:07.517Z",
+    "source": "generated"
   }
 ]

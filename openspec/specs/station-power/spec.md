@@ -20,19 +20,19 @@ control during it.
 - **THEN** the chatter, PA notice and power-down do not play again
 
 ### Requirement: Panicked radio chatter
-The beat SHALL open with radio lines from four new speakers calling in incidents in other parts of the station. The calls SHALL come one after another, each starting about 1 s before the previous call ends, at least two SHALL end cut off mid-sentence, and the lines SHALL play on the radio channel with subtitles.
+The beat SHALL open with a short radio exchange: Station Ops asks the Launch Hall to report hull damage, the Launch Hall calls back in a panic, and Ops loses it. The calls SHALL come one after another, each starting about 1 s before the previous call ends, at least two SHALL end cut off mid-sentence, and the lines SHALL play on the radio channel with subtitles.
 
 #### Scenario: Chatter over the radio
 - **WHEN** the chatter plays
-- **THEN** the player hears `radio_ops`, `radio_dock`, `radio_hydro` and `radio_launch` on the radio channel in turn, each call starting 0.5-1.5 s before the one before it ends, never more than two at once
-- **AND** each subtitle names the speaker by its station post: "Station Ops", "Docking Ring", "Hydroponics" or "Launch Hall"
+- **THEN** the player hears `radio_ops`, `radio_launch` and `radio_ops` again on the radio channel in turn, each call starting 0.5-1.5 s before the one before it ends, never more than two at once
+- **AND** each subtitle names the speaker by its station post: "Station Ops" or "Launch Hall"
 
 #### Scenario: Place names in the calls
 - **WHEN** a call names part of the station
 - **THEN** it uses a name the station uses, such as "Docking Ring", "Launch Hall" or "launch trunk", and never "moon pool"
 
 ### Requirement: Radio speakers and voices
-The four radio speakers SHALL be new speakers, each with one locked Gemini TTS voice and one pinned model, recorded in the voice cast like every other speaker.
+The four radio speakers SHALL be new speakers, each with one locked Gemini TTS voice and one pinned model, recorded in the voice cast like every other speaker. The blackout beat uses `radio_ops` and `radio_launch`; `radio_dock` and `radio_hydro` stay in the cast with no lines.
 
 #### Scenario: Speaker IDs and voices
 - **WHEN** the voice cast is read
