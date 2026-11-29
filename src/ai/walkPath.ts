@@ -172,6 +172,8 @@ export interface FollowOptions {
   lookahead?: number;
   /** Speed at the end of the walk; 0 eases to a stop exactly. */
   endSpeed?: number;
+  /** How fast it speeds up (m/s²; default a walk's, `WALK_SHAPE.accel`). A creature's rush is harder. */
+  accel?: number;
 }
 
 export interface FollowStep {
@@ -262,7 +264,7 @@ export class PathFollower {
     const cap = Math.min(this.capAt(this.at), this.capAt(Math.min(this.length, this.at + 0.3)));
     // Far off the line (shoved, stepped round someone): don't sprint back, just walk.
     const target = Math.min(cap, this.opts.speed);
-    const accel = target > this.speed ? WALK_SHAPE.accel : WALK_SHAPE.decel * 2;
+    const accel = target > this.speed ? (this.opts.accel ?? WALK_SHAPE.accel) : WALK_SHAPE.decel * 2;
     const dv = target - this.speed;
     this.speed += Math.sign(dv) * Math.min(Math.abs(dv), accel * dt);
     // Never overshoot the spot in one frame.

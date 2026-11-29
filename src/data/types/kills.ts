@@ -77,7 +77,7 @@ export function clipSpeedAt(speed: ClipSpeed | undefined, t: number): number {
  * off. As it starts, its load is thrown with `burst` (physics on) or laid out from `group` (off). Neither moves anything
  * in a skipped or restored kill: that kill's `layout` events lay the groups out instead.
  */
-export const KILL_EVENTS = ['pose', 'sfx', 'kick', 'gore', 'glass', 'tear', 'die', 'creature', 'light', 'toGlass', 'face', 'stinger', 'pin', 'grip', 'attackerPose', 'attackerPerf', 'haulTo', 'slam', 'throw', 'drag', 'infect', 'backTo', 'walkTo', 'attackerLook', 'knock', 'layout', 'touch', 'look', 'sweep', 'tip'] as const;
+export const KILL_EVENTS = ['pose', 'sfx', 'kick', 'gore', 'glass', 'tear', 'die', 'creature', 'light', 'toGlass', 'face', 'stinger', 'pin', 'grip', 'attackerPose', 'attackerPerf', 'haulTo', 'slam', 'throw', 'drag', 'infect', 'backTo', 'walkTo', 'attackerLook', 'knock', 'layout', 'touch', 'look', 'sweep', 'tip', 'say'] as const;
 
 /**
  * The parts of the victim a `touch` event (voss-death-scene D4) puts on a mark: a hand (its wrist joint), a hip (the hip
@@ -109,6 +109,18 @@ const joint: Validator<JointName> = (v, p) => {
   return s as JointName;
 };
 
+/**
+ * `touch` `follow` (priya-backstab-at-glass D2): a moving point the part keeps to, read every frame before her limb IK:
+ * `{ blade, at }` a fraction along one of the attacker's blades (0 = root, 1 = tip), or `{ attacker }` one of its joints.
+ */
+export type TouchFollow = { blade: 'L' | 'R'; at: number } | { attacker: JointName };
+const touchFollow: Validator<TouchFollow> = (v, p) => {
+  const o = obj({ blade: optional(oneOf(['L', 'R'] as const)), at: optional(numRange(0, 1)), attacker: optional(joint) })(v, p);
+  if (o.attacker !== undefined && o.blade === undefined && o.at === undefined) return { attacker: o.attacker };
+  if (o.attacker === undefined && o.blade !== undefined && o.at !== undefined) return { blade: o.blade, at: o.at };
+  throw new ValidationError(p, 'follow is { "blade": "L" | "R", "at": 0..1 } or { "attacker": <joint> }');
+};
+
 const eventShape = {
   /** Seconds after the beat starts. */
   t: numRange(0, 60),
@@ -116,7 +128,10 @@ const eventShape = {
   /** `pose`/`die`: the pose; `creature`: the creature's start pose. */
   pose: optional(str),
   blend: optional(numRange(0, 5)),
-  /** `sfx`: sound names, first one that exists plays (a recording to come, then an existing stand-in); `stinger`: the score stinger. */
+  /**
+   * `sfx`: sound names, first one that exists plays (a recording to come, then an existing stand-in); `stinger`: the score
+   * stinger; `say` (`mauled`, priya-backstab-at-glass D1): the line she says now, from her head, like a beat's `lines`.
+   */
   id: optional(arr(str)),
   /** `sfx`: loudness multiplier (default 1). */
   gain: optional(numRange(0.1, 24)),
@@ -148,11 +163,17 @@ const eventShape = {
   s: optional(numRange(0, 30)),
   /** `glass print`: which palm. */
   hand: optional(oneOf(['L', 'R'] as const)),
+  /**
+   * `glass print` (priya-backstab-at-glass D5): for up to this many seconds the print is dragged along the pane after her
+   * palm, while it is on the glass, as overlapping prints: a smear.
+   */
+  drag: optional(numRange(0.05, 0.4)),
   /** `tear`: wound radius (m). */
   radius: optional(numRange(0, 0.5)),
   /** `light`: the kill's key light on the victim. */
   state: optional(oneOf(['on', 'off', 'dip'] as const)),
-  /** `toGlass`/`haulTo`/`drag`/`walkTo`: walk speed (m/s). `walkTo` is the attacker walking with nothing held (up to 2.2 m/s). */
+  /**
+   * `toGlass`/`haulTo`/`drag`/`walkTo`: walk speed (m/s). `walkTo` is the attacker walking with nothing held (up to 2.2 m/s). */
   speed: optional(numRange(0.1, 8)),
   /** `attackerPose`: the attacker's stepping rate while it moves (1 = as its speed implies; 0.6 = slower, heavier steps). */
   gait: optional(numRange(0.1, 2)),
@@ -162,7 +183,9 @@ const eventShape = {
   behind: optional(numRange(-2, 2)),
   side: optional(numRange(-2, 2)),
   facing: optional(oneOf(['with', 'away'] as const)),
-  /** `grip`: the attacker's hand closes on this victim joint (`joint`), or lets go. `hand` is the attacker's hand; `blade` (0..1) places the grip along the creature's blade (0 = root, 1 = tip; rig-necromorph design D9). */
+  /**
+   * `grip`: the attacker's hand closes on this victim joint (`joint`), or lets go. `touch`: `release` lets go of that
+   * part (it eases off over `blend`). `hand` is the attacker's hand; `blade` (0..1) places the grip along the creature's blade (0 = root, 1 = tip; rig-necromorph design D9). */
   release: optional(bool),
   blade: optional(numRange(0, 1)),
   /**
@@ -184,6 +207,8 @@ const eventShape = {
    * the part. The poses give her the shape; the touch makes the contact. Nothing in a skipped or restored kill.
    */
   part: optional(oneOf(TOUCH_PARTS)),
+  /** `touch`: follow a moving point instead of a mark (see `TouchFollow`); with `hold` it stays on it that long. */
+  follow: optional(touchFollow),
   /**
    * `touch` on `glass`: how far (m) the part's joint stays off the pane's face (default 0). The chest joint sits inside her,
    * so her chest on the pane is the joint about her chest's depth off it.
@@ -357,6 +382,11 @@ const beatShape = {
   startWhen: optional(oneOf(['inReach'] as const)),
   reach: optional(numRange(0.2, 2)),
   /**
+   * `inReach` (priya-backstab-at-glass D3): `back` also needs the attacker on her back's side (away from where she faces,
+   * the glass), and if the beat before runs out of time it closes in behind her, not in front.
+   */
+  side: optional(oneOf(['front', 'back'] as const)),
+  /**
    * The victim's voice in this beat (`mauled`): `lines[0]` plays as the beat starts, `lines[n]` right after impact n.
    * Each impact cuts whatever she is saying first; an empty string is silence.
    */
@@ -369,7 +399,8 @@ const beatShape = {
 /**
  * `mauled`: how the attacker reacts, once, to someone behind the glass while it approaches her (medbay-attack spec "It
  * notices him"). `stare`: it stops, turns to the target and holds still for `hold` s, then goes on. It plays `at` s
- * into the first beat unless a `kill:notice` brings it forward; it never moves a later beat. (`orient`, a short animal
+ * into the first beat (or, with `until`, into the kill, before that beat) unless a `kill:notice` brings it forward; it
+ * never moves a later beat. (`orient`, a short animal
  * head-snap for mindless creatures, is the expected second kind; not built.)
  */
 export const NOTICED_KINDS = ['stare'] as const;
@@ -380,6 +411,11 @@ const noticedShape = {
   target: oneOf(['player'] as const),
   /** The attacker's pose while it stares. */
   pose: optional(str),
+  /**
+   * (priya-backstab-at-glass D10) The stare may come in any beat before this one, and `at` counts from the kill's start
+   * instead of the first beat's. Absent: the first beat only.
+   */
+  until: optional(str),
 };
 
 const styleShape = {
@@ -419,6 +455,8 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
   for (const [id, style] of Object.entries(table)) {
     const sp = `${p} > ${id}`;
     if (style.noticed && style.kind !== 'mauled') throw new ValidationError(`${sp} > noticed`, 'only "mauled" kills have an attacker to notice anyone');
+    const until = style.noticed?.until;
+    if (until !== undefined && style.beats.findIndex((b) => b.id === until) < 1) throw new ValidationError(`${sp} > noticed > until`, `"${until}" is not a beat after the first`);
     const seen = new Set<string>();
     style.beats.forEach((b, i) => {
       const bp = `${sp} > beats[${i}]`;
@@ -454,6 +492,7 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
       if (b.startWhen !== undefined && style.kind !== 'mauled') throw new ValidationError(`${bp} > startWhen`, 'only "mauled" kills have an attacker to reach her');
       if (b.startWhen !== undefined && i === 0) throw new ValidationError(`${bp} > startWhen`, 'the first beat has no beat before it to hold');
       if (b.reach !== undefined && b.startWhen === undefined) throw new ValidationError(`${bp} > reach`, '"reach" is for a "startWhen" beat');
+      if (b.side !== undefined && b.startWhen === undefined) throw new ValidationError(`${bp} > side`, '"side" is for a "startWhen" beat');
       for (const [k, e] of (b.events ?? []).entries()) {
         const ep = `${bp} > events[${k}]`;
         if (e.t > b.max) throw new ValidationError(ep, `fires after the beat's time limit (${b.max} s)`);
@@ -462,8 +501,11 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
         if (e.do === 'kick' && (!e.joint || !e.dir)) throw new ValidationError(ep, 'kick needs "joint" and "dir"');
         if (e.do === 'gore' && !['burst', 'chunks', 'spurt', 'pool', 'cough', 'drip'].includes(e.kind ?? '')) throw new ValidationError(ep, 'gore kind is burst | chunks | spurt | pool | cough | drip');
         if (e.do === 'glass' && !['print', 'splat', 'streak', 'crack'].includes(e.kind ?? '')) throw new ValidationError(ep, 'glass kind is print | splat | streak | crack');
+        if (e.drag !== undefined && !(e.do === 'glass' && e.kind === 'print')) throw new ValidationError(`${ep} > drag`, '"drag" is for a glass print');
         if (e.dir === 'pull' && !(e.do === 'glass' && e.kind === 'streak')) throw new ValidationError(ep, '"dir": "pull" is only for a glass streak');
         if (e.do === 'stinger' && e.id?.length !== 1) throw new ValidationError(ep, 'stinger needs one "id"');
+        if (e.do === 'say' && e.id?.length !== 1) throw new ValidationError(ep, 'say needs one "id" (the line)');
+        if (e.do === 'say' && style.kind !== 'mauled') throw new ValidationError(ep, 'say is only for "mauled" kills (other kills leave her lines to the scene)');
         if (e.do === 'knock' && e.reach === undefined) throw new ValidationError(ep, 'knock needs "reach"');
         if (e.do === 'sweep' && (e.from === undefined || !Array.isArray(e.dir) || e.reach === undefined)) throw new ValidationError(ep, 'sweep needs "from", "dir" as [x, z] and "reach"');
         if (e.do === 'tip' && (!e.prop || e.s === undefined)) throw new ValidationError(ep, 'tip needs "prop" and "s"');
@@ -495,7 +537,12 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
         if (e.do === 'attackerPerf' && !e.perf) throw new ValidationError(ep, 'attackerPerf needs "perf"');
         if (e.blade !== undefined && e.do !== 'grip') throw new ValidationError(`${ep} > blade`, '"blade" is for a grip');
         if (e.do === 'grip' && !e.release && !e.joint) throw new ValidationError(ep, 'grip needs "joint" (or "release": true)');
-        if ((e.do === 'haulTo' || e.do === 'walkTo' || e.do === 'slam' || e.do === 'throw' || e.do === 'drag' || e.do === 'backTo' || e.do === 'touch') && !e.mark) throw new ValidationError(ep, `${e.do} needs "mark"`);
+        if ((e.do === 'haulTo' || e.do === 'walkTo' || e.do === 'slam' || e.do === 'throw' || e.do === 'drag' || e.do === 'backTo') && !e.mark) throw new ValidationError(ep, `${e.do} needs "mark"`);
+        if (e.do === 'touch' && [e.mark !== undefined, e.follow !== undefined, e.release === true].filter(Boolean).length !== 1) throw new ValidationError(ep, 'touch needs one of "mark", "follow" or "release": true');
+        if (e.follow !== undefined && e.do !== 'touch') throw new ValidationError(`${ep} > follow`, '"follow" is for a touch');
+        if (e.follow !== undefined && 'blade' in e.follow && style.kind !== 'mauled') throw new ValidationError(`${ep} > follow`, 'only "mauled" kills have an attacker to follow');
+        if (e.follow !== undefined && 'attacker' in e.follow && style.kind !== 'mauled') throw new ValidationError(`${ep} > follow`, 'only "mauled" kills have an attacker to follow');
+        if (e.release !== undefined && e.do !== 'grip' && e.do !== 'touch') throw new ValidationError(`${ep} > release`, '"release" is for a grip or a touch');
         if (e.do === 'touch' && !e.part) throw new ValidationError(ep, 'touch needs "part"');
         if (e.part !== undefined && e.do !== 'touch') throw new ValidationError(`${ep} > part`, '"part" is for a touch');
         if (e.gap !== undefined && !(e.do === 'touch' && e.mark === 'glass')) throw new ValidationError(`${ep} > gap`, '"gap" is for a touch on "glass"');

@@ -1,6 +1,7 @@
 /** Validation for sequence JSON (ADR-0009), with readable paths in every error. */
 import { ValidationError, arr, bool, obj, optional, record, scalar, str, type Validator } from '../core/validate.ts';
 import { stepsV } from './actions.ts';
+import { collectTags } from './tags.ts';
 import type { SequenceDef } from './types.ts';
 
 const id: Validator<string> = (v, p) => {
@@ -42,6 +43,13 @@ export function validateSequences(files: Record<string, unknown>): SequenceDef[]
       const where = Array.isArray(raw) ? `${name}[${i}]` : name;
       const prior = seen.get(def.id);
       if (prior) throw new ValidationError(`${where} > id`, `duplicate sequence id "${def.id}" (also in ${prior})`);
+      // A tag names one moment to start the sequence at (scene-jumps spec), so it may appear once.
+      const tags = new Map<string, string>();
+      for (const { tag, at } of collectTags(def.steps, `${where} > steps`)) {
+        const first = tags.get(tag);
+        if (first) throw new ValidationError(at, `sequence "${def.id}" has the tag "${tag}" twice (also at ${first})`);
+        tags.set(tag, at);
+      }
       seen.set(def.id, where);
       out.push(def);
     }

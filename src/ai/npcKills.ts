@@ -3,7 +3,7 @@ import { bladeCreatureProfile } from '../actors/bodyModelLibrary.ts';
 import type { HumanoidContext } from '../actors/humanoid.ts';
 import type { ClearBand, GoreClip } from '../actors/goreClip.ts';
 import { JOINT_NAMES, type JointName } from '../actors/skeleton.ts';
-import { beatTrack, clipSpeedAt, type KillBeat, type KillEvent, type KillStyle, type KillTable, type TouchPart } from '../data/types/kills.ts';
+import { beatTrack, clipSpeedAt, type KillBeat, type KillEvent, type KillStyle, type KillTable, type TouchFollow, type TouchPart } from '../data/types/kills.ts';
 import type { TargetRef, Vec3Like } from '../script/types.ts';
 import { KillRoute, yawAlong, type RouteKnot } from './killRoute.ts';
 import { KillRun } from './killRun.ts';
@@ -147,6 +147,24 @@ interface Throw {
   arc: number;
 }
 
+/**
+ * A part drawn onto a mark (`touch`, voss-death-scene D4). `follow` reads a moving target every frame (the attacker's
+ * blade or wrist, priya-backstab-at-glass D2). `from` is where the part was held by the touch this one replaced on it,
+ * so the handover blends across instead of dropping back to the pose.
+ */
+interface Touch {
+  part: TouchPart;
+  target: THREE.Vector3;
+  t: number;
+  blend: number;
+  hold: number;
+  plane: THREE.Plane | null;
+  follow: (() => THREE.Vector3 | null) | null;
+  from: { target: THREE.Vector3; weight: number } | null;
+  /** The weight it was last drawn at (the next touch on the part blends from it). */
+  weight: number;
+}
+
 interface ActiveKill {
   npc: string;
   actor: NpcActor;
@@ -164,7 +182,7 @@ interface ActiveKill {
   /** The attacker's held pose (its last `attackerPose`), which it returns to after each slam. */
   attackerPose: string;
   /** The approach in the first beat (`haulTo` there): where it is going, how fast, and whether it has stared yet. */
-  approach: { to: THREE.Vector3; speed: number; face: number | undefined; via: THREE.Vector3[] } | null;
+  approach: { to: THREE.Vector3; speed: number; cap: number; face: number | undefined; via: THREE.Vector3[] } | null;
   /** A `pin` being walked to during play (design D17): the grip waits until the attacker is there. */
   pinning: boolean;
   /** The grip has drawn her into the hand once; until then she is pulled in at most `MAUL.gripDraw` m a frame. */
@@ -172,6 +190,10 @@ interface ActiveKill {
   /** `backTo`: she backs away to a mark, facing the attacker. */
   backing: { to: THREE.Vector3; speed: number } | null;
   stare: { t: number; done: boolean; active: boolean };
+  /** Seconds since the kill's first beat began (a `noticed` stare with `until` counts its `at` from here, D10). */
+  elapsed: number;
+  /** Prints being dragged along the pane after her palm (D5): which palm, seconds left, and where the last one went. */
+  smears: Array<{ hand: 'hand_L' | 'hand_R'; left: number; last: THREE.Vector3; size: number }>;
   /** Where the current `drag` is taking her (a streak from her hand runs that way). */
   dragTo: THREE.Vector3 | null;
   /** A `knock` sweeping for the rest of its beat: what it has hit, and where she was a frame ago (her travel). */
@@ -184,7 +206,7 @@ interface ActiveKill {
   routeBeat: KillBeat | null;
   route: KillRoute | null;
   /** Parts drawn onto marks (`touch`, D4): each eases in over `blend`, holds, and eases out. */
-  touches: Array<{ part: TouchPart; target: THREE.Vector3; t: number; blend: number; hold: number; plane: THREE.Plane | null }>;
+  touches: Touch[];
   /** Route legs already warned about as off their clip's speed (once each per kill). */
   speedWarned: Set<string>;
   /** A `look` glance (D6): seconds left before her head goes back to the beat's gaze (or ahead). */
@@ -192,6 +214,8 @@ interface ActiveKill {
   /** The current beat's resting gaze (D6), or null to look ahead. */
   gaze: (() => THREE.Vector3 | null) | null;
   glass: Glass | null;
+  /** Where `toGlass` stands her when it names a mark (D1), instead of the glass's own stand. */
+  stand: THREE.Vector3 | null;
   arrived: boolean;
   creature: NpcActor | null;
   creatureId: string;
@@ -210,7 +234,7 @@ const LYING_KILL_POSE = /^(corpse|writhing)/;
  * teleport her), the attacker hauls and drags at most `haulMax` m/s, a slam winds up for `windup` s and holds her head on
  * the surface for `hold` s, and her root stays within `lift` m of the floor while held.
  */
-export const MAUL = { gripStep: 0.5, gripDraw: 0.03, liftCarried: 0.5, haulMax: 1.4, walkMax: 2.2, rushMax: 8, windup: 0.32, strike: 0.1, hold: 0.08, lift: [-0.55, 0.15] as const, arc: 0.35, slideS: 0.9, reach: 0.7, inFront: 0.55, arriveSpare: 0.8, easeAllowance: 1.2 };
+export const MAUL = { gripStep: 0.5, gripDraw: 0.03, liftCarried: 0.5, haulMax: 1.4, walkMax: 2.2, rushMax: 8, windup: 0.32, strike: 0.1, hold: 0.08, lift: [-0.55, 0.15] as const, arc: 0.35, slideS: 0.9, reach: 0.7, inFront: 0.55, behind: 0.42, arriveSpare: 0.8, easeAllowance: 1.2, routeEaseAllowance: 3.2, rushAccel: 9, rushTurn: 7, rushClear: 1 };
 /** Crunch variants, rotated so two impacts in a row never use the same one (stand-ins until the recordings exist). */
 const CRUNCHES = ['head_crunch_1', 'head_crunch_2', 'head_crunch_3'];
 /**
@@ -226,6 +250,8 @@ const SLAM_VARIANTS = 3;
 export const ROUTE = { turn: 6, speedTolerance: 0.35, speedFloor: 0.05 } as const;
 /** `touch` defaults (D4): seconds to ease onto the mark and off it again, and to hold it. */
 export const TOUCH = { blend: 0.15, hold: 0.3 } as const;
+/** A dragged print (priya-backstab-at-glass D5): a new print every `spacing` m of travel while the palm is within `onGlass` m of the pane. */
+export const SMEAR = { spacing: 0.025, onGlass: 0.12 } as const;
 /** How long a `look` glance lasts by default (s, D6). */
 export const LOOK_HOLD = 1.2;
 const tmpA = new THREE.Vector3();
@@ -234,6 +260,7 @@ const SIDE_MARGIN = 0;
 const tmpB = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 const tmpQv = new THREE.Vector3();
+const tmpTouch = new THREE.Vector3();
 
 /** Push direction in the body's own frame (it faces -Z, its right is +X). */
 function localDir(dir: KillEvent['dir'], out: THREE.Vector3): THREE.Vector3 {
@@ -325,6 +352,7 @@ export class KillDirector {
       npc,
       actor,
       glass,
+      stand: null,
       arrived: glass === null,
       creature: null,
       creatureId: typeof step['creatureId'] === 'string' ? step['creatureId'] : `${npc}_creature`,
@@ -345,7 +373,9 @@ export class KillDirector {
       attackerPose: 'maul_grip',
       approach: null,
       stare: { t: 0, done: false, active: false },
+      elapsed: 0,
       dragTo: null,
+      smears: [],
       knock: null,
       props: new Map(),
       tips: [],
@@ -398,8 +428,8 @@ export class KillDirector {
         if (!k.instant) this.w.emit('kill:say', { npc, line });
       },
       cutVoice: () => this.w.emit('kill:cut', { npc }),
-      inReach: (beat) => this.inReach(k, beat.reach ?? MAUL.reach),
-      closeIn: () => this.closeIn(k),
+      inReach: (beat) => this.inReach(k, beat),
+      closeIn: (beat) => this.closeIn(k, beat),
     });
     k.run.warn = (m) => this.w.warn(`kill ${npc}: ${m}`);
     const listen = this.w.listen;
@@ -425,6 +455,7 @@ export class KillDirector {
 
   update(dt: number): void {
     for (const k of [...this.active.values()]) {
+      if (k.run.beat) k.elapsed += dt;
       k.run.update(dt);
       if (!k.run.over) {
         this.updateRoute(k, dt);
@@ -441,6 +472,7 @@ export class KillDirector {
       this.updateStare(k, dt);
       if (k.backing) this.updateBacking(k, dt);
       if (k.knock) this.updateKnock(k);
+      if (k.smears.length > 0) this.updateSmears(k, dt);
       if (k.props.size > 0) this.updateJolts(k, dt);
       if (k.tips.length > 0) this.updateTips(k, dt);
       if (k.pinning && k.attacker && !k.attacker.busy) k.pinning = false;
@@ -452,13 +484,21 @@ export class KillDirector {
       const free = k.grip === null && k.thrown === null && k.actor.body.carried === null;
       // A route beat owns her position (D3): no lean. And only while she pounds and arches (D13): from the burst on she
       // falls where she is, and the collapse takes her off the stand point, clear of the creature.
-      const leaning = k.run.beatId === 'glass' || k.run.beatId === 'arch';
-      if (g && free && !k.route && k.arrived && k.actor.body.alive && leaning) {
+      // A `toGlass` to a mark (priya-backstab-at-glass D1) leans her onto it the same way, until something takes hold of her.
+      const leaning = k.run.beatId === 'glass' || k.run.beatId === 'arch' || k.stand !== null;
+      const stand = k.stand ?? g?.stand;
+      if (g && stand && free && !k.route && leaning && k.actor.body.alive && (k.stand ? this.atGlass(k) : k.arrived)) {
         const p = k.actor.position;
         const f = Math.min(1, dt * 6);
-        const x = p.x + (g.stand.x - p.x) * f;
-        const z = p.z + (g.stand.z - p.z) * f;
-        if (Math.hypot(g.stand.x - p.x, g.stand.z - p.z) > 0.005) k.actor.place({ x, y: p.y, z }, g.yaw);
+        const x = p.x + (stand.x - p.x) * f;
+        const z = p.z + (stand.z - p.z) * f;
+        if (k.stand) {
+          // On her own mark she turns onto the pane as a person does, never snapped round (D1, "Turns to the glass").
+          if (Math.hypot(stand.x - p.x, stand.z - p.z) > 0.005) k.actor.place({ x, y: p.y, z });
+          const h = k.actor.body.heading;
+          const d = Math.atan2(Math.sin(g.yaw - h), Math.cos(g.yaw - h));
+          if (Math.abs(d) > 1e-3) k.actor.body.turnHeading(h + THREE.MathUtils.clamp(d, -ROUTE.turn * dt, ROUTE.turn * dt));
+        } else if (Math.hypot(stand.x - p.x, stand.z - p.z) > 0.005) k.actor.place({ x, y: p.y, z }, g.yaw);
       }
       const c = k.creature;
       if (c && k.creatureT < CREATURE_GROW) {
@@ -483,6 +523,8 @@ export class KillDirector {
     for (const k of this.active.values()) {
       if (k.thrown) this.updateThrow(k, dt);
       else if (k.grip && k.attacker && !k.pinning) this.applyGrip(k);
+      // Hands that follow the attacker go back onto it where it and she end the frame (D2).
+      if (k.touches.some((tc) => tc.follow)) this.refollow(k);
       if (k.landed) this.keepOnSide(k);
       if (k.slam?.pending) {
         k.slam.pending = false;
@@ -549,20 +591,46 @@ export class KillDirector {
     k.gripDrawn = false;
   }
 
-  /** `startWhen: inReach`: the attacker stands within `reach` m of her, and is not stopped staring. */
-  private inReach(k: ActiveKill, reach: number): boolean {
+  /**
+   * `startWhen: inReach`: the attacker stands within `reach` m of her, and is not stopped staring. `side: back`
+   * (priya-backstab-at-glass D3): and on her back's side, away from the way she faces.
+   */
+  private inReach(k: ActiveKill, beat: KillBeat): boolean {
     const a = k.attacker;
     if (!a || k.instant) return true;
     if (k.stare.active) return false;
     const v = k.actor.position;
-    return Math.hypot(a.position.x - v.x, a.position.z - v.z) <= reach;
+    const dx = a.position.x - v.x;
+    const dz = a.position.z - v.z;
+    if (Math.hypot(dx, dz) > (beat.reach ?? MAUL.reach)) return false;
+    if (beat.side !== 'back') return true;
+    const h = k.actor.body.heading;
+    if (dx * -Math.sin(h) + dz * -Math.cos(h) >= 0) return false;
+    // Stopped at her back, not passing it: turned to her within 45 degrees.
+    const want = Math.atan2(dx, dz);
+    return Math.abs(Math.atan2(Math.sin(want - a.body.heading), Math.cos(want - a.body.heading))) <= Math.PI / 4;
   }
 
-  /** The beat before ran out of time: walk the attacker in to just in front of her, at the haul cap. */
-  private closeIn(k: ActiveKill): void {
+  /**
+   * The beat before ran out of time: walk the attacker in to just in front of her, at the haul cap; or, for a beat
+   * that takes her from behind (`side: back`, D3), to just behind her, facing her back.
+   */
+  private closeIn(k: ActiveKill, beat?: KillBeat): void {
     const a = k.attacker;
     if (!a) return;
     const v = k.actor.position;
+    if (beat?.side === 'back') {
+      const h = k.actor.body.heading;
+      // Round her on the side it is on (never through her), then closer than in front: a walk stops a little short of
+      // its spot, and it must end within reach of her back.
+      const rx = Math.cos(h);
+      const rz = -Math.sin(h);
+      const side = (a.position.x - v.x) * rx + (a.position.z - v.z) * rz >= 0 ? 1 : -1;
+      const round = { x: v.x + rx * side * 0.75 + Math.sin(h) * 0.15, y: a.position.y, z: v.z + rz * side * 0.75 + Math.cos(h) * 0.15 };
+      const spot = { x: v.x + Math.sin(h) * MAUL.behind, y: a.position.y, z: v.z + Math.cos(h) * MAUL.behind };
+      void a.moveTo(spot, { speed: MAUL.haulMax, yaw: h, track: [round, spot] });
+      return;
+    }
     const d = new THREE.Vector3(a.position.x - v.x, 0, a.position.z - v.z);
     if (d.lengthSq() < 1e-6) d.set(0, 0, -1);
     d.normalize().multiplyScalar(MAUL.inFront);
@@ -740,10 +808,54 @@ export class KillDirector {
         body.setKillTouch(tc.part, null);
         return false;
       }
-      const w = tc.blend <= 1e-6 ? 1 : ease(tc.t / tc.blend) * ease((end - tc.t) / tc.blend);
-      body.setKillTouch(tc.part, tc.target, w, tc.plane);
+      // A followed point is read now, before her limb IK this frame (D2).
+      if (tc.follow) {
+        const at = tc.follow();
+        if (at) tc.target.copy(at);
+      }
+      const into = tc.blend <= 1e-6 ? 1 : ease(tc.t / tc.blend);
+      const out = tc.blend <= 1e-6 ? 1 : ease((end - tc.t) / tc.blend);
+      let w = into * out;
+      let target = tc.target;
+      if (tc.from && into < 1) {
+        // Handed over from the touch before it on this part: from where that one held it, at its weight.
+        target = tmpTouch.copy(tc.from.target).lerp(tc.target, into);
+        w = (tc.from.weight + (1 - tc.from.weight) * into) * out;
+      } else tc.from = null;
+      tc.weight = w;
+      body.setKillTouch(tc.part, target, w, tc.from ? null : tc.plane);
       return true;
     });
+  }
+
+  /** After every body moved this frame: followed points read again and her hands put back on them (D2). */
+  private refollow(k: ActiveKill): void {
+    const body = k.actor.body;
+    if (!body.alive) return;
+    for (const tc of k.touches) {
+      if (!tc.follow || tc.from) continue;
+      const at = tc.follow();
+      if (!at) continue;
+      tc.target.copy(at);
+      body.setKillTouch(tc.part, tc.target, tc.weight, null);
+    }
+    body.resolveKillHands();
+  }
+
+  /** A moving point a `touch` follows (D2): along one of the attacker's blades, or one of its joints. */
+  private followGetter(k: ActiveKill, f: TouchFollow): (() => THREE.Vector3 | null) | null {
+    const a = k.attacker;
+    if (!a) return null;
+    const out = new THREE.Vector3();
+    if ('blade' in f) return () => a.body.bladePoint(f.blade, f.at, out);
+    return () => a.body.jointWorld(f.attacker, out);
+  }
+
+  /** The touch points of `npc`'s victim now, by part: where each is drawn and how strongly (tests, debug). */
+  touchTargets(npc: string): Map<TouchPart, { target: THREE.Vector3; weight: number }> {
+    const out = new Map<TouchPart, { target: THREE.Vector3; weight: number }>();
+    for (const tc of this.active.get(npc)?.touches ?? []) out.set(tc.part, { target: tc.target.clone(), weight: tc.weight });
+    return out;
   }
 
   /** The joint a touch puts on its mark. */
@@ -789,10 +901,28 @@ export class KillDirector {
     return this.active.get(npc)?.stare.active ?? false;
   }
 
-  /** Bring the stare forward (once, only during the first beat while it approaches). */
+  /** Bring the stare forward (once, only while it approaches: the first beat, or the beats before `until`, D10). */
   private notice(k: ActiveKill): void {
-    if (k.stare.done || k.instant || !k.attacker || k.run.beat !== k.run.style.beats[0]) return;
+    if (k.stare.done || k.instant || !k.attacker || !this.stareWindow(k)) return;
     this.beginStare(k);
+  }
+
+  /** Is the attacker still on its way to her: the first beat, or (`noticed.until`, D10) any beat before that one. */
+  private approaching(k: ActiveKill): boolean {
+    return k.run.style.noticed?.until !== undefined ? this.stareWindow(k) : k.run.beat === k.run.style.beats[0];
+  }
+
+  /** May the stare play now: in the first beat, or (`noticed.until`, D10) in any beat before that one. */
+  private stareWindow(k: ActiveKill): boolean {
+    const beats = k.run.style.beats;
+    const until = k.run.style.noticed?.until;
+    const beat = k.run.beat;
+    if (!beat) return false;
+    if (until === undefined) return beat === beats[0];
+    const i = beats.indexOf(beat);
+    const end = beats.findIndex((b) => b.id === until);
+    // Held at the end of the beat before, waiting for the attacker to reach her, is still before `until`.
+    return i >= 0 && i < end;
   }
 
   private beginStare(k: ActiveKill): void {
@@ -816,27 +946,38 @@ export class KillDirector {
     const a = k.attacker;
     if (!n || !a || k.instant) return;
     const first = k.run.style.beats[0]!;
-    if (!k.stare.done && k.run.beat === first && k.run.beatTime >= n.at) this.beginStare(k);
+    const open = this.stareWindow(k);
+    const now = n.until !== undefined ? k.elapsed : k.run.beatTime;
+    if (!k.stare.done && open && now >= n.at) this.beginStare(k);
     if (!k.stare.active) return;
     k.stare.t += dt;
-    if (k.stare.t < n.hold && k.run.beat === first) return;
+    if (k.stare.t < n.hold && open) return;
     k.stare.active = false;
     a.body.setPose(k.attackerPose, 0.4);
     a.turnTo(null);
     // Back to her, making up the hold so the grab still starts on time (at most MAUL.haulMax).
     const ap = k.approach;
-    if (!ap || k.run.beat !== first) return;
+    if (!ap || !open) return;
     // Arrive with time to spare: a walk eases into its turns and its stop, so it runs slower than its nominal speed.
-    const left = (first.s ?? first.max) - k.run.beatTime - MAUL.arriveSpare;
+    // With `until` it has the beats before that one to get there (D10).
+    const end = n.until !== undefined ? k.run.style.beats.findIndex((b) => b.id === n.until) : 1;
+    const span = k.run.style.beats.slice(0, end).reduce((sum, b) => sum + (b.s ?? b.max), 0);
+    const left = (n.until !== undefined ? span - k.elapsed : (first.s ?? first.max) - k.run.beatTime) - MAUL.arriveSpare;
     let dist = 0;
     let from: { x: number; z: number } = a.position;
     for (const p of [...ap.via, ap.to]) {
       dist += Math.hypot(p.x - from.x, p.z - from.z);
       from = p;
     }
-    const speed = Math.min(MAUL.haulMax, Math.max(ap.speed, left > 0.05 ? (dist / left) * MAUL.easeAllowance : MAUL.haulMax));
+    // At most as fast as the approach may go (a rush may make up a long way, priya-backstab-at-glass D10), and never
+    // slower than it was going.
+    // A long walk through doorways and round a room (the beats before `until`) loses more to its turns than a short one.
+    const most = n.until !== undefined ? ap.cap : MAUL.haulMax;
+    const ease = n.until !== undefined ? MAUL.routeEaseAllowance : MAUL.easeAllowance;
+    const speed = Math.min(most, Math.max(ap.speed, left > 0.05 ? (dist / left) * ease : most));
     const track = ap.via.length > 0 ? { track: [...ap.via.map((p) => ({ x: p.x, y: a.position.y, z: p.z })), { x: ap.to.x, y: a.position.y, z: ap.to.z }] } : {};
-    void a.moveTo({ x: ap.to.x, y: a.position.y, z: ap.to.z }, { speed, ...track, ...(ap.face !== undefined ? { yaw: ap.face } : {}) });
+    const lunge = speed > MAUL.haulMax ? { accel: MAUL.rushAccel, turnRate: MAUL.rushTurn, targetClear: MAUL.rushClear } : {};
+    void a.moveTo({ x: ap.to.x, y: a.position.y, z: ap.to.z }, { speed, ...track, ...(ap.face !== undefined ? { yaw: ap.face } : {}), ...lunge });
   }
 
   private updateSlam(k: ActiveKill, dt: number): void {
@@ -1202,7 +1343,8 @@ export class KillDirector {
     const g = k.glass;
     if (!g) return true;
     const p = k.actor.position;
-    if (!k.actor.busy && Math.hypot(g.stand.x - p.x, g.stand.z - p.z) < 0.5) k.arrived = true;
+    const stand = k.stand ?? g.stand;
+    if (!k.actor.busy && Math.hypot(stand.x - p.x, stand.z - p.z) < 0.5) k.arrived = true;
     return k.arrived;
   }
 
@@ -1276,7 +1418,27 @@ export class KillDirector {
         this.setLight(k, e.state ?? 'on');
         return;
       case 'touch': {
-        if (k.instant || !e.part || !e.mark) return;
+        if (k.instant || !e.part) return;
+        const had = k.touches.find((tc) => tc.part === e.part);
+        if (e.release) {
+          // Let go: it eases off from wherever it is now, over `blend`.
+          if (had) {
+            had.blend = Math.max(1e-3, e.blend ?? had.blend);
+            if (had.t < had.blend) had.t = had.blend;
+            had.hold = Math.max(0, had.t - had.blend);
+          }
+          return;
+        }
+        const from = had && had.weight > 0 ? { target: had.target.clone(), weight: had.weight } : null;
+        if (e.follow) {
+          const follow = this.followGetter(k, e.follow);
+          const at = follow?.();
+          if (!follow || !at) return this.w.warn(`kill ${k.npc}: touch follows ${JSON.stringify(e.follow)} but the kill has no attacker`);
+          k.touches = k.touches.filter((tc) => tc.part !== e.part);
+          k.touches.push({ part: e.part, target: at.clone(), t: 0, blend: e.blend ?? TOUCH.blend, hold: e.hold ?? TOUCH.hold, plane: null, follow, from, weight: 0 });
+          return;
+        }
+        if (!e.mark) return;
         // `glass`: the pane's face (or `gap` m off it), at the point nearest the part each frame, so the part slides along
         // the pane as she moves (her chest down it as she sinks).
         let target: THREE.Vector3 | null;
@@ -1293,7 +1455,7 @@ export class KillDirector {
         }
         if (!target) return;
         k.touches = k.touches.filter((tc) => tc.part !== e.part);
-        k.touches.push({ part: e.part, target, t: 0, blend: e.blend ?? TOUCH.blend, hold: e.hold ?? TOUCH.hold, plane });
+        k.touches.push({ part: e.part, target, t: 0, blend: e.blend ?? TOUCH.blend, hold: e.hold ?? TOUCH.hold, plane, follow: null, from, weight: 0 });
         return;
       }
       case 'look': {
@@ -1318,13 +1480,23 @@ export class KillDirector {
         return;
       case 'toGlass': {
         const g = k.glass;
+        // `mark` (priya-backstab-at-glass D1): stand there instead of the glass's own stand, still facing the pane.
+        const at = e.mark && g ? this.routeMark(k, e.mark) : null;
+        // Her back-off (`backTo`) is over: she turns and walks to the glass now.
+        k.backing = null;
+        if (at && g) k.stand = new THREE.Vector3(at.x, k.actor.position.y, at.z);
         if (!g || k.instant) {
+          if (k.instant && g && k.stand) k.actor.place(k.stand, g.yaw);
           k.arrived = true;
           return;
         }
-        void k.actor.moveTo(g.stand, { speed: e.speed ?? 1.5, yaw: g.yaw });
+        void k.actor.moveTo(k.stand ?? g.stand, { speed: e.speed ?? 1.5, yaw: g.yaw });
         return;
       }
+      case 'say':
+        // A line she says at a time in the beat (her lines at the glass, D1), as a beat's `lines` are said.
+        if (!k.instant && e.id?.[0]) this.w.emit('kill:say', { npc: k.npc, line: e.id[0] });
+        return;
       case 'stinger':
         // adaptive-music: the score plays it on the victim's hit (a skipped kill plays none).
         if (!k.instant && e.id?.[0]) this.w.emit('score:stinger', { id: e.id[0], npc: k.npc });
@@ -1381,6 +1553,8 @@ export class KillDirector {
         if (e.release) this.release(k);
         else if (e.joint) {
           k.grip = { hand: e.hand === 'L' ? 'hand_L' : 'hand_R', joint: e.joint, ...(e.blade !== undefined ? { blade: e.blade } : {}) };
+          // Taken off her stand at the glass: nothing leans her back onto it now (D1).
+          k.stand = null;
           k.actor.gripped = true;
           k.actor.stopMove();
         }
@@ -1402,7 +1576,9 @@ export class KillDirector {
         if (!a || !at) return;
         // Hauling (or dragging) her is slow; walking away with nothing held is not (D37).
         // The approach in the first beat is a rush: it holds nothing yet, so it may run (the lab creature breaking in on R08).
-        const cap = (k.run.beat === k.run.style.beats[0] && e.do !== 'drag') || e.do === 'walkTo' ? MAUL.rushMax : MAUL.haulMax;
+        // The approach (the first beat, or with `noticed.until` every beat before it) is a rush: it holds nothing yet.
+        const approaching = this.approaching(k);
+        const cap = (approaching && e.do !== 'drag') || e.do === 'walkTo' ? MAUL.rushMax : MAUL.haulMax;
         // Dragged along the floor: she holds the beat's lying pose, her legs never step.
         if (e.do === 'drag') {
           k.actor.body.carried = k.run.style.beats.find((b) => b.id === k.run.beatId)?.poses[0] ?? 'corpseProne';
@@ -1414,10 +1590,12 @@ export class KillDirector {
         // In the first beat this is the approach: a stare can interrupt it, and the walk then makes up the time.
         k.pinning = false;
         const via = (e.via ?? []).map((m) => this.mark(k, m)).filter((p): p is THREE.Vector3 => p !== null);
-        if (k.run.beat === k.run.style.beats[0]) k.approach = { to: at.clone(), speed: Math.min(e.speed ?? 1.0, cap), face: face ? yaw : undefined, via: via.map((p) => p.clone()) };
+        if (approaching) k.approach = { to: at.clone(), speed: Math.min(e.speed ?? 1.0, cap), cap, face: face ? yaw : undefined, via: via.map((p) => p.clone()) };
         const track = via.length > 0 ? { track: [...via.map((p) => ({ x: p.x, y: a.position.y, z: p.z })), { x: at.x, y: a.position.y, z: at.z }] } : {};
         if (k.instant) a.place(at.setY(a.position.y), yaw);
-        else if (!k.stare.active) void a.moveTo({ x: at.x, y: a.position.y, z: at.z }, { speed: Math.min(e.speed ?? 1.0, cap), ...track, ...(face ? { yaw } : {}) });
+        // A rush faster than a haul lunges: it gets up to speed and round corners hard (priya-backstab-at-glass).
+        const lunge = Math.min(e.speed ?? 1.0, cap) > MAUL.haulMax ? { accel: MAUL.rushAccel, turnRate: MAUL.rushTurn, targetClear: MAUL.rushClear } : {};
+        if (!k.instant && !k.stare.active) void a.moveTo({ x: at.x, y: a.position.y, z: at.z }, { speed: Math.min(e.speed ?? 1.0, cap), ...track, ...(face ? { yaw } : {}), ...lunge });
         return;
       }
       case 'slam': {
@@ -1459,6 +1637,32 @@ export class KillDirector {
     n.from.copy(p);
   }
 
+  /**
+   * A dragged print (D5): while her palm stays on the pane, another print goes down every `SMEAR.spacing` m it travels
+   * across it, overlapping the last, until the drag's time is up. Off the glass, nothing is laid.
+   */
+  private updateSmears(k: ActiveKill, dt: number): void {
+    const g = k.glass;
+    if (!g) {
+      k.smears.length = 0;
+      return;
+    }
+    k.smears = k.smears.filter((sm) => {
+      sm.left -= dt;
+      const palm = k.actor.body.jointWorld(sm.hand, tmpA);
+      if (palm.clone().sub(g.at).dot(g.n) <= SMEAR.onGlass) {
+        const p = palm.clone();
+        if (g.clip.axis === 'z') p.z = g.at.z;
+        else p.x = g.at.x;
+        if (p.distanceTo(sm.last) >= SMEAR.spacing) {
+          this.w.ctx.gore.glassMark(p, g.n, 'print', sm.size, {});
+          sm.last.copy(p);
+        }
+      }
+      return sm.left > 0;
+    });
+  }
+
   private glassMark(k: ActiveKill, e: KillEvent): void {
     const g = k.glass;
     if (!g) return;
@@ -1481,6 +1685,11 @@ export class KillDirector {
     }
     if (kind === 'crack') {
       this.w.ctx.gore.glassMark(p, g.n, 'crack', e.size ?? 0.6);
+      return;
+    }
+    if (kind === 'print' && e.drag !== undefined) {
+      this.w.ctx.gore.glassMark(p, g.n, 'print', e.size ?? 0.25, {});
+      k.smears.push({ hand: e.hand === 'R' ? 'hand_R' : 'hand_L', left: e.drag, last: p.clone(), size: e.size ?? 0.25 });
       return;
     }
     const side = new THREE.Vector3(-g.n.z, 0, g.n.x);

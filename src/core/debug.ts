@@ -1,15 +1,17 @@
 import type { GUI } from 'three/examples/jsm/libs/lil-gui.module.min.js';
 
-/** URL flags (ADR-0001): ?debug, ?seq=<id>, ?cp=<id>. */
+/** URL flags (ADR-0001): ?debug, ?seq=<id> (with &at=<tag>, from that step on: scene-jumps), ?cp=<id>. */
 export interface DebugFlags {
   enabled: boolean;
   seq: string | null;
+  /** `&at=<tag>`: start `seq` at the step with that tag (scene-jumps spec). */
+  at: string | null;
   cp: string | null;
 }
 
 export function readDebugFlags(search: string): DebugFlags {
   const q = new URLSearchParams(search);
-  return { enabled: q.has('debug'), seq: q.get('seq'), cp: q.get('cp') };
+  return { enabled: q.has('debug'), seq: q.get('seq'), at: q.get('at'), cp: q.get('cp') };
 }
 
 export interface DebugTools {

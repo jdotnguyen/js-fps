@@ -76,7 +76,7 @@ for (const [id, spec] of Object.entries(SCORE_RENDERS)) {
   for (const [name, vs] of Object.entries(score.stingers)) {
     vs.forEach((p, i) => writeFileSync(new URL(`stinger_${name}${vs.length > 1 ? `_${i + 1}` : ''}.wav`, dir), wavStereo(p.left, p.right, SR, 1)));
   }
-  const def = (scoresJson as Record<string, { cues: Record<string, { layers?: Record<string, number>; stinger?: string; fade?: number; cut?: boolean }>; stingers: Record<string, number> }>)[id]!;
+  const def = (scoresJson as Record<string, { cues: Record<string, { layers?: Record<string, number>; stinger?: string; fade?: number; cut?: boolean }>; stingers: Record<string, number | { file: string; gain: number }> }>)[id]!;
   const arc = ARC[id];
   if (!arc) continue;
   const total = Math.round(arc.reduce((a, [, s]) => a + s, 0) * SR);
@@ -103,9 +103,11 @@ for (const [id, spec] of Object.entries(SCORE_RENDERS)) {
       L[at + i]! += l;
       R[at + i]! += r;
     }
-    if (cue.stinger) {
+    // A recorded stinger (priya-backstab-at-glass D8) is not rendered here: the preview leaves it out.
+    const stingerLevel = cue.stinger ? def.stingers[cue.stinger] : undefined;
+    if (cue.stinger && typeof stingerLevel !== 'object') {
       const p = score.stingers[cue.stinger]![0]!;
-      const g = def.stingers[cue.stinger] ?? 1;
+      const g = stingerLevel ?? 1;
       for (let i = 0; i < p.left.length && at + i < total; i++) {
         L[at + i]! += p.left[i]! * g;
         R[at + i]! += p.right[i]! * g;

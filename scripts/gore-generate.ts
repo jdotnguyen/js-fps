@@ -37,6 +37,11 @@ export interface GoreAssetSpec {
   prompt: string;
   /** A hit a kill fires on its frame: the silence the take opens with is cut, so it is heard as the event fires. */
   trim?: boolean;
+  /**
+   * A one-shot levelled to this peak (dB) through a limiter instead of the usual -6 dB linear gain: the loudest hit of a
+   * scene (priya-backstab-at-glass D8, the stab at -1 dB).
+   */
+  peak?: number;
 }
 
 const DRY = 'close-miked, dry, no room reverb, no music, no voice, no screaming, no speech';
@@ -303,25 +308,7 @@ export const GORE_MANIFEST: readonly GoreAssetSpec[] = [
     promptInfluence: 0.6,
     prompt: `a heavy metal door handle slowly pushed down from the other side, latch rattling, a click and a clunk as it gives, horror foley, ${DRY}`,
   },
-  // overhaul-priya-r08-death 9.4: the creature's claw driven into her body, and the wet flesh as it holds her on it.
-  {
-    id: 'impale_stab_1',
-    sound: 'impale_stab',
-    file: 'impale-stab-1.mp3',
-    loop: false,
-    duration: 1.2,
-    promptInfluence: 0.6,
-    prompt: `a heavy blade-like claw driven hard through a human torso in one stroke, a deep wet punch and a crunch of ribs giving way, a gush of liquid, horror foley, ${DRY}`,
-  },
-  {
-    id: 'impale_stab_2',
-    sound: 'impale_stab',
-    file: 'impale-stab-2.mp3',
-    loop: false,
-    duration: 1.2,
-    promptInfluence: 0.6,
-    prompt: `a thick curved claw punched through flesh and out the back, wet tearing thrust, cracking cartilage, a spatter of blood on tile, horror foley, ${DRY}`,
-  },
+  // overhaul-priya-r08-death 9.4: the wet flesh as it holds her on its claw.
   {
     id: 'impale_wet_1',
     sound: 'impale_wet',
@@ -339,6 +326,18 @@ export const GORE_MANIFEST: readonly GoreAssetSpec[] = [
     duration: 2,
     promptInfluence: 0.55,
     prompt: `a body sliding and settling on a claw run through it, thick wet squelch, gristle creak, a steady drip of blood, horror foley, ${DRY}`,
+  },
+  // priya-backstab-at-glass D8: the stab from behind, the impale's one impact sound and the loudest of her death.
+  {
+    id: 'impale_backstab',
+    sound: 'impale_backstab',
+    file: 'impale-backstab.mp3',
+    loop: false,
+    duration: 1.0,
+    promptInfluence: 0.65,
+    trim: true,
+    peak: -1,
+    prompt: `a heavy claw driven through a human back and out the front of the torso in one violent stroke, a deep wet punch, ribs cracking, a gush of blood, sudden and hard, horror foley, ${DRY}`,
   },
 ];
 
@@ -364,10 +363,22 @@ function detectVolume(filePath: string): { mean: number; max: number } | null {
   return mean?.[1] && max?.[1] ? { mean: Number(mean[1]), max: Number(max[1]) } : null;
 }
 
-/** Pure linear gain (no compression, so the drip loop seam stays intact). */
-function normalize(filePath: string, loop: boolean): string | null {
+/**
+ * Pure linear gain (no compression, so the drip loop seam stays intact); or, with `peak`, gain into a limiter at that
+ * peak so a single hit stands out loud without clipping.
+ */
+function normalize(filePath: string, loop: boolean, peak?: number): string | null {
   const vol = detectVolume(filePath);
   if (!vol) return null;
+  if (peak !== undefined && !loop) {
+    const tmp = `${filePath}.norm.mp3`;
+    // Gain so the body of the hit sits near the ceiling, then a brickwall limiter just under it (a true-peak margin for the encoder).
+    const gainDb = peak + 3 - vol.max;
+    const ceiling = Math.pow(10, (peak - 0.3) / 20).toFixed(4);
+    execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', filePath, '-af', `volume=${gainDb.toFixed(2)}dB,alimiter=limit=${ceiling}:attack=1:release=40:level=disabled`, '-c:a', 'libmp3lame', '-b:a', '128k', tmp], { stdio: ['ignore', 'pipe', 'pipe'] });
+    renameSync(tmp, filePath);
+    return `limited to ${peak} dB peak (gain ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)}dB)`;
+  }
   const gainDb = loop ? Math.min(-24 - vol.mean, -3 - vol.max) : -6 - vol.max;
   if (Math.abs(gainDb) < 1.5) return 'unchanged';
   const tmp = `${filePath}.norm.mp3`;
@@ -401,7 +412,7 @@ async function generateOne(spec: GoreAssetSpec, apiKey: string, force: boolean):
   if (!res.ok) throw new Error(`HTTP ${res.status} generating "${spec.id}": ${await res.text()}`);
   writeFileSync(outPath, Buffer.from(await res.arrayBuffer()));
   if (spec.trim) trimLead(outPath);
-  const norm = normalize(outPath, spec.loop);
+  const norm = normalize(outPath, spec.loop, spec.peak);
   console.log(`[ok]   ${spec.id} -> ${spec.file} (${sizeOf(outPath)}${norm ? `, ${norm}` : ''})`);
   return true;
 }

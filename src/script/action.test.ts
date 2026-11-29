@@ -862,19 +862,23 @@ test('medbay-attack: the kill step is the creature on Priya at the centre pane, 
   for (const m of ['along', 'cower', 'impale', 'cart', 'throwAt', 'rest', 'surgery']) assert.ok(marks[m]?.startsWith('anchor:'), m);
 });
 
-test('medbay-attack: the attack lines ride the kill beats; the prompt goes with the impale; the music follows', async () => {
+test('medbay-attack: the attack lines ride the kill beats; the prompt goes with the wind-up; Okafor goes to her pane; the music follows', async () => {
   const g = await toPlead();
   await advance(g, 2);
-  // Okafor tries the door again and the lockdown refuses him; Giles cannot override it.
-  inOrder(g, [...lines('sec_priya_01').map((l) => `${l} overlap`), 'say sec_priya_05 overlap', 'say sec_okafor_02 overlap', 'event door:denied', 'say sec_giles_06 overlap']);
+  // Okafor tries the door again and the lockdown refuses him; Giles cannot override it. Her pleas at the glass are the
+  // kill's own (its beg beat, priya-backstab-at-glass D1), not the scene's.
+  inOrder(g, [...lines('sec_priya_01').map((l) => `${l} overlap`), 'say sec_okafor_02 overlap', 'event door:denied', 'say sec_giles_06 overlap']);
+  g.host.events.emit('kill:beg', { npc: 'priya', beat: 'beg' });
+  await advance(g, 2);
+  assert.ok(g.log.includes('npc npcMoveTo okafor'), 'Okafor goes to her pane as she goes to the glass');
   g.host.events.emit('kill:noticed', { npc: 'priya', attacker: 'r08_thing' });
   await advance(g, 2);
-  assert.ok(g.log.includes('say sec_priya_04 overlap'));
+  assert.equal(said(g, 'sec_priya_05') + said(g, 'sec_priya_04'), 0, 'the scene says none of her lines at the glass');
   assert.ok(g.log.includes('score medbay walk'), 'the walk music after the stare');
-  for (const beat of ['impale', 'carry', 'slam', 'throw', 'still']) {
+  for (const beat of ['windup', 'impale', 'carry', 'slam', 'throw', 'still']) {
     g.host.events.emit(`kill:${beat}`, { npc: 'priya', beat });
     await advance(g, 2);
-    if (beat === 'impale') assert.equal(g.control.state.interact, false, 'the prompt goes with the impale');
+    if (beat === 'windup') assert.equal(g.control.state.interact, false, 'the prompt goes with the wind-up');
   }
   inOrder(g, ['say sec_okafor_03 overlap', 'say sec_jay_01 overlap', 'say sec_okafor_08 overlap', 'say sec_giles_07 overlap', 'say sec_jay_02 overlap']);
   for (const id of ['sec_okafor_03', 'sec_jay_01', 'sec_okafor_08', 'sec_giles_07', 'sec_jay_02']) assert.equal(said(g, id), 1, id);

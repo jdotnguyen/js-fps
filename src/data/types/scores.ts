@@ -8,6 +8,14 @@ import { ValidationError, arr, bool, num, numRange, obj, optional, record, str, 
 
 const gain = numRange(0, 2);
 
+/**
+ * A stinger: its level, for one the score's renderer makes; or (priya-backstab-at-glass D8) a recorded clip, loaded with
+ * the score's audio and played at `gain` like a rendered one (adaptive-music "The score is generated, and missing audio
+ * is safe"). Recorded clips may go above unity.
+ */
+export type ScoreStinger = number | { file: string; gain: number };
+const stingerV: Validator<ScoreStinger> = (v, p) => (typeof v === 'number' ? gain(v, p) : obj({ file: str, gain: numRange(0, 4) })(v, p));
+
 const cueShape = {
   /** Seconds for layers to settle on their new levels (ignored with `cut`). */
   fade: optional(numRange(0, 20)),
@@ -32,8 +40,8 @@ const scoreShape = {
   /** Overall level of the score on the music bus (the bus itself sits low for the menu theme, so scores lift it). */
   level: optional(numRange(0, 8)),
   layers: arr(str),
-  /** Stinger name -> level. */
-  stingers: record(gain),
+  /** Stinger name -> level, or a recorded clip and its level (`ScoreStinger`). */
+  stingers: record(stingerV),
   cues: record(obj(cueShape)),
   /** Layers tied to the player's distance from a target while a cue has the tie on. */
   distance: optional(

@@ -72,13 +72,14 @@ export const samples = {
   surgery_breath: 'assets/audio/gore/surgery-breath.mp3',
   surgery_scrape: 'assets/audio/gore/surgery-scrape.mp3',
   surgery_latch: 'assets/audio/gore/surgery-latch.mp3',
-  // overhaul-priya-r08-death 9.4: the impale (data/kills.json mauled), two variants each.
   // The lab creature charging Priya in R08 (ElevenLabs, scripts/gore-generate.ts).
   creature_rush: 'assets/audio/gore/creature-rush.mp3',
-  impale_stab: ['assets/audio/gore/impale-stab-1.mp3', 'assets/audio/gore/impale-stab-2.mp3'],
+  // The stab through her back (priya-backstab-at-glass D8): the impale's one impact sound, limited to a -1 dB peak and
+  // played above unity, the loudest sound of her death (ElevenLabs, scripts/gore-generate.ts).
+  impale_backstab: 'assets/audio/gore/impale-backstab.mp3',
+  // The wet flesh as it holds her on the claw (overhaul-priya-r08-death 9.4), two variants.
   impale_wet: ['assets/audio/gore/impale-wet-1.mp3', 'assets/audio/gore/impale-wet-2.mp3'],
-  // The blade piercing her and her choking as it goes in: two downloaded clips (CREDITS.md); the choke is raised 2x.
-  impale_blade: 'assets/audio/gore/impale-blade.mp3',
+  // Her choking as it goes in: a downloaded clip (CREDITS.md), raised 2x.
   impale_choke: 'assets/audio/gore/impale-choke.mp3',
   glass_squeak: 'assets/audio/gore/glass-squeak.mp3',
   // The creature hammering on the Lab B glass, and Voss's palms on it (ElevenLabs, scripts/gore-generate.ts).

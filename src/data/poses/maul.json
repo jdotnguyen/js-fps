@@ -166,6 +166,50 @@
     ]
    }
   },
+  "maul_stab_windup": {
+   "joints": {
+    "spine": [
+     0,
+     -18,
+     0
+    ],
+    "chest": [
+     2,
+     -14,
+     0
+    ],
+    "neck": [
+     0,
+     14,
+     0
+    ],
+    "upperArm_R": [
+     -34,
+     0,
+     22
+    ],
+    "foreArm_R": [
+     92,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     40,
+     0,
+     -18
+    ],
+    "foreArm_L": [
+     44,
+     0,
+     0
+    ]
+   }
+  },
   "maul_impact": {
    "joints": {
     "spine": [
@@ -318,6 +362,50 @@
     ],
     "hand_R": [
      4,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     34,
+     0,
+     -26
+    ],
+    "foreArm_L": [
+     42,
+     0,
+     0
+    ]
+   }
+  },
+  "maul_backstab": {
+   "joints": {
+    "spine": [
+     12,
+     0,
+     0
+    ],
+    "chest": [
+     10,
+     0,
+     0
+    ],
+    "neck": [
+     -6,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     14,
+     0,
+     10
+    ],
+    "foreArm_R": [
+     80,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
      0,
      0
     ],

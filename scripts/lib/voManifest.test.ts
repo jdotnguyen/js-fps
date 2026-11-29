@@ -10,8 +10,8 @@ test('a line takes its own take when the file exists', () => {
 });
 
 test('a line wired to another existing file is never nulled (credited scream)', () => {
-  const scream = 'assets/vo/react_priya_scream_slam.mp3';
-  assert.equal(manifestAudio('sec_priya_02', scream, has(scream)), undefined);
+  const scream = 'assets/vo/react_priya_scream_slam_01.mp3';
+  assert.equal(manifestAudio('sec_priya_21', scream, has(scream)), undefined);
 });
 
 test('a line pointing at a missing file is nulled; an already-null line is left alone', () => {

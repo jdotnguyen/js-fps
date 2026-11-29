@@ -111,6 +111,11 @@ export interface NpcEnv {
 
 interface MoveCmd {
   target: THREE.Vector3;
+  /** How hard it speeds up (m/s²) and turns (rad/s) on the way; default a walk's (a lunge is harder: a kill's rush). */
+  accel?: number;
+  turnRate?: number;
+  /** Someone within this far of the target (m, beyond their own radius) does not turn it aside: it is going to them. */
+  targetClear?: number;
   /** Walking the planned route (ADR-0028): speed profile, steering point. Null = plan next frame. */
   follower: PathFollower | null;
   /** A preplanned polyline (attachToTrack refs) walked as given, corners rounded. */
@@ -303,7 +308,7 @@ export class NpcActor {
   }
 
   /** Walk to a point (pathing when a nav graph is present). `instant` teleports there. `face` keeps the body facing a point as it walks (backing away). */
-  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null } = {}): Promise<void> {
+  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; turnRate?: number; targetClear?: number } = {}): Promise<void> {
     this.stopMove();
     this.pendingPlaced = null;
     this.follow = null;
@@ -334,6 +339,9 @@ export class NpcActor {
         curve: opts.curve?.length ? opts.curve.map((p) => ({ ...p })) : null,
         warned: false,
         speed: opts.speed ?? NPC_TUNING.walk,
+        ...(opts.accel !== undefined ? { accel: opts.accel } : {}),
+        ...(opts.turnRate !== undefined ? { turnRate: opts.turnRate } : {}),
+        ...(opts.targetClear !== undefined ? { targetClear: opts.targetClear } : {}),
         yaw: opts.yaw,
         face: opts.face ?? null,
         repathT: 0,
@@ -361,7 +369,7 @@ export class NpcActor {
         console.warn(`[nav] ${this.id}: no route from ${me.x.toFixed(1)},${me.z.toFixed(1)} to ${target.x.toFixed(1)},${target.z.toFixed(1)}; walking straight`);
       }
     }
-    return new PathFollower(points, { speed: m.speed, v0: Math.min(m.speed, v0) });
+    return new PathFollower(points, { speed: m.speed, v0: Math.min(m.speed, v0), ...(m.accel !== undefined ? { accel: m.accel } : {}) });
   }
 
   /** Be pulled along behind `get()` (a dragger), `dist` m back, in a lying pose. */
@@ -594,7 +602,8 @@ export class NpcActor {
         this.move = null;
         if (m.yaw !== undefined) {
           this.faceYaw = m.yaw;
-          this.faceRate = null;
+          // A move with its own turn rate (a kill's rush) turns onto its arrival facing as fast.
+          this.faceRate = m.turnRate ?? null;
         }
         m.resolve();
       } else {
@@ -630,7 +639,7 @@ export class NpcActor {
     }
     this.lastPos.copy(me);
     // Standing: step aside when Jay walks into us, and come back once he has moved on.
-    let steerOpts: { turnRate: number; accel: number } = { turnRate: NPC_TUNING.turnRate, accel: 2.4 };
+    let steerOpts: { turnRate: number; accel: number } = { turnRate: this.move?.turnRate ?? NPC_TUNING.turnRate, accel: this.move?.accel ?? 2.4 };
     if (!this.move) {
       const g = this.giveWay(dt, env, desired);
       if (g > 0) {
@@ -747,7 +756,7 @@ export class NpcActor {
       const gap = d - (r + br);
       const ahead = d > 1e-4 ? (desired.x * dx + desired.z * dz) / d : 0;
       if (gap > range || ahead < minAhead) return;
-      if (Math.hypot(x - m.target.x, z - m.target.z) < br + 0.25) return;
+      if (Math.hypot(x - m.target.x, z - m.target.z) < br + (m.targetClear ?? 0.25)) return;
       if (gap < bestGap) {
         bestGap = gap;
         bx = dx;

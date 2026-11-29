@@ -2,7 +2,7 @@ import { BUS_BASE_LEVELS, type AudioEngine } from './engine.ts';
 
 /** While a score plays, the room ambience steps back by about 6 dB so the music is not buried (adaptive-music). */
 const AMBIENCE_UNDER_SCORE = 0.5;
-import type { ScoreAudio, ScoreBusHandle, StereoPair } from './scorePlayer.ts';
+import type { RecordedClip, ScoreAudio, ScoreBusHandle, StereoPair } from './scorePlayer.ts';
 
 /** `ScoreAudio` on the real engine: each score gets a gain stage on the music bus; layers loop from one start time. */
 export function engineScoreAudio(engine: AudioEngine): ScoreAudio {
@@ -57,6 +57,15 @@ export function engineScoreAudio(engine: AudioEngine): ScoreAudio {
           gain.disconnect();
         },
       };
+    },
+    async decode(file: string): Promise<RecordedClip | null> {
+      const b = await engine.decodeUrl(import.meta.env.BASE_URL + file);
+      if (!b) return null;
+      const left = new Float32Array(b.length);
+      b.copyFromChannel(left, 0);
+      const right = new Float32Array(b.length);
+      b.copyFromChannel(right, b.numberOfChannels > 1 ? 1 : 0);
+      return { sampleRate: b.sampleRate, data: { left, right } };
     },
     oneShot(bus, data, sampleRate, when, g) {
       const source = new AudioBufferSourceNode(ctx, { buffer: buffer(data, sampleRate) });

@@ -8,6 +8,7 @@
  */
 import { ACTIONS, isParallel, type ActionContext, type Hook } from './actions.ts';
 import { POWER_FLAG, WATER_FLAG, type ControlOverride, type SequenceHost } from './host.ts';
+import { findTag, type ListPath, type StepPath } from './tags.ts';
 import type { Running, SequenceDef, Step } from './types.ts';
 
 export interface RunInfo {
@@ -40,6 +41,24 @@ interface Run {
   endFns: Array<() => void>;
   listeners: Array<() => void>;
   checkpointed: boolean;
+  /**
+   * Starting at a tag (scene-jumps): while a parallel's tagged branch is fast-forwarded, every event it emits is recorded
+   * here, once per parallel on the way (innermost last), so that parallel's other branches know what already happened.
+   */
+  recording: Array<Array<{ name: string; payload: unknown }>>;
+}
+
+/** An event the fast-forward to a tag emitted (scene-jumps): its name and payload. */
+type PastEvent = { name: string; payload: unknown };
+
+/**
+ * Where a step list starts part-way (scene-jumps). With `skip`, the steps before `index` are skipped when it first runs
+ * (otherwise they were skipped already). The step at `index` is started by `start` when given, else the usual way.
+ */
+interface Entry {
+  index: number;
+  skip: boolean;
+  start?: (step: Step, index: number) => Running | void;
 }
 
 class Serial implements Running {
@@ -48,14 +67,26 @@ class Serial implements Running {
   private readonly steps: Step[];
   private readonly start: (step: Step, index: number) => Running | void;
   private readonly skipStep: (step: Step) => void;
+  private entry: Entry | null;
 
-  constructor(steps: Step[], start: (step: Step, index: number) => Running | void, skipStep: (step: Step) => void) {
+  constructor(steps: Step[], start: (step: Step, index: number) => Running | void, skipStep: (step: Step) => void, entry: Entry | null = null) {
     this.steps = steps;
     this.start = start;
     this.skipStep = skipStep;
+    this.entry = entry;
   }
 
   update(dt: number): boolean {
+    if (this.entry) {
+      const { index, skip, start } = this.entry;
+      this.entry = null;
+      if (skip) while (this.i < index && this.i < this.steps.length) this.skipStep(this.steps[this.i++]!);
+      else this.i = Math.min(index, this.steps.length);
+      if (start && this.i < this.steps.length) {
+        this.i++;
+        this.cur = start(this.steps[index]!, index) ?? null;
+      }
+    }
     for (;;) {
       if (!this.cur) {
         if (this.i >= this.steps.length) return true;
@@ -69,12 +100,14 @@ class Serial implements Running {
   }
 
   cancel(): void {
+    this.entry = null;
     this.cur?.cancel?.();
     this.cur = null;
   }
 
   /** Finish the step in flight, then apply every later step's end state. */
   skip(): void {
+    this.entry = null;
     this.cur?.skip?.();
     this.cur = null;
     while (this.i < this.steps.length) this.skipStep(this.steps[this.i++]!);
@@ -143,6 +176,8 @@ export class SequenceManager {
    * Dropped on cancelAll (death, restart, new game): the level re-arms its triggers then.
    */
   private readonly held = new Set<string>();
+  /** Starting at a tag: what the fast-forward of each parallel's tagged branch emitted (scene-jumps). */
+  private readonly pastAt = new WeakMap<StepPath, PastEvent[]>();
 
   constructor(host: SequenceHost, defs: SequenceDef[]) {
     this.host = host;
@@ -226,12 +261,28 @@ export class SequenceManager {
   /**
    * Start a sequence now (debug `?seq=`, or code). With `debug`, its `debugSetup` flags
    * are applied first. Returns false if it is unknown, already running or has to wait.
+   *
+   * With `at`, it starts at the step tagged so (scene-jumps spec): every step before it on the way there is applied as a
+   * skip would, the parallels on the way start their other branches live, and play goes on from the tagged step. An
+   * unknown tag warns once and starts nothing.
    */
-  start(id: string, opts: { debug?: boolean } = {}): boolean {
+  start(id: string, opts: { debug?: boolean; at?: string } = {}): boolean {
     const def = this.defs.get(id);
     if (!def) {
       this.host.warn(`unknown sequence "${id}". Known: ${this.ids().join(', ')}`);
       return false;
+    }
+    let path: ListPath | null = null;
+    if (opts.at !== undefined) {
+      path = findTag(def.steps, opts.at);
+      if (!path) {
+        const key = `tag:${id}:${opts.at}`;
+        if (!this.warned.has(key)) {
+          this.warned.add(key);
+          this.host.warn(`sequence "${id}" has no step tagged "${opts.at}"; not started`);
+        }
+        return false;
+      }
     }
     if (opts.debug) {
       Object.assign(this.host.flags, def.debugSetup?.flags ?? {});
@@ -239,7 +290,7 @@ export class SequenceManager {
       const power = this.host.flags[POWER_FLAG];
       if (power === 'backup' || power === 'mains') this.host.setPower?.(power);
     }
-    return this.begin(def, true);
+    return this.begin(def, true, path);
   }
 
   update(dt: number): void {
@@ -372,7 +423,7 @@ export class SequenceManager {
 
   // ------------------------------------------------------------------ lifecycle
 
-  private begin(def: SequenceDef, forced: boolean): boolean {
+  private begin(def: SequenceDef, forced: boolean, at: ListPath | null = null): boolean {
     if (!forced && def.once && this.host.flags[`seq:${def.id}`]) return false;
     // A room scene an event reaches while the player is outside its room does not start, and keeps its `once`.
     if (!forced && this.playerLeft(def)) return false;
@@ -392,10 +443,18 @@ export class SequenceManager {
       endFns: [],
       listeners: [],
       checkpointed: false,
+      recording: [],
     };
     this.runs.push(run);
     this.host.events.emit('sequence:started', { id: def.id });
     try {
+      // Starting at a tag: everything before it on the way there lands on its end state first (scene-jumps).
+      if (at) this.fastForward(run, def.steps, at);
+      const startAt = (path: StepPath) => (step: Step, index: number) => {
+        run.step = index;
+        run.label = describe(step);
+        return this.startStepAt(run, step, path);
+      };
       run.root = new Serial(
         def.steps,
         (step, index) => {
@@ -404,6 +463,7 @@ export class SequenceManager {
           return this.startStep(run, step);
         },
         (step) => this.skipStep(run, step),
+        at ? { index: at.index, skip: false, start: startAt(at.step) } : null,
       );
       // Run the first instantaneous steps right away, as the author would expect.
       if (run.root.update(0)) this.end(run, false);
@@ -446,7 +506,7 @@ export class SequenceManager {
 
   // ------------------------------------------------------------------ steps
 
-  private startStep(run: Run, step: Step): Running | void {
+  private startStep(run: Run, step: Step, ctx: ActionContext = this.contextFor(run)): Running | void {
     if (isParallel(step)) {
       const kids: Running[] = [];
       for (const child of step.parallel) {
@@ -457,7 +517,6 @@ export class SequenceManager {
     }
     const def = ACTIONS[step.do];
     if (!def) throw new Error(`unknown action "${step.do}"`);
-    const ctx = this.contextFor(run);
     const r = def.start(step, ctx);
     if (!r || r.skip) return r;
     // A step in flight: skipping stops it and applies its end state once.
@@ -469,6 +528,153 @@ export class SequenceManager {
         def.skip?.(step, ctx);
       },
     };
+  }
+
+  /**
+   * Starting at a tag (scene-jumps, openspec priya-backstab-at-glass D11), first pass: every step before the tag on the way
+   * there lands on its end state, as a skip would. What the steps inside a parallel's tagged branch emit is recorded for
+   * that parallel, so its other branches can tell what already happened.
+   */
+  private fastForward(run: Run, steps: readonly Step[], path: ListPath): void {
+    for (let i = 0; i < path.index; i++) this.skipStep(run, steps[i]!);
+    const step = steps[path.index]!;
+    const sp = path.step;
+    switch (sp.kind) {
+      case 'tagged':
+        return;
+      case 'parallel': {
+        const past: PastEvent[] = [];
+        this.pastAt.set(sp, past);
+        run.recording.push(past);
+        try {
+          this.fastForwardStep(run, (step as { parallel: Step[] }).parallel[sp.child]!, sp.path);
+        } finally {
+          run.recording.pop();
+        }
+        return;
+      }
+      case 'if':
+        return this.fastForward(run, (step as Record<string, unknown>)[sp.branch] as Step[], sp.path);
+      case 'loop':
+        return this.fastForward(run, (step as Record<string, unknown>)['steps'] as Step[], sp.path);
+    }
+  }
+
+  /** `fastForward` from one step (a parallel's tagged child). */
+  private fastForwardStep(run: Run, step: Step, sp: StepPath): void {
+    this.fastForward(run, [step], { index: 0, step: sp });
+  }
+
+  /**
+   * Starting at a tag, second pass: start the steps on the way to it, already fast-forwarded. A parallel starts the branch
+   * holding the tag, and its other branches as they would start there, except that a branch woken by what the
+   * fast-forward emitted has already played that part (`startWoken`). An `if` takes the branch holding the tag whatever
+   * its flag says, and a `loop` runs its first pass from the tag.
+   */
+  private startStepAt(run: Run, step: Step, path: StepPath): Running | void {
+    switch (path.kind) {
+      case 'tagged':
+        return this.startStep(run, step);
+      case 'parallel': {
+        const children = (step as { parallel: Step[] }).parallel;
+        const past = this.pastAt.get(path) ?? [];
+        const kids: Running[] = [];
+        for (const [i, child] of children.entries()) {
+          if (i === path.child) continue;
+          const r = this.startWoken(run, child, past);
+          if (r) kids.push(r);
+        }
+        const r = this.startStepAt(run, children[path.child]!, path.path);
+        if (r) kids.push(r);
+        return kids.length ? new Parallel(kids) : undefined;
+      }
+      case 'if':
+        return this.serialAt(run, (step as Record<string, unknown>)[path.branch] as Step[], { index: path.path.index, skip: false, start: (s) => this.startStepAt(run, s, path.path.step) });
+      case 'loop':
+        return this.loopFrom(run, step, { index: path.path.index, skip: false, start: (s) => this.startStepAt(run, s, path.path.step) });
+    }
+  }
+
+  /**
+   * A parallel's other branch when the sequence starts at a tag inside that parallel (scene-jumps). Whatever the
+   * fast-forward emitted has already happened, so whatever it set off has too: a branch steps through every `waitFor`
+   * those events satisfied, and the steps between, on their end states, and plays from the first wait they did not
+   * satisfy (Priya's walk to the wall once `medbay:sit` is past). A loop that ended on one of them has ended. A branch
+   * the events did not reach starts from its first step.
+   */
+  private startWoken(run: Run, step: Step, past: readonly PastEvent[]): Running | void {
+    if (past.length === 0) return this.startStep(run, step);
+    if (isParallel(step)) {
+      const kids: Running[] = [];
+      for (const child of step.parallel) {
+        const r = this.startWoken(run, child, past);
+        if (r) kids.push(r);
+      }
+      return kids.length ? new Parallel(kids) : undefined;
+    }
+    if (step.do === 'waitFor' && SequenceManager.satisfied(step, past)) {
+      const flag = step['flag'];
+      if (typeof flag === 'string') this.host.flags[flag] = true;
+      return undefined;
+    }
+    if (step.do !== 'loop') return this.startStep(run, step);
+    const until = step['until'];
+    if (typeof until === 'string' && past.some((e) => e.name === until)) return undefined;
+    const body = step['steps'] as Step[];
+    let woke = -1;
+    let index = body.length;
+    for (const [j, s] of body.entries()) {
+      if (isParallel(s) || s.do !== 'waitFor') continue;
+      if (!SequenceManager.satisfied(s, past)) {
+        index = j;
+        break;
+      }
+      woke = j;
+    }
+    if (woke < 0) return this.startStep(run, step);
+    return this.loopFrom(run, step, { index, skip: true });
+  }
+
+  /** Does an event the fast-forward emitted satisfy this `waitFor` (its names, `match` and `min`)? */
+  private static satisfied(step: Step, past: readonly PastEvent[]): boolean {
+    const ev = (step as Record<string, unknown>)['event'];
+    const names = new Set(Array.isArray(ev) ? (ev as string[]) : [String(ev)]);
+    const match = ((step as Record<string, unknown>)['match'] ?? {}) as Record<string, unknown>;
+    const min = ((step as Record<string, unknown>)['min'] ?? {}) as Record<string, number>;
+    return past.some(({ name, payload }) => {
+      const got = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<string, unknown>;
+      const hit = names.has(name) || (name === 'trigger:fired' && (names.has(String(got['event'])) || names.has(`trigger:${String(got['event'])}`)));
+      if (!hit) return false;
+      for (const [k, v] of Object.entries(match)) if (got[k] !== v) return false;
+      for (const [k, v] of Object.entries(min)) if (!(typeof got[k] === 'number' && (got[k] as number) >= v)) return false;
+      return true;
+    });
+  }
+
+  /** A `loop` whose first pass starts part-way (`entry`); later passes play whole. */
+  private loopFrom(run: Run, step: Step, entry: Entry): Running | void {
+    const base = this.contextFor(run);
+    let first = true;
+    const ctx: ActionContext = Object.create(base, {
+      build: {
+        value: (steps: Step[]): Running => {
+          if (!first) return base.build(steps);
+          first = false;
+          return this.serialAt(run, steps, entry);
+        },
+      },
+    });
+    return this.startStep(run, step, ctx);
+  }
+
+  /** A step list that starts part-way (`entry`), then goes on as usual. */
+  private serialAt(run: Run, steps: Step[], entry: Entry): Serial {
+    return new Serial(
+      steps,
+      (step) => this.startStep(run, step),
+      (step) => this.skipStep(run, step),
+      entry,
+    );
   }
 
   /** Apply a step's end state without playing it. */
@@ -485,7 +691,22 @@ export class SequenceManager {
   }
 
   private contextFor(run: Run): ActionContext {
-    const host = this.host;
+    const real = this.host;
+    // While fast-forwarding to a tag, what the steps emit is recorded for the parallels on the way (scene-jumps).
+    const host: SequenceHost =
+      run.recording.length === 0
+        ? real
+        : Object.create(real, {
+            events: {
+              value: {
+                on: (name: string, fn: (p: unknown) => void) => real.events.on(name, fn),
+                emit: (name: string, payload?: unknown) => {
+                  for (const rec of run.recording) rec.push({ name, payload });
+                  real.events.emit(name, payload);
+                },
+              },
+            },
+          });
     return {
       host,
       seqId: run.def.id,

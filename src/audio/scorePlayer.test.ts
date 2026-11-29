@@ -10,6 +10,7 @@ const pairOf = (): StereoPair => ({ left: new Float32Array(4), right: new Float3
 /** Records what the player asks of Web Audio. Gains settle at once. */
 class Recorder implements ScoreAudio {
   t = 10;
+  decode: NonNullable<ScoreAudio['decode']> = () => Promise.resolve(null);
   readonly starts: Array<{ name: string; when: number }> = [];
   readonly gains = new Map<string, { v: number; tc: number }>();
   readonly shots: Array<{ gain: number; data: StereoPair }> = [];
@@ -301,4 +302,50 @@ test('adaptive-music: a score that is releasing ignores events', async () => {
   player.cue('labB', 'end');
   player.onEvent('kill:still');
   assert.equal(player.inspect('labB').cue, 'end', 'its end cue stands until the release');
+});
+
+// priya-backstab-at-glass D8 (adaptive-music "The score is generated, and missing audio is safe"): a recorded stinger.
+function recordedSetup(opts: { decodes: boolean }) {
+  const base = TABLE['labB']!;
+  const table: ScoreTable = validate(
+    validateScoreTable,
+    { labB: { ...base, stingers: { ...base.stingers, hit: { file: 'assets/audio/music/hit.mp3', gain: 1.4 } }, cues: { ...base.cues, struck: { fade: 0.2, layers: { [base.layers[0]!]: 1 }, stinger: 'hit' } } } },
+    'test',
+  );
+  const s = setup(table);
+  const clip = { left: new Float32Array(3), right: new Float32Array(3) };
+  let deliver: () => void = () => {};
+  const asked: string[] = [];
+  s.audio.decode = (file: string) => {
+    asked.push(file);
+    return new Promise((r) => (deliver = () => r(opts.decodes ? { sampleRate: 44100, data: clip } : null)));
+  };
+  return { ...s, clip, asked, deliver: async () => { deliver(); await Promise.resolve(); await Promise.resolve(); } };
+}
+
+test('a recorded stinger loads with the score and plays on its cue, at its gain, at once over the layers', async () => {
+  const s = recordedSetup({ decodes: true });
+  s.player.load('labB');
+  assert.deepEqual(s.asked, ['assets/audio/music/hit.mp3'], 'loaded with the score');
+  await s.land();
+  await s.deliver();
+  s.player.cue('labB', 'struck');
+  assert.equal(s.audio.shots.length, 1);
+  assert.equal(s.audio.shots[0]!.gain, 1.4);
+  assert.equal(s.audio.shots[0]!.data, s.clip, 'the recording itself');
+  s.player.stinger('hit');
+  assert.equal(s.audio.shots.length, 2, 'and by name');
+});
+
+test('adaptive-music "Recorded stinger not loaded": the cue\'s layers change at once and the stinger plays nothing', async () => {
+  for (const decodes of [true, false]) {
+    const s = recordedSetup({ decodes });
+    s.player.load('labB');
+    await s.land();
+    if (!decodes) await s.deliver(); // it failed to load
+    s.player.cue('labB', 'struck');
+    assert.equal(s.audio.shots.length, 0, decodes ? 'not loaded yet: nothing' : 'failed to load: nothing');
+    assert.equal(s.player.inspect('labB').cue, 'struck', 'the cue still lands');
+    assert.equal(s.player.inspect('labB').levels[TABLE['labB']!.layers[0]!], 1, 'its layer is up');
+  }
 });

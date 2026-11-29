@@ -6,6 +6,7 @@ import { validateScoreTable, type ScoreTable } from '../data/types/scores.ts';
 import scoresJson from '../data/scores.json' with { type: 'json' };
 import { ScorePlayer, type RenderedScore, type ScoreAudio, type StereoPair } from './scorePlayer.ts';
 import { MEDBAY_BEAT, MEDBAY_LOOP, renderMedbay } from './scores/medbay.ts';
+import { existsSync, readFileSync } from 'node:fs';
 
 // adaptive-music: "The medbay score follows the scene", "The medbay score keeps the monitor's time", "Distance to the
 // glass drives the glass layer", "Her motif returns in the aftermath" (overhaul-priya-r08-death D31).
@@ -124,4 +125,37 @@ test('One clock: the score beat is the monitor interval, and the rendered loop i
     assert.ok(energy > 0, `${name} is not silent`);
   }
   assert.ok(r.stingers['stab']?.length === 1);
+});
+
+// priya-backstab-at-glass D8 (adaptive-music "The medbay score hits the stab"): a recorded orchestral hit on the stab.
+const kills = JSON.parse(readFileSync(new URL('../data/kills.json', import.meta.url), 'utf8')) as {
+  mauled: { beats: Array<{ id: string; events?: Array<{ t: number; do: string; id?: string[] }> }> };
+};
+
+test('On the stab: the medbay score names a recorded hit, fired by the impale beat with the stab\'s impact sound, played at once', async () => {
+  const hit = DEF.stingers['impale'];
+  assert.ok(hit && typeof hit === 'object', 'a recorded stinger');
+  assert.ok(existsSync(new URL(`../../public/${hit.file}`, import.meta.url)), `${hit.file} is shipped`);
+  const impale = kills.mauled.beats.find((b) => b.id === 'impale')!.events!;
+  const stinger = impale.find((e) => e.do === 'stinger' && e.id?.[0] === 'impale');
+  const stab = impale.find((e) => e.do === 'sfx' && e.id?.includes('impale_backstab'));
+  assert.ok(stinger && stab && Math.abs(stinger.t - stab.t) <= 0.05, 'the hit is fired within 0.05 s of the stab sound');
+  // The score plays it the moment it is asked, over its layers.
+  const audio = new Recorder();
+  const clip = { sampleRate: 48000, data: pairOf() };
+  (audio as Recorder & { decode: ScoreAudio['decode'] }).decode = () => Promise.resolve(clip);
+  let land: (r: RenderedScore) => void = () => {};
+  const player = new ScorePlayer(audio, TABLE, () => new Promise<RenderedScore>((r) => (land = r)), () => {});
+  player.cue('medbay', 'walk');
+  land({ sampleRate: 8000, layers: Object.fromEntries(DEF.layers.map((l) => [l, pairOf()])), stingers: { stab: [pairOf()] } });
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+  player.stinger('impale');
+  assert.deepEqual(audio.shots, [hit.gain], 'one hit, at its level');
+});
+
+test('Skipped scene: no cue plays the hit, so a skip or a restore past the stab (which only cue the score) never does', async () => {
+  for (const [name, cue] of Object.entries(DEF.cues)) assert.notEqual(cue.stinger, 'impale', `cue ${name}`);
+  const { audio, player } = await playing();
+  for (const cue of Object.keys(DEF.cues)) player.cue('medbay', cue);
+  assert.ok(audio.shots.every((g) => g !== (DEF.stingers['impale'] as { gain: number }).gain || g === DEF.stingers['stab']), 'only the emerge stab');
 });

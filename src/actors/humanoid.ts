@@ -599,6 +599,18 @@ export class Humanoid {
     } else this.killTouches.set(part, { target: target.clone(), weight: Math.min(1, weight), plane });
   }
 
+  /**
+   * Put the hands back on their kill touches after the body was moved later in the frame (a grip places her after her IK
+   * ran, and the point a touch follows moved with the attacker: priya-backstab-at-glass D2). A hand on a plane is left as
+   * it is: its target came from her pose.
+   */
+  resolveKillHands(): void {
+    if (!this.kill || this.blade || this.killTouches.size === 0) return;
+    this.group.updateMatrixWorld(true);
+    for (const [part, t] of this.killTouches) if ((part === 'hand_L' || part === 'hand_R') && !t.plane) this.touchLimb(part, t.target, t.weight);
+    this.group.updateMatrixWorld(true);
+  }
+
   /** This frame's kill foot contacts [left, right] (0..1) while a route carries the body (tests, debug). */
   get killFootContacts(): readonly [number, number] {
     return this.killContacts;

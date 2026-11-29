@@ -101,7 +101,7 @@ function act<S extends Shape>(
   start: (step: Infer<S>, ctx: ActionContext) => Running | void,
   check?: (step: Infer<S>, path: string) => void,
 ): ActionDef {
-  const inner = obj({ do: str, ...shape });
+  const inner = obj({ do: str, tag: optional(str), ...shape });
   return {
     validate: (v, p) => {
       const out = inner(v, p) as unknown as Infer<S>;
@@ -1114,9 +1114,10 @@ function isObject(v: unknown): v is Record<string, unknown> {
 export function stepV(v: unknown, p: string): Step {
   if (!isObject(v)) throw new ValidationError(p, 'expected a step object');
   if ('parallel' in v) {
-    const extra = Object.keys(v).filter((k) => k !== 'parallel');
-    if (extra.length) throw new ValidationError(`${p} > ${extra[0]}`, 'unknown field (a parallel block has only "parallel")');
-    return { parallel: stepsV(v.parallel, `${p} > parallel`) };
+    const extra = Object.keys(v).filter((k) => k !== 'parallel' && k !== 'tag');
+    if (extra.length) throw new ValidationError(`${p} > ${extra[0]}`, 'unknown field (a parallel block has only "parallel" and "tag")');
+    const steps = stepsV(v.parallel, `${p} > parallel`);
+    return v.tag === undefined ? { parallel: steps } : { parallel: steps, tag: str(v.tag, `${p} > tag`) };
   }
   const name = str(v.do, `${p} > do`);
   const def = ACTIONS[name];

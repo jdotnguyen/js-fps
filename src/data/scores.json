@@ -220,7 +220,8 @@
       "hold"
     ],
     "stingers": {
-      "stab": 0.9
+      "stab": 0.9,
+      "impale": { "file": "assets/audio/music/stinger-orchestra-stab.mp3", "gain": 1 }
     },
     "distance": {
       "target": "anchor:medbay_c_glass",

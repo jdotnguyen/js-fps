@@ -17,7 +17,9 @@ import { measureBladePenetration } from '../actors/blade/clearance.ts';
 import { creatureLib, necromorphModel } from '../actors/blade/bladeTestKit.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { SAMPLE_URLS } from '../audio/sounds.ts';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import vossPack from '../data/cast/voss/mocap.json' with { type: 'json' };
 import { sharedMocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { ANKLE_CLEARANCE, OVERSTRETCH_RELEASE_S } from '../actors/footIk.ts';
@@ -654,7 +656,7 @@ export const MAULED_TEST_STYLE = {
       events: [
         { t: 0, do: 'attackerPose', pose: 'maul_impale', blend: 0.08 },
         { t: 0, do: 'grip', hand: 'R', joint: 'chest' },
-        { t: 0, do: 'sfx', id: ['impale_stab'], joint: 'chest' },
+        { t: 0, do: 'sfx', id: ['impale_backstab'], joint: 'chest' },
         { t: 0.05, do: 'gore', kind: 'spurt', joint: 'chest', s: 2 },
         { t: 0.08, do: 'gore', kind: 'burst', joint: 'chest', count: 120 },
         { t: 0.3, do: 'gore', kind: 'pool', joint: 'chest', size: 0.8 },
@@ -858,7 +860,7 @@ test('No jump with a pin: a pinned attacker walks to her during play (the pin on
   assert.deepEqual(beatOrder(g), ['plead', 'grab', 'haul', 'drag', 'still', 'done']);
 });
 
-test('In reach first: the impale begins only once the creature stands within arm\'s reach of her, in front of her', () => {
+test('engine: a front impale (startWhen inReach, the test style) begins only once the creature stands within arm\'s reach of her, in front of her', () => {
   const g = mauledSetup();
   void g.npcs.command('kill', MAUL_STEP);
   const thing = g.npcs.actor('r08_thing')!;
@@ -952,7 +954,7 @@ test('Held for the slams: at the slam the hold moves to her head, and her head m
   const crunches = g.sounds.filter((s) => s.startsWith('head_crunch'));
   assert.equal(crunches.length, 3, 'one crunch per impact');
   assert.ok(crunches[0] !== crunches[1] && crunches[1] !== crunches[2], `consecutive crunches differ: ${crunches.join(', ')}`);
-  assert.ok(g.sounds.includes('impale_stab'), 'the impale is heard');
+  assert.ok(g.sounds.includes('impale_backstab'), 'the impale is heard');
 });
 
 test('engine: pinned by the hair her head stays in the hand; dragged by the ankle her foot does (drag stays for other users)', () => {
@@ -1173,7 +1175,7 @@ const LEVEL_ANCHORS: Record<string, Spot> = Object.fromEntries(
 const R08_MARKS = {
   along: 'r08_along', lane: 'r08_lane', lane2: 'r08_lane2', back: 'r08_back', cower: 'priya_cower', impale: 'r08_impale', around: 'r08_around', slamSpot: 'r08_slam_spot', slamFace: 'r08_slam_face',
   cart: 'r08_cart_top', throwAt: 'r08_throw_point', rest: 'priya_rest', exit: 'r08_along', surgery: 'r08_lurk',
-  surgeryIn: 'r08_surgery_in', surgeryOut: 'r08_surgery_out', glassLook: 'medbay_c_glass',
+  surgeryIn: 'r08_surgery_in', surgeryOut: 'r08_surgery_out', glassLook: 'medbay_c_glass', recoil: 'priya_recoil', pound: 'priya_pound', behind: 'r08_behind', cartEdge: 'cartEdge', cartHandL: 'r08_cart_hand_l', cartHandR: 'r08_cart_hand_r',
 };
 export const R08_KILL = {
   npc: 'priya',
@@ -1210,14 +1212,19 @@ test('the R08 kill (kills.json mauled) plays end to end on the slice01 anchors: 
   assert.ok(g.warnings.every((w) => !/unknown pose|no mark|needs an|never reached/.test(w)), g.warnings.join('; '));
   assert.ok(stretch < 1e-6, 'no stretched limbs');
   assert.ok(worstStep <= 0.3, `no jump (largest step ${worstStep.toFixed(3)} m)`);
-  assert.ok(reachGap >= 0 && reachGap <= 0.75, `it has reached her when the impale begins (${reachGap.toFixed(2)} m)`);
+  // Behind her, within 0.9 m of her back at the wind-up (priya-backstab-at-glass), so a little further than in front.
+  assert.ok(reachGap >= 0 && reachGap <= 0.9, `it has reached her when the impale begins (${reachGap.toFixed(2)} m)`);
   assert.ok(handWorst <= 0.25, `its hand stays on her (${handWorst.toFixed(2)} m at worst)`);
   assert.ok(headOnCart < 0.12, `her head meets the cart top (${headOnCart.toFixed(3)} m)`);
   const aim = new THREE.Vector3(a['r08_throw_point']!.x, a['r08_throw_point']!.y, a['r08_throw_point']!.z);
   const head = thrown.head;
   assert.ok(head && head.distanceTo(aim) < 0.3, `thrown into the centre pane where aimed (${head?.distanceTo(aim).toFixed(2)} m)`);
   const marks = g.goreCalls.filter((c) => c.kind.startsWith('glass:'));
-  for (const m of marks) assert.ok(Math.abs(m.at!.z - 45.78) < 1e-6 && m.at!.x > -2 && m.at!.x < 2, `${m.kind} on the centre pane (${m.at!.x.toFixed(2)}, ${m.at!.z.toFixed(2)})`);
+  // Her palm prints and their smear are on the west pane where she begged (priya-backstab-at-glass); the throw's marks on the centre one.
+  for (const m of marks) {
+    const west = m.kind === 'glass:print';
+    assert.ok(Math.abs(m.at!.z - 45.78) < 1e-6 && (west ? m.at!.x > -6 && m.at!.x < -2 : m.at!.x > -2 && m.at!.x < 2), `${m.kind} on the ${west ? 'west' : 'centre'} pane (${m.at!.x.toFixed(2)}, ${m.at!.z.toFixed(2)})`);
+  }
   assert.equal(marks.filter((m) => m.kind === 'glass:crack').length, 1);
   for (const c of g.goreCalls.filter((c) => ['spurt', 'burst', 'chunks'].includes(c.kind))) assert.ok(c.clip && c.clip.keep === 'above' && Math.abs(c.clip.at - 45.78) < 1e-6, 'clipped at the pane, nothing on Jay\'s side');
   assert.equal(priya.body.alive, false);
@@ -1830,3 +1837,604 @@ test('a sliding touch (voss-death-scene §4): her hand keeps to the mark\'s heig
   assert.ok(maxX - minX > 0.1, `her hand sweeps ${(maxX - minX).toFixed(2)} m across`);
   assert.ok(worst < 0.01, `and stays on the top (${(worst * 100).toFixed(1)} cm off it)`);
 });
+
+// ---- priya-backstab-at-glass: touches that follow, the stab from behind, the stare across beats, the smear.
+
+/** A held victim carried across the floor on the blade, her left hand following a point along it (D2). */
+const FOLLOW_STYLE = {
+  kind: 'mauled',
+  beats: [
+    { id: 'start', poses: ['kill_backaway_0'], convulse: 0, until: 'time', s: 0.2, max: 0.2 },
+    {
+      id: 'carry', poses: ['kill_carried'], blend: 0.3, convulse: 0.3, until: 'time', s: 4, max: 4,
+      events: [
+        { t: 0, do: 'attackerPose', pose: 'maul_carry', blend: 0.3 },
+        { t: 0, do: 'grip', hand: 'R', joint: 'spine', blade: 0.5 },
+        { t: 0.8, do: 'haulTo', mark: 'carryTo', speed: 1.2 },
+        { t: 0.5, do: 'touch', part: 'hand_L', follow: { blade: 'R', at: 0.6 }, blend: 0.25, hold: 10 },
+        { t: 0.5, do: 'touch', part: 'hand_R', follow: { blade: 'R', at: 0.7 }, blend: 0.25, hold: 10 },
+      ],
+    },
+  ],
+};
+
+test('priya-backstab-at-glass D2 "On the blade": a hand following a moving blade point stays within 8 cm of it while in reach', async () => {
+  const g = mauledSetup({ followTest: FOLLOW_STYLE }, { marks: { ...MARKS, carryTo: { x: 1.3, y: 0, z: -0.4 } }, priya: { x: 0, y: 0, z: 1.2 }, thing: { x: 0, y: 0, z: 1.75 }, bodyModels: creatureLib(await necromorphModel()) });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'followTest', marks: { ...MAUL_STEP.marks, carryTo: 'anchor:carryTo' } });
+  const priya = g.npcs.actor('priya')!;
+  const thing = g.npcs.actor('r08_thing')!;
+  let worst = 0;
+  let travelled = 0;
+  let inReach = 0;
+  let frames = 0;
+  let last: THREE.Vector3 | null = null;
+  g.step(4.1, () => {
+    if (g.beat() !== 'carry' || g.time() - g.beatAt('carry') < 1.0) return;
+    for (const [part, at] of [['hand_L', 0.6], ['hand_R', 0.7]] as const) {
+      const blade = thing.body.bladePoint('R', at, new THREE.Vector3());
+      frames++;
+      // Out of her arm's reach the IK only reaches toward it (design D2); within it, the hand is on the blade.
+      if (priya.body.jointWorld(part === 'hand_L' ? 'upperArm_L' : 'upperArm_R', new THREE.Vector3()).distanceTo(blade) > 0.5) continue;
+      inReach++;
+      worst = Math.max(worst, priya.body.jointWorld(part, new THREE.Vector3()).distanceTo(blade));
+    }
+    const b = thing.body.bladePoint('R', 0.6, new THREE.Vector3());
+    if (last) travelled += b.distanceTo(last);
+    last = b;
+  });
+  assert.ok(travelled > 1, `the blade moved (${travelled.toFixed(2)} m)`);
+  assert.ok(inReach >= 0.8 * frames, `the blade was in her reach most of the time (${inReach} of ${frames})`);
+  assert.ok(worst <= 0.08, `her hands stayed within ${(worst * 100).toFixed(1)} cm of the blade`);
+  assert.ok(g.warnings.every((w) => !/follow/.test(w)), g.warnings.join('; '));
+});
+
+test('priya-backstab-at-glass D1: toGlass with a mark stands her at the mark, facing the pane', () => {
+  const style = {
+    kind: 'mauled',
+    beats: [{ id: 'go', poses: ['kill_backaway_0'], convulse: 0, until: 'time', s: 4, max: 4, events: [{ t: 0, do: 'toGlass', mark: 'pound', speed: 1.2 }] }],
+  };
+  const g = mauledSetup({ glassTest: style }, { marks: { ...MARKS, pound: { x: -1.6, y: 0, z: 0.55 } }, priya: { x: 0.5, y: 0, z: 1.6 } });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'glassTest', marks: { ...MAUL_STEP.marks, pound: 'anchor:pound' } });
+  const priya = g.npcs.actor('priya')!;
+  g.step(3.9);
+  assert.ok(Math.hypot(priya.position.x + 1.6, priya.position.z - 0.55) < 0.15, `she stands at the mark (${priya.position.x.toFixed(2)}, ${priya.position.z.toFixed(2)})`);
+  const off = Math.abs(Math.atan2(Math.sin(priya.body.heading), Math.cos(priya.body.heading)));
+  assert.ok(off < THREE.MathUtils.degToRad(30), `facing the pane (${THREE.MathUtils.radToDeg(off).toFixed(0)} deg off)`);
+});
+
+test('priya-backstab-at-glass D3: a forward kick jolts her chest the way she faces', () => {
+  const style = {
+    kind: 'mauled',
+    beats: [{ id: 'hit', poses: ['kill_backaway_0'], convulse: 0, until: 'time', s: 1, max: 1, events: [{ t: 0.4, do: 'kick', joint: 'chest', dir: 'fwd', strength: 1.4 }] }],
+  };
+  const g = mauledSetup({ kickTest: style }, { priya: { x: 0, y: 0, z: 1.2 } });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'kickTest' });
+  const priya = g.npcs.actor('priya')!;
+  const ahead = (): number => {
+    const c = priya.body.jointWorld('chest', new THREE.Vector3()).sub(priya.position);
+    const h = priya.body.heading;
+    return c.x * -Math.sin(h) + c.z * -Math.cos(h);
+  };
+  g.step(0.35);
+  const before = ahead();
+  let most = before;
+  g.step(0.3, () => (most = Math.max(most, ahead())));
+  assert.ok(most - before > 0.01, `her chest goes forward (${((most - before) * 100).toFixed(1)} cm)`);
+});
+
+test('priya-backstab-at-glass D3: a "side: back" beat waits for the attacker behind her, and closes in behind her when the beat before runs out', () => {
+  const style = {
+    kind: 'mauled',
+    beats: [
+      { id: 'wait', poses: ['kill_backaway_0'], convulse: 0, until: 'time', s: 0.5, max: 0.5 },
+      { id: 'stab', startWhen: 'inReach', reach: 0.75, side: 'back', poses: ['kill_backaway_0'], convulse: 0, until: 'time', s: 0.5, max: 0.5 },
+    ],
+  };
+  // It stands in front of her, between her and the pane, already within reach: in reach, but not behind her.
+  const g = mauledSetup({ backTest: style }, { priya: { x: 0, y: 0, z: 1.2 }, thing: { x: 0.2, y: 0, z: 0.7 } });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'backTest' });
+  const priya = g.npcs.actor('priya')!;
+  const thing = g.npcs.actor('r08_thing')!;
+  let at: { gap: number; behind: number; facing: number } | null = null;
+  const worst = largestStep(g, 6, () => {
+    if (at || g.beat() !== 'stab') return;
+    const dx = thing.position.x - priya.position.x;
+    const dz = thing.position.z - priya.position.z;
+    const h = priya.body.heading;
+    const want = Math.atan2(-(priya.position.x - thing.position.x), -(priya.position.z - thing.position.z));
+    at = { gap: Math.hypot(dx, dz), behind: dx * -Math.sin(h) + dz * -Math.cos(h), facing: Math.abs(Math.atan2(Math.sin(want - thing.body.heading), Math.cos(want - thing.body.heading))) };
+  });
+  assert.ok(at, 'the stab began');
+  const r = at as { gap: number; behind: number; facing: number };
+  assert.ok(g.beatAt('stab') > 0.6, `it waited for the attacker to come round (${g.beatAt('stab').toFixed(2)} s)`);
+  assert.ok(r.gap <= 0.75 && r.behind < 0, `behind her within reach (${r.gap.toFixed(2)} m, ${r.behind.toFixed(2)} m along her facing)`);
+  assert.ok(r.facing < THREE.MathUtils.degToRad(45), `facing her back (${THREE.MathUtils.radToDeg(r.facing).toFixed(0)} deg off)`);
+  assert.ok(worst <= 0.3, `walked, never placed (${worst.toFixed(3)} m)`);
+});
+
+test('priya-backstab-at-glass D10: with noticed.until the stare can land in the second beat, at its time from the kill\'s start, or a bang brings it forward', () => {
+  const style = {
+    ...MAULED_TEST_STYLE,
+    noticed: { kind: 'stare', at: 3, hold: 1.2, target: 'player', until: 'impale' },
+    beats: [
+      { id: 'plead', poses: ['kill_backaway_0'], convulse: 0, until: 'time', s: 1.5, max: 2, events: [{ t: 0, do: 'haulTo', mark: 'approach', faceMark: 'pane', speed: 0.5 }] },
+      { id: 'beg', poses: ['kill_glass_0'], convulse: 0, until: 'time', s: 5, max: 6 },
+      ...MAULED_TEST_STYLE.beats.slice(1),
+    ],
+  };
+  const run = (bangAt: number | null) => {
+    const g = mauledSetup({ untilTest: style }, { priya: { x: 0, y: 0, z: 0.4 } });
+    void g.npcs.command('kill', { ...MAUL_STEP, kind: 'untilTest', marks: { ...MAUL_STEP.marks, approach: 'anchor:approach' } });
+    let banged = bangAt === null;
+    let beatAtStare: string | null = null;
+    g.step(8, () => {
+      if (!banged && g.time() >= bangAt!) {
+        banged = true;
+        g.emit('kill:notice', { npc: 'priya' });
+      }
+      if (beatAtStare === null && g.npcs.kills.staring('priya')) beatAtStare = g.beat();
+    });
+    const noticed = g.emitted.filter((e) => e.name === 'kill:noticed');
+    return { g, noticed, beatAtStare };
+  };
+  const authored = run(null);
+  assert.equal(authored.noticed.length, 1);
+  assert.ok(Math.abs(authored.noticed[0]!.at - 3) < 0.05, `at 3 s into the kill (${authored.noticed[0]!.at.toFixed(2)})`);
+  assert.equal(authored.beatAtStare, 'beg', 'during the second beat');
+  const early = run(2.2);
+  assert.equal(early.noticed.length, 1);
+  assert.ok(Math.abs(early.noticed[0]!.at - 2.2) < 0.05, `a bang in the second beat brings it forward (${early.noticed[0]!.at.toFixed(2)})`);
+  const late = run(7.5);
+  assert.equal(late.noticed.filter((e) => e.at > 7).length, 0, 'no stare once that beat is reached');
+});
+
+test('priya-backstab-at-glass D5 "The smear": a palm dragged on the glass as it lets go leaves a print longer than it is wide', () => {
+  const style = {
+    kind: 'mauled',
+    beats: [
+      {
+        id: 'pound', poses: ['kill_glass_0'], convulse: 0, until: 'time', s: 0.6, max: 0.6,
+        events: [{ t: 0, do: 'touch', part: 'hand_L', mark: 'glass', blend: 0.2, hold: 10 }],
+      },
+      {
+        id: 'pulled', poses: ['kill_glass_0'], convulse: 0, until: 'time', s: 1.2, max: 1.2,
+        route: [{ mark: 'slid', t: 0.6 }],
+        events: [
+          { t: 0, do: 'glass', kind: 'print', hand: 'L', size: 0.2, drag: 0.4 },
+          { t: 0.3, do: 'touch', part: 'hand_L', release: true, blend: 0.3 },
+        ],
+      },
+    ],
+  };
+  const g = mauledSetup({ smearTest: style }, { marks: { ...MARKS, slid: { x: -0.55, y: 0, z: 0.75 } }, priya: { x: 0, y: 0, z: 0.61 } });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'smearTest', marks: { ...MAUL_STEP.marks, slid: 'anchor:slid' } });
+  g.step(2);
+  const prints = g.goreCalls.filter((c) => c.kind === 'glass:print');
+  assert.ok(prints.length >= 3, `overlapping prints along the way (${prints.length})`);
+  for (const p of prints) assert.ok(Math.abs(p.at!.z - 0.06) < 1e-6, 'on the pane');
+  let span = 0;
+  for (const a of prints) for (const b of prints) span = Math.max(span, a.at!.distanceTo(b.at!));
+  const size = prints[0]!.size!;
+  const long = span + size;
+  const wide = size * 0.8;
+  assert.ok(long > wide * 1.5, `the smear is ${(long * 100).toFixed(0)} cm long and ${(wide * 100).toFixed(0)} cm wide`);
+  const lastAt = g.emitted.find((e) => e.name === 'kill:pulled')!.at;
+  assert.ok(g.goreCalls.length > 0 && prints.length < 40, 'it stops after its time');
+  assert.ok(lastAt > 0);
+});
+
+test('priya-backstab-at-glass D6 "A readable wind-up": on the blade rig its right hand draws back at least 0.25 m from its grip, at hip height', async () => {
+  const style = {
+    kind: 'mauled',
+    beats: [
+      { id: 'grip', poses: ['kill_glass_0'], convulse: 0, until: 'time', s: 1, max: 1, events: [{ t: 0, do: 'attackerPose', pose: 'maul_grip', blend: 0.01 }] },
+      { id: 'windup', poses: ['kill_glass_0'], convulse: 0, until: 'time', s: 0.35, max: 0.5, events: [{ t: 0, do: 'attackerPose', pose: 'maul_stab_windup', blend: 0.2 }] },
+    ],
+  };
+  const g = mauledSetup({ windupTest: style }, { priya: { x: 0, y: 0, z: 0.6 }, thing: { x: 0, y: 0, z: 1.3 }, bodyModels: creatureLib(await necromorphModel()) });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'windupTest' });
+  const thing = g.npcs.actor('r08_thing')!;
+  assert.ok(thing.body.blade, 'the blade rig');
+  /** Its right hand in its own frame: how far ahead of it (toward her), and how high. */
+  const hand = (): { ahead: number; up: number } => {
+    const p = thing.body.jointWorld('hand_R', new THREE.Vector3()).sub(thing.position);
+    const h = thing.body.heading;
+    return { ahead: p.x * -Math.sin(h) + p.z * -Math.cos(h), up: p.y };
+  };
+  let start: { ahead: number; up: number } | null = null;
+  let back = 0;
+  let end: { ahead: number; up: number } | null = null;
+  g.step(1.5, () => {
+    if (g.beat() !== 'windup') return;
+    const now = hand();
+    start ??= now;
+    end = now;
+    back = Math.max(back, start.ahead - now.ahead);
+  });
+  assert.ok(start && end, 'the wind-up played');
+  assert.ok(back >= 0.25, `the hand drew back ${back.toFixed(2)} m`);
+  // Drawn back low (a stab), not raised over the shoulder (the combat attack_windup, a slash, lifts it to about 1.8 m).
+  const hip = thing.body.jointWorld('thigh_R', new THREE.Vector3()).y - thing.position.y;
+  const chest = thing.body.jointWorld('chest', new THREE.Vector3()).y - thing.position.y;
+  const at = (end as { up: number }).up;
+  assert.ok(at >= hip - 0.25 && at <= chest + 0.1, `it ends between hip and chest height (${at.toFixed(2)} m; hip ${hip.toFixed(2)}, chest ${chest.toFixed(2)})`);
+  assert.ok(g.warnings.every((w) => !/unknown pose/.test(w)), g.warnings.join('; '));
+});
+
+
+// ---- medbay-attack (priya-backstab-at-glass): the R08 kill on the slice01 anchors with the real blade creature, recorded
+// once frame by frame; each scenario below reads that run.
+
+type R08Frame = {
+  t: number;
+  beat: string | null;
+  her: THREE.Vector3;
+  heading: number;
+  it: THREE.Vector3;
+  itHeading: number;
+  hands: { L: THREE.Vector3; R: THREE.Vector3 };
+  spine: THREE.Vector3;
+  /** Her head's turn (rad, + to her left) from the way her body faces. */
+  headTurn: number;
+  blade: { root: THREE.Vector3; tip: THREE.Vector3 };
+  itWrist: THREE.Vector3;
+  itHandBack: number;
+  touches: Map<string, { target: THREE.Vector3; weight: number }>;
+  cart: { pos: THREE.Vector3; rotation: THREE.Quaternion } | null;
+};
+
+let r08Recorded: Promise<{ frames: R08Frame[]; g: ReturnType<typeof mauledSetup> }> | null = null;
+/** The R08 kill played on the blade rig and recorded frame by frame (once per test file). */
+function r08Run(): Promise<{ frames: R08Frame[]; g: ReturnType<typeof mauledSetup> }> {
+  r08Recorded ??= (async () => {
+    const a = LEVEL_ANCHORS;
+    const g = mauledSetup({}, { marks: a, priya: a['priya_sit']!, thing: a['r08_lurk']!, jay: a['r07_glass_jay']!, bodyModels: creatureLib(await necromorphModel()) });
+    void g.npcs.command('kill', R08_KILL);
+    const priya = g.npcs.actor('priya')!;
+    const thing = g.npcs.actor('r08_thing')!;
+    const frames: R08Frame[] = [];
+    const v = (): THREE.Vector3 => new THREE.Vector3();
+    g.step(30, () => {
+      const root = priya.body.group.getWorldQuaternion(new THREE.Quaternion());
+      const rest = priya.body.bones['head'].getWorldQuaternion(new THREE.Quaternion());
+      const rel = new THREE.Euler().setFromQuaternion(root.invert().multiply(rest), 'YXZ');
+      const ih = thing.body.heading;
+      const wrist = thing.body.jointWorld('hand_R', v());
+      frames.push({
+        t: g.time(),
+        beat: g.beat(),
+        her: priya.position.clone(),
+        heading: priya.body.heading,
+        it: thing.position.clone(),
+        itHeading: ih,
+        hands: { L: priya.body.jointWorld('hand_L', v()), R: priya.body.jointWorld('hand_R', v()) },
+        spine: priya.body.jointWorld('spine', v()),
+        headTurn: rel.y,
+        blade: { root: thing.body.bladePoint('R', 0, v()), tip: thing.body.bladePoint('R', 1, v()) },
+        itWrist: wrist,
+        itHandBack: -((wrist.x - thing.position.x) * -Math.sin(ih) + (wrist.z - thing.position.z) * -Math.cos(ih)),
+        touches: g.npcs.kills.touchTargets('priya'),
+        cart: g.props.get('r08_cart') ? { pos: g.props.get('r08_cart')!.pos.clone(), rotation: g.props.get('r08_cart')!.rotation.clone() } : null,
+      });
+    });
+    return { frames, g };
+  })();
+  return r08Recorded;
+}
+
+const toSegment = (p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number => new THREE.Line3(a, b).closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p);
+const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** The yaw that faces from `from` to `to` (a body faces -Z at yaw 0). */
+const yawTo = (from: THREE.Vector3, to: THREE.Vector3): number => Math.atan2(-(to.x - from.x), -(to.z - from.z));
+const beatStart = (frames: R08Frame[], id: string): number => frames.find((f) => f.beat === id)?.t ?? -1;
+const R08_PANE_Z = 45.72;
+
+test('medbay-attack "Faces it first": within 1 s she faces the creature and steps back 0.3-1.2 m with her hands up', async () => {
+  const { frames } = await r08Run();
+  const start = frames[0]!.her;
+  const at = frames.find((f) => f.t >= 1.0)!;
+  const moved = Math.hypot(at.her.x - start.x, at.her.z - start.z);
+  assert.ok(moved >= 0.3 && moved <= 1.2, `she backed off ${moved.toFixed(2)} m`);
+  assert.ok(Math.hypot(at.her.x - at.it.x, at.her.z - at.it.z) > Math.hypot(start.x - frames[0]!.it.x, start.z - frames[0]!.it.z), 'away from it');
+  const off = angleOff(at.heading, yawTo(at.her, at.it));
+  assert.ok(off < THREE.MathUtils.degToRad(45), `facing it (${THREE.MathUtils.radToDeg(off).toFixed(0)} deg off)`);
+  assert.ok(at.hands.L.y > at.spine.y + 0.25 && at.hands.R.y > at.spine.y + 0.25, 'her hands are up');
+});
+
+test('medbay-attack "Turns to the glass": she turns on her feet, never more than 0.2 rad a frame, and walks to within 0.7 m of the west pane', async () => {
+  const { frames } = await r08Run();
+  const until = beatStart(frames, 'windup');
+  let worst = 0;
+  let closest = Infinity;
+  for (let i = 1; i < frames.length && frames[i]!.t < until; i++) {
+    worst = Math.max(worst, angleOff(frames[i]!.heading, frames[i - 1]!.heading));
+    const f = frames[i]!;
+    if (f.her.x > -6 && f.her.x < -2) closest = Math.min(closest, f.her.z - R08_PANE_Z);
+  }
+  assert.ok(worst <= 0.2, `no spin (${worst.toFixed(3)} rad a frame at most)`);
+  assert.ok(closest <= 0.7, `she reached the west pane (${closest.toFixed(2)} m off it)`);
+});
+
+test('medbay-attack "Bangs on it": at the west pane her palms strike the glass in turn, each thudding on it and leaving a print, facing the security office', async () => {
+  const { frames, g } = await r08Run();
+  const beg = beatStart(frames, 'beg');
+  const windup = beatStart(frames, 'windup');
+  const prints = g.goreCalls.filter((c) => c.kind === 'glass:print' && c.at!.x > -6 && c.at!.x < -2);
+  assert.ok(prints.length >= 5, `prints on the west pane (${prints.length})`);
+  const thuds = g.takes.filter((tk) => tk.id === 'palm_glass_hit').length;
+  assert.ok(thuds >= 5 && thuds === prints.filter((p) => p.size === 0.16).length, `a thud for each strike (${thuds})`);
+  let worst = 0;
+  // From her first strike (1.55 s into the beat), once she is at the pane.
+  for (const f of frames) if (f.t > beg + 1.5 && f.t < windup) worst = Math.max(worst, angleOff(f.heading, 0));
+  assert.ok(worst < THREE.MathUtils.degToRad(30), `she faces the glass while she bangs (${THREE.MathUtils.radToDeg(worst).toFixed(0)} deg off)`);
+});
+
+test('medbay-attack "Her lines at the glass": "Open it, open it, please-", then "Tomas, please- please-", both before the stab, which cuts her off', async () => {
+  const { g, frames } = await r08Run();
+  const impale = beatStart(frames, 'impale');
+  const said = g.emitted.filter((e) => e.name === 'kill:say').map((e) => ({ line: (e.payload as { line: string }).line, at: e.at }));
+  const open = said.find((s) => s.line === 'sec_priya_05');
+  const tomas = said.find((s) => s.line === 'sec_priya_04');
+  assert.ok(open && tomas && open.at < tomas.at, said.map((s) => s.line).join(', '));
+  assert.ok(tomas.at < impale, 'both start before the stab');
+  assert.ok(open.at + 2.14 <= tomas.at, 'one after the other');
+  // Still begging when it comes: the stab cuts her off for its scream.
+  const cut = g.emitted.find((e) => e.name === 'kill:cut' && e.at >= tomas.at);
+  assert.ok(cut && Math.abs(cut.at - impale) < 1e-6, 'her voice is cut as the stab begins');
+  const scream = said.find((x) => x.line === 'sec_priya_06');
+  assert.ok(scream && Math.abs(scream.at - impale) < 1e-6, 'and her scream starts then');
+});
+
+test('medbay-attack "One glance back": once, her head turns at least 60 degrees toward it and back, her palms on the pane', async () => {
+  const { frames } = await r08Run();
+  const beg = beatStart(frames, 'beg');
+  const windup = beatStart(frames, 'windup');
+  const glance = frames.filter((f) => f.t > beg + 1 && f.t < windup);
+  let most = 0;
+  let mostAt: R08Frame | null = null;
+  for (const f of glance) {
+    if (Math.abs(f.headTurn) > most) {
+      most = Math.abs(f.headTurn);
+      mostAt = f;
+    }
+  }
+  assert.ok(most >= THREE.MathUtils.degToRad(60), `her head turned ${THREE.MathUtils.radToDeg(most).toFixed(0)} deg`);
+  const after = glance.filter((f) => f.t > mostAt!.t + 1);
+  assert.ok(after.some((f) => Math.abs(f.headTurn) < THREE.MathUtils.degToRad(20)), 'and back to the glass');
+  for (const hand of ['L', 'R'] as const) assert.ok(mostAt!.hands[hand].z - R08_PANE_Z < 0.15, `palm ${hand} on the pane as she looks (${(mostAt!.hands[hand].z - R08_PANE_Z).toFixed(2)} m)`);
+  // Once: a single turn past 45 degrees.
+  let turns = 0;
+  let out = false;
+  for (const f of glance) {
+    const now = Math.abs(f.headTurn) > THREE.MathUtils.degToRad(45);
+    if (now && !out) turns++;
+    out = now;
+  }
+  assert.equal(turns, 1, 'one glance');
+});
+
+test('medbay-attack "Behind her" and "In reach first": the wind-up begins with it within 0.9 m of her back, away from the glass, facing her', async () => {
+  const { frames } = await r08Run();
+  const f = frames.find((x) => x.beat === 'windup')!;
+  assert.ok(f, 'the wind-up played');
+  const gap = Math.hypot(f.it.x - f.her.x, f.it.z - f.her.z);
+  assert.ok(gap <= 0.9, `${gap.toFixed(2)} m from her`);
+  assert.ok(f.it.z > f.her.z, 'on the side of her away from the glass');
+  const off = angleOff(f.itHeading, yawTo(f.it, f.her));
+  assert.ok(off < THREE.MathUtils.degToRad(45), `facing her back (${THREE.MathUtils.radToDeg(off).toFixed(0)} deg off)`);
+});
+
+test('medbay-attack "A readable wind-up": its right hand draws back at least 0.25 m, and the stab begins 0.25-0.5 s after', async () => {
+  const { frames } = await r08Run();
+  const windup = beatStart(frames, 'windup');
+  const impale = beatStart(frames, 'impale');
+  const during = frames.filter((f) => f.t >= windup && f.t < impale);
+  const back = Math.max(...during.map((f) => f.itHandBack)) - during[0]!.itHandBack;
+  assert.ok(back >= 0.25, `drawn back ${back.toFixed(2)} m`);
+  assert.ok(impale - windup >= 0.25 - 1e-6 && impale - windup <= 0.5 + 1e-6, `the stab ${(impale - windup).toFixed(2)} s after`);
+});
+
+test('medbay-attack "The blade goes through her" and "No turn on the blade": out of her belly toward the glass, and she does not turn round', async () => {
+  const { frames } = await r08Run();
+  const impale = beatStart(frames, 'impale');
+  const carry = beatStart(frames, 'carry');
+  const held = frames.filter((f) => f.t > impale + 0.5 && f.t < carry);
+  const onBlade = Math.max(...held.map((f) => toSegment(f.spine, f.blade.root, f.blade.tip)));
+  assert.ok(onBlade <= 0.1, `her middle stays on the blade (${onBlade.toFixed(3)} m at worst)`);
+  for (const f of held) {
+    assert.ok(f.blade.root.z > f.spine.z && f.blade.tip.z < f.spine.z - 0.12, 'in at her back, out beyond her belly toward the glass');
+    assert.ok(f.blade.tip.z > R08_PANE_Z, 'not through the pane');
+  }
+  const h0 = frames.find((f) => f.t >= impale)!.heading;
+  const turned = Math.max(...frames.filter((f) => f.t >= impale && f.t <= carry).map((f) => angleOff(f.heading, h0)));
+  assert.ok(turned < THREE.MathUtils.degToRad(30), `her heading changes ${THREE.MathUtils.radToDeg(turned).toFixed(0)} deg`);
+});
+
+test('medbay-attack "On the blade": once lifted, both her hands are within 8 cm of the blade and stay on it as it moves, until the first lets go', async () => {
+  const { frames } = await r08Run();
+  const impale = beatStart(frames, 'impale');
+  const carry = beatStart(frames, 'carry');
+  const letGo = carry + 1.8;
+  let worst = 0;
+  let travelled = 0;
+  let last: THREE.Vector3 | null = null;
+  for (const f of frames) {
+    if (f.t < impale + 0.85 || f.t >= letGo) continue;
+    for (const hand of ['L', 'R'] as const) worst = Math.max(worst, toSegment(f.hands[hand], f.blade.root, f.blade.tip));
+    if (last) travelled += f.blade.tip.distanceTo(last);
+    last = f.blade.tip.clone();
+  }
+  assert.ok(travelled > 1, `the blade moved (${travelled.toFixed(1)} m)`);
+  assert.ok(worst <= 0.08, `her hands were ${(worst * 100).toFixed(1)} cm from the blade at worst`);
+});
+
+test('medbay-attack "The smear": pulled back from the pane, her palm leaves a bloody print on it longer than it is wide', async () => {
+  const { g } = await r08Run();
+  // The banging prints are 16 cm; the one her palm leaves at the stab, and the ones dragged after it, 18 cm.
+  const dragged = g.goreCalls.filter((c) => c.kind === 'glass:print' && c.size === 0.18);
+  for (const p of dragged) assert.ok(p.at!.x > -6 && p.at!.x < -2, 'on the west pane');
+  assert.ok(dragged.length >= 3, `a smear of ${dragged.length} prints`);
+  let span = 0;
+  for (const a of dragged) for (const b of dragged) span = Math.max(span, a.at!.distanceTo(b.at!));
+  const size = dragged[0]!.size!;
+  assert.ok(span + size > size * 0.8 * 1.5, `${((span + size) * 100).toFixed(0)} cm long, ${(size * 80).toFixed(0)} cm wide`);
+});
+
+test('medbay-attack "One slips in the carry": one hand leaves the blade by more than 15 cm before the carry ends, the other stays on it', async () => {
+  const { frames } = await r08Run();
+  const carry = beatStart(frames, 'carry');
+  const slam = beatStart(frames, 'slam');
+  const late = frames.filter((f) => f.t > carry + 2.3 && f.t < slam);
+  assert.ok(late.some((f) => toSegment(f.hands.R, f.blade.root, f.blade.tip) > 0.15), 'her right hand slipped off');
+  const stays = Math.max(...late.map((f) => toSegment(f.hands.L, f.blade.root, f.blade.tip)));
+  assert.ok(stays <= 0.08, `her left hand stays on it (${(stays * 100).toFixed(1)} cm)`);
+});
+
+test('medbay-attack "At its wrist": when it takes her by the head, both her hands claw within 12 cm of its gripping wrist until the first slam', async () => {
+  const { frames, g } = await r08Run();
+  const slam = beatStart(frames, 'slam');
+  const impact1 = g.emitted.filter((e) => e.name === 'kill:impact')[0]!.at;
+  // From when her hands are on it to the first slam's wind-up (0.8 s into the beat).
+  const before = frames.filter((f) => f.t > slam + 0.45 && f.t < slam + 0.8);
+  assert.ok(impact1 > slam + 0.8);
+  assert.ok(before.length > 5);
+  const worst = Math.max(...before.flatMap((f) => [f.hands.L.distanceTo(f.itWrist), f.hands.R.distanceTo(f.itWrist)]));
+  assert.ok(worst <= 0.12, `${(worst * 100).toFixed(1)} cm from its wrist at worst`);
+});
+
+/** A point on the cart's top (in its own frame): within its footprint and at its top's height. */
+function onCartTop(f: R08Frame, p: THREE.Vector3): { inside: boolean; above: number } {
+  const local = p.clone().sub(f.cart!.pos).applyQuaternion(f.cart!.rotation.clone().invert());
+  return { inside: Math.abs(local.x) <= 0.56 && Math.abs(local.z) <= 0.33, above: p.y - 0.93 };
+}
+
+test('medbay-attack "Flat on the cart", "One slides off" and "Slack": her hands slap the cart at the first slam, one slides off its edge after the second, slack after the third', async () => {
+  const { frames, g } = await r08Run();
+  const impacts = g.emitted.filter((e) => e.name === 'kill:impact').map((e) => e.at);
+  assert.equal(impacts.length, 3);
+  const flat = frames.find((f) => f.t >= impacts[0]! + 0.15)!;
+  for (const hand of ['L', 'R'] as const) {
+    const c = onCartTop(flat, flat.hands[hand]);
+    assert.ok(c.inside && Math.abs(c.above) <= 0.08, `hand ${hand} flat on the cart top within 0.15 s (${c.inside ? 'over it' : 'off it'}, ${(c.above * 100).toFixed(0)} cm)`);
+  }
+  const between = frames.filter((f) => f.t > impacts[1]! && f.t < impacts[2]!);
+  assert.ok(between.some((f) => (['L', 'R'] as const).some((h) => { const c = onCartTop(f, f.hands[h]); return !c.inside && c.above < 0; })), 'one hand off past the edge, below the top');
+  const throwAt = beatStart(frames, 'throw');
+  for (const f of frames.filter((x) => x.t > impacts[2]! + 0.2 && x.t < throwAt)) {
+    assert.ok(!f.touches.has('hand_L') && !f.touches.has('hand_R'), 'nothing draws her hands anywhere now');
+  }
+});
+
+test('medbay-attack "It reaches her by walking" (No jump): from its entry to the throw it never moves more than 0.3 m a frame', async () => {
+  const { frames } = await r08Run();
+  let worst = 0;
+  for (let i = 1; i < frames.length; i++) worst = Math.max(worst, frames[i]!.it.distanceTo(frames[i - 1]!.it));
+  assert.ok(worst <= 0.3, `${worst.toFixed(3)} m at most`);
+});
+
+test('medbay-attack "Banging changes nothing": five bangs before the wind-up (the stare comes forward) leave every beat up to the wind-up starting when it would; the wind-up comes once it reaches her', async () => {
+  const a = LEVEL_ANCHORS;
+  const play = async (bangs: number[]) => {
+    const g = mauledSetup({}, { marks: a, priya: a['priya_sit']!, thing: a['r08_lurk']!, jay: a['r07_glass_jay']!, bodyModels: creatureLib(await necromorphModel()) });
+    void g.npcs.command('kill', R08_KILL);
+    const pending = [...bangs];
+    g.step(20, () => {
+      while (pending.length && g.time() >= pending[0]!) {
+        pending.shift();
+        g.emit('kill:notice', { npc: 'priya' });
+      }
+    });
+    return g;
+  };
+  const quiet = await play([]);
+  // From when it is through the surgery door (2.2 s, when `sec_glass` lets a bang bring the stare on).
+  const banged = await play([2.3, 3.1, 3.9, 4.7, 5.5]);
+  assert.equal(banged.emitted.filter((e) => e.name === 'kill:noticed').length, 1, 'it stared once');
+  assert.ok(Math.abs(banged.beatAt('beg') - quiet.beatAt('beg')) <= 1 / 60 + 1e-6, 'she goes to the glass when she would');
+  // The wind-up starts the moment it is behind her (a stare holds it up), and everything after keeps its spacing.
+  const late = banged.beatAt('windup') - quiet.beatAt('windup');
+  assert.ok(late >= 0 && late <= 2.5, `the stare holds the wind-up back ${late.toFixed(2)} s at most`);
+  for (const beat of ['impale', 'carry', 'slam']) {
+    assert.ok(Math.abs(banged.beatAt(beat) - banged.beatAt('windup') - (quiet.beatAt(beat) - quiet.beatAt('windup'))) <= 1 / 60 + 1e-6, `${beat} keeps its place after the wind-up`);
+  }
+});
+
+/** A shipped VO clip's length (s): our clips are constant 64 kbps MP3, so its audio bytes give it (to a frame or two). */
+function voSeconds(audio: string): number {
+  const bytes = readFileSync(new URL(`../../public/${audio}`, import.meta.url));
+  // Skip an ID3v2 tag if there is one (its size is four 7-bit bytes after the 6-byte header).
+  const tag = bytes.subarray(0, 3).toString('latin1') === 'ID3' ? 10 + ((bytes[6]! << 21) | (bytes[7]! << 14) | (bytes[8]! << 7) | bytes[9]!) : 0;
+  return ((bytes.length - tag) * 8) / 64000;
+}
+const actionLines = JSON.parse(readFileSync(new URL('../data/dialogue/slice01_action.json', import.meta.url), 'utf8')) as { lines: Array<{ id: string; audio: string | string[] | null }> };
+const lineAudio = (id: string): string | string[] | null => actionLines.lines.find((l) => l.id === id)?.audio ?? null;
+
+test('medbay-attack "Two screams in the gaps" and "Silent on the hits": one scream after each of the first two slams, each over before the next; nothing from her on an impact', async () => {
+  const { g, frames } = await r08Run();
+  const slam = beatStart(frames, 'slam');
+  const impacts = g.emitted.filter((e) => e.name === 'kill:impact').map((e) => e.at);
+  const said = g.emitted.filter((e) => e.name === 'kill:say').map((e) => ({ line: (e.payload as { line: string }).line, at: e.at }));
+  const inSlam = said.filter((s) => s.at >= slam - 1e-6);
+  assert.deepEqual(inSlam.map((s) => s.line), ['sec_priya_21', 'sec_priya_22'], 'exactly two of her clips, none at the grab or after the third');
+  for (const [k, s] of inSlam.entries()) {
+    const audio = lineAudio(s.line);
+    assert.equal(typeof audio, 'string', `${s.line} is one take`);
+    const ends = s.at + voSeconds(audio as string);
+    assert.ok(s.at >= impacts[k]! - 1e-6 && s.at - impacts[k]! < 0.1, `${s.line} starts right after impact ${k + 1}`);
+    assert.ok(ends < impacts[k + 1]!, `${s.line} ends (${ends.toFixed(2)} s) before impact ${k + 2} (${impacts[k + 1]!.toFixed(2)} s)`);
+  }
+  // Nothing of hers is playing when any impact lands (her lines from the start of the kill, each for its length).
+  for (const s of said) {
+    const audio = lineAudio(s.line) ?? JSON.parse(readFileSync(new URL('../data/dialogue/slice01.json', import.meta.url), 'utf8')).lines.find((l: { id: string }) => l.id === s.line)?.audio;
+    const len = typeof audio === 'string' ? voSeconds(audio) : 0;
+    for (const t of impacts) assert.ok(!(t > s.at + 1e-6 && t < s.at + len), `${s.line} (${s.at.toFixed(2)}-${(s.at + len).toFixed(2)} s) is playing at the impact at ${t.toFixed(2)} s`);
+  }
+});
+
+test('medbay-attack "Same scream every time": her impale scream is one recorded take', () => {
+  assert.equal(lineAudio('sec_priya_06'), 'assets/vo/react_priya_scream_01.mp3');
+  const impale = (killsJson as unknown as { mauled: { beats: Array<{ id: string; lines?: string[] }> } }).mauled.beats.find((b) => b.id === 'impale')!;
+  assert.deepEqual(impale.lines, ['sec_priya_06']);
+});
+
+/** A shipped audio file's peak (dBFS), by ffmpeg; null when ffmpeg is not on this machine. */
+function filePeak(url: string): number | null {
+  const res = spawnSync('ffmpeg', ['-hide_banner', '-i', fileURLToPath(new URL(`../../public/${url}`, import.meta.url)), '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
+  const m = `${res.stdout ?? ''}${res.stderr ?? ''}`.match(/max_volume:\s*([-\d.]+)\s*dB/);
+  return m ? Number(m[1]) : null;
+}
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+
+test('medbay-attack "The loudest hit": the stab\'s one impact sound peaks above every other sound from her body and no lower than the loudest cart slam', { skip: hasFfmpeg ? false : 'ffmpeg is not on PATH' }, () => {
+  const peakOf = (id: string, gain = 1): number => {
+    const urls = ([] as string[]).concat(SAMPLE_URLS[id as keyof typeof SAMPLE_URLS] ?? []);
+    assert.ok(urls.length > 0, `${id} is a registered sound`);
+    return Math.max(...urls.map((u) => filePeak(u)!)) + 20 * Math.log10(gain);
+  };
+  const impale = (killsJson as unknown as { mauled: { beats: Array<{ id: string; events?: Array<{ do: string; id?: string[]; gain?: number }> }> } }).mauled.beats;
+  const stabs = impale.find((b) => b.id === 'impale')!.events!.filter((e) => e.do === 'sfx' && e.id?.includes('impale_backstab'));
+  assert.equal(stabs.length, 1, 'one stab sound');
+  assert.deepEqual(stabs[0]!.id, ['impale_backstab'], 'and nothing else in its place');
+  assert.ok((stabs[0]!.gain ?? 1) > 1, 'played above unity');
+  const stab = peakOf('impale_backstab', stabs[0]!.gain);
+  // Every other sound the kill plays from her (the creature's own are not hers), and the head crunches on each slam.
+  const others = impale.flatMap((b) => (b.events ?? []).filter((e) => e.do === 'sfx' && !e.id![0]!.startsWith('creature') && e !== stabs[0]).map((e) => ({ id: e.id!.find((i) => SAMPLE_URLS[i as keyof typeof SAMPLE_URLS])!, gain: e.gain ?? 1 })));
+  for (const id of ['head_crunch_1', 'head_crunch_2', 'head_crunch_3']) others.push({ id, gain: 1 });
+  for (const o of others) assert.ok(stab > peakOf(o.id, o.gain), `the stab (${stab.toFixed(1)} dB) is louder than ${o.id} (${peakOf(o.id, o.gain).toFixed(1)} dB)`);
+  assert.ok(stab >= peakOf('cartSlam'), `and no quieter than the loudest cart slam (${peakOf('cartSlam').toFixed(1)} dB)`);
+});
+
+test('adaptive-music "On the stab" / "Skipped scene": the played stab asks the score for its hit on the stab\'s frame; a skipped kill asks for none', async () => {
+  const { g, frames } = await r08Run();
+  const impale = beatStart(frames, 'impale');
+  const hits = g.emitted.filter((e) => e.name === 'score:stinger');
+  assert.deepEqual(hits.map((e) => (e.payload as { id: string }).id), ['impale']);
+  assert.ok(Math.abs(hits[0]!.at - impale) <= 0.05, `with the stab (${hits[0]!.at.toFixed(3)} vs ${impale.toFixed(3)})`);
+  const a = LEVEL_ANCHORS;
+  const skipped = mauledSetup({}, { marks: a, priya: a['priya_sit']!, jay: a['r07_glass_jay']! });
+  void skipped.npcs.command('kill', { ...R08_KILL, attacker: undefined, instant: true });
+  skipped.step(1);
+  assert.equal(skipped.emitted.filter((e) => e.name === 'score:stinger').length, 0);
+});
+
+

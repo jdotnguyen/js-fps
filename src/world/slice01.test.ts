@@ -1357,6 +1357,32 @@ test('medbay rescue staging: Priya\'s marks are reachable, the lockdown order is
   assert.ok(room('R08').props!.some((p) => p.kit === 'cardigan'), 'her cardigan is in the medical bay');
 });
 
+// priya-backstab-at-glass D1 (task 4.1): her back-off, her stand at the west pane, the spot behind her it stabs from,
+// and the cart's edge her hand slides off are in the medical bay; the floor ones on the navmesh from where she sits.
+test('the R08 backstab marks: in R08, on the navmesh, and priya_pound within 0.7 m of the west pane', async () => {
+  const { initNavmesh } = await import('../ai/navmesh.ts');
+  await initNavmesh();
+  const { level } = build();
+  const nav = level.navGraph();
+  const sit = level.anchor('priya_sit')!.pos;
+  for (const id of ['priya_recoil', 'priya_pound', 'r08_behind', 'cartEdge', 'r08_cart_hand_l', 'r08_cart_hand_r']) {
+    const a = level.anchor(id);
+    assert.ok(a, `${id} exists`);
+    assert.equal(level.roomAt(new THREE.Vector3(a.pos.x, Math.max(a.pos.y, 0.1), a.pos.z))?.data.id, 'R08', `${id} is in R08`);
+    if (a.pos.y > 0.05) continue; // the cart's edge is in the air
+    const path = nav.findPath({ x: sit.x, y: 0, z: sit.z }, { x: a.pos.x, y: 0, z: a.pos.z });
+    assert.ok(path && path.length >= 1, `priya_sit -> ${id} reachable on navmesh`);
+    const last = path[path.length - 1]!;
+    assert.ok(Math.hypot(last.x - a.pos.x, last.z - a.pos.z) < 0.15, `${id} is on the navmesh (path ends ${Math.hypot(last.x - a.pos.x, last.z - a.pos.z).toFixed(2)} m from it)`);
+  }
+  // The panes run along z = 45.72 from x = -6 to 2; the west one is x -6..-2.
+  const pound = level.anchor('priya_pound')!.pos;
+  assert.ok(pound.x > -6 && pound.x < -2, 'at the west pane');
+  assert.ok(Math.abs(pound.z - 45.72) <= 0.7, `${Math.abs(pound.z - 45.72).toFixed(2)} m off the glass`);
+  const behind = level.anchor('r08_behind')!.pos;
+  assert.ok(Math.abs(behind.z - pound.z - 0.7) < 0.05 && Math.abs(behind.x - pound.x) < 0.05, 'r08_behind is 0.7 m behind her stand, away from the glass');
+});
+
 // overhaul-priya-r08-death D20 (task 12.1, slice-stinger "Opening frame"): the stinger's CAM 04 feed looks from cam04_pos at
 // her body by the centre pane; the admin booth glimpse keeps its own look point.
 test('the stinger feed frames her resting spot from CAM 04', () => {

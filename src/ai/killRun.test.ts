@@ -318,12 +318,13 @@ test('mauled: a missing slam still ends the beat at its time limit', () => {
   assert.ok(Math.abs(still.at - slamAt - 6) < 0.05, `ended at max (${(still.at - slamAt).toFixed(2)} s)`);
 });
 
-test('mauled: her voice goes scream, cut-off cry, wet gasp, then silence, cut at each impact', () => {
+test('mauled: her voice goes scream, cut-off cry, wet gasp, then silence, cut at each impact and as each beat opens on a line', () => {
   const h = mauledHarness(mauledStyle(), true);
   h.step(4);
   const seq = h.voice.map((v) => (v.do === 'say' ? v.line : 'CUT'));
-  assert.deepEqual(seq, ['scream', 'scream_full', 'CUT', 'cry_cut', 'CUT', 'gasp_wet', 'CUT']);
-  const third = h.voice.filter((v) => v.do === 'cut')[2]!;
+  // A beat's opening line cuts whatever she is still saying first (priya-backstab-at-glass: the stab cuts her begging).
+  assert.deepEqual(seq, ['CUT', 'scream', 'CUT', 'scream_full', 'CUT', 'cry_cut', 'CUT', 'gasp_wet', 'CUT']);
+  const third = h.voice.filter((v) => v.do === 'cut').at(-1)!; // the third impact's
   assert.ok(h.voice.every((v) => v.do === 'cut' || v.at <= third.at), 'nothing is said after the third impact');
 });
 

@@ -18,13 +18,18 @@ export interface Vec3Like {
  */
 export type TargetRef = string | [number, number, number];
 
-/** One step. Actions carry their own fields; `parallel` holds child steps. */
+/**
+ * One step. Actions carry their own fields; `parallel` holds child steps. Any step may carry a `tag`, unique in its
+ * sequence, to start the sequence there (scene-jumps spec; `label` is the checkpoint's display name).
+ */
 export interface ActionStep {
   do: string;
+  tag?: string;
   [field: string]: unknown;
 }
 export interface ParallelStep {
   parallel: Step[];
+  tag?: string;
 }
 export type Step = ActionStep | ParallelStep;
 

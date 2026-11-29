@@ -779,6 +779,7 @@
         "clear": true
        },
        {
+        "tag": "r08_creature_in",
         "parallel": [
          {
           "do": "loop",
@@ -869,6 +870,12 @@
              "lane2": "anchor:r08_lane2",
              "cower": "anchor:priya_cower",
              "impale": "anchor:r08_impale",
+             "recoil": "anchor:priya_recoil",
+             "pound": "anchor:priya_pound",
+             "behind": "anchor:r08_behind",
+             "cartEdge": "anchor:cartEdge",
+             "cartHandL": "anchor:r08_cart_hand_l",
+             "cartHandR": "anchor:r08_cart_hand_r",
              "around": "anchor:r08_around",
              "slamSpot": "anchor:r08_slam_spot",
              "slamFace": "anchor:r08_slam_face",
@@ -914,7 +921,7 @@
             "else": [
              {
               "do": "wait",
-              "s": 1.5
+              "s": 2.2
              },
              {
               "do": "setFlag",
@@ -967,12 +974,6 @@
             "then": [],
             "else": [
              {
-              "do": "say",
-              "line": "sec_priya_05",
-              "wait": false,
-              "overlap": true
-             },
-             {
               "do": "wait",
               "s": 0.4
              },
@@ -1011,10 +1012,10 @@
            {
             "do": "waitFor",
             "event": [
-             "kill:noticed",
+             "kill:beg",
              "medbay:over"
             ],
-            "timeout": 40
+            "timeout": 20
            },
            {
             "do": "if",
@@ -1022,14 +1023,57 @@
             "then": [],
             "else": [
              {
-              "do": "wait",
-              "s": 1.6
+              "do": "npcMoveTo",
+              "npc": "okafor",
+              "to": "anchor:r07_glass_beds",
+              "speed": 3.9,
+              "wait": true
              },
              {
-              "do": "say",
-              "line": "sec_priya_04",
-              "wait": false,
-              "overlap": true
+              "do": "npcLookAt",
+              "npc": "okafor",
+              "target": "anchor:priya_pound",
+              "turn": true,
+              "turnRate": 4
+             },
+             {
+              "do": "waitFor",
+              "event": [
+               "kill:carry",
+               "medbay:over"
+              ],
+              "timeout": 40
+             },
+             {
+              "do": "npcMoveTo",
+              "npc": "okafor",
+              "to": "anchor:r07_glass_west",
+              "speed": 1.6
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "do": "loop",
+          "count": 1,
+          "steps": [
+           {
+            "do": "waitFor",
+            "event": [
+             "kill:windup",
+             "medbay:over"
+            ],
+            "timeout": 60
+           },
+           {
+            "do": "if",
+            "flag": "r08_over",
+            "then": [],
+            "else": [
+             {
+              "do": "playerControl",
+              "interact": false
              }
             ]
            }
@@ -1052,10 +1096,6 @@
             "flag": "r08_over",
             "then": [],
             "else": [
-             {
-              "do": "playerControl",
-              "interact": false
-             },
              {
               "do": "say",
               "line": "sec_okafor_03",

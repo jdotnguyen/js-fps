@@ -270,8 +270,12 @@ export class KillRun {
     this.layerIndex = -1;
     this.loopLayer(beat);
     this.hooks.convulse(beat.convulse, beat.rate ?? 1.5);
+    // A beat that opens on a line cuts whatever she is still saying (her stab scream over her begging).
     const line = beat.lines?.[0];
-    if (line) this.hooks.say?.(line);
+    if (line) {
+      this.hooks.cutVoice?.();
+      this.hooks.say?.(line);
+    }
     this.fire(beat);
     this.moveBulges(beat);
   }

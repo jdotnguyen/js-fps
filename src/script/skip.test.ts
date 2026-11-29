@@ -224,3 +224,131 @@ test('schema accepts skippable and rejects a non-boolean', () => {
   assert.equal(validateSequences({ 'a.json': { id: 'a', skippable: true, steps: [] } })[0]?.skippable, true);
   assert.throws(() => validateSequences({ 'a.json': { id: 'a', skippable: 'yes', steps: [] } }), /skippable/);
 });
+
+// ------------------------------------------------------------------ starting at a tag (scene-jumps spec)
+
+test('scene-jumps "Earlier steps land on their end state": started at a tag, the steps before it are applied as skipped', () => {
+  const { t, m } = setup([
+    {
+      id: 'scene',
+      steps: [
+        { do: 'npcMoveTo', npc: 'okafor', to: [3, 0, 3], wait: true },
+        { do: 'setFlag', flag: 'door_tried' },
+        { do: 'emit', event: 'scene:early' },
+        { do: 'say', line: 'early_line' },
+        { do: 'sfx', id: 'early_sound' },
+        { do: 'say', line: 'beat_line', tag: 'beat' },
+        { do: 'sfx', id: 'late_sound' },
+      ],
+    },
+  ]);
+  let early = 0;
+  t.host.events.on('scene:early', () => early++);
+  assert.equal(m.start('scene', { at: 'beat' }), true);
+  assert.ok(t.log.includes('npc npcMoveTo okafor instant'), 'the NPC stands at its destination');
+  assert.equal(t.host.flags['door_tried'], true);
+  assert.equal(early, 1, 'the event fired once');
+  assert.ok(t.log.includes('played early_line') && !t.log.includes('say early_line'), 'an earlier line is marked heard, not said');
+  assert.ok(!t.log.includes('sfx early_sound'), 'earlier sounds are not played');
+  assert.ok(t.log.includes('say beat_line'), 'the tagged step plays');
+  assert.equal(m.running()[0]?.step, 5, 'the tagged step is the one in flight');
+  for (const r of t.lines.splice(0)) r();
+});
+
+test('scene-jumps "Label inside a parallel": the branch fast-forwards; its other branches start there, past what the fast-forward set off', () => {
+  const { t, m } = setup([
+    {
+      id: 'scene',
+      steps: [
+        { do: 'emit', event: 'scene:sit' }, // before the parallel: no branch of it was waiting yet
+        { do: 'setFlag', flag: 'before' },
+        {
+          parallel: [
+            // Woken by the fast-forward: its walk is in the past, and it plays on from the wait nothing satisfied.
+            {
+              do: 'loop',
+              count: 1,
+              steps: [
+                { do: 'waitFor', event: 'scene:sit' },
+                { do: 'wait', s: 0.5 },
+                { do: 'npcMoveTo', npc: 'priya', to: [1, 0, 1], speed: 1.1, wait: true },
+                { do: 'sfx', id: 'sit_sound' },
+                { do: 'waitFor', event: 'scene:later' },
+                { do: 'sfx', id: 'later_sound' },
+              ],
+            },
+            // Not reached by anything it emitted: plays from its first step.
+            { do: 'loop', count: 1, steps: [{ do: 'sfx', id: 'sibling_first' }, { do: 'waitFor', event: 'scene:other' }, { do: 'sfx', id: 'other_sound' }] },
+            // A loop that ends on an event the fast-forward emitted has ended.
+            { do: 'loop', until: 'scene:silent', steps: [{ do: 'sfx', id: 'beep' }, { do: 'wait', s: 0.8 }] },
+            {
+              do: 'loop',
+              count: 1,
+              steps: [
+                { do: 'wait', s: 30 },
+                { do: 'emit', event: 'scene:sit' },
+                { do: 'emit', event: 'scene:silent' },
+                { do: 'doorState', id: 'D1', state: 'sealed' },
+                { parallel: [{ do: 'sfx', id: 'latch' }, { do: 'wait', s: 1 }], tag: 'creature_in' },
+                { do: 'sfx', id: 'after' },
+              ],
+            },
+          ],
+        },
+        { do: 'setFlag', flag: 'done' },
+      ],
+    },
+  ]);
+  m.start('scene', { at: 'creature_in' });
+  assert.equal(t.host.flags['before'], true);
+  assert.ok(t.log.includes('door D1 sealed'), "the tagged branch's earlier steps are applied");
+  assert.ok(t.log.includes('npc npcMoveTo priya instant'), 'the woken branch lands on its end state (she is already there)');
+  assert.ok(!t.log.includes('sfx sit_sound') && !t.log.includes('sfx beep'), 'nothing of the past is replayed');
+  assert.ok(t.log.includes('sfx sibling_first'), 'a branch nothing woke plays from its first step');
+  assert.ok(t.log.includes('sfx latch'), 'the tagged parallel plays');
+  assert.ok(!t.log.includes('sfx after'));
+  t.host.events.emit('scene:later', {});
+  t.host.events.emit('scene:other', {});
+  tick(m, 1.1);
+  assert.ok(t.log.includes('sfx later_sound'), 'the woken branch waits live for what has not happened yet');
+  assert.ok(t.log.includes('sfx other_sound'));
+  assert.ok(t.log.includes('sfx after'), 'play goes on after the tagged step');
+  assert.equal(t.host.flags['done'], true);
+  assert.deepEqual(m.running(), []);
+});
+
+test('scene-jumps: an if on the way takes the branch holding the tag; a loop runs its first pass from it', () => {
+  const { t, m } = setup([
+    {
+      id: 'scene',
+      steps: [
+        {
+          do: 'if',
+          flag: 'unset',
+          then: [
+            { do: 'doorState', id: 'D1', state: 'open' },
+            { do: 'loop', count: 2, steps: [{ do: 'sfx', id: 'pass_start' }, { do: 'sfx', id: 'pass_tag', tag: 'mid' }] },
+          ],
+          else: [{ do: 'doorState', id: 'D1', state: 'sealed' }],
+        },
+      ],
+    },
+  ]);
+  m.start('scene', { at: 'mid' });
+  tick(m, 0.1);
+  assert.ok(t.log.includes('door D1 open') && !t.log.includes('door D1 sealed'), 'the tagged branch is taken whatever the flag says');
+  assert.deepEqual(t.log.filter((e) => e.startsWith('sfx')), ['sfx pass_tag', 'sfx pass_start', 'sfx pass_tag'], 'the first pass starts at the tag, the second plays whole');
+  assert.deepEqual(m.running(), []);
+});
+
+test('scene-jumps "Unknown label": one warning names the sequence and the tag, and nothing starts', () => {
+  const { t, m } = setup([{ id: 'scene', steps: [{ do: 'setFlag', flag: 'ran' }, { do: 'wait', s: 9, tag: 'beat' }] }]);
+  assert.equal(m.start('scene', { at: 'nope' }), false);
+  assert.equal(m.start('scene', { at: 'nope' }), false);
+  const warns = t.log.filter((e) => e.startsWith('warn'));
+  assert.equal(warns.length, 1);
+  assert.match(warns[0]!, /"scene"/);
+  assert.match(warns[0]!, /"nope"/);
+  assert.equal(t.host.flags['ran'], undefined);
+  assert.deepEqual(m.running(), []);
+});

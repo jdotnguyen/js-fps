@@ -141,6 +141,21 @@ test('loops must be able to end; ids must be unique', () => {
   );
 });
 
+test('scene-jumps "Duplicate label": two steps with one tag fail loading, naming the sequence and the tag', () => {
+  const steps = [
+    { do: 'wait', s: 1, tag: 'creature_in' },
+    { parallel: [{ do: 'loop', count: 1, steps: [{ do: 'setFlag', flag: 'x', tag: 'creature_in' }] }] },
+  ];
+  assert.throws(
+    () => validateSequences({ 't.json': { id: 'medbay', steps } }),
+    (e: unknown) => e instanceof ValidationError && /sequence "medbay"/.test(e.message) && /"creature_in"/.test(e.message),
+  );
+  // One tag each, on an action and on a parallel block, is fine.
+  const ok = validateSequences({ 't.json': { id: 'medbay', steps: [{ do: 'wait', s: 1, tag: 'a' }, { parallel: [], tag: 'b' }] } });
+  assert.deepEqual(ok[0]!.steps.map((s) => s.tag), ['a', 'b']);
+  assert.throws(() => validateSequences({ 't.json': { id: 'x', steps: [{ parallel: [], tag: 3 }] } }), /tag/);
+});
+
 test('nested steps are validated too', () => {
   assert.throws(
     () => validateSequences({ 'n.json': { id: 'n', steps: [{ parallel: [{ do: 'wait' }] }] } }),

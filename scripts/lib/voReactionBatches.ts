@@ -171,6 +171,7 @@ export const CREDITED_REACTION_CLIPS: readonly string[] = [
   'react_giles_cry_01', 'react_giles_cry_02', 'react_giles_cry_03',
   'react_priya_scream_01', 'react_priya_scream_02', 'react_priya_scream_03',
   'react_priya_cutoff_01', 'react_priya_cutoff_02', 'react_priya_cutoff_03',
+  'react_priya_scream_slam_01', 'react_priya_scream_slam_02',
   'react_voss_scream_01', 'react_voss_scream_02', 'react_voss_scream_03',
 ];
 

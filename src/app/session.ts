@@ -242,14 +242,17 @@ function clearSessionUi(uiRoot: HTMLElement): void {
  * If any step fails, partially allocated resources are disposed before rethrowing.
  */
 /**
- * The debug jumps (`?jump=<key>`): where each lands (a checkpoint id, or `anchor:<id>`) and the story flags it sets on top
- * of the ones before it.
+ * The debug jumps (`?jump=<key>`): where each lands (a checkpoint id, or `anchor:<id>`), the story flags it sets on top
+ * of the ones before it and, for a jump into the middle of a scene, the sequence to start at a tagged step (scene-jumps).
  */
-const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolean | number | string>]> = [
+const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolean | number | string>, { seq: string; at: string }?]> = [
     ['r05', 'cp_first_contact', {}],
     ['r06_entry', 'anchor:r06_entry_start', { contact_done: true }],
     ['r06', 'cp_cover_me', { contact_done: true }],
     ['r07', 'cp_security', { cover_done: true }],
+    // One beat before the surgery latch in R08 (openspec priya-backstab-at-glass D11): the rescue fast-forwarded to its
+    // end state, Jay holding the armory's shotgun.
+    ['r08_attack', 'anchor:r07_glass_jay', { 'weapon:shotgun': true }, { seq: 'sec_glass', at: 'r08_creature_in' }],
     ['r09', 'cp_flooded', { armory_open: true, glass_near: true, sec_done: true, medlab_open: true, 'weapon:shotgun': true }],
     // Just before the valve and the flood cutscene (overhaul-flooded-tunnel): an anchor, not a checkpoint.
     ['r10_flood', 'anchor:r10_valve_stand', { tunnel_started: true }],
@@ -461,6 +464,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const g = globalThis as Record<string, unknown>;
     delete g['__enemies'];
     delete g['__water'];
+    delete g['__scene'];
     physicsWorld?.destroy();
     physicsWorld = null;
     physicsView?.dispose();
@@ -2042,12 +2046,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
     }
 
-    const runSequence = (id: string): void => {
+    /** `at`: start at the step with that tag (scene-jumps spec, `?debug&seq=<id>&at=<tag>`). */
+    const runSequence = (id: string, at?: string): void => {
       void import('../actors/debugSequences.ts').then(({ DEBUG_SEQUENCES }) => {
         if (disposed) return;
         const seq = DEBUG_SEQUENCES[id];
         if (!seq) {
-          if (sequences?.has(id)) sequences.start(id, { debug: true });
+          if (sequences?.has(id)) sequences.start(id, at ? { debug: true, at } : { debug: true });
           else console.warn(`[debug] unknown sequence '${id}'. Known: ${[...Object.keys(DEBUG_SEQUENCES), ...(sequences?.ids() ?? [])].join(', ')}`);
           return;
         }
@@ -2086,6 +2091,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     if (launch.debug.enabled) {
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
+      // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
+      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, level, player, game };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -2160,7 +2167,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const off = events.on('game:mode', ({ mode }) => {
           if (mode !== 'playing') return;
           off();
-          timers.push(setTimeout(() => runSequence(seqId), 1200));
+          timers.push(setTimeout(() => runSequence(seqId, launch.debug.at ?? undefined), 1200));
         });
       }
       const jump = new URLSearchParams(location.search).get('jump');
@@ -2220,6 +2227,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               Object.assign(game.flags, base);
               for (const [, , add] of steps.slice(0, upto + 1)) Object.assign(game.flags, add);
               sequences?.start('action_restore');
+              // A jump into a scene starts it at its tag before Jay is placed, so the landing wins over any place the
+              // fast-forwarded steps put him.
+              const into = steps[upto]![3];
+              if (into) sequences?.start(into.seq, { at: into.at });
               if (jump === 'r11' && new URLSearchParams(location.search).get('power') === 'on') {
                 events.emit('r11:power_up' as never, {} as never);
               }

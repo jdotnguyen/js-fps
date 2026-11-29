@@ -41,13 +41,12 @@ const LINE_POOLS: Record<string, string[]> = {
   cover_priya_run_01: ['assets/vo/react_priya_sob_01.mp3', 'assets/vo/react_priya_sob_02.mp3'],
   sec_okafor_22: ['assets/vo/react_okafor_exhale_01.mp3'],
   sec_priya_17: ['assets/vo/react_priya_breath_01.mp3', 'assets/vo/react_priya_breath_02.mp3'],
-  sec_priya_02: ['assets/vo/react_priya_scream_slam.mp3'], // a downloaded scream (CREDITS.md), not generated
+  // Her screams in the gaps between the slams (priya-backstab-at-glass D7): OmeroIvey takes cut by hand (CREDITS.md).
+  sec_priya_21: ['assets/vo/react_priya_scream_slam_01.mp3'],
+  sec_priya_22: ['assets/vo/react_priya_scream_slam_02.mp3'],
   stinger_priya_03: ['assets/vo/react_priya_scream_02.mp3', 'assets/vo/react_priya_scream_03.mp3', 'assets/vo/react_priya_scream_01.mp3'],
-  sec_priya_03: ['assets/vo/react_priya_choke_01.mp3', 'assets/vo/react_priya_choke_02.mp3'],
-  sec_priya_06: ['assets/vo/react_priya_scream_01.mp3', 'assets/vo/react_priya_scream_02.mp3', 'assets/vo/react_priya_scream_03.mp3'],
-  // Not generated here: 0.5-0.6 s excerpts cut by hand from the credited OpenGameArt screams above (CREDITS.md).
-  // TTS does not do screams; the next slam cuts this line off anyway (infection-kills, "Silenced by the third slam").
-  sec_priya_07: ['assets/vo/react_priya_cutoff_01.mp3', 'assets/vo/react_priya_cutoff_02.mp3', 'assets/vo/react_priya_cutoff_03.mp3'],
+  // The stab: always the same take (medbay-attack "Same scream every time").
+  sec_priya_06: ['assets/vo/react_priya_scream_01.mp3'],
   // The stinger allows one breath or rattle (slice-stinger spec); reuses her existing choke take.
   stinger_priya_06: ['assets/vo/react_priya_choke_02.mp3'],
   crew_lab_scream_01: ['assets/vo/react_voss_scream_01.mp3', 'assets/vo/react_voss_scream_02.mp3', 'assets/vo/react_voss_scream_03.mp3'],

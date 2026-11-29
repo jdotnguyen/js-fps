@@ -1,4 +1,4 @@
-import type { ScoreCue, ScoreDef, ScoreTable } from '../data/types/scores.ts';
+import type { ScoreCue, ScoreDef, ScoreStinger, ScoreTable } from '../data/types/scores.ts';
 
 /**
  * Adaptive scores in play (adaptive-music spec). Every layer of a score loops from one shared start time, so they stay
@@ -41,6 +41,17 @@ export interface ScoreAudio {
   layer(bus: ScoreBusHandle, data: StereoPair, sampleRate: number, when: number): ScoreLayerHandle;
   /** Play a one-shot at `when` with a fixed gain. */
   oneShot(bus: ScoreBusHandle, data: StereoPair, sampleRate: number, when: number, gain: number): void;
+  /**
+   * Fetch and decode a recorded stinger (a path under the site root, `assets/...`), or null when it cannot be had. Without
+   * it, recorded stingers play nothing.
+   */
+  decode?(file: string): Promise<RecordedClip | null>;
+}
+
+/** A recorded stinger, decoded. */
+export interface RecordedClip {
+  sampleRate: number;
+  data: StereoPair;
 }
 
 export type ScoreRenderer = (id: string) => Promise<RenderedScore>;
@@ -70,6 +81,8 @@ interface Active {
   lastVariant: Map<string, number>;
   /** Fading out under `fadeOutAll`; released when the fade ends unless cued again first. */
   fading: boolean;
+  /** Recorded stingers that have loaded, by name (loading started with the score; priya-backstab-at-glass D8). */
+  clips: Map<string, RecordedClip>;
 }
 
 /** A hard cut reaches silence this fast (spec: within 50 ms). */
@@ -243,6 +256,7 @@ export class ScorePlayer {
     a.layers.clear();
     a.bus?.release();
     a.rendered = null;
+    a.clips.clear();
     this.active.delete(id);
   }
 
@@ -281,8 +295,26 @@ export class ScorePlayer {
       duckUntil: null,
       lastVariant: new Map(),
       fading: false,
+      clips: new Map(),
     };
     this.active.set(id, a);
+    // Recorded stingers load with the score's audio; one still missing when its cue comes plays nothing.
+    for (const [name, s] of Object.entries(def.stingers)) {
+      if (typeof s === 'number') continue;
+      const decoding = this.audio.decode?.(s.file);
+      if (!decoding) {
+        this.warn(`[score] ${id}: no way to load the recorded stinger "${name}"`);
+        continue;
+      }
+      decoding.then(
+        (clip) => {
+          if (this.active.get(id) !== a) return; // released meanwhile
+          if (clip) a.clips.set(name, clip);
+          else this.warn(`[score] ${id}: could not load the recorded stinger "${name}" (${s.file})`);
+        },
+        () => this.warn(`[score] ${id}: could not load the recorded stinger "${name}" (${s.file})`),
+      );
+    }
     this.render(id).then(
       (r) => {
         if (this.active.get(id) !== a) return; // released while rendering
@@ -353,11 +385,18 @@ export class ScorePlayer {
   }
 
   private playStinger(a: Active, name: string): void {
+    const def: ScoreStinger | undefined = a.def.stingers[name];
+    if (typeof def === 'object') {
+      // Recorded: at once over the layers, or nothing if it has not loaded (the cue goes on without it).
+      const clip = a.clips.get(name);
+      if (clip && a.bus) this.audio.oneShot(a.bus, clip.data, clip.sampleRate, this.audio.now(), def.gain);
+      return;
+    }
     const variants = a.rendered?.stingers[name];
     if (!variants?.length || !a.bus) return this.warn(`[score] ${a.id}: no stinger "${name}"`);
     const last = a.lastVariant.get(name) ?? -1;
     const i = variants.length === 1 ? 0 : (last + 1) % variants.length;
     a.lastVariant.set(name, i);
-    this.audio.oneShot(a.bus, variants[i]!, a.rendered!.sampleRate, this.audio.now(), a.def.stingers[name] ?? 1);
+    this.audio.oneShot(a.bus, variants[i]!, a.rendered!.sampleRate, this.audio.now(), def ?? 1);
   }
 }
