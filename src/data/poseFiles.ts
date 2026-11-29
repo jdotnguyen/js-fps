@@ -15,6 +15,7 @@ import giles from './cast/giles/poses.json' with { type: 'json' };
 import okafor from './cast/okafor/poses.json' with { type: 'json' };
 import priya from './cast/priya/poses.json' with { type: 'json' };
 import ruiz from './cast/ruiz/poses.json' with { type: 'json' };
+import topside from './cast/topside/poses.json' with { type: 'json' };
 import voss from './cast/voss/poses.json' with { type: 'json' };
 import blade from './creatures/blade/poses.json' with { type: 'json' };
 import { mergePoseFiles } from './mergeFiles.ts';
@@ -41,6 +42,7 @@ export const POSE_FILES = [
   ['data/cast/okafor/poses.json', okafor],
   ['data/cast/priya/poses.json', priya],
   ['data/cast/ruiz/poses.json', ruiz],
+  ['data/cast/topside/poses.json', topside],
   ['data/cast/voss/poses.json', voss],
   ['data/creatures/blade/poses.json', blade],
 ] as const;

@@ -19,7 +19,7 @@ interface Part {
 }
 
 /** Baked geometry of one primitive, in one space, plus its material. */
-interface Geom {
+export interface Geom {
   pos: Float32Array;
   nor: Float32Array;
   uv: Float32Array | null;
@@ -36,7 +36,7 @@ export interface ConventionResult {
 
 const nodeMaterials = (n: GNode): string[] => (n.getMesh()?.listPrimitives() ?? []).map((p) => p.getMaterial()?.getName() ?? '');
 
-function readGeom(p: Primitive, world: THREE.Matrix4): Geom | null {
+export function readGeom(p: Primitive, world: THREE.Matrix4): Geom | null {
   const posA = p.getAttribute('POSITION');
   if (!posA || p.getMode() !== 4) return null; // triangles only
   const count = posA.getCount();
@@ -181,7 +181,7 @@ export async function simplifyTo(gs: Geom[], budget: number): Promise<Geom[]> {
   throw new Error(`could not simplify ${total} triangles to ${budget}`);
 }
 
-function writeGeom(doc: Document, g: Geom): Primitive {
+export function writeGeom(doc: Document, g: Geom): Primitive {
   const buffer = doc.getRoot().listBuffers()[0] ?? doc.createBuffer();
   const acc = (arr: Float32Array | Uint32Array, type: 'SCALAR' | 'VEC2' | 'VEC3'): Accessor => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
   const p = doc.createPrimitive().setAttribute('POSITION', acc(g.pos, 'VEC3')).setAttribute('NORMAL', acc(g.nor, 'VEC3')).setIndices(acc(g.idx, 'SCALAR'));

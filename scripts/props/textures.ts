@@ -56,8 +56,18 @@ export interface TextureResult {
   textures: number;
 }
 
-/** Re-encode every material's maps. `largestDim` is the imported prop's largest side in metres. */
-export function processTextures(doc: Document, maps: Map<Material, MapSet>, largestDim: number, pxPerM: number | undefined, magick: string): TextureResult {
+/**
+ * Re-encode every material's maps. `largestDim` is the imported prop's largest side in metres. `sizeOf` may give one
+ * material its own size instead of the prop's (the cinematic loft keeps its walls larger than its small pieces).
+ */
+export function processTextures(
+  doc: Document,
+  maps: Map<Material, MapSet>,
+  largestDim: number,
+  pxPerM: number | undefined,
+  magick: string,
+  sizeOf?: (material: Material, size: number) => number,
+): TextureResult {
   const size = textureSize(largestDim, pxPerM);
   const work = mkdtempSync(join(tmpdir(), 'props-tex-'));
   const files = new Map<Texture, string>();
@@ -79,27 +89,34 @@ export function processTextures(doc: Document, maps: Map<Material, MapSet>, larg
       throw new Error(`ImageMagick failed: ${(e as { stderr?: Buffer }).stderr?.toString().trim() || (e as Error).message}`);
     }
   };
-  const resize = ['-filter', 'Lanczos', '-resize', `${size}x${size}!`];
+  let side = size;
+  const resize = (): string[] => ['-filter', 'Lanczos', '-resize', `${side}x${side}!`];
   const chan = (src: { texture: Texture; channel: Channel } | null): string[] =>
-    src ? ['(', fileOf(src.texture), '-alpha', 'off', ...resize, '-channel', src.channel, '-separate', '+channel', ')'] : ['(', '-size', `${size}x${size}`, 'xc:white', '-channel', 'R', '-separate', '+channel', ')'];
+    src ? ['(', fileOf(src.texture), '-alpha', 'off', ...resize(), '-channel', src.channel, '-separate', '+channel', ')'] : ['(', '-size', `${side}x${side}`, 'xc:white', '-channel', 'R', '-separate', '+channel', ')'];
   const made = (name: string, out: string): Texture => doc.createTexture(name).setImage(new Uint8Array(readFileSync(out))).setMimeType('image/webp').setURI(`${name}.webp`);
   let count = 0;
+  let texturePixels = 0;
+  const counted = (): void => {
+    count++;
+    texturePixels += side * side;
+  };
   try {
     let n = 0;
     for (const [material, set] of maps) {
       if (material.isDisposed()) continue;
+      side = sizeOf ? sizeOf(material, size) : size;
       const tag = `${material.getName().replace(/[^A-Za-z0-9_]+/g, '_') || 'material'}_${n++}`;
       if (set.color) {
         const out = join(work, `${tag}_color.webp`);
-        run([fileOf(set.color), ...resize, '-depth', '8', '-strip', '-quality', '85', out]);
+        run([fileOf(set.color), ...resize(), '-depth', '8', '-strip', '-quality', '85', out]);
         material.setBaseColorTexture(made(`${tag}_color`, out));
-        count++;
+        counted();
       } else material.setBaseColorTexture(null);
       if (set.normal) {
         const out = join(work, `${tag}_normal.webp`);
-        run([fileOf(set.normal), '-alpha', 'off', ...(set.normalDx ? ['-channel', 'G', '-negate', '+channel'] : []), ...resize, '-depth', '8', '-strip', '-quality', '92', out]);
+        run([fileOf(set.normal), '-alpha', 'off', ...(set.normalDx ? ['-channel', 'G', '-negate', '+channel'] : []), ...resize(), '-depth', '8', '-strip', '-quality', '92', out]);
         material.setNormalTexture(made(`${tag}_normal`, out));
-        count++;
+        counted();
       } else material.setNormalTexture(null);
       if (set.roughness || set.metalness || set.ao) {
         const out = join(work, `${tag}_orm.webp`);
@@ -107,7 +124,7 @@ export function processTextures(doc: Document, maps: Map<Material, MapSet>, larg
         const orm = made(`${tag}_orm`, out);
         material.setMetallicRoughnessTexture(orm);
         material.setOcclusionTexture(set.ao ? orm : null);
-        count++;
+        counted();
       } else {
         material.setMetallicRoughnessTexture(null);
         material.setOcclusionTexture(null);
@@ -124,5 +141,5 @@ export function processTextures(doc: Document, maps: Map<Material, MapSet>, larg
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  return { size, texturePixels: count * size * size, textures: count };
+  return { size, texturePixels, textures: count };
 }

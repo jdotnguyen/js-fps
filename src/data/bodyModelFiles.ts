@@ -7,6 +7,7 @@ import okafor from './cast/okafor/body.json' with { type: 'json' };
 import priya from './cast/priya/body.json' with { type: 'json' };
 import ruiz from './cast/ruiz/body.json' with { type: 'json' };
 import sung from './cast/sung/body.json' with { type: 'json' };
+import topside from './cast/topside/body.json' with { type: 'json' };
 import { mergeTables } from './mergeFiles.ts';
 
 /**
@@ -23,6 +24,7 @@ export const BODY_MODEL_FILES = [
   ['data/cast/priya/body.json', priya],
   ['data/cast/ruiz/body.json', ruiz],
   ['data/cast/sung/body.json', sung],
+  ['data/cast/topside/body.json', topside],
 ] as const;
 
 /** All body models as one table; loading fails on an id two files define. */

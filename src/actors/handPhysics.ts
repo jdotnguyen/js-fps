@@ -376,6 +376,9 @@ export function chooseHandShape(
   }
   if (poseName === 'typing' || poseName === 'sit_typing' || poseName.startsWith('sit_typing_')) return 'typing';
   if (poseName === 'biometric_scan') return side === 'R' ? 'surface' : 'relaxed';
+  // Topside's couch pose (data/cast/topside/poses.json): one hand on the couch back's top, the other on the armrest, both laid
+  // on the cushion rather than curled over it.
+  if (poseName === 'sitArmsOut') return 'surface';
   if (poseName === 'panel_work') return 'pinch';
   if (ikActive) return 'surface';
   if (poseName === 'flex_hand') return side === 'R' ? 'flex' : 'relaxed';

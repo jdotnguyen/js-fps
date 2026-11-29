@@ -1,0 +1,28 @@
+{
+ "poses": {
+  "sitArmsOut": {
+   "extends": "sit_sofa",
+   "pelvis": [0, -0.45, 0],
+   "joints": {
+    "pelvis": [57, 0, 0],
+    "spine": [-8, 0, 0],
+    "chest": [-4, 0, 0],
+    "neck": [-23, 0, 0],
+    "head": [-17, 0, 0],
+    "thigh_L": [35, 0, -6],
+    "thigh_R": [33, 0, 6],
+    "shin_L": [-62, 0, 0],
+    "shin_R": [-56, 0, 0],
+    "foot_L": [-6, 0, 0],
+    "foot_R": [-10, 0, 0],
+    "upperArm_L": [10, 0, -45],
+    "foreArm_L": [28, 0, 0],
+    "hand_L": [0, 0, 0],
+    "upperArm_R": [-25, 0, 72],
+    "foreArm_R": [8, 0, 0],
+    "hand_R": [0, 0, 0]
+   }
+  }
+ },
+ "sequences": {}
+}

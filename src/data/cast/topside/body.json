@@ -1,0 +1,16 @@
+{
+  "topside": {
+    "url": "assets/models/squad/topside.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "sickTint": 0,
+    "handRig": true,
+    "credit": {
+      "title": "Male Character in Suit",
+      "author": "sthaarpit",
+      "source": "https://sketchfab.com/3d-models/male-character-in-suit-14d3dd2000cf46cca34a4f5fc621ce74",
+      "license": "CC-BY-4.0"
+    }
+  }
+}

@@ -69,6 +69,9 @@ const ROWS: RowDef[] = [
   { id: 'giles_injury', label: 'Giles (injury)', spec: GILES, injury: true },
   { id: 'okafor', label: 'Okafor', spec: OKAFOR },
   ...(['priya', 'voss', 'bram', 'ruiz', 'heins', 'hale', 'sung'] as const).map((id) => ({ id, label: id[0]!.toUpperCase() + id.slice(1), spec: CAST[id]! })),
+  // The masked man of the post-credits scene (openspec post-credits-two-weeks-before): only the scene places him, on the crew
+  // default motion. His height counts the mask's horns.
+  { id: 'topside', label: 'Topside', spec: { seed: 'topside', outfit: 'crew', model: 'topside', height: 1.83 } },
   { id: 'dock_guard', label: 'Dock guard', spec: castSpec('security', 'dock_guard') },
   { id: 'crew_m', label: 'Crew (m)', spec: { seed: 'crew:sandbox_m', outfit: 'crew', model: 'office1' } },
   { id: 'crew_f', label: 'Crew (f)', spec: { seed: 'crew:sandbox_f', outfit: 'crew', model: 'office2' } },
@@ -271,7 +274,7 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(frame);
   // For checks from the console or tests.
-  (window as unknown as { castMotion: unknown }).castMotion = { cells, state, rows: ROWS, columns: COLUMNS, camera };
+  (window as unknown as { castMotion: unknown }).castMotion = { cells, state, rows: ROWS, columns: COLUMNS, camera, freeCam };
 }
 
 void boot();
