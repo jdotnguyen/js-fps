@@ -30,7 +30,7 @@ import { HullBuilder, type ExteriorHull } from './kit/exteriorHull.ts';
 import { AoMergeBuilder, MergeWorkerPool, applyWorldMeterUvs, withVertexColors, type AoFn } from './kit/merge.ts';
 import { colliderAo } from './kit/colliderAo.ts';
 import { snapModelToSocket, type SnapOptions } from './kit/modelSnap.ts';
-import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type SwingJolt, type LightSlotKind, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
+import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type SwingJolt, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
 import { LightPool, type PooledSlot } from './lightPool.ts';
 import { ShadowPool } from './shadowPool.ts';
 import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
@@ -430,6 +430,7 @@ export class Level implements World, CaptureHost {
   private readonly vents: VentRuntime[] = [];
   private readonly soundLoopList: WorldSoundLoop[] = [];
   private readonly pickups: PickupRuntime[] = [];
+  private readonly pieceInteractions: Array<{ spec: PieceInteraction; box: Aabb }> = [];
   /** Activity spots (ADR-0029) from kit props, in world space. `group` is the prop (a table's seats share it). */
   private readonly spotList: WorldSpot[] = [];
   /** Named positions from room `anchors` (yaw in radians). */
@@ -1415,7 +1416,8 @@ export class Level implements World, CaptureHost {
       lp.object.updateMatrixWorld(true);
       const basePos = lp.object.position.clone();
       const baseQuat = lp.object.quaternion.clone();
-      const floorY = new THREE.Vector3(0, 0, 0).applyMatrix4(matrix).y;
+      // The room floor, not the piece origin (a battery dock hangs on the wall). Cell boxes reach 0.5 m below their floor.
+      const floorY = room.cells[0] ? room.cells[0].min.y + 0.5 : new THREE.Vector3(0, 0, 0).applyMatrix4(matrix).y;
       this.movableProps.set(lp.id, {
         object: lp.object,
         yaw: ry,
@@ -1487,6 +1489,10 @@ export class Level implements World, CaptureHost {
     for (const l of out.listeners ?? []) {
       this.offs.push(this.deps.events.on(l.event as EventName, l.fn as never));
       this.onNamed(l.event, () => l.fn(undefined));
+    }
+    for (const spec of out.interactions ?? []) {
+      const worldBox = transformBox(spec.box, matrix);
+      this.pieceInteractions.push({ spec, box: { min: worldBox.min, max: worldBox.max } });
     }
     for (const sl of out.soundLoops ?? []) {
       this.soundLoopList.push({
@@ -1936,7 +1942,8 @@ export class Level implements World, CaptureHost {
   async buildNavAsync(): Promise<Navigator> {
     if (this.nav) return this.nav;
     const t0 = performance.now();
-    const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || this.opensForActors(d) }));
+    // Unlocked auto doors and doors actively commanded open count as passable so NPCs path through the doorway instead of walking straight into walls while the leaf slides open.
+    const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || d.state === 'open' || this.opensForActors(d) }));
     const leaves = new Set<unknown>(this.doors.map((d) => d.collider));
     const mesh = await NavMeshNav.buildAsync({
       world: this.collision,
@@ -1959,7 +1966,8 @@ export class Level implements World, CaptureHost {
     if (this.nav) return this.nav;
     const t0 = performance.now();
     // Unlocked auto doors count as passable: they open for any body that walks up (setActors).
-    const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || this.opensForActors(d) }));
+    // Unlocked auto doors and doors actively commanded open count as passable so NPCs path through the doorway instead of walking straight into walls while the leaf slides open.
+    const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || d.state === 'open' || this.opensForActors(d) }));
     if (navmeshReady()) {
       const leaves = new Set<unknown>(this.doors.map((d) => d.collider));
       const mesh = new NavMeshNav({ world: this.collision, boxes: this.collision.colliders.filter((c) => c.enabled && !leaves.has(c)), doors: navDoors });
@@ -2050,6 +2058,23 @@ export class Level implements World, CaptureHost {
           },
         }),
       );
+    }
+    for (const pi of this.pieceInteractions) {
+      const { spec, box } = pi;
+      const emit = (event: string, payload?: unknown): void => {
+        this.deps.events.emit(event as EventName, (payload ?? {}) as never);
+      };
+      const item: Interactable = {
+        id: spec.id,
+        get prompt(): string {
+          return typeof spec.prompt === 'function' ? spec.prompt() : spec.prompt;
+        },
+        box,
+        ...(spec.hold !== undefined ? { hold: spec.hold } : {}),
+        ...(spec.enabled ? { enabled: spec.enabled } : {}),
+        use: () => spec.use(emit),
+      };
+      offs.push(interactions.add(item));
     }
     return () => {
       for (const off of offs) off();

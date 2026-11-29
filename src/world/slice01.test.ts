@@ -78,12 +78,12 @@ test('slice01 validates: every ADR-0014/0023 room, areas, map stations, checkpoi
   assert.equal(data.pickups?.find((p) => p.item === 'card_l2')?.room, 'R14c');
   // Nothing hostile in the quiet half: every spawn waits for its group.
   const spawns = data.rooms.flatMap((r) => r.spawns ?? []);
-  assert.ok(spawns.length >= 5);
+  assert.ok(spawns.length >= 2);
   for (const s of spawns) assert.equal(s.active, false, s.id);
-  // action-flow-and-r11-climax: R06 cover, R09 tunnel, and R11 Power Bay 3-phase holdout + R13d bulkhead rusher.
-  assert.deepEqual(new Set(spawns.map((s) => s.group)), new Set(['r06_cover', 'r09_tunnel', 'r11_wave_1a', 'r11_wave_1b', 'r11_wave_2', 'r11_wave_3']));
-  const rusher = spawns.find((s) => s.id === 'r13d_bulkhead_rusher');
-  assert.ok(rusher && rusher.variant === 'rusher' && rusher.group === 'r11_wave_3', 'R13d bulkhead rusher spawn configured');
+  // r11-terminal-puzzle-and-battery-swap: R06 cover and R09 tunnel only; R11 Power Bay and R13d have zero combat spawns.
+  assert.deepEqual(new Set(spawns.map((s) => s.group)), new Set(['r06_cover', 'r09_tunnel']));
+  assert.equal(data.rooms.find((r) => r.id === 'R11')?.spawns?.length ?? 0, 0, 'R11 has zero combat spawns');
+  assert.equal(data.rooms.find((r) => r.id === 'R13d')?.spawns?.length ?? 0, 0, 'R13d has zero combat spawns');
 });
 
 test('slice01 builds headlessly; every anchor the draft sequences use exists; NPCs are placed', () => {
@@ -1632,5 +1632,53 @@ test('all three transit ride train cars share identical 9 m shell dimensions for
     assert.equal(car!.params?.['length'], 9, `${String(car!.params?.['id'])} length is 9 m`);
     assert.equal(car!.params?.['width'], 3, `${String(car!.params?.['id'])} width is 3 m`);
     assert.equal(car!.params?.['height'], 2.9, `${String(car!.params?.['id'])} height is 2.9 m`);
+  }
+});
+
+test('R11 Power Bay places wall_terminal, battery_dock, and power_cell with >= 1.2 m clear aisle from D_R10_R11 to D_R13d_R11', () => {
+  const { level } = build();
+  const r11 = level.source.rooms.find((r) => r.id === 'R11')!;
+  const props = r11.props ?? [];
+  assert.ok(props.some((p) => p.kit === 'wall_terminal' && p.params?.['id'] === 'r11_phase1_terminal'), 'Phase 1 wall terminal placed');
+  assert.ok(props.some((p) => p.kit === 'battery_dock' && p.params?.['id'] === 'r11_battery_dock'), 'Phase 2 battery dock placed');
+  assert.ok(props.some((p) => p.kit === 'power_cell' && p.params?.['id'] === 'r11_spare_cell'), 'Phase 2 spare power cell placed');
+  assert.equal(r11.spawns?.length ?? 0, 0, 'zero combat spawns in R11');
+
+  // Open both doors and walk two parallel lanes 1.2 m apart (x = 32.5 and x = 33.7) straight across R11 (z = 45.2 -> 34.8).
+  level.setDoor('D_R10_R11', 'open');
+  level.setDoor('D_R13d_R11', 'open');
+  level.update(0, 0.016, new THREE.Vector3(33.1, 1.0, 40), false);
+  for (const laneX of [32.5, 33.7]) {
+    const body: MotorState = { x: laneX, y: 0, z: 45.2, vy: 0, grounded: true };
+    for (let i = 0; i < 150; i++) moveBody(body, 0, -4 / 30, 1 / 30, DEFAULT_MOTOR, level.collision);
+    assert.ok(body.z < 35.0, `R11 aisle lane x=${laneX} clears north to D_R13d_R11 (reached z=${body.z.toFixed(2)})`);
+  }
+});
+
+test('R11 to R15a transit walks route immediately when D_R13d_R15a begins opening and center through D_R13d_R11', () => {
+  const { level } = build();
+  const nav = level.navGraph();
+  // D_R13d_R11 is already open; D_R13d_R15a is JUST commanded open (open === 0, leaf collider still active).
+  level.setDoor('D_R13d_R11', 'open');
+  for (let i = 0; i < 150; i++) level.update(i / 30, 1 / 30, new THREE.Vector3(36, 1.62, 34), false);
+  level.setDoor('D_R13d_R15a', 'open');
+  assert.equal(level.doorOpenness('D_R13d_R15a'), 0, 'D_R13d_R15a has just begun opening');
+
+  // Both squadmates must get a nav route immediately instead of falling back to walking straight into the R11 wall.
+  for (const [from, to] of [
+    ['r11_giles_task', 'r15a_giles_console'],
+    ['r11_okafor_end', 'r15a_okafor_console'],
+  ] as const) {
+    const route = nav.findPath(level.anchor(from)!.pos, level.anchor(to)!.pos, { radius: 0.3 });
+    assert.ok(route && route.length > 0, `immediate route from ${from} to ${to} while D_R13d_R15a opens`);
+  }
+
+  // Authored walks keep both Giles and Okafor centered through D_R13d_R11 (x in [35.4, 36.6]) away from the right jamb wall (x = 37).
+  for (const id of ['r11_to_r15a_giles', 'r11_to_r15a_okafor']) {
+    const w = level.walk(id);
+    assert.ok(w && w.points.length >= 5, `walk ${id} exists`);
+    const doorPt = w!.points.find((p) => Math.abs(p.z - 34) < 0.2);
+    assert.ok(doorPt, `${id} passes through D_R13d_R11 (z=34)`);
+    assert.ok(doorPt!.x >= 35.4 && doorPt!.x <= 36.6, `${id} stays centered in D_R13d_R11 (x=${doorPt!.x.toFixed(2)})`);
   }
 });

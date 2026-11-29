@@ -24,16 +24,6 @@
     "do": "squadRegroup"
    },
    {
-    "do": "score",
-    "id": "labB",
-    "load": true
-   },
-   {
-    "do": "score",
-    "id": "labB",
-    "cue": "contact"
-   },
-   {
     "do": "setFlag",
     "flag": "r11_started",
     "value": true
@@ -54,11 +44,7 @@
    },
    {
     "do": "say",
-    "line": "r11_okafor_01"
-   },
-   {
-    "do": "say",
-    "line": "r11_jay_01"
+    "line": "r11_jay_dark"
    },
    {
     "parallel": [
@@ -92,11 +78,6 @@
     ]
    },
    {
-    "do": "npcFollow",
-    "npc": "okafor",
-    "target": "player"
-   },
-   {
     "do": "say",
     "line": "r11_giles_02"
    },
@@ -115,6 +96,46 @@
     "gain": 2.4
    },
    {
+    "do": "wait",
+    "s": 0.85
+   },
+   {
+    "do": "say",
+    "line": "r11_giles_phase1_confused"
+   },
+   {
+    "do": "wait",
+    "s": 0.4
+   },
+   {
+    "do": "emit",
+    "event": "terminal:enable",
+    "payload": {
+     "id": "r11_phase1_terminal",
+     "puzzleId": "r11_phase1"
+    }
+   },
+   {
+    "do": "setObjective",
+    "id": "obj_r11_phase1"
+   },
+   {
+    "do": "say",
+    "line": "r11_giles_phase1_cue",
+    "wait": false
+   },
+   {
+    "do": "waitFor",
+    "event": "terminal:solved",
+    "match": {
+     "id": "r11_phase1_terminal"
+    }
+   },
+   {
+    "do": "completeObjective",
+    "id": "obj_r11_phase1"
+   },
+   {
     "do": "emit",
     "event": "r11:power_state",
     "payload": {
@@ -127,7 +148,7 @@
    },
    {
     "do": "wait",
-    "s": 0.5
+    "s": 0.35
    },
    {
     "do": "say",
@@ -180,226 +201,197 @@
    },
    {
     "do": "wait",
-    "s": 0.6
+    "s": 2.2
    },
    {
-    "parallel": [
-     {
-      "do": "score",
-      "id": "labB",
-      "cue": "door"
-     },
-     {
-      "do": "ventState",
-      "id": "r11_vent_ne",
-      "state": "fallen"
-     },
-     {
-      "do": "sfx",
-      "id": "ventCoverBurst",
-      "at": "anchor:r11_vent_ne",
-      "gain": 5.5
-     },
-     {
-      "do": "cameraShake",
-      "amount": 0.16,
-      "s": 0.35
-     },
-     {
-      "do": "spawnGroup",
-      "group": "r11_wave_1a"
-     }
-    ]
+    "do": "emit",
+    "event": "dock:enable",
+    "payload": {
+     "id": "r11_battery_dock"
+    }
    },
    {
-    "do": "wait",
-    "s": 1.4
+    "do": "emit",
+    "event": "cell:enable",
+    "payload": {
+     "id": "r11_spare_cell"
+    }
    },
    {
-    "parallel": [
-     {
-      "do": "ventState",
-      "id": "r11_vent_sw",
-      "state": "fallen"
-     },
-     {
-      "do": "sfx",
-      "id": "ventCoverBurst",
-      "at": "anchor:r11_vent_sw",
-      "gain": 4.5
-     },
-     {
-      "do": "cameraShake",
-      "amount": 0.16,
-      "s": 0.35
-     },
-     {
-      "do": "spawnGroup",
-      "group": "r11_wave_1b"
-     }
-    ]
+    "do": "setObjective",
+    "id": "obj_r11_phase2"
    },
    {
-    "do": "waitGroup",
-    "group": "r11_wave_1a"
-   },
-   {
-    "do": "waitGroup",
-    "group": "r11_wave_1b"
-   },
-   {
-    "do": "wait",
-    "s": 0.8
+    "do": "npcLookAt",
+    "npc": "giles",
+    "target": "anchor:r11_spare_battery",
+    "turn": true
    },
    {
     "do": "say",
-    "line": "r11_giles_05",
+    "line": "r11_giles_phase2_battery",
     "wait": false
    },
    {
-    "do": "sfx",
-    "id": "generatorPhase2",
-    "gain": 2.6
+    "do": "wait",
+    "s": 0.35
    },
    {
-    "do": "sfx",
-    "id": "breakerClunk",
-    "at": "anchor:r11_hold",
-    "gain": 1.8
+    "do": "npcAnim",
+    "npc": "giles",
+    "anim": "point",
+    "hold": 4.2
    },
    {
-    "do": "cameraShake",
-    "amount": 0.06,
-    "s": 0.4
+    "do": "waitFor",
+    "event": "dock:powered",
+    "match": {
+     "id": "r11_battery_dock"
+    }
    },
    {
-    "do": "light",
-    "id": "r11_bank_2a",
-    "pattern": "flicker",
-    "power": 1
+    "do": "completeObjective",
+    "id": "obj_r11_phase2"
    },
    {
-    "do": "light",
-    "id": "r11_bank_2b",
-    "pattern": "flicker",
-    "power": 1
+    "do": "npcLookAt",
+    "npc": "giles",
+    "target": "anchor:final_console",
+    "turn": true
+   },
+   {
+    "do": "npcAnim",
+    "npc": "giles",
+    "anim": "typing"
    },
    {
     "do": "wait",
-    "s": 0.4
-   },
-   {
-    "do": "light",
-    "id": "r11_bank_2a",
-    "pattern": "steady",
-    "power": 1
-   },
-   {
-    "do": "light",
-    "id": "r11_bank_2b",
-    "pattern": "steady",
-    "power": 1
-   },
-   {
-    "do": "wait",
-    "s": 0.5
+    "s": 0.85
    },
    {
     "parallel": [
      {
-      "do": "score",
-      "id": "labB",
-      "cue": "floodCharge"
+      "do": "say",
+      "line": "r11_giles_05"
      },
      {
-      "do": "ventState",
-      "id": "r11_alcove_se",
-      "state": "fallen"
-     },
-     {
-      "do": "sfx",
-      "id": "ventCoverBurst",
-      "at": "anchor:r11_alcove_se",
-      "gain": 6
-     },
-     {
-      "do": "sfx",
-      "id": "creatureSeverShriek",
-      "at": "anchor:r11_alcove_se",
-      "gain": 3.5
-     },
-     {
-      "do": "cameraShake",
-      "amount": 0.22,
-      "s": 0.4
-     },
-     {
-      "do": "spawnGroup",
-      "group": "r11_wave_2"
+      "do": "loop",
+      "count": 1,
+      "steps": [
+       {
+        "do": "sfx",
+        "id": "generatorPhase2",
+        "gain": 2.6
+       },
+       {
+        "do": "sfx",
+        "id": "breakerClunk",
+        "at": "anchor:r11_hold",
+        "gain": 1.8
+       },
+       {
+        "do": "cameraShake",
+        "amount": 0.06,
+        "s": 0.4
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_2a",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_2b",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "wait",
+        "s": 0.4
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_2a",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_2b",
+        "pattern": "steady",
+        "power": 1
+       }
+      ]
      }
     ]
    },
    {
-    "do": "waitGroup",
-    "group": "r11_wave_2"
-   },
-   {
     "do": "wait",
-    "s": 0.8
+    "s": 1.2
    },
    {
-    "do": "say",
-    "line": "r11_giles_06",
-    "wait": false
-   },
-   {
-    "do": "sfx",
-    "id": "generatorPhase3",
-    "gain": 1
-   },
-   {
-    "do": "sfx",
-    "id": "breakerClunk",
-    "at": "anchor:r11_hold",
-    "gain": 1.3
-   },
-   {
-    "do": "sfx",
-    "id": "fluorescentBuzz",
-    "gain": 2.2
-   },
-   {
-    "do": "cameraShake",
-    "amount": 0.09,
-    "s": 0.45
-   },
-   {
-    "do": "light",
-    "id": "r11_bank_3a",
-    "pattern": "flicker",
-    "power": 1
-   },
-   {
-    "do": "light",
-    "id": "r11_bank_3b",
-    "pattern": "flicker",
-    "power": 1
-   },
-   {
-    "do": "wait",
-    "s": 0.45
-   },
-   {
-    "do": "light",
-    "id": "r11_bank_3a",
-    "pattern": "steady",
-    "power": 1
-   },
-   {
-    "do": "light",
-    "id": "r11_bank_3b",
-    "pattern": "steady",
-    "power": 1
+    "parallel": [
+     {
+      "do": "say",
+      "line": "r11_giles_06"
+     },
+     {
+      "do": "loop",
+      "count": 1,
+      "steps": [
+       {
+        "do": "sfx",
+        "id": "generatorPhase3",
+        "gain": 1
+       },
+       {
+        "do": "sfx",
+        "id": "breakerClunk",
+        "at": "anchor:r11_hold",
+        "gain": 1.3
+       },
+       {
+        "do": "sfx",
+        "id": "fluorescentBuzz",
+        "gain": 2.2
+       },
+       {
+        "do": "cameraShake",
+        "amount": 0.09,
+        "s": 0.45
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_3a",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_3b",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "wait",
+        "s": 0.45
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_3a",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r11_bank_3b",
+        "pattern": "steady",
+        "power": 1
+       }
+      ]
+     }
+    ]
    },
    {
     "do": "emit",
@@ -426,16 +418,6 @@
     "anim": "idle"
    },
    {
-    "do": "npcFollow",
-    "npc": "giles",
-    "target": "player"
-   },
-   {
-    "do": "score",
-    "id": "labB",
-    "cue": "dropHush"
-   },
-   {
     "do": "wait",
     "s": 1.2
    },
@@ -458,52 +440,6 @@
     "do": "doorState",
     "id": "D_R13d_R15a",
     "state": "closed"
-   },
-   {
-    "do": "wait",
-    "s": 1.3
-   },
-   {
-    "do": "sfx",
-    "id": "creatureChargeRage",
-    "at": "anchor:r13d_rusher_breach",
-    "gain": 7
-   },
-   {
-    "do": "wait",
-    "s": 0.8
-   },
-   {
-    "parallel": [
-     {
-      "do": "score",
-      "id": "labB",
-      "cue": "door"
-     },
-     {
-      "do": "sfx",
-      "id": "ambushSting",
-      "gain": 1.8
-     },
-     {
-      "do": "cameraShake",
-      "amount": 0.24,
-      "s": 0.35
-     },
-     {
-      "do": "spawnGroup",
-      "group": "r11_wave_3"
-     }
-    ]
-   },
-   {
-    "do": "waitGroup",
-    "group": "r11_wave_3"
-   },
-   {
-    "do": "score",
-    "id": "labB",
-    "cue": "end"
    },
    {
     "do": "wait",
@@ -590,6 +526,7 @@
             "do": "npcMoveTo",
             "npc": "giles",
             "to": "anchor:r15a_giles_console",
+            "via": "r11_to_r15a_giles",
             "wait": true
            },
            {
@@ -605,12 +542,13 @@
           "steps": [
            {
             "do": "wait",
-            "s": 0.9
+            "s": 1.6
            },
            {
             "do": "npcMoveTo",
             "npc": "okafor",
             "to": "anchor:r15a_okafor_console",
+            "via": "r11_to_r15a_okafor",
             "wait": false
            }
           ]

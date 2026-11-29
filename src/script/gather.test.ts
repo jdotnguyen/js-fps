@@ -179,7 +179,7 @@ test('slice01 data: the Power Bay opens R13d once powered, never seals it behind
   const read = (f: string) => readFileSync(new URL(`../data/sequences/${f}.json`, import.meta.url), 'utf8');
   const bay = (JSON.parse(read('action_climax')) as Array<{ id: string; steps: Array<Record<string, unknown>> }>).find((s) => s.id === 'r11_power_bay')!.steps;
   const at = (pred: (s: Record<string, unknown>) => boolean) => bay.findIndex(pred);
-  const powered = at((s) => s['do'] === 'setFlag' && s['flag'] === 'r11_powered' && s['value'] === true);
+  const powered = at((s) => s['do'] === 'emit' && s['event'] === 'r11:power_state' && (s['payload'] as { state?: string }).state === 'online');
   const opens = at((s) => s['do'] === 'doorState' && s['id'] === 'D_R13d_R11' && s['state'] === 'open');
   assert.ok(powered >= 0 && opens > powered, 'the north entrance opens once the bay is powered');
   assert.ok(at((s) => s['do'] === 'checkpoint') > opens, 'then a checkpoint saves');

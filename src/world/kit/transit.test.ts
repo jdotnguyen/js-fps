@@ -771,3 +771,148 @@ test('transit_tunnel_shroud exposes inward-aimed rib lights when ribLights is se
     assert.equal(s.pos[2], expectedZ[i], `rib light ${i} aligns with rib ${i}`);
   });
 });
+
+test('wall_terminal transitions offline -> ready -> solved, gates interaction, and resets cleanly', () => {
+  const m = stubMaterials();
+  const reg = new KitRegistry({ glb: {} });
+  const term = reg.create('wall_terminal', { area: 'transit', id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' }, new Rng('wt'), m);
+  const screen = term.object.getObjectByName('wall_terminal_screen')!;
+  assert.ok(screen, 'wall_terminal exposes CRT screen');
+  assert.equal(screen.userData['terminalState'], 'offline');
+
+  const interact = term.interactions?.[0];
+  assert.ok(interact, 'wall_terminal exposes interaction');
+  assert.equal(interact.enabled?.(), false, 'disabled while offline');
+
+  const listener = (ev: string, payload: unknown): void => {
+    for (const l of term.listeners ?? []) if (l.event === ev) l.fn(payload);
+  };
+  listener('terminal:enable', { id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' });
+  assert.equal(screen.userData['terminalState'], 'ready');
+  assert.equal(interact.enabled?.(), true, 'enabled once terminal:enable fires');
+
+  const emitted: Array<{ event: string; payload: unknown }> = [];
+  interact.use((event, payload) => emitted.push({ event, payload }));
+  assert.deepEqual(emitted, [{ event: 'terminal:open', payload: { id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' } }]);
+
+  listener('terminal:solved', { id: 'r11_phase1_terminal' });
+  assert.equal(screen.userData['terminalState'], 'solved');
+  assert.equal(interact.enabled?.(), false, 'disabled after solved');
+
+  listener('level:reset', {});
+  assert.equal(screen.userData['terminalState'], 'offline');
+  assert.equal(interact.enabled?.(), false);
+
+  listener('terminal:set', { id: 'r11_phase1_terminal', state: 'solved' });
+  assert.equal(screen.userData['terminalState'], 'solved');
+});
+
+test('battery_dock & power_cell: lever pull drops dead cell (Rapier + ballistic fallback), order-independent carry, auto-lock lever, and instant restore', () => {
+  const m = stubMaterials();
+  const reg = new KitRegistry({ glb: {} });
+  const dock = reg.create('battery_dock', { area: 'transit', id: 'r11_battery_dock' }, new Rng('bd'), m);
+  const cell = reg.create('power_cell', { area: 'transit', id: 'r11_spare_cell' }, new Rng('pc'), m);
+
+  const sounds: string[] = [];
+  dock.onSound?.((ev) => sounds.push(ev.sound));
+  cell.onSound?.((ev) => sounds.push(ev.sound));
+
+  const lever = dock.object.getObjectByName('battery_dock_lever')!;
+  const led = dock.object.getObjectByName('battery_dock_led') as THREE.Mesh;
+  const liveCell = dock.object.getObjectByName('dock_live_cell')!;
+  const deadCell = dock.object.getObjectByName('dock_dead_cell')!;
+  assert.ok(lever && led && liveCell && deadCell, 'battery_dock exposes lever, LED, live cell, and latched dead cell');
+  assert.equal(dock.latchedProps?.length, 1, 'dead cell registered as latched physics prop');
+  assert.equal(liveCell.visible, false, 'live cell hidden initially');
+
+  let released = 0;
+  let placed = 0;
+  let latched = 0;
+  let physicsEnabled = true;
+  dock.latchedProps![0]!.bind({
+    basePos: deadCell.position.clone(),
+    baseQuat: new THREE.Quaternion(),
+    baseYaw: 0,
+    floorY: -0.9,
+    release: () => {
+      if (!physicsEnabled) return false;
+      released++;
+      return true;
+    },
+    placeAtObject: () => {
+      placed++;
+    },
+    latchAtObject: () => {
+      latched++;
+    },
+  });
+
+  const emitToAll = (event: string, payload: unknown): void => {
+    for (const piece of [dock, cell]) {
+      for (const l of piece.listeners ?? []) if (l.event === event) l.fn(payload);
+    }
+  };
+
+  const dockUse = dock.interactions![0]!;
+  const cellUse = cell.interactions![0]!;
+  assert.equal(dockUse.enabled?.(), false, 'dock disabled before dock:enable');
+  assert.equal(cellUse.enabled?.(), false, 'cell disabled before cell:enable');
+
+  // Enable both and test order-independent flow: pick up spare cell BEFORE pulling lever!
+  emitToAll('dock:enable', { id: 'r11_battery_dock' });
+  emitToAll('cell:enable', { id: 'r11_spare_cell' });
+  assert.equal(dockUse.enabled?.(), true);
+  assert.equal(cellUse.enabled?.(), true);
+
+  const emitted: Array<{ event: string; payload: unknown }> = [];
+  const forward = (event: string, payload?: unknown): void => {
+    emitted.push({ event, payload });
+    emitToAll(event, payload);
+  };
+
+  cellUse.use(forward);
+  assert.equal(cellUse.enabled?.(), false, 'spare cell cannot be picked up twice');
+  assert.ok(sounds.includes('batteryPickup'), 'batteryPickup played on cell pickup');
+  assert.equal(typeof dockUse.prompt === 'function' ? dockUse.prompt() : dockUse.prompt, 'Pull release lever');
+
+  // First interact on dock pulls lever even while holding the spare cell!
+  dockUse.use(forward);
+  assert.equal(released, 1, 'dead cell released to Rapier physics');
+  assert.ok(sounds.includes('batteryLeverPull'), 'batteryLeverPull played');
+  assert.ok(sounds.includes('batteryDrop'), 'batteryDrop played');
+  assert.equal(lever.userData['dockState'], 'empty_open');
+  for (let i = 0; i < 30; i++) dock.tick?.(i * 0.02, 0.02);
+  assert.ok(Math.abs(lever.rotation.z) > 1.2, 'lever animated upward to open position');
+  assert.equal(typeof dockUse.prompt === 'function' ? dockUse.prompt() : dockUse.prompt, 'Insert power cell');
+
+  // Second interact inserts the carried cell and auto-locks the lever down.
+  dockUse.use(forward);
+  assert.equal(lever.userData['dockState'], 'locked_live');
+  assert.equal(liveCell.visible, true, 'live cell seated in bay');
+  assert.ok(sounds.includes('batteryInsert'), 'batteryInsert played');
+  assert.ok(emitted.some((e) => e.event === 'dock:powered'), 'dock:powered emitted');
+  for (let i = 0; i < 30; i++) dock.tick?.(1 + i * 0.02, 0.02);
+  assert.equal(lever.rotation.z, 0, 'lever automatically snapped down to locked position');
+  assert.ok(sounds.includes('batteryLeverLock'), 'batteryLeverLock played on auto-lock');
+  assert.equal((led.material as THREE.MeshStandardMaterial).color.getHex(), 0x38ff8c, 'dock LED flipped to green');
+  assert.equal(dockUse.enabled?.(), false, 'dock disabled once locked_live');
+
+  // Test ballistic fallback when ?physics=off
+  emitToAll('level:reset', {});
+  assert.ok(latched >= 1, 'level:reset re-latches dead cell');
+  physicsEnabled = false;
+  sounds.length = 0;
+  emitToAll('dock:enable', { id: 'r11_battery_dock' });
+  dockUse.use(forward);
+  for (let i = 0; i < 120; i++) dock.tick?.(2 + i * 0.02, 0.02);
+  assert.ok(deadCell.position.y <= -0.75, 'ballistic fallback drops dead cell to floorY');
+  assert.ok(sounds.includes('batteryDrop'), 'ballistic fallback plays batteryDrop on landing');
+
+  // Test instant checkpoint restore
+  emitToAll('level:reset', {});
+  emitToAll('dock:set', { id: 'r11_battery_dock', state: 'locked_live', instant: true });
+  assert.equal(lever.userData['dockState'], 'locked_live');
+  assert.equal(liveCell.visible, true);
+  assert.equal(lever.rotation.z, 0);
+  assert.ok(placed >= 1, 'instant restore snaps dead cell silently to settled floor pose');
+});

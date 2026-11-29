@@ -23,6 +23,7 @@ export const NPC_ANIMS: Readonly<Record<string, { pose: string; hold: number; bl
   glance: { pose: 'glance', hold: 1.3, blend: 0.3 },
   cough: { pose: 'cough', hold: 0.9, blend: 0.15 },
   gesture: { pose: 'talk_gesture', hold: 1.4 },
+  point: { pose: 'point', hold: 3.0, blend: 0.4 },
   typing: { pose: 'typing', hold: Infinity },
   sit_idle: { pose: 'sit_idle', hold: Infinity },
   sit_typing: { pose: 'sit_typing', hold: Infinity },

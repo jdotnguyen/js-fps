@@ -24,6 +24,7 @@ import {
   railMaterial,
 } from './transitCommon.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
+import { TRANSIT_PUZZLE_PROPS } from './transitPuzzles.ts';
 
 /**
  * Lower transit wing structural & hero pieces (openspec finale-transit-rooms-geometry,
@@ -2494,4 +2495,5 @@ export const TRANSIT_PROPS: PieceDef[] = [
   propDef('transit_rotating_beacon', transitRotatingBeacon),
   propDef('blood_decal', bloodDecalProp),
   propDef('fallen_body', fallenBody),
+  ...TRANSIT_PUZZLE_PROPS,
 ];

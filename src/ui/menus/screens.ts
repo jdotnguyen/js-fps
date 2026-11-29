@@ -327,7 +327,8 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
     else menu.hide({ leave: from === 'paused' });
   });
   events.on('game:saveStation', () => menu.show(saveStationScreen(), { entrance: 'visor' }));
-  // The map overlay pauses the game but draws its own screen (ADR-0024).
+  // The map and terminal overlays pause the game but draw their own screens.
   events.on('game:map', () => menu.hide());
+  events.on('game:terminal', () => menu.hide());
   return menu;
 }

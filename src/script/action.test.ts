@@ -109,15 +109,13 @@ test('the checkpoint ladder: data checkpoints on room entry plus one sequence ch
   assert.deepEqual(taken, ['cp_contact_clear', 'cp_cover_done', 'cp_security_done', 'cp_valve', 'cp_r11_powered', 'cp_r16_arrived']);
 });
 
-test('slice01 level numbers: 0 in R05, 1 in R06, and 5 across R11 3-phase holdout + R13d rusher', () => {
+test('slice01 level numbers: 0 in R05, 1 in R06, and 0 combat spawns in R11/R13d', () => {
   const spawns = level.rooms.flatMap((r: any) => r.spawns ?? []);
   const total = (g: string): number => spawns.filter((s: any) => s.group === g).reduce((n: number, s: any) => n + (s.count ?? 1), 0);
-  for (const g of ['r05_contact', 'r05_trickle', 'r07_playdead', 'r11_climax']) assert.equal(total(g), 0, g);
+  for (const g of ['r05_contact', 'r05_trickle', 'r07_playdead', 'r11_climax', 'r11_wave_1a', 'r11_wave_1b', 'r11_wave_2', 'r11_wave_3']) {
+    assert.equal(total(g), 0, g);
+  }
   assert.equal(total('r06_cover'), 1);
-  assert.equal(total('r11_wave_1a'), 1);
-  assert.equal(total('r11_wave_1b'), 1);
-  assert.equal(total('r11_wave_2'), 2);
-  assert.equal(total('r11_wave_3'), 1);
 });
 
 // ------------------------------------------------------------------------------- harness
@@ -1192,9 +1190,22 @@ test('the ambush cuts the valve aftermath short: speech silenced, the music out,
 const VALVE_DONE = { ...COVER_DONE, sec_done: true, medlab_open: true, tunnel_started: true, valve_done: true };
 /** Jay opens the Power Bay's door (the scene's trigger). */
 const openR11 = (g: Game): void => g.host.events.emit('door:opened', { id: 'D_R10_R11' });
-const R11_LINES = ['r11_okafor_01', 'r11_jay_01', 'r11_giles_01', 'r11_giles_02', 'r11_giles_03', 'r11_giles_04', 'r11_giles_05', 'r11_giles_06', 'r11_okafor_02', 'r11_giles_07'];
+const R11_LINES = [
+  'r11_jay_dark',
+  'r11_giles_01',
+  'r11_giles_02',
+  'r11_giles_03',
+  'r11_giles_phase1_confused',
+  'r11_giles_phase1_cue',
+  'r11_giles_04',
+  'r11_giles_phase2_battery',
+  'r11_giles_05',
+  'r11_giles_06',
+  'r11_okafor_02',
+  'r11_giles_07',
+];
 
-test('R11 Power Bay sequence: 3-phase wave-gated holdout with physical vent/panel break-ins and D_R13d_R11 rusher breach', async () => {
+test('R11 Power Bay sequence: Phase 1 CRT terminal puzzle, Phase 2 Giles turn-and-point battery swap, automatic Phase 3 payoff', async () => {
   const g = makeGame(['r11_power_bay']);
   openR11(g);
   assert.equal(g.m.isRunning('r11_power_bay'), false, 'the valve first');
@@ -1206,58 +1217,49 @@ test('R11 Power Bay sequence: 3-phase wave-gated holdout with physical vent/pane
   assert.equal(g.m.isRunning('r11_power_bay'), true);
   assert.equal(g.control.state.move, 'free', 'player keeps free movement in R11');
 
-  // Phase 1: NE & SW ceiling vents blast loose; Breaker 2 waits for both r11_wave_1a and r11_wave_1b.
-  await until(g, () => g.log.includes('group r11_wave_1b'), 30);
+  // Phase 1 gates on solving the right-side circuit terminal.
+  await until(g, () => g.log.includes('event terminal:enable'), 30);
   await advance(g, 2);
-  assert.equal(g.log.includes('sfx generatorPhase2'), false, 'Breaker 2 gated on Wave 1 clear');
-  g.clear('r11_wave_1a');
-  g.clear('r11_wave_1b');
+  assert.equal(g.log.includes('sfx generatorPhase1'), false, 'Phase 1 waits for terminal:solved');
+  assert.equal(g.host.flags['obj:obj_r11_phase1'], 'active');
+  g.host.events.emit('terminal:solved', { id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' });
 
-  // Phase 2: SE wall panel blasts loose; Breaker 3 waits for r11_wave_2.
-  await until(g, () => g.log.includes('group r11_wave_2'), 30);
+  // Phase 2 gates on Giles turning + pointing and Jay completing the battery dock swap.
+  await until(g, () => g.log.includes('npc npcAnim giles point'), 30);
   await advance(g, 2);
-  assert.equal(g.log.includes('sfx generatorPhase3'), false, 'Breaker 3 gated on Wave 2 clear');
-  g.clear('r11_wave_2');
+  assert.equal(g.log.includes('sfx generatorPhase2'), false, 'Phase 2 waits for dock:powered');
+  assert.equal(g.host.flags['obj:obj_r11_phase1'], 'done');
+  assert.equal(g.host.flags['obj:obj_r11_phase2'], 'active');
+  g.host.events.emit('dock:powered' as never, { id: 'r11_battery_dock' } as never);
 
-  // Phase 3: Bank 3 energizes, D_R13d_R11 opens, rusher (r11_wave_3) bursts through; checkpoint & walk_to_train wait for rusher death.
-  await until(g, () => g.log.includes('group r11_wave_3'), 30);
-  await advance(g, 2);
-  assert.equal(g.host.flags['r11_powered'], undefined, 'r11_powered waits until bulkhead rusher is killed');
-  assert.equal(g.log.includes('event r11:walk_to_train'), false, 'train walk waits until bulkhead rusher is killed');
-  g.clear('r11_wave_3');
-
+  // Phase 3 runs automatically with zero combat spawns.
   await until(g, () => !g.m.isRunning('r11_power_bay'), 30);
   inOrder(g, lines(...R11_LINES));
   inOrder(g, [
-    'score labB load',
-    'score labB contact',
     'door D_R13d_R11 locked',
-    'npc npcFollow okafor',
+    'say r11_jay_dark',
     'sfx breakerClunk',
+    'say r11_giles_phase1_confused',
+    'event terminal:enable',
     'sfx generatorPhase1',
-    'score labB door',
-    'vent r11_vent_ne fallen',
-    'group r11_wave_1a',
-    'vent r11_vent_sw fallen',
-    'group r11_wave_1b',
+    'event dock:enable',
+    'event cell:enable',
+    'npc npcLookAt giles',
+    'npc npcAnim giles point',
+    'say r11_giles_05',
     'sfx generatorPhase2',
-    'score labB floodCharge',
-    'vent r11_alcove_se fallen',
-    'group r11_wave_2',
+    'say r11_giles_06',
     'sfx generatorPhase3',
-    'npc npcFollow giles',
-    'score labB dropHush',
     'door D_R13d_R11 open',
-    'sfx creatureChargeRage',
-    'score labB door',
-    'group r11_wave_3',
-    'score labB end',
     'checkpoint cp_r11_powered',
     'event r11:walk_to_train',
   ]);
-  assert.equal(count(g, 'group r11_climax'), 0, 'no legacy r11_climax spawns');
+  for (const grp of ['r11_climax', 'r11_wave_1a', 'r11_wave_1b', 'r11_wave_2', 'r11_wave_3']) {
+    assert.equal(count(g, `group ${grp}`), 0, `no ${grp} combat spawns`);
+  }
   assert.equal(g.host.flags['r11_powered'], true);
   assert.equal(g.host.flags['climax_done'], true);
+  assert.equal(g.host.flags['obj:obj_r11_phase2'], 'done');
   assert.equal(g.host.flags['obj:obj_power'], 'done');
   assert.equal(g.host.flags['obj:obj_transit_board'], 'active');
   assert.equal(g.host.flags['giles.infectionStage'], undefined, 'no Giles infection escalation');
@@ -1353,6 +1355,12 @@ async function playThrough(g: Game, events: string[]): Promise<void> {
   await settle('ambush_done');
   for (let i = 0; i < 12 * 60 && g.m.isRunning('r10_ambush'); i++) g.m.update(1 / 60);
   openR11(g);
+  await until(g, () => g.log.includes('event terminal:enable'), 30);
+  await advance(g, 0.5);
+  g.host.events.emit('terminal:solved', { id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' });
+  await until(g, () => g.log.includes('npc npcAnim giles point'), 30);
+  await advance(g, 0.2);
+  g.host.events.emit('dock:powered' as never, { id: 'r11_battery_dock' } as never);
   await settle('r11_powered');
   await until(g, () => !g.m.isRunning('r11_power_bay'));
   await until(g, () => !g.m.isRunning('r13d_transit_walk'));
@@ -1553,9 +1561,9 @@ test('loading a save after cp_r11_powered restores R11 online with D_R13d_R11 op
   assert.ok(at(r, 'door D_R13d_R11 open') >= 0, 'north transit door stays open');
   assert.ok(at(r, 'event r11:power_state') >= 0, 'terminal restored to online');
   assert.ok(at(r, 'event r11:hum_on') >= 0, 'generator hum restored');
-  for (const id of ['r11_vent_ne', 'r11_vent_sw', 'r11_alcove_se']) {
-    assert.ok(r.log.includes(`vent ${id} fallen instant`), `${id} restored silently to floor`);
-  }
+  assert.ok(at(r, 'event terminal:set') >= 0, 'Phase 1 wall terminal restored solved');
+  assert.ok(at(r, 'event dock:set') >= 0, 'Phase 2 battery dock restored locked_live instant');
+  assert.ok(at(r, 'event cell:set') >= 0, 'Phase 2 spare cell hidden on restore');
   openR11(r);
   assert.equal(r.m.isRunning('r11_power_bay'), false, 'power bay sequence does not replay');
   noWarnings(r);

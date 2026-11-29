@@ -13,4 +13,12 @@ export const samples = {
   generatorPhase3: 'assets/audio/ambience/oneshot-generator-phase-3.mp3',
   heavyBulkheadOpen: 'assets/audio/ambience/oneshot-heavy-bulkhead-open.mp3',
   powerBayHum: 'assets/audio/ambience/emitter-power-bay-hum.mp3',
+  // Terminal circuit-routing puzzle & physical power-cell dock (r11-terminal-puzzle-and-battery-swap).
+  terminalBoot: 'assets/audio/ambience/oneshot-terminal-boot.mp3',
+  terminalSolved: 'assets/audio/ambience/oneshot-terminal-solved.mp3',
+  batteryLeverPull: 'assets/audio/ambience/oneshot-battery-lever-pull.mp3',
+  batteryDrop: 'assets/audio/ambience/oneshot-battery-drop.mp3',
+  batteryPickup: 'assets/audio/ambience/oneshot-battery-pickup.mp3',
+  batteryInsert: 'assets/audio/ambience/oneshot-battery-insert.mp3',
+  batteryLeverLock: 'assets/audio/ambience/oneshot-battery-lever-lock.mp3',
 } as const satisfies Record<string, string | readonly string[]>;

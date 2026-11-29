@@ -3222,6 +3222,67 @@
     "source": "generated"
   },
   {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "r11_giles_phase1_cue",
+      "r11_giles_phase2_battery"
+    ],
+    "at": "2026-11-29T17:51:18.574Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "flood_okafor_ambush"
+    ],
+    "at": "2026-11-29T18:27:43.765Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "r11_jay_dark"
+    ],
+    "at": "2026-11-29T18:27:47.535Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "r11_giles_phase1_confused"
+    ],
+    "at": "2026-11-29T18:28:06.883Z",
+    "source": "generated"
+  },
+  {
     "batch": "retake_radio_ops_01",
     "speakers": [
       "radio_ops"

@@ -96,6 +96,7 @@ import { SceneTimers } from '../core/sceneTimers.ts';
 import { CutsceneController, INTRO_SEQUENCE } from '../game/cutscene.ts';
 import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import { TitleCard } from '../ui/titleCard.ts';
+import { TerminalPuzzleScreen } from '../ui/terminalPuzzle.ts';
 import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { Player, PLAYER_TUNING } from '../actors/player.ts';
@@ -1705,13 +1706,34 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     events.on('game:saveStation', () => shellEvents.emit('game:saveStation', {}));
     events.on('game:map', () => shellEvents.emit('game:map', {}));
+    events.on('game:terminal', (p) => shellEvents.emit('game:terminal', p));
+    events.on('terminal:open', ({ id, puzzleId }) => game.openTerminal(id, puzzleId));
+    // Terminal puzzle SFX play while the scene audio is frozen (game-pause), so load them on menuAudio.
+    void menuAudio.loadSamples({ names: ['terminalBoot', 'terminalSolved'], concurrency: 2 });
+    const terminalScreen = new TerminalPuzzleScreen({
+      parent: uiRoot,
+      events,
+      playSound: (name, gain) => {
+        menuAudio.play(name, { bus: 'ui', ...(gain !== undefined ? { gain } : {}) });
+      },
+      close: () => game.resume(),
+    });
+    cleanups.push(() => terminalScreen.dispose());
 
     events.on('level:reset', () => {
       ambience?.reset();
       propAudio?.reset();
+      viewmodel?.setHeldProp(null, true);
     });
+    events.on('cell:held' as never, (p: { held?: boolean }) => {
+      viewmodel?.setHeldProp(p?.held === true ? 'power_cell' : null);
+    });
+    events.on('player:died', () => viewmodel?.setHeldProp(null, true));
     events.on('world:sfx', (ev) => propAudio?.onWorldSfx(ev, camera.position));
-    events.on('game:restarted', () => menuMusic.cue(null));
+    events.on('game:restarted', () => {
+      menuMusic.cue(null);
+      viewmodel?.setHeldProp(null, true);
+    });
     events.on('game:restarted', () => {
       score!.stopAll();
       score!.resume(game.flags);

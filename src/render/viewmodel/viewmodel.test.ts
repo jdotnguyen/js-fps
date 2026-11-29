@@ -337,3 +337,35 @@ test('a shot fired during a knock still fires, and reduced motion knocks at most
   };
   assert.ok(peak(true) <= peak(false) / 3 + 1e-6);
 });
+
+test('setHeldProp("power_cell") raises the glowing battery from below into view, lowers the weapon, suppresses fire, and restores on clear', () => {
+  const r = rig();
+  const heldGroup = r.vm.group.getObjectByName('viewmodel_held_prop')!;
+  assert.ok(heldGroup, 'held prop group exists in viewmodel');
+  assert.equal(heldGroup.visible, false, 'hidden initially');
+  assert.equal(r.vm.heldProp, null);
+
+  const restWeaponY = r.models.pistol.root.position.y;
+  r.vm.setHeldProp('power_cell');
+  assert.equal(r.vm.heldProp, 'power_cell');
+  r.step(0.05);
+  const risingY = heldGroup.position.y;
+  assert.equal(heldGroup.visible, true, 'becomes visible as it rises');
+  r.step(0.4);
+  assert.ok(heldGroup.position.y > risingY + 0.2, `battery rises from bottom (${risingY.toFixed(2)} -> ${heldGroup.position.y.toFixed(2)})`);
+  assert.ok(heldGroup.position.y > -0.4 && heldGroup.position.y < -0.26, 'settles in lower-mid first-person view');
+  assert.ok(r.models.pistol.root.position.y < restWeaponY - 0.12, 'equipped weapon lowers out of view while carrying cell');
+
+  // Weapon firing is suppressed while holding the battery.
+  r.log.length = 0;
+  r.press('fire');
+  assert.equal(times(r, 'fired pistol').length, 0, 'cannot fire while carrying power cell');
+
+  // Clearing the held prop lowers the battery and brings the weapon back up.
+  r.vm.setHeldProp(null);
+  r.step(0.45);
+  assert.equal(heldGroup.visible, false, 'battery hidden once lowered out of view');
+  assert.ok(Math.abs(r.models.pistol.root.position.y - restWeaponY) < 0.03, 'weapon returns to hip pose');
+  r.press('fire');
+  assert.equal(times(r, 'fired pistol').length, 1, 'weapon can fire again after inserting cell');
+});

@@ -109,6 +109,16 @@
     "required": true,
     "target": "room:R11"
   },
+  "obj_r11_phase1": {
+    "title": "Route Phase 1 circuit at the relay terminal",
+    "required": true,
+    "target": "anchor:r11_phase1_terminal"
+  },
+  "obj_r11_phase2": {
+    "title": "Replace the dead battery in the power dock",
+    "required": true,
+    "target": "anchor:r11_battery_dock"
+  },
   "obj_transit_board": {
     "title": "Departure Bay: board the transit train",
     "required": true,

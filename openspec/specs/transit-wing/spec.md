@@ -7,15 +7,15 @@ Defines the structural layout, spatial progression, greybox train shells, grand 
 ## Requirements
 
 ### Requirement: Power Bay shell replaces the Control Room
-`R11` SHALL be named "Power Bay" and occupy a `12 m x 12 m` (`3x3` cells) footprint with a `5.0 m` ceiling height. Its legacy control-room console banks and legacy `r11_climax` spawns SHALL be removed, leaving a walkable Power Bay with `D_R10_R11` south, `D_R13d_R11` north, a west-wall transit power-up terminal anchor (`final_console` / `r11_giles_task`), and recessed physical break-in points for the Power Bay generator holdout.
+`R11` SHALL be named "Power Bay" and occupy a `12 m x 12 m` (`3x3` cells) footprint with a `5.0 m` ceiling height. Its legacy control-room console banks and combat spawns/break-in vents SHALL be absent, leaving a non-combat walkable Power Bay with `D_R10_R11` south, `D_R13d_R11` north, Giles's west-wall transit power-up terminal (`final_console` / `r11_giles_task`), a compact Phase 1 circuit terminal to the right of Giles's terminal, a Phase 2 lever-release battery dock to the left of Giles's terminal, and a spare charged power cell resting on the south `platform_trolley`.
 
 #### Scenario: Entering R11 from the Pump Room
 - **WHEN** Jay walks north through `D_R10_R11` into `R11`
-- **THEN** he enters a `5.0 m`-tall industrial bay named "Power Bay" with no legacy control-room console banks and no active enemies until the generator sequence starts
+- **THEN** he enters a `5.0 m`-tall non-combat industrial bay named "Power Bay" with no combat spawns or break-in vents, Giles's west-wall console flanked by the Phase 1 wall terminal and Phase 2 battery dock, and a spare glowing power cell on the south platform trolley
 
 #### Scenario: Walking straight across R11 to R13d
 - **WHEN** `D_R13d_R11` is open and a body walks from `D_R10_R11` to `D_R13d_R11`
-- **THEN** it crosses `R11` along an unobstructed aisle (`>= 1.2 m` clear width) without colliding with machinery, legacy consoles, or combat obstructions
+- **THEN** it crosses `R11` along an unobstructed aisle (`>= 1.2 m` clear width) without colliding with machinery, legacy consoles, or puzzle props
 
 ### Requirement: Maintenance Corridor links the Power Bay to the Departure Boarding Bay
 `R13d` SHALL belong to the `transit` area (detached from the Dive Bay), keep its `12 m x 4 m` (`3x1` cells) east-west corridor footprint, close its west end with a solid wall where `D_R13b_R13d` formerly stood, and omit the floor-level pipe run, pipe labels, and steam leak in front of `D_R13d_R11`. Its east end SHALL connect to `R15a` through bulkhead door `D_R13d_R15a`.
@@ -362,11 +362,11 @@ While keeping base wall and floor textures clean, `R16a` (platform floor, west s
 - **THEN** the dock and concourse drop to pitch black on blackout, individual named lights flash cleanly on demand, and the red beacons on the flanking `R16a` dock walls spin their volumetric beams (or hold a steady red lens when `reducedFlashing` is active), resetting to off on level reset
 
 ### Requirement: R11 Power Bay cautious entry and Giles's casual diagnosis
-When Jay opens `D_R10_R11` after completing the `R10` valve sequence, `R11` SHALL play a non-combat narrative beat instead of the legacy wave-defense climax or Giles infection cliffhanger. Jay and Okafor SHALL whisper cautiously on entry, unsure what the dark bay is; Giles SHALL calmly walk past them to the west-wall terminal (`r11_giles_task`), casually noting it is just the power bay, diagnose the tripped transit sub-grid, and voice his realization before starting the generators. Okafor's first line SHALL follow the door opening, and Okafor SHALL NOT walk to his own spot in the bay before Giles has reached the terminal.
+When Jay opens `D_R10_R11` after completing the `R10` valve sequence, `R11` SHALL play a non-combat narrative beat instead of the legacy wave-defense climax or Giles infection cliffhanger. Jay SHALL remark briefly on entry that it is pitch dark and that this cannot be good, with no other exchange before Giles speaks; Giles SHALL calmly walk past them to the west-wall terminal (`r11_giles_task`), casually noting it is just the power bay, diagnose the tripped transit sub-grid, and voice his realization before starting the generators. Jay's line SHALL follow the door opening, and Okafor SHALL NOT walk to his own spot in the bay before Giles has reached the terminal.
 
 #### Scenario: Entering the dark Power Bay from R10
 - **WHEN** Jay opens `D_R10_R11` with `valve_done` set
-- **THEN** Okafor and Jay whisper cautiously about the unfamiliar dark room while no enemies spawn
+- **THEN** Jay says one short line about the dark bay while no enemies spawn
 - **AND** Giles calmly walks past them to `r11_giles_task`, casually telling them it is just the power room, inspects the terminal, and calls out his diagnosis before beginning the power-up phases
 - **AND** Okafor sets off for `r11_okafor_end` only once Giles has reached the terminal
 
@@ -375,15 +375,40 @@ When Jay opens `D_R10_R11` after completing the `R10` valve sequence, `R11` SHAL
 - **THEN** `giles.infectionStage` remains `0`, `giles.bandaged` remains `false`, `reveal:trail` is never emitted, and Giles does not confess an injury or transform
 
 ### Requirement: Phased generator startup rumble and progression to R13d
-During the `R11` power-up cascade, each of the three spatial startup phases SHALL play a distinct, generated low-rumbling generator phase-startup SFX synchronized with its overhead light bank energization (`r11_bank_1a`/`1b`, `r11_bank_2a`/`2b`, `r11_bank_3a`/`3b`). Once the final phase stabilizes and `r11_powered` is set, `D_R13d_R11` SHALL open, a checkpoint SHALL save, and the active objective SHALL guide the player east through `R13d` toward the `R15a` Departure Boarding Bay.
+During the `R11` power-up sequence, Giles SHALL throw the Phase 1 breaker with an audible click, react with a confused line while diagnosing the fault at his console, and only then cue Jay; Phase 1 SHALL pause until Giles cues Jay via VO to the small terminal right of his console and Jay solves its circuit-routing puzzle, energizing Bank 1 (`r11_bank_1a`/`1b`) with `generatorPhase1`. Phase 2 SHALL pause until Giles calls out the dead battery via VO, turns around toward `platform_trolley`, and points at the spare cell while Jay pulls the dock lever to drop the dead battery and inserts the fresh cell (auto-locking the lever), energizing Bank 2 (`r11_bank_2a`/`2b`) with `generatorPhase2`. `D_R13d_R11` SHALL NOT open before Giles's Phase 3 line has played. Phase 3 SHALL run automatically to energize Bank 3 (`r11_bank_3a`/`3b`) with `generatorPhase3`, set `r11_powered`, open `D_R13d_R11`, save `cp_r11_powered`, and guide the player east through `R13d` toward `R15a` Departure Boarding Bay with no combat spawns.
 
 #### Scenario: Three-phase generator rumble synchronized with light banks
-- **WHEN** Giles triggers the `R11` power-up cascade from the west-wall terminal
+- **WHEN** `r11_power_bay` progresses through Phase 1 (terminal circuit solved), Phase 2 (battery swap locked), and Phase 3 (automatic energization)
 - **THEN** phases 1, 2, and 3 each play their dedicated low-rumbling generator startup SFX alongside the west-to-east overhead light banks energizing and turbine rotors spinning up
 
+#### Scenario: Phase 1 gated by the right-side circuit terminal
+- **WHEN** Giles diagnoses the phase-relay lockout in `R11` and cues Jay to the small terminal to his right
+- **THEN** the right-side terminal becomes interactable, solving its bottom-left to top-right circuit puzzle fades back to `R11`, and Bank 1 energizes alongside `generatorPhase1`
+
+#### Scenario: Giles is puzzled before he calls Jay over
+- **WHEN** Giles throws the Phase 1 breaker
+- **THEN** the click plays, he voices his confusion and diagnoses the fault, and only after that tells Jay to use the small terminal
+
+#### Scenario: The spare cell rests on the trolley
+- **WHEN** Jay looks at the spare power cell before picking it up
+- **THEN** it sits on the `platform_trolley` deck without floating above it
+
+#### Scenario: The bulkhead waits for the Phase 3 line
+- **WHEN** Jay inserts the fresh cell into the dock
+- **THEN** Phase 2 and Phase 3 play out, including Giles's Phase 3 line, before `D_R13d_R11` opens
+
+#### Scenario: Phase 2 gated by Giles pointing and the lever battery swap
+- **WHEN** Phase 1 stabilizes and Phase 2 faults on the dead battery
+- **THEN** Giles delivers his dead-battery VO, turns around to face the south platform trolley, and plays his `point` gesture toward the spare power cell
+- **AND** once Jay pulls the dock lever to drop the dead cell and inserts the fresh cell (automatically locking the lever down), Bank 2 energizes alongside `generatorPhase2`
+
 #### Scenario: Proceeding from energized Power Bay into Maintenance Corridor
-- **WHEN** the final `R11` power-up phase completes
-- **THEN** `r11_powered` is set, `D_R13d_R11` is open (never sealed behind the squad), a checkpoint saves, and the objective directs Jay through `R13d` to `R15a` Departure Boarding Bay
+- **WHEN** Phase 2 completes and Phase 3 automatically finishes energizing Bank 3
+- **THEN** `r11_powered` is set, `D_R13d_R11` opens with no `rusher` or enemy spawns (never sealed behind the squad), a checkpoint (`cp_r11_powered`) saves, and the objective directs Jay through `R13d` to `R15a` Departure Boarding Bay
+
+#### Scenario: Post-power checkpoint restore
+- **WHEN** the game loads `cp_r11_powered`
+- **THEN** `R11` is energized, the Phase 1 terminal is marked solved, the Phase 2 dock holds the live green cell with lever locked down and dead cell settled on the floor, and no combat enemies are active
 
 ### Requirement: R11-to-R15a walk-and-talk banter with free player roam
 Once `R11` finishes energizing and `D_R13d_R11` opens, Giles and Okafor SHALL walk ahead out of `R11`, east through `R13d` Maintenance Corridor, and through `D_R13d_R15a` into `R15a` while Jay retains full free-roam control. `D_R13d_R15a` SHALL open as they set off, and they SHALL walk straight to it, with no detour toward the west end of `R13d` and no wait in the corridor. Along the walk they SHALL exchange banter with Jay about the plan after boarding (heading to `R16` for the deep-lift/evacuation shuttles, tunnel safety, and checking weapons before arrival).
@@ -395,6 +420,10 @@ Once `R11` finishes energizing and `D_R13d_R11` opens, Giles and Okafor SHALL wa
 #### Scenario: Straight through the corridor
 - **WHEN** they come out of `D_R13d_R11`
 - **THEN** `D_R13d_R15a` is already opening and both turn east toward it without stopping
+
+#### Scenario: Both squadmates walk cleanly through the bulkhead
+- **WHEN** Giles and Okafor leave `R11` for `R15a`, including while the doors on the way are still opening
+- **THEN** each follows an authored route through the middle of `D_R13d_R11` and neither walks into the wall beside it
 
 ### Requirement: R15a Departure Boarding Bay narrative entry and squad boarding
 When Jay enters `R15a` after restoring power in `R11`, the boarding sequence SHALL trigger while keeping player movement free. Giles and Okafor SHALL comment on the powered departure car and walk across the `R15a` platform through the boarding gap into Train Car A, taking cabin positions while waiting for Jay to step aboard.
@@ -577,18 +606,3 @@ The URL `?level=slice01&debug&jump=r11` SHALL play from the Power Bay through th
 #### Scenario: Playing through from the Power Bay
 - **WHEN** the game is opened with `?level=slice01&debug&jump=r11` and play begins
 - **THEN** each stage starts the next one in order until the slice ends
-
-### Requirement: Power Bay three-phase generator holdout and bulkhead rusher breach
-During `r11_power_bay`, Giles's three breaker stages SHALL each pair a light-bank spin-up with a wave-gated (`waitGroup`) combat beat backed by physical vent and wall-panel break-ins (`r11_wave_1`, `r11_wave_2`), capped in Phase 3 by a `rusher` (`r11_wave_3`) bursting through the opening `D_R13d_R11` bulkhead from `R13d`. The Power Bay checkpoint and train walk SHALL begin only once `r11_wave_3` is cleared, and post-power saves SHALL restore all grates fallen with no enemies active.
-
-#### Scenario: Wave-gated generator phases
-- **WHEN** `r11_power_bay` runs from `D_R10_R11` opening
-- **THEN** Breaker 2 waits until `r11_wave_1` is cleared, Breaker 3 waits until `r11_wave_2` is cleared, and each break-in tears loose a physical grate or wall panel before its enemies enter the bay
-
-#### Scenario: Phase 3 bulkhead rusher breach
-- **WHEN** Bank 3 energizes and `D_R13d_R11` grinds open
-- **THEN** a `rusher` bursts through the opening bulkhead from `R13d` into `R11`, and the Power Bay objective completes and `r11:walk_to_train` fires only after it is killed
-
-#### Scenario: Post-power checkpoint restore
-- **WHEN** the game loads `cp_r11_powered`
-- **THEN** `R11` is energized, all Power Bay break-in grates lie silently on the floor, and no wave enemies are active

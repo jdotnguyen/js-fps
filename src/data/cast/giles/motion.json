@@ -12,7 +12,8 @@
       "aimPistol": "giles_pistol"
     },
     "poses": {
-      "idle_pistol": "giles_idle_pistol"
+      "idle_pistol": "giles_idle_pistol",
+      "point": "point"
     },
     "variants": {
       "intro": {

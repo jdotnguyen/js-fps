@@ -277,7 +277,7 @@
       "direction": "Sudden shocked yell of genuine panic as the monster rips the sealed bulkhead open right behind them",
       "emote": "alarmed", "channel": "local", "priority": "story", "audio": "assets/vo/flood_giles_ambush.mp3", "minDuration": 1.6, "gain": 2.0, "choices": [] },
     { "id": "flood_okafor_ambush", "speaker": "medic", "text": "Open fire! Keep it back!",
-      "direction": "Sharp, urgent shouted command over gunfire and screeching metal, adrenaline high",
+      "direction": "Crisp, forceful shouted military command over gunfire: clearly pronounce the two separate words 'Open... fire!' with a distinct 'p' and 'f', never slurred together, followed by an urgent 'Keep it back!'",
       "emote": "alarmed", "channel": "local", "priority": "story", "audio": "assets/vo/flood_okafor_ambush.mp3", "minDuration": 1.6, "gain": 2.2, "choices": [] },
     { "id": "flood_okafor_03", "speaker": "medic", "text": "Its arms. God, Jay, its arms are still moving.",
       "emote": "dread", "channel": "local", "priority": "story", "audio": "assets/vo/flood_okafor_03.mp3", "minDuration": 3, "gain": 1.8, "choices": [] },

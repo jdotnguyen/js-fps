@@ -80,6 +80,7 @@ function setup(t: TestContext) {
 for (const [name, open] of [
   ['the pause menu', (g: Game) => g.pause()],
   ['the map', (g: Game) => g.openMap()],
+  ['a terminal puzzle', (g: Game) => g.openTerminal('t1', 'r11_phase1')],
   ['a save station', (g: Game) => g.openSaveStation()],
 ] as const) {
   test(`${name} freezes the scene and holds its sound; resuming releases it`, async (t) => {

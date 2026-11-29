@@ -1134,6 +1134,82 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     prompt:
       'loud deep resonant low-bass hum of massive industrial subsea electrical turbines and heavy high-voltage power transformers running at full load inside a steel generator hall, rich rumbling 60 hertz sub-bass drone with warm mechanical vibration and steady power-plant thrumming, seamless constant loop, no music, no voice',
   },
+  // Terminal circuit-routing puzzle & physical power-cell dock (r11-terminal-puzzle-and-battery-swap).
+  {
+    id: 'terminalBoot',
+    file: 'oneshot-terminal-boot.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.2,
+    promptInfluence: 0.65,
+    prompt:
+      'vintage 1980s CRT computer monitor powering on with a crisp heavy rocker switch click, short high-voltage cathode tube degauss buzz and warm low phosphor hum settling in, retro sci-fi terminal boot, dry, no music, no voice',
+  },
+  {
+    id: 'terminalSolved',
+    file: 'oneshot-terminal-solved.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.4,
+    promptInfluence: 0.65,
+    prompt:
+      'retro 1980s industrial computer terminal confirming circuit lock-in: crisp dual-tone digital relay confirmation chime followed by a solid electromechanical solenoid clack and brief warm power hum, clean retro sci-fi UI, no music, no voice',
+  },
+  {
+    id: 'batteryLeverPull',
+    file: 'oneshot-battery-lever-pull.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.1,
+    promptInfluence: 0.65,
+    prompt:
+      'heavy industrial steel locking lever being pulled upward on a wall-mounted electrical battery dock: solid metallic latch release clack, stiff spring hinge creak and brisk mechanical detent stop, realistic dry foley, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'batteryDrop',
+    file: 'oneshot-battery-drop.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.2,
+    promptInfluence: 0.65,
+    prompt:
+      'heavy depleted industrial power cell battery pack detaching from a wall dock and dropping heavily onto a steel grating floor with a dense metallic housing thud, solid impact clatter and brief settling rattle, realistic foley, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'batteryPickup',
+    file: 'oneshot-battery-pickup.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.9,
+    promptInfluence: 0.65,
+    prompt:
+      'picking up a heavy chunky industrial metal-and-polymer battery canister off a steel trolley: solid metallic grip clunk, faint casing handle shift and subtle low electrical hum of a charged cell, realistic close-up foley, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'batteryInsert',
+    file: 'oneshot-battery-insert.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.1,
+    promptInfluence: 0.65,
+    prompt:
+      'heavy industrial battery pack sliding firmly into a tight steel wall receptacle: smooth metal rail slide, solid terminal seating thud and crisp high-current electrical contact buzz powering up, realistic dry foley, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'batteryLeverLock',
+    file: 'oneshot-battery-lever-lock.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.0,
+    promptInfluence: 0.65,
+    prompt:
+      'spring-loaded industrial steel locking lever snapping sharply downward to lock a battery dock closed: brisk mechanical snap, heavy metallic slam latch clank and solid locking pin click, realistic dry foley, no music, no voice',
+    mono: true,
+  },
   // R15a Departure Bay & 3-stage abyssal transit ride (r15a-train-ride-narrative).
   {
     id: 'trainDoorClose',

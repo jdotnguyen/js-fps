@@ -217,22 +217,29 @@
       "state": "closed"
      },
      {
-      "do": "ventState",
-      "id": "r11_vent_ne",
-      "state": "fallen",
-      "instant": true
+      "do": "emit",
+      "event": "terminal:set",
+      "payload": {
+       "id": "r11_phase1_terminal",
+       "state": "solved"
+      }
      },
      {
-      "do": "ventState",
-      "id": "r11_vent_sw",
-      "state": "fallen",
-      "instant": true
+      "do": "emit",
+      "event": "dock:set",
+      "payload": {
+       "id": "r11_battery_dock",
+       "state": "locked_live",
+       "instant": true
+      }
      },
      {
-      "do": "ventState",
-      "id": "r11_alcove_se",
-      "state": "fallen",
-      "instant": true
+      "do": "emit",
+      "event": "cell:set",
+      "payload": {
+       "id": "r11_spare_cell",
+       "collected": true
+      }
      }
     ]
    },

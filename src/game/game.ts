@@ -34,6 +34,8 @@ declare module '../core/events.ts' {
     'game:restarted': { checkpoint: string | null };
     /** The map overlay opened (ADR-0024): the game is paused, the pause menu stays hidden. */
     'game:map': Record<string, never>;
+    /** Retro CRT terminal puzzle opened (terminal-puzzle spec): paused, pause menu hidden, mouse free. */
+    'game:terminal': { id: string; puzzleId: string };
   }
 }
 
@@ -237,6 +239,14 @@ export class Game {
     this.setMode('paused');
     if (document.pointerLockElement) document.exitPointerLock();
     this.d.events.emit('game:map', {});
+  }
+
+  /** Retro CRT terminal puzzle (terminal-puzzle spec): pause and free the mouse without showing the pause menu. */
+  openTerminal(id: string, puzzleId: string): void {
+    if (this.mode !== 'playing') return;
+    this.setMode('paused');
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.d.events.emit('game:terminal', { id, puzzleId });
   }
 
   openSaveStation(): void {

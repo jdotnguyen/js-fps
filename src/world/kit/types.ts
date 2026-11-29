@@ -199,6 +199,21 @@ export interface LatchedPropSpec {
   bind: (handle: LatchedPhysicsHandle) => void;
 }
 
+/** Interactive hotspot declared by a kit piece in piece space (transformed into world space by `Level`). */
+export interface PieceInteraction {
+  id: string;
+  /** Prompt text (evaluated dynamically when aimed at). */
+  prompt: string | (() => string);
+  /** Interaction AABB in piece space. */
+  box: BoxSpec;
+  /** Optional hold duration in seconds; omit for tap. */
+  hold?: number;
+  /** Dynamic gate; when false the interact prompt stays hidden and `use` cannot fire. */
+  enabled?: () => boolean;
+  /** Invoked when the player presses interact (`E`). Receives an event emitter bound to the session EventBus. */
+  use: (emit: (event: string, payload?: unknown) => void) => void;
+}
+
 export interface PieceOutput {
   /** Origin at floor centre, facing -Z. Meshes with userData.dynamic stay unmerged. */
   object: THREE.Group;
@@ -227,6 +242,8 @@ export interface PieceOutput {
   bindCollider?: (index: number, collider: { enabled: boolean }) => void;
   /** Latched loose physics sub-props (vent grates, wall service panels) managed by `Level` and `PhysicsProps`. */
   latchedProps?: LatchedPropSpec[];
+  /** Interactive `[E]` hotspots owned by this piece, transformed into world space by `Level`. */
+  interactions?: PieceInteraction[];
 }
 
 /** Props hung on a wall (back on their local z = 0): they must not overlap any wall piece's `keepouts`. */
@@ -282,6 +299,7 @@ export class PieceBuilder {
   readonly keepouts: BoxSpec[] = [];
   readonly soundLoops: SoundLoopSlot[] = [];
   private readonly latchedPropList: LatchedPropSpec[] = [];
+  private readonly interactionList: PieceInteraction[] = [];
   private readonly soundListeners: Array<(ev: PropSoundEvent) => void> = [];
   private readonly ticks: Array<(t: number, dt: number) => void> = [];
   private readonly listeners: Array<{ event: string; fn: (payload: unknown) => void }> = [];
@@ -320,6 +338,11 @@ export class PieceBuilder {
   latchedProp(spec: LatchedPropSpec): void {
     if (!spec.object.userData.dynamic) this.dynamic(spec.object);
     this.latchedPropList.push(spec);
+  }
+
+  /** Register an interactive `[E]` hotspot on this piece in piece-local space. */
+  interact(spec: PieceInteraction): void {
+    this.interactionList.push(spec);
   }
 
   /** Collider from min/max corners. */
@@ -402,6 +425,7 @@ export class PieceBuilder {
     if (this.keepouts.length) out.keepouts = this.keepouts;
     if (this.soundLoops.length) out.soundLoops = this.soundLoops;
     if (this.latchedPropList.length) out.latchedProps = this.latchedPropList;
+    if (this.interactionList.length) out.interactions = this.interactionList;
     if (this.colliderRefs.length) {
       const refs = this.colliderRefs;
       out.bindCollider = (index, collider) => {
