@@ -871,7 +871,16 @@ export function prepareBodyModel(root: THREE.Object3D, opts: PrepareOptions = {}
       const prevDir = cur.clone().sub(parentPos);
       if (prevDir.lengthSq() > 1e-8) prevDir.normalize();
       else prevDir.copy(f.handDown);
-      const segDir = nextPos && nextPos.distanceToSquared(cur) > 1e-8 ? nextPos.clone().sub(cur).normalize() : prevDir.clone();
+      // Unweighted Mixamo tip-end bones (*4) sometimes carry identity inverse-bind matrices (origin), which would point segDir
+      // backward and flip phalanx 3's curlAxis 180 deg (fix-dock-guard-posture-and-wand D2): ignore degenerate tips.
+      let segDir = prevDir.clone();
+      if (nextPos && nextPos.distanceToSquared(cur) > 1e-8) {
+        const d = nextPos.clone().sub(cur);
+        const len = d.length();
+        d.divideScalar(len);
+        const validTip = pf.phalanx < 3 || fittedTip.has(pf.name) || (len < 0.12 && d.dot(prevDir) > 0.2);
+        if (validTip) segDir = d;
+      }
 
       const curlAxis = new THREE.Vector3();
       const splayAxis = new THREE.Vector3();

@@ -1,22 +1,26 @@
 import * as THREE from 'three';
 import { FINGER_MAX_CURL, FINGER_NAMES, MAX_SPLAY, shapeSplay, THUMB_MAX_CURL, THUMB_MAX_SPLAY, type FingerBoneDef, type FingerName, type HandDetailBone } from './handPhysics.ts';
-import { gripFrameFor, mugRotation, MUG_SHAPE, pistolGripFrameFor, pistolRotation, type GripFrame } from './heldProps.ts';
+import { gripFrameFor, mugRotation, MUG_SHAPE, pistolGripFrameFor, pistolRotation, wandGripFrameFor, wandRotation, WAND_SHAPE, type GripFrame } from './heldProps.ts';
 import { pistolDistance } from './squadPistol.ts';
 
-/** Items whose wrap is solved against their shape: the mug and the pistol (the wand keeps the radius wrap). */
-export type SolvedItem = 'mug' | 'pistol';
+/** Items whose wrap is solved against their shape: mug, pistol, and scanning wand. */
+export type SolvedItem = 'mug' | 'pistol' | 'wand';
 
-const solved: Record<SolvedItem, WeakMap<readonly HandDetailBone[], HeldGrip | null>> = { mug: new WeakMap(), pistol: new WeakMap() };
+const solved: Record<SolvedItem, WeakMap<readonly HandDetailBone[], HeldGrip | null>> = {
+  mug: new WeakMap(),
+  pistol: new WeakMap(),
+  wand: new WeakMap(),
+};
 
 /**
- * The wrap of a held mug or pistol for a rig's hand (grip frame, then the solve), computed once per rig and item and shared by every
+ * The wrap of a held item for a rig's hand (grip frame, then the solve), computed once per rig and item and shared by every
  * body built from it.
  */
 export function heldGripFor(handBones: readonly HandDetailBone[] | undefined, item: SolvedItem = 'mug'): HeldGrip | null {
   if (!handBones || handBones.length === 0) return null;
   const cache = solved[item];
   if (cache.has(handBones)) return cache.get(handBones)!;
-  const frame = item === 'mug' ? gripFrameFor(handBones) : pistolGripFrameFor(handBones);
+  const frame = item === 'mug' ? gripFrameFor(handBones) : item === 'pistol' ? pistolGripFrameFor(handBones) : wandGripFrameFor(handBones);
   const grip = frame ? solveHeldGrip(handBones, frame, shapeSplay(item === 'mug' ? 'cup' : 'grip'), HELD_SHAPES[item]) : null;
   cache.set(handBones, grip);
   return grip;
@@ -48,6 +52,12 @@ export const HELD_SHAPES: Readonly<Record<SolvedItem, HeldShape>> = {
     clearance: (p) => pistolDistance(p) - (WRAP_FINGER_HALF + WRAP_MARGIN),
     turnHandle: false,
     maxCurl: { index: STRAIGHT_INDEX },
+    minCurl: -0.25,
+  },
+  wand: {
+    rotation: (f) => wandRotation(f),
+    clearance: (p) => wandClearance(p),
+    turnHandle: false,
     minCurl: -0.25,
   },
 };
@@ -129,6 +139,31 @@ function mugClearance(p: THREE.Vector3): number {
   const out = new THREE.Vector3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)).length();
   const handle = out > 0 ? out : Math.max(qx, qy, qz);
   return Math.min(body, handle) - keep;
+}
+
+/** Signed clearance (m) of a centre-line point (wand-local) from the scanning wand's handle, neck, and paddle. */
+function wandClearance(p: THREE.Vector3): number {
+  const s = WAND_SHAPE;
+  const keep = WRAP_FINGER_HALF + WRAP_MARGIN;
+  const radial = Math.hypot(p.x, p.z);
+  // Handle cylinder (tapered slightly from gripRadiusTop at gripYMin to gripRadiusBottom at gripYMax).
+  const t = THREE.MathUtils.clamp((p.y - s.gripYMin) / (s.gripYMax - s.gripYMin), 0, 1);
+  const rGrip = THREE.MathUtils.lerp(s.gripRadiusTop, s.gripRadiusBottom, t);
+  const drG = radial - rGrip;
+  const dyG = Math.max(s.gripYMin - p.y, p.y - s.gripYMax);
+  const grip = drG > 0 && dyG > 0 ? Math.hypot(drG, dyG) : Math.max(drG, dyG);
+  // Neck cylinder.
+  const drN = radial - s.neckRadius;
+  const dyN = Math.max(s.neckYMin - p.y, p.y - s.neckYMax);
+  const neck = drN > 0 && dyN > 0 ? Math.hypot(drN, dyN) : Math.max(drN, dyN);
+  // Paddle box.
+  const b = s.paddleBox;
+  const qx = Math.max(b.min.x - p.x, p.x - b.max.x);
+  const qy = Math.max(b.min.y - p.y, p.y - b.max.y);
+  const qz = Math.max(b.min.z - p.z, p.z - b.max.z);
+  const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
+  const paddle = out > 0 ? out : Math.max(qx, qy, qz);
+  return Math.min(grip, neck, paddle) - keep;
 }
 
 /** Hand-rest space -> item-local transform for a grip frame. */

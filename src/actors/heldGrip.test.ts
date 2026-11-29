@@ -784,3 +784,23 @@ test('The pistol sits in each mate\'s own grip: Giles and Okafor (8.6 and 12.6 c
   }
   assert.deepEqual(bad, [], bad.join('; '));
 });
+
+test('guard1 scanning wand grip (fix-dock-guard-posture-and-wand D3): fingers and thumb wrap cleanly around the handle without clipping', async () => {
+  const { prepareBodyModel } = await import('./bodyModel.ts');
+  const { loadWithoutTextures } = await import('./castModelTestKit.ts');
+  const { WAND_SHAPE } = await import('./heldProps.ts');
+  const guard1 = prepareBodyModel(await loadWithoutTextures(new URL('../../public/assets/models/crew/guard_1.glb', import.meta.url)), { detailHands: true });
+  const g = heldGripFor(guard1.handBones, 'wand')!;
+  assert.ok(g, 'guard1 solves a wand grip');
+  assert.equal(heldGripFor(guard1.handBones, 'wand'), g, 'cached per rig');
+  for (const f of FINGERS) {
+    const c = g.clearanceAt(f, g.contact[f], g.splay[f]);
+    assert.ok(c >= -0.0045, `guard1 wand ${f}: ${cm(c + 0.0015)} into the handle`);
+  }
+  for (const f of ['thumb', 'index', 'middle', 'ring'] as const) {
+    const pts = g.pointsAt(f, g.contact[f], g.splay[f]);
+    const tip = pts[pts.length - 1]!;
+    const radialGap = Math.max(0, Math.hypot(tip.x, tip.z) - WAND_SHAPE.gripRadiusBottom - FINGER_HALF);
+    assert.ok(radialGap <= 0.01, `guard1 wand ${f} tip within 1 cm of handle (got ${cm(radialGap)})`);
+  }
+});

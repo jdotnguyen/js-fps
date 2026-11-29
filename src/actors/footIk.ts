@@ -239,7 +239,7 @@ export class FootIkSolver {
       if (f.lockWeight <= 0.05) continue;
       const lenAB = f.hipPos.distanceTo(f.kneePos);
       const lenBC = f.kneePos.distanceTo(f.fkPos);
-      const maxReach = (lenAB + lenBC) * 0.975;
+      const maxReach = (lenAB + lenBC) * 0.996;
       const wantDist = f.hipPos.distanceTo(f.pinPos);
       if (wantDist > maxReach) {
         neededDrop = Math.max(neededDrop, (wantDist - maxReach) * f.lockWeight);

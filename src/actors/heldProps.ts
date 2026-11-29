@@ -280,13 +280,46 @@ export function makeHeldMug(grip: GripFrame | null = null): THREE.Mesh {
   return mesh;
 }
 
-// ------------------------------------------------------------------ wand
+// ------------------------------------------------------------------ wand (fix-dock-guard-posture-and-wand D3)
 
-/** The wand runs along the hand bone (-Y, the way the fingers point), its grip in the palm. */
-export const WAND_IN_HAND = {
-  position: new THREE.Vector3(-0.03, -0.06, 0.0),
-  rotation: new THREE.Euler(0, 0, 0),
+/** Where the scanning wand sits in a hand without finger bones (canonical frame): grip across the palm, paddle past the thumb/index (-Z). */
+export const WAND_IN_HAND: GripFrame = {
+  position: new THREE.Vector3(-0.032, -0.075, 0.0),
+  up: new THREE.Vector3(0, 0, -1),
+  handle: new THREE.Vector3(-1, 0, 0),
+  palm: new THREE.Vector3(-1, 0, 0),
 };
+
+/**
+ * The scanning wand's outer shape in its own frame (grip centre at origin, paddle toward -Y, wide face along X, thin thickness along Z),
+ * matching `makeWandGeometry()`.
+ */
+export const WAND_SHAPE = {
+  gripRadiusTop: 0.017,
+  gripRadiusBottom: 0.019,
+  gripYMin: -0.1,
+  gripYMax: 0.06,
+  neckRadius: 0.017,
+  neckYMin: -0.15,
+  neckYMax: -0.1,
+  paddleBox: new THREE.Box3(new THREE.Vector3(-0.0375, -0.35, -0.011), new THREE.Vector3(0.0375, -0.15, 0.011)),
+};
+
+/**
+ * The rotation that puts the scanning wand's handle along `frame.up` (the knuckle row) with the paddle (-Y in wand space)
+ * extending forward past the thumb/index (+`frame.up`), and the paddle's flat sensor face normal (+Z) facing out of the palm (`frame.palm`).
+ */
+export function wandRotation(frame: GripFrame): THREE.Quaternion {
+  const y = frame.up.clone().negate().normalize();
+  const z = frame.palm.clone().addScaledVector(y, -frame.palm.dot(y)).normalize();
+  const x = new THREE.Vector3().crossVectors(y, z);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+/** A rig's scanning-wand grip frame: derived from the hand's palm and knuckle row for HELD_GRIP_RADIUS.wand. Null without finger bones. */
+export function wandGripFrameFor(handBones: readonly FingerDefLike[] | undefined): GripFrame | null {
+  return gripFrameFor(handBones, HELD_GRIP_RADIUS.wand);
+}
 
 let wandGeometry: THREE.BufferGeometry | null = null;
 let wandMaterial: THREE.Material | null = null;
@@ -321,12 +354,13 @@ function makeWandMaterial(): THREE.Material {
   return wandMaterial;
 }
 
-/** A scanning wand mesh, parented to a hand bone with its grip in the palm. */
-export function makeHeldWand(): THREE.Mesh {
+/** A scanning wand mesh, parented to a hand bone in the rig's grip frame (or the canonical placement). */
+export function makeHeldWand(grip: GripFrame | null = null): THREE.Mesh {
+  const g = grip ?? WAND_IN_HAND;
   const mesh = new THREE.Mesh(makeWandGeometry(), makeWandMaterial());
   mesh.name = 'held_wand';
-  mesh.position.copy(WAND_IN_HAND.position);
-  mesh.rotation.copy(WAND_IN_HAND.rotation);
+  mesh.position.copy(g.position);
+  mesh.quaternion.copy(wandRotation(g));
   mesh.castShadow = true;
   return mesh;
 }
@@ -378,9 +412,9 @@ export function makeHeldPistolIn(grip: GripFrame | null): THREE.Object3D {
   return makeHeldPistol({ position: g.position.clone(), quaternion: pistolRotation(g) });
 }
 
-/** A fresh object for a held item; the mug and the pistol use the rig's grip frame when given one. */
+/** A fresh object for a held item; uses the rig's grip frame when given one. */
 export function makeHeld(item: HeldItem, grip: GripFrame | null = null): THREE.Object3D {
   if (item === 'mug') return makeHeldMug(grip);
   if (item === 'pistol') return makeHeldPistolIn(grip);
-  return makeHeldWand();
+  return makeHeldWand(grip);
 }

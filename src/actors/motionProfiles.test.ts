@@ -292,3 +292,26 @@ test('dock_guard motion binding: dock_guard resolves to his own relaxed low carr
   const otherHandY = otherBody.jointWorld('hand_R').y;
   assert.ok(guardHandY < otherHandY - 0.08, `dock_guard hand (${guardHandY.toFixed(3)} m) rests lower than default (${otherHandY.toFixed(3)} m)`);
 });
+
+test('dock_guard standing on guard1 keeps pelvis upright without FootIK ankle-height knee collapse', async () => {
+  const THREE = await import('three');
+  const { castSpec } = await import('./castLooks.ts');
+  const { Humanoid } = await import('./humanoid.ts');
+  const { loadWithoutTextures, makeLib } = await import('./castModelTestKit.ts');
+  const { prepareBodyModel } = await import('./bodyModel.ts');
+  const { ctx } = await import('../ai/enemyTestKit.ts');
+
+  const guard1 = prepareBodyModel(await loadWithoutTextures(new URL('../../public/assets/models/crew/guard_1.glb', import.meta.url)));
+  const c = { ...ctx(), bodyModels: makeLib({ guard1 }) };
+
+  const guardSpec = castSpec('security', 'dock_guard');
+  const h = new Humanoid({ ...guardSpec, model: 'guard1', height: 1.78, role: 'npc', pose: 'idle_wand' }, c);
+  for (let i = 0; i < 60; i++) h.update(1 / 60);
+
+  const pelvisDrop = (h as unknown as { footIk: { pelvisDrop: number } }).footIk.pelvisDrop;
+  assert.ok(pelvisDrop < 0.01, `expected negligible FootIK pelvisDrop on guard1, got ${pelvisDrop.toFixed(4)} m`);
+
+  const e = new THREE.Euler();
+  const kneeR = Math.abs(THREE.MathUtils.radToDeg(e.setFromQuaternion(h.bones.shin_R.quaternion, 'XYZ').x));
+  assert.ok(kneeR < 15, `planted right knee bend should stay under 15 deg, got ${kneeR.toFixed(1)} deg`);
+});

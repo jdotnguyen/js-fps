@@ -31,7 +31,7 @@ import { footprintOf } from './separation.ts';
 import { heldGripFor, type HeldGrip, type SolvedItem } from './heldGrip.ts';
 import { ManualCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import { contactBodies, type ContactSample } from '../render/contactShadows.ts';
-import { HELD_GRIP_RADIUS, heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, type HeldItem } from './heldProps.ts';
+import { HELD_GRIP_RADIUS, heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
 import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP, ARM_AIM_EASE, MUZZLE_FLASH_TIME, pistolParts, SLIDE_CYCLE, slideOffset, type HeldPistolParts } from './squadPistol.ts';
 import { settleUprightTurn, Spring1D, stepUprightTurn, type UprightTurnState } from './springs.ts';
 import { CRAWL_TURN, DRAG_TURN, newTurnState, settleTurn, stepTurn, type TurnState } from './turning.ts';
@@ -173,6 +173,16 @@ interface CapsuleBinding {
 
 const tmpClipShift = new THREE.Vector3();
 
+/** Rest ankle height above the sole at REFERENCE_HEIGHT, from a body's joint offsets (procedural bodies sum to ANKLE_CLEARANCE). */
+function restAnkleHeightOf(offsets: Partial<Record<JointName, Vec3T>>): number {
+  const yOf = (name: JointName): number => (offsets[name] ?? JOINTS[JOINT_INDEX[name]]!.offset)[1];
+  const pelvis = yOf('pelvis');
+  const yL = pelvis + yOf('thigh_L') + yOf('shin_L') + yOf('foot_L');
+  const yR = pelvis + yOf('thigh_R') + yOf('shin_R') + yOf('foot_R');
+  const avg = (yL + yR) * 0.5;
+  return Number.isFinite(avg) && avg > 0.02 && avg < 0.35 ? avg : ANKLE_CLEARANCE;
+}
+
 export class Humanoid {
   readonly group = new THREE.Group();
   readonly spec: Readonly<HumanoidSpec>;
@@ -252,6 +262,8 @@ export class Humanoid {
   private trail = 0;
   private readonly glowPhase: number;
   private readonly tendrilRest = new Map<ExtraBone, THREE.Quaternion>();
+  /** Rest ankle height above the sole at REFERENCE_HEIGHT, from this body's joint offsets (fix-dock-guard-posture-and-wand D1). */
+  private readonly restAnkleHeight: number;
 
   constructor(spec: HumanoidSpec, ctx: HumanoidContext) {
     this.spec = spec;
@@ -281,6 +293,7 @@ export class Humanoid {
       ...(spec.look ? { look: spec.look } : {}),
     });
     this.triangles = triangleCount(this.geo.parts);
+    this.restAnkleHeight = model ? restAnkleHeightOf(this.geo.jointOffsets) : ANKLE_CLEARANCE;
     this.materials = createBodyMaterials(this.geo.surfaces);
     this.bones = this.buildSkeleton();
     this.buildMeshes();
@@ -415,9 +428,11 @@ export class Humanoid {
   private showHeld(item: HeldItem | null): void {
     this.heldNow = item;
     if (item && !this.heldItems.has(item)) {
-      // A mug or pistol in a hand with finger bones: its rig's own grip frame (D4) and the wrap solved for it.
-      if (item === 'mug' || item === 'pistol') this.solvedGrips[item] = heldGripFor(this.geo.handBones, item);
-      const grip = item === 'mug' || item === 'pistol' ? (this.solvedGrips[item]?.frame ?? (item === 'pistol' ? pistolGripFrameFor(this.geo.handBones) : null)) : null;
+      // A mug, pistol, or wand in a hand with finger bones: its rig's own grip frame and the wrap solved for it.
+      this.solvedGrips[item] = heldGripFor(this.geo.handBones, item);
+      const grip =
+        this.solvedGrips[item]?.frame ??
+        (item === 'pistol' ? pistolGripFrameFor(this.geo.handBones) : item === 'wand' ? wandGripFrameFor(this.geo.handBones) : null);
       const mesh = makeHeld(item, grip);
       this.heldItems.set(item, mesh);
       this.bones.hand_R.add(mesh);
@@ -1293,9 +1308,9 @@ export class Humanoid {
       cameraDist,
       clipFingers: this.animator.clipFingers,
       clipFingerWeight: this.animator.clipFingerW,
-      // The wand keeps the radius wrap; a mug uses its solved contact pose (a hand without finger bones has nothing to wrap).
-      heldRadiusR: this.heldNow === 'wand' ? HELD_GRIP_RADIUS.wand : null,
-      heldGripR: this.heldNow === 'mug' || this.heldNow === 'pistol' ? this.solvedGrips[this.heldNow] : null,
+      // Solved contact wrap for mug, pistol, and wand when finger bones exist; radius fallback only for hands without solved grip.
+      heldRadiusR: this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
+      heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : null,
     });
     this.levelHeldMug(dt);
     this.aimHeldPistol(dt);
@@ -1503,8 +1518,8 @@ export class Humanoid {
   private readonly footIk = new FootIkSolver();
   /** ADR-0029: a mug in the right hand while the pose is a mug or drink pose (made on first use). */
   private readonly heldItems = new Map<HeldItem, THREE.Object3D>();
-  /** The solved mug wrap for this body's hand, or null for a hand without finger bones. */
-  private readonly solvedGrips: Record<SolvedItem, HeldGrip | null> = { mug: null, pistol: null };
+  /** The solved item wrap for this body's hand, or null for a hand without finger bones. */
+  private readonly solvedGrips: Record<SolvedItem, HeldGrip | null> = { mug: null, pistol: null, wand: null };
   /** What showed when the held item last changed target, and the target: a pistol swaps between them at the blend's midpoint. */
   private heldFrom: HeldItem | null = null;
   private heldTarget: HeldItem | null = null;
@@ -2525,7 +2540,7 @@ export class Humanoid {
       forcePlant,
       dt,
       // The blade creature holds each planted foot where it landed, through corners and changes of speed (design D6a).
-      ...(this.blade ? { ankleHeight: this.blade.ankleHeight, holdPlanted: 0.45 } : {}),
+      ...(this.blade ? { ankleHeight: this.blade.ankleHeight, holdPlanted: 0.45 } : { ankleHeight: this.restAnkleHeight }),
     });
 
     if (this.speed <= 0.1) {

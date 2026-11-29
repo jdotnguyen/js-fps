@@ -143,6 +143,7 @@
     "share": 0,
     "gender": "m",
     "sickTint": 0.3,
+    "handRig": true,
     "credit": {
       "title": "Security Guard - Rigged 3D Model",
       "author": "Q.SARDOR",

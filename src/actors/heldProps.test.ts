@@ -5,7 +5,7 @@ import { posesJson } from '../data/poseFiles.ts';
 import { ctx as enemyCtx } from '../ai/enemyTestKit.ts';
 import { CAST } from './castLooks.ts';
 import { loadMainCast, makeLib } from './castModelTestKit.ts';
-import { HELD_SWAP_AT, heldDuringBlend, heldItemFor, PISTOL_IN_HAND, pistolRotation } from './heldProps.ts';
+import { HELD_SWAP_AT, heldDuringBlend, heldItemFor, PISTOL_IN_HAND, pistolRotation, WAND_IN_HAND, wandRotation } from './heldProps.ts';
 import { Humanoid } from './humanoid.ts';
 import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP } from './squadPistol.ts';
 
@@ -29,6 +29,13 @@ test('canonical pistol placement: the grip runs up the thumb side, its forward a
   assert.ok(at(0, 1, 0).distanceTo(new THREE.Vector3(0, 0, -1)) < 1e-6, 'grip +Y to hand -Z (thumb side)');
   assert.ok(at(0, 0, -1).distanceTo(new THREE.Vector3(0, -1, 0)) < 1e-6, 'grip -Z to hand -Y (the fingers)');
   assert.ok(at(1, 0, 0).distanceTo(new THREE.Vector3(1, 0, 0)) < 1e-6, 'the gun\'s right side (+X) toward the palm\'s back (palm faces -X)');
+});
+
+test('canonical wand placement: the paddle (-Y) extends past the thumb/index (-Z) and its flat face normal (+Z) faces out of the palm (-X)', () => {
+  const q = wandRotation(WAND_IN_HAND);
+  const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(q);
+  assert.ok(at(0, -1, 0).distanceTo(new THREE.Vector3(0, 0, -1)) < 1e-6, 'wand paddle (-Y) points to hand -Z (thumb/index side)');
+  assert.ok(at(0, 0, 1).distanceTo(new THREE.Vector3(-1, 0, 0)) < 1e-6, 'wand flat sensor face normal (+Z) faces out of palm (-X)');
 });
 
 test('visibility rule (task 2.2): the pistol appears at half the blend in and goes at half the blend out; never two items', () => {
