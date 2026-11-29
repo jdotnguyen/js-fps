@@ -391,6 +391,11 @@ export class Viewmodel {
     return this.current;
   }
 
+  get pistolAim(): number {
+    if (!this.group.visible || !this.rigs.pistol.root.visible || this.current !== 'pistol') return 0;
+    return ease(this.aimBlend) * (1 - this.lowerAmount());
+  }
+
   /** Currently carried camera-space prop (`power_cell`) or `null` when carrying a weapon. */
   get heldProp(): HeldPropKind | null {
     return this.heldKind;

@@ -898,7 +898,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       difficulty: () => currentPreset(),
       world: world.playerWorld,
     });
-    post = createPost(renderer, scene, camera, settings.get().quality);
+    post = createPost(renderer, scene, camera, settings.get().quality, weaponModels.pistol.model);
     if (launch.debug.enabled) (globalThis as { __post?: unknown }).__post = post;
     // The claw marks a hit leaves on the view (player-hit-feedback); until the atlas is in, a hit leaves none.
     const hitMarks = new HitMarks();
@@ -2515,7 +2515,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         sparks?.update(sceneDt, splashSize.y, camera.fov);
         if (!coverFeed) {
           waterSystem?.update(renderer!, sceneDt, scene, camera);
-          post!.render(simTime);
+          post!.render(simTime, viewmodel!.pistolAim);
         }
         feedGl!.overlay(coverFeed, coverFeed !== null);
         if (programWatch) {
@@ -2680,7 +2680,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     viewmodel.update(1 / 60);
     renderer.shadowMap.needsUpdate = true;
     waterSystem?.update(renderer, 1 / 60, scene, camera);
-    post.render(0);
+    post.render(0, 1); // Warm the skinned pistol mask and its composite during loading.
     await yieldFrame();
     renderer.shadowMap.needsUpdate = true;
     post.render(1 / 60);

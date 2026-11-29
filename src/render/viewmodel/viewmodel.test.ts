@@ -28,6 +28,7 @@ function weapon(id: WeaponId, clips: Record<string, number>): GlbWeapon {
 }
 
 interface Rig {
+  player: Player;
   vm: Viewmodel;
   models: Record<WeaponId, GlbWeapon>;
   events: EventBus;
@@ -73,6 +74,7 @@ function rig(reducedMotion = false): Rig {
     }
   };
   const r: Rig = {
+    player,
     vm,
     models,
     events,
@@ -92,6 +94,26 @@ function rig(reducedMotion = false): Rig {
 }
 
 const times = (r: Rig, what: string): number[] => r.log.filter((e) => e.what === what).map((e) => e.t);
+
+test('pistol focus follows interrupted aim and clears on hide or shotgun switch', () => {
+  const r = rig();
+  r.player.aimBlend = 0.5;
+  r.step(DT);
+  const half = r.vm.pistolAim;
+  assert.ok(half > 0 && half < 1);
+  r.player.aimBlend = 0.25;
+  r.step(DT);
+  assert.ok(r.vm.pistolAim > 0 && r.vm.pistolAim < half);
+  r.vm.group.visible = false;
+  assert.equal(r.vm.pistolAim, 0);
+  r.player.aimBlend = 1;
+  r.step(DT);
+  assert.equal(r.vm.pistolAim, 1);
+  r.press('weapon2');
+  r.step(2);
+  assert.equal(r.vm.weapon, 'shotgun');
+  assert.equal(r.vm.pistolAim, 0);
+});
 
 /** Fire `n` shots, leaving the cooldown (and for the shotgun the pump) between them. */
 function fireShots(r: Rig, n: number, gap: number): void {
