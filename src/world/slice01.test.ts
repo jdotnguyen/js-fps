@@ -80,8 +80,10 @@ test('slice01 validates: every ADR-0014/0023 room, areas, map stations, checkpoi
   const spawns = data.rooms.flatMap((r) => r.spawns ?? []);
   assert.ok(spawns.length >= 5);
   for (const s of spawns) assert.equal(s.active, false, s.id);
-  // trim-lab-wing-encounters + finale-transit-rooms-geometry: no combat spawns in R11 Power Bay.
-  assert.deepEqual(new Set(spawns.map((s) => s.group)), new Set(['r06_cover', 'r09_tunnel']));
+  // action-flow-and-r11-climax: R06 cover, R09 tunnel, and R11 Power Bay 3-phase holdout + R13d bulkhead rusher.
+  assert.deepEqual(new Set(spawns.map((s) => s.group)), new Set(['r06_cover', 'r09_tunnel', 'r11_wave_1a', 'r11_wave_1b', 'r11_wave_2', 'r11_wave_3']));
+  const rusher = spawns.find((s) => s.id === 'r13d_bulkhead_rusher');
+  assert.ok(rusher && rusher.variant === 'rusher' && rusher.group === 'r11_wave_3', 'R13d bulkhead rusher spawn configured');
 });
 
 test('slice01 builds headlessly; every anchor the draft sequences use exists; NPCs are placed', () => {

@@ -197,7 +197,7 @@
    },
    {
     "do": "wait",
-    "s": 3
+    "s": 1.6
    },
    {
     "do": "cameraShake",
@@ -462,6 +462,11 @@
         "reset": true
        },
        {
+        "do": "doorState",
+        "id": "D_R10_R11",
+        "state": "closed"
+       },
+       {
         "do": "setFlag",
         "flag": "valve_done",
         "value": true
@@ -701,9 +706,9 @@
    },
    {
     "do": "playerControl",
-    "move": "locked",
-    "look": "locked",
-    "weapons": false,
+    "move": "slow",
+    "look": "clamped",
+    "weapons": true,
     "interact": false
    },
    {
@@ -761,8 +766,42 @@
     "anim": "panic_brace"
    },
    {
+    "do": "say",
+    "line": "flood_giles_ambush",
+    "wait": false
+   },
+   {
     "do": "wait",
     "s": 0.42
+   },
+   {
+    "do": "playerFrame",
+    "clear": true
+   },
+   {
+    "do": "playerClampLook",
+    "target": "anchor:r10_porthole",
+    "degrees": 55
+   },
+   {
+    "do": "emit",
+    "event": "squad:aim",
+    "payload": {
+     "ids": "okafor,giles",
+     "target": "npc:r09_flood_shambler"
+    }
+   },
+   {
+    "do": "emit",
+    "event": "squad:scripted_fire",
+    "payload": {
+     "ids": "okafor,giles",
+     "target": "npc:r09_flood_shambler",
+     "bursts": 6,
+     "interval": 0.48,
+     "boost": 1.6,
+     "gain": 1.05
+    }
    },
    {
     "do": "npcAnim",
@@ -777,6 +816,11 @@
     "do": "npcAnim",
     "npc": "r09_flood_shambler",
     "anim": "pry_wrench"
+   },
+   {
+    "do": "say",
+    "line": "flood_okafor_ambush",
+    "wait": false
    },
    {
     "do": "sfx",
@@ -825,6 +869,22 @@
     "s": 0.45
    },
    {
+    "do": "emit",
+    "event": "squad:scripted_fire",
+    "payload": {
+     "ids": "okafor,giles",
+     "bursts": 0
+    }
+   },
+   {
+    "do": "emit",
+    "event": "squad:aim",
+    "payload": {
+     "ids": "okafor,giles",
+     "target": ""
+    }
+   },
+   {
     "do": "doorState",
     "id": "D_R09_R10",
     "state": "sealed"
@@ -858,6 +918,18 @@
     "s": 0.6
    },
    {
+    "do": "playerClampLook",
+    "clear": true
+   },
+   {
+    "do": "playerFrame",
+    "clear": true
+   },
+   {
+    "do": "playerControl",
+    "reset": true
+   },
+   {
     "do": "npcMoveTo",
     "npc": "r09_flood_shambler",
     "to": "anchor:r09_flood_shambler",
@@ -875,14 +947,6 @@
    {
     "do": "wait",
     "s": 0.8
-   },
-   {
-    "do": "playerFrame",
-    "clear": true
-   },
-   {
-    "do": "playerControl",
-    "reset": true
    }
   ]
  }

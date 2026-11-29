@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { SampleName } from '../../audio/sounds.ts';
 import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
-import type { SpotKind } from '../../data/types/level.ts';
+import type { PropSound, SpotKind } from '../../data/types/level.ts';
 import type { ColliderAcoustic } from '../collision.ts';
 
 /**
@@ -173,6 +173,32 @@ export interface PropSoundEvent {
   maxDist?: number;
 }
 
+/** Runtime handle bound by `Level` to a latched loose prop (ceiling vent grates, wall service panels). */
+export interface LatchedPhysicsHandle {
+  /** Release into Rapier dynamic simulation with piece-local impulse (N·s) and spin (rad/s). False when physics is off. */
+  release(impulse: Vec3, spin: Vec3): boolean;
+  /** Snap silently to rest at the object's current pose (`instant: true` fallen restores). */
+  placeAtObject(): void;
+  /** Re-latch as kinematic at the object's current pose (`closed`, `open`, `level:reset`). */
+  latchAtObject(): void;
+  /** World-space base pose captured right after `Level.integrate`. */
+  readonly basePos: THREE.Vector3;
+  readonly baseQuat: THREE.Quaternion;
+  readonly baseYaw: number;
+  /** World Y of the piece's floor origin. */
+  readonly floorY: number;
+}
+
+/** A loose movable part of a kit piece held flush in its frame until released (action-flow-and-r11-climax D1). */
+export interface LatchedPropSpec {
+  id: string;
+  object: THREE.Object3D;
+  mass: number;
+  localColliders: BoxSpec[];
+  sound: PropSound;
+  bind: (handle: LatchedPhysicsHandle) => void;
+}
+
 export interface PieceOutput {
   /** Origin at floor centre, facing -Z. Meshes with userData.dynamic stay unmerged. */
   object: THREE.Group;
@@ -199,6 +225,8 @@ export interface PieceOutput {
   onSound?: (fn: (ev: PropSoundEvent) => void) => void;
   /** Bind runtime collider handles back to `SolidRef`s created by `PieceBuilder.solid`. */
   bindCollider?: (index: number, collider: { enabled: boolean }) => void;
+  /** Latched loose physics sub-props (vent grates, wall service panels) managed by `Level` and `PhysicsProps`. */
+  latchedProps?: LatchedPropSpec[];
 }
 
 /** Props hung on a wall (back on their local z = 0): they must not overlap any wall piece's `keepouts`. */
@@ -253,6 +281,7 @@ export class PieceBuilder {
   readonly spots: SpotSlot[] = [];
   readonly keepouts: BoxSpec[] = [];
   readonly soundLoops: SoundLoopSlot[] = [];
+  private readonly latchedPropList: LatchedPropSpec[] = [];
   private readonly soundListeners: Array<(ev: PropSoundEvent) => void> = [];
   private readonly ticks: Array<(t: number, dt: number) => void> = [];
   private readonly listeners: Array<{ event: string; fn: (payload: unknown) => void }> = [];
@@ -285,6 +314,12 @@ export class PieceBuilder {
     object.userData.dynamic = true;
     this.object.add(object);
     return object;
+  }
+
+  /** Register a latched loose physics sub-prop (vent grate, wall service panel). Marks `spec.object` dynamic. */
+  latchedProp(spec: LatchedPropSpec): void {
+    if (!spec.object.userData.dynamic) this.dynamic(spec.object);
+    this.latchedPropList.push(spec);
   }
 
   /** Collider from min/max corners. */
@@ -366,6 +401,7 @@ export class PieceBuilder {
     if (this.spots.length) out.spots = this.spots;
     if (this.keepouts.length) out.keepouts = this.keepouts;
     if (this.soundLoops.length) out.soundLoops = this.soundLoops;
+    if (this.latchedPropList.length) out.latchedProps = this.latchedPropList;
     if (this.colliderRefs.length) {
       const refs = this.colliderRefs;
       out.bindCollider = (index, collider) => {

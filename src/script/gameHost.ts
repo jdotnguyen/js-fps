@@ -81,6 +81,15 @@ function vec(v: THREE.Vector3): Vec3Like {
   return { x: v.x, y: v.y, z: v.z };
 }
 
+/** Raw damage to pass to `Player.damage` so resulting HP stays at or above `minHp` under `scale` (`playerDamageTaken`). */
+export function clampScriptDamage(amount: number, hp: number, scale: number, minHp?: number): number {
+  if (amount <= 0) return 0;
+  const s = Math.max(0.01, scale);
+  if (minHp === undefined) return amount;
+  const maxTaken = Math.max(0, hp - minHp);
+  return Math.min(amount, maxTaken / s);
+}
+
 export function createGameHost(d: GameHostDeps): SequenceHost {
   const v3 = (p: Vec3Like): THREE.Vector3 => new THREE.Vector3(p.x, p.y, p.z);
   const label = (id: string): string => d.game.location || id;
@@ -197,6 +206,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
 
     setDoor: (id, state) => d.level?.setDoor(id, state as DoorState) ?? false,
     doorStates: () => d.level?.doorStates() ?? {},
+    doorHolding: (id) => d.level?.doorHolding(id) ?? false,
     pryDoor: (id, open, seconds) => d.level?.pryDoor(id, open, seconds) ?? false,
     joltLights: (room, strength) => d.level?.joltRoomLights(room, strength) ?? false,
     setLight: (room, pattern, tint) => {
@@ -207,6 +217,12 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
     light: (id, pattern, tint, power) => d.level?.setLight(id, pattern as LightPattern, tint, power) ?? false,
     setPower: (state) => d.level?.setPower(state),
     cameraShake: (amount, seconds) => d.events.emit('camera:shake', { amount, seconds }),
+    damagePlayer: (amount, opts) => {
+      if (d.player.vitals.state !== 'alive') return;
+      const raw = clampScriptDamage(amount, d.player.vitals.hp, d.game.preset.playerDamageTaken, opts?.minHp);
+      if (raw <= 0) return;
+      d.player.damage(raw, opts?.source ? v3(opts.source) : undefined);
+    },
     intercom: (id, live) => {
       if (!d.audio.intercom(id)) return false;
       d.audio.setIntercom(id, live);
@@ -338,6 +354,8 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
           despawnGroup: (g: string) => d.enemies!.despawnGroup(g), groupCleared: (g: string) => d.enemies!.groupCleared(g) }
       : {}),
     ...(d.npcs ? { npc: (action: string, step: Readonly<Record<string, unknown>>) => d.npcs!.command(action, step), releaseNpcs: (ids: readonly string[]) => d.npcs!.endScene(ids) } : {}),
+    // Streamed bodies (body-model-streaming D7): a scene waits for a body-less NPC, then builds it anyway.
+    ...(d.npcs ? { npcWaiting: (npc: string) => d.npcs!.isWaiting(npc), npcForce: (npc: string) => d.npcs!.buildAllWaiting([npc]) } : {}),
     ...(d.npcs
       ? {
           squadRegroup: (distance?: number) => d.npcs!.regroup(distance),

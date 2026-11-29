@@ -708,6 +708,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       : Promise.resolve();
     const [, [bodyLibrary, , weaponModels], physicsFactory] = await Promise.all([navPromise, castAssetsPromise, physicsPromise, juggernautPromise]);
     bodyModels = bodyLibrary;
+    level?.setBodyModels(bodyModels);
     stages.begin('simulation');
     loading.setProgress(0.7, 'Initializing simulation…');
     await yieldFrame();
@@ -1128,6 +1129,28 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     });
     scene.add(npcs.group, npcs.fx);
+    // Let the player's gunshots spurt blood and flinch the scripted R10 door-pry creature (with arms locked to the door).
+    enemies.director.setCosmeticTargets(() => {
+      if (!level || level.currentRoomId() !== 'R10' || (level.doorOpenness('D_R09_R10') ?? 0) <= 0.08) return [];
+      const elite = npcs?.actor('r09_flood_shambler', false);
+      if (!elite || !elite.body.group.visible) return [];
+      return [{ body: elite.body, lockArms: true, pastDoorM: 2.2 }];
+    });
+    // Giles and Okafor's scripted covering fire during the R10 pry also lands cosmetic blood & head-flinch hits.
+    const sqOrigin = new THREE.Vector3();
+    const sqTarget = new THREE.Vector3();
+    const sqDir = new THREE.Vector3();
+    events.on('squad:fired', (shot) => {
+      if (shot.enemy !== 'scripted' || !level || level.currentRoomId() !== 'R10' || (level.doorOpenness('D_R09_R10') ?? 0) <= 0.08) return;
+      const elite = npcs?.actor('r09_flood_shambler', false);
+      if (!elite || !elite.body.group.visible || !elite.body.alive) return;
+      sqOrigin.set(shot.muzzle.x, shot.muzzle.y, shot.muzzle.z);
+      elite.body.jointWorld('chest', sqTarget);
+      sqTarget.y += (Math.random() - 0.35) * 0.35;
+      sqDir.subVectors(sqTarget, sqOrigin).normalize();
+      const hit = elite.body.raycast(sqOrigin, sqDir, 15);
+      if (hit) elite.body.applyCosmeticHit(hit, 12, sqDir, { lockArms: true });
+    });
     player.setNav(world.navGraph());
     player.setBodies(() => npcs!.solidBodies());
     if (level) {
@@ -1306,7 +1329,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         });
       }
       const line = dialogue.line(id);
-      if (line.channel === 'local' && !opts?.at && speakerHeadAt(line.speaker)) {
+      const isSquadVoice = line.speaker === 'engineer' || line.speaker === 'medic';
+      if (line.channel === 'local' && !isSquadVoice && !opts?.at && speakerHeadAt(line.speaker)) {
         const speaker = line.speaker;
         return speech!.say(id, { ...opts, at: () => speakerHeadAt(speaker) });
       }
@@ -2004,11 +2028,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const base: Record<string, boolean | number> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
         const steps: Array<[string, string, Record<string, boolean | number | string>]> = [
           ['r05', 'cp_first_contact', {}],
+          ['r06_entry', 'anchor:r06_entry_start', { contact_done: true }],
           ['r06', 'cp_cover_me', { contact_done: true }],
           ['r07', 'cp_security', { cover_done: true }],
           ['r09', 'cp_flooded', { armory_open: true, glass_near: true, sec_done: true, medlab_open: true, 'weapon:shotgun': true }],
           // Just before the valve and the flood cutscene (overhaul-flooded-tunnel): an anchor, not a checkpoint.
           ['r10_flood', 'anchor:r10_valve_stand', { tunnel_started: true }],
+          // Right after the valve slam, facing the R09/R11 doors just outside trig_r10_ambush.
+          ['r10_ambush', 'anchor:r10_run_stop', { valve_done: true }],
           ['r11', 'cp_climax', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, 'weapon:shotgun': true }],
           ['r15a', 'anchor:r15a_platform', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, 'weapon:shotgun': true }],
           ['transit_ride', 'anchor:r15a_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, 'weapon:shotgun': true }],
@@ -2051,6 +2078,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                 }
               }
               player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
+              if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
+              if (jump === 'r10_ambush') {
+                // Face west toward D_R09_R10 & D_R10_R11 with the post-valve alarm active so walking forward triggers r10_ambush immediately.
+                player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), Math.PI / 2);
+                sequences?.start('flood_alarm_restore');
+              }
               if (jump !== 'r16_finale' && jump !== 'stinger_priya') squad!.requestPlacement();
               if (jump === 'stinger_priya') {
                 hud.setFade(1, 0);
@@ -2493,7 +2526,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     // Start throttled background VO decoding (prioritizing intro lines first) after session is ready.
     void voicePlayer
-      .loadLines(dialogue.allLines(), { concurrency: 2, idle: true, priority: (l) => l.id.startsWith('intro_') })
+      .loadLines(dialogue.allLines(), {
+        concurrency: 2,
+        idle: true,
+        priority: (l) => l.id.startsWith('hurt_') || l.id.startsWith('bark_') || l.id.startsWith('intro_'),
+      })
       .then((n) => {
         if (!disposed && n > 0) console.info(`[session] loaded ${n} VO clips in background`);
       });

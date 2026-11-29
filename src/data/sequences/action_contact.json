@@ -171,6 +171,104 @@
   ]
  },
  {
+  "id": "r06_threshold_ambush",
+  "trigger": {
+   "event": "trigger:r06_enter",
+   "requires": "contact_done",
+   "unless": "r06_ambush_done"
+  },
+  "debugSetup": {
+   "flags": {
+    "station_power": "backup",
+    "drop_done": true,
+    "contact_done": true
+   }
+  },
+  "steps": [
+   {
+    "do": "setFlag",
+    "flag": "r06_ambush_done",
+    "value": true
+   },
+   {
+    "parallel": [
+     {
+      "do": "ventState",
+      "id": "r06_entry_vent",
+      "state": "fallen"
+     },
+     {
+      "do": "emit",
+      "event": "setpiece:r06_claw"
+     },
+     {
+      "do": "playerLookAt",
+      "target": "anchor:r06_entry_claw",
+      "duration": 0.25,
+      "weight": 0.8
+     },
+     {
+      "do": "sfx",
+      "id": "ambushSting",
+      "gain": 2
+     },
+     {
+      "do": "sfx",
+      "id": "ventCoverBurst",
+      "at": "anchor:r06_entry_vent",
+      "gain": 8.5
+     },
+     {
+      "do": "sfx",
+      "id": "creatureChargeRage",
+      "at": "anchor:r06_entry_vent",
+      "gain": 8
+     },
+     {
+      "do": "cameraShake",
+      "amount": 0.28,
+      "s": 0.35
+     }
+    ]
+   },
+   {
+    "do": "wait",
+    "s": 0.16
+   },
+   {
+    "parallel": [
+     {
+      "do": "sfx",
+      "id": "hitClaw",
+      "gain": 2.2
+     },
+     {
+      "do": "gore",
+      "kind": "burst",
+      "at": "anchor:r06_entry_claw",
+      "dir": "player",
+      "count": 24
+     },
+     {
+      "do": "playerDamage",
+      "amount": 18,
+      "minHp": 15,
+      "source": "anchor:r06_entry_claw"
+     },
+     {
+      "do": "cameraShake",
+      "amount": 0.38,
+      "s": 0.35
+     }
+    ]
+   },
+   {
+    "do": "wait",
+    "s": 0.8
+   }
+  ]
+ },
+ {
   "id": "cover_me",
   "trigger": {
    "event": "trigger:r06_door",

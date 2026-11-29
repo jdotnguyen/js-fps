@@ -19,7 +19,7 @@ import { inFrame, panelWall, wallFrame } from './detail.ts';
 import { AoMergeBuilder } from './merge.ts';
 import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
-import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, numParam, strParam, swingAngle, type PieceDef, type PieceOutput, type PieceParams, type SoundLoopSlot } from './types.ts';
+import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, numParam, strParam, swingAngle, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams, type SoundLoopSlot } from './types.ts';
 
 /**
  * Slice-01 kit additions (ADR-0014, ADR-0023, intro-sequence spec): the kitchen, the supply sub, the
@@ -43,6 +43,7 @@ import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, 
  *   glass_cracks   `glass:set` { id, state: intact|cracked|shattered }
  *   glass_blood    `glass:blood` { id, level: 0..3 }
  *   ceiling_vent   `ventGrate:set` { id, state: closed|open|fallen, instant? } (`ventState` step)
+ *   wall_vent_panel `ventGrate:set` { id, state: closed|fallen, instant? } (`ventState` step)
  *   fluid_trail    `reveal:trail`
  */
 
@@ -1014,17 +1015,18 @@ const GEN: Record<string, Gen> = {
   },
 
   /**
-   * A ceiling vent the Lab B creature uses (trim-lab-wing-encounters design D5). Origin on the floor; the framed grate
+   * A ceiling vent (trim-lab-wing-encounters D5, action-flow-and-r11-climax D1). Origin on the floor; the framed grate
    * sits flush under the ceiling at `ceiling` m over a black duct mouth, `size` m square. `ventGrate:set` { id, state }:
-   * `open` swings the grate down on its -X hinge and leaves it swaying; `fallen` tears it loose to drop to the floor,
-   * bounce once and clatter (`grateClatter`). `instant` snaps to the state (restores, skips). No colliders: a fallen
-   * grate is flat on the deck and walked over.
+   * `open` swings the grate down on its -X hinge and leaves it swaying; `fallen` releases it as a loose Rapier rigid
+   * body with downward blast impulse + tumble spin (or ballistic drop + `grateClatter` fallback when physics is off).
+   * `instant` snaps silently to rest on the floor. Zero `CollisionWorld` colliders.
    */
   ceiling_vent(p, _rng, m, pb) {
     const s = numParam(p, 'size', 0.9);
     const ceiling = numParam(p, 'ceiling', 4);
     const id = strParam(p, 'id', 'vent');
     const y = ceiling - 0.012;
+    const mass = 5.5;
     // The frame and the duct mouth stay put.
     for (const dz of [-s / 2, s / 2]) pb.add(rounded(s + 0.1, 0.04, 0.05, 0.01), m.steel, at(0, y - 0.01, dz));
     for (const dx of [-s / 2, s / 2]) pb.add(rounded(0.05, 0.04, s, 0.01), m.steel, at(dx, y - 0.01, 0));
@@ -1033,6 +1035,7 @@ const GEN: Record<string, Gen> = {
     const pivot = new THREE.Group();
     pivot.name = 'vent-grate';
     pivot.position.set(-s / 2, y, 0);
+    pivot.rotation.order = 'YXZ';
     const panel = new THREE.Group();
     const part = (g: THREE.BufferGeometry, mat: THREE.Material, mx: THREE.Matrix4): THREE.Mesh => {
       const mesh = new THREE.Mesh(g, mat);
@@ -1046,16 +1049,38 @@ const GEN: Record<string, Gen> = {
     }
     for (const dz of [-s / 2 + 0.02, s / 2 - 0.02]) panel.add(part(slab(s - 0.02, 0.02, 0.03), m.steel, at(s / 2, -0.01, dz)));
     pivot.add(panel);
-    pb.dynamic(pivot);
+
+    let physics: LatchedPhysicsHandle | null = null;
+    let physicsOwned = false;
+    pb.latchedProp({
+      id,
+      object: pivot,
+      mass,
+      // Bottom sits at local y = -0.012 so resting at floorY + 0.012 is flush with the deck; top at +0.01 clears the ceiling.
+      localColliders: [{ min: [0, -0.012, -s / 2], max: [s, 0.01, s / 2] }],
+      sound: 'metal',
+      bind: (handle) => {
+        physics = handle;
+      },
+    });
+
     type State = 'closed' | 'open' | 'fallen';
     let state: State = 'closed';
     let t = 0;
     let vy = 0;
     let landed = 0;
     const OPEN = (PI / 2) * 0.96;
+    const defaultPos = new THREE.Vector3(-s / 2, y, 0);
+    const defaultQuat = new THREE.Quaternion();
+    const basePos = (): THREE.Vector3 => physics?.basePos ?? defaultPos;
+    const baseQuat = (): THREE.Quaternion => physics?.baseQuat ?? defaultQuat;
+    const baseYaw = (): number => physics?.baseYaw ?? 0;
+    const floorY = (): number => physics?.floorY ?? 0;
+
     const reset = (): void => {
-      pivot.position.set(-s / 2, y, 0);
-      pivot.rotation.set(0, 0, 0);
+      pivot.position.copy(basePos());
+      pivot.rotation.order = 'YXZ';
+      pivot.rotation.set(0, baseYaw(), 0);
       panel.position.set(0, 0, 0);
       panel.rotation.set(0, 0, 0);
     };
@@ -1064,8 +1089,10 @@ const GEN: Record<string, Gen> = {
       if (state === 'open') pivot.rotation.z = -OPEN;
       if (state === 'fallen') {
         // Flat on the floor where it fell, a little skewed.
-        pivot.position.set(-s / 2, 0.012, 0.05);
-        panel.rotation.set(0, 0.35, 0);
+        const off = new THREE.Vector3(0, 0, 0.05).applyQuaternion(baseQuat());
+        const bp = basePos();
+        pivot.position.set(bp.x + off.x, floorY() + 0.012, bp.z + off.z);
+        pivot.rotation.set(0, baseYaw() + 0.35, 0);
       }
     };
     const set = (next: unknown, instant: boolean): void => {
@@ -1075,7 +1102,26 @@ const GEN: Record<string, Gen> = {
       t = 0;
       vy = 0;
       landed = 0;
-      if (instant || state === 'closed') settle();
+      physicsOwned = false;
+      if (state === 'closed') {
+        settle();
+        physics?.latchAtObject();
+        return;
+      }
+      if (state === 'open') {
+        if (instant) settle();
+        physics?.latchAtObject();
+        return;
+      }
+      // Fallen
+      if (instant) {
+        settle();
+        physics?.placeAtObject();
+        return;
+      }
+      if (physics?.release([0.75 * mass, -4.0 * mass, 0.55 * mass], [2.4, 1.3, -6.2])) {
+        physicsOwned = true;
+      }
     };
     pb.on('ventGrate:set', (e) => {
       const ev = e as { id?: string; state?: string; instant?: boolean } | undefined;
@@ -1092,17 +1138,175 @@ const GEN: Record<string, Gen> = {
         pivot.rotation.z = -(OPEN * swing * swing) + sway;
         return;
       }
-      // Fallen: torn loose, it tips as it drops, hits the deck, bounces once, then lies flat.
-      if (landed >= 2) return;
+      // Fallen: when Rapier owns the body, skip ballistic fallback.
+      if (physicsOwned || landed >= 2) return;
+      const restY = floorY() + 0.012;
       vy -= 9.81 * dt;
       pivot.position.y += vy * dt;
       pivot.rotation.z = Math.max(-0.9, pivot.rotation.z - dt * 2.4) * (landed === 0 ? 1 : 0.4);
-      if (pivot.position.y <= 0.012) {
-        pivot.position.y = 0.012;
-        if (landed === 0) pb.soundAt('grateClatter', [pivot.position.x + s / 2, 0.05, 0], { gain: 1 });
+      if (pivot.position.y <= restY) {
+        pivot.position.y = restY;
+        if (landed === 0) pb.soundAt('grateClatter', [0, 0.05, 0], { gain: 1 });
         landed++;
         vy = landed === 1 ? 1.1 : 0;
         if (landed >= 2) settle();
+      }
+    });
+  },
+
+  /**
+   * A recessed wall service duct & breakable louvered panel (action-flow-and-r11-climax D1). Origin on the floor
+   * against the wall (`z = 0`), projecting `-depth` m into the room (facing -Z) with a deep dark steel interior cavity
+   * so blasting off the latched panel reveals real depth. Listens to `ventGrate:set` { id, state: closed|fallen, instant? }.
+   */
+  wall_vent_panel(p, _rng, m, pb) {
+    const w = numParam(p, 'width', 0.85);
+    const h = numParam(p, 'height', 0.95);
+    const depth = numParam(p, 'depth', 0.35);
+    const sill = numParam(p, 'y', 0.05);
+    const id = strParam(p, 'id', 'wall_vent_panel');
+    const cy = sill + h / 2;
+    const mass = 6.5;
+    const wallT = 0.04;
+
+    // Static recessed steel duct housing projecting outward from the wall (z = 0 to z = -depth).
+    pb.add(slab(w + wallT * 2, wallT, depth), m.steel, at(0, sill + h + wallT / 2, -depth / 2));
+    pb.add(slab(w + wallT * 2, wallT, depth), m.steel, at(0, sill - wallT / 2, -depth / 2));
+    for (const sx of [-1, 1]) pb.add(slab(wallT, h + wallT * 2, depth), m.steel, at(sx * (w / 2 + wallT / 2), cy, -depth / 2));
+    // Front flange trim around the opening.
+    for (const sy of [-1, 1]) pb.add(rounded(w + 0.14, 0.045, 0.035, 0.008), m.steel, at(0, cy + sy * (h / 2 + 0.022), -depth - 0.008));
+    for (const sx of [-1, 1]) pb.add(rounded(0.045, h + 0.06, 0.035, 0.008), m.steel, at(sx * (w / 2 + 0.022), cy, -depth - 0.008));
+    // Pitch-black recessed back & dark inner shaft lining (0.33 m of real visual depth).
+    pb.add(slab(w - 0.01, h - 0.01, 0.01), m.black, at(0, cy, -0.02));
+    pb.add(slab(w - 0.01, 0.01, depth - 0.03), m.black, at(0, sill + h - 0.006, -depth / 2 - 0.01));
+    pb.add(slab(w - 0.01, 0.01, depth - 0.03), m.black, at(0, sill + 0.006, -depth / 2 - 0.01));
+    for (const sx of [-1, 1]) pb.add(slab(0.01, h - 0.01, depth - 0.03), m.black, at(sx * (w / 2 - 0.006), cy, -depth / 2 - 0.01));
+    // Industrial hazard header bar above the flange.
+    pb.add(slab(w, 0.03, 0.012), m.hazard, at(0, sill + h + 0.055, -depth - 0.004));
+
+    // Movable latched louvered panel seated flush in the front flange.
+    const panelZ = -depth - 0.018;
+    const pivot = new THREE.Group();
+    pivot.name = 'vent-grate';
+    pivot.position.set(0, cy, panelZ);
+    pivot.rotation.order = 'YXZ';
+    const part = (g: THREE.BufferGeometry, mat: THREE.Material, mx: THREE.Matrix4): THREE.Mesh => {
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.applyMatrix4(mx);
+      return mesh;
+    };
+    const pw = w - 0.04;
+    const ph = h - 0.04;
+    // Outer frame rails of the removable panel.
+    for (const sy of [-1, 1]) pivot.add(part(slab(pw, 0.035, 0.024), m.steel, at(0, sy * (ph / 2 - 0.018), 0)));
+    for (const sx of [-1, 1]) pivot.add(part(slab(0.035, ph, 0.024), m.steel, at(sx * (pw / 2 - 0.018), 0, 0)));
+    // Louvered horizontal slats.
+    const slats = Math.max(5, Math.round(ph / 0.075));
+    for (let i = 0; i <= slats; i++) {
+      const ly = -ph / 2 + 0.05 + (i / slats) * (ph - 0.1);
+      pivot.add(part(slab(pw - 0.05, 0.024, 0.018), m.grating, at(0, ly, 0, 0.35, 0, 0)));
+    }
+    // Corner latch bolts.
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        pivot.add(part(new THREE.CylinderGeometry(0.014, 0.014, 0.028, 6), m.steel, at(sx * (pw / 2 - 0.045), sy * (ph / 2 - 0.045), -0.004, PI / 2)));
+      }
+    }
+
+    let physics: LatchedPhysicsHandle | null = null;
+    let physicsOwned = false;
+    pb.latchedProp({
+      id,
+      object: pivot,
+      mass,
+      localColliders: [{ min: [-pw / 2, -ph / 2, -0.014], max: [pw / 2, ph / 2, 0.014] }],
+      sound: 'metal',
+      bind: (handle) => {
+        physics = handle;
+      },
+    });
+
+    type State = 'closed' | 'fallen';
+    let state: State = 'closed';
+    let vx = 0;
+    let vy = 0;
+    let vz = 0;
+    let landed = 0;
+    const defaultPos = new THREE.Vector3(0, cy, panelZ);
+    const defaultQuat = new THREE.Quaternion();
+    const basePos = (): THREE.Vector3 => physics?.basePos ?? defaultPos;
+    const baseQuat = (): THREE.Quaternion => physics?.baseQuat ?? defaultQuat;
+    const baseYaw = (): number => physics?.baseYaw ?? 0;
+    const floorY = (): number => physics?.floorY ?? 0;
+
+    const reset = (): void => {
+      pivot.position.copy(basePos());
+      pivot.rotation.order = 'YXZ';
+      pivot.rotation.set(0, baseYaw(), 0);
+    };
+    const settle = (): void => {
+      reset();
+      if (state === 'fallen') {
+        // Flat on the deck ~1.25 m out in front of the alcove, slightly skewed.
+        const off = new THREE.Vector3(0.12, 0, -1.25).applyQuaternion(baseQuat());
+        const bp = basePos();
+        pivot.position.set(bp.x + off.x, floorY() + 0.014, bp.z + off.z);
+        pivot.rotation.set(-PI / 2, baseYaw() + 0.25, 0);
+      }
+    };
+    const set = (next: unknown, instant: boolean): void => {
+      if (next !== 'closed' && next !== 'fallen') return;
+      if (next === state && !instant) return;
+      state = next;
+      vx = 0;
+      vy = 0;
+      vz = 0;
+      landed = 0;
+      physicsOwned = false;
+      if (state === 'closed') {
+        settle();
+        physics?.latchAtObject();
+        return;
+      }
+      if (instant) {
+        settle();
+        physics?.placeAtObject();
+        return;
+      }
+      if (physics?.release([0.55 * mass, 0.9 * mass, -4.6 * mass], [-5.8, 2.2, 1.4])) {
+        physicsOwned = true;
+      } else {
+        // Ballistic fallback launch velocity in world space.
+        const vel = new THREE.Vector3(0.25, 0.9, -3.4).applyQuaternion(baseQuat());
+        vx = vel.x;
+        vy = vel.y;
+        vz = vel.z;
+      }
+    };
+    pb.on('ventGrate:set', (e) => {
+      const ev = e as { id?: string; state?: string; instant?: boolean } | undefined;
+      if (ev?.id === id) set(ev.state, ev.instant === true);
+    });
+    pb.on('level:reset', () => set('closed', true));
+    pb.tick((_time, dt) => {
+      if (state === 'closed' || physicsOwned || landed >= 2) return;
+      const restY = floorY() + 0.014;
+      vy -= 9.81 * dt;
+      pivot.position.x += vx * dt;
+      pivot.position.y += vy * dt;
+      pivot.position.z += vz * dt;
+      pivot.rotation.x = Math.max(-PI / 2, pivot.rotation.x - dt * 4.5);
+      if (pivot.position.y <= restY) {
+        pivot.position.y = restY;
+        if (landed === 0) pb.soundAt('grateClatter', [0, 0.05, -depth - 1.0], { gain: 1 });
+        landed++;
+        vy = landed === 1 ? 0.9 : 0;
+        vx *= 0.4;
+        vz *= 0.4;
+        if (landed >= 2) {
+          pivot.rotation.x = -PI / 2;
+          vx = vy = vz = 0;
+        }
       }
     });
   },

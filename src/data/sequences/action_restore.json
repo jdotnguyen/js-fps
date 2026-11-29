@@ -71,6 +71,18 @@
    },
    {
     "do": "if",
+    "flag": "r06_ambush_done",
+    "then": [
+     {
+      "do": "ventState",
+      "id": "r06_entry_vent",
+      "state": "fallen",
+      "instant": true
+     }
+    ]
+   },
+   {
+    "do": "if",
     "flag": "cover_done",
     "then": [
      {
@@ -203,6 +215,24 @@
       "do": "doorState",
       "id": "D_R13d_R15a",
       "state": "closed"
+     },
+     {
+      "do": "ventState",
+      "id": "r11_vent_ne",
+      "state": "fallen",
+      "instant": true
+     },
+     {
+      "do": "ventState",
+      "id": "r11_vent_sw",
+      "state": "fallen",
+      "instant": true
+     },
+     {
+      "do": "ventState",
+      "id": "r11_alcove_se",
+      "state": "fallen",
+      "instant": true
      }
     ]
    },

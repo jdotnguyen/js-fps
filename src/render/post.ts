@@ -123,8 +123,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   // A hit: a short red flash at the edges, leaning towards the side it came from; no loss of colour in the middle.
   float lean = min(length(uHitDir), 1.0);
   float facing = dot(c, uHitDir / max(length(uHitDir), 1e-3)) * 2.0;
-  float flash = uHitFlash * smoothstep(0.15, 0.7, length(c) * 1.5) * mix(1.0, smoothstep(-0.4, 0.9, facing) * 1.5, lean);
-  col = mix(col, vec3(luma * 1.2, luma * 0.1, luma * 0.08) + vec3(0.09, 0.002, 0.0), clamp(flash, 0.0, 1.0));
+  float flash = clamp(uHitFlash * smoothstep(0.18, 0.68, length(c) * 1.48) * mix(1.0, 0.72 + smoothstep(-0.5, 0.9, facing) * 0.85, lean) * 1.35, 0.0, 1.0);
+  col = mix(col, vec3(luma * 1.15 + 0.34, luma * 0.04, luma * 0.03), flash);
 
   // Claw marks: dark red over the exposed frame, so they dim with it; a faint red of their own keeps them readable
   // against black.

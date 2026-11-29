@@ -116,6 +116,8 @@ export interface SequenceHost {
   /** Teleport the player, cancelling any forced walk (skipped scenes, `playerPlace`). */
   placePlayer?(at: PlaceTarget, yaw: number | undefined, pitch: number | undefined): void;
   cameraShake?(amount: number, seconds: number): void;
+  /** Deal damage with hit feedback, optionally clamping resulting HP to at least `minHp` (action-flow-and-r11-climax D2). */
+  damagePlayer?(amount: number, opts?: { minHp?: number; source?: Vec3Like | null }): void;
   /** A room intercom on or off (in-world-audio: A live intercom relays a room). False for an unknown id. */
   intercom?(id: string, live: boolean): boolean;
   /** Hold an NPC's local voice at the loudness of `at` m, or end that with null (voice-playback: A scene can project a voice). */
@@ -124,6 +126,15 @@ export interface SequenceHost {
 
   setDoor?(id: string, state: string): boolean;
   doorStates?(): Record<string, string>;
+  /**
+   * A closed door holding shut while the rooms behind it load their streamed body models (body-model-streaming D6). A
+   * `doorState` step that opens it waits for the hold to lift.
+   */
+  doorHolding?(id: string): boolean;
+  /** An NPC with no body yet: its streamed model is still loading (body-model-streaming D4). Steps that show it wait. */
+  npcWaiting?(npc: string): boolean;
+  /** Stop waiting for an NPC's body: build it now, procedural if its model is still not there (D7 fallback). */
+  npcForce?(npc: string): void;
   /** `doorPry` (level-kit spec): force a door's leaves to `open` (0..1) over `seconds`, keeping its state. False for unknown ids. */
   pryDoor?(id: string, open: number, seconds: number): boolean;
   /** `tint`: "emergency", "none" (level colours) or "#rrggbb"; omitted keeps the current colour. */

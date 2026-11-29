@@ -329,6 +329,74 @@
         "width": 1,
         "seed": 2
       }
+    },
+    {
+      "kit": "ruptured_duct",
+      "pos": [
+        37.2,
+        0,
+        36.9
+      ],
+      "params": {
+        "length": 3,
+        "y": 4.25,
+        "sealed": true
+      }
+    },
+    {
+      "kit": "ceiling_vent",
+      "pos": [
+        37.2,
+        0,
+        36.9
+      ],
+      "params": {
+        "id": "r11_vent_ne",
+        "ceiling": 4.25,
+        "size": 0.64
+      }
+    },
+    {
+      "kit": "ruptured_duct",
+      "pos": [
+        34.8,
+        0,
+        42.9
+      ],
+      "params": {
+        "length": 3,
+        "y": 4.25,
+        "sealed": true
+      }
+    },
+    {
+      "kit": "ceiling_vent",
+      "pos": [
+        34.8,
+        0,
+        42.9
+      ],
+      "params": {
+        "id": "r11_vent_sw",
+        "ceiling": 4.25,
+        "size": 0.64
+      }
+    },
+    {
+      "kit": "wall_vent_panel",
+      "pos": [
+        37,
+        0,
+        45.75
+      ],
+      "rot": 0,
+      "params": {
+        "id": "r11_alcove_se",
+        "width": 0.85,
+        "height": 0.95,
+        "depth": 0.35,
+        "y": 0.05
+      }
     }
   ],
   "lights": [
@@ -431,6 +499,72 @@
       "emit": "trigger:r11_enter"
     }
   ],
+  "spawns": [
+    {
+      "id": "r11_spawn_ne1",
+      "pos": [
+        37.2,
+        4.15,
+        36.9
+      ],
+      "kind": "ceiling",
+      "group": "r11_wave_1a",
+      "active": false,
+      "count": 1,
+      "variant": "shambler",
+      "outfit": "engineer",
+      "hp": 50,
+      "start": "drop"
+    },
+    {
+      "id": "r11_spawn_sw1",
+      "pos": [
+        34.8,
+        4.15,
+        42.9
+      ],
+      "kind": "ceiling",
+      "group": "r11_wave_1b",
+      "active": false,
+      "count": 1,
+      "variant": "shambler",
+      "outfit": "crew",
+      "hp": 50,
+      "start": "drop"
+    },
+    {
+      "id": "r11_spawn_alcove",
+      "pos": [
+        37,
+        0,
+        44.4
+      ],
+      "yaw": 0,
+      "kind": "vent",
+      "group": "r11_wave_2",
+      "active": false,
+      "count": 1,
+      "variant": "shambler",
+      "outfit": "engineer",
+      "hp": 55
+    },
+    {
+      "id": "r11_spawn_ne2",
+      "pos": [
+        37.2,
+        4.15,
+        36.9
+      ],
+      "kind": "ceiling",
+      "group": "r11_wave_2",
+      "active": false,
+      "count": 1,
+      "variant": "shambler",
+      "outfit": "security",
+      "hp": 50,
+      "start": "drop"
+    }
+  ],
   "anchors": [
     {
       "id": "giles_final",
@@ -516,6 +650,30 @@
         40.2,
         0,
         37.2
+      ]
+    },
+    {
+      "id": "r11_vent_ne",
+      "pos": [
+        37.2,
+        4.25,
+        36.9
+      ]
+    },
+    {
+      "id": "r11_vent_sw",
+      "pos": [
+        34.8,
+        4.25,
+        42.9
+      ]
+    },
+    {
+      "id": "r11_alcove_se",
+      "pos": [
+        37,
+        0.7,
+        45.3
       ]
     }
   ]

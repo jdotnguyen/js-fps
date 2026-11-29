@@ -54,8 +54,8 @@ const PIVOT_DRIVE_DRAG = 0.2;
 const REF_SPEED: Record<GaitStyle, number> = { none: 1, walk: 1.4, shamble: 0.78, heavy: 0.62, crawl: 0.42, drag: 0.34, flail: 0.65 };
 
 /** Spring stiffness/damping for additive hit reactions. */
-const REACT_K = 140;
-const REACT_C = 13;
+const REACT_K = 105;
+const REACT_C = 9.5;
 
 const UP_CHAIN = new Set<JointName>(['pelvis', 'spine', 'chest', 'neck', 'head']);
 
@@ -655,20 +655,80 @@ export class Animator {
     this.startBlend(this.poses.get(this.ownPose(first.pose)), first.blend);
   }
 
-  /** Additive reaction: `dir` is the hit direction in group space, `strength` in radians. */
-  kick(joint: JointName, dir: THREE.Vector3, strength: number): void {
+  /**
+   * Additive directional hit reaction: `dir` is the shot travel direction in character-local space
+   * (body faces -Z, left is -X, right is +X), `strength` in radians, and `sideBias` (-1 left .. +1 right)
+   * drives torso yaw twist so left-side shots snap the left shoulder back and right-side shots snap right back.
+   * When `lockArms` is true (e.g. a scripted creature prying a door), arm joints are left untouched and trunk
+   * recoil is kept tight so the hands stay planted while head/torso visibly flinch.
+   */
+  kick(joint: JointName, dir: THREE.Vector3, strength: number, sideBias = 0, lockArms = false): void {
+    const addVel = (j: JointName, vx: number, vy: number, vz: number): void => {
+      const k = J[j] * 3;
+      this.reactVel[k] = (this.reactVel[k] ?? 0) + vx;
+      this.reactVel[k + 1] = (this.reactVel[k + 1] ?? 0) + vy;
+      this.reactVel[k + 2] = (this.reactVel[k + 2] ?? 0) + vz;
+    };
+
+    const headHit = joint === 'head' || joint === 'neck';
+    const legHit = joint.startsWith('thigh_') || joint.startsWith('shin_') || joint.startsWith('foot_');
+    const side = joint.endsWith('_L') ? -1 : joint.endsWith('_R') ? 1 : THREE.MathUtils.clamp(sideBias, -1, 1);
+
+    // Effective forward/back component of the bullet for yaw torque (left=-X hit from front (+Z) -> +Y twist spins left shoulder back).
+    const zPush = Math.abs(dir.z) > 0.25 ? dir.z : (dir.z >= 0 ? 1 : -1) * 0.6;
+
+    // When arms are locked to a scripted prop (e.g. R10 door pry), leave pelvis/spine/chest/arms 100% untouched
+    // so the hands never drift off the doorway; drive the entire visible flinch through neck & head only.
+    if (lockArms) {
+      const twist = Math.abs(side) > 0.15 ? -side * zPush : -dir.x;
+      const mul = headHit ? 1.45 : 1.1;
+      addVel('neck', zPush * strength * 16 * mul, twist * strength * 16 * mul, -side * strength * 10 * mul);
+      addVel('head', zPush * strength * 26 * mul, twist * strength * 22 * mul, (-side * 12 - dir.x * 10) * strength * mul);
+      return;
+    }
+
+    // Primary chain kick from the struck joint up toward the trunk.
     let name: JointName | null = joint;
-    let s = strength;
+    let s = strength * (headHit ? 1.35 : 1.0);
     for (let depth = 0; name && depth < 3; depth++) {
       const i: number = J[name];
       const up = UP_CHAIN.has(name);
       // Limbs hang down (-Y), torso/head point up (+Y): the same push needs opposite signs.
-      this.reactVel[i * 3] = (this.reactVel[i * 3] ?? 0) + (up ? dir.z : -dir.z) * s * 14;
-      this.reactVel[i * 3 + 2] = (this.reactVel[i * 3 + 2] ?? 0) + (up ? -dir.x : dir.x) * s * 14;
+      addVel(name, (up ? dir.z : -dir.z) * s * 22, 0, (up ? -dir.x : dir.x) * s * 22);
       const parent: JointName | null = JOINTS[i]?.parent ?? null;
       name = parent;
       if (name === 'root') break;
-      s *= 0.45;
+      s *= 0.62;
+    }
+
+    if (Math.abs(side) > 0.15 && !legHit) {
+      const twist = -side * zPush;
+      addVel('chest', dir.z * strength * 12, twist * strength * 24, -side * strength * 9);
+      addVel('spine', dir.z * strength * 8, twist * strength * 14, -side * strength * 5);
+      addVel('neck', dir.z * strength * 6, twist * strength * 10, 0);
+      addVel('head', dir.z * strength * 9, twist * strength * 12, -side * strength * 6);
+      // Snap the struck side's shoulder & arm back even when the hit capsule was on the side of the chest.
+      const sh: JointName = side < 0 ? 'shoulder_L' : 'shoulder_R';
+      const arm: JointName = side < 0 ? 'upperArm_L' : 'upperArm_R';
+      addVel(sh, -zPush * strength * 12, twist * strength * 16, side * strength * 10);
+      addVel(arm, -zPush * strength * 18, 0, side * strength * 12);
+    } else if (headHit) {
+      // Headshot: sharp chin-up whiplash + upper chest recoil.
+      addVel('chest', dir.z * strength * 11, -dir.x * strength * 10, -dir.x * strength * 8);
+      addVel('spine', dir.z * strength * 6, 0, 0);
+    } else if (legHit) {
+      // Leg hit: hip dips toward struck leg and torso pitches forward/stumbles.
+      const sgn = joint.endsWith('_L') ? -1 : 1;
+      addVel('pelvis', -zPush * strength * 10, -sgn * zPush * strength * 12, sgn * strength * 10);
+      addVel('spine', -zPush * strength * 12, sgn * zPush * strength * 8, -sgn * strength * 8);
+      addVel('chest', -zPush * strength * 8, 0, 0);
+    } else {
+      // Center torso hit: heavy backward chest/spine fold, head whiplash, arms jerked outward/back.
+      addVel('chest', zPush * strength * 18, 0, -dir.x * strength * 12);
+      addVel('spine', zPush * strength * 14, 0, -dir.x * strength * 8);
+      addVel('head', -zPush * strength * 12, 0, 0);
+      addVel('upperArm_L', -zPush * strength * 14, 0, -strength * 10);
+      addVel('upperArm_R', -zPush * strength * 14, 0, strength * 10);
     }
   }
 
@@ -2112,7 +2172,7 @@ export class Animator {
       let a = this.react[i] ?? 0;
       let v = this.reactVel[i] ?? 0;
       v += (-REACT_K * a - REACT_C * v) * h;
-      a = THREE.MathUtils.clamp(a + v * h, -1, 1);
+      a = THREE.MathUtils.clamp(a + v * h, -1.35, 1.35);
       this.react[i] = a;
       this.reactVel[i] = v;
       this.off[i] = (this.off[i] ?? 0) + a;

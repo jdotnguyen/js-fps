@@ -64,17 +64,15 @@ function range() {
   return { played, timers, body, fire, emit, noises: () => noises, dir };
 }
 
-test('one squad shot: one squad gunshot at the muzzle, one brass landing, no enemy noise', () => {
+test('one squad shot: one non-positional squad gunshot, one brass landing, no enemy noise', () => {
   const r = range();
   assert.ok(r.body.pistol, 'the mate holds the pistol');
   const shot = r.fire();
   assert.equal(shot.fromPistol, true);
   const shots = r.played.filter((p) => p.name === 'squadPistolShot');
   assert.equal(shots.length, 1, 'one gunshot');
-  const at = shots[0]!.opts!.position!;
-  assert.ok(at.distanceTo(new THREE.Vector3(shot.muzzle.x, shot.muzzle.y, shot.muzzle.z)) < 1e-9, 'at the muzzle');
-  assert.equal(shots[0]!.opts!.bus, 'sfx', 'a positional world sound (occluded like the rest)');
-  assert.notEqual(shots[0]!.opts!.occlude, false);
+  assert.equal(shots[0]!.opts!.position, undefined, 'non-positional so squad shots stay clearly audible');
+  assert.equal(shots[0]!.opts!.bus, 'sfx');
   assert.ok(!r.played.some((p) => p.name === 'pistolShot'), 'never Jay\'s own shot');
   // The brass lands later.
   assert.equal(r.timers.length, 1, 'one casing scheduled');
@@ -88,7 +86,7 @@ test('one squad shot: one squad gunshot at the muzzle, one brass landing, no ene
   assert.equal(r.noises(), 1);
 });
 
-test('a scripted volley with a gain plays its shots that much quieter, in the head (the R16 finale under the roar)', () => {
+test('a scripted volley with a gain plays its shots that much quieter, non-positionally', () => {
   const r = range();
   const m = { position: r.body.group.position, body: r.body };
   r.emit({ id: 'engineer', enemy: 'scripted', hit: false, killed: false, ...shotPoints(m) });
@@ -97,12 +95,7 @@ test('a scripted volley with a gain plays its shots that much quieter, in the he
   assert.equal(shots.length, 2);
   assert.equal(shots[0]!.opts!.gain, SQUAD_SHOT.gain);
   assert.ok(Math.abs(shots[1]!.opts!.gain! - SQUAD_SHOT.gain * 0.6) < 1e-9, 'quieter by its gain');
-  assert.equal(shots[1]!.opts!.position, undefined, 'heard through the feed, not placed');
-
-  // An in-room scripted volley (`positional: true`, e.g. R10) stays spatialized at each mate's muzzle.
-  r.emit({ id: 'medic', enemy: 'scripted', hit: false, killed: false, positional: true, ...shotPoints(m) });
-  const posShot = r.played.filter((p) => p.name === 'squadPistolShot')[2]!;
-  assert.ok(posShot.opts!.position, 'positional scripted shot plays in 3D world space at the muzzle');
+  assert.equal(shots[1]!.opts!.position, undefined, 'non-positional');
 });
 
 test('consecutive squad shots vary in pitch within ±4%', () => {

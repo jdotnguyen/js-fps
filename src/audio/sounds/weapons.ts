@@ -176,12 +176,12 @@ export const samples = {
   pistolReloadOut: 'assets/audio/weapons/pistol-reload-out.mp3',
   pistolReloadIn: 'assets/audio/weapons/pistol-reload-in.mp3',
   pistolReloadSlide: 'assets/audio/weapons/pistol-cock-fit.mp3', // pull back + slide home, at the end of a reload and a draw (scripts/fit-weapon-audio.mjs)
-  shotgunShot: 'assets/audio/weapons/shotgun-shot.mp3',
+  shotgunShot: 'assets/audio/weapons/shotgun-shot.mp3', // second blast from dragon-studio cinematic-shotgun-with-reload-467480.mp3 (CREDITS.md)
   shotgunPump: 'assets/audio/weapons/shotgun-pump-fit.mp3', // stretched x1.1 to match the old PostFire clip (scripts/fit-weapon-audio.mjs); the new Shoot racks quicker, see swap-viewmodels-to-just-models
   shotgunShell: 'assets/audio/weapons/shotgun-shell.mp3',
   dryFire: 'assets/audio/weapons/dry-fire.mp3',
-  // Giles's and Okafor's covering fire (squad-sidearms D5): "pistol shot" by mrfriends (Pixabay Content License, see CREDITS.md),
-  // trimmed and level-matched. Recorded only, played positionally from the mate's muzzle, its pitch varied per shot.
+  // Giles's and Okafor's covering fire (squad-sidearms D5): "Single Pistol Gunshot 33" by freesound_community (Pixabay, see CREDITS.md),
+  // made mono, trimmed and level-matched. Recorded only, played non-positionally so squad fire stays clearly audible, pitch varied per shot.
   squadPistolShot: 'assets/audio/weapons/squad-pistol-shot.mp3',
   // Spent casings landing (in-world-audio spec: Spent casings; src/audio/casings.ts). Built by scripts/casings-generate.ts:
   // CC0 cuts (GrayJoy, GryffDavid, BlondPanda, MrGungus, lumikon, magnuswaker, Metrolynn; see CREDITS.md) for brass on

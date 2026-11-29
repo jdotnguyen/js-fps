@@ -12,6 +12,7 @@ import { ControlStack } from '../actors/control.ts';
 import { SAMPLE_URLS, SOUND_SPECS } from '../audio/sounds.ts';
 import { DialogueLibrary } from '../dialogue/library.ts';
 import { isParallel } from './actions.ts';
+import { clampScriptDamage } from './gameHost.ts';
 import type { CameraFeedOptions, SequenceHost } from './host.ts';
 import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
@@ -57,7 +58,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
 // ------------------------------------------------------------------------------- data checks
 
 test('the action sequences name only things that exist: lines, sounds, anchors, NPCs, doors, rooms, objectives, groups', () => {
-  assert.equal(actionDefs.length, 18);
+  assert.equal(actionDefs.length, 19);
   // `researcher_b_creature`: what grows out of Voss in the drop's kill (infection-kills spec), escapes through Lab B's ceiling vent at the end of the drop (trim-lab-wing-encounters).
   const npcSet = new Set([...npcIds, 'giles', 'okafor', 'r08_thing', 'researcher_b_creature', 'r09_flood_shambler', 'r16_finale_monster']);
   for (const def of actionDefs) {
@@ -108,11 +109,15 @@ test('the checkpoint ladder: data checkpoints on room entry plus one sequence ch
   assert.deepEqual(taken, ['cp_contact_clear', 'cp_cover_done', 'cp_security_done', 'cp_valve', 'cp_r11_powered', 'cp_r16_arrived']);
 });
 
-test('slice01 level numbers: 0 + 1 + 0 enemies (R11 Power Bay has no combat spawns)', () => {
+test('slice01 level numbers: 0 in R05, 1 in R06, and 5 across R11 3-phase holdout + R13d rusher', () => {
   const spawns = level.rooms.flatMap((r: any) => r.spawns ?? []);
   const total = (g: string): number => spawns.filter((s: any) => s.group === g).reduce((n: number, s: any) => n + (s.count ?? 1), 0);
   for (const g of ['r05_contact', 'r05_trickle', 'r07_playdead', 'r11_climax']) assert.equal(total(g), 0, g);
   assert.equal(total('r06_cover'), 1);
+  assert.equal(total('r11_wave_1a'), 1);
+  assert.equal(total('r11_wave_1b'), 1);
+  assert.equal(total('r11_wave_2'), 2);
+  assert.equal(total('r11_wave_3'), 1);
 });
 
 // ------------------------------------------------------------------------------- harness
@@ -161,6 +166,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
     placePlayer: () => void log.push('place'),
     fade: (level) => void log.push(`fade ${level}`),
     cameraShake: () => void log.push('shake'),
+    damagePlayer: (amount, o) => void log.push(`damage ${amount}${o?.minHp !== undefined ? ` min=${o.minHp}` : ''}`),
     intercom: (id, live) => (log.push(`intercom ${id} ${live ? 'on' : 'off'}`), true),
     projectVoice: (npc, at) => void log.push(`project ${npc} ${at ?? 'off'}`),
     sfx: (id) => void log.push(`sfx ${id}`),
@@ -291,6 +297,85 @@ test('waitFor match and min: waits for the payload, not just the event name', as
   m.update(0.1);
   assert.equal(g.host.flags['went'], true);
   assert.throws(() => validateSequences({ 'x.json': { id: 'bad', steps: [{ do: 'waitFor', event: 'a', min: { progress: 'half' } }] } }));
+});
+
+// body-model-streaming (openspec stream-cast-body-models D7): scenes wait for a held door and a streamed body, at most 10 s.
+
+test('doorState: opening a held door waits for the hold to lift, then opens it', () => {
+  const d = validateSequences({ 'x.json': { id: 'open', steps: [{ do: 'doorState', id: 'D_R02_R03', state: 'open' }, { do: 'setFlag', flag: 'went' }] } });
+  const g = makeGame();
+  let holding = true;
+  g.host.doorHolding = (id) => id === 'D_R02_R03' && holding;
+  const m = new SequenceManager(g.host, d);
+  m.start('open');
+  for (let i = 0; i < 120; i++) m.update(1 / 60);
+  assert.equal(count(g, 'door D_R02_R03 open'), 0, 'not opened while it holds');
+  assert.equal(g.host.flags['went'], undefined, 'the scene waits at that step');
+  holding = false;
+  m.update(1 / 60);
+  m.update(1 / 60);
+  assert.equal(count(g, 'door D_R02_R03 open'), 1);
+  assert.equal(g.host.flags['went'], true, 'then carries on');
+  noWarnings(g);
+  // Closing a holding door, or opening one that does not hold, does not wait.
+  const g2 = makeGame();
+  g2.host.doorHolding = () => true;
+  new SequenceManager(g2.host, validateSequences({ 'y.json': { id: 'shut', steps: [{ do: 'doorState', id: 'D_R02_R03', state: 'closed' }] } })).start('shut');
+  assert.equal(count(g2, 'door D_R02_R03 closed'), 1);
+});
+
+test('doorState: a door still holding after 10 s is opened anyway, with a warning', () => {
+  const d = validateSequences({ 'x.json': { id: 'open', steps: [{ do: 'doorState', id: 'D_R02_R03', state: 'open' }, { do: 'setFlag', flag: 'went' }] } });
+  const g = makeGame();
+  g.host.doorHolding = () => true;
+  const m = new SequenceManager(g.host, d);
+  m.start('open');
+  for (let i = 0; i < 9.9 * 60; i++) m.update(1 / 60);
+  assert.equal(count(g, 'door D_R02_R03 open'), 0);
+  for (let i = 0; i < 12; i++) m.update(1 / 60);
+  assert.equal(count(g, 'door D_R02_R03 open'), 1);
+  assert.equal(g.host.flags['went'], true);
+  assert.ok(g.log.some((e) => e.startsWith('warn') && e.includes('D_R02_R03') && e.includes('10 s')), 'the fallback is warned about');
+});
+
+test('a scene step that shows a streamed character waits for its body', () => {
+  const d = validateSequences({ 'x.json': { id: 'hale', steps: [{ do: 'npcAnim', npc: 'hale', anim: 'typing' }, { do: 'setFlag', flag: 'went' }] } });
+  const g = makeGame();
+  const waiting = new Set(['hale']);
+  g.host.npcWaiting = (npc) => waiting.has(npc);
+  const m = new SequenceManager(g.host, d);
+  m.start('hale');
+  for (let i = 0; i < 60; i++) m.update(1 / 60);
+  assert.equal(count(g, 'npc npcAnim hale typing'), 0, 'not shown before the body is there');
+  assert.equal(g.host.flags['went'], undefined);
+  waiting.delete('hale');
+  m.update(1 / 60);
+  m.update(1 / 60);
+  assert.equal(count(g, 'npc npcAnim hale typing'), 1);
+  assert.equal(g.host.flags['went'], true);
+  noWarnings(g);
+  // An instant step (a restore) does not wait: the NPC system lands it on the body when it comes.
+  const g2 = makeGame();
+  g2.host.npcWaiting = () => true;
+  new SequenceManager(g2.host, validateSequences({ 'y.json': { id: 'r', steps: [{ do: 'npcAnim', npc: 'hale', anim: 'typing', instant: true }] } })).start('r');
+  assert.equal(count(g2, 'npc npcAnim hale typing instant'), 1);
+});
+
+test('a streamed body still loading after 10 s: the scene builds it without its model and goes on, with a warning', () => {
+  const d = validateSequences({ 'x.json': { id: 'hale', steps: [{ do: 'npcMoveTo', npc: 'hale', to: [1, 0, 1] }, { do: 'setFlag', flag: 'went' }] } });
+  const g = makeGame();
+  const forced: string[] = [];
+  g.host.npcWaiting = (npc) => !forced.includes(npc);
+  g.host.npcForce = (npc) => void forced.push(npc);
+  const m = new SequenceManager(g.host, d);
+  m.start('hale');
+  for (let i = 0; i < 9.9 * 60; i++) m.update(1 / 60);
+  assert.deepEqual(forced, []);
+  for (let i = 0; i < 12; i++) m.update(1 / 60);
+  assert.deepEqual(forced, ['hale']);
+  assert.equal(count(g, 'npc npcMoveTo hale'), 1);
+  assert.equal(g.host.flags['went'], true);
+  assert.ok(g.log.some((e) => e.startsWith('warn') && e.includes('hale') && e.includes('10 s')));
 });
 
 test('waitGroup waits for a group (or returns at once if it is cleared), honours its timeout, and skips', async () => {
@@ -1060,9 +1145,15 @@ test('the ambush at the R11 door: only after the valve, once; the elite pries th
   setFlags(g, { ...VALVE_READY_FLAGS, valve_done: true });
   fire(g, 'trigger:r10_ambush');
   assert.equal(g.m.isRunning('r10_ambush'), true);
-  assert.equal(g.control.state.look, 'locked', 'the view is pulled to the door');
+  assert.equal(g.control.state.move, 'slow', 'slow movement retained during pry');
+  assert.equal(g.control.state.look, 'clamped', 'look is clamped rather than hard-locked');
+  assert.equal(g.control.state.weapons, true, 'weapons stay usable during the pry');
+  await until(g, () => g.log.includes('npc npcSever r09_flood_shambler'), 6);
+  assert.equal(g.control.state.move, 'free', 'full movement returns immediately at slam and sever');
+  assert.equal(g.control.state.look, 'free', 'unrestricted look returns immediately at slam and sever');
+  assert.equal(said(g, 'flood_okafor_03'), 0, 'control returned before Okafor aftermath line');
   await until(g, () => !g.m.isRunning('r10_ambush'));
-  inOrder(g, ['npc spawn r09_flood_shambler', 'npc npcAnim r09_flood_shambler pry_reach', 'sfx ambushSting', 'pry D_R09_R10 0.16', 'npc npcAnim r09_flood_shambler pry_clamp', 'npc npcAnim r09_flood_shambler pry_wrench', 'sfx doorPry', 'pry D_R09_R10 0.5', 'npc npcAnim r09_flood_shambler pry_thrust', 'sfx floodDoorSlam', 'door D_R09_R10 sealed', 'npc npcSever r09_flood_shambler', 'sfx creatureSeverShriek', ...lines('flood_okafor_03')]);
+  inOrder(g, ['npc spawn r09_flood_shambler', 'npc npcAnim r09_flood_shambler pry_reach', 'sfx ambushSting', 'pry D_R09_R10 0.16', 'clamp', 'npc npcAnim r09_flood_shambler pry_clamp', 'npc npcAnim r09_flood_shambler pry_wrench', 'sfx doorPry', 'pry D_R09_R10 0.5', 'npc npcAnim r09_flood_shambler pry_thrust', 'sfx floodDoorSlam', 'door D_R09_R10 sealed', 'npc npcSever r09_flood_shambler', 'sfx creatureSeverShriek', 'unclamp', ...lines('flood_okafor_03')]);
   assert.equal(g.log.includes('door D_R09_R10 open'), false, 'the door is forced, never opened');
   assert.equal(g.control.state.move, 'free', 'controls back');
   assert.equal(g.host.flags['ambush_done'], true);
@@ -1103,7 +1194,7 @@ const VALVE_DONE = { ...COVER_DONE, sec_done: true, medlab_open: true, tunnel_st
 const openR11 = (g: Game): void => g.host.events.emit('door:opened', { id: 'D_R10_R11' });
 const R11_LINES = ['r11_okafor_01', 'r11_jay_01', 'r11_giles_01', 'r11_giles_02', 'r11_giles_03', 'r11_giles_04', 'r11_giles_05', 'r11_giles_06', 'r11_okafor_02', 'r11_giles_07'];
 
-test('R11 Power Bay sequence: cautious whispered entry, Giles diagnoses terminal, 3-phase generator rumble + light cascade, opens D_R13d_R11, no infection arc', async () => {
+test('R11 Power Bay sequence: 3-phase wave-gated holdout with physical vent/panel break-ins and D_R13d_R11 rusher breach', async () => {
   const g = makeGame(['r11_power_bay']);
   openR11(g);
   assert.equal(g.m.isRunning('r11_power_bay'), false, 'the valve first');
@@ -1114,18 +1205,57 @@ test('R11 Power Bay sequence: cautious whispered entry, Giles diagnoses terminal
   openR11(g);
   assert.equal(g.m.isRunning('r11_power_bay'), true);
   assert.equal(g.control.state.move, 'free', 'player keeps free movement in R11');
-  await until(g, () => !g.m.isRunning('r11_power_bay'), 120);
+
+  // Phase 1: NE & SW ceiling vents blast loose; Breaker 2 waits for both r11_wave_1a and r11_wave_1b.
+  await until(g, () => g.log.includes('group r11_wave_1b'), 30);
+  await advance(g, 2);
+  assert.equal(g.log.includes('sfx generatorPhase2'), false, 'Breaker 2 gated on Wave 1 clear');
+  g.clear('r11_wave_1a');
+  g.clear('r11_wave_1b');
+
+  // Phase 2: SE wall panel blasts loose; Breaker 3 waits for r11_wave_2.
+  await until(g, () => g.log.includes('group r11_wave_2'), 30);
+  await advance(g, 2);
+  assert.equal(g.log.includes('sfx generatorPhase3'), false, 'Breaker 3 gated on Wave 2 clear');
+  g.clear('r11_wave_2');
+
+  // Phase 3: Bank 3 energizes, D_R13d_R11 opens, rusher (r11_wave_3) bursts through; checkpoint & walk_to_train wait for rusher death.
+  await until(g, () => g.log.includes('group r11_wave_3'), 30);
+  await advance(g, 2);
+  assert.equal(g.host.flags['r11_powered'], undefined, 'r11_powered waits until bulkhead rusher is killed');
+  assert.equal(g.log.includes('event r11:walk_to_train'), false, 'train walk waits until bulkhead rusher is killed');
+  g.clear('r11_wave_3');
+
+  await until(g, () => !g.m.isRunning('r11_power_bay'), 30);
   inOrder(g, lines(...R11_LINES));
   inOrder(g, [
+    'score labB load',
+    'score labB contact',
     'door D_R13d_R11 locked',
+    'npc npcFollow okafor',
     'sfx breakerClunk',
     'sfx generatorPhase1',
+    'score labB door',
+    'vent r11_vent_ne fallen',
+    'group r11_wave_1a',
+    'vent r11_vent_sw fallen',
+    'group r11_wave_1b',
     'sfx generatorPhase2',
+    'score labB floodCharge',
+    'vent r11_alcove_se fallen',
+    'group r11_wave_2',
     'sfx generatorPhase3',
+    'npc npcFollow giles',
+    'score labB dropHush',
     'door D_R13d_R11 open',
+    'sfx creatureChargeRage',
+    'score labB door',
+    'group r11_wave_3',
+    'score labB end',
     'checkpoint cp_r11_powered',
+    'event r11:walk_to_train',
   ]);
-  assert.equal(count(g, 'group r11_climax'), 0, 'no combat spawns in R11 Power Bay');
+  assert.equal(count(g, 'group r11_climax'), 0, 'no legacy r11_climax spawns');
   assert.equal(g.host.flags['r11_powered'], true);
   assert.equal(g.host.flags['climax_done'], true);
   assert.equal(g.host.flags['obj:obj_power'], 'done');
@@ -1423,6 +1553,9 @@ test('loading a save after cp_r11_powered restores R11 online with D_R13d_R11 op
   assert.ok(at(r, 'door D_R13d_R11 open') >= 0, 'north transit door stays open');
   assert.ok(at(r, 'event r11:power_state') >= 0, 'terminal restored to online');
   assert.ok(at(r, 'event r11:hum_on') >= 0, 'generator hum restored');
+  for (const id of ['r11_vent_ne', 'r11_vent_sw', 'r11_alcove_se']) {
+    assert.ok(r.log.includes(`vent ${id} fallen instant`), `${id} restored silently to floor`);
+  }
   openR11(r);
   assert.equal(r.m.isRunning('r11_power_bay'), false, 'power bay sequence does not replay');
   noWarnings(r);
@@ -1853,4 +1986,82 @@ test('r16-arrival-finale: surveillance reveal, the Juggernaut walks out and roar
   assert.deepEqual(g.cards, ['THALASSA']);
   assert.deepEqual(subtitles, ['']);
   noWarnings(g);
+});
+
+test('playerDamage action dispatches with minHp/source and clampScriptDamage enforces non-lethal floor across difficulties', async () => {
+  assert.equal(clampScriptDamage(18, 100, 1.0, 15), 18, 'normal full hit above floor');
+  assert.equal(clampScriptDamage(18, 25, 1.0, 15), 10, 'clamped to minHp on normal');
+  assert.equal(clampScriptDamage(18, 25, 1.5, 15), 10 / 1.5, 'clamped accurately under 1.5x hard difficulty scaling');
+  assert.equal(clampScriptDamage(18, 15, 1.0, 15), 0, 'zero damage when already at minHp');
+  assert.equal(clampScriptDamage(18, 10, 1.0, 15), 0, 'zero damage when already below minHp');
+  assert.equal(clampScriptDamage(40, 20, 1.0), 40, 'unbounded when minHp omitted');
+
+  const calls: Array<{ amount: number; minHp?: number; source?: { x: number; y: number; z: number } | null }> = [];
+  const handlers = new Map<string, Set<(p: unknown) => void>>();
+  const host: SequenceHost = {
+    events: {
+      on(name, fn) {
+        const s = handlers.get(name) ?? new Set();
+        handlers.set(name, s);
+        s.add(fn);
+        return () => s.delete(fn);
+      },
+      emit(name, payload) {
+        for (const fn of [...(handlers.get(name) ?? [])]) fn(payload);
+      },
+    },
+    flags: {},
+    resolve: (ref) => (ref === 'anchor:vent' ? { x: 1, y: 3.45, z: 2 } : null),
+    warn: () => undefined,
+    damagePlayer: (amount, o) => void calls.push({ amount, ...o }),
+  };
+  const seqs = validateSequences({
+    test: [
+      {
+        id: 'dmg_test',
+        trigger: { event: 'go' },
+        steps: [
+          { do: 'playerDamage', amount: 18, minHp: 15, source: 'anchor:vent' },
+          { do: 'playerDamage', amount: 12 },
+        ],
+      },
+    ],
+  });
+  const m = new SequenceManager(host, seqs);
+  host.events.emit('go', {});
+  m.update(0.016);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], { amount: 18, minHp: 15, source: { x: 1, y: 3.45, z: 2 } });
+  assert.deepEqual(calls[1], { amount: 12 });
+});
+
+test('R06 entry ceiling-grate claw ambush fires once on trigger:r06_enter with zero control lock and restores silently', async () => {
+  const g = makeGame(['r06_threshold_ambush', 'action_restore']);
+  g.host.flags['contact_done'] = true;
+  fire(g, 'trigger:r06_enter');
+  assert.equal(g.m.isRunning('r06_threshold_ambush'), true);
+  // Zero control lock at every frame of the ambush.
+  for (let i = 0; i < 60; i++) {
+    g.m.update(1 / 60);
+    assert.equal(g.control.state.move, 'free', 'player movement stays free during R06 entry ambush');
+    assert.equal(g.control.state.look, 'free', 'player look stays free during R06 entry ambush');
+    assert.equal(g.control.state.weapons, true, 'weapons stay usable during R06 entry ambush');
+  }
+  assert.equal(g.host.flags['r06_ambush_done'], true);
+  assert.ok(g.log.includes('vent r06_entry_vent fallen'), 'entry vent grate blasted loose');
+  assert.ok(g.log.includes('event setpiece:r06_claw'), 'ceiling claw setpiece triggered');
+  assert.ok(g.log.includes('damage 18 min=15'), 'non-lethal claw damage dealt');
+  assert.ok(g.log.includes('sfx ambushSting') && g.log.includes('sfx ventCoverBurst') && g.log.includes('sfx hitClaw'), 'sting, burst, and claw impact SFX played');
+  noWarnings(g);
+
+  // Loading a post-ambush save restores the entry vent silently without re-triggering the ambush.
+  const r = makeGame(['r06_threshold_ambush', 'action_restore']);
+  r.host.flags['contact_done'] = true;
+  r.host.flags['r06_ambush_done'] = true;
+  r.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await advance(r, 0.2);
+  assert.ok(r.log.includes('vent r06_entry_vent fallen instant'), 'post-ambush restore snaps entry vent silently');
+  fire(r, 'trigger:r06_enter');
+  assert.equal(r.m.isRunning('r06_threshold_ambush'), false, 'ambush does not replay once r06_ambush_done is set');
+  noWarnings(r);
 });

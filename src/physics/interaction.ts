@@ -55,6 +55,15 @@ export class PlayerPusher {
       this.body = e.createBody({ kind: 'kinematic', position: center });
       const halfHeight = Math.max(0.05, PUSHER_HEIGHT / 2 - this.radius);
       e.createCollider({ shape: { kind: 'capsule', halfHeight, radius: this.radius }, friction: 0.4 }, this.body);
+      // Low flat-sided boot box extending slightly below floor level (kinematic ignores fixed floor) so SAT always resolves thin floor debris (vent grates, panels) horizontally instead of pinning them down.
+      e.createCollider(
+        {
+          shape: { kind: 'cuboid', halfExtents: { x: this.radius * 0.72, y: 0.1, z: this.radius * 0.72 } },
+          offset: { x: 0, y: -PUSHER_HEIGHT / 2 + 0.02, z: 0 },
+          friction: 0.2,
+        },
+        this.body,
+      );
     } else {
       this.t.position = center;
       e.setTransform(this.body, this.t);
@@ -68,6 +77,13 @@ export class PlayerPusher {
   }
 }
 
+/** Callbacks `PhysicsProps` registers on a `PropSource` so latched kit pieces (vents, panels) can release or snap. */
+export interface LatchedPhysicsOps {
+  release(id: string, impulse: V3, spin?: V3): boolean;
+  place(id: string, pos: V3, rotation: Quat): boolean;
+  latch(id: string, pos: V3, rotation: Quat): boolean;
+}
+
 /** What `PhysicsProps` needs from the level (`Level.physicsProps` and `Level.setPropPose`). */
 export interface PropSource {
   physicsProps(): ReadonlyArray<{
@@ -79,11 +95,14 @@ export interface PropSource {
     sound?: PropSound | null;
     /** A scripted body (livelier-cart-slam D3): physics never moves it, `drive` does. */
     kinematic?: boolean;
+    /** Held flush in its frame until `release` switches it to a loose dynamic rigid body. */
+    latched?: boolean;
     object: THREE.Object3D;
     localColliders: readonly BoxSpec[];
     colliders: ReadonlyArray<{ readonly id: number }>;
   }>;
   setPropPose(id: string, pos: V3, rotation: Quat): boolean;
+  bindLatched?(ops: LatchedPhysicsOps): void;
 }
 
 /** Friction of a physics prop's boxes: metal and plastic on station floors. */
@@ -129,8 +148,10 @@ export interface PropImpact {
 interface LiveProp {
   id: string;
   body: BodyHandle;
+  object: THREE.Object3D;
   mass: number;
   loose: boolean;
+  latched: boolean;
   /** Centre and height of the prop's boxes, in its own frame. */
   center: THREE.Vector3;
   height: number;
@@ -177,6 +198,11 @@ export class PhysicsProps {
     for (const p of source.physicsProps()) for (const c of p.colliders) ids.push(c.id);
     world.exclude(ids);
     this.build();
+    source.bindLatched?.({
+      release: (id, impulse, spin) => this.release(id, impulse, spin),
+      place: (id, pos, rotation) => this.place(id, pos, rotation),
+      latch: (id, pos, rotation) => this.latch(id, pos, rotation),
+    });
   }
 
   /** Prop ids with a body. */
@@ -209,7 +235,7 @@ export class PhysicsProps {
     const e = this.world.engine;
     let hits = 0;
     for (const p of this.live) {
-      if (!p.loose || done.has(p.id)) continue;
+      if (!p.loose || p.kinematic || done.has(p.id)) continue;
       const t = e.transform(p.body, this.t);
       const q = new THREE.Quaternion(t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w);
       const c = p.center.clone().applyQuaternion(q).add(t.position as THREE.Vector3Like);
@@ -240,7 +266,7 @@ export class PhysicsProps {
     const aim = opts.dir && Math.hypot(opts.dir.x, opts.dir.z) > 1e-6 ? new THREE.Vector3(opts.dir.x, 0, opts.dir.z).normalize() : null;
     let thrown = 0;
     for (const p of this.live) {
-      if (!p.loose) continue;
+      if (!p.loose || p.kinematic) continue;
       const t = e.transform(p.body, this.t);
       const q = new THREE.Quaternion(t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w);
       const c = p.center.clone().applyQuaternion(q).add(t.position as THREE.Vector3Like);
@@ -283,6 +309,56 @@ export class PhysicsProps {
   }
 
   /**
+   * Release a latched loose body (a ceiling vent grate or wall service panel) into dynamic simulation with a linear
+   * impulse (N·s) and optional angular velocity (rad/s). Returns false if the world is resetting or the id is unknown.
+   */
+  release(id: string, impulse: V3, spin?: V3): boolean {
+    if (this.world.resetting || this.generation !== this.world.generation) return false;
+    const p = this.live.find((l) => l.id === id);
+    if (!p) return false;
+    const e = this.world.engine;
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    p.object.updateWorldMatrix(true, false);
+    p.object.matrixWorld.decompose(pos, quat, scale);
+    this.t.position = { x: pos.x, y: pos.y, z: pos.z };
+    this.t.rotation = { x: quat.x, y: quat.y, z: quat.z, w: quat.w };
+    e.setBodyKind(p.body, 'dynamic');
+    p.kinematic = false;
+    e.setTransform(p.body, this.t);
+    e.setVelocity(p.body, { x: 0, y: 0, z: 0 }, spin ?? { x: 0, y: 0, z: 0 });
+    e.applyImpulse(p.body, impulse);
+    // Record launch velocity so the first airborne step does not trigger a false mid-air impact sound.
+    e.linvel(p.body, p.velocity);
+    p.quiet = 0;
+    return true;
+  }
+
+  /** Re-latch a body as kinematic at a pose, silently (closing or resetting a breakable grate/panel). */
+  latch(id: string, pos: V3, rotation: Quat): boolean {
+    if (this.world.resetting || this.generation !== this.world.generation) return false;
+    const p = this.live.find((l) => l.id === id);
+    if (!p) return false;
+    const e = this.world.engine;
+    this.t.position = { x: pos.x, y: pos.y, z: pos.z };
+    this.t.rotation = { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
+    if (p.kinematic) {
+      e.setBodyKind(p.body, 'dynamic');
+      e.setTransform(p.body, this.t);
+      e.setBodyKind(p.body, 'kinematic');
+    } else {
+      e.setTransform(p.body, this.t);
+      e.setVelocity(p.body, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+      e.setBodyKind(p.body, 'kinematic');
+    }
+    p.kinematic = true;
+    p.velocity.x = p.velocity.y = p.velocity.z = 0;
+    p.quiet = PLACE_QUIET_STEPS;
+    return true;
+  }
+
+  /**
    * Put a prop's body at a pose, at rest (a skipped or restored kill's aftermath, livelier-cart-slam D11). It makes no
    * impact sound while it settles. A body not built yet is built from the level's pose instead, which needs nothing.
    */
@@ -293,7 +369,15 @@ export class PhysicsProps {
     const e = this.world.engine;
     this.t.position = { x: pos.x, y: pos.y, z: pos.z };
     this.t.rotation = { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
-    if (p.kinematic) {
+    if (p.latched) {
+      // A restored fallen grate rests silently on the floor as a pushable loose dynamic body.
+      if (p.kinematic) {
+        e.setBodyKind(p.body, 'dynamic');
+        p.kinematic = false;
+      }
+      e.setTransform(p.body, this.t);
+      e.setVelocity(p.body, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+    } else if (p.kinematic) {
       e.setBodyKind(p.body, 'dynamic');
       e.setTransform(p.body, this.t);
       e.setBodyKind(p.body, 'kinematic');
@@ -356,14 +440,17 @@ export class PhysicsProps {
       if (p.localColliders.length === 0) continue;
       p.object.updateWorldMatrix(true, false);
       p.object.matrixWorld.decompose(pos, quat, scale);
+      const isLatched = p.latched === true;
+      const isLoose = p.loose === true || isLatched;
+      const isKinematic = p.kinematic === true;
       const body = e.createBody({
-        kind: p.kinematic ? 'kinematic' : 'dynamic',
+        kind: isKinematic ? 'kinematic' : 'dynamic',
         position: { x: pos.x, y: pos.y, z: pos.z },
         rotation: { x: quat.x, y: quat.y, z: quat.z, w: quat.w },
         linearDamping: 0.3,
         angularDamping: 0.4,
         // Small things thrown by a knock must not pass through the glass or a bench top.
-        ccd: p.loose === true,
+        ccd: isLoose,
       });
       let volume = 0;
       const bounds = new THREE.Box3();
@@ -379,8 +466,8 @@ export class PhysicsProps {
             shape: { kind: 'cuboid', halfExtents: { x: Math.max((b.max[0] - b.min[0]) / 2, 0.005), y: Math.max((b.max[1] - b.min[1]) / 2, 0.005), z: Math.max((b.max[2] - b.min[2]) / 2, 0.005) } },
             offset: { x: (b.min[0] + b.max[0]) / 2, y: (b.min[1] + b.max[1]) / 2, z: (b.min[2] + b.max[2]) / 2 },
             density,
-            friction: PROP_FRICTION,
-            restitution: 0.05,
+            friction: isLatched ? 0.22 : PROP_FRICTION,
+            restitution: isLatched ? 0.22 : 0.05,
           },
           body,
         );
@@ -388,14 +475,16 @@ export class PhysicsProps {
       this.live.push({
         id: p.id,
         body,
+        object: p.object,
         mass: p.mass,
-        loose: p.loose === true,
+        loose: isLoose,
+        latched: isLatched,
         center: bounds.getCenter(new THREE.Vector3()),
         height: bounds.max.y - bounds.min.y,
         sound: p.sound ?? null,
         velocity: { x: 0, y: 0, z: 0 },
-        kinematic: p.kinematic === true,
-        quiet: 0,
+        kinematic: isKinematic,
+        quiet: isLatched && !isKinematic ? PLACE_QUIET_STEPS : 0,
       });
     }
   }

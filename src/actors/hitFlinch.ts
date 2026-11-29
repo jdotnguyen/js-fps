@@ -25,12 +25,12 @@ interface Motion {
 const still: Motion = { pitch: 0, yaw: 0, roll: 0, push: 0, dip: 0, shake: 0, shakeTime: 0, aim: 0 };
 
 export const FLINCH: Record<HitKind, Motion> = {
-  swipe: { ...still, pitch: -1.2 * DEG, yaw: 3.2 * DEG, roll: 4.5 * DEG, aim: 0.35 },
-  bite: { ...still, pitch: -4.5 * DEG, push: 0.07, aim: 0.35 },
-  slam: { ...still, pitch: -3.5 * DEG, dip: 0.12, shake: 1.4 * DEG, shakeTime: 0.25, aim: 0.35 },
+  swipe: { ...still, pitch: -3.5 * DEG, yaw: 7.5 * DEG, roll: 10.5 * DEG, dip: 0.06, shake: 1.6 * DEG, shakeTime: 0.24, aim: 0.38 },
+  bite: { ...still, pitch: -9.5 * DEG, push: 0.14, dip: 0.06, aim: 0.38 },
+  slam: { ...still, pitch: -8.5 * DEG, dip: 0.22, shake: 3.0 * DEG, shakeTime: 0.28, aim: 0.38 },
   // A tremor only: the grab is already turning the view to whatever holds him.
-  grab: { ...still, shake: 0.9 * DEG, shakeTime: 0.3 },
-  generic: { ...still, pitch: 1.5 * DEG, aim: 0.35 },
+  grab: { ...still, shake: 1.3 * DEG, shakeTime: 0.3 },
+  generic: { ...still, pitch: 5.0 * DEG, dip: 0.08, shake: 1.8 * DEG, shakeTime: 0.22, aim: 0.38 },
 };
 
 /** The smallest hit still moves the view by this share of the full motion. */
@@ -41,9 +41,9 @@ const REDUCED = 0.3;
 export function hitStrength(severity: number, reducedMotion: boolean): number {
   return (FLOOR + (1 - FLOOR) * severity) * (reducedMotion ? REDUCED : 1);
 }
-/** Spring rates, 1/s: critically damped, a peak after 1/rate s and settled within about 0.4 s. */
-const VIEW_RATE = 18;
-const AIM_RATE = 16;
+/** Spring rates, 1/s: critically damped, snappy peak and settled within 0.4 s. */
+const VIEW_RATE = 21;
+const AIM_RATE = 18;
 const REST = 1e-5;
 
 /** A critically damped spring, stepped exactly, so it moves the same at any frame rate. */

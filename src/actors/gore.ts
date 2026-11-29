@@ -47,10 +47,10 @@ export const MAX_DROP_MARKS = 160;
 /** One drop in this many leaves a mark where it lands (the rest just stop), so a spray never churns the ring. */
 const DROP_MARK_EVERY = 3;
 /** Droplet sizes (m, across) and how far a fast one stretches along its path. */
-export const DROP_SIZE = { min: 0.004, max: 0.018, stretch: 4 } as const;
-/** Blood from the flesh-dark to the brighter arterial red (infection-kills "Blood reads as liquid"). */
-const DROP_DARK = new THREE.Color(0x5a0605);
-const DROP_BRIGHT = new THREE.Color(0x8a0b08);
+export const DROP_SIZE = { min: 0.009, max: 0.028, stretch: 5.5 } as const;
+/** Blood from deep venous dark red to dark crimson (infection-kills "Blood reads as liquid"). */
+const DROP_DARK = new THREE.Color(0x360404);
+const DROP_BRIGHT = new THREE.Color(0x680908);
 const GRAVITY = 9.8;
 const FADE_TIME = 0.6;
 const MAX_CLIPS = 16;
@@ -355,8 +355,8 @@ function dropletMesh(pos: Float32Array, vel: Float32Array, col: Float32Array, si
       void main() {
         float r = length(vUv);
         if (r > 1.0) discard;
-        float a = smoothstep(1.0, 0.55, r) * 0.96;
-        vec3 c = vColor * mix(0.5, 1.0, smoothstep(1.0, 0.35, r));
+        float a = smoothstep(1.0, 0.50, r) * 0.96;
+        vec3 c = vColor * mix(0.42, 0.88, smoothstep(1.0, 0.30, r));
         gl_FragColor = vec4(c * a, a);
       }`,
     transparent: true,
@@ -835,17 +835,24 @@ export class GoreSystem {
     }
   }
 
+  /** Short arterial wound spurt from a gunshot impact on `anchor`, capped so rapid fire never floods emitters. */
+  woundSpurt(anchor: THREE.Object3D, point: THREE.Vector3, dir: THREE.Vector3, duration = 0.24, dark = this.mode === 'reduced'): void {
+    const activeWounds = this.emitters.filter((e) => !e.steady && e.duration <= 0.35).length;
+    if (activeWounds >= 6) return;
+    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration, age: 0, rate: 170, speed: 3.1, dark, clip: -1 });
+  }
+
   /**
    * Single burst at a world point (bullet impact on flesh, ADR-0005). `spread` scales the scatter around `dir` (1: a
    * wide spray; under 1: a tight one, such as blood coughed from a mouth).
    */
-  burst(at: THREE.Vector3, dir: THREE.Vector3, count = 30, dark = this.mode === 'reduced', clip?: GoreClip, spread = 1): void {
+  burst(at: THREE.Vector3, dir: THREE.Vector3, count = 30, dark = this.mode === 'reduced', clip?: GoreClip, spread = 1, speedScale = 1): void {
     const d = new THREE.Vector3();
     const ci = this.clipIndex(clip);
     // Reduced gore keeps the shape: dark blood and half the drops.
     if (this.mode === 'reduced') count = Math.ceil(count / 2);
     for (let i = 0; i < count; i++) {
-      d.copy(dir).multiplyScalar(this.rng.range(0.6, 2.2));
+      d.copy(dir).multiplyScalar(this.rng.range(0.8, 2.5) * speedScale);
       d.x += this.rng.range(-0.9, 0.9) * spread;
       d.y += this.rng.range(-0.3, 1.2) * spread;
       d.z += this.rng.range(-0.9, 0.9) * spread;
@@ -1113,8 +1120,8 @@ export class GoreSystem {
       this.pCol[k + 1] = this.tmpColor.g;
       this.pCol[k + 2] = this.tmpColor.b;
     }
-    // Mostly fine spray, the odd heavy drop.
-    this.pSize[i] = DROP_SIZE.min + (DROP_SIZE.max - DROP_SIZE.min) * this.rng.next() ** 2.2;
+    // Readable arterial drops mixed with finer spray.
+    this.pSize[i] = DROP_SIZE.min + (DROP_SIZE.max - DROP_SIZE.min) * this.rng.next() ** 1.4;
     this.pLife[i] = this.rng.range(1.6, 2.6);
   }
 

@@ -156,6 +156,8 @@ export function setCharacterShadowDistance(metres: number): void {
 
 const TINY = 1e-4;
 const WALK_SPEED: Record<Role, number> = { enemy: 0.8, npc: 1.4, corpse: 0 };
+/** An enemy body's walk speed at `speedScale` 1 (m/s); enemy variants scale it to their own `walk` and lurch speeds. */
+export const ENEMY_WALK_SPEED = WALK_SPEED.enemy;
 
 const smooth = (e0: number, e1: number, x: number): number => {
   const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
@@ -971,18 +973,68 @@ export class Humanoid {
     return result;
   }
 
+  /**
+   * Cosmetic bullet impact (no damage, no severing, no death): spurts blood at the struck point and plays a
+   * directional flinch. Pass `lockArms: true` for scripted creatures whose arms are anchored (e.g. prying a door).
+   */
+  applyCosmeticHit(hit: BodyHit, amount: number, dir: THREE.Vector3, opts: { lockArms?: boolean } = {}): void {
+    const gore = this.ctx.gore;
+    const entryDir = dir.clone().multiplyScalar(-1.15).add(new THREE.Vector3(0, 0.45, 0));
+    gore.burst(hit.point, entryDir, 38, undefined, undefined, 0.85, 1.35);
+    gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.35, 0)), 16, undefined, undefined, 1.0, 1.1);
+    gore.chunks(hit.point, dir.clone().multiplyScalar(-0.35), this.rng.chance(0.55) ? 2 : 1);
+    const struckBone = this.bones[hit.joint];
+    if (struckBone) {
+      struckBone.updateWorldMatrix(true, false);
+      const invBone = struckBone.matrixWorld.clone().invert();
+      const localPt = hit.point.clone().applyMatrix4(invBone);
+      const localSpurt = entryDir.clone().transformDirection(invBone);
+      gore.woundSpurt?.(struckBone, localPt, localSpurt, 0.24);
+    }
+
+    const invQ = this.group.quaternion.clone().invert();
+    const localDir = dir.clone().applyQuaternion(invQ);
+    const localHitPos = hit.point.clone().sub(this.group.position).applyQuaternion(invQ);
+    const sideBias = hit.joint.endsWith('_L')
+      ? -1
+      : hit.joint.endsWith('_R')
+        ? 1
+        : THREE.MathUtils.clamp(localHitPos.x / 0.16, -1, 1);
+    const hitKick = Math.min(1.25, 0.55 + (amount / 18) * 0.42);
+    this.animator.kick(hit.joint, localDir, hitKick, sideBias, !!opts.lockArms);
+  }
+
   /** Apply weapon damage at a hit (ADR-0005 calls this). `dir` is the shot direction. */
   applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3): HitResult {
     const wasWalking = this.locomotion.mode === 'walk';
     const weak = this.isWeakSpot(hit);
     const result = this.damage.apply(hit.region, amount, weak);
     const gore = this.ctx.gore;
-    gore.burst(hit.point, dir.clone().multiplyScalar(-0.6).add(new THREE.Vector3(0, 0.4, 0)), 22);
-    if (this.rng.chance(0.35)) gore.chunks(hit.point, dir.clone().multiplyScalar(0.4), 1);
+    // Vivid arterial spurt erupting straight out of the impact wound, plus through-spray and bone-anchored bleeding.
+    const entryDir = dir.clone().multiplyScalar(-1.15).add(new THREE.Vector3(0, 0.45, 0));
+    gore.burst(hit.point, entryDir, 38, undefined, undefined, 0.85, 1.35);
+    gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.35, 0)), 16, undefined, undefined, 1.0, 1.1);
+    gore.chunks(hit.point, dir.clone().multiplyScalar(-0.35), this.rng.chance(0.55) ? 2 : 1);
+    const struckBone = this.bones[hit.joint];
+    if (struckBone) {
+      struckBone.updateWorldMatrix(true, false);
+      const invBone = struckBone.matrixWorld.clone().invert();
+      const localPt = hit.point.clone().applyMatrix4(invBone);
+      const localSpurt = entryDir.clone().transformDirection(invBone);
+      gore.woundSpurt?.(struckBone, localPt, localSpurt, 0.24);
+    }
 
-    const localDir = dir.clone().applyQuaternion(this.group.quaternion.clone().invert());
-    const hitKick = Math.min(0.9, (amount / 18) * 0.38);
-    this.animator.kick(hit.joint, localDir, hitKick);
+    const invQ = this.group.quaternion.clone().invert();
+    const localDir = dir.clone().applyQuaternion(invQ);
+    const localHitPos = hit.point.clone().sub(this.group.position).applyQuaternion(invQ);
+    const sideBias = hit.joint.endsWith('_L')
+      ? -1
+      : hit.joint.endsWith('_R')
+        ? 1
+        : THREE.MathUtils.clamp(localHitPos.x / 0.16, -1, 1);
+    const hitKick = Math.min(1.35, 0.55 + (amount / 18) * 0.45);
+    this.animator.kick(hit.joint, localDir, hitKick, sideBias);
+    this.animator.nudgeImpulse(localDir.x * 1.4, localDir.z * 1.8);
     if (hit.joint.endsWith('_L') || hit.joint.endsWith('_R')) {
       const side: Side = hit.joint.endsWith('_L') ? 'L' : 'R';
       this.handPhysics.impulseWrist(side, -localDir.z * hitKick * 8, 0, localDir.x * hitKick * 6);

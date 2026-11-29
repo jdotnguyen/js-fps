@@ -152,6 +152,22 @@
       "emit": "area:dark"
     }
   ],
+  "spawns": [
+    {
+      "id": "r13d_bulkhead_rusher",
+      "pos": [
+        36,
+        0,
+        31.8
+      ],
+      "yaw": 180,
+      "kind": "floor",
+      "variant": "rusher",
+      "group": "r11_wave_3",
+      "active": false,
+      "count": 1
+    }
+  ],
   "anchors": [
     {
       "id": "dark_corridor",
@@ -161,6 +177,14 @@
         32
       ],
       "yaw": 270
+    },
+    {
+      "id": "r13d_rusher_breach",
+      "pos": [
+        36,
+        1.5,
+        33.4
+      ]
     }
   ]
 }

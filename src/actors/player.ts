@@ -87,9 +87,9 @@ export const PLAYER_TUNING = {
 };
 
 const PITCH_LIMIT = THREE.MathUtils.degToRad(85);
-/** The smallest hit's flash, and how fast a flash fades (1/s): gone within about 0.4 s. */
-const HIT_FLASH_FLOOR = 0.55;
-const HIT_FLASH_FADE = 10;
+/** The smallest hit's flash, and how fast a flash fades (1/s): strong edge red that clears within 0.4 s. */
+const HIT_FLASH_FLOOR = 0.8;
+const HIT_FLASH_FADE = 9.8;
 /** Radians per pixel at sensitivity 1 (same as the free camera). */
 const LOOK_SCALE = 0.0022;
 const ARRIVE = 0.12;

@@ -1,6 +1,12 @@
 import type * as THREE from 'three';
+import type { PreparedBodyModel } from '../../actors/bodyModel.ts';
 import type { EventBus } from '../../core/events.ts';
 import type { Materials } from '../../render/materials.ts';
+
+/** Narrow read-only view of loaded body models for set pieces that reuse creature limbs. */
+export interface SetPieceBodyModels {
+  get(id: string): PreparedBodyModel | undefined;
+}
 
 /**
  * What a set piece may reach in a built level (content-layout spec, design D7). Kept narrow: it grows when a piece
@@ -17,6 +23,10 @@ export interface SetPieceLevel {
 
 /** A set piece wired into one built level. */
 export interface SetPieceInstance {
+  /** Called once imported body models finish loading, so set pieces can swap in real creature geometry. */
+  setBodyModels?(models: SetPieceBodyModels): void;
+  /** Per-frame update with simulation `dt` (seconds). */
+  update?(dt: number): void;
   /** New game (`level:reset`): back to the authored state. */
   reset?(): void;
   /** The level is torn down: drop listeners and references. */

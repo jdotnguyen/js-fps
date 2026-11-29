@@ -24,6 +24,16 @@
     "do": "squadRegroup"
    },
    {
+    "do": "score",
+    "id": "labB",
+    "load": true
+   },
+   {
+    "do": "score",
+    "id": "labB",
+    "cue": "contact"
+   },
+   {
     "do": "setFlag",
     "flag": "r11_started",
     "value": true
@@ -80,6 +90,11 @@
       "line": "r11_giles_01"
      }
     ]
+   },
+   {
+    "do": "npcFollow",
+    "npc": "okafor",
+    "target": "player"
    },
    {
     "do": "say",
@@ -165,7 +180,76 @@
    },
    {
     "do": "wait",
-    "s": 2.6
+    "s": 0.6
+   },
+   {
+    "parallel": [
+     {
+      "do": "score",
+      "id": "labB",
+      "cue": "door"
+     },
+     {
+      "do": "ventState",
+      "id": "r11_vent_ne",
+      "state": "fallen"
+     },
+     {
+      "do": "sfx",
+      "id": "ventCoverBurst",
+      "at": "anchor:r11_vent_ne",
+      "gain": 5.5
+     },
+     {
+      "do": "cameraShake",
+      "amount": 0.16,
+      "s": 0.35
+     },
+     {
+      "do": "spawnGroup",
+      "group": "r11_wave_1a"
+     }
+    ]
+   },
+   {
+    "do": "wait",
+    "s": 1.4
+   },
+   {
+    "parallel": [
+     {
+      "do": "ventState",
+      "id": "r11_vent_sw",
+      "state": "fallen"
+     },
+     {
+      "do": "sfx",
+      "id": "ventCoverBurst",
+      "at": "anchor:r11_vent_sw",
+      "gain": 4.5
+     },
+     {
+      "do": "cameraShake",
+      "amount": 0.16,
+      "s": 0.35
+     },
+     {
+      "do": "spawnGroup",
+      "group": "r11_wave_1b"
+     }
+    ]
+   },
+   {
+    "do": "waitGroup",
+    "group": "r11_wave_1a"
+   },
+   {
+    "do": "waitGroup",
+    "group": "r11_wave_1b"
+   },
+   {
+    "do": "wait",
+    "s": 0.8
    },
    {
     "do": "say",
@@ -218,7 +302,50 @@
    },
    {
     "do": "wait",
-    "s": 2.6
+    "s": 0.5
+   },
+   {
+    "parallel": [
+     {
+      "do": "score",
+      "id": "labB",
+      "cue": "floodCharge"
+     },
+     {
+      "do": "ventState",
+      "id": "r11_alcove_se",
+      "state": "fallen"
+     },
+     {
+      "do": "sfx",
+      "id": "ventCoverBurst",
+      "at": "anchor:r11_alcove_se",
+      "gain": 6
+     },
+     {
+      "do": "sfx",
+      "id": "creatureSeverShriek",
+      "at": "anchor:r11_alcove_se",
+      "gain": 3.5
+     },
+     {
+      "do": "cameraShake",
+      "amount": 0.22,
+      "s": 0.4
+     },
+     {
+      "do": "spawnGroup",
+      "group": "r11_wave_2"
+     }
+    ]
+   },
+   {
+    "do": "waitGroup",
+    "group": "r11_wave_2"
+   },
+   {
+    "do": "wait",
+    "s": 0.8
    },
    {
     "do": "say",
@@ -294,23 +421,23 @@
     "power": 0
    },
    {
-    "do": "setFlag",
-    "flag": "r11_powered",
-    "value": true
-   },
-   {
-    "do": "setFlag",
-    "flag": "climax_done",
-    "value": true
-   },
-   {
     "do": "npcAnim",
     "npc": "giles",
     "anim": "idle"
    },
    {
+    "do": "npcFollow",
+    "npc": "giles",
+    "target": "player"
+   },
+   {
+    "do": "score",
+    "id": "labB",
+    "cue": "dropHush"
+   },
+   {
     "do": "wait",
-    "s": 2
+    "s": 1.2
    },
    {
     "do": "sfx",
@@ -334,7 +461,53 @@
    },
    {
     "do": "wait",
-    "s": 1.1
+    "s": 1.3
+   },
+   {
+    "do": "sfx",
+    "id": "creatureChargeRage",
+    "at": "anchor:r13d_rusher_breach",
+    "gain": 7
+   },
+   {
+    "do": "wait",
+    "s": 0.8
+   },
+   {
+    "parallel": [
+     {
+      "do": "score",
+      "id": "labB",
+      "cue": "door"
+     },
+     {
+      "do": "sfx",
+      "id": "ambushSting",
+      "gain": 1.8
+     },
+     {
+      "do": "cameraShake",
+      "amount": 0.24,
+      "s": 0.35
+     },
+     {
+      "do": "spawnGroup",
+      "group": "r11_wave_3"
+     }
+    ]
+   },
+   {
+    "do": "waitGroup",
+    "group": "r11_wave_3"
+   },
+   {
+    "do": "score",
+    "id": "labB",
+    "cue": "end"
+   },
+   {
+    "do": "wait",
+    "s": 0.6
    },
    {
     "do": "say",
@@ -343,6 +516,16 @@
    {
     "do": "say",
     "line": "r11_giles_07"
+   },
+   {
+    "do": "setFlag",
+    "flag": "r11_powered",
+    "value": true
+   },
+   {
+    "do": "setFlag",
+    "flag": "climax_done",
+    "value": true
    },
    {
     "do": "completeObjective",

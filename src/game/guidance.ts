@@ -132,9 +132,15 @@ export class Guidance {
 
     const speech = d.speech;
     const speaking = (): { priority: string } | null => speech?.speaking() ?? null;
+    const SQUAD_SPEAKERS = new Set(['engineer', 'medic']);
     const say = (id: string, speaker?: string, overlap = false): void => {
       if (!speech) return;
-      const at = speaker && speaker !== 'player' && d.speakerAt ? (): { x: number; y: number; z: number } => d.speakerAt!(speaker) ?? d.player.feet() : undefined;
+      // Squadmates (Giles, Okafor) play non-positionally so their combat yells and callouts never drop out
+      // when they stand behind Jay or face away during a firefight.
+      const at =
+        speaker && speaker !== 'player' && !SQUAD_SPEAKERS.has(speaker) && d.speakerAt
+          ? (): { x: number; y: number; z: number } => d.speakerAt!(speaker) ?? d.player.feet()
+          : undefined;
       // Barks and hints share one channel of their own, so they never wait on a scene the player cannot hear
       // (dialogue-channels). Jay's cry at a hit waits for nothing at all.
       speech.say(id, { ...(at ? { at } : {}), ...(overlap ? { overlap } : { channel: 'ambient' }) });

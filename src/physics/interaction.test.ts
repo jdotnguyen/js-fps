@@ -255,3 +255,143 @@ test('destroying the pusher after the world was destroyed makes no engine call',
   pusher.destroy();
   assert.equal(destroyed, 0);
 });
+
+/** One 3 x 3 cell room with a ceiling_vent and a wall_vent placed off-origin to test latched physics and fallbacks. */
+function ventLevel() {
+  const cells: Array<[number, number, number]> = [];
+  for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) cells.push([x, 0, z]);
+  const events = new EventBus();
+  const data: LevelData = {
+    id: 'vents_test',
+    seed: 2,
+    playerStart: { room: 'A', pos: [4, 0, 4], yaw: 0 },
+    rooms: [
+      {
+        id: 'A',
+        name: 'A',
+        height: 4,
+        pieces: [{ kit: 'floor', cells }],
+        props: [
+          { kit: 'ceiling_vent', pos: [4, 0, 4], params: { id: 'cv', ceiling: 3.6, size: 0.7 } },
+          { kit: 'wall_vent_panel', pos: [4, 0, 8], rot: 0, params: { id: 'wv', width: 0.85, height: 0.95, depth: 0.35 } },
+        ],
+      },
+    ],
+    doors: [],
+    checkpoints: [],
+  };
+  const level = new Level(data, { materials: mats, registry: new KitRegistry({ glb: {} }), events, scene: new THREE.Scene() });
+  return { level, events };
+}
+
+test('latched ceiling_vent and wall_vent stay flush until released, tumble with metal impacts, never block movement, and are pushable', async () => {
+  const { level, events } = ventLevel();
+  const cvStart = level.propState('cv')!;
+  const wvStart = level.propState('wv')!;
+  assert.equal(cvStart.colliders.length, 0, 'ceiling_vent never enters CollisionWorld');
+  assert.equal(wvStart.colliders.length, 0, 'wall_vent never enters CollisionWorld');
+  assert.ok(cvStart.pos.y > 3.5, `ceiling_vent starts at ceiling (${cvStart.pos.y.toFixed(2)})`);
+  assert.ok(wvStart.pos.z > 7.5, `wall_vent starts at wall (${wvStart.pos.z.toFixed(2)})`);
+
+  const world = await PhysicsWorld.create(createRapierEngine, level.collision);
+  const impacts: Array<{ id: string; material: string; speed: number }> = [];
+  const props = new PhysicsProps(world, level, (i) => impacts.push({ id: i.id, material: i.material, speed: i.speed }));
+  const pusher = new PlayerPusher(world, DEFAULT_MOTOR.radius);
+
+  // Step while still latched: neither moves and neither makes a sound.
+  for (let i = 0; i < 30; i++) {
+    world.step(STEP);
+    props.sync(STEP);
+  }
+  assert.ok(level.propState('cv')!.pos.distanceTo(cvStart.pos) < 1e-4, 'latched ceiling_vent stays flush');
+  assert.ok(level.propState('wv')!.pos.distanceTo(wvStart.pos) < 1e-4, 'latched wall_vent stays flush');
+  assert.equal(impacts.length, 0, 'no impact sounds while latched');
+
+  // Blast both loose!
+  events.emit('ventGrate:set' as never, { id: 'cv', state: 'fallen' } as never);
+  events.emit('ventGrate:set' as never, { id: 'wv', state: 'fallen' } as never);
+  for (let i = 0; i < 180; i++) {
+    world.step(STEP);
+    props.sync(STEP);
+  }
+  const cvLanded = level.propState('cv')!;
+  const wvLanded = level.propState('wv')!;
+  assert.ok(cvLanded.pos.y < 0.25, `ceiling_vent fell to the deck (y=${cvLanded.pos.y.toFixed(2)})`);
+  assert.ok(wvLanded.pos.y < 0.25, `wall_vent landed on the deck (y=${wvLanded.pos.y.toFixed(2)})`);
+  assert.ok(wvLanded.pos.z < wvStart.pos.z - 0.5, `wall_vent blasted outward into room (z=${wvLanded.pos.z.toFixed(2)})`);
+  assert.ok(impacts.some((i) => i.id === 'cv' && i.material === 'metal' && i.speed > 0.5), 'ceiling_vent emitted metal ImpactAudio');
+  assert.ok(impacts.some((i) => i.id === 'wv' && i.material === 'metal' && i.speed > 0.5), 'wall_vent emitted metal ImpactAudio');
+
+  // Walk the player straight across the fallen ceiling grate's centre: it gets pushed aside without impeding the motor.
+  const cvPose = level.propPose('cv')!;
+  const beforePush = cvPose.pos.clone();
+  const center = new THREE.Vector3(0.35, 0, 0).applyQuaternion(cvPose.rotation).add(cvPose.pos);
+  const s: MotorState = { x: center.x - 1.5, y: 0, z: center.z, vy: 0, grounded: true };
+  for (let i = 0; i < 90; i++) {
+    moveBody(s, WALK * STEP, 0, STEP, DEFAULT_MOTOR, level.collision);
+    pusher.update(s);
+    world.step(STEP);
+    props.sync(STEP);
+  }
+  const movedDist = level.propState('cv')!.pos.distanceTo(beforePush);
+  assert.ok(movedDist > 0.1, `PlayerPusher nudged the fallen grate (${movedDist.toFixed(3)} m)`);
+  assert.ok(s.x > center.x + 1.0, 'player walked cleanly across without being blocked');
+
+  pusher.destroy();
+  world.destroy();
+});
+
+test('latched vents use ballistic fallback when physics is off, staying at their room position', () => {
+  const { level, events } = ventLevel();
+  const sounds: string[] = [];
+  events.on('world:sfx', (ev) => sounds.push(ev.sound));
+  const cvStart = level.propState('cv')!;
+  const wvStart = level.propState('wv')!;
+
+  events.emit('ventGrate:set' as never, { id: 'cv', state: 'fallen' } as never);
+  events.emit('ventGrate:set' as never, { id: 'wv', state: 'fallen' } as never);
+  let t = 0;
+  for (let i = 0; i < 180; i++) {
+    t += STEP;
+    level.update(t, STEP, new THREE.Vector3(4, 1.6, 4), false);
+  }
+  const cvEnd = level.propState('cv')!;
+  const wvEnd = level.propState('wv')!;
+  assert.ok(Math.abs(cvEnd.pos.y - 0.012) < 0.01, `fallback ceiling_vent on floor (${cvEnd.pos.y.toFixed(3)})`);
+  assert.ok(Math.abs(cvEnd.pos.x - cvStart.pos.x) < 0.2, `fallback ceiling_vent stayed under its duct (${cvEnd.pos.x.toFixed(2)} vs ${cvStart.pos.x.toFixed(2)})`);
+  assert.ok(Math.abs(wvEnd.pos.y - 0.014) < 0.01, `fallback wall_vent on floor (${wvEnd.pos.y.toFixed(3)})`);
+  assert.ok(wvEnd.pos.z < wvStart.pos.z - 0.5, `fallback wall_vent flew into room (${wvEnd.pos.z.toFixed(2)})`);
+  assert.equal(sounds.filter((s) => s === 'grateClatter').length, 2, 'each vent played grateClatter once');
+});
+
+test('instant fallen restore snaps latched vents silently to the floor, and level:reset re-latches them', async () => {
+  const { level, events } = ventLevel();
+  const world = await PhysicsWorld.create(createRapierEngine, level.collision);
+  const impacts: string[] = [];
+  const sfx: string[] = [];
+  events.on('world:sfx', (ev) => sfx.push(ev.sound));
+  const props = new PhysicsProps(world, level, (i) => impacts.push(i.id));
+
+  events.emit('ventGrate:set' as never, { id: 'cv', state: 'fallen', instant: true } as never);
+  events.emit('ventGrate:set' as never, { id: 'wv', state: 'fallen', instant: true } as never);
+  for (let i = 0; i < 60; i++) {
+    world.step(STEP);
+    props.sync(STEP);
+  }
+  assert.ok(level.propState('cv')!.pos.y < 0.1, 'cv snapped to floor');
+  assert.ok(level.propState('wv')!.pos.y < 0.1, 'wv snapped to floor');
+  assert.deepEqual(impacts, [], 'zero physics impact sounds on instant restore');
+  assert.deepEqual(sfx, [], 'zero fallback sfx on instant restore');
+
+  // Level reset + physics world reset puts both back flush and kinematic.
+  const reset = world.reset();
+  events.emit('level:reset', {});
+  await reset;
+  for (let i = 0; i < 30; i++) {
+    world.step(STEP);
+    props.sync(STEP);
+  }
+  assert.ok(level.propState('cv')!.pos.y > 3.5, 'cv re-latched at ceiling');
+  assert.ok(level.propState('wv')!.pos.z > 7.5, 'wv re-latched at wall');
+  world.destroy();
+});

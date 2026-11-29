@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HumanoidContext, HumanoidSpec, BodyHit } from '../actors/humanoid.ts';
+import type { Humanoid, HumanoidContext, HumanoidSpec, BodyHit } from '../actors/humanoid.ts';
 import type { HitResult } from '../actors/damage.ts';
 import { OUTFITS, type Outfit } from '../actors/bodyGeometry.ts';
 import { floorBelow, type ColliderQuery } from '../actors/motor.ts';
@@ -375,12 +375,29 @@ export class EnemyDirector implements EnemyHost {
     }
   }
 
-  /** Nearest enemy body hit along a ray (normalised `dir`), within `maxDist`. */
+  /** Extra scripted creature bodies that take cosmetic blood/flinch hits without damage (e.g. R10 door-pry ambush). */
+  private cosmeticTargets: (() => ReadonlyArray<{ body: Humanoid; lockArms?: boolean; pastDoorM?: number }>) | null = null;
+
+  /** Register scripted bodies that react to player gunshots with blood and flinch (zero damage). */
+  setCosmeticTargets(fn: (() => ReadonlyArray<{ body: Humanoid; lockArms?: boolean; pastDoorM?: number }>) | null): void {
+    this.cosmeticTargets = fn;
+  }
+
+  /** Nearest enemy (or scripted cosmetic creature) body hit along a ray (normalised `dir`), within `maxDist`. */
   raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist = Infinity): BodyHit | null {
     let best: BodyHit | null = null;
     for (const e of this.list) {
       const hit = e.body.raycast(origin, dir, best ? best.distance : maxDist);
       if (hit && (!best || hit.distance < best.distance)) best = hit;
+    }
+    if (this.cosmeticTargets) {
+      for (const t of this.cosmeticTargets()) {
+        if (!t.body.group.visible || !t.body.alive) continue;
+        // Allow shots through a partially pried doorway whose player-blocker collider stays active below 0.6 openness.
+        const limit = best ? best.distance : maxDist + (t.pastDoorM ?? 0);
+        const hit = t.body.raycast(origin, dir, limit);
+        if (hit && (!best || hit.distance < best.distance)) best = hit;
+      }
     }
     return best;
   }
@@ -392,6 +409,11 @@ export class EnemyDirector implements EnemyHost {
 
   /** Apply weapon damage (player or squad) to the hit body: gore, severing, stagger, waking, alerting. */
   applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string): HitResult | null {
+    const cosmetic = this.cosmeticTargets?.().find((t) => t.body === hit.humanoid);
+    if (cosmetic) {
+      cosmetic.body.applyCosmeticHit(hit, amount, dir, { ...(cosmetic.lockArms !== undefined ? { lockArms: cosmetic.lockArms } : {}) });
+      return null;
+    }
     const e = this.enemyOf(hit);
     if (!e || !e.alive) {
       // Shooting a corpse still makes it bleed.

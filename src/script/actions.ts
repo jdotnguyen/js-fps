@@ -170,17 +170,70 @@ function walkGoal(to: TargetRef, distance: number | undefined, ctx: ActionContex
   return { x: me.x + (dx / len) * distance, y: at.y, z: me.z + (dz / len) * distance };
 }
 
+/** Longest a scene step waits for a streamed body or a held door before going on (body-model-streaming D7). */
+export const STREAM_WAIT_S = 10;
+
+/**
+ * Hold a step until `ready()` (a streamed body arrived, a held door let go), at most STREAM_WAIT_S; then `go` runs it and
+ * the step carries on as `go`'s result. On the timeout `late` runs first (warn, build a procedural body).
+ */
+function afterWait(ready: () => boolean, go: () => Running | void, late: () => void): Running {
+  let left = STREAM_WAIT_S;
+  let inner: Running | null = null;
+  let started = false;
+  const start = (): void => {
+    started = true;
+    inner = go() ?? null;
+  };
+  return {
+    update(dt) {
+      if (!started) {
+        left -= dt;
+        if (ready()) start();
+        else if (left <= 0) {
+          late();
+          start();
+        } else return false;
+      }
+      return inner ? inner.update(dt) : true;
+    },
+    cancel() {
+      inner?.cancel?.();
+    },
+    skip() {
+      if (!started) start();
+      inner?.skip?.();
+    },
+  };
+}
+
 /** Actions delegated to the NPC system (ADR-0006/0011). */
 function npcAct(name: string, shape: Shape): ActionDef {
   // `instant`: apply the end state now (teleport, final pose), as a skipped scene does; used by
   // restore sequences that rebuild the cast after a load (ADR-0023).
   return act({ ...shape, wait, instant: optional(bool) }, (s, ctx) => {
-    if (!ctx.host.npc) {
+    const host = ctx.host;
+    if (!host.npc) {
       ctx.missing(`NPC actions (${name})`);
       return;
     }
-    const r = ctx.host.npc(name, s as Record<string, unknown>);
-    if ((s as { wait?: boolean }).wait && r) return pending(r);
+    const run = (): Running | void => {
+      const r = host.npc!(name, s as Record<string, unknown>);
+      if ((s as { wait?: boolean }).wait && r) return pending(r);
+    };
+    // A step that shows a body still streaming in waits for it (D7). An instant step lands on it when it comes.
+    const npc = (s as { npc?: unknown }).npc;
+    if (typeof npc === 'string' && (s as { instant?: boolean }).instant !== true && host.npcWaiting?.(npc)) {
+      return afterWait(
+        () => !host.npcWaiting!(npc),
+        run,
+        () => {
+          host.warn(`${ctx.seqId}: ${name}: ${npc}'s body model is still loading after ${STREAM_WAIT_S} s; going on without it`);
+          host.npcForce?.(npc);
+        },
+      );
+    }
+    return run();
   });
 }
 
@@ -480,6 +533,16 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (s.wait) return timed(s.s);
   }),
 
+  /** Scripted hit on Jay (action-flow-and-r11-climax D2): real damage feedback, clamped to `minHp` so scripted ambushes never kill unfairly. */
+  playerDamage: act({ amount: numRange(0, 1000), minHp: optional(numRange(0, 100)), source: optional(target) }, (s, ctx) => {
+    if (!ctx.host.damagePlayer) return ctx.missing('playerDamage');
+    const source = s.source !== undefined ? resolve('playerDamage', s.source, ctx) : null;
+    ctx.host.damagePlayer(s.amount, {
+      ...(s.minHp !== undefined ? { minHp: s.minHp } : {}),
+      ...(source ? { source } : {}),
+    });
+  }),
+
   /** A room intercom (overhaul-priya-r08-death D25): `on` goes live with a click and static, `off` clicks it dead. */
   intercom: act({ id: str, state: oneOf(['on', 'off'] as const) }, (s, ctx) => {
     if (!ctx.host.intercom) return ctx.missing('intercom');
@@ -717,12 +780,24 @@ export const ACTIONS: Record<string, ActionDef> = {
 
   // ---- world
   doorState: act({ id: str, state: oneOf(DOOR_STATES), ifAllIn: optional(str) }, (s, ctx) => {
-    if (!ctx.host.setDoor) return ctx.missing('doorState');
-    if (s.ifAllIn !== undefined && ctx.host.inRoom) {
+    const host = ctx.host;
+    if (!host.setDoor) return ctx.missing('doorState');
+    if (s.ifAllIn !== undefined && host.inRoom) {
       const r = s.ifAllIn;
-      if (!ctx.host.inRoom('player', r) || !ctx.host.inRoom('giles', r) || !ctx.host.inRoom('okafor', r)) return;
+      if (!host.inRoom('player', r) || !host.inRoom('giles', r) || !host.inRoom('okafor', r)) return;
     }
-    if (!ctx.host.setDoor(s.id, s.state)) ctx.host.warn(`${ctx.seqId}: doorState: no door "${s.id}"`);
+    const set = (): void => {
+      if (!host.setDoor!(s.id, s.state)) host.warn(`${ctx.seqId}: doorState: no door "${s.id}"`);
+    };
+    // Opening a door that holds for the rooms behind it waits for the hold to lift (body-model-streaming D7).
+    if (s.state === 'open' && host.doorHolding?.(s.id)) {
+      return afterWait(
+        () => !host.doorHolding!(s.id),
+        set,
+        () => host.warn(`${ctx.seqId}: doorState: door "${s.id}" still holding after ${STREAM_WAIT_S} s; opening it`),
+      );
+    }
+    set();
   }),
 
   /**
@@ -957,6 +1032,7 @@ const SKIPS: Record<string, SkipFn> = {
     for (let i = 0; i < Math.min(st.count, 10); i++) ctx.skipSteps(st.steps);
   },
   cameraShake: NOOP,
+  playerDamage: NOOP,
   // A projection only lasts while its sequence plays; a skipped one has none to keep.
   voiceProject: NOOP,
   waitPlayerIn: NOOP,
@@ -999,6 +1075,12 @@ const SKIPS: Record<string, SkipFn> = {
     if (at) ctx.host.placePlayer?.({ x: at.x, y: undefined, z: at.z }, undefined, undefined);
   },
   fade: (s, ctx) => ctx.host.fade?.(s['to'] as number, 0),
+  // Skipped, a door opens at once, held or not (the skip's end state).
+  doorState: (s, ctx) => {
+    const r = s['ifAllIn'];
+    if (typeof r === 'string' && ctx.host.inRoom && (!ctx.host.inRoom('player', r) || !ctx.host.inRoom('giles', r) || !ctx.host.inRoom('okafor', r))) return;
+    ctx.host.setDoor?.(s['id'] as string, s['state'] as string);
+  },
   // The card has been and gone.
   titleCard: NOOP,
   // A skip removes any credit card on screen, and no later one shows.

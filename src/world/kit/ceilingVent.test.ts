@@ -69,3 +69,70 @@ test('instant snaps to the state (restores and skips), and a level reset closes 
   assert.equal(grate.rotation.z, 0);
   assert.ok(Math.abs(grate.position.y - 3.988) < 1e-6);
 });
+
+function wallVent(params: Record<string, unknown> = {}) {
+  const out = reg.create('wall_vent_panel', { id: 'wv', width: 0.85, height: 0.95, depth: 0.35, ...params }, new Rng(1), mats);
+  const sounds: PropSoundEvent[] = [];
+  out.onSound?.((e) => sounds.push(e));
+  const panel = out.object.getObjectByName('vent-grate')!;
+  const send = (event: string, payload: unknown): void => {
+    for (const l of out.listeners ?? []) if (l.event === event) l.fn(payload);
+  };
+  const run = (seconds: number): void => {
+    for (let t = 0; t < seconds; t += 1 / 60) out.tick?.(t, 1 / 60);
+  };
+  return { out, panel, sounds, send, run };
+}
+
+test('wall_vent: recessed frame with zero colliders, blasts outward on fallen, snaps silently on instant, resets cleanly', () => {
+  const { out, panel, sounds, send, run } = wallVent();
+  assert.equal(out.colliders.length, 0, 'no CollisionWorld colliders');
+  assert.equal(out.latchedProps?.length, 1, 'exposes one latched physics panel');
+  assert.ok(panel.userData.dynamic, 'panel stays unmerged');
+  const startZ = panel.position.z;
+  const startY = panel.position.y;
+  assert.ok(startZ < -0.3, `panel seated in recessed front flange (z=${startZ.toFixed(3)})`);
+
+  send('ventGrate:set', { id: 'wv', state: 'fallen' });
+  run(2.5);
+  assert.ok(panel.position.z < startZ - 0.5, `panel launched into room (z=${panel.position.z.toFixed(2)})`);
+  assert.ok(Math.abs(panel.position.y - 0.014) < 1e-3, `panel settled flat on floor (y=${panel.position.y.toFixed(3)})`);
+  assert.deepEqual(sounds.map((s) => s.sound), ['grateClatter']);
+
+  sounds.length = 0;
+  send('level:reset', undefined);
+  assert.ok(Math.abs(panel.position.z - startZ) < 1e-6);
+  assert.ok(Math.abs(panel.position.y - startY) < 1e-6);
+
+  send('ventGrate:set', { id: 'wv', state: 'fallen', instant: true });
+  assert.ok(Math.abs(panel.position.y - 0.014) < 1e-3);
+  assert.equal(sounds.length, 0, 'instant restore makes no sound');
+});
+
+test('ceiling_vent and wall_vent_panel yield ballistic fallback when physics release succeeds', () => {
+  for (const kit of ['ceiling_vent', 'wall_vent_panel'] as const) {
+    const out = reg.create(kit, { id: 'p', ceiling: 4 }, new Rng(1), mats);
+    const sounds: PropSoundEvent[] = [];
+    out.onSound?.((e) => sounds.push(e));
+    let released = 0;
+    const lp = out.latchedProps![0]!;
+    lp.bind({
+      basePos: lp.object.position.clone(),
+      baseQuat: lp.object.quaternion.clone(),
+      baseYaw: 0,
+      floorY: 0,
+      release: () => {
+        released++;
+        return true;
+      },
+      placeAtObject: () => undefined,
+      latchAtObject: () => undefined,
+    });
+    const startPos = lp.object.position.clone();
+    for (const l of out.listeners ?? []) if (l.event === 'ventGrate:set') l.fn({ id: 'p', state: 'fallen' });
+    for (let t = 0; t < 2; t += 1 / 60) out.tick?.(t, 1 / 60);
+    assert.equal(released, 1, `${kit} called physics release`);
+    assert.ok(lp.object.position.distanceTo(startPos) < 1e-6, `${kit} did not run ballistic fallback while physics owned it`);
+    assert.equal(sounds.length, 0, `${kit} did not emit fallback grateClatter while physics owned it`);
+  }
+});

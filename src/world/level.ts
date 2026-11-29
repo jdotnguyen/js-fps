@@ -53,7 +53,8 @@ import { addMurkTo } from '../render/water/murk.ts';
 import { FloatingJunk } from '../render/water/junk.ts';
 import { applySteadyLights, CAPTURE_LAYER, steadyPatternValue, type CaptureHost } from '../render/roomCaptures.ts';
 import { BOUNCE_SHARE, lerpSh, normaliseProbe } from '../render/roomLightProbe.ts';
-import { SET_PIECES, type SetPieceInstance, type SetPieceLevel } from './setpieces/index.ts';
+import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel } from './setpieces/index.ts';
+import type { LatchedPhysicsOps } from '../physics/interaction.ts';
 
 const EYE_HEIGHT = PLAYER_TUNING.eyeHeight;
 /** Seconds an auto door stays open after reaching fully open while nobody is nearby. */
@@ -447,7 +448,9 @@ export class Level implements World, CaptureHost {
   /** Fixtures (glow, shaft, pooled light) that belong to a movable prop and move with it, keyed by prop id. */
   private readonly propLights = new Map<string, Array<{ objects: Array<{ object: THREE.Object3D; base: THREE.Vector3 }>; slotPos: THREE.Vector3; slotBase: THREE.Vector3 }>>();
   /** Props marked `dynamic` in the level data (a subset of `movableProps`), with their mass. */
-  private readonly dynamicProps = new Map<string, { mass: number; loose: boolean; kinematic: boolean; sound: PropSound | null; room: string }>();
+  private readonly dynamicProps = new Map<string, { mass: number; loose: boolean; kinematic: boolean; latched?: boolean; released?: boolean; sound: PropSound | null; room: string }>();
+  /** Callbacks registered by `PhysicsProps` so latched kit props (vents, panels) release into Rapier when physics is on. */
+  private latchedOps: LatchedPhysicsOps | null = null;
   /** Where a skipped or restored kill leaves props, by `after.group` (livelier-cart-slam D11). */
   private readonly afterPoses = new Map<string, Array<{ id: string; pos: THREE.Vector3; rotation: THREE.Quaternion }>>();
   private readonly npcList: LevelNpc[] = [];
@@ -638,6 +641,7 @@ export class Level implements World, CaptureHost {
     this.offs.push(
       this.deps.events.on('level:reset', () => {
         for (const piece of this.setPieces) piece.reset?.();
+        for (const d of this.dynamicProps.values()) if (d.latched) d.released = false;
         for (const [id, mp] of this.movableProps) {
           this.setPropTransform(id, mp.initialPos, mp.initialYaw);
           this.setPropVisible(id, mp.initialVisible);
@@ -1352,6 +1356,11 @@ export class Level implements World, CaptureHost {
     }
   }
 
+  /** Hand loaded body models to any set piece that mounts imported creature geometry. */
+  setBodyModels(models: SetPieceBodyModels): void {
+    for (const piece of this.setPieces) piece.setBodyModels?.(models);
+  }
+
   /** Place a piece: dynamic parts join the room group, static meshes wait for merging. */
   private integrate(room: RoomRuntime, out: PieceOutput, matrix: THREE.Matrix4, ry: number, slots: RawSlot[]): void {
     const obj = out.object;
@@ -1398,6 +1407,55 @@ export class Level implements World, CaptureHost {
       if (!this.dynamicProps.has(movableObj.id)) {
         this.offs.push(this.casters.add(new RigidCaster(movableObj.object)));
       }
+    }
+    for (const lp of out.latchedProps ?? []) {
+      lp.object.rotation.order = 'YXZ';
+      lp.object.updateMatrixWorld(true);
+      const basePos = lp.object.position.clone();
+      const baseQuat = lp.object.quaternion.clone();
+      const floorY = new THREE.Vector3(0, 0, 0).applyMatrix4(matrix).y;
+      this.movableProps.set(lp.id, {
+        object: lp.object,
+        yaw: ry,
+        initialPos: basePos.clone(),
+        initialYaw: ry,
+        initialVisible: lp.object.visible,
+        localColliders: lp.localColliders.map((c) => ({ min: [...c.min], max: [...c.max] })),
+        colliders: [],
+      });
+      const dyn = { mass: lp.mass, loose: true, kinematic: true, latched: true, released: false, sound: lp.sound, room: room.data.id };
+      this.dynamicProps.set(lp.id, dyn);
+      this.offs.push(this.casters.add(new RigidCaster(lp.object)));
+      lp.bind({
+        basePos,
+        baseQuat,
+        baseYaw: ry,
+        floorY,
+        release: (localImpulse, localSpin) => {
+          if (!this.latchedOps) return false;
+          const imp = new THREE.Vector3(...localImpulse).applyQuaternion(baseQuat);
+          const spin = new THREE.Vector3(...localSpin).applyQuaternion(baseQuat);
+          const ok = this.latchedOps.release(lp.id, { x: imp.x, y: imp.y, z: imp.z }, { x: spin.x, y: spin.y, z: spin.z });
+          if (ok) dyn.released = true;
+          return ok;
+        },
+        placeAtObject: () => {
+          dyn.released = true;
+          lp.object.updateMatrixWorld(true);
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          lp.object.matrixWorld.decompose(pos, quat, new THREE.Vector3());
+          this.latchedOps?.place(lp.id, { x: pos.x, y: pos.y, z: pos.z }, { x: quat.x, y: quat.y, z: quat.z, w: quat.w });
+        },
+        latchAtObject: () => {
+          dyn.released = false;
+          lp.object.updateMatrixWorld(true);
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          lp.object.matrixWorld.decompose(pos, quat, new THREE.Vector3());
+          this.latchedOps?.latch(lp.id, { x: pos.x, y: pos.y, z: pos.z }, { x: quat.x, y: quat.y, z: quat.z, w: quat.w });
+        },
+      });
     }
     for (const s of out.lightSlots) {
       const pos = new THREE.Vector3(...s.pos).applyMatrix4(matrix);
@@ -1487,16 +1545,33 @@ export class Level implements World, CaptureHost {
     }
   }
 
+  /** Register `PhysicsProps` callbacks so latched kit props (vents, service panels) release into Rapier when active. */
+  bindLatched(ops: LatchedPhysicsOps): void {
+    this.latchedOps = ops;
+  }
+
   /**
    * Props the level data marks `dynamic` (adopt-physics-engine D11): their group, mass, collision boxes in the prop's
    * own frame, and the live `CollisionWorld` colliders that follow it (none for a loose prop). Empty for a level with
    * none.
    */
-  physicsProps(): Array<{ id: string; mass: number; loose: boolean; kinematic: boolean; sound: PropSound | null; object: THREE.Object3D; localColliders: readonly BoxSpec[]; colliders: readonly Collider[] }> {
+  physicsProps(): Array<{ id: string; mass: number; loose: boolean; kinematic: boolean; latched?: boolean; sound: PropSound | null; object: THREE.Object3D; localColliders: readonly BoxSpec[]; colliders: readonly Collider[] }> {
     const out = [];
     for (const [id, d] of this.dynamicProps) {
       const mp = this.movableProps.get(id);
-      if (mp) out.push({ id, mass: d.mass, loose: d.loose, kinematic: d.kinematic, sound: d.sound, object: mp.object, localColliders: mp.localColliders, colliders: mp.colliders });
+      if (mp) {
+        out.push({
+          id,
+          mass: d.mass,
+          loose: d.loose,
+          kinematic: d.latched ? !d.released : d.kinematic,
+          ...(d.latched ? { latched: true } : {}),
+          sound: d.sound,
+          object: mp.object,
+          localColliders: mp.localColliders,
+          colliders: mp.colliders,
+        });
+      }
     }
     return out;
   }
@@ -2684,6 +2759,7 @@ export class Level implements World, CaptureHost {
     this.updateDoors(dt, eye);
     this.updateTriggers(eye);
     this.water.update(dt);
+    for (const piece of this.setPieces) piece.update?.(dt);
 
     // Frustum-clipped multi-hop portal culling.
     const cur = this.current;

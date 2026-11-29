@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import type { CasingEjection } from '../audio/casings.ts';
 import type { VoiceOptions } from '../audio/engine.ts';
 import type { SoundName } from '../audio/sounds.ts';
@@ -36,12 +35,10 @@ export function wireSquadShots(d: SquadShotDeps): () => void {
   return d.events.on('squad:fired', (shot: SquadEvents['squad:fired']) => {
     if (d.active && !d.active()) return;
     const { muzzle, ejectPort, right } = shot;
-    // Scripted CCTV bursts (the R16 surveillance finale) play in the head at full level instead of fading out with distance
-    // from the player's seat; in-room scripted shots (`positional: true`, e.g. R10) stay spatialized at each mate's muzzle.
-    const inHead = shot.enemy === 'scripted' && !shot.positional;
+    // Play squad pistol shots non-positionally so Giles and Okafor's covering fire stays punchy and clearly audible
+    // regardless of which way they face or how far back in the room they stand.
     d.audio.play('squadPistolShot', {
       bus: 'sfx',
-      ...(inHead ? {} : { position: new THREE.Vector3(muzzle.x, muzzle.y, muzzle.z) }),
       // A scripted volley can be quieter than a normal shot (the R16 finale fires under the long roar).
       gain: SQUAD_SHOT.gain * (shot.gain ?? 1),
       reverb: SQUAD_SHOT.reverb,
