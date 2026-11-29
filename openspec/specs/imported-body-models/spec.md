@@ -155,3 +155,11 @@ An imported rigged enemy model whose bones carry exporter prefixes such as `Bone
 - **THEN** every required joint (`pelvis`, `spine`, `chest`, `neck`, `head`, and left/right upper arms, forearms, hands, thighs, shins, and feet) is mapped and stands facing `-Z`
 - **AND** every limb has mesh pieces and stays within the crowd triangle budget (< 30,000 triangles)
 - **AND** existing imported body models map to the exact same joints and pivots as before
+
+### Requirement: Heins' textures match the cast's resolution
+No texture in Heins' body model SHALL be larger than 1024 px on either side, the size the other cast bodies' maps are mostly made at. Her mesh SHALL keep every triangle of its source.
+
+#### Scenario: Rebuilding Heins from her source download
+- **WHEN** Heins' body is built from the source model, whose textures are up to 4096 px
+- **THEN** every colour and normal map in the built model is at most 1024 px on each side
+- **AND** the built model has the source's triangles, plus the caps closing the cuts

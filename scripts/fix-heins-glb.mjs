@@ -7,15 +7,16 @@
 // naming its main bone in the artist's own Unreal-style rig: spine_01, neck_02, upperarm_twist_01_l, ...).
 // What it does:
 //   - bakes the root transform into Y-up metres with feet at y = 0, facing +Z, and drops the empty placeholder mesh; meshes are
-//     grouped by material (Cyber_Arm, Cyber_Hand and Shoes were split over several) and every source triangle and texel is kept (D9);
+//     grouped by material (Cyber_Arm, Cyber_Hand and Shoes were split over several) and every source triangle and its UVs are kept (D9);
 //   - carries the OBJ's bone labels onto the GLB's triangles by position (scripts/lib/obj-labels.mjs, D4);
 //   - builds a Mixamo-named skeleton from the J table below, measured off the mesh and checked against the label boundaries (D8);
 //   - cuts the jacket's sleeves from its sides below the armpits and caps both sides (scan-body.mjs splitArms, D2);
 //   - skins each vertex by distance to the bones' capsules, but only from the bones its labels name and their parents and children
 //     (D4); then the neck rule (scan-body.mjs applyNeckRule) and a collar rule (D5), a jaw split along the lip opening (D6), the cyber
 //     arm and hand moved as rigid pieces (D7), and finger chains and forearm twist bones (hand-rig.mjs);
-//   - keeps the colour and normal maps at source resolution (the hair's re-coloured purple, D9): body materials sample only those
-//     two; metallic, roughness, emissive and the eyes' and teeth's normal maps are dropped.
+//   - keeps the colour and normal maps (the hair's re-coloured purple), scaled to at most TEXTURE_MAX px a side like the rest of
+//     the cast (spec imported-body-models; replaces D9's source-resolution textures): body materials sample only those two;
+//     metallic, roughness, emissive and the eyes' and teeth's normal maps are dropped.
 // Uses ImageMagick (`magick`/`convert`) where it finds it, else Windows' System.Drawing.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -858,7 +859,9 @@ const meshNodeIdx = groups.map((g, gi) => { nodes.push({ name: `Heins_${OUT_NAME
 const ibm = new Float32Array(NB * 16);
 names.forEach((n, i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[n][0], -J[n][1], -J[n][2], 1], i * 16));
 
-// ------------------------------------------------------------------ textures (source resolution, D9)
+// ------------------------------------------------------------------ textures
+// Longest side of a written texture (px); a smaller source keeps its own size. The mesh keeps full detail (D9).
+const TEXTURE_MAX = 1024;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'heins-'));
 const srcImg = (texIdx) => j.textures[texIdx].source;
 const matSrc = (name) => j.materials.find((m) => m.name === name);
@@ -887,6 +890,9 @@ const texBytes = new Map();
 let texTotal = 0;
 const texSize = new Map();
 if (convertBin) {
+  // A PNG's colour and alpha are resized apart: resized together, the see-through texels turn black, and mipmaps blend that
+  // into the hair strands.
+  const fit = `${TEXTURE_MAX}x${TEXTURE_MAX}>`;
   for (const t of texJobs) {
     const im = j.images[t.img];
     const bv = j.bufferViews[im.bufferView];
@@ -899,11 +905,11 @@ if (convertBin) {
       execFileSync(convertBin, [inp, '-alpha', 'extract', f('alpha')]);
       execFileSync(convertBin, [inp, '-alpha', 'off', '-colorspace', 'Gray', '-auto-level', f('gray')]);
       execFileSync(convertBin, [...HAIR_GRADIENT.map((c) => `xc:${c}`), '+append', '-filter', 'Cubic', '-resize', '256x1!', f('grad')]);
-      execFileSync(convertBin, [f('gray'), f('grad'), '-clut', f('alpha'), '-compose', 'CopyOpacity', '-composite', '-strip', '-define', 'png:compression-level=9', `PNG32:${out}`]);
+      execFileSync(convertBin, [f('gray'), f('grad'), '-clut', '-alpha', 'off', '-resize', fit, '(', f('alpha'), '-resize', fit, ')', '-compose', 'CopyOpacity', '-composite', '-strip', '-define', 'png:compression-level=9', `PNG32:${out}`]);
     } else {
       const args = t.png
-        ? [inp, '-strip', '-define', 'png:compression-level=9', `PNG32:${out}`]
-        : [inp, '-background', 'white', '-alpha', 'remove', '-quality', String(t.q), '-sampling-factor', '4:2:0', '-strip', out];
+        ? ['(', inp, '-alpha', 'off', '-resize', fit, ')', '(', inp, '-alpha', 'extract', '-resize', fit, ')', '-compose', 'CopyOpacity', '-composite', '-strip', '-define', 'png:compression-level=9', `PNG32:${out}`]
+        : [inp, '-background', 'white', '-alpha', 'remove', '-resize', fit, '-quality', String(t.q), '-sampling-factor', '4:2:0', '-strip', out];
       execFileSync(convertBin, args);
     }
     const b = fs.readFileSync(out);
@@ -932,12 +938,33 @@ $grad = ('${gradHex}' | ConvertFrom-Json) | ForEach-Object { [System.Drawing.Col
 $jobs = Get-Content -Raw '${manifest.replace(/'/g, "''")}' | ConvertFrom-Json
 foreach ($job in $jobs) {
   $src = [System.Drawing.Bitmap]::new($job.inp)
-  $w = $src.Width; $h = $src.Height
+  $scale = [Math]::Min(1.0, ${TEXTURE_MAX} / [Math]::Max($src.Width, $src.Height))
+  $w = [int][Math]::Round($src.Width * $scale); $h = [int][Math]::Round($src.Height * $scale)
   $fmt = if ($job.png) { [System.Drawing.Imaging.PixelFormat]::Format32bppArgb } else { [System.Drawing.Imaging.PixelFormat]::Format24bppRgb }
   $dst = [System.Drawing.Bitmap]::new($w, $h, $fmt)
   $g = [System.Drawing.Graphics]::FromImage($dst)
   if (-not $job.png) { $g.Clear([System.Drawing.Color]::White) }
-  $g.DrawImage($src, 0, 0, $w, $h)
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $wrap = [System.Drawing.Imaging.ImageAttributes]::new()
+  $wrap.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+  $rect = [System.Drawing.Rectangle]::new(0, 0, $w, $h)
+  $g.DrawImage($src, $rect, 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $wrap)
+  if ($job.png) {
+    # GDI+ blends premultiplied, which blackens see-through texels: take the colour from a second draw with alpha forced opaque.
+    $opaque = [System.Drawing.Imaging.ColorMatrix]::new(); $opaque.Matrix33 = 0; $opaque.Matrix43 = 1
+    $wrap.SetColorMatrix($opaque)
+    $rgb = [System.Drawing.Bitmap]::new($w, $h, $fmt)
+    $g2 = [System.Drawing.Graphics]::FromImage($rgb)
+    $g2.InterpolationMode = $g.InterpolationMode; $g2.PixelOffsetMode = $g.PixelOffsetMode
+    $g2.DrawImage($src, $rect, 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $wrap)
+    $g2.Dispose()
+    for ($y = 0; $y -lt $h; $y++) { for ($x = 0; $x -lt $w; $x++) {
+      $c = $rgb.GetPixel($x, $y)
+      $dst.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($dst.GetPixel($x, $y).A, $c.R, $c.G, $c.B)) } }
+    $rgb.Dispose()
+  }
+  $wrap.Dispose()
   $g.Dispose(); $src.Dispose()
   if ($job.recolor -and $grad.Count -ge 2) {
     $minL = 255.0; $maxL = 0.0
