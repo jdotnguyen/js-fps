@@ -25,7 +25,8 @@
     "footsteps:generate": "node --experimental-strip-types scripts/footsteps-generate.ts",
     "gore:generate": "node --experimental-strip-types scripts/gore-generate.ts",
     "casings:generate": "node --experimental-strip-types scripts/casings-generate.ts",
-    "impacts:generate": "node --experimental-strip-types scripts/impacts-generate.ts"
+    "impacts:generate": "node --experimental-strip-types scripts/impacts-generate.ts",
+    "pickups:generate": "node --experimental-strip-types scripts/pickups-generate.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

@@ -1,4 +1,4 @@
-/** The player's own sounds: the flashlight, hits landing, the low-health heartbeat and breathing. Part of the sound registry (./index.ts). */
+/** The player's own sounds: the flashlight, supply pickups, hits landing, the low-health heartbeat and breathing. Part of the sound registry (./index.ts). */
 
 import type { Rng } from '../../core/rng.ts';
 import { Biquad, fadeEdges, makeBuf, normalize, TAU, white, type Buf } from '../dsp.ts';
@@ -33,4 +33,8 @@ export const samples = {
   lowHeartbeat: 'assets/audio/gore/low-heartbeat.mp3',
   // Jay's heavy breathing at low health (Gemini TTS, scripts/vo-reactions.ts --only react_jay_breath).
   jayBreath: ['assets/vo/react_jay_breath_01.mp3', 'assets/vo/react_jay_breath_02.mp3', 'assets/vo/react_jay_breath_03.mp3'],
+  // Collecting a supply (ElevenLabs, scripts/pickups-generate.ts).
+  pickupPistolAmmo: [1, 2, 3].map((i) => `assets/audio/pickups/pickup-pistol-ammo-${i}.mp3`),
+  pickupShells: [1, 2, 3].map((i) => `assets/audio/pickups/pickup-shells-${i}.mp3`),
+  pickupMedkit: [1, 2].map((i) => `assets/audio/pickups/pickup-medkit-${i}.mp3`),
 } as const satisfies Record<string, string | readonly string[]>;

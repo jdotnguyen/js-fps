@@ -107,7 +107,7 @@ function isPrioritySample(name: SampleName): boolean {
     name === 'creatureScreamFar' ||
     name === 'creatureChargeRage' ||
     // The intro's docking sounds play seconds into a new game.
-    /^(ui|pistol|shotgun|dryFire|foot|door|waterSplash|sub(Pass|Clamp))/.test(name)
+    /^(ui|pickup|pistol|shotgun|dryFire|foot|door|waterSplash|sub(Pass|Clamp))/.test(name)
   );
 }
 

@@ -59,6 +59,7 @@ import { AMBIENCE_PRESETS, AmbienceDirector, type StationPhase } from '../audio/
 import { DoorAudio } from '../audio/doorAudio.ts';
 import type { AudioEngine } from '../audio/engine.ts';
 import { CasingAudio, ejectOnWeaponEvents } from '../audio/casings.ts';
+import { playPickupSounds } from '../audio/pickupSounds.ts';
 import { ImpactAudio } from '../audio/impacts.ts';
 import { wireSquadShots } from './squadShots.ts';
 import { SquadMuzzleLight } from '../render/squadMuzzleLight.ts';
@@ -1622,6 +1623,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       }
     });
     events.on('weapon:shellInsert', () => audio.play('shotgunShell', { bus: 'sfx', gain: 0.8, reverb: 0.2, rate: 0.96 + Math.random() * 0.08 }));
+    playPickupSounds(events, audio);
     // Shots knock swinging lamps (render-lighting "Swaying lights"): a shotgun blast within 3 m, any shot passing a shade.
     events.on('weapon:fired', ({ weapon }) => {
       if (!level) return;
