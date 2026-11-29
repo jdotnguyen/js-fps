@@ -1,0 +1,15 @@
+/**
+ * The New Game cold open (openspec intro-cold-open). Part of the sound registry (./index.ts). The title decodes these on
+ * the menu engine (title preload); a play session never loads them (`COLD_OPEN_SAMPLES`, engine.ts).
+ */
+
+export const samples = {
+  // The Halcyon's distress call, baked by `scripts/cold-open-bake.ts` from the `radio_halcyon` takes (D4).
+  coldOpenCall: 'assets/audio/ambience/cold-open-call.mp3',
+  // `npm run ambience:generate -- --id coldOpenStatic` (and coldOpenSquelch): the open channel, and the call cutting out.
+  coldOpenStatic: 'assets/audio/ambience/bed-radio-static.mp3',
+  coldOpenSquelch: 'assets/audio/ambience/oneshot-radio-squelch.mp3',
+} as const satisfies Record<string, string | readonly string[]>;
+
+/** Played only by the cold open, before any session exists. */
+export const COLD_OPEN_SAMPLES = Object.keys(samples) as ReadonlyArray<keyof typeof samples>;

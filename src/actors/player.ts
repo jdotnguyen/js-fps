@@ -137,6 +137,8 @@ interface Framing {
   zoom: number;
   /** A pan from `target` to `to` over `duration`; `t` is how long it has run. */
   sweep?: { to: THREE.Vector3; t: number };
+  /** Turn this way onto the target, not the shorter way, until within TURN_SETTLE of it; then cleared. */
+  turn?: 'left' | 'right';
   yaw: number;
   pitch: number;
 }
@@ -164,6 +166,8 @@ const HEADING_AHEAD = 4;
 const SWEEP_FOLLOW = 0.25;
 /** Scripted turns ease this much slower with reduced motion (intro-sequence spec). */
 const REDUCED_TURN_SCALE = 1.6;
+/** A shot with a set turn direction turns the shorter way again once this close to its target, radians (10 deg). */
+const TURN_SETTLE = (10 * Math.PI) / 180;
 /** Roll sway on scripted walks, radians (~0.25 deg). */
 const WALK_SWAY = 0.0045;
 
@@ -394,7 +398,7 @@ export class Player {
    * push it `give` degrees off and it springs back. Overrides look assist and clamp while
    * set. `duration` 0 snaps at once. null releases the view where it is.
    */
-  frameView(target: THREE.Vector3 | null, opts: { duration?: number; give?: number; hold?: number; returnTime?: number; zoom?: number; follow?: (out: THREE.Vector3) => boolean; sweep?: THREE.Vector3 } = {}): void {
+  frameView(target: THREE.Vector3 | null, opts: { duration?: number; give?: number; hold?: number; returnTime?: number; zoom?: number; follow?: (out: THREE.Vector3) => boolean; sweep?: THREE.Vector3; turn?: 'left' | 'right' } = {}): void {
     if (!target) {
       this.framing = null;
       this.giveYaw = this.givePitch = 0;
@@ -412,6 +416,7 @@ export class Player {
       returnTime: Math.max(0.02, opts.returnTime ?? GIVE_RETURN),
       zoom: Math.max(1, opts.zoom ?? 1),
       ...(opts.sweep && duration > 0 ? { sweep: { to: opts.sweep.clone(), t: 0 } } : {}),
+      ...(opts.turn ? { turn: opts.turn } : {}),
       // Start from the current base aim, or from the current view on the first shot.
       yaw: prev ? prev.yaw : this.yaw - this.giveYaw,
       pitch: prev ? prev.pitch : this.pitch - this.givePitch,
@@ -934,7 +939,7 @@ export class Player {
     }
     const duration = ease * (s.reducedMotion ? REDUCED_TURN_SCALE : 1);
     const pull = duration <= 0 ? 1 : 1 - Math.exp((-5 * frameDt) / duration);
-    f.yaw = wrapAngle(f.yaw + wrapAngle(ty - f.yaw) * pull);
+    f.yaw = wrapAngle(f.yaw + turnDelta(f, wrapAngle(ty - f.yaw)) * pull);
     f.pitch += (tp - f.pitch) * pull;
 
     const pushed = mouse && (x !== 0 || y !== 0);
@@ -1041,6 +1046,21 @@ function smooth(t: number): number {
 
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/**
+ * The yaw left to turn for a shot (`delta` is the shorter way, wrapped). With a set `turn` it keeps that sign (left is
+ * positive yaw) until within TURN_SETTLE of the target, then the shot turns the shorter way again.
+ */
+function turnDelta(f: Framing, delta: number): number {
+  if (!f.turn) return delta;
+  if (Math.abs(delta) <= TURN_SETTLE) {
+    delete f.turn;
+    return delta;
+  }
+  if (f.turn === 'left' && delta < 0) return delta + 2 * Math.PI;
+  if (f.turn === 'right' && delta > 0) return delta - 2 * Math.PI;
+  return delta;
 }
 
 /** [yaw, pitch] that point the view from `from` at `to`. */

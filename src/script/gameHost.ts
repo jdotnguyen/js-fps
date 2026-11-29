@@ -70,6 +70,8 @@ export interface GameHostDeps {
   gore?: { burst(at: THREE.Vector3, dir: THREE.Vector3, count?: number, dark?: boolean, clip?: GoreClip): void; chunks(at: THREE.Vector3, dir: THREE.Vector3, count: number, clip?: GoreClip): void; pool(at: THREE.Vector3, size: number): void } | null | undefined;
   /** The black title card (`titleCard` action). */
   titleCard?: { show(title: string, sub: string, seconds: number): void; hide(): void } | null | undefined;
+  /** The intro's opening credits (`credit` action). */
+  openingCredits?: { show(index: number): boolean; clear(): void } | null | undefined;
   setTimeScale(scale: number): void;
 }
 
@@ -252,6 +254,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
           },
         }
       : {}),
+    ...(d.openingCredits ? { credit: (index: number) => void d.openingCredits!.show(index), clearCredits: () => d.openingCredits!.clear() } : {}),
     ...(d.titleCard ? { titleCard: (title: string, sub: string, seconds: number) => d.titleCard!.show(title, sub, seconds) } : {}),
     ...(d.cameraFeeds ? { cameraFeed: (id: string, opts: CameraFeedOptions) => d.cameraFeeds!.apply(id, opts) } : {}),
 

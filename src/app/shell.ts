@@ -25,6 +25,10 @@ import { LoadingScreen } from '../ui/loadingScreen.ts';
 import type { EndCredits } from '../ui/credits.ts';
 import { startSplash } from '../ui/splash.ts';
 import { SessionCoordinator } from './coordinator.ts';
+import { runColdOpen } from './coldOpenRun.ts';
+import { keyLabel } from '../ui/hud/playerHud.ts';
+import '../ui/styles/coldOpen.css';
+import type { ColdOpenClips } from '../ui/coldOpen.ts';
 import { DEFAULT_LEVEL, parseLaunchPlan } from './launch.ts';
 import { IdleGate, TITLE_SLICE_MS } from './titleIdle.ts';
 import { TitleArming } from './titleArming.ts';
@@ -265,6 +269,24 @@ export async function bootApp(): Promise<void> {
       showTitleMenu: () => shellEvents.emit('game:mode', { mode: 'title' }),
       hideMenu: () => menu.hide(),
       showLoading: (title) => loadingScreen.show(title),
+      prepareLoading: (title) => loadingScreen.reset(title),
+      revealLoading: () => loadingScreen.reveal(),
+      // New Game from the menu (cold-open spec); never for a URL that jumps or runs a scene (a developer load).
+      startColdOpen: (preload) =>
+        launch.autoLoad?.jump || launch.autoLoad?.seq
+          ? null
+          : runColdOpen({
+              parent: document.body,
+              menuRoot,
+              hideMenu: () => menu.hide(),
+              hideBackdrop: () => backdrop.stop(),
+              menuAudio,
+              menuMusic,
+              settings: () => settings.get(),
+              skipKeys: keymap.skipCutscene,
+              skipLabel: keyLabel(keymap.skipCutscene[0] ?? 'Space'),
+              clips: (preload?.peek<ColdOpenClips | null>(ITEMS.coldOpenAudio) ?? null),
+            }),
       hideLoading: () => loadingScreen.hide(),
       showLoadError: (msg, onBack) => loadingScreen.showError(msg, onBack),
       createPreload: () => arming.create(),

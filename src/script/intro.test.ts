@@ -428,6 +428,8 @@ function makeHost() {
       return { done: Promise.resolve() };
     },
     markLinePlayed: (line) => log.push(`played ${line}`),
+    credit: (card) => log.push(`credit ${card}`),
+    clearCredits: () => log.push('clear credits'),
     stopSpeech: () => log.push('stopSpeech'),
     checkpoint: (id) => log.push(`checkpoint ${id}`),
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
@@ -494,6 +496,10 @@ test('skipping the intro from the first second lands in the same end state', () 
   assert.equal(log.filter((e) => e.startsWith('frame') || e === 'unframe').at(-1), 'unframe', 'the view is released after a skip');
   // The scene fades back in and ends clear, not black.
   assert.equal(log.filter((e) => e.startsWith('fade')).at(-1), 'fade 0 0');
+  // Opening credits: the skipped cues clear the overlay and none shows after the skip.
+  const skippedAt = log.lastIndexOf('stopSpeech');
+  assert.ok(log.includes('clear credits'), 'a skip clears the credits');
+  assert.ok(!log.slice(skippedAt).some((e) => e.startsWith('credit ')), 'no card shows after the skip');
 });
 
 // ---- intro-sequence spec, "Skip ends in the watched end state": the same NPC spots and poses, flags, checkpoint and
@@ -765,6 +771,51 @@ test('walking into the Commons: the view turns to whoever speaks first, and Bram
   assert.ok(x('intro_pan_left') > x('kitchen_stand') && x('intro_pan_right') < x('kitchen_stand'));
   assert.ok(!g.includes('"playerFrame"'), "the greeting itself does not move the view");
   assert.ok(branches[jay]!.includes('"radio"'), 'the radio starts when Jay reaches the kitchen');
+});
+
+test('opening credits: five headline cards in order at their beats, the last inside the Commons pan', () => {
+  const order: string[] = [];
+  walk(intro.steps, (s) => {
+    if (s['do'] === 'credit') order.push(`credit:${String(s['card'])}`);
+    else if (s['do'] === 'emit' && s['event'] === 'cutscene:caption') order.push('caption');
+    else if (s['do'] === 'doorState' && s['id'] === 'D_dock' && s['state'] === 'open') order.push('airlock');
+    else if (s['do'] === 'playerFrame' && s['target'] === 'heading') order.push('walk');
+  });
+  const at = (k: string): number => order.indexOf(k);
+  assert.deepEqual(
+    order.filter((k) => k.startsWith('credit:')),
+    ['credit:0', 'credit:1', 'credit:2', 'credit:3', 'credit:4'],
+    'each card once, in order',
+  );
+  assert.ok(at('caption') < at('credit:0'), 'the logo follows the station caption');
+  assert.ok(at('credit:0') < at('airlock') && at('airlock') < at('credit:1'), 'the director card as the airlock opens for Ruiz');
+  assert.ok(at('credit:3') < at('walk'), 'the engine card as Jay sets off on the walk');
+  // The music card sits in the pan's own step list, after Jay comes through the door and before the pan starts.
+  let pan: Step[] | null = null;
+  walk(intro.steps, (s) => {
+    const inner = s['steps'] as Step[] | undefined;
+    if (s['do'] === 'loop' && inner && JSON.stringify(inner).includes('"sweep":"anchor:intro_pan_right"') && !inner.some(isParallel)) pan = inner;
+  });
+  assert.ok(pan, 'the pan loop');
+  const steps = (pan as Step[]).map((s) => s as Record<string, unknown>);
+  const enter = steps.findIndex((s) => s['event'] === 'trigger:commons_enter');
+  const card = steps.findIndex((s) => s['do'] === 'credit');
+  const sweep = steps.findIndex((s) => s['sweep'] === 'anchor:intro_pan_right');
+  assert.ok(enter >= 0 && enter < card && card < sweep, `enter ${enter}, card ${card}, sweep ${sweep}`);
+  assert.equal(steps[card]!['card'], 4);
+});
+
+test('No full turn to Bram: after the pan the view turns back left to him, never on round to the right', () => {
+  const frames: Array<Record<string, unknown>> = [];
+  walk(intro.steps, (s) => {
+    if (s['do'] === 'playerFrame') frames.push(s);
+  });
+  const sweep = frames.findIndex((f) => f['sweep'] === 'anchor:intro_pan_right');
+  const bram = frames[sweep + 1];
+  assert.ok(sweep >= 0 && bram, 'a framing follows the pan');
+  assert.equal(bram['target'], 'npc:cook');
+  // From kitchen_stand Bram is ~163 deg right and ~197 deg left of the pan's right end, so the shorter way would carry on right.
+  assert.equal(bram['turn'], 'left');
 });
 
 test('Bram serves Okafor then walks to Giles far side in parallel with kitchen banter, and multi-person intro lines declare addressees', () => {

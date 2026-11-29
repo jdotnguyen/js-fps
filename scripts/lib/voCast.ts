@@ -171,6 +171,15 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: 'Station diver in the Launch Hall, shouting over rushing water and alarms; panicked, urgent.',
   },
+  // The cold open's distress call (openspec intro-cold-open): shares Callirrhoe with the overheard R14b coordinator
+  // (`crew_exec_3`), far from the cold open and never on radio; the baked radio chain disguises it further.
+  radio_halcyon: {
+    label: 'Halcyon',
+    voice: 'Callirrhoe',
+    model: 'gemini-3.8-flash-tts',
+    profile:
+      '30s female crew member of the supply sub Halcyon, calling on an open channel three days out; breathless, frightened, holding her voice down, words tumbling and breaking off.',
+  },
   // Multi-room overheard crew & solo ambient speakers (living-station-audio), recorded single-speaker on 3.8.
   crew_exec_1: {
     label: 'ExecMan',

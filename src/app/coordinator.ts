@@ -4,12 +4,28 @@ import type { MenuGameAdapter } from '../ui/menus/screens.ts';
 import type { PlaySession, SessionIntent } from './session.ts';
 import type { TitlePreload } from './titlePreload.ts';
 
+/** A running cold open, as the shell made it (openspec intro-cold-open D6). */
+export interface ColdOpenRun {
+  /** `ended`: it played through to black. `skipped`: a full skip hold. */
+  readonly ended: Promise<'ended' | 'skipped'>;
+  /** Fade the overlay out (into the loading screen or the intro). */
+  fadeOut(): Promise<void>;
+  /** Remove it at once and release the menu music it held; safe to call again. */
+  stop(): void;
+}
+
 export interface SessionLifecycleHost {
   showTitleBackdrop(): void;
   hideTitleBackdrop(): void;
   showTitleMenu(): void;
   hideMenu(): void;
   showLoading(title: string): void;
+  /** Reset the loading screen for a load it does not show yet (under the cold open). */
+  prepareLoading?(title: string): void;
+  /** Show the loading screen at the progress it has reached (the cold open ended or was skipped first). */
+  revealLoading?(): void;
+  /** New Game from the title menu: the signal loss and the cold open, or null for none (a debug jump or scene URL). */
+  startColdOpen?(preload: TitlePreload | null): ColdOpenRun | null;
   hideLoading(): Promise<void>;
   showLoadError(message: string, onBack: () => void): void;
   setTitleMusic(): void;
@@ -85,18 +101,25 @@ export class SessionCoordinator {
 
     const preload = this.preload;
     this.preload = null;
-    this.host.hideMenu();
-    this.host.hideTitleBackdrop();
+    // New Game from the menu: the cold open stands in for the loading screen, and the session waits behind it (D6). The
+    // run hides the menu and backdrop itself, once its signal loss has torn them into static.
+    const cold = intent.kind === 'newGame' && intent.coldOpen ? (this.host.startColdOpen?.(preload) ?? null) : null;
+    if (!cold) {
+      this.host.hideMenu();
+      this.host.hideTitleBackdrop();
+    }
     const title =
       intent.kind === 'load'
         ? `LOADING // ${(intent.save.location || 'SECTION 07').toUpperCase()}`
         : intent.kind === 'autoLoad' && intent.plan.levelParam
           ? `LOADING // ${intent.plan.levelParam.toUpperCase()}`
           : 'THALASSA // DEPLOYING';
-    this.host.showLoading(title);
+    if (cold) this.host.prepareLoading?.(title);
+    else this.host.showLoading(title);
 
     try {
-      const next = await this.host.createSession(intent, preload);
+      const loading = this.host.createSession(cold && intent.kind === 'newGame' ? { ...intent, held: true } : intent, preload);
+      const next = cold ? await this.throughColdOpen(cold, loading) : await loading;
       this.session = next;
       this.loading = false;
       preload?.dispose(); // releases whatever the session did not adopt; adopted items are the session's now
@@ -104,6 +127,7 @@ export class SessionCoordinator {
       return true;
     } catch (err) {
       this.loading = false;
+      cold?.stop();
       preload?.dispose();
       console.error('[session] failed to load', err);
       const message = err instanceof Error ? err.message : String(err);
@@ -112,6 +136,32 @@ export class SessionCoordinator {
       });
       return false;
     }
+  }
+
+  /**
+   * The handoffs (cold-open spec): the session starts once the cold open is over. Played through with the session ready,
+   * the cold open has already faded to black and the intro fades in from black. Skipped with it ready, the intro starts
+   * and the cold open fades off it. Over (either way) before the load is done, the loading screen shows at the progress
+   * reached and the session starts when ready. A failed load rejects at once: the caller stops the cold open.
+   */
+  private async throughColdOpen(cold: ColdOpenRun, loading: Promise<PlaySession>): Promise<PlaySession> {
+    let ready: PlaySession | null = null;
+    const loaded = loading.then((s) => (ready = s));
+    const first = await Promise.race([cold.ended.then((how) => ({ how })), loaded.then(() => null)]);
+    const how = first ? first.how : await cold.ended;
+    const session = ready as PlaySession | null;
+    if (session) {
+      session.start?.();
+      if (how === 'skipped') await cold.fadeOut();
+      cold.stop();
+      return session;
+    }
+    this.host.revealLoading?.();
+    await cold.fadeOut();
+    cold.stop();
+    const s = await loading;
+    s.start?.();
+    return s;
   }
 
   /** Menu adapter exposed to `createMenus`, delegating title actions to `start` and pause actions to the active session. */
@@ -131,7 +181,7 @@ export class SessionCoordinator {
         return self.session?.game.location ?? '';
       },
       newGame(slot: number, difficulty: DifficultyId) {
-        void self.start({ kind: 'newGame', slot, difficulty });
+        void self.start({ kind: 'newGame', slot, difficulty, coldOpen: true });
       },
       load(save: SaveData) {
         void self.start({ kind: 'load', save });

@@ -92,6 +92,7 @@ import { SceneTimers } from '../core/sceneTimers.ts';
 import { CutsceneController, INTRO_SEQUENCE } from '../game/cutscene.ts';
 import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import { TitleCard } from '../ui/titleCard.ts';
+import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { Player, PLAYER_TUNING } from '../actors/player.ts';
 import { WeaponAccuracy } from '../actors/accuracy.ts';
@@ -152,7 +153,11 @@ const GRAIN = 0.035;
 const TEXTURE_UPLOAD_BATCH = 8;
 
 export type SessionIntent =
-  | { kind: 'newGame'; slot: number; difficulty: DifficultyId; levelParam?: string | null }
+  /**
+   * `coldOpen`: started from the title menu, so the cold open plays over the load (cold-open spec). `held`: the session
+   * loads with nothing shown or heard and waits for `PlaySession.start` (openspec intro-cold-open D6).
+   */
+  | { kind: 'newGame'; slot: number; difficulty: DifficultyId; levelParam?: string | null; coldOpen?: boolean; held?: boolean }
   | { kind: 'load'; save: SaveData }
   | { kind: 'autoLoad'; plan: AutoLoadPlan };
 
@@ -185,6 +190,8 @@ export interface SessionShellDeps {
 export interface PlaySession {
   readonly game: Game;
   readonly levelId: string | null;
+  /** A held session (`held` intent) starts its render loop, sound and opening scene here; otherwise already started. */
+  start?(): void;
   resetTutorials(): void;
   dispose(): void;
 }
@@ -235,6 +242,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   const prompt = el<HTMLElement>('#prompt');
 
   const stages = new StageTimer();
+  // Loading under the cold open (openspec intro-cold-open D6): nothing is drawn or heard until the shell's start call.
+  // The scene counts as frozen, so its sound is held and no delay or scene advances, and the loop does not run.
+  let held = intent.kind === 'newGame' && intent.held === true;
+  if (held) audio.setHeld(true);
   /** A prepared item when the title made one (title-preload spec), otherwise the session's own load. Shared items ignore the key. */
   const adopt = <T>(item: string, own: () => Promise<T>): Promise<T> => {
     if (!preload) return own();
@@ -317,6 +328,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let guidance: Guidance | null = null;
   let toasts: Toasts | null = null;
   let titleCard: TitleCard | null = null;
+  let openingCredits: OpeningCredits | null = null;
   let freeze: SceneFreeze | null = null;
   let input: Input | null = null;
   let loop: Loop | null = null;
@@ -406,6 +418,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     toasts = null;
     titleCard?.dispose();
     titleCard = null;
+    openingCredits?.dispose();
+    openingCredits = null;
     cameraFeeds?.dispose();
     cameraFeeds = null;
     feedGl?.dispose();
@@ -1507,7 +1521,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     // One switch for a frozen scene (game-pause): picture, delays and scene sound all follow it. Registered after the
     // tutorial prompts, whose own mode listener decides whether a pop-up is still open, and before the title disposal.
-    const sceneFreeze = (freeze = new SceneFreeze({ frozen: () => game.mode === 'paused' || tutorials.blocking, audio }));
+    const sceneFreeze = (freeze = new SceneFreeze({ frozen: () => held || game.mode === 'paused' || tutorials.blocking, audio }));
     events.on('game:mode', () => sceneFreeze.sync());
     cleanups.push(pauseWhenHidden(document, game));
     events.on('game:saveStation', () => shellEvents.emit('game:saveStation', {}));
@@ -2113,7 +2127,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // When pointer lock has not been acquired yet (e.g. immediately after async loading or during the intro),
     // pressing Escape must still open the pause menu.
     const onEscapePause = (e: KeyboardEvent): void => {
-      if (e.code === 'Escape' && !e.repeat && game.mode === 'playing' && !input?.locked && !guidance?.mapOpen && !tutorials.blocking) {
+      if (e.code === 'Escape' && !e.repeat && !held && game.mode === 'playing' && !input?.locked && !guidance?.mapOpen && !tutorials.blocking) {
         e.preventDefault();
         game.pause();
       }
@@ -2338,6 +2352,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         reducedFlashing: () => settings.get().reducedFlashing,
         reducedMotion: () => settings.get().reducedMotion,
       })),
+      openingCredits: (openingCredits = new OpeningCredits(
+        new DomOpeningCreditsView(uiRoot, {
+          reducedFlashing: () => settings.get().reducedFlashing,
+          reducedMotion: () => settings.get().reducedMotion,
+        }),
+        sceneTimers,
+        events,
+      )),
       showCredits: shell.showCredits,
       speech: { say, stopAll: () => speech!.stopAll(), stopChannels: (match, letFinish) => speech!.stopChannels(match, letFinish), onlySpeakers: (who) => speech!.onlySpeakers(who) },
       anchors: room ? { door: room.anchors.door, window: room.anchors.window, vent: room.anchors.vent, console: room.anchors.console, abyss: room.anchors.abyss } : undefined,
@@ -2476,10 +2498,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (mode === 'title') shell.onQuitToTitle();
     });
 
-    loop.start();
+    const begin = (): void => {
+      if (!held || disposed) return;
+      held = false;
+      sceneFreeze.sync();
+      loop!.start();
+    };
+    if (!held) loop.start();
     return {
       game,
       levelId,
+      start: begin,
       resetTutorials: () => tutorials.reset(),
       dispose,
     };

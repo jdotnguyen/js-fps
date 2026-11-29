@@ -3172,5 +3172,23 @@
     ],
     "at": "2026-11-27T23:54:30.617Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_radio_halcyon_01",
+    "speakers": [
+      "radio_halcyon"
+    ],
+    "voices": [
+      "Callirrhoe"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "cold_halcyon_01",
+      "cold_halcyon_02",
+      "cold_halcyon_03",
+      "cold_halcyon_04"
+    ],
+    "at": "2026-11-29T02:56:23.353Z",
+    "source": "generated"
   }
 ]

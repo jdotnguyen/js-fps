@@ -1,0 +1,116 @@
+/*
+ * The New Game cold open (coldOpen.ts, openspec intro-cold-open D2-D3). Everything here runs on the compositor: text
+ * fades are opacity animations with delays from the one start, the noise moves by transform in steps() and flickers by
+ * opacity. No canvas, no background-position, no filter animation, so a long task during the load cannot stop it.
+ */
+.cold-open {
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* above the loading screen (80) and the menu */
+  background: #000;
+  color: #dfe9ec;
+  font-family: var(--mono, ui-monospace, monospace);
+  /* Takes the clicks: nothing reaches the held game underneath (pointer lock, the pause key). */
+  pointer-events: auto;
+  cursor: none;
+  overflow: hidden;
+}
+.cold-open .skip-prompt { z-index: 2; }
+
+/* Text: the outer element fades in, the inner one out, each on its own delay (see `fading` in coldOpen.ts). */
+.cold-open .co-in { opacity: 0; }
+.cold-open.run .co-in { animation: co-fade-in var(--fade) linear calc(var(--at) + var(--lead, 0s)) both; }
+.cold-open.run .co-out { display: inline-block; animation: co-fade-out var(--fade) linear calc(var(--out) + var(--lead, 0s)) both; }
+@keyframes co-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes co-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+.cold-open-lines {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.cold-open-text { grid-area: 1 / 1; margin: 0; text-align: center; letter-spacing: 0.22em; }
+.cold-open-lead1,
+.cold-open-lead2 { font-size: clamp(0.8rem, 1.2vw, 1rem); color: rgb(223 233 236 / 0.78); }
+.cold-open-lead1 { transform: translateY(-1.1rem); }
+.cold-open-lead2 { transform: translateY(1.1rem); color: #cfe8f0; }
+.cold-open-aftermath { font-size: clamp(0.9rem, 1.4vw, 1.1rem); letter-spacing: 0.08em; color: rgb(223 233 236 / 0.85); }
+.cold-open-later { font-size: clamp(1.4rem, 2.6vw, 2.2rem); font-weight: 300; letter-spacing: 0.45em; padding-left: 0.45em; }
+
+/* The call's subtitles, where the game's sit; a dropout shows as a break. */
+.cold-open-subs {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  display: grid;
+  width: min(46rem, 90vw);
+  font-family: inherit;
+}
+/* The box and the name sit on the inner element, which is the one that fades out: nothing of a cue stays behind. */
+.cold-open-sub {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.cold-open-sub .co-out { padding: 0.35rem 0.8rem; background: rgb(0 0 0 / 0.62); }
+.cold-open-sub .co-out::before { content: 'Halcyon [radio]: '; font-weight: 700; color: #9ad0dc; }
+.cold-open-sub.gap .co-out { color: rgb(223 233 236 / 0.55); letter-spacing: 0.3em; }
+.cold-open-sub.gap .co-out::before { content: none; }
+
+/* Static: a small tile on an oversized layer, jumped about by transform; cut dead with the call. */
+.cold-open-noise { position: absolute; inset: 0; opacity: 0.3; }
+.cold-open.run .cold-open-noise { animation: co-cut 0.04s linear calc(var(--cut) + var(--lead, 0s)) both; }
+@keyframes co-cut { from { opacity: 0.3; } to { opacity: 0; } }
+.cold-open-noise-tile {
+  position: absolute;
+  inset: -50%;
+  background: url('/assets/ui/cold-open-noise.png') repeat;
+  background-size: 160px 160px;
+  will-change: transform, opacity;
+  animation: co-jitter 0.36s steps(1) infinite, co-flicker 0.21s steps(1) infinite;
+}
+@keyframes co-jitter {
+  0% { transform: translate3d(0, 0, 0); }
+  17% { transform: translate3d(-37px, 23px, 0); }
+  33% { transform: translate3d(51px, -12px, 0); }
+  50% { transform: translate3d(-19px, -44px, 0); }
+  67% { transform: translate3d(29px, 61px, 0); }
+  83% { transform: translate3d(-63px, 8px, 0); }
+}
+@keyframes co-flicker {
+  0% { opacity: 1; }
+  30% { opacity: 0.72; }
+  55% { opacity: 0.92; }
+  80% { opacity: 0.6; }
+}
+/* Reduced flashing: no flicker, and the noise moves slowly. Reduced motion: it holds still. */
+.cold-open.reduced-flashing .cold-open-noise-tile { animation: co-jitter 3.6s steps(1) infinite; }
+.cold-open.reduced-motion .cold-open-noise-tile { animation: none; }
+
+/* The menu's signal loss (D7): jitter, tear bands and a drop, about 1.2 s. Reduced motion or flashing: a crossfade. */
+.signal-loss { animation: sl-jitter 1.2s steps(1) both, sl-drop 1.2s ease-in both; }
+@keyframes sl-jitter {
+  0% { transform: none; clip-path: none; }
+  12% { transform: translate3d(-6px, 0, 0); clip-path: inset(0 0 62% 0); }
+  20% { transform: translate3d(9px, 2px, 0); clip-path: none; }
+  32% { transform: translate3d(-14px, -1px, 0) skewX(-4deg); clip-path: inset(38% 0 41% 0); }
+  44% { transform: translate3d(4px, 0, 0); clip-path: none; }
+  56% { transform: translate3d(22px, 3px, 0) skewX(6deg); clip-path: inset(12% 0 70% 0); }
+  68% { transform: translate3d(-28px, 0, 0); clip-path: inset(55% 0 18% 0); }
+  80% { transform: translate3d(31px, -4px, 0) skewX(-9deg); clip-path: inset(70% 0 4% 0); }
+  92% { transform: translate3d(-40px, 0, 0) scaleY(0.6); clip-path: inset(46% 0 47% 0); }
+}
+@keyframes sl-drop { 0% { opacity: 1; } 60% { opacity: 0.85; } 100% { opacity: 0; } }
+.signal-loss.reduced { animation: sl-drop 1.2s ease both; }
+/* The cold open's static fades in over the menu as it breaks up, and is already running when the cold open takes over. */
+.cold-open.from-signal-loss { animation: co-arrive 1.2s ease-in both; }
+@keyframes co-arrive { from { background: rgb(0 0 0 / 0); } to { background: #000; } }
+.cold-open.from-signal-loss .cold-open-noise { opacity: 0; animation: co-noise-in 1.2s ease-in both; }
+.cold-open.from-signal-loss.run .cold-open-noise { animation: co-cut 0.04s linear calc(var(--cut) + var(--lead, 0s)) both; opacity: 0.3; }
+@keyframes co-noise-in { from { opacity: 0; } to { opacity: 0.3; } }

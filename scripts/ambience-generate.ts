@@ -34,6 +34,29 @@ export interface AmbienceAssetSpec {
 }
 
 export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
+  // ---- The cold open (openspec intro-cold-open): an open radio channel on black, and the call's cut-off ----
+  {
+    id: 'coldOpenStatic',
+    file: 'bed-radio-static.mp3',
+    category: 'bed',
+    loop: true,
+    duration: 12,
+    promptInfluence: 0.6,
+    prompt:
+      'seamless loop of an open long-range radio channel with nobody talking: soft steady hiss of radio static, faint crackle and occasional quiet electrical pops, slow gentle swells of interference, analog marine radio receiver, lo-fi, no voice, no speech, no music, no tones, no beeps, constant texture',
+    mono: true,
+  },
+  {
+    id: 'coldOpenSquelch',
+    file: 'oneshot-radio-squelch.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.8,
+    promptInfluence: 0.6,
+    prompt:
+      'single short harsh analog radio squelch burst as a transmission cuts out, a crackle of static that clips off abruptly into dead silence, walkie-talkie carrier dropping, dry, no voice, no music',
+    mono: true,
+  },
   // ---- Room ambient beds (10 presets authored in src/data/levels/slice01/rooms/) ----
   {
     id: 'hull_hum',

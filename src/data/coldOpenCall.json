@@ -1,0 +1,45 @@
+{
+  "source": "scripts/cold-open-bake.ts",
+  "clip": "coldOpenCall",
+  "duration": 13.715,
+  "cues": [
+    {
+      "at": 0,
+      "end": 3.04,
+      "text": "Thalassa, this is Halcyon... do you read, Thalassa—"
+    },
+    {
+      "at": 3.04,
+      "end": 3.36,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 3.36,
+      "end": 8.704,
+      "text": "—the lights on the lower deck, they all went... and then the knocking. It’s in the hull."
+    },
+    {
+      "at": 8.704,
+      "end": 9.084,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 9.084,
+      "end": 9.813,
+      "text": "It’s answering us—"
+    },
+    {
+      "at": 9.813,
+      "end": 10.073,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 10.073,
+      "end": 13.715,
+      "text": "We’re sealing the forward hatch, if anyone hears this, don’t let us dock, don’t let us d—"
+    }
+  ]
+}

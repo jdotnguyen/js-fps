@@ -239,3 +239,51 @@ test('a sweep pans steadily from the aim across to its second point over the sho
   assert.ok(Math.abs(yaws[2]!) < 20, `about half way across at half time, ${yaws[2]!.toFixed(1)}`);
   assert.ok(Math.abs(yaws.at(-1)! - -45) < 1, `ends on the second point, ${yaws.at(-1)!.toFixed(1)}`);
 });
+
+/** Yaw (deg) each half second while turning from straight ahead onto a target `deg` to the left (positive yaw). */
+function turnTrace(deg: number, turn?: 'left' | 'right'): number[] {
+  const { player } = makePlayer();
+  const eye = player.eyePosition(new THREE.Vector3());
+  const at = (a: number): THREE.Vector3 => new THREE.Vector3(eye.x - Math.sin(a * DEG) * 10, eye.y, eye.z - Math.cos(a * DEG) * 10);
+  player.frameView(ahead, { duration: 0 });
+  player.frameView(at(deg), { duration: 1.1, ...(turn ? { turn } : {}) });
+  const yaws: number[] = [];
+  for (let i = 0; i < 300; i++) {
+    player.look(1 / 60);
+    if (i % 6 === 5) yaws.push(player.yaw / DEG);
+  }
+  return yaws;
+}
+
+/** True when the view's first move is to the left (positive yaw). */
+const turnsLeft = (yaws: number[]): boolean => yaws[0]! > 0;
+
+test('a shot turns the shorter way by default', () => {
+  assert.ok(turnsLeft(turnTrace(178)), '178 deg left: left');
+  assert.ok(!turnsLeft(turnTrace(182)), '182 deg left is 178 right: right');
+});
+
+test('turn "left" turns left onto a target past 180 deg and lands on it', () => {
+  for (const deg of [178, 182]) {
+    const yaws = turnTrace(deg, 'left');
+    assert.ok(turnsLeft(yaws), `${deg} deg: first move ${yaws[0]!.toFixed(1)}`);
+    // Unwrapped, the yaw only ever grows until it lands.
+    let prev = 0;
+    let unwrapped = 0;
+    for (const y of yaws) {
+      let d = y - prev;
+      if (d < -180) d += 360;
+      if (d > 180) d -= 360;
+      assert.ok(d >= -1e-6, `${deg} deg: turned back right by ${d.toFixed(2)}`);
+      unwrapped += d;
+      prev = y;
+    }
+    assert.ok(Math.abs(unwrapped - deg) < 1, `${deg} deg: landed at ${unwrapped.toFixed(1)}`);
+  }
+});
+
+test('turn "right" turns right onto a target on the left', () => {
+  const yaws = turnTrace(90, 'right');
+  assert.ok(!turnsLeft(yaws), `first move ${yaws[0]!.toFixed(1)}`);
+  assert.ok(Math.abs(yaws.at(-1)! - 90) < 1, `lands on it, ${yaws.at(-1)!.toFixed(1)}`);
+});

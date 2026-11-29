@@ -27,8 +27,24 @@ Whenever Tomas stands idle (in the intro: after he walks in, at the scan arch an
 In the demo corridor (`?level=demo&slot=scratch&physics=off`), walking from z = 6 to −6 and back used to turn Tomas from −156° through 0° to +129° over 3.25 s on the second arrival: Giles's keep-apart push steered him away from Giles, past Jay's back. He now holds −162° (16° off Jay) and settles 0.90 m from Giles.
 
 ## Per beat
+**New Game: signal loss and the cold open** (openspec `intro-cold-open`; the plain URL with `?slot=scratch`, not `?level=`, which loads straight in)
+- Signal loss: pick a difficulty under New game. The menu jitters, tears into bands and drops out into static over about 1.2 s while the menu music muffles and fades. No frame of the menu or of a loading screen shows between the menu and the static. With Reduced motion or Reduced flashing on, the menu crossfades into still (or slow), flicker-free static instead.
+- The cold open, on black over static (about 28 s): "THALASSA DEEP RESEARCH STATION · DOCKING RING COMMS", then "03:12 — UNSCHEDULED CONTACT · OPEN CHANNEL · HALCYON"; the Halcyon's call (about 14 s, broken by dropouts) cut off on "don't let us d—" with a squelch; the static and noise stop dead; at least 1.5 s of silence on black; "No further contact was made."; "THREE DAYS LATER"; then the intro fades in from black on the dock. With subtitles on, the call's fragments show at the bottom as "Halcyon [radio]: …", with "[ static ]" in each dropout, in time with the voice.
+- Nothing of the game is seen or heard under it: no ambience, no `main_theme`, no station caption, until "THREE DAYS LATER" has faded. The caption then shows as the dock fades in.
+- Skip: hold the skip key (Space or Enter) for the skip hold time; the prompt is the intro's. Skip at about 2 s: the cold open fades into the loading screen, already part-filled, and the intro starts when it reaches 100%. Skip at about 20 s (the load is done): the intro starts from black, no loading screen. Either way the intro plays and can be skipped on its own.
+- A slow load: throttle the CPU (DevTools, 6x) so the load outlasts the cold open. After "THREE DAYS LATER" the loading screen shows at its progress, then fades into the intro.
+- A failed load: in DevTools' Network panel, block the level's data chunk (filter by `level`; the build hashes its name), then New game. The cold open stops and the readable load error shows, with Back to title.
+- None of it plays on Continue, Load game, a restart after death, `?level=slice01`, or `?debug&jump=…` / `&seq=…` (back at the title, New game there goes straight to the loading screen).
+
+**Intro caption and opening credits** (openspec `intro-cold-open`; New game with `?slot=scratch`, subtitles on)
+- As the dock fades in from black, the station caption "Thalassa Deep Research Station / Docking Ring - 06:40 - Shift change" shows in the upper left, below the top letterbox bar, and fades after about 5 s.
+- Five headline cards show one at a time, each fading in, holding about 4-5 s and fading out, never two together:
+  the THALASSA logo, centred over the dock shot while the sub comes in; "Directed & created by" in the lower left as the airlock opens for Ruiz; "Story, design & programming" lower left as the airlock cycles for the squad; "Engine & rendering" lower left as Jay leaves the booth for the walk; "Music & sound design" lower left during the Commons entrance pan.
+- The lower-left cards sit above the subtitles, never on them. Check at 16:9 (1920x1080) and 21:9 (2560x1080) with a two-line subtitle up.
+- Skip the intro while a card shows: it is gone at once and no later card shows.
+
 **Walking into the Commons** (New game with `?slot=scratch`)
-- As Jay comes through the door the view leaves the route, swings to the left side of the room, pans right across the tables without stopping, then turns round to Bram, who greets as it lands (about 5 s). No line turns the view before that.
+- As Jay comes through the door the view leaves the route, swings to the left side of the room, pans right across the tables without stopping, then turns back left to Bram, who greets as it lands (about 5 s). It never carries on round to the right past the pan's right end, whether Jay has reached `kitchen_stand` or is still near the door. No line turns the view before that.
 - The kitchen radio fades out between 20 and 25 m: still there across the Commons (faint in the far corners), gone from the med deck, for example at the R07 to R09 door.
 
 **Commons talk** (openspec commons-overheard-chatter; wear headphones, New game with `?slot=scratch`)

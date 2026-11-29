@@ -77,6 +77,11 @@ export interface FrameOptions {
   zoom?: number;
   /** The shot pans steadily from its aim across to this point over its duration. */
   sweep?: Vec3Like;
+  /**
+   * Which way the view turns onto the target (intro-sequence spec "No full turn to Bram"): it keeps that direction, not
+   * the shorter way, until it is within 10 degrees of the target. Omitted: the shorter way.
+   */
+  turn?: 'left' | 'right';
 }
 
 export interface SequenceHost {
@@ -135,6 +140,10 @@ export interface SequenceHost {
   gore?(kind: 'burst' | 'chunks' | 'pool' | 'splash', at: Vec3Like, dir: Vec3Like, count: number | undefined, size: number | undefined, clip?: { axis: 'x' | 'y' | 'z'; at: number; keep: 'above' | 'below' }): void;
   /** Black title card over the game for `seconds`, then it fades (`titleCard` action). */
   titleCard?(title: string, sub: string, seconds: number): void;
+  /** Opening credit card `index` of the headline credits (`credit` action, intro-sequence spec "Opening credits"). */
+  credit?(index: number): void;
+  /** Remove any opening credit card at once (a skipped `credit`). */
+  clearCredits?(): void;
   /** A room's standing water (standing-water spec): to `level` at once or over `seconds`. False when the room has no water. */
   water?(room: string, level: number, seconds: number): boolean;
   /** Cutscenes watched to the end in this save slot (`skippableAfter`); kept outside checkpoints. */

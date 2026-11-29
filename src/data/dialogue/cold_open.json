@@ -1,0 +1,11 @@
+{
+  "chapter": "cold_open",
+  "lines": [
+    { "id": "cold_halcyon_01", "speaker": "radio_halcyon", "text": "Thalassa, this is Halcyon... do you read, Thalassa—",
+      "emote": "alarmed", "direction": "breathless distress call on an open radio channel, trying to stay calm", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_halcyon_01.mp3", "minDuration": 2.2, "choices": [] },
+    { "id": "cold_halcyon_02", "speaker": "radio_halcyon", "text": "—the lights on the lower deck, they all went... and then the knocking. It's in the hull. It's answering us—",
+      "emote": "dread", "direction": "frightened, voice held down low, words tumbling", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_halcyon_02.mp3", "minDuration": 3.5, "choices": [] },
+    { "id": "cold_halcyon_04", "speaker": "radio_halcyon", "text": "We're sealing the forward hatch, if anyone hears this, don't let us dock, don't let us d—",
+      "emote": "urgent", "direction": "urgent, rushed, pleading, cut off mid-word", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_halcyon_04.mp3", "minDuration": 3, "choices": [] }
+  ]
+}

@@ -28,6 +28,8 @@ export const ITEMS = {
   bodyModels: 'models:body',
   audioSounds: 'audio:sounds',
   audioSamples: 'audio:samples',
+  /** The New Game cold open's call, static and squelch (openspec intro-cold-open D5): the shell takes them, not a session. */
+  coldOpenAudio: 'audio:coldOpen',
   materials: 'quality:materials',
   world: 'level:world',
 } as const;
@@ -48,6 +50,7 @@ export const ITEM_GROUP: Readonly<Record<ItemName, PreloadGroup>> = {
   [ITEMS.bodyModels]: 'shared',
   [ITEMS.audioSounds]: 'shared',
   [ITEMS.audioSamples]: 'shared',
+  [ITEMS.coldOpenAudio]: 'shared',
   [ITEMS.materials]: 'quality',
   [ITEMS.world]: 'level',
 };
@@ -128,6 +131,7 @@ export function realSharedLoaders(options: { baseUrl: string; physicsSetting: ()
     // One sound per slice, so a slice stays well under a frame at the title (the session load uses batches of four).
     [ITEMS.audioSounds]: () => audio.renderSoundsAsync(undefined, { batchSize: 1 }),
     [ITEMS.audioSamples]: () => audio.loadGameplaySamples(),
+    [ITEMS.coldOpenAudio]: async () => (await import('./coldOpenClips.ts')).loadColdOpenClips((url) => audio.decodeUrl(url), baseUrl),
     [ITEMS.materials]: async () => {
       const [{ createMaterialsAsync, textureSizeFor }, { currentAnisotropy }] = await Promise.all([import('../render/materials.ts'), import('../render/anisotropy.ts')]);
       return createMaterialsAsync(textureSizeFor(quality()), currentAnisotropy(), baseUrl);

@@ -118,6 +118,12 @@ export class LoadingScreen {
   }
 
   show(title = 'THALASSA // DEPLOYING'): void {
+    this.reset(title);
+    this.reveal();
+  }
+
+  /** Ready for a load it does not show yet (under the cold open): progress still advances, hidden. */
+  reset(title = 'THALASSA // DEPLOYING'): void {
     this.progress = 0;
     this.onBack = null;
     this.titleEl.textContent = title;
@@ -127,6 +133,11 @@ export class LoadingScreen {
     this.trackEl.setAttribute('aria-valuenow', '0');
     this.pctEl.textContent = '0%';
     this.stageEl.textContent = 'Initializing…';
+    this.element.classList.remove('out');
+  }
+
+  /** Show it at the progress it has reached. */
+  reveal(): void {
     this.element.classList.remove('out');
     this.element.hidden = false;
   }

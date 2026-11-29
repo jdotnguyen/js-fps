@@ -4,7 +4,7 @@ import { yieldFrame, yieldIdle } from '../core/yieldFrame.ts';
 import { Intercom } from './intercom.ts';
 import { OCCLUSION_MIN_DISTANCE, occludeVoice, type Occluder } from './occlusion.ts';
 import { DEFAULT_REVERB, REVERB_CROSSFADE, REVERB_SPECS, renderReverbIr, resolveReverb, type ReverbPreset } from './reverb.ts';
-import { SAMPLE_URLS, SOUND_SPECS, type SampleName, type SoundName } from './sounds.ts';
+import { COLD_OPEN_SAMPLES, SAMPLE_URLS, SOUND_SPECS, type SampleName, type SoundName } from './sounds.ts';
 
 /**
  * Web Audio engine (spec: openspec/specs/audio-mix): five buses -> master -> limiter, with the damage
@@ -500,7 +500,9 @@ export class AudioEngine {
    * decoding of remaining ambience/gore/zombie samples.
    */
   async loadGameplaySamples(opts: { onProgress?: (done: number, total: number) => void } = {}): Promise<{ background: Promise<void> }> {
-    const all = Object.keys(SAMPLE_URLS) as SampleName[];
+    // The cold open's clips play on the title before any session, never in one (openspec intro-cold-open).
+    const coldOpen = new Set<string>(COLD_OPEN_SAMPLES);
+    const all = (Object.keys(SAMPLE_URLS) as SampleName[]).filter((n) => !coldOpen.has(n));
     const priority = all.filter((n) => isPrioritySample(n));
     const rest = all.filter((n) => !isPrioritySample(n));
     await this.loadSamples({ names: priority, concurrency: 4, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
@@ -540,6 +542,21 @@ export class AudioEngine {
     f.exponentialRampToValueAtTime(cutoff, now + 0.03);
     f.setValueAtTime(cutoff, now + seconds);
     f.exponentialRampToValueAtTime(OPEN_CUTOFF, now + seconds + 0.25);
+  }
+
+  /** Close the muffle down to `cutoff` Hz over `seconds` and leave it there (the menu's signal loss); `openMuffle` undoes it. */
+  sweepMuffle(cutoff: number, seconds: number): void {
+    const f = this.muffleFilter.frequency;
+    const now = this.ctx.currentTime;
+    f.cancelScheduledValues(now);
+    f.setValueAtTime(Math.min(f.value, 8000), now);
+    f.exponentialRampToValueAtTime(cutoff, now + Math.max(0.01, seconds));
+  }
+
+  openMuffle(): void {
+    const f = this.muffleFilter.frequency;
+    f.cancelScheduledValues(this.ctx.currentTime);
+    f.setValueAtTime(OPEN_CUTOFF, this.ctx.currentTime);
   }
 
   setMasterVolume(v: number): void {
@@ -724,6 +741,17 @@ export class AudioEngine {
         else this.fadeStop(source, gain, fadeSeconds);
       },
     };
+  }
+
+  /** Fetch and decode a file outside the registry's own loading (the cold open's clips on the title), or null on failure. */
+  async decodeUrl(url: string): Promise<AudioBuffer | null> {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      return await this.ctx.decodeAudioData(await res.arrayBuffer());
+    } catch {
+      return null;
+    }
   }
 
   /** A stereo buffer from rendered channels, for `loopStereo`. A buffer is not tied to the engine that made it. */

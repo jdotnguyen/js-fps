@@ -244,3 +244,67 @@
   background: rgb(5 9 12 / 0.72);
   border: 1px solid currentColor;
 }
+
+/*
+ * Opening credits and the station caption (openingCredits.ts, intro-sequence spec "Opening credits"). The logo card is
+ * centred; the rest sit lower left, high enough to clear two or three subtitle lines above the letterbox bar. Above the
+ * bars and the fade (z 8-9), level with the subtitles (z 10). CSS fades only.
+ */
+.opening-credits { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+.opening-card,
+.opening-caption {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+.opening-card.on,
+.opening-caption.on { opacity: 1; }
+.opening-card.cut,
+.opening-caption.cut { transition: none; }
+.opening-card[data-place='centre'] {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.opening-card[data-place='lower-left'] {
+  left: 4vw;
+  bottom: calc(11vh + 9rem);
+  max-width: min(30rem, 40vw);
+  text-align: left;
+}
+.opening-card-eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.32em;
+  color: rgb(207 232 240 / 0.62);
+  margin-bottom: 0.5rem;
+}
+.opening-card-title {
+  font-size: clamp(1.1rem, 2.2vw, 1.7rem);
+  font-weight: 300;
+  letter-spacing: 0.28em;
+  color: #f0f7fa;
+  text-shadow: 0 0 18px rgb(0 0 0 / 0.8), 0 0 26px rgb(207 232 240 / 0.15);
+}
+.opening-card-title.opening-card-logo { width: min(60vw, 38rem); letter-spacing: normal; text-shadow: none; }
+.opening-card-sub {
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  color: #a3e635;
+  opacity: 0.85;
+}
+.opening-caption {
+  left: 4vw;
+  top: calc(11vh + 1.5rem);
+  font-family: var(--mono, ui-monospace, monospace);
+  color: #e6f4f1;
+  text-shadow: 0 0 10px rgb(0 0 0 / 0.9);
+}
+.opening-caption-text { font-size: 1.05rem; letter-spacing: 0.18em; text-transform: uppercase; }
+.opening-caption-detail { margin-top: 0.3rem; font-size: 0.82rem; letter-spacing: 0.12em; opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) {
+  .opening-card, .opening-caption { transition-duration: 0.25s; }
+}

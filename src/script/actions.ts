@@ -408,9 +408,10 @@ export const ACTIONS: Record<string, ActionDef> = {
    * constant) also widen a normal shot into a soft nudge (`give: 35, hold: 0.5`). `zoom` magnifies a shot of something
    * far off (2 doubles its size on screen) until the shot ends or the next one begins.
    * `sweep` (intro-sequence spec) pans steadily from `target` across to this second target over `duration`.
+   * `turn` ("left" or "right") turns that way onto the target instead of the shorter way, until within 10 deg of it.
    */
   playerFrame: act(
-    { target: optional(target), initial: optional(target), sweep: optional(target), duration: optional(numRange(0, 30)), give: optional(numRange(0, 60)), hold: optional(numRange(0, 5)), returnTime: optional(numRange(0.02, 3)), zoom: optional(numRange(1, 4)), clear: optional(bool), wait },
+    { target: optional(target), initial: optional(target), sweep: optional(target), duration: optional(numRange(0, 30)), give: optional(numRange(0, 60)), hold: optional(numRange(0, 5)), returnTime: optional(numRange(0.02, 3)), zoom: optional(numRange(1, 4)), turn: optional(oneOf(['left', 'right'] as const)), clear: optional(bool), wait },
     (s, ctx) => {
       if (!ctx.host.frame) return ctx.missing('playerFrame');
       endConversation(ctx);
@@ -418,7 +419,7 @@ export const ACTIONS: Record<string, ActionDef> = {
         ctx.host.frame(null, 0, 0);
         return;
       }
-      const opts: FrameOptions = { ...(s.hold !== undefined ? { hold: s.hold } : {}), ...(s.returnTime !== undefined ? { returnTime: s.returnTime } : {}), ...(s.zoom !== undefined ? { zoom: s.zoom } : {}) };
+      const opts: FrameOptions = { ...(s.hold !== undefined ? { hold: s.hold } : {}), ...(s.returnTime !== undefined ? { returnTime: s.returnTime } : {}), ...(s.zoom !== undefined ? { zoom: s.zoom } : {}), ...(s.turn !== undefined ? { turn: s.turn } : {}) };
       if (s.target === 'heading') {
         if (!ctx.host.frameHeading) return ctx.missing('playerFrame heading');
         const duration = s.duration ?? 0.8;
@@ -669,6 +670,14 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (!ctx.host.titleCard) return ctx.missing('titleCard');
     ctx.host.titleCard(s.title, s.sub ?? '', s.s ?? 4);
     if (s.wait) return timed(s.s ?? 4);
+  }),
+  /**
+   * Opening credit (intro-sequence spec "Opening credits"): headline card `card` (0 is the THALASSA logo, centred; the
+   * rest lower left) fades in, holds and fades out over the scene. One at a time: a new card replaces the last.
+   */
+  credit: act({ card: numRange(0, 9) }, (s, ctx) => {
+    if (!ctx.host.credit) return ctx.missing('credit');
+    ctx.host.credit(Math.round(s.card));
   }),
   /**
    * NPC hand-off (intro-sequence spec): the NPC holds `item` out and an interact prompt appears on them;
@@ -992,6 +1001,8 @@ const SKIPS: Record<string, SkipFn> = {
   fade: (s, ctx) => ctx.host.fade?.(s['to'] as number, 0),
   // The card has been and gone.
   titleCard: NOOP,
+  // A skip removes any credit card on screen, and no later one shows.
+  credit: (_s, ctx) => ctx.host.clearCredits?.(),
   water: (s, ctx) => void ctx.host.water?.(s['room'] as string, s['level'] as number, 0),
   light: (s, ctx) => void ctx.host.light?.(s['id'] as string, s['pattern'] as string, s['tint'] as string | undefined),
   say: (s, ctx) => ctx.host.markLinePlayed?.(s['line'] as string),

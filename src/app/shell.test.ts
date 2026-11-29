@@ -182,3 +182,116 @@ test('SessionCoordinator hands each title its own preload and never reuses one a
   await auto.start({ kind: 'newGame', slot: 0, difficulty: 'standard' });
   assert.equal(handed[handed.length - 1], null);
 });
+
+/** A New Game from the menu with a cold open (cold-open spec, openspec intro-cold-open D6). */
+function coldOpenRig(opts: { coldOpen?: boolean } = {}) {
+  const log: string[] = [];
+  let endCold!: (how: 'ended' | 'skipped') => void;
+  let finishLoad!: () => void;
+  let failLoad!: (e: Error) => void;
+  const host: SessionLifecycleHost = {
+    showTitleBackdrop: () => log.push('backdrop:show'),
+    hideTitleBackdrop: () => log.push('backdrop:hide'),
+    showTitleMenu: () => log.push('menu:title'),
+    hideMenu: () => log.push('menu:hide'),
+    showLoading: () => log.push('loading:show'),
+    prepareLoading: () => log.push('loading:prepare'),
+    revealLoading: () => log.push('loading:reveal'),
+    hideLoading: async () => void log.push('loading:hide'),
+    showLoadError: (msg) => log.push(`loading:error:${msg}`),
+    setTitleMusic: () => log.push('music:title'),
+    startColdOpen: () =>
+      opts.coldOpen === false
+        ? null
+        : (log.push('cold:start'),
+          {
+            ended: new Promise<'ended' | 'skipped'>((r) => (endCold = r)),
+            fadeOut: async () => void log.push('cold:fadeOut'),
+            stop: () => log.push('cold:stop'),
+          }),
+    createSession: (intent) => {
+      log.push(`session:create:${intent.kind === 'newGame' && intent.held ? 'held' : 'live'}`);
+      return new Promise<PlaySession>((resolve, reject) => {
+        finishLoad = () =>
+          resolve({
+            levelId: 'slice01',
+            game: {} as PlaySession['game'],
+            resetTutorials: () => undefined,
+            dispose: () => log.push('session:dispose'),
+            start: () => log.push('session:start'),
+          });
+        failLoad = reject;
+      });
+    },
+  };
+  const coordinator = new SessionCoordinator(host);
+  coordinator.enterTitle();
+  log.length = 0;
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  return { log, coordinator, endCold: (h: 'ended' | 'skipped') => endCold(h), finishLoad: () => finishLoad(), failLoad: (e: Error) => failLoad(e), flush };
+}
+
+test('cold open: the session loads held, shows nothing, and starts only when the cold open has played through', async () => {
+  const r = coldOpenRig();
+  r.coordinator.menuAdapter().newGame(0, 'standard');
+  await r.flush();
+  assert.deepEqual(r.log, ['cold:start', 'loading:prepare', 'session:create:held'], 'no loading screen, and the menu stays up for the signal loss');
+  r.finishLoad();
+  await r.flush();
+  assert.ok(!r.log.includes('session:start'), 'a ready session waits for the cold open');
+  r.endCold('ended');
+  await r.flush();
+  assert.ok(r.log.indexOf('session:start') >= 0 && r.log.indexOf('session:start') < r.log.indexOf('cold:stop'));
+  assert.ok(!r.log.includes('loading:reveal') && !r.log.includes('loading:show'));
+  assert.ok(r.coordinator.active);
+});
+
+test('cold open: skipped with the session ready, the intro starts and the cold open fades off it, no loading screen', async () => {
+  const r = coldOpenRig();
+  r.coordinator.menuAdapter().newGame(0, 'standard');
+  await r.flush();
+  r.finishLoad();
+  await r.flush();
+  r.endCold('skipped');
+  await r.flush();
+  const at = (k: string) => r.log.indexOf(k);
+  assert.ok(at('session:start') < at('cold:fadeOut') && at('cold:fadeOut') < at('cold:stop'));
+  assert.ok(!r.log.includes('loading:reveal'));
+});
+
+test('cold open: over before the load is done, the loading screen shows at its progress and the session starts when ready', async () => {
+  for (const how of ['ended', 'skipped'] as const) {
+    const r = coldOpenRig();
+    r.coordinator.menuAdapter().newGame(0, 'standard');
+    await r.flush();
+    r.endCold(how);
+    await r.flush();
+    assert.ok(r.log.includes('loading:reveal') && r.log.includes('cold:stop'), how);
+    assert.ok(!r.log.includes('loading:show'), 'revealed at its progress, not restarted');
+    assert.ok(!r.log.includes('session:start'));
+    r.finishLoad();
+    await r.flush();
+    assert.ok(r.log.includes('session:start') && r.log.at(-1) === 'loading:hide', how);
+  }
+});
+
+test('cold open: a load that fails stops the cold open and shows the error', async () => {
+  const r = coldOpenRig();
+  r.coordinator.menuAdapter().newGame(0, 'standard');
+  await r.flush();
+  r.failLoad(new Error('missing level'));
+  await r.flush();
+  assert.ok(r.log.indexOf('cold:stop') >= 0 && r.log.indexOf('cold:stop') < r.log.indexOf('loading:error:missing level'));
+  assert.equal(r.coordinator.active, null);
+});
+
+test('no cold open for a developer URL (?debug&jump= or ?seq=), Continue or Load game: the loading screen as before', async () => {
+  const r = coldOpenRig({ coldOpen: false });
+  r.coordinator.menuAdapter().newGame(0, 'standard');
+  await r.flush();
+  assert.deepEqual(r.log.slice(0, 4), ['menu:hide', 'backdrop:hide', 'loading:show', 'session:create:live']);
+  const s = coldOpenRig();
+  void s.coordinator.start({ kind: 'autoLoad', plan: { levelParam: 'slice01', jump: 'r11', seq: null, enemies: null, give: null } });
+  await s.flush();
+  assert.ok(!s.log.includes('cold:start') && s.log.includes('loading:show'));
+});

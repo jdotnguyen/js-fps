@@ -18,9 +18,11 @@ import * as power from './power.ts';
 import * as transit from './transit.ts';
 import * as roomLife from './roomLife.ts';
 import * as doors from './doors.ts';
+import * as coldOpen from './coldOpen.ts';
 
 export type { SoundSpec } from '../synth.ts';
 export { ZOMBIE_SPLASH_VARIANT } from './creatures.ts';
+export { COLD_OPEN_SAMPLES } from './coldOpen.ts';
 
 /**
  * Procedural sounds: fallbacks until recorded files load (spec audio-assets). Each generator renders a mono buffer from a
@@ -58,6 +60,7 @@ export const SAMPLE_URLS = {
   ...transit.samples,
   ...roomLife.samples,
   ...doors.samples,
+  ...coldOpen.samples,
 };
 
 export type SampleName = keyof typeof SAMPLE_URLS;
