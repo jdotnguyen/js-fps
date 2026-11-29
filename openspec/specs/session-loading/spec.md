@@ -105,6 +105,25 @@ After the player unlocks audio with a click or key press, the splash sequence SH
 - **WHEN** the game is opened with `?nosplash`
 - **THEN** the splash is not shown and the title or the requested session loads as before
 
+### Requirement: The splash cards are intro videos
+After the audio unlock, the splash SHALL play the JUST-IN-TIME engine intro video and then the J00K80 signature intro video, each to its end. Their sound SHALL play on the SFX bus, so the volume settings apply. Each video SHALL be provided as H.264 MP4 and as VP9 WebM. A video that cannot play or stalls SHALL NOT keep the player from reaching the title. With reduced motion, each card SHALL hold a still of its finished logo instead of playing. The `?zombiesplash` URL SHALL replace the developer video with the zombie act on the J00K80 logo image.
+
+#### Scenario: Default boot
+- **WHEN** the player unlocks audio on the loading screen
+- **THEN** the engine intro plays to its end, then the signature intro plays to its end, then the title menu shows
+
+#### Scenario: A browser without H.264
+- **WHEN** the browser cannot decode H.264
+- **THEN** both cards play their WebM versions
+
+#### Scenario: A video cannot play
+- **WHEN** a card's video fails to load or stalls past its length
+- **THEN** the splash moves on to the next stage
+
+#### Scenario: Reduced motion
+- **WHEN** the system asks for reduced motion
+- **THEN** each card shows a still frame of the finished logo for a fixed hold
+
 ### Requirement: No shader program is first compiled during play
 From the moment the loading screen fades out until the session ends, the game SHALL NOT compile a shader program for the first time. This holds at the graphics quality the session loaded with. Changing graphics quality during play and using developer tools are exempt.
 

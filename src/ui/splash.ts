@@ -3,9 +3,10 @@
  *   0. Loading screen (`#splash-loader`): mirrors boot progress while assets and the menu theme
  *      ("Pressure") render in parallel. Once ready, if browser autoplay keeps audio suspended,
  *      prompts for a click/keypress so the music starts *before* the splash screens begin.
- *   1. Engine splash (`#splash-engine`): "JUST-IN-TIME — REAL-TIME 3D ENGINE" with visor + light sweep.
- *   2. Developer splash (`#splash-dev`): "J00K80" with visor + volumetric lighting + flicker
- *      (or the legacy zombie act with `?zombiesplash`).
+ *   1. Engine splash (`#splash-engine`): the JUST-IN-TIME intro video (`public/assets/brand/just-in-time-intro.mp4`),
+ *      its flap ticks routed through the SFX bus. With reduced motion it holds the final lockup as a still.
+ *   2. Developer splash (`#splash-dev`): the J00K80 signature intro video (`public/assets/brand/j00k80-intro.mp4`),
+ *      the same way (or the legacy zombie act on the logo image with `?zombiesplash`).
  *
  * The splash cannot be skipped: it is the window the title uses to prepare the first session (title-preload spec).
  * Only the audio-unlock prompt in stage 0 takes a click or key press, because browsers require one for sound.
@@ -14,9 +15,16 @@
 import type { AudioEngine } from '../audio/engine.ts';
 import { ZOMBIE_SPLASH_VARIANT } from '../audio/sounds.ts';
 import { playAct, type Act, type ActSounds } from './splashAct.ts';
-import { playVisorSplash, VISOR_ACT_LENGTH } from './splashVisor.ts';
 
-const ENGINE_SPLASH_SEC = 4.2;
+/** An intro video: its length, and the frame with the whole logo up, shown as a still with reduced motion. */
+interface Intro {
+  sec: number;
+  stillSec: number;
+}
+const ENGINE_INTRO: Intro = { sec: 4.2, stillSec: 3.6 };
+const DEV_INTRO: Intro = { sec: 5.6, stillSec: 4.5 };
+/** Give up on a video that stalls or never loads this long after its own length. */
+const STALL_GRACE_MS = 3000;
 const REDUCED_HOLD_MS = 3200;
 const FADE_OUT_MS = 700;
 
@@ -67,6 +75,8 @@ export function startSplash(root: HTMLElement | null, search = location.search):
   const engineEl = root.querySelector<HTMLElement>('#splash-engine');
   const devEl = root.querySelector<HTMLElement>('#splash-dev');
   const logo = root.querySelector<HTMLImageElement>('#splash-dev img');
+  const engineVideo = root.querySelector<HTMLVideoElement>('#splash-engine video');
+  const devVideo = root.querySelector<HTMLVideoElement>('#splash-dev video');
 
   let audio: AudioEngine | null = null;
   let activeAct: Act | null = null;
@@ -100,25 +110,56 @@ export function startSplash(root: HTMLElement | null, search = location.search):
     observer.disconnect();
   };
 
-  const runCard = async (el: HTMLElement | null, target: HTMLElement | null, sec: number): Promise<void> => {
-    if (!el) return;
+  // Show a card for a fixed hold (reduced motion, or no video in the page).
+  const holdCard = async (el: HTMLElement): Promise<void> => {
     el.hidden = false;
+    await new Promise((resolve) => window.setTimeout(resolve, REDUCED_HOLD_MS));
+    el.hidden = true;
+  };
+
+  // Play an intro video to its end. Its sound goes through the SFX bus so the volume settings apply.
+  const playVideo = async (el: HTMLElement, video: HTMLVideoElement, intro: Intro): Promise<void> => {
+    if (audio) {
+      try {
+        audio.ctx.createMediaElementSource(video).connect(audio.buses.sfx);
+      } catch {
+        // No routing: the element plays its own sound.
+      }
+    }
+    el.hidden = false;
+    // With <source> children, a video nothing can play reports its error on the last source, not on itself.
+    const lastSource = video.querySelector?.('source:last-of-type') ?? null;
     await new Promise<void>((resolve) => {
-      let timer = 0;
+      let settled = false;
       const done = (): void => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
-        activeAct?.stop();
-        activeAct = null;
+        video.removeEventListener('ended', done);
+        video.removeEventListener('error', done);
+        lastSource?.removeEventListener('error', done);
         resolve();
       };
-      if (!reduceMotion && target) {
-        activeAct = playVisorSplash(root, target, sec);
-        void activeAct.finished.then(done);
-      } else {
-        timer = window.setTimeout(done, REDUCED_HOLD_MS);
-      }
+      const timer = window.setTimeout(done, intro.sec * 1000 + STALL_GRACE_MS);
+      video.addEventListener('ended', done);
+      video.addEventListener('error', done);
+      lastSource?.addEventListener('error', done);
+      video.currentTime = 0;
+      video.play().catch(() => {
+        // Autoplay refused with sound: play it muted rather than skip the card.
+        video.muted = true;
+        video.play().catch(done);
+      });
     });
+    video.pause();
     el.hidden = true;
+  };
+
+  const runIntro = async (el: HTMLElement | null, video: HTMLVideoElement | null, intro: Intro): Promise<void> => {
+    if (!el) return;
+    if (video && !reduceMotion) return playVideo(el, video, intro);
+    if (video) video.currentTime = intro.stillSec;
+    return holdCard(el);
   };
 
   return {
@@ -141,11 +182,13 @@ export function startSplash(root: HTMLElement | null, search = location.search):
 
       if (loaderEl) loaderEl.hidden = true;
 
-      // Stage 1: Engine splash ("JUST-IN-TIME").
-      await runCard(engineEl, engineEl, ENGINE_SPLASH_SEC);
+      // Stage 1: Engine splash (the JUST-IN-TIME intro video).
+      await runIntro(engineEl, engineVideo, ENGINE_INTRO);
 
-      // Stage 2: Developer splash ("J00K80").
+      // Stage 2: Developer splash (the J00K80 signature intro video).
       if (zombieEasterEgg && !reduceMotion && devEl && logo) {
+        if (devVideo) devVideo.hidden = true;
+        logo.hidden = false;
         devEl.hidden = false;
         await new Promise<void>((resolve) => {
           const done = (): void => {
@@ -163,7 +206,7 @@ export function startSplash(root: HTMLElement | null, search = location.search):
           }
         });
       } else {
-        await runCard(devEl, logo, VISOR_ACT_LENGTH);
+        await runIntro(devEl, devVideo, DEV_INTRO);
       }
 
       cleanup();
@@ -173,6 +216,8 @@ export function startSplash(root: HTMLElement | null, search = location.search):
     },
     abort() {
       activeAct?.stop();
+      engineVideo?.pause();
+      devVideo?.pause();
       cleanup();
       root.remove();
     },

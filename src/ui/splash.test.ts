@@ -105,3 +105,63 @@ test('the audio-unlock prompt still waits for a key press, then the splash plays
     mock.timers.reset();
   }
 });
+
+function fakeVideo(): { currentTime: number; muted: boolean; hidden: boolean; plays: number; listeners: Record<string, Handler>; play: () => Promise<void>; pause: () => void; addEventListener: (t: string, h: Handler) => void; removeEventListener: (t: string) => void } {
+  const v = {
+    currentTime: 9,
+    muted: false,
+    hidden: false,
+    plays: 0,
+    listeners: {} as Record<string, Handler>,
+    play: async () => void v.plays++,
+    pause: () => undefined,
+    addEventListener: (type: string, h: Handler) => void (v.listeners[type] = h),
+    removeEventListener: (type: string) => void delete v.listeners[type],
+  };
+  return v;
+}
+
+test('both cards play their intro videos to the end, their sound on the SFX bus', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  g.matchMedia = () => ({ matches: false });
+  try {
+    const { root, engine, dev } = fakeRoot();
+    const engineVideo = fakeVideo();
+    const devVideo = fakeVideo();
+    const videos: Record<string, unknown> = { '#splash-engine video': engineVideo, '#splash-dev video': devVideo };
+    const querySelector = (root as unknown as { querySelector: (s: string) => unknown }).querySelector;
+    Object.assign(root, { querySelector: (sel: string) => videos[sel] ?? querySelector(sel) });
+    const sfx = { name: 'sfx' };
+    const routed: unknown[] = [];
+    const ctx = { state: 'running', createMediaElementSource: (v: unknown) => ({ connect: (to: unknown) => void routed.push([v, to]) }) };
+
+    const splash = startSplash(root, '');
+    splash.attachAudio({ ctx, buses: { sfx } } as never);
+    const finished = splash.finish();
+    await Promise.resolve();
+    assert.equal(engine.hidden, false, 'the engine card is showing');
+    assert.equal(engineVideo.plays, 1, 'its video plays');
+    assert.equal(engineVideo.currentTime, 0, 'from its start');
+    assert.deepEqual(routed, [[engineVideo, sfx]], 'its sound goes through the SFX bus');
+
+    mock.timers.tick(5000);
+    await Promise.resolve();
+    assert.equal(engine.hidden, false, 'a slow video is not cut off at its nominal length');
+
+    engineVideo.listeners.ended!({});
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    assert.equal(engine.hidden, true, 'the engine card ends when its video ends');
+    assert.equal(dev.hidden, false, 'then the developer card shows');
+    assert.equal(devVideo.plays, 1, 'and plays the signature video');
+    assert.deepEqual(routed[1], [devVideo, sfx]);
+
+    devVideo.listeners.ended!({});
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    assert.equal(dev.hidden, true, 'the developer card ends when its video ends');
+    mock.timers.tick(700); // the fade-out
+    await finished;
+  } finally {
+    g.matchMedia = () => ({ matches: true });
+    mock.timers.reset();
+  }
+});
