@@ -97,7 +97,7 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 9. Integration
 
-- [ ] 9.1 Run `npm run typecheck`, `npm test` and `npm run build`. Play the slice's credits from the stinger with
+- [x] 9.1 Run `npm run typecheck`, `npm test` and `npm run build`. Play the slice's credits from the stinger with
       `?slot=scratch&memprobe` and check that the scene's memory is freed after it and when Escape closes it mid-scene
       (spec `runtime-memory`). Close the browser and stop the server when done.
 
