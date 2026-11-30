@@ -2,10 +2,10 @@
 
 ## 1. Scene sandbox (design D1)
 
-- [ ] 1.1 Add `sandbox/topside-call.html` and `src/sandbox/topsideCallSandbox.ts`: load the real scene without starting
+- [x] 1.1 Add `sandbox/topside-call.html` and `src/sandbox/topsideCallSandbox.ts`: load the real scene without starting
       its clock; `seek(t)`, `probe()` (head pitch, roll and angle off the lens; hand clearances; skin in the phone or
       tablet; joints; index fingertip), `view(position, target, lens)` and `heightAt(x, z)`.
-- [ ] 1.2 Add `scripts/topside-call-frames.mjs`: drive the sandbox in a headless browser with Vite's reload stubbed,
+- [x] 1.2 Add `scripts/topside-call-frames.mjs`: drive the sandbox in a headless browser with Vite's reload stubbed,
       saving a frame and a probe at each shot's middle and each set movement. Verify that its frames match a capture of
       the real scene from the end credits.
 

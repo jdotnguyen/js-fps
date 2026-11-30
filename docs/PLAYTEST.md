@@ -25,6 +25,14 @@ again with `node scripts/capture-cam04.mjs`: it plays the stinger in a private b
 clock and writes the clip's cut to static into `src/data/cinematic/topside_call.json`. Rerun it too after retiming the
 scene's shots, since the clip's held frame is laid out on them.
 
+To check the masked man's body in the post-credits scene without playing to the end of the slice, open
+`/sandbox/topside-call.html?shot=<id>` on your own dev server (`npx vite --port 5200`; AGENTS.md, Shared Machine). It
+draws any moment of the scene (`?t=<seconds>`, or `topsideCall.seek(t)` from the console). `topsideCall.probe()` measures
+his head and how far each hand sits over what is under it, and `topsideCall.view(position, target, lens)` looks from
+anywhere. `node scripts/topside-call-frames.mjs --url http://localhost:5200/` saves a frame and a probe for every shot.
+His hands' places and his look's limit are `staging.body` in `src/data/cinematic/topside_call.json` (openspec
+`fix-topside-body`), and `src/cinematic/topsideCallBody.test.ts` checks them against the real room.
+
 ## Tomas’s squad arrival
 
 In a clear corridor with both squadmates following, walk straight ahead, stop until Tomas catches up, then double back past him and stop again. Watch his head against his coat buttons as he slows. On the second arrival he and Giles cross sides and stop close together: Tomas steps away from Giles still facing Jay, with no turn past Jay and back. When Jay walks past or straight at either of them while they stand, they step aside without turning their backs, and Jay gets through. Check once before the Lab B drop with his hands free.
