@@ -730,6 +730,15 @@ export const ACTIONS: Record<string, ActionDef> = {
       ctx.host.gore(s.kind, at, dir ?? { x: at.x, y: at.y + 1, z: at.z }, s.count, s.size, clip);
     },
   ),
+  /**
+   * The running episode's title card (episode-title-card spec; add-episode-select D8): its text is the episode's own. It
+   * never blocks the sequence: it shows over live play once the player has control and no fight is on, once per
+   * playthrough.
+   */
+  episodeCard: act({}, (_s, ctx) => {
+    if (!ctx.host.episodeCard) return ctx.missing('episodeCard');
+    ctx.host.episodeCard();
+  }),
   /** A black title card over the game (ADR-0014 beat 8): `title`, an optional `sub`, held `s` seconds, then it fades. */
   titleCard: act({ title: str, sub: optional(str), s: optional(numRange(0.5, 60)), wait }, (s, ctx) => {
     if (!ctx.host.titleCard) return ctx.missing('titleCard');
@@ -1012,9 +1021,10 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (!ctx.host.giveItem(s.item)) ctx.host.warn(`${ctx.seqId}: giveItem: "${s.item}" is unknown or already held`);
   }),
 
-  endSlice: act({}, (_s, ctx) => {
+  // The episode is over (episode-progression spec; add-episode-select D6). Was `endSlice`.
+  endEpisode: act({}, (_s, ctx) => {
     ctx.host.events.emit('story:slice_end', {});
-    ctx.host.endSlice?.();
+    ctx.host.endEpisode?.();
   }),
 };
 
@@ -1098,6 +1108,8 @@ const SKIPS: Record<string, SkipFn> = {
   },
   // The card has been and gone.
   titleCard: NOOP,
+  // Skipped before it showed, the episode card still comes, once the player has control (episode-title-card spec).
+  episodeCard: (_s, ctx) => ctx.host.episodeCard?.(),
   // A skip removes any credit card on screen, and no later one shows.
   credit: (_s, ctx) => ctx.host.clearCredits?.(),
   water: (s, ctx) => void ctx.host.water?.(s['room'] as string, s['level'] as number, 0),

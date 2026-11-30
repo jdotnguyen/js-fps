@@ -5,6 +5,8 @@ import { formatPlayTime, type SaveData, type SaveEntry, type SaveStore, type Slo
 import { button, h } from '../dom.ts';
 import { Menu, type Screen } from './menu.ts';
 import { createTitleWordmark } from './titleWordmark.ts';
+import { comingSoonScreen, creditsListScreen, episodeListScreen, resumeChoice, titleCreditsChoice, type EpisodeRecord } from './episodeScreens.ts';
+import type { EpisodeManifest } from '../../data/types/episode.ts';
 
 /** Narrow game surface the menus need (satisfied by `Game` and by `AppShell`'s lazy proxy). */
 export interface MenuGameAdapter {
@@ -12,8 +14,11 @@ export interface MenuGameAdapter {
   readonly difficulty: DifficultyId;
   readonly playTime: number;
   readonly location: string;
-  newGame(slot: number, difficulty: DifficultyId): void;
+  /** Start `episode` at its beginning in `slot` (episode-select spec). */
+  newGame(episode: string, slot: number, difficulty: DifficultyId): void;
   load(save: SaveData): void;
+  /** Start the episode after a finished one (`save.next`) in its slot, with the loadout it ended with (D7). */
+  continueEpisode(save: SaveData): void;
   resume(): void;
   setDifficulty(id: DifficultyId): void;
   manualSave(): void;
@@ -28,8 +33,11 @@ export interface MenuDeps {
   events: EventBus;
   /** Settings > Accessibility "Reset tutorials" (ADR-0025). */
   resetTutorials?: () => void;
-  /** Opens the end-credits overlay from the title menu. */
-  showCredits?: () => void;
+  /** Opens the end-credits overlay from the title menu, for `episode` (Episode 1 when absent). */
+  showCredits?: (episode?: string) => void;
+  /** Every episode, in number order (add-episode-select D1), and the player's record of them (D4). */
+  episodes: readonly EpisodeManifest[];
+  profile: EpisodeRecord;
 }
 
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
@@ -44,8 +52,12 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
   });
 
   const diffLabel = (id: DifficultyId): string => difficulties[id].label;
+  const episodeDone = (s: SaveData): string => {
+    const e = deps.episodes.find((x) => x.id === s.episode);
+    return s.next && e ? `Episode ${e.number} complete · ` : '';
+  };
   const describe = (s: SaveData): string =>
-    `${s.location} · ${diffLabel(s.difficulty)} · ${formatPlayTime(s.playTime)} · ${new Date(s.savedAt).toLocaleString(undefined, {
+    `${episodeDone(s)}${s.location} · ${diffLabel(s.difficulty)} · ${formatPlayTime(s.playTime)} · ${new Date(s.savedAt).toLocaleString(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
     })}`;
@@ -77,13 +89,13 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
       ),
   });
 
-  const newGameScreen = (): Screen => ({
-    title: 'New game',
+  const newGameScreen = (episode: EpisodeManifest): Screen => ({
+    title: `Episode ${episode.number}: ${episode.title}`,
     subtitle: 'Choose a slot for this playthrough.',
     build: (m) =>
       saves.summaries().map((s) => {
         const pickDifficulty = (): void =>
-          m.push(difficultyScreen('Difficulty', null, (id) => game.newGame(s.slot, id)));
+          m.push(difficultyScreen('Difficulty', null, (id) => game.newGame(episode.id, s.slot, id)));
         return button(
           `Slot ${s.slot + 1}`,
           () =>
@@ -103,10 +115,21 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
       }),
   });
 
+  /**
+   * Pick a save up (Continue, Load game). An end-of-episode save never goes back into the finished episode: it continues
+   * into the next one when that is playable, or shows its Coming soon screen (add-episode-select D7, D11).
+   */
+  const resumeSave = (s: SaveData): void => {
+    const c = resumeChoice(s, deps.episodes);
+    if (c.kind === 'continue') game.continueEpisode(s);
+    else if (c.kind === 'comingSoon') menu.push(comingSoonScreen(c.episode));
+    else game.load(s);
+  };
+
   const entryButton = (label: string, entry: SaveEntry): Node => {
     if (entry.data) {
       const data = entry.data;
-      return button(label, () => game.load(data), {}, h('small', { text: describe(data) }));
+      return button(label, () => resumeSave(data), {}, h('small', { text: describe(data) }));
     }
     if (entry.error) return h('p', { class: 'menu-damaged', text: `${label}: damaged save (${entry.error})` });
     return h('p', { class: 'menu-empty', text: `${label}: none` });
@@ -259,11 +282,17 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
           reducedMotion: () => settings.get().reducedMotion,
         }),
       build: (m) => [
-        latest ? button('Continue', () => game.load(latest), { autofocus: true }, h('small', { text: describe(latest) })) : null,
-        button('New game', () => m.push(newGameScreen()), { autofocus: !latest }),
+        latest ? button('Continue', () => resumeSave(latest), { autofocus: true }, h('small', { text: describe(latest) })) : null,
+        button('New game', () => m.push(episodeListScreen({ episodes: deps.episodes, profile: deps.profile, choose: (e, menu) => menu.push(newGameScreen(e)) })), {
+          autofocus: !latest,
+        }),
         button('Load game', () => m.push(loadScreen()), { disabled: !any }),
         button('Settings', () => m.push(settingsScreen())),
-        button('Credits', () => deps.showCredits?.()),
+        button('Credits', () => {
+          const c = titleCreditsChoice(deps.episodes, deps.profile);
+          if (c.kind === 'play') deps.showCredits?.(c.episode);
+          else m.push(creditsListScreen(c.episodes, (id) => deps.showCredits?.(id)));
+        }),
         h('p', { class: 'menu-foot', text: 'Headphones recommended.' }),
       ],
     };

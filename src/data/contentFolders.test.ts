@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CONTENT_GLOBS, contentFile, contentFiles, episodeDir, episodeIds } from './contentFolders.ts';
 import { validateSequences } from '../script/schema.ts';
@@ -36,7 +36,7 @@ test('content folders: the browser globs find the same files as the Node helper'
 });
 
 test('content folders: Episode 1 holds the slice and shared content stays shared', () => {
-  assert.deepEqual(episodeIds(), ['ep01']);
+  assert.deepEqual(episodeIds(), ['ep01', 'ep02']);
   assert.equal(contentFile('sequences', 'intro_shift_change.json').pathname.includes('/episodes/ep01/sequences/'), true);
   assert.equal(contentFile('sequences', 'test_drop.json').pathname.includes('/data/sequences/'), true);
   assert.equal(contentFile('dialogue', 'speakers.json').pathname.includes('/data/dialogue/'), true);
@@ -58,7 +58,12 @@ test('content folders: a dialogue line id in two episodes fails naming both file
 });
 
 test('content folders: objective ids are unique across every episode, and a shared one fails naming both files', () => {
-  const files = Object.fromEntries(episodeIds().map((id) => [`episodes/${id}/objectives.json`, JSON.parse(readFileSync(new URL('objectives.json', episodeDir(id)), 'utf8'))]));
+  const files = Object.fromEntries(
+    episodeIds()
+      .filter((id) => existsSync(new URL('objectives.json', episodeDir(id))))
+      .map((id) => [`episodes/${id}/objectives.json`, JSON.parse(readFileSync(new URL('objectives.json', episodeDir(id)), 'utf8'))]),
+  );
+  assert.ok('episodes/ep01/objectives.json' in files);
   checkObjectiveIdsUnique(files);
   assert.throws(() => checkObjectiveIdsUnique({ 'episodes/ep01/objectives.json': { find_x: {} }, 'episodes/ep02/objectives.json': { find_x: {} } }), {
     message: 'episodes/ep02/objectives.json > find_x: duplicate objective id "find_x" (also in episodes/ep01/objectives.json)',

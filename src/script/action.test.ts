@@ -191,7 +191,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
     gore: (kind) => void log.push(`gore ${kind}`),
     hush: (speakers) => void log.push(speakers ? `hush ${speakers.join(",")}` : "hush off"),
     titleCard: (title) => void cards.push(title),
-    endSlice: () => void ended++,
+    endEpisode: () => void ended++,
     spawnGroup: (g) => {
       const st = groups.get(g);
       if (!st || st.triggered) return false;
@@ -1425,7 +1425,7 @@ test('r11_power_cascade plays all three generator phase rumbles and energizes R1
 
 /** slice-stinger: the bloom turns Priya's corpse on camera; she says nothing (her one breath is her kill's beat line). */
 
-test('story:cliffhanger plays the title card and Priya CAM 04 stinger through to endSlice', async () => {
+test('story:cliffhanger plays the title card and Priya CAM 04 stinger through to endEpisode', async () => {
   const g = makeGame(['title_card', 'stinger_priya']);
   g.host.events.emit('story:cliffhanger', {});
   assert.equal(g.m.isRunning('title_card'), true);
@@ -2129,7 +2129,7 @@ test('r16-arrival-finale: surveillance reveal, the Juggernaut walks out and roar
   assert.ok(theme > g.log.indexOf('fade 1', roar) && g.log.indexOf('fade 1', roar) > roar, 'the menu theme from the top as the second roar cuts to black');
   assert.equal(g.feeds.at(-1)?.state, 'off');
   assert.equal(g.host.flags['r16_finale_done'], true);
-  assert.equal(cliffhanger, true, 'story:cliffhanger emitted to chain into title_card -> stinger_priya -> endSlice');
+  assert.equal(cliffhanger, true, 'story:cliffhanger emitted to chain into title_card -> stinger_priya -> endEpisode');
   assert.equal(g.m.isRunning('title_card'), true, 'title_card triggers immediately on story:cliffhanger');
   assert.equal(g.control.state.move, 'locked', 'the player stays locked during the blackout');
   await advance(g, 0.9);

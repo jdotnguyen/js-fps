@@ -48,8 +48,12 @@ export class TitleCard {
     parent.append(this.root);
   }
 
-  /** Fade in, hold, fade out. A new card replaces the old one. */
-  show(title: string, sub: string, seconds: number): void {
+  /**
+   * Fade in, hold, fade out. A new card replaces the old one. `overPlay`: over live play (the episode card), the
+   * lettering sits on a soft dark glow instead of black, so the player is never blinded while in control.
+   */
+  show(title: string, sub: string, seconds: number, opts: { overPlay?: boolean } = {}): void {
+    this.root.style.background = opts.overPlay ? 'radial-gradient(ellipse at center, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.35) 38%, rgb(0 0 0 / 0) 70%)' : '#000';
     this.cancelHold?.();
     if (this.dropLogo !== null) clearTimeout(this.dropLogo);
     this.dropLogo = null;

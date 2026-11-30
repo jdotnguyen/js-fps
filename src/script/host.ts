@@ -149,6 +149,8 @@ export interface SequenceHost {
   cameraFeed?(id: string, opts: CameraFeedOptions): void;
   /** Cosmetic gore at a point (`gore` action): `dir` is the point it is thrown toward. */
   gore?(kind: 'burst' | 'chunks' | 'pool' | 'splash', at: Vec3Like, dir: Vec3Like, count: number | undefined, size: number | undefined, clip?: { axis: 'x' | 'y' | 'z'; at: number; keep: 'above' | 'below' }): void;
+  /** The running episode's title card, queued until the player has control and no fight is on, once per playthrough. */
+  episodeCard?(): void;
   /** Black title card over the game for `seconds`, then it fades (`titleCard` action). */
   titleCard?(title: string, sub: string, seconds: number): void;
   /** Opening credit card `index` of the headline credits (`credit` action, intro-sequence spec "Opening credits"). */
@@ -194,7 +196,8 @@ export interface SequenceHost {
   giveItem?(id: string): boolean;
   /** Record a checkpoint in the game (autosave, toast). */
   checkpoint?(id: string, label: string | undefined): void;
-  endSlice?(): void;
+  /** The running episode is over: record it, autosave, and roll its credits (episode-progression spec). */
+  endEpisode?(): void;
   /**
    * NPC and transform actions (ADR-0006/0011): resolves when the action is finished.
    * A skipped scene sends `instant: true`: apply the end state now (teleport, final pose).

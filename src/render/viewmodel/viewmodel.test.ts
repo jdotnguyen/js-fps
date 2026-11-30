@@ -444,3 +444,16 @@ test('setHeldProp("power_cell") raises the glowing battery from below into view,
   r.press('fire');
   assert.equal(times(r, 'fired pistol').length, 1, 'weapon can fire again after inserting cell');
 });
+
+test('a new viewmodel starts on the stock loadout, and setAmmo puts saved counts back within the magazine', async () => {
+  const { STOCK_AMMO } = await import('../../game/loadout.ts');
+  const { vm } = rig();
+  for (const w of ['pistol', 'shotgun'] as const) {
+    assert.deepEqual(vm.ammoOf(w), { loaded: STOCK_AMMO[w].mag, reserve: STOCK_AMMO[w].reserve }, `${w} starts on STOCK_AMMO`);
+    assert.equal(vm.magSize(w), STOCK_AMMO[w].mag);
+  }
+  vm.setAmmo('pistol', 7, 24);
+  assert.deepEqual(vm.ammoOf('pistol'), { loaded: 7, reserve: 24 });
+  vm.setAmmo('shotgun', 40, -3);
+  assert.deepEqual(vm.ammoOf('shotgun'), { loaded: 6, reserve: 0 });
+});

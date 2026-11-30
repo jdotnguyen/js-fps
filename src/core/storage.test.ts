@@ -22,7 +22,7 @@ const save: SaveData = {
   savedAt: '2026-11-20T19:00:00.000Z',
   playTime: 30,
   difficulty: 'standard',
-  chapter: 'slice01',
+  episode: 'ep01', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } }, next: null,
   level: 'slice01',
   checkpoint: 'cp_first_contact',
   location: 'Commons',

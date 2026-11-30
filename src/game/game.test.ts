@@ -21,7 +21,7 @@ function sample(over: Partial<SaveData> = {}): SaveData {
     savedAt: '2026-11-20T03:00:00.000Z',
     playTime: 600,
     difficulty: 'standard',
-    chapter: 'slice01',
+    episode: 'ep01', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } }, next: null,
     level: 'slice01',
     checkpoint: 'cp_valve',
     location: 'Valve Room',
@@ -212,4 +212,91 @@ test('an overheard exchange heard before a checkpoint stays heard after loading 
   assert.equal(game.flags[heardFlag('overheard_bar_before')], true);
   director().update(0.1);
   assert.equal(said.length, 1, 'not said again');
+});
+
+/** A session's weapons and ammo, as the loadout port sees them. */
+function withLoadout() {
+  const s = setup();
+  Object.assign(s.player, { yaw: 0, pitch: 0, eyePosition: (v: THREE.Vector3) => v.set(0, 1.62, 0) });
+  (s.player.vitals as { hp: number; checkpoint: () => void }).checkpoint = () => {};
+  const held = { pistol: { mag: 12, reserve: 36 } as { mag: number; reserve: number } };
+  const applied: unknown[] = [];
+  (s.deps as unknown as { loadout: unknown }).loadout = {
+    capture: () => ({ weapons: ['pistol'], ammo: { pistol: { ...held.pistol } } }),
+    apply: (l: { ammo: { pistol?: { mag: number; reserve: number } } }) => {
+      applied.push(l);
+      if (l.ammo.pistol) held.pistol = { ...l.ammo.pistol };
+    },
+  };
+  return { ...s, held, applied };
+}
+
+test('a station save keeps the pistol at 7 loaded and 24 in reserve, and loading it gives them back (episode-progression)', () => {
+  const { game, held, saves } = withLoadout();
+  game.newGame(1, 'standard');
+  held.pistol = { mag: 7, reserve: 24 };
+  game.manualSave();
+  const saved = saves.read(1, 'manual').data!;
+  assert.deepEqual(saved.loadout, { weapons: ['pistol'], ammo: { pistol: { mag: 7, reserve: 24 } } });
+  assert.equal(saved.episode, 'ep01');
+  assert.equal(saved.next, null);
+  held.pistol = { mag: 0, reserve: 0 };
+  game.load(saved);
+  assert.deepEqual(held.pistol, { mag: 7, reserve: 24 });
+});
+
+test('a death restart keeps the ammo held (D11); a new game of an episode applies its stock loadout and records the episode', () => {
+  const { game, held, applied, saves, timers, events } = withLoadout();
+  game.newGame(0, 'standard', 'ep02', { loadout: { weapons: ['pistol', 'shotgun'], ammo: { pistol: { mag: 12, reserve: 36 }, shotgun: { mag: 6, reserve: 18 } } }, health: 80, items: ['card_l2'] });
+  assert.equal(game.episode, 'ep02');
+  assert.equal(game.flags['weapon:shotgun'], true, 'the shotgun is held');
+  assert.equal(applied.length, 1);
+  game.reachCheckpoint('cp_a', 'A');
+  assert.equal(saves.read(0, 'auto').data?.episode, 'ep02');
+  held.pistol = { mag: 2, reserve: 5 };
+  events.emit('player:died', {} as never);
+  for (let i = 0; i < 300; i++) timers.update(1 / 60);
+  assert.equal(applied.length, 1, 'nothing applied on the restart');
+  assert.deepEqual(held.pistol, { mag: 2, reserve: 5 });
+});
+
+test('the end-of-episode autosave records the finished episode, the next one and the loadout held at the end', () => {
+  const { game, held, saves } = withLoadout();
+  game.newGame(2, 'survival');
+  held.pistol = { mag: 3, reserve: 11 };
+  game.flags['slice_done'] = true;
+  game.writeEpisodeEnd('ep02');
+  const end = saves.read(2, 'auto').data!;
+  assert.equal(end.episode, 'ep01');
+  assert.equal(end.next, 'ep02');
+  assert.equal(end.difficulty, 'survival');
+  assert.equal(end.flags['slice_done'], true);
+  assert.deepEqual(end.loadout.ammo['pistol'], { mag: 3, reserve: 11 });
+});
+
+test('continuing into the next episode keeps the slot, difficulty, loadout, health and items, and starts with no story flags', () => {
+  const { game, held, applied, deps } = withLoadout();
+  const restored: string[][] = [];
+  (deps as unknown as { inventory: { restore: (i: string[]) => void } }).inventory.restore = (i) => void restored.push(i);
+  const end: SaveData = {
+    ...sample(),
+    slot: 2,
+    difficulty: 'standard',
+    episode: 'ep01',
+    next: 'ep02',
+    flags: { slice_done: true, 'weapon:shotgun': true, valve_done: true },
+    items: ['card_l2'],
+    player: { position: [1, 2, 3], yaw: 0, pitch: 0, health: 55, flashlightOn: true },
+    loadout: { weapons: ['pistol', 'shotgun'], ammo: { pistol: { mag: 4, reserve: 9 }, shotgun: { mag: 2, reserve: 7 } } },
+  };
+  game.startNextEpisode(end);
+  assert.equal(game.slot, 2);
+  assert.equal(game.episode, 'ep02');
+  assert.equal(game.checkpoint, null);
+  assert.deepEqual(game.flags, { 'weapon:shotgun': true }, 'only the weapons held carry, as flags');
+  assert.deepEqual(held.pistol, { mag: 4, reserve: 9 });
+  assert.equal(applied.length, 1);
+  assert.deepEqual(restored.at(-1), ['card_l2']);
+  assert.equal(game.mode, 'playing');
+  assert.throws(() => game.startNextEpisode({ ...end, next: null }), /no next episode/);
 });

@@ -16,6 +16,13 @@ import type { PlayerHud } from '../ui/hud/playerHud.ts';
 import type { World } from '../world/world.ts';
 import type { Inventory } from './inventory.ts';
 import { SAVE_VERSION, type SaveData, type SaveKind, type SaveStore } from './save.ts';
+import { stockLoadout, weaponsFromFlags, type EpisodeStart, type Loadout } from './loadout.ts';
+
+/** The weapons and ammo the player holds, read from and put back into the session (add-episode-select D5). */
+export interface LoadoutPort {
+  capture(): Loadout;
+  apply(loadout: Loadout): void;
+}
 
 /** Map knowledge the save carries (ADR-0024, `ui/mapModel.ts` MapState). */
 export interface MapPersistence {
@@ -66,9 +73,12 @@ export interface GameDeps {
   inventory: Inventory;
   /** Map state of the current level (ADR-0024), saved in `map` under the level id. */
   map?: MapPersistence | null | undefined;
+  /** Weapons and ammo, saved in `loadout`; absent in sessions without a viewmodel. */
+  loadout?: LoadoutPort | null | undefined;
 }
 
-const CHAPTER = 'slice01';
+/** The episode a playthrough is in when nothing says otherwise. */
+export const DEFAULT_EPISODE = 'ep01';
 /** Share of the master setting the menu theme and interface sounds play at under a pause screen (audio-mix). */
 const PAUSED_MENU_LEVEL = 0.45;
 /** Game over: fade to black, hold, then restart from the last checkpoint (ADR-0004). */
@@ -83,6 +93,8 @@ export class Game {
   mode: GameMode = 'title';
   slot = 0;
   difficulty: DifficultyId = 'standard';
+  /** The episode being played (`ep01`), saved in `episode`. */
+  episode = DEFAULT_EPISODE;
   playTime = 0;
   checkpoint: string | null = null;
   location = '';
@@ -114,10 +126,11 @@ export class Game {
     this.setMode('title');
   }
 
-  newGame(slot: number, difficulty: DifficultyId): void {
+  newGame(slot: number, difficulty: DifficultyId, episode = DEFAULT_EPISODE, start: EpisodeStart | null = null): void {
     this.d.saves.clearSlot(slot);
     this.slot = slot;
     this.difficulty = difficulty;
+    this.episode = episode;
     this.playTime = 0;
     this.checkpoint = null;
     this.location = '';
@@ -127,8 +140,42 @@ export class Game {
     this.d.map?.clear();
     this.d.world.resetToData?.();
     this.spawnAtStart();
+    // The episode's stock loadout (episode-select spec: an episode chosen from the list starts with it).
+    if (start) {
+      this.d.player.reset(start.health);
+      this.d.inventory.restore(start.items);
+      this.applyLoadout(start.loadout);
+    }
     this.enterPlaying();
     // The opening plays on rails and may be skipped; with none registered, play starts at once.
+    this.d.cutscene.playIntro();
+  }
+
+  /**
+   * Continue a playthrough into the episode after the one `save` finished (`save.next`; episode-progression spec, D7):
+   * the same slot and difficulty, the next episode from its beginning with no story flags, carrying the loadout, health
+   * and key items the last one ended with.
+   */
+  startNextEpisode(save: SaveData): void {
+    if (!save.next) throw new Error(`slot ${save.slot + 1}: no next episode to continue into`);
+    this.d.audio.discardHeld();
+    this.d.timers.clear();
+    this.cancelRestart();
+    this.slot = save.slot;
+    this.difficulty = save.difficulty;
+    this.episode = save.next;
+    this.playTime = save.playTime;
+    this.checkpoint = null;
+    this.location = '';
+    this.flags = {};
+    this.mapSaves = {};
+    this.d.map?.clear();
+    this.d.world.resetToData?.();
+    this.spawnAtStart();
+    this.d.player.reset(save.player.health);
+    this.d.inventory.restore(save.items);
+    this.applyLoadout(save.loadout);
+    this.enterPlaying();
     this.d.cutscene.playIntro();
   }
 
@@ -157,6 +204,7 @@ export class Game {
     if (opts.fromTitle) this.d.world.resetToData?.();
     this.slot = save.slot;
     this.difficulty = save.difficulty;
+    this.episode = save.episode;
     this.playTime = save.playTime;
     this.checkpoint = save.checkpoint;
     this.location = save.location;
@@ -168,6 +216,8 @@ export class Game {
     player.reset(save.player.health);
     player.placeAtEye(new THREE.Vector3().fromArray(save.player.position), save.player.yaw, save.player.pitch);
     this.d.flashlight.on = save.player.flashlightOn;
+    // A save loaded from the menus brings its weapons and ammo back; a death restart keeps what is held (D11).
+    if (opts.fromTitle) this.applyLoadout(save.loadout);
     this.enterPlaying();
     if (opts.toast) this.d.toasts.show(opts.toast, this.location || 'Section 07');
     this.d.hud.setFade(0, 0.9);
@@ -183,7 +233,7 @@ export class Game {
       savedAt: new Date().toISOString(),
       playTime: this.playTime,
       difficulty: this.difficulty,
-      chapter: CHAPTER,
+      episode: this.episode,
       level: this.d.world.id,
       checkpoint: this.checkpoint,
       location: this.location || 'Section 07',
@@ -197,7 +247,31 @@ export class Game {
       flags: { ...this.flags },
       items: this.d.inventory.list(),
       map: this.d.map ? { ...this.mapSaves, [this.d.world.id]: this.d.map.save() } : { ...this.mapSaves },
+      loadout: this.captureLoadout(),
+      next: null,
     };
+  }
+
+  /** Weapons and ammo held now: from the session, or the weapon flags with stock ammo where there is no viewmodel. */
+  captureLoadout(): Loadout {
+    if (this.d.loadout) return this.d.loadout.capture();
+    return stockLoadout(weaponsFromFlags(this.flags));
+  }
+
+  /** Hold these weapons (as `weapon:<w>` flags, which the rest of the game reads) with this ammo. */
+  applyLoadout(loadout: Loadout): void {
+    for (const w of loadout.weapons) if (w !== 'pistol') this.flags[`weapon:${w}`] = true;
+    this.d.loadout?.apply(loadout);
+  }
+
+  /**
+   * The end-of-episode autosave (episode-progression spec; add-episode-select D5, D6): the finished episode, the one that
+   * follows (`next`) and the loadout held at the end. Continue from the title picks the playthrough up from it.
+   */
+  writeEpisodeEnd(next: string | null): SaveData {
+    const save = { ...this.snapshot('auto'), next };
+    this.d.saves.write(save);
+    return save;
   }
 
   manualSave(): void {

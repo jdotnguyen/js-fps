@@ -4,6 +4,9 @@ import type { CreditEntry, EpisodeCredits, HeadlineCredit, ModelCredit } from '.
 
 export type { CreditEntry, EpisodeCredits, HeadlineCredit, ModelCredit };
 
+/** How a showing ended: the roll ran out, or the player closed it (add-episode-select D11). */
+export type CreditsClose = 'ended' | 'closed';
+
 export interface CreditsOptions {
   reducedMotion?: () => boolean;
   reducedFlashing?: () => boolean;
@@ -83,7 +86,7 @@ export class EndCredits {
   private raf = 0;
   private timers: Array<ReturnType<typeof setTimeout>> = [];
   private fastForward = false;
-  private onCloseCb: (() => void) | null = null;
+  private onCloseCb: ((how: CreditsClose) => void) | null = null;
   /** This showing, aborted when it closes: its sequence must never carry on into a later one. */
   private showing: AbortController | null = null;
   private inInterlude = false;
@@ -94,11 +97,10 @@ export class EndCredits {
   private scrollStarted = false;
   private scrollDone = false;
 
-  /** The episode's credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
-  private readonly credits: EpisodeCredits;
+  /** This showing's episode credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
+  private credits: EpisodeCredits = { headline: [], sections: [] };
 
-  constructor(parent: HTMLElement, credits: EpisodeCredits, opts: CreditsOptions = {}) {
-    this.credits = credits;
+  constructor(parent: HTMLElement, opts: CreditsOptions = {}) {
     this.opts = opts;
     this.canvas = h('canvas', { class: 'credits-visor', 'aria-hidden': 'true' });
     this.stage = h('div', { class: 'credits-stage' });
@@ -149,9 +151,10 @@ export class EndCredits {
    * is already black at the end of the slice. The cutscene has already shown the title, so this path starts on the
    * director credit.
    */
-  show(onClose?: () => void, opts: { instant?: boolean; fromSlice?: boolean; interlude?: CreditsInterlude } = {}): Promise<void> {
+  show(onClose: ((how: CreditsClose) => void) | undefined, opts: { credits: EpisodeCredits; instant?: boolean; fromSlice?: boolean; interlude?: CreditsInterlude }): Promise<void> {
     if (this.active) return Promise.resolve();
     this.active = true;
+    this.credits = opts.credits;
     this.showing = new AbortController();
     this.onCloseCb = onClose ?? null;
     this.fastForward = false;
@@ -195,7 +198,8 @@ export class EndCredits {
     });
   }
 
-  hide(): void {
+  /** Close the credits: `ended` when the roll has run out, `closed` for Escape or Close (the default). */
+  hide(how: CreditsClose = 'closed'): void {
     if (!this.active) return;
     this.active = false;
     this.fastForward = false;
@@ -220,7 +224,7 @@ export class EndCredits {
 
     const cb = this.onCloseCb;
     this.onCloseCb = null;
-    cb?.();
+    cb?.(how);
   }
 
   private wait(ms: number): Promise<void> {
@@ -362,7 +366,7 @@ export class EndCredits {
           this.scrollY = this.scrollEndY;
           this.scrollDone = true;
           void this.wait(1200).then(() => {
-            if (this.active) this.hide();
+            if (this.active) this.hide('ended');
           });
         }
         this.scrollTrack.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;

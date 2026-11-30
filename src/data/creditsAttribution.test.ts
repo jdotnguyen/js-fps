@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { validate } from '../core/validate.ts';
 import { episodeDir, episodeIds } from './contentFolders.ts';
 import { validateCredits, type EpisodeCredits } from './types/credits.ts';
@@ -52,7 +52,7 @@ function uncredited(rows: readonly Row[], credits: readonly EpisodeCredits[]): R
 }
 
 const md = readFileSync(new URL('../../CREDITS.md', import.meta.url), 'utf8');
-const episodes = episodeIds().map((id) =>
+const episodes = episodeIds().filter((id) => existsSync(new URL('credits.json', episodeDir(id)))).map((id) =>
   validate(validateCredits, JSON.parse(readFileSync(new URL('credits.json', episodeDir(id)), 'utf8')), `data/episodes/${id}/credits.json`),
 );
 

@@ -94,7 +94,7 @@ test('SessionCoordinator manages title -> load -> play -> quit-to-title disposal
     savedAt: '2026-11-22T00:00:00.000Z',
     playTime: 30,
     difficulty: 'standard',
-    chapter: 'slice01',
+    episode: 'ep01', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } }, next: null,
     level: 'slice01',
     checkpoint: 'cp_valve',
     location: 'Valve Room',
@@ -184,8 +184,9 @@ test('SessionCoordinator hands each title its own preload and never reuses one a
 });
 
 /** A New Game from the menu with a cold open (cold-open spec, openspec intro-cold-open D6). */
-function coldOpenRig(opts: { coldOpen?: boolean } = {}) {
+function coldOpenRig(opts: { coldOpen?: boolean; episodes?: Record<string, { level?: string; coldOpen?: boolean }> } = {}) {
   const log: string[] = [];
+  const intents: unknown[] = [];
   let endCold!: (how: 'ended' | 'skipped') => void;
   let finishLoad!: () => void;
   let failLoad!: (e: Error) => void;
@@ -209,7 +210,9 @@ function coldOpenRig(opts: { coldOpen?: boolean } = {}) {
             fadeOut: async () => void log.push('cold:fadeOut'),
             stop: () => log.push('cold:stop'),
           }),
+    ...(opts.episodes ? { episode: (id: string) => opts.episodes![id] ?? null } : {}),
     createSession: (intent) => {
+      intents.push(intent);
       log.push(`session:create:${intent.kind === 'newGame' && intent.held ? 'held' : 'live'}`);
       return new Promise<PlaySession>((resolve, reject) => {
         finishLoad = () =>
@@ -228,12 +231,38 @@ function coldOpenRig(opts: { coldOpen?: boolean } = {}) {
   coordinator.enterTitle();
   log.length = 0;
   const flush = () => new Promise((r) => setTimeout(r, 0));
-  return { log, coordinator, endCold: (h: 'ended' | 'skipped') => endCold(h), finishLoad: () => finishLoad(), failLoad: (e: Error) => failLoad(e), flush };
+  return { log, intents, coordinator, endCold: (h: 'ended' | 'skipped') => endCold(h), finishLoad: () => finishLoad(), failLoad: (e: Error) => failLoad(e), flush };
 }
+
+test('Continue into the next episode starts a nextEpisode load with no cold open (cold-open spec)', async () => {
+  const r = coldOpenRig({ episodes: { ep01: { level: 'slice01', coldOpen: true }, ep02: { level: 'deck02' } } });
+  const save = { slot: 1, next: 'ep02' } as unknown as Parameters<ReturnType<SessionCoordinator['menuAdapter']>['continueEpisode']>[0];
+  r.coordinator.menuAdapter().continueEpisode(save);
+  await r.flush();
+  assert.ok(!r.log.includes('cold:start'));
+  assert.deepEqual(r.intents[0], { kind: 'nextEpisode', save });
+  r.coordinator.menuAdapter().continueEpisode({ ...save, next: null });
+  await r.flush();
+  assert.equal(r.intents.length, 1, 'a save with no next episode starts nothing');
+});
+
+test('New Game of an episode loads its level; one without a cold open shows the loading screen (cold-open, session-loading)', async () => {
+  const r = coldOpenRig({ episodes: { ep01: { level: 'slice01', coldOpen: true }, ep02: { level: 'deck02' } } });
+  r.coordinator.menuAdapter().newGame('ep02', 1, 'standard');
+  await r.flush();
+  assert.deepEqual(r.log.slice(0, 4), ['menu:hide', 'backdrop:hide', 'loading:show', 'session:create:live']);
+  assert.ok(!r.log.includes('cold:start'));
+  assert.deepEqual(r.intents[0], { kind: 'newGame', episode: 'ep02', slot: 1, difficulty: 'standard', coldOpen: false, levelParam: 'deck02' });
+  const s = coldOpenRig({ episodes: { ep01: { level: 'slice01', coldOpen: true } } });
+  s.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
+  await s.flush();
+  assert.equal(s.log[0], 'cold:start', 'Episode 1 keeps its cold open');
+  assert.deepEqual(s.intents[0], { kind: 'newGame', episode: 'ep01', slot: 0, difficulty: 'standard', coldOpen: true, levelParam: 'slice01', held: true });
+});
 
 test('cold open: the session loads held, shows nothing, and starts only when the cold open has played through', async () => {
   const r = coldOpenRig();
-  r.coordinator.menuAdapter().newGame(0, 'standard');
+  r.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
   await r.flush();
   assert.deepEqual(r.log, ['cold:start', 'loading:prepare', 'session:create:held'], 'no loading screen, and the menu stays up for the signal loss');
   r.finishLoad();
@@ -248,7 +277,7 @@ test('cold open: the session loads held, shows nothing, and starts only when the
 
 test('cold open: skipped with the session ready, the intro starts and the cold open fades off it, no loading screen', async () => {
   const r = coldOpenRig();
-  r.coordinator.menuAdapter().newGame(0, 'standard');
+  r.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
   await r.flush();
   r.finishLoad();
   await r.flush();
@@ -262,7 +291,7 @@ test('cold open: skipped with the session ready, the intro starts and the cold o
 test('cold open: over before the load is done, the loading screen shows at its progress and the session starts when ready', async () => {
   for (const how of ['ended', 'skipped'] as const) {
     const r = coldOpenRig();
-    r.coordinator.menuAdapter().newGame(0, 'standard');
+    r.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
     await r.flush();
     r.endCold(how);
     await r.flush();
@@ -277,7 +306,7 @@ test('cold open: over before the load is done, the loading screen shows at its p
 
 test('cold open: a load that fails stops the cold open and shows the error', async () => {
   const r = coldOpenRig();
-  r.coordinator.menuAdapter().newGame(0, 'standard');
+  r.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
   await r.flush();
   r.failLoad(new Error('missing level'));
   await r.flush();
@@ -287,7 +316,7 @@ test('cold open: a load that fails stops the cold open and shows the error', asy
 
 test('no cold open for a developer URL (?debug&jump= or ?seq=), Continue or Load game: the loading screen as before', async () => {
   const r = coldOpenRig({ coldOpen: false });
-  r.coordinator.menuAdapter().newGame(0, 'standard');
+  r.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
   await r.flush();
   assert.deepEqual(r.log.slice(0, 4), ['menu:hide', 'backdrop:hide', 'loading:show', 'session:create:live']);
   const s = coldOpenRig();

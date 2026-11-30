@@ -430,6 +430,7 @@ function makeHost() {
     markLinePlayed: (line) => log.push(`played ${line}`),
     credit: (card) => log.push(`credit ${card}`),
     clearCredits: () => log.push('clear credits'),
+    episodeCard: () => log.push('episode card'),
     stopSpeech: () => log.push('stopSpeech'),
     checkpoint: (id) => log.push(`checkpoint ${id}`),
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
@@ -472,6 +473,8 @@ test('watched to the end, the intro sets its flags, hands back control and takes
   assert.equal(host.flags['priya_met'], true);
   assert.equal(control.state.move, 'free');
   assert.equal(log.filter((e) => e === 'checkpoint cp_intro').length, 1);
+  assert.equal(log.filter((e) => e === 'episode card').length, 1, 'the episode title card is due once, after the last opening credit');
+  assert.ok(log.indexOf('episode card') > log.indexOf('credit 4'));
   assert.ok(!log.some((e) => e.startsWith('warn')), log.filter((e) => e.startsWith('warn')).join('\n'));
 });
 

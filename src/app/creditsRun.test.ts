@@ -5,6 +5,7 @@ import type { CreditsInterlude } from '../ui/credits.ts';
 import { createCreditsRun, type CreditsScene } from './creditsRun.ts';
 
 interface Opts {
+  credits?: { headline: unknown[] };
   instant?: boolean;
   fromSlice?: boolean;
   interlude?: CreditsInterlude;
@@ -18,8 +19,9 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
   let inSession = setup.session ?? false;
   let score: { playing: boolean; fadeOutAll: (s: number) => void } | null =
     (setup.score ?? false) ? { playing: true, fadeOutAll: (s) => void log.push(`score:fade ${s}`) } : null;
-  let opened: { onClose: () => void; opts: Opts } | null = null;
+  let opened: { onClose: (how?: 'ended' | 'closed') => void; opts: Opts } | null = null;
   let loadFails = setup.loadFails ?? false;
+  const asked: string[] = [];
 
   const scene = {
     sessionGone: null as (() => Promise<void>) | null,
@@ -48,9 +50,9 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
     load: async () => {
       if (loadFails) throw new Error('chunk missing');
       return {
-        show: (onClose?: () => void, opts: Opts = {}) => {
+        show: (onClose: ((how: 'ended' | 'closed') => void) | undefined, opts: Opts) => {
           log.push('credits:show');
-          opened = { onClose: onClose!, opts };
+          opened = { onClose: (how = 'closed') => onClose!(how), opts };
           return Promise.resolve();
         },
       };
@@ -84,6 +86,11 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
       };
     },
     closed: () => void log.push('closed'),
+    credits: async (episode) => {
+      asked.push(episode);
+      return { headline: [{ title: episode }], sections: [] };
+    },
+    rollEnded: (episode) => void log.push(`rollEnded ${episode}`),
   });
   const flush = async (): Promise<void> => {
     await new Promise((r) => setImmediate(r));
@@ -91,6 +98,7 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
   return {
     run,
     log,
+    asked,
     scene,
     flush,
     leaveSession,
@@ -133,7 +141,7 @@ test('after the slice: the score fades with the last card, the scene plays in si
   assert.deepEqual(r.take().sort(), ['credits:show', 'preparation:hold', 'scene:create', 'scene:prepare', 'theme:hold'], 'prepared as the credits open');
   assert.equal(r.run.carriesScore, true);
 
-  r.leaveSession(); // `endSlice` goes to the title once the credits cover the screen
+  r.leaveSession(); // `endEpisode` goes to the title once the credits cover the screen
   const { interlude } = r.opened().opts;
   interlude!.lastCardOut!();
   assert.deepEqual(r.take(), ['score:fade 3', 'score:forget']);
@@ -266,4 +274,38 @@ test('the scene waits for the session to be gone before it takes the canvas', as
   void r.scene.sessionGone!().then(() => (again = true));
   await r.flush();
   assert.equal(again, true, 'and at once when there is none');
+});
+
+test("each showing plays its episode's credits; Episode 1's when none is named (add-episode-select D11)", async (t) => {
+  const r = rig(t);
+  await r.run.show();
+  assert.deepEqual(r.asked, ['ep01']);
+  assert.deepEqual(r.opened().opts.credits, { headline: [{ title: 'ep01' }], sections: [] });
+  r.opened().onClose('closed');
+  r.take();
+  await r.run.show({ episode: 'ep02' });
+  assert.deepEqual(r.asked, ['ep01', 'ep02']);
+});
+
+test('a roll after an episode that runs out offers the next episode (D7)', async (t) => {
+  const r = rig(t, { session: true });
+  await r.run.show({ fromSlice: true, episode: 'ep01' });
+  r.leaveSession();
+  r.take();
+  r.opened().onClose('ended');
+  assert.deepEqual(r.take().filter((l) => l.startsWith('rollEnded')), ['rollEnded ep01']);
+});
+
+test('Escape on the credits after an episode goes to the main menu, with no next-episode offer (D7)', async (t) => {
+  const r = rig(t, { session: true });
+  await r.run.show({ fromSlice: true, episode: 'ep01' });
+  r.opened().onClose('closed');
+  assert.ok(!r.log.some((l) => l.startsWith('rollEnded')));
+});
+
+test('the title menu credits never lead on to an episode', async (t) => {
+  const r = rig(t);
+  await r.run.show({ episode: 'ep01' });
+  r.opened().onClose('ended');
+  assert.ok(!r.log.some((l) => l.startsWith('rollEnded')));
 });

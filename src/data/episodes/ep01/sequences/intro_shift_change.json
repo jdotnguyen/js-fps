@@ -962,6 +962,9 @@
               "card": 4
             },
             {
+              "do": "episodeCard"
+            },
+            {
               "do": "playerFrame",
               "target": "anchor:intro_pan_left",
               "duration": 0.8,

@@ -33,6 +33,8 @@ export interface SessionLifecycleHost {
   createSession(intent: SessionIntent, preload: TitlePreload | null): Promise<PlaySession>;
   /** A fresh holder for the title being entered, with its preparation started; null when nothing should be prepared. */
   createPreload?(): TitlePreload | null;
+  /** An episode's starting level and whether New Game plays its cold open (its manifest; add-episode-select D2). */
+  episode?(id: string): { level?: string | undefined; coldOpen?: boolean | undefined } | null;
 }
 
 /**
@@ -185,11 +187,17 @@ export class SessionCoordinator {
       get location() {
         return self.session?.game.location ?? '';
       },
-      newGame(slot: number, difficulty: DifficultyId) {
-        void self.start({ kind: 'newGame', slot, difficulty, coldOpen: true });
+      newGame(episode: string, slot: number, difficulty: DifficultyId) {
+        // The episode's own level, and its cold open only when it has one (cold-open, session-loading specs).
+        const e = self.host.episode?.(episode) ?? null;
+        void self.start({ kind: 'newGame', episode, slot, difficulty, coldOpen: e ? e.coldOpen === true : true, ...(e?.level ? { levelParam: e.level } : {}) });
       },
       load(save: SaveData) {
         void self.start({ kind: 'load', save });
+      },
+      continueEpisode(save: SaveData) {
+        // No cold open: that is the finished episode's (cold-open spec).
+        if (save.next) void self.start({ kind: 'nextEpisode', save });
       },
       resume() {
         self.session?.game.resume();

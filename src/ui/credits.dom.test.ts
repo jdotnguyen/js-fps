@@ -105,7 +105,7 @@ function rig(t: TestContext) {
   keys.clear();
   frames = new Map();
   const parent = new El('body');
-  const credits = new EndCredits(parent as unknown as HTMLElement, EP01_CREDITS);
+  const credits = new EndCredits(parent as unknown as HTMLElement);
   const root = parent.children[0]!;
   const stage = root.find('credits-stage')!;
   const visor = root.find('credits-visor')!;
@@ -155,7 +155,7 @@ function interlude() {
 test('the interlude plays after the last card, with nothing of the credits showing, and the scroll waits for it', async (t) => {
   const r = rig(t);
   const i = interlude();
-  void r.credits.show(undefined, { fromSlice: true, interlude: i.hook });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, interlude: i.hook });
   for (let n = 0; n < CARDS - 1; n++) {
     await r.tick(SHOWN_MS);
     await r.tick(OUT_MS);
@@ -195,7 +195,7 @@ test('an interlude that rejects is logged and skipped: the scroll starts', async
   const warn = t.mock.method(console, 'warn', () => undefined);
   const r = rig(t);
   const i = interlude();
-  void r.credits.show(undefined, { fromSlice: true, interlude: i.hook });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, interlude: i.hook });
   await r.cards();
   i.fail(new Error('assets failed'));
   await r.flush();
@@ -210,7 +210,7 @@ test('Escape during the interlude aborts it before the close callback, and nothi
   const r = rig(t);
   const i = interlude();
   const atClose: boolean[] = [];
-  void r.credits.show(() => atClose.push(i.signal!.aborted), { fromSlice: true, interlude: i.hook });
+  void r.credits.show(() => atClose.push(i.signal!.aborted), { credits: EP01_CREDITS, fromSlice: true, interlude: i.hook });
   await r.cards();
   press('Escape');
   assert.deepEqual(atClose, [true], 'the interlude had been told to stop');
@@ -225,11 +225,11 @@ test('Escape during the interlude aborts it before the close callback, and nothi
 test('a closed interlude that ends late does nothing to the credits opened after it', async (t) => {
   const r = rig(t);
   const first = interlude();
-  void r.credits.show(undefined, { fromSlice: true, interlude: first.hook });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, interlude: first.hook });
   await r.cards();
   r.credits.hide();
   const second = interlude();
-  void r.credits.show(undefined, { fromSlice: true, interlude: second.hook });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, interlude: second.hook });
   await r.cards();
   first.end();
   await r.flush();
@@ -244,7 +244,7 @@ test('a closed interlude that ends late does nothing to the credits opened after
 test('credits closed during the cards never start the interlude', async (t) => {
   const r = rig(t);
   const i = interlude();
-  void r.credits.show(undefined, { fromSlice: true, interlude: i.hook });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, interlude: i.hook });
   await r.tick(SHOWN_MS);
   r.credits.hide();
   await r.tick(600_000);
@@ -254,7 +254,7 @@ test('credits closed during the cards never start the interlude', async (t) => {
 test('during the interlude the other keys go nowhere, so none starts a game on the menu underneath', async (t) => {
   const r = rig(t);
   const i = interlude();
-  void r.credits.show(undefined, { fromSlice: true, interlude: i.hook });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, interlude: i.hook });
   assert.deepEqual(press('Enter'), { prevented: false, stopped: false }, 'the close button takes Enter under the cards');
   await r.cards();
   for (const key of ['Enter', ' ', 'ArrowDown', 'Tab']) assert.deepEqual(press(key), { prevented: true, stopped: true }, key);
@@ -266,9 +266,22 @@ test('during the interlude the other keys go nowhere, so none starts a game on t
 
 test('credits without an interlude go from the last card straight to the scroll', async (t) => {
   const r = rig(t);
-  void r.credits.show(undefined, { fromSlice: true });
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true });
   await r.cards();
   assert.equal(r.scrolling(), true);
   assert.ok(!r.root.classList.contains('interlude') && !r.root.classList.contains('fading'), 'and nothing fades to black');
   r.credits.hide();
+});
+
+test("a close reports how it ended: Escape is 'closed', so it never leads on to the next episode (add-episode-select D11)", async (t) => {
+  const r = rig(t);
+  const how: string[] = [];
+  void r.credits.show((h) => how.push(h), { credits: EP01_CREDITS, fromSlice: true });
+  await r.cards();
+  press('Escape');
+  assert.deepEqual(how, ['closed']);
+  void r.credits.show((h) => how.push(h), { credits: EP01_CREDITS, fromSlice: true });
+  await r.cards();
+  r.credits.hide('ended');
+  assert.deepEqual(how, ['closed', 'ended']);
 });

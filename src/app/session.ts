@@ -148,6 +148,11 @@ import { COOK_BREW_TUNING, CookBrew } from '../ai/cookBrew.ts';
 import overheardJson from '../data/episodes/ep01/overheard.json';
 import creditsJson from '../data/episodes/ep01/credits.json';
 import { validateCredits } from '../data/types/credits.ts';
+import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
+import { episode as episodeManifest, episodeAfter } from './episodes.ts';
+import type { CreditsShowOptions } from './creditsRun.ts';
+import type { ProfileStore } from '../game/profile.ts';
+import { DEFAULT_EPISODE } from '../game/game.ts';
 import roomFoleyJson from '../data/roomFoley.json';
 import { validateOverheard } from '../data/types/overheard.ts';
 import { validateRoomFoley } from '../data/types/roomFoley.ts';
@@ -167,8 +172,10 @@ export type SessionIntent =
    * `coldOpen`: started from the title menu, so the cold open plays over the load (cold-open spec). `held`: the session
    * loads with nothing shown or heard and waits for `PlaySession.start` (openspec intro-cold-open D6).
    */
-  | { kind: 'newGame'; slot: number; difficulty: DifficultyId; levelParam?: string | null; coldOpen?: boolean; held?: boolean }
+  | { kind: 'newGame'; slot: number; difficulty: DifficultyId; episode?: string; levelParam?: string | null; coldOpen?: boolean; held?: boolean }
   | { kind: 'load'; save: SaveData }
+  /** Continue into the episode after a finished one (`save.next`), from its end-of-episode autosave (D7). */
+  | { kind: 'nextEpisode'; save: SaveData }
   | { kind: 'autoLoad'; plan: AutoLoadPlan };
 
 export interface SessionShellDeps {
@@ -190,7 +197,9 @@ export interface SessionShellDeps {
   memProbe: MemProbe | null;
   launch: LaunchPlan;
   loading: LoadingScreen;
-  showCredits: (opts?: { instant?: boolean; fromSlice?: boolean }) => Promise<void>;
+  showCredits: (opts?: CreditsShowOptions) => Promise<void>;
+  /** The player's episode record (add-episode-select D4), shared with the title menu. */
+  profile?: Pick<ProfileStore, 'complete'>;
   onQuitToTitle: () => void;
   setActiveScore: (score: ScorePlayer | null) => void;
   /** Called on session dispose; returns true if the shell keeps the score looping under end credits. */
@@ -316,7 +325,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
   // The level this load targets, from the intent.
   const levelParam =
-    intent.kind === 'autoLoad' ? intent.plan.levelParam : intent.kind === 'newGame' ? (intent.levelParam ?? null) : intent.save.level;
+    intent.kind === 'autoLoad'
+      ? intent.plan.levelParam
+      : intent.kind === 'newGame'
+        ? (intent.levelParam ?? null)
+        : intent.kind === 'nextEpisode'
+          ? (episodeManifest(intent.save.next ?? '').level ?? null)
+          : intent.save.level;
   const levelId = levelParam === 'demo' || levelParam === 'lab' || levelParam === 'corner' ? null : (levelParam ?? DEFAULT_LEVEL);
 
   // A world built at the title is adopted whole, with the bus, inventory, scene and materials it was built against
@@ -969,6 +984,21 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       timers: sceneTimers,
       inventory,
       map: mapState,
+      // Weapons and ammo for saves and episode handoffs (add-episode-select D5). The viewmodel is made further down.
+      loadout: {
+        capture: () => {
+          const vm = viewmodel;
+          const weapons = weaponsFromFlags(game.flags);
+          if (!vm) return stockLoadout(weapons);
+          return { weapons, ammo: Object.fromEntries(weapons.map((w) => [w, { mag: vm.ammoOf(w).loaded, reserve: vm.ammoOf(w).reserve }])) };
+        },
+        apply: (l) => {
+          for (const w of l.weapons) {
+            const a = l.ammo[w];
+            if (a) viewmodel?.setAmmo(w, a.mag, a.reserve);
+          }
+        },
+      },
     });
     currentPreset = () => game.preset;
 
@@ -2596,7 +2626,20 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         events,
         episodeCredits.headline,
       )),
+      // The running episode's title card (add-episode-select D8): it waits for control and for any fight to end.
+      episodeCard: {
+        card: () => episodeManifest(game.episode).card ?? null,
+        ready: () => freeControl() && !(enemies?.director.inCombat ?? false) && !(guidance?.barks.inCombat ?? false),
+        after: (s, fn, dropped) => sceneTimers.after(s, fn, dropped),
+      },
       showCredits: shell.showCredits,
+      finishEpisode: () => {
+        const id = game.episode;
+        const next = episodeAfter(id);
+        shell.profile?.complete(id, next?.id ?? null);
+        game.writeEpisodeEnd(next?.id ?? null);
+        return id;
+      },
       speech: { say, stopAll: () => speech!.stopAll(), stopChannels: (match, letFinish) => speech!.stopChannels(match, letFinish), onlySpeakers: (who) => speech!.onlySpeakers(who) },
       anchors: room ? { door: room.anchors.door, window: room.anchors.window, vent: room.anchors.vent, console: room.anchors.console, abyss: room.anchors.abyss } : undefined,
       setTimeScale: (scale) => {
@@ -2627,8 +2670,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     await yieldFrame();
     if (intent.kind === 'load') {
       game.load(intent.save);
+    } else if (intent.kind === 'nextEpisode') {
+      // The next episode from its beginning, carrying the loadout, health and items (episode-progression spec).
+      game.startNextEpisode(intent.save);
     } else if (intent.kind === 'newGame') {
-      game.newGame(intent.slot, intent.difficulty);
+      // The episode starts at its beginning with its own stock loadout (episode-select spec).
+      const ep = episodeManifest(intent.episode ?? DEFAULT_EPISODE);
+      game.newGame(intent.slot, intent.difficulty, ep.id, ep.startLoadout ? episodeStart(ep.startLoadout) : null);
     } else {
       const slot = saves.firstEmptySlot() ?? 0;
       game.newGame(slot, 'standard');

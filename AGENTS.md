@@ -12,7 +12,7 @@ Edit the file that owns what you are working on, so agents on different work sta
 
 | Work | Where |
 | --- | --- |
-| An episode: everything only it uses (its levels, scene sequences, dialogue, post-credits scene, objectives, overheard talk, cold open call, credits) and its manifest (id, number, title, starting level) | `src/data/episodes/<episode>/` (Episode 1 is `ep01`), with `episode.json`. Content more than one episode uses stays in the shared folders below; when a second episode starts using an episode's file, move it there |
+| An episode: everything only it uses (its levels, scene sequences, dialogue, post-credits scene, objectives, overheard talk, cold open call, credits) and its manifest (number, title, status, the New Game card's description and art, starting level, cold open, title card, stock loadout) | `src/data/episodes/<episode>/` (Episode 1 is `ep01`), with `episode.json`; the New Game list is built from the manifests alone. Its card art is `public/assets/episodes/<episode>/card.webp`, captured from the game by `node scripts/capture-episode-art.mjs` at the manifest's `artShot`. Content more than one episode uses stays in the shared folders below; when a second episode starts using an episode's file, move it there |
 | A room: layout (cells, floor, wall and ceiling finishes, extra pieces), props, lights, atmosphere, water, NPCs, anchors, walks, spawns, triggers | `src/data/episodes/<episode>/levels/<level>/rooms/<id>.json` (for example `episodes/ep01/levels/slice01/rooms/R02.json`) |
 | Doors and vents, which span two rooms | `src/data/episodes/<episode>/levels/<level>/doors.json` |
 | The level: room list and order, player and squad starts, pickups, map stations, checkpoints | `src/data/episodes/<episode>/levels/<level>/level.json` |
@@ -27,7 +27,7 @@ Edit the file that owns what you are working on, so agents on different work sta
 | The default motion of unnamed crew | `src/data/motion-crew.json` |
 | Sounds, one file per area (`docs/audio-assets.md`). A new area is also listed in `index.ts` there | `src/audio/sounds/<area>.ts` |
 
-Read a level in tests and tools with `readLevel` (`src/data/levels/readLevel.ts`), not by opening its files. Find sequence and dialogue files with `src/data/contentFolders.ts`, which lists the shared folder and every episode's. Level, sequence, dialogue line and objective ids are unique across all episodes. No script writes the level files. A room's floors, walls and ceilings are built from its `layout` when the level loads (`docs/modular-grid-standard.md`).
+Read a level in tests and tools with `readLevel` (`src/data/levels/readLevel.ts`), not by opening its files. Find sequence and dialogue files with `src/data/contentFolders.ts`, which lists the shared folder and every episode's. Level, sequence, dialogue line and objective ids are unique across all episodes. Which episodes the player has finished and unlocked is kept apart from the save slots (`src/game/profile.ts`); a `?slot=scratch` session keeps it in memory with the saves. No script writes the level files. A room's floors, walls and ceilings are built from its `layout` when the level loads (`docs/modular-grid-standard.md`).
 
 A new pose, body or motion file is also listed in `src/data/poseFiles.ts`, `src/data/bodyModelFiles.ts` or `src/data/motionFiles.ts`. A pose name or model id used in two files fails loading.
 

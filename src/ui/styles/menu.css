@@ -353,3 +353,80 @@
 @media (prefers-reduced-motion: reduce) {
   #loading-screen, .loading-bar-fill { transition: none; }
 }
+
+/* ---- New Game episode list and the Coming soon screen (episode-select spec; add-episode-select D2) ---- */
+.menu-panel.episode-list, .menu-panel.episode-soon { width: min(720px, 92vw); }
+.episode-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 44%) 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.6rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.episode-art {
+  position: relative;
+  aspect-ratio: 12 / 5;
+  overflow: hidden;
+  background: rgb(207 232 240 / 0.06);
+}
+.episode-art-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.82) saturate(0.9);
+  transition: filter 160ms linear, transform 320ms ease-out;
+}
+.episode-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.episode-number { font-size: 0.72rem; letter-spacing: 0.24em; color: rgb(207 232 240 / 0.6); }
+.episode-title { font-size: 1.15rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.episode-card .episode-desc { margin-top: 0.1rem; }
+.episode-status { margin-top: 0.35rem; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(207 232 240 / 0.6); }
+.episode-status.done { color: #9fe8c8; }
+.episode-check { font-weight: bold; }
+.episode-card:hover .episode-art-img, .episode-card:focus-visible .episode-art-img { filter: brightness(1.05) saturate(1); transform: scale(1.04); }
+.episode-card.locked { cursor: default; }
+.episode-card.locked .episode-art-img { filter: brightness(0.45) grayscale(0.7); }
+.episode-card.locked:hover .episode-art-img, .episode-card.locked:focus-visible .episode-art-img { filter: brightness(0.6) grayscale(0.7); }
+/* Reduced motion: the focused card changes brightness and outline only, it never moves or scales. */
+.reduced-motion .episode-art-img { transition: filter 160ms linear; }
+.reduced-motion .episode-card:hover .episode-art-img, .reduced-motion .episode-card:focus-visible .episode-art-img { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .episode-art-img { transition: filter 160ms linear; }
+  .episode-card:hover .episode-art-img, .episode-card:focus-visible .episode-art-img { transform: none; }
+}
+
+/* Coming soon: the art under signal static (the cold open's noise). Still under reduced motion or reduced flashing. */
+.episode-static .episode-art-img { filter: brightness(0.5) grayscale(0.6) contrast(1.1); }
+.episode-static-tile {
+  position: absolute;
+  inset: -50%;
+  background: url('/assets/ui/cold-open-noise.png') repeat;
+  background-size: 160px 160px;
+  opacity: 0.32;
+  mix-blend-mode: screen;
+  animation: episode-jitter 0.36s steps(1) infinite, episode-flicker 0.21s steps(1) infinite;
+}
+.reduced-motion .episode-static-tile, .reduced-flashing .episode-static-tile { animation: none; }
+@media (prefers-reduced-motion: reduce) { .episode-static-tile { animation: none; } }
+@keyframes episode-jitter {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-37px, 23px, 0); }
+  50% { transform: translate3d(51px, -12px, 0); }
+  75% { transform: translate3d(-19px, -44px, 0); }
+}
+@keyframes episode-flicker {
+  0% { opacity: 0.32; }
+  40% { opacity: 0.22; }
+  70% { opacity: 0.38; }
+}
+.episode-soon .episode-art { margin: 0.6rem 0 1rem; }
+.episode-soon-label { margin: 0 0 0.4rem; font-size: 1.1rem; letter-spacing: 0.3em; text-transform: uppercase; }
+.episode-teaser { color: rgb(207 232 240 / 0.7); }
+
+/* The next-episode choice after the credits (episode-progression spec; D7). */
+.menu-panel.episode-next { width: min(720px, 92vw); }
+.episode-next .episode-art { margin: 0.6rem 0 1rem; }

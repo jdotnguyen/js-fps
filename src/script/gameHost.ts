@@ -24,6 +24,7 @@ import type { NpcDirector } from '../ai/npcs.ts';
 import { RadioPlayer } from '../audio/radio.ts';
 import { WATER_FLAG, type CameraFeedOptions, type ScriptSpeechOptions, type SequenceHost } from './host.ts';
 import type { TargetRef, Vec3Like } from './types.ts';
+import type { CreditsShowOptions } from '../app/creditsRun.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {
@@ -62,14 +63,24 @@ export interface GameHostDeps {
   enemies?: { spawnGroup(group: string, from?: { pos: { x: number; y: number; z: number }; yaw?: number }): boolean; despawnGroup(group: string): boolean; groupCleared(group: string): boolean; hasGroup(group: string): boolean } | null | undefined;
   /** Speech manager for `say`; without it lines are skipped with a warning. */
   speech?: { say(id: string, opts?: ScriptSpeechOptions): { done: Promise<unknown> } | null; stopAll(): void; stopChannels?(match: (channel: string) => boolean, letFinish?: boolean): void; onlySpeakers?(speakers: readonly string[] | null): void } | null | undefined;
-  /** End-credits overlay triggered when the slice finishes; settles once it covers the screen. */
-  showCredits?: (opts?: { instant?: boolean; fromSlice?: boolean }) => void | Promise<void>;
+  /** End-credits overlay triggered when an episode finishes; settles once it covers the screen. */
+  showCredits?: (opts?: CreditsShowOptions) => void | Promise<void>;
+  /**
+   * The episode is over (add-episode-select D6): mark it completed, unlock the next and write the end-of-episode autosave,
+   * all before the credits open. Returns the finished episode's id.
+   */
+  finishEpisode?: () => string;
   /** Security camera feeds (`render/cameraFeed.ts`) for the `cameraFeed` action. */
   cameraFeeds?: { apply(id: string, opts: CameraFeedOptions): void } | null | undefined;
   /** Gore particles and pools (`gore` action). */
   gore?: { burst(at: THREE.Vector3, dir: THREE.Vector3, count?: number, dark?: boolean, clip?: GoreClip): void; chunks(at: THREE.Vector3, dir: THREE.Vector3, count: number, clip?: GoreClip): void; pool(at: THREE.Vector3, size: number): void } | null | undefined;
-  /** The black title card (`titleCard` action). */
-  titleCard?: { show(title: string, sub: string, seconds: number): void; hide(): void } | null | undefined;
+  /** The black title card (`titleCard` action), also the episode card over live play (`episodeCard`). */
+  titleCard?: { show(title: string, sub: string, seconds: number, opts?: { overPlay?: boolean }): void; hide(): void } | null | undefined;
+  /**
+   * The running episode's card and when it may show (add-episode-select D8): `ready` is true while the player has
+   * control and no enemy is in a fight; `after` waits in play time, and calls `dropped` when a restart or quit clears it.
+   */
+  episodeCard?: { card(): { title: string; sub: string; s?: number | undefined } | null; ready(): boolean; after(seconds: number, fn: () => void, dropped: () => void): () => void } | null | undefined;
   /** The intro's opening credits (`credit` action). */
   openingCredits?: { show(index: number): boolean; clear(): void } | null | undefined;
   setTimeScale(scale: number): void;
@@ -96,6 +107,26 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
   const radio = new RadioPlayer(d.audio);
   /** Spots a `pool` gore step has already marked this session (see `gore`). */
   const pooled = new Set<string>();
+  // The episode card (add-episode-select D8, D11): marked in the slot's seen record only once it shows, so a load,
+  // restart or replayed skip never shows it twice, and one queued but never shown still comes.
+  let cardWait: (() => void) | null = null;
+  const showEpisodeCard = (titleCard: NonNullable<GameHostDeps['titleCard']>, ec: NonNullable<GameHostDeps['episodeCard']>): void => {
+    const card = ec.card();
+    if (!card || cardWait) return;
+    const mark = `episodeCard:${d.game.episode}`;
+    if (d.saves?.seen(d.game.slot).has(mark)) return;
+    const attempt = (): void => {
+      cardWait = null;
+      if (d.game.mode === 'title') return;
+      if (!ec.ready()) {
+        cardWait = ec.after(0.25, attempt, () => (cardWait = null));
+        return;
+      }
+      d.saves?.markSeen(d.game.slot, mark);
+      titleCard.show(card.title, card.sub, card.s ?? 4, { overPlay: true });
+    };
+    attempt();
+  };
   let radioKey: string | null = null;
   // Back to the title: the radio stops with everything else.
   // A scene's hush (`hush` action): the world's ambience and sound effects, and every voice but the scene's own.
@@ -273,6 +304,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
       : {}),
     ...(d.openingCredits ? { credit: (index: number) => void d.openingCredits!.show(index), clearCredits: () => d.openingCredits!.clear() } : {}),
     ...(d.titleCard ? { titleCard: (title: string, sub: string, seconds: number) => d.titleCard!.show(title, sub, seconds) } : {}),
+    ...(d.titleCard && d.episodeCard ? { episodeCard: () => showEpisodeCard(d.titleCard!, d.episodeCard!) } : {}),
     ...(d.cameraFeeds ? { cameraFeed: (id: string, opts: CameraFeedOptions) => d.cameraFeeds!.apply(id, opts) } : {}),
 
     sfx(id, at, opts) {
@@ -319,11 +351,13 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
       if (d.game.flags[`cp:${id}`]) return; // already taken (a replay after death)
       d.game.reachCheckpoint(id, text ?? label(id));
     },
-    // The slice is over (ADR-0014 beat 8): show the end credits with the theme song, then land on the title.
-    // The screen is black (the sequence faded out): cover it with the credits at once (no fade-in for pop-ups to show
-    // through) and only then go to the title underneath, so nothing shows between the last shot and the credits.
-    endSlice: () => {
+    // The episode is over (ADR-0014 beat 8, episode-progression spec): record it and autosave first, so closing the
+    // credits at once keeps both, then show its end credits with the theme song and land on the title (or the
+    // next-episode choice). The screen is black (the sequence faded out): cover it with the credits at once (no fade-in
+    // for pop-ups to show through) and only then go to the title underneath, so nothing shows in between.
+    endEpisode: () => {
       d.game.flags['slice_done'] = true;
+      const episode = d.finishEpisode?.();
       if (!d.showCredits) {
         d.game.quitToTitle();
         d.toasts.show('End of slice', 'Thanks for playing');
@@ -333,7 +367,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
       const toTitle = (): void => {
         if (d.game.mode !== 'title') d.game.quitToTitle();
       };
-      void Promise.resolve(d.showCredits({ fromSlice: true })).then(toTitle, toTitle);
+      void Promise.resolve(d.showCredits({ fromSlice: true, ...(episode ? { episode } : {}) })).then(toTitle, toTitle);
     },
     hush,
     giveItem: (id) => d.inventory?.give(id, 'script') ?? false,

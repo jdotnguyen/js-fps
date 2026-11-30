@@ -1,9 +1,10 @@
 import type { KeyValueStore } from '../core/storage.ts';
 import { arr, bool, nullable, num, numRange, obj, oneOf, record, scalar, str, validate, vec3, type Infer } from '../core/validate.ts';
 import { DIFFICULTY_IDS } from '../data/types/difficulty.ts';
+import { AMMO_WEAPONS, stockLoadout, weaponsFromFlags } from './loadout.ts';
 
 /** Save system (ADR-0016): 3 slots, each with its latest autosave and last manual save. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SLOT_COUNT = 3;
 export const SAVE_KINDS = ['auto', 'manual'] as const;
 export type SaveKind = (typeof SAVE_KINDS)[number];
@@ -15,7 +16,8 @@ const saveShape = {
   savedAt: str,
   playTime: numRange(0, 1e9),
   difficulty: oneOf(DIFFICULTY_IDS),
-  chapter: str,
+  /** The episode this save belongs to (`ep01`). Was `chapter: 'slice01'` before v4. */
+  episode: str,
   level: str,
   checkpoint: nullable(str),
   location: str,
@@ -25,6 +27,10 @@ const saveShape = {
   items: arr(str),
   /** Map knowledge per level id (ADR-0024): rooms walked and areas revealed. Added in v3. */
   map: record(obj({ seen: arr(str), revealed: arr(str) })),
+  /** Weapons held and ammo in each magazine and in reserve (episode-progression spec). Added in v4. */
+  loadout: obj({ weapons: arr(oneOf(AMMO_WEAPONS)), ammo: record(obj({ mag: numRange(0, 999), reserve: numRange(0, 9999) })) }),
+  /** Set only on an end-of-episode autosave: the episode that follows (add-episode-select D5). Added in v4. */
+  next: nullable(str),
 };
 
 export type SaveData = Infer<typeof saveShape>;
@@ -39,6 +45,13 @@ export const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record
   1: (old) => ({ ...old, items: [] }),
   // v3 (ADR-0024): map state. Older saves have walked nothing yet.
   2: (old) => ({ ...old, map: {} }),
+  // v4 (add-episode-select D5): the episode replaces the chapter, and the loadout is saved. v3 restored no ammo, so a
+  // full magazine and the new-game reserve for each weapon held is no worse than before.
+  3: (old) => {
+    const { chapter: _chapter, ...rest } = old;
+    const flags = (typeof old['flags'] === 'object' && old['flags'] !== null ? old['flags'] : {}) as Record<string, unknown>;
+    return { ...rest, episode: 'ep01', loadout: stockLoadout(weaponsFromFlags(flags)), next: null };
+  },
 };
 
 export class SaveError extends Error {

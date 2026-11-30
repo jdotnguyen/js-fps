@@ -20,7 +20,7 @@ const settle = () => new Promise<void>((r) => setImmediate(r));
 
 const save: SaveData = {
   version: SAVE_VERSION, kind: 'auto', slot: 0, savedAt: '2026-11-20T03:00:00.000Z', playTime: 600, difficulty: 'standard',
-  chapter: 'slice01', level: 'slice01', checkpoint: 'cp_valve', location: 'Valve Room',
+  episode: 'ep01', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } }, next: null, level: 'slice01', checkpoint: 'cp_valve', location: 'Valve Room',
   player: { position: [36, 1.62, 52], yaw: 1, pitch: 0, health: 40, flashlightOn: true }, flags: {}, items: [], map: {},
 };
 

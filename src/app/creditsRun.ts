@@ -8,7 +8,7 @@ import type { MenuMusic } from '../audio/menuMusic.ts';
 import type { ScorePlayer } from '../audio/scorePlayer.ts';
 import type { TopsideCall } from '../cinematic/topsideCall.ts';
 import type { EventBus } from '../core/events.ts';
-import type { CreditsInterlude, EndCredits } from '../ui/credits.ts';
+import type { CreditsInterlude, EndCredits, EpisodeCredits } from '../ui/credits.ts';
 
 /** Seconds the last scene's score takes to fade out, and the menu theme to fade in. */
 export const CREDITS_SCORE_FADE = 3;
@@ -18,6 +18,10 @@ export type CreditsScene = Pick<TopsideCall, 'prepare' | 'play' | 'dispose'>;
 export interface CreditsRunDeps {
   /** The credits overlay (a lazy chunk). */
   load(): Promise<Pick<EndCredits, 'show'>>;
+  /** An episode's credits (its `credits.json`, fetched lazily). */
+  credits(episode: string): Promise<EpisodeCredits>;
+  /** The roll after `episode` ran to its end (not closed early): the shell may offer the next episode (D7). */
+  rollEnded?(episode: string): void;
   /** The post-credits scene, not yet prepared (a lazy chunk). `sessionGone` resolves once no session holds `#game`. */
   createScene(sessionGone: () => Promise<void>): Promise<CreditsScene>;
   menuMusic: Pick<MenuMusic, 'hold'>;
@@ -35,9 +39,16 @@ export interface CreditsRunDeps {
   closed(): void;
 }
 
+/** One showing of the credits: `episode` is whose (Episode 1 when absent); `fromSlice` is at the end of that episode. */
+export interface CreditsShowOptions {
+  instant?: boolean;
+  fromSlice?: boolean;
+  episode?: string;
+}
+
 export interface CreditsRun {
   /** Open the credits; resolves once they cover the screen (`EndCredits.show`). Never rejects. */
-  show(opts?: { instant?: boolean; fromSlice?: boolean }): Promise<void>;
+  show(opts?: CreditsShowOptions): Promise<void>;
   /** The last scene's score is playing under the credits, so entering the title must not stop it. */
   readonly carriesScore: boolean;
 }
@@ -135,18 +146,25 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
         releaseTheme();
         scene?.dispose();
       };
-      return deps
-        .load()
-        .then((credits) =>
+      const episode = opts.episode ?? 'ep01';
+      return Promise.all([deps.load(), deps.credits(episode)])
+        .then(([credits, data]) =>
           credits.show(
-            () => {
-              // The slice is over: closing its credits, even before they have covered the screen, ends the game at once,
+            (how) => {
+              // The episode is over: closing its credits, even before they have covered the screen, ends the game at once,
               // so it is never seen again (end-credits spec). Before the score fades, so the session leaves it playing.
               if (afterSlice && deps.inSession()) deps.quitToTitle();
               end();
               deps.closed();
+              // Only a roll that ran out leads on to the next episode; Escape goes to the main menu (D7).
+              if (opts.fromSlice && how === 'ended') deps.rollEnded?.(episode);
             },
-            { ...opts, ...(scene ? { interlude: scene.interlude } : {}) },
+            {
+              credits: data,
+              ...(opts.instant !== undefined ? { instant: opts.instant } : {}),
+              ...(opts.fromSlice !== undefined ? { fromSlice: opts.fromSlice } : {}),
+              ...(scene ? { interlude: scene.interlude } : {}),
+            },
           ),
         )
         .catch((err: unknown) => {

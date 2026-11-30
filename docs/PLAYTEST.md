@@ -33,6 +33,16 @@ anywhere. `node scripts/topside-call-frames.mjs --url http://localhost:5200/` sa
 His hands' places and his look's limit are `staging.body` in `src/data/episodes/ep01/cinematic/topside_call.json` (openspec
 `fix-topside-body`), and `src/cinematic/topsideCallBody.test.ts` checks them against the real room.
 
+## Episodes (openspec `add-episode-select`)
+
+Open the game with `?slot=scratch` so the player's saves and episode record are never touched.
+
+- New game opens the episode list before the slot and difficulty: Episode 1 "Thalassa Deep" with its captured art and description, and Episode 2 under signal static marked Coming soon. Arrow keys reach both; with Reduced motion on, the focused card only brightens and outlines (no zoom).
+- Choosing Episode 2 opens its Coming soon screen (art under static, "Coming soon", no teaser line yet, Back). It never asks for a slot.
+- Episode 1, a slot and a difficulty start the cold open and intro as before. After the last opening credit (as Jay walks into the Commons and the camera pans the kitchen), "EPISODE 1 / THALASSA DEEP" fades in over live play once control returns, never over black. It never shows again after a load, a restart or a skipped intro that already showed it.
+- The end of Episode 1 (`?level=slice01&debug&slot=scratch&jump=stinger_priya`): the credits roll as before and the game returns to the title. Back on the title, New game shows Episode 1 with a checkmark and "Completed", and Continue (the slot's end-of-episode autosave, "Episode 1 complete") opens Episode 2's Coming soon screen instead of loading the finished episode.
+- Card art: `node scripts/capture-episode-art.mjs` rebuilds both cards from the manifests' `artShot`.
+
 ## Tomas’s squad arrival
 
 In a clear corridor with both squadmates following, walk straight ahead, stop until Tomas catches up, then double back past him and stop again. Watch his head against his coat buttons as he slows. On the second arrival he and Giles cross sides and stop close together: Tomas steps away from Giles still facing Jay, with no turn past Jay and back. When Jay walks past or straight at either of them while they stand, they step aside without turning their backs, and Jay gets through. Check once before the Lab B drop with his hands free.
@@ -250,7 +260,7 @@ Wear headphones; `?level=slice01&debug&slot=scratch&jump=r05`. Take swipes from 
 - Nothing overlaps the objective list, toasts or subtitles, at HUD scale 100% and 150%.
 
 ## [Assumed] choices to confirm or change
-Giles opens the armory himself during the rescue; Jay walks slowly with no weapons during Priya's scene; the door to R06 stays locked until the creature has passed overhead; the title text; the whole time budget (about 0.5 min R05, 1.5 min R06, 2.5 min R07, 2 min tunnel, 2.5 min climax, 2 min reveal and stinger); `endSlice` returns to the title.
+Giles opens the armory himself during the rescue; Jay walks slowly with no weapons during Priya's scene; the door to R06 stays locked until the creature has passed overhead; the title text; the whole time budget (about 0.5 min R05, 1.5 min R06, 2.5 min R07, 2 min tunnel, 2.5 min climax, 2 min reveal and stinger); `endEpisode` returns to the title.
 
 ## Weak spots
 - Giles's tells are cheap overlays (`src/actors/castTells.ts`): a gauze cuff on the LEFT forearm (set by `giles.bandaged`, which since overhaul-priya-r08-death only the climax restore sets; it sits over the sleeve, so check it is not buried or floating), and at stage 3 four dark veins on the forearm below the cuff, three on the left face and two on the neck, plus nine sweat beads on the forehead and lip. Look at him in torchlight in the tunnel. Sizes and placement were computed from the bone geometry, never seen; tune the numbers in `castTells.ts`.

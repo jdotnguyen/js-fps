@@ -14,7 +14,7 @@ function sample(over: Partial<SaveData> = {}): SaveData {
     savedAt: '2026-11-16T03:00:00.000Z',
     playTime: 75,
     difficulty: 'standard',
-    chapter: 'slice01',
+    episode: 'ep01', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } }, next: null,
     level: 'demo-room',
     checkpoint: 'cp_start',
     location: 'Lab B',
@@ -81,7 +81,7 @@ test('v1 saves migrate to v2 with no key items (ADR-0024)', () => {
 test('v2 saves migrate to v3 with an empty map (ADR-0024)', () => {
   const { map: _map, ...v2 } = { ...sample({ items: ['card_l2'] }), version: 2 };
   const out = parseSave(JSON.stringify(v2), 'x');
-  assert.equal(out.version, 3);
+  assert.equal(out.version, SAVE_VERSION);
   assert.deepEqual(out.map, {});
   assert.deepEqual(out.items, ['card_l2']);
 });
@@ -131,4 +131,23 @@ test('watched cutscenes are kept per slot beside the saves: writing or loading a
   assert.equal(store.seen(1).has('flood_cutscene'), false, 'per slot');
   store.clearSlot(0);
   assert.equal(store.seen(0).size, 0, 'a new game in the slot starts fresh');
+});
+
+test('v3 saves migrate to v4 as Episode 1 saves, with the weapons their flags hold and stock ammo (add-episode-select D5)', () => {
+  const { episode: _e, loadout: _l, next: _n, ...rest } = sample({ flags: { 'cp:cp_start': true, 'weapon:shotgun': true } });
+  const v3 = { ...rest, version: 3, chapter: 'slice01' };
+  const out = parseSave(JSON.stringify(v3), 'x');
+  assert.equal(out.version, 4);
+  assert.equal(out.episode, 'ep01');
+  assert.equal(out.next, null);
+  assert.equal('chapter' in out, false);
+  assert.deepEqual(out.loadout, { weapons: ['pistol', 'shotgun'], ammo: { pistol: { mag: 12, reserve: 36 }, shotgun: { mag: 6, reserve: 18 } } });
+  // Everything else is as it was.
+  assert.deepEqual({ ...out, episode: undefined, loadout: undefined, next: undefined, version: 3 }, { ...rest, version: 3, episode: undefined, loadout: undefined, next: undefined });
+});
+
+test('a v3 save without the shotgun carries only the pistol', () => {
+  const { episode: _e, loadout: _l, next: _n, ...rest } = sample();
+  const out = parseSave(JSON.stringify({ ...rest, version: 3, chapter: 'slice01' }), 'x');
+  assert.deepEqual(out.loadout, { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } });
 });

@@ -1,0 +1,8 @@
+{
+  "id": "ep02",
+  "number": 2,
+  "title": "Coming soon",
+  "status": "comingSoon",
+  "art": "assets/episodes/ep02/card.webp",
+  "artShot": { "jump": "r09", "at": [8, 1.6, 44], "look": [16, 0.6, 48] }
+}

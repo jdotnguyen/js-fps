@@ -472,6 +472,13 @@ export class Viewmodel {
     return this.ammo[id];
   }
 
+  /** Set a weapon's magazine and reserve (a loaded save, or a loadout carried into an episode; episode-progression spec). */
+  setAmmo(id: WeaponId, loaded: number, reserve: number): void {
+    const st = this.ammo[id];
+    st.loaded = Math.max(0, Math.min(SPECS[id].mag, Math.round(loaded)));
+    st.reserve = Math.max(0, Math.round(reserve));
+  }
+
   /** Ammo pickup (ADR-0005 step 6): add to a weapon's reserve. */
   addReserve(id: WeaponId, n: number): void {
     const st = this.ammo[id];

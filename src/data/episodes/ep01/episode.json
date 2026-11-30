@@ -2,5 +2,12 @@
   "id": "ep01",
   "number": 1,
   "title": "Thalassa Deep",
-  "level": "slice01"
+  "status": "playable",
+  "description": "3,840 metres down, a routine shift begins at Thalassa's dock.",
+  "art": "assets/episodes/ep01/card.webp",
+  "artShot": { "at": [6.95, 1.62, 4.3], "look": [5.8, 1.5, -2.2] },
+  "level": "slice01",
+  "coldOpen": true,
+  "card": { "title": "EPISODE 1", "sub": "THALASSA DEEP", "s": 4 },
+  "startLoadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 36 } }, "health": 100, "items": [] }
 }

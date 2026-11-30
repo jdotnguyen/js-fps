@@ -12,6 +12,9 @@ import { EventBus } from '../core/events.ts';
 import type { MemProbe } from '../core/memProbe.ts';
 import { SettingsStore, type Settings } from '../core/settings.ts';
 import { persistentStore } from '../core/storage.ts';
+import { ProfileStore } from '../game/profile.ts';
+import { EPISODES, episodeAfter, loadEpisodeCredits } from './episodes.ts';
+import { nextEpisodeScreen } from '../ui/menus/episodeScreens.ts';
 import { validate } from '../core/validate.ts';
 import { readDetailFlag } from '../actors/detailPass.ts';
 import { AudioEngine, UI_SOUND_NAMES } from '../audio/engine.ts';
@@ -71,7 +74,10 @@ export async function bootApp(): Promise<void> {
     const uiText = validate(validateUiText, uiTextJson, 'data/dialogue/ui.json');
     const scores = validate(validateScoreTable, scoresJson, 'data/scores.json');
 
-    const saves = new SaveStore(persistentStore(launch.scratch));
+    // One store for the saves and the episode record, so a scratch session keeps both in the same memory (profile.ts).
+    const playerStore = persistentStore(launch.scratch);
+    const saves = new SaveStore(playerStore);
+    const profile = new ProfileStore(playerStore);
     if (launch.scratch) {
       const badge = document.createElement('div');
       badge.textContent = 'SCRATCH SESSION · SAVES NOT KEPT';
@@ -141,14 +147,9 @@ export async function bootApp(): Promise<void> {
     let credits: EndCredits | null = null;
     let creditsLoad: Promise<EndCredits> | null = null;
     const loadCredits = (): Promise<EndCredits> =>
-      (creditsLoad ??= Promise.all([
-        import('../ui/credits.ts'),
-        import('../ui/styles/credits.css'),
-        import('../data/episodes/ep01/credits.json'),
-        import('../data/types/credits.ts'),
-      ]).then(([{ EndCredits: Ctor }, , { default: creditsJson }, { validateCredits }]) => {
-        // Episode 1's credits (episode-content-folders D4); choosing by episode is add-episode-select's.
-        credits = new Ctor(document.body, validate(validateCredits, creditsJson, 'data/episodes/ep01/credits.json'), {
+      (creditsLoad ??= Promise.all([import('../ui/credits.ts'), import('../ui/styles/credits.css')]).then(([{ EndCredits: Ctor }]) => {
+        // Each showing brings its episode's credits (add-episode-select D11).
+        credits = new Ctor(document.body, {
           reducedMotion: () => settings.get().reducedMotion,
           reducedFlashing: () => settings.get().reducedFlashing,
         });
@@ -162,6 +163,8 @@ export async function bootApp(): Promise<void> {
     // The credits, with the slice's score and its post-credits scene (creditsRun.ts).
     const creditsRun = createCreditsRun({
       load: loadCredits,
+      credits: loadEpisodeCredits,
+      rollEnded: (finished) => offerNextEpisode(finished),
       createScene: async (sessionGone) => {
         const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/topsideCall.css')]);
         const s = settings.get();
@@ -243,8 +246,9 @@ export async function bootApp(): Promise<void> {
         get location() {
           return coordinator.menuAdapter().location;
         },
-        newGame: (slot, difficulty) => coordinator.menuAdapter().newGame(slot, difficulty),
+        newGame: (episode, slot, difficulty) => coordinator.menuAdapter().newGame(episode, slot, difficulty),
         load: (save) => coordinator.menuAdapter().load(save),
+        continueEpisode: (save) => coordinator.menuAdapter().continueEpisode(save),
         resume: () => coordinator.menuAdapter().resume(),
         setDifficulty: (id) => coordinator.menuAdapter().setDifficulty(id),
         manualSave: () => coordinator.menuAdapter().manualSave(),
@@ -262,10 +266,24 @@ export async function bootApp(): Promise<void> {
           void import('../ui/tutorials.ts').then(({ TutorialProfile }) => new TutorialProfile(persistentStore(launch.scratch)).clear());
         }
       },
-      showCredits: () => void creditsRun.show(),
+      showCredits: (episode) => void creditsRun.show(episode ? { episode } : {}),
+      episodes: EPISODES,
+      profile,
     });
 
+    /**
+     * The roll after an episode ran out (episode-progression spec; D7): with the next episode playable and the slot's
+     * end-of-episode autosave pointing at it, offer Continue / Main menu over the title. Otherwise the title shows, as now.
+     */
+    const offerNextEpisode = (finished: string): void => {
+      const next = episodeAfter(finished);
+      const end = saves.latest();
+      if (!next || next.status !== 'playable' || !end || end.next !== next.id || coordinator.active) return;
+      menu.push(nextEpisodeScreen(next, () => coordinator.menuAdapter().continueEpisode(end)));
+    };
+
     coordinator = new SessionCoordinator({
+      episode: (id) => EPISODES.find((e) => e.id === id) ?? null,
       showTitleBackdrop: () => backdrop.start(),
       hideTitleBackdrop: () => backdrop.stop(),
       showTitleMenu: () => shellEvents.emit('game:mode', { mode: 'title' }),
@@ -316,6 +334,7 @@ export async function bootApp(): Promise<void> {
             launch,
             loading: loadingScreen,
             showCredits: creditsRun.show,
+            profile,
             onQuitToTitle: () => coordinator.enterTitle(),
             setActiveScore: (s) => {
               if (activeScore && activeScore !== s) activeScore.stopAll();

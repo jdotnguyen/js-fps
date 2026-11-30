@@ -58,7 +58,7 @@ B. Action half (ADR-0014 beats 3-8): shotgun as a weapon pickup in R07a (pistol 
    Priya's attack through clear glass (she dies on screen; reworked 2026-11-21 as the `mauled` kill), Giles's panel + bandage; R09 biometric door, wading slowdown, valve
    (Mara moment); R11 climax (30 s task, 14 enemies, max 8, a hero); cliffhanger reveal
    (fluid trail, Okafor steps toward Giles, "Stay back, Tomas."), title card, then the
-   stinger on a fullscreen camera feed (the bloom raises Priya's corpse), then endSlice. Raise `giles.infectionStage` 1/2/3/4
+   stinger on a fullscreen camera feed (the bloom raises Priya's corpse), then endEpisode. Raise `giles.infectionStage` 1/2/3/4
    at the beats in ADR-0022.
 Then: headless tests for every beat chain + skips, ADR progress notes, and a playtest checklist
 for Justin.
