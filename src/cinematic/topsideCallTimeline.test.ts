@@ -157,7 +157,7 @@ test('focus: the hand close-ups are on the hand with the room a blur, and the lo
 test('the last shot: he sits up from the cut, looks nowhere, the camera pushes in and he tilts his head', () => {
   const c = shot('close');
   const before = at(c.start - 0.001).view!;
-  assert.deepEqual([before.id, before.topside.pose], ['hangUp', 'sitLeanTable']);
+  assert.deepEqual([before.id, before.topside.pose], ['hangUp', 'sitLeanReach']);
   assert.deepEqual(view('close', 0).topside, { pose: 'sitUpright', look: null });
   const reach = (t: number): number => distance(view('close', t).camera.position, view('close', t).camera.target);
   assert.ok(reach(shotEnd('close') - 0.01) < reach(0) - 0.02, 'it pushes in');

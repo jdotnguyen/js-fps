@@ -19,6 +19,22 @@ const positive = numRange(0.001, 1000);
 
 const markShape = { position: vec3, yaw: num };
 
+/**
+ * Where one of Topside's hands rests in a pose (fix-topside-body D2): its wrist, a point its elbow bends toward, and
+ * optionally a point its fingers reach toward, with the palm facing `palm` (a direction; straight down without one), as
+ * a hand laid on a sloping surface.
+ */
+const handPlaceShape = { at: vec3, pole: vec3, aim: optional(vec3), palm: optional(vec3) };
+
+/** How Topside's body meets the room (fix-topside-body D2, D3). */
+const bodyShape = {
+  /** His look tips his head down at most this many degrees toward a low mark; his pose may lower it further. */
+  lookDown: numRange(0, 34),
+  /** Per pose name, the hands placed on what they rest on; a hand left out stays where its pose holds it. */
+  hands: record(obj({ L: optional(obj(handPlaceShape)), R: optional(obj(handPlaceShape)) })),
+};
+export type CinematicBody = Infer<typeof bodyShape>;
+
 const cameraKeyShape = { t: seconds, position: vec3, target: vec3 };
 const cameraShape = {
   /** Lens as a 35 mm equivalent, mm (vertical angle = 2·atan(12 / lens)). */
@@ -92,6 +108,8 @@ const sceneShape = {
   card: obj({ text: str, subtext: optional(str), fadeIn: seconds, hold: seconds, fadeOut: seconds }),
   staging: obj({
     topside: obj(markShape),
+    /** His look's limit and his hands' places. Without it, his poses and look act alone. */
+    body: optional(obj(bodyShape)),
     /** Where the phone (lying flat) and the tablet (on its stand) stand on the coffee table: their base, and their yaw. */
     props: obj({ phone: obj(markShape), tablet: obj(markShape) }),
     /** Named points that focus keys and look targets use; `phone`, `tablet` and `hand` among them. */
@@ -168,6 +186,7 @@ export function validateCinematic(names: CinematicNames): Validator<CinematicSce
       throw new ValidationError(`${p} > card`, 'the card must be over before the first shot starts');
     }
     for (const [key, name] of Object.entries(scene.sounds)) known(names.sounds, name, `${p} > sounds > ${key}`, 'sound');
+    for (const pose of Object.keys(scene.staging.body?.hands ?? {})) known(names.poses, pose, `${p} > staging > body > hands`, 'pose');
 
     const ids = new Set<string>();
     const cued = new Set<string>();

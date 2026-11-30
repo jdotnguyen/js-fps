@@ -467,7 +467,8 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   await r.runTo(shot('wide') + 2);
   assert.equal(black(), '0');
   assert.equal(subtitles.text, '', 'nobody speaks while it rings');
-  assert.ok(mask().pitch < -10, `he looks down at the phone (${mask().pitch.toFixed(1)} degrees)`);
+  // He regards the phone from under his brow, the mask still toward the room, not his crown (fix-topside-body D3).
+  assert.ok(mask().pitch < -4 && mask().pitch > -16, `he looks down at the phone (${mask().pitch.toFixed(1)} degrees)`);
   const h1 = shot('phoneLow') + sceneJson.shots.find((s) => s.id === 'phoneLow')!.lines[0]!.at;
   await r.runTo(h1 + 0.5);
   assert.equal(subtitles.text, 'Director Hale: Can you hear me? It\'s out of Lab B. It\'s in Medical. You have to pull us out.');

@@ -97,6 +97,19 @@ test('topside call: the props and their marks are required', () => {
   for (const mark of ['phone', 'tablet', HAND_MARK]) rejects((s) => delete s.staging.marks[mark], new RegExp(`needs a "${mark}" mark`));
 });
 
+// fix-topside-body D2, D3: his look's limit and his hands' places.
+test('topside call: the body block names known poses, and limits the look within the look layer\'s own range', () => {
+  const body = scene.staging.body!;
+  assert.ok(body.lookDown > 0 && body.lookDown <= 15, `his look tips his head down at most ${body.lookDown} degrees`);
+  // Every pose he takes off the couch back has its hands placed; sitting up for the last shot, his hands are out of frame.
+  const posed = new Set(scene.shots.map((s) => s.topside.pose));
+  for (const pose of posed) if (pose !== 'sitUpright') assert.ok(body.hands[pose]?.L && body.hands[pose]?.R, `both hands placed in ${pose}`);
+  passes((s) => delete s.staging.body);
+  rejects((s) => (s.staging.body!.hands.sitLoose = {}), /staging > body > hands: unknown pose "sitLoose"/);
+  rejects((s) => (s.staging.body!.lookDown = 40), /lookDown/);
+  rejects((s) => ((s.staging.body!.hands.sitArmsOut!.L as { pole: unknown }).pole = [1, 2]), /pole/);
+});
+
 test('topside call: a set movement without a line counts from its shot, and a tap curls the finger', () => {
   const answer = (s: CinematicScene): Move => shot(s, 'answer').moves![0]!;
   assert.equal(answer(scene).line, undefined);
@@ -185,13 +198,15 @@ test('topside call: every line of the chapter is cued once, in script order', ()
 
 test('topside call: the 14 shots, their poses and where he looks', () => {
   const lean = 'sitLeanTable';
+  // Reaching to the phone in the shots that show his hand on it (fix-topside-body D4).
+  const reach = 'sitLeanReach';
   assert.deepEqual(
     scene.shots.map((s) => [s.id, s.topside.pose, s.topside.look]),
     [
       ['ring', 'sitArmsOut', 'phone'],
       ['wide', 'sitArmsOut', 'phone'],
-      ['answer', lean, 'phone'],
-      ['phoneLow', lean, 'phone'],
+      ['answer', reach, 'phone'],
+      ['phoneLow', reach, 'phone'],
       ['single', 'sitArmsOut', 'phone'],
       ['phoneSide', 'sitArmsOut', 'phone'],
       ['push', 'sitArmsOut', 'phone'],
@@ -200,7 +215,7 @@ test('topside call: the 14 shots, their poses and where he looks', () => {
       ['lit', lean, 'tablet'],
       ['phoneHigh', lean, 'phone'],
       ['slide', lean, 'tablet'],
-      ['hangUp', lean, 'tablet'],
+      ['hangUp', reach, 'tablet'],
       ['close', 'sitUpright', null],
     ],
   );

@@ -4,7 +4,8 @@ import type { GoreSystem } from '../actors/gore.ts';
 import { Humanoid, type HumanoidContext } from '../actors/humanoid.ts';
 import { PoseLibrary } from '../actors/poses.ts';
 import { FINGER_NAMES } from '../actors/handPhysics.ts';
-import type { CinematicScene } from '../data/types/cinematic.ts';
+import { solveTwoBone } from '../actors/ik.ts';
+import type { CinematicBody, CinematicScene } from '../data/types/cinematic.ts';
 import type { Emote } from '../data/types/dialogue.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { posesJson } from '../data/poseFiles.ts';
@@ -88,10 +89,23 @@ const SPREAD_LIFT = 0.06;
 /** How far each finger swings from the others fully spread, radians about its splay axis (+ toward the thumb), thumb first. */
 const SPREAD = [0.18, 0.14, 0, -0.12, -0.22] as const;
 /**
- * The right index finger in the lean (topside-call D6, D7): it is held up off the phone, by this many degrees at its
- * knuckle against the surface hand shape, and a tap curls it down by the move's degrees, shared over its three joints.
+ * The right index finger in the reach to the phone (topside-call D6, D7; fix-topside-body D4): the pointing hand shape
+ * holds it straight over the phone (raised by `raise` degrees at its knuckle on top of that), and a tap curls it down by
+ * the move's degrees, shared over its three joints.
  */
-const TAP = { pose: 'sitLeanTable', raise: -45, share: [0.55, 0.3, 0.15] } as const;
+const TAP = { pose: 'sitLeanReach', raise: 0, share: [0.55, 0.3, 0.15] } as const;
+
+/** Where a hand's fingers run in its own frame (fix-topside-body D2). */
+const FINGERS = new THREE.Vector3(0, -1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+
+/** A hand's place in the room (fix-topside-body D2): see `staging.body.hands` in data/types/cinematic.ts. */
+interface HandPlace {
+  at: THREE.Vector3;
+  pole: THREE.Vector3;
+  aim: THREE.Vector3 | null;
+  palm: THREE.Vector3;
+}
 
 /** The renderer calls the lattice maps need. */
 export type LatticeRenderer = Pick<THREE.WebGLRenderer, 'setRenderTarget' | 'render'>;
@@ -127,6 +141,22 @@ export class TopsideCallStage {
   /** Bones moved on top of the pose in the last step, as the body left them. */
   private readonly moved: Array<{ bone: THREE.Object3D; was: THREE.Quaternion }> = [];
   private disposed = false;
+  /** His look's limit and his hands' places (fix-topside-body D2, D3), or null to leave his pose and look alone. */
+  private readonly body: CinematicBody | null;
+  private readonly hands: Record<'L' | 'R', HandPlace | null> = { L: null, R: null };
+  /**
+   * Each hand's palm normal in its own frame: the way its index finger curls (curl axis x fingers). A hand's fingers run
+   * along its -y, the way an arm hangs at rest.
+   */
+  private readonly palm: Record<'L' | 'R', THREE.Vector3 | null> = { L: null, R: null };
+  private readonly wantBasis = new THREE.Matrix4();
+  private readonly ownBasis = new THREE.Matrix4();
+  /** The head's facing and up in the room, and the up it would have held level. */
+  private readonly facing = new THREE.Vector3();
+  private readonly headUp = new THREE.Vector3();
+  private readonly levelUp = new THREE.Vector3();
+  private readonly roll = new THREE.Quaternion();
+  private readonly parentInverse = new THREE.Quaternion();
   /** The pot and plate, moved with the table (`moveTable`). */
   private tableDressing: THREE.Mesh | null = null;
 
@@ -176,10 +206,16 @@ export class TopsideCallStage {
     this.topside.group.position.fromArray(staging.topside.position);
     this.topside.setHeading(THREE.MathUtils.degToRad(staging.topside.yaw));
     this.scene.add(this.topside.group);
+    this.body = staging.body ?? null;
+    if (this.body) this.topside.lookDownMax = THREE.MathUtils.degToRad(this.body.lookDown);
+    this.placeHandsFor(firstPose);
     for (const def of assets.bodies.get('topside')!.handBones) {
       if (def.kind === 'finger' && def.side === 'R' && def.finger === 'index') {
         const bone = this.topside.group.getObjectByName(def.name);
         if (bone) this.tapper[def.phalanx - 1] = { bone, axis: new THREE.Vector3().fromArray(def.curlAxis).normalize() };
+      }
+      if (def.kind === 'finger' && def.finger === 'index' && def.phalanx === 1) {
+        this.palm[def.side] = new THREE.Vector3().fromArray(def.curlAxis).normalize().cross(FINGERS).normalize();
       }
       if (def.kind !== 'finger' || def.side !== 'L' || def.phalanx !== 1) continue;
       const bone = this.topside.group.getObjectByName(def.name);
@@ -327,6 +363,7 @@ export class TopsideCallStage {
     if (posed) {
       this.pose = topside.pose;
       this.topside.setPose(topside.pose, 0);
+      this.placeHandsFor(topside.pose);
     }
     // A cleared look target alone leaves an NPC's idle gaze wandering up to 10 degrees, so "none" is a point far ahead.
     const look = topside.look ? new THREE.Vector3().fromArray(topside.look) : this.ahead();
@@ -352,12 +389,81 @@ export class TopsideCallStage {
 
   private stepTopside(dt: number): void {
     // Handed back as they were first, so what is laid on top never adds up (a body need not rewrite every bone).
-    for (const { bone, was } of this.moved) bone.quaternion.copy(was);
+    // Last first: a bone moved twice (levelled, then nodded) goes back to the pose's own turn.
+    for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i]!.bone.quaternion.copy(this.moved[i]!.was);
     this.moved.length = 0;
     this.topside.update(dt, this.camera.position);
+    this.placeHands();
+    this.levelHead();
     this.moveHead();
     if (this.move.lift > 0) this.liftHand(this.move.lift);
     if (this.pose === TAP.pose) this.tapFinger(this.move.tap);
+  }
+
+  /** The hand places the data gives `pose` (fix-topside-body D2). */
+  private placeHandsFor(pose: string): void {
+    for (const side of ['L', 'R'] as const) {
+      const place = this.body?.hands[pose]?.[side];
+      const vec = (v: readonly number[] | undefined): THREE.Vector3 | null => (v ? new THREE.Vector3().fromArray(v) : null);
+      this.hands[side] = place ? { at: vec(place.at)!, pole: vec(place.pole)!, aim: vec(place.aim), palm: vec(place.palm)?.normalize() ?? DOWN } : null;
+    }
+  }
+
+  /**
+   * Each placed hand's wrist onto its place, the arm bending at the elbow toward its pole (fix-topside-body D2). A hand
+   * with an aim is then laid along it; one without keeps its turn against the forearm from the pose and the hand solver.
+   * The fingers keep the hand solver's shape either way.
+   */
+  private placeHands(): void {
+    const bones = this.topside.bones;
+    for (const side of ['L', 'R'] as const) {
+      const place = this.hands[side];
+      if (!place) continue;
+      this.remember(bones[`upperArm_${side}`]);
+      this.remember(bones[`foreArm_${side}`]);
+      solveTwoBone(bones[`upperArm_${side}`], bones[`foreArm_${side}`], bones[`hand_${side}`], place.at, place.pole);
+      if (place.aim) this.aimHand(side, place.aim, place.palm);
+    }
+  }
+
+  /** Turn a hand so its fingers reach toward `aim` with its palm facing `palm`, as a hand laid on what is under it. */
+  private aimHand(side: 'L' | 'R', aim: THREE.Vector3, palmWant: THREE.Vector3): void {
+    const palm = this.palm[side];
+    if (!palm) return;
+    const hand = this.topside.bones[`hand_${side}`];
+    hand.getWorldPosition(this.elbow);
+    const fingers = this.reach.subVectors(aim, this.elbow).normalize();
+    // The palm's facing, less what of it runs along the fingers.
+    const down = this.facing.copy(palmWant).addScaledVector(fingers, -fingers.dot(palmWant)).normalize();
+    this.wantBasis.makeBasis(fingers, down, this.headUp.crossVectors(fingers, down));
+    const across = this.levelUp.crossVectors(FINGERS, palm);
+    this.ownBasis.makeBasis(FINGERS, palm, across).transpose();
+    // The hand's turn in the room, then in its parent's frame.
+    this.turn.setFromRotationMatrix(this.wantBasis.multiply(this.ownBasis));
+    hand.parent!.getWorldQuaternion(this.parentTurn);
+    this.remember(hand).quaternion.copy(this.parentTurn.invert().multiply(this.turn));
+  }
+
+  /**
+   * Turn the head about its own facing until it sits level (fix-topside-body D3): a look that turns a head bowed over a
+   * leaning trunk would otherwise cant it toward a shoulder. The set movements' tilt comes after, on top.
+   */
+  private levelHead(): void {
+    const head = this.topside.bones.head;
+    head.updateWorldMatrix(true, false);
+    head.getWorldQuaternion(this.turn);
+    this.facing.set(0, 0, -1).applyQuaternion(this.turn);
+    this.headUp.set(0, 1, 0).applyQuaternion(this.turn);
+    this.levelUp.copy(TopsideCallStage.UP).addScaledVector(this.facing, -this.facing.dot(TopsideCallStage.UP));
+    if (this.levelUp.lengthSq() < 1e-4) return; // facing straight up or down: no level to find
+    this.levelUp.normalize();
+    const cos = this.headUp.dot(this.levelUp);
+    const angle = Math.atan2(this.headUp.cross(this.levelUp).dot(this.facing), cos);
+    if (Math.abs(angle) < 1e-4) return;
+    // The same turn in the head's parent's frame: parent⁻¹ · roll · parent · head.
+    head.parent!.getWorldQuaternion(this.parentTurn);
+    this.roll.setFromAxisAngle(this.facing, angle).premultiply(this.parentInverse.copy(this.parentTurn).invert()).multiply(this.parentTurn);
+    this.remember(head).quaternion.premultiply(this.roll);
   }
 
   /** `bone`, about to be moved on top of the pose. */

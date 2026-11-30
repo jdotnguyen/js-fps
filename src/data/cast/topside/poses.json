@@ -68,6 +68,15 @@
     "foreArm_R": [12, 70, 0],
     "hand_R": [2, 0, 0]
    }
+  },
+  "sitLeanReach": {
+   "extends": "sitLeanTable",
+   "joints": {
+    "spine": [4, 0, 0],
+    "chest": [2, 0, 0],
+    "neck": [26, 0, 0],
+    "head": [14, 0, 0]
+   }
   }
  },
  "sequences": {}

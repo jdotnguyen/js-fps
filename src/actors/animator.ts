@@ -41,6 +41,8 @@ export type GaitStyle = 'none' | 'walk' | 'shamble' | 'heavy' | 'crawl' | 'drag'
 
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
+/** The look turns the head up or down toward its target by at most this much, radians. */
+const LOOK_PITCH_MAX = 0.6;
 const J = JOINT_INDEX;
 /** Joints the arm-damped layers scale (shoulder to hand, both sides). */
 const ARM_JOINTS: ReadonlySet<JointName> = new Set(['shoulder_L', 'upperArm_L', 'foreArm_L', 'hand_L', 'shoulder_R', 'upperArm_R', 'foreArm_R', 'hand_R']);
@@ -182,6 +184,11 @@ export class Animator {
   lookLocal: THREE.Vector3 | null = null;
   /** How fast the head and trunk turn to the look target (1 = normal; under 1 is slower). */
   lookPace = 1;
+  /**
+   * The most the look tips the head down toward a low target, radians. A seated man regarding a phone on a low table
+   * lowers his eyes more than his head (fix-topside-body D3).
+   */
+  lookDownMax = LOOK_PITCH_MAX;
   /**
    * 0..1: how much ambient idle life (breathing, weight shift, arm fidgets, gaze wandering) to layer on a standing body.
    * The body sets it for living non-enemies; it fades out while walking, in a sequence, or at 0.
@@ -2162,7 +2169,7 @@ export class Animator {
       // Eye height follows the pose's pelvis drop (seated ~1.2 m, a bar stool ~1.5 m; ADR-0029).
       const eyeY = 1.55 + Math.min(0, this.to.pelvis.y);
       yaw = THREE.MathUtils.clamp(Math.atan2(-d.x, -d.z), -1.25, 1.25);
-      pitch = THREE.MathUtils.clamp(Math.atan2(d.y - eyeY, Math.hypot(d.x, d.z)), -0.6, 0.6);
+      pitch = THREE.MathUtils.clamp(Math.atan2(d.y - eyeY, Math.hypot(d.x, d.z)), -Math.min(this.lookDownMax, LOOK_PITCH_MAX), LOOK_PITCH_MAX);
     }
     const w = this.lifeW;
     if (w > 1e-3) {

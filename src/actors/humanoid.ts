@@ -209,6 +209,13 @@ export class Humanoid {
   carried: string | null = null;
   /** World point the head turns toward, or null. */
   lookTarget: THREE.Vector3 | null = null;
+  /** The most the look tips the head down toward `lookTarget`, radians (Animator.lookDownMax). */
+  get lookDownMax(): number {
+    return this.animator.lookDownMax;
+  }
+  set lookDownMax(rad: number) {
+    this.animator.lookDownMax = rad;
+  }
   /** World points the hands reach for (consoles, panels), or null. */
   readonly handTargets: { L: THREE.Vector3 | null; R: THREE.Vector3 | null } = { L: null, R: null };
   /** Optional outward world surface normals for `handTargets` (vertical wall panels/scanners), or null for default tabletop tilt. */

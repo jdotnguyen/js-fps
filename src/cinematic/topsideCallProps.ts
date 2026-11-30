@@ -28,6 +28,13 @@ const PHONE_GLOW = { nits: 0.6, colour: 0xdbe6ff } as const;
 /** The 2D drawing calls the phone's screen makes (a canvas's context, or nothing where there is no canvas). */
 export type ScreenCanvas = Pick<HTMLCanvasElement, 'width' | 'height' | 'getContext'>;
 
+/**
+ * Where the phone's round buttons are on its screen: across, as a share of the screen's width from its left; down, as a
+ * share of its length from its top; and their radius, as a share of its width. His index finger lands on the answer and
+ * end buttons on each tap (fix-topside-body D2: data/cinematic/topside_call.json places his hand so, and a test checks it).
+ */
+export const PHONE_BUTTONS = { decline: 0.27, answer: 0.62, end: 0.5, row: 0.84, radius: 44 / 360 } as const;
+
 /** What the phone's screen says in each state: its lines, top to bottom, and its buttons. */
 export function phoneScreen(sample: PhoneSample): { key: string; lines: string[]; buttons: Array<'answer' | 'decline' | 'end'> } {
   const clock = (s: number): string => {
@@ -99,10 +106,10 @@ function drawPhone(g: CanvasRenderingContext2D, w: number, h: number, screen: Re
     spaced(third!, h * 0.5, 30, '#8a98a6', 300);
   }
   const button = (x: number, colour: string, hangUp: boolean): void => {
-    const y = h * 0.84;
+    const y = h * PHONE_BUTTONS.row;
     g.fillStyle = colour;
     g.beginPath();
-    g.arc(x, y, 44, 0, Math.PI * 2);
+    g.arc(x, y, PHONE_BUTTONS.radius * w, 0, Math.PI * 2);
     g.fill();
     // A handset: a thick arc, tipped down to hang up.
     g.save();
@@ -116,10 +123,9 @@ function drawPhone(g: CanvasRenderingContext2D, w: number, h: number, screen: Re
     g.stroke();
     g.restore();
   };
-  if (screen.buttons.includes('decline')) button(w * 0.27, '#d23b2f', true);
-  // Where his index finger lands on each tap (data/cinematic/topside_call.json places the phone so).
-  if (screen.buttons.includes('answer')) button(w * 0.75, '#2fb35a', false);
-  if (screen.buttons.includes('end')) button(w / 2, '#d23b2f', true);
+  if (screen.buttons.includes('decline')) button(w * PHONE_BUTTONS.decline, '#d23b2f', true);
+  if (screen.buttons.includes('answer')) button(w * PHONE_BUTTONS.answer, '#2fb35a', false);
+  if (screen.buttons.includes('end')) button(w * PHONE_BUTTONS.end, '#d23b2f', true);
 }
 
 const glass = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.32, metalness: 0.5 });
