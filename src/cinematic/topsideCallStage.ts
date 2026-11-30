@@ -73,12 +73,6 @@ const SETTLE_STEPS = 90;
 /** Eye height of the look layer standing (animator.ts), before a pose's pelvis drop. */
 const EYE_HEIGHT = 1.55;
 
-/**
- * Hale's face (eyes to nose bridge) in his head bone's own frame: forward is -z. Measured on his model as the nearest
- * fifth of the head's skin to the reverse shot's camera, through all four cuts to it (task 4.5).
- */
-const HALE_FACE = new THREE.Vector3(0, 0.04, -0.124);
-
 /** A lifted hand's fingers are fully spread from this high, metres. */
 const SPREAD_LIFT = 0.06;
 /** How far each finger swings from the others fully spread, radians about its splay axis (+ toward the thumb), thumb first. */
@@ -102,7 +96,7 @@ export class TopsideCallStage {
   /** Topside's head leans forward this many degrees on top of his pose. */
   headTilt = 0;
   /** Topside's set movement now (design D7), on top of his pose and look. */
-  move: Readonly<TopsideMove> = { turn: 0, tilt: 0, nod: 0, lift: 0 };
+  move: Readonly<TopsideMove> = { turn: 0, tilt: 0, nod: 0, lift: 0, tap: 0 };
   private readonly headAt = new THREE.Vector3();
   private readonly elbow = new THREE.Vector3();
   private readonly reach = new THREE.Vector3();
@@ -156,7 +150,7 @@ export class TopsideCallStage {
     // His motion profile turns his speech arm gestures off: they would lift his arms off the couch (D7).
     this.topside = new Humanoid({ seed: 'topside', outfit: 'crew', model: 'topside', profile: 'topside', height: 1.83, role: 'npc', pose: firstPose }, ctx);
     this.hale = new Humanoid({ ...CAST['hale']!, role: 'npc', pose: 'idle' }, ctx);
-    for (const [body, mark] of [[this.topside, staging.topside], [this.hale, staging.hale]] as const) {
+    for (const [body, mark] of [[this.topside, staging.topside], [this.hale, staging.hale!]] as const) {
       body.group.position.fromArray(mark.position);
       body.setHeading(THREE.MathUtils.degToRad(mark.yaw));
       this.scene.add(body.group);
@@ -323,12 +317,6 @@ export class TopsideCallStage {
     this.hale.update(dt, this.camera.position);
   }
 
-  /** Where Hale's face is now: the focus follows it, not the point he stands at (his head moves with his idle and lines). */
-  haleFace(out = new THREE.Vector3()): THREE.Vector3 {
-    const head = this.hale.bones.head;
-    head.updateWorldMatrix(true, false);
-    return head.localToWorld(out.copy(HALE_FACE));
-  }
 
   /** A line starts: the speaker's jaw and gestures act it for `seconds` (speech-acting). */
   speak(speaker: string, text: string, emote: Emote | null, seconds: number, id: string): void {

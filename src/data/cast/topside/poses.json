@@ -45,6 +45,29 @@
     "foreArm_R": [48, 70, 0],
     "hand_R": [15, 0, 0]
    }
+  },
+  "sitLeanTable": {
+   "extends": "sit_sofa",
+   "pelvis": [0, -0.475, 0],
+   "joints": {
+    "pelvis": [8, 0, 0],
+    "spine": [0, 0, 0],
+    "chest": [0, 0, 0],
+    "neck": [-4, 0, 0],
+    "head": [-4, 0, 0],
+    "thigh_L": [84, 0, -6],
+    "thigh_R": [82, 0, 6],
+    "shin_L": [-62, 0, 0],
+    "shin_R": [-56, 0, 0],
+    "foot_L": [-6, 0, 0],
+    "foot_R": [-10, 0, 0],
+    "upperArm_L": [10, 25, -27],
+    "foreArm_L": [76, -70, 0],
+    "hand_L": [0, 0, 0],
+    "upperArm_R": [8, 25, 2],
+    "foreArm_R": [48, 70, 0],
+    "hand_R": [15, 0, 0]
+   }
   }
  },
  "sequences": {}

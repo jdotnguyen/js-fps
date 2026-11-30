@@ -23,11 +23,21 @@
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.9em;
   padding: 0 1rem;
   text-align: center;
   font-size: clamp(1.4rem, 3.4vw, 2.6rem);
   letter-spacing: 0.34em;
   text-transform: uppercase;
+}
+
+/* The place under the card's heading: smaller and dimmer ("TOKYO" under "TAG HEADQUARTERS"). */
+.topside-call-card-subtext {
+  font-size: 0.5em;
+  letter-spacing: 0.5em;
+  padding-left: 0.5em; /* the spacing after the last letter, so the word sits centred */
+  opacity: 0.75;
 }

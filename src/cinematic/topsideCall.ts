@@ -4,7 +4,6 @@
  * `prepare()` while the headline cards play, `play(signal)` when they end, and `dispose()` if the credits close first.
  * The caller loads ui/styles/topsideCall.css beside the module.
  */
-import * as THREE from 'three';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { SAMPLE_URLS, TOPSIDE_CROWD, type SampleName } from '../audio/sounds.ts';
@@ -39,8 +38,6 @@ const CATCH_UP = 2;
 const LATE = 0.25;
 /** The jaw closes this long after the recording ends. */
 const JAW_TAIL = 0.08;
-/** The staging mark for Hale's head: focus keys on it follow his face (the look keeps the mark). */
-const HALE_HEAD_MARK = 'haleHead';
 
 /** The browser calls the scene makes (`window`, or a stub in tests). */
 export interface SceneWindow {
@@ -77,7 +74,7 @@ export interface TopsideCallOptions {
 function loadData(): { scene: CinematicScene; lines: ReadonlyMap<string, DialogueLine>; names: Readonly<Record<string, string>> } {
   const chapter = validate(validateChapter, chapterJson, 'data/dialogue/topside_call.json');
   const lines = new Map(chapter.lines.map((l) => [l.id, l]));
-  const check = validateCinematic({ lines: new Set(lines.keys()), poses: new Set(Object.keys(posesJson.poses)), sounds: new Set(Object.keys(SAMPLE_URLS)) });
+  const check = validateCinematic({ lines: new Map(chapter.lines.map((l) => [l.id, l.speaker])), poses: new Set(Object.keys(posesJson.poses)), sounds: new Set(Object.keys(SAMPLE_URLS)) });
   const scene = validate(check, sceneJson, 'data/cinematic/topside_call.json');
   const speakers = validate(validateSpeakers, speakersJson, 'data/dialogue/speakers.json');
   const names = Object.fromEntries(Object.entries(speakers).map(([id, s]) => [id, s.name]));
@@ -117,7 +114,7 @@ interface Overlay {
 }
 
 /** The black layer, the opening card and the subtitles, over the picture (and over the credits underneath). */
-function createOverlay(parent: HTMLElement, card: string): Overlay {
+function createOverlay(parent: HTMLElement, card: CinematicScene['card']): Overlay {
   const el = (tag: string, className: string, text = ''): HTMLElement => {
     const node = parent.ownerDocument.createElement(tag);
     node.className = className;
@@ -126,7 +123,9 @@ function createOverlay(parent: HTMLElement, card: string): Overlay {
   };
   const root = el('div', 'topside-call');
   const black = el('div', 'topside-call-black');
-  const title = el('div', 'topside-call-card', card);
+  const title = el('div', 'topside-call-card');
+  title.append(el('div', 'topside-call-card-text', card.text));
+  if (card.subtext) title.append(el('div', 'topside-call-card-subtext', card.subtext));
   const subtitles = el('div', 'subtitles');
   subtitles.setAttribute('aria-live', 'polite');
   black.style.opacity = '1';
@@ -175,7 +174,6 @@ export class TopsideCall {
   private simTime = 0;
   private nextEvent = 0;
   private lastFrame = 0;
-  private readonly face = new THREE.Vector3();
 
   constructor(opts: TopsideCallOptions) {
     this.opts = opts;
@@ -278,7 +276,7 @@ export class TopsideCall {
     const stop = (): void => this.dispose();
     signal.addEventListener('abort', stop, { once: true });
     try {
-      this.overlay = createOverlay(this.opts.parent ?? document.body, this.data.scene.card.text);
+      this.overlay = createOverlay(this.opts.parent ?? document.body, this.data.scene.card);
       await this.prepare();
       if (this.disposed) return;
       await this.startAudioContext();
@@ -373,8 +371,6 @@ export class TopsideCall {
   private sampling(): Parameters<typeof sampleTimeline>[2] {
     return {
       reducedMotion: this.opts.reducedMotion(),
-      // Focus on Hale's head is on his face as it is now (as the bodies were last stepped), so it stays sharp as he moves.
-      liveMark: (name) => (name === HALE_HEAD_MARK && this.stage ? (this.stage.haleFace(this.face).toArray() as [number, number, number]) : null),
       lineSeconds: (id) => {
         const line = this.data.lines.get(id)!;
         return Math.max(this.assets!.clips.lines.get(id)!.duration, subtitleDuration(line.text, line.minDuration));

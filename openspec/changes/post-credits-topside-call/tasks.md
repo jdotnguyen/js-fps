@@ -15,15 +15,15 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 2. Scene data and timeline (design D5, D7)
 
-- [ ] 2.1 Extend `src/data/types/cinematic.ts`: `card.subtext`, `props.phone` and `props.tablet`, `marks.phone` and
+- [x] 2.1 Extend `src/data/types/cinematic.ts`: `card.subtext`, `props.phone` and `props.tablet`, `marks.phone` and
       `marks.tablet`, the `phone` and `feed` blocks, `moves[].line` optional (with `at` from the shot's start), and the
       `tap` move kind. Add the validator checks from design D7. Verify with new cases in `src/data/types/cinematic.test.ts`
       for each check, passing and failing.
-- [ ] 2.2 Teach the timeline (`topsideCallTimeline.ts`) the phone state (ringing, answered with running time, ended),
+- [x] 2.2 Teach the timeline (`topsideCallTimeline.ts`) the phone state (ringing, answered with running time, ended),
       the feed's expected clip time, moves without a line and the `tap` kind, and drop Hale's live face mark. Verify with
       tests in `topsideCallTimeline.test.ts`: the phone's state at each cue, the feed clock, a lineless move easing in and
       out, and reduced motion keeping the phone, feed and moves.
-- [ ] 2.3 Rewrite `src/data/cinematic/topside_call.json` with the card ("TAG HEADQUARTERS" / "TOKYO"), the 14 shots of
+- [x] 2.3 Rewrite `src/data/cinematic/topside_call.json` with the card ("TAG HEADQUARTERS" / "TOKYO"), the 14 shots of
       design D5 with starting camera keys, focus keys, poses, looks, moves, and the phone and feed blocks (feed times as
       placeholders until task 4.2). Replace the shot A/B tests in `topsideCallTimeline.test.ts` with tests of the new
       spec: the first shot's phone in focus against a blurred room, no neighbouring shots sharing a framing, pauses only
@@ -32,7 +32,7 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 3. Script and VO (design D9)
 
-- [ ] 3.1 Rewrite `src/data/dialogue/topside_call.json` with the 13 lines of design D5 (ids `topside_call_<speaker>_<nn>`,
+- [x] 3.1 Rewrite `src/data/dialogue/topside_call.json` with the 13 lines of design D5 (ids `topside_call_<speaker>_<nn>`,
       with direction notes), and point the scene data's line cues at them. Verify with the dialogue loading tests and
       `npm test -- src/cinematic/topsideCallTimeline.test.ts`.
 - [ ] 3.2 Record Hale's six lines in the `director` voice with `scripts/vo-generate.ts --ids ... --apply`, word-checked,

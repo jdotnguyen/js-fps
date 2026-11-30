@@ -1,9 +1,10 @@
-import { MOVE_KINDS, shotLength, type CinematicScene, type CinematicShot, type Ease, type FocusKey, type MoveKind } from '../data/types/cinematic.ts';
+import { MOVE_KINDS, shotIndexAt, shotLength, type CinematicScene, type CinematicShot, type Ease, type FocusKey, type MoveKind } from '../data/types/cinematic.ts';
 
 /**
- * The post-credits scene's timeline (openspec post-credits-two-weeks-before D6, D9): what the picture and the sound are
- * doing at any moment of the scene, from its data (data/cinematic/topside_call.json). Pure maths, no three.js and no
- * clock of its own: the scene module samples it with the audio clock's time, and a test can sample any instant.
+ * The post-credits scene's timeline (openspec post-credits-two-weeks-before D6, D9; post-credits-topside-call D4, D7):
+ * what the picture, the props and the sound are doing at any moment of the scene, from its data
+ * (data/cinematic/topside_call.json). Pure maths, no three.js and no clock of its own: the scene module samples it with
+ * the audio clock's time, and a test can sample any instant.
  */
 
 export type Vec3 = readonly [number, number, number];
@@ -22,7 +23,10 @@ export interface FocusSample {
   bokeh: number;
 }
 
-/** Topside's set movements at one moment, summed: the head's `turn`, `tilt` and `nod` in degrees, the hand's `lift` in metres. */
+/**
+ * Topside's set movements at one moment, summed: the head's `turn`, `tilt` and `nod` in degrees, the left hand's `lift`
+ * in metres, and the right index finger's `tap` in degrees.
+ */
 export type TopsideMove = Record<MoveKind, number>;
 
 export interface ShotView {
@@ -45,6 +49,22 @@ export interface ActiveLine {
   duration: number;
 }
 
+/**
+ * The phone on the table: `dark` before it rings, `ringing` until it is answered (buzzing, and shaking, in bursts while
+ * `buzzing`), `answered` with the call's running time, and `ended` once the masked man hangs up.
+ */
+export interface PhoneSample {
+  state: 'dark' | 'ringing' | 'answered' | 'ended';
+  buzzing: boolean;
+  /** Seconds the call has run: 0 until it is answered, and its whole length once it has ended. */
+  seconds: number;
+}
+
+/** The tablet's feed: where in its clip it should be now (D4: the timeline owns the clock). */
+export interface FeedSample {
+  time: number;
+}
+
 export interface TimelineSample {
   /** `card`: before the first shot. `black`: from the bass hit. `done`: the scene is over. */
   phase: 'card' | 'shot' | 'black' | 'done';
@@ -57,6 +77,9 @@ export interface TimelineSample {
   /** The picture, in the `shot` phase only. */
   view: ShotView | null;
   line: ActiveLine | null;
+  phone: PhoneSample;
+  /** Null while the tablet is dark: before the feed starts, and from the bass hit. */
+  feed: FeedSample | null;
 }
 
 /** Everything the scene schedules on the audio clock, in scene seconds. */
@@ -65,21 +88,40 @@ export interface TimelineSchedule {
   pictureAt: number;
   fadeIn: number;
   lines: ReadonlyArray<{ id: string; at: number }>;
+  /** The phone: its caller, each burst of its buzz, the speaker's click as it is answered and the tone as it hangs up. */
+  phone: { caller: string; buzzes: ReadonlyArray<{ at: number; until: number }>; answer: number; end: number };
+  /** The tablet's clip starts here. */
+  feedAt: number;
   /** The bass hit, the cut to black and the end of the room's sound. */
   bassHitAt: number;
   endAt: number;
 }
 
 export interface SampleOptions {
-  /** Each shot holds its last camera key; focus, the head tilt and the set movements still run (spec "Reduced motion"). */
+  /**
+   * Each shot holds its last camera key; focus, the head tilt, the set movements, the phone and the feed still run (spec
+   * "Reduced motion").
+   */
   reducedMotion: boolean;
   /** How long a line is on (the recording's length, or longer for its subtitle). */
   lineSeconds: (id: string) => number;
-  /**
-   * Where a mark is now, for focus keys on it: a mark on a moving body (Hale's face) follows him, where the data's point
-   * is only where he stands at rest. Null, or no resolver, keeps the data's point.
-   */
-  liveMark?: (name: string) => Vec3 | null;
+}
+
+/** The phone buzzes for `on` seconds of every `period`, from the ring until it is answered. */
+export const BUZZ = { on: 0.8, period: 2 } as const;
+
+/** Each burst of the buzz, the last cut short by the answer. */
+function buzzes(phone: CinematicScene['phone']): Array<{ at: number; until: number }> {
+  const out: Array<{ at: number; until: number }> = [];
+  for (let at = phone.ring; at < phone.answer; at += BUZZ.period) out.push({ at, until: Math.min(at + BUZZ.on, phone.answer) });
+  return out;
+}
+
+export function phoneAt(phone: CinematicScene['phone'], t: number): PhoneSample {
+  if (t < phone.ring) return { state: 'dark', buzzing: false, seconds: 0 };
+  if (t < phone.answer) return { state: 'ringing', buzzing: (t - phone.ring) % BUZZ.period < BUZZ.on, seconds: 0 };
+  if (t < phone.end) return { state: 'answered', buzzing: false, seconds: t - phone.answer };
+  return { state: 'ended', buzzing: false, seconds: phone.end - phone.answer };
 }
 
 export function timelineSchedule(scene: CinematicScene): TimelineSchedule {
@@ -88,6 +130,8 @@ export function timelineSchedule(scene: CinematicScene): TimelineSchedule {
     pictureAt: first.start,
     fadeIn: first.fadeIn ?? 0,
     lines: scene.shots.flatMap((s) => s.lines.map((l) => ({ id: l.id, at: s.start + l.at }))),
+    phone: { caller: scene.phone.caller, buzzes: buzzes(scene.phone), answer: scene.phone.answer, end: scene.phone.end },
+    feedAt: scene.feed.start,
     bassHitAt: scene.bassHit.at,
     endAt: scene.bassHit.at + scene.blackSeconds,
   };
@@ -149,15 +193,12 @@ function cameraAt(shot: CinematicShot, time: number, reducedMotion: boolean): Ca
   };
 }
 
-/**
- * A focus key on a mark follows it: its distance is measured from where the camera is now, to where the mark is now
- * (`liveMark`), or to the data's point.
- */
-function focusAt(scene: CinematicScene, shot: CinematicShot, time: number, camera: Vec3, liveMark: SampleOptions['liveMark']): FocusSample {
+/** A focus key on a mark follows it: its distance is measured from where the camera is now to the mark. */
+function focusAt(scene: CinematicScene, shot: CinematicShot, time: number, camera: Vec3): FocusSample {
   const { keys, ease } = shot.focus;
   const { i, u } = trackAt(keys, ease, time);
   const resolve = (key: FocusKey): FocusSample => {
-    const mark = key.on === undefined ? null : (liveMark?.(key.on) ?? scene.staging.marks[key.on]!);
+    const mark = key.on === undefined ? null : scene.staging.marks[key.on]!;
     const distance = mark ? Math.hypot(mark[0] - camera[0], mark[1] - camera[1], mark[2] - camera[2]) : key.distance!;
     return { distance, range: key.range, bokeh: key.bokeh };
   };
@@ -170,9 +211,10 @@ function focusAt(scene: CinematicScene, shot: CinematicShot, time: number, camer
 const swell = (u: number): number => EASE.inOut(clamp01(1 - Math.abs(2 * u - 1)));
 
 function moveAt(shot: CinematicShot, time: number): TopsideMove {
-  const sum: TopsideMove = { turn: 0, tilt: 0, nod: 0, lift: 0 };
+  const sum: TopsideMove = { turn: 0, tilt: 0, nod: 0, lift: 0, tap: 0 };
   for (const move of shot.moves ?? []) {
-    const from = shot.lines.find((l) => l.id === move.line)!.at + move.at;
+    // Timed from its line, or from the cut.
+    const from = (move.line === undefined ? 0 : shot.lines.find((l) => l.id === move.line)!.at) + move.at;
     const share = swell((time - from) / move.duration);
     for (const kind of MOVE_KINDS) sum[kind] += (move[kind] ?? 0) * share;
   }
@@ -187,7 +229,7 @@ function viewAt(scene: CinematicScene, shot: CinematicShot, time: number, option
     id: shot.id,
     time,
     camera,
-    focus: focusAt(scene, shot, time, camera.position, options.liveMark),
+    focus: focusAt(scene, shot, time, camera.position),
     topside: { pose, look: look === null ? null : scene.staging.marks[look]! },
     headTilt: tilt ? tilt.degrees * EASE.inOut(clamp01((time - tilt.at) / tilt.duration)) : 0,
     move: moveAt(shot, time),
@@ -203,12 +245,13 @@ function cardAt({ fadeIn, hold, fadeOut }: CinematicScene['card'], t: number): n
 
 export function sampleTimeline(scene: CinematicScene, t: number, options: SampleOptions): TimelineSample {
   const { pictureAt, fadeIn, bassHitAt, endAt } = timelineSchedule(scene);
-  const silent = { card: 0, room: 0, view: null, line: null };
-  if (t >= bassHitAt) return { phase: t >= endAt ? 'done' : 'black', black: 1, ...silent };
-  if (t < pictureAt) return { ...silent, phase: 'card', black: 1, card: cardAt(scene.card, t) };
+  const phone = phoneAt(scene.phone, t);
+  const silent = { card: 0, room: 0, view: null, line: null, phone };
+  if (t >= bassHitAt) return { phase: t >= endAt ? 'done' : 'black', black: 1, ...silent, feed: null };
+  const feed = t >= scene.feed.start ? { time: t - scene.feed.start } : null;
+  if (t < pictureAt) return { ...silent, phase: 'card', black: 1, card: cardAt(scene.card, t), feed };
 
-  let i = 0;
-  while (i < scene.shots.length - 1 && t >= scene.shots[i + 1]!.start) i++;
+  const i = shotIndexAt(scene, t);
   const shot = scene.shots[i]!;
   const time = Math.min(t - shot.start, shotLength(scene, i));
   const up = shot.fadeIn ? clamp01(time / shot.fadeIn) : 1;
@@ -228,5 +271,7 @@ export function sampleTimeline(scene: CinematicScene, t: number, options: Sample
     room: fadeIn > 0 ? clamp01((t - pictureAt) / fadeIn) : 1,
     view: viewAt(scene, shot, time, options),
     line,
+    phone,
+    feed,
   };
 }

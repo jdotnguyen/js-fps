@@ -322,7 +322,7 @@ test('aborting mid-scene frees every resource the scene created', async () => {
   assert.equal(r.canvas.className, 'topside-call-picture');
   assert.equal(r.parent.children.length, 1);
   assert.equal(r.win.listeners.size, 1);
-  await r.runTo(shot('B1') + 1.5);
+  await r.runTo(shot('phoneLow') + 1.5);
   assert.ok(r.seen.frames.length > 0);
   assert.ok(r.sources('/vo/').length > 0);
 
@@ -375,7 +375,7 @@ test('not ready within the ceiling: the scene is skipped and freed', async () =>
 });
 
 test('an asset that fails rejects prepare and play, and frees the rest', async () => {
-  const r = rig({ failClip: 'two_weeks_hale_03' });
+  const r = rig({ failClip: 'topside_call_hale_03' });
   const prepared = r.scene.prepare();
   await assert.rejects(prepared, /HTTP 404/);
   await assert.rejects(r.scene.play(new AbortController().signal), /HTTP 404/);
@@ -407,29 +407,34 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   };
 
   await r.runTo(1.5);
-  assert.deepEqual([card.textContent, card.style['opacity'], black()], ['TWO WEEKS BEFORE', '1', '1']);
+  assert.deepEqual([card.text, card.style['opacity'], black()], ['TAG HEADQUARTERSTOKYO', '1', '1']);
+  assert.deepEqual([card.find('topside-call-card-text')!.text, card.find('topside-call-card-subtext')!.text], ['TAG HEADQUARTERS', 'TOKYO']);
   assert.equal(r.seen.frames.length, 1, 'only the warm-up frame so far: nothing is drawn behind the black');
   assert.equal(subtitles.text, '');
 
-  await r.runTo(shot('A') + 3.5);
+  await r.runTo(shot('wide') + 2);
   assert.equal(black(), '0');
-  assert.equal(subtitles.text, 'Topside: You came a long way to stand, Director.');
-  assert.ok(Math.abs(mask().yaw) > 8, `the mask turns to Hale (${mask().yaw.toFixed(1)} degrees)`);
-  await r.runTo(shot('A') + 6);
-  assert.equal(subtitles.text, 'Director Hale: I won\'t be staying long.');
+  assert.equal(subtitles.text, '', 'nobody speaks while it rings');
+  assert.ok(mask().pitch < -10, `he looks down at the phone (${mask().pitch.toFixed(1)} degrees)`);
+  const h1 = shot('phoneLow') + sceneJson.shots.find((s) => s.id === 'phoneLow')!.lines[0]!.at;
+  await r.runTo(h1 + 0.5);
+  assert.equal(subtitles.text, 'Director Hale: Can you hear me? It\'s out of Lab B. It\'s in Medical. You have to pull us out.');
+  await r.runTo(shot('single') + 1);
+  assert.equal(subtitles.text, 'Topside: Good morning, Director.');
 
-  // Shot C: sitting up straight, the mask square to the lens, level, then leaning toward it.
-  await r.runTo(shot('C') + 0.05, 0.05);
+  // The last shot: sitting up straight, the mask square to the lens, level, then leaning toward it.
+  const close = sceneJson.shots.at(-1)!;
+  await r.runTo(close.start + 0.05, 0.05);
   const upright = head.getWorldPosition(new THREE.Vector3());
-  for (const at of [0.05, 1, 2, 3, 3.8]) {
-    await r.runTo(shot('C') + at, 0.05);
+  for (const at of [0.05, 1, 2, close.headTilt!.at - 0.1]) {
+    await r.runTo(close.start + at, 0.05);
     const m = mask();
-    assert.ok(Math.abs(m.yaw) < 4 && Math.abs(m.pitch) < 6, `${at} s into C the mask faces ${m.yaw.toFixed(1)} yaw, ${m.pitch.toFixed(1)} pitch`);
+    assert.ok(Math.abs(m.yaw) < 4 && Math.abs(m.pitch) < 6, `${at} s into the close-up the mask faces ${m.yaw.toFixed(1)} yaw, ${m.pitch.toFixed(1)} pitch`);
     assert.ok(head.getWorldPosition(new THREE.Vector3()).distanceTo(upright) < 0.05, 'already upright on the cut');
   }
   assert.ok(upright.y > 1.18, `upright head height ${upright.y.toFixed(2)}`);
   const level = mask().pitch;
-  await r.runTo(shot('C') + 5.6, 0.05);
+  await r.runTo(HIT - 0.05, 0.05);
   assert.ok(level - mask().pitch > 3.5, `the head leans forward (${level.toFixed(1)} to ${mask().pitch.toFixed(1)})`);
 
   // Every line acted by its speaker, once, in order.
@@ -445,11 +450,11 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   const [bass] = r.sources('bass-hit');
   assert.deepEqual([music!.loop, crowd!.loop, bass!.loop], [true, true, false]);
   for (const loop of [music!, crowd!]) {
-    assert.ok(Math.abs(loop.started![0]! - (t0 + shot('A'))) < 1e-9);
+    assert.ok(Math.abs(loop.started![0]! - (t0 + shot('ring'))) < 1e-9);
     assert.ok(loop.stopAt! - (t0 + HIT) <= 0.01 + 1e-9 && loop.stopAt! >= t0 + HIT, 'the room is cut within 10 ms of the hit');
   }
   assert.ok(Math.abs(bass!.started![0]! - (t0 + HIT)) < 1e-9);
-  assert.equal(r.sources('/vo/').length, 20);
+  assert.equal(r.sources('/vo/').length, 13);
 
   const left = watch(r);
   await r.runTo(HIT - 0.01, 0.02);
@@ -475,7 +480,7 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   for (const node of r.ctx.nodes) if (node !== r.out) assert.equal(node.outputs.size, 0, `a ${node.kind} node is still connected after the ring-out`);
 });
 
-test('Topside keeps his arms on the couch as he talks, and makes his set movements on top of the pose', async () => {
+test('Topside keeps his arms where each shot\'s pose puts them, and makes his set movements on top of it', async () => {
   const r = rig();
   const { done, abort } = await begin(r);
   const topside = r.seen.scene!.getObjectByName('humanoid:topside')!;
@@ -483,76 +488,43 @@ test('Topside keeps his arms on the couch as he talks, and makes his set movemen
     topside.updateWorldMatrix(true, true);
     return topside.getObjectByName(bone)!.getWorldPosition(new THREE.Vector3());
   };
-  /**
-   * Which way the mask faces, degrees: its pitch (up is positive), its turn from +z toward +x (his left) and its cock
-   * toward the left shoulder.
-   */
-  const mask = (): { pitch: number; yaw: number; roll: number } => {
-    const turned = topside.getObjectByName('head')!.getWorldQuaternion(new THREE.Quaternion());
-    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(turned);
-    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(turned);
-    const deg = THREE.MathUtils.radToDeg;
-    return { pitch: deg(Math.asin(ahead.y)), yaw: deg(Math.atan2(ahead.x, ahead.z)), roll: deg(Math.asin(side.y)) };
-  };
   /** How far apart the left index and little fingers are, metres. */
   const spread = (): number => at('finger_L_index_3').distanceTo(at('finger_L_pinky_3'));
-  /** A set movement of the data: its shot and the scene time it is furthest at, and half its length. */
-  const move = (id: string): { from: number; peak: number; to: number } => {
-    const s = sceneJson.shots.find((x) => x.id === id)!;
-    const m = s.moves![0]!;
-    const from = s.start + s.lines.find((l) => l.id === m.line)!.at + m.at;
+  /** When a lineless set movement of a shot starts, is furthest, and ends, scene time. */
+  const span = (s: (typeof sceneJson.shots)[number], kind: 'lift' | 'tap'): { from: number; peak: number; to: number } | null => {
+    const m = (s.moves ?? []).find((x) => (x as Record<string, unknown>)[kind] !== undefined);
+    if (!m) return null;
+    const from = s.start + m.at;
     return { from, peak: from + m.duration / 2, to: from + m.duration };
   };
-  const lift = move('T2');
 
-  // The arms, through every line before the close-up: at their rest places but for the lifted hand. His idle sway slides
-  // them a few centimetres along the cushions; a speech gesture would take the right hand over 20 cm off.
-  await r.runTo(shot('A') + 2, 0.05);
-  const rest = new Map(['hand_L', 'hand_R', 'foreArm_L', 'foreArm_R'].map((bone) => [bone, at(bone)]));
-  const hold = async (to: number): Promise<void> => {
-    for (let t = Math.ceil((r.ctx.currentTime - 0.1) * 10) / 10; t < to; t += 0.1) {
+  // Every shot up to the close-up: the arms stay at their places from the cut on, but for the lifted hand. His idle sway
+  // slides them a few centimetres; a speech gesture would take a hand over 20 cm off.
+  for (const s of sceneJson.shots.slice(0, -1)) {
+    const end = (sceneJson.shots[sceneJson.shots.indexOf(s) + 1]?.start ?? HIT) - 0.05;
+    await r.runTo(s.start + 0.1, 0.05);
+    const rest = new Map(['hand_L', 'hand_R', 'foreArm_L', 'foreArm_R'].map((bone) => [bone, at(bone)]));
+    const lift = span(s, 'lift');
+    const before = lift && { hand: at('hand_L'), spread: spread() };
+    let full: { hand: THREE.Vector3; spread: number } | null = null;
+    for (let t = s.start + 0.2; t < end; t += 0.1) {
       await r.runTo(t, 0.05);
+      if (lift && Math.abs(t - lift.peak) < 0.05) full = { hand: at('hand_L'), spread: spread() };
       for (const [bone, home] of rest) {
-        if (bone === 'hand_L' && t > lift.from - 0.05 && t < lift.to + 0.05) continue;
+        if (lift && bone === 'hand_L' && t > lift.from - 0.05 && t < lift.to + 0.05) continue;
         const off = at(bone).distanceTo(home);
-        assert.ok(off < 0.045, `${bone} is ${(off * 100).toFixed(1)} cm off its place ${t.toFixed(1)} s in`);
+        assert.ok(off < 0.045, `${bone} is ${(off * 100).toFixed(1)} cm off its place ${(t - s.start).toFixed(1)} s into shot ${s.id}`);
       }
     }
-  };
-  /** The mask and left hand just before a movement and at its furthest. */
-  const around = async (id: string) => {
-    const { from, peak, to } = move(id);
-    await hold(from);
-    await r.runTo(from, 0.05);
-    const before = { mask: mask(), hand: at('hand_L'), spread: spread() };
-    await hold(peak);
-    await r.runTo(peak, 0.05);
-    const full = { mask: mask(), hand: at('hand_L'), spread: spread() };
-    await hold(to);
-    await r.runTo(to, 0.02);
-    return { before, full, after: { mask: mask(), hand: at('hand_L'), spread: spread() } };
-  };
-
-  const slow = await around('T1');
-  const cocked = slow.full.mask.roll - slow.before.mask.roll;
-  assert.ok(cocked > 2.5 && cocked < 5.5, `the head cocks ${cocked.toFixed(1)} degrees on the monologue`);
-  const toHale = await around('B2');
-  const turned = toHale.full.mask.yaw - toHale.before.mask.yaw;
-  assert.ok(turned > 5 && turned < 11, `the head turns ${turned.toFixed(1)} degrees toward Hale`);
-  assert.ok(Math.abs(toHale.after.mask.yaw - toHale.before.mask.yaw) < 2, 'and settles');
-
-  const raised = await around('T2');
-  const up = raised.full.hand.y - raised.before.hand.y;
-  assert.ok(up > 0.06 && up < 0.1, `the left hand lifts ${(up * 100).toFixed(1)} cm`);
-  assert.ok(raised.full.spread - raised.before.spread > 0.008, `the fingers spread ${((raised.full.spread - raised.before.spread) * 100).toFixed(1)} cm`);
-  assert.ok(raised.after.hand.distanceTo(raised.before.hand) < 0.02, 'back on the armrest');
-  assert.ok(Math.abs(raised.after.spread - raised.before.spread) < 0.004, 'the fingers close again');
-
-  const chin = await around('B3');
-  assert.ok(chin.full.mask.pitch - chin.before.mask.pitch > 2.5, `the chin lifts (${chin.before.mask.pitch.toFixed(1)} to ${chin.full.mask.pitch.toFixed(1)})`);
-  const lean = await around('T+2');
-  assert.ok(lean.before.mask.pitch - lean.full.mask.pitch > 2, `the head leans to the lens (${lean.before.mask.pitch.toFixed(1)} to ${lean.full.mask.pitch.toFixed(1)})`);
-  await hold(shot('C'));
+    if (!lift) continue;
+    // The fingers lift off the armrest in the pause, spread, and settle again.
+    assert.ok(full, `shot ${s.id}: the lift's peak was sampled`);
+    const up = full.hand.y - before!.hand.y;
+    assert.ok(up > 0.03 && up < 0.08, `the left hand lifts ${(up * 100).toFixed(1)} cm in shot ${s.id}`);
+    assert.ok(full.spread - before!.spread > 0.006, `the fingers spread ${((full.spread - before!.spread) * 100).toFixed(1)} cm`);
+    await r.runTo(lift.to + 0.05, 0.02);
+    assert.ok(at('hand_L').distanceTo(before!.hand) < 0.02, 'back on the armrest');
+  }
 
   abort.abort();
   await done;
@@ -562,7 +534,7 @@ test('closing the credits while the bass hit rings out silences it', async () =>
   const r = rig({ subtitles: false });
   const { done } = await begin(r);
   const subtitles = r.parent.children[0]!.find('subtitles')!;
-  await r.runTo(shot('A') + 6);
+  await r.runTo(shot('single') + 1);
   assert.equal(subtitles.text, '', 'subtitles off');
   await r.runTo(END + 0.1, 1);
   await done;
