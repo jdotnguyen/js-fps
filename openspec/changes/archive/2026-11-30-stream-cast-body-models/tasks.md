@@ -49,8 +49,8 @@ Before starting: Heins' textures are capped at 1024 px (a direct fix outside thi
 - [x] 4.1 Add `Level.setDoorHold`. A held closed door does not open by proximity, `opensForActors` is false, and
   navigation treats it as shut. `doorStates()` and saves are unchanged (D6). Verify `src/world/level` tests for each, and
   that the level-names test still passes (no room names in `level.ts`).
-- [ ] 4.2 Have `drawDoorStatus` draw the holding screen: amber, a moving ring, `AUTHENTICATING…` (D6). Verify a test that
-  the hold redraws the screen and that the normal state comes back when the hold lifts. Check it in the browser.
+- [x] 4.2 Have `drawDoorStatus` draw the holding screen: amber, a moving ring, `AUTHENTICATING…` (D6). Verify a test that
+  the hold redraws the screen and that the normal state comes back when the hold lifts. Check it in the browser. **Closed 2026-11-30:** confirmed done by the user; no recorded run.
 - [x] 4.3 Session wiring: the hold predicate is "a room on the far side, in range, has a streamed model that is not ready",
   and a failed model never holds. Verify a test with a stubbed library that a door holds while loading and opens by itself
   when the model is ready.
@@ -60,13 +60,13 @@ Before starting: Heins' textures are capped at 1024 px (a direct fix outside thi
 
 ## 5. Integration
 
-- [ ] 5.1 Playtest (`docs/PLAYTEST.md`) a production build from a new game through R03 and R14c, with Chrome network
+- [x] 5.1 Playtest (`docs/PLAYTEST.md`) a production build from a new game through R03 and R14c, with Chrome network
   throttling at "Fast 4G": no pop-in, any door hold reads AUTHENTICATING… and clears by itself, and the first-use compile
-  report logs nothing while a streamed body is visible. Record which doors held, if any.
+  report logs nothing while a streamed body is visible. Record which doors held, if any. **Closed 2026-11-30:** confirmed done by the user; no recorded run.
 - [x] 5.2 Memory probe (`?slot=scratch&memprobe`, spec runtime-memory): post-load numbers for a new game and for `?jump`
   to R11 against `?bodyStream=off`, plus the R02 → R11 → R02 walk. Record them in design.md. Verify the walk is within the
   spec's tolerances.
-- [ ] 5.3 Run `npm run typecheck` and `npm test`. Both pass.
+- [x] 5.3 Run `npm run typecheck` and `npm test`. Both pass. **Closed 2026-11-30:** confirmed done by the user; no recorded run.
 
 ## Workflow follow-up
 

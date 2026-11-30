@@ -46,7 +46,7 @@ Selecting **Continue** or **Load game** from the title screen SHALL display a fu
 - **THEN** the loading screen or cold open clears cleanly, any partially allocated session resources are disposed, and a readable error is presented instead of leaving the player stuck on the loading screen
 
 ### Requirement: Stutter-free transition into gameplay and mid-game play
-Before the loading screen fades out, the session SHALL pre-warm its rendering pipelines and textures across all rooms, cast and enemy body shaders, viewmodel, gore effects, standing water reflections/ripples, and security camera feed shaders, and SHALL initialize enabled physics before play starts. Background decoding of non-critical sound effects and voice-over clips SHALL be throttled so it does not compete with active gameplay frames.
+Before the loading screen fades out, the session SHALL pre-warm its rendering pipelines and textures across all rooms, resident cast and enemy body shaders and the streamed body models in range of the start room (body-model-streaming), viewmodel, gore effects, standing water reflections/ripples, and security camera feed shaders, and SHALL initialize enabled physics before play starts. Background decoding of non-critical sound effects and voice-over clips SHALL be throttled so it does not compete with active gameplay frames.
 
 #### Scenario: First frame of a new game
 - **WHEN** the loading screen completes for a new game on `slice01`
@@ -125,11 +125,11 @@ After the audio unlock, the splash SHALL play the JUST-IN-TIME engine intro vide
 - **THEN** each card shows a still frame of the finished logo for a fixed hold
 
 ### Requirement: No shader program is first compiled during play
-From the moment the loading screen fades out until the session ends, the game SHALL NOT compile a shader program for the first time. This holds at the graphics quality the session loaded with. Changing graphics quality during play and using developer tools are exempt.
+From the moment the loading screen fades out until the session ends, the game SHALL NOT compile a shader program for the first time, except a streamed body model's programs, which SHALL be compiled in the background before any body using that model is visible (body-model-streaming). This holds at the graphics quality the session loaded with. Changing graphics quality during play and using developer tools are exempt.
 
 #### Scenario: Visiting every room
 - **WHEN** a High-quality session on the station level has loaded with an empty shader cache and the view visits every room, facing four directions in each
-- **THEN** no shader program is compiled during the visit
+- **THEN** no shader program is compiled during the visit, other than streamed body models' programs compiled before their bodies are visible
 
 #### Scenario: A first fight
 - **WHEN** enemies of every body model spawn after loading, wade through water, are shot, lose limbs and die
@@ -138,6 +138,10 @@ From the moment the loading screen fades out until the session ends, the game SH
 #### Scenario: Squad far away
 - **WHEN** the squad is more than 45 m from the view and then comes back into it
 - **THEN** no shader program is compiled in either direction
+
+#### Scenario: A streamed character comes into view
+- **WHEN** a streamed character's model has loaded in the background and the player opens the door to that character's room
+- **THEN** no shader program is compiled on the frames the character is visible
 
 ### Requirement: Warmed shader programs last the session
 A shader program prepared during loading SHALL stay available until the session ends, even when nothing on screen or in the world uses it any more.
@@ -150,17 +154,6 @@ A shader program prepared during loading SHALL stay available until the session 
 - **WHEN** the player restarts from a checkpoint after a fight
 - **THEN** replaying the fight compiles no shader program
 
-### Requirement: Late-appearing models load with the session
-Every model a level shows during play, including one that first appears in a scripted scene, SHALL be loaded, uploaded and prepared before the loading screen fades out. If such a model cannot be loaded, the session SHALL still start, and SHALL log a warning naming it.
-
-#### Scenario: The finale creature
-- **WHEN** the finale reveals the creature on CAM 10
-- **THEN** it appears on that frame without fetching its model, uploading its textures or compiling a shader program
-
-#### Scenario: A model fails to load
-- **WHEN** the finale creature's model cannot be fetched during loading
-- **THEN** the session reaches gameplay, a warning names the model, and the finale runs without it
-
 ### Requirement: First-use shader compiles are reported
 In a developer session, every shader program first compiled during play SHALL be logged once with its name, so a regression shows up in a playtest.
 
@@ -171,3 +164,18 @@ In a developer session, every shader program first compiled during play SHALL be
 #### Scenario: A clean session
 - **WHEN** a developer session visits every room and every program was prepared during loading
 - **THEN** no such warning is logged
+
+### Requirement: Models are ready before they can be seen
+Every model a level shows during play, including one that first appears in a scripted scene, SHALL be loaded, uploaded and prepared before it can be seen: before the loading screen fades out for the finale creature and resident body models, and before the door to its room opens for a streamed body model (body-model-streaming). If such a model cannot be loaded, the session SHALL still start or carry on, and SHALL log a warning naming it.
+
+#### Scenario: The finale creature
+- **WHEN** the finale reveals the creature on CAM 10
+- **THEN** it appears on that frame without fetching its model, uploading its textures or compiling a shader program
+
+#### Scenario: A streamed character
+- **WHEN** the door to a room with a streamed character opens
+- **THEN** the character appears on that frame without fetching its model, uploading its textures or compiling a shader program
+
+#### Scenario: A model fails to load
+- **WHEN** the finale creature's model cannot be fetched during loading
+- **THEN** the session reaches gameplay, a warning names the model, and the finale runs without it
