@@ -20,7 +20,7 @@ pending", "TAG appreciates you").
   - **B:** a reverse over-the-shoulder shot past the masked man's shoulder; a rack focus pulls from soft onto Hale and
     leaves the shoulder and a horn blurred in the foreground.
   - **A':** back to the A framing.
-  - **C:** a close-up on the mask, a slow push-in, the mask tilts toward the camera, then a deep bass hit cuts to black.
+  - **C:** a straight-on close-up on the mask, the masked man sitting up straight, a slow push-in, the mask tilts toward the camera, then a deep bass hit cuts to black.
 - The two discuss the trench expedition, the four cores and "the fourth was warm", Lab B's culture work, Okafor's
   questions and the Halcyon's second core. Hale agrees. The masked man's last line is "Thank you, Director. TAG
   appreciates you."
@@ -52,7 +52,7 @@ pending", "TAG appreciates you").
 - **Code:** `src/ui/credits.ts` (a pause point between the cards and the scroll), `src/app/shell.ts` (music handoff and
   starting the scene), a new lazily loaded scene module that owns its own renderer on the `#game` canvas after the session
   is gone, using `postprocessing`'s depth of field.
-- **Data:** a cast folder for the masked man (`src/data/cast/topside/`), a couch pose, the scene's shot and line timing,
+- **Data:** a cast folder for the masked man (`src/data/cast/topside/`), two couch poses, the scene's shot and line timing,
   dialogue lines and a `topside` speaker in `src/data/dialogue/speakers.json`, sounds in `src/audio/sounds/`.
 - **Assets:** loft, mask and body GLBs with textures cut to the project's sizes; `tag-fm-02` lounge track; bass hit; baked
   masked VO and Hale's new lines.

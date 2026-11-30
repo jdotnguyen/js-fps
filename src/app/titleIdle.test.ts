@@ -54,3 +54,26 @@ test('a new touch while waiting extends the hold', async () => {
   await gate.wait();
   assert.ok(c.now() >= 1050 + 100, 'quiet for a full window after the last touch');
 });
+
+test('a hold keeps the work waiting until every holder has released it', async () => {
+  const c = clock();
+  let sleeps = 0;
+  let release: Array<() => void> = [];
+  const gate = new IdleGate({
+    now: c.now,
+    frame: async () => undefined,
+    sleep: async () => {
+      sleeps++;
+      if (sleeps === 3) {
+        release[0]!();
+        release[0]!(); // a second call releases nothing more
+      }
+      if (sleeps === 5) release[1]!();
+    },
+  });
+  release = [gate.hold(), gate.hold()];
+  assert.equal(gate.busy, true);
+  await gate.wait();
+  assert.equal(sleeps, 5);
+  assert.equal(gate.busy, false);
+});

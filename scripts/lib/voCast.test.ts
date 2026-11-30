@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DialogueChapter } from '../../src/data/types/dialogue.ts';
 import { idsBatches } from './voBatches.ts';
-import { batchModel, CAST, castFor, promptProfile } from './voCast.ts';
+import { batchModel, CAST, castFor, clipDir, promptProfile } from './voCast.ts';
 
 const DIALOGUE_DIR = join(import.meta.dirname, '../../src/data/dialogue');
 const chapterLines = readdirSync(DIALOGUE_DIR)
@@ -37,6 +37,12 @@ test('cast: a speaker with no cast entry fails with an error naming them, before
 test('cast: one batch cannot mix models', () => {
   assert.equal(batchModel(['engineer', 'medic']), 'gemini-2.5-flash-preview-tts');
   assert.throws(() => batchModel(['crew_ruiz', 'crew_assistant']), /different models/);
+});
+
+test('cast: only a baked speaker keeps plain takes outside the shipped clips', () => {
+  assert.equal(clipDir('topside'), 'scripts/vo-plain');
+  assert.equal(clipDir('director'), 'public/assets/vo');
+  assert.equal(castFor('topside').model, 'gemini-3.8-flash-tts');
 });
 
 test('cast: a pinned accent goes into the prompt profile; speakers without one are unchanged', () => {

@@ -35,6 +35,7 @@ Every speaker ID in `src/data/dialogue/*.json` maps to one locked Gemini prebuil
 | `crew_cook` | **Bram** | `Bram` | **`Enceladus`** | `gemini-3.1-flash-tts-preview` | 0 | 45, dry deadpan station cook; raspy, tired, wry humour. |
 | `chief` | **Katie Heins** | `Heins` | **`Kore`** | `gemini-3.1-flash-tts-preview` (accent: General American) | 0 (`brief_heins_door` re-recorded with the pinned accent 2026-11-21) | 38, no-nonsense security chief; crisp, brisk, firm, slightly annoyed by corporate secrecy. |
 | `director` | **Director Hale** | `Director Hale` | **`Rasalgethi`** | `gemini-3.1-flash-tts-preview` | 0 — `brief_hale_01` re-recorded 2026-11-21 | 48, smooth polished corporate station administrator; calm and rehearsed on intercom, clipped and nervous under stress. |
+| `topside` | **Topside** (the masked man of the post-credits scene) | `Topside` | **`Alnilam`**, pitched and masked (§5) | `gemini-3.8-flash-tts` | 0 — 12 lines recorded 2026-11-29 | 50s man behind a lacquer mask; unhurried, quiet and amused; never raises his voice. All 30 prebuilt voices are in use, so he borrows the Dock Guard's, picked over `Iapetus` by ear; the bake sets him apart. Post-credits scene only (`src/data/dialogue/two_weeks_before.json`). |
 | `pa` | **Station PA** | `Station PA` | **`Gacrux`** | `gemini-3.1-flash-tts-preview` | 0 — `pa_quarantine_01` re-recorded 2026-11-21 | TAG Industries automated station PA; smooth, mature, calm, overly polite, detached retro-corporate announcement. |
 | `crew_sung` | **Sung** | `Crew` *(unauthored)* | **`Achird`** | `gemini-3.1-flash-tts-preview` | 0 | 30, friendly station diver returning from shore leave; warm, easygoing. |
 | `crew_botanist` | **Wen (Botanist)** | `Crew` *(unauthored)* | **`Puck`** | `gemini-3.1-flash-tts-preview` | 0 | Station hydroponics botanist; conversational, dryly amused, slightly exasperated. |
@@ -128,6 +129,16 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
   `loudnorm=I=-17:TP=-1.5:LRA=9`, mono 24 kHz 64 kbps. It ends on the clipped "d—" with no fade; the cold open plays the
   squelch and stops the static on that instant. 13.7 s as baked on 2026-11-28 (the "Marsh" fragment was dropped to
   bring it near the 10-12 s target). Rerun the script after any retake; the spans in it are measured on the current takes.
+- **Masked clips (Topside, openspec `post-credits-two-weeks-before`)**: a speaker with a `takeDir` in `voCast.ts`
+  keeps the plain takes that pass the word check there (`scripts/vo-plain/`, tracked in git, one request per line), and
+  `scripts/topside-voice-bake.ts` makes the shipped clips from them and wires their dialogue lines. Chain:
+  `rubberband=pitch=0.85:formant=preserved` (about −3 semitones), split into a plain voice and a masked one
+  (`equalizer=f=700:t=q:w=1.2:g=6`, the hollow lacquer; `aecho=0.8:0.6:4:0.35`, one reflection inside the mask;
+  `lowpass=f=4000`), mixed 0.75 masked to 0.25 plain, then the shipped VO tail (`highpass=f=75`, fades,
+  `loudnorm=I=-16:TP=-1.5:LRA=11`), mono 24 kHz 64 kbps. Every output is word-checked and a failing clip does not ship;
+  without the speech model (§8) nothing ships. Rerun it after any retake. `--pitch`, `--in` and `--out` bake an
+  audition into another folder and leave the shipped clips alone. On the 2026-11-29 auditions, `Alnilam` passed at 0.75
+  and failed a long line at 0.55, and `Iapetus` failed at 0.65.
 - **Silence / sigh hygiene**: `gemini-3.1-flash-tts-preview` occasionally inserts long 1–2 s sighs or pauses on `laugh` / `relieved` lines. Always listen to flagged clips (`<-- CHECK`) and trim dead air before shipping.
 
 ## 6. Commands
@@ -135,6 +146,9 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
 Call Node directly (avoid `npm run vo:generate -- ...` in Windows PowerShell 5.1, which strips `--` and causes the script to fall back to `--mode audition`). The model always comes from `voCast.ts`.
 
 ```bash
+# Bake Topside's masked clips from the takes in scripts/vo-plain/ (no API calls; §5)
+node --experimental-strip-types scripts/topside-voice-bake.ts
+
 # Generate or retake specific line IDs on each speaker's pinned model
 node --experimental-strip-types scripts/vo-generate.ts --ids <id1,id2> --apply
 

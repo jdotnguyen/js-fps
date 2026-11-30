@@ -1,3 +1,11 @@
+/** Writes one line's `audio` field into a dialogue chapter's text. */
+export function setLineAudio(chapterJson: string, id: string, audio: string | null): string {
+  // Only this line's "audio" property changes, so the file keeps its compact formatting.
+  const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`("id":\\s*"${escapedId}"[\\s\\S]*?"audio":\\s*)(null|"[^"]*")`);
+  return chapterJson.replace(re, `$1${audio === null ? 'null' : JSON.stringify(audio)}`);
+}
+
 /**
  * What `scripts/vo-generate.ts` writes into a dialogue line's `audio` field when it syncs the manifest.
  * A line's own take (`assets/vo/<id>.mp3`) wins when the file exists. A line already wired to some other file that exists

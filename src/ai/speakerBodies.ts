@@ -21,9 +21,10 @@ const SPEAKER_POOL: Readonly<Record<string, readonly string[]>> = { crew_botanis
 
 /**
  * Speakers with local lines that deliberately play centred, with no body (voice-playback: Every local speaker has a
- * body): Jay is the listener, and the mess crew member is an offscreen voice in the galley.
+ * body): Jay is the listener, and the mess crew member is an offscreen voice in the galley. Topside has a body only in
+ * the post-credits scene, which poses its own, after the level is gone.
  */
-export const DISEMBODIED: ReadonlySet<string> = new Set(['player', 'pa', 'infected', 'crew_mess']);
+export const DISEMBODIED: ReadonlySet<string> = new Set(['player', 'pa', 'infected', 'crew_mess', 'topside']);
 
 /** The NPC id for a speaker id, or null (the player, the PA, anonymous crew, the infected). A pool gives its first member. */
 export function npcIdForSpeaker(speaker: string): string | null {

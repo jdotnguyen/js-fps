@@ -21,6 +21,7 @@ import { castFor } from './lib/voCast.ts';
 import { REACTION_BATCHES, reactionVoice, type ReactionBatch } from './lib/voReactionBatches.ts';
 import { recordBatch } from './lib/voTakes.ts';
 import { printReport, requestTts, runBatches } from './lib/voTts.ts';
+import { wavSpeech } from './lib/voWav.ts';
 import { writeRecording } from './lib/voArchive.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 const DIALOGUE_DIR = join(ROOT, 'src/data/dialogue');
@@ -83,24 +84,6 @@ function pcmToWav(pcm: Buffer, sampleRate = SAMPLE_RATE): Buffer {
   header.write('data', 36);
   header.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([header, pcm]);
-}
-
-function readWavPcm(wavPath: string): { samples: Float32Array; sampleRate: number } {
-  const buf = readFileSync(wavPath);
-  const sampleRate = buf.readUInt32LE(24);
-  let off = 12;
-  while (off + 8 <= buf.length) {
-    const id = buf.toString('ascii', off, off + 4);
-    const size = buf.readUInt32LE(off + 4);
-    if (id === 'data') {
-      const count = Math.floor(size / 2);
-      const samples = new Float32Array(count);
-      for (let i = 0; i < count; i++) samples[i] = buf.readInt16LE(off + 8 + i * 2) / 32768;
-      return { samples, sampleRate };
-    }
-    off += 8 + size;
-  }
-  throw new Error(`No data chunk in ${wavPath}`);
 }
 
 function findReactionSplits(samples: Float32Array, sr: number, count: number): Array<{ start: number; end: number }> {
@@ -299,7 +282,7 @@ async function main(): Promise<void> {
     } else if (!existsSync(wavPath)) {
       throw new Error(`missing batch wav ${wavPath}`);
     }
-    const { samples, sampleRate } = readWavPcm(wavPath);
+    const { samples, sampleRate } = wavSpeech(readFileSync(wavPath));
     const segs = findReactionSplits(samples, sampleRate, batch.takes.length);
     for (let k = 0; k < batch.takes.length; k++) {
       const take = batch.takes[k]!;

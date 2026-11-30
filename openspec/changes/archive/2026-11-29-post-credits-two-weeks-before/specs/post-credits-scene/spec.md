@@ -30,7 +30,7 @@ before any picture of the scene shows. The scene's first picture SHALL then fade
 ### Requirement: The setting and staging
 The scene SHALL take place in a Japanese loft closed on all four sides. A man in a black suit wearing a red oni mask SHALL
 sit on the couch section in front of the painting of a Japanese woman, one arm along the couch back and the other on the
-armrest. Director Hale SHALL stand facing him at a conversational distance and SHALL NOT sit.
+armrest, except in the close-up, where he sits up straight. Director Hale SHALL stand facing him at a conversational distance and SHALL NOT sit.
 
 #### Scenario: Looking toward the open corner
 - **WHEN** any shot looks toward the side of the room the source model leaves open
@@ -42,25 +42,56 @@ armrest. Director Hale SHALL stand facing him at a conversational distance and S
 
 ### Requirement: Shot A comes into focus as the camera settles
 The first shot SHALL look past Hale's back at the masked man, with the painting behind him. The camera SHALL rise in an
-arc from Hale's right at about knee height to his left at about head height and settle with Hale on the right of the
-frame. The picture SHALL start blurred and SHALL be in focus on the masked man when the camera settles.
+arc from Hale's right at about knee height to his left at about head height. It SHALL settle on the master framing: the
+masked man in the centre of the frame under the painting, and Hale's shoulder at its right edge. The picture SHALL start
+blurred and SHALL be in focus on the masked man when the camera settles.
 
 #### Scenario: Watching shot A
 - **WHEN** the loft fades in
-- **THEN** the camera arcs from low on Hale's right to head height on his left, the blur clears as it goes, and the mask is sharp when the camera stops
+- **THEN** the camera arcs from low on Hale's right to head height on his left, the blur clears as it goes, and the mask is sharp and centred when the camera stops
 
 ### Requirement: Shot B pulls focus onto Hale
-A reverse shot SHALL look past the masked man's shoulder at Hale, with the shoji screens behind him. It SHALL open with
-Hale out of focus, then the focus SHALL pull onto Hale, leaving the masked man's shoulder and mask out of focus in the
-foreground. Hale's jaw SHALL move with his lines in this shot.
+A reverse shot SHALL look past the masked man's shoulder at Hale, with the shoji screens behind him. The first cut to it
+SHALL open with Hale out of focus, then the focus SHALL pull onto Hale, leaving the masked man's shoulder and mask out of
+focus in the foreground. Later cuts to it SHALL open with Hale already in focus. Hale's jaw SHALL move with his lines in
+this shot.
 
 #### Scenario: The rack focus
-- **WHEN** the scene cuts to shot B
+- **WHEN** the scene cuts to shot B for the first time
 - **THEN** Hale is soft at first, then comes into focus while the shoulder in the foreground goes soft, before his next line starts
 
+#### Scenario: Returning to shot B
+- **WHEN** the scene cuts to shot B again
+- **THEN** Hale is in focus from the first frame
+
+### Requirement: The scene cuts like a film conversation
+The scene SHALL cut among the master framing, single shots of the masked man at two sizes, and the reverse onto Hale. It
+SHALL NOT cut between two shots of the same framing. It SHALL mostly stay on the masked man and cut to Hale for his key
+questions. It SHALL hold on Hale's face while the masked man says "They're resting." and "Then it was routine." Lines
+SHALL follow each other closely, except for deliberate pauses before "The fourth was warm.", "...What do I get?" and
+"...Yes."
+
+#### Scenario: The masked man answers off screen
+- **WHEN** the masked man says "They're resting."
+- **THEN** the picture shows Hale's face, and the masked man's shoulder moves in the foreground
+
+#### Scenario: No dead air between lines
+- **WHEN** a line ends and it is not followed by one of the three deliberate pauses
+- **THEN** the next line starts within about half a second
+
+### Requirement: The speaker over the shoulder moves
+Whoever speaks as the foreground edge of a shot SHALL visibly move while speaking: Hale through his speech gestures, the
+masked man through small head and hand movements set in the scene's data. The masked man's arms SHALL stay on the couch
+back and the armrest, except for those set movements.
+
+#### Scenario: Hale at the edge of the master
+- **WHEN** Hale speaks while the master framing shows him as a shoulder at the right edge
+- **THEN** his head and shoulder move with the line
+
 ### Requirement: The scene ends on the mask and a bass hit
-After a return to the shot A framing, the last shot SHALL be a close-up of the mask that slowly pushes in while the masked
-man speaks his last line and tilts his head toward the camera. On the cut after it, a deep bass hit SHALL play and the
+After Hale's "...Yes.", the last shot SHALL be a close-up straight on to the mask, at its height, with the
+masked man sitting up straight. It SHALL slowly push in while the masked man speaks his last line and tilts his head
+toward the camera. On the cut after it, a deep bass hit SHALL play and the
 screen SHALL go black at the same instant, and the lounge music SHALL stop on that instant.
 
 #### Scenario: The ending
@@ -113,11 +144,11 @@ ceiling strip SHALL also light the room, and the bodies SHALL cast shadows on th
 
 ### Requirement: Reduced motion keeps the focus and drops camera moves
 With reduced motion on, the camera SHALL NOT arc or push in: each shot SHALL hold its final framing. The blur clearing in
-shot A, the focus pull in shot B and the mask's head tilt SHALL still play.
+shot A, the focus pull in shot B, the mask's head tilt and the masked man's other set movements SHALL still play.
 
 #### Scenario: Reduced motion
 - **WHEN** reduced motion is on and the scene plays
-- **THEN** the camera never moves within a shot, and the focus changes and the head tilt still play
+- **THEN** the camera never moves within a shot, and the focus changes, the head tilt and the masked man's movements still play
 
 ### Requirement: The scene loads without a visible stall
 The scene SHALL load its assets while the headline cards play, and SHALL start without a visible stall. If its assets are

@@ -21,7 +21,15 @@ export interface CastMember {
    * existing lines, never by guessing.
    */
   accent?: string;
+  /**
+   * For a speaker whose shipped clips are processed from their takes: the tracked folder the plain takes go to,
+   * instead of `public/assets/vo`. The bake script that reads them writes the shipped clips.
+   */
+  takeDir?: string;
 }
+
+/** Where a clip that passes the word check lands, relative to the repo root: shipped, or kept as a bake's input. */
+export const clipDir = (speaker: string): string => castFor(speaker).takeDir ?? 'public/assets/vo';
 
 export const CAST: Readonly<Record<string, CastMember>> = {
   engineer: {
@@ -60,6 +68,15 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     voice: 'Rasalgethi',
     model: 'gemini-3.1-flash-tts-preview',
     profile: 'Director Hale, 48, smooth polished corporate station administrator; calm and rehearsed on intercom, clipped and nervous under stress.',
+  },
+  // The masked man of the post-credits scene (openspec post-credits-two-weeks-before D8): borrows an overheard-only
+  // voice, and ships only after `scripts/topside-voice-bake.ts` pitches and masks the takes.
+  topside: {
+    label: 'Topside',
+    voice: 'Alnilam',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'A powerful man seen only behind a lacquer mask, 50s; unhurried, quiet and amused; low and even, close to the listener; never raises his voice.',
+    takeDir: 'scripts/vo-plain',
   },
   pa: {
     label: 'StationPA',

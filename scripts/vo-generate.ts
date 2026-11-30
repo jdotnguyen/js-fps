@@ -9,6 +9,7 @@
  * Every new clip is first written to `previews/vo-staging/` and transcribed on this machine. It replaces the shipped
  * clip only if it says its line (scripts/lib/voGate.ts); otherwise it is held there. After listening to a held clip,
  * `--accept` ships it. Without the speech model (docs/voice-casting-standard.md §8) clips ship unchecked, and say so.
+ * A speaker with a `takeDir` in voCast.ts keeps their passed takes there instead, as the input of a bake script.
  *
  * Each batch is sent only to its speakers' pinned model from `scripts/lib/voCast.ts`. There is no model
  * fallback and no `--models` flag: when a quota runs out, the run stops that model's batches and lists them.
@@ -26,17 +27,20 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import type { DialogueChapter, DialogueLine, Emote } from '../src/data/types/dialogue.ts';
 import { allBatches, idsBatches, isNonVerbalOnly, maxBatchSeconds, type BatchSpec } from './lib/voBatches.ts';
-import { batchModel, castFor, promptProfile } from './lib/voCast.ts';
+import { batchModel, castFor, clipDir, promptProfile } from './lib/voCast.ts';
 import { recordBatch } from './lib/voTakes.ts';
 import { TIGHT_LINES } from './lib/voPauses.ts';
 import { tightenClip } from './lib/voTighten.ts';
+import { wavSpeech } from './lib/voWav.ts';
 import { printReport, requestTts, runBatches, type SpeechConfig } from './lib/voTts.ts';
-import { manifestAudio } from './lib/voManifest.ts';
+import { manifestAudio, setLineAudio } from './lib/voManifest.ts';
 import { writeRecording } from './lib/voArchive.ts';
 import { acceptClips, describeHeld, gateClip, recordAccepted, STAGING_DIR, stagedClip, type StagedTake } from './lib/voGate.ts';
 import { sttSetup } from './lib/voStt.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
+/** Where a speaker's passed clips go: the shipped folder, or the plain-take folder of a baked speaker. */
+const speakerDir = (speaker: string): string => join(ROOT, clipDir(speaker));
 const DIALOGUE_DIR = join(ROOT, 'src/data/dialogue');
 const OUT_DIR = join(ROOT, 'public/assets/vo');
 const BATCH_DIR = join(ROOT, 'previews/vo-batches');
@@ -104,25 +108,6 @@ function pcmToWav(pcm: Buffer, sampleRate = SAMPLE_RATE): Buffer {
   header.write('data', 36);
   header.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([header, pcm]);
-}
-
-function readWavPcm(wavPath: string): { samples: Float32Array; sampleRate: number } {
-  const buf = readFileSync(wavPath);
-  const sampleRate = buf.readUInt32LE(24);
-  // Find `data` chunk safely.
-  let off = 12;
-  while (off + 8 <= buf.length) {
-    const id = buf.toString('ascii', off, off + 4);
-    const size = buf.readUInt32LE(off + 4);
-    if (id === 'data') {
-      const count = Math.floor(size / 2);
-      const samples = new Float32Array(count);
-      for (let i = 0; i < count; i++) samples[i] = buf.readInt16LE(off + 8 + i * 2) / 32768;
-      return { samples, sampleRate };
-    }
-    off += 8 + size;
-  }
-  throw new Error(`No data chunk in ${wavPath}`);
 }
 
 interface Gap {
@@ -411,11 +396,9 @@ function applyAudioManifest(chapters: ChapterFile[]): number {
       if (existsSync(stagedClip(STAGING_DIR, line.id))) continue;
       const target = manifestAudio(line.id, line.audio, (p) => existsSync(join(ROOT, 'public', p)));
       if (target === undefined) continue;
-      // Preserve existing compact JSON formatting by updating only this line's "audio" property.
-      const escapedId = line.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(`("id":\\s*"${escapedId}"[\\s\\S]*?"audio":\\s*)(null|"[^"]*")`);
-      if (re.test(next)) {
-        next = next.replace(re, `$1${target === null ? 'null' : JSON.stringify(target)}`);
+      const patched = setLineAudio(next, line.id, target);
+      if (patched !== next) {
+        next = patched;
         changed = true;
         updated++;
       }
@@ -454,7 +437,14 @@ async function main(): Promise<void> {
   if (args.includes('--accept')) {
     const ids = (flagVal('--accept') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     if (ids.length === 0) throw new Error('--accept needs the ids of held clips: --accept <id1,id2>');
-    recordAccepted(acceptClips(ids, STAGING_DIR, OUT_DIR));
+    const speakers = new Map(loadChapters().flatMap((c) => c.data.lines).map((l) => [l.id, l.speaker]));
+    const byDir = new Map<string, string[]>();
+    for (const id of ids) {
+      const speaker = speakers.get(id);
+      const dir = speaker === undefined ? OUT_DIR : speakerDir(speaker);
+      byDir.set(dir, [...(byDir.get(dir) ?? []), id]);
+    }
+    for (const [dir, group] of byDir) recordAccepted(acceptClips(group, STAGING_DIR, dir));
     console.log(`[vo] accepted and shipped: ${ids.join(', ')}`);
     if (apply) console.log(`[vo] manifest sync: +${applyAudioManifest(loadChapters())} entries`);
     return;
@@ -468,7 +458,7 @@ async function main(): Promise<void> {
     ? idsBatches(byId, idsArg.split(',').map((s) => s.trim()).filter(Boolean), batchSize)
     : mode === 'all'
       // A held clip counts as a clip: it waits for --accept (or an --ids retake) instead of spending quota again.
-      ? allBatches(allLines, { force, batchSize, pairSmall, hasClip: (id) => existsSync(join(OUT_DIR, `${id}.mp3`)) || existsSync(stagedClip(STAGING_DIR, id)) })
+      ? allBatches(allLines, { force, batchSize, pairSmall, hasClip: (id) => existsSync(join(speakerDir(byId.get(id)!.speaker), `${id}.mp3`)) || existsSync(stagedClip(STAGING_DIR, id)) })
       : auditionBatches(byId);
   if (Number.isFinite(limit)) specs = specs.slice(0, limit);
   const batches = specs.map((b) => ({ ...b, model: batchModel(b.speakers) }));
@@ -511,7 +501,7 @@ async function main(): Promise<void> {
       throw new Error(`missing batch wav ${wavPath}`);
     }
 
-    const { samples, sampleRate } = readWavPcm(wavPath);
+    const { samples, sampleRate } = wavSpeech(readFileSync(wavPath));
     const segments = findSplits(samples, sampleRate, batch.lines);
     const voices = batch.speakers.map((s) => castFor(s).voice);
     const take: StagedTake = { name: batch.name, speakers: batch.speakers, voices, model: batch.model, at: new Date().toISOString(), resplit };
@@ -538,7 +528,7 @@ async function main(): Promise<void> {
         next: batch.lines[k + 1]?.text,
         verbal: !isNonVerbalOnly(line),
         staged: out,
-        shipped: join(OUT_DIR, `${line.id}.mp3`),
+        shipped: join(speakerDir(line.speaker), `${line.id}.mp3`),
         take,
         transcribe: stt.transcribe,
       });

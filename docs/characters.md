@@ -158,9 +158,12 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 ### Outbreak timeline
 | Day | Event |
 |---|---|
+| Before -14 | TAG's expedition spends eleven days on the trench wall and brings up four cores. |
+| -14 | In a loft topside, Hale agrees to have Lab B culture the warm core (2026-11-29 amendment). |
+| Before -10 | The first core reaches Lab B. |
 | -10 | Lab B begins live culture work. |
 | -4 | Containment breach into the coolant loop; first researcher symptomatic. |
-| -3 | Giles cuts his arm on the Lab B panel. |
+| -3 | Giles cuts his arm on the Lab B panel. The Halcyon, bringing the second core down, sends its distress call (cold open). |
 | -2 | "Routine quarantine" of Lab B announced. Okafor's third records request goes unanswered. |
 | -1 | Lab B stops eating in the mess (the tech's line in the intro). |
 | 0 | The slice: the drop in R04, lockdown, the long morning. |
@@ -178,6 +181,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 | **Mess crew** (`crew_mess`) | Generic crew, seeded faces. | R02. | Morning greetings; they call Jay "officer". |
 | **Station Director Hale** | Never seen. Signs every notice. | Notices, PA sign-offs, a locked office. | His name on the quarantine order; his office door is the one that stays locked. |
 | **The PA** | TAG's voice. | Throughout. | Calm, passive, keeps playing routine messages after everyone is dead. |
+| **Topside** | The TAG figure Hale takes orders from. A black suit and a red oni mask; never named, face never shown (2026-11-29 amendment). | The post-credits scene, "Two weeks before": a loft topside, with Hale. | "The fourth was warm." "Thank you, Director. TAG appreciates you.", the sign-off Hale gives Jay two weeks later. |
 
 ---
 
@@ -252,3 +256,19 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
   note: in the post-title stinger the surgery feed shows her **corpse**, and the bloom raises it - it gets up the
   wrong way and turns its face to the camera. She says nothing in the stinger. Her relationship line is again
   "Her death in R08 is the moment his calm cracks for the first time."
+
+## Amendment (2026-11-29, post-credits-two-weeks-before)
+- **Topside** [Decided]: the masked TAG figure Hale takes orders from, the "topside voice" of the 2026-11-16 amendment.
+  This replaces "never seen": he is seen once, in the scene inside the end credits, two weeks before the outbreak. A
+  black suit and a red oni mask, in a Japanese loft topside. He is subtitled "Topside", is never named and never shows
+  his face. Unhurried, quiet and amused; he never raises his voice.
+- **The trench expedition** [Decided]: eleven days on the trench wall, at a vent that had been closed longer than there
+  have been words. It brought up four cores: three were mud, the fourth was warm. Of the dive team, Topside says only
+  that "they're resting".
+- **The first core** [Decided]: it reaches Lab B before day -10. Topside has Dr. Voss culture it quietly, although the
+  lab is not rated for live culture; Okafor's requests are to come back "approved, pending", and an escape is to be
+  filed as routine.
+- **The second core** [Decided]: it rides down on the Halcyon. This is what the crew hear in the cold open ("It's in
+  the hull").
+- **Hale** [Decided]: he agrees, for a seat topside. His composure cracks only when he asks what happens if it gets out
+  of Lab B, and when he says yes.

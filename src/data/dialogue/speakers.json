@@ -27,6 +27,10 @@
     "name": "Station PA", "kind": "chime", "f0": 440, "formants": 1, "tempo": 1, "attack": 1,
     "breath": 0, "rasp": 0, "drive": 0, "detune": 0, "brightness": 6000, "channel": "pa"
   },
+  "topside": {
+    "name": "Topside", "kind": "voice", "f0": 90, "formants": 0.9, "tempo": 1.2, "attack": 1.3,
+    "breath": 0.15, "rasp": 0.05, "drive": 0.15, "detune": 0, "brightness": 4000, "channel": "local"
+  },
   "crew_cook": {
     "name": "Bram", "kind": "voice", "f0": 132, "formants": 0.96, "tempo": 1.05, "attack": 1.1,
     "breath": 0.2, "rasp": 0.14, "drive": 0.22, "detune": 0, "brightness": 5000, "channel": "local"

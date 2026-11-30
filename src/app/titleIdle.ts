@@ -19,6 +19,7 @@ export interface IdleGateOptions {
  */
 export class IdleGate {
   private lastTouch = -Infinity;
+  private holds = 0;
   private readonly quietMs: number;
   private readonly now: () => number;
   private readonly frame: () => Promise<void>;
@@ -36,9 +37,20 @@ export class IdleGate {
     this.lastTouch = this.now();
   }
 
-  /** True while the player has interacted within the quiet window. */
+  /** Keep the work waiting until the returned release is called (the post-credits scene is loading or playing). */
+  hold(): () => void {
+    this.holds++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.holds--;
+    };
+  }
+
+  /** True while held, or while the player has interacted within the quiet window. */
   get busy(): boolean {
-    return this.now() - this.lastTouch < this.quietMs;
+    return this.holds > 0 || this.now() - this.lastTouch < this.quietMs;
   }
 
   /** Bound, so it can be handed straight to code that takes a `() => Promise<void>` yield. */

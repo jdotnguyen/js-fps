@@ -31,6 +31,6 @@ export const HEADLINE_CREDITS: readonly HeadlineCredit[] = [
   {
     eyebrow: 'MUSIC & SOUND DESIGN',
     title: 'JUSTIN NGUYEN',
-    subtitle: '"PRESSURE" · "LAB B" · "MEDICAL BAY" · "TAG FM"',
+    subtitle: '"PRESSURE" · "LAB B" · "MEDICAL BAY" · "TAG FM" · "TAG FM 02"',
   },
 ];

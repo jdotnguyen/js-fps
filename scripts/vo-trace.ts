@@ -15,14 +15,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { DialogueChapter } from '../src/data/types/dialogue.ts';
-import { CAST, castFor } from './lib/voCast.ts';
+import { CAST, castFor, clipDir } from './lib/voCast.ts';
 import { CREDITED_REACTION_CLIPS, REACTION_BATCHES } from './lib/voReactionBatches.ts';
 import { latestByLine, readTakes, writeTakes, type TakeEntry } from './lib/voTakes.ts';
 import { traceClips, tracedEntries, type TraceClip, type TraceWav } from './lib/voTrace.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DIALOGUE_DIR = join(ROOT, 'src/data/dialogue');
-const OUT_DIR = join(ROOT, 'public/assets/vo');
 const BATCH_DIR = join(ROOT, 'previews/vo-batches');
 
 /** Batch names that don't spell out their speakers. */
@@ -79,7 +78,8 @@ function loadWavs(): TraceWav[] {
 function loadClips(): TraceClip[] {
   const clips: TraceClip[] = [];
   const add = (id: string, speaker: string): void => {
-    const p = join(OUT_DIR, `${id}.mp3`);
+    // A baked speaker's shipped clip has the bake's file time, so they are traced by the plain take it was made from.
+    const p = join(ROOT, clipDir(speaker), `${id}.mp3`);
     if (existsSync(p)) clips.push({ id, speaker, mtimeMs: statSync(p).mtimeMs });
   };
   const files = readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json').sort();

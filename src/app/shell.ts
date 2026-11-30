@@ -25,6 +25,7 @@ import { LoadingScreen } from '../ui/loadingScreen.ts';
 import type { EndCredits } from '../ui/credits.ts';
 import { startSplash } from '../ui/splash.ts';
 import { SessionCoordinator } from './coordinator.ts';
+import { createCreditsRun } from './creditsRun.ts';
 import { runColdOpen } from './coldOpenRun.ts';
 import { keyLabel } from '../ui/hud/playerHud.ts';
 import '../ui/styles/coldOpen.css';
@@ -34,9 +35,6 @@ import { IdleGate, TITLE_SLICE_MS } from './titleIdle.ts';
 import { TitleArming } from './titleArming.ts';
 import { ITEMS, realSharedLoaders } from './titlePrepare.ts';
 import { probeGpuLimits } from '../render/gpuProbe.ts';
-
-/** Seconds the last scene's score takes to fade under the menu theme when the end credits close. */
-const CREDITS_SCORE_FADE = 3;
 
 function el<T extends HTMLElement>(selector: string): T {
   const found = document.querySelector<T>(selector);
@@ -149,44 +147,42 @@ export async function bootApp(): Promise<void> {
           reducedFlashing: () => settings.get().reducedFlashing,
         });
         return credits;
+      }).catch((e: unknown) => {
+        creditsLoad = null; // try again the next time they are opened
+        throw e;
       }));
     let activeScore: ScorePlayer | null = null;
-    let creditsScore = false;
-    const endCreditsScore = (): void => {
-      if (!creditsScore) return;
-      creditsScore = false;
-      activeScore?.fadeOutAll(CREDITS_SCORE_FADE);
-      if (!coordinator.active) activeScore = null;
-      menuMusic.hold(false, CREDITS_SCORE_FADE);
-    };
-    const showCredits = (opts: { instant?: boolean; fromSlice?: boolean } = {}): Promise<void> => {
-      if ((opts.instant || opts.fromSlice) && activeScore?.playing) {
-        creditsScore = true;
-        menuMusic.hold(true);
-      }
-      return loadCredits()
-        .then((c) =>
-          c.show(() => {
-            // The slice is over: closing its credits, even before they have covered the screen, ends the game at once, so
-            // it is never seen again (end-credits spec). Before the score fades, so the session leaves it playing.
-            if ((opts.instant || opts.fromSlice) && coordinator.active) coordinator.menuAdapter().quitToTitle();
-            endCreditsScore();
-            if (!menuRoot.hidden) {
-              menuRoot.querySelector<HTMLElement>('[autofocus], button, input, select')?.focus();
-            }
-          }, opts),
-        )
-        .catch((e: unknown) => {
-          creditsLoad = null;
-          endCreditsScore();
-          console.error('[credits]', e);
+    const idle = new IdleGate();
+    // The credits, with the slice's score and its post-credits scene (creditsRun.ts).
+    const creditsRun = createCreditsRun({
+      load: loadCredits,
+      createScene: async (sessionGone) => {
+        const [{ TwoWeeksBefore }] = await Promise.all([import('../cinematic/twoWeeksBefore.ts'), import('../ui/styles/twoWeeks.css')]);
+        const s = settings.get();
+        return new TwoWeeksBefore({
+          // Looked up late: the session leaves a fresh `#game` behind when it goes.
+          canvas: () => sessionGone().then(() => el<HTMLCanvasElement>('#game')),
+          audio: { ctx: menuAudio.ctx, out: menuAudio.master, volumes: { voice: s.voiceVolume, music: s.musicVolume, sfx: s.sfxVolume } },
+          quality: s.quality,
+          reducedMotion: () => settings.get().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+          subtitles: () => settings.get().subtitles,
         });
-    };
+      },
+      menuMusic,
+      score: () => activeScore,
+      forgetScore: () => void (activeScore = null),
+      inSession: () => coordinator.active !== null,
+      quitToTitle: () => coordinator.menuAdapter().quitToTitle(),
+      events: shellEvents,
+      holdPreparation: () => idle.hold(),
+      closed: () => {
+        if (!menuRoot.hidden) menuRoot.querySelector<HTMLElement>('[autofocus], button, input, select')?.focus();
+      },
+    });
 
     let coordinator!: SessionCoordinator;
 
     // What the title prepares for the first load (title-preload spec): armed on each title, held off the menu's back.
-    const idle = new IdleGate();
     // Work that cannot be cut into small steps (preparing the cast's body models) waits for the splash to end: nothing
     // animates on the title after it, so those stalls land where they are not seen.
     let splashOver!: () => void;
@@ -260,7 +256,7 @@ export async function bootApp(): Promise<void> {
           void import('../ui/tutorials.ts').then(({ TutorialProfile }) => new TutorialProfile(persistentStore(launch.scratch)).clear());
         }
       },
-      showCredits: () => void showCredits(),
+      showCredits: () => void creditsRun.show(),
     });
 
     coordinator = new SessionCoordinator({
@@ -291,7 +287,7 @@ export async function bootApp(): Promise<void> {
       showLoadError: (msg, onBack) => loadingScreen.showError(msg, onBack),
       createPreload: () => arming.create(),
       setTitleMusic: () => {
-        if (!creditsScore) activeScore?.stopAll();
+        if (!creditsRun.carriesScore) activeScore?.stopAll();
         menuMusic.setMode('title');
       },
       createSession: async (intent, preload) => {
@@ -313,14 +309,14 @@ export async function bootApp(): Promise<void> {
             memProbe,
             launch,
             loading: loadingScreen,
-            showCredits,
+            showCredits: creditsRun.show,
             onQuitToTitle: () => coordinator.enterTitle(),
             setActiveScore: (s) => {
               if (activeScore && activeScore !== s) activeScore.stopAll();
               activeScore = s;
             },
             releaseActiveScore: (s) => {
-              if (creditsScore && activeScore === s) return true;
+              if (creditsRun.carriesScore && activeScore === s) return true;
               if (activeScore === s) activeScore = null;
               return false;
             },

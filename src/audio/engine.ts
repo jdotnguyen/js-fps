@@ -4,7 +4,7 @@ import { yieldFrame, yieldIdle } from '../core/yieldFrame.ts';
 import { Intercom } from './intercom.ts';
 import { OCCLUSION_MIN_DISTANCE, occludeVoice, type Occluder } from './occlusion.ts';
 import { DEFAULT_REVERB, REVERB_CROSSFADE, REVERB_SPECS, renderReverbIr, resolveReverb, type ReverbPreset } from './reverb.ts';
-import { COLD_OPEN_SAMPLES, SAMPLE_URLS, SOUND_SPECS, type SampleName, type SoundName } from './sounds.ts';
+import { CINEMATIC_SAMPLES, COLD_OPEN_SAMPLES, SAMPLE_URLS, SOUND_SPECS, type SampleName, type SoundName } from './sounds.ts';
 
 /**
  * Web Audio engine (spec: openspec/specs/audio-mix): five buses -> master -> limiter, with the damage
@@ -500,9 +500,10 @@ export class AudioEngine {
    * decoding of remaining ambience/gore/zombie samples.
    */
   async loadGameplaySamples(opts: { onProgress?: (done: number, total: number) => void } = {}): Promise<{ background: Promise<void> }> {
-    // The cold open's clips play on the title before any session, never in one (openspec intro-cold-open).
-    const coldOpen = new Set<string>(COLD_OPEN_SAMPLES);
-    const all = (Object.keys(SAMPLE_URLS) as SampleName[]).filter((n) => !coldOpen.has(n));
+    // The cold open's clips play on the title before any session, and the post-credits scene's after it, never in one
+    // (openspec intro-cold-open, post-credits-two-weeks-before).
+    const outside = new Set<string>([...COLD_OPEN_SAMPLES, ...CINEMATIC_SAMPLES]);
+    const all = (Object.keys(SAMPLE_URLS) as SampleName[]).filter((n) => !outside.has(n));
     const priority = all.filter((n) => isPrioritySample(n));
     const rest = all.filter((n) => !isPrioritySample(n));
     await this.loadSamples({ names: priority, concurrency: 4, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });

@@ -22,12 +22,24 @@ export interface CreditsOptions {
   reducedFlashing?: () => boolean;
 }
 
+/** Something that plays inside one showing of the credits, between the last headline card and the scroll. */
+export interface CreditsInterlude {
+  /** The last headline card has started to fade out. */
+  lastCardOut?: () => void;
+  /**
+   * The scroll starts when this resolves, or rejects (the interlude is skipped). The visor and controls are hidden
+   * meanwhile. `signal` aborts when the credits close.
+   */
+  play: (signal: AbortSignal) => Promise<void>;
+}
+
 /** Original music and adaptive scores in the game. */
 export const MUSIC_CREDITS: readonly CreditEntry[] = [
   { role: 'Main Theme', name: '"Pressure"' },
   { role: 'Adaptive Score', name: '"Lab B"' },
   { role: 'Adaptive Score', name: '"Medical Bay"' },
   { role: 'Station Radio', name: '"TAG FM"' },
+  { role: 'Topside Lounge', name: '"TAG FM 02"' },
 ];
 
 /** Friends whose likenesses are used for squad characters. */
@@ -63,6 +75,9 @@ export const MODEL_CREDITS: readonly ModelCredit[] = [
   { asset: 'PBR material Biomasse', author: 'Bessarabian Femboy (@vjuhandkx)', licence: 'CC BY 4.0', usedAs: 'The Bloom' },
   { asset: 'Power Box 01', author: 'Rico Cilliers, Yann Kervran (Poly Haven)', licence: 'CC0', usedAs: 'Bypass Panel' },
   { asset: 'Free CC0 Industrial 3D Models', author: '3dmodelscc0', licence: 'CC0', usedAs: 'Industrial Props' },
+  { asset: 'Loft 16 interior', author: 'dasy444', licence: 'Sketchfab Standard', usedAs: 'Topside Loft' },
+  { asset: 'Oni Mask', author: 'MadeByYeshe', licence: 'CC BY 4.0', usedAs: "Topside's Mask" },
+  { asset: 'Male Character in Suit', author: 'sthaarpit', licence: 'CC BY 4.0', usedAs: "Topside's Body" },
 ];
 
 export const TEXTURE_CREDITS: readonly CreditEntry[] = [
@@ -148,6 +163,9 @@ export class EndCredits {
   private timers: Array<ReturnType<typeof setTimeout>> = [];
   private fastForward = false;
   private onCloseCb: (() => void) | null = null;
+  /** This showing, aborted when it closes: its sequence must never carry on into a later one. */
+  private showing: AbortController | null = null;
+  private inInterlude = false;
   private scrollMask: HTMLElement | null = null;
   private scrollTrack: HTMLElement | null = null;
   private scrollY = 0;
@@ -206,9 +224,10 @@ export class EndCredits {
    * is already black at the end of the slice. The cutscene has already shown the title, so this path starts on the
    * director credit.
    */
-  show(onClose?: () => void, opts: { instant?: boolean; fromSlice?: boolean } = {}): Promise<void> {
+  show(onClose?: () => void, opts: { instant?: boolean; fromSlice?: boolean; interlude?: CreditsInterlude } = {}): Promise<void> {
     if (this.active) return Promise.resolve();
     this.active = true;
+    this.showing = new AbortController();
     this.onCloseCb = onClose ?? null;
     this.fastForward = false;
     this.scrollStarted = false;
@@ -233,7 +252,7 @@ export class EndCredits {
 
     this.startVisorLoop();
     const cards = opts.instant || opts.fromSlice ? HEADLINE_CREDITS.slice(1) : HEADLINE_CREDITS;
-    void this.runSequence(cards);
+    void this.runSequence(cards, this.showing.signal, opts.interlude);
     if (opts.instant) return Promise.resolve();
     return new Promise<void>((resolve) => {
       const done = (): void => {
@@ -258,6 +277,10 @@ export class EndCredits {
     this.raf = 0;
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
+    // Before the close callback, so an interlude has stopped its sound and picture by the time the caller moves on.
+    this.showing?.abort();
+    this.showing = null;
+    this.endInterlude();
 
     removeEventListener('keydown', this.onKeyDown, { capture: true });
     removeEventListener('keyup', this.onKeyUp, { capture: true });
@@ -284,14 +307,14 @@ export class EndCredits {
     });
   }
 
-  private async runSequence(cards: readonly HeadlineCredit[]): Promise<void> {
+  private async runSequence(cards: readonly HeadlineCredit[], closed: AbortSignal, interlude?: CreditsInterlude): Promise<void> {
     const reduced = this.isReducedMotion();
     const fadeInMs = reduced ? 250 : CARD_IN_MS;
     const holdMs = reduced ? 1500 : CARD_HOLD_MS;
     const fadeOutMs = reduced ? 250 : CARD_OUT_MS;
 
-    for (const card of cards) {
-      if (!this.active) return;
+    for (const [index, card] of cards.entries()) {
+      if (closed.aborted) return;
       const el = h(
         'div',
         { class: `credits-card${card.accent ? ' accent' : ''}` },
@@ -312,13 +335,41 @@ export class EndCredits {
       void el.offsetWidth;
       el.classList.add('active');
       await this.wait(fadeInMs + holdMs);
-      if (!this.active) return;
+      if (closed.aborted) return;
       el.classList.remove('active');
+      if (index === cards.length - 1 && interlude) {
+        // The whole screen goes to black with the last card, and is black when the interlude takes over.
+        this.root.style.setProperty('--credits-fade', `${fadeOutMs + CARD_GAP_MS}ms`);
+        this.root.classList.add('fading');
+        interlude.lastCardOut?.();
+      }
       await this.wait(fadeOutMs + CARD_GAP_MS);
     }
 
-    if (!this.active) return;
+    if (closed.aborted) return;
+    if (interlude) {
+      await this.runInterlude(interlude, closed);
+      if (closed.aborted) return;
+    }
     this.startScroll();
+  }
+
+  private async runInterlude(interlude: CreditsInterlude, closed: AbortSignal): Promise<void> {
+    this.inInterlude = true;
+    this.stage.replaceChildren();
+    this.root.classList.add('interlude');
+    try {
+      await interlude.play(closed);
+    } catch (err) {
+      if (!closed.aborted) console.warn('[credits] interlude skipped', err);
+    }
+    // A close has ended it already, and the credits may be showing again.
+    if (!closed.aborted) this.endInterlude();
+  }
+
+  private endInterlude(): void {
+    this.inInterlude = false;
+    this.root.classList.remove('interlude', 'fading');
   }
 
   private startScroll(): void {
@@ -407,7 +458,7 @@ export class EndCredits {
         this.scrollTrack.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
       }
 
-      if (ctx) this.drawVisor(ctx, t, dt);
+      if (ctx && !this.inInterlude) this.drawVisor(ctx, t, dt);
       this.raf = requestAnimationFrame(frame);
     };
 
@@ -498,6 +549,10 @@ export class EndCredits {
       e.preventDefault();
       e.stopPropagation();
       this.hide();
+    } else if (this.inInterlude) {
+      // With the controls hidden, a key must not reach the title menu under the credits and start a game.
+      e.preventDefault();
+      e.stopPropagation();
     } else if (e.key === ' ' || e.key === 'ArrowDown') {
       e.preventDefault();
       this.fastForward = true;

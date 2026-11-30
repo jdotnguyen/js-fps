@@ -1,0 +1,33 @@
+/* The post-credits scene (cinematic/twoWeeksBefore.ts): its picture and overlay sit above the end credits (z 50). Its
+ * subtitles use the game's own `.subtitles` rules (map.css). */
+#game.two-weeks-picture {
+  z-index: 55;
+}
+
+.two-weeks {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  font-family: var(--mono);
+  color: var(--visor);
+}
+
+.two-weeks-black {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.two-weeks-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  text-align: center;
+  font-size: clamp(1.4rem, 3.4vw, 2.6rem);
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}

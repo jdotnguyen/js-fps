@@ -54,6 +54,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | File | Sounds |
 | --- | --- |
 | `ambience.ts` | Station room beds, spatial emitters, hull, water, console, hydroponics and med bay one-shots |
+| `cinematic.ts` | The post-credits scene's lounge track and bass hit (`scripts/cinematic-audio-render.ts`) |
 | `commons.ts` | The Commons chairs, tables, kitchen, coffee and murmur |
 | `creatures.ts` | Creature voices, gaits and movement, including the vent escape |
 | `docks.ts` | The dock checkpoint, the dive bay launch hall and the supply sub |

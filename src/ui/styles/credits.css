@@ -33,6 +33,34 @@
     repeating-linear-gradient(to bottom, rgb(207 232 240 / 0.025) 0 1px, transparent 1px 3px),
     radial-gradient(ellipse at 50% 50%, transparent 56%, rgb(2 4 6 / 0.74) 100%);
   box-shadow: inset 0 0 90px rgb(0 0 0 / 0.85);
+  transition: opacity 1200ms ease;
+}
+
+/* Around the interlude (the post-credits scene): everything fades to black with the last card (`.fading`), the visor
+ * and controls are then gone (`.interlude`), and the black afterwards fades off the scroll. */
+#credits::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #000;
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+#credits.fading::after {
+  opacity: 1;
+  transition-duration: var(--credits-fade);
+}
+/* The vignette and scanlines and the controls sit above the black, so they fade on their own. */
+#credits.fading::before,
+#credits.fading .credits-controls {
+  opacity: 0;
+  transition-duration: var(--credits-fade);
+}
+#credits.interlude .credits-visor,
+#credits.interlude .credits-controls {
+  visibility: hidden;
 }
 
 .credits-visor {
@@ -216,6 +244,7 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgb(207 232 240 / 0.5);
+  transition: opacity 1200ms ease;
 }
 .credits-close-btn {
   font: inherit;

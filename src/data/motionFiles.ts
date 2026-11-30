@@ -8,6 +8,7 @@ import okafor from './cast/okafor/motion.json' with { type: 'json' };
 import priya from './cast/priya/motion.json' with { type: 'json' };
 import ruiz from './cast/ruiz/motion.json' with { type: 'json' };
 import sung from './cast/sung/motion.json' with { type: 'json' };
+import topside from './cast/topside/motion.json' with { type: 'json' };
 import voss from './cast/voss/motion.json' with { type: 'json' };
 import { mergeTables } from './mergeFiles.ts';
 
@@ -26,6 +27,7 @@ export const MOTION_FILES = [
   ['data/cast/priya/motion.json', priya],
   ['data/cast/ruiz/motion.json', ruiz],
   ['data/cast/sung/motion.json', sung],
+  ['data/cast/topside/motion.json', topside],
   ['data/cast/voss/motion.json', voss],
 ] as const;
 

@@ -42,3 +42,23 @@ The signal chain runs in this order:
 6. **Output level:** about -16.5 dBFS RMS. That is roughly 1.5 dB quieter than the dry mix after the band-limiting.
 
 The generator script is `tagfm.py` (numpy/scipy, deterministic seed 1977). It was kept outside the repo.
+
+# TAG FM 02: the loft lounge track
+
+The track that plays faintly in the post-credits scene "Two weeks before". Original, rendered by
+`node --experimental-strip-types scripts/cinematic-audio-render.ts --only music` (TypeScript, deterministic seed 1977;
+the instruments are written there and sound close to 01's, not identical).
+
+| File | What |
+|---|---|
+| `tag-fm-02.mp3` | Dry mix with a small room reverb: 44.1 kHz mono, 96 kbps, 91.43 s, about -24 LUFS |
+
+- **Tempo:** 84 BPM, swung eighths (62%), 4/4. 32 bars, AABA.
+- **Harmony:** 01's key turned to its flat side.
+  - A: `Bbmaj7#11 | Am7 | Gm9 | C9 | Fm9 | Dbmaj9 | Gm7b5 | C7b9`
+  - B: `Ebm9 | Dbmaj7 | Gbmaj7#11 | Fm7 | Bbm7 | Eb9 | Gm7b5 | C7#9`
+- **Melody:** the vibraphone quotes 01's hook over the new chords, an octave lower in the second A.
+- **Instruments:** FM electric piano, vibraphone, upright-style bass, brushes, a soft kick, and a string pad from the
+  second A on.
+- **Looping:** one 32-bar cycle with note and reverb tails wrapped to the start. Play with `loop = true`.
+- **Playback:** dry, with no radio effect.
