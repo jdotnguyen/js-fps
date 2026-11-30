@@ -45,7 +45,8 @@ The generator script is `tagfm.py` (numpy/scipy, deterministic seed 1977). It wa
 
 # TAG FM 02: the loft lounge track
 
-The track that plays faintly in the post-credits scene "Two weeks before". Original, rendered by
+The track that plays faintly in the post-credits scene, the topside call (first written for its earlier version, "Two
+weeks before"). Original, rendered by
 `node --experimental-strip-types scripts/cinematic-audio-render.ts --only music` (TypeScript, deterministic seed 1977;
 the instruments are written there and sound close to 01's, not identical).
 

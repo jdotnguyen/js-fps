@@ -159,7 +159,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 | Day | Event |
 |---|---|
 | Before -14 | TAG's expedition spends eleven days on the trench wall and brings up four cores. |
-| -14 | In a loft topside, Hale agrees to have Lab B culture the warm core (2026-11-29 amendment). |
+| -14 | Topside, Hale agrees to have Lab B culture the warm core (2026-11-29 amendment; true, but no longer shown). |
 | Before -10 | The first core reaches Lab B. |
 | -10 | Lab B begins live culture work. |
 | -4 | Containment breach into the coolant loop; first researcher symptomatic. |
@@ -167,6 +167,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 | -2 | "Routine quarantine" of Lab B announced. Okafor's third records request goes unanswered. |
 | -1 | Lab B stops eating in the mess (the tech's line in the intro). |
 | 0 | The slice: the drop in R04, lockdown, the long morning. |
+| 0, after the slice | Priya gets up on the CAM 04 feed. Hale calls TAG headquarters in Tokyo; the masked man watches the same feed and keeps the Halcyon docked (2026-11-30 amendment). |
 
 ---
 
@@ -181,7 +182,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 | **Mess crew** (`crew_mess`) | Generic crew, seeded faces. | R02. | Morning greetings; they call Jay "officer". |
 | **Station Director Hale** | Never seen. Signs every notice. | Notices, PA sign-offs, a locked office. | His name on the quarantine order; his office door is the one that stays locked. |
 | **The PA** | TAG's voice. | Throughout. | Calm, passive, keeps playing routine messages after everyone is dead. |
-| **Topside** | The TAG figure Hale takes orders from. A black suit and a red oni mask; never named, face never shown (2026-11-29 amendment). | The post-credits scene, "Two weeks before": a loft topside, with Hale. | "The fourth was warm." "Thank you, Director. TAG appreciates you.", the sign-off Hale gives Jay two weeks later. |
+| **Topside** | The TAG figure Hale takes orders from. A black suit and a red oni mask; never named, face never shown (2026-11-29 and 2026-11-30 amendments). | The post-credits scene, the topside call: alone in a room at TAG headquarters in Tokyo, taking Hale's call from the station while the CAM 04 feed plays on a tablet. Hale is only a voice on the phone. | "And how many got up again?" "Thalassa is a success." "Thank you, Director. TAG appreciates you.", the company sign-off, said as he hangs up on Hale. |
 
 ---
 
@@ -272,3 +273,19 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
   the hull").
 - **Hale** [Decided]: he agrees, for a seat topside. His composure cracks only when he asks what happens if it gets out
   of Lab B, and when he says yes.
+
+## Amendment (2026-11-30, post-credits-topside-call)
+*Replaces the scene of the 2026-11-29 amendment. Its facts (the expedition, the warm core, Hale's deal for a seat topside)
+stay true, but the post-credits scene no longer shows them.*
+- **The call** [Decided]: at the end of the slice, as Priya gets up on the CAM 04 feed, Hale phones TAG headquarters in
+  Tokyo from the station, panicking: it is out of Lab B and in Medical, and he begs to be pulled out and for the Halcyon
+  to leave. The masked man (Topside) takes the call alone in a room there, on speaker, with the same CAM 04 feed on a
+  tablet in front of him. Hale is never seen, only heard. TAG watches the station's feeds.
+- **The three stations** [Decided]: Thalassa is the fourth station to get the bloom, after **Kessler Deep**, **Anvil** and
+  **Meridian**. On all three everyone died and nobody got up. Thalassa is the first where the dead got up, and to TAG
+  that is a success: the outbreak was the point, not an accident.
+- **The Halcyon** [Decided]: it stays docked at Thalassa. Nobody is pulled out.
+- **Hale** [Decided]: he was told it was routine. He is left on the station; Topside hangs up on his "Please—" with the
+  company sign-off, "Thank you, Director. TAG appreciates you."
+- **Topside** [Decided]: unchanged in look and manner. He asks how many are dead, and then how many got up again; the
+  question he called about is the second one.

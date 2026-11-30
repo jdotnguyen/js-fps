@@ -91,7 +91,7 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 8. Lore and specs (design D10)
 
-- [ ] 8.1 Add the dated amendment to `docs/characters.md` (the call at TAG headquarters in Tokyo, the three earlier
+- [x] 8.1 Add the dated amendment to `docs/characters.md` (the call at TAG headquarters in Tokyo, the three earlier
       stations, TAG watching the feeds, the Halcyon kept docked) and update Topside's supporting-cast row. Verify that the
       outbreak timeline still reads in order and that no line in the file contradicts the new scene.
 
