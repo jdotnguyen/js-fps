@@ -10,8 +10,8 @@ import type { Emote } from '../data/types/dialogue.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { dequantizeForTransform } from '../render/gltf.ts';
-import type { SceneAssets } from './twoWeeksBeforeAssets.ts';
-import type { CameraSample, ShotView, TopsideMove } from './twoWeeksBeforeTimeline.ts';
+import type { SceneAssets } from './topsideCallAssets.ts';
+import type { CameraSample, ShotView, TopsideMove } from './topsideCallTimeline.ts';
 
 /**
  * The post-credits scene's set (openspec post-credits-two-weeks-before D5, D6): the loft, its light rig and the two men.
@@ -87,7 +87,7 @@ const SPREAD = [0.18, 0.14, 0, -0.12, -0.22] as const;
 /** The renderer calls the lattice maps need. */
 export type LatticeRenderer = Pick<THREE.WebGLRenderer, 'setRenderTarget' | 'render'>;
 
-export class TwoWeeksStage {
+export class TopsideCallStage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.03, 30);
   readonly topside: Humanoid;
@@ -134,8 +134,8 @@ export class TwoWeeksStage {
         material.shadowSide = THREE.DoubleSide; // light is stopped as before
       }
     });
-    if (!glow) throw new Error(`two weeks before: the loft has no "${GLOW_MATERIAL}" mesh`);
-    if (!wall) throw new Error(`two weeks before: the loft has no "${WALL_MATERIAL}" material`);
+    if (!glow) throw new Error(`topside call: the loft has no "${GLOW_MATERIAL}" mesh`);
+    if (!wall) throw new Error(`topside call: the loft has no "${WALL_MATERIAL}" material`);
     this.glow = glow;
     this.glow.castShadow = false; // the paper passes light; the lanterns' own lights sit inside them
     this.scene.add(assets.loft);
@@ -224,7 +224,7 @@ export class TwoWeeksStage {
           const triangle = [vertex(k), vertex(k + 1), vertex(k + 2)];
           if (triangle.every((v) => s.panel(position.getX(v), position.getY(v), position.getZ(v)))) kept.push(...triangle);
         }
-        if (kept.length === 0) throw new Error(`two weeks before: shoji ${i} has no triangles in the loft`);
+        if (kept.length === 0) throw new Error(`topside call: shoji ${i} has no triangles in the loft`);
         const panel = room.clone().setIndex(kept);
         const only = new THREE.Scene();
         only.background = new THREE.Color(0x000000);
@@ -308,7 +308,7 @@ export class TwoWeeksStage {
     this.reach.setFromMatrixPosition(this.topside.bones.hand_L.matrixWorld).sub(this.elbow);
     const angle = lift / Math.max(0.1, Math.hypot(this.reach.x, this.reach.z));
     // The axis that swings the forearm up, in the room; then the same swing in the upper arm's frame.
-    this.turn.setFromAxisAngle(this.reach.cross(TwoWeeksStage.UP).normalize(), angle);
+    this.turn.setFromAxisAngle(this.reach.cross(TopsideCallStage.UP).normalize(), angle);
     forearm.parent!.getWorldQuaternion(this.parentTurn);
     this.turn.multiply(this.parentTurn).premultiply(this.parentTurn.invert());
     this.remember(forearm).quaternion.premultiply(this.turn);

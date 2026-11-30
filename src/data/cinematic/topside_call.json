@@ -182,5 +182,5 @@
   ],
   "bassHit": { "at": 76.5 },
   "blackSeconds": 2,
-  "sounds": { "music": "twoWeeksLounge", "bassHit": "twoWeeksBassHit" }
+  "sounds": { "music": "topsideLounge", "bassHit": "topsideBassHit" }
 }

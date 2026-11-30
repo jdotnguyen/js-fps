@@ -9,15 +9,15 @@ import { posesJson } from '../poseFiles.ts';
 import { shotLength, validateCinematic, type CinematicScene } from './cinematic.ts';
 import { audioUrls, validateChapter } from './dialogue.ts';
 
-const FILE = 'data/cinematic/two_weeks_before.json';
+const FILE = 'data/cinematic/topside_call.json';
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'));
-const chapter = validate(validateChapter, json('dialogue/two_weeks_before.json'), 'data/dialogue/two_weeks_before.json');
+const chapter = validate(validateChapter, json('dialogue/topside_call.json'), 'data/dialogue/topside_call.json');
 const check = validateCinematic({
   lines: new Set(chapter.lines.map((l) => l.id)),
   poses: new Set(Object.keys(posesJson.poses)),
   sounds: new Set(Object.keys(samples)),
 });
-const raw = (): CinematicScene => json('cinematic/two_weeks_before.json') as CinematicScene;
+const raw = (): CinematicScene => json('cinematic/topside_call.json') as CinematicScene;
 const scene = validate(check, raw(), FILE);
 
 /** The scene file with one change, which must be rejected. */
@@ -29,12 +29,12 @@ function rejects(change: (s: CinematicScene) => void, message: RegExp): void {
 
 const shot = (s: CinematicScene, id: string): CinematicScene['shots'][number] => s.shots.find((x) => x.id === id)!;
 
-test('two weeks before: an unknown line id is rejected', () => {
+test('topside call: an unknown line id is rejected', () => {
   rejects((s) => (shot(s, 'B2').lines[1]!.id = 'two_weeks_topside_99'), /shots\[5\] > lines\[1\] > id: unknown line id "two_weeks_topside_99"/);
   rejects((s) => (shot(s, 'B2').lines[1]!.id = shot(s, 'A').lines[0]!.id), /is cued twice/);
 });
 
-test('two weeks before: keys, lines and shots out of order are rejected', () => {
+test('topside call: keys, lines and shots out of order are rejected', () => {
   rejects((s) => shot(s, 'A').camera.keys.reverse(), /camera > keys\[1\] > t: out of order/);
   rejects((s) => shot(s, 'B1').focus.keys.reverse(), /focus > keys\[1\] > t: out of order/);
   rejects((s) => shot(s, 'C').camera.keys.forEach((k) => (k.t = 1)), /camera > keys\[1\] > t: out of order/);
@@ -43,7 +43,7 @@ test('two weeks before: keys, lines and shots out of order are rejected', () => 
   rejects((s) => (s.bassHit.at = shot(s, 'C').start), /shot "C" must start before the bass hit/);
 });
 
-test('two weeks before: two shots in a row with the same camera are rejected', () => {
+test('topside call: two shots in a row with the same camera are rejected', () => {
   rejects((s) => (shot(s, 'B1').camera = shot(s, 'M1').camera), /shots\[3\] > camera: shot "B1" cuts to the same camera as shot "M1"/);
   // A move that ends on the framing it is cut against, or starts on it, is the same camera too.
   rejects((s) => (shot(s, 'T1').camera = shot(s, 'M1').camera), /shot "T1" cuts to the same camera as shot "A"/);
@@ -54,7 +54,7 @@ test('two weeks before: two shots in a row with the same camera are rejected', (
   assert.doesNotThrow(() => validate(check, tighter, FILE));
 });
 
-test('two weeks before: times outside their shot, and unknown names, are rejected', () => {
+test('topside call: times outside their shot, and unknown names, are rejected', () => {
   rejects((s) => (s.bassHit.at = shot(s, 'C').start + 4.5), /camera > keys\[1\] > t: 4\.8 s is past the end/);
   rejects((s) => (shot(s, 'C').headTilt!.duration = 60), /headTilt: .* past the end/);
   rejects((s) => (s.card.hold = 10), /card must be over/);
@@ -65,7 +65,7 @@ test('two weeks before: times outside their shot, and unknown names, are rejecte
   rejects((s) => (s.sounds.bassHit = 'boom'), /unknown sound "boom"/);
 });
 
-test('two weeks before: a set movement past its shot, off its shot\'s lines, or not moving one thing is rejected', () => {
+test('topside call: a set movement past its shot, off its shot\'s lines, or not moving one thing is rejected', () => {
   const move = (s: CinematicScene): NonNullable<CinematicScene['shots'][number]['moves']>[number] => shot(s, 'T2').moves![0]!;
   // Timed from its line: "…Quietly." starts 0.3 s into the 5.3 s shot, so 3.5 + 1.6 s runs past it.
   rejects((s) => (move(s).duration = 1.6), /shots\[7\] > moves\[0\]: 5\.4 s is past the end of the 5\.3 s shot/);
@@ -76,7 +76,7 @@ test('two weeks before: a set movement past its shot, off its shot\'s lines, or 
   rejects((s) => (move(s).lift = 0.5), /moves\[0\] > lift/);
 });
 
-test('two weeks before: the set movements of the design are on their lines', () => {
+test('topside call: the set movements of the design are on their lines', () => {
   const moves = scene.shots.flatMap((s) => (s.moves ?? []).map((m) => ({ shot: s.id, ...m })));
   assert.deepEqual(
     moves.map((m) => [m.shot, m.line, m.turn !== undefined ? 'turn' : m.tilt !== undefined ? 'tilt' : m.nod !== undefined ? 'nod' : 'lift']),
@@ -96,11 +96,11 @@ test('two weeks before: the set movements of the design are on their lines', () 
   assert.ok(slow!.duration > 5);
 });
 
-test('two weeks before: every line of the chapter is cued once, in script order', () => {
+test('topside call: every line of the chapter is cued once, in script order', () => {
   assert.deepEqual(scene.shots.flatMap((s) => s.lines.map((l) => l.id)), chapter.lines.map((l) => l.id));
 });
 
-test('two weeks before: each recording ends before the next line starts and before its cut', () => {
+test('topside call: each recording ends before the next line starts and before its cut', () => {
   const lines = new Map(chapter.lines.map((l) => [l.id, l]));
   scene.shots.forEach((s, i) => {
     s.lines.forEach((cue, k) => {
@@ -111,7 +111,7 @@ test('two weeks before: each recording ends before the next line starts and befo
   });
 });
 
-test('two weeks before: the shots, the last pose change and the head tilt follow the design', () => {
+test('topside call: the shots, the last pose change and the head tilt follow the design', () => {
   const ids = ['A', 'T1', 'M1', 'B1', 'T+1', 'B2', 'M2', 'T2', 'M3', 'B3', 'M4', 'T+2', 'B4', 'C'];
   assert.deepEqual(scene.shots.map((s) => [s.id, s.topside.pose]), ids.map((id) => [id, id === 'C' ? 'sitUpright' : 'sitArmsOut']));
   // Each framing (M, T+, B) is one camera wherever it is used, on its own lens.
@@ -135,7 +135,7 @@ test('two weeks before: the shots, the last pose change and the head tilt follow
   assert.ok(Math.abs(scene.bassHit.at - 76.5) < 0.5, `the bass hit is at ${scene.bassHit.at} s`);
 });
 
-test('two weeks before: lines follow about 0.5 s apart, but for the held pauses and the cuts into B1 and C', () => {
+test('topside call: lines follow about 0.5 s apart, but for the held pauses and the cuts into B1 and C', () => {
   const lines = new Map(chapter.lines.map((l) => [l.id, l]));
   const length = (id: string): number => mp3Seconds(new URL(`../../../public/${audioUrls(lines.get(id)!.audio)[0]!}`, import.meta.url));
   const cues = scene.shots.flatMap((s) => s.lines.map((cue) => ({ id: cue.id, at: s.start + cue.at })));

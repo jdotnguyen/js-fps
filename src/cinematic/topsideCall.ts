@@ -1,28 +1,28 @@
 /**
- * "Two weeks before", the scene inside the end credits after the slice (openspec post-credits-two-weeks-before). One
+ * The post-credits scene ("topside call") inside the end credits after the slice (openspec post-credits-topside-call). One
  * lazily loaded module that owns its renderer, assets, timeline and audio from start to dispose (D1): the shell calls
  * `prepare()` while the headline cards play, `play(signal)` when they end, and `dispose()` if the credits close first.
- * The caller loads ui/styles/twoWeeks.css beside the module.
+ * The caller loads ui/styles/topsideCall.css beside the module.
  */
 import * as THREE from 'three';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
-import { SAMPLE_URLS, TWO_WEEKS_CROWD, type SampleName } from '../audio/sounds.ts';
+import { SAMPLE_URLS, TOPSIDE_CROWD, type SampleName } from '../audio/sounds.ts';
 import type { Settings } from '../core/settings.ts';
 import { validate } from '../core/validate.ts';
-import sceneJson from '../data/cinematic/two_weeks_before.json' with { type: 'json' };
-import chapterJson from '../data/dialogue/two_weeks_before.json' with { type: 'json' };
+import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
+import chapterJson from '../data/dialogue/topside_call.json' with { type: 'json' };
 import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
 import { posesJson } from '../data/poseFiles.ts';
 import { validateCinematic, type CinematicScene } from '../data/types/cinematic.ts';
 import { audioUrls, validateChapter, validateSpeakers, type DialogueLine } from '../data/types/dialogue.ts';
 import { subtitleDuration } from '../dialogue/library.ts';
 import { createGltfLoader } from '../render/gltf.ts';
-import { loadSceneAssets, SCENE_PACKS, type SceneAssets, type SceneFiles, type SceneSources } from './twoWeeksBeforeAssets.ts';
-import { SceneAudio, type SceneAudioOutput } from './twoWeeksBeforeAudio.ts';
-import { createPicture, type Picture } from './twoWeeksBeforePicture.ts';
-import { TwoWeeksStage } from './twoWeeksBeforeStage.ts';
-import { sampleTimeline, timelineSchedule, type TimelineSample } from './twoWeeksBeforeTimeline.ts';
+import { loadSceneAssets, SCENE_PACKS, type SceneAssets, type SceneFiles, type SceneSources } from './topsideCallAssets.ts';
+import { SceneAudio, type SceneAudioOutput } from './topsideCallAudio.ts';
+import { createPicture, type Picture } from './topsideCallPicture.ts';
+import { TopsideCallStage } from './topsideCallStage.ts';
+import { sampleTimeline, timelineSchedule, type TimelineSample } from './topsideCallTimeline.ts';
 
 export type { SceneAudioOutput };
 
@@ -55,13 +55,13 @@ export interface SceneWindow {
   removeEventListener(type: 'resize', fn: () => void): void;
 }
 
-export interface TwoWeeksDeps {
+export interface TopsideCallDeps {
   win: SceneWindow;
   loadAssets: (files: SceneFiles, signal: AbortSignal) => Promise<SceneAssets>;
   createPicture: typeof createPicture;
 }
 
-export interface TwoWeeksOptions {
+export interface TopsideCallOptions {
   /** Resolves with the `#game` canvas once the session has released it: two WebGL contexts must not overlap. */
   canvas: () => Promise<HTMLCanvasElement>;
   audio: SceneAudioOutput;
@@ -70,15 +70,15 @@ export interface TwoWeeksOptions {
   subtitles: () => boolean;
   /** Where the scene's overlay goes (default `document.body`). */
   parent?: HTMLElement;
-  deps?: Partial<TwoWeeksDeps>;
+  deps?: Partial<TopsideCallDeps>;
 }
 
 /** The scene's data, validated (data/cinematic, data/dialogue). */
 function loadData(): { scene: CinematicScene; lines: ReadonlyMap<string, DialogueLine>; names: Readonly<Record<string, string>> } {
-  const chapter = validate(validateChapter, chapterJson, 'data/dialogue/two_weeks_before.json');
+  const chapter = validate(validateChapter, chapterJson, 'data/dialogue/topside_call.json');
   const lines = new Map(chapter.lines.map((l) => [l.id, l]));
   const check = validateCinematic({ lines: new Set(lines.keys()), poses: new Set(Object.keys(posesJson.poses)), sounds: new Set(Object.keys(SAMPLE_URLS)) });
-  const scene = validate(check, sceneJson, 'data/cinematic/two_weeks_before.json');
+  const scene = validate(check, sceneJson, 'data/cinematic/topside_call.json');
   const speakers = validate(validateSpeakers, speakersJson, 'data/dialogue/speakers.json');
   const names = Object.fromEntries(Object.entries(speakers).map(([id, s]) => [id, s.name]));
   return { scene, lines, names };
@@ -124,9 +124,9 @@ function createOverlay(parent: HTMLElement, card: string): Overlay {
     node.textContent = text;
     return node;
   };
-  const root = el('div', 'two-weeks');
-  const black = el('div', 'two-weeks-black');
-  const title = el('div', 'two-weeks-card', card);
+  const root = el('div', 'topside-call');
+  const black = el('div', 'topside-call-black');
+  const title = el('div', 'topside-call-card', card);
   const subtitles = el('div', 'subtitles');
   subtitles.setAttribute('aria-live', 'polite');
   black.style.opacity = '1';
@@ -151,10 +151,10 @@ function createOverlay(parent: HTMLElement, card: string): Overlay {
   };
 }
 
-export class TwoWeeksBefore {
-  private readonly opts: TwoWeeksOptions;
+export class TopsideCall {
+  private readonly opts: TopsideCallOptions;
   private readonly win: SceneWindow;
-  private readonly deps: Omit<TwoWeeksDeps, 'win'>;
+  private readonly deps: Omit<TopsideCallDeps, 'win'>;
   private readonly data = loadData();
   private readonly plan = timelineSchedule(this.data.scene);
   /** What happens to the bodies, in scene time: the later cuts and every line. */
@@ -162,7 +162,7 @@ export class TwoWeeksBefore {
   private readonly abort = new AbortController();
   private preparing: Promise<void> | null = null;
   private assets: SceneAssets | null = null;
-  private stage: TwoWeeksStage | null = null;
+  private stage: TopsideCallStage | null = null;
   private picture: Picture | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private overlay: Overlay | null = null;
@@ -177,7 +177,7 @@ export class TwoWeeksBefore {
   private lastFrame = 0;
   private readonly face = new THREE.Vector3();
 
-  constructor(opts: TwoWeeksOptions) {
+  constructor(opts: TopsideCallOptions) {
     this.opts = opts;
     this.win = opts.deps?.win ?? window;
     this.deps = {
@@ -206,7 +206,7 @@ export class TwoWeeksBefore {
    */
   prepare(): Promise<void> {
     if (this.preparing) return this.preparing;
-    if (this.disposed) return Promise.reject(new Error('two weeks before: already disposed'));
+    if (this.disposed) return Promise.reject(new Error('topside call: already disposed'));
     this.preparing = this.runPrepare();
     // Whoever plays the scene hears of a failure; a prepare nobody plays must not go unhandled.
     this.preparing.catch(() => undefined);
@@ -215,7 +215,7 @@ export class TwoWeeksBefore {
 
   private async runPrepare(): Promise<void> {
     const { signal } = this.abort;
-    const ceiling = this.win.setTimeout(() => this.abort.abort(new Error(`two weeks before: not ready after ${PREPARE_CEILING_MS / 1000} s`)), PREPARE_CEILING_MS);
+    const ceiling = this.win.setTimeout(() => this.abort.abort(new Error(`topside call: not ready after ${PREPARE_CEILING_MS / 1000} s`)), PREPARE_CEILING_MS);
     let onAbort = (): void => undefined;
     const aborted = new Promise<never>((_, reject) => {
       onAbort = () => reject(signal.reason);
@@ -237,7 +237,7 @@ export class TwoWeeksBefore {
     const { scene, lines } = this.data;
     const files: SceneFiles = {
       music: sampleUrl(scene.sounds.music),
-      crowd: sampleUrl(TWO_WEEKS_CROWD),
+      crowd: sampleUrl(TOPSIDE_CROWD),
       bassHit: sampleUrl(scene.sounds.bassHit),
       lines: new Map(this.plan.lines.map(({ id }) => [id, audioUrls(lines.get(id)!.audio)[0]!])),
     };
@@ -251,7 +251,7 @@ export class TwoWeeksBefore {
     const [canvas] = await Promise.all([this.opts.canvas(), loading]);
     signal.throwIfAborted();
     const first = sampleTimeline(scene, this.plan.pictureAt, this.sampling()).view!;
-    this.stage = new TwoWeeksStage(this.assets!, scene.staging, first.topside.pose);
+    this.stage = new TopsideCallStage(this.assets!, scene.staging, first.topside.pose);
     this.canvas = canvas;
     this.picture = this.deps.createPicture(canvas, this.opts.quality, this.stage.scene, this.stage.camera);
     this.resize();
@@ -270,7 +270,7 @@ export class TwoWeeksBefore {
    * hit. Aborting `signal` stops it and frees everything, and it resolves. Rejects, freed, when it cannot play.
    */
   async play(signal: AbortSignal): Promise<void> {
-    if (this.played) throw new Error('two weeks before: already played');
+    if (this.played) throw new Error('topside call: already played');
     this.played = true;
     if (signal.aborted) return this.dispose();
     // A prepare that already failed has disposed the scene: report why.
@@ -300,7 +300,7 @@ export class TwoWeeksBefore {
     this.audio = null;
     if (this.disposed) return;
     this.disposed = true;
-    this.abort.abort(new Error('two weeks before: disposed'));
+    this.abort.abort(new Error('topside call: disposed'));
     this.release();
     this.endRun?.();
     this.endRun = null;
@@ -338,7 +338,7 @@ export class TwoWeeksBefore {
     await Promise.race([ctx.resume(), late]);
     this.win.clearTimeout(timer);
     // A clock that stands still would hold the screen black for good.
-    if ((ctx.state as AudioContextState) !== 'running') throw new Error('two weeks before: audio would not start');
+    if ((ctx.state as AudioContextState) !== 'running') throw new Error('topside call: audio would not start');
   }
 
   /** Start the sound and draw each frame at the audio clock's time, until the scene is over. */
@@ -347,7 +347,7 @@ export class TwoWeeksBefore {
     this.audio = new SceneAudio(this.opts.audio, this.assets!.clips, (ms, fn) => void this.win.setTimeout(fn, ms));
     const t0 = ctx.currentTime + LEAD;
     this.audio.start(t0, this.plan);
-    this.canvas!.classList.add('two-weeks-picture');
+    this.canvas!.classList.add('topside-call-picture');
     // The window may have changed size since the scene was prepared.
     this.resize();
     this.win.addEventListener('resize', this.resize);

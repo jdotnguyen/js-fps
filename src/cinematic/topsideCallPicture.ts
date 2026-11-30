@@ -14,7 +14,7 @@ import type { Settings } from '../core/settings.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { RENDER_TIERS } from '../render/tiers.ts';
 import { compileForPlay } from '../render/warm.ts';
-import type { FocusSample } from './twoWeeksBeforeTimeline.ts';
+import type { FocusSample } from './topsideCallTimeline.ts';
 
 /**
  * The post-credits scene's renderer on the `#game` canvas (openspec post-credits-two-weeks-before D1, D6): depth of field,

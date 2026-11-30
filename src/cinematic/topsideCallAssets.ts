@@ -105,7 +105,7 @@ export async function loadSceneAssets(sources: SceneSources, files: SceneFiles, 
   const cast = async (): Promise<void> => {
     await bodies.loadSet(SCENE_BODIES);
     const missing = SCENE_BODIES.filter((id) => bodies.state(id) !== 'ready');
-    if (missing.length > 0) throw new Error(`two weeks before: body model not loaded: ${missing.join(', ')}`);
+    if (missing.length > 0) throw new Error(`topside call: body model not loaded: ${missing.join(', ')}`);
   };
   const clip = (url: string): Promise<AudioBuffer> => sources.audio(sources.baseUrl + url, signal);
   const voice = async (): Promise<void> => {

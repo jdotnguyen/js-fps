@@ -157,9 +157,9 @@ export async function bootApp(): Promise<void> {
     const creditsRun = createCreditsRun({
       load: loadCredits,
       createScene: async (sessionGone) => {
-        const [{ TwoWeeksBefore }] = await Promise.all([import('../cinematic/twoWeeksBefore.ts'), import('../ui/styles/twoWeeks.css')]);
+        const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/topsideCall.css')]);
         const s = settings.get();
-        return new TwoWeeksBefore({
+        return new TopsideCall({
           // Looked up late: the session leaves a fresh `#game` behind when it goes.
           canvas: () => sessionGone().then(() => el<HTMLCanvasElement>('#game')),
           audio: { ctx: menuAudio.ctx, out: menuAudio.master, volumes: { voice: s.voiceVolume, music: s.musicVolume, sfx: s.sfxVolume } },

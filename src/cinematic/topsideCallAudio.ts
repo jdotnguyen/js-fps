@@ -1,7 +1,7 @@
 import { renderReverbIr } from '../audio/reverb.ts';
 import { Rng } from '../core/rng.ts';
-import type { SceneClips } from './twoWeeksBeforeAssets.ts';
-import type { TimelineSchedule } from './twoWeeksBeforeTimeline.ts';
+import type { SceneClips } from './topsideCallAssets.ts';
+import type { TimelineSchedule } from './topsideCallTimeline.ts';
 
 /**
  * The post-credits scene's own audio graph (openspec post-credits-two-weeks-before D7, D9): voice, music, crowd and bass

@@ -9,18 +9,18 @@ import { validate } from '../core/validate.ts';
 import { validateCinematic, type CinematicScene } from '../data/types/cinematic.ts';
 import { audioUrls, validateChapter } from '../data/types/dialogue.ts';
 import { posesJson } from '../data/poseFiles.ts';
-import { lensFov, sampleTimeline, timelineSchedule, type ShotView, type Vec3 } from './twoWeeksBeforeTimeline.ts';
+import { lensFov, sampleTimeline, timelineSchedule, type ShotView, type Vec3 } from './topsideCallTimeline.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(`../data/${rel}`, import.meta.url), 'utf8'));
-const chapter = validate(validateChapter, json('dialogue/two_weeks_before.json'), 'data/dialogue/two_weeks_before.json');
+const chapter = validate(validateChapter, json('dialogue/topside_call.json'), 'data/dialogue/topside_call.json');
 const scene: CinematicScene = validate(
   validateCinematic({
     lines: new Set(chapter.lines.map((l) => l.id)),
     poses: new Set(Object.keys(posesJson.poses)),
     sounds: new Set(Object.keys(samples)),
   }),
-  json('cinematic/two_weeks_before.json'),
-  'data/cinematic/two_weeks_before.json',
+  json('cinematic/topside_call.json'),
+  'data/cinematic/topside_call.json',
 );
 const clips = new Map(chapter.lines.map((l) => [l.id, mp3Seconds(new URL(`../../public/${audioUrls(l.audio)[0]!}`, import.meta.url))]));
 const lineSeconds = (id: string): number => clips.get(id)!;

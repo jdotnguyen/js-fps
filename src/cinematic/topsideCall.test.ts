@@ -11,14 +11,14 @@ import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { mp3Seconds } from '../audio/mp3TestKit.ts';
 import { FakeAudioContext, FakeSource, installFakeWebAudio, reaches, type FakeNode } from '../audio/testing/fakeWebAudio.ts';
 import halePack from '../data/cast/hale/mocap.json' with { type: 'json' };
-import sceneJson from '../data/cinematic/two_weeks_before.json' with { type: 'json' };
+import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
 import core from '../data/mocapCore.ts';
 import { contactBodies } from '../render/contactShadows.ts';
 import { shadowCasters } from '../render/shadowCasters.ts';
-import { PREPARE_CEILING_MS, TwoWeeksBefore, type SceneWindow } from './twoWeeksBefore.ts';
-import { LOFT_URL, loadSceneAssets, type SceneAssets } from './twoWeeksBeforeAssets.ts';
-import { bokehScaleFor, FOCUS_RESOLUTION, type createPicture } from './twoWeeksBeforePicture.ts';
-import type { FocusSample } from './twoWeeksBeforeTimeline.ts';
+import { PREPARE_CEILING_MS, TopsideCall, type SceneWindow } from './topsideCall.ts';
+import { LOFT_URL, loadSceneAssets, type SceneAssets } from './topsideCallAssets.ts';
+import { bokehScaleFor, FOCUS_RESOLUTION, type createPicture } from './topsideCallPicture.ts';
+import type { FocusSample } from './topsideCallTimeline.ts';
 
 after(installFakeWebAudio());
 
@@ -183,7 +183,7 @@ function rig(opts: RigOptions = {}) {
   };
   const casters = shadowCasters.size;
   const contacts = contactBodies.size;
-  const scene = new TwoWeeksBefore({
+  const scene = new TopsideCall({
     canvas: () => (opts.canvasNever ? new Promise<never>(() => undefined) : Promise.resolve(canvas as unknown as HTMLCanvasElement)),
     audio: { ctx: ctx as unknown as AudioContext, out: out as unknown as AudioNode, volumes: { voice: 0.9, music: 0.5, sfx: 0.7 } },
     quality: 'medium',
@@ -319,7 +319,7 @@ test('aborting mid-scene frees every resource the scene created', async () => {
   const left = watch(r);
   assert.ok(left().length > 40, `watching ${left().length} resources`);
   assert.equal(r.seen.targets.size, 2, 'a lattice map for each shoji');
-  assert.equal(r.canvas.className, 'two-weeks-picture');
+  assert.equal(r.canvas.className, 'topside-call-picture');
   assert.equal(r.parent.children.length, 1);
   assert.equal(r.win.listeners.size, 1);
   await r.runTo(shot('B1') + 1.5);
@@ -395,8 +395,8 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   let over = false;
   void done.then(() => (over = true));
   const overlay = r.parent.children[0]!;
-  const black = (): string => overlay.find('two-weeks-black')!.style['opacity']!;
-  const card = overlay.find('two-weeks-card')!;
+  const black = (): string => overlay.find('topside-call-black')!.style['opacity']!;
+  const card = overlay.find('topside-call-card')!;
   const subtitles = overlay.find('subtitles')!;
   const topside = r.seen.scene!.getObjectByName('humanoid:topside')!;
   const head = topside.getObjectByName('head')!;

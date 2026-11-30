@@ -24,7 +24,7 @@ import * as cinematic from './cinematic.ts';
 export type { SoundSpec } from '../synth.ts';
 export { ZOMBIE_SPLASH_VARIANT } from './creatures.ts';
 export { COLD_OPEN_SAMPLES } from './coldOpen.ts';
-export { CINEMATIC_SAMPLES, TWO_WEEKS_CROWD } from './cinematic.ts';
+export { CINEMATIC_SAMPLES, TOPSIDE_CROWD } from './cinematic.ts';
 
 /**
  * Procedural sounds: fallbacks until recorded files load (spec audio-assets). Each generator renders a mono buffer from a

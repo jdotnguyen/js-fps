@@ -1,10 +1,10 @@
-/* The post-credits scene (cinematic/twoWeeksBefore.ts): its picture and overlay sit above the end credits (z 50). Its
+/* The post-credits scene (cinematic/topsideCall.ts): its picture and overlay sit above the end credits (z 50). Its
  * subtitles use the game's own `.subtitles` rules (map.css). */
-#game.two-weeks-picture {
+#game.topside-call-picture {
   z-index: 55;
 }
 
-.two-weeks {
+.topside-call {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -13,13 +13,13 @@
   color: var(--visor);
 }
 
-.two-weeks-black {
+.topside-call-black {
   position: absolute;
   inset: 0;
   background: #000;
 }
 
-.two-weeks-card {
+.topside-call-card {
   position: absolute;
   inset: 0;
   display: flex;

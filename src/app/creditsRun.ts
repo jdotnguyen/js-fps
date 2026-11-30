@@ -6,14 +6,14 @@
  */
 import type { MenuMusic } from '../audio/menuMusic.ts';
 import type { ScorePlayer } from '../audio/scorePlayer.ts';
-import type { TwoWeeksBefore } from '../cinematic/twoWeeksBefore.ts';
+import type { TopsideCall } from '../cinematic/topsideCall.ts';
 import type { EventBus } from '../core/events.ts';
 import type { CreditsInterlude, EndCredits } from '../ui/credits.ts';
 
 /** Seconds the last scene's score takes to fade out, and the menu theme to fade in. */
 export const CREDITS_SCORE_FADE = 3;
 
-export type CreditsScene = Pick<TwoWeeksBefore, 'prepare' | 'play' | 'dispose'>;
+export type CreditsScene = Pick<TopsideCall, 'prepare' | 'play' | 'dispose'>;
 
 export interface CreditsRunDeps {
   /** The credits overlay (a lazy chunk). */

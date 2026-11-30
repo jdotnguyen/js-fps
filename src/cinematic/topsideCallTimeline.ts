@@ -2,7 +2,7 @@ import { MOVE_KINDS, shotLength, type CinematicScene, type CinematicShot, type E
 
 /**
  * The post-credits scene's timeline (openspec post-credits-two-weeks-before D6, D9): what the picture and the sound are
- * doing at any moment of the scene, from its data (data/cinematic/two_weeks_before.json). Pure maths, no three.js and no
+ * doing at any moment of the scene, from its data (data/cinematic/topside_call.json). Pure maths, no three.js and no
  * clock of its own: the scene module samples it with the audio clock's time, and a test can sample any instant.
  */
 
