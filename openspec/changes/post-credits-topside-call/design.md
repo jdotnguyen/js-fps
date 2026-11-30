@@ -219,3 +219,27 @@ change's commits; the old VO clips come back with them from git.
 - The exact phone and tablet screen designs (layout, type, colours), settled in the browser.
 - Whether a faint city ambience outside the shoji helps "Tokyo" read, beyond the card.
 - The final shot times, from the recorded VO.
+
+## Implementation notes (2026-11-30, overnight build)
+
+Where the build departs from the decisions above, and why. Each is for review.
+
+- **The coffee table moves (D3, D6).** Measured, its top is at y 0.42 and its near edge 0.84 m beyond the seat's front:
+  out of reach of a man on the couch, even leaning hard. The stage moves the table, and the pot, plate and plant on it,
+  0.45 m toward the couch (`TABLE` in `topsideCallStage.ts`), which leaves his toes just clear of its base.
+- **The lean (D6).** `sitLeanTable` sits him forward with his elbows over his knees and his head up; the right hand rests
+  on its fingertips at the table's edge beside the phone. The left forearm rests over the left thigh, not on the
+  armrest, which a forward lean takes out of reach. The index finger is held up off the phone and the tap curls it down;
+  the phone is placed, and its answer and end buttons drawn, where the finger lands. A change of look target now also
+  settles across the cut, as a pose change does, so the turn of his shoulders never drags the hand across the table.
+- **The CAM 04 clip (D4).** The stinger's face turn comes about 11 s after the body first stirs, but the scene needs the
+  turn some 23 s after the tablet shot starts. The clip therefore plays at speed through the tablet shot (she stirs and
+  begins to rise), holds a frame while the tablet is out of view, and plays on to the face turn and the static. It also
+  ships as VP9 WebM beside the H.264 MP4, as the splash videos do, for browsers without H.264.
+- **The ending (D5).** The face turn is 3.0 s into the last shot, the tilt starts 0.4 s later and lasts 0.8 s, and the
+  bass hit comes 0.1 s after the cut to static, which is 1.2 s after the face turn as the stinger has it. The last shot
+  keeps the old shot C camera, straight on at the mask's height; the tablet, at table height, cannot be in that frame,
+  so only its light is. The spec's "the tablet soft in the frame" is not met.
+- **The call-end tone (D8)** is rendered by `scripts/cinematic-audio-render.ts`: the text-to-sound generator made the
+  three beeps as one long tone. The buzz and the speaker click are generated (no CC0 recording turned up).
+- **Timing.** The recorded lines are longer than the estimates: the bass hit is at 68.2 s, not 64.5 s.

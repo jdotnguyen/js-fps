@@ -13,7 +13,7 @@
       "phone": [-0.3835, 0.43, -1.377],
       "tablet": [0.02, 0.526, -1.45],
       "hand": [-0.425, 0.44, -1.42],
-      "handLeft": [0.35, 0.62, -2.2]
+      "handLeft": [0.435, 0.86, -2.414]
     }
   },
   "phone": { "caller": "director", "ring": 3, "answer": 15.2, "end": 62.993 },
@@ -25,16 +25,16 @@
       "fadeIn": 1.5,
       "topside": { "pose": "sitArmsOut", "look": "phone" },
       "camera": {
-        "lens": 85,
+        "lens": 45,
         "ease": "inOut",
         "keys": [
-          { "t": 0, "position": [-0.12, 0.5, -0.72], "target": [-0.3, 0.43, -1.02] },
-          { "t": 5.5, "position": [-0.42, 0.5, -0.72], "target": [-0.3, 0.43, -1.02] }
+          { "t": 0, "position": [-0.47, 0.56, -1.64], "target": [-0.3835, 0.43, -1.377] },
+          { "t": 5.5, "position": [-0.31, 0.56, -1.64], "target": [-0.3835, 0.43, -1.377] }
         ]
       },
       "focus": {
         "keys": [
-          { "t": 0, "on": "phone", "range": 0.08, "bokeh": 6 }
+          { "t": 0, "on": "phone", "range": 0.06, "bokeh": 7 }
         ]
       },
       "lines": []
@@ -44,11 +44,11 @@
       "start": 9.5,
       "topside": { "pose": "sitArmsOut", "look": "phone" },
       "camera": {
-        "lens": 32,
+        "lens": 28,
         "ease": "inOut",
         "keys": [
-          { "t": 0, "position": [0.9, 1.45, 2], "target": [-0.5, 0.9, -2.3] },
-          { "t": 4.5, "position": [0.9, 1.45, 2], "target": [0.1, 0.9, -2.3] }
+          { "t": 0, "position": [1.6, 1.5, 0.9], "target": [-0.8, 0.75, -2] },
+          { "t": 4.5, "position": [1.6, 1.5, 0.9], "target": [-0.2, 0.75, -2.1] }
         ]
       },
       "focus": {
@@ -63,9 +63,9 @@
       "start": 14,
       "topside": { "pose": "sitLeanTable", "look": "phone" },
       "camera": {
-        "lens": 85,
+        "lens": 70,
         "keys": [
-          { "t": 0, "position": [-0.75, 0.55, -0.85], "target": [-0.38, 0.45, -1.08] }
+          { "t": 0, "position": [-0.62, 0.56, -1.15], "target": [-0.42, 0.44, -1.42] }
         ]
       },
       "focus": {
@@ -83,16 +83,16 @@
       "start": 16.5,
       "topside": { "pose": "sitLeanTable", "look": "phone" },
       "camera": {
-        "lens": 40,
+        "lens": 30,
         "keys": [
-          { "t": 0, "position": [-0.25, 0.5, -0.65], "target": [-0.22, 0.75, -1.8] }
+          { "t": 0, "position": [-0.56, 0.57, -0.62], "target": [-0.32, 0.69, -1.5] }
         ]
       },
       "focus": {
         "ease": "inOut",
         "keys": [
-          { "t": 3.5, "on": "phone", "range": 0.15, "bokeh": 5 },
-          { "t": 5, "on": "maskLean", "range": 0.25, "bokeh": 5 }
+          { "t": 3.5, "on": "phone", "range": 0.12, "bokeh": 5 },
+          { "t": 5.5, "on": "maskLean", "range": 0.2, "bokeh": 5 }
         ]
       },
       "lines": [
@@ -104,11 +104,11 @@
       "start": 23.665,
       "topside": { "pose": "sitArmsOut", "look": "phone" },
       "camera": {
-        "lens": 65,
+        "lens": 55,
         "ease": "inOut",
         "keys": [
-          { "t": 0, "position": [0.45, 1.3, -0.6], "target": [-0.075, 1.12, -2.62] },
-          { "t": 1.624, "position": [0.35, 1.3, -0.6], "target": [-0.075, 1.12, -2.62] }
+          { "t": 0, "position": [0.55, 1.25, -0.95], "target": [-0.075, 1.08, -2.62] },
+          { "t": 1.624, "position": [0.42, 1.25, -0.95], "target": [-0.075, 1.08, -2.62] }
         ]
       },
       "focus": {
@@ -127,7 +127,7 @@
       "camera": {
         "lens": 60,
         "keys": [
-          { "t": 0, "position": [0.15, 0.62, -0.7], "target": [-0.3, 0.43, -1.02] }
+          { "t": 0, "position": [-0.6, 0.5, -1.27], "target": [-0.3835, 0.43, -1.377] }
         ]
       },
       "focus": {
@@ -147,8 +147,8 @@
         "lens": 75,
         "ease": "inOut",
         "keys": [
-          { "t": 0, "position": [-0.35, 1.2, -0.75], "target": [-0.075, 1.12, -2.62] },
-          { "t": 9.033, "position": [-0.32, 1.19, -0.95], "target": [-0.075, 1.12, -2.62] }
+          { "t": 0, "position": [-0.5, 1.2, -1.15], "target": [-0.075, 1.1, -2.62] },
+          { "t": 9.033, "position": [-0.46, 1.19, -1.38], "target": [-0.075, 1.1, -2.62] }
         ]
       },
       "focus": {
@@ -169,7 +169,7 @@
       "camera": {
         "lens": 85,
         "keys": [
-          { "t": 0, "position": [0.7, 0.8, -1.7], "target": [0.35, 0.62, -2.2] }
+          { "t": 0, "position": [0.85, 0.98, -1.95], "target": [0.43, 0.86, -2.41] }
         ]
       },
       "focus": {
@@ -189,14 +189,14 @@
       "start": 40.537,
       "topside": { "pose": "sitLeanTable", "look": "tablet" },
       "camera": {
-        "lens": 60,
+        "lens": 50,
         "keys": [
-          { "t": 0, "position": [-0.057, 0.961, -2.984], "target": [0.08, 0.53, -0.98] }
+          { "t": 0, "position": [0.17, 1.16, -2.06], "target": [0.04, 0.55, -1.45] }
         ]
       },
       "focus": {
         "keys": [
-          { "t": 0, "on": "tablet", "range": 0.3, "bokeh": 4 }
+          { "t": 0, "on": "tablet", "range": 0.25, "bokeh": 4 }
         ]
       },
       "lines": [
@@ -208,9 +208,9 @@
       "start": 48.411,
       "topside": { "pose": "sitLeanTable", "look": "tablet" },
       "camera": {
-        "lens": 50,
+        "lens": 40,
         "keys": [
-          { "t": 0, "position": [0.15, 0.75, -0.9], "target": [-0.17, 1.02, -1.95] }
+          { "t": 0, "position": [0.12, 0.72, -1.22], "target": [-0.17, 1.08, -1.585] }
         ]
       },
       "focus": {
@@ -227,9 +227,9 @@
       "start": 51.325,
       "topside": { "pose": "sitLeanTable", "look": "phone" },
       "camera": {
-        "lens": 85,
+        "lens": 70,
         "keys": [
-          { "t": 0, "position": [-0.5, 0.75, -0.75], "target": [-0.3, 0.43, -1.02] }
+          { "t": 0, "position": [-0.55, 0.82, -1.2], "target": [-0.3835, 0.43, -1.377] }
         ]
       },
       "focus": {
@@ -246,11 +246,11 @@
       "start": 54.83,
       "topside": { "pose": "sitLeanTable", "look": "tablet" },
       "camera": {
-        "lens": 65,
+        "lens": 55,
         "ease": "inOut",
         "keys": [
-          { "t": 0, "position": [0.7, 1.1, -1.2], "target": [-0.17, 1.02, -1.95] },
-          { "t": 4.389, "position": [0.6, 1.1, -1.05], "target": [-0.17, 1.02, -1.95] }
+          { "t": 0, "position": [0.5, 1.1, -0.98], "target": [-0.2, 1.04, -1.6] },
+          { "t": 4.389, "position": [0.36, 1.1, -0.94], "target": [-0.2, 1.04, -1.6] }
         ]
       },
       "focus": {
@@ -268,9 +268,9 @@
       "start": 59.219,
       "topside": { "pose": "sitLeanTable", "look": "tablet" },
       "camera": {
-        "lens": 100,
+        "lens": 85,
         "keys": [
-          { "t": 0, "position": [-0.1, 0.52, -0.85], "target": [-0.38, 0.45, -1.08] }
+          { "t": 0, "position": [-0.12, 0.56, -1.2], "target": [-0.425, 0.44, -1.42] }
         ]
       },
       "focus": {

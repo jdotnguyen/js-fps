@@ -81,11 +81,11 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 7. Framing and timing in the browser (design D5)
 
-- [ ] 7.1 Frame all 14 shots in a private playtest build: the slides and pans, the hand close-ups with the room blurred,
+- [x] 7.1 Frame all 14 shots in a private playtest build: the slides and pans, the hand close-ups with the room blurred,
       shot 9 onto the tablet and shot 14 with the tablet's edge soft. Set the final shot and line times from the recorded
       VO. Verify that no frame shows empty space (the green-sky check of two-weeks D6), the validator passes, and the
       timeline tests pass.
-- [ ] 7.2 Check the ending: Priya faces the camera on the tablet in shot 14, his head tilts toward it, and the bass hit
+- [x] 7.2 Check the ending: Priya faces the camera on the tablet in shot 14, his head tilts toward it, and the bass hit
       lands on the feed's cut to static. Check reduced motion and subtitles. Verify by watching the scene end to end in
       the playtest build and recording a short clip of it.
 
