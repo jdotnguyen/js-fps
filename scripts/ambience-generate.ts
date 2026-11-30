@@ -57,6 +57,30 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
       'single short harsh analog radio squelch burst as a transmission cuts out, a crackle of static that clips off abruptly into dead silence, walkie-talkie carrier dropping, dry, no voice, no music',
     mono: true,
   },
+  // ---- The post-credits phone call (openspec post-credits-topside-call D8): registered in src/audio/sounds/cinematic.ts.
+  // Its call-end tone is rendered (scripts/cinematic-audio-render.ts): this generator makes beeps as one long tone. ----
+  {
+    id: 'topsidePhoneBuzz',
+    file: 'oneshot-phone-buzz.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.8,
+    promptInfluence: 0.7,
+    prompt:
+      'a single burst of a smartphone vibrating face up on a hard wooden coffee table, one buzz under a second long, the phone rattling against the wood, close microphone, quiet dry room, no ringtone, no beeps, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'topsidePhoneSpeaker',
+    file: 'oneshot-phone-speaker.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.5,
+    promptInfluence: 0.6,
+    prompt:
+      'a fingertip tapping a smartphone glass screen on a table and the faint click of the speakerphone coming on, a soft line hiss opening up, very short, close, dry, no ringtone, no music, no voice',
+    mono: true,
+  },
   // ---- Room ambient beds (10 presets authored in src/data/levels/slice01/rooms/) ----
   {
     id: 'hull_hum',

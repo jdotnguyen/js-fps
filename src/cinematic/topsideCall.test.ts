@@ -665,3 +665,40 @@ test('the phone shakes while it buzzes and the tablet plays the feed on the time
   await done;
   assertFreed(r);
 });
+
+test('Hale is heard through the phone line, Topside straight on the voice bus, and the phone\'s sounds follow its cues', async () => {
+  const r = rig();
+  const { done, abort } = await begin(r);
+  /** The kinds of node a source's sound passes through on its way to the output. */
+  const route = (source: FakeNode): string[] => {
+    const kinds: string[] = [];
+    for (let node: FakeNode | undefined = [...source.outputs][0]; node && node !== r.out; node = [...node.outputs][0]) kinds.push(node.kind);
+    return kinds;
+  };
+  const lines = sceneJson.shots.flatMap((s) => s.lines.map((l) => l.id));
+  for (const id of lines) {
+    const [source] = r.sources(`/vo/${id}.mp3`);
+    const kinds = route(source as unknown as FakeNode);
+    if (id.includes('_hale_')) {
+      assert.deepEqual(kinds.slice(0, 6), ['biquad', 'biquad', 'biquad', 'waveshaper', 'compressor', 'gain'], `${id} goes through the phone line`);
+    } else assert.ok(!kinds.includes('waveshaper') && !kinds.includes('biquad'), `${id} is not on the phone: ${kinds.join(' > ')}`);
+    assert.equal(kinds.at(-1), 'gain', `${id} reaches the master`);
+  }
+
+  // The buzz: one burst per ring, from the ring on black to the answer; then the click and, at the end, the tone.
+  const t0 = 0.1;
+  const { phone } = sceneJson;
+  const buzzes = r.sources('phone-buzz');
+  assert.ok(buzzes.length >= 5, `${buzzes.length} bursts`);
+  assert.ok(Math.abs(buzzes[0]!.started![0]! - (t0 + phone.ring)) < 1e-9, 'the first buzz is on the ring');
+  assert.ok(buzzes.every((b) => b.stopAt! <= t0 + phone.answer + 0.01), 'no buzz after the answer');
+  const [click] = r.sources('phone-speaker');
+  const [hangUp] = r.sources('phone-call-end');
+  assert.ok(Math.abs(click!.started![0]! - (t0 + phone.answer)) < 1e-9);
+  assert.ok(Math.abs(hangUp!.started![0]! - (t0 + phone.end)) < 1e-9);
+  for (const s of [...buzzes, click!, hangUp!]) assert.ok(!route(s as unknown as FakeNode).includes('waveshaper'), 'the phone\'s own sounds are not filtered as the line');
+
+  abort.abort();
+  await done;
+  assertFreed(r);
+});

@@ -72,10 +72,10 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 6. Sound (design D2, D8)
 
-- [ ] 6.1 Add the phone bus to the scene's audio graph and route Hale's lines through it. Verify with a test in
+- [x] 6.1 Add the phone bus to the scene's audio graph and route Hale's lines through it. Verify with a test in
       `topsideCall.test.ts` that Hale's clips play on the phone bus and Topside's on the voice bus, and by ear that Hale
       is clear over the lounge track.
-- [ ] 6.2 Add the buzz, speaker click and call-end tone to `src/audio/sounds/cinematic.ts` following
+- [x] 6.2 Add the buzz, speaker click and call-end tone to `src/audio/sounds/cinematic.ts` following
       `docs/audio-assets.md`, credited in `CREDITS.md` if they need it, and cue them from the phone block. Verify with
       `npm test -- src/audio/` and by ear.
 

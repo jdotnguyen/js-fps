@@ -33,6 +33,10 @@ export interface SceneFiles {
   music: string;
   crowd: string;
   bassHit: string;
+  /** The phone: a burst of its buzz, the speaker coming on, the call-end tone. */
+  buzz: string;
+  speaker: string;
+  hangUp: string;
   /** Voice clips by line id. */
   lines: ReadonlyMap<string, string>;
   /** The tablet's clip, each a version of it in another format, in order of preference. */
@@ -43,6 +47,9 @@ export interface SceneClips {
   music: AudioBuffer;
   crowd: AudioBuffer;
   bassHit: AudioBuffer;
+  buzz: AudioBuffer;
+  speaker: AudioBuffer;
+  hangUp: AudioBuffer;
   lines: ReadonlyMap<string, AudioBuffer>;
 }
 
@@ -148,12 +155,12 @@ export async function loadSceneAssets(sources: SceneSources, files: SceneFiles, 
     signal.addEventListener('abort', onAbort, { once: true });
   });
   try {
-    const [room, , library, music, crowd, bassHit, , video] = await Promise.race([
-      Promise.all([loft(), cast(), sources.mocap(), clip(files.music), clip(files.crowd), clip(files.bassHit), voice(), feed()]),
+    const [room, , library, music, crowd, bassHit, , video, buzz, speaker, hangUp] = await Promise.race([
+      Promise.all([loft(), cast(), sources.mocap(), clip(files.music), clip(files.crowd), clip(files.bassHit), voice(), feed(), clip(files.buzz), clip(files.speaker), clip(files.hangUp)]),
       aborted,
     ]);
     signal.throwIfAborted();
-    return { loft: room, bodies, mocap: library, clips: { music, crowd, bassHit, lines }, video, dispose };
+    return { loft: room, bodies, mocap: library, clips: { music, crowd, bassHit, buzz, speaker, hangUp, lines }, video, dispose };
   } catch (err) {
     dispose();
     throw err;

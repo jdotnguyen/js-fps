@@ -272,6 +272,9 @@ export class TopsideCall {
       music: sampleUrl(scene.sounds.music),
       crowd: sampleUrl(TOPSIDE_CROWD),
       bassHit: sampleUrl(scene.sounds.bassHit),
+      buzz: sampleUrl(scene.sounds.buzz),
+      speaker: sampleUrl(scene.sounds.speaker),
+      hangUp: sampleUrl(scene.sounds.hangUp),
       lines: new Map(this.plan.lines.map(({ id }) => [id, audioUrls(lines.get(id)!.audio)[0]!])),
       feed: FEED_URLS,
     };
@@ -382,7 +385,9 @@ export class TopsideCall {
     const { ctx } = this.opts.audio;
     this.audio = new SceneAudio(this.opts.audio, this.assets!.clips, (ms, fn) => void this.win.setTimeout(fn, ms));
     const t0 = ctx.currentTime + LEAD;
-    this.audio.start(t0, this.plan);
+    // Hale is heard through the phone (design D2).
+    const onPhone = new Set(this.plan.lines.filter(({ id }) => this.data.lines.get(id)!.speaker === this.plan.phone.caller).map(({ id }) => id));
+    this.audio.start(t0, this.plan, onPhone);
     this.canvas!.classList.add('topside-call-picture');
     // The window may have changed size since the scene was prepared.
     this.resize();

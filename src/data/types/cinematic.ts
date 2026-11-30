@@ -112,8 +112,8 @@ const sceneShape = {
   bassHit: obj({ at: seconds }),
   /** Black held after the bass hit before the scene ends. */
   blackSeconds: seconds,
-  /** Sound names (`audio/sounds/cinematic.ts`). */
-  sounds: obj({ music: str, bassHit: str }),
+  /** Sound names (`audio/sounds/cinematic.ts`): the lounge track, the bass hit, and the phone's buzz, speaker click and call-end tone. */
+  sounds: obj({ music: str, bassHit: str, buzz: str, speaker: str, hangUp: str }),
 };
 export type CinematicScene = Infer<typeof sceneShape>;
 

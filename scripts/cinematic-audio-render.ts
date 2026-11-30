@@ -1,12 +1,15 @@
 /**
- * Renders the post-credits scene's two generated sounds (openspec post-credits-two-weeks-before D9), deterministically:
- * the lounge track TAG FM 02 and the blackout sound (the "bass hit") that ends the scene. Both are original and need only ffmpeg to encode.
+ * Renders the post-credits scene's generated sounds (openspec post-credits-two-weeks-before D9, post-credits-topside-call
+ * D8), deterministically: the lounge track TAG FM 02, the blackout sound (the "bass hit") that ends the scene, and the
+ * phone's call-end tone (three beeps, which the text-to-sound generator would only make as one long tone). All are
+ * original and need only ffmpeg to encode.
  * TAG FM 01 came from a Python renderer that was never in the repo; this one follows the notes in
  * public/assets/audio/music/tag-fm/README.md.
  *
  *   node --experimental-strip-types scripts/cinematic-audio-render.ts              # both
  *   node --experimental-strip-types scripts/cinematic-audio-render.ts --only music
  *   node --experimental-strip-types scripts/cinematic-audio-render.ts --only hit
+ *   node --experimental-strip-types scripts/cinematic-audio-render.ts --only end
  *
  * Dry 32-bit masters land in `previews/cinematic-audio/` (gitignored).
  */
@@ -19,6 +22,9 @@ const ROOT = resolve(import.meta.dirname, '..');
 const WORK = join(ROOT, 'previews/cinematic-audio');
 const MUSIC_OUT = join(ROOT, 'public/assets/audio/music/tag-fm/tag-fm-02.mp3');
 const HIT_OUT = join(ROOT, 'public/assets/audio/cinematic/two-weeks-bass-hit.mp3');
+const END_OUT = join(ROOT, 'public/assets/audio/cinematic/phone-call-end.mp3');
+/** The call-end tone sits well under the voices. */
+const END_LUFS = -22;
 const SR = 44100;
 const TAU = Math.PI * 2;
 
@@ -272,6 +278,26 @@ function renderHit(): Float64Array {
 // ------------------------------------------------------------------ files
 
 /** Mono 32-bit float WAV. */
+/**
+ * The phone hanging up: three short beeps stepping down (F5, D5, B4), each 110 ms with soft 6 ms edges and 90 ms apart, a
+ * little square in tone (odd harmonics) as a phone's small speaker plays them.
+ */
+function renderCallEnd(): Float64Array {
+  const beep = 0.11;
+  const gap = 0.09;
+  const edge = 0.006;
+  const out = new Float64Array(Math.round((3 * beep + 2 * gap + 0.25) * SR));
+  ['F5', 'D5', 'B4'].forEach((note, i) => {
+    const f = hz(note);
+    add(out, i * (beep + gap), beep, (t) => {
+      const env = Math.min(1, t / edge, (beep - t) / edge);
+      const tone = Math.sin(TAU * f * t) + Math.sin(TAU * 3 * f * t) / 6 + Math.sin(TAU * 5 * f * t) / 14;
+      return 0.5 * Math.max(0, env) * tone;
+    });
+  });
+  return out;
+}
+
 function writeWav(path: string, samples: Float64Array): void {
   const header = Buffer.alloc(44);
   const bytes = samples.length * 4;
@@ -315,14 +341,19 @@ function encode(wav: string, out: string, gainDb: number, bitrate: string): void
 
 const onlyAt = process.argv.indexOf('--only');
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined;
-if (only !== undefined && only !== 'music' && only !== 'hit') throw new Error(`--only takes "music" or "hit", not "${only}"`);
+if (only !== undefined && only !== 'music' && only !== 'hit' && only !== 'end') throw new Error(`--only takes "music", "hit" or "end", not "${only}"`);
 mkdirSync(WORK, { recursive: true });
-if (only !== 'hit') {
+if (only === undefined || only === 'music') {
   const wav = join(WORK, 'tag-fm-02.wav');
   writeWav(wav, normalizePeak(renderMusic(), -3));
   encode(wav, MUSIC_OUT, MUSIC_LUFS - loudness(wav), '96k');
 }
-if (only !== 'music') {
+if (only === undefined || only === 'end') {
+  const wav = join(WORK, 'phone-call-end.wav');
+  writeWav(wav, normalizePeak(renderCallEnd(), -3));
+  encode(wav, END_OUT, END_LUFS - loudness(wav), '64k');
+}
+if (only === undefined || only === 'hit') {
   const wav = join(WORK, 'bass-hit.wav');
   writeWav(wav, normalizePeak(renderHit(), -2));
   encode(wav, HIT_OUT, 0, '128k');
