@@ -35,11 +35,11 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 - [x] 3.1 Rewrite `src/data/dialogue/topside_call.json` with the 13 lines of design D5 (ids `topside_call_<speaker>_<nn>`,
       with direction notes), and point the scene data's line cues at them. Verify with the dialogue loading tests and
       `npm test -- src/cinematic/topsideCallTimeline.test.ts`.
-- [ ] 3.2 Record Hale's six lines in the `director` voice with `scripts/vo-generate.ts --ids ... --apply`, word-checked,
+- [x] 3.2 Record Hale's six lines in the `director` voice with `scripts/vo-generate.ts --ids ... --apply`, word-checked,
       and listen to each. Verify with `node --experimental-strip-types scripts/vo-check.ts <ids>`.
-- [ ] 3.3 Record Topside's six new plain takes into `scripts/vo-plain/`, rename the `two_weeks_topside_12` take to T7's
+- [x] 3.3 Record Topside's six new plain takes into `scripts/vo-plain/`, rename the `two_weeks_topside_12` take to T7's
       id, and bake all seven with `scripts/topside-voice-bake.ts`. Verify that the bake's word check passes every clip.
-- [ ] 3.4 Delete the 20 retired clips from `public/assets/vo/` and the retired takes from `scripts/vo-plain/`, keeping
+- [x] 3.4 Delete the 20 retired clips from `public/assets/vo/` and the retired takes from `scripts/vo-plain/`, keeping
       `scripts/vo-takes.json`. Update Topside's row and line count in `docs/voice-casting-standard.md` and note Hale's
       phone lines. Verify with a grep for `two_weeks_` that finds only the history in `scripts/vo-takes.json` and the
       archive, and with `npm test -- src/cinematic/topsideCall.test.ts`.

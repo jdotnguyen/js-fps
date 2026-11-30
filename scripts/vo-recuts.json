@@ -46,11 +46,6 @@
       { "clip": "r15a_giles_04", "from": 0, "to": 99, "gap": 0.3 }
     ],
 
-    "sec_giles_06": [{ "clip": "sec_giles_06", "from": 3.6, "to": 99 }],
-
-    "two_weeks_hale_07": [
-      { "wav": "older/retake_director_01.2026-11-29T21-16-16-559Z.wav", "from": 34.9, "to": 35.4 },
-      { "wav": "older/retake_director_01.2026-11-29T21-16-16-559Z.wav", "from": 36.34, "to": 37.48, "gap": 0.4 }
-    ]
+    "sec_giles_06": [{ "clip": "sec_giles_06", "from": 3.6, "to": 99 }]
   }
 }

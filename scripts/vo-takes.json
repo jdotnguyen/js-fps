@@ -3602,5 +3602,231 @@
     ],
     "at": "2026-11-29T22:16:34.561Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_04",
+      "topside_call_hale_05"
+    ],
+    "at": "2026-11-30T05:03:06.067Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_01"
+    ],
+    "at": "2026-11-30T05:03:22.429Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_03",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_03"
+    ],
+    "at": "2026-11-30T05:04:01.675Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_04",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_06"
+    ],
+    "at": "2026-11-30T05:04:21.286Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_02",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_02"
+    ],
+    "at": "2026-11-30T05:03:39.566Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_01"
+    ],
+    "at": "2026-11-30T05:05:03.320Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "topside_call_hale_02"
+    ],
+    "at": "2026-11-30T05:05:27.562Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_01",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_01"
+    ],
+    "at": "2026-11-30T05:05:35.097Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_02",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_02"
+    ],
+    "at": "2026-11-30T05:05:55.301Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_03",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_03"
+    ],
+    "at": "2026-11-30T05:06:17.159Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_04",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_04"
+    ],
+    "at": "2026-11-30T05:06:39.079Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_05",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_05"
+    ],
+    "at": "2026-11-30T05:07:00.115Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_06",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_06"
+    ],
+    "at": "2026-11-30T05:07:20.500Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_01",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_06"
+    ],
+    "at": "2026-11-30T05:07:37.226Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_topside_01",
+    "speakers": [
+      "topside"
+    ],
+    "voices": [
+      "Alnilam"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "topside_call_topside_06"
+    ],
+    "at": "2026-11-30T05:07:41.480Z",
+    "source": "generated"
   }
 ]

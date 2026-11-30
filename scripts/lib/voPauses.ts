@@ -43,6 +43,20 @@ export const TIGHT_LINES: Readonly<Record<string, number>> = {
   sec_priya_20: PAUSE_CAP,
   r15a_heins_03: PAUSE_CAP,
   r15a_jay_01: PAUSE_CAP,
+  // The post-credits phone call (openspec post-credits-topside-call D5): lines follow each other closely. Hale counting
+  // the dead and Topside's list of stations keep their written beats.
+  topside_call_hale_01: PAUSE_CAP,
+  topside_call_hale_02: PAUSE_CAP,
+  topside_call_hale_03: BEAT_CAP,
+  topside_call_hale_04: PAUSE_CAP,
+  topside_call_hale_05: PAUSE_CAP,
+  topside_call_hale_06: PAUSE_CAP,
+  topside_call_topside_01: PAUSE_CAP,
+  topside_call_topside_02: PAUSE_CAP,
+  topside_call_topside_03: PAUSE_CAP,
+  topside_call_topside_04: BEAT_CAP,
+  topside_call_topside_05: PAUSE_CAP,
+  topside_call_topside_06: PAUSE_CAP,
 };
 
 /** A half-open sample range [start, end) to keep. */

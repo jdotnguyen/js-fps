@@ -5,7 +5,7 @@
  * line after processing (scripts/lib/voCompare.ts); without the speech model nothing ships. Rerun after any retake.
  *
  *   node --experimental-strip-types scripts/topside-voice-bake.ts
- *   node --experimental-strip-types scripts/topside-voice-bake.ts --only two_weeks_topside_03,two_weeks_topside_05
+ *   node --experimental-strip-types scripts/topside-voice-bake.ts --only topside_call_topside_03,topside_call_topside_05
  *   node --experimental-strip-types scripts/topside-voice-bake.ts --pitch 0.65 --in <takes dir> --out <preview dir>
  *
  * With `--out` it is an audition: every clip is written there, passing or not, and nothing shipped changes.
