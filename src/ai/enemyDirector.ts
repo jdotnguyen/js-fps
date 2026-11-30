@@ -169,6 +169,11 @@ export class EnemyDirector implements EnemyHost {
     return ok;
   }
 
+  /** Is this a spawn group of the level, triggered or not? */
+  hasGroup(group: string): boolean {
+    return this.spawner.groupIds().includes(group);
+  }
+
   /** Has this group been cleared (every enemy it spawned dead)? */
   groupCleared(group: string): boolean {
     return this.spawner.isCleared(group);
@@ -176,7 +181,7 @@ export class EnemyDirector implements EnemyHost {
 
   /** Sequence action `despawnGroup`: drop queued spawns and remove the group's enemies at once. */
   despawnGroup(group: string): boolean {
-    if (!this.spawner.groupIds().includes(group)) return false;
+    if (!this.hasGroup(group)) return false;
     this.spawner.cancel(group);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]!;

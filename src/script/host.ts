@@ -203,6 +203,8 @@ export interface SequenceHost {
   /** Enemy spawn groups (ADR-0007): trigger one (false if unknown or already triggered), remove one, ask if cleared. */
   /** `from`: `npc:<id>` whose place the group's enemies take (the NPC is removed). */
   spawnGroup?(group: string, from?: string): boolean;
+  /** Is this a spawn group of the level, triggered or not? Tells an unknown group from a repeat (`unlessSpawned`). */
+  hasSpawnGroup?(group: string): boolean;
   despawnGroup?(group: string): boolean;
   groupCleared?(group: string): boolean;
   /** `squadRegroup` (squad-tasks spec): bring far, unseen squadmates near Jay; returns the ids moved. */

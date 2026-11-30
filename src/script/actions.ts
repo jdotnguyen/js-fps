@@ -611,10 +611,12 @@ export const ACTIONS: Record<string, ActionDef> = {
    * Trigger a level spawn group (points with `group` and `active: false`). With `wait` the step ends
    * when every enemy of the group is dead (`group:cleared`). Skipped: the group spawns, no wait. `from: "npc:<id>"`:
    * that NPC becomes the group's enemy, starting where it stands (infection-kills: the creature breaks out).
+   * Triggering a group twice warns, unless `unlessSpawned`: then the repeat is expected (a fallback for a group
+   * spawned earlier in the run) and spawns nothing. An unknown group always warns.
    */
-  spawnGroup: act({ group: str, wait, from: optional(str) }, (s, ctx) => {
+  spawnGroup: act({ group: str, wait, from: optional(str), unlessSpawned: optional(bool) }, (s, ctx) => {
     if (!ctx.host.spawnGroup) return ctx.missing('spawnGroup');
-    if (!ctx.host.spawnGroup(s.group, s.from)) ctx.host.warn(`${ctx.seqId}: spawnGroup: "${s.group}" is unknown or already triggered`);
+    if (!ctx.host.spawnGroup(s.group, s.from) && !(s.unlessSpawned && ctx.host.hasSpawnGroup?.(s.group))) ctx.host.warn(`${ctx.seqId}: spawnGroup: "${s.group}" is unknown or already triggered`);
     if (!s.wait) return;
     let cleared = ctx.host.groupCleared?.(s.group) ?? false;
     const off = ctx.listen('group:cleared', (p) => {

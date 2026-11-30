@@ -58,7 +58,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
 // ------------------------------------------------------------------------------- data checks
 
 test('the action sequences name only things that exist: lines, sounds, anchors, NPCs, doors, rooms, objectives, groups', () => {
-  assert.equal(actionDefs.length, 19);
+  assert.equal(actionDefs.length, 20);
   // `researcher_b_creature`: what grows out of Voss in the drop's kill (infection-kills spec), escapes through Lab B's ceiling vent at the end of the drop (trim-lab-wing-encounters).
   const npcSet = new Set([...npcIds, 'giles', 'okafor', 'r08_thing', 'researcher_b_creature', 'r09_flood_shambler', 'r16_finale_monster']);
   for (const def of actionDefs) {
@@ -199,6 +199,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
       log.push(`group ${g}`);
       return true;
     },
+    hasSpawnGroup: (g) => groups.has(g),
     despawnGroup: (g) => (log.push(`despawnGroup ${g}`), groups.has(g)),
     groupCleared: (g) => groups.get(g)?.cleared ?? false,
     // Squad placement steps (unify-checkpoint-restore): everyone counts as in the room.
@@ -296,6 +297,21 @@ test('waitFor match and min: waits for the payload, not just the event name', as
   m.update(0.1);
   assert.equal(g.host.flags['went'], true);
   assert.throws(() => validateSequences({ 'x.json': { id: 'bad', steps: [{ do: 'waitFor', event: 'a', min: { progress: 'half' } }] } }));
+});
+
+test('spawnGroup: unlessSpawned makes a repeat quiet; an unknown group still warns', () => {
+  const run = (step: Record<string, unknown>): Game => {
+    const g = makeGame();
+    const d = validateSequences({ 'x.json': { id: 'spawn', steps: [{ do: 'spawnGroup', group: 'r09_tunnel' }, step, { do: 'setFlag', flag: 'went' }] } });
+    new SequenceManager(g.host, d).start('spawn');
+    assert.equal(g.host.flags['went'], true);
+    assert.equal(count(g, 'group r09_tunnel'), 1, 'spawned once');
+    return g;
+  };
+  const warned = (g: Game): number => g.log.filter((e) => e.startsWith('warn')).length;
+  noWarnings(run({ do: 'spawnGroup', group: 'r09_tunnel', unlessSpawned: true }));
+  assert.equal(warned(run({ do: 'spawnGroup', group: 'r09_tunnel' })), 1, 'a plain repeat warns');
+  assert.equal(warned(run({ do: 'spawnGroup', group: 'no_such_group', unlessSpawned: true })), 1, 'an unknown group warns');
 });
 
 // body-model-streaming (openspec stream-cast-body-models D7): scenes wait for a held door and a streamed body, at most 10 s.
@@ -1030,9 +1046,10 @@ test('the med-lab door: Okafor badges in (5 s biometric task) after the Priya sc
   assert.equal(g.tasks[0]!.step['task'], 'biometric');
   inOrder(g, [...lines('tunnel_okafor_01')]);
   assert.equal(at(g, 'door D_R07_R09 open'), -1);
+  assert.equal(g.groups.get('r09_tunnel')!.triggered, true, 'the tunnel group is out behind the shut door');
   g.finishTask();
   await until(g, () => !g.m.isRunning('medlab_door'));
-  assert.ok(at(g, 'door D_R07_R09 open') >= 0);
+  inOrder(g, ['group r09_tunnel', 'event render:warm', 'door D_R07_R09 open']);
   assert.equal(g.host.flags['medlab_open'], true);
   g.host.events.emit('door:denied', { id: 'D_R07_R09', reason: 'x' });
   assert.equal(g.m.isRunning('medlab_door'), false, 'only once');
@@ -1040,11 +1057,72 @@ test('the med-lab door: Okafor badges in (5 s biometric task) after the Priya sc
   fire(g, 'trigger:r09_enter');
   assert.equal(g.m.isRunning('tunnel_enter'), true);
   await until(g, () => !g.m.isRunning('tunnel_enter'));
-  assert.equal(g.groups.get('r09_tunnel')!.triggered, true);
+  assert.equal(count(g, 'group r09_tunnel'), 1, 'nothing new on walking in');
   inOrder(g, lines('okafor_quiet_01', 'tunnel_giles_01'));
   assert.equal(g.host.flags['giles.infectionStage'], undefined);
   assert.equal(g.host.flags['obj:obj_valve'], 'active');
   noWarnings(g);
+});
+
+test('the tunnel: with the group not spawned in this run (restart, load, r09 jump), walking in spawns it', async () => {
+  const g = makeGame();
+  setFlags(g, { ...COVER_DONE, sec_done: true, medlab_open: true });
+  assert.equal(g.groups.get('r09_tunnel')!.triggered, false);
+  fire(g, 'trigger:r09_enter');
+  assert.equal(count(g, 'group r09_tunnel'), 1);
+  await until(g, () => !g.m.isRunning('tunnel_enter'));
+  noWarnings(g);
+});
+
+/** What the enemy director does on a restart or a load, before the sequences hear of it: only cleared groups stay triggered. */
+function resetGroups(g: Game): void {
+  for (const [id, st] of g.groups) {
+    st.cleared = g.host.flags[`group:${id}`] === 'cleared';
+    st.triggered = st.cleared;
+  }
+}
+
+test('the tunnel: a death after tunnel_enter finished restarts with the group out, its level trigger already spent', async () => {
+  const g = makeGame();
+  setFlags(g, { ...COVER_DONE, sec_done: true, medlab_open: true });
+  fire(g, 'trigger:r09_enter');
+  await until(g, () => !g.m.isRunning('tunnel_enter'));
+  g.host.events.emit('player:died', {});
+  delete g.host.flags['tunnel_started'];
+  resetGroups(g);
+  g.host.events.emit('game:restarted', { checkpoint: 'cp_flooded' });
+  assert.equal(g.groups.get('r09_tunnel')!.triggered, true);
+  assert.equal(count(g, 'group r09_tunnel'), 2);
+  noWarnings(g);
+});
+
+test('the tunnel: a death while tunnel_enter runs spawns the group once more, quietly', async () => {
+  const g = makeGame();
+  setFlags(g, { ...COVER_DONE, sec_done: true, medlab_open: true });
+  fire(g, 'trigger:r09_enter');
+  await advance(g, 1);
+  g.host.events.emit('player:died', {});
+  resetGroups(g);
+  g.host.events.emit('game:restarted', { checkpoint: 'cp_flooded' });
+  assert.equal(g.m.isRunning('tunnel_enter'), true);
+  assert.equal(count(g, 'group r09_tunnel'), 2);
+  noWarnings(g);
+});
+
+test('tunnel_restore: a load spawns the group only between the door and the valve, never a cleared one, and not on a pause', () => {
+  const load = (flags: Record<string, string | boolean>, from = 'title'): number => {
+    const g = makeGame();
+    setFlags(g, flags);
+    resetGroups(g);
+    g.host.events.emit('game:mode', { mode: 'playing', from });
+    noWarnings(g);
+    return count(g, 'group r09_tunnel');
+  };
+  assert.equal(load({ medlab_open: true }), 1);
+  assert.equal(load({ sec_done: true }), 0, 'the door is shut: medlab_door spawns it');
+  assert.equal(load({ medlab_open: true, valve_done: true }), 0, 'flooded');
+  assert.equal(load({ medlab_open: true, 'group:r09_tunnel': 'cleared' }), 0, 'all dead');
+  assert.equal(load({ medlab_open: true }, 'paused'), 0, 'a pause restores nothing');
 });
 
 test('the valve: the flood plays out, the objective moves on, cp_valve is taken', async () => {

@@ -35,6 +35,10 @@
     "anim": "glance"
    },
    {
+    "do": "spawnGroup",
+    "group": "r09_tunnel"
+   },
+   {
     "do": "emit",
     "event": "render:warm",
     "payload": {
@@ -103,7 +107,8 @@
    },
    {
     "do": "spawnGroup",
-    "group": "r09_tunnel"
+    "group": "r09_tunnel",
+    "unlessSpawned": true
    },
    {
     "do": "wait",
@@ -125,6 +130,25 @@
     "do": "setFlag",
     "flag": "tunnel_started",
     "value": true
+   }
+  ]
+ },
+ {
+  "id": "tunnel_restore",
+  "trigger": {
+   "event": "game:mode",
+   "match": {
+    "mode": "playing",
+    "from": "title"
+   },
+   "requires": "medlab_open",
+   "unless": "valve_done"
+  },
+  "steps": [
+   {
+    "do": "spawnGroup",
+    "group": "r09_tunnel",
+    "unlessSpawned": true
    }
   ]
  },
