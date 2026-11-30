@@ -1,20 +1,20 @@
 # gallery-drop Specification
 
 ## Purpose
-Defines how the Observation Gallery drop opens and plays: Voss's laboured breathing reaches Jay through the Lab B intercom as he comes back from the rounds, the drop starts as he walks into the gallery to a Voss who is already distressed, he stays free while she changes, and a brief hold covers the ambush.
+Defines how the Observation Gallery drop opens and plays: Voss waits, silent, as Jay comes back from the rounds, the drop starts as he walks into the gallery to a Voss who is already distressed, he stays free while she changes, and a brief hold covers the ambush.
 
 ## Requirements
 
-### Requirement: Voss is heard before Jay walks in
-From the moment the rounds are done until the drop starts, the Lab B intercom SHALL be live and Voss's laboured breathing SHALL repeat from her in Lab B, so that the intercom carries it into the gallery. It SHALL play below her spoken lines. As the intercom speaker hangs in the gallery, Jay SHALL hear it faint and muffled through the closed gallery door from the Commons, opening up as the door slides open and clear once he walks in. Loading a save from after the rounds and before the drop SHALL start the breathing again. It SHALL stop when the drop starts, and the kill's own breathing SHALL take over.
+### Requirement: Voss is silent until Jay walks in
+From the moment the rounds are done until the drop starts, no breathing or other sound of Voss SHALL play, and the Lab B intercom SHALL stay off. Loading a save from after the rounds and before the drop SHALL keep her silent. When the drop starts, its own intercom and the kill's breathing SHALL take over.
 
 #### Scenario: Coming back through the Commons
-- **WHEN** Jay walks through the Commons toward the gallery after the last round
-- **THEN** Voss's hard breathing can be heard faintly from the gallery, a dull crackle of intercom through its closed door that clears as the door opens
+- **WHEN** Jay walks through the Commons toward the gallery after the last round, with the return objective active
+- **THEN** no breathing of Voss is heard, near the gallery or anywhere else
 
 #### Scenario: A load before the drop
 - **WHEN** Jay loads a save taken after the rounds and before the drop
-- **THEN** the intercom is live and Voss's breathing repeats until he walks into the gallery
+- **THEN** Voss is silent and the Lab B intercom is off until he walks into the gallery
 
 ### Requirement: The drop starts as Jay walks into the gallery
 After the rounds are done and before the drop has played, the drop SHALL start the moment Jay walks into the Observation Gallery. Standing in the open doorway SHALL NOT start it. The return objective SHALL lead him to the gallery. The drop SHALL NOT walk Jay, turn his view or show letterbox bars as it starts.
@@ -25,7 +25,7 @@ After the rounds are done and before the drop has played, the drop SHALL start t
 
 #### Scenario: Jay stands in the doorway
 - **WHEN** Jay stands in the open doorway after the rounds
-- **THEN** nothing starts and the breathing keeps coming through the intercom
+- **THEN** nothing starts and Voss stays silent
 
 #### Scenario: Before the rounds are done
 - **WHEN** Jay walks into the gallery with the rounds unfinished

@@ -51,7 +51,10 @@ export class LightingOverlay {
     const st = this.level.lightingState();
     const fill = st.slots.filter((s) => s.by === 'fill').length;
     const none = st.slots.filter((s) => s.by === 'none').length;
-    return `room ${st.room ?? '-'} | shadow ${bound}/${pool.size} (fading ${fading}, redrawn ${pool.redraws}) | fill ${fill}/${this.level.pool.size} | claimed ${st.claimed}, unlit ${none}`;
+    // High: native spots plus atlas tiles (atlas tiles drawn this frame after the slash).
+    const atlas = pool.shadowAtlas;
+    const atlasText = atlas ? `, atlas ${states.filter((s) => s.slot && s.tile >= 0).length}/${pool.atlasSize} tiles drawn ${atlas.redraws}` : '';
+    return `room ${st.room ?? '-'} | shadow ${bound}/${pool.size + pool.atlasSize} (fading ${fading}, redrawn ${pool.redraws}${atlasText}) | fill ${fill}/${this.level.pool.size} | claimed ${st.claimed}, unlit ${none}`;
   }
 
   /** Rebuild the overlay for this frame. Call after the world update. */

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import type { KillEvent, KillTable } from '../data/types/kills.ts';
 import { JOINT_NAMES, type JointName } from '../actors/skeleton.ts';
-import { clearance, labBKill, worldCapsules, type Solid, type WorldCapsule } from './labBKillTestKit.ts';
+import { cartSolidAt, clearance, labBKill, worldCapsules, type Solid, type WorldCapsule } from './labBKillTestKit.ts';
 
 /**
  * Voss's staged run and her collapse (voss-death-scene §4; infection-kills "Voss's staged run to the glass" and "Voss
@@ -24,7 +24,11 @@ interface Frame {
   beat: string;
   beatT: number;
   hips: THREE.Vector3;
+  /** Her root on the floor (where the route puts her). */
+  root: THREE.Vector3;
   heading: number;
+  /** The cart's origin (the floor under its middle) and turn. */
+  cart: { pos: THREE.Vector3; rotation: THREE.Quaternion };
   at: Map<JointName, THREE.Vector3>;
   caps: WorldCapsule[];
   /** The creature's head, once it is out. */
@@ -52,7 +56,8 @@ async function played() {
     const r = g.npcs.kills.running('researcher_b');
     if (!r || !['panic', 'glass', 'arch', 'burst', 'still'].includes(r.beatId ?? '')) return;
     const c = g.creature();
-    frames.push({ t: g.time() - asked, beat: r.beatId!, beatT: r.beatTime, hips: b.jointWorld('pelvis', new THREE.Vector3()), heading: b.heading, at: new Map(joints.map((j) => [j, b.jointWorld(j, new THREE.Vector3())])), caps: worldCapsules(b), creatureHead: c ? c.body.jointWorld('head', new THREE.Vector3()) : null });
+    const cart = g.level.propPose('labb_cart')!;
+    frames.push({ t: g.time() - asked, beat: r.beatId!, beatT: r.beatTime, hips: b.jointWorld('pelvis', new THREE.Vector3()), root: g.voss.position.clone(), heading: b.heading, cart: { pos: cart.pos.clone(), rotation: cart.rotation.clone() }, at: new Map(joints.map((j) => [j, b.jointWorld(j, new THREE.Vector3())])), caps: worldCapsules(b), creatureHead: c ? c.body.jointWorld('head', new THREE.Vector3()) : null });
   });
   const rest = b.jointWorld('pelvis', new THREE.Vector3());
   // The creature pounding on the glass, and every part of her against its feet.
@@ -73,6 +78,8 @@ const run = await played();
 const panic = run.frames.filter((f) => f.beat === 'panic');
 const still = run.frames.filter((f) => f.beat === 'still');
 const solid = (id: string): Solid => run.solids.find((s) => s.id === id)!;
+/** The room's solids as they stood at a frame: the cart where she had pushed it by then. */
+const solidsAt = (f: Frame): Solid[] => run.solids.map((s) => (s.id === 'cart' ? cartSolidAt(f.cart.pos, f.cart.rotation) : s));
 const cap = (f: Frame, joint: JointName): WorldCapsule => f.caps.find((c) => c.joint === joint)!;
 const anchor = (id: string): THREE.Vector3 => run.g.anchor(id);
 const across = (a: THREE.Vector3, b: THREE.Vector3): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -86,19 +93,23 @@ const lean = (f: Frame): number => {
 };
 /** A touch of the panic beat and the solid its mark is on. */
 const touches = (beatOf('panic').events ?? []).filter((e) => e.do === 'touch');
-const ON: Record<string, string> = { labb_bench_top: 'bench', labb_bench_hip: 'bench', labb_push_off: 'bench', labb_cart_hip: 'cart' };
+const ON: Record<string, string> = { labb_bench_top: 'bench', labb_bench_hip: 'bench', labb_push_off: 'bench' };
+/** The surface a touch is on: its mark's, or the prop it follows (her hands on the cart's rail). */
+const surfaceOf = (e: KillEvent): string | undefined => (e.follow && 'prop' in e.follow ? (e.follow.prop === 'labb_cart' ? 'cart' : undefined) : ON[e.mark!]);
+/** The cart push (voss-cart-push): from her hands reaching for the rail until they are back at her stomach. */
+const PUSH = { from: 4.0, to: 5.0 };
 const PART_CAPSULE: Record<string, JointName> = { hand_L: 'hand_L', hand_R: 'hand_R', hip_L: 'thigh_L', hip_R: 'thigh_R', knee_L: 'shin_L', knee_R: 'shin_R', chest: 'chest' };
 const toSurface = (f: Frame, part: string, on: string): number => {
   const c = cap(f, PART_CAPSULE[part]!);
-  return clearance(c, solid(on));
+  return clearance(c, on === 'cart' ? cartSolidAt(f.cart.pos, f.cart.rotation) : solid(on));
 };
 
-test('infection-kills "The actions in order": she hits the bench, sweeps it, doubles over, pushes off, crouch-walks holding her stomach, lurches hip-first into the cart, knocks it over and reaches the glass', () => {
+test('infection-kills "The actions in order": she hits the bench, sweeps it, doubles over, pushes off, crouch-walks holding her stomach, falls onto the cart with both hands, pushes it over and reaches the glass', () => {
   const hit = first(0, (f) => toSurface(f, 'hip_L', 'bench') <= 0.05);
   const sweep = run.done.find((e) => e.do === 'sweep');
   const doubled = first(sweep?.t ?? 0, (f) => lean(f) >= 35);
   const pushOff = first(doubled?.beatT ?? 0, (f) => f.at.get('hand_L')!.distanceTo(anchor('labb_push_off')) <= 0.05);
-  const cart = first(pushOff?.beatT ?? 0, (f) => toSurface(f, 'hip_L', 'cart') <= 0.05);
+  const cart = first(pushOff?.beatT ?? 0, (f) => toSurface(f, 'hand_L', 'cart') <= 0.05 && toSurface(f, 'hand_R', 'cart') <= 0.05);
   const tip = run.done.find((e) => e.do === 'tip' && e.t >= (cart?.t ?? Infinity));
   const stand = new THREE.Vector3(8, 0, run.g.glassZ + 0.65);
   const glass = first(tip ? tip.t : Infinity, (f) => across(f.hips, stand) <= 0.1);
@@ -122,17 +133,66 @@ test('infection-kills "Crouched to the glass": from the bench to the glass she w
   assert.ok(hips <= standing - 0.12, `her hips are low (${hips.toFixed(2)} m, ${standing.toFixed(2)} m as she starts)`);
   const bent = med(walk.map(lean));
   assert.ok(bent >= 28, `she is hunched over (${bent.toFixed(0)} deg)`);
+  // Her hands leave her stomach only to push the cart.
+  const holding = walk.filter((f) => f.beatT < PUSH.from || f.beatT > PUSH.to);
   for (const side of ['L', 'R'] as const) {
-    const off = med(walk.map((f) => f.at.get(`hand_${side}` as JointName)!.distanceTo(f.at.get('spine')!)));
+    const off = med(holding.map((f) => f.at.get(`hand_${side}` as JointName)!.distanceTo(f.at.get('spine')!)));
     assert.ok(off <= 0.3, `her ${side} hand stays at her stomach (${(off * 100).toFixed(0)} cm from her spine)`);
   }
 });
 
-test('infection-kills "Contacts touch": her hip and hands on the bench and her hip against the cart are within 5 cm of the surface, never through it', () => {
-  assert.ok(touches.length >= 4, `${touches.length} contacts`);
-  for (const e of touches) {
-    const on = ON[e.mark!];
-    assert.ok(on, `${e.mark} is on a known surface`);
+test('infection-kills "Straight to the glass": from the bench she walks one straight line to her spot at the pane, facing the way she goes', () => {
+  const from = anchor('labb_bench_edge').setY(0);
+  const stand = new THREE.Vector3(8, 0, run.g.glassZ + 0.65);
+  const dir = stand.clone().sub(from).normalize();
+  const walk = panic.filter((f) => f.beatT >= 2.6 && f.beatT <= 6.0);
+  let off = 0;
+  let turned = 0;
+  for (let i = 1; i < walk.length; i++) {
+    const f = walk[i]!;
+    off = Math.max(off, Math.abs(f.root.clone().setY(0).sub(from).cross(dir).y));
+    const step = f.root.clone().sub(walk[i - 1]!.root).setY(0);
+    if (step.length() < 0.005) continue;
+    const travel = Math.atan2(-step.x, -step.z);
+    turned = Math.max(turned, Math.abs(Math.atan2(Math.sin(f.heading - travel), Math.cos(f.heading - travel))));
+  }
+  assert.ok(off <= 0.05, `she keeps to the line (${(off * 100).toFixed(1)} cm off it at most)`);
+  assert.ok((turned * 180) / Math.PI <= 10, `she faces the way she walks, no sidestep (${((turned * 180) / Math.PI).toFixed(1)} deg off at most)`);
+});
+
+test('infection-kills "She pushes the cart over": both hands on its rail, she drives it ahead of her toward the glass, and it goes over off her line', () => {
+  const start = panic[0]!.cart.pos.clone().setY(0);
+  const from = anchor('labb_bench_edge').setY(0);
+  const stand = new THREE.Vector3(8, 0, run.g.glassZ + 0.65);
+  const dir = stand.clone().sub(from).normalize();
+  // While her hands are on it, it rolls ahead of her, upright, the way she walks.
+  // (At 4.7 s she lifts her hands back off the rail, then lets go.)
+  const holding = panic.filter((f) => f.beatT >= 4.3 && f.beatT <= 4.68);
+  assert.ok(holding.length > 20, `${holding.length} frames of the push`);
+  for (const f of holding) {
+    for (const part of ['hand_L', 'hand_R']) assert.ok(toSurface(f, part, 'cart') <= 0.05, `${part} on the cart at ${f.beatT.toFixed(2)} s (${(toSurface(f, part, 'cart') * 100).toFixed(1)} cm)`);
+    assert.ok(new THREE.Vector3(0, 1, 0).applyQuaternion(f.cart.rotation).y > 0.95, `still upright at ${f.beatT.toFixed(2)} s`);
+  }
+  // How far it has gone, still upright, when she lets go of it (4.8 s).
+  const letGo = panic.find((f) => f.beatT >= 4.8)!;
+  assert.ok(new THREE.Vector3(0, 1, 0).applyQuaternion(letGo.cart.rotation).y > 0.95, 'upright when she lets go');
+  const pushed = letGo.cart.pos.clone().setY(0).sub(start).dot(dir);
+  assert.ok(pushed >= 0.35, `she drives it ${pushed.toFixed(2)} m toward the glass`);
+  // It ends on its side to her left, clear of the rest of her walk.
+  const end = panic[panic.length - 1]!.cart;
+  assert.ok(new THREE.Vector3(0, 1, 0).applyQuaternion(end.rotation).y < 0.2, 'it has gone over');
+  // (Seen from above, (v x dir).y is negative for a point to the left of the way she walks.)
+  const side = -end.pos.clone().setY(0).sub(from).cross(dir).y;
+  assert.ok(side > 0.3, `it lies to the left of her line (${side.toFixed(2)} m)`);
+});
+
+test('infection-kills "Contacts touch": her hip and hands on the bench and her hands on the cart are within 5 cm of the surface, never through it', () => {
+  // Letting go of the cart (her hands drawn back off its rail, then released) is not a contact.
+  const contacts = touches.filter((e) => !e.release && !(e.follow && 'prop' in e.follow && e.t >= 4.7));
+  assert.ok(contacts.length >= 5, `${contacts.length} contacts`);
+  for (const e of contacts) {
+    const on = surfaceOf(e);
+    assert.ok(on, `${e.mark ?? JSON.stringify(e.follow)} is on a known surface`);
     // When the part has fully reached its mark.
     const at = first(e.t + (e.blend ?? 0.15) + 1 / 60, () => true)!;
     const d = toSurface(at, e.part!, on!);
@@ -144,7 +204,7 @@ test('infection-kills "Contacts touch": her hip and hands on the bench and her h
 test('infection-kills "Nothing walked through": at every frame of the run, no part of her passes through the bench, the gurney, the cart or the glass', () => {
   const worst: Record<string, { d: number; at: string }> = {};
   for (const f of panic) {
-    for (const s of run.solids) {
+    for (const s of solidsAt(f)) {
       if (s.id === 'chair' || s.id === 'sill' || s.id === 'mullion') continue;
       for (const c of f.caps) {
         const d = -clearance(c, s) - c.r;
@@ -170,7 +230,7 @@ test('infection-kills "Falls back from the glass": from the burst on her hips on
     assert.ok(off(f) >= far - 0.02, `her hips come back toward the pane in ${f.beat} at ${f.beatT.toFixed(2)} s (${off(f).toFixed(2)} m, ${far.toFixed(2)} m before)`);
     far = Math.max(far, off(f));
     for (const [j, p] of f.at) assert.ok(p.z >= run.g.glassZ, `${j} crosses the pane in ${f.beat} at ${f.beatT.toFixed(2)} s`);
-    for (const s of run.solids) {
+    for (const s of solidsAt(f)) {
       if (s.id === 'chair' || s.id === 'sill' || s.id === 'mullion') continue;
       for (const c of f.caps) assert.ok(-clearance(c, s) - c.r <= THROUGH, `${s.id}:${c.joint} inside in ${f.beat} at ${f.beatT.toFixed(2)} s`);
     }

@@ -32,7 +32,7 @@ import { colliderAo } from './kit/colliderAo.ts';
 import { snapModelToSocket, type SnapOptions } from './kit/modelSnap.ts';
 import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type SwingJolt, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
 import { LightPool, type PooledSlot } from './lightPool.ts';
-import { ShadowPool } from './shadowPool.ts';
+import { ShadowPool, type ShadowAtlasBudget } from './shadowPool.ts';
 import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import type { LightBudget } from './world.ts';
 import { flashingState } from '../render/flashing.ts';
@@ -240,6 +240,11 @@ export interface RoomStats {
 
 const deg = THREE.MathUtils.degToRad;
 
+/** The shadow atlas a light budget asks for (High), holding `tiles` from the start, or null for none. */
+function atlasBudget(b: LightBudget, tiles: number): ShadowAtlasBudget | null {
+  return b.shadowAtlasTile ? { tileSize: b.shadowAtlasTile, tiles } : null;
+}
+
 /** How far (m) a level NPC's `at` may be from the spot it claims (ADR-0029). */
 export const SPOT_REACH = 1.5;
 
@@ -404,6 +409,8 @@ export class Level implements World, CaptureHost {
   readonly pool: LightPool;
   /** Shadow-casting room spots for slots with `shadow: true` (render-lighting spec). */
   readonly shadowPool: ShadowPool;
+  /** The quality tier's light budget, kept so the pools can be sized from the built rooms (applyLightBudget). */
+  private lightBudget: LightBudget;
   private readonly deps: LevelDeps;
   private readonly rooms: RoomRuntime[] = [];
   private readonly paSpeakers: PaSpeaker[] = [];
@@ -526,8 +533,10 @@ export class Level implements World, CaptureHost {
     const rng = new Rng(`${data.id}:${data.seed}`);
     this.debug = { sockets: [], slots: [], nav: [], rooms: [], triggers: [], bounds: new THREE.Box3(), keepouts: [], wallProps: [] };
     const budget = deps.lightBudget ?? { fillLights: 8, shadowLights: 0, shadowMapSize: 1024 };
+    this.lightBudget = budget;
     this.pool = new LightPool(this.group, budget.fillLights);
-    this.shadowPool = new ShadowPool(this.group, budget.shadowLights, budget.shadowMapSize, budget.cookieSpots ?? 0);
+    // Sized again from the level's peak demand once the rooms exist (finalizeBuild -> applyLightBudget).
+    this.shadowPool = new ShadowPool(this.group, budget.shadowLights, budget.shadowMapSize, budget.cookieSpots ?? 0, atlasBudget(budget, 1));
     this.hemi = new THREE.HemisphereLight(AMBIENT.normal.sky, AMBIENT.normal.ground, AMBIENT.normal.intensity);
     this.group.add(this.hemi);
     this.keyFill = new THREE.DirectionalLight(AMBIENT.normal.keyColor, AMBIENT.normal.keyIntensity);
@@ -708,6 +717,7 @@ export class Level implements World, CaptureHost {
     for (const r of this.rooms) this.debug.rooms.push({ id: r.data.id, name: r.data.name, cells: r.cells });
     for (const r of this.rooms) for (const c of r.cells) this.debug.bounds.union(c);
     this.portalCuller = this.buildPortalCuller();
+    this.applyLightBudget();
   }
 
   /** Extract the world-space portal graph from doors, glass partitions, open `visibleFrom` edges and ocean windows. */
@@ -2933,8 +2943,52 @@ export class Level implements World, CaptureHost {
 
   /** Resize the light pools for a quality tier (render-lighting spec). Materials recompile once, on the next frame. */
   setLightBudget(budget: LightBudget): void {
-    this.pool.resize(budget.fillLights);
-    this.shadowPool.resize(budget.shadowLights, budget.shadowMapSize, budget.cookieSpots ?? 0);
+    this.lightBudget = budget;
+    this.applyLightBudget();
+  }
+
+  /**
+   * The most pooled lights, and of those the most opted in to shadows, that any one room and the rooms linked to it
+   * (doors, glass, `visibleFrom`, open or shut) can show at once. High sizes its fill pool and its shadow atlas by
+   * these, so no visible light goes unlit or unshadowed for want of a pool slot (render-lighting spec).
+   */
+  lightDemandPeak(): { fill: number; shadow: number } {
+    if (!this.portalCuller) return { fill: 0, shadow: 0 };
+    let fill = 0;
+    let shadow = 0;
+    const linked: string[] = [];
+    for (const r of this.rooms) {
+      this.portalCuller.linkedRooms(r.data.id, linked);
+      let f = 0;
+      let s = 0;
+      for (const room of [r, ...linked.map((id) => this.roomById.get(id))]) {
+        for (const slot of room?.slots ?? []) {
+          if (slot.pooled === false) continue;
+          f++;
+          if (slot.shadow === true) s++;
+        }
+      }
+      fill = Math.max(fill, f);
+      shadow = Math.max(shadow, s);
+    }
+    return { fill, shadow };
+  }
+
+  /** Size both pools from the current budget; on High (`fillToPeak`, atlas), from the level's peak demand too. */
+  private applyLightBudget(): void {
+    const b = this.lightBudget;
+    const peak = this.lightDemandPeak();
+    const fill = b.fillToPeak ? Math.min(Math.max(b.fillLights, peak.fill), b.fillLightsMax ?? Infinity) : b.fillLights;
+    this.pool.resize(fill);
+    this.shadowPool.resize(b.shadowLights, b.shadowMapSize, b.cookieSpots ?? 0, atlasBudget(b, Math.max(1, peak.shadow - b.shadowLights)));
+  }
+
+  /**
+   * Draw this frame's shadow-atlas tiles (High): after `update`, before the main render. The native spots' maps are
+   * drawn by three inside the main render; the atlas tiles must exist before it.
+   */
+  renderShadows(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    this.shadowPool.renderAtlas(renderer, this.deps.scene, camera);
   }
 
   /**
@@ -2967,7 +3021,7 @@ export class Level implements World, CaptureHost {
     for (const piece of this.setPieces) piece.dispose();
     this.setPieces.length = 0;
     this.pool.resize(0);
-    this.shadowPool.resize(0);
+    this.shadowPool.resize(0, undefined, undefined, null);
     this.hemi.dispose();
     this.keyFill.dispose();
     this.probe.dispose();

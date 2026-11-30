@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Settings } from '../core/settings.ts';
 import { RENDER_TIERS } from './tiers.ts';
+import { installShadowAtlas } from './shadowAtlas.ts';
 
 /**
  * Baseline renderer. The post chain, light pools and atmosphere are added by their own modules;
@@ -16,6 +17,8 @@ export function createRenderer(canvas: HTMLCanvasElement, settings: Readonly<Set
   renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = SHADOW_MAP_TYPE;
+  // Before any material compiles: every lit shader gets the shadow atlas loop (render-lighting, High).
+  installShadowAtlas(renderer);
   applyQuality(renderer, settings.quality);
   renderer.setSize(window.innerWidth, window.innerHeight);
   return renderer;

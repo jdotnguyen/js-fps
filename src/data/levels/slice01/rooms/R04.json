@@ -127,11 +127,11 @@
     {
       "kit": "prep_cart",
       "pos": [
-        6.78,
+        7.1713,
         0,
-        23.4
+        23.6739
       ],
-      "rot": 60,
+      "rot": -20,
       "params": {
         "id": "labb_cart"
       },
@@ -143,26 +143,26 @@
       "after": {
         "group": "labb_cart",
         "pos": [
-          6.5111,
+          7.1807,
           0.25,
-          23.2914
+          23.0787
         ],
         "quat": [
-          -0.5862,
-          0.3954,
-          0.3954,
-          0.5862
+          -0.6272,
+          0.3265,
+          0.3265,
+          0.6272
         ]
       }
     },
     {
       "kit": "lab_item",
       "pos": [
-        6.653,
+        6.971,
         0.9,
-        23.581
+        23.5802
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_tray",
         "type": "tray"
@@ -190,11 +190,11 @@
     {
       "kit": "lab_item",
       "pos": [
-        6.701,
+        7.259,
         0.9,
-        23.297
+        23.5782
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_flask_a",
         "type": "flask",
@@ -223,11 +223,11 @@
     {
       "kit": "lab_item",
       "pos": [
-        6.898,
+        7.2952,
         0.9,
-        23.295
+        23.7718
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_flask_b",
         "type": "flask",
@@ -256,11 +256,11 @@
     {
       "kit": "lab_item",
       "pos": [
-        6.835,
+        7.491,
         0.9,
-        23.085
+        23.6733
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_bottle_a",
         "type": "bottle",
@@ -289,11 +289,11 @@
     {
       "kit": "lab_item",
       "pos": [
-        7.04,
+        7.4439,
         0.9,
-        23.169
+        23.8898
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_beaker",
         "type": "beaker",
@@ -307,26 +307,26 @@
       "after": {
         "group": "labb_cart_load",
         "pos": [
-          6.0564,
-          0.083,
-          22.8837
+          5.8735,
+          0.0519,
+          22.7335
         ],
         "quat": [
-          -0.4724,
-          0.2568,
-          -0.2304,
-          0.811
+          -0.7054,
+          -0.0495,
+          -0.0495,
+          0.7054
         ]
       }
     },
     {
       "kit": "lab_item",
       "pos": [
-        6.92,
+        7.0705,
         0.9,
-        23.527
+        23.8338
       ],
-      "rot": 64,
+      "rot": 344,
       "params": {
         "id": "labb_cart_rack",
         "type": "rack",
@@ -355,11 +355,11 @@
     {
       "kit": "lab_item",
       "pos": [
-        6.68,
+        6.9835,
         0.3,
-        23.573
+        23.6054
       ],
-      "rot": 75,
+      "rot": 355,
       "params": {
         "id": "labb_cart_scope",
         "type": "scope"
@@ -387,11 +387,11 @@
     {
       "kit": "lab_item",
       "pos": [
-        6.782,
+        7.3528,
         0.3,
-        23.216
+        23.6439
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_bottle_b",
         "type": "bottle",
@@ -405,26 +405,26 @@
       "after": {
         "group": "labb_cart_load",
         "pos": [
-          6.1397,
-          0.0448,
-          22.7385
+          6.1556,
+          0.0449,
+          22.738
         ],
         "quat": [
-          0.7014,
-          0.0884,
-          -0.0886,
-          0.7017
+          0.7066,
+          -0.0272,
+          0.0277,
+          0.7066
         ]
       }
     },
     {
       "kit": "lab_item",
       "pos": [
-        6.989,
+        7.4065,
         0.3,
-        23.198
+        23.8446
       ],
-      "rot": 60,
+      "rot": 340,
       "params": {
         "id": "labb_cart_bottle_c",
         "type": "bottle",
@@ -438,15 +438,15 @@
       "after": {
         "group": "labb_cart_load",
         "pos": [
-          6.2977,
-          0.1521,
-          22.8251
+          5.985,
+          0.045,
+          22.4855
         ],
         "quat": [
-          0.7057,
-          0.4218,
-          -0.4845,
-          -0.2989
+          0.5815,
+          0.5813,
+          -0.4023,
+          -0.4025
         ]
       }
     },
@@ -844,7 +844,7 @@
     {
       "kit": "gurney",
       "pos": [
-        8,
+        8.6,
         0,
         25.2
       ],
@@ -1049,22 +1049,52 @@
   ],
   "lights": [
     {
+      "id": "r04_ceil_glass_w",
       "slot": 0,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 9
+      "intensity": 6,
+      "shadow": true
     },
     {
+      "id": "r04_ceil_glass_mid",
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#e8f4ff",
+      "intensity": 4.5,
+      "shadow": true
+    },
+    {
+      "id": "r04_ceil_glass_e",
       "slot": 2,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 9
+      "intensity": 6,
+      "shadow": true
     },
     {
+      "id": "r04_ceil_back_w",
+      "slot": 3,
+      "pattern": "steady",
+      "color": "#e8f4ff",
+      "intensity": 4.5,
+      "shadow": true
+    },
+    {
+      "id": "r04_ceil_key",
       "slot": 4,
       "pattern": "flicker",
       "color": "#e8f4ff",
-      "intensity": 7
+      "intensity": 7,
+      "shadow": true
+    },
+    {
+      "id": "r04_ceil_back_e",
+      "slot": 5,
+      "pattern": "steady",
+      "color": "#e8f4ff",
+      "intensity": 4.5,
+      "shadow": true
     }
   ],
   "anchors": [
@@ -1126,35 +1156,11 @@
       ]
     },
     {
-      "id": "labb_gurney_pass",
+      "id": "labb_cart_reach",
       "pos": [
-        6.4,
+        7.0885,
         0,
-        25.2
-      ]
-    },
-    {
-      "id": "labb_cart_side",
-      "pos": [
-        6.92,
-        0,
-        24.22
-      ]
-    },
-    {
-      "id": "labb_cart_lurch",
-      "pos": [
-        7.23,
-        0,
-        23.67
-      ]
-    },
-    {
-      "id": "labb_cart_hip",
-      "pos": [
-        7.06,
-        0.68,
-        23.57
+        24.4316
       ]
     },
     {

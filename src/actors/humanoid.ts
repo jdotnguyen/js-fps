@@ -652,9 +652,12 @@ export class Humanoid {
     return this.animator.convulse;
   }
 
-  /** An additive jolt through `joint` and its parents; `dir` in body (group) space, the body faces -Z. */
+  /**
+   * An additive jolt through `joint` and its parents; `dir` in body (group) space, the body faces -Z. Kill choreography
+   * uses the scripted jolt, not the gunshot reaction, so retuning combat hits leaves staged scenes as authored.
+   */
   killKick(joint: JointName, dir: THREE.Vector3, strength: number): void {
-    this.animator.kick(joint, dir, strength);
+    this.animator.scriptedKick(joint, dir, strength);
   }
 
   /**
@@ -1180,9 +1183,10 @@ export class Humanoid {
   strike(side: Side, strength = 0.8): void {
     this.animator.creature?.triggerSlash(side);
     this.strikeDir.set(0, 0.2, -1);
-    this.animator.kick(`foreArm_${side}`, this.strikeDir, strength);
-    this.animator.kick(`upperArm_${side}`, this.strikeDir, strength * 0.8);
-    this.animator.kick('chest', this.strikeDir, strength * 0.4);
+    // An authored attack gesture, not a hit reaction: the scripted jolt it was tuned on.
+    this.animator.scriptedKick(`foreArm_${side}`, this.strikeDir, strength);
+    this.animator.scriptedKick(`upperArm_${side}`, this.strikeDir, strength * 0.8);
+    this.animator.scriptedKick('chest', this.strikeDir, strength * 0.4);
     this.handPhysics.impulseWrist(side, strength * 7.5, (side === 'R' ? 1 : -1) * strength * 3, 0);
   }
   private readonly strikeDir = new THREE.Vector3();
@@ -1248,7 +1252,7 @@ export class Humanoid {
         const f = new THREE.Vector3(-Math.sin(this.heading), 0, -Math.cos(this.heading));
         this.slamImpact = this.group.position.clone().addScaledVector(f, SLAM.reach * this.geo.scale.y * 0.9);
         this.slamImpact.y = 0;
-        this.animator.kick('chest', new THREE.Vector3(0, 0, -1), 0.5);
+        this.animator.scriptedKick('chest', new THREE.Vector3(0, 0, -1), 0.5);
         this.ctx.gore.burst(this.slamImpact.clone().setY(0.1), new THREE.Vector3(0, 1.2, 0), 26);
       }
     }

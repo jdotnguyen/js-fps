@@ -43,6 +43,8 @@ export interface World {
   surfaceAt?(x: number, y: number, z: number): ColliderSurface | null;
   /** Resize this world's light pools for a quality tier (render-lighting spec). Worlds without pools omit it. */
   setLightBudget?(budget: LightBudget): void;
+  /** Draw this frame's shadow-atlas tiles (High), after `update` and before the main render. Worlds without one omit it. */
+  renderShadows?(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void;
   /** Release geometries, materials, light pools, navmesh, and event listeners (session teardown). */
   dispose?(): void;
 }
@@ -54,4 +56,31 @@ export interface LightBudget {
   shadowMapSize: number;
   /** Shadow spots that can project a light pattern (shadow-rich-rooms D7). Default 0. */
   cookieSpots?: number;
+  /** Shadow atlas tile edge in texels, or 0 / omitted for no atlas (High: every opted-in visible light casts shadows). */
+  shadowAtlasTile?: number;
+  /** Size the fill pool to the level's peak demand, never below `fillLights` nor above `fillLightsMax` (High). */
+  fillToPeak?: boolean;
+  /** Most fill lights the GPU allows (fragment uniforms). */
+  fillLightsMax?: number;
+}
+
+/** The light budget a fitted quality tier gives a world. */
+export function lightBudgetOf(t: {
+  fillLights: number;
+  fillToPeak: boolean;
+  fillLightsMax: number;
+  shadowLights: number;
+  shadowMapSize: number;
+  cookieSpots: number;
+  shadowAtlasTile: number;
+}): LightBudget {
+  return {
+    fillLights: t.fillLights,
+    shadowLights: t.shadowLights,
+    shadowMapSize: t.shadowMapSize,
+    cookieSpots: t.cookieSpots,
+    shadowAtlasTile: t.shadowAtlasTile,
+    fillToPeak: t.fillToPeak,
+    fillLightsMax: t.fillLightsMax,
+  };
 }

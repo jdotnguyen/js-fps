@@ -60,6 +60,17 @@ After the drop, R05 and R06 SHALL be lit by red lockdown light plus one steady w
 - **WHEN** the cover-me fight runs
 - **THEN** a steady white light falls on Giles and the floor around his panel
 
+### Requirement: Every Lab B light is a shadowed room light
+Lab B SHALL claim all six of its ceiling fixtures as pooled room lights, each with its own id and opted in to shadows: the three nearest the gallery glass (`r04_ceil_glass_w`, `r04_ceil_glass_mid`, `r04_ceil_glass_e`), the two back corners (`r04_ceil_back_w`, `r04_ceil_back_e`) and Voss's key light (`r04_ceil_key`), the flickering fixture nearest her bench. All six SHALL share one neutral white. The `drop` sequence's room-wide light states (flicker, the red alarm, the blackout) SHALL reach all six.
+
+#### Scenario: Voss's death on High
+- **WHEN** quality is High and the player watches Voss die from the gallery
+- **THEN** Voss, the gurney, the cart and the creature cast shadows from every Lab B fixture onto the floor, the benches and the walls, through the red alarm and the flicker
+
+#### Scenario: Lab B on Low
+- **WHEN** quality is Low and the player is in the gallery
+- **THEN** the three Lab B lights nearest the glass light the room, and the other three fixtures still glow
+
 ### Requirement: R05 fight space
 R05 SHALL have no fight. No enemy SHALL spawn in R05. The creature's passage SHALL be heard above R05's ceiling, along the
 coolant line, moving from Lab B toward R06. `D_R04_R05` SHALL stay sealed for the rest of the level.
@@ -91,7 +102,7 @@ The rebuild SHALL keep:
 - every door id in the wing
 - the sequences `drop`, `contact` and `cover_me` with their flags, objectives and checkpoints
 - the lines of those sequences, apart from these: `contact_giles_01` and `contact_okafor_01` move to the Lab B escape in `drop`; `contact_okafor_03` and `contact_after_01` move to `cover_me`; `contact_okafor_02` is removed
-- the anchor `labb_victim`, Voss's benches and her key light
+- the anchor `labb_victim`, Voss's benches and her key light (`r04_ceil_key`)
 - a clear sight line from the gallery glass to Voss's chest
 
 The Lab Junction SHALL have no radio: the R05 console radio, its `r05_radio` anchor and the `ruined_radio_off` sequence are removed.

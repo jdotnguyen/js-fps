@@ -227,13 +227,13 @@ test('Scream missing: the arch, burst and still beats start when they do with it
 /** Her run's designed sounds and her voice (voss-death-scene D10), each at its time on the kill's clock (s). */
 const RUN_SOUNDS: Record<string, number[]> = {
   voss_gasp: [0, 5.85],
-  body_bench_hit: [0.4, 4.65],
+  body_bench_hit: [0.4, 4.3],
   bench_sweep: [0.55],
-  voss_grunt: [0.9, 2, 4.65],
+  voss_grunt: [0.9, 2, 4.3],
   voss_cough: [1.15, 1.58],
   voss_gag: [2.6, 3.7],
   voss_scuff: [2.15],
-  cart_crash: [5.4],
+  cart_crash: [5.35],
   palm_glass_hit: [6.9, 7.3, 7.7, 8.1],
 };
 

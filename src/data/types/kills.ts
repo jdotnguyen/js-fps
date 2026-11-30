@@ -111,14 +111,20 @@ const joint: Validator<JointName> = (v, p) => {
 
 /**
  * `touch` `follow` (priya-backstab-at-glass D2): a moving point the part keeps to, read every frame before her limb IK:
- * `{ blade, at }` a fraction along one of the attacker's blades (0 = root, 1 = tip), or `{ attacker }` one of its joints.
+ * `{ blade, at }` a fraction along one of the attacker's blades (0 = root, 1 = tip), or `{ attacker }` one of its joints,
+ * or `{ prop, point }` a point in a movable prop's own frame (metres, its origin at the floor under its middle), so a hand
+ * stays on a cart's rail as she pushes it and it rolls away (voss-cart-push).
  */
-export type TouchFollow = { blade: 'L' | 'R'; at: number } | { attacker: JointName };
+export type TouchFollow = { blade: 'L' | 'R'; at: number } | { attacker: JointName } | { prop: string; point: [number, number, number] };
 const touchFollow: Validator<TouchFollow> = (v, p) => {
-  const o = obj({ blade: optional(oneOf(['L', 'R'] as const)), at: optional(numRange(0, 1)), attacker: optional(joint) })(v, p);
+  const o = obj({ blade: optional(oneOf(['L', 'R'] as const)), at: optional(numRange(0, 1)), attacker: optional(joint), prop: optional(str), point: optional(arr(num)) })(v, p);
+  if (o.prop !== undefined || o.point !== undefined) {
+    if (o.prop === undefined || o.point?.length !== 3 || o.blade !== undefined || o.at !== undefined || o.attacker !== undefined) throw new ValidationError(p, 'follow on a prop is { "prop": <id>, "point": [x, y, z] }');
+    return { prop: o.prop, point: [o.point[0]!, o.point[1]!, o.point[2]!] };
+  }
   if (o.attacker !== undefined && o.blade === undefined && o.at === undefined) return { attacker: o.attacker };
   if (o.attacker === undefined && o.blade !== undefined && o.at !== undefined) return { blade: o.blade, at: o.at };
-  throw new ValidationError(p, 'follow is { "blade": "L" | "R", "at": 0..1 } or { "attacker": <joint> }');
+  throw new ValidationError(p, 'follow is { "blade": "L" | "R", "at": 0..1 }, { "attacker": <joint> } or { "prop": <id>, "point": [x, y, z] }');
 };
 
 const eventShape = {

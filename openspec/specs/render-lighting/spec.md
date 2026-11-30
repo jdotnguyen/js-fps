@@ -102,26 +102,45 @@ Shadows cast by the flashlight and by shadow-casting room lights SHALL have soft
 - **THEN** the sofa's shadow on the carpet has a soft edge with no stair-stepped outline
 
 ### Requirement: Fill-light pool sized by quality tier
-Every world (the station level and the lab world) SHALL keep a fixed number of real fill lights for the active quality tier: 12 on Low, 16 on Medium, 32 on High. The count SHALL change only when the tier changes.
+Every world (the station level and the lab world) SHALL keep a fixed number of real fill lights for the active quality tier: 12 on Low, 16 on Medium, and on High 32 or, when more are needed, the most pooled lights that any one room and the rooms joined to it by doors, glass or `visibleFrom` can show at once. The High count SHALL never exceed what the GPU's fragment uniforms allow. The count SHALL change only when the tier changes.
 
 #### Scenario: Switching tier
-- **WHEN** the player switches quality from Medium to High
+- **WHEN** the player switches quality from Medium to High in a level whose busiest room and its neighbours hold fewer than 32 pooled lights
 - **THEN** the scene has 32 fill lights after the switch and the count does not change again until the next tier switch
 
+#### Scenario: A level that needs more on High
+- **WHEN** quality is High and a level's busiest room and its neighbours hold 40 pooled lights
+- **THEN** the scene has 40 fill lights, fixed until the next tier switch
+
 #### Scenario: Gallery and Lab B on Low
-- **WHEN** quality is Low, the camera is in R03 with its 9 pooled lights, and Lab B's 3 pooled lights are visible through the glass
-- **THEN** all 12 cast real light
+- **WHEN** quality is Low, the camera is in R03 with its 9 pooled lights, and Lab B's 6 pooled lights are visible through the glass
+- **THEN** all 9 gallery lights and the 3 Lab B lights nearest the camera cast real light, and Lab B's other 3 fixtures still glow
 
 ### Requirement: Shadow-light pool sized by quality tier
-The scene SHALL keep a fixed number of shadow-casting room lights for the active tier: 0 on Low, 2 on Medium, 6 on High, never more than the GPU's texture units allow. The player flashlight SHALL cast shadows on every tier in addition to this pool.
+The scene SHALL keep a fixed number of native shadow-casting room lights for the active tier: 0 on Low, 2 on Medium, 2 on High, never more than the GPU's texture units allow after the materials, the flashlight and the shadow atlas. High SHALL also shadow every other opted-in visible light through the shadow atlas (see "Shadow lights on High are not capped"). The player flashlight SHALL cast shadows on every tier in addition to this pool.
 
 #### Scenario: Low tier
 - **WHEN** quality is Low
 - **THEN** no room light casts shadows and the flashlight still does
 
 #### Scenario: GPU limit
-- **WHEN** the GPU's texture units cannot fit 6 shadow maps alongside material textures
-- **THEN** the High shadow pool is reduced to what fits and a warning is logged
+- **WHEN** the GPU's texture units cannot fit 2 native shadow maps alongside material textures, the flashlight and the shadow atlas
+- **THEN** the native pool is reduced to what fits and a warning is logged, and on High the atlas still shadows every opted-in visible light
+
+### Requirement: Shadow lights on High are not capped
+On High, every opted-in light in the visible rooms SHALL cast shadows, whatever their number. Lights beyond the native spots SHALL draw their shadows into tiles of one shared shadow atlas and SHALL be shaded from one shared light-data texture, so their number costs no texture units and changing it recompiles no material. An atlas light SHALL light, fall off, follow its patterns and tints, fade its shadow in and out, and redraw its shadow exactly as a native shadow light does. The atlas SHALL start sized to the most opted-in lights any one room and its neighbours can show at once, and SHALL grow in play when more come into view. A side view (a camera feed, a room capture) SHALL be lit by no atlas light.
+
+#### Scenario: Lab B through the gallery glass on High
+- **WHEN** quality is High and the camera is in R03 looking into Lab B
+- **THEN** R03's 4 opted-in lights and all 6 of Lab B's cast shadows, and Voss and the creature throw shadows from every Lab B fixture
+
+#### Scenario: More lights come into view than the atlas holds
+- **WHEN** quality is High and the camera turns to see more opted-in lights than the atlas has tiles
+- **THEN** the atlas grows and every one of them casts shadows, with no material recompiled
+
+#### Scenario: Camera feed on High
+- **WHEN** a security camera feed renders a room with atlas lights
+- **THEN** the feed is lit unshadowed by the fill pool, and the player's view shadows the same lights again on the next frame
 
 ### Requirement: Room lights opt in to shadows
 A pooled room light SHALL cast shadows only when its level data sets `shadow: true`. Shadow-casting room lights SHALL shine downward from the fixture as a cone. Shadow lights SHALL go first to opted-in lights in the visible rooms whose lit area is in the camera's view, then to those whose lit area is not. Within each group the current room comes first, then nearest first. An opted-in light that misses the shadow pool SHALL still light the room, unshadowed.
@@ -131,7 +150,7 @@ A pooled room light SHALL cast shadows only when its level data sets `shadow: tr
 - **THEN** the sofa and anyone sitting on it cast shadows on the floor inside the lamp's pool of light
 
 #### Scenario: Shadow pool full
-- **WHEN** more visible lights opt in than the shadow pool holds, and all of their lit areas are in view
+- **WHEN** quality is Medium, more visible lights opt in than the shadow pool holds, and all of their lit areas are in view
 - **THEN** the farthest opted-in lights light the room without shadows
 
 #### Scenario: Light behind the player
@@ -245,7 +264,7 @@ Every standing, walking or seated character SHALL have a soft contact shadow und
 - **THEN** the floor at its feet is no darker than the real shadow with a soft contact edge
 
 ### Requirement: The set of real lights stays constant during play
-The number of real lights of each kind that the scene counts, with how many cast shadows and how many project a pattern, SHALL NOT change during play. Hiding, removing or moving away from whatever carries a light SHALL darken that light without removing it from the count. Only a graphics quality change MAY alter the set. Developer tools are exempt.
+The number of real lights of each kind that the scene counts, with how many cast shadows and how many project a pattern, SHALL NOT change during play. Hiding, removing or moving away from whatever carries a light SHALL darken that light without removing it from the count. Only a graphics quality change MAY alter the set. Developer tools are exempt. Shadow-atlas lights on High are not scene lights: their number MAY change in play, since it changes no material program.
 
 #### Scenario: Squad out of range
 - **WHEN** one or both squad members are far enough from the view to be hidden

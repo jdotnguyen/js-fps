@@ -1,13 +1,25 @@
 import type { Settings } from '../core/settings.ts';
 
+/** Texture units the shadow atlas takes in every lit material, on every tier: its depth atlas and its light data. */
+export const ATLAS_UNITS = 2;
+
 export type Quality = Settings['quality'];
 
 /** Every rendering budget one quality tier sets (render-quality spec). One edit here changes what a tier means. */
 export interface RenderTier {
-  /** Real fill point lights in each world's pool (render-lighting spec). */
+  /** Real fill point lights in each world's pool (render-lighting spec). With `fillToPeak`, the least it holds. */
   fillLights: number;
-  /** Shadow-casting room spot lights, on top of the flashlight. */
+  /** High: a world sizes its fill pool to the most pooled lights its rooms can show at once, never below `fillLights`. */
+  fillToPeak: boolean;
+  /** Most fill lights this GPU's fragment uniforms allow (set by `clampTier`; Infinity in the table). */
+  fillLightsMax: number;
+  /** Native shadow-casting room spot lights (each with its own map and texture unit), on top of the flashlight. */
   shadowLights: number;
+  /**
+   * Tile edge (texels) of the shadow atlas, or 0 for none. With an atlas, every opted-in visible light casts shadows
+   * through it, on top of the native spots and with no fixed count (render-lighting spec, High).
+   */
+  shadowAtlasTile: number;
   /** Of those, how many can project a light pattern (a cookie; shadow-rich-rooms D7). Each takes one more texture unit. */
   cookieSpots: number;
   shadowMapSize: number;
@@ -23,9 +35,10 @@ export interface RenderTier {
 }
 
 export const RENDER_TIERS: Readonly<Record<Quality, Readonly<RenderTier>>> = Object.freeze({
-  low: Object.freeze({ fillLights: 12, shadowLights: 0, cookieSpots: 0, shadowMapSize: 512, pixelRatioCap: 1, smaa: false, gtao: false, bloom: false, anisotropy: 8, characterShadowDistance: 15 }),
-  medium: Object.freeze({ fillLights: 16, shadowLights: 2, cookieSpots: 1, shadowMapSize: 1024, pixelRatioCap: 1.25, smaa: true, gtao: false, bloom: true, anisotropy: 8, characterShadowDistance: 15 }),
-  high: Object.freeze({ fillLights: 32, shadowLights: 6, cookieSpots: 2, shadowMapSize: 2048, pixelRatioCap: Infinity, smaa: true, gtao: true, bloom: true, anisotropy: 'max', characterShadowDistance: 40 }),
+  low: Object.freeze({ fillLights: 12, fillToPeak: false, fillLightsMax: Infinity, shadowLights: 0, shadowAtlasTile: 0, cookieSpots: 0, shadowMapSize: 512, pixelRatioCap: 1, smaa: false, gtao: false, bloom: false, anisotropy: 8, characterShadowDistance: 15 }),
+  medium: Object.freeze({ fillLights: 16, fillToPeak: false, fillLightsMax: Infinity, shadowLights: 2, shadowAtlasTile: 0, cookieSpots: 1, shadowMapSize: 1024, pixelRatioCap: 1.25, smaa: true, gtao: false, bloom: true, anisotropy: 8, characterShadowDistance: 15 }),
+  // High: 2 native spots carry the light patterns at 2048; every other shadowed light goes to the atlas, uncapped.
+  high: Object.freeze({ fillLights: 32, fillToPeak: true, fillLightsMax: Infinity, shadowLights: 2, shadowAtlasTile: 1024, cookieSpots: 2, shadowMapSize: 2048, pixelRatioCap: Infinity, smaa: true, gtao: true, bloom: true, anisotropy: 'max', characterShadowDistance: 40 }),
 });
 
 /** What the GPU allows, read once at startup. */
@@ -49,14 +62,16 @@ const RESERVED_FRAGMENT_VECTORS = 128;
 export const FLASHLIGHT_UNITS = 2;
 
 /**
- * A tier fitted to the GPU: shadow lights and their patterns to the samplers left after the heaviest material and
- * the flashlight (patterns are cut first), fill lights to the fragment uniforms left after those. Each cut is a warning.
+ * A tier fitted to the GPU: native shadow lights and their patterns to the samplers left after the heaviest material,
+ * the flashlight and the shadow atlas (patterns are cut first), fill lights to the fragment uniforms left after
+ * those. The atlas's units are taken on every tier, since its loop is in every lit shader; its own light count has
+ * no texture-unit or uniform cost (render/shadowAtlas.ts). Each cut is a warning.
  */
 export function clampTier(tier: Readonly<RenderTier>, gpu: GpuLimits): { tier: RenderTier; warnings: string[] } {
   const out: RenderTier = { ...tier };
   const warnings: string[] = [];
-  const unitsLeft = Math.max(0, gpu.maxTextures - gpu.materialUnits - FLASHLIGHT_UNITS);
-  const used = `${gpu.maxTextures} texture units, ${gpu.materialUnits} used by materials, ${FLASHLIGHT_UNITS} by the flashlight`;
+  const unitsLeft = Math.max(0, gpu.maxTextures - gpu.materialUnits - FLASHLIGHT_UNITS - ATLAS_UNITS);
+  const used = `${gpu.maxTextures} texture units, ${gpu.materialUnits} used by materials, ${FLASHLIGHT_UNITS} by the flashlight, ${ATLAS_UNITS} by the shadow atlas`;
   out.cookieSpots = Math.min(out.cookieSpots, out.shadowLights);
   const cookieFit = Math.max(0, Math.min(out.cookieSpots, unitsLeft - out.shadowLights));
   if (cookieFit < out.cookieSpots) {
@@ -73,6 +88,7 @@ export function clampTier(tier: Readonly<RenderTier>, gpu: GpuLimits): { tier: R
     warnings.push(`fill lights ${out.fillLights} -> ${fillFit}: ${gpu.maxFragmentUniforms} fragment uniform vectors`);
     out.fillLights = fillFit;
   }
+  out.fillLightsMax = Math.min(out.fillLightsMax, fillFit);
   return { tier: out, warnings };
 }
 

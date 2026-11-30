@@ -11,16 +11,21 @@ import { KitRegistry } from './registry.ts';
 import { LightPool } from './lightPool.ts';
 import { SHADOW_CONES, ShadowPool } from './shadowPool.ts';
 import { labLamps } from './labWorld.ts';
-import type { LightBudget } from './world.ts';
+import { lightBudgetOf, type LightBudget } from './world.ts';
+import { atlasShadow } from '../render/shadowAtlas.ts';
+import { installAtlasForTests, stubAtlasRenderer } from '../render/testing/stubAtlasRenderer.ts';
 
 // render-lighting spec (openspec fidelity-first-rendering): fill and shadow pools sized by tier,
 // room lights opting in to shadows, fallback to the fill pool, and a constant light count in play.
+// High adds the shadow atlas: every opted-in visible light casts shadows, with no fixed count.
+
+installAtlasForTests();
 
 const mats = new Proxy({} as Record<string, THREE.Material>, {
   get: (t, k: string) => (t[k] ??= k === 'glass' ? new THREE.MeshPhysicalMaterial({ transparent: true }) : Object.assign(new THREE.MeshStandardMaterial(), { name: k })),
 }) as unknown as Materials;
 
-const budget = (q: keyof typeof RENDER_TIERS): LightBudget => ({ fillLights: RENDER_TIERS[q].fillLights, shadowLights: RENDER_TIERS[q].shadowLights, shadowMapSize: RENDER_TIERS[q].shadowMapSize, cookieSpots: RENDER_TIERS[q].cookieSpots });
+const budget = (q: keyof typeof RENDER_TIERS): LightBudget => lightBudgetOf(RENDER_TIERS[q]);
 
 /**
  * Room A: 6 ceiling cells in a row (x 0..5), all lit; `shadowSlots` opt in to shadows.
@@ -74,17 +79,83 @@ test('LightPool.resize grows and shrinks the pool; assign never changes its size
   assert.equal(parent.children.length, 12, 'removed lights leave the scene');
 });
 
-test('switching Medium to High gives the level 32 fill lights, and play never changes the count', () => {
-  const level = build([], 'medium');
+test('switching Medium to High gives the level 32 fill lights and the shadow atlas, and play never changes the scene lights', () => {
+  const level = build([0, 1, 2, 3, 4, 5], 'medium');
   assert.equal(level.pool.size, 16);
+  assert.equal(level.shadowPool.atlasSize, 0, 'Medium has no atlas');
   level.setLightBudget(budget('high'));
-  assert.equal(level.pool.size, 32);
-  assert.equal(level.shadowPool.size, 6);
+  assert.equal(level.pool.size, 32, 'the level needs fewer than 32 at its peak, so High keeps 32');
+  assert.equal(level.shadowPool.size, 2, 'High keeps two native spots, for light patterns');
+  assert.ok(level.shadowPool.atlasSize >= 6, 'and an atlas sized to the peak of opted-in lights');
   const count = lightCount(level);
   for (let i = 0; i < 30; i++) level.update(i / 10, 0.1, new THREE.Vector3(i * 0.3, 1.62, 0), false);
   assert.equal(level.pool.size, 32);
-  assert.equal(level.shadowPool.size, 6);
-  assert.equal(lightCount(level), count, 'no light is added or removed during play');
+  assert.equal(level.shadowPool.size, 2);
+  assert.equal(lightCount(level), count, 'no light is added or removed during play: atlas spots never join the scene');
+});
+
+test('High shadows every opted-in visible light, in the current room and through the glass', () => {
+  const level = build([0, 1, 2, 3, 4, 5], 'high');
+  assert.equal(spots(level, 'A'), 6, 'all six in the current room');
+  assert.equal(spots(level, 'B'), 2, "and both of B's, seen from A");
+  assert.equal(points(level, 'A') + points(level, 'B'), 0, 'none falls back to an unshadowed fill light');
+  const atlasLit = level.roomLights('A').concat(level.roomLights('B')).filter((l) => (l.light.light as THREE.SpotLight).parent === null);
+  assert.equal(atlasLit.length, 6, '2 native spots, the other 6 drawn through the atlas');
+  assert.equal(atlasShadow.count, 6, 'the lit shaders loop over the six atlas lights');
+});
+
+test('the atlas grows when more opted-in lights come into view than it holds', () => {
+  const level = build([0, 1, 2, 3, 4, 5], 'high');
+  const before = level.shadowPool.atlasSize;
+  // Pretend the level planned for fewer: shrink the atlas request, then let play find the demand.
+  level.shadowPool.resize(2, 2048, 2, { tileSize: 1024, tiles: 1 });
+  assert.equal(level.shadowPool.atlasSize, before, 'an atlas never shrinks in play');
+  const parent = new THREE.Group();
+  const pool = new ShadowPool(parent, 0, 1024, 0, { tileSize: 256, tiles: 1 });
+  const slot = (x: number) => ({
+    item: { name: `s${x}`, light: null as THREE.Light | null, base: 5, pattern: 'steady' as const, seed: 1, emissives: [], emissiveBase: 0, shafts: [], shaftBase: 0, level: 1, power: 1 },
+    position: new THREE.Vector3(x, 3, 0),
+    color: new THREE.Color(1, 1, 1),
+    range: 8,
+    priority: 1,
+    shadow: true,
+    score: 0,
+  });
+  const slots = Array.from({ length: 7 }, (_, i) => slot(i));
+  assert.equal(pool.atlasSize, 1);
+  pool.assign(slots, new THREE.Vector3(0, 1.6, 0), { dt: 1 / 60 });
+  assert.equal(pool.atlasSize, 9, 'grown to the next square grid that holds all seven');
+  assert.ok(slots.every((s) => s.item.light instanceof THREE.SpotLight), 'every one holds an atlas spot');
+  assert.equal(parent.children.length, 0, 'none of them joined the scene');
+});
+
+test('a frame draws the atlas tiles its pool asked for inside the main render, and a side view draws none', () => {
+  const level = build([0, 1, 2, 3, 4, 5], 'high');
+  const { renderer, log } = stubAtlasRenderer();
+  const cam = new THREE.PerspectiveCamera();
+  const scene = (level as unknown as { deps: { scene: THREE.Scene } }).deps.scene;
+  // The main render's own shadow pass (three calls it inside renderer.render) is where the queued tiles draw.
+  const mainRender = (camera: THREE.Camera = cam): void => renderer.shadowMap.render([], scene, camera);
+  level.renderShadows(renderer, cam);
+  assert.equal(log.passes.length, 0, 'queued, not drawn outside a render');
+  mainRender(new THREE.PerspectiveCamera());
+  assert.equal(log.passes.length, 0, 'a render from another camera (a water reflection) leaves the tiles queued');
+  mainRender();
+  assert.equal(log.passes.length, 6, 'the six newly bound atlas lights each draw their tile once');
+  assert.equal(new Set(log.passes.map((p) => p.scissor?.join())).size, 6, 'each into its own tile');
+  log.passes.length = 0;
+  mainRender();
+  assert.equal(log.passes.length, 0, 'drawn once per frame');
+  level.update(1, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  level.renderShadows(renderer, cam);
+  mainRender();
+  assert.equal(log.passes.length, 0, 'nothing moved: no tile redraws');
+  level.renderFromEye(new THREE.Vector3(4, 1.62, 0), () => {
+    assert.equal(atlasShadow.count, 0, 'a camera feed is lit by no atlas light');
+  });
+  level.renderShadows(renderer, cam);
+  mainRender();
+  assert.equal(log.passes.length, 0, 'and draws no tile');
 });
 
 test('the lab world sizes its pool from the tier: 12 on Low, 32 on High', () => {
@@ -117,9 +188,10 @@ test('shadow lights go to opted-in lights in the current room first, nearest fir
 });
 
 test('when more visible lights opt in than the pool holds, the farthest ones light the room unshadowed', () => {
-  const level = build([0, 1, 2, 3, 4, 5], 'high');
-  assert.equal(spots(level, 'A'), 6, 'High holds 6 and the current room takes them all');
+  const level = build([0, 1, 2, 3, 4, 5], 'medium');
+  assert.equal(spots(level, 'A'), 2, 'Medium holds 2 and the current room takes them');
   assert.equal(spots(level, 'B'), 0);
+  assert.equal(points(level, 'A'), 4);
   assert.equal(points(level, 'B'), 2, "B's opted-in lights still light the room, unshadowed");
 });
 
@@ -187,11 +259,22 @@ test('every cone kind sets its shadow biases and a soft-PCF radius above 1, and 
 });
 
 test('an unbound pool spot stays paused but gets one shadow pass to allocate its map (r183 empty shadow sampler)', () => {
-  const level = build([0], 'high');
-  const spot = level.roomLights('A')[0]!.light.light as THREE.SpotLight;
-  let unbound: THREE.SpotLight | undefined;
-  level.group.traverse((o) => void (o instanceof THREE.SpotLight && o !== spot && o.intensity === 0 && o.castShadow && (unbound ??= o)));
-  assert.ok(unbound, 'High leaves pool spots unbound');
+  const parent = new THREE.Group();
+  const pool = new ShadowPool(parent, 3, 512, 0);
+  const slot = {
+    item: { name: 'one', light: null as THREE.Light | null, base: 5, pattern: 'steady' as const, seed: 1, emissives: [], emissiveBase: 0, shafts: [], shaftBase: 0, level: 1, power: 1 },
+    position: new THREE.Vector3(0, 3, 0),
+    color: new THREE.Color(1, 1, 1),
+    range: 8,
+    priority: 1,
+    shadow: true,
+    score: 0,
+  };
+  pool.assign([slot], new THREE.Vector3(0, 1.6, 0));
+  pool.finish();
+  const unbound = pool.lights.find((l) => l !== slot.item.light);
+  assert.ok(unbound, 'one light leaves native spots unbound');
+  assert.equal(unbound.intensity, 0);
   assert.equal(unbound.shadow.autoUpdate, false);
   assert.equal(unbound.shadow.needsUpdate, true);
 });

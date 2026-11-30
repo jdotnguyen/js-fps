@@ -844,9 +844,17 @@ export class KillDirector {
 
   /** A moving point a `touch` follows (D2): along one of the attacker's blades, or one of its joints. */
   private followGetter(k: ActiveKill, f: TouchFollow): (() => THREE.Vector3 | null) | null {
+    const out = new THREE.Vector3();
+    if ('prop' in f) {
+      // A point on a movable prop, where the prop is now (her hands on the cart's rail as it rolls; voss-cart-push).
+      const local = new THREE.Vector3(...f.point);
+      return () => {
+        const pose = this.w.propPose?.(f.prop);
+        return pose ? out.copy(local).applyQuaternion(pose.rotation).add(pose.pos) : null;
+      };
+    }
     const a = k.attacker;
     if (!a) return null;
-    const out = new THREE.Vector3();
     if ('blade' in f) return () => a.body.bladePoint(f.blade, f.at, out);
     return () => a.body.jointWorld(f.attacker, out);
   }
@@ -1433,7 +1441,7 @@ export class KillDirector {
         if (e.follow) {
           const follow = this.followGetter(k, e.follow);
           const at = follow?.();
-          if (!follow || !at) return this.w.warn(`kill ${k.npc}: touch follows ${JSON.stringify(e.follow)} but the kill has no attacker`);
+          if (!follow || !at) return this.w.warn(`kill ${k.npc}: touch follows ${JSON.stringify(e.follow)} but ${'prop' in e.follow ? 'there is no such movable prop' : 'the kill has no attacker'}`);
           k.touches = k.touches.filter((tc) => tc.part !== e.part);
           k.touches.push({ part: e.part, target: at.clone(), t: 0, blend: e.blend ?? TOUCH.blend, hold: e.hold ?? TOUCH.hold, plane: null, follow, from, weight: 0 });
           return;

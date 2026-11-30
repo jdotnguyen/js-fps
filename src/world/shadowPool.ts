@@ -4,6 +4,13 @@ import type { PooledSlot } from './lightPool.ts';
 import { pauseShadow } from '../render/shadowMapKeep.ts';
 import type { ShadowCaster } from '../render/shadowCasters.ts';
 import { cookieTexture } from '../render/cookies.ts';
+import { MAX_ATLAS_TILES, ShadowAtlas, queueAtlasPass, shadowAtlasInstalled } from '../render/shadowAtlas.ts';
+
+/** A shadow atlas for the pool (High): tile edge in texels and the tiles to hold from the start. */
+export interface ShadowAtlasBudget {
+  tileSize: number;
+  tiles: number;
+}
 
 /**
  * Downward cone per fixture kind: half-angle (degrees), penumbra, shadow biases and the soft-PCF
@@ -48,11 +55,14 @@ export interface ShadowSpotState {
   readonly redrawn: boolean;
   /** True for the tier's patterned spots, which always carry a map (white when the light has no pattern). */
   readonly patterned: boolean;
+  /** The atlas tile it draws into, or -1 for a native spot with its own shadow map (render-lighting: High). */
+  readonly tile: number;
 }
 
 interface Spot extends ShadowSpotState {
   slot: PooledSlot | null;
   patterned: boolean;
+  tile: number;
   /** A fan pattern's current turn (rad). */
   spin: number;
   phase: 'in' | 'on' | 'out';
@@ -68,6 +78,25 @@ interface Spot extends ShadowSpotState {
   readonly drawnUp: THREE.Vector3;
   /** Casters inside its reach at the last redraw, with the version each had then. */
   readonly casters: Map<ShadowCaster, number>;
+}
+
+function newSpot(light: THREE.SpotLight, tile: number): Spot {
+  return {
+    light,
+    slot: null,
+    phase: 'on',
+    fade: 0,
+    redrawn: false,
+    patterned: false,
+    tile,
+    spin: 0,
+    outFor: 0,
+    dirty: true,
+    drawnPos: new THREE.Vector3(Infinity, 0, 0),
+    drawnAim: new THREE.Vector3(),
+    drawnUp: new THREE.Vector3(),
+    casters: new Map(),
+  };
 }
 
 const sphere = new THREE.Sphere();
@@ -102,13 +131,28 @@ export function litSphere(position: THREE.Vector3, range: number, angleDeg: numb
  * the spot fades in on the best unbound slot. Spots always keep `castShadow` (toggling it recompiles every
  * material); maps are cached and redrawn only when the light moves, is newly bound, or a moving caster in its
  * reach changes (shadow-rich-rooms D4). An unbound spot sits at intensity 0 with its shadow pass skipped.
+ *
+ * With an atlas (High), the pool also holds atlas spots after its native ones: SpotLights kept out of the scene, so
+ * they take no texture unit and change no material program, each drawing its shadow into its own atlas tile and
+ * lit by the atlas loop in the lit shaders (render/shadowAtlas.ts). They rank, hold, fade and redraw exactly like
+ * native spots. When more opted-in lights are visible than the pool holds, the atlas grows (up to MAX_ATLAS_TILES),
+ * so on High every opted-in visible light casts shadows.
  */
 export class ShadowPool {
+  /** Native spots: real scene lights with their own shadow maps. */
   readonly lights: THREE.SpotLight[] = [];
   private readonly spots: Spot[] = [];
   private readonly parent: THREE.Object3D;
   private mapSize: number;
   private cookieSpots = 0;
+  private atlas: ShadowAtlas | null = null;
+  /** The tier's atlas request, kept until the lit shaders can use it. */
+  private wantAtlas: ShadowAtlasBudget | null = null;
+  /** Atlas spots, in tile order (spots after the native ones). */
+  private readonly carriers: Spot[] = [];
+  private readonly drawList: { light: THREE.SpotLight; tile: number }[] = [];
+  /** One draw entry per atlas spot, so a frame's draw list allocates nothing. */
+  private readonly drawEntries: { light: THREE.SpotLight; tile: number }[] = [];
   private readonly boundSlots = new Set<PooledSlot>();
   private readonly candidates: PooledSlot[] = [];
   private readonly ranked = new Set<PooledSlot>();
@@ -119,14 +163,25 @@ export class ShadowPool {
   private suspended = false;
   private lastRedraws = 0;
 
-  constructor(parent: THREE.Object3D, size = 0, mapSize = 1024, cookieSpots = 0) {
+  constructor(parent: THREE.Object3D, size = 0, mapSize = 1024, cookieSpots = 0, atlas: ShadowAtlasBudget | null = null) {
     this.parent = parent;
     this.mapSize = mapSize;
-    this.resize(size, mapSize, cookieSpots);
+    this.resize(size, mapSize, cookieSpots, atlas);
   }
 
+  /** Native spots (each a scene light with its own shadow map). */
   get size(): number {
     return this.lights.length;
+  }
+
+  /** Atlas spots the pool holds now (0 without an atlas); grows in play when more opted-in lights are visible. */
+  get atlasSize(): number {
+    return this.carriers.length;
+  }
+
+  /** The pool's atlas, or null when the tier has none. */
+  get shadowAtlas(): ShadowAtlas | null {
+    return this.atlas;
   }
 
   /** Shadow maps redrawn by the last `assign`. */
@@ -143,9 +198,19 @@ export class ShadowPool {
    * Grow or shrink to `n` spots, the first `cookieSpots` of them patterned, and set their shadow-map size (a quality-tier
    * switch, which recompiles materials once). Bindings start over without fades.
    */
-  resize(n: number, mapSize = this.mapSize, cookieSpots = this.cookieSpots): void {
+  resize(n: number, mapSize = this.mapSize, cookieSpots = this.cookieSpots, atlas?: ShadowAtlasBudget | null): void {
     const size = Math.max(0, Math.floor(n));
     for (const s of this.spots) this.release(s);
+    // Atlas spots sit after the native ones; drop them while the native list changes, rebuild them after.
+    this.spots.length = this.lights.length;
+    if (atlas !== undefined) this.wantAtlas = atlas && atlas.tileSize > 0 ? { ...atlas } : null;
+    if (this.atlas && this.atlas.tileSize !== this.wantAtlas?.tileSize) {
+      this.atlas.dispose();
+      this.atlas = null;
+      this.carriers.length = 0;
+      this.drawEntries.length = 0;
+    }
+    if (this.atlas && this.wantAtlas) this.atlas.grow(this.wantAtlas.tiles);
     while (this.lights.length > size) {
       const l = this.lights.pop()!;
       this.spots.pop();
@@ -163,22 +228,9 @@ export class ShadowPool {
       l.target.name = `${l.name}:target`;
       this.parent.add(l, l.target);
       this.lights.push(l);
-      this.spots.push({
-        light: l,
-        slot: null,
-        phase: 'on',
-        fade: 0,
-        redrawn: false,
-        patterned: false,
-        spin: 0,
-        outFor: 0,
-        dirty: true,
-        drawnPos: new THREE.Vector3(Infinity, 0, 0),
-        drawnAim: new THREE.Vector3(),
-        drawnUp: new THREE.Vector3(),
-        casters: new Map(),
-      });
+      this.spots.push(newSpot(l, -1));
     }
+    if (!this.openAtlas()) this.fillAtlas();
     if (mapSize !== this.mapSize) {
       this.mapSize = mapSize;
       for (const l of this.lights) {
@@ -191,9 +243,48 @@ export class ShadowPool {
     this.cookieSpots = Math.max(0, Math.min(Math.floor(cookieSpots), size));
     this.spots.forEach((s, i) => {
       s.patterned = i < this.cookieSpots;
-      s.light.map = s.patterned ? cookieTexture('white') : null;
+      if (s.tile < 0) s.light.map = s.patterned ? cookieTexture('white') : null;
     });
     this.instant = true;
+  }
+
+  /**
+   * Give the atlas one spot per tile it holds, and lay every spot onto its tile (after a growth the grid changes,
+   * so every atlas tile redraws). Atlas spots never join the scene: no texture unit, no program change.
+   */
+  /**
+   * Build the requested atlas once the lit shaders carry its loop (`installShadowAtlas`, done with the game's
+   * renderer). A level built before that (at the title) opens its atlas on its first frame after. Without the
+   * patch an atlas light would light nothing, so the tier then keeps its native spots only.
+   */
+  private openAtlas(): boolean {
+    if (this.atlas || !this.wantAtlas || !shadowAtlasInstalled()) return false;
+    this.atlas = new ShadowAtlas(this.wantAtlas.tileSize, this.wantAtlas.tiles);
+    this.fillAtlas();
+    this.instant = true;
+    return true;
+  }
+
+  private fillAtlas(): void {
+    const atlas = this.atlas;
+    if (!atlas) return;
+    while (this.carriers.length < atlas.capacity) {
+      const tile = this.carriers.length;
+      const l = new THREE.SpotLight(0xffffff, 0, 10, THREE.MathUtils.degToRad(70), 0.5, 2);
+      l.name = `shadow-atlas-light-${tile}`;
+      l.castShadow = true;
+      l.shadow.camera.near = 0.1;
+      l.shadow.autoUpdate = false;
+      l.target.name = `${l.name}:target`;
+      this.carriers.push(newSpot(l, tile));
+      this.drawEntries.push({ light: l, tile });
+    }
+    for (const s of this.carriers) {
+      atlas.bindLight(s.light, s.tile);
+      s.dirty = true;
+    }
+    this.spots.length = this.lights.length;
+    this.spots.push(...this.carriers);
   }
 
   /** Patterned spots in the pool. */
@@ -209,6 +300,7 @@ export class ShadowPool {
     const dt = opts.dt ?? 0;
     const frustum = opts.frustum ?? null;
     this.suspended = false;
+    this.openAtlas();
 
     // Rank: lit area in view, then the current room (priority 1), then nearest.
     const c = this.candidates;
@@ -222,6 +314,10 @@ export class ShadowPool {
       c.push(s);
     }
     c.sort((a, b) => a.score - b.score);
+    // High (atlas): no opted-in visible light goes without a shadow while the atlas can still grow.
+    if (this.atlas && c.length > this.spots.length && this.atlas.capacity < MAX_ATLAS_TILES) {
+      if (this.atlas.grow(c.length - this.lights.length)) this.fillAtlas();
+    }
     this.ranked.clear();
     for (const s of c) this.ranked.add(s);
     this.best.clear();
@@ -286,7 +382,9 @@ export class ShadowPool {
     for (const s of this.spots) {
       s.redrawn = false;
       if (!s.slot) {
-        pauseShadow(s.light.shadow);
+        // A native spot needs one pass to allocate its map; an atlas spot draws nothing until it holds a light.
+        if (s.tile < 0) pauseShadow(s.light.shadow);
+        else s.light.shadow.needsUpdate = false;
         continue;
       }
       this.place(s, dt);
@@ -313,6 +411,7 @@ export class ShadowPool {
       s.light.intensity = 0;
       s.light.shadow.needsUpdate = false;
     }
+    this.atlas?.hide();
   }
 
   /** True while `slot` holds a shadow spot for the coming draw. */
@@ -330,6 +429,31 @@ export class ShadowPool {
       const f = s.fade;
       s.light.shadow.intensity = f * f * (3 - 2 * f);
     }
+    const atlas = this.atlas;
+    if (!atlas) return;
+    if (this.suspended) {
+      atlas.hide();
+      return;
+    }
+    // The atlas lights are shaded from the packed data, not from scene lights: pack every lit one.
+    atlas.beginPack();
+    for (const s of this.carriers) if (s.slot && s.light.intensity > 0) atlas.pack(s.light, s.tile);
+    atlas.endPack();
+  }
+
+  /**
+   * Queue this frame's atlas tiles (those whose shadows need a pass) to draw inside the next render of `scene` from
+   * `camera`, right after three's own shadow pass (after `assign` and `finish`). Without an atlas, or while
+   * suspended, it queues nothing.
+   */
+  renderAtlas(renderer: THREE.WebGLRenderer, scene: THREE.Object3D, camera: THREE.Camera): void {
+    const atlas = this.atlas;
+    if (!atlas || this.suspended) return;
+    const list = this.drawList;
+    list.length = 0;
+    for (let i = 0; i < this.carriers.length; i++) if (this.carriers[i]!.slot) list.push(this.drawEntries[i]!);
+    if (list.length === 0) return;
+    queueAtlasPass(renderer, scene, camera, () => atlas.render(renderer, scene, camera, list));
   }
 
   /** True when a bound, mostly faded-in shadow spot's cone covers `p` (contact shadows weaken there; D8). */

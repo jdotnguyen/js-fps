@@ -16,7 +16,7 @@ import { RENDER_TIERS, clampTier, materialTextureUnits } from '../render/tiers.t
 import type { Settings } from '../core/settings.ts';
 import type { Level } from '../world/level.ts';
 import type { KitRegistry } from '../world/registry.ts';
-import type { LightBudget } from '../world/world.ts';
+import { lightBudgetOf, type LightBudget } from '../world/world.ts';
 
 /** Fog and background colour of the station scene (also the sea beyond the hull). */
 export const FOG_COLOR = 0x04080a;
@@ -42,7 +42,7 @@ export function stationLightBudget(quality: Settings['quality'], caps: GpuCaps, 
   let materialUnits = 0;
   for (const m of Object.values(materials)) if (m instanceof THREE.Material) materialUnits = Math.max(materialUnits, materialTextureUnits(m, true));
   const { tier } = clampTier(RENDER_TIERS[quality], { maxTextures: caps.maxTextures, maxFragmentUniforms: caps.maxFragmentUniforms, materialUnits });
-  return { fillLights: tier.fillLights, shadowLights: tier.shadowLights, shadowMapSize: tier.shadowMapSize, cookieSpots: tier.cookieSpots };
+  return lightBudgetOf(tier);
 }
 
 export interface StationAssets {

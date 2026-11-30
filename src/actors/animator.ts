@@ -56,6 +56,13 @@ const REF_SPEED: Record<GaitStyle, number> = { none: 1, walk: 1.4, shamble: 0.78
 /** Spring stiffness/damping for additive hit reactions. */
 const REACT_K = 105;
 const REACT_C = 9.5;
+/**
+ * The spring for scripted jolts (kill-event kicks) and death spasms: the response kill choreography was authored against,
+ * kept apart from the livelier gunshot reactions above so retuning combat hits never changes a staged scene.
+ */
+const SCRIPTED_REACT_K = 140;
+const SCRIPTED_REACT_C = 13;
+const SCRIPTED_REACT_MAX = 1;
 
 const UP_CHAIN = new Set<JointName>(['pelvis', 'spine', 'chest', 'neck', 'head']);
 
@@ -300,6 +307,9 @@ export class Animator {
   private readonly speechNodSpring = new Spring1D({ f: 3.2, z: 0.85, r: 0 }, 0);
   private readonly react = new Float32Array(N * 3);
   private readonly reactVel = new Float32Array(N * 3);
+  /** The scripted-jolt spring's offsets and velocities (kill-event kicks, death spasms). */
+  private readonly scriptReact = new Float32Array(N * 3);
+  private readonly scriptReactVel = new Float32Array(N * 3);
   private readonly off = new Float32Array(N * 3);
   /** Seeded asymmetry so no two shamblers move alike. */
   private readonly limpSide: 0 | 1;
@@ -653,6 +663,27 @@ export class Animator {
     this.oneShot = null;
     this.seq = { steps, index: 0, timer: first.blend + first.hold, onDone };
     this.startBlend(this.poses.get(this.ownPose(first.pose)), first.blend);
+  }
+
+  /**
+   * A scripted jolt (a kill event's `kick`): a push through `joint` and up to two parents, halving-ish at each, on the
+   * scripted spring. `dir` in character-local space (body faces -Z), `strength` in radians. This is the response every
+   * kill beat was timed and tuned against; gunshot reactions (`kick`) have their own, livelier one.
+   */
+  scriptedKick(joint: JointName, dir: THREE.Vector3, strength: number): void {
+    let name: JointName | null = joint;
+    let s = strength;
+    for (let depth = 0; name && depth < 3; depth++) {
+      const i: number = J[name];
+      const up = UP_CHAIN.has(name);
+      // Limbs hang down (-Y), torso/head point up (+Y): the same push needs opposite signs.
+      this.scriptReactVel[i * 3] = (this.scriptReactVel[i * 3] ?? 0) + (up ? dir.z : -dir.z) * s * 14;
+      this.scriptReactVel[i * 3 + 2] = (this.scriptReactVel[i * 3 + 2] ?? 0) + (up ? -dir.x : dir.x) * s * 14;
+      const parent: JointName | null = JOINTS[i]?.parent ?? null;
+      name = parent;
+      if (name === 'root') break;
+      s *= 0.45;
+    }
   }
 
   /**
@@ -2030,9 +2061,10 @@ export class Animator {
     const name = this.rng.pick(Animator.SPASM_JOINTS);
     const i = J[name] * 3;
     const s = strength * this.rng.range(9, 18);
-    this.reactVel[i] = (this.reactVel[i] ?? 0) + this.rng.range(-1, 1) * s;
-    this.reactVel[i + 1] = (this.reactVel[i + 1] ?? 0) + this.rng.range(-1, 1) * s * 0.7;
-    this.reactVel[i + 2] = (this.reactVel[i + 2] ?? 0) + this.rng.range(-1, 1) * s;
+    // Death spasms predate the livelier gunshot spring: they stay on the scripted one.
+    this.scriptReactVel[i] = (this.scriptReactVel[i] ?? 0) + this.rng.range(-1, 1) * s;
+    this.scriptReactVel[i + 1] = (this.scriptReactVel[i + 1] ?? 0) + this.rng.range(-1, 1) * s * 0.7;
+    this.scriptReactVel[i + 2] = (this.scriptReactVel[i + 2] ?? 0) + this.rng.range(-1, 1) * s;
   }
 
   /** Headless flailing: arms grope, torso sways (ADR-0006 blind state). */
@@ -2175,8 +2207,23 @@ export class Animator {
       a = THREE.MathUtils.clamp(a + v * h, -1.35, 1.35);
       this.react[i] = a;
       this.reactVel[i] = v;
-      this.off[i] = (this.off[i] ?? 0) + a;
+      let sa = this.scriptReact[i] ?? 0;
+      let sv = this.scriptReactVel[i] ?? 0;
+      sv += (-SCRIPTED_REACT_K * sa - SCRIPTED_REACT_C * sv) * h;
+      sa = THREE.MathUtils.clamp(sa + sv * h, -SCRIPTED_REACT_MAX, SCRIPTED_REACT_MAX);
+      this.scriptReact[i] = sa;
+      this.scriptReactVel[i] = sv;
+      this.off[i] = (this.off[i] ?? 0) + a + sa;
     }
+  }
+
+  /** The current additive offsets (rad) of a joint from gunshot reactions and from scripted jolts (tests). */
+  reactionOffset(joint: JointName): { hit: [number, number, number]; scripted: [number, number, number] } {
+    const i = J[joint] * 3;
+    return {
+      hit: [this.react[i] ?? 0, this.react[i + 1] ?? 0, this.react[i + 2] ?? 0],
+      scripted: [this.scriptReact[i] ?? 0, this.scriptReact[i + 1] ?? 0, this.scriptReact[i + 2] ?? 0],
+    };
   }
 
   private addConvulsions(): void {

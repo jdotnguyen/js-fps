@@ -521,7 +521,7 @@ test('the drop (gallery-drop spec): starts as Jay walks in with no walk or bars,
   noWarnings(g);
 });
 
-test('after the rounds Voss breathes hard over the Lab B intercom until Jay walks into the gallery; then her plea starts and the squad is caught up (gallery-drop spec)', async () => {
+test('after the rounds Voss waits silently until Jay walks into the gallery; then her plea starts and the squad is caught up (gallery-drop spec)', async () => {
   const g = makeGame();
   const caughtUp: string[] = [];
   g.host.squadCatchUpIn = (room: string) => (caughtUp.push(room), []);
@@ -529,20 +529,18 @@ test('after the rounds Voss breathes hard over the Lab B intercom until Jay walk
   for (const r of ['hydro', 'dive', 'admin'] as const) complete[r](g);
   await advance(g, 30);
   assert.equal(g.host.flags['obj:round_return'], 'active', 'the return objective leads to the gallery');
-  // Before Jay is back: the intercom is live and her breathing repeats from her, nothing else of the drop.
-  assert.equal(g.m.isRunning('drop_approach'), true);
-  assert.ok(g.log.includes('intercom labb on'), 'the Lab B intercom carries her into the gallery');
-  const early = count(g, 'sfx voss_panic_breath');
+  // Before Jay is back: nothing of Voss is heard while he walks back, and the Lab B intercom stays off.
   await advance(g, 12);
-  const breaths = count(g, 'sfx voss_panic_breath');
-  assert.ok(breaths - early >= 3, `she keeps breathing hard while Jay walks back (${breaths - early} breaths in 12 s)`);
+  assert.equal(count(g, 'sfx voss_panic_breath'), 0, 'no breathing while Jay walks back');
+  assert.equal(g.log.includes('intercom labb on'), false, 'the Lab B intercom is not live before the drop');
   assert.equal(g.m.isRunning('drop'), false);
   assert.equal(g.log.includes('say drop_voss_01'), false, 'no plea until Jay walks in');
   assert.deepEqual(caughtUp, []);
-  // He walks into the gallery: the drop starts at once and her plea begins with the scratch beat.
+  // He walks into the gallery: the drop starts at once, turns the intercom on, and her plea begins with the scratch beat.
   fire(g, 'trigger:gallery_enter');
   assert.equal(g.m.isRunning('drop'), true, 'on walking in');
-  assert.equal(g.m.isRunning('drop_approach'), false, 'the waiting breaths stop; the kill breathes for her now');
+  await advance(g, 0.1);
+  assert.ok(g.log.includes('intercom labb on'), 'the drop opens the Lab B intercom');
   assert.equal(g.control.state.move, 'free');
   await until(g, () => g.log.some((e) => e.startsWith('npc kill researcher_b')), 5);
   g.host.events.emit('kill:scratch', { npc: 'researcher_b', beat: 'scratch' });
@@ -553,20 +551,16 @@ test('after the rounds Voss breathes hard over the Lab B intercom until Jay walk
   fire(g, 'trigger:gallery_brief_spot');
   await advance(g, 0.1);
   assert.ok(caughtUp.length > atStart, 'and again once he is a few steps in');
-  assert.equal(count(g, 'sfx voss_panic_breath'), breaths, 'no waiting breaths after the drop starts');
+  assert.equal(count(g, 'sfx voss_panic_breath'), 0, 'no waiting breaths at any point');
 });
 
-test('a load between the rounds and the drop brings the breathing back; a load after the drop starts does not', () => {
+test('a load between the rounds and the drop plays no breathing either', async () => {
   const waiting = makeGame(['quiet_restore', 'drop_approach']);
   Object.assign(waiting.host.flags, { introSeen: true, briefingSeen: true, rounds_done: true });
   waiting.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
-  assert.equal(waiting.m.isRunning('drop_approach'), true);
-  assert.ok(waiting.log.includes('intercom labb on') && waiting.log.includes('sfx voss_panic_breath'));
-  const after = makeGame(['quiet_restore', 'drop_approach']);
-  Object.assign(after.host.flags, { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true });
-  after.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
-  assert.equal(after.m.isRunning('drop_approach'), false);
-  assert.equal(after.log.includes('sfx voss_panic_breath'), false);
+  await advance(waiting, 10);
+  assert.equal(waiting.log.includes('sfx voss_panic_breath'), false);
+  assert.equal(waiting.log.includes('intercom labb on'), false);
 });
 
 test('Hunched before Jay arrives (gallery-drop): from the end of the rounds, and after a load between them and the drop, Voss stands hunched holding her arm, not typing', async () => {

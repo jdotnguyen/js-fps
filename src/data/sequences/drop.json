@@ -10,37 +10,6 @@
     "do": "npcAnim",
     "npc": "researcher_b",
     "anim": "voss_hunch_hold"
-   },
-   {
-    "do": "intercom",
-    "id": "labb",
-    "state": "on"
-   },
-   {
-    "do": "loop",
-    "until": "trigger:gallery_enter",
-    "steps": [
-     {
-      "do": "sfx",
-      "id": "voss_panic_breath",
-      "at": "npc:researcher_b",
-      "gain": 0.5
-     },
-     {
-      "do": "wait",
-      "s": 2.7
-     },
-     {
-      "do": "sfx",
-      "id": "voss_panic_breath",
-      "at": "npc:researcher_b",
-      "gain": 0.5
-     },
-     {
-      "do": "wait",
-      "s": 3.2
-     }
-    ]
    }
   ]
  },

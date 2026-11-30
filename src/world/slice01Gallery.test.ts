@@ -5,6 +5,10 @@ import * as THREE from 'three';
 import { loadSlice01 } from './headlessSlice.ts';
 import { AMBIENT } from './level.ts';
 import { RENDER_TIERS } from '../render/tiers.ts';
+import { installAtlasForTests } from '../render/testing/stubAtlasRenderer.ts';
+import { lightBudgetOf } from './world.ts';
+
+installAtlasForTests();
 
 // openspec refresh-observation-gallery: the observation gallery (R03) as a clean, dim lounge for the
 // briefing and the drop (ADR-0014, ADR-0023).
@@ -79,30 +83,51 @@ test('R03 light slots: six ceilings, then the west lamp and the east pair; every
   assert.deepEqual(elsewhere.map((s) => [Math.round(s.pos.x * 100) / 100, Math.round(s.pos.z * 100) / 100]), [[8.8, 40]]);
 });
 
-// render-lighting spec (fidelity-first-rendering): every R03 fixture is a real light, and on every tier
-// R03's 9 and Lab B's 3 through the glass all light; on Medium and High the lamps and centre ceilings cast shadows.
-test('R03 and Lab B stay fully lit on every tier, with shadows where the tier has them', () => {
+// render-lighting spec (fidelity-first-rendering): every R03 fixture is a real light. On Low the 12 fill lights go to
+// R03's 9 and Lab B's 3 nearest the glass; on Medium and High both rooms are fully lit; on Medium the two nearest
+// opted-in lights cast shadows, and on High every one of them does, all six of Lab B's included (labb-dynamic-lights).
+test('R03 and Lab B stay lit on every tier, and on High every opted-in light in both casts shadows', () => {
   const real = (id: string): number => level.roomLights(id).filter((l) => l.light.light !== null).length;
   const shadowed = (id: string): number[] =>
     level.roomLights(id).flatMap((l, i) => (l.light.light instanceof THREE.SpotLight ? [i] : []));
   const at = (q: keyof typeof RENDER_TIERS): void => {
-    const t = RENDER_TIERS[q];
-    level.setLightBudget({ fillLights: t.fillLights, shadowLights: t.shadowLights, shadowMapSize: t.shadowMapSize });
+    level.setLightBudget(lightBudgetOf(RENDER_TIERS[q]));
     level.update(0, 1 / 60, new THREE.Vector3(8, 1.62, 17.4), false); // brief_jay
   };
   assert.equal(level.roomLights('R03').length, 9, 'nine lit fixtures');
+  assert.equal(level.roomLights('R04').length, 6, 'Lab B claims all six ceiling fixtures');
   at('low');
   assert.equal(real('R03'), 9, 'Low: every gallery fixture casts real light');
-  assert.equal(real('R04'), 3, 'Low: Lab B fully lit behind the glass');
+  assert.equal(real('R04'), 3, 'Low: the three Lab B lights nearest the glass light the room; the others only glow');
   assert.deepEqual(shadowed('R03'), [], 'Low: no room shadows');
   at('high');
   assert.equal(real('R03'), 9);
-  assert.equal(real('R04'), 3);
+  assert.equal(real('R04'), 6, 'High: all of Lab B lit');
   // roomLights lists claims in data order: ceilings 0, 2, 3, 5, then 1, 4, the lamps 6, 7, and 8.
   assert.deepEqual(shadowed('R03'), [4, 5, 6, 7], 'High: both centre ceilings and both lamps over the seating cast shadows');
+  assert.deepEqual(shadowed('R04'), [0, 1, 2, 3, 4, 5], 'High: every Lab B fixture casts shadows through the glass');
   at('medium');
+  assert.equal(real('R04'), 6, 'Medium: 16 fill lights cover both rooms');
   assert.equal(shadowed('R03').length, 2, 'Medium: the two nearest opted-in lights');
+  assert.deepEqual(shadowed('R04'), [], 'Medium: none left for Lab B');
   level.setLightBudget({ fillLights: 8, shadowLights: 0, shadowMapSize: 1024 });
+});
+
+test('Lab B: the six fixtures keep the room on one neutral white, with Voss\'s flickering key light over her bench', () => {
+  const lights = level.roomLights('R04');
+  const ids = (level.source.rooms.find((r) => r.id === 'R04')?.lights ?? []).map((l) => [l.id, l.slot, l.pattern, l.shadow]);
+  assert.deepEqual(ids, [
+    ['r04_ceil_glass_w', 0, 'steady', true],
+    ['r04_ceil_glass_mid', 1, 'steady', true],
+    ['r04_ceil_glass_e', 2, 'steady', true],
+    ['r04_ceil_back_w', 3, 'steady', true],
+    ['r04_ceil_key', 4, 'flicker', true],
+    ['r04_ceil_back_e', 5, 'steady', true],
+  ]);
+  for (const l of lights) assert.equal(l.light.pattern === 'flicker' || l.light.pattern === 'steady', true);
+  const victim = level.anchor('labb_victim')!.pos;
+  const dist = lights.map((l) => l.position.distanceTo(victim));
+  assert.equal(dist.indexOf(Math.min(...dist)), 4, 'the key light (slot 4) is the fixture nearest Voss');
 });
 
 test('the drop reaches every R03 fixture, lamps and shadow lights included, with drop.json unchanged', () => {

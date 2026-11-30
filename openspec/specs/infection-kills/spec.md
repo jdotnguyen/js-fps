@@ -436,30 +436,54 @@ heard as any other footstep.
 ### Requirement: Voss's staged run to the glass
 In the Lab B kill's panic beat, Voss SHALL be thrown forward by a jolt from inside into the bench beside her, sweep it
 clear, double over and cough blood, push off, then crouch-walk to the glass holding her stomach with both hands: hips low,
-bent well forward, head hung down, her forearms never sinking into her belly. Blood SHALL run from her mouth from the second
-cough until she reaches the glass, and she SHALL gag twice on the way, a small spray of blood with each. On the way she SHALL
-lurch hip-first into the prep cart and knock it over, her hands staying on her stomach. Where she touches the bench or the
-cart, her hand or hip SHALL meet that surface.
+bent well forward, head hung down, her forearms never sinking into her belly. From the bench she SHALL walk one straight
+line to her spot at the pane, facing the way she walks, with no sidestep. Blood SHALL run from her mouth from the second
+cough until she reaches the glass, and she SHALL gag twice on the way, a small spray of blood with each. The prep cart SHALL
+stand in her way: she SHALL fall forward onto it with both hands on its rail and drive it ahead of her toward the glass until
+it swings away to her left and goes over, clear of the rest of her walk, then let go and carry on to the glass. Where she
+touches the bench or the cart, her hand or hip SHALL meet that surface.
 
 #### Scenario: The actions in order
 - **WHEN** the panic beat plays
-- **THEN** she hits the bench, sweeps it, doubles over, pushes off, crouch-walks, lurches into the cart, knocks it over and reaches the glass, in that order
+- **THEN** she hits the bench, sweeps it, doubles over, pushes off, crouch-walks, falls onto the cart with both hands, pushes it over and reaches the glass, in that order
+
+#### Scenario: Straight to the glass
+- **WHEN** she walks from the bench to the glass
+- **THEN** she stays within 5 cm of the straight line between them and never faces more than 10 degrees off the way she is going
+
+#### Scenario: She pushes the cart over
+- **WHEN** she reaches the cart
+- **THEN** both her hands stay on its rail while it rolls at least 35 cm ahead of her toward the glass, upright, and it then goes over and comes to rest on its side to the left of her line
 
 #### Scenario: Crouched to the glass
 - **WHEN** she walks from the bench to the glass
-- **THEN** her hips are at least 12 cm lower than when the run starts, she leans forward at least 28 degrees, and both hands stay at her stomach
+- **THEN** her hips are at least 12 cm lower than when the run starts, she leans forward at least 28 degrees, and both hands stay at her stomach except while they push the cart
 
 #### Scenario: Bleeding from the mouth on the way
 - **WHEN** she has coughed blood over the bench and walks to the glass
 - **THEN** blood drips from her mouth, falling from wherever her head goes, until she reaches the glass, and each of her two gags sprays a little more from her mouth
 
 #### Scenario: Contacts touch
-- **WHEN** her hand or hip strikes the bench, or her hip strikes the cart
+- **WHEN** her hand or hip strikes the bench, or her hands take the cart's rail
 - **THEN** that part of her is within 5 cm of the surface at the moment of contact and does not pass through it
 
 #### Scenario: Nothing walked through
 - **WHEN** her body is sampled at every frame of the panic beat
 - **THEN** no part of her passes through the bench, the gurney, the cart or the glass
+
+### Requirement: Kill jolts keep their authored response
+A kill's `kick` events SHALL jolt the victim with the scripted response the kill beats were authored against: the struck
+joint and at most two of its parents, the push falling to under half at each, on its own spring, and never more than
+1 rad on any joint. Death spasms, an enemy's melee swing and the heavy slam SHALL use the same response. Gunshot hit
+reactions SHALL use a separate response, and retuning it SHALL NOT change any kill.
+
+#### Scenario: Combat hits retuned
+- **WHEN** gunshot hit reactions are made livelier
+- **THEN** Voss's burst and Priya's surveillance rise move exactly as before, with no arms thrown out and no head whiplash from a jolt to the chest
+
+#### Scenario: The strongest jolt
+- **WHEN** Voss's burst jolts her chest at strength 2.5
+- **THEN** no joint swings more than 1 rad from the jolt
 
 ### Requirement: A kill victim's scream moves her jaw with its loudness
 While a kill's victim screams a recorded line, her jaw SHALL open with the recording's loudness: wider when it is louder

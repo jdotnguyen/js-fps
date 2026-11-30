@@ -213,6 +213,10 @@ test('the kill table checks the staged run\'s events: a sweep, a tip, a touch on
   ok({ do: 'tip', prop: 'labb_cart', s: 0.7 });
   ok({ do: 'touch', part: 'chest', mark: 'glass', gap: 0.13 });
   ok({ do: 'touch', part: 'hand_L', mark: 'labb_bench_top', slide: true });
+  // Her hands on the cart's rail as she pushes it (voss-cart-push): a point in the prop's own frame, any kill kind.
+  ok({ do: 'touch', part: 'hand_R', follow: { prop: 'labb_cart', point: [0.38, 0.95, 0.33] }, hold: 1 });
+  bad({ do: 'touch', part: 'hand_R', follow: { prop: 'labb_cart', point: [0.38, 0.95] } }, /follow on a prop/);
+  bad({ do: 'touch', part: 'hand_R', follow: { prop: 'labb_cart', point: [0, 1, 0], attacker: 'head' } }, /follow on a prop/);
   bad({ do: 'sweep', from: 'labb_bench_sweep', dir: 'back', reach: 0.9 }, /sweep needs/);
   bad({ do: 'sweep', dir: [1, 0], reach: 0.9 }, /sweep needs/);
   bad({ do: 'tip', prop: 'labb_cart' }, /tip needs/);

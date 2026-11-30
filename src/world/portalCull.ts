@@ -241,6 +241,14 @@ export class PortalCuller {
     return out;
   }
 
+  /** Rooms joined to `room` by any portal or visibility link, open or shut (light budgets plan for the open case). */
+  linkedRooms(room: string, out: string[] = []): string[] {
+    out.length = 0;
+    for (const e of this.outgoing.get(room) ?? []) if (!out.includes(e.to)) out.push(e.to);
+    for (const fb of this.fallbacksByRoom.get(room) ?? []) if (!out.includes(fb.to)) out.push(fb.to);
+    return out;
+  }
+
   private computeHeadlessBfs(curRoom: string, visibleOut: Set<string>): void {
     const q = this.bfsQueue;
     q.length = 0;

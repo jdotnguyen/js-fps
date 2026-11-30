@@ -91,6 +91,16 @@ export function joints(body: Humanoid): Map<JointName, THREE.Vector3> {
   return new Map(JOINT_NAMES.map((j) => [j, body.jointWorld(j, new THREE.Vector3())]));
 }
 
+/**
+ * The cart as a solid for a pose of it (its origin is the floor under its middle). PREP_CART: 0.9 x 0.5 m, its top 0.9 m
+ * up (the handles stand 3 cm above it). Its box's middle is 0.465 m up its own axis, so the box follows it over as it tips.
+ */
+export function cartSolidAt(pos: THREE.Vector3, rotation: THREE.Quaternion): Solid {
+  const mid = new THREE.Vector3(0, 0.465, 0).applyQuaternion(rotation).add(pos);
+  const m = new THREE.Matrix4().compose(mid, rotation, new THREE.Vector3(1, 1, 1));
+  return { id: 'cart', inv: m.invert(), half: new THREE.Vector3(0.45, 0.465, 0.25), top: 0.93 };
+}
+
 export async function labBKill(opts: { fps?: number; creature?: boolean } = {}) {
   const fps = opts.fps ?? 60;
   sharedMocapLibrary().addPack('voss', json('cast/voss/mocap.json') as RawMocapFile);
@@ -133,6 +143,11 @@ export async function labBKill(opts: { fps?: number; creature?: boolean } = {}) 
     },
     warn: (m) => warnings.push(m),
     kills: validate(validateKillTable, json('kills.json'), 'kills'),
+    // The cart moves as she pushes it over (voss-cart-push), as in the game with physics off.
+    propPose: (id) => level.propPose(id),
+    afterPose: (id) => level.afterPose(id),
+    moveProp: (id, pos, rotation) => void level.setPropPose(id, pos, rotation),
+    layOut: (group) => void level.layOut(group),
   });
   npcs.setResolver((ref) => {
     const a = level.anchor(String(ref).replace('anchor:', ''));
@@ -152,8 +167,8 @@ export async function labBKill(opts: { fps?: number; creature?: boolean } = {}) 
   const ask = (): void => emit('speech:ended', { id: LAB_B_KILL.lines.scratch });
   const beatAt = (b: string): number => emitted.find((e) => e.name === `kill:${b}`)?.at ?? -1;
 
-  // Lab B's furniture as solids: its static colliders by where they stand, and the cart (this kit never moves it) as its
-  // turned box.
+  // Lab B's furniture as solids: its static colliders by where they stand, and the cart (moved as she pushes it over) as
+  // its turned box.
   const box = (id: string, near: [number, number]): Solid => {
     const c = level.collision.find(near[0] - 0.05, near[1] - 0.05, near[0] + 0.05, near[1] + 0.05).filter((k) => k.maxY > 0.5 && k.maxY < 1.5 && k.enabled !== false)[0];
     if (!c) throw new Error(`no collider at ${near.join(', ')}`);
@@ -164,9 +179,7 @@ export async function labBKill(opts: { fps?: number; creature?: boolean } = {}) 
   const cartSolid = (): Solid => {
     const o = cartProp.object;
     o.updateMatrixWorld(true);
-    // PREP_CART: 0.9 x 0.5 m, its top 0.9 m up (the handles stand 3 cm above it).
-    const m = new THREE.Matrix4().compose(o.getWorldPosition(new THREE.Vector3()).setY(0.465), o.getWorldQuaternion(new THREE.Quaternion()), new THREE.Vector3(1, 1, 1));
-    return { id: 'cart', inv: m.invert(), half: new THREE.Vector3(0.45, 0.465, 0.25), top: 0.93 };
+    return cartSolidAt(o.getWorldPosition(new THREE.Vector3()), o.getWorldQuaternion(new THREE.Quaternion()));
   };
   /** The pane she pounds on: its plane (z), the side she is on facing +z. */
   const glassZ = level.anchor('labb_glass')!.pos.z + 0.06;

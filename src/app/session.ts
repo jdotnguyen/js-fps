@@ -56,7 +56,7 @@ import { WaterSystem } from '../render/water/system.ts';
 import { WaterSplashes } from '../render/water/splashes.ts';
 import { Sparks } from '../render/fx/sparks.ts';
 import { WaterDisturbances, type SplashEvent, type StepKind } from '../world/waterDisturbances.ts';
-import type { LightBudget, World } from '../world/world.ts';
+import { lightBudgetOf, type World } from '../world/world.ts';
 import type { DemoRoomAudio } from '../world/demoRoomAudio.ts';
 import { AMBIENCE_PRESETS, AmbienceDirector, type StationPhase } from '../audio/ambience.ts';
 import { DoorAudio } from '../audio/doorAudio.ts';
@@ -577,7 +577,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
       return tier;
     };
-    const lightBudgetOf = (t: RenderTier): LightBudget => ({ fillLights: t.fillLights, shadowLights: t.shadowLights, shadowMapSize: t.shadowMapSize, cookieSpots: t.cookieSpots });
     const scene = bundle?.scene ?? createStationScene();
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -2182,8 +2181,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             setTimeout(() => {
               sequences?.cancelAll();
               Object.assign(game.flags, { introSeen: true, briefingSeen: true, rounds_done: true });
-              // The rounds sequence raises the Lab B blinds and starts Voss's breathing over the intercom as it ends; the
-              // jump skips it. Jay starts in the Commons, so the walk back to the gallery (where the drop starts) is heard.
+              // The rounds sequence raises the Lab B blinds and sets Voss hunched (`drop:approach`) as it ends; the jump
+              // skips it. Jay starts in the Commons, so the walk back to the gallery (where the drop starts) is played.
               events.emit('blinds:set' as never, { id: 'labb', state: 'up', instant: true } as never);
               events.emit('drop:approach' as never, {} as never);
               hud.setFade(0, 0.4);
@@ -2528,6 +2527,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         splashes?.update(sceneDt, renderer!.getDrawingBufferSize(splashSize).y, camera.fov);
         sparks?.update(sceneDt, splashSize.y, camera.fov);
         if (!coverFeed) {
+          // Shadow-atlas tiles first (High): the water reflection and the main render both sample them.
+          world!.renderShadows?.(renderer!, camera);
           waterSystem?.update(renderer!, sceneDt, scene, camera);
           post!.render(simTime, viewmodel!.aimFocus);
         }
@@ -2693,6 +2694,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     world.update(0, 1 / 60, camera.position, settings.get().reducedFlashing);
     viewmodel.update(1 / 60);
     renderer.shadowMap.needsUpdate = true;
+    world.renderShadows?.(renderer, camera);
     waterSystem?.update(renderer, 1 / 60, scene, camera);
     // Warm each weapon's skinned focus mask and the composite during loading (shotgun-ads-alignment-and-focus D6): the two
     // models' skins build separate mask programs, which would otherwise compile on the first aimed frame.

@@ -16,7 +16,11 @@ test('each tier holds the render-quality spec values', () => {
   };
   assert.deepEqual(row('low'), [12, 0, 512, 1, false, 8, 15]);
   assert.deepEqual(row('medium'), [16, 2, 1024, 1.25, true, 8, 15]);
-  assert.deepEqual(row('high'), [32, 6, 2048, Infinity, true, 'max', 40]);
+  assert.deepEqual(row('high'), [32, 2, 2048, Infinity, true, 'max', 40]);
+  // High: no fixed shadow-light count. Two native spots carry light patterns; the atlas shadows every other opted-in
+  // visible light, and the fill pool grows to the level's peak (render-lighting spec).
+  assert.deepEqual([RENDER_TIERS.low.shadowAtlasTile, RENDER_TIERS.medium.shadowAtlasTile, RENDER_TIERS.high.shadowAtlasTile], [0, 0, 1024]);
+  assert.deepEqual([RENDER_TIERS.low.fillToPeak, RENDER_TIERS.medium.fillToPeak, RENDER_TIERS.high.fillToPeak], [false, false, true]);
   assert.deepEqual([RENDER_TIERS.low.gtao, RENDER_TIERS.medium.gtao, RENDER_TIERS.high.gtao], [false, false, true], 'GTAO stays High only');
   assert.deepEqual([RENDER_TIERS.low.bloom, RENDER_TIERS.medium.bloom, RENDER_TIERS.high.bloom], [false, true, true], 'bloom stays Medium and High');
 });
@@ -39,29 +43,34 @@ test('anisotropy is the GPU maximum on High and at most 8 elsewhere', () => {
 
 test('a roomy GPU keeps the tier as written, with no warnings', () => {
   const { tier, warnings } = clampTier(RENDER_TIERS.high, { maxTextures: 16, maxFragmentUniforms: 1024, materialUnits: 6 });
-  assert.equal(tier.shadowLights, 6);
+  assert.equal(tier.shadowLights, 2);
   assert.equal(tier.cookieSpots, 2);
   assert.equal(tier.fillLights, 32);
+  assert.equal(tier.shadowAtlasTile, 1024);
+  // 1024 - 128 reserved - (2 + 1) spots x 7 = 875 vectors -> up to 291 fill lights when a level needs them.
+  assert.equal(tier.fillLightsMax, 291);
   assert.deepEqual(warnings, []);
 });
 
 test('low GPU limits cut the patterns, shadow and fill pools and warn about each', () => {
-  const { tier, warnings } = clampTier(RENDER_TIERS.high, { maxTextures: 9, maxFragmentUniforms: 224, materialUnits: 5 });
-  assert.equal(tier.shadowLights, 2, '9 units - 5 for materials - 2 for the flashlight (shadow and lens)');
+  const { tier, warnings } = clampTier(RENDER_TIERS.high, { maxTextures: 10, maxFragmentUniforms: 224, materialUnits: 5 });
+  assert.equal(tier.shadowLights, 1, '10 units - 5 for materials - 2 for the flashlight (shadow and lens) - 2 for the shadow atlas');
   assert.equal(tier.cookieSpots, 0, 'patterns go first');
-  // 224 - 128 reserved - (2 + 1) spots x 7 = 75 vectors -> 25 point lights.
-  assert.equal(tier.fillLights, 25);
+  assert.equal(tier.shadowAtlasTile, 1024, 'the atlas stays: its lights cost no texture units');
+  // 224 - 128 reserved - (1 + 1) spots x 7 = 82 vectors -> 27 point lights.
+  assert.equal(tier.fillLights, 27);
+  assert.equal(tier.fillLightsMax, 27);
   assert.equal(warnings.length, 3);
   assert.match(warnings[0]!, /light patterns 2 -> 0/);
-  assert.match(warnings[1]!, /shadow lights 6 -> 2/);
-  assert.match(warnings[2]!, /fill lights 32 -> 25/);
-  assert.equal(RENDER_TIERS.high.shadowLights, 6, 'the table itself is untouched');
+  assert.match(warnings[1]!, /shadow lights 2 -> 1/);
+  assert.match(warnings[2]!, /fill lights 32 -> 27/);
+  assert.equal(RENDER_TIERS.high.shadowLights, 2, 'the table itself is untouched');
 });
 
 test('light patterns are cut before shadow lights when texture units run short', () => {
-  // 16 units, 7 for the heaviest material, 2 for the flashlight: 7 left for 6 shadow lights and their patterns.
-  const { tier, warnings } = clampTier(RENDER_TIERS.high, { maxTextures: 16, maxFragmentUniforms: 1024, materialUnits: 7 });
-  assert.equal(tier.shadowLights, 6);
+  // 16 units, 9 for the heaviest material, 2 for the flashlight, 2 for the atlas: 3 left for 2 shadow lights and their patterns.
+  const { tier, warnings } = clampTier(RENDER_TIERS.high, { maxTextures: 16, maxFragmentUniforms: 1024, materialUnits: 9 });
+  assert.equal(tier.shadowLights, 2);
   assert.equal(tier.cookieSpots, 1);
   assert.deepEqual(warnings.map((w) => w.split(':')[0]), ['light patterns 2 -> 1']);
   assert.equal(RENDER_TIERS.medium.cookieSpots, 1);
@@ -97,7 +106,8 @@ test('clearcoat maps count: the Juggernaut\'s face material needs 8 units, like 
   // map, normal, roughness, metalness, ao, clearcoat normal, the scene environment and dfgLUT.
   assert.equal(materialTextureUnits(m, true), 8);
   const high = clampTier(RENDER_TIERS.high, { maxTextures: 16, maxFragmentUniforms: 1024, materialUnits: 8 }).tier;
-  assert.equal(high.shadowLights, 6, 'High keeps its 6 shadow lights');
+  assert.equal(high.shadowLights, 2, 'High keeps its 2 native shadow lights');
+  assert.equal(high.cookieSpots, 2, 'and both light patterns');
 });
 
 test('a standard material also binds the DFG lookup table (r187), as the linked program shows', () => {
@@ -105,13 +115,13 @@ test('a standard material also binds the DFG lookup table (r187), as the linked 
   // map, aoMap, normal, roughness, metalness, the scene environment and dfgLUT: 7, as steelBrushed links in the game.
   assert.equal(materialTextureUnits(m, true), 7);
   assert.equal(materialTextureUnits(new THREE.MeshBasicMaterial({ map: new THREE.Texture() }), true), 1);
-  // The game's heaviest materials (hull plates, lab decals) then reach 8: High on a 16-unit GPU keeps 6 shadow lights
-  // and 2 units for the flashlight, with no room left for a patterned spot.
+  // The game's heaviest materials (hull plates, lab decals) then reach 8: High on a 16-unit GPU fits 2 native shadow
+  // lights with both patterns, 2 units for the flashlight and 2 for the shadow atlas, exactly.
   const { tier, warnings } = clampTier(RENDER_TIERS.high, { maxTextures: 16, maxFragmentUniforms: 1024, materialUnits: 8 });
-  assert.equal(tier.shadowLights + tier.cookieSpots + 8 + 2, 16);
-  assert.equal(tier.shadowLights, 6);
-  assert.equal(tier.cookieSpots, 0);
-  assert.equal(warnings.length, 1);
+  assert.equal(tier.shadowLights + tier.cookieSpots + 8 + 2 + 2, 16);
+  assert.equal(tier.shadowLights, 2);
+  assert.equal(tier.cookieSpots, 2);
+  assert.equal(warnings.length, 0);
 });
 
 test('post passes follow the tier: AO on High, bloom and SMAA on Medium and High, off on Low', () => {
