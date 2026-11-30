@@ -27,6 +27,7 @@
       "maskSeated": [-0.075, 1.149, -2.62],
       "maskUpright": [-0.163, 1.33, -2.17],
       "maskLean": [-0.17, 1.08, -1.585],
+      "maskReach": [-0.193, 1.03, -1.475],
       "phone": [-0.3835, 0.43, -1.377],
       "tablet": [0.02, 0.526, -1.45],
       "hand": [-0.425, 0.44, -1.42],
@@ -109,7 +110,7 @@
         "ease": "inOut",
         "keys": [
           { "t": 3.5, "on": "phone", "range": 0.12, "bokeh": 5 },
-          { "t": 5.5, "on": "maskLean", "range": 0.2, "bokeh": 5 }
+          { "t": 5.5, "on": "maskReach", "range": 0.2, "bokeh": 5 }
         ]
       },
       "lines": [

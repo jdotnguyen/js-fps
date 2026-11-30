@@ -150,7 +150,7 @@ test('focus: the hand close-ups are on the hand with the room a blur, and the lo
   const h1 = low.lines[0]!;
   near(blurOf(view('phoneLow', h1.at), mark('phone')), 0, 'on the phone as Hale starts');
   const ends = h1.at + lineSeconds(h1.id);
-  near(blurOf(view('phoneLow', ends), mark('maskLean')), 0, 'on the mask as he finishes');
+  near(blurOf(view('phoneLow', ends), mark('maskReach')), 0, 'on the mask as he finishes');
   assert.ok(blurOf(view('phoneLow', ends), mark('phone')) > 1);
 });
 
