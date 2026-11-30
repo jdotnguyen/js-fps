@@ -20,14 +20,30 @@ export interface WeaponModelSpec {
   bone: string;
   /** The muzzle (model space, rest pose, model units), carried by `bone` so it follows the recoil animation. */
   muzzle: [number, number, number];
+  /**
+   * The rear sight the eye looks through (model space, `Rest` frame, model units): the shotgun's ghost ring aperture centre,
+   * the pistol's rear notch centre at the height of its ears. Aim poses are held to this line (shotgun-ads-alignment-and-focus D1).
+   */
+  rearSight: [number, number, number];
+  /** The front sight's tip, same space: the shotgun's front post, the pistol's front blade. */
+  frontSight: [number, number, number];
 }
 
 /** Metres per model unit: a gloved hand is 8 units (0.19 m), the shotgun 42 (1.0 m), the Colt 11 (0.26 m). */
 export const MODEL_SCALE = 0.024;
 
+// Sight points were measured in ?vmlab on the skinned `Rest` frame: the shotgun's ring by flood-filling its aperture, the post
+// at the top of its blade; the pistol's notch midway between the ears' inner edges, the blade at the middle of its top edge
+// (the slide is rolled about 15 degrees in `Rest`, so both tops slope).
 export const WEAPON_MODELS: Record<WeaponId, WeaponModelSpec> = {
-  pistol: { url: 'assets/models/weapons/pistol.glb', scale: MODEL_SCALE, ref: [-0.487, 29.433, 10.256], bone: 'Base', muzzle: [-0.66, 31.1, 18.3] },
-  shotgun: { url: 'assets/models/weapons/shotgun.glb', scale: MODEL_SCALE, ref: [-0.776, 31.123, 6.167], bone: 'Base', muzzle: [-2.26, 31.4, 33.0] },
+  pistol: {
+    url: 'assets/models/weapons/pistol.glb', scale: MODEL_SCALE, ref: [-0.487, 29.433, 10.256], bone: 'Base', muzzle: [-0.66, 31.1, 18.3],
+    rearSight: [-0.357, 31.99, 9.345], frontSight: [-0.402, 31.823, 17.394],
+  },
+  shotgun: {
+    url: 'assets/models/weapons/shotgun.glb', scale: MODEL_SCALE, ref: [-0.776, 31.123, 6.167], bone: 'Base', muzzle: [-2.26, 31.4, 33.0],
+    rearSight: [-2.36, 33.055, 8.445], frontSight: [-2.552, 32.624, 32.42],
+  },
 };
 
 /** Clip names, with the "Armature|" prefix the export adds stripped. `Rest` is made here (see GlbWeapon). */

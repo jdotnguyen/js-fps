@@ -24,7 +24,7 @@ function weapon(id: WeaponId, clips: Record<string, number>): GlbWeapon {
   const animations = Object.entries(clips).map(
     ([name, len]) => new THREE.AnimationClip(`Armature|${name}`, len, [new THREE.VectorKeyframeTrack('Base.position', [0, len], [0, 0, 0, 0, 0, 0])]),
   );
-  return new GlbWeapon(id, { scene, animations }, { url: '', scale: 0.024, ref: [0, 0, 0], bone: 'Base', muzzle: [0, 0, 0] });
+  return new GlbWeapon(id, { scene, animations }, { url: '', scale: 0.024, ref: [0, 0, 0], bone: 'Base', muzzle: [0, 0, 0], rearSight: [0, 0, 0], frontSight: [0, 0, 1] });
 }
 
 interface Rig {
@@ -95,24 +95,77 @@ function rig(reducedMotion = false): Rig {
 
 const times = (r: Rig, what: string): number[] => r.log.filter((e) => e.what === what).map((e) => e.t);
 
-test('pistol focus follows interrupted aim and clears on hide or shotgun switch', () => {
+/** Aim focus for the current weapon (a copy: the getter reuses its object). */
+const focus = (r: Rig): { weapon: WeaponId; amount: number } => ({ ...r.vm.aimFocus });
+
+for (const id of ['pistol', 'shotgun'] as const) {
+  test(`${id} focus follows an interrupted aim and clears while the weapon is hidden`, () => {
+    const r = rig();
+    if (id === 'shotgun') {
+      r.press('weapon2');
+      r.step(2);
+    }
+    r.player.aimBlend = 0.5;
+    r.step(DT);
+    const half = focus(r);
+    assert.equal(half.weapon, id);
+    assert.ok(half.amount > 0 && half.amount < 1);
+    // Released halfway: the softness reverses smoothly instead of snapping.
+    r.player.aimBlend = 0.25;
+    r.step(DT);
+    assert.ok(focus(r).amount > 0 && focus(r).amount < half.amount);
+    r.player.aimBlend = 0;
+    r.step(DT);
+    assert.equal(focus(r).amount, 0);
+    r.player.aimBlend = 1;
+    r.step(DT);
+    assert.equal(focus(r).amount, 1);
+    r.vm.group.visible = false;
+    assert.equal(focus(r).amount, 0);
+  });
+}
+
+for (const [from, key, to] of [['pistol', 'weapon2', 'shotgun'], ['shotgun', 'weapon1', 'pistol']] as const) {
+  test(`switching ${from} to ${to} while aimed hands the focus over through zero`, () => {
+    const r = rig();
+    if (from === 'shotgun') {
+      r.press('weapon2');
+      r.step(2);
+    }
+    r.player.aimBlend = 1;
+    r.step(DT);
+    assert.deepEqual(focus(r), { weapon: from, amount: 1 });
+    r.press(key);
+    const trace = [focus(r)];
+    for (let i = 0; i < 2 / DT; i++) {
+      r.step(DT);
+      trace.push(focus(r));
+    }
+    const at = trace.findIndex((f) => f.weapon === to);
+    assert.ok(at > 0, 'the switch happens');
+    // Neither weapon shows much focus around the swap, so the old profile never lands on the new model.
+    assert.ok(trace[at - 1]!.amount < 0.02 && trace[at]!.amount < 0.02, `${trace[at - 1]!.amount} then ${trace[at]!.amount}`);
+    // The outgoing focus only clears as the weapon leaves; the incoming one only builds as it rises.
+    for (let i = 1; i < at; i++) assert.ok(trace[i]!.amount <= trace[i - 1]!.amount + 1e-9);
+    for (let i = at + 1; i < trace.length; i++) assert.ok(trace[i]!.amount >= trace[i - 1]!.amount - 1e-9);
+    assert.deepEqual(trace.at(-1), { weapon: to, amount: 1 });
+  });
+}
+
+test('the shotgun focus fades out while a reload takes the gun off the sights, and returns as it comes back', () => {
   const r = rig();
-  r.player.aimBlend = 0.5;
-  r.step(DT);
-  const half = r.vm.pistolAim;
-  assert.ok(half > 0 && half < 1);
-  r.player.aimBlend = 0.25;
-  r.step(DT);
-  assert.ok(r.vm.pistolAim > 0 && r.vm.pistolAim < half);
-  r.vm.group.visible = false;
-  assert.equal(r.vm.pistolAim, 0);
-  r.player.aimBlend = 1;
-  r.step(DT);
-  assert.equal(r.vm.pistolAim, 1);
   r.press('weapon2');
   r.step(2);
-  assert.equal(r.vm.weapon, 'shotgun');
-  assert.equal(r.vm.pistolAim, 0);
+  r.player.aimBlend = 1;
+  fireShots(r, 1, 1);
+  assert.equal(focus(r).amount, 1, 'a shot and the pump leave the focus alone');
+  r.press('reload');
+  r.step(0.6);
+  assert.ok(r.vm.reloading);
+  assert.equal(focus(r).amount, 0);
+  r.step(3);
+  assert.ok(!r.vm.reloading);
+  assert.equal(focus(r).amount, 1);
 });
 
 /** Fire `n` shots, leaving the cooldown (and for the shotgun the pump) between them. */

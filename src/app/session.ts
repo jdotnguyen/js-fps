@@ -902,7 +902,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       difficulty: () => currentPreset(),
       world: world.playerWorld,
     });
-    post = createPost(renderer, scene, camera, settings.get().quality, weaponModels.pistol.model);
+    post = createPost(renderer, scene, camera, settings.get().quality, {
+      pistol: weaponModels.pistol.model,
+      shotgun: weaponModels.shotgun.model,
+    });
     if (launch.debug.enabled) (globalThis as { __post?: unknown }).__post = post;
     // The claw marks a hit leaves on the view (player-hit-feedback); until the atlas is in, a hit leaves none.
     const hitMarks = new HitMarks();
@@ -2526,7 +2529,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         sparks?.update(sceneDt, splashSize.y, camera.fov);
         if (!coverFeed) {
           waterSystem?.update(renderer!, sceneDt, scene, camera);
-          post!.render(simTime, viewmodel!.pistolAim);
+          post!.render(simTime, viewmodel!.aimFocus);
         }
         feedGl!.overlay(coverFeed, coverFeed !== null);
         if (programWatch) {
@@ -2691,7 +2694,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     viewmodel.update(1 / 60);
     renderer.shadowMap.needsUpdate = true;
     waterSystem?.update(renderer, 1 / 60, scene, camera);
-    post.render(0, 1); // Warm the skinned pistol mask and its composite during loading.
+    // Warm each weapon's skinned focus mask and the composite during loading (shotgun-ads-alignment-and-focus D6): the two
+    // models' skins build separate mask programs, which would otherwise compile on the first aimed frame.
+    post.render(0, { weapon: 'pistol', amount: 1 });
+    post.render(0, { weapon: 'shotgun', amount: 1 });
     await yieldFrame();
     renderer.shadowMap.needsUpdate = true;
     post.render(1 / 60);

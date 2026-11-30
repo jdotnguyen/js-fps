@@ -116,7 +116,9 @@ interface Spec {
 
 const SPECS: Record<WeaponId, Spec> = {
   // Pose positions place the model's reference point (glbWeapons.ts: the grip) in camera space, metres; rotations pivot about it.
-  // The hip pose is the authored framing seen from a forward eye (design D2); aim puts the sights on the view axis. Sprint and
+  // The hip pose is the authored framing seen from a forward eye (design D2); aim puts the sights (WEAPON_MODELS rearSight and
+  // frontSight) on the view axis, pitched and turned to the sight line with the rear sight about 0.104 m from the eye, and
+  // sights.test.ts holds it there (shotgun-ads-alignment-and-focus D2). Sprint and
   // lowered pitch the muzzle DOWN (negative x): the old poses pitched it up, which swings a 1 m shotgun barrel across the view.
   pistol: {
     feel: { swayPos: 1, swayRot: 1, weight: 0, idle: 1, bob: 1, strafe: 0, twist: 0, soft: false },
@@ -129,7 +131,7 @@ const SPECS: Record<WeaponId, Spec> = {
     kick: 1.4,
     poses: {
       hip: { p: [0.012, -0.095, -0.126], r: [0, 0, 0] },
-      aim: { p: [-0.004, -0.061, -0.126], r: [0, 0, 0] },
+      aim: { p: [0.003, -0.0609, -0.1273], r: [0.0207, 0.0056, 0] },
       sprint: { p: [0, -0.1, -0.1], r: [-0.3, 0.45, -0.2] },
       lowered: { p: [-0.018, -0.3, -0.1], r: [-0.7, 0.3, 0] },
     },
@@ -145,12 +147,26 @@ const SPECS: Record<WeaponId, Spec> = {
     kick: 3.6,
     poses: {
       hip: { p: [0.019, -0.076, -0.025], r: [0, 0, 0] },
-      aim: { p: [-0.036, -0.055, -0.05], r: [0, 0, 0] },
+      aim: { p: [-0.0376, -0.0473, -0.0505], r: [0.018, 0.008, 0] },
       sprint: { p: [0.07, -0.1, -0.06], r: [-0.3, 0.55, -0.2] },
       lowered: { p: [0.029, -0.45, -0.06], r: [-0.9, 0.3, 0] },
     },
   },
 };
+
+/** A weapon's authored aim pose (camera space, about the grip), read by the sight alignment test. */
+export function aimPose(id: WeaponId): Readonly<Pose> {
+  return SPECS[id].poses.aim;
+}
+
+/** The ADS focus input: which weapon's profile, and how strongly (0 to 1). */
+export interface AimFocus {
+  weapon: WeaponId;
+  amount: number;
+}
+
+/** Seconds for the shotgun's focus to leave and return around a reload (about ReloadStart's and ReloadEnd's lengths). */
+const ON_SIGHTS_TIME = 0.35;
 
 export interface ViewmodelDeps {
   scene: THREE.Scene;
@@ -275,6 +291,9 @@ export class Viewmodel {
   private heldBlend = 0;
   private readonly tmp = new THREE.Vector3();
   private readonly offFootstep: () => void;
+  private readonly focus: AimFocus = { weapon: 'pistol', amount: 0 };
+  /** 1 while the weapon is on its sight line, easing to 0 through a shotgun reload's shells and back during ReloadEnd. */
+  private onSights = 1;
 
   constructor(deps: ViewmodelDeps) {
     this.d = deps;
@@ -391,9 +410,27 @@ export class Viewmodel {
     return this.current;
   }
 
-  get pistolAim(): number {
-    if (!this.group.visible || !this.rigs.pistol.root.visible || this.current !== 'pistol') return 0;
-    return ease(this.aimBlend) * (1 - this.lowerAmount());
+  /**
+   * What the ADS focus pass draws (shotgun-ads-alignment-and-focus D5): the current weapon, and how far into the sight picture it
+   * visibly is. The amount is the eased aim (never the shotgun's sprung overshoot), scaled down by the holster, by a switch (to
+   * zero as the old weapon finishes lowering, back up as the new one rises, so neither weapon shows the other's profile) and by a
+   * shotgun reload taking the gun off the sight line. Zero while the weapon is hidden. The object is reused; read it, don't keep it.
+   */
+  get aimFocus(): Readonly<AimFocus> {
+    const f = this.focus;
+    f.weapon = this.current;
+    f.amount = !this.group.visible || !this.rigs[this.current].root.visible
+      ? 0
+      : ease(this.aimBlend) * (1 - this.lowerAmount()) * this.switchShown() * ease(this.onSights);
+    return f;
+  }
+
+  /** How much of the current weapon a switch has in view: 1 - 0 while it lowers, 0 - 1 as the next one rises. */
+  private switchShown(): number {
+    const t = THREE.MathUtils.clamp(this.phaseT, 0, 1);
+    if (this.phase === 'lowering') return 1 - ease(t);
+    if (this.phase === 'raising') return ease(t);
+    return 1;
   }
 
   /** Currently carried camera-space prop (`power_cell`) or `null` when carrying a weapon. */
@@ -514,6 +551,8 @@ export class Viewmodel {
 
     this.updateSwitch(dt);
     this.updateReload(dt);
+    const offSights = this.reload?.kind === 'shotgun' && this.reload.stage !== 'exit';
+    this.onSights = approach(this.onSights, offSights ? 0 : 1, dt / ON_SIGHTS_TIME);
     this.updateTimeline();
     this.rigs[this.current].update(dt);
     this.updatePose(dt);

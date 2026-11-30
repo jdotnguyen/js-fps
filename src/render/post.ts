@@ -16,7 +16,8 @@ import { N8AOPostPass } from 'n8ao';
 import type { Settings } from '../core/settings.ts';
 import { CLEAR_RADIUS, MARK_SLOTS, markRect, markState, type HitMarks } from './hitMarks.ts';
 import { RENDER_TIERS } from './tiers.ts';
-import { PistolFocusPass } from './pistolFocus.ts';
+import { WeaponFocusPass } from './weaponFocus.ts';
+import type { WeaponId } from './viewmodel/rig.ts';
 import { createAdaptUniforms, EyeAdaptationPass, type AdaptUniforms } from './eyeAdaptation.ts';
 
 /** Final grade (ADR-0002): eye adaptation, chromatic aberration, lift/gain, vignette, film grain, damage tint, claw marks, paused look. */
@@ -378,7 +379,8 @@ export interface Post {
   setEyeAdaptation(on: boolean): void;
   setSize(width: number, height: number, pixelRatio: number): void;
   setQuality(quality: Settings['quality']): void;
-  render(time: number, pistolAim?: number): void;
+  /** `focus`: the ADS focus for the current weapon (Viewmodel.aimFocus); none or a zero amount bypasses the pass. */
+  render(time: number, focus?: { readonly weapon: WeaponId; readonly amount: number }): void;
   /** Free the chain's render targets and materials (session teardown). */
   dispose(): void;
 }
@@ -388,7 +390,8 @@ export function createPost(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   quality: Settings['quality'],
-  pistol?: THREE.Object3D,
+  /** Each weapon's posed model, for its ADS focus mask (WeaponFocusPass). */
+  weapons?: Partial<Record<WeaponId, THREE.Object3D>>,
 ): Post {
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -411,7 +414,7 @@ export function createPost(
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.85, intensity: 4, radius: 0.85 });
   const { effect: gradeEffect, grade } = createGradeEffect();
   const adaptation = new EyeAdaptationPass(grade);
-  const pistolFocus = pistol ? new PistolFocusPass(camera, pistol) : null;
+  const weaponFocus = weapons ? new WeaponFocusPass(camera, weapons) : null;
   let lastTime: number | null = null;
   const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   const main = new GradePass(camera, bloom, gradeEffect, toneMapping);
@@ -424,7 +427,7 @@ export function createPost(
   composer.addPass(depthCopy);
   composer.addPass(afterAo);
   composer.addPass(adaptation);
-  if (pistolFocus) composer.addPass(pistolFocus);
+  if (weaponFocus) composer.addPass(weaponFocus);
   composer.addPass(main);
   composer.addPass(smaa);
 
@@ -446,10 +449,12 @@ export function createPost(
     setQuality(q) {
       applyPostTier({ ao, smaa, main, effects: { bloom, grade: gradeEffect, toneMapping } }, q);
     },
-    render(time, pistolAim = 0) {
-      if (pistolFocus) {
-        pistolFocus.strength = pistolAim;
-        pistolFocus.enabled = pistolAim > 0;
+    render(time, focus) {
+      if (weaponFocus) {
+        const amount = focus?.amount ?? 0;
+        if (focus) weaponFocus.setWeapon(focus.weapon);
+        weaponFocus.strength = amount;
+        weaponFocus.enabled = amount > 0;
       }
       grade.uTime.value = time;
       adaptation.dt = lastTime === null ? 1 / 60 : time - lastTime;

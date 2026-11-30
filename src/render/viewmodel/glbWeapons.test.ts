@@ -20,7 +20,7 @@ function make(spec: Partial<WeaponModelSpec> = {}): GlbWeapon {
   scene.add(armature);
   const take = new THREE.AnimationClip('Armature|Take', 0.5, [new THREE.VectorKeyframeTrack('Base.position', [0, 0.5], [0, 0, 0, 0.3, 0.2, 0.1])]);
   const shoot = new THREE.AnimationClip('Armature|Shoot', 0.3, [new THREE.VectorKeyframeTrack('Base.position', [0, 0.3], [0.3, 0.2, 0.1, 0.35, 0.2, 0.1])]);
-  return new GlbWeapon('pistol', { scene, animations: [take, shoot] }, { url: '', scale: 0.024, ref: [0, 0, 0], bone: 'Base', muzzle: [0, 0, 0], ...spec });
+  return new GlbWeapon('pistol', { scene, animations: [take, shoot] }, { url: '', scale: 0.024, ref: [0, 0, 0], bone: 'Base', muzzle: [0, 0, 0], rearSight: [0, 0, 0], frontSight: [0, 0, 1], ...spec });
 }
 
 const bonePos = (w: GlbWeapon): THREE.Vector3 => w.model.getObjectByName('Base')!.position.clone();
@@ -90,7 +90,7 @@ test('every mesh of a weapon is left out of ambient occlusion (weapon-viewmodels
   const glove = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
   bone.add(gun, glove);
   assert.equal(skipsAo(gun), false, 'a plain solid mesh is shaded by AO (the premise)');
-  const w = new GlbWeapon('pistol', { scene, animations: [] }, { url: '', scale: 0.024, ref: [0, 0, 0], bone: 'Base', muzzle: [0, 0, 0] });
+  const w = new GlbWeapon('pistol', { scene, animations: [] }, { url: '', scale: 0.024, ref: [0, 0, 0], bone: 'Base', muzzle: [0, 0, 0], rearSight: [0, 0, 0], frontSight: [0, 0, 1] });
   const meshes: THREE.Mesh[] = [];
   w.model.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
