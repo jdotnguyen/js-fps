@@ -6,16 +6,27 @@ import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 import { disposeTexture } from '../render/materials.ts';
 
 /**
- * Everything the post-credits scene loads (openspec post-credits-two-weeks-before D3): the loft, the two bodies, a mocap
- * library of its own, and the sound clips. The session is gone when it plays, so none of it is shared with the game, and
- * `dispose` frees all of it. A failed or aborted load frees whatever arrived, and whatever arrives later.
+ * Everything the post-credits scene loads (openspec post-credits-two-weeks-before D3; post-credits-topside-call D4): the
+ * loft, the masked man's body, a mocap library of its own, the tablet's video and the sound clips. The session is gone
+ * when it plays, so none of it is shared with the game, and `dispose` frees all of it. A failed or aborted load frees
+ * whatever arrived, and whatever arrives later.
  */
 
 export const LOFT_URL = 'assets/cinematic/loft16.glb';
-/** Body models (data/bodyModelFiles.ts) the scene builds. */
-export const SCENE_BODIES = ['topside', 'hale'] as const;
-/** Characters whose motion-capture packs the scene plays. */
-export const SCENE_PACKS = ['hale'] as const;
+/** Body models (data/bodyModelFiles.ts) the scene builds: only the masked man; Hale is a voice (topside-call D2). */
+export const SCENE_BODIES = ['topside'] as const;
+/** The CAM 04 clip on the tablet (scripts/capture-cam04.mjs): H.264 first, VP9 for browsers without it. */
+export const FEED_URLS = ['assets/cinematic/cam04-feed.mp4', 'assets/cinematic/cam04-feed.webm'] as const;
+
+/** The video calls the scene makes (an `HTMLVideoElement`, or a stand-in in tests). */
+export type SceneVideo = Pick<HTMLVideoElement, 'play' | 'pause' | 'load' | 'removeAttribute' | 'currentTime' | 'paused' | 'duration'>;
+
+/** Stop a video and let its decoder and buffered media go: pause, drop the source, and load the empty element. */
+export function freeVideo(video: SceneVideo): void {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+}
 
 /** Clip URLs under the public root, by role. */
 export interface SceneFiles {
@@ -24,6 +35,8 @@ export interface SceneFiles {
   bassHit: string;
   /** Voice clips by line id. */
   lines: ReadonlyMap<string, string>;
+  /** The tablet's clip, each a version of it in another format, in order of preference. */
+  feed: readonly string[];
 }
 
 export interface SceneClips {
@@ -38,7 +51,9 @@ export interface SceneAssets {
   bodies: BodyModelLibrary;
   mocap: MocapLibrary;
   clips: SceneClips;
-  /** Free every model, texture and clip. Bodies built from them must be disposed first. */
+  /** The tablet's clip, ready to play from its start. */
+  video: SceneVideo;
+  /** Free every model, texture, clip and the video. Bodies built from them must be disposed first. */
   dispose(): void;
 }
 
@@ -47,10 +62,15 @@ export interface SceneSources {
   baseUrl: string;
   /** A glTF loader that decodes the project's compressed GLBs. */
   gltf: () => Promise<BodyModelLoader>;
-  /** A clip library of the scene's own, with the `SCENE_PACKS` in it. */
+  /** A clip library of the scene's own (the core clips; no character pack). */
   mocap: () => Promise<MocapLibrary>;
   /** Fetch and decode one sound; rejects when it cannot. */
   audio: (url: string, signal: AbortSignal) => Promise<AudioBuffer>;
+  /**
+   * A muted video of the first of `urls` the browser can play, resolved once it can play through; rejects (having freed
+   * it) when it cannot.
+   */
+  video: (urls: readonly string[], signal: AbortSignal) => Promise<SceneVideo>;
 }
 
 /** Free a loaded glTF scene: every geometry, material and texture under `root`, with the textures' image data. */
@@ -108,6 +128,11 @@ export async function loadSceneAssets(sources: SceneSources, files: SceneFiles, 
     if (missing.length > 0) throw new Error(`topside call: body model not loaded: ${missing.join(', ')}`);
   };
   const clip = (url: string): Promise<AudioBuffer> => sources.audio(sources.baseUrl + url, signal);
+  const feed = async (): Promise<SceneVideo> => {
+    const video = await sources.video(files.feed.map((url) => sources.baseUrl + url), signal);
+    own(() => freeVideo(video));
+    return video;
+  };
   const voice = async (): Promise<void> => {
     await Promise.all(
       [...files.lines].map(async ([id, url]) => {
@@ -123,12 +148,12 @@ export async function loadSceneAssets(sources: SceneSources, files: SceneFiles, 
     signal.addEventListener('abort', onAbort, { once: true });
   });
   try {
-    const [room, , library, music, crowd, bassHit] = await Promise.race([
-      Promise.all([loft(), cast(), sources.mocap(), clip(files.music), clip(files.crowd), clip(files.bassHit), voice()]),
+    const [room, , library, music, crowd, bassHit, , video] = await Promise.race([
+      Promise.all([loft(), cast(), sources.mocap(), clip(files.music), clip(files.crowd), clip(files.bassHit), voice(), feed()]),
       aborted,
     ]);
     signal.throwIfAborted();
-    return { loft: room, bodies, mocap: library, clips: { music, crowd, bassHit, lines }, dispose };
+    return { loft: room, bodies, mocap: library, clips: { music, crowd, bassHit, lines }, video, dispose };
   } catch (err) {
     dispose();
     throw err;

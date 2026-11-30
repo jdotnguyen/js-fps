@@ -92,7 +92,6 @@ const sceneShape = {
   card: obj({ text: str, subtext: optional(str), fadeIn: seconds, hold: seconds, fadeOut: seconds }),
   staging: obj({
     topside: obj(markShape),
-    hale: optional(obj(markShape)),
     /** Where the phone (lying flat) and the tablet (on its stand) stand on the coffee table: their base, and their yaw. */
     props: obj({ phone: obj(markShape), tablet: obj(markShape) }),
     /** Named points that focus keys and look targets use; `phone`, `tablet` and `hand` among them. */

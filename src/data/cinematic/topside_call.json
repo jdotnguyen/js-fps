@@ -2,18 +2,17 @@
   "card": { "text": "TAG HEADQUARTERS", "subtext": "TOKYO", "fadeIn": 0.8, "hold": 2.2, "fadeOut": 0.8 },
   "staging": {
     "topside": { "position": [-0.15, 0.104, -2.3], "yaw": 180 },
-    "hale": { "position": [0.82, 0.104, 0.72], "yaw": 17.8 },
     "props": {
-      "phone": { "position": [-0.3, 0.422, -1.02], "yaw": 8 },
-      "tablet": { "position": [0.08, 0.422, -0.95], "yaw": 190 }
+      "phone": { "position": [-0.3835, 0.4215, -1.377], "yaw": 180 },
+      "tablet": { "position": [0.02, 0.4215, -1.45], "yaw": 197 }
     },
     "marks": {
       "maskSeated": [-0.075, 1.149, -2.62],
       "maskUpright": [-0.163, 1.33, -2.17],
-      "maskLean": [-0.17, 1.02, -1.95],
-      "phone": [-0.3, 0.43, -1.02],
-      "tablet": [0.08, 0.53, -0.98],
-      "hand": [-0.38, 0.45, -1.08],
+      "maskLean": [-0.17, 1.08, -1.585],
+      "phone": [-0.3835, 0.43, -1.377],
+      "tablet": [0.02, 0.526, -1.45],
+      "hand": [-0.425, 0.44, -1.42],
       "handLeft": [0.35, 0.62, -2.2]
     }
   },
@@ -76,7 +75,7 @@
       },
       "lines": [],
       "moves": [
-        { "at": 0.85, "duration": 0.7, "tap": 30 }
+        { "at": 0.85, "duration": 0.7, "tap": 40 }
       ]
     },
     {
@@ -283,7 +282,7 @@
         { "id": "topside_call_topside_07", "at": 0.15 }
       ],
       "moves": [
-        { "at": 3.424, "duration": 0.7, "tap": 30 }
+        { "at": 3.424, "duration": 0.7, "tap": 40 }
       ]
     },
     {

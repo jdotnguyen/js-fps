@@ -10,13 +10,12 @@ import { Humanoid } from '../actors/humanoid.ts';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { mp3Seconds } from '../audio/mp3TestKit.ts';
 import { FakeAudioContext, FakeSource, installFakeWebAudio, reaches, type FakeNode } from '../audio/testing/fakeWebAudio.ts';
-import halePack from '../data/cast/hale/mocap.json' with { type: 'json' };
 import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
 import core from '../data/mocapCore.ts';
 import { contactBodies } from '../render/contactShadows.ts';
 import { shadowCasters } from '../render/shadowCasters.ts';
 import { PREPARE_CEILING_MS, TopsideCall, type SceneWindow } from './topsideCall.ts';
-import { LOFT_URL, loadSceneAssets, type SceneAssets } from './topsideCallAssets.ts';
+import { LOFT_URL, loadSceneAssets, type SceneAssets, type SceneVideo } from './topsideCallAssets.ts';
 import { bokehScaleFor, FOCUS_RESOLUTION, type createPicture } from './topsideCallPicture.ts';
 import type { FocusSample } from './topsideCallTimeline.ts';
 
@@ -111,7 +110,7 @@ class FakeWindow implements SceneWindow {
   }
 }
 
-/** A loft with what the stage needs: textured walls and the glowing mesh, with triangles on both shoji planes. */
+/** A loft with what the stage needs: textured walls, the glowing mesh with triangles on both shoji planes, and the table. */
 function fakeLoft(): THREE.Group {
   const loft = new THREE.Group();
   const material = (name: string): THREE.MeshStandardMaterial => {
@@ -125,6 +124,8 @@ function fakeLoft(): THREE.Group {
     new THREE.Float32BufferAttribute([-1, 0, 2.55, 1, 0, 2.55, 0, 2, 2.55, -2.78, 0, -3, -2.78, 0, -2, -2.78, 2, -2.5, -1, 3.4, -3, 1, 3.4, -3, 0, 3.4, -2], 3),
   );
   loft.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material('Material.003')), new THREE.Mesh(glow, material('Material.005')));
+  // The coffee table, which the stage moves toward the couch.
+  loft.add(new THREE.Mesh(new THREE.BoxGeometry(1.29, 0.41, 1.87), material('Material.009')));
   return loft;
 }
 
@@ -138,7 +139,46 @@ function gate(): Gate {
   return { promise, open };
 }
 
+/** The tablet's video: its clock, and what the scene asked of it. */
+class FakeVideo {
+  currentTime = 0;
+  paused = true;
+  duration = 28.3;
+  src: string;
+  readonly calls: string[] = [];
+  /** Seeks the scene made, as the times it asked for. */
+  readonly seeks: number[] = [];
+  constructor(src: string) {
+    this.src = src;
+    return new Proxy(this, {
+      set: (target, key, value) => {
+        if (key === 'currentTime') target.seeks.push(value as number);
+        (target as unknown as Record<string | symbol, unknown>)[key] = value;
+        return true;
+      },
+    });
+  }
+  play(): Promise<void> {
+    this.calls.push('play');
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause(): void {
+    this.calls.push('pause');
+    this.paused = true;
+  }
+  load(): void {
+    this.calls.push('load');
+  }
+  removeAttribute(name: string): void {
+    this.calls.push(`remove ${name}`);
+    if (name === 'src') this.src = '';
+  }
+}
+
 interface RigOptions {
+  /** The video fails to load. */
+  failVideo?: boolean;
   /** Held back until opened. */
   slowClip?: { match: string; gate: Gate };
   failClip?: string;
@@ -162,9 +202,14 @@ function rig(opts: RigOptions = {}) {
     frames: [] as FocusSample[],
     picturesMade: 0,
     picturesDisposed: 0,
+    video: null as FakeVideo | null,
+    /** Every model URL the scene asked for. */
+    models: [] as string[],
+    mocap: null as MocapLibrary | null,
   };
   const loader: BodyModelLoader = {
     loadAsync: async (url) => {
+      seen.models.push(url);
       if (url === LOFT_URL) return { scene: (seen.loft = fakeLoft()) };
       return { scene: await loadWithoutTextures(new URL(url, PUBLIC)) };
     },
@@ -198,15 +243,15 @@ function rig(opts: RigOptions = {}) {
           {
             baseUrl: '',
             gltf: async () => loader,
-            mocap: async () => {
-              const lib = new MocapLibrary(core as unknown as RawMocapFile);
-              lib.addPack('hale', halePack as unknown as RawMocapFile);
-              return lib;
-            },
+            mocap: async () => (seen.mocap = new MocapLibrary(core as unknown as RawMocapFile)),
             audio: async (url) => {
               if (opts.failClip && url.includes(opts.failClip)) throw new Error(`HTTP 404 for ${url}`);
               if (opts.slowClip && url.includes(opts.slowClip.match)) await opts.slowClip.gate.promise;
               return { url, duration: url.includes('/vo/') ? mp3Seconds(new URL(url, PUBLIC)) : 4.5 } as unknown as AudioBuffer;
+            },
+            video: async (urls) => {
+              if (opts.failVideo) throw new Error(`topside call: the feed would not load (${urls[0]})`);
+              return (seen.video = new FakeVideo(urls[0]!)) as unknown as SceneVideo;
             },
           },
           files,
@@ -267,13 +312,19 @@ function watch(r: ReturnType<typeof rig>): () => string[] {
   };
   trackTree(r.seen.scene!);
   for (const target of r.seen.targets) track(target, 'lattice map');
-  for (const id of ['topside', 'hale']) for (const part of r.seen.assets!.bodies.get(id)!.parts) track(part.geometry, `${id} model ${part.surface}`);
+  for (const part of r.seen.assets!.bodies.get('topside')!.parts) track(part.geometry, `topside model ${part.surface}`);
   return () => [...live.values()];
 }
 
 /** Nothing of the scene is left: the page, the window, the registries, the loads and the sound graph. */
 function assertFreed(r: ReturnType<typeof rig>): void {
   r.win.runTimers(1000); // the audio graph lets go once its short fade is over
+  if (r.seen.video) {
+    // The tablet's video stops and lets its media go.
+    assert.equal(r.seen.video.paused, true, 'the video is paused');
+    assert.equal(r.seen.video.src, '', 'the video has no source');
+    assert.equal(r.seen.video.calls.at(-1), 'load', 'the emptied video is loaded, so its decoder goes');
+  }
   assert.equal(r.parent.children.length, 0, 'the overlay is gone');
   assert.equal(r.win.frames.size, 0, 'no frame is pending');
   assert.equal(r.win.timers.size, 0, 'no timer is pending');
@@ -283,10 +334,7 @@ function assertFreed(r: ReturnType<typeof rig>): void {
   assert.equal(r.seen.picturesDisposed, r.seen.picturesMade, 'every renderer is disposed');
   if (r.seen.assets) {
     assert.equal(r.seen.assets.bodies.get('topside'), undefined);
-    assert.equal(r.seen.assets.bodies.get('hale'), undefined);
     assert.equal(r.seen.assets.clips.lines.size, 0, 'the voice clips are dropped');
-    // The library goes with the assets; a body that was built lets its pack go as it is disposed.
-    if (r.seen.picturesMade > 0) assert.equal(r.seen.assets.mocap.hasPack('hale'), false, 'the clip pack is released');
   }
   for (const node of r.ctx.nodes) {
     if (node === r.ctx.destination || node === r.out) continue;
@@ -325,6 +373,10 @@ test('aborting mid-scene frees every resource the scene created', async () => {
   await r.runTo(shot('phoneLow') + 1.5);
   assert.ok(r.seen.frames.length > 0);
   assert.ok(r.sources('/vo/').length > 0);
+  // One man on screen: Hale is a voice, so neither his body nor any mocap pack is loaded (design D2).
+  assert.equal(r.seen.scene!.getObjectByName('humanoid:director-hale'), undefined);
+  assert.ok(!r.seen.models.some((url) => url.includes('hale')), `asked for ${r.seen.models.join(', ')}`);
+  assert.equal(r.seen.mocap!.hasPack('hale'), false);
 
   abort.abort();
   await done;
@@ -437,10 +489,10 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   await r.runTo(HIT - 0.05, 0.05);
   assert.ok(level - mask().pitch > 3.5, `the head leans forward (${level.toFixed(1)} to ${mask().pitch.toFixed(1)})`);
 
-  // Every line acted by its speaker, once, in order.
+  // Every one of his lines acted, once, in order; Hale's are only heard.
   assert.deepEqual(
     spoken,
-    sceneJson.shots.flatMap((s) => s.lines.map((l) => ({ who: l.id.includes('hale') ? 'humanoid:director-hale' : 'humanoid:topside', id: l.id }))),
+    sceneJson.shots.flatMap((s) => s.lines.filter((l) => l.id.includes('_topside_')).map((l) => ({ who: 'humanoid:topside', id: l.id }))),
   );
 
   // The sound was all scheduled at the start, against the same clock the picture reads.
@@ -507,14 +559,29 @@ test('Topside keeps his arms where each shot\'s pose puts them, and makes his se
     const lift = span(s, 'lift');
     const before = lift && { hand: at('hand_L'), spread: spread() };
     let full: { hand: THREE.Vector3; spread: number } | null = null;
+    const tap = span(s, 'tap');
+    /** The index fingertip's joint in the hand's own frame: the hand's idle sway moves and turns both. */
+    const fingertip = (): THREE.Vector3 => topside.getObjectByName('hand_R')!.worldToLocal(at('finger_R_index_3'));
+    const finger = { rest: fingertip(), down: null as THREE.Vector3 | null };
     for (let t = s.start + 0.2; t < end; t += 0.1) {
       await r.runTo(t, 0.05);
       if (lift && Math.abs(t - lift.peak) < 0.05) full = { hand: at('hand_L'), spread: spread() };
+      if (tap && Math.abs(t - tap.peak) < 0.05) finger.down = fingertip();
       for (const [bone, home] of rest) {
         if (lift && bone === 'hand_L' && t > lift.from - 0.05 && t < lift.to + 0.05) continue;
         const off = at(bone).distanceTo(home);
         assert.ok(off < 0.045, `${bone} is ${(off * 100).toFixed(1)} cm off its place ${(t - s.start).toFixed(1)} s into shot ${s.id}`);
       }
+    }
+    if (tap) {
+      // His index finger comes down onto the phone and back: the hand itself stays on the table.
+      assert.ok(finger.down, `shot ${s.id}: the tap's peak was sampled`);
+      const moved = finger.down.distanceTo(finger.rest);
+      assert.ok(moved > 0.01, `the finger curls ${(moved * 100).toFixed(1)} cm in shot ${s.id}`);
+      await r.runTo(tap.to + 0.05, 0.02);
+      const back = fingertip().distanceTo(finger.rest);
+      // The hand solver's own fidget moves a finger a few millimetres.
+      assert.ok(back < 0.01, `the finger is ${(back * 100).toFixed(1)} cm from where it was, after the tap in shot ${s.id}`);
     }
     if (!lift) continue;
     // The fingers lift off the armrest in the pause, spread, and settle again.
@@ -543,5 +610,58 @@ test('closing the credits while the bass hit rings out silences it', async () =>
   r.scene.dispose();
   assert.ok(bass!.stopAt! <= r.ctx.currentTime + 0.05);
   r.ctx.advance(0.1);
+  assertFreed(r);
+});
+
+test('a feed that fails to load skips the scene, and frees the rest', async () => {
+  const r = rig({ failVideo: true });
+  await assert.rejects(r.scene.prepare(), /the feed would not load/);
+  await assert.rejects(r.scene.play(new AbortController().signal), /the feed would not load/);
+  assert.equal(r.seen.picturesMade, 0);
+  assertFreed(r);
+});
+
+test('the phone shakes while it buzzes and the tablet plays the feed on the timeline\'s clock; Escape stops the video', async () => {
+  const r = rig();
+  const { done, abort } = await begin(r);
+  const video = r.seen.video!;
+  const phone = r.seen.scene!.getObjectByName('phone')!;
+  const tablet = r.seen.scene!.getObjectByName('tablet')!;
+  const light = (): number => {
+    let level = 0;
+    tablet.traverse((o) => void (o instanceof THREE.RectAreaLight && (level = o.intensity)));
+    return level;
+  };
+  const { phone: cues, feed } = sceneJson;
+  const home = phone.position.clone();
+
+  // Ringing: the phone skitters in bursts and comes back to rest between them.
+  const moved: number[] = [];
+  for (let t = shot('ring'); t < cues.answer - 0.1; t += 0.05) {
+    await r.runTo(t, 0.05);
+    moved.push(phone.position.distanceTo(home));
+  }
+  assert.ok(Math.max(...moved) > 0.0005, 'it shakes');
+  assert.ok(moved.filter((d) => d === 0).length > 10, 'and rests between the buzzes');
+  await r.runTo(cues.answer + 0.2, 0.05);
+  assert.equal(phone.position.distanceTo(home), 0, 'still once answered');
+
+  // The tablet is dark, with the video unplayed, until the cut onto it.
+  await r.runTo(feed.start - 0.2, 0.25);
+  assert.deepEqual([video.calls.includes('play'), light()], [false, 0]);
+  await r.runTo(feed.start + 0.1, 0.05);
+  assert.ok(video.calls.includes('play'), 'it plays from the cut');
+  assert.ok(light() > 0, 'and lights the mask');
+  // The video's own clock stands still here, so it falls behind: the scene seeks it to where the feed should be.
+  await r.runTo(feed.start + 3, 0.05);
+  assert.ok(Math.abs(video.seeks.at(-1)! - 2.95) < 0.15, `seeked to ${video.seeks.at(-1)} s`);
+  const seeks = video.seeks.length;
+  video.currentTime = feed.start + 3.05 - feed.start; // on time: no seek
+  video.seeks.length = seeks;
+  await r.runTo(feed.start + 3.1, 0.05);
+  assert.equal(video.seeks.length, seeks, 'a video on time is left alone');
+
+  abort.abort();
+  await done;
   assertFreed(r);
 });

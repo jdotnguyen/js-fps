@@ -5,7 +5,6 @@
  * The caller loads ui/styles/topsideCall.css beside the module.
  */
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
-import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { SAMPLE_URLS, TOPSIDE_CROWD, type SampleName } from '../audio/sounds.ts';
 import type { Settings } from '../core/settings.ts';
 import { validate } from '../core/validate.ts';
@@ -17,7 +16,7 @@ import { validateCinematic, type CinematicScene } from '../data/types/cinematic.
 import { audioUrls, validateChapter, validateSpeakers, type DialogueLine } from '../data/types/dialogue.ts';
 import { subtitleDuration } from '../dialogue/library.ts';
 import { createGltfLoader } from '../render/gltf.ts';
-import { loadSceneAssets, SCENE_PACKS, type SceneAssets, type SceneFiles, type SceneSources } from './topsideCallAssets.ts';
+import { FEED_URLS, freeVideo, loadSceneAssets, type SceneAssets, type SceneFiles, type SceneSources, type SceneVideo } from './topsideCallAssets.ts';
 import { SceneAudio, type SceneAudioOutput } from './topsideCallAudio.ts';
 import { createPicture, type Picture } from './topsideCallPicture.ts';
 import { TopsideCallStage } from './topsideCallStage.ts';
@@ -95,16 +94,52 @@ function sources(ctx: BaseAudioContext): SceneSources {
     // Not the shared library: the title screen may be filling that one, and this one goes with the scene.
     mocap: async () => {
       const core = await import('../data/mocapCore.ts');
-      const lib = new MocapLibrary(core.default as unknown as RawMocapFile);
-      await loadMocapPacks(lib, SCENE_PACKS);
-      return lib;
+      return new MocapLibrary(core.default as unknown as RawMocapFile);
     },
     audio: async (url, signal) => {
       const res = await fetch(url, { signal });
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
       return ctx.decodeAudioData(await res.arrayBuffer());
     },
+    video: loadVideo,
   };
+}
+
+/** The MIME type a clip's extension stands for. */
+const videoType = (url: string): string => (url.endsWith('.webm') ? 'video/webm; codecs="vp9"' : 'video/mp4; codecs="avc1.64001e"');
+
+/**
+ * A muted, inline video of the first clip this browser can play (open-source Chromium has no H.264), resolved once it
+ * can play through. A failure or an abort frees it and rejects.
+ */
+function loadVideo(urls: readonly string[], signal: AbortSignal): Promise<SceneVideo> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    const url = urls.find((u) => video.canPlayType(videoType(u)) !== '');
+    const done = (): void => {
+      video.removeEventListener('canplaythrough', ready);
+      video.removeEventListener('error', failed);
+      signal.removeEventListener('abort', failed);
+    };
+    const ready = (): void => {
+      done();
+      resolve(video);
+    };
+    const failed = (): void => {
+      done();
+      freeVideo(video);
+      reject(signal.aborted ? signal.reason : new Error(`topside call: the feed would not load (${url ?? 'no playable format'})`));
+    };
+    if (!url) return failed();
+    video.addEventListener('canplaythrough', ready);
+    video.addEventListener('error', failed);
+    signal.addEventListener('abort', failed, { once: true });
+    video.src = url;
+    video.load();
+  });
 }
 
 interface Overlay {
@@ -238,6 +273,7 @@ export class TopsideCall {
       crowd: sampleUrl(TOPSIDE_CROWD),
       bassHit: sampleUrl(scene.sounds.bassHit),
       lines: new Map(this.plan.lines.map(({ id }) => [id, audioUrls(lines.get(id)!.audio)[0]!])),
+      feed: FEED_URLS,
     };
     const loading = this.deps.loadAssets(files, signal).then((assets) => {
       if (signal.aborted) {
@@ -256,6 +292,8 @@ export class TopsideCall {
     this.stage.bakeLattice(this.picture.renderer);
     this.stage.setCamera(first.camera, this.aspect());
     this.stage.cut(first.topside);
+    const firstSample = sampleTimeline(scene, this.plan.pictureAt, this.sampling());
+    this.stage.props(firstSample.phone, firstSample.feed, this.plan.pictureAt);
     this.stage.settle();
     await this.picture.compile();
     signal.throwIfAborted();
@@ -386,6 +424,7 @@ export class TopsideCall {
     if (view) {
       this.stage!.headTilt = view.headTilt;
       this.stage!.move = view.move;
+      this.stage!.props(sample.phone, sample.feed, t);
     }
     this.advance(Math.min(t, this.plan.bassHitAt));
     const line = sample.line && this.opts.subtitles() ? this.data.lines.get(sample.line.id)! : null;

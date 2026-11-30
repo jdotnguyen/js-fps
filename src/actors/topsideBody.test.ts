@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { prepareBodyModel, type PreparedBodyModel } from './bodyModel.ts';
 import { JOINT_INDEX, JOINTS, type JointName } from './skeleton.ts';
 import { loadWithoutTextures } from './castModelTestKit.ts';
+import topsidePoses from '../data/cast/topside/poses.json' with { type: 'json' };
 
 const TOPSIDE = new URL('../../public/assets/models/squad/topside.glb', import.meta.url);
 let cached: PreparedBodyModel | null = null;
@@ -140,6 +141,18 @@ function maskMesh(m: PreparedBodyModel): { v: Vert[]; tris: number[] } {
 }
 
 test('topside model: no part of the face, eyes or hair shows in front of the mask as the head turns 30 degrees and tilts 10', async () => {
+  assert.deepEqual(await maskProblems([-10, 0, 10]), []);
+});
+
+// The lean to the coffee table (openspec post-credits-topside-call task 5.3) tilts his head back by its pose, and his look
+// turns and tilts it from there.
+test('topside model: nothing shows in front of the mask in the lean, as his look turns and tilts the head', async () => {
+  const lean = topsidePoses.poses.sitLeanTable.joints.head[0]!;
+  assert.deepEqual(await maskProblems([lean - 10, lean, lean + 10]), []);
+});
+
+/** What shows in front of the mask with the head alone turned 30 degrees either way and tilted by each of `pitches`. */
+async function maskProblems(pitches: readonly number[]): Promise<string[]> {
   const m = await topside();
   const w = worldJoints(m);
   const { v: mask, tris } = maskMesh(m);
@@ -148,7 +161,7 @@ test('topside model: no part of the face, eyes or hair shows in front of the mas
   const head = JOINT_INDEX.head;
   // Turned and tilted about the head joint alone: skin the neck shares with the head is pulled apart the most this way.
   const poses: Array<[string, THREE.Quaternion]> = [['rest', new THREE.Quaternion()]];
-  for (const yaw of [-30, 30]) for (const pitch of [-10, 0, 10]) {
+  for (const yaw of [-30, 0, 30]) for (const pitch of pitches) {
     poses.push([`turn ${yaw}, tilt ${pitch}`, new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0, 'YXZ'))]);
   }
   const problems: string[] = [];
@@ -172,5 +185,5 @@ test('topside model: no part of the face, eyes or hair shows in front of the mas
     }
     if (count) problems.push(`${label}: ${count} vertices up to ${(worst * 1000).toFixed(1)} mm in front`);
   }
-  assert.deepEqual(problems, []);
-});
+  return problems;
+}

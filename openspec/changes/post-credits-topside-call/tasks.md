@@ -57,14 +57,14 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 5. Stage: one man, two props (design D2, D3, D6)
 
-- [ ] 5.1 Remove Hale from the stage and the asset list (`SCENE_BODIES`, `SCENE_PACKS`, his marks and speech acting).
+- [x] 5.1 Remove Hale from the stage and the asset list (`SCENE_BODIES`, `SCENE_PACKS`, his marks and speech acting).
       Verify with `npm test -- src/cinematic/topsideCall.test.ts` (updated: only Topside's body loads) and that the
       scene's load no longer requests Hale's body or mocap.
-- [ ] 5.2 Build the phone and tablet in the stage at their data placements: bodies, screens, the phone's canvas screen
+- [x] 5.2 Build the phone and tablet in the stage at their data placements: bodies, screens, the phone's canvas screen
       states and shake, the tablet's video texture with grain and scanlines, and the tablet's light while the feed plays.
       Load and free the video in `prepare()` and `dispose()`. Verify with tests in `topsideCall.test.ts` (a video load
       failure skips the scene; `dispose()` pauses the video and drops its source) and in the browser.
-- [ ] 5.3 Measure the coffee table's top and add `sitLeanTable` to `src/data/cast/topside/poses.json`, fitted in the
+- [x] 5.3 Measure the coffee table's top and add `sitLeanTable` to `src/data/cast/topside/poses.json`, fitted in the
       scene so the right hand rests on the table beside the phone and the left forearm stays on the armrest, with the
       `surface` hand shape except the tapping finger. Add the `tap` move to the stage. Verify with
       `npm test -- src/actors/topsideBody.test.ts` (nothing through the mask in the new pose) and by measuring the hand's

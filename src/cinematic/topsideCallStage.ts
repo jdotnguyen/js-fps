@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { CAST } from '../actors/castLooks.ts';
 import type { GoreSystem } from '../actors/gore.ts';
 import { Humanoid, type HumanoidContext } from '../actors/humanoid.ts';
 import { PoseLibrary } from '../actors/poses.ts';
@@ -11,11 +10,13 @@ import { loadPoseFile } from '../data/types/poses.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { dequantizeForTransform } from '../render/gltf.ts';
 import type { SceneAssets } from './topsideCallAssets.ts';
-import type { CameraSample, ShotView, TopsideMove } from './topsideCallTimeline.ts';
+import { PhoneProp, TabletProp } from './topsideCallProps.ts';
+import type { CameraSample, FeedSample, PhoneSample, ShotView, TopsideMove } from './topsideCallTimeline.ts';
 
 /**
- * The post-credits scene's set (openspec post-credits-two-weeks-before D5, D6): the loft, its light rig and the two men.
- * No renderer of its own, except to bake the shoji's lattice maps once (`bakeLattice`).
+ * The post-credits scene's set (openspec post-credits-two-weeks-before D5, D6; post-credits-topside-call D2, D3): the loft,
+ * its light rig, the masked man, and the phone and tablet on the coffee table. No renderer of its own, except to bake the
+ * shoji's lattice maps once (`bakeLattice`).
  */
 
 /** The loft's glowing surfaces (paper, lanterns, ceiling strip) share this material. */
@@ -60,6 +61,15 @@ const LANTERNS: ReadonlyArray<{ candela: number; at: Point }> = [
  */
 const FOURTH_WALL = { width: 6.4, height: 3.2, at: [2.86, 1.857, 0] as Point };
 
+/**
+ * The coffee table (topside-call D3, D6): the loft puts it 0.84 m in front of the seat, beyond the reach of a man on the
+ * couch, so the stage brings it this far toward him (+z to -z), with what stands on it: the pot and plate (picked out of
+ * the shared dressing mesh by where they are) and the plant. Its top is at y 0.42; its near edge ends up at z -1.58, its base (0.19 m in from the edge) just clear of his toes.
+ */
+export const TABLE = { material: 'Material.009', plant: 'Material.012', dressing: 'Material.006', shift: -0.45, top: 0.4215, near: -1.13 } as const;
+/** Where the dressing on the table is, before the move: over its top, below head height. */
+const ON_TABLE = (x: number, y: number, z: number): boolean => x > -1.1 && x < 0.21 && z > -1.14 && z < 0.75 && y > 0.41 && y < 1.1;
+
 /** Area lights cast no shadows: a soft spot under the strip puts the bodies on the couch and floor. */
 const STRIP_SHADOW = { candela: 6, at: [-0.2, 3.35, -2.3] as Point, aim: [-0.2, 0, -1.6] as Point };
 
@@ -77,6 +87,11 @@ const EYE_HEIGHT = 1.55;
 const SPREAD_LIFT = 0.06;
 /** How far each finger swings from the others fully spread, radians about its splay axis (+ toward the thumb), thumb first. */
 const SPREAD = [0.18, 0.14, 0, -0.12, -0.22] as const;
+/**
+ * The right index finger in the lean (topside-call D6, D7): it is held up off the phone, by this many degrees at its
+ * knuckle against the surface hand shape, and a tap curls it down by the move's degrees, shared over its three joints.
+ */
+const TAP = { pose: 'sitLeanTable', raise: -45, share: [0.55, 0.3, 0.15] } as const;
 
 /** The renderer calls the lattice maps need. */
 export type LatticeRenderer = Pick<THREE.WebGLRenderer, 'setRenderTarget' | 'render'>;
@@ -85,7 +100,9 @@ export class TopsideCallStage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.03, 30);
   readonly topside: Humanoid;
-  readonly hale: Humanoid;
+  /** On the coffee table (design D3). */
+  readonly phone: PhoneProp;
+  readonly tablet: TabletProp;
   private readonly poses = new PoseLibrary(loadPoseFile(posesJson));
   private readonly glow: THREE.Mesh;
   private readonly fourthWall: THREE.Mesh;
@@ -97,7 +114,6 @@ export class TopsideCallStage {
   headTilt = 0;
   /** Topside's set movement now (design D7), on top of his pose and look. */
   move: Readonly<TopsideMove> = { turn: 0, tilt: 0, nod: 0, lift: 0, tap: 0 };
-  private readonly headAt = new THREE.Vector3();
   private readonly elbow = new THREE.Vector3();
   private readonly reach = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
@@ -106,11 +122,15 @@ export class TopsideCallStage {
   private static readonly UP = new THREE.Vector3(0, 1, 0);
   /** Topside's left fingers at their base, each with the axis it spreads about. */
   private readonly fingers: Array<{ bone: THREE.Object3D; axis: THREE.Vector3; spread: number }> = [];
+  /** His right index finger, knuckle first, each with the axis it curls about. */
+  private readonly tapper: Array<{ bone: THREE.Object3D; axis: THREE.Vector3 }> = [];
   /** Bones moved on top of the pose in the last step, as the body left them. */
   private readonly moved: Array<{ bone: THREE.Object3D; was: THREE.Quaternion }> = [];
   private disposed = false;
+  /** The pot and plate, moved with the table (`moveTable`). */
+  private tableDressing: THREE.Mesh | null = null;
 
-  constructor(assets: Pick<SceneAssets, 'loft' | 'bodies' | 'mocap'>, staging: CinematicScene['staging'], firstPose: string) {
+  constructor(assets: Pick<SceneAssets, 'loft' | 'bodies' | 'mocap' | 'video'>, staging: CinematicScene['staging'], firstPose: string) {
     RectAreaLightUniformsLib.init();
     this.scene.background = new THREE.Color(0x020202);
     let glow: THREE.Mesh | null = null;
@@ -133,6 +153,7 @@ export class TopsideCallStage {
     this.glow = glow;
     this.glow.castShadow = false; // the paper passes light; the lanterns' own lights sit inside them
     this.scene.add(assets.loft);
+    this.moveTable(assets.loft);
     // A plane faces +z: turned to face -x, into the room. It shares the loft's textures, which the assets free.
     const inward = (wall as THREE.Material).clone();
     inward.name = 'fourth wall';
@@ -144,22 +165,78 @@ export class TopsideCallStage {
     this.fourthWall.receiveShadow = true;
     this.scene.add(this.fourthWall);
     this.addLights();
+    this.phone = new PhoneProp(staging.props.phone);
+    this.tablet = new TabletProp(staging.props.tablet, assets.video);
+    this.scene.add(this.phone.group, this.tablet.group);
 
     const ctx: HumanoidContext = { poses: this.poses, gore: NO_GORE, bodyModels: assets.bodies, mocap: assets.mocap };
     this.pose = firstPose;
     // His motion profile turns his speech arm gestures off: they would lift his arms off the couch (D7).
     this.topside = new Humanoid({ seed: 'topside', outfit: 'crew', model: 'topside', profile: 'topside', height: 1.83, role: 'npc', pose: firstPose }, ctx);
-    this.hale = new Humanoid({ ...CAST['hale']!, role: 'npc', pose: 'idle' }, ctx);
-    for (const [body, mark] of [[this.topside, staging.topside], [this.hale, staging.hale!]] as const) {
-      body.group.position.fromArray(mark.position);
-      body.setHeading(THREE.MathUtils.degToRad(mark.yaw));
-      this.scene.add(body.group);
-    }
+    this.topside.group.position.fromArray(staging.topside.position);
+    this.topside.setHeading(THREE.MathUtils.degToRad(staging.topside.yaw));
+    this.scene.add(this.topside.group);
     for (const def of assets.bodies.get('topside')!.handBones) {
+      if (def.kind === 'finger' && def.side === 'R' && def.finger === 'index') {
+        const bone = this.topside.group.getObjectByName(def.name);
+        if (bone) this.tapper[def.phalanx - 1] = { bone, axis: new THREE.Vector3().fromArray(def.curlAxis).normalize() };
+      }
       if (def.kind !== 'finger' || def.side !== 'L' || def.phalanx !== 1) continue;
       const bone = this.topside.group.getObjectByName(def.name);
       if (bone) this.fingers.push({ bone, axis: new THREE.Vector3().fromArray(def.splayAxis).normalize(), spread: SPREAD[FINGER_NAMES.indexOf(def.finger)]! });
     }
+  }
+
+  /**
+   * Bring the coffee table and what stands on it toward the couch (`TABLE`). The pot and plate share a mesh with the
+   * rest of the room's dressing, so their triangles move to a mesh of their own (freed with the stage).
+   */
+  private moveTable(loft: THREE.Object3D): void {
+    const meshes: THREE.Mesh[] = [];
+    loft.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh)));
+    const named = (name: string): THREE.Mesh | undefined => meshes.find((m) => (m.material as THREE.Material).name === name);
+    const table = named(TABLE.material);
+    if (!table) throw new Error(`topside call: the loft has no "${TABLE.material}" table`);
+    const shift = (o: THREE.Object3D): void => {
+      o.updateWorldMatrix(true, false);
+      const at = o.getWorldPosition(new THREE.Vector3());
+      at.z += TABLE.shift;
+      o.position.copy(o.parent!.worldToLocal(at));
+    };
+    shift(table);
+    const plant = named(TABLE.plant);
+    if (plant) shift(plant);
+    const dressing = named(TABLE.dressing);
+    if (!dressing) return;
+    dressing.updateWorldMatrix(true, false);
+    const geometry = dressing.geometry;
+    const position = geometry.getAttribute('position');
+    const index = geometry.getIndex();
+    const corners = index ? index.count : position.count;
+    const vertex = (k: number): number => (index ? index.getX(k) : k);
+    const v = new THREE.Vector3();
+    const on: number[] = [];
+    const off: number[] = [];
+    for (let k = 0; k + 2 < corners; k += 3) {
+      const triangle = [vertex(k), vertex(k + 1), vertex(k + 2)];
+      const all = triangle.every((i) => {
+        v.fromBufferAttribute(position, i).applyMatrix4(dressing.matrixWorld);
+        return ON_TABLE(v.x, v.y, v.z);
+      });
+      (all ? on : off).push(...triangle);
+    }
+    if (on.length === 0) return;
+    const moved = new THREE.Mesh(geometry.clone().setIndex(on), dressing.material);
+    moved.name = 'table dressing';
+    moved.castShadow = true;
+    moved.receiveShadow = true;
+    moved.position.copy(dressing.position);
+    moved.quaternion.copy(dressing.quaternion);
+    moved.scale.copy(dressing.scale);
+    dressing.parent!.add(moved);
+    shift(moved);
+    geometry.setIndex(off);
+    this.tableDressing = moved;
   }
 
   private add<T extends THREE.Light>(light: T, at: Point): T {
@@ -242,18 +319,22 @@ export class TopsideCallStage {
   }
 
   /**
-   * Topside as a shot has him: its pose, switched with no blend (the cut hides it, and the body settles before it is
-   * seen), and the point his head turns to. With none he faces the way he sits.
+   * Topside as a shot has him: its pose, switched with no blend, and the point his head turns to (with none he faces the
+   * way he sits). The cut hides both: the body settles into them before it is seen.
    */
   cut(topside: ShotView['topside']): void {
-    const changed = topside.pose !== this.pose;
-    if (changed) {
+    const posed = topside.pose !== this.pose;
+    if (posed) {
       this.pose = topside.pose;
       this.topside.setPose(topside.pose, 0);
     }
     // A cleared look target alone leaves an NPC's idle gaze wandering up to 10 degrees, so "none" is a point far ahead.
-    this.topside.lookTarget = topside.look ? new THREE.Vector3().fromArray(topside.look) : this.ahead();
-    if (changed) for (let i = 0; i < SETTLE_STEPS; i++) this.stepTopside(STEP);
+    const look = topside.look ? new THREE.Vector3().fromArray(topside.look) : this.ahead();
+    // A new look target turns his head and shoulders, which carries a hand resting on the table along: that happens across
+    // the cut too (topside-call D6).
+    const looked = !this.topside.lookTarget || !look.equals(this.topside.lookTarget);
+    this.topside.lookTarget = look;
+    if (posed || looked) for (let i = 0; i < SETTLE_STEPS; i++) this.stepTopside(STEP);
   }
 
   /** A point level with Topside's eyes, 20 m the way he faces. */
@@ -264,7 +345,7 @@ export class TopsideCallStage {
     return new THREE.Vector3(position.x - Math.sin(heading) * 20, position.y + eye, position.z - Math.cos(heading) * 20);
   }
 
-  /** Both bodies, settled into their poses and looks. */
+  /** The body, settled into its pose and look. */
   settle(): void {
     for (let i = 0; i < SETTLE_STEPS; i++) this.update(STEP);
   }
@@ -276,6 +357,7 @@ export class TopsideCallStage {
     this.topside.update(dt, this.camera.position);
     this.moveHead();
     if (this.move.lift > 0) this.liftHand(this.move.lift);
+    if (this.pose === TAP.pose) this.tapFinger(this.move.tap);
   }
 
   /** `bone`, about to be moved on top of the pose. */
@@ -294,6 +376,16 @@ export class TopsideCallStage {
     this.remember(this.topside.bones.head).quaternion.multiply(this.turn.setFromEuler(this.euler));
   }
 
+  /** Hold the right index finger up off the phone, and curl it down by `tap` degrees onto it. */
+  private tapFinger(tap: number): void {
+    TAP.share.forEach((share, i) => {
+      const joint = this.tapper[i];
+      if (!joint) return;
+      const degrees = (i === 0 ? TAP.raise : 0) + tap * share;
+      this.remember(joint.bone).quaternion.multiply(this.turn.setFromAxisAngle(joint.axis, THREE.MathUtils.degToRad(degrees)));
+    });
+  }
+
   /** Raise the left hand about `lift` metres off the armrest, pivoting at the elbow, and spread its fingers. */
   private liftHand(lift: number): void {
     const forearm = this.topside.bones.foreArm_L;
@@ -310,18 +402,22 @@ export class TopsideCallStage {
     for (const f of this.fingers) this.remember(f.bone).quaternion.premultiply(this.turn.setFromAxisAngle(f.axis, f.spread * open));
   }
 
-  /** Advance the bodies `dt` seconds (at most a frame's worth). Hale watches the mask. */
+  /** Advance the body `dt` seconds (at most a frame's worth). */
   update(dt: number): void {
     this.stepTopside(dt);
-    this.hale.lookTarget = this.topside.jointWorld('head', this.headAt);
-    this.hale.update(dt, this.camera.position);
   }
 
 
   /** A line starts: the speaker's jaw and gestures act it for `seconds` (speech-acting). */
   speak(speaker: string, text: string, emote: Emote | null, seconds: number, id: string): void {
-    const body = speaker === 'director' ? this.hale : speaker === 'topside' ? this.topside : null;
-    body?.speak(text, emote, seconds, id);
+    // Hale is a voice on the phone (topside-call D2): only the masked man has a body to act a line.
+    if (speaker === 'topside') this.topside.speak(text, emote, seconds, id);
+  }
+
+  /** The phone and the tablet at scene time `t`, as the timeline has them. */
+  props(phone: PhoneSample, feed: FeedSample | null, t: number): void {
+    this.phone.update(phone, t);
+    this.tablet.update(feed, t);
   }
 
   setCamera(sample: CameraSample, aspect: number): void {
@@ -341,7 +437,10 @@ export class TopsideCallStage {
     if (this.disposed) return;
     this.disposed = true;
     this.topside.dispose();
-    this.hale.dispose();
+    this.phone.dispose();
+    this.tablet.dispose();
+    this.tableDressing?.geometry.dispose();
+    this.tableDressing?.removeFromParent();
     this.fourthWall.geometry.dispose();
     (this.fourthWall.material as THREE.Material).dispose();
     for (const light of this.lights) light.dispose();
