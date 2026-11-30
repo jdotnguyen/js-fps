@@ -127,3 +127,8 @@ The values were tuned with the sandbox and frames script, then pinned by the bod
 sandbox: the couch-back and armrest hands within 5 mm of the cushions, the reach hand 2-23 mm over the table, the
 fingertip 4-5 mm from the answer and end buttons' centres at each tap, the head's roll 0° in every shot, and the mask
 tipped 6-18° down in the singles (it was 26-35°).
+
+Verification: the touched test files, `npm run typecheck` and the production build pass. The full `npm test` passes
+2887 of 2888: the one failure, `src/world/shellLightSlots.test.ts` (R15b light slots 7-10 moved), is in level data this
+change does not touch and was failing before it. The scene, played from the end of the slice in a playtest build,
+matches the sandbox's frames.

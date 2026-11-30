@@ -35,6 +35,6 @@
 
 - [x] 4.1 Add `src/cinematic/topsideCallBody.test.ts` (clearances, contact, the tap on the buttons, the head's roll and
       pitch) and validator cases for `staging.body`. Update the shot pose lists and the scene test's look check.
-- [ ] 4.2 Run the touched test files, `npm run typecheck`, the full `npm test` and `npm run build`.
-- [ ] 4.3 Capture every shot in the sandbox and check the frames by eye, then play the scene from the end of the slice in
+- [x] 4.2 Run the touched test files, `npm run typecheck`, the full `npm test` and `npm run build`.
+- [x] 4.3 Capture every shot in the sandbox and check the frames by eye, then play the scene from the end of the slice in
       a playtest build and check it there.
