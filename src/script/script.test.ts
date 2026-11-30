@@ -428,12 +428,10 @@ test('a sequence that already took its checkpoint is not replayed', () => {
 // -------------------------------------------------------------------------- shipped data
 
 test('every shipped sequence file validates', async () => {
-  const { readdirSync, readFileSync } = await import('node:fs');
-  const dir = new URL('../data/sequences/', import.meta.url);
+  const { readFileSync } = await import('node:fs');
+  const { contentFiles } = await import('../data/contentFolders.ts');
   const files: Record<string, unknown> = {};
-  for (const name of readdirSync(dir)) {
-    if (name.endsWith('.json')) files[`data/sequences/${name}`] = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
-  }
+  for (const f of contentFiles('sequences')) files[`data/${f.key}`] = JSON.parse(readFileSync(f.url, 'utf8'));
   const defs = validateSequences(files);
   assert.ok(defs.some((d) => d.id === 'test_drop'));
 });

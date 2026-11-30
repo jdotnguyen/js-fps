@@ -1,7 +1,7 @@
 /**
  * Bakes the cold open's Halcyon distress call (openspec intro-cold-open D4) from its three TTS takes
- * (`public/assets/vo/cold_halcyon_0{1,2,4}.mp3`, `src/data/dialogue/cold_open.json`) into one radio clip, and writes
- * where each fragment and dropout falls into `src/data/coldOpenCall.json` (the cold open's subtitles read it).
+ * (`public/assets/vo/cold_halcyon_0{1,2,4}.mp3`, `src/data/episodes/ep01/dialogue/cold_open.json`) into one radio clip, and writes
+ * where each fragment and dropout falls into `src/data/episodes/ep01/coldOpenCall.json` (the cold open's subtitles read it).
  *
  *   node --experimental-strip-types scripts/cold-open-bake.ts
  *
@@ -20,7 +20,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const VO = join(ROOT, 'public/assets/vo');
 const WORK = join(ROOT, 'previews/cold-open');
 const OUT = join(ROOT, 'public/assets/audio/ambience/cold-open-call.mp3');
-const CUES = join(ROOT, 'src/data/coldOpenCall.json');
+const CUES = join(ROOT, 'src/data/episodes/ep01/coldOpenCall.json');
 const RATE = 24000;
 const TEMPO = 1.14;
 

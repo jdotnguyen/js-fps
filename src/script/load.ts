@@ -1,8 +1,8 @@
-/** Browser loader: every data/sequences/*.json file, validated at boot (ADR-0009). */
+/** Browser loader: every sequence file, shared (data/sequences) and in every episode (data/episodes/<id>/sequences), validated at boot (ADR-0009). */
 import { validateSequences } from './schema.ts';
 import type { SequenceDef } from './types.ts';
 
-const files = import.meta.glob<unknown>('../data/sequences/*.json', { eager: true, import: 'default' });
+const files = import.meta.glob<unknown>(['../data/sequences/*.json', '../data/episodes/*/sequences/*.json'], { eager: true, import: 'default' });
 
 export function loadSequences(): SequenceDef[] {
   const named: Record<string, unknown> = {};

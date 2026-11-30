@@ -10,9 +10,9 @@ import { posesJson } from '../poseFiles.ts';
 import { HAND_MARK, shotIndexAt, shotLength, validateCinematic, type CinematicNames, type CinematicScene } from './cinematic.ts';
 import { audioUrls, validateChapter } from './dialogue.ts';
 
-const FILE = 'data/cinematic/topside_call.json';
+const FILE = 'data/episodes/ep01/cinematic/topside_call.json';
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'));
-const chapter = validate(validateChapter, json('dialogue/topside_call.json'), 'data/dialogue/topside_call.json');
+const chapter = validate(validateChapter, json('episodes/ep01/dialogue/topside_call.json'), 'data/episodes/ep01/dialogue/topside_call.json');
 const lines = new Map(chapter.lines.map((l) => [l.id, l]));
 const clipSeconds = (id: string): number => mp3Seconds(new URL(`../../../public/${audioUrls(lines.get(id)!.audio)[0]!}`, import.meta.url));
 const names: CinematicNames = {
@@ -22,7 +22,7 @@ const names: CinematicNames = {
 };
 const check = validateCinematic(names);
 const checkTimed = validateCinematic({ ...names, lineSeconds: clipSeconds });
-const raw = (): CinematicScene => json('cinematic/topside_call.json') as CinematicScene;
+const raw = (): CinematicScene => json('episodes/ep01/cinematic/topside_call.json') as CinematicScene;
 const scene = validate(checkTimed, raw(), FILE);
 
 type Shot = CinematicScene['shots'][number];

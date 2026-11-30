@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import '../ui/styles/base.css';
 import { TopsideCall } from '../cinematic/topsideCall.ts';
 import type { TopsideCallStage } from '../cinematic/topsideCallStage.ts';
-import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
+import sceneJson from '../data/episodes/ep01/cinematic/topside_call.json' with { type: 'json' };
 
 /**
  * The topside call drawn at any moment, without playing the slice to its end (openspec fix-topside-body D1). Open

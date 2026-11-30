@@ -140,7 +140,7 @@ const css = `
 
 // ------------------------------------------------------------------ data boot
 
-const dialogueModules = import.meta.glob<unknown>('../../data/dialogue/*.json', { eager: true, import: 'default' });
+const dialogueModules = import.meta.glob<unknown>(['../../data/dialogue/*.json', '../../data/episodes/*/dialogue/*.json'], { eager: true, import: 'default' });
 const rawChapters: Record<string, unknown> = {};
 let rawSpeakers: unknown;
 for (const [path, data] of Object.entries(dialogueModules)) {

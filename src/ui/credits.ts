@@ -1,21 +1,8 @@
 import { button, h } from './dom.ts';
 import { createTitleWordmark } from './menus/titleWordmark.ts';
-import { HEADLINE_CREDITS, type HeadlineCredit } from '../data/headlineCredits.ts';
+import type { CreditEntry, EpisodeCredits, HeadlineCredit, ModelCredit } from '../data/types/credits.ts';
 
-/** Phase 1: biggest title credits, shown one at a time with fade-in and fade-out (shared with the opening credits). */
-export { HEADLINE_CREDITS, type HeadlineCredit };
-
-export interface CreditEntry {
-  role: string;
-  name: string;
-}
-
-export interface ModelCredit {
-  asset: string;
-  author: string;
-  licence: string;
-  usedAs: string;
-}
+export type { CreditEntry, EpisodeCredits, HeadlineCredit, ModelCredit };
 
 export interface CreditsOptions {
   reducedMotion?: () => boolean;
@@ -32,72 +19,6 @@ export interface CreditsInterlude {
    */
   play: (signal: AbortSignal) => Promise<void>;
 }
-
-/** Original music and adaptive scores in the game. */
-export const MUSIC_CREDITS: readonly CreditEntry[] = [
-  { role: 'Main Theme', name: '"Pressure"' },
-  { role: 'Adaptive Score', name: '"Lab B"' },
-  { role: 'Adaptive Score', name: '"Medical Bay"' },
-  { role: 'Station Radio', name: '"TAG FM"' },
-  { role: 'Topside Lounge', name: '"TAG FM 02"' },
-];
-
-/** Friends whose likenesses are used for squad characters. */
-export const LIKENESS_CREDITS: readonly CreditEntry[] = [
-  { role: 'Chief Engineer Katie Heins', name: 'Katie Heins' },
-  { role: 'Technician August Giles', name: 'August Giles' },
-];
-
-/** Third-party 3D models from CREDITS.md. */
-export const MODEL_CREDITS: readonly ModelCredit[] = [
-  { asset: 'zombie monster slasher necromorph', author: 'wojciechmiedziocha', licence: 'CC BY 4.0', usedAs: 'Common Infected' },
-  { asset: 'Zombie (Game character)', author: 'barnusmodels', licence: 'CC BY 4.0', usedAs: 'Common Infected' },
-  { asset: 'Necromorph Slasher Varient 1 Rig', author: 'NO.DONT.EAT.ME.CASEOH', licence: 'CC BY 4.0', usedAs: 'Hero Infected' },
-  { asset: 'BS-V1 Cyborg', author: 'Blue Spirit', licence: 'CC BY 4.0', usedAs: "Katie Heins' Body" },
-  { asset: 'Mechanic 1', author: 'SidewalkNZ', licence: 'CC BY 4.0', usedAs: "August Giles' Body" },
-  { asset: "Doctor - Sketchfab Weekly - 13 Mar'23", author: 'BrushDip', licence: 'CC BY 4.0', usedAs: "Dr. Tomas Okafor's Body" },
-  { asset: 'elegant woman', author: 'adri8restuz', licence: 'CC BY 4.0', usedAs: "Priya Anand's Body" },
-  { asset: 'Construction Worker In Safety Gear', author: 'restore50', licence: 'CC BY 4.0', usedAs: "Sung's Body" },
-  { asset: 'Blue Overalls Technician', author: 'restore50', licence: 'CC BY 4.0', usedAs: "Ines Ruiz's Body" },
-  { asset: 'A Man in suit', author: 'anuragk1229', licence: 'CC BY 4.0', usedAs: "Director Hale's Body" },
-  { asset: 'Chef T pose', author: 'Imran Aziz (bayharborbutcher)', licence: 'CC BY 4.0', usedAs: "Bram's Body" },
-  { asset: 'scientist', author: 'Geont', licence: 'CC BY 4.0', usedAs: 'Botanist Crew 1' },
-  { asset: 'source scientist', author: 'ค Ⓡℝ𝐎𝐠𝓐ⓝ𝐓𝐚Ŝ Ｐ３𝐃➆', licence: 'CC BY 4.0', usedAs: 'Botanist Crew 2' },
-  { asset: 'Scientist', author: 'Scientist Broken', licence: 'CC BY 4.0', usedAs: 'Botanist Crew 3' },
-  { asset: 'Lady in a trenchcoat', author: 'ustoopia', licence: 'CC BY 4.0', usedAs: "Admin Assistant's Body" },
-  { asset: 'AnimatedPistol', author: 'JUST', licence: 'CC BY 4.0', usedAs: "Jay's Pistol" },
-  { asset: 'Animated Shotgun', author: 'JUST', licence: 'CC BY 4.0', usedAs: "Jay's Shotgun" },
-  { asset: 'Heckler & Koch USP Pistol', author: 'Urpo', licence: 'CC BY 4.0', usedAs: 'Squad Sidearm' },
-  { asset: 'Ocean floor scene', author: 'teacherap123', licence: 'CC BY 4.0', usedAs: 'Sea Floor' },
-  { asset: 'Kilo-class Submarine', author: 'spacelynxcanfly', licence: 'CC BY 4.0', usedAs: 'Supply Submarine' },
-  { asset: 'Location underground laboratory', author: 'bazz4r', licence: 'CC BY 4.0', usedAs: 'Underground Lab' },
-  { asset: 'Laboratory Cabinet Storage PBR Low Poly Free', author: 'Naked Singularity Studio', licence: 'CC BY 4.0', usedAs: 'Lab Cabinet' },
-  { asset: 'PBR material Biomasse', author: 'Bessarabian Femboy (@vjuhandkx)', licence: 'CC BY 4.0', usedAs: 'The Bloom' },
-  { asset: 'Power Box 01', author: 'Rico Cilliers, Yann Kervran (Poly Haven)', licence: 'CC0', usedAs: 'Bypass Panel' },
-  { asset: 'Free CC0 Industrial 3D Models', author: '3dmodelscc0', licence: 'CC0', usedAs: 'Industrial Props' },
-  { asset: 'Loft 16 interior', author: 'dasy444', licence: 'Sketchfab Standard', usedAs: 'Topside Loft' },
-  { asset: 'Oni Mask', author: 'MadeByYeshe', licence: 'CC BY 4.0', usedAs: "Topside's Mask" },
-  { asset: 'Male Character in Suit', author: 'sthaarpit', licence: 'CC BY 4.0', usedAs: "Topside's Body" },
-];
-
-export const TEXTURE_CREDITS: readonly CreditEntry[] = [
-  { role: 'PaintedMetal, DiamondPlate, Rubber & Tiles', name: 'ambientCG (CC0)' },
-  { role: 'Concrete Wall & Brushed Concrete', name: 'Poly Haven (CC0)' },
-  { role: 'Industrial Metal Surfaces', name: 'TextureCan (CC0)' },
-];
-
-/** Motion-capture sources the character animation is baked from (scripts/mocap.sources.json, docs/mocap-sources.md). */
-export const ANIMATION_CREDITS: readonly CreditEntry[] = [
-  { role: 'Universal Animation Library', name: 'Quaternius (CC0)' },
-  { role: 'Motion Capture Database', name: 'Carnegie Mellon University Graphics Lab' },
-  { role: 'Research Motion Dataset 1 & 2', name: 'Bandai Namco Research Inc. (CC BY-NC 4.0)' },
-  { role: '100STYLE Locomotion Dataset', name: 'Ian Mason, Sebastian Starke, Taku Komura (CC BY 4.0)' },
-  { role: 'Zombie Walk Animation', name: 'LostBoyz2078 (CC BY-NC 4.0)' },
-];
-
-export const AUDIO_CREDITS: readonly CreditEntry[] = [
-  { role: 'Infected Vocalizations', name: 'Dragon Studio' },
-];
 
 /** Longest wait for the credits' fade-in (`#credits` opacity, 700 ms in credits.css) before calling them shown. */
 const COVER_FALLBACK_MS = 900;
@@ -173,7 +94,11 @@ export class EndCredits {
   private scrollStarted = false;
   private scrollDone = false;
 
-  constructor(parent: HTMLElement, opts: CreditsOptions = {}) {
+  /** The episode's credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
+  private readonly credits: EpisodeCredits;
+
+  constructor(parent: HTMLElement, credits: EpisodeCredits, opts: CreditsOptions = {}) {
+    this.credits = credits;
     this.opts = opts;
     this.canvas = h('canvas', { class: 'credits-visor', 'aria-hidden': 'true' });
     this.stage = h('div', { class: 'credits-stage' });
@@ -251,7 +176,8 @@ export class EndCredits {
     this.root.addEventListener('wheel', this.onWheel, { passive: true });
 
     this.startVisorLoop();
-    const cards = opts.instant || opts.fromSlice ? HEADLINE_CREDITS.slice(1) : HEADLINE_CREDITS;
+    const headline = this.credits.headline;
+    const cards = opts.instant || opts.fromSlice ? headline.slice(1) : headline;
     void this.runSequence(cards, this.showing.signal, opts.interlude);
     if (opts.instant) return Promise.resolve();
     return new Promise<void>((resolve) => {
@@ -373,32 +299,21 @@ export class EndCredits {
   }
 
   private startScroll(): void {
-    const section = (heading: string, rows: readonly CreditEntry[]): HTMLElement =>
+    const entryRow = (r: CreditEntry): HTMLElement =>
+      h('div', { class: 'credits-row' }, h('span', { class: 'credits-role', text: r.role }), h('span', { class: 'credits-name', text: r.name }));
+    const modelRow = (m: ModelCredit): HTMLElement =>
+      h(
+        'div',
+        { class: 'credits-model-row' },
+        h('div', { class: 'credits-model-title' }, `${m.asset} — `, h('span', { class: 'credits-model-author', text: m.author })),
+        h('div', { class: 'credits-model-meta', text: `${m.usedAs} · ${m.licence}` }),
+      );
+    const sections = this.credits.sections.map((s) =>
       h(
         'div',
         { class: 'credits-section' },
-        h('h2', { class: 'credits-section-heading', text: heading }),
-        ...rows.map((r) =>
-          h(
-            'div',
-            { class: 'credits-row' },
-            h('span', { class: 'credits-role', text: r.role }),
-            h('span', { class: 'credits-name', text: r.name }),
-          ),
-        ),
-      );
-
-    const modelsSection = h(
-      'div',
-      { class: 'credits-section' },
-      h('h2', { class: 'credits-section-heading', text: '3D Models' }),
-      ...MODEL_CREDITS.map((m) =>
-        h(
-          'div',
-          { class: 'credits-model-row' },
-          h('div', { class: 'credits-model-title' }, `${m.asset} — `, h('span', { class: 'credits-model-author', text: m.author })),
-          h('div', { class: 'credits-model-meta', text: `${m.usedAs} · ${m.licence}` }),
-        ),
+        h('h2', { class: 'credits-section-heading', text: s.title }),
+        ...('models' in s ? s.models.map(modelRow) : s.entries.map(entryRow)),
       ),
     );
 
@@ -412,12 +327,7 @@ export class EndCredits {
     const track = h(
       'div',
       { class: 'credits-scroll-track' },
-      section('Original Music', MUSIC_CREDITS),
-      section('Likeness', LIKENESS_CREDITS),
-      modelsSection,
-      section('Motion Capture', ANIMATION_CREDITS),
-      section('Textures & Surface Materials', TEXTURE_CREDITS),
-      section('Additional Audio', AUDIO_CREDITS),
+      ...sections,
       closing,
     );
     const mask = h('div', { class: 'credits-scroll-mask' }, track);

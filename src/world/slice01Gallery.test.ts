@@ -136,7 +136,7 @@ test('Lab B: the six fixtures keep the room on one neutral white, with Voss\'s f
 
 test('the drop reaches every R03 fixture, lamps and shadow lights included, with drop.json unchanged', () => {
   // drop.json drives R03 with lightState flicker, then alarm + emergency (gameHost.setLight = setRoomLights + tintRoomLights).
-  const drop = JSON.stringify(JSON.parse(readFileSync(new URL('../data/sequences/drop.json', import.meta.url), 'utf8')));
+  const drop = JSON.stringify(JSON.parse(readFileSync(new URL('../data/episodes/ep01/sequences/drop.json', import.meta.url), 'utf8')));
   assert.ok(drop.includes('"do":"lightState","room":"R03","pattern":"flicker"'), 'drop flickers R03');
   assert.ok(drop.includes('"do":"lightState","room":"R03","pattern":"alarm","tint":"emergency"'), 'drop turns R03 to the red alarm');
   assert.ok(level.setRoomLights('R03', 'flicker'));

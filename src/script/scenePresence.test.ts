@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { EventBus } from '../core/events.ts';
 import { roomContains } from '../data/types/level.ts';
 import { DialogueLibrary } from '../dialogue/library.ts';
@@ -10,6 +10,7 @@ import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
 import type { Flags } from './types.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
+import { chapterFiles, contentFiles } from '../data/contentFolders.ts';
 
 // scene-presence spec: a scene tied to a room ends for everyone when the player leaves it.
 
@@ -287,9 +288,7 @@ const anchor = (id: string): [number, number, number] => level.rooms.flatMap((r)
 const inRoom = (id: string, [x, y, z]: readonly [number, number, number]): boolean => roomContains(room(id) as never, [x, y + 0.5, z]);
 
 test('Hale scene: it is bound to his office, and every shipped sequence room exists in the level', () => {
-  const sequences = readdirSync(new URL('../data/sequences/', import.meta.url))
-    .filter((n) => n.endsWith('.json'))
-    .flatMap((n) => readJson(`../data/sequences/${n}`) as Array<{ id: string; room?: string | string[] }>);
+  const sequences = contentFiles('sequences').flatMap((f) => readJson(f.url.href) as Array<{ id: string; room?: string | string[] }>);
   const bound = sequences.filter((s) => s.room !== undefined);
   const byId = Object.fromEntries(bound.map((s) => [s.id, s.room]));
   assert.deepEqual(byId['admin_hale'], 'R14c');
@@ -323,10 +322,7 @@ const HALE: ShippedScene = { event: 'trigger:hale_office', flags: { briefingSeen
 const WALKBY: ShippedScene = { event: 'trigger:commons_enter', flags: { commons_changed_1: true } as Flags, start: anchor('priya_enter'), out: [10, 0, 25] };
 
 async function playShippedScene(leaveAt: string | number | null, seconds: number, scene: ShippedScene = HALE) {
-  const dir = new URL('../data/dialogue/', import.meta.url);
-  const chapters = Object.fromEntries(
-    readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json').map((f) => [`data/dialogue/${f}`, readJson(`../data/dialogue/${f}`)]),
-  );
+  const chapters = Object.fromEntries(chapterFiles().map((f) => [`data/${f.key}`, readJson(f.url.href)]));
   const real = new DialogueLibrary(speakers, chapters);
   const bus = new EventBus();
   const log: string[] = [];
@@ -359,8 +355,7 @@ async function playShippedScene(leaveAt: string | number | null, seconds: number
     hasRoom: (r) => level.rooms.some((x) => x.id === r),
     inRoom: (_who, r) => inRoom(r, jay),
   };
-  const files = readdirSync(new URL('../data/sequences/', import.meta.url)).filter((n) => n.endsWith('.json'));
-  const m = new SequenceManager(host, validateSequences(Object.fromEntries(files.map((n) => [n, readJson(`../data/sequences/${n}`)]))));
+  const m = new SequenceManager(host, validateSequences(Object.fromEntries(contentFiles('sequences').map((f) => [f.name, readJson(f.url.href)]))));
   events.emit('trigger:fired', { event: scene.event });
   for (let t = 0; t < seconds - 1e-9; t += 0.05) {
     if (leaveAt !== null && (typeof leaveAt === 'number' ? t >= leaveAt : log.includes(leaveAt))) jay = scene.out;

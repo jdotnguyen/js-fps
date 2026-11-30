@@ -18,9 +18,9 @@ import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-const climax = 'data/sequences/action_climax.json';
+const climax = 'data/episodes/ep01/sequences/action_climax.json';
 const defs = validateSequences({ [climax]: json(`../${climax}`) }).filter((d) => d.id === 'r15a_train_ride' || d.id === 'r16_arrival_finale');
-const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), { 'slice01_action.json': json('../data/dialogue/slice01_action.json') });
+const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), { 'slice01_action.json': json('../data/episodes/ep01/dialogue/slice01_action.json') });
 
 const clipSeconds = new Map<string, number>();
 function lineSeconds(line: DialogueLine): number {

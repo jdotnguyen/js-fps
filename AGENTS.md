@@ -12,12 +12,14 @@ Edit the file that owns what you are working on, so agents on different work sta
 
 | Work | Where |
 | --- | --- |
-| A room: layout (cells, floor, wall and ceiling finishes, extra pieces), props, lights, atmosphere, water, NPCs, anchors, walks, spawns, triggers | `src/data/levels/slice01/rooms/<id>.json` (for example `R02.json`) |
-| Doors and vents, which span two rooms | `src/data/levels/slice01/doors.json` |
-| The level: room list and order, player and squad starts, pickups, map stations, checkpoints | `src/data/levels/slice01/level.json` |
-| A scene sequence | `src/data/sequences/<scene>.json` |
+| An episode: everything only it uses (its levels, scene sequences, dialogue, post-credits scene, objectives, overheard talk, cold open call, credits) and its manifest (id, number, title, starting level) | `src/data/episodes/<episode>/` (Episode 1 is `ep01`), with `episode.json`. Content more than one episode uses stays in the shared folders below; when a second episode starts using an episode's file, move it there |
+| A room: layout (cells, floor, wall and ceiling finishes, extra pieces), props, lights, atmosphere, water, NPCs, anchors, walks, spawns, triggers | `src/data/episodes/<episode>/levels/<level>/rooms/<id>.json` (for example `episodes/ep01/levels/slice01/rooms/R02.json`) |
+| Doors and vents, which span two rooms | `src/data/episodes/<episode>/levels/<level>/doors.json` |
+| The level: room list and order, player and squad starts, pickups, map stations, checkpoints | `src/data/episodes/<episode>/levels/<level>/level.json` |
+| A scene sequence, or a dialogue file | `src/data/episodes/<episode>/sequences/<scene>.json`, `src/data/episodes/<episode>/dialogue/<chapter>.json`. Test sequences, speakers and UI text are shared: `src/data/sequences/`, `src/data/dialogue/` |
+| An episode's credits: headline cards, the credit roll, its post-credits scene. Third-party assets are also recorded in `CREDITS.md` (a test checks the two agree) | `src/data/episodes/<episode>/credits.json` |
 | Code that belongs to one scene of a level (the Lab B floor breaking), not a mechanism any room can use | `src/world/setpieces/<name>.ts`, listed in `index.ts` there. `src/world/level.ts` names no room or scene (a test checks) |
-| A post-credits scene: its staging, shots, camera and focus keys, lines and cues | `src/data/cinematic/<scene>.json`; its module (renderer, stage, timeline, audio) in `src/cinematic/` |
+| A post-credits scene: its staging, shots, camera and focus keys, lines and cues | `src/data/episodes/<episode>/cinematic/<scene>.json`; its module (renderer, stage, timeline, audio) in `src/cinematic/` |
 | A named character: body model, own poses, motion profile, motion-capture pack (written by `scripts/bake-mocap.mjs`) | `src/data/cast/<name>/`: `body.json`, `poses.json`, `motion.json`, `mocap.json`, each where the character has one |
 | A creature: profile and poses (`docs/blade-creature.md`, `docs/creature-rig.md`) | `src/data/creatures/<id>/`: `creature.json`, `poses.json` |
 | Poses more than one character uses | `src/data/poses/<family>.json` (sit, lean, corpse, kill and so on) |
@@ -25,7 +27,7 @@ Edit the file that owns what you are working on, so agents on different work sta
 | The default motion of unnamed crew | `src/data/motion-crew.json` |
 | Sounds, one file per area (`docs/audio-assets.md`). A new area is also listed in `index.ts` there | `src/audio/sounds/<area>.ts` |
 
-Read a level in tests and tools with `readLevel` (`src/data/levels/readLevel.ts`), not by opening its files. No script writes the level files. A room's floors, walls and ceilings are built from its `layout` when the level loads (`docs/modular-grid-standard.md`).
+Read a level in tests and tools with `readLevel` (`src/data/levels/readLevel.ts`), not by opening its files. Find sequence and dialogue files with `src/data/contentFolders.ts`, which lists the shared folder and every episode's. Level, sequence, dialogue line and objective ids are unique across all episodes. No script writes the level files. A room's floors, walls and ceilings are built from its `layout` when the level loads (`docs/modular-grid-standard.md`).
 
 A new pose, body or motion file is also listed in `src/data/poseFiles.ts`, `src/data/bodyModelFiles.ts` or `src/data/motionFiles.ts`. A pose name or model id used in two files fails loading.
 

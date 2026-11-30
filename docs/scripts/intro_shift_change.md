@@ -1,7 +1,7 @@
 # Intro script: `intro_shift_change`
 
-Generated from `src/data/sequences/intro_shift_change.json` and the `intro_*` lines in
-`src/data/dialogue/slice01.json`. Edit those files, not this one. Times are when each line started in a timed
+Generated from `src/data/episodes/ep01/sequences/intro_shift_change.json` and the `intro_*` lines in
+`src/data/episodes/ep01/dialogue/slice01.json`. Edit those files, not this one. Times are when each line started in a timed
 run on 2026-11-26 with nothing skipped (2:49 to control returning). See openspec/specs/intro-sequence.
 
 *Fade in from black. Main theme. Caption: Thalassa Deep Research Station, Docking Ring - 06:40 - Shift change.*

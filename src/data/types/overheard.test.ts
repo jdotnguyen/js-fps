@@ -8,9 +8,9 @@ import { validateOverheard } from './overheard.ts';
 import { readLevel } from '../levels/readLevel.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-const data = validate(validateOverheard, json('../overheard.json'), 'data/overheard.json');
-const commonsChapter = validate(validateChapter, json('../dialogue/commons_overheard.json'), 'commons_overheard');
-const stationChapter = validate(validateChapter, json('../dialogue/station_overheard.json'), 'station_overheard');
+const data = validate(validateOverheard, json('../episodes/ep01/overheard.json'), 'data/episodes/ep01/overheard.json');
+const commonsChapter = validate(validateChapter, json('../episodes/ep01/dialogue/commons_overheard.json'), 'commons_overheard');
+const stationChapter = validate(validateChapter, json('../episodes/ep01/dialogue/station_overheard.json'), 'station_overheard');
 const allLines = [...commonsChapter.lines, ...stationChapter.lines];
 const lines = new Map(allLines.map((l) => [l.id, l]));
 const level = readLevel('slice01') as { rooms: Array<{ id: string; npcs?: Array<{ id: string; chat?: string }> }> };

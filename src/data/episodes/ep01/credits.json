@@ -1,0 +1,86 @@
+{
+  "headline": [
+    { "eyebrow": "SECTION 07 // DEPTH 3,840M", "title": "THALASSA", "accent": true },
+    { "eyebrow": "DIRECTED & CREATED BY", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "STORY, DESIGN & PROGRAMMING", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "ENGINE & RENDERING", "title": "JUSTIN NGUYEN", "subtitle": "JUST-IN-TIME 3D ENGINE // J00K80" },
+    { "eyebrow": "MUSIC & SOUND DESIGN", "title": "JUSTIN NGUYEN", "subtitle": "\"PRESSURE\" · \"LAB B\" · \"MEDICAL BAY\" · \"TAG FM\" · \"TAG FM 02\"" }
+  ],
+  "sections": [
+    {
+      "title": "Original Music",
+      "entries": [
+        { "role": "Main Theme", "name": "\"Pressure\"" },
+        { "role": "Adaptive Score", "name": "\"Lab B\"" },
+        { "role": "Adaptive Score", "name": "\"Medical Bay\"" },
+        { "role": "Station Radio", "name": "\"TAG FM\"" },
+        { "role": "Topside Lounge", "name": "\"TAG FM 02\"" }
+      ]
+    },
+    {
+      "title": "Likeness",
+      "entries": [
+        { "role": "Chief Engineer Katie Heins", "name": "Katie Heins" },
+        { "role": "Technician August Giles", "name": "August Giles" }
+      ]
+    },
+    {
+      "title": "3D Models",
+      "models": [
+        { "asset": "zombie monster slasher necromorph", "author": "wojciechmiedziocha", "licence": "CC BY 4.0", "usedAs": "Common Infected" },
+        { "asset": "Zombie (Game character)", "author": "barnusmodels", "licence": "CC BY 4.0", "usedAs": "Common Infected" },
+        { "asset": "Necromorph Slasher Varient 1 Rig", "author": "NO.DONT.EAT.ME.CASEOH", "licence": "CC BY 4.0", "usedAs": "Hero Infected" },
+        { "asset": "BS-V1 Cyborg", "author": "Blue Spirit", "licence": "CC BY 4.0", "usedAs": "Katie Heins' Body" },
+        { "asset": "Mechanic 1", "author": "SidewalkNZ", "licence": "CC BY 4.0", "usedAs": "August Giles' Body" },
+        { "asset": "Doctor - Sketchfab Weekly - 13 Mar'23", "author": "BrushDip", "licence": "CC BY 4.0", "usedAs": "Dr. Tomas Okafor's Body" },
+        { "asset": "elegant woman", "author": "adri8restuz", "licence": "CC BY 4.0", "usedAs": "Priya Anand's Body" },
+        { "asset": "Construction Worker In Safety Gear", "author": "restore50", "licence": "CC BY 4.0", "usedAs": "Sung's Body" },
+        { "asset": "Blue Overalls Technician", "author": "restore50", "licence": "CC BY 4.0", "usedAs": "Ines Ruiz's Body" },
+        { "asset": "A Man in suit", "author": "anuragk1229", "licence": "CC BY 4.0", "usedAs": "Director Hale's Body" },
+        { "asset": "Chef T pose", "author": "Imran Aziz (bayharborbutcher)", "licence": "CC BY 4.0", "usedAs": "Bram's Body" },
+        { "asset": "scientist", "author": "Geont", "licence": "CC BY 4.0", "usedAs": "Botanist Crew 1" },
+        { "asset": "source scientist", "author": "ค Ⓡℝ𝐎𝐠𝓐ⓝ𝐓𝐚Ŝ Ｐ３𝐃➆", "licence": "CC BY 4.0", "usedAs": "Botanist Crew 2" },
+        { "asset": "Scientist", "author": "Scientist Broken", "licence": "CC BY 4.0", "usedAs": "Botanist Crew 3" },
+        { "asset": "Lady in a trenchcoat", "author": "ustoopia", "licence": "CC BY 4.0", "usedAs": "Admin Assistant's Body" },
+        { "asset": "AnimatedPistol", "author": "JUST", "licence": "CC BY 4.0", "usedAs": "Jay's Pistol" },
+        { "asset": "Animated Shotgun", "author": "JUST", "licence": "CC BY 4.0", "usedAs": "Jay's Shotgun" },
+        { "asset": "Heckler & Koch USP Pistol", "author": "Urpo", "licence": "CC BY 4.0", "usedAs": "Squad Sidearm" },
+        { "asset": "Ocean floor scene", "author": "teacherap123", "licence": "CC BY 4.0", "usedAs": "Sea Floor" },
+        { "asset": "Kilo-class Submarine", "author": "spacelynxcanfly", "licence": "CC BY 4.0", "usedAs": "Supply Submarine" },
+        { "asset": "Location underground laboratory", "author": "bazz4r", "licence": "CC BY 4.0", "usedAs": "Underground Lab" },
+        { "asset": "Laboratory Cabinet Storage PBR Low Poly Free", "author": "Naked Singularity Studio", "licence": "CC BY 4.0", "usedAs": "Lab Cabinet" },
+        { "asset": "PBR material Biomasse", "author": "Bessarabian Femboy (@vjuhandkx)", "licence": "CC BY 4.0", "usedAs": "The Bloom" },
+        { "asset": "Power Box 01", "author": "Rico Cilliers, Yann Kervran (Poly Haven)", "licence": "CC0", "usedAs": "Bypass Panel" },
+        { "asset": "Free CC0 Industrial 3D Models", "author": "3dmodelscc0", "licence": "CC0", "usedAs": "Industrial Props" },
+        { "asset": "Loft 16 interior", "author": "dasy444", "licence": "Sketchfab Standard", "usedAs": "Topside Loft" },
+        { "asset": "Oni Mask", "author": "MadeByYeshe", "licence": "CC BY 4.0", "usedAs": "Topside's Mask" },
+        { "asset": "Male Character in Suit", "author": "sthaarpit", "licence": "CC BY 4.0", "usedAs": "Topside's Body" }
+      ]
+    },
+    {
+      "title": "Motion Capture",
+      "entries": [
+        { "role": "Universal Animation Library", "name": "Quaternius (CC0)" },
+        { "role": "Motion Capture Database", "name": "Carnegie Mellon University Graphics Lab" },
+        { "role": "Research Motion Dataset 1 & 2", "name": "Bandai Namco Research Inc. (CC BY-NC 4.0)" },
+        { "role": "100STYLE Locomotion Dataset", "name": "Ian Mason, Sebastian Starke, Taku Komura (CC BY 4.0)" },
+        { "role": "Zombie Walk Animation", "name": "LostBoyz2078 (CC BY-NC 4.0)" }
+      ]
+    },
+    {
+      "title": "Textures & Surface Materials",
+      "entries": [
+        { "role": "PaintedMetal, DiamondPlate, Rubber & Tiles", "name": "ambientCG (CC0)" },
+        { "role": "Concrete Wall & Brushed Concrete", "name": "Poly Haven (CC0)" },
+        { "role": "Industrial Metal Surfaces", "name": "TextureCan (CC0)" }
+      ]
+    },
+    {
+      "title": "Additional Audio",
+      "entries": [
+        { "role": "Infected Vocalizations", "name": "Dragon Studio" }
+      ]
+    }
+  ],
+  "postCredits": "topside_call"
+}

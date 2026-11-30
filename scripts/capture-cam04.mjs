@@ -12,7 +12,7 @@
  * it to 640 x 360 and encodes it with no audio, as H.264 MP4 and a VP9 WebM for browsers without H.264 (like the
  * splash videos), into `public/assets/cinematic/cam04-feed.{mp4,webm}`.
  *
- * The clip is laid out on the scene's clock (data/cinematic/topside_call.json). It starts on the cut to the tablet
+ * The clip is laid out on the scene's clock (data/episodes/ep01/cinematic/topside_call.json). It starts on the cut to the tablet
  * shot, `feed.start`, with her still body; she stirs and begins to rise while that shot is on, and the frame holds
  * while the tablet is out of view (the tablet's grain keeps a held frame looking live, design D3), so her face turns
  * to the camera at `feed.faceAt`. It writes the clip's cut to static into `feed.staticAt`.
@@ -27,7 +27,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const SCENE = join(ROOT, 'src/data/cinematic/topside_call.json');
+const SCENE = join(ROOT, 'src/data/episodes/ep01/cinematic/topside_call.json');
 const OUT = join(ROOT, 'public/assets/cinematic');
 const W = 640;
 const H = 360;
@@ -36,7 +36,7 @@ const FPS = 24;
 const RISE_SEEN = 1.6;
 /** Kept after the cut to static. */
 const AFTER_STATIC = 1;
-/** The stinger waits this long after `kill:face` before it cuts to static (data/sequences/action_climax.json). */
+/** The stinger waits this long after `kill:face` before it cuts to static (data/episodes/ep01/sequences/action_climax.json). */
 const FACE_TO_STATIC = 1.2;
 const MAX_BYTES = 1024 * 1024;
 

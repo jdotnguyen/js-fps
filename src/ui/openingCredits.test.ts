@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventBus } from '../core/events.ts';
 import { SceneTimers } from '../core/sceneTimers.ts';
-import { HEADLINE_CREDITS } from '../data/headlineCredits.ts';
+import creditsJson from '../data/episodes/ep01/credits.json' with { type: 'json' };
 import { CAPTION_SECONDS, CARD_SECONDS, OpeningCredits, type CardPlace, type OpeningCreditsView } from './openingCredits.ts';
+
+/** Episode 1's headline cards (data/episodes/ep01/credits.json). */
+const HEADLINE_CREDITS = creditsJson.headline;
 
 interface Fake extends OpeningCreditsView {
   cards: Array<{ title: string; place: CardPlace }>;
@@ -40,7 +43,7 @@ function setup(): { credits: OpeningCredits; view: Fake; timers: SceneTimers; ev
   };
   const timers = new SceneTimers();
   const events = new EventBus();
-  return { credits: new OpeningCredits(view, timers, events), view, timers, events };
+  return { credits: new OpeningCredits(view, timers, events, HEADLINE_CREDITS), view, timers, events };
 }
 
 test('one card at a time: a new card replaces the one on screen, and each fades after its hold', () => {

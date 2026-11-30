@@ -15,16 +15,16 @@
  * batch here, and are only referenced by LINE_POOLS.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { castFor } from './lib/voCast.ts';
+import { chapterFiles } from '../src/data/contentFolders.ts';
 import { REACTION_BATCHES, reactionVoice, type ReactionBatch } from './lib/voReactionBatches.ts';
 import { recordBatch } from './lib/voTakes.ts';
 import { printReport, requestTts, runBatches } from './lib/voTts.ts';
 import { wavSpeech } from './lib/voWav.ts';
 import { writeRecording } from './lib/voArchive.ts';
 const ROOT = resolve(import.meta.dirname, '..');
-const DIALOGUE_DIR = join(ROOT, 'src/data/dialogue');
 const OUT_DIR = join(ROOT, 'public/assets/vo');
 const BATCH_DIR = join(ROOT, 'previews/vo-batches');
 const SAMPLE_RATE = 24000;
@@ -203,10 +203,8 @@ function buildPrompt(batch: ReactionBatch): string {
 }
 
 function applyPools(): number {
-  const files = readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json');
   let updated = 0;
-  for (const f of files) {
-    const p = join(DIALOGUE_DIR, f);
+  for (const { path: p } of chapterFiles()) {
     let raw = readFileSync(p, 'utf8');
     let changed = false;
     for (const [lineId, pool] of Object.entries(LINE_POOLS)) {

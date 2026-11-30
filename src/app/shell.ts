@@ -141,8 +141,14 @@ export async function bootApp(): Promise<void> {
     let credits: EndCredits | null = null;
     let creditsLoad: Promise<EndCredits> | null = null;
     const loadCredits = (): Promise<EndCredits> =>
-      (creditsLoad ??= Promise.all([import('../ui/credits.ts'), import('../ui/styles/credits.css')]).then(([{ EndCredits: Ctor }]) => {
-        credits = new Ctor(document.body, {
+      (creditsLoad ??= Promise.all([
+        import('../ui/credits.ts'),
+        import('../ui/styles/credits.css'),
+        import('../data/episodes/ep01/credits.json'),
+        import('../data/types/credits.ts'),
+      ]).then(([{ EndCredits: Ctor }, , { default: creditsJson }, { validateCredits }]) => {
+        // Episode 1's credits (episode-content-folders D4); choosing by episode is add-episode-select's.
+        credits = new Ctor(document.body, validate(validateCredits, creditsJson, 'data/episodes/ep01/credits.json'), {
           reducedMotion: () => settings.get().reducedMotion,
           reducedFlashing: () => settings.get().reducedFlashing,
         });

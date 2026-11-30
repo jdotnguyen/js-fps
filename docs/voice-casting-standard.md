@@ -24,7 +24,7 @@
 
 ## 2. Reference voice cast — dialogue (Gemini TTS)
 
-Every speaker ID in `src/data/dialogue/*.json` maps to one locked Gemini prebuilt voice (`prebuiltVoiceConfig.voiceName`) and one pinned model. The "Off-model clips" column is what `scripts/vo-trace.ts` reported after the 2026-11-21 re-record (openspec change `pin-tts-model-per-speaker`); rerun it for the current state.
+Every speaker ID in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue/*.json` maps to one locked Gemini prebuilt voice (`prebuiltVoiceConfig.voiceName`) and one pinned model. The "Off-model clips" column is what `scripts/vo-trace.ts` reported after the 2026-11-21 re-record (openspec change `pin-tts-model-per-speaker`); rerun it for the current state.
 
 | Speaker ID | Character | Subtitle name (`speakers.json`) | Gemini voice | Pinned model | Off-model clips (2026-11-21) | Acting profile |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Every speaker ID in `src/data/dialogue/*.json` maps to one locked Gemini prebuil
 | `crew_cook` | **Bram** | `Bram` | **`Enceladus`** | `gemini-3.1-flash-tts-preview` | 0 | 45, dry deadpan station cook; raspy, tired, wry humour. |
 | `chief` | **Katie Heins** | `Heins` | **`Kore`** | `gemini-3.1-flash-tts-preview` (accent: General American) | 0 (`brief_heins_door` re-recorded with the pinned accent 2026-11-21) | 38, no-nonsense security chief; crisp, brisk, firm, slightly annoyed by corporate secrecy. |
 | `director` | **Director Hale** | `Director Hale` | **`Rasalgethi`** | `gemini-3.1-flash-tts-preview` | 0 — `brief_hale_01` re-recorded 2026-11-21 | 48, smooth polished corporate station administrator; calm and rehearsed on intercom, clipped and nervous under stress. His six `topside_call_hale_*` lines (2026-11-30, openspec `post-credits-topside-call`) are a panicked phone call: recorded plain like the rest, and filtered into a phone line at runtime by the post-credits scene, not baked. |
-| `topside` | **Topside** (the masked man of the post-credits scene) | `Topside` | **`Alnilam`**, pitched and masked (§5) | `gemini-3.8-flash-tts` | 0 — 7 lines: six recorded 2026-11-30, and the sign-off kept from the 2026-11-29 session (its take renamed to `topside_call_topside_07`) | 50s man behind a lacquer mask; unhurried, quiet and amused; never raises his voice. All 30 prebuilt voices are in use, so he borrows the Dock Guard's, picked over `Iapetus` by ear; the bake sets him apart. Post-credits scene only (`src/data/dialogue/topside_call.json`, openspec `post-credits-topside-call`); the 12 lines of the earlier "Two weeks before" scene are retired. |
+| `topside` | **Topside** (the masked man of the post-credits scene) | `Topside` | **`Alnilam`**, pitched and masked (§5) | `gemini-3.8-flash-tts` | 0 — 7 lines: six recorded 2026-11-30, and the sign-off kept from the 2026-11-29 session (its take renamed to `topside_call_topside_07`) | 50s man behind a lacquer mask; unhurried, quiet and amused; never raises his voice. All 30 prebuilt voices are in use, so he borrows the Dock Guard's, picked over `Iapetus` by ear; the bake sets him apart. Post-credits scene only (`src/data/episodes/ep01/dialogue/topside_call.json`, openspec `post-credits-topside-call`); the 12 lines of the earlier "Two weeks before" scene are retired. |
 | `pa` | **Station PA** | `Station PA` | **`Gacrux`** | `gemini-3.1-flash-tts-preview` | 0 — `pa_quarantine_01` re-recorded 2026-11-21 | TAG Industries automated station PA; smooth, mature, calm, overly polite, detached retro-corporate announcement. |
 | `crew_sung` | **Sung** | `Crew` *(unauthored)* | **`Achird`** | `gemini-3.1-flash-tts-preview` | 0 | 30, friendly station diver returning from shore leave; warm, easygoing. |
 | `crew_botanist` | **Wen (Botanist)** | `Crew` *(unauthored)* | **`Puck`** | `gemini-3.1-flash-tts-preview` | 0 | Station hydroponics botanist; conversational, dryly amused, slightly exasperated. |
@@ -53,7 +53,7 @@ Every speaker ID in `src/data/dialogue/*.json` maps to one locked Gemini prebuil
 | `radio_dock` | **Docking Ring** | `Docking Ring` | **`Algieba`** | `gemini-3.8-flash-tts` | 0 | Dock security guard calling in from the Docking Ring; out of breath, running, terrified. Radio only. |
 | `radio_hydro` | **Hydroponics** | `Hydroponics` | **`Erinome`** | `gemini-3.8-flash-tts` | 0 | Young hydroponics tech hiding in the Grow Hall; crying, whispering. Radio only. |
 | `radio_launch` | **Launch Hall** | `Launch Hall` | **`Sadaltager`** | `gemini-3.8-flash-tts` | 0 | Station diver in the Launch Hall shouting over rushing water; panicked, urgent. Radio only. |
-| `radio_halcyon` | **Halcyon crew** | `Halcyon` | **`Callirrhoe`** | `gemini-3.8-flash-tts` | — (cast 2026-11-28, openspec `intro-cold-open`) | 30s female crew member of the supply sub *Halcyon*, on an open channel three days before it docks: breathless, frightened, holding her voice down. Cold open only (`src/data/dialogue/cold_open.json`); says what the crew saw and heard, never what it is or where it came from. Shares Callirrhoe with `crew_exec_3`, far off in `R14b` and never on radio; the baked radio chain (§5) sets it apart. Radio only. |
+| `radio_halcyon` | **Halcyon crew** | `Halcyon` | **`Callirrhoe`** | `gemini-3.8-flash-tts` | — (cast 2026-11-28, openspec `intro-cold-open`) | 30s female crew member of the supply sub *Halcyon*, on an open channel three days before it docks: breathless, frightened, holding her voice down. Cold open only (`src/data/episodes/ep01/dialogue/cold_open.json`); says what the crew saw and heard, never what it is or where it came from. Shares Callirrhoe with `crew_exec_3`, far off in `R14b` and never on radio; the baked radio chain (§5) sets it apart. Radio only. |
 | `crew_exec_1` | **Admin Office analyst** | `Crew` *(unauthored)* | **`Zubenelgenubi`** | `gemini-3.8-flash-tts` | 0 | 30s male TAG operations analyst in `R14b`; cautious office gossip. Overheard only. |
 | `crew_exec_3` | **Admin Office coordinator** | `Crew` *(unauthored)* | **`Callirrhoe`** | `gemini-3.8-flash-tts` | 0 | 30s female TAG compliance coordinator in `R14b`; dry, observant. Overheard only. |
 | `crew_exec_2` | **Admin Desk manager** | `Crew` *(unauthored)* | **`Sadachbia`** | `gemini-3.8-flash-tts` | 0 | 40s male logistics manager on a hushed desk call in `R14b`. Overheard only. |
@@ -116,12 +116,12 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
 - **Shipped VO clips**: `public/assets/vo/<line_id>.mp3`
   - Format: mono (`-ac 1`), `24000 Hz`, `64 kbps` MP3
   - Filter chain: `highpass=f=75`, `12 ms` fade-in, `35 ms` fade-out, `loudnorm=I=-16:TP=-1.5:LRA=11`
-- **Manifest**: Each line in `src/data/dialogue/*.json` points to `"audio": "assets/vo/<line_id>.mp3"` (or a string array for reaction pools).
+- **Manifest**: Each line in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue/*.json` points to `"audio": "assets/vo/<line_id>.mp3"` (or a string array for reaction pools).
 - **Generation record**: `scripts/vo-takes.json` (tracked in git). Every generated batch appends its batch name, speakers, voices, model, clip IDs and time. `--resplit` adds nothing, because it makes no new audio. A held clip is left out until `--accept` ships it, and `vo-recut.ts` adds nothing. Entries with `"source": "traced"` were reconstructed by `vo-trace.ts` for clips made before the record existed.
 - **Radio-baked clips (the cold open's Halcyon call, openspec `intro-cold-open`)**: the `cold_halcyon_*` takes ship as
   plain VO clips, and `scripts/cold-open-bake.ts` bakes them into one radio clip,
   `public/assets/audio/ambience/cold-open-call.mp3` (sound `coldOpenCall`), writing each fragment's and dropout's time to
-  `src/data/coldOpenCall.json` for the subtitles. Chain per fragment: `atrim` to its span, leading and trailing
+  `src/data/episodes/ep01/coldOpenCall.json` for the subtitles. Chain per fragment: `atrim` to its span, leading and trailing
   `silenceremove` at -42 dB (the last fragment keeps its hard end), `atempo=1.14`, `highpass=f=300`, `lowpass=f=3400`,
   `acompressor=threshold=-22dB:ratio=4:attack=5:release=60:makeup=4`, `asoftclip=type=tanh`. Dropouts between
   fragments, and in the long pause before "It's answering us", are band-passed pink noise (`anoisesrc=color=pink`,

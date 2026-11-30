@@ -15,13 +15,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { DialogueChapter } from '../src/data/types/dialogue.ts';
+import { chapterFiles } from '../src/data/contentFolders.ts';
 import { CAST, castFor, clipDir } from './lib/voCast.ts';
 import { CREDITED_REACTION_CLIPS, REACTION_BATCHES } from './lib/voReactionBatches.ts';
 import { latestByLine, readTakes, writeTakes, type TakeEntry } from './lib/voTakes.ts';
 import { traceClips, tracedEntries, type TraceClip, type TraceWav } from './lib/voTrace.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const DIALOGUE_DIR = join(ROOT, 'src/data/dialogue');
 const BATCH_DIR = join(ROOT, 'previews/vo-batches');
 
 /** Batch names that don't spell out their speakers. */
@@ -82,9 +82,8 @@ function loadClips(): TraceClip[] {
     const p = join(ROOT, clipDir(speaker), `${id}.mp3`);
     if (existsSync(p)) clips.push({ id, speaker, mtimeMs: statSync(p).mtimeMs });
   };
-  const files = readdirSync(DIALOGUE_DIR).filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json').sort();
-  for (const f of files) {
-    for (const l of (JSON.parse(readFileSync(join(DIALOGUE_DIR, f), 'utf8')) as DialogueChapter).lines) {
+  for (const f of chapterFiles()) {
+    for (const l of (JSON.parse(readFileSync(f.url, 'utf8')) as DialogueChapter).lines) {
       if (typeof l.audio === 'string' && l.audio === `assets/vo/${l.id}.mp3`) add(l.id, l.speaker);
     }
   }

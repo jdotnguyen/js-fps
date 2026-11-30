@@ -1,5 +1,5 @@
 /**
- * The new-game opening (openspec/specs/intro-sequence) (data/sequences/intro_shift_change.json). These tests keep it
+ * The new-game opening (openspec/specs/intro-sequence) (data/episodes/ep01/sequences/intro_shift_change.json). These tests keep it
  * honest: valid schema, every line and sound it names exists, and it plays through
  * headless and skips to the same end state.
  */
@@ -19,10 +19,10 @@ import { readLevel } from '../data/levels/readLevel.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const level = readLevel('slice01') as { rooms: Array<{ id: string; anchors?: Array<{ id: string; pos: number[] }> }> };
-const draft = json('../data/sequences/intro_shift_change.json');
+const draft = json('../data/episodes/ep01/sequences/intro_shift_change.json');
 const [intro] = validateSequences({ 'intro_shift_change.json': draft }) as [SequenceDef];
 
-const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), { slice01: json('../data/dialogue/slice01.json') });
+const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), { slice01: json('../data/episodes/ep01/dialogue/slice01.json') });
 
 function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void {
   for (const step of steps) {
@@ -601,7 +601,7 @@ test('R01 intro watch, skips during scan/walk/pull/sit and post-intro restore al
   const { loadSlice01 } = await import('../world/headlessSlice.ts');
   const { NpcDirector } = await import('../ai/npcs.ts');
   const { ctx } = await import('../ai/enemyTestKit.ts');
-  const restoreDefs = validateSequences({ 'quiet_restore.json': json('../data/sequences/quiet_restore.json') });
+  const restoreDefs = validateSequences({ 'quiet_restore.json': json('../data/episodes/ep01/sequences/quiet_restore.json') });
 
   interface DeskState {
     pos: [number, number, number];

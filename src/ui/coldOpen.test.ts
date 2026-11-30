@@ -1,8 +1,8 @@
 /** The New Game cold open (cold-open spec, openspec intro-cold-open). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import callJson from '../data/coldOpenCall.json' with { type: 'json' };
-import coldDialogue from '../data/dialogue/cold_open.json' with { type: 'json' };
+import callJson from '../data/episodes/ep01/coldOpenCall.json' with { type: 'json' };
+import coldDialogue from '../data/episodes/ep01/dialogue/cold_open.json' with { type: 'json' };
 import { AFTERMATH, CALL, LATER, LEAD_LINES, SILENCE, buildTimeline } from './coldOpenTimeline.ts';
 
 const t = buildTimeline();

@@ -201,7 +201,7 @@ export function buildVoCatalog(
 
   let totalDialogueLines = 0;
 
-  // 1. All authored dialogue lines from data/dialogue/*.json (preserving chapter name & authored order).
+  // 1. All authored dialogue lines from every dialogue file, shared and per episode (preserving chapter name & authored order).
   const sortedSources = Object.keys(rawChapters).sort();
   for (const source of sortedSources) {
     const chapter = validate(validateChapter, rawChapters[source], source);

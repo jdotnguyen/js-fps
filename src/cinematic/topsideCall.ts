@@ -8,8 +8,8 @@ import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { SAMPLE_URLS, TOPSIDE_CROWD, type SampleName } from '../audio/sounds.ts';
 import type { Settings } from '../core/settings.ts';
 import { validate } from '../core/validate.ts';
-import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
-import chapterJson from '../data/dialogue/topside_call.json' with { type: 'json' };
+import sceneJson from '../data/episodes/ep01/cinematic/topside_call.json' with { type: 'json' };
+import chapterJson from '../data/episodes/ep01/dialogue/topside_call.json' with { type: 'json' };
 import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
 import { posesJson } from '../data/poseFiles.ts';
 import { validateCinematic, type CinematicScene } from '../data/types/cinematic.ts';
@@ -69,12 +69,12 @@ export interface TopsideCallOptions {
   deps?: Partial<TopsideCallDeps>;
 }
 
-/** The scene's data, validated (data/cinematic, data/dialogue). */
+/** The scene's data, validated (data/episodes/ep01/cinematic and dialogue). */
 function loadData(): { scene: CinematicScene; lines: ReadonlyMap<string, DialogueLine>; names: Readonly<Record<string, string>> } {
-  const chapter = validate(validateChapter, chapterJson, 'data/dialogue/topside_call.json');
+  const chapter = validate(validateChapter, chapterJson, 'data/episodes/ep01/dialogue/topside_call.json');
   const lines = new Map(chapter.lines.map((l) => [l.id, l]));
   const check = validateCinematic({ lines: new Map(chapter.lines.map((l) => [l.id, l.speaker])), poses: new Set(Object.keys(posesJson.poses)), sounds: new Set(Object.keys(SAMPLE_URLS)) });
-  const scene = validate(check, sceneJson, 'data/cinematic/topside_call.json');
+  const scene = validate(check, sceneJson, 'data/episodes/ep01/cinematic/topside_call.json');
   const speakers = validate(validateSpeakers, speakersJson, 'data/dialogue/speakers.json');
   const names = Object.fromEntries(Object.entries(speakers).map(([id, s]) => [id, s.name]));
   return { scene, lines, names };

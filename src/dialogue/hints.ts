@@ -3,8 +3,8 @@ import type { ObjectiveDef } from '../data/types/objectives.ts';
 /**
  * Hint system. When the player is stuck on the current required
  * objectives, a squadmate says a hint: vague first, explicit later (Giles asks questions,
- * Okafor states facts; the lines live in data/dialogue/barks01.json, keyed from
- * data/objectives.json `hints`). The last tier also fires the nav pulse (ADR-0012).
+ * Okafor states facts; the lines live in data/episodes/ep01/dialogue/barks01.json, keyed from
+ * data/episodes/ep01/objectives.json `hints`). The last tier also fires the nav pulse (ADR-0012).
  *
  * "Stuck" = time with no progress, counted only while the player could act (not on rails,
  * in a cutscene, in combat or paused). Progress = an objective started or finished, a new

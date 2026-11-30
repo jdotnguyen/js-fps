@@ -2,9 +2,10 @@
  * Build slice01 without WebGL or a DOM (stub 2D canvases, plain materials), for tests and offline
  * tools such as `npm run walks:suggest`. Not a test file itself.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { levelFileIds, readLevel } from '../data/levels/readLevel.ts';
+import { contentFiles } from '../data/contentFolders.ts';
 
 const noop = (): void => undefined;
 const ctx = new Proxy({} as Record<string | symbol, unknown>, {
@@ -44,7 +45,7 @@ export function loadSlice01(): { level: HeadlessLevel; events: InstanceType<type
 
 export { levelFileIds };
 
-/** Build any level under `data/levels/` headlessly. */
+/** Build any level, shared or in an episode, headlessly. */
 export function loadLevel(id: string): { level: HeadlessLevel; events: InstanceType<typeof EventBus>; doors: DoorHandle[] } {
   const items = validate(validateItemTable, json('items.json'), 'data/items.json');
   const ui = validate(validateUiText, json('dialogue/ui.json'), 'data/dialogue/ui.json');
@@ -64,11 +65,10 @@ export function loadLevel(id: string): { level: HeadlessLevel; events: InstanceT
   }
 }
 
-/** Every sequence file's parsed JSON, by file id. */
+/** Every sequence file's parsed JSON, shared and in every episode, by file id. */
 export function loadSequenceFiles(): Map<string, unknown> {
   const out = new Map<string, unknown>();
-  const dir = new URL('../data/sequences/', import.meta.url);
-  for (const f of readdirSync(dir)) if (f.endsWith('.json')) out.set(f.slice(0, -5), JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
+  for (const f of contentFiles('sequences')) out.set(f.name.slice(0, -5), JSON.parse(readFileSync(f.url, 'utf8')));
   return out;
 }
 

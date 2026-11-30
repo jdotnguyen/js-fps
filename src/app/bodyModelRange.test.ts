@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { contentFiles } from '../data/contentFolders.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 import { streamedModelIds, validateBodyModelTable } from '../actors/bodyModelLibrary.ts';
@@ -11,10 +12,7 @@ const streamedSet = new Set(streamedModelIds(validateBodyModelTable(bodyModelsJs
 const streamed = (m: string): boolean => streamedSet.has(m);
 
 function readSequences(): RangeSequence[] {
-  const dir = new URL('../data/sequences/', import.meta.url);
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .flatMap((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as RangeSequence[]);
+  return contentFiles('sequences').flatMap((f) => JSON.parse(readFileSync(f.url, 'utf8')) as RangeSequence[]);
 }
 
 const range = new BodyModelRange(level, readSequences(), streamed);

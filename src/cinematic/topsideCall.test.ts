@@ -10,7 +10,7 @@ import { Humanoid } from '../actors/humanoid.ts';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { mp3Seconds } from '../audio/mp3TestKit.ts';
 import { FakeAudioContext, FakeSource, installFakeWebAudio, reaches, type FakeNode } from '../audio/testing/fakeWebAudio.ts';
-import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
+import sceneJson from '../data/episodes/ep01/cinematic/topside_call.json' with { type: 'json' };
 import core from '../data/mocapCore.ts';
 import { contactBodies } from '../render/contactShadows.ts';
 import { shadowCasters } from '../render/shadowCasters.ts';

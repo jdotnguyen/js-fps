@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import coreJson from '../data/mocap-core.json' with { type: 'json' };
-import { ANIMATION_CREDITS, MODEL_CREDITS } from '../ui/credits.ts';
+import creditsJson from '../data/episodes/ep01/credits.json' with { type: 'json' };
 import type { RawMocapFile } from './mocap.ts';
 import { MOCAP_PACKS } from '../data/mocap/packs.ts';
 
 const ACCEPTED = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-NC-4.0', 'unrestricted'];
 const creditsMd = fs.readFileSync(path.resolve(import.meta.dirname, '../../CREDITS.md'), 'utf8');
-const inGame = [...ANIMATION_CREDITS.map((c) => `${c.role} ${c.name}`), ...MODEL_CREDITS.map((c) => `${c.asset} ${c.author}`)].join('\n');
+/** Every row of Episode 1's roll (episode-content-folders D4). */
+const inGame = creditsJson.sections
+  .flatMap((s) => ('models' in s ? s.models.map((c) => `${c.asset} ${c.author}`) : s.entries.map((c) => `${c.role} ${c.name}`)))
+  .join('\n');
 
 /** Every problem with a clip file's credits (mocap-library spec: clips come only from free, credited sources). */
 function creditProblems(file: RawMocapFile): string[] {

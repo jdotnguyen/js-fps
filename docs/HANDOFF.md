@@ -12,7 +12,7 @@ Nothing below is committed to git; Justin reviews and commits himself. Never run
   time out at 180 s). Justin does all visual playtesting (`npm run dev`).
 - Edit files in place with small exact-string replacements; never retype a file from tool output.
   Files can't be deleted from the device shell without asking Justin for permission.
-- Level data is authored by hand, one file per room in `src/data/levels/slice01/` (the generator is frozen).
+- Level data is authored by hand, one file per room in `src/data/episodes/ep01/levels/slice01/` (the generator is frozen).
 - Running many parallel subagents burns Justin's usage limit fast; prefer one or two at a time.
 
 ## Done (all tests passed at 352/352 before wave 2 started)
@@ -21,7 +21,7 @@ Nothing below is committed to git; Justin reviews and commits himself. Never run
   Screenplays: `docs/scripts/intro_shift_change.md`, `docs/scripts/briefing_gallery.md`.
 - Story data: intro (44 lines) and briefing (17 lines) sequences in
   `src/data/sequences/drafts/`; ~77 more story lines for every later beat in
-  `src/data/dialogue/slice01.json` (commons_*, hydro_*, dive_*, admin_*, drop_*, contact_*,
+  `src/data/episodes/ep01/dialogue/slice01.json` (commons_*, hydro_*, dive_*, admin_*, drop_*, contact_*,
   cover_*, sec_*, tunnel_*, valve_*, climax_*, end_*, stinger_priya_*); 50 barks + 20 hints in
   `barks01.json`.
 - Systems: scripted camera `playerFrame` (6 deg give), speech overlap lane, TAG FM radio
@@ -30,7 +30,7 @@ Nothing below is committed to git; Justin reviews and commits himself. Never run
   combat/tasks/revive/biometric/reveal hooks + scripted NPCs + cast looks (`src/ai/squad*.ts`,
   `npcs.ts`, `castLooks.ts`), map/objectives/hints/barks/pickups (`src/ui/map*`,
   `src/game/guidance.ts`), speech + subtitles wired in main.ts, whole level
-  `src/data/levels/slice01/` (try `?level=slice01`; names in ADR-0014's "map as built" note).
+  `src/data/episodes/ep01/levels/slice01/` (try `?level=slice01`; names in ADR-0014's "map as built" note).
 - [Assumed 2026-11-17] enemies and squadmates push open unlocked auto doors
   (`Level.setActors`, `src/world/level.ts`); locked/sealed/card doors still stop them.
 
@@ -38,7 +38,7 @@ Nothing below is committed to git; Justin reviews and commits himself. Never run
 Two subagents were cut off by the usage limit partway through. Their partial edits ARE on disk.
 At handoff, `npx tsc --noEmit` reported an error in `src/game/supplies.ts` (lines ~128-129:
 the new `weapon_shotgun` pickup kind indexes an ammo-only record). Start by running tsc and the
-suite and finishing/fixing whatever is half-done. `src/data/dialogue/slice01_action.json`
+suite and finishing/fixing whatever is half-done. `src/data/episodes/ep01/dialogue/slice01_action.json`
 exists (action-half new lines). Check the level generator for half-made edits.
 
 Remaining work, A then B (or both, carefully):

@@ -1,15 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { chapterFiles } from '../../src/data/contentFolders.ts';
 import type { DialogueChapter } from '../../src/data/types/dialogue.ts';
 import { idsBatches } from './voBatches.ts';
 import { batchModel, CAST, castFor, clipDir, promptProfile } from './voCast.ts';
 
-const DIALOGUE_DIR = join(import.meta.dirname, '../../src/data/dialogue');
-const chapterLines = readdirSync(DIALOGUE_DIR)
-  .filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json')
-  .flatMap((f) => (JSON.parse(readFileSync(join(DIALOGUE_DIR, f), 'utf8')) as DialogueChapter).lines);
+const chapterLines = chapterFiles().flatMap((f) => (JSON.parse(readFileSync(f.url, 'utf8')) as DialogueChapter).lines);
 
 test('cast: every speaker in the dialogue has a voice and a pinned model', () => {
   const speakers = new Set(chapterLines.map((l) => l.speaker));

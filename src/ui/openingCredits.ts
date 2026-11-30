@@ -5,7 +5,7 @@
  */
 import type { EventBus } from '../core/events.ts';
 import type { SceneTimers } from '../core/sceneTimers.ts';
-import { HEADLINE_CREDITS, type HeadlineCredit } from '../data/headlineCredits.ts';
+import type { HeadlineCredit } from '../data/types/credits.ts';
 import { h } from './dom.ts';
 import { createTitleWordmark, type TitleWordmarkOptions } from './menus/titleWordmark.ts';
 
@@ -42,9 +42,12 @@ export class OpeningCredits {
   private readonly offs: Array<() => void> = [];
   private readonly view: OpeningCreditsView;
   private readonly timers: Pick<SceneTimers, 'after'>;
+  /** The episode's headline cards (its `credits.json`, episode-content-folders D4). Index 0 is the logo. */
+  private readonly cards: readonly HeadlineCredit[];
 
-  constructor(view: OpeningCreditsView, timers: Pick<SceneTimers, 'after'>, events: Pick<EventBus, 'on'>) {
+  constructor(view: OpeningCreditsView, timers: Pick<SceneTimers, 'after'>, events: Pick<EventBus, 'on'>, cards: readonly HeadlineCredit[]) {
     this.view = view;
+    this.cards = cards;
     this.timers = timers;
     this.offs.push(
       events.on('cutscene:caption', ({ text, detail }) => this.caption(text, detail ?? '')),
@@ -58,14 +61,14 @@ export class OpeningCredits {
     );
   }
 
-  /** The card on screen (its index in HEADLINE_CREDITS), or null. */
+  /** The card on screen (its index in the headline cards), or null. */
   get showing(): number | null {
     return this.card;
   }
 
   /** Show headline card `index`, replacing any card on screen. False for an unknown index. */
   show(index: number): boolean {
-    const card = HEADLINE_CREDITS[index];
+    const card = this.cards[index];
     if (!card) return false;
     this.cancelCard?.();
     this.card = index;

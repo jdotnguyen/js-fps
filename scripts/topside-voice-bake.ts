@@ -1,7 +1,7 @@
 /**
  * Bakes Topside's masked voice (openspec post-credits-two-weeks-before D8): reads the plain takes in
  * `scripts/vo-plain/` (voCast.ts `takeDir`), pitches and masks them, writes the shipped clips to `public/assets/vo/`
- * and points their lines in `src/data/dialogue/topside_call.json` at them. A clip ships only if it still says its
+ * and points their lines in `src/data/episodes/ep01/dialogue/topside_call.json` at them. A clip ships only if it still says its
  * line after processing (scripts/lib/voCompare.ts); without the speech model nothing ships. Rerun after any retake.
  *
  *   node --experimental-strip-types scripts/topside-voice-bake.ts
@@ -27,7 +27,7 @@ import { sttSetup } from './lib/voStt.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 const SHIPPED = join(ROOT, 'public/assets/vo');
 const STAGING = join(ROOT, 'previews/vo-staging/topside-bake');
-const CHAPTER = join(ROOT, 'src/data/dialogue/topside_call.json');
+const CHAPTER = join(ROOT, 'src/data/episodes/ep01/dialogue/topside_call.json');
 
 /** Pitch factor: 0.85 is about three semitones down; 0.5 would be an octave. */
 const PITCH = 0.85;

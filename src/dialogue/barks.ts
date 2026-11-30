@@ -4,7 +4,7 @@
  * `idle`, so the speech manager drops them rather than play them late, and any story or
  * hint line cuts them off).
  *
- * Lines live in data/dialogue/barks01.json and are pooled by id: `bark_<pool>_<anything>`.
+ * Lines live in data/episodes/ep01/dialogue/barks01.json and are pooled by id: `bark_<pool>_<anything>`.
  * The speaker is the line's own: a rule picks the squadmate the event is about (`self`), the
  * other one (`other`), or anyone. Jay (`player`) only makes short reaction sounds outside
  * the on-rails scenes; his reactions skip the global cooldown.

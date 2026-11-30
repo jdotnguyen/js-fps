@@ -19,12 +19,15 @@ export class DialogueLibrary {
 
   constructor(rawSpeakers: unknown, rawChapters: Record<string, unknown>) {
     this.speakers = validate(validateSpeakers, rawSpeakers, 'data/dialogue/speakers.json');
+    // Line ids are unique across every chapter, shared and per episode (episode-content-folders D3).
+    const sourceOf = new Map<string, string>();
     for (const [source, raw] of Object.entries(rawChapters)) {
       const chapter = validate(validateChapter, raw, source);
       chapter.lines.forEach((line, i) => {
         const at = `${source} > lines[${i}]`;
-        const first = this.lines.get(line.id);
-        if (first) throw new ValidationError(`${at} > id`, `duplicate line id "${line.id}"`);
+        const first = sourceOf.get(line.id);
+        if (first !== undefined) throw new ValidationError(`${at} > id`, `duplicate line id "${line.id}" (also in ${first})`);
+        sourceOf.set(line.id, at);
         if (!this.hasSpeaker(line.speaker)) {
           throw new ValidationError(`${at} > speaker`, `unknown speaker "${line.speaker}" (known: ${Object.keys(this.speakers).join(', ')}, ${CREW_PREFIX}*)`);
         }

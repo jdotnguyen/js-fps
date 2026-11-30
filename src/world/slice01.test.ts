@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { validate } from '../core/validate.ts';
 import { EventBus } from '../core/events.ts';
@@ -17,6 +17,7 @@ import { DEFAULT_MOTOR, moveBody, type MotorState } from '../actors/motor.ts';
 import type { P3 } from '../ai/nav.ts';
 import { GIVE_WAY } from '../ai/giveWay.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
+import { contentFile, contentFiles } from '../data/contentFolders.ts';
 
 // slice01 (ADR-0014/0023, intro-sequence spec): the level validates, builds headlessly (no WebGL, a stub 2D
 // canvas), provides every anchor the draft sequences use, reports each room's draw calls,
@@ -89,7 +90,7 @@ test('slice01 validates: every ADR-0014/0023 room, areas, map stations, checkpoi
 test('slice01 builds headlessly; every anchor the draft sequences use exists; NPCs are placed', () => {
   const { level } = build();
   for (const file of ['intro_shift_change', 'briefing_gallery', 'commons', 'rounds', 'drop']) {
-    const text = readFileSync(new URL(`../data/sequences/${file}.json`, import.meta.url), 'utf8');
+    const text = readFileSync(contentFile('sequences', `${file}.json`), 'utf8');
     for (const match of text.matchAll(/"fixture":\s*"([^"]+)"/g)) {
       assert.ok(level.paSpeakerAt(level.spawn.position, match[1]), `${file}: fixture ${match[1]}`);
     }
@@ -374,7 +375,7 @@ test('slice01 Part B: the action sequences find their anchors, doors, groups and
   const { level, events } = build();
   const doorIds = new Set(data.doors.map((d) => d.id));
   for (const file of ['action_contact', 'action_security', 'action_tunnel', 'action_climax']) {
-    const text = readFileSync(new URL(`../data/sequences/${file}.json`, import.meta.url), 'utf8');
+    const text = readFileSync(contentFile('sequences', `${file}.json`), 'utf8');
     const names = [...new Set([...text.matchAll(/"anchor:([A-Za-z0-9_-]+)"/g)].map((m) => m[1]!))];
     assert.ok(names.length >= 1, file);
     for (const n of names) assert.ok(level.anchor(n), `${file}: anchor:${n}`);
@@ -830,8 +831,8 @@ test('no one waits in a Commons doorway: R02 NPC spots stay out of door give-way
     if (pos) spots.push({ label: `${file}: ${String(o['npc'])} -> ${id}`, x: pos[0], z: pos[2] });
     for (const v of Object.values(o)) visit(v, file);
   };
-  for (const file of readdirSync(new URL('../data/sequences/', import.meta.url)).filter((f) => f.endsWith('.json'))) {
-    visit(JSON.parse(readFileSync(new URL(`../data/sequences/${file}`, import.meta.url), 'utf8')), file);
+  for (const { name: file, url } of contentFiles('sequences')) {
+    visit(JSON.parse(readFileSync(url, 'utf8')), file);
   }
   for (const n of room.npcs ?? []) {
     const pos = typeof n.at === 'string' ? anchors.get(n.at) : (n.at as [number, number, number]);
@@ -1422,7 +1423,7 @@ test('the stinger feed frames her resting spot from CAM 04', () => {
   const off = THREE.MathUtils.radToDeg(ax.angleTo(toRest));
   assert.ok(off < 20, `priya_rest is ${off.toFixed(0)} degrees off the stinger axis (70 degree feed)`);
   assert.ok(new THREE.Vector3(...from).distanceTo(new THREE.Vector3(...rest)) < 6, 'close enough to read her body');
-  const stinger = JSON.parse(readFileSync(new URL('../data/sequences/action_climax.json', import.meta.url), 'utf8')).find((s: { id: string }) => s.id === 'stinger_priya');
+  const stinger = JSON.parse(readFileSync(new URL('../data/episodes/ep01/sequences/action_climax.json', import.meta.url), 'utf8')).find((s: { id: string }) => s.id === 'stinger_priya');
   const text = JSON.stringify(stinger);
   assert.ok(text.includes('anchor:cam04_stinger_look') && text.includes('CAM 04  MEDBAY') && !text.includes('stinger_cam'), 'the stinger films from CAM 04 in the medical bay');
 });

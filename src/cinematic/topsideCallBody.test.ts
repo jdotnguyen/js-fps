@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { BodyModelLoader } from '../actors/bodyModelLibrary.ts';
 import { loadWithoutTextures } from '../actors/castModelTestKit.ts';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
-import sceneJson from '../data/cinematic/topside_call.json' with { type: 'json' };
+import sceneJson from '../data/episodes/ep01/cinematic/topside_call.json' with { type: 'json' };
 import core from '../data/mocapCore.ts';
 import type { CinematicScene } from '../data/types/cinematic.ts';
 import { loadSceneAssets, type SceneAssets, type SceneVideo } from './topsideCallAssets.ts';

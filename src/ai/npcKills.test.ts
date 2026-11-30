@@ -1376,7 +1376,7 @@ test('medbay-attack "It leaves through the door" (D37): in and out of the surger
   const g = mauledSetup({}, { marks: a, priya: a['priya_sit']!, thing: a['r08_lurk']!, jay: a['r07_glass_jay']! });
   void g.npcs.command('kill', R08_KILL);
   const thing = g.npcs.actor('r08_thing')!;
-  // R08's east wall is at x 6; the surgery door is centred on z 52 (D_R08_R08b in data/levels/slice01/doors.json).
+  // R08's east wall is at x 6; the surgery door is centred on z 52 (D_R08_R08b in data/episodes/ep01/levels/slice01/doors.json).
   const crossings: number[] = [];
   let prev = thing.position.clone();
   let stillFrom = -1;
@@ -2366,7 +2366,7 @@ function voSeconds(audio: string): number {
   const tag = bytes.subarray(0, 3).toString('latin1') === 'ID3' ? 10 + ((bytes[6]! << 21) | (bytes[7]! << 14) | (bytes[8]! << 7) | bytes[9]!) : 0;
   return ((bytes.length - tag) * 8) / 64000;
 }
-const actionLines = JSON.parse(readFileSync(new URL('../data/dialogue/slice01_action.json', import.meta.url), 'utf8')) as { lines: Array<{ id: string; audio: string | string[] | null }> };
+const actionLines = JSON.parse(readFileSync(new URL('../data/episodes/ep01/dialogue/slice01_action.json', import.meta.url), 'utf8')) as { lines: Array<{ id: string; audio: string | string[] | null }> };
 const lineAudio = (id: string): string | string[] | null => actionLines.lines.find((l) => l.id === id)?.audio ?? null;
 
 test('medbay-attack "Two screams in the gaps" and "Silent on the hits": one scream after each of the first two slams, each over before the next; nothing from her on an impact', async () => {
@@ -2385,7 +2385,7 @@ test('medbay-attack "Two screams in the gaps" and "Silent on the hits": one scre
   }
   // Nothing of hers is playing when any impact lands (her lines from the start of the kill, each for its length).
   for (const s of said) {
-    const audio = lineAudio(s.line) ?? JSON.parse(readFileSync(new URL('../data/dialogue/slice01.json', import.meta.url), 'utf8')).lines.find((l: { id: string }) => l.id === s.line)?.audio;
+    const audio = lineAudio(s.line) ?? JSON.parse(readFileSync(new URL('../data/episodes/ep01/dialogue/slice01.json', import.meta.url), 'utf8')).lines.find((l: { id: string }) => l.id === s.line)?.audio;
     const len = typeof audio === 'string' ? voSeconds(audio) : 0;
     for (const t of impacts) assert.ok(!(t > s.at + 1e-6 && t < s.at + len), `${s.line} (${s.at.toFixed(2)}-${(s.at + len).toFixed(2)} s) is playing at the impact at ${t.toFixed(2)} s`);
   }

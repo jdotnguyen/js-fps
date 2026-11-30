@@ -76,6 +76,10 @@ g['addEventListener'] = (type: string, fn: Listener) => void (keys.get(type) ?? 
 g['removeEventListener'] = (type: string, fn: Listener) => void keys.get(type)?.delete(fn);
 
 const { EndCredits } = await import('./credits.ts');
+const { default: creditsJson } = await import('../data/episodes/ep01/credits.json', { with: { type: 'json' } });
+const { validateCredits } = await import('../data/types/credits.ts');
+const { validate } = await import('../core/validate.ts');
+const EP01_CREDITS = validate(validateCredits, creditsJson, 'data/episodes/ep01/credits.json');
 
 /** Card on screen (900 in, 2100 hold), then its fade-out and the gap before the next. */
 const SHOWN_MS = 3000;
@@ -101,7 +105,7 @@ function rig(t: TestContext) {
   keys.clear();
   frames = new Map();
   const parent = new El('body');
-  const credits = new EndCredits(parent as unknown as HTMLElement);
+  const credits = new EndCredits(parent as unknown as HTMLElement, EP01_CREDITS);
   const root = parent.children[0]!;
   const stage = root.find('credits-stage')!;
   const visor = root.find('credits-visor')!;

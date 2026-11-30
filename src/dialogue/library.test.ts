@@ -1,16 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DialogueLibrary, subtitleDuration } from './library.ts';
+import { chapterFiles, contentFile } from '../data/contentFolders.ts';
 
-const dir = new URL('../data/dialogue/', import.meta.url);
-const readJson = (name: string): unknown => JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
-const speakers = readJson('speakers.json');
-const chapters = Object.fromEntries(
-  readdirSync(dir)
-    .filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json')
-    .map((f) => [`data/dialogue/${f}`, readJson(f)]),
-);
+const readJson = (url: URL): unknown => JSON.parse(readFileSync(url, 'utf8'));
+const speakers = readJson(contentFile('dialogue', 'speakers.json'));
+const chapters = Object.fromEntries(chapterFiles().map((f) => [`data/${f.key}`, readJson(f.url)]));
 
 const line = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: 'test_01', speaker: 'engineer', text: 'Hello there.', emote: 'neutral', channel: 'local',

@@ -65,7 +65,7 @@ export const NEUTRAL_CLIPS: Readonly<Record<Activity, string>> = {
 
 /** When a scene variant applies: every condition given must hold. */
 export interface VariantCondition {
-  /** A sequence (src/data/sequences/<id>.json) is running (any of them, for a list). */
+  /** A sequence (a sequence file, shared or in an episode) is running (any of them, for a list). */
   sequence?: string | string[];
   /** The character is doing this squad task (any of them, for a list). */
   task?: string | string[];

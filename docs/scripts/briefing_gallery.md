@@ -1,7 +1,7 @@
 # Briefing script: `briefing_gallery`
 
-Generated from `src/data/sequences/briefing_gallery.json` and the `brief_*` lines in
-`src/data/dialogue/slice01.json`. Edit those, not this. Times are rough. See ADR-0023 and `morning-briefing` spec.
+Generated from `src/data/episodes/ep01/sequences/briefing_gallery.json` and the `brief_*` lines in
+`src/data/episodes/ep01/dialogue/slice01.json`. Edit those, not this. Times are rough. See ADR-0023 and `morning-briefing` spec.
 
 *Observation gallery (R03), free-roam (no letterbox bars or movement lock). Triggers a few steps into the room. Security chief Katie Heins (short purple hair) stands at the front; Sung is in the room; Giles and Okafor walk briskly in while Heins opens. Behind everyone, the Lab B glass, blinds down.*
 

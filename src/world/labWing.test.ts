@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { LevelData } from '../data/types/level.ts';
 import { AREA_PALETTES } from './kit/palettes.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
+import { contentFile, contentFiles } from '../data/contentFolders.ts';
 
 // lab-wing spec (openspec rebuild-lab-wing): R04 Lab B, R05 Lab Junction, R06 Pressure Door Hall.
 
@@ -55,9 +56,8 @@ test('Cover-me under lockdown: a steady white light over the cell of Giles\'s pa
 
 // ---------------------------------------------------------------- the bloom (D3) and the sequences (D8)
 
-const seqDir = new URL('../data/sequences/', import.meta.url);
 const seq = (file: string): Array<Record<string, unknown>> => {
-  const d = JSON.parse(readFileSync(new URL(file, seqDir), 'utf8')) as unknown;
+  const d = JSON.parse(readFileSync(contentFile('sequences', file), 'utf8')) as unknown;
   return (Array.isArray(d) ? d : [d]) as Array<Record<string, unknown>>;
 };
 /** Every step in order, depth-first, with the step that opened its block (for "after waitFor X" checks). */
@@ -75,7 +75,7 @@ function flatten(steps: unknown[], out: Array<Record<string, unknown>> = []): Ar
 
 test('Before the drop: only the drop emits bloom:spread, and only after the burst', () => {
   const emitters: string[] = [];
-  for (const f of readdirSync(seqDir).filter((x) => x.endsWith('.json'))) {
+  for (const f of contentFiles('sequences').map((c) => c.name)) {
     for (const s of seq(f)) if (flatten((s['steps'] as unknown[]) ?? []).some((st) => st['do'] === 'emit' && st['event'] === 'bloom:spread')) emitters.push(String(s['id']));
   }
   assert.deepEqual(emitters.sort(), ['action_restore', 'drop']);

@@ -183,7 +183,7 @@ test('loading from the death fade cancels the restart', () => {
 });
 
 test('an overheard exchange heard before a checkpoint stays heard after loading it', () => {
-  const data = validate(validateOverheard, JSON.parse(readFileSync(new URL('../data/overheard.json', import.meta.url), 'utf8')), 'overheard.json');
+  const data = validate(validateOverheard, JSON.parse(readFileSync(new URL('../data/episodes/ep01/overheard.json', import.meta.url), 'utf8')), 'overheard.json');
   const { game, saves } = setup();
   game.load(sample({ flags: { commons_free: true } }));
   Object.assign((game as unknown as { d: GameDeps }).d.player, { eyePosition: (v: THREE.Vector3) => v, yaw: 0, pitch: 0 });

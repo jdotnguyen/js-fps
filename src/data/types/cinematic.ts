@@ -1,7 +1,7 @@
 import { arr, nullable, num, numRange, obj, oneOf, optional, record, str, vec3, type Infer, type Validator, ValidationError } from '../../core/validate.ts';
 
 /**
- * data/cinematic/<scene>.json: a scene outside the play session, written as data so it can be retimed without code
+ * data/episodes/ep01/cinematic/<scene>.json: a scene outside the play session, written as data so it can be retimed without code
  * (openspec post-credits-two-weeks-before D5, D6; post-credits-topside-call D7).
  *
  * Times are in seconds. A shot's `start`, `bassHit.at`, the phone's cues and the feed's `start` count from the start of

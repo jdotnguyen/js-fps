@@ -1,15 +1,13 @@
 /** Dialogue lines as the VO tools see them: which have words to check, and what was recorded either side of them. */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { chapterFiles } from '../../src/data/contentFolders.ts';
 import type { DialogueChapter, DialogueLine } from '../../src/data/types/dialogue.ts';
 import { isNonVerbalOnly } from './voBatches.ts';
 import { latestByLine, type TakeEntry } from './voTakes.ts';
 
-const DIALOGUE_DIR = join(resolve(import.meta.dirname, '../..'), 'src/data/dialogue');
-
-export function readLines(dir = DIALOGUE_DIR): Map<string, DialogueLine> {
-  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json').sort();
-  const lines = files.flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as DialogueChapter).lines);
+/** Every chapter's lines, shared and in every episode (episode-content-folders D2). */
+export function readLines(): Map<string, DialogueLine> {
+  const lines = chapterFiles().flatMap((f) => (JSON.parse(readFileSync(f.url, 'utf8')) as DialogueChapter).lines);
   return new Map(lines.map((l) => [l.id, l]));
 }
 

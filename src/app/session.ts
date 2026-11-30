@@ -11,7 +11,7 @@ import { posesJson } from '../data/poseFiles.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 import { BodyModelLibrary, residentModelIds, streamedModelIds, validateBodyModelTable } from '../actors/bodyModelLibrary.ts';
-import objectivesJson from '../data/objectives.json';
+import objectivesJson from '../data/episodes/ep01/objectives.json';
 import { objectivesValidator } from '../data/types/objectives.ts';
 import { createDebugTools, type DebugTools } from '../core/debug.ts';
 import { EventBus } from '../core/events.ts';
@@ -145,7 +145,9 @@ import { ConversationMurmur } from '../audio/murmur.ts';
 import { COMMONS_OPEN_FLAG, CommonsSounds } from '../audio/commonsSounds.ts';
 import { RoomFoleyDirector } from '../audio/roomFoley.ts';
 import { COOK_BREW_TUNING, CookBrew } from '../ai/cookBrew.ts';
-import overheardJson from '../data/overheard.json';
+import overheardJson from '../data/episodes/ep01/overheard.json';
+import creditsJson from '../data/episodes/ep01/credits.json';
+import { validateCredits } from '../data/types/credits.ts';
 import roomFoleyJson from '../data/roomFoley.json';
 import { validateOverheard } from '../data/types/overheard.ts';
 import { validateRoomFoley } from '../data/types/roomFoley.ts';
@@ -155,6 +157,8 @@ import { DEFAULT_LEVEL, type AutoLoadPlan, type LaunchPlan } from './launch.ts';
 import { ContactShadows, contactBodies } from '../render/contactShadows.ts';
 import { snap as snapPauseLook, step as stepPauseLook } from '../ui/pauseLook.ts';
 
+/** Episode 1's credits: the intro shows its headline cards (episode-content-folders D4). */
+const episodeCredits = validate(validateCredits, creditsJson, 'data/episodes/ep01/credits.json');
 const GRAIN = 0.035;
 const TEXTURE_UPLOAD_BATCH = 8;
 
@@ -1507,7 +1511,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       game.flags['station_power'] === 'backup' ? 'blackout' : game.flags['drop_started'] ? 'lockdown' : 'morning';
 
     // The voiced station pairs/groups and solo ambient speakers (in-world-audio: Multi-room overheard).
-    const overheardData = validate(validateOverheard, overheardJson, 'data/overheard.json');
+    const overheardData = validate(validateOverheard, overheardJson, 'data/episodes/ep01/overheard.json');
     npcs!.keepInPlace(
       overheardData.exchanges.map((x) => x.chat).filter((c): c is string => c !== undefined),
       () => !game.flags['drop_started'],
@@ -1617,7 +1621,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       level,
       model: mapModel,
       mapState,
-      objectives: validate(objectivesValidator(new Set(dialogue.allLines().map((l) => l.id))), objectivesJson, 'data/objectives.json'),
+      objectives: validate(objectivesValidator(new Set(dialogue.allLines().map((l) => l.id))), objectivesJson, 'data/episodes/ep01/objectives.json'),
       barkLines: dialogue.allLines().filter((l) => l.id.startsWith('bark_') || l.id.startsWith('hint_') || l.id.startsWith('room_comm_') || l.id.startsWith('hurt_')),
       sceneRunning: (room) => sequences?.runningIn(room) ?? false,
       speech: { speaking: () => speech!.speaking(), say, stop: (id) => speech!.stop(id) },
@@ -2590,6 +2594,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }),
         sceneTimers,
         events,
+        episodeCredits.headline,
       )),
       showCredits: shell.showCredits,
       speech: { say, stopAll: () => speech!.stopAll(), stopChannels: (match, letFinish) => speech!.stopChannels(match, letFinish), onlySpeakers: (who) => speech!.onlySpeakers(who) },

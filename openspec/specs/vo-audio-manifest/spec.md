@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps the `audio` field of every dialogue line in `src/data/dialogue/*.json` trustworthy. Tools that sync the manifest (`scripts/vo-generate.ts`, `scripts/vo-reactions.ts`) and hand edits must never silently drop a wired recording.
+Keeps the `audio` field of every dialogue line in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue/*.json` trustworthy. Tools that sync the manifest (`scripts/vo-generate.ts`, `scripts/vo-reactions.ts`) and hand edits must never silently drop a wired recording.
 
 ## Requirements
 
@@ -21,5 +21,5 @@ When `scripts/vo-generate.ts` syncs dialogue `audio` fields, it SHALL set a line
 A change that turns a non-null `audio` into `null` on any dialogue line SHALL be treated as suspect. Before committing a dialogue JSON diff, the author (human or agent) SHALL check `git diff -U0 -- src/data/dialogue` for `"audio": null` additions and either confirm the recording was deliberately removed (and note why in the commit) or restore the previous value. An agent that sees such a hunk in the working tree SHALL stop and ask the user instead of committing it.
 
 #### Scenario: Reviewing a dialogue diff
-- **WHEN** a diff of `src/data/dialogue/slice01.json` contains `-"audio": "assets/vo/....mp3"` and `+"audio": null` on the same line
+- **WHEN** a diff of `src/data/episodes/ep01/dialogue/slice01.json` contains `-"audio": "assets/vo/....mp3"` and `+"audio": null` on the same line
 - **THEN** the author restores the old value, or records in the commit message that the recording was removed on purpose

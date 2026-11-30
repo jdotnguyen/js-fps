@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
 import { SAMPLE_URLS, SOUND_SPECS } from '../audio/sounds.ts';
@@ -18,24 +18,24 @@ import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
 import type { Flags, Step } from './types.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
+import { contentFiles } from '../data/contentFolders.ts';
 
 const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-const dir = new URL('../data/sequences/', import.meta.url);
 const files: Record<string, unknown> = {};
-for (const f of readdirSync(dir)) if (f.endsWith('.json')) files[f] = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+for (const f of contentFiles('sequences')) files[f.name] = JSON.parse(readFileSync(f.url, 'utf8'));
 const defs = validateSequences(files);
 const byId = new Map(defs.map((d) => [d.id, d]));
 const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), {
-  slice01: json('../data/dialogue/slice01.json'),
-  slice01_action: json('../data/dialogue/slice01_action.json'),
-  slice01_rounds: json('../data/dialogue/slice01_rounds.json'),
+  slice01: json('../data/episodes/ep01/dialogue/slice01.json'),
+  slice01_action: json('../data/episodes/ep01/dialogue/slice01_action.json'),
+  slice01_rounds: json('../data/episodes/ep01/dialogue/slice01_rounds.json'),
 });
 const level = readLevel('slice01') as any;
 const anchors = new Set<string>(level.rooms.flatMap((r: any) => (r.anchors ?? []).map((a: any) => a.id)));
 const npcIds = new Set<string>(level.rooms.flatMap((r: any) => (r.npcs ?? []).map((n: any) => n.id)));
 const doorIds = new Set<string>(level.doors.map((d: any) => d.id));
 const roomIds = new Set<string>(level.rooms.map((r: any) => r.id));
-const objectives = json('../data/objectives.json');
+const objectives = json('../data/episodes/ep01/objectives.json');
 const items = json('../data/items.json');
 const triggerEmits = new Set<string>(level.rooms.flatMap((r: any) => (r.triggers ?? []).map((t: any) => t.emit)));
 

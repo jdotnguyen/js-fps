@@ -31,7 +31,7 @@ export type ScreenCanvas = Pick<HTMLCanvasElement, 'width' | 'height' | 'getCont
 /**
  * Where the phone's round buttons are on its screen: across, as a share of the screen's width from its left; down, as a
  * share of its length from its top; and their radius, as a share of its width. His index finger lands on the answer and
- * end buttons on each tap (fix-topside-body D2: data/cinematic/topside_call.json places his hand so, and a test checks it).
+ * end buttons on each tap (fix-topside-body D2: data/episodes/ep01/cinematic/topside_call.json places his hand so, and a test checks it).
  */
 export const PHONE_BUTTONS = { decline: 0.27, answer: 0.62, end: 0.5, row: 0.84, radius: 44 / 360 } as const;
 

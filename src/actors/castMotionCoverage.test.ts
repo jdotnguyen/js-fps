@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { contentFiles } from '../data/contentFolders.ts';
 import path from 'node:path';
 import { posesJson } from '../data/poseFiles.ts';
 import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
@@ -26,9 +27,8 @@ const OWN_MOTION_LANDED = new Set<string>(['giles', 'okafor', 'priya', 'voss', '
 const SQUAD_LOOKS = { engineer: 'giles', medic: 'okafor' };
 
 function sequences(): Record<string, unknown> {
-  const dir = path.resolve(import.meta.dirname, '../data/sequences');
   const out: Record<string, unknown> = {};
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) out[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  for (const f of contentFiles('sequences')) out[f.name.slice(0, -5)] = JSON.parse(fs.readFileSync(f.url, 'utf8'));
   return out;
 }
 
@@ -50,10 +50,9 @@ function speakerLooks(): Map<string, string> {
   const lookOfProfile = new Map<string, string>();
   for (const [look, profile] of Object.entries(NAMED)) if (profile && !lookOfProfile.has(profile)) lookOfProfile.set(profile, look);
   const speakers = speakersJson as Record<string, { name?: string }>;
-  const dir = path.resolve(import.meta.dirname, '../data/dialogue');
   const out = new Map<string, string>();
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-    const file = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as { lines?: { id: string; speaker: string }[] };
+  for (const f of contentFiles('dialogue')) {
+    const file = JSON.parse(fs.readFileSync(f.url, 'utf8')) as { lines?: { id: string; speaker: string }[] };
     for (const line of file.lines ?? []) {
       const profile = speakers[line.speaker]?.name?.split(' ').pop()?.toLowerCase();
       const look = profile && lookOfProfile.get(profile);

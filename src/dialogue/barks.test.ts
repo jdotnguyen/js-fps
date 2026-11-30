@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import barksJson from '../data/dialogue/barks01.json' with { type: 'json' };
+import barksJson from '../data/episodes/ep01/dialogue/barks01.json' with { type: 'json' };
 import { DialogueLibrary } from './library.ts';
 import { EventBus } from '../core/events.ts';
 import { audioUrls, validateChapter } from '../data/types/dialogue.ts';
@@ -140,7 +140,7 @@ test('idle bark after a quiet stretch, never in combat', () => {
 });
 
 test('phase-gated idle barks never play morning jokes post-drop and contextual room commentary plays once', () => {
-  const roomComm = JSON.parse(readFileSync(new URL('../data/dialogue/room_commentary.json', import.meta.url), 'utf8')) as { lines: BarkLine[] };
+  const roomComm = JSON.parse(readFileSync(new URL('../data/episodes/ep01/dialogue/room_commentary.json', import.meta.url), 'utf8')) as { lines: BarkLine[] };
   const b = bus();
   const said: Array<[string, string]> = [];
   const flags = new Set<string>(['briefingSeen']);

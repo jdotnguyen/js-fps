@@ -1,7 +1,7 @@
-/** Browser loader: every data/dialogue/*.json chapter plus speakers.json, validated at boot. */
+/** Browser loader: every dialogue chapter, shared (data/dialogue) and in every episode (data/episodes/<id>/dialogue), plus speakers.json, validated at boot. */
 import { DialogueLibrary } from './library.ts';
 
-const files = import.meta.glob<unknown>('../data/dialogue/*.json', { eager: true, import: 'default' });
+const files = import.meta.glob<unknown>(['../data/dialogue/*.json', '../data/episodes/*/dialogue/*.json'], { eager: true, import: 'default' });
 
 export function loadDialogueLibrary(): DialogueLibrary {
   const chapters: Record<string, unknown> = {};

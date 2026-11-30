@@ -81,7 +81,7 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
       'a fingertip tapping a smartphone glass screen on a table and the faint click of the speakerphone coming on, a soft line hiss opening up, very short, close, dry, no ringtone, no music, no voice',
     mono: true,
   },
-  // ---- Room ambient beds (10 presets authored in src/data/levels/slice01/rooms/) ----
+  // ---- Room ambient beds (10 presets authored in src/data/episodes/ep01/levels/slice01/rooms/) ----
   {
     id: 'hull_hum',
     file: 'bed-hull-hum.mp3',

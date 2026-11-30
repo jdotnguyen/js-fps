@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { DialogueLibrary } from '../library.ts';
+import { chapterFiles, contentFile } from '../../data/contentFolders.ts';
 import { buildVoCatalog, filterCatalog, inferSpeakerForVoFile } from './voCatalog.ts';
 
 function loadDiskData(): {
@@ -11,13 +12,9 @@ function loadDiskData(): {
   voFiles: string[];
   zombieFiles: string[];
 } {
-  const dlgDir = join(process.cwd(), 'src/data/dialogue');
-  const rawSpeakers: unknown = JSON.parse(readFileSync(join(dlgDir, 'speakers.json'), 'utf8'));
+  const rawSpeakers: unknown = JSON.parse(readFileSync(contentFile('dialogue', 'speakers.json'), 'utf8'));
   const chapters: Record<string, unknown> = {};
-  for (const file of readdirSync(dlgDir).sort()) {
-    if (!file.endsWith('.json') || file === 'speakers.json' || file === 'ui.json') continue;
-    chapters[`data/dialogue/${file}`] = JSON.parse(readFileSync(join(dlgDir, file), 'utf8'));
-  }
+  for (const file of chapterFiles()) chapters[`data/${file.key}`] = JSON.parse(readFileSync(file.url, 'utf8'));
   const library = new DialogueLibrary(rawSpeakers, chapters);
   const voDir = join(process.cwd(), 'public/assets/vo');
   const voFiles = existsSync(voDir)

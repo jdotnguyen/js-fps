@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { StationPhase } from '../audio/ambience.ts';
 import { AMBIENT_PA_CHANNEL, AmbientPaDirector, type AmbientPaHost } from './ambientPa.ts';
 
-const paJson = JSON.parse(readFileSync(new URL('../data/dialogue/ambient_pa.json', import.meta.url), 'utf8')) as {
+const paJson = JSON.parse(readFileSync(new URL('../data/episodes/ep01/dialogue/ambient_pa.json', import.meta.url), 'utf8')) as {
   lines: Array<{ id: string; priority: string; channel: string }>;
 };
 const MORNING = paJson.lines.filter((l) => l.id.startsWith('amb_pa_morning_')).map((l) => l.id);

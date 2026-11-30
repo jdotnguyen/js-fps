@@ -11,11 +11,11 @@ import { readLevel } from '../data/levels/readLevel.ts';
 
 const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), {
-  slice01: json('../data/dialogue/slice01.json'),
-  slice01_action: json('../data/dialogue/slice01_action.json'),
-  slice01_rounds: json('../data/dialogue/slice01_rounds.json'),
+  slice01: json('../data/episodes/ep01/dialogue/slice01.json'),
+  slice01_action: json('../data/episodes/ep01/dialogue/slice01_action.json'),
+  slice01_rounds: json('../data/episodes/ep01/dialogue/slice01_rounds.json'),
 });
-const secGlass = validateSequences({ 'action_security.json': json('../data/sequences/action_security.json') }).find((d) => d.id === 'sec_glass')!;
+const secGlass = validateSequences({ 'action_security.json': json('../data/episodes/ep01/sequences/action_security.json') }).find((d) => d.id === 'sec_glass')!;
 
 /** Every line id a step tree says (`say` steps and a kill step's lines). */
 function linesIn(x: unknown, out: string[] = []): string[] {
@@ -37,7 +37,7 @@ test('her name once: Okafor says "Priya" exactly once in the scene', () => {
 // priya-door-rescue (medbay-attack "Priya runs into the medical bay", "A rescue attempt comes before the creature",
 // "Okafor checks her over and talks her down").
 test('priya-door-rescue: she runs to the door and turns, he goes to the door, and the talk-down is the breathing one', () => {
-  const seq = (json('../data/sequences/action_security.json') as Array<{ id: string; steps: unknown[] }>).find((q) => q.id === 'sec_glass')!;
+  const seq = (json('../data/episodes/ep01/sequences/action_security.json') as Array<{ id: string; steps: unknown[] }>).find((q) => q.id === 'sec_glass')!;
   const moves: Array<{ npc: string; to: string }> = [];
   const walk = (steps: unknown[]): void => {
     for (const st of steps as Array<Record<string, unknown>>) {

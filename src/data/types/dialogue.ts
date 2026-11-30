@@ -1,6 +1,6 @@
 import { arr, bool, nullable, numRange, obj, oneOf, optional, record, str, type Infer, type Validator, ValidationError } from '../../core/validate.ts';
 
-/** Dialogue data: lines in data/dialogue/<chapter>.json, voices in speakers.json. */
+/** Dialogue data: lines in each chapter file (data/dialogue or an episode's dialogue folder), voices in speakers.json. */
 
 export const EMOTES = ['neutral', 'question', 'urgent', 'alarmed', 'pained', 'relieved', 'laugh', 'whisper', 'dread', 'scream'] as const;
 export type Emote = (typeof EMOTES)[number];

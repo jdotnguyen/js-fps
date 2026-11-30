@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import objectivesJson from '../data/objectives.json' with { type: 'json' };
+import objectivesJson from '../data/episodes/ep01/objectives.json' with { type: 'json' };
 import { validate } from '../core/validate.ts';
 import { objectivesValidator } from '../data/types/objectives.ts';
 import { ObjectiveBanner, ObjectiveTracker, eventMatches, type LooseBus } from './objectives.ts';
@@ -23,7 +23,7 @@ function bus(): LooseBus & { log: Array<[string, unknown]> } {
   };
 }
 
-const defs = validate(objectivesValidator(), objectivesJson, 'data/objectives.json');
+const defs = validate(objectivesValidator(), objectivesJson, 'data/episodes/ep01/objectives.json');
 
 test('shipped objectives validate; briefing and rounds are required with concrete targets, optionals are not', () => {
   assert.equal(defs['obj_briefing']!.required, true);

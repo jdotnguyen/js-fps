@@ -1,7 +1,7 @@
 import { arr, obj, oneOf, optional, str, type Infer, type Validator, ValidationError } from '../../core/validate.ts';
 
 /**
- * data/overheard.json: voiced background exchanges and solo ambient work snippets across populated
+ * data/episodes/ep01/overheard.json: voiced background exchanges and solo ambient work snippets across populated
  * quiet-half rooms (in-world-audio spec). Lines are dialogue data.
  */
 

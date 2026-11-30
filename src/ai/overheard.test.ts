@@ -5,7 +5,7 @@ import { validate } from '../core/validate.ts';
 import { validateOverheard } from '../data/types/overheard.ts';
 import { heardFlag, OverheardDirector, overheardChannel, type OverheardHost } from './overheard.ts';
 
-const data = validate(validateOverheard, JSON.parse(readFileSync(new URL('../data/overheard.json', import.meta.url), 'utf8')), 'overheard.json');
+const data = validate(validateOverheard, JSON.parse(readFileSync(new URL('../data/episodes/ep01/overheard.json', import.meta.url), 'utf8')), 'overheard.json');
 const linesOf = (id: string): string[] => data.exchanges.find((x) => x.id === id)!.lines;
 
 /** Each line lasts this long in the fake speech. */
@@ -97,7 +97,7 @@ test('nothing starts during the intro, and after the briefing only the after-bri
 });
 
 test('a game loaded from the save made as the intro ends still has its pre-briefing exchanges', () => {
-  const intro = JSON.parse(readFileSync(new URL('../data/sequences/intro_shift_change.json', import.meta.url), 'utf8')) as { steps: Array<Record<string, unknown>> };
+  const intro = JSON.parse(readFileSync(new URL('../data/episodes/ep01/sequences/intro_shift_change.json', import.meta.url), 'utf8')) as { steps: Array<Record<string, unknown>> };
   // The flags such a save holds: those the intro sets before its autosave (`commons_free` is set only afterwards).
   const upToSave = intro.steps.slice(0, intro.steps.findIndex((s) => s['do'] === 'checkpoint' && s['id'] === 'cp_intro'));
   const saved = upToSave.filter((s) => s['do'] === 'setFlag' && s['value'] === true).map((s) => String(s['flag']));

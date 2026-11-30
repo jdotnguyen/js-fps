@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import intro from '../data/sequences/intro_shift_change.json' with { type: 'json' };
+import intro from '../data/episodes/ep01/sequences/intro_shift_change.json' with { type: 'json' };
 import { COMMONS_OPEN_FLAG, COMMONS_TUNING, CommonsSounds, type CommonsFrame, type CommonsSeat } from './commonsSounds.ts';
 import type { LoopHandle, VoiceOptions } from './engine.ts';
 import type { SampleName, SoundName } from './sounds.ts';

@@ -1,5 +1,5 @@
 /**
- * ADR-0023 / morning-briefing spec (data/sequences/briefing_gallery.json):
+ * ADR-0023 / morning-briefing spec (data/episodes/ep01/sequences/briefing_gallery.json):
  * valid, every line exists and is story priority, runs free-roam without locking control,
  * locks D_R02_R03 guarded on everyone inside R03 and unlocks it at the end, activates the
  * three rounds live on brief_heins_05, and skipping lands in the same end state.
@@ -17,8 +17,8 @@ import { validateSequences } from './schema.ts';
 import type { Flags, SequenceDef, Step } from './types.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-const [briefing] = validateSequences({ 'briefing_gallery.json': json('../data/sequences/briefing_gallery.json') }) as [SequenceDef];
-const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), { slice01: json('../data/dialogue/slice01.json') });
+const [briefing] = validateSequences({ 'briefing_gallery.json': json('../data/episodes/ep01/sequences/briefing_gallery.json') }) as [SequenceDef];
+const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), { slice01: json('../data/episodes/ep01/dialogue/slice01.json') });
 
 function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void {
   for (const step of steps) {

@@ -29,7 +29,7 @@ if (!url) throw new Error('usage: node scripts/topside-call-frames.mjs --url htt
 const out = flag('--out') ?? join(tmpdir(), 'topside-call-frames');
 mkdirSync(out, { recursive: true });
 
-const scene = JSON.parse(readFileSync(join(ROOT, 'src/data/cinematic/topside_call.json'), 'utf8'));
+const scene = JSON.parse(readFileSync(join(ROOT, 'src/data/episodes/ep01/cinematic/topside_call.json'), 'utf8'));
 const shots = scene.shots.map((s, i) => ({ ...s, end: scene.shots[i + 1]?.start ?? scene.bassHit.at }));
 
 /** The middle of each shot, and, unless only shots were asked for, each move's peak and the head tilt's end. */

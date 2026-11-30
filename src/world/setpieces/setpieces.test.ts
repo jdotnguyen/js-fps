@@ -4,14 +4,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { EventBus } from '../../core/events.ts';
 import { levelFileIds, readLevel } from '../../data/levels/readLevel.ts';
+import { contentFiles } from '../../data/contentFolders.ts';
 import type { Materials } from '../../render/materials.ts';
 import { SET_PIECES, type SetPiece } from './index.ts';
 
 const DIR = new URL('./', import.meta.url);
 const LEVEL_SRC = readFileSync(new URL('../level.ts', import.meta.url), 'utf8');
-const SEQUENCES = readdirSync(new URL('../../data/sequences/', import.meta.url))
-  .filter((f) => f.endsWith('.json'))
-  .map((f) => f.slice(0, -'.json'.length));
+const SEQUENCES = contentFiles('sequences').map((f) => f.name.slice(0, -'.json'.length));
 
 /** Every `id` string anywhere in a level's data: rooms, doors, props, glass, anchors, NPCs, walks, triggers... */
 function contentIds(data: unknown, out = new Set<string>()): Set<string> {

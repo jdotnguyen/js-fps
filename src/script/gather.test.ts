@@ -153,7 +153,8 @@ test('squadCatchUpIn brings outside squadmates in without blocking, and doorStat
 
 test('slice01 data: the gallery drop catches the squad up during the walk and seals only with everyone inside; the squad job beats regroup first', async () => {
   const { readFileSync } = await import('node:fs');
-  const load = (f: string) => JSON.parse(readFileSync(new URL(`../data/sequences/${f}.json`, import.meta.url), 'utf8')) as Array<{ id: string; steps: Array<Record<string, unknown>> }>;
+  const { contentFile } = await import('../data/contentFolders.ts');
+  const load = (f: string) => JSON.parse(readFileSync(contentFile('sequences', `${f}.json`), 'utf8')) as Array<{ id: string; steps: Array<Record<string, unknown>> }>;
   const drop = load('drop').find((s) => s.id === 'drop')!.steps;
   const flat = (steps: Array<Record<string, unknown>>): Array<Record<string, unknown>> => steps.flatMap((s) => (Array.isArray(s['parallel']) ? flat(s['parallel'] as Array<Record<string, unknown>>) : Array.isArray(s['steps']) ? [s, ...flat(s['steps'] as Array<Record<string, unknown>>)] : [s]));
   const all = flat(drop);
@@ -176,7 +177,8 @@ test('slice01 data: the gallery drop catches the squad up during the walk and se
 // that gathered in R11 and sealed it.
 test('slice01 data: the Power Bay opens R13d once powered, never seals it behind the squad, and never references removed D_R13b_R13d', async () => {
   const { readFileSync } = await import('node:fs');
-  const read = (f: string) => readFileSync(new URL(`../data/sequences/${f}.json`, import.meta.url), 'utf8');
+  const { contentFile } = await import('../data/contentFolders.ts');
+  const read = (f: string) => readFileSync(contentFile('sequences', `${f}.json`), 'utf8');
   const bay = (JSON.parse(read('action_climax')) as Array<{ id: string; steps: Array<Record<string, unknown>> }>).find((s) => s.id === 'r11_power_bay')!.steps;
   const at = (pred: (s: Record<string, unknown>) => boolean) => bay.findIndex(pred);
   const powered = at((s) => s['do'] === 'emit' && s['event'] === 'r11:power_state' && (s['payload'] as { state?: string }).state === 'online');

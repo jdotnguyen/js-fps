@@ -1,7 +1,7 @@
 /**
  * Batched Gemini TTS generator + PCM silence-valley splitter (casting rules: docs/voice-casting-standard.md).
  *
- * Generates acted voice-over clips for dialogue lines in `src/data/dialogue/*.json`,
+ * Generates acted voice-over clips for dialogue lines in the dialogue files (`src/data/dialogue/` and each episode's `dialogue/` folder),
  * saves raw batch WAVs to `previews/vo-batches/` (gitignored, so re-splitting costs 0 API calls),
  * encodes normalized mono MP3s to `public/assets/vo/<id>.mp3`, and optionally patches
  * `"audio": "assets/vo/<id>.mp3"` into the dialogue chapter JSONs.
@@ -23,9 +23,10 @@
  *   node --experimental-strip-types scripts/vo-generate.ts --accept <id1,id2> --apply          (ship held clips)
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { DialogueChapter, DialogueLine, Emote } from '../src/data/types/dialogue.ts';
+import { chapterFiles } from '../src/data/contentFolders.ts';
 import { allBatches, idsBatches, isNonVerbalOnly, maxBatchSeconds, type BatchSpec } from './lib/voBatches.ts';
 import { batchModel, castFor, clipDir, promptProfile } from './lib/voCast.ts';
 import { recordBatch } from './lib/voTakes.ts';
@@ -41,7 +42,6 @@ import { sttSetup } from './lib/voStt.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 /** Where a speaker's passed clips go: the shipped folder, or the plain-take folder of a baked speaker. */
 const speakerDir = (speaker: string): string => join(ROOT, clipDir(speaker));
-const DIALOGUE_DIR = join(ROOT, 'src/data/dialogue');
 const OUT_DIR = join(ROOT, 'public/assets/vo');
 const BATCH_DIR = join(ROOT, 'previews/vo-batches');
 const SAMPLE_RATE = 24000;
@@ -81,13 +81,7 @@ interface ChapterFile {
 }
 
 function loadChapters(): ChapterFile[] {
-  const files = readdirSync(DIALOGUE_DIR)
-    .filter((f) => f.endsWith('.json') && f !== 'speakers.json' && f !== 'ui.json')
-    .sort();
-  return files.map((file) => {
-    const p = join(DIALOGUE_DIR, file);
-    return { file, path: p, data: JSON.parse(readFileSync(p, 'utf8')) as DialogueChapter };
-  });
+  return chapterFiles().map((f) => ({ file: f.name, path: f.path, data: JSON.parse(readFileSync(f.path, 'utf8')) as DialogueChapter }));
 }
 
 // ------------------------------------------------------------------ WAV & PCM splitting

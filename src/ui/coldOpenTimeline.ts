@@ -4,7 +4,7 @@
  * gets it as its `animation-delay`, so a main-thread stall during the load can delay a frame but never one cue against
  * another.
  */
-import callJson from '../data/coldOpenCall.json' with { type: 'json' };
+import callJson from '../data/episodes/ep01/coldOpenCall.json' with { type: 'json' };
 
 /** Where each fragment of the baked call falls (written by scripts/cold-open-bake.ts). */
 export interface CallCues {

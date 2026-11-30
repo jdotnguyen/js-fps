@@ -12,7 +12,7 @@ import { posesJson } from '../data/poseFiles.ts';
 import { BUZZ, lensFov, phoneAt, sampleTimeline, timelineSchedule, type ShotView, type Vec3 } from './topsideCallTimeline.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(`../data/${rel}`, import.meta.url), 'utf8'));
-const chapter = validate(validateChapter, json('dialogue/topside_call.json'), 'data/dialogue/topside_call.json');
+const chapter = validate(validateChapter, json('episodes/ep01/dialogue/topside_call.json'), 'data/episodes/ep01/dialogue/topside_call.json');
 const clips = new Map(chapter.lines.map((l) => [l.id, mp3Seconds(new URL(`../../public/${audioUrls(l.audio)[0]!}`, import.meta.url))]));
 const lineSeconds = (id: string): number => clips.get(id)!;
 const scene: CinematicScene = validate(
@@ -22,8 +22,8 @@ const scene: CinematicScene = validate(
     sounds: new Set(Object.keys(samples)),
     lineSeconds,
   }),
-  json('cinematic/topside_call.json'),
-  'data/cinematic/topside_call.json',
+  json('episodes/ep01/cinematic/topside_call.json'),
+  'data/episodes/ep01/cinematic/topside_call.json',
 );
 
 const plan = timelineSchedule(scene);

@@ -37,7 +37,7 @@ Any GLB replacing a kit piece must sit on the `4 m` pivot (`y = 0` floor, `x, z 
 
 ### Where a level is authored
 
-| File in `src/data/levels/slice01/` | Holds |
+| File in `src/data/episodes/ep01/levels/slice01/` | Holds |
 | --- | --- |
 | `rooms/<id>.json` | One room: its `layout` (what its floors, walls and ceilings are built from), `height`, props, lights, atmosphere, water, NPCs, anchors, walks, spawns and triggers. |
 | `doors.json` | `doors` and `vents`, which span two rooms. |
@@ -80,7 +80,7 @@ A side's `wallParams` replaces the room's `wallMaterial` for that side. On a `wa
 
 ### Level Files Inspected (Unmodified)
 - [kit_test.json](../src/data/levels/kit_test.json): `5` rooms, `4` doors (`pressure_slide`, `bulkhead`, `glass_slide`), uniform `3.2 m` height, deck `0`.
-- [slice01/](../src/data/levels/slice01/): `35` rooms, `30` doors, deck `0`, room heights `3.2 / 3.6 / 4.0 / 4.5 / 5.0 / 8.0 m` (uses `wall_*`, `floor_*`, `ceiling_*` kit pieces).
+- [slice01/](../src/data/episodes/ep01/levels/slice01/): `35` rooms, `30` doors, deck `0`, room heights `3.2 / 3.6 / 4.0 / 4.5 / 5.0 / 8.0 m` (uses `wall_*`, `floor_*`, `ceiling_*` kit pieces).
 - [demoRoom.ts](../src/world/demoRoom.ts): Hand-built `6 m × 3.2 m × 20 m` corridor (pre-kit showcase).
 - [labWorld.ts](../src/world/labWorld.ts): Standalone `?level=lab` sandbox using `underground_lab.glb` + voxelized `int16` colliders.
 

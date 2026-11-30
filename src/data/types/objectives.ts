@@ -1,7 +1,7 @@
 import { arr, bool, obj, optional, record, scalar, str, ValidationError, type Infer, type Validator } from '../../core/validate.ts';
 
 /**
- * Objectives (ADR-0024; hints in dialogue/hints.ts): `data/objectives.json` maps an objective id to its
+ * Objectives (ADR-0024; hints in dialogue/hints.ts): `data/episodes/ep01/objectives.json` maps an objective id to its
  * title, whether it is required, the map area it lives in and the hint ladder a squadmate
  * walks down when the player is stuck on it. Sequences start and finish objectives with
  * `setObjective` / `completeObjective`; `startOn` / `completeOn` do it from game events
@@ -61,4 +61,19 @@ export function objectivesValidator(lineIds?: ReadonlySet<string>): Validator<Ob
     }
     return out;
   };
+}
+
+/**
+ * Objective ids are unique across every episode's `objectives.json` (episode-content-folders D3). Throws naming both
+ * files when two define the same id.
+ */
+export function checkObjectiveIdsUnique(files: Readonly<Record<string, Record<string, unknown>>>): void {
+  const seen = new Map<string, string>();
+  for (const [file, table] of Object.entries(files)) {
+    for (const id of Object.keys(table)) {
+      const first = seen.get(id);
+      if (first !== undefined) throw new ValidationError(`${file} > ${id}`, `duplicate objective id "${id}" (also in ${first})`);
+      seen.set(id, file);
+    }
+  }
 }

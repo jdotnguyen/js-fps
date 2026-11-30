@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { contentFiles } from '../data/contentFolders.ts';
 import assert from 'node:assert/strict';
 import { EventBus } from '../core/events.ts';
 import { npcCandidatesForSpeaker, npcIdForSpeaker, wireListenLook, wireSpeechActing } from './speakerBodies.ts';
@@ -50,14 +51,14 @@ test('a recorded scream\'s loudness goes to the body that screams it (voss-death
 });
 
 test('every local line in slice01 has a body to speak from, or a deliberately disembodied speaker (voice-playback)', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const { DISEMBODIED } = await import('./speakerBodies.ts');
   const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
   const level = readLevel('slice01') as { rooms: Array<{ npcs?: Array<{ id: string }> }> };
   const npcIds = new Set(level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => n.id)));
   const missing: string[] = [];
-  for (const file of readdirSync(new URL('../data/dialogue/', import.meta.url))) {
-    const data = json(`../data/dialogue/${file}`) as { lines?: Array<{ id: string; speaker: string; channel: string }> };
+  for (const file of contentFiles('dialogue')) {
+    const data = json(file.url.href) as { lines?: Array<{ id: string; speaker: string; channel: string }> };
     for (const line of data.lines ?? []) {
       if (line.channel !== 'local' || DISEMBODIED.has(line.speaker)) continue;
       if (!npcCandidatesForSpeaker(line.speaker).some((id) => npcIds.has(id))) missing.push(`${line.id} (${line.speaker})`);
