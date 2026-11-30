@@ -19,6 +19,7 @@ import { RENDER_TIERS } from './tiers.ts';
 import { WeaponFocusPass } from './weaponFocus.ts';
 import type { WeaponId } from './viewmodel/rig.ts';
 import { createAdaptUniforms, EyeAdaptationPass, type AdaptUniforms } from './eyeAdaptation.ts';
+import { VolumetricFogPass, type VolumetricFogQuality } from './volumetricFog.ts';
 
 /** Final grade (ADR-0002): eye adaptation, chromatic aberration, lift/gain, vignette, film grain, damage tint, claw marks, paused look. */
 export interface GradeUniforms extends AdaptUniforms {
@@ -236,14 +237,25 @@ function isDrawable(obj: THREE.Object3D): boolean {
   return (obj as THREE.Mesh).isMesh === true || (obj as THREE.Points).isPoints === true || (obj as THREE.Line).isLine === true || (obj as THREE.Sprite).isSprite === true;
 }
 
+/** Surface decals (e.g. floor/wall blood) that skip AO depth but must render before volumetric fog so mist veils them. */
+function drawnBeforeFog(obj: THREE.Object3D): boolean {
+  if (!(obj instanceof THREE.Mesh)) return false;
+  if (obj.userData['beforeFog']) return true;
+  const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+  return !!mat?.userData?.['beforeFog'];
+}
+
 /**
- * Splits the frame into the AO scene (solid geometry, drawn first so `n8ao` reads only its depth) and the
- * meshes drawn after AO. An object leaves a render by clearing its layer mask rather than `visible`, so
- * its children keep their own pass and lights stay in both renders. One walk per frame; masks are restored.
+ * Splits the frame into the AO scene (solid geometry, drawn first so `n8ao` reads only its depth), surface decals
+ * drawn after AO but before volumetric fog, and the remaining see-through meshes drawn after fog (glass, particles,
+ * viewmodels). An object leaves a render by clearing its layer mask rather than `visible`, so its children keep
+ * their own pass and lights stay in every render. One walk per frame; masks are restored.
  */
 export class AoSplit {
   private readonly solid: THREE.Object3D[] = [];
   private readonly solidMasks: number[] = [];
+  private readonly preFog: THREE.Object3D[] = [];
+  private readonly preFogMasks: number[] = [];
   private readonly after: THREE.Object3D[] = [];
   private readonly afterMasks: number[] = [];
 
@@ -254,8 +266,13 @@ export class AoSplit {
       if (!obj.visible) return;
       if (isDrawable(obj)) {
         if (drawnAfterAo(obj)) {
-          this.after.push(obj);
-          this.afterMasks.push(obj.layers.mask);
+          if (drawnBeforeFog(obj)) {
+            this.preFog.push(obj);
+            this.preFogMasks.push(obj.layers.mask);
+          } else {
+            this.after.push(obj);
+            this.afterMasks.push(obj.layers.mask);
+          }
           obj.layers.mask = 0;
         } else {
           this.solid.push(obj);
@@ -267,39 +284,57 @@ export class AoSplit {
     walk(scene);
   }
 
-  /** Swap to the meshes drawn after AO: they draw again, the AO scene does not. */
+  /** Whether any surface decals are waiting to render between AO and volumetric fog. */
+  hasBeforeFog(): boolean {
+    return this.preFog.length > 0;
+  }
+
+  /** Swap to surface decals drawn after AO / depth copy and before volumetric fog. */
+  beginBeforeFog(): void {
+    for (let i = 0; i < this.preFog.length; i++) this.preFog[i]!.layers.mask = this.preFogMasks[i]!;
+    for (const obj of this.solid) obj.layers.mask = 0;
+    for (const obj of this.after) obj.layers.mask = 0;
+  }
+
+  /** Swap to the meshes drawn after volumetric fog (glass, particles, light shafts, viewmodels). */
   beginAfterAo(): void {
     for (let i = 0; i < this.after.length; i++) this.after[i]!.layers.mask = this.afterMasks[i]!;
     for (const obj of this.solid) obj.layers.mask = 0;
+    for (const obj of this.preFog) obj.layers.mask = 0;
   }
 
   /** Restore every mask. Safe to call more than once. */
   end(): void {
     for (let i = 0; i < this.solid.length; i++) this.solid[i]!.layers.mask = this.solidMasks[i]!;
+    for (let i = 0; i < this.preFog.length; i++) this.preFog[i]!.layers.mask = this.preFogMasks[i]!;
     for (let i = 0; i < this.after.length; i++) this.after[i]!.layers.mask = this.afterMasks[i]!;
     this.solid.length = 0;
     this.solidMasks.length = 0;
+    this.preFog.length = 0;
+    this.preFogMasks.length = 0;
     this.after.length = 0;
     this.afterMasks.length = 0;
   }
 }
 
-/** Renders the scene without the after-AO meshes while AO is on, and remembers the target holding its depth. */
+/** Renders the scene without the after-AO meshes while AO or volumetric fog runs, and remembers the target holding its depth. */
 class AoScenePass extends RenderPass {
   target: THREE.WebGLRenderTarget | null = null;
-  /** Whether this frame was split (AO on); the depth copy and after-AO passes do nothing otherwise. */
+  /** Whether this frame was split (AO or active volumetric fog); the depth copy and after-AO passes do nothing otherwise. */
   splitting = false;
   private readonly split: AoSplit;
   private readonly ao: Pass;
-  constructor(scene: THREE.Scene, camera: THREE.Camera, split: AoSplit, ao: Pass) {
+  private readonly fog: VolumetricFogPass;
+  constructor(scene: THREE.Scene, camera: THREE.Camera, split: AoSplit, ao: Pass, fog: VolumetricFogPass) {
     super(scene, camera);
     this.split = split;
     this.ao = ao;
+    this.fog = fog;
   }
   override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget, outputBuffer: THREE.WebGLRenderTarget, deltaTime?: number, stencilTest?: boolean): void {
     this.target = inputBuffer;
-    // Split only while AO runs (the tier or the debug toggle); otherwise everything draws here once.
-    this.splitting = this.ao.enabled;
+    // Split while AO runs or an active volumetric floor-mist volume needs solid depth behind glass/decals.
+    this.splitting = this.ao.enabled || this.fog.hasActiveVolume();
     if (this.splitting) this.split.beginAoScene(this.scene);
     super.render(renderer, inputBuffer, outputBuffer, deltaTime, stencilTest);
   }
@@ -330,6 +365,26 @@ class DepthCopyPass extends Pass {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     renderer.setRenderTarget(null);
+  }
+}
+
+/** Draws surface decals (e.g. floor/wall blood) after AO and depth copy, before volumetric fog so mist veils them. */
+class BeforeFogPass extends RenderPass {
+  private readonly split: AoSplit;
+  private readonly source: AoScenePass;
+  constructor(scene: THREE.Scene, camera: THREE.Camera, split: AoSplit, source: AoScenePass) {
+    super(scene, camera);
+    this.split = split;
+    this.source = source;
+    this.clear = false;
+    this.ignoreBackground = true;
+    this.skipShadowMapUpdate = true;
+    this.needsDepthBlit = false;
+  }
+  override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget, outputBuffer: THREE.WebGLRenderTarget, deltaTime?: number, stencilTest?: boolean): void {
+    if (!this.source.splitting || !this.split.hasBeforeFog()) return;
+    this.split.beginBeforeFog();
+    super.render(renderer, inputBuffer, outputBuffer, deltaTime, stencilTest);
   }
 }
 
@@ -370,6 +425,8 @@ export interface Post {
   composer: EffectComposer;
   /** Ambient occlusion, High only. */
   ao: N8AOPostPass;
+  /** Bounded volumetric floor mist, Medium and High (volumetric-fog spec). */
+  volumetricFog: VolumetricFogPass;
   bloom: BloomEffect;
   smaa: EffectPass;
   grade: GradeUniforms;
@@ -406,8 +463,10 @@ export function createPost(
   ao.configuration.distanceFalloff = 1;
   ao.configuration.intensity = 1;
 
-  const aoScene = new AoScenePass(scene, camera, split, ao);
+  const volumetricFog = new VolumetricFogPass(camera, RENDER_TIERS[quality].volumetricFog);
+  const aoScene = new AoScenePass(scene, camera, split, ao, volumetricFog);
   const depthCopy = new DepthCopyPass(aoScene);
+  const beforeFog = new BeforeFogPass(scene, camera, split, aoScene);
   const afterAo = new AfterAoPass(scene, camera, split, aoScene);
 
   // Matched to UnrealBloomPass (strength 0.55, radius 0.45, threshold 0.85) by frame comparison (design.md, 3.6).
@@ -425,6 +484,8 @@ export function createPost(
   composer.addPass(aoScene);
   composer.addPass(ao);
   composer.addPass(depthCopy);
+  composer.addPass(beforeFog);
+  composer.addPass(volumetricFog);
   composer.addPass(afterAo);
   composer.addPass(adaptation);
   if (weaponFocus) composer.addPass(weaponFocus);
@@ -434,6 +495,7 @@ export function createPost(
   const post: Post = {
     composer,
     ao,
+    volumetricFog,
     bloom,
     smaa,
     grade,
@@ -447,7 +509,7 @@ export function createPost(
       grade.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     },
     setQuality(q) {
-      applyPostTier({ ao, smaa, main, effects: { bloom, grade: gradeEffect, toneMapping } }, q);
+      applyPostTier({ ao, volumetricFog, smaa, main, effects: { bloom, grade: gradeEffect, toneMapping } }, q);
     },
     render(time, focus) {
       if (weaponFocus) {
@@ -456,8 +518,11 @@ export function createPost(
         weaponFocus.strength = amount;
         weaponFocus.enabled = amount > 0;
       }
+      const dt = lastTime === null ? 1 / 60 : Math.max(0, time - lastTime);
       grade.uTime.value = time;
-      adaptation.dt = lastTime === null ? 1 / 60 : time - lastTime;
+      volumetricFog.time = time;
+      volumetricFog.dt = dt;
+      adaptation.dt = dt;
       lastTime = time;
       // The chain tone-maps in ToneMappingEffect (which still applies renderer.toneMappingExposure), so the
       // renderer must not tone-map the final draw too. Other screen renders (camera feeds) keep ACES.
@@ -483,22 +548,24 @@ export function createPost(
   return post;
 }
 
-/** What a tier switch touches: the AO pass, the SMAA pass and the merged pass's effect list. */
+/** What a tier switch touches: the AO pass, volumetric fog, the SMAA pass and the merged pass's effect list. */
 export interface PostTierTargets {
   ao: { enabled: boolean };
+  volumetricFog?: { setQuality(q: VolumetricFogQuality): void };
   smaa: { enabled: boolean; renderToScreen: boolean };
   main: { renderToScreen: boolean; bloomOn: boolean | null; setEffectList(effects: Effect[]): void };
   effects: { bloom: Effect; grade: Effect; toneMapping: Effect };
 }
 
 /**
- * Follow the tier (render-quality spec): AO on High, bloom and SMAA on Medium and High. Bloom lives in the
- * merged pass, so turning it on or off rebuilds that pass's effects (one recompile, only when it changes).
- * The last enabled pass draws to the screen.
+ * Follow the tier (render-quality / post-processing spec): AO on High, volumetric fog, bloom and SMAA on Medium and
+ * High. Bloom lives in the merged pass, so turning it on or off rebuilds that pass's effects (one recompile, only when
+ * it changes). The last enabled pass draws to the screen.
  */
 export function applyPostTier(t: PostTierTargets, quality: Settings['quality']): void {
   const tier = RENDER_TIERS[quality];
   t.ao.enabled = tier.gtao;
+  t.volumetricFog?.setQuality(tier.volumetricFog);
   t.smaa.enabled = tier.smaa;
   t.smaa.renderToScreen = true;
   t.main.renderToScreen = !tier.smaa;

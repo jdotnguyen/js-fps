@@ -290,6 +290,54 @@
     "instant": true
    },
    {
+    "do": "light",
+    "id": "r08_ceil_west",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_mid",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_east",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_glow_w",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_glow_m",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_glow_e",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_east_bar",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "fogVolume",
+    "room": "R08",
+    "density": 1.0,
+    "s": 0
+   },
+   {
     "do": "setObjective",
     "id": "obj_hold_door"
    },

@@ -3557,5 +3557,50 @@
     ],
     "at": "2026-11-29T21:39:07.826Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_nurse_01",
+    "speakers": [
+      "nurse"
+    ],
+    "voices": [
+      "Sulafat"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "sec_priya_blood_01"
+    ],
+    "at": "2026-11-29T22:16:09.865Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "sec_giles_blood_01"
+    ],
+    "at": "2026-11-29T22:16:12.959Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "sec_okafor_blood_01"
+    ],
+    "at": "2026-11-29T22:16:34.561Z",
+    "source": "generated"
   }
 ]

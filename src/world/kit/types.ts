@@ -83,6 +83,15 @@ export interface LightSlot {
   aim?: Vec3;
   /** Optional dynamic Object3D (under the piece's object) whose world position this light follows each frame (no static diffuser). */
   follow?: THREE.Object3D;
+  /** When true alongside `follow`, a shadow spot's aim direction also tracks the followed object's world -Y axis each frame. */
+  followAim?: boolean;
+  /**
+   * With `follow`, a shadow spot's aim tracks this object's world -Y instead of the followed object's, so a piece can
+   * move the light with one node and aim it with another (a breakaway bar aims down, not along its drop; medbay-volumetric-fog D7).
+   */
+  aimFrom?: THREE.Object3D;
+  /** Optional custom emissive material on the piece itself driven by the claimed light controller alongside any diffuser. */
+  emissive?: THREE.MeshStandardMaterial;
 }
 
 /** Pendulum swing about the X axis through `pivot` (piece space): `amp` radians, `period` seconds. */
@@ -214,6 +223,12 @@ export interface PieceInteraction {
   use: (emit: (event: string, payload?: unknown) => void) => void;
 }
 
+/** A piece-local spark burst emitted by a dynamic prop (transformed to world space by `Level`). */
+export interface PropSparkEvent {
+  pos: Vec3;
+  strong?: boolean;
+}
+
 export interface PieceOutput {
   /** Origin at floor centre, facing -Z. Meshes with userData.dynamic stay unmerged. */
   object: THREE.Group;
@@ -238,6 +253,8 @@ export interface PieceOutput {
   soundLoops?: SoundLoopSlot[];
   /** Subscribe to synchronized positional one-shot sounds triggered by this prop. */
   onSound?: (fn: (ev: PropSoundEvent) => void) => void;
+  /** Subscribe to piece-local spark bursts triggered by this prop (transformed to world space by Level). */
+  onSpark?: (fn: (ev: PropSparkEvent) => void) => void;
   /** Bind runtime collider handles back to `SolidRef`s created by `PieceBuilder.solid`. */
   bindCollider?: (index: number, collider: { enabled: boolean }) => void;
   /** Latched loose physics sub-props (vent grates, wall service panels) managed by `Level` and `PhysicsProps`. */
@@ -301,6 +318,7 @@ export class PieceBuilder {
   private readonly latchedPropList: LatchedPropSpec[] = [];
   private readonly interactionList: PieceInteraction[] = [];
   private readonly soundListeners: Array<(ev: PropSoundEvent) => void> = [];
+  private readonly sparkListeners: Array<(ev: PropSparkEvent) => void> = [];
   private readonly ticks: Array<(t: number, dt: number) => void> = [];
   private readonly listeners: Array<{ event: string; fn: (payload: unknown) => void }> = [];
   private readonly colliderRefs: Array<{ index: number; ref: SolidRef; bound: { enabled: boolean } | null }> = [];
@@ -319,6 +337,12 @@ export class PieceBuilder {
   soundAt(sound: SampleName, pos: Vec3, opts: Omit<PropSoundEvent, 'sound' | 'pos'> = {}): void {
     const ev: PropSoundEvent = { sound, pos, ...opts };
     for (const fn of this.soundListeners) fn(ev);
+  }
+
+  /** Emit a GPU spark burst from this piece (in piece space). */
+  sparkAt(pos: Vec3, strong = false): void {
+    const ev: PropSparkEvent = { pos, strong };
+    for (const fn of this.sparkListeners) fn(ev);
   }
 
   add(geometry: THREE.BufferGeometry, material: THREE.Material, matrix?: THREE.Matrix4): THREE.Mesh {
@@ -376,7 +400,13 @@ export class PieceBuilder {
     this.sockets.push(kind ? { name, pos, dir, kind } : { name, pos, dir });
   }
 
-  light(pos: Vec3, kind: LightSlotKind, ry = 0, swing?: SlotSwing, opts?: { aim?: Vec3; follow?: THREE.Object3D }): void {
+  light(
+    pos: Vec3,
+    kind: LightSlotKind,
+    ry = 0,
+    swing?: SlotSwing,
+    opts?: { aim?: Vec3; follow?: THREE.Object3D; followAim?: boolean; aimFrom?: THREE.Object3D; emissive?: THREE.MeshStandardMaterial },
+  ): void {
     this.lightSlots.push({
       pos,
       kind,
@@ -384,6 +414,9 @@ export class PieceBuilder {
       ...(swing ? { swing } : {}),
       ...(opts?.aim ? { aim: opts.aim } : {}),
       ...(opts?.follow ? { follow: opts.follow } : {}),
+      ...(opts?.followAim ? { followAim: true } : {}),
+      ...(opts?.aimFrom ? { aimFrom: opts.aimFrom } : {}),
+      ...(opts?.emissive ? { emissive: opts.emissive } : {}),
     });
   }
 
@@ -440,6 +473,10 @@ export class PieceBuilder {
     const soundListeners = this.soundListeners;
     out.onSound = (fn) => {
       soundListeners.push(fn);
+    };
+    const sparkListeners = this.sparkListeners;
+    out.onSpark = (fn) => {
+      sparkListeners.push(fn);
     };
     return out;
   }

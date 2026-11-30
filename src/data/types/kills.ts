@@ -194,6 +194,8 @@ const eventShape = {
    * part (it eases off over `blend`). `hand` is the attacker's hand; `blade` (0..1) places the grip along the creature's blade (0 = root, 1 = tip; rig-necromorph design D9). */
   release: optional(bool),
   blade: optional(numRange(0, 1)),
+  /** `grip`: how far (m) the hold may raise her off the floor (default `MAUL.lift`); a raised blade lifts her (medbay-volumetric-fog D8). */
+  lift: optional(numRange(0, 1.2)),
   /**
    * `attackerPerf`: named creature performance (such as `scream`, design D8) and optional stretched hold (s). `touch`: how
    * long the part stays on its mark once it is there (default 0.3 s).
@@ -542,6 +544,7 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
         if ((e.do === 'pose' || e.do === 'die' || e.do === 'attackerPose') && !e.pose) throw new ValidationError(ep, `${e.do} needs "pose"`);
         if (e.do === 'attackerPerf' && !e.perf) throw new ValidationError(ep, 'attackerPerf needs "perf"');
         if (e.blade !== undefined && e.do !== 'grip') throw new ValidationError(`${ep} > blade`, '"blade" is for a grip');
+        if (e.lift !== undefined && e.do !== 'grip') throw new ValidationError(`${ep} > lift`, '"lift" is for a grip');
         if (e.do === 'grip' && !e.release && !e.joint) throw new ValidationError(ep, 'grip needs "joint" (or "release": true)');
         if ((e.do === 'haulTo' || e.do === 'walkTo' || e.do === 'slam' || e.do === 'throw' || e.do === 'drag' || e.do === 'backTo') && !e.mark) throw new ValidationError(ep, `${e.do} needs "mark"`);
         if (e.do === 'touch' && [e.mark !== undefined, e.follow !== undefined, e.release === true].filter(Boolean).length !== 1) throw new ValidationError(ep, 'touch needs one of "mark", "follow" or "release": true');

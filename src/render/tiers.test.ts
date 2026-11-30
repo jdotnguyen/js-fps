@@ -124,13 +124,15 @@ test('a standard material also binds the DFG lookup table (r187), as the linked 
   assert.equal(warnings.length, 0);
 });
 
-test('post passes follow the tier: AO on High, bloom and SMAA on Medium and High, off on Low', () => {
+test('post passes follow the tier: AO on High, volumetric fog, bloom and SMAA on Medium and High, off on Low', () => {
   const bloom = { name: 'bloom' } as unknown as Effect;
   const grade = { name: 'grade' } as unknown as Effect;
   const toneMapping = { name: 'toneMapping' } as unknown as Effect;
   const builds: string[][] = [];
+  let fogQuality = 'high';
   const t = {
     ao: { enabled: true },
+    volumetricFog: { setQuality(q: string) { fogQuality = q; } },
     smaa: { enabled: true, renderToScreen: true },
     main: {
       renderToScreen: false,
@@ -141,15 +143,15 @@ test('post passes follow the tier: AO on High, bloom and SMAA on Medium and High
     },
     effects: { bloom, grade, toneMapping },
   };
-  const state = () => [t.ao.enabled, t.main.bloomOn, t.smaa.enabled, t.main.renderToScreen];
+  const state = () => [t.ao.enabled, fogQuality, t.main.bloomOn, t.smaa.enabled, t.main.renderToScreen];
 
   applyPostTier(t, 'low');
-  assert.deepEqual(state(), [false, false, false, true], 'Low: no AO, bloom or SMAA, and the merged pass draws to the screen');
+  assert.deepEqual(state(), [false, 'off', false, false, true], 'Low: no AO, volumetric fog, bloom or SMAA, and the merged pass draws to the screen');
   assert.deepEqual(builds, [['grade', 'toneMapping']], 'Low builds the merged pass without bloom');
   applyPostTier(t, 'medium');
-  assert.deepEqual(state(), [false, true, true, false]);
+  assert.deepEqual(state(), [false, 'medium', true, true, false]);
   assert.deepEqual(builds.at(-1), ['bloom', 'grade', 'toneMapping'], 'bloom comes back first, so the grade covers the glow');
   applyPostTier(t, 'high');
-  assert.deepEqual(state(), [true, true, true, false]);
+  assert.deepEqual(state(), [true, 'high', true, true, false]);
   assert.equal(builds.length, 2, 'Medium to High keeps bloom, so the pass is not rebuilt (no recompile)');
 });

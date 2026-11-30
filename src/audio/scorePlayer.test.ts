@@ -349,3 +349,16 @@ test('adaptive-music "Recorded stinger not loaded": the cue\'s layers change at 
     assert.equal(s.player.inspect('labB').levels[TABLE['labB']!.layers[0]!], 1, 'its layer is up');
   }
 });
+
+test('explicit stinger() on a loading score plays a recorded stinger as soon as its clip decodes, even before the worker finishes rendering', async () => {
+  const s = recordedSetup({ decodes: true });
+  s.player.load('labB');
+  assert.equal(s.player.inspect('labB').state, 'rendering');
+  s.player.stinger('hit', 'labB');
+  assert.equal(s.audio.shots.length, 0, 'queued while decoding');
+  await s.deliver();
+  assert.equal(s.audio.shots.length, 1, 'fires immediately on decode without waiting for score worker render');
+  assert.equal(s.audio.shots[0]!.gain, 1.4);
+  await s.land();
+  assert.equal(s.audio.shots.length, 1, 'does not double-fire when render lands');
+});

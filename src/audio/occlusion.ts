@@ -164,10 +164,14 @@ export const VOICE_CLOSED_DOOR_GAIN = 0.25;
 /** Route length where a voice starts to fade out, and where it is gone. */
 export const VOICE_FADE_START_M = 25;
 export const VOICE_SILENT_M = 30;
-/** The voice panner's reference distance (voicePlayer.ts); with it, the level a voice reaches the player at. */
-export const VOICE_REF_DISTANCE = 1.5;
+/** The voice panner's reference distance and inverse rolloff (voicePlayer.ts / projection.ts); with them, the level a voice reaches the player at. */
+export const VOICE_REF_DISTANCE = 4.0;
+export const VOICE_ROLLOFF = 0.6;
 /** A voice reaching the player above this level (about -40 dB) is within earshot (dialogue-channels: Earshot). */
 export const EARSHOT_LEVEL = 0.01;
+
+const voiceFalloff = (d: number): number =>
+  d <= VOICE_REF_DISTANCE ? 1 : VOICE_REF_DISTANCE / (VOICE_REF_DISTANCE + VOICE_ROLLOFF * (d - VOICE_REF_DISTANCE));
 
 export interface VoiceAudibility {
   /** Gain on top of the panner's own distance falloff, 0..1 (0 = silent). */
@@ -194,7 +198,10 @@ export function voiceAudibility(path: VoicePath | null): VoiceAudibility {
   let gain = smoothFade(path.pathLength);
   let cutoffHz = Infinity;
   // The panner already falls off over the straight line; a longer way round is quieter still.
-  if (path.pathLength > path.straight && path.pathLength > VOICE_REF_DISTANCE) gain *= Math.max(path.straight, VOICE_REF_DISTANCE) / path.pathLength;
+  const straightFalloff = voiceFalloff(Math.max(path.straight, 1e-3));
+  if (path.pathLength > path.straight && path.pathLength > VOICE_REF_DISTANCE) {
+    gain *= voiceFalloff(path.pathLength) / straightFalloff;
+  }
   const doorways = path.boundaries - path.closedDoors - path.glass;
   if (doorways > 0) {
     gain *= VOICE_DOORWAY_GAIN ** doorways;
@@ -208,6 +215,5 @@ export function voiceAudibility(path: VoicePath | null): VoiceAudibility {
     gain *= VOICE_CLOSED_DOOR_GAIN ** path.closedDoors;
     cutoffHz = Math.min(cutoffHz, OCCLUDED_CUTOFF_HZ);
   }
-  const falloff = Math.min(1, VOICE_REF_DISTANCE / Math.max(path.straight, 1e-3));
-  return { gain, cutoffHz, level: gain * falloff };
+  return { gain, cutoffHz, level: gain * straightFalloff };
 }

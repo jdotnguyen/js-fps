@@ -121,11 +121,21 @@ export class FakeSource extends FakeNode {
 }
 
 export class FakePanner extends FakeNode {
+  readonly panningModel: PanningModelType;
+  readonly distanceModel: DistanceModelType;
+  readonly refDistance: number;
+  readonly maxDistance: number;
+  readonly rolloffFactor: number;
   readonly positionX: FakeParam;
   readonly positionY: FakeParam;
   readonly positionZ: FakeParam;
   constructor(ctx: FakeAudioContext, opts: PannerOptions) {
     super(ctx, 'panner');
+    this.panningModel = opts.panningModel ?? 'equalpower';
+    this.distanceModel = opts.distanceModel ?? 'inverse';
+    this.refDistance = opts.refDistance ?? 1;
+    this.maxDistance = opts.maxDistance ?? 10000;
+    this.rolloffFactor = opts.rolloffFactor ?? 1;
     this.positionX = new FakeParam(opts.positionX ?? 0);
     this.positionY = new FakeParam(opts.positionY ?? 0);
     this.positionZ = new FakeParam(opts.positionZ ?? 0);

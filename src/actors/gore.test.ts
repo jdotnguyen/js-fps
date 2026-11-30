@@ -244,3 +244,25 @@ test('a drip falls nearly straight down from its anchor wherever it goes, leavin
   gore.update(1);
   assert.equal(gore.dropMarkTotal, before, 'and it stops when its time is up');
 });
+
+// medbay-volumetric-fog D1: blood on the floor is drawn before the floor mist (the mist veils it, like the room's floor
+// blood); drops in the air and blood on the glass are drawn after it.
+test('floor pools and drop marks are drawn under the floor mist; airborne drops and glass marks over it', async () => {
+  const { AoSplit } = await import('../render/post.ts');
+  const gore = new GoreSystem(new Rng('mist'));
+  gore.pool(new THREE.Vector3(0, 0, 0), 0.6);
+  gore.glassMark(new THREE.Vector3(0, 1.4, -1), new THREE.Vector3(0, 0, 1), 'splat', 0.4);
+  const scene = new THREE.Scene();
+  scene.add(gore.group);
+  const split = new AoSplit();
+  split.beginAoScene(scene);
+  split.beginBeforeFog();
+  const underMist = (o: THREE.Object3D): boolean => o.layers.mask !== 0;
+  const pools = gore.group.children.filter((c) => (c as THREE.Mesh).isMesh && c.rotation.x === -Math.PI / 2 && c.name === '');
+  assert.ok(pools.length > 0 && pools.every(underMist), 'the pool is under the mist');
+  assert.ok(underMist(gore.group.getObjectByName('gore-drop-marks')!), 'drop marks are under the mist');
+  assert.ok(!underMist(gore.group.getObjectByName('gore-droplets')!), 'airborne drops are not');
+  assert.ok(marksOf(gore).length > 0 && marksOf(gore).every((m) => !underMist(m)), 'glass marks are not');
+  split.end();
+  gore.dispose();
+});

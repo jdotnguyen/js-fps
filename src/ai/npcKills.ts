@@ -104,6 +104,8 @@ interface Grip {
   joint: JointName;
   /** Optional 0..1 fraction along the blade (0 = hand root, 1 = blade tip; rig-necromorph design D9). */
   blade?: number;
+  /** How far (m) this hold may raise her off the floor, over the default `MAUL.lift` (medbay-volumetric-fog D8). */
+  lift?: number;
 }
 
 /** `mauled`: one slam, windup then the impact, with the head held on the surface for a moment. */
@@ -570,7 +572,7 @@ export class KillDirector {
       if (len < 1e-4) break;
       if (len > cap) d.multiplyScalar(cap / len);
       const p = v.position;
-      const top = g.joint === 'chest' ? MAUL.liftCarried : MAUL.lift[1];
+      const top = g.lift ?? (g.joint === 'chest' ? MAUL.liftCarried : MAUL.lift[1]);
       const y = Math.min(k.floorY + top, Math.max(k.floorY + MAUL.lift[0], p.y + d.y));
       v.place({ x: p.x + d.x, y, z: p.z + d.z });
     }
@@ -1560,7 +1562,14 @@ export class KillDirector {
       case 'grip':
         if (e.release) this.release(k);
         else if (e.joint) {
-          k.grip = { hand: e.hand === 'L' ? 'hand_L' : 'hand_R', joint: e.joint, ...(e.blade !== undefined ? { blade: e.blade } : {}) };
+          // A hold on another joint draws her into the hand again (never a snap); the same joint keeps its hold.
+          if (k.grip?.joint !== e.joint) k.gripDrawn = false;
+          k.grip = {
+            hand: e.hand === 'L' ? 'hand_L' : 'hand_R',
+            joint: e.joint,
+            ...(e.blade !== undefined ? { blade: e.blade } : {}),
+            ...(e.lift !== undefined ? { lift: e.lift } : {}),
+          };
           // Taken off her stand at the glass: nothing leans her back onto it now (D1).
           k.stand = null;
           k.actor.gripped = true;

@@ -69,14 +69,14 @@ export const samples = {
   // overhaul-priya-r08-death D26: the dark surgery, heard through the rescue.
   surgery_rattle: 'assets/audio/gore/surgery-rattle.mp3',
   surgery_tray_fall: 'assets/audio/gore/surgery-tray-fall.mp3',
-  surgery_breath: 'assets/audio/gore/surgery-breath.mp3',
-  surgery_scrape: 'assets/audio/gore/surgery-scrape.mp3',
   surgery_latch: 'assets/audio/gore/surgery-latch.mp3',
   // The lab creature charging Priya in R08 (ElevenLabs, scripts/gore-generate.ts).
   creature_rush: 'assets/audio/gore/creature-rush.mp3',
   // The stab through her back (priya-backstab-at-glass D8): the impale's one impact sound, limited to a -1 dB peak and
   // played above unity, the loudest sound of her death (ElevenLabs, scripts/gore-generate.ts).
   impale_backstab: 'assets/audio/gore/impale-backstab.mp3',
+  // medbay-volumetric-fog D8: lifted on the blade, her head hits the exam light (generated at -7 dB peak, under the stab).
+  impale_head_fixture: 'assets/audio/gore/impale-head-fixture.mp3',
   // The wet flesh as it holds her on the claw (overhaul-priya-r08-death 9.4), two variants.
   impale_wet: ['assets/audio/gore/impale-wet-1.mp3', 'assets/audio/gore/impale-wet-2.mp3'],
   // Her choking as it goes in: a downloaded clip (CREDITS.md), raised 2x.

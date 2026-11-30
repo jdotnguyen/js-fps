@@ -54,11 +54,26 @@ The wing's walls, floors and ceilings SHALL use clean, rust-free materials. Wear
 - **THEN** no wall, floor or ceiling piece in R04, R05 or R06 uses a rust material slot
 
 ### Requirement: Lockdown light that keeps fights readable
-After the drop, R05 and R06 SHALL be lit by red lockdown light plus one steady white work light over each fight's focus: the middle of R05, and Giles's panel in R06. Lab B SHALL keep neutral white light. Fog density in the wing SHALL be at most 0.03.
+After the drop, R05 and R06 SHALL be lit by red lockdown light plus one steady white work light over each fight's focus: the middle of R05, and Giles's panel in R06. Lab B SHALL keep neutral white light. Each wing room's distance fog density (its atmosphere's fog, not Lab B's floor mist) SHALL be at most 0.03.
 
 #### Scenario: Cover-me under lockdown
 - **WHEN** the cover-me fight runs
 - **THEN** a steady white light falls on Giles and the floor around his panel
+
+### Requirement: Lab B floor mist
+Lab B SHALL read as cold: a volumetric floor mist (`volumetric-fog`) with a faint blue-white tint SHALL cover its floor from the start of the level, on any load, inside Lab B's walls and glass. It SHALL have the medical bay's shape and standby density (up to about `0.6 m` above the deck, at full density), and no sequence SHALL thin or thicken it. It SHALL take the room's live light, as any floor mist does. It veils blood and bodies on the floor and SHALL NOT be made opaque to hide them.
+
+#### Scenario: The briefing view
+- **WHEN** quality is High or Medium and the player looks into Lab B from the gallery once the blinds are up
+- **THEN** shin-level mist lies over Lab B's floor behind the glass, and none appears in the gallery
+
+#### Scenario: Under the red alarm
+- **WHEN** the drop turns Lab B's lights to the red alarm
+- **THEN** the mist takes the same colour as the light, and Voss can still be made out through it, though it veils her and the floor pool
+
+#### Scenario: After the drop
+- **WHEN** a save made after the drop is loaded
+- **THEN** Lab B's mist is at the same full density as before the drop
 
 ### Requirement: Every Lab B light is a shadowed room light
 Lab B SHALL claim all six of its ceiling fixtures as pooled room lights, each with its own id and opted in to shadows: the three nearest the gallery glass (`r04_ceil_glass_w`, `r04_ceil_glass_mid`, `r04_ceil_glass_e`), the two back corners (`r04_ceil_back_w`, `r04_ceil_back_e`) and Voss's key light (`r04_ceil_key`), the flickering fixture nearest her bench. All six SHALL share one neutral white. The `drop` sequence's room-wide light states (flicker, the red alarm, the blackout) SHALL reach all six.

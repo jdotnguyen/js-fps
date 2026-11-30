@@ -1997,7 +1997,7 @@ const BLOOD_VARIANTS: Record<string, readonly string[]> = {
 
 let bloodLoader: THREE.TextureLoader | null = null;
 const bloodMatCache = new Map<string, THREE.MeshStandardMaterial>();
-function bloodTextureMaterial(variant: string, seed: string, explicitTex: string): THREE.MeshStandardMaterial {
+export function bloodTextureMaterial(variant: string, seed: string, explicitTex: string): THREE.MeshStandardMaterial {
   const pool = BLOOD_VARIANTS[variant] ?? BLOOD_VARIANTS['pool']!;
   const hash = Math.abs(seed.split('').reduce((h, c) => ((h * 31) ^ c.charCodeAt(0)) | 0, 0));
   const texName = explicitTex || pool[hash % pool.length]!;
@@ -2035,6 +2035,8 @@ function bloodTextureMaterial(variant: string, seed: string, explicitTex: string
     metalness: 0.06,
   });
   mat.name = key;
+  // Render floor/wall blood decals before volumetric floor fog so mist veils them naturally instead of decals sitting on top.
+  mat.userData['beforeFog'] = true;
   bloodMatCache.set(key, mat);
   return mat;
 }
@@ -2068,6 +2070,8 @@ function bloodDecalProp(p: PieceParams): PieceOutput {
   const h = numParam(p, 'height', 1.6);
   const seed = strParam(p, 'seed', 'r16');
   const count = Math.max(1, Math.round(numParam(p, 'count', 1)));
+  // An aligned cluster: each floor mark turns at most this far (degrees) off the prop's +X, so a run of smears reads as a drag.
+  const yawJitter = p['yawJitter'] === undefined ? null : THREE.MathUtils.degToRad(numParam(p, 'yawJitter', 10));
 
   if (count === 1) {
     const mat = bloodTextureMaterial(variant, seed, explicitTex);
@@ -2101,7 +2105,7 @@ function bloodDecalProp(p: PieceParams): PieceOutput {
     const lift = 0.008 + (i % 10) * 0.0014;
     const geo = new THREE.PlaneGeometry(sw, sh);
     if (surface === 'floor') {
-      const yaw = next() * Math.PI * 2;
+      const yaw = yawJitter === null ? next() * Math.PI * 2 : (next() - 0.5) * yawJitter;
       pb.add(geo, mat, at(dx, lift, d2, -Math.PI / 2, 0, yaw));
     } else {
       const isLeak = texName.startsWith('leak_');

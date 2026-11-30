@@ -221,7 +221,8 @@
     ],
     "stingers": {
       "stab": 0.9,
-      "impale": { "file": "assets/audio/music/stinger-orchestra-stab.mp3", "gain": 1 }
+      "impale": { "file": "assets/audio/music/stinger-orchestra-stab.mp3", "gain": 1 },
+      "lightsReveal": { "file": "assets/audio/music/lurking-horror-monster.mp3", "gain": 0.95 }
     },
     "distance": {
       "target": "anchor:medbay_c_glass",
@@ -279,12 +280,11 @@
         }
       },
       "sit": {
-        "fade": 2.5,
+        "fade": 1.2,
         "distance": true,
         "layers": {
           "drone": 0.6,
-          "priya": 0.7,
-          "breath": 0.35
+          "priya": 0.7
         }
       },
       "armory": {
@@ -292,8 +292,7 @@
         "distance": true,
         "layers": {
           "drone": 0.65,
-          "priya": 0.75,
-          "breath": 0.5
+          "priya": 0.75
         }
       },
       "emerge": {

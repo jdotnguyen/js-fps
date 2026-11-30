@@ -371,7 +371,7 @@ function dropletMesh(pos: Float32Array, vel: Float32Array, col: Float32Array, si
 
 /** The mark a landed drop leaves: a small, irregular splat lit like the pools (instance colour carries Full or Reduced). */
 function dropMarkMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+  return onFloorUnderMist(new THREE.MeshStandardMaterial({
     color: 0xffffff,
     alphaMap: typeof document !== 'undefined' ? poolTexture() : null,
     transparent: true,
@@ -382,7 +382,17 @@ function dropMarkMaterial(): THREE.MeshStandardMaterial {
     polygonOffset: true,
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
-  });
+  }));
+}
+
+/**
+ * Blood that lies on the floor is drawn before the volumetric floor mist, so the mist veils it like the room's own floor
+ * blood instead of the blood showing on top of it (post-processing `BeforeFogPass`, medbay-volumetric-fog D1). Airborne
+ * drops and blood on glass stay after the mist: they are in front of it.
+ */
+function onFloorUnderMist<T extends THREE.Material>(mat: T): T {
+  mat.userData['beforeFog'] = true;
+  return mat;
 }
 
 export class GoreSystem {
@@ -491,17 +501,19 @@ export class GoreSystem {
 
     const tex = poolTexture();
     const pool = (color: number): THREE.MeshStandardMaterial =>
-      new THREE.MeshStandardMaterial({
-        color,
-        alphaMap: tex,
-        transparent: true,
-        depthWrite: false,
-        roughness: 0.12,
-        metalness: 0.1,
-        polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3,
-      });
+      onFloorUnderMist(
+        new THREE.MeshStandardMaterial({
+          color,
+          alphaMap: tex,
+          transparent: true,
+          depthWrite: false,
+          roughness: 0.12,
+          metalness: 0.1,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -3,
+        }),
+      );
     this.poolMats = { full: pool(0x2a0305), reduced: pool(0x070606) };
     // Pre-create gore canvas/data textures on construction so the first hit/crack never stalls gameplay.
     if (typeof document !== 'undefined') this.prewarm();

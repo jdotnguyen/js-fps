@@ -65,6 +65,30 @@ test('AoSplit draws solid meshes in the AO render and transparent, non-depth-wri
   }
 });
 
+test('AoSplit places beforeFog decals in beginBeforeFog() so they skip AO depth yet render under volumetric fog', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const scene = new THREE.Scene();
+  const solid = mesh({});
+  const blood = mesh({ transparent: true, depthWrite: false });
+  (blood.material as THREE.Material).userData['beforeFog'] = true;
+  const glass = mesh({ transparent: true, opacity: 0.16, depthWrite: false });
+  scene.add(solid, blood, glass);
+
+  const split = new AoSplit();
+  split.beginAoScene(scene);
+  assert.equal(split.hasBeforeFog(), true);
+  assert.deepEqual([solid, blood, glass].map((o) => drawn(o, camera)), [true, false, false], 'AO render: solid only');
+
+  split.beginBeforeFog();
+  assert.deepEqual([solid, blood, glass].map((o) => drawn(o, camera)), [false, true, false], 'before-fog pass: blood decals only');
+
+  split.beginAfterAo();
+  assert.deepEqual([solid, blood, glass].map((o) => drawn(o, camera)), [false, false, true], 'after-fog pass: glass only');
+
+  split.end();
+  assert.deepEqual([solid, blood, glass].map((o) => drawn(o, camera)), [true, true, true], 'all masks restored');
+});
+
 test('the grade effect uses the uniform objects post.grade hands out', () => {
   const { effect, grade } = createGradeEffect();
   for (const name of ['uGrain', 'uVignette', 'uAberration', 'uLift', 'uGain', 'uDamage', 'uHitFlash', 'uHitDir', 'uMarks', 'uMarkRect', 'uMarkPlace', 'uMarkState', 'uTime', 'uResolution'] as const) {

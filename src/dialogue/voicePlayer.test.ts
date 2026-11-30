@@ -192,3 +192,26 @@ test('a held line that is never stopped stays connected, to carry on at release'
   hold();
   assert.ok(sources.every(heard));
 });
+
+test('local voices use equalpower panning with 4 m full-clarity radius and 0.6 rolloff (voice-playback: Local channel)', (t) => {
+  t.after(installFakeWebAudio());
+  const audio = new AudioEngine();
+  const ctx = audio.ctx as unknown as FakeAudioContext;
+  const speakers = JSON.parse(readFileSync(new URL('../data/dialogue/speakers.json', import.meta.url), 'utf8'));
+  const lines = [
+    { id: 'loc', channel: 'local', speaker: 'engineer', priority: 'story', emote: 'neutral', audio: null, choices: [], minDuration: 0, text: 'Behind you.' },
+    { id: 'pa_line', channel: 'pa', speaker: 'pa', priority: 'story', emote: 'neutral', audio: null, choices: [], minDuration: 0, text: 'Notice.' },
+  ];
+  const library = new DialogueLibrary(speakers, { test: { chapter: 'test', lines } });
+  const player = new WebAudioVoicePlayer({ ctx: audio.ctx, master: audio.buses.voice, reverbIn: audio.voiceReverbIn });
+  player.play({ line: library.line('loc'), profile: library.speaker('engineer'), at: () => ({ x: 0, y: 1.7, z: 1 }), rasp: null, babble: false });
+  player.play({ line: library.line('pa_line'), profile: library.speaker('pa'), at: () => ({ x: 4, y: 2.5, z: 0 }), rasp: null, babble: false });
+  const [localPanner, paPanner] = ctx.nodes.filter((n) => n instanceof FakePanner);
+  assert.equal(localPanner!.panningModel, 'equalpower');
+  assert.equal(localPanner!.distanceModel, 'inverse');
+  assert.equal(localPanner!.refDistance, 4);
+  assert.equal(localPanner!.rolloffFactor, 0.6);
+  assert.equal(paPanner!.panningModel, 'HRTF');
+  assert.equal(paPanner!.refDistance, 3);
+  assert.equal(paPanner!.rolloffFactor, 1);
+});

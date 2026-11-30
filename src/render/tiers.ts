@@ -1,4 +1,5 @@
 import type { Settings } from '../core/settings.ts';
+import type { VolumetricFogQuality } from './volumetricFog.ts';
 
 /** Texture units the shadow atlas takes in every lit material, on every tier: its depth atlas and its light data. */
 export const ATLAS_UNITS = 2;
@@ -28,6 +29,8 @@ export interface RenderTier {
   smaa: boolean;
   gtao: boolean;
   bloom: boolean;
+  /** Room-bounded volumetric floor mist (volumetric-fog spec). */
+  volumetricFog: VolumetricFogQuality;
   /** Texture anisotropy, or 'max' for the GPU's maximum. */
   anisotropy: number | 'max';
   /** Characters cast shadows up to this far from the camera (m). */
@@ -35,10 +38,10 @@ export interface RenderTier {
 }
 
 export const RENDER_TIERS: Readonly<Record<Quality, Readonly<RenderTier>>> = Object.freeze({
-  low: Object.freeze({ fillLights: 12, fillToPeak: false, fillLightsMax: Infinity, shadowLights: 0, shadowAtlasTile: 0, cookieSpots: 0, shadowMapSize: 512, pixelRatioCap: 1, smaa: false, gtao: false, bloom: false, anisotropy: 8, characterShadowDistance: 15 }),
-  medium: Object.freeze({ fillLights: 16, fillToPeak: false, fillLightsMax: Infinity, shadowLights: 2, shadowAtlasTile: 0, cookieSpots: 1, shadowMapSize: 1024, pixelRatioCap: 1.25, smaa: true, gtao: false, bloom: true, anisotropy: 8, characterShadowDistance: 15 }),
+  low: Object.freeze({ fillLights: 12, fillToPeak: false, fillLightsMax: Infinity, shadowLights: 0, shadowAtlasTile: 0, cookieSpots: 0, shadowMapSize: 512, pixelRatioCap: 1, smaa: false, gtao: false, bloom: false, volumetricFog: 'off', anisotropy: 8, characterShadowDistance: 15 }),
+  medium: Object.freeze({ fillLights: 16, fillToPeak: false, fillLightsMax: Infinity, shadowLights: 2, shadowAtlasTile: 0, cookieSpots: 1, shadowMapSize: 1024, pixelRatioCap: 1.25, smaa: true, gtao: false, bloom: true, volumetricFog: 'medium', anisotropy: 8, characterShadowDistance: 15 }),
   // High: 2 native spots carry the light patterns at 2048; every other shadowed light goes to the atlas, uncapped.
-  high: Object.freeze({ fillLights: 32, fillToPeak: true, fillLightsMax: Infinity, shadowLights: 2, shadowAtlasTile: 1024, cookieSpots: 2, shadowMapSize: 2048, pixelRatioCap: Infinity, smaa: true, gtao: true, bloom: true, anisotropy: 'max', characterShadowDistance: 40 }),
+  high: Object.freeze({ fillLights: 32, fillToPeak: true, fillLightsMax: Infinity, shadowLights: 2, shadowAtlasTile: 1024, cookieSpots: 2, shadowMapSize: 2048, pixelRatioCap: Infinity, smaa: true, gtao: true, bloom: true, volumetricFog: 'high', anisotropy: 'max', characterShadowDistance: 40 }),
 });
 
 /** What the GPU allows, read once at startup. */

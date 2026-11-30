@@ -19,6 +19,7 @@ import { inFrame, panelWall, wallFrame } from './detail.ts';
 import { AoMergeBuilder } from './merge.ts';
 import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
+import { bloodTextureMaterial } from './transit.ts';
 import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, numParam, strParam, swingAngle, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams, type SoundLoopSlot } from './types.ts';
 
 /**
@@ -1674,7 +1675,7 @@ const GEN: Record<string, Gen> = {
 
   /** Industrial HDPE/stainless hydroponic nutrient mixing tank on steel skid with sight-glass gauge & piping. */
   fertigation_tank(p, _rng, m, pb) {
-    const labelText = strParam(p, 'label', 'TANK A · NITROGEN');
+    const labelText = strParam(p, 'label', 'TANK A Â· NITROGEN');
     const fluid = strParam(p, 'fluid', 'blue') === 'amber' ? MAT.tankAmber() : MAT.tankBlue();
     const ceil = numParam(p, 'ceiling', 3.2);
     const r = 0.62;
@@ -2135,7 +2136,7 @@ const GEN: Record<string, Gen> = {
         ctx.font = '800 64px "Arial Narrow", Arial, sans-serif';
         ctx.fillText('SERVICE TUNNEL 07', w * 0.05, h * 0.74);
         ctx.font = '700 40px "Arial Narrow", Arial, sans-serif';
-        ctx.fillText('SUMP  ·  DECK 0  ·  NO ENTRY WHEN FLOODED', w * 0.05, h * 0.9);
+        ctx.fillText('SUMP  Â·  DECK 0  Â·  NO ENTRY WHEN FLOODED', w * 0.05, h * 0.9);
         ctx.fillStyle = '#c9b56a';
         for (let i = 0; i < 6; i++) {
           ctx.save();
@@ -2540,7 +2541,7 @@ const GEN: Record<string, Gen> = {
     pb.solid(-len / 2 - 0.05, 0, -0.06, len / 2 + 0.05, h, 0.06, 'metal');
   },
 
-  /** A closed staff gate across local X (`width`, default 1.2 m). Decoration only: it never opens (design.md §4). */
+  /** A closed staff gate across local X (`width`, default 1.2 m). Decoration only: it never opens (design.md Â§4). */
   staff_gate(p, _rng, m, pb) {
     const w = numParam(p, 'width', 1.2);
     const h = 1.0;
@@ -3134,6 +3135,236 @@ const GEN: Record<string, Gen> = {
   },
 
   /**
+   * Under-shelf LED strip light (medbay-volumetric-fog D4): slim aluminium rail + glowing TAG-brand cyan diffuser bar
+   * mounted beneath an overhead shelf (`y` default 1.60 m). Optional `shelf: true` adds a matching steel wall shelf and
+   * brackets to extend `lab_bench`'s built-in overhead shelf line. Exposes one `pendant` light slot anchored just below
+   * the bar (zero colliders).
+   */
+  counter_strip(p, _rng, m, pb) {
+    const w = numParam(p, 'width', 1.2);
+    const y = numParam(p, 'y', 1.6);
+    const withShelf = boolParam(p, 'shelf', false);
+    const stripColor = strParam(p, 'color', '#4fd6d0');
+    const emissiveIntensity = numParam(p, 'emissive', 2.6);
+    const depth = 0.3;
+    if (withShelf) {
+      // Steel overhead shelf matching lab_bench's y = 1.60, depth = 0.30 shelf profile.
+      pb.add(slab(w, 0.03, depth), m.steelBrushed, at(0, y, 0.22));
+      for (const bx of [-w * 0.38, w * 0.38]) {
+        pb.add(slab(0.03, 0.14, 0.03), m.steel, at(bx, y - 0.085, 0.34));
+        pb.add(slab(0.03, 0.025, depth * 0.78), m.steel, at(bx, y - 0.028, 0.24));
+      }
+    }
+    // Slim extruded rail + glowing cyan diffuser tucked underneath the shelf front edge.
+    const barW = Math.max(0.3, w * 0.9);
+    pb.add(slab(barW + 0.03, 0.018, 0.036), m.steel, at(0, y - 0.024, 0.14));
+    pb.add(
+      slab(barW, 0.012, 0.022),
+      glow(`counter-strip-${stripColor}`, new THREE.Color(stripColor).getHex(), emissiveIntensity),
+      at(0, y - 0.035, 0.14),
+    );
+    const anchor = new THREE.Object3D();
+    anchor.position.set(0, y - 0.1, 0.04);
+    pb.dynamic(anchor);
+    pb.light([0, y - 0.1, 0.04], 'pendant', 0, undefined, { follow: anchor });
+  },
+
+  /**
+   * Breakaway ceiling fluorescent light bar/pole: starts mounted horizontally at `ceiling` m.
+   * On `lightFixture:break` `{ id, instant? }`, the +Z bracket snaps loose with a shower of sparks and an electrical snap,
+   * dropping the far end on its suspension cable and swinging back and forth while its shadow-casting light + emissive
+   * tube follow the swinging fixture live (zero colliders). Resets intact on `level:reset`.
+   * `hang` (m, default 0) hangs the fixture on two chains that far below the ceiling (a low exam light). With
+   * `bloodied: true` on the break, a blood mark shows on the housing where a head struck it (medbay-volumetric-fog D8);
+   * `blood` names its `assets/textures/blood/` texture.
+   */
+  breakaway_light(p, _rng, m, pb) {
+    const id = strParam(p, 'id', 'breakaway_light');
+    const ceiling = numParam(p, 'ceiling', 3.2);
+    const hang = Math.max(0, numParam(p, 'hang', 0));
+    const len = numParam(p, 'length', 1.35);
+    const amp = numParam(p, 'amp', 0.36);
+    const period = numParam(p, 'period', 2.4);
+    const tilt = numParam(p, 'tilt', 0.28); // lateral bias toward +X wall so beam rakes wall + floor
+    const bloodTex = strParam(p, 'blood', 'spatter_03');
+    const half = len * 0.5;
+    const mount = ceiling - hang; // the fixture's top; the chains (if any) run from the ceiling down to it
+    const pivotY = mount - 0.04;
+
+    // Anchor brackets at both ends (+ dark conduit junction box at the intact hinge end).
+    pb.add(rounded(0.18, 0.05, 0.16, 0.01), m.steel, at(0, mount - 0.025, -half));
+    pb.add(rounded(0.14, 0.04, 0.12, 0.008), m.steel, at(0, mount - 0.02, half));
+    pb.add(rounded(0.12, 0.06, 0.14, 0.01), m.paintDark, at(0, mount - 0.03, -half - 0.1));
+    if (hang > 0.05) {
+      // Short chains from ceiling plates down to the brackets. The +Z chain stays when the bar tears off its end.
+      for (const ez of [-half, half]) {
+        pb.add(new THREE.CylinderGeometry(0.05, 0.05, 0.015, 10), m.steel, at(0, ceiling - 0.0075, ez));
+        pb.add(new THREE.CylinderGeometry(0.008, 0.008, hang, 5), m.steel, at(0, ceiling - hang / 2, ez));
+      }
+    }
+
+    // Pivoting assembly hanging from the -Z ceiling bracket.
+    const pivot = new THREE.Group();
+    pivot.position.set(0, pivotY, -half);
+    pivot.rotation.order = 'ZXY';
+
+    // Short hanger cable / steel link at the pivot so the bar visibly hangs from the ceiling bracket.
+    const tether = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.24, 6), m.cable);
+    tether.position.set(0, -0.12, 0);
+    tether.visible = false;
+    pivot.add(tether);
+
+    // The industrial light pole/bar itself (offset from the pivot along +Z).
+    const bar = new THREE.Group();
+    bar.position.set(0, -0.04, 0);
+    const housing = new THREE.Mesh(rounded(0.11, 0.055, len, 0.012), m.paintDark);
+    housing.position.set(0, 0, half);
+    bar.add(housing);
+    for (const ez of [0.02, len - 0.02]) {
+      const cap = new THREE.Mesh(rounded(0.12, 0.065, 0.045, 0.008), m.steel);
+      cap.position.set(0, 0, ez);
+      bar.add(cap);
+    }
+    const tubeMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xeef8ff,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+      metalness: 0.05,
+    });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, len - 0.08, 10), tubeMat);
+    tube.rotation.x = PI / 2;
+    tube.position.set(0, -0.036, half);
+    bar.add(tube);
+
+    // Dangling broken power wire whipping off the snapped +Z end once broken.
+    const looseWire = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.42, 5), m.cable);
+    looseWire.position.set(0.02, -0.21, len - 0.02);
+    looseWire.rotation.z = 0.2;
+    looseWire.visible = false;
+    bar.add(looseWire);
+
+    // Blood where a head struck the housing: on its underside beside the tube and up its side, hidden until a bloodied
+    // break. Parented to the bar so it swings with it; no colliders.
+    const bloodMat = bloodTextureMaterial('spatter', `${id}-blood`, bloodTex);
+    const bloodMark = new THREE.Group();
+    bloodMark.visible = false;
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.26), bloodMat);
+    under.rotation.x = PI / 2; // facing down
+    under.position.set(0, -0.0285, half * 1.05);
+    bloodMark.add(under);
+    for (const side of [-1, 1]) {
+      const flank = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.05), bloodMat);
+      flank.rotation.y = (side * PI) / 2;
+      flank.position.set(side * 0.0565, -0.006, half * (side > 0 ? 1.12 : 0.98));
+      bloodMark.add(flank);
+    }
+    bar.add(bloodMark);
+
+    // Followed light position, just beneath the tube centre: the light rides with the bar.
+    const lightTarget = new THREE.Object3D();
+    lightTarget.position.set(0, -0.09, half);
+    bar.add(lightTarget);
+
+    pivot.add(bar);
+    pb.dynamic(pivot);
+
+    // The beam's aim lives on the piece, not the bar (medbay-volumetric-fog D7): world-down, leaned toward +X by `tilt`
+    // and by part of the lateral swing, but never by the drop pitch, which would tip it back through the glass.
+    const aimNode = new THREE.Object3D();
+    aimNode.rotation.z = tilt;
+    pb.dynamic(aimNode);
+
+    // Register a `'wall'` slot whose position and emissive tube follow the bar live, aimed by `aimNode`.
+    pb.light([0, mount - 0.14, 0], 'wall', 0, undefined, { follow: lightTarget, aimFrom: aimNode, emissive: tubeMat });
+
+    const REST_PITCH = 0.62; // ~35 deg drop on the free (+Z) end when hanging loose
+    const SWING_AIM = 0.6; // share of the bar's lateral swing that sways the beam
+    let broken = false;
+    let sinceBreak = 0;
+    let sparkStage = 0;
+
+    const applyPose = (): void => {
+      if (!broken) {
+        tether.visible = false;
+        looseWire.visible = false;
+        bar.position.set(0, -0.04, 0);
+        pivot.rotation.set(0, 0, 0);
+        aimNode.rotation.set(0, 0, tilt);
+        return;
+      }
+      tether.visible = true;
+      looseWire.visible = true;
+      // Fast gravity drop over 0.42 s with a sharp arrest bounce on the cable.
+      const dropT = Math.min(1, sinceBreak / 0.42);
+      const dropEase = dropT < 1 ? dropT * dropT : 1;
+      const arrestBounce = sinceBreak >= 0.42 ? Math.sin((sinceBreak - 0.42) * 9.5) * Math.exp(-(sinceBreak - 0.42) * 2.4) * 0.16 : 0;
+      const pitch = REST_PITCH * dropEase + arrestBounce;
+      bar.position.set(0, -0.04 - 0.2 * dropEase, 0);
+
+      // Energetic damped lateral swing kicking off on break, settling into an ongoing eerie pendulum sway.
+      const omega = (2 * PI) / period;
+      const burst = Math.exp(-sinceBreak * 0.34) * 0.52 * Math.sin(sinceBreak * omega * 1.18 + 0.35);
+      const steady = amp * Math.sin(sinceBreak * omega) + amp * 0.16 * Math.sin(sinceBreak * omega * 0.43 + 1.2);
+      const pitchBob = 0.08 * Math.sin(sinceBreak * omega * 0.85 + 0.6);
+      const roll = (burst + steady) * dropEase;
+      pivot.rotation.set(pitch + pitchBob * dropEase, 0, roll);
+      aimNode.rotation.set(0, 0, tilt + roll * SWING_AIM);
+    };
+
+    const setBroken = (next: boolean, instant: boolean, bloodied = false): void => {
+      broken = next;
+      if (!broken) {
+        sinceBreak = 0;
+        sparkStage = 0;
+        bloodMark.visible = false;
+        applyPose();
+        return;
+      }
+      if (bloodied) bloodMark.visible = true;
+      if (instant) {
+        sinceBreak = 8.0; // already settled into ongoing sway
+        sparkStage = 4;
+        applyPose();
+        return;
+      }
+      sinceBreak = 0;
+      sparkStage = 1;
+      applyPose();
+      // Immediate snap + shower of sparks at the ripped ceiling bracket.
+      pb.sparkAt([0, mount - 0.08, half], true);
+      pb.sparkAt([0, mount - 0.12, half * 0.7], true);
+      pb.soundAt('tubeStrike', [0, mount - 0.1, half], { gain: 0.9 });
+      pb.soundAt('grateClatter', [0, mount - 0.1, half], { gain: 0.42, rate: 1.45 });
+    };
+
+    pb.on('lightFixture:break', (e) => {
+      const ev = e as { id?: string; instant?: boolean; bloodied?: boolean } | undefined;
+      if (ev?.id === id) setBroken(true, ev.instant === true, ev.bloodied === true);
+    });
+    pb.on('level:reset', () => setBroken(false, true));
+
+    pb.tick((_time, dt) => {
+      if (!broken) return;
+      sinceBreak += dt;
+      applyPose();
+      // Secondary sparks when the cable catches the drop and on two early peak swings.
+      if (sparkStage === 1 && sinceBreak >= 0.42) {
+        sparkStage = 2;
+        pb.sparkAt([0, mount - 0.08, half], true);
+        pb.sparkAt([0.05, mount - 0.88, half * 0.75], true);
+        pb.soundAt('sparkHiss', [0, mount - 0.5, half * 0.8], { gain: 0.75, rate: 1.1 });
+      } else if (sparkStage === 2 && sinceBreak >= 1.55) {
+        sparkStage = 3;
+        pb.sparkAt([0, mount - 0.08, half], false);
+      } else if (sparkStage === 3 && sinceBreak >= 2.95) {
+        sparkStage = 4;
+        pb.sparkAt([0, mount - 0.08, half], false);
+      }
+    });
+  },
+
+  /**
    * Pendant lamps on cables: cone shades with a warm bulb. `count` along X. By default the bulbs are a static
    * glow (emissive only, no light). `slots: true` instead offers one `pendant` light slot per bulb, so the room's
    * `lights` can claim them as real lights that follow patterns and tints (render-lighting spec).
@@ -3302,7 +3533,7 @@ function bioSignMat(): THREE.MeshStandardMaterial {
         ctx.fillText('2. WASH HANDS BEFORE ENTRY', w / 2, h * 0.66);
         ctx.fillStyle = '#3a6b5c';
         ctx.font = `${Math.round(h * 0.085)}px Arial, sans-serif`;
-        ctx.fillText('TAG AGRICULTURAL BAY  ·  DECK 1', w / 2, h * 0.87);
+        ctx.fillText('TAG AGRICULTURAL BAY  Â·  DECK 1', w / 2, h * 0.87);
       },
       512,
       300,
@@ -3390,9 +3621,9 @@ function drawHydroLog(ctx: CanvasRenderingContext2D, t: number, w: number, h: nu
   ctx.fillStyle = '#eef8f4';
   ctx.fillText('IRRIGATION LOG  //  GROW HALL 12B', w * 0.13, h * 0.13);
   const rows: Array<[string, string, string]> = [
-    ['BAY A · TOMATOES', 'EC 2.1  ·  DRIP NOMINAL', '#7fe3a8'],
-    ['BAY B · HYDRO GREENS', 'EC 1.6  ·  NFT FLOW OK', '#7fe3a8'],
-    ['BAY C · HERBS / BASIL', 'EC 1.5  ·  LIGHT 16h', '#7fe3a8'],
+    ['BAY A Â· TOMATOES', 'EC 2.1  Â·  DRIP NOMINAL', '#7fe3a8'],
+    ['BAY B Â· HYDRO GREENS', 'EC 1.6  Â·  NFT FLOW OK', '#7fe3a8'],
+    ['BAY C Â· HERBS / BASIL', 'EC 1.5  Â·  LIGHT 16h', '#7fe3a8'],
     ['MISTING & HUMIDITY', `${(85.8 + Math.sin(t * 0.8) * 0.5).toFixed(1)} % RH  (CHECK 12D)`, '#ffb020'],
   ];
   ctx.font = `${Math.round(h * 0.058)}px ${SCREEN_FONT}`;
@@ -3408,7 +3639,7 @@ function drawHydroLog(ctx: CanvasRenderingContext2D, t: number, w: number, h: nu
   ctx.textAlign = 'left';
   ctx.fillStyle = Math.floor(t * 1.8) % 2 === 0 ? '#f2c14e' : '#7a6328';
   ctx.font = `700 ${Math.round(h * 0.06)}px ${SCREEN_FONT}`;
-  ctx.fillText('[E] SIGN DAILY IRRIGATION LOG  ·  WEN', w * 0.05, h * 0.92);
+  ctx.fillText('[E] SIGN DAILY IRRIGATION LOG  Â·  WEN', w * 0.05, h * 0.92);
 }
 
 const menuCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -3650,10 +3881,10 @@ function drawBoardroomDeck(ctx: CanvasRenderingContext2D, t: number, w: number, 
     ctx.font = `700 ${Math.round(h * 0.055)}px ${SCREEN_FONT}`;
     ctx.fillText('ADVISORY: LAB B SAMPLE ISOLATION (ROUTINE)', w * 0.11, h * 0.35);
     const bullets = [
-      '•  Specimen 04-C remains sealed under Level-2 containment.',
-      '•  Security rounds scheduled for 07:00 across Admin, Hydro & Dive Bay.',
-      '•  Topside corporate uplink deferred until next buoy window.',
-      '•  All personnel reminded: direct inquiries to Director Hale.',
+      'â€¢  Specimen 04-C remains sealed under Level-2 containment.',
+      'â€¢  Security rounds scheduled for 07:00 across Admin, Hydro & Dive Bay.',
+      'â€¢  Topside corporate uplink deferred until next buoy window.',
+      'â€¢  All personnel reminded: direct inquiries to Director Hale.',
     ];
     ctx.fillStyle = '#d8ecea';
     ctx.font = `${Math.round(h * 0.044)}px ${SCREEN_FONT}`;
@@ -3683,7 +3914,7 @@ function drawCommonsBoard(ctx: CanvasRenderingContext2D, t: number, w: number, h
 
   ctx.textAlign = 'left';
   const cards: Array<[string, string, string]> = [
-    ['SEAFLOOR CONDITIONS', '2.1 °C  ·  CURRENT 0.4 KT', '#4fd6d0'],
+    ['SEAFLOOR CONDITIONS', '2.1 Â°C  Â·  CURRENT 0.4 KT', '#4fd6d0'],
     ['SUPPLY SUB BERTH 01', 'CARGO UNLOAD IN PROGRESS', '#f2c14e'],
     ['GALLEY SPECIAL', 'KELP SCRAMBLE & HOT COFFEE', '#d9f0d0'],
   ];
@@ -3704,7 +3935,7 @@ function drawCommonsBoard(ctx: CanvasRenderingContext2D, t: number, w: number, h
   ctx.fillRect(0, h * 0.87, w, h * 0.13);
   ctx.fillStyle = '#8cc4be';
   ctx.font = `${Math.round(h * 0.044)}px ${SCREEN_FONT}`;
-  const ticker = 'SHIFT CHANGEOVER 06:40  ·  HYDRO FRESH GREENS DELIVERED TO GALLEY  ·  ROTATION SHUTTLE IN 42 DAYS  ·  ';
+  const ticker = 'SHIFT CHANGEOVER 06:40  Â·  HYDRO FRESH GREENS DELIVERED TO GALLEY  Â·  ROTATION SHUTTLE IN 42 DAYS  Â·  ';
   const off = (t * 48) % (ticker.length * h * 0.025);
   ctx.fillText(ticker + ticker, w * 0.04 - off, h * 0.95);
 }

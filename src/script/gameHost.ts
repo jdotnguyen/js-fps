@@ -237,6 +237,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
       d.game.flags[WATER_FLAG + room] = level;
       return true;
     },
+    fogVolume: (room, density, seconds) => d.level?.setFogVolume(room, density, seconds) ?? false,
     // Glass partitions (`glass_cracks` props listen), ADR-0014 beat 2.
     glass: (id, state) => d.events.emit('glass:set' as EventName, { id, state } as never),
     // Ceiling vent grates (`ceiling_vent` props listen), trim-lab-wing-encounters.

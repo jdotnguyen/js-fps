@@ -1175,7 +1175,7 @@ const LEVEL_ANCHORS: Record<string, Spot> = Object.fromEntries(
 const R08_MARKS = {
   along: 'r08_along', lane: 'r08_lane', lane2: 'r08_lane2', back: 'r08_back', cower: 'priya_cower', impale: 'r08_impale', around: 'r08_around', slamSpot: 'r08_slam_spot', slamFace: 'r08_slam_face',
   cart: 'r08_cart_top', throwAt: 'r08_throw_point', rest: 'priya_rest', exit: 'r08_along', surgery: 'r08_lurk',
-  surgeryIn: 'r08_surgery_in', surgeryOut: 'r08_surgery_out', glassLook: 'medbay_c_glass', recoil: 'priya_recoil', pound: 'priya_pound', behind: 'r08_behind', cartEdge: 'cartEdge', cartHandL: 'r08_cart_hand_l', cartHandR: 'r08_cart_hand_r',
+  surgeryIn: 'r08_surgery_in', surgeryOut: 'r08_surgery_out', glassLook: 'medbay_c_glass', recoil: 'priya_recoil', pound: 'priya_pound', behind: 'r08_behind', lane3: 'r08_lane3', behindIn: 'r08_behind_in', cartEdge: 'cartEdge', cartHandL: 'r08_cart_hand_l', cartHandR: 'r08_cart_hand_r',
 };
 export const R08_KILL = {
   npc: 'priya',
@@ -2437,4 +2437,66 @@ test('adaptive-music "On the stab" / "Skipped scene": the played stab asks the s
   assert.equal(skipped.emitted.filter((e) => e.name === 'score:stinger').length, 0);
 });
 
+// medbay-volumetric-fog D8 (measured 2026-11-30): early in the carry the creature raises its blade (maul_lift) and her
+// head rises into the exam light over the beds (r08_bed_bar, tube at about 2.16 m, centred at (-4.22, 46.55)), then it
+// lowers her for the walk. Its own head stays under the light.
+test('medbay-attack "Her head breaks the exam light": lifted on the blade, her head reaches the light early in the carry, then comes down', async () => {
+  const a = LEVEL_ANCHORS;
+  const g = mauledSetup({}, { marks: a, priya: a['priya_sit']!, thing: a['r08_lurk']!, jay: a['r07_glass_jay']!, bodyModels: creatureLib(await necromorphModel()) });
+  void g.npcs.command('kill', R08_KILL);
+  const priya = g.npcs.actor('priya')!;
+  const thing = g.npcs.actor('r08_thing')!;
+  const LIGHT = { x: -4.22, z: 46.55 };
+  let carryAt = -1;
+  let peak = { y: 0, t: 0, x: 0, z: 0 };
+  let itTop = 0;
+  let lateHead = 0;
+  const h = new THREE.Vector3();
+  g.step(30, () => {
+    if (g.beat() !== 'carry') return;
+    if (carryAt < 0) carryAt = g.time();
+    const t = g.time() - carryAt;
+    priya.body.jointWorld('head', h);
+    if (h.y > peak.y) peak = { y: h.y, t, x: h.x, z: h.z };
+    if (t > 1.8) lateHead = Math.max(lateHead, h.y);
+    itTop = Math.max(itTop, thing.body.jointWorld('head', h).y);
+  });
+  assert.ok(carryAt >= 0, 'the carry plays');
+  console.log(`[r08 lift] head peak ${peak.y.toFixed(2)} m at (${peak.x.toFixed(2)}, ${peak.z.toFixed(2)}), ${peak.t.toFixed(2)} s into the carry; creature head max ${itTop.toFixed(2)} m`);
+  assert.ok(peak.y >= 2.0, `her head is lifted to the light (${peak.y.toFixed(2)} m; 1.58 before the lift)`);
+  assert.ok(peak.t <= 0.6, `early in the carry (${peak.t.toFixed(2)} s in)`);
+  const off = Math.hypot(peak.x - LIGHT.x, peak.z - LIGHT.z);
+  assert.ok(off < 0.45, `under the light (${off.toFixed(2)} m off its centre)`);
+  assert.ok(itTop < 1.8, `the creature's head stays under the light (${itTop.toFixed(2)} m)`);
+  assert.ok(lateHead < 1.85, `lowered again for the walk, held on the blade (${lateHead.toFixed(2)} m)`);
+});
 
+// Playtest 2026-11-30: thrown into the pane she slumps straight to the floor, with no twitching on the way and none once
+// she lies there (the throw beat used to convulse her in the slide pose for 0.75 s before she dropped).
+test('medbay-attack: thrown into the glass she drops flat in one motion and then lies still', async () => {
+  const a = LEVEL_ANCHORS;
+  const g = mauledSetup({}, { marks: a, priya: a['priya_sit']!, thing: a['r08_lurk']!, jay: a['r07_glass_jay']!, bodyModels: creatureLib(await necromorphModel()) });
+  void g.npcs.command('kill', R08_KILL);
+  const v = g.npcs.actor('priya')!;
+  let t0 = -1;
+  const heads: Array<{ t: number; y: number; p: THREE.Vector3 }> = [];
+  g.step(36, () => {
+    if (g.beat() === 'throw' && t0 < 0) t0 = g.time();
+    if (t0 < 0 || g.time() - t0 > 3) return;
+    const p = v.body.jointWorld('head', new THREE.Vector3());
+    heads.push({ t: g.time() - t0, y: p.y, p });
+  });
+  assert.ok(heads.length > 0, 'the throw plays');
+  // From the hit at the pane down to the floor her head only goes down (a little give allowed).
+  const fall = heads.filter((h) => h.t >= 0.6 && h.t <= 1.1);
+  let rise = 0;
+  for (let i = 1; i < fall.length; i++) rise = Math.max(rise, fall[i]!.y - fall[i - 1]!.y);
+  assert.ok(rise < 0.01, `no bob on the way down (worst rise ${rise.toFixed(3)} m)`);
+  const flat = heads.find((h) => h.t >= 1.2)!;
+  assert.ok(flat.y < 0.8, `flat on the floor by 1.2 s (head at ${flat.y.toFixed(2)} m)`);
+  // Lying there: no joint jitter.
+  const lying = heads.filter((h) => h.t >= 1.3);
+  let jitter = 0;
+  for (let i = 1; i < lying.length; i++) jitter = Math.max(jitter, lying[i]!.p.distanceTo(lying[i - 1]!.p));
+  assert.ok(jitter < 0.004, `still once down (worst ${jitter.toFixed(4)} m a frame)`);
+});

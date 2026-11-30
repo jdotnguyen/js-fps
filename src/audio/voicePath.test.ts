@@ -99,3 +99,17 @@ test('an open way round is preferred over sealed glass', () => {
   const p = station({ bc: 'sealed' }).path(at(9), 'A', at(21), 'C')!;
   assert.equal(p.closedDoors, 0, 'goes A -> E -> C through open doors');
 });
+
+test('same-room proximity stays full up to 4 m and clear at 6-7 m (voice-playback: Local channel)', () => {
+  const behind1m = voiceAudibility(station().path(at(5), 'A', at(4), 'A'));
+  assert.equal(behind1m.gain, 1);
+  assert.equal(behind1m.level, 1, '1 m behind stays at full conversational level');
+  assert.equal(behind1m.cutoffHz, Infinity);
+
+  const console6m = voiceAudibility(station().path(at(1), 'A', at(7), 'A'));
+  assert.equal(console6m.gain, 1);
+  assert.ok(console6m.level >= 0.75, `6 m console stays clear (got ${console6m.level})`);
+
+  const armory7m = voiceAudibility(station().path(at(1), 'A', at(8), 'A'));
+  assert.ok(armory7m.level >= 0.65, `7 m armory panel stays clear (got ${armory7m.level})`);
+});

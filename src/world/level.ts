@@ -33,6 +33,7 @@ import { snapModelToSocket, type SnapOptions } from './kit/modelSnap.ts';
 import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type SwingJolt, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
 import { LightPool, type PooledSlot } from './lightPool.ts';
 import { ShadowPool, type ShadowAtlasBudget } from './shadowPool.ts';
+import { FogVolumeState, type FogLightInput } from '../render/volumetricFog.ts';
 import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import type { LightBudget } from './world.ts';
 import { flashingState } from '../render/flashing.ts';
@@ -338,6 +339,12 @@ interface RawSlot {
   aim?: THREE.Vector3;
   /** Optional live Object3D whose world position this slot follows each frame (e.g. scrolling tunnel rib lights). */
   follow?: THREE.Object3D;
+  /** When true with `follow`, a shadow spot's aim also tracks the followed object's world -Y axis each frame. */
+  followAim?: boolean;
+  /** With `follow`, the aim tracks this object's world -Y instead of the followed object's (medbay-volumetric-fog D7). */
+  aimFrom?: THREE.Object3D;
+  /** Optional custom emissive material on the piece itself driven alongside the slot's diffuser. */
+  emissive?: THREE.MeshStandardMaterial;
 }
 
 /** Placement matrix for a grid cell and a rotation in degrees. */
@@ -490,6 +497,11 @@ export class Level implements World, CaptureHost {
   private readonly viewProj = new THREE.Matrix4();
   /** Swinging fixtures that knocks can set swinging harder (shadow-rich-rooms D6). */
   private readonly swingers: Array<{ room: string; swing: { amp: number; period: number; jolt?: SwingJolt }; rest: THREE.Vector3; along: THREE.Vector3 }> = [];
+  /** Room-bounded volumetric floor mist volumes (volumetric-fog spec), keyed by room id. */
+  private readonly fogVolumeByRoom = new Map<string, FogVolumeState>();
+  private readonly fogVolumeList: FogVolumeState[] = [];
+  private readonly fogLightsScratch: FogLightInput[] = [];
+  private readonly fogFlashDir = new THREE.Vector3();
 
   /** Moving shadow casters the shadow pool watches. */
   get casters(): ShadowCasterSet {
@@ -982,6 +994,19 @@ export class Level implements World, CaptureHost {
     this.group.add(room.group);
     this.rooms.push(room);
     this.roomById.set(r.id, room);
+    if (r.fogVolume) {
+      const fv = new FogVolumeState({
+        room: r.id,
+        min: r.fogVolume.min,
+        max: r.fogVolume.max,
+        density: r.fogVolume.density ?? 0.42,
+        heightFalloff: r.fogVolume.heightFalloff ?? 2.4,
+        ambient: r.fogVolume.ambient ?? 0.012,
+        ...(r.fogVolume.color !== undefined ? { color: r.fogVolume.color } : {}),
+      });
+      this.fogVolumeByRoom.set(r.id, fv);
+      this.fogVolumeList.push(fv);
+    }
 
     const cellKeys = new Set<string>();
     const rawSlots: RawSlot[] = [];
@@ -1157,17 +1182,19 @@ export class Level implements World, CaptureHost {
         });
         shafts.push(shaft.uniforms);
       }
+      const emissives = slot.emissive ? [glow, slot.emissive] : [glow];
       const item = this.lights.add({
         name: `${r.id} #${idx} ${slot.kind}`,
         light: null,
         base: light.intensity ?? def.intensity,
         pattern: light.pattern,
         seed: 17 + index * 101 + idx * 31,
-        emissives: [glow],
+        emissives,
         emissiveBase,
         shafts,
         shaftBase,
       });
+      const initialAim = slot.aim ?? (slot.follow && (slot.followAim || slot.aimFrom) ? new THREE.Vector3(0, -1, 0) : undefined);
       room.slots.push({
         item,
         position: slot.pos.clone().setY(slot.pos.y - drop),
@@ -1181,18 +1208,26 @@ export class Level implements World, CaptureHost {
         ...(light.backup === true ? { backup: true } : {}),
         ...(light.ownColor === true ? { ownColor: true } : {}),
         ...(light.backupScale !== undefined ? { backupScale: light.backupScale, backup: true } : {}),
-        ...(slot.aim ? { aim: slot.aim } : {}),
+        ...(initialAim ? { aim: initialAim } : {}),
         score: 0,
       });
       if (slot.swing) swingRefs.at(-1)!.ref = room.slots[room.slots.length - 1]!;
       if (slot.follow) {
         const pooled = room.slots[room.slots.length - 1]!;
         const target = slot.follow;
-        room.ticks.push(() => {
+        const aimNode = slot.aimFrom ?? target;
+        const trackAim = slot.followAim === true || slot.aimFrom !== undefined;
+        const syncFollow = (): void => {
           target.updateWorldMatrix(true, false);
           target.getWorldPosition(pooled.position);
           if (drop !== 0) pooled.position.y -= drop;
-        });
+          if (trackAim && pooled.aim) {
+            if (aimNode !== target) aimNode.updateWorldMatrix(true, false);
+            pooled.aim.set(0, -1, 0).transformDirection(aimNode.matrixWorld).normalize();
+          }
+        };
+        syncFollow();
+        room.ticks.push(syncFollow);
       }
       if (slot.owner) {
         // A cabin light rides with its prop: setPropTransform shifts the glow, the shaft and the pooled light together.
@@ -1476,10 +1511,13 @@ export class Level implements World, CaptureHost {
       const owner = movableObj ? { owner: movableObj.id } : {};
       const aim = s.aim ? { aim: new THREE.Vector3(...s.aim).transformDirection(matrix).normalize() } : {};
       const follow = s.follow ? { follow: s.follow } : {};
+      const followAim = s.followAim ? { followAim: true } : {};
+      const aimFrom = s.aimFrom ? { aimFrom: s.aimFrom } : {};
+      const emissive = s.emissive ? { emissive: s.emissive } : {};
       slots.push(
         s.swing
-          ? { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, swing: { ...s.swing, pivot: new THREE.Vector3(...s.swing.pivot).applyMatrix4(matrix) } }
-          : { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow },
+          ? { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive, swing: { ...s.swing, pivot: new THREE.Vector3(...s.swing.pivot).applyMatrix4(matrix) } }
+          : { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive },
       );
     }
     for (const s of out.sockets) {
@@ -1529,6 +1567,10 @@ export class Level implements World, CaptureHost {
         ...(ev.bus !== undefined ? { bus: ev.bus } : {}),
         ...(ev.maxDist !== undefined ? { maxDist: ev.maxDist } : {}),
       });
+    });
+    out.onSpark?.((ev) => {
+      const p = new THREE.Vector3(...ev.pos).applyMatrix4(matrix);
+      this.deps.events.emit('light:sparks', { x: p.x, y: p.y, z: p.z, strong: ev.strong === true });
     });
   }
 
@@ -2808,6 +2850,83 @@ export class Level implements World, CaptureHost {
     }
   }
 
+  /** All volumetric floor-mist volumes authored in this level (volumetric-fog spec). */
+  fogVolumes(): FogVolumeState[] {
+    return this.fogVolumeList;
+  }
+
+  /** Fade (or snap when `seconds <= 0`) a room's volumetric floor-mist density scale. */
+  setFogVolume(roomId: string, scale: number, seconds = 0): boolean {
+    const vol = this.fogVolumeByRoom.get(roomId);
+    if (!vol) return false;
+    vol.setDensity(scale, seconds);
+    return true;
+  }
+
+  /** Forward a moving actor's feet position into any matching volumetric floor-mist volume. */
+  trackFogActor(id: string, x: number, y: number, z: number, dt: number, radius = 0.55, weight = 1): void {
+    for (const v of this.fogVolumeList) if (v.visible) v.trackActor(id, x, y, z, dt, radius, weight);
+  }
+
+  /** Emit a radial wake puff into any volumetric floor-mist volume covering `(x, z)`. */
+  fogImpulse(x: number, z: number, radius = 1.0, strength = 1.0): void {
+    for (const v of this.fogVolumeList) v.impulse(x, z, radius, strength);
+  }
+
+  /** Reset all volumetric floor-mist fades and wakes (restart / restore). */
+  resetFogVolumes(): void {
+    for (const v of this.fogVolumeList) v.reset();
+  }
+
+  /**
+   * Collect live dynamic lights in visible rooms (pooled + shadow lights) plus the player's flashlight
+   * for the volumetric floor-mist pass (volumetric-fog spec: Live room lights and flashlight illuminate the mist).
+   */
+  collectFogLights(flashlight?: THREE.SpotLight | null): readonly FogLightInput[] {
+    const out = this.fogLightsScratch;
+    out.length = 0;
+    if (this.fogVolumeList.length === 0) return out;
+    if (flashlight && flashlight.intensity > 0.01) {
+      this.fogFlashDir.subVectors(flashlight.target.position, flashlight.position).normalize();
+      out.push({
+        position: flashlight.position,
+        color: flashlight.color.clone().multiplyScalar(flashlight.intensity),
+        range: flashlight.distance,
+        spotDir: this.fogFlashDir,
+        cosOuter: Math.cos(flashlight.angle),
+        cosInner: Math.cos(flashlight.angle * (1 - flashlight.penumbra)),
+        isFlashlight: true,
+      });
+    }
+    for (const r of this.rooms) {
+      if (!r.visible) continue;
+      for (const s of r.slots) {
+        if (s.pooled === false) continue;
+        const intensity = s.item.base * s.item.level;
+        if (intensity <= 0.005) continue;
+        const light = s.item.light;
+        if (light instanceof THREE.SpotLight) {
+          const dir = new THREE.Vector3().subVectors(light.target.position, light.position).normalize();
+          out.push({
+            position: light.position,
+            color: light.color.clone().multiplyScalar(intensity),
+            range: light.distance,
+            spotDir: dir,
+            cosOuter: Math.cos(light.angle),
+            cosInner: Math.cos(light.angle * (1 - light.penumbra)),
+          });
+        } else {
+          out.push({
+            position: s.position,
+            color: s.color.clone().multiplyScalar(intensity),
+            range: s.range,
+          });
+        }
+      }
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------- per frame
 
   update(t: number, dt: number, eye: THREE.Vector3, reducedFlashing: boolean, camera?: THREE.Camera): void {
@@ -2873,6 +2992,10 @@ export class Level implements World, CaptureHost {
     this.shadowPool.finish();
 
     for (const r of this.rooms) if (r.visible) for (const tick of r.ticks) tick(t, dt);
+    for (const vol of this.fogVolumeList) {
+      vol.visible = this.roomById.get(vol.room)?.visible ?? false;
+      vol.advance(dt);
+    }
     const outside = this.rooms.some((r) => r.visible && this.exteriorRooms.has(r.data.id));
     this.exterior.update(t, eye, outside, reducedFlashing, outside ? this.pieceLamps() : undefined);
     for (const d of this.doors) if (d.group.visible) d.visual.tick(t);

@@ -6,7 +6,7 @@ import { AudioEngine } from '../audio/engine.ts';
 import { installFakeWebAudio, pathGain, reaches, type FakeAudioContext, type FakeNode } from '../audio/testing/fakeWebAudio.ts';
 import { EventBus } from '../core/events.ts';
 import { DialogueLibrary } from './library.ts';
-import { LOCAL_VOICE_REF_M, MAX_PROJECTION_GAIN, projectionGain } from './projection.ts';
+import { localVoiceFalloff, MAX_PROJECTION_GAIN, projectionGain } from './projection.ts';
 import { SpeechManager, SUBTITLE_RANGE_M, type Hearing } from './speech.ts';
 import { WebAudioVoicePlayer } from './voicePlayer.ts';
 
@@ -15,8 +15,8 @@ import { WebAudioVoicePlayer } from './voicePlayer.ts';
 const speakers = JSON.parse(readFileSync(new URL('../data/dialogue/speakers.json', import.meta.url), 'utf8'));
 const line = (id: string, speaker: string) => ({ id, channel: 'local', speaker, priority: 'story', emote: 'neutral', audio: null, choices: [], minDuration: 0, text: 'Testing.' });
 
-/** The level a local voice reaches the player at `d` m with nothing in the way (inverse model, ref 1.5 m, rolloff 1). */
-const fall = (d: number): number => (d <= LOCAL_VOICE_REF_M ? 1 : LOCAL_VOICE_REF_M / d);
+/** The level a local voice reaches the player at `d` m with nothing in the way (inverse model, ref 4 m, rolloff 0.6). */
+const fall = localVoiceFalloff;
 
 test('Across the room: a voice projected at 3.5 m is as loud 7 m away as an ordinary voice at 3.5 m', () => {
   assert.ok(Math.abs(fall(7) * projectionGain(7, 3.5) - fall(3.5)) < 1e-9);
@@ -39,8 +39,10 @@ test('a projected voice above unity reaches the voice bus at that gain (the play
   const before = ctx.nodes.length;
   const pb = player.play({ line: library.line('ok'), profile: library.speaker('medic'), at: () => ({ x: 7, y: 1.7, z: 0 }), rasp: null, babble: false });
   const src = ctx.nodes.slice(before).find((n) => n.kind === 'source')!;
-  pb.setAudibility!(projectionGain(7, 3.5), 20000);
-  assert.ok(Math.abs(pathGain(src, audio.buses.voice as unknown as FakeNode) - 2) < 1e-9);
+  const want = projectionGain(7, 3.5);
+  assert.ok(want > 1.4, `expected projection boost at 7 m (got ${want})`);
+  pb.setAudibility!(want, 20000);
+  assert.ok(Math.abs(pathGain(src, audio.buses.voice as unknown as FakeNode) - want) < 1e-9);
 });
 
 test('Priya over the intercom: a local voice in a live intercom room is also played into the intercom', (t) => {

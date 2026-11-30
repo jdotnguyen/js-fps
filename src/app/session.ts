@@ -905,6 +905,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       pistol: weaponModels.pistol.model,
       shotgun: weaponModels.shotgun.model,
     });
+    if (level) post.volumetricFog.setVolumes(level.fogVolumes());
     if (launch.debug.enabled) (globalThis as { __post?: unknown }).__post = post;
     // The claw marks a hit leaves on the view (player-hit-feedback); until the atlas is in, a hit leaves none.
     const hitMarks = new HitMarks();
@@ -1231,6 +1232,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // The R08 slam (livelier-cart-slam): what it throws, the cart it rocks, and the aftermath a skip lays out. The Lab B
       // sweep and cart (voss-death-scene D8-D10) throw the same way; what they throw is heard quieter under their crash.
       burst: (at, reach, strength, opts) => {
+        level?.fogImpulse(at.x, at.z, Math.max(0.8, reach * 0.65), Math.min(1.5, 0.7 + strength * 0.2));
         if (!physicsProps) return false;
         const { duck, ...rest } = opts;
         const out: string[] = [];
@@ -1961,6 +1963,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // A slam lands (livelier-cart-slam D8): the view dips a little for anyone in that room or one beside it.
     events.on('kill:impact', (e) => {
       if (!level || !e.at) return;
+      level.fogImpulse(e.at.x, e.at.z, 1.15, 1.1);
       const there = level.roomAt(new THREE.Vector3(e.at.x, e.at.y, e.at.z))?.data.id;
       const kick = slamKick(e, level.roomAt(camera.position)?.data.id, there, (r) => level!.neighbours(r));
       if (kick !== 0) player.addKick(kick);
@@ -1982,7 +1985,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (ambienceRoom) ambience?.rebindLights(level?.roomLights(ambienceRoom) ?? []);
     });
     events.on('level:reset', () => syncAmbiencePhase(0));
-    events.on('game:restarted', () => syncAmbiencePhase(0));
+    events.on('game:restarted', () => {
+      syncAmbiencePhase(0);
+      level?.resetFogVolumes();
+    });
 
     if (waterFx) {
       events.on('camera:shake', ({ amount }) => waterFx.shake(amount));
@@ -2526,6 +2532,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
         splashes?.update(sceneDt, renderer!.getDrawingBufferSize(splashSize).y, camera.fov);
         sparks?.update(sceneDt, splashSize.y, camera.fov);
+        if (level && level.fogVolumes().length > 0) {
+          if (game.mode === 'playing' && !sceneFreeze.frozen) {
+            level.trackFogActor('player', player.body.x, player.body.y, player.body.z, sceneDt, 0.55, 1.0);
+            npcs?.forEachActor((id, x, y, z, heavy) => level!.trackFogActor(id, x, y, z, sceneDt, heavy ? 0.72 : 0.55, heavy ? 1.4 : 1.0));
+          }
+          post!.volumetricFog.setLights(level.collectFogLights(flashlight?.light));
+        }
         if (!coverFeed) {
           // Shadow-atlas tiles first (High): the water reflection and the main render both sample them.
           world!.renderShadows?.(renderer!, camera);

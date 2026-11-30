@@ -159,3 +159,31 @@ test('Skipped scene: no cue plays the hit, so a skip or a restore past the stab 
   for (const cue of Object.keys(DEF.cues)) player.cue('medbay', cue);
   assert.ok(audio.shots.every((g) => g !== (DEF.stingers['impale'] as { gain: number }).gain || g === DEF.stingers['stab']), 'only the emerge stab');
 });
+
+test('The medbay score breathes only through her panic: breath under dread, faded out by the sit within about 1.5 s, absent at the armory', async () => {
+  const { audio, player } = await playing();
+  player.cue('medbay', 'dread');
+  player.update(1.5, null, () => null);
+  assert.ok((audio.gains.get('breath') ?? 0) > 0.3, 'audible under the drone');
+  player.cue('medbay', 'sit');
+  player.update(1.5, null, () => null);
+  assert.ok((audio.gains.get('breath') ?? 0) < 0.02, `gone at the beds (${audio.gains.get('breath')})`);
+  for (const cue of ['sit', 'armory']) assert.equal(DEF.cues[cue]!.layers?.['breath'] ?? 0, 0, `${cue} has no breath layer`);
+});
+
+test('Lights-on horror swell: medbay score registers recorded lightsReveal stinger and skips never replay it via cues', async () => {
+  const swell = DEF.stingers['lightsReveal'];
+  assert.ok(swell && typeof swell === 'object', 'a recorded stinger');
+  assert.ok(existsSync(new URL(`../../public/${swell.file}`, import.meta.url)), `${swell.file} is shipped`);
+  for (const [name, cue] of Object.entries(DEF.cues)) assert.notEqual(cue.stinger, 'lightsReveal', `cue ${name}`);
+  const audio = new Recorder();
+  const clip = { sampleRate: 44100, data: pairOf() };
+  (audio as Recorder & { decode: ScoreAudio['decode'] }).decode = () => Promise.resolve(clip);
+  let land: (r: RenderedScore) => void = () => {};
+  const player = new ScorePlayer(audio, TABLE, () => new Promise<RenderedScore>((r) => (land = r)), () => {});
+  player.cue('medbay', 'enter');
+  land({ sampleRate: 8000, layers: Object.fromEntries(DEF.layers.map((l) => [l, pairOf()])), stingers: { stab: [pairOf()] } });
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+  player.stinger('lightsReveal');
+  assert.deepEqual(audio.shots, [swell.gain], 'lightsReveal swell played at its gain');
+});

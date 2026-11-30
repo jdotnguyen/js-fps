@@ -1079,7 +1079,7 @@ test('dive bay signage and wear: plates by the entries, and 4-8 wear decals per 
   assert.ok(props('R13b').some((p) => p.kit === 'pipe_labels'), 'R13b pipe labels');
 });
 
-test('security and medbay overhaul: low fog, cleanWall armory walls, 8-light shared pool, and purposeful dressing (security-medbay spec)', () => {
+test('security and medbay overhaul: low fog, cleanWall armory walls, 12-light shared pool, under-shelf cyan strips, and purposeful dressing (security-medbay spec)', () => {
   const room = (id: string) => data.rooms.find((r) => r.id === id)!;
   for (const id of ['R07', 'R07a', 'R08', 'R08b']) {
     const fog = room(id).atmosphere?.fogDensity ?? 0;
@@ -1091,17 +1091,39 @@ test('security and medbay overhaul: low fog, cleanWall armory walls, 8-light sha
   // A standby emergency beacon (`off` until backup power) takes no pooled light on main power.
   const pooled = (id: string) => (room(id).lights ?? []).filter((l) => l.pool !== false && !(l.slot === 'emergency' && l.pattern === 'off')).length;
   const totalPooled = pooled('R07') + pooled('R07a') + pooled('R08');
-  assert.ok(totalPooled <= 8, `R07 (${pooled('R07')}) + R07a (${pooled('R07a')}) + R08 (${pooled('R08')}) = ${totalPooled} <= 8`);
+  assert.ok(totalPooled <= 12, `R07 (${pooled('R07')}) + R07a (${pooled('R07a')}) + R08 (${pooled('R08')}) = ${totalPooled} <= 12`);
   assert.equal(pooled('R07a'), 2, 'R07a has overhead + dedicated rack light');
   assert.ok((room('R07a').props ?? []).some((p) => p.kit === 'pendant_light' && p.params?.slots === true), 'R07a rack pendant_light');
-  assert.equal((room('R07').lights ?? []).filter((l) => l.slot !== 'emergency').length, 6, 'all R07 ceiling slots claimed (no dead diffusers)');
-  assert.equal((room('R08').lights ?? []).filter((l) => l.slot !== 'emergency').length, 6, 'all R08 ceiling slots claimed (no dead diffusers)');
+  assert.equal((room('R07').lights ?? []).filter((l) => typeof l.slot === 'number').length, 6, 'all R07 ceiling slots claimed (no dead diffusers)');
+  assert.equal((room('R08').lights ?? []).filter((l) => typeof l.slot === 'number').length, 6, 'all R08 ceiling slots claimed (no dead diffusers)');
+  assert.equal((room('R08').props ?? []).filter((p) => p.kit === 'counter_strip').length, 2, 'R08 has 2 under-shelf cyan light strips');
+  assert.ok(room('R08').fogVolume, 'R08 has bounded shin-level volumetric floor mist');
+  const bloodCount = (room('R08').props ?? []).filter((p) => p.kit === 'blood_decal').reduce((n, p) => n + Number(p.params?.count ?? 1), 0);
+  assert.ok(bloodCount >= 18, `R08 has Surgery-corner + counter/bed blood decals (${bloodCount})`);
   for (const kit of ['notice_board', 'wall_clock', 'mug', 'desk_wand']) {
     assert.ok((room('R07').props ?? []).some((p) => p.kit === kit), `R07 has ${kit}`);
   }
   for (const kit of ['bio_wash_station', 'lab_cabinet', 'wall_clock']) {
     assert.ok((room('R08').props ?? []).some((p) => p.kit === kit), `R08 has ${kit}`);
   }
+});
+
+// medbay-volumetric-fog D7/D8: two breakaway lights, each lit by its own fixture; the exam light hangs where Priya's
+// head reaches when the creature lifts her on its blade (head point peaks at 2.14 m, about (-4.21, 46.62)), above the
+// creature's head (at most about 1.6 m) and clear of the walk lanes at standing height.
+test('medbay-attack "Her head breaks the exam light": r08_bed_bar hangs low on chains over her lift, above standing height', () => {
+  const { level } = build();
+  const wall = level.roomLights('R08').filter((s) => s.kind === 'wall');
+  const east = wall.find((s) => s.position.x > 3);
+  const exam = wall.find((s) => s.position.x < -3);
+  assert.ok(east && exam, `both breakaway lights have a slot (${wall.map((s) => s.position.toArray().map((n) => n.toFixed(2)).join(',')).join(' | ')})`);
+  assert.ok(Math.abs(exam.position.x + 4.22) < 0.15 && Math.abs(exam.position.z - 47.0) < 0.6, `over her lift (${exam.position.x.toFixed(2)}, ${exam.position.z.toFixed(2)})`);
+  assert.ok(exam.position.y > 1.95 && exam.position.y < 2.3, `the tube is at the top of her head at the lift (${exam.position.y.toFixed(2)} m)`);
+  assert.ok(east.position.y > 2.9, 'the east bar stays at the ceiling');
+  const r08 = data.rooms.find((r) => r.id === 'R08')!;
+  const light = (r08.lights ?? []).find((l) => l.id === 'r08_bed_bar')!;
+  assert.equal(light.shadow, false, 'no shadow: Medium keeps its two spots for the overheads');
+  assert.ok((light.range ?? 0) <= 8 && (light.intensity ?? 0) <= 10, 'short range, moderate intensity');
 });
 
 // station-power spec "Every room keeps some light": under backup power each room has a backup light.
@@ -1380,7 +1402,12 @@ test('the R08 backstab marks: in R08, on the navmesh, and priya_pound within 0.7
   assert.ok(pound.x > -6 && pound.x < -2, 'at the west pane');
   assert.ok(Math.abs(pound.z - 45.72) <= 0.7, `${Math.abs(pound.z - 45.72).toFixed(2)} m off the glass`);
   const behind = level.anchor('r08_behind')!.pos;
-  assert.ok(Math.abs(behind.z - pound.z - 0.7) < 0.05 && Math.abs(behind.x - pound.x) < 0.05, 'r08_behind is 0.7 m behind her stand, away from the glass');
+  // A walk stops about 0.25 m short of its mark, so the mark is 0.45 m behind her and the creature ends about 0.7 m back.
+  assert.ok(Math.abs(behind.z - pound.z - 0.45) < 0.05 && Math.abs(behind.x - pound.x) < 0.05, 'r08_behind is 0.45 m behind her stand, away from the glass');
+  // The run in ends straight at her back (playtest 2026-11-30): it arrives facing her and stabs, no turn on the spot.
+  const behindIn = level.anchor('r08_behind_in')!.pos;
+  const lean = Math.abs(Math.atan2(behind.x - behindIn.x, behindIn.z - behind.z));
+  assert.ok(lean < Math.PI / 12 && behindIn.z > behind.z + 0.6, 'the last stretch runs within 15 degrees of straight at her back');
 });
 
 // overhaul-priya-r08-death D20 (task 12.1, slice-stinger "Opening frame"): the stinger's CAM 04 feed looks from cam04_pos at

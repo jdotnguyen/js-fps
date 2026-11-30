@@ -124,7 +124,7 @@
           { "t": 0, "do": "toGlass", "mark": "pound", "speed": 1.4 },
           { "t": 0.3, "do": "attackerPose", "pose": "maul_grip", "blend": 0.3, "charge": 1 },
           { "t": 0.5, "do": "say", "id": ["sec_priya_05"] },
-          { "t": 1, "do": "haulTo", "mark": "behind", "via": ["back", "lane2"], "faceMark": "pound", "speed": 6 },
+          { "t": 1, "do": "haulTo", "mark": "behind", "via": ["back", "lane3", "behindIn"], "faceMark": "pound", "speed": 6 },
           { "t": 1.55, "do": "glass", "kind": "print", "hand": "L", "size": 0.16 },
           { "t": 1.55, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_L", "gain": 1.8, "mark": "glass" },
           { "t": 1.95, "do": "glass", "kind": "print", "hand": "R", "size": 0.16 },
@@ -133,7 +133,7 @@
           { "t": 2.35, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_L", "gain": 1.8, "mark": "glass" },
           { "t": 2.5, "do": "touch", "part": "hand_L", "mark": "glass", "blend": 0.12, "hold": 0.95 },
           { "t": 2.5, "do": "touch", "part": "hand_R", "mark": "glass", "blend": 0.12, "hold": 0.95 },
-          { "t": 2.75, "do": "look", "target": "npc:r08_thing", "hold": 0.75 },
+          { "t": 2.4, "do": "look", "target": "npc:r08_thing", "hold": 0.75 },
           { "t": 3.3, "do": "say", "id": ["sec_priya_04"] },
           { "t": 3.75, "do": "glass", "kind": "print", "hand": "R", "size": 0.16 },
           { "t": 3.75, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_R", "gain": 1.8, "mark": "glass" },
@@ -207,8 +207,11 @@
         "s": 4.3,
         "max": 5.5,
         "events": [
-          { "t": 0, "do": "attackerPose", "pose": "maul_carry", "blend": 0.3 },
+          { "t": 0, "do": "attackerPose", "pose": "maul_lift", "blend": 0.3 },
+          { "t": 0, "do": "grip", "hand": "R", "joint": "chest", "blade": 0.45, "lift": 1.0 },
           { "t": 0, "do": "haulTo", "mark": "slamSpot", "faceMark": "slamFace", "speed": 1.35 },
+          { "t": 0.85, "do": "attackerPose", "pose": "maul_carry", "blend": 0.45 },
+          { "t": 1.3, "do": "grip", "hand": "R", "joint": "chest", "blade": 0.45, "lift": 0.6 },
           { "t": 0.3, "do": "gore", "kind": "spurt", "joint": "spine", "s": 1.2 },
           { "t": 0.4, "do": "sfx", "id": ["impale_wet", "blood_drip"], "joint": "spine" },
           { "t": 1.2, "do": "gore", "kind": "pool", "joint": "spine", "size": 0.35 },
@@ -226,7 +229,7 @@
         "lines": ["", "sec_priya_21", "sec_priya_22", ""],
         "events": [
           { "t": 0, "do": "attackerPose", "pose": "maul_grip", "blend": 0.25 },
-          { "t": 0, "do": "grip", "hand": "R", "joint": "head" },
+          { "t": 0, "do": "grip", "hand": "R", "joint": "head", "lift": 0.8 },
           { "t": 0, "do": "layout", "prop": "r08_cart" },
           { "t": 0, "do": "touch", "part": "hand_L", "follow": { "attacker": "hand_R" }, "blend": 0.2, "hold": 30 },
           { "t": 0, "do": "touch", "part": "hand_R", "follow": { "attacker": "hand_R" }, "blend": 0.3, "hold": 30 },
@@ -243,7 +246,7 @@
         "id": "throw",
         "poses": ["kill_thrown"],
         "blend": 0.08,
-        "convulse": 0.2,
+        "convulse": 0,
         "until": "time",
         "s": 1.8,
         "max": 2.5,
@@ -251,7 +254,7 @@
           { "t": 0, "do": "grip", "release": true },
           { "t": 0, "do": "throw", "mark": "throwAt", "s": 0.55, "arc": 0.9 },
           { "t": 0, "do": "knock", "reach": 0.55, "strength": 1.0 },
-          { "t": 0.6, "do": "pose", "pose": "kill_slide", "blend": 0.5 }
+          { "t": 0.6, "do": "die", "pose": "corpseSlumped", "blend": 0.55 }
         ]
       },
       {

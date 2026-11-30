@@ -83,6 +83,8 @@ interface Active {
   fading: boolean;
   /** Recorded stingers that have loaded, by name (loading started with the score; priya-backstab-at-glass D8). */
   clips: Map<string, RecordedClip>;
+  /** Explicit `stinger()` calls received while still rendering or decoding; played once ready. */
+  pendingStingers: string[];
 }
 
 /** A hard cut reaches silence this fast (spec: within 50 ms). */
@@ -150,14 +152,28 @@ export class ScorePlayer {
     this.apply(a, cue);
   }
 
-  /** Play a stinger on whichever playing score has it. */
+  /** Play a stinger on whichever active score has it (or queue until its render/clip lands). */
   stinger(name: string, id?: string): void {
     for (const a of this.active.values()) {
       if (id !== undefined && a.id !== id) continue;
-      if (a.state === 'playing' && name in a.def.stingers) {
-        this.playStinger(a, name);
+      if (!(name in a.def.stingers)) continue;
+      const def = a.def.stingers[name];
+      if (typeof def === 'object') {
+        const clip = a.clips.get(name);
+        if (clip) {
+          this.ensureBus(a);
+          this.audio.oneShot(a.bus!, clip.data, clip.sampleRate, this.audio.now(), def.gain);
+        } else if (!a.pendingStingers.includes(name)) {
+          a.pendingStingers.push(name);
+        }
         return;
       }
+      if (a.state === 'playing') {
+        this.playStinger(a, name);
+      } else if (!a.pendingStingers.includes(name)) {
+        a.pendingStingers.push(name);
+      }
+      return;
     }
     if (id !== undefined && this.table[id] && !(name in this.table[id]!.stingers)) this.warn(`[score] ${id}: no stinger "${name}"`);
   }
@@ -296,9 +312,10 @@ export class ScorePlayer {
       lastVariant: new Map(),
       fading: false,
       clips: new Map(),
+      pendingStingers: [],
     };
     this.active.set(id, a);
-    // Recorded stingers load with the score's audio; one still missing when its cue comes plays nothing.
+    // Recorded stingers load with the score's audio; an explicit `stinger()` queued while decoding plays on arrival.
     for (const [name, s] of Object.entries(def.stingers)) {
       if (typeof s === 'number') continue;
       const decoding = this.audio.decode?.(s.file);
@@ -309,10 +326,24 @@ export class ScorePlayer {
       decoding.then(
         (clip) => {
           if (this.active.get(id) !== a) return; // released meanwhile
-          if (clip) a.clips.set(name, clip);
-          else this.warn(`[score] ${id}: could not load the recorded stinger "${name}" (${s.file})`);
+          const qi = a.pendingStingers.indexOf(name);
+          if (clip) {
+            a.clips.set(name, clip);
+            if (qi >= 0) {
+              a.pendingStingers.splice(qi, 1);
+              this.ensureBus(a);
+              this.audio.oneShot(a.bus!, clip.data, clip.sampleRate, this.audio.now(), s.gain);
+            }
+          } else {
+            if (qi >= 0) a.pendingStingers.splice(qi, 1);
+            this.warn(`[score] ${id}: could not load the recorded stinger "${name}" (${s.file})`);
+          }
         },
-        () => this.warn(`[score] ${id}: could not load the recorded stinger "${name}" (${s.file})`),
+        () => {
+          const qi = a.pendingStingers.indexOf(name);
+          if (qi >= 0) a.pendingStingers.splice(qi, 1);
+          this.warn(`[score] ${id}: could not load the recorded stinger "${name}" (${s.file})`);
+        },
       );
     }
     this.render(id).then(
@@ -322,16 +353,24 @@ export class ScorePlayer {
       },
       (e: unknown) => {
         this.warn(`[score] ${id}: render failed (${e instanceof Error ? e.message : String(e)})`);
-        if (this.active.get(id) === a) this.active.delete(id);
+        if (this.active.get(id) === a) {
+          a.bus?.release();
+          this.active.delete(id);
+        }
       },
     );
     return a;
   }
 
-  private begin(a: Active, r: RenderedScore): void {
-    a.rendered = r;
+  private ensureBus(a: Active): void {
+    if (a.bus) return;
     a.bus = this.audio.bus();
     a.bus.setGain(a.def.level ?? 1, 0.01);
+  }
+
+  private begin(a: Active, r: RenderedScore): void {
+    a.rendered = r;
+    this.ensureBus(a);
     // Every layer from one start time, a little ahead so the graph is built before the first sample.
     a.start = this.audio.now() + 0.05;
     for (const name of a.def.layers) {
@@ -340,7 +379,7 @@ export class ScorePlayer {
         this.warn(`[score] ${a.id}: render has no layer "${name}"`);
         continue;
       }
-      a.layers.set(name, this.audio.layer(a.bus, data, r.sampleRate, a.start));
+      a.layers.set(name, this.audio.layer(a.bus!, data, r.sampleRate, a.start));
     }
     // Web Audio holds its own copy of each layer now; keep only the stingers here.
     r.layers = {};
@@ -348,6 +387,13 @@ export class ScorePlayer {
     const cue = a.pending;
     a.pending = null;
     if (cue) this.apply(a, cue);
+    // Flush any procedural stingers queued while rendering (recorded stingers still decoding wait for their decode promise).
+    for (let i = a.pendingStingers.length - 1; i >= 0; i--) {
+      const sName = a.pendingStingers[i]!;
+      if (typeof a.def.stingers[sName] === 'object' && !a.clips.has(sName)) continue;
+      a.pendingStingers.splice(i, 1);
+      this.playStinger(a, sName);
+    }
   }
 
   private apply(a: Active, name: string): void {

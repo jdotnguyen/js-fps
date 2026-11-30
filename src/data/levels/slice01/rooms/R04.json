@@ -9,6 +9,22 @@
     "reverb": "small_office",
     "ambience": "lab_hum"
   },
+  "fogVolume": {
+    "min": [
+      2.25,
+      0,
+      21.8
+    ],
+    "max": [
+      13.75,
+      0.62,
+      29.65
+    ],
+    "density": 1.05,
+    "heightFalloff": 1.45,
+    "ambient": 0.022,
+    "color": "#e2eeff"
+  },
   "visibleFrom": [
     "R03"
   ],

@@ -287,6 +287,20 @@ const roomShape = {
       capture: optional(vec3),
     }),
   ),
+  /**
+   * Room-bounded volumetric floor mist (volumetric-fog spec): world-space AABB [min, max], base optical density,
+   * exponential vertical decay, and subtle ambient scatter floor.
+   */
+  fogVolume: optional(
+    obj({
+      min: vec3,
+      max: vec3,
+      density: optional(numRange(0, 3)),
+      heightFalloff: optional(numRange(0.1, 10)),
+      ambient: optional(numRange(0, 0.5)),
+      color: optional(color),
+    }),
+  ),
   visibleFrom: optional(arr(id)),
   /**
    * What the room's floors, walls and ceilings are built from (spec content-layout, `world/shell.ts`). In a level

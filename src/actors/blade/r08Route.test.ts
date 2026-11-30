@@ -17,7 +17,7 @@ import { readLevel } from '../../data/levels/readLevel.ts';
 
 type V3 = [number, number, number];
 const marks: Record<string, V3> = {};
-const want = new Set(['r08_lurk', 'r08_surgery_out', 'r08_surgery_in', 'r08_back', 'r08_lane2', 'r08_behind', 'r08_slam_spot', 'r08_slam_face']);
+const want = new Set(['r08_lurk', 'r08_surgery_out', 'r08_surgery_in', 'r08_back', 'r08_lane3', 'r08_behind_in', 'r08_behind', 'r08_slam_spot', 'r08_slam_face']);
 (function walk(o: unknown): void {
   if (Array.isArray(o)) o.forEach(walk);
   else if (o && typeof o === 'object') {
@@ -38,7 +38,7 @@ function speedOf(beat: string, verb: string): number {
 
 const ROUTE = [
   { leg: 'out of the surgery, through its door', to: 'r08_surgery_in', via: ['r08_surgery_out'], speed: speedOf('plead', 'haulTo'), rate: 0.6 },
-  { leg: 'the charge along the glass to behind her', to: 'r08_behind', via: ['r08_back', 'r08_lane2'], speed: speedOf('beg', 'haulTo'), rate: 0.6 },
+  { leg: 'the charge round behind her and straight at her back', to: 'r08_behind', via: ['r08_back', 'r08_lane3', 'r08_behind_in'], speed: speedOf('beg', 'haulTo'), rate: 0.6 },
   { leg: 'the carry to the cart', to: 'r08_slam_spot', via: [], speed: Math.min(1.4, speedOf('carry', 'haulTo')), rate: 1 },
   { leg: 'the walk back to the surgery', to: 'r08_surgery_out', via: ['r08_surgery_in'], speed: speedOf('still', 'walkTo'), rate: 0.6 },
 ];

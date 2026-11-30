@@ -901,6 +901,13 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (s.wait && s.s) return timed(s.s);
   }),
 
+  /** A room's volumetric floor mist density scale fades to `density` over `s` seconds (volumetric-fog spec); skip snaps immediately. */
+  fogVolume: act({ room: str, density: numRange(0, 2), s: optional(numRange(0, 600)), wait }, (s, ctx) => {
+    if (!ctx.host.fogVolume) return ctx.missing('fogVolume');
+    if (!ctx.host.fogVolume(s.room, s.density, s.s ?? 0)) return ctx.host.warn(`${ctx.seqId}: fogVolume: no fog volume in room "${s.room}"`);
+    if (s.wait && s.s) return timed(s.s);
+  }),
+
   /** One named light alone (render-lighting spec): `pattern`, `tint` ("emergency", "#rrggbb" or "none"), and optional auxiliary `power` in [0, 1]. */
   light: act({ id: str, pattern: oneOf(LIGHT_PATTERNS), tint: optional(str), power: optional(numRange(0, 1)) }, (s, ctx) => {
     if (!ctx.host.light) return ctx.missing('light');
@@ -1037,6 +1044,12 @@ const SKIPS: Record<string, SkipFn> = {
   voiceProject: NOOP,
   waitPlayerIn: NOOP,
   ventState: (s, ctx) => void ctx.host.ventState?.(s['id'] as string, s['state'] as string, true),
+  // A skipped breakaway light event snaps silently to its hanging/swinging end state without playing sparks/SFX.
+  emit: (s, ctx) => {
+    const ev = s['event'] as string;
+    const payload = (s['payload'] as Record<string, Scalar> | undefined) ?? {};
+    ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : payload);
+  },
   // A pry in progress snaps to its forced opening.
   doorPry: (s, ctx) => void ctx.host.pryDoor?.(s['id'] as string, s['open'] as number, 0),
   timeScale: NOOP,
@@ -1086,7 +1099,8 @@ const SKIPS: Record<string, SkipFn> = {
   // A skip removes any credit card on screen, and no later one shows.
   credit: (_s, ctx) => ctx.host.clearCredits?.(),
   water: (s, ctx) => void ctx.host.water?.(s['room'] as string, s['level'] as number, 0),
-  light: (s, ctx) => void ctx.host.light?.(s['id'] as string, s['pattern'] as string, s['tint'] as string | undefined),
+  fogVolume: (s, ctx) => void ctx.host.fogVolume?.(s['room'] as string, s['density'] as number, 0),
+  light: (s, ctx) => void ctx.host.light?.(s['id'] as string, s['pattern'] as string, s['tint'] as string | undefined, s['power'] as number | undefined),
   say: (s, ctx) => ctx.host.markLinePlayed?.(s['line'] as string),
   // The hand-off is over: the item is Jay's, the NPC stands normally (no event: nobody took it).
   npcOffer: (s, ctx) => {

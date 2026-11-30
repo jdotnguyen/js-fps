@@ -282,24 +282,6 @@ export const GORE_MANIFEST: readonly GoreAssetSpec[] = [
     prompt: `a steel surgical tray knocked off a trolley crashing onto a tiled hospital floor, loud metallic clang and scalpels and instruments scattering and skittering across tile, horror foley, ${DRY}`,
   },
   {
-    id: 'surgery_breath',
-    sound: 'surgery_breath',
-    file: 'surgery-breath.mp3',
-    loop: false,
-    duration: 4.5,
-    promptInfluence: 0.55,
-    prompt: `slow heavy wet breathing of a large unseen creature in a dark room, a deep rasping inhale and a gurgling bubbling exhale, twice, close and animal, horror foley, ${DRY}`,
-  },
-  {
-    id: 'surgery_scrape',
-    sound: 'surgery_scrape',
-    file: 'surgery-scrape.mp3',
-    loop: false,
-    duration: 3,
-    promptInfluence: 0.6,
-    prompt: `one long slow claw scrape dragged along a ceramic tiled wall, hard keratin claws grinding and squealing on glazed tile, tile grout ticking, horror foley, ${DRY}`,
-  },
-  {
     id: 'surgery_latch',
     sound: 'surgery_latch',
     file: 'surgery-latch.mp3',
@@ -338,6 +320,18 @@ export const GORE_MANIFEST: readonly GoreAssetSpec[] = [
     trim: true,
     peak: -1,
     prompt: `a heavy claw driven through a human back and out the front of the torso in one violent stroke, a deep wet punch, ribs cracking, a gush of blood, sudden and hard, horror foley, ${DRY}`,
+  },
+  // medbay-volumetric-fog D8: lifted on the blade, her head hits the exam light over the beds. Under the stab.
+  {
+    id: 'impale_head_fixture',
+    sound: 'impale_head_fixture',
+    file: 'impale-head-fixture.mp3',
+    loop: false,
+    duration: 1.0,
+    promptInfluence: 0.65,
+    trim: true,
+    peak: -7,
+    prompt: `a human skull slamming into a hanging steel light fixture housing, a dull heavy knock, a fluorescent glass tube cracking, the fixture rattling on its short chains, dry horror foley, ${DRY}`,
   },
 ];
 

@@ -32,6 +32,65 @@
     "state": "off"
    },
    {
+    "do": "score",
+    "id": "medbay",
+    "load": true
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_west",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_mid",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_east",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_glow_w",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_glow_m",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_ceil_glow_e",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_east_bar",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "light",
+    "id": "r08_bed_bar",
+    "pattern": "off",
+    "power": 0
+   },
+   {
+    "do": "fogVolume",
+    "room": "R08",
+    "density": 1.0,
+    "s": 0
+   },
+   {
     "do": "npcMoveTo",
     "npc": "priya",
     "to": "anchor:priya_r07_hide",
@@ -196,6 +255,212 @@
         "do": "doorState",
         "id": "D_R06_R07",
         "state": "sealed"
+       }
+      ]
+     },
+     {
+      "do": "loop",
+      "count": 1,
+      "steps": [
+       {
+        "do": "wait",
+        "s": 3.1
+       },
+       {
+        "do": "sfx",
+        "id": "intercomClick",
+        "at": "anchor:priya_door_in",
+        "gain": 0.7,
+        "relay": false
+       },
+       {
+        "do": "score",
+        "id": "medbay",
+        "stinger": "lightsReveal"
+       },
+       {
+        "do": "wait",
+        "s": 0.35
+       },
+       {
+        "do": "sfx",
+        "id": "zap",
+        "at": "anchor:r08_cart_top",
+        "gain": 0.45,
+        "relay": false
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_west",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_w",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_mid",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_m",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_east",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_e",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_east_bar",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_bed_bar",
+        "pattern": "dying",
+        "power": 1
+       },
+       {
+        "do": "emit",
+        "event": "lightFixture:break",
+        "payload": {
+         "id": "r08_east_bar",
+         "instant": false
+        }
+       },
+       {
+        "do": "wait",
+        "s": 0.55
+       },
+       {
+        "do": "sfx",
+        "id": "zap",
+        "at": "anchor:r08_lurk",
+        "gain": 0.4,
+        "relay": false
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_west",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_w",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_mid",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_m",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_east",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_e",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_east_bar",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_bed_bar",
+        "pattern": "flicker",
+        "power": 1
+       },
+       {
+        "do": "wait",
+        "s": 0.85
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_west",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_w",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_mid",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_m",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_east",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_e",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_east_bar",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_bed_bar",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "fogVolume",
+        "room": "R08",
+        "density": 0.52,
+        "s": 22
        }
       ]
      }
@@ -579,14 +844,6 @@
         "turnRate": 4
        },
        {
-        "do": "say",
-        "line": "sec_priya_17"
-       },
-       {
-        "do": "wait",
-        "s": 0.6
-       },
-       {
         "do": "score",
         "id": "medbay",
         "cue": "dread"
@@ -595,7 +852,7 @@
         "parallel": [
          {
           "do": "say",
-          "line": "sec_okafor_16"
+          "line": "sec_priya_17"
          },
          {
           "do": "loop",
@@ -603,14 +860,33 @@
           "steps": [
            {
             "do": "wait",
-            "s": 1.4
+            "s": 0.9
            },
            {
-            "do": "npcLookAt",
-            "npc": "priya",
-            "target": "npc:okafor",
-            "turn": true,
-            "turnRate": 2.4
+            "parallel": [
+             {
+              "do": "say",
+              "line": "sec_okafor_16",
+              "overlap": true
+             },
+             {
+              "do": "loop",
+              "count": 1,
+              "steps": [
+               {
+                "do": "wait",
+                "s": 1.0
+               },
+               {
+                "do": "npcLookAt",
+                "npc": "priya",
+                "target": "npc:okafor",
+                "turn": true,
+                "turnRate": 2.4
+               }
+              ]
+             }
+            ]
            }
           ]
          }
@@ -627,16 +903,6 @@
        {
         "do": "say",
         "line": "sec_priya_18"
-       },
-       {
-        "do": "score",
-        "id": "medbay",
-        "cue": "sit"
-       },
-       {
-        "do": "score",
-        "id": "medbay",
-        "cue": "armory"
        },
        {
         "do": "npcMoveTo",
@@ -668,6 +934,11 @@
             "do": "doorState",
             "id": "D_R07_R07a",
             "state": "open"
+           },
+           {
+            "do": "score",
+            "id": "medbay",
+            "cue": "armory"
            },
            {
             "do": "sfx",
@@ -716,11 +987,6 @@
             "s": 1
            },
            {
-            "do": "sfx",
-            "id": "surgery_breath",
-            "at": "anchor:r08_lurk"
-           },
-           {
             "do": "say",
             "line": "sec_priya_19"
            },
@@ -731,11 +997,6 @@
            {
             "do": "say",
             "line": "sec_priya_20"
-           },
-           {
-            "do": "sfx",
-            "id": "surgery_scrape",
-            "at": "anchor:r08_lurk"
            },
            {
             "do": "say",
@@ -873,6 +1134,8 @@
              "recoil": "anchor:priya_recoil",
              "pound": "anchor:priya_pound",
              "behind": "anchor:r08_behind",
+             "lane3": "anchor:r08_lane3",
+             "behindIn": "anchor:r08_behind_in",
              "cartEdge": "anchor:cartEdge",
              "cartHandL": "anchor:r08_cart_hand_l",
              "cartHandR": "anchor:r08_cart_hand_r",
@@ -1147,6 +1410,146 @@
              "kill:carry",
              "medbay:over"
             ],
+            "timeout": 60
+           },
+           {
+            "do": "if",
+            "flag": "r08_over",
+            "then": [
+             {
+              "do": "emit",
+              "event": "lightFixture:break",
+              "payload": {
+               "id": "r08_bed_bar",
+               "instant": true,
+               "bloodied": true
+              }
+             },
+             {
+              "do": "light",
+              "id": "r08_bed_bar",
+              "pattern": "off",
+              "power": 0
+             }
+            ],
+            "else": [
+             {
+              "do": "wait",
+              "s": 0.3
+             },
+             {
+              "do": "sfx",
+              "id": "impale_head_fixture",
+              "at": "anchor:r08_bed_bar_hit",
+              "gain": 1.0
+             },
+             {
+              "do": "emit",
+              "event": "lightFixture:break",
+              "payload": {
+               "id": "r08_bed_bar",
+               "instant": false,
+               "bloodied": true
+              }
+             },
+             {
+              "do": "light",
+              "id": "r08_bed_bar",
+              "pattern": "flicker",
+              "power": 1
+             },
+             {
+              "do": "wait",
+              "s": 0.9
+             },
+             {
+              "do": "light",
+              "id": "r08_bed_bar",
+              "pattern": "dying",
+              "power": 1
+             },
+             {
+              "do": "wait",
+              "s": 0.7
+             },
+             {
+              "do": "light",
+              "id": "r08_bed_bar",
+              "pattern": "off",
+              "power": 0
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "do": "loop",
+          "count": 1,
+          "steps": [
+           {
+            "do": "waitFor",
+            "event": [
+             "kill:still",
+             "medbay:over"
+            ],
+            "timeout": 90
+           },
+           {
+            "do": "if",
+            "flag": "r08_over",
+            "then": [
+             {
+              "do": "light",
+              "id": "r08_east_bar",
+              "pattern": "off",
+              "power": 0
+             }
+            ],
+            "else": [
+             {
+              "do": "wait",
+              "s": 5.3
+             },
+             {
+              "do": "light",
+              "id": "r08_east_bar",
+              "pattern": "flicker",
+              "power": 1
+             },
+             {
+              "do": "wait",
+              "s": 0.9
+             },
+             {
+              "do": "light",
+              "id": "r08_east_bar",
+              "pattern": "dying",
+              "power": 1
+             },
+             {
+              "do": "wait",
+              "s": 0.7
+             },
+             {
+              "do": "light",
+              "id": "r08_east_bar",
+              "pattern": "off",
+              "power": 0
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "do": "loop",
+          "count": 1,
+          "steps": [
+           {
+            "do": "waitFor",
+            "event": [
+             "kill:carry",
+             "medbay:over"
+            ],
             "timeout": 40
            },
            {
@@ -1382,6 +1785,11 @@
             "to": "anchor:priya_sit",
             "speed": 1.1,
             "wait": true
+           },
+           {
+            "do": "score",
+            "id": "medbay",
+            "cue": "sit"
            },
            {
             "do": "npcAnim",

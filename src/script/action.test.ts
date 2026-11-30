@@ -182,6 +182,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
     glass: (id, state) => void log.push(`glass ${id} ${state}`),
     ventState: (id, state, instant) => void log.push(`vent ${id} ${state}${instant ? ' instant' : ''}`),
     water: (room, level, sec) => room === 'R09' && (log.push(`water ${room} ${level} ${sec}`), true),
+    fogVolume: (room, density, sec) => room === 'R08' && (log.push(`fogVolume ${room} ${density} ${sec}`), true),
     light: (id, pattern, tint, power) => (log.push(`namedLight ${id} ${pattern}${tint ? ` ${tint}` : ''}${power !== undefined ? ` power=${power}` : ''}`), true),
     setPower: (state) => void log.push(`power ${state}`),
     cameraFeed: (id, opts) => (feeds.push(opts), void log.push(`feed ${id} ${opts.state}${opts.fullscreen ? ' fullscreen' : ''}`)),
@@ -455,6 +456,24 @@ test('water: a timed rise reaches the host, an unknown room warns, and a skip la
   m.start('dry');
   assert.ok(g.log.some((e) => e.startsWith('warn') && /no water in room "R07"/.test(e)));
   assert.throws(() => validateSequences({ 'x.json': { id: 'bad', steps: [{ do: 'water', level: 1 }] } }), /room/);
+});
+
+test('fogVolume: timed fade reaches the host, unknown room warns, and skip snaps to target density', () => {
+  const d = validateSequences({
+    'x.json': [
+      { id: 'thin', skippable: true, steps: [{ do: 'fogVolume', room: 'R08', density: 1, s: 2, wait: true }, { do: 'fogVolume', room: 'R08', density: 0.38, s: 20 }] },
+      { id: 'none', steps: [{ do: 'fogVolume', room: 'R07', density: 0.5 }] },
+    ],
+  });
+  const g = makeGame();
+  const m = new SequenceManager(g.host, d);
+  m.start('thin');
+  assert.ok(g.log.includes('fogVolume R08 1 2'));
+  assert.equal(g.log.includes('fogVolume R08 0.38 20'), false, 'second step waits');
+  assert.equal(m.skip(), true);
+  assert.equal(g.log.filter((e) => e.startsWith('fogVolume')).at(-1), 'fogVolume R08 0.38 0', 'skip snaps immediately');
+  m.start('none');
+  assert.ok(g.log.some((e) => e.startsWith('warn') && /no fog volume in room "R07"/.test(e)));
 });
 
 test('power: switches station power, records it for saves, and validates its state', () => {
@@ -736,9 +755,11 @@ test('medbay-attack rescue: denied on arrival, Giles reads the order and opens t
     ...lines('sec_priya_15', 'sec_priya_16'),
     'sfx surgery_tray_fall',
     'score medbay hush',
-    ...lines('sec_priya_17'),
-    // Her own words back.
-    ...lines('sec_okafor_16', 'sec_okafor_17', 'sec_priya_18'),
+    // Her panic, Okafor cutting in over it, then her own words back.
+    'score medbay dread',
+    'say sec_priya_17',
+    'say sec_okafor_16 overlap',
+    ...lines('sec_okafor_17', 'sec_priya_18'),
     // The armory opens before the creature comes out.
     'door D_R07_R07a open',
     'sfx surgery_latch',
@@ -757,7 +778,16 @@ test('medbay-attack rescue: denied on arrival, Giles reads the order and opens t
   // The coffee, over the intercom, while Giles works the panel.
   for (const id of ['sec_priya_19', 'sec_okafor_18', 'sec_priya_20', 'sec_okafor_19', 'sec_giles_12', 'sec_giles_13']) assert.equal(said(g, id), 1, id);
   // The surgery is heard before the creature is seen.
-  for (const s of ['sfx drip', 'sfx surgery_rattle', 'sfx surgery_breath', 'sfx surgery_scrape']) assert.ok(at(g, s) >= 0 && at(g, s) < at(g, 'npc spawn r08_thing'), s);
+  for (const s of ['sfx drip', 'sfx surgery_rattle', 'sfx surgery_tray_fall']) assert.ok(at(g, s) >= 0 && at(g, s) < at(g, 'npc spawn r08_thing'), s);
+  // A quiet coffee scene (medbay-volumetric-fog D9): from the sit to the door handle, the surgery is silent.
+  const sat = at(g, 'npc npcAnim priya priya_sit_wall');
+  const latch = at(g, 'sfx surgery_latch');
+  assert.ok(sat >= 0 && latch > sat, 'she sits before the door handle');
+  const between = g.log.slice(sat, latch).filter((e) => /^sfx surgery_/.test(e));
+  assert.deepEqual(between, [], 'no surgery sound while she sits and talks about the coffee');
+  // Her breathing in the score stops when she reaches the beds, not after "...Okay. Okay.".
+  inOrder(g, ['score medbay dread', 'say sec_priya_17', 'npc npcMoveTo priya', 'score medbay sit', 'npc npcAnim priya priya_sit_wall']);
+  inOrder(g, ['door D_R07_R07a open', 'score medbay armory']);
 });
 
 test('medbay-attack "She turns around" (D35): hands up, a slow turn to the surgery door, a freeze, a quicker turn back as Okafor asks on', async () => {
@@ -788,7 +818,39 @@ test('medbay-attack "She turns around" (D35): hands up, a slow turn to the surge
   assert.equal(turns[2]!['target'], 'anchor:r08_lurk');
   assert.ok((turns[2]!['turnRate'] as number) > 3.2, 'a panicked, fast snap');
   assert.equal(turns[3]!['target'], 'npc:okafor');
-  inOrder(g, ['npc npcAnim priya priya_flinch', 'npc npcLookAt priya', 'say sec_priya_17', 'say sec_okafor_16']);
+  inOrder(g, ['npc npcAnim priya priya_flinch', 'npc npcLookAt priya', 'say sec_priya_17', 'say sec_okafor_16 overlap', 'npc npcLookAt priya']);
+});
+
+test('medbay-attack "He takes over quickly" (D9): her panic plays, and "Look at me." starts within 1.2 s, over it, with her turn during his line', async () => {
+  const g = makeGame(undefined, { holdMauled: true });
+  let t = 0;
+  const starts: Record<string, number> = {};
+  const ends: Record<string, number> = {};
+  const pending: Array<{ end: number; res: () => void }> = [];
+  const lengths: Record<string, number> = { sec_priya_17: 2.3, sec_okafor_16: 3 };
+  g.host.say = (line, opts) => {
+    g.log.push(`say ${line}${opts?.overlap ? ' overlap' : ''}`);
+    starts[line] ??= t;
+    const end = t + (lengths[line] ?? 1);
+    ends[line] ??= end;
+    return { done: new Promise<void>((res) => pending.push({ end, res })) };
+  };
+  toScene(g);
+  let turnBack = -1;
+  for (let i = 0; i < 200 * 60 && starts['sec_okafor_17'] === undefined; i++) {
+    t += 1 / 60;
+    const before = g.log.length;
+    g.m.update(1 / 60);
+    if (starts['sec_okafor_16'] !== undefined && turnBack < 0 && g.log.slice(before).includes('npc npcLookAt priya')) turnBack = t;
+    for (let k = pending.length - 1; k >= 0; k--) if (pending[k]!.end <= t) pending.splice(k, 1)[0]!.res();
+    if (i % 3 === 0) await Promise.resolve();
+  }
+  const panic = starts['sec_priya_17'];
+  const him = starts['sec_okafor_16'];
+  assert.ok(panic !== undefined && him !== undefined, 'both lines play');
+  assert.ok(him - panic >= 0.6 && him - panic <= 1.2, `"Look at me." ${(him - panic).toFixed(2)} s into her panic`);
+  assert.ok(him < ends['sec_priya_17']!, 'while her breathing is still playing');
+  assert.ok(turnBack > him && turnBack < ends['sec_okafor_16']!, `she turns to him during his line (${(turnBack - him).toFixed(2)} s in)`);
 });
 
 test('medbay-attack "The rescue is tight" (D36): from her first line to the armory opening in at most 80 s, lines timed by their clips', async () => {
@@ -2076,4 +2138,76 @@ test('R06 entry ceiling-grate claw ambush fires once on trigger:r06_enter with z
   fire(r, 'trigger:r06_enter');
   assert.equal(r.m.isRunning('r06_threshold_ambush'), false, 'ambush does not replay once r06_ambush_done is set');
   noWarnings(r);
+});
+
+// medbay-volumetric-fog D8: lifted on the blade early in the carry, her head hits the exam light over the beds.
+test('medbay-attack "Her head breaks the exam light": lit with the overheads, then on the carry the impact plays and it breaks bloodied', async () => {
+  const g = makeGame(undefined, { holdMauled: true });
+  const breaks: Array<Record<string, unknown>> = [];
+  g.host.events.on('lightFixture:break', (p) => void breaks.push(p as Record<string, unknown>));
+  await toArmoryDone(g);
+  await until(g, () => g.kills.length === 1, 120);
+  // Off in standby, then on with the overheads at lights-on.
+  inOrder(g, ['namedLight r08_bed_bar off power=0', 'namedLight r08_bed_bar dying power=1', 'namedLight r08_bed_bar flicker power=1', 'namedLight r08_bed_bar steady power=1']);
+  assert.equal(breaks.filter((b) => b['id'] === 'r08_bed_bar').length, 0, 'intact before the kill');
+  g.host.events.emit('kill:impale', { npc: 'priya', beat: 'impale' });
+  await advance(g, 1);
+  assert.equal(at(g, 'sfx impale_head_fixture'), -1, 'not on the stab itself');
+  const carried = g.log.length;
+  g.host.events.emit('kill:carry', { npc: 'priya', beat: 'carry' });
+  await advance(g, 0.5);
+  const hit = g.log.indexOf('sfx impale_head_fixture', carried);
+  assert.ok(hit >= 0, 'the impact plays as she is lifted');
+  const bar = breaks.filter((b) => b['id'] === 'r08_bed_bar');
+  assert.deepEqual(bar, [{ id: 'r08_bed_bar', instant: false, bloodied: true }], 'it snaps loose, bloodied, with sparks');
+  // Then it flickers, dies and goes dark.
+  await advance(g, 2);
+  const after = g.log.slice(hit);
+  const order = ['namedLight r08_bed_bar flicker power=1', 'namedLight r08_bed_bar dying power=1', 'namedLight r08_bed_bar off power=0'].map((e) => after.indexOf(e));
+  assert.ok(order.every((i, n) => i >= 0 && (n === 0 || i > order[n - 1]!)), `flicker, dying, off after the hit (${order.join(', ')})`);
+  assert.ok(breaks.some((b) => b['id'] === 'r08_east_bar'), 'the east bar broke at lights-on, as before');
+});
+
+test('medbay-attack restore: before the kill the exam light is intact and off in standby; after it, hanging and bloodied in silence', async () => {
+  const before = makeGame();
+  const b1: Array<Record<string, unknown>> = [];
+  before.host.events.on('lightFixture:break', (p) => void b1.push(p as Record<string, unknown>));
+  setFlags(before, { ...COVER_DONE });
+  before.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await advance(before, 0.5);
+  assert.ok(before.log.includes('namedLight r08_bed_bar off power=0'), 'off in standby');
+  assert.equal(b1.filter((b) => b['id'] === 'r08_bed_bar').length, 0, 'intact');
+
+  const after = makeGame();
+  const b2: Array<Record<string, unknown>> = [];
+  after.host.events.on('lightFixture:break', (p) => void b2.push(p as Record<string, unknown>));
+  setFlags(after, { ...COVER_DONE, sec_done: true });
+  after.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await advance(after, 0.5);
+  assert.ok(after.log.includes('namedLight r08_bed_bar off power=0'), 'dark: it died when her head hit it');
+  assert.ok(!after.log.includes('namedLight r08_bed_bar steady power=1'), 'not relit');
+  assert.deepEqual(b2.filter((b) => b['id'] === 'r08_bed_bar'), [{ id: 'r08_bed_bar', instant: true, bloodied: true }], 'already broken and bloodied');
+  assert.equal(at(after, 'sfx impale_head_fixture'), -1, 'no impact sound');
+});
+
+// Playtest request 2026-11-30: as the creature goes back through the surgery door, the light bar over it dies too.
+test('medbay-attack: the east bar flickers, dies and goes dark as the creature leaves; a restore after the kill starts it dark', async () => {
+  const g = makeGame(undefined, { holdMauled: true });
+  await toArmoryDone(g);
+  await until(g, () => g.kills.length === 1, 120);
+  const start = g.log.length;
+  g.host.events.emit('kill:still', { npc: 'priya', beat: 'still' });
+  await advance(g, 5);
+  assert.equal(g.log.slice(start).filter((e) => e.startsWith('namedLight r08_east_bar')).length, 0, 'still lit while it stands over her and walks back');
+  await advance(g, 2.5);
+  const after = g.log.slice(start);
+  const order = ['namedLight r08_east_bar flicker power=1', 'namedLight r08_east_bar dying power=1', 'namedLight r08_east_bar off power=0'].map((e) => after.indexOf(e));
+  assert.ok(order.every((i, n) => i >= 0 && (n === 0 || i > order[n - 1]!)), `flicker, dying, off as it leaves (${order.join(', ')})`);
+
+  const restored = makeGame();
+  setFlags(restored, { ...COVER_DONE, sec_done: true });
+  restored.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await advance(restored, 0.5);
+  assert.ok(restored.log.includes('namedLight r08_east_bar off power=0'), 'dark after the kill');
+  assert.ok(!restored.log.includes('namedLight r08_east_bar steady power=1'), 'not relit');
 });

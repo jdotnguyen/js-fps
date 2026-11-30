@@ -157,6 +157,8 @@ export interface SequenceHost {
   clearCredits?(): void;
   /** A room's standing water (standing-water spec): to `level` at once or over `seconds`. False when the room has no water. */
   water?(room: string, level: number, seconds: number): boolean;
+  /** A room's volumetric floor mist density scale (volumetric-fog spec): to `density` at once or over `seconds`. False when the room has no fog volume. */
+  fogVolume?(room: string, density: number, seconds: number): boolean;
   /** Cutscenes watched to the end in this save slot (`skippableAfter`); kept outside checkpoints. */
   seen?(id: string): boolean;
   markSeen?(id: string): void;

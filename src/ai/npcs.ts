@@ -833,6 +833,14 @@ export class NpcDirector {
     return n ? sum.divideScalar(n) : null;
   }
 
+  /** Visit every active actor's feet position (volumetric floor-mist wakes). */
+  forEachActor(fn: (id: string, x: number, y: number, z: number, heavy: boolean) => void): void {
+    for (const [id, a] of this.actors) {
+      if (!a.body.group.visible) continue;
+      fn(id, a.motor.x, a.motor.y, a.motor.z, a.body.infection >= 1);
+    }
+  }
+
   /**
    * ADR-0029 phase 2: enable the ambient director over the level's activity spots.
    * Story NPCs and desk workers stay put; everyone else in multi-spot rooms periodically

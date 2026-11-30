@@ -392,6 +392,77 @@
         "at": "anchor:r08_slam_spot",
         "kind": "pool",
         "size": 0.5
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_west",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_mid",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_east",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_w",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_m",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_e",
+        "pattern": "steady",
+        "power": 1
+       },
+       {
+        "do": "light",
+        "id": "r08_east_bar",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_bed_bar",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "emit",
+        "event": "lightFixture:break",
+        "payload": {
+         "id": "r08_east_bar",
+         "instant": true
+        }
+       },
+       {
+        "do": "emit",
+        "event": "lightFixture:break",
+        "payload": {
+         "id": "r08_bed_bar",
+         "instant": true,
+         "bloodied": true
+        }
+       },
+       {
+        "do": "fogVolume",
+        "room": "R08",
+        "density": 0.52,
+        "s": 0
        }
       ],
       "else": [
@@ -406,6 +477,60 @@
         "npc": "priya",
         "anim": "priya_crouch",
         "instant": true
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_west",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_mid",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_east",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_w",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_m",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_ceil_glow_e",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_east_bar",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "light",
+        "id": "r08_bed_bar",
+        "pattern": "off",
+        "power": 0
+       },
+       {
+        "do": "fogVolume",
+        "room": "R08",
+        "density": 1.0,
+        "s": 0
        }
       ]
      }

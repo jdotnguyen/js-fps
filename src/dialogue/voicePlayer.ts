@@ -15,7 +15,7 @@ import { loudnessEnvelope } from '../audio/loudness.ts';
 import { audioUrls, type DialogueLine, type Emote } from '../data/types/dialogue.ts';
 import type { PlayRequest, VoicePlayback, VoicePlayer } from './speech.ts';
 import { renderUtterance } from './vocalSynth.ts';
-import { MAX_PROJECTION_GAIN } from './projection.ts';
+import { LOCAL_VOICE_REF_M, LOCAL_VOICE_ROLLOFF, MAX_PROJECTION_GAIN } from './projection.ts';
 
 /** Low-pass cutoff for a voice with nothing in the way: effectively open. */
 const OPEN_CUTOFF_HZ = 20000;
@@ -307,10 +307,17 @@ export class WebAudioVoicePlayer implements VoicePlayer {
         for (const input of this.intercomTap(position)) lineGain.connect(input);
       }
       if (position) {
-        // A local voice keeps falling off with distance (no 40 m floor); propagation fades it to silence (setAudibility).
+        // Local voices use equal-power panning + wide 4 m reference radius + gentle 0.6 rolloff so speakers
+        // behind the player or across a room stay clear (voice-playback: Local channel, medbay-volumetric-fog D6).
         panner = new PannerNode(ctx, {
-          panningModel: 'HRTF', distanceModel: 'inverse', refDistance: isPa ? 3 : 1.5, maxDistance: isPa ? 40 : 10000, rolloffFactor: 1,
-          positionX: position.x, positionY: position.y, positionZ: position.z,
+          panningModel: isPa ? 'HRTF' : 'equalpower',
+          distanceModel: 'inverse',
+          refDistance: isPa ? 3 : LOCAL_VOICE_REF_M,
+          maxDistance: isPa ? 40 : 10000,
+          rolloffFactor: isPa ? 1 : LOCAL_VOICE_ROLLOFF,
+          positionX: position.x,
+          positionY: position.y,
+          positionZ: position.z,
         });
         localOut.connect(panner);
         nodes.push(panner);
