@@ -18,7 +18,7 @@
     }
   },
   "phone": { "caller": "director", "ring": 3, "answer": 15.2, "end": 62.993 },
-  "feed": { "start": 40.537, "faceAt": 24.306, "staticAt": 27.706 },
+  "feed": { "start": 40.537, "faceAt": 26.106, "staticAt": 27.306 },
   "shots": [
     {
       "id": "ring",
@@ -295,7 +295,7 @@
         "ease": "inOut",
         "keys": [
           { "t": 0.3, "position": [-0.161, 1.29, -1.67], "target": [-0.161, 1.29, -2.344] },
-          { "t": 4.5, "position": [-0.161, 1.29, -1.704], "target": [-0.161, 1.29, -2.344] }
+          { "t": 4.3, "position": [-0.161, 1.29, -1.704], "target": [-0.161, 1.29, -2.344] }
         ]
       },
       "focus": {
@@ -304,10 +304,10 @@
         ]
       },
       "lines": [],
-      "headTilt": { "at": 2.9, "duration": 1.2, "degrees": 6 }
+      "headTilt": { "at": 3.4, "duration": 0.8, "degrees": 6 }
     }
   ],
-  "bassHit": { "at": 68.243 },
+  "bassHit": { "at": 67.943 },
   "blackSeconds": 2,
   "sounds": { "music": "topsideLounge", "bassHit": "topsideBassHit" }
 }

@@ -19,6 +19,12 @@ Skip: hold the skip key during the stinger. The rest of the R11 to finale run ca
 data checkpoints `cp_first_contact`, `cp_cover_me`, `cp_security`, `cp_flooded`, `cp_climax` (on room entry) plus sequence ones
 `cp_contact_clear`, `cp_cover_done`, `cp_security_done`, `cp_valve`, `cp_r11_powered`, `cp_r16_arrived` (end of each beat).
 
+The post-credits scene's tablet plays a recording of this stinger (`public/assets/cinematic/cam04-feed.{mp4,webm}`,
+openspec `post-credits-topside-call` D4). Whenever the stinger changes (its camera, her rise, its timing), record it
+again with `node scripts/capture-cam04.mjs`: it plays the stinger in a private build, re-encodes the clip on the scene's
+clock and writes the clip's cut to static into `src/data/cinematic/topside_call.json`. Rerun it too after retiming the
+scene's shots, since the clip's held frame is laid out on them.
+
 ## Tomas’s squad arrival
 
 In a clear corridor with both squadmates following, walk straight ahead, stop until Tomas catches up, then double back past him and stop again. Watch his head against his coat buttons as he slows. On the second arrival he and Giles cross sides and stop close together: Tomas steps away from Giles still facing Jay, with no turn past Jay and back. When Jay walks past or straight at either of them while they stand, they step aside without turning their backs, and Jay gets through. Check once before the Lab B drop with his hands free.

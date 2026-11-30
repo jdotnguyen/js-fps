@@ -164,8 +164,9 @@ test('topside call: the face turn falls in the last shot before the tilt, and th
   rejects((s) => (s.feed.faceAt = last.start - s.feed.start - 0.1), /feed > faceAt: the face turn .* must fall in the last shot, before its head tilt/);
   rejects((s) => (s.feed.faceAt = last.start + last.headTilt!.at - s.feed.start), /feed > faceAt: the face turn/);
   rejects((s) => delete shot(s, 'close').headTilt, /shots\[13\]: the last shot needs the head tilt the feed is timed against/);
-  rejects((s) => (s.feed.staticAt += 0.25), /feed > staticAt: the cut to static .* must be within 0\.2 s of the bass hit/);
-  passes((s) => (s.feed.staticAt += 0.15));
+  // The shipped cut to static is 0.1 s before the bass hit.
+  rejects((s) => (s.feed.staticAt -= 0.15), /feed > staticAt: the cut to static .* must be within 0\.2 s of the bass hit/);
+  passes((s) => (s.feed.staticAt += 0.25));
 });
 
 // ---------------------------------------------------------------- the shipped scene (design D5)

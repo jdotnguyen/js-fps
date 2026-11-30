@@ -46,12 +46,12 @@ rendering); 7 on Opus (medium: framing by eye); 8 on Sonnet (low); 9 on Sonnet (
 
 ## 4. The CAM 04 clip (design D4)
 
-- [ ] 4.1 Write `scripts/capture-cam04.mjs`: start a private playtest server, record
+- [x] 4.1 Write `scripts/capture-cam04.mjs`: start a private playtest server, record
       `?debug&slot=scratch&jump=stinger_priya` headless through `playwright-core` with Playwright's video recording, then
       trim, scale to 640 × 360, pad the start with the first frame and encode H.264 MP4 with no audio into
       `public/assets/cinematic/cam04-feed.mp4`. It stops its server and browser when done. Verify the clip plays, shows
       the CAM 04 label and Priya rising, and is under 1 MB.
-- [ ] 4.2 Measure the clip's face turn and cut to static, write them into the scene data's `feed` block, and add a short
+- [x] 4.2 Measure the clip's face turn and cut to static, write them into the scene data's `feed` block, and add a short
       note next to the stinger's docs (or `docs/PLAYTEST.md`) that the clip is re-captured whenever the stinger changes.
       Verify with `npm test -- src/data/types/cinematic.test.ts` (the feed checks of task 2.1).
 
