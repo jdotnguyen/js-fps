@@ -68,11 +68,12 @@ except for deliberate pauses: before he answers the phone, after "And how many g
 After the masked man ends the call, the last shot SHALL be a close-up straight on to the mask, at its height, with the
 tablet's light on it and the tablet soft in the frame. It SHALL slowly push in, with no words, while on the tablet Priya
 turns her face to the camera and the masked man tilts his head toward her. Within 2 s of the tilt, a deep bass hit SHALL
-play and the screen SHALL go black at the same instant, and the lounge music SHALL stop on that instant.
+play and the screen SHALL go black at the same instant. The lounge music SHALL fade out slowly during the end of the call,
+reaching silence on the cut to the last shot.
 
 #### Scenario: The ending
 - **WHEN** the masked man has ended the call and tilted his head toward the tablet
-- **THEN** the bass hit, the cut to black and the end of the lounge music happen together, and the scrolling credits start from black about 2 s later
+- **THEN** the lounge music has faded out before the last shot, the bass hit and the cut to black happen together, and the scrolling credits start from black about 2 s later
 
 ### Requirement: The dialogue
 The masked man SHALL take Hale's call from Thalassa. Hale SHALL beg to be pulled out and for the Halcyon to leave. The
@@ -114,6 +115,27 @@ freed, and the tablet's video SHALL stop.
 #### Scenario: Closing mid-scene
 - **WHEN** the player presses Escape during the scene
 - **THEN** the main menu shows, the tablet's video stops and the scene's memory is released
+
+### Requirement: A lounge track plays faintly in the room
+A lounge track distinct from the station radio's SHALL play quietly in the room from the moment the picture fades in, well
+under the dialogue, without the cheap-radio effect, until it fades out ahead of the last shot.
+
+#### Scenario: Under the dialogue
+- **WHEN** a line plays over the lounge track
+- **THEN** the music stays faint and the line is clearly heard
+
+#### Scenario: Gone before the last shot
+- **WHEN** the call nears its end
+- **THEN** the music fades slowly away and is silent from the cut to the last shot
+
+### Requirement: A crowd murmurs beyond the shoji
+The station Commons' conversation murmur SHALL play very faintly in the room, muffled as if through the shoji from a
+gathering beyond them, from the moment the picture fades in until the bass hit, which cuts it. While the lounge track
+plays at its full level, the murmur SHALL sit below it.
+
+#### Scenario: Under the music and the lines
+- **WHEN** the lounge track and a line play over the crowd
+- **THEN** the crowd is heard only as a dull murmur, without words, under both
 
 ## ADDED Requirements
 

@@ -1,8 +1,8 @@
 # post-credits-scene Specification
 
 ## Purpose
-Defines the "Two weeks before" scene that plays inside the end credits after the slice: Director Hale making the deal
-with the masked man topside, its shots and focus, its cast, dialogue and sound, and how it starts and ends.
+Defines the scene that plays inside the end credits after the slice: the masked man at TAG headquarters in Tokyo taking
+Director Hale's call from Thalassa, its shots and focus, staging, props, dialogue and sound, and how it starts and ends.
 
 ## Requirements
 
@@ -18,18 +18,20 @@ open when the slice ends. Credits opened from the title menu SHALL NOT play it.
 - **WHEN** the player opens Credits from the title menu
 - **THEN** the headline cards lead straight into the scrolling credits with no scene
 
-### Requirement: It opens on a "TWO WEEKS BEFORE" card
-After the last headline card, the screen SHALL be fully black, then "TWO WEEKS BEFORE" SHALL fade in and out on black
-before any picture of the scene shows. The scene's first picture SHALL then fade in from black.
+### Requirement: It opens on a "TAG HEADQUARTERS" card
+After the last headline card, the screen SHALL be fully black, then "TAG HEADQUARTERS" SHALL fade in on black with
+"TOKYO" beneath it in smaller type, and both SHALL fade out before any picture of the scene shows. The phone's buzz SHALL
+be heard on black before the first picture, which SHALL then fade in from black.
 
 #### Scenario: The opening
 - **WHEN** the last headline card has faded out
-- **THEN** the screen holds black, "TWO WEEKS BEFORE" fades in and out, and the loft fades in from black
+- **THEN** the screen holds black, "TAG HEADQUARTERS" and "TOKYO" fade in and out, the phone buzzes on black, and the room fades in from black
 
 ### Requirement: The setting and staging
-The scene SHALL take place in a Japanese loft closed on all four sides. A man in a black suit wearing a red oni mask SHALL
-sit on the couch section in front of the painting of a Japanese woman, one arm along the couch back and the other on the
-armrest, except in the close-up, where he sits up straight. Director Hale SHALL stand facing him at a conversational distance and SHALL NOT sit.
+The scene SHALL take place in a Japanese room at TAG's headquarters, closed on all four sides. A man in a black suit
+wearing a red oni mask SHALL sit on the couch section in front of the painting of a Japanese woman. A phone and a tablet
+SHALL stand on the coffee table in front of him. No other person SHALL be seen. He SHALL change posture, to reach the
+phone or to sit up straight, only across a cut, never in view.
 
 #### Scenario: Looking toward the open corner
 - **WHEN** any shot looks toward the side of the room the source model leaves open
@@ -39,72 +41,62 @@ armrest, except in the close-up, where he sits up straight. Director Hale SHALL 
 - **WHEN** the masked man is shown in any shot
 - **THEN** his face is fully covered by the mask, and the mask stays fixed to his head as it moves
 
-### Requirement: Shot A comes into focus as the camera settles
-The first shot SHALL look past Hale's back at the masked man, with the painting behind him. The camera SHALL rise in an
-arc from Hale's right at about knee height to his left at about head height. It SHALL settle on the master framing: the
-masked man in the centre of the frame under the painting, and Hale's shoulder at its right edge. The picture SHALL start
-blurred and SHALL be in focus on the masked man when the camera settles.
+#### Scenario: Posture changes are hidden by cuts
+- **WHEN** the masked man's pose differs between two shots
+- **THEN** it changes on the cut between them, and within a shot he moves only through his set movements, his look and his idle
+
+### Requirement: The scene opens on the ringing phone
+The first shot SHALL be a close-up of the phone ringing on the coffee table, its screen lit with the caller, while the
+camera slides slowly sideways. The phone SHALL be in focus and the room behind it heavily blurred. The phone SHALL buzz
+and shake on the table until the masked man answers it.
 
 #### Scenario: Watching shot A
-- **WHEN** the loft fades in
-- **THEN** the camera arcs from low on Hale's right to head height on his left, the blur clears as it goes, and the mask is sharp and centred when the camera stops
-
-### Requirement: Shot B pulls focus onto Hale
-A reverse shot SHALL look past the masked man's shoulder at Hale, with the shoji screens behind him. The first cut to it
-SHALL open with Hale out of focus, then the focus SHALL pull onto Hale, leaving the masked man's shoulder and mask out of
-focus in the foreground. Later cuts to it SHALL open with Hale already in focus. Hale's jaw SHALL move with his lines in
-this shot.
-
-#### Scenario: The rack focus
-- **WHEN** the scene cuts to shot B for the first time
-- **THEN** Hale is soft at first, then comes into focus while the shoulder in the foreground goes soft, before his next line starts
-
-#### Scenario: Returning to shot B
-- **WHEN** the scene cuts to shot B again
-- **THEN** Hale is in focus from the first frame
+- **WHEN** the room fades in
+- **THEN** the phone is sharp and buzzing against a blurred room, its screen shows the call from Thalassa, and the camera drifts sideways
 
 ### Requirement: The scene cuts like a film conversation
-The scene SHALL cut among the master framing, single shots of the masked man at two sizes, and the reverse onto Hale. It
-SHALL NOT cut between two shots of the same framing. It SHALL mostly stay on the masked man and cut to Hale for his key
-questions. It SHALL hold on Hale's face while the masked man says "They're resting." and "Then it was routine." Lines
-SHALL follow each other closely, except for deliberate pauses before "The fourth was warm.", "...What do I get?" and
-"...Yes."
-
-#### Scenario: The masked man answers off screen
-- **WHEN** the masked man says "They're resting."
-- **THEN** the picture shows Hale's face, and the masked man's shoulder moves in the foreground
+The scene SHALL cut among close-ups of the phone, close-ups of the masked man's hand, singles of the masked man at
+several sizes, a wide of the room, and a shot past his shoulder onto the tablet. Most shots SHALL move slowly: a slide,
+a pan or a push-in. It SHALL NOT cut between two shots of the same framing. Lines SHALL follow each other closely,
+except for deliberate pauses: before he answers the phone, after "And how many got up again?", and before the last beat.
 
 #### Scenario: No dead air between lines
-- **WHEN** a line ends and it is not followed by one of the three deliberate pauses
+- **WHEN** a line ends and it is not followed by one of the deliberate pauses
 - **THEN** the next line starts within about half a second
 
-### Requirement: The speaker over the shoulder moves
-Whoever speaks as the foreground edge of a shot SHALL visibly move while speaking: Hale through his speech gestures, the
-masked man through small head and hand movements set in the scene's data. The masked man's arms SHALL stay on the couch
-back and the armrest, except for those set movements.
+#### Scenario: The masked man answers off screen
+- **WHEN** the masked man says "And how many got up again?"
+- **THEN** the cut that follows shows his hand on the armrest in the pause, before Hale's "...What?"
 
-#### Scenario: Hale at the edge of the master
-- **WHEN** Hale speaks while the master framing shows him as a shoulder at the right edge
-- **THEN** his head and shoulder move with the line
+#### Scenario: Hale's lines play on the phone
+- **WHEN** Hale speaks
+- **THEN** the shot is the phone, the masked man, his hand or the tablet, and Hale is never shown
 
 ### Requirement: The scene ends on the mask and a bass hit
-After Hale's "...Yes.", the last shot SHALL be a close-up straight on to the mask, at its height, with the
-masked man sitting up straight. It SHALL slowly push in while the masked man speaks his last line and tilts his head
-toward the camera. On the cut after it, a deep bass hit SHALL play and the
-screen SHALL go black at the same instant, and the lounge music SHALL stop on that instant.
+After the masked man ends the call, the last shot SHALL be a close-up straight on to the mask, at its height, with the
+tablet's light on it and the tablet soft in the frame. It SHALL slowly push in, with no words, while on the tablet Priya
+turns her face to the camera and the masked man tilts his head toward her. Within 2 s of the tilt, a deep bass hit SHALL
+play and the screen SHALL go black at the same instant. The lounge music SHALL fade out slowly during the end of the call,
+reaching silence on the cut to the last shot.
 
 #### Scenario: The ending
-- **WHEN** the masked man finishes "Thank you, Director. TAG appreciates you."
-- **THEN** the bass hit, the cut to black and the end of the lounge music happen together, and the scrolling credits start from black about 2 s later
+- **WHEN** the masked man has ended the call and tilted his head toward the tablet
+- **THEN** the lounge music has faded out before the last shot, the bass hit and the cut to black happen together, and the scrolling credits start from black about 2 s later
 
 ### Requirement: The dialogue
-The two SHALL talk about the trench expedition, the four cores and the warm fourth core, Lab B's culture work, Okafor's
-questions, what happens if it gets out, and the second core on the Halcyon, and Hale SHALL agree. Every line SHALL show as
-a subtitle when subtitles are on. The masked man SHALL be subtitled "Topside" and SHALL never be named.
+The masked man SHALL take Hale's call from Thalassa. Hale SHALL beg to be pulled out and for the Halcyon to leave. The
+masked man SHALL ask how many are dead and how many got up again, name the three earlier stations (Kessler Deep, Anvil,
+Meridian) where everyone died and nobody got up, call Thalassa a success, and keep the Halcyon docked. He SHALL end the
+call over Hale's "Please—" with "Thank you, Director. TAG appreciates you." Every line SHALL show as a subtitle when
+subtitles are on. The masked man SHALL be subtitled "Topside" and SHALL never be named.
 
 #### Scenario: Subtitles on
 - **WHEN** subtitles are on during the scene
 - **THEN** each line shows in time with its audio, under "Topside" or "Director Hale"
+
+#### Scenario: He hangs up on Hale
+- **WHEN** Hale's "Please—" starts
+- **THEN** the masked man's sign-off follows without waiting, his finger ends the call as it finishes, and Hale is not heard after it
 
 ### Requirement: The masked voice is distinct and understandable
 The masked man's lines SHALL be pitched down from a voice the cast already uses and processed to sound spoken through a
@@ -116,38 +108,43 @@ spoken-word check against its subtitle.
 - **THEN** it passes against the line's subtitle
 
 ### Requirement: A lounge track plays faintly in the room
-A lounge track distinct from the station radio's SHALL play quietly in the loft from the moment the picture fades in, well
-under the dialogue, without the cheap-radio effect, until the bass hit stops it.
+A lounge track distinct from the station radio's SHALL play quietly in the room from the moment the picture fades in, well
+under the dialogue, without the cheap-radio effect, until it fades out ahead of the last shot.
 
 #### Scenario: Under the dialogue
 - **WHEN** a line plays over the lounge track
 - **THEN** the music stays faint and the line is clearly heard
 
+#### Scenario: Gone before the last shot
+- **WHEN** the call nears its end
+- **THEN** the music fades slowly away and is silent from the cut to the last shot
+
 ### Requirement: A crowd murmurs beyond the shoji
-The station Commons' conversation murmur SHALL play very faintly in the loft, muffled as if through the shoji from a
-gathering beyond them, from the moment the picture fades in until the bass hit, which cuts it with the lounge music. It
-SHALL sit below the lounge track.
+The station Commons' conversation murmur SHALL play very faintly in the room, muffled as if through the shoji from a
+gathering beyond them, from the moment the picture fades in until the bass hit, which cuts it. While the lounge track
+plays at its full level, the murmur SHALL sit below it.
 
 #### Scenario: Under the music and the lines
 - **WHEN** the lounge track and a line play over the crowd
 - **THEN** the crowd is heard only as a dull murmur, without words, under both
 
 ### Requirement: Light comes in through the shoji
-The loft's shoji panels SHALL light the room as windows lit from outside: light SHALL pass through their paper and not
-their lattice, so the lattice's shadow falls across the floor, the furniture and the two men. The paper lanterns and the
-ceiling strip SHALL also light the room, and the bodies SHALL cast shadows on the couch and the floor.
+The room's shoji panels SHALL light the room as windows lit from outside: light SHALL pass through their paper and not
+their lattice, so the lattice's shadow falls across the floor, the furniture and the masked man. The paper lanterns and
+the ceiling strip SHALL also light the room, and his body and the props SHALL cast shadows on the couch, the table and the
+floor.
 
 #### Scenario: The wide room
-- **WHEN** the room is seen in shot A
+- **WHEN** the room is seen in the wide shot
 - **THEN** the shoji lattice's shadow lies across the floor and walls, and the lanterns light pools around themselves
 
 ### Requirement: Reduced motion keeps the focus and drops camera moves
-With reduced motion on, the camera SHALL NOT arc or push in: each shot SHALL hold its final framing. The blur clearing in
-shot A, the focus pull in shot B, the mask's head tilt and the masked man's other set movements SHALL still play.
+With reduced motion on, the camera SHALL NOT slide, pan or push in: each shot SHALL hold its final framing. The focus
+changes, the phone's shaking, the tablet's feed, the head tilt and the masked man's other set movements SHALL still play.
 
 #### Scenario: Reduced motion
 - **WHEN** reduced motion is on and the scene plays
-- **THEN** the camera never moves within a shot, and the focus changes, the head tilt and the masked man's movements still play
+- **THEN** the camera never moves within a shot, and the focus changes, the phone, the feed, the head tilt and the masked man's movements still play
 
 ### Requirement: The scene loads without a visible stall
 The scene SHALL load its assets while the headline cards play, and SHALL start without a visible stall. If its assets are
@@ -159,8 +156,87 @@ skipped and the scrolling credits SHALL start.
 - **THEN** the credits go straight from the headline cards to the scrolling credits with no error on screen
 
 ### Requirement: The scene frees everything it loaded
-When the scene ends, or the credits close during it, every texture, model and sound the scene loaded SHALL be freed.
+When the scene ends, or the credits close during it, every texture, model, video and sound the scene loaded SHALL be
+freed, and the tablet's video SHALL stop.
 
 #### Scenario: Closing mid-scene
 - **WHEN** the player presses Escape during the scene
-- **THEN** the main menu shows and the scene's memory is released
+- **THEN** the main menu shows, the tablet's video stops and the scene's memory is released
+
+### Requirement: Hale is heard through the phone
+Hale's lines SHALL play from the phone's speaker, filtered to sound like a phone line: narrow, with no deep bass or high
+treble, and a little distorted. They SHALL stay clearly understandable over the lounge track. Before the masked man puts
+the call on speaker, no voice SHALL be heard.
+
+#### Scenario: A phone line
+- **WHEN** Hale speaks
+- **THEN** his voice sounds like it comes through a phone and is clearly heard over the music
+
+### Requirement: The phone shows the call
+The phone's screen SHALL show an incoming call from Thalassa and Director Hale while it rings, the call's running time
+once it is answered, and that the call has ended once the masked man ends it. The masked man's finger SHALL answer the
+call and end it, in close-ups of his hand on the phone, with each tap followed by its sound.
+
+#### Scenario: Answering
+- **WHEN** his finger taps the phone while it rings
+- **THEN** the buzzing stops, the speaker clicks on, and the screen shows the call's running time
+
+#### Scenario: Ending
+- **WHEN** his finger taps the phone at the end of his last line
+- **THEN** the call-end tone plays and the screen shows that the call has ended
+
+### Requirement: The tablet shows the CAM 04 feed
+The tablet's screen SHALL play the medical bay feed the player saw in the stinger, CAM 04 with its label, showing Priya's
+body rise and turn her face to the camera, taken from the game's own stinger. The feed SHALL start when the masked man
+turns to the tablet and SHALL show her turn her face to the camera during the last shot.
+
+#### Scenario: The same feed
+- **WHEN** the shot past his shoulder shows the tablet
+- **THEN** the tablet plays CAM 04 with Priya rising, as the player saw it before the credits
+
+#### Scenario: The face to the camera
+- **WHEN** the last shot plays
+- **THEN** the feed on the tablet shows Priya turning her face to the camera before the masked man tilts his head
+
+### Requirement: Close-ups of the hand
+At least two shots SHALL be close-ups of the masked man's hand, in focus with everything behind it heavily blurred: one
+answering the phone and one ending the call. His fingers SHALL move in them through set movements.
+
+#### Scenario: The hand close-up
+- **WHEN** a hand close-up shows
+- **THEN** the hand is sharp, the room behind it is a blur of light, and his finger visibly moves
+
+### Requirement: The masked man's hands rest on what they touch
+The masked man SHALL sit at ease in every shot, his arms resting on what is under them and never held out stiffly in the
+air. A hand that rests on something SHALL lie within 2 cm of it, and no part of his hands SHALL pass into the couch, the
+coffee table, the phone or the tablet, beyond the give of a cushion under a resting hand (about a centimetre).
+
+#### Scenario: Leaning back on the couch
+- **WHEN** a shot shows him leaning back with his arms spread
+- **THEN** his right hand lies on top of the couch back and his left on the armrest, his arms bent and relaxed, and neither hand floats or sinks into the cushion
+
+#### Scenario: Leaning forward to watch the tablet
+- **WHEN** a shot shows him leaning forward to watch the tablet
+- **THEN** his forearms rest on his knees and his hands hang loose over them
+
+### Requirement: His finger lands on the phone's buttons
+In the close-ups of his hand on the phone, his index finger SHALL come down onto the button the call needs, the answer
+button and then the end button, and SHALL be off the phone before each tap. His other fingers SHALL stay clear of the
+phone and the table.
+
+#### Scenario: Answering and hanging up
+- **WHEN** a close-up of his hand shows a tap on the phone
+- **THEN** his index finger hovers over the phone, comes down onto the button the call needs and lifts again, while his other fingers stay tucked clear of the phone and the table
+
+### Requirement: His head sits level and his mask faces the room
+His head SHALL sit level, not canted toward a shoulder, except where a set movement cocks it. In every shot that focuses
+on his mask, the mask SHALL tip down at most 20° from level, so the shot shows the mask and not the top of his head. The
+shot past his shoulder SHALL show the whole tablet, with nothing of him in front of its screen.
+
+#### Scenario: Regarding the phone in a single
+- **WHEN** a single of him plays while he looks at the phone
+- **THEN** his head tips toward the phone by no more than 20°, sits level, and the camera sees the face of the mask
+
+#### Scenario: Past his shoulder onto the tablet
+- **WHEN** the shot past his shoulder shows the tablet
+- **THEN** the tablet's screen is fully in view and no part of him passes into the tablet or the table

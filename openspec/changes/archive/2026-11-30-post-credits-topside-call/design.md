@@ -177,7 +177,8 @@ enough, and is checked in the browser first.
 Three sounds are added to `src/audio/sounds/cinematic.ts`, made by the order in `docs/audio-assets.md`: the phone's buzz
 on a wooden table (a short loop, played in bursts with a gap), the speaker click and the call-end tone. They play on the
 scene's SFX bus. The lounge track and the crowd stay as they are. The bass hit, the music and the crowd stop together, as
-before.
+before. Amended 2026-11-30: the lounge track fades out over `musicFadeOut` seconds, reaching silence on the cut to the
+last shot; the crowd still runs to the bass hit.
 
 ### D9. VO
 

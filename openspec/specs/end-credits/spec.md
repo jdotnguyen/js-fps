@@ -15,7 +15,7 @@ When the slice finishes and opens the end credits directly (`instant`), the acti
 
 #### Scenario: The score gives way to the scene
 - **WHEN** the last JUSTIN NGUYEN card fades out
-- **THEN** the surveillance score has faded to silence before "TWO WEEKS BEFORE" appears
+- **THEN** the surveillance score has faded to silence before "TAG HEADQUARTERS" appears
 
 #### Scenario: The main theme carries the scroll
 - **WHEN** the post-credits scene cuts to black on its bass hit, or is skipped because it failed to load
