@@ -508,6 +508,9 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   }
   assert.ok(Math.abs(bass!.started![0]! - (t0 + HIT)) < 1e-9);
   assert.equal(r.sources('/vo/').length, 13);
+  // The music has its own fade, to silence by the last shot; the fake settles each ramp on its target.
+  const [fade] = [...(music as unknown as FakeNode).outputs] as Array<FakeNode & { gain: { value: number } }>;
+  assert.equal(fade!.gain.value, 0);
 
   const left = watch(r);
   await r.runTo(HIT - 0.01, 0.02);

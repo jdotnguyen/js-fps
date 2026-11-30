@@ -92,6 +92,8 @@ export interface TimelineSchedule {
   phone: { caller: string; buzzes: ReadonlyArray<{ at: number; until: number }>; answer: number; end: number };
   /** The tablet's clip starts here. */
   feedAt: number;
+  /** The lounge track falls from its full level to silence between these, ahead of the last shot. */
+  musicFade: { from: number; to: number };
   /** The bass hit, the cut to black and the end of the room's sound. */
   bassHitAt: number;
   endAt: number;
@@ -132,6 +134,7 @@ export function timelineSchedule(scene: CinematicScene): TimelineSchedule {
     lines: scene.shots.flatMap((s) => s.lines.map((l) => ({ id: l.id, at: s.start + l.at }))),
     phone: { caller: scene.phone.caller, buzzes: buzzes(scene.phone), answer: scene.phone.answer, end: scene.phone.end },
     feedAt: scene.feed.start,
+    musicFade: { from: scene.shots.at(-1)!.start - scene.musicFadeOut, to: scene.shots.at(-1)!.start },
     bassHitAt: scene.bassHit.at,
     endAt: scene.bassHit.at + scene.blackSeconds,
   };

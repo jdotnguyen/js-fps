@@ -94,7 +94,12 @@ export class SceneAudio {
       source.start(t0 + plan.pictureAt);
       source.stop(hit + CUT);
     };
-    loop(this.clips.music, room(music));
+    // The lounge track fades away ahead of the last shot; the crowd carries on to the hit.
+    const fade = this.keep(new GainNode(ctx, { gain: 1 }));
+    fade.gain.setValueAtTime(1, t0 + plan.musicFade.from);
+    fade.gain.linearRampToValueAtTime(0, t0 + plan.musicFade.to);
+    fade.connect(room(music));
+    loop(this.clips.music, fade);
 
     const crowdRoom = room(crowd);
     const muffle = this.keep(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: CROWD.cutoff, Q: CROWD.q }));

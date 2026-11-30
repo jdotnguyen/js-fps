@@ -225,6 +225,13 @@ test('each line is active from its cue for as long as its recording', () => {
   });
 });
 
+test('the lounge track fades slowly to silence on the cut to the last shot', () => {
+  const { from, to } = plan.musicFade;
+  assert.equal(to, scene.shots.at(-1)!.start);
+  assert.ok(to - from >= 5, `the fade lasts ${to - from} s`);
+  assert.ok(from > plan.pictureAt + plan.fadeIn);
+});
+
 test('the bass hit and black fall on the same time, cutting the room\'s sound, and the scene ends 2 s later', () => {
   assert.equal(plan.bassHitAt, scene.bassHit.at);
   const before = at(plan.bassHitAt - 0.001);

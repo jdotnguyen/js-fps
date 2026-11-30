@@ -324,6 +324,7 @@
     }
   ],
   "bassHit": { "at": 67.943 },
+  "musicFadeOut": 7,
   "blackSeconds": 2,
   "sounds": { "music": "topsideLounge", "bassHit": "topsideBassHit", "buzz": "topsidePhoneBuzz", "speaker": "topsidePhoneSpeaker", "hangUp": "topsidePhoneEnd" }
 }

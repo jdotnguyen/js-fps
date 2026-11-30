@@ -128,6 +128,8 @@ const sceneShape = {
   shots: arr(obj(shotShape)),
   /** The bass hit, the cut to black and the end of the room's sound. */
   bassHit: obj({ at: seconds }),
+  /** The lounge track fades out over this long, reaching silence on the cut to the last shot. */
+  musicFadeOut: positive,
   /** Black held after the bass hit before the scene ends. */
   blackSeconds: seconds,
   /** Sound names (`audio/sounds/cinematic.ts`): the lounge track, the bass hit, and the phone's buzz, speaker click and call-end tone. */
@@ -184,6 +186,9 @@ export function validateCinematic(names: CinematicNames): Validator<CinematicSce
     if (shots.length === 0) throw new ValidationError(`${p} > shots`, 'a scene needs at least one shot');
     if (card.fadeIn + card.hold + card.fadeOut > shots[0]!.start + EPSILON) {
       throw new ValidationError(`${p} > card`, 'the card must be over before the first shot starts');
+    }
+    if (shots.at(-1)!.start - scene.musicFadeOut < shots[0]!.start + (shots[0]!.fadeIn ?? 0) - EPSILON) {
+      throw new ValidationError(`${p} > musicFadeOut`, 'the music must have faded in before it starts to fade out');
     }
     for (const [key, name] of Object.entries(scene.sounds)) known(names.sounds, name, `${p} > sounds > ${key}`, 'sound');
     for (const pose of Object.keys(scene.staging.body?.hands ?? {})) known(names.poses, pose, `${p} > staging > body > hands`, 'pose');
