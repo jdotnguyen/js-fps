@@ -192,6 +192,11 @@ export class Player {
   readonly velocity = new THREE.Vector2();
   yaw = 0;
   pitch = 0;
+  /**
+   * Neck pivot (m) behind the eye: looking down by `p`, the camera swings `eyeNod·sin p` forward and `eyeNod·(1 − cos p)`
+   * lower, as a head nods over the chest. 0 (no nod) unless the session puts a body under the camera (player-body-in-game D3).
+   */
+  eyeNod = 0;
   /** 0..1, eased; weapons read it for spread and the laser sight. */
   aimBlend = 0;
   stamina = PLAYER_TUNING.sprintMax;
@@ -295,9 +300,24 @@ export class Player {
     return this.grabbed ? Math.min(1, this.grabbed.presses / this.grabbed.needed) : null;
   }
 
-  /** Eye position in world space (feet + eye height, no bob). */
+  /** Eye position in world space (feet + eye height, no bob, no nod). Saves, spawns and framing use this one. */
   eyePosition(out = new THREE.Vector3()): THREE.Vector3 {
     return out.set(this.body.x, this.body.y + this.eyeHeight, this.body.z);
+  }
+
+  /**
+   * The eye the camera looks from, without bob: `eyePosition` plus the `eyeNod` swing for the view's pitch. The
+   * interaction ray starts here, so it runs along the crosshair line (player-body-in-game D3).
+   */
+  viewEye(out = new THREE.Vector3()): THREE.Vector3 {
+    this.eyePosition(out);
+    const p = Math.max(0, -this.pitch);
+    if (this.eyeNod === 0 || p === 0) return out;
+    const ahead = this.eyeNod * Math.sin(p);
+    out.x -= Math.sin(this.yaw) * ahead;
+    out.z -= Math.cos(this.yaw) * ahead;
+    out.y -= this.eyeNod * (1 - Math.cos(p));
+    return out;
   }
 
   /** View direction from yaw/pitch (-Z forward, ADR-0001). */
@@ -545,8 +565,8 @@ export class Player {
     this.shoveCooldown = Math.max(0, this.shoveCooldown - dt);
     this.stompCooldown = Math.max(0, this.stompCooldown - dt);
 
-    // Interaction ray from the eye.
-    this.eyePosition(this.eye);
+    // Interaction ray from the eye the camera looks from (the nod included), along the crosshair.
+    this.viewEye(this.eye);
     this.viewDirection(this.dir);
     const used = this.d.interactions.update(
       dt,
@@ -1000,10 +1020,14 @@ export class Player {
     const cos = Math.cos(this.yaw);
     const lunge = this.shoveLunge * (reduced ? 0.05 : 0.12) + jolt.push;
     const dip = this.stompDip * (reduced ? 0.03 : 0.09) + jolt.dip;
+    // The eye nod (D3): forward and down about the neck pivot as the view pitches down; nothing looking level or up.
+    const nodP = Math.max(0, -this.pitch);
+    const nodAhead = this.eyeNod * Math.sin(nodP);
+    const nodDown = this.eyeNod * (1 - Math.cos(nodP));
     cam.position.set(
-      this.body.x + cos * bobX - sin * lunge,
-      this.body.y + this.eyeHeight + this.stepOffset + bobY - dip,
-      this.body.z - sin * bobX - cos * lunge,
+      this.body.x + cos * bobX - sin * (lunge + nodAhead),
+      this.body.y + this.eyeHeight + this.stepOffset + bobY - dip - nodDown,
+      this.body.z - sin * bobX - cos * (lunge + nodAhead),
     );
     if (this.shoveWindup < 0) this.shoveLunge *= Math.exp(-10 * dt);
     if (this.stompWindup < 0) this.stompDip *= Math.exp(-9 * dt);

@@ -391,6 +391,15 @@ export class Humanoid {
     return true;
   }
 
+  /**
+   * Turn the body's shadows on or off. An `update` given a camera position sets them again by distance; the player's own
+   * body (player-body-in-game D2) never passes one, so it stays shadowless, off the moving shadow casters too.
+   */
+  setCastsShadow(on: boolean): void {
+    this.castsShadow = on;
+    for (const m of this.meshes) m.castShadow = on;
+  }
+
   /** Slows (or speeds) the stepping of the locomotion cycle without changing the ground speed. */
   set gaitRate(v: number) {
     this.animator.gaitRate = v;

@@ -433,6 +433,14 @@ export class Viewmodel {
     return 1;
   }
 
+  /**
+   * The viewmodel shows its own arms: it is on screen with the gun or a held prop out. The player's body hides its arms
+   * meanwhile and draws them otherwise (first-person-body spec, player-body-in-game D5). As of the last `update`.
+   */
+  get armsShown(): boolean {
+    return this.group.visible && (this.rigs[this.current].root.visible || this.heldGroup.visible);
+  }
+
   /** Currently carried camera-space prop (`power_cell`) or `null` when carrying a weapon. */
   get heldProp(): HeldPropKind | null {
     return this.heldKind;

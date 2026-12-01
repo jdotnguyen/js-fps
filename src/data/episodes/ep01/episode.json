@@ -9,5 +9,6 @@
   "level": "slice01",
   "coldOpen": true,
   "card": { "title": "EPISODE 1", "sub": "THALASSA DEEP", "s": 4 },
-  "startLoadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 36 } }, "health": 100, "items": [] }
+  "startLoadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 36 } }, "health": 100, "items": [] },
+  "playerBody": "jay"
 }

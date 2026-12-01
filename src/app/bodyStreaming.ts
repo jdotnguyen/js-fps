@@ -36,6 +36,11 @@ export interface BodyStreamingDeps {
   warm(id: string): Iterator<unknown>;
   /** Scenes holding a streamed model in range until they end (D7). */
   extra?: () => Iterable<string>;
+  /**
+   * Models held for the whole session wherever the player is: the episode's player body (player-body-in-game D8). They
+   * are in the start set, so they load before the fade, and are never released.
+   */
+  pinned?: readonly string[];
   onReady?(id: string): void;
 }
 
@@ -43,10 +48,14 @@ export class BodyStreaming {
   readonly streamer: BodyModelStreamer;
   private readonly deps: BodyStreamingDeps;
   private readonly doors: Map<string, { id: string; between: readonly string[] }>;
+  private readonly pinned: ReadonlySet<string>;
 
   constructor(deps: BodyStreamingDeps) {
     this.deps = deps;
     this.doors = new Map(deps.doors.map((d) => [d.id, d]));
+    const streamedIds = new Set(deps.streamed);
+    this.pinned = new Set((deps.pinned ?? []).filter((m) => streamedIds.has(m)));
+    const pinned = this.pinned;
     const npcs = deps.npcs;
     this.streamer = new BodyModelStreamer({
       library: deps.library,
@@ -56,7 +65,7 @@ export class BodyStreaming {
         for (const m of deps.extra?.() ?? []) out.add(m);
         return out;
       },
-      pinned: (id) => npcs?.modelPinned(id) ?? false,
+      pinned: (id) => pinned.has(id) || (npcs?.modelPinned(id) ?? false),
       warm: function* (id) {
         const it = deps.warm(id);
         try {
@@ -72,9 +81,11 @@ export class BodyStreaming {
     });
   }
 
-  /** The streamed models in range of a start room (the loading screen's set, D8). */
+  /** The streamed models in range of a start room, and the pinned ones (the loading screen's set, D8). */
   startSet(room: string | null): Set<string> {
-    return modelsInRange(this.deps.range, room, this.deps.runningScenes(), this.deps.npcs?.bodyPlaces() ?? [], this.deps.roomOf);
+    const set = modelsInRange(this.deps.range, room, this.deps.runningScenes(), this.deps.npcs?.bodyPlaces() ?? [], this.deps.roomOf);
+    for (const m of this.pinned) set.add(m);
+    return set;
   }
 
   /** May a body using `model` be built now (the NPC director's `bodyReady`). */

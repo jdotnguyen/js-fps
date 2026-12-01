@@ -19,35 +19,31 @@ import { Flashlight } from '../render/flashlight.ts';
 import { Viewmodel } from '../render/viewmodel/viewmodel.ts';
 import { loadWeaponModels } from '../render/viewmodel/glbWeapons.ts';
 import { GoreSystem } from '../actors/gore.ts';
-import { Humanoid, type HumanoidSpec } from '../actors/humanoid.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { Player, PLAYER_TUNING, type PlayerWorld } from '../actors/player.ts';
+import { PLAYER_BODY_TUNING, PLAYER_EYE_NOD, PlayerBody } from '../actors/playerBody.ts';
 import { PoseLibrary } from '../actors/poses.ts';
-import { CAST } from '../actors/castLooks.ts';
+import { CAST, type CastLook } from '../actors/castLooks.ts';
 import { GILES, OKAFOR } from '../actors/squadLooks.ts';
 import { loadSharedMocapLibrary } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { sharedMotionProfiles } from '../actors/motionProfiles.ts';
-import type { JointName } from '../actors/skeleton.ts';
 import { CollisionWorld } from '../world/collision.ts';
 
 /**
  * Body awareness sandbox (Episode 2 exploration): play in first person as a named character's body, to judge whether a
- * full-body first-person view holds up when you look down. It runs the game's own Player (movement, sprint, jump, look) and
- * Viewmodel (the floating arms and guns), and puts the character's Humanoid under the camera, driven by the player's
- * velocity through the same `steer` the squad uses. The head is collapsed so the camera can sit inside it; the body's arms
- * can be collapsed while a gun is out, since the weapons are the viewmodel's own arms. Open /sandbox/body-awareness.html on
+ * full-body first-person view holds up when you look down. It runs the game's own Player (movement, sprint, jump, look, the
+ * eye nod) and Viewmodel (the floating arms and guns), and the game's own `PlayerBody` (src/actors/playerBody.ts) under the
+ * camera, so what is tuned here is what the game plays. Its sliders write the shared tuning; the placement knobs `back`,
+ * `backDown` and `anchor` and the head-bone camera are the sandbox's own experiments. Open /sandbox/body-awareness.html on
  * a dev server. `window.bodyAwareness` exposes the state, the player and the body.
  */
 
-const TINY = 1e-4;
 const DEG = Math.PI / 180;
 
 /** `gun`: whether picking the body draws the pistol (Heins' part is played unarmed). */
-const BODIES: ReadonlyArray<{ id: string; label: string; spec: Omit<HumanoidSpec, 'role'>; gun: boolean }> = [
-  // Jay's body (data/cast/jay/body.json). 1.85 m to the top of the helmet puts his eyes at the game's 1.7 m eye. No motion profile
-  // of his own yet: the masculine crew default.
-  { id: 'jay', label: 'Jay', spec: { seed: 'jay', outfit: 'security', model: 'jay', height: 1.85, gender: 'm' }, gun: true },
+const BODIES: ReadonlyArray<{ id: string; label: string; spec: CastLook; gun: boolean }> = [
+  { id: 'jay', label: 'Jay', spec: CAST.jay!, gun: true },
   { id: 'heins', label: 'Heins', spec: CAST.heins!, gun: false },
   { id: 'priya', label: 'Priya', spec: CAST.priya!, gun: false },
   { id: 'voss', label: 'Voss', spec: CAST.voss!, gun: false },
@@ -56,6 +52,7 @@ const BODIES: ReadonlyArray<{ id: string; label: string; spec: Omit<HumanoidSpec
 ];
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const round = (v: number, step: number): number => Math.round(v / step) * step;
 
 function gridTexture(): THREE.CanvasTexture {
   // A 1 m deck-plate grid with a faint 25 cm subgrid, so feet sliding against the floor is easy to see.
@@ -183,22 +180,8 @@ async function boot(): Promise<void> {
     backDown: 0,
     /** 0: the body stands at the player's feet (offset by `back`); 1: it is moved so its neck bone sits `neckBack` behind the eye. */
     anchor: 1,
-    neckBack: 0.02,
-    /**
-     * Neck pivot (m): the eye swings round a point this far behind it as the view pitches, as a head nods over the chest, so
-     * looking down carries the eye forward over the toes. The game's camera has none (the eye stays put at any pitch).
-     */
-    neck: 0.16,
     /** Added to the camera height (m): her eyes are lower than the game's 1.7 m eye. */
     eyeOffset: 0,
-    /** Legs turn toward the move direction (strafing turns the hips, backpedalling walks backwards). */
-    legsFollow: true,
-    maxTwist: 70,
-    /** Standing still, the body turns to catch up once the view is this far past it (deg). */
-    idleTwist: 55,
-    /** The view may never be further than this past the body (deg); the body is dragged round. */
-    maxLag: 85,
-    bodyShadow: true,
     roomLight: 1,
     paused: false,
   };
@@ -220,100 +203,45 @@ async function boot(): Promise<void> {
   // ---- The body.
   const gore = new GoreSystem(new Rng('body-awareness-gore'));
   scene.add(gore.group);
-  let body: Humanoid | null = null;
-  let turningInPlace = false;
+  // The game's tuning, shared by every body the sandbox builds; the sliders write it.
+  const tuning = { ...PLAYER_BODY_TUNING };
+  // The game's eye nod (Player.eyeNod, player-body-in-game D3); the "neck pivot" slider writes it.
+  player.eyeNod = PLAYER_EYE_NOD;
+  let body: PlayerBody | null = null;
   const buildBody = (id: string): void => {
-    if (body) {
-      scene.remove(body.group);
-      body.dispose();
-    }
+    body?.dispose();
     const def = BODIES.find((b) => b.id === id) ?? BODIES[0]!;
     state.gun = def.gun;
-    body = new Humanoid({ ...def.spec, role: 'npc', pose: 'idle' }, { poses, gore, bodyModels });
-    body.group.position.set(player.body.x, player.body.y, player.body.z);
-    body.setHeading(player.yaw);
+    body = new PlayerBody(def.spec, { poses, gore, bodyModels }, tuning);
     scene.add(body.group);
-    turningInPlace = false;
   };
   buildBody(state.body);
 
-  const setScale = (h: Humanoid, joints: readonly JointName[], hidden: boolean): void => {
-    for (const j of joints) h.bones[j].scale.setScalar(hidden ? TINY : 1);
-  };
-  const moveDir = new THREE.Vector3();
   const fwd = new THREE.Vector3();
   const tmp = new THREE.Vector3();
-  /** `neckAhead`: how far the neck bone was ahead of the eye (m, along the view) before the neck anchor moved it. */
-  const look = { rel: 0, lag: 0, speed: 0, neckAhead: 0 };
 
-  const driveBody = (h: Humanoid, dt: number): void => {
-    const yaw = player.yaw;
-    const vx = player.velocity.x;
-    const vz = player.velocity.y;
-    const speed = Math.hypot(vx, vz);
-    const moving = speed > 0.25 && player.body.grounded;
-    look.speed = speed;
-    look.rel = 0;
-    if (moving) {
-      let want = yaw;
-      if (state.legsFollow) {
-        let rel = wrap(Math.atan2(-vx, -vz) - yaw);
-        look.rel = rel;
-        // Backpedalling: the legs twist toward the reversed direction and the walk plays backwards.
-        if (Math.abs(rel) > 110 * DEG) rel = wrap(rel - Math.PI);
-        want = yaw + THREE.MathUtils.clamp(rel, -state.maxTwist * DEG, state.maxTwist * DEG);
-      }
-      h.steer(moveDir.set(vx, 0, vz), dt, { maxSpeed: speed, face: want, turnRate: 12, accel: 14 });
-      turningInPlace = false;
-    } else {
-      h.steer(null, dt);
-      // Standing still: the body stays put while the view turns, then turns in place to catch up.
-      const lag = wrap(yaw - h.group.rotation.y);
-      if (Math.abs(lag) > state.idleTwist * DEG) turningInPlace = true;
-      if (turningInPlace) {
-        const step = Math.sign(lag) * Math.min(Math.abs(lag), 4 * dt);
-        h.turnHeading(h.group.rotation.y + step);
-        if (Math.abs(lag) < 3 * DEG) turningInPlace = false;
-      }
-    }
-    // The view never gets further than maxLag past the shoulders: drag the body round.
-    const lag = wrap(yaw - h.group.rotation.y);
-    if (Math.abs(lag) > state.maxLag * DEG) h.turnHeading(yaw - Math.sign(lag) * state.maxLag * DEG);
-    look.lag = wrap(yaw - h.group.rotation.y);
-
-    // Place the body under the camera, pushed back as the view tips down so the camera clears the chest.
+  const driveBody = (pb: PlayerBody, dt: number): void => {
+    // The sandbox's own placement knob: pushed back as the view tips down, before the neck anchor.
     const down = THREE.MathUtils.clamp(-player.pitch / (Math.PI / 2), 0, 1);
-    const back = state.back + state.backDown * down;
-    fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    h.group.position.set(player.body.x, player.body.y, player.body.z).addScaledVector(fwd, -back);
-    h.update(dt, camera.position);
-    // Neck anchor: shift the whole body so the neck bone sits `neckBack` behind the eye (horizontally), whatever the clip does
-    // with the torso. A jog's forward lean otherwise carries the shoulders under or past the eye, and you look down at her back.
-    h.group.updateMatrixWorld(true);
-    const neck = h.jointWorld('neck', tmp);
-    const wantX = player.body.x - fwd.x * state.neckBack;
-    const wantZ = player.body.z - fwd.z * state.neckBack;
-    h.group.position.x += (wantX - neck.x) * state.anchor;
-    h.group.position.z += (wantZ - neck.z) * state.anchor;
-    look.neckAhead = (neck.x - player.body.x) * fwd.x + (neck.z - player.body.z) * fwd.z;
-
-    setScale(h, ['neck'], state.hideHead && !state.thirdPerson);
-    setScale(h, ['head'], state.hideHead && !state.thirdPerson);
-    setScale(h, ['upperArm_L', 'upperArm_R'], state.hideArmsWithGun && state.gun && !state.thirdPerson);
-    h.group.visible = state.showBody;
-    h.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = state.bodyShadow;
+    pb.update(dt, {
+      x: player.body.x,
+      y: player.body.y,
+      z: player.body.z,
+      vx: player.velocity.x,
+      vz: player.velocity.y,
+      grounded: player.body.grounded,
+      yaw: player.yaw,
+      firstPerson: state.hideHead && !state.thirdPerson,
+      armsHidden: state.hideArmsWithGun && state.gun,
+      shown: state.showBody,
+      back: state.back + state.backDown * down,
+      anchor: state.anchor,
     });
   };
 
-  const placeCamera = (h: Humanoid): void => {
-    if (state.camera === 'game' && !state.thirdPerson) {
-      // Neck pivot: at pitch p the eye sits neck * (sin p) forward and neck * (1 - cos p) lower than when level.
-      const p = Math.max(0, -player.pitch);
-      fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-      camera.position.addScaledVector(fwd, state.neck * Math.sin(p));
-      camera.position.y += state.eyeOffset - state.neck * (1 - Math.cos(p));
-    }
+  const placeCamera = (pb: PlayerBody): void => {
+    const h = pb.humanoid;
+    if (state.camera === 'game' && !state.thirdPerson) camera.position.y += state.eyeOffset;
     if (state.camera === 'head' && !state.thirdPerson) {
       h.group.updateMatrixWorld(true);
       h.jointWorld('head', tmp);
@@ -348,20 +276,20 @@ async function boot(): Promise<void> {
     ${slider('back', 'back (negative: forward)', -0.3, 0.3, 0.01, state.back)}
     ${slider('backDown', 'back, looking down', 0, 0.5, 0.01, state.backDown)}
     ${slider('anchor', 'neck anchor (0 feet, 1 neck)', 0, 1, 0.05, state.anchor)}
-    ${slider('neckBack', 'neck behind the eye', -0.1, 0.3, 0.01, state.neckBack)}
-    ${slider('neck', 'neck pivot', 0, 0.3, 0.01, state.neck)}
+    ${slider('neckBack', 'neck behind the eye', -0.1, 0.3, 0.01, tuning.neckBack)}
+    ${slider('neck', 'neck pivot', 0, 0.3, 0.01, player.eyeNod)}
     ${slider('eyeOffset', 'eye height offset', -0.25, 0.1, 0.01, state.eyeOffset)}
-    <h4>Turning</h4>
-    <label><input id="legs" type="checkbox" checked> legs turn toward the move direction</label>
-    ${slider('maxTwist', 'leg twist max', 0, 90, 5, state.maxTwist)}
-    ${slider('idleTwist', 'turn in place after', 10, 90, 5, state.idleTwist)}
-    ${slider('maxLag', 'view past body max', 30, 120, 5, state.maxLag)}
+    <h4>Turning (the game's tuning)</h4>
+    ${slider('maxTwist', 'leg twist max (0: legs face the view)', 0, 90, 5, round(tuning.maxTwist / DEG, 5))}
+    ${slider('backpedal', 'backpedal past', 90, 180, 5, round(tuning.backpedal / DEG, 5))}
+    ${slider('idleTwist', 'turn in place after', 10, 90, 5, round(tuning.idleTwist / DEG, 5))}
+    ${slider('idleTurnRate', 'turn in place rate (rad/s)', 1, 10, 0.5, tuning.idleTurnRate)}
+    ${slider('maxLag', 'view past body max', 30, 120, 5, round(tuning.maxLag / DEG, 5))}
     <h4>Light</h4>
     ${slider('room', 'room light', 0, 1.5, 0.05, state.roomLight)}
-    <label><input id="shadow" type="checkbox" checked> the body casts shadows</label>
     <div id="readout"></div>`;
   const $ = <T extends HTMLElement>(id: string): T => panel.querySelector<T>(`#${id}`)!;
-  const check = (id: string, key: 'showBody' | 'gun' | 'hideHead' | 'hideArmsWithGun' | 'thirdPerson' | 'legsFollow' | 'bodyShadow'): void => {
+  const check = (id: string, key: 'showBody' | 'gun' | 'hideHead' | 'hideArmsWithGun' | 'thirdPerson'): void => {
     $<HTMLInputElement>(id).onchange = (e) => (state[key] = (e.target as HTMLInputElement).checked);
   };
   check('showBody', 'showBody');
@@ -369,8 +297,6 @@ async function boot(): Promise<void> {
   check('hideHead', 'hideHead');
   check('hideArms', 'hideArmsWithGun');
   check('third', 'thirdPerson');
-  check('legs', 'legsFollow');
-  check('shadow', 'bodyShadow');
   const range = (id: string, apply: (v: number) => void): void => {
     $<HTMLInputElement>(id).oninput = (e) => {
       const v = Number((e.target as HTMLInputElement).value);
@@ -380,13 +306,15 @@ async function boot(): Promise<void> {
   };
   range('back', (v) => (state.back = v));
   range('backDown', (v) => (state.backDown = v));
-  range('neck', (v) => (state.neck = v));
+  range('neck', (v) => (player.eyeNod = v));
   range('anchor', (v) => (state.anchor = v));
-  range('neckBack', (v) => (state.neckBack = v));
+  range('neckBack', (v) => (tuning.neckBack = v));
   range('eyeOffset', (v) => (state.eyeOffset = v));
-  range('maxTwist', (v) => (state.maxTwist = v));
-  range('idleTwist', (v) => (state.idleTwist = v));
-  range('maxLag', (v) => (state.maxLag = v));
+  range('maxTwist', (v) => (tuning.maxTwist = v * DEG));
+  range('backpedal', (v) => (tuning.backpedal = v * DEG));
+  range('idleTwist', (v) => (tuning.idleTwist = v * DEG));
+  range('idleTurnRate', (v) => (tuning.idleTurnRate = v));
+  range('maxLag', (v) => (tuning.maxLag = v * DEG));
   range('room', (v) => setRoomLight((state.roomLight = v)));
   $<HTMLSelectElement>('body').onchange = (e) => {
     buildBody((state.body = (e.target as HTMLSelectElement).value));
@@ -410,7 +338,10 @@ async function boot(): Promise<void> {
 
   const readout = $('readout');
   let readoutT = 0;
-  const writeReadout = (h: Humanoid): void => {
+  const writeReadout = (pb: PlayerBody): void => {
+    const h = pb.humanoid;
+    const speed = Math.hypot(player.velocity.x, player.velocity.y);
+    const rel = speed > 0.25 ? wrap(Math.atan2(-player.velocity.x, -player.velocity.y) - player.yaw) : 0;
     h.group.updateMatrixWorld(true);
     const head = h.jointWorld('head', new THREE.Vector3());
     const chest = h.jointWorld('chest', new THREE.Vector3());
@@ -419,10 +350,10 @@ async function boot(): Promise<void> {
       `head bone  ${(head.y - player.body.y).toFixed(2)} m above the feet`,
       `camera     ${(camera.position.y - player.body.y).toFixed(2)} m (${state.camera})`,
       `cam-chest  ${camera.position.distanceTo(chest).toFixed(2)} m`,
-      `neck ahead ${look.neckAhead.toFixed(2)} m of the eye, before the anchor`,
-      `speed      ${look.speed.toFixed(2)} m/s${player.sprinting ? ' (sprint)' : ''}`,
-      `move dir   ${(look.rel / DEG).toFixed(0)} deg from the view`,
-      `view-body  ${(look.lag / DEG).toFixed(0)} deg${turningInPlace ? ' (turning in place)' : ''}`,
+      `neck ahead ${pb.neckAhead.toFixed(2)} m of the eye, before the anchor`,
+      `speed      ${speed.toFixed(2)} m/s${player.sprinting ? ' (sprint)' : ''}`,
+      `move dir   ${(rel / DEG).toFixed(0)} deg from the view`,
+      `view-body  ${(pb.lag / DEG).toFixed(0)} deg${pb.turningInPlace ? ' (turning in place)' : ''}`,
       `backward   ${h.backward}`,
       `pitch      ${(player.pitch / DEG).toFixed(0)} deg`,
     ].join('\n');
@@ -461,7 +392,19 @@ async function boot(): Promise<void> {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  (window as unknown as { bodyAwareness: unknown }).bodyAwareness = { state, player, get body() { return body; }, camera, viewmodel };
+  (window as unknown as { bodyAwareness: unknown }).bodyAwareness = {
+    state,
+    tuning,
+    player,
+    get body() {
+      return body?.humanoid;
+    },
+    get playerBody() {
+      return body;
+    },
+    camera,
+    viewmodel,
+  };
 }
 
 void boot();

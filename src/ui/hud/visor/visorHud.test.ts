@@ -91,7 +91,7 @@ function setup(t: TestContext) {
   const settings: VisorSettings = { reducedMotion: false, reducedFlashing: false, hudOpacity: 0.85, hudScale: 1, calmHud: true };
   const camera = { position: { x: 0, y: 1.7, z: 0 }, rotation: { x: 0, y: 0, z: 0 } };
   const vitals = { hp: 100, state: 'alive' as VitalState, bleed: 0, revivesLeft: 1 as number | null };
-  const body = { vitals, stamina: PLAYER_TUNING.sprintMax, isExhausted: false, sprinting: false, eyePosition: (v: { set(x: number, y: number, z: number): unknown }) => v.set(0, 1.7, 0) };
+  const body = { vitals, stamina: PLAYER_TUNING.sprintMax, isExhausted: false, sprinting: false, eyePosition: (v: { set(x: number, y: number, z: number): unknown }) => v.set(0, 1.7, 0), viewEye: (v: { set(x: number, y: number, z: number): unknown }) => v.set(0, 1.7, 0) };
   const player = body as unknown as Player;
   let ammo: AmmoPoll | null = { name: 'pistol', loaded: 12, reserve: 36, mag: 12, reloading: false };
   hud.setAmmoSource(() => ammo);

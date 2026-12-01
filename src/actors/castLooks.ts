@@ -9,12 +9,24 @@ import { GILES, OKAFOR } from './squadLooks.ts';
  *
  * Outfits are the five body outfits (ADR-0006) recoloured through `look.outfitColors`.
  */
-export type CastLook = Pick<HumanoidSpec, 'seed' | 'outfit' | 'height' | 'build' | 'look' | 'pose' | 'model' | 'profile' | 'infection'>;
+export type CastLook = Pick<HumanoidSpec, 'seed' | 'outfit' | 'height' | 'build' | 'look' | 'pose' | 'model' | 'profile' | 'infection' | 'gender'>;
 
 /** Named characters, by look id. */
 const NAMED: Record<string, CastLook> = {
   giles: GILES,
   okafor: OKAFOR,
+  /**
+   * Jay, Episode 1's player: the body under the first-person camera (first-person-body spec, player-body-in-game D4).
+   * Imported body (data/cast/jay/body.json): the "Black Squad Soldier" model. 1.85 m to the top of the helmet puts his eyes
+   * at the game's 1.7 m eye. No motion profile of his own yet: the masculine crew default.
+   */
+  jay: {
+    seed: 'jay',
+    model: 'jay',
+    outfit: 'security',
+    height: 1.85,
+    gender: 'm',
+  },
   /**
    * Priya Anand, 29, Okafor's nurse. Imported body (data/cast/priya/body.json): the "elegant woman" Character Creator model (light blue
    * rolled-sleeve blouse, white knee-length skirt, shoulder-length light-brown hair). `outfit`/`look` below only apply if it fails to

@@ -219,7 +219,8 @@ export class VisorHud {
       {
         yaw: camera.rotation.y,
         pitch: camera.rotation.x,
-        bob: camera.position.y - player.eyePosition(this.eye).y,
+        // Against the nodded eye, so looking down with a body (player-body-in-game D3) is not read as bob.
+        bob: camera.position.y - player.viewEye(this.eye).y,
         scale: settings.hudScale,
         reduced: settings.reducedMotion,
       },

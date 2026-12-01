@@ -61,7 +61,7 @@ class StubLibrary {
   }
 }
 
-function setup() {
+function setup(opts: { pinned?: readonly string[]; streamed?: readonly string[] } = {}) {
   const data = twoRooms();
   const materials = createMaterials(8, 4);
   const level = new Level(data, { materials, registry: new KitRegistry({ glb: {} }), events: new EventBus(), scene: new THREE.Scene(), inventory: null });
@@ -72,8 +72,9 @@ function setup() {
   const eye = new THREE.Vector3(door.x, 1.7, door.z - 1.2);
   const streaming = new BodyStreaming({
     library: lib,
-    range: new BodyModelRange(data, [], (m) => m === 'office3'),
-    streamed: ['office3'],
+    range: new BodyModelRange(data, [], (m) => (opts.streamed ?? ['office3']).includes(m)),
+    streamed: opts.streamed ?? ['office3'],
+    ...(opts.pinned ? { pinned: opts.pinned } : {}),
     doors: data.doors,
     playerRoom: () => level.roomAt(eye)?.data.id ?? null,
     roomOf: (p) => level.roomAt(new THREE.Vector3(p.x, p.y + 0.5, p.z))?.data.id ?? null,
@@ -132,5 +133,25 @@ test('body streaming: the start set is what is in range of the start room', () =
   const { streaming, done } = setup();
   assert.deepEqual([...streaming.startSet('A')], ['office3']);
   assert.deepEqual([...streaming.startSet(null)], []);
+  done();
+});
+
+// body-model-streaming "The player's body far from any NPC using it" (openspec player-body-in-game D8).
+test("body streaming: the player's body is in the start set and stays loaded out of range for the whole session", () => {
+  const streamed = ['office3', 'jay'];
+  for (const pinned of [['jay'], []]) {
+    const { streaming, lib, done } = setup({ pinned, streamed });
+    const start = streaming.startSet('A');
+    assert.equal(start.has('jay'), pinned.length > 0, 'loaded before the fade only when pinned');
+    // The loading screen loads and warms the start set; then no room uses Jay's model.
+    lib.states.set('jay', 'ready');
+    streaming.streamer.adoptWarmed(['jay']);
+    for (let t = 0; t < 120; t += 0.5) streaming.tick(0.5);
+    if (pinned.length) assert.equal(lib.state('jay'), 'ready', 'never released while the session runs');
+    else assert.equal(lib.state('jay'), 'absent', 'an unpinned model out of range is released after 30 s');
+    done();
+  }
+  const { streaming, done } = setup({ pinned: ['jay'] });
+  assert.equal(streaming.startSet('A').has('jay'), false, 'a resident model is not the streamer to hold');
   done();
 });

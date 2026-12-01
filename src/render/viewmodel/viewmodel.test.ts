@@ -40,7 +40,7 @@ interface Rig {
   log: { t: number; what: string }[];
 }
 
-function rig(reducedMotion = false): Rig {
+function rig(reducedMotion = false, show: { armed: boolean; visible: boolean } = { armed: true, visible: true }): Rig {
   const events = new EventBus();
   const down = new Set<string>();
   const input = { locked: true, isDown: (a: string) => down.has(a), consumeWheel: () => 0 } as unknown as Input;
@@ -57,7 +57,8 @@ function rig(reducedMotion = false): Rig {
     events,
     models,
     enabled: () => true,
-    visible: () => true,
+    visible: () => show.visible,
+    armed: () => show.armed,
     reducedMotion: () => reducedMotion,
   });
   let t = 0;
@@ -456,4 +457,23 @@ test('a new viewmodel starts on the stock loadout, and setAmmo puts saved counts
   assert.deepEqual(vm.ammoOf('pistol'), { loaded: 7, reserve: 24 });
   vm.setAmmo('shotgun', 40, -3);
   assert.deepEqual(vm.ammoOf('shotgun'), { loaded: 6, reserve: 0 });
+});
+
+// first-person-body spec "The body's arms give way to the viewmodel in play" (openspec player-body-in-game D5).
+test("armsShown: the viewmodel's arms are shown with the gun out or a held prop, not unarmed or hidden", () => {
+  const show = { armed: false, visible: true };
+  const r = rig(false, show);
+  assert.equal(r.vm.armsShown, false, 'unarmed with no held prop: the body draws its own arms');
+  r.vm.setHeldProp('power_cell');
+  r.step(0.45);
+  assert.equal(r.vm.armsShown, true, 'a held prop');
+  r.vm.setHeldProp(null);
+  r.step(0.45);
+  assert.equal(r.vm.armsShown, false, 'the prop put away');
+  show.armed = true;
+  r.step(0.1);
+  assert.equal(r.vm.armsShown, true, 'the gun out');
+  show.visible = false;
+  r.step(0.1);
+  assert.equal(r.vm.armsShown, false, 'the viewmodel hidden');
 });

@@ -1,5 +1,6 @@
 import { arr, bool, num, numRange, obj, oneOf, optional, record, str, tuple3, ValidationError, type Infer, type Validator } from '../../core/validate.ts';
 import { AMMO_WEAPONS } from '../../game/loadout.ts';
+import { CAST } from '../../actors/castLooks.ts';
 
 /**
  * An episode's manifest (`data/episodes/<id>/episode.json`; episode-content-folders D1, add-episode-select D1): what the
@@ -37,6 +38,11 @@ const shape = {
   card: optional(obj({ title: str, sub: str, s: optional(numRange(0.5, 60)) })),
   /** What a new game of the episode starts with (episode-select spec). */
   startLoadout: optional(obj(loadoutShape)),
+  /**
+   * Whose body the player has under the camera: a named look in `CAST` (src/actors/castLooks.ts; first-person-body spec,
+   * player-body-in-game D4). None: no body and no eye nod. Playable episodes only.
+   */
+  playerBody: optional(str),
 };
 
 export type EpisodeManifest = Infer<typeof shape>;
@@ -52,8 +58,11 @@ export function episodeValidator(folder: string, levels?: ReadonlySet<string>): 
       if (levels && !levels.has(e.level!)) throw new ValidationError(`${p} > level`, `no level "${e.level}"`);
       if (!e.startLoadout!.weapons.includes('pistol')) throw new ValidationError(`${p} > startLoadout > weapons`, 'the pistol is always carried');
       for (const w of e.startLoadout!.weapons) if (!e.startLoadout!.ammo[w]) throw new ValidationError(`${p} > startLoadout > ammo`, `no ammo for "${w}"`);
+      if (e.playerBody !== undefined && !Object.hasOwn(CAST, e.playerBody)) {
+        throw new ValidationError(`${p} > playerBody`, `no named look "${e.playerBody}" (src/actors/castLooks.ts)`);
+      }
     } else {
-      for (const k of ['level', 'startLoadout', 'coldOpen', 'card'] as const) {
+      for (const k of ['level', 'startLoadout', 'coldOpen', 'card', 'playerBody'] as const) {
         if (e[k] !== undefined) throw new ValidationError(`${p} > ${k}`, 'a Coming soon episode has none');
       }
     }

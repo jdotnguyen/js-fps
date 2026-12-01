@@ -262,6 +262,8 @@ test('profiles on today\'s clips: a named character whose own motion has not lan
   for (const [id, look] of Object.entries(named)) {
     // Creatures are not named characters and have no motion profile of their own (castMotionCoverage.test.ts).
     if (id === 'lab_creature' || id === 'flood_elite' || id === 'cook') continue;
+    // Nor is the player's own body (player-body-in-game D4): it had no motion before profiles, and plays the crew default.
+    if (id === 'jay') continue;
     if (OWN_MOTION_LANDED.has(id)) {
       const a = anim(new Humanoid({ ...look, role: 'npc' }, ctx()));
       // Its own capture for each (Voss, who has no lines, talks with her idle).

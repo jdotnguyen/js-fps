@@ -16,7 +16,9 @@ import { readLevel } from '../data/levels/readLevel.ts';
 const NAMED: Record<string, string | undefined> = { giles: GILES.profile, okafor: OKAFOR.profile };
 // Creatures are not named characters: they have no motion profile of their own.
 const CREATURES = new Set(['lab_creature', 'flood_elite']);
-for (const [look, c] of Object.entries(CAST)) if (!CREATURES.has(look)) NAMED[look] = c.profile;
+// Nor are the player's own bodies (player-body-in-game D4): the player moves them, so no scene asks anything of them.
+const PLAYER_BODIES = new Set(['jay']);
+for (const [look, c] of Object.entries(CAST)) if (!CREATURES.has(look) && !PLAYER_BODIES.has(look)) NAMED[look] = c.profile;
 
 /**
  * Characters whose own motion has landed (tasks 6.x): every request of theirs must be covered by their own profile.

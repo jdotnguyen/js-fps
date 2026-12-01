@@ -37,3 +37,16 @@ test('episodes: the D1 checks fail with a readable path', () => {
   assert.throws(() => one(ok, { 'data/episodes/ep03/episode.json': { ...soon, id: 'ep03', number: 3 } }), /without gaps or repeats, expected 2, got 3/);
   assert.throws(() => one({ ...ok, number: 2 }), /expected 1, got 2/);
 });
+
+test("episodes: the player's body names a cast look, on playable episodes only (first-person-body spec, player-body-in-game D4)", () => {
+  const ok = JSON.parse(readFileSync(new URL('episode.json', episodeDir('ep01')), 'utf8')) as Record<string, unknown>;
+  const soon = { id: 'ep02', number: 2, title: 'Soon', status: 'comingSoon', art: 'a.webp' };
+  const one = (raw: unknown, extra: Record<string, unknown> = {}) => validateEpisodes({ 'data/episodes/ep01/episode.json': raw, ...extra });
+  assert.equal(validateEpisodes(files())[0]!.playerBody, 'jay', 'Episode 1 is played as Jay');
+  assert.equal(one({ ...ok, playerBody: 'heins' })[0]!.playerBody, 'heins', 'any named look will do');
+  assert.equal(one({ ...ok, playerBody: undefined })[0]!.playerBody, undefined, 'none: no body');
+  assert.throws(() => one({ ...ok, playerBody: 'nobody' }), /ep01\/episode\.json > playerBody: no named look "nobody"/);
+  assert.throws(() => one({ ...ok, playerBody: 'toString' }), /playerBody: no named look "toString"/);
+  assert.throws(() => one({ ...ok, playerBody: 'security' }), /playerBody: no named look "security"/, 'a generic crew look is not a named character');
+  assert.throws(() => one(ok, { 'data/episodes/ep02/episode.json': { ...soon, playerBody: 'heins' } }), /ep02\/episode\.json > playerBody: a Coming soon episode has none/);
+});

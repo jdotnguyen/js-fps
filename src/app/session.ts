@@ -116,6 +116,8 @@ import { TutorialPrompts } from '../ui/tutorialPrompts.ts';
 import { TutorialProfile } from '../ui/tutorials.ts';
 import { loadWeaponModels } from '../render/viewmodel/glbWeapons.ts';
 import { Viewmodel } from '../render/viewmodel/viewmodel.ts';
+import { PLAYER_EYE_NOD, PlayerBody } from '../actors/playerBody.ts';
+import { CAST } from '../actors/castLooks.ts';
 import { loadSquadPistolModel } from '../actors/squadPistol.ts';
 import { Squad } from '../ai/squad.ts';
 import { REVIVE_TASK } from '../ai/squadBrain.ts';
@@ -149,7 +151,7 @@ import overheardJson from '../data/episodes/ep01/overheard.json';
 import creditsJson from '../data/episodes/ep01/credits.json';
 import { validateCredits } from '../data/types/credits.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
-import { episode as episodeManifest, episodeAfter } from './episodes.ts';
+import { EPISODES, episode as episodeManifest, episodeAfter } from './episodes.ts';
 import type { CreditsShowOptions } from './creditsRun.ts';
 import type { ProfileStore } from '../game/profile.ts';
 import { DEFAULT_EPISODE } from '../game/game.ts';
@@ -333,6 +335,18 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           ? (episodeManifest(intent.save.next ?? '').level ?? null)
           : intent.save.level;
   const levelId = levelParam === 'demo' || levelParam === 'lab' || levelParam === 'corner' ? null : (levelParam ?? DEFAULT_LEVEL);
+  // The episode this load plays (the game is told the same one further down) and the body its player has (player-body-in-game
+  // D4). `?body=off` plays with no body and no eye nod, to compare against the old view (D10).
+  const sessionEpisode =
+    intent.kind === 'newGame'
+      ? (intent.episode ?? DEFAULT_EPISODE)
+      : intent.kind === 'nextEpisode'
+        ? (intent.save.next ?? DEFAULT_EPISODE)
+        : intent.kind === 'load'
+          ? intent.save.episode
+          : DEFAULT_EPISODE;
+  const playerBodyLookId = new URLSearchParams(location.search).get('body') === 'off' ? undefined : EPISODES.find((e) => e.id === sessionEpisode)?.playerBody;
+  const playerBodyLook = playerBodyLookId ? (CAST[playerBodyLookId] ?? null) : null;
 
   // A world built at the title is adopted whole, with the bus, inventory, scene and materials it was built against
   // (title-preload design D9); a miss, a mismatch or a failure gives null and the normal load runs.
@@ -370,6 +384,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let npcs: NpcDirector | null = null;
   let enemies: ReturnType<typeof setupEnemies> | null = null;
   let viewmodel: Viewmodel | null = null;
+  /** The player's own body under the camera (first-person-body spec); null when the episode names none, or with `?body=off`. */
+  let playerBody: PlayerBody | null = null;
   let juggernaut: Juggernaut | null = null;
   /** Sample bodies whose materials keep their shader programs alive for the session. */
   let warmBodies: WarmBodies | null = null;
@@ -510,6 +526,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     splashes = null;
     viewmodel?.dispose();
     viewmodel = null;
+    playerBody?.dispose();
+    playerBody = null;
     enemies?.director.dispose();
     enemies = null;
     npcs?.dispose();
@@ -817,6 +835,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         playerRoom: () => lvl.currentRoomId(),
         roomOf: (p) => lvl.roomAt(roomPoint.set(p.x, p.y + 0.5, p.z))?.data.id ?? null,
         runningScenes: () => sequences?.running().map((r) => r.id) ?? [],
+        // The player's body is loaded before the fade and held for the session (D8).
+        pinned: playerBodyLook?.model ? [playerBodyLook.model] : [],
         npcs: {
           bodyPlaces: () => npcs?.bodyPlaces() ?? [],
           modelPinned: (m) => npcs?.modelPinned(m) ?? false,
@@ -902,7 +922,22 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     freeCam.speed = 2.5;
     freeCam.bounds = world.bounds;
 
-    feedGl = createFeedGl({ renderer, scene, view: level ? (eye, draw, cam) => level!.renderFromEye(eye, draw, cam) : null });
+    // The player's body is left out of the feeds (D7): seen from outside it has no head.
+    feedGl = createFeedGl({
+      renderer,
+      scene,
+      view: (eye, draw, cam) => {
+        const body = playerBody?.group;
+        const was = body?.visible ?? false;
+        if (body) body.visible = false;
+        try {
+          if (level) level.renderFromEye(eye, draw, cam);
+          else draw();
+        } finally {
+          if (body) body.visible = was;
+        }
+      },
+    });
     cameraFeeds = new CameraFeeds({ root: world.group, draw: feedGl });
     events.on('level:reset', () => cameraFeeds!.reset());
 
@@ -1361,7 +1396,28 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       reducedMotion: () => settings.get().reducedMotion,
       owns: (id) => id === 'pistol' || !(level?.source.pickups ?? []).some((p) => p.kind === 'weapon_shotgun') || game.flags['weapon:shotgun'] === true,
     });
-    if (waterSystem) waterSystem.hideFromReflection = () => viewmodel!.group.children.filter((c) => !(c instanceof THREE.Light));
+    // The player's body under the camera (first-person-body spec, player-body-in-game D1-D6): the episode's named look,
+    // driven in the render step. Its eye nods over it.
+    if (playerBodyLook) {
+      playerBody = new PlayerBody(playerBodyLook, {
+        poses: new PoseLibrary(loadPoseFile(posesJson)),
+        gore,
+        bodyModels,
+        colliders: world.playerWorld.colliders,
+        // Wet legs in standing water; the player's own slosh and footsteps are already heard, so none from the body.
+        ...(level && level.water.all().length ? { waterDepth: (x: number, y: number, z: number) => level!.water.depthAt(x, y, z) } : {}),
+      });
+      scene.add(playerBody.group);
+      player.eyeNod = PLAYER_EYE_NOD;
+    }
+    // Neither the viewmodel nor the player's body is in the water's mirror (D7).
+    if (waterSystem) {
+      waterSystem.hideFromReflection = () => {
+        const hide = viewmodel!.group.children.filter((c) => !(c instanceof THREE.Light));
+        if (playerBody) hide.push(playerBody.group);
+        return hide;
+      };
+    }
     hud.setAmmoSource(() => {
       if (!sidearmUp()) return null;
       const id = viewmodel!.weapon;
@@ -2134,7 +2190,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
       // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
-      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, level, player, game };
+      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -2486,6 +2542,23 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
         tutorials.render();
         game.render(sceneDt);
+        // The player's body (D9): after the look and the camera, before the viewmodel. It reads last step's velocity.
+        if (playerBody) {
+          // D6: hidden while downed or dead and outside play; whole (head included) in the fly camera.
+          // A frozen scene (sceneDt 0) leaves it as it is, once it has been put at the feet.
+          playerBody.update(sceneDt, {
+            x: player.body.x,
+            y: player.body.y,
+            z: player.body.z,
+            vx: player.velocity.x,
+            vz: player.velocity.y,
+            grounded: player.body.grounded,
+            yaw: player.yaw,
+            firstPerson: !game.flying,
+            armsHidden: viewmodel!.armsShown,
+            shown: game.mode !== 'title' && player.alive,
+          });
+        }
         // Optional screenshot view pinning (`window.__view`).
         const view = (globalThis as { __view?: { at: [number, number, number]; look: [number, number, number] } }).__view;
         if (view) {
