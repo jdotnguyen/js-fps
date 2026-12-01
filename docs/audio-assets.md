@@ -26,6 +26,7 @@ add an entry there, then generate it:
 | Ambience beds, spatial emitters, one-shots | `npm run ambience:generate -- --id <id>` | `public/assets/audio/ambience/` |
 | Door motion and access feedback | `npm run doors:generate -- --id <id>` | `public/assets/audio/doors/` |
 | Footsteps | `npm run footsteps:generate -- --id <id>` | `public/assets/audio/footsteps/` |
+| Creature movement, cover strikes, arm swings, blind vocalisations, and passive loops | `npm run creatures:generate -- --id <id>` | `public/assets/audio/creatures/` |
 | Supply pickups: pistol rounds, shotgun shells, medkit | `npm run pickups:generate -- --id <id>` | `public/assets/audio/pickups/` |
 | Infected-kill body sounds (bone crunches, tearing, the burst, blood on glass, drips, the creature), and the player's own hit impacts and low-health heartbeat | `npm run gore:generate -- --id <id>` | `public/assets/audio/gore/` |
 | Spent-casing landings (brass and shotgun hulls, per floor surface). Its manifest mixes CC0 cuts, whose raw downloads live in `../audio-src/casings/`, with ElevenLabs prompts | `npm run casings:generate -- --id <id>` | `public/assets/audio/weapons/casings/` |

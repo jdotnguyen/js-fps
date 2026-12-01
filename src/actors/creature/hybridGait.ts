@@ -17,6 +17,9 @@ import type { SequencePlayer } from './sequences.ts';
 
 export type HybridMode = 'standing' | 'prowl' | 'coil' | 'bound' | 'sweep' | 'settling';
 
+/** Non-footfall audio/acting cues emitted by `HybridGait` (openspec stalker-audio D3). */
+export type StalkerCue = 'coil' | 'bound' | 'sweep' | 'armSwing';
+
 export interface HybridGaitParams {
   prowlStride: number;
   prowlDuty: number;
@@ -37,20 +40,20 @@ export interface HybridGaitParams {
 }
 
 export const DEFAULT_HYBRID_GAIT: HybridGaitParams = {
-  prowlStride: 0.95,
+  prowlStride: 1.15,
   prowlDuty: 0.62,
-  prowlLift: 0.15,
-  prowlBob: 0.028,
+  prowlLift: 0.18,
+  prowlBob: 0.034,
   prowlRollDeg: 3.5,
-  boundStride: 1.65,
+  boundStride: 1.7,
   boundDuty: 0.34,
-  boundFootLift: 0.30,
-  boundHandLift: 0.32,
-  boundBob: 0.06,
+  boundFootLift: 0.34,
+  boundHandLift: 0.36,
+  boundBob: 0.05,
   boundMaxBankDeg: 18,
-  coilHandLocal: [-0.28, 0.015, 0.42],
-  boundHandLocal: [-0.24, 0.015, 0.42],
-  settleThreshold: 0.14,
+  coilHandLocal: [-0.34, 0.015, 0.51],
+  boundHandLocal: [-0.30, 0.015, 0.61],
+  settleThreshold: 0.16,
 };
 
 interface LimbState {
@@ -87,6 +90,8 @@ export class HybridGait {
   readonly params: HybridGaitParams;
   /** Called once per limb landing at its world touchdown point. */
   onTouchdown: ((side: LimbSide, point: THREE.Vector3, kind: LimbKind) => void) | null = null;
+  /** Called on mode/action cues (`coil`, `bound`, `sweep`, and `armSwing` during `frantic_sweep`). */
+  onCue: ((cue: StalkerCue, point: THREE.Vector3) => void) | null = null;
 
   private readonly rig: CreatureRig;
   private readonly root: THREE.Object3D;
@@ -111,6 +116,8 @@ export class HybridGait {
   private coilT = 0;
   private settleQueue: LimbState[] = [];
   private sweepActs: SequencePlayer | null = null;
+  private sweepT = 0;
+  private sweepSwingsFired = 0;
 
   /**
    * Build on a creature already posed in its standing pose (`standPose`, e.g. `standing_prowl`), with no limb targets set,
@@ -266,6 +273,7 @@ export class HybridGait {
         this.rig.setLimbTarget(side, l.planted);
       }
     }
+    this.onCue?.('coil', this.cuePosition());
   }
 
   /** Launch an explosive asymmetric tripod/quadruped bound along a polyline path (3.5-4.5 m/s). */
@@ -291,6 +299,7 @@ export class HybridGait {
       this.limbs['arm.R'].landAt.copy(this.homeWorldAt(this.limbs['arm.R'], this.s + this.params.boundStride * 0.4));
     }
     this.syncStanceFlags(this.params.boundDuty, BOUND_OFFSETS);
+    this.onCue?.('bound', this.cuePosition());
   }
 
   /** Rear up over planted feet and play the frantic dual-claw sweep sequence. */
@@ -303,6 +312,8 @@ export class HybridGait {
     this.settleQueue = [];
     this.armRWeight = 0;
     this.sweepActs = acts;
+    this.sweepT = 0;
+    this.sweepSwingsFired = 0;
     this.rig.setLimbWeight('arm.L', 0);
     this.rig.setLimbWeight('arm.R', 0);
     this.rig.setLimbTarget('arm.L', null);
@@ -316,6 +327,7 @@ export class HybridGait {
     this.root.position.y = this.ground;
     this.root.rotation.set(0, this.yaw, 0, 'YXZ');
     acts.play('frantic_sweep');
+    this.onCue?.('sweep', this.cuePosition());
   }
 
   /** Stop gait and release all limb IK targets (for manual sandbox posing/dragging). */
@@ -340,6 +352,15 @@ export class HybridGait {
     if (this._mode === 'standing') return;
 
     if (this._mode === 'sweep') {
+      this.sweepT += h;
+      // Fire armSwing cues at the two peak dual-claw slashes of `frantic_sweep` (0.16 s and 0.56 s).
+      if (this.sweepSwingsFired === 0 && this.sweepT >= 0.16) {
+        this.sweepSwingsFired = 1;
+        this.onCue?.('armSwing', this.cuePosition());
+      } else if (this.sweepSwingsFired === 1 && this.sweepT >= 0.56) {
+        this.sweepSwingsFired = 2;
+        this.onCue?.('armSwing', this.cuePosition());
+      }
       this.root.position.y = this.ground;
       this.root.rotation.set(0, this.yaw, 0, 'YXZ');
       for (const side of ['leg.L', 'leg.R'] as const) this.rig.setLimbTarget(side, this.limbs[side].planted);
@@ -450,7 +471,7 @@ export class HybridGait {
     // Body bob and subtle stride roll/pitch (prowl drops slightly to bend the knees into a predatory crouch).
     const bob = isBound
       ? Math.max(0, Math.sin((this.phase - 0.76) * Math.PI * 2)) * this.params.boundBob
-      : -0.09 + Math.abs(Math.sin(this.phase * Math.PI * 2)) * this.params.prowlBob;
+      : -0.11 + Math.abs(Math.sin(this.phase * Math.PI * 2)) * this.params.prowlBob;
     const strideRoll = isBound ? 0 : Math.sin(this.phase * Math.PI * 2) * this.params.prowlRollDeg * D2R;
     const boundPitch = isBound ? Math.sin(this.phase * Math.PI * 2) * 0.08 : 0;
 
@@ -590,6 +611,10 @@ export class HybridGait {
       this.rig.setLimbTarget('arm.R', null);
       this._mode = 'standing';
     }
+  }
+
+  private cuePosition(): THREE.Vector3 {
+    return this.rig.aimPoint(new THREE.Vector3());
   }
 
   private plantFeetAtHomes(): void {

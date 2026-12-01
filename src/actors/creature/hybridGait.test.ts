@@ -179,3 +179,19 @@ test('frantic sweep keeps feet planted within 2 cm, stays inside limits, and ret
   assert.ok(maxFootDrift <= 0.02, `max foot drift during sweep ${(maxFootDrift * 100).toFixed(2)} cm`);
   assert.ok(sawWideArm, 'right arm reared/swept clear during frantic_sweep');
 });
+
+test('onCue fires coil, bound, sweep, and two armSwing cues during frantic_sweep', async () => {
+  const s = await makeStalker();
+  const cues: string[] = [];
+  s.onCue = (cue) => cues.push(cue);
+
+  s.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+  s.gait.coil(new THREE.Vector3(0, 1, 4));
+  s.gait.bound([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 3)], 4.0);
+  s.gait.sweep(s.acts);
+
+  const dt = 1 / 60;
+  for (let i = 0; i < 120 && s.gait.active; i++) s.update(dt);
+
+  assert.deepEqual(cues, ['coil', 'bound', 'sweep', 'armSwing', 'armSwing']);
+});

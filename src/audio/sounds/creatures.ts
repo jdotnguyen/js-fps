@@ -11,6 +11,22 @@ export const samples = {
   // The Juggernaut's gait touchdowns (openspec juggernaut-walk-and-roar D8; ElevenLabs, scripts/footsteps-generate.ts).
   juggernautStep: [1, 2, 3, 4].map((i) => `assets/audio/footsteps/foot-juggernaut-step-${i}.mp3`),
   juggernautKnuckle: [1, 2, 3].map((i) => `assets/audio/footsteps/foot-juggernaut-knuckle-${i}.mp3`),
+  // The Stalker's floor locomotion, cover strikes, arm swings, blind vocalisations, and passive loop (openspec stalker-audio;
+  // ElevenLabs, scripts/creatures-generate.ts).
+  stalkerStepProwlMetal: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-prowl-metal-${i}.mp3`),
+  stalkerStepBoundMetal: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-bound-metal-${i}.mp3`),
+  stalkerHandSlamMetal: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hand-slam-metal-${i}.mp3`),
+  stalkerStepGrate: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-grate-${i}.mp3`),
+  stalkerStepProwlConcrete: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-prowl-concrete-${i}.mp3`),
+  stalkerStepBoundConcrete: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-bound-concrete-${i}.mp3`),
+  stalkerHandSlamConcrete: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hand-slam-concrete-${i}.mp3`),
+  stalkerHitMetalRack: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hit-metal-rack-${i}.mp3`),
+  stalkerScrapeMetal: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-scrape-metal-${i}.mp3`),
+  stalkerHitWoodCrate: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hit-wood-crate-${i}.mp3`),
+  stalkerArmSwing: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-arm-swing-${i}.mp3`),
+  stalkerCoilChitter: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-coil-chitter-${i}.mp3`),
+  stalkerSnarl: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-snarl-${i}.mp3`),
+  stalkerIdleBed: 'assets/audio/creatures/stalker-idle-bed.mp3',
   // The Lab B creature's escape through the vents (trim-lab-wing-encounters; ElevenLabs, scripts/ambience-generate.ts).
   ventCoverRip: 'assets/audio/ambience/oneshot-vent-cover-rip.mp3',
   ventCoverBurst: 'assets/audio/ambience/oneshot-vent-cover-burst.mp3',

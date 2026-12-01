@@ -23,6 +23,7 @@
     "ambience:generate": "node --experimental-strip-types scripts/ambience-generate.ts",
     "doors:generate": "node --experimental-strip-types scripts/doors-generate.ts",
     "footsteps:generate": "node --experimental-strip-types scripts/footsteps-generate.ts",
+    "creatures:generate": "node --experimental-strip-types scripts/creatures-generate.ts",
     "gore:generate": "node --experimental-strip-types scripts/gore-generate.ts",
     "casings:generate": "node --experimental-strip-types scripts/casings-generate.ts",
     "impacts:generate": "node --experimental-strip-types scripts/impacts-generate.ts",

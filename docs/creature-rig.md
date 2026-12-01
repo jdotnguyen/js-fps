@@ -114,6 +114,7 @@ Amounts are reached over the step's blend. `SequencePlayer` (`src/actors/creatur
 - **Rotate a joint:** pick a chain and a joint, then turn it on X, Y and Z. **limit** draws its range (a hinge's arc or a ball joint's cone).
 - **Parts:** show or hide each mesh part.
 - **Walk and act:** on the Juggernaut, **Walk to look handle** and **Play** (`roar_walk`, `roar_full`); on the Stalker, **Prowl to handle**, **Bound to handle**, **Freeze & Coil**, **Frantic Sweep**, **Stand still**, and **Reset to origin**.
+- **Audio audition (Stalker):** tick **Sound on** and pick a floor **Surface** (`Metal deck`, `Metal grate`, `Concrete`) to hear ElevenLabs footsteps, hand slams, arm swings, coil chitter, and snarls synced to live movement, toggle **Idle bed** for the passive breathing/gut loop, or click **Hit Metal Rack**, **Scrape Metal**, and **Hit Wood Crate** directly.
 - **Time:** pause, step one 1/30 s frame, play at 1x, 0.5x or 0.25x.
 
 The readout shows each solver's remaining distance, gait state / flight phase / touchdown count, gut spring angles and corner bank (on the Stalker), and every joint resting at a limit. From the console, `window.creatureRig` exposes `rig`, `creature`, `juggernaut`, `stalker`, `motion`, `select(joint)`, `view(...)`, `setLighting('studio' | 'dark')`, `prowlTo()`, `coilAt()`, `boundTo()`, `sweepNow()`, and `standStill()`.

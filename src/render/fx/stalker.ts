@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { LimbKind } from '../../actors/creature/gait.ts';
-import { HybridGait } from '../../actors/creature/hybridGait.ts';
+import { HybridGait, type StalkerCue } from '../../actors/creature/hybridGait.ts';
 import type { LimbSide } from '../../actors/creature/limbIk.ts';
 import type { CreatureRig } from '../../actors/creature/rig.ts';
 import { SequencePlayer } from '../../actors/creature/sequences.ts';
@@ -28,6 +28,8 @@ export class Stalker {
   readonly acts: SequencePlayer;
   /** Called on each foot or right-hand touchdown. */
   onFootfall: ((side: LimbSide, kind: LimbKind, at: THREE.Vector3) => void) | null = null;
+  /** Called on movement/action cues (`coil`, `bound`, `sweep`, `armSwing`). */
+  onCue: ((cue: StalkerCue, at: THREE.Vector3) => void) | null = null;
 
   constructor(scene: THREE.Object3D) {
     scene.updateMatrixWorld(true);
@@ -69,6 +71,7 @@ export class Stalker {
     this.rig.update(0);
     this.gait = new HybridGait(this.rig, this.root);
     this.gait.onTouchdown = (side, at, kind) => this.onFootfall?.(side, kind, at);
+    this.gait.onCue = (cue, at) => this.onCue?.(cue, at);
     this.acts = new SequencePlayer(this.rig, STALKER_POSES);
   }
 

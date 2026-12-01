@@ -4,6 +4,16 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { LimbSide } from '../actors/creature/limbIk.ts';
 import type { CreatureRig, RigJoint } from '../actors/creature/rig.ts';
+import { samples as creatureSamples } from '../audio/sounds/creatures.ts';
+import {
+  STALKER_IDLE_SOUND,
+  stalkerCoverSound,
+  stalkerCueSound,
+  stalkerTouchdownSound,
+  type StalkerCover,
+  type StalkerSoundId,
+  type StalkerSurface,
+} from '../audio/stalkerAudio.ts';
 import type { Role } from '../data/types/creatures.ts';
 import { Juggernaut, loadJuggernaut } from '../render/fx/juggernaut.ts';
 import { loadStalker, Stalker } from '../render/fx/stalker.ts';
@@ -189,6 +199,27 @@ async function boot(): Promise<void> {
     <div class="row" id="parts"></div>
     <h3>Walk and act</h3>
     <div id="motionControls"></div>
+    <div id="audioSection" style="${stalker ? '' : 'display:none'}">
+      <h3>Audio audition</h3>
+      <div class="row">
+        <label><input id="soundOn" type="checkbox"> Sound on</label>
+        <label><input id="idleBedOn" type="checkbox"> Idle bed</label>
+      </div>
+      <div class="row">
+        <span>Surface</span>
+        <select id="surfaceSel"><option value="plate">Metal deck</option><option value="grate">Metal grate</option><option value="concrete">Concrete</option></select>
+      </div>
+      <div class="row">
+        <button id="audRack">Hit Metal Rack</button>
+        <button id="audScrape">Scrape Metal</button>
+        <button id="audCrate">Hit Wood Crate</button>
+      </div>
+      <div class="row">
+        <button id="audChitter">Coil Chitter</button>
+        <button id="audSnarl">Snarl</button>
+        <button id="audSwing">Arm Swing</button>
+      </div>
+    </div>
     <h3>Time</h3>
     <div class="row"><button id="pause">Pause</button><button id="step">Step</button><select id="speed"><option>1</option><option>0.5</option><option>0.25</option></select>x</div>`;
   const $ = <T extends HTMLElement>(id: string) => panel.querySelector<T>(`#${id}`)!;
@@ -350,7 +381,57 @@ async function boot(): Promise<void> {
   };
 
   if (stalker) {
-    stalker.onFootfall = () => void motion.footfalls++;
+    const audio = new SandboxAudio(import.meta.env.BASE_URL);
+    let soundEnabled = false;
+    let surface: StalkerSurface = 'plate';
+    stalker.onFootfall = (_side, kind) => {
+      motion.footfalls++;
+      if (soundEnabled) void audio.play(stalkerTouchdownSound(stalker!.gait.mode, kind, surface));
+    };
+    stalker.onCue = (cue) => {
+      if (soundEnabled) void audio.play(stalkerCueSound(cue));
+    };
+    const soundBox = $<HTMLInputElement>('soundOn');
+    const idleBox = $<HTMLInputElement>('idleBedOn');
+    const surfaceSel = $<HTMLSelectElement>('surfaceSel');
+    soundBox.onchange = () => {
+      soundEnabled = soundBox.checked;
+      if (!soundEnabled && idleBox.checked) {
+        idleBox.checked = false;
+        audio.setIdle(false);
+      }
+    };
+    idleBox.onchange = () => {
+      if (idleBox.checked && !soundEnabled) {
+        soundEnabled = true;
+        soundBox.checked = true;
+      }
+      void audio.setIdle(idleBox.checked);
+    };
+    surfaceSel.onchange = () => (surface = surfaceSel.value as StalkerSurface);
+    const playCover = (c: StalkerCover) => {
+      soundEnabled = true;
+      soundBox.checked = true;
+      void audio.play(stalkerCoverSound(c));
+    };
+    $('audRack').onclick = () => playCover('metalRack');
+    $('audScrape').onclick = () => playCover('metalScrape');
+    $('audCrate').onclick = () => playCover('woodCrate');
+    $('audChitter').onclick = () => {
+      soundEnabled = true;
+      soundBox.checked = true;
+      void audio.play(stalkerCueSound('coil'));
+    };
+    $('audSnarl').onclick = () => {
+      soundEnabled = true;
+      soundBox.checked = true;
+      void audio.play(stalkerCueSound('bound'));
+    };
+    $('audSwing').onclick = () => {
+      soundEnabled = true;
+      soundBox.checked = true;
+      void audio.play(stalkerCueSound('armSwing'));
+    };
     motionControls.innerHTML = `
       <div class="row"><button id="prowlBtn">Prowl to handle</button><input id="prowlSpeed" type="number" min="0.4" max="2" step="0.1" value="0.9" style="width:48px"> m/s</div>
       <div class="row"><button id="boundBtn">Bound to handle</button><input id="boundSpeed" type="number" min="2.5" max="5" step="0.1" value="4.0" style="width:48px"> m/s</div>
@@ -475,8 +556,8 @@ async function boot(): Promise<void> {
     const h = head.bone.getWorldPosition(new THREE.Vector3());
     if (name === 'full') {
       if (creatureId === 'stalker') {
-        camera.position.set(2.3, 1.75, 4.9);
-        orbit.target.set(0, 0.95, 0.2);
+        camera.position.set(2.8, 2.0, 5.8);
+        orbit.target.set(0, 1.15, 0.2);
       } else {
         camera.position.set(4, 4.5, 13);
         orbit.target.set(0, 2.6, 0);
@@ -596,6 +677,78 @@ function limitHelper(j: RigJoint): THREE.Group {
   line.renderOrder = 11;
   g.add(line);
   return g;
+}
+
+/** Lightweight Web Audio sample auditioner for the Stalker sandbox (openspec stalker-audio D4). */
+class SandboxAudio {
+  private readonly base: string;
+  private ctx: AudioContext | null = null;
+  private readonly cache = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly lastIdx = new Map<string, number>();
+  private idleNode: AudioBufferSourceNode | null = null;
+  private idleWanted = false;
+
+  constructor(baseUrl: string) {
+    this.base = baseUrl.replace(/\/?$/, '/');
+  }
+
+  private ensureContext(): AudioContext {
+    if (!this.ctx) this.ctx = new AudioContext();
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return this.ctx;
+  }
+
+  private load(url: string): Promise<AudioBuffer | null> {
+    let p = this.cache.get(url);
+    if (!p) {
+      const ctx = this.ensureContext();
+      p = fetch(this.base + url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+        .catch(() => null);
+      this.cache.set(url, p);
+    }
+    return p;
+  }
+
+  async play(id: StalkerSoundId): Promise<void> {
+    const entry = creatureSamples[id];
+    const list = typeof entry === 'string' ? [entry] : [...entry];
+    const prev = this.lastIdx.get(id) ?? -1;
+    let idx = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && idx === prev) idx = (idx + 1) % list.length;
+    this.lastIdx.set(id, idx);
+    const ctx = this.ensureContext();
+    const buffer = await this.load(list[idx]!);
+    if (!buffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = 0.95 + Math.random() * 0.1;
+    src.connect(ctx.destination);
+    src.start();
+  }
+
+  async setIdle(on: boolean): Promise<void> {
+    this.idleWanted = on;
+    if (!on) {
+      this.idleNode?.stop();
+      this.idleNode = null;
+      return;
+    }
+    if (this.idleNode) return;
+    const ctx = this.ensureContext();
+    const idleEntry = creatureSamples[STALKER_IDLE_SOUND];
+    const buffer = await this.load(typeof idleEntry === 'string' ? idleEntry : idleEntry[0]!);
+    if (!buffer || !this.idleWanted || this.idleNode) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.5;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    this.idleNode = src;
+  }
 }
 
 void boot();
