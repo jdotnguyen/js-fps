@@ -421,8 +421,10 @@ test('hale model: rig maps, stands straight facing -Z, shoes point forward, keep
 // prepared rest pose (game frame: facing -Z, REFERENCE_HEIGHT tall), with thresholds taken from the body's own joints. Okafor's body
 // is now a hand-rigged model (scripts/fix-doctor-glb.mjs) with the artist's own weights, so only the neck rule is checked on him.
 // Bram's scan has its own prep (scripts/fix-bram-glb.mjs, which borrows the neck rule), so likewise (fix-bram-rig).
-const SCAN_BODIES = ['ruiz', 'heins'] as const;
-const NECK_BODIES = ['doctor', 'ruiz', 'bram', 'heins'] as const;
+const SCAN_BODIES = ['ruiz', 'heins', 'jay'] as const;
+const NECK_BODIES = ['doctor', 'ruiz', 'bram', 'heins', 'jay'] as const;
+/** The neck column's radius where it is not 4.5 cm: Jay's neck gaiter puts the skin of his neck 6-8 cm off its axis. */
+const NECK_COLUMN: Partial<Record<(typeof NECK_BODIES)[number], number>> = { jay: 0.08 };
 
 /** Every vertex of a prepared body in world space, with its weight per core joint slot. */
 function skinnedVertices(m: PreparedBodyModel): Array<{ p: THREE.Vector3; w: Map<number, number> }> {
@@ -451,10 +453,10 @@ for (const name of NECK_BODIES) {
     const m = prepareBodyModel(await loadWithoutTextures(new URL(`../../public/assets/models/squad/${name}.glb`, import.meta.url)));
     const j = worldJoints(m);
     const verts = skinnedVertices(m);
-    // Neck column: within 4.5 cm of the neck-head axis, above the collar (3 cm under the head joint). No chest or spine.
+    // Neck column: within 4.5 cm of the neck-head axis (NECK_COLUMN), above the collar (3 cm under the head joint). No chest or spine.
     const ax = (j.neck.x + j.head.x) / 2;
     const az = (j.neck.z + j.head.z) / 2;
-    const column = verts.filter((v) => v.p.y > j.head.y - 0.03 && Math.hypot(v.p.x - ax, v.p.z - az) < 0.045);
+    const column = verts.filter((v) => v.p.y > j.head.y - 0.03 && Math.hypot(v.p.x - ax, v.p.z - az) < (NECK_COLUMN[name] ?? 0.045));
     assert.ok(column.length >= 20, `${name}: ${column.length} neck-column vertices`);
     const torso = column.filter((v) => weightOf(v, ['chest', 'spine']) > 0.01);
     assert.equal(torso.length, 0, `${name}: ${torso.length} neck-column vertices carry chest/spine weight`);
@@ -578,7 +580,7 @@ for (const name of SCAN_BODIES) {
 
 // Talking (ADR-0027) needs a jaw: every squad model has real jaw weights on its lower face, hinged behind and below the cheek,
 // well under the eyes and ears, so the chin can drop without the skull or the throat following it.
-for (const name of ['mechanic', 'doctor', 'priya', 'sung', 'ruiz', 'bram', 'heins', 'hale'] as const) {
+for (const name of ['mechanic', 'doctor', 'priya', 'sung', 'ruiz', 'bram', 'heins', 'hale', 'jay'] as const) {
   test(`${name} model: a jaw joint owns weight on the lower face and hinges near the ear`, async () => {
     const m = prepareBodyModel(await loadWithoutTextures(new URL(`../../public/assets/models/squad/${name}.glb`, import.meta.url)));
     const w = worldJoints(m);
@@ -886,7 +888,8 @@ test('August Giles mechanic model is never reused on generic crew/maintenance/en
 // Scan-body hands (per-character-motion task 5.5, scripts/lib/hand-rig.mjs): every finger curls into a fist without tearing the
 // hand. Each phalanx turns about its own curl axis up to a fist (70, 90 and 60 degrees; the thumb 40, 40 and 30), less the bend it
 // already has at rest, the mesh is skinned in the rest frame (linear blend), and no edge of 3 mm or more stretches past 2.5x its
-// rest length. Ruiz and Sung keep their scans' own hands (fused fists and gloves the finger rig shreds).
+// rest length. Ruiz and Sung keep their scans' own hands (fused fists and gloves the finger rig shreds); so does Jay for now
+// (scripts/fix-jay-glb.mjs: his gloves are modelled half-curled, which skews the rig's curl axes).
 for (const name of ['bram', 'heins'] as const) {
   test(`scan body ${name}: the fingers curl into a fist without stretching the hand`, async () => {
     const m = prepareBodyModel(await loadWithoutTextures(new URL(`../../public/assets/models/squad/${name}.glb`, import.meta.url)), { detailHands: true });

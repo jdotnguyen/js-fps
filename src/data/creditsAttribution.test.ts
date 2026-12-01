@@ -21,6 +21,8 @@ const NOT_IN_ROLL = new Set([
   'Claudia Rigged 002 - 3D Rigged Business Women',
   'Security Guard - Rigged 3D Model',
   'monster juggernaut',
+  // Jay's first-person body: only the body-awareness sandbox shows it so far. The episode that first uses it credits it.
+  'Black Squad Soldier Character',
 ]);
 
 interface Row {

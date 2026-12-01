@@ -1,0 +1,15 @@
+{
+  "jay": {
+    "url": "assets/models/squad/jay.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "sickTint": 0.3,
+    "credit": {
+      "title": "Black Squad Soldier Character",
+      "author": "goaldam.ron",
+      "source": "https://sketchfab.com/3d-models/black-squad-soldier-character-e17894c7fee143c4a72debd599f47b34",
+      "license": "Sketchfab Standard"
+    }
+  }
+}
