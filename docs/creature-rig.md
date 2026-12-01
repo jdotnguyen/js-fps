@@ -1,6 +1,6 @@
 # Creature rig
 
-Creatures have a rig of their own, outside the 21-joint humanoid skeleton and its body pipeline (spec `creature-rig`, change `rig-juggernaut`). The Juggernaut is the first. It walks and roars (spec `creature-motion`, change `juggernaut-walk-and-roar`); its other set pieces and its fights are later changes. This page covers the model repair, the data, the walk and sequences, and the sandbox.
+Creatures have a rig of their own, outside the 21-joint humanoid skeleton and its body pipeline (spec `creature-rig`, changes `rig-juggernaut` and `rig-stalker`). The **Juggernaut** is the first (walks and roars; spec `creature-motion`, change `juggernaut-walk-and-roar`), and the **Stalker** is the second (blind, jawless Episode 2 stealth mini-boss with hybrid bipedal-prowl and asymmetric tripod-bound locomotion). This page covers the models, the data, walking and hybrid locomotion, sequences, and the sandbox.
 
 ## The Juggernaut model
 
@@ -33,16 +33,18 @@ The fixture records what the tests need about the source: its joints, hashes of 
 
 `src/data/creatures/juggernaut/creature.json` defines the rig. It is validated by `src/data/types/creatures.ts`, and the rig code in `src/actors/creature/` is generic.
 
-- **`chains`**: joints by role. The solvers need `spine`, `neck`, `head`, `jaw`, `tongue`, `eyes`, `arm.L/R` (shoulder, upper arm, forearm, hand) and `leg.L/R` (thigh, shin, third segment, foot). `lashes`, `crown`, `fat`, `stomach` and `fingers.L/R` gather the rest. Every joint that carries skin is in exactly one chain.
+- **`chains`**: joints by role. The solvers require `spine`, `neck`, `head`, `arm.L/R` (shoulder, upper arm, forearm, hand) and `leg.L/R` (either 3 joints: thigh, calf, ankle; or 4 joints: thigh, shin, third segment, foot). `jaw`, `tongue`, `eyes`, `lashes`, `crown`, `fat`, `stomach`, `fingers.L/R`, `toes.L/R`, `guts`, `roll`, and `extras` are optional. Every joint that carries skin is in exactly one chain.
 - **`limits`**: one per chained joint, relative to neutral, in degrees.
   - `hinge` has an `axis` in the joint's neutral local frame, a `range` (positive bends further) and `play` (the wobble allowed off the axis).
   - `ball` has `twist` about its `axis` (default local +Y, the bone) and a `cone`: the half-angles of the swing ellipse about local X, with its part along the bone removed, and the bone crossed with that.
-  
+
   Every write is clamped.
-- **`ik`**: each limb's `pole` (the direction the elbow or knee bends toward, in the model frame) and each leg's `hock`. The hock is the angle the third segment keeps to the thigh: the knee and hock bend together like a pantograph.
-- **`lookNeckShare`**: the share of a look-at turn the neck takes. The head takes the rest, then each eye aims.
-- **`face`**: the partial poses that open the jaw and move the tongue.
-- **`height`**, **`heightPose`**: the creature is scaled to `height` metres, measured on its body in `heightPose`.
+- **`ik`**: each limb's `pole` (the direction the elbow or knee bends toward, in the model frame), plus `hock` on 4-joint legs (the angle the third segment keeps to the thigh, like a pantograph).
+- **`lookNeckShare`**: the share of a look-at turn the neck takes. The head takes the rest, then each eye aims (if an `eyes` chain is present).
+- **`face`** (optional): the partial poses that open the jaw and move the tongue. Omitted on blind, jawless creatures such as the Stalker.
+- **`rolls`** (optional): roll-bone twist sharing (`joint`, `driver`, `axis`, `share`) so forearm, upper-arm, and thigh roll bones smooth out limb twist without pinching.
+- **`springs`** (optional): damped second-order spring chains (`joint`, `axis`, `freq`, `damping`, `accelGain`, `maxDeg`) driven by root acceleration for dangling anatomy such as the Stalker's hanging guts.
+- **`height`**, **`heightPose`**, **`standPose`** (optional): the creature is scaled to `height` metres in `heightPose`; mid-stride-bound creatures specify `standPose` so flat-footed sole contact is captured there before returning to bind neutral.
 
 `src/data/creatures/juggernaut/poses.json` holds named poses. Each one gives `joints` (XYZ Euler degrees relative to neutral) and optionally `offsets` (model units, in the parent joint's frame) and `scales`.
 
@@ -51,14 +53,26 @@ The fixture records what the tests need about the source: its joints, hashes of 
 
 A pose naming a joint that is in no chain fails to load, and the error names the pose and the joint.
 
-Each `update` evaluates in a fixed order, with nothing carried between frames except the blend timer:
+Each `update` evaluates in a fixed order, with nothing carried between frames except the blend timer and spring inertia:
 
 1. neutral;
 2. the base pose, or a blend into one;
-3. the jaw and tongue;
+3. the jaw and tongue (when present);
 4. per-joint adjustments;
 5. arm and leg IK;
-6. look-at.
+6. look-at (neck, head, and optional eyes);
+7. roll-bone twist sharing (`rolls`);
+8. damped spring secondary motion (`springs`).
+
+## The Stalker (`src/data/creatures/stalker/`)
+
+The Stalker uses `public/assets/models/infected/rusher.glb` directly in its bind pose (59 bones, 2-segment legs, oversized ~1.28 m right arm, 6 roll bones, 3 gut spring chains, blind and jawless), loaded by `src/render/fx/stalker.ts` and validated by `src/actors/creature/stalker.ts`.
+
+**Hybrid gait.** `HybridGait` (`src/actors/creature/hybridGait.ts`) drives four modes on the Stalker's root:
+- **`prowl(path, speed)`**: slow hunched bipedal stalk (0.7–1.2 m/s), hands free (`arm.R` dangling), distance-driven foot phase.
+- **`coil(soundTarget)`**: hard brake to 0 m/s within 0.25 s, deep crouch (`crouched_coil`), head snaps to the sound target, right hand slams onto the floor while the gut springs swing past and settle.
+- **`bound(path, speed)`**: explosive asymmetric tripod surge (3.5–4.5 m/s) planting hind legs and the oversized right arm with a real airborne flight phase (`inFlight`), inward corner banking (`bankAngle`), and touchdown callbacks for both feet and the right hand.
+- **`sweep(acts)`**: planted feet, hands released, plays `frantic_sweep` (wide dual-claw swipes, listening head-cocks, settle to `standing_prowl`).
 
 ## Walking and sequences
 
@@ -89,16 +103,25 @@ Amounts are reached over the step's blend. `SequencePlayer` (`src/actors/creatur
 
 ## Sandbox
 
-`/sandbox/creature-rig.html` on the dev server (`npm run dev`) shows the Juggernaut in its neutral pose beside a 1.78 m figure. `?view=face` starts on its face.
+`/sandbox/creature-rig.html` on the dev server (`npm run dev`) shows either creature beside a 1.78 m reference figure:
+- `?creature=juggernaut` (default) or `?creature=stalker` (also switchable live from the top dropdown);
+- `?light=studio` (default) or `?light=dark` (**Dark Storage** raking-shadow preset with a low warm work lamp, red rim beacon, and storage rack/crate silhouettes);
+- `?view=full | face | faceSide`.
 
-- **Drag:** pick a handle (a hand, a foot, the look target, or a limb's pole) and move it with the gizmo. Tick it under **Targets on** to make the rig follow it.
+- **Drag:** pick a handle (a hand, a foot, the look/sound target, or a limb's pole) and move it with the gizmo. Tick it under **Targets on** to make the rig follow it.
 - **Pose:** blend into a named pose over the given seconds.
-- **Face:** jaw, tongue out, tongue curl.
+- **Face:** jaw, tongue out, tongue curl (shown only for creatures with face poses).
 - **Rotate a joint:** pick a chain and a joint, then turn it on X, Y and Z. **limit** draws its range (a hinge's arc or a ball joint's cone).
-- **Parts:** show or hide the body, eyes, teeth, tongue and tongue teeth.
-- **Walk and act:** **Walk to look handle** walks the creature at the given speed to a body length short of the look handle. **Play** runs a sequence (`roar_walk` over a walk, `roar_full` standing). **Stand still** gives the limbs back to the handles.
+- **Parts:** show or hide each mesh part.
+- **Walk and act:** on the Juggernaut, **Walk to look handle** and **Play** (`roar_walk`, `roar_full`); on the Stalker, **Prowl to handle**, **Bound to handle**, **Freeze & Coil**, **Frantic Sweep**, **Stand still**, and **Reset to origin**.
 - **Time:** pause, step one 1/30 s frame, play at 1x, 0.5x or 0.25x.
 
-The readout shows how far each solver is from its target, whether the creature is walking, how many footfalls it has made, and which sequence is playing. It also lists the joints resting at a limit. From the console, `window.creatureRig` has the rig, the creature, `motion`, `select(joint)` and `view('full' | 'face' | 'faceSide')`.
+The readout shows each solver's remaining distance, gait state / flight phase / touchdown count, gut spring angles and corner bank (on the Stalker), and every joint resting at a limit. From the console, `window.creatureRig` exposes `rig`, `creature`, `juggernaut`, `stalker`, `motion`, `select(joint)`, `view(...)`, `setLighting('studio' | 'dark')`, `prowlTo()`, `coilAt()`, `boundTo()`, `sweepNow()`, and `standStill()`.
 
-Tune limits and hinge axes in the data while watching the sandbox, then run `npm test -- src/actors/creature/*.test.ts src/data/creatures/juggernaut/juggernaut.test.ts`. The tests check that the exported pose stays inside every limit. Close the tab when you are done.
+Tune limits and poses in the data while watching the sandbox, then run:
+
+```sh
+npm test -- src/actors/creature/*.test.ts src/data/creatures/juggernaut/juggernaut.test.ts src/data/creatures/stalker/stalker.test.ts src/data/types/creatures.test.ts
+```
+
+Close the tab when you are done.

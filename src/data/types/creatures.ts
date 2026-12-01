@@ -6,14 +6,15 @@ import { arr, nullable, num, numRange, obj, optional, record, str, tuple3, Valid
  * loads them; the rig matches either spelling). Angles are degrees.
  */
 
-/** Chain roles. The solvers need the required ones; the rest only gather joints for limits and poses. */
-export const REQUIRED_ROLES = ['spine', 'neck', 'head', 'jaw', 'tongue', 'eyes', 'arm.L', 'arm.R', 'leg.L', 'leg.R'] as const;
-export const OPTIONAL_ROLES = ['lashes', 'crown', 'fat', 'stomach', 'fingers.L', 'fingers.R'] as const;
+/** Chain roles. The solvers need the required ones; the rest are optional or gather joints for limits, poses, rolls, and springs. */
+export const REQUIRED_ROLES = ['spine', 'neck', 'head', 'arm.L', 'arm.R', 'leg.L', 'leg.R'] as const;
+export const OPTIONAL_ROLES = ['jaw', 'tongue', 'eyes', 'lashes', 'crown', 'fat', 'stomach', 'fingers.L', 'fingers.R', 'toes.L', 'toes.R', 'guts', 'roll', 'extras'] as const;
 export const ROLES = [...REQUIRED_ROLES, ...OPTIONAL_ROLES] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Joints in each limb chain, root first: arm = shoulder, upper arm, forearm, hand; leg = thigh, shin, third segment, foot. */
+/** Joints in each arm chain, root first: shoulder, upper arm, forearm, hand. Legs may be 3 joints (thigh, calf, ankle) or 4 (with third segment). */
 export const LIMB_LENGTH = 4;
+export const TWO_SEG_LEG_LENGTH = 3;
 
 export type Vec3 = [number, number, number];
 
@@ -36,8 +37,36 @@ export interface LimbIk {
 }
 
 export interface LegIk extends LimbIk {
-  /** Fixed angle (degrees) between the third segment and the thigh in the bend plane (design D12), from the bind pose. */
-  hock: number;
+  /** Fixed angle (degrees) between the third segment and the thigh in the bend plane (design D12), required for 4-joint legs. */
+  hock?: number;
+}
+
+/** Optional roll-bone twist sharing (openspec rig-stalker D3): `joint` absorbs `share` of `driver`'s axial twist about `axis`. */
+export interface RollDef {
+  joint: string;
+  driver: string;
+  axis: Vec3;
+  share: number;
+}
+
+/** Optional damped spring secondary motion (openspec rig-stalker D4): `joint` swings about `axis` in response to root acceleration/turns. */
+export interface SpringDef {
+  joint: string;
+  axis: Vec3;
+  /** Natural frequency (Hz). */
+  freq: number;
+  /** Damping ratio (0.2 = bouncy, 1.0 = critical). */
+  damping: number;
+  /** Radians of deflection per m/s^2 of root acceleration (scaled). */
+  accelGain: number;
+  /** Maximum spring deflection (degrees), also clamped by the joint's own limit. */
+  maxDeg: number;
+}
+
+export interface FacePoses {
+  jawOpen?: string;
+  tongueExtend?: string;
+  tongueCurl?: string;
 }
 
 export interface CreatureDef {
@@ -46,6 +75,8 @@ export interface CreatureDef {
   /** Height (m) the body is scaled to, measured in `heightPose`. */
   height: number;
   heightPose: string;
+  /** Optional standing pose used to measure grounded foot orientation/contact on mid-stride-bound creatures. */
+  standPose?: string;
   /** The model's facing in its own frame. */
   forward: Vec3;
   /** The joint the squad aims at; it rides the head. */
@@ -55,8 +86,12 @@ export interface CreatureDef {
   ik: { 'arm.L': LimbIk; 'arm.R': LimbIk; 'leg.L': LegIk; 'leg.R': LegIk };
   /** Share of a look-at turn taken by the neck (the head takes the rest). */
   lookNeckShare: number;
-  /** Partial poses (data/creatures/<id>/poses.json) that open the jaw and move the tongue (design D8). */
-  face: { jawOpen: string; tongueExtend: string; tongueCurl: string };
+  /** Optional partial poses (data/creatures/<id>/poses.json) that open the jaw and move the tongue (design D8). */
+  face?: FacePoses;
+  /** Optional roll-bone twist sharing rules (rig-stalker D3). */
+  rolls?: RollDef[];
+  /** Optional secondary spring chains (rig-stalker D4). */
+  springs?: SpringDef[];
 }
 
 export interface CreaturePose {
@@ -119,7 +154,17 @@ const limit: Validator<JointLimit> = (v, p) => {
 };
 
 const limbIk = obj({ pole: axis });
-const legIk = obj({ pole: axis, hock: numRange(-180, 180) });
+const legIk = obj({ pole: axis, hock: optional(numRange(-180, 180)) });
+const rollDef = obj({ joint: str, driver: str, axis, share: numRange(-1, 1) });
+const springDef = obj({
+  joint: str,
+  axis,
+  freq: numRange(0.2, 20),
+  damping: numRange(0.05, 5),
+  accelGain: numRange(0, 50),
+  maxDeg: numRange(0, 90),
+});
+const facePoses = obj({ jawOpen: optional(str), tongueExtend: optional(str), tongueCurl: optional(str) });
 
 const chains: Validator<Partial<Record<Role, string[]>>> = (v, p) => {
   const out = record((x, q) => {
@@ -130,8 +175,14 @@ const chains: Validator<Partial<Record<Role, string[]>>> = (v, p) => {
     if (!(ROLES as readonly string[]).includes(role)) throw new ValidationError(`${p} > ${role}`, `unknown role, expected one of: ${ROLES.join(', ')}`);
   }
   for (const role of REQUIRED_ROLES) if (!out[role]) throw new ValidationError(`${p} > ${role}`, 'missing role the solvers need');
-  for (const role of ['arm.L', 'arm.R', 'leg.L', 'leg.R'] as const) {
+  for (const role of ['arm.L', 'arm.R'] as const) {
     if (out[role]!.length !== LIMB_LENGTH) throw new ValidationError(`${p} > ${role}`, `expected ${LIMB_LENGTH} joints, root first`);
+  }
+  for (const role of ['leg.L', 'leg.R'] as const) {
+    const len = out[role]!.length;
+    if (len !== TWO_SEG_LEG_LENGTH && len !== LIMB_LENGTH) {
+      throw new ValidationError(`${p} > ${role}`, `expected ${TWO_SEG_LEG_LENGTH} or ${LIMB_LENGTH} joints, root first`);
+    }
   }
   return out as Partial<Record<Role, string[]>>;
 };
@@ -140,13 +191,16 @@ const defShape = obj({
   model: str,
   height: numRange(0.1, 100),
   heightPose: str,
+  standPose: optional(str),
   forward: axis,
   aimMarker: str,
   chains,
   limits: record(limit),
   ik: obj({ 'arm.L': limbIk, 'arm.R': limbIk, 'leg.L': legIk, 'leg.R': legIk }),
   lookNeckShare: numRange(0, 1),
-  face: obj({ jawOpen: str, tongueExtend: str, tongueCurl: str }),
+  face: optional(facePoses),
+  rolls: optional(arr(rollDef)),
+  springs: optional(arr(springDef)),
 });
 
 /** Every joint in a chain has a limit, and each joint is in one chain only. */
@@ -164,6 +218,19 @@ export const validateCreatureDef: Validator<CreatureDef> = (v, p) => {
   for (const j of Object.keys(def.limits)) {
     if (!seen.has(j)) throw new ValidationError(`${p} > limits > ${j}`, 'unknown joint: not in any chain');
   }
+  for (const role of ['leg.L', 'leg.R'] as const) {
+    if (def.chains[role]!.length === LIMB_LENGTH && def.ik[role].hock === undefined) {
+      throw new ValidationError(`${p} > ik > ${role} > hock`, '4-joint leg requires a hock angle');
+    }
+  }
+  def.rolls?.forEach((r, i) => {
+    if (!seen.has(r.joint)) throw new ValidationError(`${p} > rolls[${i}] > joint`, `unknown joint "${r.joint}": not in any chain`);
+    if (!seen.has(r.driver)) throw new ValidationError(`${p} > rolls[${i}] > driver`, `unknown driver "${r.driver}": not in any chain`);
+    if (r.joint === r.driver) throw new ValidationError(`${p} > rolls[${i}]`, `joint "${r.joint}" cannot drive itself`);
+  });
+  def.springs?.forEach((s, i) => {
+    if (!seen.has(s.joint)) throw new ValidationError(`${p} > springs[${i}] > joint`, `unknown joint "${s.joint}": not in any chain`);
+  });
   return def;
 };
 
@@ -197,7 +264,8 @@ export function checkCreaturePoses(def: CreatureDef, file: CreaturePoseFile, sou
       }
     }
   }
-  for (const needed of [def.heightPose, def.face.jawOpen, def.face.tongueExtend, def.face.tongueCurl]) {
-    if (!file.poses[needed]) throw new ValidationError(`${source} > poses`, `missing pose "${needed}" the creature names`);
+  const needed = [def.heightPose, def.standPose, def.face?.jawOpen, def.face?.tongueExtend, def.face?.tongueCurl].filter((x): x is string => x !== undefined);
+  for (const name of needed) {
+    if (!file.poses[name]) throw new ValidationError(`${source} > poses`, `missing pose "${name}" the creature names`);
   }
 }

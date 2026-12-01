@@ -3,6 +3,7 @@ import { checkCreaturePoses, type CreatureDef, type CreaturePoseFile, type Role 
 import { clampRotation, compileLimit, limitUse, swingTwist, type CompiledLimit } from './limits.ts';
 import { LimbSolver, type LimbSide } from './limbIk.ts';
 import { LookAt } from './lookAt.ts';
+import { RollRig, SpringChains } from './secondary.ts';
 
 /**
  * A creature rig (openspec rig-juggernaut, spec `creature-rig`): the creature's own joints, outside the humanoid skeleton.
@@ -55,7 +56,7 @@ export class CreatureRig {
   readonly aimMarker: THREE.Object3D;
   private readonly byName = new Map<string, RigJoint>();
   private readonly poses = new Map<string, CompiledPose>();
-  private readonly partialPoses: { jaw: CompiledPose; tongueExtend: CompiledPose; tongueCurl: CompiledPose };
+  private readonly partialPoses: { jaw: CompiledPose | null; tongueExtend: CompiledPose | null; tongueCurl: CompiledPose | null };
 
   private from = new Map<RigJoint, Delta>();
   private target: CompiledPose | null = null;
@@ -68,6 +69,8 @@ export class CreatureRig {
   private readonly work = new Map<RigJoint, Delta>();
   private readonly limbs: Record<LimbSide, LimbSolver>;
   private readonly look: LookAt;
+  private readonly rolls: RollRig | null;
+  private readonly springs: SpringChains | null;
   private readonly limitHits = new Set<RigJoint>();
 
   constructor(model: THREE.Object3D, def: CreatureDef, poses: CreaturePoseFile, source = 'creature') {
@@ -115,10 +118,15 @@ export class CreatureRig {
       this.poses.set(name, pose);
     }
     this.partialPoses = {
-      jaw: this.poses.get(def.face.jawOpen)!,
-      tongueExtend: this.poses.get(def.face.tongueExtend)!,
-      tongueCurl: this.poses.get(def.face.tongueCurl)!,
+      jaw: def.face?.jawOpen ? (this.poses.get(def.face.jawOpen) ?? null) : null,
+      tongueExtend: def.face?.tongueExtend ? (this.poses.get(def.face.tongueExtend) ?? null) : null,
+      tongueCurl: def.face?.tongueCurl ? (this.poses.get(def.face.tongueCurl) ?? null) : null,
     };
+    // Mid-stride-bound creatures (rig-stalker D6) capture flat-footed sole reference in `standPose`, then return to neutral.
+    const standPose = def.standPose ? this.poses.get(def.standPose) : undefined;
+    if (standPose) {
+      for (const [j, d] of standPose) this.write(j, d.q, d.t, d.s);
+    }
     model.updateMatrixWorld(true);
     this.limbs = {
       'arm.L': new LimbSolver(this, 'arm.L'),
@@ -126,7 +134,18 @@ export class CreatureRig {
       'leg.L': new LimbSolver(this, 'leg.L'),
       'leg.R': new LimbSolver(this, 'leg.R'),
     };
+    if (standPose) {
+      for (const j of this.joints) {
+        j.bone.quaternion.copy(j.neutralQ);
+        j.bone.position.copy(j.neutralT);
+        j.bone.scale.copy(j.neutralS);
+      }
+      this.limitHits.clear();
+      model.updateMatrixWorld(true);
+    }
     this.look = new LookAt(this);
+    this.rolls = def.rolls?.length ? new RollRig(this, def.rolls) : null;
+    this.springs = def.springs?.length ? new SpringChains(this, def.springs) : null;
   }
 
   joint(name: string): RigJoint {
@@ -217,6 +236,16 @@ export class CreatureRig {
     return this.look;
   }
 
+  /** Reset secondary spring inertia (use after spawning or teleporting the root). */
+  resetSprings(): void {
+    this.springs?.reset();
+  }
+
+  /** Current secondary spring deflection angle (radians) for a joint, or 0 if not a spring. */
+  springAngle(jointName: string): number {
+    return this.springs?.angleOf(jointName) ?? 0;
+  }
+
   /** Advance the blend timer by `dt` seconds and evaluate the pose. */
   update(dt: number): void {
     if (this.blendTime < this.blendDuration) this.blendTime = Math.min(this.blendDuration, this.blendTime + Math.max(0, dt));
@@ -233,6 +262,8 @@ export class CreatureRig {
     this.model.updateMatrixWorld(true);
     for (const side of ['arm.L', 'arm.R', 'leg.L', 'leg.R'] as const) this.limbs[side].solve();
     this.look.solve();
+    if (this.rolls) this.rolls.apply();
+    if (this.springs) this.springs.update(dt);
     this.model.updateMatrixWorld(true);
   }
 
@@ -297,8 +328,8 @@ export class CreatureRig {
     return out;
   }
 
-  private applyPartial(pose: CompiledPose, amount: number, j: RigJoint, d: Delta): void {
-    if (amount <= 0) return;
+  private applyPartial(pose: CompiledPose | null, amount: number, j: RigJoint, d: Delta): void {
+    if (!pose || amount <= 0) return;
     const p = pose.get(j);
     if (!p) return;
     d.q.slerp(p.q, amount);

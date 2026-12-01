@@ -32,7 +32,8 @@ export class SequencePlayer {
     this.rig = rig;
     this.sequences = file.sequences ?? {};
     const neck = rig.chain('neck');
-    this.trembleJoints = [neck[neck.length - 1]!, rig.chain('head')[0]!, rig.chain('jaw')[0]!];
+    const jaw = rig.chain('jaw');
+    this.trembleJoints = [neck[neck.length - 1]!, rig.chain('head')[0]!, ...(jaw[0] ? [jaw[0]] : [])];
     // Three phases per joint per axis, from the seed.
     let a = seed >>> 0;
     const rnd = () => {

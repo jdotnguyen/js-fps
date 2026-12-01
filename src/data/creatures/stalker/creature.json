@@ -1,0 +1,132 @@
+{
+  "model": "assets/models/infected/rusher.glb",
+  "height": 1.92,
+  "heightPose": "standing_prowl",
+  "standPose": "standing_prowl",
+  "forward": [0, 0, 1],
+  "aimMarker": "Bone_SM_Head_17",
+  "lookNeckShare": 0.42,
+  "chains": {
+    "spine": ["Bone_SM_Pelvis_1", "Bone_SM_Spine1_14", "Bone_SM_Spine2_15"],
+    "neck": ["Bone_SM_Neck_16"],
+    "head": ["Bone_SM_Head_17"],
+    "arm.L": ["Bone_SM_Clavicle_L_18", "_guideBn_UpperArm_L_19", "_guideBn_ForeArm_L_20", "Bone_SM_Hand_L_21"],
+    "arm.R": ["Bone_SM_Clavicle_R_40", "_guideBn_UpperArm_R_41", "_guideBn_ForeArm_R_42", "Bone_SM_Hand_R_43"],
+    "leg.L": ["Bone_SM_Thigh_L_2", "Bone_SM_Calf_L_3", "Bone_SM_Ankle_L_4"],
+    "leg.R": ["Bone_SM_Thigh_R_7", "Bone_SM_Calf_R_8", "Bone_SM_Ankle_R_9"],
+    "toes.L": ["Bone_SM_Toes_L_5"],
+    "toes.R": ["Bone_SM_Toes_R_10"],
+    "fingers.L": [
+      "Bone_SM_Fing_Pinky1_L_22", "Bone_SM_Fing_Pinky2_L_23", "Bone_SM_Fing_Pinky3_L_24",
+      "Bone_SM_Fing_Index1_L_25", "Bone_SM_Fing_Index2_L_26", "Bone_SM_Fing_Index3_L_27",
+      "Bone_SM_Fing_Middle1_L_28", "Bone_SM_Fing_Middle2_L_29", "Bone_SM_Fing_Middle3_L_30",
+      "Bone_SM_Fing_Thumb1_L_31", "Bone_SM_Fing_Thumb2_L_32", "Bone_SM_Fing_Thumb3_L_33"
+    ],
+    "fingers.R": [
+      "Bone_SM_Fing_Index1_R_44", "Bone_SM_Fing_Index2_R_45", "Bone_SM_Fing_Index3_R_46",
+      "Bone_SM_Fing_Thumb1_R_47", "Bone_SM_Fing_Thumb2_R_48", "Bone_SM_Fing_Thumb3_R_49",
+      "Bone_SM_Fing_Middle1_R_50", "Bone_SM_Fing_Middle2_R_51", "Bone_SM_Fing_Middle3_R_52"
+    ],
+    "roll": [
+      "Bone_SM_ThighRoll_L_6", "Bone_SM_ThighRoll_R_11",
+      "Bone_SM_UpperArmRoll_L_39", "Bone_SM_UpperArmRoll_R_57",
+      "Bone_SM_ForeArmRoll_L_36", "Bone_SM_ForeArmRoll_R_55"
+    ],
+    "guts": ["Bone_SM_Guts1_60", "Bone_SM_Guts2_62", "Bone_SM_Guts3_61"],
+    "extras": [
+      "GLTF_created_0_rootJoint", "walk_0", "null_Spine_13",
+      "Bone_SM_ForeArm_L_35", "Bone_SM_UpperArm_L_38",
+      "Bone_SM_ForeArm_R_54", "Bone_SM_UpperArm_R_58",
+      "Bone_SM_Shoulder_R_59"
+    ]
+  },
+  "limits": {
+    "GLTF_created_0_rootJoint": { "kind": "ball", "axis": [0, 1, 0], "twist": [-10, 10], "cone": [10, 10] },
+    "walk_0": { "kind": "ball", "axis": [0, 1, 0], "twist": [-10, 10], "cone": [10, 10] },
+    "null_Spine_13": { "kind": "ball", "axis": [1, 0, 0], "twist": [-10, 10], "cone": [10, 10] },
+    "Bone_SM_Pelvis_1": { "kind": "ball", "axis": [1, 0, 0], "twist": [-40, 40], "cone": [50, 50] },
+    "Bone_SM_Spine1_14": { "kind": "ball", "axis": [1, 0, 0], "twist": [-35, 35], "cone": [45, 40] },
+    "Bone_SM_Spine2_15": { "kind": "ball", "axis": [1, 0, 0], "twist": [-35, 35], "cone": [45, 40] },
+    "Bone_SM_Neck_16": { "kind": "ball", "axis": [1, 0, 0], "twist": [-50, 50], "cone": [55, 50] },
+    "Bone_SM_Head_17": { "kind": "ball", "axis": [1, 0, 0], "twist": [-60, 60], "cone": [60, 55] },
+
+    "Bone_SM_Clavicle_L_18": { "kind": "ball", "axis": [1, 0, 0], "twist": [-25, 25], "cone": [35, 35] },
+    "_guideBn_UpperArm_L_19": { "kind": "ball", "axis": [1, 0, 0], "twist": [-95, 95], "cone": [120, 120] },
+    "_guideBn_ForeArm_L_20": { "kind": "hinge", "axis": [0, 0, -1], "range": [-56, 80], "play": 6 },
+    "Bone_SM_Hand_L_21": { "kind": "ball", "axis": [1, 0, 0], "twist": [-75, 75], "cone": [65, 65] },
+
+    "Bone_SM_Clavicle_R_40": { "kind": "ball", "axis": [1, 0, 0], "twist": [-25, 25], "cone": [35, 35] },
+    "_guideBn_UpperArm_R_41": { "kind": "ball", "axis": [1, 0, 0], "twist": [-95, 95], "cone": [125, 125] },
+    "_guideBn_ForeArm_R_42": { "kind": "hinge", "axis": [0, 0, -1], "range": [-43, 90], "play": 6 },
+    "Bone_SM_Hand_R_43": { "kind": "ball", "axis": [1, 0, 0], "twist": [-75, 75], "cone": [70, 70] },
+
+    "Bone_SM_Thigh_L_2": { "kind": "ball", "axis": [1, 0, 0], "twist": [-65, 65], "cone": [120, 120] },
+    "Bone_SM_Calf_L_3": { "kind": "hinge", "axis": [0, 0, 1], "range": [-48, 105], "play": 4 },
+    "Bone_SM_Ankle_L_4": { "kind": "ball", "axis": [1, 0, 0], "twist": [-55, 55], "cone": [85, 85] },
+    "Bone_SM_Toes_L_5": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [45, 45] },
+
+    "Bone_SM_Thigh_R_7": { "kind": "ball", "axis": [1, 0, 0], "twist": [-65, 65], "cone": [125, 125] },
+    "Bone_SM_Calf_R_8": { "kind": "hinge", "axis": [0, 0, 1], "range": [-82, 72], "play": 4 },
+    "Bone_SM_Ankle_R_9": { "kind": "ball", "axis": [1, 0, 0], "twist": [-55, 55], "cone": [90, 90] },
+    "Bone_SM_Toes_R_10": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [45, 45] },
+
+    "Bone_SM_Fing_Pinky1_L_22": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [70, 45] },
+    "Bone_SM_Fing_Pinky2_L_23": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Pinky3_L_24": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Index1_L_25": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [70, 45] },
+    "Bone_SM_Fing_Index2_L_26": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Index3_L_27": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Middle1_L_28": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [70, 45] },
+    "Bone_SM_Fing_Middle2_L_29": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Middle3_L_30": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Thumb1_L_31": { "kind": "ball", "axis": [1, 0, 0], "twist": [-30, 30], "cone": [70, 55] },
+    "Bone_SM_Fing_Thumb2_L_32": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [75, 25] },
+    "Bone_SM_Fing_Thumb3_L_33": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [75, 25] },
+
+    "Bone_SM_Fing_Index1_R_44": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [70, 45] },
+    "Bone_SM_Fing_Index2_R_45": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Index3_R_46": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Thumb1_R_47": { "kind": "ball", "axis": [1, 0, 0], "twist": [-30, 30], "cone": [70, 55] },
+    "Bone_SM_Fing_Thumb2_R_48": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [75, 25] },
+    "Bone_SM_Fing_Thumb3_R_49": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [75, 25] },
+    "Bone_SM_Fing_Middle1_R_50": { "kind": "ball", "axis": [1, 0, 0], "twist": [-20, 20], "cone": [70, 45] },
+    "Bone_SM_Fing_Middle2_R_51": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+    "Bone_SM_Fing_Middle3_R_52": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [80, 25] },
+
+    "Bone_SM_ThighRoll_L_6": { "kind": "ball", "axis": [1, 0, 0], "twist": [-50, 50], "cone": [10, 10] },
+    "Bone_SM_ThighRoll_R_11": { "kind": "ball", "axis": [1, 0, 0], "twist": [-50, 50], "cone": [10, 10] },
+    "Bone_SM_UpperArmRoll_L_39": { "kind": "ball", "axis": [1, 0, 0], "twist": [-60, 60], "cone": [10, 10] },
+    "Bone_SM_UpperArmRoll_R_57": { "kind": "ball", "axis": [1, 0, 0], "twist": [-60, 60], "cone": [10, 10] },
+    "Bone_SM_ForeArmRoll_L_36": { "kind": "ball", "axis": [1, 0, 0], "twist": [-65, 65], "cone": [10, 10] },
+    "Bone_SM_ForeArmRoll_R_55": { "kind": "ball", "axis": [1, 0, 0], "twist": [-65, 65], "cone": [10, 10] },
+
+    "Bone_SM_Guts1_60": { "kind": "ball", "axis": [1, 0, 0], "twist": [-30, 30], "cone": [45, 45] },
+    "Bone_SM_Guts2_62": { "kind": "ball", "axis": [1, 0, 0], "twist": [-30, 30], "cone": [45, 45] },
+    "Bone_SM_Guts3_61": { "kind": "ball", "axis": [1, 0, 0], "twist": [-30, 30], "cone": [45, 45] },
+
+    "Bone_SM_ForeArm_L_35": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [15, 15] },
+    "Bone_SM_UpperArm_L_38": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [15, 15] },
+    "Bone_SM_ForeArm_R_54": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [15, 15] },
+    "Bone_SM_UpperArm_R_58": { "kind": "ball", "axis": [1, 0, 0], "twist": [-15, 15], "cone": [15, 15] },
+    "Bone_SM_Shoulder_R_59": { "kind": "ball", "axis": [1, 0, 0], "twist": [-25, 25], "cone": [30, 30] }
+  },
+  "ik": {
+    "arm.L": { "pole": [0.3, 0.2, -1] },
+    "arm.R": { "pole": [-0.3, 0.2, -1] },
+    "leg.L": { "pole": [0.15, 0, 1] },
+    "leg.R": { "pole": [-0.15, 0, 1] }
+  },
+  "rolls": [
+    { "joint": "Bone_SM_ThighRoll_L_6", "driver": "Bone_SM_Thigh_L_2", "axis": [1, 0, 0], "share": -0.45 },
+    { "joint": "Bone_SM_ThighRoll_R_11", "driver": "Bone_SM_Thigh_R_7", "axis": [1, 0, 0], "share": -0.45 },
+    { "joint": "Bone_SM_UpperArmRoll_L_39", "driver": "_guideBn_UpperArm_L_19", "axis": [1, 0, 0], "share": -0.45 },
+    { "joint": "Bone_SM_UpperArmRoll_R_57", "driver": "_guideBn_UpperArm_R_41", "axis": [1, 0, 0], "share": -0.45 },
+    { "joint": "Bone_SM_ForeArmRoll_L_36", "driver": "Bone_SM_Hand_L_21", "axis": [1, 0, 0], "share": -0.5 },
+    { "joint": "Bone_SM_ForeArmRoll_R_55", "driver": "Bone_SM_Hand_R_43", "axis": [1, 0, 0], "share": -0.5 }
+  ],
+  "springs": [
+    { "joint": "Bone_SM_Guts1_60", "axis": [0, 0, 1], "freq": 2.3, "damping": 0.36, "accelGain": 0.045, "maxDeg": 36 },
+    { "joint": "Bone_SM_Guts2_62", "axis": [0, 0, 1], "freq": 1.9, "damping": 0.32, "accelGain": 0.055, "maxDeg": 40 },
+    { "joint": "Bone_SM_Guts3_61", "axis": [0, 0, 1], "freq": 2.6, "damping": 0.38, "accelGain": 0.042, "maxDeg": 34 }
+  ]
+}

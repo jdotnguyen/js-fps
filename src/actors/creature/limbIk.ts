@@ -60,8 +60,13 @@ export class LimbSolver {
     const chain = rig.chain(side);
     if (this.isLeg) {
       this.root = chain[0]!;
-      this.hinges = [chain[1]!, chain[2]!];
-      this.end = chain[3]!;
+      if (chain.length === 4) {
+        this.hinges = [chain[1]!, chain[2]!];
+        this.end = chain[3]!;
+      } else {
+        this.hinges = [chain[1]!];
+        this.end = chain[2]!;
+      }
     } else {
       this.root = chain[1]!;
       this.hinges = [chain[2]!];
@@ -75,11 +80,15 @@ export class LimbSolver {
     const modelInv = new THREE.Matrix4().copy(rig.model.matrixWorld).invert();
     const modelQ = rig.model.getWorldQuaternion(new THREE.Quaternion());
     if (this.isLeg) {
-      // Pantograph offset: the hock turns by the knee's angle plus this, so the third segment keeps `hock` to the thigh.
-      const neutralAngle = this.thighToThird(0, 0);
-      const slope = (this.thighToThird(0, 0.01) - neutralAngle) / 0.01;
-      const want = 'hock' in ik ? ik.hock * D2R : neutralAngle;
-      this.hingeOffsets = [0, (want - neutralAngle) / slope];
+      if (this.hinges.length === 2) {
+        // Pantograph offset: the hock turns by the knee's angle plus this, so the third segment keeps `hock` to the thigh.
+        const neutralAngle = this.thighToThird(0, 0);
+        const slope = (this.thighToThird(0, 0.01) - neutralAngle) / 0.01;
+        const want = 'hock' in ik && ik.hock !== undefined ? ik.hock * D2R : neutralAngle;
+        this.hingeOffsets = [0, (want - neutralAngle) / slope];
+      } else {
+        this.hingeOffsets = [0];
+      }
       // Foot: neutral orientation in the model frame, its "up", and the contact point under the toe on the lowest skin.
       const footQ = this.end.bone.getWorldQuaternion(new THREE.Quaternion());
       this.footNeutralModelQ.copy(modelQ).invert().multiply(footQ);
