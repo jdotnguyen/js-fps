@@ -108,7 +108,8 @@
       "color": "#f4faf6",
       "intensity": 11,
       "range": 10,
-      "shaft": 0.02
+      "shaft": 0.02,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -116,7 +117,8 @@
       "color": "#f4faf6",
       "intensity": 10,
       "range": 10,
-      "shaft": 0.02
+      "shaft": 0.02,
+      "shadow": true
     }
   ],
   "npcs": [

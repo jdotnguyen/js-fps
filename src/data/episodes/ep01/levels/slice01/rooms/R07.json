@@ -232,7 +232,8 @@
       "pattern": "steady",
       "color": "#e6f0ff",
       "intensity": 8,
-      "range": 10
+      "range": 10,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -247,7 +248,8 @@
       "pattern": "steady",
       "color": "#e6f0ff",
       "intensity": 8,
-      "range": 10
+      "range": 10,
+      "shadow": true
     },
     {
       "slot": 3,
@@ -262,7 +264,8 @@
       "pattern": "flicker",
       "color": "#e6f0ff",
       "intensity": 6.5,
-      "range": 9
+      "range": 9,
+      "shadow": true
     },
     {
       "slot": 5,
@@ -274,7 +277,8 @@
     },
     {
       "slot": "emergency",
-      "pattern": "off"
+      "pattern": "off",
+      "shadow": true
     }
   ],
   "triggers": [

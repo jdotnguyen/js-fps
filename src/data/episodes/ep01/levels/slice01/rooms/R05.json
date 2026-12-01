@@ -228,19 +228,22 @@
       "slot": 0,
       "pattern": "alarm",
       "color": "#ff2a1c",
-      "intensity": 6
+      "intensity": 6,
+      "shadow": true
     },
     {
       "slot": 3,
       "pattern": "steady",
       "color": "#eef2f4",
-      "intensity": 8
+      "intensity": 8,
+      "shadow": true
     },
     {
       "slot": 4,
       "pattern": "alarm",
       "color": "#ff2a1c",
-      "intensity": 6
+      "intensity": 6,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -262,7 +265,8 @@
     },
     {
       "slot": "emergency",
-      "pattern": "off"
+      "pattern": "off",
+      "shadow": true
     }
   ],
   "triggers": [

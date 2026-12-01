@@ -113,7 +113,8 @@
       "range": 12,
       "backup": true,
       "backupScale": 0.4,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -123,14 +124,16 @@
       "range": 12,
       "backup": true,
       "backupScale": 0.4,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 2,
       "pattern": "steady",
       "color": "#dce8f4",
       "intensity": 9,
-      "range": 12
+      "range": 12,
+      "shadow": true
     }
   ],
   "triggers": [

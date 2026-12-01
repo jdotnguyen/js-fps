@@ -2850,7 +2850,8 @@
       "range": 10,
       "emissive": 1.8,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "id": "r08_ceil_glow_w",
@@ -2862,7 +2863,8 @@
       "emissive": 2.2,
       "shaft": 0,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "id": "r08_ceil_glow_m",
@@ -2920,7 +2922,8 @@
       "range": 5.5,
       "backup": true,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "id": "r08_strip_east",
@@ -2931,11 +2934,13 @@
       "range": 5.0,
       "backup": true,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
-      "pattern": "off"
+      "pattern": "off",
+      "shadow": true
     }
   ],
   "anchors": [

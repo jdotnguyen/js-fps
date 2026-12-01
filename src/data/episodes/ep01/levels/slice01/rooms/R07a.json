@@ -81,7 +81,8 @@
       "intensity": 12,
       "range": 10,
       "shaft": 0.03,
-      "emissive": 2.8
+      "emissive": 2.8,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -89,7 +90,8 @@
       "color": "#fff4e0",
       "intensity": 9,
       "range": 7,
-      "emissive": 3
+      "emissive": 3,
+      "shadow": true
     }
   ],
   "triggers": [

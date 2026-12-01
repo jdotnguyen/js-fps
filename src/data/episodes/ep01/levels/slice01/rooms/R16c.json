@@ -33,7 +33,8 @@
       "intensity": 12,
       "range": 14,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -42,7 +43,8 @@
       "intensity": 12,
       "range": 14,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     }
   ],
   "anchors": [

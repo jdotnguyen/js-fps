@@ -126,7 +126,8 @@
       "color": "#eef6f4",
       "intensity": 10,
       "range": 10,
-      "shaft": 0.02
+      "shaft": 0.02,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -134,7 +135,8 @@
       "color": "#eef6f4",
       "intensity": 9,
       "range": 10,
-      "shaft": 0.02
+      "shaft": 0.02,
+      "shadow": true
     }
   ],
   "triggers": [

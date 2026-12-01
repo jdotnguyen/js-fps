@@ -218,7 +218,8 @@
       "color": "#ffe2b8",
       "intensity": 10,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 3,
@@ -226,7 +227,8 @@
       "color": "#ffe2b8",
       "intensity": 9,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 4,
@@ -235,7 +237,8 @@
       "intensity": 12,
       "range": 14,
       "id": "r10_beacon",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -244,7 +247,8 @@
       "intensity": 12,
       "range": 14,
       "id": "r10_beacon_n",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -253,7 +257,8 @@
       "intensity": 12,
       "range": 14,
       "id": "r10_beacon_s",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     }
   ],
   "triggers": [

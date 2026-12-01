@@ -181,10 +181,10 @@ test('slice01 Part A: the drop, the glimpse and the rounds have what they need i
   assert.ok(JSON.stringify(data).includes('"sample_case"'), 'the dive sample case is placed');
   const r03 = data.rooms.find((r) => r.id === 'R03')!;
   assert.equal(r03.props?.filter((p) => p.kit === 'glass_cracks').length, 3, 'three crack layers on the Lab B glass');
-  // render-lighting spec (fidelity-first-rendering): every R03 fixture takes a real light, and the two
-  // centre ceilings and the two lamps over the seating ask for shadows.
+  // render-lighting spec (fidelity-first-rendering): every R03 fixture takes a real light, and every one asks for
+  // shadows.
   assert.equal(r03.lights?.filter((l) => l.pool !== false).length, 9, 'R03 has 9 pooled lights');
-  assert.deepEqual(r03.lights?.filter((l) => l.shadow === true).map((l) => l.slot).sort(), [1, 4, 6, 7], 'R03 asks for 4 shadow lights');
+  assert.equal(r03.lights?.filter((l) => l.shadow === true).length, 9, 'every R03 light asks for shadows');
   const r13d = data.rooms.find((r) => r.id === 'R13d')!;
   assert.ok(r13d.triggers?.some((t) => t.emit === 'area:dark'), 'the dark area trigger is in R13d');
 });

@@ -105,7 +105,8 @@
       "color": "#ffe2b8",
       "intensity": 9,
       "range": 9,
-      "shaft": 0.02
+      "shaft": 0.02,
+      "shadow": true
     }
   ],
   "triggers": [

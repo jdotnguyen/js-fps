@@ -47,7 +47,8 @@
       "slot": 0,
       "pattern": "steady",
       "color": "#ffe9c8",
-      "intensity": 7
+      "intensity": 7,
+      "shadow": true
     }
   ],
   "anchors": [

@@ -144,7 +144,8 @@
       "pattern": "steady",
       "color": "#eef4f6",
       "intensity": 8,
-      "shaft": 0.01
+      "shaft": 0.01,
+      "shadow": true
     }
   ],
   "triggers": [

@@ -537,7 +537,8 @@
       "slot": 0,
       "pattern": "failing",
       "color": "#9fe8ff",
-      "intensity": 6
+      "intensity": 6,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -550,7 +551,8 @@
       "slot": 2,
       "pattern": "failing",
       "color": "#9fe8ff",
-      "intensity": 5
+      "intensity": 5,
+      "shadow": true
     },
     {
       "slot": 3,
@@ -558,7 +560,8 @@
       "color": "#bfefff",
       "intensity": 6,
       "sparks": true,
-      "id": "r09_charge_light"
+      "id": "r09_charge_light",
+      "shadow": true
     },
     {
       "slot": 4,
@@ -571,13 +574,15 @@
       "slot": 5,
       "pattern": "failing",
       "color": "#9fe8ff",
-      "intensity": 5
+      "intensity": 5,
+      "shadow": true
     },
     {
       "slot": 6,
       "pattern": "failing",
       "color": "#9fe8ff",
-      "intensity": 5
+      "intensity": 5,
+      "shadow": true
     },
     {
       "slot": 7,
@@ -590,7 +595,8 @@
       "slot": 8,
       "pattern": "failing",
       "color": "#cfefff",
-      "intensity": 5
+      "intensity": 5,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -599,7 +605,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_1",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -608,7 +615,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_2",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -617,7 +625,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_3",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -626,7 +635,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_4",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -635,7 +645,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_5",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     }
   ],
   "triggers": [

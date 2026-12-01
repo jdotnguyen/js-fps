@@ -304,28 +304,32 @@
       "pattern": "steady",
       "color": "#eef1f4",
       "intensity": 3,
-      "range": 6
+      "range": 6,
+      "shadow": true
     },
     {
       "slot": 2,
       "pattern": "steady",
       "color": "#eef1f4",
       "intensity": 3,
-      "range": 6
+      "range": 6,
+      "shadow": true
     },
     {
       "slot": 3,
       "pattern": "steady",
       "color": "#eef1f4",
       "intensity": 3,
-      "range": 6
+      "range": 6,
+      "shadow": true
     },
     {
       "slot": 5,
       "pattern": "steady",
       "color": "#eef1f4",
       "intensity": 3,
-      "range": 6
+      "range": 6,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -365,7 +369,8 @@
       "pattern": "steady",
       "color": "#ffcf99",
       "intensity": 20,
-      "range": 6
+      "range": 6,
+      "shadow": true
     }
   ],
   "triggers": [

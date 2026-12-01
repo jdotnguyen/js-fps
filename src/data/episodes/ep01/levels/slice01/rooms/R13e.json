@@ -161,7 +161,8 @@
       "slot": 0,
       "pattern": "steady",
       "color": "#eef4f6",
-      "intensity": 7
+      "intensity": 7,
+      "shadow": true
     }
   ],
   "triggers": [

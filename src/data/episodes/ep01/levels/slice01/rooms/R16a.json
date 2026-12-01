@@ -863,7 +863,8 @@
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -874,7 +875,8 @@
       "range": 16,
       "shaft": 0,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 4,
@@ -934,7 +936,7 @@
       "color": "#dce8f6",
       "intensity": 16,
       "range": 9,
-      "shadow": false,
+      "shadow": true,
       "ownColor": true,
       "backupScale": 1,
       "shaft": 0
@@ -946,7 +948,7 @@
       "color": "#dce8f6",
       "intensity": 16,
       "range": 9,
-      "shadow": false,
+      "shadow": true,
       "ownColor": true,
       "backupScale": 1,
       "shaft": 0
@@ -959,7 +961,8 @@
       "intensity": 10,
       "range": 14,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 20,
@@ -969,7 +972,8 @@
       "intensity": 10,
       "range": 14,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     }
   ],
   "anchors": [

@@ -375,7 +375,8 @@
       "intensity": 13,
       "range": 12,
       "shaft": 0.045,
-      "emissive": 2.6
+      "emissive": 2.6,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -384,7 +385,8 @@
       "intensity": 12,
       "range": 12,
       "shaft": 0.04,
-      "emissive": 2.6
+      "emissive": 2.6,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -393,7 +395,8 @@
       "intensity": 13,
       "range": 12,
       "shaft": 0.04,
-      "emissive": 2.6
+      "emissive": 2.6,
+      "shadow": true
     },
     {
       "slot": 3,
@@ -403,7 +406,8 @@
       "range": 12,
       "drop": 0.45,
       "shaft": 0.025,
-      "emissive": 2.8
+      "emissive": 2.8,
+      "shadow": true
     },
     {
       "slot": 4,
@@ -412,7 +416,8 @@
       "intensity": 13,
       "range": 12,
       "shaft": 0.02,
-      "emissive": 2.5
+      "emissive": 2.5,
+      "shadow": true
     }
   ],
   "triggers": [

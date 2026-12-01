@@ -19,11 +19,11 @@ const tier = (q: keyof typeof RENDER_TIERS): void => {
   for (let i = 0; i < 3; i++) level.update(i / 60, 1 / 60, eye, false);
 };
 
-test('the overlay sees R03 four opted-in lights: 2 of 2 shadow spots on Medium, and on High all of them plus Lab B', () => {
+test('the overlay sees R03 nine opted-in lights: 2 of 2 shadow spots on Medium, and on High all of them plus Lab B', () => {
   const overlay = new LightingOverlay(level);
   overlay.visible = true;
   const opted = level.lightingState().slots.filter((s) => s.slot.shadow === true && level.roomLights('R03').some((r) => r.light === s.slot.item));
-  assert.equal(opted.length, 4, "R03's four opted-in lights");
+  assert.equal(opted.length, 9, "R03's nine opted-in lights");
 
   tier('medium');
   overlay.update();
@@ -33,9 +33,9 @@ test('the overlay sees R03 four opted-in lights: 2 of 2 shadow spots on Medium, 
 
   tier('high');
   overlay.update();
-  // R03's 4 and Lab B's 6 through the glass: 2 on native spots, 8 through the atlas.
-  assert.match(overlay.summary(), /shadow 10\/\d+ .*atlas 8\/\d+ tiles/);
-  assert.equal(level.lightingState().slots.filter((s) => s.by === 'shadow').length, 10);
+  // R03's 9 and Lab B's 6 through the glass: 2 on native spots, 13 through the atlas.
+  assert.match(overlay.summary(), /shadow 15\/\d+ .*atlas 13\/\d+ tiles/);
+  assert.equal(level.lightingState().slots.filter((s) => s.by === 'shadow').length, 15);
   assert.ok(overlay.group.children.length > 0);
   overlay.dispose();
 });

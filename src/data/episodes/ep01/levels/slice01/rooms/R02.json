@@ -746,7 +746,8 @@
       "range": 14,
       "drop": 0.4,
       "shaft": 0.015,
-      "emissive": 2.6
+      "emissive": 2.6,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -756,7 +757,8 @@
       "range": 13,
       "drop": 0.35,
       "shaft": 0.01,
-      "emissive": 2.8
+      "emissive": 2.8,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -766,7 +768,8 @@
       "range": 12,
       "drop": 0.55,
       "shaft": 0.01,
-      "emissive": 2.6
+      "emissive": 2.6,
+      "shadow": true
     },
     {
       "slot": 3,
@@ -776,7 +779,8 @@
       "range": 13,
       "drop": 1.25,
       "shaft": 0.012,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     },
     {
       "slot": 4,
@@ -786,7 +790,8 @@
       "range": 13,
       "drop": 1.25,
       "shaft": 0.012,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     },
     {
       "slot": 5,
@@ -796,7 +801,8 @@
       "range": 13,
       "drop": 1,
       "shaft": 0.01,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     },
     {
       "slot": 6,
@@ -806,7 +812,8 @@
       "range": 12,
       "drop": 1.35,
       "shaft": 0.01,
-      "emissive": 2
+      "emissive": 2,
+      "shadow": true
     },
     {
       "slot": 7,
@@ -816,11 +823,13 @@
       "range": 13,
       "drop": 1.1,
       "shaft": 0.01,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     },
     {
       "slot": "emergency",
-      "pattern": "off"
+      "pattern": "off",
+      "shadow": true
     }
   ],
   "triggers": [

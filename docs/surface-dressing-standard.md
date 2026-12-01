@@ -91,8 +91,8 @@ Shadow lights are the room's most expensive light and its strongest mood (`rende
 
 Rules:
 
-- Opt in at most two or three lights per room. A room with more opted-in lights than Medium's 2 hand shadows over as the player moves, and only High shows them all.
-- Put opted-in lights where the floor under them is busy: a sofa, a table, a stage where people stand. A shadow light over an empty corridor costs a spot and shows nothing.
+- Opt in every light that casts real light (every one without `pool: false`). High shadows every opted-in light in view through the shadow atlas; Medium hands its 2 shadow spots to the best-ranked ones as the player moves, and Low shows none. A glow-only light (`pool: false`) casts no light, so it takes no shadow.
+- A room joined to busy neighbours raises the level's peak (the most opted-in lights one room and the rooms linked to it can show), which sizes High's atlas. Measure a room that pushes the peak at High against the render-quality frame-rate floor.
 - Give a pattern to a light whose pool the player sees from far away (the grille over R03's stage). Keep patterns off lights that hand over often.
 - Sway is for hanging lamps in calm rooms and for lamps the story knocks. Do not sway every lamp in a room: one or two moving pools read as alive, a whole row reads as an earthquake.
 - Check a room with the `?debug` lighting overlay (Level folder): green cones hold a shadow, yellow ones are fading, blue rings are fill lights, red crosses got no light. The HUD line shows how many shadows were redrawn this frame.

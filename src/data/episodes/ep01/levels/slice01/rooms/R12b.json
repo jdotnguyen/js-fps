@@ -267,7 +267,8 @@
       "color": "#f0f7f2",
       "intensity": 13,
       "range": 12,
-      "shaft": 0.03
+      "shaft": 0.03,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -275,7 +276,8 @@
       "color": "#edf5ff",
       "intensity": 12,
       "range": 12,
-      "shaft": 0.025
+      "shaft": 0.025,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -283,7 +285,8 @@
       "color": "#edf5ff",
       "intensity": 12,
       "range": 12,
-      "shaft": 0.025
+      "shaft": 0.025,
+      "shadow": true
     },
     {
       "slot": 3,
@@ -291,7 +294,8 @@
       "color": "#f2f8f4",
       "intensity": 13,
       "range": 12,
-      "shaft": 0.03
+      "shaft": 0.03,
+      "shadow": true
     }
   ],
   "triggers": [

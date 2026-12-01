@@ -246,7 +246,8 @@
       "intensity": 14,
       "range": 13,
       "shaft": 0.01,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -255,7 +256,8 @@
       "intensity": 14,
       "range": 13,
       "shaft": 0.01,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -264,7 +266,8 @@
       "intensity": 14,
       "range": 13,
       "shaft": 0.01,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     }
   ],
   "npcs": [

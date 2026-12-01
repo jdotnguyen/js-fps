@@ -144,7 +144,8 @@
       "intensity": 10,
       "range": 11,
       "shaft": 0.015,
-      "emissive": 1.9
+      "emissive": 1.9,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -154,7 +155,8 @@
       "range": 12,
       "drop": 0.4,
       "shaft": 0.015,
-      "emissive": 2.1
+      "emissive": 2.1,
+      "shadow": true
     }
   ],
   "triggers": [

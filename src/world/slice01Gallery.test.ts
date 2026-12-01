@@ -107,8 +107,7 @@ test('R03 and Lab B stay lit on every tier, and on High every opted-in light in 
   at('high');
   assert.equal(real('R03'), 9);
   assert.equal(real('R04'), 6, 'High: all of Lab B lit');
-  // roomLights lists claims in data order: ceilings 0, 2, 3, 5, then 1, 4, the lamps 6, 7, and 8.
-  assert.deepEqual(shadowed('R03'), [4, 5, 6, 7], 'High: both centre ceilings and both lamps over the seating cast shadows');
+  assert.deepEqual(shadowed('R03'), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'High: every gallery fixture casts shadows');
   assert.deepEqual(shadowed('R04'), [0, 1, 2, 3, 4, 5], 'High: every Lab B fixture casts shadows through the glass');
   at('medium');
   assert.equal(real('R04'), 6, 'Medium: 16 fill lights cover both rooms');

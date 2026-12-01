@@ -320,7 +320,8 @@
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 2,
@@ -329,7 +330,8 @@
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 4,
@@ -339,7 +341,8 @@
       "range": 20,
       "backupScale": 1,
       "ownColor": true,
-      "shaft": 0
+      "shaft": 0,
+      "shadow": true
     },
     {
       "slot": 7,
@@ -349,7 +352,8 @@
       "range": 20,
       "backupScale": 1,
       "ownColor": true,
-      "shaft": 0
+      "shaft": 0,
+      "shadow": true
     },
     {
       "slot": 9,
@@ -358,7 +362,8 @@
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 11,
@@ -367,7 +372,8 @@
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 16,

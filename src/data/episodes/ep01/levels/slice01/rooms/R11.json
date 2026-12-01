@@ -356,7 +356,8 @@
       "color": "#dce8f4",
       "intensity": 14,
       "range": 18,
-      "id": "r11_bank_1a"
+      "id": "r11_bank_1a",
+      "shadow": true
     },
     {
       "slot": 6,
@@ -364,7 +365,8 @@
       "color": "#dce8f4",
       "intensity": 14,
       "range": 18,
-      "id": "r11_bank_1b"
+      "id": "r11_bank_1b",
+      "shadow": true
     },
     {
       "slot": 1,
@@ -381,7 +383,8 @@
       "color": "#dce8f4",
       "intensity": 16,
       "range": 20,
-      "id": "r11_bank_2b"
+      "id": "r11_bank_2b",
+      "shadow": true
     },
     {
       "slot": 2,
@@ -389,7 +392,8 @@
       "color": "#dce8f4",
       "intensity": 15,
       "range": 18,
-      "id": "r11_bank_3a"
+      "id": "r11_bank_3a",
+      "shadow": true
     },
     {
       "slot": 8,
@@ -409,7 +413,8 @@
       "id": "r11_desk_lamp",
       "backup": true,
       "backupScale": 0.25,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -418,7 +423,8 @@
       "intensity": 10,
       "range": 14,
       "id": "r11_beacon_ne",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": "emergency",
@@ -427,7 +433,8 @@
       "intensity": 10,
       "range": 14,
       "id": "r11_beacon_sw",
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     }
   ],
   "triggers": [

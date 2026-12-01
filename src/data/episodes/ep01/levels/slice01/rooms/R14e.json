@@ -57,7 +57,8 @@
       "intensity": 10,
       "range": 9,
       "shaft": 0.025,
-      "emissive": 2.2
+      "emissive": 2.2,
+      "shadow": true
     }
   ],
   "triggers": [

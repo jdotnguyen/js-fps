@@ -95,7 +95,8 @@
       "range": 10,
       "shaft": 0,
       "backupScale": 1,
-      "ownColor": true
+      "ownColor": true,
+      "shadow": true
     },
     {
       "slot": 1,
@@ -105,7 +106,8 @@
       "range": 10,
       "backupScale": 1,
       "ownColor": true,
-      "shaft": 0
+      "shaft": 0,
+      "shadow": true
     },
     {
       "slot": 5,

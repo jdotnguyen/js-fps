@@ -132,7 +132,7 @@ On High, every opted-in light in the visible rooms SHALL cast shadows, whatever 
 
 #### Scenario: Lab B through the gallery glass on High
 - **WHEN** quality is High and the camera is in R03 looking into Lab B
-- **THEN** R03's 4 opted-in lights and all 6 of Lab B's cast shadows, and Voss and the creature throw shadows from every Lab B fixture
+- **THEN** R03's 9 opted-in lights and all 6 of Lab B's cast shadows, and Voss and the creature throw shadows from every Lab B fixture
 
 #### Scenario: More lights come into view than the atlas holds
 - **WHEN** quality is High and the camera turns to see more opted-in lights than the atlas has tiles
@@ -277,3 +277,18 @@ The number of real lights of each kind that the scene counts, with how many cast
 #### Scenario: Weapon light on a hidden squad member
 - **WHEN** a squad member whose weapon light is on is hidden
 - **THEN** that light adds no light to the scene until the member is shown again
+
+### Requirement: Every episode room light casts shadows
+In every episode's room data, each claimed light that takes a real light SHALL opt in to shadows. A glow-only light casts no light and so casts no shadow. The quality tier's shadow-light limits still decide which opted-in lights cast shadows at any moment.
+
+#### Scenario: A furnished room on High
+- **WHEN** quality is High and the camera looks into a room whose lights cast real light
+- **THEN** every one of those lights casts shadows from the characters and furniture under it
+
+#### Scenario: The same room on Medium and Low
+- **WHEN** quality is Medium or Low in a room with more real lights than the tier's shadow limit
+- **THEN** Medium shadows no more than 2 of them, Low shadows none, and the room is still lit
+
+#### Scenario: Glow-only fixture
+- **WHEN** a room claims a light with `pool: false`
+- **THEN** its fixture glows and it casts neither light nor shadow
