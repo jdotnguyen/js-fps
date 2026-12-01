@@ -25,12 +25,18 @@ open. **Continue** and **Load game** SHALL close the menu as they do now.
 - **THEN** the menu crossfades into the static without jitter, tears or flicker
 
 ### Requirement: The cold open plays on New Game only
-The cold open SHALL play on every new game started from the title menu, and at no other time: not on Continue, Load game,
-a restart after death, or a developer URL that loads a session directly.
+A cold open belongs to an episode, named in that episode's data; Episode 1 has this one. It SHALL play on every new
+game of its episode started from the title menu, and at no other time: not on Continue, Load game, a restart after
+death, a new game of another episode, continuing into the next episode, or a developer URL that loads a session
+directly.
 
 #### Scenario: Debug jump
 - **WHEN** the game opens with `?debug&jump=` or `?seq=`
 - **THEN** the session loads without the cold open
+
+#### Scenario: Continuing into the next episode
+- **WHEN** the player chooses Continue at the end of Episode 1's credits
+- **THEN** the next episode starts without Episode 1's cold open
 
 ### Requirement: The cold open's order
 On black, over radio static, the cold open SHALL show two short lines of text that place the scene and announce an
