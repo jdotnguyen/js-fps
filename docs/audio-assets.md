@@ -28,6 +28,7 @@ add an entry there, then generate it:
 | Footsteps | `npm run footsteps:generate -- --id <id>` | `public/assets/audio/footsteps/` |
 | Creature movement, cover strikes, arm swings, blind vocalisations, and passive loops | `npm run creatures:generate -- --id <id>` | `public/assets/audio/creatures/` |
 | Supply pickups: pistol rounds, shotgun shells, medkit | `npm run pickups:generate -- --id <id>` | `public/assets/audio/pickups/` |
+| Episode 2 3D chemical synthesizer foley and lab bay ambience | `npm run chem:generate -- --id <id>` | `public/assets/audio/chem/` |
 | Infected-kill body sounds (bone crunches, tearing, the burst, blood on glass, drips, the creature), and the player's own hit impacts and low-health heartbeat | `npm run gore:generate -- --id <id>` | `public/assets/audio/gore/` |
 | Spent-casing landings (brass and shotgun hulls, per floor surface). Its manifest mixes CC0 cuts, whose raw downloads live in `../audio-src/casings/`, with ElevenLabs prompts | `npm run casings:generate -- --id <id>` | `public/assets/audio/weapons/casings/` |
 | Physics impacts (loose props hitting things, severed pieces landing), all cut from CC0 recordings whose raw downloads live in `../audio-src/physics/` | `npm run impacts:generate -- --id <id>` | `public/assets/audio/physics/` |
@@ -55,6 +56,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | File | Sounds |
 | --- | --- |
 | `ambience.ts` | Station room beds, spatial emitters, hull, water, console, hydroponics and med bay one-shots |
+| `chemSynth.ts` | Episode 2 3D chemical synthesizer valve/pour/synthesis foley and lab bay ambience |
 | `cinematic.ts` | The post-credits scene's lounge track and bass hit (`scripts/cinematic-audio-render.ts`) |
 | `commons.ts` | The Commons chairs, tables, kitchen, coffee and murmur |
 | `creatures.ts` | Creature voices, gaits and movement, including the vent escape |

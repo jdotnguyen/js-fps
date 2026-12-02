@@ -289,3 +289,64 @@ stay true, but the post-credits scene no longer shows them.*
   company sign-off, "Thank you, Director. TAG appreciates you."
 - **Topside** [Decided]: unchanged in look and manner. He asks how many are dead, and then how many got up again; the
   question he called about is the second one.
+
+## Amendment (2026-11-30, Episode 2 opening: Josh Burrill)
+*Story notes for Episode 2. The playable freight hall is planned in [ep02-freight-storage](../openspec/changes/ep02-freight-storage/proposal.md).*
+- **Josh Burrill** [Decided]: a new character who is one of the bodies in `R16`. Episode 2 follows his day in that part of
+  the station up to the juggernaut killing him, then returns to Jay as Giles and Okafor fall back firing. **Jay stays
+  the main character**; Josh's part is a short prologue.
+- **The death** [Proposed]: implied or heavily suggested, never a clear look at the creature, which Episode 2 still has to
+  fight. When the player is back as Jay, Josh's body lies where he was last seen.
+- **Job** [Proposed]: a scientist, Lab B's new hire, sent down to join Voss's team on the day of the outbreak. This ties him
+  to Lab B without anyone explaining the bloom (writing rule 5). Jay can find his transfer papers on the body.
+- **Opening** [Proposed]: no dive, since his body model has no suit. He arrives on day 0: a small personnel sub surfaces in
+  the port's moon pool and he climbs out in his travelling clothes, having missed the whole morning. The sub is recalled at
+  once ("The vessel has been recalled."). He is new, so he, like the player, doesn't know the station. The player sees his
+  face once on deck.
+- **Errand** [Proposed]: the crowd in the Arrival Concourse waits for a boat that "can't dock" because port power and the
+  docking clamps are down. The dispatcher sends Josh, the newcomer, to fix it. He gets it working, the PA says "Docking has
+  been suspended" (Topside overrides it), and he walks back into the blackout. He first passes the hallway on the way in,
+  so the player knows it before he dies in it. No corpse gets up in his part: Priya rising is Episode 1's reveal, and his
+  day ends before it.
+- **Pistol** [Decided]: [Beretta Pistol FPS ANIMATION](https://sketchfab.com/3d-models/beretta-pistol-fps-animation-0313ab1888994c14abeaf444d7af3217)
+  by BURNER (@Alexander_Ovelar), CC BY 4.0, 17.9k triangles, with bare hands that suit his street clothes. Animations: up,
+  inspect, fire, reload, fire 2, reload 2, down. The page credits the gun itself to a separate model
+  ([Pistol](https://sketchfab.com/3d-models/pistol-3fd71d1398b7425cba55d62fc22e37ec)); check that model's licence too and
+  credit both in `CREDITS.md` on import (`docs/imported-props.md`). He takes it from the port's turned dock guard.
+- **Combat** [Proposed]: little of it, with few rounds. Stealth matters more: enemy sight reaches 18 m in light and 8 m in
+  the dark, so the flashlight is a choice. Against the juggernaut the pistol does nothing, which sets up Episode 2.
+- **Chemical puzzle** [Decided]: early in his part, before things turn, he operates a TAG benchtop bio-synthesizer
+  ([`chem-synthesizer`](../openspec/specs/chem-synthesizer/spec.md)) to equalize three differently sized vials (adjacent
+  transfers, 5-move optimum, 3 playthrough variants: `30/50/80`, `90/50/40`, `50/30/70` mL) and synthesize **Batch 47**
+  of his own multi-year hydrothermal vent-enzyme catalyst — the legitimate commercial "marine biochemistry" project TAG
+  recruited him on, before the station's real work catches up with him. Replaces the valve-and-drain puzzle.
+- **Sneaking** [Decided]: sneaking past enemies that see by the existing perception (sight cone, light and dark range,
+  hearing) is a main mechanic of his part.
+- **Freight storage** [Decided]. Josh passes the locked grille by dispatch and can see the motor-control booth across
+  the racks. A tote falls in a side bay. He hears the blind Stalker go after it and catches sight of it in a moving
+  work light. At the far booth he parks the hoist, watching its lights sweep the hall, then raises the grille.
+  The exit lamp goes green. He hears the Stalker heading for the door he just opened.
+- **The way back** [Decided]. Josh can throw something down another aisle or work the reject chute from cover.
+  Its warning lamp flashes across the hall and an empty bin drops into the steel hopper. He waits long enough to
+  hear the Stalker's next two steps recede, then has time to walk out. If he hesitates, he can work the chute again.
+- **Puzzles also on the list** [Proposed]: circuit-routing terminals to restore port power, carrying a power cell, a visitor
+  badge that opens few doors (routes through vents and maintenance, a supervisor's badge on a body), reading the camera
+  feeds in port control, and perhaps a moon pool lock sequence.
+- **What he adds** [Proposed]: he is told a boat is coming and gets TAG's passive-voice runaround. The player knows from
+  the topside call that the Halcyon stays docked and nobody is pulled out. Jay can later find his log.
+- **Voice** [Decided]: Gemini `Iapetus`, shared with the minor `crew_maint`. Pin `gemini-3.1-flash-tts-preview`
+  [Proposed], and test one batch first. His `voCast.ts` entry is added when his lines are.
+- **Body** [Decided]: [Nathan Animated 003 - Walking 3D Man](https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc)
+  by Renderpeople, listed as CC BY 4.0 and tagged `noai`. Not imported yet; its `CREDITS.md` row is added with the asset.
+  The downloads are outside the repo, in the user's Downloads folder:
+  `nathan_animated_003_-_walking_3d_man.glb` (1.8 MB) and `nathan-animated-003-walking-3d-man/`
+  (`source/rp_nathan_animated_003_walking.fbx`, `textures/rp_nathan_animated_003_dif.jpeg`).
+- **Where he dies** [Decided]: in the hallway past `D_R16b_R16c`, not with the bodies in `R16b`. `R16c` (Arrival
+  Dispatch) is a placeholder for that hallway, which leads on into a port wing of the station that Episode 2 adds.
+  Episode 1 never shows it: the door stays shut and Jay never leaves the train.
+- **The cut** [Proposed]: his part cuts to black a few steps past that door, as he runs for the port. When Jay opens the
+  door in Episode 2, Josh is slumped against the hallway wall (`corpseWallSlump`) where the cut left him. Use one anchor
+  for both, so the cut and the body stay together, and place him in the opening door's sightline, not on the threshold.
+- **Size** [Decided]: Episode 2 can be about as large as Episode 1.
+- **Open**: how much of Josh's day around the playable freight hall is scripted, where the juggernaut comes from, and whether Episode 2 gets
+  its own level that reuses the `R16` rooms.
