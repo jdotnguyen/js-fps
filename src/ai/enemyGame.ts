@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GUI } from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import type { WeaponAccuracy } from '../actors/accuracy.ts';
-import type { HumanoidContext } from '../actors/humanoid.ts';
+import { BLADE_BODIES, type HumanoidContext } from '../actors/humanoid.ts';
 import type { Player } from '../actors/player.ts';
 import type { AudioEngine } from '../audio/engine.ts';
 import type { EventBus } from '../core/events.ts';
@@ -12,6 +12,7 @@ import { ENEMY_VARIANT_IDS, validateEnemyTable, type EnemyVariantId } from './en
 import { EnemyDirector } from './enemyDirector.ts';
 import { HuntShrieks, SHRIEK_SOUNDS } from './huntShrieks.ts';
 import { ZombieVoices } from '../audio/zombieVoices.ts';
+import { BLADE_SHRIEK_CARRY, BLADE_SHRIEK_GAIN, BladeVoice } from '../audio/bladeVoice.ts';
 import { playerTarget, squadTarget } from './enemyTargets.ts';
 import type { P3 } from './nav.ts';
 import { spawnPointsOf, type SpawnPointData } from './spawner.ts';
@@ -98,6 +99,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
   ev.on('game:restarted', () => {
     director.reset(cleared());
     shrieks.reset();
+    bladeVoice.reset();
   });
   ev.on('group:cleared', ({ group }) => {
     d.game.flags[`group:${group}`] = 'cleared';
@@ -125,6 +127,15 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
   const audio = d.audio;
   const shrieks = new HuntShrieks();
   let huntClock = 0;
+  // The blade creature shrieks every few seconds for as long as it is alive and shown, in every scene it is in, not
+  // only the R06 hunt (src/audio/bladeVoice.ts). Until the recordings have loaded, the Stalker's snarl stands in.
+  const bladeVoice = new BladeVoice({
+    play: (s) => {
+      const name = audio?.hasSound('bladeShriekBurst') ? 'bladeShriekBurst' : audio?.hasSound('stalkerSnarl') ? 'stalkerSnarl' : null;
+      if (!name) return;
+      audio!.play(name, { bus: 'sfx', gain: BLADE_SHRIEK_GAIN, refDistance: BLADE_SHRIEK_CARRY, rate: s.rate, position: new THREE.Vector3(s.x, s.y, s.z), reverb: 0.4 });
+    },
+  });
   // Recorded zombie voices take turns; until the clips have loaded, an alert falls back to the synthesised moan.
   const zombieVoices = new ZombieVoices({
     play: (c) => {
@@ -147,8 +158,10 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     ev.on('enemy:hunt', (h) => {
       const sound = shrieks.cue(h.id, h.phase, huntClock);
       if (!sound) return;
+      const body = director.list.find((x) => x.id === h.id)?.body;
+      if (body) bladeVoice.heard(body);
       const name = audio.hasSound(sound) ? sound : SHRIEK_SOUNDS[h.phase].fallback;
-      audio.play(name, { bus: 'sfx', gain: 1.1, rate: 0.96 + Math.random() * 0.08, position: new THREE.Vector3(h.x, h.y + 1.6, h.z), reverb: 0.35 });
+      audio.play(name, { bus: 'sfx', gain: BLADE_SHRIEK_GAIN, refDistance: BLADE_SHRIEK_CARRY, rate: 0.96 + Math.random() * 0.08, position: new THREE.Vector3(h.x, h.y + 1.6, h.z), reverb: 0.35 });
     });
     ev.on('enemy:slam', (s) => audio.play('metalKnock', { bus: 'sfx', gain: 1, rate: 0.45, position: new THREE.Vector3(s.x, s.y, s.z), reverb: 0.5 }));
   }
@@ -182,6 +195,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
       huntClock += dt;
       director.update(dt, tmp);
       if (audio && mode === 'playing') zombieVoices.update(dt, director.list, tmp);
+      if (audio && mode === 'playing') bladeVoice.update(dt, BLADE_BODIES, tmp);
     },
     addDebug(gui) {
       const f = gui.addFolder('Enemies');

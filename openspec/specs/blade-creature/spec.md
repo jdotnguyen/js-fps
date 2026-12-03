@@ -242,3 +242,18 @@ The R06 hunter SHALL shriek from where it is when it starts a burst and when it 
 #### Scenario: Back-to-back bursts
 - **WHEN** the hunter starts two bursts 1.5 s apart
 - **THEN** only the first plays a shriek
+
+### Requirement: It shrieks while it lives
+While the creature is alive and shown, in any appearance, it SHALL shriek loudly (playback gain 4.5, at full gain out to 6 m) from where it stands every 2.6 to 4.2 s, the first within 1 s of being shown. A hunt shriek SHALL count as its last shriek, and none SHALL play while its scripted scream plays or for a gap after it. A dead or hidden creature, or one more than 32 m from the player, SHALL be silent. The shriek recordings SHALL load with the gameplay sounds needed before play starts, not in the background queue, so the first shriek is never silent.
+
+#### Scenario: Alive in a scene
+- **WHEN** the creature stands, moves or attacks in view for 10 s
+- **THEN** at least two shrieks play from its position
+
+#### Scenario: Killed
+- **WHEN** the R06 hunter dies
+- **THEN** no further shriek plays from it
+
+#### Scenario: Reached by a jump
+- **WHEN** play starts at `jump=r06` and the hunter appears at once
+- **THEN** its first shriek plays the recording, not silence

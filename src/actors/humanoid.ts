@@ -230,6 +230,10 @@ function restAnkleHeightOf(offsets: Partial<Record<JointName, Vec3T>>): number {
   return Number.isFinite(avg) && avg > 0.02 && avg < 0.35 ? avg : ANKLE_CLEARANCE;
 }
 
+/** Every blade-creature body that exists, in any scene (src/audio/bladeVoice.ts shrieks from the living ones). */
+const bladeBodies = new Set<Humanoid>();
+export const BLADE_BODIES: ReadonlySet<Humanoid> = bladeBodies;
+
 export class Humanoid {
   readonly group = new THREE.Group();
   readonly spec: Readonly<HumanoidSpec>;
@@ -384,6 +388,7 @@ export class Humanoid {
       this.animator.setPose(this.idlePose, 0);
     }
     this.blade = rig === 'blade' ? bladeLayerFor(bladeCreatureProfile(), this.geo.creatureBones, (n) => (this.bones as Record<string, THREE.Bone>)[n] ?? this.extras.get(n as ExtraBone), spec.seed) : null;
+    if (this.blade) bladeBodies.add(this);
     this.motionGender = (spec.model ? ctx.bodyModels?.table?.[spec.model]?.gender : undefined) ?? spec.gender ?? 'm';
     this.motionFormal = spec.role === 'npc' && (spec.outfit === 'medic' || spec.seed === 'director-hale');
     this.hasVariants = Boolean(spec.profile && (ctx.motionProfiles ?? sharedMotionProfiles()).profiles[spec.profile]?.variants);
@@ -2440,6 +2445,7 @@ export class Humanoid {
   /** Everything `dispose` frees except the materials, which are handed back still alive. */
   releaseAllButMaterials(): THREE.MeshStandardMaterial[] {
     this.bodyDisposed = true;
+    bladeBodies.delete(this);
     this.unregisterCaster();
     this.unregisterContact();
     if (this.mocapPack) {

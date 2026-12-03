@@ -54,6 +54,8 @@ export interface VoiceOptions {
   /** The level a live intercom carries the sound at (default `gain`): a muffled sound passes its unmuffled level. */
   relayGain?: number;
   rate?: number;
+  /** With `position`: the distance (m) up to which the sound plays at full gain before it falls off (default 1.2). */
+  refDistance?: number;
   variant?: number;
   /** Start this many seconds from now, on the audio clock, so a hold moves it along with everything else. */
   delay?: number;
@@ -108,6 +110,10 @@ function isPrioritySample(name: SampleName): boolean {
     name === 'creatureChargeRage' ||
     // The R10 bulkhead opens with it (door `openSfx`), reachable by `jump=` before background decoding finishes.
     name === 'heavyBulkheadOpen' ||
+    // The blade creature shrieks the moment it is shown (src/audio/bladeVoice.ts), and its stand-in snarl is not loaded
+    // outside the freight level, so a shriek still waiting in the background queue plays nothing.
+    name === 'bladeShriekBurst' ||
+    name === 'bladeShriekLunge' ||
     // The intro's docking sounds play seconds into a new game.
     /^(ui|pickup|pistol|shotgun|dryFire|foot|door|waterSplash|sub(Pass|Clamp))/.test(name)
   );
@@ -852,7 +858,7 @@ export class AudioEngine {
       panner = new PannerNode(this.ctx, {
         panningModel: 'HRTF',
         distanceModel: 'inverse',
-        refDistance: 1.2,
+        refDistance: opts.refDistance ?? 1.2,
         maxDistance: 50,
         rolloffFactor: 1.2,
         positionX: opts.position.x,
