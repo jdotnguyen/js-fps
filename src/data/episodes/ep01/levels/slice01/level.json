@@ -158,10 +158,11 @@
       "room": "R07a",
       "kind": "weapon_shotgun",
       "pos": [
-        9.4,
-        1.25,
-        40
-      ]
+        9.51,
+        1.15,
+        40.6
+      ],
+      "rot": 90
     }
   ],
   "mapStations": [

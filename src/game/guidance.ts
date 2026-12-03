@@ -89,6 +89,8 @@ export interface GuidanceDeps {
   addAmmo: (w: AmmoWeapon, n: number) => void;
   /** Weapon pickups (ADR-0005 shotgun): false if already carried. */
   giveWeapon?: (w: AmmoWeapon) => boolean;
+  /** A copy of a loaded kit prop's model (the gun a weapon pickup shows), or null. */
+  propModel?: (id: string) => THREE.Object3D | null;
   itemName: (id: string) => string;
   holds: (id: string) => boolean;
   /** KeyboardEvent codes bound to an action. */
@@ -186,6 +188,7 @@ export class Guidance {
       ammo: d.ammo,
       addAmmo: d.addAmmo,
       ...(d.giveWeapon ? { giveWeapon: d.giveWeapon } : {}),
+      ...(d.propModel ? { propModel: d.propModel } : {}),
     });
     d.events.on('pickup:taken', (p) => {
       const what = p.kind === 'weapon_shotgun' ? 'Breacher shotgun · press 2' : p.kind === 'medkit' ? `Medkit · +${p.amount} health` : `+${p.amount} ${p.kind === 'ammo_pistol' ? 'pistol rounds' : 'shells'}`;

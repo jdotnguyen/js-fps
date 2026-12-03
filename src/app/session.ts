@@ -1727,6 +1727,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         ...(viewmodel!.owns('shotgun') ? { shotgun: { ...viewmodel!.ammoOf('shotgun'), mag: viewmodel!.magSize('shotgun') } } : {}),
       }),
       addAmmo: (w, n) => viewmodel!.addReserve(w, n),
+      propModel: (id) => registry?.model(id) ?? null,
       giveWeapon: (w) => {
         if (viewmodel!.owns(w)) return false;
         game.flags[`weapon:${w}`] = true;

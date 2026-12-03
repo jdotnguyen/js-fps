@@ -92,6 +92,17 @@ The shotgun SHALL be semi-automatic. Firing SHALL play one animation of the reco
 - **WHEN** the shotgun is empty and the player fires before the first shell is in
 - **THEN** the reload continues and no shot is fired
 
+### Requirement: The shotgun on the armory rack is the gun Jay carries
+The shotgun pickup in the `R07a` armory SHALL show the same Benelli M4 as the guns racked beside it (the imported `benelli_m4` prop), standing in one of the rack's slots like them. It SHALL fall back to a simple stand-in only while that model is not loaded.
+
+#### Scenario: Walking into the armory
+- **WHEN** the player looks at the armory rack before taking the shotgun
+- **THEN** the gun to take stands in the rack's end slot, the same model, height and facing as the four beside it, and glows while the armory objective is open
+
+#### Scenario: Taking it
+- **WHEN** the player walks up to it
+- **THEN** the gun leaves the rack and Jay carries the shotgun, the other four staying where they are
+
 ### Requirement: Ambient occlusion never shades the first-person weapons
 The first-person pistol and shotgun, with their hands, SHALL NOT be darkened, streaked or patterned by screen-space ambient occlusion, and SHALL NOT feed it. On High they SHALL look as they do on Medium, in dark and in red-lit rooms alike, and level geometry SHALL still hide them as before.
 

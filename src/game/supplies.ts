@@ -31,6 +31,8 @@ export interface SuppliesDeps {
   addAmmo: (weapon: AmmoWeapon, n: number) => void;
   /** Weapon pickups: hand Jay the weapon; false if he already has it (then it is left). */
   giveWeapon?: (weapon: AmmoWeapon) => boolean;
+  /** A copy of a loaded kit prop's model, or null while it is not loaded: a weapon pickup shows the gun it gives (WEAPON_MODEL). */
+  propModel?: (id: string) => THREE.Object3D | null;
   random?: () => number;
 }
 
@@ -44,9 +46,17 @@ interface Live {
   mesh: THREE.Group;
   dropped: boolean;
   t: number;
+  /** A weapon pickup shows its gun's model (true) or the box stand-in until the model is loaded. */
+  modelled?: boolean;
 }
 
 const MAX_DROPS = 12;
+
+/**
+ * The kit prop each weapon pickup shows: the same model as the guns hung beside it (R07a's rack Benellis), stood on
+ * end with its middle at the pickup point, so it reads as one more gun on the rack.
+ */
+const WEAPON_MODEL: Readonly<Record<AmmoWeapon, string | null>> = { pistol: null, shotgun: 'benelli_m4' };
 
 /**
  * Ammo boxes and medkits in the world (ADR-0005 step 6, ADR-0008): placed by level data or
@@ -103,6 +113,7 @@ export class Supplies {
         continue;
       }
       l.t += dt;
+      if (WEAPON_PICKUP[l.kind] && !l.modelled) this.dressWeapon(l);
       if (!WEAPON_PICKUP[l.kind]) {
         l.mesh.rotation.y += dt * 0.6;
         l.mesh.position.y = l.pos[1] + 0.04 + Math.sin(l.t * 2) * 0.02;
@@ -146,7 +157,7 @@ export class Supplies {
     const mesh = new THREE.Group();
     mesh.name = `supply:${id}`;
     if (WEAPON_PICKUP[kind]) {
-      // The Breacher on its rack: barrel, receiver, pump and stock, with an amber stripe so it reads in the dark.
+      // A box Breacher (barrel, receiver, pump, stock and an amber stripe), shown until its gun's model is loaded (dressWeapon).
       const parts: Array<[number, number, number, number, number, number]> = [
         [0.06, 0.06, 0.62, 0, 0.05, -0.28], // barrel + mag tube
         [0.07, 0.1, 0.3, 0, 0.04, 0.12], // receiver
@@ -165,7 +176,9 @@ export class Supplies {
       mesh.position.set(pos[0]!, pos[1]!, pos[2]!);
       mesh.rotation.y = (rot * Math.PI) / 180;
       this.group.add(mesh);
-      this.live.push({ id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, t: 0 });
+      const l: Live = { id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, t: 0 };
+      this.live.push(l);
+      this.dressWeapon(l);
       return;
     }
     const body = new THREE.Mesh(kind === 'medkit' ? this.geo.kit : kind === 'ammo_shotgun' ? this.geo.shells : this.geo.ammo, kind === 'medkit' ? m.paintBone : m.paintDark);
@@ -188,6 +201,21 @@ export class Supplies {
     mesh.rotation.y = (rot * Math.PI) / 180;
     this.group.add(mesh);
     this.live.push({ id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, t: this.random() * 6 });
+  }
+
+  /** Swap a weapon pickup's box stand-in for its gun's model, once the model is loaded. */
+  private dressWeapon(l: Live): void {
+    const prop = WEAPON_MODEL[WEAPON_PICKUP[l.kind]!];
+    const model = prop ? this.d.propModel?.(prop) : null;
+    if (!model) return;
+    for (const child of [...l.mesh.children]) {
+      child.removeFromParent();
+      if (child instanceof THREE.Mesh && child.geometry !== this.geo.stripe) child.geometry.dispose();
+    }
+    const box = new THREE.Box3().setFromObject(model);
+    model.position.y -= (box.min.y + box.max.y) / 2;
+    l.mesh.add(model);
+    l.modelled = true;
   }
 
   private remove(i: number): void {

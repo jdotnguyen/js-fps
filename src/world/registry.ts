@@ -179,6 +179,11 @@ export class KitRegistry {
     return this.glbs.has(id) ? 'glb' : 'procedural';
   }
 
+  /** A copy of a loaded GLB's model on its own, with no stand-in or colliders (a weapon pickup's gun), or null when it is not loaded. */
+  model(id: string): THREE.Object3D | null {
+    return this.glbs.get(id)?.clone(true) ?? null;
+  }
+
   create(id: string, params: PieceParams, rng: Rng, m: Materials): PieceOutput {
     return applyPlacementFx(this.createBase(id, params, rng, m), params);
   }
