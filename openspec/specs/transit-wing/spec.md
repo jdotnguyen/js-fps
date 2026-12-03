@@ -525,13 +525,13 @@ After the blackout, fullscreen `CAM 09  ARRIVAL DOCK` SHALL show Giles and Okafo
 - **THEN** both squadmates stay aimed down the concourse until `0.25 s` into `r16_okafor_03`, then turn right onto the northwest-most pillar (`[63.5, 1.8, 31.2]`) and open fire with boosted CCTV-readable muzzle flashes
 
 ### Requirement: CAM 10 high-aimed Juggernaut face reveal and hard blackout to cliffhanger
-After gunfire begins, fullscreen `CAM 10  CONCOURSE` (`[71.2, 2.0, 28.8]` -> `[70.0, 1.5, 38.6]`) SHALL cut in with both squadmates immediately aiming high (`r16_monster_face_aim` at `Y = 5.4`, then `juggernautHead` `+ 0.8 m`, where `juggernautHead` is the creature's aim point riding its head) so only the creature's face is lit. The `5.1 m` skinned `monster_juggernaut.glb` SHALL walk on its creature gait from `[64.8, 0, 34.6]` to `[68.2, 0, 34.6]` (`yaw: 95`, clear of the foreground right pillar) over about `5.2 s`, with its eyes, teeth and tongue in place on its head, acting its walking roar as the initial CCTV roar (`r16MonsterRoar`) plays. Giles and Okafor SHALL keep firing as it walks. Once it stops, it SHALL act its long roar on camera as the sustained angry roar (`r16MonsterRoarBlackout`) plays. The squadmates SHALL keep firing, slowly (0.65 s between shots) and quietly (0.6 of the gunshot's level as it walks, 0.4 under the long roar), and SHALL back away about 1.6 m from it while it walks out, still facing it so their lights stay on its face. As it rears up, Giles (`r16_giles_05`) and then Okafor (`r16_okafor_04`) SHALL yell "What the fuck is that?!" on the radio channel, loud (line gain 1.3), before the long roar drowns them. On the roar's last beat the scene SHALL cut hard to black (`CAM 10` off, Juggernaut and lights off, ambience and sound effects hushed). At the cut the menu theme SHALL start from its first bar at once, and it SHALL be the only sound until the stinger. About a second later, `story:cliffhanger` SHALL fade in the `THALASSA` credit.
+After gunfire begins, fullscreen `CAM 10  CONCOURSE` (`[71.2, 2.0, 28.8]` -> `[70.0, 1.5, 38.6]`) SHALL cut in with both squadmates immediately aiming high (`r16_monster_face_aim` at `Y = 5.4`, then `juggernautHead` `+ 0.8 m`, where `juggernautHead` is the creature's aim point riding its head) so only the creature's face is lit. The `5.1 m` skinned `monster_juggernaut.glb` SHALL walk on its creature gait from `[64.8, 0, 34.6]` to `[68.2, 0, 34.6]` (`yaw: 95`, clear of the foreground right pillar) over about `5.2 s`, with its eyes, teeth and tongue in place on its head, acting its walking roar as the initial CCTV roar (`r16MonsterRoar`) plays. Giles and Okafor SHALL keep firing as it walks. Once it stops, it SHALL act its long roar on camera as the sustained angry roar (`r16MonsterRoarBlackout`) plays. The squadmates SHALL keep firing, slowly (0.65 s between shots) and quietly (0.6 of the gunshot's level as it walks, 0.4 under the long roar), and SHALL back away about 1.6 m from it while it walks out, still facing it so their lights stay on its face. As it rears up, Giles (`r16_giles_05`) and then Okafor (`r16_okafor_04`) SHALL yell "Oh God—it's huge! Back up, BACK UP!" and "Fall back!" on the radio channel, loud (line gain 1.3), before the long roar drowns them. On the roar's last beat the scene SHALL cut hard to black (`CAM 10` off, Juggernaut and lights off, ambience and sound effects hushed). At the cut the menu theme SHALL start from its first bar at once, and it SHALL be the only sound until the stinger. About a second later, `story:cliffhanger` SHALL fade in the `THALASSA` credit.
 
 #### Scenario: Juggernaut face reveal on CAM 10 and cliffhanger handoff
 - **WHEN** `CAM 10  CONCOURSE` cuts in during scripted gunfire
 - **THEN** both squadmates keep their weapon flashlights pitched high on the creature's face as the `5.1 m` Juggernaut walks out beside the foreground right pillar without clipping, acting its roar to `r16MonsterRoar`
 - **AND** the squadmates back away facing it, their lights on its face, firing slowly and quietly
-- **AND** Giles and then Okafor yell "What the fuck is that?!", and it acts its long roar to `r16MonsterRoarBlackout` on camera over their quieter fire
+- **AND** Giles yells "Oh God—it's huge! Back up, BACK UP!" and Okafor then yells "Fall back!", and it acts its long roar to `r16MonsterRoarBlackout` on camera over their quieter fire
 - **AND** the scene cuts hard to black as the menu theme starts, then `story:cliffhanger` -> `title_card` (`THALASSA`) -> `stinger_priya` -> `endSlice`
 
 #### Scenario: Juggernaut face parts and framing on CAM 10
@@ -602,6 +602,18 @@ Loading a save made at the `Arrival Terminal` checkpoint with the finale not yet
 
 ### Requirement: End-to-end finale playthrough from the R11 debug jump
 The URL `?level=slice01&debug&jump=r11` SHALL play from the Power Bay through the departure walk, the train ride, the arrival finale, the title card and the stinger to the end of the slice, with no other parameter needed.
+
+#### Scenario: Starting at the R13d walk
+- **WHEN** the game is opened with `?level=slice01&debug&slot=scratch&jump=r13d` and play begins
+- **THEN** Jay stands at the Power Bay exit with the squad and the R13d banter and the forced boarding start by themselves, then the ride runs
+
+#### Scenario: Squad aboard when the controls lock
+- **WHEN** the boarding locks Jay's controls
+- **THEN** Giles and Okafor are placed at once beside the rear radio terminal, not walked in from the console
+
+#### Scenario: Lines are not cut off
+- **WHEN** the R13d banter and the ride's radio call play
+- **THEN** Okafor's "Check your rounds" starts after Giles has finished, and Heins's reply starts after Jay has finished
 
 #### Scenario: Playing through from the Power Bay
 - **WHEN** the game is opened with `?level=slice01&debug&jump=r11` and play begins

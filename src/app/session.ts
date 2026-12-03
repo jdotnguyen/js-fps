@@ -279,6 +279,8 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['r16', 'anchor:r16_train_exit', { tunnel_started: true, valve_done: true }],
     ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
     ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
+    // Just after the Power Bay: Jay at its exit with the squad, `r11:walk_to_train` started so the R13d banter and the boarding play.
+    ['r13d', 'anchor:r11_jay_end', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, climax_done: true, 'weapon:shotgun': true }],
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
 ];
 
@@ -2648,6 +2650,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           post!.render(simTime, viewmodel!.aimFocus);
         }
         feedGl!.overlay(coverFeed, coverFeed !== null);
+              if (jump === 'r13d') {
+                level!.setDoor('D_R13d_R11', 'open');
+                level!.setDoor('D_R13d_R15a', 'closed');
+                events.emit('r11:walk_to_train' as never, {} as never);
+              }
         if (programWatch) {
           const programs = renderer!.info.programs ?? [];
           if (game.flying || settings.get().quality !== loadedQuality) programWatch.accept(programs);

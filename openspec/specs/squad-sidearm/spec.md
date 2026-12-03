@@ -89,14 +89,18 @@ Each reload SHALL play the magazine-out, magazine-in and slide sounds of Jay's p
 - **THEN** Jay hears the magazine out, the magazine in and the slide from his left, at the same moments as in his own reload
 
 ### Requirement: Giles calls out every reload
-Each reload SHALL start Giles's "Reloading!" callout. The general bark spacing, the callout's own cooldown, scripted scenes and on-rails moves SHALL NOT suppress it. It SHALL give way to an audible story line, waiting up to 2 s and otherwise being dropped. Giles SHALL have four reload callout lines, all in his own voice; Okafor has none.
+Each reload SHALL start Giles's "Reloading!" callout. The general bark spacing, the callout's own cooldown and on-rails moves SHALL NOT suppress it. A scripted scene that holds Giles (such as the R16 finale's firefight) SHALL suppress it. It SHALL give way to an audible story line, waiting up to 2 s and otherwise being dropped. Giles SHALL have four reload callout lines, all in his own voice; Okafor has none.
 
 #### Scenario: Paused, in a menu or already speaking
 - **WHEN** Giles starts a reload while the game is paused, a menu or tutorial pop-up is open, or he is already speaking
 - **THEN** no reload callout plays
 
 #### Scenario: Reload during a volley
-- **WHEN** Giles empties his magazine during a scripted volley in R16
+- **WHEN** Giles empties his magazine during a scripted volley in R16 that holds him
+- **THEN** no reload callout plays
+
+#### Scenario: Reload in free play
+- **WHEN** Giles empties his magazine in a fight where no scripted scene holds him
 - **THEN** he calls out that he is reloading, unless a story line Jay can hear is playing
 
 #### Scenario: Two reloads in a row

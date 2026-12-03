@@ -582,6 +582,10 @@
         "line": "r13d_giles_02"
        },
        {
+        "do": "wait",
+        "s": 0.5
+       },
+       {
         "do": "say",
         "line": "r13d_okafor_02"
        }
@@ -625,12 +629,14 @@
         "do": "npcMoveTo",
         "npc": "giles",
         "to": "anchor:r15a_train_giles",
+        "instant": true,
         "wait": false
        },
        {
         "do": "npcMoveTo",
         "npc": "okafor",
         "to": "anchor:r15a_train_okafor",
+        "instant": true,
         "wait": false
        },
        {
@@ -724,12 +730,14 @@
         "do": "npcMoveTo",
         "npc": "giles",
         "to": "anchor:r15a_train_giles",
+        "instant": true,
         "wait": false
        },
        {
         "do": "npcMoveTo",
         "npc": "okafor",
         "to": "anchor:r15a_train_okafor",
+        "instant": true,
         "wait": false
        },
        {
@@ -961,6 +969,10 @@
        {
         "do": "say",
         "line": "r15a_jay_01"
+       },
+       {
+        "do": "wait",
+        "s": 0.5
        },
        {
         "do": "say",

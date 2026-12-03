@@ -85,8 +85,8 @@ const part = (p: Record<string, unknown>): string => String(p['part'] ?? p['limb
 export const BARK_RULES: readonly BarkRule[] = [
   { event: 'enemy:spotted', pool: 'spotted', cooldown: 15, who: 'squad' },
   { event: 'enemy:alerted', pool: 'spotted', cooldown: 15, who: 'squad' },
-  // Every reload is called out (squad-gun-discipline D6).
-  { event: 'squad:reloading', pool: 'reload', cooldown: 0, who: 'self', urgent: true },
+  // Every reload is called out (squad-gun-discipline D6), except by a mate a scripted scene holds (the R16 finale's firefight).
+  { event: 'squad:reloading', pool: 'reload', cooldown: 0, who: 'self', urgent: true, unscripted: true },
   { event: 'enemy:died', pool: 'enemy_down', cooldown: 9, who: 'squad', chance: 0.7 },
   { event: 'enemy:killed', pool: 'enemy_down', cooldown: 9, who: 'squad', chance: 0.7 },
   { event: 'enemy:hit', pool: 'limb', cooldown: 10, who: 'squad', chance: 0.8, when: (p) => typeof p['severed'] === 'string' && !p['killed'] },
