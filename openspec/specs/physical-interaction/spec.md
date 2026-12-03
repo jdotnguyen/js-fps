@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the player and the world act on physical bodies: walking into debris, stomping corpses, props that are allowed to move, and scripted kills knocking loose objects over.
+Defines how the player and the world act on physical bodies: walking into debris, props that are allowed to move, and scripted kills knocking loose objects over.
 
 ## Requirements
 
@@ -12,13 +12,6 @@ With physical interaction on, the player's movement SHALL push severed pieces an
 #### Scenario: Walking through limbs
 - **WHEN** the player walks over a severed arm on the floor
 - **THEN** the arm is nudged aside and the player's speed and height are unchanged
-
-### Requirement: Corpses can be stomped
-With physical interaction on, the player SHALL be able to stomp a corpse in reach. A stomp SHALL play a stomp sound, deal stomp damage that can sever limbs, and shove loose bodies under the boot.
-
-#### Scenario: Stomp severs an arm
-- **WHEN** the player stomps a corpse's arm enough times to reach its sever threshold
-- **THEN** the arm comes off as severed debris
 
 ### Requirement: Only named props move
 A prop SHALL be dynamic only when its level or kit data marks it as dynamic. Every other prop SHALL keep its authored static colliders. A dynamic prop's movement SHALL NOT block any path the level's walk tests require.

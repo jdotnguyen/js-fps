@@ -238,7 +238,7 @@ export class Game {
       checkpoint: this.checkpoint,
       location: this.location || 'Section 07',
       player: {
-        position: player.eyePosition(this.eye).toArray(),
+        position: player.standingEye(this.eye).toArray(),
         yaw: player.yaw,
         pitch: player.pitch,
         health: Math.max(1, Math.round(player.vitals.hp)),

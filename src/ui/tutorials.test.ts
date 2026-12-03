@@ -7,6 +7,7 @@ import keymap from '../data/keymap.json' with { type: 'json' };
 import {
   describeHint,
   describePrompt,
+  HINTS,
   PROFILE_KEY,
   PROMPTS,
   TutorialProfile,
@@ -145,13 +146,13 @@ test('text uses the current binding, never a hardcoded key', () => {
 test('hints do not block, hide after use, and skip unbound actions', () => {
   const { q } = setup();
   assert.ok(q.triggerHint('sprint'));
-  assert.ok(!q.triggerHint('crouch'), 'no crouch binding yet');
   assert.ok(!q.triggerHint('nonsense'));
   assert.equal(q.step(0.016, { ...idle, onRails: true }).hintShown, null);
   assert.equal(q.step(0.016, idle).hintShown?.action, 'sprint');
   assert.ok(!q.blocking);
   assert.equal(q.step(0.016, press('sprint')).hintHidden?.action, 'sprint');
   assert.equal(describeHint({ id: 'hint:sprint', action: 'sprint', title: 'Sprint', verb: 'sprint', hold: true }, bindings)?.text, 'Hold Shift to sprint.');
+  assert.equal(describeHint(HINTS.crouch!, bindings)?.text, 'Press C to crouch.');
 });
 
 test('setting tutorialPrompts defaults to first and rejects unknown values', () => {

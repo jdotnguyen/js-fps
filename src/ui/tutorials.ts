@@ -84,7 +84,6 @@ export interface HintDef {
 
 export const HINTS: Readonly<Record<string, HintDef>> = {
   sprint: { id: 'hint:sprint', action: 'sprint', title: 'Sprint', verb: 'sprint', hold: true },
-  // No crouch action in the keymap yet (ADR-0004): the hint stays silent until one is bound.
   crouch: { id: 'hint:crouch', action: 'crouch', title: 'Crouch', verb: 'crouch', hold: false },
 };
 

@@ -186,7 +186,7 @@ test('an overheard exchange heard before a checkpoint stays heard after loading 
   const data = validate(validateOverheard, JSON.parse(readFileSync(new URL('../data/episodes/ep01/overheard.json', import.meta.url), 'utf8')), 'overheard.json');
   const { game, saves } = setup();
   game.load(sample({ flags: { commons_free: true } }));
-  Object.assign((game as unknown as { d: GameDeps }).d.player, { eyePosition: (v: THREE.Vector3) => v, yaw: 0, pitch: 0 });
+  Object.assign((game as unknown as { d: GameDeps }).d.player, { eyePosition: (v: THREE.Vector3) => v, standingEye: (v: THREE.Vector3) => v, yaw: 0, pitch: 0 });
   const said: string[] = [];
   const director = () =>
     new OverheardDirector(data, {
@@ -217,7 +217,7 @@ test('an overheard exchange heard before a checkpoint stays heard after loading 
 /** A session's weapons and ammo, as the loadout port sees them. */
 function withLoadout() {
   const s = setup();
-  Object.assign(s.player, { yaw: 0, pitch: 0, eyePosition: (v: THREE.Vector3) => v.set(0, 1.62, 0) });
+  Object.assign(s.player, { yaw: 0, pitch: 0, eyePosition: (v: THREE.Vector3) => v.set(0, 1.62, 0), standingEye: (v: THREE.Vector3) => v.set(0, 1.62, 0) });
   (s.player.vitals as { hp: number; checkpoint: () => void }).checkpoint = () => {};
   const held = { pistol: { mag: 12, reserve: 36 } as { mag: number; reserve: number } };
   const applied: unknown[] = [];

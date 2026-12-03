@@ -108,7 +108,10 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     d.accuracy?.onShot(weapon);
     if (wall) ev.emit('weapon:impact', { weapon, x: wall.x, y: wall.y, z: wall.z, dx: view.x, dy: view.y, dz: view.z });
   });
-  ev.on('player:footstep', (f) => director.noise(f.sprint ? 'sprint' : 'footstep', f, 'player'));
+  // Crouched steps make no noise the infected can hear.
+  ev.on('player:footstep', (f) => {
+    if (!f.crouch) director.noise(f.sprint ? 'sprint' : 'footstep', f, 'player');
+  });
   ev.on('player:shove', (s) => {
     director.shove(s.origin, s.dir, s.range, s.coneDeg, s.damage, s.push);
     director.noise('impact', { x: s.origin[0], y: s.origin[1], z: s.origin[2] }, 'player');

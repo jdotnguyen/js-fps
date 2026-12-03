@@ -63,7 +63,7 @@ ADR-0016: autosave at checkpoints, manual saves at the green save terminal, thre
 | Shift | Faster |
 | F | Flashlight |
 | E | Use (save terminal) |
-| C | Stomp (physical interaction, on by default; see [docs/physics.md](docs/physics.md)) |
+| C | Crouch (toggle: lower, slower and quieter; enemies don't hear crouched steps) |
 | Esc | Pause menu |
 
 `npm run textures:preview` writes PNG contact sheets of every texture to `previews/`.

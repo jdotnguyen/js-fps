@@ -85,7 +85,6 @@ import { PhysicsWorld } from '../physics/world.ts';
 import { physicsDebris, type PhysicsDebrisBackend } from '../physics/debris.ts';
 import { PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
-import { stomp, stompPoint } from '../actors/stomp.ts';
 import { ScorePlayer, type RenderedScore } from '../audio/scorePlayer.ts';
 import { engineScoreAudio } from '../audio/scoreAudio.ts';
 import type { ScoreWorkerReply } from '../audio/scoreWorker.ts';
@@ -1259,22 +1258,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       squad,
       accuracy,
       search: location.search,
-    });
-    player.stompEnabled = physics.switches.interact;
-    const stompAt = new THREE.Vector3();
-    const stompDir = new THREE.Vector3();
-    events.on('player:stomp', (e) => {
-      stompAt.set(...e.at);
-      stompPoint(stompAt, { x: e.dir[0], z: e.dir[2] }, stompAt);
-      stomp(stompAt, stompDir.set(...e.dir), {
-        bodies: () => enemies!.director.list.map((en) => en.body),
-        sound: (name, at, gain, rate) => void audio.play(name, { bus: 'sfx', gain, rate, position: at.clone(), reverb: 0.25 }),
-        shove: (at, half, impulse) => {
-          const w = physicsWorld;
-          if (!w || !physics.switches.interact) return;
-          for (const b of w.engine.overlappingBodies({ x: at.x, y: at.y + half, z: at.z }, { x: half, y: half, z: half })) w.engine.applyImpulse(b, impulse);
-        },
-      });
     });
     scene.add(enemies.director.group);
     wireSquadToEnemies(squad, enemies.director, events);
@@ -2556,7 +2539,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             yaw: player.yaw,
             firstPerson: !game.flying,
             armsHidden: viewmodel!.armsShown,
-            shown: game.mode !== 'title' && player.alive,
+            // The body has no crouch: it is hidden from the moment he crouches until his eye is back at full height,
+            // so the lowered eye never sits inside it.
+            shown: game.mode !== 'title' && player.alive && player.atFullHeight,
           });
         }
         // Optional screenshot view pinning (`window.__view`).

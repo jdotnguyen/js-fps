@@ -40,6 +40,8 @@ export interface FootstepPlayerEvent {
   z: number;
   sprint: boolean;
   landing?: boolean;
+  /** A crouched step: soft, and too quiet for a listener to hear from any distance. */
+  crouch?: boolean;
 }
 
 export interface FootstepAudioDeps {
@@ -198,7 +200,7 @@ export class FootstepAudio {
     }
     const sound = water ? wadeSound(depth) : soundForSurface(ev.surface);
     if (!this.deps.audio.hasSound(sound)) return;
-    const gain = landing ? 0.76 : ev.sprint ? 0.68 : 0.48;
+    const gain = landing ? 0.76 : ev.sprint ? 0.68 : ev.crouch ? 0.2 : 0.48;
     const rateBase = landing ? 0.9 : ev.sprint ? 1.05 : 1.0;
     const rate = this.deps.rng.range(0.95, 1.05) * rateBase;
     const variant = this.pickVariant(sound);

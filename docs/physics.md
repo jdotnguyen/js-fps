@@ -104,19 +104,8 @@ nothing comes back from it, so a limb underfoot never slows, blocks or lifts the
 the player's collision, it reaches a physics prop first, and the player pushes the prop rather than stopping at it.
 Pieces locked in place after 6 s wake up for another 2 s when the player comes within about 1 m of them.
 
-**Stomp (C).** The player lifts a boot and brings it down 0.55 m ahead (`src/actors/stomp.ts`). The view rises a
-little, then dips with the boot. A stomp:
-
-- hits the nearest head, arm or leg part on the floor within 0.45 m of where the boot lands;
-- deals 9 damage. A corpse's part still loses HP and comes off as severed debris at zero
-  (`BodyDamage.applyToCorpse`), so a shambler's arm, leg or head takes two stomps. A living body takes an
-  ordinary hit;
-- shoves loose bodies under the boot;
-- plays an existing boot thud (`footConcrete`) and, on flesh, `kill_crunch`. No new audio asset, so no new
-  `CREDITS.md` row.
-
-Corpses themselves are not physics bodies until ragdolls are built, so a stomp doesn't move the corpse.
-With the switch off, C does nothing.
+**No stomp.** The player's stomp was removed on 2026-12-02 (change `player-crouch`); C is crouch.
+`BodyDamage.applyToCorpse` and `Humanoid.stompHit` are still there but nothing calls them.
 
 **Physics props.** A level prop marked `"dynamic": { "mass": 40 }` becomes one rigid body built from its own
 collision boxes (`PhysicsProps`). Unmarked props never move. The body's pose is written back every step through

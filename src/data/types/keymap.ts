@@ -1,8 +1,8 @@
 import { arr, obj, str, type Validator } from '../../core/validate.ts';
 
 export const ACTIONS = [
-  'moveForward', 'moveBack', 'moveLeft', 'moveRight', 'sprint',
-  'fire', 'aim', 'reload', 'interact', 'shove', 'stomp', 'flashlight',
+  'moveForward', 'moveBack', 'moveLeft', 'moveRight', 'sprint', 'crouch',
+  'fire', 'aim', 'reload', 'interact', 'shove', 'flashlight',
   'jump', 'weapon1', 'weapon2', 'objective', 'navPulse', 'map', 'pause', 'skipCutscene',
   'flyUp', 'flyDown',
 ] as const;

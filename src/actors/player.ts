@@ -11,7 +11,7 @@ import { ControlStack, isOnRails } from './control.ts';
 import { describeHit, struckFrom, type HitInfo, type PlayerHit } from './hit.ts';
 import { HitFlinch } from './hitFlinch.ts';
 import type { Interactions } from './interaction.ts';
-import { DEFAULT_MOTOR, moveBody, type ColliderQuery, type MotorState } from './motor.ts';
+import { ceilingHeight, DEFAULT_MOTOR, moveBody, type ColliderQuery, type MotorConfig, type MotorState } from './motor.ts';
 import { WADING, canSprintAt, downedEye, wadeScale } from './wading.ts';
 import { MAX_HP, Vitals, type VitalsChange } from './vitals.ts';
 
@@ -28,7 +28,7 @@ export interface PlayerWorld {
 
 declare module '../core/events.ts' {
   interface EventMap {
-    'player:footstep': { surface: Surface; x: number; y: number; z: number; sprint: boolean; landing?: boolean };
+    'player:footstep': { surface: Surface; x: number; y: number; z: number; sprint: boolean; landing?: boolean; crouch?: boolean };
     /** A jump that started in standing water (the takeoff splash). */
     'player:waterJump': { x: number; y: number; z: number };
     'player:flashlight': { on: boolean };
@@ -39,8 +39,6 @@ declare module '../core/events.ts' {
     'player:died': Record<string, never>;
     /** Shove released: enemies in the cone are pushed and staggered (ADR-0007). */
     'player:shove': { origin: [number, number, number]; dir: [number, number, number]; range: number; coneDeg: number; damage: number; push: number };
-    /** The boot lands (physical-interaction "Corpses can be stomped"): `at` is the floor point under it, `dir` the view. */
-    'player:stomp': { at: [number, number, number]; dir: [number, number, number] };
     'player:grabbed': Record<string, never>;
     'player:grabEscaped': Record<string, never>;
     'interact:used': { id: string };
@@ -63,6 +61,17 @@ export const PLAYER_TUNING = {
   aimMoveScale: 0.5,
   slowScale: 0.5,
   crawlSpeed: 0.6,
+  /**
+   * Crouched (the `crouch` toggle): a lower eye, a shorter body that fits under things 1.2 m up, a slow creep, short soft
+   * strides that listeners don't hear. Standing back up needs the headroom.
+   */
+  crouchEyeHeight: 1.05,
+  crouchBodyHeight: 1.2,
+  /** How fast the eye drops into and rises out of a crouch (1/s, exponential). */
+  crouchEyeRate: 9,
+  crouchSpeed: 1.5,
+  bobCrouch: 0.015,
+  strideCrouch: 0.55,
   accel: 18,
   decel: 22,
   bobWalk: 0.03,
@@ -81,9 +90,6 @@ export const PLAYER_TUNING = {
   shoveConeDeg: 70,
   shoveDamage: 5,
   shovePush: 1.5,
-  /** Seconds from the key to the boot landing (raise, then stomp). */
-  stompWindup: 0.3,
-  stompCooldown: 0.75,
 };
 
 const PITCH_LIMIT = THREE.MathUtils.degToRad(85);
@@ -201,6 +207,12 @@ export class Player {
   aimBlend = 0;
   stamina = PLAYER_TUNING.sprintMax;
   sprinting = false;
+  /** Crouched: toggled with `crouch`; sprinting or jumping stands him up, once there is headroom. */
+  crouching = false;
+  /** The eye is all the way up (not crouched, not on the way up from a crouch or the floor): the body under it can show. */
+  get atFullHeight(): boolean {
+    return !this.crouching && this.eyeHeight >= PLAYER_TUNING.eyeHeight;
+  }
   /** 0..1, the steady damage state for the grade (red edge + desaturation): low health, downed, dead. */
   damageFx = 0;
   /** 0..1, the short red flash of the last hit, on top of `damageFx`; it leans towards `hitDir`. */
@@ -233,12 +245,10 @@ export class Player {
   private shoveWindup = -1;
   private shoveCooldown = 0;
   private shoveLunge = 0;
-  /** The stomp is part of physical interaction: off (the key does nothing) unless its switch is on (adopt-physics-engine D9). */
-  stompEnabled = false;
-  private stompWindup = -1;
-  private stompCooldown = 0;
-  /** View dip of a stomp, 0..1: the camera follows the boot down. */
-  private stompDip = 0;
+  /** Asked to stand while something low was overhead: he stands as soon as there is room. */
+  private standQueued = false;
+  /** The eye is going into or out of a crouch (the fast rate), until it is back at full height. */
+  private crouchEye = false;
   private assist: LookAssist | null = null;
   private clampCenter: THREE.Vector3 | null = null;
   private clampHalf = THREE.MathUtils.degToRad(20);
@@ -305,6 +315,11 @@ export class Player {
     return out.set(this.body.x, this.body.y + this.eyeHeight, this.body.z);
   }
 
+  /** Where the eye is when standing, whatever the crouch: saves store this, since `placeAtEye` places a standing body. */
+  standingEye(out = new THREE.Vector3()): THREE.Vector3 {
+    return out.set(this.body.x, this.body.y + PLAYER_TUNING.eyeHeight, this.body.z);
+  }
+
   /**
    * The eye the camera looks from, without bob: `eyePosition` plus the `eyeNod` swing for the view's pitch. The
    * interaction ray starts here, so it runs along the crosshair line (player-body-in-game D3).
@@ -356,6 +371,9 @@ export class Player {
     this.body.y = eye.y - PLAYER_TUNING.eyeHeight;
     this.body.vy = 0;
     this.body.grounded = true;
+    // Placed standing: a spawn or a load never starts in a crouch.
+    this.crouching = this.standQueued = this.crouchEye = false;
+    this.eyeHeight = PLAYER_TUNING.eyeHeight;
     // Settle onto whatever floor is below (spawn eye heights are approximate).
     moveBody(this.body, 0, 0, 1 / 60, { ...DEFAULT_MOTOR, snapDown: 3 }, this.world.colliders);
     this.yaw = yaw;
@@ -389,10 +407,8 @@ export class Player {
     this.flinch.reset();
     this.shoveWindup = -1;
     this.shoveCooldown = 0;
-    this.stompWindup = -1;
-    this.stompCooldown = 0;
-    this.stompDip = 0;
     this.eyeHeight = PLAYER_TUNING.eyeHeight;
+    this.crouching = this.standQueued = this.crouchEye = false;
     this.damageFx = 0;
   }
 
@@ -557,13 +573,11 @@ export class Player {
 
     this.updateGrab(input.wasPressed('interact'));
     this.updateShove(dt, input.wasPressed('shove') && (c.weapons || this.grabbed !== null) && alive);
-    this.updateStomp(dt, this.stompEnabled && input.wasPressed('stomp') && alive && !this.grabbed && this.body.grounded);
     this.updateMovement(dt, c.move);
 
     // Timers.
     this.hitSlow = Math.max(0, this.hitSlow - dt);
     this.shoveCooldown = Math.max(0, this.shoveCooldown - dt);
-    this.stompCooldown = Math.max(0, this.stompCooldown - dt);
 
     // Interaction ray from the eye the camera looks from (the nod included), along the crosshair.
     this.viewEye(this.eye);
@@ -634,11 +648,18 @@ export class Player {
         wz /= len;
       }
       const moving = len > 0;
+      // Crouch toggles; sprinting stands him up. Standing waits for headroom (a press under something low is kept).
+      if (this.alive && !this.downed && input.wasPressed('crouch')) {
+        if (!this.crouching) this.crouching = true;
+        else this.standQueued = !this.standQueued;
+      }
+      if (this.crouching && moving && f > 0 && input.wasPressed('sprint')) this.standQueued = true;
+      if (this.crouching && this.standQueued && this.roomToStand()) this.crouching = this.standQueued = false;
       // Sprint: forward-ish, standing, not aiming, not wading, stamina left.
-      const canSprint = this.alive && moving && f > 0 && this.aimBlend < 0.5 && canSprintAt(depth) && mode === 'free' && !this.exhausted;
+      const canSprint = this.alive && moving && f > 0 && this.aimBlend < 0.5 && canSprintAt(depth) && mode === 'free' && !this.exhausted && !this.crouching;
       this.sprinting = canSprint && input.isDown('sprint');
       if (this.downed) speed = moving ? T.crawlSpeed : 0;
-      else if (moving) speed = this.sprinting ? T.sprintSpeed : T.walkSpeed;
+      else if (moving) speed = this.sprinting ? T.sprintSpeed : this.crouching ? T.crouchSpeed : T.walkSpeed;
       if (!this.downed) {
         speed *= 1 - (1 - T.aimMoveScale) * this.aimBlend;
         speed *= drag;
@@ -647,12 +668,16 @@ export class Player {
       }
     }
     if (!this.walkTarget && (mode === 'locked' || dead)) this.sprinting = false;
+    // A scripted walk, going down or dying stands him up.
+    if (this.walkTarget || dead || this.downed) this.crouching = this.standQueued = false;
     this.updateStamina(dt);
 
     // Jump (Space): only from the ground, and never on rails, downed, dead or on a scripted walk. From the water it is
     // heavier (player-movement spec) and waits out a short recovery after a water landing.
     const wasAirborne = !this.body.grounded;
-    if (mode !== 'locked' && !dead && !this.downed && !this.walkTarget && this.body.grounded && this.waterJumpRecovery <= 0 && input.wasPressed('jump')) {
+    // Crouched, jump stands him up instead (once there is room).
+    if (this.crouching && mode !== 'locked' && input.wasPressed('jump')) this.standQueued = true;
+    else if (mode !== 'locked' && !dead && !this.downed && !this.walkTarget && this.body.grounded && this.waterJumpRecovery <= 0 && input.wasPressed('jump')) {
       this.waterJumpDepth = this.depth > 0.02 ? this.depth : 0;
       this.body.vy = this.waterJumpDepth > 0 ? T.jumpSpeed * WADING.jumpSpeedScale : T.jumpSpeed;
       if (this.waterJumpDepth > 0) this.d.events.emit('player:waterJump', { x: this.body.x, y: this.body.y, z: this.body.z });
@@ -691,7 +716,8 @@ export class Player {
       stepZ = this.v2.z;
     }
     const waterJump = this.waterJumpDepth > 0;
-    const motor = waterJump ? { ...DEFAULT_MOTOR, jumpSpeed: T.jumpSpeed * WADING.jumpSpeedScale, jumpReach: WADING.jumpReach } : { ...DEFAULT_MOTOR, jumpSpeed: T.jumpSpeed };
+    const base = this.motorConfig();
+    const motor = waterJump ? { ...base, jumpSpeed: T.jumpSpeed * WADING.jumpSpeedScale, jumpReach: WADING.jumpReach } : { ...base, jumpSpeed: T.jumpSpeed };
     const r = moveBody(this.body, stepX, stepZ, dt, motor, this.world.colliders);
     if (wasAirborne && this.body.grounded) {
       const landDepth = this.world.waterDepth ? this.world.waterDepth(this.body.x, this.body.y, this.body.z) : 0;
@@ -718,18 +744,31 @@ export class Player {
     const moved = Math.hypot(mx, mz);
     const groundSpeed = moved / dt;
     const reduced = this.d.settings().reducedMotion;
-    const ampGoal = this.downed || !this.body.grounded ? 0 : (this.sprinting ? T.bobSprint : T.bobWalk) * Math.min(1, groundSpeed / T.walkSpeed);
+    const ampGoal = this.downed || !this.body.grounded ? 0 : (this.sprinting ? T.bobSprint : this.crouching ? T.bobCrouch : T.bobWalk) * Math.min(1, groundSpeed / T.walkSpeed);
     this.bobAmp = approach(this.bobAmp, reduced ? 0 : ampGoal, dt * 0.3);
     if (this.body.grounded && !this.downed && moved > 0) {
-      const strideLen = this.sprinting ? T.strideSprint : T.strideWalk;
+      const strideLen = this.sprinting ? T.strideSprint : this.crouching ? T.strideCrouch : T.strideWalk;
       this.stride += moved;
       this.bobPhase += (moved / strideLen) * Math.PI;
       if (this.stride >= strideLen) {
         this.stride -= strideLen;
-        this.d.events.emit('player:footstep', { surface, x: this.body.x, y: this.body.y, z: this.body.z, sprint: this.sprinting });
+        this.d.events.emit('player:footstep', {
+          surface, x: this.body.x, y: this.body.y, z: this.body.z, sprint: this.sprinting, ...(this.crouching ? { crouch: true } : {}),
+        });
       }
     }
     if (groundSpeed < 0.2) this.stride = Math.min(this.stride, PLAYER_TUNING.strideWalk * 0.5);
+  }
+
+  /** The motor for this step: crouched, the body is `crouchBodyHeight` tall, so it fits under lower things. */
+  private motorConfig(): MotorConfig {
+    return this.crouching ? { ...DEFAULT_MOTOR, height: PLAYER_TUNING.crouchBodyHeight } : DEFAULT_MOTOR;
+  }
+
+  /** Nothing hangs between the crouched head and a standing head over the footprint, so he can stand up here. */
+  private roomToStand(): boolean {
+    const y = this.body.y;
+    return ceilingHeight(this.body.x, this.body.z, y + PLAYER_TUNING.crouchBodyHeight - 0.05, y + DEFAULT_MOTOR.height, DEFAULT_MOTOR, this.world.colliders) === Infinity;
   }
 
   /** This step's body circles (reused array). */
@@ -752,7 +791,7 @@ export class Player {
         pushOut(this.body.x, this.body.z, b, JAY_RADIUS, -this.wishDir.x, -this.wishDir.z, this.v2);
         if (this.v2.x === 0 && this.v2.z === 0) continue;
         // dt 0: pushing out of a person must not integrate gravity a second time in the same frame.
-        moveBody(this.body, this.v2.x, this.v2.z, 0, DEFAULT_MOTOR, this.world.colliders);
+        moveBody(this.body, this.v2.x, this.v2.z, 0, this.motorConfig(), this.world.colliders);
         moved = true;
       }
       if (!moved) break;
@@ -825,25 +864,6 @@ export class Player {
     }
   }
 
-  /** Stomp (adopt-physics-engine Block 5): lift the view a touch, then bring it down with the boot and report where it lands. */
-  private updateStomp(dt: number, pressed: boolean): void {
-    const T = PLAYER_TUNING;
-    if (pressed && this.stompWindup < 0 && this.stompCooldown <= 0) {
-      this.stompWindup = 0;
-      this.stompCooldown = T.stompCooldown;
-    }
-    if (this.stompWindup < 0) return;
-    this.stompWindup += dt;
-    const k = Math.min(1, this.stompWindup / T.stompWindup);
-    // Up a little while the knee lifts (first 60%), then down fast onto the boot.
-    this.stompDip = k < 0.6 ? -0.35 * Math.sin((k / 0.6) * Math.PI * 0.5) : -0.35 + 1.35 * ((k - 0.6) / 0.4) ** 2;
-    if (this.stompWindup >= T.stompWindup) {
-      this.stompWindup = -1;
-      const d = this.viewDirection(this.dir);
-      this.d.events.emit('player:stomp', { at: [this.body.x, this.body.y, this.body.z], dir: [d.x, d.y, d.z] });
-      this.kickVel -= 0.8;
-    }
-  }
 
   private updateGrab(mashed: boolean): void {
     const g = this.grabbed;
@@ -995,8 +1015,17 @@ export class Player {
     const reduced = this.d.settings().reducedMotion;
 
     // Downed in water, the view stays just above the surface (player-movement spec).
-    const eyeGoal = this.vitals.state === 'alive' ? T.eyeHeight : downedEye(T.downedEyeHeight, this.depth);
-    this.eyeHeight += (eyeGoal - this.eyeHeight) * Math.min(1, dt * (eyeGoal < this.eyeHeight ? 5 : 3));
+    const alive = this.vitals.state === 'alive';
+    const eyeGoal = !alive ? downedEye(T.downedEyeHeight, this.depth) : this.crouching ? T.crouchEyeHeight : T.eyeHeight;
+    // Into and out of a crouch the eye moves quickly; getting up off the floor keeps its slower rise.
+    if (!alive) this.crouchEye = false;
+    else if (this.crouching) this.crouchEye = true;
+    const rate = this.crouchEye ? T.crouchEyeRate : eyeGoal < this.eyeHeight ? 5 : 3;
+    this.eyeHeight += (eyeGoal - this.eyeHeight) * Math.min(1, dt * rate);
+    if (alive && !this.crouching && this.eyeHeight >= T.eyeHeight - 0.005) {
+      this.eyeHeight = T.eyeHeight;
+      this.crouchEye = false;
+    }
     this.stepOffset *= Math.exp(-14 * dt);
 
     // Kick: damped spring back to zero.
@@ -1019,7 +1048,7 @@ export class Player {
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const lunge = this.shoveLunge * (reduced ? 0.05 : 0.12) + jolt.push;
-    const dip = this.stompDip * (reduced ? 0.03 : 0.09) + jolt.dip;
+    const dip = jolt.dip;
     // The eye nod (D3): forward and down about the neck pivot as the view pitches down; nothing looking level or up.
     const nodP = Math.max(0, -this.pitch);
     const nodAhead = this.eyeNod * Math.sin(nodP);
@@ -1030,7 +1059,6 @@ export class Player {
       this.body.z - sin * bobX - cos * (lunge + nodAhead),
     );
     if (this.shoveWindup < 0) this.shoveLunge *= Math.exp(-10 * dt);
-    if (this.stompWindup < 0) this.stompDip *= Math.exp(-9 * dt);
     const kickScale = reduced ? 0.3 : 1;
     // Scripted walks get a faint roll sway so they read as walking, not a dolly (intro-sequence spec).
     const sway = this.walkTarget && !reduced ? Math.sin(this.bobPhase) * WALK_SWAY * Math.min(1, this.bobAmp / T.bobWalk) : 0;
