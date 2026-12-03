@@ -56,3 +56,21 @@ test('sequence steps are mapped too, and every mapped pose resolves', async () =
   stepBody(c, 1);
   assert.equal(current(c), 'blade_unfold_0');
 });
+
+test('the creature unfolds with its own poses: its get-up never plays the infected captured rise (infected-floor-mocap)', async () => {
+  const c = await creatureBody('lab_creature');
+  const a = (c as unknown as { animator: { playClip: (...args: never[]) => number | null } }).animator;
+  let clips = 0;
+  const play = a.playClip.bind(a);
+  a.playClip = ((...args: never[]) => {
+    clips++;
+    return play(...args);
+  }) as typeof a.playClip;
+  assert.equal(c.riseClip, null);
+  c.playDead('corpseSupine');
+  c.getUp();
+  stepBody(c, 30);
+  assert.equal(clips, 0, 'no clip played');
+  assert.equal(c.risingCaptured, false);
+  assert.match(current(c), /^blade_unfold_/);
+});

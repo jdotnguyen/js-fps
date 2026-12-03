@@ -36,7 +36,7 @@ function stub(): Stub {
 function withDom<T>(fn: () => T): T {
   const g = globalThis as { document?: unknown };
   const prev = g.document;
-  g.document = { createElement: () => stub() };
+  g.document = { createElement: () => stub(), createElementNS: () => stub() };
   try {
     return fn();
   } finally {
@@ -60,25 +60,30 @@ test('a completed objective hides only its own marker', () => {
     const hud = new WorldMarkerHud(parent as unknown as HTMLElement);
     const cam = camera();
     hud.update(true, cam, [marker('a', -2, 2), marker('b', -6, 6)]);
-    const slots = (hud.el as unknown as Stub).children;
+    // The first child is the tethers' SVG layer; the marker slots follow it.
+    const slots = (hud.el as unknown as Stub).children.slice(1);
     assert.deepEqual(slots.map((s) => s.hidden), [false, false]);
     hud.update(true, cam, [marker('b', -6, 6)]);
     assert.deepEqual(slots.map((s) => s.hidden), [false, true]);
   });
 });
 
-test('a marker behind the camera hides, and returns with a fresh distance', () => {
+test('a marker behind the camera becomes an edge arrow, and comes back on screen with a fresh distance (ep01-wayfinding-signs)', () => {
   withDom(() => {
     const hud = new WorldMarkerHud(stub() as unknown as HTMLElement);
     const cam = camera();
     hud.update(true, cam, [marker('a', -8, 8)]);
-    const slot = (hud.el as unknown as Stub).children[0]!;
+    const slot = (hud.el as unknown as Stub).children[1]!;
     assert.equal(slot.hidden, false);
+    assert.ok(!slot.className.includes('edge'), 'on screen: drawn at its point');
     assert.equal(slot.children[1]!.textContent, '8m');
     hud.update(true, cam, [marker('a', 4, 12)]);
-    assert.equal(slot.hidden, true);
+    assert.equal(slot.hidden, false, 'behind: still shown');
+    assert.ok(slot.className.includes(' edge '), 'as an edge arrow');
+    assert.equal(slot.children[1]!.textContent, '12m');
     hud.update(true, cam, [marker('a', -4, 4)]);
     assert.equal(slot.hidden, false);
+    assert.ok(!slot.className.includes('edge'));
     assert.equal(slot.children[1]!.textContent, '4m');
   });
 });

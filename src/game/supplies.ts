@@ -89,6 +89,11 @@ export class Supplies {
     }
   }
 
+  /** The live mesh of a placed supply pickup (for the objective glow), or null once taken. */
+  meshOf(id: string): THREE.Object3D | null {
+    return this.live.find((l) => l.id === id)?.mesh ?? null;
+  }
+
   /** New game or load: placed pickups follow the flags, drops vanish. */
   reset(): void {
     for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i]!.dropped) this.remove(i);

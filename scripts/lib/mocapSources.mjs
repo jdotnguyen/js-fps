@@ -46,7 +46,9 @@ export function loadManifest(file = DEFAULT_MANIFEST) {
     // A clip made from another (`from`) needs the rotations to add, and its base baked before it. `rotate` without `from`
     // turns the clip's own joints once it is baked.
     if (c.from !== undefined && !(ids.has(c.from) && c.from !== c.id)) problems.push(`clip "${c.id}": "from" must name a clip listed before it`);
-    if (c.from !== undefined && c.rotate === undefined) problems.push(`clip "${c.id}": "from" needs "rotate"`);
+    // `mirror: true` (squad-hit-reactions D9) plays the base clip on the other side of the body instead.
+    if (c.from !== undefined && c.rotate === undefined && c.mirror !== true) problems.push(`clip "${c.id}": "from" needs "rotate" or "mirror"`);
+    if (c.mirror !== undefined && (c.mirror !== true || c.from === undefined || c.rotate !== undefined)) problems.push(`clip "${c.id}": "mirror" is true, with "from" and no "rotate"`);
   }
   if (problems.length) throw new Error(`${path.relative(ROOT, file)}:\n  ${problems.join('\n  ')}`);
   return m;

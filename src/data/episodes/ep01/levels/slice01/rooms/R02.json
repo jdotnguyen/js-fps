@@ -735,6 +735,66 @@
       "params": {
         "wall": true
       }
+    },
+    {
+      "kit": "door_sign",
+      "pos": [
+        24,
+        0,
+        10.28
+      ],
+      "rot": 180,
+      "params": {
+        "door": "D_R01_R02"
+      }
+    },
+    {
+      "kit": "door_sign",
+      "pos": [
+        14.28,
+        0,
+        16
+      ],
+      "rot": 270,
+      "params": {
+        "door": "D_R02_R03"
+      }
+    },
+    {
+      "kit": "door_sign",
+      "pos": [
+        33.72,
+        0,
+        20
+      ],
+      "rot": 90,
+      "params": {
+        "door": "D_R02_R12a"
+      }
+    },
+    {
+      "kit": "door_sign",
+      "pos": [
+        24,
+        0,
+        25.72
+      ],
+      "rot": 0,
+      "params": {
+        "door": "D_R02_R13a"
+      }
+    },
+    {
+      "kit": "door_sign",
+      "pos": [
+        33.72,
+        0,
+        12
+      ],
+      "rot": 90,
+      "params": {
+        "door": "D_R02_R14a"
+      }
     }
   ],
   "lights": [

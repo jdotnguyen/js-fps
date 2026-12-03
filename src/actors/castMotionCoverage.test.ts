@@ -73,7 +73,22 @@ const SQUAD_BEHAVIOURS: MotionRequest[] = [
   { look: 'okafor', source: 'squad:downed', pose: 'squad_downed' },
   { look: 'giles', source: 'squad:downed', pose: 'squad_downed' },
   ...[...new Set(INFECTION_LADDER.flatMap((rung) => rung.gestures))].map((pose) => ({ look: 'giles', source: 'squad:tell', pose })),
+  ...squadReactions(),
 ];
+
+/**
+ * The hit reactions both squadmates play (squad-hit-reactions D5, D7, D9; `Humanoid.playReaction`, `setCarriage`): held in a
+ * grab and shoving free, the stumble and stomp on a leg latch, the collapse to the floor, and the wounded carriage.
+ */
+function squadReactions(): MotionRequest[] {
+  const asks: [source: string, poses: string[]][] = [
+    ['squad:grab', ['squad_grapple', 'squad_shove_0', 'squad_shove_1']],
+    ['squad:latch', ['stumble', 'squad_stomp_0', 'squad_stomp_1']],
+    ['squad:collapse', ['squad_collapse_0', 'squad_collapse_1', 'squad_downed']],
+    ['squad:carriage', ['limpL', 'limpR', 'squad_guard_L', 'squad_guard_R']],
+  ];
+  return ['giles', 'okafor'].flatMap((look) => asks.flatMap(([source, poses]) => poses.map((pose) => ({ look, source, pose }))));
+}
 
 /** The scene variants design D11 gives each named character. A landed character must have every one of its own. */
 const SCENE_VARIANTS: Record<string, readonly string[]> = {
@@ -138,6 +153,29 @@ test('Priya has her own panicked run for the R06 run and a one-shot stumble clip
   assert.equal(checkCoverage(file, NAMED, [{ ...req[0]!, pose: 'clip:nope' }], poseExists, OWN_MOTION_LANDED, {}, clipExists).length, 1, 'a missing clip is reported');
 });
 
+// squad-hit-reactions task 4.3: both squadmates cover every hit reaction with their own profile, the stumble and limps are core
+// clips, and the reactions' sequences exist.
+test('cast motion coverage: Giles and Okafor cover the squad hit reactions with their own profiles', () => {
+  const file = sharedMotionProfiles();
+  const reacts = squadReactions();
+  assert.deepEqual(checkCoverage(file, NAMED, reacts, poseExists, OWN_MOTION_LANDED, {}, clipExists), []);
+  for (const look of ['giles', 'okafor']) {
+    const clips = file.profiles[look]!.clips!;
+    for (const [activity, clip] of [['stumble', 'stumble'], ['limpL', 'limp_L'], ['limpR', 'limp_R']] as const) {
+      assert.equal(clips[activity], clip, `${look} plays ${clip} for ${activity}`);
+      assert.ok(coreClips.has(clip), `${clip} is in the core library`);
+    }
+  }
+  const sequences = (posesJson as { sequences: Record<string, { pose: string }[]> }).sequences;
+  for (const seq of ['squadShove', 'squadStomp', 'squadCollapse']) assert.ok(sequences[seq]?.every((s) => poseExists(s.pose)), `${seq} plays authored poses`);
+  assert.equal(sequences['squadCollapse']!.at(-1)!.pose, 'squad_downed', 'the collapse ends downed');
+  // Without its own clips, a landed squadmate's stumble and limps fall through to the default profile.
+  const { stumble: _s, limpL: _l, limpR: _r, ...clips } = file.profiles['okafor']!.clips!;
+  const bare: MotionProfileFile = { ...file, profiles: { ...file.profiles, okafor: { ...file.profiles['okafor']!, clips } } };
+  const problems = checkCoverage(bare, NAMED, reacts, poseExists, OWN_MOTION_LANDED, {}, clipExists);
+  assert.deepEqual(problems.map((p) => p.message.match(/"(\w+)", which falls through/)?.[1]).sort(), ['limpL', 'limpR', 'stumble']);
+});
+
 test('cast motion coverage: every pose a profile or scene variant swaps in is an authored pose', () => {
   const missing: string[] = [];
   for (const [id, prof] of Object.entries(sharedMotionProfiles().profiles)) {
@@ -162,7 +200,7 @@ test('cast motion coverage: every row of the D11 scene table is gathered, with s
 
 test('cast motion coverage: a landed character fails when one of its D11 scene variants is removed', () => {
   const base = sharedMotionProfiles();
-  const clips = { idle: 'idle', talk: 'idle_talk', walk: 'walk', work: 'kneel_fix', drink: 'idle', aimPistol: 'pistol_idle' };
+  const clips = { idle: 'idle', talk: 'idle_talk', walk: 'walk', work: 'kneel_fix', drink: 'idle', aimPistol: 'pistol_idle', stumble: 'stumble', limpL: 'limp_L', limpR: 'limp_R' };
   const holds = { stand: 'idle', lean_back: 'idle', crouch: 'idle', kneel: 'idle' };
   const variants = Object.fromEntries(
     SCENE_VARIANTS['giles']!.map((id) => [id, { when: id === 'reveal' ? { stage: [4, 4] as [number, number] } : { flag: id } }]),

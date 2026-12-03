@@ -21,6 +21,8 @@ const tier: Validator<string[]> = (v, p) => (typeof v === 'string' ? [str(v, p)]
 const heldTargetShape = {
   item: str,
   target: str,
+  /** Object to glow once the item is held (replaces the objective's own `highlight`). */
+  highlight: optional(str),
 };
 
 const objectiveShape = {
@@ -30,6 +32,8 @@ const objectiveShape = {
   area: optional(str),
   /** Explicit target instead of the area: "room:<id>", "door:<id>" or "anchor:<id>". */
   target: optional(str),
+  /** The object to glow while Jay is in its room: "prop:<id>" (a room prop's `id`) or "pickup:<id>" (a level pickup id). */
+  highlight: optional(str),
   /** Alternate target once the player holds `item` (e.g. dive sample case -> airlock locker). */
   targetWhenHeld: optional(obj(heldTargetShape)),
   /** Hint tiers, vague to explicit. The last tier also fires the nav pulse. */
@@ -39,6 +43,9 @@ const objectiveShape = {
 };
 export type ObjectiveDef = Infer<typeof objectiveShape> & { id: string };
 export type ObjectiveTable = Record<string, ObjectiveDef>;
+
+/** A `highlight` reference. */
+export const HIGHLIGHT_REF = /^(prop|pickup):[A-Za-z0-9_-]+$/;
 
 /** Validate the table; with `lineIds`, every hint line must exist in the dialogue library. */
 export function objectivesValidator(lineIds?: ReadonlySet<string>): Validator<ObjectiveTable> {
@@ -52,6 +59,9 @@ export function objectivesValidator(lineIds?: ReadonlySet<string>): Validator<Ob
       if (def.target !== undefined && !/^(room|door|anchor):[A-Za-z0-9_-]+$/.test(def.target)) throw new ValidationError(`${ip} > target`, 'expected "room:<id>", "door:<id>" or "anchor:<id>"');
       if (def.targetWhenHeld !== undefined && !/^(room|door|anchor):[A-Za-z0-9_-]+$/.test(def.targetWhenHeld.target)) {
         throw new ValidationError(`${ip} > targetWhenHeld > target`, 'expected "room:<id>", "door:<id>" or "anchor:<id>"');
+      }
+      for (const [h, hp] of [[def.highlight, `${ip} > highlight`], [def.targetWhenHeld?.highlight, `${ip} > targetWhenHeld > highlight`]] as const) {
+        if (h !== undefined && !HIGHLIGHT_REF.test(h)) throw new ValidationError(hp, 'expected "prop:<id>" or "pickup:<id>"');
       }
       (def.hints ?? []).forEach((t, i) => {
         if (t.length === 0) throw new ValidationError(`${ip} > hints[${i}]`, 'empty hint tier');

@@ -9,7 +9,8 @@ import { loadPoseFile } from '../data/types/poses.ts';
 import { DEMO_COLLIDERS, demoRoomPlayerWorld } from '../world/demoRoomColliders.ts';
 import { gridNodes, NavGraph } from './nav.ts';
 import { shotPoints, Squad, SQUAD_TUNING, type SquadEnemy, type SquadEnemySource, type SquadMate, type SquadPlayer } from './squad.ts';
-import { TASKS } from './squadBrain.ts';
+import { COMBAT, TASKS } from './squadBrain.ts';
+import { PISTOL_RELOAD } from '../game/pistolTiming.ts';
 
 function setup(extra: { enemies?: SquadEnemySource; gameOver?: () => void; flags?: () => Record<string, number> } = {}) {
   const pw = demoRoomPlayerWorld();
@@ -157,7 +158,7 @@ function horde(spots: Array<[number, number]>, hp = 100) {
 test('in a fight the squad shoots, as support, and the player gets most of the kills (kill-share guard)', () => {
   // Six shamblers walk down the corridor at Jay; Jay fires his pistol at the nearest one.
   const { list, source } = horde([[-1.5, -6], [0, -7], [1.5, -6], [-1, -8.5], [1, -8.5], [0, -9]]);
-  const { squad } = setup({ enemies: source });
+  const { squad, events } = setup({ enemies: source });
   const dt = 1 / 60;
   let playerKills = 0;
   let shotT = 0;
@@ -186,8 +187,10 @@ test('in a fight the squad shoots, as support, and the player gets most of the k
   assert.ok(list.some((e) => e.hits.length > 0), 'the squad hit something');
   assert.ok(playerKills / total >= 0.65, `player kill share ${playerKills}/${total}`);
   const hits = list.flatMap((e) => e.hits);
-  assert.ok(hits.includes('legs') && hits.includes('arms'), 'Giles cripples legs, Okafor goes for arms');
+  assert.ok(hits.includes('legs'), 'Giles cripples legs');
   assert.ok(!hits.includes('torso'));
+  // Okafor is unarmed (squad-gun-discipline): every squad shot is Giles's.
+  assert.ok(events.filter((e) => e.name === 'squad:fired').every((e) => (e.payload as { id: string }).id === 'engineer'), 'only Giles fires');
 });
 
 test('Jay goes down: Okafor comes and revives him in about 3 s', () => {
@@ -783,14 +786,14 @@ test('squad weapon-mounted flashlights toggle via setFlashlight and scriptedFire
   squad.scriptedFire({ ids: ['giles', 'okafor'], target: { x: -10, y: 1.4, z: 0 }, bursts: 2, interval: 0.2, boost: 3.5 });
   for (let i = 0; i < 40; i++) squad.update(1 / 30, null);
   const fired = firedOf(events);
-  assert.equal(fired.length, 4, 'two bursts per mate emitted while scripted');
+  assert.equal(fired.length, 2, 'two bursts from Giles while scripted; Okafor, named too, is unarmed');
   assert.ok(fired.every((f) => f.boost === 3.5), 'boosted muzzle flash flag forwarded on scripted shots');
 
   // A volley stopped part way fires no more (bursts: 0, the R16 finale's hold fire).
   squad.scriptedFire({ ids: ['giles', 'okafor'], target: { x: -10, y: 1.4, z: 0 }, bursts: 10, interval: 0.2, boost: 3.5 });
   for (let i = 0; i < 8; i++) squad.update(1 / 30, null);
   const partway = firedOf(events).length;
-  assert.ok(partway > 4 && partway < 24, 'the second volley has started');
+  assert.ok(partway > 2 && partway < 12, 'the second volley has started');
   squad.scriptedFire({ ids: ['giles', 'okafor'], bursts: 0 });
   for (let i = 0; i < 60; i++) squad.update(1 / 30, null);
   assert.equal(firedOf(events).length, partway, 'a stop ends the volley');
@@ -799,7 +802,7 @@ test('squad weapon-mounted flashlights toggle via setFlashlight and scriptedFire
   squad.scriptedFire({ ids: ['giles', 'okafor'], target: { x: -10, y: 1.4, z: 0 }, bursts: 2, interval: 0.2, gain: 0.6, positional: true });
   for (let i = 0; i < 40; i++) squad.update(1 / 30, null);
   const quiet = firedOf(events).slice(partway);
-  assert.equal(quiet.length, 4, 'two bursts each');
+  assert.equal(quiet.length, 2, 'two bursts from Giles');
   assert.ok(quiet.every((f) => (f as { gain?: number }).gain === 0.6), 'each shot carries the gain');
   assert.ok(quiet.every((f) => (f as { positional?: boolean }).positional === true), 'each shot forwards positional');
 
@@ -810,8 +813,18 @@ test('squad weapon-mounted flashlights toggle via setFlashlight and scriptedFire
   }
 });
 
-/** The weapon light sits at the mate's muzzle (world space: the squad group is at the origin). */
+/**
+ * The weapon light sits at Giles's muzzle (world space: the squad group is at the origin); Okafor's, unarmed, at the lamp on
+ * his chest (squad-gun-discipline D7).
+ */
 function assertAtMuzzle(m: SquadMate, label: string): void {
+  if (!m.armed) {
+    const chest = m.body.jointWorld('chest', new THREE.Vector3());
+    assert.ok(m.chestLamp, `${label}: ${m.id} wears a chest lamp`);
+    assert.ok(m.weaponLight.position.distanceTo(m.chestLamp.position) < 1e-6, `${label}: ${m.id}'s light at his chest lamp`);
+    assert.ok(m.weaponLight.position.distanceTo(chest) < 0.25, `${label}: ${m.id}'s lamp on his chest`);
+    return;
+  }
   const { muzzle } = shotPoints(m);
   assert.ok(m.weaponLight.position.distanceTo(new THREE.Vector3(muzzle.x, muzzle.y, muzzle.z)) < 1e-6, `${label}: ${m.id}'s light at the muzzle`);
 }
@@ -830,6 +843,7 @@ test('a weapon light hangs from the squad group, sits at the muzzle, points alon
     assert.equal(m.weaponLight.parent, squad.group, 'a body that is hidden must not take its light out of the scene');
     assert.equal(m.weaponLight.target.parent, squad.group);
     assertAtMuzzle(m, 'switched on');
+    if (!m.armed) continue;
     const { forward, muzzle } = shotPoints(m);
     const along = targetOf(m).clone().sub(new THREE.Vector3(muzzle.x, muzzle.y, muzzle.z)).normalize();
     assert.ok(along.dot(new THREE.Vector3(forward.x, forward.y, forward.z)) > 0.999, `${m.id}: along the gun`);
@@ -889,4 +903,274 @@ test('no brief crossing (keep-crossed-arms): idle squadmates left for five minut
     const crossed = [...taken].filter((p) => p.includes('crossed'));
     assert.deepEqual(crossed, [], `${m.id} crossed its arms`);
   }
+});
+
+// ------------------------------------------------------------------ squad-gun-discipline: one gun, a real magazine
+
+type Ev = Array<{ name: string; payload: unknown }>;
+const named = (events: Ev, name: string): Array<Record<string, unknown>> => events.filter((e) => e.name === name).map((e) => e.payload as Record<string, unknown>);
+
+/** Run the squad for `s` seconds at 60 Hz, calling `each` with the time after each step. */
+function run(squad: Squad, s: number, each?: (t: number) => void, from = 0): number {
+  const dt = 1 / 60;
+  let t = from;
+  for (const end = from + s; t < end - 1e-9; ) {
+    squad.update(dt, null);
+    t += dt;
+    each?.(t);
+  }
+  return t;
+}
+
+/** A held Giles in the aim pose, his magazine at `ammo`, Jay standing well back. */
+function heldGiles(ammo: number = COMBAT.magazine) {
+  const s = setup();
+  run(s.squad, 0.1);
+  const giles = s.squad.mate('engineer');
+  giles.scripted = true;
+  giles.ammo = ammo;
+  giles.body.setPose('aim_pistol', 0);
+  for (let i = 0; i < 30; i++) giles.body.update(1 / 60);
+  return { ...s, giles };
+}
+
+const TARGET = { x: -10, y: 1.4, z: 0 };
+
+test('a 7-shot volley with 3 rounds: 3 shots, a reload with its callout, then the other 4', () => {
+  const { squad, events } = heldGiles(3);
+  const shots: number[] = [];
+  let reloadAt = -1;
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 7, interval: 0.65, boost: 5.5 });
+  run(squad, 14, (t) => {
+    if (firedOf(events).length > shots.length) shots.push(t);
+    if (reloadAt < 0 && named(events, 'squad:reloading').length) reloadAt = t;
+  });
+  assert.equal(shots.length, 7, 'every shot of the volley is fired');
+  assert.ok(reloadAt > 0, 'he reloads');
+  assert.equal(shots.filter((t) => t <= reloadAt + 1e-9).length, 3, 'three shots before the reload');
+  const fourth = shots[3]!;
+  assert.ok(fourth - reloadAt >= PISTOL_RELOAD.duration - 1e-6, `the fourth waits out the reload (${(fourth - reloadAt).toFixed(2)} s)`);
+  assert.equal(named(events, 'squad:reloading').length, 2, 'emptied again on the seventh shot: a second reload');
+  assert.ok(named(events, 'squad:reloading').every((p) => p['id'] === 'engineer'));
+});
+
+test('a reload started during a scripted volley completes in PISTOL_RELOAD.duration, the fire clock and reload ticking while held', () => {
+  const { squad, events, giles } = heldGiles(1);
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 1, interval: 0.7 });
+  let started = -1;
+  let done = -1;
+  run(squad, 6, (t) => {
+    if (started < 0 && giles.reloading) started = t;
+    if (started >= 0 && done < 0 && !giles.reloading) done = t;
+  });
+  assert.equal(firedOf(events).length, 1);
+  assert.ok(started >= 0 && done > started);
+  assert.ok(Math.abs(done - started - PISTOL_RELOAD.duration) < 1 / 30, `reload took ${(done - started).toFixed(3)} s`);
+  assert.equal(giles.ammo, COMBAT.magazine, 'a full magazine after it');
+  assert.equal(COMBAT.reload, PISTOL_RELOAD.duration, 'the same length as Jay\'s reload, from one definition');
+});
+
+test('a volley faster than his rate: shots come no closer together than his fire interval', () => {
+  const { squad, events } = heldGiles(7);
+  const at: number[] = [];
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 6, interval: 0.48 });
+  run(squad, 6, (t) => {
+    if (firedOf(events).length > at.length) at.push(t);
+  });
+  assert.equal(at.length, 6);
+  for (let i = 1; i < at.length; i++) assert.ok(at[i]! - at[i - 1]! >= COMBAT.fireInterval - 1 / 60, `gap ${(at[i]! - at[i - 1]!).toFixed(2)} s`);
+});
+
+test('stopping a volley mid-reload: the reload finishes and none of the volley\'s other shots fire', () => {
+  const { squad, events, giles } = heldGiles(2);
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 6, interval: 0.7 });
+  run(squad, 2);
+  assert.equal(firedOf(events).length, 2);
+  assert.ok(giles.reloading, 'reloading after two');
+  squad.scriptedFire({ ids: ['giles'], bursts: 0 });
+  run(squad, 8);
+  assert.equal(firedOf(events).length, 2, 'no more shots');
+  assert.equal(giles.reloading, false, 'the reload finished');
+  assert.equal(giles.ammo, COMBAT.magazine);
+});
+
+test('the reload is heard: magazine out, in and the slide, at Jay\'s cue times, from Giles\'s hand; a pause holds them', () => {
+  const { squad, events, giles } = heldGiles(1);
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 1, interval: 0.7 });
+  const at: Record<string, number> = {};
+  let start = -1;
+  let t = run(squad, 1.5, (now) => {
+    if (start < 0 && giles.reloading) start = now;
+    for (const c of named(events, 'squad:reloadCue')) if (!(String(c['cue']) in at)) at[String(c['cue'])] = now;
+  });
+  assert.equal(at['magOut'] !== undefined, true, 'magazine out by 1.5 s');
+  assert.equal(at['magIn'], undefined);
+  // Paused: the squad does not step, so nothing more is heard however long it lasts.
+  const before = named(events, 'squad:reloadCue').length;
+  assert.equal(named(events, 'squad:reloadCue').length, before);
+  t = run(squad, 4, (now) => {
+    for (const c of named(events, 'squad:reloadCue')) if (!(String(c['cue']) in at)) at[String(c['cue'])] = now;
+  }, t);
+  for (const cue of ['magOut', 'magIn', 'slide'] as const) {
+    assert.ok(Math.abs(at[cue]! - start - PISTOL_RELOAD[cue]) <= 1 / 60 + 1e-6, `${cue} at ${(at[cue]! - start).toFixed(3)} s`);
+  }
+  const hand = giles.body.jointWorld('hand_R', new THREE.Vector3());
+  for (const c of named(events, 'squad:reloadCue')) {
+    assert.equal(c['id'], 'engineer');
+    const p = c['at'] as { x: number; y: number; z: number };
+    assert.ok(hand.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 0.6, 'from his hand');
+  }
+});
+
+test('the reload is seen: the arms go through the reload key poses, the pistol stays in hand, and the aim comes back', () => {
+  const { squad, giles } = heldGiles(1);
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 2, interval: 0.7 });
+  const poses = new Set<string>();
+  let pistolGone = false;
+  run(squad, 6, () => {
+    if (giles.reloading) {
+      poses.add(giles.body.idlePose);
+      if (!giles.body.pistol && giles.body.idlePose.startsWith('reload_pistol')) pistolGone = true;
+      if (giles.body.idlePose.startsWith('reload_pistol')) assert.equal(giles.body.aimTarget, null, 'not aiming mid-reload');
+    }
+  });
+  for (const p of ['reload_pistol_lower', 'reload_pistol_mag', 'reload_pistol_rack']) assert.ok(poses.has(p), `${p} shown (${[...poses].join(', ')})`);
+  assert.equal(pistolGone, false, 'the pistol stays in his hand');
+  assert.equal(giles.body.idlePose, 'aim_pistol', 'back to the aim');
+});
+
+test('the reload_pistol sequence is timed to PISTOL_RELOAD', () => {
+  const lib = new PoseLibrary(loadPoseFile(posesJson));
+  const steps = lib.sequence('reload_pistol');
+  const starts: number[] = [];
+  let t = 0;
+  for (const s of steps) {
+    starts.push(t);
+    t += s.blend + s.hold;
+  }
+  assert.ok(Math.abs(starts[1]! - PISTOL_RELOAD.magOut) < 1e-3, 'the magazine step at magOut');
+  assert.ok(Math.abs(starts[2]! - PISTOL_RELOAD.magIn) < 1e-3, 'the rack step at magIn');
+  assert.ok(Math.abs(starts[3]! - PISTOL_RELOAD.slide) < 1e-3, 'back up from the slide');
+  assert.ok(Math.abs(t - PISTOL_RELOAD.duration) < 1e-3, 'ends with the reload');
+});
+
+test('Giles hits about half his shots on Standard (200 shots), and a miss never touches the target', () => {
+  const { squad, events, shots, enemy } = shootingRange();
+  const m = squad.mate('engineer');
+  for (let i = 0; i < 200; i++) squad.fire(m, enemy);
+  const fired = firedOf(events);
+  const hits = fired.filter((f) => f.hit).length;
+  assert.ok(hits >= 80 && hits <= 120, `${hits}/200 hit`);
+  assert.equal(shots.length, hits, 'only hits reach the target');
+});
+
+test('a missed shot strikes the wall behind the target (impact), and the target takes no damage', () => {
+  const { squad, events, shots } = shootingRange();
+  const m = squad.mate('engineer');
+  m.place({ x: 0, y: 0, z: 2 }, 0);
+  const enemy = { id: 'e1', position: { x: 0, y: 0, z: -3 }, alive: true, grabbing: null } as unknown as SquadEnemy;
+  let misses = 0;
+  for (let i = 0; i < 60; i++) {
+    squad.fire(m, enemy);
+    const f = firedOf(events).at(-1)! as Fired & { impact?: { x: number; y: number; z: number } };
+    if (f.hit) continue;
+    misses++;
+    assert.ok(f.impact, 'a miss strikes something in a closed corridor');
+    assert.ok(f.impact.z < -3, `beyond the target (z ${f.impact.z.toFixed(2)})`);
+    // It passes the target clear of its body.
+    const dir = new THREE.Vector3(f.impact.x - f.muzzle.x, f.impact.y - f.muzzle.y, f.impact.z - f.muzzle.z).normalize();
+    const toTarget = new THREE.Vector3(0 - f.muzzle.x, 1.25 - f.muzzle.y, -3 - f.muzzle.z);
+    const offLine = toTarget.clone().sub(dir.multiplyScalar(toTarget.dot(dir))).length();
+    assert.ok(offLine >= 0.17, `clear of the target (${offLine.toFixed(2)} m off its chest)`);
+  }
+  assert.ok(misses > 10);
+  assert.equal(shots.length, 60 - misses, 'no miss reaches the target');
+});
+
+test('sustained autonomous fire: 7 shots take at least 3.5 s, then he reloads before firing again', () => {
+  const { squad, events } = shootingRange();
+  const at: number[] = [];
+  let reloadAt = -1;
+  run(squad, 12, (t) => {
+    const n = firedOf(events).filter((f) => (f as unknown as { id: string }).id === 'engineer').length;
+    if (n > at.length) at.push(t);
+    if (reloadAt < 0 && named(events, 'squad:reloading').length) reloadAt = t;
+  });
+  assert.ok(at.length >= 8, `kept firing (${at.length})`);
+  assert.ok(at[6]! - at[0]! >= 3.5, `7 shots over ${(at[6]! - at[0]!).toFixed(2)} s`);
+  assert.ok(reloadAt >= at[6]! - 1e-9 && reloadAt < at[7]!, 'reloads after the seventh');
+  assert.ok(at[7]! - at[6]! >= PISTOL_RELOAD.duration, 'the eighth waits out the reload');
+  assert.ok(!firedOf(events).some((f) => (f as unknown as { id: string }).id === 'medic'), 'Okafor never fires');
+});
+
+test('a fight ends with 2 rounds left: he tops up after 3 s; a restart gives him a full magazine', () => {
+  const { squad, events } = setup();
+  run(squad, 0.2);
+  const giles = squad.mate('engineer');
+  giles.ammo = 2;
+  run(squad, 2.5);
+  assert.equal(named(events, 'squad:reloading').length, 0, 'not yet');
+  run(squad, 1);
+  assert.equal(named(events, 'squad:reloading').length, 1, 'tops up');
+  run(squad, 4);
+  assert.equal(giles.ammo, COMBAT.magazine);
+  // Four rounds left: no top-up.
+  giles.ammo = 4;
+  run(squad, 5);
+  assert.equal(named(events, 'squad:reloading').length, 1);
+  // A load or checkpoint restore: full, nothing running.
+  giles.ammo = 1;
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 3, interval: 0.7 });
+  run(squad, 1);
+  assert.ok(giles.reloading);
+  squad.requestPlacement();
+  assert.equal(giles.ammo, COMBAT.magazine);
+  assert.equal(giles.reloading, false);
+});
+
+test('Okafor is unarmed: no pistol pose and no shot in combat, scripted aim, scripted fire, a scene\'s npcAnim or post-drop rest', () => {
+  const { list, source } = horde([[0, 1]], 1e9);
+  const { squad, events } = setup({ enemies: source, flags: (() => ({ gunDrawn: true })) as unknown as () => Record<string, number> });
+  const okafor = squad.mate('medic');
+  const poses = new Set<string>();
+  let pistol = false;
+  const watch = (): void => {
+    poses.add(okafor.body.idlePose);
+    if (okafor.body.pistol) pistol = true;
+  };
+  run(squad, 6, watch);
+  assert.equal(okafor.behaviour, 'combat', 'he is in the fight');
+  // Braced: standing still in a fight he watches the threat.
+  assert.ok(okafor.body.idlePose.includes('alarm_watch') || okafor.body.speed > 0.2, `braced (${okafor.body.idlePose})`);
+  assert.ok(okafor.body.lookTarget, 'eyes on the threat');
+  squad.setAim(['okafor'], () => ({ x: 0, y: 1.2, z: -5 }));
+  run(squad, 1, watch);
+  assert.ok(okafor.body.idlePose.includes('alarm_watch'), 'scene aim: braced watch');
+  assert.ok(okafor.body.aimTarget, 'his light follows the creature');
+  squad.scriptedFire({ ids: ['giles', 'okafor'], target: { x: 0, y: 1.2, z: -5 }, bursts: 4, interval: 0.7 });
+  run(squad, 4, watch);
+  okafor.body.setPose('aim_pistol', 0.2); // a scene's npcAnim
+  okafor.body.setPose('idle_pistol', 0.2);
+  watch();
+  list[0]!.alive = false;
+  squad.setAim(['okafor'], null);
+  run(squad, 3, watch);
+  assert.equal(squad.restPose(okafor), 'idle');
+  assert.ok(![...poses].some((p) => /pistol/.test(p)), `never a pistol pose (${[...poses].join(', ')})`);
+  assert.equal(pistol, false, 'never a pistol in his hand');
+  assert.ok(firedOf(events).length > 0, 'Giles fired');
+  assert.ok(named(events, 'squad:fired').every((p) => p['id'] === 'engineer'), 'every shot is Giles\'s');
+  assert.ok(named(events, 'squad:reloading').every((p) => p['id'] === 'engineer'));
+});
+
+test('Okafor still revives a downed Jay in the middle of a fight', () => {
+  const { source } = horde([[0, 1]], 1e9);
+  const { squad, player, events } = setup({ enemies: source });
+  run(squad, 2);
+  assert.equal(squad.mate('medic').behaviour, 'combat');
+  player.downed = true;
+  let t = 0;
+  for (; t < 15 && player.downed; t += 1 / 60) squad.update(1 / 60, null);
+  assert.equal(player.revived, 1, `revived (${t.toFixed(1)} s)`);
+  assert.ok(events.some((e) => e.name === 'squad:revived'));
 });

@@ -9,7 +9,10 @@
       "jog": "okafor_jog",
       "work": "okafor_console",
       "drink": "okafor_coffee",
-      "aimPistol": "okafor_pistol"
+      "aimPistol": "okafor_pistol",
+      "stumble": "stumble",
+      "limpL": "limp_L",
+      "limpR": "limp_R"
     },
     "holds": {
       "stand": "okafor_hold",

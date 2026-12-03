@@ -299,6 +299,854 @@
      0
     ]
    }
+  },
+  "reload_pistol_lower": {
+   "joints": {
+    "head": [
+     -14,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     36,
+     -12,
+     0
+    ],
+    "foreArm_R": [
+     72,
+     22,
+     -34
+    ],
+    "hand_R": [
+     -8,
+     44,
+     22
+    ],
+    "upperArm_L": [
+     14,
+     10,
+     -12
+    ],
+    "foreArm_L": [
+     34,
+     0,
+     0
+    ],
+    "hand_L": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  "reload_pistol_mag": {
+   "joints": {
+    "head": [
+     -18,
+     -4,
+     0
+    ],
+    "upperArm_R": [
+     36,
+     -12,
+     0
+    ],
+    "foreArm_R": [
+     72,
+     22,
+     -34
+    ],
+    "hand_R": [
+     -8,
+     44,
+     22
+    ],
+    "upperArm_L": [
+     38,
+     22,
+     -8
+    ],
+    "foreArm_L": [
+     84,
+     -22,
+     42
+    ],
+    "hand_L": [
+     12,
+     20,
+     -20
+    ]
+   }
+  },
+  "reload_pistol_rack": {
+   "joints": {
+    "head": [
+     -12,
+     -2,
+     0
+    ],
+    "upperArm_R": [
+     44,
+     -10,
+     0
+    ],
+    "foreArm_R": [
+     64,
+     18,
+     -28
+    ],
+    "hand_R": [
+     -6,
+     40,
+     18
+    ],
+    "upperArm_L": [
+     46,
+     26,
+     -4
+    ],
+    "foreArm_L": [
+     96,
+     -30,
+     50
+    ],
+    "hand_L": [
+     -10,
+     30,
+     -30
+    ]
+   }
+  },
+  "squad_grapple": {
+   "pelvis": [
+    0,
+    -0.04,
+    0.07
+   ],
+   "joints": {
+    "spine": [
+     8,
+     0,
+     0
+    ],
+    "chest": [
+     4,
+     0,
+     0
+    ],
+    "neck": [
+     4,
+     0,
+     0
+    ],
+    "head": [
+     6,
+     -6,
+     0
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     -4
+    ],
+    "upperArm_L": [
+     70,
+     0,
+     6
+    ],
+    "foreArm_L": [
+     34,
+     0,
+     0
+    ],
+    "hand_L": [
+     -24,
+     0,
+     0
+    ],
+    "shoulder_R": [
+     0,
+     0,
+     4
+    ],
+    "upperArm_R": [
+     72,
+     0,
+     -6
+    ],
+    "foreArm_R": [
+     30,
+     0,
+     0
+    ],
+    "hand_R": [
+     -24,
+     0,
+     0
+    ],
+    "thigh_L": [
+     16,
+     0,
+     -4
+    ],
+    "shin_L": [
+     -22,
+     0,
+     0
+    ],
+    "foot_L": [
+     6,
+     0,
+     0
+    ],
+    "thigh_R": [
+     -14,
+     0,
+     5
+    ],
+    "shin_R": [
+     -12,
+     0,
+     0
+    ],
+    "foot_R": [
+     10,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_shove_0": {
+   "pelvis": [
+    0,
+    -0.07,
+    0.04
+   ],
+   "joints": {
+    "spine": [
+     -4,
+     0,
+     0
+    ],
+    "chest": [
+     -4,
+     0,
+     0
+    ],
+    "neck": [
+     2,
+     0,
+     0
+    ],
+    "head": [
+     2,
+     0,
+     0
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     -6
+    ],
+    "upperArm_L": [
+     52,
+     0,
+     8
+    ],
+    "foreArm_L": [
+     82,
+     0,
+     0
+    ],
+    "hand_L": [
+     -40,
+     0,
+     0
+    ],
+    "shoulder_R": [
+     0,
+     0,
+     6
+    ],
+    "upperArm_R": [
+     54,
+     0,
+     -8
+    ],
+    "foreArm_R": [
+     80,
+     0,
+     0
+    ],
+    "hand_R": [
+     -40,
+     0,
+     0
+    ],
+    "thigh_L": [
+     22,
+     0,
+     -4
+    ],
+    "shin_L": [
+     -32,
+     0,
+     0
+    ],
+    "foot_L": [
+     8,
+     0,
+     0
+    ],
+    "thigh_R": [
+     -10,
+     0,
+     5
+    ],
+    "shin_R": [
+     -22,
+     0,
+     0
+    ],
+    "foot_R": [
+     12,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_shove_1": {
+   "pelvis": [
+    0,
+    -0.05,
+    -0.08
+   ],
+   "joints": {
+    "spine": [
+     -14,
+     0,
+     0
+    ],
+    "chest": [
+     -6,
+     0,
+     0
+    ],
+    "neck": [
+     6,
+     0,
+     0
+    ],
+    "head": [
+     6,
+     0,
+     0
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     4
+    ],
+    "upperArm_L": [
+     84,
+     0,
+     4
+    ],
+    "foreArm_L": [
+     8,
+     0,
+     0
+    ],
+    "hand_L": [
+     -50,
+     0,
+     0
+    ],
+    "shoulder_R": [
+     0,
+     0,
+     -4
+    ],
+    "upperArm_R": [
+     86,
+     0,
+     -4
+    ],
+    "foreArm_R": [
+     6,
+     0,
+     0
+    ],
+    "hand_R": [
+     -50,
+     0,
+     0
+    ],
+    "thigh_L": [
+     26,
+     0,
+     -4
+    ],
+    "shin_L": [
+     -28,
+     0,
+     0
+    ],
+    "foot_L": [
+     4,
+     0,
+     0
+    ],
+    "thigh_R": [
+     -20,
+     0,
+     5
+    ],
+    "shin_R": [
+     -6,
+     0,
+     0
+    ],
+    "foot_R": [
+     18,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_stomp_0": {
+   "pelvis": [
+    0,
+    -0.03,
+    0.03
+   ],
+   "joints": {
+    "spine": [
+     -8,
+     0,
+     0
+    ],
+    "chest": [
+     -6,
+     0,
+     0
+    ],
+    "neck": [
+     -8,
+     0,
+     0
+    ],
+    "head": [
+     -20,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     22,
+     0,
+     -24
+    ],
+    "foreArm_L": [
+     30,
+     0,
+     0
+    ],
+    "hand_L": [
+     -6,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     8,
+     0,
+     20
+    ],
+    "foreArm_R": [
+     26,
+     0,
+     0
+    ],
+    "hand_R": [
+     -6,
+     0,
+     0
+    ],
+    "thigh_L": [
+     8,
+     0,
+     -2
+    ],
+    "shin_L": [
+     -14,
+     0,
+     0
+    ],
+    "foot_L": [
+     6,
+     0,
+     0
+    ],
+    "thigh_R": [
+     92,
+     0,
+     2
+    ],
+    "shin_R": [
+     -100,
+     0,
+     0
+    ],
+    "foot_R": [
+     -10,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_stomp_1": {
+   "pelvis": [
+    0,
+    -0.06,
+    -0.02
+   ],
+   "joints": {
+    "spine": [
+     -16,
+     0,
+     0
+    ],
+    "chest": [
+     -8,
+     0,
+     0
+    ],
+    "neck": [
+     -6,
+     0,
+     0
+    ],
+    "head": [
+     -20,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     32,
+     0,
+     -16
+    ],
+    "foreArm_L": [
+     40,
+     0,
+     0
+    ],
+    "hand_L": [
+     -6,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     -12,
+     0,
+     12
+    ],
+    "foreArm_R": [
+     22,
+     0,
+     0
+    ],
+    "hand_R": [
+     -6,
+     0,
+     0
+    ],
+    "thigh_L": [
+     14,
+     0,
+     -2
+    ],
+    "shin_L": [
+     -26,
+     0,
+     0
+    ],
+    "foot_L": [
+     12,
+     0,
+     0
+    ],
+    "thigh_R": [
+     58,
+     0,
+     2
+    ],
+    "shin_R": [
+     -38,
+     0,
+     0
+    ],
+    "foot_R": [
+     -6,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_collapse_0": {
+   "pelvis": [
+    0,
+    -0.48,
+    0.04
+   ],
+   "joints": {
+    "spine": [
+     -24,
+     0,
+     8
+    ],
+    "chest": [
+     -10,
+     0,
+     4
+    ],
+    "neck": [
+     6,
+     0,
+     0
+    ],
+    "head": [
+     -6,
+     0,
+     6
+    ],
+    "upperArm_L": [
+     40,
+     0,
+     -35
+    ],
+    "foreArm_L": [
+     12,
+     0,
+     0
+    ],
+    "hand_L": [
+     -45,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     24,
+     0,
+     -8
+    ],
+    "foreArm_R": [
+     80,
+     0,
+     0
+    ],
+    "hand_R": [
+     10,
+     0,
+     0
+    ],
+    "thigh_L": [
+     20,
+     0,
+     -6
+    ],
+    "shin_L": [
+     -105,
+     0,
+     0
+    ],
+    "foot_L": [
+     40,
+     0,
+     0
+    ],
+    "thigh_R": [
+     14,
+     0,
+     6
+    ],
+    "shin_R": [
+     -100,
+     0,
+     0
+    ],
+    "foot_R": [
+     40,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_collapse_1": {
+   "rootRot": [
+    0,
+    0,
+    45
+   ],
+   "rootPos": [
+    0,
+    -0.1,
+    0
+   ],
+   "pelvis": [
+    0,
+    -0.34,
+    0
+   ],
+   "joints": {
+    "spine": [
+     -20,
+     0,
+     4
+    ],
+    "chest": [
+     -8,
+     0,
+     2
+    ],
+    "neck": [
+     0,
+     0,
+     -6
+    ],
+    "head": [
+     -10,
+     0,
+     -14
+    ],
+    "upperArm_L": [
+     30,
+     0,
+     -20
+    ],
+    "foreArm_L": [
+     60,
+     0,
+     0
+    ],
+    "hand_L": [
+     -30,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     30,
+     0,
+     -10
+    ],
+    "foreArm_R": [
+     70,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
+     0,
+     0
+    ],
+    "thigh_L": [
+     50,
+     0,
+     0
+    ],
+    "shin_L": [
+     -110,
+     0,
+     0
+    ],
+    "foot_L": [
+     30,
+     0,
+     0
+    ],
+    "thigh_R": [
+     44,
+     0,
+     0
+    ],
+    "shin_R": [
+     -100,
+     0,
+     0
+    ],
+    "foot_R": [
+     30,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_guard_L": {
+   "joints": {
+    "chest": [
+     0,
+     4,
+     3
+    ],
+    "head": [
+     -3,
+     4,
+     0
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     -8
+    ],
+    "upperArm_L": [
+     18,
+     0,
+     12
+    ],
+    "foreArm_L": [
+     96,
+     12,
+     0
+    ],
+    "hand_L": [
+     12,
+     0,
+     0
+    ]
+   }
+  },
+  "squad_guard_R": {
+   "joints": {
+    "chest": [
+     0,
+     -4,
+     -3
+    ],
+    "head": [
+     -3,
+     -4,
+     0
+    ],
+    "shoulder_R": [
+     0,
+     0,
+     8
+    ],
+    "upperArm_R": [
+     18,
+     0,
+     -12
+    ],
+    "foreArm_R": [
+     96,
+     -12,
+     0
+    ],
+    "hand_R": [
+     12,
+     0,
+     0
+    ]
+   }
   }
  },
  "sequences": {
@@ -311,6 +1159,69 @@
    {
     "pose": "idle",
     "blend": 0.6,
+    "hold": 0
+   }
+  ],
+  "reload_pistol": [
+   {
+    "pose": "reload_pistol_lower",
+    "blend": 0.35,
+    "hold": 0.27
+   },
+   {
+    "pose": "reload_pistol_mag",
+    "blend": 0.5,
+    "hold": 1.03
+   },
+   {
+    "pose": "reload_pistol_rack",
+    "blend": 0.3,
+    "hold": 0.59
+   },
+   {
+    "pose": "aim_pistol",
+    "blend": 0.4,
+    "hold": 0.227
+   }
+  ],
+  "squadShove": [
+   {
+    "pose": "squad_shove_0",
+    "blend": 0.12,
+    "hold": 0.03
+   },
+   {
+    "pose": "squad_shove_1",
+    "blend": 0.1,
+    "hold": 0.1
+   }
+  ],
+  "squadStomp": [
+   {
+    "pose": "squad_stomp_0",
+    "blend": 0.24,
+    "hold": 0.1
+   },
+   {
+    "pose": "squad_stomp_1",
+    "blend": 0.1,
+    "hold": 0.25
+   }
+  ],
+  "squadCollapse": [
+   {
+    "pose": "squad_collapse_0",
+    "blend": 0.25,
+    "hold": 0.05
+   },
+   {
+    "pose": "squad_collapse_1",
+    "blend": 0.3,
+    "hold": 0
+   },
+   {
+    "pose": "squad_downed",
+    "blend": 0.3,
     "hold": 0
    }
   ]

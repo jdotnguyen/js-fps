@@ -231,8 +231,6 @@
     "lines": [
       "bark_spotted_02",
       "bark_spotted_04",
-      "bark_reload_03",
-      "bark_reload_04",
       "bark_enemy_down_03",
       "bark_enemy_down_04",
       "bark_limb_02",
@@ -3827,6 +3825,124 @@
       "topside_call_topside_06"
     ],
     "at": "2026-11-30T05:07:41.480Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_reload_05",
+      "bark_reload_06"
+    ],
+    "at": "2026-12-03T02:21:27.330Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_mate_hurt_01",
+      "bark_mate_hurt_02",
+      "bark_mate_hurt_03"
+    ],
+    "at": "2026-12-03T14:09:34.093Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_mate_hurt_04",
+      "bark_mate_hurt_05",
+      "bark_mate_hurt_06"
+    ],
+    "at": "2026-12-03T14:12:15.799Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_mate_grabbed_01",
+      "bark_mate_grabbed_02",
+      "bark_mate_latched_01",
+      "bark_mate_latched_02",
+      "bark_mate_hurt_03"
+    ],
+    "at": "2026-12-03T14:13:28.070Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_mate_grabbed_03",
+      "bark_mate_grabbed_04",
+      "bark_mate_latched_03",
+      "bark_mate_latched_04"
+    ],
+    "at": "2026-12-03T14:14:00.874Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_02",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_mate_hurt_04"
+    ],
+    "at": "2026-12-03T14:14:18.005Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_02",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "bark_mate_hurt_05",
+      "bark_mate_hurt_06"
+    ],
+    "at": "2026-12-03T14:14:15.233Z",
     "source": "generated"
   }
 ]

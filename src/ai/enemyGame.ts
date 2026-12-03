@@ -10,6 +10,7 @@ import enemiesJson from '../data/enemies.json';
 import type { World } from '../world/world.ts';
 import { ENEMY_VARIANT_IDS, validateEnemyTable, type EnemyVariantId } from './enemyData.ts';
 import { EnemyDirector } from './enemyDirector.ts';
+import { HuntShrieks, SHRIEK_SOUNDS } from './huntShrieks.ts';
 import { ZombieVoices } from '../audio/zombieVoices.ts';
 import { playerTarget, squadTarget } from './enemyTargets.ts';
 import type { P3 } from './nav.ts';
@@ -94,7 +95,10 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     }
     mode = next;
   });
-  ev.on('game:restarted', () => director.reset(cleared()));
+  ev.on('game:restarted', () => {
+    director.reset(cleared());
+    shrieks.reset();
+  });
   ev.on('group:cleared', ({ group }) => {
     d.game.flags[`group:${group}`] = 'cleared';
   });
@@ -119,6 +123,8 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
 
   // Cheap audio: a groan when one notices you, a heavy knock when a hero slams.
   const audio = d.audio;
+  const shrieks = new HuntShrieks();
+  let huntClock = 0;
   // Recorded zombie voices take turns; until the clips have loaded, an alert falls back to the synthesised moan.
   const zombieVoices = new ZombieVoices({
     play: (c) => {
@@ -135,6 +141,14 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     ev.on('enemy:alerted', (a) => {
       const e = director.list.find((x) => x.id === a.id);
       zombieVoices.alerted({ x: a.x, y: a.y + 1.5, z: a.z }, e?.hero ?? false);
+    });
+    // The R06 hunter shrieks as it bursts and as it coils to lunge (blade-creature-aggression D8); until the recordings
+    // have loaded, the Stalker's snarl and chitter stand in.
+    ev.on('enemy:hunt', (h) => {
+      const sound = shrieks.cue(h.id, h.phase, huntClock);
+      if (!sound) return;
+      const name = audio.hasSound(sound) ? sound : SHRIEK_SOUNDS[h.phase].fallback;
+      audio.play(name, { bus: 'sfx', gain: 1.1, rate: 0.96 + Math.random() * 0.08, position: new THREE.Vector3(h.x, h.y + 1.6, h.z), reverb: 0.35 });
     });
     ev.on('enemy:slam', (s) => audio.play('metalKnock', { bus: 'sfx', gain: 1, rate: 0.45, position: new THREE.Vector3(s.x, s.y, s.z), reverb: 0.5 }));
   }
@@ -165,6 +179,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
         pendingDebug = [];
       }
       d.camera.getWorldPosition(tmp);
+      huntClock += dt;
       director.update(dt, tmp);
       if (audio && mode === 'playing') zombieVoices.update(dt, director.list, tmp);
     },

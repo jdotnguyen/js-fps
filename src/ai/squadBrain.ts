@@ -3,6 +3,7 @@
  * headless: target choice with role preferences, the kill-share guard, panel tasks with
  * pause/resume, revives, and the downed timers. `squad.ts` owns the bodies and calls these.
  */
+import { PISTOL_RELOAD } from '../game/pistolTiming.ts';
 import type { P3 } from './nav.ts';
 
 export type SquadId = 'engineer' | 'medic';
@@ -17,7 +18,7 @@ export interface SquadEnemy {
   readonly id: string;
   readonly position: P3;
   readonly alive: boolean;
-  /** Who it has grabbed: 'player', a squad id, or null. */
+  /** Who it has grabbed or holds by the leg: 'player', a squad id, or null. */
   readonly grabbing?: string | null;
   /** Legs gone (crawler/dragger): no point aiming at legs. */
   readonly crawling?: boolean;
@@ -28,18 +29,29 @@ export interface SquadEnemySource {
   list(): readonly SquadEnemy[];
   /** Apply one squad shot. Returns true if it killed the enemy. */
   shoot(id: string, aim: SquadAim, damage: number, from: P3): boolean;
-  /** A grabbed squadmate shoves the grabber off (no struggle for NPCs). */
+  /** A grabbed squadmate shoves the grabber off (squad-hit-reactions D4, D5): it lets go and staggers back. Also knocks a latcher off after Giles's shots (D7). */
   shove?(id: string, from: P3): void;
+  /** A latched squadmate (`by`) stomps the latcher off (D7): `damage` to its head or torso, then it lets go, staggers and is pushed away. */
+  stomp?(id: string, from: P3, by: string, damage: number): void;
 }
 
 export const COMBAT = {
   /** Engage enemies within this range that they can see. */
   engageRange: 14,
-  /** Player pistol: 18 damage, 0.18 s interval (viewmodel). Squad fires at ~55% of that rate. */
+  /** Player pistol damage per hit; a squad hit does this times the difficulty's `squadDamage`. */
   playerDamage: 18,
-  fireInterval: 0.33,
-  magazine: 10,
-  reload: 2.2,
+  /**
+   * Giles fires about once every 0.7 s (jittered ±15%), in autonomous combat and scripted volleys alike, from a 7-round
+   * magazine, and reloads for as long as Jay's pistol reload takes (squad-gun-discipline D3, D2).
+   */
+  fireInterval: 0.7,
+  magazine: 7,
+  reload: PISTOL_RELOAD.duration,
+  /** Who carries a gun: only Giles. Okafor fights unarmed (squad-gun-discipline D1). */
+  armed: { engineer: true, medic: false } as Record<SquadId, boolean>,
+  /** A fight ends (no target this long) with this many rounds or fewer left: he tops the magazine up. */
+  topUpAt: 3,
+  topUpAfter: 3,
   /** ADR-0011 kill-share guard: squad kills above this share of the fight halve their damage. */
   killShare: 0.35,
   /** No enemy engaged for this long: the fight is over and the kill tally resets. */

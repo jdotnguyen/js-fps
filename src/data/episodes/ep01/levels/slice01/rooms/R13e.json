@@ -87,6 +87,7 @@
       }
     },
     {
+      "id": "sample_locker",
       "kit": "cold_store",
       "pos": [
         14.26,

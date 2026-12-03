@@ -13,6 +13,8 @@ import { Rng } from '../core/rng.ts';
 import { validate } from '../core/validate.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { CollisionWorld } from '../world/collision.ts';
+import type { BladeHuntStyle } from '../actors/blade/motion.ts';
+import enemiesJson from '../data/enemies.json';
 
 /**
  * The blade creature's review page (openspec rig-necromorph, design D10): /sandbox/blade-creature.html, dev server only.
@@ -20,7 +22,12 @@ import { CollisionWorld } from '../world/collision.ts';
  * Pick a pose, open the jaw, show the hit shapes, orbit, pause, step and slow down.
  *   ?pose=<name>   start every creature in that pose      ?hits   hit shapes on      ?speed=0.25
  *   window.blade.setPose(name, blend) / jaw(0..1) / flare(0..1) / clench(0..1) / pause(on) / step(frames) / speed(x) / view(name) / snap()
+ * The R06 hunter (openspec blade-creature-aggression task 6.1): ?hunt starts with its hunting style on.
+ *   window.blade.hunt(on) / burst() / freeze() / lunge() / hit() / land()
  */
+
+/** The bladeHunter variant's motion style, as data/enemies.json gives it. */
+const HUNT_STYLE = (enemiesJson as unknown as { bladeHunter: { hunt: { style: BladeHuntStyle } } }).bladeHunter.hunt.style;
 
 const FLOOR = 0x2a2f36;
 
@@ -105,6 +112,17 @@ async function boot(): Promise<void> {
   let speed = Number(params.get('speed') ?? 1);
   let stepFrames = 0;
   let hits = params.has('hits');
+  /** Ground acceleration (m/s²): the hunter's burst and hard stop are sharper than a walk. */
+  let accel = 6;
+  /** The sandbox clock and the hunter moves queued on it. */
+  let clock = 0;
+  const queue: Array<{ at: number; fn: () => void }> = [];
+  const later = (seconds: number, fn: () => void): void => void queue.push({ at: clock + seconds, fn });
+  /** Creatures falling out of the vent: their fall speed (m/s, down). */
+  const falling = new Map<Figure, number>();
+  /** A lunge in flight: ground speed and seconds left. */
+  let leap = 0;
+  let leapT = 0;
   const setAmount = (key: 'jaw' | 'flare' | 'clench', v: number): void => {
     for (const f of creatures()) if (f.h.blade) f.h.blade.amounts[key] = THREE.MathUtils.clamp(v, 0, 1);
   };
@@ -164,7 +182,10 @@ async function boot(): Promise<void> {
   el('h3', { textContent: 'Move' });
   el('div', { textContent: 'creatures walk toward the camera and loop' });
   for (const [label, v] of [['stand', 0], ['prowl 1.1', 1.1], ['prowl 1.35', 1.35], ['charge 3.2', 3.2], ['rush 7.2', 7.2]] as const) {
-    el('button', { textContent: label }).addEventListener('click', () => (ground = v));
+    el('button', { textContent: label }).addEventListener('click', () => {
+      accel = 6;
+      ground = v;
+    });
   }
   el('button', { textContent: 'turn 90' }).addEventListener('click', () => turn());
   const rateRow = el('label', { textContent: 'step rate (a kill slows it) ' });
@@ -208,6 +229,69 @@ async function boot(): Promise<void> {
     }
   });
   el('button', { textContent: 'stop' }).addEventListener('click', () => stopPerf());
+
+  el('h3', { textContent: 'R06 hunter' });
+  el('div', { textContent: 'blade-creature-aggression: the hunting style and its moves' });
+  let hunting = false;
+  const huntBtn = el('button', { textContent: 'hunting style' });
+  const hunt = (on: boolean): void => {
+    hunting = on;
+    huntBtn.classList.toggle('on', on);
+    for (const f of creatures()) f.h.setHuntStyle(on ? HUNT_STYLE : null);
+  };
+  huntBtn.addEventListener('click', () => hunt(!hunting));
+  const clearMoves = (): void => {
+    queue.length = 0;
+    leapT = 0;
+    turnTo.clear();
+  };
+  /** A burst at 3.5-4.5 m/s for 1.5 s, then the hard stop. */
+  const burst = (): void => {
+    clearMoves();
+    accel = 10;
+    ground = 3.5 + Math.random();
+    later(1.5, () => freeze());
+  };
+  /** The hard stop and freeze: blades up, feet planted. */
+  const freeze = (): void => {
+    clearMoves();
+    accel = 14;
+    ground = 0;
+    for (const f of creatures()) f.h.charge = HUNT_STYLE.bladeRaise;
+  };
+  /** The lunge: a 0.38 s coil, a 0.42 s, 2.5 m leap into the overhead strike, then back to its stance. */
+  const lunge = (): void => {
+    clearMoves();
+    accel = 14;
+    ground = 0;
+    for (const f of creatures()) f.h.setPose('blade_lunge_coil', 0.1);
+    later(0.38, () => {
+      leap = 2.5 / 0.42;
+      leapT = 0.42;
+      for (const f of creatures()) f.h.setPose('blade_attack_overhead', 0.08);
+    });
+    later(0.8, () => {
+      for (const f of creatures()) f.h.setPose('idle', 0.25);
+    });
+  };
+  /** A light hit: it twitches harder for about 1.5 s (no damage). */
+  const hit = (): void => {
+    for (const f of creatures()) f.h.huntFlinch();
+  };
+  /** The vent landing: a tucked fall from 3.2 m, both knees down, the rise, then a burst at the camera. */
+  const land = (): void => {
+    clearMoves();
+    ground = 0;
+    for (const f of creatures()) {
+      f.h.playDead('blade_drop_fall');
+      f.h.group.position.set(f.h.group.position.x, 3.2, 0);
+      falling.set(f, 0);
+    }
+  };
+  for (const [label, fn] of [['burst', burst], ['freeze', freeze], ['lunge', lunge], ['hit', hit], ['land', land]] as const) {
+    el('button', { textContent: label }).addEventListener('click', () => fn());
+  }
+  if (params.has('hunt')) hunt(true);
 
   el('h3', { textContent: 'Show' });
   const hitBtn = el('button', { textContent: 'hit shapes' });
@@ -272,6 +356,28 @@ async function boot(): Promise<void> {
     }
   };
   const advance = (dt: number): void => {
+    clock += dt;
+    for (let i = queue.length - 1; i >= 0; i--) {
+      if (queue[i]!.at > clock) continue;
+      const due = queue.splice(i, 1)[0]!;
+      due.fn();
+    }
+    for (const [f, v] of falling) {
+      const vy = v + 9.8 * dt;
+      f.h.group.position.y = Math.max(0, f.h.group.position.y - vy * dt);
+      falling.set(f, vy);
+      if (f.h.group.position.y > 0) continue;
+      falling.delete(f);
+      f.h.getUp('blade_vent_land');
+      if (falling.size === 0) later(0.72, () => burst());
+    }
+    if (leapT > 0) {
+      leapT -= dt;
+      for (const f of creatures()) {
+        const fwd = new THREE.Vector3(-Math.sin(f.h.heading), 0, -Math.cos(f.h.heading));
+        f.h.group.position.addScaledVector(fwd, leap * dt);
+      }
+    }
     for (const f of creatures()) {
       (f.h as unknown as { animator: { gaitRate: number } }).animator.gaitRate = stepRate;
       const face = turnTo.get(f);
@@ -279,9 +385,14 @@ async function boot(): Promise<void> {
         f.h.steer(face, dt, { maxSpeed: 0 });
         if (Math.abs(Math.atan2(Math.sin(f.h.heading - Math.atan2(-face.x, -face.z)), Math.cos(f.h.heading - Math.atan2(-face.x, -face.z)))) < 0.01) turnTo.delete(f);
       } else if (ground > 0) {
-        f.h.group.position.addScaledVector(f.h.steer(toward, dt, { maxSpeed: ground, accel: 6 }), dt);
+        f.h.group.position.addScaledVector(f.h.steer(toward, dt, { maxSpeed: ground, accel }), dt);
         if (f.h.group.position.z > 3.5) f.h.group.position.z = -6;
-      } else f.h.steer(null, dt);
+      } else if (falling.has(f) || leapT > 0) {
+        // Falling or in a lunge's flight: the sandbox moves it.
+      } else {
+        f.h.group.position.addScaledVector(f.h.steer(null, dt, { accel }), dt);
+        if (f.h.group.position.z > 3.5) f.h.group.position.z = -6;
+      }
     }
     for (const f of figures) f.h.update(dt, camera.position);
   };
@@ -331,11 +442,18 @@ async function boot(): Promise<void> {
     /** Walk the creatures toward the camera at v m/s (0 stands), with an optional kill step rate. */
     turn,
     move: (v: number, rate = 1) => {
+      accel = 6;
       ground = v;
       stepRate = rate;
     },
     hits: showHits,
     view,
+    hunt,
+    burst,
+    freeze,
+    lunge,
+    hit,
+    land,
     /** Advance `frames` at 1/60 s and return the picture as a JPEG data URL (works in a hidden or headless page). */
     snap: (frames = 0): string => {
       for (let i = 0; i < frames; i++) advance(1 / 60);

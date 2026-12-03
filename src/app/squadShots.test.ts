@@ -9,7 +9,7 @@ import type { VoiceOptions } from '../audio/engine.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { CollisionWorld } from '../world/collision.ts';
 import { shotPoints, type SquadEvents } from '../ai/squad.ts';
-import { RATE_JITTER, SQUAD_SHOT, wireSquadShots } from './squadShots.ts';
+import { RATE_JITTER, RELOAD_SOUNDS, SQUAD_SHOT, wireSquadShots } from './squadShots.ts';
 import { MUZZLE_FLASH_TIME, SLIDE_CYCLE, SLIDE_TRAVEL } from '../actors/squadPistol.ts';
 import { EventBus } from '../core/events.ts';
 
@@ -142,4 +142,50 @@ test('a squad shot flashes at the muzzle and fires the shared light there; the f
     t += 1 / 120;
   }
   assert.ok(t <= MUZZLE_FLASH_TIME + 1 / 60, `the flash went after ${t.toFixed(3)} s`);
+});
+
+// ------------------------------------------------------------------ squad-gun-discipline D5: reload sounds and visible misses
+
+test('Giles\'s reload cues play Jay\'s magazine and slide sounds from his hand, positionally, and nothing while inactive', () => {
+  const bus = new EventBus();
+  const played: Played[] = [];
+  let active = true;
+  wireSquadShots({ events: bus, audio: { play: (name, opts) => void played.push({ name, opts }) }, casings: () => null, body: () => null, active: () => active });
+  const at = { x: 3, y: 1.2, z: -1 };
+  for (const cue of ['magOut', 'magIn', 'slide'] as const) bus.emit('squad:reloadCue', { id: 'engineer', cue, at });
+  assert.deepEqual(played.map((p) => p.name), ['pistolReloadOut', 'pistolReloadIn', 'pistolReloadSlide'], 'Jay\'s own reload sounds, in order');
+  for (const p of played) {
+    assert.equal(p.opts?.bus, 'sfx');
+    assert.ok(p.opts?.position, 'positional (the world sound path: walls and doors muffle it)');
+    assert.deepEqual(p.opts.position.toArray(), [3, 1.2, -1], 'from his hand');
+    assert.notEqual(p.opts.occlude, false, 'occluded like other world sounds');
+  }
+  assert.equal(played[0]!.opts!.gain, RELOAD_SOUNDS.magOut.gain);
+  active = false;
+  bus.emit('squad:reloadCue', { id: 'engineer', cue: 'magOut', at });
+  assert.equal(played.length, 3, 'paused or flying: silent');
+});
+
+test('a missed shot throws sparks where it struck; over water, the water takes it as a splash instead', () => {
+  const bus = new EventBus();
+  const sparks: Array<[number, number, number]> = [];
+  let water: { x: number; y: number; z: number } | null = null;
+  wireSquadShots({
+    events: bus,
+    audio: { play() {} },
+    casings: () => null,
+    body: () => null,
+    sparks: () => ({ burst: (x, y, z) => void sparks.push([x, y, z]) }),
+    water: () => ({ shot: () => water }),
+  });
+  const base = { id: 'engineer' as const, enemy: 'e0', killed: false, muzzle: { x: 0, y: 1.4, z: 0 }, ejectPort: { x: 0, y: 1.4, z: 0 }, right: { x: 1, y: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 }, fromPistol: true };
+  bus.emit('squad:fired', { ...base, hit: true });
+  assert.equal(sparks.length, 0, 'a hit throws no wall sparks');
+  bus.emit('squad:fired', { ...base, hit: false });
+  assert.equal(sparks.length, 0, 'a miss that struck nothing throws none');
+  bus.emit('squad:fired', { ...base, hit: false, impact: { x: 0.4, y: 1.1, z: -9 } });
+  assert.deepEqual(sparks, [[0.4, 1.1, -9]], 'sparks at the wall');
+  water = { x: 0.2, y: 0.3, z: -5 };
+  bus.emit('squad:fired', { ...base, hit: false, impact: { x: 0.4, y: 0, z: -9 } });
+  assert.equal(sparks.length, 1, 'over water: a splash, no sparks');
 });

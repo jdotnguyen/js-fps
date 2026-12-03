@@ -76,6 +76,16 @@ export interface FootIkParams {
    * has lifted. Without it, a far pin drags along behind the foot.
    */
   releaseOverstretch?: boolean;
+  /**
+   * Turning on, plant the feet from no lock and ease it in at the plant rate, instead of locking at once (a body standing up
+   * out of a captured rise, infected-floor-mocap D1: the lock would snap its feet flat in one frame).
+   */
+  easeIn?: boolean;
+  /**
+   * Turning off, let the planted feet go over the release rate instead of at once (a body shot off its feet falling to the
+   * floor, infected-floor-mocap D4: the lock would drop away in one frame).
+   */
+  easeOut?: boolean;
 }
 
 /** How long a planted foot takes to let go when its leg would overstretch (s). */
@@ -103,6 +113,11 @@ export class FootIkSolver {
     this.wasEnabled = false;
   }
 
+  /** Whether either foot is still locked to the floor at all. */
+  get locked(): boolean {
+    return this.feet.L.lockWeight > 0 || this.feet.R.lockWeight > 0;
+  }
+
   /** Exposed for unit tests: current world-space lock weight (0..1) per foot. */
   lockWeight(side: Side): number {
     return this.feet[side].lockWeight;
@@ -114,7 +129,8 @@ export class FootIkSolver {
   }
 
   solve(p: FootIkParams): boolean {
-    if (!p.enabled && !p.forcePlant) {
+    const releasing = !p.enabled && !p.forcePlant && p.easeOut === true && this.wasEnabled && (this.feet.L.lockWeight > 0 || this.feet.R.lockWeight > 0);
+    if (!p.enabled && !p.forcePlant && !releasing) {
       if (this.wasEnabled) this.reset();
       return false;
     }
@@ -129,8 +145,8 @@ export class FootIkSolver {
     const teleportDist = TELEPORT_DIST * p.scaleY;
 
     const contacts: Record<Side, number> = {
-      L: p.attachedL ? (p.forcePlant ? 1 : p.contactL) : 0,
-      R: p.attachedR ? (p.forcePlant ? 1 : p.contactR) : 0,
+      L: p.attachedL && !releasing ? (p.forcePlant ? 1 : p.contactL) : 0,
+      R: p.attachedR && !releasing ? (p.forcePlant ? 1 : p.contactR) : 0,
     };
 
     // 1. Sample FK ankle positions & update world-space foot pin states.
@@ -165,7 +181,7 @@ export class FootIkSolver {
       if (!this.wasEnabled || (f.pinned && f.pinPos.distanceTo(f.fkPos) > teleportDist)) {
         f.pinPos.set(f.fkPos.x, ankleY, f.fkPos.z);
         f.pinned = c >= 0.5;
-        f.lockWeight = f.pinned ? Math.min(1, c) : 0;
+        f.lockWeight = f.pinned && !p.easeIn ? Math.min(1, c) : 0;
       }
 
       // A kill route (releaseOverstretch) holds a foot fully from contact 0.5 until it falls below it (voss-death-scene D5).

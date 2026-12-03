@@ -29,7 +29,7 @@ add an entry there, then generate it:
 | Creature movement, cover strikes, arm swings, blind vocalisations, and passive loops | `npm run creatures:generate -- --id <id>` | `public/assets/audio/creatures/` |
 | Supply pickups: pistol rounds, shotgun shells, medkit | `npm run pickups:generate -- --id <id>` | `public/assets/audio/pickups/` |
 | Episode 2 3D chemical synthesizer foley and lab bay ambience | `npm run chem:generate -- --id <id>` | `public/assets/audio/chem/` |
-| Infected-kill body sounds (bone crunches, tearing, the burst, blood on glass, drips, the creature), and the player's own hit impacts and low-health heartbeat | `npm run gore:generate -- --id <id>` | `public/assets/audio/gore/` |
+| Infected-kill body sounds (bone crunches, tearing, the burst, blood on glass, drips, the creature), and the player's own hit impacts and low-health heartbeat, and a squadmate's stomp, shove and ankle-latch scrabble | `npm run gore:generate -- --id <id>` | `public/assets/audio/gore/` |
 | Spent-casing landings (brass and shotgun hulls, per floor surface). Its manifest mixes CC0 cuts, whose raw downloads live in `../audio-src/casings/`, with ElevenLabs prompts | `npm run casings:generate -- --id <id>` | `public/assets/audio/weapons/casings/` |
 | Physics impacts (loose props hitting things, severed pieces landing), all cut from CC0 recordings whose raw downloads live in `../audio-src/physics/` | `npm run impacts:generate -- --id <id>` | `public/assets/audio/physics/` |
 
@@ -69,6 +69,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `player.ts` | The flashlight, supply pickups, hits on the player, the low-health heartbeat and breathing |
 | `power.ts` | The station blackout and the R11 power bay |
 | `roomLife.ts` | Living-station room beds, emitters and room-life foley |
+| `squad.ts` | Giles and Okafor breaking free of the infected: the stomp, the shove and the ankle-latch scrabble (their hit impacts reuse `player.ts`) |
 | `transit.ts` | The departure bay, the transit ride and the R16 arrival |
 | `ui.ts` | Menu sounds |
 | `weapons.ts` | Weapons and spent casings |

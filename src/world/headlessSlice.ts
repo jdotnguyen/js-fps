@@ -46,7 +46,7 @@ export function loadSlice01(): { level: HeadlessLevel; events: InstanceType<type
 export { levelFileIds };
 
 /** Build any level, shared or in an episode, headlessly. */
-export function loadLevel(id: string): { level: HeadlessLevel; events: InstanceType<typeof EventBus>; doors: DoorHandle[] } {
+export function loadLevel(id: string, extraDeps: { highlights?: ReadonlySet<string> } = {}): { level: HeadlessLevel; events: InstanceType<typeof EventBus>; doors: DoorHandle[] } {
   const items = validate(validateItemTable, json('items.json'), 'data/items.json');
   const ui = validate(validateUiText, json('dialogue/ui.json'), 'data/dialogue/ui.json');
   const registry = new KitRegistry({ glb: {} });
@@ -58,7 +58,7 @@ export function loadLevel(id: string): { level: HeadlessLevel; events: InstanceT
   const info = console.info;
   console.info = noop;
   try {
-    const level = new Level(data, { materials: mats as never, registry, events, scene: new THREE.Scene(), inventory: null, uiText: ui });
+    const level = new Level(data, { materials: mats as never, registry, events, scene: new THREE.Scene(), inventory: null, uiText: ui, ...extraDeps });
     return { level, events, doors: (level as unknown as { doors: DoorHandle[] }).doors };
   } finally {
     console.info = info;

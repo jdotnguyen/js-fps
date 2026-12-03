@@ -21,6 +21,7 @@ import * as doors from './doors.ts';
 import * as coldOpen from './coldOpen.ts';
 import * as cinematic from './cinematic.ts';
 import * as chemSynth from './chemSynth.ts';
+import * as squad from './squad.ts';
 
 export type { SoundSpec } from '../synth.ts';
 export { ZOMBIE_SPLASH_VARIANT } from './creatures.ts';
@@ -66,6 +67,7 @@ export const SAMPLE_URLS = {
   ...coldOpen.samples,
   ...cinematic.samples,
   ...chemSynth.samples,
+  ...squad.samples,
 };
 
 export type SampleName = keyof typeof SAMPLE_URLS;

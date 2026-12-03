@@ -96,3 +96,12 @@ test('room-adjacency world marker: same room -> target, 1 hop -> nearest connect
   const none = resolveWorldMarker('x', true, 'R03', { x: 8, y: 0, z: 17 }, ['R99'], { x: 0, y: 0, z: 0 }, adj);
   assert.equal(none, null);
 });
+
+test('door markers carry no point; target markers carry the unlifted point', () => {
+  const adj = buildRoomAdjacency([door('D_a_b', 'A', 'B', 4, 4)]);
+  const d = resolveWorldMarker('o', true, 'A', { x: 0, y: 0, z: 0 }, ['B'], { x: 9, y: 0, z: 9 }, adj);
+  assert.equal(d!.kind, 'door');
+  assert.equal(d!.point, undefined);
+  const t = resolveWorldMarker('o', true, 'B', { x: 0, y: 0, z: 0 }, ['B'], { x: 9, y: 0, z: 9 }, adj);
+  assert.deepEqual(t!.point, { x: 9, y: 0, z: 9 });
+});

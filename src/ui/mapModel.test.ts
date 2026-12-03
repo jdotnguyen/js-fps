@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import kitTest from '../data/levels/kit_test.json' with { type: 'json' };
 import type { LevelData, RoomData } from '../data/types/level.ts';
-import { buildMapModel, doorGap, fillRects, gateLabel, MapState, outlineEdges, roomRaster, rotY, type Seg } from './mapModel.ts';
+import { buildMapModel, doorGap, fillRects, gateLabel, MapState, outlineEdges, roomRaster, rotY, wingLabels, type Seg } from './mapModel.ts';
 
 const level = kitTest as unknown as LevelData;
 const len = (s: Seg): number => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
@@ -173,4 +173,26 @@ test('schema errors: station area, pickup item/kind, short outline', () => {
   bad((c) => (c['pickups'][0].amount = 3));
   bad((c) => (c['rooms'][0].outline = [[0, 0], [1, 1]]));
   bad((c) => (c['pickups'][1].kind = 'grenade'));
+});
+
+test('wing labels: one per known wing at the centroid of its known rooms; a lone same-named room is skipped', () => {
+  const cell = (cx: number, cz: number): RoomData['pieces'] => [{ kit: 'floor', cell: [cx, 0, cz] }] as RoomData['pieces'];
+  const lv = {
+    id: 'x',
+    areas: { labs: 'Labs', commons: 'Commons' },
+    rooms: [
+      { id: 'A', name: 'Lab A', area: 'labs', pieces: cell(0, 0) },
+      { id: 'B', name: 'Lab B', area: 'labs', pieces: cell(2, 0) },
+      { id: 'C', name: 'Commons', area: 'commons', pieces: cell(5, 0) },
+    ],
+    doors: [],
+  } as unknown as LevelData;
+  const model = buildMapModel(lv);
+  assert.deepEqual(model.areaNames, { labs: 'Labs', commons: 'Commons' });
+  const both = wingLabels(model, () => true, 0);
+  assert.deepEqual(both.map((w) => w.name), ['Labs'], 'Commons is one room of the same name');
+  assert.deepEqual(both[0]!.center, [4, 0]);
+  const one = wingLabels(model, (id) => id === 'A', 0);
+  assert.deepEqual(one[0]!.center, [0, 0], 'only the known room counts');
+  assert.deepEqual(wingLabels(model, () => false, 0), [], 'nothing known, nothing labelled');
 });

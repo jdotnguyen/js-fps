@@ -1112,3 +1112,22 @@ test('exporter prefixes normalise without changing any shipped humanoid model\'s
   }
   assert.ok(checked > 500, `${checked} bones checked`);
 });
+
+// Skin check on the crowd bodies in floor poses (infected-floor-mocap D6): no edge of 3 mm or more stretches past 2.5x its bind
+// length in the authored get-up, crawl and drag poses. The per-pose, per-joint numbers are recorded in that change's tasks.
+test('crowd bodies keep their skin in the authored floor poses', async (t) => {
+  const { CROWD_MODELS, crowdBody, edgeStretch, stretchSummary } = await import('./crowdSkinKit.ts');
+  const failures: string[] = [];
+  for (const model of Object.keys(CROWD_MODELS) as Array<keyof typeof CROWD_MODELS>) {
+    const h = await crowdBody(model);
+    for (const pose of ['getUp_0', 'getUp_1', 'getUp_2', 'crawl', 'dragging']) {
+      h.playDead(pose);
+      for (let i = 0; i < 4; i++) h.update(1 / 30);
+      const r = edgeStretch(h);
+      t.diagnostic(`${model} ${pose}: worst ${r.worst.toFixed(2)}x (${stretchSummary(r)})`);
+      if (r.worst > 2.5) failures.push(`${model} ${pose} ${r.worst.toFixed(2)}x (${stretchSummary(r, 2)})`);
+    }
+    h.dispose();
+  }
+  assert.equal(failures.length, 0, `edges stretch past 2.5x: ${failures.join('; ')}`);
+});

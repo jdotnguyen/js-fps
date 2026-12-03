@@ -47,8 +47,10 @@ export function squadTarget(opts: {
   alive?: () => boolean;
   /** 0.6 idle, 0.9 working (ADR-0007); the medic reviving 1.0 (ADR-0011). */
   weight?: () => number;
-  hurt?: (amount: number, from: THREE.Vector3, kind: AttackKind) => void;
+  hurt?: (amount: number, from: THREE.Vector3, kind: AttackKind, side?: 'L' | 'R') => void;
   knock?: (dx: number, dz: number, speed: number) => void;
+  /** Grab and leg-latch support (squad-hit-reactions D4, D6); `wireSquadToEnemies` adds them in the game. */
+  hold?: Pick<EnemyTarget, 'grab' | 'isGrabbed' | 'releaseGrab' | 'latch' | 'isLatched' | 'releaseLatch' | 'latchPoint' | 'latchAim' | 'pullDown'>;
 }): EnemyTarget {
   return {
     id: opts.id,
@@ -58,5 +60,6 @@ export function squadTarget(opts: {
     weight: opts.weight ?? (() => 0.6),
     hurt: opts.hurt ?? (() => undefined),
     ...(opts.knock ? { knock: opts.knock } : {}),
+    ...(opts.hold ?? {}),
   };
 }

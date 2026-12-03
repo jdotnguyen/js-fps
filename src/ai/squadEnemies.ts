@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { EventBus } from '../core/events.ts';
 import type { JointName } from '../actors/skeleton.ts';
+import type { AttackKind } from './enemy.ts';
 import type { EnemyDirector } from './enemyDirector.ts';
 import type { P3 } from './nav.ts';
 import type { Squad, SquadEnemy, SquadEnemySource } from './squad.ts';
@@ -12,7 +13,9 @@ import type { SquadAim } from './squadBrain.ts';
  *   (gore, severing and `enemy:hit` with `by` = the squad id, like the player's shots);
  * - enemy hits on a squadmate go to `squad.damageMate`, a downed mate is not a target, and the
  *   ADR-0011 weights replace the default 0.6 (medic 0.7, 1.0 while reviving; working Giles 0.9);
- * - the player's kills feed the kill-share guard (`enemy:died` with `by: 'player'`).
+ * - the player's kills feed the kill-share guard (`enemy:died` with `by: 'player'`);
+ * - a hit carries its kind, origin and striking arm to the mate (squad-hit-reactions D1); mates can be grabbed and, by
+ *   crawlers and draggers, held by the leg (D4, D6); they shove and stomp their way free through `shove` and `stomp`.
  */
 
 /** Joints to aim at per role preference, tried in order (a severed limb is skipped by the raycast). */
@@ -43,7 +46,7 @@ export function squadEnemySource(director: EnemyDirector, shooter: () => string 
           return e.alive;
         },
         get grabbing() {
-          return e.grabbing ? 'player' : null;
+          return e.holding;
         },
         get crawling() {
           return e.body.locomotion.mode !== 'walk';
@@ -85,6 +88,38 @@ export function squadEnemySource(director: EnemyDirector, shooter: () => string 
       }
       return false;
     },
+    shove(id: string, from: P3): void {
+      const e = director.list.find((x) => x.id === id);
+      if (!e || !e.alive) return;
+      e.letGo(director);
+      const dx = e.position.x - from.x;
+      const dz = e.position.z - from.z;
+      const d = Math.hypot(dx, dz) || 1;
+      director.staggerEnemy(e, 1.0, dx / d, dz / d, 0.8);
+    },
+    stomp(id: string, from: P3, by: string, damage: number): void {
+      const e = director.list.find((x) => x.id === id);
+      if (!e || !e.alive) return;
+      e.letGo(director);
+      // The heel comes down on its head, or its back when the head is gone.
+      origin.set(from.x, from.y + 0.45, from.z);
+      for (const joint of ['head', 'chest', 'spine'] as const) {
+        e.body.jointWorld(joint, to);
+        dir.subVectors(to, origin);
+        const len = dir.length();
+        if (len < 1e-3) continue;
+        dir.divideScalar(len);
+        const hit = e.body.raycast(origin, dir, len + 0.5);
+        if (!hit) continue;
+        director.applyHit(hit, damage, dir, by);
+        break;
+      }
+      if (!e.alive) return;
+      const dx = e.position.x - from.x;
+      const dz = e.position.z - from.z;
+      const d = Math.hypot(dx, dz) || 1;
+      director.staggerEnemy(e, 0.8, dx / d, dz / d, 0.6);
+    },
   };
 }
 
@@ -93,6 +128,8 @@ export function wireSquadToEnemies(squad: Squad, director: EnemyDirector, events
   const source = squadEnemySource(director, () => shooterId);
   squad.setEnemies({
     list: () => source.list(),
+    shove: (id, from) => source.shove!(id, from),
+    stomp: (id, from, by, damage) => source.stomp!(id, from, by, damage),
     shoot: (id, aim, damage, from) => {
       // Which mate is firing: the one standing at `from`.
       let best = Infinity;
@@ -113,7 +150,16 @@ export function wireSquadToEnemies(squad: Squad, director: EnemyDirector, events
     Object.assign(t, {
       alive: () => !m.downed,
       weight: w,
-      hurt: (amount: number) => squad.damageMate(m.id, amount),
+      hurt: (amount: number, from: THREE.Vector3, kind: AttackKind, side?: 'L' | 'R') => squad.damageMate(m.id, amount, { from: from.clone(), kind, side }),
+      grab: (from: THREE.Vector3, by?: string) => squad.grabMate(m.id, by ?? '', from),
+      isGrabbed: () => m.heldBy !== null,
+      releaseGrab: () => m.releaseGrab(),
+      latch: (by: string, from: THREE.Vector3, mode: 'crawl' | 'drag') => squad.latchMate(m.id, by, from, mode),
+      isLatched: () => m.latchedBy !== null,
+      releaseLatch: () => m.releaseLatch(),
+      latchPoint: (out: THREE.Vector3) => m.latchPoint(out),
+      latchAim: (from: THREE.Vector3, out: THREE.Vector3) => m.nearAnkle(from, out),
+      pullDown: () => m.pullDown(),
     });
   }
   events.on('enemy:died', ({ by }) => {

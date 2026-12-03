@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DEFAULT_MOTOR, floorHeight, moveBody, type MotorConfig, type MotorState } from '../actors/motor.ts';
+import { DEFAULT_MOTOR, floorHeight, moveBody, type Aabb, type MotorConfig, type MotorState } from '../actors/motor.ts';
 import { Humanoid, type HumanoidContext, type HumanoidSpec } from '../actors/humanoid.ts';
 import { GILES, OKAFOR } from '../actors/squadLooks.ts';
 import { tellsFor } from '../actors/castTells.ts';
@@ -34,6 +34,9 @@ import {
   type TaskEvents,
 } from './squadBrain.ts';
 import { Rng } from '../core/rng.ts';
+import { landBlow, type Blow, type LandedBlow } from './squadBlows.ts';
+import { PISTOL_RELOAD } from '../game/pistolTiming.ts';
+import type { PoseLibrary } from '../actors/poses.ts';
 
 export type { SquadId, SquadEnemy, SquadEnemySource } from './squadBrain.ts';
 
@@ -46,7 +49,13 @@ export interface Vec3 {
 
 /** Events the squad raises, for barks, hints and the HUD (ADR-0012) to hook. */
 export interface SquadEvents {
+  /** Giles starts a reload (squad-gun-discipline D3): from autonomous fire, a scripted volley or a top-up after a fight. */
   'squad:reloading': { id: SquadId };
+  /**
+   * A sound moment of that reload, on game time (a pause holds it), at the PISTOL_RELOAD cue times: `at` is his right
+   * hand, where the magazine and slide sounds play from (squad-gun-discipline D5).
+   */
+  'squad:reloadCue': { id: SquadId; cue: 'magOut' | 'magIn' | 'slide'; at: Vec3 };
   'squad:downed': { id: SquadId };
   'squad:up': { id: SquadId; revived: boolean };
   /** Okafor finished a revive (`target` is 'player' or 'engineer'). */
@@ -65,10 +74,24 @@ export interface SquadEvents {
   'squad:gameOver': { reason: 'medicDown' };
   'squad:shoved': { id: SquadId; enemy: string };
   /**
+   * An enemy blow landed on a mate (squad-hit-reactions D1, D10): `kind` swipe, bite, grab or latch, `amount` after difficulty
+   * scaling, `severity` 0..1 (amount over 20, capped), `at` the hit point on his body (D2), where the impact sound plays.
+   */
+  'squad:hurt': { id: SquadId; kind: 'swipe' | 'bite' | 'grab' | 'latch' | 'slam'; amount: number; severity: number; at: Vec3 };
+  /** An infected grabbed a mate (D4, D5): he calls for help. `at` is between the two bodies. */
+  'squad:grabbed': { id: SquadId; enemy: string; at: Vec3 };
+  /** A crawler or dragger latched a mate's leg (D6, D13): he calls out, and the latch scrabble plays at `at` (his held ankle). */
+  'squad:latched': { id: SquadId; enemy: string; at: Vec3 };
+  /** The mate stomped a latched infected off (D7): stomp-on-flesh sound at `at` (the struck point). */
+  'squad:stomped': { id: SquadId; enemy: string; at: Vec3 };
+  /** The shove that broke a grab landed (D5): shove impact sound at `at`. Raised with `squad:shoved`. */
+  'squad:shoveHit': { id: SquadId; enemy: string; at: Vec3 };
+  /**
    * One squad shot (squad-sidearms D4): `muzzle` (the hit origin), `ejectPort`, the gun's `right` and the bore's `forward` (world), read from the mate's
    * held pistol; `fromPistol` false when the body had no pistol showing, and the points fall back to 1.4 m above the mate.
+   * `impact`: where a missed shot struck the level past its target (squad-gun-discipline D5), when it struck anything.
    */
-  'squad:fired': { id: SquadId; enemy: string; hit: boolean; killed: boolean; muzzle: Vec3; ejectPort: Vec3; right: Vec3; forward: Vec3; fromPistol: boolean; boost?: number; gain?: number; positional?: boolean };
+  'squad:fired': { id: SquadId; enemy: string; hit: boolean; killed: boolean; muzzle: Vec3; ejectPort: Vec3; right: Vec3; forward: Vec3; fromPistol: boolean; boost?: number; gain?: number; positional?: boolean; impact?: Vec3 };
   'squad:infectionStage': { stage: number };
   /** A tell played (cough, rub_forearm, flex_hand), for audio and barks. */
   'squad:tell': { id: SquadId; tell: string };
@@ -82,6 +105,8 @@ declare module '../core/events.ts' {
 export interface SquadDifficulty {
   squadDamage: number;
   squadAccuracy: number;
+  /** Scales enemy damage to the mates (squad-hit-reactions D11); 1 when absent. */
+  squadDamageTaken?: number;
   medicDownedTime: number;
 }
 
@@ -161,8 +186,59 @@ const MOTOR: MotorConfig = { ...DEFAULT_MOTOR, radius: 0.3 };
 /** Quiet idle poses for the squad (no head yaw: the look-at layer already turns their heads). */
 const SQUAD_FIDGETS: readonly string[] = ['idle_weight', 'idle_shift', 'look_down', 'head_tilt'];
 
+/** Any pose that holds the pistol (heldProps PISTOL_POSE). */
+const PISTOL_POSE_NAME = /(^|_)pistol(_|$)/;
+/** The reload's motion has handed back to the aim or rest pose before the reload's last moment. */
+const RELOAD_DONE = '<reload done>';
+/** The reload's sound moments, in order (PISTOL_RELOAD). */
+const RELOAD_CUES = ['magOut', 'magIn', 'slide'] as const;
+const reloadTmp = new THREE.Vector3();
+
+/**
+ * Okafor's pose gate (squad-gun-discipline D1): the aim becomes a braced, watching stance and the low-ready an empty-handed
+ * idle; nothing he is asked to do puts a pistol in his hand.
+ */
+export function unarmedPose(name: string): string {
+  if (!PISTOL_POSE_NAME.test(name)) return name;
+  return /(^|_)aim(_|$)/.test(name) ? 'alarm_watch' : 'idle';
+}
+
+/** Okafor's chest lamp housing (shared): a small bright lens his light shines from. */
+const CHEST_LAMP_GEO = new THREE.BoxGeometry(0.05, 0.035, 0.03);
+const CHEST_LAMP_MAT = new THREE.MeshBasicMaterial({ color: 0xe8f2ff });
+
 /** `squadRegroup`: squadmates within this distance of Jay are never moved (squad-tasks spec). */
 export const REGROUP_DISTANCE = 12;
+
+/**
+ * How a squadmate reacts to being hit, grabbed and latched (squad-hit-reactions D3, D5, D7, D9).
+ */
+export const HIT_REACTION = {
+  /** No shot and a settling aim for this long after a blow (s). */
+  hitHold: 0.5,
+  /** The step away from a blow: how far (m) over how long (s). */
+  step: 0.3,
+  stepTime: 0.25,
+  /** A grab: shove the grabber off after this long (s), give or take `shoveJitter`. */
+  shove: 1.0,
+  shoveJitter: 0.2,
+  /** A latch: the stomp (or Giles's shots) lands between these times after the latch (s). */
+  stomp: [0.8, 1.3] as const,
+  /** The stomp: damage, stagger (s) and push (m) on the latcher. */
+  stompDamage: 15,
+  stompStagger: 0.8,
+  stompPush: 0.6,
+  /** Point-blank rounds after a shove or instead of a stomp, and the time between them (s). */
+  pointBlankRounds: 2,
+  pointBlankGap: 0.2,
+  /** Giles fires down at a latcher instead of stomping this share of the time, when loaded. */
+  shootDownShare: 0.5,
+  /** A dragger's pull holds him on one knee this long (s). */
+  kneel: 0.8,
+} as const;
+
+/** The wounded carriage (D9): a limp after a leg wound, a guarded arm after any other. */
+export type SquadCarriage = 'limpL' | 'limpR' | 'guardL' | 'guardR';
 
 export class SquadMate {
   readonly id: SquadId;
@@ -207,19 +283,47 @@ export class SquadMate {
   revive: ReviveJob | null = null;
   /** Combat target id. */
   targetId: string | null = null;
+  /** Carries the pistol (Giles); Okafor fights unarmed (squad-gun-discipline D1). */
+  readonly armed: boolean;
+  /** Rounds in the magazine. One magazine and one fire clock, shared by autonomous and scripted fire (D3). */
   ammo: number = COMBAT.magazine;
   private fireT = 0;
   private reloadT = 0;
-  private grabbedT = 0;
+  /** Reload sound cues already sent for the running reload. */
+  private reloadCues = 0;
+  /** The reload key pose showing (null: none). */
+  private reloadPose: string | null = null;
+  /** Seconds with no fight on while the magazine is low (the end-of-fight top-up). */
+  private lowT = 0;
+  /** Okafor's chest lamp housing: the body of the lamp his light shines from (no light of its own). */
+  readonly chestLamp: THREE.Mesh | null = null;
   private gestureT = 30;
   private gestureLeft = 0;
   private hitT = 0;
+  /** The enemy grabbing him (D4, D5), the grapple's clock, when he shoves, and whether its first blow has marked him. */
+  heldBy: string | null = null;
+  private grapple: { t: number; shoveAt: number; marked: boolean } | null = null;
+  /** The crawler or dragger holding his leg (D6, D7, D13): its mode, the held leg, the clock and when the stomp lands. */
+  latchedBy: string | null = null;
+  private legHold: { mode: 'crawl' | 'drag'; leg: 'L' | 'R'; u: number; t: number; stompAt: number; shoot: boolean; started: boolean; done: boolean; kneelT: number } | null = null;
+  /** The half step away from a blow (D3): velocity (m/s) and time left. */
+  private readonly blowStep = new THREE.Vector3();
+  private blowStepT = 0;
+  /** Point-blank rounds still to fire at a staggered grabber or latcher (D5, D7). */
+  private pointBlank: { enemy: string; left: number; t: number; release: boolean } | null = null;
+  /** Where his last wound was (D9): it picks the carriage at half health or less. */
+  lastWound: LandedBlow['part'] | null = null;
+  /** The wounded carriage showing (D9), or null. */
+  carriage: SquadCarriage | null = null;
+  /** Own stream for the grab and latch timings, so they never shift the combat rolls on `rng`. */
+  private readonly hitRng: Rng;
   private readonly rng: Rng;
   /** Own stream for idle fidgets, so they never shift the combat rolls on `rng`. */
   private readonly idleRng: Rng;
   private ambientT = 5;
   readonly target = new THREE.Vector3();
   private readonly role: Role;
+  private readonly poses: PoseLibrary;
   private path: P3[] | null = null;
   private pathIndex = 0;
   private pathTarget = new THREE.Vector3(Infinity, 0, 0);
@@ -243,12 +347,14 @@ export class SquadMate {
   constructor(role: Role, ctx: HumanoidContext) {
     this.role = role;
     this.id = role.id;
+    this.poses = ctx.poses;
     this.body = new Humanoid({ ...role.spec, role: 'npc' }, ctx);
     this.motor = { x: 0, y: 0, z: 0, vy: 0, grounded: true };
     // Stagger the two so they don't think on the same frame.
     this.thinkT = role.id === 'medic' ? SQUAD_TUNING.think / 2 : 0;
     this.rng = new Rng(`squad:${role.id}`);
     this.idleRng = new Rng(`squad-idle:${role.id}`);
+    this.hitRng = new Rng(`squad-hit:${role.id}`);
     this.ambientT = this.idleRng.range(3, 8);
     // Pre-allocated weapon-mounted spotlight (off by default, fixed light budget).
     this.weaponLight = new THREE.SpotLight(0xdcecff, 0, 24, Math.PI / 6.2, 0.55, 1.4);
@@ -257,6 +363,122 @@ export class SquadMate {
     this.weaponLightTarget = new THREE.Object3D();
     this.weaponLightTarget.name = `squad_weapon_light_target_${role.id}`;
     this.weaponLight.target = this.weaponLightTarget;
+    this.armed = COMBAT.armed[role.id];
+    if (!this.armed) {
+      // Every pose request, from any path, goes through this gate: no pistol pose, ever (D1).
+      this.body.poseGate = unarmedPose;
+      // His light is a lamp worn on the chest (D7): the same pre-allocated light, shining from this housing.
+      const lamp = new THREE.Mesh(CHEST_LAMP_GEO, CHEST_LAMP_MAT);
+      lamp.name = `squad_chest_lamp_${role.id}`;
+      lamp.visible = false;
+      this.chestLamp = lamp;
+    }
+  }
+
+  /** Mid-reload: no shot until it ends (the magazine fills when it does). */
+  get reloading(): boolean {
+    return this.reloadT > 0;
+  }
+
+  /** Seconds left of the running reload (0: none). */
+  get reloadLeft(): number {
+    return this.reloadT;
+  }
+
+  /** Start a reload now (an empty magazine, or the end-of-fight top-up): motion, sounds and the callout follow from here. */
+  startReload(squad: Squad): void {
+    if (!this.armed || this.reloadT > 0) return;
+    this.reloadT = COMBAT.reload;
+    this.reloadCues = 0;
+    this.lowT = 0;
+    squad.emit('squad:reloading', { id: this.id });
+    this.updateReloadMotion(squad);
+  }
+
+  /** A load, checkpoint restore or restart: a full magazine, nothing running (D3). */
+  refill(): void {
+    const wasPose = this.reloadPose;
+    this.ammo = COMBAT.magazine;
+    this.reloadT = 0;
+    this.reloadCues = 0;
+    this.reloadPose = null;
+    this.fireT = 0;
+    this.lowT = 0;
+    this.scriptedBurst = null;
+    if (wasPose && this.body.idlePose === wasPose) this.body.setPose('idle', 0.2);
+  }
+
+  /**
+   * The fire clock, the reload and the top-up, once a frame before the combat step and scripted fire (D3), so a reload runs on
+   * while a scene holds him or he is busy, and both kinds of fire wait on the same clock.
+   */
+  upkeepArms(dt: number, squad: Squad): void {
+    if (!this.armed) return;
+    this.fireT = Math.max(0, this.fireT - dt);
+    if (this.reloadT > 0) {
+      this.reloadT = Math.max(0, this.reloadT - dt);
+      const into = COMBAT.reload - this.reloadT;
+      const cues = RELOAD_CUES;
+      while (this.reloadCues < cues.length && into >= PISTOL_RELOAD[cues[this.reloadCues]!] - 1e-9) {
+        const cue = cues[this.reloadCues++]!;
+        if (!this.downed) squad.emit('squad:reloadCue', { id: this.id, cue, at: xyz(this.body.jointWorld('hand_R', reloadTmp)) });
+      }
+      if (this.reloadT <= 0) this.ammo = COMBAT.magazine;
+      this.updateReloadMotion(squad);
+      return;
+    }
+    // A fight is over (nothing to shoot for a while) and the magazine is low: top it up (D3).
+    const fighting = this.behaviour === 'combat' || this.scriptedBurst !== null;
+    if (this.ammo < COMBAT.magazine && this.ammo <= COMBAT.topUpAt && !fighting && !this.downed) {
+      this.lowT += dt;
+      if (this.lowT >= COMBAT.topUpAfter) this.startReload(squad);
+    } else this.lowT = 0;
+  }
+
+  /**
+   * The reload's arm motion (D4): the `reload_pistol` key poses at their times, as an arms overlay so the legs keep walking,
+   * and back to the aim (or the rest pose) when it ends. Only over a pistol pose: a scene that gave him something else to do
+   * keeps it (the reload still runs and sounds).
+   */
+  private updateReloadMotion(squad: Squad): void {
+    if (this.downed) return;
+    const showing = this.reloadPose !== null && this.body.idlePose === this.reloadPose;
+    const back = (): string => (this.scriptedAimGet || this.scriptedBurst || this.behaviour === 'combat' ? 'aim_pistol' : squad.restPose(this));
+    if (this.reloadT <= 0) {
+      if (showing) this.body.setPose(back(), 0.4);
+      this.reloadPose = null;
+      return;
+    }
+    if (!showing && (this.reloadPose !== null || !PISTOL_POSE_NAME.test(this.body.idlePose))) return;
+    const into = COMBAT.reload - this.reloadT;
+    let t = 0;
+    let want: { pose: string; blend: number } | null = null;
+    for (const step of this.reloadSteps) {
+      if (into + 1e-9 < t) break;
+      want = step;
+      t += step.blend + step.hold;
+    }
+    if (!want || want.pose === this.reloadPose) return;
+    // The gun comes off the target while he reloads: the aim would hold the arm up.
+    this.body.aimTarget = null;
+    if (want.pose.startsWith('reload_pistol')) {
+      this.reloadPose = want.pose;
+      this.body.setPose(want.pose, want.blend);
+    } else {
+      // The sequence's last step: the slide is racked and the gun comes back up (to the aim, or the rest pose out of a fight).
+      this.reloadPose = RELOAD_DONE;
+      this.body.setPose(back(), want.blend);
+    }
+  }
+
+  /** The `reload_pistol` pose sequence (data/poses/squad.json), timed to PISTOL_RELOAD. */
+  private get reloadSteps(): readonly { pose: string; blend: number; hold: number }[] {
+    return this.poses.sequence('reload_pistol');
+  }
+
+  /** Point the pistol (or, unarmed, the light and gaze) at `p`; never while reloading. */
+  private aimAt(p: THREE.Vector3 | null): void {
+    this.body.aimTarget = this.armed && this.reloadT > 0 ? null : p;
   }
 
   /** Toggle the pre-allocated weapon-mounted dynamic flashlight. */
@@ -272,6 +494,24 @@ export class SquadMate {
   updateWeaponFlashlight(): void {
     const lit = this.flashlightOn && this.body.group.visible;
     this.weaponLight.intensity = lit ? 42 : 0;
+    if (this.chestLamp) {
+      // Unarmed (D7): the light shines from a lamp on his chest, at what he watches, or else where he looks.
+      const lamp = this.chestLamp;
+      lamp.visible = this.flashlightOn && this.body.group.visible;
+      if (!lamp.visible) return;
+      const h = this.body.heading;
+      const fx = -Math.sin(h);
+      const fz = -Math.cos(h);
+      const chest = this.body.jointWorld('chest', reloadTmp);
+      lamp.position.set(chest.x + fx * 0.16, chest.y + 0.02, chest.z + fz * 0.16);
+      lamp.rotation.set(0, h, 0);
+      this.weaponLight.position.copy(lamp.position);
+      // Never his look target out of a fight: idle, that is Jay's face.
+      const aim = this.body.aimTarget;
+      if (aim) this.weaponLightTarget.position.copy(aim);
+      else this.weaponLightTarget.position.set(lamp.position.x + fx * 8, lamp.position.y - 0.8, lamp.position.z + fz * 8);
+      return;
+    }
     if (!lit) return;
     const gun = shotPoints(this);
     this.weaponLight.position.set(gun.muzzle.x, gun.muzzle.y, gun.muzzle.z);
@@ -284,7 +524,8 @@ export class SquadMate {
   setScriptedAim(get: (() => P3 | null) | null): void {
     this.scriptedAimGet = get;
     if (get) {
-      this.body.setPose('aim_pistol', 0.2);
+      // Unarmed, the gate makes this his braced watch (D1); mid-reload, the reload's motion carries on.
+      if (!this.reloading) this.body.setPose('aim_pistol', 0.2);
       this.updateScriptedAim(0);
     } else if (!this.scriptedBurst) {
       this.body.aimTarget = null;
@@ -298,9 +539,9 @@ export class SquadMate {
     if (!t) return;
     const aim = this.aimPoint.set(t.x, t.y, t.z);
     this.body.lookTarget = aim;
-    this.body.aimTarget = aim;
+    this.aimAt(aim);
     if (this.scriptedBurst) this.scriptedBurst.target.copy(aim);
-    if (this.body.idlePose !== 'aim_pistol') this.body.setPose('aim_pistol', 0.2);
+    if (!this.reloading && !this.body.poseIs('aim_pistol')) this.body.setPose('aim_pistol', 0.2);
     // Gently turn toward the aim target only when completely stationary, without calling setHeading() (which zeroes speed/velocity).
     if (this.body.speed < 0.005) {
       const dx = t.x - this.position.x;
@@ -316,41 +557,54 @@ export class SquadMate {
     }
   }
 
-  /** Queue timed scripted pistol bursts toward a world point (e.g. R10 flood charge, R16 surveillance finale). */
+  /**
+   * Queue timed scripted pistol bursts toward a world point (e.g. R10 flood charge, R16 surveillance finale). They come from his
+   * magazine, no sooner than his own fire interval (D3). Unarmed, he only turns to watch the point (D1).
+   */
   startScriptedFire(target: P3, bursts: number, interval: number, boost: number, delay: number, gain = 1, positional = false): void {
     const aim = this.aimPoint.set(target.x, target.y, target.z);
     this.body.lookTarget = aim;
-    this.body.aimTarget = aim;
-    this.body.setPose('aim_pistol', 0.15);
+    this.aimAt(aim);
+    if (!this.reloading) this.body.setPose('aim_pistol', 0.15);
     const dx = target.x - this.position.x;
     const dz = target.z - this.position.z;
     // Snap to the target only when standing: setHeading stops the body, and a mate backing away (npcMoveTo `face`) already faces it.
     if (Math.hypot(dx, dz) > 0.05 && this.body.speed < 0.05) this.body.setHeading(Math.atan2(-dx, -dz));
-    this.scriptedBurst = { target: aim.clone(), remaining: Math.max(0, Math.round(bursts)), interval: Math.max(0.08, interval), t: Math.max(0, delay), boost, gain, positional };
+    if (!this.armed) return;
+    this.scriptedBurst = { target: aim.clone(), remaining: Math.max(0, Math.round(bursts)), interval: Math.max(COMBAT.fireInterval, interval), t: Math.max(0, delay), boost, gain, positional };
   }
 
-  /** End any scripted bursts now, leaving the aim and the light where they are. */
+  /** End any scripted bursts now, leaving the aim and the light where they are. A reload already running finishes. */
   stopScriptedFire(): void {
     this.scriptedBurst = null;
   }
 
-  /** Advance any active scripted pistol bursts (runs even while `scripted` is true). */
+  /**
+   * Advance any active scripted pistol bursts (runs even while `scripted` is true). Each shot waits on the volley's own
+   * interval and on his fire clock, takes a round, and an empty magazine starts a reload the rest of the volley waits out (D3).
+   */
   updateScriptedFire(dt: number, squad: Squad): void {
     const b = this.scriptedBurst;
-    if (!b) return;
+    if (!b || !this.armed) return;
     if (b.remaining <= 0) {
       this.scriptedBurst = null;
       return;
     }
     this.body.lookTarget = this.aimPoint.copy(b.target);
-    this.body.aimTarget = this.aimPoint;
-    b.t -= dt;
-    if (b.t <= 0) {
-      b.t += b.interval;
-      b.remaining--;
-      const gun = shotPoints(this);
-      squad.emit('squad:fired', { id: this.id, enemy: 'scripted', hit: false, killed: false, boost: b.boost, ...(b.gain !== 1 ? { gain: b.gain } : {}), ...(b.positional ? { positional: true } : {}), ...gun });
+    this.aimAt(this.aimPoint);
+    b.t = Math.max(0, b.t - dt);
+    if (b.t > 0 || this.fireT > 0 || this.reloadT > 0) return;
+    if (this.ammo <= 0) {
+      this.startReload(squad);
+      return;
     }
+    b.t = b.interval;
+    b.remaining--;
+    this.ammo--;
+    this.fireT = COMBAT.fireInterval * (0.85 + this.rng.next() * 0.3);
+    const gun = shotPoints(this);
+    squad.emit('squad:fired', { id: this.id, enemy: 'scripted', hit: false, killed: false, boost: b.boost, ...(b.gain !== 1 ? { gain: b.gain } : {}), ...(b.positional ? { positional: true } : {}), ...gun });
+    if (this.ammo <= 0) this.startReload(squad);
   }
 
   get downed(): boolean {
@@ -556,9 +810,9 @@ export class SquadMate {
     this.targetId = target?.id ?? null;
     this.behaviour = target ? 'combat' : 'follow';
     if (!target) {
-      const rest = squad.restPose();
-      if (this.body.idlePose === 'aim_pistol' && rest !== 'aim_pistol') this.body.setPose(rest, 0.5);
-      else if (rest === 'idle_pistol' && this.body.idlePose === 'idle' && this.gestureLeft <= 0) this.body.setPose(rest, 0.5);
+      const rest = squad.restPose(this);
+      if (this.body.poseIs('aim_pistol') && !this.body.poseIs(rest)) this.body.setPose(rest, 0.5);
+      else if (rest === 'idle_pistol' && this.body.idlePose === 'idle' && this.gestureLeft <= 0 && !this.reloading) this.body.setPose(rest, 0.5);
       return;
     }
     // Back off from anything too close (the medic keeps more room).
@@ -607,16 +861,8 @@ export class SquadMate {
     const me = this.position;
     this.hitT = Math.max(0, this.hitT - dt);
     const enemies = squad.enemyList();
-    // Grabbed: shove it off after a moment (no struggle for NPCs).
-    const grabber = enemies.find((e) => e.alive && e.grabbing === this.id);
-    if (grabber) {
-      this.grabbedT += dt;
-      if (this.grabbedT > 0.6) {
-        this.grabbedT = 0;
-        squad.enemies?.shove?.(grabber.id, me);
-        squad.emit('squad:shoved', { id: this.id, enemy: grabber.id });
-      }
-    } else this.grabbedT = 0;
+    // A grab or latch he just broke: point-blank rounds into the staggered enemy (D5, D7), before anything else.
+    if (this.pointBlank && this.stepPointBlank(dt, squad)) return;
 
     // Task progress: pauses while an enemy on his level is within 3 m of the worker; never resets. Enemies above
     // a ceiling or below a floor are no threat to the work (and could otherwise hold it paused for good).
@@ -653,7 +899,7 @@ export class SquadMate {
       if (before === 'working' && t.state === 'paused') {
         this.clearTaskRig();
         this.body.lookTarget = null;
-        this.body.setPose('aim_pistol', 0.3);
+        if (!this.reloading) this.body.setPose('aim_pistol', 0.3);
       }
       if (before === 'paused' && t.state === 'working') {
         const wantYaw = this.taskFacingYaw(t, me, false);
@@ -680,7 +926,7 @@ export class SquadMate {
       if (t.done) {
         this.clearTaskRig();
         this.body.lookTarget = null;
-        this.body.setPose(squad.restPose(), 0.5);
+        this.body.setPose(squad.restPose(this), 0.5);
         this.task = null;
       }
     }
@@ -695,7 +941,7 @@ export class SquadMate {
       if (kneeling) squad.emit('squad:reviveProgress', { target: r.target, progress: r.progress, paused: r.paused });
       if (done) {
         this.revive = null;
-        this.body.setPose(squad.restPose(), 0.5);
+        this.body.setPose(squad.restPose(this), 0.5);
         if (r.target === 'player') player.revive?.();
         else squad.mate('engineer').getUp(squad, true);
         squad.emit('squad:revived', { id: this.id, target: r.target });
@@ -703,51 +949,342 @@ export class SquadMate {
       return; // no shooting while reviving
     }
 
-    // Shooting (combat, or defending a paused task).
-    if (this.reloadT > 0) {
-      this.reloadT -= dt;
-      if (this.reloadT <= 0) this.ammo = COMBAT.magazine;
-      return;
-    }
+    // Shooting (combat, or defending a paused task). Unarmed, he only faces and watches the threat, braced (D1). The fire
+    // clock and the reload run in upkeepArms.
     const canShoot = this.behaviour === 'combat' || (this.behaviour === 'task' && this.task?.state === 'paused');
     const target = canShoot ? (this.behaviour === 'combat' && this.targetId ? enemies.find((e) => e.id === this.targetId && e.alive) ?? null : squad.combatTarget(this)) : null;
-    this.fireT = Math.max(0, this.fireT - dt);
     if (!target) return;
     // Face the target, then shoot.
     const face = tmpE.set(target.position.x - me.x, 0, target.position.z - me.z);
     if (face.lengthSq() > 1e-4 && this.body.speed < 0.3) this.body.steer(face.normalize(), dt, { maxSpeed: 0, turnRate: 4 });
     // Its own point (not a shared temporary): the body aims the pistol at it after the squad has updated every mate.
     this.body.lookTarget = this.aimPoint.set(target.position.x, target.position.y + 1.4, target.position.z);
-    this.body.aimTarget = this.aimPoint;
-    if (this.behaviour === 'combat' && this.body.speed < 0.2 && this.body.idlePose !== 'aim_pistol') this.body.setPose('aim_pistol', 0.3);
+    this.aimAt(this.aimPoint);
+    if (this.behaviour === 'combat' && this.body.speed < 0.2 && !this.reloading && !this.body.poseIs('aim_pistol')) this.body.setPose('aim_pistol', 0.3);
+    if (!this.armed || this.reloading) return;
     const want = Math.atan2(-face.x, -face.z);
     const off = Math.abs(Math.atan2(Math.sin(want - this.body.heading), Math.cos(want - this.body.heading)));
-    if (this.fireT > 0 || off > 0.35) return;
+    // Just hit: no round for HIT_REACTION.hitHold s while the aim settles back (D3).
+    if (this.fireT > 0 || off > 0.35 || this.hitT > 0) return;
     this.fireT = COMBAT.fireInterval * (0.85 + this.rng.next() * 0.3);
     squad.fire(this, target);
     this.ammo--;
-    if (this.ammo <= 0) {
-      this.reloadT = COMBAT.reload;
-      squad.emit('squad:reloading', { id: this.id });
-    }
+    if (this.ammo <= 0) this.startReload(squad);
   }
 
-  /** Take damage from an enemy. At 0 HP they go down (nobody dies in the slice). */
-  hurt(amount: number, squad: Squad): void {
+  /**
+   * Take damage from an enemy. At 0 HP they go down (nobody dies in the slice). `amount` is the enemy's raw damage: the
+   * difficulty's `squadDamageTaken` scales it (D11). With a `blow` (what struck him and from where, D1) he reacts: blood,
+   * jolt, a half step away, a wound mark and a cry (D2, D3, D8, D10).
+   */
+  hurt(amount: number, squad: Squad, blow?: Blow): void {
     if (this.downed || this.scripted) return;
-    this.hitT = 0.5;
+    const scaled = amount * (squad.difficulty().squadDamageTaken ?? 1);
+    this.hitT = HIT_REACTION.hitHold;
     this.revive?.hit();
-    this.hp -= amount;
-    if (this.hp > 0) return;
+    this.hp -= scaled;
+    if (blow) this.react(blow, scaled, squad);
+    if (this.hp > 0) {
+      this.updateCarriage();
+      return;
+    }
     this.hp = 0;
     this.behaviour = 'downed';
     this.revive = null;
     this.clearTaskRig();
+    this.endHolds();
     this.downedT = this.id === 'medic' ? squad.difficulty().medicDownedTime : REVIVE.engineerDowned;
-    this.body.setPose('squad_downed', 0.25);
+    // A collapse, not a snap (D9): knees buckle, a hand goes out, onto his side, into the downed pose.
+    this.body.playReaction('collapse');
     this.path = null;
     squad.emit('squad:downed', { id: this.id });
     if (this.id === 'medic') squad.emit('squad:noSafetyNet', { downed: true });
+  }
+
+  /** Blood, jolt, step, wound and cry for one blow (D2, D3, D8, D10). Grab ticks after the first only bleed a little. */
+  private react(blow: Blow, amount: number, squad: Squad): void {
+    const landed = landBlow(this.body, blow);
+    const hit = landed.hit;
+    const holding = blow.kind === 'grab' && this.grapple !== null;
+    if (holding && this.grapple!.marked) {
+      this.body.applyBlow(hit, amount, landed.dir, { drip: true });
+      return;
+    }
+    if (holding) this.grapple!.marked = true;
+    this.body.applyBlow(hit, amount, landed.dir);
+    // The mark faces the attacker: its normal points back along the blow.
+    this.body.addWound(hit.joint, hit.point, landed.swing, landed.wound, tmpA.copy(landed.dir).negate());
+    this.lastWound = landed.part;
+    // A half step away from the blow, unless something holds him where he is.
+    if (!this.grapple && !this.legHold) {
+      this.blowStep.set(landed.dir.x, 0, landed.dir.z);
+      if (this.blowStep.lengthSq() > 1e-6) this.blowStep.normalize().multiplyScalar(HIT_REACTION.step / HIT_REACTION.stepTime);
+      this.blowStepT = HIT_REACTION.stepTime;
+    }
+    squad.emit('squad:hurt', { id: this.id, kind: blow.kind, amount, severity: Math.min(1, amount / 20), at: xyz(hit.point) });
+  }
+
+  /** The wounded carriage from his health and last wound (D9): kept through a revive, cleared on restore. */
+  private updateCarriage(): void {
+    if (this.hp > REVIVE.maxHp * 0.5 || !this.lastWound) return;
+    const w = this.lastWound;
+    const c: SquadCarriage = w === 'legL' ? 'limpL' : w === 'legR' ? 'limpR' : w === 'armL' ? 'guardL' : w === 'armR' ? 'guardR' : this.carriage ?? 'guardR';
+    if (c === this.carriage) return;
+    this.carriage = c;
+    this.body.setCarriage(c);
+  }
+
+  /** An enemy grabs him (D4, D5): stop, face it, brace and push. False if he cannot be grabbed now. */
+  grab(by: string, from: THREE.Vector3, squad: Squad): boolean {
+    if (this.downed || this.scripted || this.rideLocked || this.heldBy !== null || this.latchedBy !== null) return false;
+    this.heldBy = by;
+    this.grapple = { t: 0, shoveAt: HIT_REACTION.shove + this.hitRng.range(-HIT_REACTION.shoveJitter, HIT_REACTION.shoveJitter), marked: false };
+    this.holdStill();
+    this.body.setPose('squad_grapple', 0.15);
+    squad.emit('squad:grabbed', { id: this.id, enemy: by, at: xyz(tmpA.copy(this.position).lerp(from, 0.5).setY(this.position.y + 1.3)) });
+    return true;
+  }
+
+  /** The grab ended (he shoved free, Jay shot it off, it died): back to fighting. */
+  releaseGrab(): void {
+    if (this.heldBy === null) return;
+    this.heldBy = null;
+    this.grapple = null;
+    if (!this.downed && this.body.poseIs('squad_grapple')) this.body.setPose('idle', 0.3);
+  }
+
+  /** A crawler or dragger takes hold of his leg nearest `from` (D6, D7): he stumbles, looks down, then stomps it off. */
+  latch(by: string, from: THREE.Vector3, mode: 'crawl' | 'drag', squad: Squad): boolean {
+    if (this.downed || this.scripted || this.rideLocked || this.heldBy !== null || this.latchedBy !== null) return false;
+    // The leg nearer the latcher: its hand never reaches across the other one.
+    const fl = this.body.jointWorld('foot_L', tmpA);
+    const dl = Math.hypot(fl.x - from.x, fl.z - from.z);
+    const fr = this.body.jointWorld('foot_R', tmpB);
+    const leg: 'L' | 'R' = dl <= Math.hypot(fr.x - from.x, fr.z - from.z) ? 'L' : 'R';
+    const [lo, hi] = HIT_REACTION.stomp;
+    const shoot = this.armed && this.ammo > 0 && !this.reloading && this.hitRng.next() < HIT_REACTION.shootDownShare;
+    this.latchedBy = by;
+    // Where on the lower leg it holds (0 the ankle .. 1 the knee): the point nearest its reaching shoulder `from`, an ankle
+    // for a crawler, the shin for a dragger (D6, D13). Kept for the whole hold, so the hand rides the leg.
+    const ankle = this.body.jointWorld(`foot_${leg}`, tmpA);
+    ankle.y += 0.06;
+    const knee = this.body.jointWorld(`shin_${leg}`, tmpB);
+    const seg = tmpC.subVectors(knee, ankle);
+    const u0 = seg.lengthSq() > 1e-6 ? tmpE.subVectors(from, ankle).dot(seg) / seg.lengthSq() : 0;
+    const u = mode === 'crawl' ? THREE.MathUtils.clamp(u0, 0, 0.3) : THREE.MathUtils.clamp(u0, 0.2, 0.6);
+    this.legHold = { mode, leg, u, t: 0, stompAt: this.hitRng.range(lo, hi), shoot, started: false, done: false, kneelT: 0 };
+    this.holdStill();
+    // He stumbles as it takes hold (D7; the captured stumble, played in place) and his feet stay planted: the held foot is
+    // pinned where it was gripped (D13).
+    this.body.plantFeet = true;
+    this.body.playReaction('stumble');
+    this.body.jolt('pelvis', tmpA.set(from.x - this.position.x, 0, from.z - this.position.z).normalize(), 0.5);
+    const at = this.latchPoint(tmpA) ?? tmpA.copy(this.position);
+    squad.emit('squad:latched', { id: this.id, enemy: by, at: xyz(at) });
+    return true;
+  }
+
+  /** The latch ended: stomped, shot off, its holder dead, or he went down. */
+  releaseLatch(): void {
+    if (this.latchedBy === null) return;
+    this.latchedBy = null;
+    this.legHold = null;
+    this.body.plantFeet = false;
+  }
+
+  /** The held ankle (crawler) or shin (dragger), world, for the latcher's hand (D13); null when not latched. */
+  latchPoint(out: THREE.Vector3): THREE.Vector3 | null {
+    const l = this.legHold;
+    if (!l) return null;
+    this.body.group.updateMatrixWorld(true);
+    const foot = this.body.jointWorld(`foot_${l.leg}`, out);
+    foot.y += 0.06;
+    return foot.lerp(this.body.jointWorld(`shin_${l.leg}`, tmpB), l.u);
+  }
+
+  /** His ankle nearer `from`, world: where a crawler or dragger goes for (D13). Null while down or held. */
+  nearAnkle(from: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 | null {
+    if (this.downed || this.scripted || this.heldBy !== null || this.latchedBy !== null) return null;
+    this.body.group.updateMatrixWorld(true);
+    const fl = this.body.jointWorld('foot_L', tmpA);
+    const dl = Math.hypot(fl.x - from.x, fl.z - from.z);
+    const fr = this.body.jointWorld('foot_R', tmpB);
+    const leg: 'L' | 'R' = dl <= Math.hypot(fr.x - from.x, fr.z - from.z) ? 'L' : 'R';
+    out.copy(leg === 'L' ? fl : fr);
+    return out.setY(out.y + 0.06);
+  }
+
+  /** A dragger's pull (D6): down on one knee for a moment. */
+  pullDown(): void {
+    const l = this.legHold;
+    if (!l || l.done) return;
+    l.kneelT = HIT_REACTION.kneel;
+    this.body.setPose('kneel_revive', 0.15);
+  }
+
+  /** Stop where he is: no path, no panel hands, no hit step. */
+  private holdStill(): void {
+    this.path = null;
+    this.target.copy(this.position);
+    this.blowStepT = 0;
+    this.clearTaskRig();
+    this.body.aimTarget = null;
+  }
+
+  /** Let go of everything held (he went down, or a restore). The enemies see it and let go too. */
+  private endHolds(): void {
+    this.heldBy = null;
+    this.grapple = null;
+    this.latchedBy = null;
+    this.legHold = null;
+    this.pointBlank = null;
+    this.blowStepT = 0;
+  }
+
+  /** Heal the marks and the carriage and drop every hold (load, checkpoint restore, restart, title; D11). */
+  clearHurt(): void {
+    this.endHolds();
+    this.hitT = 0;
+    this.lastWound = null;
+    this.carriage = null;
+    this.body.setCarriage(null);
+    this.body.clearWounds();
+    if (this.body.reacting && !this.downed) this.body.stopReaction();
+  }
+
+  /**
+   * Held by a grab or a latch (D5, D7, D13): he does not walk. A grab: face it, brace with both hands, then shove it off. A
+   * latch: stumble, look down at it, then stomp it off (or Giles fires down at it). His held foot stays where it is.
+   */
+  private stepHeld(dt: number, squad: Squad): void {
+    const enemies = squad.enemyList();
+    const me = this.position;
+    this.body.aimTarget = null;
+    if (this.grapple) {
+      const g = this.grapple;
+      const e = enemies.find((x) => x.id === this.heldBy && x.alive);
+      if (!e) {
+        this.releaseGrab();
+        return;
+      }
+      g.t += dt;
+      const face = tmpE.set(e.position.x - me.x, 0, e.position.z - me.z);
+      this.body.steer(face.lengthSq() > 1e-4 ? face.normalize() : null, dt, { maxSpeed: 0, turnRate: 6 });
+      this.body.lookTarget = this.aimPoint.set(e.position.x, e.position.y + 1.5, e.position.z);
+      if (!this.body.poseIs('squad_grapple') && !this.body.reacting) this.body.setPose('squad_grapple', 0.15);
+      // The struggle: the bodies rock with the grab's ticks.
+      const sway = Math.sin(g.t * 9) * 0.25 * dt;
+      this.body.nudgeImpulse(-face.z * sway, face.x * sway, dt);
+      if (g.t >= g.shoveAt) {
+        const id = e.id;
+        this.heldBy = null;
+        this.grapple = null;
+        this.body.playReaction('shove');
+        squad.enemies?.shove?.(id, me);
+        squad.emit('squad:shoved', { id: this.id, enemy: id });
+        squad.emit('squad:shoveHit', { id: this.id, enemy: id, at: xyz(tmpA.copy(me).lerp(tmpB.set(e.position.x, e.position.y, e.position.z), 0.5).setY(me.y + 1.3)) });
+        // Giles, armed: point blank into the staggered grabber (or reload, empty).
+        if (this.armed) this.queuePointBlank(id, false, squad);
+      }
+      return;
+    }
+    const l = this.legHold!;
+    const e = enemies.find((x) => x.id === this.latchedBy && x.alive);
+    if (!e) {
+      this.releaseLatch();
+      return;
+    }
+    const t0 = l.t;
+    l.t += dt;
+    this.body.steer(null, dt, { maxSpeed: 0 });
+    // The grip and the pull-in tug the held leg toward it (D13): a jolt through the shin, the foot staying put.
+    for (const at of [0.15, 0.45]) {
+      if (t0 < at && l.t >= at) this.body.jolt(`shin_${l.leg}`, tmpA.set(e.position.x - me.x, 0, e.position.z - me.z).normalize(), 0.35);
+    }
+    // Looks down at it.
+    this.body.lookTarget = this.aimPoint.set(e.position.x, me.y + 0.3, e.position.z);
+    if (l.kneelT > 0) {
+      l.kneelT -= dt;
+      if (l.kneelT <= 0 && !l.started) this.body.setPose(squad.restPose(this), 0.25);
+    }
+    if (!l.started) {
+      const lead = l.shoot ? HIT_REACTION.pointBlankGap * (HIT_REACTION.pointBlankRounds - 1) : this.body.stompContactAt;
+      if (l.t >= l.stompAt - lead) {
+        l.started = true;
+        if (l.shoot) this.queuePointBlank(e.id, true, squad);
+        else this.body.playReaction('stomp');
+      }
+    }
+    if (l.started && !l.done && !l.shoot && l.t >= l.stompAt) {
+      // The stomp lands: damage, stagger, push; the latcher lets go.
+      l.done = true;
+      const foot = this.body.jointWorld(`foot_${l.leg === 'L' ? 'R' : 'L'}`, tmpB);
+      this.releaseLatch();
+      squad.enemies?.stomp?.(e.id, xyz(foot), this.id, HIT_REACTION.stompDamage);
+      squad.emit('squad:stomped', { id: this.id, enemy: e.id, at: xyz(tmpA.set(e.position.x, e.position.y + 0.3, e.position.z)) });
+    }
+    if (this.pointBlank) this.stepPointBlank(dt, squad);
+  }
+
+  /** Queue point-blank rounds at a staggered enemy (D5, D7); with an empty magazine he reloads instead. */
+  private queuePointBlank(enemy: string, release: boolean, squad: Squad): void {
+    if (!this.armed) return;
+    if (this.ammo <= 0 || this.reloading) {
+      if (!this.reloading) this.startReload(squad);
+      // No rounds: a latcher he meant to shoot is stomped instead.
+      if (release && this.legHold) {
+        this.legHold.shoot = false;
+        this.legHold.started = false;
+      }
+      return;
+    }
+    this.pointBlank = { enemy, left: HIT_REACTION.pointBlankRounds, t: 0, release };
+  }
+
+  /**
+   * Point-blank rounds: aimed down at the enemy at his feet, never missing, out of his magazine (D5, D7). The last one off a
+   * latcher shoves it away. True while it holds him (nothing else this step).
+   */
+  private stepPointBlank(dt: number, squad: Squad): boolean {
+    const pb = this.pointBlank!;
+    const e = squad.enemyList().find((x) => x.id === pb.enemy && x.alive);
+    if (!e || this.downed) {
+      this.pointBlank = null;
+      if (pb.release && this.legHold) this.releaseLatch();
+      return false;
+    }
+    const me = this.position;
+    const face = tmpE.set(e.position.x - me.x, 0, e.position.z - me.z);
+    if (face.lengthSq() > 1e-4) this.body.steer(face.normalize(), dt, { maxSpeed: 0, turnRate: 8 });
+    this.aimPoint.set(e.position.x, e.position.y + (e.crawling ? 0.35 : 1.2), e.position.z);
+    this.body.lookTarget = this.aimPoint;
+    this.aimAt(this.aimPoint);
+    if (!this.body.poseIs('aim_pistol') && !this.body.reacting) this.body.setPose('aim_pistol', 0.12);
+    pb.t -= dt;
+    if (pb.t > 0) return true;
+    pb.t = HIT_REACTION.pointBlankGap;
+    if (this.ammo <= 0 || this.reloading) {
+      this.pointBlank = null;
+      if (!this.reloading) this.startReload(squad);
+      if (pb.release && this.legHold) {
+        this.releaseLatch();
+        squad.enemies?.shove?.(e.id, me);
+      }
+      return false;
+    }
+    squad.pointBlank(this, e);
+    this.ammo--;
+    pb.left--;
+    if (this.ammo <= 0) this.startReload(squad);
+    if (pb.left <= 0) {
+      this.pointBlank = null;
+      if (pb.release && this.legHold) {
+        // Shot off the leg: it lets go and is knocked back.
+        this.releaseLatch();
+        squad.enemies?.shove?.(e.id, me);
+      }
+    }
+    return true;
   }
 
   /** Up again: on his own at half health, or revived. */
@@ -793,7 +1330,7 @@ export class SquadMate {
   private idleGestures(dt: number, squad: Squad): void {
     if (this.gestureLeft > 0) {
       this.gestureLeft -= dt;
-      if (this.gestureLeft <= 0) this.body.setPose(squad.restPose(), 0.6);
+      if (this.gestureLeft <= 0) this.body.setPose(squad.restPose(this), 0.6);
       return;
     }
     if (this.behaviour !== 'follow' || this.mode !== 'idle') return;
@@ -812,7 +1349,7 @@ export class SquadMate {
     }
     // Ambient fidgets while standing about: shift weight, look down, tilt the head. No head turns: they already watch Jay.
     this.ambientT -= dt;
-    if (this.ambientT > 0 || this.body.idlePose !== 'idle' || squad.restPose() !== 'idle') return;
+    if (this.ambientT > 0 || this.body.idlePose !== 'idle' || squad.restPose(this) !== 'idle') return;
     this.ambientT = this.idleRng.range(5, 12);
     this.body.setPose(this.idleRng.pick(SQUAD_FIDGETS), 0.8);
     this.gestureLeft = this.idleRng.range(2, 4);
@@ -940,6 +1477,13 @@ export class SquadMate {
       if (this.body.handTargets.L || this.body.handTargets.R || this.body.plantFeet) this.clearTaskRig();
       return;
     }
+    if ((this.grapple || this.legHold) && !this.downed) {
+      // Held: no follow, no give-way; he fights for himself (D5, D7).
+      this.stepHeld(dt, squad);
+      if (this.id === 'engineer') this.updateInjury(dt, squad, player);
+      this.body.update(dt, cameraPos);
+      return;
+    }
     if (this.downed) {
       this.downedT -= dt;
       if (this.downedT <= 0) this.getUp(squad, false);
@@ -993,8 +1537,8 @@ export class SquadMate {
       else if (this.mode === 'task') speed = toTarget < 1.2 ? Math.max(0.65, Math.min(SQUAD_TUNING.brisk, toTarget * 1.9)) : Math.max(speed, SQUAD_TUNING.brisk);
       else if (this.mode === 'backoff') speed = Math.max(speed, SQUAD_TUNING.brisk);
       // Moving again: drop a work or aim pose so the walk cycle shows.
-      const rest = squad.restPose();
-      if (this.body.idlePose !== rest && this.gestureLeft <= 0) this.body.setPose(rest, 0.3);
+      const rest = squad.restPose(this);
+      if (!this.body.poseIs(rest) && this.gestureLeft <= 0 && !this.reloading) this.body.setPose(rest, 0.3);
     }
 
     // Give way: Jay is solid to them, so a mate standing in his way steps out of his line (out of a
@@ -1073,6 +1617,12 @@ export class SquadMate {
     const vel = this.body.steer(desired.lengthSq() > 1e-6 ? desired : null, dt, { maxSpeed: speed, turnRate, accel, ...(face !== undefined ? { face } : {}) });
     this.stepVel.copy(vel);
     moveBody(this.motor, vel.x * dt, vel.z * dt, dt, MOTOR, squad.colliders);
+    // The half step away from a blow (D3), through the motor so walls stop it.
+    if (this.blowStepT > 0) {
+      const k = Math.min(dt, this.blowStepT);
+      this.blowStepT -= dt;
+      moveBody(this.motor, this.blowStep.x * k, this.blowStep.z * k, dt, MOTOR, squad.colliders);
+    }
     this.body.group.position.set(this.motor.x, this.motor.y, this.motor.z);
 
     // Idle: look at Jay now and then; while moving, look where they walk.
@@ -1135,7 +1685,7 @@ export interface SquadDeps {
   gameOver?: () => void;
 }
 
-const STANDARD: SquadDifficulty = { squadDamage: 0.45, squadAccuracy: 0.45, medicDownedTime: 10 };
+const STANDARD: SquadDifficulty = { squadDamage: 1.0, squadAccuracy: 0.5, medicDownedTime: 10, squadDamageTaken: 0.85 };
 
 export class Squad {
   readonly group = new THREE.Group();
@@ -1154,6 +1704,8 @@ export class Squad {
   infectionStage = 0;
   private readonly deps: SquadDeps;
   private readonly rng = new Rng('squad-fire');
+  /** Where misses go: its own stream, so it never shifts the hit rolls. */
+  private readonly missRng = new Rng('squad-miss');
   private wasDowned = false;
   private stageT = 0;
   private readonly player: SquadPlayer;
@@ -1172,7 +1724,10 @@ export class Squad {
     this.enemies = deps.enemies ?? null;
     this.group.name = 'squad';
     this.mates = ROLES.map((r) => new SquadMate(r, deps.ctx));
-    for (const m of this.mates) this.group.add(m.body.group, m.weaponLight, m.weaponLightTarget);
+    for (const m of this.mates) {
+      this.group.add(m.body.group, m.weaponLight, m.weaponLightTarget);
+      if (m.chestLamp) this.group.add(m.chestLamp);
+    }
   }
 
   /**
@@ -1204,9 +1759,12 @@ export class Squad {
     return !!f && (f['gunDrawn'] === true || f['drop_done'] === true);
   }
 
-  /** The pose a mate returns to when nothing else holds him: low-ready pistol after the drop, otherwise idle. */
-  restPose(): string {
-    return this.gunsDrawn ? 'idle_pistol' : 'idle';
+  /**
+   * The pose a mate returns to when nothing else holds him: low-ready pistol after the drop, otherwise idle. Okafor, unarmed,
+   * always rests empty-handed (squad-gun-discipline D1).
+   */
+  restPose(m?: SquadMate): string {
+    return this.gunsDrawn && (m?.armed ?? true) ? 'idle_pistol' : 'idle';
   }
 
   enemyList(): readonly SquadEnemy[] {
@@ -1243,8 +1801,12 @@ export class Squad {
     });
   }
 
-  /** One shot: accuracy and damage from difficulty, halved by the kill-share guard. */
+  /**
+   * One shot: accuracy and damage from difficulty, halved by the kill-share guard. Only an armed mate fires (D1). A miss flies
+   * past the target and strikes the level behind or beside it (`impact`, D5); it never touches the target.
+   */
   fire(m: SquadMate, e: SquadEnemy): void {
+    if (!m.armed) return;
     const diff = this.difficulty();
     const hit = this.rng.next() < diff.squadAccuracy;
     const gun = shotPoints(m);
@@ -1254,12 +1816,68 @@ export class Squad {
       killed = this.enemies.shoot(e.id, aimFor(m.id, e), damage, gun.muzzle);
       if (killed) this.kills.record('squad');
     }
-    this.emit('squad:fired', { id: m.id, enemy: e.id, hit, killed, ...gun });
+    const impact = hit ? null : this.missImpact(gun.muzzle, e);
+    this.emit('squad:fired', { id: m.id, enemy: e.id, hit, killed, ...gun, ...(impact ? { impact } : {}) });
   }
 
-  /** An enemy hit a squadmate (the enemy AI calls this). */
-  damageMate(id: SquadId, amount: number): void {
-    this.mate(id).hurt(amount, this);
+  /**
+   * Where a missed shot lands: from the muzzle toward the target's chest, turned aside by 2-6 degrees (never less than clears
+   * a body), on to the first level collider within MISS_RANGE. Null when it strikes nothing.
+   */
+  missImpact(from: Vec3, e: SquadEnemy): Vec3 | null {
+    const to = missTmp.a.set(e.position.x - from.x, e.position.y + 1.25 - from.y, e.position.z - from.z);
+    const dist = to.length();
+    if (dist < 1e-3) return null;
+    to.divideScalar(dist);
+    // Clear the target's body (a 0.45 m half-width) at its distance; otherwise 2-6 degrees.
+    const angle = Math.max(THREE.MathUtils.degToRad(2 + this.missRng.next() * 4), Math.atan2(0.45, dist));
+    // A random side, around the line of fire.
+    const side = missTmp.b.set(-to.z, 0, to.x);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const up = missTmp.c.crossVectors(side, to).normalize();
+    const spin = this.missRng.next() * Math.PI * 2;
+    const axis = side.multiplyScalar(Math.cos(spin)).addScaledVector(up, Math.sin(spin) * 0.5).normalize();
+    const dir = to.applyAxisAngle(axis, angle);
+    const t = rayLevel(this.nav.world, from, dir, MISS_RANGE);
+    return t === null ? null : { x: from.x + dir.x * t, y: from.y + dir.y * t, z: from.z + dir.z * t };
+  }
+
+  /** An enemy hit a squadmate (the enemy AI calls this): `blow` says what struck him and from where (D1). */
+  damageMate(id: SquadId, amount: number, blow?: Blow): void {
+    this.mate(id).hurt(amount, this, blow);
+  }
+
+  /** An enemy grabs, or a crawler or dragger latches, a mate (D4, D6). False when it cannot now. */
+  grabMate(id: SquadId, by: string, from: THREE.Vector3): boolean {
+    // One squadmate held at a time (D4).
+    if (this.mates.some((m) => m.heldBy !== null)) return false;
+    return this.mate(id).grab(by, from, this);
+  }
+
+  latchMate(id: SquadId, by: string, from: THREE.Vector3, mode: 'crawl' | 'drag'): boolean {
+    return this.mate(id).latch(by, from, mode, this);
+  }
+
+  /**
+   * A point-blank round (D5, D7): Giles, breaking free, fires into the staggered enemy at his feet. It always hits, at the
+   * squad's usual per-shot damage (the kill-share guard still halves it).
+   */
+  pointBlank(m: SquadMate, e: SquadEnemy): void {
+    if (!m.armed) return;
+    const gun = shotPoints(m);
+    let killed = false;
+    if (this.enemies) {
+      const damage = COMBAT.playerDamage * this.difficulty().squadDamage * this.kills.factor;
+      killed = this.enemies.shoot(e.id, 'torso', damage, gun.muzzle);
+      if (killed) this.kills.record('squad');
+    }
+    this.emit('squad:fired', { id: m.id, enemy: e.id, hit: true, killed, ...gun });
+  }
+
+  /** Heal marks and carriage and drop every hold on both mates (D11): load, restore, restart, title. */
+  clearHurt(): void {
+    for (const m of this.mates) m.clearHurt();
   }
 
   /**
@@ -1364,6 +1982,10 @@ export class Squad {
    */
   requestPlacement(): void {
     this.placed = false;
+    // A full magazine and no reload running (squad-gun-discipline D3).
+    for (const m of this.mates) m.refill();
+    // Wounds, carriage, grapple and latch clear on a load, restart or checkpoint restore (squad-hit-reactions D11).
+    this.clearHurt();
   }
 
   /**
@@ -1500,6 +2122,7 @@ export class Squad {
       if (this.trail.length > SQUAD_TUNING.trailLength) this.trail.shift();
     }
     for (const m of this.mates) {
+      m.upkeepArms(dt, this);
       m.update(dt, this, this.player, cameraPos);
       m.updateScriptedAim(dt);
       m.updateScriptedFire(dt, this);
@@ -1547,8 +2170,10 @@ export class Squad {
     for (const raw of targets) {
       const sid: SquadId | null = raw === 'giles' || raw === 'engineer' ? 'engineer' : raw === 'okafor' || raw === 'medic' ? 'medic' : null;
       if (!sid) continue;
-      this.mate(sid).startScriptedFire(target, bursts, interval, boost, idx * (interval * 0.45), opts.gain ?? 1, opts.positional === true);
-      idx++;
+      const m = this.mate(sid);
+      // Only an armed mate fires; one named here unarmed turns to watch the point instead (D1).
+      m.startScriptedFire(target, bursts, interval, boost, idx * (interval * 0.45), opts.gain ?? 1, opts.positional === true);
+      if (m.armed) idx++;
     }
   }
 
@@ -1584,6 +2209,43 @@ export class Squad {
 }
 
 const shotTmp = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+const missTmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() };
+/** How far a missed shot is followed into the level (m). */
+const MISS_RANGE = 40;
+
+/** Distance along the unit ray to the nearest level collider within `max`, or null (slab tests over the boxes it passes). */
+export function rayLevel(world: Navigator['world'], o: Vec3, d: Vec3, max: number): number | null {
+  const bx = o.x + d.x * max;
+  const bz = o.z + d.z * max;
+  const boxes = world.query(Math.min(o.x, bx), Math.min(o.z, bz), Math.max(o.x, bx), Math.max(o.z, bz), rayScratch);
+  let best: number | null = null;
+  for (const b of boxes) {
+    let t0 = 0;
+    let t1 = max;
+    let ok = true;
+    for (let k = 0; k < 3 && ok; k++) {
+      const ok0 = k === 0 ? o.x : k === 1 ? o.y : o.z;
+      const dk = k === 0 ? d.x : k === 1 ? d.y : d.z;
+      const lo = b.min[k]!;
+      const hi = b.max[k]!;
+      if (Math.abs(dk) < 1e-12) {
+        if (ok0 < lo || ok0 > hi) ok = false;
+        continue;
+      }
+      let ta = (lo - ok0) / dk;
+      let tb = (hi - ok0) / dk;
+      if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta);
+      t1 = Math.min(t1, tb);
+      if (t0 > t1) ok = false;
+    }
+    // A ray starting inside a box (t0 = 0) is the gun inside a collider: no strike there.
+    if (ok && t0 > 1e-4 && (best === null || t0 < best)) best = t0;
+  }
+  rayScratch.length = 0;
+  return best;
+}
+const rayScratch: Aabb[] = [];
 const xyz = (v: THREE.Vector3): Vec3 => ({ x: v.x, y: v.y, z: v.z });
 
 /**

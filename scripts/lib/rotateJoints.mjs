@@ -61,3 +61,27 @@ export function rotateJoints(base, rotate) {
   }
   return { ...base, joints };
 }
+
+/**
+ * A clip played on the other side of the body (a bake-list clip with `from` and `mirror: true`): the left limp is the right one
+ * mirrored (squad-hit-reactions D9). The shared skeleton is symmetric with no rest rotation, so mirroring across the body's
+ * middle (x -> -x) swaps each left joint's track with its right one and turns every local rotation (x, y, z, w) into
+ * (x, -y, -z, w); the hips move to -x, and the foot contacts swap. A clip with finger tracks is refused (none is mirrored).
+ */
+export function mirrorClip(base) {
+  if (base.fingers) throw new Error('mirrorClip: a clip with finger tracks cannot be mirrored');
+  const other = (name) => (name.endsWith('_L') ? `${name.slice(0, -2)}_R` : name.endsWith('_R') ? `${name.slice(0, -2)}_L` : name);
+  const joints = {};
+  for (const [name, track] of Object.entries(base.joints)) {
+    const out = [];
+    for (let i = 0; i < track.length; i += 4) out.push(track[i], r4(-track[i + 1]) + 0, r4(-track[i + 2]) + 0, track[i + 3]);
+    joints[other(name)] = out;
+  }
+  const pelvis = base.pelvis.map((v, i) => (i % 3 === 0 ? r3(-v) + 0 : v));
+  const out = { ...base, joints, pelvis };
+  if (base.contactL || base.contactR) {
+    out.contactL = base.contactR;
+    out.contactR = base.contactL;
+  }
+  return out;
+}

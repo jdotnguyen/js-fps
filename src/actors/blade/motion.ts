@@ -60,6 +60,53 @@ export interface BladeMotionOutput {
   flare: number;
 }
 
+/**
+ * The R06 hunter's motion style (openspec blade-creature-aggression design D5), set only by the `bladeHunter` enemy variant.
+ * Off (`null`) on every other body, which then moves exactly as it did before the style existed.
+ */
+export interface BladeHuntStyle {
+  /** Seconds between spasms [min, max] (shorter while hit-boosted). */
+  spasmInterval: readonly [number, number];
+  /** Size of a spasm (degrees) [min, max]. */
+  spasmDeg: readonly [number, number];
+  /** Seconds between head snaps [min, max]; they are not damped while moving. */
+  snapInterval: readonly [number, number];
+  /** Head snap size against the idle head snaps. */
+  snapScale: number;
+  /** Damping ratio of the twitch spring (under 1 overshoots). */
+  overshoot: number;
+  /** Boost a hit adds, and the seconds it takes to fade. */
+  hitBoost: number;
+  hitDecay: number;
+  /** The lowest attack charge while hunting: the blades stay raised. */
+  bladeRaise: number;
+  /** The lowest settle rate (cycles a second) when stopping: a hard stop. */
+  settleRate: number;
+  /** Trunk jolt of a hitch step (degrees). */
+  hitchJolt: number;
+}
+
+/** Twitch spring stiffness (rad/s): a snap lands in about 0.1 s and its overshoot dies within about 0.3 s. */
+const TWITCH_OMEGA = 42;
+/** Most a hunting-style term may add to a joint between two frames at 60 fps (degrees; the spec's limit is 30). */
+const TWITCH_STEP = 25;
+/** The style's channels: a joint and an axis (0 x, 1 y, 2 z). */
+const HUNT_CHANNELS = [
+  ['head', 0], ['head', 1], ['head', 2],
+  ['neck', 0], ['neck', 1],
+  ['shoulder_L', 2], ['shoulder_R', 2],
+  ['upperArm_L', 2], ['upperArm_R', 2],
+  ['foreArm_L', 0], ['foreArm_R', 0],
+  ['chest', 1], ['spine', 1], ['spine', 0],
+] as const satisfies ReadonlyArray<readonly [JointName, 0 | 1 | 2]>;
+type HuntChannel = (typeof HUNT_CHANNELS)[number];
+const ch = (j: JointName, axis: 0 | 1 | 2): number => HUNT_CHANNELS.findIndex((c: HuntChannel) => c[0] === j && c[1] === axis);
+const C = {
+  headX: ch('head', 0), headY: ch('head', 1), headZ: ch('head', 2), neckX: ch('neck', 0), neckY: ch('neck', 1),
+  shL: ch('shoulder_L', 2), shR: ch('shoulder_R', 2), uaL: ch('upperArm_L', 2), uaR: ch('upperArm_R', 2),
+  faL: ch('foreArm_L', 0), faR: ch('foreArm_R', 0), chestY: ch('chest', 1), spineY: ch('spine', 1), spineX: ch('spine', 0),
+};
+
 /** The leg's geometry at the reference height, from the body's joint offsets. */
 export interface LegGeometry {
   /** Hip height above the floor at rest (m). */
@@ -162,6 +209,26 @@ export class BladeMotion {
   private slash: { side: 'L' | 'R'; t: number } | null = null;
   readonly out: BladeMotionOutput = { contacts: [1, 1], footfall: false, bob: 0, bobX: 0, bobZ: 0, jaw: 0, flare: 0 };
 
+  /** The R06 hunter's style (design D5), or null: every term it adds is skipped and nothing else changes. */
+  style: BladeHuntStyle | null = null;
+  /** The style's own random stream, made on first use, so the stream above draws exactly as before. */
+  private huntRng: Rng | null = null;
+  /** Twitch springs per channel: where each is going, where it is and how fast (degrees), and what was added last frame. */
+  private readonly huntTarget = new Float64Array(HUNT_CHANNELS.length);
+  private readonly huntPos = new Float64Array(HUNT_CHANNELS.length);
+  private readonly huntVel = new Float64Array(HUNT_CHANNELS.length);
+  private readonly huntLast = new Float64Array(HUNT_CHANNELS.length);
+  /** Seconds to the next spasm and head snap, and how long the current spasm holds before it lets go. */
+  private spasmT = 0;
+  private huntSnapT = 0;
+  private spasmHold = 0;
+  private readonly spasmJoints: number[] = [];
+  /** Hit boost (0 calm, up to 2.5) and a pending hitch jolt. */
+  private boost = 0;
+  private hitchPending = false;
+  private hitchHold = 0;
+  private readonly seed: string;
+
   private readonly leg: LegGeometry | null;
   /** Body height over the reference height: world speeds are divided by it. */
   private readonly scale: number;
@@ -169,6 +236,7 @@ export class BladeMotion {
   constructor(seed: string, leg: LegGeometry | null = null, scale = 1) {
     this.leg = leg;
     this.scale = scale;
+    this.seed = seed;
     this.rng = new Rng(`blade-motion:${seed}`);
     this.phaseSeed = Array.from({ length: 8 }, () => this.rng.range(0, Math.PI * 2));
   }
@@ -176,6 +244,23 @@ export class BladeMotion {
   /** Trigger a blade slash follow-through on `side` when an enemy swipe lands (design D6). */
   triggerSlash(side: 'L' | 'R'): void {
     this.slash = { side, t: 0 };
+  }
+
+  /** A hit lands (design D5): twitches come larger and faster for a while. No effect without the style. */
+  onHit(): void {
+    if (!this.style) return;
+    this.boost = Math.min(2.5, this.boost + this.style.hitBoost);
+    this.spasmT = Math.min(this.spasmT, 0.05);
+  }
+
+  /** A hitch step (design D3, D5): the trunk jolts. No effect without the style. */
+  hitch(): void {
+    if (this.style) this.hitchPending = true;
+  }
+
+  /** The current hit boost (0..2.5). */
+  get huntBoost(): number {
+    return this.boost;
   }
 
   /** Add this frame's motion over the pose. */
@@ -191,13 +276,115 @@ export class BladeMotion {
     this.gait(add, input);
     this.idle(add, input);
     this.attack(add, input);
+    if (this.style) this.hunt(add, input, this.style);
     return this.out;
+  }
+
+  /**
+   * The hunting style's own terms (design D5): spasms and head snaps through an underdamped spring at full strength on the
+   * move, the hit boost and the hitch jolt, each joint's addition kept under TWITCH_STEP degrees a frame.
+   */
+  private hunt(add: AddJoint, input: BladeMotionInput, st: BladeHuntStyle): void {
+    const rng = (this.huntRng ??= new Rng(`blade-motion-hunt:${this.seed}`));
+    const dt = input.dt;
+    const T = this.huntTarget;
+    if (dt <= 0) return;
+    this.boost = Math.max(0, this.boost - (dt / Math.max(0.05, st.hitDecay)) * Math.max(1, this.boost));
+    const wild = 1 + this.boost;
+    const calm = input.locked === true ? 0.3 : 1;
+    // Spasms: one joint group snaps to a new angle, holds a moment, and lets go (each through the spring).
+    this.spasmHold -= dt;
+    if (this.spasmHold <= 0 && this.spasmJoints.length) {
+      for (const i of this.spasmJoints) T[i] = 0;
+      this.spasmJoints.length = 0;
+    }
+    this.spasmT -= dt;
+    if (this.spasmT <= 0) {
+      this.spasmT = rng.range(st.spasmInterval[0], st.spasmInterval[1]) / wild;
+      const deg = rng.range(st.spasmDeg[0], st.spasmDeg[1]) * (1 + 0.35 * this.boost) * calm;
+      const sign = rng.chance(0.5) ? 1 : -1;
+      const side = rng.chance(0.5);
+      const set = (i: number, v: number): void => {
+        T[i] = v;
+        this.spasmJoints.push(i);
+      };
+      for (const i of this.spasmJoints) T[i] = 0;
+      this.spasmJoints.length = 0;
+      switch (rng.int(0, 3)) {
+        case 0: // shoulder hike, the upper arm thrown out with it
+          set(side ? C.shL : C.shR, (side ? -1 : 1) * deg * 0.8);
+          set(side ? C.uaL : C.uaR, (side ? -1 : 1) * deg * 0.6);
+          break;
+        case 1: // a blade arm flexes at the elbow
+          set(side ? C.faL : C.faR, deg * 1.1);
+          break;
+        case 2: // the chest wrenches round
+          set(C.chestY, sign * deg * 0.7);
+          set(C.spineY, sign * deg * 0.4);
+          break;
+        default: // the head jerks
+          set(C.headX, -deg * rng.range(0.3, 0.9));
+          set(C.headZ, sign * deg * 0.8);
+      }
+      this.spasmHold = rng.range(0.08, 0.2);
+    }
+    // Head snaps: not damped on the move, unlike the idle snaps.
+    this.huntSnapT -= dt;
+    if (this.huntSnapT <= 0) {
+      this.huntSnapT = rng.range(st.snapInterval[0], st.snapInterval[1]) / Math.sqrt(wild);
+      const k = st.snapScale * calm;
+      const yaw = rng.range(-26, 26) * k;
+      const pitch = rng.range(-12, 9) * k;
+      if (!this.spasmJoints.includes(C.headX)) T[C.headX] = pitch * 0.7;
+      T[C.headY] = yaw * 0.6;
+      T[C.neckX] = pitch * 0.3;
+      T[C.neckY] = yaw * 0.4;
+    }
+    // Hitch: the trunk drops forward and catches itself.
+    if (this.hitchPending) {
+      this.hitchPending = false;
+      T[C.spineX] = -st.hitchJolt;
+      this.hitchHold = 0.07;
+    } else if (this.hitchHold > 0) {
+      this.hitchHold -= dt;
+      if (this.hitchHold <= 0) T[C.spineX] = 0;
+    }
+    // Underdamped springs toward the targets, sub-stepped for stability.
+    const z = THREE.MathUtils.clamp(st.overshoot, 0.05, 1);
+    const w = TWITCH_OMEGA;
+    const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+    const h = dt / steps;
+    const lim = TWITCH_STEP * dt * 60;
+    for (let i = 0; i < HUNT_CHANNELS.length; i++) {
+      let x = this.huntPos[i]!;
+      let v = this.huntVel[i]!;
+      for (let k = 0; k < steps; k++) {
+        v += (-w * w * (x - T[i]!) - 2 * z * w * v) * h;
+        x += v * h;
+      }
+      // Never more than TWITCH_STEP degrees a frame (spec: no joint snaps 30 degrees between frames).
+      const last = this.huntLast[i]!;
+      const out = THREE.MathUtils.clamp(x, last - lim, last + lim);
+      if (out !== x) v = 0;
+      this.huntPos[i] = out;
+      this.huntVel[i] = v;
+      this.huntLast[i] = out;
+      if (Math.abs(out) < 1e-4) continue;
+      const [joint, axis] = HUNT_CHANNELS[i]!;
+      add(joint, axis === 0 ? out : 0, axis === 1 ? out : 0, axis === 2 ? out : 0);
+    }
+    // A hit-boosted body bares its jaw and flares its belly arms a little more.
+    if (this.boost > 0.01) {
+      this.out.jaw = Math.max(this.out.jaw, Math.min(1, 0.35 * this.boost));
+      this.out.flare = Math.max(this.out.flare, Math.min(1, 0.45 * this.boost));
+    }
   }
 
   private attack(add: AddJoint, input: BladeMotionInput): void {
     const dt = input.dt;
     const locked = input.locked === true;
-    const targetCharge = locked ? 0 : THREE.MathUtils.clamp(input.charge ?? 0, 0, 1);
+    const want = this.style ? Math.max(input.charge ?? 0, this.style.bladeRaise) : (input.charge ?? 0);
+    const targetCharge = locked ? 0 : THREE.MathUtils.clamp(want, 0, 1);
     this.attackCharge += (targetCharge - this.attackCharge) * Math.min(1, dt * 7);
     if (input.windupSide) this.windupArm = input.windupSide;
     const targetWindup = !locked && input.windupSide && !input.grabbing ? 1 : 0;
@@ -316,7 +503,7 @@ export class BladeMotion {
     if (moving) {
       const step = (v * input.dt) / stride;
       this.cycle = (this.cycle + step) % 1;
-      this.settleRate = Math.max(1.4, v / stride);
+      this.settleRate = Math.max(this.style ? this.style.settleRate : 1.4, v / stride);
     } else if (turning > 0.05) {
       this.cycle = (this.cycle + 2.6 * turning * input.dt) % 1;
       duty = 0.45;

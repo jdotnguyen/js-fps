@@ -96,3 +96,23 @@ Rules:
 - Give a pattern to a light whose pool the player sees from far away (the grille over R03's stage). Keep patterns off lights that hand over often.
 - Sway is for hanging lamps in calm rooms and for lamps the story knocks. Do not sway every lamp in a room: one or two moving pools read as alive, a whole row reads as an earthquake.
 - Check a room with the `?debug` lighting overlay (Level folder): green cones hold a shadow, yellow ones are fading, blue rings are fill lights, red crosses got no light. The HUD line shows how many shadows were redrawn this frame.
+
+## 8. Door signs (`door_sign`)
+
+A `door_sign` is a clean wall panel that names where a door leads. The Commons (`R02.json`) has one over each of its five doors. The kit lives in `src/world/kit/signage.ts` with `freight_sign`; both use the one official Thalassa cyan, `#2fd3ff` (`THALASSA_CYAN` in `render/materials.ts`).
+
+| Rule | Status |
+| --- | --- |
+| Place it on the room side of the wall, centred over the door, 0.03 m off the wall face. The panel is 2.1 m x 0.62 m, centred 3.08 m up: above the 2.4 m door head and under a 4 m ceiling. It is a wall-mounted prop (`WALL_MOUNTED_PROPS`), so `wallClearance.test.ts` checks it against wall ribs and trim. | live |
+| Turn it so its local -z faces into the room: `rot` 180 on a north wall, 270 on a west wall, 90 on an east wall, 0 on a south wall. | rule |
+| Give it only the door: `"params": { "door": "D_R02_R12a" }`. The level fills in the text at build: the title is the wing name of the room beyond the door (`areas` in `level.json`), and the sub-line is that room's `name` when it differs. A rename in a room file or in `areas` updates the sign, the map and `placeNames.test.ts`. An unknown door, or one that does not touch the room, fails loading. | live |
+| `style`: `dark` (default) is cyan text on slate `#0b141a` with an off-white sub-line; `light` is black text on white. Optional `width`, `height` and `y` override the panel. | live |
+| The title is 0.24 m high (at least 0.2 m) and breaks onto two lines before it shrinks. No grime, stencil or decal goes on a sign. | rule |
+
+Example, the sign over the Hydroponics door in `R02.json` (east wall, so `rot` 90):
+
+```json
+{ "kit": "door_sign", "pos": [33.72, 0, 20], "rot": 90, "params": { "door": "D_R02_R12a" } }
+```
+
+It reads "Hydroponics" with "Hydroponics Vestibule" beneath. Every door out of the Commons has a different sign.

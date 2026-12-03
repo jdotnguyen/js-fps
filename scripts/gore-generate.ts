@@ -42,6 +42,11 @@ export interface GoreAssetSpec {
    * scene (priya-backstab-at-glass D8, the stab at -1 dB).
    */
   peak?: number;
+  /**
+   * Cut everything under this frequency (Hz) before levelling: a take whose peak is a sub-bass swell would otherwise be
+   * levelled by a rumble no speaker plays, leaving the audible hit quiet (the squad stomps, squad-hit-reactions D11).
+   */
+  highpass?: number;
 }
 
 const DRY = 'close-miked, dry, no room reverb, no music, no voice, no screaming, no speech';
@@ -333,6 +338,48 @@ export const GORE_MANIFEST: readonly GoreAssetSpec[] = [
     peak: -7,
     prompt: `a human skull slamming into a hanging steel light fixture housing, a dull heavy knock, a fluorescent glass tube cracking, the fixture rattling on its short chains, dry horror foley, ${DRY}`,
   },
+  // squad-hit-reactions D11: a squadmate breaking free of an infected, heard from his body (src/audio/sounds/squad.ts).
+  ...[
+    'a heavy work boot heel',
+    'a booted foot driving down hard, a duller meatier slap',
+    'a boot heel slamming down with a short wet crack of bone',
+  ].map((detail, i): GoreAssetSpec => ({
+    id: `squad_stomp_${i + 1}`,
+    sound: 'squadStomp',
+    file: `squad-stomp-${i + 1}.mp3`,
+    loop: false,
+    duration: 0.7,
+    promptInfluence: 0.65,
+    trim: true,
+    highpass: 70,
+    prompt: `one stomp of ${detail} onto the back of a creature crawling on a concrete floor, a single sharp punchy wet smack of a boot on flesh, crisp mid-range thwack, no low boom, no rumble, starting immediately, horror game foley, ${DRY}`,
+  })),
+  ...[
+    'two hands slamming',
+    'a shoulder and both forearms driving hard',
+  ].map((detail, i): GoreAssetSpec => ({
+    id: `squad_shove_${i + 1}`,
+    sound: 'squadShove',
+    file: `squad-shove-${i + 1}.mp3`,
+    loop: false,
+    duration: 0.6,
+    promptInfluence: 0.65,
+    trim: true,
+    prompt: `${detail} into a person's chest to shove them away, one hard blunt body push with a cloth rustle and a muffled thump of a body staggering back, starting immediately, foley, ${DRY}`,
+  })),
+  ...[
+    'clawed fingers scrabbling and gripping at a man\'s work boot and trouser leg',
+    'a hand clamping onto a man\'s ankle and dragging at his boot, fabric pulling taut',
+  ].map((detail, i): GoreAssetSpec => ({
+    id: `squad_latch_${i + 1}`,
+    sound: 'squadLatch',
+    file: `squad-latch-scrabble-${i + 1}.mp3`,
+    loop: false,
+    duration: 1.0,
+    promptInfluence: 0.6,
+    trim: true,
+    prompt: `${detail}, frantic scrabbling, leather boot creak, cloth grabbing, a boot scraping on a concrete floor, close and fast, horror game foley, ${DRY}`,
+  })),
 ];
 
 function loadApiKey(): string {
@@ -381,6 +428,13 @@ function normalize(filePath: string, loop: boolean, peak?: number): string | nul
   return `gain ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)}dB`;
 }
 
+/** Cut everything under `hz` (two 12 dB/octave stages). */
+function highpass(filePath: string, hz: number): void {
+  const tmp = `${filePath}.hp.mp3`;
+  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', filePath, '-af', `highpass=f=${hz},highpass=f=${hz}`, '-c:a', 'libmp3lame', '-b:a', '128k', tmp], { stdio: ['ignore', 'pipe', 'pipe'] });
+  renameSync(tmp, filePath);
+}
+
 /** Cut what comes before the take's first sound: everything under 30 dB below its peak, keeping 5 ms of it. */
 function trimLead(filePath: string): void {
   const vol = detectVolume(filePath);
@@ -405,6 +459,7 @@ async function generateOne(spec: GoreAssetSpec, apiKey: string, force: boolean):
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} generating "${spec.id}": ${await res.text()}`);
   writeFileSync(outPath, Buffer.from(await res.arrayBuffer()));
+  if (spec.highpass) highpass(outPath, spec.highpass);
   if (spec.trim) trimLead(outPath);
   const norm = normalize(outPath, spec.loop, spec.peak);
   console.log(`[ok]   ${spec.id} -> ${spec.file} (${sizeOf(outPath)}${norm ? `, ${norm}` : ''})`);

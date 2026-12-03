@@ -12,7 +12,7 @@ export interface MotionRequest {
   look: string;
   /** Where it was asked: `level:R04`, `sequence:intro_shift_change`, `task:bypass`. */
   source: string;
-  /** The pose, or `walk`/`talk` for moves and lines. */
+  /** The pose, or `walk`/`talk` for moves and lines, or `stumble`/`limpL`/`limpR` for a squadmate's hit reactions. */
   pose: string;
 }
 
@@ -29,7 +29,14 @@ const POSE_ACTIVITY: Readonly<Record<string, Activity>> = {
   talk: 'talk',
   talk_gesture: 'talk',
   aim_pistol: 'aimPistol',
+  // Activities with no authored pose of their own (squad-hit-reactions D7, D9): a squadmate's stumble and limps.
+  stumble: 'stumble',
+  limpL: 'limpL',
+  limpR: 'limpR',
 };
+
+/** Requests that name an activity rather than an authored pose: moves, lines, and the squad's stumble and limps. */
+const ACTIVITY_ONLY: ReadonlySet<string> = new Set(['walk', 'talk', 'stumble', 'limpL', 'limpR']);
 
 export function needFor(pose: string): MotionNeed {
   const activity = POSE_ACTIVITY[pose];
@@ -195,7 +202,7 @@ export function checkCoverage(
       if (!clipExists(r.look, clip)) problems.push({ look: r.look, message: `${r.source} asks "${r.look}" for clip "${clip}", which its body does not have` });
       continue;
     }
-    if (r.pose !== 'walk' && r.pose !== 'talk' && !poseExists(r.pose)) {
+    if (!ACTIVITY_ONLY.has(r.pose) && !poseExists(r.pose)) {
       problems.push({ look: r.look, message: `${r.source} asks "${r.look}" for unknown pose "${r.pose}"` });
       continue;
     }

@@ -14,6 +14,7 @@ import {
   type Infer,
   type Validator,
 } from '../../core/validate.ts';
+import { doorSignProblem } from '../doorSigns.ts';
 import { LIGHT_PATTERNS } from '../../render/lights.ts';
 import { COOKIE_KINDS } from '../../render/cookies.ts';
 import { inLevelFile } from '../levels/assembleLevel.ts';
@@ -58,7 +59,7 @@ export type SpotKind = (typeof SPOT_KINDS)[number];
 export const TRIGGER_KINDS = ['enter', 'exit', 'use'] as const;
 export const SPAWN_KINDS = ['vent', 'floor', 'ceiling', 'door', 'corpse'] as const;
 /** Enemy variants a spawn point can make (ADR-0007, `data/enemies.json`). */
-export const SPAWN_VARIANTS = ['shambler', 'hero', 'playDead', 'rusher'] as const;
+export const SPAWN_VARIANTS = ['shambler', 'hero', 'playDead', 'rusher', 'bladeHunter'] as const;
 /** How a spawn point's enemies arrive when not the kind's default (enemy-encounters): `drop` falls from the point. */
 export const SPAWN_STARTS = ['drop'] as const;
 export const SPAWN_OUTFITS = ['security', 'engineer', 'medic', 'lab', 'crew'] as const;
@@ -98,6 +99,8 @@ const box: Validator<[[number, number, number], [number, number, number]]> = (v,
 const slot: Validator<number | (typeof SLOT_KINDS)[number]> = (v, p) => (typeof v === 'number' ? int(v, p) : oneOf(SLOT_KINDS)(v, p));
 
 const propShape = {
+  /** Optional name, unique per level, so an objective's `highlight: "prop:<id>"' can make it glow (ep01-wayfinding-signs D1). */
+  id: optional(id),
   kit: str,
   pos: vec3,
   /** Degrees around Y, any value. */
@@ -410,6 +413,11 @@ const levelShape = {
   pickups: optional(arr(obj(pickupShape))),
   mapStations: optional(arr(obj(mapStationShape))),
   checkpoints: arr(obj({ id, room: id, pos: vec3, yaw: num })),
+  /**
+   * Wing display names by room `area` (ep01-wayfinding-signs D6): what the map labels a wing and what door signs read.
+   * Once a level has `areas`, every area a room uses needs a name.
+   */
+  areas: optional(record(str)),
 };
 
 export type LevelData = Infer<typeof levelShape>;
@@ -568,6 +576,16 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
       if (!areas.has(s.reveals)) throw new ValidationError(`${p} > mapStations[${i}] > reveals`, `no room has area "${s.reveals}" (known: ${[...areas].join(', ') || 'none'})`);
       if (s.room !== undefined) room(s.room, `${p} > mapStations[${i}] > room`);
     });
+    if (level.areas) {
+      level.rooms.forEach((r, ri) => {
+        if (r.area !== undefined && level.areas![r.area] === undefined) throw new ValidationError(`${p} > rooms[${ri}] > area`, `area "${r.area}" has no display name in "areas" (known: ${Object.keys(level.areas!).join(', ')})`);
+      });
+    }
+    unique(
+      level.rooms.flatMap((r) => (r.props ?? []).flatMap((pr) => (pr.id !== undefined ? [pr.id] : []))),
+      `${p} > rooms`,
+      'prop',
+    );
     const anchorIds = level.rooms.flatMap((r) => (r.anchors ?? []).map((a) => a.id));
     unique(anchorIds, `${p} > rooms`, 'anchor');
     unique(
@@ -612,6 +630,10 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
       });
       (r.props ?? []).forEach((pr, k) => {
         if (!kits.prop.has(pr.kit)) throw new ValidationError(`${rp} > props[${k}] > kit`, `unknown prop "${pr.kit}" (known: ${suggest(pr.kit, kits.prop)})`);
+        if (pr.kit === 'door_sign') {
+          const problem = doorSignProblem(level, r.id, pr.params?.['door']);
+          if (problem) throw new ValidationError(`${rp} > props[${k}] > params > door`, problem);
+        }
       });
       (r.triggers ?? []).forEach((t, k) => {
         if (t.on === 'use' && !t.prompt) throw new ValidationError(`${rp} > triggers[${k}]`, '"use" triggers need a "prompt"');

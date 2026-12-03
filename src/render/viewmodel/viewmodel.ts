@@ -4,6 +4,7 @@ import { CriticalSpring, hitStrength } from '../../actors/hitFlinch.ts';
 import { PLAYER_TUNING, type Player } from '../../actors/player.ts';
 import type { EventBus } from '../../core/events.ts';
 import type { Input } from '../../core/input.ts';
+import { PISTOL_RELOAD } from '../../game/pistolTiming.ts';
 import { disposeTexture } from '../materials.ts';
 import { buildPowerCellMesh } from '../../world/kit/transitPuzzles.ts';
 import type { ClipName, GlbWeapon, PlayOptions } from './glbWeapons.ts';
@@ -44,15 +45,12 @@ export type WeaponCue = 'magOut' | 'magIn' | 'slide' | 'eject';
 /** Seconds into the named clip at which a sound lands (read off the clips' bone tracks, swap-viewmodels-to-just-models design D5 to D7). */
 export const CUES = {
   pistol: {
-    /** Magazine leaves the grip (Reload). */
-    magOut: 0.62,
+    /** Magazine leaves the grip (Reload). Shared with Giles's reload (game/pistolTiming.ts). */
+    magOut: PISTOL_RELOAD.magOut,
     /** Fresh magazine seats. */
-    magIn: 2.15,
-    /**
-     * Rack sound start, near the end of the reload: the slide starts back at 3.05 s and is home at 3.25 s, and the sample's
-     * two clicks (0.07 s and 0.21 s into it) land on the pull and on the snap home.
-     */
-    slide: 3.04,
+    magIn: PISTOL_RELOAD.magIn,
+    /** Rack sound start, near the end of the reload (see PISTOL_RELOAD.slide). */
+    slide: PISTOL_RELOAD.slide,
     /**
      * Drawing the pistol ends with the same rack: after Take, Reload plays from here (the support hand on its way to the
      * slide) to its end. `Take` itself never moves the slide.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { LevelData } from '../data/types/level.ts';
 import { AREA_PALETTES } from './kit/palettes.ts';
-import { readLevel } from '../data/levels/readLevel.ts';
+import { levelFileIds, readLevel } from '../data/levels/readLevel.ts';
 import { contentFile, contentFiles } from '../data/contentFolders.ts';
 
 // lab-wing spec (openspec rebuild-lab-wing): R04 Lab B, R05 Lab Junction, R06 Pressure Door Hall.
@@ -272,7 +272,20 @@ test('Every source in view but one: from the hold point facing south, the duct\'
   assert.ok(!blocker, `the grate is hidden by ${JSON.stringify(blocker)}`);
   // The one source: the escaped creature drops out of that grate.
   assert.equal(r06.spawns!.length, 1);
-  const sp = r06.spawns![0]! as { id: string; pos: number[]; look?: string; hp?: number; start?: string; count?: number };
-  assert.deepEqual([sp.id, sp.look, sp.hp, sp.start, sp.count ?? 1], ['r06_duct', 'lab_creature', 90, 'drop', 1]);
+  const sp = r06.spawns![0]! as { id: string; pos: number[]; look?: string; hp?: number; start?: string; count?: number; variant?: string; infection?: number };
+  // The R06 hunter (blade-creature-aggression D1, D10): its own variant, infected twitching, and 140 health at Standard.
+  assert.deepEqual([sp.id, sp.look, sp.hp, sp.start, sp.count ?? 1, sp.variant, sp.infection], ['r06_duct', 'lab_creature', 90, 'drop', 1, 'bladeHunter', 2]);
   assert.ok(Math.hypot(sp.pos[0]! - grate.pos[0]!, sp.pos[2]! - grate.pos[2]!) < 0.05 && sp.pos[1]! < ceiling, 'it drops out of the grate');
+});
+
+// blade-creature-aggression task 2.3 (enemy-encounters "Only the R06 creature is a blade hunter").
+test('in Episode 1, and in every other level, only r06_duct is a blade hunter', () => {
+  // Every level, so no other episode's spawn borrows the R06 hunt either.
+  const levels = levelFileIds();
+  const hunters: string[] = [];
+  for (const id of levels) {
+    const level = readLevel(id) as LevelData;
+    for (const r of level.rooms) for (const sp of r.spawns ?? []) if (sp.variant === 'bladeHunter') hunters.push(sp.id);
+  }
+  assert.deepEqual(hunters, ['r06_duct']);
 });

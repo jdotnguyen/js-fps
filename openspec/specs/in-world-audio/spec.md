@@ -345,14 +345,14 @@ Each squad shot SHALL play a squad gunshot from the shooting mate's pistol muzzl
 - **THEN** Jay hears a gunshot from the left that is distinct from his own pistol
 
 #### Scenario: Through a door
-- **WHEN** Okafor fires on the other side of a closed door
+- **WHEN** Giles fires on the other side of a closed door
 - **THEN** his gunshots are muffled and quieter
 
 ### Requirement: Squad brass
 Each squad shot SHALL eject a brass casing from the shooting mate's pistol. It SHALL land and sound by the same rules as Jay's brass: timing, the surface where it lands, grates, water, variation, the voice limit and the 8 m range. Squad and player casings SHALL share the 4-voice limit.
 
 #### Scenario: Squad mate on carpet
-- **WHEN** Okafor fires while standing on the office carpet, within 4 m of Jay
+- **WHEN** Giles fires while standing on the office carpet, within 4 m of Jay
 - **THEN** his casings make the soft carpet tick
 
 #### Scenario: Both firing on deck plate

@@ -8,6 +8,7 @@
     "share": 0.5,
     "gender": "m",
     "sickTint": 0.15,
+    "smoothSeams": true,
     "credit": {
       "title": "zombie monster slasher necromorph",
       "author": "wojciechmiedziocha",
@@ -91,6 +92,7 @@
     "share": 1,
     "gender": "m",
     "sickTint": 0.3,
+    "smoothSeams": true,
     "credit": {
       "title": "Zombie (Game character)",
       "author": "barnusmodels",

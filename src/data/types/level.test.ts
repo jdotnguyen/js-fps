@@ -39,3 +39,23 @@ test('roomContains follows the cell boxes, the room height and a sunken floor', 
   const sunken = { pieces: [{ cell: [1, 0, 2] }], floorY: -2 } as unknown as Parameters<typeof roomContains>[0];
   assert.ok(roomContains(sunken, [4, -1.5, 8]));
 });
+
+test('areas: every room area needs a display name once a level has `areas`; a prop id is unique per level', () => {
+  const good = structuredClone(kitTest) as Record<string, any>;
+  const used = [...new Set(good['rooms'].map((r: { area?: string }) => r.area).filter(Boolean))] as string[];
+  good['areas'] = Object.fromEntries(used.map((a) => [a, a.toUpperCase()]));
+  assert.deepEqual(check(good).areas, good['areas']);
+  if (used.length > 0) {
+    const bad = structuredClone(good);
+    delete bad['areas'][used[0]!];
+    assert.throws(() => check(bad), /has no display name/);
+  }
+  const dup = structuredClone(kitTest) as Record<string, any>;
+  const room = dup['rooms'].find((r: { props?: unknown[] }) => (r.props?.length ?? 0) >= 2);
+  assert.ok(room, 'kit_test has a room with two props');
+  room.props[0].id = 'same';
+  room.props[1].id = 'same';
+  assert.throws(() => check(dup), /duplicate prop id "same"/);
+  room.props[1].id = 'other';
+  assert.doesNotThrow(() => check(dup));
+});

@@ -405,3 +405,107 @@ test('rusher: a quick slash, landing about half a second after the windup starts
   assert.equal(p.hits[0]?.amount, 22);
   assert.ok(t - windup < 0.6, `hit ${(t - windup).toFixed(2)} s after the windup (a shambler takes 0.8 s)`);
 });
+
+// ---------------------------------------------------------------- captured rise (infected-floor-mocap D1-D3)
+
+type ClipAnimator = { playClip: (id: string, ...rest: never[]) => number | null; poseName: string };
+const animatorOf = (body: object): ClipAnimator => (body as { animator: ClipAnimator }).animator;
+
+/** Record the clips a body's animator is asked to play. */
+function clipsPlayed(e: { body: object }): string[] {
+  const played: string[] = [];
+  const a = animatorOf(e.body);
+  const play = a.playClip.bind(a);
+  a.playClip = ((id: string, ...rest: never[]) => {
+    played.push(id);
+    return play(id, ...rest);
+  }) as typeof a.playClip;
+  return played;
+}
+
+// A play-dead ignores gunfire it only hears (it wakes when shot, or the player comes close): the shot is a hit.
+test('rise: a corpse on its back woken by a gunshot gets up with the supine capture, stands within 3 s and hunts', () => {
+  const { dir } = director();
+  const p = stubTarget('player', [0, 0, 7], { grabbable: false });
+  dir.addTarget(p);
+  // Spawn corpses until one lies on its back (the lying pose is seeded from the id).
+  let e = dir.spawn('playDead', { x: 0, y: 0, z: 0 }, 0, { id: 'rise-0' });
+  for (let i = 1; e.body.lyingAs !== 'corpseSupine'; i++) {
+    assert.ok(i < 40, 'some id lies supine');
+    e.body.dispose();
+    e = dir.spawn('playDead', { x: 0, y: 0, z: 0 }, 0, { id: `rise-${i}` });
+  }
+  const played = clipsPlayed(e);
+  run(dir, 0.5);
+  assert.equal(e.state, 'playDead');
+  e.body.group.updateMatrixWorld(true);
+  const chest = e.body.jointWorld('chest');
+  const hit = dir.raycast(chest.clone().add(new THREE.Vector3(0, 2, 0)), new THREE.Vector3(0, -1, 0), 5);
+  assert.ok(hit);
+  dir.applyHit(hit, 10, new THREE.Vector3(0, -1, 0), 'player');
+  assert.equal(e.state, 'waking');
+  assert.deepEqual(played, ['infected_rise_supine']);
+  const t = run(dir, 3, () => e.body.state === 'alive');
+  assert.equal(e.body.state, 'alive', 'stood up');
+  assert.ok(t <= 3, `up in ${t.toFixed(2)} s`);
+  e.body.group.updateMatrixWorld(true);
+  assert.ok(e.body.jointWorld('pelvis').y > 0.8, `pelvis at standing height (${e.body.jointWorld('pelvis').y.toFixed(2)} m)`);
+  run(dir, 1.5, () => e.state === 'chase' || e.state === 'windup');
+  assert.ok(e.state === 'chase' || e.state === 'windup', `hunting (${e.state})`);
+});
+
+test('rise: vent and drop spawns rise face down with the prone capture', () => {
+  const { dir } = director();
+  dir.addTarget(stubTarget('player', [0, 0, 7], { grabbable: false }));
+  const e = dir.spawn('shambler', { x: 0, y: 0, z: 0 }, 0, { start: 'emerge' });
+  assert.equal(e.body.lyingAs, 'corpseProne');
+  assert.equal(e.body.riseClip, 'infected_rise_prone');
+  assert.equal(e.body.risingCaptured, true);
+});
+
+test('rise: two corpses woken together rise at different paces, the same every run', () => {
+  const rise = (id: string): number => {
+    const { dir } = director();
+    dir.addTarget(stubTarget('player', [0, 0, 7], { grabbable: false }));
+    const e = dir.spawn('shambler', { x: 0, y: 0, z: 0 }, 0, { start: 'emerge', id });
+    return run(dir, 4, () => e.body.state === 'alive');
+  };
+  const a = rise('pace-a');
+  const b = rise('pace-b');
+  assert.ok(a <= 3 && b <= 3, `both up within 3 s (${a.toFixed(2)}, ${b.toFixed(2)})`);
+  assert.ok(Math.abs(a - b) > 0.05, `different paces (${a.toFixed(2)} vs ${b.toFixed(2)})`);
+  assert.equal(rise('pace-a'), a, 'the same id rises the same every run');
+});
+
+test('rise: a library without the get-up clip falls back to the authored poses, warning once', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { MocapLibrary } = await import('../actors/mocap.ts');
+  const { Humanoid } = await import('../actors/humanoid.ts');
+  const { ctx } = await import('./enemyTestKit.ts');
+  const core = JSON.parse(readFileSync(new URL('../data/mocap-core.json', import.meta.url), 'utf8'));
+  for (const id of Object.keys(core.clips)) if (id.startsWith('infected_rise_')) delete core.clips[id];
+  const mocap = new MocapLibrary(core);
+  const warned: string[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => void warned.push(args.map(String).join(' '));
+  try {
+    for (const seed of ['fallback-a', 'fallback-b']) {
+      const h = new Humanoid({ seed, outfit: 'crew', role: 'enemy', infection: 2 }, { ...ctx(), mocap });
+      h.playDead('corpseSupine');
+      h.update(1 / 60);
+      h.getUp();
+      const seen = new Set<string>();
+      for (let i = 0; i < 60 * 4 && h.state !== 'alive'; i++) {
+        h.update(1 / 60);
+        seen.add(animatorOf(h).poseName);
+      }
+      assert.equal(h.state, 'alive', 'it still gets up');
+      assert.ok(seen.has('getUp_0') || seen.has('getUp_1'), `through the authored get-up (${[...seen].join(', ')})`);
+      assert.equal(h.risingCaptured, false);
+      h.dispose();
+    }
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(warned.filter((m) => m.includes('infected_rise_supine')).length, 1, 'one warning names the missing clip');
+});

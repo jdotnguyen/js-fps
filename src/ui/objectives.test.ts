@@ -31,7 +31,7 @@ test('shipped objectives validate; briefing and rounds are required with concret
   assert.equal(defs['round_hydro']!.required, true);
   assert.equal(defs['round_hydro']!.target, 'anchor:hydro_log');
   assert.equal(defs['round_dive']!.target, 'anchor:dive_case_pickup');
-  assert.deepEqual(defs['round_dive']!.targetWhenHeld, { item: 'sample_case', target: 'anchor:dive_case_locker' });
+  assert.deepEqual(defs['round_dive']!.targetWhenHeld, { item: 'sample_case', target: 'anchor:dive_case_locker', highlight: 'prop:sample_locker' });
   assert.equal(defs['round_admin']!.target, 'anchor:hale_desk');
   assert.equal(defs['opt_hydro_storeroom']!.required, false);
   assert.throws(() => validate(objectivesValidator(new Set()), objectivesJson, 'x'), /unknown dialogue line/);
@@ -113,4 +113,11 @@ test('persistent objective list stays visible while active, highlights new, ling
   assert.equal(snap.lines[0]!.text, 'No current objectives');
   banner.update(2.1);
   assert.equal(banner.snapshot([]).visible, false);
+});
+
+test('highlight refs: prop:<id> and pickup:<id> pass; any other prefix fails', () => {
+  const table = (highlight: string, held?: string): unknown => ({ x: { title: 'X', required: true, highlight, ...(held ? { targetWhenHeld: { item: 'i', target: 'room:R01', highlight: held } } : {}) } });
+  assert.doesNotThrow(() => validate(objectivesValidator(), table('prop:hydro_workstation', 'pickup:P_sample_case'), 'x'));
+  assert.throws(() => validate(objectivesValidator(), table('door:D_a_b'), 'x'), /highlight/);
+  assert.throws(() => validate(objectivesValidator(), table('prop:ok', 'anchor:a'), 'x'), /targetWhenHeld > highlight/);
 });

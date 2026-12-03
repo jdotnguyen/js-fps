@@ -56,6 +56,8 @@ import { applySteadyLights, CAPTURE_LAYER, steadyPatternValue, type CaptureHost 
 import { BOUNCE_SHARE, lerpSh, normaliseProbe } from '../render/roomLightProbe.ts';
 import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel } from './setpieces/index.ts';
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
+import { resolveDoorSign } from '../data/doorSigns.ts';
+import type { HighlightSource } from '../render/highlightOverlay.ts';
 
 const EYE_HEIGHT = PLAYER_TUNING.eyeHeight;
 /** Seconds an auto door stays open after reaching fully open while nobody is nearby. */
@@ -119,6 +121,11 @@ export interface LevelDeps {
   lightBudget?: LightBudget;
   /** Moving shadow casters the shadow pool watches (shadow-rich-rooms D4). Default: the shared set. */
   shadowCasters?: ShadowCasterSet;
+  /**
+   * The `prop:<id>` highlight refs some objective names (ep01-wayfinding-signs D2). A prop placement they name keeps its
+   * geometry and world matrices from before the room merge, so the glow can draw it again. Default: none.
+   */
+  highlights?: ReadonlySet<string>;
 }
 
 export const AMBIENT: Record<AmbientPreset, { sky: number; ground: number; intensity: number; keyColor: number; keyIntensity: number }> = {
@@ -444,6 +451,8 @@ export class Level implements World, CaptureHost {
   private readonly vents: VentRuntime[] = [];
   private readonly soundLoopList: WorldSoundLoop[] = [];
   private readonly pickups: PickupRuntime[] = [];
+  /** Highlighted props' kept geometry by `prop:<id>`; released with the level. */
+  private readonly highlightSources = new Map<string, HighlightSource>();
   private readonly pieceInteractions: Array<{ spec: PieceInteraction; box: Aabb }> = [];
   /** Activity spots (ADR-0029) from kit props, in world space. `group` is the prop (a table's seats share it). */
   private readonly spotList: WorldSpot[] = [];
@@ -1073,6 +1082,8 @@ export class Level implements World, CaptureHost {
           ...(typeof adjacentRoom === 'string' ? { adjacentRoom } : {}) });
       }
       const params: PieceParams = { ceiling: height - prop.pos[1], ...(r.area !== undefined ? { area: r.area } : {}), ...(prop.params ?? {}) };
+      // A door sign reads the far room's wing and name from the level data, so a rename needs no other edit (D5).
+      if (prop.kit === 'door_sign') Object.assign(params, resolveDoorSign(this.source, r.id, prop.params?.['door']));
       const out = registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
       if (WALL_MOUNTED_PROPS.includes(prop.kit)) {
         // One box per mesh: a prop's overall bounds would join its wall bracket to its face and flag trim it only sits in front of.
@@ -1117,7 +1128,10 @@ export class Level implements World, CaptureHost {
         list.push({ id, pos: new THREE.Vector3(...prop.after.pos), rotation });
         this.afterPoses.set(prop.after.group, list);
       }
+      const staticBefore = room.staticMeshes.length;
       this.integrate(room, out, matrix, ry, rawSlots);
+      const highlightId = prop.id ?? (typeof prop.params?.['id'] === 'string' ? prop.params['id'] : undefined);
+      if (highlightId !== undefined && this.deps.highlights?.has(`prop:${highlightId}`)) this.keepHighlight(`prop:${highlightId}`, room, staticBefore, out.object, highlightId);
     }
 
     // Claim light slots.
@@ -1810,6 +1824,30 @@ export class Level implements World, CaptureHost {
   }
 
   // ---------------------------------------------------------------- queries
+
+  /**
+   * Keep what the glow needs from a just-integrated prop: the geometry and world matrix of each of its static meshes
+   * (they are about to merge into the room), and its live objects (moving or latched props).
+   */
+  private keepHighlight(ref: string, room: RoomRuntime, staticFrom: number, root: THREE.Object3D, id: string): void {
+    const parts = room.staticMeshes.slice(staticFrom).map((m) => ({ geometry: m.geometry, matrix: m.matrixWorld.clone() }));
+    const live: THREE.Object3D[] = [];
+    const mover = this.movableProps.get(id)?.object;
+    if (mover) live.push(mover);
+    else root.children.forEach((c) => { if (c.userData.dynamic) live.push(c); });
+    this.highlightSources.set(ref, { room: room.data.id, parts, live });
+  }
+
+  /** What the glow draws for `prop:<id>`, or null when no objective names it (or the level has none). */
+  highlightSource(ref: string): HighlightSource | null {
+    return this.highlightSources.get(ref) ?? null;
+  }
+
+  /** A key pickup's live mesh and room, for `pickup:<id>` highlights (supply pickups: `Supplies.meshOf`). */
+  pickupHighlight(id: string): { mesh: THREE.Object3D; room: string } | null {
+    const pk = this.pickups.find((p) => p.data.id === id);
+    return pk ? { mesh: pk.mesh, room: pk.data.room } : null;
+  }
 
   /** Does the level have a room with this id? */
   /** Does something solid stand through a water surface at height `y` here (a wall, a step above it, a case)? */
@@ -3141,6 +3179,8 @@ export class Level implements World, CaptureHost {
   dispose(): void {
     for (const off of this.offs) off();
     this.offs.length = 0;
+    for (const src of this.highlightSources.values()) for (const part of src.parts) part.geometry.dispose();
+    this.highlightSources.clear();
     for (const piece of this.setPieces) piece.dispose();
     this.setPieces.length = 0;
     this.pool.resize(0);

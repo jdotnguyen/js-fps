@@ -1827,7 +1827,7 @@ test('the creature escapes in the drop and is the R06 enemy; the score holds thr
   assert.ok(!all('contact').some((s) => s['do'] === 'spawnGroup'), 'no fight in R05');
   assert.ok(!cover.some((s) => s['do'] === 'despawn' && s['npc'] === 'researcher_b_creature'), 'no stand-in swap in R06');
   const spawn = level.rooms.flatMap((r: any) => r.spawns ?? []).find((s: any) => s.id === 'r06_duct');
-  assert.deepEqual([spawn.group, spawn.look, spawn.hp, spawn.start], ['r06_cover', 'lab_creature', 90, 'drop'], "the enemy wears the creature's body");
+  assert.deepEqual([spawn.group, spawn.look, spawn.hp, spawn.start], ['r06_cover', 'lab_creature', 90, 'drop'], "the enemy wears the creature's body (90 health, as before the R06 hunter)");
   const cues = (steps: Array<Record<string, unknown>>) => steps.filter((s) => s['do'] === 'score' || (s['do'] === 'waitGroup' && s['group'] === 'r06_cover')).map((s) => String(s['cue'] ?? s['stinger'] ?? s['do']));
   assert.deepEqual(cues(all('contact')), ['contact']);
   assert.deepEqual(cues(cover), ['dropHush', 'door', 'waitGroup', 'end']);
@@ -2288,4 +2288,19 @@ test('medbay-attack: the east bar flickers, dies and goes dark as the creature l
   await advance(restored, 0.5);
   assert.ok(restored.log.includes('namedLight r08_east_bar off power=0'), 'dark after the kill');
   assert.ok(!restored.log.includes('namedLight r08_east_bar steady power=1'), 'not relit');
+});
+
+test('obj_reach_security is set before cover_done and cp_cover_done, and sec_glass completes it', () => {
+  const steps: Array<Record<string, unknown>> = [];
+  walk(byId.get('cover_me')!.steps, (s) => void steps.push(s));
+  const at = (pred: (s: Record<string, unknown>) => boolean): number => steps.findIndex(pred);
+  const set = at((s) => s['do'] === 'setObjective' && s['id'] === 'obj_reach_security');
+  const flag = at((s) => s['do'] === 'setFlag' && s['flag'] === 'cover_done');
+  const cp = at((s) => s['do'] === 'checkpoint' && s['id'] === 'cp_cover_done');
+  assert.ok(set >= 0, 'cover_me sets obj_reach_security');
+  assert.ok(set < flag, 'set before cover_done');
+  assert.ok(set < cp, 'set before cp_cover_done');
+  const done: Array<Record<string, unknown>> = [];
+  walk(byId.get('sec_glass')!.steps, (s) => void done.push(s));
+  assert.ok(done.some((s) => s['do'] === 'completeObjective' && s['id'] === 'obj_reach_security'), 'sec_glass completes it');
 });

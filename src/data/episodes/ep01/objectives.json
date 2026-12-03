@@ -1,6 +1,6 @@
 {
   "obj_briefing": {
-    "title": "Observation gallery: attend the morning briefing",
+    "title": "Observation Gallery: attend the morning briefing",
     "required": true,
     "area": "gallery",
     "target": "anchor:brief_jay"
@@ -10,6 +10,7 @@
     "required": true,
     "area": "hydroponics",
     "target": "anchor:hydro_log",
+    "highlight": "prop:hydro_workstation",
     "hints": [
       [
         "hint_hydro_1a",
@@ -26,13 +27,15 @@
     ]
   },
   "round_dive": {
-    "title": "Dive bay: stow the sample case in the Sample Store",
+    "title": "Dive Bay: stow the sample case in the Sample Store",
     "required": true,
     "area": "dive_bay",
     "target": "anchor:dive_case_pickup",
+    "highlight": "pickup:P_sample_case",
     "targetWhenHeld": {
       "item": "sample_case",
-      "target": "anchor:dive_case_locker"
+      "target": "anchor:dive_case_locker",
+      "highlight": "prop:sample_locker"
     },
     "hints": [
       [
@@ -50,10 +53,11 @@
     ]
   },
   "round_admin": {
-    "title": "TAG admin: collect your Level 2 Card from Hale",
+    "title": "TAG Admin: collect your Level 2 Card from Hale",
     "required": true,
     "area": "admin",
     "target": "anchor:hale_desk",
+    "highlight": "prop:hale_desk",
     "hints": [
       [
         "hint_admin_1a",
@@ -69,24 +73,32 @@
     ]
   },
   "round_return": {
-    "title": "Return to the observation gallery",
+    "title": "Return to the Observation Gallery",
     "required": true,
     "area": "gallery",
     "target": "anchor:drop_jay"
   },
   "obj_survive_lab": {
     "title": "Get out of Lab B alive",
-    "required": true
+    "required": true,
+    "target": "room:R07"
+  },
+  "obj_reach_security": {
+    "title": "Reach Security",
+    "required": true,
+    "target": "room:R07"
   },
   "obj_hold_door": {
     "title": "Cover Giles at the pressure door",
     "required": true,
-    "target": "anchor:r06_panel"
+    "target": "anchor:r06_panel",
+    "highlight": "prop:r06_power_box"
   },
   "obj_armory": {
-    "title": "Take what you need from the armory",
+    "title": "Take what you need from the Armory",
     "required": false,
     "target": "anchor:shotgun_pickup",
+    "highlight": "pickup:S_shotgun_pickup",
     "completeOn": {
       "event": "pickup:taken",
       "match": {
@@ -102,25 +114,28 @@
   "obj_valve": {
     "title": "Restore pressure at the valve",
     "required": true,
-    "target": "anchor:valve_r10"
+    "target": "anchor:valve_r10",
+    "highlight": "prop:r10_main"
   },
   "obj_power": {
-    "title": "Power Bay: restore power to the transit line",
+    "title": "Power Bay: restore power to the Transit Line",
     "required": true,
     "target": "room:R11"
   },
   "obj_r11_phase1": {
     "title": "Route Phase 1 circuit at the relay terminal",
     "required": true,
-    "target": "anchor:r11_phase1_terminal"
+    "target": "anchor:r11_phase1_terminal",
+    "highlight": "prop:r11_phase1_terminal"
   },
   "obj_r11_phase2": {
     "title": "Replace the dead battery in the power dock",
     "required": true,
-    "target": "anchor:r11_battery_dock"
+    "target": "anchor:r11_battery_dock",
+    "highlight": "prop:r11_battery_dock"
   },
   "obj_transit_board": {
-    "title": "Departure Bay: board the transit train",
+    "title": "Departure Boarding Bay: board the transit train",
     "required": true,
     "target": "anchor:r15a_train_inside"
   },
@@ -146,7 +161,7 @@
     ]
   },
   "opt_map_hydro": {
-    "title": "Find the hydroponics wall map",
+    "title": "Find the Hydroponics wall map",
     "required": false,
     "area": "hydroponics",
     "startOn": {
@@ -163,7 +178,7 @@
     }
   },
   "opt_map_dive": {
-    "title": "Find the dive bay wall map",
+    "title": "Find the Dive Bay wall map",
     "required": false,
     "area": "dive_bay",
     "startOn": {
@@ -180,7 +195,7 @@
     }
   },
   "opt_map_admin": {
-    "title": "Find the admin office wall map",
+    "title": "Find the TAG Admin wall map",
     "required": false,
     "area": "admin",
     "startOn": {

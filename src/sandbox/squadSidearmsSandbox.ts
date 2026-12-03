@@ -21,7 +21,8 @@ import { loadSharedMocapLibrary } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { sharedMotionProfiles } from '../actors/motionProfiles.ts';
 import { loadSquadPistolModel } from '../actors/squadPistol.ts';
-import { shotPoints, type SquadEvents, type SquadId } from '../ai/squad.ts';
+import { shotPoints, unarmedPose, type SquadEvents, type SquadId } from '../ai/squad.ts';
+import { PISTOL_RELOAD } from '../game/pistolTiming.ts';
 import { COMBAT } from '../ai/squadBrain.ts';
 import { AudioEngine } from '../audio/engine.ts';
 import { CasingAudio, type CasingLanding } from '../audio/casings.ts';
@@ -38,6 +39,10 @@ import { SQUAD_SHOT, wireSquadShots } from '../app/squadShots.ts';
  * hatch), A/B it against Jay's shot, and hear the brass land on concrete, deck plate, a grate over a lower deck, carpet or
  * shallow water. It runs the game's own pieces: the shot wiring (squadShots.ts), the casing audio, the shared muzzle light,
  * wall occlusion and the room reverb. Open /sandbox/squad-sidearms.html.
+ *
+ * squad-gun-discipline: only Giles is armed. Okafor stands braced and empty-handed behind his chest lamp (the squad's pose gate),
+ * and Giles fires from a 7-round magazine and reloads (R, or on empty) with the reload's arm motion and Jay's reload sounds
+ * from his hand. "Giles walks" keeps him walking through it.
  */
 
 // ------------------------------------------------------------------ the room
@@ -166,6 +171,9 @@ async function boot(): Promise<void> {
     medic: { h: new Humanoid({ ...OKAFOR, role: 'npc', pose: 'aim_pistol' }, { poses, gore, bodyModels }), strip: 'carpet', label: labelSprite('Okafor'), side: 1 },
   };
   for (const m of Object.values(mates)) scene.add(m.h.group, m.label);
+  // Okafor is unarmed (squad-gun-discipline D1): the squad's own gate turns his aim into the braced watch.
+  mates.medic.h.poseGate = unarmedPose;
+  mates.medic.h.setPose('aim_pistol', 0);
 
   // ---- The target: a dummy with its aim point, moved round an arc in front of the mates.
   const target = new THREE.Group();
@@ -175,7 +183,9 @@ async function boot(): Promise<void> {
   const aimMark = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff4040 }));
   target.add(aimMark);
   scene.add(target);
-  const state = { heading: 0, height: 1.4, aim: true, auto: false, autoT: [0, 0.15], timeScale: 1, paused: false, roomLight: 0.15 };
+  const state = { heading: 0, height: 1.4, aim: true, auto: false, autoT: [0, 0.15], timeScale: 1, paused: false, roomLight: 0.15, walk: false };
+  /** Giles's magazine and reload, as the squad runs them (SquadMate.upkeepArms): rounds left, seconds of reload left, cues sent. */
+  const gun = { ammo: COMBAT.magazine, reloadT: 0, cues: 0, pose: '' };
   const aimPoint = new THREE.Vector3();
   const placeTarget = (): void => {
     const a = THREE.MathUtils.degToRad(state.heading);
@@ -190,7 +200,7 @@ async function boot(): Promise<void> {
       m.h.group.position.set(x, 0, MATE_Z);
       // Face the target (bodies face -Z), as the squad steers to.
       m.h.group.rotation.y = Math.atan2(-(aimPoint.x - x), -(aimPoint.z - MATE_Z));
-      m.h.aimTarget = state.aim ? aimPoint : null;
+      m.h.aimTarget = state.aim && !(m === mates.engineer && gun.reloadT > 0) ? aimPoint : null;
       m.h.lookTarget = aimPoint;
       m.label.position.set(x, 2.15, MATE_Z);
     }
@@ -203,7 +213,7 @@ async function boot(): Promise<void> {
   const resume = (): void => void audio.resume();
   addEventListener('pointerdown', resume, { capture: true });
   addEventListener('keydown', resume, { capture: true });
-  const sampleNames = (Object.keys(SAMPLE_URLS) as SampleName[]).filter((n) => n === 'squadPistolShot' || n === 'pistolShot' || n.startsWith('casing'));
+  const sampleNames = (Object.keys(SAMPLE_URLS) as SampleName[]).filter((n) => n === 'squadPistolShot' || n === 'pistolShot' || n.startsWith('pistolReload') || n.startsWith('casing'));
   void audio.loadSamples({ names: sampleNames });
   audio.setOccluder(wallOccluder((...ray) => world.raycast(...ray)));
   audio.setRoomReverb('metal_corridor');
@@ -228,12 +238,52 @@ async function boot(): Promise<void> {
     casingProbe: { eject: (ej: Parameters<CasingAudio['eject']>[0]) => (last.landing = casings.eject(ej)) },
   };
   const occluder = wallOccluder((...ray) => world.raycast(...ray));
+  /** Start Giles's reload: the arm motion and the sounds follow on the sandbox clock. */
+  const reload = (): void => {
+    if (gun.reloadT > 0) return;
+    gun.reloadT = COMBAT.reload;
+    gun.cues = 0;
+    gun.pose = '';
+  };
+  const RELOAD_CUES = ['magOut', 'magIn', 'slide'] as const;
+  const updateReload = (dt: number): void => {
+    if (gun.reloadT <= 0) return;
+    const h = mates.engineer.h;
+    gun.reloadT = Math.max(0, gun.reloadT - dt);
+    const into = COMBAT.reload - gun.reloadT;
+    while (gun.cues < RELOAD_CUES.length && into >= PISTOL_RELOAD[RELOAD_CUES[gun.cues]!]) {
+      const at = h.jointWorld('hand_R', new THREE.Vector3());
+      events.emit('squad:reloadCue', { id: 'engineer', cue: RELOAD_CUES[gun.cues++]!, at: { x: at.x, y: at.y, z: at.z } });
+    }
+    let t = 0;
+    let want: { pose: string; blend: number } | null = null;
+    for (const step of poses.sequence('reload_pistol')) {
+      if (into < t) break;
+      want = step;
+      t += step.blend + step.hold;
+    }
+    if (want && want.pose !== gun.pose) {
+      gun.pose = want.pose;
+      h.setPose(want.pose, want.blend);
+    }
+    h.aimTarget = null;
+    if (gun.reloadT <= 0) {
+      gun.ammo = COMBAT.magazine;
+      h.setPose('aim_pistol', 0.3);
+      h.aimTarget = state.aim ? aimPoint : null;
+    }
+  };
   const fire = (id: SquadId): void => {
+    // Only Giles is armed, and not mid-reload or empty (squad-gun-discipline).
+    if (id !== 'engineer' || gun.reloadT > 0) return;
+    if (gun.ammo <= 0) return reload();
+    gun.ammo--;
     const m = mates[id];
     const shot: SquadEvents['squad:fired'] = { id, enemy: 'dummy', hit: false, killed: false, ...shotPoints({ position: m.h.group.position, body: m.h }) };
     last.shot = shot;
     last.occlusion = occluder(camera.position, new THREE.Vector3(shot.muzzle.x, shot.muzzle.y, shot.muzzle.z));
     events.emit('squad:fired', shot);
+    if (gun.ammo <= 0) reload();
   };
   const jayShot = (): void => void audio.play('pistolShot', { bus: 'sfx', gain: 0.6, reverb: 0.35, rate: 0.97 + Math.random() * 0.06 });
   const squadInHead = (): void => void audio.play('squadPistolShot', { bus: 'sfx', gain: SQUAD_SHOT.gain, reverb: SQUAD_SHOT.reverb });
@@ -263,8 +313,10 @@ async function boot(): Promise<void> {
   panel.innerHTML = `
     <b>Squad sidearms</b>
     <h4>Fire</h4>
-    <div class="row"><button id="fireG">Giles (1)</button><button id="fireO">Okafor (2)</button><button id="fireB">Both (3)</button></div>
-    <label><input id="auto" type="checkbox"> Auto-fire at the squad's rate (F)</label>
+    <div class="row"><button id="fireG">Giles (1)</button><button id="reload">Reload (R)</button></div>
+    <div>Okafor is unarmed: braced, his chest lamp on the target.</div>
+    <label><input id="auto" type="checkbox"> Auto-fire at Giles's rate (F)</label>
+    <label><input id="walk" type="checkbox"> Giles walks (toward the target and back)</label>
     <h4>A/B the gunshot</h4>
     <div class="row"><button id="jay">Jay's shot (J)</button><button id="squadHead">Squad shot, in your head</button></div>
     <div>Positional squad shots come from the mates; try the "3 m left" view for the spec's covering-fire case.</div>
@@ -287,8 +339,11 @@ async function boot(): Promise<void> {
     <div id="readout"></div>`;
   const $ = <T extends HTMLElement>(id: string): T => panel.querySelector<T>(`#${id}`)!;
   $('fireG').onclick = () => fire('engineer');
-  $('fireO').onclick = () => fire('medic');
-  $('fireB').onclick = () => (fire('engineer'), fire('medic'));
+  $('reload').onclick = reload;
+  $<HTMLInputElement>('walk').onchange = (e) => {
+    state.walk = (e.target as HTMLInputElement).checked;
+    if (!state.walk) placeMates();
+  };
   $<HTMLInputElement>('auto').onchange = (e) => (state.auto = (e.target as HTMLInputElement).checked);
   $('jay').onclick = jayShot;
   $('squadHead').onclick = squadInHead;
@@ -322,8 +377,7 @@ async function boot(): Promise<void> {
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'Digit1') fire('engineer');
-    else if (e.code === 'Digit2') fire('medic');
-    else if (e.code === 'Digit3') (fire('engineer'), fire('medic'));
+    else if (e.code === 'KeyR') reload();
     else if (e.code === 'KeyJ') jayShot();
     else if (e.code === 'KeyF') {
       state.auto = !state.auto;
@@ -349,7 +403,8 @@ async function boot(): Promise<void> {
     const l = last.landing;
     return [
       `Giles   ${boreError(mates.engineer.h)}`,
-      `Okafor  ${boreError(mates.medic.h)}`,
+      `Okafor  ${mates.medic.h.idlePose}, ${mates.medic.h.pistol ? 'HOLDS A PISTOL' : 'empty-handed'}`,
+      `Magazine ${gun.ammo}/${COMBAT.magazine}${gun.reloadT > 0 ? `, reloading (${(COMBAT.reload - gun.reloadT).toFixed(2)} / ${COMBAT.reload.toFixed(2)} s, ${mates.engineer.h.idlePose})` : ''}`,
       `Flash light ${light.light.intensity.toFixed(2)}`,
       s ? `Last shot ${s.id === 'engineer' ? 'Giles' : 'Okafor'}${s.fromPistol ? '' : ' (no pistol: fallback point)'}, heard: ${last.occlusion === 'none' ? 'clear' : last.occlusion}` : 'No shot yet',
       l ? `Brass: ${l.surface} after ${l.delay.toFixed(2)} s${l.under ? `, then ${l.under.surface} below` : ''}` : 'Brass: -',
@@ -366,13 +421,21 @@ async function boot(): Promise<void> {
     const dt = state.paused ? 0 : real * state.timeScale;
     freeCam.update(real);
     if (state.auto && !state.paused) {
-      (['engineer', 'medic'] as const).forEach((id, i) => {
-        state.autoT[i]! -= dt;
-        if (state.autoT[i]! <= 0) {
-          state.autoT[i] = COMBAT.fireInterval * (0.85 + Math.random() * 0.3);
-          fire(id);
-        }
-      });
+      state.autoT[0]! -= dt;
+      if (state.autoT[0]! <= 0 && gun.reloadT <= 0) {
+        state.autoT[0] = COMBAT.fireInterval * (0.85 + Math.random() * 0.3);
+        fire('engineer');
+      }
+    }
+    updateReload(dt);
+    // The medic's chest lamp is the squad's; here he just watches the target.
+    mates.medic.h.aimTarget = aimPoint;
+    if (state.walk && dt > 0) {
+      // Walk toward the target, then start again from the line.
+      const g = mates.engineer.h;
+      const v = g.steer(new THREE.Vector3(0, 0, -1), dt, { maxSpeed: 1.2 });
+      g.group.position.addScaledVector(v, dt);
+      if (g.group.position.z < MATE_Z - 2.5) g.group.position.z = MATE_Z;
     }
     for (const m of Object.values(mates)) m.h.update(dt, camera.position);
     light.update(dt);

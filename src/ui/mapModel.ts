@@ -83,6 +83,8 @@ export interface MapModel {
   stations: MapStation[];
   bounds: Rect;
   areas: string[];
+  /** Wing display names by area (`level.json` `areas`); an area without one is not labelled. */
+  areaNames: Record<string, string>;
 }
 
 type Dir = 'n' | 's' | 'e' | 'w';
@@ -350,7 +352,36 @@ export function buildMapModel(data: LevelData): MapModel {
     pos: [s.pos[0], s.pos[2]],
   }));
   const areas = [...new Set(rooms.map((r) => r.area))];
-  return { rooms, doors, vents, stations, bounds: bounds(rooms.map((r) => r.bounds)), areas };
+  return { rooms, doors, vents, stations, bounds: bounds(rooms.map((r) => r.bounds)), areas, areaNames: { ...(data.areas ?? {}) } };
+}
+
+export interface WingLabel {
+  area: string;
+  name: string;
+  /** Centroid of the wing's known rooms on the deck, world metres. */
+  center: P2;
+  /** Width in metres of those rooms together, for the fit check. */
+  width: number;
+}
+
+/**
+ * The wing names the map draws on `deck` (station-signage spec): one per wing with a known room there, at the centroid of
+ * its known rooms. A wing that is a single room of the same name is left to that room's own label.
+ */
+export function wingLabels(model: MapModel, knows: (room: string) => boolean, deck: number): WingLabel[] {
+  const out: WingLabel[] = [];
+  for (const [area, name] of Object.entries(model.areaNames)) {
+    const all = model.rooms.filter((r) => r.area === area);
+    if (all.length === 1 && all[0]!.name.toLowerCase() === name.toLowerCase()) continue;
+    const known = all.filter((r) => r.deck === deck && knows(r.id));
+    if (known.length === 0) continue;
+    const cx = known.reduce((n, r) => n + r.center[0], 0) / known.length;
+    const cz = known.reduce((n, r) => n + r.center[1], 0) / known.length;
+    const x0 = Math.min(...known.map((r) => r.bounds.x0));
+    const x1 = Math.max(...known.map((r) => r.bounds.x1));
+    out.push({ area, name, center: [cx, cz], width: x1 - x0 });
+  }
+  return out;
 }
 
 export type RoomKnowledge = 'seen' | 'revealed' | null;

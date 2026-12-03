@@ -18,3 +18,11 @@ test('the flood elite is the hero-tier blade-armed body at the hero size, the sa
   assert.equal(spec.height, 2.15);
   assert.equal(castSpec('flood_elite', 'other').model, spec.model);
 });
+
+// blade-creature-aggression task 1.2 (design D9): the R06 hunter is data on its own variant, so the two creature looks stay
+// exactly as they were.
+test('the lab creature and the flood elite looks are unchanged by the R06 hunter', async () => {
+  const { CAST } = await import('./castLooks.ts');
+  assert.deepEqual(CAST['flood_elite'], { seed: 'r09-flood-elite', model: 'necromorph', outfit: 'lab', height: 2.15, build: 1.25, infection: 2 });
+  assert.deepEqual(CAST['lab_creature'], { seed: 'lab-b-creature', model: 'necromorph', outfit: 'crew', height: 1.85, build: 0.9 });
+});

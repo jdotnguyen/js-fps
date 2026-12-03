@@ -9,7 +9,10 @@
       "jog": "giles_jog",
       "work": "giles_console",
       "drink": "giles_coffee",
-      "aimPistol": "giles_pistol"
+      "aimPistol": "giles_pistol",
+      "stumble": "stumble",
+      "limpL": "limp_L",
+      "limpR": "limp_R"
     },
     "poses": {
       "idle_pistol": "giles_idle_pistol",

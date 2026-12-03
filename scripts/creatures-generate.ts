@@ -35,6 +35,8 @@ export interface CreatureAudioSpec {
   maxTrimSeconds?: number;
   /** Trim leading silence so timed hits fire immediately on touchdown/slash. */
   trim?: boolean;
+  /** Optional low-shelf sub-bass boost in dB (centered at 85 Hz) for heavy predator weight. */
+  bassBoostDb?: number;
   prompt: string;
 }
 
@@ -297,6 +299,41 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt:
       'seamless ambient close-mic loop of a blind mutated horror creature breathing slowly and raggedly through damp muffled flesh membranes, interspersed with very quiet wet internal squelching gut shifts and soft mucus ticks, tense survival horror creature idle presence, dry close-mic, no footsteps, no roar, no music, no speech',
   },
+  // 17. The R06 blade hunter's hunting shrieks (openspec blade-creature-aggression task 5.1): a short rising shriek as it
+  // breaks into a burst, and a sharper, rasping screech as it coils for a lunge. Generated at peak -5 dB, then each raised to a mean of about -15 dB (peak -1.4 or lower) to sit with the Stalker's snarls.
+  ...[
+    'a thin emaciated mutated humanoid creature letting out a sudden short rising wet shriek as it breaks into a sprint, torn raw throat, rattling high scream with clicking jaw',
+    'a starved infected horror creature giving one sharp ragged screech as it lunges into a run, strained ripped vocal cords, wet gurgling rasp rising into a piercing cry',
+    'a twitching mutated human corpse creature emitting a quick hoarse animal shriek as it bolts forward, splintering raw throat scream with chattering teeth',
+  ].map((detail, i) => ({
+    id: `blade-shriek-burst-${i + 1}`,
+    sound: 'bladeShriekBurst',
+    file: `blade-shriek-burst-${i + 1}.mp3`,
+    duration: 1.2,
+    promptInfluence: 0.74,
+    loop: false,
+    targetDb: -5.0,
+    maxTrimSeconds: 1.1,
+    trim: true,
+    bassBoostDb: 3,
+    prompt: `${detail}, aggressive and frightening, ${DRY_VOCAL}`,
+  })),
+  ...[
+    'a mutated blade-armed horror creature coiling to pounce with a harsh drawn-in hissing screech that snaps into a piercing scream, wet torn throat, savage and sudden',
+    'an infected slasher creature crouching to leap, a sharp rasping inhaled shriek bursting into a violent high scream, ragged vocal cords and clicking jaw',
+  ].map((detail, i) => ({
+    id: `blade-shriek-lunge-${i + 1}`,
+    sound: 'bladeShriekLunge',
+    file: `blade-shriek-lunge-${i + 1}.mp3`,
+    duration: 1.0,
+    promptInfluence: 0.76,
+    loop: false,
+    targetDb: -5.0,
+    maxTrimSeconds: 0.95,
+    trim: true,
+    bassBoostDb: 2,
+    prompt: `${detail}, terrifying attack warning, ${DRY_VOCAL}`,
+  })),
 ];
 
 function loadApiKey(): string {
@@ -359,6 +396,9 @@ function polishClip(filePath: string, spec: CreatureAudioSpec): string {
   }
   if (!spec.loop && spec.maxTrimSeconds) {
     preFilters.push(`atrim=0:${spec.maxTrimSeconds.toFixed(3)}`);
+  }
+  if (spec.bassBoostDb && spec.bassBoostDb > 0) {
+    preFilters.push(`bass=g=${spec.bassBoostDb}:f=85:w=0.6`);
   }
 
   // Pass 1: mono 44.1 kHz WAV with optional leading-silence trim & duration cap.

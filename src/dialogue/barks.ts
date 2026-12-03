@@ -23,8 +23,8 @@ export interface BarkLine {
 }
 
 export interface BarkSpeech {
-  /** What is speaking now (barks never queue behind story/hint lines). */
-  speaking(): { priority: string } | null;
+  /** What is speaking now (barks never queue behind story/hint lines), and who, when known. */
+  speaking(): { priority: string; speaker?: string } | null;
   /** `overlap`: start at once, beside whatever else is speaking. */
   say(lineId: string, speaker: string, opts?: { overlap?: boolean }): void;
   stop?(lineId: string): void;
@@ -51,7 +51,18 @@ export interface BarkRule {
   count?: { n: number; within: number };
   /** Ignores the global cooldown (Jay's reaction sounds). */
   reaction?: boolean;
+  /**
+   * A callout that must be heard (Giles's "Reloading!", squad-gun-discipline D6): it skips the global cooldown and the
+   * scene/on-rails block (only a pause, menu, tutorial pop-up or flying stops it), and waits up to URGENT_WAIT s for an
+   * audible story line, or its speaker, to finish, then is dropped.
+   */
+  urgent?: boolean;
+  /** Never while the squadmate the event is about is held by a scripted scene (squad-hit-reactions D10). */
+  unscripted?: boolean;
 }
+
+/** Seconds an urgent callout waits for an audible story line, or its own speaker, before it is dropped. */
+export const URGENT_WAIT = 2;
 
 const SQUAD = ['engineer', 'medic'] as const;
 /** Names the squad code may use for its members. */
@@ -74,7 +85,8 @@ const part = (p: Record<string, unknown>): string => String(p['part'] ?? p['limb
 export const BARK_RULES: readonly BarkRule[] = [
   { event: 'enemy:spotted', pool: 'spotted', cooldown: 15, who: 'squad' },
   { event: 'enemy:alerted', pool: 'spotted', cooldown: 15, who: 'squad' },
-  { event: 'squad:reloading', pool: 'reload', cooldown: 10, who: 'self' },
+  // Every reload is called out (squad-gun-discipline D6).
+  { event: 'squad:reloading', pool: 'reload', cooldown: 0, who: 'self', urgent: true },
   { event: 'enemy:died', pool: 'enemy_down', cooldown: 9, who: 'squad', chance: 0.7 },
   { event: 'enemy:killed', pool: 'enemy_down', cooldown: 9, who: 'squad', chance: 0.7 },
   { event: 'enemy:hit', pool: 'limb', cooldown: 10, who: 'squad', chance: 0.8, when: (p) => typeof p['severed'] === 'string' && !p['killed'] },
@@ -88,6 +100,9 @@ export const BARK_RULES: readonly BarkRule[] = [
   { event: 'player:revived', pool: 'jay_up', cooldown: 10, who: 'medic' },
   { event: 'squad:downed', pool: 'mate_down', cooldown: 6, who: 'other' },
   { event: 'squad:up', pool: 'mate_up', cooldown: 10, who: 'self' },
+  // A held or latched mate calls for help instead of grunting (squad-hit-reactions D10).
+  { event: 'squad:grabbed', pool: 'mate_grabbed', cooldown: 4, who: 'self', urgent: true, unscripted: true },
+  { event: 'squad:latched', pool: 'mate_latched', cooldown: 4, who: 'self', urgent: true, unscripted: true },
   { event: 'player:lowAmmo', pool: 'low_ammo', cooldown: 40, who: 'engineer' },
   { event: 'player:lowHealth', pool: 'low_health', cooldown: 30, who: 'medic' },
   { event: 'group:cleared', pool: 'cleared', cooldown: 12, who: 'squad' },
@@ -108,10 +123,15 @@ export const HURT_DELAY = 0.09;
 export function hurtTier(severity: number): number {
   return severity < 0.3 ? 0 : severity < 0.7 ? 1 : 2;
 }
+/**
+ * A squadmate's reaction to a hit (squad-hit-reactions D10): a line of his own from this pool, on Jay's `HURT_GAP` and
+ * `HURT_DELAY`, kept per mate.
+ */
+export const MATE_HURT_POOL = 'mate_hurt';
 /** Seconds after the last combat event that still count as "in combat". */
 export const COMBAT_HOLD = 8;
 /** Events that mean a fight is on. */
-const COMBAT_EVENTS = ['enemy:spotted', 'enemy:alerted', 'enemy:hit', 'enemy:attack', 'enemy:grab', 'player:damaged', 'player:grabbed', 'weapon:fired', 'combat:first', 'squad:downed'];
+const COMBAT_EVENTS = ['enemy:spotted', 'enemy:alerted', 'enemy:hit', 'enemy:attack', 'enemy:grab', 'player:damaged', 'player:grabbed', 'weapon:fired', 'combat:first', 'squad:downed', 'squad:hurt', 'squad:grabbed', 'squad:latched'];
 
 export interface RoomCommentarySpec {
   readonly lineId: string;
@@ -144,6 +164,8 @@ export interface BarkDeps {
   random?: () => number;
   /** Barks stay quiet (on rails, cutscene, paused). */
   blocked?: () => boolean;
+  /** Paused, a menu or tutorial pop-up, or flying: even urgent callouts stay quiet (defaults to `blocked`). */
+  paused?: () => boolean;
   /** Jay is held: the grab has its own sound, so hits make none. */
   grabbed?: () => boolean;
   rules?: readonly BarkRule[];
@@ -160,6 +182,8 @@ export interface BarkDeps {
   setFlag?: (name: string) => void;
   /** Optional override list of contextual room remarks (defaults to ROOM_COMMENTARY). */
   roomCommentary?: readonly RoomCommentarySpec[];
+  /** A squadmate (`engineer`, `medic`) is held by a scripted scene: he makes no hit reaction or call (squad-hit-reactions D10). */
+  mateScripted?: (id: string) => boolean;
 }
 
 export class BarkSystem {
@@ -181,6 +205,12 @@ export class BarkSystem {
   private hurtLast: { tier: number; at: number } | null = null;
   /** The reaction waiting out `HURT_DELAY`. */
   private hurtDue: { id: string; at: number } | null = null;
+  /** Each squadmate's last hit reaction: its tier, when it started and the line it said (once said). */
+  private readonly mateHurtLast = new Map<string, { tier: number; at: number; line: string | null }>();
+  /** Each squadmate's reaction waiting out `HURT_DELAY`. */
+  private readonly mateHurtDue = new Map<string, number>();
+  /** An urgent callout waiting for an audible story line or its speaker to finish, until `until`. */
+  private urgentDue: { rule: BarkRule; payload: Record<string, unknown>; until: number } | null = null;
   private readonly random: () => number;
 
   constructor(deps: BarkDeps) {
@@ -207,7 +237,50 @@ export class BarkSystem {
       }),
       // The hit that downs him draws the heavy cry, whatever its size.
       deps.bus.on('player:downed', () => this.hurt(HURT_LINES.length - 1)),
+      // A squadmate's hit: a grunt of his own. A grab or a latch calls for help instead (its rule above).
+      deps.bus.on('squad:hurt', (p) => {
+        const hit = p as { kind?: string; severity?: number } | undefined;
+        const id = whoOf(p);
+        if (id && hit?.kind !== 'grab' && hit?.kind !== 'latch' && typeof hit?.severity === 'number') this.mateHurt(id, hurtTier(hit.severity));
+      }),
     );
+  }
+
+  /** An `unscripted` rule about a squadmate a scripted scene holds. */
+  private scriptedFor(rule: BarkRule, p: Record<string, unknown>): boolean {
+    if (!rule.unscripted || !this.d.mateScripted) return false;
+    const id = whoOf(p);
+    return id !== null && this.d.mateScripted(id);
+  }
+
+  /** A story line is up: no reaction plays over it. */
+  private storyUp(): boolean {
+    return this.d.speech.speaking()?.priority === 'story';
+  }
+
+  /** A squadmate reacts aloud to a hit of `tier`, a moment after it; within HURT_GAP only a heavier hit replaces it (D10). */
+  private mateHurt(id: string, tier: number): void {
+    if (!this.pools.get(MATE_HURT_POOL)?.some((l) => l.speaker === id)) return;
+    if (this.d.blocked?.() || this.d.mateScripted?.(id) || this.storyUp()) return;
+    const last = this.mateHurtLast.get(id);
+    if (last && tier <= last.tier && this.now - last.at < HURT_GAP) return;
+    if (last?.line) this.d.speech.stop?.(last.line);
+    this.mateHurtLast.set(id, { tier, at: this.now, line: null });
+    this.mateHurtDue.set(id, this.now + HURT_DELAY);
+  }
+
+  /** Say a due squadmate reaction, unless a story line or a scripted scene has taken him since the hit. */
+  private sayMateHurt(id: string): void {
+    if (this.d.blocked?.() || this.d.mateScripted?.(id) || this.storyUp()) return;
+    let options = this.pools.get(MATE_HURT_POOL)!.filter((l) => l.speaker === id);
+    const key = `${MATE_HURT_POOL}:${id}`;
+    if (options.length > 1) options = options.filter((l) => l.id !== this.lastLine.get(key));
+    const line = options[Math.floor(this.random() * options.length) % options.length];
+    if (!line) return;
+    this.lastLine.set(key, line.id);
+    const last = this.mateHurtLast.get(id);
+    if (last) last.line = line.id;
+    this.d.speech.say(line.id, line.speaker, { overlap: true });
   }
 
   /** Jay reacts aloud to a hit of `tier`, a moment after it; a bigger one takes the place of a smaller. */
@@ -236,6 +309,16 @@ export class BarkSystem {
       this.d.speech.say(this.hurtDue.id, 'player', { overlap: true });
       this.hurtDue = null;
     }
+    for (const [id, at] of this.mateHurtDue) {
+      if (this.now < at - 1e-9) continue;
+      this.mateHurtDue.delete(id);
+      this.sayMateHurt(id);
+    }
+    const due = this.urgentDue;
+    if (due) {
+      this.urgentDue = null;
+      if (this.now <= due.until + 1e-9) this.urgent(due.rule, due.payload, due.until);
+    }
     const busy = this.d.speech.speaking() !== null || this.inCombat || (this.d.blocked?.() ?? false);
     this.updateRoomCommentary(dt, busy);
     const idleAfter = this.d.idleAfter === undefined ? 60 : this.d.idleAfter;
@@ -258,6 +341,9 @@ export class BarkSystem {
     this.dwellTime = 0;
     this.hurtLast = null;
     this.hurtDue = null;
+    this.mateHurtLast.clear();
+    this.mateHurtDue.clear();
+    this.urgentDue = null;
   }
 
   dispose(): void {
@@ -294,12 +380,14 @@ export class BarkSystem {
   fire(rule: BarkRule, payload: unknown): string | null {
     const p = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<string, unknown>;
     if (rule.when && !rule.when(p)) return null;
+    if (this.scriptedFor(rule, p)) return null;
     if (rule.count) {
       const list = (this.counts.get(rule) ?? []).filter((t) => this.now - t <= rule.count!.within);
       list.push(this.now);
       this.counts.set(rule, list);
       if (list.length < rule.count.n) return null;
     }
+    if (rule.urgent) return this.urgent(rule, p, this.now + URGENT_WAIT);
     if (this.d.blocked?.()) return null;
     if (this.now < (this.ready.get(rule) ?? 0)) return null;
     if (!rule.reaction && this.now < this.globalReady) return null;
@@ -318,7 +406,30 @@ export class BarkSystem {
     return line.id;
   }
 
-  private pick(poolName: string, rule: BarkRule, p: Record<string, unknown>): BarkLine | null {
+  /**
+   * An urgent callout: said now unless paused (dropped), or held while an audible story or hint line, or its own speaker, is
+   * talking, and tried again each update until `until` (D6).
+   */
+  private urgent(rule: BarkRule, p: Record<string, unknown>, until: number): string | null {
+    if ((this.d.paused ?? this.d.blocked)?.() || this.scriptedFor(rule, p)) return null;
+    if (this.now < (this.ready.get(rule) ?? 0)) return null;
+    const line = this.pick(rule.pool, rule, p, false);
+    if (!line) return null;
+    const speaking = this.d.speech.speaking();
+    if (speaking && (speaking.priority === 'story' || speaking.priority === 'hint' || speaking.speaker === line.speaker)) {
+      this.urgentDue = { rule, payload: p, until };
+      return null;
+    }
+    const said = this.pick(rule.pool, rule, p);
+    if (!said) return null;
+    this.ready.set(rule, this.now + rule.cooldown);
+    this.globalReady = Math.max(this.globalReady, this.now + GLOBAL_COOLDOWN);
+    this.lastLine.set(rule.pool, said.id);
+    this.d.speech.say(said.id, said.speaker);
+    return said.id;
+  }
+
+  private pick(poolName: string, rule: BarkRule, p: Record<string, unknown>, roll = true): BarkLine | null {
     const pool = this.pools.get(poolName);
     if (!pool?.length) return null;
     const who = rule.who ?? 'any';
@@ -344,6 +455,7 @@ export class BarkSystem {
     if (options.length === 0) return null;
     const last = this.lastLine.get(poolName);
     if (options.length > 1) options = options.filter((l) => l.id !== last);
+    if (!roll) return options[0] ?? null;
     return options[Math.floor(this.random() * options.length) % options.length] ?? null;
   }
 }

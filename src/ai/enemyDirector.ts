@@ -8,6 +8,7 @@ import { SLAM, slamFalloff } from '../actors/slam.ts';
 import type { EventBus } from '../core/events.ts';
 import { Rng } from '../core/rng.ts';
 import { Enemy, type AttackKind, type EnemyHost, type EnemyState, type EnemyTarget } from './enemy.ts';
+import type { HuntCue } from './hunt.ts';
 import type { EnemyTable, EnemyVariantId } from './enemyData.ts';
 import { segmentHit, type Navigator, type P3 } from './nav.ts';
 import { hears, inPlayerView, PERCEPTION, type NoiseKind, type SenseSource } from './perception.ts';
@@ -33,9 +34,14 @@ declare module '../core/events.ts' {
     'enemy:attack': { id: string; target: string; kind: AttackKind; amount: number };
     'enemy:grab': { id: string; target: string };
     'enemy:grabReleased': { id: string; reason: 'escaped' | 'shot' | 'died' | 'cleared' };
+    /** A crawler or dragger took hold of a squadmate's leg, and let go (squad-hit-reactions D6). */
+    'enemy:latch': { id: string; target: string };
+    'enemy:latchReleased': { id: string; reason: 'escaped' | 'shot' | 'died' | 'cleared' };
     'enemy:slam': { id: string; x: number; y: number; z: number };
     /** A dropping enemy hit the floor after falling `height` m (enemy-encounters). */
     'enemy:landed': { id: string; x: number; y: number; z: number; height: number };
+    /** A hunter started a burst or coiled to lunge, where it is (blade-creature-aggression D8: its shrieks). */
+    'enemy:hunt': { id: string; phase: HuntCue; x: number; y: number; z: number };
     /** A weapon hit an enemy (`by`: 'player' or a squad id). */
     'enemy:hit': { id: string; region: string; amount: number; severed: string | null; killed: boolean; weakSpot: boolean; by: string };
     /** Every enemy a spawn group produced is dead (sequences `waitFor` it; also `group:cleared:<group>`). */
@@ -81,7 +87,28 @@ export class EnemyDirector implements EnemyHost {
   readonly colliders: ColliderQuery;
   readonly rng: Rng;
   navEpoch = 0;
-  grabber: Enemy | null = null;
+  /** Who holds each target (grab or leg latch), by target id (squad-hit-reactions D4): one per target. */
+  private readonly holders = new Map<string, Enemy>();
+  /** The enemy holding the player (one at a time); kept for every caller that only cares about Jay. */
+  get grabber(): Enemy | null {
+    return this.holders.get('player') ?? null;
+  }
+  set grabber(e: Enemy | null) {
+    this.setHolder('player', e);
+  }
+  holderOf(targetId: string): Enemy | null {
+    return this.holders.get(targetId) ?? null;
+  }
+  setHolder(targetId: string, e: Enemy | null): void {
+    if (e) this.holders.set(targetId, e);
+    else this.holders.delete(targetId);
+  }
+  squadGrabbed(): boolean {
+    for (const [id, e] of this.holders) if (id !== 'player' && e.state === 'grab') return true;
+    return false;
+  }
+  /** Separation offsets of the bodies this step (a floor body's circle sits at its head end, D13). */
+  private readonly sepOff: THREE.Vector3[] = [];
   /** Debug: stop thinking and moving (bodies still animate). */
   frozen = false;
   /** Debug: enemies ignore the player (sight, sound and wake checks). */
@@ -152,8 +179,11 @@ export class EnemyDirector implements EnemyHost {
 
   /** Remove every enemy and anything queued (back to the title). */
   clear(): void {
-    if (this.grabber) this.grabber.target?.releaseGrab?.();
-    this.grabber = null;
+    for (const e of this.holders.values()) {
+      if (e.state === 'grab') e.target?.releaseGrab?.();
+      if (e.state === 'latch') e.target?.releaseLatch?.('cleared');
+    }
+    this.holders.clear();
     for (const e of this.list) e.dispose();
     this.list.length = 0;
     this.spawner.clear();
@@ -186,7 +216,14 @@ export class EnemyDirector implements EnemyHost {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]!;
       if (e.group !== group) continue;
-      if (this.grabber === e) this.onGrabEnd(e, 'cleared');
+      if (e.holding !== null) {
+        const t = e.target;
+        if (e.state === 'grab') t?.releaseGrab?.();
+        if (e.state === 'latch') t?.releaseLatch?.('cleared');
+        if (t) this.setHolder(t.id, null);
+        if (e.state === 'grab') this.onGrabEnd(e, 'cleared');
+        else this.onLatchEnd(e, 'cleared');
+      } else if (this.grabber === e) this.onGrabEnd(e, 'cleared');
       e.dispose();
       this.list.splice(i, 1);
     }
@@ -210,6 +247,9 @@ export class EnemyDirector implements EnemyHost {
       baseHp: (opts.hp ?? tuning.baseHp) * this.d.difficulty().enemyHp,
       ...(hero ? { hero: true, height: 2.15, build: 1.25, pose: 'hulk' } : {}),
     };
+    // A variant's own body profile (the R06 hunter's toughness, blade-creature-aggression D10); others keep the default.
+    const body = tuning.body;
+    if (body) spec.damageProfile = { weakSpotTaken: 1, poise: body.poise, ...(body.taken ? { taken: body.taken } : {}), ...(body.partHp ? { partHp: body.partHp } : {}) };
     // Imported bodies for the crowd only (ADR-0026). Own rng fork, so procedural spawns stay as they were.
     const model = opts.model !== undefined ? opts.model : hero ? (this.d.ctx.bodyModels?.get(HERO_MODEL) ? HERO_MODEL : null) : (this.d.ctx.bodyModels?.pick(variant, rng.fork('model')) ?? null);
     if (model) spec.model = model;
@@ -261,9 +301,12 @@ export class EnemyDirector implements EnemyHost {
     const sep = this.sep;
     const owner = this.sepOwner;
     this.sepN = 0;
-    for (const e of this.list) {
+    for (let i = 0; i < this.list.length; i++) {
+      const e = this.list[i]!;
       const fp = e.body.footprint;
-      this.put(e.planned.x, e.planned.z, fp.r, e.mobile ? fp.mass : Infinity, e.mobile ? e : null);
+      const off = (this.sepOff[i] ??= new THREE.Vector3());
+      e.sepOffset(off);
+      this.put(e.planned.x + off.x, e.planned.z + off.z, fp.r, e.mobile ? fp.mass : Infinity, e.mobile ? e : null);
     }
     for (const t of this.targets) {
       if (t.kind !== 'player' || !t.alive()) continue;
@@ -278,7 +321,8 @@ export class EnemyDirector implements EnemyHost {
     for (let i = 0; i < this.list.length; i++) {
       const e = this.list[i]!;
       const b = sep[i]!;
-      e.commit(dt, b.x, b.z, cameraPos, this);
+      const off = this.sepOff[i]!;
+      e.commit(dt, b.x - off.x, b.z - off.z, cameraPos, this);
     }
     this.fadeCorpses();
     this.reachCheckT -= dt;
@@ -519,6 +563,14 @@ export class EnemyDirector implements EnemyHost {
     this.d.events.emit('enemy:grabReleased', { id: e.id, reason });
   }
 
+  onLatch(e: Enemy): void {
+    this.d.events.emit('enemy:latch', { id: e.id, target: e.target?.id ?? '' });
+  }
+
+  onLatchEnd(e: Enemy, reason: 'escaped' | 'shot' | 'died' | 'cleared'): void {
+    this.d.events.emit('enemy:latchReleased', { id: e.id, reason });
+  }
+
   onDied(e: Enemy): void {
     this.d.events.emit('enemy:died', { id: e.id, variant: e.variant, group: e.group, x: e.motor.x, y: e.motor.y, z: e.motor.z, by: null });
     if (e.group && this.spawner.died(e.group)) {
@@ -532,6 +584,10 @@ export class EnemyDirector implements EnemyHost {
   onLand(e: Enemy, height: number): void {
     const p = e.motor;
     this.d.events.emit('enemy:landed', { id: e.id, x: p.x, y: p.y, z: p.z, height });
+  }
+
+  onHunt(e: Enemy, phase: HuntCue): void {
+    this.d.events.emit('enemy:hunt', { id: e.id, phase, x: e.motor.x, y: e.motor.y, z: e.motor.z });
   }
 
   onSlam(e: Enemy, at: THREE.Vector3): void {

@@ -213,6 +213,7 @@
       }
     },
     {
+      "id": "r06_power_box",
       "kit": "power_box",
       "pos": [
         -2.6,
@@ -399,7 +400,9 @@
       "group": "r06_cover",
       "active": false,
       "count": 1,
+      "variant": "bladeHunter",
       "look": "lab_creature",
+      "infection": 2,
       "hp": 90,
       "start": "drop"
     }

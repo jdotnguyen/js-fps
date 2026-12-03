@@ -54,6 +54,12 @@ export interface PrepareOptions {
   detailHands?: boolean;
   /** A creature's extra bones (openspec rig-necromorph, design D3). */
   creature?: CreatureRigOptions;
+  /**
+   * Blend the skin weights across seams where neighbouring vertices follow different joints outright (a crotch split down
+   * the middle between the thighs, an armpit between chest and arm), so the skin there stretches instead of tearing in
+   * floor poses (infected-floor-mocap D6). Default false.
+   */
+  smoothSeams?: boolean;
 }
 
 /** Which of a creature model's bones to keep as detail bones (from its profile, e.g. data/creatures/blade/creature.json). */
@@ -329,6 +335,154 @@ interface Vert {
   n: THREE.Vector3;
   uv: [number, number];
   joints: Array<[number, number]>; // [JOINT_INDEX, weight], heaviest first, max 4
+}
+
+/** A seam edge: neighbours closer than this (m, at reference height) whose weights differ by more than `SEAM_SPLIT` (L1). */
+const SEAM_EDGE = 0.04;
+const SEAM_SPLIT = 0.5;
+/**
+ * Skin within this of a seam is blended (m, the grid cell of the search too): each vertex with the skin joined to it within
+ * `SEAM_BLUR`, over `SEAM_PASSES` passes.
+ */
+const SEAM_REACH = 0.1;
+const SEAM_BLUR = 0.06;
+const SEAM_PASSES = 5;
+
+/**
+ * Blend skin weights across seams (`PrepareOptions.smoothSeams`, infected-floor-mocap D6). A short edge whose two ends follow
+ * mostly different joints tears open as soon as those joints part (the legs spread, an arm reaches forward on all fours).
+ * Round each such seam each vertex takes the mean of the skin joined to it by the mesh's edges within a few centimetres, so the change from one joint to the next spreads over that much skin however fine
+ * the mesh; the patch fades back to the source weights toward its edge, and skin that only lies near a seam (a hand hanging
+ * by the thigh) never mixes with it. Each vertex keeps its four heaviest joints.
+ */
+function* smoothSeamWeights(
+  tris: ReadonlyArray<{ v: [Vert, Vert, Vert] }>,
+  due: () => boolean,
+  pause: () => Generator<void, void, void>,
+): Generator<void, void, void> {
+  const near = new Map<Vert, Set<Vert>>();
+  const link = (a: Vert, b: Vert): void => {
+    if (a === b) return;
+    let set = near.get(a);
+    if (!set) near.set(a, (set = new Set()));
+    set.add(b);
+  };
+  for (const t of tris) {
+    if (due()) yield* pause();
+    for (let k = 0; k < 3; k++) {
+      link(t.v[k]!, t.v[(k + 1) % 3]!);
+      link(t.v[(k + 1) % 3]!, t.v[k]!);
+    }
+  }
+  const cell = SEAM_REACH;
+  const grid = new Map<string, Vert[]>();
+  for (const v of near.keys()) {
+    const k = `${Math.floor(v.p.x / cell)},${Math.floor(v.p.y / cell)},${Math.floor(v.p.z / cell)}`;
+    let list = grid.get(k);
+    if (!list) grid.set(k, (list = []));
+    list.push(v);
+  }
+  const split = (a: Vert, b: Vert): number => {
+    const wb = new Map(b.joints);
+    let d = 0;
+    for (const [j, w] of a.joints) {
+      d += Math.abs(w - (wb.get(j) ?? 0));
+      wb.delete(j);
+    }
+    for (const w of wb.values()) d += w;
+    return d;
+  };
+  const seam = new Set<Vert>();
+  for (const [a, list] of near) {
+    if (due()) yield* pause();
+    for (const b of list) if (a.p.distanceTo(b.p) < SEAM_EDGE && split(a, b) > SEAM_SPLIT) seam.add(a);
+  }
+  if (seam.size === 0) return;
+  // How far into the blend each vertex near a seam is: 1 on the seam, 0 at SEAM_REACH from it.
+  const reach = new Map<Vert, number>();
+  for (const s of seam) {
+    if (due()) yield* pause();
+    const cx = Math.floor(s.p.x / cell);
+    const cy = Math.floor(s.p.y / cell);
+    const cz = Math.floor(s.p.z / cell);
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++) {
+      for (const v of grid.get(`${x},${y},${z}`) ?? []) {
+        const k = 1 - v.p.distanceTo(s.p) / SEAM_REACH;
+        if (k > (reach.get(v) ?? 0)) reach.set(v, k);
+      }
+    }
+  }
+  // Each blended vertex's patch: the skin joined to it within SEAM_BLUR (walked along the mesh), tent-weighted by distance.
+  // Its own neighbours always count, however long the edge (coarse skin); beyond them, only skin within SEAM_BLUR.
+  const slot = new Map<Vert, number>();
+  const slotOf = (v: Vert): number => {
+    let i = slot.get(v);
+    if (i === undefined) slot.set(v, (i = slot.size));
+    return i;
+  };
+  const region = [...reach];
+  const patches: Array<{ at: number; blend: number; idx: Int32Array; w: Float32Array }> = [];
+  const queue: Vert[] = [];
+  const visited = new Set<Vert>();
+  for (const [v, k] of region) {
+    if (due()) yield* pause();
+    const blend = THREE.MathUtils.smoothstep(k, 0, 0.6);
+    if (blend <= 0) continue;
+    queue.length = 0;
+    visited.clear();
+    queue.push(v);
+    visited.add(v);
+    for (let q = 0; q < queue.length; q++) {
+      const u = queue[q]!;
+      for (const n of near.get(u) ?? []) {
+        if (visited.has(n) || (u !== v && n.p.distanceTo(v.p) >= SEAM_BLUR)) continue;
+        visited.add(n);
+        queue.push(n);
+      }
+    }
+    const idx = new Int32Array(queue.length);
+    const w = new Float32Array(queue.length);
+    let total = 0;
+    queue.forEach((u, i) => {
+      idx[i] = slotOf(u);
+      w[i] = Math.max(0.15, 1 - u.p.distanceTo(v.p) / SEAM_BLUR);
+      total += w[i]!;
+    });
+    for (let i = 0; i < w.length; i++) w[i]! /= total;
+    patches.push({ at: slotOf(v), blend, idx, w });
+  }
+  if (patches.length === 0) return;
+  // Dense weights over the touched vertices, blended pass by pass.
+  let joints = 0;
+  for (const v of slot.keys()) for (const [j] of v.joints) joints = Math.max(joints, j + 1);
+  const verts = [...slot.keys()];
+  let cur = new Float32Array(verts.length * joints);
+  verts.forEach((v, i) => {
+    for (const [j, x] of v.joints) cur[i * joints + j] = x;
+  });
+  for (let pass = 0; pass < SEAM_PASSES; pass++) {
+    const next = cur.slice();
+    for (const p of patches) {
+      if (due()) yield* pause();
+      const o = p.at * joints;
+      for (let j = 0; j < joints; j++) next[o + j] = (1 - p.blend) * cur[o + j]!;
+      for (let i = 0; i < p.idx.length; i++) {
+        const u = p.idx[i]! * joints;
+        const f = p.blend * p.w[i]!;
+        for (let j = 0; j < joints; j++) next[o + j]! += f * cur[u + j]!;
+      }
+    }
+    cur = next;
+  }
+  for (const p of patches) {
+    const o = p.at * joints;
+    const top: Array<[number, number]> = [];
+    for (let j = 0; j < joints; j++) if (cur[o + j]! > 1e-4) top.push([j, cur[o + j]!]);
+    top.sort((x, y) => y[1] - x[1]);
+    top.length = Math.min(top.length, 4);
+    const sum = top.reduce((s, [, x]) => s + x, 0);
+    if (sum > 0) verts[p.at]!.joints = top.map(([j, x]) => [j, x / sum] as [number, number]);
+  }
 }
 
 /**
@@ -712,6 +866,8 @@ export function* prepareBodyModelSteps(root: THREE.Object3D, opts: PrepareOption
       v.p.applyMatrix4(norm);
     }
   }
+
+  if (opts.smoothSeams) yield* smoothSeamWeights(tris, due, pause);
 
   // Joint rest positions (world), then parent-relative offsets.
   const world = {} as Record<JointName, THREE.Vector3>;

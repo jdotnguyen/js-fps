@@ -176,6 +176,7 @@
       }
     },
     {
+      "id": "hydro_workstation",
       "kit": "hydro_workstation",
       "pos": [
         44,

@@ -92,3 +92,22 @@ test('the scene counts the same lights with the squad near, far, split and with 
     assert.equal(b!.weaponLight.intensity > 0, on);
   }
 });
+
+test('Okafor\'s light is a chest lamp (squad-gun-discipline D7): it shines from his chest, adds no light, and Giles\'s stays at his muzzle', () => {
+  const { squad, scene } = setup();
+  const before = lightSet(scene);
+  const okafor = squad.mate('medic');
+  const giles = squad.mate('engineer');
+  squad.setFlashlight(undefined, true);
+  squad.setAim(['okafor'], () => ({ x: 0, y: 1, z: -6 }));
+  squad.update(1 / 60, null);
+  assert.deepEqual(lightSet(scene), before, 'the same lights');
+  const chest = okafor.body.jointWorld('chest', new THREE.Vector3());
+  assert.ok(okafor.weaponLight.position.distanceTo(chest) < 0.25, 'from his chest');
+  assert.ok(okafor.chestLamp?.visible, 'the lamp housing shows while it is on');
+  assert.deepEqual(okafor.weaponLight.target.position.toArray(), [0, 1, -6], 'aimed at what he watches');
+  assert.equal(giles.chestLamp, null, 'Giles has no chest lamp');
+  squad.setFlashlight(undefined, false);
+  squad.syncWeaponLights();
+  assert.equal(okafor.chestLamp?.visible, false, 'dark when off');
+});

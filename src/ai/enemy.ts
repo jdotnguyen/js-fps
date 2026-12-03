@@ -4,6 +4,7 @@ import { DEFAULT_MOTOR, moveBody, type ColliderQuery, type MotorConfig, type Mot
 import { SLAM } from '../actors/slam.ts';
 import type { Rng } from '../core/rng.ts';
 import type { EnemyVariant, EnemyVariantId } from './enemyData.ts';
+import { HuntState, type HuntCue } from './hunt.ts';
 import type { Navigator, P3 } from './nav.ts';
 import { Memory, PERCEPTION, canSee, type SenseSource } from './perception.ts';
 
@@ -30,13 +31,15 @@ export type EnemyState =
   | 'windup'
   | 'recover'
   | 'grab'
+  | 'latch'
   | 'stagger'
   | 'playDead'
   | 'waking'
   | 'dropping'
   | 'dead';
 
-export type AttackKind = 'swipe' | 'bite' | 'grab' | 'slam';
+/** `latch`: a crawler or dragger holding a squadmate's leg (squad-hit-reactions D1, D6). */
+export type AttackKind = 'swipe' | 'bite' | 'grab' | 'slam' | 'latch';
 
 /** Something enemies hunt: the player or a squadmate (ADR-0011). */
 export interface EnemyTarget {
@@ -58,10 +61,24 @@ export interface EnemyTarget {
   inBeam?(p: THREE.Vector3): boolean;
   /** Flat view direction (play-deads wake when the player turns away). */
   view?(out: THREE.Vector3): THREE.Vector3;
-  /** Grab support (the player): start a grab from `source`; false if not possible now. */
-  grab?(source: THREE.Vector3): boolean;
+  /** Grab support (the player, squadmates): start a grab from `source` by enemy `by`; false if not possible now. */
+  grab?(source: THREE.Vector3, by?: string): boolean;
   isGrabbed?(): boolean;
   releaseGrab?(): void;
+  /**
+   * Leg-latch support (squadmates only, squad-hit-reactions D6, D13): a crawler (`crawl`) or dragger (`drag`) enemy `by`
+   * takes hold of the leg nearest `from`; false if not possible now. Jay's target has none, so crawlers only bite him.
+   */
+  latch?(by: string, from: THREE.Vector3, mode: 'crawl' | 'drag'): boolean;
+  isLatched?(): boolean;
+  /** The latch ended (stomp, shots, death, the mate going down): `reason` as for grabs. */
+  releaseLatch?(reason: 'escaped' | 'shot' | 'died' | 'cleared'): void;
+  /** Where the held leg's ankle (crawl) or shin (drag) is now, world space, or null if he has no such leg to hold. */
+  latchPoint?(out: THREE.Vector3): THREE.Vector3 | null;
+  /** Before a latch: his ankle nearer `from` (world), the one a latcher goes for (D13); null if none. */
+  latchAim?(from: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 | null;
+  /** A dragger's pull: drop to one knee for a moment (D6). */
+  pullDown?(): void;
 }
 
 /** What an enemy needs from its director. */
@@ -76,6 +93,17 @@ export interface EnemyHost {
   readonly lurchScale: number;
   /** The enemy currently holding the player, if any (one at a time). */
   grabber: Enemy | null;
+  /**
+   * The enemy holding (grabbing or latched onto) a target, by target id (squad-hit-reactions D4): one per target. The
+   * player's is `grabber`.
+   */
+  holderOf(targetId: string): Enemy | null;
+  setHolder(targetId: string, e: Enemy | null): void;
+  /** Is any squadmate grabbed now? Only one is held at a time (D4). */
+  squadGrabbed(): boolean;
+  /** A crawler or dragger took hold of a squadmate's leg, and let go (D6). */
+  onLatch?(e: Enemy): void;
+  onLatchEnd?(e: Enemy, reason: 'escaped' | 'shot' | 'died' | 'cleared'): void;
   blocked(a: P3, b: P3): boolean;
   onAlert(e: Enemy, source: SenseSource): void;
   onAttack(e: Enemy, target: EnemyTarget, kind: AttackKind, amount: number): void;
@@ -85,6 +113,8 @@ export interface EnemyHost {
   onSlam(e: Enemy, at: THREE.Vector3): void;
   /** A dropping enemy hit the floor after falling `height` m (enemy-encounters: a heard and felt landing). */
   onLand?(e: Enemy, height: number): void;
+  /** A hunter started a burst or coiled to lunge (blade-creature-aggression D8: its shrieks). */
+  onHunt?(e: Enemy, cue: HuntCue): void;
 }
 
 export interface EnemyInit {
@@ -117,8 +147,21 @@ const WAYPOINT_REACHED = 0.5;
 const STAND_OFF = 0.75;
 /** How long an enemy may make no progress before it gives up its path and sidesteps (DoD: < 2 s stuck). */
 const STUCK_TIME = 1.0;
-/** Crawlers and draggers bite low and close. */
-const CRAWL_REACH = 1.0;
+/**
+ * Crawlers and draggers bite low and close. A floor body lies forward of its origin (the fall tips it over its feet, so its
+ * head is about 1.5 m ahead of it): its reach and stand-off count from its head end, not its origin (squad-hit-reactions D13).
+ */
+const CRAWL_REACH = 0.75;
+/** A crawler or dragger stops closing once its head end is this near the target's feet (D13). */
+export const CRAWL_STANDOFF = 0.5;
+/** A floor body's pelvis keeps at least this far from its target's feet, whatever happens (D13; the latch-contact test). */
+export const CRAWL_ROOT_MIN = 0.85;
+/** The separation circle of a floor body sits this far back from its head end (its radius is the body's footprint). */
+const CRAWL_SEP_BACK = 0.16;
+/** Squadmates are grabbed at this share of the variant's grab chance on Jay (D4). */
+export const SQUAD_GRAB_SHARE = 0.5;
+/** The leg latch (D6, D13): the low reach (s), grip (s), pull-in (s), bite and claw ticks (s), dragger pull (s). */
+export const LATCH = { reach: 0.45, grip: 0.15, pullIn: 0.3, biteEvery: 0.6, clawEvery: 0.5, pullAt: 1.2, release: 0.25 } as const;
 /**
  * Most a target's feet may be above or below the enemy's for an attack to start or land: Jay on a 1 m crate is
  * in reach, anyone through a floor or ceiling (every gap in the slice is 3.2 m or more) is not.
@@ -127,6 +170,19 @@ export const REACH_DY = 1.2;
 /** Damage taken while holding the player that makes the grabber let go (a teammate shooting it off). */
 export const GRAB_BREAK_DAMAGE = 30;
 const GRAB_TICK = 0.25;
+/** The latch hand sits this far out from the bone toward the latcher (m): on the skin, not in it (D13). */
+const LATCH_CONTACT = 0.07;
+/** A latcher's head keeps this far from the held mate's feet (flat, m): clear of his shins and the held foot (D13). */
+const LATCH_HEAD_CLEAR = 0.34;
+/** Where a latcher's head end heads for: this far short of the ankle it means to hold (m, D13). */
+const LATCH_APPROACH = 0.32;
+/** How far ahead of the hunter its lunge strikes, and lands short of its target (m, blade-creature-aggression D4). */
+const LUNGE_REACH = 0.6;
+/** The weave leans the route toward a point this far ahead and this far out (amplitude over lookahead), probed this far. */
+const WEAVE_LOOKAHEAD = 2;
+const WEAVE_PROBE = 1.2;
+/** How fast the hunter twists toward its target while falling and kneeling (rad/s). */
+const LANDING_TURN = 4;
 /** Limp (ADR-0019, 0.4 at the threshold up to 1) at which lurch bursts stop. */
 export const LIMP_NO_LURCH = 0.7;
 
@@ -155,10 +211,12 @@ export class Enemy {
   grabDamage = 0;
   /** Free-form debug text: why the last decision was made. */
   note = '';
+  /** The R06 hunter's hunt (blade-creature-aggression), or null for every other variant. */
+  readonly hunt: HuntState | null;
 
   private readonly home = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
-  private readonly opts: { maxSpeed?: number; turnRate?: number } = {};
+  private readonly opts: { maxSpeed?: number; turnRate?: number; accel?: number } = {};
   private readonly desired = new THREE.Vector3();
   private readonly goal = new THREE.Vector3();
   private readonly targetFeet = new THREE.Vector3();
@@ -180,6 +238,18 @@ export class Enemy {
   private stateDur = 0;
   private grabTick = 0;
   private strikeSide: 'L' | 'R' = 'R';
+  /**
+   * A floor body's head end from its origin (flat, world; zero standing): its reach, stand-off and separation count from
+   * there (squad-hit-reactions D13).
+   */
+  readonly headOff = new THREE.Vector3();
+  /** This windup ends in a leg latch, not a bite (D6). */
+  private latchWindup = false;
+  private latchTick = 0;
+  private latchPulled = false;
+  /** Damage taken while latched (shot off at GRAB_BREAK_DAMAGE, as a grab). */
+  private latchDamage = 0;
+  private readonly latchAt = new THREE.Vector3();
   /** Floor a dropping enemy lands on, and the height it fell from. */
   private dropTo = 0;
   private dropFrom = 0;
@@ -200,6 +270,10 @@ export class Enemy {
     this.thinkT = thinkOffset;
     this.lurchT = rng.range(init.tuning.lurch[2], init.tuning.lurch[3]);
     this.wanderT = rng.range(1, 5);
+    // The hunter (design D1, D5): its own random stream and its motion style. Nothing here runs for other variants.
+    const hunt = init.tuning.hunt;
+    this.hunt = hunt ? new HuntState(hunt, rng.fork('hunt')) : null;
+    if (hunt) this.body.setHuntStyle(hunt.style);
     const start = init.start ?? 'stand';
     if (start === 'playDead') {
       this.body.playDead(rng.pick(['corpseProne', 'corpseSupine', 'corpseSide']));
@@ -209,8 +283,9 @@ export class Enemy {
       this.body.getUp();
       this.setState('waking');
     } else if (start === 'drop') {
-      // Out of the vent belly first: falls flat, hits the deck, then gets up from the landing.
-      this.body.playDead('corpseProne');
+      // Out of the vent belly first: falls flat, hits the deck, then gets up from the landing. The hunter falls with its legs
+      // drawn up instead, to land on its knees (blade-creature-aggression design D6).
+      this.body.playDead(hunt?.landing?.fall ?? 'corpseProne');
       this.dropFrom = init.pos.y;
       this.dropTo = Math.min(init.dropTo ?? init.pos.y, init.pos.y);
       this.motor.grounded = false;
@@ -237,6 +312,21 @@ export class Enemy {
     return this.body.spec.hero === true;
   }
 
+  /** Holding a squadmate's leg (squad-hit-reactions D6). */
+  get latching(): boolean {
+    return this.state === 'latch';
+  }
+
+  /** The id of the target this enemy grabs or holds by the leg, or null. */
+  get holding(): string | null {
+    return this.state === 'grab' || this.state === 'latch' ? (this.target?.id ?? null) : null;
+  }
+
+  /** Seconds into the latch (0 when not latched): reach is over, then grip, pull-in, bite (D13). */
+  get latchT(): number {
+    return this.state === 'latch' ? this.stateT : 0;
+  }
+
   /** Moves under its own steering (separation pushes it); play-deads and corpses are immovable. */
   get mobile(): boolean {
     const s = this.body.state;
@@ -245,7 +335,7 @@ export class Enemy {
 
   /** Awake and hunting (counts as "in combat"). */
   get engaged(): boolean {
-    return this.state === 'chase' || this.state === 'windup' || this.state === 'recover' || this.state === 'grab' || this.state === 'alerted' || this.state === 'stagger';
+    return this.state === 'chase' || this.state === 'windup' || this.state === 'recover' || this.state === 'grab' || this.state === 'latch' || this.state === 'alerted' || this.state === 'stagger';
   }
 
   // ---------------------------------------------------------------- control
@@ -270,11 +360,21 @@ export class Enemy {
     if (this.state === 'dormant' || this.state === 'search') this.alert(host, source);
   }
 
-  /** Stagger (shove, shotgun blast, lost limb): stop, no attack, then back to the chase. */
-  stagger(seconds: number, host: EnemyHost): void {
+  /**
+   * Stagger (shove, shotgun blast, lost limb): stop, no attack, then back to the chase. A hunter is not staggered again by
+   * hits for its stagger cooldown (design D7); `force` (a broken or escaped grab) staggers it anyway.
+   */
+  stagger(seconds: number, host: EnemyHost, force = false): void {
     if (this.state === 'dead' || this.state === 'playDead' || this.state === 'waking' || this.state === 'dropping') return;
+    const H = this.hunt;
+    if (H) {
+      if (!force && H.staggerCd > 0) return;
+      H.staggered();
+      this.endLunge();
+    }
     this.body.stagger(seconds);
     if (this.state === 'grab') this.endGrab(host, 'shot');
+    if (this.state === 'latch') this.endLatch(host, 'shot');
     this.setState('stagger', seconds);
     this.body.charge = 0;
   }
@@ -295,7 +395,14 @@ export class Enemy {
     if (this.state === 'grab') {
       this.grabDamage += amount;
       const loc = this.body.locomotion;
-      if (this.grabDamage >= GRAB_BREAK_DAMAGE || !loc.canGrabL || !loc.canGrabR) this.stagger(this.tuning.stagger, host);
+      if (this.grabDamage >= GRAB_BREAK_DAMAGE || !loc.canGrabL || !loc.canGrabR) this.stagger(this.tuning.stagger, host, true);
+    } else if (this.state === 'latch') {
+      // Jay (or anyone) shooting it off the leg (squad-hit-reactions "Jay can free a held squadmate").
+      this.latchDamage += amount;
+      if (this.latchDamage >= GRAB_BREAK_DAMAGE || !this.body.limbAttached(this.strikeSide, true)) this.stagger(this.tuning.stagger, host, true);
+    } else if (this.hunt && amount > 0 && this.state !== 'playDead') {
+      // The hunter flinches through light hits; hits adding up to a heavy one stagger it (design D7).
+      if (this.hunt.hit(amount)) this.stagger(this.tuning.stagger, host);
     }
     if (this.state === 'playDead') this.wake();
     if (from && (this.state === 'dormant' || this.state === 'search')) this.sense(from, 'sound', by, host);
@@ -312,6 +419,9 @@ export class Enemy {
     this.stateT += dt;
     this.memory.update(dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
+    this.hunt?.tick(dt);
+    // A lunge belongs to the chase: anything else (a stagger, a grab, death) ends it.
+    if (this.hunt && this.state !== 'chase' && (this.hunt.phase === 'coil' || this.hunt.phase === 'leap')) this.endLunge();
     if (this.state !== 'dead' && !body.alive) this.die(host);
     if (this.state === 'dead') {
       this.deadFor += dt;
@@ -321,6 +431,7 @@ export class Enemy {
     }
     if (this.state === 'dropping') {
       this.fall(dt, host);
+      this.faceTargetWhileLanding(dt);
       this.planned.copy(body.group.position);
       body.steer(null, dt);
       return;
@@ -334,6 +445,7 @@ export class Enemy {
     let desired: THREE.Vector3 | null = null;
     let maxSpeed: number | undefined;
     let turnRate: number | undefined;
+    let accel: number | undefined;
     body.lookTarget = null;
     body.speedScale = 1;
     if (this.state !== 'windup' && this.state !== 'chase') body.charge = 0;
@@ -344,15 +456,21 @@ export class Enemy {
     const toX = this.targetFeet.x - this.motor.x;
     const toZ = this.targetFeet.z - this.motor.z;
     const dist = haveTarget ? Math.hypot(toX, toZ) : Infinity;
+    // A floor body reaches, stops and is held off from its head end (D13).
+    this.updateHeadOff(loc.mode !== 'walk');
+    const reachDist = loc.mode !== 'walk' && haveTarget ? Math.hypot(toX - this.headOff.x, toZ - this.headOff.z) : dist;
+    if (this.state !== 'windup' && this.state !== 'latch') body.latchReach = null;
 
     switch (this.state) {
       case 'playDead':
         break;
       case 'waking':
+        this.faceTargetWhileLanding(dt);
         if (body.state === 'alive') {
-          // Comes up hunting, with a fast first lurch (ADR-0007).
+          // Comes up hunting, with a fast first lurch (ADR-0007). The hunter breaks straight into a burst (design D6).
           this.lurchT = 0;
-          this.alert(host, 'touch', 0.15);
+          if (this.hunt) this.hunt.burstNow = true;
+          this.alert(host, 'touch', this.hunt ? 0 : 0.15);
         }
         break;
       case 'dormant':
@@ -400,6 +518,16 @@ export class Enemy {
           desired = this.heroChase(dt, host, dist, recent);
           break;
         }
+        if (this.hunt && loc.mode === 'walk') {
+          // The hunter's own approach and lunge (design D3, D4); crawling or dragging, it chases like any body.
+          const h = this.huntChase(dt, host, dist, recent, toX, toZ);
+          if (this.state !== 'chase') break;
+          desired = h.desired;
+          maxSpeed = h.maxSpeed;
+          turnRate = h.turnRate;
+          accel = h.accel;
+          break;
+        }
         // Pursuit at the variant's own walk speed (m/s): a rusher hunts at twice a shambler's (add-rusher-monster).
         body.speedScale = this.tuning.walk / ENEMY_WALK_SPEED;
         // Lurch bursts at the variant's lurch speed (m/s) for its lurch seconds, every min-max s (scaled by difficulty), walking bodies only.
@@ -413,12 +541,27 @@ export class Enemy {
         if (this.lurchLeft > 0) body.speedScale = this.tuning.lurch[0] / ENEMY_WALK_SPEED;
         body.charge = recent && !loc.blind && dist < 2.6 ? 1 : 0;
         const reach = this.reach();
-        if (recent && dist <= reach && this.sameLevel() && this.canStartAttack(toX, toZ)) {
-          this.setState('windup', this.tuning.attack.windup);
-          this.strikeSide = loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L';
+        // A crawler or dragger going for a leg it can hold (D6, D13) closes on a point short of his nearer ankle, its reaching
+        // shoulder within an arm of it and its head clear of his feet; then it reaches (a short windup, arm out low).
+        const approach = recent && dist < 2.5 && this.sameLevel() ? this.latchApproach(host) : null;
+        if (approach) {
+          if (approach.ready && this.attackCd <= 0 && !body.staggered && body.state === 'alive') {
+            this.latchWindup = true;
+            this.setState('windup', LATCH.reach);
+            break;
+          }
+          desired = this.desired.copy(approach.go);
+          maxSpeed = approach.go.lengthSq() > 1e-6 ? undefined : 0;
+          turnRate = 3;
           break;
         }
-        if (recent && dist < STAND_OFF) {
+        if (recent && reachDist <= reach && this.sameLevel() && this.canStartAttack(toX, toZ)) {
+          this.strikeSide = loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L';
+          this.latchWindup = false;
+          this.setState('windup', this.tuning.attack.windup);
+          break;
+        }
+        if (recent && reachDist < (loc.mode === 'walk' ? STAND_OFF : CRAWL_STANDOFF)) {
           // Close: face it, don't walk into it.
           this.desired.set(toX, 0, toZ);
           desired = this.desired;
@@ -432,12 +575,23 @@ export class Enemy {
       case 'windup': {
         // Telegraph: arms up, jaw wide, tracking the target slowly (ADR-0007: 0.8 s).
         body.charge = 1;
-        body.windupSide = this.strikeSide;
+        body.windupSide = this.latchWindup ? null : this.strikeSide;
         body.grabbing = false;
         if (body.staggered) {
           body.windupSide = null;
+          body.latchReach = null;
           this.setState('stagger', 0.35);
           break;
+        }
+        if (this.latchWindup) {
+          // Reach: the arm goes out low toward the ankle over the windup (D13), its hand short of the leg until the grip.
+          const at = haveTarget ? (t!.latchPoint?.(this.latchAt) ?? null) : null;
+          if (at) {
+            this.contactPoint(at);
+            const u = Math.min(1, this.stateT / Math.max(0.01, this.stateDur));
+            body.latchReach = { side: this.strikeSide, at: this.latchAt, w: 0.85 * u * u * (3 - 2 * u) };
+            body.lookTarget = this.look.copy(this.latchAt);
+          } else body.latchReach = null;
         }
         if (haveTarget) {
           this.desired.set(toX, 0, toZ);
@@ -446,9 +600,16 @@ export class Enemy {
           turnRate = 1.6;
           body.lookTarget = this.look.copy(this.targetFeet).setY(this.targetFeet.y + 1.5);
         }
-        if (this.stateT >= this.stateDur) this.strike(host, dist, toX, toZ);
+        // The hunter stops hard out of a burst into its windup (design D3).
+        if (this.hunt) accel = 14;
+        if (this.stateT >= this.stateDur) this.strike(host, reachDist, toX, toZ);
         break;
       }
+      case 'latch':
+        desired = this.stepLatch(dt, host, toX, toZ);
+        maxSpeed = this.state === 'latch' ? this.latchCreep : 0;
+        turnRate = 1.2;
+        break;
       case 'recover':
         body.windupSide = null;
         body.grabbing = false;
@@ -459,7 +620,7 @@ export class Enemy {
         if (!tgt || !tgt.alive() || !(tgt.isGrabbed?.() ?? false)) {
           body.grabbing = false;
           this.endGrab(host, 'escaped');
-          this.stagger(1.0, host);
+          this.stagger(1.0, host, true);
           break;
         }
         this.desired.set(toX, 0, toZ);
@@ -492,6 +653,8 @@ export class Enemy {
     else delete opts.maxSpeed;
     if (turnRate !== undefined) opts.turnRate = turnRate;
     else delete opts.turnRate;
+    if (accel !== undefined) opts.accel = accel;
+    else delete opts.accel;
     const vel = body.steer(desired, dt, opts);
     this.planned.copy(body.group.position).addScaledVector(vel, dt);
     this.trackStuck(dt, desired !== null && (maxSpeed === undefined || maxSpeed > 0));
@@ -549,7 +712,10 @@ export class Enemy {
     m.vy = 0;
     m.grounded = true;
     this.body.group.position.y = m.y;
-    this.body.getUp();
+    // The hunter lands on its knees and rises into a run (design D6); everyone else unfolds as before.
+    const land = this.hunt?.cfg.landing?.sequence;
+    if (land !== undefined) this.body.getUp(land);
+    else this.body.getUp();
     this.setState('waking');
     host.onLand?.(this, this.dropFrom - this.dropTo);
   }
@@ -651,12 +817,43 @@ export class Enemy {
     let diff = Math.atan2(-toX, -toZ) - body.heading;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     const connects = t !== null && t.alive() && dist <= this.reach() * 1.2 && this.sameLevel() && Math.abs(diff) < 1.0;
-    const canGrab = loc.mode === 'walk' && loc.canGrabL && loc.canGrabR && !loc.biteOnly && host.grabber === null && t?.grab !== undefined && !(t.isGrabbed?.() ?? false);
-    if (connects && canGrab && host.rng.chance(this.tuning.attack.grabChance) && t!.grab!(this.headPos(tmpB))) {
+    const latch = this.latchWindup;
+    this.latchWindup = false;
+    if (latch) {
+      if (connects && this.canLatch(host) && t!.latch!(this.id, this.body.jointWorld(`upperArm_${this.strikeSide}`, tmpB), loc.mode === 'drag' ? 'drag' : 'crawl')) {
+        this.setState('latch');
+        this.latchTick = 0;
+        this.latchPulled = false;
+        this.latchDamage = 0;
+        this.latchCreep = 0;
+        host.setHolder(t!.id, this);
+        host.onLatch?.(this);
+        return;
+      }
+      // Missed the leg: the arm comes back (the release eases it), nothing lands.
+      this.body.latchReach = null;
+      this.setState('recover', this.tuning.attack.recover);
+      return;
+    }
+    // One grabber per target, one squadmate held at a time, the hunter never grabs a squadmate; a squadmate is grabbed at
+    // SQUAD_GRAB_SHARE of the chance on Jay (squad-hit-reactions D4).
+    const squadT = t?.kind === 'squad';
+    const canGrab =
+      loc.mode === 'walk' &&
+      loc.canGrabL &&
+      loc.canGrabR &&
+      !loc.biteOnly &&
+      t !== null &&
+      t.grab !== undefined &&
+      host.holderOf(t.id) === null &&
+      !(t.isGrabbed?.() ?? false) &&
+      !(squadT && (host.squadGrabbed() || this.hunt !== null));
+    const chance = this.tuning.attack.grabChance * (squadT ? SQUAD_GRAB_SHARE : 1);
+    if (connects && canGrab && host.rng.chance(chance) && t!.grab!(this.headPos(tmpB), this.id)) {
       this.setState('grab');
       this.grabDamage = 0;
       this.grabTick = 0;
-      host.grabber = this;
+      host.setHolder(t!.id, this);
       host.onGrab(this);
       return;
     }
@@ -670,12 +867,382 @@ export class Enemy {
     this.setState('recover', this.tuning.attack.recover);
   }
 
+  /**
+   * Let go of whatever it holds because the held one broke free (a squadmate's shove or stomp, squad-hit-reactions D5, D7):
+   * the grab or latch ends as 'escaped'. The caller staggers it.
+   */
+  letGo(host: EnemyHost): void {
+    if (this.state === 'grab') this.endGrab(host, 'escaped');
+    else if (this.state === 'latch') this.endLatch(host, 'escaped');
+  }
+
+  /** Can this body take hold of its target's leg now (D6)? A floor body with an arm, a target that supports it, nobody else holding it. */
+  private canLatch(host: EnemyHost): boolean {
+    const loc = this.body.locomotion;
+    const t = this.target;
+    if (loc.mode === 'walk' || loc.biteOnly || !(loc.canGrabL || loc.canGrabR) || this.hunt) return false;
+    if (!t || t.latch === undefined || !t.alive() || host.holderOf(t.id) !== null || (t.isLatched?.() ?? false) || (t.isGrabbed?.() ?? false)) return false;
+    return this.body.limbAttached(this.strikeSide, true);
+  }
+
+  private readonly approachTmp = { go: new THREE.Vector3(), ankle: new THREE.Vector3(), head: new THREE.Vector3(), sh: new THREE.Vector3(), el: new THREE.Vector3(), wr: new THREE.Vector3() };
+
+  /**
+   * The approach to a leg (D13): which arm reaches (the one whose shoulder is nearer his nearer ankle), where the head end
+   * should go (short of the ankle by LATCH_APPROACH, flat), and whether it is there. Null when this body cannot latch its
+   * target now (a standing body, no arm, Jay, someone already holding him).
+   */
+  private latchApproach(host: EnemyHost): { go: THREE.Vector3; ready: boolean } | null {
+    const loc = this.body.locomotion;
+    const t = this.target;
+    if (loc.mode === 'walk' || loc.biteOnly || !(loc.canGrabL || loc.canGrabR) || this.hunt || this.attackCd > 0) return null;
+    if (!t || t.latch === undefined || t.latchAim === undefined || host.holderOf(t.id) !== null || (t.isGrabbed?.() ?? false)) return null;
+    const c = this.approachTmp;
+    const body = this.body;
+    body.jointWorld('head', c.head);
+    if (!t.latchAim(c.head, c.ankle)) return null;
+    // The reaching arm: the attached one nearer the ankle.
+    let side: 'L' | 'R' = loc.canGrabR ? 'R' : 'L';
+    if (loc.canGrabL && loc.canGrabR) {
+      const dl = body.jointWorld('upperArm_L', c.sh).distanceTo(c.ankle);
+      side = body.jointWorld('upperArm_R', c.sh).distanceTo(c.ankle) <= dl ? 'R' : 'L';
+    }
+    this.strikeSide = side;
+    body.jointWorld(`upperArm_${side}`, c.sh);
+    body.jointWorld(`foreArm_${side}`, c.el);
+    body.jointWorld(`hand_${side}`, c.wr);
+    const arm = c.sh.distanceTo(c.el) + c.el.distanceTo(c.wr);
+    // Short of the ankle, on this body's side of it.
+    const out = c.go.set(c.head.x - c.ankle.x, 0, c.head.z - c.ankle.z);
+    if (out.lengthSq() < 1e-6) out.set(this.motor.x - c.ankle.x, 0, this.motor.z - c.ankle.z);
+    out.normalize();
+    const gx = c.ankle.x + out.x * LATCH_APPROACH - c.head.x;
+    const gz = c.ankle.z + out.z * LATCH_APPROACH - c.head.z;
+    const inReach = c.sh.distanceTo(c.ankle) <= arm * 0.95;
+    const headD = Math.hypot(c.head.x - this.targetFeet.x, c.head.z - this.targetFeet.z);
+    const ready = inReach || Math.hypot(gx, gz) < 0.1 || headD <= LATCH_HEAD_CLEAR;
+    // Never closer: once its head is at the clearance it stops and reaches from there.
+    if (headD <= LATCH_HEAD_CLEAR + 0.02) return { go: c.go.set(0, 0, 0), ready };
+    return { go: c.go.set(gx, 0, gz).normalize(), ready };
+  }
+
+  /** Root creep toward the held leg in the pull-in (m/s), never past CRAWL_ROOT_MIN (D13). */
+  private latchCreep = 0;
+
+  /**
+   * One step of the leg latch (D6, D13): grip, pull-in (haul toward the leg, the root no nearer than CRAWL_ROOT_MIN), then bite
+   * (crawler) or claw and pull down (dragger). The hand stays solved onto the ankle or shin throughout. Returns the facing.
+   */
+  private stepLatch(dt: number, host: EnemyHost, toX: number, toZ: number): THREE.Vector3 | null {
+    const tgt = this.target;
+    const body = this.body;
+    if (!tgt || !tgt.alive() || !(tgt.isLatched?.() ?? false) || body.staggered) {
+      // He kicked free or went down: let go and recoil.
+      this.endLatch(host, 'escaped');
+      this.stagger(0.6, host, true);
+      return null;
+    }
+    body.charge = 0.6;
+    body.windupSide = null;
+    const at = tgt.latchPoint?.(this.latchAt) ?? null;
+    if (at) {
+      this.contactPoint(at);
+      body.latchReach = { side: this.strikeSide, at: this.latchAt, w: 1 };
+      // Look at the calf, a little above the hand: the bite reads as a dip toward it.
+      body.lookTarget = this.look.copy(this.latchAt).setY(this.latchAt.y + 0.12);
+    }
+    const t = this.stateT;
+    const pullInEnd = LATCH.grip + LATCH.pullIn;
+    // Pull-in: haul the shoulder in until the arm holds the leg comfortably bent, while the pelvis has room (never inside
+    // CRAWL_ROOT_MIN) and the head is clear of his legs (D13). The haul goes toward the held point, not his middle.
+    this.latchCreep = 0;
+    const creepTo = at ? this.creepTarget(at) : null;
+    if (t >= LATCH.grip && creepTo) {
+      this.latchCreep = t < pullInEnd ? 0.45 : 0.25;
+      return this.desired.copy(creepTo);
+    }
+    if (t >= pullInEnd) {
+      const drag = body.locomotion.mode === 'drag';
+      const every = drag ? LATCH.clawEvery : LATCH.biteEvery;
+      this.latchTick -= dt;
+      if (this.latchTick <= 0) {
+        this.latchTick += every;
+        const amount = drag ? this.tuning.attack.grabDps * 0.5 * every : this.tuning.attack.biteDamage;
+        // A crawler bites (no arm named), a dragger claws with its holding hand.
+        tgt.hurt(amount, this.headPos(tmpB), 'latch', drag ? this.strikeSide : undefined);
+        host.onAttack(this, tgt, 'latch', amount);
+      }
+      if (drag && !this.latchPulled && t >= LATCH.pullAt) {
+        this.latchPulled = true;
+        tgt.pullDown?.();
+      }
+    }
+    // Holding: it keeps the heading it gripped with. Turning to face his middle would swing the holding shoulder off the
+    // leg and drag the hand along his shin (D13).
+    void toX;
+    void toZ;
+    return null;
+  }
+
+  private readonly creepTmp = { sh: new THREE.Vector3(), el: new THREE.Vector3(), hd: new THREE.Vector3(), wr: new THREE.Vector3() };
+
+  /**
+   * Which way to haul in toward the held point (flat), or null when close enough: the shoulder is within 85% of the arm's
+   * length of it, or the pelvis is at CRAWL_ROOT_MIN, or the head is at LATCH_HEAD_CLEAR from his feet (D13).
+   */
+  private creepTarget(at: THREE.Vector3): THREE.Vector3 | null {
+    const c = this.creepTmp;
+    const s = this.strikeSide;
+    const body = this.body;
+    body.jointWorld(`upperArm_${s}`, c.sh);
+    body.jointWorld(`foreArm_${s}`, c.el);
+    body.jointWorld(`hand_${s}`, c.wr);
+    const arm = c.sh.distanceTo(c.el) + c.el.distanceTo(c.wr);
+    if (c.sh.distanceTo(at) <= arm * 0.85) return null;
+    if (this.pelvisDistance() <= CRAWL_ROOT_MIN + 0.04) return null;
+    body.jointWorld('head', c.hd);
+    if (Math.hypot(c.hd.x - this.targetFeet.x, c.hd.z - this.targetFeet.z) <= LATCH_HEAD_CLEAR) return null;
+    const out = tmpB.set(at.x - c.sh.x, 0, at.z - c.sh.z);
+    return out.lengthSq() > 1e-6 ? out.normalize() : null;
+  }
+
+  /** The held point moved out from the bone toward this body by the contact offset, so the hand sits on the skin (D13). */
+  private contactPoint(at: THREE.Vector3): void {
+    const dx = this.motor.x + this.headOff.x - at.x;
+    const dz = this.motor.z + this.headOff.z - at.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 1e-3) {
+      at.x += (dx / d) * LATCH_CONTACT;
+      at.z += (dz / d) * LATCH_CONTACT;
+    }
+  }
+
+  /** Flat distance from this body's pelvis to its target's feet (the latch-contact rule, D13). */
+  pelvisDistance(): number {
+    const p = this.body.jointWorld('pelvis', tmpA);
+    return Math.hypot(p.x - this.targetFeet.x, p.z - this.targetFeet.z);
+  }
+
+  /** Let go of the leg (stomp, shots, death, the mate going down): the hand opens and eases back (D13). */
+  private endLatch(host: EnemyHost, reason: 'escaped' | 'shot' | 'died' | 'cleared'): void {
+    this.body.latchReach = null;
+    this.latchCreep = 0;
+    const held = this.target;
+    if (held && host.holderOf(held.id) === this) host.setHolder(held.id, null);
+    if (held?.isLatched?.()) held.releaseLatch?.(reason);
+    if (this.state === 'latch') this.setState('recover', LATCH.release);
+    host.onLatchEnd?.(this, reason);
+  }
+
+  /** Where a floor body's head end is from its origin, live (D13). */
+  private updateHeadOff(floor: boolean): void {
+    if (!floor || this.body.state !== 'alive') {
+      this.headOff.set(0, 0, 0);
+      return;
+    }
+    const head = this.body.jointWorld('head', tmpA);
+    this.headOff.set(head.x - this.motor.x, 0, head.z - this.motor.z);
+    const len = this.headOff.length();
+    if (len > 2.2) this.headOff.multiplyScalar(2.2 / len);
+  }
+
+  /** Where this body's separation circle sits from its origin: its head end, a little back, for a floor body (D13). */
+  sepOffset(out: THREE.Vector3): THREE.Vector3 {
+    const len = this.headOff.length();
+    if (len < 1e-3) return out.set(0, 0, 0);
+    return out.copy(this.headOff).multiplyScalar(Math.max(0, len - CRAWL_SEP_BACK) / len);
+  }
+
   private endGrab(host: EnemyHost, reason: 'escaped' | 'shot' | 'died' | 'cleared'): void {
     this.body.grabbing = false;
+    const held = this.target?.id;
+    if (held !== undefined && host.holderOf(held) === this) host.setHolder(held, null);
     if (host.grabber === this) host.grabber = null;
     if (this.target?.isGrabbed?.()) this.target.releaseGrab?.();
     if (this.state === 'grab') this.setState('recover', 0.3);
     host.onGrabEnd(this, reason);
+  }
+
+  /**
+   * The hunter's chase (blade-creature-aggression design D3, D4): stalk with a weave, freeze, burst, a hard stop into the
+   * windup, or a coiled lunge that commits to its heading and strikes once where it lands.
+   */
+  private huntChase(dt: number, host: EnemyHost, dist: number, recent: boolean, toX: number, toZ: number): { desired: THREE.Vector3 | null; maxSpeed?: number; turnRate?: number; accel?: number } {
+    const H = this.hunt!;
+    const cfg = H.cfg;
+    const body = this.body;
+    const loc = body.locomotion;
+    body.charge = recent && !loc.blind && dist < 2.6 ? 1 : cfg.style.bladeRaise;
+    if (H.phase === 'coil') {
+      // The warning: crouched, blades drawn back, facing where it will leap. The heading was fixed when it began.
+      body.charge = 1;
+      if (H.phaseT >= cfg.lunge.coil) {
+        H.setPhase('leap');
+        body.setPose('blade_attack_overhead', 0.12);
+      }
+      return { desired: this.desired.copy(H.leapDir), maxSpeed: 0, turnRate: 8 };
+    }
+    if (H.phase === 'leap') {
+      body.charge = 1;
+      if (H.phaseT >= cfg.lunge.flight) {
+        this.landLunge(host);
+        return { desired: null, maxSpeed: 0, accel: 14 };
+      }
+      return { desired: this.desired.copy(H.leapDir), maxSpeed: H.leapSpeed, turnRate: 0.01, accel: 30 };
+    }
+    if (H.phase === 'freeze') {
+      // Dead still, facing its target, twitching; then it bursts.
+      if (H.phaseT >= H.phaseDur) this.startBurst(host, false);
+      else return { desired: recent ? this.desired.set(toX, 0, toZ) : null, maxSpeed: 0, turnRate: 6, accel: 14 };
+    }
+    const sameLevel = this.sameLevel();
+    // In reach: a hard stop into the windup (the existing attack, its windup at least 0.45 s).
+    if (recent && dist <= this.reach() && sameLevel && this.canStartAttack(toX, toZ)) {
+      this.setState('windup', this.tuning.attack.windup);
+      this.strikeSide = loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L';
+      H.setPhase('stalk');
+      return { desired: null };
+    }
+    // In the lunge band with the lunge ready: sometimes coil.
+    const l = cfg.lunge;
+    H.lungeRollT -= dt;
+    if (recent && sameLevel && !loc.blind && H.lungeCd <= 0 && dist >= l.minDist && dist <= l.maxDist && H.lungeRollT <= 0 && this.canStartAttack(toX, toZ)) {
+      H.lungeRollT = 0.3;
+      if (H.rng.chance(l.chance)) {
+        this.startCoil(host, dist, toX, toZ);
+        return { desired: this.desired.copy(H.leapDir), maxSpeed: 0, turnRate: 8, accel: 14 };
+      }
+    }
+    // The burst rhythm.
+    const b = cfg.burst;
+    if (H.phase === 'burst' && H.phaseT >= H.phaseDur) {
+      H.setPhase('stalk');
+      H.burstT = H.nextBurst(host.lurchScale);
+    }
+    if (H.phase === 'stalk') {
+      H.burstT -= dt;
+      if (recent && (H.burstNow || (H.burstT <= 0 && dist >= b.minDist && dist <= b.maxDist))) {
+        if (!H.burstNow && H.rng.chance(cfg.freeze.chance)) {
+          H.setPhase('freeze', H.rng.range(cfg.freeze.seconds[0], cfg.freeze.seconds[1]));
+          return { desired: this.desired.set(toX, 0, toZ), maxSpeed: 0, turnRate: 6, accel: 14 };
+        }
+        this.startBurst(host, H.burstNow);
+      }
+    }
+    const bursting = H.phase === 'burst';
+    // A hitch on a footfall while stalking: a stall and a jolt through the trunk (feet stay pinned, BladeMotion). A burst
+    // is a clean sprint.
+    if (!bursting && body.footfall && H.hitchT <= 0 && H.rng.chance(cfg.hitch.chance)) {
+      H.hitchT = H.rng.range(cfg.hitch.seconds[0], cfg.hitch.seconds[1]);
+      body.huntHitch();
+    }
+    const speed = (bursting ? H.burstSpeed : this.tuning.walk) * H.speedMul * (1 - loc.limp * 0.4);
+    body.speedScale = speed / ENEMY_WALK_SPEED;
+    if (recent && dist < STAND_OFF) return { desired: this.desired.set(toX, 0, toZ), maxSpeed: 0, turnRate: 4 };
+    let dir = this.follow(dt, host);
+    if (dir && !bursting && dist > cfg.weave.minDist) dir = this.weave(dir, dt, host);
+    return { desired: dir, turnRate: bursting ? 5 : 3.2, accel: bursting ? 10 : 5 };
+  }
+
+  /** Begin a burst: its speed and length, and a shriek. `fast`: the opening burst out of the landing, at full speed. */
+  private startBurst(host: EnemyHost, fast: boolean): void {
+    const H = this.hunt!;
+    const b = H.cfg.burst;
+    H.burstNow = false;
+    H.burstSpeed = fast ? b.speed[1] : H.rng.range(b.speed[0], b.speed[1]);
+    H.setPhase('burst', H.rng.range(b.seconds[0], b.seconds[1]));
+    this.note = `burst ${H.burstSpeed.toFixed(1)}`;
+    host.onHunt?.(this, 'burst');
+  }
+
+  /** Coil to lunge: the heading and the distance are fixed now, so a sidestep during the coil beats it (design D4). */
+  private startCoil(host: EnemyHost, dist: number, toX: number, toZ: number): void {
+    const H = this.hunt!;
+    const l = H.cfg.lunge;
+    H.leapDir.set(toX, 0, toZ).normalize();
+    // Land a blade's reach short of where the target stood.
+    H.leapDist = THREE.MathUtils.clamp(dist - LUNGE_REACH, 0.6, l.maxDist);
+    H.leapSpeed = H.leapDist / l.flight;
+    H.lungeCd = H.rng.range(l.cooldown[0], l.cooldown[1]) * host.lurchScale;
+    H.restPose = this.body.idlePose;
+    H.setPhase('coil');
+    this.body.setPose('blade_lunge_coil', 0.12);
+    this.note = `coil ${H.leapDist.toFixed(1)} m`;
+    host.onHunt?.(this, 'lunge');
+  }
+
+  /** The lunge lands: one overhead blow at the landing point, then the recover (design D4). */
+  private landLunge(host: EnemyHost): void {
+    const H = this.hunt!;
+    const t = this.target;
+    const sx = this.motor.x + H.leapDir.x * LUNGE_REACH;
+    const sz = this.motor.z + H.leapDir.z * LUNGE_REACH;
+    this.endLunge();
+    this.body.strike('R', 1);
+    this.body.strike('L', 0.7);
+    this.attackCd = this.tuning.attack.cooldown;
+    if (t && t.alive()) {
+      t.feet(this.targetFeet);
+      const near = Math.hypot(this.targetFeet.x - sx, this.targetFeet.z - sz) <= H.cfg.lunge.hitRadius;
+      if (near && this.sameLevel()) {
+        const amount = H.cfg.lunge.damage;
+        t.hurt(amount, this.headPos(tmpB), 'swipe', 'R');
+        host.onAttack(this, t, 'swipe', amount);
+      }
+    }
+    this.setState('recover', this.tuning.attack.recover);
+  }
+
+  /**
+   * The hunter twists toward its target as it falls and kneels (design D6), so it rises already facing it and breaks
+   * straight into a run. No effect for any other variant.
+   */
+  private faceTargetWhileLanding(dt: number): void {
+    const t = this.target;
+    if (!this.hunt || !t || !t.alive()) return;
+    t.feet(tmpA);
+    const want = Math.atan2(-(tmpA.x - this.motor.x), -(tmpA.z - this.motor.z));
+    const body = this.body;
+    const diff = Math.atan2(Math.sin(want - body.heading), Math.cos(want - body.heading));
+    const turn = LANDING_TURN * dt;
+    body.turnHeading(body.heading + THREE.MathUtils.clamp(diff, -turn, turn));
+  }
+
+  /** End a coil or leap: back to the stalk and the pose the body stood in. */
+  private endLunge(): void {
+    const H = this.hunt;
+    if (!H || (H.phase !== 'coil' && H.phase !== 'leap')) return;
+    H.setPhase('stalk');
+    this.body.setPose(H.restPose ?? this.body.spec.pose ?? 'shamble', 0.2);
+    H.restPose = null;
+  }
+
+  /**
+   * Weave in (design D3): lean the route's direction to one side, swapping sides every so often. The offset point must be
+   * walkable in a straight line; otherwise the other side, otherwise the plain route.
+   */
+  private weave(dir: THREE.Vector3, dt: number, host: EnemyHost): THREE.Vector3 {
+    const H = this.hunt!;
+    const w = H.cfg.weave;
+    H.weaveT -= dt;
+    if (H.weaveT <= 0) {
+      H.weaveT = H.rng.range(w.period[0], w.period[1]);
+      H.weaveSide = -H.weaveSide;
+    }
+    const k = w.amplitude / WEAVE_LOOKAHEAD;
+    const me = this.motor;
+    for (const side of [H.weaveSide, -H.weaveSide]) {
+      // Right of the way forward (x right, -z forward): (-dz, dx).
+      tmpA.set(dir.x - dir.z * side * k, 0, dir.z + dir.x * side * k).normalize();
+      tmpEye.x = me.x + tmpA.x * WEAVE_PROBE;
+      tmpEye.y = me.y;
+      tmpEye.z = me.z + tmpA.z * WEAVE_PROBE;
+      if (host.nav.direct(me, tmpEye, MOTOR.radius)) {
+        if (side !== H.weaveSide) H.weaveSide = side;
+        return dir.copy(tmpA);
+      }
+    }
+    return dir;
   }
 
   /** Hero chase: walk in to slam range, slam, and keep tracking while winding up (ADR-0021). */
@@ -770,6 +1337,8 @@ export class Enemy {
 
   private die(host: EnemyHost): void {
     if (this.state === 'grab' || host.grabber === this) this.endGrab(host, 'died');
+    if (this.state === 'latch') this.endLatch(host, 'died');
+    if (this.hunt) this.hunt.setPhase('stalk');
     this.setState('dead');
     this.body.charge = 0;
     this.body.windupSide = null;

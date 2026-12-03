@@ -9,9 +9,10 @@ import { bodyGeometryFromModel } from './bodyModel.ts';
 import { bladeCreatureProfile, type BodyModelLibrary } from './bodyModelLibrary.ts';
 import { buildBodyGeometry, triangleCount, woundCap, type BodyGeometry, type ExtraBone, type ExtraBoneDef, type Look, type Outfit, type PartGeometry } from './bodyGeometry.ts';
 import { createBodyMaterials, DRY, MAX_BONES, MAX_BULGES, type BodyMaterials } from './bodyMaterial.ts';
+import { BodyWounds, snapToSurface, worldToBindMatrix, type WoundKind } from './bodyWounds.ts';
 import { stepWetHeight, wetLine } from './wetness.ts';
 import { rayCapsule } from './capsule.ts';
-import { BodyDamage, DEFAULT_PROFILE, HERO_BASE_HP, HERO_PROFILE, POISE_WINDOW, SHAMBLER_BASE_HP, type HitResult, type LocomotionState } from './damage.ts';
+import { BodyDamage, DEFAULT_PROFILE, HERO_BASE_HP, HERO_PROFILE, POISE_WINDOW, SHAMBLER_BASE_HP, type DamageProfile, type HitResult, type LocomotionState } from './damage.ts';
 import { BELLY_WOUND } from './heroSculpt.ts';
 import { CastTells, NO_TELLS, type Tells } from './castTells.ts';
 import { ANKLE_CLEARANCE, FootIkSolver } from './footIk.ts';
@@ -37,7 +38,7 @@ import { settleUprightTurn, Spring1D, stepUprightTurn, type UprightTurnState } f
 import { CRAWL_TURN, DRAG_TURN, newTurnState, settleTurn, stepTurn, type TurnState } from './turning.ts';
 import { JOINT_INDEX, JOINTS, SEVER_JOINT, subtree, type JointName, type Region, type SeverableRegion, type Side, type Vec3T } from './skeleton.ts';
 import { bladeLayerFor, type BladeLayer } from './blade/layer.ts';
-import { BladeMotion, legGeometry } from './blade/motion.ts';
+import { BladeMotion, legGeometry, type BladeHuntStyle } from './blade/motion.ts';
 
 /**
  * One procedural humanoid (ADR-0006): crew, squadmates, corpses and infected share this.
@@ -59,6 +60,47 @@ const PIVOT_REACH_DRAG = 0.4;
 const HERO_SPEED = 0.78; // x WALK_SPEED.enemy 0.8 = 0.62 m/s: one 1.6 m heavy stride per ~2.5 s
 const HERO_TURN = 1.2;
 const WEAK_SPOT_SLACK = 1.25;
+/**
+ * An infected body gets up with the captured rise for how it lies (infected-floor-mocap D2); any other lying pose (a vent
+ * emerge, a drop, a kill's pose) rises face down.
+ */
+export const RISE_CLIPS: Readonly<Record<string, string>> = {
+  corpseProne: 'infected_rise_prone',
+  corpseSupine: 'infected_rise_supine',
+  corpseSide: 'infected_rise_side',
+};
+export const RISE_CLIP_DEFAULT = 'infected_rise_prone';
+/** The ends of the limbs an infected body on the floor keeps out of the deck (`keepHandsOffFloor`). */
+const FLOOR_ENDS = ['hand_L', 'hand_R', 'foot_L', 'foot_R'] as const;
+type FloorEnd = (typeof FLOOR_ENDS)[number];
+/** How long a captured rise takes from its first movement to standing, s, seeded per body (infected-floor-mocap D3). */
+export const RISE_SECONDS: readonly [number, number] = [2.2, 3.0];
+/** How long the rise takes to blend in from the lying pose, and the walk or idle to blend in after it, s. */
+const RISE_BLEND_IN = 0.3;
+const RISE_BLEND_OUT = 0.45;
+
+/** A squadmate's hit reactions (squad-hit-reactions D5, D7, D9; `Humanoid.playReaction`). */
+export type ReactionName = 'stumble' | 'stomp' | 'shove' | 'collapse';
+/** The wounded carriage (squad-hit-reactions D9; `Humanoid.setCarriage`): a limp on one leg, or a guard of one side. */
+export type Carriage = 'limpL' | 'limpR' | 'guardL' | 'guardR';
+/** The authored pose sequence each posed reaction plays (`src/data/poses/squad.json`). */
+const REACTION_SEQUENCES: Readonly<Record<Exclude<ReactionName, 'stumble'>, string>> = { stomp: 'squadStomp', shove: 'squadShove', collapse: 'squadCollapse' };
+/** How fast the stumble clip comes in, and the body goes back to its pose after a reaction, s. */
+const REACTION_BLEND_IN = 0.08;
+const REACTION_BLEND_OUT = 0.3;
+
+/** A pose sequence's length: every step's blend and hold, s. */
+export function sequenceLength(steps: readonly { blend: number; hold: number }[]): number {
+  return steps.reduce((s, p) => s + p.blend + p.hold, 0);
+}
+
+/** When the stomp's foot strikes: the end of its blend into `squad_stomp_1`, s into the sequence. */
+export function stompContactAt(steps: readonly { pose: string; blend: number; hold: number }[]): number {
+  const strike = steps.findIndex((s) => s.pose === 'squad_stomp_1');
+  if (strike < 0) return sequenceLength(steps);
+  return sequenceLength(steps.slice(0, strike)) + steps[strike]!.blend;
+}
+
 /** Merge group for a piece: its imported surface, else its layer. Surface keys never clash with the layers (bodyModel.ts). */
 const materialKey = (p: PartGeometry): string => p.surface ?? p.layer;
 const isLegRegion = (r: Region): boolean => r.startsWith('thigh_') || r.startsWith('shin_');
@@ -82,6 +124,8 @@ export interface HumanoidSpec {
   hero?: boolean;
   /** Base HP before part fractions; already difficulty-scaled by the caller (ADR-0008). */
   baseHp?: number;
+  /** A damage profile in place of the crowd default (or the hero's): the R06 hunter's tougher body (blade-creature-aggression D10). */
+  damageProfile?: DamageProfile;
   /** Pose while standing still (npc) or lying (corpse). */
   pose?: string;
   /** Hand-set appearance for named characters (squad). */
@@ -146,6 +190,7 @@ export interface BodyHit {
 }
 
 const LOD_DISTANCE = 15;
+const tmpBlow = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3(), up: new THREE.Vector3(0, 0.35, 0), m: new THREE.Matrix4(), q: new THREE.Quaternion() };
 /** Characters cast shadows within this distance of the camera; the quality tier sets it (render-quality spec). */
 let characterShadowDistance = LOD_DISTANCE;
 
@@ -238,6 +283,8 @@ export class Humanoid {
   private readonly rng: Rng;
   private readonly geo: BodyGeometry;
   private readonly materials: BodyMaterials;
+  /** Claw and bite marks on the skin (squad-hit-reactions D8). */
+  private readonly wounds: BodyWounds;
   private readonly meshes: THREE.SkinnedMesh[] = [];
   /** Geometry made only for a warm-up sample (`toWarmSample`). */
   private readonly sampleGeometries: THREE.BufferGeometry[] = [];
@@ -269,6 +316,17 @@ export class Humanoid {
   private readonly frontZ = new Map<JointName, number>();
   private castTells: CastTells | null = null;
   private stateTimer = 0;
+  /** The pose `playDead` laid the body in: it picks the captured rise (infected-floor-mocap D2). */
+  private lyingPose = 'corpseProne';
+  /**
+   * A captured rise in progress (infected-floor-mocap D1, D3): seconds in, how long it takes, and the seeded jolts still to
+   * come (time, joint, push).
+   */
+  private rise: { t: number; dur: number; jolts: Array<{ at: number; joint: JointName; dir: THREE.Vector3; strength: number }> } | null = null;
+  /** The feet lock in gently the next time foot IK turns on (after a captured rise). */
+  private footEaseIn = false;
+  /** Rise clips already reported missing (one warning each). */
+  private static readonly warnedRise = new Set<string>();
   private pendingPool = -1;
   private near = true;
   /** Whether the body's meshes cast shadows (within the tier's character shadow distance). */
@@ -289,8 +347,8 @@ export class Humanoid {
     const build = spec.build ?? this.rng.range(0.92, 1.1);
     this.infectionLevel = THREE.MathUtils.clamp(spec.infection ?? 0, 0, 3);
     this.damage = spec.hero
-      ? new BodyDamage(spec.baseHp ?? HERO_BASE_HP, HERO_PROFILE)
-      : new BodyDamage(spec.baseHp ?? SHAMBLER_BASE_HP, DEFAULT_PROFILE);
+      ? new BodyDamage(spec.baseHp ?? HERO_BASE_HP, spec.damageProfile ?? HERO_PROFILE)
+      : new BodyDamage(spec.baseHp ?? SHAMBLER_BASE_HP, spec.damageProfile ?? DEFAULT_PROFILE);
     this.slam = spec.hero ? new SlamState() : null;
     this.idlePose = spec.pose ?? (spec.role === 'enemy' ? 'shamble' : 'idle');
     this.state = spec.role === 'corpse' ? 'dead' : 'alive';
@@ -311,6 +369,7 @@ export class Humanoid {
     this.triangles = triangleCount(this.geo.parts);
     this.restAnkleHeight = model ? restAnkleHeightOf(this.geo.jointOffsets) : ANKLE_CLEARANCE;
     this.materials = createBodyMaterials(this.geo.surfaces);
+    this.wounds = new BodyWounds(this.materials.uniforms);
     this.bones = this.buildSkeleton();
     this.buildMeshes();
     this.buildCapsules();
@@ -416,7 +475,21 @@ export class Humanoid {
 
   // ---------------------------------------------------------------- control
 
+  /**
+   * Rewrites every pose asked of this body before anything else (squad-gun-discipline D1): an unarmed squadmate's gate turns
+   * pistol poses into empty-handed ones, whichever path asks (his AI, a scene's `npcAnim`, a rest pose). Null: none.
+   */
+  poseGate: ((name: string) => string) | null = null;
+
+  /** Is the body in `name`, as `setPose(name)` would have put it (after the pose gate and the character's own version)? */
+  poseIs(name: string): boolean {
+    const gated = this.poseGate ? this.poseGate(name) : name;
+    const own = this.animator.motion?.poses[gated];
+    return this.idlePose === gated || (!!own && this.idlePose === own);
+  }
+
   setPose(name: string, blend = 0.4): void {
+    if (this.poseGate) name = this.poseGate(name);
     // The character's profile or a scene variant may give it its own version of the pose (character-motion spec). Its own
     // version also blends at the character's tempo (Okafor's slow, steady glance).
     const own = this.animator.motion?.poses[name];
@@ -425,6 +498,11 @@ export class Humanoid {
       blend /= Math.max(0.5, this.animator.tempo);
     }
     this.idlePose = name;
+    // A hit reaction plays out first (squad-hit-reactions, `playReaction`): the body takes this pose when it ends.
+    if (this.reactionLive()) {
+      this.reactionBlendOut = blend;
+      return;
+    }
     this.animator.setPose(name, blend);
   }
 
@@ -740,6 +818,45 @@ export class Humanoid {
     return this.materials.uniforms.uTear.value.w > 0;
   }
 
+  /**
+   * Leave a claw or bite mark where a blow landed (squad-hit-reactions D2, D8): `worldPoint` on the skin over `bone`,
+   * streaks along `worldSwing`, facing `worldNormal` (default: from the bone out to the point). Carried into bind pose
+   * through the bone, so it rides the skin through any pose. A seventh replaces the oldest.
+   */
+  addWound(bone: JointName, worldPoint: THREE.Vector3, worldSwing: THREE.Vector3, kind: WoundKind, worldNormal?: THREE.Vector3): void {
+    const index = this.boneIndex.get(bone);
+    const mesh = this.meshes[0];
+    const b = this.bones[bone];
+    const inv = index === undefined ? undefined : mesh?.skeleton.boneInverses[index];
+    if (!mesh || !b || !inv) return;
+    b.updateWorldMatrix(true, false);
+    const toBind = worldToBindMatrix(b.matrixWorld, inv, mesh.bindMatrix);
+    const normal = worldNormal ? worldNormal.clone() : worldPoint.clone().sub(b.getWorldPosition(new THREE.Vector3()));
+    const torso = bone === 'pelvis' || bone === 'spine' || bone === 'chest';
+    const radius = kind === 'bite' ? 0.06 : torso ? 0.11 : 0.08;
+    const centre = worldPoint.clone().applyMatrix4(toBind);
+    normal.transformDirection(toBind);
+    // Onto the model's own surface: the hit capsules sit inside or outside a bulky coat.
+    const surfaces = this.meshes.map((m) => ({ position: m.geometry.getAttribute('position'), normal: m.geometry.getAttribute('normal') }));
+    snapToSurface(centre, normal, surfaces, radius * 0.3);
+    this.wounds.add({ kind, centre, swing: worldSwing.clone().transformDirection(toBind), normal, radius });
+  }
+
+  /** Heal every wound mark at once (load, restore, restart, title). */
+  clearWounds(): void {
+    this.wounds.clear();
+  }
+
+  /** Reduced gore draws wounds as dark scuffs. `update` keeps it in step with the gore system's mode. */
+  setWoundDark(dark: boolean): void {
+    this.wounds.setDark(dark);
+  }
+
+  /** Wound marks showing (strength above 0). */
+  get woundCount(): number {
+    return this.wounds.count;
+  }
+
   /** Die where she stands, into `pose`: no random corpse pose and no long death twitch (the kill twitches her itself). */
   killDie(pose: string, blend = 0.5): void {
     this.state = 'dead';
@@ -777,6 +894,8 @@ export class Humanoid {
   /** A body lying still that gets up when disturbed (ADR-0007 play-dead). */
   playDead(pose = 'corpseProne'): void {
     this.state = 'playingDead';
+    this.lyingPose = pose;
+    this.rise = null;
     this.animator.setPose(pose, 0.01);
   }
 
@@ -785,12 +904,92 @@ export class Humanoid {
     return Object.values(this.materials.surfaces);
   }
 
-  getUp(): void {
+  /**
+   * Get up from lying (or from a fall). `sequence` names a pose sequence to rise with instead, such as the R06 hunter's
+   * kneeling landing (`blade_vent_land`, blade-creature-aggression design D6); without it nothing changes.
+   */
+  getUp(sequence?: string): void {
     if (this.state !== 'playingDead' || this.locomotion.mode !== 'walk') return;
     this.state = 'gettingUp';
-    this.animator.playSequence('getUp', () => {
+    if (sequence === undefined && this.startCapturedRise()) return;
+    // The authored rise: the blade creature's unfold (its pose map), and the fallback for a body without the clip (D8).
+    this.animator.playSequence(sequence ?? 'getUp', () => {
       if (this.state === 'gettingUp') this.state = 'alive';
     });
+  }
+
+  /** The captured rise clip this body would play for how it lies, or null when it keeps the authored rise. */
+  get riseClip(): string | null {
+    // The blade creature unfolds with its own poses and the squad has its own get-up; only infected crew rise captured.
+    if (this.spec.role !== 'enemy' || this.blade || this.animator.creature || this.animator.poseMap) return null;
+    return RISE_CLIPS[this.lyingPose] ?? RISE_CLIP_DEFAULT;
+  }
+
+  /** How the body lies (or last lay) on the floor: the pose its last `playDead` took. */
+  get lyingAs(): string {
+    return this.lyingPose;
+  }
+
+  /** True while a captured rise plays (infected-floor-mocap D1). */
+  get risingCaptured(): boolean {
+    return this.rise !== null;
+  }
+
+  /**
+   * Start the captured rise for how the body lies (infected-floor-mocap D1-D3): the clip blends in from the lying pose, plays
+   * at a pace seeded from the body so a rise lasts `RISE_SECONDS`, with a few seeded jolts on the shoulders and neck over the
+   * infected twitching. False (with one warning per clip) when the body keeps the authored rise.
+   */
+  private startCapturedRise(): boolean {
+    const id = this.riseClip;
+    if (!id) return false;
+    if (!this.animator.mocapLibrary.has(id)) {
+      if (!Humanoid.warnedRise.has(id)) {
+        Humanoid.warnedRise.add(id);
+        console.warn(`[humanoid] no "${id}" clip in the library: infected bodies get up with the authored poses`);
+      }
+      return false;
+    }
+    if (this.playKillClip(id, RISE_BLEND_IN) === null) return false;
+    const rng = new Rng(`rise:${this.spec.seed}`);
+    const dur = rng.range(RISE_SECONDS[0], RISE_SECONDS[1]);
+    const jolts: Array<{ at: number; joint: JointName; dir: THREE.Vector3; strength: number }> = [];
+    const n = rng.int(2, 4);
+    for (let i = 0; i < n; i++) {
+      const joint = rng.pick(['shoulder_L', 'shoulder_R', 'neck', 'neck'] as const);
+      const dir = new THREE.Vector3(rng.range(-1, 1), rng.range(-0.3, 0.5), rng.range(-1, 1)).normalize();
+      jolts.push({ at: dur * rng.range(0.12, 0.85), joint, dir, strength: rng.range(0.22, 0.45) });
+    }
+    jolts.sort((a, b) => a.at - b.at);
+    this.rise = { t: 0, dur, jolts };
+    return true;
+  }
+
+  /** Move a captured rise on; at its end the body stands where the clip left it and blends into its walk or idle. */
+  private updateRise(dt: number): void {
+    const r = this.rise;
+    if (!r) return;
+    // A lost leg, death or a script took the body out of the rise (each sets its own pose).
+    if (this.state !== 'gettingUp' || !this.animator.clipPlaying) {
+      this.rise = null;
+      return;
+    }
+    r.t += dt;
+    this.animator.clipPhase(r.t / r.dur);
+    while (r.jolts.length && r.jolts[0]!.at <= r.t) {
+      const j = r.jolts.shift()!;
+      this.animator.scriptedKick(j.joint, j.dir, j.strength);
+    }
+    if (r.t < r.dur) return;
+    this.rise = null;
+    this.footEaseIn = true;
+    const pose = this.spec.pose ?? 'shamble';
+    // Stand where the clip ended: the origin moves under the hips, and the pose moves back by as much, so nothing jumps.
+    const shift = tmpClipShift.copy(this.animator.settleClip(pose)).multiplyScalar(this.geo.scale.y).applyQuaternion(this.group.quaternion);
+    this.group.position.add(shift);
+    this.prevWorldPos.add(shift);
+    this.state = 'alive';
+    this.animator.setPose(pose, RISE_BLEND_OUT);
   }
 
   /**
@@ -1035,6 +1234,45 @@ export class Humanoid {
     this.animator.kick(hit.joint, localDir, hitKick, sideBias, !!opts.lockArms);
   }
 
+  /**
+   * An enemy blow on a body that does not take weapon damage here (a squadmate; squad-hit-reactions D3): the cosmetic hit's
+   * jolt and bone-anchored spurt, with a claw's or bite's blood: fewer drops than a bullet (12-20 by `amount`), no chunks.
+   * `dir` is the blow's travel (attacker to body). `drip` (a grab or latch holding on) bleeds a little without a jolt.
+   * Reduced gore halves and darkens the drops in the gore system itself.
+   */
+  applyBlow(hit: BodyHit, amount: number, dir: THREE.Vector3, opts: { drip?: boolean } = {}): void {
+    const gore = this.ctx.gore;
+    const out = tmpBlow.a.copy(dir).multiplyScalar(0.9).add(tmpBlow.up);
+    if (opts.drip) {
+      gore.burst(hit.point, out, 4, undefined, undefined, 0.6, 0.45);
+      return;
+    }
+    const drops = Math.round(THREE.MathUtils.clamp(12 + amount * 0.4, 12, 20));
+    gore.burst(hit.point, out, drops, undefined, undefined, 0.75, 0.9);
+    const struckBone = this.bones[hit.joint];
+    if (struckBone) {
+      struckBone.updateWorldMatrix(true, false);
+      const invBone = tmpBlow.m.copy(struckBone.matrixWorld).invert();
+      const localPt = tmpBlow.b.copy(hit.point).applyMatrix4(invBone);
+      const localSpurt = tmpBlow.c.copy(out).transformDirection(invBone);
+      gore.woundSpurt?.(struckBone, localPt, localSpurt, 0.16);
+    }
+    const invQ = tmpBlow.q.copy(this.group.quaternion).invert();
+    const localDir = tmpBlow.d.copy(dir).applyQuaternion(invQ);
+    const localHitPos = tmpBlow.e.copy(hit.point).sub(this.group.position).applyQuaternion(invQ);
+    const sideBias = hit.joint.endsWith('_L') ? -1 : hit.joint.endsWith('_R') ? 1 : THREE.MathUtils.clamp(localHitPos.x / 0.16, -1, 1);
+    this.animator.kick(hit.joint, localDir, Math.min(1.2, 0.6 + (amount / 18) * 0.45), sideBias);
+  }
+
+  /**
+   * A jolt through `joint` along world direction `dir` (`strength` radians), with no blood: a squadmate's leg tugged by a
+   * latcher, or his body lurching as it takes hold (squad-hit-reactions D13). The feet stay where they are.
+   */
+  jolt(joint: JointName, dir: THREE.Vector3, strength: number): void {
+    const invQ = tmpBlow.q.copy(this.group.quaternion).invert();
+    this.animator.kick(joint, tmpBlow.d.copy(dir).applyQuaternion(invQ), strength, 0);
+  }
+
   /** Apply weapon damage at a hit (ADR-0005 calls this). `dir` is the shot direction. */
   applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3): HitResult {
     const wasWalking = this.locomotion.mode === 'walk';
@@ -1089,6 +1327,7 @@ export class Humanoid {
       }
     }
     if (weak) gore.burst(hit.point, dir.clone().multiplyScalar(-0.9).add(new THREE.Vector3(0, 0.2, 0)), 40);
+    if (result.applied > 0) this.huntFlinch();
 
     if (result.severed) this.sever(result.severed, dir);
     if (this.state === 'playingDead') this.getUp();
@@ -1214,6 +1453,32 @@ export class Humanoid {
     return p;
   }
 
+  /**
+   * The R06 hunter's motion style (blade-creature-aggression design D5), or null. Only a blade creature body has a motion
+   * layer to take it; on every other body this does nothing.
+   */
+  setHuntStyle(style: BladeHuntStyle | null): void {
+    if (this.animator.creature) this.animator.creature.style = style;
+  }
+
+  /** The hunting style this body moves with, or null (always null on a body that was never given one). */
+  get huntStyle(): BladeHuntStyle | null {
+    return this.animator.creature?.style ?? null;
+  }
+
+  /** A hit under the hunting style: it goes wilder for a while and its belly arms jolt (blade-creature-aggression D5; no effect without the style). */
+  huntFlinch(): void {
+    const creature = this.animator.creature;
+    if (!creature?.style) return;
+    creature.onHit();
+    this.blade?.bump(0.9);
+  }
+
+  /** A hitch step under the hunting style: the trunk jolts (no effect without the style). */
+  huntHitch(): void {
+    this.animator.creature?.hitch();
+  }
+
   /** A heavy foot came down this frame (hero stomp: the caller can shake the camera). */
   get footfall(): boolean {
     return this.animator.footfall;
@@ -1236,6 +1501,71 @@ export class Humanoid {
   windupSide: Side | null = null;
   /** True while holding a grab on the player (keeps blades clear of the camera). */
   grabbing = false;
+  /**
+   * A crawler's or dragger's hand reaching for or holding a leg (squad-hit-reactions D13): the hand on `side` is solved onto
+   * `at` (world, set every step by the AI) at weight `w` (0..1, the reach). Null lets go: the hand eases back to the crawl
+   * over LATCH_RELEASE s. That hand plants on the deck no more while it reaches.
+   */
+  latchReach: { side: Side; at: THREE.Vector3; w: number } | null = null;
+  /** The latch hand's eased weight, side and last target (world), kept through the release. */
+  private latchW = 0;
+  private latchSide: Side = 'R';
+  private readonly latchAt = new THREE.Vector3();
+  private readonly latchTmp = { pole: new THREE.Vector3(), want: new THREE.Vector3(), sh: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion() };
+  private static readonly LATCH_RELEASE = 0.25;
+
+  /** The latch reach, after the crawl's own hand plants (D13). */
+  private updateLatchReach(dt: number): void {
+    const r = this.latchReach;
+    if (r) {
+      this.latchSide = r.side;
+      this.latchAt.copy(r.at);
+    }
+    const want = r ? THREE.MathUtils.clamp(r.w, 0, 1) : 0;
+    // Reaching follows the AI's own ramp; letting go eases out over the release.
+    this.latchW = want >= this.latchW ? want : Math.max(want, this.latchW - dt / Humanoid.LATCH_RELEASE);
+    if (this.latchW <= 0 || this.state !== 'alive' || !this.limbAttached(this.latchSide, true)) {
+      if (!r) this.latchW = 0;
+      return;
+    }
+    const s = this.latchSide;
+    const upper = this.bones[`upperArm_${s}`];
+    const fore = this.bones[`foreArm_${s}`];
+    const hand = this.bones[`hand_${s}`];
+    this.group.updateMatrixWorld(true);
+    const t = this.latchTmp;
+    fore.getWorldPosition(t.pole);
+    // Lift the elbow a little off the deck, so the arm reaches over rather than through the floor.
+    t.pole.y += 0.12 * this.geo.scale.y;
+    hand.getWorldPosition(t.want).lerp(this.latchAt, this.latchW);
+    // Past the arm's length the shoulder girdle reaches too: the clavicle swings the shoulder up to ~8 cm toward the hold.
+    const clav = this.bones[`shoulder_${s}`];
+    upper.getWorldPosition(t.sh);
+    const arm = upper.getWorldPosition(t.a).distanceTo(fore.getWorldPosition(t.b)) + t.b.distanceTo(hand.getWorldPosition(t.c));
+    const short = t.sh.distanceTo(t.want) - arm * 0.96;
+    if (short > 0 && clav) {
+      clav.getWorldPosition(t.a);
+      const lever = t.a.distanceTo(t.sh);
+      if (lever > 1e-3) {
+        const from = t.b.subVectors(t.sh, t.a).normalize();
+        const to = t.c.subVectors(t.want, t.a).normalize();
+        const full = from.angleTo(to);
+        const angle = Math.min(full, Math.min(short, 0.08 * this.geo.scale.y) / lever, 0.6) * this.latchW;
+        if (full > 1e-4 && angle > 1e-4) {
+          const axis = t.a.crossVectors(from, to).normalize();
+          const q = t.q.setFromAxisAngle(axis, angle);
+          // World rotation onto the clavicle's local frame.
+          clav.parent!.getWorldQuaternion(t.pq);
+          clav.quaternion.premultiply(t.pq.clone().invert().multiply(q).multiply(t.pq));
+          clav.updateMatrixWorld(true);
+        }
+      }
+    }
+    fore.getWorldPosition(t.pole);
+    t.pole.y += 0.12 * this.geo.scale.y;
+    solveTwoBone(upper, fore, hand, t.want, t.pole);
+    hand.updateMatrixWorld(true);
+  }
 
   /** Height (m above the feet) standing water has wetted this body to; dries slowly (standing-water spec). */
   private wetHeight = 0;
@@ -1258,9 +1588,13 @@ export class Humanoid {
 
   update(dt: number, cameraPosition: THREE.Vector3 | null = null): void {
     this.time += dt;
+    // Wounds dry and fade on game time; a frozen game does not update bodies, so pause holds them.
+    this.wounds.update(dt);
+    this.wounds.setDark(this.ctx.gore?.mode === 'reduced');
     if (this.heldFor !== `${this.idlePose}|${this.state}|${String(this.heldOverride)}`) this.syncHeld();
     else if (this.heldNow !== this.heldTarget) this.showHeld(heldDuringBlend(this.heldFrom, this.heldTarget, this.animator.blendProgress));
     this.updateTimers(dt);
+    this.updateRise(dt);
     if (this.slam) {
       if (this.state !== 'alive' || this.locomotion.mode !== 'walk') this.slam.cancel();
       if (this.slam.update(dt)) {
@@ -1284,8 +1618,12 @@ export class Humanoid {
     this.animator.twitchy = moving && (this.spec.role === 'enemy' || this.infectionLevel >= 1);
     this.animator.idleLife = this.state === 'alive' && this.spec.role === 'npc' && !this.locomotion.blind && !lying && !this.kill && !this.blade ? 1 : 0;
     const uprightAlive = this.state === 'alive' && this.locomotion.mode === 'walk' && !lying && this.spec.role !== 'corpse';
+    // An infected crawler plays the captured crawl, its lost leg trailing (infected-floor-mocap D4).
+    const crawlCaptured = this.state === 'alive' && this.locomotion.mode === 'crawl' && this.spec.role === 'enemy' && !this.carried && !this.animator.creature;
+    const lost = crawlCaptured ? this.damage.limbsLost() : null;
+    this.animator.lostLeg = lost?.has('leg_L') ? 'L' : lost?.has('leg_R') ? 'R' : null;
     // The blade creature never plays captured human motion (rig-necromorph).
-    this.animator.useMocap = uprightAlive && !this.blade && !(this.spec.role === 'npc' && this.locomotion.blind) && this.slam?.busy !== true && !this.kill;
+    this.animator.useMocap = (uprightAlive || crawlCaptured) && !this.blade && !(this.spec.role === 'npc' && this.locomotion.blind) && this.slam?.busy !== true && !this.kill;
     this.animator.charge = this.state === 'alive' && this.locomotion.mode === 'walk' ? Math.max(this.charge, this.speedScale > 1.2 ? 1 : 0) : 0;
     this.animator.bladeWindupSide = this.state === 'alive' && this.locomotion.mode === 'walk' ? this.windupSide : null;
     this.animator.bladeGrabbing = this.state === 'alive' && this.grabbing;
@@ -1403,6 +1741,8 @@ export class Humanoid {
       heldRadiusR: this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
       heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : null,
     });
+    this.keepHandsOffFloor(dt);
+    this.updateLatchReach(dt);
     this.levelHeldMug(dt);
     this.aimHeldPistol(dt);
     this.updateSlide(dt);
@@ -2003,6 +2343,93 @@ export class Humanoid {
     return this.animator.injuryW;
   }
 
+  // ---------------------------------------------------------------- squad-hit-reactions: reactions and wounded carriage
+
+  /** The reaction playing (`playReaction`), what it calls at its end, and the blend back to the asked pose after it. */
+  private reaction: { name: ReactionName; done: (() => void) | null } | null = null;
+  private reactionBlendOut = REACTION_BLEND_OUT;
+  private carriageNow: Carriage | null = null;
+
+  /**
+   * Play a hit reaction once on game time (squad-hit-reactions D5, D7, D9): `stumble` (the captured trip, the profile's
+   * `stumble` clip, in place), `stomp` and `shove` (authored pose sequences), `collapse` (to the floor, ending held in
+   * `squad_downed`). `setPose` calls while it plays wait for its end; then the body blends to the last pose asked for (after a
+   * collapse that is `squad_downed` unless something else was asked) and `onDone` runs. Another reaction or `stopReaction`
+   * cuts it short without `onDone`. Returns its length in seconds (0, with `onDone` run at once, when it can't play).
+   */
+  playReaction(name: ReactionName, onDone?: () => void): number {
+    this.reaction = null;
+    const r = { name, done: onDone ?? null };
+    const finish = (): void => {
+      if (this.reaction !== r) return;
+      this.reaction = null;
+      this.animator.setPose(this.idlePose, this.reactionBlendOut);
+      r.done?.();
+    };
+    this.reactionBlendOut = REACTION_BLEND_OUT;
+    if (name === 'stumble') {
+      const length = this.animator.playClipOnce(this.animator.motion.clips.stumble, REACTION_BLEND_IN, finish);
+      if (length === null) {
+        onDone?.();
+        return 0;
+      }
+      this.reaction = r;
+      return length;
+    }
+    const seq = REACTION_SEQUENCES[name];
+    if (name === 'collapse') this.idlePose = 'squad_downed';
+    this.reaction = r;
+    this.animator.playSequence(seq, finish);
+    return sequenceLength(this.ctx.poses.sequence(seq));
+  }
+
+  /** The reaction playing now, or null. */
+  get reacting(): ReactionName | null {
+    return this.reactionLive() ? this.reaction!.name : null;
+  }
+
+  /** End the reaction now (no `onDone`): the body blends to the last pose asked for. */
+  stopReaction(): void {
+    if (!this.reactionLive()) return;
+    this.reaction = null;
+    this.animator.setPose(this.idlePose, 0.25);
+  }
+
+  /** Seconds into `playReaction('stomp')` at which the stomping foot strikes (the end of the blend into `squad_stomp_1`). */
+  get stompContactAt(): number {
+    return stompContactAt(this.ctx.poses.sequence(REACTION_SEQUENCES.stomp));
+  }
+
+  /** Whether the reaction is still what drives the body (a kill or a scripted clip may have taken it over). */
+  private reactionLive(): boolean {
+    const r = this.reaction;
+    if (!r) return false;
+    if (r.name === 'stumble' ? this.animator.clipOnClock : this.animator.sequencePlaying) return true;
+    this.reaction = null;
+    return false;
+  }
+
+  /**
+   * The wounded carriage (squad-hit-reactions D9): `limpL`/`limpR` walk with the profile's limp on that leg in place of the walk;
+   * `guardL`/`guardR` hold that side's arm in over whatever base runs (`squad_guard_L`/`_R`), never while the concealed injury
+   * (`setInjury`) favours that arm, nor over a reaction, a squad or lying pose, or a pistol. Null clears it.
+   */
+  setCarriage(c: Carriage | null): void {
+    this.carriageNow = c;
+    this.animator.carriageLimp = c === 'limpL' ? 'L' : c === 'limpR' ? 'R' : null;
+    const side = c === 'guardL' ? 'L' : c === 'guardR' ? 'R' : null;
+    this.animator.setGuard(side, side ? `squad_guard_${side}` : null);
+  }
+
+  get carriage(): Carriage | null {
+    return this.carriageNow;
+  }
+
+  /** How far the carriage's guard is on now (0..1; tests). */
+  get guardWeight(): number {
+    return this.animator.guardWeight;
+  }
+
   /** The clip pack this body holds, if its character has one. */
   private mocapPack: string | null = null;
 
@@ -2276,7 +2703,8 @@ export class Humanoid {
     if (loc.mode === 'crawl') pose = 'crawl';
     else if (loc.mode === 'drag') pose = 'dragging';
     else if (loc.blind) pose = 'blindFlail';
-    else if (this.spec.role === 'npc' && this.idlePose !== 'aim_pistol' && this.speed > (this.idlePose === 'idle' ? 0.05 : 0.35)) pose = 'walk';
+    // The aim pose and Giles's reload (squad-gun-discipline D4) keep their arms on the move; the legs still walk.
+    else if (this.spec.role === 'npc' && this.idlePose !== 'aim_pistol' && !this.idlePose.startsWith('reload_pistol') && this.speed > (this.idlePose === 'idle' ? 0.05 : 0.35)) pose = 'walk';
     else if (this.spec.role === 'enemy') pose = this.spec.pose ?? 'shamble';
     if (this.carried) pose = this.carried;
     if (this.kill) pose = this.idlePose; // a kill stagger keeps its authored upper body; the legs still step
@@ -2446,7 +2874,331 @@ export class Humanoid {
 
   private readonly ikPole = new THREE.Vector3();
 
-  private limbAttached(side: Side, arm: boolean): boolean {
+  /**
+   * Each hand's outermost skin points in the hand bone's own frame (bind pose), found on first use: the fingertips, knuckles and
+   * heel of the hand that can reach the deck.
+   */
+  private limbTips: Record<FloorEnd, THREE.Vector3[]> | null = null;
+
+  /** Directions (and their opposites) along which a hand's or foot's extreme skin points are kept for the floor check. */
+  private static readonly TIP_DIRECTIONS: ReadonlyArray<readonly [number, number, number]> = [
+    [1, 0, 0], [0, 1, 0], [0, 0, 1],
+  ];
+
+  private limbTipPoints(): Record<FloorEnd, THREE.Vector3[]> {
+    if (this.limbTips) return this.limbTips;
+    const out: Record<FloorEnd, THREE.Vector3[]> = { hand_L: [], hand_R: [], foot_L: [], foot_R: [] };
+    const v = new THREE.Vector3();
+    for (const side of FLOOR_ENDS) {
+      const index = this.boneIndex.get(side);
+      if (index === undefined) continue;
+      const found: Array<{ p: THREE.Vector3; d: number }> = [];
+      for (const m of this.meshes) {
+        if (!(m instanceof THREE.SkinnedMesh)) continue;
+        const inv = m.skeleton.boneInverses[index];
+        const pos = m.geometry.getAttribute('position');
+        const si = m.geometry.getAttribute('skinIndex');
+        const sw = m.geometry.getAttribute('skinWeight');
+        if (!inv || !pos || !si || !sw) continue;
+        for (let i = 0; i < pos.count; i++) {
+          let w = 0;
+          for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === index) w += sw.getComponent(i, k);
+          if (w < 0.5) continue;
+          const local = v.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix).applyMatrix4(inv).clone();
+          found.push({ p: local, d: local.length() });
+        }
+      }
+      found.sort((a, b) => b.d - a.d);
+      // The farthest points (fingertips), and the extremes along each axis (knuckles, the heel of the hand). More directions
+      // catch more of the palm but make the lift jump from one point to another as a hand comes down.
+      const pick = new Set(found.slice(0, 12));
+      for (const [x, y, z] of Humanoid.TIP_DIRECTIONS) {
+        let lo = found[0];
+        let hi = found[0];
+        let loD = Infinity;
+        let hiD = -Infinity;
+        for (const f of found) {
+          const d = f.p.x * x + f.p.y * y + f.p.z * z;
+          if (d < loD) (loD = d), (lo = f);
+          if (d > hiD) (hiD = d), (hi = f);
+        }
+        if (lo) pick.add(lo);
+        if (hi) pick.add(hi);
+      }
+      out[side] = [...pick].map((f) => f.p);
+    }
+    this.limbTips = out;
+    return out;
+  }
+
+  private readonly floorWrist = new THREE.Vector3();
+  private readonly floorTip = new THREE.Vector3();
+  private readonly floorLow = new THREE.Vector3();
+  private readonly floorWant = new THREE.Vector3();
+  private readonly floorLimb = new THREE.Vector3();
+  /** Each hand's and foot's height as posed last frame, before its floor correction (m). */
+  private readonly floorEndY: Record<FloorEnd, number | null> = { hand_L: null, hand_R: null, foot_L: null, foot_R: null };
+  private readonly floorQ = new THREE.Quaternion();
+  private readonly floorParentQ = new THREE.Quaternion();
+  private readonly floorTurn = new THREE.Quaternion();
+
+  /**
+   * An infected body on the floor (rising, crawling, dragging) keeps its hands out of the deck (infected-floor-mocap D3, D5):
+   * captured takes have no fingers and every body's arms are its own length, so a planted hand can point into the floor. A
+   * wrist below the deck lifts onto it through the arm, and a hand whose skin would go under tips up about the wrist. A foot
+   * tucked under a kneel tips up about the ankle the same way.
+   */
+  private keepHandsOffFloor(dt: number): void {
+    const floorBody = this.rise !== null || ((this.state === 'alive' || this.state === 'falling') && this.locomotion.mode !== 'walk');
+    const on = floorBody && this.spec.role === 'enemy' && !this.blade && !this.animator.creature && this.near;
+    if (!on && !this.floorFix) {
+      this.crawlPlant.L.on = this.crawlPlant.R.on = false;
+      for (const end of FLOOR_ENDS) this.floorEndY[end] = null;
+      return;
+    }
+    this.group.updateMatrixWorld(true);
+    const floor = this.group.position.y + 0.008 * this.geo.scale.y;
+    const tips = this.limbTipPoints();
+    this.floorFix ??= new Map();
+    this.trimCrawlTrunk(on, floor, dt);
+    let any = false;
+    for (const end of FLOOR_ENDS) {
+      const s: Side = end.endsWith('_L') ? 'L' : 'R';
+      const arm = end.startsWith('hand');
+      const chain = [this.bones[(arm ? `upperArm_${s}` : `thigh_${s}`) as JointName], this.bones[(arm ? `foreArm_${s}` : `shin_${s}`) as JointName], this.bones[end]] as const;
+      const orig = chain.map((b) => b.quaternion.clone());
+      const intact = this.limbAttached(s, arm) && !this.damage.isSevered(end as Region);
+      // A hand coming down fast on all fours starts tipping before it reaches the deck (by where it will be in 0.12 s), so
+      // the eased correction is under way by the time it lands rather than catching up all at once. (Not in a rise: its
+      // clip already lands its hands flat, and leading would hold them off the deck.)
+      const endY = this.bones[end].getWorldPosition(this.floorWrist).y;
+      const lastY = this.floorEndY[end];
+      this.floorEndY[end] = endY;
+      const lead = !arm || this.rise !== null || lastY === null || dt <= 0 ? 0 : THREE.MathUtils.clamp(((lastY - endY) / dt) * 0.12, 0, 0.12 * this.geo.scale.y);
+      // A hand reaching for a leg (squad-hit-reactions D13) plants on the deck no more.
+      const reaching = (this.latchReach !== null || this.latchW > 0) && this.latchSide === s;
+      if (arm) this.plantCrawlHand(s, on && intact && !reaching, floor, dt);
+      if (on && intact && tips[end].length > 0) this.liftOffFloor(end, arm, s, floor + lead, tips[end]);
+      if (arm) {
+        // A planted hand keeps the turn it landed with (resting on the deck) until it lifts: no wrist roll under the weight.
+        const plant = this.crawlPlant[s];
+        if (plant.held && plant.w > 0.95 && !plant.qSet) {
+          this.bones[end].getWorldQuaternion(plant.q);
+          plant.qSet = true;
+        } else if (!plant.held) plant.qSet = false;
+      }
+      // Ease the correction in and out, so a hand or foot never snaps as its lowest point changes or the body leaves the floor.
+      // A foot eases slower: its correction comes as a fall swings it down, where a fast one reads as a kick.
+      const step = Humanoid.FLOOR_FIX_RATE * (arm ? 1 : 0.4) * Math.max(dt, 1 / 240);
+      chain.forEach((bone, i) => {
+        const key = `${end}:${i}`;
+        const want = this.floorTurn.copy(orig[i]!).invert().multiply(bone.quaternion);
+        const d = this.floorFix!.get(key) ?? new THREE.Quaternion();
+        d.rotateTowards(want, step);
+        this.floorFix!.set(key, d);
+        if (d.angleTo(Humanoid.ID_Q) > 1e-4) any = true;
+        bone.quaternion.copy(orig[i]!).multiply(d);
+      });
+      chain[0].updateMatrixWorld(true);
+      // Easing never leaves a hand in the deck: if the eased correction falls short, the full one applies this frame (a
+      // foot, swung down by a fall, may dip a moment rather than kick).
+      if (arm && on && intact && tips[end].length > 0) this.liftOffFloor(end, arm, s, floor, tips[end]);
+      if (arm) {
+        // Planted: held, and the hand is on its pin (the eased correction may still be bringing it there).
+        const plant = this.crawlPlant[s];
+        plant.on = plant.held && plant.w > 0.95 && this.bones[end].getWorldPosition(this.trimWrist).distanceTo(plant.at) < 0.015 * this.geo.scale.y;
+      }
+    }
+    if (!any && !on) this.floorFix = null;
+  }
+
+  private readonly trimShoulder = new THREE.Vector3();
+  private readonly trimWrist = new THREE.Vector3();
+
+  /**
+   * Keep the crawling trunk low and level enough for both planted hands to reach the deck (infected-floor-mocap D4): from where
+   * each shoulder ended up over its stance hand this frame, bend the trunk further down (or less) and roll the chest to drop the
+   * higher shoulder, a little each frame. A shoulder counts only while its hand is in its stance.
+   */
+  private trimCrawlTrunk(on: boolean, floor: number, dt: number): void {
+    const trim = this.animator.crawlTrim;
+    const contacts = this.animator.handContacts;
+    if (!on || !this.animator.crawlCaptured || (contacts[0] <= 0 && contacts[1] <= 0)) {
+      const k = Math.exp(-3 * dt);
+      trim.bend *= k;
+      trim.roll *= k;
+      return;
+    }
+    const need = { L: 0, R: 0 };
+    let n = 0;
+    for (const s of ['L', 'R'] as const) {
+      if (contacts[s === 'L' ? 0 : 1] < 0.5 || !this.limbAttached(s, true)) continue;
+      const shoulder = this.bones[`upperArm_${s}`].getWorldPosition(this.trimShoulder);
+      const wrist = this.bones[`hand_${s}`].getWorldPosition(this.trimWrist);
+      const arm = this.bones[`foreArm_${s}`].position.length() + this.bones[`hand_${s}`].position.length();
+      const reach = 0.94 * arm * this.group.scale.y;
+      const flat = Math.min(0.8 * reach, Math.hypot(wrist.x - shoulder.x, wrist.z - shoulder.z) * 0.6);
+      // Too high (positive) or lower than it needs to be (negative), m.
+      need[s] = shoulder.y - (floor + 0.03 * this.geo.scale.y + Math.sqrt(reach * reach - flat * flat));
+      n++;
+    }
+    if (n === 0) return;
+    const both = contacts[0] >= 0.5 && contacts[1] >= 0.5;
+    const drop = both ? Math.max(need.L, need.R) : need.L + need.R;
+    trim.bend = THREE.MathUtils.clamp(trim.bend + (dt * 5 * drop) / 0.42, -0.2, 0.55);
+    if (both) trim.roll = THREE.MathUtils.clamp(trim.roll + Humanoid.CRAWL_ROLL_SIGN * dt * 5 * (need.L - need.R) / 0.4, -0.3, 0.3);
+  }
+  /** Which way a positive chest roll (about its own Z) drops the left shoulder: +1 or -1. */
+  private static readonly CRAWL_ROLL_SIGN = -1;
+
+  /** Each crawl hand's plant on the deck: where it is held (world), whether it is held, and how far (eased 0..1). */
+  private readonly crawlPlant = {
+    L: { at: new THREE.Vector3(), held: false, latched: false, on: false, w: 0, q: new THREE.Quaternion(), qSet: false },
+    R: { at: new THREE.Vector3(), held: false, latched: false, on: false, w: 0, q: new THREE.Quaternion(), qSet: false },
+  };
+  /** Whether a captured-crawl hand is planted on the deck now (held there, fully blended in, on its pin). */
+  crawlHandPlanted(side: Side): boolean {
+    return this.crawlPlant[side].on;
+  }
+  private readonly plantShoulder = new THREE.Vector3();
+  private readonly plantLocal = new THREE.Vector3();
+  /** How far ahead of its shoulder a hand plants at most, in arm lengths (body space, along its heading). */
+  private static readonly PLANT_AHEAD = 0.35;
+  /** Shoulder joint to the deck under a planted hand of the captured crawl, on the shared skeleton (m). */
+  private static readonly CRAWL_ARM_SPAN = 0.6;
+  /** How much shorter this body's arm is than the shared skeleton's (m, model space), found on first use. */
+  private armShort: number | null = null;
+  private readonly plantWant = new THREE.Vector3();
+
+  /**
+   * A captured-crawl hand that bears weight stays where it landed (infected-floor-mocap D4): the clip's arms are the performer's
+   * length, not this body's, and its hands would otherwise skate as the body moves over them. When the clip's hand comes down,
+   * the wrist is pinned on the deck under it and the arm reaches it; it lets go as the clip lifts it (or the arm would overstretch).
+   */
+  private plantCrawlHand(s: Side, allowed: boolean, floor: number, dt: number): void {
+    if (this.armShort === null) {
+      // Shoulder to wrist in the pose's own units (kept a little bent), against the drop the clip's planted arm spans from
+      // shoulder to deck on the shared skeleton (its 0.55 m arm locked straight, the shoulder shrugged up), at this height.
+      const arm = this.bones.foreArm_R.position.length() + this.bones.hand_R.position.length();
+      this.armShort = arm > 0.05 ? Math.max(0, Humanoid.CRAWL_ARM_SPAN * this.geo.scale.y - 0.95 * arm) : 0;
+      this.animator.crawlArmShort = this.armShort;
+    }
+    const plant = this.crawlPlant[s];
+    const c = allowed ? this.animator.handContacts[s === 'L' ? 0 : 1] : 0;
+    const hand = this.bones[`hand_${s}`];
+    const upper = this.bones[`upperArm_${s}`];
+    const fore = this.bones[`foreArm_${s}`];
+    const wrist = hand.getWorldPosition(this.floorWrist);
+    const wristY = floor + 0.04 * this.geo.scale.y;
+    if (c < 0.35) plant.latched = false;
+    // Not while the captured crawl is still blending in from the fall: its hands are only on their way to the deck.
+    const settled = !this.animator.crawlCaptured || this.animator.crawlBlend > 0.9;
+    if (c >= 0.5 && !plant.held && !plant.latched && settled) {
+      // Under the clip's wrist along the body, but halfway in under the shoulder across it: the clip's arms are hung for its own
+      // frame, and pulling the hand all the way in would swing the arm across in a frame as the plant takes hold.
+      const shoulder = this.group.worldToLocal(upper.getWorldPosition(this.plantShoulder));
+      const local = this.group.worldToLocal(this.plantLocal.copy(wrist));
+      local.x = (local.x + shoulder.x + (s === 'L' ? -1 : 1) * 0.03) / 2;
+      // Never planted so far ahead that the arm would have to reach past the head to hold it (the shoulder skin tears).
+      const arm = this.bones[`foreArm_${s}`].position.length() + this.bones[`hand_${s}`].position.length();
+      local.z = Math.max(local.z, shoulder.z - Humanoid.PLANT_AHEAD * arm);
+      this.group.localToWorld(local);
+      plant.at.set(local.x, wristY, local.z);
+      plant.held = true;
+    } else if (c < 0.35) plant.held = false;
+    if (plant.held) {
+      plant.at.y = wristY;
+      // The hand lets go once the body has moved off it far enough to straighten the arm (a shorter arm than the performer's
+      // cannot follow the clip's whole stance, and dragging the hand would read as sliding).
+      const reach = upper.getWorldPosition(this.plantShoulder).distanceTo(fore.getWorldPosition(this.ikPole)) + this.ikPole.distanceTo(wrist);
+      // It stays up until the clip lifts that hand (no planting again further on in the same stance).
+      if (this.plantShoulder.distanceTo(plant.at) > reach * 0.985) {
+        plant.held = false;
+        plant.latched = true;
+      }
+    }
+    const want = plant.held ? Math.min(1, c * 1.4) : 0;
+    plant.w += (want - plant.w) * (1 - Math.exp(-(want > plant.w ? 18 : 10) * dt));
+    if (plant.w < 0.01) {
+      plant.w = 0;
+      return;
+    }
+    fore.getWorldPosition(this.ikPole);
+    this.plantWant.copy(wrist).lerp(plant.at, plant.w);
+    solveTwoBone(upper, fore, hand, this.plantWant, this.ikPole);
+    if (plant.qSet) {
+      hand.getWorldQuaternion(this.floorQ).slerp(plant.q, plant.w);
+      hand.parent!.getWorldQuaternion(this.floorParentQ);
+      hand.quaternion.copy(this.floorParentQ.invert().multiply(this.floorQ));
+    }
+    hand.updateMatrixWorld(true);
+  }
+
+  /** How fast a floor correction may turn a joint, rad/s. */
+  private static readonly FLOOR_FIX_RATE = THREE.MathUtils.degToRad(900);
+  private static readonly ID_Q = new THREE.Quaternion();
+  /** Each limb joint's eased floor correction (local, multiplied after the pose), while any is on. */
+  private floorFix: Map<string, THREE.Quaternion> | null = null;
+
+  /** Lift one hand or foot of a body on the floor out of the deck (`keepHandsOffFloor`), posing its limb bones. */
+  private liftOffFloor(end: FloorEnd, arm: boolean, s: Side, floor: number, tips: readonly THREE.Vector3[]): void {
+    const hand = this.bones[end];
+    const wrist = hand.getWorldPosition(this.floorWrist);
+    const lift = floor + 0.025 * this.geo.scale.y;
+    if (arm && wrist.y < lift) {
+      const fore = this.bones[`foreArm_${s}`];
+      fore.getWorldPosition(this.ikPole);
+      solveTwoBone(this.bones[`upperArm_${s}`], fore, hand, wrist.setY(lift), this.ikPole);
+      hand.getWorldPosition(wrist);
+    }
+    // The limb's own heading along the deck (elbow to wrist, knee to ankle): a hand pointing straight down tips along it.
+    this.bones[(arm ? `foreArm_${s}` : `shin_${s}`) as JointName].getWorldPosition(this.floorLimb);
+    this.floorLimb.subVectors(wrist, this.floorLimb).setY(0);
+    const limbFlat = this.floorLimb.length();
+    if (limbFlat > 1e-4) this.floorLimb.divideScalar(limbFlat);
+    for (let pass = 0; pass < 3; pass++) {
+      let lowY = floor;
+      let found = false;
+      for (const t of tips) {
+        const p = this.floorTip.copy(t).applyMatrix4(hand.matrixWorld);
+        if (p.y < lowY) {
+          lowY = p.y;
+          this.floorLow.copy(p);
+          found = true;
+        }
+      }
+      if (!found) break;
+      // Tip the hand about the wrist so its lowest point comes up onto the deck, keeping its heading along the floor.
+      const r = this.floorLow.sub(wrist);
+      const len = r.length();
+      if (len < 1e-4) break;
+      // Its heading is the point's own, leaning to the limb's as the point comes under the wrist (where the point's own
+      // heading swings about from frame to frame).
+      const y = THREE.MathUtils.clamp((floor - wrist.y) / len, -1, 1);
+      const want = this.floorWant.set(r.x / len, 0, r.z / len);
+      if (limbFlat > 1e-4) want.addScaledVector(this.floorLimb, 0.5 * Math.max(0, 1 - want.length() / 0.5));
+      const flat = want.length();
+      if (flat > 1e-4) want.divideScalar(flat).multiplyScalar(Math.sqrt(1 - y * y)).setY(y);
+      else want.set(0, 1, 0);
+      this.floorTurn.setFromUnitVectors(r.divideScalar(len), want);
+      hand.getWorldQuaternion(this.floorQ).premultiply(this.floorTurn);
+      hand.parent!.getWorldQuaternion(this.floorParentQ);
+      hand.quaternion.copy(this.floorParentQ.invert().multiply(this.floorQ));
+      hand.updateMatrixWorld(true);
+    }
+    // What tipping could not lift (the heel of a hand or a foot under its own joint) comes up through the limb.
+    let lowY = floor;
+    for (const t of tips) lowY = Math.min(lowY, this.floorTip.copy(t).applyMatrix4(hand.matrixWorld).y);
+    if (lowY < floor - 0.002) {
+      const mid = this.bones[(arm ? `foreArm_${s}` : `shin_${s}`) as JointName];
+      mid.getWorldPosition(this.ikPole);
+      hand.getWorldPosition(wrist);
+      solveTwoBone(this.bones[(arm ? `upperArm_${s}` : `thigh_${s}`) as JointName], mid, hand, wrist.setY(wrist.y + floor - lowY), this.ikPole);
+    }
+  }
+
+  /** The arm (or leg) on `side` is whole: neither its upper nor lower segment severed. */
+  limbAttached(side: Side, arm: boolean): boolean {
     const a = arm ? `upperArm_${side}` as const : `thigh_${side}` as const;
     const b = arm ? `foreArm_${side}` as const : `shin_${side}` as const;
     return !this.damage.isSevered(a) && !this.damage.isSevered(b);
@@ -2612,15 +3364,19 @@ export class Humanoid {
       return;
     }
     // The blade creature keeps its feet planted through a kill too (rig-necromorph design D6a): its scenes are kills.
-    if (this.state !== 'alive' || this.transformAnim) {
+    // A body shot off its feet runs on while its planted feet let go (`easeOut`, infected-floor-mocap D4).
+    const letGo = this.state === 'falling' && this.footIk.locked;
+    if ((this.state !== 'alive' && !letGo) || this.transformAnim) {
       this.footIk.reset();
       return;
     }
     const lying = Humanoid.LYING_POSE.test(this.idlePose) || this.carried !== null;
     const seated = Humanoid.SEATED_POSE.test(this.idlePose);
-    const uprightAlive = this.spec.role !== 'corpse' && this.locomotion.mode === 'walk' && !lying && !seated && !this.animator.sequencePlaying;
+    // A reaction clip (a squadmate's stumble, `playReaction`) moves its own feet.
+    const uprightAlive = this.spec.role !== 'corpse' && this.locomotion.mode === 'walk' && !lying && !seated && !this.animator.sequencePlaying && !this.animator.clipOnClock;
     const forcePlant = this.plantFeet && this.locomotion.mode === 'walk' && this.speed <= 0.1;
     // Continuous world-space foot-locking IK for upright living humanoids (cast, crew, and enemies).
+    const footsOn = uprightAlive && (this.near || this.blade !== null);
     let solved = this.footIk.solve({
       group: this.group,
       bones: this.bones,
@@ -2631,14 +3387,19 @@ export class Humanoid {
       attachedL: this.limbAttached('L', false),
       attachedR: this.limbAttached('R', false),
       // The blade creature plants its feet at any distance: the R10 charge is seen from far down the hall (design D6a).
-      enabled: uprightAlive && (this.near || this.blade !== null),
+      enabled: footsOn,
       forcePlant,
       dt,
+      // Standing up out of a captured rise, the feet lock in over the plant rate rather than snapping flat (infected-floor-mocap D1).
+      ...(this.footEaseIn ? { easeIn: true } : {}),
+      // Shot off its feet, the planted feet let go over the release rate as it falls (infected-floor-mocap D4).
+      ...(this.state === 'falling' ? { easeOut: true } : {}),
       // The blade creature holds each planted foot where it landed, through corners and changes of speed (design D6a).
       ...(this.blade
         ? { ankleHeight: this.blade.ankleHeight, holdPlanted: 0.45 }
         : { ankleHeight: this.restAnkleHeight, ...(this.holdFeet > 0 ? { holdPlanted: this.holdFeet, releaseOverstretch: true } : {}) }),
     });
+    if (footsOn) this.footEaseIn = false;
 
     if (this.speed <= 0.1) {
       const doHands = (this.handTargets.L !== null && this.limbAttached('L', true)) || (this.handTargets.R !== null && this.limbAttached('R', true));

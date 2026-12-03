@@ -21,7 +21,8 @@ import { DEFAULT_MANIFEST, ROOT, loadManifest, missingSources, sourceFile } from
 import { BONE_MAPS, bakeBvh, guessBoneMap, loadBvh } from './lib/bvhBake.mjs';
 import { clearanceProblems, fixClearance } from './lib/clipChecks.mjs';
 import { makeAdditive } from './lib/additive.mjs';
-import { LEG_JOINTS, groundClip, rotateJoints } from './lib/rotateJoints.mjs';
+import { LEG_JOINTS, groundClip, mirrorClip, rotateJoints } from './lib/rotateJoints.mjs';
+import { groundOnContacts, keepTipsOnFloor, smoothEnds } from './lib/floorContacts.mjs';
 import { PACK_TABLE_PATH, packPath, packTable } from './lib/mocapPackFiles.mjs';
 
 // Options: --manifest <file> (default scripts/mocap.sources.json), --out <file> (default src/data/mocap-core.json),
@@ -857,9 +858,14 @@ for (const [id, clip] of Object.entries(outClips)) {
 const BVH_MAP_OF = { cmu: 'cmu', 'bandai-1': 'bandai', 'bandai-2': 'bandai' };
 for (const spec of MANIFEST.clips) {
   if (MANIFEST.sources[spec.source].kind !== 'bvh') continue;
+  // A mirrored clip is made from its base below, not baked from the take.
+  if (spec.from && spec.mirror) continue;
   const text = fs.readFileSync(sourceFile(MANIFEST, spec), 'utf8');
   const map = BONE_MAPS[BVH_MAP_OF[spec.source]] ?? guessBoneMap(loadBvh(text).names);
-  const { clip, info } = bakeBvh(text, map, spec);
+  const baked = bakeBvh(text, map, spec);
+  const { info } = baked;
+  // A floor take (a get-up, a crawl) rests on its hips, knees, hands or back: ground it frame by frame on whatever is lowest.
+  const clip = spec.ground === 'contacts' ? smoothEnds(keepTipsOnFloor(groundOnContacts(baked.clip))) : baked.clip;
   // Source proportions differ from the shared skeleton's: keep hands out of the torso and feet out of the other leg.
   const fixedFrames = fixClearance(clip);
   const left = clearanceProblems(clip);
@@ -885,6 +891,16 @@ for (const spec of MANIFEST.clips) {
 // With `from`, a new clip from another; without, the clip's own take, turned once it is baked (a body model that needs the
 // arms set differently from the performer's, such as Voss's hands on her stomach in `voss_hurt_walk`).
 for (const spec of MANIFEST.clips) {
+  // `mirror` (squad-hit-reactions D9): the base clip on the other side of the body (the left limp from the right one).
+  if (spec.mirror) {
+    if (!spec.from || !outClips[spec.from]) throw new Error(`${spec.id}: a mirrored clip needs "from", a clip listed before it`);
+    const mirrored = mirrorClip(outClips[spec.from]);
+    const problems = clearanceProblems(mirrored);
+    if (problems.length) throw new Error(`${spec.id}: ${problems.length} clearance problems (${problems[0].what} at frame ${problems[0].frame})`);
+    outClips[spec.id] = mirrored;
+    console.log(`[${spec.id}] ${spec.from} mirrored left to right`);
+    continue;
+  }
   if (!spec.rotate) continue;
   const turned = rotateJoints(outClips[spec.from ?? spec.id], spec.rotate);
   // Turned legs (a crouch) move the feet: put the lowest foot back on the floor.

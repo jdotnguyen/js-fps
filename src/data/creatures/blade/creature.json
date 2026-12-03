@@ -49,7 +49,9 @@
     "pry_thrust": "blade_pry_thrust",
     "attack_windup": "blade_attack_windup",
     "attack_strike": "blade_attack_strike",
-    "grab": "blade_grab"
+    "grab": "blade_grab",
+    "lunge_coil": "blade_lunge_coil",
+    "attack_overhead": "blade_attack_overhead"
   },
   "performances": {
     "scream": {

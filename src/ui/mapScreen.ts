@@ -1,6 +1,6 @@
 import type { EventBus } from '../core/events.ts';
 import { h } from './dom.ts';
-import { gateLabel, MAP_DECK_H, type MapDoor, type MapModel, type MapState, type MapVent, type P2 } from './mapModel.ts';
+import { gateLabel, MAP_DECK_H, wingLabels, type MapDoor, type MapModel, type MapState, type MapVent, type P2 } from './mapModel.ts';
 import type { ObjectiveTracker } from './objectives.ts';
 
 /**
@@ -502,6 +502,19 @@ export class MapScreen {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    // Wing names, larger and dimmer than room names, where they fit (station-signage spec).
+    ctx.font = `bold ${Math.round(rem * 1.15)}px ui-monospace, Menlo, Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = p.dim;
+    ctx.globalAlpha = 0.55;
+    for (const w of wingLabels(this.d.model, (id) => s.knows(id), deck)) {
+      const label = w.name.toUpperCase();
+      if (ctx.measureText(label).width > w.width * scale - 6) continue;
+      const [wx, wy] = v.toScreen(w.center[0], w.center[1]);
+      ctx.fillText(label, wx, wy + rem * 0.35);
+    }
+    ctx.globalAlpha = 1;
     // Room names where they fit.
     ctx.font = `${Math.round(rem * 0.8)}px ui-monospace, Menlo, Consolas, monospace`;
     ctx.textAlign = 'center';

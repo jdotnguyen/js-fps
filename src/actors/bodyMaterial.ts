@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { addMurk } from '../render/water/murk.ts';
+import { loadHitMarkAtlas } from '../render/hitMarkAtlas.ts';
+import { MARK_ATLAS } from '../render/hitMarks.ts';
+import { createWoundUniforms, WOUND_DRAW_ON, WOUND_DRY, WOUND_SLOTS, type WoundUniforms } from './bodyWounds.ts';
 
 /** Upper bound on bones per humanoid (21 joints + detail hand/twist bones + growths, ribs, tendrils, stumps). */
 export const MAX_BONES = 96;
@@ -7,7 +10,7 @@ export const MAX_BONES = 96;
 /** Lumps that can crawl under the skin at once (infection-kills spec: something moving under the skin). */
 export const MAX_BULGES = 4;
 
-export interface BodyUniforms {
+export interface BodyUniforms extends WoundUniforms {
   /** 0 = human skin, 1 = fully infected (stage 3). */
   uInfect: THREE.IUniform<number>;
   /** Bioluminescence of eyes, pustules and tendril tips (0 on a healthy body). */
@@ -25,6 +28,8 @@ export interface BodyUniforms {
   uTear: THREE.IUniform<THREE.Vector4>;
   /** World height below which the body is wet from standing water (standing-water spec: Bodies stay wet); DRY when dry. */
   uWetLine: THREE.IUniform<number>;
+  /** The hit-mark atlas the wound slots draw from (one uniform shared by every body; blank until it is in). */
+  uWoundAtlas: THREE.IUniform<THREE.Texture>;
 }
 
 /** A textured material for imported body models (one per model material). Textures are shared between bodies. */
@@ -63,6 +68,7 @@ uniform vec4 uBulge[${MAX_BULGES}];
 uniform float uBulgeAmp[${MAX_BULGES}];
 uniform vec4 uTear;
 varying float vWetY;
+varying vec3 vBodyNormal;
 `;
 
 const VERT_MAIN = /* glsl */ `
@@ -70,6 +76,7 @@ vSkin = aSkin;
 vGlow = aGlow;
 vRot = aRot;
 vBodyPos = position;
+vBodyNormal = normal;
 // Lumps under the skin swell the surface along its rest normal; the bones then carry them (infection-kills spec).
 vBulge = 0.0;
 for (int i = 0; i < ${MAX_BULGES}; i++) {
@@ -111,6 +118,15 @@ uniform float uInfect;
 uniform float uGlow;
 float gRot;
 float inner;
+uniform vec4 uWound[${WOUND_SLOTS}];
+uniform vec4 uWoundAxis[${WOUND_SLOTS}];
+uniform vec4 uWoundNormal[${WOUND_SLOTS}];
+uniform float uWoundAge[${WOUND_SLOTS}];
+uniform float uWoundDark;
+uniform sampler2D uWoundAtlas;
+varying vec3 vBodyNormal;
+float gWoundWet;
+float gWoundCrust;
 `;
 
 // As infection rises: skin goes grey-violet with dark veins, the bloom eats holes through
@@ -160,6 +176,71 @@ const FRAG_COLOR = /* glsl */ `
 }
 `;
 
+const MARK_COLS = MARK_ATLAS.cols;
+const MARK_ROWS = MARK_ATLAS.rows;
+
+// Wound slots (squad-hit-reactions D8): claw streaks and bites from the hit-mark atlas (R cut, G wet blood, A draw-on
+// order), placed in bind-pose body space so they ride the skin. Each live slot projects the body position onto its cell
+// (u axis, normal x u), masked by facing and by depth along its normal, so a mark never shows on the far side of a limb.
+// Fresh blood is wet red and glossy, dries to brown crust over WOUND_DRY; the strength (fading 60-90 s) comes from the
+// CPU. Reduced gore turns it into dark scuffs and tears. Empty slots (strength 0) are skipped.
+const FRAG_WOUND = /* glsl */ `
+gWoundWet = 0.0;
+gWoundCrust = 0.0;
+{
+  vec3 bn = normalize(vBodyNormal);
+  // Gradients taken here, in uniform control flow: the atlas is mipmapped and sampled inside branches.
+  vec3 pdx = dFdx(vBodyPos);
+  vec3 pdy = dFdy(vBodyPos);
+  for (int i = 0; i < ${WOUND_SLOTS}; i++) {
+    float s = uWoundNormal[i].w;
+    if (s <= 0.0) continue;
+    vec3 n = uWoundNormal[i].xyz;
+    float facing = smoothstep(0.2, 0.4, dot(bn, n));
+    if (facing <= 0.0) continue;
+    vec4 c = uWound[i];
+    vec3 d = vBodyPos - c.xyz;
+    float depthMask = 1.0 - smoothstep(0.45, 0.6, abs(dot(d, n)) / c.w);
+    if (depthMask <= 0.0) continue;
+    vec3 ax = uWoundAxis[i].xyz;
+    vec3 bx = cross(n, ax);
+    float inv = 0.5 / c.w;
+    vec2 q = vec2(dot(d, ax), dot(d, bx)) * inv + 0.5;
+    if (q.x <= 0.0 || q.x >= 1.0 || q.y <= 0.0 || q.y >= 1.0) continue;
+    float code = uWoundAxis[i].w;
+    float mirrored = step(7.5, code);
+    float cell = code - 8.0 * mirrored;
+    q.x = mix(q.x, 1.0 - q.x, mirrored);
+    float col = mod(cell + 0.5, ${MARK_COLS}.0) - 0.5;
+    float row = floor((cell + 0.5) / ${MARK_COLS}.0);
+    vec2 cellSize = vec2(1.0 / ${MARK_COLS}.0, 1.0 / ${MARK_ROWS}.0);
+    vec2 uv = vec2((col + q.x) * cellSize.x, 1.0 - (row + 1.0 - q.y) * cellSize.y);
+    vec2 gx = vec2(dot(pdx, ax), dot(pdx, bx)) * inv * cellSize;
+    vec2 gy = vec2(dot(pdy, ax), dot(pdy, bx)) * inv * cellSize;
+    vec4 m = textureGrad(uWoundAtlas, uv, gx, gy);
+    float age = uWoundAge[i];
+    // The rake draws on along the swing, then holds.
+    float drawn = age / ${WOUND_DRAW_ON};
+    float on = 1.0 - smoothstep(drawn - 0.1, drawn, m.a);
+    float k = s * facing * depthMask * on;
+    float cut = m.r * k;
+    float film = m.g * k;
+    if (cut + film <= 0.002) continue;
+    float wet = 1.0 - smoothstep(0.0, ${WOUND_DRY}.0, age);
+    // Blood: bright wet red when fresh, a brown crust once dry. The opened skin goes near black at the deepest.
+    vec3 blood = mix(vec3(0.085, 0.028, 0.018), vec3(0.24, 0.01, 0.016), wet);
+    vec3 gash = mix(vec3(0.028, 0.01, 0.007), vec3(0.05, 0.003, 0.006), wet);
+    // Reduced gore: grime and a dark torn line, no red.
+    blood = mix(blood, diffuseColor.rgb * vec3(0.42, 0.4, 0.38), uWoundDark);
+    gash = mix(gash, vec3(0.028, 0.026, 0.025), uWoundDark);
+    diffuseColor.rgb = mix(diffuseColor.rgb, blood, film * mix(0.5, 0.82, wet));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(blood, gash, smoothstep(0.35, 0.95, m.r)), cut);
+    gWoundWet = max(gWoundWet, max(cut, film * 0.8) * wet * (1.0 - uWoundDark));
+    gWoundCrust = max(gWoundCrust, cut * (1.0 - wet));
+  }
+}
+`;
+
 /** uWetLine when dry: far below anything. */
 export const DRY = -1e4;
 
@@ -180,6 +261,8 @@ roughnessFactor = mix(roughnessFactor, 0.32, vSkin * uInfect);
 roughnessFactor = mix(roughnessFactor, mix(0.55, 0.12, inner), gRot);
 roughnessFactor = mix(roughnessFactor, 0.1, clamp(-vRot, 0.0, 1.0));
 roughnessFactor = mix(roughnessFactor, 0.12, smoothstep(0.02, 0.3, vTear));
+roughnessFactor = mix(roughnessFactor, 0.1, gWoundWet);
+roughnessFactor = mix(roughnessFactor, 0.8, gWoundCrust * 0.5);
 `;
 
 const FRAG_EMISSIVE = /* glsl */ `
@@ -195,13 +278,19 @@ function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key:
     shader.uniforms.uBulgeAmp = uniforms.uBulgeAmp;
     shader.uniforms.uTear = uniforms.uTear;
     shader.uniforms.uWetLine = uniforms.uWetLine;
+    shader.uniforms.uWound = uniforms.uWound;
+    shader.uniforms.uWoundAxis = uniforms.uWoundAxis;
+    shader.uniforms.uWoundNormal = uniforms.uWoundNormal;
+    shader.uniforms.uWoundAge = uniforms.uWoundAge;
+    shader.uniforms.uWoundDark = uniforms.uWoundDark;
+    shader.uniforms.uWoundAtlas = uniforms.uWoundAtlas;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_WET}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOR}\n${FRAG_WET}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOR}\n${FRAG_WOUND}\n${FRAG_WET}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
@@ -209,6 +298,33 @@ function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key:
   material.customProgramCacheKey = () => key;
   // Legs under standing water fade into it (standing-water spec: Depth makes the water murky).
   addMurk(material);
+}
+
+/** What the wound slots sample until the atlas is in: nothing (a clear texel draws no mark). */
+function blankAtlas(): THREE.Texture {
+  const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
+/** One atlas uniform for every body: set once when the shared hit-mark atlas loads (squad-hit-reactions D8). */
+const woundAtlas: THREE.IUniform<THREE.Texture> = { value: blankAtlas() };
+let woundAtlasRequested = false;
+
+function requestWoundAtlas(): void {
+  // Browsers only (node tests stub a bare document).
+  if (woundAtlasRequested || typeof document === 'undefined' || typeof document.createElementNS !== 'function') return;
+  woundAtlasRequested = true;
+  loadHitMarkAtlas().then(
+    (atlas) => {
+      woundAtlas.value.dispose();
+      woundAtlas.value = atlas;
+    },
+    (error: unknown) => {
+      woundAtlasRequested = false;
+      console.warn('[body wounds] hit-mark atlas not loaded', error);
+    },
+  );
 }
 
 /** One set per humanoid: the uniforms (infection, glow, dark limbs) are per body. */
@@ -221,13 +337,16 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
     uBulgeAmp: { value: new Float32Array(MAX_BULGES) },
     uTear: { value: new THREE.Vector4(0, 0, 0, 0) },
     uWetLine: { value: DRY },
+    ...createWoundUniforms(),
+    uWoundAtlas: woundAtlas,
   };
+  requestWoundAtlas();
   const body = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
   body.name = 'humanoid-body';
   const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0, envMapIntensity: 1.8 });
   wet.name = 'humanoid-wet';
-  hook(body, uniforms, 'tag-humanoid-body-v4');
-  hook(wet, uniforms, 'tag-humanoid-wet-v4');
+  hook(body, uniforms, 'tag-humanoid-body-v5');
+  hook(wet, uniforms, 'tag-humanoid-wet-v5');
   const surfaces: Record<string, THREE.MeshStandardMaterial> = {};
   for (const [key, def] of Object.entries(surfaceDefs)) {
     // Vertex colours stay on (white on imported pieces) so the infection shader reads the same inputs.
@@ -242,7 +361,7 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
       side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
     m.name = `humanoid-surface:${key}`;
-    hook(m, uniforms, 'tag-humanoid-surface-v2');
+    hook(m, uniforms, 'tag-humanoid-surface-v3');
     surfaces[key] = m;
   }
   return { body, wet, surfaces, uniforms };

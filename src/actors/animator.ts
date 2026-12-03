@@ -54,6 +54,41 @@ const STRIDE: Record<GaitStyle, number> = { none: 1, walk: 1.3, shamble: 0.9, he
 const PIVOT_DRIVE_CRAWL = 0.24;
 const PIVOT_DRIVE_DRAG = 0.2;
 const REF_SPEED: Record<GaitStyle, number> = { none: 1, walk: 1.4, shamble: 0.78, heavy: 0.62, crawl: 0.42, drag: 0.34, flail: 0.65 };
+/** The captured hands-and-knees crawl an infected crawler plays (infected-floor-mocap D4). */
+export const INFECTED_CRAWL = 'infected_crawl';
+/** A crawl hand bears weight below the first wrist height and is in the air above the second (m, shared skeleton). */
+const HAND_PLANT = [0.075, 0.11] as const;
+const crawlHands = new WeakMap<CompiledMocapClip, { frames: number; L: Float32Array; R: Float32Array }>();
+
+/** Per frame of a looping floor clip, how far each hand bears weight, from its wrist height on the shared skeleton (cached). */
+function crawlHandContacts(clip: CompiledMocapClip): { frames: number; L: Float32Array; R: Float32Array } {
+  let out = crawlHands.get(clip);
+  if (out) return out;
+  const rig = JOINTS.map((j) => new THREE.Object3D().translateX(j.offset[0]).translateY(j.offset[1]).translateZ(j.offset[2]));
+  JOINTS.forEach((j, i) => {
+    if (j.parent) rig[JOINT_INDEX[j.parent]]!.add(rig[i]!);
+  });
+  const n = clip.frames;
+  out = { frames: n, L: new Float32Array(n), R: new Float32Array(n) };
+  const at = new THREE.Vector3();
+  const raw = { L: new Float32Array(n), R: new Float32Array(n) };
+  for (let f = 0; f < n; f++) {
+    JOINTS.forEach((_, i) => {
+      const track = clip.tracks[i];
+      if (track) rig[i]!.quaternion.fromArray(track, f * 4);
+    });
+    const pelvis = rig[J.pelvis]!;
+    pelvis.position.set(JOINTS[J.pelvis]!.offset[0] + clip.pelvis[f * 3]!, JOINTS[J.pelvis]!.offset[1] + clip.pelvis[f * 3 + 1]!, JOINTS[J.pelvis]!.offset[2] + clip.pelvis[f * 3 + 2]!);
+    rig[0]!.updateMatrixWorld(true);
+    for (const s of ['L', 'R'] as const) raw[s][f] = 1 - THREE.MathUtils.smoothstep(rig[J[`hand_${s}`]]!.getWorldPosition(at).y, HAND_PLANT[0], HAND_PLANT[1]);
+  }
+  // A one-frame lift or touch is marker noise, not a step.
+  for (const s of ['L', 'R'] as const) for (let f = 0; f < n; f++) out[s][f] = (raw[s][(f + n - 1) % n]! + 2 * raw[s][f]! + raw[s][(f + 1) % n]!) / 4;
+  crawlHands.set(clip, out);
+  return out;
+}
+/** Leg length (thigh + shin) of the shared skeleton, m: a trailing lost leg lies back from the hips at the angle it reaches the deck. */
+const LEG_LENGTH = 0.86;
 
 /** Spring stiffness/damping for additive hit reactions. */
 const REACT_K = 105;
@@ -149,7 +184,7 @@ function standingOverlayKind(poseName: string): StandingOverlayKind | null {
   // Before the glance suffix test: a head-only overlay would leave placed arms on the mocap idle.
   if (placedArms(poseName)) return 'arms';
   // A character's own arms-out scan pose (Ruiz's `ruiz_arms_out`) keeps their legs and trunk on their idle: restless, not frozen.
-  if (STANDING_ARMS_OVERLAY.has(poseName) || poseName.endsWith('_offer_mug') || poseName.endsWith('_idle_mug') || poseName.endsWith('_arms_out') || poseName.endsWith('_idle_pistol')) return 'arms';
+  if (STANDING_ARMS_OVERLAY.has(poseName) || poseName.endsWith('_offer_mug') || poseName.endsWith('_idle_mug') || poseName.endsWith('_arms_out') || poseName.endsWith('_idle_pistol') || poseName.startsWith('reload_pistol_')) return 'arms';
   if (STANDING_HEAD_OVERLAY.has(poseName) || poseName.endsWith('_glance') || poseName.endsWith('_glance_other')) return 'head';
   if (STANDING_IDLE_OVERLAY.has(poseName)) return 'idle';
   return null;
@@ -161,6 +196,26 @@ interface SequenceState {
   timer: number;
   onDone: (() => void) | null;
 }
+
+/** A captured clip played once as the base pose (`playClip`), its progress, and the pose it is sampled into. */
+interface OneShotClip {
+  clip: CompiledMocapClip;
+  u: number;
+  pose: CompiledPose;
+  inPlace: boolean;
+  /** Progress per second when the clip runs on its own clock (`playClipOnce`); 0 when the caller drives it (`clipPhase`). */
+  rate: number;
+  onDone: (() => void) | null;
+}
+
+/**
+ * The wounded carriage's guard layer (squad-hit-reactions D9): the joints a guard pose holds, and how much of it each takes over
+ * the base (the arm all of it; the chest and head only lean toward the hurt side).
+ */
+const GUARD_JOINTS: Readonly<Record<Side, readonly (readonly [JointName, number])[]>> = {
+  L: [['shoulder_L', 1], ['upperArm_L', 1], ['foreArm_L', 1], ['hand_L', 1], ['chest', 0.5], ['head', 0.4]],
+  R: [['shoulder_R', 1], ['upperArm_R', 1], ['foreArm_R', 1], ['hand_R', 1], ['chest', 0.5], ['head', 0.4]],
+};
 
 export class Animator {
   gait: GaitStyle = 'none';
@@ -196,6 +251,24 @@ export class Animator {
   idleLife = 0;
   /** Enable Tier B hybrid mocap base layer for this body (living upright human NPCs). */
   useMocap = false;
+  /** The leg a crawler has lost (it trails behind the captured crawl, infected-floor-mocap D4), or null. Set by the body. */
+  lostLeg: 'L' | 'R' | null = null;
+  /**
+   * How far each hand bears weight on the floor (0..1, L then R): in the captured crawl from the clip's wrist height on the
+   * shared skeleton (D4), in the drag through its pull (D5). The body plants it on the deck while it does (`Humanoid`). Zero
+   * on its feet.
+   */
+  readonly handContacts: [number, number] = [0, 0];
+  /**
+   * How much shorter this body's arms are than the shared skeleton's (m, shoulder to wrist; 0 for the reference arm). The
+   * captured crawl bends the trunk down by it so the planted hands reach the deck (infected-floor-mocap D4).
+   */
+  crawlArmShort = 0;
+  /**
+   * The body's running correction to that bend while it crawls (radians, kept by `Humanoid` from where its shoulders end up
+   * over its planted hands): more trunk bend, and a roll of the chest that drops the higher shoulder.
+   */
+  readonly crawlTrim = { bend: 0, roll: 0 };
   /** This body's resolved motion profile (set once by the body, see `setMotion`). */
   motion!: ResolvedMotion;
   /** The locomotion clips from `motion` (idle, talk, walk, jog) the blend space samples. */
@@ -266,7 +339,7 @@ export class Animator {
   private readonly mocapPose = emptyPose('mocap');
   private readonly finalPose = emptyPose('final');
   /** A captured clip played once as the base pose (`playClip`), its progress, and the pose it is sampled into. */
-  private oneShot: { clip: CompiledMocapClip; u: number; pose: CompiledPose; inPlace: boolean } | null = null;
+  private oneShot: OneShotClip | null = null;
   /**
    * Where the last `playClip` wants the body's origin moved, on the floor, in the root bone's parent space (unscaled
    * skeleton units, the body's own facing). The caller moves the body by it; the pose already allows for it.
@@ -291,6 +364,15 @@ export class Animator {
   private locoPhase = 0;
   /** Normalized 0..1 mocap idle/action clip phase. */
   private idlePhase = 0;
+  /** Normalized 0..1 phase through the captured crawl loop (infected-floor-mocap D4). */
+  private crawlPhase = 0;
+  /** The authored pose being left, rebuilt on the crawl clip's root so the blend into it doesn't sag through the deck. */
+  private readonly crawlFrom = emptyPose('crawlFrom');
+  /** How far the trailing lost leg is on (0..1), which leg, and its seeded sway phase. */
+  private trailW = 0;
+  private trailSide: 'L' | 'R' = 'L';
+  private trailSeed = 0;
+  private static warnedCrawl = false;
   /** Smoothed 0..1 weight of the mocap base layer over authored poses. */
   private mocapW = 0;
   /** Turn-in-place stepping phase and activity weight (0..1) for upright stationary turns. */
@@ -449,7 +531,7 @@ export class Animator {
       shift.y = 0;
       this.current.rootPos.sub(shift);
     }
-    this.oneShot = { clip, u: u0, pose, inPlace };
+    this.oneShot = { clip, u: u0, pose, inPlace, rate: 0, onDone: null };
     this.startBlend(pose, blend);
     return clip.duration;
   }
@@ -507,6 +589,125 @@ export class Animator {
   /** How far through the one-shot clip the body is (0..1). */
   clipPhase(u: number): void {
     if (this.oneShot) this.oneShot.u = THREE.MathUtils.clamp(u, 0, 1);
+  }
+
+  // ---------------------------------------------------------------- squad-hit-reactions: reaction clip and wounded carriage
+
+  /**
+   * Play a captured clip once, in place, on its own clock (squad-hit-reactions D7: a squadmate's stumble), and call `onDone` once
+   * when it reaches its end, where it holds its last frame. `setPose` or `playSequence` stops it without calling `onDone`.
+   * Returns its length (s), or null when the library has no such clip.
+   */
+  playClipOnce(id: string, blend: number, onDone: (() => void) | null = null): number | null {
+    const duration = this.playClip(id, blend, { inPlace: true });
+    const shot = this.oneShot;
+    if (duration === null || !shot) return null;
+    shot.rate = 1 / Math.max(1e-3, duration);
+    shot.onDone = onDone;
+    return duration;
+  }
+
+  /** A clip started by `playClipOnce` is playing (its feet are its own: the body's foot locks stay off). */
+  get clipOnClock(): boolean {
+    return this.oneShot !== null && this.oneShot.rate > 0;
+  }
+
+  private advanceClipOnce(shot: OneShotClip, dt: number): void {
+    shot.u = Math.min(1, shot.u + dt * shot.rate);
+    if (shot.u < 1 || !shot.onDone) return;
+    const done = shot.onDone;
+    shot.onDone = null;
+    done();
+  }
+
+  /** The hurt leg of the wounded carriage (D9): its limp clip (`limpL`/`limpR` activity) replaces the walk. Null walks as usual. */
+  carriageLimp: Side | null = null;
+  private limpSet: MotionSet | null = null;
+  private limpBase: MotionSet | null = null;
+
+  /** The walk, jog, idle and talk clips the gait samples: the profile's, with the limp in place of the walk while limping. */
+  private gaitMotions(): MotionSet {
+    if (!this.carriageLimp) return this.motions;
+    const clip = this.motion.clips[this.carriageLimp === 'L' ? 'limpL' : 'limpR'];
+    if (!this.mocap.has(clip)) return this.motions;
+    if (!this.limpSet || this.limpSet.walk !== clip || this.limpBase !== this.motions) {
+      this.limpSet = { ...this.motions, walk: clip };
+      this.limpBase = this.motions;
+    }
+    return this.limpSet;
+  }
+
+  /** The guard (D9): the side it holds, its pose, the side shown while it fades, and its weight (0..1). */
+  private guardSide: Side | null = null;
+  private guardPose: CompiledPose | null = null;
+  private guardShown: Side | null = null;
+  private guardShownPose: CompiledPose | null = null;
+  private guardW = 0;
+  /** Seconds the guard takes to come on or go off. */
+  static readonly GUARD_FADE = 0.35;
+
+  /** Hold `pose` on one side's arm (and lean the chest and head to it) over whatever base runs; null eases it off. */
+  setGuard(side: Side | null, pose: string | null = null): void {
+    this.guardSide = side && pose && this.poses.has(pose) ? side : null;
+    if (this.guardSide && pose) this.guardPose = this.poses.get(pose);
+  }
+
+  /** How far the guard is on now (0..1; tests). */
+  get guardWeight(): number {
+    return this.guardW;
+  }
+
+  private applyGuard(dt: number): void {
+    const s = this.guardSide;
+    const name = this.to.name;
+    // Never over the concealed injury on that arm (Giles's `setInjury`), a reaction or scripted beat, a squad or lying pose, or a
+    // pistol in the hands.
+    const blocked =
+      !s ||
+      (this.injurySide === s && (this.injuryTarget > 0 || this.injuryW > 0.003)) ||
+      this.seq !== null ||
+      this.oneShot !== null ||
+      this.perf !== null ||
+      this.twitchy ||
+      name.startsWith('squad_') ||
+      /(^|_)pistol(_|$)/.test(name) ||
+      this.to.rootRot.w < 0.98;
+    if (!blocked && this.guardShown !== s && this.guardW > 1e-4) {
+      // Switching sides: let the old side go first.
+      this.guardW = Math.max(0, this.guardW - dt / Animator.GUARD_FADE);
+    } else {
+      if (!blocked) {
+        this.guardShown = s;
+        this.guardShownPose = this.guardPose;
+      }
+      const want = blocked ? 0 : 1;
+      this.guardW = THREE.MathUtils.clamp(this.guardW + Math.sign(want - this.guardW) * (dt / Animator.GUARD_FADE), 0, 1);
+    }
+    const shown = this.guardShown;
+    const pose = this.guardShownPose;
+    if (this.guardW <= 1e-4 || !shown || !pose) return;
+    const w = this.guardW * this.guardW * (3 - 2 * this.guardW);
+    for (const [joint, k] of GUARD_JOINTS[shown]) {
+      const out = this.finalPose.joints[J[joint]];
+      const to = pose.joints[J[joint]];
+      if (out && to) out.slerp(to, w * k);
+    }
+  }
+
+  private readonly settleShift = new THREE.Vector3();
+
+  /**
+   * Finish a one-shot clip where it stands (an infected rise, infected-floor-mocap D1): returns how far the body's origin
+   * should move along the floor so the hips of `nextPose` land where the clip left them (root parent space, unscaled, the
+   * body's own facing), and moves the pose being left back by as much, so the blend into `nextPose` starts with no jump.
+   */
+  settleClip(nextPose: string): THREE.Vector3 {
+    const target = this.poses.get(this.ownPose(nextPose));
+    const shift = this.hipsOnRoot(this.current, this.settleShift).sub(this.hipsOnRoot(target, this.hipsB));
+    shift.y = 0;
+    this.current.rootPos.sub(shift);
+    if (this.oneShot) this.oneShot.pose.rootPos.sub(shift);
+    return shift;
   }
 
   /** A pose on some joints only (`setLayer`): which joints, the pose being blended to, and how the blend has come. */
@@ -783,6 +984,7 @@ export class Animator {
     this.convulsePhase += dt * (this.oneShot ? Animator.CLIP_CONVULSE_RATE : 1);
     const shot = this.oneShot;
     if (shot) {
+      if (shot.rate > 0) this.advanceClipOnce(shot, dt);
       sampleClip(shot.clip, shot.u, shot.pose);
       if (shot.inPlace) this.removeTravel(shot.clip, shot.u, shot.pose);
     }
@@ -802,6 +1004,7 @@ export class Animator {
       blendPose(this.fadeFrom, this.finalPose, k * k * (3 - 2 * k), this.finalPose);
     }
     if (this.layerTo) this.applyLayer(dt);
+    this.applyGuard(dt);
     if (!this.creature) {
       this.distributeSpine();
       this.updateHold(dt);
@@ -1095,12 +1298,21 @@ export class Animator {
     const poseName = this.to.name;
     const overlay = !this.twitchy ? standingOverlayKind(poseName) : null;
     let targetW = 0;
-    let mode: 'loco' | 'shamble' | 'heavy' | 'pistol' | 'kneel' | 'crouch' | 'none' = 'none';
+    let mode: 'loco' | 'shamble' | 'heavy' | 'crawl' | 'pistol' | 'kneel' | 'crouch' | 'none' = 'none';
 
     // A one-shot clip owns the body while it plays, even on the move (overhaul-priya-r08-death: Priya's stumble mid-run).
     if (this.useMocap && !this.seq && !this.oneShot && this.convulse <= 0.01) {
       if (this.twitchy) {
-        if (this.gait === 'shamble' || this.gait === 'flail') {
+        if (this.gait === 'crawl') {
+          // A crawler on the captured crawl (infected-floor-mocap D4); without the clip it keeps the authored crawl.
+          if (this.mocap.has(INFECTED_CRAWL)) {
+            mode = 'crawl';
+            targetW = 1;
+          } else if (!Animator.warnedCrawl) {
+            Animator.warnedCrawl = true;
+            console.warn(`[animator] no "${INFECTED_CRAWL}" clip in the library: infected crawl with the authored pose`);
+          }
+        } else if (this.gait === 'shamble' || this.gait === 'flail') {
           mode = 'shamble';
           targetW = 1;
         } else if (this.gait === 'heavy' && poseName !== 'slamWindup' && poseName !== 'slamImpact') {
@@ -1123,7 +1335,9 @@ export class Animator {
     }
 
     // Smoothly fade mocap weight in/out so switching between mocap and authored poses never snaps.
-    const fadeRate = targetW > this.mocapW ? 5.5 : 6.5;
+    // The captured crawl comes in slower: it takes over from a body just fallen to the deck, its hands already on it, and a
+    // fast blend sweeps the arms across the floor (infected-floor-mocap D4).
+    const fadeRate = targetW > this.mocapW ? (mode === 'crawl' ? 3 : 5.5) : 6.5;
     if (this.time <= dt * 1.5 && targetW > 0.35) {
       // Start directly in mocap on frame 1 so freshly spawned bodies don't visibly lerp out of rest pose.
       this.mocapW = targetW;
@@ -1133,9 +1347,20 @@ export class Animator {
     if (this.mocapW < 0.005) {
       this.mocapW = 0;
       this.clipFingerW = 0;
+      this.crawlFading = false;
+      this.crawlW = 0;
+      this.handContacts[0] = 0;
+      this.handContacts[1] = 0;
       copyPose(this.current, this.finalPose);
       return false;
     }
+
+    // The captured crawl (infected-floor-mocap D4), and its fade out (a death, a script) from its last frame.
+    if (mode === 'crawl' || (mode === 'none' && this.crawlFading)) return this.crawlBase(mode === 'crawl', dt);
+    this.handContacts[0] = 0;
+    this.handContacts[1] = 0;
+    this.crawlW = 0;
+    this.crawlFading = false;
 
     // Advance clip phases cleanly.
     const idleClip = this.mocap.get(
@@ -1180,7 +1405,7 @@ export class Animator {
         this.speed,
         this.locoPhase,
         this.idlePhase,
-        { motions: this.motions, talking: false },
+        { motions: this.gaitMotions(), talking: false },
         this.mocapPose,
         this.locoInfo,
       );
@@ -1291,6 +1516,144 @@ export class Animator {
     if (this.overlayKind === 'arms' && this.overlayW > 0.25) this.clipFingerW = 0;
     return mode === 'loco' && this.mocapW > 0.4;
   }
+
+  /** The crawl was the last captured mode: fading out, it blends from its last frame (`crawlBase`). */
+  private crawlFading = false;
+
+  /**
+   * The captured crawl as the base pose (infected-floor-mocap D4). Its phase follows the ground speed over the clip's travel
+   * per loop (a pivot drives it as if it were ground speed), the authored pose it blends with is rebuilt on the clip's root
+   * (a lying pose tips the root, the clip turns the hips: blended as they are, the body would sag through the deck halfway),
+   * and the lost leg trails behind. Returns whether the clip owns the crawl cycle (so the authored crawl layer stays off).
+   */
+  private crawlBase(active: boolean, dt: number): boolean {
+    this.crawlFading = true;
+    const clip = this.mocap.get(INFECTED_CRAWL);
+    if (active) {
+      const stride = Math.max(0.2, clip.stride || 0.67);
+      const drive = Math.max(this.speed, PIVOT_DRIVE_CRAWL * Math.abs(this.turnRate));
+      this.crawlPhase = (this.crawlPhase + (drive / stride) * dt * this.gaitRate) % 1;
+      sampleClip(clip, this.crawlPhase, this.mocapPose);
+    }
+    const hands = crawlHandContacts(clip);
+    const f = this.crawlPhase * hands.frames;
+    const f0 = Math.floor(f) % hands.frames;
+    const f1 = (f0 + 1) % hands.frames;
+    const k = f - Math.floor(f);
+    const on = active ? this.mocapW : 0;
+    this.handContacts[0] = on * (hands.L[f0]! * (1 - k) + hands.L[f1]! * k);
+    this.handContacts[1] = on * (hands.R[f0]! * (1 - k) + hands.R[f1]! * k);
+    this.locoInfo.moveWeight = 0;
+    this.locoInfo.jogWeight = 0;
+    if (this.mocapW >= 0.995) copyPose(this.mocapPose, this.finalPose);
+    else {
+      copyPose(this.current, this.crawlFrom);
+      this.rebaseRoot(this.crawlFrom, this.mocapPose);
+      blendPose(this.crawlFrom, this.mocapPose, this.mocapW, this.finalPose);
+    }
+    this.crawlW = active ? this.mocapW : 0;
+    this.reachDownForCrawl(this.crawlW);
+    this.applyTrailingLeg(active ? this.lostLeg : null, dt);
+    return active && this.mocapW > 0.4;
+  }
+
+  /** Spine to shoulder on the shared skeleton, about which the crawl's trunk bends down to reach (m). */
+  private static readonly CRAWL_TRUNK = 0.42;
+  /** How far the captured crawl owns the body (0..1). */
+  private crawlW = 0;
+  /** Whether the captured crawl owns the body now (its trunk trim applies). */
+  get crawlCaptured(): boolean {
+    return this.crawlW > 0;
+  }
+  /** How far the captured crawl has blended in (0..1). */
+  get crawlBlend(): number {
+    return this.crawlW;
+  }
+  private readonly reachQ = new THREE.Quaternion();
+
+  /**
+   * A body with shorter arms than the performer's bends its trunk down over them on all fours (spine and chest flexed, the neck
+   * lifting the head back up), by as much as its shoulders must drop for the hands to reach the deck.
+   */
+  private reachDownForCrawl(w: number): void {
+    if (w <= 0) return;
+    const bend = (Math.asin(THREE.MathUtils.clamp(this.crawlArmShort / Animator.CRAWL_TRUNK, 0, 0.6)) + this.crawlTrim.bend) * w;
+    const pose = this.finalPose;
+    if (Math.abs(this.crawlTrim.roll) > 1e-4) pose.joints[J.chest]?.multiply(this.reachQ.setFromAxisAngle(Animator.Y_AXIS, this.crawlTrim.roll * w));
+    pose.joints[J.spine]?.multiply(this.reachQ.setFromAxisAngle(Animator.X_AXIS, -bend * 0.45));
+    pose.joints[J.chest]?.multiply(this.reachQ.setFromAxisAngle(Animator.X_AXIS, -bend * 0.55));
+    pose.joints[J.neck]?.multiply(this.reachQ.setFromAxisAngle(Animator.X_AXIS, bend * 0.7));
+    // The hips sink part of the way too, so the trunk need not fold the whole shortfall: as far as the kneeling leg's knee
+    // and ankle stay off the deck.
+    let sink = Animator.CRAWL_SINK * this.crawlArmShort;
+    for (const s of ['L', 'R'] as const) {
+      if (s === this.lostLeg) continue;
+      const { knee, ankle } = this.kneeAndAnkleY(pose, s);
+      sink = Math.min(sink, knee - Animator.KNEE_CLEAR, ankle - Animator.ANKLE_CLEAR);
+    }
+    if (sink > 0) pose.pelvis.y -= sink * w;
+  }
+  /** How much of the arms' shortfall the hips sink on all fours, and how high the kneeling knee and ankle stay (m). */
+  private static readonly CRAWL_SINK = 0.6;
+  private static readonly KNEE_CLEAR = 0.06;
+  private static readonly ANKLE_CLEAR = 0.07;
+  private readonly kneeQ = new THREE.Quaternion();
+  private readonly kneeA = new THREE.Vector3();
+  private readonly kneeB = new THREE.Vector3();
+
+  /** The height of a leg's knee and ankle on the pose's root (m, the deck at 0). */
+  private kneeAndAnkleY(pose: CompiledPose, s: 'L' | 'R'): { knee: number; ankle: number } {
+    const hips = this.hipsOnRoot(pose, this.kneeA);
+    const q = this.kneeQ.copy(pose.rootRot).multiply(pose.joints[J.pelvis]!);
+    hips.add(this.kneeB.copy(this.restPos[J[`thigh_${s}`]]!).applyQuaternion(q));
+    q.multiply(pose.joints[J[`thigh_${s}`]]!);
+    const knee = hips.add(this.kneeB.copy(this.restPos[J[`shin_${s}`]]!).applyQuaternion(q)).y;
+    q.multiply(pose.joints[J[`shin_${s}`]]!);
+    const ankle = knee + this.kneeB.copy(this.restPos[J[`foot_${s}`]]!).applyQuaternion(q).y;
+    return { knee, ankle };
+  }
+
+  private readonly trailQ = new THREE.Quaternion();
+  private readonly trailBody = new THREE.Quaternion();
+  private readonly trailDir = new THREE.Vector3();
+  private static readonly LEG_DOWN = new THREE.Vector3(0, -1, 0);
+
+  /**
+   * The lost leg's thigh and shin lie straight back from the hips toward the deck, the foot pointed, with a small seeded sway
+   * (infected-floor-mocap D4): the stump drags behind rather than kneeling on nothing. `side` null eases it off.
+   */
+  private applyTrailingLeg(side: 'L' | 'R' | null, dt: number): void {
+    if (side) this.trailSide = side;
+    this.trailW += ((side ? 1 : 0) - this.trailW) * (1 - Math.exp(-6 * dt));
+    if (this.trailW < 0.005) {
+      this.trailW = 0;
+      return;
+    }
+    const s = this.trailSide;
+    const pose = this.finalPose;
+    const pelvisQ = pose.joints[J.pelvis];
+    const thigh = pose.joints[J[`thigh_${s}`]];
+    const shin = pose.joints[J[`shin_${s}`]];
+    const foot = pose.joints[J[`foot_${s}`]];
+    if (!pelvisQ || !thigh || !shin || !foot) return;
+    if (this.trailSeed === 0) this.trailSeed = 1 + ((this.phase * 7.31) % (Math.PI * 2));
+    const hipsY = this.hipsOnRoot(pose, this.hipsA).y;
+    // The angle below level at which the whole leg would reach the deck from the hips.
+    const drop = Math.asin(THREE.MathUtils.clamp(hipsY / LEG_LENGTH, 0.3, 0.95));
+    const ph = this.crawlPhase * Math.PI * 2 + this.trailSeed;
+    const yaw = THREE.MathUtils.degToRad((s === 'L' ? -6 : 6) + 7 * Math.sin(ph));
+    const pitch = drop - THREE.MathUtils.degToRad(4 * Math.max(0, Math.sin(ph * 2 + 1)));
+    // Body space: back is +Z, the body faces -Z.
+    this.trailDir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    // thigh local = (root * pelvis)^-1 * (turn from straight down to the trailing direction)
+    this.trailBody.copy(pose.rootRot).multiply(pelvisQ).invert();
+    this.trailQ.setFromUnitVectors(Animator.LEG_DOWN, this.trailDir).premultiply(this.trailBody);
+    const w = this.trailW * this.trailW * (3 - 2 * this.trailW);
+    thigh.slerp(this.trailQ, w);
+    shin.slerp(this.trailQ.setFromAxisAngle(Animator.X_AXIS, THREE.MathUtils.degToRad(-6)), w);
+    foot.slerp(this.trailQ.setFromAxisAngle(Animator.X_AXIS, THREE.MathUtils.degToRad(-55)), w);
+  }
+  private static readonly X_AXIS = new THREE.Vector3(1, 0, 0);
 
   private readonly talkPose = emptyPose('mocap_talk');
   /** How much of his talk capture Giles plays on his arms (the rest stays his idle). */
@@ -1713,7 +2076,8 @@ export class Animator {
     const targetAmp = style === 'none' || this.oneShot ? 0 : Math.min(1.25, drive / REF_SPEED[style]);
     this.amp += (targetAmp - this.amp) * Math.min(1, dt * 5);
     if (style !== 'none') this.phase += (drive / STRIDE[style]) * Math.PI * 2 * dt;
-    const A = this.amp;
+    // The captured crawl takes the cycle over from the authored crawl layer as it blends in (infected-floor-mocap D4).
+    const A = style === 'crawl' ? this.amp * (1 - this.crawlW) : this.amp;
     const t = this.time;
     if (style === 'flail') this.flail(t);
     this.footfall = false;
@@ -1746,6 +2110,12 @@ export class Animator {
           this.add('head', -5 * A * limpPulse, A * 8 * this.n(t * 0.45, 9), A * 7 * this.n(t * 0.35, 10));
         }
       }
+      return;
+    }
+
+    // The captured crawl has its own reach, haul and knee: only the turn stays procedural (infected-floor-mocap D4).
+    if (style === 'crawl' && this.crawlW >= 0.995) {
+      this.leadTurn();
       return;
     }
 
@@ -1874,6 +2244,10 @@ export class Animator {
       this.add('neck', A * (10 * surge + 7 * this.n(t * 2.3, 23)), A * 16 * this.n(t * 1.9, 24), 0);
       this.add('head', A * (12 * surge - 5 * reach), 0, A * 6 * this.n(t * 1.6, 27));
       this.bob.y += A * 0.048 * surge;
+      // The hands bear the haul: planted on the deck through the pull, in the air through the reach (infected-floor-mocap D5).
+      const grip = THREE.MathUtils.smoothstep(pull, 0.05, 0.3) * Math.min(1, A * 2);
+      this.handContacts[0] = grip;
+      this.handContacts[1] = grip;
       this.leadTurn();
     }
   }
@@ -1987,7 +2361,8 @@ export class Animator {
       this.add('neck', 0, k.neckYaw * inf * 0.5, k.neckRoll * inf * 0.55);
       this.add('head', 0, k.neckYaw * inf * 0.5, k.neckRoll * inf * 0.45);
       this.add(k.hunch < 0 ? 'upperArm_L' : 'upperArm_R', 0, 0, k.hunch * inf);
-      this.add('chest', 0, 0, k.hunch * 0.4 * inf);
+      // On all fours the hands carry the chest level (the captured crawl's planted arms need both shoulders in reach).
+      this.add('chest', 0, 0, k.hunch * 0.4 * inf * (1 - this.crawlW));
       const b = k.brokenAngle;
       const bi = Math.min(1, inf * 1.4 - 0.2);
       if (bi > 0) this.add(k.broken, b[0] * bi, b[1] * bi, b[2] * bi);

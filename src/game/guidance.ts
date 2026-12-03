@@ -19,6 +19,8 @@ import { ObjectiveTracker, type Flags, type LooseBus } from '../ui/objectives.ts
 import { buildRoomAdjacency, resolveWorldMarker, type CompassObjectiveInput, type RoomAdjacency, type WorldMarkerResult } from '../ui/wayfinding.ts';
 import type { Level } from '../world/level.ts';
 import { Supplies } from './supplies.ts';
+import { HighlightOverlay, highlightCentre, type HighlightEntry, type HighlightSource } from '../render/highlightOverlay.ts';
+import { activeHighlights, highlightRefOf } from './highlightSet.ts';
 import type { AmmoWeapon } from './pickups.ts';
 import { isKeyPickup } from '../data/types/level.ts';
 
@@ -42,7 +44,7 @@ declare module '../core/events.ts' {
 
 /** What the speech manager offers (dialogue/speech.ts); null before it exists. */
 export interface GuidanceSpeech {
-  speaking(): { priority: string } | null;
+  speaking(): { priority: string; speaker?: string } | null;
   say(id: string, opts?: { at?: () => { x: number; y: number; z: number }; channel?: string; overlap?: boolean }): unknown;
   stop(id: string): void;
 }
@@ -71,8 +73,15 @@ export interface GuidanceDeps {
   mode: () => string;
   /** On rails, cutscene, or a tutorial pop-up open: no map, hints or barks. */
   busy: () => boolean;
+  /**
+   * The part of `busy` that stops even an urgent callout (Giles's "Reloading!", squad-gun-discipline D6): a tutorial pop-up
+   * or flying. Pause and menus are `mode`. Absent: all of `busy`.
+   */
+  paused?: () => boolean;
   /** True when a scripted scene belonging to `room` is currently running. */
   sceneRunning?: (room: string) => boolean;
+  /** A squadmate is held by a scripted scene: no hurt grunt or call for help from him (squad-hit-reactions D10). */
+  mateScripted?: (id: string) => boolean;
   /** On rails (letterbox bars): hide the compass, objective list, and world markers. */
   onRails?: () => boolean;
   openMap: () => void;
@@ -107,6 +116,8 @@ export class Guidance {
   readonly hud: ObjectiveHud;
   readonly compass: CompassHud;
   readonly worldMarkers: WorldMarkerHud;
+  /** The glow on the object an active objective points at (ep01-wayfinding-signs D2). */
+  readonly highlight: HighlightOverlay;
   readonly map: MapScreen | null;
   readonly pulse: NavPulse;
   readonly hints: HintDirector;
@@ -128,12 +139,13 @@ export class Guidance {
     this.hud = new ObjectiveHud(d.ui, this.tracker);
     this.compass = new CompassHud(d.ui);
     this.worldMarkers = new WorldMarkerHud(d.ui);
+    this.highlight = new HighlightOverlay(d.scene);
     this.adjacency = buildRoomAdjacency(d.model?.doors ?? []);
     this.pulse = new NavPulse(d.nav);
     d.scene.add(this.pulse.group);
 
     const speech = d.speech;
-    const speaking = (): { priority: string } | null => speech?.speaking() ?? null;
+    const speaking = (): { priority: string; speaker?: string } | null => speech?.speaking() ?? null;
     const SQUAD_SPEAKERS = new Set(['engineer', 'medic']);
     const say = (id: string, speaker?: string, overlap = false): void => {
       if (!speech) return;
@@ -152,6 +164,7 @@ export class Guidance {
       bus,
       speech: { speaking, say: (id, sp, opts) => say(id, sp, opts?.overlap), stop: (id) => speech?.stop(id) },
       blocked: () => d.mode() !== 'playing' || d.busy(),
+      paused: () => d.mode() !== 'playing' || (d.paused ? d.paused() : d.busy()),
       grabbed: () => d.player.grabbed(),
       idleAfter: 75,
       phase: () => (d.flags()['drop_started'] ? 'post_drop' : 'morning'),
@@ -162,6 +175,7 @@ export class Guidance {
         return d.level.roomAt(this.tmpPos)?.data.id ?? null;
       },
       ...(d.sceneRunning ? { sceneRunning: d.sceneRunning } : {}),
+      ...(d.mateScripted ? { mateScripted: d.mateScripted } : {}),
       flag: (name) => !!d.flags()[name],
       setFlag: (name) => void (d.flags()[name] = true),
     });
@@ -305,11 +319,49 @@ export class Guidance {
       compassItems.push({ id: o.id, pos, required: o.required });
       if (!this.spotlight) {
         const m = resolveWorldMarker(o.id, o.required, playerRoom, feet, this.targetRoomsOf(o, pos), pos, this.adjacency);
-        if (m) markerItems.push(m);
+        if (m) {
+          // The tether ends on the glowing object itself, not on the anchor point above the floor.
+          const ref = m.kind === 'target' ? highlightRefOf(o, this.d.holds) : undefined;
+          const source = ref ? this.highlightSourceOf(ref) : null;
+          const centre = source && source.room === playerRoom ? highlightCentre(source, this.tmpPos) : null;
+          if (centre) m.point = { x: centre.x, y: centre.y, z: centre.z };
+          markerItems.push(m);
+        }
       }
     }
+    this.updateHighlights(playing && !this.spotlight, active, playerRoom);
     this.compass.update(playing, feet, yaw, compassItems);
     this.worldMarkers.update(playing && !this.spotlight, this.d.camera ?? null, markerItems);
+  }
+
+  /** What a `prop:` or `pickup:` highlight draws, with the room it is in; null when nothing is there to glow. */
+  private highlightSourceOf(ref: string): HighlightSource | null {
+    const level = this.d.level;
+    if (!level) return null;
+    const [kind, id] = ref.split(':') as [string, string];
+    if (kind === 'prop') return level.highlightSource(ref);
+    const key = level.pickupHighlight(id);
+    if (key) return { room: key.room, parts: [], live: [key.mesh] };
+    const mesh = this.supplies.meshOf(id);
+    const room = level.source.pickups?.find((p) => p.id === id)?.room;
+    return mesh && room ? { room, parts: [], live: [mesh] } : null;
+  }
+
+  /** Per frame: glow the objects of the active objectives in Jay's room; clear in the frame one completes or swaps. */
+  private updateHighlights(show: boolean, active: readonly ObjectiveDef[], playerRoom: string | null): void {
+    const entries: HighlightEntry[] = [];
+    if (show) {
+      const sources = new Map<string, HighlightSource | null>();
+      const sourceOf = (ref: string): HighlightSource | null => {
+        if (!sources.has(ref)) sources.set(ref, this.highlightSourceOf(ref));
+        return sources.get(ref) ?? null;
+      };
+      for (const h of activeHighlights(active, this.d.holds, playerRoom, (ref) => sourceOf(ref)?.room ?? null)) {
+        entries.push({ key: h.ref, source: sourceOf(h.ref)!, required: h.required });
+      }
+    }
+    this.highlight.set(entries);
+    this.highlight.update(performance.now() / 1000);
   }
 
   /** Explicit target ref for `o`, swapping to `targetWhenHeld` once its item is carried. */
@@ -425,6 +477,7 @@ export class Guidance {
   /** Detach window listeners owned by the map screen (session teardown). */
   dispose(): void {
     this.map?.dispose();
+    this.highlight.dispose();
   }
 }
 

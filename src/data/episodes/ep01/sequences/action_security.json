@@ -18,6 +18,10 @@
   },
   "steps": [
    {
+    "do": "completeObjective",
+    "id": "obj_reach_security"
+   },
+   {
     "do": "stopSequence",
     "id": "cover_me"
    },

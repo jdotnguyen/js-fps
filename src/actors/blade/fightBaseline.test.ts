@@ -65,13 +65,18 @@ test('profiled blade creature combat: windup/swipe, hero slam, forearm sever, an
   }
   assert.ok(sawWindup, 'R06 blade creature sets windupSide during attack telegraph');
   assert.ok(player.hits.length > 0, 'R06 blade creature lands swipe damage');
-  // Taking both legs drops the creature into crawl/drag and it still advances toward the player.
-  const zBefore = r06.position.z;
+  // Taking both legs drops the creature into crawl/drag and it still comes at the player. A floor body's reach and
+  // standoff count from its head end, and its root is kept off the target's feet (squad-hit-reactions D13), so the
+  // head, not the root, is what closes in.
   r06.body.cut('shin_L', new THREE.Vector3(1, 0, 0));
   r06.body.cut('shin_R', new THREE.Vector3(-1, 0, 0));
   assert.notEqual(r06.body.locomotion.mode, 'walk', 'legless creature crawls or drags');
-  for (let i = 0; i < 120; i++) dir.update(1 / 60, null);
-  assert.ok(r06.position.z > zBefore + 0.05 || r06.position.distanceTo(new THREE.Vector3(0, 0, 0)) < 1.2, 'legless creature keeps advancing');
+  const hitsBefore = player.hits.length;
+  for (let i = 0; i < 240; i++) dir.update(1 / 60, null);
+  r06.body.group.updateMatrixWorld(true);
+  const headDistance = r06.body.jointWorld('head').distanceTo(new THREE.Vector3(0, 0, 0));
+  assert.ok(headDistance < 1.2, `legless creature keeps coming: its head ends ${headDistance.toFixed(2)} m from the player`);
+  assert.ok(player.hits.length > hitsBefore, 'and keeps striking from the floor');
   // Hero tier slams cleanly through tryAttack with blade_slam_windup -> blade_slam_impact.
   dir.spawn('hero', { x: 0, y: 0, z: -1.6 }, Math.PI, { id: 'r11_check' });
   let slammed = false;

@@ -4,6 +4,7 @@
  * session exists. Everything here is loaded dynamically from the session or the title; none of it is in the entry
  * chunk.
  */
+import { highlightPropRefs, type HighlightRefTable } from '../data/highlights.ts';
 import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
 import { validate } from '../core/validate.ts';
@@ -111,6 +112,8 @@ export interface StationWorldOptions {
   uiText: UiText;
   debugChecker?: boolean;
   lightBudget: LightBudget;
+  /** Every episode's objective table, for the props a highlight names. Defaults to the bundled tables (a Vite glob); Node tests pass their own. */
+  loadObjectiveTables?: () => Promise<Iterable<HighlightRefTable>>;
   onProgress?: (fraction: number, label: string) => void;
   /** Awaited between build chunks (the title passes one that waits for the menu to be idle). */
   yieldTo?: () => Promise<void>;
@@ -126,9 +129,10 @@ export interface StationWorld {
 
 /** Load the level's data, validate it, and build the world. The one path every station load takes. */
 export async function buildStationWorld(o: StationWorldOptions): Promise<StationWorld> {
-  const [{ Level }, assets] = await Promise.all([
+  const [{ Level }, assets, objectiveTables] = await Promise.all([
     import('../world/level.ts'),
     o.preparedAssets ? Promise.resolve(o.preparedAssets) : prepareStationAssets(o),
+    (o.loadObjectiveTables ?? (() => import('./objectiveTables.ts').then((m) => m.OBJECTIVE_TABLES)))(),
   ]);
   const { registry, data } = assets;
   try {
@@ -143,6 +147,7 @@ export async function buildStationWorld(o: StationWorldOptions): Promise<Station
         uiText: o.uiText,
         ...(o.debugChecker === undefined ? {} : { debugChecker: o.debugChecker }),
         lightBudget: o.lightBudget,
+        highlights: highlightPropRefs(objectiveTables),
       },
       o.onProgress || o.yieldTo || o.sliceMs
         ? {
@@ -188,6 +193,8 @@ export interface PrepareWorldOptions {
   sliceMs?: number;
   /** Builds the navmesh once the level exists (so the session finds it ready). Defaults to the level's own async build. */
   buildNav?: (level: Level) => Promise<unknown>;
+  /** As `StationWorldOptions.loadObjectiveTables`. */
+  loadObjectiveTables?: () => Promise<Iterable<HighlightRefTable>>;
 }
 
 /** Build a station world at the title: its own bus, inventory and scene, the title's materials, and the navmesh. */
@@ -201,6 +208,7 @@ export async function prepareWorldBundle(o: PrepareWorldOptions): Promise<WorldB
     levelId: o.levelId,
     loadLevelJson: o.loadLevelJson,
     ...(o.loadKitManifest ? { loadKitManifest: o.loadKitManifest } : {}),
+    ...(o.loadObjectiveTables ? { loadObjectiveTables: o.loadObjectiveTables } : {}),
     materials,
     events,
     scene,

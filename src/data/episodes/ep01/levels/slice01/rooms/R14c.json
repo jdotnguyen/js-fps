@@ -37,6 +37,7 @@
   },
   "props": [
     {
+      "id": "hale_desk",
       "kit": "office_desk",
       "pos": [
         52.4,

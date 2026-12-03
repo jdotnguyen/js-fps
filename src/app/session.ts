@@ -65,6 +65,7 @@ import { CasingAudio, ejectOnWeaponEvents } from '../audio/casings.ts';
 import { playPickupSounds } from '../audio/pickupSounds.ts';
 import { ImpactAudio } from '../audio/impacts.ts';
 import { wireSquadShots } from './squadShots.ts';
+import { wireSquadHurtAudio } from './squadHurtAudio.ts';
 import { SquadMuzzleLight } from '../render/squadMuzzleLight.ts';
 import { FootstepAudio } from '../audio/footsteps.ts';
 import { StageTimer } from './stageTimer.ts';
@@ -965,7 +966,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const marked = post;
     void loadHitMarkAtlas(import.meta.env.BASE_URL).then(
       (atlas) => {
-        if (post !== marked) return atlas.dispose();
+        if (post !== marked) return; // shared with the body shaders (hitMarkAtlas.ts): never disposed here
         marked.grade.uMarks.value.dispose();
         marked.grade.uMarks.value = atlas;
         renderer?.initTexture(atlas);
@@ -1693,6 +1694,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       objectives: validate(objectivesValidator(new Set(dialogue.allLines().map((l) => l.id))), objectivesJson, 'data/episodes/ep01/objectives.json'),
       barkLines: dialogue.allLines().filter((l) => l.id.startsWith('bark_') || l.id.startsWith('hint_') || l.id.startsWith('room_comm_') || l.id.startsWith('hurt_')),
       sceneRunning: (room) => sequences?.runningIn(room) ?? false,
+      mateScripted: (id) => (id === 'engineer' || id === 'medic') && (squad?.mate(id).scripted ?? false),
       speech: { speaking: () => speech!.speaking(), say, stop: (id) => speech!.stop(id) },
       speakerAt: (sp) => {
         if (sp === 'engineer' || sp === 'medic') {
@@ -1707,6 +1709,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       flags: () => game.flags,
       mode: () => game.mode,
       busy: () => game.flying || player.onRails || (sequences?.skippable ?? false) || tutorials.blocking,
+      paused: () => game.flying || tutorials.blocking,
       onRails: () => player.onRails,
       openMap: () => game.openMap(),
       resume: () => game.resume(),
@@ -1842,7 +1845,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     events.on('player:died', () => hitMarks.clear());
     events.on('game:restarted', () => hitMarks.clear());
     events.on('game:mode', ({ mode }) => {
-      if (mode === 'title') hitMarks.clear();
+      if (mode === 'title') {
+        hitMarks.clear();
+        // The squad's wounds, carriage and any hold on them (squad-hit-reactions D11).
+        squad?.clearHurt();
+      }
     });
 
     const crosshair = el<HTMLElement>('#crosshair');
@@ -1938,7 +1945,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       light: squadMuzzleLight,
       body: (id) => squad?.mate(id).body ?? null,
       active: () => game.mode === 'playing' && !game.flying,
+      // Giles's misses strike the level (squad-gun-discipline D5).
+      sparks: () => sparks,
+      water: () => waterFx,
     });
+    // A hurt mate heard from his body: the blow, the shove, the stomp, the latch (squad-hit-reactions D11).
+    wireSquadHurtAudio({ events, audio, active: () => game.mode === 'playing' && !game.flying });
     if (squad) {
       const parseSquadIds = (raw: string | string[] | undefined): string[] | undefined =>
         typeof raw === 'string' ? raw.split(',').map((s) => s.trim()).filter(Boolean) : Array.isArray(raw) ? raw : undefined;

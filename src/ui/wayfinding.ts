@@ -3,7 +3,7 @@ import { MAP_DECK_H, type MapDoor } from './mapModel.ts';
 /**
  * Pure wayfinding math (hud-wayfinding spec): minimal N/E/S/W compass bearings,
  * active objective compass pips with distance clamping, room-door adjacency graph,
- * and adjacent-room-only world marker resolution. No DOM or three.js.
+ * and route-based world marker resolution (the door that starts the shortest route). No DOM or three.js.
  */
 
 export interface P3 {
@@ -113,6 +113,8 @@ export interface WorldMarkerResult {
   kind: 'target' | 'door';
   doorId?: string;
   pos: P3;
+  /** The object's own point (unlifted anchor position) for 'target' markers; the tether ends here. Door markers have none. */
+  point?: P3;
   distance: number;
 }
 
@@ -142,6 +144,7 @@ export function resolveWorldMarker(
       required,
       kind: 'target',
       pos: { x: targetPos.x, y, z: targetPos.z },
+      point: { x: targetPos.x, y: targetPos.y, z: targetPos.z },
       distance: dist < 0.5 ? 0 : Math.round(dist),
     };
   }

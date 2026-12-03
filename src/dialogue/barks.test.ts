@@ -5,7 +5,7 @@ import barksJson from '../data/episodes/ep01/dialogue/barks01.json' with { type:
 import { DialogueLibrary } from './library.ts';
 import { EventBus } from '../core/events.ts';
 import { audioUrls, validateChapter } from '../data/types/dialogue.ts';
-import { BarkSystem, GLOBAL_COOLDOWN, HURT_LINES, hurtTier, whoOf, type BarkLine, type LooseBus } from './barks.ts';
+import { BarkSystem, GLOBAL_COOLDOWN, HURT_DELAY, HURT_LINES, MATE_HURT_POOL, hurtTier, whoOf, type BarkLine, type LooseBus } from './barks.ts';
 import { SpeechManager } from './speech.ts';
 
 function bus(): LooseBus {
@@ -278,4 +278,203 @@ test('Jay\'s hit reactions show no subtitle, and each size has several takes', (
   assert.deepEqual(shown, []);
   speech.say('bark_jay_up_01');
   assert.deepEqual(shown, ['bark_jay_up_01'], 'other lines still show');
+});
+
+// ------------------------------------------------------------------ squad-gun-discipline D6: every reload is called out
+
+/** Barks with a speech stub that says who is talking, and separate busy (on rails) and paused switches. */
+function urgentSetup() {
+  const b = bus();
+  const said: Array<[string, string]> = [];
+  let speaking: { priority: string; speaker?: string } | null = null;
+  let busy = false;
+  let paused = false;
+  let r = 0;
+  const sys = new BarkSystem({
+    lines,
+    bus: b,
+    speech: { speaking: () => speaking, say: (id, sp) => said.push([id, sp]) },
+    random: () => (r = (r + 0.37) % 1),
+    blocked: () => busy || paused,
+    paused: () => paused,
+    idleAfter: null,
+  });
+  return {
+    b,
+    sys,
+    said,
+    speak: (p: { priority: string; speaker?: string } | null) => (speaking = p),
+    rails: (v: boolean) => (busy = v),
+    pause: (v: boolean) => (paused = v),
+  };
+}
+
+test('Giles has four reload callouts and Okafor none', () => {
+  const reload = lines.filter((l) => /^bark_reload_/.test(l.id));
+  assert.equal(reload.length, 4);
+  assert.ok(reload.every((l) => l.speaker === 'engineer'), 'all his');
+});
+
+test('two reloads 5 s apart are both called out, with different lines, whatever barked just before', () => {
+  const s = urgentSetup();
+  s.b.emit('enemy:died', { id: 'e1' }); // a bark just went: the global cooldown is running
+  const before = s.said.length;
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  s.sys.update(5);
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  const calls = s.said.slice(before);
+  assert.equal(calls.length, 2, 'both called');
+  assert.ok(calls.every(([id, sp]) => /^bark_reload_/.test(id) && sp === 'engineer'));
+  assert.notEqual(calls[0]![0], calls[1]![0], 'not the same line twice');
+});
+
+test('a reload during an on-rails move is still called out; while paused it is silent', () => {
+  const s = urgentSetup();
+  s.rails(true);
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  assert.equal(s.said.length, 1, 'called on rails');
+  s.b.emit('group:cleared', { group: 'g' });
+  assert.equal(s.said.length, 1, 'other barks still keep quiet on rails');
+  s.rails(false);
+  s.pause(true);
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  for (let i = 0; i < 30; i++) s.sys.update(0.1);
+  assert.equal(s.said.length, 1, 'paused: silent');
+});
+
+test('a reload during an audible story line waits up to 2 s, then is dropped; one that clears in time is called', () => {
+  const s = urgentSetup();
+  s.speak({ priority: 'story', speaker: 'medic' });
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  for (let i = 0; i < 25; i++) s.sys.update(0.1);
+  s.speak(null);
+  for (let i = 0; i < 10; i++) s.sys.update(0.1);
+  assert.equal(s.said.length, 0, 'dropped after 2 s');
+  s.speak({ priority: 'story', speaker: 'medic' });
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  for (let i = 0; i < 10; i++) s.sys.update(0.1);
+  assert.equal(s.said.length, 0, 'waiting');
+  s.speak(null);
+  s.sys.update(0.1);
+  assert.equal(s.said.length, 1, 'called once the line ends');
+  // Giles already talking (a combat line of his own): it waits for him too.
+  s.speak({ priority: 'combat', speaker: 'engineer' });
+  s.b.emit('squad:reloading', { id: 'engineer' });
+  assert.equal(s.said.length, 1);
+  s.speak(null);
+  s.sys.update(0.1);
+  assert.equal(s.said.length, 2);
+});
+
+// ------------------------------------------------------------------ squad-hit-reactions D10: a squadmate's own hurt voice
+
+/** Barks hearing the squad's hurt events, with a story-line switch, a scripted switch per mate and the stops recorded. */
+function mateSetup() {
+  const b = bus();
+  const said: Array<{ id: string; speaker: string; overlap: boolean }> = [];
+  const stopped: string[] = [];
+  let speaking: { priority: string; speaker?: string } | null = null;
+  const scripted = new Set<string>();
+  const sys = new BarkSystem({
+    lines,
+    bus: b,
+    speech: { speaking: () => speaking, say: (id, speaker, o) => said.push({ id, speaker, overlap: o?.overlap === true }), stop: (id) => stopped.push(id) },
+    random: () => 0,
+    idleAfter: null,
+    mateScripted: (id) => scripted.has(id),
+  });
+  const hit = (id: string, severity: number, kind = 'swipe'): void => b.emit('squad:hurt', { id, kind, amount: 15, severity, at: { x: 0, y: 1, z: 0 } });
+  const tick = (s: number): void => {
+    for (let t = 0; t < s - 1e-9; t += 0.05) sys.update(0.05);
+  };
+  return { b, sys, said, stopped, hit, tick, scripted, speak: (p: typeof speaking) => (speaking = p) };
+}
+
+test('each squadmate has three hurt reactions, a grab call and a latch call of his own', () => {
+  const chapter = validateChapter(barksJson, 'barks01.json');
+  for (const speaker of ['engineer', 'medic']) {
+    const of = (pool: string) => chapter.lines.filter((l) => new RegExp(`^bark_${pool}_[^_]+$`).test(l.id) && l.speaker === speaker);
+    assert.equal(of(MATE_HURT_POOL).length, 3, speaker);
+    assert.deepEqual(of('mate_grabbed').map((l) => l.text).sort(), ['Get off me!', 'Jay, help!']);
+    assert.deepEqual(of('mate_latched').map((l) => l.text).sort(), ["Get it off me!", "It's on my leg!"]);
+    for (const l of [...of(MATE_HURT_POOL), ...of('mate_grabbed'), ...of('mate_latched')]) {
+      assert.equal(l.priority, 'combat', l.id);
+      assert.ok(typeof l.audio === 'string' && readFileSync(new URL(`../../public/${l.audio}`, import.meta.url)).length > 1000, l.id);
+    }
+    for (const l of of(MATE_HURT_POOL)) assert.equal(l.subtitle, false, `${l.id}: a grunt is not subtitled`);
+  }
+});
+
+test('a hit on Okafor draws a grunt of his own, just after the blow, over whatever else is said', () => {
+  const s = mateSetup();
+  s.speak({ priority: 'combat', speaker: 'engineer' });
+  s.hit('medic', 0.4);
+  assert.equal(s.said.length, 0, 'the blow is heard first');
+  s.tick(HURT_DELAY + 0.01);
+  assert.equal(s.said.length, 1);
+  assert.match(s.said[0]!.id, /^bark_mate_hurt_/);
+  assert.equal(s.said[0]!.speaker, 'medic');
+  assert.equal(s.said[0]!.overlap, true);
+});
+
+test('a lighter second hit within 1 s plays nothing; a heavier one replaces it; each mate keeps his own gap', () => {
+  const s = mateSetup();
+  s.hit('engineer', 0.5);
+  s.tick(0.2);
+  s.hit('engineer', 0.2);
+  s.tick(0.3);
+  assert.equal(s.said.length, 1, 'lighter: nothing');
+  s.hit('medic', 0.2);
+  s.tick(0.2);
+  assert.equal(s.said.length, 2, 'Okafor has his own gap');
+  assert.equal(s.said[1]!.speaker, 'medic');
+  s.hit('engineer', 0.9);
+  s.tick(0.2);
+  assert.equal(s.said.length, 3, 'heavier: a new reaction');
+  assert.deepEqual(s.stopped, [s.said[0]!.id], 'cutting off the lighter one');
+  assert.notEqual(s.said[2]!.id, s.said[0]!.id, 'not the same take twice running');
+  s.tick(1);
+  s.hit('engineer', 0.1);
+  s.tick(0.2);
+  assert.equal(s.said.length, 4, 'after the gap any hit reacts again');
+});
+
+test('no mate grunt over a story line, while he is scripted, or for a grab or latch', () => {
+  const s = mateSetup();
+  s.speak({ priority: 'story', speaker: 'medic' });
+  s.hit('engineer', 0.8);
+  s.tick(0.2);
+  s.speak(null);
+  s.hit('engineer', 0.2, 'grab');
+  s.hit('engineer', 0.2, 'latch');
+  s.scripted.add('medic');
+  s.hit('medic', 0.8);
+  s.tick(0.2);
+  assert.deepEqual(s.said.filter((l) => l.id.startsWith('bark_mate_hurt_')), []);
+  // A story line that starts between the blow and the voice stops it too.
+  s.hit('engineer', 0.8);
+  s.speak({ priority: 'story', speaker: 'medic' });
+  s.tick(0.2);
+  assert.deepEqual(s.said.filter((l) => l.id.startsWith('bark_mate_hurt_')), []);
+});
+
+test('a grabbed or latched mate calls for help in his own voice, at most every 4 s, never while scripted', () => {
+  const s = mateSetup();
+  s.b.emit('squad:grabbed', { id: 'engineer', enemy: 'e1', at: { x: 0, y: 1, z: 0 } });
+  assert.match(s.said[0]!.id, /^bark_mate_grabbed_/);
+  assert.equal(s.said[0]!.speaker, 'engineer');
+  s.b.emit('squad:latched', { id: 'medic', enemy: 'e2', at: { x: 0, y: 0.1, z: 0 } });
+  assert.match(s.said[1]!.id, /^bark_mate_latched_/);
+  assert.equal(s.said[1]!.speaker, 'medic');
+  s.tick(2);
+  s.b.emit('squad:grabbed', { id: 'engineer', enemy: 'e1', at: { x: 0, y: 1, z: 0 } });
+  assert.equal(s.said.length, 2, 'inside the 4 s cooldown');
+  s.tick(2.1);
+  s.scripted.add('engineer');
+  s.b.emit('squad:grabbed', { id: 'engineer', enemy: 'e1', at: { x: 0, y: 1, z: 0 } });
+  assert.equal(s.said.length, 2, 'scripted: silent');
+  s.scripted.clear();
+  s.b.emit('squad:grabbed', { id: 'engineer', enemy: 'e1', at: { x: 0, y: 1, z: 0 } });
+  assert.equal(s.said.length, 3);
+  assert.notEqual(s.said[2]!.id, s.said[0]!.id, 'the other call this time');
 });

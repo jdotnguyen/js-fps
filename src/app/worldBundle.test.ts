@@ -49,6 +49,8 @@ const itemTable = validate(validateItemTable, json('../data/items.json'), 'items
 const uiText = validate(validateUiText, json('../data/dialogue/ui.json'), 'ui');
 const levelJson = (): Promise<unknown> => Promise.resolve(json('../data/levels/kit_test.json'));
 const kitManifest = (): Promise<unknown> => Promise.resolve(json('../data/kit-manifest.json'));
+/** The world tests need no objective highlights (the bundled tables are a Vite glob). */
+const noObjectives = (): Promise<[]> => Promise.resolve([]);
 const mat = new THREE.MeshStandardMaterial();
 const stubMaterials = (): Materials => new Proxy({}, { get: () => mat, ownKeys: () => [] }) as never;
 const caps = { maxTextures: 16, maxFragmentUniforms: 1024 };
@@ -61,7 +63,7 @@ test('a world is built at the title with its own bus, inventory and scene, and n
     caps,
     materials: Promise.resolve(materials),
     loadLevelJson: levelJson,
-    loadKitManifest: kitManifest,
+    loadKitManifest: kitManifest, loadObjectiveTables: noObjectives,
     itemTable,
     uiText,
     buildNav: async () => undefined,
@@ -87,7 +89,7 @@ test('the session path and the title path build the same world', async () => {
     const w = await buildStationWorld({
       levelId: 'kit_test',
       loadLevelJson: levelJson,
-      loadKitManifest: kitManifest,
+      loadKitManifest: kitManifest, loadObjectiveTables: noObjectives,
       materials: stubMaterials(),
       events,
       scene: createStationScene(),
@@ -102,7 +104,7 @@ test('the session path and the title path build the same world', async () => {
     return out;
   };
   const viaSession = await make();
-  const bundle = await prepareWorldBundle({ levelId: 'kit_test', quality: 'high', caps, materials: Promise.resolve(stubMaterials()), loadLevelJson: levelJson, loadKitManifest: kitManifest, itemTable, uiText, buildNav: async () => undefined });
+  const bundle = await prepareWorldBundle({ levelId: 'kit_test', quality: 'high', caps, materials: Promise.resolve(stubMaterials()), loadLevelJson: levelJson, loadKitManifest: kitManifest, loadObjectiveTables: noObjectives, itemTable, uiText, buildNav: async () => undefined });
   assert.deepEqual({ n: bundle.level.group.children.length, pool: bundle.level.pool.size, name: bundle.level.name }, viaSession);
   disposeWorldBundle(bundle);
 });
@@ -116,7 +118,7 @@ test('a failing navmesh build disposes the level it was building for', async () 
       caps,
       materials: Promise.resolve(stubMaterials()),
       loadLevelJson: levelJson,
-      loadKitManifest: kitManifest,
+      loadKitManifest: kitManifest, loadObjectiveTables: noObjectives,
       itemTable,
       uiText,
       buildNav: async (level) => {
@@ -134,7 +136,7 @@ test('an unknown level or a bad manifest rejects without leaking a registry', as
     buildStationWorld({
       levelId: 'nope',
       loadLevelJson: () => Promise.reject(new Error('No level')),
-      loadKitManifest: kitManifest,
+      loadKitManifest: kitManifest, loadObjectiveTables: noObjectives,
       materials: stubMaterials(),
       events: new EventBus(),
       scene: createStationScene(),
@@ -165,7 +167,7 @@ test('the build waits on the supplied yield between chunks, so the title can hol
     caps,
     materials: Promise.resolve(stubMaterials()),
     loadLevelJson: levelJson,
-    loadKitManifest: kitManifest,
+    loadKitManifest: kitManifest, loadObjectiveTables: noObjectives,
     itemTable,
     uiText,
     buildNav: async () => undefined,
@@ -186,7 +188,7 @@ test('a time-sliced build gives the same world as an unsliced one, and hands the
     });
     return { rooms, pool: b.level.pool.size };
   };
-  const common = { levelId: 'kit_test', quality: 'high' as const, caps, loadLevelJson: levelJson, loadKitManifest: kitManifest, itemTable, uiText, buildNav: async () => undefined };
+  const common = { levelId: 'kit_test', quality: 'high' as const, caps, loadLevelJson: levelJson, loadKitManifest: kitManifest, loadObjectiveTables: noObjectives, itemTable, uiText, buildNav: async () => undefined };
   const plain = await prepareWorldBundle({ ...common, materials: Promise.resolve(stubMaterials()) });
   let yields = 0;
   const sliced = await prepareWorldBundle({ ...common, materials: Promise.resolve(stubMaterials()), yieldTo: async () => void yields++, sliceMs: 0.0001 });

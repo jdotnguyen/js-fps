@@ -413,7 +413,7 @@
         "do": "emit",
         "event": "squad:scripted_fire",
         "payload": {
-         "ids": "okafor,giles",
+         "ids": "giles",
          "target": "npc:r09_flood_shambler",
          "bursts": 4,
          "interval": 1.05,
@@ -443,7 +443,7 @@
         "do": "emit",
         "event": "squad:scripted_fire",
         "payload": {
-         "ids": "okafor,giles",
+         "ids": "giles",
          "bursts": 0
         }
        },
@@ -701,7 +701,7 @@
     "do": "emit",
     "event": "squad:scripted_fire",
     "payload": {
-     "ids": "okafor,giles",
+     "ids": "giles",
      "bursts": 0
     }
    },
@@ -819,7 +819,7 @@
     "do": "emit",
     "event": "squad:scripted_fire",
     "payload": {
-     "ids": "okafor,giles",
+     "ids": "giles",
      "target": "npc:r09_flood_shambler",
      "bursts": 6,
      "interval": 0.48,
@@ -896,7 +896,7 @@
     "do": "emit",
     "event": "squad:scripted_fire",
     "payload": {
-     "ids": "okafor,giles",
+     "ids": "giles",
      "bursts": 0
     }
    },

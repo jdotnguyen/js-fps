@@ -27,6 +27,8 @@ const still: Motion = { pitch: 0, yaw: 0, roll: 0, push: 0, dip: 0, shake: 0, sh
 export const FLINCH: Record<HitKind, Motion> = {
   swipe: { ...still, pitch: -3.5 * DEG, yaw: 7.5 * DEG, roll: 10.5 * DEG, dip: 0.06, shake: 1.6 * DEG, shakeTime: 0.24, aim: 0.38 },
   bite: { ...still, pitch: -9.5 * DEG, push: 0.14, dip: 0.06, aim: 0.38 },
+  // Only squadmates are latched (squad-hit-reactions D6); Jay never takes one. Kept for the type, read as a bite.
+  latch: { ...still, pitch: -9.5 * DEG, push: 0.14, dip: 0.06, aim: 0.38 },
   slam: { ...still, pitch: -8.5 * DEG, dip: 0.22, shake: 3.0 * DEG, shakeTime: 0.28, aim: 0.38 },
   // A tremor only: the grab is already turning the view to whatever holds him.
   grab: { ...still, shake: 1.3 * DEG, shakeTime: 0.3 },

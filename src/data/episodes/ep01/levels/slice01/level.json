@@ -23,6 +23,19 @@
       -4.55
     ]
   },
+  "areas": {
+    "dock": "Docking Ring",
+    "commons": "Commons",
+    "gallery": "Observation Gallery",
+    "labs": "Labs",
+    "security": "Security",
+    "medbay": "Medical Bay",
+    "tunnel": "Maintenance",
+    "transit": "Transit Line",
+    "hydroponics": "Hydroponics",
+    "dive_bay": "Dive Bay",
+    "admin": "TAG Admin"
+  },
   "rooms": [
     "R01",
     "R01w",

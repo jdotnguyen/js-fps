@@ -21,6 +21,10 @@ const TEXTURE_KEYS: TextureKey[] = [
 ];
 
 /** Shared material instances (ADR-0002). Per-object variants are cloned from these. */
+/** The one official Thalassa cyan (station-signage spec): door signs, sign accents and the cyan glow material. */
+export const THALASSA_CYAN = '#2fd3ff';
+export const THALASSA_CYAN_HEX = 0x2fd3ff;
+
 export interface Materials extends Record<PhotoSlotKey, THREE.MeshStandardMaterial> {
   steel: THREE.MeshStandardMaterial;
   hazardClean: THREE.MeshStandardMaterial;
@@ -103,7 +107,7 @@ function buildMaterialsFromSets(sets: Record<TextureKey, TexSet>, anisotropy: nu
     }),
     black: new THREE.MeshStandardMaterial({ color: 0x030405, roughness: 0.9, metalness: 0 }),
     cable: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.55, metalness: 0 }),
-    glowCyan: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x2fd3ff, emissiveIntensity: 2.2 }),
+    glowCyan: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: THALASSA_CYAN_HEX, emissiveIntensity: 2.2 }),
   };
 }
 

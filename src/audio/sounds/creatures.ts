@@ -27,6 +27,10 @@ export const samples = {
   stalkerCoilChitter: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-coil-chitter-${i}.mp3`),
   stalkerSnarl: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-snarl-${i}.mp3`),
   stalkerIdleBed: 'assets/audio/creatures/stalker-idle-bed.mp3',
+  // The R06 blade hunter's shrieks on a burst and on a lunge's coil (openspec blade-creature-aggression D8; ElevenLabs,
+  // scripts/creatures-generate.ts). src/ai/huntShrieks.ts picks them.
+  bladeShriekBurst: [1, 2, 3].map((i) => `assets/audio/creatures/blade-shriek-burst-${i}.mp3`),
+  bladeShriekLunge: [1, 2].map((i) => `assets/audio/creatures/blade-shriek-lunge-${i}.mp3`),
   // The Lab B creature's escape through the vents (trim-lab-wing-encounters; ElevenLabs, scripts/ambience-generate.ts).
   ventCoverRip: 'assets/audio/ambience/oneshot-vent-cover-rip.mp3',
   ventCoverBurst: 'assets/audio/ambience/oneshot-vent-cover-burst.mp3',

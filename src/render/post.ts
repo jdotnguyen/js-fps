@@ -15,6 +15,7 @@ import {
 import { N8AOPostPass } from 'n8ao';
 import type { Settings } from '../core/settings.ts';
 import { CLEAR_RADIUS, MARK_SLOTS, markRect, markState, type HitMarks } from './hitMarks.ts';
+import { isSharedHitMarkAtlas } from './hitMarkAtlas.ts';
 import { RENDER_TIERS } from './tiers.ts';
 import { WeaponFocusPass } from './weaponFocus.ts';
 import type { WeaponId } from './viewmodel/rig.ts';
@@ -160,14 +161,8 @@ function noMarks(): THREE.Texture {
   return t;
 }
 
-/** The claw mark atlas: data, not colour, so it is read as stored, with no mipmaps. */
-export async function loadHitMarkAtlas(base: string): Promise<THREE.Texture> {
-  const t = await new THREE.TextureLoader().loadAsync(`${base}assets/textures/fx/hit-marks.webp`);
-  t.colorSpace = THREE.NoColorSpace;
-  t.generateMipmaps = false;
-  t.minFilter = THREE.LinearFilter;
-  return t;
-}
+/** The claw mark atlas, shared with the body shader's wound slots: cached, so every call gets the same texture. */
+export { loadHitMarkAtlas } from './hitMarkAtlas.ts';
 
 /** Hand the live marks to the grade; an empty slot has no opacity. */
 export function setHitMarks(grade: GradeUniforms, marks: HitMarks | null): void {
@@ -538,7 +533,8 @@ export function createPost(
     dispose() {
       split.end();
       composer.dispose(); // every pass, and each EffectPass's current effects
-      grade.uMarks.value.dispose();
+      // The shared atlas stays: body shaders still sample it.
+      if (!isSharedHitMarkAtlas(grade.uMarks.value)) grade.uMarks.value.dispose();
       bloom.dispose(); // not in the merged pass's list on Low
     },
   };

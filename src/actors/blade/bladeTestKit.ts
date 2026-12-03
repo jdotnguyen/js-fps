@@ -180,3 +180,166 @@ export function lowestPoint(h: Humanoid): number {
   });
   return min;
 }
+
+/** The R06 hunter fight's difficulty settings that matter here (data/difficulty.json, squad-gun-discipline). */
+export const HUNTER_FIGHT_DIFFICULTY = {
+  story: { enemyHp: 0.75, enemyLurchInterval: 1.4, playerDamageTaken: 0.5, startReserve: 48, r05Box: 16, squadDamage: 1.3, squadAccuracy: 0.6 },
+  standard: { enemyHp: 1, enemyLurchInterval: 1, playerDamageTaken: 1, startReserve: 36, r05Box: 12, squadDamage: 1.0, squadAccuracy: 0.5 },
+  survival: { enemyHp: 1.25, enemyLurchInterval: 0.8, playerDamageTaken: 1.4, startReserve: 24, r05Box: 8, squadDamage: 0.8, squadAccuracy: 0.4 },
+} as const;
+
+/** What one simulated R06 hunter fight came to (blade-creature-aggression design D10). */
+export interface HunterFight {
+  resolved: boolean;
+  /** cover_me's `waitGroup r06_cover` would carry on. */
+  cleared: boolean;
+  /** Seconds from the landing to its death (or to the limit). */
+  seconds: number;
+  /** Rounds Jay fired, and how many of his and Giles's struck it. */
+  jayShots: number;
+  jayHits: number;
+  gilesHits: number;
+  /** Damage Jay took after the difficulty's multiplier. */
+  jayTaken: number;
+  /** Times it staggered. */
+  staggers: number;
+}
+
+/**
+ * The R06 cover fight against the escaped creature, headless and seeded (blade-creature-aggression task 4.6, design D10),
+ * on R06's layout: it drops out of the vent 3 m from Jay, Giles works the panel 8 m away. Jay stands his ground with the
+ * pistol: a round every `jayInterval` s from a 12-round magazine, a 3.67 s reload, his ammo for the difficulty (a full
+ * magazine, the starting reserve and the R05 box), each round
+ * aimed at a random point of its drawn skin, missing more while it bursts. With `dodge`, he sidesteps 1.6 m when it winds up
+ * or coils. Giles fires as squad-gun-discipline has him (a round every 0.7 s, jittered, 7-round magazine, 3.67 s reload,
+ * half his rounds on Standard, 18 x `squadDamage`), but only once his 20 s bypass is done or while it is within 3 m of him.
+ * `variant`/`hp` let the same fight run against the 90-health shambler it was before.
+ */
+export async function simulateHunterFight(
+  seed: string,
+  difficulty: keyof typeof HUNTER_FIGHT_DIFFICULTY,
+  opts: { dodge?: boolean; variant?: 'bladeHunter' | 'shambler'; hp?: number; jayInterval?: number; limit?: number } = {},
+): Promise<HunterFight> {
+  const { EnemyDirector } = await import('../../ai/enemyDirector.ts');
+  const { ctx, room, stubTarget, TABLE } = await import('../../ai/enemyTestKit.ts');
+  const { EventBus } = await import('../../core/events.ts');
+  const { Rng } = await import('../../core/rng.ts');
+  const { PISTOL_RELOAD } = await import('../../game/pistolTiming.ts');
+  const d = HUNTER_FIGHT_DIFFICULTY[difficulty];
+  const world = room();
+  const events = new EventBus();
+  const dir = new EnemyDirector({
+    ctx: { ...ctx(), bodyModels: creatureLib(await necromorphModel()) },
+    nav: world.nav,
+    colliders: world.colliders,
+    events,
+    table: TABLE,
+    difficulty: () => ({ enemyHp: d.enemyHp, enemyLurchInterval: d.enemyLurchInterval }),
+    seed,
+  });
+  const player = stubTarget('player', [0, 0, 0], { grabbable: false });
+  const giles = stubTarget('engineer', [-1.7, 0, 7.8], { kind: 'squad', grabbable: false });
+  dir.addTarget(player);
+  dir.addTarget(giles);
+  const variant = opts.variant ?? 'bladeHunter';
+  // R06's spawn point, opened by cover_me's group.
+  dir.setSpawns([{ id: 'r06_duct', pos: [-2.9, 3.2, 1.1], kind: 'ceiling', group: 'r06_cover', active: false, variant, look: 'lab_creature', hp: opts.hp ?? 90, start: 'drop', ...(variant === 'bladeHunter' ? { infection: 2 } : {}) }]);
+  dir.spawnGroup('r06_cover');
+  dir.update(1 / 60, null);
+  const e = dir.list[0]!;
+  const rng = new Rng(`${seed}:fight`);
+  const random = (): number => rng.next();
+  const out: HunterFight = { resolved: false, cleared: false, seconds: opts.limit ?? 60, jayShots: 0, jayHits: 0, gilesHits: 0, jayTaken: 0, staggers: 0 };
+  events.on('enemy:hit', (h) => {
+    if (h.id !== e.id) return;
+    if (h.by === 'player') out.jayHits++;
+    else out.gilesHits++;
+  });
+  const eye = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  const view = new THREE.Vector3();
+  const dt = 1 / 60;
+  const limit = opts.limit ?? 60;
+  // The drop lands about 7.7 s into cover_me; the bypass finishes at 20 s.
+  const BYPASS_LEFT = 20 - 7.7;
+  // A full magazine, the new-game reserve and the R05 ammo box (scaled like every box, game/pickups.ts).
+  let ammo = 12 + d.startReserve + d.r05Box;
+  let mag = 12;
+  let jayNext = 0;
+  let jayReloadT = 0;
+  let gMag = 7;
+  let gNext = 0;
+  let gReloadT = 0;
+  let landedAt = null as number | null;
+  let dodgeT = 0;
+  const dodgeDir = new THREE.Vector3();
+  let wasStagger = false;
+  events.on('enemy:landed', () => (landedAt ??= 0));
+  for (let t = 0; t < limit + 2; t += dt) {
+    dir.update(dt, null);
+    if (landedAt === null) continue;
+    landedAt += dt;
+    const since = landedAt;
+    if (!e.alive) {
+      out.resolved = true;
+      out.seconds = since;
+      break;
+    }
+    if (since > limit) break;
+    const st = e.state === 'stagger';
+    if (st && !wasStagger) out.staggers++;
+    wasStagger = st;
+    // Jay sidesteps a windup or a coil.
+    const threat = e.state === 'windup' || e.hunt?.phase === 'coil';
+    if (opts.dodge && threat && dodgeT <= 0 && e.position.distanceTo(player.pos) < 3) {
+      dodgeT = 0.45;
+      dodgeDir.set(player.pos.z - e.position.z, 0, -(player.pos.x - e.position.x)).normalize();
+      if (rng.next() < 0.5) dodgeDir.multiplyScalar(-1);
+      // Keep inside the room.
+      if (Math.abs(player.pos.x + dodgeDir.x * 1.6) > 8 || Math.abs(player.pos.z + dodgeDir.z * 1.6) > 8) dodgeDir.multiplyScalar(-1);
+    }
+    const dodging = dodgeT > 0;
+    if (dodging) {
+      dodgeT -= dt;
+      player.pos.addScaledVector(dodgeDir, (1.6 / 0.45) * dt);
+    }
+    // Jay's pistol (not while he sidesteps).
+    if (jayReloadT > 0) {
+      jayReloadT -= dt;
+      if (jayReloadT <= 0) mag = Math.min(12, ammo);
+    } else if (!dodging && since >= jayNext && ammo > 0) {
+      jayNext = since + (opts.jayInterval ?? 0.35);
+      ammo--;
+      mag--;
+      out.jayShots++;
+      const hitChance = e.body.speed > 2.5 ? 0.55 : 0.8;
+      if (rng.next() < hitChance) {
+        eye.copy(player.pos).setY(1.62);
+        randomSkinPoint(e.body, rng, aim);
+        view.copy(aim).sub(eye).normalize();
+        dir.playerShot('pistol', eye, view, 1, random);
+      }
+      if (mag <= 0 && ammo > 0) jayReloadT = PISTOL_RELOAD.duration;
+    }
+    // Giles.
+    const near = Math.hypot(e.position.x - giles.pos.x, e.position.z - giles.pos.z) < 3;
+    if (gReloadT > 0) {
+      gReloadT -= dt;
+      if (gReloadT <= 0) gMag = 7;
+    } else if ((since >= BYPASS_LEFT || near) && since >= gNext) {
+      gNext = since + 0.7 * (0.85 + 0.3 * rng.next());
+      gMag--;
+      if (rng.next() < d.squadAccuracy) {
+        eye.copy(giles.pos).setY(1.55);
+        randomSkinPoint(e.body, rng, aim);
+        view.copy(aim).sub(eye).normalize();
+        const hit = dir.raycast(eye, view, 30);
+        if (hit && hit.humanoid === e.body) dir.applyHit(hit, 18 * d.squadDamage, view, 'engineer');
+      }
+      if (gMag <= 0) gReloadT = PISTOL_RELOAD.duration;
+    }
+  }
+  out.cleared = dir.groupCleared('r06_cover');
+  out.jayTaken = player.hits.reduce((s, h) => s + h.amount, 0) * d.playerDamageTaken;
+  return out;
+}

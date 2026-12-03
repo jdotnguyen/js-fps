@@ -240,7 +240,9 @@ export function bakeBvh(text, map, spec) {
   // Rotate so the source forward points to Thalassa forward (-Z).
   const align = new THREE.Quaternion().setFromAxisAngle(up, Math.PI - yaw);
   const headAbove = P.reduce((s, p) => s + (p.head.y > p.hips.y ? 1 : 0), 0) / F;
-  if (headAbove < 0.9) throw new Error(`${spec.id}: head is above the hips on only ${(headAbove * 100).toFixed(0)}% of frames; is the source Y-up?`);
+  // Over the whole take: a Z-up source has the head above the hips on about half its frames; a take that lies flat for a
+  // while (CMU 140_08, on the back for its first 1.5 s of 7.5) still has it there on 85% or more.
+  if (headAbove < 0.85) throw new Error(`${spec.id}: head is above the hips on only ${(headAbove * 100).toFixed(0)}% of frames; is the source Y-up?`);
   const A = (v) => v.clone().applyQuaternion(align);
 
   // ---- 3. Measured anatomical frames per joint per frame (in Thalassa world), with a reliability weight.

@@ -512,6 +512,10 @@
     "group": "r06_cover"
    },
    {
+    "do": "setObjective",
+    "id": "obj_reach_security"
+   },
+   {
     "do": "setFlag",
     "flag": "cover_done",
     "value": true
