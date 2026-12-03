@@ -1184,7 +1184,7 @@ test('the valve cutscene: on rails at the wheel, the squad placed unseen, beacon
 });
 
 // design D13: lines queue one at a time, so the beats are timed off them. Clip lengths from public/assets/vo (ffprobe).
-const FLOOD_CLIP_S: Record<string, number> = { flood_okafor_01: 3.22, flood_okafor_02: 1.4, flood_giles_02: 7.51 };
+const FLOOD_CLIP_S: Record<string, number> = { flood_okafor_01: 2.67, flood_okafor_02: 1.4, flood_giles_02: 7.51 };
 const SPEECH_GAP_S = 0.15;
 
 test('the valve cutscene is timed off its lines: the seal comes on "Seal it now!", the hit on the leaves meeting, nothing said late', async () => {

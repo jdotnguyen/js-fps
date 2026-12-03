@@ -1736,3 +1736,15 @@ test('R11 to R15a transit walks route immediately when D_R13d_R15a begins openin
     assert.ok(doorPt!.x >= 35.4 && doorPt!.x <= 36.6, `${id} stays centered in D_R13d_R11 (x=${doorPt!.x.toFixed(2)})`);
   }
 });
+
+test('D_R10_R11 reports its heavy open sound with door:move, and D_R13d_R11 does not', () => {
+  const { level, events } = build();
+  const moves: Array<{ id: string; dir: string; openSfx?: string }> = [];
+  events.on('door:move', (e) => void moves.push(e));
+  level.setDoor('D_R10_R11', 'open');
+  level.setDoor('D_R13d_R11', 'open');
+  const eye = new THREE.Vector3(0, 1.62, 0);
+  for (let i = 0; i < 5; i++) level.update(i / 30, 1 / 30, eye, false);
+  assert.equal(moves.find((m) => m.id === 'D_R10_R11' && m.dir === 'open')?.openSfx, 'heavyBulkheadOpen');
+  assert.equal(moves.find((m) => m.id === 'D_R13d_R11')?.openSfx, undefined);
+});

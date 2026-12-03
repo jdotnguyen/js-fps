@@ -218,7 +218,11 @@
       "rot": 0,
       "state": "locked",
       "unlockBy": "script",
-      "unlockOn": "valve:r10_main"
+      "unlockOn": "valve:r10_main",
+      "params": {
+        "openSfx": "heavyBulkheadOpen",
+        "openSfxGain": 5.5
+      }
     },
     {
       "id": "D_R16b_R16c",

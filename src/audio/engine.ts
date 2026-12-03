@@ -106,6 +106,8 @@ function isPrioritySample(name: SampleName): boolean {
     name === 'r16MonsterRoarBlackout' ||
     name === 'creatureScreamFar' ||
     name === 'creatureChargeRage' ||
+    // The R10 bulkhead opens with it (door `openSfx`), reachable by `jump=` before background decoding finishes.
+    name === 'heavyBulkheadOpen' ||
     // The intro's docking sounds play seconds into a new game.
     /^(ui|pickup|pistol|shotgun|dryFire|foot|door|waterSplash|sub(Pass|Clamp))/.test(name)
   );

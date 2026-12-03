@@ -76,7 +76,7 @@ declare module '../core/events.ts' {
     'door:opened': { id: string };
     'door:closed': { id: string };
     /** A door started opening or closing (or reversed mid-travel); drives spatial door foley. */
-    'door:move': { id: string; kit: DoorKit; dir: 'open' | 'close'; progress: number; position: THREE.Vector3 };
+    'door:move': { id: string; kit: DoorKit; dir: 'open' | 'close'; progress: number; position: THREE.Vector3; openSfx?: string; openSfxGain?: number };
     'door:unlocked': { id: string; by: UnlockSource };
     /** The player tried a door they cannot open; `reason` is shown to them. */
     'door:denied': { id: string; reason: string };
@@ -1437,7 +1437,7 @@ export class Level implements World, CaptureHost {
           if (c instanceof THREE.Mesh) {
             const mat = Array.isArray(c.material) ? c.material[0] : c.material;
             if (c.name.startsWith('seabed')) return; // far outside the glass: no shadow pass
-            c.castShadow = !!mat && !mat.transparent && !(mat instanceof THREE.MeshStandardMaterial && mat.emissiveIntensity > 0.5 && mat.color.getHex() === 0);
+            c.castShadow = c.userData['noShadow'] !== true && !!mat && !mat.transparent && !(mat instanceof THREE.MeshStandardMaterial && mat.emissiveIntensity > 0.5 && mat.color.getHex() === 0);
             c.receiveShadow = true;
           }
         });

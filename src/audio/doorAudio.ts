@@ -17,6 +17,10 @@ export interface DoorMoveEvent {
   /** Current normalized leaf opening (0 = closed, 1 = open) at the moment movement starts/reverses. */
   progress: number;
   position: THREE.Vector3;
+  /** A sound that replaces the kit's open clip for this door (door `params.openSfx`). */
+  openSfx?: string;
+  /** Gain for `openSfx` (door `params.openSfxGain`), in place of the kit's. */
+  openSfxGain?: number;
 }
 
 interface DoorClipSpec {
@@ -78,7 +82,8 @@ export class DoorAudio {
     }
 
     const spec = DOOR_CLIPS[e.kit];
-    const preferred = e.dir === 'open' ? spec.open : spec.close;
+    const override = e.dir === 'open' && e.openSfx && this.audio.hasSound(e.openSfx as SoundName) ? (e.openSfx as SoundName) : null;
+    const preferred = override ?? (e.dir === 'open' ? spec.open : spec.close);
     const sound: SoundName = this.audio.hasSound(preferred) ? preferred : spec.fallback;
     if (!this.audio.hasSound(sound)) return;
 
@@ -90,7 +95,7 @@ export class DoorAudio {
     const handle = this.audio.play(sound, {
       bus: 'sfx',
       position: e.position,
-      gain: spec.gain,
+      gain: override && e.openSfxGain ? e.openSfxGain : spec.gain,
       reverb: spec.reverb,
       rate: 0.97 + Math.random() * 0.06,
       ...(offset > 0 ? { offset } : {}),

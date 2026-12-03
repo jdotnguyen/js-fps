@@ -3946,3 +3946,18 @@
     "source": "generated"
   }
 ]
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "flood_okafor_01"
+    ],
+    "at": "2026-12-03T20:48:23.197Z",
+    "source": "generated"
