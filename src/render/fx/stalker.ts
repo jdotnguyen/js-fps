@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { LimbKind } from '../../actors/creature/gait.ts';
-import { HybridGait, type StalkerCue } from '../../actors/creature/hybridGait.ts';
+import { HybridGait, type BlowKind, type StalkerCue } from '../../actors/creature/hybridGait.ts';
 import type { LimbSide } from '../../actors/creature/limbIk.ts';
 import type { CreatureRig } from '../../actors/creature/rig.ts';
 import { SequencePlayer } from '../../actors/creature/sequences.ts';
@@ -9,7 +9,8 @@ import { createStalkerRig, STALKER_DEF, STALKER_POSES } from '../../actors/creat
 /**
  * The blind, jawless Stalker creature (Episode 2 Port Wing mini-boss; openspec rig-stalker D5, D6).
  * Loaded on `public/assets/models/infected/rusher.glb` directly in its bind pose via `CreatureRig`, scaled to
- * `STALKER_DEF.height` metres in `standing_prowl`, and driven by `HybridGait` (`prowl`, `coil`, `bound`, `sweep`).
+ * `STALKER_DEF.height` metres in `standing_prowl`, and driven by `HybridGait` (`prowl`, `coil`, `bound`, `sweep`, `search`,
+ * `charge`, and scripted moves: `move`, `lunge`, `shoulderCharge`).
  */
 
 export const STALKER_URL = STALKER_DEF.model;
@@ -28,8 +29,20 @@ export class Stalker {
   readonly acts: SequencePlayer;
   /** Called on each foot or right-hand touchdown. */
   onFootfall: ((side: LimbSide, kind: LimbKind, at: THREE.Vector3) => void) | null = null;
-  /** Called on movement/action cues (`coil`, `bound`, `sweep`, `armSwing`). */
+  /** Called on movement/action cues (`coil`, `bound`, `sweep`, `armSwing`, `snap`, `search`, `charge`, `lunge`, `strike`). */
   onCue: ((cue: StalkerCue, at: THREE.Vector3) => void) | null = null;
+  /** Called once per blow a move lands: a lunge's strike (the claw hand) or a shoulder-charge's impact (the lead shoulder). */
+  onBlow: ((kind: BlowKind, at: THREE.Vector3) => void) | null = null;
+  /**
+   * A kill holds the body (stalker-motion-and-kills D8): its own controller (`FreightHunter`) gives no orders while this is
+   * set, but still calls `update`.
+   */
+  busy = false;
+  /**
+   * Runs at the start of every `update` (the kill adapter's walking, turning and looking, D5), and `late` after the gait
+   * and before the rig solves (a held claw's reach, which the gait's own arm handling would otherwise undo).
+   */
+  driver: { update(dt: number): void; late?(dt: number): void } | null = null;
 
   constructor(scene: THREE.Object3D) {
     scene.updateMatrixWorld(true);
@@ -72,7 +85,9 @@ export class Stalker {
     this.gait = new HybridGait(this.rig, this.root);
     this.gait.onTouchdown = (side, at, kind) => this.onFootfall?.(side, kind, at);
     this.gait.onCue = (cue, at) => this.onCue?.(cue, at);
+    this.gait.onBlow = (kind, at) => this.onBlow?.(kind, at);
     this.acts = new SequencePlayer(this.rig, STALKER_POSES);
+    this.gait.acts = this.acts;
   }
 
   act(sequence: string): void {
@@ -80,9 +95,12 @@ export class Stalker {
   }
 
   update(dt: number): void {
+    this.driver?.update(dt);
     this.acts.update(dt);
     this.gait.update(dt);
+    this.driver?.late?.(dt);
     this.rig.update(dt);
+    this.gait.postUpdate();
   }
 
   dispose(): void {

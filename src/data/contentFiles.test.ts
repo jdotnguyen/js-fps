@@ -45,8 +45,9 @@ const paths = (files: ReadonlyArray<readonly [string, unknown]>): string[] => fi
 
 test('the indexes list every pose, body and motion file', () => {
   const families = readdirSync(new URL('./poses/', import.meta.url)).map((f) => `data/poses/${f}`);
-  // The Juggernaut has its own rig: its poses are not in the shared table.
-  const owned = onDisk('poses.json', ['cast', 'creatures']).filter((p) => p !== 'data/creatures/juggernaut/poses.json');
+  // The Juggernaut and the Stalker have their own rigs: their poses are not in the shared table.
+  const ownRig = new Set(['data/creatures/juggernaut/poses.json', 'data/creatures/stalker/poses.json']);
+  const owned = onDisk('poses.json', ['cast', 'creatures']).filter((p) => !ownRig.has(p));
   assert.deepEqual(paths(POSE_FILES), [...families, ...owned].sort());
   assert.deepEqual(paths(BODY_MODEL_FILES), ['data/body-models.json', ...onDisk('body.json', ['cast'])].sort());
   assert.deepEqual(paths(MOTION_FILES), ['data/motion-crew.json', ...onDisk('motion.json', ['cast'])].sort());

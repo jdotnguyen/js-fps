@@ -1,6 +1,7 @@
 import crew from './motion-crew.json' with { type: 'json' };
 import bram from './cast/bram/motion.json' with { type: 'json' };
 import dockGuard from './cast/dock_guard/motion.json' with { type: 'json' };
+import freightSciA from './cast/freight_sci_a/motion.json' with { type: 'json' };
 import giles from './cast/giles/motion.json' with { type: 'json' };
 import hale from './cast/hale/motion.json' with { type: 'json' };
 import heins from './cast/heins/motion.json' with { type: 'json' };
@@ -20,6 +21,7 @@ export const MOTION_FILES = [
   ['data/motion-crew.json', crew.profiles],
   ['data/cast/bram/motion.json', bram],
   ['data/cast/dock_guard/motion.json', dockGuard],
+  ['data/cast/freight_sci_a/motion.json', freightSciA],
   ['data/cast/giles/motion.json', giles],
   ['data/cast/hale/motion.json', hale],
   ['data/cast/heins/motion.json', heins],

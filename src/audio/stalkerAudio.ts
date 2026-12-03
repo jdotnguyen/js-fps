@@ -35,7 +35,7 @@ export function stalkerTouchdownSound(mode: HybridMode, kind: LimbKind, surface:
     return surface === 'concrete' ? 'stalkerHandSlamConcrete' : 'stalkerHandSlamMetal';
   }
   if (surface === 'grate') return 'stalkerStepGrate';
-  const fast = mode === 'bound';
+  const fast = mode === 'bound' || mode === 'charge';
   if (surface === 'concrete') return fast ? 'stalkerStepBoundConcrete' : 'stalkerStepProwlConcrete';
   return fast ? 'stalkerStepBoundMetal' : 'stalkerStepProwlMetal';
 }
@@ -56,11 +56,16 @@ export function stalkerCoverSound(cover: StalkerCover): StalkerSoundId {
 export function stalkerCueSound(cue: StalkerCue): StalkerSoundId {
   switch (cue) {
     case 'coil':
+    case 'snap':
+    case 'search':
       return 'stalkerCoilChitter';
     case 'bound':
     case 'sweep':
+    case 'charge':
+    case 'lunge':
       return 'stalkerSnarl';
     case 'armSwing':
+    case 'strike':
       return 'stalkerArmSwing';
   }
 }

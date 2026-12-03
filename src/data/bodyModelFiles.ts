@@ -1,5 +1,6 @@
 import generic from './body-models.json' with { type: 'json' };
 import bram from './cast/bram/body.json' with { type: 'json' };
+import freightSciA from './cast/freight_sci_a/body.json' with { type: 'json' };
 import giles from './cast/giles/body.json' with { type: 'json' };
 import hale from './cast/hale/body.json' with { type: 'json' };
 import heins from './cast/heins/body.json' with { type: 'json' };
@@ -18,6 +19,7 @@ import { mergeTables } from './mergeFiles.ts';
 export const BODY_MODEL_FILES = [
   ['data/body-models.json', generic],
   ['data/cast/bram/body.json', bram],
+  ['data/cast/freight_sci_a/body.json', freightSciA],
   ['data/cast/giles/body.json', giles],
   ['data/cast/hale/body.json', hale],
   ['data/cast/heins/body.json', heins],

@@ -103,7 +103,7 @@ Amounts are reached over the step's blend. `SequencePlayer` (`src/actors/creatur
 
 ## Sandbox
 
-`/sandbox/creature-rig.html` on the dev server (`npm run dev`) shows either creature beside a 1.78 m reference figure:
+`/sandbox/creature-rig.html` on a dev server (on the shared machine, your own `npx vite --port 5200`, as AGENTS.md says) shows either creature beside a 1.78 m reference figure:
 - `?creature=juggernaut` (default) or `?creature=stalker` (also switchable live from the top dropdown);
 - `?light=studio` (default) or `?light=dark` (**Dark Storage** raking-shadow preset with a low warm work lamp, red rim beacon, and storage rack/crate silhouettes);
 - `?view=full | face | faceSide`.
@@ -113,16 +113,28 @@ Amounts are reached over the step's blend. `SequencePlayer` (`src/actors/creatur
 - **Face:** jaw, tongue out, tongue curl (shown only for creatures with face poses).
 - **Rotate a joint:** pick a chain and a joint, then turn it on X, Y and Z. **limit** draws its range (a hinge's arc or a ball joint's cone).
 - **Parts:** show or hide each mesh part.
-- **Walk and act:** on the Juggernaut, **Walk to look handle** and **Play** (`roar_walk`, `roar_full`); on the Stalker, **Prowl to handle**, **Bound to handle**, **Freeze & Coil**, **Frantic Sweep**, **Stand still**, and **Reset to origin**.
+- **Walk and act:** on the Juggernaut, **Walk to look handle** and **Play** (`roar_walk`, `roar_full`). On the Stalker:
+  - **Prowl to handle**, **Bound to handle**, **Freeze & Coil**, **Frantic Sweep**, **Stand still**, and **Reset to origin**;
+  - **Stand (living idle)**: its stand, with the breathing, weight shifts and twitches the readout's `living stand` weight fades in;
+  - **Head Snap to handle**: the fast head turn of an `orient` notice;
+  - **Search at handle** for the given seconds;
+  - **Charge to handle** at 3.5–5 m/s, in `charge_run`;
+  - **Lunge & Strike at handle** (the handle's height, kept between 0.3 m and 1.6 m);
+  - **Shoulder-Charge the crate**: a crate stands 3 m ahead and it drives its shoulder into it;
+  - **Drag (back-pedal 4.5 m)**: it walks backward holding a point low in front of it (the orange sphere, an ankle's height);
+  - **Haul up the chute**: it climbs a 2.5 m wall by its claw and alternating footholds, onto the lip.
+- **Kill preview (Stalker):** pick a kill and **Play kill** (**Stop** ends it). The list has the test-only styles (`stalkerPinTest`, `stalkerDragTest`, from `src/actors/creature/stalkerKillTestStyles.ts`), played on a stand-in crew body (`freight_sci_a`, botanist 1). It also has every Stalker kill (`attackerRig: "stalker"` in `src/data/kills.json`) that a sequence plays, with that sequence's kill step, spawn step and victim, on its level's anchors, moved so the victim starts at the origin. The level's walls and props are not there. The Stalker starts 5 m behind her, facing her. The readout's `kill` line shows the beat and, every frame, the distance from the claw to the part it holds. While a new grip is still drawing her in it says "drawing in"; after that it keeps the most the hold has been. The time controls apply.
 - **Audio audition (Stalker):** tick **Sound on** and pick a floor **Surface** (`Metal deck`, `Metal grate`, `Concrete`) to hear ElevenLabs footsteps, hand slams, arm swings, coil chitter, and snarls synced to live movement, toggle **Idle bed** for the passive breathing/gut loop, or click **Hit Metal Rack**, **Scrape Metal**, and **Hit Wood Crate** directly.
 - **Time:** pause, step one 1/30 s frame, play at 1x, 0.5x or 0.25x.
 
-The readout shows each solver's remaining distance, gait state / flight phase / touchdown count, gut spring angles and corner bank (on the Stalker), and every joint resting at a limit. From the console, `window.creatureRig` exposes `rig`, `creature`, `juggernaut`, `stalker`, `motion`, `select(joint)`, `view(...)`, `setLighting('studio' | 'dark')`, `prowlTo()`, `coilAt()`, `boundTo()`, `sweepNow()`, and `standStill()`.
+The readout shows each solver's remaining distance, gait state / flight phase / touchdown count, gut spring angles, corner bank and living-stand weight (on the Stalker), the kill preview's beat and hold, and every joint resting at a limit. From the console, `window.creatureRig` exposes `rig`, `creature`, `juggernaut`, `stalker`, `motion`, `select(joint)`, `view(...)`, `setLighting('studio' | 'dark')`, `prowlTo()`, `coilAt()`, `boundTo()`, `sweepNow()`, `standStill()`, `standNow()`, `snapNow()`, `searchAt(s)`, `chargeTo(speed)`, `lungeAt()`, `shoulderNow()`, `dragNow()`, `haulNow()`, `playKill(label)`, `stopKill()`, `killStyles()` and `preview`.
+
+The Stalker's kill joints (`killJoints` in `src/data/creatures/stalker/creature.json`) map the joints a kill names to its own bones. `hand_R`'s offset puts the grip point in the middle of the claw's grip. While a kill's grip holds her, the claw's arm reaches onto the part it holds, never lower than 0.14 m above the floor. A grip on a part the arm cannot reach makes it lunge (up to 2.5 m) so the claw lands on her at arm's length in front of it; she stays where she is until it lands (`gripReady`), so her body never slides to the claw. A grip from further out than a lunge, or while a walk order holds it, holds where the claw is and draws her in to it. Kill poses keep each upper arm's twist within 15° (more turns the elbow's bend sideways and wrings the skin); `frantic_sweep` is a wind-up, a forehand slash across the chest with the big claw, and a backhand with the other arm.
 
 Tune limits and poses in the data while watching the sandbox, then run:
 
 ```sh
-npm test -- src/actors/creature/*.test.ts src/data/creatures/juggernaut/juggernaut.test.ts src/data/creatures/stalker/stalker.test.ts src/data/types/creatures.test.ts
+npm test -- src/actors/creature/*.test.ts src/ai/killRun.test.ts src/data/creatures/juggernaut/juggernaut.test.ts src/data/creatures/stalker/stalker.test.ts src/data/types/creatures.test.ts
 ```
 
 Close the tab when you are done.

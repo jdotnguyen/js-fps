@@ -18,6 +18,10 @@ import { SIM_STEP } from '../core/loop.ts';
 export interface Aabb {
   min: readonly [number, number, number];
   max: readonly [number, number, number];
+  /** Which solid this is, when the world names it (`CollisionWorld` does); impact reports are rate-limited by it. */
+  readonly id?: number | string;
+  /** The solid's surface kind from its material tag (`metal`, `concrete`, ...), when known (stalker-motion-and-kills D9). */
+  readonly surface?: string | null;
 }
 
 export interface ColliderQuery {

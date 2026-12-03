@@ -1,5 +1,7 @@
 import { ValidationError, arr, bool, num, numRange, obj, oneOf, optional, record, str, type Infer, type Validator } from '../../core/validate.ts';
 import { JOINT_NAMES, type JointName } from '../../actors/skeleton.ts';
+import stalkerDef from '../creatures/stalker/creature.json' with { type: 'json' };
+import stalkerPoses from '../creatures/stalker/poses.json' with { type: 'json' };
 
 /**
  * Scripted infected kills (infection-kills spec, `data/kills.json`): a kill style is an ordered list of beats. Each beat
@@ -237,6 +239,11 @@ const eventShape = {
   mark: optional(str),
   /** `haulTo`/`drag`: on arrival the attacker turns to face this mark. */
   faceMark: optional(str),
+  /**
+   * `drag`: a yank, not a haul: the attacker jerks back to `mark` at up to `MAUL.yankMax` m/s with a hard start, past the
+   * usual drag cap (`MAUL.haulMax`). For a short snatch (well under a metre); the drag after it is a haul again.
+   */
+  yank: optional(bool),
   /** `haulTo`/`drag`: marks walked through, in order, on the way to `mark` (along the glass, round the cart). */
   via: optional(arr(str)),
   /** `throw`: how high (m) her body arcs on the way (over a cart between her and the glass). */
@@ -405,18 +412,21 @@ const beatShape = {
 };
 
 /**
- * `mauled`: how the attacker reacts, once, to someone behind the glass while it approaches her (medbay-attack spec "It
- * notices him"). `stare`: it stops, turns to the target and holds still for `hold` s, then goes on. It plays `at` s
- * into the first beat (or, with `until`, into the kill, before that beat) unless a `kill:notice` brings it forward; it
- * never moves a later beat. (`orient`, a short animal
- * head-snap for mindless creatures, is the expected second kind; not built.)
+ * `mauled`: how the attacker reacts, once, while it approaches her (medbay-attack spec "It notices him"). `stare`: it
+ * stops, turns to the target (the player) and holds still for `hold` s, then goes on. `orient` (a blind creature,
+ * stalker-motion-and-kills D7): it stops and snaps its head toward `target` (the player, or a mark where a sound came
+ * from), turning its body too only with `turnBody`, and holds for `hold` s. Either plays `at` s into the first beat (or,
+ * with `until`, into the kill, before that beat) unless a `kill:notice` brings it forward; it never moves a later beat.
  */
-export const NOTICED_KINDS = ['stare'] as const;
+export const NOTICED_KINDS = ['stare', 'orient'] as const;
 const noticedShape = {
   kind: oneOf(NOTICED_KINDS),
   at: numRange(0, 60),
   hold: numRange(0.2, 6),
-  target: oneOf(['player'] as const),
+  /** `player` (Jay's eye), or (`orient`) a mark on the kill step. */
+  target: str,
+  /** `orient`: the body turns to the target as well as the head. */
+  turnBody: optional(bool),
   /** The attacker's pose while it stares. */
   pose: optional(str),
   /**
@@ -426,8 +436,22 @@ const noticedShape = {
   until: optional(str),
 };
 
+/**
+ * Rigged creatures a `mauled` kill may have as its attacker (stalker-motion-and-kills D5), with the pose, sequence and
+ * kill joint names their data gives them: a style naming one is checked against them.
+ */
+export const ATTACKER_RIGS = {
+  stalker: { poses: Object.keys(stalkerPoses.poses), sequences: Object.keys(stalkerPoses.sequences), joints: Object.keys(stalkerDef.killJoints) },
+} as const;
+export type AttackerRig = keyof typeof ATTACKER_RIGS;
+
 const styleShape = {
   kind: oneOf(KILL_KINDS),
+  /**
+   * (`mauled`) The attacker is this rigged creature, not a humanoid body: its poses and performances are the creature's
+   * own, and when it is not there the kill lays down its end state.
+   */
+  attackerRig: optional(oneOf(Object.keys(ATTACKER_RIGS) as AttackerRig[])),
   noticed: optional(obj(noticedShape)),
   /** Look id (castLooks) of the creature that comes out of the victim (grownInside). */
   creature: optional(str),
@@ -451,6 +475,32 @@ export type KillBeat = Infer<typeof beatShape>;
 export type KillStyle = Infer<typeof styleShape>;
 export type KillTable = Record<string, KillStyle>;
 
+/**
+ * A style whose attacker is a rigged creature names only that creature's poses, sequences and kill joints (D5): an
+ * unknown one fails loading, as the creature's own sequences do.
+ */
+function checkRigStyle(style: KillStyle, sp: string): void {
+  const rig = ATTACKER_RIGS[style.attackerRig!];
+  const name = style.attackerRig!;
+  if (style.kind !== 'mauled') throw new ValidationError(`${sp} > attackerRig`, 'only "mauled" kills have an attacker');
+  const pose = (pp: string, pose: string): void => {
+    if (!(rig.poses as readonly string[]).includes(pose)) throw new ValidationError(pp, `the ${name} has no pose "${pose}"`);
+  };
+  if (style.noticed?.pose !== undefined) pose(`${sp} > noticed > pose`, style.noticed.pose);
+  if (style.noticed?.kind === 'stare' && style.noticed.pose === undefined) throw new ValidationError(`${sp} > noticed > pose`, `a stare on the ${name} names one of its poses`);
+  style.beats.forEach((b, i) => {
+    for (const [k, e] of (b.events ?? []).entries()) {
+      const ep = `${sp} > beats[${i}] > events[${k}]`;
+      if (e.do === 'attackerPose' && e.pose !== undefined) pose(`${ep} > pose`, e.pose);
+      if (e.do === 'attackerPerf' && e.perf !== undefined && !(rig.sequences as readonly string[]).includes(e.perf)) throw new ValidationError(`${ep} > perf`, `the ${name} has no sequence "${e.perf}"`);
+      if (e.do === 'grip' && e.blade !== undefined) throw new ValidationError(`${ep} > blade`, `the ${name} has no blade`);
+      if (e.do === 'grip' && !e.release && !(rig.joints as readonly string[]).includes(e.hand === 'L' ? 'hand_L' : 'hand_R')) throw new ValidationError(`${ep} > hand`, `the ${name}'s kill joints map no such hand`);
+      if (e.follow && 'blade' in e.follow) throw new ValidationError(`${ep} > follow`, `the ${name} has no blade`);
+      if (e.follow && 'attacker' in e.follow && !(rig.joints as readonly string[]).includes(e.follow.attacker)) throw new ValidationError(`${ep} > follow`, `the ${name}'s kill joints map no "${e.follow.attacker}"`);
+    }
+  });
+}
+
 /** A beat's track: its own, or its `clip` as a one-piece track (D2), or null when it plays only poses. */
 export function beatTrack(beat: KillBeat): readonly KillTrackSegment[] | null {
   if (beat.track) return beat.track;
@@ -465,6 +515,9 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
     if (style.noticed && style.kind !== 'mauled') throw new ValidationError(`${sp} > noticed`, 'only "mauled" kills have an attacker to notice anyone');
     const until = style.noticed?.until;
     if (until !== undefined && style.beats.findIndex((b) => b.id === until) < 1) throw new ValidationError(`${sp} > noticed > until`, `"${until}" is not a beat after the first`);
+    if (style.noticed?.kind === 'stare' && style.noticed.target !== 'player') throw new ValidationError(`${sp} > noticed > target`, 'a stare is at "player"');
+    if (style.noticed?.turnBody !== undefined && style.noticed.kind !== 'orient') throw new ValidationError(`${sp} > noticed > turnBody`, '"turnBody" is for an orient');
+    if (style.attackerRig !== undefined) checkRigStyle(style, sp);
     const seen = new Set<string>();
     style.beats.forEach((b, i) => {
       const bp = `${sp} > beats[${i}]`;
@@ -559,6 +612,7 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
         if (e.do === 'look' && !e.target) throw new ValidationError(ep, 'look needs "target"');
         if (e.target !== undefined && e.do !== 'look') throw new ValidationError(`${ep} > target`, '"target" is for a look');
         if (e.via !== undefined && e.do !== 'haulTo' && e.do !== 'walkTo' && e.do !== 'drag') throw new ValidationError(`${ep} > via`, '"via" is for a haulTo, walkTo or drag');
+        if (e.yank !== undefined && e.do !== 'drag') throw new ValidationError(`${ep} > yank`, '"yank" is for a drag');
         if (e.do === 'backTo' && style.kind !== 'mauled') throw new ValidationError(ep, 'backTo is only for "mauled" kills');
         if (ATTACKER_EVENTS.includes(e.do) && style.kind !== 'mauled') throw new ValidationError(ep, `${e.do} is only for "mauled" kills`);
       }

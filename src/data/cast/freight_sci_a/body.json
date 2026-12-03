@@ -1,0 +1,15 @@
+{
+  "freight_sci_a": {
+    "url": "assets/models/crew/botanist_1.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "sickTint": 0.3,
+    "credit": {
+      "title": "scientist",
+      "author": "Geont",
+      "source": "https://sketchfab.com/3d-models/scientist-ed65738d0ed44e0ba8493af2d1a5112b",
+      "license": "CC-BY-4.0"
+    }
+  }
+}

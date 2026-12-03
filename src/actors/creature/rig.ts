@@ -9,7 +9,7 @@ import { RollRig, SpringChains } from './secondary.ts';
  * A creature rig (openspec rig-juggernaut, spec `creature-rig`): the creature's own joints, outside the humanoid skeleton.
  * Build it on a model loaded in its neutral pose. Each `update` evaluates, in this order (design D7):
  *   neutral -> base pose (a named pose, or a blend into one) -> partial face poses (jaw, tongue) -> per-joint adjustments ->
- *   arm and leg IK -> look-at -> one matrix update.
+ *   motion layers -> arm and leg IK -> look-at -> one matrix update.
  * Every step writes local rotations and clamps the joints it writes to their limits, and nothing carries over between frames
  * except the blend timer, so the same inputs always give the same pose.
  */
@@ -66,6 +66,11 @@ export class CreatureRig {
   private readonly face = { jaw: 0, tongueExtend: 0, tongueCurl: 0 };
   /** Per-joint adjustments on top of the base and face poses, before IK (the sandbox's chain rotation; later, motion layers). */
   private readonly adjust = new Map<RigJoint, THREE.Quaternion>();
+  /**
+   * Procedural motion layers (a gait's living stand, stalker-motion-and-kills D1), applied after the adjustments so a
+   * sequence's tremble and a gait's idle never overwrite each other.
+   */
+  private readonly layers = new Map<RigJoint, THREE.Quaternion>();
   private readonly work = new Map<RigJoint, Delta>();
   private readonly limbs: Record<LimbSide, LimbSolver>;
   private readonly look: LookAt;
@@ -208,6 +213,30 @@ export class CreatureRig {
     this.adjust.clear();
   }
 
+  /** Rotate a joint by `q` (in its own frame) after the adjustments; null removes the layer from that joint. */
+  setLayer(name: string, q: THREE.Quaternion | null): void {
+    const j = this.joint(name);
+    if (!q) {
+      this.layers.delete(j);
+      return;
+    }
+    const cur = this.layers.get(j);
+    if (cur) cur.copy(q);
+    else this.layers.set(j, q.clone());
+  }
+
+  clearLayers(): void {
+    this.layers.clear();
+  }
+
+  /** A named pose's rotation for a joint, relative to neutral (identity when the pose leaves the joint alone). */
+  poseRotation(pose: string, joint: string, out = new THREE.Quaternion()): THREE.Quaternion {
+    const p = this.poses.get(pose);
+    if (!p) throw new Error(`unknown pose "${pose}"`);
+    const d = p.get(this.joint(joint));
+    return d ? out.copy(d.q) : out.identity();
+  }
+
   /** IK target for a hand (its root) or a foot (its sole contact point), in world metres; null releases it. */
   setLimbTarget(side: LimbSide, target: THREE.Vector3 | null, options: { pole?: THREE.Vector3; groundNormal?: THREE.Vector3 } = {}): void {
     this.limbs[side].setTarget(target, options);
@@ -257,6 +286,8 @@ export class CreatureRig {
       this.applyPartial(this.partialPoses.tongueCurl, this.face.tongueCurl, j, d);
       const a = this.adjust.get(j);
       if (a) d.q.multiply(a);
+      const l = this.layers.get(j);
+      if (l) d.q.multiply(l);
       this.write(j, d.q, d.t, d.s);
     }
     this.model.updateMatrixWorld(true);

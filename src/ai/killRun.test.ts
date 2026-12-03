@@ -335,7 +335,11 @@ test('mauled: her voice goes scream, cut-off cry, wet gasp, then silence, cut at
 test('mauled: a noticed reaction is only for mauled kills, and an unknown kind is refused', () => {
   const beat = { id: 'a', poses: ['idle'], convulse: 0, until: 'time', s: 1, max: 1 };
   assert.throws(() => validate(validateKillTable, { g: { kind: 'grownInside', noticed: { kind: 'stare', at: 1, hold: 1, target: 'player' }, beats: [beat] } }, 'k'), /only "mauled" kills/);
-  assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'orient', at: 1, hold: 1, target: 'player' }, beats: [beat] } }, 'k'), /noticed > kind: unknown value "orient", expected one of: stare/);
+  assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'sniff', at: 1, hold: 1, target: 'player' }, beats: [beat] } }, 'k'), /noticed > kind: unknown value "sniff", expected one of: stare, orient/);
+  // stalker-motion-and-kills D7: `orient` is built; a stare is only ever at the player, and `turnBody` is an orient's.
+  assert.doesNotThrow(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'orient', at: 1, hold: 1, target: 'glassFall', turnBody: true }, beats: [beat] } }, 'k'));
+  assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'stare', at: 1, hold: 1, target: 'glassFall' }, beats: [beat] } }, 'k'), /a stare is at "player"/);
+  assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'stare', at: 1, hold: 1, target: 'player', turnBody: true }, beats: [beat] } }, 'k'), /"turnBody" is for an orient/);
 });
 
 test('slice-stinger: the bloom raises her in order - still, twitch, turn, rise, face', () => {

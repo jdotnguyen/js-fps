@@ -1,0 +1,20 @@
+{
+  "freight_sci_a": {
+    "gender": "m",
+    "inherits": "crew_m",
+    "clips": {},
+    "style": {
+      "tempo": 1.15,
+      "fidgetRate": 2.2,
+      "posture": 0.25,
+      "headPitch": 4,
+      "asymmetry": 0.3
+    },
+    "hands": {
+      "tension": 0.7,
+      "stiffness": 0.6,
+      "fidget": 0.5,
+      "restCurl": 0.55
+    }
+  }
+}

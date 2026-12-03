@@ -11,14 +11,69 @@ import type { SequencePlayer } from './sequences.ts';
  *   - `coil`: hard brake on hearing a sound, torso drops low, head locks on sound target, right hand slams onto floor;
  *   - `bound`: fast asymmetric tripod/quadruped surge (3.5-4.5 m/s) planting hind legs + oversized right hand with a real
  *     airborne flight phase, curvature banking, and touchdown reporting;
- *   - `sweep`: stationary frantic dual-claw sweep over planted feet (`frantic_sweep` sequence).
- * Call `update(dt)` before `rig.update(dt)` each frame.
+ *   - `sweep`: stationary frantic dual-claw sweep over planted feet (`frantic_sweep` sequence);
+ *   - `search`: short prowl legs around a noise point with a head-down probe at each stop (stalker-motion-and-kills D1);
+ *   - `charge`: an upright bipedal sprint (3.5-5 m/s) on the bound's engine, arms pumping (stalker-motion-and-kills D3);
+ *   - `move`: a scripted move, the root carried along timed 3D marks while a sequence plays and hands or feet hold contact
+ *     points (D2). `lunge(point)` and `shoulderCharge(target)` are moves.
+ * Standing is a living stand: breathing, head drift and slow listening turns as a rig motion layer (stalker-motion-and-kills
+ * D1). `snap(point)` turns the head to a sound over any mode (D4).
+ * Call `update(dt)` before `rig.update(dt)` each frame, and `postUpdate()` after it (blow reports read the posed body).
  */
 
-export type HybridMode = 'standing' | 'prowl' | 'coil' | 'bound' | 'sweep' | 'settling';
+export type HybridMode = 'standing' | 'prowl' | 'coil' | 'bound' | 'sweep' | 'settling' | 'search' | 'charge' | 'move';
 
-/** Non-footfall audio/acting cues emitted by `HybridGait` (openspec stalker-audio D3). */
-export type StalkerCue = 'coil' | 'bound' | 'sweep' | 'armSwing';
+/** Non-footfall audio/acting cues emitted by `HybridGait` (openspec stalker-audio D3, stalker-motion-and-kills). */
+export type StalkerCue = 'coil' | 'bound' | 'sweep' | 'armSwing' | 'snap' | 'search' | 'charge' | 'lunge' | 'strike';
+
+/** A blow a move reports: a lunge's strike landing (the striking hand), or a shoulder-charge's impact (the lead shoulder). */
+export type BlowKind = 'strike' | 'impact';
+
+/** A hand or foot held at a world point during a move: a fixed point, or a followed one read every frame. */
+export interface MoveContact {
+  limb: LimbSide;
+  at: THREE.Vector3 | (() => THREE.Vector3);
+  /** Seconds the limb takes to reach the point from where it is (default 0.2). */
+  blend?: number;
+}
+
+/** One timed mark of a scripted move (D2). */
+export interface MoveMark {
+  /** Seconds after the move starts. */
+  t: number;
+  /** Where the root is at `t` (the floor under the creature, as for `placeAt`). */
+  pos: THREE.Vector3 | readonly [number, number, number];
+  /** Facing at `t` (radians, 0 faces +Z); left out, the previous mark's facing. */
+  yaw?: number;
+  /** A sequence to start at `t`. */
+  sequence?: string;
+  /** The hands and feet held from `t` on, replacing the earlier set (an empty list releases them all); left out, unchanged. */
+  contacts?: readonly MoveContact[];
+  /** A blow to report at `t` (`onBlow`, and the `strike` cue for a strike). */
+  report?: BlowKind;
+}
+
+export interface MoveOptions {
+  /** Plays the marks' sequences; defaults to the gait's `acts`. */
+  acts?: SequencePlayer | null;
+  /** Hold the last mark (root, pose and contacts) when the move ends instead of settling into a stand. */
+  hold?: boolean;
+  /** The pose it settles in when the move ends (a kill's held pose); left out, the stand pose. */
+  endPose?: string;
+}
+
+export interface ShoulderChargeOptions {
+  /** Approach speed (m/s). */
+  speed?: number;
+}
+
+/** Options for `HybridGait.search`. */
+export interface SearchOptions {
+  /** Prowl speed of each search leg (m/s). */
+  speed?: number;
+  /** Whether the creature may walk straight from `from` to `to` (a navigation check); every leg is allowed when absent. */
+  canReach?: (from: THREE.Vector3, to: THREE.Vector3) => boolean;
+}
 
 export interface HybridGaitParams {
   prowlStride: number;
@@ -36,6 +91,11 @@ export interface HybridGaitParams {
   coilHandLocal: [number, number, number];
   /** Local offset (root frame) where `arm.R` plants at mid-stance during `bound`. */
   boundHandLocal: [number, number, number];
+  /** Upright charge (D3): stride per full cycle (m), stance share, foot lift (m) and flight bob (m). */
+  chargeStride: number;
+  chargeDuty: number;
+  chargeFootLift: number;
+  chargeBob: number;
   settleThreshold: number;
 }
 
@@ -53,6 +113,10 @@ export const DEFAULT_HYBRID_GAIT: HybridGaitParams = {
   boundMaxBankDeg: 18,
   coilHandLocal: [-0.34, 0.015, 0.51],
   boundHandLocal: [-0.30, 0.015, 0.61],
+  chargeStride: 2.2,
+  chargeDuty: 0.32,
+  chargeFootLift: 0.3,
+  chargeBob: 0.05,
   settleThreshold: 0.16,
 };
 
@@ -72,12 +136,96 @@ interface LimbState {
 const PROWL_OFFSETS: Record<'leg.L' | 'leg.R', number> = { 'leg.L': 0, 'leg.R': 0.5 };
 /** Asymmetric rotary gallop offsets: with duty 0.34, [0.52..0.56) and [0.90..1.0) are pure airborne flight phases. */
 const BOUND_OFFSETS: Record<'leg.L' | 'leg.R' | 'arm.R', number> = { 'leg.L': 0.0, 'leg.R': 0.18, 'arm.R': 0.56 };
+/** Upright charge: a bipedal run on the bound's engine; with duty under 0.5 each step ends in a flight phase. */
+const CHARGE_OFFSETS: Record<'leg.L' | 'leg.R', number> = { 'leg.L': 0, 'leg.R': 0.5 };
+
+type GaitLimb = 'leg.L' | 'leg.R' | 'arm.R';
+
+/** How a travelling mode steps (prowl, bound, charge, or a move's legs). */
+interface LocoSpec {
+  stride: number;
+  duty: number;
+  offsets: Partial<Record<GaitLimb, number>>;
+  ease: number;
+  turnRate: number;
+  brake: number;
+  bank: boolean;
+  footLift: number;
+  handLift: number;
+}
+
+/** A move faster than this (m/s, over its whole path) steps with the charge's stride. */
+const MOVE_RUN_SPEED = 2.2;
+/** Samples per second of a move's root path, for stepping. */
+const MOVE_SAMPLE_HZ = 60;
+/** A held hand lets go over this long (s). */
+const CONTACT_RELEASE = 0.2;
+/** Arm pump (D3): fade in and out (s). */
+const PUMP_FADE = 0.15;
+/** Lunge (D2): longest root travel (m) and the time the claw takes to close on the point (s). */
+const LUNGE_MAX_TRAVEL = 2.5;
+const LUNGE_CLOSE = 0.16;
+/** Shoulder-charge: time from the brace starting to the hit pose being reached (the `shoulder_charge` sequence). */
+const SHOULDER_WINDUP = 0.42;
+
+interface HeldContact {
+  contact: MoveContact;
+  /** Where the limb was when the contact began. */
+  from: THREE.Vector3;
+  t: number;
+  blend: number;
+}
+
+interface MovePoint {
+  t: number;
+  pos: THREE.Vector3;
+  yaw: number;
+  sequence?: string;
+  contacts?: readonly MoveContact[];
+  report?: BlowKind;
+}
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _qYaw = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
+const IDENTITY_Q = new THREE.Quaternion();
+
+/** Living stand (D1): fade in once standing, fade out over 0.2 s when another mode starts. */
+const ALIVE_FADE_IN = 0.4;
+const ALIVE_FADE_OUT = 0.2;
+const BREATH_PERIOD = 3.4;
+/** Breathing pitch on each upper spine joint and the counter-pitch on the neck (degrees, about the bones' Z axis). */
+const BREATH_SPINE_DEG = 2;
+const BREATH_NECK_DEG = -1.2;
+/** Slow head drift (degrees of yaw and pitch). */
+const DRIFT_DEG = 3;
+/** Listening turn toward `listen_cock_l/r`: blend in, hold, blend out (s); a new one starts every 3-6 s. */
+const LISTEN_IN = 0.7;
+const LISTEN_HOLD = 1.0;
+const LISTEN_OUT = 0.7;
+const LISTEN_EVERY: [number, number] = [3, 6];
+/** Head snap (D4): look blend time, tremble burst amplitude (degrees) and decay time (s). */
+const SNAP_BLEND = 0.12;
+const SNAP_TREMBLE_DEG = 2.5;
+const SNAP_TREMBLE_DECAY = 0.18;
+/** Search probe at each stop: head down to the left, to the right, then back up. */
+const PROBE_STEPS: ReadonlyArray<{ pose: string | null; blend: number; hold: number }> = [
+  { pose: 'sniff_low_l', blend: 0.35, hold: 0.3 },
+  { pose: 'sniff_low_r', blend: 0.4, hold: 0.3 },
+  { pose: null, blend: 0.35, hold: 0 },
+];
+/** Search legs: shortest and longest leg (m) inside the circle. */
+const SEARCH_LEG: [number, number] = [0.7, 2.2];
+
+const smooth = (x: number): number => {
+  const k = THREE.MathUtils.clamp(x, 0, 1);
+  return k * k * (3 - 2 * k);
+};
 
 function wrapAngle(a: number): number {
   let r = a;
@@ -92,6 +240,10 @@ export class HybridGait {
   onTouchdown: ((side: LimbSide, point: THREE.Vector3, kind: LimbKind) => void) | null = null;
   /** Called on mode/action cues (`coil`, `bound`, `sweep`, and `armSwing` during `frantic_sweep`). */
   onCue: ((cue: StalkerCue, point: THREE.Vector3) => void) | null = null;
+  /** Called once per blow a move reports, at the striking hand or the lead shoulder, after the rig is posed. */
+  onBlow: ((kind: BlowKind, point: THREE.Vector3) => void) | null = null;
+  /** Plays the sequences a move's marks name (the creature's `SequencePlayer`). */
+  acts: SequencePlayer | null = null;
 
   private readonly rig: CreatureRig;
   private readonly root: THREE.Object3D;
@@ -118,6 +270,65 @@ export class HybridGait {
   private sweepActs: SequencePlayer | null = null;
   private sweepT = 0;
   private sweepSwingsFired = 0;
+
+  // Living stand layer (D1).
+  private readonly aliveSpine: string[];
+  private readonly aliveNeck: string | null;
+  private readonly aliveHead: string | null;
+  /** Per joint, the rotation from the stand pose to `listen_cock_l` / `listen_cock_r` (absent when the rig lacks them). */
+  private readonly listenDelta = new Map<string, [THREE.Quaternion, THREE.Quaternion]>();
+  private aliveW = 0;
+  private aliveT = 0;
+  private listenT = -1;
+  private listenSide = 0;
+  private listenNext = 0;
+  private rngState = 7;
+  private layered = false;
+
+  // Head snap (D4).
+  private snapT = Infinity;
+  private readonly snapFrom = new THREE.Vector3();
+  private readonly snapTo = new THREE.Vector3();
+  private readonly snapLook = new THREE.Vector3();
+  private burstT = Infinity;
+
+  // Search (D1, "A predator searches around a noise").
+  private searchPhase: 'settle' | 'probe' | 'leg' = 'settle';
+  private readonly searchCenter = new THREE.Vector3();
+  private searchRadius = 2.5;
+  private searchLeft = 0;
+  private searchSpeed = 0.7;
+  private searchReach: SearchOptions['canReach'] = undefined;
+  private probeT = 0;
+  private probeStep = -1;
+  private _probes = 0;
+
+  // Arm pump while charging (D3): per arm joint, the rotation from `charge_run` to `charge_pump_l` / `charge_pump_r`.
+  private readonly pumpDelta = new Map<string, [THREE.Quaternion, THREE.Quaternion]>();
+  private pumpW = 0;
+  private pumpLayered = false;
+
+  // Scripted move (D2).
+  private moveMarks: MovePoint[] = [];
+  private moveCurve: THREE.CatmullRomCurve3 | null = null;
+  private moveT = 0;
+  private moveFired = 0;
+  private moveEnd = 0;
+  private moveHold = false;
+  private moveEndPose: string | null = null;
+  private moveActs: SequencePlayer | null = null;
+  private moveSpec: LocoSpec | null = null;
+  private pathYaw: number[] | null = null;
+  private pathY: number[] | null = null;
+  private readonly held = new Map<LimbSide, HeldContact>();
+  /** Weight of each hand's IK while a move holds or releases it. */
+  private readonly handW: Record<'arm.L' | 'arm.R', number> = { 'arm.L': 0, 'arm.R': 0 };
+  private readonly pendingBlows: BlowKind[] = [];
+  /** Root-local points measured once from the poses: the striking hand in `strike_r`, the lead shoulder in `shoulder_hit`. */
+  private readonly strikeHand = new THREE.Vector3(-0.35, 1.05, 1.1);
+  private readonly leadShoulder = new THREE.Vector3(0.31, 1.7, 0.44);
+  private readonly strikeJoint: string | null;
+  private readonly shoulderJoint: string | null;
 
   /**
    * Build on a creature already posed in its standing pose (`standPose`, e.g. `standing_prowl`), with no limb targets set,
@@ -177,6 +388,79 @@ export class HybridGait {
     this.rig.setLimbTarget('arm.L', null);
     this.rig.setLimbTarget('arm.R', null);
     this.plantFeetAtHomes();
+
+    // Living stand joints: the spine above the pelvis (which carries the legs), the last neck joint and the head.
+    this.aliveSpine = rig.chain('spine').slice(1).map((j) => j.name);
+    const neck = rig.chain('neck');
+    this.aliveNeck = neck.length ? neck[neck.length - 1]!.name : null;
+    this.aliveHead = rig.chain('head')[0]?.name ?? null;
+    const poses = new Set(rig.poseNames());
+    if (poses.has('listen_cock_l') && poses.has('listen_cock_r')) {
+      for (const name of [...this.aliveSpine, ...(this.aliveNeck ? [this.aliveNeck] : []), ...(this.aliveHead ? [this.aliveHead] : [])]) {
+        const stand = this.standPose ? rig.poseRotation(this.standPose, name) : new THREE.Quaternion();
+        const inv = stand.invert();
+        this.listenDelta.set(name, [
+          inv.clone().multiply(rig.poseRotation('listen_cock_l', name)),
+          inv.clone().multiply(rig.poseRotation('listen_cock_r', name)),
+        ]);
+      }
+    }
+    this.listenNext = this.nextListenDelay();
+
+    // Arm pump: the arms' rotation from the charge pose to each pump pose, applied as a layer over `charge_run`.
+    if (poses.has('charge_run') && poses.has('charge_pump_l') && poses.has('charge_pump_r')) {
+      for (const side of ['arm.L', 'arm.R'] as const) {
+        for (const j of rig.chain(side).slice(0, 3)) {
+          const inv = rig.poseRotation('charge_run', j.name).invert();
+          this.pumpDelta.set(j.name, [
+            inv.clone().multiply(rig.poseRotation('charge_pump_l', j.name)),
+            inv.clone().multiply(rig.poseRotation('charge_pump_r', j.name)),
+          ]);
+        }
+      }
+    }
+
+    // Where the strike lands and the shoulder hits, measured from the poses so a retuned pose keeps its aim.
+    const armR = rig.chain('arm.R');
+    const armL = rig.chain('arm.L');
+    this.strikeJoint = armR[armR.length - 1]?.name ?? null;
+    this.shoulderJoint = armL[1]?.name ?? null;
+    this.measure('strike_r', this.strikeJoint, this.strikeHand);
+    this.measure('shoulder_hit', this.shoulderJoint, this.leadShoulder);
+    if (poses.has('strike_r') || poses.has('shoulder_hit')) {
+      this.rig.setPose(this.standPose, 0);
+      this.rig.update(0);
+      this.rig.resetSprings();
+    }
+  }
+
+  /** A joint's root-local position in a pose (left unchanged when the rig lacks the pose). */
+  private measure(pose: string, joint: string | null, out: THREE.Vector3): void {
+    if (!joint || !this.rig.poseNames().includes(pose)) return;
+    this.rig.setPose(pose, 0);
+    this.rig.update(0);
+    const inv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
+    this.rig.joint(joint).bone.getWorldPosition(out).applyMatrix4(inv);
+  }
+
+  /** True once a move started with `hold` has reached its last mark. */
+  get moveFinished(): boolean {
+    return this._mode === 'move' && this.moveT >= this.moveEnd;
+  }
+
+  /** Seconds since the current move started. */
+  get moveTime(): number {
+    return this.moveT;
+  }
+
+  /** Stops with a head-down probe made since the current search started. */
+  get searchProbes(): number {
+    return this._probes;
+  }
+
+  /** Weight of the living stand layer (0..1): 1 while standing, fading out over 0.2 s when another mode starts. */
+  get aliveWeight(): number {
+    return this.aliveW;
   }
 
   get mode(): HybridMode {
@@ -208,6 +492,7 @@ export class HybridGait {
 
   /** Place the creature on the floor at `point` facing `yaw` (radians, 0 faces +Z) in standing prowl. */
   placeAt(point: THREE.Vector3, yaw: number): void {
+    this.clearMove();
     this.ground = point.y;
     this.yaw = yaw;
     this._speed = 0;
@@ -228,12 +513,66 @@ export class HybridGait {
     this.rig.setLimbTarget('arm.R', null);
     this.plantFeetAtHomes();
     this.rig.resetSprings();
+    this.snapT = Infinity;
+    this.burstT = Infinity;
+  }
+
+  /**
+   * Search around `point` (D1): probe where it stands, then prowl short legs to stops inside `radius` of the point, lowering
+   * the head to probe left and right at each. After `seconds` it finishes the leg or probe under way and stands.
+   */
+  search(point: THREE.Vector3, radius = 2.5, seconds = 6, options: SearchOptions = {}): void {
+    this.clearMove();
+    this._mode = 'search';
+    this.searchPhase = 'settle';
+    this.searchCenter.set(point.x, this.ground, point.z);
+    this.searchRadius = Math.max(0.5, radius);
+    this.searchLeft = Math.max(0, seconds);
+    this.searchSpeed = Math.max(0.2, options.speed ?? 0.7);
+    this.searchReach = options.canReach;
+    this.targetSpeed = 0;
+    this.sweepActs = null;
+    this.settleQueue = [];
+    this._inFlight = false;
+    this._probes = 0;
+    this.probeStep = -1;
+    this.rig.setPose(this.standPose, 0.25);
+    this.rig.setLimbWeight('arm.L', 0);
+    this.rig.setLimbTarget('arm.L', null);
+    this.onCue?.('search', this.cuePosition());
+  }
+
+  /**
+   * Snap the head toward a world point (D4): the look target turns there over 0.12 s at full look weight, with a short
+   * tremble burst. The gait mode is unchanged, so it plays over a stand, a prowl or a freeze; the look holds until changed.
+   */
+  snap(point: THREE.Vector3): void {
+    const head = this.aliveHead ? this.rig.joint(this.aliveHead) : null;
+    if (head) {
+      const at = head.bone.getWorldPosition(_v);
+      const reach = Math.max(0.5, at.distanceTo(point));
+      this.snapFrom.copy(this.rig.lookAt.forward(head, _v2)).multiplyScalar(reach).add(at);
+    } else {
+      this.snapFrom.copy(point);
+    }
+    this.snapTo.copy(point);
+    this.snapT = 0;
+    this.burstT = 0;
+    this.rig.setLookWeight(1);
+    this.rig.setLookTarget(this.snapFrom);
+    this.onCue?.('snap', this.cuePosition());
   }
 
   /** Walk a polyline path in a slow, hunched bipedal prowl (hands free). */
   prowl(points: readonly THREE.Vector3[], speed = 0.9): void {
     if (!this.loadPath(points)) return;
+    this.clearMove();
     this._mode = 'prowl';
+    this.startProwl(speed);
+  }
+
+  /** Set up a prowl on the path just loaded (`prowl`, or one search leg). */
+  private startProwl(speed: number): void {
     this.phase = this.params.prowlDuty * 0.5;
     this.targetSpeed = Math.max(0.2, speed);
     this.sweepActs = null;
@@ -253,6 +592,7 @@ export class HybridGait {
 
   /** Hard brake from any motion into a low crouched coil, bracing the oversized right hand on the floor. */
   coil(soundTarget: THREE.Vector3 | null = null): void {
+    this.clearMove();
     this._mode = 'coil';
     this.targetSpeed = 0;
     this.sweepActs = null;
@@ -279,6 +619,7 @@ export class HybridGait {
   /** Launch an explosive asymmetric tripod/quadruped bound along a polyline path (3.5-4.5 m/s). */
   bound(points: readonly THREE.Vector3[], speed = 4.0): void {
     if (!this.loadPath(points)) return;
+    this.clearMove();
     this._mode = 'bound';
     this.phase = 0.92;
     this.targetSpeed = Math.max(2.0, speed);
@@ -302,8 +643,153 @@ export class HybridGait {
     this.onCue?.('bound', this.cuePosition());
   }
 
+  /**
+   * Charge upright along a polyline path (D3): a bipedal sprint at 3.5-5 m/s with the bound's flight phase and banking, the
+   * torso high in `charge_run` and the arms pumping, free of the floor.
+   */
+  charge(points: readonly THREE.Vector3[], speed = 4.5): void {
+    if (!this.loadPath(points)) return;
+    this.clearMove();
+    this._mode = 'charge';
+    this.phase = 0;
+    this.targetSpeed = THREE.MathUtils.clamp(speed, 3.5, 5);
+    this.sweepActs = null;
+    this.settleQueue = [];
+    this.rig.setPose(this.rig.poseNames().includes('charge_run') ? 'charge_run' : this.standPose, 0.2);
+    this.rig.setLimbWeight('arm.L', 0);
+    this.rig.setLimbTarget('arm.L', null);
+    this.limbs['leg.L'].active = true;
+    this.limbs['leg.R'].active = true;
+    this.limbs['arm.R'].active = false;
+    this.limbs['arm.R'].swinging = false;
+    this.limbs['arm.R'].inStance = false;
+    this.syncStanceFlags(this.params.chargeDuty, CHARGE_OFFSETS);
+    this.onCue?.('charge', this.cuePosition());
+  }
+
+  /**
+   * Follow a scripted move (D2): the root travels a Catmull-Rom path through timed marks, reaching each at its time and
+   * facing as it says, while the marks' sequences play and their contacts hold hands or feet. The feet step on the move's
+   * distance as a prowl does, except while feet are held. A first mark after t = 0 is reached from where the root stands.
+   * When the last mark passes it settles into a stand, or with `hold` stays there until the next order.
+   */
+  move(marks: readonly MoveMark[], options: MoveOptions = {}): void {
+    if (marks.length === 0) return;
+    const acts = options.acts === undefined ? this.acts : options.acts;
+    for (const m of marks) {
+      if (!m.sequence) continue;
+      if (!acts) throw new Error(`move: mark at ${m.t} s plays "${m.sequence}" but the gait has no sequence player`);
+      if (!acts.names().includes(m.sequence)) throw new Error(`move: unknown sequence "${m.sequence}"`);
+    }
+    const pts: MovePoint[] = [];
+    let yaw = this.yaw;
+    let lastT = 0;
+    if (marks[0]!.t > 0) pts.push({ t: 0, pos: this.root.position.clone(), yaw });
+    for (const m of marks) {
+      const t = Math.max(lastT, m.t);
+      lastT = t;
+      yaw = m.yaw ?? yaw;
+      const pos = m.pos instanceof THREE.Vector3 ? m.pos.clone() : new THREE.Vector3(m.pos[0], m.pos[1], m.pos[2]);
+      pts.push({ t, pos, yaw, ...(m.sequence ? { sequence: m.sequence } : {}), ...(m.contacts ? { contacts: m.contacts } : {}), ...(m.report ? { report: m.report } : {}) });
+    }
+    // A hand held or planted by the last order lets go over the release time rather than at once.
+    const handL = this.handW['arm.L'];
+    const handR = Math.max(this.handW['arm.R'], this.armRWeight);
+    this.clearMove();
+    this.handW['arm.L'] = handL;
+    this.handW['arm.R'] = handR;
+    this.moveMarks = pts;
+    this.moveCurve = pts.length > 1 ? new THREE.CatmullRomCurve3(pts.map((p) => p.pos), false, 'centripetal') : null;
+    this.moveT = 0;
+    this.moveFired = 0;
+    this.moveEnd = pts[pts.length - 1]!.t;
+    this.moveHold = options.hold ?? false;
+    this.moveEndPose = options.endPose ?? null;
+    this.moveActs = acts ?? null;
+    this._mode = 'move';
+    this._inFlight = false;
+    this._bankAngle = 0;
+    this.sweepActs = null;
+    this.settleQueue = [];
+    this.armRWeight = 0;
+    this.limbs['arm.R'].active = false;
+    this.limbs['arm.R'].swinging = false;
+    this.limbs['arm.R'].inStance = false;
+    this.buildMovePath();
+    this.placeOnMove(0);
+    this.fireMarks();
+  }
+
+  /** The pose a running move settles in when it ends (a kill that changes its held pose while the creature is moving). */
+  holdPose(name: string): void {
+    if (this._mode === 'move') this.moveEndPose = name;
+  }
+
+  /**
+   * Lunge at a point (D2): from a stand or a charge, cover up to 2.5 m in at most 0.5 s playing `strike`, the claw closing
+   * on the point by IK, and report the blow (`onBlow('strike')` and the `strike` cue) as it lands. Then it stands.
+   * Returns the seconds from the start to the blow.
+   */
+  lunge(point: THREE.Vector3, options: MoveOptions = {}): number {
+    const start = this.root.position.clone();
+    const h = this.strikeHand;
+    const reach = Math.hypot(h.x, h.z);
+    const bearing = Math.atan2(point.x - start.x, point.z - start.z);
+    const yaw = bearing - Math.atan2(h.x, h.z);
+    const end = new THREE.Vector3(point.x - Math.sin(bearing) * reach, start.y, point.z - Math.cos(bearing) * reach);
+    let travel = Math.hypot(end.x - start.x, end.z - start.z);
+    if (travel > LUNGE_MAX_TRAVEL) {
+      end.lerpVectors(start, end, LUNGE_MAX_TRAVEL / travel).setY(start.y);
+      travel = LUNGE_MAX_TRAVEL;
+    }
+    const blow = THREE.MathUtils.clamp(0.22 + 0.1 * travel, 0.25, 0.45);
+    // Explosive start, easing into the blow.
+    const at = (t: number) => new THREE.Vector3().lerpVectors(start, end, 1 - (1 - Math.min(1, t / blow)) ** 2);
+    const target = point.clone();
+    const close = Math.max(0.02, blow - LUNGE_CLOSE);
+    const marks: MoveMark[] = [
+      { t: 0, pos: start, yaw: this.yaw, sequence: 'strike' },
+      { t: close, pos: at(close), yaw, contacts: [{ limb: 'arm.R', at: target, blend: blow - close }] },
+      { t: blow, pos: end, yaw, report: 'strike' },
+      { t: blow + 0.12, pos: end, yaw, contacts: [] },
+      { t: blow + 0.4, pos: end, yaw },
+    ];
+    this.move(marks, options);
+    this.onCue?.('lunge', this.cuePosition());
+    return blow;
+  }
+
+  /**
+   * Shoulder-charge into an object (D2): run at `target` (a point on its face), brace, and drive the lead (left) shoulder
+   * onto it at the impact time, reporting the impact (`onBlow('impact')`); then rebound a step and stand. Returns the seconds
+   * from the start to the impact.
+   */
+  shoulderCharge(target: THREE.Vector3, options: ShoulderChargeOptions & MoveOptions = {}): number {
+    const start = this.root.position.clone();
+    const sh = this.leadShoulder;
+    const reach = Math.hypot(sh.x, sh.z);
+    const bearing = Math.atan2(target.x - start.x, target.z - start.z);
+    const yaw = bearing - Math.atan2(sh.x, sh.z);
+    const end = new THREE.Vector3(target.x - Math.sin(bearing) * reach, start.y, target.z - Math.cos(bearing) * reach);
+    const travel = Math.hypot(end.x - start.x, end.z - start.z);
+    const impact = Math.max(SHOULDER_WINDUP, travel / Math.max(1, options.speed ?? 4));
+    const at = (t: number) => new THREE.Vector3().lerpVectors(start, end, t / impact);
+    const brace = impact - SHOULDER_WINDUP;
+    const back = new THREE.Vector3(Math.sin(bearing), 0, Math.cos(bearing)).multiplyScalar(-0.3).add(end);
+    const marks: MoveMark[] = brace > 0.05
+      ? [
+          { t: 0, pos: start, yaw: this.yaw },
+          { t: brace, pos: at(brace), yaw, sequence: 'shoulder_charge' },
+        ]
+      : [{ t: 0, pos: start, yaw: this.yaw, sequence: 'shoulder_charge' }];
+    marks.push({ t: impact, pos: end, yaw, report: 'impact' }, { t: impact + 0.35, pos: back, yaw });
+    this.move(marks, options);
+    return impact;
+  }
+
   /** Rear up over planted feet and play the frantic dual-claw sweep sequence. */
   sweep(acts: SequencePlayer): void {
+    this.clearMove();
     this._mode = 'sweep';
     this._speed = 0;
     this.targetSpeed = 0;
@@ -330,8 +816,32 @@ export class HybridGait {
     this.onCue?.('sweep', this.cuePosition());
   }
 
+  /** Shift the Stalker root and all active IK foot/hand world targets after horizontal collision push-out. */
+  nudgeWorld(dx: number, dz: number, clampPoint?: (p: THREE.Vector3) => void): void {
+    if (dx !== 0 || dz !== 0) {
+      this.root.position.x += dx;
+      this.root.position.z += dz;
+      for (const side of ['leg.L', 'leg.R', 'arm.R'] as const) {
+        const l = this.limbs[side];
+        l.planted.x += dx;
+        l.planted.z += dz;
+        l.liftFrom.x += dx;
+        l.liftFrom.z += dz;
+      }
+      this.root.updateMatrixWorld(true);
+    }
+    if (clampPoint) {
+      for (const side of ['leg.L', 'leg.R', 'arm.R'] as const) {
+        const l = this.limbs[side];
+        clampPoint(l.planted);
+        clampPoint(l.liftFrom);
+      }
+    }
+  }
+
   /** Stop gait and release all limb IK targets (for manual sandbox posing/dragging). */
   stop(): void {
+    this.clearMove();
     this._mode = 'standing';
     this._speed = 0;
     this.targetSpeed = 0;
@@ -345,19 +855,58 @@ export class HybridGait {
     this.rig.setLimbWeight('arm.L', 0);
     this.rig.setLimbWeight('arm.R', 0);
     for (const side of ['arm.L', 'arm.R', 'leg.L', 'leg.R'] as const) this.rig.setLimbTarget(side, null);
+    // Manual posing: no living stand until the gait is updated again.
+    this.aliveW = 0;
+    this.listenT = -1;
+    this.snapT = Infinity;
+    this.burstT = Infinity;
+    this.clearLayers();
   }
 
   update(dt: number): void {
     const h = Math.max(0, dt);
+    // Blows left from a frame whose caller skipped `postUpdate`.
+    this.postUpdate();
+    this.updateMode(h);
+    this.updateLayers(h);
+    this.updatePump(h);
+  }
+
+  /** Report the blows a move reached this frame; call after `rig.update`, so they carry the posed hand or shoulder. */
+  postUpdate(): void {
+    while (this.pendingBlows.length) {
+      const kind = this.pendingBlows.shift()!;
+      const joint = kind === 'strike' ? this.strikeJoint : this.shoulderJoint;
+      const at = joint ? this.rig.joint(joint).bone.getWorldPosition(new THREE.Vector3()) : this.cuePosition();
+      this.onBlow?.(kind, at.clone());
+      if (kind === 'strike') this.onCue?.('strike', at);
+    }
+  }
+
+  private updateMode(h: number): void {
     if (this._mode === 'standing') return;
+
+    if (this._mode === 'move') {
+      this.updateMove(h);
+      return;
+    }
+
+    if (this._mode === 'search') {
+      this.searchLeft -= h;
+      if (this.searchPhase === 'leg') this.updateLocomotion(h);
+      else if (this.searchPhase === 'settle') this.updateSettling(h);
+      else this.updateProbe(h);
+      return;
+    }
 
     if (this._mode === 'sweep') {
       this.sweepT += h;
-      // Fire armSwing cues at the two peak dual-claw slashes of `frantic_sweep` (0.16 s and 0.56 s).
-      if (this.sweepSwingsFired === 0 && this.sweepT >= 0.16) {
+      // Fire armSwing cues mid-slash of `frantic_sweep`'s two blows: the claw's forehand out of the wind-up (0.32 s) and
+      // the backhand (0.58 s).
+      if (this.sweepSwingsFired === 0 && this.sweepT >= 0.32) {
         this.sweepSwingsFired = 1;
         this.onCue?.('armSwing', this.cuePosition());
-      } else if (this.sweepSwingsFired === 1 && this.sweepT >= 0.56) {
+      } else if (this.sweepSwingsFired === 1 && this.sweepT >= 0.58) {
         this.sweepSwingsFired = 2;
         this.onCue?.('armSwing', this.cuePosition());
       }
@@ -437,15 +986,34 @@ export class HybridGait {
     }
   }
 
+  /** How the current travelling mode steps. */
+  private locoSpec(): LocoSpec {
+    const p = this.params;
+    if (this._mode === 'move' && this.moveSpec) return this.moveSpec;
+    if (this._mode === 'bound') {
+      return { stride: p.boundStride, duty: p.boundDuty, offsets: BOUND_OFFSETS, ease: 0.18, turnRate: 10, brake: 0.45, bank: true, footLift: p.boundFootLift, handLift: p.boundHandLift };
+    }
+    if (this._mode === 'charge') {
+      return { stride: p.chargeStride, duty: p.chargeDuty, offsets: CHARGE_OFFSETS, ease: 0.22, turnRate: 8, brake: 0.6, bank: true, footLift: p.chargeFootLift, handLift: 0 };
+    }
+    return { stride: p.prowlStride, duty: p.prowlDuty, offsets: PROWL_OFFSETS, ease: 0.35, turnRate: 6, brake: 0.25, bank: false, footLift: p.prowlLift, handLift: 0 };
+  }
+
+  /** Charge body height: it sinks a little through each stance and rises only in the flight that follows. */
+  private chargeBob(phase: number, duty: number): number {
+    const p = phase % 0.5;
+    const b = this.params.chargeBob;
+    return p < duty ? -0.6 * b * Math.sin((Math.PI * p) / duty) : b * Math.sin((Math.PI * (p - duty)) / (0.5 - duty));
+  }
+
   private updateLocomotion(dt: number): void {
     const isBound = this._mode === 'bound';
-    const stride = isBound ? this.params.boundStride : this.params.prowlStride;
-    const duty = isBound ? this.params.boundDuty : this.params.prowlDuty;
-    const ease = isBound ? 0.18 : 0.35;
-    const turnRate = isBound ? 10 : 6;
+    const isCharge = this._mode === 'charge';
+    const spec = this.locoSpec();
+    const { stride, duty, ease, turnRate } = spec;
 
     const remaining = Math.max(0, this.total - this.s);
-    const brakeDist = isBound ? 0.45 : 0.25;
+    const brakeDist = spec.brake;
     const want = remaining < brakeDist ? Math.max(0.4, this.targetSpeed * (remaining / brakeDist)) : this.targetSpeed;
     const step = dt > 0 ? Math.min(1, dt / ease) : 1;
     this._speed += (want - this._speed) * step;
@@ -465,15 +1033,18 @@ export class HybridGait {
     // Inward corner banking during fast bounds.
     const yawRate = dt > 1e-5 ? appliedYaw / dt : 0;
     const maxBank = this.params.boundMaxBankDeg * D2R;
-    const wantBank = isBound ? THREE.MathUtils.clamp(-yawRate * 0.16, -maxBank, maxBank) : 0;
+    const wantBank = spec.bank ? THREE.MathUtils.clamp(-yawRate * 0.16, -maxBank, maxBank) : 0;
     this._bankAngle += (wantBank - this._bankAngle) * (dt > 0 ? Math.min(1, dt * 10) : 1);
 
-    // Body bob and subtle stride roll/pitch (prowl drops slightly to bend the knees into a predatory crouch).
+    // Body bob and subtle stride roll/pitch (prowl drops slightly to bend the knees into a predatory crouch; the charge
+    // rises in each flight and stays high).
     const bob = isBound
       ? Math.max(0, Math.sin((this.phase - 0.76) * Math.PI * 2)) * this.params.boundBob
-      : -0.11 + Math.abs(Math.sin(this.phase * Math.PI * 2)) * this.params.prowlBob;
-    const strideRoll = isBound ? 0 : Math.sin(this.phase * Math.PI * 2) * this.params.prowlRollDeg * D2R;
-    const boundPitch = isBound ? Math.sin(this.phase * Math.PI * 2) * 0.08 : 0;
+      : isCharge
+        ? this.chargeBob(this.phase, duty)
+        : -0.11 + Math.abs(Math.sin(this.phase * Math.PI * 2)) * this.params.prowlBob;
+    const strideRoll = isBound ? 0 : Math.sin(this.phase * Math.PI * 2) * (isCharge ? 1.5 : this.params.prowlRollDeg) * D2R;
+    const boundPitch = isBound ? Math.sin(this.phase * Math.PI * 2) * 0.08 : isCharge ? Math.sin(this.phase * Math.PI * 4) * 0.03 : 0;
 
     this.root.position.set(pos.x, this.ground + bob, pos.z);
     this.root.rotation.set(boundPitch, this.yaw, this._bankAngle + strideRoll, 'YXZ');
@@ -488,23 +1059,14 @@ export class HybridGait {
       if (this.armRWeight <= 0) this.rig.setLimbTarget('arm.R', null);
     }
 
-    const activeList: Array<['leg.L' | 'leg.R' | 'arm.R', number]> = isBound
-      ? [
-          ['leg.L', BOUND_OFFSETS['leg.L']],
-          ['leg.R', BOUND_OFFSETS['leg.R']],
-          ['arm.R', BOUND_OFFSETS['arm.R']],
-        ]
-      : [
-          ['leg.L', PROWL_OFFSETS['leg.L']],
-          ['leg.R', PROWL_OFFSETS['leg.R']],
-        ];
+    const activeList = Object.entries(spec.offsets) as Array<[GaitLimb, number]>;
 
     let anyPlanted = false;
     for (const [side, offset] of activeList) {
       const l = this.limbs[side];
       const localP = (this.phase - offset + 1) % 1;
       const shouldStance = localP < duty;
-      const lift = l.kind === 'hand' ? this.params.boundHandLift : isBound ? this.params.boundFootLift : this.params.prowlLift;
+      const lift = l.kind === 'hand' ? spec.handLift : spec.footLift;
 
       if (shouldStance) {
         if (!l.inStance) {
@@ -530,10 +1092,11 @@ export class HybridGait {
       }
     }
 
-    this._inFlight = isBound && !anyPlanted;
+    this._inFlight = (isBound || isCharge) && !anyPlanted;
 
     if (this.s >= this.total - 1e-4) {
-      this._mode = 'settling';
+      if (this._mode === 'search') this.searchPhase = 'settle';
+      else this._mode = 'settling';
       this._speed = 0;
       this._inFlight = false;
       this.rig.setPose(this.standPose, 0.25);
@@ -541,8 +1104,274 @@ export class HybridGait {
     }
   }
 
+  /** Root position on the move's curve at time `t`, reaching each mark at its time. */
+  private movePosAt(t: number, out: THREE.Vector3): THREE.Vector3 {
+    const m = this.moveMarks;
+    if (t <= m[0]!.t || !this.moveCurve) return out.copy(m[0]!.pos);
+    if (t >= m[m.length - 1]!.t) return out.copy(m[m.length - 1]!.pos);
+    let i = 0;
+    while (i < m.length - 2 && t >= m[i + 1]!.t) i++;
+    const a = m[i]!;
+    const b = m[i + 1]!;
+    if (a.pos.distanceToSquared(b.pos) < 1e-8) return out.copy(a.pos);
+    const u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
+    return this.moveCurve.getPoint((i + u) / (m.length - 1), out);
+  }
+
+  /** Facing at time `t`: each mark's yaw, turning the short way between marks. */
+  private moveYawAt(t: number): number {
+    const m = this.moveMarks;
+    if (t <= m[0]!.t) return m[0]!.yaw;
+    if (t >= m[m.length - 1]!.t) return m[m.length - 1]!.yaw;
+    let i = 0;
+    while (i < m.length - 2 && t >= m[i + 1]!.t) i++;
+    const a = m[i]!;
+    const b = m[i + 1]!;
+    const u = b.t > a.t ? smooth((t - a.t) / (b.t - a.t)) : 1;
+    return wrapAngle(a.yaw + wrapAngle(b.yaw - a.yaw) * u);
+  }
+
+  /** Sample the move's root path by time into the stepping path (positions, floor heights and facings by distance). */
+  private buildMovePath(): void {
+    const n = Math.max(2, Math.ceil(this.moveEnd * MOVE_SAMPLE_HZ) + 1);
+    this.path = [];
+    this.lengths = [];
+    this.pathYaw = [];
+    this.pathY = [];
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      const t = (this.moveEnd * i) / (n - 1);
+      const p = this.movePosAt(t, new THREE.Vector3());
+      if (i > 0) acc += Math.hypot(p.x - this.path[i - 1]!.x, p.z - this.path[i - 1]!.z);
+      this.path.push(p);
+      this.lengths.push(acc);
+      this.pathYaw.push(this.moveYawAt(t));
+      this.pathY.push(p.y);
+    }
+    this.total = acc;
+    this.s = 0;
+    const speed = this.moveEnd > 0 ? acc / this.moveEnd : 0;
+    const p = this.params;
+    this.moveSpec = speed > MOVE_RUN_SPEED
+      ? { stride: p.chargeStride, duty: p.chargeDuty, offsets: CHARGE_OFFSETS, ease: 0, turnRate: 0, brake: 0, bank: false, footLift: p.chargeFootLift, handLift: 0 }
+      : { stride: p.prowlStride, duty: p.prowlDuty, offsets: PROWL_OFFSETS, ease: 0, turnRate: 0, brake: 0, bank: false, footLift: p.prowlLift, handLift: 0 };
+    // Keep the feet where they stand; the first steps leave from there.
+    this.phase = this.moveSpec.duty * 0.5;
+    for (const side of ['leg.L', 'leg.R'] as const) {
+      const l = this.limbs[side];
+      l.active = true;
+      if (l.swinging) l.planted.copy(l.landAt);
+    }
+    this.syncStanceFlags(this.moveSpec.duty, this.moveSpec.offsets);
+  }
+
+  /** Put the root on the move at time `t` (position, floor height and facing). */
+  private placeOnMove(t: number): void {
+    const pos = this.movePosAt(t, _v);
+    this.yaw = this.moveYawAt(t);
+    this.ground = pos.y;
+    this.root.position.copy(pos);
+    this.root.rotation.set(0, this.yaw, 0, 'YXZ');
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** Act on every mark the move clock has reached: start its sequence, swap its contacts, queue its blow. */
+  private fireMarks(): void {
+    while (this.moveFired < this.moveMarks.length && this.moveMarks[this.moveFired]!.t <= this.moveT + 1e-9) {
+      const m = this.moveMarks[this.moveFired++]!;
+      if (m.sequence) this.moveActs?.play(m.sequence);
+      if (m.contacts) this.setContacts(m.contacts);
+      if (m.report) this.pendingBlows.push(m.report);
+    }
+  }
+
+  /** Replace the held contacts: each new or moved one blends from where its limb is now; dropped hands let go. */
+  private setContacts(contacts: readonly MoveContact[]): void {
+    const next = new Map<LimbSide, HeldContact>();
+    for (const c of contacts) {
+      const prev = this.held.get(c.limb);
+      if (prev && prev.contact.at === c.at) {
+        next.set(c.limb, prev);
+        continue;
+      }
+      const from = prev ? this.contactTarget(prev, new THREE.Vector3()) : this.rig.limb(c.limb).contactPoint(new THREE.Vector3());
+      next.set(c.limb, { contact: c, from, t: 0, blend: Math.max(0, c.blend ?? 0.2) });
+    }
+    // Feet that are let go plant where they were held, and step on from there.
+    for (const [side, h] of this.held) {
+      if (next.has(side) || (side !== 'leg.L' && side !== 'leg.R')) continue;
+      const l = this.limbs[side];
+      this.contactTarget(h, l.planted);
+      l.swinging = false;
+      l.inStance = true;
+    }
+    const hadFeet = this.footHeld();
+    this.held.clear();
+    for (const [k, v] of next) this.held.set(k, v);
+    if (hadFeet && !this.footHeld() && this.moveSpec) this.syncStanceFlags(this.moveSpec.duty, this.moveSpec.offsets);
+  }
+
+  private footHeld(): boolean {
+    return this.held.has('leg.L') || this.held.has('leg.R');
+  }
+
+  /** Where a held limb aims now: blending from where it was toward its point, arcing a little on the way. */
+  private contactTarget(h: HeldContact, out: THREE.Vector3): THREE.Vector3 {
+    const at = typeof h.contact.at === 'function' ? h.contact.at() : h.contact.at;
+    const k = h.blend > 0 ? Math.min(1, h.t / h.blend) : 1;
+    if (k >= 1) return out.copy(at);
+    out.lerpVectors(h.from, at, smooth(k));
+    const lift = h.contact.limb.startsWith('leg') ? 0.12 : 0.05;
+    out.y += Math.sin(Math.PI * k) * lift * Math.min(1, h.from.distanceTo(at) / 0.3);
+    return out;
+  }
+
+  private updateMove(dt: number): void {
+    const prevT = this.moveT;
+    this.moveT = Math.min(this.moveEnd, this.moveT + dt);
+    this.fireMarks();
+    for (const h of this.held.values()) h.t += dt;
+
+    const prev = _v2.copy(this.root.position);
+    this.placeOnMove(this.moveT);
+    const ds = Math.hypot(this.root.position.x - prev.x, this.root.position.z - prev.z);
+    this._speed = this.moveT > prevT ? ds / (this.moveT - prevT) : 0;
+    this.s = this.sampleDistance(this.moveT);
+
+    // Hands: held ones on their points at full weight, the rest letting go.
+    for (const side of ['arm.L', 'arm.R'] as const) {
+      const h = this.held.get(side);
+      if (h) {
+        this.handW[side] = 1;
+        this.rig.setLimbTarget(side, this.contactTarget(h, new THREE.Vector3()));
+      } else if (this.handW[side] > 0) {
+        this.handW[side] = Math.max(0, this.handW[side] - dt / CONTACT_RELEASE);
+        if (this.handW[side] <= 0) this.rig.setLimbTarget(side, null);
+      }
+      this.rig.setLimbWeight(side, this.handW[side]);
+    }
+
+    // Feet: held ones on their points with stepping suspended; otherwise step on the move's distance.
+    if (this.footHeld()) {
+      for (const side of ['leg.L', 'leg.R'] as const) {
+        const h = this.held.get(side);
+        const l = this.limbs[side];
+        if (h) {
+          l.inStance = false;
+          l.swinging = false;
+          this.rig.setLimbTarget(side, this.contactTarget(h, new THREE.Vector3()));
+        } else if (l.swinging) {
+          l.swingT = Math.min(1, l.swingT + dt * 4.5);
+          if (l.swingT >= 1) this.landFoot(l);
+          else this.rig.setLimbTarget(side, this.swingPoint(l, l.swingT, this.params.prowlLift));
+        } else {
+          this.rig.setLimbTarget(side, l.planted);
+        }
+      }
+    } else {
+      this.stepMoveFeet(ds);
+    }
+
+    if (this.moveT >= this.moveEnd && !this.moveHold) this.finishMove();
+  }
+
+  private landFoot(l: LimbState): void {
+    l.swinging = false;
+    l.inStance = true;
+    l.planted.copy(l.landAt);
+    this.rig.setLimbTarget(l.side, l.planted);
+    this.onTouchdown?.(l.side, l.planted.clone(), 'foot');
+  }
+
+  /** A move's stepping: the prowl's distance-driven phase, landing at the path's future root pose. */
+  private stepMoveFeet(ds: number): void {
+    const spec = this.moveSpec!;
+    this.phase = (this.phase + ds / spec.stride) % 1;
+    for (const [side, offset] of Object.entries(spec.offsets) as Array<['leg.L' | 'leg.R', number]>) {
+      const l = this.limbs[side];
+      const localP = (this.phase - offset + 1) % 1;
+      if (localP < spec.duty) {
+        if (!l.inStance) {
+          if (l.swinging) this.landFoot(l);
+          else {
+            l.inStance = true;
+            this.rig.setLimbTarget(side, l.planted);
+          }
+        } else {
+          this.rig.setLimbTarget(side, l.planted);
+        }
+      } else {
+        if (l.inStance || !l.swinging) {
+          l.inStance = false;
+          l.swinging = true;
+          l.liftFrom.copy(l.planted);
+          const ahead = Math.min(Math.max(0, this.total - this.s), spec.stride * (1 - spec.duty * 0.5));
+          l.landAt.copy(this.homeWorldAt(l, this.s + ahead));
+        }
+        l.swingT = THREE.MathUtils.clamp((localP - spec.duty) / (1 - spec.duty), 0, 1);
+        this.rig.setLimbTarget(side, this.swingPoint(l, l.swingT, spec.footLift));
+      }
+    }
+  }
+
+  /** Distance along the move's path at time `t`. */
+  private sampleDistance(t: number): number {
+    const n = this.lengths.length;
+    if (n < 2 || this.moveEnd <= 0) return this.total;
+    const x = THREE.MathUtils.clamp((t / this.moveEnd) * (n - 1), 0, n - 1);
+    const i = Math.min(n - 2, Math.floor(x));
+    return this.lengths[i]! + (this.lengths[i + 1]! - this.lengths[i]!) * (x - i);
+  }
+
+  /** The last mark has passed: let go of everything and settle into a stand where it ended. */
+  private finishMove(): void {
+    const feet = [...this.held.entries()].filter(([side]) => side === 'leg.L' || side === 'leg.R');
+    for (const [side, h] of feet) {
+      const l = this.limbs[side as 'leg.L' | 'leg.R'];
+      this.contactTarget(h, l.planted);
+      l.swinging = false;
+      l.inStance = true;
+    }
+    this.held.clear();
+    this.armRWeight = this.handW['arm.R'];
+    this.handW['arm.R'] = 0;
+    this._mode = 'settling';
+    this._speed = 0;
+    this.rig.setPose(this.moveEndPose ?? this.standPose, 0.3);
+    this.moveEndPose = null;
+    this.settleQueue = [];
+    this.moveSpec = null;
+    this.pathYaw = null;
+    this.pathY = null;
+  }
+
+  /** Drop a move's state when another order starts; held hands let go through the next mode's own arm handling. */
+  private clearMove(): void {
+    if (this.handW['arm.L'] > 0 || this.held.has('arm.L')) {
+      this.rig.setLimbWeight('arm.L', 0);
+      this.rig.setLimbTarget('arm.L', null);
+    }
+    if (this.held.has('arm.R') || this.handW['arm.R'] > 0) this.armRWeight = Math.max(this.armRWeight, this.handW['arm.R']);
+    this.handW['arm.L'] = 0;
+    this.handW['arm.R'] = 0;
+    this.held.clear();
+    this.moveMarks = [];
+    this.moveCurve = null;
+    this.moveSpec = null;
+    this.moveActs = null;
+    this.moveHold = false;
+    this.moveEndPose = null;
+    this.pathYaw = null;
+    this.pathY = null;
+  }
+
   private updateSettling(dt: number): void {
     this._bankAngle *= Math.exp(-10 * dt);
+    if (this.handW['arm.L'] > 0) {
+      this.handW['arm.L'] = Math.max(0, this.handW['arm.L'] - dt / CONTACT_RELEASE);
+      this.rig.setLimbWeight('arm.L', this.handW['arm.L']);
+      if (this.handW['arm.L'] <= 0) this.rig.setLimbTarget('arm.L', null);
+    }
     this.armRWeight = Math.max(0, this.armRWeight - dt / 0.2);
     this.rig.setLimbWeight('arm.R', this.armRWeight);
     if (this.armRWeight <= 0) this.rig.setLimbTarget('arm.R', null);
@@ -609,8 +1438,210 @@ export class HybridGait {
       this.armRWeight = 0;
       this.rig.setLimbWeight('arm.R', 0);
       this.rig.setLimbTarget('arm.R', null);
-      this._mode = 'standing';
+      if (this._mode === 'search') this.beginProbe();
+      else this._mode = 'standing';
     }
+  }
+
+  /** Search: start the head-down probe at a stop, or stand when the search time is over. */
+  private beginProbe(): void {
+    if (this.searchLeft <= 0) {
+      this.endSearch();
+      return;
+    }
+    this.searchPhase = 'probe';
+    this.probeT = 0;
+    this.probeStep = -1;
+    this._probes++;
+  }
+
+  private endSearch(): void {
+    this._mode = 'standing';
+    this.searchReach = undefined;
+    if (this.rig.basePose.name !== this.standPose) this.rig.setPose(this.standPose, 0.35);
+  }
+
+  /** Search: play the probe steps over planted feet, then walk a leg to the next stop. */
+  private updateProbe(dt: number): void {
+    for (const side of ['leg.L', 'leg.R'] as const) this.rig.setLimbTarget(side, this.limbs[side].planted);
+    this.probeT += dt;
+    let start = 0;
+    let step = -1;
+    for (let i = 0; i < PROBE_STEPS.length; i++) {
+      const s = PROBE_STEPS[i]!;
+      if (this.probeT < start + s.blend + s.hold) {
+        step = i;
+        break;
+      }
+      start += s.blend + s.hold;
+    }
+    if (step !== this.probeStep && step >= 0) {
+      this.probeStep = step;
+      const s = PROBE_STEPS[step]!;
+      this.rig.setPose(s.pose ?? this.standPose, s.blend);
+    }
+    if (step >= 0) return;
+    if (this.searchLeft <= 0) {
+      this.endSearch();
+      return;
+    }
+    const next = this.nextSearchStop();
+    if (!next) {
+      // Nowhere reachable: probe again where it stands.
+      this.beginProbe();
+      return;
+    }
+    const yaw = this.yaw;
+    if (!this.loadPath([this.root.position.clone().setY(this.ground), next])) {
+      this.beginProbe();
+      return;
+    }
+    // Turn into the leg at the prowl's turn rate instead of snapping round.
+    this.yaw = yaw;
+    this.root.rotation.set(0, yaw, 0, 'YXZ');
+    this.root.updateMatrixWorld(true);
+    this.searchPhase = 'leg';
+    this.startProwl(this.searchSpeed);
+  }
+
+  /** A stop inside the search circle, a short leg from here, that `canReach` allows; null when none is found. */
+  private nextSearchStop(): THREE.Vector3 | null {
+    const here = this.root.position;
+    const c = this.searchCenter;
+    const r = this.searchRadius;
+    const inside = Math.hypot(here.x - c.x, here.z - c.z) <= r;
+    for (let i = 0; i < 12; i++) {
+      const ang = this.rand() * Math.PI * 2;
+      const dist = r * (0.25 + 0.6 * this.rand());
+      const p = new THREE.Vector3(c.x + Math.sin(ang) * dist, this.ground, c.z + Math.cos(ang) * dist);
+      const leg = Math.hypot(p.x - here.x, p.z - here.z);
+      if (leg < SEARCH_LEG[0] || (inside && leg > SEARCH_LEG[1])) continue;
+      if (this.searchReach && !this.searchReach(here.clone().setY(this.ground), p)) continue;
+      return p;
+    }
+    return null;
+  }
+
+  /** The living stand, the head snap and its tremble, written as rig motion layers. */
+  private updateLayers(dt: number): void {
+    const searchStop = this._mode === 'search' && this.searchPhase !== 'leg';
+    const wantAlive = this._mode === 'standing' || searchStop;
+    this.aliveW = wantAlive ? Math.min(1, this.aliveW + dt / ALIVE_FADE_IN) : Math.max(0, this.aliveW - dt / ALIVE_FADE_OUT);
+    this.aliveT += dt;
+
+    // Listening turns only while standing; one under way fades out with the layer.
+    let listenW = 0;
+    if (this.aliveW <= 0) {
+      this.listenT = -1;
+      this.listenNext = this.nextListenDelay();
+    } else if (this._mode === 'standing' || this.listenT >= 0) {
+      if (this.listenT < 0) {
+        this.listenNext -= dt;
+        if (this.listenNext <= 0 && this._mode === 'standing') {
+          this.listenT = 0;
+          this.listenSide = this.rand() < 0.5 ? 0 : 1;
+          this.listenNext = this.nextListenDelay();
+        }
+      } else {
+        this.listenT += dt;
+        this.listenNext -= dt;
+        const t = this.listenT;
+        listenW = t < LISTEN_IN ? smooth(t / LISTEN_IN) : t < LISTEN_IN + LISTEN_HOLD ? 1 : 1 - smooth((t - LISTEN_IN - LISTEN_HOLD) / LISTEN_OUT);
+        if (t >= LISTEN_IN + LISTEN_HOLD + LISTEN_OUT) {
+          this.listenT = -1;
+          listenW = 0;
+          this.listenNext = Math.max(0.5, this.listenNext);
+        }
+      }
+    }
+
+    // Snap: carry the look target from where the head faced to the sound point.
+    if (this.snapT < SNAP_BLEND) {
+      this.snapT = Math.min(SNAP_BLEND, this.snapT + dt);
+      this.snapLook.lerpVectors(this.snapFrom, this.snapTo, smooth(this.snapT / SNAP_BLEND));
+      this.rig.setLookTarget(this.snapLook);
+    }
+    let burst = 0;
+    if (this.burstT < 4 * SNAP_TREMBLE_DECAY) {
+      this.burstT += dt;
+      burst = SNAP_TREMBLE_DEG * D2R * Math.exp(-this.burstT / SNAP_TREMBLE_DECAY);
+    } else {
+      this.burstT = Infinity;
+    }
+
+    if (this.aliveW <= 0 && burst <= 0) {
+      if (this.layered) this.clearLayers();
+      return;
+    }
+    this.layered = true;
+    const w = smooth(this.aliveW);
+    const breath = Math.sin((this.aliveT / BREATH_PERIOD) * Math.PI * 2) * w;
+    const t = this.aliveT;
+    const write = (name: string | null, rx: number, ry: number, rz: number, trembleSeed: number) => {
+      if (!name) return;
+      const q = _qa.setFromEuler(_e.set(rx, ry, rz, 'XYZ'));
+      const listen = this.listenDelta.get(name);
+      if (listen && listenW > 0) q.multiply(_qb.copy(IDENTITY_Q).slerp(listen[this.listenSide]!, listenW * w));
+      if (burst > 0 && trembleSeed > 0) {
+        const s = trembleSeed;
+        q.multiply(_qb.setFromEuler(_e.set(
+          Math.sin(t * 57.2 + s) * burst,
+          Math.sin(t * 86.1 + s * 2.3) * burst,
+          Math.sin(t * 108.7 + s * 3.7) * burst,
+          'XYZ',
+        )));
+      }
+      this.rig.setLayer(name, q);
+    };
+    this.aliveSpine.forEach((name, i) => write(name, 0, 0, -breath * BREATH_SPINE_DEG * D2R, i === this.aliveSpine.length - 1 ? 1.3 : 0));
+    write(this.aliveNeck, 0, 0, -breath * BREATH_NECK_DEG * D2R, 2.1);
+    const drift = DRIFT_DEG * D2R * w;
+    write(
+      this.aliveHead,
+      0,
+      drift * (0.6 * Math.sin(t * 0.83 + 0.4) + 0.4 * Math.sin(t * 1.91 + 1.7)),
+      drift * (0.6 * Math.sin(t * 0.61 + 2.2) + 0.4 * Math.sin(t * 1.37 + 0.9)),
+      3.4,
+    );
+  }
+
+  private clearLayers(): void {
+    for (const name of [...this.aliveSpine, this.aliveNeck, this.aliveHead]) if (name) this.rig.setLayer(name, null);
+    this.layered = false;
+    this.clearPump();
+  }
+
+  /** The charge's arm pump (D3): the arms swing toward `charge_pump_r` as the left foot reaches to land, then `_l`. */
+  private updatePump(dt: number): void {
+    if (this.pumpDelta.size === 0) return;
+    const want = this._mode === 'charge';
+    this.pumpW = want ? Math.min(1, this.pumpW + dt / PUMP_FADE) : Math.max(0, this.pumpW - dt / PUMP_FADE);
+    if (this.pumpW <= 0) {
+      if (this.pumpLayered) this.clearPump();
+      return;
+    }
+    const a = Math.cos(this.phase * Math.PI * 2);
+    const side = a >= 0 ? 1 : 0;
+    const k = Math.abs(a) * smooth(this.pumpW);
+    for (const [name, d] of this.pumpDelta) this.rig.setLayer(name, _qb.copy(IDENTITY_Q).slerp(d[side]!, k));
+    this.pumpLayered = true;
+  }
+
+  private clearPump(): void {
+    for (const name of this.pumpDelta.keys()) this.rig.setLayer(name, null);
+    this.pumpLayered = false;
+    this.pumpW = 0;
+  }
+
+  /** Seconds until the next listening turn starts (3-6 s). */
+  private nextListenDelay(): number {
+    return LISTEN_EVERY[0] + (LISTEN_EVERY[1] - LISTEN_EVERY[0]) * this.rand();
+  }
+
+  /** Deterministic 0..1 random numbers, so a replay moves the same way. */
+  private rand(): number {
+    this.rngState = (this.rngState * 1664525 + 1013904223) >>> 0;
+    return this.rngState / 4294967296;
   }
 
   private cuePosition(): THREE.Vector3 {
@@ -639,12 +1670,33 @@ export class HybridGait {
 
   private homeWorldAt(l: LimbState, distAlongPath: number): THREE.Vector3 {
     const p = this.samplePos(distAlongPath, new THREE.Vector3());
-    const t = this.sampleTangent(distAlongPath, new THREE.Vector3());
-    const y = Math.atan2(t.x, t.z);
+    let y: number;
+    if (this.pathYaw) {
+      y = this.sampleYaw(distAlongPath);
+    } else {
+      const t = this.sampleTangent(distAlongPath, new THREE.Vector3());
+      y = Math.atan2(t.x, t.z);
+    }
     const q = new THREE.Quaternion().setFromAxisAngle(UP, y);
     const out = l.home.clone().applyQuaternion(q).add(p);
-    out.y = this.ground + (l.kind === 'hand' ? l.home.y : 0);
+    // A move's floor follows its marks' heights; other modes walk on the floor they started on.
+    out.y = (this.pathY ? p.y : this.ground) + (l.kind === 'hand' ? l.home.y : 0);
     return out;
+  }
+
+  /** A move's facing at a distance along its path. */
+  private sampleYaw(dist: number): number {
+    const yaws = this.pathYaw!;
+    const d = THREE.MathUtils.clamp(dist, 0, this.total);
+    for (let i = 1; i < this.lengths.length; i++) {
+      if (d <= this.lengths[i]! || i === this.lengths.length - 1) {
+        const a = this.lengths[i - 1]!;
+        const b = this.lengths[i]!;
+        const t = b > a ? (d - a) / (b - a) : 0;
+        return wrapAngle(yaws[i - 1]! + wrapAngle(yaws[i]! - yaws[i - 1]!) * t);
+      }
+    }
+    return yaws[0]!;
   }
 
   private swingPoint(l: LimbState, u: number, lift: number): THREE.Vector3 {
@@ -654,7 +1706,7 @@ export class HybridGait {
   }
 
   private syncStanceFlags(duty: number, offsets: Partial<Record<'leg.L' | 'leg.R' | 'arm.R', number>>): void {
-    const stride = this._mode === 'bound' ? this.params.boundStride : this.params.prowlStride;
+    const stride = this.locoSpec().stride;
     for (const [side, offset] of Object.entries(offsets) as Array<['leg.L' | 'leg.R' | 'arm.R', number]>) {
       const l = this.limbs[side];
       const localP = (this.phase - offset + 1) % 1;
@@ -671,6 +1723,8 @@ export class HybridGait {
 
   private loadPath(points: readonly THREE.Vector3[]): boolean {
     if (points.length < 2) return false;
+    this.pathYaw = null;
+    this.pathY = null;
     this.path = points.map((p) => p.clone());
     this.lengths = [0];
     let acc = 0;

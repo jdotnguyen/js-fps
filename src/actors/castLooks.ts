@@ -190,6 +190,20 @@ const NAMED: Record<string, CastLook> = {
     },
   },
   /**
+   * Neil Ashby, the Freight Storage scientist the Stalker drags off by the ankle (Episode 2; stalker-motion-and-kills D10): he
+   * crawls, and is dragged face down (ep02-freight-storage design 11). A cast look on the rigged "scientist" crew body, so his clips (data/cast/freight_sci_a)
+   * play on him alone. `outfit`/`look` below (a lab coat) only apply if it fails to load.
+   */
+  freight_sci_a: {
+    seed: 'neil-ashby',
+    profile: 'freight_sci_a',
+    model: 'freight_sci_a',
+    outfit: 'lab',
+    height: 1.78,
+    build: 0.98,
+    look: { skin: '#d9a888', hair: '#3b2f25', hairLine: 0.145, facial: 'stubble', mouth: 0.018, tired: 0.75 },
+  },
+  /**
    * The thing that grew inside Dr. Voss and bursts out of her chest in Lab B (infection-kills spec, `grownInside`). Imported body:
    * the "Necromorph Slasher" model. Swap the model here for a smaller, wetter creature later; the kill does not change.
    */

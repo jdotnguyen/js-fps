@@ -1,0 +1,53 @@
+{
+  "poses": {
+    "freight_sci_a_claw_0": {
+      "joints": {
+        "shoulder_R": [0, 0, 12],
+        "upperArm_R": [165, 0, 25],
+        "foreArm_R": [15, 0, 0],
+        "hand_R": [35, 0, 0],
+        "shoulder_L": [0, 0, -4],
+        "upperArm_L": [115, 0, -45],
+        "foreArm_L": [95, 0, 0],
+        "hand_L": [45, 0, 0]
+      }
+    },
+    "freight_sci_a_claw_1": {
+      "joints": {
+        "shoulder_R": [0, 0, 4],
+        "upperArm_R": [115, 0, 45],
+        "foreArm_R": [95, 0, 0],
+        "hand_R": [45, 0, 0],
+        "shoulder_L": [0, 0, -12],
+        "upperArm_L": [165, 0, -25],
+        "foreArm_L": [15, 0, 0],
+        "hand_L": [35, 0, 0]
+      }
+    },
+    "freight_sci_a_claw_2": {
+      "joints": {
+        "shoulder_R": [0, 0, 10],
+        "upperArm_R": [150, 0, 40],
+        "foreArm_R": [25, 0, 0],
+        "hand_R": [-10, 0, 0],
+        "shoulder_L": [0, 0, -10],
+        "upperArm_L": [150, 0, -40],
+        "foreArm_L": [25, 0, 0],
+        "hand_L": [-10, 0, 0]
+      }
+    },
+    "freight_sci_a_claw_3": {
+      "joints": {
+        "shoulder_R": [0, 0, 6],
+        "upperArm_R": [120, 0, 35],
+        "foreArm_R": [100, 0, 0],
+        "hand_R": [50, 0, 0],
+        "shoulder_L": [0, 0, -6],
+        "upperArm_L": [120, 0, -35],
+        "foreArm_L": [100, 0, 0],
+        "hand_L": [50, 0, 0]
+      }
+    }
+  },
+  "sequences": {}
+}

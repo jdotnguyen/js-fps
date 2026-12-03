@@ -19,6 +19,7 @@ import type { Squad, SquadId, SquadMate } from './squad.ts';
 import type { KillTable } from '../data/types/kills.ts';
 import { DockGuardRoutine } from './dockGuardRoutine.ts';
 import { KillDirector, type KillWorld } from './npcKills.ts';
+import type { KillAttacker } from './killAttacker.ts';
 
 /**
  * The NPC director (ADR-0009 NPC actions, ADR-0011 squad hand-over, ADR-0023 and intro-sequence spec cast).
@@ -255,6 +256,8 @@ export class NpcDirector {
   readonly fx = new THREE.Group();
   private readonly deps: NpcDirectorDeps;
   private readonly actors = new Map<string, NpcActor>();
+  /** Creature attackers a level registered for its kills (the Stalker, stalker-motion-and-kills D8), by id. */
+  private readonly attackers = new Map<string, () => KillAttacker | null>();
   /** Squadmates currently lent to a sequence. */
   private readonly held = new Set<SquadId>();
   /** Held squadmates who stay put after the scene ends (`npcFollow { stay: true }`, ADR-0023 rounds). */
@@ -346,9 +349,13 @@ export class NpcDirector {
           const a = this.actors.get(id);
           if (a) a.ambient = false;
         },
-        exists: (id, actor) => this.actors.get(id) === actor,
-        // A squadmate is wrapped on first use, as the script's `npc:` targets are (a kill's glance at Okafor).
-        find: (id) => this.actor(id, false),
+        exists: (id, actor) => this.actors.get(id) === actor || (this.attackers.get(id)?.() ?? null) === actor,
+        // A registered creature attacker answers for its id, null while its model is not there (D8). A squadmate is
+        // wrapped on first use, as the script's `npc:` targets are (a kill's glance at Okafor).
+        find: (id) => {
+          const get = this.attackers.get(id);
+          return get ? get() : this.actor(id, false);
+        },
         playerEye: () => this.deps.player().head,
       },
       this.fx,
@@ -885,6 +892,15 @@ export class NpcDirector {
     this.ambientLife?.watch(this.spotListener);
   }
 
+  /**
+   * Register a creature that a `mauled` kill may name as its attacker (stalker-motion-and-kills D8): `get` answers with
+   * it, or null while its model has not loaded (the kill then warns and lays down its end state). Null unregisters.
+   */
+  registerAttacker(id: string, get: (() => KillAttacker | null) | null): void {
+    if (get) this.attackers.set(id, get);
+    else this.attackers.delete(id);
+  }
+
   /** Back to the level's starting layout (new game, load): scripted spawns go, cast return. */
   reset(): void {
     this.dockGuard.reset(this.actors.get('dock_guard'));
@@ -1041,7 +1057,8 @@ export class NpcDirector {
           this.actor(npc)?.place(at.pos, at.yaw);
           return Promise.resolve();
         }
-        this.create(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, undefined, true);
+        // A streamed model not loaded yet: the body waits for it, as a level NPC's does, rather than being built procedural.
+        this.createOrWait(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, undefined, true);
         this.spawned.add(npc);
         return Promise.resolve();
       }

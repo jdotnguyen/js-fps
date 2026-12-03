@@ -8,6 +8,7 @@ import type { TargetRef, Vec3Like } from '../script/types.ts';
 import { KillRoute, yawAlong, type RouteKnot } from './killRoute.ts';
 import { KillRun } from './killRun.ts';
 import { planTip, tipPose, type TipPlan } from './killTip.ts';
+import type { KillAttacker } from './killAttacker.ts';
 import type { NpcActor } from './npcActor.ts';
 
 declare module '../core/events.ts' {
@@ -45,10 +46,10 @@ export interface KillWorld {
   spawn: (id: string, look: string, at: Vec3Like, yaw: number, pose: string) => NpcActor | null;
   /** Hand a body back to scripted control (no ambient life) while it is in a kill. */
   hold: (id: string) => void;
-  /** Is this actor still the live NPC with that id (not despawned or rebuilt)? */
-  exists: (id: string, actor: NpcActor) => boolean;
-  /** The live NPC with this id (a `mauled` kill's attacker). */
-  find: (id: string) => NpcActor | null;
+  /** Is this still the live NPC (or registered attacker) with that id (not despawned or rebuilt)? */
+  exists: (id: string, actor: KillAttacker) => boolean;
+  /** The live NPC, or a creature attacker a level registered (the Stalker, stalker-motion-and-kills D8), with this id. */
+  find: (id: string) => KillAttacker | null;
   /** Jay's eye (a `noticed` stare's target). */
   playerEye: () => Vec3Like | null;
   /** Knock over loose props near a point (physics on only); `done` holds the ones already hit. */
@@ -172,7 +173,7 @@ interface ActiveKill {
   actor: NpcActor;
   run: KillRun;
   /** `mauled`: the body that does the killing, its grip, the named marks from the kill step, and the floor height. */
-  attacker: NpcActor | null;
+  attacker: KillAttacker | null;
   attackerId: string;
   grip: Grip | null;
   marks: Readonly<Record<string, unknown>>;
@@ -189,6 +190,10 @@ interface ActiveKill {
   pinning: boolean;
   /** The grip has drawn her into the hand once; until then she is pulled in at most `MAUL.gripDraw` m a frame. */
   gripDrawn: boolean;
+  /** A creature's claw came to her for this grip (it lunged onto the part, `gripReady`): she is held once it is close. */
+  gripCame: boolean;
+  /** Where the held part sat from her root last frame, while a claw that came to her holds it (null: not yet). */
+  gripOff: THREE.Vector3 | null;
   /** `backTo`: she backs away to a mark, facing the attacker. */
   backing: { to: THREE.Vector3; speed: number } | null;
   stare: { t: number; done: boolean; active: boolean };
@@ -233,10 +238,10 @@ const CREATURE_GROW = 2.2;
 const LYING_KILL_POSE = /^(corpse|writhing)/;
 /**
  * `mauled` tuning (design decisions 2-3): the grip never moves her more than `gripStep` m a frame (a pose swap cannot
- * teleport her), the attacker hauls and drags at most `haulMax` m/s, a slam winds up for `windup` s and holds her head on
+ * teleport her), a claw that came to her (a lunge) holds her once within `gripCame` m, the attacker hauls and drags at most `haulMax` m/s (a `yank` at most `yankMax`), a slam winds up for `windup` s and holds her head on
  * the surface for `hold` s, and her root stays within `lift` m of the floor while held.
  */
-export const MAUL = { gripStep: 0.5, gripDraw: 0.03, liftCarried: 0.5, haulMax: 1.4, walkMax: 2.2, rushMax: 8, windup: 0.32, strike: 0.1, hold: 0.08, lift: [-0.55, 0.15] as const, arc: 0.35, slideS: 0.9, reach: 0.7, inFront: 0.55, behind: 0.42, arriveSpare: 0.8, easeAllowance: 1.2, routeEaseAllowance: 3.2, rushAccel: 9, rushTurn: 7, rushClear: 1 };
+export const MAUL = { gripStep: 0.5, gripDraw: 0.03, gripCame: 0.25, liftCarried: 0.5, haulMax: 1.4, walkMax: 2.2, yankMax: 2.2, rushMax: 8, windup: 0.32, strike: 0.1, hold: 0.08, lift: [-0.55, 0.15] as const, arc: 0.35, slideS: 0.9, reach: 0.7, inFront: 0.55, behind: 0.42, arriveSpare: 0.8, easeAllowance: 1.2, routeEaseAllowance: 3.2, rushAccel: 9, rushTurn: 7, rushClear: 1 };
 /** Crunch variants, rotated so two impacts in a row never use the same one (stand-ins until the recordings exist). */
 const CRUNCHES = ['head_crunch_1', 'head_crunch_2', 'head_crunch_3'];
 /**
@@ -302,7 +307,8 @@ export class KillDirector {
     return this.active.get(npc)?.run ?? null;
   }
 
-  start(npc: string, actor: NpcActor, step: Readonly<Record<string, unknown>>, instant: boolean): Promise<void> {
+  start(npc: string, actor: NpcActor, step: Readonly<Record<string, unknown>>, asked: boolean): Promise<void> {
+    let instant = asked;
     const kind = typeof step['kind'] === 'string' ? step['kind'] : 'grownInside';
     const style: KillStyle | undefined = this.w.kills?.[kind];
     if (!style) {
@@ -313,7 +319,12 @@ export class KillDirector {
     const body = actor.body;
     const attackerId = typeof step['attacker'] === 'string' ? step['attacker'] : '';
     const attacker = style.kind === 'mauled' ? (attackerId ? this.w.find(attackerId) : null) : null;
-    // A restored or skipped kill (instant) needs no attacker: it only lays down the end state.
+    // A restored or skipped kill (instant) needs no attacker: it only lays down the end state. A rigged creature attacker
+    // that is not there (its model not loaded, or none in the level) does the same, rather than leave her standing (D5).
+    if (style.kind === 'mauled' && style.attackerRig && !attacker && !instant) {
+      this.w.warn(`kill ${npc} ("${kind}"): its attacker "${attackerId}" (the ${style.attackerRig}) is not here, or its model has not loaded; laying down the end state`);
+      instant = true;
+    }
     if (style.kind === 'mauled' && !attacker && !instant) {
       this.w.warn(`kill ${npc}: a mauled kill needs an "attacker" that exists (got "${attackerId}")`);
       return Promise.resolve();
@@ -383,6 +394,8 @@ export class KillDirector {
       tips: [],
       pinning: false,
       gripDrawn: false,
+      gripCame: false,
+      gripOff: null,
       backing: null,
       routeBeat: null,
       route: null,
@@ -536,12 +549,12 @@ export class KillDirector {
   }
 
   /** The gripped joint of `npc`'s victim and the attacker's hand (or blade grip point) holding it (tests, debug). */
-  gripPoints(npc: string): { joint: THREE.Vector3; hand: THREE.Vector3 } | null {
+  gripPoints(npc: string): { joint: THREE.Vector3; hand: THREE.Vector3; part: JointName; drawn: boolean } | null {
     const k = this.active.get(npc);
     if (!k?.grip || !k.attacker) return null;
     const g = k.grip;
     const hand = g.blade ? k.attacker.body.bladePoint(g.hand === 'hand_L' ? 'L' : 'R', g.blade, new THREE.Vector3()) : k.attacker.body.jointWorld(g.hand, new THREE.Vector3());
-    return { joint: k.actor.body.jointWorld(g.joint, new THREE.Vector3()), hand };
+    return { joint: k.actor.body.jointWorld(g.joint, new THREE.Vector3()), hand, part: g.joint, drawn: k.gripDrawn };
   }
 
   private applyGrip(k: ActiveKill): void {
@@ -550,6 +563,12 @@ export class KillDirector {
     const v = k.actor;
     const slam = k.slam;
     const holding = slam !== null && slam.struck && slam.t < slam.windup + MAUL.strike + MAUL.hold;
+    // A creature still lunging onto the part: she stays where she is and its claw comes to her (gripReady).
+    if (!g.blade && a.gripReady && !holding && !a.gripReady(g.hand)) {
+      a.reach?.(g.hand, v.body.jointWorld(g.joint, new THREE.Vector3()));
+      k.gripCame = true;
+      return;
+    }
     const gripWorld = g.blade ? a.body.bladePoint(g.hand === 'hand_L' ? 'L' : 'R', g.blade, tmpA) : a.body.jointWorld(g.hand, tmpA);
     const target = holding ? slam.target : gripWorld.clone();
     // Her body hangs away from the hand: she faces away from the attacker.
@@ -562,13 +581,26 @@ export class KillDirector {
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       if (Math.abs(dh) > 0.02) v.body.setHeading(v.body.heading + Math.sign(dh) * Math.min(Math.abs(dh), 0.25));
     }
+    // A claw that came to her holds the part where it closed: when her own pose moves the part (the switch from crawling to
+    // being dragged), her body moves instead, so the part stays in the claw.
+    if (k.gripCame && !holding && !g.blade) {
+      const off = v.body.jointWorld(g.joint, new THREE.Vector3()).sub(v.position);
+      if (k.gripOff) {
+        const p = v.position;
+        const top = g.lift ?? (g.joint === 'chest' ? MAUL.liftCarried : MAUL.lift[1]);
+        const y = Math.min(k.floorY + top, Math.max(k.floorY + MAUL.lift[0], p.y - (off.y - k.gripOff.y)));
+        v.place({ x: p.x - (off.x - k.gripOff.x), y, z: p.z - (off.z - k.gripOff.z) });
+      }
+    }
     // A new grip draws her into the hand over a few frames (never a snap), then holds her there.
     const cap = k.gripDrawn ? MAUL.gripStep : MAUL.gripDraw;
     for (let i = 0; i < 2; i++) {
       const j = v.body.jointWorld(g.joint, tmpB);
       const d = tmpQv.copy(target).sub(j);
       const len = d.length();
-      if (len < 0.08) k.gripDrawn = true;
+      // A claw that came to her holds her as soon as it is on her (MAUL.gripCame): from then on her body follows it at
+      // once, so a pose change under the grip (the switch to being dragged) keeps the held part in the claw.
+      if (len < (k.gripCame ? MAUL.gripCame : 0.08)) k.gripDrawn = true;
       if (len < 1e-4) break;
       if (len > cap) d.multiplyScalar(cap / len);
       const p = v.position;
@@ -576,6 +608,9 @@ export class KillDirector {
       const y = Math.min(k.floorY + top, Math.max(k.floorY + MAUL.lift[0], p.y + d.y));
       v.place({ x: p.x + d.x, y, z: p.z + d.z });
     }
+    if (k.gripCame && !holding && !g.blade) k.gripOff = v.body.jointWorld(g.joint, new THREE.Vector3()).sub(v.position);
+    // A creature's claw comes onto what it holds, where her body cannot follow it (pinned to the floor, D5).
+    if (a.reach && !g.blade) a.reach(g.hand, holding ? null : v.body.jointWorld(g.joint, new THREE.Vector3()));
   }
 
   private mark(k: ActiveKill, name: string | undefined): THREE.Vector3 | null {
@@ -589,8 +624,11 @@ export class KillDirector {
   }
 
   private release(k: ActiveKill): void {
+    if (k.grip) k.attacker?.reach?.(k.grip.hand, null);
     k.grip = null;
     k.gripDrawn = false;
+    k.gripCame = false;
+    k.gripOff = null;
   }
 
   /**
@@ -942,6 +980,19 @@ export class KillDirector {
     k.stare.active = true;
     k.stare.t = 0;
     a.stopMove();
+    if (n.kind === 'orient') {
+      // A blind attacker snaps its head to where the sound was (D7), turning its body only when asked.
+      const eye = n.target === 'player' ? this.w.playerEye() : null;
+      const at = eye ? new THREE.Vector3(eye.x, eye.y, eye.z) : n.target === 'player' ? null : this.routeMark(k, n.target);
+      if (at) {
+        if (a.snap) a.snap(at);
+        else a.lookAt(() => at);
+        if (n.turnBody) a.turnTo(Math.atan2(-(at.x - a.position.x), -(at.z - a.position.z)));
+      }
+      if (n.pose) a.body.setPose(n.pose, 0.2);
+      this.w.emit('kill:noticed', { npc: k.npc, attacker: k.attackerId });
+      return;
+    }
     const eye = this.w.playerEye();
     if (eye) {
       const yaw = Math.atan2(-(eye.x - a.position.x), -(eye.z - a.position.z));
@@ -965,6 +1016,7 @@ export class KillDirector {
     k.stare.active = false;
     a.body.setPose(k.attackerPose, 0.4);
     a.turnTo(null);
+    if (n.kind === 'orient') a.lookAt(null);
     // Back to her, making up the hold so the grab still starts on time (at most MAUL.haulMax).
     const ap = k.approach;
     if (!ap || !open) return;
@@ -1563,7 +1615,13 @@ export class KillDirector {
         if (e.release) this.release(k);
         else if (e.joint) {
           // A hold on another joint draws her into the hand again (never a snap); the same joint keeps its hold.
-          if (k.grip?.joint !== e.joint) k.gripDrawn = false;
+          if (k.grip?.joint !== e.joint) {
+            k.gripDrawn = false;
+            k.gripCame = false;
+            k.gripOff = null;
+            // A creature's claw lets go of the old part before it reaches for the new one.
+            if (k.grip) k.attacker?.reach?.(k.grip.hand, null);
+          }
           k.grip = {
             hand: e.hand === 'L' ? 'hand_L' : 'hand_R',
             joint: e.joint,
@@ -1595,7 +1653,11 @@ export class KillDirector {
         // The approach in the first beat is a rush: it holds nothing yet, so it may run (the lab creature breaking in on R08).
         // The approach (the first beat, or with `noticed.until` every beat before it) is a rush: it holds nothing yet.
         const approaching = this.approaching(k);
-        const cap = (approaching && e.do !== 'drag') || e.do === 'walkTo' ? MAUL.rushMax : MAUL.haulMax;
+        // A yank (`drag` with `yank`) is a short snatch back, faster than any haul; a back-pedalling Stalker turns to run
+        // above `yankMax`, so it is no faster than that.
+        const cap = e.do === 'drag' && e.yank ? MAUL.yankMax : (approaching && e.do !== 'drag') || e.do === 'walkTo' ? MAUL.rushMax : MAUL.haulMax;
+        // A yank with no speed given goes as fast as a yank may.
+        const want = e.speed ?? (e.do === 'drag' && e.yank ? MAUL.yankMax : 1.0);
         // Dragged along the floor: she holds the beat's lying pose, her legs never step.
         if (e.do === 'drag') {
           k.actor.body.carried = k.run.style.beats.find((b) => b.id === k.run.beatId)?.poses[0] ?? 'corpseProne';
@@ -1607,12 +1669,12 @@ export class KillDirector {
         // In the first beat this is the approach: a stare can interrupt it, and the walk then makes up the time.
         k.pinning = false;
         const via = (e.via ?? []).map((m) => this.mark(k, m)).filter((p): p is THREE.Vector3 => p !== null);
-        if (approaching) k.approach = { to: at.clone(), speed: Math.min(e.speed ?? 1.0, cap), cap, face: face ? yaw : undefined, via: via.map((p) => p.clone()) };
+        if (approaching) k.approach = { to: at.clone(), speed: Math.min(want, cap), cap, face: face ? yaw : undefined, via: via.map((p) => p.clone()) };
         const track = via.length > 0 ? { track: [...via.map((p) => ({ x: p.x, y: a.position.y, z: p.z })), { x: at.x, y: a.position.y, z: at.z }] } : {};
         if (k.instant) a.place(at.setY(a.position.y), yaw);
         // A rush faster than a haul lunges: it gets up to speed and round corners hard (priya-backstab-at-glass).
-        const lunge = Math.min(e.speed ?? 1.0, cap) > MAUL.haulMax ? { accel: MAUL.rushAccel, turnRate: MAUL.rushTurn, targetClear: MAUL.rushClear } : {};
-        if (!k.instant && !k.stare.active) void a.moveTo({ x: at.x, y: a.position.y, z: at.z }, { speed: Math.min(e.speed ?? 1.0, cap), ...track, ...(face ? { yaw } : {}), ...lunge });
+        const lunge = Math.min(want, cap) > MAUL.haulMax ? { accel: MAUL.rushAccel, turnRate: MAUL.rushTurn, targetClear: MAUL.rushClear } : {};
+        if (!k.instant && !k.stare.active) void a.moveTo({ x: at.x, y: a.position.y, z: at.z }, { speed: Math.min(want, cap), ...track, ...(face ? { yaw } : {}), ...lunge });
         return;
       }
       case 'slam': {

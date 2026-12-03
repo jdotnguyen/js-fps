@@ -1,4 +1,5 @@
 import { arr, nullable, num, numRange, obj, optional, record, str, tuple3, ValidationError, vec3, type Validator } from '../../core/validate.ts';
+import { JOINT_NAMES, type JointName } from '../../actors/skeleton.ts';
 
 /**
  * Creature rigs (openspec rig-juggernaut, spec `creature-rig`): data/creatures/<id>/creature.json defines the rig and
@@ -63,6 +64,18 @@ export interface SpringDef {
   maxDeg: number;
 }
 
+/**
+ * Where a kill finds one of a creature attacker's humanoid joints (stalker-motion-and-kills D6): one of its own joints,
+ * and an optional offset (metres, along that joint's own axes) to the contact point, such as a claw's grip.
+ */
+export interface KillJoint {
+  joint: string;
+  offset?: Vec3;
+}
+
+/** The humanoid joints every kill attacker's map must name (creature-rig "A creature names the joints a kill uses"). */
+export const REQUIRED_KILL_JOINTS: readonly JointName[] = ['hand_L', 'hand_R', 'head', 'chest'];
+
 export interface FacePoses {
   jawOpen?: string;
   tongueExtend?: string;
@@ -92,6 +105,8 @@ export interface CreatureDef {
   rolls?: RollDef[];
   /** Optional secondary spring chains (rig-stalker D4). */
   springs?: SpringDef[];
+  /** For a creature that can be a kill attacker: the humanoid joints a kill names, mapped onto its own (D6). */
+  killJoints?: Partial<Record<JointName, KillJoint>>;
 }
 
 export interface CreaturePose {
@@ -201,6 +216,7 @@ const defShape = obj({
   face: optional(facePoses),
   rolls: optional(arr(rollDef)),
   springs: optional(arr(springDef)),
+  killJoints: optional(record(obj({ joint: str, offset: optional(vec3) }))),
 });
 
 /** Every joint in a chain has a limit, and each joint is in one chain only. */
@@ -231,6 +247,15 @@ export const validateCreatureDef: Validator<CreatureDef> = (v, p) => {
   def.springs?.forEach((s, i) => {
     if (!seen.has(s.joint)) throw new ValidationError(`${p} > springs[${i}] > joint`, `unknown joint "${s.joint}": not in any chain`);
   });
+  if (def.killJoints) {
+    for (const [name, k] of Object.entries(def.killJoints)) {
+      if (!(JOINT_NAMES as readonly string[]).includes(name)) throw new ValidationError(`${p} > killJoints > ${name}`, `"${name}" is not a humanoid joint a kill names (${JOINT_NAMES.join(', ')})`);
+      if (!seen.has(k!.joint)) throw new ValidationError(`${p} > killJoints > ${name}`, `unknown joint "${k!.joint}": the rig has no such joint in any chain`);
+    }
+    for (const name of REQUIRED_KILL_JOINTS) {
+      if (!def.killJoints[name]) throw new ValidationError(`${p} > killJoints`, `missing "${name}", which every kill attacker maps`);
+    }
+  }
   return def;
 };
 

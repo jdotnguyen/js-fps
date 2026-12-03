@@ -6,6 +6,17 @@
   "forward": [0, 0, 1],
   "aimMarker": "Bone_SM_Head_17",
   "lookNeckShare": 0.42,
+  "killJoints": {
+    "hand_R": { "joint": "Bone_SM_Hand_R_43", "offset": [0.36, -0.06, -0.03] },
+    "hand_L": { "joint": "Bone_SM_Hand_L_21", "offset": [0.12, -0.02, 0] },
+    "head": { "joint": "Bone_SM_Head_17" },
+    "neck": { "joint": "Bone_SM_Neck_16" },
+    "chest": { "joint": "Bone_SM_Spine2_15" },
+    "spine": { "joint": "Bone_SM_Spine1_14" },
+    "pelvis": { "joint": "Bone_SM_Pelvis_1" },
+    "foot_L": { "joint": "Bone_SM_Ankle_L_4" },
+    "foot_R": { "joint": "Bone_SM_Ankle_R_9" }
+  },
   "chains": {
     "spine": ["Bone_SM_Pelvis_1", "Bone_SM_Spine1_14", "Bone_SM_Spine2_15"],
     "neck": ["Bone_SM_Neck_16"],
