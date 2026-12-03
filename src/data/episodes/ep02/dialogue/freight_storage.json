@@ -1,0 +1,102 @@
+{
+  "chapter": "freight_storage",
+  "lines": [
+    {
+      "id": "pa_freight_denied",
+      "speaker": "pa",
+      "text": "Freight dispatch grille locked. Restore auxiliary hoist power at Mezzanine Motor Control to release.",
+      "emote": "neutral",
+      "channel": "pa",
+      "gain": 4,
+      "priority": "story",
+      "audio": "assets/vo/pa_freight_denied.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "pa_freight_partial",
+      "speaker": "pa",
+      "text": "Auxiliary supply at partial capacity. Essential systems only. Thank you for your patience.",
+      "emote": "neutral",
+      "channel": "pa",
+      "gain": 4,
+      "priority": "story",
+      "audio": "assets/vo/pa_freight_partial.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "pa_freight_power_down",
+      "speaker": "pa",
+      "text": "Error. Main power failure, Freight Storage. Backup lighting is now active.",
+      "emote": "neutral",
+      "channel": "pa",
+      "paChime": true,
+      "gain": 4,
+      "priority": "story",
+      "audio": "assets/vo/pa_freight_power_down.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "freight_sci_help_01",
+      "speaker": "crew_freight_sci",
+      "text": "Please... help... me...",
+      "emote": "pained",
+      "direction": "already bled out; a weak, wet, failing whisper, the three words broken by short shaky breaths",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_sci_help_01.mp3",
+      "minDuration": 2.4,
+      "choices": []
+    },
+    {
+      "id": "freight_sci_help_02",
+      "speaker": "crew_freight_sci",
+      "text": "No— hhk...",
+      "emote": "scream",
+      "direction": "a choked, gurgling gasp as he is yanked backward by the ankle; no strength left to scream, the breath catches wet in his throat",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_sci_help_02.mp3",
+      "minDuration": 1.6,
+      "choices": []
+    },
+    {
+      "id": "freight_josh_unseen_01",
+      "speaker": "josh",
+      "text": "...It didn't see me.",
+      "emote": "whisper",
+      "direction": "whispered, close to the mic, shaking; it stood a metre from him behind the glass and left; a held breath out first, then the words barely voiced, disbelief on the last word",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_josh_unseen_01.mp3",
+      "minDuration": 2.4,
+      "choices": []
+    },
+    {
+      "id": "freight_josh_release_01",
+      "speaker": "josh",
+      "text": "Power's on. Now the second console, to release the grille.",
+      "emote": "whisper",
+      "direction": "whispered, close to the mic, steadying himself after the scare; a quiet breath, then low and practical, working out his next move, a small beat before 'to release the grille'",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_josh_release_01.mp3",
+      "minDuration": 3.2,
+      "choices": []
+    },
+    {
+      "id": "freight_josh_noise_01",
+      "speaker": "josh",
+      "text": "It went for the noise.",
+      "emote": "whisper",
+      "direction": "whispered, close to the mic, breathless after a scare; a sharp breath, then low and certain, piecing it together as he says it, a small breath between phrases",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_josh_noise_01.mp3",
+      "minDuration": 2.4,
+      "choices": []
+    }
+  ]
+}

@@ -61,3 +61,12 @@ test('body model range: the far side of a door is its other room and what is ope
   assert.deepEqual(new Set(range.farSide(door, 'R02')), new Set(['R03', 'R04']));
   assert.deepEqual(range.farSide(door, 'R03'), ['R02']);
 });
+
+test('body model range: a scene streams the models of the actors it spawns, and so does the room it plays in', () => {
+  const freight = readLevel('freight_storage') as RangeLevel;
+  const r = new BodyModelRange(freight, readSequences(), streamed);
+  assert.ok(streamed('freight_sci_a'), 'freight_sci_a is a streamed model');
+  assert.ok(r.scenes.get('freight_storage_cutscene1')?.has('freight_sci_a'), 'Cutscene 1 needs Neil Ashby');
+  const hall = r.rooms.get('freight_hall')!;
+  assert.ok(hall.has('freight_sci_a'), 'he loads near the hall, before the scene runs');
+});

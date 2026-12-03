@@ -282,6 +282,18 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: '30s male dive-bay sample handler muttering quietly over cold-store manifests in Sample Store; methodical, dry.',
   },
+  josh: {
+    label: 'Josh',
+    voice: 'Iapetus',
+    model: 'gemini-3.1-flash-tts-preview',
+    profile: '30s male TAG marine scientist (Josh Burrill), alone in the Port Wing; thoughtful, quiet and grounded, frightened but keeping his head.',
+  },
+  crew_freight_sci: {
+    label: 'FreightScientist',
+    voice: 'Fenrir',
+    model: 'gemini-3.8-flash-tts',
+    profile: '30s male TAG research scientist (Neil Ashby) already bled out in Freight Storage; a weak, wet, failing voice on his last breath, too far gone to shout.',
+  },
 };
 
 /** The cast entry for `speaker`. Throws before any request is made when the speaker has none. */

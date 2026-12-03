@@ -11,8 +11,7 @@ import { posesJson } from '../data/poseFiles.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 import { BodyModelLibrary, residentModelIds, streamedModelIds, validateBodyModelTable } from '../actors/bodyModelLibrary.ts';
-import objectivesJson from '../data/episodes/ep01/objectives.json';
-import { objectivesValidator } from '../data/types/objectives.ts';
+import { checkObjectiveIdsUnique, objectivesValidator, type ObjectiveTable } from '../data/types/objectives.ts';
 import { createDebugTools, type DebugTools } from '../core/debug.ts';
 import { EventBus } from '../core/events.ts';
 import { FreeCamera } from '../core/freeCamera.ts';
@@ -85,6 +84,8 @@ import { anyPhysics, resolvePhysicsSwitches } from '../physics/switches.ts';
 import { PhysicsWorld } from '../physics/world.ts';
 import { physicsDebris, type PhysicsDebrisBackend } from '../physics/debris.ts';
 import { PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
+import type { FreightThrows } from '../world/setpieces/freight/freightThrows.ts';
+import type {} from '../world/setpieces/freightStorage.ts';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
 import { ScorePlayer, type RenderedScore } from '../audio/scorePlayer.ts';
 import { engineScoreAudio } from '../audio/scoreAudio.ts';
@@ -274,13 +275,13 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     // Right after the valve slam, facing the R09/R11 doors just outside trig_r10_ambush.
     ['r10_ambush', 'anchor:r10_run_stop', { valve_done: true }],
     ['r11', 'cp_climax', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, 'weapon:shotgun': true }],
+    // Just after the Power Bay: Jay at its exit with the squad, `r11:walk_to_train` started so the R13d banter and the boarding play.
+    ['r13d', 'anchor:r11_jay_end', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, climax_done: true, 'weapon:shotgun': true }],
     ['r15a', 'anchor:r15a_platform', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, 'weapon:shotgun': true }],
     ['transit_ride', 'anchor:r15a_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, 'weapon:shotgun': true }],
     ['r16', 'anchor:r16_train_exit', { tunnel_started: true, valve_done: true }],
     ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
     ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
-    // Just after the Power Bay: Jay at its exit with the squad, `r11:walk_to_train` started so the R13d banter and the boarding play.
-    ['r13d', 'anchor:r11_jay_end', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, climax_done: true, 'weapon:shotgun': true }],
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
 ];
 
@@ -1160,6 +1161,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const collisionWorld = world.playerWorld.colliders instanceof CollisionWorld ? world.playerWorld.colliders : null;
     let pusher: PlayerPusher | null = null;
     let physicsProps: PhysicsProps | null = null;
+    let freightThrows: FreightThrows | null = null;
     let wakeDebris: PhysicsDebrisBackend | null = null;
     if (collisionWorld && physicsFactory) {
       loading.setProgress(0.73, 'Initializing physics world…');
@@ -1175,11 +1177,255 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (debris) gore.setDebrisBackend(debris);
       if (physics.switches.interact) {
         pusher = new PlayerPusher(physicsWorld, DEFAULT_MOTOR.radius);
-        if (level) physicsProps = new PhysicsProps(physicsWorld, level, (impact) => void hits.play(impact));
+        if (level) physicsProps = new PhysicsProps(physicsWorld, level, (impact) => {
+          if (!freightThrows?.impact(impact)) void hits.play(impact);
+        });
         wakeDebris = debris;
       }
     }
+    const soloLevel = level?.id === 'freight_storage';
+    let freightCam: { at: THREE.Vector3; lookAt: THREE.Vector3; shake: number; fov: number | null } | null = null;
+    /** A freight cutscene has zoomed the camera (`fov`): it eases back to the player's setting once the scene lets go. */
+    let freightFovOn = false;
+    let releaseFreightCam: (() => void) | null = null;
+    let freightDeathOverlay: HTMLElement | null = null;
+    let stalkerIdleLoop: ReturnType<AudioEngine['loop']> | null = null;
+    let stalkerPurrLoop: ReturnType<AudioEngine['loop']> | null = null;
+
+    if (soloLevel && level && collisionWorld) {
+      const freightLevel = level;
+      // Preload freight ambience, machinery, horror cues, and Stalker sounds up front so frame-1 cues never drop.
+      await audio.loadSamples({
+        names: [
+          'freightHallBed', 'freightFanLoop', 'freightHoistMotor', 'freightBoothHum', 'freightChuteHum',
+          'freightEngineLoop', 'freightMachineLife', 'freightGrilleDenied', 'freightBackupOn',
+          'freightShutterRoll', 'freightRevealHit', 'freightLampChainSnap', 'freightLampCrash',
+          'freightDarkTension', 'freightHullCreak', 'freightGrilleRaise', 'freightChuteWarn', 'freightBinCrash',
+          'freightBodyDrag', 'freightHopperScrape', 'freightCageSmash', 'freightRackCollapse', 'freightJumpScareStinger',
+          'stalkerBodyCrunch', 'stalkerLowGrowl', 'stalkerCatchRoar', 'stalkerDistractRoar',
+          'stalkerIdleBed', 'stalkerIdlePurr',
+          'stalkerStepProwlConcrete', 'stalkerStepBoundConcrete', 'stalkerHandSlamConcrete',
+          'stalkerCoilChitter', 'stalkerSnarl', 'stalkerArmSwing',
+          'powerDown', 'winchClunk', 'subClamp', 'breakerClunk', 'doorDenied', 'doorUnlocked', 'propMetal',
+        ],
+        concurrency: 6,
+      });
+      const { FreightThrows } = await import('../world/setpieces/freight/freightThrows.ts');
+      freightThrows = new FreightThrows(freightLevel, collisionWorld, physicsProps, events, interactions, camera);
+
+      let releaseFreightDead: (() => void) | null = null;
+      const hideDeathOverlay = (): void => {
+        if (freightDeathOverlay) {
+          freightDeathOverlay.remove();
+          freightDeathOverlay = null;
+        }
+        if (releaseFreightDead) {
+          releaseFreightDead();
+          releaseFreightDead = null;
+        }
+      };
+
+      const showDeathOverlay = (): void => {
+        hideDeathOverlay();
+        releaseFreightDead = player.control.push(
+          { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: false },
+          'freight_dead',
+        );
+        document.exitPointerLock?.();
+        hud.setFade(0.88, 0.45);
+        const overlay = document.createElement('div');
+        overlay.id = 'freight-death-overlay';
+        overlay.style.cssText =
+          'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(4,9,13,0.82);backdrop-filter:blur(4px);font-family:"Segoe UI",system-ui,sans-serif;color:#eef6fa;';
+        overlay.innerHTML = `
+          <div style="letter-spacing:0.28em;font-size:13px;color:#ff4c3b;text-transform:uppercase;">BIOMONITOR FLATLINE</div>
+          <div style="font-size:38px;font-weight:700;letter-spacing:0.12em;">SIGNAL LOST</div>
+          <div style="font-size:14px;color:#9eb5c2;margin-bottom:10px;">The Stalker tracked your sound in Freight Storage.</div>
+          <div style="display:flex;gap:14px;">
+            <button data-action="restart" style="padding:12px 24px;background:#1e3a46;border:1px solid #42e4f0;color:#eef8fc;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Restart from Checkpoint</button>
+            <button data-action="title" style="padding:12px 22px;background:rgba(20,30,38,0.85);border:1px solid #5c7582;color:#c2d4de;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Return to Title</button>
+          </div>
+        `;
+        overlay.querySelector('[data-action="restart"]')?.addEventListener('click', () => {
+          hideDeathOverlay();
+          game.restartFromCheckpoint();
+          input?.requestLock();
+        });
+        overlay.querySelector('[data-action="title"]')?.addEventListener('click', () => {
+          hideDeathOverlay();
+          hud.setFade(0, 0.25);
+          game.showTitle();
+        });
+        document.body.appendChild(overlay);
+        freightDeathOverlay = overlay;
+      };
+
+      const stopIdleLoop = (): void => {
+        stalkerIdleLoop?.stop(0.2);
+        stalkerIdleLoop = null;
+        stalkerPurrLoop?.stop(0.25);
+        stalkerPurrLoop = null;
+      };
+
+      const ECHO_SOUNDS = new Set<string>([
+        'freightRackCollapse',
+        'freightCageSmash',
+        'freightHopperScrape',
+        'freightBinCrash',
+        'freightGrilleRaise',
+      ]);
+
+      const offFreight = [
+        events.on('freight:sound', (cue) => {
+          if (game.mode !== 'playing' || !audio.hasSound(cue.sound)) return;
+          if (cue.sound === 'freightJumpScareStinger') {
+            audio.play(cue.sound, { bus: 'sfx', gain: cue.gain ?? 1.9, reverb: 0.35 });
+            return;
+          }
+          const wantsEcho = cue.echo ?? (cue.sound.startsWith('stalker') || ECHO_SOUNDS.has(cue.sound));
+          const baseGain = cue.gain ?? 1;
+          audio.play(cue.sound, {
+            bus: 'sfx',
+            position: new THREE.Vector3(cue.at.x, cue.at.y, cue.at.z),
+            reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42),
+            gain: baseGain,
+            ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
+            ...(cue.occlude !== undefined ? { occlude: cue.occlude } : {}),
+          });
+          if (wantsEcho) {
+            // Stereo wall & steel-rack slapback reflections so hoof steps, raptor purrs, and roars echo chillingly off the hall.
+            const wallX = cue.at.x < 14 ? 27.5 : 0.5;
+            const wallZ = cue.at.z < 11 ? 20.5 : 0.5;
+            audio.play(cue.sound, {
+              bus: 'sfx',
+              position: new THREE.Vector3(wallX, Math.max(2.2, cue.at.y + 1.5), cue.at.z),
+              gain: baseGain * 0.44,
+              reverb: 0.94,
+              cutoff: 2400,
+              delay: 0.115,
+              occlude: false,
+              ...(cue.rate !== undefined ? { rate: cue.rate * 0.985 } : {}),
+            });
+            audio.play(cue.sound, {
+              bus: 'sfx',
+              position: new THREE.Vector3(cue.at.x, Math.max(2.6, cue.at.y + 2.0), wallZ),
+              gain: baseGain * 0.28,
+              reverb: 0.98,
+              cutoff: 1650,
+              delay: 0.235,
+              occlude: false,
+              ...(cue.rate !== undefined ? { rate: cue.rate * 0.97 } : {}),
+            });
+          }
+        }),
+        events.on('freight:power', ({ on }) => {
+          freightLevel.setPower(on ? 'mains' : 'backup');
+        }),
+        events.on('freight:ambience', ({ preset }) => {
+          ambience?.setOverride(preset);
+        }),
+        events.on('freight:stalker_pose', ({ active, at }) => {
+          if (!active || game.mode !== 'playing') {
+            if (stalkerIdleLoop || stalkerPurrLoop) stopIdleLoop();
+            return;
+          }
+          if (!stalkerIdleLoop && audio.hasSound('stalkerIdleBed')) {
+            stalkerIdleLoop = audio.loop('stalkerIdleBed', {
+              bus: 'sfx',
+              position: new THREE.Vector3(at.x, at.y + 1.1, at.z),
+              gain: 2.3,
+              reverb: 0.72,
+              occlude: false,
+            });
+          } else if (stalkerIdleLoop) {
+            stalkerIdleLoop.setPosition?.(at.x, at.y + 1.1, at.z);
+          }
+          if (!stalkerPurrLoop && audio.hasSound('stalkerIdlePurr')) {
+            stalkerPurrLoop = audio.loop('stalkerIdlePurr', {
+              bus: 'sfx',
+              position: new THREE.Vector3(at.x, at.y + 1.25, at.z),
+              gain: 2.65,
+              reverb: 0.88,
+              occlude: false,
+            });
+          } else if (stalkerPurrLoop) {
+            stalkerPurrLoop.setPosition?.(at.x, at.y + 1.25, at.z);
+          }
+        }),
+        events.on('freight:camera', (dir) => {
+          // Look only (the cabin reveal, ep02-freight-storage design 16): the player's own view, no movement.
+          if (dir.active && dir.freeLook && !dir.lookAt) {
+            if (!releaseFreightCam) {
+              releaseFreightCam = player.control.push(
+                { move: 'locked', look: 'free', weapons: false, interact: false, flashlight: true },
+                'freight_cutscene',
+              );
+            }
+            freightCam = null;
+          } else if (dir.active && dir.lookAt) {
+            if (!releaseFreightCam) {
+              releaseFreightCam = player.control.push(
+                { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: true },
+                'freight_cutscene',
+              );
+            }
+            // No `at`: the camera stays where the player stands (their eye when the scene took it) and only turns.
+            const at = dir.at
+              ? new THREE.Vector3(dir.at.x, dir.at.y, dir.at.z)
+              : freightCam?.at ?? new THREE.Vector3(player.body.x, player.body.y + PLAYER_TUNING.eyeHeight, player.body.z);
+            freightCam = {
+              at,
+              lookAt: new THREE.Vector3(dir.lookAt.x, dir.lookAt.y, dir.lookAt.z),
+              shake: dir.shake ?? 0,
+              fov: dir.fov ?? null,
+            };
+          } else {
+            freightCam = null;
+            if (releaseFreightCam) {
+              releaseFreightCam();
+              releaseFreightCam = null;
+            }
+          }
+        }),
+        events.on('freight:interlock_denied', () => {
+          toasts?.show('Interlock active', 'Restore power & park the hoist first');
+        }),
+        events.on('freight:state', ({ state, silent }) => {
+          if (!silent && state === 'escaped') toasts?.show('Freight Storage cleared', 'Port Transfer corridor ahead');
+        }),
+        events.on('freight:catch_finish', () => {
+          stopIdleLoop();
+          if (releaseFreightCam) {
+            releaseFreightCam();
+            releaseFreightCam = null;
+          }
+          freightCam = null;
+          showDeathOverlay();
+        }),
+        events.on('game:restarted', () => {
+          hideDeathOverlay();
+          stopIdleLoop();
+          events.emit('freight:sync', {});
+        }),
+        events.on('level:reset', () => {
+          hideDeathOverlay();
+          stopIdleLoop();
+        }),
+      ];
+      cleanups.push(() => {
+        hideDeathOverlay();
+        stopIdleLoop();
+        if (releaseFreightCam) {
+          releaseFreightCam();
+          releaseFreightCam = null;
+        }
+        freightCam = null;
+        for (const off of offFreight) off();
+        freightThrows?.dispose();
+      });
+    }
     const stepPhysics = (dt: number): void => {
+      freightThrows?.update(dt, player.alive && player.control.state.interact && input!.locked && input!.wasPressed('fire'), input!.isDown('fire'));
       if (!physicsWorld) return;
       if (pusher) {
         wakeDebris?.wakeNear(player.body, DEFAULT_MOTOR.radius + 0.8);
@@ -1233,7 +1479,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       flags: () => game.flags,
       gameOver: () => player.damage(1e6),
     });
-    scene.add(squad.group);
+    if (!soloLevel) {
+      scene.add(squad.group);
+    } else {
+      squad.group.visible = false;
+    }
     motionScene.flags = () => game.flags;
     const SQUAD_PROFILE: Record<string, string> = { engineer: 'giles', medic: 'okafor' };
     events.on('sequence:started', ({ id }) => motionScene.startSequence(id));
@@ -1323,6 +1573,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     });
     scene.add(npcs.group, npcs.fx);
+    // Creature kill attackers a set piece owns (the freight Stalker, stalker-motion-and-kills D8).
+    for (const a of level?.killAttackers() ?? []) npcs.registerAttacker(a.id, a.get);
     // Let the player's gunshots spurt blood and flinch the scripted R10 door-pry creature (with arms locked to the door).
     enemies.director.setCosmeticTargets(() => {
       if (!level || level.currentRoomId() !== 'R10' || (level.doorOpenness('D_R09_R10') ?? 0) <= 0.08) return [];
@@ -1355,7 +1607,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
     level?.setActors(function* () {
       for (const e of enemies!.director.list) if (e.alive && e.state !== 'dormant' && e.state !== 'playDead') yield e.position;
-      for (const m of squad!.mates) yield m.position;
+      if (!soloLevel) {
+        for (const m of squad!.mates) yield m.position;
+      }
       for (const id of npcs!.ids()) {
         if (npcs!.isSquad(id)) continue;
         const a = npcs!.actor(id, false);
@@ -1364,10 +1618,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     events.on('game:restarted', () => {
       npcs!.reset();
-      squad!.requestPlacement();
+      if (!soloLevel) squad!.requestPlacement();
     });
 
-    const sidearmUp = (): boolean => sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
+    const sidearmUp = (): boolean => !freightThrows?.blocksWeapon && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
     viewmodel = new Viewmodel({
       scene,
       camera,
@@ -1681,6 +1935,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       cookBrew?.reset();
     });
 
+    const episodeObjectiveFiles = import.meta.glob<Record<string, unknown>>('../data/episodes/*/objectives.json', { eager: true, import: 'default' });
+    checkObjectiveIdsUnique(episodeObjectiveFiles);
+    const mergedObjectives: ObjectiveTable = {};
+    const dialogueLineIds = new Set(dialogue.allLines().map((l) => l.id));
+    for (const [path, raw] of Object.entries(episodeObjectiveFiles)) {
+      Object.assign(mergedObjectives, validate(objectivesValidator(dialogueLineIds), raw, path.replace('../', '')));
+    }
     guidance = new Guidance({
       events,
       input,
@@ -1693,7 +1954,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       level,
       model: mapModel,
       mapState,
-      objectives: validate(objectivesValidator(new Set(dialogue.allLines().map((l) => l.id))), objectivesJson, 'data/episodes/ep01/objectives.json'),
+      objectives: mergedObjectives,
       barkLines: dialogue.allLines().filter((l) => l.id.startsWith('bark_') || l.id.startsWith('hint_') || l.id.startsWith('room_comm_') || l.id.startsWith('hurt_')),
       sceneRunning: (room) => sequences?.runningIn(room) ?? false,
       mateScripted: (id) => (id === 'engineer' || id === 'medic') && (squad?.mate(id).scripted ?? false),
@@ -2185,7 +2446,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
       // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
-      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem };
+      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -2302,7 +2563,42 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           );
         });
       }
-      if (jump && jump !== 'drop' && jump !== 'hydro' && level) {
+      if (jump && level?.id === 'freight_storage') {
+        const freightJumps: Record<string, { anchor: string; flags: Record<string, boolean> }> = {
+          freight_entry: { anchor: 'freight_entry', flags: {} },
+          freight_dark: { anchor: 'freight_drag_view', flags: { freight_blackout: true } },
+          freight_booth: { anchor: 'freight_booth', flags: { freight_blackout: true } },
+          freight_open: {
+            anchor: 'freight_booth',
+            flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true },
+          },
+          freight_cover: {
+            anchor: 'freight_cover',
+            flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true },
+          },
+        };
+        const target = freightJumps[jump];
+        if (target) {
+          const off = events.on('game:mode', ({ mode }) => {
+            if (mode !== 'playing') return;
+            off();
+            timers.push(
+              setTimeout(() => {
+                sequences?.cancelAll();
+                hud.setFade(0, 0.4);
+                delete game.flags['freight_blackout'];
+                delete game.flags['freight_hoist_parked'];
+                delete game.flags['freight_grille_open'];
+                delete game.flags['freight_escaped'];
+                Object.assign(game.flags, target.flags);
+                const at = level!.anchor(target.anchor);
+                if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
+                events.emit('freight:sync', {});
+              }, 200),
+            );
+          });
+        }
+      } else if (jump && jump !== 'drop' && jump !== 'hydro' && level) {
         const base: Record<string, boolean | number> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
         const steps = DEBUG_JUMPS;
         const off = events.on('game:mode', ({ mode }) => {
@@ -2344,6 +2640,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               }
               player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
               if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
+              if (jump === 'r13d') {
+                level!.setDoor('D_R13d_R11', 'open');
+                level!.setDoor('D_R13d_R15a', 'closed');
+                events.emit('r11:walk_to_train' as never, {} as never);
+              }
               if (jump === 'r10_ambush') {
                 // Face west toward D_R09_R10 & D_R10_R11 with the post-valve alarm active so walking forward triggers r10_ambush immediately.
                 player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), Math.PI / 2);
@@ -2492,10 +2793,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           sequences?.update(dt);
           enemies!.update(dt);
           juggernaut?.update(dt);
-          squad!.update(dt, camera.position);
+          if (!soloLevel) squad!.update(dt, camera.position);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
           // After the director: it moves and animates held mates, and hides the ones out of range.
-          squad!.syncWeaponLights();
+          if (!soloLevel) squad!.syncWeaponLights();
           syncAmbiencePhase();
           overheard!.update(dt);
           ambientPa?.update(dt);
@@ -2555,6 +2856,38 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             // so the lowered eye never sits inside it.
             shown: game.mode !== 'title' && player.alive && player.atFullHeight,
           });
+        }
+        if (freightCam && !game.flying) {
+          const dx = freightCam.lookAt.x - freightCam.at.x;
+          const dy = freightCam.lookAt.y - freightCam.at.y;
+          const dz = freightCam.lookAt.z - freightCam.at.z;
+          const horiz = Math.hypot(dx, dz);
+          const targetYaw = Math.atan2(-dx, -dz);
+          const targetPitch = Math.max(-1.4, Math.min(1.4, Math.atan2(dy, Math.max(1e-4, horiz))));
+          const blend = Math.min(1, 1 - Math.exp(-8 * Math.max(sceneDt, 1 / 60)));
+          const dyaw = ((targetYaw - player.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          player.yaw += dyaw * blend;
+          player.pitch += (targetPitch - player.pitch) * blend;
+          player.body.x += (freightCam.at.x - player.body.x) * blend;
+          player.body.z += (freightCam.at.z - player.body.z) * blend;
+          player.body.y += (freightCam.at.y - PLAYER_TUNING.eyeHeight - player.body.y) * blend;
+          const shake = freightCam.shake > 0 && !settings.get().reducedMotion ? freightCam.shake : 0;
+          const jx = shake ? (Math.sin(simTime * 57) * 0.6 + Math.cos(simTime * 91) * 0.4) * shake : 0;
+          const jy = shake ? (Math.cos(simTime * 63) * 0.6 + Math.sin(simTime * 83) * 0.4) * shake : 0;
+          camera.position.set(player.body.x + jx, player.body.y + PLAYER_TUNING.eyeHeight + jy, player.body.z);
+          camera.rotation.set(player.pitch + jy * 0.8, player.yaw + jx * 0.8, jx * 0.6);
+        }
+        // A cutscene's zoom eases in, and back out to the player's setting after it (never a snap).
+        const fovWant = freightCam && !game.flying && freightCam.fov !== null ? freightCam.fov : settings.get().fov;
+        if (fovWant !== settings.get().fov) freightFovOn = true;
+        if (freightFovOn) {
+          const k = Math.min(1, 1 - Math.exp(-2.2 * Math.max(sceneDt, 1 / 60)));
+          camera.fov += (fovWant - camera.fov) * k;
+          if (fovWant === settings.get().fov && Math.abs(camera.fov - fovWant) < 0.05) {
+            camera.fov = fovWant;
+            freightFovOn = false;
+          }
+          camera.updateProjectionMatrix();
         }
         // Optional screenshot view pinning (`window.__view`).
         const view = (globalThis as { __view?: { at: [number, number, number]; look: [number, number, number] } }).__view;
@@ -2650,11 +2983,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           post!.render(simTime, viewmodel!.aimFocus);
         }
         feedGl!.overlay(coverFeed, coverFeed !== null);
-              if (jump === 'r13d') {
-                level!.setDoor('D_R13d_R11', 'open');
-                level!.setDoor('D_R13d_R15a', 'closed');
-                events.emit('r11:walk_to_train' as never, {} as never);
-              }
         if (programWatch) {
           const programs = renderer!.info.programs ?? [];
           if (game.flying || settings.get().quality !== loadedQuality) programWatch.accept(programs);
@@ -2800,7 +3128,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     world.group.traverse((o) => {
       if (o.name.startsWith('room:') || o.name === 'exterior' || o === world!.group) reveal(o);
     });
-    reveal(squad.group);
+    if (!soloLevel) reveal(squad.group);
     reveal(npcs.group);
     reveal(enemies.director.group);
     reveal(viewmodel.group);

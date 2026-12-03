@@ -42,6 +42,7 @@ import type { Interactable, Interactions } from '../actors/interaction.ts';
 import type { Aabb } from '../actors/motor.ts';
 import { PLAYER_TUNING, type PlayerWorld } from '../actors/player.ts';
 import type { World, WorldCheckpoint } from './world.ts';
+import type { KillAttacker } from '../ai/killAttacker.ts';
 import { gridNodes, NavGraph, type Navigator, type P3 } from '../ai/nav.ts';
 import { NavMeshNav, navmeshReady } from '../ai/navmesh.ts';
 import { buildExterior, type Exterior, type ExteriorWindow } from '../render/fx/exterior.ts';
@@ -1411,11 +1412,21 @@ export class Level implements World, CaptureHost {
       materials: this.deps.materials,
       events: this.deps.events,
       roomGroup: (id) => this.roomGroup(id),
+      anchor: (id) => this.anchor(id),
+      navGraph: () => this.navGraph(),
+      colliders: this.collision,
+      setPropTransform: (id, pos, yaw) => this.setPropTransform(id, pos, yaw),
+      setLight: (id, pattern, tint, power) => this.setLight(id, pattern, tint, power),
     };
     for (const piece of SET_PIECES) {
       const instance = piece.attach(handle);
       if (instance) this.setPieces.push(instance);
     }
+  }
+
+  /** Creature kill attackers the set pieces lend the NPC director, by kill id (stalker-motion-and-kills D8). */
+  killAttackers(): Array<{ id: string; get(): KillAttacker | null }> {
+    return this.setPieces.flatMap((p) => [...(p.killAttackers?.() ?? [])]);
   }
 
   /** Hand loaded body models to any set piece that mounts imported creature geometry. */
@@ -2982,7 +2993,8 @@ export class Level implements World, CaptureHost {
     this.updateDoors(dt, eye);
     this.updateTriggers(eye);
     this.water.update(dt);
-    for (const piece of this.setPieces) piece.update?.(dt);
+    const feet = { x: eye.x, y: this.feetY, z: eye.z };
+    for (const piece of this.setPieces) piece.update?.(dt, feet);
 
     // Frustum-clipped multi-hop portal culling.
     const cur = this.current;

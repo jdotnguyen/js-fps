@@ -123,60 +123,63 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt: `${detail}, ${DRY_STEP}`,
   })),
 
-  // 5. Prowl footsteps on sealed concrete (post-setpiece corridor stalk)
+  // 5. Prowl footsteps on sealed concrete — sharp heavy hoof-like clacks + sub-bass floor weight
   ...[
-    'a bare fleshy monster foot stepping quietly onto a sealed concrete corridor floor, dull damped skin pad and faint dry grit under hard claws',
-    'one slow stalking creature foot planting softly on smooth industrial concrete slab, quiet meaty thump and tiny dry claw tap',
-    'a creeping barefoot predator taking one cautious step on dusty concrete floor, muted soft weight and subtle scratch of talon tips',
-    'one stealthy monster foot pressing onto cold matte concrete, damp fleshy pad contact with faint gritty friction',
+    'one sharp hard heavy monster hoof-like claw foot stepping decisively onto a solid concrete warehouse floor, crisp resonant keratin hoof clack paired with a deep sub-bass floor thud',
+    'a heavy predatory alien beast planting one hard cloven hoof-like talon firmly onto sealed concrete, sharp crisp clack transient with heavy low-end bass weight',
+    'one weighty stalking creature hoof-claw striking industrial concrete flooring, sharp bony clack and deep rumbling sub-bass floor impact',
+    'a large blind horror predator taking one heavy measured step on concrete, distinct sharp hard hoof clack with weighty low bass thump',
   ].map((detail, i) => ({
     id: `stalker-step-prowl-concrete-${i + 1}`,
     sound: 'stalkerStepProwlConcrete',
     file: `stalker-step-prowl-concrete-${i + 1}.mp3`,
-    duration: 0.6,
-    promptInfluence: 0.72,
+    duration: 0.65,
+    promptInfluence: 0.75,
     loop: false,
-    targetDb: -7.5,
-    maxTrimSeconds: 0.48,
+    targetDb: -2.5,
+    maxTrimSeconds: 0.52,
     trim: true,
-    prompt: `${detail}, no metallic ring, ${DRY_STEP}`,
+    bassBoostDb: 6,
+    prompt: `${detail}, heavy bass, sharp hoof attack, ${DRY_STEP}`,
   })),
 
-  // 6. Bound footsteps on sealed concrete
+  // 6. Bound footsteps on sealed concrete — thunderous sharp hoof slams at full sprint
   ...[
-    'a sprinting heavy bare monster foot slamming hard onto a solid concrete corridor floor, deep dense thud with wet skin slap and gritty claw scuff',
-    'one explosive bounding creature foot stomping onto sealed concrete slab, heavy dull kinetic impact and sharp grit kick',
-    'a fast predatory monster hind foot striking hard concrete at full speed, punchy low thump and scraping talon push-off',
-    'one aggressive bare monster footfall hammering onto industrial concrete floor, thick fleshy stomp and crisp dust grit',
+    'one explosive heavy monster hoof-claw slamming violently onto a solid concrete floor at full sprint, thunderous sub-bass stomp with razor-sharp hard keratin hoof strike',
+    'a massive sprinting horror beast hammering one hard bony hoof down onto industrial concrete, booming low bass impact and sharp loud hoof crack',
+    'one aggressive bounding predator hind hoof stomping hard onto concrete slab, seismic low-end thump and crisp hard hoof clack',
+    'a heavy charging alien creature hoof striking sealed concrete at speed, loud cracking hoof impact with deep chest-rattling bass weight',
   ].map((detail, i) => ({
     id: `stalker-step-bound-concrete-${i + 1}`,
     sound: 'stalkerStepBoundConcrete',
     file: `stalker-step-bound-concrete-${i + 1}.mp3`,
-    duration: 0.65,
-    promptInfluence: 0.72,
+    duration: 0.7,
+    promptInfluence: 0.76,
     loop: false,
-    targetDb: -3.5,
-    maxTrimSeconds: 0.52,
+    targetDb: -1.2,
+    maxTrimSeconds: 0.56,
     trim: true,
-    prompt: `${detail}, no metallic ring, ${DRY_STEP}`,
+    bassBoostDb: 7,
+    prompt: `${detail}, heavy sub-bass, sharp hoof transient, ${DRY_STEP}`,
   })),
 
-  // 7. Oversized right-hand slam on concrete
+  // 7. Oversized right-hand slam on concrete — heavy braced hoof/talon pound
   ...[
-    'a massive mutated monster palm and long claws slapping down hard onto a concrete floor to brace, thick meaty thud and dry gritty claw scrape',
-    'one huge heavy clawed creature hand slamming flat onto sealed concrete slab, dense fleshy impact with raspy scratch against concrete',
-    'an oversized beast fist and talons planting forcefully onto industrial concrete, dull heavy thump and sharp grit crunch',
+    'a massive mutated monster clawed hand and hard keratin knuckles slamming violently onto concrete to brace for a lunge, thunderous sub-bass floor slam with sharp bony clack',
+    'one huge heavy hoofed-talon creature fist pounding hard onto sealed concrete slab, booming low bass thud and crisp cracking claw strike',
+    'an oversized predator limb hammering down onto industrial concrete, seismic low-end bass impact with sharp hard bone-on-concrete crack',
   ].map((detail, i) => ({
     id: `stalker-hand-slam-concrete-${i + 1}`,
     sound: 'stalkerHandSlamConcrete',
     file: `stalker-hand-slam-concrete-${i + 1}.mp3`,
-    duration: 0.75,
-    promptInfluence: 0.72,
+    duration: 0.8,
+    promptInfluence: 0.76,
     loop: false,
-    targetDb: -3.5,
-    maxTrimSeconds: 0.62,
+    targetDb: -1.0,
+    maxTrimSeconds: 0.65,
     trim: true,
-    prompt: `${detail}, no metallic ring, ${DRY_HIT}`,
+    bassBoostDb: 7,
+    prompt: `${detail}, heavy bass weight, sharp attack, ${DRY_HIT}`,
   })),
 
   // 8. Metal rack impact (slamming steel pallet shelving)
@@ -251,54 +254,89 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt: `${detail}, ${DRY_HIT}`,
   })),
 
-  // 12. Blind alert / coil vocalisation (shrouded jawless throat clicking / sonar rattle)
+  // 12. Blind alert / coil vocalisation — deep bassy raptor-like clicking & throat rattle
   ...[
-    'a blind jawless mutated horror creature emitting a tense series of muffled wet throat clicks and hollow guttural rattle from beneath thick skin, eerie echolocation-like clicking',
-    'an unsettling blind fleshy monster snapping alert with rapid damp clicking rattles deep in its throat and a tight muffled wheeze, alien organic predator sound',
-    'a shrouded eyeless horror creature making a chilling rapid wet clicking chitter and tense muffled membrane flutter as it locks onto a sound',
+    'a terrifying large predator creature emitting heavy deep-bass resonant clicking rattles and a menacing low throaty raptor bark-click as it locks onto prey, heavy sub-bass chest resonance',
+    'a monstrous blind hunter snapping alert with loud visceral low-pitched clicking throat rattles and a booming bassy inhale snarl, dinosaur-raptor horror predator sound',
+    'a chilling horror beast locking onto a noise with sharp resonant wet clicking chitters backed by a deep rumbling sub-bass throat vibration',
   ].map((detail, i) => ({
     id: `stalker-coil-chitter-${i + 1}`,
     sound: 'stalkerCoilChitter',
     file: `stalker-coil-chitter-${i + 1}.mp3`,
-    duration: 1.2,
-    promptInfluence: 0.65,
+    duration: 1.3,
+    promptInfluence: 0.72,
     loop: false,
-    targetDb: -5.0,
-    maxTrimSeconds: 1.15,
+    targetDb: -1.5,
+    maxTrimSeconds: 1.25,
     trim: true,
-    prompt: `${detail}, no lion roar, no dinosaur roar, ${DRY_VOCAL}`,
+    bassBoostDb: 7,
+    prompt: `${detail}, heavy bass, spine-chilling, ${DRY_VOCAL}`,
   })),
 
-  // 13. Bound / sweep growl (very deep, low-tone sub-bass chest-resonating growl)
+  // 13. Bound / sweep snarl — booming heavy-bass guttural predator snarl
   ...[
-    'a very deep low-pitched sub-bass guttural growl from a large blind mutated horror creature, heavy cavernous chest rumble around 60 Hz with slow dark muffled throat vibration, ominous subterranean beast snarl',
-    'an ultra-low bassy monster growl resonating deep inside a massive mutated chest cavity, heavy slow dark vibrating rumble and muted low-frequency rasp, menacing survival horror predator',
-    'a deeply pitched rumbling guttural snarl from a huge eyeless shrouded creature, thick sub-bass vocal cords vibrating heavily beneath flesh, dark low-tone menacing growl',
+    'a massive booming sub-bass guttural predator growl-snarl from a huge blind horror monster, chest-rattling low 55 Hz rumble erupting into a savage raspy beast snarl',
+    'an ultra-heavy bassy monster snarl resonating deeply from a large predator chest, ferocious guttural rumble and terrifying wet throat rasp, loud survival horror beast',
+    'a deeply pitched thunderous guttural snarl from a huge stalking apex creature, thick sub-bass vocal roar-snarl vibrating violently beneath flesh',
   ].map((detail, i) => ({
     id: `stalker-snarl-${i + 1}`,
     sound: 'stalkerSnarl',
     file: `stalker-snarl-${i + 1}.mp3`,
-    duration: 1.7,
-    promptInfluence: 0.72,
+    duration: 1.8,
+    promptInfluence: 0.76,
     loop: false,
-    targetDb: -3.5,
-    maxTrimSeconds: 1.65,
+    targetDb: -1.0,
+    maxTrimSeconds: 1.75,
     trim: true,
-    prompt: `${detail}, very low pitch, deep bassy tone, no high-pitched screech, no shrill hiss, no lion roar, no human scream, ${DRY_VOCAL}`,
+    bassBoostDb: 7,
+    prompt: `${detail}, massive sub-bass weight, loud menacing tone, no human speech, ${DRY_VOCAL}`,
   })),
 
-  // 14. Passive close-mic body noise loop (wet breathing + faint gut shift / mucus ticks)
+  // 14. Gross wet oozing / fleshy organic idle loop (pustule/visceral horror presence)
   {
     id: 'stalker-idle-bed',
     sound: 'stalkerIdleBed',
     file: 'stalker-idle-bed.mp3',
     duration: 8.0,
-    promptInfluence: 0.6,
+    promptInfluence: 0.72,
     loop: true,
-    targetDb: -22.0,
+    targetDb: -14.0,
+    bassBoostDb: 4,
     prompt:
-      'seamless ambient close-mic loop of a blind mutated horror creature breathing slowly and raggedly through damp muffled flesh membranes, interspersed with very quiet wet internal squelching gut shifts and soft mucus ticks, tense survival horror creature idle presence, dry close-mic, no footsteps, no roar, no music, no speech',
+      'seamless close-mic horror creature loop of gross wet oozing flesh, thick mucus dripping, viscous squelching pustules pulsing, and damp wet organic slime shifting slowly inside a mutated monster body, disgusting visceral survival horror creature ambience, dry close-mic, no footsteps, no roar, no music, no speech',
   },
+
+  // 15. Deep bassy Jurassic Park raptor-style guttural purring patrol loop
+  {
+    id: 'stalker-idle-purr',
+    sound: 'stalkerIdlePurr',
+    file: 'stalker-idle-purr.mp3',
+    duration: 8.0,
+    promptInfluence: 0.74,
+    loop: true,
+    targetDb: -13.0,
+    bassBoostDb: 8,
+    prompt:
+      'seamless horror predator loop of a large dinosaur-raptor-like monster emitting a deep bassy guttural purring sound and low chest-vibrating throat rumble as it stalks in the dark, slow rhythmic heavy sub-bass purr-growl with eerie resonant low clicks like a Jurassic predator hunting, chilling heavy bass, dry close-mic, no footsteps, no music, no speech',
+  },
+
+  // 16. Enraged distraction roar (pissed off by LMB thrown objects)
+  ...[
+    'an enraged massive horror monster erupting into a furious loud guttural roar of anger after being startled by a noise, huge sub-bass chest bellow and savage rasping beast shriek, intense terrifying creature rage roar',
+    'a furious apex sci-fi horror predator unleashing a deafening deep bassy guttural rage roar, violent snarling inhale bursting into a monstrous echoing bellow of pure fury',
+  ].map((detail, i) => ({
+    id: `stalker-distract-roar-${i + 1}`,
+    sound: 'stalkerDistractRoar',
+    file: `stalker-distract-roar-${i + 1}.mp3`,
+    duration: 2.4,
+    promptInfluence: 0.76,
+    loop: false,
+    targetDb: -0.8,
+    maxTrimSeconds: 2.35,
+    trim: true,
+    bassBoostDb: 8,
+    prompt: `${detail}, heavy sub-bass, loud visceral rage, no music, no human words`,
+  })),
   // 17. The R06 blade hunter's hunting shrieks (openspec blade-creature-aggression task 5.1): a short rising shriek as it
   // breaks into a burst, and a sharper, rasping screech as it coils for a lunge. Generated at peak -5 dB, then each raised to a mean of about -15 dB (peak -1.4 or lower) to sit with the Stalker's snarls.
   ...[

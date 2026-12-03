@@ -419,7 +419,7 @@ export class Game {
   }
 
   /** Back to the slot's last autosave, healed to at least the difficulty's checkpoint heal. */
-  private restartFromCheckpoint(): void {
+  restartFromCheckpoint(): void {
     this.cancelDeathRestart = null;
     const auto = this.d.saves.read(this.slot, 'auto').data;
     if (auto) {

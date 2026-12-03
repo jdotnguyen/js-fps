@@ -520,6 +520,30 @@ export const AMBIENCE_PRESETS = {
       { sound: 'metalKnock', every: [20, 44], gain: 0.32, placement: 'far', muffled: true, reverb: 0.65, rateRange: [0.82, 1.08] },
     ],
   },
+  freight_hall: {
+    beds: [
+      { sample: 'freightHallBed', fallback: 'roomTone', gain: 0.58 },
+    ],
+    breathing: { depth: 0.08, periodA: 19, periodB: 33 },
+    oneshots: [
+      { sound: 'freightHullCreak', every: [9, 20], gain: 0.46, placement: 'ceiling', reverb: 0.55, rateRange: [0.9, 1.06] },
+      { sound: 'gantryCreak', every: [16, 32], gain: 0.36, placement: 'ceiling', reverb: 0.5, rateRange: [0.92, 1.08] },
+      // The plant at work: valves venting, totes landing on a roller line, compressors cycling (mains only: not in freight_dark).
+      { sound: 'freightMachineLife', every: [6, 14], gain: 0.4, placement: 'far', reverb: 0.55, rateRange: [0.92, 1.06] },
+      { sound: 'relayClick', fallback: 'consoleBeep', every: [14, 28], gain: 0.2, placement: 'near', reverb: 0.25, rateRange: [0.94, 1.06] },
+    ],
+  },
+  freight_dark: {
+    beds: [
+      { sample: 'freightHallBed', fallback: 'roomTone', gain: 0.32 },
+      { sample: 'freightDarkTension', fallback: 'roomTone', gain: 0.48 },
+    ],
+    breathing: { depth: 0.1, periodA: 15, periodB: 27 },
+    oneshots: [
+      { sound: 'freightHullCreak', every: [7, 16], gain: 0.52, placement: 'ceiling', reverb: 0.65, rateRange: [0.88, 1.04] },
+      { sound: 'creak', every: [10, 22], gain: 0.28, placement: 'far', reverb: 0.55, rateRange: [0.86, 1.06] },
+    ],
+  },
   silent: {
     beds: [],
     breathing: { depth: 0, periodA: 20, periodB: 31 },

@@ -20,6 +20,7 @@ import * as roomLife from './roomLife.ts';
 import * as doors from './doors.ts';
 import * as coldOpen from './coldOpen.ts';
 import * as cinematic from './cinematic.ts';
+import * as freight from './freight.ts';
 import * as chemSynth from './chemSynth.ts';
 import * as squad from './squad.ts';
 
@@ -66,6 +67,7 @@ export const SAMPLE_URLS = {
   ...doors.samples,
   ...coldOpen.samples,
   ...cinematic.samples,
+  ...freight.samples,
   ...chemSynth.samples,
   ...squad.samples,
 };

@@ -524,5 +524,147 @@
     "beats": [
       { "id": "turn", "poses": ["writhing"], "convulse": 0.6, "until": "time", "s": 7, "max": 7 }
     ]
+  },
+  "freightAnkleDrag": {
+    "kind": "mauled",
+    "attackerRig": "stalker",
+    "beats": [
+      {
+        "id": "c1_crawl",
+        "poses": [
+          "crawl"
+        ],
+        "clip": "freight_sci_a_crawl",
+        "blend": 0.3,
+        "convulse": 0.1,
+        "until": "time",
+        "s": 4.6,
+        "max": 5,
+        "route": [
+          {
+            "mark": "out",
+            "t": 4.5,
+            "face": 180
+          }
+        ],
+        "events": [
+          {
+            "t": 0,
+            "do": "attackerPose",
+            "pose": "crouched_coil"
+          },
+          {
+            "t": 0.6,
+            "do": "say",
+            "id": [
+              "freight_sci_help_01"
+            ]
+          },
+          {
+            "t": 1,
+            "do": "attackerPose",
+            "pose": "standing_prowl",
+            "blend": 0.6,
+            "gait": 0.6
+          },
+          {
+            "t": 1,
+            "do": "haulTo",
+            "mark": "grab",
+            "faceMark": "out",
+            "speed": 0.65
+          },
+          {
+            "t": 1.5,
+            "do": "gore",
+            "kind": "drip",
+            "joint": "chest",
+            "s": 3
+          }
+        ]
+      },
+      {
+        "id": "c1_grab",
+        "startWhen": "inReach",
+        "reach": 2,
+        "poses": [
+          "crawl"
+        ],
+        "clip": "freight_sci_a_crawl",
+        "blend": 0.2,
+        "convulse": 0.35,
+        "until": "time",
+        "s": 0.45,
+        "max": 0.5,
+        "events": [
+          {
+            "t": 0,
+            "do": "attackerPose",
+            "pose": "grab_low_r",
+            "blend": 0.1,
+            "charge": 0
+          },
+          {
+            "t": 0,
+            "do": "grip",
+            "hand": "R",
+            "joint": "foot_R"
+          },
+          {
+            "t": 0.02,
+            "do": "say",
+            "id": [
+              "freight_sci_help_02"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c1_yank",
+        "poses": [
+          "kill_dragged"
+        ],
+        "blend": 0.14,
+        "convulse": 0.7,
+        "rate": 9,
+        "layer": {
+          "poses": [
+            "freight_sci_a_claw_0",
+            "freight_sci_a_claw_3",
+            "freight_sci_a_claw_1",
+            "freight_sci_a_claw_2"
+          ],
+          "period": 0.2,
+          "blend": 0.08,
+          "joints": [
+            "shoulder_L",
+            "upperArm_L",
+            "foreArm_L",
+            "hand_L",
+            "shoulder_R",
+            "upperArm_R",
+            "foreArm_R",
+            "hand_R"
+          ]
+        },
+        "until": "time",
+        "s": 0.7,
+        "max": 0.8,
+        "events": [
+          {
+            "t": 0,
+            "do": "attackerPose",
+            "pose": "haul_pull",
+            "blend": 0.14
+          },
+          {
+            "t": 0,
+            "do": "drag",
+            "mark": "yank",
+            "yank": true
+          }
+        ]
+      }
+    ]
   }
 }

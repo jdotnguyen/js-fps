@@ -31,7 +31,7 @@ const budget = (q: keyof typeof RENDER_TIERS): LightBudget => lightBudgetOf(REND
  * Room A: 6 ceiling cells in a row (x 0..5), all lit; `shadowSlots` opt in to shadows.
  * Room B (x 7..8) is visible from A, both its lights opted in.
  */
-function build(shadowSlots: number[], q: keyof typeof RENDER_TIERS, cookies: Record<number, 'grille' | 'fan' | 'cracked'> = {}): Level {
+function build(shadowSlots: number[], q: keyof typeof RENDER_TIERS, cookies: Record<number, 'grille' | 'fan' | 'cracked'> = {}, named = false): Level {
   const aCells = Array.from({ length: 6 }, (_, x) => [x, 0, 0] as [number, number, number]);
   const data: LevelData = {
     id: 'shadow_test',
@@ -42,7 +42,7 @@ function build(shadowSlots: number[], q: keyof typeof RENDER_TIERS, cookies: Rec
         id: 'A',
         name: 'A',
         pieces: [...aCells.map((cell) => ({ kit: 'ceiling', cell })), { kit: 'floor', cells: aCells }],
-        lights: aCells.map((_, i) => ({ slot: i, pattern: 'steady' as const, ...(shadowSlots.includes(i) ? { shadow: true } : {}), ...(cookies[i] ? { cookie: cookies[i] } : {}) })),
+        lights: aCells.map((_, i) => ({ ...(named ? { id: `A${i}` } : {}), slot: i, pattern: 'steady' as const, ...(shadowSlots.includes(i) ? { shadow: true } : {}), ...(cookies[i] ? { cookie: cookies[i] } : {}) })),
       },
       {
         id: 'B',
@@ -185,6 +185,16 @@ test('shadow lights go to opted-in lights in the current room first, nearest fir
   assert.ok(spot.castShadow);
   assert.ok(spot.target.position.y < spot.position.y, 'the cone points down from the fixture');
   assert.equal(spot.shadow.mapSize.x, 1024, 'Medium shadow map size');
+});
+
+test('a light switched off gives up its shadow spot to the next opted-in light in rank (Cutscene 1 puts the hoist worklight out for its lamp, ep02-freight-storage design 11)', () => {
+  const level = build([0, 3, 5], 'medium', {}, true);
+  const a = level.roomLights('A');
+  assert.ok(a[5]!.light.light instanceof THREE.PointLight, 'slot 5 ranks third: no spot while 0 and 3 hold both');
+  assert.ok(level.setLight('A0', 'off'));
+  for (let i = 1; i <= 40; i++) level.update(i * 0.05, 0.05, new THREE.Vector3(0, 1.62, 0), false);
+  assert.ok(level.roomLights('A')[5]!.light.light instanceof THREE.SpotLight, 'slot 5 takes the spot the dark light held');
+  assert.ok(level.roomLights('A')[3]!.light.light instanceof THREE.SpotLight, 'slot 3 keeps its own');
 });
 
 test('when more visible lights opt in than the pool holds, the farthest ones light the room unshadowed', () => {

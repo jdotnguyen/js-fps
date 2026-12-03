@@ -1,0 +1,12 @@
+{
+  "id": "freight_storage",
+  "name": "Port Wing · Freight Storage",
+  "seed": 2612,
+  "playerStart": { "room": "freight_entry_hall", "pos": [-10.5, 0, 4.0], "yaw": -90 },
+  "rooms": ["freight_entry_hall", "freight_hall", "freight_exit_vestibule"],
+  "checkpoints": [
+    { "id": "cp_freight_entry", "room": "freight_entry_hall", "pos": [-10.5, 0, 4.0], "yaw": -90 },
+    { "id": "cp_freight_dark", "room": "freight_hall", "pos": [4.2, 0, 11.4], "yaw": -90 },
+    { "id": "cp_freight_open", "room": "freight_hall", "pos": [27.0, 2.2, 11.2], "yaw": 90 }
+  ]
+}

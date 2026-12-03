@@ -24,10 +24,13 @@ export type StalkerSoundId =
   | 'stalkerArmSwing'
   | 'stalkerCoilChitter'
   | 'stalkerSnarl'
-  | 'stalkerIdleBed';
+  | 'stalkerDistractRoar'
+  | 'stalkerIdleBed'
+  | 'stalkerIdlePurr';
 
-/** Seamless passive close-mic body loop (wet membrane breathing + faint gut shift). */
+/** Seamless passive close-mic body loops (gross wet oozing + deep Jurassic-Park raptor purr). */
 export const STALKER_IDLE_SOUND: StalkerSoundId = 'stalkerIdleBed';
+export const STALKER_PURR_SOUND: StalkerSoundId = 'stalkerIdlePurr';
 
 /** Foot or oversized right-hand touchdown sound ID for a gait mode and floor surface. */
 export function stalkerTouchdownSound(mode: HybridMode, kind: LimbKind, surface: StalkerSurface): StalkerSoundId {

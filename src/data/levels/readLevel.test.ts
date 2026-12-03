@@ -4,7 +4,7 @@ import type { LevelData } from '../types/level.ts';
 import { levelFileIds, readLevel, readLevelParts } from './readLevel.ts';
 
 test('a level is found whether it is one file or a folder', () => {
-  assert.deepStrictEqual(levelFileIds(), ['kit_test', 'slice01']);
+  assert.deepStrictEqual(levelFileIds(), ['freight_storage', 'kit_test', 'slice01']);
 });
 
 test("slice01 assembles every room file, in the level's order, with its doors and level lists", () => {

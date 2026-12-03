@@ -18,6 +18,8 @@ export interface RangeLevel {
 /** The parts of a sequence the tables read. */
 export interface RangeSequence {
   id: string;
+  /** The room (or rooms) the scene plays in (scene-presence): what it spawns streams in near them. */
+  room?: string | readonly string[];
   steps: readonly unknown[];
 }
 
@@ -63,7 +65,25 @@ function stepNpcs(steps: unknown, out: Set<string>): void {
   }
 }
 
-/** Sequence id -> the streamed models of the level NPCs it names. Sequences with none are left out. */
+/**
+ * The body models of the NPCs a list of steps spawns (`spawn` with a `kind`, at any depth), resolved the way the
+ * spawn resolves them: a scene-only actor, such as the Freight Storage scientists, is in no room's NPC list.
+ */
+function spawnModels(steps: unknown, out: Set<string>): void {
+  if (Array.isArray(steps)) {
+    for (const s of steps) spawnModels(s, out);
+    return;
+  }
+  if (!steps || typeof steps !== 'object') return;
+  const o = steps as Record<string, unknown>;
+  if (o['do'] === 'spawn' && typeof o['npc'] === 'string') {
+    const m = npcModel(typeof o['kind'] === 'string' ? o['kind'] : o['npc'], o['npc']);
+    if (m) out.add(m);
+  }
+  for (const value of Object.values(o)) if (value && typeof value === 'object') spawnModels(value, out);
+}
+
+/** Sequence id -> the streamed models of the level NPCs it names and the NPCs it spawns. Sequences with none are left out. */
 export function sceneModels(sequences: readonly RangeSequence[], level: RangeLevel, streamed: (model: string) => boolean): Map<string, Set<string>> {
   const byNpc = new Map(levelNpcModels(level).map((n) => [n.id, n.model]));
   const out = new Map<string, Set<string>>();
@@ -75,7 +95,32 @@ export function sceneModels(sequences: readonly RangeSequence[], level: RangeLev
       const m = byNpc.get(id);
       if (m && streamed(m)) set.add(m);
     }
+    const spawned = new Set<string>();
+    spawnModels(seq.steps, spawned);
+    for (const m of spawned) if (streamed(m)) set.add(m);
     if (set.size) out.set(seq.id, set);
+  }
+  return out;
+}
+
+/**
+ * Room id -> the streamed models the scenes playing there spawn, so they load with the room's lead time, before the scene
+ * starts (a scene's own set only streams once it runs).
+ */
+export function roomSpawnModels(sequences: readonly RangeSequence[], streamed: (model: string) => boolean): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const seq of sequences) {
+    if (seq.room === undefined) continue;
+    const spawned = new Set<string>();
+    spawnModels(seq.steps, spawned);
+    for (const room of typeof seq.room === 'string' ? [seq.room] : seq.room) {
+      for (const m of spawned) {
+        if (!streamed(m)) continue;
+        let set = out.get(room);
+        if (!set) out.set(room, (set = new Set()));
+        set.add(m);
+      }
+    }
   }
   return out;
 }
@@ -181,6 +226,11 @@ export class BodyModelRange {
   constructor(level: RangeLevel, sequences: readonly RangeSequence[], streamed: (model: string) => boolean) {
     this.graph = roomGraph(level);
     this.rooms = roomModels(level, streamed);
+    for (const [room, models] of roomSpawnModels(sequences, streamed)) {
+      let set = this.rooms.get(room);
+      if (!set) this.rooms.set(room, (set = new Set()));
+      for (const m of models) set.add(m);
+    }
     this.scenes = sceneModels(sequences, level, streamed);
   }
 

@@ -50,12 +50,21 @@ test('a recorded scream\'s loudness goes to the body that screams it (voss-death
   assert.deepEqual(got, [loudness, undefined]);
 });
 
-test('every local line in slice01 has a body to speak from, or a deliberately disembodied speaker (voice-playback)', async () => {
+test('every local line has a body to speak from (in slice01 or spawned by a scene), or a deliberately disembodied speaker (voice-playback)', async () => {
   const { readFileSync } = await import('node:fs');
   const { DISEMBODIED } = await import('./speakerBodies.ts');
   const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
   const level = readLevel('slice01') as { rooms: Array<{ npcs?: Array<{ id: string }> }> };
   const npcIds = new Set(level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => n.id)));
+  // A scene may spawn the body that speaks (the Freight Storage scientist, spawned for his kill).
+  const spawned = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(spawned);
+    if (!v || typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    if (o['do'] === 'spawn' && typeof o['npc'] === 'string') npcIds.add(o['npc']);
+    Object.values(o).forEach(spawned);
+  };
+  for (const file of contentFiles('sequences')) spawned(json(file.url.href));
   const missing: string[] = [];
   for (const file of contentFiles('dialogue')) {
     const data = json(file.url.href) as { lines?: Array<{ id: string; speaker: string; channel: string }> };
@@ -64,7 +73,7 @@ test('every local line in slice01 has a body to speak from, or a deliberately di
       if (!npcCandidatesForSpeaker(line.speaker).some((id) => npcIds.has(id))) missing.push(`${line.id} (${line.speaker})`);
     }
   }
-  assert.deepEqual(missing, [], `local lines whose speaker has no NPC in slice01: ${missing.join(', ')}`);
+  assert.deepEqual(missing, [], `local lines whose speaker has no NPC: ${missing.join(', ')}`);
 });
 
 test('a background line turns no bystander, while its speaker still acts it', () => {

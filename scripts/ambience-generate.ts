@@ -31,6 +31,19 @@ export interface AmbienceAssetSpec {
   prompt: string;
   /** Downmix after generation: for a positional sound, where stereo only doubles its decoded memory. */
   mono?: boolean;
+  /**
+   * Trim a one-shot after generation: cut everything before it first reaches `startThresholdDb` (default -42 dB) so it
+   * starts on its first transient, and with `maxSeconds` cap its length, fading its end out over `fadeOut` seconds
+   * (default 0.25) so the cap never clicks.
+   */
+  trim?: { startThresholdDb?: number; maxSeconds?: number; fadeOut?: number };
+  /** A low-shelf boost (dB at 90 Hz) after generation, for a one-shot that should land deeper than it came out. */
+  bassBoostDb?: number;
+  /**
+   * For a loop whose seam still clicks: crossfade its last `loopCrossfade` seconds into its start (equal power) and drop
+   * them, so the file ends where it begins.
+   */
+  loopCrossfade?: number;
 }
 
 export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
@@ -1804,6 +1817,368 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     prompt:
       'very quiet soft pneumatic medical ventilator cycle breath hiss in an empty sterile hospital operating room, subtle clinical exhale sound, no music, no voice',
   },
+  // ---- Episode 2 Port Wing Freight Storage (openspec ep02-freight-storage) ----
+  {
+    id: 'freightHallBed',
+    file: 'bed-freight-hall.mp3',
+    category: 'bed',
+    loop: true,
+    duration: 16,
+    promptInfluence: 0.55,
+    prompt:
+      'seamless ambient room tone inside a large clean deep-sea industrial freight storage warehouse: steady cavernous ventilation airflow, subtle low electrical transformer hum, faint distant subsea hull pressure vibration, clean realistic atmosphere, no music, no voices, no sudden hits',
+  },
+  {
+    id: 'freightFanLoop',
+    file: 'emitter-freight-fan.mp3',
+    mono: true,
+    category: 'emitter',
+    loop: true,
+    duration: 8,
+    promptInfluence: 0.6,
+    prompt:
+      'seamless loop of a giant slow industrial ceiling fan turning high overhead in a big steel warehouse: a deep rhythmic whoomp of air at every broad blade pass, a steady low drone from its electric motor, a faint regular bearing tick, airy hall reverb, no music, no voice',
+  },
+  {
+    id: 'freightHoistMotor',
+    file: 'emitter-freight-hoist.mp3',
+    mono: true,
+    category: 'emitter',
+    loop: true,
+    duration: 6,
+    promptInfluence: 0.6,
+    prompt:
+      'seamless loop of a heavy overhead industrial gantry crane hoist travelling smoothly along steel I-beam rails: steady electric winch motor whirr, steel roller wheels rumbling lightly, subtle cable tension hum, no music, no voice',
+  },
+  {
+    id: 'freightBoothHum',
+    file: 'emitter-freight-booth.mp3',
+    mono: true,
+    category: 'emitter',
+    loop: true,
+    duration: 8,
+    promptInfluence: 0.55,
+    prompt:
+      'seamless loop inside a clean industrial motor-control mezzanine booth: quiet steady electrical control panel hum, soft cooling fan air, subtle high-tech relay rack buzz, no music, no voice, no alarms',
+  },
+  {
+    id: 'freightChuteHum',
+    file: 'emitter-freight-chute.mp3',
+    mono: true,
+    category: 'emitter',
+    loop: true,
+    duration: 8,
+    promptInfluence: 0.55,
+    prompt:
+      'seamless loop of hollow pneumatic air draft rushing gently inside a tall vertical steel reject chute and metal catch hopper, subtle sheet-metal vibration, realistic industrial foley, no music, no voice',
+  },
+  {
+    id: 'freightEngineLoop',
+    file: 'emitter-freight-engines.mp3',
+    mono: true,
+    category: 'emitter',
+    loop: true,
+    duration: 12,
+    promptInfluence: 0.55,
+    prompt:
+      'seamless loop of heavy industrial machinery running steadily in a large warehouse plant room: big electric compressors and pump engines thrumming, belt drives whirring, a slow rhythmic mechanical chug, deep steady sub hum, busy and alive but even, no music, no voices, no alarms',
+  },
+  {
+    id: 'freightGrilleDenied',
+    file: 'oneshot-freight-grille-denied.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3.2,
+    promptInfluence: 0.7,
+    prompt:
+      'a heavy industrial security grille motor is commanded to open: a loud relay clack, the gear motor strains and grinds against a locked steel shutter, stalls with a hard thunk, then a harsh electronic access-denied buzzer, big warehouse reverb, no music, no voice',
+  },
+  {
+    id: 'freightBackupOn',
+    file: 'oneshot-freight-backup-on.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3.4,
+    promptInfluence: 0.6,
+    prompt:
+      'emergency backup power cutting in after a blackout in a large dark warehouse: a heavy relay clunk, a battery inverter whine rising and settling into a low steady hum, a single emergency lamp ballast buzzing on, hall reverb, no music, no voice',
+  },
+  {
+    id: 'freightMachineLife1',
+    file: 'oneshot-freight-machine-hiss.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.6,
+    prompt:
+      'a pneumatic valve on warehouse machinery venting a sharp hiss of air then a soft metallic clack, echoing in a big steel hall, realistic industrial foley, no music, no voice',
+  },
+  {
+    id: 'freightMachineLife2',
+    file: 'oneshot-freight-machine-clank.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.6,
+    prompt:
+      'a distant conveyor or roller line in a large warehouse clanking as a heavy steel tote drops onto it and rolls a short way, echoing hall, realistic industrial foley, no music, no voice',
+  },
+  {
+    id: 'freightMachineLife3',
+    file: 'oneshot-freight-machine-cycle.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3,
+    promptInfluence: 0.6,
+    prompt:
+      'a big compressor in a warehouse plant room cycling on: a contactor click, the motor spinning up with a rising hum and settling, echoing steel hall, realistic industrial foley, no music, no voice',
+  },
+  {
+    id: 'freightRevealHit',
+    file: 'oneshot-freight-reveal-hit.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2,
+    promptInfluence: 0.75,
+    prompt:
+      'a single horror film jump scare hit: a deep sub bass boom with a short harsh dissonant string scrape on top, cut sharp, decaying to silence in about one and a half seconds, no melody, no voice',
+  },
+  {
+    id: 'freightShutterRoll',
+    file: 'oneshot-freight-shutter-roll.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2,
+    promptInfluence: 0.7,
+    prompt:
+      'a steel roller shutter over a control room window rolling up on its electric motor: a motor whir, the slats rattling and clacking as they coil into the drum, ending with a soft clunk at the top, close and dry, no music, no voice',
+  },
+  {
+    id: 'freightLampChainSnap',
+    file: 'oneshot-freight-lamp-chain-snap.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 1.4,
+    promptInfluence: 0.75,
+    prompt:
+      'a heavy steel chain holding a hanging industrial lamp snaps high up under a warehouse ceiling: a sharp metallic ping and twang of breaking links, a short electrical spark crackle, big hall echo, no music, no voice',
+  },
+  {
+    id: 'freightLampCrash',
+    file: 'oneshot-freight-lamp-crash.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.7,
+    prompt:
+      'a heavy enamel steel lamp falls and smashes onto a concrete warehouse floor: a loud metal clang and crunch, its glass bulb guard shattering, the chain rattling down after it, an electrical spark fizz and buzz, echoing hall, no music, no voice',
+  },
+  {
+    id: 'freightDarkTension',
+    file: 'bed-freight-dark-tension.mp3',
+    category: 'bed',
+    loop: true,
+    duration: 16,
+    promptInfluence: 0.55,
+    prompt:
+      'seamless loop of quiet eerie minimalist sci-fi horror tension music for searching a dark warehouse with a flashlight: very soft haunting low sub-bass synth drone, sparse subtle dark bowed metallic shimmer, uneasy suspenseful silence between swells, quiet and restrained, no percussion, no vocals',
+  },
+  {
+    id: 'freightHullCreak1',
+    file: 'oneshot-freight-hull-creak-1.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3.0,
+    promptInfluence: 0.55,
+    prompt:
+      'distant deep-sea structural steel warehouse roof truss slowly groaning and settling under ocean pressure overhead, subtle echoing industrial metal creak, no music, no voice',
+  },
+  {
+    id: 'freightHullCreak2',
+    file: 'oneshot-freight-hull-creak-2.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.8,
+    promptInfluence: 0.55,
+    prompt:
+      'low hollow steel girder stress pop and short metallic resonance echoing from high overhead in a large underwater cargo warehouse, realistic structural foley, no music, no voice',
+  },
+  {
+    id: 'freightGrilleRaise',
+    file: 'oneshot-freight-grille-raise.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.2,
+    promptInfluence: 0.65,
+    prompt:
+      'heavy industrial steel rolling security grille motor engaging and rattling loudly upward on steel chains, clattering metal slats rolling into overhead housing and locking open with a crisp mechanical clunk, no music, no voice',
+  },
+  {
+    id: 'freightChuteWarn',
+    file: 'oneshot-freight-chute-warn.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 1.4,
+    promptInfluence: 0.65,
+    prompt:
+      'clean industrial freight chute warning signal: three crisp electronic two-tone alert chirps echoing lightly in a large warehouse before a drop gate releases, no voice, no music',
+  },
+  {
+    id: 'freightBinCrash',
+    file: 'oneshot-freight-bin-crash.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 1.6,
+    promptInfluence: 0.7,
+    prompt:
+      'heavy empty steel freight bin dropping hard into a hollow steel catch hopper: loud echoing metallic bang and brief steel clatter that settles cleanly within one second, sharp punchy impact, no voice, no music',
+  },
+  {
+    id: 'stalkerBodyCrunch1',
+    file: 'oneshot-stalker-body-crunch-1.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 1.8,
+    promptInfluence: 0.65,
+    prompt:
+      'horrifying wet bone crunching and heavy skeletal snapping sound as a large predator bites and drags a body across a concrete warehouse floor, visceral horror foley echoing slightly, no music, no human speech',
+  },
+  {
+    id: 'stalkerBodyCrunch2',
+    file: 'oneshot-stalker-body-crunch-2.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 1.8,
+    promptInfluence: 0.65,
+    prompt:
+      'visceral sharp wet rib-crack and snapping bone fracture followed by a heavy damp dragging scrape on concrete, dark sci-fi horror creature foley, no music, no human voice',
+  },
+  {
+    id: 'stalkerLowGrowl1',
+    file: 'oneshot-stalker-low-growl-1.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.6,
+    promptInfluence: 0.65,
+    prompt:
+      'deep sub-bass menacing blind alien predator throat growl, very low rumbling wet guttural exhale resonating quietly across a dark steel warehouse, terrifying horror monster sound, no music, no human voice',
+  },
+  {
+    id: 'stalkerLowGrowl2',
+    file: 'oneshot-stalker-low-growl-2.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.5,
+    promptInfluence: 0.65,
+    prompt:
+      'dark low-pitched subterranean monster growl with subtle wet rattling throat clicks, deep ominous lurking predator warning echoing faintly in a warehouse, no music, no speech',
+  },
+  {
+    id: 'stalkerCatchRoar1',
+    file: 'oneshot-stalker-catch-roar-1.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.7,
+    prompt:
+      'terrifying close-range guttural monster lunge roar: explosive deep sub-bass animalistic shriek and wet rasping beast bellow right in the listener face during a deadly attack, intense sci-fi horror creature vocal, no music, no human speech',
+  },
+  {
+    id: 'stalkerCatchRoar2',
+    file: 'oneshot-stalker-catch-roar-2.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.7,
+    prompt:
+      'ferocious close-up guttural alien predator kill roar: violent low throaty snarl erupting into a deafening ragged monster bellow as it strikes, visceral horror creature audio, no music, no human voice',
+  },
+  {
+    id: 'freightBodyDrag',
+    file: 'oneshot-freight-body-drag.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3.4,
+    promptInfluence: 0.72,
+    prompt:
+      'a heavy limp human body in a lab coat being dragged quickly across a concrete warehouse floor, wet fabric sliding through thick blood, boots scraping and knocking across concrete, tense gritty horror foley, no music, no voice',
+  },
+  {
+    id: 'freightHopperScrape',
+    file: 'oneshot-freight-hopper-scrape.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.8,
+    promptInfluence: 0.72,
+    prompt:
+      'a heavy body and scratching hands dragged violently up a hollow sheet-metal industrial chute wall and tumbling down inside a deep metal hopper, echoing resonant steel bangs, wet thud and metallic clatter, horror foley, no music, no voice',
+  },
+  {
+    id: 'freightCageSmash',
+    file: 'oneshot-freight-cage-smash.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 2.2,
+    promptInfluence: 0.74,
+    prompt:
+      'a heavy industrial steel wire-mesh rolling cargo cage violently smashed and shoved sideways across a concrete warehouse floor by a monster, loud metallic bang, rattling wire mesh, caster wheels screeching and slamming into steel racks, heavy bass impact, no music, no voice',
+  },
+  {
+    id: 'freightRackCollapse1',
+    file: 'oneshot-freight-rack-collapse-1.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3.6,
+    promptInfluence: 0.75,
+    prompt:
+      'a towering 5-meter steel industrial warehouse storage rack collapsing and crashing down violently onto a concrete floor, deafening shrieking twisted steel, massive sub-bass floor impact, dozens of heavy crates and metal drums cascading and clattering out across concrete, cinematic destruction foley, no music, no voice',
+  },
+  {
+    id: 'freightRackCollapse2',
+    file: 'oneshot-freight-rack-collapse-2.mp3',
+    mono: true,
+    category: 'oneshot',
+    loop: false,
+    duration: 3.6,
+    promptInfluence: 0.75,
+    prompt:
+      'a huge heavy metal pallet shelving rack knocked over by a massive beast in an echoing warehouse, thunderous metallic crash, booming concrete floor slam, heavy plastic totes and steel drums tumbling and rolling loudly everywhere, heavy bass impact, no music, no voice',
+  },
+  {
+    id: 'freightJumpScareStinger',
+    file: 'oneshot-freight-jumpscare-stinger.mp3',
+    mono: false,
+    category: 'oneshot',
+    loop: false,
+    duration: 4.0,
+    promptInfluence: 0.72,
+    prompt:
+      'terrifying survival horror jump scare music stinger, explosive sub-bass brass slam and violent dissonant screeching strings hitting instantly with a metallic industrial boom, pulsing frantic low tension tail fading into dread, Alien Isolation style horror cue, no voice, no speech',
+  },
 ];
 
 function loadApiKey(): string {
@@ -1879,6 +2254,44 @@ function normalizeLinear(filePath: string, category: AmbienceAssetSpec['category
   return `gain=${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)}dB -> mean=${after?.mean.toFixed(1) ?? '?'}dB max=${after?.max.toFixed(1) ?? '?'}dB`;
 }
 
+/** A one-shot's `trim` and `bassBoostDb`: start it on its first transient, deepen it, and cap it with a fade. */
+function polishOneShot(filePath: string, spec: AmbienceAssetSpec): void {
+  const filters: string[] = [];
+  if (spec.trim) {
+    // The 2 ms fade-in keeps a cut that lands on a rising wave from clicking.
+    filters.push(`silenceremove=start_periods=1:start_duration=0:start_threshold=${spec.trim.startThresholdDb ?? -42}dB`, 'afade=t=in:d=0.002');
+  }
+  if (spec.bassBoostDb) filters.push(`bass=g=${spec.bassBoostDb}:f=90:w=0.6`);
+  if (spec.trim?.maxSeconds) {
+    const { maxSeconds } = spec.trim;
+    const fade = spec.trim.fadeOut ?? 0.25;
+    filters.push(`atrim=0:${maxSeconds.toFixed(3)}`, `afade=t=out:st=${(maxSeconds - fade).toFixed(3)}:d=${fade.toFixed(3)}`);
+  }
+  if (filters.length === 0) return;
+  const tmpPath = `${filePath}.polish.mp3`;
+  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', filePath, '-af', filters.join(','), '-c:a', 'libmp3lame', '-b:a', '128k', tmpPath], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  renameSync(tmpPath, filePath);
+}
+
+/** Crossfade a loop's last `seconds` into its start with equal-power curves and drop them, so its seam can't click. */
+function crossfadeLoop(filePath: string, seconds: number): void {
+  const duration = Number(
+    execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', filePath], { encoding: 'utf8' }).trim(),
+  );
+  const body = (duration - seconds).toFixed(3);
+  const f = seconds.toFixed(3);
+  const graph =
+    `[0:a]asplit[a][b];[a]atrim=0:${body},asetpts=PTS-STARTPTS,afade=t=in:d=${f}:curve=qsin[head];` +
+    `[b]atrim=${body},asetpts=PTS-STARTPTS,afade=t=out:d=${f}:curve=qsin[tail];[head][tail]amix=inputs=2:duration=first:normalize=0`;
+  const tmpPath = `${filePath}.loop.mp3`;
+  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', filePath, '-filter_complex', graph, '-c:a', 'libmp3lame', '-b:a', '128k', tmpPath], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  renameSync(tmpPath, filePath);
+}
+
 function downmix(filePath: string): void {
   const tmpPath = `${filePath}.mono.mp3`;
   execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', filePath, '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '96k', tmpPath], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -1913,6 +2326,8 @@ async function generateOne(spec: AmbienceAssetSpec, apiKey: string, force: boole
   }
   const buf = Buffer.from(await res.arrayBuffer());
   writeFileSync(outPath, buf);
+  if (spec.loop && spec.loopCrossfade) crossfadeLoop(outPath, spec.loopCrossfade);
+  if (!spec.loop) polishOneShot(outPath, spec);
   const norm = normalizeLinear(outPath, spec.category);
   if (spec.mono) downmix(outPath);
   const cost = res.headers.get('character-cost') ?? res.headers.get('x-character-count');

@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
 import { SAMPLE_URLS, SOUND_SPECS } from '../audio/sounds.ts';
@@ -17,27 +17,34 @@ import type { CameraFeedOptions, SequenceHost } from './host.ts';
 import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
 import type { Flags, Step } from './types.ts';
-import { readLevel } from '../data/levels/readLevel.ts';
-import { contentFiles } from '../data/contentFolders.ts';
+import { levelFileIds, readLevel } from '../data/levels/readLevel.ts';
+import { contentFiles, episodeDir, episodeIds } from '../data/contentFolders.ts';
 
 const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const files: Record<string, unknown> = {};
 for (const f of contentFiles('sequences')) files[f.name] = JSON.parse(readFileSync(f.url, 'utf8'));
 const defs = validateSequences(files);
 const byId = new Map(defs.map((d) => [d.id, d]));
-const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), {
-  slice01: json('../data/episodes/ep01/dialogue/slice01.json'),
-  slice01_action: json('../data/episodes/ep01/dialogue/slice01_action.json'),
-  slice01_rounds: json('../data/episodes/ep01/dialogue/slice01_rounds.json'),
-});
+const dialogueChapters: Record<string, unknown> = {};
+for (const f of contentFiles('dialogue')) {
+  if (f.name === 'speakers.json' || f.name === 'ui.json') continue;
+  dialogueChapters[f.name.slice(0, -'.json'.length)] = JSON.parse(readFileSync(f.url, 'utf8'));
+}
+const library = new DialogueLibrary(json('../data/dialogue/speakers.json'), dialogueChapters);
+const allLevels = levelFileIds().map((id) => readLevel(id) as any);
 const level = readLevel('slice01') as any;
-const anchors = new Set<string>(level.rooms.flatMap((r: any) => (r.anchors ?? []).map((a: any) => a.id)));
-const npcIds = new Set<string>(level.rooms.flatMap((r: any) => (r.npcs ?? []).map((n: any) => n.id)));
-const doorIds = new Set<string>(level.doors.map((d: any) => d.id));
-const roomIds = new Set<string>(level.rooms.map((r: any) => r.id));
-const objectives = json('../data/episodes/ep01/objectives.json');
+const anchors = new Set<string>(allLevels.flatMap((lv: any) => lv.rooms.flatMap((r: any) => (r.anchors ?? []).map((a: any) => a.id))));
+const npcIds = new Set<string>(allLevels.flatMap((lv: any) => lv.rooms.flatMap((r: any) => (r.npcs ?? []).map((n: any) => n.id))));
+const doorIds = new Set<string>(allLevels.flatMap((lv: any) => (lv.doors ?? []).map((d: any) => d.id)));
+const roomIds = new Set<string>(allLevels.flatMap((lv: any) => lv.rooms.map((r: any) => r.id)));
+const objectives: Record<string, any> = Object.assign(
+  {},
+  ...episodeIds()
+    .filter((id) => existsSync(new URL('objectives.json', episodeDir(id))))
+    .map((id) => JSON.parse(readFileSync(new URL('objectives.json', episodeDir(id)), 'utf8'))),
+);
 const items = json('../data/items.json');
-const triggerEmits = new Set<string>(level.rooms.flatMap((r: any) => (r.triggers ?? []).map((t: any) => t.emit)));
+const triggerEmits = new Set<string>(allLevels.flatMap((lv: any) => lv.rooms.flatMap((r: any) => (r.triggers ?? []).map((t: any) => t.emit))));
 
 function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void {
   for (const step of steps) {
@@ -56,7 +63,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
 
 test('every shipped sequence names only things that exist: lines, sounds, anchors, NPCs, doors, rooms, objectives, items', () => {
   assert.ok(byId.size >= 25);
-  const npcSet = new Set([...npcIds, 'medbay_figure', 'r08_thing', 'researcher_a', 'giles', 'okafor', 'r09_flood_shambler']);
+  const npcSet = new Set([...npcIds, 'medbay_figure', 'r08_thing', 'researcher_a', 'giles', 'okafor', 'r09_flood_shambler', 'freight_sci_a']);
   // A `grownInside` kill spawns the creature that comes out of the victim (infection-kills spec).
   for (const def of defs) walk(def.steps, (s) => {
     if (s['do'] === 'kill') npcSet.add(typeof s['creatureId'] === 'string' ? s['creatureId'] : `${String(s['npc'])}_creature`);

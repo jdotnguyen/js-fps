@@ -1,3 +1,4 @@
+import { freightStorage } from './freightStorage.ts';
 import { labBFloor } from './labBFloor.ts';
 import { r06CeilingClaw } from './r06CeilingClaw.ts';
 import type { SetPiece } from './types.ts';
@@ -8,4 +9,4 @@ export type { SetPiece, SetPieceBodyModels, SetPieceInstance, SetPieceLevel } fr
  * Every set piece, attached in this order once a level's rooms are built (content-layout spec, design D7). Kept by
  * hand, like the sound index: a new set piece adds its module and one line here, and `level.ts` stays unchanged.
  */
-export const SET_PIECES: readonly SetPiece[] = [labBFloor, r06CeilingClaw];
+export const SET_PIECES: readonly SetPiece[] = [labBFloor, r06CeilingClaw, freightStorage];

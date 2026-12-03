@@ -10,10 +10,12 @@ import { CREW_PREFIX } from '../data/types/dialogue.ts';
 
 /**
  * Named speakers that are cast NPCs, by NPC id. Director Hale says his office lines in person (his briefing is on the
- * radio, which is never positioned), and the dive-bay maintenance tech is the level's `maint_1`.
+ * radio, which is never positioned), and the dive-bay maintenance tech is the level's `maint_1`. The Freight Storage
+ * scientist who begs for help is Neil Ashby, `freight_sci_a`, spawned for his kill (ep02-freight-storage design 11).
  */
 const SPEAKER_NPC: Readonly<Record<string, string>> = {
   engineer: 'giles', medic: 'okafor', nurse: 'priya', chief: 'heins', crew_lab: 'researcher_b', director: 'hale', crew_maint: 'maint_1', crew_botanist: 'botanist_2',
+  crew_freight_sci: 'freight_sci_a',
 };
 
 /** Speakers voiced by whichever of several NPCs is nearest when the line starts (the hydroponics botanists). */
@@ -21,10 +23,11 @@ const SPEAKER_POOL: Readonly<Record<string, readonly string[]>> = { crew_botanis
 
 /**
  * Speakers with local lines that deliberately play centred, with no body (voice-playback: Every local speaker has a
- * body): Jay is the listener, and the mess crew member is an offscreen voice in the galley. Topside has a body only in
- * the post-credits scene, which poses its own, after the level is gone.
+ * body): Jay (and Josh, whom the player plays in Episode 2) is the listener, and the mess crew member is an offscreen
+ * voice in the galley. Topside has a body only in the post-credits scene, which poses its own, after the level is gone. The caller on Josh's
+ * phone in Episode 2's opening (`sub_caller`) is only ever a murmur from that phone, inside the cutscene.
  */
-export const DISEMBODIED: ReadonlySet<string> = new Set(['player', 'pa', 'infected', 'crew_mess', 'topside']);
+export const DISEMBODIED: ReadonlySet<string> = new Set(['player', 'josh', 'pa', 'infected', 'crew_mess', 'topside', 'sub_caller']);
 
 /** The NPC id for a speaker id, or null (the player, the PA, anonymous crew, the infected). A pool gives its first member. */
 export function npcIdForSpeaker(speaker: string): string | null {
