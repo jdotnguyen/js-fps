@@ -3,11 +3,12 @@ import type { WeaponId } from './rig.ts';
 
 /**
  * First-person weapon viewmodels loaded from the animated GLBs in public/assets/models/weapons/
- * (skinned arms + gun, one clip per action): "AnimatedPistol" and "Animated Shotgun" by JUST, CC BY 4.0, rebuilt by
- * `node scripts/fix-just-weapons-glb.mjs` (the Sketchfab gun meshes are out of step with their skin; the script takes the
- * gun from the author's FBX). The models face +Z with Y up and are authored about 0.024 m per unit (a hand is 8 units
- * long); `GlbWeapon.model` is scaled to metres and turned half a circle so the gun points down -Z like the rest of the
- * game, and `root` is the node the Viewmodel poses (sway, aim, sprint) in camera space.
+ * (skinned arms + gun, one clip per action): "AnimatedPistol" by JUST, rebuilt by `node scripts/fix-just-weapons-glb.mjs`,
+ * and "FPS Benelli M4 Animations" by Cransh, rebuilt by `node scripts/build-benelli-viewmodel.mjs`, both CC BY 4.0. In both
+ * Sketchfab downloads the gun meshes are out of step with their skin; the scripts take the gun from the author's FBX. Both
+ * use the same sleeve and glove on a rig of the same scale. The models face +Z with Y up and are authored about 0.024 m per
+ * unit (a hand is 8 units long); `GlbWeapon.model` is scaled to metres and turned half a circle so the gun points down -Z
+ * like the rest of the game, and `root` is the node the Viewmodel poses (sway, aim, sprint) in camera space.
  */
 
 export interface WeaponModelSpec {
@@ -27,27 +28,54 @@ export interface WeaponModelSpec {
   rearSight: [number, number, number];
   /** The front sight's tip, same space: the shotgun's front post, the pistol's front blade. */
   frontSight: [number, number, number];
+  /**
+   * A bone turned about its own axis (degrees) in proportion to the aim (`GlbWeapon.aim`), on top of whatever clip plays:
+   * the shotgun's support thumb, which in the authored hold rises into the line through the ghost ring and hides the post.
+   */
+  aimTuck?: { bone: string; axis: [number, number, number]; deg: number };
 }
 
-/** Metres per model unit: a gloved hand is 8 units (0.19 m), the shotgun 42 (1.0 m), the Colt 11 (0.26 m). */
+/** Metres per model unit: a gloved hand is 8 units (0.19 m), the Benelli 47 (1.12 m), the Colt 11 (0.26 m). */
 export const MODEL_SCALE = 0.024;
 
-// Sight points were measured in ?vmlab on the skinned `Rest` frame: the shotgun's ring by flood-filling its aperture, the post
-// at the top of its blade; the pistol's notch midway between the ears' inner edges, the blade at the middle of its top edge
-// (the slide is rolled about 15 degrees in `Rest`, so both tops slope).
+// Sight points were measured in ?vmlab on the skinned `Rest` frame: the shotgun's ghost ring at the centre of its aperture (seen
+// down the line to the post), the post at the top of its blade; the pistol's notch midway between the ears' inner edges, the
+// blade at the middle of its top edge (the slide is rolled about 15 degrees in `Rest`, so both tops slope). The shotgun's
+// reference point is inside the receiver above the trigger, its muzzle the end of the bore.
 export const WEAPON_MODELS: Record<WeaponId, WeaponModelSpec> = {
   pistol: {
     url: 'assets/models/weapons/pistol.glb', scale: MODEL_SCALE, ref: [-0.487, 29.433, 10.256], bone: 'Base', muzzle: [-0.66, 31.1, 18.3],
     rearSight: [-0.357, 31.99, 9.345], frontSight: [-0.402, 31.823, 17.394],
   },
   shotgun: {
-    url: 'assets/models/weapons/shotgun.glb', scale: MODEL_SCALE, ref: [-0.776, 31.123, 6.167], bone: 'Base', muzzle: [-2.26, 31.4, 33.0],
-    rearSight: [-2.36, 33.055, 8.445], frontSight: [-2.552, 32.624, 32.42],
+    url: 'assets/models/weapons/shotgun.glb', scale: MODEL_SCALE, ref: [-1.0, 30.6, 7.0], bone: 'Base', muzzle: [-0.9, 31.8, 39.3],
+    rearSight: [-0.95, 32.95, 9.0], frontSight: [-0.96, 33.37, 36.47],
+    // Bent 20 degrees the thumb's two outer joints clear the sight line by 2 degrees (none of the glove within 1.5 before).
+    aimTuck: { bone: 'thumb_1_L_06', axis: [1, 0, 0], deg: -20 },
   },
 };
 
-/** Clip names, with the "Armature|" prefix the export adds stripped. `Rest` is made here (see GlbWeapon). */
-export type ClipName = 'Take' | 'Hide' | 'Shoot' | 'Reload' | 'ReloadStart' | 'ReloadEnd' | 'Watch' | 'Rest';
+/**
+ * Clip names, with the "Armature|" prefix the export adds stripped. The pistol has Take, Hide, Shoot and Reload; the shotgun
+ * Idle, Shoot, ShootLast (the last shell: the bolt locks back), ReloadOne and ReloadOne2 (one shell, the gun rolled in and
+ * back out), ReloadOneLoop and ReloadOne2Loop (the next shell each, the gun held rolled: cut from those two by
+ * scripts/build-benelli-viewmodel.mjs) and ReloadFull (from empty, bolt back). `Rest` and `ReloadFullEnd` are made here
+ * (see GlbWeapon).
+ */
+export type ClipName =
+  | 'Take'
+  | 'Hide'
+  | 'Shoot'
+  | 'Reload'
+  | 'Rest'
+  | 'Idle'
+  | 'ShootLast'
+  | 'ReloadOne'
+  | 'ReloadOne2'
+  | 'ReloadOneLoop'
+  | 'ReloadOne2Loop'
+  | 'ReloadFull'
+  | 'ReloadFullEnd';
 
 export interface PlayOptions {
   /** Cross-fade seconds from whatever is playing (0 = hard cut). */
@@ -60,8 +88,9 @@ export interface PlayOptions {
 }
 
 /**
- * A clip that holds one frame of `clip` (a two-key loop of identical poses, so nothing moves). Every clip of these models
- * starts and ends on the same pose, which is `Take`'s last frame; `Take` keys every bone, the others only some.
+ * A clip that holds one frame of `clip` (a two-key loop of identical poses, so nothing moves). Every clip of the pistol starts
+ * and ends on the same pose, which is `Take`'s last frame; `Take` keys every bone, the others only some. The shotgun's start
+ * and end on `Idle`'s first frame.
  */
 function holdFrame(clip: THREE.AnimationClip, name: string, which: 'first' | 'last'): THREE.AnimationClip {
   const tracks = clip.tracks.map((tr) => {
@@ -73,6 +102,9 @@ function holdFrame(clip: THREE.AnimationClip, name: string, which: 'first' | 'la
   });
   return new THREE.AnimationClip(name, 0.1, tracks);
 }
+
+/** Share of the Idle loop's motion taken out at full aim: the shotgun's sights wander about 0.35 degrees, 0.14 aimed. */
+const IDLE_AIM_CALM = 0.6;
 
 export class GlbWeapon {
   readonly id: WeaponId;
@@ -88,6 +120,15 @@ export class GlbWeapon {
   private current: THREE.AnimationAction | null = null;
   private currentName: ClipName | null = null;
   private readonly bone: THREE.Object3D;
+  /** How far the weapon is aimed (0 to 1), set by the Viewmodel each frame; drives `aimTuck`. */
+  aim = 0;
+  private still = false;
+  private readonly tuck: { bone: THREE.Object3D; axis: THREE.Vector3; rad: number } | null = null;
+  /** The aim tuck applied at the last update, taken off again before the mixer runs. */
+  private readonly tuckApplied = new THREE.Quaternion();
+  private readonly tuckUndo = new THREE.Quaternion();
+  /** The held rest frame is mixed under the Idle loop while aiming (`IDLE_AIM_CALM`), so the sights wander less. */
+  private calming = false;
 
   constructor(id: WeaponId, gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, spec: WeaponModelSpec) {
     this.id = id;
@@ -117,12 +158,25 @@ export class GlbWeapon {
       this.actions.set(name, this.mixer.clipAction(clip));
       this.durations.set(name, clip.duration);
     }
-    // Rest pose: `Take`'s last frame (the hands on the gun), held.
-    const take = gltf.animations.find((c) => c.name.endsWith('|Take'));
-    if (take) {
-      const rest = holdFrame(take, 'Rest', 'last');
+    // Rest pose: `Take`'s last frame (the hands on the gun), or `Idle`'s first, held. With an Idle clip the rest pose moves.
+    const take = gltf.animations.find((c) => c.name.replace(/^.*\|/, '') === 'Take');
+    const idle = gltf.animations.find((c) => c.name.replace(/^.*\|/, '') === 'Idle');
+    const rest = take ? holdFrame(take, 'Rest', 'last') : idle ? holdFrame(idle, 'Rest', 'first') : null;
+    if (rest) {
       this.actions.set('Rest', this.mixer.clipAction(rest));
       this.durations.set('Rest', rest.duration);
+    }
+    // ReloadFull's last part (the bolt dropped) as a separate action, so a reload that is full early can cross-fade into it.
+    const full = gltf.animations.find((c) => c.name.replace(/^.*\|/, '') === 'ReloadFull');
+    if (full) {
+      const end = full.clone();
+      end.name = 'ReloadFullEnd';
+      this.actions.set('ReloadFullEnd', this.mixer.clipAction(end));
+      this.durations.set('ReloadFullEnd', end.duration);
+    }
+    if (spec.aimTuck) {
+      const bone = this.model.getObjectByName(spec.aimTuck.bone);
+      if (bone) this.tuck = { bone, axis: new THREE.Vector3(...spec.aimTuck.axis).normalize(), rad: THREE.MathUtils.degToRad(spec.aimTuck.deg) };
     }
     this.bone = this.model.getObjectByName(spec.bone) ?? this.model;
     this.playRest(0);
@@ -164,20 +218,61 @@ export class GlbWeapon {
       if (fade > 0) prev.crossFadeTo(next, fade, false);
       else prev.stop();
     }
+    const rest = this.actions.get('Rest');
+    if (this.calming && rest && next !== rest) {
+      if (fade > 0) rest.fadeOut(fade);
+      else rest.stop();
+    }
+    this.calming = false;
     this.current = next;
     this.currentName = name;
   }
 
+  /** Back to rest: the Idle loop where the model has one (not with reduced motion, see `setStill`), else the held rest frame. */
   playRest(fade = 0.1): void {
-    this.play('Rest', { fade, loop: true });
+    if (!this.still && this.actions.has('Idle')) this.play('Idle', { fade, loop: true });
+    else this.play('Rest', { fade, loop: true });
+  }
+
+  /** While the Idle loop plays, mix the held rest frame under it in proportion to the aim. */
+  private calmIdle(): void {
+    const idle = this.actions.get('Idle');
+    const rest = this.actions.get('Rest');
+    if (this.currentName !== 'Idle' || !idle || !rest) return;
+    const k = IDLE_AIM_CALM * THREE.MathUtils.clamp(this.aim, 0, 1);
+    if (k > 0 && !this.calming) {
+      rest.reset();
+      rest.setLoop(THREE.LoopRepeat, Infinity);
+      rest.play();
+      this.calming = true;
+    }
+    if (!this.calming) return;
+    // `weight`, not setEffectiveWeight, which would cancel a cross-fade into Idle still under way (the fade scales the weight).
+    idle.weight = 1 - k;
+    rest.weight = k;
+  }
+
+  /** Reduced motion: rest on the held frame instead of the Idle loop. Switches over at once if the weapon is resting. */
+  setStill(still: boolean): void {
+    if (still === this.still) return;
+    this.still = still;
+    if (this.currentName === 'Idle' || this.currentName === 'Rest') this.playRest(0.2);
   }
 
   update(dt: number): void {
+    const tuck = this.tuck;
+    // The tuck goes on top of the clip: take last frame's off first, as a clip that does not key the bone leaves it in place.
+    if (tuck) tuck.bone.quaternion.multiply(this.tuckUndo.copy(this.tuckApplied).invert());
+    this.calmIdle();
     this.mixer.update(dt);
+    if (tuck) {
+      this.tuckApplied.setFromAxisAngle(tuck.axis, tuck.rad * THREE.MathUtils.clamp(this.aim, 0, 1));
+      tuck.bone.quaternion.multiply(this.tuckApplied);
+    }
   }
 }
 
-/** The two models are one author's, with one pair of gloves, so the shotgun uses the pistol's glove textures. */
+/** The two models carry the same pair of gloves, so the shotgun uses the pistol's glove textures. */
 function shareGloveTextures(from: GlbWeapon, to: GlbWeapon): void {
   const gloveOf = (w: GlbWeapon): THREE.MeshStandardMaterial | null => {
     let found: THREE.MeshStandardMaterial | null = null;

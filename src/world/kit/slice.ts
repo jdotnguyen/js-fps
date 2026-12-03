@@ -2780,7 +2780,7 @@ const GEN: Record<string, Gen> = {
       const x = -w / 2 + 0.2 + i * ((w - 0.4) / (slots - 1));
       pb.add(slab(0.08, 0.06, 0.12), m.rubber, at(x, 1.85, 0.1));
       pb.add(slab(0.08, 0.06, 0.12), m.rubber, at(x, 0.62, 0.1));
-      if (i < empty) continue;
+      if (i < empty || !boolParam(p, 'guns', true)) continue; // `guns: false`: the room hangs its own models here
       pb.add(slab(0.05, 1.05, 0.12), m.black, at(x, 1.2, 0.06));
       pb.add(slab(0.06, 0.25, 0.18), stockMat, at(x, 0.85, 0.04));
     }

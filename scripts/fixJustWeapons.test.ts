@@ -11,10 +11,10 @@ import * as THREE from 'three';
 import { REPAIRS, SIZE, repairPixels } from './lib/pistolTextures.mjs';
 
 /**
- * The first-person weapon models as `scripts/fix-just-weapons-glb.mjs` writes them (swap-viewmodels-to-just-models): the
- * clips and bones the viewmodel code names, no rig leftovers, the author's licence, a size budget, and above all that every
- * gun part sits on its bones in the rest pose. The Sketchfab files fail that last check by a factor of 17 or more. The test
- * reads the committed assets, since the sources live outside the repo.
+ * The first-person pistol as `scripts/fix-just-weapons-glb.mjs` writes it (swap-viewmodels-to-just-models): the clips and
+ * bones the viewmodel code names, no rig leftovers, the author's licence, a size budget, and above all that every gun part
+ * sits on its bones in the rest pose. The Sketchfab file fails that last check by a factor of 17 or more. The test reads the
+ * committed asset, since the sources live outside the repo. The shotgun is now the Benelli (buildBenelliViewmodel.test.ts).
  */
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -62,7 +62,6 @@ const clipNames = (doc: Document): string[] => doc.getRoot().listAnimations().ma
 
 const GUNS = {
   'pistol.glb': { clips: ['Take', 'Shoot', 'Reload', 'Hide'], bones: ['Base', 'Up', 'Mag'], maxMB: 3.0 },
-  'shotgun.glb': { clips: ['Take', 'Watch', 'Shoot', 'ReloadStart', 'Reload', 'ReloadEnd', 'Hide'], bones: ['Base', 'Pump', 'Shell'], maxMB: 2.5 },
 } as const;
 
 for (const [file, want] of Object.entries(GUNS)) {
@@ -135,25 +134,4 @@ test('pistol: no decal colour where decals were painted out (remove-pistol-decal
     // The metal is grey; a few pixels are allowed for WebP's colour noise.
     assert.ok(coloured <= 4, `${repair.name}: ${coloured} blue, orange or yellow pixels`);
   }
-});
-
-test('shotgun: the body lies along the barrel between the Base and Pump bones, about a metre long next to a hand', async () => {
-  const doc = await load('shotgun.glb');
-  const body = restBounds(doc, meshNamed(doc, 'Remington870_Material.001_0'));
-  const sight = restBounds(doc, meshNamed(doc, 'Remington870.001_Material.001_0'));
-  const shell = restBounds(doc, meshNamed(doc, 'Cylinder_Material.005_0'));
-  const base = boneAt(doc, 'Base');
-  const pump = boneAt(doc, 'Pump');
-  const size = body.getSize(new THREE.Vector3());
-  assert.ok(size.z > 40 && size.z < 44, `body length ${size.z.toFixed(1)} units (a hand is 8)`);
-  const c = body.getCenter(new THREE.Vector3());
-  assert.ok(c.z > base.z && c.z < pump.z, `body centre z ${c.z.toFixed(1)} between Base ${base.z.toFixed(1)} and Pump ${pump.z.toFixed(1)}`);
-  assert.ok(Math.abs(c.x - base.x) < 3 && Math.abs(c.y - base.y) < 4, 'and on the gun, not beside it');
-  // The sight sits on top of the barrel: inside the body's footprint along its length, above its middle.
-  const sc = sight.getCenter(new THREE.Vector3());
-  assert.ok(sc.z > body.min.z && sc.z < body.max.z, 'the sight is on the body');
-  assert.ok(sc.y > c.y, 'on top');
-  assert.ok(sight.getSize(new THREE.Vector3()).length() < 12, 'and small');
-  // The shell is held at the Shell bone.
-  assert.ok(shell.getCenter(new THREE.Vector3()).distanceTo(boneAt(doc, 'Shell')) < 4, 'the shell is at the Shell bone');
 });

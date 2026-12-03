@@ -1874,9 +1874,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         case 'slide':
           audio.play('pistolReloadSlide', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
           break;
-        case 'pump':
-          audio.play('shotgunPump', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
-          break;
       }
     });
     events.on('weapon:shellInsert', () => audio.play('shotgunShell', { bus: 'sfx', gain: 0.8, reverb: 0.2, rate: 0.96 + Math.random() * 0.08 }));

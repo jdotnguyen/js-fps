@@ -1,5 +1,25 @@
 {
   "props": {
+    "benelli_m4": {
+      "url": "assets/models/props/benelli_m4.glb",
+      "size": [
+        0.19,
+        1,
+        0.058
+      ],
+      "triangles": 1227,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 786432,
+      "bytes": 240020,
+      "parts": [],
+      "source": {
+        "title": "Shotgun Benelli M4",
+        "author": "drollShark",
+        "licence": "CC BY 4.0",
+        "url": "https://sketchfab.com/3d-models/shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b"
+      }
+    },
     "bloom_growth_a": {
       "url": "assets/models/props/bloom_growth_a.glb",
       "size": [

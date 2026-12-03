@@ -7,6 +7,9 @@
 /** Which way the model's front faces in the source file; the import turns it to the kit's -Z. */
 export type Front = '-z' | '+z' | '-x' | '+x';
 
+/** Which source axis points up, for a model that lies on its side in the file. */
+export type Upright = '-z' | '+z' | '-x' | '+x';
+
 /** Selects source meshes: by node name (exact), by name prefix (`foo*`), by material name (`mat:foo`) or by node index (`#7`). */
 export type Selector = string;
 
@@ -41,6 +44,10 @@ export interface PropSource {
   /** Real height of the imported prop in metres; the model is scaled uniformly to it. */
   height: number;
   front?: Front;
+  /** The source axis that should point up, for a model lying on its side in the file (a long gun, say). It is stood on end before `front` turns it. */
+  upright?: Upright;
+  /** Source nodes (exact names) whose own transform is cleared before import, e.g. a viewer tilt on a wrapper node. */
+  resetTransform?: string[];
   /** Most triangles the imported model may have. */
   triBudget: number;
   /** Texture density (default 1024 px per metre of the largest dimension). */
@@ -56,6 +63,7 @@ export interface PropSource {
 }
 
 const REQUIRED_STRINGS = ['id', 'source', 'licence', 'author', 'title', 'url'] as const;
+const UPRIGHTS: readonly string[] = ['+x', '-x', '+z', '-z'];
 const FRONTS: readonly string[] = ['-z', '+z', '-x', '+x'];
 
 /** Problems with one config entry (empty when it is usable). */
@@ -69,7 +77,9 @@ export function entryProblems(raw: unknown): string[] {
   if (!(typeof e.height === 'number' && e.height > 0)) out.push('missing height (metres, > 0)');
   if (!(typeof e.triBudget === 'number' && e.triBudget >= 12)) out.push('missing triBudget (>= 12)');
   if (e.front !== undefined && !FRONTS.includes(e.front as string)) out.push(`front must be one of ${FRONTS.join(', ')}`);
+  if (e.upright !== undefined && !UPRIGHTS.includes(e.upright as string)) out.push(`upright must be one of ${UPRIGHTS.join(', ')}`);
   if (e.texturePxPerM !== undefined && !(typeof e.texturePxPerM === 'number' && e.texturePxPerM > 0)) out.push('texturePxPerM must be > 0');
+  if (e.resetTransform !== undefined && !(Array.isArray(e.resetTransform) && (e.resetTransform as unknown[]).every((s) => typeof s === 'string'))) out.push('resetTransform must be a list of node names');
   for (const k of ['keep', 'drop'] as const) {
     if (e[k] !== undefined && !(Array.isArray(e[k]) && (e[k] as unknown[]).every((s) => typeof s === 'string'))) out.push(`${k} must be a list of selectors`);
   }

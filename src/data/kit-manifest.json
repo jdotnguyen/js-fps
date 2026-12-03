@@ -1,5 +1,6 @@
 {
   "glb": {
+    "benelli_m4": "assets/models/props/benelli_m4.glb",
     "bloom_growth_a": "assets/models/props/bloom_growth_a.glb",
     "bloom_growth_b": "assets/models/props/bloom_growth_b.glb",
     "bloom_growth_c": "assets/models/props/bloom_growth_c.glb",

@@ -144,9 +144,25 @@
       "author": "3dmodelscc0",
       "title": "Free CC0 Industrial 3D Models: Cable Drum",
       "url": "https://3dmodelscc0.itch.io/free-cc0-industrial-3d-models",
-      "height": 1.0,
+      "height": 1,
       "triBudget": 2500,
       "texturePxPerM": 512
+    },
+    {
+      "id": "benelli_m4",
+      "source": "shotgun_benelli_m4.glb",
+      "licence": "CC BY 4.0",
+      "author": "drollShark",
+      "title": "Shotgun Benelli M4",
+      "url": "https://sketchfab.com/3d-models/shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b",
+      "height": 1,
+      "upright": "+x",
+      "resetTransform": [
+        "Sketchfab_model"
+      ],
+      "triBudget": 1500,
+      "texturePxPerM": 512,
+      "front": "+x"
     }
   ]
 }

@@ -9,9 +9,10 @@ import { CUES, Viewmodel, type WeaponCue } from './viewmodel.ts';
 import type { WeaponId } from './rig.ts';
 
 /**
- * The weapon viewmodels' behaviour (swap-viewmodels-to-just-models, spec `weapon-viewmodels`): the pistol's single reload at its
- * authored length, the shotgun's one-clip shot and pump and its shell-by-shell reload, with the sound cues on the clips'
- * own times. The rigs here are hand-made (one bone, the real clip lengths), so only the state machine is under test.
+ * The weapon viewmodels' behaviour (swap-viewmodels-to-just-models, benelli-viewmodel, spec `weapon-viewmodels`): the pistol's
+ * single reload at its authored length; the shotgun's semi-automatic shot, its last shot locking the bolt back, its full reload
+ * from empty and its shell-by-shell reload otherwise, with the cues on the clips' own times. The rigs here are hand-made (one
+ * bone, the real clip lengths), so only the state machine is under test.
  */
 
 const DT = 1 / 60;
@@ -47,7 +48,7 @@ function rig(reducedMotion = false, show: { armed: boolean; visible: boolean } =
   const player = { yaw: 0, pitch: 0, velocity: new THREE.Vector2(), sprinting: false, aimBlend: 0, addKick() {} } as unknown as Player;
   const models: Record<WeaponId, GlbWeapon> = {
     pistol: weapon('pistol', { Take: 0.33, Shoot: 0.33, Reload: 3.67, Hide: 0.47 }),
-    shotgun: weapon('shotgun', { Take: 0.63, Shoot: 1.04, ReloadStart: 0.63, Reload: 0.71, ReloadEnd: 0.71, Hide: 0.63 }),
+    shotgun: weapon('shotgun', { Idle: 2.98, Shoot: 0.65, ShootLast: 2.15, ReloadOne: 1.65, ReloadOne2: 1.87, ReloadOneLoop: 0.802, ReloadOne2Loop: 0.926, ReloadFull: 7.07 }),
   };
   const vm = new Viewmodel({
     scene: new THREE.Scene(),
@@ -159,7 +160,7 @@ test('the shotgun focus fades out while a reload takes the gun off the sights, a
   r.step(2);
   r.player.aimBlend = 1;
   fireShots(r, 1, 1);
-  assert.equal(focus(r).amount, 1, 'a shot and the pump leave the focus alone');
+  assert.equal(focus(r).amount, 1, 'a shot leaves the focus alone');
   r.press('reload');
   r.step(0.6);
   assert.ok(r.vm.reloading);
@@ -169,7 +170,7 @@ test('the shotgun focus fades out while a reload takes the gun off the sights, a
   assert.equal(focus(r).amount, 1);
 });
 
-/** Fire `n` shots, leaving the cooldown (and for the shotgun the pump) between them. */
+/** Fire `n` shots, leaving the cooldown between them. */
 function fireShots(r: Rig, n: number, gap: number): void {
   for (let i = 0; i < n; i++) {
     r.press('fire');
@@ -244,48 +245,163 @@ function toShotgun(r: Rig): void {
   r.log.length = 0;
 }
 
-test('shotgun: a shot is one motion, the pump sound and hull come 0.58 s in, and the next shot waits for the pump to be home', () => {
+test('shotgun: a shot is the recoil and the bolt cycling, the hull leaves 0.05 s in, and the next shot is ready at 0.65 s', () => {
   const r = rig();
   toShotgun(r);
   const t0 = r.now();
   r.press('fire');
-  r.step(0.5);
+  r.step(0.45);
   r.press('fire');
   assert.equal(times(r, 'fired shotgun').length, 1, 'too soon for a second shot');
-  r.step(0.5);
-  const pump = (times(r, 'cue pump')[0] ?? NaN) - t0;
-  assert.ok(Math.abs(pump - CUES.shotgun.pump) < 0.06, `pump cue at ${pump}`);
-  assert.equal(times(r, 'cue pump').length, 1);
+  const eject = (times(r, 'cue eject')[0] ?? NaN) - t0;
+  assert.ok(Math.abs(eject - CUES.shotgun.eject) < 0.04, `eject cue at ${eject}`);
+  assert.equal(times(r, 'cue eject').length, 1);
+  r.step(0.2);
   r.press('fire');
-  assert.equal(times(r, 'fired shotgun').length, 2, 'ready again by 0.85 s');
+  assert.equal(times(r, 'fired shotgun').length, 2, 'ready again by 0.65 s');
+  assert.equal(r.models.shotgun.clip, 'Shoot');
 });
 
-test('shotgun: a reload is an opening, one loading motion per shell, then a closing motion that racks the pump', () => {
+test('shotgun: the last shell locks the bolt back, and the gun stays open until it is reloaded', () => {
   const r = rig();
   toShotgun(r);
-  fireShots(r, 3, 0.95);
+  fireShots(r, 5, 0.7);
+  assert.equal(r.models.shotgun.clip, 'Idle', 'back at rest between shots');
+  r.press('fire');
+  assert.equal(r.vm.ammoOf('shotgun').loaded, 0);
+  assert.equal(r.models.shotgun.clip, 'ShootLast');
+  r.step(4);
+  assert.equal(times(r, 'cue eject').length, 6, 'the last hull still leaves');
+  assert.equal(r.models.shotgun.clip, 'ShootLast', 'held open, not back to the closed rest pose');
+  r.press('reload');
+  assert.equal(r.models.shotgun.clip, 'ReloadFull');
+});
+
+/** The clips the shotgun plays over the next `seconds`, starting with the current one, in order (repeats merged). */
+function clipTrail(r: Rig, seconds: number): (string | null)[] {
+  const trail = [r.models.shotgun.clip];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    r.step(DT);
+    if (r.models.shotgun.clip !== trail[trail.length - 1]) trail.push(r.models.shotgun.clip);
+  }
+  return trail;
+}
+
+test('shotgun: a part-full reload rolls the gun in once, loads the rest with the loop pass by pass, and rolls it out once', () => {
+  const r = rig();
+  toShotgun(r);
+  fireShots(r, 3, 0.7);
   assert.equal(r.vm.ammoOf('shotgun').loaded, 3);
   r.log.length = 0;
   const t0 = r.now();
   r.press('reload');
+  assert.equal(r.models.shotgun.clip, 'ReloadOne');
+  const { at, enter, shell } = CUES.shotgun.loops.ReloadOne;
+  const pass = 0.802;
+  r.step(at + 0.05);
+  assert.equal(r.models.shotgun.clip, 'ReloadOneLoop', 'the loop takes over from ReloadOne as the hand rests after the first shell');
   r.step(4);
-  const shells = times(r, 'shell').map((t) => +(t - t0).toFixed(2));
+  const shells = times(r, 'shell').map((t) => t - t0);
+  // Joined at `enter`, the loop runs out its pass (back to the saddle), then each pass loads a shell.
+  const first = at + pass - enter;
+  const want = [CUES.shotgun.shellOne, first + shell, first + pass + shell];
   assert.equal(shells.length, 3, 'three shells go in');
-  assert.ok(Math.abs(shells[0]! - (0.63 + CUES.shotgun.shell)) < 0.06, `first shell at ${shells[0]}`);
-  assert.ok(Math.abs(shells[1]! - shells[0]! - 0.71) < 0.06, 'one shell per 0.71 s motion');
-  const pump = (times(r, 'cue pump')[0] ?? NaN) - t0;
-  assert.ok(Math.abs(pump - (0.63 + 3 * 0.71 + CUES.shotgun.pumpEnd)) < 0.08, `closing rack at ${pump}`);
-  assert.ok(Math.abs((times(r, 'reloaded shotgun')[0] ?? NaN) - t0 - (0.63 + 3 * 0.71 + 0.71)) < 0.08);
+  shells.forEach((t, i) => assert.ok(Math.abs(t - want[i]!) < 0.06, `shell ${i + 1} at ${t.toFixed(2)}, not ${want[i]!.toFixed(2)}`));
+  // After the third, the hand rests (`enter`) and ReloadOne goes on from `at` to its end.
+  const done = (times(r, 'reloaded shotgun')[0] ?? NaN) - t0;
+  assert.ok(Math.abs(done - (first + pass + enter + (1.65 - at))) < 0.08, `reloaded at ${done.toFixed(2)}`);
   assert.equal(r.vm.ammoOf('shotgun').loaded, 6);
+  assert.equal(r.models.shotgun.clip, 'Idle');
+});
+
+test('shotgun: part-full reloads take ReloadOne and ReloadOne2 in turn, each with its own loop and nothing of the other', () => {
+  const r = rig();
+  toShotgun(r);
+  fireShots(r, 3, 0.7);
+  r.press('reload');
+  assert.deepEqual(clipTrail(r, 4), ['ReloadOne', 'ReloadOneLoop', 'ReloadOne', 'Idle']);
+  fireShots(r, 2, 0.7);
+  r.log.length = 0;
+  const t0 = r.now();
+  r.press('reload');
+  assert.equal(r.models.shotgun.clip, 'ReloadOne2');
+  assert.deepEqual(clipTrail(r, 4), ['ReloadOne2', 'ReloadOne2Loop', 'ReloadOne2', 'Idle']);
+  const { at, enter, shell } = CUES.shotgun.loops.ReloadOne2;
+  const shells = times(r, 'shell').map((t) => t - t0);
+  const want = [CUES.shotgun.shellOne2, at + 0.926 - enter + shell];
+  shells.forEach((t, i) => assert.ok(Math.abs(t - want[i]!) < 0.06, `shell ${i + 1} at ${t.toFixed(2)}, not ${want[i]!.toFixed(2)}`));
+  assert.equal(r.vm.ammoOf('shotgun').loaded, 6);
+  fireShots(r, 1, 0.7);
+  r.press('reload');
+  assert.equal(r.models.shotgun.clip, 'ReloadOne', 'and back to ReloadOne');
+});
+
+test('shotgun: one shell missing plays ReloadOne straight through, without the loop', () => {
+  const r = rig();
+  toShotgun(r);
+  fireShots(r, 1, 0.7);
+  r.log.length = 0;
+  const t0 = r.now();
+  r.press('reload');
+  assert.deepEqual(clipTrail(r, 2), ['ReloadOne', 'Idle']);
+  assert.ok(Math.abs((times(r, 'reloaded shotgun')[0] ?? NaN) - t0 - 1.65) < 0.08);
+  assert.equal(r.vm.ammoOf('shotgun').loaded, 6);
+});
+
+test('shotgun: with the reserve running out mid-loop, the pass finishes and the gun rolls out', () => {
+  const r = rig();
+  toShotgun(r);
+  r.vm.setAmmo('shotgun', 2, 2);
+  r.log.length = 0;
+  const t0 = r.now();
+  r.press('reload');
+  r.step(4);
+  const { at, enter } = CUES.shotgun.loops.ReloadOne;
+  assert.equal(times(r, 'shell').length, 2);
+  const done = (times(r, 'reloaded shotgun')[0] ?? NaN) - t0;
+  assert.ok(Math.abs(done - (at + 0.802 - enter + enter + (1.65 - at))) < 0.08, `reloaded at ${done.toFixed(2)}`);
+  assert.deepEqual(r.vm.ammoOf('shotgun'), { loaded: 4, reserve: 0 });
+});
+
+test('shotgun: from empty, the full reload loads shell by shell and goes on to the bolt once the gun is full', () => {
+  const r = rig();
+  toShotgun(r);
+  r.vm.setAmmo('shotgun', 0, 18);
+  r.log.length = 0;
+  const t0 = r.now();
+  r.press('reload');
+  assert.equal(r.models.shotgun.clip, 'ReloadFull');
+  r.step(7);
+  const shells = times(r, 'shell').map((t) => t - t0);
+  assert.equal(shells.length, 6, 'six shells: the seventh in the clip does not fit');
+  shells.forEach((t, i) => assert.ok(Math.abs(t - CUES.shotgun.shellFull[i]!) < 0.06, `shell ${i + 1} at ${t.toFixed(2)}`));
+  // After the sixth the clip skips its seventh shell and goes on from the hand on the bolt.
+  const done = (times(r, 'reloaded shotgun')[0] ?? NaN) - t0;
+  assert.ok(Math.abs(done - (CUES.shotgun.shellFull[5]! + 7.07 - CUES.shotgun.fullEnd)) < 0.08, `reloaded at ${done.toFixed(2)}`);
+  assert.deepEqual(r.vm.ammoOf('shotgun'), { loaded: 6, reserve: 12 });
+});
+
+test('shotgun: a full reload with two shells left loads them and goes on to the bolt', () => {
+  const r = rig();
+  toShotgun(r);
+  r.vm.setAmmo('shotgun', 0, 2);
+  r.log.length = 0;
+  const t0 = r.now();
+  r.press('reload');
+  r.step(4);
+  assert.equal(times(r, 'shell').length, 2);
+  const done = (times(r, 'reloaded shotgun')[0] ?? NaN) - t0;
+  assert.ok(Math.abs(done - (CUES.shotgun.shellFull[1]! + 7.07 - CUES.shotgun.fullEnd)) < 0.08, `reloaded at ${done.toFixed(2)}`);
+  assert.deepEqual(r.vm.ammoOf('shotgun'), { loaded: 2, reserve: 0 });
 });
 
 test('shotgun: firing mid-reload ends it at once with the shells already loaded kept', () => {
   const r = rig();
   toShotgun(r);
-  fireShots(r, 3, 0.95);
+  fireShots(r, 3, 0.7);
   r.log.length = 0;
   r.press('reload');
-  r.step(0.63 + CUES.shotgun.shell + 0.1);
+  r.step(CUES.shotgun.shellOne + 0.1);
   assert.equal(times(r, 'shell').length, 1);
   assert.equal(r.vm.ammoOf('shotgun').loaded, 4);
   r.press('fire');
@@ -299,7 +415,7 @@ test('shotgun: firing mid-reload ends it at once with the shells already loaded 
 test('shotgun: with no shell loaded yet, firing mid-reload does nothing', () => {
   const r = rig();
   toShotgun(r);
-  fireShots(r, 6, 0.95);
+  fireShots(r, 6, 0.7);
   assert.equal(r.vm.ammoOf('shotgun').loaded, 0);
   r.log.length = 0;
   r.press('reload');
@@ -310,20 +426,45 @@ test('shotgun: with no shell loaded yet, firing mid-reload does nothing', () => 
   assert.ok(times(r, 'shell').length >= 1, 'the reload carries on');
 });
 
-const cuesIn = (r: Rig): `cue ${WeaponCue}`[] => r.log.filter((e) => e.what.startsWith('cue ')).map((e) => e.what as `cue ${WeaponCue}`);
-/** From pressing the pistol's key with the shotgun out to its slide sound: Hide, Take, then the rack up to the cue. */
-const PISTOL_RACK_AT = 0.63 + 0.33 + (CUES.pistol.slide - CUES.pistol.rackFrom);
+test('shotgun: with no draw or holster clip a switch lowers it out of view and raises it, at rest', () => {
+  const r = rig();
+  r.press('weapon2');
+  const root = r.models.shotgun.root;
+  r.step(0.47 + 0.05); // the pistol's Hide, then the shotgun starts up
+  assert.equal(r.vm.weapon, 'shotgun');
+  const rising = root.position.y;
+  r.step(1);
+  assert.ok(root.position.y > rising + 0.1, `it rises into view (${rising.toFixed(3)} -> ${root.position.y.toFixed(3)})`);
+  assert.equal(r.models.shotgun.clip, 'Idle');
+  const up = root.position.y;
+  r.press('weapon1');
+  r.step(0.2);
+  assert.ok(root.position.y < up - 0.1, 'and drops away as the pistol is chosen');
+});
 
-test('the draw racks the shotgun pump, and the pistol draw ends in a slide rack with one sound', () => {
+test('shotgun: at rest it plays its idle loop, and holds still with reduced motion', () => {
+  const moving = rig();
+  toShotgun(moving);
+  assert.equal(moving.models.shotgun.clip, 'Idle');
+  const still = rig(true);
+  toShotgun(still);
+  assert.equal(still.models.shotgun.clip, 'Rest');
+});
+
+const cuesIn = (r: Rig): `cue ${WeaponCue}`[] => r.log.filter((e) => e.what.startsWith('cue ')).map((e) => e.what as `cue ${WeaponCue}`);
+/** From pressing the pistol's key with the shotgun out to its slide sound: the shotgun's drop, Take, then the rack up to the cue. */
+const PISTOL_RACK_AT = 0.3 + 0.33 + (CUES.pistol.slide - CUES.pistol.rackFrom);
+
+test('the shotgun comes up without a sound, and the pistol draw ends in a slide rack with one sound', () => {
   const r = rig();
   r.press('weapon2');
   r.step(2);
-  assert.deepEqual(cuesIn(r), ['cue pump'], 'the shotgun racks as it comes up');
+  assert.deepEqual(cuesIn(r), [], 'the shotgun has no rack to make on the way up');
   r.log.length = 0;
   const loaded = r.vm.ammoOf('pistol').loaded;
   const t0 = r.now();
   r.press('weapon1');
-  r.step(1.1);
+  r.step(0.9);
   assert.equal(r.models.pistol.clip, 'Reload', 'the rack is the end of the reload motion');
   assert.equal(r.vm.reloading, false, 'but it is not a reload');
   r.step(2);
@@ -338,7 +479,7 @@ test('pistol: a shot cuts the draw rack short, without its sound', () => {
   const r = rig();
   toShotgun(r);
   r.press('weapon1');
-  r.step(0.63 + 0.33 + 0.2);
+  r.step(0.3 + 0.33 + 0.2);
   r.press('fire');
   assert.equal(times(r, 'fired pistol').length, 1, 'the rack does not hold the trigger');
   r.step(2);

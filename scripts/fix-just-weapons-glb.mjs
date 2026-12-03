@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Builds the first-person weapon viewmodels (swap-viewmodels-to-just-models): "AnimatedPistol" and "Animated Shotgun" by
- * JUST (https://sketchfab.com/teenjust500), CC BY 4.0 (credited in CREDITS.md).
+ * Builds the first-person pistol viewmodel (swap-viewmodels-to-just-models): "AnimatedPistol" by JUST
+ * (https://sketchfab.com/teenjust500), CC BY 4.0 (credited in CREDITS.md). It also built JUST's "Animated Shotgun" until the
+ * shotgun became the Benelli M4 (scripts/build-benelli-viewmodel.mjs, benelli-viewmodel); the shotgun notes below are history.
  *
- *   node scripts/fix-just-weapons-glb.mjs <pistol.glb> <pistol.fbx> <shotgun.glb> <shotgun.fbx> <pistol-2k.glb> [outDir]
+ *   node scripts/fix-just-weapons-glb.mjs <pistol.glb> <pistol.fbx> <pistol-2k.glb> [outDir]
  *   node scripts/fix-just-weapons-glb.mjs textures <pistol-2k.glb> [pistol.glb] [out.glb]
  *
- * The first writes outDir/pistol.glb and outDir/shotgun.glb (default public/assets/models/weapons). The second only redoes
+ * The first writes outDir/pistol.glb (default public/assets/models/weapons). The second only redoes
  * the pistol's gun textures on a built model (default: the shipped one, in place); geometry, skin and clips come out unchanged.
  * The sources live outside the repo (Sketchfab downloads: the glTF and the author's FBX of each model); keep your own copy
  * to rebuild.
@@ -281,7 +282,7 @@ async function retexture(texturesPath, modelPath, outPath) {
 
 const SHIPPED = join(ROOT, 'public/assets/models/weapons');
 const USAGE = `usage:
-  node scripts/fix-just-weapons-glb.mjs <pistol.glb> <pistol.fbx> <shotgun.glb> <shotgun.fbx> <pistol-2k.glb> [outDir]
+  node scripts/fix-just-weapons-glb.mjs <pistol.glb> <pistol.fbx> <pistol-2k.glb> [outDir]
   node scripts/fix-just-weapons-glb.mjs textures <pistol-2k.glb> [pistol.glb] [out.glb]`;
 const args = process.argv.slice(2);
 if (args[0] === 'textures') {
@@ -292,11 +293,10 @@ if (args[0] === 'textures') {
   }
   await retexture(texturesPath, modelPath, outPath);
 } else {
-  const [pistolGlb, pistolFbx, shotgunGlb, shotgunFbx, texturesPath, outDir = SHIPPED] = args;
-  if (!pistolGlb || !pistolFbx || !shotgunGlb || !shotgunFbx || !texturesPath || !existsSync(texturesPath)) {
+  const [pistolGlb, pistolFbx, texturesPath, outDir = SHIPPED] = args;
+  if (!pistolGlb || !pistolFbx || !texturesPath || !existsSync(texturesPath)) {
     console.error(USAGE);
     process.exit(1);
   }
   await build('pistol', pistolGlb, pistolFbx, outDir, texturesPath);
-  await build('shotgun', shotgunGlb, shotgunFbx, outDir);
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { loadWeaponModels, type ClipName, type GlbWeapon, type PlayOptions } from './glbWeapons.ts';
+import { GlbWeapon, loadWeaponModels, WEAPON_MODELS, type ClipName, type PlayOptions } from './glbWeapons.ts';
 import type { WeaponId } from './rig.ts';
 
 /**
@@ -12,6 +12,8 @@ export interface Lab {
   show(id: WeaponId): GlbWeapon;
   /** Show a weapon built elsewhere (e.g. from a GLB under inspection) in place of the current one. */
   use(weapon: GlbWeapon): GlbWeapon;
+  /** Load a GLB under inspection (served path, e.g. assets/models/weapons/x.glb) with a weapon's spec, and show it. */
+  load(url: string, as?: WeaponId): Promise<GlbWeapon>;
   play(clip: ClipName, opts?: PlayOptions): void;
   cam(px: number, py: number, pz: number, tx?: number, ty?: number, tz?: number, fov?: number): void;
   weapon: GlbWeapon | null;
@@ -62,6 +64,11 @@ export async function runLab(renderer: THREE.WebGLRenderer): Promise<void> {
       scene.add(active.root);
       lab.weapon = active;
       return active;
+    },
+    async load(url, as = 'shotgun') {
+      const { createGltfLoader } = await import('../gltf.ts');
+      const gltf = await (await createGltfLoader()).loadAsync(url);
+      return lab.use(new GlbWeapon(as, gltf, { ...WEAPON_MODELS[as], url }));
     },
     play(clip, opts) {
       active?.play(clip, opts);

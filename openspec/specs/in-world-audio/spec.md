@@ -189,11 +189,11 @@ Infected SHALL groan from where they stand when they notice someone, and one inf
 - **THEN** it makes no groan until it wakes
 
 ### Requirement: Weapon sounds follow the animation
-Weapon handling sounds (magazine out and in, slide, pump) SHALL be triggered by cue points in the weapon animation, not by timers, so sound and motion stay in sync at any frame rate.
+Weapon handling sounds (magazine out and in, slide, a shotgun shell going in) SHALL be triggered by cue points in the weapon animation, not by timers, so sound and motion stay in sync at any frame rate.
 
-#### Scenario: Shotgun pump
-- **WHEN** the shotgun fires and its pump animation plays
-- **THEN** the rack and slam sounds land on the pump motion
+#### Scenario: Shotgun shells
+- **WHEN** Jay reloads the shotgun, in either loading style or from empty
+- **THEN** each shell's sound lands as the hand pushes that shell into the tube
 
 ### Requirement: Sequence sound steps
 Sequences SHALL be able to play a named sound (optionally at a world position), set the ambience, and start or stop the radio. A `music` step SHALL either control the music or be rejected when content is validated; it SHALL NOT be skipped silently at runtime. A `music` step MAY set the level its track plays at, from silent to full (the default); naming the playing track again SHALL ease it to the new level without restarting it. Pausing SHALL hold the track with the rest of the scene, and the pause menu SHALL play the menu theme at its own pause level. A sound step MAY ask to land on the score's next beat; it SHALL then play on that beat, or at once when no score is playing.
@@ -269,15 +269,15 @@ footstep followed by water dripping off Jay.
 - **THEN** a landing splash plays, and no dry landing footstep plays
 
 ### Requirement: Spent casings land after the gun ejects them
-Each pistol shot SHALL eject a spent brass casing, and each shotgun pump SHALL eject a spent hull on the pump motion, not on the shot. The casing SHALL be heard landing 0.35 s to 0.7 s after it leaves the gun, from a point on the floor 0.4 m to 1.5 m to the shooter's right. A dry fire SHALL eject nothing. Inserting shells during a reload SHALL eject nothing.
+Each pistol shot SHALL eject a spent brass casing, and each shotgun shot SHALL eject a spent hull as the semi-automatic's bolt cycles back, not at the moment of the shot. The casing SHALL be heard landing 0.35 s to 0.7 s after it leaves the gun, from a point on the floor 0.4 m to 1.5 m to the shooter's right. A dry fire SHALL eject nothing. Inserting shells during a reload SHALL eject nothing.
 
 #### Scenario: Pistol shot
 - **WHEN** Jay fires the pistol once while standing on a concrete floor
 - **THEN** a single brass casing is heard landing to his right about half a second after the shot
 
-#### Scenario: Shotgun hull on the pump
-- **WHEN** Jay fires the shotgun and the pump animation racks it
-- **THEN** the hull is heard landing after the pump's rack-back, not at the moment of the shot
+#### Scenario: Shotgun hull as the bolt cycles
+- **WHEN** Jay fires the shotgun
+- **THEN** the hull leaves the port as the bolt comes back and is heard landing after that, not at the moment of the shot
 
 #### Scenario: Dry fire
 - **WHEN** Jay pulls the trigger on an empty pistol
@@ -759,7 +759,7 @@ A pickup sound SHALL play only when a supply is actually collected. A supply tha
 
 #### Scenario: Taking the shotgun
 - **WHEN** Jay takes the shotgun from the armory rack
-- **THEN** the shotgun is drawn with its pump sound and no pickup sound plays
+- **THEN** the shotgun rises into view and no pickup sound plays
 
 ### Requirement: Pickup sounds are heard as the player's own
 A pickup sound SHALL be heard at the listener, without direction, distance falloff or occlusion, and SHALL follow the SFX volume setting. Repeated pickups of one kind SHALL vary in take or pitch. A pickup sound SHALL NOT count as a noise for infected hearing. If its recording is not available, the supply SHALL still be collected, silently.

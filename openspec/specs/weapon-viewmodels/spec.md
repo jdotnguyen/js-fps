@@ -2,16 +2,16 @@
 
 ## Purpose
 
-Defines how the first-person pistol and shotgun look and play: whose models they are, how the hands sit on screen, how the rest pose behaves, and how reload and pump timing follow the animations.
+Defines how the first-person pistol and shotgun look and play: whose models they are, how the hands sit on screen, how the rest pose behaves, and how firing and reload timing follow the animations.
 
 ## Requirements
 
 ### Requirement: The weapon models are credited and commercially usable
-The first-person pistol SHALL be "AnimatedPistol" and the first-person shotgun "Animated Shotgun", both by JUST (sketchfab.com/teenjust500) and used under CC BY 4.0. Both SHALL be credited in the game's credits with author, link and licence. The game SHALL NOT ship a first-person weapon model under a non-commercial licence.
+The first-person pistol SHALL be "AnimatedPistol" by JUST (sketchfab.com/teenjust500) and the first-person shotgun "FPS Benelli M4 Animations" by Cransh (sketchfab.com/ccransh), both used under CC BY 4.0. Both SHALL be credited in the game's credits with author, link and licence. The game SHALL NOT ship a first-person weapon model under a non-commercial licence.
 
 #### Scenario: Credits list both models
 - **WHEN** the player opens the credits
-- **THEN** the pistol and the shotgun are each listed with "JUST", the model page and "CC BY 4.0"
+- **THEN** the pistol is listed with "JUST" and the shotgun with "Cransh", each with the model page and "CC BY 4.0"
 
 #### Scenario: No non-commercial weapon models
 - **WHEN** the shipped weapon assets are checked against `CREDITS.md`
@@ -61,16 +61,28 @@ The pistol SHALL reload by playing its reload animation at normal speed, 3.7 s, 
 - **WHEN** the player switches weapon during the reload
 - **THEN** the reload is cancelled and no rounds are added
 
-### Requirement: The shotgun fires, pumps and reloads shell by shell
-Firing the shotgun SHALL play one animation that includes the pump, and the spent hull SHALL leave on the pump motion, not on the shot. Reloading SHALL play an opening motion, then one loading motion per shell with the shell added on each, then a closing motion that racks the pump. Firing SHALL interrupt a reload at once when at least one shell is loaded, and the shells already loaded SHALL stay.
+### Requirement: The shotgun fires semi-automatically and reloads shell by shell
+The shotgun SHALL be semi-automatic. Firing SHALL play one animation of the recoil and the bolt cycling, and the spent hull SHALL leave as the bolt cycles. Firing the last shell SHALL lock the bolt back, and the gun SHALL stay open until it is reloaded or put away. A reload of a part-full shotgun SHALL roll the gun in once, load one shell per loading motion until the gun is full or the reserve is out, and roll it back out once. Each part-full reload SHALL use one of the two authored loading styles throughout, and the next part-full reload SHALL use the other. A reload of an empty shotgun SHALL play the full reload from the open bolt, adding its shells one at a time, and once the gun is full or the reserve is out SHALL go on to the bolt being released. Firing SHALL interrupt a reload at once when at least one shell is loaded, and the shells already loaded SHALL stay.
 
 #### Scenario: Firing
 - **WHEN** the player fires the shotgun
-- **THEN** the recoil and the pump rack play as one motion and the hull is ejected as the pump moves
+- **THEN** the recoil and the bolt cycling play as one motion, the hull is ejected as the bolt moves, and no pump is worked
+
+#### Scenario: The last shell
+- **WHEN** the player fires the shotgun's last loaded shell
+- **THEN** the bolt locks back and stays back while the player does nothing
 
 #### Scenario: Loading three shells
-- **WHEN** the player reloads the shotgun with three shells missing and does not interrupt
-- **THEN** the opening motion plays, three shells go in one at a time, the pump is racked, and the shotgun is full
+- **WHEN** the player reloads the shotgun with three shells loaded and three missing, and does not interrupt
+- **THEN** the gun rolls in, three loading motions play, one shell going in with each, the gun rolls back out once, and the shotgun is full
+
+#### Scenario: Loading styles take turns
+- **WHEN** the player makes two part-full reloads of the shotgun, one after the other
+- **THEN** each reload shows a single loading style from start to end, and the second shows the other style
+
+#### Scenario: Reloading from empty
+- **WHEN** the player reloads the empty shotgun with a full reserve and does not interrupt
+- **THEN** the full reload plays from the open bolt, six shells go in one at a time, the bolt is released, and the shotgun is full
 
 #### Scenario: Firing mid-reload
 - **WHEN** the shotgun has one or more shells loaded and the player fires while it is reloading
@@ -177,8 +189,15 @@ At full aim with either weapon, at rest, the weapon's rear and front sights SHAL
 - **WHEN** the player aims either weapon in a 16:9, 4:3 or 21:9 window with the field of view slider at 70 or 95
 - **THEN** the sights stay centred on the crosshair
 
+### Requirement: The support hand never hides the shotgun's front post
+At full aim with the shotgun, no part of either hand SHALL come between the ghost ring and the front post. Where the authored hold puts the support thumb over the sight line, the thumb SHALL tuck down as the gun comes up into aim and return as it leaves.
+
+#### Scenario: Looking through the ring
+- **WHEN** the player aims the shotgun fully and stands still
+- **THEN** the front post is seen whole inside the ghost ring, with no glove in front of it
+
 ### Requirement: Fixed foreground focus during shotgun ADS
-Aiming down the shotgun sights SHALL soften the nearby hands, receiver and ghost ring into a soft halo, sharpen along the barrel, and gradually soften the peripheral scenery toward the sides. The front post, the crosshair, the world seen through the ring and a broad central area of the world SHALL stay sharp. Softness SHALL follow the raise and lower transition, and stay steady at full aim through strafing, shots and the pump.
+Aiming down the shotgun sights SHALL soften the nearby hands, receiver and ghost ring into a soft halo, sharpen along the barrel, and gradually soften the peripheral scenery toward the sides. The front post, the crosshair, the world seen through the ring and a broad central area of the world SHALL stay sharp. Softness SHALL follow the raise and lower transition, and stay steady at full aim through strafing and shots.
 
 #### Scenario: Raise and lower the shotgun
 - **WHEN** the player raises the shotgun into ADS and releases aim halfway through the transition
@@ -188,9 +207,9 @@ Aiming down the shotgun sights SHALL soften the nearby hands, receiver and ghost
 - **WHEN** the player holds shotgun ADS facing a lit doorway
 - **THEN** the ghost ring reads as a soft halo around a sharp front post and a sharp view through the ring, with no dark or bright fringe along the ring's inner edge
 
-#### Scenario: Fire and pump while aimed
-- **WHEN** the player holds shotgun ADS and fires two shots, pumping between them
-- **THEN** the front post remains readable through the recoil and the pump, and the softness does not flicker or drop out
+#### Scenario: Fire twice while aimed
+- **WHEN** the player holds shotgun ADS and fires two shots
+- **THEN** the front post remains readable through the recoil and the bolt cycling, and the softness does not flicker or drop out
 
 #### Scenario: Reload while aimed
 - **WHEN** the player reloads the shotgun while holding aim

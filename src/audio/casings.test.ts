@@ -309,19 +309,19 @@ test('one pistol shot ejects one brass casing', () => {
   assert.deepEqual(b.ejected, ['brass']);
 });
 
-test('a shotgun shot ejects its hull on the pump, not on the shot', () => {
+test('a shotgun shot ejects its hull as the bolt cycles, not on the shot', () => {
   const b = weaponBus();
   b.send('weapon:fired', { weapon: 'shotgun' });
   assert.deepEqual(b.ejected, [], 'nothing at the shot');
-  b.send('weapon:cue', { weapon: 'shotgun', cue: 'pump' });
+  b.send('weapon:cue', { weapon: 'shotgun', cue: 'eject' });
   assert.deepEqual(b.ejected, ['hull']);
-  b.send('weapon:cue', { weapon: 'shotgun', cue: 'pump' });
-  assert.deepEqual(b.ejected, ['hull'], 'a second rack with nothing fired ejects nothing');
+  b.send('weapon:cue', { weapon: 'shotgun', cue: 'eject' });
+  assert.deepEqual(b.ejected, ['hull'], 'a second eject with nothing fired drops nothing');
 });
 
-test('drawing the shotgun, dry fire, reload cues and shell inserts eject nothing', () => {
+test('an eject with nothing fired, dry fire, reload cues and shell inserts eject nothing', () => {
   const b = weaponBus();
-  b.send('weapon:cue', { weapon: 'shotgun', cue: 'pump' });
+  b.send('weapon:cue', { weapon: 'shotgun', cue: 'eject' });
   b.send('weapon:dryFire', { weapon: 'pistol' });
   b.send('weapon:shellInsert', { weapon: 'shotgun' });
   for (const cue of ['magOut', 'magIn', 'slide'] as const) b.send('weapon:cue', { weapon: 'pistol', cue });
@@ -332,7 +332,7 @@ test('ejecting puts nothing on the bus, so infected only ever hear the gunshot',
   const b = weaponBus();
   b.send('weapon:fired', { weapon: 'pistol' });
   b.send('weapon:fired', { weapon: 'shotgun' });
-  b.send('weapon:cue', { weapon: 'shotgun', cue: 'pump' });
+  b.send('weapon:cue', { weapon: 'shotgun', cue: 'eject' });
   assert.deepEqual(b.ejected, ['brass', 'hull']);
   assert.deepEqual(b.emitted, []);
 });

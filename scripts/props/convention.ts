@@ -10,6 +10,13 @@ import { MeshoptSimplifier } from 'meshoptimizer-v1';
 import * as THREE from 'three';
 import { matches, type Front, type PropSource } from './config.ts';
 
+/** Rotation that stands a model on end: the named source axis becomes +Y. */
+const UPRIGHT: Record<string, () => THREE.Matrix4> = {
+  '+x': () => new THREE.Matrix4().makeRotationZ(Math.PI / 2),
+  '-x': () => new THREE.Matrix4().makeRotationZ(-Math.PI / 2),
+  '+z': () => new THREE.Matrix4().makeRotationX(-Math.PI / 2),
+  '-z': () => new THREE.Matrix4().makeRotationX(Math.PI / 2),
+};
 const FRONT_YAW: Record<Front, number> = { '-z': 0, '+z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 };
 
 interface Part {
@@ -208,6 +215,8 @@ export function pruneUnused(doc: Document): void {
 export async function applyConventions(doc: Document, entry: PropSource): Promise<ConventionResult> {
   const root = doc.getRoot();
   const nodes = root.listNodes();
+  // A viewer tilt baked into a wrapper node (Sketchfab's `Sketchfab_model` often carries one) is cleared before anything is read.
+  for (const n of nodes) if (entry.resetTransform?.includes(n.getName())) n.setMatrix([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   for (const a of root.listAnimations()) a.dispose();
   for (const s of root.listSkins()) s.dispose();
   for (const c of root.listCameras()) c.dispose();
@@ -256,6 +265,7 @@ export async function applyConventions(doc: Document, entry: PropSource): Promis
 
   // Face -Z, then scale to height and pivot on the floor centre.
   const yaw = new THREE.Matrix4().makeRotationY(FRONT_YAW[entry.front ?? '-z']);
+  if (entry.upright) yaw.multiply(UPRIGHT[entry.upright]!());
   const box = new THREE.Box3();
   const v = new THREE.Vector3();
   const each = (fn: (g: Geom) => void) => all.forEach(fn);

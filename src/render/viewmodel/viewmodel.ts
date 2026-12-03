@@ -22,7 +22,7 @@ declare module '../../core/events.ts' {
     /** `duration` (s) and `empty` are set for the pistol, whose reload is a fixed-length animation. */
     'weapon:reloadStart': { weapon: WeaponId; duration?: number; empty?: boolean };
     'weapon:reloaded': { weapon: WeaponId; loaded: number; reserve: number };
-    /** A shotgun shell reaches the loading port (once per shell during a reload). */
+    /** A shotgun shell goes into the tube (once per shell during a reload). */
     'weapon:shellInsert': { weapon: WeaponId };
     /** A sound moment inside a weapon animation (see CUES): the audio hangs its samples on these instead of guessing timings. */
     'weapon:cue': { weapon: WeaponId; cue: WeaponCue };
@@ -30,12 +30,12 @@ declare module '../../core/events.ts' {
   }
 }
 
-/** Sound moments, each emitted at a fixed point of a GLB clip (seconds into it, see CUES). */
-export type WeaponCue = 'magOut' | 'magIn' | 'slide' | 'pump';
+/** Sound moments, each emitted at a fixed point of a GLB clip (seconds into it, see CUES). `eject`: the shotgun's spent hull leaves the port. */
+export type WeaponCue = 'magOut' | 'magIn' | 'slide' | 'eject';
 
 /**
  * First-person weapon viewmodels (ADR-0005): the animated pistol and shotgun GLBs (skinned arms + gun,
- * glbWeapons.ts) driven by their own clips for firing, pumping, reloading and drawing, with procedural
+ * glbWeapons.ts) driven by their own clips for firing, reloading and (the pistol) drawing, with procedural
  * sway / bob / recoil springs, aim and sprint poses layered on top. The state machine (ammo, switching,
  * cooldowns) is unchanged; clip lengths set the timings. Ammo here is a local stand-in until the weapon
  * state machine and weapons.json land.
@@ -61,16 +61,33 @@ export const CUES = {
     /** Cross-fade from the drawn pose into the rack, seconds. */
     rackFade: 0.2,
   },
+  // The Benelli M4 (benelli-viewmodel): semi-automatic, so a shot is the recoil and the bolt cycling, with no pump.
   shotgun: {
-    /** Pump sound start, into Shoot: the rack back begins about 0.6 s in. */
-    pump: 0.58,
-    /** The pump is home and the next shot may fire, into Shoot. */
-    ready: 0.85,
-    /** Pump sound start, into Take (the forend slides home as the gun comes up) and into ReloadEnd. */
-    pumpDraw: 0.22,
-    pumpEnd: 0.08,
-    /** Shell-in sound / ammo tick, into each Reload: the shell seats in the tube about 0.07 s later, which is where the sample's transient is. */
-    shell: 0.38,
+    /** The bolt is back and the spent hull leaves the port, into Shoot and ShootLast. */
+    eject: 0.05,
+    /** Shoot has settled and the next shot may fire. */
+    ready: 0.65,
+    /**
+     * Shell-in sound / ammo tick, into ReloadOne and ReloadOne2: the shell seats in the tube 0.07 s later (0.69 s and 0.90 s),
+     * which is where the sample's transient is.
+     */
+    shellOne: 0.62,
+    shellOne2: 0.83,
+    /**
+     * A part-full reload plays one of ReloadOne and ReloadOne2 (in turn, one per reload) with its loop
+     * (scripts/build-benelli-viewmodel.mjs LOOPS, the same times). The clip rolls the gun in and loads the first shell. At
+     * `at`, the hand at rest after the push, with more to load the loop takes over at `enter`, the same pose: the hand goes
+     * back to the side-saddle, takes the next shell, pushes it home (`shell`: its cue, 0.07 s before it seats) and rests
+     * at `enter` again. After the last shell the clip goes on from `at`, back to the grip and the gun rolled out.
+     */
+    loops: {
+      ReloadOne: { loop: 'ReloadOneLoop', at: 0.8, enter: 0.522, shell: 0.358 },
+      ReloadOne2: { loop: 'ReloadOne2Loop', at: 0.95, enter: 0.626, shell: 0.513 },
+    },
+    /** The same, into ReloadFull: its seven shells go in from 0.69 s, one about every 0.83 s. */
+    shellFull: [0.62, 1.43, 2.27, 3.1, 3.94, 4.77, 5.6],
+    /** Where ReloadFull goes on once the gun is full (or the reserve is out): the hand on the bolt, which drops at 6.16 s. */
+    fullEnd: 6.0,
   },
 } as const;
 
@@ -137,19 +154,20 @@ const SPECS: Record<WeaponId, Spec> = {
     },
   },
   shotgun: {
-    feel: { swayPos: -1.2, swayRot: 1.2, weight: 0.5, idle: 1, bob: 1.3, strafe: 0.6, twist: 3, soft: true },
+    // The Idle clip breathes, so the procedural breathing is off (idle: 0).
+    feel: { swayPos: -1.2, swayRot: 1.2, weight: 0.5, idle: 0, bob: 1.3, strafe: 0.6, twist: 3, soft: true },
     mag: 6,
     startReserve: 18,
-    // Shoot is the recoil and then the pump; the next shot waits for the pump to be home.
+    // Shoot is the recoil and the bolt cycling; the next shot waits for it to settle.
     interval: CUES.shotgun.ready,
     recoilZ: 2.1,
     recoilRx: 38,
     kick: 3.6,
     poses: {
-      hip: { p: [0.019, -0.076, -0.025], r: [0, 0, 0] },
-      aim: { p: [-0.0376, -0.0473, -0.0505], r: [0.018, 0.008, 0] },
-      sprint: { p: [0.07, -0.1, -0.06], r: [-0.3, 0.55, -0.2] },
-      lowered: { p: [0.029, -0.45, -0.06], r: [-0.9, 0.3, 0] },
+      hip: { p: [0.0528, -0.096, -0.06], r: [0, 0, 0] },
+      aim: { p: [0.0012, -0.0557, -0.0551], r: [-0.0153, -0.0004, 0] },
+      sprint: { p: [0.104, -0.12, -0.095], r: [-0.3, 0.55, -0.2] },
+      lowered: { p: [0.063, -0.47, -0.095], r: [-0.9, 0.3, 0] },
     },
   },
 };
@@ -165,8 +183,34 @@ export interface AimFocus {
   amount: number;
 }
 
-/** Seconds for the shotgun's focus to leave and return around a reload (about ReloadStart's and ReloadEnd's lengths). */
+/** Seconds for the shotgun's focus to leave and return around a reload (about how long its clips take to tilt the gun away and back). */
 const ON_SIGHTS_TIME = 0.35;
+
+/** A weapon without draw and holster clips (the shotgun) is raised and lowered by the `lowered` pose over these seconds. */
+const DRAW_TIME = 0.5;
+const HIDE_TIME = 0.3;
+
+type ShotgunOneClip = keyof typeof CUES.shotgun.loops;
+type ShotgunReloadClip = ShotgunOneClip | 'ReloadOneLoop' | 'ReloadOne2Loop' | 'ReloadFull' | 'ReloadFullEnd';
+const shellCues = (clip: ShotgunReloadClip): readonly number[] => {
+  switch (clip) {
+    case 'ReloadOne':
+      return [CUES.shotgun.shellOne];
+    case 'ReloadOne2':
+      return [CUES.shotgun.shellOne2];
+    case 'ReloadOneLoop':
+      return [CUES.shotgun.loops.ReloadOne.shell];
+    case 'ReloadOne2Loop':
+      return [CUES.shotgun.loops.ReloadOne2.shell];
+    case 'ReloadFull':
+      return CUES.shotgun.shellFull;
+    default:
+      return [];
+  }
+};
+/** The one-shell clip a loop was cut from. */
+const loopSource = (clip: ShotgunReloadClip): ShotgunOneClip | null =>
+  clip === 'ReloadOneLoop' ? 'ReloadOne' : clip === 'ReloadOne2Loop' ? 'ReloadOne2' : null;
 
 export interface ViewmodelDeps {
   scene: THREE.Scene;
@@ -191,7 +235,7 @@ export interface ViewmodelDeps {
 const KNOCK = { x: 0.03, y: -0.018, z: 0.022, roll: 0.14, yaw: 0.06 };
 const KNOCK_RATE = 18;
 
-/** Breathing: one slow cycle every 4.2 s (the new weapon models have no idle clip). */
+/** Breathing: one slow cycle every 4.2 s (the pistol has no idle clip). */
 const BREATH_RATE = (Math.PI * 2) / 4.2;
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -221,7 +265,8 @@ class Spring {
 type Phase = 'idle' | 'lowering' | 'raising';
 type Reload =
   | { kind: 'pistol'; t: number; total: number; empty: boolean }
-  | { kind: 'shotgun'; stage: 'enter' | 'shell' | 'exit'; t: number; shell: number; inserted: boolean }
+  /** `next`: the clip's next shell cue; `last`: no more shells, this clip ends the reload. */
+  | { kind: 'shotgun'; clip: ShotgunReloadClip; t: number; next: number; last: boolean }
   | null;
 
 interface PendingCue {
@@ -246,6 +291,8 @@ export class Viewmodel {
   private aimBlend = 0;
   private cooldown = 0;
   private reload: Reload = null;
+  /** Part-full shotgun reloads take ReloadOne and ReloadOne2 in turn: this one plays ReloadOne2. */
+  private shotgunAltReload = false;
   private prevFire = false;
   private prevR = false;
   private prev1 = false;
@@ -292,7 +339,7 @@ export class Viewmodel {
   private readonly tmp = new THREE.Vector3();
   private readonly offFootstep: () => void;
   private readonly focus: AimFocus = { weapon: 'pistol', amount: 0 };
-  /** 1 while the weapon is on its sight line, easing to 0 through a shotgun reload's shells and back during ReloadEnd. */
+  /** 1 while the weapon is on its sight line, easing to 0 through a shotgun reload and back as its last clip ends. */
   private onSights = 1;
 
   constructor(deps: ViewmodelDeps) {
@@ -423,6 +470,18 @@ export class Viewmodel {
       ? 0
       : ease(this.aimBlend) * (1 - this.lowerAmount()) * this.switchShown() * ease(this.onSights);
     return f;
+  }
+
+  /**
+   * How far a switch has a weapon without draw and holster clips lowered out of view: 0 - 1 while it lowers, 1 - 0 as it
+   * rises. Weapons with the clips (the pistol) are moved by them instead.
+   */
+  private switchDrop(): number {
+    const t = THREE.MathUtils.clamp(this.phaseT, 0, 1);
+    const rig = this.rigs[this.current];
+    if (this.phase === 'lowering' && !rig.has('Hide')) return ease(t);
+    if (this.phase === 'raising' && !rig.has('Take')) return 1 - ease(t);
+    return 0;
   }
 
   /** How much of the current weapon a switch has in view: 1 - 0 while it lowers, 0 - 1 as the next one rises. */
@@ -566,10 +625,14 @@ export class Viewmodel {
 
     this.updateSwitch(dt);
     this.updateReload(dt);
-    const offSights = this.reload?.kind === 'shotgun' && this.reload.stage !== 'exit';
+    const r = this.reload;
+    const offSights = r?.kind === 'shotgun' && !(r.last && r.t > this.rigs.shotgun.duration(r.clip) - ON_SIGHTS_TIME);
     this.onSights = approach(this.onSights, offSights ? 0 : 1, dt / ON_SIGHTS_TIME);
     this.updateTimeline();
-    this.rigs[this.current].update(dt);
+    const rig = this.rigs[this.current];
+    rig.setStill(this.d.reducedMotion());
+    rig.aim = ease(this.aimBlend) * ease(this.onSights);
+    rig.update(dt);
     this.updatePose(dt);
     this.updateHeldProp();
     this.updateFlash(dt);
@@ -654,26 +717,38 @@ export class Viewmodel {
     }
   }
 
+  /** Seconds a switch takes to lower or raise a weapon: its Hide or Take clip, or the procedural drop. */
+  private hideLen(id: WeaponId): number {
+    return this.rigs[id].has('Hide') ? this.rigs[id].duration('Hide') : HIDE_TIME;
+  }
+
+  private drawLen(id: WeaponId): number {
+    return this.rigs[id].has('Take') ? this.rigs[id].duration('Take') : DRAW_TIME;
+  }
+
   /**
-   * Bring a weapon up with its Take clip. The shotgun's racks the pump as it comes up; the pistol goes on to rack its
-   * slide, which like any rest-bound clip a shot, a reload or a switch cuts short.
+   * Bring a weapon up: the pistol with its Take clip, going on to rack its slide, which like any rest-bound clip a shot, a
+   * reload or a switch cuts short. The shotgun has no draw clip: it rises from the `lowered` pose already at rest.
    */
   private startDraw(id: WeaponId): void {
     this.cancelReload();
     this.clearTimeline();
     const rig = this.rigs[id];
-    rig.play('Take', { fade: 0 });
-    const len = rig.duration('Take');
-    if (id === 'pistol') this.rackAt = this.time + len;
-    else this.restAt = this.time + len;
+    const len = this.drawLen(id);
+    if (rig.has('Take')) {
+      rig.play('Take', { fade: 0 });
+      if (id === 'pistol') this.rackAt = this.time + len;
+      else this.restAt = this.time + len;
+    } else {
+      rig.playRest(0);
+    }
     this.busyUntil = this.time + Math.min(len, 0.5);
-    if (id === 'shotgun') this.schedule(CUES.shotgun.pumpDraw, 'shotgun', 'pump');
   }
 
   private updateSwitch(dt: number): void {
     if (this.phase === 'idle') return;
     if (this.phase === 'lowering') {
-      this.phaseT += dt / this.rigs[this.current].duration('Hide');
+      this.phaseT += dt / this.hideLen(this.current);
       if (this.phaseT >= 1) {
         if (this.pending) {
           this.rigs[this.current].root.visible = false;
@@ -684,7 +759,7 @@ export class Viewmodel {
           this.d.events.emit('weapon:equipped', { weapon: this.current });
           this.phaseT = 0;
           this.phase = 'raising';
-          this.raiseLen = this.rigs[this.current].duration('Take');
+          this.raiseLen = this.drawLen(this.current);
         } else {
           this.phase = 'idle';
         }
@@ -729,10 +804,12 @@ export class Viewmodel {
     this.cooldown = spec.interval;
     this.dryTrigger = 0.1;
     this.clearTimeline();
-    rig.play('Shoot', { fade: 0.02 });
-    this.restAt = this.time + rig.duration('Shoot');
-    // The shotgun's Shoot racks the pump about 0.6 s in: the sound, and the spent hull, come with it.
-    if (id === 'shotgun') this.schedule(CUES.shotgun.pump, 'shotgun', 'pump');
+    // The shotgun's last shell: the bolt locks back and the hand checks the empty gun, which stays open until the reload.
+    const last = st.loaded === 0 && rig.has('ShootLast');
+    rig.play(last ? 'ShootLast' : 'Shoot', { fade: 0.02 });
+    this.restAt = last ? Infinity : this.time + rig.duration('Shoot');
+    // The bolt cycles as the gun recoils: the spent hull leaves with it.
+    if (id === 'shotgun') this.schedule(CUES.shotgun.eject, 'shotgun', 'eject');
     const aimDamp = 1 - 0.45 * this.aimBlend;
     this.recZ.kick(spec.recoilZ * aimDamp);
     this.recRx.kick(spec.recoilRx * aimDamp);
@@ -769,10 +846,22 @@ export class Viewmodel {
       this.schedule(CUES.pistol.slide, 'pistol', 'slide');
       this.d.events.emit('weapon:reloadStart', { weapon: id, duration: this.reload.total, empty });
     } else {
-      this.reload = { kind: 'shotgun', stage: 'enter', t: 0, shell: 0, inserted: false };
-      rig.play('ReloadStart', { fade: 0.1 });
+      // From empty (bolt locked back) the full reload; otherwise one shell at a time, ReloadOne and ReloadOne2 by turns.
+      if (st.loaded === 0 && rig.has('ReloadFull')) this.startShotgunClip('ReloadFull', 0.1);
+      else {
+        const alt = this.shotgunAltReload && rig.has('ReloadOne2');
+        this.shotgunAltReload = !this.shotgunAltReload;
+        this.startShotgunClip(alt ? 'ReloadOne2' : 'ReloadOne', 0.1);
+      }
       this.d.events.emit('weapon:reloadStart', { weapon: id });
     }
+  }
+
+  private startShotgunClip(clip: ShotgunReloadClip, fade: number, from = 0, last = false): void {
+    // Joining a clip part-way: its shells before that point are not this pass's.
+    const next = shellCues(clip).filter((c) => c < from).length;
+    this.reload = { kind: 'shotgun', clip, t: from, next, last };
+    this.rigs.shotgun.play(clip, { fade, from });
   }
 
   /** Leave a reload in progress (fired mid-reload): what has been loaded so far stays. */
@@ -786,7 +875,7 @@ export class Viewmodel {
 
   private cancelReload(): void {
     this.reload = null;
-    this.cues = this.cues.filter((c) => c.cue === 'pump');
+    this.cues = this.cues.filter((c) => c.cue === 'eject');
   }
 
   private updateReload(dt: number): void {
@@ -811,41 +900,54 @@ export class Viewmodel {
     this.d.events.emit('weapon:reloaded', { weapon: 'pistol', loaded: st.loaded, reserve: st.reserve });
   }
 
-  /** ReloadStart, then Reload per shell (the shell seats at CUES.shotgun.shell), then ReloadEnd, which racks the pump. */
+  /**
+   * A shotgun reload: ReloadFull from empty (up to seven shells, then the bolt drops), otherwise ReloadOne (or ReloadOne2,
+   * every other reload) for the first shell and its loop for each one after, until the gun is full or the reserve is out
+   * (CUES.shotgun.loops). A shell goes in at each of the clip's shell cues; once no more will fit, ReloadFull cross-fades on
+   * to its end (ReloadFullEnd), a loop hands back to its clip once the hand rests after that shell, and the reload ends with
+   * the clip. A loop is the clip's own pose at the hand-overs, so they need no fade.
+   */
   private updateShotgunReload(r: Extract<NonNullable<Reload>, { kind: 'shotgun' }>): void {
     const st = this.ammo.shotgun;
     const rig = this.rigs.shotgun;
-    if (r.stage === 'enter') {
-      if (r.t >= rig.duration('ReloadStart')) {
-        r.stage = 'shell';
-        r.t = 0;
-        r.inserted = false;
-        rig.play('Reload', { fade: 0.05 });
-      }
-    } else if (r.stage === 'shell') {
-      if (!r.inserted && r.t >= CUES.shotgun.shell) {
-        r.inserted = true;
-        st.loaded++;
-        st.reserve--;
-        r.shell++;
-        this.d.events.emit('weapon:shellInsert', { weapon: 'shotgun' });
-      }
-      if (r.t >= rig.duration('Reload')) {
-        r.t = 0;
-        r.inserted = false;
-        if (st.loaded >= SPECS.shotgun.mag || st.reserve <= 0) {
-          r.stage = 'exit';
-          rig.play('ReloadEnd', { fade: 0.05 });
-          this.schedule(CUES.shotgun.pumpEnd, 'shotgun', 'pump');
-        } else {
-          rig.play('Reload', { fade: 0 });
+    const cues = shellCues(r.clip);
+    const fits = (): boolean => st.loaded < SPECS.shotgun.mag && st.reserve > 0;
+    if (!r.last && r.next < cues.length && r.t >= cues[r.next]!) {
+      r.next++;
+      st.loaded++;
+      st.reserve--;
+      this.d.events.emit('weapon:shellInsert', { weapon: 'shotgun' });
+      if (!fits()) {
+        r.last = true;
+        if (r.clip === 'ReloadFull' && r.t < CUES.shotgun.fullEnd) {
+          this.startShotgunClip('ReloadFullEnd', 0.2, CUES.shotgun.fullEnd, true);
+          return;
         }
       }
-    } else if (r.t >= rig.duration('ReloadEnd')) {
-      this.reload = null;
-      rig.playRest(0.1);
-      this.d.events.emit('weapon:reloaded', { weapon: 'shotgun', loaded: st.loaded, reserve: st.reserve });
     }
+    const one = r.clip === 'ReloadOne' || r.clip === 'ReloadOne2' ? CUES.shotgun.loops[r.clip] : null;
+    if (one && !r.last && r.t >= one.at && rig.has(one.loop)) {
+      this.startShotgunClip(one.loop, 0, one.enter + r.t - one.at);
+      return;
+    }
+    const source = loopSource(r.clip);
+    if (source) {
+      const loop = CUES.shotgun.loops[source];
+      // The last shell is in and the hand rests: back to the clip, to the grip and the gun rolled out.
+      if (r.last && r.t >= loop.enter) this.startShotgunClip(source, 0, loop.at + r.t - loop.enter, true);
+      // Round again for the next shell.
+      else if (r.t >= rig.duration(r.clip)) this.startShotgunClip(r.clip, 0, r.t - rig.duration(r.clip));
+      return;
+    }
+    if (r.t < rig.duration(r.clip)) return;
+    if (!r.last && fits()) {
+      // A rig without the loops: the whole clip again.
+      this.startShotgunClip(r.clip === 'ReloadOne2' ? 'ReloadOne2' : 'ReloadOne', 0.05);
+      return;
+    }
+    this.reload = null;
+    rig.playRest(0.1);
+    this.d.events.emit('weapon:reloaded', { weapon: 'shotgun', loaded: st.loaded, reserve: st.reserve });
   }
 
   // ---- pose ----------------------------------------------------------------------------
@@ -878,7 +980,7 @@ export class Viewmodel {
       this.sprSm = sprintE;
       this.aimV = this.sprV = 0;
     }
-    const lower = this.lowerAmount();
+    const lower = Math.max(this.lowerAmount(), this.switchDrop());
 
     let pos = mix3(poses.hip.p, poses.aim.p, aimE);
     let rot = mix3(poses.hip.r, poses.aim.r, aimE);
