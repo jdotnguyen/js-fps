@@ -144,6 +144,8 @@ type StandingOverlayKind = 'arms' | 'head' | 'idle';
 
 const STANDING_ARMS_OVERLAY: ReadonlySet<string> = new Set([
   'offer_mug',
+  // An open hand held out, asking for something or holding out what has no model (ep02-josh-arrival D6).
+  'offer_hand',
   'drink',
   'idle_mug',
   'idle_wand',
@@ -2380,7 +2382,7 @@ export class Animator {
   private static readonly PLACED = /^(sit_|lean_)/;
 
   /** Poses where the arms are doing a job: their idle fidgets shrink. */
-  private static readonly ARMS_BUSY: ReadonlySet<string> = new Set(['aim_pistol', 'typing', 'sit_typing', 'sit_typing_cctv', 'panel_work', 'biometric_scan', 'clipboard', 'crouchWork', 'kneel_revive', 'drink', 'offer_mug', 'point']);
+  private static readonly ARMS_BUSY: ReadonlySet<string> = new Set(['aim_pistol', 'typing', 'sit_typing', 'sit_typing_cctv', 'panel_work', 'biometric_scan', 'clipboard', 'crouchWork', 'kneel_revive', 'drink', 'offer_mug', 'offer_hand', 'point']);
 
   /**
    * Ambient life for standing bodies: slow breathing with clavicle lift, lateral weight shift

@@ -1,4 +1,10 @@
 {
+  "obj_wing_synth_lab": {
+    "title": "Research Spine: find the Synthesis Lab",
+    "required": true,
+    "area": "research",
+    "target": "room:W3"
+  },
   "obj_freight_exit_try": {
     "title": "Freight Storage: reach the Dispatch Exit",
     "required": true,

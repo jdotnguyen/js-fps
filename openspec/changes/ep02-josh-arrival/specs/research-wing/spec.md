@@ -99,4 +99,4 @@ it.
 
 #### Scenario: Jay in R16c
 - **WHEN** the game opens with `jump=jay_r16c`
-- **THEN** the player is Jay with his pistol, in `R16c` facing south with `D_R16b_R16c` shut behind him
+- **THEN** the player is Jay with his pistol, in `R16c` facing into the room with `D_R16b_R16c` shut behind him

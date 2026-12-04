@@ -66,3 +66,17 @@ test('a single-file level keeps the source the caller gave', () => {
     { message: /^data\/levels\/kit_test\.json > seed: missing required field/ },
   );
 });
+
+test("a level's act naming an unknown body look names level.json and the act's field (ep02-josh-arrival D1)", () => {
+  const message = failure((p) => {
+    (p.level as Record<string, unknown>)['acts'] = [{ id: 'josh', body: 'josh', armed: false }, { id: 'jay', flag: 'act_jay', body: 'nobody' }];
+  });
+  assert.match(message, /^data\/levels\/deck\/level\.json > acts\[1\] > body: no named look "nobody"/);
+});
+
+test('a later act with no flag is refused', () => {
+  const message = failure((p) => {
+    (p.level as Record<string, unknown>)['acts'] = [{ id: 'josh' }, { id: 'jay' }];
+  });
+  assert.match(message, /acts\[1\] > flag: every act after the first needs the flag/);
+});

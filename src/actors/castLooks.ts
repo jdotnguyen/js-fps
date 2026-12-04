@@ -28,6 +28,19 @@ const NAMED: Record<string, CastLook> = {
     gender: 'm',
   },
   /**
+   * Josh Burrill, Episode 2's first player (openspec ep02-josh-arrival D3): the body under the camera in Josh's act of
+   * the research wing. Imported body (data/cast/josh/body.json): Renderpeople's "Nathan" in travelling clothes. Bare-headed
+   * at 1.8 m, his eyes sit close to the game's 1.7 m eye. The sub descent builds him with the same values.
+   */
+  josh: {
+    seed: 'josh',
+    model: 'josh',
+    profile: 'josh',
+    outfit: 'crew',
+    height: 1.8,
+    gender: 'm',
+  },
+  /**
    * Priya Anand, 29, Okafor's nurse. Imported body (data/cast/priya/body.json): the "elegant woman" Character Creator model (light blue
    * rolled-sleeve blouse, white knee-length skirt, shoulder-length light-brown hair). `outfit`/`look` below only apply if it fails to
    * load and she falls back to the procedural body; the skin and hair colours follow the model.

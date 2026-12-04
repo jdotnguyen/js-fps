@@ -134,6 +134,7 @@ import { Inventory } from '../game/inventory.ts';
 import { buildMapModel, MapState, type MapModel } from '../ui/mapModel.ts';
 import { Guidance } from '../game/guidance.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
+import { actBodies, currentAct } from '../game/playerActs.ts';
 import { loadDialogueLibrary } from '../dialogue/load.ts';
 import { SpeechManager, type Hearing, type SayOptions } from '../dialogue/speech.ts';
 import { projectionGain } from '../dialogue/projection.ts';
@@ -316,8 +317,33 @@ const WING_DOORS = [
   'D_R16c_W0', 'D_W0_W1', 'D_W0_W6', 'D_W1_W2', 'D_W2_W4', 'D_W2_W3', 'D_W2_W9', 'D_W9_W8', 'D_W2_freight', 'D_freight_entry', 'D_W6_freight',
 ];
 
+/**
+ * Episode 2's story flags in play order (the shared vocabulary of the Episode 2 story changes; ep02-josh-arrival D7).
+ * A story jump clears them all, then sets those of everything before its landing.
+ */
+const WING_STORY_FLAGS = [
+  'wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met', 'wing_batch47_done',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_fire', 'wing_josh_dead', 'act_jay',
+] as const;
+/** The arrival's flags: a wing or freight jump counts the arrival as played, so none of it replays where it lands (D7). */
+const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called'] as const;
+/** The items and hand-off flags of the arrival, cleared by every story jump and given back by those past it. */
+const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio'] as const;
+const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
+  Object.fromEntries(WING_STORY_FLAGS.slice(0, WING_STORY_FLAGS.indexOf(flag) + 1).map((f) => [f, true]));
+
+/**
+ * The story jumps of Episode 2's acts (ep02-josh-arrival D7): `josh_*` in Josh's act, `jay_*` in Jay's. `anchor: null`
+ * restarts `restart` from its first step, which places the player itself; `doors` opens the wing doors as a wing jump does.
+ */
+const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; doors?: boolean; restart?: string }>> = {
+  josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
+  josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
+  jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), doors: true },
+};
+
 /** The anchor a freight or wing jump lands at, or null for any other jump. */
-const anchorJump = (jump: string): string | null => FREIGHT_JUMPS[jump]?.anchor ?? WING_JUMPS[jump] ?? null;
+const anchorJump = (jump: string): string | null => FREIGHT_JUMPS[jump]?.anchor ?? WING_JUMPS[jump] ?? STORY_JUMPS[jump]?.anchor ?? null;
 
 /**
  * The room a session starts in (body-model-streaming "A session loads only what is near its start", openspec
@@ -388,8 +414,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         : intent.kind === 'load'
           ? intent.save.episode
           : DEFAULT_EPISODE;
-  const playerBodyLookId = new URLSearchParams(location.search).get('body') === 'off' ? undefined : EPISODES.find((e) => e.id === sessionEpisode)?.playerBody;
-  const playerBodyLook = playerBodyLookId ? (CAST[playerBodyLookId] ?? null) : null;
+  // A level's acts may name another body, act by act (first-person-body spec; openspec ep02-josh-arrival D1, D2).
+  const bodyOff = new URLSearchParams(location.search).get('body') === 'off';
+  const episodeBodyId = bodyOff ? undefined : EPISODES.find((e) => e.id === sessionEpisode)?.playerBody;
 
   // A world built at the title is adopted whole, with the bus, inventory, scene and materials it was built against
   // (title-preload design D9); a miss, a mismatch or a failure gives null and the normal load runs.
@@ -882,7 +909,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         roomOf: (p) => lvl.roomAt(roomPoint.set(p.x, p.y + 0.5, p.z))?.data.id ?? null,
         runningScenes: () => sequences?.running().map((r) => r.id) ?? [],
         // The player's body is loaded before the fade and held for the session (D8).
-        pinned: playerBodyLook?.model ? [playerBodyLook.model] : [],
+        // Every body the level's acts can put there, so an act change never waits for a download (ep02-josh-arrival D2).
+        pinned: bodyOff ? [] : actBodies(lvl.source.acts, episodeBodyId).map((look) => CAST[look]?.model).filter((m): m is string => !!m),
         npcs: {
           bodyPlaces: () => npcs?.bodyPlaces() ?? [],
           modelPinned: (m) => npcs?.modelPinned(m) ?? false,
@@ -1667,7 +1695,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (!solo) squad!.requestPlacement();
     });
 
-    const sidearmUp = (): boolean => !freightThrows?.blocksWeapon && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
+    // The level's act in force (first-person-body spec; openspec ep02-josh-arrival D1): null in a level with no acts.
+    const actNow = () => currentAct(level?.source.acts, game.flags);
+    // An unarmed act keeps the gun away the way the Episode 1 holster does (D4); the loadout still carries the pistol.
+    const sidearmUp = (): boolean => actNow()?.armed !== false && !freightThrows?.blocksWeapon && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
     viewmodel = new Viewmodel({
       scene,
       camera,
@@ -1682,20 +1713,37 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       reducedMotion: () => settings.get().reducedMotion,
       owns: (id) => id === 'pistol' || !(level?.source.pickups ?? []).some((p) => p.kind === 'weapon_shotgun') || game.flags['weapon:shotgun'] === true,
     });
-    // The player's body under the camera (first-person-body spec, player-body-in-game D1-D6): the episode's named look,
-    // driven in the render step. Its eye nods over it.
-    if (playerBodyLook) {
-      playerBody = new PlayerBody(playerBodyLook, {
-        poses: new PoseLibrary(loadPoseFile(posesJson)),
-        gore,
-        bodyModels,
-        colliders: world.playerWorld.colliders,
-        // Wet legs in standing water; the player's own slosh and footsteps are already heard, so none from the body.
-        ...(level && level.water.all().length ? { waterDepth: (x: number, y: number, z: number) => level!.water.depthAt(x, y, z) } : {}),
-      });
-      scene.add(playerBody.group);
-      player.eyeNod = PLAYER_EYE_NOD;
-    }
+    // The player's body under the camera (first-person-body spec, player-body-in-game D1-D6): the act's named look, or
+    // the episode's, driven in the render step. Its eye nods over it. The act can change in play (a sequence sets its
+    // flag, a load or jump restores it): `syncPlayerBody` then builds the new body (ep02-josh-arrival D2).
+    const bodyPoses = new PoseLibrary(loadPoseFile(posesJson));
+    const bodyWorld = world;
+    const bodyGore = gore;
+    let playerBodyLookId: string | undefined;
+    const syncPlayerBody = (): void => {
+      const want = bodyOff ? undefined : (actNow()?.body ?? episodeBodyId);
+      if (want === playerBodyLookId) return;
+      playerBodyLookId = want;
+      if (playerBody) {
+        scene.remove(playerBody.group);
+        playerBody.dispose();
+        playerBody = null;
+      }
+      const look = want ? (CAST[want] ?? null) : null;
+      if (look) {
+        playerBody = new PlayerBody(look, {
+          poses: bodyPoses,
+          gore: bodyGore,
+          bodyModels: bodyLibrary,
+          colliders: bodyWorld.playerWorld.colliders,
+          // Wet legs in standing water; the player's own slosh and footsteps are already heard, so none from the body.
+          ...(level && level.water.all().length ? { waterDepth: (x: number, y: number, z: number) => level!.water.depthAt(x, y, z) } : {}),
+        });
+        scene.add(playerBody.group);
+      }
+      player.eyeNod = playerBody ? PLAYER_EYE_NOD : 0;
+    };
+    syncPlayerBody();
     // Neither the viewmodel nor the player's body is in the water's mirror (D7).
     if (waterSystem) {
       waterSystem.hideFromReflection = () => {
@@ -2609,9 +2657,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         });
       }
       const landing = jump && level && freightOn ? anchorJump(jump) : null;
-      if (jump && level && landing) {
+      const story = jump && level && freightOn ? STORY_JUMPS[jump] : undefined;
+      if (jump && level && (landing || story)) {
         // A freight or wing jump (ep02-research-wing D5, D7): Episode 1's opening counts as played so none of it starts,
-        // the squad is left behind, and a wing jump opens every wing door but the vaults'.
+        // the squad is left behind, and a wing jump opens every wing door but the vaults'. Every one of them first clears
+        // Episode 2's story (the arrival has already started on the dock and spawned Hale), then a story jump sets the
+        // flags before its landing, and a wing or freight jump counts the arrival as played (ep02-josh-arrival D7).
         const freight = FREIGHT_JUMPS[jump];
         const base: Record<string, boolean> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
         const off = events.on('game:mode', ({ mode }) => {
@@ -2626,10 +2677,30 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               delete game.flags['freight_hoist_parked'];
               delete game.flags['freight_grille_open'];
               delete game.flags['freight_escaped'];
-              if (freight) Object.assign(game.flags, freight.flags);
-              else for (const id of WING_DOORS) level!.setDoor(id, 'open');
-              const at = level!.anchor(landing);
+              for (const f of WING_STORY_FLAGS) delete game.flags[f];
+              for (const it of WING_ARRIVAL_ITEMS) {
+                delete game.flags[`gave:${it}`];
+                delete game.flags[`held:${it}`];
+                inventory.take(it);
+              }
+              delete game.flags['obj:obj_wing_synth_lab'];
+              if (npcs?.has('hale')) void npcs.command('despawn', { npc: 'hale' });
+              if (story) {
+                Object.assign(game.flags, story.flags);
+                for (const it of story.items ?? []) inventory.give(it, 'debug');
+                for (const id of story.objectives ?? []) {
+                  game.flags[`obj:${id}`] = 'active';
+                  events.emit('objective:set', { id });
+                }
+                if (story.doors) for (const id of WING_DOORS) level!.setDoor(id, 'open');
+              } else {
+                for (const f of WING_ARRIVAL_FLAGS) game.flags[f] = true;
+                if (freight) Object.assign(game.flags, freight.flags);
+                else for (const id of WING_DOORS) level!.setDoor(id, 'open');
+              }
+              const at = landing ? level!.anchor(landing) : null;
               if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
+              if (story?.restart) sequences?.start(story.restart);
               if (freight) events.emit('freight:sync', {});
             }, 200),
           );
@@ -2876,6 +2947,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         tutorials.render();
         game.render(sceneDt);
         // The player's body (D9): after the look and the camera, before the viewmodel. It reads last step's velocity.
+        syncPlayerBody();
         if (playerBody) {
           // D6: hidden while downed or dead and outside play; whole (head included) in the fly camera.
           // A frozen scene (sceneDt 0) leaves it as it is, once it has been put at the feet.

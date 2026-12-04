@@ -30,6 +30,12 @@
     { "kit": "blockout_box", "pos": [86, 0, 96], "params": { "width": 7.4, "height": 3, "depth": 3, "base": -1.5 } }
   ],
   "anchors": [
-    { "id": "wing_dock_jump", "pos": [86, 0, 91.6], "yaw": 180 }
+    { "id": "wing_dock_jump", "pos": [86, 0, 91.6], "yaw": 180 },
+    { "id": "josh_arrival", "pos": [94, 0, 98.6], "yaw": 0 },
+    { "id": "hale_dock", "pos": [94, 0, 97.0], "yaw": 180 },
+    { "id": "wing_sub_hatch", "pos": [88.5, 1.6, 96.5] }
+  ],
+  "walks": [
+    { "id": "hale_exit", "points": ["hale_dock", [93.5, 0, 95.4], [90, 0, 93.4], [86, 0, 93.2], "wing_hale_decon"], "speed": 1.3 }
   ]
 }

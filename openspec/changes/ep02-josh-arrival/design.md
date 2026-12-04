@@ -132,7 +132,7 @@ place, despawn Hale if the arrival had spawned him):
 | --- | --- | --- | --- |
 | `josh_dock` | the arrival's own start (the scene places him) | none: story flags and `tag_case`/`station_radio` cleared | restarts `wing_arrival` from its first step |
 | `josh_spine` | the spine just north of the dock decontamination door, facing north (`josh_spine_jump`) | `wing_docked`, `wing_case_given`, `wing_hale_gone`, `wing_decon_done`; `obj_wing_synth_lab` active | `station_radio` given; Voss's call starts as he lands (he enters W2) |
-| `jay_r16c` | `R16c`, facing south with `D_R16b_R16c` behind him (`jay_act_start`) | every wing flag through `wing_josh_dead`, and `act_jay` | opens the wing doors like a `wing_*` jump |
+| `jay_r16c` | `R16c`, facing south-east into the room with `D_R16b_R16c` behind him (`jay_act_start`) | every wing flag through `wing_josh_dead`, and `act_jay` | opens the wing doors like a `wing_*` jump |
 
 The existing `wing_*` and `freight_*` jumps also set the arrival's flags (through `wing_voss_called`) and despawn
 Hale, so none of the arrival replays where they land, and they now play in Josh's act. They still land where they did.
@@ -144,7 +144,7 @@ W8 is cells x 19-24, z 23-25 (x 76-100, z 92-104); the pool opening x 84-92, z 9
 dock (x 92-100) is open floor, so the beat stands there: Josh at (94, 0, 98.6) facing north (`josh_arrival`), Hale at
 (94, 0, 97.0) facing south (`hale_dock`). Hale's walk `hale_exit`: (93.5, 95.4) → (90, 93.4) → (86, 93.2) → (86, 90.4)
 (`wing_hale_decon`, inside W9), then `hale_spine`: (86, 90.4) → (86, 86) → (86, 80) (`wing_hale_exit`). Josh watches him
-through the dock decontamination room's glass (x 88-92). Jay's act start `jay_act_start` (70, 0, 49.6) facing south.
+through the dock decontamination room's glass (x 88-92). Jay's act start `jay_act_start` (70, 0, 49.6) facing south-east (due south looks at the wall 2.5 m away; found in the browser check).
 
 ### D9. 2026-12-04 arrival note (story, all [Proposed] unless marked)
 

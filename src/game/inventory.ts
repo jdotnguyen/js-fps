@@ -59,6 +59,14 @@ export class Inventory {
     return true;
   }
 
+  /** Remove a held item (handed to someone: an `npcOffer` with `receive`). False if it was not held. */
+  take(id: string): boolean {
+    const i = this.held.indexOf(id);
+    if (i < 0) return false;
+    this.held.splice(i, 1);
+    return true;
+  }
+
   /** Held ids in pickup order (what a save stores). */
   list(): string[] {
     return [...this.held];

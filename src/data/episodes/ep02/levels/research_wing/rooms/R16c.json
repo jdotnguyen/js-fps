@@ -44,6 +44,7 @@
     }
   ],
   "anchors": [
+    { "id": "jay_act_start", "pos": [70, 0, 49.6], "yaw": 225 },
     {
       "id": "r16_dispatch",
       "pos": [

@@ -1,0 +1,106 @@
+[
+  {
+    "id": "wing_arrival",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W8" },
+      "unless": "wing_case_given"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": true },
+      { "do": "fade", "to": 1, "s": 0 },
+      { "do": "playerPlace", "at": "anchor:josh_arrival", "yaw": 0, "pitch": -0.05 },
+      { "do": "spawn", "npc": "hale", "kind": "hale", "at": "anchor:hale_dock" },
+      { "do": "wait", "s": 0.5 },
+      { "do": "giveItem", "item": "tag_case" },
+      { "do": "setFlag", "flag": "wing_docked" },
+      { "do": "sfx", "id": "subBallastHiss", "at": "anchor:wing_sub_hatch", "gain": 1.4 },
+      { "do": "wait", "s": 0.8 },
+      { "do": "npcLookAt", "npc": "hale", "target": "player" },
+      { "do": "fade", "to": 0, "s": 2.2 },
+      { "do": "wait", "s": 1.4 },
+      { "tag": "case", "do": "say", "line": "wing_hale_case" },
+      {
+        "do": "npcOffer",
+        "npc": "hale",
+        "item": "tag_case",
+        "receive": true,
+        "pose": "offer_hand",
+        "prompt": "Hand over the case",
+        "event": "wing:case_handed",
+        "timeout": 30
+      },
+      { "do": "setFlag", "flag": "wing_case_given" },
+      { "do": "say", "line": "wing_josh_case" },
+      { "do": "say", "line": "wing_hale_thanks" },
+      { "tag": "radio", "do": "say", "line": "wing_hale_radio" },
+      {
+        "do": "npcOffer",
+        "npc": "hale",
+        "item": "station_radio",
+        "pose": "offer_hand",
+        "prompt": "Take the radio",
+        "event": "wing:radio_taken",
+        "timeout": 20
+      },
+      { "do": "giveItem", "item": "station_radio" },
+      { "do": "say", "line": "wing_josh_voss" },
+      { "do": "say", "line": "wing_hale_quarantine" },
+      { "do": "say", "line": "wing_josh_quarantine" },
+      { "do": "say", "line": "wing_hale_lab" },
+      { "tag": "leave", "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_decon", "via": "hale_exit", "speed": 1.3, "wait": true },
+      { "do": "wait", "s": 0.6 },
+      { "do": "doorState", "id": "D_W9_W8", "state": "locked" },
+      { "do": "playerControl", "reset": true },
+      { "do": "lightState", "room": "W9", "pattern": "steady", "tint": "#7d6bff" },
+      { "do": "sfx", "id": "airlockHiss", "at": "anchor:wing_hale_decon", "gain": 1.6 },
+      { "do": "wait", "s": 4 },
+      { "do": "lightState", "room": "W9", "pattern": "steady", "tint": "none" },
+      { "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_exit", "via": "hale_spine", "speed": 1.3, "whenUnseen": true, "wait": true },
+      { "do": "despawn", "npc": "hale" },
+      { "do": "doorState", "id": "D_W2_W9", "state": "closed" },
+      { "do": "doorState", "id": "D_W9_W8", "state": "closed" },
+      { "do": "setFlag", "flag": "wing_hale_gone" }
+    ]
+  },
+  {
+    "id": "wing_dock_decon",
+    "trigger": {
+      "event": "wing:dock_decon",
+      "requires": "wing_hale_gone",
+      "unless": "wing_decon_done"
+    },
+    "steps": [
+      { "do": "doorState", "id": "D_W9_W8", "state": "locked" },
+      { "do": "doorState", "id": "D_W2_W9", "state": "locked" },
+      { "do": "wait", "s": 0.8 },
+      { "do": "lightState", "room": "W9", "pattern": "steady", "tint": "#7d6bff" },
+      { "do": "sfx", "id": "airlockHiss", "gain": 1.8 },
+      { "do": "wait", "s": 4 },
+      { "do": "lightState", "room": "W9", "pattern": "steady", "tint": "none" },
+      { "do": "sfx", "id": "doorUnlocked" },
+      { "do": "doorState", "id": "D_W2_W9", "state": "open" },
+      { "do": "doorState", "id": "D_W9_W8", "state": "closed" },
+      { "do": "setFlag", "flag": "wing_decon_done" },
+      { "do": "setObjective", "id": "obj_wing_synth_lab" },
+      { "do": "checkpoint", "id": "cp_wing_spine", "label": "Research Wing · Dock Decontamination" }
+    ]
+  },
+  {
+    "id": "wing_voss_call",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W2" },
+      "requires": "wing_decon_done",
+      "unless": "wing_voss_called"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_voss_called" },
+      { "do": "wait", "s": 1.4 },
+      { "do": "say", "line": "wing_voss_welcome" },
+      { "do": "say", "line": "wing_josh_voss_reply" },
+      { "do": "say", "line": "wing_voss_batch" },
+      { "do": "say", "line": "wing_voss_bring" }
+    ]
+  }
+]

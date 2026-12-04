@@ -66,6 +66,27 @@
     "sub_descent_josh_08": [
       { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 26.62, "to": 26.97 },
       { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 27.98, "to": 28.7, "gap": 0.45 }
+    ],
+
+    "wing_hale_thanks": [
+      { "wav": "ep02-josh-arrival/director.wav", "from": 4.56, "to": 4.95 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 5.53, "to": 6.66, "gap": 0.3 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 6.97, "to": 7.4, "gap": 0.35 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 8.19, "to": 9.0, "gap": 0.25 }
+    ],
+    "wing_hale_radio": [
+      { "wav": "ep02-josh-arrival/director.wav", "from": 9.82, "to": 10.6 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 11.2, "to": 11.86, "gap": 0.3 }
+    ],
+    "wing_hale_quarantine": [
+      { "wav": "ep02-josh-arrival/director.wav", "from": 12.5, "to": 15.0 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 15.74, "to": 16.5, "gap": 0.35 }
+    ],
+    "wing_hale_lab": [
+      { "wav": "ep02-josh-arrival/director.wav", "from": 17.17, "to": 17.75 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 18.38, "to": 20.07, "gap": 0.35 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 20.91, "to": 21.66, "gap": 0.25 },
+      { "wav": "ep02-josh-arrival/director.wav", "from": 22.46, "to": 23.1, "gap": 0.15 }
     ]
   }
 }

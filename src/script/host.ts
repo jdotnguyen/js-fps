@@ -194,6 +194,8 @@ export interface SequenceHost {
   hush?(speakers: readonly string[] | null, seconds: number, keep?: readonly 'sfx'[]): void;
   /** Give a key item (ADR-0024). False if unknown or already held. */
   giveItem?(id: string): boolean;
+  /** Take a key item from the player (an `npcOffer` with `receive`, ep02-josh-arrival D6). False if not held. */
+  takeItem?(id: string): boolean;
   /** Record a checkpoint in the game (autosave, toast). */
   checkpoint?(id: string, label: string | undefined): void;
   /** The running episode is over: record it, autosave, and roll its credits (episode-progression spec). */

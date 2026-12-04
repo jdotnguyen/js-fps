@@ -60,7 +60,23 @@ test("R16c keeps two cells: its east cell is the wing's decontamination room, th
   assert.deepEqual(level.doors.find((d) => d.id === 'D_R16b_R16c')?.between, ['W16b', 'R16c']);
   assert.deepEqual(level.doors.filter((d) => d.between.includes('W16b')).map((d) => d.id), ['D_R16b_R16c']);
   assert.deepEqual(cellsOf(room('W16b')), ['17,11']);
-  assert.equal(level.playerStart.room, 'R16c');
+});
+
+test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away from the concourse door (ep02-josh-arrival)", () => {
+  assert.deepEqual(level.acts, [
+    { id: 'josh', body: 'josh', armed: false },
+    { id: 'jay', flag: 'act_jay', body: 'jay', armed: true },
+  ]);
+  assert.equal(level.playerStart.room, 'W8');
+  const dock = room('W8');
+  const arrival = dock.anchors?.find((a) => a.id === 'josh_arrival');
+  assert.deepEqual(arrival?.pos, level.playerStart.pos, 'the level opens where the arrival places Josh');
+  const jay = room('R16c').anchors?.find((a) => a.id === 'jay_act_start');
+  assert.ok(jay, 'jay_act_start');
+  // D_R16b_R16c is on R16c's north edge (z 48): Jay stands just south of it, facing south-east into the room (225; 180
+  // is due south, which looks at the wall 2.5 m away), the door behind him.
+  assert.ok(jay.yaw !== undefined && jay.yaw >= 135 && jay.yaw <= 225);
+  assert.ok(jay.pos[2] > 48 && jay.pos[2] < 50.5 && jay.pos[0] >= 68 && jay.pos[0] <= 72);
 });
 
 test("the wing is white: its rooms take the research palette, freight storage keeps the dock's, and no wing room sets its own wall material", () => {
@@ -197,8 +213,10 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
   }
   for (const id of Object.keys(WING)) {
     const r = room(id);
-    // The synthesis lab has its technician; nothing else in the wing has a trigger, spawn or NPC yet.
-    assert.deepEqual([r.triggers ?? [], r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [[], [], id === 'W3' ? ['synth_tech'] : []], `${id} holds no trigger, spawn or other NPC yet`);
+    // The synthesis lab has its technician and the dock decontamination room its cycle trigger (ep02-josh-arrival D5);
+    // nothing else in the wing has a trigger, spawn or NPC yet.
+    const triggers = (r.triggers ?? []).map((t) => t.id);
+    assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [id === 'W9' ? ['wing_dock_decon'] : [], [], id === 'W3' ? ['synth_tech'] : []], `${id} holds no trigger, spawn or other NPC yet`);
   }
   const wingAnchors = Object.keys(WING).flatMap((id) => (room(id).anchors ?? []).map((a) => a.id));
   for (const kind of ['sequences', 'dialogue'] as const) {

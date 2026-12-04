@@ -17,7 +17,7 @@ const NAMED: Record<string, string | undefined> = { giles: GILES.profile, okafor
 // Creatures are not named characters: they have no motion profile of their own.
 const CREATURES = new Set(['lab_creature', 'flood_elite']);
 // Nor are the player's own bodies (player-body-in-game D4): the player moves them, so no scene asks anything of them.
-const PLAYER_BODIES = new Set(['jay']);
+const PLAYER_BODIES = new Set(['jay', 'josh']);
 for (const [look, c] of Object.entries(CAST)) if (!CREATURES.has(look) && !PLAYER_BODIES.has(look)) NAMED[look] = c.profile;
 
 /**

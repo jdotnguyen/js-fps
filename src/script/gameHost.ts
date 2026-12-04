@@ -371,6 +371,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
     },
     hush,
     giveItem: (id) => d.inventory?.give(id, 'script') ?? false,
+    takeItem: (id) => d.inventory?.take(id) ?? false,
     ...(d.enemies
       ? {
           spawnGroup: (g: string, from?: string) => {

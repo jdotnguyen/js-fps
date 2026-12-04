@@ -148,6 +148,19 @@ const control: Shape = {
   reset: optional(bool),
 };
 
+/** An `npcOffer` is over: the item is the player's (`held:<item>`) or, received, has left the player (`gave:<item>`). */
+function handOver(s: { item: string; receive?: boolean | undefined }, host: SequenceHost): void {
+  if (!s.receive) {
+    host.flags[`held:${s.item}`] = true;
+    return;
+  }
+  // Once: a skipped hand-off both ends the running step and applies the skip's end state.
+  if (host.flags[`gave:${s.item}`] === true) return;
+  host.flags[`gave:${s.item}`] = true;
+  if (!host.takeItem) host.warn(`npcOffer: no host to take "${s.item}" from the player`);
+  else host.takeItem(s.item);
+}
+
 function resolve(action: string, ref: TargetRef, ctx: ActionContext): Vec3Like | null {
   const at = ctx.host.resolve(ref);
   if (!at) ctx.host.warn(`${ctx.seqId}: ${action} cannot resolve target ${JSON.stringify(ref)}; skipped`);
@@ -759,9 +772,13 @@ export const ACTIONS: Record<string, ActionDef> = {
    * `timeout` (then the NPC hands it over anyway) unless `"wait": false`, the exception to the
    * wait rule like `say`. Either way the item ends up with Jay: flag `held:<item>`.
    * Skip end state: handed over, the NPC back to standing.
+   *
+   * `receive` (ep02-josh-arrival D6): the other way round. The NPC holds out an empty hand for `item`, a key item the
+   * player carries; the hand-off takes it from the player's items and sets `gave:<item>` in place of `held:<item>`.
+   * `pose`: the pose held out, in place of `offer_<item>` (or `offer_mug`).
    */
   npcOffer: act(
-    { npc: str, item: str, prompt: optional(str), timeout: optional(numRange(0, 600)), event: optional(str), wait },
+    { npc: str, item: str, prompt: optional(str), timeout: optional(numRange(0, 600)), event: optional(str), receive: optional(bool), pose: optional(str), wait },
     (s, ctx) => {
       const event = s.event ?? `${ctx.seqId}:offer_taken`;
       if (!ctx.host.npc) ctx.missing('NPC actions (npcOffer)');
@@ -773,7 +790,7 @@ export const ACTIONS: Record<string, ActionDef> = {
         if (done) return;
         done = true;
         off();
-        ctx.host.flags[`held:${s.item}`] = true;
+        handOver(s, ctx.host);
         void ctx.host.npc?.('npcOfferEnd', { npc: s.npc, item: s.item });
       };
       off = ctx.listen(event, finish);
@@ -1116,9 +1133,9 @@ const SKIPS: Record<string, SkipFn> = {
   fogVolume: (s, ctx) => void ctx.host.fogVolume?.(s['room'] as string, s['density'] as number, 0),
   light: (s, ctx) => void ctx.host.light?.(s['id'] as string, s['pattern'] as string, s['tint'] as string | undefined, s['power'] as number | undefined),
   say: (s, ctx) => ctx.host.markLinePlayed?.(s['line'] as string),
-  // The hand-off is over: the item is Jay's, the NPC stands normally (no event: nobody took it).
+  // The hand-off is over: the item is Jay's (or, received, the NPC's), the NPC stands normally (no event: nobody took it).
   npcOffer: (s, ctx) => {
-    ctx.host.flags[`held:${String(s['item'])}`] = true;
+    handOver({ item: String(s['item']), receive: s['receive'] === true }, ctx.host);
     if (ctx.host.npc) void ctx.host.npc('npcOffer', { ...s, wait: false, instant: true });
   },
 };

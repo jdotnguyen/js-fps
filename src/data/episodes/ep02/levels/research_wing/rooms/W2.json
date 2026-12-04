@@ -60,6 +60,8 @@
     { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 83], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } }
   ],
   "anchors": [
-    { "id": "wing_vaults_jump", "pos": [86, 0, 66], "yaw": 0 }
+    { "id": "wing_vaults_jump", "pos": [86, 0, 66], "yaw": 0 },
+    { "id": "josh_spine_jump", "pos": [86, 0, 85.5], "yaw": 0 },
+    { "id": "wing_hale_exit", "pos": [86, 0, 80], "yaw": 0 }
   ]
 }

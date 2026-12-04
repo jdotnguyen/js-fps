@@ -491,3 +491,39 @@ test('intercom switches the named intercom; voiceProject is cleared when its seq
   assert.ok(!m.isRunning('medbay_test'));
   assert.deepEqual(t.log.filter((l) => l.startsWith('project') || l.startsWith('intercom')).slice(3), ['intercom medbay off', 'project okafor off']);
 });
+
+test('npcOffer with receive takes the item from the player: on the prompt, on the timeout, and on a skip (ep02-josh-arrival D6)', async () => {
+  const run = (how: 'use' | 'timeout' | 'skip'): { flags: Flags; taken: string[]; npcSteps: Array<Record<string, unknown>> } => {
+    const t = makeHost();
+    const taken: string[] = [];
+    const npcSteps: Array<Record<string, unknown>> = [];
+    t.host.takeItem = (id) => (taken.push(id), true);
+    t.host.npc = (action, step) => (npcSteps.push({ action, ...step }), undefined);
+    const { m } = manager([
+      {
+        id: 'handover',
+        trigger: { event: 'test:go' },
+        skippable: true,
+        steps: [
+          { do: 'npcOffer', npc: 'hale', item: 'tag_case', receive: true, pose: 'offer_hand', prompt: 'Hand over the case', event: 'test:handed', timeout: 2 },
+          { do: 'setFlag', flag: 'after' },
+        ],
+      },
+    ], t);
+    t.host.events.emit('test:go', {});
+    if (how === 'use') t.host.events.emit('test:handed', {});
+    if (how === 'skip') assert.ok(m.skip());
+    tick(m, how === 'timeout' ? 2.2 : 0.1);
+    return { flags: t.host.flags, taken, npcSteps };
+  };
+  for (const how of ['use', 'timeout', 'skip'] as const) {
+    const r = run(how);
+    assert.deepEqual(r.taken, ['tag_case'], `${how}: the case leaves the player's items`);
+    assert.equal(r.flags['gave:tag_case'], true, how);
+    assert.equal(r.flags['held:tag_case'], undefined, `${how}: the player does not hold it`);
+    assert.equal(r.flags['after'], true, `${how}: the scene goes on`);
+  }
+  const offered = run('use').npcSteps.find((s) => s['action'] === 'npcOffer');
+  assert.equal(offered?.['pose'], 'offer_hand', 'the NPC is told the pose to hold out');
+  assert.equal(offered?.['receive'], true);
+});

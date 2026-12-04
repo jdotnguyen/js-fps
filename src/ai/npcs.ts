@@ -144,6 +144,8 @@ interface WaitingBody extends BodyArgs {
 const PLAYER_MAX_PUSH = 0.06;
 /** Poses of a body lying down: not a standing obstacle for Jay. */
 const LYING_POSE = /^(corpse|squad_downed|squad_getUp|writhing|crawl|dragging|getUp)/;
+/** The held-out poses an `npcOffer` leaves an NPC in: the mug, or an open hand (ep02-josh-arrival D6). */
+const OFFER_POSE = /^offer_(mug|hand)$/;
 /** A walker this close to its goal is not shoved, so scripted arrivals always land. */
 const ARRIVE_LOCK = 0.8;
 /**
@@ -1308,7 +1310,9 @@ export class NpcDirector {
       return Promise.resolve();
     }
     a.offering = item;
-    const pose = this.deps.ctx.poses.has(`offer_${item}`) ? `offer_${item}` : 'offer_mug';
+    // `pose`: the step's own held-out pose (an open hand asking for something, ep02-josh-arrival D6).
+    const asked = typeof step['pose'] === 'string' && this.deps.ctx.poses.has(step['pose']) ? step['pose'] : null;
+    const pose = asked ?? (this.deps.ctx.poses.has(`offer_${item}`) ? `offer_${item}` : 'offer_mug');
     void a.playAnim(pose, { has: (p) => this.deps.ctx.poses.has(p) });
     this.offers.get(npc)?.();
     if (this.deps.interact) {
@@ -1320,7 +1324,7 @@ export class NpcDirector {
       const box = { min: [cx - 0.45, p.y + 0.7, cz - 0.45] as const, max: [cx + 0.45, p.y + 1.7, cz + 0.45] as const };
       const remove = this.deps.interact({
         id: `offer:${npc}`,
-        prompt: typeof step['prompt'] === 'string' ? step['prompt'] : `Take ${item}`,
+        prompt: typeof step['prompt'] === 'string' ? step['prompt'] : step['receive'] === true ? `Give ${item}` : `Take ${item}`,
         box,
         enabled: () => a.offering === item,
         use: () => {
@@ -1336,7 +1340,7 @@ export class NpcDirector {
   private endOffer(npc: string, a: NpcActor): void {
     this.offers.get(npc)?.();
     this.offers.delete(npc);
-    if (a.offering === null && a.body.idlePose !== 'offer_mug') return;
+    if (a.offering === null && !OFFER_POSE.test(a.body.idlePose)) return;
     a.offering = null;
     a.ambient = !this.isSquad(npc);
     a.resetPose('idle');

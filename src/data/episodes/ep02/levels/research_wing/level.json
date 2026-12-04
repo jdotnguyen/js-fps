@@ -3,14 +3,18 @@
   "name": "Research Wing",
   "seed": 2702,
   "playerStart": {
-    "room": "R16c",
+    "room": "W8",
     "pos": [
-      68,
+      94,
       0,
-      48
+      98.6
     ],
     "yaw": 0
   },
+  "acts": [
+    { "id": "josh", "body": "josh", "armed": false },
+    { "id": "jay", "flag": "act_jay", "body": "jay", "armed": true }
+  ],
   "areas": {
     "transit": "Transit Line",
     "research": "Research Wing"

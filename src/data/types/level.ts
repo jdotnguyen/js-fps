@@ -19,6 +19,8 @@ import { LIGHT_PATTERNS } from '../../render/lights.ts';
 import { COOKIE_KINDS } from '../../render/cookies.ts';
 import { inLevelFile } from '../levels/assembleLevel.ts';
 import { cell, int, layoutValidator, params, pieceShape, rot90, type RoomLayout } from './layout.ts';
+import { CAST } from '../../actors/castLooks.ts';
+import { actsProblem } from '../../game/playerActs.ts';
 
 /**
  * Level JSON (ADR-0003). All positions are world metres; `cell` values are grid indices
@@ -421,6 +423,11 @@ const levelShape = {
    * Once a level has `areas`, every area a room uses needs a name.
    */
   areas: optional(record(str)),
+  /**
+   * Who the player is, act by act (first-person-body spec; openspec ep02-josh-arrival D1): the first act by default, a
+   * later one while its `flag` is set. `body` is a named cast look over the episode's; `armed: false` keeps the gun away.
+   */
+  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool) }))),
 };
 
 export type LevelData = Infer<typeof levelShape>;
@@ -616,6 +623,10 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
       }),
     );
     room(level.playerStart.room, `${p} > playerStart > room`);
+    if (level.acts) {
+      const bad = actsProblem(level.acts, (look) => Object.hasOwn(CAST, look));
+      if (bad) throw new ValidationError(`${p} > ${bad[0]}`, bad[1]);
+    }
     level.checkpoints.forEach((c, i) => room(c.room, `${p} > checkpoints[${i}] > room`));
     level.doors.forEach((d, i) => {
       d.between.forEach((r, k) => room(r, `${p} > doors[${i}] > between[${k}]`));

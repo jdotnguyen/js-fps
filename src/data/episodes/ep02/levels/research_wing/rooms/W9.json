@@ -68,6 +68,13 @@
         88
       ],
       "yaw": 180
-    }
+    },
+    { "id": "wing_hale_decon", "pos": [86, 0, 90.4], "yaw": 0 }
+  ],
+  "walks": [
+    { "id": "hale_spine", "points": ["wing_hale_decon", [86, 0, 86], "wing_hale_exit"], "speed": 1.3 }
+  ],
+  "triggers": [
+    { "id": "wing_dock_decon", "box": [[84.8, 0, 89.3], [87.2, 2.5, 90.9]], "on": "enter", "emit": "wing:dock_decon" }
   ]
 }

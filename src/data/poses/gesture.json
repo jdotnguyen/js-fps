@@ -237,6 +237,45 @@
     ]
    }
   },
+  "offer_hand": {
+   "joints": {
+    "spine": [
+     -3,
+     0,
+     0
+    ],
+    "head": [
+     -6,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     62,
+     0,
+     4
+    ],
+    "foreArm_R": [
+     22,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
+     -2,
+     0
+    ],
+    "upperArm_L": [
+     4,
+     0,
+     -6
+    ],
+    "foreArm_L": [
+     14,
+     0,
+     0
+    ]
+   }
+  },
   "drink": {
    "joints": {
     "spine": [
