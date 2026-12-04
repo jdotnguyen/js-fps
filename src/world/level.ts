@@ -31,10 +31,12 @@ import { HullBuilder, type ExteriorHull } from './kit/exteriorHull.ts';
 import { AoMergeBuilder, MergeWorkerPool, applyWorldMeterUvs, withVertexColors, type AoFn } from './kit/merge.ts';
 import { colliderAo } from './kit/colliderAo.ts';
 import { snapModelToSocket, type SnapOptions } from './kit/modelSnap.ts';
-import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type SwingJolt, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
+import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type FogEmitterSlot, type SwingJolt, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
 import { LightPool, type PooledSlot } from './lightPool.ts';
 import { ShadowPool, type ShadowAtlasBudget } from './shadowPool.ts';
-import { FogVolumeState, type FogLightInput } from '../render/volumetricFog.ts';
+import { FogVolumeState, type FogLightInput, type VolumetricFogQuality } from '../render/volumetricFog.ts';
+import { SmokeLayers } from '../render/smokeLayers.ts';
+import { CharredMaterials, charPiece } from './kit/charred.ts';
 import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import type { LightBudget } from './world.ts';
 import { flashingState } from '../render/flashing.ts';
@@ -481,6 +483,8 @@ export class Level implements World, CaptureHost {
   private readonly triggers: TriggerRuntime[] = [];
   private readonly vents: VentRuntime[] = [];
   private readonly soundLoopList: WorldSoundLoop[] = [];
+  /** Fog-only light points of props (ep02-lobby-fire-redo D3), in world space. */
+  private readonly fogEmitterList: Array<{ room: string; position: THREE.Vector3; color: THREE.Color; scratch: THREE.Color; slot: FogEmitterSlot }> = [];
   /** Props shown by a flag (level-kit "Props shown by a flag"), and where the flags come from. */
   private readonly gatedProps: GatedProp[] = [];
   private flagSource: (() => Readonly<Record<string, unknown>>) | null = null;
@@ -544,6 +548,11 @@ export class Level implements World, CaptureHost {
   private readonly fogVolumeByRoom = new Map<string, FogVolumeState>();
   private readonly fogVolumeList: FogVolumeState[] = [];
   private readonly fogLightsScratch: FogLightInput[] = [];
+  /** Low-quality stand-ins for smoke volumes (ep02-lobby-fire-redo D5), drawn only while the volumetric pass is off. */
+  private readonly smokeLayers: Array<{ layers: SmokeLayers; room: RoomRuntime }> = [];
+  private smokeStandIn = false;
+  private readonly charredMaterials = new CharredMaterials();
+  private readonly smokeLight = new THREE.Color();
   private readonly fogFlashDir = new THREE.Vector3();
 
   /** Moving shadow casters the shadow pool watches. */
@@ -1055,9 +1064,19 @@ export class Level implements World, CaptureHost {
         heightFalloff: r.fogVolume.heightFalloff ?? 2.4,
         ambient: r.fogVolume.ambient ?? 0.012,
         ...(r.fogVolume.color !== undefined ? { color: r.fogVolume.color } : {}),
+        ...(r.fogVolume.profile !== undefined ? { profile: r.fogVolume.profile } : {}),
+        ...(r.fogVolume.bank !== undefined ? { bank: r.fogVolume.bank } : {}),
+        ...(r.fogVolume.haze !== undefined ? { haze: r.fogVolume.haze } : {}),
+        ...(r.fogVolume.startScale !== undefined ? { startScale: r.fogVolume.startScale } : {}),
+        ...(r.fogVolume.maxOpacity !== undefined ? { maxOpacity: r.fogVolume.maxOpacity } : {}),
       });
       this.fogVolumeByRoom.set(r.id, fv);
       this.fogVolumeList.push(fv);
+      if (fv.profile === 'smoke') {
+        const layers = new SmokeLayers(fv);
+        room.group.add(layers.group);
+        this.smokeLayers.push({ layers, room });
+      }
     }
 
     const cellKeys = new Set<string>();
@@ -1128,6 +1147,8 @@ export class Level implements World, CaptureHost {
       // A door sign reads the far room's wing and name from the level data, so a rename needs no other edit (D5).
       if (prop.kit === 'door_sign') Object.assign(params, resolveDoorSign(this.source, r.id, prop.params?.['door']));
       const out = registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
+      // Burnt (level-kit "A charred prop", ep02-lobby-fire-redo D9): remapped before the room merges it.
+      if (prop.charred) charPiece(out, this.charredMaterials);
       if (WALL_MOUNTED_PROPS.includes(prop.kit)) {
         // One box per mesh: a prop's overall bounds would join its wall bracket to its face and flag trim it only sits in front of.
         out.object.updateMatrixWorld(true);
@@ -1644,6 +1665,10 @@ export class Level implements World, CaptureHost {
         ...(sl.active ? { active: sl.active } : {}),
       });
     }
+    for (const fe of out.fogEmitters ?? []) {
+      const color = new THREE.Color(fe.color);
+      this.fogEmitterList.push({ room: room.data.id, position: new THREE.Vector3(...fe.pos).applyMatrix4(matrix), color, scratch: color.clone(), slot: fe });
+    }
     out.onSound?.((ev) => {
       const position = new THREE.Vector3(...ev.pos).applyMatrix4(matrix);
       this.deps.events.emit('world:sfx', {
@@ -1676,6 +1701,10 @@ export class Level implements World, CaptureHost {
     for (const sl of out.soundLoops ?? []) {
       const own = sl.active;
       sl.active = own ? () => group.visible && own() : () => group.visible;
+    }
+    for (const fe of out.fogEmitters ?? []) {
+      const own = fe.active;
+      fe.active = own ? () => group.visible && own() : () => group.visible;
     }
     return {
       room,
@@ -3096,6 +3125,19 @@ export class Level implements World, CaptureHost {
     for (const v of this.fogVolumeList) v.impulse(x, z, radius, strength);
   }
 
+  /**
+   * The volumetric pass's quality (render-quality tiers). At `off` (Low) smoke volumes show their stand-in layers instead
+   * (volumetric-fog "Smoke on Low quality"); switching needs no rebuild.
+   */
+  setVolumetricQuality(q: VolumetricFogQuality): void {
+    this.smokeStandIn = q === 'off';
+  }
+
+  /** The Low-quality smoke layers of a room's smoke volume (tests). */
+  smokeLayersOf(roomId: string): SmokeLayers | null {
+    return this.smokeLayers.find((s) => s.room.data.id === roomId)?.layers ?? null;
+  }
+
   /** Reset all volumetric floor-mist fades and wakes (restart / restore). */
   resetFogVolumes(): void {
     for (const v of this.fogVolumeList) v.reset();
@@ -3146,6 +3188,14 @@ export class Level implements World, CaptureHost {
           });
         }
       }
+    }
+    // Props' fog-only light points (a fire's flames lighting its smoke, ep02-lobby-fire-redo D3): no scene light.
+    for (const e of this.fogEmitterList) {
+      if (!this.roomById.get(e.room)?.visible) continue;
+      if (e.slot.active && !e.slot.active()) continue;
+      const k = e.slot.intensity(this.lastTime);
+      if (k <= 0.005) continue;
+      out.push({ position: e.position, color: e.scratch.copy(e.color).multiplyScalar(k), range: e.slot.range });
     }
     return out;
   }
@@ -3220,6 +3270,16 @@ export class Level implements World, CaptureHost {
     for (const vol of this.fogVolumeList) {
       vol.visible = this.roomById.get(vol.room)?.visible ?? false;
       vol.advance(dt);
+    }
+    for (const s of this.smokeLayers) {
+      if (!s.room.visible) continue;
+      // Tinted by the room's lamps as they are now (a `fire` pattern flickers them).
+      const light = this.smokeLight.setRGB(0, 0, 0);
+      for (const slot of s.room.slots) {
+        const k = slot.item.base * slot.item.level;
+        if (k > 0.005) light.r += slot.color.r * k, light.g += slot.color.g * k, light.b += slot.color.b * k;
+      }
+      s.layers.update(t, this.smokeStandIn, light);
     }
     const outside = this.rooms.some((r) => r.visible && this.exteriorRooms.has(r.data.id));
     this.exterior.update(t, eye, outside, reducedFlashing, outside ? this.pieceLamps() : undefined);
@@ -3372,6 +3432,9 @@ export class Level implements World, CaptureHost {
     this.highlightSources.clear();
     for (const piece of this.setPieces) piece.dispose();
     this.setPieces.length = 0;
+    for (const s of this.smokeLayers) s.layers.dispose();
+    this.charredMaterials.dispose();
+    this.smokeLayers.length = 0;
     this.pool.resize(0);
     this.shadowPool.resize(0, undefined, undefined, null);
     this.hemi.dispose();

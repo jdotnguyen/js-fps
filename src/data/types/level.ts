@@ -135,6 +135,11 @@ const propShape = {
   shownWhen: optional(id),
   hiddenWhen: optional(id),
   swapUnseen: optional(bool),
+  /**
+   * Drawn burnt (level-kit "A charred prop", openspec ep02-lobby-fire-redo D9): any kit, its materials charred near-black
+   * and dull, its screens, signs and lamps dead, its shape and collision kept.
+   */
+  charred: optional(bool),
 };
 
 const lightShape = {
@@ -343,7 +348,9 @@ const roomShape = {
   ),
   /**
    * Room-bounded volumetric floor mist (volumetric-fog spec): world-space AABB [min, max], base optical density,
-   * exponential vertical decay, and subtle ambient scatter floor.
+   * exponential vertical decay, and subtle ambient scatter floor. `profile: "smoke"` (openspec ep02-lobby-fire-redo D1)
+   * banks dark smoke down from the box's top instead: dense above `bank` m below the top, `haze` of that density below.
+   * `startScale` is the density scale the volume starts and resets to (D2); `maxOpacity` caps how opaque it gets.
    */
   fogVolume: optional(
     obj({
@@ -353,6 +360,11 @@ const roomShape = {
       heightFalloff: optional(numRange(0.1, 10)),
       ambient: optional(numRange(0, 0.5)),
       color: optional(color),
+      profile: optional(oneOf(['mist', 'smoke'] as const)),
+      bank: optional(numRange(0.2, 10)),
+      haze: optional(numRange(0, 1)),
+      startScale: optional(numRange(0, 2)),
+      maxOpacity: optional(numRange(0.1, 1)),
     }),
   ),
   visibleFrom: optional(arr(id)),

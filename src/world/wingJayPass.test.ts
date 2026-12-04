@@ -189,6 +189,7 @@ function makeHost() {
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
     light: (id, pattern) => (log.push(`light ${id} ${pattern}`), true),
     glass: (id, state) => void log.push(`glass ${id} ${state}`),
     sfx: (id) => void log.push(`sfx ${id}`),
@@ -237,7 +238,7 @@ const SERVICE = {
 };
 const JAY = { ...SERVICE, wing_josh_dead: true, act_jay: true };
 const PASS_STATE = [
-  'door D_W1_W2 jammed', 'pry D_W1_W2 0.75', 'light W1 dying #6a4a36', 'door D_W2_W5b jammed', 'pry D_W2_W5b 0.8', 'door D_W2_W5c open',
+  'door D_W1_W2 jammed', 'pry D_W1_W2 0.75', 'light W1 failing #6a4a36', 'fog W1 0.07 0', 'door D_W2_W5b jammed', 'pry D_W2_W5b 0.8', 'door D_W2_W5c open',
   'light w5b_light dying', 'glass w5b_glass cracked', 'npc spawn kerrigan_body dead',
 ];
 

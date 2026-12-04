@@ -153,6 +153,49 @@ test('Level builds room fogVolume, advances timed fades, tracks wakes, and colle
   disposeMergeCaches();
 });
 
+// volumetric-fog "Fires light smoke from below" (openspec ep02-lobby-fire-redo D3): a shown fire's flames light the fog
+// pass, a hidden one does not, and neither makes a scene light.
+test('fires send fog-only light points for shown props in visible rooms, and make no scene light', () => {
+  const build = (withFires: boolean) => {
+    const data = minimalLevel();
+    const room = data.rooms[0]!;
+    room.fogVolume = { min: [-2, 0, -2], max: [2, 3, 2], density: 1, profile: 'smoke' };
+    if (withFires) {
+      room.props = [
+        { kit: 'fire', pos: [0.5, 0, 0], params: { width: 1, seed: 'shown', roar: false }, shownWhen: 'burning' },
+        { kit: 'fire', pos: [-0.5, 0, 0], params: { width: 1, seed: 'hidden', roar: false }, shownWhen: 'never' },
+      ];
+    }
+    const materials = createMaterials(8, 4);
+    const registry = new KitRegistry({ glb: {} });
+    const level = new Level(data, { materials, registry, events: new EventBus(), scene: new THREE.Scene() });
+    level.setFlagSource(() => ({ burning: true }));
+    level.update(1.25, 0.016, new THREE.Vector3(0, 1.7, 0), false);
+    const lightObjects: THREE.Light[] = [];
+    level.group.traverse((o) => {
+      if (o instanceof THREE.Light) lightObjects.push(o);
+    });
+    const fog = level.collectFogLights(null).map((l) => ({ x: l.position.x, y: l.position.y, r: l.color.r, g: l.color.g, b: l.color.b }));
+    const done = () => {
+      level.dispose();
+      registry.dispose();
+      disposeMaterials(materials);
+      disposeMergeCaches();
+    };
+    return { fog, lights: lightObjects.length, done };
+  };
+  const bare = build(false);
+  const fires = build(true);
+  assert.equal(fires.fog.length, 1, 'only the shown fire lights the smoke');
+  const e = fires.fog[0]!;
+  assert.ok(Math.abs(e.x - 0.5) < 1e-6, 'at the shown fire');
+  assert.ok(e.y > 0.3 && e.y < 2, 'at flame height');
+  assert.ok(e.r > e.g && e.g > e.b, 'warm orange');
+  assert.equal(fires.lights, bare.lights, 'no scene light added for the fires');
+  bare.done();
+  fires.done();
+});
+
 test('breakaway_light snaps loose with sparks on lightFixture:break, sweeps its shadow aim live, and resets on level:reset', () => {
   const materials = createMaterials(8, 4);
   const registry = new KitRegistry({ glb: {} });

@@ -97,17 +97,17 @@ test('the trails, the fire and the scorch are props shown by the story\'s flags,
   assert.deepEqual([...new Set(trails.map((p) => p.room))].sort(), ['R16c', 'W0', 'W1', 'W2', 'freight_entry_hall']);
   // Burning fires only: Jay's pass adds smouldering ones (`flames: false`, ep02-jay-pass D3), shown in his act.
   const fires = props.filter((p) => p.kit === 'fire' && p.params?.['flames'] !== false);
-  assert.equal(fires.length, 3);
+  // The desk and the waiting area's bin, sofa and bench (ep02-lobby-fire-redo D8, D10).
+  assert.equal(fires.length, 4);
   for (const f of fires) {
     assert.equal(f.room, 'W1');
     assert.equal(f.shownWhen, 'wing_fire');
     assert.equal(f.hiddenWhen, 'act_jay', 'burnt out in Jay\'s act');
   }
   assert.equal(fires.filter((f) => f.params?.['roar'] !== false).length, 1, 'one roar');
-  // The nearest fills the fire door's window: 2-3 m inside it.
+  // The fire door's window looks west across the lobby at them: all in front of it, inside the room.
   const door = level.doors.find((d) => d.id === 'D_W1_W2')!;
-  const near = Math.min(...fires.map((f) => Math.hypot(f.pos[0] - 82, f.pos[2] - 52)));
-  assert.ok(near > 2 && near < 3, `nearest fire ${near.toFixed(2)} m from the door`);
+  for (const f of fires) assert.ok(inRoom('W1', f.pos[0], f.pos[2]) && f.pos[0] < 82, `fire at ${f.pos.join()} in view of the door`);
   for (const s of props.filter((p) => p.kit === 'scorch_mark')) assert.equal(s.shownWhen, 'wing_fire');
   // The fire door: a bulkhead with a wire-glass window, shut to Josh; freight locked until the fire.
   assert.equal(door.kit, 'bulkhead');
@@ -163,6 +163,7 @@ function makeHost() {
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
     ventState: (id, state) => void log.push(`vent ${id} ${state}`),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
     sfx: (id) => void log.push(`sfx ${id}`),
     cameraShake: () => undefined,
     say: (line) => {
@@ -269,6 +270,8 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
 
   // North: the fire.
   t.log.length = 0;
+  const ignited: Array<{ id: string; delay: number; grow: number }> = [];
+  t.host.events.on('fire:ignite', (p) => void ignited.push(p as { id: string; delay: number; grow: number }));
   t.host.events.emit('wing:lobby_approach', {});
   m.update(0.1);
   assert.equal(t.control.state.move, 'locked');
@@ -279,7 +282,15 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('sfx wingFireIgnite', 'door D_W1_W2 sealed');
   order('door D_W1_W2 sealed', 'say wing_pa_fire');
   assert.ok(t.log.includes('light W1 fire #ff7a2a'));
-  assert.ok(t.log.includes('door D_W2_freight closed'));
+  // It starts at the desk and spreads to the waiting area: the bin, the sofa, the bench (ep02-lobby-fire-redo D8).
+  assert.deepEqual(ignited.map((f) => f.id), ['lobby_fire_desk', 'lobby_fire_bin', 'lobby_fire_sofa', 'lobby_fire_bench']);
+  assert.equal(ignited[0]!.delay, 0);
+  for (let i = 1; i < ignited.length; i++) assert.ok(ignited[i]!.delay > ignited[i - 1]!.delay, `${ignited[i]!.id} after ${ignited[i - 1]!.id}`);
+  const fireIds = new Set(level.rooms.flatMap((r) => r.props ?? []).map((p) => p.params?.['id']));
+  for (const f of ignited) assert.ok(fireIds.has(f.id), `${f.id} is a fire in the level`);
+  // The smoke fills the lobby over about twenty seconds from the ignition.
+  order('sfx wingFireIgnite', 'fog W1 1 20');
+  order('emit fire:ignite', 'fog W1 1 20');
   assert.equal(t.host.flags['obj:obj_wing_freight'], 'active');
   assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_fire');
   assert.equal(t.control.state.move, 'free');
@@ -331,7 +342,11 @@ test('headless: a load at each checkpoint puts the wing back as it was', async (
   const c = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true });
   assert.ok(c.includes('door D_W1_W2 sealed') && c.includes('light W1 fire #ff7a2a') && c.includes('door D_W2_freight closed'));
   assert.ok(!c.includes('door D_W1_W2 open'));
+  // After the fire the lobby is full of smoke at once; before it, clear (the volume starts empty).
+  assert.ok(c.includes('fog W1 1 0'), 'smoke at full density at once');
+  assert.ok(!b.some((l) => l.startsWith('fog W1')), 'no smoke before the fire');
+  assert.ok(!c.includes('emit fire:ignite'), 'a load shows the fires at full, with no ignition');
   const jay = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true, wing_josh_dead: true, act_jay: true });
-  assert.ok(jay.includes('light W1 dying #6a4a36'), 'burnt out for Jay');
+  assert.ok(jay.includes('light W1 failing #6a4a36'), 'burnt out for Jay');
   assert.ok(!jay.some((l) => l.startsWith('door D_W1_W2')), 'the fire door left as the jump put it');
 });

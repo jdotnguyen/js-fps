@@ -159,8 +159,13 @@
       { "do": "playerLookAt", "target": "door:D_W1_W2", "duration": 0.8, "wait": true },
       { "do": "wait", "s": 0.4 },
       { "tag": "ignite", "do": "sfx", "id": "wingFireIgnite", "at": "anchor:wing_fire_core", "gain": 2.2 },
+      { "do": "emit", "event": "fire:ignite", "payload": { "id": "lobby_fire_desk", "delay": 0, "grow": 1.5 } },
+      { "do": "emit", "event": "fire:ignite", "payload": { "id": "lobby_fire_bin", "delay": 1.5, "grow": 2 } },
+      { "do": "emit", "event": "fire:ignite", "payload": { "id": "lobby_fire_sofa", "delay": 3, "grow": 3.5 } },
+      { "do": "emit", "event": "fire:ignite", "payload": { "id": "lobby_fire_bench", "delay": 5, "grow": 3.5 } },
       { "do": "setFlag", "flag": "wing_fire" },
       { "do": "lightState", "room": "W1", "pattern": "fire", "tint": "#ff7a2a" },
+      { "do": "fogVolume", "room": "W1", "density": 1, "s": 20 },
       { "do": "cameraShake", "amount": 0.18, "s": 0.5 },
       { "do": "wait", "s": 1.2 },
       { "do": "doorState", "id": "D_W1_W2", "state": "sealed" },
@@ -223,10 +228,11 @@
           { "do": "doorState", "id": "D_W2_freight", "state": "closed" },
           {
             "do": "if", "flag": "act_jay",
-            "then": [{ "do": "lightState", "room": "W1", "pattern": "dying", "tint": "#6a4a36" }],
+            "then": [{ "do": "lightState", "room": "W1", "pattern": "failing", "tint": "#6a4a36" }],
             "else": [
               { "do": "doorState", "id": "D_W1_W2", "state": "sealed" },
-              { "do": "lightState", "room": "W1", "pattern": "fire", "tint": "#ff7a2a" }
+              { "do": "lightState", "room": "W1", "pattern": "fire", "tint": "#ff7a2a" },
+              { "do": "fogVolume", "room": "W1", "density": 1 }
             ]
           },
           { "do": "emit", "event": "wing:route_state", "payload": {} },

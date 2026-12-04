@@ -2627,6 +2627,8 @@ const GEN: Record<string, Gen> = {
     const labels = strParam(p, 'labels', 'CAM 01  DOCK RING|CAM 02  DOCK AIRLOCK|CAM 03  RING WALK|CAM 04  COMMONS|CAM 05  LAB B CORRIDOR|CAM 06  DIVE BAY').split('|');
     labels[live] = strParam(p, 'camera', labels[live] ?? 'CAM 02  DOCK AIRLOCK');
     let feed = strParam(p, 'feed', 'live');
+    // `static`: tile indices ('|'-separated) whose cameras are down and show static (ep02-lobby-fire-redo D11, R16's).
+    const statics = new Set(strParam(p, 'static', '').split('|').filter((s) => s !== '').map(Number));
     // `width` (default 2.1 m) sets the bank's overall width; tiles keep a 0.62:0.44 shape. Fit it between a wall's pilasters.
     const gap = 0.06;
     const tw = (Math.max(1.2, numParam(p, 'width', 2.1)) - gap * 4) / 3;
@@ -2655,7 +2657,7 @@ const GEN: Record<string, Gen> = {
         ctx.beginPath();
         ctx.rect(0, 0, PX, PY);
         ctx.clip();
-        drawCameraFeed(ctx, t + phases[i]!, PX, PY, i === live ? feed : 'live', labels[i] ?? `CAM 0${i + 1}`);
+        drawCameraFeed(ctx, t + phases[i]!, PX, PY, i === live ? feed : statics.has(i) ? 'static' : 'live', labels[i] ?? `CAM 0${i + 1}`);
         ctx.restore();
       }
     }, 1.25, 6);

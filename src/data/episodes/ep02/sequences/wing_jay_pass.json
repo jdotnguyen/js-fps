@@ -46,8 +46,13 @@
       {
         "do": "lightState",
         "room": "W1",
-        "pattern": "dying",
+        "pattern": "failing",
         "tint": "#6a4a36"
+      },
+      {
+        "do": "fogVolume",
+        "room": "W1",
+        "density": 0.07
       },
       {
         "do": "doorState",

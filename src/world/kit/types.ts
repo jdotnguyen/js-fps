@@ -175,6 +175,21 @@ export interface SoundLoopSlot {
   active?: () => boolean;
 }
 
+/**
+ * A light point that lights only the volumetric fog pass (volumetric-fog "Fires light smoke from below", openspec
+ * ep02-lobby-fire-redo D3), never surfaces: no scene light is made for it. In piece space.
+ */
+export interface FogEmitterSlot {
+  pos: Vec3;
+  /** Linear-ish hex colour; multiplied by `intensity(t)`. */
+  color: string;
+  range: number;
+  /** Strength at time t (s, the level clock), 0 for off. */
+  intensity: (t: number) => number;
+  /** Optional live gate (a prop shown by a flag): false drops the emitter. */
+  active?: () => boolean;
+}
+
 /** Synchronized positional one-shot emitted by a kit prop (in piece space). */
 export interface PropSoundEvent {
   sound: SampleName;
@@ -255,6 +270,8 @@ export interface PieceOutput {
   keepouts?: BoxSpec[];
   /** Positional looping sounds owned by this prop (transformed into world space by Level). */
   soundLoops?: SoundLoopSlot[];
+  /** Light points for the volumetric fog pass only (transformed into world space by Level). */
+  fogEmitters?: FogEmitterSlot[];
   /** Subscribe to synchronized positional one-shot sounds triggered by this prop. */
   onSound?: (fn: (ev: PropSoundEvent) => void) => void;
   /** Subscribe to piece-local spark bursts triggered by this prop (transformed to world space by Level). */
@@ -319,6 +336,7 @@ export class PieceBuilder {
   readonly spots: SpotSlot[] = [];
   readonly keepouts: BoxSpec[] = [];
   readonly soundLoops: SoundLoopSlot[] = [];
+  readonly fogEmitters: FogEmitterSlot[] = [];
   private readonly latchedPropList: LatchedPropSpec[] = [];
   private readonly interactionList: PieceInteraction[] = [];
   private readonly soundListeners: Array<(ev: PropSoundEvent) => void> = [];
@@ -335,6 +353,11 @@ export class PieceBuilder {
   /** Declare a positional looping sound owned by this piece (in piece space). */
   soundLoop(slot: SoundLoopSlot): void {
     this.soundLoops.push(slot);
+  }
+
+  /** Declare a light point for the volumetric fog pass only (in piece space; no scene light). */
+  fogEmitter(slot: FogEmitterSlot): void {
+    this.fogEmitters.push(slot);
   }
 
   /** Trigger a synchronized positional one-shot sound from this piece (in piece space). */
@@ -471,6 +494,7 @@ export class PieceBuilder {
     if (this.spots.length) out.spots = this.spots;
     if (this.keepouts.length) out.keepouts = this.keepouts;
     if (this.soundLoops.length) out.soundLoops = this.soundLoops;
+    if (this.fogEmitters.length) out.fogEmitters = this.fogEmitters;
     if (this.latchedPropList.length) out.latchedProps = this.latchedPropList;
     if (this.interactionList.length) out.interactions = this.interactionList;
     if (this.colliderRefs.length) {

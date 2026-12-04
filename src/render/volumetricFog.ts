@@ -23,8 +23,44 @@ export interface FogVolumeSpec {
   readonly heightFalloff: number;
   /** Subtle ambient scatter floor so shadowed mist keeps depth without washing out darkness. */
   readonly ambient: number;
-  /** Neutral scatter albedo tint (default white so live dynamic lights set the hue). */
+  /** Neutral scatter albedo tint (default white so live dynamic lights set the hue; smoke defaults dark). */
   readonly color?: string;
+  /** `mist` (default) hugs the floor; `smoke` banks down from the top (openspec ep02-lobby-fire-redo D1). */
+  readonly profile?: FogProfile;
+  /** Smoke: metres below the box's top where the dense layer ends (default 2.4). */
+  readonly bank?: number;
+  /** Smoke: fraction of the density left below the bank (default 0.15). */
+  readonly haze?: number;
+  /** Density scale the volume starts and resets to (default 1; ep02-lobby-fire-redo D2). */
+  readonly startScale?: number;
+  /** Opacity cap of the composited volume (default 0.92 mist, 0.97 smoke). */
+  readonly maxOpacity?: number;
+}
+
+export type FogProfile = 'mist' | 'smoke';
+
+/** Dark, absorbing albedo of smoke (D1): it takes its colour from the lights and hides what lies behind it. */
+export const SMOKE_ALBEDO = '#2a2622';
+export const DEFAULT_SMOKE_BANK = 2.4;
+export const DEFAULT_SMOKE_HAZE = 0.15;
+
+const smoothstep = (e0: number, e1: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * The density profile of a volume at height `y` (world), before wisps and the density scale: 0..1. The shader computes
+ * the same (`profileAt` in FOG_MARCH_FRAG); this copy is what the tests pin.
+ */
+export function fogProfileAt(vol: Pick<FogVolumeState, 'min' | 'max' | 'profile' | 'bank' | 'haze' | 'heightFalloff'>, y: number): number {
+  const height = Math.max(0.05, vol.max.y - vol.min.y);
+  if (vol.profile === 'smoke') {
+    const bankBottom = vol.max.y - vol.bank;
+    return vol.haze + (1 - vol.haze) * smoothstep(bankBottom - 0.5, bankBottom + 0.3, y);
+  }
+  const h = Math.max(0, Math.min(1, (y - vol.min.y) / height));
+  return Math.exp(-h * vol.heightFalloff) * (1 - smoothstep(0.62, 1, h));
 }
 
 export interface FogLightInput {
@@ -68,10 +104,15 @@ export class FogVolumeState {
   readonly heightFalloff: number;
   readonly ambient: number;
   readonly albedo: THREE.Color;
+  readonly profile: FogProfile;
+  readonly bank: number;
+  readonly haze: number;
+  readonly startScale: number;
+  readonly maxOpacity: number;
   visible = false;
-  densityScale = 1;
-  private fadeFrom = 1;
-  private fadeTo = 1;
+  densityScale: number;
+  private fadeFrom: number;
+  private fadeTo: number;
   private fadeElapsed = 0;
   private fadeDuration = 0;
   private readonly actors = new Map<string, { x: number; z: number }>();
@@ -86,7 +127,16 @@ export class FogVolumeState {
     this.density = spec.density;
     this.heightFalloff = spec.heightFalloff;
     this.ambient = spec.ambient;
-    this.albedo = new THREE.Color(spec.color ?? '#ffffff');
+    this.profile = spec.profile ?? 'mist';
+    const smoke = this.profile === 'smoke';
+    this.albedo = new THREE.Color(spec.color ?? (smoke ? SMOKE_ALBEDO : '#ffffff'));
+    this.bank = spec.bank ?? DEFAULT_SMOKE_BANK;
+    this.haze = spec.haze ?? DEFAULT_SMOKE_HAZE;
+    this.startScale = spec.startScale ?? 1;
+    this.maxOpacity = spec.maxOpacity ?? (smoke ? 0.97 : 0.92);
+    this.densityScale = this.startScale;
+    this.fadeFrom = this.startScale;
+    this.fadeTo = this.startScale;
   }
 
   /** Set density scale immediately (`seconds <= 0`) or smoothly ease over `seconds`. */
@@ -190,9 +240,9 @@ export class FogVolumeState {
 
   /** Reset fades, actor tracking, and wake field (checkpoint restore / restart). */
   reset(): void {
-    this.densityScale = 1;
-    this.fadeFrom = 1;
-    this.fadeTo = 1;
+    this.densityScale = this.startScale;
+    this.fadeFrom = this.startScale;
+    this.fadeTo = this.startScale;
     this.fadeElapsed = 0;
     this.fadeDuration = 0;
     this.actors.clear();
@@ -294,6 +344,10 @@ uniform float uHeightFalloff;
 uniform float uAmbient;
 uniform float uTime;
 uniform float uMaxDist;
+uniform int uSmoke;          // 1 = smoke banked from the top (ep02-lobby-fire-redo D1), 0 = floor mist
+uniform float uBankBottom;   // smoke: world y where the dense layer ends
+uniform float uHaze;         // smoke: fraction of density below the bank
+uniform float uMaxOpacity;
 uniform int uSteps;
 uniform int uUseWake;
 uniform int uLightCount;
@@ -388,8 +442,14 @@ void main() {
     float t = tStart + (float(i) + jitter) * dt;
     vec3 p = uCamPos + rayDir * t;
 
-    float h = clamp((p.y - uBoxMin.y) / boxSize.y, 0.0, 1.0);
-    float hFade = exp(-h * uHeightFalloff) * (1.0 - smoothstep(0.62, 1.0, h));
+    // Density profile: mirrors fogProfileAt() in volumetricFog.ts.
+    float hFade;
+    if (uSmoke == 1) {
+      hFade = uHaze + (1.0 - uHaze) * smoothstep(uBankBottom - 0.5, uBankBottom + 0.3, p.y);
+    } else {
+      float h = clamp((p.y - uBoxMin.y) / boxSize.y, 0.0, 1.0);
+      hFade = exp(-h * uHeightFalloff) * (1.0 - smoothstep(0.62, 1.0, h));
+    }
 
     // Soft horizontal taper right at the volume border so mist feathers against walls/glass.
     vec2 edge = min(p.xz - uBoxMin.xz, uBoxMax.xz - p.xz);
@@ -404,10 +464,20 @@ void main() {
       wakeVel = wk.gb;
     }
 
-    vec3 noisePos = vec3(p.x - wakeVel.x * 0.55, p.y * 1.8, p.z - wakeVel.y * 0.55) * 0.85
-      + vec3(uTime * 0.07, uTime * 0.025, -uTime * 0.05);
-    float wisps = fbm3(noisePos);
-    float sigma = uDensity * hFade * edgeFade * (0.38 + 1.05 * wisps) * (1.0 - wakeCarve * 0.85);
+    float wisps;
+    float sigma;
+    if (uSmoke == 1) {
+      // Billows, scrolled slowly and upward (the sample point sinks, so the shapes rise).
+      vec3 sp = vec3(p.x - wakeVel.x * 0.55, p.y * 1.2, p.z - wakeVel.y * 0.55) * 0.6
+        + vec3(uTime * 0.025, -uTime * 0.09, uTime * 0.018);
+      wisps = fbm3(sp);
+      sigma = uDensity * hFade * edgeFade * (0.55 + 0.9 * wisps) * (1.0 - wakeCarve * 0.5);
+    } else {
+      vec3 noisePos = vec3(p.x - wakeVel.x * 0.55, p.y * 1.8, p.z - wakeVel.y * 0.55) * 0.85
+        + vec3(uTime * 0.07, uTime * 0.025, -uTime * 0.05);
+      wisps = fbm3(noisePos);
+      sigma = uDensity * hFade * edgeFade * (0.38 + 1.05 * wisps) * (1.0 - wakeCarve * 0.85);
+    }
     if (sigma <= 0.0005) continue;
 
     // Live lighting from active room lights + flashlight (volumetric-fog spec).
@@ -439,10 +509,10 @@ void main() {
     float stepAlpha = 1.0 - exp(-sigma * dt);
     accum += transmittance * lit * uAlbedo * stepAlpha;
     transmittance *= (1.0 - stepAlpha);
-    if (transmittance < 0.04) break;
+    if (transmittance < (uSmoke == 1 ? 0.02 : 0.04)) break;
   }
 
-  gl_FragColor = vec4(accum, clamp(1.0 - transmittance, 0.0, 0.92));
+  gl_FragColor = vec4(accum, clamp(1.0 - transmittance, 0.0, uMaxOpacity));
 }`;
 
 const BILATERAL_COMPOSITE_FRAG = /* glsl */ `
@@ -558,6 +628,10 @@ export class VolumetricFogPass extends Pass {
         uAmbient: { value: 0.01 },
         uTime: { value: 0 },
         uMaxDist: { value: 18 },
+        uSmoke: { value: 0 },
+        uBankBottom: { value: 0 },
+        uHaze: { value: DEFAULT_SMOKE_HAZE },
+        uMaxOpacity: { value: 0.92 },
         uSteps: { value: 12 },
         uUseWake: { value: 1 },
         uLightCount: { value: 0 },
@@ -739,6 +813,10 @@ export class VolumetricFogPass extends Pass {
         mu['uHeightFalloff']!.value = vol.heightFalloff;
         mu['uAmbient']!.value = vol.ambient;
         mu['uTime']!.value = this.time;
+        mu['uSmoke']!.value = vol.profile === 'smoke' ? 1 : 0;
+        mu['uBankBottom']!.value = vol.max.y - vol.bank;
+        mu['uHaze']!.value = vol.haze;
+        mu['uMaxOpacity']!.value = vol.maxOpacity;
         mu['uSteps']!.value = this.quality === 'high' ? 12 : 8;
         mu['uUseWake']!.value = useWake ? 1 : 0;
         mu['uLightCount']!.value = picked.length;

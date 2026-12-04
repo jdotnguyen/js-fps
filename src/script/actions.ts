@@ -1078,7 +1078,8 @@ const SKIPS: Record<string, SkipFn> = {
   emit: (s, ctx) => {
     const ev = s['event'] as string;
     const payload = (s['payload'] as Record<string, Scalar> | undefined) ?? {};
-    ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : payload);
+    // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
+    ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : ev === 'fire:ignite' ? { ...payload, delay: 0, grow: 0 } : payload);
   },
   // A pry in progress snaps to its forced opening.
   doorPry: (s, ctx) => void ctx.host.pryDoor?.(s['id'] as string, s['open'] as number, 0),

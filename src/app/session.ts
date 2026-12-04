@@ -3234,6 +3234,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             npcs?.forEachActor((id, x, y, z, heavy) => level!.trackFogActor(id, x, y, z, sceneDt, heavy ? 0.72 : 0.55, heavy ? 1.4 : 1.0));
           }
           post!.volumetricFog.setLights(level.collectFogLights(flashlight?.light));
+          // Smoke volumes show their stand-in layers while the pass is off (Low), switched live (volumetric-fog).
+          level.setVolumetricQuality(post!.volumetricFog.getQuality());
         }
         if (!coverFeed) {
           // Shadow-atlas tiles first (High): the water reflection and the main render both sample them.

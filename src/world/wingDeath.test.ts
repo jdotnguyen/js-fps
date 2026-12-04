@@ -222,6 +222,7 @@ function makeHost() {
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
     light: (id, pattern) => (log.push(`light ${id} ${pattern}`), true),
     sfx: (id) => void log.push(`sfx ${id}`),
     cameraShake: () => undefined,
@@ -499,7 +500,7 @@ test("headless: a load in the corridor, after the call, or in Jay's act puts the
   assert.ok(mm.isRunning('wing_josh_light_lock'));
   const { log: jay, t: jt } = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_comms_done: true, wing_josh_dead: true, act_jay: true });
   assert.ok(jay.includes('npc spawn josh_body dead') && jay.includes('npc despawn heins'));
-  assert.ok(jay.includes('light W1 dying #6a4a36'), 'the lobby burnt out');
+  assert.ok(jay.includes('light W1 failing #6a4a36'), 'the lobby burnt out');
   assert.ok(jay.includes('door D_W0_W1 open') && jay.includes('pry D_R16c_W0 0.7'));
   assert.ok(jay.includes('door D_R16b_R16c locked') && jay.includes('door D_W6_W7 open') && jay.includes('light w7_backup steady'));
   assert.ok(jay.includes('emit wing:jay_goal'), "a load in Jay's act hands on to his goal (ep02-jay-pass D1)");
