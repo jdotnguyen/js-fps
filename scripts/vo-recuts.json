@@ -87,6 +87,12 @@
       { "wav": "ep02-josh-arrival/director.wav", "from": 18.38, "to": 20.07, "gap": 0.35 },
       { "wav": "ep02-josh-arrival/director.wav", "from": 20.91, "to": 21.66, "gap": 0.25 },
       { "wav": "ep02-josh-arrival/director.wav", "from": 22.46, "to": 23.1, "gap": 0.15 }
+    ],
+
+    "wing_josh_neil_hello": [{ "wav": "ep02-synth-lab/josh.wav", "from": 0.15, "to": 4.45 }],
+    "wing_josh_batch": [
+      { "wav": "ep02-synth-lab/josh.wav", "from": 6.7, "to": 8.9 },
+      { "wav": "ep02-synth-lab/josh.wav", "from": 10.85, "to": 12.75, "gap": 0.45 }
     ]
   }
 }

@@ -100,7 +100,8 @@
       { "do": "say", "line": "wing_voss_welcome" },
       { "do": "say", "line": "wing_josh_voss_reply" },
       { "do": "say", "line": "wing_voss_batch" },
-      { "do": "say", "line": "wing_voss_bring" }
+      { "do": "say", "line": "wing_voss_bring" },
+      { "do": "emit", "event": "wing:voss_call_done" }
     ]
   }
 ]

@@ -30,8 +30,8 @@ lab**, the vault checkpoint, the breach, Josh's death, Jay's pass).
   reacts, Josh radios Voss, and Voss answers on the radio: bring it straight up to Lab B, the train is north past the
   lobby. A new objective (`obj_wing_to_lab_b`) sends Josh north up the spine to the vault stretch, where the next
   change's guards stop him.
-- **Dressing.** A few blockout props finish the lab's clusters (Neil's stool and his bench papers, a door sign), kept
-  white.
+- **Dressing.** A few blockout props finish the lab's clusters (labware and a mug on Neil's bench, a door sign over
+  the door to the spine), kept white.
 - **Debug jumps** `josh_lab` (in the lab's doorway as Josh walks in, the arrival done) and `josh_batch47` (Batch 47 made
   and carried, by the lab door facing out to the spine). The wing and freight jumps also count the lab meeting as
   played, so Neil stays at his bench and the BS-03 is ready where they land.

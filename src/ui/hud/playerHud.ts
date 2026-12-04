@@ -38,6 +38,8 @@ export class PlayerHud {
   private readonly timers: Pick<SceneTimers, 'after'>;
   private readonly keyLabel: string;
   private promptText = '';
+  /** A close-up's own controls line (the bio-synthesizer, openspec ep02-synth-lab D4), shown in place of the interact prompt. */
+  private operatePrompt: string | null = null;
   private readonly visor: VisorHud;
 
   constructor(root: HTMLElement, prompt: HTMLElement, interactKey: string, timers: Pick<SceneTimers, 'after'>) {
@@ -92,12 +94,19 @@ export class PlayerHud {
     this.hint.hidden = false;
   }
 
+  /** Show `text` on the prompt line instead of the interact prompt until it is set back to null. */
+  setOperatePrompt(text: string | null): void {
+    this.operatePrompt = text;
+  }
+
   /** Per rendered frame while playing. */
   update(player: Player, interactions: Interactions, frameDt = 0): void {
     let text = '';
     let progress = 0;
     const grab = player.grabProgress;
-    if (grab !== null) {
+    if (this.operatePrompt !== null) {
+      text = this.operatePrompt;
+    } else if (grab !== null) {
       text = `Mash [${this.keyLabel}] to break free`;
       progress = grab;
     } else if (interactions.focus) {

@@ -4371,5 +4371,127 @@
     ],
     "at": "2026-12-04T05:38:21.705Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_neil_hello",
+      "wing_josh_batch",
+      "wing_josh_radio_done"
+    ],
+    "at": "2026-12-04T06:07:15.174Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_lab_01",
+    "speakers": [
+      "crew_lab"
+    ],
+    "voices": [
+      "Leda"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_voss_lab_b"
+    ],
+    "at": "2026-12-04T06:07:19.667Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_01",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_hello"
+    ],
+    "at": "2026-12-04T06:07:32.187Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_02",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_name"
+    ],
+    "at": "2026-12-04T06:07:54.165Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_03",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_machine"
+    ],
+    "at": "2026-12-04T06:08:15.074Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_04",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_valves"
+    ],
+    "at": "2026-12-04T06:08:36.032Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_05",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_bench"
+    ],
+    "at": "2026-12-04T06:08:56.014Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_06",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_done"
+    ],
+    "at": "2026-12-04T06:09:17.699Z",
+    "source": "generated"
   }
 ]

@@ -98,6 +98,8 @@ import { CutsceneController, INTRO_SEQUENCE } from '../game/cutscene.ts';
 import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import { TitleCard } from '../ui/titleCard.ts';
 import { TerminalPuzzleScreen } from '../ui/terminalPuzzle.ts';
+import { ChemOperate } from './chemOperate.ts';
+import { CHEM_SYNTH_SAMPLES } from '../world/kit/chemSynth.ts';
 import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { Player, PLAYER_TUNING } from '../actors/player.ts';
@@ -325,10 +327,15 @@ const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met', 'wing_batch47_done',
   'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_fire', 'wing_josh_dead', 'act_jay',
 ] as const;
-/** The arrival's flags: a wing or freight jump counts the arrival as played, so none of it replays where it lands (D7). */
-const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called'] as const;
-/** The items and hand-off flags of the arrival, cleared by every story jump and given back by those past it. */
-const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio'] as const;
+/**
+ * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
+ * lands, Neil is at his bench and the bio-synthesizer is ready (ep02-josh-arrival D7, ep02-synth-lab D8).
+ */
+const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met'] as const;
+/** The story's items and hand-off flags, cleared by every story jump and given back by those past them. */
+const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
+/** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
+const WING_OBJECTIVES = ['obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b'] as const;
 const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
   Object.fromEntries(WING_STORY_FLAGS.slice(0, WING_STORY_FLAGS.indexOf(flag) + 1).map((f) => [f, true]));
 
@@ -339,6 +346,8 @@ const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> 
 const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; doors?: boolean; restart?: string }>> = {
   josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
   josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
+  josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_voss_called'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
+  josh_batch47: { anchor: 'josh_batch47_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
   jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), doors: true },
 };
 
@@ -1503,6 +1512,22 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         freightThrows?.dispose();
       });
     }
+    // The level's bio-synthesizers, played in a 3D close-up (chem-synthesizer spec; openspec ep02-synth-lab D3-D4).
+    const chemOperate = level
+      ? new ChemOperate(level.group, {
+          events,
+          flags: () => game.flags,
+          playing: () => game.mode === 'playing' && !game.flying,
+          locked: () => input?.locked ?? false,
+          player,
+          camera,
+          setPrompt: (text) => hud.setOperatePrompt(text),
+        })
+      : null;
+    if (chemOperate) {
+      cleanups.push(() => chemOperate.dispose());
+      if (chemOperate.handles.length) void audio.loadSamples({ names: [...CHEM_SYNTH_SAMPLES], concurrency: 3 });
+    }
     const stepPhysics = (dt: number): void => {
       freightThrows?.update(dt, player.alive && player.control.state.interact && input!.locked && input!.wasPressed('fire'), input!.isDown('fire'));
       if (!physicsWorld) return;
@@ -2539,7 +2564,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
       // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
-      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad };
+      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -2683,7 +2708,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                 delete game.flags[`held:${it}`];
                 inventory.take(it);
               }
-              delete game.flags['obj:obj_wing_synth_lab'];
+              for (const id of WING_OBJECTIVES) delete game.flags[`obj:${id}`];
               if (npcs?.has('hale')) void npcs.command('despawn', { npc: 'hale' });
               if (story) {
                 Object.assign(game.flags, story.flags);
@@ -2963,7 +2988,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             armsHidden: viewmodel!.armsShown,
             // The body has no crouch: it is hidden from the moment he crouches until his eye is back at full height,
             // so the lowered eye never sits inside it.
-            shown: game.mode !== 'title' && player.alive && player.atFullHeight,
+            // The bio-synthesizer's close-up takes the camera away from the eye: no body there (ep02-synth-lab D4).
+            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !(chemOperate?.active ?? false),
           });
         }
         if (freightCam && !game.flying) {
@@ -2998,6 +3024,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           }
           camera.updateProjectionMatrix();
         }
+        if (!game.flying) chemOperate?.update(frameDt);
         // Optional screenshot view pinning (`window.__view`).
         const view = (globalThis as { __view?: { at: [number, number, number]; look: [number, number, number] } }).__view;
         if (view) {

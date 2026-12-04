@@ -62,6 +62,7 @@
   "anchors": [
     { "id": "wing_vaults_jump", "pos": [86, 0, 66], "yaw": 0 },
     { "id": "josh_spine_jump", "pos": [86, 0, 85.5], "yaw": 0 },
-    { "id": "wing_hale_exit", "pos": [86, 0, 80], "yaw": 0 }
+    { "id": "wing_hale_exit", "pos": [86, 0, 80], "yaw": 0 },
+    { "id": "wing_vault_spine", "pos": [86, 0, 58], "yaw": 0 }
   ]
 }

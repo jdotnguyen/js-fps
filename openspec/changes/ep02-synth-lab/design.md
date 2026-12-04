@@ -166,8 +166,8 @@ bench and the BS-03 is ready.
 
 ### D9. Dressing
 
-`W3`'s clusters stay as they are; additions for Neil's bench (a stool, a clipboard and papers), a `door_sign` by the
-door, kept white or neutral. Blockout quality.
+`W3`'s clusters stay as they are; additions on Neil's bench (a tray, an amber vial, his white mug) and a `door_sign`
+(light style) over the door to the spine. Blockout quality.
 
 ## Risks / Trade-offs
 

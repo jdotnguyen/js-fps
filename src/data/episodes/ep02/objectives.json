@@ -5,6 +5,18 @@
     "area": "research",
     "target": "room:W3"
   },
+  "obj_wing_batch47": {
+    "title": "Synthesis Lab: run Batch 47 on the bio-synthesizer",
+    "required": true,
+    "area": "research",
+    "target": "anchor:bs03_target"
+  },
+  "obj_wing_to_lab_b": {
+    "title": "Research Spine: take Batch 47 north to Lab B",
+    "required": true,
+    "area": "research",
+    "target": "anchor:wing_vault_spine"
+  },
   "obj_freight_exit_try": {
     "title": "Freight Storage: reach the Dispatch Exit",
     "required": true,

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "wing_lab_meet",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W3" },
+      "requires": "wing_decon_done",
+      "unless": "wing_lab_met"
+    },
+    "steps": [
+      { "do": "completeObjective", "id": "obj_wing_synth_lab" },
+      { "do": "npcLookAt", "npc": "freight_sci_a", "target": "player" },
+      {
+        "do": "if",
+        "flag": "running:wing_voss_call",
+        "then": [{ "do": "waitFor", "event": "wing:voss_call_done", "timeout": 30 }]
+      },
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "npcMoveTo", "npc": "freight_sci_a", "to": "anchor:neil_greet", "speed": 1.4, "wait": true },
+      { "do": "npcLookAt", "npc": "freight_sci_a", "target": "player" },
+      { "tag": "greet", "do": "say", "line": "wing_neil_hello" },
+      { "do": "say", "line": "wing_josh_neil_hello" },
+      { "do": "say", "line": "wing_neil_name" },
+      {
+        "parallel": [
+          { "do": "npcMoveTo", "npc": "freight_sci_a", "to": "anchor:neil_synth", "speed": 1.3, "wait": true },
+          { "do": "playerWalkTo", "to": "anchor:josh_synth", "speed": 1.3, "timeout": 10, "wait": true }
+        ]
+      },
+      { "do": "playerLookAt", "target": "anchor:bs03_target", "duration": 0.8 },
+      { "do": "npcLookAt", "npc": "freight_sci_a", "target": "player" },
+      { "tag": "machine", "do": "say", "line": "wing_neil_machine" },
+      { "do": "say", "line": "wing_neil_valves" },
+      { "do": "say", "line": "wing_josh_batch" },
+      { "do": "say", "line": "wing_neil_bench" },
+      { "do": "npcMoveTo", "npc": "freight_sci_a", "to": "anchor:w3_scientist", "speed": 1.2, "settle": "typing" },
+      { "do": "playerControl", "reset": true },
+      { "do": "setFlag", "flag": "wing_lab_met" },
+      { "do": "setObjective", "id": "obj_wing_batch47" }
+    ]
+  },
+  {
+    "id": "wing_batch47",
+    "trigger": {
+      "event": "chem:solved",
+      "match": { "id": "bs03" }
+    },
+    "steps": [
+      { "do": "completeObjective", "id": "obj_wing_batch47" },
+      { "do": "wait", "s": 2.6 },
+      { "do": "giveItem", "item": "batch47" },
+      { "do": "checkpoint", "id": "cp_wing_batch47", "label": "Research Wing · Synthesis Lab" },
+      { "do": "npcLookAt", "npc": "freight_sci_a", "target": "player" },
+      { "do": "say", "line": "wing_neil_done" },
+      { "do": "wait", "s": 0.6 },
+      { "do": "say", "line": "wing_josh_radio_done" },
+      { "do": "wait", "s": 0.8 },
+      { "do": "say", "line": "wing_voss_lab_b" },
+      { "do": "setObjective", "id": "obj_wing_to_lab_b" }
+    ]
+  }
+]

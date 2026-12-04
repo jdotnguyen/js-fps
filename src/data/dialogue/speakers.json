@@ -48,7 +48,7 @@
     "breath": 0.15, "rasp": 0.05, "drive": 0.15, "detune": 0, "brightness": 1800, "channel": "local"
   },
   "crew_freight_sci": {
-    "name": "Scientist", "kind": "voice", "f0": 116, "formants": 0.96, "tempo": 1.08, "attack": 0.9,
+    "name": "Neil", "kind": "voice", "f0": 116, "formants": 0.96, "tempo": 1.08, "attack": 0.9,
     "breath": 0.34, "rasp": 0.24, "drive": 0.32, "detune": 0, "brightness": 5100, "channel": "local"
   },
   "radio_ops": {

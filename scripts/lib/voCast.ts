@@ -326,7 +326,7 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     label: 'FreightScientist',
     voice: 'Fenrir',
     model: 'gemini-3.8-flash-tts',
-    profile: '30s male TAG research scientist (Neil Ashby) already bled out in Freight Storage; a weak, wet, failing voice on his last breath, too far gone to shout.',
+    profile: '30s male TAG synthesis technician (Neil Ashby) in the research wing; friendly, quick and a little too talkative with the first new face in weeks. In Freight Storage he is already bled out, a weak, wet, failing voice; the direction of each line says which.',
   },
 };
 
