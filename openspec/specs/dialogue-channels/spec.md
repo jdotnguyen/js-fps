@@ -158,3 +158,14 @@ prompt one.
 #### Scenario: Giles works a bypass
 - **WHEN** Giles is working a door bypass and a panel-work bark is due
 - **THEN** he may say one
+
+### Requirement: Squad barks and hints belong to Episode 1
+The squad's barks, hints, room remarks and hurt grunts (the `bark_`, `hint_`, `room_comm_` and `hurt_` lines, all in Episode 1's dialogue folder) SHALL play only in Episode 1. Any other episode SHALL have no such lines until it authors its own, so Giles and Okafor are not heard in it outside its scenes.
+
+#### Scenario: Episode 2 has no squad chatter
+- **WHEN** the player plays Episode 2 and stands idle, fights, or gets stuck on an objective
+- **THEN** no bark, hint, room remark or hurt grunt from Giles or Okafor plays
+
+#### Scenario: Episode 1 keeps its barks
+- **WHEN** the player plays Episode 1
+- **THEN** barks, hints, room remarks and hurt grunts play as before

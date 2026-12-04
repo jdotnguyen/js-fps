@@ -2132,7 +2132,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       model: mapModel,
       mapState,
       objectives: mergedObjectives,
-      barkLines: dialogue.allLines().filter((l) => l.id.startsWith('bark_') || l.id.startsWith('hint_') || l.id.startsWith('room_comm_') || l.id.startsWith('hurt_')),
+      // Giles's and Okafor's barks, hints, room remarks and hurt grunts are Episode 1's (data/episodes/ep01/dialogue); no other
+      // episode has them, so a later episode plays without those voices.
+      barkLines:
+        sessionEpisode === DEFAULT_EPISODE
+          ? dialogue.allLines().filter((l) => l.id.startsWith('bark_') || l.id.startsWith('hint_') || l.id.startsWith('room_comm_') || l.id.startsWith('hurt_'))
+          : [],
       sceneRunning: (room) => sequences?.runningIn(room) ?? false,
       mateScripted: (id) => (id === 'engineer' || id === 'medic') && (squad?.mate(id).scripted ?? false),
       speech: { speaking: () => speech!.speaking(), say, stop: (id) => speech!.stop(id) },
