@@ -3,7 +3,7 @@
   "name": "Research Spine",
   "area": "research",
   "height": 5.15,
-  "visibleFrom": ["W5a", "W5b", "W4", "W3", "W9"],
+  "visibleFrom": ["W5a", "W5b", "W5c", "W4", "W3", "W9"],
   "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.006, "reverb": "corridor" },
   "layout": {
     "cells": [
@@ -14,7 +14,7 @@
     "ceiling": "ceiling_tunnel_padded",
     "ceilingParams": {
       "21,13": { "side": "w", "opening": "door" },
-      "22,13": { "side": "e" },
+      "22,13": { "side": "e", "opening": "door" },
       "21,14": { "side": "w", "opening": "door" },
       "22,14": { "side": "e", "opening": "glass" },
       "21,15": { "side": "w", "opening": "glass" },
@@ -59,9 +59,11 @@
     { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 83], "rot": 270, "params": { "phase": 3.14, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 83], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
     { "kit": "office_desk", "pos": [87.95, 0, 64], "rot": 270, "params": { "width": 1.8, "top": "white", "papers": 0 } },
-    { "kit": "chair", "pos": [89.0, 0, 63.55], "rot": 90, "params": { "seat": true } },
-    { "kit": "chair", "pos": [89.05, 0, 64.6], "rot": 104, "params": { "fixed": true } },
-    { "kit": "mug", "pos": [88.23, 0.775, 64.8], "params": { "color": "white" } },
+    { "kit": "chair", "pos": [89.0, 0, 63.55], "rot": 90, "params": { "seat": true }, "hiddenWhen": "act_jay" },
+    { "kit": "chair", "pos": [89.05, 0, 64.6], "rot": 104, "params": { "fixed": true }, "hiddenWhen": "act_jay" },
+    { "kit": "chair", "pos": [89.15, 0, 62.9], "rot": 20, "params": { "fixed": true, "tipped": true }, "shownWhen": "act_jay" },
+    { "kit": "chair", "pos": [86.6, 0, 65.6], "rot": 250, "params": { "fixed": true, "tipped": true }, "shownWhen": "act_jay" },
+    { "kit": "mug", "pos": [88.23, 0.775, 64.8], "params": { "color": "white" }, "hiddenWhen": "act_jay" },
     { "kit": "document", "pos": [87.77, 0.775, 63.4], "rot": 96, "params": { "doc": "wing_vault_signin", "look": "clipboard", "prompt": "Read the sign-in sheet" } },
     { "kit": "document", "pos": [87.83, 0.775, 64.52], "rot": 80, "params": { "doc": "wing_vault_b_record", "look": "papers", "prompt": "Read the papers" } },
     { "kit": "pa_speaker", "pos": [86, 3.2, 50.31], "rot": 180, "params": { "id": "pa_wing_spine" } },
@@ -104,6 +106,7 @@
     { "id": "wing_freight_door", "pos": [83, 0, 72], "yaw": 90 },
     { "id": "wing_lobby_door", "pos": [83, 0, 52], "yaw": 90 },
     { "id": "jugg_step_1", "pos": [87, 0, 58], "yaw": 0 },
-    { "id": "jugg_step_2", "pos": [84.6, 0, 54.4], "yaw": 0 }
+    { "id": "jugg_step_2", "pos": [84.6, 0, 54.4], "yaw": 0 },
+    { "id": "jay_vaults_jump", "pos": [86.2, 0, 56.6], "yaw": -133 }
   ]
 }

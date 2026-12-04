@@ -91,7 +91,8 @@ test('the trails, the fire and the scorch are props shown by the story\'s flags,
   // No trail goes past the freight entry hall: freight storage keeps its own blood. The wide one goes on through the
   // decontamination room into R16c (ep02-josh-death D2).
   assert.deepEqual([...new Set(trails.map((p) => p.room))].sort(), ['R16c', 'W0', 'W1', 'W2', 'freight_entry_hall']);
-  const fires = props.filter((p) => p.kit === 'fire');
+  // Burning fires only: Jay's pass adds smouldering ones (`flames: false`, ep02-jay-pass D3), shown in his act.
+  const fires = props.filter((p) => p.kit === 'fire' && p.params?.['flames'] !== false);
   assert.equal(fires.length, 3);
   for (const f of fires) {
     assert.equal(f.room, 'W1');

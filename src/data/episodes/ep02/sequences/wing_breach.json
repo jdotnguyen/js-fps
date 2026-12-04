@@ -188,7 +188,8 @@
             ]
           },
           { "do": "emit", "event": "wing:route_state", "payload": {} },
-          { "do": "emit", "event": "wing:jay_state", "payload": {} }
+          { "do": "emit", "event": "wing:jay_state", "payload": {} },
+          { "do": "emit", "event": "wing:jay_goal", "payload": {} }
         ]
       }
     ]

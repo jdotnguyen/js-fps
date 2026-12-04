@@ -25,11 +25,16 @@
     { "kit": "fire", "pos": [75.6, 0, 47.9], "params": { "width": 1.4, "depth": 1, "height": 1.5, "seed": "lobby_fire_3", "roar": false }, "shownWhen": "wing_fire", "hiddenWhen": "act_jay" },
     { "kit": "scorch_mark", "pos": [79.6, 0, 52.2], "params": { "width": 3, "seed": "lobby_scorch_1" }, "shownWhen": "wing_fire" },
     { "kit": "scorch_mark", "pos": [78.8, 0, 49.0], "params": { "width": 3.6, "seed": "lobby_scorch_2" }, "shownWhen": "wing_fire" },
-    { "kit": "scorch_mark", "pos": [75.4, 0, 47.8], "params": { "width": 2.8, "seed": "lobby_scorch_3" }, "shownWhen": "wing_fire" }
+    { "kit": "scorch_mark", "pos": [75.4, 0, 47.8], "params": { "width": 2.8, "seed": "lobby_scorch_3" }, "shownWhen": "wing_fire" },
+    { "kit": "scorch_mark", "pos": [81.99, 0, 48.6], "rot": 90, "params": { "surface": "wall", "width": 2.6, "height": 2.4, "y": 1.5, "seed": "lobby_scorch_wall_e" }, "shownWhen": "wing_fire" },
+    { "kit": "scorch_mark", "pos": [78.6, 0, 46.01], "rot": 180, "params": { "surface": "wall", "width": 3.2, "height": 2.8, "y": 1.7, "seed": "lobby_scorch_wall_n" }, "shownWhen": "wing_fire" },
+    { "kit": "fire", "pos": [78.9, 0, 49.2], "params": { "flames": false, "roar": false, "width": 1.6, "depth": 1.1, "height": 0.5, "seed": "lobby_smoulder_1" }, "shownWhen": "act_jay" },
+    { "kit": "fire", "pos": [79.7, 0, 52.3], "params": { "flames": false, "roar": false, "width": 1.2, "depth": 0.9, "height": 0.4, "seed": "lobby_smoulder_2" }, "shownWhen": "act_jay" }
   ],
   "anchors": [
     { "id": "wing_lobby_jump", "pos": [75.5, 0, 48.0], "yaw": -90 },
     { "id": "guard_lobby", "pos": [78.6, 0, 51.4], "yaw": 90 },
-    { "id": "wing_fire_core", "pos": [78.4, 1, 51.2] }
+    { "id": "wing_fire_core", "pos": [78.4, 1, 51.2] },
+    { "id": "jay_lobby_jump", "pos": [75.2, 0, 49.2], "yaw": -112 }
   ]
 }

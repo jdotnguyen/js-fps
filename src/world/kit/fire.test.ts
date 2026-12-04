@@ -46,3 +46,13 @@ test('a scorch mark lies on the floor or stands on a wall, with no collider', ()
     else assert.ok(b.max.z - b.min.z < 0.02 && b.max.y > 1, 'flat on the wall');
   }
 });
+
+// level-kit "A smouldering fire" (openspec ep02-jay-pass D10): the lobby after the fire.
+test('a fire without flames is smoke and embers only', () => {
+  const out = build('fire', { flames: false, roar: false, ceiling: 3.6, seed: 'smoulder' });
+  assert.equal(out.object.getObjectByName('fire-flames'), undefined);
+  assert.ok(out.object.getObjectByName('fire-smoke'));
+  assert.ok(out.object.getObjectByName('fire-glow'));
+  assert.equal(out.colliders.length, 0);
+  assert.equal(out.soundLoops?.length ?? 0, 0);
+});

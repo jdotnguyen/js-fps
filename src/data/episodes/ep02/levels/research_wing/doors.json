@@ -144,6 +144,22 @@
       "unlockBy": "script"
     },
     {
+      "id": "D_W2_W5c",
+      "kit": "pressure_slide",
+      "between": [
+        "W2",
+        "W5c"
+      ],
+      "cell": [
+        22,
+        0,
+        13
+      ],
+      "rot": 270,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
       "id": "D_W2_W4",
       "kit": "glass_slide",
       "between": [

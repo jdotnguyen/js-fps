@@ -27,7 +27,7 @@
     { "slot": 3, "pattern": "steady", "color": "#f6f9fb", "intensity": 28, "range": 20, "drop": 2, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "blockout_box", "pos": [86, 0, 96], "params": { "width": 7.4, "height": 3, "depth": 3, "base": -1.5 } }
+    { "kit": "blockout_box", "pos": [86, 0, 96], "params": { "width": 7.4, "height": 3, "depth": 3, "base": -1.5 }, "hiddenWhen": "act_jay" }
   ],
   "anchors": [
     { "id": "wing_dock_jump", "pos": [86, 0, 91.6], "yaw": 180 },

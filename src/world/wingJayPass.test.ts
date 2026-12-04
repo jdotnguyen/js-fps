@@ -1,0 +1,327 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ControlStack } from '../actors/control.ts';
+import { SAMPLE_URLS } from '../audio/sounds/index.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import type { LevelData } from '../data/types/level.ts';
+import { isParallel } from '../script/actions.ts';
+import type { SequenceHost } from '../script/host.ts';
+import { SequenceManager } from '../script/runtime.ts';
+import { validateSequences } from '../script/schema.ts';
+import type { Flags, Step } from '../script/types.ts';
+
+// research-wing spec, "Jay's goal", "Searching Josh's body", "The burnt lobby in Jay's act", "The wrecked guard desk",
+// "The guards' fates", "The vault observation room", "The case and Hale's directive", "The open Specimen Vault", "The
+// empty dock", "Jay's pass survives a load", "Story jumps through Jay's pass" (openspec ep02-jay-pass D1-D12).
+
+const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+const level = readLevel('research_wing') as LevelData;
+const passDefs = validateSequences({ 'episodes/ep02/sequences/wing_jay_pass.json': json('../data/episodes/ep02/sequences/wing_jay_pass.json') });
+const deathDefs = validateSequences({ 'episodes/ep02/sequences/wing_death.json': json('../data/episodes/ep02/sequences/wing_death.json') });
+const breachDefs = validateSequences({ 'episodes/ep02/sequences/wing_breach.json': json('../data/episodes/ep02/sequences/wing_breach.json') });
+const defs = [...breachDefs, ...deathDefs, ...passDefs];
+const lines = new Map<string, any>((json('../data/episodes/ep02/dialogue/wing_jay_pass.json').lines as any[]).map((l) => [l.id, l]));
+const objectives = json('../data/episodes/ep02/objectives.json');
+const documents = json('../data/episodes/ep02/documents.json');
+const corpsePoses = json('../data/poses/corpse.json').poses;
+const episode = json('../data/episodes/ep02/episode.json');
+
+const room = (id: string) => level.rooms.find((r) => r.id === id)!;
+const anchorList = level.rooms.flatMap((r) => (r.anchors ?? []).map((a) => ({ ...a, room: r.id })));
+const anchor = (id: string) => anchorList.find((a) => a.id === id)!;
+const doors = new Set(level.doors.map((d) => d.id));
+const lightIds = new Set(level.rooms.flatMap((r) => (r.lights ?? []).map((l) => (l as { id?: string }).id).filter(Boolean)));
+const props = level.rooms.flatMap((r) => (r.props ?? []).map((p) => ({ ...p, room: r.id })));
+const glassIds = new Set(props.filter((p) => p.kit === 'glass_cracks').map((p) => p.params?.['id']));
+
+function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void {
+  for (const step of steps) {
+    if (isParallel(step)) walk(step.parallel, visit);
+    else {
+      const s = step as unknown as Record<string, unknown>;
+      visit(s);
+      for (const branch of ['then', 'else'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
+    }
+  }
+}
+
+const inRoom = (id: string, x: number, z: number): boolean =>
+  (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
+
+test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and objectives that exist, and says every line", () => {
+  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock']);
+  const said = new Set<string>();
+  for (const def of passDefs) {
+    walk(def.steps, (s) => {
+      const where = `${def.id}: ${String(s['do'])}`;
+      assert.notEqual(s['do'], 'endEpisode', `${where}: Episode 2's ending is the user's to decide`);
+      if (s['do'] === 'say') {
+        assert.ok(lines.has(String(s['line'])), `${where} line ${String(s['line'])}`);
+        said.add(String(s['line']));
+      }
+      if (s['do'] === 'sfx') assert.ok(String(s['id']) in SAMPLE_URLS, `${where} sound ${String(s['id'])}`);
+      if (s['do'] === 'setObjective' || s['do'] === 'completeObjective') assert.ok(String(s['id']) in objectives, `${where} objective ${String(s['id'])}`);
+      if (s['do'] === 'doorState' || s['do'] === 'doorPry') assert.ok(doors.has(String(s['id'])), `${where} door ${String(s['id'])}`);
+      if (s['do'] === 'light') assert.ok(lightIds.has(String(s['id'])), `${where} light ${String(s['id'])}`);
+      if (s['do'] === 'glass') assert.ok(glassIds.has(String(s['id'])), `${where} glass ${String(s['id'])}`);
+      if (s['do'] === 'spawn') assert.ok(String(s['pose']) in corpsePoses, `${where} pose ${String(s['pose'])}`);
+      for (const field of ['to', 'at', 'target']) {
+        const v = s[field];
+        if (typeof v === 'string' && v.startsWith('anchor:')) assert.ok(anchor(v.slice(7)), `${where}.${field} ${v}`);
+      }
+    });
+  }
+  assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
+  // Few lines, all Jay's, steady and short.
+  assert.equal(lines.size, 4);
+  for (const l of lines.values()) {
+    assert.equal(l.speaker, 'player', l.id);
+    assert.equal(l.priority, 'story', l.id);
+    assert.equal(l.channel, 'local', l.id);
+    assert.ok(l.text.split(/\s+/).length <= 13, `${l.id} is short`);
+    assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal|juggernaut|catalyst/i.test(l.text), `${l.id} explains nothing`);
+  }
+  assert.equal(objectives['obj_wing_jay_dock'].target, 'room:W8');
+  assert.equal(episode.status, 'comingSoon', 'Episode 2 stays Coming soon');
+});
+
+test("the directive is TAG's, in the passive, names no sender and nothing of what was in the case", () => {
+  const d = documents['wing_hale_directive'];
+  const text = d.lines.join('\n');
+  assert.ok(d.lines.includes('TO:    Director D. Hale'));
+  assert.ok(d.lines.includes('FROM:'), 'no sender');
+  assert.ok(d.lines.includes('RE:    Delivery, Research Wing'));
+  assert.ok(/The contents are to be introduced to both\s+specimens on receipt\./.test(text));
+  assert.ok(d.lines.includes('Staff are not to be informed.'));
+  assert.equal(d.lines.at(-1), 'TAG appreciates you.', "the company's sign-off");
+  // Writing rule 4: no active voice, no we or I; writing rule 5: nothing names the contents.
+  for (const l of d.lines.slice(0, -1)) assert.ok(!/\b(we|you|our|I|us)\b/.test(l), `passive: ${l}`);
+  assert.ok(!/bloom|spore|sample|organism|catalyst|culture|agent|pathogen|core/i.test(text), 'nothing names the contents');
+  const badge = documents['wing_josh_badge'].lines.join('\n');
+  for (const s of ['THALASSA DEEP', 'BURRILL, J.', 'LAB B', 'PHOTO PENDING']) assert.ok(badge.includes(s), s);
+  assert.ok(documents['wing_batch47_label'].lines.includes('BATCH 47'));
+  for (const l of documents['wing_hale_directive'].lines.concat(documents['wing_josh_badge'].lines)) assert.ok(l.length <= 54, `fits the page: ${l}`);
+});
+
+test("the body's badge and vial lie at its hands, shown only once Josh is dead, each its own prompt", () => {
+  const death = anchor('josh_death');
+  const onBody = props.filter((p) => p.kit === 'document' && p.room === 'R16c');
+  assert.deepEqual(onBody.map((p) => [p.params?.['doc'], p.params?.['look']]), [['wing_josh_badge', 'badge'], ['wing_batch47_label', 'vial']]);
+  for (const p of onBody) {
+    assert.equal(p.shownWhen, 'wing_josh_dead');
+    assert.ok(Math.hypot(p.pos[0] - death.pos[0], p.pos[2] - death.pos[2]) < 0.8, `${String(p.params?.['doc'])} at his hands`);
+  }
+  assert.ok(Math.hypot(onBody[0]!.pos[0] - onBody[1]!.pos[0], onBody[0]!.pos[2] - onBody[1]!.pos[2]) > 0.6, 'two prompts apart');
+  assert.equal(onBody[0]!.params?.['prompt'], 'Search the body');
+});
+
+test("Jay's act dresses the lobby, the desk, the vault and the dock by flag", () => {
+  const smoulders = props.filter((p) => p.kit === 'fire' && p.params?.['flames'] === false);
+  assert.ok(smoulders.length >= 2);
+  for (const p of smoulders) {
+    assert.equal(p.room, 'W1');
+    assert.equal(p.shownWhen, 'act_jay');
+    assert.equal(p.params?.['roar'], false);
+  }
+  assert.ok(props.filter((p) => p.kit === 'scorch_mark' && p.params?.['surface'] === 'wall' && p.room === 'W1').length >= 2, 'soot up the walls');
+  const chairs = props.filter((p) => p.room === 'W2' && p.kit === 'chair');
+  assert.ok(chairs.filter((p) => p.params?.['tipped'] !== true).every((p) => p.hiddenWhen === 'act_jay'), 'the upright chairs go');
+  assert.equal(chairs.filter((p) => p.params?.['tipped'] === true && p.shownWhen === 'act_jay').length, 2, 'both chairs over');
+  for (const p of chairs) assert.ok(inRoom('W2', p.pos[0], p.pos[2]));
+  assert.ok(props.some((p) => p.room === 'W2' && p.kit === 'document' && p.params?.['doc'] === 'wing_vault_signin' && !p.shownWhen && !p.hiddenWhen), 'the sign-in sheet stays');
+  const sub = props.find((p) => p.room === 'W8' && p.kit === 'blockout_box')!;
+  assert.equal(sub.hiddenWhen, 'act_jay', 'the sub is gone');
+  // The observation room: the case open and empty with its seal cut, a console, the screen to read.
+  const obs = props.filter((p) => p.room === 'W5c');
+  const kase = obs.find((p) => p.kit === 'tag_case')!;
+  assert.deepEqual(kase.params, { open: true, empty: true, seal: 'cut' });
+  const consoleBank = obs.find((p) => p.kit === 'console_bank')!;
+  assert.ok(String(consoleBank.params?.['notice']).includes('TO: DIRECTOR D. HALE'));
+  const screen = obs.find((p) => p.kit === 'document')!;
+  assert.deepEqual([screen.params?.['doc'], screen.params?.['look']], ['wing_hale_directive', 'screen']);
+  assert.ok(Math.hypot(screen.pos[0] - consoleBank.pos[0], screen.pos[2] - consoleBank.pos[2]) < 0.5, 'over the screen');
+  for (const p of obs) assert.ok(inRoom('W5c', p.pos[0], p.pos[2]), `${p.kit} in W5c`);
+  assert.ok(glassIds.has('w5b_glass'));
+  for (const [id, r] of [['kerrigan_body', 'W5b'], ['jay_lobby_jump', 'W1'], ['jay_vaults_jump', 'W2'], ['jay_dock_jump', 'W9']] as const) {
+    assert.equal(anchor(id)?.room, r, id);
+    assert.ok(inRoom(r, anchor(id).pos[0], anchor(id).pos[2]), id);
+  }
+  // Kerrigan lies inside the vault, beside its door (x 90, z 58-62), off the threshold.
+  const k = anchor('kerrigan_body');
+  assert.ok(k.pos[0] < 92 && Math.hypot(k.pos[0] - 90, k.pos[2] - 60) > 2.5);
+});
+
+/** A headless host: flags and the order things happen in. */
+function makeHost() {
+  const handlers = new Map<string, Set<(p: unknown) => void>>();
+  const log: string[] = [];
+  const control = new ControlStack();
+  const speech: Array<() => void> = [];
+  const host: SequenceHost = {
+    events: {
+      on(name, fn) {
+        const set = handlers.get(name) ?? new Set();
+        handlers.set(name, set);
+        set.add(fn);
+        return () => set.delete(fn);
+      },
+      emit(name, payload) {
+        log.push(`emit ${name}`);
+        for (const fn of [...(handlers.get(name) ?? [])]) fn(payload);
+      },
+    },
+    flags: {} as Flags,
+    resolve: () => ({ x: 0, y: 0, z: 0 }),
+    warn: (m) => log.push(`warn ${m}`),
+    pushControl: (over, owner) => control.push(over, owner),
+    setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
+    pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
+    setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    light: (id, pattern) => (log.push(`light ${id} ${pattern}`), true),
+    glass: (id, state) => void log.push(`glass ${id} ${state}`),
+    sfx: (id) => void log.push(`sfx ${id}`),
+    cameraShake: () => undefined,
+    say: (line) => {
+      log.push(`say ${line}`);
+      let finish = (): void => {};
+      const done = new Promise<void>((r) => (finish = r));
+      speech.push(finish);
+      return { done };
+    },
+    stopSpeech: () => void log.push('stop speech'),
+    hush: (speakers) => void log.push(speakers ? 'hush' : 'hush off'),
+    titleCard: (title, sub) => void log.push(`card ${title} / ${sub}`),
+    frame: () => undefined,
+    checkpoint: (id) => void log.push(`checkpoint ${id}`),
+    npc: (action, step) => {
+      log.push(`npc ${action} ${String(step['npc'] ?? '')}${step['dead'] ? ' dead' : ''}`);
+      return step['wait'] ? Promise.resolve() : undefined;
+    },
+    walkTo: () => (log.push('walk'), Promise.resolve()),
+    lookAt: () => undefined,
+    fade: (to) => void log.push(`fade ${to}`),
+    placePlayer: () => void log.push('place'),
+  };
+  return { host, log, speech, control };
+}
+
+const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, seconds: number): Promise<void> => {
+  for (let s = 0; s < seconds; s += 0.1) {
+    while (t.speech.length) t.speech.shift()!();
+    await new Promise((r) => setTimeout(r, 0));
+    m.update(0.1);
+  }
+};
+
+const says = (t: ReturnType<typeof makeHost>): string[] => t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
+const order = (t: ReturnType<typeof makeHost>, a: string, b: string) =>
+  assert.ok(t.log.indexOf(a) >= 0 && t.log.indexOf(a) < t.log.indexOf(b), `${a} before ${b}`);
+
+const SERVICE = {
+  wing_docked: true, wing_case_given: true, wing_hale_gone: true, wing_decon_done: true, wing_voss_called: true, wing_lab_met: true,
+  wing_batch47_done: true, wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true, wing_hid: true, wing_trails: true, wing_fire: true,
+  wing_service: true, freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true, freight_escaped: true,
+};
+const JAY = { ...SERVICE, wing_josh_dead: true, act_jay: true };
+const PASS_STATE = [
+  'door D_W1_W2 jammed', 'pry D_W1_W2 0.75', 'light W1 dying #6a4a36', 'door D_W2_W5b jammed', 'pry D_W2_W5b 0.8', 'door D_W2_W5c open',
+  'light w5b_light dying', 'glass w5b_glass cracked', 'npc spawn kerrigan_body dead',
+];
+
+test('headless: from the cut, the goal, the body, the reveal and the dock, in order', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SERVICE);
+  t.host.events.emit('wing:josh_cornered', {});
+  await settle(m, t, 30);
+  assert.equal(t.host.flags['act_jay'], true);
+  for (const l of PASS_STATE) assert.ok(t.log.includes(l), l);
+  assert.ok(!t.log.includes('door D_W1_W2 open'), 'the fire door is jammed, not open');
+  assert.deepEqual(says(t).slice(-2), ['wing_jay_josh', 'wing_jay_dock']);
+  order(t, 'checkpoint cp_wing_jay', 'say wing_jay_dock');
+  assert.equal(t.host.flags['obj:obj_wing_jay_dock'], 'active');
+  assert.equal(t.host.flags['wing_jay_goal'], true);
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
+
+  // The badge: one line, once. The vial: no line.
+  t.log.length = 0;
+  t.host.events.emit('document:read', { id: 'wing_batch47_label' });
+  await settle(m, t, 2);
+  t.host.events.emit('document:read', { id: 'wing_josh_badge' });
+  await settle(m, t, 2);
+  t.host.events.emit('document:read', { id: 'wing_josh_badge' });
+  await settle(m, t, 2);
+  assert.deepEqual(says(t), ['wing_jay_badge']);
+
+  // The reveal.
+  t.log.length = 0;
+  t.host.events.emit('document:read', { id: 'wing_vault_signin' });
+  await settle(m, t, 1);
+  assert.deepEqual(says(t), [], 'the sign-in sheet has no line');
+  t.host.events.emit('document:read', { id: 'wing_hale_directive' });
+  await settle(m, t, 3);
+  assert.equal(t.host.flags['wing_case_found'], true);
+  assert.deepEqual(says(t), ['wing_jay_hale']);
+  order(t, 'say wing_jay_hale', 'checkpoint cp_wing_jay_case');
+  assert.equal(t.host.flags['obj:obj_wing_jay_dock'], 'active', 'still the dock');
+
+  // The dock: once.
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'W8' });
+  await settle(m, t, 3);
+  t.host.events.emit('room:entered', { id: 'W8' });
+  await settle(m, t, 3);
+  assert.deepEqual(says(t), ['wing_jay_sub']);
+  assert.equal(t.host.flags['obj:obj_wing_jay_dock'], 'done');
+  order(t, 'say wing_jay_sub', 'checkpoint cp_wing_jay_dock');
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test("headless: none of it plays in Josh's act", async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SERVICE);
+  for (const id of ['wing_josh_badge', 'wing_hale_directive', 'wing_batch47_label']) t.host.events.emit('document:read', { id });
+  t.host.events.emit('room:entered', { id: 'W8' });
+  t.host.events.emit('wing:jay_goal', {});
+  t.host.events.emit('wing:jay_state', {});
+  await settle(m, t, 5);
+  assert.deepEqual(says(t), []);
+  assert.ok(!t.log.some((l) => /^(door|pry|npc|glass|checkpoint)/.test(l)), t.log.join('\n'));
+});
+
+async function restore(flags: Record<string, unknown>): Promise<{ first: string[]; flags: Flags }> {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, flags);
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await settle(m, t, 5);
+  const first = [...t.log];
+  t.log.length = 0;
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await settle(m, t, 5);
+  const state = (log: string[]) => log.filter((l) => /^(door|pry|light|npc|glass)/.test(l));
+  assert.deepEqual(state(t.log), state(first), 'idempotent');
+  assert.deepEqual(says(t), [], 'nothing said twice');
+  assert.ok(!first.some((l) => l.startsWith('warn')), first.join('\n'));
+  return { first, flags: t.host.flags };
+}
+
+test("headless: a load anywhere in Jay's pass puts his wing back; the goal plays once, from the cut's save only", async () => {
+  // cp_wing_jay is taken before the goal: the goal plays.
+  const cut = await restore(JAY);
+  for (const l of PASS_STATE) assert.ok(cut.first.includes(l), l);
+  assert.deepEqual(cut.first.filter((l) => l.startsWith('say ')), ['say wing_jay_dock']);
+  assert.equal(cut.flags['obj:obj_wing_jay_dock'], 'active');
+  // After the goal, after the reveal: the state, nothing said.
+  for (const more of [{ wing_jay_goal: true, 'obj:obj_wing_jay_dock': 'active' }, { wing_jay_goal: true, wing_jay_badge: true, wing_case_found: true, 'obj:obj_wing_jay_dock': 'active' }]) {
+    const later = await restore({ ...JAY, ...more });
+    for (const l of PASS_STATE) assert.ok(later.first.includes(l), l);
+    assert.deepEqual(later.first.filter((l) => l.startsWith('say ')), []);
+  }
+  // Josh's act after the fire: none of Jay's state.
+  const josh = await restore(SERVICE);
+  const jays = ['pry D_W1_W2 0.75', 'pry D_W2_W5b 0.8', 'door D_W2_W5c open', 'glass w5b_glass cracked', 'npc spawn kerrigan_body dead'];
+  assert.ok(!josh.first.some((l) => jays.includes(l)), josh.first.join('\n'));
+});

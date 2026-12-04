@@ -103,6 +103,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
 
   chair(p, rng, m, pb) {
     const id = strParam(p, 'id', '');
+    const tipped = boolParam(p, 'tipped', false) && id === '';
     const ry = boolParam(p, 'fixed', false) || boolParam(p, 'seat', false) || id !== '' ? 0 : rng.range(-0.5, 0.5);
     const f = at(0, 0, 0, 0, ry, 0);
     if (id) {
@@ -134,17 +135,21 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       if (steelGeo) grp.add(new THREE.Mesh(steelGeo, m.steel));
       pb.dynamic(grp);
     } else {
-      pb.add(rounded(0.48, 0.08, 0.46, 0.03), m.rubber, inFrame(f, 0, 0.5, 0));
-      pb.add(rounded(0.46, 0.5, 0.06, 0.03), m.rubber, inFrame(f, 0, 0.82, 0.22, -0.12, 0, 0));
-      pb.add(cylinderBetween(V(0, 0.08, 0), V(0, 0.48, 0), 0.03), m.steel);
+      // `tipped: true` (level-kit "A tipped chair", openspec ep02-jay-pass D10): knocked over onto its back.
+      const tip = tipped ? at(0, 0.27, 0, PI / 2, 0, 0) : null;
+      const place = (mat4?: THREE.Matrix4): THREE.Matrix4 | undefined => (tip ? tip.clone().multiply(mat4 ?? new THREE.Matrix4()) : mat4);
+      pb.add(rounded(0.48, 0.08, 0.46, 0.03), m.rubber, place(inFrame(f, 0, 0.5, 0)));
+      pb.add(rounded(0.46, 0.5, 0.06, 0.03), m.rubber, place(inFrame(f, 0, 0.82, 0.22, -0.12, 0, 0)));
+      pb.add(cylinderBetween(V(0, 0.08, 0), V(0, 0.48, 0), 0.03), m.steel, place());
       for (let k = 0; k < 5; k++) {
         const a = (k * 2 * PI) / 5 + ry;
-        pb.add(cylinderBetween(V(0, 0.08, 0), V(Math.cos(a) * 0.3, 0.04, Math.sin(a) * 0.3), 0.018), m.steel);
+        pb.add(cylinderBetween(V(0, 0.08, 0), V(Math.cos(a) * 0.3, 0.04, Math.sin(a) * 0.3), 0.018), m.steel, place());
       }
     }
-    pb.solid(-0.28, 0, -0.28, 0.28, 1.07, 0.28, 'rubber');
+    if (tipped) pb.solid(-0.3, 0, -0.1, 0.3, 0.5, 1.05, 'rubber');
+    else pb.solid(-0.28, 0, -0.28, 0.28, 1.07, 0.28, 'rubber');
     // `seat: true`: a room NPC can sit in it (a `sit_chair` spot facing out of its front, ep02-vault-checkpoint D1).
-    if (boolParam(p, 'seat', false)) pb.spot('sit_chair', 0, 0, -0.02, 0, 0.5);
+    if (boolParam(p, 'seat', false) && !tipped) pb.spot('sit_chair', 0, 0, -0.02, 0, 0.5);
   },
 
   /** Resting scanning wand on the security desk (dock-checkpoint); shares geometry/material with the held wand. */

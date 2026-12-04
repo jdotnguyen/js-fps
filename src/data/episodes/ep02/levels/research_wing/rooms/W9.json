@@ -69,7 +69,8 @@
       ],
       "yaw": 180
     },
-    { "id": "wing_hale_decon", "pos": [86, 0, 90.4], "yaw": 0 }
+    { "id": "wing_hale_decon", "pos": [86, 0, 90.4], "yaw": 0 },
+    { "id": "jay_dock_jump", "pos": [86, 0, 87.8], "yaw": 180 }
   ],
   "walks": [
     { "id": "hale_spine", "points": ["wing_hale_decon", [86, 0, 86], "wing_hale_exit"], "speed": 1.3 }

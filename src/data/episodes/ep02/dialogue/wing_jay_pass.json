@@ -1,0 +1,53 @@
+{
+  "chapter": "wing_jay_pass",
+  "lines": [
+    {
+      "id": "wing_jay_dock",
+      "speaker": "player",
+      "text": "Concourse door's locked down. Research wing's got its own dock, last I heard.",
+      "emote": "neutral",
+      "direction": "thinking aloud, quiet and matter-of-fact, a security officer working out his way round a locked door; steady, not hurried",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 3.6,
+      "choices": []
+    },
+    {
+      "id": "wing_jay_badge",
+      "speaker": "player",
+      "text": "Burrill. Lab B. Didn't even get his photo taken.",
+      "emote": "neutral",
+      "direction": "quiet, reading a dead stranger's ID badge; a flat sadness he does not dwell on, to himself",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 2.8,
+      "choices": []
+    },
+    {
+      "id": "wing_jay_hale",
+      "speaker": "player",
+      "text": "Hale did this. On orders.",
+      "emote": "dread",
+      "direction": "quiet and flat, putting it together as he reads a screen; anger held right down, almost under his breath",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "wing_jay_sub",
+      "speaker": "player",
+      "text": "Sub's gone. Course it is.",
+      "emote": "neutral",
+      "direction": "dry and tired, unsurprised, looking at an empty moon pool; a short breath of a laugh with no humour in it",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 1.9,
+      "choices": []
+    }
+  ]
+}

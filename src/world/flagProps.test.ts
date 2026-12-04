@@ -97,3 +97,22 @@ test('a gated prop\'s sound loop plays only while it is shown', () => {
   lvl.update(0, 1 / 60, new THREE.Vector3(0, 1.6, 1.9), false);
   assert.equal(loop.active!(), true);
 });
+
+// level-kit "A prop shown by a flag is used only while shown" (openspec ep02-jay-pass D10): the badge on Josh's body
+// is there to read only in Jay's act.
+test("a gated prop's prompt is offered only while it is drawn", () => {
+  const data = level();
+  data.rooms[0]!.props = [{ kit: 'document', pos: [0, 0, -1], params: { doc: 'wing_josh_badge', look: 'badge', prompt: 'Search the body' }, shownWhen: 'dead' }];
+  const lvl = new Level(data, { materials: createMaterials(8, 4), registry: new KitRegistry({ glb: {} }), events: new EventBus(), scene: new THREE.Scene(), inventory: null });
+  const flags: Record<string, boolean> = {};
+  lvl.setFlagSource(() => flags);
+  const items: Array<{ id: string; enabled?: () => boolean }> = [];
+  lvl.registerInteractions({ add: (it: { id: string; enabled?: () => boolean }) => (items.push(it), () => undefined) } as never);
+  const badge = items.find((i) => i.id === 'document:wing_josh_badge');
+  assert.ok(badge?.enabled, 'the badge has a gate');
+  lvl.update(0, 1 / 60, new THREE.Vector3(0, 1.6, 1.9), false);
+  assert.equal(badge.enabled!(), false, 'no prompt before the flag');
+  flags['dead'] = true;
+  lvl.update(0, 1 / 60, new THREE.Vector3(0, 1.6, 1.9), false);
+  assert.equal(badge.enabled!(), true, 'the prompt once it is drawn');
+});

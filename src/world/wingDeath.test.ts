@@ -242,7 +242,11 @@ test('headless: out of freight, the door, the end and the cut to Jay, in order',
   order(t, 'npc spawn josh_body dead', 'card ARRIVAL DISPATCH / LATER');
   order(t, 'card ARRIVAL DISPATCH / LATER', 'fade 0');
   order(t, 'fade 0', 'say wing_jay_josh');
-  assert.ok(t.log.includes('door D_W1_W2 open') && t.log.includes('door D_W6_freight open'), 'the wing open to Jay as the jump opens it');
+  assert.ok(t.log.includes('door D_W0_W1 open') && t.log.includes('door D_W6_freight open'), 'the wing open to Jay as the jump opens it');
+  // The fire door is Jay's pass's: jammed part open, not opened here (ep02-jay-pass D3).
+  assert.ok(!t.log.includes('door D_W1_W2 open'));
+  // The cut hands on to Jay's goal (ep02-jay-pass D1).
+  order(t, 'checkpoint cp_wing_jay', 'emit wing:jay_goal');
   assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_jay');
   assert.equal(t.control.state.move, 'free');
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
@@ -311,7 +315,8 @@ test('headless: a load in the corridor puts the way out back; a load in Jay\'s a
   const jay = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_josh_dead: true, act_jay: true });
   assert.ok(jay.includes('npc spawn josh_body dead'));
   assert.ok(jay.includes('light W1 dying #6a4a36'), 'the lobby burnt out');
-  assert.ok(jay.includes('door D_W1_W2 open') && jay.includes('door D_W0_W1 open') && jay.includes('pry D_R16c_W0 0.7'));
+  assert.ok(jay.includes('door D_W0_W1 open') && jay.includes('pry D_R16c_W0 0.7'));
+  assert.ok(jay.includes('emit wing:jay_goal'), "a load in Jay's act hands on to his goal (ep02-jay-pass D1)");
   assert.ok(!jay.includes('door D_W0_W1 sealed') && !jay.includes('light r16c_west off'), "not Josh's way out");
   // jay_r16c sets every story flag through act_jay and no freight flag: the same state.
   const jump = await restore({ ...FIRE, wing_service: true, wing_josh_dead: true, act_jay: true });

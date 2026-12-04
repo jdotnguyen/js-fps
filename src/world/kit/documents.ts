@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { at, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
-import { PieceBuilder, strParam, type PieceDef, type PieceParams } from './types.ts';
+import { PieceBuilder, boolParam, strParam, type PieceDef, type PieceParams } from './types.ts';
 
 /**
  * Readable papers (spec readable-documents, openspec ep02-vault-checkpoint D4): `document` is a clipboard, a sheet or a
@@ -9,7 +9,8 @@ import { PieceBuilder, strParam, type PieceDef, type PieceParams } from './types
  * emits `document:open {id}` with its `doc` param; the session opens the page. The piece never reads the documents
  * themselves (pieces build before the episode data is merged), so its prompt is its own `prompt` param.
  *
- * Params: `doc` (document id, required), `look` (`clipboard` | `sheet` | `papers`, default `sheet`), `prompt`
+ * Params: `doc` (document id, required), `look` (`clipboard` | `sheet` | `papers` | `badge` | `vial` | `screen`, default
+ * `sheet`; `screen` draws nothing, for a page shown on another prop's screen; `vial` takes `broken`, default true), `prompt`
  * (default "Read").
  */
 
@@ -30,6 +31,22 @@ const PAPER_BLUE = (): THREE.MeshStandardMaterial => paint('paperBlue', 0xc9d8e4
 const INK = (): THREE.MeshStandardMaterial => paint('ink', 0x55595e, 0.9);
 const BOARD = (): THREE.MeshStandardMaterial => paint('board', 0x34404a, 0.7);
 const CLIP = (): THREE.MeshStandardMaterial => paint('clip', 0xb5bcc2, 0.3, 0.85);
+const CARD = (): THREE.MeshStandardMaterial => paint('card', 0xf2f4f5, 0.55);
+const PHOTO_BOX = (): THREE.MeshStandardMaterial => paint('photoBox', 0xd5dadd, 0.8);
+const LANYARD = (): THREE.MeshStandardMaterial => paint('lanyard', 0x1f3a5c, 0.85);
+const LANYARD_TAB = (): THREE.MeshStandardMaterial => paint('lanyardTab', 0x2c5a8a, 0.6);
+const CAP = (): THREE.MeshStandardMaterial => paint('cap', 0x2a2f35, 0.5);
+const LABEL = (): THREE.MeshStandardMaterial => paint('label', 0xf0ece0, 0.85);
+const STAIN = (): THREE.MeshStandardMaterial => paint('stain', 0x3c5a52, 0.95);
+let glass: THREE.MeshStandardMaterial | null = null;
+const GLASS = (): THREE.MeshStandardMaterial => {
+  if (!glass) {
+    glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ef, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.55, depthWrite: false });
+    glass.name = 'doc-vialGlass';
+  }
+  return glass;
+};
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 /** A4, metres. */
 const SHEET_W = 0.21;
@@ -71,6 +88,40 @@ function documentPiece(p: PieceParams, pb: PieceBuilder): void {
       inkLines(pb, x, y + 0.0007, z, ry, i === 2 ? 13 : 8, i);
     });
     top = 0.012;
+  } else if (look === 'badge') {
+    // An ID card on a lanyard pulled loose (readable-documents "Badges, vials and screens", openspec ep02-jay-pass D9).
+    pb.add(rounded(0.054, 0.003, 0.086, 0.004), CARD(), at(0, 0.0015, 0, 0, 0.3, 0));
+    pb.add(slab(0.03, 0.0008, 0.034), PHOTO_BOX(), at(-0.004, 0.0034, -0.014, 0, 0.3, 0));
+    pb.add(slab(0.042, 0.0008, 0.006), INK(), at(0.0, 0.0034, 0.018, 0, 0.3, 0));
+    pb.add(slab(0.03, 0.0008, 0.005), INK(), at(0.002, 0.0034, 0.028, 0, 0.3, 0));
+    pb.add(slab(0.054, 0.0008, 0.012), LANYARD_TAB(), at(0.0, 0.0034, -0.038, 0, 0.3, 0));
+    // The strap: a loose loop lying on the floor beside it.
+    const strap = new THREE.CatmullRomCurve3([V(-0.012, 0.002, -0.05), V(-0.05, 0.002, -0.16), V(0.04, 0.002, -0.3), V(0.16, 0.002, -0.2), V(0.12, 0.002, -0.05), V(0.012, 0.002, -0.048)]);
+    pb.add(new THREE.TubeGeometry(strap, 24, 0.006, 4, false).scale(1, 0.25, 1), LANYARD(), at(0, 0.001, 0));
+    top = 0.01;
+  } else if (look === 'vial') {
+    // A small glass vial lying on its side; `broken` (default) cracks it through, the cap and a shard off to one side
+    // and a dried stain under it.
+    const broken = boolParam(p, 'broken', true);
+    const r = 0.013;
+    const len = 0.085;
+    if (broken) {
+      pb.add(new THREE.CylinderGeometry(r, r, len * 0.6, 12).rotateZ(Math.PI / 2), GLASS(), at(-0.012, r, 0, 0, 0.4, 0));
+      pb.add(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 0.016, 12).rotateZ(Math.PI / 2), CAP(), at(0.06, r, 0.03, 0, -0.5, 0));
+      pb.add(new THREE.CylinderGeometry(r, r * 0.6, len * 0.22, 8, 1, true).rotateZ(Math.PI / 2), GLASS(), at(0.035, r * 0.8, -0.03, 0, 1.1, 0));
+      pb.add(new THREE.CircleGeometry(0.06, 14).rotateX(-Math.PI / 2).scale(1.3, 1, 0.8), STAIN(), at(0.01, 0.0012, 0.004, 0, 0.4, 0));
+    } else {
+      pb.add(new THREE.CylinderGeometry(r, r, len, 12).rotateZ(Math.PI / 2), GLASS(), at(0, r, 0, 0, 0.4, 0));
+      pb.add(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 0.016, 12).rotateZ(Math.PI / 2), CAP(), at(len * 0.46 * Math.cos(0.4), r, -len * 0.46 * Math.sin(0.4), 0, 0.4, 0));
+    }
+    // The label, a white band round the glass.
+    pb.add(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.026, 12, 1, true).rotateZ(Math.PI / 2), LABEL(), at(-0.012, r, 0, 0, 0.4, 0));
+    top = 0.03;
+  } else if (look === 'screen') {
+    // Nothing drawn: the page is on another prop's screen. The box stands upright over it.
+    if (!doc) return;
+    pb.interact({ id: `document:${doc}`, prompt, box: { min: [-0.3, 0, -0.08], max: [0.3, 0.5, 0.08] }, use: (emit) => emit('document:open', { id: doc }) });
+    return;
   } else {
     pb.add(slab(SHEET_W, 0.0008, SHEET_D), PAPER(), at(0, 0.001, 0));
     inkLines(pb, 0, 0.0016, 0, 0, 12, 1);

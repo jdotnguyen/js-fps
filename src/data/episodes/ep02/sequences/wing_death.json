@@ -119,7 +119,8 @@
       { "do": "playerControl", "reset": true },
       { "do": "wait", "s": 1.2 },
       { "do": "say", "line": "wing_jay_josh" },
-      { "do": "checkpoint", "id": "cp_wing_jay", "label": "Arrival Dispatch" }
+      { "do": "checkpoint", "id": "cp_wing_jay", "label": "Arrival Dispatch" },
+      { "do": "emit", "event": "wing:jay_goal", "payload": {} }
     ]
   },
   {
@@ -140,7 +141,6 @@
       { "do": "doorPry", "id": "D_R16c_W0", "open": 0.7, "s": 0 },
       { "do": "doorState", "id": "D_W0_W1", "state": "open" },
       { "do": "doorState", "id": "D_W0_W6", "state": "open" },
-      { "do": "doorState", "id": "D_W1_W2", "state": "open" },
       { "do": "doorState", "id": "D_W2_W4", "state": "open" },
       { "do": "doorState", "id": "D_W2_W3", "state": "open" },
       { "do": "doorState", "id": "D_W2_W9", "state": "open" },

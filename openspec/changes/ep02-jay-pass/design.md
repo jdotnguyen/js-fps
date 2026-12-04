@@ -237,6 +237,16 @@ Nobody explains the creatures or names the contents.
 - [Gated interactions] → only gated props change; every other prop keeps its own `enabled`.
 - [Smoke without flames] → if it reads poorly the haze is a later polish item.
 
+Checked in the browser (headless, private build): every jump lands with no console errors; the goal line and
+objective follow the cut; the badge and vial lie at Josh's hands with their pages; the walk under the jammed fire door
+reaches the spine; the observation room's door stands open opposite the lobby door, the console shows the header, the
+case (turned to face the room, rot 16, so its open foam reads) sits on the desk with its seal cut, and reading the
+screen sets the flag and plays the line; the cracked glass shows from the spine; Kerrigan's body lies inside the
+vault behind its west wall, seen on stepping in; the bay is empty and completes the objective. The lobby reads more
+white haze than brown (the breach's fire fog stays); the east spine siren at z 53 (x 91.12, outside the spine like all its east sirens) sweeps its red beam into
+`W5c`'s north-west corner, as the one at z 59 already does into the Specimen Vault: left as it is (Open Questions). A wall
+clock hangs on the north wall, east of the panel seam.
+
 ## Open Questions
 
 - Episode 2's ending: what happens after the empty dock? (Built: the objective completes, Jay's line, a checkpoint;
@@ -247,4 +257,7 @@ Nobody explains the creatures or names the contents.
 - The Batch 47 vial: broken (built), or intact and taken by Jay as an item for later?
 - Kerrigan dead in the vault and Pruitt never found: right? (Built.)
 - Where is the juggernaut, and where is Hale? (Built: neither seen.)
+- The east spine sirens sit outside the spine (x 91.12): their beams show inside `W5c` and `W5b`. Move them in, or
+  leave them?
+- VO for Jay's four lines: not recorded (the TTS quota ran out); they play on the synth voice until regenerated.
 - Sprinklers dripping in the lobby, the docking clamps open, the lab and offices in an after-state: not built.

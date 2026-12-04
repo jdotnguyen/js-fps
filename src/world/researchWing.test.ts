@@ -32,6 +32,8 @@ const WING: Record<string, string[]> = {
   W9: span(21, 22, 22, 22),
   W5a: span(19, 20, 14, 15),
   W5b: span(23, 25, 14, 16),
+  // The vault observation room (ep02-jay-pass D6): north of the Specimen Vault, off the spine's north-east corner.
+  W5c: span(23, 24, 13, 13),
   W4: span(23, 25, 17, 18),
   W3: span(23, 25, 19, 20),
   W8: span(19, 24, 23, 25),
@@ -120,6 +122,7 @@ const DOORS: Array<[id: string, a: string, b: string, aCell: string, bCell: stri
   ['D_W1_W2', 'W1', 'W2', '20,13', '21,13'],
   ['D_W2_W5a', 'W2', 'W5a', '21,14', '20,14'],
   ['D_W2_W5b', 'W2', 'W5b', '22,15', '23,15'],
+  ['D_W2_W5c', 'W2', 'W5c', '22,13', '23,13'],
   ['D_W2_W4', 'W2', 'W4', '22,17', '23,17'],
   ['D_W2_W3', 'W2', 'W3', '22,19', '23,19'],
   ['D_W2_freight', 'W2', 'freight_entry_hall', '21,18', '20,18'],
@@ -152,6 +155,8 @@ test('the spine reaches the dock only through its decontamination room, and look
 const WINDOWS: Array<[owner: string, edge: string, other: string, open: string]> = [
   ['W5a', '20,15,e', 'W2', '21,15,w'],
   ['W5b', '23,14,w', 'W2', '22,14,e'],
+  ['W5c', '23,13,s', 'W5b', '23,14,n'],
+  ['W5c', '24,13,s', 'W5b', '24,14,n'],
   ['W4', '23,18,w', 'W2', '22,18,e'],
   ['W3', '23,20,w', 'W2', '22,20,e'],
   ['W9', '22,22,n', 'W2', '22,21,s'],
@@ -178,8 +183,8 @@ test('each wing room has a sealed glass window onto a neighbour, which opens tha
   assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)), ['W0'], 'only W0, walled in by doors and R16b, has no window');
 });
 
-test("both vault doors are locked and R16c's door to the concourse stays shut, opened only by script", () => {
-  for (const id of ['D_W2_W5a', 'D_W2_W5b', 'D_R16b_R16c']) {
+test("both vault doors and the observation room's are locked and R16c's door to the concourse stays shut, opened only by script", () => {
+  for (const id of ['D_W2_W5a', 'D_W2_W5b', 'D_W2_W5c', 'D_R16b_R16c']) {
     const d = level.doors.find((x) => x.id === id)!;
     assert.equal(d.state, 'locked', id);
     assert.equal(d.unlockBy, 'script', id);

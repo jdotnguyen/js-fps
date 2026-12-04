@@ -1,0 +1,79 @@
+[
+  {
+    "id": "wing_jay_goal",
+    "trigger": {
+      "event": "wing:jay_goal",
+      "requires": "act_jay",
+      "unless": "wing_jay_goal"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_jay_goal" },
+      { "do": "wait", "s": 2.5 },
+      { "do": "say", "line": "wing_jay_dock" },
+      { "do": "setObjective", "id": "obj_wing_jay_dock" }
+    ]
+  },
+  {
+    "id": "wing_jay_pass_state",
+    "trigger": {
+      "event": "wing:jay_state",
+      "requires": "act_jay"
+    },
+    "steps": [
+      { "do": "doorState", "id": "D_W1_W2", "state": "jammed" },
+      { "do": "doorPry", "id": "D_W1_W2", "open": 0.75, "s": 0 },
+      { "do": "lightState", "room": "W1", "pattern": "dying", "tint": "#6a4a36" },
+      { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
+      { "do": "doorPry", "id": "D_W2_W5b", "open": 0.8, "s": 0 },
+      { "do": "doorState", "id": "D_W2_W5c", "state": "open" },
+      { "do": "light", "id": "w5b_light", "pattern": "dying", "tint": "#6f8088" },
+      { "do": "glass", "id": "w5b_glass", "state": "cracked" },
+      { "do": "spawn", "npc": "kerrigan_body", "kind": "jay", "at": "anchor:kerrigan_body", "pose": "corpseWallSlump", "dead": true, "blood": true }
+    ]
+  },
+  {
+    "id": "wing_jay_badge",
+    "trigger": {
+      "event": "document:read",
+      "match": { "id": "wing_josh_badge" },
+      "requires": "act_jay",
+      "unless": "wing_jay_badge"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_jay_badge" },
+      { "do": "wait", "s": 0.5 },
+      { "do": "say", "line": "wing_jay_badge" }
+    ]
+  },
+  {
+    "id": "wing_case_found",
+    "trigger": {
+      "event": "document:read",
+      "match": { "id": "wing_hale_directive" },
+      "requires": "act_jay",
+      "unless": "wing_case_found"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_case_found" },
+      { "do": "wait", "s": 0.6 },
+      { "do": "say", "line": "wing_jay_hale" },
+      { "do": "checkpoint", "id": "cp_wing_jay_case", "label": "Research Wing · Vault Observation" }
+    ]
+  },
+  {
+    "id": "wing_jay_dock",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W8" },
+      "requires": "act_jay",
+      "unless": "wing_jay_dock"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_jay_dock" },
+      { "do": "wait", "s": 1.2 },
+      { "do": "say", "line": "wing_jay_sub" },
+      { "do": "completeObjective", "id": "obj_wing_jay_dock" },
+      { "do": "checkpoint", "id": "cp_wing_jay_dock", "label": "Research Wing · Docking Bay" }
+    ]
+  }
+]

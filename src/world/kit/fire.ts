@@ -168,13 +168,19 @@ export function firePiece(p: PieceParams): PieceBuilder {
   flames.frustumCulled = false;
   flames.renderOrder = 3;
   flames.userData['skipGtao'] = true;
-  pb.dynamic(flames);
+  // `flames: false` (level-kit "A smouldering fire", openspec ep02-jay-pass D10): only smoke and embers, after the fire.
+  const burning = boolParam(p, 'flames', true);
+  if (burning) pb.dynamic(flames);
+  else {
+    flames.geometry.dispose();
+    (flames.material as THREE.Material).dispose();
+  }
 
   if (boolParam(p, 'smoke', true)) {
     const smoke = new THREE.Points(
       particles(Math.round(flameCount * 0.35), w * 0.8, d * 0.8, rand, () => [rand(), 0.12 + rand() * 0.1, 0.4 + rand() * 0.3, rand() * Math.PI * 2]),
       new THREE.ShaderMaterial({
-        uniforms: { uTime, uBase: { value: h * 0.7 }, uTop: { value: Math.max(h, ceiling - 0.25) }, uPixelRatio: ratio, uOpacity: { value: 0.55 } },
+        uniforms: { uTime, uBase: { value: burning ? h * 0.7 : 0.1 }, uTop: { value: Math.max(h, ceiling - 0.25) }, uPixelRatio: ratio, uOpacity: { value: burning ? 0.55 : 0.32 } },
         vertexShader: SMOKE_VERT,
         fragmentShader: SMOKE_FRAG,
         transparent: true,
@@ -191,7 +197,7 @@ export function firePiece(p: PieceParams): PieceBuilder {
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(w * 1.8, d * 1.8 + 0.6).rotateX(-Math.PI / 2).translate(0, 0.02, 0),
     new THREE.ShaderMaterial({
-      uniforms: { uTime, uOpacity: { value: 0.55 } },
+      uniforms: { uTime, uOpacity: { value: burning ? 0.55 : 0.28 } },
       vertexShader: UV_VERT,
       fragmentShader: GLOW_FRAG,
       transparent: true,

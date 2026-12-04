@@ -1,0 +1,28 @@
+{
+  "id": "W5c",
+  "name": "Vault Observation",
+  "area": "research",
+  "height": 4,
+  "visibleFrom": ["W2", "W5b"],
+  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.006, "reverb": "small_office" },
+  "layout": {
+    "cells": [[23, 13], [24, 13]],
+    "walls": ["wall_plain"],
+    "wallOverride": { "23,13,s": "wall_glass_partition", "24,13,s": "wall_glass_partition" },
+    "wallParams": { "23,13,s": { "acoustic": "sealed" }, "24,13,s": { "acoustic": "sealed" } }
+  },
+  "lights": [
+    { "id": "w5c_light_a", "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 8, "range": 9, "backupScale": 1, "ownColor": true },
+    { "id": "w5c_light_b", "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 8, "range": 9, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "console_bank", "pos": [94.2, 0, 53.3], "rot": 0, "params": { "width": 3, "mode": "lab", "notice": "TAG · SECURE MESSAGE|TO: DIRECTOR D. HALE|RE: DELIVERY, RESEARCH WING|MESSAGE OPEN" } },
+    { "kit": "document", "pos": [94.2, 1.12, 53.6], "params": { "doc": "wing_hale_directive", "look": "screen", "prompt": "Read the screen" } },
+    { "kit": "tag_case", "pos": [95.25, 0.945, 53.05], "rot": 16, "params": { "open": true, "empty": true, "seal": "cut" } },
+    { "kit": "chair", "pos": [93.4, 0, 52.1], "rot": 205 },
+    { "kit": "wall_clock", "pos": [95.4, 0, 50.31], "rot": 180, "params": { "y": 2.75 } }
+  ],
+  "anchors": [
+    { "id": "w5c_console", "pos": [94.2, 0, 52.4], "yaw": 180 }
+  ]
+}

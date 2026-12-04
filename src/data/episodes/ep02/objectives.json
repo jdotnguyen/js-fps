@@ -76,5 +76,11 @@
     "required": true,
     "area": "research",
     "target": "anchor:freight_exit"
+  },
+  "obj_wing_jay_dock": {
+    "title": "Docking Bay: find the research wing's dock",
+    "required": true,
+    "area": "research",
+    "target": "room:W8"
   }
 }

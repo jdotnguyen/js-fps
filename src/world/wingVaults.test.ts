@@ -56,8 +56,9 @@ test('the guard post: a white desk beside the vault doors, two chairs, the paper
   // the wall, leaving more than 4 m of the tunnel's floor (x 82.35-89.65) walkable on the west.
   assert.ok(desk.pos[0] > 87 && desk.pos[2] - 0.9 > 62 && desk.pos[2] + 0.9 < 66, `desk at ${desk.pos}`);
   assert.ok(desk.pos[0] - 0.4 - (82 + 0.35) > 4, 'over 4 m of floor beside it');
-  for (const c of props.filter((p) => p.kit === 'chair')) assert.ok(c.pos[0] > desk.pos[0] + 0.4 && c.pos[0] + 0.35 < 90 - 0.35, `chair at ${c.pos} fits behind the desk`);
-  assert.equal(props.filter((p) => p.kit === 'chair').length, 2);
+  // Josh's act's chairs (Jay's pass knocks them over in his act: tipped ones, ep02-jay-pass D4).
+  for (const c of props.filter((p) => p.kit === 'chair' && p.params?.['tipped'] !== true)) assert.ok(c.pos[0] > desk.pos[0] + 0.4 && c.pos[0] + 0.35 < 90 - 0.35, `chair at ${c.pos} fits behind the desk`);
+  assert.equal(props.filter((p) => p.kit === 'chair' && p.params?.['tipped'] !== true).length, 2);
   assert.ok(props.some((p) => p.kit === 'chair' && p.params?.['seat'] === true), 'a chair a guard can sit in');
   const papers = props.filter((p) => p.kit === 'document').map((p) => p.params?.['doc']);
   assert.deepEqual(papers.sort(), ['wing_vault_b_record', 'wing_vault_signin']);

@@ -1153,8 +1153,17 @@ export class Level implements World, CaptureHost {
       // group, its sounds and collision following it.
       const gated = prop.shownWhen !== undefined || prop.hiddenWhen !== undefined ? this.gateProp(r.id, prop, out) : null;
       const staticBefore = room.staticMeshes.length;
+      const usesBefore = this.pieceInteractions.length;
       const added = this.integrate(room, out, matrix, ry, rawSlots);
-      if (gated) this.finishGatedProp(gated, added);
+      if (gated) {
+        this.finishGatedProp(gated, added);
+        // Used only while drawn (level-kit "A prop shown by a flag is used only while shown", openspec ep02-jay-pass D10).
+        for (const pi of this.pieceInteractions.slice(usesBefore)) {
+          const own = pi.spec.enabled;
+          const group = gated.group;
+          pi.spec = { ...pi.spec, enabled: own ? () => group.visible && own() : () => group.visible };
+        }
+      }
       const highlightId = prop.id ?? (typeof prop.params?.['id'] === 'string' ? prop.params['id'] : undefined);
       if (highlightId !== undefined && this.deps.highlights?.has(`prop:${highlightId}`)) this.keepHighlight(`prop:${highlightId}`, room, staticBefore, out.object, highlightId);
     }

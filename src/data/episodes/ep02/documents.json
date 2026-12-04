@@ -36,5 +36,65 @@
       "",
       "This record is not to be removed from the vault desk."
     ]
+  },
+  "wing_josh_badge": {
+    "title": "THALASSA DEEP · PROVISIONAL PASS",
+    "kind": "form",
+    "lines": [
+      "THALASSA DEEP",
+      "",
+      "BURRILL, J.",
+      "LAB B",
+      "",
+      "+ - - - - - - - - - +",
+      "|                   |",
+      "|   PHOTO PENDING   |",
+      "|                   |",
+      "+ - - - - - - - - - +",
+      "",
+      "Issued 14 MAR. Valid with escort only until the",
+      "photograph and induction have been completed.",
+      "",
+      "This pass remains the property of TAG Industries.",
+      "If found, it is to be returned to Security."
+    ]
+  },
+  "wing_batch47_label": {
+    "title": "VIAL LABEL",
+    "kind": "form",
+    "lines": [
+      "BATCH 47",
+      "BS-03 · Synthesis Lab",
+      "",
+      "Prepared:  14 MAR · J. Burrill",
+      "For:       Lab B · Dr L. Voss",
+      "",
+      "Keep upright. Keep cold."
+    ]
+  },
+  "wing_hale_directive": {
+    "title": "TAG INDUSTRIES · SECURE MESSAGE",
+    "kind": "memo",
+    "lines": [
+      "TO:    Director D. Hale",
+      "FROM:",
+      "RE:    Delivery, Research Wing",
+      "SENT:  14 MAR · 05:52",
+      "",
+      "A sealed case will be carried down on PS-2 this",
+      "morning by a new member of staff. It is to be",
+      "received at the wing dock by the Director in person.",
+      "",
+      "The contents are to be introduced to both",
+      "specimens on receipt.",
+      "",
+      "Staff are not to be informed.",
+      "",
+      "PS-2 is to be recalled once the case has been",
+      "received. Observation records for the morning",
+      "are to be withheld.",
+      "",
+      "TAG appreciates you."
+    ]
   }
 }
