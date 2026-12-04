@@ -287,7 +287,7 @@ const anchor = (id: string): [number, number, number] => level.rooms.flatMap((r)
 /** Feet raised half a metre, as the game host tests rooms. */
 const inRoom = (id: string, [x, y, z]: readonly [number, number, number]): boolean => roomContains(room(id) as never, [x, y + 0.5, z]);
 
-test('Hale scene: it is bound to his office, and every shipped sequence room exists in the level', () => {
+test('Hale scene: it is bound to his office, and every shipped sequence room exists in a level', () => {
   const sequences = contentFiles('sequences').flatMap((f) => readJson(f.url.href) as Array<{ id: string; room?: string | string[] }>);
   const bound = sequences.filter((s) => s.room !== undefined);
   const byId = Object.fromEntries(bound.map((s) => [s.id, s.room]));
@@ -298,7 +298,9 @@ test('Hale scene: it is bound to his office, and every shipped sequence room exi
   assert.deepEqual(byId['dive_moment'], ['R13a', 'R13b']);
   assert.equal(byId['admin_moment'], 'R14a');
   assert.equal(byId['hydro_store_moment'], 'R12e');
-  for (const s of bound) for (const r of [s.room!].flat()) assert.ok(level.rooms.some((x) => x.id === r), `${s.id}: room ${r}`);
+  // A sequence may be bound to a room of any episode's level (Episode 2's freight scenes play in research_wing).
+  const rooms = new Set([level, readLevel('research_wing') as typeof level].flatMap((l) => l.rooms.map((x) => x.id)));
+  for (const s of bound) for (const r of [s.room!].flat()) assert.ok(rooms.has(r), `${s.id}: room ${r}`);
 });
 
 test('Hale office presence: his desk and standing spot are inside, the open office and corridor are outside', () => {
