@@ -56,6 +56,8 @@ export const STORY_NPCS: ReadonlySet<string> = new Set([
   'researcher_b',
   'assistant',
   'dock_guard', // dock-checkpoint: holds his post at the arch
+  'hartley', // research-wing: the two analysts stay at their own desks
+  'petrakis',
 ]);
 
 /** Poses of someone actively working at a terminal/station: don't wander away from the desk. */
@@ -116,6 +118,11 @@ interface AgentState {
   trip: number;
   dwell: number;
   defers: number;
+  /**
+   * The seat a script took this agent out of while it was still sitting in it: kept booked so nobody walks over and sits
+   * on top of it. Back under ambient control it takes the seat again, or frees it if the script walked it elsewhere.
+   */
+  held: AmbientSpot | null;
 }
 
 /** Told when an agent gets up from a spot to walk elsewhere, and when it settles on one. */
@@ -161,6 +168,7 @@ export class AmbientDirector {
         trip: 0,
         dwell: rng.range(initRange[0], initRange[1]),
         defers: 0,
+        held: null,
       };
       this.states.set(agent.id, st);
       this.byRoom.set(agent.room, [...(this.byRoom.get(agent.room) ?? []), st]);
@@ -199,7 +207,11 @@ export class AmbientDirector {
     if (!st) return;
     st.trip++;
     if (st.movingTo && st.movingTo.taken === id) st.movingTo.taken = null;
-    if (st.spot && st.spot.taken === id) st.spot.taken = null;
+    if (st.spot && st.spot.taken === id) {
+      const feet = st.agent.feet();
+      if (Math.hypot(st.spot.pos.x - feet.x, st.spot.pos.z - feet.z) <= AMBIENT_TUNING.arriveTol) st.held = st.spot;
+      else st.spot.taken = null;
+    }
     st.movingTo = null;
     st.spot = null;
     st.defers = 0;
@@ -218,6 +230,7 @@ export class AmbientDirector {
       st.lastGroup = st.spot?.group ?? null;
       st.movingTo = null;
       st.defers = 0;
+      st.held = null;
       const initRange = st.workMode ? AMBIENT_TUNING.workInitialDwell : AMBIENT_TUNING.initialDwell;
       st.dwell = st.rng.range(initRange[0], initRange[1]);
     }
@@ -235,6 +248,7 @@ export class AmbientDirector {
       for (const st of list) {
         if (st.movingTo) continue;
         if (!st.agent.available()) continue;
+        if (st.held) this.reclaim(st);
         st.dwell -= dt;
         if (st.dwell > 0) continue;
         if (moving >= cap) {
@@ -272,6 +286,18 @@ export class AmbientDirector {
       out.set(st.spot.group, [...(out.get(st.spot.group) ?? []), st.agent.id]);
     }
     return out;
+  }
+
+  /** Back from a script: sit on in the held seat if still in it, else give it up. */
+  private reclaim(st: AgentState): void {
+    const seat = st.held!;
+    st.held = null;
+    if (seat.taken !== st.agent.id) return;
+    const feet = st.agent.feet();
+    if (Math.hypot(seat.pos.x - feet.x, seat.pos.z - feet.z) <= AMBIENT_TUNING.arriveTol) {
+      st.spot = seat;
+      st.lastGroup = seat.group;
+    } else seat.taken = null;
   }
 
   private inCloseView(feet: { x: number; z: number }, eye: { x: number; z: number }, forward: { x: number; z: number }): boolean {

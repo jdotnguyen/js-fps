@@ -328,7 +328,7 @@ const WING_DOORS = [
  */
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_trails', 'wing_fire', 'wing_service', 'wing_josh_dead', 'act_jay',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_trails', 'wing_fire', 'wing_service', 'wing_josh_dead', 'act_jay',
   // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the directive read, the dock reached.
   'wing_jay_goal', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock',
 ] as const;
@@ -364,7 +364,7 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   josh_batch47: { anchor: 'josh_batch47_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
   // Batch 47 made, walking up the spine to the vault desk, whose guards stop him (ep02-vault-checkpoint D8).
   josh_vaults: { anchor: 'josh_vaults_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
-  // The breach (ep02-wing-breach D9): just inside the offices as the hiding starts, and on the spine once the trails are there.
+  // The breach (ep02-wing-breach D9): just inside the synthesis lab as the hiding starts, and on the spine once the trails are there.
   josh_breach: { anchor: 'josh_breach_jump', flags: upTo('wing_breach'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_hide'], then: 'wing_breach_restore' },
   josh_trails: { anchor: 'josh_trails_jump', flags: upTo('wing_trails'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_trail'], then: 'wing_breach_restore' },
   // Out of freight (ep02-josh-death D9): the service corridor as he comes out of the vestibule, and R16c as he steps in.

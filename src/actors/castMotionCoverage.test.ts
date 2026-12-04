@@ -222,6 +222,8 @@ test('cast motion coverage: the slice asks something of every named character', 
     if (look === 'bram') continue; // Bram appears through his level look `cook`
     // Episode 2's Freight Storage scientist (stalker-motion-and-kills D10): ep02-freight-storage places him.
     if (look === 'freight_sci_a') continue;
+    // Episode 2's office analysts: research_wing's W4 seats them, not the slice.
+    if (look === 'hartley' || look === 'petrakis') continue;
     assert.ok(asked.has(look), `${look} is asked to do something`);
   }
   const giles = requests().filter((r) => r.look === 'giles').map((r) => r.pose);

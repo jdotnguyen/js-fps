@@ -114,12 +114,12 @@
       "choices": []
     },
     {
-      "id": "wing_kerrigan_offices",
+      "id": "wing_kerrigan_lab",
       "speaker": "crew_kerrigan",
       "to": "player",
-      "text": "Doctor, into the offices. Lock the door and stay there till I come for you. Go!",
+      "text": "Doctor, back to the synthesis lab. Lock the door and stay there till I come for you. Go!",
       "emote": "urgent",
-      "direction": "pointing at the office door, firm and fast over the alarm, protective; already moving",
+      "direction": "pointing south down the corridor to the lab, firm and fast over the alarm, protective; already moving",
       "channel": "local",
       "priority": "story",
       "audio": null,
@@ -127,9 +127,48 @@
       "choices": []
     },
     {
+      "id": "wing_petrakis_vent",
+      "speaker": "crew_petrakis",
+      "text": "Imogen... the vent. Something's in the vent. Get back. Get back!",
+      "emote": "alarmed",
+      "direction": "heard through a wall: a frightened whisper that rises to a shout as the grate gives way, backing away",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_petrakis_vent.mp3",
+      "minDuration": 3.4,
+      "choices": []
+    },
+    {
+      "id": "wing_hartley_scream",
+      "speaker": "crew_hartley",
+      "text": "[screaming]",
+      "emote": "scream",
+      "channel": "local",
+      "priority": "story",
+      "audio": [
+        "assets/vo/react_priya_cutoff_01.mp3",
+        "assets/vo/react_priya_cutoff_02.mp3",
+        "assets/vo/react_priya_cutoff_03.mp3"
+      ],
+      "minDuration": 1.2,
+      "choices": []
+    },
+    {
+      "id": "wing_petrakis_cut",
+      "speaker": "crew_petrakis",
+      "text": "No! No, no, no—",
+      "emote": "scream",
+      "direction": "heard through a wall: panicked shouting, terrified, cut off abruptly mid-word",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_petrakis_cut.mp3",
+      "minDuration": 1.6,
+      "choices": []
+    },
+    {
       "id": "wing_neil_radio_hurt",
       "speaker": "crew_freight_sci",
-      "text": "Is anyone on this channel? Something got out. It came into the lab. It got my leg.",
+      "text": "Is anyone on this channel? Something got out. It caught me in the corridor. It got my leg.",
       "emote": "pained",
       "direction": "on the radio, hurt and whispering, breathing hard through pain, hiding; terrified but trying to be quiet",
       "channel": "radio",
@@ -141,7 +180,7 @@
     {
       "id": "wing_josh_radio_neil",
       "speaker": "josh",
-      "text": "Neil? It's Josh. I'm in the offices. Where are you?",
+      "text": "Neil? It's Josh. I'm in the lab. Where are you?",
       "emote": "whisper",
       "direction": "whispering into a station radio, crouched and scared, urgent",
       "channel": "radio",

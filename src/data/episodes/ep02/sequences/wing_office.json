@@ -1,0 +1,124 @@
+[
+  {
+    "id": "wing_office_josh_in",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W4" }
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_office_josh_in", "value": true }
+    ]
+  },
+  {
+    "id": "wing_office_josh_out",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W2" },
+      "requires": "wing_office_josh_in"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_office_josh_in", "value": false }
+    ]
+  },
+  {
+    "id": "wing_office_talk",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W4" },
+      "unless": "wing_office_banter"
+    },
+    "steps": [
+      { "do": "wait", "s": 0.6 },
+      { "do": "say", "line": "wing_office_petrakis_shifts" },
+      { "do": "npcLookAt", "npc": "petrakis", "target": "npc:hartley" },
+      { "do": "say", "line": "wing_office_hartley_tuesday" },
+      { "do": "say", "line": "wing_office_petrakis_coffee" },
+      { "do": "say", "line": "wing_office_hartley_ticket" },
+      { "do": "wait", "s": 0.5 },
+      { "do": "say", "line": "wing_office_petrakis_case" },
+      { "do": "npcLookAt", "npc": "hartley", "target": "npc:petrakis" },
+      { "do": "say", "line": "wing_office_hartley_berth" },
+      { "do": "say", "line": "wing_office_petrakis_trace" },
+      { "do": "say", "line": "wing_office_hartley_clearance" },
+      { "do": "setFlag", "flag": "wing_office_banter" },
+      { "do": "if", "flag": "wing_office_josh_in", "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
+    ]
+  },
+  {
+    "id": "wing_office_back",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W4" },
+      "requires": "wing_office_banter"
+    },
+    "steps": [
+      { "do": "if", "flag": "wing_office_asked", "is": false, "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
+    ]
+  },
+  {
+    "id": "wing_office_notice",
+    "room": "W4",
+    "trigger": {
+      "event": "wing:office_notice",
+      "unless": "wing_office_asked"
+    },
+    "steps": [
+      { "do": "wait", "s": 0.8 },
+      { "do": "npcLookAt", "npc": "hartley", "target": "player" },
+      { "do": "say", "line": "wing_office_hartley_notice" },
+      { "do": "say", "line": "wing_office_josh_intro" },
+      { "do": "npcLookAt", "npc": "petrakis", "target": "player" },
+      { "do": "say", "line": "wing_office_petrakis_welcome" },
+      { "do": "say", "line": "wing_office_hartley_leave" },
+      { "do": "say", "line": "wing_office_petrakis_camera" },
+      { "do": "npcLookAt", "npc": "hartley", "target": "npc:petrakis" },
+      { "do": "setFlag", "flag": "wing_office_asked" },
+      { "do": "say", "line": "wing_office_hartley_door" },
+      { "do": "npcLookAt", "npc": "hartley", "target": "anchor:w4_desks" },
+      { "do": "npcLookAt", "npc": "petrakis", "target": "anchor:w4_desks" },
+      { "do": "wait", "s": 14 },
+      { "do": "npcLookAt", "npc": "hartley", "target": "player" },
+      { "do": "say", "line": "wing_office_hartley_nag" },
+      { "do": "npcLookAt", "npc": "hartley", "target": "anchor:w4_desks" }
+    ]
+  },
+  {
+    "id": "wing_office_lock",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W2" },
+      "requires": "wing_office_asked",
+      "unless": "wing_office_locked"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_office_locked" },
+      { "do": "wait", "s": 0.6 },
+      { "do": "doorState", "id": "D_W2_W4", "state": "locked" },
+      { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W2_W4" }
+    ]
+  },
+  {
+    "id": "wing_office_lock_late",
+    "trigger": {
+      "event": "sequence:ended",
+      "match": { "id": "wing_office_notice" },
+      "requires": "wing_office_asked",
+      "unless": "wing_office_locked"
+    },
+    "steps": [
+      { "do": "if", "flag": "wing_office_josh_in", "is": false, "then": [{ "do": "setFlag", "flag": "wing_office_locked" }, { "do": "wait", "s": 0.6 }, { "do": "doorState", "id": "D_W2_W4", "state": "locked" }, { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W2_W4" }] }
+    ]
+  },
+  {
+    "id": "wing_office_restore",
+    "trigger": {
+      "event": "game:mode",
+      "match": { "mode": "playing", "from": "title" },
+      "requires": "wing_office_locked",
+      "unless": "wing_breach"
+    },
+    "steps": [
+      { "do": "doorState", "id": "D_W2_W4", "state": "locked" }
+    ]
+  }
+]

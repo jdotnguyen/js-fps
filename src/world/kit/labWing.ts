@@ -702,6 +702,89 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       pb.soundLoop({ sound: 'ductHiss', pos: [0, y, 0], gain: 0.3, maxDist: 14, reverb: 0.35, bus: 'ambience' });
     }
   },
+
+  /**
+   * Open steel shelving of spare hardware for the research offices (W4), in freight storage's rack style: dark uprights,
+   * hazard-orange beams, steel decks. Each deck holds a random mix (by the piece's seed) of rack-mount units with status
+   * LEDs, cartons, crates, cable coils, old monitors, drive stacks and a toolbox. Wall-backed: back on z = 0, out to -Z.
+   * `width` (m, default 1.8), `height` (default 2.2), `depth` (default 0.6).
+   */
+  hardware_rack(p, rng, m, pb) {
+    const W = numParam(p, 'width', 1.8);
+    const H = numParam(p, 'height', 2.2);
+    const D = numParam(p, 'depth', 0.6);
+    const zc = -D / 2;
+    for (const x of [-W / 2 + 0.03, W / 2 - 0.03]) {
+      for (const z of [-0.03, -D + 0.03]) pb.add(slab(0.05, H, 0.05), m.paintDark, at(x, H / 2, z));
+    }
+    const decks = [0.1, 0.62, 1.14, 1.66].filter((y) => y + 0.4 < H);
+    decks.push(H - 0.04);
+    for (const y of decks) {
+      for (const z of [-0.03, -D + 0.03]) pb.add(slab(W, 0.06, 0.04), m.hazardClean, at(0, y, z));
+      pb.add(slab(W - 0.06, 0.025, D - 0.06), m.steelDark, at(0, y + 0.03, zc));
+    }
+    // Side braces, as on the freight racks.
+    for (const x of [-W / 2 + 0.03, W / 2 - 0.03]) pb.add(cylinderBetween(V(x, 0.2, -0.05), V(x, H - 0.2, -D + 0.05), 0.012, 6), m.steelBrushed);
+    const carton = paint('carton', 0x8a6a44, 0.85);
+    const crate = paint('crate', 0x2c4f63, 0.6);
+    const unit = paint('rackUnit', 0x24282c, 0.45, 0.5);
+    const ledGreen = lamp('ledGreen', 0x39ff9e, 2.2);
+    const ledAmber = lamp('ledAmber', 0xffb347, 2.0);
+    const screen = lamp('oldScreen', 0x3f6f7a, 0.5);
+    for (const y0 of decks.slice(0, -1)) {
+      const y = y0 + 0.045;
+      let x = -W / 2 + 0.08;
+      while (x < W / 2 - 0.2) {
+        const kind = rng.int(0, 6);
+        let w = 0.3;
+        if (kind === 0) {
+          // A stack of rack-mount units, LEDs on their fronts.
+          w = 0.48;
+          const n = rng.int(1, 4);
+          for (let i = 0; i < n; i++) {
+            const uy = y + 0.045 + i * 0.092;
+            pb.add(slab(w, 0.085, D - 0.12), unit, at(x + w / 2, uy, zc));
+            for (let k = 0; k < 4; k++) pb.add(slab(0.014, 0.01, 0.004), rng.chance(0.7) ? ledGreen : ledAmber, at(x + 0.06 + k * 0.03, uy + 0.015, -D + 0.058));
+            pb.add(slab(w - 0.2, 0.05, 0.004), m.steelBrushed, at(x + w / 2 + 0.07, uy, -D + 0.058));
+          }
+        } else if (kind === 1 || kind === 2) {
+          // Cartons, one or two high.
+          w = rng.range(0.26, 0.42);
+          const h = rng.range(0.18, 0.3);
+          pb.add(rounded(w, h, D - 0.14, 0.008), carton, at(x + w / 2, y + h / 2, zc, 0, rng.range(-0.06, 0.06), 0));
+          if (rng.chance(0.4) && h < 0.25) pb.add(rounded(w * 0.8, 0.16, D - 0.2, 0.008), carton, at(x + w / 2, y + h + 0.08, zc, 0, rng.range(-0.15, 0.15), 0));
+        } else if (kind === 3) {
+          // A plastic crate of parts.
+          w = 0.4;
+          pb.add(rounded(w, 0.22, D - 0.12, 0.015), crate, at(x + w / 2, y + 0.11, zc));
+          for (let k = 0; k < 3; k++) pb.add(slab(rng.range(0.06, 0.14), 0.03, rng.range(0.05, 0.12)), rng.chance(0.5) ? m.steelBrushed : unit, at(x + rng.range(0.1, 0.3), y + 0.23, zc + rng.range(-0.1, 0.1), 0, rng.range(0, 3), 0));
+        } else if (kind === 4) {
+          // A coil of cable.
+          w = 0.34;
+          const coil = new THREE.TorusGeometry(0.12, 0.03, 8, 18).rotateX(PI / 2);
+          pb.add(coil, m.cable, at(x + w / 2, y + 0.035, zc));
+          pb.add(coil.clone(), m.cable, at(x + w / 2 + 0.01, y + 0.09, zc + 0.01));
+        } else if (kind === 5) {
+          // An old monitor, face out.
+          w = 0.42;
+          pb.add(rounded(0.38, 0.3, 0.3, 0.02), unit, at(x + w / 2, y + 0.15, zc + 0.02));
+          pb.add(slab(0.3, 0.22, 0.005), screen, at(x + w / 2, y + 0.16, zc - 0.135));
+        } else {
+          // Drives in a stack, or a red toolbox.
+          if (rng.chance(0.5)) {
+            w = 0.2;
+            for (let i = 0; i < rng.int(2, 6); i++) pb.add(slab(0.15, 0.028, 0.11), i % 2 ? unit : m.steelBrushed, at(x + 0.1, y + 0.014 + i * 0.03, zc, 0, rng.range(-0.2, 0.2), 0));
+          } else {
+            w = 0.46;
+            pb.add(rounded(0.44, 0.2, 0.22, 0.012), P.red(), at(x + w / 2, y + 0.1, zc));
+            pb.add(cylinderBetween(V(x + 0.1, y + 0.24, zc), V(x + w - 0.1, y + 0.24, zc), 0.012, 6), P.black());
+          }
+        }
+        x += w + rng.range(0.03, 0.1);
+      }
+    }
+    pb.solid(-W / 2, 0, -D, W / 2, H, 0, 'metal');
+  },
 };
 
 function def(id: string, gen: (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuilder) => void): PieceDef {

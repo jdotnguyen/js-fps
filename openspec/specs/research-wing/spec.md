@@ -91,13 +91,13 @@ rooms (palette `vault`: smooth slate walls, steel deck and ceiling, no grime), k
 creatures pacing"). Freight storage, inside the
 wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
 dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
-over the pool, lit by a few shadow-casting lights rather than evenly. The spine and the synthesis lab SHALL match the
+over the pool, lit by a few shadow-casting lights rather than evenly. The spine, the synthesis lab and the offices SHALL match the
 docking bay (palette `dock`, painted concrete floors, panelled walls), lit by warm and cool shadow-casting lights; the
 spine SHALL be lit as brightly as the lab, with a ceiling light for every two of its cells.
 
 #### Scenario: Pure white
-- **WHEN** the player stands in a lit wing room other than a vault, freight storage, the docking bay, the spine or the
-  synthesis lab
+- **WHEN** the player stands in a lit wing room other than a vault, freight storage, the docking bay, the spine, the
+  synthesis lab or the offices
 - **THEN** its walls, ceiling, floor and doors read white, not grey, and carry no texture pattern
 
 #### Scenario: Entering the dock
@@ -450,35 +450,85 @@ flag `wing_breach` SHALL be set.
 - **WHEN** Kerrigan has shouted for Pruitt
 - **THEN** the sirens turn, the lights pulse red and the PA says a containment breach has been reported
 
-### Requirement: Josh hides in the offices
-After the alarm Kerrigan SHALL order Josh into the research offices and run north through the lobby door, which SHALL
-lock behind him; the objective SHALL point to the offices and a checkpoint SHALL be taken. Josh SHALL walk there under
-his own control. When he enters the offices their door SHALL lock behind him, and while he stays there he SHALL hear,
-and not see: the Stalker Vault's door forced; Neil on the radio saying something got into the lab and took his leg,
-Josh answering, and Neil saying he is going to hide in freight storage; Kerrigan on the radio saying Pruitt is gone and
-telling him to keep quiet; the Specimen Vault's door forced, the juggernaut's roar and something dragged north up the
-spine and out through the lobby door. The spine's lights SHALL fail to a flicker meanwhile. Then, after a quiet spell,
-the office door SHALL unlock, the objective SHALL point north along the blood, and a checkpoint SHALL be taken. Both
-vaults SHALL be empty from then on, and Neil gone from the lab.
+### Requirement: Two analysts in the research offices
+The research offices SHALL match the synthesis lab and the docking bay (palette `dock`, painted concrete floor, panelled
+walls, no white finish), lit by a few shadow-casting lights. A desk pod of two desks facing each other SHALL stand in the
+middle with a third desk against the south wall, and open steel racks of spare hardware (`hardware_rack`: rack-mount
+units with status lights, cartons, crates, cable coils, old monitors, drives, a toolbox) SHALL line the north wall and
+one stand on the east wall. A ceiling vent SHALL be over the desks. Two TAG telemetry analysts SHALL sit at the pod in
+Josh's act until the breach: Dr. Imogen Hartley (speaker `crew_hartley`, subtitles "Hartley") and Dr. Owen Petrakis
+(`crew_petrakis`, "Petrakis"). Each SHALL stay in their own seat, never wandering to another spot (ambient life leaves
+them alone), and nothing either says before the breach SHALL hint at something in the vent: the Stalker is still in
+its vault.
 
-#### Scenario: Into the offices
-- **WHEN** Josh walks into the offices after Kerrigan has gone
-- **THEN** the door locks behind him and the radio calls and sounds of the breach play in order
+#### Scenario: Looking into the offices
+- **WHEN** Josh walks past the offices before the breach
+- **THEN** through the glass he sees the two analysts at their desks among racks of hardware, in the lab's dim industrial look
+
+### Requirement: The analysts ask Josh to leave
+The first time Josh walks into the offices before the breach, the analysts SHALL be talking to each other: Petrakis
+grumbles about double shifts and the broken coffee machine, Hartley sends him back to work, and Petrakis wonders aloud about the Director's case
+and the vault readings after it, until Hartley shuts the subject down. Then Hartley SHALL notice Josh, Josh SHALL
+introduce himself, Petrakis SHALL welcome him, and Hartley SHALL tell him the office is for cleared staff and ask him
+to leave. If he stays she SHALL ask once more. When Josh, having been asked, steps back into the spine, the office door
+SHALL lock behind him and stay locked. Their talk is to each other, so Josh leaving before it ends SHALL NOT end it:
+they talk on, heard through the glass. Hartley SHALL notice Josh only while he is in the offices, so walking in after
+their talk SHALL go straight to the greeting; if he leaves while she is asking him out, the door SHALL lock once she
+has finished. The analysts SHALL NOT have the wordless background chatter of crowd NPCs: every word they say is a
+subtitled line. Nothing SHALL play once Josh has been asked, or after the breach.
+
+#### Scenario: Asked out
+- **WHEN** Josh walks into the offices, listens, and walks out after Hartley asks him to leave
+- **THEN** the door locks behind him with a clunk and stays locked
+
+### Requirement: Josh hides in the synthesis lab
+At the alarm Neil SHALL leave the synthesis lab unseen, and the analysts' talk can no longer start. Kerrigan SHALL order
+Josh back to the synthesis lab and run north through the lobby door, which SHALL lock behind him; the objective SHALL
+point to the lab and a checkpoint SHALL be taken. Josh SHALL walk there under his own control. When he enters the lab
+its door SHALL lock behind him, the offices' door SHALL lock too, and while he stays there he SHALL hear, and not see:
+the Stalker Vault's door forced and a snarl outside the lab door; something crawling through the duct over the lab and
+into the offices next door; Petrakis whispering that something is in the vent, the vent bursting, Hartley's scream and
+Petrakis cut off mid-word; then it going back up the duct. Then: Neil on the radio saying something caught him in the
+corridor and took his leg, Josh answering from the lab, and Neil saying he is going to hide in freight storage;
+Kerrigan on the radio saying Pruitt is gone and telling him to keep quiet; the Specimen Vault's door forced, the
+juggernaut's roar and something dragged north up the spine and out through the lobby door. The spine's lights SHALL
+fail to a flicker meanwhile. Then, after a quiet spell, the lab door SHALL unlock, the objective SHALL point north along
+the blood, and a checkpoint SHALL be taken. Both vaults SHALL be empty from then on, and Neil gone from the lab.
+
+#### Scenario: Into the lab
+- **WHEN** Josh walks into the synthesis lab after Kerrigan has gone
+- **THEN** the door locks behind him, Neil is not there, and the sounds of the breach and the radio calls play in order
 
 #### Scenario: It goes quiet
 - **WHEN** the dragging has gone north and the spine has been quiet a few seconds
-- **THEN** the office door unlocks, the objective points north and a checkpoint is taken
+- **THEN** the lab door unlocks, the objective points north and a checkpoint is taken
+
+### Requirement: The analysts die in the breach
+When the stalker drops into the offices, the flag `wing_office_dead` SHALL be set and the offices SHALL be left as it left
+them, laid down while Josh is in the lab and so never seen changing: the vent's grate hanging open, both analysts'
+bodies, bloodied, Petrakis slumped against the north wall and Hartley sprawled by the pod, their chairs tipped over,
+pools and spatter of blood on the floor and the desks, several hundred blood marks over the walls, blood across the
+inside of the glass, and the lights flickering. The offices' door SHALL stay locked in Josh's act, so he sees all of it
+only through the glass; in Jay's act it SHALL stand unlocked. Loading a save SHALL put it back the same.
+
+#### Scenario: Past the offices after the breach
+- **WHEN** Josh walks out of the lab after the breach and past the offices
+- **THEN** through the bloodied glass he sees the open vent, the two bodies and the blood over every wall, and the door stays shut
+
+#### Scenario: Jay at the offices
+- **WHEN** Jay walks into the offices
+- **THEN** the grate hangs open over the desks, and both analysts lie dead and bloodied where Josh's act left them
 
 ### Requirement: Two blood trails in the spine
-Once the breach has passed the offices, the spine SHALL show two fresh blood trails, appearing only where Josh is not
+Once the breach has passed the lab, the spine SHALL show two fresh blood trails, appearing only where Josh is not
 looking: Neil's, narrow, from the lab door across the spine through the freight door and the freight entry hall to the
 door into freight storage; and a wide drag trail from the Specimen Vault's forced door north to the lobby door, which
 SHALL stand open, and on through the lobby, the decontamination room and the forced door into `R16c`, where it ends in
 the dark west end. The Stalker Vault's and the Specimen Vault's doors SHALL stand forced partly open. No body SHALL be
-shown in Josh's act.
+shown in Josh's act but the two analysts', behind the offices' glass.
 
-#### Scenario: Out of the offices
-- **WHEN** Josh walks out of the offices
+#### Scenario: Out of the lab
+- **WHEN** Josh walks out of the synthesis lab
 - **THEN** he sees Neil's trail leading to the freight door and the wide trail leading north to the open lobby door
 
 ### Requirement: The lobby fire behind the fire door
@@ -534,7 +584,7 @@ Josh's body against `R16c`'s wall. The `jay_r16c` jump SHALL land in the same st
 - **THEN** Jay stands where the cut puts him, Josh's body where the cut leaves it, and the same doors open
 
 ### Requirement: Story jumps into the breach
-The debug jump `josh_breach` SHALL land Josh just inside the offices with everything up to the alarm done (Batch 47 and
+The debug jump `josh_breach` SHALL land Josh just inside the synthesis lab with everything up to the alarm done (Batch 47 and
 the radio held), so the hiding plays as he lands; `josh_trails` SHALL land him in the spine outside the office door
 after the hiding, the trails there and the lobby door open, so walking north starts the fire. Both SHALL put the wing in
 the state a load would.

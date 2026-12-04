@@ -87,12 +87,12 @@ test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away 
   assert.ok(jay.pos[2] > 46.5 && jay.pos[2] < 48 && jay.pos[0] >= 66.5 && jay.pos[0] <= 69.5);
 });
 
-test("the wing is white: its rooms take the research palette (the two vaults a clean containment one), freight storage, the docking bay, the spine and the synthesis lab take the dock's, and no wing room sets its own wall material", () => {
+test("the wing is white: its rooms take the research palette (the two vaults a clean containment one), freight storage, the docking bay, the spine, the synthesis lab and the offices take the dock's, and no wing room sets its own wall material", () => {
   // The vaults are clean sealed containment under one warm hanging lamp (2026-12-04 refinement).
   const VAULT = new Set(['W5a', 'W5b']);
   // The docking bay is a working dock dressed like freight storage (2026-12-04 refinement); the spine beyond its
-  // decontamination room and the synthesis lab off it match it (2026-12-04 restyle).
-  const DOCK = new Set(['W8', 'W2', 'W3']);
+  // decontamination room, the synthesis lab and the offices off it match it (2026-12-04 restyle).
+  const DOCK = new Set(['W8', 'W2', 'W3', 'W4']);
   for (const id of Object.keys(WING)) {
     assert.equal(room(id).area, 'research', id);
     assert.equal(room(id).palette, VAULT.has(id) ? 'vault' : DOCK.has(id) ? 'dock' : undefined, id);
@@ -287,10 +287,10 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
     // The synthesis lab has Neil (ep02-synth-lab D1), the dock decontamination room its cycle trigger (ep02-josh-arrival D5),
     // and the spine the vault desk's guards and trigger (ep02-vault-checkpoint D1-D3) and the lobby fire's trigger
     // (ep02-wing-breach D4), the service corridor the trigger that starts the way out (ep02-josh-death D1); nothing else
-    // in the wing has a trigger, spawn or NPC yet.
+    // in the wing has a trigger, spawn or NPC yet, but the offices' two analysts at their desks.
     const triggers = (r.triggers ?? []).map((t) => t.id);
     const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk', 'wing_lobby_approach'] : id === 'W6' ? ['wing_service_in'] : [];
-    const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : [];
+    const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : id === 'W4' ? ['petrakis', 'hartley'] : [];
     assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [wantTriggers, [], wantNpcs], `${id} holds no trigger, spawn or other NPC yet`);
   }
   const wingAnchors = Object.keys(WING).flatMap((id) => (room(id).anchors ?? []).map((a) => a.id));

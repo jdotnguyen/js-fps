@@ -91,6 +91,14 @@
     "name": "Pruitt", "kind": "voice", "f0": 128, "formants": 1.0, "tempo": 1.1, "attack": 1.0,
     "breath": 0.14, "rasp": 0.03, "drive": 0.18, "detune": 0, "brightness": 5400, "channel": "local"
   },
+  "crew_hartley": {
+    "name": "Hartley", "kind": "voice", "f0": 196, "formants": 1.12, "tempo": 1.0, "attack": 1.0,
+    "breath": 0.14, "rasp": 0.02, "drive": 0.16, "detune": 0, "brightness": 6000, "channel": "local"
+  },
+  "crew_petrakis": {
+    "name": "Petrakis", "kind": "voice", "f0": 118, "formants": 0.97, "tempo": 1.05, "attack": 1.0,
+    "breath": 0.15, "rasp": 0.05, "drive": 0.18, "detune": 0, "brightness": 5200, "channel": "local"
+  },
   "crew": {
     "name": "Crew", "kind": "voice", "f0": 150, "formants": 1.03, "tempo": 1, "attack": 1,
     "breath": 0.15, "rasp": 0.05, "drive": 0.2, "detune": 0, "brightness": 6000, "channel": "local",

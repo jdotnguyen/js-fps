@@ -217,6 +217,30 @@ const NAMED: Record<string, CastLook> = {
     look: { skin: '#d9a888', hair: '#3b2f25', hairLine: 0.145, facial: 'stubble', mouth: 0.018, tired: 0.75 },
   },
   /**
+   * Dr. Imogen Hartley and Dr. Owen Petrakis, the two vault-telemetry analysts at their desks in the research offices (W4,
+   * Episode 2), whom the stalker kills through the ceiling vent in the breach. Named looks so the bodies a scene lays down
+   * after the kill wear the same models as the living two: Hartley the "Carla" body (female), Petrakis the "source
+   * scientist" (male), neither a body a main character wears.
+   */
+  hartley: {
+    seed: 'imogen-hartley',
+    profile: 'crew_f',
+    model: 'office2',
+    outfit: 'lab',
+    height: 1.67,
+    build: 0.92,
+    look: { skin: '#e8bfa4', hair: '#2a1d15', facial: null, mouth: 0.017, tired: 0.6 },
+  },
+  petrakis: {
+    seed: 'owen-petrakis',
+    profile: 'crew_m',
+    model: 'botanist2',
+    outfit: 'lab',
+    height: 1.8,
+    build: 1.02,
+    look: { skin: '#c99a78', hair: '#1a1411', facial: 'stubble', mouth: 0.018, tired: 0.7 },
+  },
+  /**
    * The thing that grew inside Dr. Voss and bursts out of her chest in Lab B (infection-kills spec, `grownInside`). Imported body:
    * the "Necromorph Slasher" model. Swap the model here for a smaller, wetter creature later; the kill does not change.
    */

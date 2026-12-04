@@ -11,7 +11,7 @@ import { SequenceManager } from '../script/runtime.ts';
 import { validateSequences } from '../script/schema.ts';
 import type { Flags, Step } from '../script/types.ts';
 
-// research-wing spec, "The breach at the vault desk", "Hiding in the research offices", "The trails", "The lobby fire",
+// research-wing spec, "The breach at the vault desk", "Josh hides in the synthesis lab", "The trails", "The lobby fire",
 // "The wing after the breach" (openspec ep02-wing-breach D1-D10).
 
 const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
@@ -56,7 +56,9 @@ test('the breach names only lines, sounds, anchors, doors, walks, NPCs and objec
       if (s['do'] === 'sfx') assert.ok(String(s['id']) in SAMPLE_URLS, `${where} sound ${String(s['id'])}`);
       if (s['do'] === 'setObjective' || s['do'] === 'completeObjective') assert.ok(String(s['id']) in objectives, `${where} objective ${String(s['id'])}`);
       if (s['do'] === 'doorState' || s['do'] === 'doorPry') assert.ok(doors.has(String(s['id'])), `${where} door ${String(s['id'])}`);
-      if (typeof s['npc'] === 'string') assert.ok(npcs.has(s['npc']), `${where} npc ${s['npc']}`);
+      // A body a scene lays down (spawn) is its own NPC; the analysts' bodies wear their living looks.
+      if (s['do'] === 'spawn') assert.ok(npcs.has(String(s['kind'])), `${where} body of ${String(s['kind'])}`);
+      else if (typeof s['npc'] === 'string') assert.ok(npcs.has(s['npc']), `${where} npc ${s['npc']}`);
       if (typeof s['via'] === 'string') assert.ok(walks.has(s['via']), `${where} walk ${s['via']}`);
       for (const field of ['to', 'at', 'target', 'face']) {
         const v = s[field];
@@ -69,15 +71,17 @@ test('the breach names only lines, sounds, anchors, doors, walks, NPCs and objec
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
   const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
   assert.deepEqual(
-    ['crew_kerrigan', 'crew_pruitt', 'crew_freight_sci', 'josh', 'pa'].map(count),
-    [5, 4, 2, 3, 2],
+    ['crew_kerrigan', 'crew_pruitt', 'crew_freight_sci', 'josh', 'pa', 'crew_hartley', 'crew_petrakis'].map(count),
+    [5, 4, 2, 3, 2, 1, 2],
   );
   for (const l of lines.values()) assert.equal(l.priority, 'story');
   // TAG's PA is passive, and nobody names or explains what got out.
   for (const id of ['wing_pa_breach', 'wing_pa_fire']) assert.ok(!/\b(we|you|our|I)\b/.test(lines.get(id).text), `${id} is passive`);
   for (const l of lines.values()) assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal/i.test(l.text), `${l.id} explains nothing`);
-  assert.equal(lines.get('wing_pruitt_scream').emote, 'scream');
-  assert.ok(lines.get('wing_pruitt_scream').text.endsWith('—'), 'cut off');
+  for (const id of ['wing_pruitt_scream', 'wing_petrakis_cut']) {
+    assert.equal(lines.get(id).emote, 'scream');
+    assert.ok(lines.get(id).text.endsWith('—'), `${id} is cut off`);
+  }
 });
 
 test('the trails, the fire and the scorch are props shown by the story\'s flags, the trails only out of view', () => {
@@ -122,7 +126,7 @@ test('the lobby trigger spans the spine north of the vault doors\' middle, 4.5 m
   assert.equal(trig.emit, 'wing:lobby_approach');
   assert.ok(trig.box[0][0] <= 82.35 && trig.box[1][0] >= 89.65, 'wall to wall');
   assert.ok(trig.box[0][2] - 52 >= 3.5, 'well south of the door');
-  for (const [id, r] of [['josh_breach_jump', 'W4'], ['josh_trails_jump', 'W2'], ['guard_lobby', 'W1'], ['wing_fire_core', 'W1']] as const) {
+  for (const [id, r] of [['josh_breach_jump', 'W3'], ['josh_trails_jump', 'W2'], ['guard_lobby', 'W1'], ['wing_fire_core', 'W1']] as const) {
     const a = anchorList.find((x) => x.id === id)!;
     assert.equal(a.room, r, id);
   }
@@ -157,6 +161,7 @@ function makeHost() {
     pushControl: (over, owner) => control.push(over, owner),
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
+    ventState: (id, state) => void log.push(`vent ${id} ${state}`),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
     sfx: (id) => void log.push(`sfx ${id}`),
     cameraShake: () => undefined,
@@ -207,12 +212,15 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   assert.ok(!m.isRunning('wing_breach_alarm'));
   assert.deepEqual(says(t), [
     'wing_pruitt_readings', 'wing_kerrigan_check', 'wing_pruitt_hatch', 'wing_kerrigan_cut', 'wing_pruitt_empty', 'wing_pruitt_scream',
-    'wing_kerrigan_theo_call', 'wing_pa_breach', 'wing_josh_what', 'wing_kerrigan_offices',
+    'wing_kerrigan_theo_call', 'wing_pa_breach', 'wing_josh_what', 'wing_kerrigan_lab',
   ]);
   // Each guard goes north through the lobby door, which locks behind him, and is gone.
   const order = (a: string, b: string) => assert.ok(t.log.indexOf(a) >= 0 && t.log.indexOf(a) < t.log.indexOf(b), `${a} before ${b}`);
   order('npc despawn pruitt', 'say wing_pruitt_hatch');
-  order('say wing_kerrigan_offices', 'npc despawn kerrigan');
+  order('say wing_kerrigan_lab', 'npc despawn kerrigan');
+  // Neil leaves the lab at the alarm, and the offices' scene can no longer start.
+  assert.ok(t.log.includes('npc despawn freight_sci_a'));
+  assert.equal(t.host.flags['wing_office_asked'], true);
   assert.equal(t.log.filter((l) => l === 'door D_W1_W2 open').length, 2);
   assert.equal(t.log.filter((l) => l === 'door D_W1_W2 locked').length, 2);
   assert.ok(t.log.includes('emit wing:sirens'));
@@ -223,27 +231,39 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_breach');
   assert.equal(t.control.state.move, 'free');
 
-  // Into the offices.
+  // Into the synthesis lab.
   t.log.length = 0;
-  t.host.events.emit('room:entered', { id: 'W3' });
-  assert.ok(!m.isRunning('wing_breach_hide'), 'only the offices');
   t.host.events.emit('room:entered', { id: 'W4' });
+  assert.ok(!m.isRunning('wing_breach_hide'), 'only the lab');
+  t.host.events.emit('room:entered', { id: 'W3' });
   assert.ok(m.isRunning('wing_breach_hide'));
   m.update(0.1);
   assert.equal(t.host.flags['wing_hid'], true);
-  assert.ok(t.log.includes('door D_W2_W4 locked'));
+  assert.ok(t.log.includes('door D_W2_W3 locked'));
+  assert.ok(t.log.includes('door D_W2_W4 locked'), 'the offices shut with the analysts inside');
   assert.ok(t.log.includes('npc despawn freight_sci_a'));
   assert.equal(t.control.state.move, 'free', 'he hides of his own accord');
   await settle(m, t, 2);
   assert.equal(t.host.flags['wing_trails'], undefined, 'no trails while it is still out there');
   await settle(m, t, 60);
   assert.ok(!m.isRunning('wing_breach_hide'));
-  assert.deepEqual(says(t), ['wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone']);
-  order('pry D_W2_W5a 0.32', 'say wing_neil_radio_hurt');
+  assert.deepEqual(says(t), [
+    'wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_cut',
+    'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone',
+  ]);
+  order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
+  // The stalker goes through the ducts over the lab and drops into the offices: the analysts die unseen, next door.
+  order('sfx ductBang', 'say wing_petrakis_vent');
+  order('say wing_petrakis_cut', 'npc despawn hartley');
+  order('npc despawn petrakis', 'npc spawn petrakis_body');
+  assert.ok(t.log.includes('npc spawn hartley_body'));
+  assert.equal(t.host.flags['wing_office_dead'], true);
+  order('npc spawn hartley_body', 'say wing_neil_radio_hurt');
   order('say wing_kerrigan_radio_gone', 'pry D_W2_W5b 0.55');
   order('pry D_W2_W5b 0.55', 'door D_W1_W2 open');
   assert.equal(t.host.flags['wing_trails'], true);
-  order('door D_W2_W4 closed', 'checkpoint cp_wing_trails');
+  order('door D_W2_W3 closed', 'checkpoint cp_wing_trails');
+  assert.ok(!t.log.includes('door D_W2_W4 closed'), 'the offices stay shut');
   assert.equal(t.host.flags['obj:obj_wing_trail'], 'active');
   assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_trails');
 
@@ -299,9 +319,14 @@ test('headless: a load at each checkpoint puts the wing back as it was', async (
   const a = await restore(breach);
   assert.ok(a.includes('emit wing:sirens') && a.includes('npc despawn kerrigan') && a.includes('npc despawn pruitt'));
   assert.ok(a.includes('light W4 alarm #ff3a2a'));
-  assert.ok(!a.some((l) => l.startsWith('pry') || l.startsWith('door')), 'doors as authored');
+  assert.ok(!a.some((l) => l.startsWith('pry') || (l.startsWith('door') && l !== 'door D_W2_W4 locked')), 'doors as authored, the offices shut');
+  assert.ok(a.includes('npc despawn freight_sci_a'), 'Neil fled at the alarm');
+  assert.ok(!a.includes('npc spawn petrakis_body'), 'the analysts alive until the hiding');
   const b = await restore({ ...breach, wing_hid: true, wing_trails: true });
   assert.ok(b.includes('pry D_W2_W5a 0.32') && b.includes('pry D_W2_W5b 0.55') && b.includes('npc despawn freight_sci_a'));
+  const office = await restore({ ...breach, wing_hid: true, wing_office_dead: true, wing_trails: true });
+  assert.ok(office.includes('npc despawn hartley') && office.includes('npc spawn hartley_body') && office.includes('npc spawn petrakis_body'));
+  assert.ok(office.includes('light W4 flicker none'));
   assert.ok(b.includes('door D_W1_W2 open'), 'the lobby door stands open before the fire');
   const c = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true });
   assert.ok(c.includes('door D_W1_W2 sealed') && c.includes('light W1 fire #ff7a2a') && c.includes('door D_W2_freight closed'));

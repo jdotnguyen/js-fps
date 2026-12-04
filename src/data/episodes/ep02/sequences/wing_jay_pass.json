@@ -26,6 +26,7 @@
       { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
       { "do": "doorPry", "id": "D_W2_W5b", "open": 0.8, "s": 0 },
       { "do": "doorState", "id": "D_W2_W5c", "state": "open" },
+      { "do": "doorState", "id": "D_W2_W4", "state": "closed" },
       { "do": "light", "id": "w5b_light", "pattern": "dying", "tint": "#6f8088" },
       { "do": "glass", "id": "w5b_glass", "state": "cracked" },
       { "do": "spawn", "npc": "kerrigan_body", "kind": "jay", "at": "anchor:kerrigan_body", "pose": "corpseWallSlump", "dead": true, "blood": true }

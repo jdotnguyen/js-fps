@@ -128,6 +128,8 @@ test('isAmbientEligible protects story NPCs and desk workers', () => {
   assert.equal(isAmbientEligible('hale', 'idle_hips'), false);
   assert.equal(isAmbientEligible('cook', 'idle'), false);
   assert.equal(isAmbientEligible('dock_guard', 'idle_wand'), false, 'the dock guard holds his post (dock-checkpoint)');
+  assert.equal(isAmbientEligible('hartley', 'sit_chair'), false, 'the research analysts stay at their own desks');
+  assert.equal(isAmbientEligible('petrakis', 'sit_chair'), false);
   assert.equal(isAmbientEligible('assistant', 'sit_typing'), false);
   assert.equal(isAmbientEligible('exec_2', 'sit_typing'), false);
   assert.equal(isAmbientEligible('diner_1', 'sit_chair'), true);
@@ -227,4 +229,31 @@ test('AmbientDirector lists the spots of a kind that free agents are settled on'
   assert.deepEqual(ids(), ['c0'], 'an agent held by a script is not counted');
   dir.interrupt('a0');
   assert.deepEqual(ids(), [], 'nor is one whose spot was released');
+});
+
+test('a seat stays booked while a script holds the NPC sitting in it, so nobody sits on top of them afterwards', () => {
+  const spots = [makeSpot('c0', 'R02', 't1', 'sit_chair', 0, 0), makeSpot('c1', 'R02', 't1', 'sit_chair', 6, 0)];
+  const agents = [makeAgent('a0', 'R02', spots[0]!, 0, 0), makeAgent('a1', 'R02', spots[1]!, 6, 0)];
+  const dir = new AmbientDirector(spots, agents);
+  // A scene turns a0's head: it is taken over in its chair, then handed back.
+  agents[0]!.free = false;
+  dir.interrupt('a0');
+  agents[0]!.free = true;
+  for (let t = 0; t < 200; t += 0.2) step(dir, agents, 0.2, { x: 3, y: 1.6, z: 2 });
+  assert.equal(agents[1]!.walksStarted, 0, 'a1 never walks over to the chair a0 is in');
+  assert.equal(dir.spotOf('a0')?.id, 'c0', 'a0 sits on in its own chair');
+});
+
+test('a held seat is freed when the script walked its NPC elsewhere', () => {
+  const spots = [makeSpot('c0', 'R02', 't1', 'sit_chair', 0, 0), makeSpot('c1', 'R02', 't1', 'sit_chair', 6, 0)];
+  const agents = [makeAgent('a0', 'R02', spots[0]!, 0, 0), makeAgent('a1', 'R02', spots[1]!, 6, 0)];
+  const dir = new AmbientDirector(spots, agents);
+  agents[0]!.free = false;
+  dir.interrupt('a0');
+  agents[0]!.pos = { x: 3, y: 0, z: 0 };
+  agents[0]!.free = true;
+  step(dir, agents, 0.2, { x: 3, y: 1.6, z: 2 });
+  assert.equal(dir.spotOf('a0'), null, 'it does not sit on in a chair it left');
+  for (let t = 0; t < 200; t += 0.2) step(dir, agents, 0.2, { x: 3, y: 1.6, z: 2 });
+  assert.ok(agents[0]!.walksStarted + agents[1]!.walksStarted >= 1, 'the chair is free to take again');
 });

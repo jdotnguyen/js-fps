@@ -89,3 +89,16 @@ The hydroponics greeting, the dive bay briefing, the admin reception greeting an
 #### Scenario: Staying
 - **WHEN** the player stays in the rooms for the whole scene
 - **THEN** every line plays as before, with no change in order or timing
+
+### Requirement: A seated NPC keeps its seat through a scene
+When any scene takes over an ambient NPC that is sitting in a seat (even only to turn its head), that seat SHALL stay
+booked to it while the scene holds it. Handed back, the NPC SHALL sit on in the same seat if it is still in it; only if
+the scene walked it elsewhere SHALL the seat be freed. No other ambient NPC SHALL walk to a seat someone is sitting in.
+
+#### Scenario: A look in a shared office
+- **WHEN** a scene turns a seated analyst's head toward the player and then ends
+- **THEN** the analyst stays in their chair, and nobody else in the room walks over and sits on them
+
+#### Scenario: Walked away
+- **WHEN** a scene walks a seated NPC to another room and then hands it back
+- **THEN** the chair it left is free for others to take

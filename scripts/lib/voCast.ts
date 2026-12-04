@@ -343,6 +343,20 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: 'Late 20s male TAG vault security officer (Theo Pruitt), the junior at the vault desk; easygoing, joking, bored, a little cheeky with his senior.',
   },
+  // The research offices' two telemetry analysts (Episode 2, W4). Neither voice is a main character's: Pulcherrima is
+  // Episode 1's overheard boardroom chair, Sadachbia two overheard Episode 1 extras (`crew_exec_2`, `crew_diver_2`).
+  crew_hartley: {
+    label: 'Hartley',
+    voice: 'Pulcherrima',
+    model: 'gemini-3.1-flash-tts-preview',
+    profile: '40s female TAG senior telemetry analyst (Dr. Imogen Hartley) in the research wing offices; dry, tired, guarded and careful about clearance, keeps her head down, polite but firm.',
+  },
+  crew_petrakis: {
+    label: 'Petrakis',
+    voice: 'Sadachbia',
+    model: 'gemini-3.8-flash-tts',
+    profile: '30s male TAG telemetry analyst (Dr. Owen Petrakis) in the research wing offices; curious, restless, a nervous joker who talks too much and notices things he should not.',
+  },
 };
 
 /** The cast entry for `speaker`. Throws before any request is made when the speaker has none. */
