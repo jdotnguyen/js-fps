@@ -1,0 +1,41 @@
+# readable-documents Specification
+
+## Purpose
+Papers a player can pick up and read: a `document` prop on a desk or wall opens its page over the paused game, the page text lives as data in the episode that uses it (`src/data/episodes/<episode>/documents.json`), and reading it is remembered as a flag scenes can test. Added by ep02-vault-checkpoint.
+
+## Requirements
+
+### Requirement: Documents are data in the episode that uses them
+A readable document SHALL be data: an id, a title and its lines, in `documents.json` in the folder of the episode that
+uses it (a shared `src/data/documents.json` for one used by more than one episode). Document ids SHALL be unique across
+every file, and every document prop in every level SHALL name a document that exists.
+
+#### Scenario: A document id used twice
+- **WHEN** two documents files define the same id
+- **THEN** loading them fails with an error naming the id and both files
+
+#### Scenario: A prop names a missing document
+- **WHEN** a level places a `document` prop whose `doc` is not defined
+- **THEN** the content tests fail naming the prop's room and the id
+
+### Requirement: Reading a document in the world
+A `document` prop (a clipboard, a sheet or a spread of papers) SHALL show an `[E]` prompt when aimed at. Using it SHALL
+pause the game, free the mouse and open a flat page over the screen with the document's title and its lines, keeping a
+form's columns aligned, the way the terminal puzzle opens. `E`, `Esc` or a click SHALL put it down and resume play;
+the key that closes it SHALL NOT also act in the game.
+
+#### Scenario: Picking up the sign-in sheet
+- **WHEN** the player aims at the clipboard on the vault desk and presses `E`
+- **THEN** the game pauses with no pause menu, and the sheet's title and lines fill a page in the middle of the screen
+
+#### Scenario: Putting it down
+- **WHEN** the page is open and the player presses `E`
+- **THEN** the page closes, play resumes, and the page does not open again from the same key press
+
+### Requirement: Reading is remembered and announced
+Closing a document SHALL set the flag `read:<id>` and emit `document:read {id}`, so a scene can wait for a document to be
+read and a save remembers it.
+
+#### Scenario: A scene waiting for the papers
+- **WHEN** a scene waits for `document:read` with the specimen record's id, and the player reads it
+- **THEN** the scene goes on once the page is put down, and the flag `read:wing_vault_b_record` is set
