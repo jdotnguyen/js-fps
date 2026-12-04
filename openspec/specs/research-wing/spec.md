@@ -69,8 +69,9 @@ decontamination room into `R16c`, without passing through the spine or the lobby
 
 ### Requirement: A sterile white wing
 Every wing room SHALL be finished in clean white: walls, ceilings, trim, pipes, doors and their frames, and the dock's
-pool rail, with white tile floors. Freight storage, inside the wing, SHALL keep the docking ring's dark industrial look,
-and no Episode 1 room SHALL change.
+pool rail, with white tile floors. The two specimen vaults SHALL be the exception inside the wing: dark containment
+rooms (palette `control`), dimly lit, so each creature is only just seen through the glass. Freight storage, inside the
+wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change.
 
 #### Scenario: Pure white
 - **WHEN** the player stands in a lit wing room
@@ -79,6 +80,10 @@ and no Episode 1 room SHALL change.
 #### Scenario: Walking from the spine into freight
 - **WHEN** the player walks from the white spine into the freight entry hall
 - **THEN** the spine and its door are white, and the freight hall beyond is dark and industrial as before
+
+#### Scenario: Looking into a vault
+- **WHEN** the player looks through either vault's observation glass from the white spine
+- **THEN** the vault beyond is dark, and its pacing creature reads only as a shape
 
 ### Requirement: The spine is a padded round tunnel
 The spine SHALL be a round tunnel lined with white quilted pads, its crown above the hall's centre line, with a padded

@@ -2,6 +2,7 @@
   "id": "W5a",
   "name": "Stalker Vault",
   "area": "research",
+  "palette": "control",
   "height": 4.0,
   "visibleFrom": ["W2"],
   "atmosphere": { "fog": "#070b0e", "fogDensity": 0.05, "reverb": "metal_hall" },

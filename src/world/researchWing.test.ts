@@ -79,10 +79,12 @@ test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away 
   assert.ok(jay.pos[2] > 48 && jay.pos[2] < 50.5 && jay.pos[0] >= 68 && jay.pos[0] <= 72);
 });
 
-test("the wing is white: its rooms take the research palette, freight storage keeps the dock's, and no wing room sets its own wall material", () => {
+test("the wing is white: its rooms take the research palette (the two vaults a dark one), freight storage keeps the dock's, and no wing room sets its own wall material", () => {
+  // The vaults are dim so each creature is only just seen behind the glass (docs/characters.md, 2026-12-03 "The vaults").
+  const DARK = new Set(['W5a', 'W5b']);
   for (const id of Object.keys(WING)) {
     assert.equal(room(id).area, 'research', id);
-    assert.equal(room(id).palette, undefined, id);
+    assert.equal(room(id).palette, DARK.has(id) ? 'control' : undefined, id);
     assert.equal(room(id).layout?.wallMaterial, undefined, id);
   }
   for (const id of Object.keys(FREIGHT)) assert.equal(room(id).palette, 'dock', id);

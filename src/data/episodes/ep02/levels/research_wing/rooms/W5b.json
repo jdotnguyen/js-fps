@@ -2,6 +2,7 @@
   "id": "W5b",
   "name": "Specimen Vault",
   "area": "research",
+  "palette": "control",
   "height": 8.0,
   "visibleFrom": ["W2"],
   "atmosphere": { "fog": "#070b0e", "fogDensity": 0.04, "reverb": "metal_hall" },
