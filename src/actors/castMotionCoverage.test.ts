@@ -5,7 +5,7 @@ import { contentFiles } from '../data/contentFolders.ts';
 import path from 'node:path';
 import { posesJson } from '../data/poseFiles.ts';
 import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
-import { INFECTION_LADDER, REVIVE_TASK, TASKS } from '../ai/squadBrain.ts';
+import { REVIVE_TASK, TASKS } from '../ai/squadBrain.ts';
 import { CAST } from './castLooks.ts';
 import { GILES, OKAFOR } from './squadLooks.ts';
 import { sharedMotionProfiles, type MotionProfileFile } from './motionProfiles.ts';
@@ -65,14 +65,12 @@ function speakerLooks(): Map<string, string> {
 }
 
 /**
- * What squad behaviour (src/ai/squad.ts) gives the two squadmates outside tasks: Okafor kneels to revive, both can be downed,
- * and Giles plays the infection ladder's tells.
+ * What squad behaviour (src/ai/squad.ts) gives the two squadmates outside tasks: Okafor kneels to revive, and both can be downed.
  */
 const SQUAD_BEHAVIOURS: MotionRequest[] = [
   { look: 'okafor', source: `task:${REVIVE_TASK}`, pose: 'kneel_revive' },
   { look: 'okafor', source: 'squad:downed', pose: 'squad_downed' },
   { look: 'giles', source: 'squad:downed', pose: 'squad_downed' },
-  ...[...new Set(INFECTION_LADDER.flatMap((rung) => rung.gestures))].map((pose) => ({ look: 'giles', source: 'squad:tell', pose })),
   ...squadReactions(),
 ];
 
@@ -92,7 +90,7 @@ function squadReactions(): MotionRequest[] {
 
 /** The scene variants design D11 gives each named character. A landed character must have every one of its own. */
 const SCENE_VARIANTS: Record<string, readonly string[]> = {
-  giles: ['intro', 'panel', 'console', 'reveal'],
+  giles: ['intro', 'panel', 'console'],
   okafor: ['intro', 'console', 'revive'],
   priya: ['intro'], // her `r08` and `downed` variants land with task 6.4, after the R08 death-scene rewrite
   cook: ['intro'],
@@ -203,7 +201,7 @@ test('cast motion coverage: a landed character fails when one of its D11 scene v
   const clips = { idle: 'idle', talk: 'idle_talk', walk: 'walk', work: 'kneel_fix', drink: 'idle', aimPistol: 'pistol_idle', stumble: 'stumble', limpL: 'limp_L', limpR: 'limp_R' };
   const holds = { stand: 'idle', lean_back: 'idle', crouch: 'idle', kneel: 'idle' };
   const variants = Object.fromEntries(
-    SCENE_VARIANTS['giles']!.map((id) => [id, { when: id === 'reveal' ? { stage: [4, 4] as [number, number] } : { flag: id } }]),
+    SCENE_VARIANTS['giles']!.map((id) => [id, { when: { flag: id } }]),
   );
   const giles = { ...base.profiles['giles']!, clips, holds, variants };
   const landed: MotionProfileFile = { ...base, profiles: { ...base.profiles, giles } };
@@ -227,7 +225,7 @@ test('cast motion coverage: the slice asks something of every named character', 
     assert.ok(asked.has(look), `${look} is asked to do something`);
   }
   const giles = requests().filter((r) => r.look === 'giles').map((r) => r.pose);
-  for (const p of ['rub_forearm', 'lean_back_mug', 'panel_work', 'typing', 'walk']) assert.ok(giles.includes(p), `Giles is asked for ${p}`);
+  for (const p of ['lean_back_mug', 'panel_work', 'typing', 'walk']) assert.ok(giles.includes(p), `Giles is asked for ${p}`);
 });
 
 test('cast motion coverage: a named character without a profile fails and is named', () => {
@@ -246,7 +244,7 @@ test('cast motion coverage: a landed character must cover every request with its
   assert.ok(problems.length > 0 && problems.every((p) => p.look === 'hale'), 'with no clips of his own, Hale\'s requests fall through');
   assert.deepEqual(needFor('lean_back_mug_drink'), { kind: 'activity', activity: 'drink' });
   assert.deepEqual(needFor('sit_chair_glance'), { kind: 'hold', family: 'sit_chair' });
-  assert.deepEqual(needFor('rub_forearm'), { kind: 'pose', pose: 'rub_forearm' });
+  assert.deepEqual(needFor('flex_hand'), { kind: 'pose', pose: 'flex_hand' });
 });
 
 test('cast motion coverage: scene variants count where their sequence or task asks', () => {

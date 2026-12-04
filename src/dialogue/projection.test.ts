@@ -37,7 +37,7 @@ test('a projected voice above unity reaches the voice bus at that gain (the play
   const library = new DialogueLibrary(speakers, { test: { chapter: 'test', lines: [line('ok', 'medic')] } });
   const player = new WebAudioVoicePlayer({ ctx: audio.ctx, master: audio.buses.voice, reverbIn: audio.voiceReverbIn });
   const before = ctx.nodes.length;
-  const pb = player.play({ line: library.line('ok'), profile: library.speaker('medic'), at: () => ({ x: 7, y: 1.7, z: 0 }), rasp: null, babble: false });
+  const pb = player.play({ line: library.line('ok'), profile: library.speaker('medic'), at: () => ({ x: 7, y: 1.7, z: 0 }), babble: false });
   const src = ctx.nodes.slice(before).find((n) => n.kind === 'source')!;
   const want = projectionGain(7, 3.5);
   assert.ok(want > 1.4, `expected projection boost at 7 m (got ${want})`);
@@ -57,7 +57,7 @@ test('Priya over the intercom: a local voice in a live intercom room is also pla
   const input = audio.intercom('medbay')!.input as unknown as FakeNode;
   const say = (): FakeNode => {
     const before = ctx.nodes.length;
-    player.play({ line: library.line('p'), profile: library.speaker('nurse'), at: () => ({ x: -4, y: 1.5, z: 49.5 }), rasp: null, babble: false });
+    player.play({ line: library.line('p'), profile: library.speaker('nurse'), at: () => ({ x: -4, y: 1.5, z: 49.5 }), babble: false });
     return ctx.nodes.slice(before).find((n) => n.kind === 'source')!;
   };
   assert.equal(reaches(say(), input), false, 'before the switch: only through the glass');

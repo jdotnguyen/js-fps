@@ -57,6 +57,17 @@ export const TIGHT_LINES: Readonly<Record<string, number>> = {
   topside_call_topside_04: BEAT_CAP,
   topside_call_topside_05: PAUSE_CAP,
   topside_call_topside_06: PAUSE_CAP,
+  // Josh's phone call in Episode 2's opening (openspec ep02-sub-descent-cinematic D9): the caller's murmur fills the
+  // gaps between his lines, so the lines carry no long air. His written beat ("you just... said yes") and the laugh
+  // before "No. Of course not." keep the longer cap.
+  sub_descent_josh_01: PAUSE_CAP,
+  sub_descent_josh_02: BEAT_CAP,
+  sub_descent_josh_03: PAUSE_CAP,
+  sub_descent_josh_04: PAUSE_CAP,
+  sub_descent_josh_05: PAUSE_CAP,
+  sub_descent_josh_06: BEAT_CAP,
+  sub_descent_josh_07: PAUSE_CAP,
+  sub_descent_josh_08: PAUSE_CAP,
 };
 
 /** A half-open sample range [start, end) to keep. */

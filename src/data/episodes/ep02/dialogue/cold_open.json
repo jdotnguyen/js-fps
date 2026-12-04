@@ -1,0 +1,13 @@
+{
+  "chapter": "cold_open_ep02",
+  "lines": [
+    { "id": "cold_dive_01", "speaker": "dive_control", "text": "Diver One, Control. That's the last core. Bring it up when you're ready.",
+      "emote": "neutral", "direction": "brisk, calm checklist radio, a little tired at the end of a long expedition", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_dive_01.mp3", "minDuration": 3, "choices": [] },
+    { "id": "cold_dive_02", "speaker": "diver_a", "text": "Copy, Control. Core four's up. Bagging it.",
+      "emote": "neutral", "direction": "easygoing, professional, breathing through a regulator, helmet comms", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_dive_02.mp3", "minDuration": 2.2, "choices": [] },
+    { "id": "cold_dive_03", "speaker": "diver_a", "text": "Hold on. It's warm. Through the glove, it's... warm. Control, are you getting my temp?",
+      "emote": "alarmed", "direction": "puzzled, then wary and quiet, slowing down, helmet comms with regulator breath", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_dive_03.mp3", "minDuration": 4, "choices": [] },
+    { "id": "cold_dive_04", "speaker": "diver_b", "text": "Something's on the wall. Bring the lights ov—",
+      "emote": "dread", "direction": "low and slow, seeing something in the lights, urgent and cut off mid-word", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_dive_04.mp3", "minDuration": 2.2, "choices": [] }
+  ]
+}

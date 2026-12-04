@@ -34,17 +34,19 @@ function sampler(kind: CookiePattern): (u: number, v: number) => number {
       };
     }
     case 'fan': {
-      // Five blades and a hub, seen from the light side; the blades turn as the spot's shadow camera spins.
+      // Five wide industrial blades and a compact hub, seen from the light side; the blades turn as the spot's shadow camera spins.
       return (u, v) => {
         const r = Math.hypot(u, v);
         const a = Math.atan2(v, u);
         const blades = 5;
         const phase = ((a / (Math.PI * 2)) * blades + 100) % 1; // 0..1 across one blade period
-        const blade = 1 - smooth(0.36, 0.46, Math.abs(phase - 0.3) * 2 + r * 0.25);
-        const hub = 1 - smooth(0.1, 0.14, r);
-        const ring = smooth(0.84, 0.88, r) * (1 - smooth(0.92, 0.96, r));
-        const shade = Math.max(blade * smooth(0.12, 0.2, r) * (1 - smooth(0.82, 0.86, r)), hub, ring);
-        return 1 - 0.88 * shade;
+        const d = Math.abs(phase - 0.5) * 2; // 0 at blade centre, 1 mid-gap
+        const halfWidth = 0.36 + 0.14 * r;
+        const blade = 1 - smooth(halfWidth - 0.05, halfWidth + 0.05, d);
+        const hub = 1 - smooth(0.06, 0.09, r);
+        const ring = smooth(0.88, 0.91, r) * (1 - smooth(0.95, 0.98, r));
+        const shade = Math.max(blade * smooth(0.05, 0.11, r) * (1 - smooth(0.87, 0.91, r)), hub, ring);
+        return 1 - 0.94 * shade;
       };
     }
     case 'cracked': {

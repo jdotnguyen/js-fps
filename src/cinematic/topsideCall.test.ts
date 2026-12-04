@@ -16,8 +16,8 @@ import { contactBodies } from '../render/contactShadows.ts';
 import { shadowCasters } from '../render/shadowCasters.ts';
 import { PREPARE_CEILING_MS, TopsideCall, type SceneWindow } from './topsideCall.ts';
 import { LOFT_URL, loadSceneAssets, type SceneAssets, type SceneVideo } from './topsideCallAssets.ts';
-import { bokehScaleFor, FOCUS_RESOLUTION, type createPicture } from './topsideCallPicture.ts';
-import type { FocusSample } from './topsideCallTimeline.ts';
+import { bokehScaleFor, FOCUS_RESOLUTION, type createPicture } from './picture.ts';
+import type { FocusSample } from './timeline.ts';
 
 after(installFakeWebAudio());
 
@@ -367,7 +367,7 @@ test('aborting mid-scene frees every resource the scene created', async () => {
   const left = watch(r);
   assert.ok(left().length > 40, `watching ${left().length} resources`);
   assert.equal(r.seen.targets.size, 2, 'a lattice map for each shoji');
-  assert.equal(r.canvas.className, 'topside-call-picture');
+  assert.equal(r.canvas.className, 'cinematic-picture');
   assert.equal(r.parent.children.length, 1);
   assert.equal(r.win.listeners.size, 1);
   await r.runTo(shot('phoneLow') + 1.5);
@@ -447,8 +447,8 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   let over = false;
   void done.then(() => (over = true));
   const overlay = r.parent.children[0]!;
-  const black = (): string => overlay.find('topside-call-black')!.style['opacity']!;
-  const card = overlay.find('topside-call-card')!;
+  const black = (): string => overlay.find('cinematic-black')!.style['opacity']!;
+  const card = overlay.find('cinematic-card')!;
   const subtitles = overlay.find('subtitles')!;
   const topside = r.seen.scene!.getObjectByName('humanoid:topside')!;
   const head = topside.getObjectByName('head')!;
@@ -460,7 +460,7 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
 
   await r.runTo(1.5);
   assert.deepEqual([card.text, card.style['opacity'], black()], ['TAG HEADQUARTERSTOKYO', '1', '1']);
-  assert.deepEqual([card.find('topside-call-card-text')!.text, card.find('topside-call-card-subtext')!.text], ['TAG HEADQUARTERS', 'TOKYO']);
+  assert.deepEqual([card.find('cinematic-card-text')!.text, card.find('cinematic-card-subtext')!.text], ['TAG HEADQUARTERS', 'TOKYO']);
   assert.equal(r.seen.frames.length, 1, 'only the warm-up frame so far: nothing is drawn behind the black');
   assert.equal(subtitles.text, '');
 

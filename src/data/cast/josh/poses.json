@@ -1,0 +1,20 @@
+{
+ "poses": {
+  "subSitFront": {
+   "extends": "sit_chair",
+   "joints": {
+    "spine": [-3, 0, 0],
+    "chest": [-2, 0, 0],
+    "neck": [-2, 0, 0],
+    "head": [-2, 0, 0],
+    "upperArm_L": [14, 0, 6],
+    "foreArm_L": [40, -60, 0],
+    "hand_L": [12, 0, 0],
+    "upperArm_R": [14, 0, -6],
+    "foreArm_R": [40, 60, 0],
+    "hand_R": [12, 0, 0]
+   }
+  }
+ },
+ "sequences": {}
+}

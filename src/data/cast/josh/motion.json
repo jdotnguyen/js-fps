@@ -1,0 +1,9 @@
+{
+  "josh": {
+    "gender": "m",
+    "inherits": "crew_m",
+    "style": {
+      "talkArms": 0
+    }
+  }
+}

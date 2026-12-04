@@ -96,7 +96,7 @@ const voiceShape = {
   attack: numRange(0.2, 3),
   /** Breath noise mixed under the voice. */
   breath: numRange(0, 1),
-  /** Roughness: jitter + subharmonic (Giles's foreshadowing raises this at runtime). */
+  /** Roughness: jitter + subharmonic. */
   rasp: numRange(0, 1),
   /** Saturator drive. */
   drive: numRange(0, 1),

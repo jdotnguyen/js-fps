@@ -5,14 +5,16 @@ import { Humanoid, type HumanoidContext } from '../actors/humanoid.ts';
 import { PoseLibrary } from '../actors/poses.ts';
 import { FINGER_NAMES } from '../actors/handPhysics.ts';
 import { solveTwoBone } from '../actors/ik.ts';
-import type { CinematicBody, CinematicScene } from '../data/types/cinematic.ts';
+import type { CinematicBody, TopsideCallScene } from '../data/types/cinematic.ts';
 import type { Emote } from '../data/types/dialogue.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { dequantizeForTransform } from '../render/gltf.ts';
+import type { CinematicStage } from './player.ts';
 import type { SceneAssets } from './topsideCallAssets.ts';
 import { PhoneProp, TabletProp } from './topsideCallProps.ts';
-import type { CameraSample, FeedSample, PhoneSample, ShotView, TopsideMove } from './topsideCallTimeline.ts';
+import type { ActorMove, ActorView, CameraSample } from './timeline.ts';
+import type { FeedSample, PhoneSample } from './topsideCallTimeline.ts';
 
 /**
  * The post-credits scene's set (openspec post-credits-two-weeks-before D5, D6; post-credits-topside-call D2, D3): the loft,
@@ -99,7 +101,7 @@ const TAP = { pose: 'sitLeanReach', raise: 0, share: [0.55, 0.3, 0.15] } as cons
 const FINGERS = new THREE.Vector3(0, -1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 
-/** A hand's place in the room (fix-topside-body D2): see `staging.body.hands` in data/types/cinematic.ts. */
+/** A hand's place in the room (fix-topside-body D2): see `staging.cast.<actor>.body.hands` in data/types/cinematic.ts. */
 interface HandPlace {
   at: THREE.Vector3;
   pole: THREE.Vector3;
@@ -110,7 +112,7 @@ interface HandPlace {
 /** The renderer calls the lattice maps need. */
 export type LatticeRenderer = Pick<THREE.WebGLRenderer, 'setRenderTarget' | 'render'>;
 
-export class TopsideCallStage {
+export class TopsideCallStage implements CinematicStage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.03, 30);
   readonly topside: Humanoid;
@@ -127,7 +129,7 @@ export class TopsideCallStage {
   /** Topside's head leans forward this many degrees on top of his pose. */
   headTilt = 0;
   /** Topside's set movement now (design D7), on top of his pose and look. */
-  move: Readonly<TopsideMove> = { turn: 0, tilt: 0, nod: 0, lift: 0, tap: 0 };
+  move: Readonly<ActorMove> = { turn: 0, tilt: 0, nod: 0, lift: 0, tap: 0 };
   private readonly elbow = new THREE.Vector3();
   private readonly reach = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
@@ -160,7 +162,7 @@ export class TopsideCallStage {
   /** The pot and plate, moved with the table (`moveTable`). */
   private tableDressing: THREE.Mesh | null = null;
 
-  constructor(assets: Pick<SceneAssets, 'loft' | 'bodies' | 'mocap' | 'video'>, staging: CinematicScene['staging'], firstPose: string) {
+  constructor(assets: Pick<SceneAssets, 'loft' | 'bodies' | 'mocap' | 'video'>, staging: TopsideCallScene['staging'], firstPose: string) {
     RectAreaLightUniformsLib.init();
     this.scene.background = new THREE.Color(0x020202);
     let glow: THREE.Mesh | null = null;
@@ -203,10 +205,12 @@ export class TopsideCallStage {
     this.pose = firstPose;
     // His motion profile turns his speech arm gestures off: they would lift his arms off the couch (D7).
     this.topside = new Humanoid({ seed: 'topside', outfit: 'crew', model: 'topside', profile: 'topside', height: 1.83, role: 'npc', pose: firstPose }, ctx);
-    this.topside.group.position.fromArray(staging.topside.position);
-    this.topside.setHeading(THREE.MathUtils.degToRad(staging.topside.yaw));
+    const mark = staging.cast.topside;
+    if (!mark) throw new Error('topside call: the staging has no "topside"');
+    this.topside.group.position.fromArray(mark.position);
+    this.topside.setHeading(THREE.MathUtils.degToRad(mark.yaw));
     this.scene.add(this.topside.group);
-    this.body = staging.body ?? null;
+    this.body = mark.body ?? null;
     if (this.body) this.topside.lookDownMax = THREE.MathUtils.degToRad(this.body.lookDown);
     this.placeHandsFor(firstPose);
     for (const def of assets.bodies.get('topside')!.handBones) {
@@ -358,7 +362,7 @@ export class TopsideCallStage {
    * Topside as a shot has him: its pose, switched with no blend, and the point his head turns to (with none he faces the
    * way he sits). The cut hides both: the body settles into them before it is seen.
    */
-  cut(topside: ShotView['topside']): void {
+  cut(topside: ActorView): void {
     const posed = topside.pose !== this.pose;
     if (posed) {
       this.pose = topside.pose;

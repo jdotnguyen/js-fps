@@ -316,22 +316,17 @@ export function babbleTrack(profile: VoiceProfile, emote: Emote, text: string, r
 
 // ------------------------------------------------------------------ renderer
 
-export interface RenderOptions {
-  /** Overrides the profile's rasp (Giles's foreshadowing raises it over the slice). */
-  rasp?: number;
-}
-
 const MAX_PARTIAL_HZ = 5200;
 const CONTROL_BLOCK = 32;
 
 /** Render one utterance. Pure and deterministic for a given seed. */
-export function renderTrack(sr: number, profile: VoiceProfile, track: VoiceTrack, rng: Rng, opts: RenderOptions = {}): Buf {
+export function renderTrack(sr: number, profile: VoiceProfile, track: VoiceTrack, rng: Rng): Buf {
   const dur = track.duration;
   const n = Math.max(1, Math.round(dur * sr));
   const tail = Math.round(0.06 * sr);
   const out = makeBuf(sr, (n + tail) / sr);
 
-  const rasp = Math.min(1, (opts.rasp ?? profile.rasp) + track.rasp);
+  const rasp = Math.min(1, profile.rasp + track.rasp);
   const drive = Math.min(1, profile.drive + track.drive);
   const detune = profile.detune;
   const breathBase = profile.breath;
@@ -460,10 +455,10 @@ export function renderUtterance(
   profile: VoiceProfile,
   emote: Emote,
   seed: string,
-  opts: RenderOptions & { babbleText?: string } = {},
+  opts: { babbleText?: string } = {},
 ): Buf {
   const rng = new Rng(seed);
   if (profile.kind === 'chime') return renderChime(sr, rng);
   const track = opts.babbleText !== undefined ? babbleTrack(profile, emote, opts.babbleText, rng.fork('babble')) : emoteTrack(profile, emote, rng);
-  return renderTrack(sr, profile, track, rng.fork('render'), opts);
+  return renderTrack(sr, profile, track, rng.fork('render'));
 }

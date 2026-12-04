@@ -1,0 +1,1029 @@
+{
+ "staging": {
+  "cast": {
+   "josh": {
+    "position": [
+     -0.76,
+     0,
+     0.2
+    ],
+    "yaw": 90
+   }
+  },
+  "props": {
+   "case": {
+    "position": [
+     -0.8,
+     0.46,
+     -0.36
+    ],
+    "yaw": -90
+   },
+   "phone": {
+    "position": [
+     -1.56,
+     0.965,
+     0.08
+    ],
+    "yaw": 180
+   },
+   "personal": {
+    "position": [
+     1.08,
+     0.725,
+     0.475
+    ],
+    "yaw": 180
+   }
+  },
+  "marks": {
+   "eyes": [
+    -0.87,
+    1.34,
+    0.2
+   ],
+   "earbud": [
+    -0.77,
+    1.34,
+    0.12
+   ],
+   "phone": [
+    -1.56,
+    0.97,
+    0.08
+   ],
+   "viewport": [
+    -1.86,
+    1.32,
+    0
+   ],
+   "beams": [
+    -7,
+    -0.4,
+    0
+   ],
+   "station": [
+    -16,
+    0.2,
+    0
+   ],
+   "dockingLight": [
+    -4.4,
+    2.2,
+    0.2
+   ],
+   "case": [
+    -0.8,
+    0.56,
+    -0.36
+   ],
+   "seal": [
+    -0.965,
+    0.53,
+    -0.36
+   ],
+   "report": [
+    1.052,
+    0.725,
+    0.925
+   ],
+   "letter": [
+    1.176,
+    0.724,
+    0.873
+   ],
+   "notice": [
+    0.712,
+    0.728,
+    0.713
+   ],
+   "rejections": [
+    1.26,
+    0.723,
+    0.78
+   ],
+   "email": [
+    0.792,
+    0.727,
+    0.846
+   ],
+   "badge": [
+    0.93,
+    0.73,
+    0.48
+   ],
+   "manifest": [
+    -1.6,
+    0.96,
+    0.34
+   ],
+   "crossing": [
+    -5.22,
+    0.22,
+    -0.55
+   ],
+   "brow": [
+    -0.885,
+    1.4,
+    0.2
+   ],
+   "head": [
+    -0.71,
+    1.4,
+    0.2
+   ],
+   "shoulder": [
+    -0.74,
+    1.2,
+    0
+   ],
+   "aftHull": [
+    0.3,
+    2.14,
+    0.14
+   ],
+   "chin": [
+    -0.86,
+    1.22,
+    0.2
+   ],
+   "circular": [
+    0.917,
+    0.726,
+    0.918
+   ],
+   "table": [
+    1,
+    0.72,
+    0.83
+   ],
+   "detailReport": [
+    1.09,
+    0.725,
+    0.927
+   ],
+   "detailCircular": [
+    0.935,
+    0.726,
+    0.951
+   ],
+   "detailEmail": [
+    0.782,
+    0.727,
+    0.882
+   ],
+   "detailNotice": [
+    0.777,
+    0.728,
+    0.694
+   ],
+   "personalPhone": [
+    1.08,
+    0.73,
+    0.475
+   ],
+   "phoneMessages": [
+    1.08,
+    0.73,
+    0.466
+   ],
+   "phoneBattery": [
+    1.08,
+    0.73,
+    0.465
+   ]
+  }
+ },
+ "call": {
+  "caller": "sub_caller",
+  "seconds": 734,
+  "dropout": 45.4
+ },
+ "cues": {
+  "scroll": {
+   "speed": 2.6,
+   "rampUp": 4,
+   "slowFrom": 45.5
+  },
+  "shape": {
+   "at": 35.3,
+   "duration": 8
+  },
+  "flicker": {
+   "at": 45.4,
+   "duration": 0.35
+  },
+  "station": {
+   "at": 30
+  },
+  "docking": {
+   "at": 49.3,
+   "rise": 2.4
+  }
+ },
+ "cut": 55.5,
+ "blackSeconds": 3,
+ "sounds": {
+  "ambience": "subDeepAmbience",
+  "motor": "subMotorHum",
+  "water": "subHullWater",
+  "creak": "subHullCreak",
+  "groan": "subPressureGroan",
+  "ping": "subSonarPing",
+  "ballast": "subBallastHiss",
+  "flicker": "subFlickerBuzz",
+  "moan": "subShapeMoan",
+  "dropout": "subCallDropout",
+  "surfacing": "subSurfacing",
+  "clamps": "subDockingClamps",
+  "buzz": "topsidePhoneBuzz"
+ },
+ "oneShots": [
+  {
+   "at": 2.6,
+   "sound": "ping"
+  },
+  {
+   "at": 9.6,
+   "sound": "creak",
+   "variant": 0
+  },
+  {
+   "at": 15.2,
+   "sound": "groan",
+   "variant": 0,
+   "gain": 0.8
+  },
+  {
+   "at": 19.4,
+   "sound": "ping",
+   "gain": 0.7
+  },
+  {
+   "at": 41.8,
+   "sound": "ping",
+   "gain": 0.8
+  }
+ ],
+ "shots": [
+  {
+   "id": "viewportWide",
+   "start": 0.5,
+   "fadeIn": 2.5,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 28,
+    "ease": "inOut",
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       -0.22,
+       1.48,
+       -0.18
+      ],
+      "target": [
+       -1.9,
+       1.18,
+       0.12
+      ]
+     },
+     {
+      "t": 9.8,
+      "position": [
+       -0.3,
+       1.46,
+       -0.12
+      ],
+      "target": [
+       -1.9,
+       1.17,
+       0.1
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "head",
+      "range": 0.45,
+      "bokeh": 2.5
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_murmur_01",
+     "at": 2.9
+    },
+    {
+     "id": "sub_descent_josh_01",
+     "at": 4.6
+    }
+   ]
+  },
+  {
+   "id": "tableWide",
+   "start": 10.3,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 42,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       1,
+       1.42,
+       -0.12
+      ],
+      "target": [
+       1,
+       0.72,
+       0.75
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "table",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_murmur_02",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "id": "insertReport",
+   "start": 12.05,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       1.085,
+       0.863,
+       0.9
+      ],
+      "target": [
+       1.09,
+       0.725,
+       0.927
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "detailReport",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_josh_02",
+     "at": 0.65
+    }
+   ]
+  },
+  {
+   "id": "insertCircular",
+   "start": 13.55,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       0.945,
+       0.898,
+       0.917
+      ],
+      "target": [
+       0.935,
+       0.726,
+       0.951
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "detailCircular",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": []
+  },
+  {
+   "id": "insertEmail",
+   "start": 15.05,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       0.804,
+       0.888,
+       0.858
+      ],
+      "target": [
+       0.782,
+       0.727,
+       0.882
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "detailEmail",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": []
+  },
+  {
+   "id": "insertNotice",
+   "start": 16.5,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       0.806,
+       0.877,
+       0.686
+      ],
+      "target": [
+       0.777,
+       0.728,
+       0.694
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "detailNotice",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": []
+  },
+  {
+   "id": "phoneTexts",
+   "start": 18,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       1.08,
+       0.944,
+       0.423
+      ],
+      "target": [
+       1.08,
+       0.73,
+       0.466
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "phoneMessages",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_murmur_03",
+     "at": 1.6
+    },
+    {
+     "id": "sub_descent_josh_03",
+     "at": 4
+    },
+    {
+     "id": "sub_descent_murmur_04",
+     "at": 6.4
+    },
+    {
+     "id": "sub_descent_josh_04",
+     "at": 8.7
+    }
+   ]
+  },
+  {
+   "id": "phoneCall",
+   "start": 28,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       1.08,
+       1.087,
+       0.403
+      ],
+      "target": [
+       1.08,
+       0.73,
+       0.475
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "personalPhone",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_josh_05",
+     "at": 2.6
+    }
+   ]
+  },
+  {
+   "id": "phoneBattery",
+   "start": 32.3,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       1.08,
+       0.818,
+       0.447
+      ],
+      "target": [
+       1.08,
+       0.73,
+       0.465
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "phoneBattery",
+      "range": 0.05,
+      "bokeh": 0
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_murmur_05",
+     "at": 0
+    },
+    {
+     "id": "sub_descent_josh_06",
+     "at": 2.3
+    }
+   ]
+  },
+  {
+   "id": "caseWide",
+   "start": 34.8,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 24,
+    "ease": "inOut",
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       -0.15,
+       1.7,
+       -0.55
+      ],
+      "target": [
+       -0.78,
+       1.05,
+       -0.05
+      ]
+     },
+     {
+      "t": 2.5,
+      "position": [
+       -0.19,
+       1.68,
+       -0.51
+      ],
+      "target": [
+       -0.78,
+       1.05,
+       -0.05
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "head",
+      "range": 0.45,
+      "bokeh": 4
+     }
+    ]
+   },
+   "lines": []
+  },
+  {
+   "id": "console",
+   "start": 37.3,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 50,
+    "ease": "inOut",
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       -1.2,
+       1.3,
+       -0.05
+      ],
+      "target": [
+       -1.58,
+       0.96,
+       0.08
+      ]
+     },
+     {
+      "t": 2.5,
+      "position": [
+       -1.25,
+       1.26,
+       -0.03
+      ],
+      "target": [
+       -1.58,
+       0.96,
+       0.08
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "phone",
+      "range": 0.08,
+      "bokeh": 6
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_murmur_06",
+     "at": 0
+    },
+    {
+     "id": "sub_descent_josh_07",
+     "at": 2.2
+    }
+   ]
+  },
+  {
+   "id": "glance",
+   "start": 39.8,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams",
+     "lookTo": {
+      "mark": "case",
+      "at": 0.05,
+      "duration": 0.8
+     }
+    }
+   },
+   "camera": {
+    "lens": 60,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       -0.4,
+       1.47,
+       0.62
+      ],
+      "target": [
+       -0.85,
+       1.3,
+       0
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "head",
+      "range": 0.45,
+      "bokeh": 5
+     }
+    ]
+   },
+   "lines": []
+  },
+  {
+   "id": "phoneDrop",
+   "start": 41.9,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "beams"
+    }
+   },
+   "camera": {
+    "lens": 85,
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       -1.3,
+       1.16,
+       0.12
+      ],
+      "target": [
+       -1.56,
+       0.97,
+       0.07
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "phone",
+      "range": 0.04,
+      "bokeh": 7
+     }
+    ]
+   },
+   "lines": [
+    {
+     "id": "sub_descent_murmur_07",
+     "at": 0
+    },
+    {
+     "id": "sub_descent_josh_08",
+     "at": 2.1
+    }
+   ]
+  },
+  {
+   "id": "viewportStation",
+   "start": 45.5,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "station"
+    }
+   },
+   "camera": {
+    "lens": 35,
+    "ease": "out",
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       0,
+       1.5,
+       0.62
+      ],
+      "target": [
+       -3.5,
+       1.15,
+       -0.25
+      ]
+     },
+     {
+      "t": 3.5,
+      "position": [
+       -0.18,
+       1.47,
+       0.56
+      ],
+      "target": [
+       -3.5,
+       1.15,
+       -0.25
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "station",
+      "range": 8,
+      "bokeh": 2
+     }
+    ]
+   },
+   "lines": []
+  },
+  {
+   "id": "reveal",
+   "start": 49,
+   "cast": {
+    "josh": {
+     "pose": "subSitFront",
+     "look": "dockingLight"
+    }
+   },
+   "camera": {
+    "lens": 40,
+    "ease": "inOut",
+    "keys": [
+     {
+      "t": 0,
+      "position": [
+       -1.64,
+       1.24,
+       0.24
+      ],
+      "target": [
+       -0.86,
+       1.3,
+       0.2
+      ]
+     },
+     {
+      "t": 6.5,
+      "position": [
+       -1.58,
+       1.25,
+       0.22
+      ],
+      "target": [
+       -0.86,
+       1.3,
+       0.2
+      ]
+     }
+    ]
+   },
+   "focus": {
+    "keys": [
+     {
+      "t": 0,
+      "on": "eyes",
+      "range": 0.45,
+      "bokeh": 4
+     }
+    ]
+   },
+   "lines": []
+  }
+ ],
+ "personal": {
+  "contact": "Nick Cousineau",
+  "clock": "06:12",
+  "older": [
+   {
+    "time": "Yesterday 21:48",
+    "text": "I looked into that TAG company you mentioned."
+   },
+   {
+    "time": "Yesterday 21:53",
+    "text": "Something's not right with them, Josh."
+   },
+   {
+    "time": "Yesterday 23:21",
+    "missed": 10
+   },
+   {
+    "time": "Yesterday 23:30",
+    "text": "Call me back."
+   }
+  ],
+  "wake": 17.9,
+  "message": {
+   "at": 23,
+   "text": "I just got some information on the sample you said you were bringing down there. DO NOT GO."
+  },
+  "call": 28.3,
+  "low": 31,
+  "off": 33.6
+ }
+}

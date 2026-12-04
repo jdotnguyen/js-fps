@@ -7,7 +7,7 @@ import { mp3Seconds } from '../../audio/mp3TestKit.ts';
 import { samples } from '../../audio/sounds/cinematic.ts';
 import { validate } from '../../core/validate.ts';
 import { posesJson } from '../poseFiles.ts';
-import { HAND_MARK, shotIndexAt, shotLength, validateCinematic, type CinematicNames, type CinematicScene } from './cinematic.ts';
+import { HAND_MARK, shotIndexAt, shotLength, validateTopsideCall, type CinematicNames, type TopsideCallScene } from './cinematic.ts';
 import { audioUrls, validateChapter } from './dialogue.ts';
 
 const FILE = 'data/episodes/ep01/cinematic/topside_call.json';
@@ -20,24 +20,24 @@ const names: CinematicNames = {
   poses: new Set(Object.keys(posesJson.poses)),
   sounds: new Set(Object.keys(samples)),
 };
-const check = validateCinematic(names);
-const checkTimed = validateCinematic({ ...names, lineSeconds: clipSeconds });
-const raw = (): CinematicScene => json('episodes/ep01/cinematic/topside_call.json') as CinematicScene;
+const check = validateTopsideCall(names);
+const checkTimed = validateTopsideCall({ ...names, lineSeconds: clipSeconds });
+const raw = (): TopsideCallScene => json('episodes/ep01/cinematic/topside_call.json') as TopsideCallScene;
 const scene = validate(checkTimed, raw(), FILE);
 
-type Shot = CinematicScene['shots'][number];
+type Shot = TopsideCallScene['shots'][number];
 type Move = NonNullable<Shot['moves']>[number];
-const shot = (s: CinematicScene, id: string): Shot => s.shots.find((x) => x.id === id)!;
+const shot = (s: TopsideCallScene, id: string): Shot => s.shots.find((x) => x.id === id)!;
 const index = (id: string): number => scene.shots.findIndex((x) => x.id === id);
 
 /** The scene file with one change, which must be rejected. */
-function rejects(change: (s: CinematicScene) => void, message: RegExp, validator = check): void {
+function rejects(change: (s: TopsideCallScene) => void, message: RegExp, validator = check): void {
   const s = raw();
   change(s);
   assert.throws(() => validate(validator, s, FILE), message);
 }
 /** The scene file with one change, which must still pass. */
-function passes(change: (s: CinematicScene) => void, validator = check): void {
+function passes(change: (s: TopsideCallScene) => void, validator = check): void {
   const s = raw();
   change(s);
   assert.doesNotThrow(() => validate(validator, s, FILE));
@@ -80,9 +80,24 @@ test('topside call: times outside their shot, and unknown names, are rejected', 
   rejects((s) => (s.card.hold = 10), /card must be over/);
   rejects((s) => (shot(s, 'ring').focus.keys[0]!.on = 'door'), /unknown mark "door"/);
   rejects((s) => (shot(s, 'ring').focus.keys[0]!.distance = 0.4), /exactly one of "on" and "distance"/);
-  rejects((s) => (shot(s, 'ring').topside.look = 'door'), /unknown mark "door"/);
-  rejects((s) => (shot(s, 'close').topside.pose = 'sitLoose'), /unknown pose "sitLoose"/);
+  rejects((s) => (shot(s, 'ring').cast.topside!.look = 'door'), /unknown mark "door"/);
+  rejects((s) => (shot(s, 'close').cast.topside!.pose = 'sitLoose'), /unknown pose "sitLoose"/);
   rejects((s) => (s.sounds.bassHit = 'boom'), /unknown sound "boom"/);
+});
+
+// ep02-sub-descent-cinematic D2: the cast is a map of actors, and a shot may name one of the scene's sets.
+test('cinematic: a shot names only actors in the staging and sets the stage builds, and every actor is posed', () => {
+  rejects((s) => (shot(s, 'ring').cast.hale = { pose: 'sitArmsOut', look: null }), /shots\[0\] > cast > hale: unknown actor "hale"/);
+  rejects((s) => (shot(s, 'ring').cast.topside!.pose = 'sitLoose'), /shots\[0\] > cast > topside > pose: unknown pose "sitLoose"/);
+  rejects((s) => (shot(s, 'ring').cast.topside!.look = 'door'), /shots\[0\] > cast > topside > look: unknown mark "door"/);
+  // The post-credits scene is one set: it names none, and a shot that names one is rejected.
+  rejects((s) => (shot(s, 'wide').set = 'cabin'), /shots\[1\] > set: unknown set "cabin"/);
+  passes((s) => (shot(s, 'wide').set = 'cabin'), validateTopsideCall({ ...names, sets: new Set(['cabin', 'exterior']) }));
+  // A shot may leave an actor out (it keeps the last shot's body), but some shot must pose each one.
+  passes((s) => delete shot(s, 'wide').cast.topside);
+  rejects((s) => {
+    for (const x of s.shots) delete x.cast.topside;
+  }, /staging > cast > topside: no shot poses "topside"/);
 });
 
 test('topside call: the card takes an optional second line', () => {
@@ -92,26 +107,26 @@ test('topside call: the card takes an optional second line', () => {
 });
 
 test('topside call: the props and their marks are required', () => {
-  rejects((s) => delete (s.staging as Partial<CinematicScene['staging']>).props, /staging > props/);
-  rejects((s) => delete (s.staging.props as Partial<CinematicScene['staging']['props']>).tablet, /props > tablet/);
+  rejects((s) => delete (s.staging as Partial<TopsideCallScene['staging']>).props, /staging > props/);
+  rejects((s) => delete (s.staging.props as Partial<TopsideCallScene['staging']['props']>).tablet, /props > tablet/);
   for (const mark of ['phone', 'tablet', HAND_MARK]) rejects((s) => delete s.staging.marks[mark], new RegExp(`needs a "${mark}" mark`));
 });
 
 // fix-topside-body D2, D3: his look's limit and his hands' places.
 test('topside call: the body block names known poses, and limits the look within the look layer\'s own range', () => {
-  const body = scene.staging.body!;
+  const body = scene.staging.cast.topside!.body!;
   assert.ok(body.lookDown > 0 && body.lookDown <= 15, `his look tips his head down at most ${body.lookDown} degrees`);
   // Every pose he takes off the couch back has its hands placed; sitting up for the last shot, his hands are out of frame.
-  const posed = new Set(scene.shots.map((s) => s.topside.pose));
+  const posed = new Set(scene.shots.map((s) => s.cast.topside!.pose));
   for (const pose of posed) if (pose !== 'sitUpright') assert.ok(body.hands[pose]?.L && body.hands[pose]?.R, `both hands placed in ${pose}`);
-  passes((s) => delete s.staging.body);
-  rejects((s) => (s.staging.body!.hands.sitLoose = {}), /staging > body > hands: unknown pose "sitLoose"/);
-  rejects((s) => (s.staging.body!.lookDown = 40), /lookDown/);
-  rejects((s) => ((s.staging.body!.hands.sitArmsOut!.L as { pole: unknown }).pole = [1, 2]), /pole/);
+  passes((s) => delete s.staging.cast.topside!.body);
+  rejects((s) => (s.staging.cast.topside!.body!.hands.sitLoose = {}), /staging > cast > topside > body > hands: unknown pose "sitLoose"/);
+  rejects((s) => (s.staging.cast.topside!.body!.lookDown = 40), /lookDown/);
+  rejects((s) => ((s.staging.cast.topside!.body!.hands.sitArmsOut!.L as { pole: unknown }).pole = [1, 2]), /pole/);
 });
 
 test('topside call: a set movement without a line counts from its shot, and a tap curls the finger', () => {
-  const answer = (s: CinematicScene): Move => shot(s, 'answer').moves![0]!;
+  const answer = (s: TopsideCallScene): Move => shot(s, 'answer').moves![0]!;
   assert.equal(answer(scene).line, undefined);
   assert.ok(answer(scene).tap! > 0);
   // From the cut: the 2.5 s shot cannot hold a tap that starts 2 s in and lasts 0.7 s.
@@ -201,7 +216,7 @@ test('topside call: the 14 shots, their poses and where he looks', () => {
   // Reaching to the phone in the shots that show his hand on it (fix-topside-body D4).
   const reach = 'sitLeanReach';
   assert.deepEqual(
-    scene.shots.map((s) => [s.id, s.topside.pose, s.topside.look]),
+    scene.shots.map((s) => [s.id, s.cast.topside!.pose, s.cast.topside!.look]),
     [
       ['ring', 'sitArmsOut', 'phone'],
       ['wide', 'sitArmsOut', 'phone'],
@@ -233,7 +248,7 @@ test('topside call: each recording ends before the next line starts and before i
   scene.shots.forEach((s, i) => {
     s.lines.forEach((cue, k) => {
       const end = cue.at + clipSeconds(cue.id);
-      const next = s.lines[k + 1]?.at ?? shotLength(scene, i);
+      const next = s.lines[k + 1]?.at ?? shotLength(scene.shots, scene.bassHit.at, i);
       assert.ok(end <= next, `${cue.id} ends ${end.toFixed(2)} s into shot ${s.id}, past ${next.toFixed(2)} s`);
     });
   });

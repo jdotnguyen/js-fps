@@ -1,0 +1,16 @@
+{
+  "josh": {
+    "url": "assets/models/squad/josh.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "sickTint": 0,
+    "handRig": true,
+    "credit": {
+      "title": "Nathan Animated 003 - Walking 3D Man",
+      "author": "Renderpeople",
+      "source": "https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc",
+      "license": "CC-BY-4.0"
+    }
+  }
+}

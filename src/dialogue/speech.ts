@@ -85,8 +85,6 @@ export interface PlayRequest {
   profile: VoiceProfile;
   at: SayOptions['at'];
   follow?: boolean;
-  /** Runtime rasp override for this speaker, or null to use the profile. */
-  rasp: number | null;
   babble: boolean;
 }
 
@@ -192,7 +190,6 @@ export class SpeechManager {
   private readonly gap: number;
   private readonly maxWait: number;
   private readonly hearingFn: SpeechOptions['hearing'];
-  private readonly rasp = new Map<string, number>();
   private readonly lanes = new Map<string, Lane>();
   private now = 0;
   private seq = 0;
@@ -349,12 +346,6 @@ export class SpeechManager {
     }
   }
 
-  /** Runtime voice roughness for a speaker, 0..1 (Giles's foreshadowing). null resets. */
-  setRasp(speaker: string, amount: number | null): void {
-    if (amount === null) this.rasp.delete(speaker);
-    else this.rasp.set(speaker, Math.min(1, Math.max(0, amount)));
-  }
-
   /**
    * What the player can hear speaking now, if anything (hints and barks check this so they never talk over story):
    * the highest-priority line within earshot, preferring a conversation over an overlap voice. Background lines are
@@ -433,7 +424,6 @@ export class SpeechManager {
       profile: e.profile,
       at: e.opts.at,
       ...(e.opts.follow ? { follow: true } : {}),
-      rasp: this.rasp.get(e.line.speaker) ?? null,
       babble: e.line.babble ?? this.babble,
     });
     const duration = playback.duration !== undefined ? Math.max(MIN_VO_DURATION, playback.duration) : e.duration;

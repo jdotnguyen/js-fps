@@ -121,16 +121,11 @@ test('stopAll clears everything and resolves as stopped', async () => {
   assert.equal(sm.speaking(), null);
 });
 
-test('rasp override and babble flag reach the player', () => {
+test('the babble flag reaches the player', () => {
   const { sm, plays } = setup();
-  sm.setRasp('engineer', 0.4);
   sm.babble = true;
   sm.say('story_a');
-  assert.equal(plays[0]!.rasp, 0.4);
   assert.equal(plays[0]!.babble, true);
-  sm.say('medic_a');
-  run(sm, 5);
-  assert.equal(plays[1]!.rasp, null);
 });
 
 test('a playback\'s loudness goes out with speech:started, and not with its subtitle (voss-death-scene D11)', () => {

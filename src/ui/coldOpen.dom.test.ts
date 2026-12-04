@@ -90,6 +90,7 @@ g['AudioBufferSourceNode'] = FakeSource;
 g['GainNode'] = FakeGain;
 
 const { ColdOpen } = await import('./coldOpen.ts');
+const { readColdOpen } = await import('../data/readColdOpen.ts');
 
 function make(opts: { audio?: boolean; reducedMotion?: boolean; reducedFlashing?: boolean; subtitles?: boolean } = {}) {
   started.length = 0;
@@ -97,6 +98,7 @@ function make(opts: { audio?: boolean; reducedMotion?: boolean; reducedFlashing?
   const ends: string[] = [];
   const clip = (name: string) => ({ name }) as unknown as AudioBuffer;
   const co = new ColdOpen(parent as unknown as HTMLElement, {
+    spec: readColdOpen('ep01')!,
     audio:
       opts.audio === false
         ? null
@@ -118,6 +120,9 @@ test('every text node is in the DOM from the start, timed by CSS from the one st
   assert.equal(texts.length, 4);
   for (const [i, n] of texts.entries()) assert.ok(n.attrs["style"]!.includes(`--at:${co.timeline.texts[i]!.at}s`), n.attrs["style"]);
   assert.equal(all(root).filter((n) => n.classList.contains('cold-open-sub')).length, co.timeline.subtitles.length);
+  // The subtitles name the episode's caller (its coldOpen.json), never a name fixed in the stylesheet.
+  const subs = all(root).find((n) => n.className === 'cold-open-subs')!;
+  assert.ok(subs.attrs['style']!.includes('--caller:"Halcyon [radio]: "'), subs.attrs['style']);
   assert.ok(!root.classList.contains('run'));
   co.start();
   assert.ok(root.classList.contains('run'), 'one class starts every fade');

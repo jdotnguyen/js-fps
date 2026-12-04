@@ -42,7 +42,7 @@ A named character's profile SHALL be able to hold scene variants: clips that rep
 During ordinary standing dialogue, Giles SHALL maintain his relaxed shoulder carriage through speech onset, pauses and return to idle. His talk capture SHALL supply his arm gestures, with the hands resting for most of a calm line and an occasional one-handed accent settling back toward rest. His jaw and subtle head accents SHALL continue to follow the line.
 
 #### Scenario: A calm line followed by silence
-- **WHEN** Giles stands at stage 0 with injury exposure 0, speaks a calm line and falls silent
+- **WHEN** Giles stands, speaks a calm line and falls silent
 - **THEN** both shoulders transition smoothly from idle through the first word and back to idle after the last word
 - **AND** his elbows stay near his sides at rest and a captured gesture can settle while his jaw continues to articulate the line
 
@@ -111,12 +111,11 @@ A sandbox SHALL show a grid with one row per named character and one column per 
 - **THEN** the cell is marked as a fallback
 
 ### Requirement: Door-unlock tasks use standing wall-device choreography
-Giles SHALL perform door bypass jobs (`bypass`, `bypass_short`, `bypass_long`, `unlock_locker`) in a standing wall-panel pose (`panel_work`) layered with his `giles_panel` hold while preserving left-forearm injury guarding. Okafor SHALL perform biometric door unlocks (`biometric`) in a standing biometric-scan pose (`biometric_scan`) layered with his `okafor_console` hold, pressing his right palm flat against the vertical wall scanner with his left arm at rest.
+Giles SHALL perform door bypass jobs (`bypass`, `bypass_short`, `bypass_long`, `unlock_locker`) in a standing wall-panel pose (`panel_work`) layered with his `giles_panel` hold. Okafor SHALL perform biometric door unlocks (`biometric`) in a standing biometric-scan pose (`biometric_scan`) layered with his `okafor_console` hold, pressing his right palm flat against the vertical wall scanner with his left arm at rest.
 
-#### Scenario: Giles works a wall panel while injured
-- **WHEN** Giles performs `panel_work` during a door bypass at infection stage 2 or higher
+#### Scenario: Giles works a wall panel
+- **WHEN** Giles performs `panel_work` during a door bypass
 - **THEN** he remains standing at wall-device height with his `giles_panel` hold active
-- **AND** his left hand moves less and more slowly than his right hand while staying on the panel
 
 #### Scenario: Okafor scans a vertical biometric reader
 - **WHEN** Okafor performs `biometric_scan` with a vertical wall surface normal supplied to hand IK

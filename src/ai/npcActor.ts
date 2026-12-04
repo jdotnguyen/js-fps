@@ -16,7 +16,6 @@ import { PathFollower, planWalk, roundCorners } from './walkPath.ts';
 
 /** Scripted gestures: pose to blend to, seconds to hold it (Infinity = until changed), and blend time. */
 export const NPC_ANIMS: Readonly<Record<string, { pose: string; hold: number; blend?: number }>> = {
-  rub_forearm: { pose: 'rub_forearm', hold: 2.4 },
   flex_hand: { pose: 'flex_hand', hold: 1.6 },
   offer_mug: { pose: 'offer_mug', hold: Infinity, blend: 0.5 },
   drink: { pose: 'drink', hold: 1.8 },

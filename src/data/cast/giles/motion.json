@@ -61,23 +61,6 @@
           "fidgetRate": 0.7
         }
       },
-      "reveal": {
-        "when": {
-          "stage": [
-            4,
-            4
-          ]
-        },
-        "holds": {
-          "stand": "giles_reveal"
-        },
-        "style": {
-          "posture": -0.6,
-          "headPitch": 10,
-          "tempo": 0.9,
-          "fidgetRate": 2
-        }
-      },
       "flood": {
         "when": {
           "sequence": [
@@ -117,8 +100,7 @@
       "tension": 0.58,
       "stiffness": 1.08,
       "fidget": 0.48,
-      "restCurl": 0.56,
-      "twitch": 1
+      "restCurl": 0.56
     }
   }
 }

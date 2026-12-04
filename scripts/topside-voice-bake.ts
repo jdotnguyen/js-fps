@@ -23,27 +23,17 @@ import { describeHeld } from './lib/voGate.ts';
 import { readLines } from './lib/voLines.ts';
 import { setLineAudio } from './lib/voManifest.ts';
 import { sttSetup } from './lib/voStt.ts';
+import { maskGraph, PITCH } from './lib/topsideMask.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SHIPPED = join(ROOT, 'public/assets/vo');
 const STAGING = join(ROOT, 'previews/vo-staging/topside-bake');
 const CHAPTER = join(ROOT, 'src/data/episodes/ep01/dialogue/topside_call.json');
 
-/** Pitch factor: 0.85 is about three semitones down; 0.5 would be an octave. */
-const PITCH = 0.85;
-const MASK = 'equalizer=f=700:t=q:w=1.2:g=6,aecho=0.8:0.6:4:0.35,lowpass=f=4000';
-/** Masked and unmasked shares of the mix. */
-const WEIGHTS = '0.75 0.25';
-
 function bake(take: string, out: string, pitch: number): void {
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', take], { encoding: 'utf8' }).trim());
   const fadeOut = Math.max(0, seconds - 0.035).toFixed(4);
-  const graph = [
-    `[0:a]rubberband=pitch=${pitch}:formant=preserved,asplit=2[plain][in]`,
-    `[in]${MASK}[masked]`,
-    `[masked][plain]amix=inputs=2:weights='${WEIGHTS}':normalize=0,` +
-      `highpass=f=75,afade=t=in:st=0:d=0.012,afade=t=out:st=${fadeOut}:d=0.035,loudnorm=I=-16:TP=-1.5:LRA=11[out]`,
-  ].join(';');
+  const graph = maskGraph(pitch, `highpass=f=75,afade=t=in:st=0:d=0.012,afade=t=out:st=${fadeOut}:d=0.035,loudnorm=I=-16:TP=-1.5:LRA=11`);
   execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', take, '-filter_complex', graph, '-map', '[out]', '-ac', '1', '-ar', '24000', '-b:a', '64k', out], { stdio: 'inherit' });
 }
 

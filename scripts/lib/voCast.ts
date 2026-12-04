@@ -197,6 +197,30 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     profile:
       '30s female crew member of the supply sub Halcyon, calling on an open channel three days out; breathless, frightened, holding her voice down, words tumbling and breaking off.',
   },
+  // Episode 2's cold open: TAG's dive team on the trench wall and their surface control, over helmet comms on day -17
+  // (openspec ep02-sub-descent-cinematic D11). All 30 Gemini voices are taken, so each shares one with an overheard-only
+  // speaker (the Commons bar man, the Commons wall man, the desk clerk); none is the Halcyon's Callirrhoe, and the baked
+  // radio chain (docs/voice-casting-standard.md §5) sets them apart. Radio only.
+  diver_a: {
+    label: 'Diver',
+    voice: 'Umbriel',
+    model: 'gemini-3.8-flash-tts',
+    profile:
+      '30s male TAG dive-team diver on the trench wall, in a helmet, calling on the team channel; easygoing and professional at first, then wary and hushed as something changes. Breath through a regulator between phrases.',
+  },
+  diver_b: {
+    label: 'Diver',
+    voice: 'Schedar',
+    model: 'gemini-3.8-flash-tts',
+    profile:
+      '40s male TAG dive-team diver working beside the first on the trench wall; tired, careful, dry; his voice drops and slows when he sees something in the lights. Helmet comms, regulator breath.',
+  },
+  dive_control: {
+    label: 'Dive Control',
+    voice: 'Laomedeia',
+    model: 'gemini-3.8-flash-tts',
+    profile: '30s female TAG dive control on the surface survey vessel; brisk, calm, clipped checklist radio manner, a little strained at the end of a long expedition.',
+  },
   // Multi-room overheard crew & solo ambient speakers (living-station-audio), recorded single-speaker on 3.8.
   crew_exec_1: {
     label: 'ExecMan',
@@ -287,6 +311,16 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     voice: 'Iapetus',
     model: 'gemini-3.1-flash-tts-preview',
     profile: '30s male TAG marine scientist (Josh Burrill), alone in the Port Wing; thoughtful, quiet and grounded, frightened but keeping his head.',
+  },
+  // The caller on Josh's phone in Episode 2's opening (openspec ep02-sub-descent-cinematic D10): Topside's voice and
+  // model, heard only as an unintelligible murmur. Its words live only in `scripts/vo-murmur/script.json`, never in the
+  // dialogue; `scripts/earpiece-bleed-bake.ts` records them there and ships only clips the speech model cannot read.
+  sub_caller: {
+    label: 'Caller',
+    voice: 'Alnilam',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'A powerful man in his 50s on the phone to a new hire; unhurried, quiet and pleasant; low and even, never raises his voice.',
+    takeDir: 'scripts/vo-murmur',
   },
   crew_freight_sci: {
     label: 'FreightScientist',

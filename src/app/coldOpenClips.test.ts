@@ -28,3 +28,12 @@ test('one clip failing leaves the cold open text-only', async () => {
   assert.equal(await loadColdOpenClips(async (url) => (url.includes('squelch') ? null : buffer(url))), null);
   assert.equal(await loadColdOpenClips(async () => Promise.reject(new Error('network'))), null);
 });
+
+test("the episode's own call clip is decoded with the shared static and squelch, and tells which call it holds", async () => {
+  const decoded: string[] = [];
+  const clips = await loadColdOpenClips(async (url) => (decoded.push(url), buffer(url)), '/base/', 'coldOpenCallEp02');
+  assert.equal(clips?.clip, 'coldOpenCallEp02');
+  assert.deepEqual(decoded.sort(), [SAMPLE_URLS.coldOpenCallEp02, SAMPLE_URLS.coldOpenSquelch, SAMPLE_URLS.coldOpenStatic].map((u) => `/base/${u}`).sort());
+  assert.equal((await loadColdOpenClips(async (url) => buffer(url)))?.clip, 'coldOpenCall', 'Episode 1: the Halcyon call by default');
+  assert.equal(await loadColdOpenClips(async (url) => buffer(url), '', 'noSuchClip'), null, 'an unknown clip name plays the cold open as text on silence');
+});

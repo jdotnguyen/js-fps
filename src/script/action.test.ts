@@ -623,10 +623,6 @@ test('R06 cover me: Giles bypasses for 20 s, the escaped creature crawls in and 
   inOrder(g, ['npc npcMoveTo priya instant', 'npc npcAnim priya priya_crouch instant', 'checkpoint cp_cover_done']);
   assert.equal(said(g, 'cover_okafor_run_01'), 0, 'no run in R06');
   assert.equal(at(g, 'door D_R07_R08 open'), -1, 'the medical bay door stays shut');
-  // overhaul-priya-r08-death decision 22: Giles is not infected; no arm beat in R06.
-  for (const id of ['cover_giles_03', 'cover_okafor_01', 'cover_giles_04']) assert.equal(said(g, id), 0, id);
-  assert.equal(at(g, 'npc npcAnim giles flex_hand'), -1);
-  assert.equal(g.host.flags['giles.infectionStage'], undefined);
   assert.equal(g.host.flags['cover_done'], true);
   assert.equal(g.host.flags['obj:obj_hold_door'], 'done');
   noWarnings(g);
@@ -991,11 +987,6 @@ test('medbay-attack aftermath: the exhale at the glass, "Gotta keep moving.", th
   assert.equal(g.control.state.move, 'free');
   assert.equal(g.control.state.weapons, true);
   assert.ok(g.log.includes('project okafor off'), 'the projection ends with the scene');
-  // Giles says nothing in the aftermath and has no infection beats (decision 22).
-  for (const id of ['sec_okafor_04', 'sec_okafor_05', 'sec_giles_03', 'sec_giles_05', 'sec_okafor_07', 'giles_cut_01', 'sec_okafor_06', 'sec_giles_04']) assert.equal(said(g, id), 0, id);
-  assert.equal(at(g, 'npc npcAnim giles rub_forearm'), -1);
-  assert.equal(g.host.flags['giles.infectionStage'], undefined);
-  assert.equal(g.host.flags['giles.bandaged'], undefined);
   noWarnings(g);
 });
 
@@ -1059,7 +1050,6 @@ test('the med-lab door: Okafor badges in (5 s biometric task) after the Priya sc
   await until(g, () => !g.m.isRunning('tunnel_enter'));
   assert.equal(count(g, 'group r09_tunnel'), 1, 'nothing new on walking in');
   inOrder(g, lines('okafor_quiet_01', 'tunnel_giles_01'));
-  assert.equal(g.host.flags['giles.infectionStage'], undefined);
   assert.equal(g.host.flags['obj:obj_valve'], 'active');
   noWarnings(g);
 });
@@ -1127,7 +1117,7 @@ test('tunnel_restore: a load spawns the group only between the door and the valv
 
 test('the valve: the flood plays out, the objective moves on, cp_valve is taken', async () => {
   const g = makeGame();
-  setFlags(g, { ...COVER_DONE, sec_done: true, medlab_open: true, tunnel_started: true, 'giles.infectionStage': 3 });
+  setFlags(g, { ...COVER_DONE, sec_done: true, medlab_open: true, tunnel_started: true });
   fire(g, 'valve:r10_main');
   assert.equal(g.m.isRunning('valve_turn'), true);
   await until(g, () => !g.m.isRunning('valve_turn'));
@@ -1145,7 +1135,7 @@ test('the valve: the flood plays out, the objective moves on, cp_valve is taken'
 
 // flooded-tunnel spec (overhaul-flooded-tunnel D9): the flood cutscene.
 const FLOOD_END = ['despawnGroup r09_tunnel', 'npc spawn r09_flood_shambler', 'namedLight r10_beacon alarm emergency', 'event flood:klaxon', 'door D_R09_R10 sealed', 'checkpoint cp_valve'];
-const VALVE_READY_FLAGS = { ...COVER_DONE, sec_done: true, medlab_open: true, tunnel_started: true, 'giles.infectionStage': 3 };
+const VALVE_READY_FLAGS = { ...COVER_DONE, sec_done: true, medlab_open: true, tunnel_started: true };
 const valveReady = (g: Game): void => setFlags(g, VALVE_READY_FLAGS);
 
 test('the valve cutscene: on rails at the wheel, the squad placed unseen, beacon, the charge and seal, the pounding, then quiet', async () => {
@@ -1406,9 +1396,6 @@ test('R11 Power Bay sequence: Phase 1 CRT terminal puzzle, Phase 2 Giles turn-an
   assert.equal(g.host.flags['obj:obj_r11_phase2'], 'done');
   assert.equal(g.host.flags['obj:obj_power'], 'done');
   assert.equal(g.host.flags['obj:obj_transit_board'], 'active');
-  assert.equal(g.host.flags['giles.infectionStage'], undefined, 'no Giles infection escalation');
-  assert.equal(count(g, 'event reveal:trail'), 0, 'no infection reveal trail');
-  assert.equal(g.log.some((e) => e === 'npc transform giles'), false, 'Giles never transforms');
   noWarnings(g);
 });
 
@@ -1526,19 +1513,15 @@ async function playThrough(g: Game, events: string[]): Promise<void> {
   await until(g, () => !g.m.isRunning('stinger_priya'));
 }
 
-test('the whole action half runs from drop:done through R16 arrival finale, title card, and Priya stinger with every checkpoint, in order, no warnings, no Giles infection tells', async () => {
+test('the whole action half runs from drop:done through R16 arrival finale, title card, and Priya stinger with every checkpoint, in order, no warnings', async () => {
   const g = makeGame();
   const events: string[] = [];
   await playThrough(g, events);
   const cps = g.log.filter((e) => e.startsWith('checkpoint ')).map((e) => e.slice(11));
   assert.deepEqual(cps, ['cp_contact_clear', 'cp_cover_done', 'cp_security_done', 'cp_valve', 'cp_r11_powered', 'cp_r16_arrived']);
-  assert.equal(g.host.flags['giles.infectionStage'], undefined);
   assert.equal(g.host.flags['r16_finale_done'], true);
   assert.equal(g.host.flags['reveal_done'], true);
   assert.equal(g.m.running().length, 0, 'nothing left running');
-  assert.equal(at(g, 'npc npcAnim giles flex_hand'), -1);
-  assert.equal(at(g, 'npc npcAnim giles rub_forearm'), -1);
-  assert.equal(at(g, 'npc npcAnim giles cough'), -1);
   noWarnings(g);
 });
 

@@ -159,10 +159,9 @@ test('profile uniqueness: a named character with clips of its own shares its idl
 test('Giles\'s scene variants: each applies only in its own scene, task or stage', () => {
   const lib = sharedMocapLibrary();
   const file = sharedMotionProfiles();
-  const scene = (o: { sequences?: string[]; task?: string | null; stage?: number }) => ({
+  const scene = (o: { sequences?: string[]; task?: string | null }) => ({
     sequences: new Set(o.sequences ?? []),
     task: o.task ?? null,
-    stage: o.stage ?? 0,
     flag: () => false,
   });
   const at = (o: Parameters<typeof scene>[0]) => resolveProfile(lib, file, 'giles', 'm', false, scene(o));
@@ -178,11 +177,6 @@ test('Giles\'s scene variants: each applies only in its own scene, task or stage
   assert.equal(at({ task: 'power_restore' }).style.headPitch, 10, 'console: head down over the console');
   assert.equal(at({ task: 'reroute' }).variants[0], 'console');
   assert.equal(at({ task: 'biometric' }).variants.length, 0, 'someone else\'s task changes nothing');
-  for (const stage of [0, 1, 2, 3]) assert.ok(!at({ stage }).variants.includes('reveal'), `no reveal at stage ${stage}`);
-  const reveal = at({ stage: 4 });
-  assert.deepEqual(reveal.variants, ['reveal']);
-  assert.equal(reveal.holds.stand, 'giles_reveal');
-  assert.ok(reveal.style.posture < 0, 'slumped at the reveal');
   // Every clip his profile and variants name is in the library (nothing falls back).
   const named = [file.profiles['giles']!, ...Object.values(file.profiles['giles']!.variants ?? {})].flatMap((l) => [
     ...Object.values(l.clips ?? {}),
@@ -206,7 +200,7 @@ test('a variant condition can list several tasks or sequences; an empty list is 
 test('Okafor\'s scene variants: intro coffee, console stillness and the revive apply only in their scene or task', () => {
   const lib = sharedMocapLibrary();
   const file = sharedMotionProfiles();
-  const scene = (o: { sequences?: string[]; task?: string | null }) => ({ sequences: new Set(o.sequences ?? []), task: o.task ?? null, stage: 0, flag: () => false });
+  const scene = (o: { sequences?: string[]; task?: string | null }) => ({ sequences: new Set(o.sequences ?? []), task: o.task ?? null, flag: () => false });
   const at = (o: Parameters<typeof scene>[0]) => resolveProfile(lib, file, 'okafor', 'm', false, scene(o));
   const everyday = at({});
   assert.deepEqual(everyday.variants, []);
@@ -222,7 +216,7 @@ test('Okafor\'s scene variants: intro coffee, console stillness and the revive a
 test('Heins, Hale and Sung (task 6.8): their own clips, Heins stiller at her post in the briefing, Hale more nervous on rounds', () => {
   const lib = sharedMocapLibrary();
   const file = sharedMotionProfiles();
-  const scene = (sequences: string[] = []) => ({ sequences: new Set(sequences), task: null, stage: 0, flag: () => false });
+  const scene = (sequences: string[] = []) => ({ sequences: new Set(sequences), task: null, flag: () => false });
   const at = (id: string, g: 'm' | 'f', seqs?: string[]) => resolveProfile(lib, file, id, g, false, scene(seqs));
   for (const [id, g] of [['heins', 'f'], ['hale', 'm'], ['sung', 'm']] as const) {
     const everyday = at(id, g);

@@ -22,7 +22,7 @@ test('a local voice takes its propagation gain and tone, and a muted voice sends
   t.after(installFakeWebAudio());
   const { ctx, dry, wet, library, player } = rig([lineOf('l', 'local', 'engineer')]);
   const before = ctx.nodes.length;
-  const playback = player.play({ line: library.line('l'), profile: library.speaker('engineer'), at: () => ({ x: 30, y: 1.6, z: 0 }), rasp: null, babble: false });
+  const playback = player.play({ line: library.line('l'), profile: library.speaker('engineer'), at: () => ({ x: 30, y: 1.6, z: 0 }), babble: false });
   const src = ctx.nodes.slice(before).find((n) => n.kind === 'source')!;
   const lowpass = ctx.nodes.slice(before).filter((n) => n.kind === 'biquad').at(-1) as unknown as { frequency: { value: number } };
   assert.ok(reaches(src, dry) && reaches(src, wet));
@@ -46,7 +46,7 @@ test('radio lines ignore propagation: comms reach the player wherever they are',
   t.after(installFakeWebAudio());
   const { library, player } = rig([lineOf('radio', 'radio', 'director')]);
   const line = library.line('radio');
-  const playback = player.play({ line, profile: library.speaker(line.speaker), at: () => ({ x: 3, y: 2, z: 0 }), rasp: null, babble: false });
+  const playback = player.play({ line, profile: library.speaker(line.speaker), at: () => ({ x: 3, y: 2, z: 0 }), babble: false });
   assert.doesNotThrow(() => playback.setAudibility?.(0, 520));
   playback.stop(false);
 });
@@ -60,7 +60,7 @@ test('per-line gain scales a local voice alongside propagation audibility', (t) 
   for (const [id, expected] of [['quiet', 0.6], ['loud', 2]] as const) {
     const line = library.line(id);
     const before = ctx.nodes.length;
-    const playback = player.play({ line, profile: library.speaker(line.speaker), at: () => ({ x: 4, y: 1.6, z: 0 }), rasp: null, babble: false });
+    const playback = player.play({ line, profile: library.speaker(line.speaker), at: () => ({ x: 4, y: 1.6, z: 0 }), babble: false });
     const src = ctx.nodes.slice(before).find((n) => n.kind === 'source')!;
     assert.ok(Math.abs(pathGain(src, dry) - expected) < 1e-6, `${id}: full audibility`);
     playback.setAudibility!(0.5, 2500);

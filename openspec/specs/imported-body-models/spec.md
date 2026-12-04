@@ -92,15 +92,11 @@ Finger bones SHALL follow the clip's finger track when the clip has one. Otherwi
 - **THEN** the fingers rest in a loose natural curl, not straight out
 
 ### Requirement: Every named character's hands move in their own way
-Each named character SHALL have its own hand personality (tension, stiffness, finger fidget, resting curl) in its motion profile, and no two named characters SHALL share one. Giles's finger twitch SHALL rise with his infection stage. Generic crew SHALL get a seeded personality.
+Each named character SHALL have its own hand personality (tension, stiffness, finger fidget, resting curl) in its motion profile, and no two named characters SHALL share one. Generic crew SHALL get a seeded personality.
 
 #### Scenario: Two characters at rest side by side
 - **WHEN** Okafor and Hale stand idle with empty hands
 - **THEN** Hale's fingers fidget more and rest tighter than Okafor's
-
-#### Scenario: Giles's hands over the slice
-- **WHEN** Giles's infection stage rises from 0 to 3
-- **THEN** his fingers twitch more often and more sharply at each stage
 
 ### Requirement: Twist and spine segments share the motion
 Twist bones SHALL take a share of their limb's roll (forearm twist about half of the hand's roll about the forearm), so the wrist does not pinch. Where a rig has more spine or neck segments than the shared skeleton, the bend SHALL be spread across them so the back and neck curve instead of kinking at one joint.

@@ -46,6 +46,26 @@
       { "clip": "r15a_giles_04", "from": 0, "to": 99, "gap": 0.3 }
     ],
 
-    "sec_giles_06": [{ "clip": "sec_giles_06", "from": 3.6, "to": 99 }]
+    "sec_giles_06": [{ "clip": "sec_giles_06", "from": 3.6, "to": 99 }],
+
+    "sub_descent_josh_02": [
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 0.24, "to": 0.77 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 1.36, "to": 2.6, "gap": 0.3 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 3.6, "to": 6.0, "gap": 0.45 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 7.27, "to": 8.25, "gap": 0.85 }
+    ],
+    "sub_descent_josh_04": [
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 9.14, "to": 10.73 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 11.83, "to": 13.04, "gap": 0.6 }
+    ],
+    "sub_descent_josh_06": [
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 17.82, "to": 18.12, "gainDb": 6 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 18.96, "to": 19.46, "gap": 0.5 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 20.35, "to": 21.08, "gap": 0.4 }
+    ],
+    "sub_descent_josh_08": [
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 26.62, "to": 26.97 },
+      { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 27.98, "to": 28.7, "gap": 0.45 }
+    ]
   }
 }

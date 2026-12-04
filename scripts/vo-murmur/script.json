@@ -1,0 +1,19 @@
+{
+  "about": "The hidden caller script of Episode 2's opening (openspec ep02-sub-descent-cinematic D10). Only scripts/earpiece-bleed-bake.ts reads it: the words are spoken in Topside's voice and baked into an unintelligible earpiece bleed, and are never written into the dialogue, whose murmur lines are captioned [Indistinct voice on the line]. Each line fits the pause before or after one of Josh's answers. dropouts and cut are fractions of the plain take: the signal goes for each dropout span, and the clip stops dead at cut.",
+  "lines": [
+    { "id": "sub_descent_murmur_01", "text": "Josh? Are you still with me?",
+      "direction": "patient and pleasant, checking he is still there after a crackle; unhurried" },
+    { "id": "sub_descent_murmur_02", "text": "Welcome aboard, Josh. We're glad to have you.",
+      "direction": "warm and gracious, a host welcoming a new friend" },
+    { "id": "sub_descent_murmur_03", "text": "Batch forty-seven first. Before anything.",
+      "direction": "calm and gentle, but setting a priority that is not up for discussion", "tempo": 1.3 },
+    { "id": "sub_descent_murmur_04", "text": "Everything you measure comes straight to us.",
+      "direction": "light and friendly, as if it were a small administrative detail" },
+    { "id": "sub_descent_murmur_05", "text": "Good man. Most people can't help asking.",
+      "direction": "pleased and quietly amused, approving of him; a compliment with a little weight under it" },
+    { "id": "sub_descent_murmur_06", "text": "And our case? Still sealed?",
+      "direction": "casual and light, the question he cares about asked as if it were nothing" },
+    { "id": "sub_descent_murmur_07", "text": "Good. When you dock, someone will meet you at—",
+      "direction": "pleased and easy, as if the call will go on", "dropouts": [[0.34, 0.42], [0.58, 0.63]], "cut": 0.8 }
+  ]
+}

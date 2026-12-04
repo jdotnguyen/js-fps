@@ -252,16 +252,7 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     const lineGain = new GainNode(ctx, { gain: (isPa ? 0.58 : 1) * (req.line.gain ?? 1) });
     const nodes: AudioNode[] = [src, lineGain];
 
-    // Subtle vocal grit when runtime rasp is raised on a recorded clip (Giles foreshadowing).
-    let head: AudioNode = src;
-    if (recordedBuf && req.rasp !== null && req.rasp > 0.05) {
-      const grit = new WaveShaperNode(ctx, { curve: radioCurve(1 + req.rasp * 3.5), oversample: '2x' });
-      const eq = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 2400, Q: 1.4, gain: req.rasp * 3.5 });
-      head.connect(grit).connect(eq);
-      nodes.push(grit, eq);
-      head = eq;
-    }
-    head.connect(lineGain);
+    src.connect(lineGain);
 
     let panner: PannerNode | null = null;
     let hearGain: GainNode | null = null;
@@ -415,7 +406,7 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     return bytes;
   }
 
-  /** Clear cached procedural renders (e.g. after a speaker's rasp changes a lot). */
+  /** Clear cached procedural renders. */
   clear(): void {
     this.cache.clear();
   }
@@ -455,15 +446,11 @@ export class WebAudioVoicePlayer implements VoicePlayer {
   }
 
   private buffer(req: Omit<PlayRequest, 'at'>): AudioBuffer {
-    const rasp = req.rasp === null ? null : Math.round(req.rasp * 20) / 20;
-    const key = `${req.line.id}|${rasp ?? '-'}|${req.babble ? 'b' : ''}`;
+    const key = `${req.line.id}|${req.babble ? 'b' : ''}`;
     let buf = this.cache.get(key);
     if (!buf) {
       const emote: Emote = req.line.emote ?? 'neutral';
-      const data = renderUtterance(this.ctx.sampleRate, req.profile, emote, req.line.id, {
-        ...(rasp === null ? {} : { rasp }),
-        ...(req.babble ? { babbleText: req.line.text } : {}),
-      });
+      const data = renderUtterance(this.ctx.sampleRate, req.profile, emote, req.line.id, req.babble ? { babbleText: req.line.text } : {});
       buf = this.toBuffer(data);
       this.cache.set(key, buf);
     }

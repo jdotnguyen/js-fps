@@ -169,6 +169,7 @@ const BEAM_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uLevel;
   uniform float uBody;
+  uniform float uSnow;
   varying float vAlong;
   varying vec3 vWorld;
   varying vec3 vNormalW;
@@ -182,15 +183,18 @@ const BEAM_FRAG = /* glsl */ `
     // Marine snow drifting down through the light.
     vec3 sp = vWorld * 9.0 + vec3(sin(uTime * 0.2) * 2.0, uTime * 1.1, 0.0);
     float snow = step(0.992, h3(floor(sp))) * (0.6 + 0.4 * sin(uTime * 3.0 + h3(floor(sp) + 1.0) * 20.0));
-    vec3 col = vec3(1.0, 0.95, 0.82) * (uBody * face * body + snow * 0.5 * body);
+    vec3 col = vec3(1.0, 0.95, 0.82) * (uBody * face * body + snow * 0.5 * uSnow * body);
     col *= uLevel * (1.0 - waterFog(length(vWorld - cameraPosition)));
     gl_FragColor = vec4(col, 1.0);
   }`;
 
-/** Soft-edged volumetric underwater light beam with drifting marine snow and water-fog fade. */
-export function createExteriorBeamMaterial(level = 1, body = 0.035): THREE.ShaderMaterial {
+/**
+ * Soft-edged volumetric underwater light beam with drifting marine snow and water-fog fade. `snow` 0 leaves the snow
+ * out: it is drawn on the cone's surface, which reads as shards from a lens close to or inside the beam (a cutscene's).
+ */
+export function createExteriorBeamMaterial(level = 1, body = 0.035, snow = 1): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...exteriorUniforms, uTime: { value: 0 }, uLevel: { value: level }, uBody: { value: body } },
+    uniforms: { ...exteriorUniforms, uTime: { value: 0 }, uLevel: { value: level }, uBody: { value: body }, uSnow: { value: snow } },
     vertexShader: BEAM_VERT,
     fragmentShader: BEAM_FRAG,
     transparent: true,

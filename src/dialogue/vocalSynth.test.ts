@@ -72,12 +72,6 @@ test('babble: syllable count tracks text length, questions rise at the end', () 
   assert.ok(q.pitch(1, end) > flat.pitch(1, end));
 });
 
-test('raised rasp changes the sound (Giles foreshadowing hook)', () => {
-  const clean = renderUtterance(SR, giles, 'neutral', 'giles_x');
-  const rough = renderUtterance(SR, giles, 'neutral', 'giles_x', { rasp: 0.6 });
-  assert.notDeepEqual(clean, rough);
-});
-
 test('PA renders a chime regardless of emote', () => {
   const a = renderUtterance(SR, speakers['pa']!, 'urgent', 'pa_1');
   assert.ok(a.length / SR > 1);

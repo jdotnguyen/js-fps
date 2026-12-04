@@ -122,6 +122,14 @@ function align(want: string, got: string): Alignment {
   return out;
 }
 
+/** Share of characters the line and the transcript have in common once aligned, 0-1 (0 when either is empty). */
+export function matchShare(text: string, heard: string): number {
+  const want = spokenChars(text);
+  const got = spokenChars(heard);
+  if (!want || !got) return 0;
+  return align(want, got).matched / Math.max(want.length, got.length);
+}
+
 /** Why the clip does not say its line. Empty when it does. */
 export function compareWords({ text, heard, previous, next }: CompareInput): string[] {
   const want = spokenChars(text);

@@ -42,8 +42,19 @@ Third-party assets in this project, with their licences. Add one entry per asset
 | Loft 16 interior | dasy444 | [Sketchfab](https://sketchfab.com/3d-models/loft-16-interior-6fcba30b42d94581b068b448b6da85a2) | [Sketchfab Standard](https://sketchfab.com/licenses) | The room at TAG headquarters in the post-credits scene, the topside call (`public/assets/cinematic/loft16.glb`); the stage moves its coffee table toward the couch |
 | Oni Mask | MadeByYeshe | [Sketchfab](https://sketchfab.com/3d-models/oni-mask-73385f62e966493ab23d17bdf2180f33) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Topside's mask in the post-credits scene (`public/assets/cinematic/oni_mask.glb`) |
 | Male Character in Suit | sthaarpit | [Sketchfab](https://sketchfab.com/3d-models/none-14d3dd2000cf46cca34a4f5fc621ce74) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Topside's body in the post-credits scene (`src/data/cast/topside/body.json`) |
+| Nathan Animated 003 - Walking 3D Man | Renderpeople | [Sketchfab](https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Josh Burrill's body in Episode 2's Sub Descent scene (`public/assets/models/squad/josh.glb`, `josh` in `src/data/cast/josh/body.json`, built by `scripts/fix-josh-glb.mjs`: walk clip dropped, rest pose set to the bind pose in metres, bones renamed for the rig mapper, the artist's rig and weights kept (finger chains, twist bones, jaw); the 8192 px diffuse from the original download re-encoded as one 2048 px WebP; 1.8 MB -> 0.8 MB) |
 
 CC BY-NC: credit required, no commercial use. While this model ships, the game must stay free.
+
+Not third-party: the Sub Descent's sets are original work, built in code for this project with no downloaded or generated
+mesh or texture. They are:
+
+- the personnel sub's cabin and its canvas textures (`src/cinematic/subDescentCabin.ts`, `subDescentTextures.ts`);
+- the papers on the bench (`subDescentPapers.ts`);
+- the phone, the earbud and the sealed TAG case (`subDescentProps.ts`);
+- the ocean outside the viewport: the trench wall, the snow, the shape and Thalassa (`subDescentOcean.ts`).
+
+Josh's body is the Renderpeople row above.
 
 ## Animations
 

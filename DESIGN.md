@@ -11,7 +11,6 @@ A Dead Space-style survival-horror FPS. You are a security officer on a deep-sea
 - Quiet opening in real-time first person (Half-Life style): the base feels eerily normal, then "the drop" when the first infected appears.
 - Scripted set pieces: people transforming, people dragged away and killed behind glass.
 - Tutorialised team loop: "Cover me, I'll get this open", you hold a corridor while a specialist works.
-- Cliffhanger ending (Option A): after the last fight the engineer, who has been helping the whole time, reveals he is infected and begins to change. Cut to black. Needs earlier foreshadowing (hidden wound, off-screen moment).
 - Future chapters go back in time to explain the infection.
 
 ## Player
@@ -66,7 +65,7 @@ A Dead Space-style survival-horror FPS. You are a security officer on a deep-sea
 4. Sequence system and the quiet opening.
 5. Squadmates: follow, shoot, specialist-unlock actions, hint system, dialogue/subtitle pipeline.
 6. Set pieces (transformation, glass kill), shotgun, play-dead variant.
-7. Climax and cliffhanger with the engineer reveal.
+7. Climax and ending.
 8. Polish: audio, atmosphere, HUD, tuning. Stretch: lunger and dodge.
 
 ## Open questions

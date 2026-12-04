@@ -441,14 +441,6 @@ of a man 3.5 m away raising his voice, and SHALL keep coming from where Okafor s
 - **WHEN** the player stands 1 m from Okafor as he speaks
 - **THEN** his line is no louder than an ordinary line from 1 m
 
-### Requirement: Giles is not infected in the scene
-Giles SHALL show no sign of infection from the R06 cover fight to the end of the scene: no hand flexing or forearm rubbing, no
-pain sound, no bandage, and no line about his hand or arm.
-
-#### Scenario: No arm lines
-- **WHEN** the R06 cover fight and the security office scene play without a skip
-- **THEN** none of Giles's or Okafor's lines mention Giles's hand, arm, a cut or a scratch, and Giles plays no flex or rub animation
-
 ### Requirement: Skip and restore give the end state
 Skipping the scene or restoring a checkpoint after it SHALL leave Priya's corpse at its resting spot by the centre pane, the
 creature gone, the surgery door closed, the centre pane cracked and marked, the other panes clean, the cart skewed and its

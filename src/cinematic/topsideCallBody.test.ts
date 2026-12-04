@@ -9,14 +9,14 @@ import { loadWithoutTextures } from '../actors/castModelTestKit.ts';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import sceneJson from '../data/episodes/ep01/cinematic/topside_call.json' with { type: 'json' };
 import core from '../data/mocapCore.ts';
-import type { CinematicScene } from '../data/types/cinematic.ts';
+import type { TopsideCallScene } from '../data/types/cinematic.ts';
 import { loadSceneAssets, type SceneAssets, type SceneVideo } from './topsideCallAssets.ts';
 import { PHONE, PHONE_BUTTONS } from './topsideCallProps.ts';
 import { TopsideCallStage } from './topsideCallStage.ts';
 import { sampleTimeline } from './topsideCallTimeline.ts';
 
 const PUBLIC = new URL('../../public/', import.meta.url);
-const scene = sceneJson as unknown as CinematicScene;
+const scene = sceneJson as unknown as TopsideCallScene;
 const STEP = 1 / 30;
 
 /** A video that is never played: the tablet's screen only needs something to hold. */
@@ -39,7 +39,7 @@ before(async () => {
     { music: 'm', crowd: 'c', bassHit: 'b', buzz: 'z', speaker: 's', hangUp: 'h', lines: new Map(), feed: ['f'] },
     new AbortController().signal,
   );
-  stage = new TopsideCallStage(assets, scene.staging, scene.shots[0]!.topside.pose);
+  stage = new TopsideCallStage(assets, scene.staging, scene.shots[0]!.cast.topside!.pose);
 });
 
 after(() => {
@@ -55,7 +55,7 @@ function showAt(t: number): ReturnType<typeof sampleTimeline>['view'] & object {
   stage.setCamera(view.camera, 16 / 9);
   stage.headTilt = view.headTilt;
   stage.move = view.move;
-  stage.cut(view.topside);
+  stage.cut(view.cast.topside!);
   // The hand solver eases its fingers into their shape over a few frames.
   for (let i = 0; i < 20; i++) stage.update(STEP);
   stage.scene.updateMatrixWorld(true);

@@ -6,6 +6,8 @@
 export const samples = {
   // The Halcyon's distress call, baked by `scripts/cold-open-bake.ts` from the `radio_halcyon` takes (D4).
   coldOpenCall: 'assets/audio/ambience/cold-open-call.mp3',
+  // Episode 2's call, TAG's dive team on the trench wall: `scripts/cold-open-bake.ts ep02` from the `cold_dive_*` takes.
+  coldOpenCallEp02: 'assets/audio/ambience/cold-open-call-ep02.mp3',
   // `npm run ambience:generate -- --id coldOpenStatic` (and coldOpenSquelch): the open channel, and the call cutting out.
   coldOpenStatic: 'assets/audio/ambience/bed-radio-static.mp3',
   coldOpenSquelch: 'assets/audio/ambience/oneshot-radio-squelch.mp3',

@@ -5,6 +5,7 @@
  */
 import type { AudioEngine } from '../audio/engine.ts';
 import type { ColdOpenRun } from './coordinator.ts';
+import type { ColdOpenSpec } from '../data/types/coldOpen.ts';
 import { ColdOpen, type ColdOpenClips } from '../ui/coldOpen.ts';
 
 /** The signal loss (coldOpen.css `.signal-loss`): about 1.2 s. */
@@ -23,7 +24,9 @@ export interface ColdOpenRunDeps {
   settings(): { subtitles: boolean; reducedMotion: boolean; reducedFlashing: boolean; skipHoldSeconds: number; skipAssist: boolean };
   skipKeys: readonly string[];
   skipLabel: string;
-  /** The title's decoded clips (title preload), or null when nothing was prepared. */
+  /** The starting episode's text and baked call (`coldOpen.json`, `coldOpenCall.json`). */
+  spec: ColdOpenSpec;
+  /** The episode's decoded clips (the title's preload when it holds them), or null when nothing was prepared. */
   clips: Promise<ColdOpenClips | null> | null;
   /** Timers, injectable for tests. */
   after?: (ms: number, fn: () => void) => () => void;
@@ -41,6 +44,7 @@ export function runColdOpen(d: ColdOpenRunDeps): ColdOpenRun {
   let settle!: (how: 'ended' | 'skipped') => void;
   const ended = new Promise<'ended' | 'skipped'>((r) => (settle = r));
   const overlay = new ColdOpen(d.parent, {
+    spec: d.spec,
     arriving: true,
     subtitles: s.subtitles,
     reducedMotion: s.reducedMotion,

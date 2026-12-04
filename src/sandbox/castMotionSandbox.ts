@@ -24,13 +24,12 @@ import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { sharedMotionProfiles } from '../actors/motionProfiles.ts';
 import { needFor, ownCovers } from '../actors/castMotionCoverage.ts';
 import { detailPass } from '../actors/detailPass.ts';
-import { injuryWeight } from '../actors/injury.ts';
 import { loadSquadPistolModel } from '../actors/squadPistol.ts';
 
 /**
  * Cast motion sandbox (character-motion spec, design D10): one row per named character plus the two crew defaults, one column
  * per activity and posture, each cell a copy of that character doing that thing. Red labels mark cells that fall back to the
- * default motion. Extra row: Giles with the injury sliders. Last rows: the two infected crowd bodies on the floor (openspec
+ * default motion. Last rows: the two infected crowd bodies on the floor (openspec
  * infected-floor-mocap): the captured rise from each lying pose, the crawl with the left leg lost, and the both-legs drag.
  * Open /sandbox/cast-motion.html.
  */
@@ -60,6 +59,8 @@ const COLUMNS: Column[] = [
   { id: 'work', pose: 'typing' },
   { id: 'sit_chair', pose: 'sit_chair' },
   { id: 'sit_stool', pose: 'sit_stool' },
+  // Josh's front seat in the Sub Descent (ep02-sub-descent-cinematic D8): his hands resting on his thighs, no hand IK.
+  { id: 'sit_sub', pose: 'subSitFront' },
   { id: 'lean_wall', pose: 'lean_wall' },
   { id: 'lean_back', pose: 'lean_back_mug' },
   { id: 'lean_counter', pose: 'lean_counter' },
@@ -100,7 +101,6 @@ interface RowDef {
   id: string;
   label: string;
   spec: Omit<HumanoidSpec, 'role'>;
-  injury?: boolean;
   /** An infected crowd body: the floor columns, as an enemy. */
   infected?: boolean;
   /** A squadmate: the hit-reaction columns follow the everyday ones. */
@@ -109,13 +109,14 @@ interface RowDef {
 
 const ROWS: RowDef[] = [
   { id: 'giles', label: 'Giles', spec: GILES, squad: true },
-  { id: 'giles_injury', label: 'Giles (injury)', spec: GILES, injury: true },
   { id: 'okafor', label: 'Okafor', spec: OKAFOR, squad: true },
   ...(['priya', 'voss', 'bram', 'ruiz', 'heins', 'hale', 'sung'] as const).map((id) => ({ id, label: id[0]!.toUpperCase() + id.slice(1), spec: CAST[id]! })),
   // The masked man of the post-credits scene (openspec post-credits-two-weeks-before): only the scene places him, on the crew
   // default motion. His height counts the mask's horns.
   { id: 'topside', label: 'Topside', spec: { seed: 'topside', outfit: 'crew', model: 'topside', height: 1.83 } },
   { id: 'dock_guard', label: 'Dock guard', spec: castSpec('security', 'dock_guard') },
+  // Josh Burrill, Episode 2's lead, as the Sub Descent stages him (cinematic/subDescentStage.ts).
+  { id: 'josh', label: 'Josh', spec: { seed: 'josh', outfit: 'crew', model: 'josh', profile: 'josh', height: 1.8 } },
   { id: 'crew_m', label: 'Crew (m)', spec: { seed: 'crew:sandbox_m', outfit: 'crew', model: 'office1' } },
   { id: 'crew_f', label: 'Crew (f)', spec: { seed: 'crew:sandbox_f', outfit: 'crew', model: 'office2' } },
   { id: 'infected_necromorph', label: 'Infected (necromorph)', spec: { seed: 'infected:sandbox_n', outfit: 'crew', model: 'necromorphCrowd', infection: 2, height: 1.78 }, infected: true },
@@ -197,7 +198,7 @@ async function boot(): Promise<void> {
   scene.add(gore.group);
 
   // ---- UI
-  const state = { paused: false, speed: 1, soloRow: '', soloCol: '', stage: 0, exposure: 0 };
+  const state = { paused: false, speed: 1, soloRow: '', soloCol: '' };
   const panel = document.querySelector<HTMLDivElement>('#panel')!;
   panel.innerHTML = `
     <b>Cast motion</b>
@@ -207,8 +208,6 @@ async function boot(): Promise<void> {
     <div class="row"><select id="soloRow"><option value="">all rows</option>${ROWS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select>
       <select id="soloCol"><option value="">all columns</option>${[...COLUMNS, ...SQUAD_COLUMNS, ...INFECTED_COLUMNS].map((c) => `<option value="${c.id}">${c.id}</option>`).join('')}</select></div>
     <label><input id="detail" type="checkbox" checked> detail pass (fingers, twist, trunk)</label>
-    <label>Giles stage <input id="stage" type="range" min="0" max="4" step="1" value="0"><span id="stageV">0</span></label>
-    <label>Giles exposure <input id="exposure" type="range" min="0" max="1" step="0.05" value="0"><span id="expV">0</span></label>
     <div>Red label: falls back to the default motion. Click to look, WASD to fly.</div>`;
   const $ = <T extends HTMLElement>(id: string): T => panel.querySelector<T>(`#${id}`)!;
 
@@ -279,10 +278,6 @@ async function boot(): Promise<void> {
         if (off < -LANE) c.dir = 1;
         c.h.move(tmp.set(c.dir, 0, 0), dt);
       }
-      if (c.row.injury) {
-        c.h.setInjury(state.stage >= 4 ? 1 : injuryWeight(state.stage, state.exposure));
-        c.h.setHandTwitchStage(state.stage);
-      }
       c.h.update(dt, camera.position);
     }
   };
@@ -317,14 +312,6 @@ async function boot(): Promise<void> {
   };
   $<HTMLSelectElement>('soloCol').onchange = (e) => (state.soloCol = (e.target as HTMLSelectElement).value);
   $<HTMLInputElement>('detail').onchange = (e) => (detailPass.enabled = (e.target as HTMLInputElement).checked);
-  $<HTMLInputElement>('stage').oninput = (e) => {
-    state.stage = Number((e.target as HTMLInputElement).value);
-    $('stageV').textContent = String(state.stage);
-  };
-  $<HTMLInputElement>('exposure').oninput = (e) => {
-    state.exposure = Number((e.target as HTMLInputElement).value);
-    $('expV').textContent = state.exposure.toFixed(2);
-  };
 
   let last = performance.now();
   const frame = (now: number): void => {

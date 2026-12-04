@@ -153,6 +153,8 @@ import creditsJson from '../data/episodes/ep01/credits.json';
 import { validateCredits } from '../data/types/credits.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
 import { EPISODES, episode as episodeManifest, episodeAfter } from './episodes.ts';
+import { OpeningRun, openingCinematicFor } from './openingCinematic.ts';
+import { createOpeningBlack, createOpeningSkip } from './openingCinematicDom.ts';
 import type { CreditsShowOptions } from './creditsRun.ts';
 import type { ProfileStore } from '../game/profile.ts';
 import { DEFAULT_EPISODE } from '../game/game.ts';
@@ -214,6 +216,8 @@ export interface PlaySession {
   readonly levelId: string | null;
   /** A held session (`held` intent) starts its render loop, sound and opening scene here; otherwise already started. */
   start?(): void;
+  /** The episode names an opening cinematic: the session waits held for `start`, even without a cold open (opening-cinematic spec). */
+  readonly opening?: boolean;
   resetTutorials(): void;
   dispose(): void;
 }
@@ -318,7 +322,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   const stages = new StageTimer();
   // Loading under the cold open (openspec intro-cold-open D6): nothing is drawn or heard until the shell's start call.
   // The scene counts as frozen, so its sound is held and no delay or scene advances, and the loop does not run.
-  let held = intent.kind === 'newGame' && intent.held === true;
+  // An episode's opening cinematic (opening-cinematic spec): played from `start`, over the held session, on its own renderer.
+  const openingId = openingCinematicFor(intent, (id) => EPISODES.find((e) => e.id === id) ?? null, DEFAULT_EPISODE);
+  let opening: OpeningRun | null = null;
+  let held = intent.kind === 'newGame' && (intent.held === true || openingId !== null);
   if (held) audio.setHeld(true);
   /** A prepared item when the title made one (title-preload spec), otherwise the session's own load. Shared items ignore the key. */
   const adopt = <T>(item: string, own: () => Promise<T>): Promise<T> => {
@@ -437,6 +444,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
+    // Before the renderer goes: what the cinematic loaded is freed on every way out (quit, a load error, skip, the end).
+    opening?.dispose();
+    opening = null;
     for (const id of timers) clearTimeout(id);
     timers.length = 0;
     if (overlayRaf !== null) cancelAnimationFrame(overlayRaf);
@@ -1495,7 +1505,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const job = task === REVIVE_TASK ? squad!.mate(id).task : null;
       motionScene.setTask(profile, job && !job.done ? job.kind : null);
     });
-    events.on('squad:infectionStage', ({ stage }) => motionScene.setStage(stage));
 
     const accuracy = new WeaponAccuracy();
     enemies = setupEnemies({
@@ -1760,7 +1769,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const h = body.jointWorld('head', speakerHead);
       return { x: h.x, y: h.y, z: h.z };
     };
-    squad.setSpeech(speech);
     wireSpeechActing(events, (speaker) => {
       const id = speakerNpcId(speaker);
       return id ? (npcs!.actor(id, false)?.body ?? null) : null;
@@ -3179,6 +3187,30 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       programWatch.accept(renderer.info.programs ?? []);
     }
 
+    // The opening cinematic is made, built off screen and warmed on this renderer last, so no program compiles while it plays.
+    if (openingId) {
+      stages.begin('cinematic');
+      setProgress(0.985, 'Preparing the opening…');
+      await yieldFrame();
+      opening = new OpeningRun({
+        id: openingId,
+        deps: () => {
+          const s = settings.get();
+          return {
+            renderer: renderer!,
+            audio: { ctx: menuAudio.ctx, out: menuAudio.master, volumes: { voice: s.voiceVolume, music: s.musicVolume, sfx: s.sfxVolume } },
+            quality: s.quality,
+            reducedMotion: () => settings.get().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+            reducedFlashing: () => settings.get().reducedFlashing,
+            subtitles: () => settings.get().subtitles,
+          };
+        },
+        skip: createOpeningSkip({ parent: document.body, settings: () => settings.get(), keys: () => keymap.skipCutscene, label: () => keyLabel(keymap.skipCutscene[0] ?? 'Space') }),
+        black: createOpeningBlack(document.body),
+      });
+      await opening.prepare();
+    }
+
     loading.setProgress(1, 'Ready');
     updatePrompt();
     events.emit('game:booted', { at: performance.now() });
@@ -3200,17 +3232,24 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (mode === 'title') shell.onQuitToTitle();
     });
 
-    const begin = (): void => {
+    const release = (): void => {
       if (!held || disposed) return;
       held = false;
       sceneFreeze.sync();
       loop!.start();
+    };
+    // With a cinematic the session stays held (paused, silent, no loop) while it plays, then is released under its black.
+    const begin = (): void => {
+      if (!held || disposed) return;
+      if (opening) void opening.play(release);
+      else release();
     };
     if (!held) loop.start();
     return {
       game,
       levelId,
       start: begin,
+      opening: openingId !== null,
       resetTutorials: () => tutorials.reset(),
       dispose,
     };

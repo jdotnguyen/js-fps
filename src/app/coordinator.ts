@@ -25,7 +25,7 @@ export interface SessionLifecycleHost {
   /** Show the loading screen at the progress it has reached (the cold open ended or was skipped first). */
   revealLoading?(): void;
   /** New Game from the title menu: the signal loss and the cold open, or null for none (a debug jump or scene URL). */
-  startColdOpen?(preload: TitlePreload | null): ColdOpenRun | null;
+  startColdOpen?(preload: TitlePreload | null, episode: string | undefined): ColdOpenRun | null;
   hideLoading(): Promise<void>;
   showLoadError(message: string, onBack: () => void): void;
   setTitleMusic(): void;
@@ -110,7 +110,7 @@ export class SessionCoordinator {
     this.preload = null;
     // New Game from the menu: the cold open stands in for the loading screen, and the session waits behind it (D6). The
     // run hides the menu and backdrop itself, once its signal loss has torn them into static.
-    const cold = intent.kind === 'newGame' && intent.coldOpen ? (this.host.startColdOpen?.(preload) ?? null) : null;
+    const cold = intent.kind === 'newGame' && intent.coldOpen ? (this.host.startColdOpen?.(preload, intent.episode) ?? null) : null;
     if (!cold) {
       this.host.hideMenu();
       this.host.hideTitleBackdrop();
@@ -131,6 +131,8 @@ export class SessionCoordinator {
       this.loading = false;
       preload?.dispose(); // releases whatever the session did not adopt; adopted items are the session's now
       await this.host.hideLoading();
+      // No cold open to hand off from, but the episode has an opening cinematic: the held session starts it now.
+      if (!cold && next.opening) next.start?.();
       return true;
     } catch (err) {
       this.loading = false;

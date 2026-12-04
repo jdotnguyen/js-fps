@@ -32,8 +32,16 @@ const shape = {
   artShot: optional(obj({ jump: optional(str), at: tuple3(num), look: tuple3(num) })),
   /** The starting level. Playable episodes only. */
   level: optional(str),
-  /** New Game plays the cold open first (cold-open spec). Episode 1's is its own code, so a flag for now (D1). */
+  /**
+   * New Game plays the episode's cold open first (cold-open spec): its text and call are `coldOpen.json` and `coldOpenCall.json`
+   * in the episode's folder. A Coming soon episode may carry it, so its opening can be reviewed in a scratch build.
+   */
   coldOpen: optional(bool),
+  /**
+   * A 3D cutscene that plays after the cold open on New Game: the id of a scene in `src/app/openingCinematic.ts`
+   * (opening-cinematic spec). Like the cold open, a Coming soon episode may carry it, so it can be reviewed first.
+   */
+  openingCinematic: optional(str),
   /** The episode title card (episode-title-card spec). */
   card: optional(obj({ title: str, sub: str, s: optional(numRange(0.5, 60)) })),
   /** What a new game of the episode starts with (episode-select spec). */
@@ -62,7 +70,7 @@ export function episodeValidator(folder: string, levels?: ReadonlySet<string>): 
         throw new ValidationError(`${p} > playerBody`, `no named look "${e.playerBody}" (src/actors/castLooks.ts)`);
       }
     } else {
-      for (const k of ['level', 'startLoadout', 'coldOpen', 'card', 'playerBody'] as const) {
+      for (const k of ['level', 'startLoadout', 'card', 'playerBody'] as const) {
         if (e[k] !== undefined) throw new ValidationError(`${p} > ${k}`, 'a Coming soon episode has none');
       }
     }

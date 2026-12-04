@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { DEFAULT_MOTOR, floorHeight, moveBody, type Aabb, type MotorConfig, type MotorState } from '../actors/motor.ts';
 import { Humanoid, type HumanoidContext, type HumanoidSpec } from '../actors/humanoid.ts';
 import { GILES, OKAFOR } from '../actors/squadLooks.ts';
-import { tellsFor } from '../actors/castTells.ts';
-import { InjuryExposure, injuryWeight, inView } from '../actors/injury.ts';
 import { REACH_DY } from './enemy.ts';
 import { inPlayerView } from './perception.ts';
 import { GIVE_WAY, GiveWay, type WayEnv } from './giveWay.ts';
@@ -24,7 +22,6 @@ import {
   TASK_THREAT,
   aimFor,
   enemyWeight,
-  ladderStage,
   pickTarget,
   playerDownIsGameOver,
   type SquadEnemy,
@@ -92,9 +89,6 @@ export interface SquadEvents {
    * `impact`: where a missed shot struck the level past its target (squad-gun-discipline D5), when it struck anything.
    */
   'squad:fired': { id: SquadId; enemy: string; hit: boolean; killed: boolean; muzzle: Vec3; ejectPort: Vec3; right: Vec3; forward: Vec3; fromPistol: boolean; boost?: number; gain?: number; positional?: boolean; impact?: Vec3 };
-  'squad:infectionStage': { stage: number };
-  /** A tell played (cough, rub_forearm, flex_hand), for audio and barks. */
-  'squad:tell': { id: SquadId; tell: string };
 }
 
 declare module '../core/events.ts' {
@@ -297,7 +291,6 @@ export class SquadMate {
   private lowT = 0;
   /** Okafor's chest lamp housing: the body of the lamp his light shines from (no light of its own). */
   readonly chestLamp: THREE.Mesh | null = null;
-  private gestureT = 30;
   private gestureLeft = 0;
   private hitT = 0;
   /** The enemy grabbing him (D4, D5), the grapple's clock, when he shoves, and whether its first blow has marked him. */
@@ -720,7 +713,7 @@ export class SquadMate {
     }
 
     if (t.pose === 'panel_work') {
-      // Giles: left hand steadies near the left/lower frame (damped by guardArm when injured); right hand works across points.
+      // Giles: left hand steadies near the left/lower frame; right hand works across points.
       const fadeIn = smooth01(this.taskWorkT / 0.36);
       const fadeOut = 1 - smooth01((t.progress - 0.95) / 0.05);
       const w = fadeIn * fadeOut;
@@ -1295,38 +1288,11 @@ export class SquadMate {
     this.hp = REVIVE.maxHp * 0.5;
     this.body.setPose('squad_getUp_0', 0.5);
     this.gestureLeft = 0.9; // hold the half-up pose briefly, then stand
-    this.gestureT = 30;
     squad.emit('squad:up', { id: this.id, revived });
     if (this.id === 'medic') squad.emit('squad:noSafetyNet', { downed: false });
   }
 
-  private readonly injury = new InjuryExposure();
-  private readonly injuryEye = new THREE.Vector3();
-  private readonly injuryDir = new THREE.Vector3();
-  private readonly injuryAt = new THREE.Vector3();
-
-  /**
-   * Giles's concealed injury (design D12): hidden while Jay or Okafor is watching him or he is talking, showing once he has gone
-   * unwatched for a few seconds, during a ladder tell, and on arm-loading panel work from stage 2. Full at the reveal (stage 4).
-   */
-  private updateInjury(dt: number, squad: Squad, player: SquadPlayer): void {
-    const stage = squad.infectionStage;
-    this.injuryAt.copy(this.position).setY(this.position.y + 1.5);
-    player.eyePosition(this.injuryEye);
-    const jaySees = inView(this.injuryEye, player.viewDirection(this.injuryDir), this.injuryAt, 10, (35 * Math.PI) / 180);
-    const medic = squad.mate('medic');
-    const my = medic.body.group.rotation.y;
-    this.injuryDir.set(-Math.sin(my), 0, -Math.cos(my));
-    this.injuryEye.copy(medic.position).setY(medic.position.y + 1.6);
-    const okaforSees = !medic.downed && inView(this.injuryEye, this.injuryDir, this.injuryAt, 10, (60 * Math.PI) / 180);
-    const tell = this.gestureLeft > 0;
-    const loaded = stage >= 2 && this.task !== null && /bypass|unlock/.test(this.task.kind);
-    const exposure = this.injury.update(dt, { watched: jaySees || okaforSees, talking: this.body.speaking, spike: tell || loaded });
-    this.body.setInjury(stage >= 4 ? 1 : injuryWeight(stage, exposure), 'L');
-    this.body.setHandTwitchStage(stage);
-  }
-
-  /** Idle tells per the infection ladder (Giles only), and the get-up settle. */
+  /** Ambient idle fidgets, and the get-up settle. */
   private idleGestures(dt: number, squad: Squad): void {
     if (this.gestureLeft > 0) {
       this.gestureLeft -= dt;
@@ -1334,19 +1300,6 @@ export class SquadMate {
       return;
     }
     if (this.behaviour !== 'follow' || this.mode !== 'idle') return;
-    const rung = ladderStage(squad.infectionStage);
-    if (this.id === 'engineer' && rung.gestures.length) {
-      this.gestureT -= dt;
-      if (this.gestureT <= 0) {
-        this.gestureT = rung.gestureEvery * (0.7 + this.rng.next() * 0.6);
-        const tell = this.rng.pick(rung.gestures);
-        const pose = tell === 'cough' ? 'cough' : tell;
-        this.body.setPose(pose, 0.35);
-        this.gestureLeft = tell === 'cough' ? 0.9 : 2.2;
-        squad.emit('squad:tell', { id: this.id, tell });
-        return;
-      }
-    }
     // Ambient fidgets while standing about: shift weight, look down, tilt the head. No head turns: they already watch Jay.
     this.ambientT -= dt;
     if (this.ambientT > 0 || this.body.idlePose !== 'idle' || squad.restPose(this) !== 'idle') return;
@@ -1480,7 +1433,6 @@ export class SquadMate {
     if ((this.grapple || this.legHold) && !this.downed) {
       // Held: no follow, no give-way; he fights for himself (D5, D7).
       this.stepHeld(dt, squad);
-      if (this.id === 'engineer') this.updateInjury(dt, squad, player);
       this.body.update(dt, cameraPos);
       return;
     }
@@ -1657,7 +1609,6 @@ export class SquadMate {
     this.lastPos.copy(me);
     this.act(dt, squad, player);
     this.idleGestures(dt, squad);
-    if (this.id === 'engineer') this.updateInjury(dt, squad, player);
     this.body.update(dt, cameraPos);
   }
 }
@@ -1677,9 +1628,7 @@ export interface SquadDeps {
   difficulty?: () => SquadDifficulty;
   /** Where squad events go (barks, HUD). */
   emit?: (name: keyof SquadEvents, payload: SquadEvents[keyof SquadEvents]) => void;
-  /** Giles's voice: rasp per infection stage; laugh removed at the reveal. */
-  speech?: { setRasp(speaker: string, amount: number | null): void; setLaugh?(speaker: string, on: boolean): void } | null;
-  /** The playthrough's flags: `giles.infectionStage` drives the reveal ladder. */
+  /** The playthrough's flags (whether the squad has its guns out). */
   flags?: () => Record<string, string | number | boolean>;
   /** Jay went down with the medic down: end the run (the player is killed). */
   gameOver?: () => void;
@@ -1700,22 +1649,14 @@ export class Squad {
   /** ADR-0011 kill-share guard. */
   readonly kills = new KillShare();
   enemies: SquadEnemySource | null;
-  /** ADR-0022 ladder stage (0..3, 4 = reveal). */
-  infectionStage = 0;
   private readonly deps: SquadDeps;
   private readonly rng = new Rng('squad-fire');
   /** Where misses go: its own stream, so it never shifts the hit rolls. */
   private readonly missRng = new Rng('squad-miss');
   private wasDowned = false;
-  private stageT = 0;
   private readonly player: SquadPlayer;
   private readonly trail: THREE.Vector3[] = [];
   private placed = false;
-
-  /** The speech manager arrives after the squad is built (main.ts): Giles's rasp and laugh (ADR-0022). */
-  setSpeech(speech: NonNullable<SquadDeps['speech']>): void {
-    this.deps.speech = speech;
-  }
 
   constructor(deps: SquadDeps) {
     this.nav = deps.nav;
@@ -1910,21 +1851,6 @@ export class Squad {
     }));
   }
 
-  /** Giles's visible tells (ADR-0022): bandage once `giles.bandaged`, veins and sweat from stage 3. Restored with the flags. */
-  applyTells(bandaged: boolean): void {
-    this.mate('engineer').body.setTells(tellsFor(this.infectionStage, bandaged));
-  }
-
-  /** ADR-0022 ladder: rasp and laugh follow the stage; idle tells follow it too. */
-  setInfectionStage(stage: number): void {
-    if (stage === this.infectionStage) return;
-    this.infectionStage = stage;
-    const rung = ladderStage(stage);
-    this.deps.speech?.setRasp('engineer', rung.rasp > 0 ? rung.rasp : null);
-    this.deps.speech?.setLaugh?.('engineer', rung.laugh);
-    this.emit('squad:infectionStage', { stage });
-  }
-
   /** Somewhere a body can stand: floor under it within a step, nothing at body height. */
   standable(p: P3): boolean {
     const floor = floorHeight(p.x, p.z, p.y + MOTOR.stepHeight, MOTOR, this.nav.world);
@@ -2098,16 +2024,6 @@ export class Squad {
       return;
     }
     this.aimHeld = this.player.aimBlend > 0.5 ? this.aimHeld + dt : 0;
-    // Reveal ladder from the flags (sequences set `giles.infectionStage`).
-    this.stageT -= dt;
-    if (this.stageT <= 0 && this.deps.flags) {
-      this.stageT = 0.5;
-      const flags = this.deps.flags();
-      const v = flags['giles.infectionStage'];
-      // A missing flag is stage 0 (a restart or load from before the first tell clears the ladder).
-      this.setInfectionStage(typeof v === 'number' ? v : 0);
-      this.applyTells(flags['giles.bandaged'] === true);
-    }
     // Jay goes down: game over if the medic is already down (ADR-0011), else Okafor comes.
     const downed = this.player.downed === true;
     if (downed && !this.wasDowned && playerDownIsGameOver(this.mate('medic').downed)) {

@@ -359,19 +359,3 @@ export function enemyWeight(id: SquadId, opts: { reviving: boolean; working: boo
   if (id === 'medic') return opts.reviving ? 1.0 : 0.7;
   return opts.working ? 0.9 : 0.6;
 }
-
-// ------------------------------------------------------------------ reveal ladder
-
-/** What each `giles.infectionStage` does (ADR-0022 ladder). `reveal` is stage 4. */
-export const INFECTION_LADDER: ReadonlyArray<{ rasp: number; laugh: boolean; gestures: readonly string[]; gestureEvery: number }> = [
-  { rasp: 0, laugh: true, gestures: ['rub_forearm'], gestureEvery: 55 },
-  { rasp: 0, laugh: true, gestures: ['rub_forearm', 'flex_hand'], gestureEvery: 40 },
-  { rasp: 0.25, laugh: true, gestures: ['flex_hand', 'rub_forearm'], gestureEvery: 32 },
-  { rasp: 0.45, laugh: true, gestures: ['cough', 'flex_hand', 'rub_forearm'], gestureEvery: 24 },
-  { rasp: 0.6, laugh: false, gestures: [], gestureEvery: Infinity },
-];
-
-export function ladderStage(stage: number): (typeof INFECTION_LADDER)[number] {
-  const i = Math.max(0, Math.min(INFECTION_LADDER.length - 1, Math.floor(stage)));
-  return INFECTION_LADDER[i]!;
-}

@@ -601,11 +601,10 @@ test('Fingers wrap a held mug without entering it: no phalanx more than 3 mm ins
   assert.deepEqual(bad, [], bad.join('; '));
 });
 
-test('Fidgeting hands never enter the mug (Hale; Giles at infection stage 3)', async () => {
+test('Fidgeting hands never enter the mug (Hale, Giles)', async () => {
   const l = await cast();
-  for (const [who, stage] of [['hale', 0], ['giles', 3]] as const) {
+  for (const who of ['hale', 'giles'] as const) {
     const h = body(who, 'lean_back_mug', l);
-    h.setHandTwitchStage(stage);
     let deepest = -Infinity;
     run(h, SECONDS, false, (r) => {
       deepest = Math.max(deepest, r.deepest);

@@ -142,7 +142,7 @@ function holdRig(t: TestContext) {
   const play = (id: string) => {
     const made = ctx.nodes.length;
     const l = library.line(id);
-    const playback = player.play({ line: l, profile: library.speaker(l.speaker), at: () => ({ x: 1, y: 2, z: 3 }), rasp: null, babble: false });
+    const playback = player.play({ line: l, profile: library.speaker(l.speaker), at: () => ({ x: 1, y: 2, z: 3 }), babble: false });
     const sources = ctx.nodes.slice(made).filter((n) => n.kind === 'source') as FakeSource[];
     return { playback, sources };
   };
@@ -204,8 +204,8 @@ test('local voices use equalpower panning with 4 m full-clarity radius and 0.6 r
   ];
   const library = new DialogueLibrary(speakers, { test: { chapter: 'test', lines } });
   const player = new WebAudioVoicePlayer({ ctx: audio.ctx, master: audio.buses.voice, reverbIn: audio.voiceReverbIn });
-  player.play({ line: library.line('loc'), profile: library.speaker('engineer'), at: () => ({ x: 0, y: 1.7, z: 1 }), rasp: null, babble: false });
-  player.play({ line: library.line('pa_line'), profile: library.speaker('pa'), at: () => ({ x: 4, y: 2.5, z: 0 }), rasp: null, babble: false });
+  player.play({ line: library.line('loc'), profile: library.speaker('engineer'), at: () => ({ x: 0, y: 1.7, z: 1 }), babble: false });
+  player.play({ line: library.line('pa_line'), profile: library.speaker('pa'), at: () => ({ x: 4, y: 2.5, z: 0 }), babble: false });
   const [localPanner, paPanner] = ctx.nodes.filter((n) => n instanceof FakePanner);
   assert.equal(localPanner!.panningModel, 'equalpower');
   assert.equal(localPanner!.distanceModel, 'inverse');

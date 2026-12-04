@@ -1,0 +1,14 @@
+{
+  "headline": [
+    { "eyebrow": "SECTION 07 // DEPTH 3,840M", "title": "THALASSA", "accent": true },
+    { "eyebrow": "DIRECTED & CREATED BY", "title": "JUSTIN NGUYEN" }
+  ],
+  "sections": [
+    {
+      "title": "3D Models",
+      "models": [
+        { "asset": "Nathan Animated 003 - Walking 3D Man", "author": "Renderpeople", "licence": "CC BY 4.0", "usedAs": "Josh Burrill's Body" }
+      ]
+    }
+  ]
+}

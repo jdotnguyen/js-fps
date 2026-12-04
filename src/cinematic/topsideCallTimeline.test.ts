@@ -6,17 +6,18 @@ import { readFileSync } from 'node:fs';
 import { mp3Seconds } from '../audio/mp3TestKit.ts';
 import { samples } from '../audio/sounds/cinematic.ts';
 import { validate } from '../core/validate.ts';
-import { validateCinematic, type CinematicScene } from '../data/types/cinematic.ts';
+import { validateTopsideCall, type TopsideCallScene } from '../data/types/cinematic.ts';
 import { audioUrls, validateChapter } from '../data/types/dialogue.ts';
 import { posesJson } from '../data/poseFiles.ts';
-import { BUZZ, lensFov, phoneAt, sampleTimeline, timelineSchedule, type ShotView, type Vec3 } from './topsideCallTimeline.ts';
+import { lensFov, type ShotView, type Vec3 } from './timeline.ts';
+import { BUZZ, phoneAt, sampleTimeline, timelineSchedule } from './topsideCallTimeline.ts';
 
 const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(`../data/${rel}`, import.meta.url), 'utf8'));
 const chapter = validate(validateChapter, json('episodes/ep01/dialogue/topside_call.json'), 'data/episodes/ep01/dialogue/topside_call.json');
 const clips = new Map(chapter.lines.map((l) => [l.id, mp3Seconds(new URL(`../../public/${audioUrls(l.audio)[0]!}`, import.meta.url))]));
 const lineSeconds = (id: string): number => clips.get(id)!;
-const scene: CinematicScene = validate(
-  validateCinematic({
+const scene: TopsideCallScene = validate(
+  validateTopsideCall({
     lines: new Map(chapter.lines.map((l) => [l.id, l.speaker])),
     poses: new Set(Object.keys(posesJson.poses)),
     sounds: new Set(Object.keys(samples)),
@@ -124,7 +125,7 @@ test('the first shot: the phone is sharp against a heavily blurred room, as the 
 
 test('no two neighbouring shots share a framing', () => {
   /** Where a shot looks from, along which way, on what lens: its first framing. */
-  const framing = (s: CinematicScene['shots'][number]) => {
+  const framing = (s: TopsideCallScene['shots'][number]) => {
     const k = s.camera.keys[0]!;
     const d = distance(k.position, k.target);
     const dir = [0, 1, 2].map((a) => (k.target[a]! - k.position[a]!) / d);
@@ -157,8 +158,8 @@ test('focus: the hand close-ups are on the hand with the room a blur, and the lo
 test('the last shot: he sits up from the cut, looks nowhere, the camera pushes in and he tilts his head', () => {
   const c = shot('close');
   const before = at(c.start - 0.001).view!;
-  assert.deepEqual([before.id, before.topside.pose], ['hangUp', 'sitLeanReach']);
-  assert.deepEqual(view('close', 0).topside, { pose: 'sitUpright', look: null });
+  assert.deepEqual([before.id, before.cast.topside!.pose], ['hangUp', 'sitLeanReach']);
+  assert.deepEqual(view('close', 0).cast.topside, { pose: 'sitUpright', look: null });
   const reach = (t: number): number => distance(view('close', t).camera.position, view('close', t).camera.target);
   assert.ok(reach(shotEnd('close') - 0.01) < reach(0) - 0.02, 'it pushes in');
   near(blurOf(view('close', 0), mark('maskUpright')), 0);

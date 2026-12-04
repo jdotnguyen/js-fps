@@ -4,20 +4,9 @@
  * gets it as its `animation-delay`, so a main-thread stall during the load can delay a frame but never one cue against
  * another.
  */
-import callJson from '../data/episodes/ep01/coldOpenCall.json' with { type: 'json' };
+import type { CallCues, ColdOpenSpec } from '../data/types/coldOpen.ts';
 
-/** Where each fragment of the baked call falls (written by scripts/cold-open-bake.ts). */
-export interface CallCues {
-  duration: number;
-  cues: ReadonlyArray<{ at: number; end: number; text: string; gap?: boolean }>;
-}
-
-export const CALL: CallCues = callJson;
-
-/** On black, before the call: where we are, then the contact. */
-export const LEAD_LINES = ['THALASSA DEEP RESEARCH STATION · DOCKING RING COMMS', '03:12 — UNSCHEDULED CONTACT · OPEN CHANNEL · HALCYON'] as const;
-export const AFTERMATH = 'No further contact was made.';
-export const LATER = 'THREE DAYS LATER';
+export type { CallCues };
 
 /** A text card: in from `at`, fully up after `fade`, out from `out`, gone at `out + fade`. */
 export interface TextCue {
@@ -59,17 +48,19 @@ const GAP = 0.3;
 const LATER_HOLD = 2.0;
 export const FADE = 0.8;
 
-export function buildTimeline(call: CallCues = CALL, opts: { subtitles: boolean } = { subtitles: true }): ColdOpenTimeline {
+/** The cold open's timeline for one episode's text and baked call. */
+export function buildTimeline(spec: ColdOpenSpec, opts: { subtitles: boolean } = { subtitles: true }): ColdOpenTimeline {
+  const call = spec.call;
   const cutAt = round(CALL_AT + call.duration);
   const afterAt = round(cutAt + SILENCE);
   const afterOut = afterAt + FADE + AFTERMATH_HOLD;
   const laterAt = afterOut + FADE + GAP;
   const laterOut = laterAt + FADE + LATER_HOLD;
   const texts: TextCue[] = [
-    { id: 'lead1', text: LEAD_LINES[0], at: LEAD_AT[0], out: LEAD_OUT, fade: FADE },
-    { id: 'lead2', text: LEAD_LINES[1], at: LEAD_AT[1], out: LEAD_OUT, fade: FADE },
-    { id: 'aftermath', text: AFTERMATH, at: afterAt, out: afterOut, fade: FADE },
-    { id: 'later', text: LATER, at: laterAt, out: laterOut, fade: FADE },
+    { id: 'lead1', text: spec.lead[0], at: LEAD_AT[0], out: LEAD_OUT, fade: FADE },
+    { id: 'lead2', text: spec.lead[1], at: LEAD_AT[1], out: LEAD_OUT, fade: FADE },
+    { id: 'aftermath', text: spec.aftermath, at: afterAt, out: afterOut, fade: FADE },
+    { id: 'later', text: spec.later, at: laterAt, out: laterOut, fade: FADE },
   ];
   const subtitles = opts.subtitles
     ? call.cues.map((c) => ({ at: round(CALL_AT + c.at), end: round(CALL_AT + c.end), text: c.text, gap: !!c.gap }))

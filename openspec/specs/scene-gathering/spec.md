@@ -50,8 +50,8 @@ Because `R13d` is physically separated from the Launch Hall (`R13b`) by a solid 
 - **THEN** it completes without referencing a non-existent `D_R13b_R13d` door
 
 ### Requirement: Climax gathers in R11 before it seals
-When the climax is won, the scene SHALL wait until Jay and both squadmates are inside R11 (`gatherIn R11`) before Giles's "Doors sealing" line plays and `D_R10_R11` and `D_R13d_R11` seal. The reveal SHALL only start with Jay inside R11.
+When the climax is won, the scene SHALL wait until Jay and both squadmates are inside R11 (`gatherIn R11`) before Giles's "Doors sealing" line plays and `D_R10_R11` and `D_R13d_R11` seal.
 
 #### Scenario: The last enemy dies in the corridor
 - **WHEN** Jay kills the last climax enemy while standing in R13d
-- **THEN** the doors stay open, and the line, the seal and the reveal follow once he walks back into R11
+- **THEN** the doors stay open, and the line and the seal follow once he walks back into R11

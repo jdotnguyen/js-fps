@@ -15,8 +15,8 @@ const presetShape = {
   medPackHeal: numRange(0, 100),
   grabMashCount: numRange(1, 50),
   squadDamage: numRange(0, 2),
-  /** Scales enemy damage to squadmates (squad-hit-reactions D11); `squadDamage` is their outgoing damage. */
-  squadDamageTaken: numRange(0, 3),
+  /** Scales enemy damage to squadmates (squad-hit-reactions D11); `squadDamage` is their outgoing damage. */
+  squadDamageTaken: numRange(0, 3),
   squadAccuracy: numRange(0, 1),
   hintDelay: arr(num),
   checkpointHeal: numRange(0, 100),

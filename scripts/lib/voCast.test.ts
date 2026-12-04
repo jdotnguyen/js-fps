@@ -40,6 +40,12 @@ test('cast: only a baked speaker keeps plain takes outside the shipped clips', (
   assert.equal(clipDir('topside'), 'scripts/vo-plain');
   assert.equal(clipDir('director'), 'public/assets/vo');
   assert.equal(castFor('topside').model, 'gemini-3.8-flash-tts');
+  assert.equal(clipDir('sub_caller'), 'scripts/vo-murmur');
+});
+
+test('cast: the caller on Josh\'s phone is Topside\'s voice on his model', () => {
+  assert.equal(castFor('sub_caller').voice, castFor('topside').voice);
+  assert.equal(castFor('sub_caller').model, castFor('topside').model);
 });
 
 test('cast: a pinned accent goes into the prompt profile; speakers without one are unchanged', () => {

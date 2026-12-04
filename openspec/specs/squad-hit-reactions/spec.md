@@ -61,7 +61,7 @@ A hit SHALL play a pain reaction in the hurt mate's own cast voice, quickly afte
 - **THEN** no pain reaction plays over it
 
 ### Requirement: A wounded squadmate favours the wound
-A squadmate at half health or less SHALL move as hurt until revived or restored. He SHALL limp if his last wound was to a leg; otherwise he guards the wounded arm or side. It SHALL NOT replace Giles's concealed-injury motion when that story motion is active.
+A squadmate at half health or less SHALL move as hurt until revived or restored. He SHALL limp if his last wound was to a leg; otherwise he guards the wounded arm or side.
 
 #### Scenario: Bitten in the leg
 - **WHEN** Okafor drops to 40 health from a calf bite and walks

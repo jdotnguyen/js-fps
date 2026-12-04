@@ -14,7 +14,6 @@ import { stepWetHeight, wetLine } from './wetness.ts';
 import { rayCapsule } from './capsule.ts';
 import { BodyDamage, DEFAULT_PROFILE, HERO_BASE_HP, HERO_PROFILE, POISE_WINDOW, SHAMBLER_BASE_HP, type DamageProfile, type HitResult, type LocomotionState } from './damage.ts';
 import { BELLY_WOUND } from './heroSculpt.ts';
-import { CastTells, NO_TELLS, type Tells } from './castTells.ts';
 import { ANKLE_CLEARANCE, FootIkSolver } from './footIk.ts';
 import { HandPhysicsSolver, type FingerName } from './handPhysics.ts';
 import { LimbContactSolver, type ContactKind } from './limbContact.ts';
@@ -318,7 +317,6 @@ export class Humanoid {
   private readonly bindJoint = new Map<JointName, THREE.Vector3>();
   /** Bind-space z of the body's front surface (its most -Z skin or cloth) at each joint, found on first use. */
   private readonly frontZ = new Map<JointName, number>();
-  private castTells: CastTells | null = null;
   private stateTimer = 0;
   /** The pose `playDead` laid the body in: it picks the captured rise (infected-floor-mocap D2). */
   private lyingPose = 'corpseProne';
@@ -593,19 +591,6 @@ export class Humanoid {
   setInfection(stage: number): void {
     this.transformAnim = null;
     this.infectionLevel = THREE.MathUtils.clamp(stage, 0, 3);
-  }
-
-  /** Bandage / veins / sweat overlays for named characters (ADR-0022); built on first use. */
-  setTells(t: Tells): void {
-    if (!this.castTells) {
-      if (t.bandage === NO_TELLS.bandage && t.veins === 0 && t.sweat === 0) return;
-      this.castTells = new CastTells((name) => this.bones[name]);
-    }
-    this.castTells.set(t);
-  }
-
-  get tells(): Readonly<Tells> {
-    return this.castTells?.current ?? NO_TELLS;
   }
 
   /** Scripted transformation 0 -> 3 (ADR-0006 set pieces): growths, skin, elongation, convulsions. */
@@ -1713,8 +1698,6 @@ export class Humanoid {
       dt,
       keepElbows: this.animator.armsPlaced,
     });
-    // A favoured (injured) arm moves less and more slowly, contact pushes included (character-motion, design D12).
-    this.animator.guardArm(dt);
     this.handPhysics.update({
       group: this.group,
       bones: this.bones,
@@ -2316,7 +2299,7 @@ export class Humanoid {
   private resolveMotion(quiet = false): ReturnType<typeof resolveProfile> {
     const profile = this.spec.profile;
     const scene = profile
-      ? { sequences: motionScene.sequences, task: motionScene.tasks.get(profile) ?? null, stage: motionScene.stage, flag: (n: string) => Boolean(motionScene.flags()[n]) }
+      ? { sequences: motionScene.sequences, task: motionScene.tasks.get(profile) ?? null, flag: (n: string) => Boolean(motionScene.flags()[n]) }
       : undefined;
     return resolveProfile(this.animator.mocapLibrary, this.ctx.motionProfiles ?? sharedMotionProfiles(), profile, this.motionGender, this.motionFormal, scene, quiet, this.motionPick);
   }
@@ -2331,21 +2314,6 @@ export class Humanoid {
     const next = this.resolveMotion();
     if (next.variants.join('|') === this.animator.motion.variants.join('|')) return;
     this.animator.setMotion(next, 0.3);
-  }
-
-  /** Show a concealed injury at this weight (0..1, see injury.ts): Giles's favoured left arm. */
-  setInjury(weight: number, side: Side = 'L'): void {
-    this.animator.injuryTarget = THREE.MathUtils.clamp(weight, 0, 1);
-    this.animator.injurySide = side;
-  }
-
-  /** Infection stage for the involuntary finger twitch of characters whose hands twitch (Giles). */
-  setHandTwitchStage(stage: number): void {
-    this.handPhysics.twitchStage = stage;
-  }
-
-  get injuryWeight(): number {
-    return this.animator.injuryW;
   }
 
   // ---------------------------------------------------------------- squad-hit-reactions: reactions and wounded carriage
@@ -2416,8 +2384,7 @@ export class Humanoid {
 
   /**
    * The wounded carriage (squad-hit-reactions D9): `limpL`/`limpR` walk with the profile's limp on that leg in place of the walk;
-   * `guardL`/`guardR` hold that side's arm in over whatever base runs (`squad_guard_L`/`_R`), never while the concealed injury
-   * (`setInjury`) favours that arm, nor over a reaction, a squad or lying pose, or a pistol. Null clears it.
+   * `guardL`/`guardR` hold that side's arm in over whatever base runs (`squad_guard_L`/`_R`), never over a reaction, a squad or lying pose, or a pistol. Null clears it.
    */
   setCarriage(c: Carriage | null): void {
     this.carriageNow = c;
@@ -2452,7 +2419,6 @@ export class Humanoid {
       this.animator.mocapLibrary.releasePack(this.mocapPack);
       this.mocapPack = null;
     }
-    this.castTells?.dispose();
     this.group.removeFromParent();
     for (const m of this.meshes) m.geometry.dispose();
     // The bone texture three.js made for the skeleton (one per body); left alone it outlives the body on the GPU.

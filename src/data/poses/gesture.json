@@ -276,45 +276,6 @@
     ]
    }
   },
-  "rub_forearm": {
-   "joints": {
-    "spine": [
-     -5,
-     0,
-     0
-    ],
-    "head": [
-     -16,
-     -6,
-     0
-    ],
-    "upperArm_L": [
-     30,
-     0,
-     8
-    ],
-    "foreArm_L": [
-     72,
-     0,
-     0
-    ],
-    "upperArm_R": [
-     26,
-     0,
-     -16
-    ],
-    "foreArm_R": [
-     78,
-     0,
-     0
-    ],
-    "hand_R": [
-     0,
-     0,
-     -15
-    ]
-   }
-  },
   "flex_hand": {
    "joints": {
     "spine": [

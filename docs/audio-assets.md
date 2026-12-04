@@ -57,7 +57,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | --- | --- |
 | `ambience.ts` | Station room beds, spatial emitters, hull, water, console, hydroponics and med bay one-shots |
 | `chemSynth.ts` | Episode 2 3D chemical synthesizer valve/pour/synthesis foley and lab bay ambience |
-| `cinematic.ts` | The post-credits scene's lounge track and bass hit (`scripts/cinematic-audio-render.ts`) |
+| `cinematic.ts` | The cutscenes, which a play session never loads: the post-credits scene's lounge track, bass hit and phone (`scripts/cinematic-audio-render.ts`), and the Sub Descent's beds and one-shots (the ambience generator's `sub*` entries) |
 | `commons.ts` | The Commons chairs, tables, kitchen, coffee and murmur |
 | `creatures.ts` | Creature voices, gaits and movement, including the vent escape |
 | `docks.ts` | The dock checkpoint, the dive bay launch hall and the supply sub |

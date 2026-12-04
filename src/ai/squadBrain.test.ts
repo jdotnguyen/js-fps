@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COMBAT, KillShare, REVIVE, ReviveJob, SquadTask, TASKS, aimFor, enemyWeight, ladderStage, pickTarget, playerDownIsGameOver, type SquadEnemy, type TargetContext } from './squadBrain.ts';
+import { COMBAT, KillShare, REVIVE, ReviveJob, SquadTask, TASKS, aimFor, enemyWeight, pickTarget, playerDownIsGameOver, type SquadEnemy, type TargetContext } from './squadBrain.ts';
 
 const P = (x: number, z: number) => ({ x, y: 0, z });
 const enemy = (id: string, x: number, z: number, extra: Partial<SquadEnemy> = {}): SquadEnemy => ({ id, position: P(x, z), alive: true, ...extra });
@@ -112,13 +112,4 @@ test('the medic-down rule and enemy target weights', () => {
   assert.equal(enemyWeight('medic', { reviving: false, working: false, downed: false }), 0.7);
   assert.equal(enemyWeight('engineer', { reviving: false, working: true, downed: false }), 0.9);
   assert.equal(enemyWeight('engineer', { reviving: false, working: false, downed: false }), 0.6);
-});
-
-test('the infection ladder: rasp grows, the laugh goes at the reveal', () => {
-  assert.equal(ladderStage(0).rasp, 0);
-  assert.ok(ladderStage(2).rasp > 0);
-  assert.ok(ladderStage(3).rasp > ladderStage(2).rasp);
-  assert.ok(ladderStage(3).gestures.includes('cough'));
-  assert.equal(ladderStage(4).laugh, false);
-  assert.equal(ladderStage(9).laugh, false);
 });

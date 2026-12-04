@@ -186,7 +186,6 @@ app.innerHTML = `
         </select>
       </label>
       <label>Position <input id="pos" type="range" min="-4" max="4" step="0.5" value="0" /> <span id="posv">centre</span></label>
-      <label>Giles rasp <input id="rasp" type="range" min="0" max="1" step="0.05" value="0" /> <span id="raspv">0.00</span></label>
     </div>
   </section>
 
@@ -263,15 +262,10 @@ const filter: { query: string; chapter: string; channel: string; speaker: string
 const openGroups = new Set<string>(catalog.groups.map((g) => g.speaker));
 const channelMode = (): ChannelMode => $<HTMLSelectElement>('channel').value as ChannelMode;
 const pos = (): number => Number($<HTMLInputElement>('pos').value);
-const rasp = (): number => Number($<HTMLInputElement>('rasp').value);
 const at = (): { x: number; y: number; z: number } => ({ x: pos(), y: 0, z: -2 });
 
 $('pos').addEventListener('input', () => {
   $('posv').textContent = pos() === 0 ? 'centre' : `${pos() < 0 ? 'left' : 'right'} ${Math.abs(pos())} m`;
-});
-$('rasp').addEventListener('input', () => {
-  $('raspv').textContent = rasp().toFixed(2);
-  speech.setRasp('engineer', rasp() > 0 ? rasp() : null);
 });
 $<HTMLInputElement>('babble').addEventListener('change', (e) => {
   speech.babble = (e.target as HTMLInputElement).checked;
@@ -445,13 +439,11 @@ async function playVoEntry(entry: VoEntry, clipUrl: string, fromSequence = false
     }
 
     const profile = library.hasSpeaker(entry.speaker) ? library.speaker(entry.speaker) : library.speaker('crew');
-    const r = entry.speaker === 'engineer' && rasp() > 0 ? rasp() : null;
     const needsPos = effectiveChannel === 'pa' || (effectiveChannel === 'local' && pos() !== 0);
     const pb: VoicePlayback = player.play({
       line: playLine,
       profile,
       at: needsPos ? at : undefined,
-      rasp: r,
       babble: false,
     });
     const durMs = ((pb.duration ?? buf?.duration ?? 1.5) + 0.12) * 1000;
@@ -723,9 +715,8 @@ async function auditionSynth(speaker: string, emote: Emote): Promise<void> {
   const synthChannel: Channel = mode === 'default' || mode === 'dry' ? (speaker === 'pa' ? 'pa' : 'local') : mode;
   const line: DialogueLine = { id, speaker, text, emote, channel: synthChannel, priority: 'story', audio: null, minDuration: 0, choices: [] };
   const profile = library.speaker(speaker);
-  const r = speaker === 'engineer' && rasp() > 0 ? rasp() : null;
-  const pb = player.play({ line, profile, at: synthChannel === 'pa' || pos() !== 0 ? at : undefined, rasp: r, babble });
-  const data = renderUtterance(engine.ctx.sampleRate, profile, emote, id, { ...(r === null ? {} : { rasp: r }), ...(babble ? { babbleText: text } : {}) });
+  const pb = player.play({ line, profile, at: synthChannel === 'pa' || pos() !== 0 ? at : undefined, babble });
+  const data = renderUtterance(engine.ctx.sampleRate, profile, emote, id, babble ? { babbleText: text } : {});
   const durS = data.length / engine.ctx.sampleRate;
   window.setTimeout(() => pb.stop(false), durMsFromSeconds(durS));
   drawWave(data, `synth: ${speaker} / ${babble ? 'babble' : emote}`, durS);

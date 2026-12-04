@@ -45,6 +45,9 @@ Every speaker ID in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue
 | `crew_assistant` | **Hale's Assistant** | `Crew` *(unauthored)* | **`Despina`** | `gemini-3.8-flash-tts` | 0 | Director Hale's administrative assistant; quiet, tense, anxious around corporate secrets. |
 | `crew_mess` | **Mess Crew** | `Crew` | **`Fenrir`** | `gemini-3.8-flash-tts` | 0 | Casual off-shift station crew member in the mess hall; wry morning greeting. |
 | `crew_maint` | **Maintenance Tech** | `Crew` | **`Iapetus`** | `gemini-3.8-flash-tts` | 0 | Tired maintenance tech in the dive bay; practical, low-key warning. |
+| `josh` | **Josh Burrill** (Episode 2) | `Josh` | **`Iapetus`** | `gemini-3.1-flash-tts-preview` | 0 — `freight_josh_unseen_01` and `freight_josh_noise_01` recorded 2026-12-02, `freight_josh_release_01` (the pointer to the second console) 2026-12-03 (`freight_josh_blind_01` retired with the fan-pool kill); the eight `sub_descent_josh_*` lines of Episode 2's opening recorded 2026-12-03 (openspec `ep02-sub-descent-cinematic` D9), four of them re-cut from their batch in `scripts/vo-recuts.json` | 30s TAG marine scientist alone in the Port Wing; thoughtful, quiet and grounded, frightened but keeping his head. On the phone in the sub (`sub_descent`) he is warm, a little nervous and eager to please; each line's `direction` says so, and the profile is unchanged. Shares `crew_maint`'s voice on a different model (user's choice). |
+| `sub_caller` | **The caller on Josh's phone** (Topside, unnamed) | *(none: `"name": ""`, so no `Name:` prefix)* | **`Alnilam`**, masked and bled (§5) | `gemini-3.8-flash-tts` | 0 — 7 hidden takes recorded 2026-12-03, one request per line | Topside's voice and model, heard only as an unintelligible murmur from the earpiece in Episode 2's opening (openspec `ep02-sub-descent-cinematic` D10). His words are only in `scripts/vo-murmur/script.json`; the dialogue captions each murmur `[Indistinct voice on the line]`. |
+| `crew_freight_sci` | **Neil Ashby** (Freight Storage) | `Scientist` | **`Fenrir`** | `gemini-3.8-flash-tts` | 0 — both lines re-recorded 2026-12-02 as a last breath, one request per line | 30s TAG research scientist already bled out; weak, wet, failing voice. Episode 2 `freight_storage` only. |
 | `crew_crew_2` | **Commons bar man** | `Crew` *(unauthored)* | **`Umbriel`** | `gemini-3.8-flash-tts` | 0 — 6 lines recorded 2026-11-25 | 30s off-shift lab hand at the Commons bar; easygoing gossip who notices small odd things. Overheard talk only, spoken quietly. |
 | `crew_bar_1` | **Commons bar woman** | `Crew` *(unauthored)* | **`Autonoe`** | `gemini-3.8-flash-tts` | 0 — 6 lines recorded 2026-11-25 | 30s off-shift crew at the Commons bar; dry, unbothered, quick to brush things off. Overheard talk only, spoken quietly. |
 | `crew_wall_1` | **Commons wall woman** | `Crew` *(unauthored)* | **`Vindemiatrix`** | `gemini-3.8-flash-tts` | 0 — 6 lines recorded 2026-11-25 | 40s station clerk leaning on the Commons wall; practical, mildly teasing, slow to grow uneasy. Overheard talk only, spoken quietly. |
@@ -54,6 +57,9 @@ Every speaker ID in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue
 | `radio_hydro` | **Hydroponics** | `Hydroponics` | **`Erinome`** | `gemini-3.8-flash-tts` | 0 | Young hydroponics tech hiding in the Grow Hall; crying, whispering. Radio only. |
 | `radio_launch` | **Launch Hall** | `Launch Hall` | **`Sadaltager`** | `gemini-3.8-flash-tts` | 0 | Station diver in the Launch Hall shouting over rushing water; panicked, urgent. Radio only. |
 | `radio_halcyon` | **Halcyon crew** | `Halcyon` | **`Callirrhoe`** | `gemini-3.8-flash-tts` | — (cast 2026-11-28, openspec `intro-cold-open`) | 30s female crew member of the supply sub *Halcyon*, on an open channel three days before it docks: breathless, frightened, holding her voice down. Cold open only (`src/data/episodes/ep01/dialogue/cold_open.json`); says what the crew saw and heard, never what it is or where it came from. Shares Callirrhoe with `crew_exec_3`, far off in `R14b` and never on radio; the baked radio chain (§5) sets it apart. Radio only. |
+| `diver_a` | **Diver (trench wall)** | `Diver` | **`Umbriel`** | `gemini-3.8-flash-tts` | — (cast 2026-12-03, openspec `ep02-sub-descent-cinematic`) | 30s male TAG dive-team diver in a helmet on the trench wall, day -17; easygoing, then wary and hushed. Episode 2 cold open only; radio only. Shares Umbriel with the Commons bar man (`crew_crew_2`), never on radio. |
+| `diver_b` | **Diver (second)** | `Diver` | **`Schedar`** | `gemini-3.8-flash-tts` | — (cast 2026-12-03, openspec `ep02-sub-descent-cinematic`) | 40s male TAG diver beside the first; tired, careful, dry. Episode 2 cold open only; radio only. Shares Schedar with the Commons wall man (`crew_chat_5`). |
+| `dive_control` | **Dive Control** | `Dive Control` | **`Laomedeia`** | `gemini-3.8-flash-tts` | — (cast 2026-12-03, openspec `ep02-sub-descent-cinematic`) | 30s female surface controller on the TAG survey vessel; brisk, calm, clipped, a little strained. Episode 2 cold open only; radio only. Shares Laomedeia with the procurement clerk (`crew_exec_4`), overheard only. |
 | `crew_exec_1` | **Admin Office analyst** | `Crew` *(unauthored)* | **`Zubenelgenubi`** | `gemini-3.8-flash-tts` | 0 | 30s male TAG operations analyst in `R14b`; cautious office gossip. Overheard only. |
 | `crew_exec_3` | **Admin Office coordinator** | `Crew` *(unauthored)* | **`Callirrhoe`** | `gemini-3.8-flash-tts` | 0 | 30s female TAG compliance coordinator in `R14b`; dry, observant. Overheard only. |
 | `crew_exec_2` | **Admin Desk manager** | `Crew` *(unauthored)* | **`Sadachbia`** | `gemini-3.8-flash-tts` | 0 | 40s male logistics manager on a hushed desk call in `R14b`. Overheard only. |
@@ -118,8 +124,9 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
   - Filter chain: `highpass=f=75`, `12 ms` fade-in, `35 ms` fade-out, `loudnorm=I=-16:TP=-1.5:LRA=11`
 - **Manifest**: Each line in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue/*.json` points to `"audio": "assets/vo/<line_id>.mp3"` (or a string array for reaction pools).
 - **Generation record**: `scripts/vo-takes.json` (tracked in git). Every generated batch appends its batch name, speakers, voices, model, clip IDs and time. `--resplit` adds nothing, because it makes no new audio. A held clip is left out until `--accept` ships it, and `vo-recut.ts` adds nothing. Entries with `"source": "traced"` were reconstructed by `vo-trace.ts` for clips made before the record existed.
-- **Radio-baked clips (the cold open's Halcyon call, openspec `intro-cold-open`)**: the `cold_halcyon_*` takes ship as
-  plain VO clips, and `scripts/cold-open-bake.ts` bakes them into one radio clip,
+- **Radio-baked clips (each episode's cold open call, openspec `intro-cold-open`, `ep02-sub-descent-cinematic`)**: an
+  episode's call takes ship as plain VO clips, and `scripts/cold-open-bake.ts <episode>` (§6) bakes them. Episode 1's, the
+  `cold_halcyon_*` takes, become one radio clip,
   `public/assets/audio/ambience/cold-open-call.mp3` (sound `coldOpenCall`), writing each fragment's and dropout's time to
   `src/data/episodes/ep01/coldOpenCall.json` for the subtitles. Chain per fragment: `atrim` to its span, leading and trailing
   `silenceremove` at -42 dB (the last fragment keeps its hard end), `atempo=1.14`, `highpass=f=300`, `lowpass=f=3400`,
@@ -139,6 +146,26 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
   without the speech model (§8) nothing ships. Rerun it after any retake. `--pitch`, `--in` and `--out` bake an
   audition into another folder and leave the shipped clips alone. On the 2026-11-29 auditions, `Alnilam` passed at 0.75
   and failed a long line at 0.55, and `Iapetus` failed at 0.65.
+- **Earpiece bleed (the caller on Josh's phone, openspec `ep02-sub-descent-cinematic` D10)**: the caller's words are a
+  hidden script, `scripts/vo-murmur/script.json`, and are written nowhere else; the `sub_descent_murmur_*` dialogue lines
+  are captioned `[Indistinct voice on the line]` under speaker `sub_caller`, whose subtitle name is empty.
+  `scripts/earpiece-bleed-bake.ts` (§6) records each hidden line in Topside's voice on his model (`voCast.ts`
+  `sub_caller`, one request per line, `--record`), keeps the plain take in `scripts/vo-murmur/` (tracked) only if it
+  says its line, and bakes it. Chain: pauses inside the take capped at 0.3 s; Topside's mask (the masked-clips chain
+  below, `scripts/lib/topsideMask.ts`, without its VO tail); `atempo=1.1` (a line's `tempo` overrides it: 1.3 for
+  `murmur_03`); the earpiece band, `highpass=f=300` twice and `lowpass=f=1800` twice; the muffling,
+  `lowpass=f=650` three times; the smear, `aecho=0.8:0.85:13|27|41|59|83|113|149|181:0.6|0.55|0.5|0.45|0.4|0.35|0.3|0.25`;
+  `lowpass=f=750`; the signal's warble, `tremolo=f=6:d=0.35`; the light drive, `volume=9dB,asoftclip=type=tanh`;
+  then the script's dropouts (`volume=0` over each span) and its `cut` (`atrim`, no fade), both as fractions of the
+  take. Each clip is then set to 22 dB under the mean loudness of Josh's `sub_descent_josh_*` clips (EBU R128
+  integrated, measured by the bake; -18.8 LUFS on 2026-12-03, so the murmurs ship at about -41 LUFS), with a 12 ms
+  fade-in, a 35 ms fade-out unless cut, `alimiter`, mono 24 kHz 64 kbps. **Inverted word check**: the bake
+  transcribes each clip at Josh's loudness (full voice) and as shipped, and ships it, and points its murmur line's
+  `audio` at it, only if neither transcript recovers its hidden line: no full match, under 50% of its characters, and
+  none of its words of three or more letters (`scripts/lib/earpieceBleed.ts` `murmurLeaks`, the reverse of
+  `voCompare.ts`). Without the speech model nothing ships. The chain was tuned on 2026-12-03 until `base.en` heard no
+  word of any of the seven lines at full voice; at the first try (band 300-1800 Hz and a short smear only) it heard
+  every line. Josh's own clips are plain VO; the scene adds the cabin's room sound.
 - **Phone lines (Hale in the post-credits call, openspec `post-credits-topside-call` D2)**: the `topside_call_hale_*`
   clips ship plain and word-checked like any line; the scene plays them through its own phone filter (a bus in
   `src/cinematic/topsideCallAudio.ts`), so a retake needs no bake.
@@ -149,8 +176,17 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
 Call Node directly (avoid `npm run vo:generate -- ...` in Windows PowerShell 5.1, which strips `--` and causes the script to fall back to `--mode audition`). The model always comes from `voCast.ts`.
 
 ```bash
+# Bake an episode's cold open call from its takes (no API calls; §5): its clip under public/assets/audio/ambience/ and
+# src/data/episodes/<episode>/coldOpenCall.json. The episode is required; each episode's pieces are listed in the script.
+node --experimental-strip-types scripts/cold-open-bake.ts ep01
+
 # Bake Topside's masked clips from the takes in scripts/vo-plain/ (no API calls; §5)
 node --experimental-strip-types scripts/topside-voice-bake.ts
+
+# Bake the caller's murmur on Josh's phone from the takes in scripts/vo-murmur/ (no API calls; §5): ships only clips the
+# speech model cannot read, and wires their sub_descent_murmur_* lines. --record first records missing takes from the
+# hidden script (one Gemini request each); --retake <id1,id2> re-records those; --out <dir> auditions without shipping
+node --experimental-strip-types scripts/earpiece-bleed-bake.ts
 
 # Generate or retake specific line IDs on each speaker's pinned model
 node --experimental-strip-types scripts/vo-generate.ts --ids <id1,id2> --apply

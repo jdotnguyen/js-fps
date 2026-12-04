@@ -75,8 +75,6 @@ export interface VariantCondition {
   task?: string | string[];
   /** This story flag is set (truthy). */
   flag?: string;
-  /** Infection stage within [min, max] (4 = the reveal). */
-  stage?: [number, number];
 }
 
 /** Extra motion a scene, task or story state gives a character, layered over its everyday profile while it applies. */
@@ -99,8 +97,6 @@ export interface HandStyle {
   fidget: number;
   /** 0..1 resting curl tightness. */
   restCurl: number;
-  /** 0..1 involuntary finger twitch, scaled by the infection stage (Giles). */
-  twitch?: number;
 }
 
 export interface MotionProfile {
@@ -129,7 +125,6 @@ export interface MotionProfile {
 export interface SceneState {
   sequences: ReadonlySet<string>;
   task: string | null;
-  stage: number;
   flag: (name: string) => boolean;
 }
 
@@ -144,7 +139,6 @@ export function variantApplies(w: VariantCondition, s: SceneState): boolean {
   if (seqs && !seqs.some((id) => s.sequences.has(id))) return false;
   if (tasks && (s.task === null || !tasks.includes(s.task))) return false;
   if (w.flag !== undefined && !s.flag(w.flag)) return false;
-  if (w.stage !== undefined && (s.stage < w.stage[0] || s.stage > w.stage[1])) return false;
   return true;
 }
 
@@ -178,11 +172,6 @@ const styleShape = {
   talkArms: optional(numRange(0, 1)),
 };
 
-const stageRange: Validator<[number, number]> = (v, p) => {
-  if (!Array.isArray(v) || v.length !== 2 || v.some((x) => typeof x !== 'number')) throw new ValidationError(p, 'expected [min, max]');
-  return [v[0] as number, v[1] as number];
-};
-
 const idOrIds: Validator<string | string[]> = (v, p) => {
   if (typeof v === 'string') return v;
   if (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string')) return v as string[];
@@ -195,7 +184,7 @@ const nonEmptyIds: Validator<string[]> = (v, p) => {
 };
 
 const variantShape = obj({
-  when: obj({ sequence: optional(idOrIds), task: optional(idOrIds), flag: optional(str), stage: optional(stageRange) }),
+  when: obj({ sequence: optional(idOrIds), task: optional(idOrIds), flag: optional(str) }),
   clips: optional(keyedBy(ACTIVITIES, str, 'activity')),
   holds: optional(keyedBy(POSTURE_FAMILIES, str, 'posture family')),
   style: optional(obj(styleShape)),
@@ -212,7 +201,7 @@ const profileShape = obj({
   variants: optional(record(variantShape)),
   poses: optional(record(str)),
   hands: optional(
-    obj({ tension: numRange(0, 1), stiffness: numRange(0.6, 1.5), fidget: numRange(0, 1), restCurl: numRange(0, 1), twitch: optional(numRange(0, 1)) }),
+    obj({ tension: numRange(0, 1), stiffness: numRange(0.6, 1.5), fidget: numRange(0, 1), restCurl: numRange(0, 1) }),
   ),
 });
 

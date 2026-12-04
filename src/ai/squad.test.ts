@@ -286,49 +286,6 @@ test('Okafor opens a biometric lock in 5 s', () => {
   assert.equal(m.task, null);
 });
 
-test('the reveal ladder follows the giles.infectionStage flag: rasp, then the laugh goes', () => {
-  const rasp: Array<number | null> = [];
-  const laugh: boolean[] = [];
-  let stage = 0;
-  const { squad, events } = setup({ flags: () => ({ 'giles.infectionStage': stage }) });
-  (squad as unknown as { deps: { speech: unknown } }).deps.speech = { setRasp: (_s: string, a: number | null) => rasp.push(a), setLaugh: (_s: string, on: boolean) => laugh.push(on) };
-  const dt = 1 / 60;
-  squad.update(dt, null);
-  stage = 2;
-  for (let t = 0; t < 1; t += dt) squad.update(dt, null);
-  assert.equal(squad.infectionStage, 2);
-  assert.ok((rasp.at(-1) ?? 0) > 0);
-  stage = 4;
-  for (let t = 0; t < 1; t += dt) squad.update(dt, null);
-  assert.equal(laugh.at(-1), false);
-  assert.ok(events.some((e) => e.name === 'squad:infectionStage'));
-});
-
-test('Giles shows veins and sweat at stage 3 (no bandage/cast), and loses them when the flags go back (a restart)', () => {
-  let flags: Record<string, unknown> = {};
-  const { squad } = setup({ flags: () => flags as never });
-  const dt = 1 / 60;
-  const run = (): void => {
-    for (let t = 0; t < 0.7; t += dt) squad.update(dt, null);
-  };
-  const body = squad.mate('engineer').body;
-  run();
-  assert.deepEqual(body.tells, { bandage: false, veins: 0, sweat: 0 });
-  flags = { 'giles.infectionStage': 2, 'giles.bandaged': true };
-  run();
-  assert.deepEqual(body.tells, { bandage: false, veins: 0, sweat: 0 }, 'stage 2: no cast/bandage');
-  flags = { 'giles.infectionStage': 3, 'giles.bandaged': true };
-  run();
-  assert.deepEqual(body.tells, { bandage: false, veins: 1, sweat: 1 }, 'stage 3: veins and sweat');
-  // A load or restart from before the beat: flags come back empty.
-  flags = {};
-  run();
-  assert.deepEqual(body.tells, { bandage: false, veins: 0, sweat: 0 });
-  assert.equal(squad.infectionStage, 0);
-  // The other squadmate never gets any.
-  assert.deepEqual(squad.mate('medic').body.tells, { bandage: false, veins: 0, sweat: 0 });
-});
-
 test('a scripted squadmate is left alone by the follow AI and by restart placement', () => {
   const { squad, player } = setup();
   const dt = 1 / 60;

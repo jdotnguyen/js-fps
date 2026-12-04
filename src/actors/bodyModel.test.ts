@@ -580,7 +580,7 @@ for (const name of SCAN_BODIES) {
 
 // Talking (ADR-0027) needs a jaw: every squad model has real jaw weights on its lower face, hinged behind and below the cheek,
 // well under the eyes and ears, so the chin can drop without the skull or the throat following it.
-for (const name of ['mechanic', 'doctor', 'priya', 'sung', 'ruiz', 'bram', 'heins', 'hale', 'jay'] as const) {
+for (const name of ['mechanic', 'doctor', 'priya', 'sung', 'ruiz', 'bram', 'heins', 'hale', 'jay', 'josh'] as const) {
   test(`${name} model: a jaw joint owns weight on the lower face and hinges near the ear`, async () => {
     const m = prepareBodyModel(await loadWithoutTextures(new URL(`../../public/assets/models/squad/${name}.glb`, import.meta.url)));
     const w = worldJoints(m);

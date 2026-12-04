@@ -5,6 +5,7 @@ import giles from './cast/giles/body.json' with { type: 'json' };
 import hale from './cast/hale/body.json' with { type: 'json' };
 import heins from './cast/heins/body.json' with { type: 'json' };
 import jay from './cast/jay/body.json' with { type: 'json' };
+import josh from './cast/josh/body.json' with { type: 'json' };
 import okafor from './cast/okafor/body.json' with { type: 'json' };
 import priya from './cast/priya/body.json' with { type: 'json' };
 import ruiz from './cast/ruiz/body.json' with { type: 'json' };
@@ -24,6 +25,7 @@ export const BODY_MODEL_FILES = [
   ['data/cast/hale/body.json', hale],
   ['data/cast/heins/body.json', heins],
   ['data/cast/jay/body.json', jay],
+  ['data/cast/josh/body.json', josh],
   ['data/cast/okafor/body.json', okafor],
   ['data/cast/priya/body.json', priya],
   ['data/cast/ruiz/body.json', ruiz],

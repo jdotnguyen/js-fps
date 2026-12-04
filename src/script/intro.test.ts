@@ -527,7 +527,7 @@ async function runIntro(skipWhen: ((log: string[]) => boolean) | null, opts: { w
     if (action === 'npcAnim') {
       const a = String(step['anim']);
       // Timed gestures end back on the base pose; held ones become it (npcActor.playAnim).
-      if (!['wand_up', 'wand_down', 'rub_forearm', 'drink', 'glance', 'cough', 'gesture', 'flex_hand'].includes(a)) pose[who] = a;
+      if (!['wand_up', 'wand_down', 'drink', 'glance', 'cough', 'gesture', 'flex_hand'].includes(a)) pose[who] = a;
       log.push(`anim ${who} ${a}`);
     }
     if (action === 'npcTask' && who === 'dock_guard' && step['task'] === 'return_to_desk') {

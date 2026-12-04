@@ -97,8 +97,8 @@ export interface WorldPrep {
   sliceMs?: number;
 }
 
-export function realSharedLoaders(options: { baseUrl: string; physicsSetting: () => PhysicsSwitches; search: string; audio: AudioEngine; quality: () => string; world: () => WorldPrep | null; yieldTo?: () => Promise<void> }): SharedLoaders {
-  const { baseUrl, physicsSetting, search, audio, quality, world, yieldTo } = options;
+export function realSharedLoaders(options: { baseUrl: string; /** The call clip of the episode a New Game starts by default (`coldOpen.json`); the shared static and squelch decode with it. */ coldOpenClip?: () => string; physicsSetting: () => PhysicsSwitches; search: string; audio: AudioEngine; quality: () => string; world: () => WorldPrep | null; yieldTo?: () => Promise<void> }): SharedLoaders {
+  const { baseUrl, physicsSetting, search, audio, quality, world, yieldTo, coldOpenClip } = options;
   return {
     [ITEMS.sessionCode]: () => import('./session.ts'),
     [ITEMS.levelCode]: () =>
@@ -131,7 +131,7 @@ export function realSharedLoaders(options: { baseUrl: string; physicsSetting: ()
     // One sound per slice, so a slice stays well under a frame at the title (the session load uses batches of four).
     [ITEMS.audioSounds]: () => audio.renderSoundsAsync(undefined, { batchSize: 1 }),
     [ITEMS.audioSamples]: () => audio.loadGameplaySamples(),
-    [ITEMS.coldOpenAudio]: async () => (await import('./coldOpenClips.ts')).loadColdOpenClips((url) => audio.decodeUrl(url), baseUrl),
+    [ITEMS.coldOpenAudio]: async () => (await import('./coldOpenClips.ts')).loadColdOpenClips((url) => audio.decodeUrl(url), baseUrl, coldOpenClip?.()),
     [ITEMS.materials]: async () => {
       const [{ createMaterialsAsync, textureSizeFor }, { currentAnisotropy }] = await Promise.all([import('../render/materials.ts'), import('../render/anisotropy.ts')]);
       return createMaterialsAsync(textureSizeFor(quality()), currentAnisotropy(), baseUrl);

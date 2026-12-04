@@ -1,0 +1,100 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The cold open plays on New Game only
+A cold open belongs to an episode, named in that episode's data; Episodes 1 and 2 each have one. It SHALL play on every new
+game of its episode started from the title menu, and at no other time: not on Continue, Load game, a restart after
+death, a new game of another episode, continuing into the next episode, or a developer URL that loads a session
+directly.
+
+#### Scenario: Debug jump
+- **WHEN** the game opens with `?debug&jump=` or `?seq=`
+- **THEN** the session loads without the cold open
+
+#### Scenario: Continuing into the next episode
+- **WHEN** the player chooses Continue at the end of Episode 1's credits
+- **THEN** the next episode starts without Episode 1's cold open or its own
+
+#### Scenario: Each episode plays its own
+- **WHEN** the player starts a new game of Episode 2
+- **THEN** Episode 2's cold open plays, not Episode 1's
+
+### Requirement: The cold open's order
+On black, over radio static, the cold open SHALL show two short lines of text that place the scene and the channel. A distressed radio call SHALL then play and be cut off mid-word, followed by a silence. At most one short line of aftermath text SHALL follow, then a card naming how much later the episode begins, and then the episode's opening (its intro or its opening cinematic). It SHALL last about 25-30 s. Every line of its text SHALL come from its episode's data.
+
+#### Scenario: Watching it through
+- **WHEN** Episode 1's cold open plays without a skip on a machine that loads in under 10 s
+- **THEN** the text, the Halcyon's call, the cut-off, the silence, the aftermath line and "THREE DAYS LATER" play in that order, and the intro then fades in on the dock
+
+#### Scenario: Watching Episode 2's through
+- **WHEN** Episode 2's cold open plays without a skip on a machine that loads in under 10 s
+- **THEN** the text, the dive team's call, the cut-off, the silence, the aftermath line and "SEVENTEEN DAYS LATER" play in that order, and the opening cinematic then fades in
+
+#### Scenario: The cut-off
+- **WHEN** the call ends
+- **THEN** it stops mid-word with a squelch, the static stops, and at least 1.5 s of silence on black follows before any more text
+
+### Requirement: The call does not name the bloom
+The call SHALL be radio-processed voices of the people on the channel, in broken fragments, about 12-16 s long. It SHALL
+describe only what they saw and heard. It SHALL NOT say what the threat is or where it came from. Its words SHALL show
+as subtitles when subtitles are on, with dropouts shown as breaks.
+
+#### Scenario: Subtitles on
+- **WHEN** subtitles are on during the call
+- **THEN** its fragments show as subtitles in time with the audio, with the gaps marked
+
+### Requirement: A ready session waits for the cold open
+A session that finishes loading during the cold open SHALL show nothing and play nothing until the cold open hands off.
+The episode's opening, its intro or its opening cinematic, SHALL then start from black.
+
+#### Scenario: Load finishes mid-call
+- **WHEN** the session is ready while the call is still playing
+- **THEN** no game picture, ambience or music shows or plays until the cold open's card has faded, then the episode's opening starts
+
+### Requirement: Skipping the cold open
+Holding the skip input for the skip hold time SHALL end the cold open, using the same prompt as the intro. If the session
+is ready, the episode's opening SHALL start. If not, the loading screen SHALL show at the current progress until it is
+ready, and then fade into the episode's opening. Skipping the cold open SHALL NOT skip the intro or the opening cinematic.
+
+#### Scenario: Skip before the load is done
+- **WHEN** the player holds skip 3 s into the cold open while the session is still loading
+- **THEN** the cold open fades out, the loading screen shows the current progress, and the episode's opening starts when the load completes
+
+#### Scenario: Skip after the load is done
+- **WHEN** the player holds skip once the session is ready
+- **THEN** the episode's opening starts from black without a loading screen
+
+### Requirement: A slow load falls back to the loading screen
+If the session is not ready when the cold open ends, the loading screen SHALL show at the current progress until it is,
+then fade into the episode's opening. If the load fails during the cold open, the cold open SHALL stop and the load error
+SHALL show.
+
+#### Scenario: Load still running at the end
+- **WHEN** the cold open's card has faded and the session is not ready
+- **THEN** the loading screen shows until it is, then the episode's opening starts
+
+#### Scenario: Load fails
+- **WHEN** a required asset fails to load while the cold open plays
+- **THEN** the cold open stops and the readable load error shows
+
+## ADDED Requirements
+
+### Requirement: Each episode's cold open reaches further back
+Each episode's call SHALL take place earlier than the previous episode's, and its card SHALL name the real gap to the
+episode's start. Episode 1's is the Halcyon on day -3 ("THREE DAYS LATER"). Episode 2's is TAG's dive team on the trench
+wall on day -17 ("SEVENTEEN DAYS LATER").
+
+#### Scenario: The ladder holds
+- **WHEN** the cold opens of every episode that has one are listed in episode order
+- **THEN** each one's call is earlier than the one before it, and each card's gap matches its call's day
+
+### Requirement: Episode 2's call is the trench dive team
+Episode 2's call SHALL be TAG's dive team on the trench wall, over helmet comms with their surface control, on the
+expedition's last day. A diver SHALL bring up the fourth core and find it warm. Something SHALL then show on the wall in
+their lights, and the call SHALL be cut off mid-word. The aftermath line SHALL say the cores were recovered and the dive
+team was not.
+
+#### Scenario: What the player hears
+- **WHEN** Episode 2's call has played
+- **THEN** the player has heard the fourth core called warm and the divers turn their lights onto something, and has not heard what it was

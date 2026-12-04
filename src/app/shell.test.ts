@@ -184,7 +184,7 @@ test('SessionCoordinator hands each title its own preload and never reuses one a
 });
 
 /** A New Game from the menu with a cold open (cold-open spec, openspec intro-cold-open D6). */
-function coldOpenRig(opts: { coldOpen?: boolean; episodes?: Record<string, { level?: string; coldOpen?: boolean }> } = {}) {
+function coldOpenRig(opts: { coldOpen?: boolean; opening?: boolean; episodes?: Record<string, { level?: string; coldOpen?: boolean }> } = {}) {
   const log: string[] = [];
   const intents: unknown[] = [];
   let endCold!: (how: 'ended' | 'skipped') => void;
@@ -218,6 +218,7 @@ function coldOpenRig(opts: { coldOpen?: boolean; episodes?: Record<string, { lev
         finishLoad = () =>
           resolve({
             levelId: 'slice01',
+            ...(opts.opening ? { opening: true } : {}),
             game: {} as PlaySession['game'],
             resetTutorials: () => undefined,
             dispose: () => log.push('session:dispose'),
@@ -323,4 +324,19 @@ test('no cold open for a developer URL (?debug&jump= or ?seq=), Continue or Load
   void s.coordinator.start({ kind: 'autoLoad', plan: { levelParam: 'slice01', jump: 'r11', seq: null, enemies: null, give: null } });
   await s.flush();
   assert.ok(!s.log.includes('cold:start') && s.log.includes('loading:show'));
+});
+
+test('an episode with an opening cinematic but no cold open starts its held session once the load is shown away (opening-cinematic spec)', async () => {
+  const r = coldOpenRig({ coldOpen: false, opening: true });
+  r.coordinator.menuAdapter().newGame('ep02', 0, 'standard');
+  await r.flush();
+  r.finishLoad();
+  await r.flush();
+  assert.deepEqual(r.log.slice(-2), ['loading:hide', 'session:start']);
+  const plain = coldOpenRig({ coldOpen: false });
+  plain.coordinator.menuAdapter().newGame('ep01', 0, 'standard');
+  await plain.flush();
+  plain.finishLoad();
+  await plain.flush();
+  assert.ok(!plain.log.includes('session:start'), 'a session without a cinematic is never started twice');
 });

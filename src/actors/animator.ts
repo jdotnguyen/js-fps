@@ -151,7 +151,6 @@ const STANDING_ARMS_OVERLAY: ReadonlySet<string> = new Set([
   'talk_gesture',
   'wave',
   'point',
-  'rub_forearm',
   'flex_hand',
   'cough',
 ]);
@@ -660,11 +659,9 @@ export class Animator {
   private applyGuard(dt: number): void {
     const s = this.guardSide;
     const name = this.to.name;
-    // Never over the concealed injury on that arm (Giles's `setInjury`), a reaction or scripted beat, a squad or lying pose, or a
-    // pistol in the hands.
+    // Never over a reaction or scripted beat, a squad or lying pose, or a pistol in the hands.
     const blocked =
       !s ||
-      (this.injurySide === s && (this.injuryTarget > 0 || this.injuryW > 0.003)) ||
       this.seq !== null ||
       this.oneShot !== null ||
       this.perf !== null ||
@@ -1078,7 +1075,6 @@ export class Animator {
     }
     this.armScale = 1;
     this.updateLook(dt);
-    this.updateInjury(dt);
     this.updateInfected(dt);
     this.updateReactions(dt);
     this.addConvulsions();
@@ -1842,90 +1838,6 @@ export class Animator {
       if (clip && sampleFingers(clip, moving ? this.locoPhase : this.idlePhase, this.clipFingers, true)) w = this.mocapW;
     }
     this.clipFingerW = w;
-  }
-
-  /** 0..1 target and current weight of the injured-arm favouring (design D12; only Giles sets it). */
-  injuryTarget = 0;
-  injuryW = 0;
-  /** Which arm the injury favours. */
-  injurySide: Side = 'L';
-
-  /**
-   * Favour the injured arm: carried in against the body, elbow bent, shoulder raised a little, the head dipping toward it, and
-   * less swing while walking. Procedural until the character's own injured clips are baked (task 6.1); weighted by `injuryW`.
-   */
-  private updateInjury(dt: number): void {
-    this.injuryW += (this.injuryTarget - this.injuryW) * (1 - Math.exp(-6 * dt));
-    const w = this.injuryW;
-    if (w < 0.003 || this.twitchy) {
-      this.guardFresh = false;
-      return;
-    }
-    const s = this.injurySide;
-    const sign = s === 'L' ? 1 : -1;
-    // Hands on the job (a panel, the keyboard, a counter, a mug) stay there: the arm is not drawn in, only guarded (guardArm),
-    // so at the panel he works mostly with the other hand instead of pulling this one off the work.
-    if (!this.handsOnSomething()) {
-      const up = this.finalPose.joints[J[`upperArm_${s}`]];
-      const fo = this.finalPose.joints[J[`foreArm_${s}`]];
-      if (up) up.slerp(Animator.IDENTITY, 0.55 * w);
-      if (fo) fo.slerp(Animator.IDENTITY, 0.55 * w);
-      // +X flexes forward here (a hanging limb rotated +X swings its end toward -Z).
-      this.add(`upperArm_${s}`, 14 * w, 0, 10 * sign * w); // +Z on the left arm (-Z on the right) draws it in toward the body
-      this.add(`foreArm_${s}`, 48 * w, 6 * sign * w, 0);
-      this.add(`hand_${s}`, 8 * w, 0, 0);
-    }
-    this.add(`shoulder_${s}`, 0, 0, -6 * sign * w);
-    this.add('head', -3 * w, 4 * sign * w, 0);
-    this.add('chest', 0, 3 * sign * w, 2 * sign * w);
-  }
-
-  /** The injured hand's slow-following copy of its own world position (guarded motion). */
-  private readonly guardHand = new THREE.Vector3();
-  private readonly guardCur = new THREE.Vector3();
-  private readonly guardElbow = new THREE.Vector3();
-  private readonly guardRot = new THREE.Quaternion();
-  private guardFresh = false;
-  /** How far a fully favoured hand stays toward its slow copy (0..1), and how fast the copy follows (1/s). */
-  static readonly GUARD_DAMP = 0.75;
-  static readonly GUARD_RATE = 1.5;
-
-  /**
-   * A guarded arm moves less and more slowly (character-motion: working the panel, he works mostly with his right hand). After
-   * the pose is written, the injured hand eases toward a slow-following copy of its own world path, more so the higher the
-   * injury weight, and the arm is solved to reach it with the hand keeping its orientation. This quiets whatever moves the
-   * hand: the arm's own motion, the trunk carrying the shoulder, a hold, or the hand being pushed off the body. The body calls it
-   * after its hand-contact solve, so the slow copy follows positions already clear of the body. No allocation per frame.
-   */
-  guardArm(dt: number): void {
-    const w = this.injuryW;
-    if (w < 0.003 || this.twitchy || !this.bones[0]) {
-      this.guardFresh = false;
-      return;
-    }
-    const s = this.injurySide;
-    const up = this.bones[J[`upperArm_${s}`]];
-    const lo = this.bones[J[`foreArm_${s}`]];
-    const hand = this.bones[J[`hand_${s}`]];
-    if (!up || !lo || !hand || this.limp.has(J[`hand_${s}`]) || this.limp.has(J[`foreArm_${s}`])) return;
-    this.bones[0].updateWorldMatrix(true, true);
-    hand.getWorldPosition(this.guardCur);
-    if (!this.guardFresh) this.guardHand.copy(this.guardCur);
-    else this.guardHand.lerp(this.guardCur, 1 - Math.exp(-Animator.GUARD_RATE * dt));
-    this.guardFresh = true;
-    // Anatomical elbow pole: outward and behind the body (never in front, which would bend the elbow backwards).
-    const xSign = s === 'L' ? -1 : 1;
-    const root = this.bones[0].parent ?? this.bones[0];
-    this.guardElbow.set(xSign * 0.65, 0.9, 0.78);
-    root.localToWorld(this.guardElbow);
-    hand.getWorldQuaternion(this.guardRot);
-    // A favoured arm is guarded fully well before the favouring itself is: a half-drawn arm hovers at the body, where contact
-    // pushes come and go, and needs steadying most.
-    this.guardCur.lerp(this.guardHand, Animator.GUARD_DAMP * THREE.MathUtils.smoothstep(w, 0, 0.35));
-    solveTwoBone(up, lo, hand, this.guardCur, this.guardElbow);
-    const parentQ = lo.getWorldQuaternion(this.holdQ);
-    hand.quaternion.copy(parentQ.invert().multiply(this.guardRot));
-    hand.updateMatrixWorld(true);
   }
 
   /** Playback rate of idle clips and procedural idle life for this body (profile tempo, times crew variation). */
@@ -2697,12 +2609,6 @@ export class Animator {
   private readonly pinHand = [new THREE.Vector3(), new THREE.Vector3()];
   private readonly pinElbow = [new THREE.Vector3(), new THREE.Vector3()];
   private readonly pinRot = [new THREE.Quaternion(), new THREE.Quaternion()];
-
-  /** Whether the current pose's hands rest on something (busy arms, or a posture whose hands rest on a surface or prop). */
-  private handsOnSomething(): boolean {
-    const pose = this.to.name;
-    return Animator.ARMS_BUSY.has(pose) || poseTreatment(pose) !== null || Animator.pinsHands(postureFamily(pose));
-  }
 
   /** Families whose hands rest on something (a counter, a seat, a held mug, the keyboard): the hold must not move them. */
   private static pinsHands(fam: string | null): boolean {

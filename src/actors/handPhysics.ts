@@ -70,8 +70,6 @@ export interface HandPersonality {
   fidget: number;
   /** 0..1 resting curl tightness multiplier. */
   restCurl: number;
-  /** 0..1 involuntary finger twitch, scaled by `HandPhysicsSolver.twitchStage` (Giles's infection). */
-  twitch?: number;
 }
 
 function hashSeed(s: string): number {
@@ -383,6 +381,9 @@ export function chooseHandShape(
   if (poseName === 'sitArmsOut' || poseName === 'sitUpright') return 'surface';
   if (poseName === 'sitLeanTable') return 'relaxed';
   if (poseName === 'sitLeanReach') return side === 'R' ? 'point' : 'relaxed';
+  // Josh in the sub's front seat (data/cast/josh/poses.json; ep02-sub-descent-cinematic D8): both hands rest on his thighs,
+  // held there by the pose, palms down and the fingers lying over the curve of the leg.
+  if (poseName === 'subSitFront') return 'surface';
   if (poseName === 'panel_work') return 'pinch';
   if (ikActive) return 'surface';
   if (poseName === 'flex_hand') return side === 'R' ? 'flex' : 'relaxed';
@@ -392,7 +393,7 @@ export function chooseHandShape(
   }
   if (poseName === 'clipboard') return side === 'L' ? 'pinch' : 'relaxed';
   if (poseName === 'point') return side === 'R' ? 'point' : 'relaxed';
-  if (poseName === 'kneel_revive' || poseName === 'crouchWork' || poseName === 'rub_forearm') return 'pinch';
+  if (poseName === 'kneel_revive' || poseName === 'crouchWork') return 'pinch';
   if (poseName === 'slamWindup' || poseName === 'slamImpact' || poseName === 'hulk') return 'fist';
 
   if (speechWeight > 0.25 && speechEmote) {
@@ -422,8 +423,6 @@ export function chooseHandShape(
 
 export class HandPhysicsSolver {
   personality: HandPersonality;
-  /** Infection stage 0..4 driving `personality.twitch` (more often and sharper each stage). */
-  twitchStage = 0;
   readonly hasFingerRig: boolean;
   readonly hasForeArmTwists: boolean;
   private readonly sides: Record<Side, SideState>;
@@ -572,25 +571,20 @@ export class HandPhysicsSolver {
   }
 
   /**
-   * Fingers on a held mug: each phalanx spring eases toward its own contact target (not the MCP -> PIP -> DIP chain), fidget and
-   * the infection twitch open the grip by at most ~0.06 rad, and the written angle is clamped at the contact angle, so a spring's
+   * Fingers on a held mug: each phalanx spring eases toward its own contact target (not the MCP -> PIP -> DIP chain), fidget opens
+   * the grip by at most ~0.06 rad, and the written angle is clamped at the contact angle, so a spring's
    * overshoot can never push a finger into the mug.
    */
   private stepHeldGrip(st: SideState, held: Readonly<HeldGrip>, h: number, sideSeed: number): void {
     const p = this.personality;
-    const tw = (p.twitch ?? 0) * Math.min(1, this.twitchStage / 3);
     for (let fi = 0; fi < 5; fi++) {
       const fs = st.fingers[fi]!;
       const name = FINGER_NAMES[fi]!;
       const contact = held.contact[name];
       const maxArr = fi === 0 ? THUMB_MAX_CURL : FINGER_MAX_CURL;
-      // Opening only: a slow fidget breath, and the infection twitch as a brief release.
+      // Opening only: a slow fidget breath.
       const fRate = 0.75 + fi * 0.23;
-      let open = (0.5 + 0.5 * Math.sin(this.time * fRate + sideSeed + fi * 1.7)) * (0.006 + 0.02 * p.fidget);
-      if (tw > 0) {
-        const rate = (0.9 + fi * 0.37) * (1 + this.twitchStage * 0.6);
-        open += Math.pow(Math.max(0, Math.sin(this.time * rate + sideSeed * 2.3 + fi * 2.9)), 10 + this.twitchStage * 6) * 0.05 * tw;
-      }
+      const open = (0.5 + 0.5 * Math.sin(this.time * fRate + sideSeed + fi * 1.7)) * (0.006 + 0.02 * p.fidget);
       const springs = [fs.mcp, fs.pip, fs.dip] as const;
       const targets = HELD_TARGETS;
       const spMax = fi === 0 ? THUMB_MAX_SPLAY : MAX_SPLAY;
@@ -898,13 +892,6 @@ export class HandPhysicsSolver {
               Math.sin(this.time * (fRate * 1.9) + sideSeed * 1.3 + fi) * 0.35) *
             (0.025 + 0.055 * p.fidget);
           c += drift;
-          // Involuntary twitches (Giles: "fingers twitch while he works", rising with each infection stage).
-          const tw = (p.twitch ?? 0) * Math.min(1, this.twitchStage / 3);
-          if (tw > 0) {
-            const rate = (0.9 + fi * 0.37) * (1 + this.twitchStage * 0.6);
-            const jerk = Math.pow(Math.max(0, Math.sin(this.time * rate + sideSeed * 2.3 + fi * 2.9)), 10 + this.twitchStage * 6);
-            c += jerk * 0.32 * tw;
-          }
           // Speech beat opening/emphasis accent on the gesturing hand.
           if (input.speechWeight > 0.05 && side === input.speechPrimarySide) {
             const beatAccent =

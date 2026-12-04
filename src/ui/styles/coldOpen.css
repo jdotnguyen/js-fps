@@ -59,7 +59,7 @@
   text-align: center;
 }
 .cold-open-sub .co-out { padding: 0.35rem 0.8rem; background: rgb(0 0 0 / 0.62); }
-.cold-open-sub .co-out::before { content: 'Halcyon [radio]: '; font-weight: 700; color: #9ad0dc; }
+.cold-open-sub .co-out::before { content: var(--caller, ''); font-weight: 700; color: #9ad0dc; }
 .cold-open-sub.gap .co-out { color: rgb(223 233 236 / 0.55); letter-spacing: 0.3em; }
 .cold-open-sub.gap .co-out::before { content: none; }
 

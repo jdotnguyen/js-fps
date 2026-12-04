@@ -50,3 +50,14 @@ test("episodes: the player's body names a cast look, on playable episodes only (
   assert.throws(() => one({ ...ok, playerBody: 'security' }), /playerBody: no named look "security"/, 'a generic crew look is not a named character');
   assert.throws(() => one(ok, { 'data/episodes/ep02/episode.json': { ...soon, playerBody: 'heins' } }), /ep02\/episode\.json > playerBody: a Coming soon episode has none/);
 });
+
+test('episodes: an episode may name an opening cinematic, a Coming soon one too', () => {
+  const soon = { id: 'ep02', number: 2, title: 'Soon', status: 'comingSoon', art: 'a.webp' };
+  const ok = JSON.parse(readFileSync(new URL('episode.json', episodeDir('ep01')), 'utf8')) as Record<string, unknown>;
+  const list = validateEpisodes(
+    { 'data/episodes/ep01/episode.json': { ...ok, openingCinematic: 'sub_descent' }, 'data/episodes/ep02/episode.json': { ...soon, coldOpen: true, openingCinematic: 'sub_descent' } },
+    new Set(['slice01']),
+  );
+  assert.deepEqual(list.map((e) => e.openingCinematic), ['sub_descent', 'sub_descent']);
+  assert.throws(() => validateEpisodes({ 'data/episodes/ep01/episode.json': { ...ok, openingCinematic: 3 } }, new Set(['slice01'])), /openingCinematic/);
+});

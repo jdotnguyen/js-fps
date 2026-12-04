@@ -46,7 +46,7 @@ For a character whose body has finger bones, holding a mug in any mug or drink p
 - **AND** no finger point lies inside the handle
 
 #### Scenario: Fidgeting hands
-- **WHEN** a character with a high finger fidget (Hale) or Giles at infection stage 3 holds a mug
+- **WHEN** a character with a high finger fidget (Hale) holds a mug
 - **THEN** the fingers still move, and none enters the mug while they do
 
 ### Requirement: Fingers and thumb touch a held mug

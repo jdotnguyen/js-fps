@@ -18,7 +18,7 @@ const profiles = validateMotionProfiles(
         gender: 'm',
         variants: {
           intro: { when: { sequence: 'intro_shift_change' }, clips: { idle: 'idle_talk' }, poses: { offer_mug: 'drink' } },
-          panel: { when: { task: 'bypass', stage: [2, 4] }, clips: { crouch: 'kneel_fix' } },
+          panel: { when: { task: 'bypass', flag: 'panel_open' }, clips: { crouch: 'kneel_fix' } },
           late: { when: { flag: 'kitchen_closed' }, style: { tempo: 0.8 } },
           hush: { when: { flag: 'bram_hush' }, style: { talkArms: 0 } },
         },
@@ -48,20 +48,19 @@ test('scene variants: a sequence variant applies only while its sequence runs', 
   assert.equal(anim(h).motion.clips.idle, 'idle', 'back to everyday motion after it');
 });
 
-test('scene variants: task and stage conditions must all hold; flags are read from the game', () => {
+test('scene variants: task and flag conditions must all hold; flags are read from the game', () => {
   const h = bram();
+  const flags: Record<string, boolean> = {};
+  motionScene.flags = () => flags;
   motionScene.setTask('bram', 'bypass');
   run(h);
-  assert.equal(anim(h).motion.clips.crouch, 'crouch_idle', 'stage 0: not yet');
-  motionScene.setStage(2);
+  assert.equal(anim(h).motion.clips.crouch, 'crouch_idle', 'the task alone: not yet');
+  flags['panel_open'] = true;
   run(h);
   assert.equal(anim(h).motion.clips.crouch, 'kneel_fix');
   motionScene.setTask('bram', null);
   run(h);
   assert.equal(anim(h).motion.clips.crouch, 'crouch_idle');
-  const flags: Record<string, boolean> = {};
-  motionScene.flags = () => flags;
-  run(h);
   assert.equal(anim(h).motion.style.tempo, 1);
   flags['kitchen_closed'] = true;
   run(h);
@@ -130,7 +129,7 @@ test('talkArms 0: a talking body keeps its arms and wrists at rest; the jaw stil
 
 test("Bram's intro: no talk gestures on his arms until the coffee is served, then he talks with his hands again", () => {
   const flags: Record<string, boolean> = {};
-  const scene = (seq: boolean) => ({ sequences: new Set(seq ? ['intro_shift_change'] : []), task: null, stage: 0, flag: (n: string) => Boolean(flags[n]) });
+  const scene = (seq: boolean) => ({ sequences: new Set(seq ? ['intro_shift_change'] : []), task: null, flag: (n: string) => Boolean(flags[n]) });
   const lib = sharedMocapLibrary();
   const talkArms = (seq: boolean): number => resolveProfile(lib, sharedMotionProfiles(), 'bram', 'm', false, scene(seq), true).style.talkArms;
   assert.equal(talkArms(false), 1, 'everyday Bram gestures');

@@ -361,7 +361,6 @@ function auditionBatches(byId: Map<string, DialogueLine>): BatchSpec[] {
         'giles_cover_01',
         'okafor_legs_01',
         'okafor_quiet_01',
-        'giles_reveal_01',
       ]),
     },
     {

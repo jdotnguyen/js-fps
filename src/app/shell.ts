@@ -32,7 +32,8 @@ import { createCreditsRun } from './creditsRun.ts';
 import { runColdOpen } from './coldOpenRun.ts';
 import { keyLabel } from '../ui/hud/playerHud.ts';
 import '../ui/styles/coldOpen.css';
-import type { ColdOpenClips } from '../ui/coldOpen.ts';
+import { coldOpenFor } from './coldOpens.ts';
+import { loadColdOpenClips, type PreparedColdOpenClips } from './coldOpenClips.ts';
 import { DEFAULT_LEVEL, parseLaunchPlan } from './launch.ts';
 import { IdleGate, TITLE_SLICE_MS } from './titleIdle.ts';
 import { TitleArming } from './titleArming.ts';
@@ -166,7 +167,7 @@ export async function bootApp(): Promise<void> {
       credits: loadEpisodeCredits,
       rollEnded: (finished) => offerNextEpisode(finished),
       createScene: async (sessionGone) => {
-        const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/topsideCall.css')]);
+        const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/cinematic.css')]);
         const s = settings.get();
         return new TopsideCall({
           // Looked up late: the session leaves a fresh `#game` behind when it goes.
@@ -212,6 +213,8 @@ export async function bootApp(): Promise<void> {
       loaders: (preload, limits) =>
         realSharedLoaders({
           baseUrl: import.meta.env.BASE_URL,
+          // The title prepares the call of the episode New Game starts first: the first playable one with a cold open.
+          coldOpenClip: () => EPISODES.map((e) => (e.status === 'playable' ? coldOpenFor(e.id)?.clip : undefined)).find((c) => c !== undefined) ?? 'coldOpenCall',
           physicsSetting: () => settings.get().physics,
           search: location.search,
           audio,
@@ -292,10 +295,14 @@ export async function bootApp(): Promise<void> {
       prepareLoading: (title) => loadingScreen.reset(title),
       revealLoading: () => loadingScreen.reveal(),
       // New Game from the menu (cold-open spec); never for a URL that jumps or runs a scene (a developer load).
-      startColdOpen: (preload) =>
-        launch.autoLoad?.jump || launch.autoLoad?.seq
-          ? null
-          : runColdOpen({
+      startColdOpen: (preload, episodeId) => {
+        const spec = launch.autoLoad?.jump || launch.autoLoad?.seq ? null : coldOpenFor(episodeId ?? EPISODES[0]?.id ?? '');
+        if (!spec) return null;
+        // The title decoded the default episode's call; another episode's is decoded now (it waits on the signal loss).
+        const prepared = preload?.peek<PreparedColdOpenClips | null>(ITEMS.coldOpenAudio) ?? null;
+        const clips = prepared ? prepared.then((c) => (c && c.clip === spec.clip ? c : loadColdOpenClips((url) => menuAudio.decodeUrl(url), import.meta.env.BASE_URL, spec.clip))) : loadColdOpenClips((url) => menuAudio.decodeUrl(url), import.meta.env.BASE_URL, spec.clip);
+        return runColdOpen({
+              spec,
               parent: document.body,
               menuRoot,
               hideMenu: () => menu.hide(),
@@ -305,8 +312,9 @@ export async function bootApp(): Promise<void> {
               settings: () => settings.get(),
               skipKeys: keymap.skipCutscene,
               skipLabel: keyLabel(keymap.skipCutscene[0] ?? 'Space'),
-              clips: (preload?.peek<ColdOpenClips | null>(ITEMS.coldOpenAudio) ?? null),
-            }),
+              clips,
+            });
+      },
       hideLoading: () => loadingScreen.hide(),
       showLoadError: (msg, onBack) => loadingScreen.showError(msg, onBack),
       createPreload: () => arming.create(),

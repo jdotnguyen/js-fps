@@ -1,7 +1,7 @@
 /**
  * A squadmate's hit reactions and wounded carriage on the body (squad-hit-reactions D5, D7, D9): `playReaction` plays on game
  * time and hands the body back to the pose asked for, the collapse ends downed, the stomp strikes at `stompContactAt`, and the
- * carriage limps or guards without ever fighting the concealed injury.
+ * carriage limps or guards.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -130,18 +130,15 @@ test('another reaction or stopReaction cuts one short without its onDone', () =>
   assert.equal(h.poseName, 'idle');
 });
 
-test('guard carriage: holds the wounded side, but never the arm the concealed injury favours', () => {
+test('guard carriage: holds the wounded side, and never over a reaction', () => {
   const h = mate(GILES);
   h.setCarriage('guardL');
   assert.equal(h.carriage, 'guardL');
   run(h, 0.6);
   assert.ok(h.guardWeight > 0.99, `guard on (${h.guardWeight})`);
-  h.setInjury(0.4, 'L');
-  run(h, 0.6);
-  assert.equal(h.guardWeight, 0, 'off while the injury favours the left arm');
   h.setCarriage('guardR');
-  run(h, 0.6);
-  assert.ok(h.guardWeight > 0.99, 'the right side still guards');
+  run(h, 1.2);
+  assert.ok(h.guardWeight > 0.99, 'the right side guards too');
   h.playReaction('stomp');
   run(h, 0.4);
   assert.equal(h.guardWeight, 0, 'not over a reaction');

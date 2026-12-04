@@ -1,11 +1,13 @@
 /**
  * The New Game cold open (cold-open spec, openspec intro-cold-open D1-D3, D10): on black, over radio static, two lines of
- * text, the Halcyon's call cut off mid-word, a silence, the aftermath line and "THREE DAYS LATER". A shell overlay above
+ * text, the episode's radio call cut off mid-word, a silence, the aftermath line and the card naming the gap (all of it the
+ * episode's data, `ColdOpenSpec`). A shell overlay above
  * the loading screen, DOM, CSS and Web Audio only: the timeline is built once, the audio is scheduled on the context's
  * clock and every text node fades by CSS from the same start, so the session loading underneath cannot hitch it.
  * JavaScript wakes only at the end, on a skip, and to fill the skip prompt while the key is held. Styles: coldOpen.css.
  */
 import { SkipHold } from '../script/skipHold.ts';
+import type { ColdOpenSpec } from '../data/types/coldOpen.ts';
 import { buildTimeline, FADE, type ColdOpenTimeline } from './coldOpenTimeline.ts';
 import { h } from './dom.ts';
 import { CutsceneUi } from './hud/cutsceneUi.ts';
@@ -26,6 +28,8 @@ export interface ColdOpenAudio {
 }
 
 export interface ColdOpenOptions {
+  /** The starting episode's text and baked call (`coldOpen.json`, `coldOpenCall.json`). */
+  spec: ColdOpenSpec;
   /** The default for `start`; the shell passes the clips there once they are decoded. */
   audio?: ColdOpenAudio | null;
   /** The menu's signal loss is still running: the black and the static fade in over it (D7). */
@@ -34,7 +38,7 @@ export interface ColdOpenOptions {
   reducedMotion: boolean;
   reducedFlashing: boolean;
   skip: { seconds: number; assist: boolean; keys: readonly string[]; label: string };
-  /** `ended`: "THREE DAYS LATER" has faded to black. `skipped`: a full hold. Called once. */
+  /** `ended`: the card ("THREE DAYS LATER") has faded to black. `skipped`: a full hold. Called once. */
   onEnd(reason: 'ended' | 'skipped'): void;
 }
 
@@ -66,7 +70,7 @@ export class ColdOpen {
 
   constructor(parent: HTMLElement, opts: ColdOpenOptions) {
     this.opts = opts;
-    this.timeline = buildTimeline(undefined, { subtitles: opts.subtitles });
+    this.timeline = buildTimeline(opts.spec, { subtitles: opts.subtitles });
     const cls = ['cold-open', opts.reducedMotion ? 'reduced-motion' : '', opts.reducedFlashing ? 'reduced-flashing' : '', opts.arriving ? 'from-signal-loss' : ''].filter(Boolean).join(' ');
     // Every node is in the DOM from the start; each fades on its own CSS delay (D2).
     const texts = this.timeline.texts.map((t) => fading('p', `cold-open-text cold-open-${t.id}`, t.at, t.out, t.fade, t.text));
@@ -79,7 +83,7 @@ export class ColdOpen {
       { class: cls, role: 'region', 'aria-label': 'Opening' },
       noise,
       h('div', { class: 'cold-open-lines' }, ...texts),
-      h('div', { class: 'cold-open-subs', 'aria-live': 'polite' }, ...subs),
+      h('div', { class: 'cold-open-subs', 'aria-live': 'polite', style: `--caller:${JSON.stringify(`${opts.spec.caller} [radio]: `)}` }, ...subs),
     );
     this.skipUi = new CutsceneUi(this.root);
     parent.append(this.root);

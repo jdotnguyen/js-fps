@@ -94,7 +94,7 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
       'a fingertip tapping a smartphone glass screen on a table and the faint click of the speakerphone coming on, a soft line hiss opening up, very short, close, dry, no ringtone, no music, no voice',
     mono: true,
   },
-  // ---- Room ambient beds (10 presets authored in src/data/episodes/ep01/levels/slice01/rooms/) ----
+  // ---- Room ambient beds (10 presets authored in src/data/levels/slice01/rooms/) ----
   {
     id: 'hull_hum',
     file: 'bed-hull-hum.mp3',
@@ -2178,6 +2178,176 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     promptInfluence: 0.72,
     prompt:
       'terrifying survival horror jump scare music stinger, explosive sub-bass brass slam and violent dissonant screeching strings hitting instantly with a metallic industrial boom, pulsing frantic low tension tail fading into dread, Alien Isolation style horror cue, no voice, no speech',
+  },
+
+  // ---- Episode 2's Sub Descent (openspec ep02-sub-descent-cinematic D5, D9, D12): Josh's personnel sub descending to
+  // the station. Registered in src/audio/sounds/cinematic.ts, so a play session never loads them. ----
+  {
+    // The deep sea heard through the hull, under the motor and the water (ep02-sub-descent-cinematic D9, task 13.8).
+    id: 'subDeepAmbience',
+    file: 'bed-sub-deep-sea.mp3',
+    category: 'bed',
+    loop: true,
+    duration: 26,
+    promptInfluence: 0.5,
+    loopCrossfade: 2,
+    prompt:
+      'seamless loop of the deep ocean heard from inside a small submersible far below the surface: a vast low subsonic pressure drone, slow distant whale-like groans and far-off resonant tones very faint and far away, soft deep water rumble, dark and enormous and calm, constant, no motor, no clicks, no beeps, no sonar ping, no bubbles, no music, no voice',
+  },
+  {
+    id: 'subMotorHum',
+    file: 'bed-sub-motor-hum.mp3',
+    category: 'bed',
+    loop: true,
+    duration: 24,
+    promptInfluence: 0.5,
+    loopCrossfade: 1.5,
+    prompt:
+      'seamless loop inside the small cramped steel cabin of a deep-sea personnel submersible: the steady electric hum of its thruster motors through the hull, an audible low mechanical drone with a soft electric motor whine on top, a very slow subtle swell in pitch, gentle cabin air fan hiss, constant and even, no clicks, no beeps, no sonar, no music, no voice',
+  },
+  {
+    id: 'subHullWater',
+    file: 'bed-sub-hull-water.mp3',
+    category: 'bed',
+    loop: true,
+    duration: 24,
+    promptInfluence: 0.45,
+    prompt:
+      'seamless loop of ocean water streaming and rushing over the outside of a small submersible hull as it descends, heard from inside the cabin: a steady muffled whooshing flow of water against steel, soft swirling turbulence and gentle gurgling wash, continuous, no bubbles popping, no clicks, no motor, no music, no voice',
+  },
+  {
+    id: 'subHullCreak1',
+    file: 'oneshot-sub-hull-creak-1.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.2,
+    promptInfluence: 0.65,
+    prompt:
+      'a short sharp creak of a steel hatch frame flexing under deep-sea pressure inside a small submarine, a high tense metallic squeal and groan of metal grinding on metal, close, dry, no low rumble, no bass, no impact, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'subHullCreak2',
+    file: 'oneshot-sub-hull-creak-2.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.8,
+    promptInfluence: 0.65,
+    prompt:
+      'short tense creak and tick of steel hull plates flexing under deep ocean pressure inside a small submersible, a dry metallic stress pop and a brief strained squeak, close, no music, no voice',
+    mono: true,
+    trim: { maxSeconds: 1.75, fadeOut: 0.35 },
+  },
+  {
+    id: 'subHullCreak3',
+    file: 'oneshot-sub-hull-creak-3.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.6,
+    promptInfluence: 0.65,
+    prompt:
+      'long low metallic creaking of a submarine pressure hull settling as it sinks deeper, a slow rising steel groan with a faint ringing resonance, heard from inside a small cabin, no bang, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'subPressureGroan1',
+    file: 'oneshot-sub-pressure-groan-1.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4.2,
+    promptInfluence: 0.6,
+    prompt:
+      'a deep long low-frequency groan of a steel submarine hull under immense deep-sea pressure, a slow heavy bending moan of thick metal, sub-bass rumble, heard from inside, ominous, no impact, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'subPressureGroan2',
+    file: 'oneshot-sub-pressure-groan-2.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4.8,
+    promptInfluence: 0.6,
+    prompt:
+      'very low drawn-out pressure groan of a deep-diving submersible hull, massive slow straining steel with a dark resonant rumble that swells and fades, deep underwater, no bang, no music, no voice',
+    mono: true,
+    trim: { maxSeconds: 4.75, fadeOut: 0.9 },
+  },
+  {
+    id: 'subSonarPing',
+    file: 'oneshot-sub-sonar-ping.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.6,
+    promptInfluence: 0.7,
+    prompt:
+      'a single active sonar ping from a submarine heard through the hull: one clean soft sine ping with a long underwater ring, then its faint distant echo returning, deep ocean, only one ping, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'subBallastHiss',
+    file: 'oneshot-sub-ballast-hiss.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.6,
+    promptInfluence: 0.65,
+    prompt:
+      'a small submersible trimming its ballast tanks: a pressurized air hiss through a valve and a burst of muffled bubbling water outside the hull, heard from inside the cabin, fading out, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'subFlickerBuzz',
+    file: 'oneshot-sub-flicker-buzz.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.8,
+    promptInfluence: 0.7,
+    prompt:
+      'a short electrical buzz and crackle as cabin lights brown out and flicker for a moment, a stuttering mains hum with a couple of small relay ticks, close, dry, very short, no beeps, no music, no voice',
+    mono: true,
+  },
+  {
+    id: 'subShapeMoan',
+    file: 'oneshot-sub-shape-moan.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3.6,
+    promptInfluence: 0.6,
+    prompt:
+      'a vast distant whale-like animal moan heard far away through deep ocean water, very low and soft, a slow deep mournful call muffled by the water, eerie and huge, not a scream, not a roar, no music, no voice',
+  },
+  {
+    id: 'subCallDropout',
+    file: 'oneshot-sub-call-dropout.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2,
+    promptInfluence: 0.65,
+    prompt:
+      'a mobile phone call breaking up and dropping: harsh digital crackle, garbled stuttering compressed audio artifacts and glitches, then the line suddenly going dead into silence, heard from a phone earpiece, no words, no beeps, no music',
+    mono: true,
+  },
+  {
+    id: 'subSurfacing',
+    file: 'oneshot-sub-surfacing.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3.6,
+    promptInfluence: 0.6,
+    prompt:
+      'a small submarine breaking the surface of an indoor moon pool: bright splashing water, a loud rush of seawater cascading and pouring off a steel hull, splashes slapping the water and the concrete edges, then water streaming and dripping off, echoing enclosed concrete hall, no rumble, no music, no voice',
+  },
+  {
+    id: 'subDockingClamps',
+    file: 'oneshot-sub-docking-clamps.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3,
+    promptInfluence: 0.7,
+    prompt:
+      'one heavy hydraulic docking clamp slamming shut on a submarine hull: a single deep metallic clunk with an instant sharp attack, then a short reverberant steel ring decaying in an enclosed concrete chamber, only one hit, no second impact, no music, no voice',
+    // The picture cuts to black on its first transient, and its tail is over within 4 s (spec sub-descent-scene).
+    trim: { startThresholdDb: -28, maxSeconds: 3.5, fadeOut: 0.5 },
+    bassBoostDb: 8,
   },
 ];
 
