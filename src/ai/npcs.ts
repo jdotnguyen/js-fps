@@ -18,6 +18,7 @@ import type { RoutineBody } from './cookBrew.ts';
 import type { Squad, SquadId, SquadMate } from './squad.ts';
 import type { KillTable } from '../data/types/kills.ts';
 import { DockGuardRoutine } from './dockGuardRoutine.ts';
+import { carriedHand, carriedWrap, makeCarriedProp } from './carriedProps.ts';
 import { KillDirector, type KillWorld } from './npcKills.ts';
 import type { KillAttacker } from './killAttacker.ts';
 
@@ -1308,11 +1309,16 @@ export class NpcDirector {
     const event = typeof step['event'] === 'string' ? step['event'] : null;
     if (!this.isSquad(npc)) a.ambient = false;
     else this.hold(npc);
+    // An item with a model (carriedProps.ts) shows in the hand: one held out until it is taken, or one asked for from the
+    // moment it is handed over (the case Hale carries off).
+    const receive = step['receive'] === true;
     if (instant) {
       this.endOffer(npc, a);
+      if (receive) this.carry(a, item, true);
       return Promise.resolve();
     }
     a.offering = item;
+    if (!receive) this.carry(a, item, false);
     // `pose`: the step's own held-out pose (an open hand asking for something, ep02-josh-arrival D6).
     const asked = typeof step['pose'] === 'string' && this.deps.ctx.poses.has(step['pose']) ? step['pose'] : null;
     const pose = asked ?? (this.deps.ctx.poses.has(`offer_${item}`) ? `offer_${item}` : 'offer_mug');
@@ -1332,6 +1338,7 @@ export class NpcDirector {
         enabled: () => a.offering === item,
         use: () => {
           this.endOffer(npc, a);
+          if (receive) this.carry(a, item, true);
           if (event) this.deps.emit?.(event, { npc, item });
         },
       });
@@ -1344,9 +1351,20 @@ export class NpcDirector {
     this.offers.get(npc)?.();
     this.offers.delete(npc);
     if (a.offering === null && !OFFER_POSE.test(a.body.idlePose)) return;
+    // The item held out goes with the offer, taken or not.
+    if (a.offering !== null && a.body.carrying('R')?.userData['item'] === a.offering) a.body.setCarried(null, 'R');
     a.offering = null;
     a.ambient = !this.isSquad(npc);
     a.resetPose('idle');
+  }
+
+  /** Put `item`'s model in the NPC's hand, if it has one (carriedProps.ts): held out, or handed over to it. */
+  private carry(a: NpcActor, item: string, received: boolean): void {
+    const side = carriedHand(item, received);
+    const object = makeCarriedProp(item, a.body.handBones, side);
+    if (!object) return;
+    object.userData['item'] = item;
+    a.body.setCarried(object, side, side === 'R' ? carriedWrap(item) : null);
   }
 
   /** Is there an open offer from this NPC (tests, HUD)? */

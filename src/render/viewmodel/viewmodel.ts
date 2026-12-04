@@ -6,11 +6,24 @@ import type { EventBus } from '../../core/events.ts';
 import type { Input } from '../../core/input.ts';
 import { PISTOL_RELOAD } from '../../game/pistolTiming.ts';
 import { disposeTexture } from '../materials.ts';
+import { makeStationRadio } from '../../world/kit/stationRadio.ts';
 import { buildPowerCellMesh } from '../../world/kit/transitPuzzles.ts';
 import type { ClipName, GlbWeapon, PlayOptions } from './glbWeapons.ts';
 import type { WeaponId } from './rig.ts';
 
-export type HeldPropKind = 'power_cell';
+export type HeldPropKind = 'power_cell' | 'station_radio';
+
+/**
+ * Where each camera-space held prop sits (camera space, m and rad): x across, y from `down` (out of view below) to `up`,
+ * z from `zDown` to `zUp`, pitched forward `pitchDown` on the way up to `pitchUp`, turned `yaw`. `hidesArms`: the
+ * body's own arms are hidden while it shows, as under a weapon.
+ */
+const HELD_POSES: Readonly<Record<HeldPropKind, { x: number; down: number; up: number; zDown: number; zUp: number; pitchDown: number; pitchUp: number; yaw: number; hidesArms: boolean }>> = {
+  // power-cell-dock spec: the battery in lower-mid view.
+  power_cell: { x: 0.08, down: -0.74, up: -0.34, zDown: -0.52, zUp: -0.58, pitchDown: 0.55, pitchUp: 0.14, yaw: -0.28, hidesArms: true },
+  // research-wing spec: the station radio raised a little into the lower right, its display to the eye, for Voss's call.
+  station_radio: { x: 0.2, down: -0.6, up: -0.165, zDown: -0.4, zUp: -0.44, pitchDown: 0.15, pitchUp: -0.25, yaw: -0.35, hidesArms: false },
+};
 
 declare module '../../core/events.ts' {
   interface EventMap {
@@ -333,6 +346,9 @@ export class Viewmodel {
   private readonly fill: THREE.PointLight;
   private readonly heldGroup: THREE.Group;
   private heldKind: HeldPropKind | null = null;
+  /** The kind on screen: the one held, or the one being put away until it is out of view. */
+  private heldShown: HeldPropKind = 'power_cell';
+  private readonly heldModels = {} as Record<HeldPropKind, THREE.Object3D>;
   private heldBlend = 0;
   private readonly tmp = new THREE.Vector3();
   private readonly offFootstep: () => void;
@@ -412,6 +428,21 @@ export class Viewmodel {
       }
     });
     this.heldGroup.add(cellMesh);
+    this.heldModels.power_cell = cellMesh;
+    // The radio, with its display (-Z) turned to the eye; its own materials, as the cell's.
+    const radio = makeStationRadio();
+    radio.name = 'viewmodel_station_radio';
+    radio.rotation.y = Math.PI;
+    radio.traverse((o) => {
+      o.frustumCulled = false;
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = false;
+        o.material = (o.material as THREE.Material).clone();
+      }
+    });
+    radio.visible = false;
+    this.heldGroup.add(radio);
+    this.heldModels.station_radio = radio;
     this.heldGroup.visible = false;
     this.heldGroup.position.set(0.08, -0.74, -0.58);
     this.group.add(this.heldGroup);
@@ -495,25 +526,31 @@ export class Viewmodel {
    * meanwhile and draws them otherwise (first-person-body spec, player-body-in-game D5). As of the last `update`.
    */
   get armsShown(): boolean {
-    return this.group.visible && (this.rigs[this.current].root.visible || this.heldGroup.visible);
+    return this.group.visible && (this.rigs[this.current].root.visible || (this.heldGroup.visible && HELD_POSES[this.heldShown].hidesArms));
   }
 
-  /** Currently carried camera-space prop (`power_cell`) or `null` when carrying a weapon. */
+  /** Currently carried camera-space prop (`power_cell`, `station_radio`) or `null` when carrying a weapon. */
   get heldProp(): HeldPropKind | null {
     return this.heldKind;
   }
 
   /**
-   * Show or stow a camera-space held prop (power-cell-dock spec): lowers the weapon and raises the glowing
-   * battery from the bottom of the screen into lower-mid view without hand meshes.
+   * Show or stow a camera-space held prop: lowers the weapon and raises the item from the bottom of the screen into view
+   * without hand meshes (the glowing battery, power-cell-dock spec; the station radio, research-wing spec). Switching to
+   * another kind swaps it at once; null lowers it out of view.
    */
   setHeldProp(kind: HeldPropKind | null, instant = false): void {
     this.heldKind = kind;
+    if (kind) this.showHeld(kind);
     if (instant) {
       this.heldBlend = kind ? 1 : 0;
-      this.heldGroup.visible = kind !== null;
-      this.heldGroup.position.set(0.08, kind ? -0.34 : -0.74, -0.58);
+      this.updateHeldProp();
     }
+  }
+
+  private showHeld(kind: HeldPropKind): void {
+    this.heldShown = kind;
+    for (const k of Object.keys(this.heldModels) as HeldPropKind[]) this.heldModels[k].visible = k === kind;
   }
 
   /** True while a pistol or shotgun reload animation is in progress. */
@@ -645,13 +682,14 @@ export class Viewmodel {
     const bobX = Math.cos(this.bobPhase) * 0.008 * this.bobAmp * motion;
     const bobY = Math.abs(Math.sin(this.bobPhase)) * 0.011 * this.bobAmp * motion;
     const breath = Math.sin(this.breathPhase) * 0.004 * motion;
-    const y = lerp(-0.74, -0.34, t) + bobY + breath;
-    const x = 0.08 + bobX + this.swayX.x * 0.012 * motion;
-    const z = lerp(-0.52, -0.58, t);
+    const p = HELD_POSES[this.heldShown];
+    const y = lerp(p.down, p.up, t) + bobY + breath;
+    const x = p.x + bobX + this.swayX.x * 0.012 * motion;
+    const z = lerp(p.zDown, p.zUp, t);
     this.heldGroup.position.set(x, y, z);
     this.heldGroup.rotation.set(
-      lerp(0.55, 0.14, t) + this.swayY.x * 0.06 * motion,
-      -0.28 - this.swayX.x * 0.08 * motion,
+      lerp(p.pitchDown, p.pitchUp, t) + this.swayY.x * 0.06 * motion,
+      p.yaw - this.swayX.x * 0.08 * motion,
       -bobX * 1.4,
     );
   }

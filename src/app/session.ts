@@ -327,7 +327,7 @@ const WING_DOORS = [
  * A story jump clears them all, then sets those of everything before its landing.
  */
 const WING_STORY_FLAGS = [
-  'wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met', 'wing_batch47_done',
+  'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
   'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_trails', 'wing_fire', 'wing_service', 'wing_josh_dead', 'act_jay',
   // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the directive read, the dock reached.
   'wing_jay_goal', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock',
@@ -336,7 +336,7 @@ const WING_STORY_FLAGS = [
  * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
  * lands, Neil is at his bench and the bio-synthesizer is ready (ep02-josh-arrival D7, ep02-synth-lab D8).
  */
-const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met'] as const;
+const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met'] as const;
 /** The story's items and hand-off flags, cleared by every story jump and given back by those past them. */
 const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
@@ -345,6 +345,8 @@ const WING_OBJECTIVES = [
 ] as const;
 /** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
 const WING_DOCUMENTS = ['wing_vault_signin', 'wing_vault_b_record', 'wing_josh_badge', 'wing_batch47_label', 'wing_hale_directive'] as const;
+/** Seconds after a story line ends before a tutorial pop-up may open (none between the lines of one exchange). */
+const TUTORIAL_STORY_GAP = 1.5;
 /** Freight storage played through to its escape (ep02-josh-death D9): the jumps out of freight set its four flags. */
 const FREIGHT_DONE = { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true, freight_escaped: true } as const;
 const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
@@ -358,7 +360,7 @@ const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> 
 const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; restart?: string; then?: string }>> = {
   josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
   josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
-  josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_voss_called'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
+  josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_batch47: { anchor: 'josh_batch47_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
   // Batch 47 made, walking up the spine to the vault desk, whose guards stop him (ep02-vault-checkpoint D8).
   josh_vaults: { anchor: 'josh_vaults_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
@@ -1160,6 +1162,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     level?.setFlagSource(() => game.flags);
 
     let setWayfindingSpotlight: ((on: boolean) => void) | null = null;
+    /** When a story line last played (game time, s): tutorial pop-ups wait TUTORIAL_STORY_GAP after it. */
+    let lastStoryLineAt = -Infinity;
     const tutorials = new TutorialPrompts({
       parent: uiRoot,
       events,
@@ -1169,7 +1173,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       bindings: (a) => keymap[a],
       mode: () => game.mode,
       playTime: () => game.playTime,
-      onRails: () => player.onRails || (sequences?.skippable ?? false),
+      // A pop-up pauses the game: never over a story line, nor in the short gap between two (a radio call's lines).
+      onRails: () => {
+        if (speech?.speaking()?.priority === 'story') lastStoryLineAt = game.playTime;
+        return player.onRails || (sequences?.skippable ?? false) || game.playTime - lastStoryLineAt < TUTORIAL_STORY_GAP;
+      },
       sequenceRunning: (id) => sequences?.isRunning(id) ?? false,
       flashlightOn: () => flashlight.on,
       focusId: () => interactions.focus?.target.id ?? null,
@@ -2250,6 +2258,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     events.on('cell:held' as never, (p: { held?: boolean }) => {
       viewmodel?.setHeldProp(p?.held === true ? 'power_cell' : null);
+    });
+    // `player:hold` { item } (a scene's emit): that item rises into view from the bottom of the screen, without hands; an
+    // empty item lowers it away (the station radio on the dock, ep02 arrival). Reset, restart and death clear it as above.
+    events.on('player:hold' as never, (p: { item?: string }) => {
+      const item = p?.item === 'station_radio' ? p.item : null;
+      viewmodel?.setHeldProp(item);
     });
     events.on('player:died', () => viewmodel?.setHeldProp(null, true));
     events.on('world:sfx', (ev) => propAudio?.onWorldSfx(ev, camera.position));

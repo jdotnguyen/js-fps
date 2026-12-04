@@ -2374,6 +2374,19 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -36, maxSeconds: 3.4, fadeOut: 0.6 },
     mono: true,
   },
+  // ---- The station radio Hale hands Josh: it chirps as it comes on in his hand ----
+  {
+    id: 'wingRadioBlip',
+    file: 'oneshot-wing-radio-blip.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.8,
+    promptInfluence: 0.7,
+    prompt:
+      'a handheld two-way walkie-talkie radio being switched on in the hand: one short bright electronic chirp beep, then a very brief crackle of squelch static that cuts off clean, close and dry, small plastic radio speaker, no voice, no music',
+    trim: { startThresholdDb: -34, maxSeconds: 0.7, fadeOut: 0.1 },
+    mono: true,
+  },
   // ---- The dock decontamination room's cycle: lockdown, then the overhead spray bars ----
   {
     id: 'wingDeconLock',

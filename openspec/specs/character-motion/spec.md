@@ -202,3 +202,12 @@ The shared gesture pose library SHALL include a standing `point` gesture pose th
 #### Scenario: Giles turns and points toward the spare power cell in R11
 - **WHEN** `r11_power_bay` turns Giles toward `anchor:r11_spare_battery` and triggers his `point` gesture
 - **THEN** Giles rotates smoothly to face the south platform trolley, raises his right arm forward in a readable pointing posture without clipping his torso, and blends smoothly back to idle or console work once the beat completes
+
+### Requirement: Turning on the spot steps round, unhurried
+A standing character turning on the spot SHALL step round with the turn, each step turning it about 40°, no faster than
+about two steps a second; a correction of under about 20° SHALL turn on the planted feet without stepping. A crew NPC
+SHALL turn on the spot at no more than about 2 rad/s unless a scene asks for a faster turn.
+
+#### Scenario: Setting off the other way
+- **WHEN** a crew member standing facing the player sets off on a walk the other way
+- **THEN** it turns round in a few unhurried steps before walking, not a quick shuffle of many small ones

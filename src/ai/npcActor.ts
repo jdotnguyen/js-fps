@@ -85,7 +85,15 @@ export const NPC_TUNING = {
   sleepDistance: 28,
   hideDistance: 45,
   turnRate: 3.2,
+  /**
+   * The most an NPC turns (rad/s) while standing or barely moving: turning on the spot it steps round (Animator's pivot,
+   * about 40 degrees a step, two steps a second), so a faster spin reads as a flurry of tiny steps.
+   */
+  inPlaceTurnRate: 2,
 } as const;
+
+/** Below this ground speed (m/s) a body turning is turning on the spot. */
+const IN_PLACE_SPEED = 0.3;
 
 /** Base poses of someone working or seated in place: never shoved off their station. */
 const WORK_POSES: ReadonlySet<string> = new Set(['typing', 'sit_idle', 'sit_typing', 'sit_typing_cctv', 'panel_work', 'biometric_scan', 'crouchWork', 'kneel_revive', 'wand_place', 'chair_pull']);
@@ -638,7 +646,10 @@ export class NpcActor {
     }
     this.lastPos.copy(me);
     // Standing: step aside when Jay walks into us, and come back once he has moved on.
-    let steerOpts: { turnRate: number; accel: number } = { turnRate: this.move?.turnRate ?? NPC_TUNING.turnRate, accel: this.move?.accel ?? 2.4 };
+    // Setting off with a sharp turn to make (or rounding a corner it slows almost to a stop for), it turns on the spot.
+    // A move's own turn rate (a scripted beat) is kept as asked.
+    const turnRate = this.move?.turnRate ?? (this.body.speed < IN_PLACE_SPEED ? NPC_TUNING.inPlaceTurnRate : NPC_TUNING.turnRate);
+    let steerOpts: { turnRate: number; accel: number } = { turnRate, accel: this.move?.accel ?? 2.4 };
     if (!this.move) {
       const g = this.giveWay(dt, env, desired);
       if (g > 0) {
@@ -665,7 +676,7 @@ export class NpcActor {
     } else {
       // Settle: decelerate crisply in place, then turn to the scripted facing.
       const face = this.faceYaw !== null ? dirOf(this.faceYaw, tmpA) : null;
-      const vel = this.body.steer(face, dt, { maxSpeed: 0, turnRate: this.faceRate ?? 3.4, accel: 7 });
+      const vel = this.body.steer(face, dt, { maxSpeed: 0, turnRate: this.faceRate ?? NPC_TUNING.inPlaceTurnRate, accel: 7 });
       if (vel.lengthSq() > 1e-6 && env.colliders) {
         moveBody(this.motor, vel.x * dt, vel.z * dt, dt, MOTOR, env.colliders);
         this.body.group.position.set(this.motor.x, this.motor.y, this.motor.z);

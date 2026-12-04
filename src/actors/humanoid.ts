@@ -15,7 +15,7 @@ import { rayCapsule } from './capsule.ts';
 import { BodyDamage, DEFAULT_PROFILE, HERO_BASE_HP, HERO_PROFILE, POISE_WINDOW, SHAMBLER_BASE_HP, type DamageProfile, type HitResult, type LocomotionState } from './damage.ts';
 import { BELLY_WOUND } from './heroSculpt.ts';
 import { ANKLE_CLEARANCE, FootIkSolver } from './footIk.ts';
-import { HandPhysicsSolver, type FingerName } from './handPhysics.ts';
+import { HandPhysicsSolver, type FingerName, type HandDetailBone } from './handPhysics.ts';
 import { LimbContactSolver, type ContactKind } from './limbContact.ts';
 import type { ColliderQuery } from './motor.ts';
 import { SLAM, SlamState } from './slam.ts';
@@ -550,6 +550,34 @@ export class Humanoid {
   get pistol(): HeldPistolParts | null {
     const held = this.heldNow === 'pistol' ? this.heldItems.get('pistol') : undefined;
     return held?.visible ? pistolParts(held) : null;
+  }
+
+  /**
+   * Something carried in a hand outside the pose-driven held items: an item an NPC holds out or has been handed
+   * (`npcOffer`, ai/carriedProps.ts), already placed in that hand's frame. Null puts it away; the old one's geometry is
+   * freed (its materials are shared).
+   */
+  setCarried(object: THREE.Object3D | null, side: 'L' | 'R' = 'R', wrap: SolvedItem | null = null): void {
+    // `wrap`: the right hand's fingers close round it with that item's solved wrap (no wrap: as the pose leaves them).
+    if (side === 'R') this.carriedWrapR = object ? wrap : null;
+    const old = this.handProps[side];
+    if (old === object) return;
+    if (old) {
+      old.removeFromParent();
+      old.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    }
+    this.handProps[side] = object;
+    if (object) this.bones[side === 'R' ? 'hand_R' : 'hand_L'].add(object);
+  }
+
+  /** What `setCarried` put in that hand. */
+  carrying(side: 'L' | 'R' = 'R'): THREE.Object3D | null {
+    return this.handProps[side];
+  }
+
+  /** The right hand's calibrated finger bones, for placing a carried object in its grip (undefined: none). */
+  get handBones(): readonly HandDetailBone[] | undefined {
+    return this.geo.handBones;
   }
 
   /** The item in the right hand right now, if any (tests). */
@@ -1727,7 +1755,7 @@ export class Humanoid {
       clipFingerWeight: this.animator.clipFingerW,
       // Solved contact wrap for mug, pistol, and wand when finger bones exist; radius fallback only for hands without solved grip.
       heldRadiusR: this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
-      heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : null,
+      heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : this.carriedWrapR ? heldGripFor(this.geo.handBones, this.carriedWrapR) : null,
     });
     this.keepHandsOffFloor(dt);
     this.updateLatchReach(dt);
@@ -1935,6 +1963,8 @@ export class Humanoid {
   private smoothAccelX = 0;
   private smoothAccelZ = 0;
   private readonly footIk = new FootIkSolver();
+  private readonly handProps: Record<'L' | 'R', THREE.Object3D | null> = { L: null, R: null };
+  private carriedWrapR: SolvedItem | null = null;
   /** ADR-0029: a mug in the right hand while the pose is a mug or drink pose (made on first use). */
   private readonly heldItems = new Map<HeldItem, THREE.Object3D>();
   /** The solved item wrap for this body's hand, or null for a hand without finger bones. */
@@ -2428,6 +2458,8 @@ export class Humanoid {
     for (const g of this.sampleGeometries) g.dispose();
     for (const p of this.geo.parts) p.geometry.dispose();
     for (const h of this.hitboxes) if (h instanceof THREE.LineSegments) h.geometry.dispose();
+    this.setCarried(null, 'L');
+    this.setCarried(null, 'R');
     return this.allMaterials();
   }
 

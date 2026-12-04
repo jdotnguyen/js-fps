@@ -163,8 +163,8 @@ test('headless: Neil waits out Voss, meets Josh and shows him the BS-03; solving
   assert.ok(!m.isRunning('wing_lab_meet'));
   Object.assign(t.host.flags, { wing_docked: true, wing_case_given: true, wing_hale_gone: true, wing_decon_done: true });
   t.host.flags['obj:obj_wing_synth_lab'] = 'active';
-  // Voss's call is running as Josh walks in: Neil only looks up until it ends.
-  t.host.events.emit('room:entered', { id: 'W2' });
+  // Were Voss's call still running as Josh walks in, Neil would only look up until it ends.
+  t.host.events.emit('wing:voss_call', {});
   assert.ok(m.isRunning('wing_voss_call'));
   t.host.events.emit('room:entered', { id: 'W3' });
   assert.ok(m.isRunning('wing_lab_meet'));

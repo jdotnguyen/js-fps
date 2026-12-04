@@ -75,6 +75,44 @@ test('the arrival names only lines, sounds, anchors, walks, doors, rooms, object
   assert.equal(CAST['hale']?.model, 'hale');
 });
 
+test("Hale's walks go through the middle of each decontamination door, and he cycles inside the room", () => {
+  const room = (id: string) => level.rooms.find((r) => r.id === id)!;
+  const anchor = (id: string): [number, number] => {
+    const a = level.rooms.flatMap((r) => r.anchors ?? []).find((x) => x.id === id)!;
+    return [a.pos[0], a.pos[2]];
+  };
+  const points = (id: string): Array<[number, number]> =>
+    level.rooms.flatMap((r) => r.walks ?? []).find((w) => w.id === id)!.points.map((p) => (typeof p === 'string' ? anchor(p) : [p[0], p[2]]));
+  // Where a straight leg of the walk crosses z (a door's line), or null if it never does.
+  const crossing = (path: Array<[number, number]>, z: number): number | null => {
+    for (let i = 1; i < path.length; i++) {
+      const [ax, az] = path[i - 1]!;
+      const [bx, bz] = path[i]!;
+      if ((az - z) * (bz - z) <= 0 && az !== bz) return ax + ((z - az) / (bz - az)) * (bx - ax);
+    }
+    return null;
+  };
+  // A door's line and centre: cell (x, z) spans 4x +- 2; rot 180 is its south side.
+  const doorLine = (id: string): { x: number; z: number } => {
+    const d = level.doors.find((x) => x.id === id)!;
+    assert.equal(d.rot, 180, id);
+    return { x: d.cell[0] * 4, z: d.cell[2] * 4 + 2 };
+  };
+  const dock = doorLine('D_W9_W8');
+  const spine = doorLine('D_W2_W9');
+  const inX = crossing(points('hale_exit'), dock.z);
+  const outX = crossing(points('hale_spine'), spine.z);
+  assert.ok(inX !== null && Math.abs(inX - dock.x) < 0.4, `into decon at x=${String(inX)}, door at ${dock.x}`);
+  assert.ok(outX !== null && Math.abs(outX - spine.x) < 0.4, `out to the spine at x=${String(outX)}, door at ${spine.x}`);
+  // He stands inside the decontamination room, too far from either door to hold it open.
+  const [hx, hz] = anchor('wing_hale_decon');
+  assert.ok(hz > spine.z && hz < dock.z, 'inside W9');
+  for (const d of [dock, spine]) assert.ok(Math.hypot(hx - d.x, hz - d.z) > 1.8, 'clear of the doors');
+  // The spine sees into the room; the room sees only a mirror.
+  assert.equal(room('W9').layout!.wallParams!['22,22,n']!['oneWay'], true);
+  assert.equal(room('W2').layout!.wallParams!['22,21,s']!['oneWay'], undefined);
+});
+
 /** A headless host: flags, items, doors and the order things happen in. */
 function makeHost() {
   const handlers = new Map<string, Set<(p: unknown) => void>>();
@@ -131,6 +169,11 @@ const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, second
 
 test('headless: Josh hands over the case, takes the radio, Hale cycles out, then Josh decontaminates and Voss calls', async () => {
   const t = makeHost();
+  t.host.events.on('player:hold', (p) => void t.log.push(`hold ${String((p as { item?: string }).item)}`));
+  // Movement as each line starts: locked while Hale talks, back once he is through the dock door, under Voss's call.
+  const moveAt = new Map<string, string>();
+  const say = t.host.say!.bind(t.host);
+  t.host.say = (line, ...rest) => (moveAt.set(String(line), String(t.control.state.move)), say(line, ...rest));
   const m = new SequenceManager(t.host, defs);
   t.host.events.emit('room:entered', { id: 'W8' });
   assert.ok(m.isRunning('wing_arrival'));
@@ -149,9 +192,30 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   const halesCycle = t.log.indexOf('door D_W9_W8 locked');
   assert.ok(halesCycle > t.log.indexOf('npc npcMoveTo hale'));
   assert.ok(t.log.indexOf('npc despawn hale') > halesCycle);
+  // Both doors are shut while he cycles; he walks out into the spine and the door shuts behind him before he goes.
+  const lastMove = t.log.lastIndexOf('npc npcMoveTo hale');
+  assert.ok(t.log.indexOf('door D_W2_W9 locked') > t.log.indexOf('npc npcMoveTo hale'));
+  assert.ok(t.log.indexOf('door D_W2_W9 open') < lastMove);
+  assert.ok(lastMove < t.log.indexOf('door D_W2_W9 closed') && t.log.indexOf('door D_W2_W9 closed') < t.log.indexOf('npc despawn hale'));
+  // The radio chirps as Josh takes it.
+  assert.ok(t.log.indexOf('sfx wingRadioBlip') > -1 && t.log.indexOf('sfx wingRadioBlip') < t.log.indexOf('give station_radio'));
+  // Voss calls while Josh waits on the dock and Hale walks off: after Hale's last line, before control comes back and
+  // before Hale's cycle starts, so the spray never covers her.
+  assert.deepEqual(
+    t.log.filter((l) => l.startsWith('say wing_voss') || l.startsWith('say wing_josh_voss_reply')),
+    ['say wing_voss_welcome', 'say wing_josh_voss_reply', 'say wing_voss_batch', 'say wing_voss_bring'],
+  );
+  assert.equal(t.host.flags['wing_voss_called'], true);
+  const vossEnd = t.log.indexOf('say wing_voss_bring');
+  assert.ok(t.log.indexOf('say wing_voss_welcome') > t.log.indexOf('say wing_hale_lab'));
+  assert.ok(vossEnd < t.log.indexOf('sfx wingDeconLock'), 'the cycle waits for the call');
+  assert.equal(moveAt.get('wing_hale_lab'), 'locked');
+  assert.equal(moveAt.get('wing_voss_bring'), 'free', 'free to move once Hale is through the door, the call still going');
+  // Josh holds the radio up from taking it until the call's last line.
+  assert.ok(t.log.indexOf('hold station_radio') > t.log.indexOf('give station_radio'));
+  assert.ok(t.log.indexOf('hold ') > vossEnd);
 
   t.host.events.emit('room:entered', { id: 'W2' });
-  assert.ok(!m.isRunning('wing_voss_call'), 'no call before decontamination');
   t.host.events.emit('wing:dock_decon', {});
   assert.ok(m.isRunning('wing_dock_decon'));
   await settle(m, t, 9);
@@ -160,15 +224,9 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   assert.ok(t.log.includes('door D_W2_W9 open'));
   assert.ok(t.log.includes('checkpoint cp_wing_spine'));
 
+  // Once only: stepping into the spine calls no one, and the arrival never replays once the case is given.
   t.host.events.emit('room:entered', { id: 'W2' });
-  assert.ok(m.isRunning('wing_voss_call'));
-  await settle(m, t, 4);
-  assert.deepEqual(
-    t.log.filter((l) => l.startsWith('say wing_voss') || l.startsWith('say wing_josh_voss_reply')),
-    ['say wing_voss_welcome', 'say wing_josh_voss_reply', 'say wing_voss_batch', 'say wing_voss_bring'],
-  );
-  // Once only, and the arrival never replays once the case is given.
-  t.host.events.emit('room:entered', { id: 'W2' });
+  t.host.events.emit('wing:voss_call', {});
   t.host.events.emit('room:entered', { id: 'W8' });
   assert.ok(!m.isRunning('wing_voss_call') && !m.isRunning('wing_arrival'));
   assert.deepEqual(t.log.filter((l) => l.startsWith('warn')), []);

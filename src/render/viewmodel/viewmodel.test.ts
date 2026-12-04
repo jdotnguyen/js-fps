@@ -587,6 +587,39 @@ test('setHeldProp("power_cell") raises the glowing battery from below into view,
   assert.equal(times(r, 'fired pistol').length, 1, 'weapon can fire again after inserting cell');
 });
 
+// research-wing spec: Josh holds the station radio up through Voss's first call.
+test('setHeldProp("station_radio") raises the radio, display to the eye, into the lower right without hands, and lowers it on clear', () => {
+  const show = { armed: false, visible: true };
+  const r = rig(false, show);
+  const held = r.vm.group.getObjectByName('viewmodel_held_prop')!;
+  const radio = r.vm.group.getObjectByName('viewmodel_station_radio')!;
+  const cell = r.vm.group.getObjectByName('viewmodel_power_cell')!;
+  r.vm.setHeldProp('station_radio');
+  r.step(0.05);
+  const rising = held.position.y;
+  r.step(0.45);
+  assert.equal(r.vm.heldProp, 'station_radio');
+  assert.ok(radio.visible && !cell.visible, 'the radio, not the battery');
+  assert.ok(held.position.y > rising + 0.2, `it rises from below (${rising.toFixed(2)} -> ${held.position.y.toFixed(2)})`);
+  // Fully on screen in the lower right of an 80° view at 16:9, clear of the cutscene letterbox (the bottom 11%).
+  r.vm.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(radio);
+  const half = Math.tan((40 * Math.PI) / 180);
+  for (const p of [box.min, box.max]) {
+    const depth = -box.getCenter(new THREE.Vector3()).z;
+    assert.ok(p.y / depth > -half * 0.7 && p.y / depth < 0, `within the view below the middle (${(p.y / depth / half).toFixed(2)})`);
+    assert.ok(p.x / depth > 0 && p.x / depth < half * (16 / 9), `right of the middle (${(p.x / depth / half).toFixed(2)})`);
+  }
+  // Its display (the radio's -Z) faces the eye.
+  const centre = box.getCenter(new THREE.Vector3());
+  const front = new THREE.Vector3(0, 0, -1).applyQuaternion(radio.getWorldQuaternion(new THREE.Quaternion()));
+  assert.ok(front.dot(centre.clone().negate().normalize()) > 0.95, 'display toward the eye');
+  assert.equal(r.vm.armsShown, false, 'no hands: the body keeps its own arms');
+  r.vm.setHeldProp(null);
+  r.step(0.45);
+  assert.equal(held.visible, false, 'lowered out of view');
+});
+
 test('a new viewmodel starts on the stock loadout, and setAmmo puts saved counts back within the magazine', async () => {
   const { STOCK_AMMO } = await import('../../game/loadout.ts');
   const { vm } = rig();

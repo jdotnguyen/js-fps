@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import priyaPack from '../data/cast/priya/mocap.json' with { type: 'json' };
 import { Humanoid } from './humanoid.ts';
-import { Animator } from './animator.ts';
+import { Animator, pivotCadence, PIVOT_STEP_ANGLE, PIVOT_STEPS_MAX } from './animator.ts';
 import { sharedMocapLibrary, type RawMocapFile } from './mocap.ts';
 import { JOINT_NAMES, type JointName } from './skeleton.ts';
 import { ctx } from '../ai/enemyTestKit.ts';
@@ -271,4 +271,14 @@ test('Look in a kill: the head turns to the target within the glance and back wh
   for (let i = 0; i < 45; i++) h.update(1 / 30);
   assert.ok(turn() < 5, `and looks ahead again (${turn().toFixed(1)} deg)`);
   h.dispose();
+});
+
+test('turning on the spot steps about 40 degrees a step, never more than about two steps a second', () => {
+  // An NPC's in-place turn (2 rad/s) and the old quick ones (3.4 rad/s): no more than PIVOT_STEPS_MAX steps a second.
+  for (const rate of [2, 3.4, -3.4, 6]) assert.ok(pivotCadence(rate) * 2 <= PIVOT_STEPS_MAX + 1e-9, `${rate} rad/s`);
+  // A slow turn still takes whole steps, one per PIVOT_STEP_ANGLE.
+  assert.ok(Math.abs(pivotCadence(1.2) * 2 - 1.2 / PIVOT_STEP_ANGLE) < 1e-9);
+  // A 180-degree turn at the crew's 2 rad/s: about three steps, not seven.
+  const steps = (Math.PI / 2) * pivotCadence(2) * 2;
+  assert.ok(steps > 2 && steps < 4, `${steps.toFixed(1)} steps`);
 });

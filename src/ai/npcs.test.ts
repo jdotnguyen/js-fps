@@ -228,6 +228,36 @@ test('npcOffer: Priya holds out the mug, taking it emits the event, the mug goes
   assert.equal(npcs.actor('priya')!.body.idlePose, 'idle');
 });
 
+test('npcOffer: a radio held out shows in the right hand until taken; a case handed over appears in the left and stays', async () => {
+  const { npcs, host, interactables } = setup();
+  npcs.spawnFromLevel([{ id: 'priya', look: 'priya', pos: new THREE.Vector3(0, 0, 6), yaw: 0 }]);
+  const body = npcs.actor('priya')!.body;
+  const m = new SequenceManager(host, [
+    seq([
+      { do: 'npcOffer', npc: 'priya', item: 'tag_case', receive: true, pose: 'offer_hand', timeout: 6, wait: true },
+      { do: 'npcOffer', npc: 'priya', item: 'station_radio', pose: 'offer_hand', timeout: 6, wait: true },
+    ]),
+  ]);
+  m.start('t');
+  await run(m, npcs, 0.5);
+  assert.equal(body.carrying('L'), null, 'nothing in hand until the case is handed over');
+  interactables[0]!.use();
+  await run(m, npcs, 0.5);
+  assert.equal(body.carrying('L')?.name, 'carried_tag_case');
+  assert.ok(body.carrying('L')!.parent === body.bones.hand_L);
+  assert.equal(body.carrying('R')?.name, 'carried_station_radio', 'the radio held out');
+  assert.ok(body.carrying('R')!.parent === body.bones.hand_R);
+  interactables[0]!.use();
+  await run(m, npcs, 0.5);
+  assert.deepEqual(m.running(), []);
+  assert.equal(body.carrying('R'), null, 'the radio left his hand');
+  assert.equal(body.carrying('L')?.name, 'carried_tag_case', 'he keeps the case');
+  // Both sit in the hand, not metres off it.
+  const hand = body.bones.hand_L.getWorldPosition(new THREE.Vector3());
+  const handle = body.carrying('L')!.localToWorld(new THREE.Vector3(0, 0.044, -0.186));
+  assert.ok(handle.distanceTo(hand) < 0.2, `case handle ${handle.distanceTo(hand).toFixed(3)} m from the hand`);
+});
+
 test('npcOffer: ignored, it ends by itself after the timeout; skipped, it ends handed over', async () => {
   {
     const { npcs, host, flags, interactables } = setup();
@@ -573,7 +603,9 @@ test('npcLookAt turn with turnRate: a slow scripted turn takes longer than the d
   const slow = turned(1.3);
   const normal = turned();
   assert.ok(slow > 0.2, `she turns (${slow.toFixed(2)} rad in 0.5 s)`);
-  assert.ok(slow < normal * 0.6, `slower than the default (${slow.toFixed(2)} vs ${normal.toFixed(2)} rad in 0.5 s)`);
+  // The default turn on the spot is NPC_TUNING.inPlaceTurnRate (2 rad/s): unhurried steps round, not a spin.
+  assert.ok(slow < normal * 0.8, `slower than the default (${slow.toFixed(2)} vs ${normal.toFixed(2)} rad in 0.5 s)`);
+  assert.ok(normal <= 2 * 0.5 + 0.1, `the default turns on the spot at about 2 rad/s (${normal.toFixed(2)} rad in 0.5 s)`);
   assert.ok(slow <= 1.3 * 0.5 + 0.1, 'about 1.3 rad/s');
 });
 

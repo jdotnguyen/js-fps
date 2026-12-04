@@ -33,7 +33,8 @@
     },
     "wallParams": {
       "22,22,n": {
-        "acoustic": "sealed"
+        "acoustic": "sealed",
+        "oneWay": true
       },
       "22,22,s": {
         "acoustic": "sealed"
@@ -77,11 +78,11 @@
       ],
       "yaw": 180
     },
-    { "id": "wing_hale_decon", "pos": [86, 0, 90.4], "yaw": 0 },
+    { "id": "wing_hale_decon", "pos": [84.6, 0, 88.0], "yaw": 0 },
     { "id": "jay_dock_jump", "pos": [86, 0, 87.8], "yaw": 180 }
   ],
   "walks": [
-    { "id": "hale_spine", "points": ["wing_hale_decon", [86, 0, 86], "wing_hale_exit"], "speed": 1.3 }
+    { "id": "hale_spine", "points": ["wing_hale_decon", [84, 0, 87.2], [84, 0, 84.6], [85.2, 0, 82.4], "wing_hale_exit"], "speed": 1.7 }
   ],
   "triggers": [
     { "id": "wing_dock_decon", "box": [[82.3, 0, 87.0], [89.7, 2.5, 89.0]], "on": "enter", "once": false, "emit": "wing:dock_decon" }

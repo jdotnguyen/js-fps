@@ -344,7 +344,7 @@ function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): Pie
   } else if (style === 'screen') {
     windowWall(pb, m, f, o, 'screen');
   } else {
-    glassPartition(pb, m, f, h, pal);
+    glassPartition(pb, m, f, h, pal, boolParam(p, 'oneWay', false));
   }
   if (style === 'vent') wallVent(pb, m, inFrame(f, 0.9, 0.55, 0.0), pal.trim);
   if (style === 'plain' || style === 'panel' || style === 'vent') {
@@ -361,7 +361,21 @@ function glassAcoustic(p: PieceParams): ColliderAcoustic {
   return a;
 }
 
-function glassPartition(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: number, pal?: ResolvedPalette): void {
+/**
+ * A one-way pane's room side: dark mirrored glass, drawn only from the front, so the room it faces sees itself and the
+ * room behind sees straight through (the dock decontamination room's window onto the research wing's spine).
+ */
+let mirror: THREE.MeshStandardMaterial | null = null;
+function mirrorGlass(): THREE.MeshStandardMaterial {
+  mirror ??= new THREE.MeshStandardMaterial({ name: 'glass-one-way', color: 0x2a3236, roughness: 0.06, metalness: 1, envMapIntensity: 1.4 });
+  return mirror;
+}
+
+/**
+ * Glass partition. `oneWay` (wall_glass_partition param): from this piece's own room the pane is a mirror, and from the
+ * room behind it plain glass; the neighbour builds its own pane on the edge, which stays clear.
+ */
+function glassPartition(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: number, pal?: ResolvedPalette, oneWay = false): void {
   const trim = pal?.trim ?? m.steel;
   const wall = pal ? (pal.wallMain === m.woodPanel ? pal.wallMain : pal.doorSurround) : m.paintDark;
   pb.add(rounded(4, 0.35, 0.2, 0.02), wall, inFrame(f, 0, 0.175, -0.1));
@@ -372,6 +386,13 @@ function glassPartition(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: num
   glass.applyMatrix4(inFrame(f, 0, 1.475, -0.1));
   glass.renderOrder = 3;
   pb.dynamic(glass);
+  if (oneWay) {
+    // Just inside the clear pane, facing the room; its back is culled, so from behind it is not there.
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.25), mirrorGlass());
+    pane.applyMatrix4(inFrame(f, 0, 1.475, -0.09));
+    pane.name = 'one_way_glass';
+    pb.dynamic(pane);
+  }
 }
 
 /** Wall vent with a spinning fan; its frame faces +Z in the given frame. */

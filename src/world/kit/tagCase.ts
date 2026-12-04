@@ -87,6 +87,16 @@ function tagCasePiece(p: PieceParams): PieceBuilder {
   return pb;
 }
 
+/** Where the carry handle's bar sits on a closed case, in the case's own frame: the point a hand holds it by. */
+export const CASE_HANDLE = new THREE.Vector3(0, CASE_H * 0.62 * 0.55, -CASE_D / 2 - 0.016);
+
+/** A closed, sealed case as a loose object (no collider): the one Hale carries off (npcOffer, openspec ep02-josh-arrival). */
+export function makeTagCaseObject(): THREE.Group {
+  const object = tagCasePiece({}).build().object;
+  object.name = 'carried_tag_case';
+  return object;
+}
+
 export const TAG_CASE_PIECES: PieceDef[] = [
   {
     id: 'tag_case',

@@ -38,3 +38,18 @@ test('a glass partition marked sealed carries it to the collision world; any oth
   assert.equal(new CollisionWorld().add(moved, 'room:test').acoustic, 'sealed');
   assert.throws(() => piece('wall_glass_partition', { acoustic: 'Sealed' }), /acoustic is glass \| sealed/);
 });
+
+test('a one-way glass partition adds a mirror facing its own room; plain glass has none', () => {
+  const find = (params: Record<string, string | boolean>) => {
+    const out = STRUCTURE_PIECES.find((p) => p.id === 'wall_glass_partition')!.generate(params as Record<string, string>, new Rng('one-way'), mats);
+    return out.object.getObjectByName('one_way_glass') as THREE.Mesh | undefined;
+  };
+  assert.equal(find({}), undefined);
+  const pane = find({ oneWay: true });
+  assert.ok(pane);
+  // Drawn from the front only, and the front faces into the cell (+Z), where the room is.
+  assert.equal((pane.material as THREE.Material).side, THREE.FrontSide);
+  pane.updateMatrixWorld(true);
+  const normal = new THREE.Vector3(0, 0, 1).transformDirection(pane.matrixWorld);
+  assert.ok(normal.z > 0.99);
+});

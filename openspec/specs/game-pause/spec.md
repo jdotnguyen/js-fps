@@ -91,3 +91,12 @@ If the game's tab becomes hidden during play, the game SHALL open the pause menu
 #### Scenario: Switch tabs before capturing the mouse
 - **WHEN** the player switches tabs during the intro without having clicked into the game, then returns
 - **THEN** the pause menu is open and the intro resumes from where it was left
+
+### Requirement: Tutorial pop-ups wait for story lines
+A tutorial pop-up that comes due SHALL wait while a story line is playing, and until 1.5 s after the last one ended, so
+none freezes a conversation or a radio call between two of its lines. It SHALL open once that time has passed, as it
+does after a cutscene.
+
+#### Scenario: Free to move during a radio call
+- **WHEN** Josh gets his movement back on the dock while Voss's first call is still playing, and looks at something usable
+- **THEN** the Interact pop-up opens only after her last line has ended, not between her lines

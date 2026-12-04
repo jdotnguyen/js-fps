@@ -111,28 +111,30 @@ export function fingerRestPositions(handBones: readonly FingerDefLike[], side: '
 }
 
 /**
- * The right-hand grip frame for a mug of outer radius `radius`, from a rig's calibrated finger joints: the axis runs along the
+ * The grip frame of the right hand (the left with `side`) for a mug of outer radius `radius`, from a rig's calibrated finger joints: the axis runs along the
  * knuckle row toward the index (the thumb side), the centre sits in front of the palm by the radius plus the palm's depth, a little
  * toward the wrist from the knuckles, and the handle points away from the palm. Null for a hand without finger bones.
  */
-export function gripFrameFor(handBones: readonly FingerDefLike[] | undefined, radius = HELD_GRIP_RADIUS.mug): GripFrame | null {
+export function gripFrameFor(handBones: readonly FingerDefLike[] | undefined, radius = HELD_GRIP_RADIUS.mug, side: 'L' | 'R' = 'R'): GripFrame | null {
   if (!handBones || handBones.length === 0) return null;
-  const p = fingerRestPositions(handBones, 'R');
-  const idx = p.get('finger_R_index_1');
-  const pnk = p.get('finger_R_pinky_1') ?? p.get('finger_R_ring_1');
-  const m1 = p.get('finger_R_middle_1');
-  const m2 = p.get('finger_R_middle_2');
+  const p = fingerRestPositions(handBones, side);
+  const idx = p.get(`finger_${side}_index_1`);
+  const pnk = p.get(`finger_${side}_pinky_1`) ?? p.get(`finger_${side}_ring_1`);
+  const m1 = p.get(`finger_${side}_middle_1`);
+  const m2 = p.get(`finger_${side}_middle_2`);
   if (!idx || !pnk || !m1 || !m2) return null;
   const across = pnk.clone().sub(idx).normalize();
   const down = m2.clone().sub(m1).normalize();
+  // A left hand is the right's mirror image, so the same cross product points out of its back: turn it round.
   const palm = new THREE.Vector3().crossVectors(down, across).normalize();
+  if (side === 'L') palm.negate();
   const up = across.clone().negate();
   up.addScaledVector(palm, -up.dot(palm)).normalize();
   // Along the knuckle row, centred between index and pinky; out from the palm, resting on whichever knuckle stands furthest out
   // (pressing its skin GRIP_PRESS into the mug, so the knuckles behind it in the hand's arch come as close as they can).
   // Along the fingers, on the knuckles' mean (so none sits off to one side of the mug, which would lift it off the wall).
   const position = idx.clone().add(pnk).multiplyScalar(0.5);
-  const knuckles = ['index', 'middle', 'ring', 'pinky'].map((f) => p.get(`finger_R_${f}_1`)).filter((v): v is THREE.Vector3 => !!v);
+  const knuckles = ['index', 'middle', 'ring', 'pinky'].map((f) => p.get(`finger_${side}_${f}_1`)).filter((v): v is THREE.Vector3 => !!v);
   const out = Math.max(...knuckles.map((k) => k.dot(palm)));
   const along = knuckles.reduce((s, k) => s + k.dot(down), 0) / knuckles.length;
   position.addScaledVector(palm, out - position.dot(palm) + radius + PALM_DEPTH - GRIP_PRESS);

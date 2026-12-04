@@ -217,3 +217,14 @@ While the act in force is unarmed, no gun SHALL be drawn or shown, firing and re
 #### Scenario: Throwing in freight unarmed
 - **WHEN** the player picks up a throwable in freight storage in an unarmed act and presses fire
 - **THEN** it is thrown as before
+
+### Requirement: Holding something up
+A scene SHALL be able to bring an item up into view (`player:hold` with the item) and put it away again (an empty
+item), as the power cell is carried: it rises from below the screen into the lower right over about a third of a
+second, upright with its front to the eye, and sinks back out of view. No hands or arms SHALL be drawn for it, and the
+body's own arms SHALL stay as they are. It SHALL stay in place on screen while the player looks round or walks, and
+lower the weapon while it is up.
+
+#### Scenario: The station radio
+- **WHEN** Josh takes the station radio from Hale on the dock
+- **THEN** the radio rises into the lower right of the view, without a hand, and sinks out of view once Voss's first call ends

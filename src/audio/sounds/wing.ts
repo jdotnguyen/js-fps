@@ -1,4 +1,4 @@
-/** Episode 2's research wing: the lobby fire seen through the fire door (openspec ep02-wing-breach D11) and the dock decontamination room's cycle. Part of the sound registry (./index.ts). */
+/** Episode 2's research wing: the lobby fire seen through the fire door (openspec ep02-wing-breach D11), the dock decontamination room's cycle, and the station radio Hale hands Josh. Part of the sound registry (./index.ts). */
 
 export const samples = {
   // ElevenLabs (scripts/ambience-generate.ts). Recorded only, no procedural fallback.
@@ -10,4 +10,6 @@ export const samples = {
   wingDeconLock: 'assets/audio/ambience/oneshot-wing-decon-lock.mp3',
   /** The dock decontamination room's spray bars: a valve, about 5 s of loud mist, the valves cutting off. */
   wingDeconSpray: 'assets/audio/ambience/oneshot-wing-decon-spray.mp3',
+  /** The station radio coming on as Josh takes it from Hale: a chirp and a crackle of squelch. */
+  wingRadioBlip: 'assets/audio/ambience/oneshot-wing-radio-blip.mp3',
 };

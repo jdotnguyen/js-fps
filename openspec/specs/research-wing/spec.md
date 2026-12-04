@@ -183,15 +183,23 @@ the docked sub. Jay's act SHALL start in `R16c` facing into it, with `D_R16b_R16
 ### Requirement: Josh arrives and hands Hale the case
 Josh's act SHALL open on the dock with a short fade from black, Josh holding the sealed case (`tag_case`). Director
 Hale SHALL be waiting on the dock and ask for the case before anything else; the player SHALL hand it over at a prompt
-on Hale's held-out hand (or Hale takes it after a wait), and it SHALL leave the player's items. Hale SHALL then hand
-Josh a station radio (`station_radio`) the same way, say that Voss cannot meet him because Lab B is under quarantine,
-point him to the synthesis lab, and walk off north into the dock decontamination room. He SHALL go through it and up
-the spine and be taken off-stage once out of the player's view. Movement SHALL be locked, with the look free, until
-Hale is inside the decontamination room.
+on Hale's held-out hand (or Hale takes it after a wait), and it SHALL leave the player's items and appear in Hale's
+left hand, carried by its handle until he leaves. Hale SHALL then hold out a station radio (`station_radio`) in his
+right hand, which leaves his hand when Josh takes it, the radio chirping as it comes on and rising into the lower right of
+Josh's view, without a hand, where it stays until Voss's first call has ended and is then lowered; say that Voss cannot meet him
+because Lab B is under quarantine, point him to the synthesis lab, and walk off north through the dock door into the
+dock decontamination room. Once it has cycled for him, he SHALL walk out through its spine door into the spine, the door
+SHALL shut behind him, and only then SHALL he be taken off-stage, unseen behind the closed door and the one-way window.
+Hale SHALL walk briskly (1.7 m/s). Movement SHALL be locked, with the look free, until Hale is through the dock door
+into the decontamination room.
 
 #### Scenario: Handing over the case
 - **WHEN** Hale has asked for the case and the player uses the "Hand over the case" prompt on him
-- **THEN** the case is no longer among the player's items, and Hale goes on to the radio
+- **THEN** the case is no longer among the player's items, Hale holds it, and he goes on to the radio
+
+#### Scenario: Taking the radio
+- **WHEN** Hale holds out the radio and the player uses the "Take the radio" prompt on him
+- **THEN** the radio leaves his hand, it chirps once, and it is among the player's items
 
 #### Scenario: Ignoring the prompt
 - **WHEN** the player does nothing for 30 s after Hale asks
@@ -199,8 +207,8 @@ Hale is inside the decontamination room.
 
 #### Scenario: Hale leaves
 - **WHEN** Hale's last line ends
-- **THEN** he walks north into the dock decontamination room, which cycles for him while its dock door refuses Josh,
-  then leaves up the spine, and is gone from the level once out of view
+- **THEN** he walks north through the dock door into the dock decontamination room, which cycles for him while its
+  dock door refuses Josh, then walks out through its spine door, which shuts behind him, and he is gone from the level
 
 ### Requirement: The dock decontamination room cycles
 Every time the player steps into the middle of the dock decontamination room having come from the docking bay, the
@@ -225,23 +233,25 @@ cycle SHALL also set the objective to the synthesis lab and take a checkpoint; l
 - **THEN** nothing cycles and the dock door opens to them
 
 ### Requirement: Voss's first call
-When Josh first enters the spine after decontamination, Voss SHALL call him on the radio from Lab B: she welcomes him,
-apologises for not meeting him at the dock, and asks him to start Batch 47 in the synthesis lab and bring it to Lab B.
-Josh SHALL answer once. The call SHALL play once.
+As Hale walks off after his last line, while Josh still waits on the dock, Voss SHALL call him
+on the radio from Lab B: she welcomes him, apologises for not meeting him at the dock, and asks him to start Batch 47 in
+the synthesis lab and bring it to Lab B. Josh SHALL answer once. The decontamination room SHALL not start Hale's cycle
+until the call has ended, so the spray never covers it. The call SHALL play once.
 
-#### Scenario: Entering the spine
-- **WHEN** Josh steps from the dock decontamination room into the spine
-- **THEN** Voss's three radio lines play, unpositioned with the radio's squelch, with Josh's reply after the first
+#### Scenario: Waiting on the dock
+- **WHEN** Hale has said his last line and walks off toward decontamination
+- **THEN** Voss's three radio lines play, unpositioned with the radio's squelch, with Josh's reply after the first,
+  the radio up in view until the last, and Hale's cycle starts only after it
 
 ### Requirement: Story jumps for each act
 With `?debug`, `research_wing` SHALL offer `josh_dock` (the arrival from its first frame), `josh_spine` (the spine
-just past decontamination, with everything before it done and Voss's call starting as the player lands) and
+just past decontamination, with everything before it done, Voss's call included) and
 `jay_r16c` (Jay's act from its start in `R16c`, in the state the cut to Jay leaves, his goal following as after the
 cut). Each SHALL set the flags of everything before it.
 
 #### Scenario: Josh at the spine
 - **WHEN** the game opens with `jump=josh_spine`
-- **THEN** the player is Josh in the spine facing north, holding the radio, the synthesis-lab objective set, and Voss's
+- **THEN** the player is Josh in the spine facing north, holding the radio, the synthesis-lab objective set, and no
   call plays
 
 #### Scenario: Jay in R16c

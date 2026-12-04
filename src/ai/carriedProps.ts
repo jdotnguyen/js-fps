@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import { heldGripFor, type SolvedItem } from '../actors/heldGrip.ts';
+import { gripFrameFor, HELD_GRIP_RADIUS, type GripFrame } from '../actors/heldProps.ts';
+import type { HandDetailBone } from '../actors/handPhysics.ts';
+import { makeStationRadio, RADIO } from '../world/kit/stationRadio.ts';
+import { CASE_HANDLE, makeTagCaseObject } from '../world/kit/tagCase.ts';
+
+/**
+ * Items an NPC holds during an `npcOffer` (openspec ep02-josh-arrival): the radio Hale holds out in his right hand for Josh
+ * to take, and the case he is handed, which he carries off in his left (the right is the one that offers). Unlike the
+ * pose-driven held items (heldProps.ts), these follow the offer, not the pose. Each is placed in the rig's own grip frame
+ * when its hand has finger bones, else in the canonical hand frame (the bone points -Y, the palm faces -X on the right
+ * hand and +X on the left, the thumb side -Z).
+ */
+
+export type Hand = 'L' | 'R';
+
+/** The canonical grip for a hand without finger bones, for something `radius` thick: as the mug's (MUG_IN_HAND). */
+function canonicalGrip(radius: number, side: Hand): GripFrame {
+  const s = side === 'R' ? -1 : 1;
+  return {
+    position: new THREE.Vector3(s * (0.002 + radius), -0.075, 0),
+    up: new THREE.Vector3(0, 0, -1),
+    handle: new THREE.Vector3(s, 0, 0),
+    palm: new THREE.Vector3(s, 0, 0),
+  };
+}
+
+/** The grip frame's axes: along the knuckle row toward the index, out of the palm, and toward the fingertips. */
+function axes(g: GripFrame, side: Hand): { up: THREE.Vector3; palm: THREE.Vector3; fingers: THREE.Vector3 } {
+  const palm = g.palm.clone().normalize();
+  const up = g.up.clone().addScaledVector(palm, -g.up.dot(palm)).normalize();
+  // The left hand mirrors the right, so the same cross product points back up its wrist.
+  const fingers = new THREE.Vector3().crossVectors(palm, up).normalize();
+  if (side === 'L') fingers.negate();
+  return { up, palm, fingers };
+}
+
+/** Put `object` in the hand: its local +Y and +Z onto y and z (hand space), +X to match, and its local point `hold` on the grip. */
+function place(object: THREE.Object3D, grip: GripFrame, y: THREE.Vector3, z: THREE.Vector3, hold: THREE.Vector3): void {
+  const x = new THREE.Vector3().crossVectors(y, z).normalize();
+  object.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  object.position.copy(grip.position).sub(hold.clone().applyQuaternion(object.quaternion));
+}
+
+/** Radius (m) of the case's carry handle bar, which the fingers close round. */
+const CASE_HANDLE_RADIUS = 0.011;
+
+/** The sealed case, held by its front handle: the bar along the knuckles, the case hanging below the fingers, flat to the leg. */
+function carriedCase(handBones: readonly HandDetailBone[] | undefined, side: Hand): THREE.Object3D {
+  const grip = gripFrameFor(handBones, CASE_HANDLE_RADIUS, side) ?? canonicalGrip(CASE_HANDLE_RADIUS, side);
+  const { palm, fingers } = axes(grip, side);
+  const object = makeTagCaseObject();
+  // Its lid (+Y) toward the palm, its back (+Z) toward the fingertips, so the handle's face (-Z) points back up the wrist
+  // and the width runs along the knuckles.
+  place(object, grip, palm.clone().negate(), fingers, CASE_HANDLE);
+  return object;
+}
+
+/**
+ * The radio, gripped round its body like a mug: upright along the knuckles, its back in the palm, its display facing out.
+ * A right hand closes round it with the mug's solved wrap, so it sits in the frame that wrap was solved for, moved in
+ * toward the palm until its back touches it (it is thinner than the mug).
+ */
+function carriedRadio(handBones: readonly HandDetailBone[] | undefined, side: Hand): THREE.Object3D {
+  const mug = HELD_GRIP_RADIUS.mug;
+  const grip = (side === 'R' ? heldGripFor(handBones, 'mug')?.frame : null) ?? gripFrameFor(handBones, mug, side) ?? canonicalGrip(mug, side);
+  const { up, palm } = axes(grip, side);
+  const object = makeStationRadio();
+  object.name = 'carried_station_radio';
+  place(object, grip, up, palm.clone().negate(), new THREE.Vector3(0, -0.01, 0));
+  object.position.addScaledVector(palm, -(mug - RADIO.d / 2));
+  return object;
+}
+
+/** Each item's model, and the hand it is held in when it is handed over rather than held out (the case: the left). */
+const CARRIED: Readonly<Record<string, { make: (handBones: readonly HandDetailBone[] | undefined, side: Hand) => THREE.Object3D; received: Hand; wrap?: SolvedItem }>> = {
+  tag_case: { make: carriedCase, received: 'L' },
+  station_radio: { make: carriedRadio, received: 'R', wrap: 'mug' },
+};
+
+/** The solved finger wrap a right hand closes round this item with (heldGrip.ts), if any. */
+export function carriedWrap(item: string): SolvedItem | null {
+  return CARRIED[item]?.wrap ?? null;
+}
+
+/** The hand an item is held in: an item held out is in the offering hand (the right), one handed over in its own. */
+export function carriedHand(item: string, received: boolean): Hand {
+  return received ? (CARRIED[item]?.received ?? 'R') : 'R';
+}
+
+/** A fresh object for `item` placed in that hand of a body with these finger bones (null: no model for the item). */
+export function makeCarriedProp(item: string, handBones: readonly HandDetailBone[] | undefined, side: Hand = 'R'): THREE.Object3D | null {
+  return CARRIED[item]?.make(handBones, side) ?? null;
+}

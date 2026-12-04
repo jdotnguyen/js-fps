@@ -43,15 +43,24 @@
         "event": "wing:radio_taken",
         "timeout": 20
       },
+      { "do": "sfx", "id": "wingRadioBlip", "gain": 1.2 },
       { "do": "giveItem", "item": "station_radio" },
+      { "do": "emit", "event": "player:hold", "payload": { "item": "station_radio" } },
       { "do": "say", "line": "wing_josh_voss" },
       { "do": "say", "line": "wing_hale_quarantine" },
       { "do": "say", "line": "wing_josh_quarantine" },
       { "do": "say", "line": "wing_hale_lab" },
-      { "tag": "leave", "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_decon", "via": "hale_exit", "speed": 1.3, "wait": true },
+      { "tag": "leave", "do": "emit", "event": "wing:voss_call" },
+      { "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_decon", "via": "hale_exit", "speed": 1.7, "wait": true },
+      { "do": "playerControl", "reset": true },
       { "do": "wait", "s": 0.6 },
       { "do": "doorState", "id": "D_W9_W8", "state": "locked" },
-      { "do": "playerControl", "reset": true },
+      { "do": "doorState", "id": "D_W2_W9", "state": "locked" },
+      {
+        "do": "if",
+        "flag": "running:wing_voss_call",
+        "then": [{ "do": "waitFor", "event": "wing:voss_call_done", "timeout": 30 }]
+      },
       { "do": "sfx", "id": "wingDeconLock", "at": "anchor:wing_hale_decon", "gain": 1.4 },
       { "do": "lightState", "room": "W9", "pattern": "alarm", "tint": "#ffae42" },
       { "do": "wait", "s": 1.2 },
@@ -63,9 +72,11 @@
       { "do": "lightState", "room": "W9", "pattern": "steady", "tint": "none" },
       { "do": "wait", "s": 1.2 },
       { "do": "say", "line": "wing_pa_decon_complete", "fixture": "pa_wing_decon" },
-      { "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_exit", "via": "hale_spine", "speed": 1.3, "whenUnseen": true, "wait": true },
-      { "do": "despawn", "npc": "hale" },
+      { "do": "doorState", "id": "D_W2_W9", "state": "open" },
+      { "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_exit", "via": "hale_spine", "speed": 1.7, "wait": true },
       { "do": "doorState", "id": "D_W2_W9", "state": "closed" },
+      { "do": "wait", "s": 1.5 },
+      { "do": "despawn", "npc": "hale" },
       { "do": "doorState", "id": "D_W9_W8", "state": "closed" },
       { "do": "setFlag", "flag": "wing_hale_gone" },
       { "do": "setFlag", "flag": "wing_decon_armed" }
@@ -120,9 +131,7 @@
   {
     "id": "wing_voss_call",
     "trigger": {
-      "event": "room:entered",
-      "match": { "id": "W2" },
-      "requires": "wing_decon_done",
+      "event": "wing:voss_call",
       "unless": "wing_voss_called"
     },
     "steps": [
@@ -132,6 +141,7 @@
       { "do": "say", "line": "wing_josh_voss_reply" },
       { "do": "say", "line": "wing_voss_batch" },
       { "do": "say", "line": "wing_voss_bring" },
+      { "do": "emit", "event": "player:hold", "payload": { "item": "" } },
       { "do": "emit", "event": "wing:voss_call_done" }
     ]
   }

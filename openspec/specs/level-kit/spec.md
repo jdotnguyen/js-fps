@@ -154,3 +154,13 @@ SHALL hang a few seconds before it clears. A level reset SHALL shut it at once. 
 #### Scenario: A decontamination cycle
 - **WHEN** a sequence emits `decon:spray` on for a room's bars and off 5 s later
 - **THEN** every nozzle jets mist to the floor, the room fogs, and the mist clears a few seconds after the valves shut
+
+### Requirement: One-way glass
+A `wall_glass_partition` with `oneWay` SHALL show dark mirrored glass to the room that builds it and plain glass to the
+room behind, which builds its own pane on the shared edge without it. Its sound and collision SHALL be the partition's
+as before.
+
+#### Scenario: The dock decontamination room's window
+- **WHEN** the player stands in the spine and looks at the dock decontamination room's window, then stands inside that
+  room and looks back at it
+- **THEN** from the spine the room is seen clearly, and from inside the window is a dark mirror

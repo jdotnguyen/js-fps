@@ -218,6 +218,21 @@ const GUARD_JOINTS: Readonly<Record<Side, readonly (readonly [JointName, number]
   R: [['shoulder_R', 1], ['upperArm_R', 1], ['foreArm_R', 1], ['hand_R', 1], ['chest', 0.5], ['head', 0.4]],
 };
 
+/** Turn speed (rad/s) and heading error (rad) below which a body turns on its planted feet rather than stepping round. */
+export const PIVOT_MIN_RATE = 0.45;
+export const PIVOT_MIN_ERROR = 0.35;
+/** How far (rad) one pivot step turns the body: about 40 degrees, as a person turning on the spot. */
+export const PIVOT_STEP_ANGLE = 0.7;
+/** Pivot steps a second, at least and at most. */
+export const PIVOT_STEPS_MIN = 1.1;
+export const PIVOT_STEPS_MAX = 2.2;
+
+/** Pivot cycles a second (two steps each) for a turn at `turnRate` rad/s. */
+export function pivotCadence(turnRate: number): number {
+  const steps = THREE.MathUtils.clamp(Math.abs(turnRate) / PIVOT_STEP_ANGLE, PIVOT_STEPS_MIN, PIVOT_STEPS_MAX);
+  return steps / 2;
+}
+
 export class Animator {
   gait: GaitStyle = 'none';
   /** Ground speed in m/s, set by the mover. */
@@ -1921,7 +1936,8 @@ export class Animator {
   private updateTurnInPlace(dt: number): void {
     const upright = this.gait === 'none' || this.gait === 'walk' || this.gait === 'shamble' || this.gait === 'heavy';
     const stationary = upright && this.speed < 0.25 && this.convulse <= 0.01;
-    const turning = stationary && (Math.abs(this.turnRate) > 0.1 || Math.abs(this.turnError) > 0.18);
+    // Small corrections turn on the planted feet; only a real turn steps (a 10-degree settle used to shuffle).
+    const turning = stationary && (Math.abs(this.turnRate) > PIVOT_MIN_RATE || Math.abs(this.turnError) > PIVOT_MIN_ERROR);
 
     // Lead-in anticipation: head and shoulders turn toward the desired heading ahead of the hips.
     const leadTarget = upright
@@ -1936,7 +1952,7 @@ export class Animator {
     }
 
     // Pivot foot-shuffle stepping while turning on the spot.
-    const wantPivot = turning ? THREE.MathUtils.clamp(Math.abs(this.turnRate) / 0.85, 0, 1) : 0;
+    const wantPivot = turning ? THREE.MathUtils.clamp(Math.abs(this.turnRate) / 1.2, 0, 1) : 0;
     this.pivotW += (wantPivot - this.pivotW) * (1 - Math.exp(-(wantPivot > this.pivotW ? 10 : 7) * dt));
     if (this.pivotW < 0.01) {
       this.pivotW = 0;
@@ -1944,7 +1960,9 @@ export class Animator {
     }
 
     const dir = Math.sign(this.turnRate || this.turnError || 1);
-    this.pivotPhase = (this.pivotPhase + Math.max(0.55, Math.abs(this.turnRate) * 1.1) * dt) % 1;
+    // One step per PIVOT_STEP_ANGLE of turn, no faster than a person steps round (two steps a cycle): a fast turn takes a
+    // few long steps, not a flurry of short ones.
+    this.pivotPhase = (this.pivotPhase + pivotCadence(this.turnRate) * dt) % 1;
     const p = this.pivotPhase * Math.PI * 2;
     const w = this.pivotW;
 
