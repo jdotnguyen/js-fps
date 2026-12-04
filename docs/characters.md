@@ -444,3 +444,27 @@ way to the beats below where they differ.*
 - **Jay's pass** [Decided]: Episode 2 then cuts to Jay, who starts inside `R16c` with that door shut behind him (the
   `research_wing` level's player start) and crosses the same wing, its
   lobby burnt out and its halls bloodied, to uncover more of the story.
+
+## Amendment (2026-12-04, Episode 2: who is in the wing, and the case)
+*Builds on the 2026-12-03 research-wing amendment above. The user decided overnight: the person in the synthesis lab
+is Neil Ashby; every other new character gets a new name, unrelated to Episode 1's people; the sealed TAG case goes to
+Hale, who uses what is in it as a catalyst to release both vault creatures, and the player finds that out later.
+Names and wording marked Proposed were chosen overnight for the user to change.*
+- **Neil Ashby** [Decided: he is the person in the lab]: a synthesis technician in the research wing [Proposed: early
+  thirties, six months in the wing, friendly and a little too talkative with the first new face in weeks]. He shows
+  Josh the bio-synthesizer and leaves him to run Batch 47. When the alarm goes he radios that he is going to hide in
+  freight; he is the scientist Josh next sees crawling out between the racks in freight's Cutscene 1, so he wears the
+  same body (`freight_sci_a`) and voice (`crew_freight_sci`) there and in the lab.
+- **The case** [Decided]: Josh hands the sealed TAG case to **Director Hale**. [Proposed] Voss's email said "See you at
+  the dock", but Lab B is under quarantine, so Hale meets him at the moon pool instead. Hale asks for the case before he
+  shakes his hand, gives him a station radio in exchange, and goes off north with it. Josh never learns what was in it.
+- **What Hale does with it** [Decided]: he uses its contents as a catalyst to release the two vault creatures. TAG wants
+  the outbreak (2026-11-30 amendment), and Hale follows orders. [Proposed] Josh sees only traces: the guards' sign-in
+  sheet shows "HALE, D. · DIRECTOR'S INSPECTION · VAULTS A/B" that morning, and the guards grumble that the director
+  came down with a case and sent them out of the observation room. The player learns the rest as Jay on his pass: the
+  case lies open and empty in the vault observation room, its tamper seal cut, and the vault console holds a TAG
+  directive to Hale in TAG's passive voice (writing rule 4): "The contents are to be introduced to both specimens on
+  receipt. Staff are not to be informed." Nothing names what the contents were (writing rule 5).
+- **The vault guards** [Decided: two, in Jay's body model; Proposed: their names]: **Dale Kerrigan**, the senior
+  officer, by the book, who stops Josh at the vault desk; and **Theo Pruitt**, younger and joking, who goes to check
+  the juggernaut's vault when its readings go wrong and is killed on air.
