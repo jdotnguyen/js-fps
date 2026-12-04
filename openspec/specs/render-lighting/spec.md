@@ -48,6 +48,7 @@ The light-slot kinds SHALL include `pendant`: a warm, short-range light whose so
 
 ### Requirement: Scripted light changes reach every claimed light
 A scripted light pattern or tint for a room SHALL apply to every light the room claims, of every kind, pooled or glow-only.
+A light its piece switches (see "A piece switches its own light") takes the tint but keeps its piece's on or off.
 
 #### Scenario: Emergency in a room with lamps
 - **WHEN** a sequence sets a room with ceiling lights and lamps to `alarm` with the `emergency` tint
@@ -277,6 +278,25 @@ The number of real lights of each kind that the scene counts, with how many cast
 #### Scenario: Weapon light on a hidden squad member
 - **WHEN** a squad member whose weapon light is on is hidden
 - **THEN** that light adds no light to the scene until the member is shown again
+
+### Requirement: A piece switches its own light
+A kit piece MAY switch the light it offers itself, such as a siren beacon that turns on with a scripted event. While the
+piece has it off, the light SHALL glow and cast nothing, whatever pattern a sequence, a room-wide change or a reloaded
+checkpoint gives its room; while on it SHALL shine steadily at full strength. Station power SHALL still scale it. A room
+capture SHALL leave it out. A piece MAY give its light a narrow beam of its own: such a light SHALL only light as a spot,
+following the piece as it turns, and SHALL never take a fill light, so a tier with no spot free shows its glow alone.
+
+#### Scenario: Siren before the alarm
+- **WHEN** a room with a switched-off siren is set to `alarm` by a sequence, or reloaded from a checkpoint
+- **THEN** the siren stays dark and takes no pooled light
+
+#### Scenario: Siren turning
+- **WHEN** the siren's event switches it on and a spot is free
+- **THEN** a narrow red spot follows its reflector round, steady rather than pulsing
+
+#### Scenario: No spot free
+- **WHEN** the siren is on and the tier has no spot free for it
+- **THEN** its dome glows and it lights nothing, rather than flooding the room as a point light
 
 ### Requirement: Every episode room light casts shadows
 In every episode's room data, each claimed light that takes a real light SHALL opt in to shadows. A glow-only light casts no light and so casts no shadow. The quality tier's shadow-light limits still decide which opted-in lights cast shadows at any moment.

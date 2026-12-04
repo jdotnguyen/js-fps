@@ -92,6 +92,10 @@ export interface LightSlot {
   aimFrom?: THREE.Object3D;
   /** Optional custom emissive material on the piece itself driven by the claimed light controller alongside any diffuser. */
   emissive?: THREE.MeshStandardMaterial;
+  /** A switch the piece flips itself (render-lighting "A piece switches its own light"): the slot's pattern is then ignored. */
+  gate?: { on: boolean };
+  /** Half-angle (degrees) of the slot's shadow spot, in place of its kind's cone (a siren's narrow beam). */
+  cone?: number;
 }
 
 /** Pendulum swing about the X axis through `pivot` (piece space): `amp` radians, `period` seconds. */
@@ -405,7 +409,15 @@ export class PieceBuilder {
     kind: LightSlotKind,
     ry = 0,
     swing?: SlotSwing,
-    opts?: { aim?: Vec3; follow?: THREE.Object3D; followAim?: boolean; aimFrom?: THREE.Object3D; emissive?: THREE.MeshStandardMaterial },
+    opts?: {
+      aim?: Vec3;
+      follow?: THREE.Object3D;
+      followAim?: boolean;
+      aimFrom?: THREE.Object3D;
+      emissive?: THREE.MeshStandardMaterial;
+      gate?: { on: boolean };
+      cone?: number;
+    },
   ): void {
     this.lightSlots.push({
       pos,
@@ -417,6 +429,8 @@ export class PieceBuilder {
       ...(opts?.followAim ? { followAim: true } : {}),
       ...(opts?.aimFrom ? { aimFrom: opts.aimFrom } : {}),
       ...(opts?.emissive ? { emissive: opts.emissive } : {}),
+      ...(opts?.gate ? { gate: opts.gate } : {}),
+      ...(opts?.cone !== undefined ? { cone: opts.cone } : {}),
     });
   }
 

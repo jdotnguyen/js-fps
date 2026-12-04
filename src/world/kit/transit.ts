@@ -1929,58 +1929,117 @@ function beaconLensMaterial(key: string, color: number, emissiveIntensity: numbe
  * Wall/pillar-mounted red rotating emergency beacon (facing -Z from mount plane at z = 0).
  * Dark until `transit:r16_beacons` { on: true }; swaps rotating cones for a steady red lens under reducedFlashing.
  */
+/**
+ * A wall siren beacon: a mounting plate and arm, a ruby dome, and a lamp that turns inside it while the beacon's
+ * `event` has switched it on.
+ *
+ * `beams` (default true) draws the old twin volumetric cones (Episode 1's concourse keeps them). `sweep: true` instead
+ * turns a chrome reflector behind a bulb in a clear dome and claims an `emergency` slot that follows it: the room's
+ * light for that slot becomes a narrow spot (`cone`, half-angle in degrees, default 24) aimed along the reflector and
+ * tilted `tilt` degrees down (default 12), so a real red light sweeps the walls and floor. The beacon switches that
+ * light itself (render-lighting "A piece switches its own light"): it is dark until the event turns the beacon on, whatever
+ * pattern a scene or a reloaded checkpoint gives the room. With neither, `light` (default true) claims a fixed slot.
+ */
 function transitRotatingBeacon(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
   const pal = resolvePalette(p, m);
   const phase = numParam(p, 'phase', 0);
   const beamLen = numParam(p, 'beamLength', 3.4);
+  const sweep = boolParam(p, 'sweep', false);
+  const beams = boolParam(p, 'beams', !sweep);
   const claimLight = boolParam(p, 'light', true);
 
-  // Wall mounting plate, horizontal arm, housing collar, and protective dome cage.
+  // Wall mounting plate, horizontal arm, housing collar.
   pb.add(rounded(0.22, 0.22, 0.04, 0.01), pal.doorPanel, at(0, 0, -0.02));
   pb.add(rounded(0.08, 0.08, 0.16, 0.01), pal.trim, at(0, -0.04, -0.1));
   pb.add(new THREE.CylinderGeometry(0.085, 0.095, 0.07, 16), pal.doorPanel, at(0, 0.015, -0.16));
-  // Dark unlit ruby dome shell visible when beacon is off.
-  pb.add(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 14), flatPaint('beacon-dome-off', 0x4a0c0c, 0.22, 0.1), at(0, 0.11, -0.16));
-  pb.add(new THREE.SphereGeometry(0.068, 14, 10), flatPaint('beacon-dome-off', 0x4a0c0c, 0.22, 0.1), at(0, 0.175, -0.16));
   // Thin protective wire guard ring.
   pb.add(new THREE.TorusGeometry(0.084, 0.008, 6, 16).rotateX(Math.PI / 2), pal.trim, at(0, 0.12, -0.16));
 
-  // Twin opposing volumetric red beams rotating around the dome's Y axis.
-  const coneA = new THREE.ConeGeometry(0.55, beamLen, 14, 1, true).rotateZ(-Math.PI / 2).translate(beamLen / 2, 0, 0);
-  const coneB = new THREE.ConeGeometry(0.55, beamLen, 14, 1, true).rotateZ(Math.PI / 2).translate(-beamLen / 2, 0, 0);
-  const core = new THREE.SphereGeometry(0.082, 14, 10);
-  const rotorGeo = mergeGeometries([core.toNonIndexed(), coneA.toNonIndexed(), coneB.toNonIndexed()], false)!;
-  const rotor = new THREE.Mesh(rotorGeo, beaconBeamMaterial('red-beacon-beam', 0xff2218));
+  const rotor = new THREE.Group();
   rotor.position.set(0, 0.12, -0.16);
   rotor.name = 'r16_beacon_rotor';
-  rotor.visible = false;
   pb.dynamic(rotor);
+  const gate = { on: boolParam(p, 'defaultOn', false) };
+  let steady: THREE.Mesh | null = null;
 
-  // Steady glowing red lens shown when `reducedFlashing` is active.
-  const steady = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085, 14, 10),
-    beaconLensMaterial('red-beacon-steady', 0xff281c, 3.2),
-  );
-  steady.position.set(0, 0.12, -0.16);
-  steady.name = 'r16_beacon_steady';
-  steady.visible = false;
-  pb.dynamic(steady);
+  if (sweep) {
+    // A clear ruby dome over a bulb and a turning chrome reflector; the dome and bulb glow with the claimed light.
+    const lens = new THREE.MeshStandardMaterial({
+      color: 0x7a1410,
+      emissive: 0xff2418,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    lens.name = 'transit-beacon-lens';
+    const dome = new THREE.Group();
+    dome.position.copy(rotor.position);
+    dome.add(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 18, 1, true).translate(0, -0.01, 0), lens));
+    dome.add(new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.055, 0), lens));
+    for (const c of dome.children) c.renderOrder = 2;
+    pb.dynamic(dome);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), lens);
+    rotor.add(bulb);
+    // The reflector opens toward the rotor's +X, the way the light points.
+    const reflector = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, 0.1, 14, 1, true, Math.PI, Math.PI),
+      flatPaint('beacon-reflector', 0xd8d8d8, 0.12, 1),
+    );
+    reflector.material.side = THREE.DoubleSide;
+    rotor.add(reflector);
+    // The light rides just outside the dome on the beam side, so the dome never shadows it; it aims along the beam.
+    const lamp = new THREE.Object3D();
+    lamp.position.set(0.1, 0, 0);
+    rotor.add(lamp);
+    const aim = new THREE.Object3D();
+    aim.rotation.z = Math.PI / 2 - THREE.MathUtils.degToRad(numParam(p, 'tilt', 12));
+    rotor.add(aim);
+    pb.light([0.1, 0.12, -0.16], 'emergency', 0, undefined, { follow: lamp, aimFrom: aim, emissive: lens, gate, cone: numParam(p, 'cone', 24) });
+  } else {
+    // Dark unlit ruby dome shell visible when beacon is off.
+    pb.add(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 14), flatPaint('beacon-dome-off', 0x4a0c0c, 0.22, 0.1), at(0, 0.11, -0.16));
+    pb.add(new THREE.SphereGeometry(0.068, 14, 10), flatPaint('beacon-dome-off', 0x4a0c0c, 0.22, 0.1), at(0, 0.175, -0.16));
+    if (beams) {
+      // Twin opposing volumetric red beams rotating around the dome's Y axis.
+      const coneA = new THREE.ConeGeometry(0.55, beamLen, 14, 1, true).rotateZ(-Math.PI / 2).translate(beamLen / 2, 0, 0);
+      const coneB = new THREE.ConeGeometry(0.55, beamLen, 14, 1, true).rotateZ(Math.PI / 2).translate(-beamLen / 2, 0, 0);
+      const core = new THREE.SphereGeometry(0.082, 14, 10);
+      const rotorGeo = mergeGeometries([core.toNonIndexed(), coneA.toNonIndexed(), coneB.toNonIndexed()], false)!;
+      rotor.add(new THREE.Mesh(rotorGeo, beaconBeamMaterial('red-beacon-beam', 0xff2218)));
+    } else {
+      rotor.add(new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 10), beaconBeamMaterial('red-beacon-beam', 0xff2218)));
+    }
+    // Steady glowing red lens shown when `reducedFlashing` is active.
+    steady = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), beaconLensMaterial('red-beacon-steady', 0xff281c, 3.2));
+    steady.position.set(0, 0.12, -0.16);
+    steady.name = 'r16_beacon_steady';
+    steady.visible = false;
+    pb.dynamic(steady);
+    if (claimLight) pb.light([0, 0.12, -0.26], 'emergency');
+  }
 
-  if (claimLight) pb.light([0, 0.12, -0.26], 'emergency');
-
-  const defaultOn = boolParam(p, 'defaultOn', false);
-  let on = defaultOn;
+  const defaultOn = gate.on;
   pb.tick((t) => {
+    const on = gate.on;
+    if (sweep) {
+      // The sweep is the light itself: under reduced flashing it turns at half speed rather than stopping.
+      rotor.rotation.y = t * (flashingState.reduced ? 2.1 : 4.2) + phase;
+      return;
+    }
     rotor.visible = on && !flashingState.reduced;
-    steady.visible = on && flashingState.reduced;
+    steady!.visible = on && flashingState.reduced;
     rotor.rotation.y = t * 4.2 + phase;
   });
+  if (!sweep) rotor.visible = false;
   pb.on(strParam(p, 'event', 'transit:r16_beacons'), (e) => {
-    on = (e as { on?: boolean } | undefined)?.on === true;
+    gate.on = (e as { on?: boolean } | undefined)?.on === true;
   });
   pb.on('level:reset', () => {
-    on = defaultOn;
+    gate.on = defaultOn;
   });
 
   return pb.build();

@@ -47,10 +47,13 @@ export function steadyPatternValue(pattern: LightPattern): number {
   }
 }
 
-/** Set every light to its steady value (as `LightController.update` would, without touching `level`, which audio reads). */
+/**
+ * Set every light to its steady value (as `LightController.update` would, without touching `level`, which audio reads).
+ * A light its piece switches (a sweeping siren) moves and comes and goes on its own, so a capture leaves it out.
+ */
 export function applySteadyLights(items: readonly ControlledLight[]): void {
   for (const it of items) {
-    const v = steadyPatternValue(it.pattern) * it.power;
+    const v = it.gate ? 0 : steadyPatternValue(it.pattern) * it.power;
     if (it.light) it.light.intensity = it.base * v;
     for (const m of it.emissives) m.emissiveIntensity = it.emissiveBase * v;
     for (const s of it.shafts) s.uIntensity.value = it.shaftBase * v;

@@ -91,7 +91,7 @@ test("the trail goes on into R16c's dark end, and the body's blood shows only on
   // Sirens down the way out, on the spine's event.
   for (const id of ['W0', 'W6']) {
     const sirens = (room(id).props ?? []).filter((p) => p.kit === 'transit_rotating_beacon');
-    assert.ok(sirens.length >= 1 && sirens.every((p) => p.params?.['event'] === 'wing:sirens' && p.params?.['light'] === false), id);
+    assert.ok(sirens.length >= 1 && sirens.every((p) => p.params?.['event'] === 'wing:sirens' && p.params?.['sweep'] === true), id);
   }
   assert.deepEqual((room('R16c').lights ?? []).map((l) => (l as { id?: string }).id), ['r16c_west', 'r16c_east']);
   const concourse = level.doors.find((d) => d.id === 'D_R16b_R16c')!;

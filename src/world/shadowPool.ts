@@ -307,7 +307,7 @@ export class ShadowPool {
     c.length = 0;
     for (const s of slots) {
       if (s.shadow !== true || s.pooled === false) continue;
-      const angle = SHADOW_CONES[s.kind ?? 'ceiling'].angle;
+      const angle = s.cone ?? SHADOW_CONES[s.kind ?? 'ceiling'].angle;
       const inView = frustum ? frustum.intersectsSphere(litSphere(s.position, s.range, angle, sphere, s.aim)) : true;
       s.score = (inView ? 0 : 2e8) + (s.priority >= 1 ? 0 : 1e8) + Math.min(s.position.distanceToSquared(camera), 9e7);
       s.item.light = null;
@@ -515,7 +515,7 @@ export class ShadowPool {
     s.casters.clear();
     const cone = SHADOW_CONES[slot.kind ?? 'ceiling'];
     const l = s.light;
-    l.angle = THREE.MathUtils.degToRad(cone.angle);
+    l.angle = THREE.MathUtils.degToRad(slot.cone ?? cone.angle);
     l.penumbra = cone.penumbra;
     l.shadow.bias = cone.bias;
     l.shadow.normalBias = cone.normalBias;
@@ -588,5 +588,5 @@ export class ShadowPool {
 
 /** Centre of a slot's lit area (lighting overlay). */
 export function litCenter(slot: PooledSlot, out = tmpCenter): THREE.Vector3 {
-  return out.copy(litSphere(slot.position, slot.range, SHADOW_CONES[slot.kind ?? 'ceiling'].angle, sphere, slot.aim).center);
+  return out.copy(litSphere(slot.position, slot.range, slot.cone ?? SHADOW_CONES[slot.kind ?? 'ceiling'].angle, sphere, slot.aim).center);
 }

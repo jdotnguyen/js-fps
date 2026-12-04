@@ -2,13 +2,15 @@
   "id": "W3",
   "name": "Synthesis Lab",
   "area": "research",
+  "palette": "dock",
   "height": 3.6,
   "visibleFrom": [
     "W2"
   ],
   "atmosphere": {
-    "fog": "#c9d2d6",
-    "fogDensity": 0.008,
+    "fog": "#0a1216",
+    "fogDensity": 0.006,
+    "ambient": "dock",
     "reverb": "small_office"
   },
   "layout": {
@@ -20,7 +22,10 @@
       [24, 20],
       [25, 20]
     ],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
     "walls": [
+      "wall_panel",
       "wall_plain"
     ],
     "wallOverride": {
@@ -33,28 +38,14 @@
     },
     "fixtures": [
       [23, 19],
-      [25, 20]
+      [25, 20],
+      [24, 20]
     ]
   },
   "lights": [
-    {
-      "slot": 0,
-      "pattern": "steady",
-      "color": "#f6f9fb",
-      "intensity": 12,
-      "range": 12,
-      "backupScale": 1,
-      "ownColor": true
-    },
-    {
-      "slot": 1,
-      "pattern": "steady",
-      "color": "#f6f9fb",
-      "intensity": 12,
-      "range": 12,
-      "backupScale": 1,
-      "ownColor": true
-    }
+    { "id": "lab_l_bench", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 14, "range": 11, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "lab_l_synth", "slot": 1, "pattern": "steady", "color": "#ffd9ac", "intensity": 12, "range": 11, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "lab_l_mid", "slot": 2, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 10, "shadow": true, "backupScale": 0.6, "ownColor": true }
   ],
   "anchors": [
     {

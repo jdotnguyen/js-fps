@@ -435,8 +435,9 @@ way to the beats below where they differ.*
   smoke, a muffled roar of fire), not in the open.
 - **The look** [Decided, 2026-12-03]: the wing is sterile white throughout, and it is sealed by two
   sterilization rooms: one between `R16c` and the wing (both the lobby and the service corridor open off it), one
-  between the spine and the docking bay. The spine is a round tunnel lined with white padding, red sirens set
-  down its walls for the alarm. Its rooms have windows into each other: the offices and lab onto the spine,
+  between the spine and the docking bay. [Decided, 2026-12-04] The spine and the synthesis lab are dressed
+  like the docking bay, dim and industrial, with red siren beacons on the spine's walls that sweep red light in the
+  alarm. Its rooms have windows into each other: the offices and lab onto the spine,
   the dock's sterilization room onto the spine and the bay, the lobby onto the service corridor. Freight storage keeps
   its dark industrial look and has no windows onto the wing.
 - **The death** [Decided]: out of freight through the service corridor and the sterilization room into `R16c`, where the juggernaut, whose trail led

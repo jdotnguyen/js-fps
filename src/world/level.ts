@@ -370,6 +370,10 @@ interface RawSlot {
   aimFrom?: THREE.Object3D;
   /** Optional custom emissive material on the piece itself driven alongside the slot's diffuser. */
   emissive?: THREE.MeshStandardMaterial;
+  /** A switch the piece flips itself (render-lighting "A piece switches its own light"): the slot's pattern is then ignored. */
+  gate?: { on: boolean };
+  /** Half-angle (degrees) of the slot's shadow spot, in place of its kind's cone (a siren's narrow beam). */
+  cone?: number;
 }
 
 /** Placement matrix for a grid cell and a rotation in degrees. */
@@ -1241,6 +1245,7 @@ export class Level implements World, CaptureHost {
         emissiveBase,
         shafts,
         shaftBase,
+        ...(slot.gate ? { gate: slot.gate } : {}),
       });
       const initialAim = slot.aim ?? (slot.follow && (slot.followAim || slot.aimFrom) ? new THREE.Vector3(0, -1, 0) : undefined);
       room.slots.push({
@@ -1257,6 +1262,7 @@ export class Level implements World, CaptureHost {
         ...(light.ownColor === true ? { ownColor: true } : {}),
         ...(light.backupScale !== undefined ? { backupScale: light.backupScale, backup: true } : {}),
         ...(initialAim ? { aim: initialAim } : {}),
+        ...(slot.cone !== undefined ? { cone: slot.cone } : {}),
         score: 0,
       });
       if (slot.swing) swingRefs.at(-1)!.ref = room.slots[room.slots.length - 1]!;
@@ -1572,10 +1578,12 @@ export class Level implements World, CaptureHost {
       const followAim = s.followAim ? { followAim: true } : {};
       const aimFrom = s.aimFrom ? { aimFrom: s.aimFrom } : {};
       const emissive = s.emissive ? { emissive: s.emissive } : {};
+      const gate = s.gate ? { gate: s.gate } : {};
+      const cone = s.cone !== undefined ? { cone: s.cone } : {};
       slots.push(
         s.swing
-          ? { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive, swing: { ...s.swing, pivot: new THREE.Vector3(...s.swing.pivot).applyMatrix4(matrix) } }
-          : { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive },
+          ? { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive, ...gate, ...cone, swing: { ...s.swing, pivot: new THREE.Vector3(...s.swing.pivot).applyMatrix4(matrix) } }
+          : { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive, ...gate, ...cone },
       );
     }
     for (const s of out.sockets) {
@@ -3205,8 +3213,8 @@ export class Level implements World, CaptureHost {
         continue;
       }
       for (const s of r.slots) {
-        if (s.pooled === false || s.item.power === 0 || s.item.pattern === 'off') {
-          // Glow-only, switched off, or out under backup power: patterns and tints still drive its fixture.
+        if (s.pooled === false || s.item.power === 0 || (s.item.gate ? !s.item.gate.on : s.item.pattern === 'off')) {
+          // Glow-only, switched off (by pattern, or by its piece's own switch), or out under backup power: patterns and tints still drive its fixture.
           s.item.light = null;
           continue;
         }
@@ -3216,7 +3224,9 @@ export class Level implements World, CaptureHost {
     }
     if (shadows) this.shadowPool.assign(slots, eye, { dt, frustum, casters: this.casters });
     else this.shadowPool.suspend();
-    for (const s of slots) if (!this.shadowPool.holds(s)) fill.push(s);
+    // A beam (a slot with its own narrow cone, a siren's sweep) only ever lights as a spot: as a fill point light it
+    // would wash the whole room, so without a spot it keeps just its glowing lens.
+    for (const s of slots) if (!this.shadowPool.holds(s) && s.cone === undefined) fill.push(s);
     this.pool.assign(fill, eye);
   }
 

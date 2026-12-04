@@ -640,6 +640,36 @@ test('transit_rotating_beacon spins when enabled, obeys reducedFlashing, and res
   assert.equal(steady.visible, false);
 });
 
+test('transit_rotating_beacon with sweep: no beam cones, a turning reflector and a gated emergency spot that follows it', () => {
+  const m = stubMaterials();
+  const def = TRANSIT_PROPS.find((d) => d.id === 'transit_rotating_beacon')!;
+  const out = def.generate({ area: 'research', sweep: true, event: 'wing:sirens' }, new Rng('beacon'), m);
+  const rotor = out.object.getObjectByName('r16_beacon_rotor')!;
+  let cones = 0;
+  out.object.traverse((o) => {
+    if (o instanceof THREE.Mesh && (o.material as THREE.Material).blending === THREE.AdditiveBlending) cones++;
+  });
+  assert.equal(cones, 0, 'no additive beam cones');
+  assert.equal(out.object.getObjectByName('r16_beacon_steady'), undefined);
+  const [slot] = out.lightSlots;
+  assert.equal(out.lightSlots.length, 1);
+  assert.equal(slot!.kind, 'emergency');
+  assert.equal(slot!.cone, 24);
+  assert.ok(slot!.follow && slot!.aimFrom && slot!.emissive && slot!.gate, 'follows the rotor, aims along it, glows its lens');
+  assert.equal(slot!.gate!.on, false, 'off until the event');
+  const emit = (ev: string, payload?: unknown) => {
+    for (const l of out.listeners ?? []) if (l.event === ev) l.fn(payload);
+  };
+  emit('wing:sirens', { on: true });
+  assert.equal(slot!.gate!.on, true);
+  out.tick?.(1, 0.016);
+  const r1 = rotor.rotation.y;
+  out.tick?.(1.2, 0.016);
+  assert.notEqual(rotor.rotation.y, r1, 'the reflector turns');
+  emit('level:reset');
+  assert.equal(slot!.gate!.on, false);
+});
+
 test('blood_decal shares cached materials with zero colliders, and fallen_body is grounded and uncollided', () => {
   const m = stubMaterials();
   const bloodDef = TRANSIT_PROPS.find((d) => d.id === 'blood_decal')!;

@@ -114,3 +114,71 @@ test('pendant_light without slots is unchanged: no light slots, a static bulb gl
   assert.deepEqual(slotted.lightSlots.map((s) => s.kind), ['pendant', 'pendant']);
   assert.equal(bulbs(slotted.object), 0, 'bulbs come from the claimed light slots instead');
 });
+
+/** One room: a ceiling light and a sweeping siren beacon on the west wall, its emergency slot claimed as a shadowed red light. */
+function sirenRoom(shadowLights = 2): { level: Level; events: EventBus } {
+  const data: LevelData = {
+    id: 'siren_test',
+    seed: 1,
+    playerStart: { room: 'S', pos: [0, 0, 0], yaw: 0 },
+    rooms: [
+      {
+        id: 'S',
+        name: 'S',
+        height: 4.5,
+        pieces: [{ kit: 'ceiling', cell: [0, 0, 0] }, { kit: 'floor', cell: [0, 0, 0] }],
+        props: [{ kit: 'transit_rotating_beacon', pos: [-1.73, 3.3, 0], rot: 270, params: { sweep: true, event: 'test:sirens' } }],
+        lights: [
+          { slot: 0, pattern: 'steady' },
+          { id: 'siren', slot: 'emergency', pattern: 'steady', color: '#ff2a1a', intensity: 40, range: 9, drop: 0, shadow: true },
+        ],
+      },
+    ],
+    doors: [],
+    checkpoints: [],
+  };
+  const events = new EventBus();
+  const lightBudget = { fillLights: 8, shadowLights, shadowMapSize: 256 };
+  const level = new Level(data, { materials: mats, registry: new KitRegistry({ glb: {} }), events, scene: new THREE.Scene(), lightBudget });
+  level.update(0, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  return { level, events };
+}
+
+test('a sweeping siren switches its own light: dark whatever pattern the room is given, then a narrow red spot that turns', () => {
+  const { level, events } = sirenRoom();
+  const siren = level.roomLights('S').find((l) => l.kind === 'emergency')!;
+  assert.ok(siren.light.gate, 'the beacon owns the switch');
+  assert.equal(siren.light.light, null, 'off before the event');
+  assert.equal(siren.light.level, 0);
+  // A scene's room pattern, or a checkpoint restoring one, does not light it early.
+  level.setRoomLights('S', 'alarm');
+  level.update(0.5, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  assert.equal(siren.light.light, null, 'a room pattern leaves it dark');
+
+  events.emit('test:sirens' as never, { on: true } as never);
+  level.update(1, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  // (Read again after the update: the assertions above narrowed the type to null.)
+  const spot = siren.light.light as THREE.Light | null;
+  assert.ok(spot instanceof THREE.SpotLight, 'it lights as a shadowed spot');
+  assert.ok(Math.abs(THREE.MathUtils.radToDeg(spot.angle) - 24) < 1e-6, `narrow beam (${THREE.MathUtils.radToDeg(spot.angle)}°)`);
+  assert.equal(siren.light.level, 1, 'steady while on, not the room\'s alarm pulse');
+  const dir = (): THREE.Vector3 => spot.target.position.clone().sub(spot.position).normalize();
+  const a = dir();
+  assert.ok(a.y < -0.1 && a.y > -0.4, `tilted a little down (${a.y})`);
+  level.update(1.4, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  assert.ok(dir().angleTo(a) > 0.5, 'the beam has swept round');
+
+  events.emit('test:sirens' as never, { on: false } as never);
+  level.update(2, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  assert.equal(siren.light.light, null, 'off again');
+});
+
+test('a siren with no shadow spot free keeps just its glowing lens: a beam never becomes a fill light', () => {
+  const { level, events } = sirenRoom(0);
+  events.emit('test:sirens' as never, { on: true } as never);
+  level.update(1, 1 / 60, new THREE.Vector3(0, 1.62, 0), false);
+  const [ceiling, siren] = [level.roomLights('S').find((l) => l.kind === 'ceiling')!, level.roomLights('S').find((l) => l.kind === 'emergency')!];
+  assert.ok(ceiling.light.light instanceof THREE.PointLight, 'the ceiling light still takes a fill light');
+  assert.equal(siren.light.light, null);
+  assert.equal(siren.light.level, 1, 'its lens glows');
+});

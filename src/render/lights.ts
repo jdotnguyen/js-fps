@@ -114,6 +114,12 @@ export interface ControlledLight {
   level: number;
   /** Station power scale (render-lighting spec "Backup lights"): 1 on main power, dim for a backup light, 0 when out. */
   power: number;
+  /**
+   * A light its own piece switches (render-lighting spec "A piece switches its own light"), such as a siren beacon's
+   * sweeping lamp: while set, the piece's switch decides full or off and the pattern is ignored, so a room's scripted
+   * pattern or a checkpoint's restored one never lights it early. Station power still scales it.
+   */
+  gate?: { on: boolean };
 }
 
 /**
@@ -131,7 +137,7 @@ export class LightController {
 
   update(t: number, reducedFlashing: boolean): void {
     for (const it of this.items) {
-      const v = patternValue(it.pattern, t, it.seed, reducedFlashing) * it.power;
+      const v = (it.gate ? (it.gate.on ? 1 : 0) : patternValue(it.pattern, t, it.seed, reducedFlashing)) * it.power;
       it.level = v;
       if (it.light) it.light.intensity = it.base * v;
       for (const m of it.emissives) m.emissiveIntensity = it.emissiveBase * v;

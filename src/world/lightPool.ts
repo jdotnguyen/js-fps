@@ -21,6 +21,8 @@ export interface PooledSlot {
   kind?: LightSlotKind;
   /** Optional unit aim direction in world space for a shadow spot; omitted aims straight down (0, -1, 0). */
   aim?: THREE.Vector3;
+  /** Half-angle (degrees) of its shadow spot in place of its kind's cone (a siren's narrow beam). A beam never takes a fill light. */
+  cone?: number;
   /** Scratch: score used while sorting. */
   score: number;
 }

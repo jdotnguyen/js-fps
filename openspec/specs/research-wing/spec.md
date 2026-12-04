@@ -80,10 +80,13 @@ the dock each glazing their own side, so from outside its white shows only throu
 rooms (palette `control`), dimly lit, so each creature is only just seen through the glass. Freight storage, inside the
 wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
 dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
-over the pool, lit by a few shadow-casting lights rather than evenly.
+over the pool, lit by a few shadow-casting lights rather than evenly. The spine and the synthesis lab SHALL match the
+docking bay (palette `dock`, painted concrete floors, panelled walls), lit by a few warm and cool shadow-casting lights,
+dimmer than the white rooms.
 
 #### Scenario: Pure white
-- **WHEN** the player stands in a lit wing room other than a vault, freight storage or the docking bay
+- **WHEN** the player stands in a lit wing room other than a vault, freight storage, the docking bay, the spine or the
+  synthesis lab
 - **THEN** its walls, ceiling, floor and doors read white, not grey, and carry no texture pattern
 
 #### Scenario: Entering the dock
@@ -91,26 +94,29 @@ over the pool, lit by a few shadow-casting lights rather than evenly.
 - **THEN** the bay is dim and industrial like freight storage, its ceiling low and a gantry spanning the pool, and the
   ceiling lights and a rack lamp throw shadows of the gantry, the rail and the racks
 
-#### Scenario: Walking from the spine into freight
-- **WHEN** the player walks from the white spine into the freight entry hall
-- **THEN** the spine and its door are white, and the freight hall beyond is dark and industrial as before
+#### Scenario: Walking from the dock up the spine
+- **WHEN** the player walks from the dock decontamination room into the spine
+- **THEN** the spine is a dim industrial corridor like the docking bay, its painted concrete floor and panelled walls lit
+  by a few ceiling lights that throw shadows, and the synthesis lab seen through its window matches it
 
 #### Scenario: Looking into a vault
-- **WHEN** the player looks through either vault's observation glass from the white spine
+- **WHEN** the player looks through either vault's observation glass from the spine
 - **THEN** the vault beyond is dark, and its pacing creature reads only as a shape
 
-### Requirement: The spine is a padded round tunnel
-The spine SHALL be a round tunnel lined with white quilted pads, its crown above the hall's centre line, with a padded
-opening in front of every door and window along it, and red siren lights set evenly down both walls, off until a later
-change switches them on.
-
-#### Scenario: Walking the spine
-- **WHEN** the player walks the spine from the lobby toward the dock
-- **THEN** the walls and ceiling are one padded tube, and every door and window along it stands in a padded opening
+### Requirement: The spine's sirens sweep red light
+The spine SHALL be a straight corridor under a 4.5 m pipe ceiling, with six red siren beacons mounted on each wall's
+face, evenly spaced, off until the wing's siren event fires. A siren SHALL draw no beam cones: it turns a reflector in a
+ruby dome and throws a narrow red light that sweeps the walls and floor as it turns. The service corridor's and the
+decontamination room's sirens SHALL be the same.
 
 #### Scenario: Sirens waiting
 - **WHEN** the wing is entered
-- **THEN** six unlit red sirens stand on each tunnel wall, evenly spaced, and turn only when the wing's siren event fires
+- **THEN** six dark red sirens stand on each spine wall, flush with its face, and stay dark whatever light the spine has
+
+#### Scenario: The alarm
+- **WHEN** the wing's siren event fires
+- **THEN** each siren's dome glows and its red light turns, sweeping over the walls, floor and doors, with no cone drawn
+  in the air
 
 ### Requirement: Windows into the wing's rooms
 Each wing room that shares a free wall with a walkable room SHALL have a sealed glass window in it, so the offices, the

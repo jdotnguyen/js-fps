@@ -29,13 +29,14 @@
       "range": 9,
       "backupScale": 1,
       "ownColor": true
-    }
+    },
+    { "id": "decon_siren", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 30, "range": 7, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
     { "kit": "decon_spray_bar", "pos": [72, 0, 47.3], "params": { "id": "wing_decon", "length": 3.4, "ceiling": 3.6 } },
     { "kit": "decon_spray_bar", "pos": [72, 0, 48.7], "params": { "id": "wing_decon", "length": 3.4, "ceiling": 3.6 } },
     { "kit": "floor_drain", "pos": [72, 0, 48], "params": { "size": 0.7 } },
-    { "kit": "transit_rotating_beacon", "pos": [72, 3.2, 46.4], "rot": 180, "params": { "phase": 0.8, "beamLength": 3, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [72, 3.2, 46.27], "rot": 180, "params": { "phase": 0.8, "sweep": true, "event": "wing:sirens" } },
     { "kit": "blood_decal", "pos": [73.0, 0, 48.0], "rot": 180, "params": { "variant": "drag", "width": 1.4, "height": 1, "count": 4, "spreadW": 2.4, "spreadH": 0.5, "yawJitter": 8, "seed": "wing_decon_drag_1" }, "shownWhen": "wing_trails", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [71.0, 0, 48.1], "rot": 178, "params": { "variant": "drag", "width": 1.4, "height": 1, "count": 4, "spreadW": 2.4, "spreadH": 0.5, "yawJitter": 8, "seed": "wing_decon_drag_2" }, "shownWhen": "wing_trails", "swapUnseen": true }
   ],

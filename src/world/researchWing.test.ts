@@ -82,11 +82,12 @@ test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away 
   assert.ok(jay.pos[2] > 46.5 && jay.pos[2] < 48 && jay.pos[0] >= 66.5 && jay.pos[0] <= 69.5);
 });
 
-test("the wing is white: its rooms take the research palette (the two vaults a dark one), freight storage and the docking bay take the dock's, and no wing room sets its own wall material", () => {
+test("the wing is white: its rooms take the research palette (the two vaults a dark one), freight storage, the docking bay, the spine and the synthesis lab take the dock's, and no wing room sets its own wall material", () => {
   // The vaults are dim so each creature is only just seen behind the glass (docs/characters.md, 2026-12-03 "The vaults").
   const DARK = new Set(['W5a', 'W5b']);
-  // The docking bay is a working dock dressed like freight storage (2026-12-04 refinement).
-  const DOCK = new Set(['W8']);
+  // The docking bay is a working dock dressed like freight storage (2026-12-04 refinement); the spine beyond its
+  // decontamination room and the synthesis lab off it match it (2026-12-04 restyle).
+  const DOCK = new Set(['W8', 'W2', 'W3']);
   for (const id of Object.keys(WING)) {
     assert.equal(room(id).area, 'research', id);
     assert.equal(room(id).palette, DARK.has(id) ? 'control' : DOCK.has(id) ? 'dock' : undefined, id);
@@ -261,27 +262,30 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
   assert.deepEqual(found, []);
 });
 
-test('the spine is a padded tunnel whose openings stand exactly where its doors and windows are', () => {
+test('the spine is a freight corridor: painted concrete, panelled walls and a pipe ceiling, lit by a few shadowed lights', () => {
   const spine = room('W2');
-  assert.equal(spine.layout?.ceiling, 'ceiling_tunnel_padded');
-  const outer = (x: number): 'w' | 'e' => (x === 21 ? 'w' : 'e');
-  const expected: Record<string, { side: string; opening?: string }> = {};
-  for (const c of cellsOf(spine)) {
-    const [x, z] = c.split(',').map(Number) as [number, number];
-    const side = outer(x);
-    const edge = `${c},${side}`;
-    const door = level.doors.some((d) => d.between.includes('W2') && doorCells(d).includes(c) && doorCells(d).includes(`${x + (side === 'w' ? -1 : 1)},${z}`));
-    const glass = spine.layout?.open?.includes(edge);
-    expected[c] = { side, ...(door ? { opening: 'door' } : glass ? { opening: 'glass' } : {}) };
-  }
-  assert.deepEqual(spine.layout?.ceilingParams, expected);
+  assert.equal(spine.layout?.ceiling, 'ceiling_pipes');
+  assert.equal(spine.layout?.floorMaterial, 'concretePainted');
+  assert.equal(spine.layout?.ceilingParams, undefined);
+  const ceiling = (spine.lights ?? []).filter((l) => typeof l.slot === 'number');
+  assert.equal(ceiling.length, 5);
+  // Dimmer than the white spine's 14s, and some throw shadows.
+  assert.ok(ceiling.every((l) => (l.intensity ?? 0) < 14));
+  assert.ok(ceiling.some((l) => l.shadow === true));
 });
 
-test('six sirens down each tunnel wall, evenly spaced, off until the wing switches them on', () => {
-  const sirens = (room('W2').props ?? []).filter((p) => p.kit === 'transit_rotating_beacon');
-  for (const x of [84.88, 91.12]) {
+test('six sirens on each spine wall, evenly spaced, each sweeping its own red light, off until the wing switches them on', () => {
+  const spine = room('W2');
+  const sirens = (spine.props ?? []).filter((p) => p.kit === 'transit_rotating_beacon');
+  // Mounted on the walls' faces (cells 21 and 22 span x 82..90, walls 0.25 m thick), not out in the hall.
+  for (const x of [82.27, 89.73]) {
     const zs = sirens.filter((p) => p.pos?.[0] === x).map((p) => p.pos![2]!);
     assert.deepEqual(zs, [53, 59, 65, 71, 77, 83], `wall at x ${x}`);
   }
-  assert.ok(sirens.every((p) => p.params?.['light'] === false && p.params?.['event'] === 'wing:sirens'));
+  assert.equal(sirens.length, 12);
+  assert.ok(sirens.every((p) => p.params?.['sweep'] === true && p.params?.['beams'] === undefined && p.params?.['event'] === 'wing:sirens'));
+  // Each claims an emergency slot: a red shadowed light the beacon itself switches (render-lighting).
+  const lights = (spine.lights ?? []).filter((l) => l.slot === 'emergency');
+  assert.equal(lights.length, 12);
+  assert.ok(lights.every((l) => l.shadow === true && l.color === '#ff2a1a'));
 });
