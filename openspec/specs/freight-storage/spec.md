@@ -25,6 +25,17 @@ Josh SHALL enter alone (without Okafor or Giles) from the research wing's spine,
 - **WHEN** Josh walks from the research wing's spine into the freight entry hall
 - **THEN** the entry hall's double doors lead into the freight hall as before
 
+### Requirement: Industrial freight connectors
+The Freight Corridor (`freight_entry_hall`) and Port Transfer Vestibule (`freight_exit_vestibule`) SHALL use panelled
+slate walls, painted concrete and exposed ceiling pipes from the `dock` palette. Shadow-casting fixtures SHALL light
+the route through each connector. Lockers, cargo and equipment SHALL leave the through routes clear.
+
+#### Scenario: Entering freight and continuing through the exit
+- **WHEN** Josh follows the Freight Corridor into storage and later crosses the exit grille
+- **THEN** both connectors match the research spine, with warm and cool fixtures in the approach and cool fixtures in
+  the vestibule
+- **AND** the freight and port transfer signs are readable from their respective approaches
+
 ### Requirement: True physical overhead fan shadows synchronized with rotor power state
 
 The overhead center exhaust fan SHALL cast real dynamic shadow-map shadows from a bright warm spotlight mounted above the physical fan assembly—casting shadows of the ceiling support cross-beams, duct ring, compact hub, and 5 spinning blades—rather than using a fake `cookie: "fan"` projector.

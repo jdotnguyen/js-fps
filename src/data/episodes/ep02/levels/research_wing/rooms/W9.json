@@ -2,14 +2,16 @@
   "id": "W9",
   "name": "Dock Decontamination",
   "area": "research",
+  "palette": "dock",
   "height": 4,
   "visibleFrom": [
     "W2",
     "W8"
   ],
   "atmosphere": {
-    "fog": "#c9d2d6",
+    "fog": "#0a1216",
     "fogDensity": 0.006,
+    "ambient": "dock",
     "reverb": "small_office"
   },
   "layout": {
@@ -24,10 +26,12 @@
       ]
     ],
     "walls": [
+      "wall_panel",
       "wall_plain"
     ],
     "floorMaterial": "deconFloor",
     "wallOverride": {
+      "21,22,w": "wall_plain",
       "22,22,n": "wall_glass_partition",
       "22,22,s": "wall_glass_partition"
     },
@@ -45,18 +49,20 @@
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#f6f9fb",
-      "intensity": 10,
+      "color": "#ffd9ac",
+      "intensity": 13,
       "range": 9,
+      "shadow": true,
       "backupScale": 1,
       "ownColor": true
     },
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#f6f9fb",
-      "intensity": 10,
+      "color": "#cfe4f0",
+      "intensity": 14,
       "range": 9,
+      "shadow": true,
       "backupScale": 1,
       "ownColor": true
     }
@@ -66,6 +72,10 @@
     { "kit": "decon_spray_bar", "pos": [86, 0, 88.7], "params": { "id": "wing_dock_decon", "length": 7.4, "ceiling": 4 } },
     { "kit": "floor_drain", "pos": [84, 0, 88], "params": { "size": 0.7 } },
     { "kit": "floor_drain", "pos": [88, 0, 88], "params": { "size": 0.7 } },
+    { "kit": "freight_sign", "pos": [82.38, 0, 88], "rot": 270, "params": { "title": "DOCK DECONTAMINATION", "sub": "BERTH W-1", "width": 2.65, "height": 0.55, "y": 2.55 } },
+    { "kit": "service_panel", "pos": [82.38, 0, 88], "rot": 270, "params": { "warped": false } },
+    { "kit": "floor_wear", "pos": [84.35, 0, 87.85], "params": { "kind": "puddle", "width": 1.8, "depth": 1.1 } },
+    { "kit": "floor_wear", "pos": [87.65, 0, 88.15], "params": { "kind": "puddle", "width": 1.8, "depth": 1.1 } },
     { "kit": "pa_speaker", "pos": [82.31, 3.2, 88], "rot": 270, "params": { "id": "pa_wing_decon" } }
   ],
   "anchors": [

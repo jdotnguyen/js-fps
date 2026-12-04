@@ -32,11 +32,10 @@ function sterileWhite(): THREE.MeshStandardMaterial {
 }
 
 /**
- * The decontamination rooms' floor: seamless pale grey epoxy resin with a soft sheen, washable and drained, set apart
- * from the white walls without the photo steels' near-black (they have nothing to reflect in a white room).
+ * The decontamination rooms' floor: seamless cool grey epoxy resin with a soft sheen around the stainless drains.
  */
 function deconFloor(): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xc3ccd2, roughness: 0.32, metalness: 0, emissive: 0xc3ccd2, emissiveIntensity: 0.12 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x829195, roughness: 0.32, metalness: 0 });
   m.name = 'deconFloor';
   return m;
 }

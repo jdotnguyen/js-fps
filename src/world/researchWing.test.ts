@@ -87,18 +87,17 @@ test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away 
   assert.ok(jay.pos[2] > 46.5 && jay.pos[2] < 48 && jay.pos[0] >= 66.5 && jay.pos[0] <= 69.5);
 });
 
-test("the wing is white: its rooms take the research palette (the two vaults a clean containment one), freight storage, the docking bay, the spine, the synthesis lab and the offices take the dock's, and no wing room sets its own wall material", () => {
-  // The vaults are clean sealed containment under one warm hanging lamp (2026-12-04 refinement).
-  const VAULT = new Set(['W5a', 'W5b']);
-  // The docking bay is a working dock dressed like freight storage (2026-12-04 refinement); the spine beyond its
-  // decontamination room, the synthesis lab and the offices off it match it (2026-12-04 restyle).
-  const DOCK = new Set(['W8', 'W2', 'W3', 'W4', 'W5c']);
-  for (const id of Object.keys(WING)) {
+test('the wing and freight routes use the dock finishes, with smooth epoxy in decontamination and slate in the vaults', () => {
+  const vaults = new Set(['W5a', 'W5b']);
+  const decon = new Set(['W0', 'W9']);
+  for (const id of [...Object.keys(WING), ...Object.keys(FREIGHT)]) {
     assert.equal(room(id).area, 'research', id);
-    assert.equal(room(id).palette, VAULT.has(id) ? 'vault' : DOCK.has(id) ? 'dock' : undefined, id);
-    assert.equal(room(id).layout?.wallMaterial, undefined, id);
+    assert.equal(room(id).palette, vaults.has(id) ? 'vault' : 'dock', id);
+    if (vaults.has(id)) continue;
+    assert.ok(room(id).layout?.walls?.includes('wall_panel'), id);
+    assert.equal(room(id).layout?.floorMaterial, decon.has(id) ? 'deconFloor' : 'concretePainted', id);
+    assert.equal(room(id).layout?.wallMaterial, id === 'freight_hall' ? 'cleanSlate' : undefined, id);
   }
-  for (const id of Object.keys(FREIGHT)) assert.equal(room(id).palette, 'dock', id);
 });
 
 test('no cell belongs to two rooms', () => {
@@ -183,7 +182,7 @@ const WINDOWS: Array<[owner: string, edge: string, other: string, open: string]>
 
 /**
  * The dock decontamination room's windows are double glazed: the spine and the dock each glaze their own side in their
- * own palette, so the room's white shows only through the glass.
+ * own kit pieces.
  */
 const DOUBLE: Array<[owner: string, edge: string, other: string, glass: string]> = [
   ['W9', '22,22,n', 'W2', '22,21,s'],

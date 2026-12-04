@@ -297,9 +297,13 @@ function floorTile(p: PieceParams, rng: Rng, m: Materials, grate: boolean): Piec
     pb.add(slab(0.03, 0.02, 3.8), m.glowCyan, at(-1.8, -0.6, 0));
     pb.solid(-2, -0.2, -2, 2, 0, 2, 'grate');
   } else {
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        pb.add(slab(1.98, 0.08, 1.98), pal.floor, at(sx, -0.04, sz));
+    if (pal.floor === m.deconFloor) {
+      pb.add(slab(4, 0.08, 4), pal.floor, at(0, -0.04, 0));
+    } else {
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          pb.add(slab(1.98, 0.08, 1.98), pal.floor, at(sx, -0.04, sz));
+        }
       }
     }
     pb.solid(-2, -0.2, -2, 2, 0, 2, pal.floorSurface);

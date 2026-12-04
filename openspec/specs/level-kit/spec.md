@@ -28,6 +28,14 @@ A wall-mounted prop (screens, posters, notice boards, clocks, monitors) SHALL NO
 - **WHEN** a carpet cell sets no bare edge
 - **THEN** it looks and sounds exactly as before
 
+### Requirement: Seamless decontamination flooring
+A `floor` cell finished in `deconFloor` SHALL have a continuous epoxy surface at deck level and a concrete footstep
+surface.
+
+#### Scenario: Crossing a decontamination room
+- **WHEN** the player walks across the centre of a cell finished in `deconFloor`
+- **THEN** the epoxy covers the cell without plate joints and footsteps sound like concrete
+
 ### Requirement: Wall-mounted PA speaker
 
 The level kit SHALL provide a reusable 3D loudspeaker with a shallow metal box, recessed front grille and wall bracket. A placed speaker SHALL expose its grille position as the announcement origin. It SHALL sit high on a wall, face into the occupied space and clear wall structure.

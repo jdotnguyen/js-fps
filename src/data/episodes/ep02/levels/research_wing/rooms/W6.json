@@ -2,21 +2,30 @@
   "id": "W6",
   "name": "Service Corridor",
   "area": "research",
+  "palette": "dock",
   "height": 3.2,
   "visibleFrom": ["W1"],
-  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.01, "reverb": "corridor" },
+  "atmosphere": { "fog": "#0a1216", "fogDensity": 0.01, "ambient": "dock", "reverb": "corridor" },
   "layout": {
     "cells": [[18, 13], [18, 14], [18, 15]],
-    "walls": ["wall_plain"],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
     "open": ["18,13,e"],
-    "fixtures": [[18, 14]]
+    "fixtures": [[18, 14], [18, 15]]
   },
   "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 10, "range": 10, "backupScale": 1, "ownColor": true },
+    { "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 13, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "slot": 1, "pattern": "steady", "color": "#ffd9ac", "intensity": 10, "range": 8, "shadow": true, "backupScale": 1, "ownColor": true },
     { "id": "service_siren_1", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 30, "range": 7, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true },
     { "id": "service_siren_2", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 30, "range": 7, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
+    { "kit": "cable_tray", "pos": [70.85, 0, 56], "rot": 90, "params": { "length": 10.8, "ceiling": 3.2, "drop": 0.24 } },
+    { "kit": "service_panel", "pos": [70.37, 0, 55.2], "rot": 270, "params": { "warped": false } },
+    { "kit": "freight_sign", "pos": [73.63, 0, 56.75], "rot": 90, "params": { "title": "SERVICE ACCESS", "sub": "AUTHORIZED PERSONNEL", "width": 1.9, "height": 0.44, "y": 2.64 } },
+    { "kit": "door_sign", "pos": [72, 0, 61.64], "params": { "door": "D_W6_freight", "height": 0.45, "y": 2.78 } },
+    { "kit": "floor_wear", "pos": [70.84, 0, 55.2], "params": { "kind": "oil", "width": 0.7, "depth": 1.05 } },
     { "kit": "transit_rotating_beacon", "pos": [70.27, 2.8, 53], "rot": 270, "params": { "phase": 0.4, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [73.73, 2.8, 59], "rot": 90, "params": { "phase": 1.9, "sweep": true, "event": "wing:sirens" } }
   ],

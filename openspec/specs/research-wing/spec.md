@@ -82,29 +82,22 @@ decontamination room into `R16c`, without passing through the spine or the lobby
 - **THEN** the service corridor brings them into the decontamination room, and its door brings them into `R16c` with
   `D_R16b_R16c` in view
 
-### Requirement: A sterile white wing
-Every wing room SHALL be finished in clean white: walls, ceilings, trim, pipes, doors and their frames,
-with white tile floors. The two decontamination rooms SHALL instead have a seamless pale grey epoxy floor
-(`deconFloor`) with stainless floor drains, and stainless spray bars hung under their ceilings. The dock decontamination room SHALL be white only inside: its
-doors (`split`) show the dock's steel on their spine and dock faces, and its windows are double glazed, the spine and
-the dock each glazing their own side, so from outside its white shows only through the glass. The two specimen vaults SHALL be the exception inside the wing: clean sealed containment
-rooms (palette `vault`: smooth slate walls, steel deck and ceiling, no grime), kept dark ("Dark vaults with their
-creatures"). Freight storage, inside the
-wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
-dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
-over the pool, lit by a few shadow-casting lights rather than evenly. The spine, the synthesis lab, the offices and the vault observation room SHALL match the
-docking bay (palette `dock`, painted concrete floors, panelled walls), lit by warm and cool shadow-casting lights; the
-spine SHALL be lit as brightly as the lab, with a ceiling light for every two of its cells.
+### Requirement: Industrial research-wing finishes
+The wing SHALL use the docking bay's `dock` palette with panelled slate walls, dark steel ceilings and doors, brushed
+trim, painted concrete and pools of warm and cool light. The specimen vaults SHALL use the `vault` palette with smooth
+slate walls and no grime. The spine SHALL be lit as brightly as the synthesis lab, with a ceiling light for every
+two of its cells. Dressing SHALL keep the walking routes between doors clear.
 
-#### Scenario: Pure white
-- **WHEN** the player stands in a lit wing room other than a vault, freight storage, the docking bay, the spine, the
-  synthesis lab, the offices or the observation room
-- **THEN** its walls, ceiling, floor and doors read white, not grey, and carry no texture pattern
+#### Scenario: From the security lobby to freight
+- **WHEN** the player visits the security lobby, service corridor or either freight connector under normal lighting
+- **THEN** the slate panels, steel trim and painted concrete match the research spine, and the doors and route are clear
+- **AND** the security lobby (`W1`) has a security console and waiting bench, and the service corridor (`W6`) has an
+  overhead cable tray and wayfinding signs
 
 #### Scenario: Entering the dock
-- **WHEN** the player walks from the white dock decontamination room into the docking bay
-- **THEN** the bay is dim and industrial like freight storage, its ceiling low and a gantry spanning the pool, and the
-  ceiling lights and a rack lamp throw shadows of the gantry, the rail and the racks
+- **WHEN** the player walks from the dock decontamination room into the docking bay
+- **THEN** the bay reads as a working dock, with a 4.5 m ceiling, racks, consoles and a gantry spanning the moon pool
+- **AND** the ceiling lights and a rack lamp throw shadows of the gantry, the rail and the racks
 
 #### Scenario: Walking from the dock up the spine
 - **WHEN** the player walks from the dock decontamination room into the spine
@@ -115,6 +108,16 @@ spine SHALL be lit as brightly as the lab, with a ceiling light for every two of
 - **WHEN** the player looks through the observation room's glass into the Specimen Vault
 - **THEN** the vault beyond is pitch black but for one dim warm lamp hanging over the juggernaut, which sits still and
   is barely made out: the top of its head and its shoulders, the rest of it lost in the dark
+
+### Requirement: Decontamination room finishes and glazing
+Both decontamination rooms SHALL use seamless cool grey epoxy (`deconFloor`) with stainless floor drains and overhead
+stainless spray bars. Dock Decontamination (`W9`) SHALL have split doors and double-glazed windows with each side
+built by its adjoining room. Its pane onto the spine SHALL be a dark mirror from inside and clear from the spine.
+
+#### Scenario: Inside a decontamination chamber
+- **WHEN** the player walks into either decontamination room
+- **THEN** its slate walls and steel trim match the wing, and the smooth epoxy, spray bars and drains identify a
+  wash-down space
 
 ### Requirement: The spine's sirens sweep red light
 The spine SHALL be a straight corridor under a 4.5 m pipe ceiling, with six red siren beacons mounted on each wall's
@@ -134,7 +137,7 @@ decontamination room's sirens SHALL be the same.
 ### Requirement: Windows into the wing's rooms
 Each wing room that shares a free wall with a walkable room SHALL have a sealed glass window in it, so the offices, the
 synthesis lab, the dock decontamination room and the security lobby can be seen into from next door. Freight storage
-SHALL have no window onto the white wing.
+SHALL have no window onto the research wing.
 
 #### Scenario: Looking into the offices
 - **WHEN** the player walks the spine past the offices and the synthesis lab

@@ -101,6 +101,17 @@ test('structural kit pieces emit floor, wall, and door sockets with non-coplanar
   assert.ok(box.min.z >= -2 + WALL_INSET - 1e-5, `wall back face inset from -2 (${box.min.z})`);
 });
 
+test('the decontamination floor covers the plate joints and keeps its concrete footstep surface', () => {
+  const m = fakeMaterials();
+  const floor = STRUCTURE_PIECES.find((p) => p.id === 'floor')!;
+  const epoxy = floor.generate({ material: 'deconFloor' }, new Rng('decon-floor'), m);
+  const probe = new THREE.Raycaster(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0), 0, 1.01);
+
+  epoxy.object.updateMatrixWorld(true);
+  assert.ok(probe.intersectObject(epoxy.object).some((hit) => Math.abs(hit.point.y) < 1e-6), 'epoxy covers the centre of the cell');
+  assert.equal(epoxy.surfaces[0]?.material, 'concrete');
+});
+
 test('wall tiles report pilasters and trim rails as keep-outs for wall-mounted props', () => {
   const m = fakeMaterials();
   const posts = (id: string): number[] => {

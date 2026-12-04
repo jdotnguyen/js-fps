@@ -35,6 +35,11 @@ function turnRoom(room: Json): Json {
     layout['cells'] = (layout['cells'] as Array<[number, number]>).map(([x, z]) => [cellX(x), cellZ(z)]);
     if (layout['fixtures']) layout['fixtures'] = (layout['fixtures'] as Array<[number, number]>).map(([x, z]) => [cellX(x), cellZ(z)]);
     if (layout['open']) layout['open'] = (layout['open'] as string[]).map(turnEdge);
+    if (layout['wallOverride']) {
+      layout['wallOverride'] = Object.fromEntries(
+        Object.entries(layout['wallOverride'] as Record<string, string>).map(([edge, kit]) => [turnEdge(edge), kit]),
+      );
+    }
   }
   const atmosphere = r['atmosphere'] as Json | undefined;
   if (atmosphere?.['capture']) atmosphere['capture'] = turnPoint(atmosphere['capture'] as V3);
