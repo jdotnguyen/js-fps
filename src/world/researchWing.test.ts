@@ -87,15 +87,15 @@ test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away 
   assert.ok(jay.pos[2] > 46.5 && jay.pos[2] < 48 && jay.pos[0] >= 66.5 && jay.pos[0] <= 69.5);
 });
 
-test("the wing is white: its rooms take the research palette (the two vaults a dark one), freight storage, the docking bay, the spine and the synthesis lab take the dock's, and no wing room sets its own wall material", () => {
-  // The vaults are dim so each creature is only just seen behind the glass (docs/characters.md, 2026-12-03 "The vaults").
-  const DARK = new Set(['W5a', 'W5b']);
+test("the wing is white: its rooms take the research palette (the two vaults a clean containment one), freight storage, the docking bay, the spine and the synthesis lab take the dock's, and no wing room sets its own wall material", () => {
+  // The vaults are clean sealed containment under one warm hanging lamp (2026-12-04 refinement).
+  const VAULT = new Set(['W5a', 'W5b']);
   // The docking bay is a working dock dressed like freight storage (2026-12-04 refinement); the spine beyond its
   // decontamination room and the synthesis lab off it match it (2026-12-04 restyle).
   const DOCK = new Set(['W8', 'W2', 'W3']);
   for (const id of Object.keys(WING)) {
     assert.equal(room(id).area, 'research', id);
-    assert.equal(room(id).palette, DARK.has(id) ? 'control' : DOCK.has(id) ? 'dock' : undefined, id);
+    assert.equal(room(id).palette, VAULT.has(id) ? 'vault' : DOCK.has(id) ? 'dock' : undefined, id);
     assert.equal(room(id).layout?.wallMaterial, undefined, id);
   }
   for (const id of Object.keys(FREIGHT)) assert.equal(room(id).palette, 'dock', id);
@@ -153,16 +153,27 @@ test('the freight exit opens onto the hall as authored, and the vestibule leads 
   assert.deepEqual(room('freight_exit_vestibule').layout?.open, ['18,16,w']);
 });
 
-test('the spine reaches the dock only through its decontamination room, and looks into each vault through glass', () => {
+test('the spine reaches the dock only through its decontamination room, and has no window into either vault, only screens', () => {
   assert.equal(room('W9').layout?.open, undefined);
-  assert.equal(room('W5a').layout?.wallOverride?.['20,15,e'], 'wall_glass_partition');
-  assert.equal(room('W5b').layout?.wallOverride?.['23,14,w'], 'wall_glass_partition');
+  // The vaults are seen only from the observation room (2026-12-04 refinement); the spine shows each vault's specimen on
+  // a blueprint screen and a telemetry screen where the windows were.
+  assert.equal(room('W5a').layout?.wallOverride, undefined);
+  assert.equal(room('W5b').layout?.wallOverride, undefined);
+  assert.equal(room('W5a').visibleFrom, undefined);
+  assert.deepEqual(room('W5b').visibleFrom, ['W5c']);
+  const spine = room('W2');
+  for (const v of ['W5a', 'W5b']) assert.ok(!spine.visibleFrom?.includes(v), `the spine does not see into ${v}`);
+  for (const e of ['21,15,w', '22,14,e']) assert.ok(!spine.layout?.open?.includes(e), `the spine walls ${e}`);
+  const screens = (spine.props ?? []).filter((p) => p.kit === 'specimen_screen');
+  for (const [specimen, x] of [['stalker', 82], ['juggernaut', 90]] as const) {
+    const mine = screens.filter((p) => p.params?.['specimen'] === specimen);
+    assert.deepEqual(mine.map((p) => p.params?.['page']).sort(), ['blueprint', 'telemetry'], specimen);
+    for (const p of mine) assert.ok(Math.abs(p.pos[0] - x) < 0.5, `${specimen} screen on the vault's wall`);
+  }
 });
 
 /** Every wing window (design D10): [owner, glass edge, neighbour, the neighbour's open edge]. */
 const WINDOWS: Array<[owner: string, edge: string, other: string, open: string]> = [
-  ['W5a', '20,15,e', 'W2', '21,15,w'],
-  ['W5b', '23,14,w', 'W2', '22,14,e'],
   ['W5c', '23,13,s', 'W5b', '23,14,n'],
   ['W5c', '24,13,s', 'W5b', '24,14,n'],
   ['W4', '23,18,w', 'W2', '22,18,e'],
@@ -207,7 +218,8 @@ test('each wing room has a sealed glass window onto a neighbour, which opens tha
   const opens = level.rooms.filter((r) => r.id in WING).flatMap((r) => (r.layout?.open ?? []).map((e) => `${r.id} ${e}`)).sort();
   assert.deepEqual(opens, WINDOWS.map(([, , o, e]) => `${o} ${e}`).sort(), 'no wing room opens an edge without glass across it');
   const owners = new Set([...WINDOWS, ...DOUBLE].flatMap(([o, , n]) => [o, n]));
-  assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)), ['W0'], 'only W0, walled in by doors and R16b, has no window');
+  // W0 is walled in by doors and R16b; the Stalker Vault is seen only on the spine's screens (2026-12-04 refinement).
+  assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)).sort(), ['W0', 'W5a'], 'only W0 and the Stalker Vault have no window');
 });
 
 test("both vault doors and the observation room's are locked and R16c's door to the concourse stays shut, opened only by script", () => {
@@ -291,16 +303,17 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
   assert.deepEqual(found, []);
 });
 
-test('the spine is a freight corridor: painted concrete, panelled walls and a pipe ceiling, lit by a few shadowed lights', () => {
+test('the spine is a freight corridor: painted concrete, panelled walls and a pipe ceiling, lit like the synthesis lab by shadowed lights', () => {
   const spine = room('W2');
   assert.equal(spine.layout?.ceiling, 'ceiling_pipes');
   assert.equal(spine.layout?.floorMaterial, 'concretePainted');
   assert.equal(spine.layout?.ceilingParams, undefined);
   const ceiling = (spine.lights ?? []).filter((l) => typeof l.slot === 'number');
-  assert.equal(ceiling.length, 5);
-  // Dimmer than the white spine's 14s, and some throw shadows.
-  assert.ok(ceiling.every((l) => (l.intensity ?? 0) < 14));
-  assert.ok(ceiling.some((l) => l.shadow === true));
+  // As densely lit as the lab: a fixture for every two cells (2026-12-04 refinement), all throwing shadows.
+  assert.equal(ceiling.length, 9);
+  assert.ok(ceiling.length * 2 >= (spine.layout?.cells.length ?? 0));
+  assert.ok(ceiling.every((l) => (l.intensity ?? 0) >= 15 && (l.intensity ?? 0) <= 18));
+  assert.ok(ceiling.every((l) => l.shadow === true));
 });
 
 test('six sirens on each spine wall, evenly spaced, each sweeping its own red light, off until the wing switches them on', () => {

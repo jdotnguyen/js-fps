@@ -164,3 +164,34 @@ as before.
 - **WHEN** the player stands in the spine and looks at the dock decontamination room's window, then stands inside that
   room and looks back at it
 - **THEN** from the spine the room is seen clearly, and from inside the window is a dark mirror
+
+### Requirement: Specimen screens
+A `specimen_screen` SHALL be a wall-hung display, `width` m wide (default 1.5) and centred `y` m up (default 1.65),
+showing one of the research wing's creatures (`specimen`: `juggernaut` or `stalker`) on one of two pages (`page`). On
+`blueprint` a pen SHALL draw the creature side-on and head-on on a grid, traced from its own model, under its scientific
+name, then hold the finished plate with its height and width before drawing it again. On `telemetry` its vitals and the
+vault's readings SHALL tick over beside a slow heart trace, brain-wave bars and a scrolling log. The outlines come from
+`src/data/creatures/<id>/blueprint.json`, written by `scripts/bake-creature-blueprints.ts` from the creature's model.
+
+#### Scenario: Watching a blueprint
+- **WHEN** the player watches a blueprint screen
+- **THEN** the creature's outline is drawn stroke by stroke, side-on then head-on, and the finished plate shows its
+  height and width before the pen starts again
+
+### Requirement: A freight fan outside freight storage
+The `freight_fan` SHALL take `speed` (rad/s, default 1.65), `color` and `glow` (its lamp, default #ffc278 at 4.4),
+`shaft` (its light shaft's opacity, default 0.06) and `gain` (its loop, default 0.72), so another room can hang a
+slower, dimmer or warmer one. With `mains: false` it SHALL keep turning through freight storage's power cuts.
+
+#### Scenario: The Specimen Vault's fan
+- **WHEN** freight storage's power goes out while the player watches the Specimen Vault's fan
+- **THEN** the vault's fan keeps turning slowly and its lamp stays lit
+
+### Requirement: An NPC the player can talk to
+A room's NPC with `talk: { prompt, event }` SHALL carry an [E] prompt round its body that emits `event` each time it
+is used, for a sequence to answer. The prompt SHALL follow the body and show only while the NPC is there, alive, standing
+still and holding nothing out: never while a scene walks it, and never once it is despawned.
+
+#### Scenario: A guard walked off
+- **WHEN** a scene walks a talkable guard away from his post
+- **THEN** no prompt shows on him until he stands still again

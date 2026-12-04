@@ -254,6 +254,11 @@ const npcShape = {
   dead: optional(bool),
   /** Stamp dark-crimson blood splatters onto this NPC's body materials. */
   blood: optional(bool),
+  /**
+   * An [E] prompt on the NPC's body that emits `event` each time it is used, while the NPC stands alive and still (a
+   * sequence on the event answers, such as a guard turning Josh away). It goes with the NPC when it is despawned.
+   */
+  talk: optional(obj({ prompt: str, event: str })),
 };
 
 /**

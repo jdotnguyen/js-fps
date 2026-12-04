@@ -228,6 +228,29 @@ test('npcOffer: Priya holds out the mug, taking it emits the event, the mug goes
   assert.equal(npcs.actor('priya')!.body.idlePose, 'idle');
 });
 
+test('talk: a level NPC with a talk has an [E] prompt round its body that emits its event, only while it stands there', async () => {
+  const { npcs, host, interactables, emitted } = setup();
+  npcs.spawnFromLevel([{ id: 'priya', look: 'priya', pos: new THREE.Vector3(2, 0, 6), yaw: 0, talk: { prompt: 'Talk', event: 'test:talk' } }]);
+  assert.equal(interactables.length, 1);
+  const item = interactables[0]!;
+  assert.equal(item.prompt, 'Talk');
+  assert.ok(item.enabled!());
+  assert.ok(item.box.min[0] < 2 && item.box.max[0] > 2 && item.box.min[2] < 6 && item.box.max[2] > 6, 'round the body');
+  item.use();
+  assert.deepEqual(emitted.filter((e) => e.name === 'test:talk').map((e) => e.payload), [{ npc: 'priya' }]);
+  // Walking off, the prompt goes; the box follows the body.
+  const m = new SequenceManager(host, [seq([{ do: 'npcMoveTo', npc: 'priya', to: 'anchor:a', wait: true }])]);
+  m.start('t');
+  await run(m, npcs, 0.2);
+  assert.ok(!item.enabled!(), 'not while walking');
+  await run(m, npcs, 8);
+  assert.ok(item.enabled!(), 'back once standing');
+  assert.ok(item.box.max[0] < 1 && item.box.min[2] < 4.5, 'the box moved with her');
+  // Despawned, it is gone for good.
+  void npcs.command('despawn', { npc: 'priya' });
+  assert.ok(!item.enabled!());
+});
+
 test('npcOffer: a radio held out shows in the right hand until taken; a case handed over appears in the left and stays', async () => {
   const { npcs, host, interactables } = setup();
   npcs.spawnFromLevel([{ id: 'priya', look: 'priya', pos: new THREE.Vector3(0, 0, 6), yaw: 0 }]);

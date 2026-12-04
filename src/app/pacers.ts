@@ -4,6 +4,7 @@ import type { SampleName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import type { RoomData } from '../data/types/level.ts';
 import type { PacerBody } from '../render/fx/pacerBodies.ts';
+import { ManualCaster, shadowCasters } from '../render/shadowCasters.ts';
 import { DEFAULT_SPEED, lapPath, pacerDrawn, PacingRoute, RoarClock } from '../world/pacers.ts';
 
 declare module '../core/events.ts' {
@@ -42,12 +43,26 @@ interface Pacer {
   clock: RoarClock | null;
   /** `pacer:show`'s word, until a level reset. */
   shown: boolean | null;
+  /** Its body as a moving shadow caster: cached shadow maps in its reach redraw while it is drawn (shadow-rich-rooms D4). */
+  caster: ManualCaster;
 }
 
 /** A roar comes from about head height of where the creature stands. */
 const ROAR_HEIGHT = 2.5;
 /** The view test's sphere round a pacer's feet, by creature (m): centre height and radius, generous. */
 const VIEW_BOUNDS: Record<string, { y: number; r: number }> = { juggernaut: { y: 2.6, r: 3.6 }, stalker: { y: 0.9, r: 1.8 } };
+
+/** A pacer's body as a shadow caster: the view sphere round its feet while it is drawn. */
+function pacerCaster(creature: string, root: THREE.Object3D): ManualCaster {
+  const b = VIEW_BOUNDS[creature] ?? { y: 1.5, r: 3 };
+  return new ManualCaster((out) => {
+    if (!root.visible || !root.parent) return false;
+    out.center.copy(root.position);
+    out.center.y += b.y;
+    out.radius = b.r;
+    return true;
+  });
+}
 
 /** Every pacer listed in the level's rooms, with its room. */
 export function levelPacers(level: PacerLevel): Array<{ room: string; spec: Spec }> {
@@ -79,7 +94,10 @@ export class Pacers {
       }),
       d.events.on('level:reset' as never, (() => this.reset()) as never),
     );
-    for (const p of list) this.place(p);
+    for (const p of list) {
+      this.place(p);
+      this.unsubs.push(shadowCasters.add(p.caster));
+    }
     const sounds = [...new Set(list.flatMap((p) => p.spec.roar?.sounds ?? []))] as SampleName[];
     if (sounds.length) void d.audio.loadSamples({ names: sounds, concurrency: 2 });
   }
@@ -110,6 +128,7 @@ export class Pacers {
           route: new PacingRoute(spec.pause),
           clock: spec.roar ? new RoarClock(spec.roar.every, spec.roar.near) : null,
           shown: null,
+          caster: pacerCaster(spec.creature, body.root),
         });
       }),
     );
@@ -150,6 +169,8 @@ export class Pacers {
       if (drawn) {
         if (p.route.update(dt, p.body.standing)) p.body.walk(p.path, p.spec.speed ?? DEFAULT_SPEED);
         p.body.update(dt);
+        // It breathes and shifts even standing, so its shadow redraws every drawn frame.
+        p.caster.bump();
       }
       if (!p.clock || !p.spec.roar) continue;
       this.at.copy(p.body.root.position);

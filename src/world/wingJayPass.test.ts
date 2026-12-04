@@ -116,7 +116,7 @@ test("the body's badge and vial lie at its hands, shown only once Josh is dead, 
   assert.equal(onBody[0]!.params?.['prompt'], 'Search the body');
 });
 
-test("Jay's act dresses the lobby, the desk, the vault and the dock by flag", () => {
+test("Jay's act dresses the lobby, the vault and the dock by flag", () => {
   const smoulders = props.filter((p) => p.kit === 'fire' && p.params?.['flames'] === false);
   assert.ok(smoulders.length >= 2);
   for (const p of smoulders) {
@@ -125,11 +125,9 @@ test("Jay's act dresses the lobby, the desk, the vault and the dock by flag", ()
     assert.equal(p.params?.['roar'], false);
   }
   assert.ok(props.filter((p) => p.kit === 'scorch_mark' && p.params?.['surface'] === 'wall' && p.room === 'W1').length >= 2, 'soot up the walls');
-  const chairs = props.filter((p) => p.room === 'W2' && p.kit === 'chair');
-  assert.ok(chairs.filter((p) => p.params?.['tipped'] !== true).every((p) => p.hiddenWhen === 'act_jay'), 'the upright chairs go');
-  assert.equal(chairs.filter((p) => p.params?.['tipped'] === true && p.shownWhen === 'act_jay').length, 2, 'both chairs over');
-  for (const p of chairs) assert.ok(inRoom('W2', p.pos[0], p.pos[2]));
-  assert.ok(props.some((p) => p.room === 'W2' && p.kit === 'document' && p.params?.['doc'] === 'wing_vault_signin' && !p.shownWhen && !p.hiddenWhen), 'the sign-in sheet stays');
+  // The guards stood at the vault doors, with no desk (2026-12-04 refinement); their papers stay in the observation room.
+  assert.ok(!props.some((p) => p.room === 'W2' && (p.kit === 'chair' || p.kit === 'office_desk')), 'no guard desk in the spine');
+  assert.ok(props.some((p) => p.room === 'W5c' && p.kit === 'document' && p.params?.['doc'] === 'wing_vault_signin' && !p.shownWhen && !p.hiddenWhen), 'the sign-in sheet stays');
   const sub = props.find((p) => p.room === 'W8' && p.kit === 'dock_sub')!;
   assert.equal(sub.hiddenWhen, 'act_jay', 'the sub is gone');
   // The observation room: the case open and empty with its seal cut, a console, the screen to read.

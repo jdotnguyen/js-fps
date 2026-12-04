@@ -33,6 +33,14 @@ creature. A model that cannot be loaded SHALL leave the session running with a w
 - **WHEN** an Episode 1 session loads
 - **THEN** it loads no scenery creature
 
+### Requirement: Scenery creatures cast moving shadows
+A drawn scenery creature SHALL cast shadows from the shadow-casting lights that reach it, and its shadow SHALL follow its
+gait and rig every frame. A hidden creature, or one whose room is not drawn, SHALL leave no shadow behind.
+
+#### Scenario: Under the vault lamp
+- **WHEN** the juggernaut walks its loop under the Specimen Vault's hanging lamp
+- **THEN** its shadow moves across the vault floor with it, limb for limb
+
 ### Requirement: Scenery creatures can be hidden
 A scenery creature SHALL be hidden or shown by the bus event `pacer:show {id, show}`, and SHALL stay hidden while the
 flag its data names in `hiddenWhen` is set. A level reset SHALL undo the event's effect. A creature told to hide while

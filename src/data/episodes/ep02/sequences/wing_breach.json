@@ -20,7 +20,7 @@
       { "do": "say", "line": "wing_pruitt_readings" },
       { "do": "say", "line": "wing_kerrigan_check" },
       { "tag": "pruitt_goes", "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
-      { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_door", "via": "guard_north", "speed": 1.7, "wait": true },
+      { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_door", "speed": 1.7, "wait": true },
       { "do": "doorState", "id": "D_W1_W2", "state": "open" },
       { "do": "wait", "s": 1.4 },
       { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_lobby", "speed": 1.6, "wait": true },

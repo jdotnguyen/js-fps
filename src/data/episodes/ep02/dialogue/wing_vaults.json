@@ -129,6 +129,58 @@
       "audio": "assets/vo/wing_pruitt_quiet.mp3",
       "minDuration": 1.4,
       "choices": []
+    },
+    {
+      "id": "wing_kerrigan_door_1",
+      "speaker": "crew_kerrigan",
+      "to": "player",
+      "text": "Vault's sealed, Doctor. Nobody goes in.",
+      "emote": "neutral",
+      "direction": "standing with his back to the vault door, not moving from it; even and patient, a routine refusal he gives without thinking",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_kerrigan_door_1.mp3",
+      "minDuration": 2.4,
+      "choices": []
+    },
+    {
+      "id": "wing_kerrigan_door_2",
+      "speaker": "crew_kerrigan",
+      "to": "player",
+      "text": "Step back from the door, please. Not without the Director.",
+      "emote": "neutral",
+      "direction": "a touch firmer the second time, still polite; tired, by the book, not raising his voice",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_kerrigan_door_2.mp3",
+      "minDuration": 2.8,
+      "choices": []
+    },
+    {
+      "id": "wing_pruitt_door_1",
+      "speaker": "crew_pruitt",
+      "to": "player",
+      "text": "Nice try, Doc. Nobody gets in. Not even me.",
+      "emote": "laugh",
+      "direction": "leaning back against the vault door, arms folded, grinning; easy and joking, a little bored",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_pruitt_door_1.mp3",
+      "minDuration": 2.6,
+      "choices": []
+    },
+    {
+      "id": "wing_pruitt_door_2",
+      "speaker": "crew_pruitt",
+      "to": "player",
+      "text": "You don't want in there anyway. Trust me.",
+      "emote": "neutral",
+      "direction": "lower and half serious for once, a glance over his shoulder at the door behind him; the joke drops for a second",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_pruitt_door_2.mp3",
+      "minDuration": 2.4,
+      "choices": []
     }
   ]
 }

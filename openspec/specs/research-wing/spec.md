@@ -43,15 +43,23 @@ decontamination room and, through it, the docking bay.
 - **WHEN** the wing's rooms are measured
 - **THEN** each has the size the design's grid gives it, to the cell
 
-### Requirement: Vaults seen through observation glass
-Each vault SHALL have a vault door onto the spine and observation glass, from floor to ceiling and one cell wide, in its
-wall onto the spine. The juggernaut's vault SHALL be 8 m tall and SHALL also be seen from the vault observation room
-through that room's glass. In Josh's act both vault doors SHALL stay shut until the breach forces them, and neither vault
-can be walked into.
+### Requirement: Vaults seen only from the observation room
+Each vault SHALL have a vault door onto the spine and no window onto it. Where its window was, the spine SHALL show two
+specimen screens side by side, centred on the vault's wall between its door and the next opening: a blueprint screen, on which a pen draws the creature side-on and head-on from its
+own model with its height and width, under its scientific name; and a telemetry screen of its vitals and the vault's
+readings ticking over, a slow heart trace, brain-wave bars and a scrolling log. The names are labels only:
+*Hadalophagus* sp. nov. "B-47" for the juggernaut and *Hadalophagus* sp. nov. "A-09" for the stalker. The juggernaut's
+vault SHALL be 8 m tall and SHALL be seen only from the vault observation room, through that room's glass. In Josh's act
+both vault doors SHALL stay shut until the breach forces them, and neither vault can be walked into.
 
-#### Scenario: Looking into a vault
+#### Scenario: Between the vault doors
 - **WHEN** the player stands in the spine between the vault doors in Josh's act
-- **THEN** they can see into both vaults through their glass, and cannot walk into either
+- **THEN** they cannot see into either vault, and each vault's wall shows its creature's blueprint being drawn and its
+  telemetry beside it
+
+#### Scenario: The observation room
+- **WHEN** the player looks through the observation room's glass into the Specimen Vault
+- **THEN** they barely make out the juggernaut in the dark under the fan's turning light
 
 ### Requirement: Docking bay with the moon pool
 The docking bay SHALL have an 8 x 4 m moon pool reached from the spine only through the dock decontamination room. In
@@ -78,13 +86,14 @@ Every wing room SHALL be finished in clean white: walls, ceilings, trim, pipes, 
 with white tile floors. The two decontamination rooms SHALL instead have a seamless pale grey epoxy floor
 (`deconFloor`) with stainless floor drains, and stainless spray bars hung under their ceilings. The dock decontamination room SHALL be white only inside: its
 doors (`split`) show the dock's steel on their spine and dock faces, and its windows are double glazed, the spine and
-the dock each glazing their own side, so from outside its white shows only through the glass. The two specimen vaults SHALL be the exception inside the wing: dark containment
-rooms (palette `control`), dimly lit, so each creature is only just seen through the glass. Freight storage, inside the
+the dock each glazing their own side, so from outside its white shows only through the glass. The two specimen vaults SHALL be the exception inside the wing: clean sealed containment
+rooms (palette `vault`: smooth slate walls, steel deck and ceiling, no grime), kept dark ("Dark vaults with their
+creatures pacing"). Freight storage, inside the
 wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
 dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
 over the pool, lit by a few shadow-casting lights rather than evenly. The spine and the synthesis lab SHALL match the
-docking bay (palette `dock`, painted concrete floors, panelled walls), lit by a few warm and cool shadow-casting lights,
-dimmer than the white rooms.
+docking bay (palette `dock`, painted concrete floors, panelled walls), lit by warm and cool shadow-casting lights; the
+spine SHALL be lit as brightly as the lab, with a ceiling light for every two of its cells.
 
 #### Scenario: Pure white
 - **WHEN** the player stands in a lit wing room other than a vault, freight storage, the docking bay, the spine or the
@@ -98,12 +107,13 @@ dimmer than the white rooms.
 
 #### Scenario: Walking from the dock up the spine
 - **WHEN** the player walks from the dock decontamination room into the spine
-- **THEN** the spine is a dim industrial corridor like the docking bay, its painted concrete floor and panelled walls lit
-  by a few ceiling lights that throw shadows, and the synthesis lab seen through its window matches it
+- **THEN** the spine is an industrial corridor like the docking bay, its painted concrete floor and panelled walls lit
+  as brightly as the synthesis lab seen through its window, by ceiling lights that throw shadows
 
-#### Scenario: Looking into a vault
-- **WHEN** the player looks through either vault's observation glass from the spine
-- **THEN** the vault beyond is dark, and its pacing creature reads only as a shape
+#### Scenario: Looking into the Specimen Vault
+- **WHEN** the player looks through the observation room's glass into the Specimen Vault
+- **THEN** the vault beyond is pitch black but for the fan's slow warm light, and the juggernaut is barely made out, a
+  shape passing through the light and back into the dark, throwing a shadow that moves with it
 
 ### Requirement: The spine's sirens sweep red light
 The spine SHALL be a straight corridor under a 4.5 m pipe ceiling, with six red siren beacons mounted on each wall's
@@ -312,32 +322,37 @@ made and carried, the objective north set). Each SHALL set the flags of everythi
   objective points north
 
 ### Requirement: The vault guard post
-The spine SHALL have a white guard desk beside the vault doors, on the east side just south of the Specimen Vault's
-door, leaving the tunnel walkable past it: the desk with a monitor, two chairs, a mug, the sign-in clipboard and a
-spread of papers. Two vault guards in Jay's body model SHALL be at it: Dale Kerrigan, the senior officer, standing at
-the desk, and Theo Pruitt seated behind it. Their subtitles SHALL name them "Kerrigan" and "Pruitt".
+The spine SHALL have no guard desk. Two vault guards in Jay's body model SHALL stand guard, each with his back to the
+middle of his vault's door, facing into the spine: Dale Kerrigan, the senior officer, at the Specimen Vault's door, and
+Theo Pruitt at the Stalker Vault's. Their subtitles SHALL name them "Kerrigan" and "Pruitt". While a guard stands at
+his door, [E] on him ("Talk") SHALL have him look at Josh and turn him away in one of two voiced lines, alternating each
+time; never once the breach has begun, and not while he is walking.
 
 #### Scenario: Walking up the spine
 - **WHEN** Josh walks north up the spine toward the vaults
-- **THEN** he sees the desk against the east wall with Kerrigan standing at it and Pruitt in a chair behind it, and can
-  walk past it on the west side
+- **THEN** he sees Kerrigan standing with his back to the Specimen Vault's door on the east side and Pruitt to the
+  Stalker Vault's on the west, and the spine clear between them
 
-### Requirement: The guards stop Josh at the vault desk
-When Josh walks up to the desk carrying Batch 47, Kerrigan SHALL step out and stop him: nobody goes north of the vaults
+#### Scenario: Talking to a guard
+- **WHEN** Josh presses [E] on Kerrigan twice
+- **THEN** Kerrigan looks at him and says one turn-away line, then the other
+
+### Requirement: The guards stop Josh at the vault doors
+When Josh walks up to the vault doors carrying Batch 47, Kerrigan SHALL step out and stop him: nobody goes north of the vaults
 until the Director signs off. Pruitt SHALL joke ("Director's orders"); Josh SHALL say Voss is waiting; Kerrigan SHALL
 tell him to wait and call it in on his radio. Movement SHALL be locked, with the look free, until Kerrigan has called
 it in. The stop SHALL play once, and not before Batch 47 is made.
 
-#### Scenario: Reaching the desk with Batch 47
-- **WHEN** Josh, holding Batch 47, walks up to the vault desk
+#### Scenario: Reaching the vaults with Batch 47
+- **WHEN** Josh, holding Batch 47, walks up to the vault doors
 - **THEN** Kerrigan steps into his path and the guards stop him, Kerrigan calls it in, and control returns
 
 #### Scenario: Before Batch 47
-- **WHEN** Josh walks past the desk before making Batch 47
+- **WHEN** Josh walks past the guards before making Batch 47
 - **THEN** the guards do not stop him
 
-### Requirement: Waiting at the vault desk
-Once Kerrigan has called it in, the to-Lab-B objective SHALL complete, an objective to wait at the desk SHALL be set,
+### Requirement: Waiting at the vault doors
+Once Kerrigan has called it in, the to-Lab-B objective SHALL complete, an objective to wait at the vaults SHALL be set,
 the flag `wing_vaults_stopped` SHALL be set and a checkpoint taken. Pruitt SHALL grumble that the Director came down
 with a case and sent them out of the observation room, and Kerrigan SHALL cut him short. When the conversation ends the
 event `wing:vaults_waiting` SHALL be emitted, and loading a save taken after the stop SHALL emit it again once play
@@ -345,12 +360,12 @@ starts.
 
 #### Scenario: After the call
 - **WHEN** Kerrigan has called it in
-- **THEN** the objective says to wait at the desk, a checkpoint is taken, and after Pruitt's grumble the event
+- **THEN** the objective says to wait at the vaults, a checkpoint is taken, and after Pruitt's grumble the event
   `wing:vaults_waiting` fires
 
-#### Scenario: Loading at the desk
+#### Scenario: Loading at the vaults
 - **WHEN** a save taken at `cp_wing_vaults` is loaded from the title
-- **THEN** Josh is at the desk with the guards, the lobby door is locked, and `wing:vaults_waiting` fires once play
+- **THEN** Josh is at the vault doors with the guards, the lobby door is locked, and `wing:vaults_waiting` fires once play
   starts
 
 ### Requirement: The way north is shut in Josh's act
@@ -366,48 +381,51 @@ fire. The wing jumps SHALL still open it.
 - **WHEN** a guard leaves north during the breach
 - **THEN** the door opens for him and locks again behind him
 
-### Requirement: The papers on the vault desk
-The vault desk SHALL hold two readable documents: the guard post's sign-in sheet, which lists the guards' shift with
-their initials and "HALE, D. · DIRECTOR'S INSPECTION · VAULTS A/B" that morning with no time out; and the Vault B
-specimen record, which names the creature as *Hadalophagus* sp. nov. "B-47" and gives containment notes in TAG's
-passive voice, with nothing about what the creature is or where it came from.
+### Requirement: The papers in the observation room
+A desk in the vault observation room SHALL hold two readable documents: the guard post's sign-in sheet, which lists the
+guards' shift with their initials and "HALE, D. · DIRECTOR'S INSPECTION · VAULTS A/B" that morning with no time out; and
+the Vault B specimen record, which names the creature as *Hadalophagus* sp. nov. "B-47" and gives containment notes in
+TAG's passive voice, with nothing about what the creature is or where it came from. The room is locked in Josh's act, so
+Jay is the first to read them.
 
-#### Scenario: Reading the desk
-- **WHEN** Josh reads the clipboard and the papers on the vault desk
+#### Scenario: Reading the papers
+- **WHEN** Jay reads the clipboard and the papers on the observation room's desk
 - **THEN** the sign-in sheet shows Hale's inspection of both vaults that morning, and the specimen record names
   *Hadalophagus* sp. nov. "B-47"
 
-### Requirement: Dim vaults with their creatures pacing
-Both vaults SHALL be lit dimly. The juggernaut SHALL pace the Specimen Vault and the stalker the Stalker Vault as
-scenery creatures, each only just seen as a moving shape through its observation glass. The juggernaut SHALL roar now
-and then, muffled and deep, while Josh is near the vaults, never over dialogue.
+### Requirement: Dark vaults with their creatures pacing
+The Specimen Vault SHALL be pitch black but for one warm shadow-casting light high above a slowly turning ceiling fan,
+like freight storage's but slower and warmer and dimmer, so the blades sweep their shadows across the vault and the
+juggernaut is barely made out as it passes through the light. Freight storage's power cuts SHALL NOT stop the fan. The
+Stalker Vault SHALL be lit only by one faint warm hanging lamp. The juggernaut SHALL pace the Specimen Vault and the
+stalker the Stalker Vault as scenery creatures, each casting a shadow that follows its every move. Each creature's loop
+SHALL keep its whole body inside its vault: the juggernaut's stays at least 4 m (its reach as it walks and turns, and a
+margin) from every wall, so no part of it shows through into the offices, the spine or the observation room. The
+juggernaut SHALL roar now and then, muffled and deep, while Josh is near the vaults, never over dialogue.
 
-#### Scenario: At the glass
-- **WHEN** Josh looks through either vault's glass from the spine
-- **THEN** the vault is dim, and a large shape walks slowly back and forth inside it
+#### Scenario: At the observation glass
+- **WHEN** the player looks into the Specimen Vault from the observation room
+- **THEN** the vault is dark under the fan's slow warm light, a large shape walks slowly round inside it, the blades'
+  shadows sweep over it, and no part of it passes through a wall
 
-### Requirement: Story jump to the vault desk
-With `?debug`, `research_wing` SHALL offer `josh_vaults`: Josh in the spine a few metres south of the vault desk, facing
-north, with everything up to Batch 47 done, Batch 47 and the radio held and the objective north set. Walking up to the
-desk SHALL start the stop.
+### Requirement: Story jump to the vault doors
+With `?debug`, `research_wing` SHALL offer `josh_vaults`: Josh in the spine a few metres south of the vault doors,
+facing north, with everything up to Batch 47 done, Batch 47 and the radio held and the objective north set. Walking up
+to the guards SHALL start the stop.
 
 #### Scenario: Jumping to the vaults
 - **WHEN** the game opens with `jump=josh_vaults`
-- **THEN** Josh stands in the spine facing the desk, holding Batch 47, and walking north to it starts the guards' stop
+- **THEN** Josh stands in the spine facing the guards, holding Batch 47, and walking north starts their stop
 
-### Requirement: The readings go wrong at the vault desk
-While Josh waits at the vault desk, the desk monitor SHALL alarm 2 s after he puts down a paper from the desk, or 20 s
-after the wait began, whichever comes first. Pruitt SHALL say the Specimen Vault's readings have gone flat, Kerrigan
+### Requirement: The readings go wrong at the vaults
+While Josh waits at the vault doors, the Specimen Vault's telemetry screen SHALL alarm 20 s after the wait began (or 2 s
+after a paper is put down, though in Josh's act the papers are locked in the observation room). Pruitt SHALL say the Specimen Vault's readings have gone flat, Kerrigan
 SHALL send him round by the keeper's hatch to look, and Pruitt SHALL leave north through the lobby door, which SHALL
 lock again behind him. From the alarm on, the Specimen Vault SHALL be empty.
 
 #### Scenario: Waiting without reading
-- **WHEN** Josh waits at the desk and reads nothing
-- **THEN** about 20 s after the guards fall quiet the monitor beeps, Pruitt reads it out, and Kerrigan sends him north
-
-#### Scenario: Reading a paper
-- **WHEN** Josh reads the sign-in sheet while waiting
-- **THEN** the monitor beeps about 2 s after he puts it down
+- **WHEN** Josh waits at the vault doors
+- **THEN** about 20 s after the guards fall quiet the telemetry screen beeps, Pruitt reads it out, and Kerrigan sends him north
 
 #### Scenario: Following Pruitt
 - **WHEN** Josh walks after Pruitt as he goes through the lobby door
@@ -657,13 +675,13 @@ quarters open, so Jay can walk under its leaf into the spine.
 - **WHEN** Jay crosses the lobby to the fire door
 - **THEN** its leaf hangs jammed above head height and he walks under it into the spine
 
-### Requirement: The wrecked guard desk
-In Jay's act the guard desk SHALL be wrecked: both chairs over, the mug gone. Its sign-in sheet and specimen record SHALL
-stay on the desk and readable. The sirens SHALL still turn and the spine stay red.
+### Requirement: The papers survive in the observation room
+In Jay's act the sign-in sheet and the specimen record SHALL lie on the observation room's desk, readable. The sirens
+SHALL still turn and the spine stay red.
 
-#### Scenario: At the desk
-- **WHEN** Jay reaches the guard desk
-- **THEN** the chairs lie tipped over, and the sign-in sheet still opens with the Director's 09:12 entry
+#### Scenario: At the observation room's desk
+- **WHEN** Jay reaches the desk in the open observation room
+- **THEN** the sign-in sheet still opens with the Director's 09:12 entry
 
 ### Requirement: The guards' fates
 In Jay's act Kerrigan's body SHALL lie inside the Specimen Vault, against its wall beside the forced door, in a corpse
@@ -695,11 +713,11 @@ receipt and that staff are not to be informed, and signed "TAG appreciates you."
 
 ### Requirement: The open Specimen Vault
 In Jay's act the Specimen Vault's forced door SHALL stand open far enough to walk through, the vault SHALL be dark and
-empty of its creature, and its observation glass onto the spine SHALL be cracked from inside.
+empty of its creature, and the observation room's glass onto it SHALL be cracked from inside.
 
 #### Scenario: Passing the vault
 - **WHEN** Jay walks the spine past the Specimen Vault
-- **THEN** its glass is cracked, its door hangs open, and nothing moves inside
+- **THEN** its door hangs open, nothing moves inside, and from the observation room its glass is cracked
 
 ### Requirement: The empty dock
 In Jay's act the docking bay SHALL be empty: no sub in the moon pool. Walking into the bay SHALL play Jay's line "Sub's
@@ -711,8 +729,8 @@ episode SHALL NOT end here, and `episode.json` SHALL stay `comingSoon`.
 - **THEN** the pool is empty, Jay says the sub is gone, the objective completes, and a checkpoint is taken
 
 ### Requirement: Jay's pass survives a load
-Loading any save in Jay's act SHALL restore his pass's state: the lobby burnt out and its fire door jammed, the desk
-wrecked, the Specimen Vault open, dark, its glass cracked and Kerrigan's body in it, the observation room open, the
+Loading any save in Jay's act SHALL restore his pass's state: the lobby burnt out and its fire door jammed, the
+Specimen Vault open, dark, its glass cracked and Kerrigan's body in it, the observation room open, the
 sub gone, and Josh's body in `R16c`. A scene already played SHALL NOT replay.
 
 #### Scenario: Reloading after the reveal

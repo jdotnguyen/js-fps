@@ -313,6 +313,8 @@ export interface LevelNpc {
   dead?: boolean;
   /** Composite dark-crimson blood splatters onto the body's materials. */
   blood?: boolean;
+  /** An [E] prompt on the body that emits `event` (the room's `talk`). */
+  talk?: { prompt: string; event: string };
   room: string;
 }
 
@@ -752,6 +754,7 @@ export class Level implements World, CaptureHost {
           ...(n.roam?.length ? { roam: n.roam } : {}),
           ...(n.dead ? { dead: true } : {}),
           ...(n.blood ? { blood: true } : {}),
+          ...(n.talk ? { talk: { prompt: n.talk.prompt, event: n.talk.event } } : {}),
           room: r.id,
         });
       }

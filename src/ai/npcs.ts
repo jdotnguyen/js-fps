@@ -58,6 +58,8 @@ export interface NpcSpawn {
   dead?: boolean | undefined;
   /** Composite dark-crimson blood splatters onto the body's materials. */
   blood?: boolean | undefined;
+  /** An [E] prompt on the body that emits `event` while the NPC stands alive and still (the room's `talk`). */
+  talk?: { prompt: string; event: string } | undefined;
 }
 
 export interface ResolvedTarget {
@@ -274,6 +276,8 @@ export class NpcDirector {
   /** NPCs a scene has given a step to, until it ends or the level resets. */
   private readonly sceneHeld = new Set<string>();
   private readonly offers = new Map<string, () => void>();
+  /** The [E] prompts on level NPCs with a `talk` (by NPC id), kept until teardown: each looks its body up when tested. */
+  private readonly talks = new Map<string, () => void>();
   private timers: Array<{ left: number; fn: () => void }> = [];
   /** `npcMoveTo { whenUnseen }`: moves made the moment Jay cannot see the NPC, even while it is walking. */
   private readonly unseenMoves = new Map<string, { pos: P3; yaw: number | undefined; settle: string | undefined }>();
@@ -615,6 +619,7 @@ export class NpcDirector {
       }
       this.levelSpawns.set(s.id, s);
       this.createOrWait(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
+      this.offerTalk(s);
     }
     // ADR-0029: NPCs sharing a chat id talk to each other.
     const byChat = new Map<string, string[]>();
@@ -644,6 +649,7 @@ export class NpcDirector {
       } else {
         this.levelSpawns.set(s.id, s);
         this.createOrWait(s.id, s.look, s.pos, s.yaw, s.pose, s.transformable === true, s.model, s.dead === true, s.blood === true);
+        this.offerTalk(s);
         created++;
         if (created % batchSize === 0) await yieldFrame();
       }
@@ -658,6 +664,44 @@ export class NpcDirector {
       }
       this.chats.set(chat, new ChatGroup(chat, ids.map((id) => this.chatMember(id))));
     }
+  }
+
+  /**
+   * A level NPC's `talk`: an [E] prompt round its body, emitting the event each time it is used. It is offered only
+   * while the NPC is there, alive, standing still and holding nothing out, so it goes when a scene walks the NPC off or
+   * despawns it, and comes back when a load puts it at its post again.
+   */
+  private offerTalk(s: NpcSpawn): void {
+    const talk = s.talk;
+    if (!talk || !this.deps.interact || this.talks.has(s.id)) return;
+    const id = s.id;
+    const box = { min: [0, 0, 0] as [number, number, number], max: [0, 0, 0] as [number, number, number] };
+    const actor = (): NpcActor | null => this.actors.get(id) ?? null;
+    this.talks.set(
+      id,
+      this.deps.interact({
+        id: `talk:${id}`,
+        prompt: talk.prompt,
+        get box() {
+          // Round the standing body, feet to crown.
+          const p = actor()?.position;
+          if (p) {
+            box.min[0] = p.x - 0.35;
+            box.min[1] = p.y + 0.2;
+            box.min[2] = p.z - 0.35;
+            box.max[0] = p.x + 0.35;
+            box.max[1] = p.y + 1.85;
+            box.max[2] = p.z + 0.35;
+          }
+          return box;
+        },
+        enabled: () => {
+          const a = actor();
+          return a !== null && a.body.alive && !a.moving && a.offering === null;
+        },
+        use: () => this.deps.emit?.(talk.event, { npc: id }),
+      }),
+    );
   }
 
   /** A conversation's view of a level NPC, looked up by id each time (reset rebuilds bodies). */
@@ -1618,6 +1662,8 @@ export class NpcDirector {
     this.kills.reset();
     for (const close of this.offers.values()) close();
     this.offers.clear();
+    for (const close of this.talks.values()) close();
+    this.talks.clear();
     for (const id of [...this.actors.keys()]) {
       if (!this.isSquad(id)) this.remove(id);
     }

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
@@ -47,24 +48,26 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
 const inRoom = (id: string, x: number, z: number): boolean =>
   (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
 
-test('the guard post: a white desk beside the vault doors, two chairs, the papers, Kerrigan and Pruitt in Jay\'s body', () => {
+test('the guard post: Kerrigan and Pruitt in Jay\'s body each standing guard at a vault door, no desk, the papers in the observation room', () => {
   const props = w2.props ?? [];
-  const desk = props.find((p) => p.kit === 'office_desk');
-  assert.ok(desk, 'a desk in the spine');
-  assert.equal(desk.params?.['top'], 'white');
-  // On the plain east wall between the juggernaut's door (z 58-62) and W4's (z 66-70), the guards' chairs between it and
-  // the wall, leaving more than 4 m of the tunnel's floor (x 82.35-89.65) walkable on the west.
-  assert.ok(desk.pos[0] > 87 && desk.pos[2] - 0.9 > 62 && desk.pos[2] + 0.9 < 66, `desk at ${desk.pos}`);
-  assert.ok(desk.pos[0] - 0.4 - (82 + 0.35) > 4, 'over 4 m of floor beside it');
-  // Josh's act's chairs (Jay's pass knocks them over in his act: tipped ones, ep02-jay-pass D4).
-  for (const c of props.filter((p) => p.kit === 'chair' && p.params?.['tipped'] !== true)) assert.ok(c.pos[0] > desk.pos[0] + 0.4 && c.pos[0] + 0.35 < 90 - 0.35, `chair at ${c.pos} fits behind the desk`);
-  assert.equal(props.filter((p) => p.kit === 'chair' && p.params?.['tipped'] !== true).length, 2);
-  assert.ok(props.some((p) => p.kit === 'chair' && p.params?.['seat'] === true), 'a chair a guard can sit in');
-  const papers = props.filter((p) => p.kit === 'document').map((p) => p.params?.['doc']);
-  assert.deepEqual(papers.sort(), ['wing_vault_b_record', 'wing_vault_signin']);
+  // No desk or chairs in the spine any more (2026-12-04 refinement): each guard stands before his vault's door.
+  assert.ok(!props.some((p) => p.kit === 'office_desk' || p.kit === 'chair'), 'no guard desk');
+  assert.ok(!props.some((p) => p.kit === 'document'), 'no papers in the spine');
+  const papers = (room('W5c').props ?? []).filter((p) => p.kit === 'document').map((p) => p.params?.['doc']);
+  for (const doc of ['wing_vault_b_record', 'wing_vault_signin']) assert.ok(papers.includes(doc), `${doc} in the observation room`);
   const guards = (w2.npcs ?? []).filter((n) => n.id === 'kerrigan' || n.id === 'pruitt');
   assert.deepEqual(guards.map((n) => n.look), ['jay', 'jay']);
-  assert.equal(guards.find((n) => n.id === 'pruitt')?.spot, 'sit_chair');
+  const doors: Record<string, [number, number]> = { kerrigan: [90, 60], pruitt: [82, 56] };
+  for (const g of guards) {
+    assert.equal(g.spot, undefined, `${g.id} stands`);
+    const a = anchorList.find((x) => x.id === g.at);
+    assert.ok(a, `${g.id} has a post`);
+    const [dx, dz] = doors[g.id]!;
+    // His back to the middle of his vault's door, facing into the spine (yaw 90 faces west, 270 east).
+    assert.ok(Math.abs(a.pos[2] - dz) < 0.05 && Math.abs(a.pos[0] - dx) < 0.6, `${g.id} at the middle of his vault's door`);
+    assert.equal(a.yaw, dx > 86 ? 90 : 270, `${g.id} faces the spine`);
+    assert.deepEqual(g.talk, { prompt: 'Talk', event: `wing:talk_${g.id}` }, `${g.id} can be talked to`);
+  }
   // Their speakers follow the crew_<npc> rule, named in the subtitles and cast in the VO.
   for (const [speaker, npc, name] of [['crew_kerrigan', 'kerrigan', 'Kerrigan'], ['crew_pruitt', 'pruitt', 'Pruitt']] as const) {
     assert.equal(npcIdForSpeaker(speaker), npc);
@@ -100,10 +103,35 @@ test('the papers: Hale\'s inspection on the sign-in sheet, the creature named as
   assert.ok(!/bloom|infect|spore|parasite/i.test(record));
 });
 
-test('the vaults: dim, each with its creature pacing a loop inside it', () => {
+test('the vaults: the juggernaut\'s lit only by a slow fan in front of a warm lamp, the stalker\'s by one hanging lamp, each creature pacing a loop clear of the walls', () => {
   const w5a = room('W5a');
   const w5b = room('W5b');
-  for (const r of [w5a, w5b]) for (const l of r.lights ?? []) assert.ok((l.intensity ?? 99) <= 2.5, `${r.id} light is dim`);
+  // The Specimen Vault is pitch black but for one warm shadowed light behind a turning fan (2026-12-04 refinement).
+  assert.equal(w5b.lights?.length, 1);
+  const fanLight = w5b.lights![0]!;
+  assert.equal(fanLight.id, 'w5b_light');
+  assert.equal(fanLight.shadow, true);
+  assert.ok(new THREE.Color(fanLight.color).r > new THREE.Color(fanLight.color).b * 1.5, 'the fan light is warm');
+  const fan = (w5b.props ?? []).find((p) => p.kit === 'freight_fan');
+  assert.ok(fan, 'a fan');
+  assert.ok(Math.hypot(fan.pos[0] - 96, fan.pos[2] - 60) < 0.5, 'over the middle');
+  assert.ok(Number(fan.params?.['speed']) < 1.65 / 2, "turning slower than freight storage's");
+  assert.equal(fan.params?.['mains'], false, "freight storage's power cuts do not stop it");
+  for (const r of [w5a]) {
+    // One warm pendant, shadowed so its creature throws a shadow, and no ceiling fixture.
+    assert.equal(r.lights?.length, 1, r.id);
+    const l = r.lights![0]!;
+    assert.equal(l.slot, 'pendant', r.id);
+    assert.equal(l.shadow, true, r.id);
+    assert.ok(new THREE.Color(l.color).r > new THREE.Color(l.color).b, `${r.id} light is warm`);
+    assert.equal(r.layout?.fixtures, undefined, r.id);
+    const lamps = (r.props ?? []).filter((p) => p.kit === 'pendant_light');
+    assert.equal(lamps.length, 1, r.id);
+    const cells = r.layout!.cells;
+    const cx = (Math.min(...cells.map((c) => c[0])) + Math.max(...cells.map((c) => c[0]))) * 2;
+    const cz = (Math.min(...cells.map((c) => c[1])) + Math.max(...cells.map((c) => c[1]))) * 2;
+    assert.ok(Math.hypot(lamps[0]!.pos[0] - cx, lamps[0]!.pos[2] - cz) < 0.5, `${r.id} lamp over the middle`);
+  }
   assert.deepEqual((w5a.pacers ?? []).map((p) => p.creature), ['stalker']);
   assert.deepEqual((w5b.pacers ?? []).map((p) => p.creature), ['juggernaut']);
   for (const r of [w5a, w5b]) {
@@ -113,8 +141,11 @@ test('the vaults: dim, each with its creature pacing a loop inside it', () => {
         const a = typeof pt === 'string' ? anchorList.find((x) => x.id === pt) : null;
         assert.ok(typeof pt !== 'string' || a, `${p.id}: anchor ${String(pt)}`);
         const [x, , z] = a ? a.pos : (pt as [number, number, number]);
-        // Inside its room, a body's half-length (1.5 m) clear of the walls.
-        assert.ok(inRoom(r.id, x - 1.5, z - 1.5) && inRoom(r.id, x + 1.5, z + 1.5), `${p.id}: ${x}, ${z} inside ${r.id}`);
+        // Inside its room and clear of the walls: the stalker by its half-length; the juggernaut, whose arms and head
+        // reach up to 3.7 m from its path as it walks and turns (measured in the game), by that and a margin, so no part
+        // of it shows through a wall into the offices, the spine or the observation room.
+        const clear = p.creature === 'juggernaut' ? 4.0 : 1.5;
+        assert.ok(inRoom(r.id, x - clear, z - clear) && inRoom(r.id, x + clear, z + clear), `${p.id}: ${x}, ${z} inside ${r.id}`);
       }
       for (const s of p.roar?.sounds ?? []) assert.ok(s in SAMPLE_URLS, `${p.id}: sound ${s}`);
     }
@@ -125,7 +156,7 @@ test('the vaults: dim, each with its creature pacing a loop inside it', () => {
 });
 
 test('the stop names only lines, anchors, NPCs and objectives that exist, and has the cast\'s line counts', () => {
-  assert.deepEqual(defs.map((d) => d.id), ['wing_vaults_stop', 'wing_vaults_restore']);
+  assert.deepEqual(defs.map((d) => d.id), ['wing_vaults_stop', 'wing_vaults_restore', 'wing_kerrigan_door', 'wing_pruitt_door']);
   for (const def of defs) {
     walk(def.steps, (s) => {
       const where = `${def.id}: ${String(s['do'])}`;
@@ -147,7 +178,11 @@ test('the stop names only lines, anchors, NPCs and objectives that exist, and ha
   const said = new Set<string>();
   for (const def of defs) walk(def.steps, (s) => s['do'] === 'say' && said.add(String(s['line'])));
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
-  const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
+  // The stop's lines; each guard's two turn-away lines at his door are on top (2026-12-04 refinement).
+  const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp && !l.id.includes('_door_')).length;
+  for (const id of ['wing_kerrigan_door_1', 'wing_kerrigan_door_2', 'wing_pruitt_door_1', 'wing_pruitt_door_2']) {
+    assert.equal(lines.get(id)?.audio, `assets/vo/${id}.mp3`, `${id} is voiced`);
+  }
   assert.ok(count('crew_kerrigan') >= 4 && count('crew_kerrigan') <= 6, 'four to six for Kerrigan');
   assert.ok(count('crew_pruitt') >= 2 && count('crew_pruitt') <= 4, 'two to four for Pruitt');
   assert.ok(count('josh') >= 2 && count('josh') <= 3, 'two or three for Josh');
@@ -250,4 +285,25 @@ test('headless: the guards ignore Josh before Batch 47, stop him with it, and le
   t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
   await settle(m, t, 0.3);
   assert.equal(t.log.filter((l) => l === 'emit wing:vaults_waiting').length, before + 1);
+});
+
+test('headless: talking to a guard at his door turns Josh away, alternating his two lines, until the breach', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  for (const npc of ['kerrigan', 'pruitt']) {
+    for (let i = 0; i < 3; i++) {
+      t.host.events.emit(`wing:talk_${npc}`, { npc });
+      await settle(m, t, 0.5);
+    }
+  }
+  assert.deepEqual(
+    t.log.filter((l) => l.startsWith('say ')),
+    ['say wing_kerrigan_door_1', 'say wing_kerrigan_door_2', 'say wing_kerrigan_door_1', 'say wing_pruitt_door_1', 'say wing_pruitt_door_2', 'say wing_pruitt_door_1'],
+  );
+  assert.ok(t.log.includes('npc npcLookAt kerrigan'), 'he looks at Josh');
+  t.host.flags['wing_breach'] = true;
+  const before = t.log.length;
+  t.host.events.emit('wing:talk_kerrigan', { npc: 'kerrigan' });
+  await settle(m, t, 0.3);
+  assert.ok(!t.log.slice(before).some((l) => l.startsWith('say ')), 'nothing once the breach has begun');
 });

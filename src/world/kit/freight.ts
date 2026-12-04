@@ -9,7 +9,7 @@ import { at, cylinderBetween, rounded } from './geom.ts';
 import { post, slab } from './shapes.ts';
 import { bloodTextureMaterial } from './transit.ts';
 import { freightSign } from './signage.ts';
-import { PieceBuilder, numParam, strParam, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
+import { PieceBuilder, boolParam, numParam, strParam, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
 /**
  * Episode 2 Port Wing Freight Storage kit pieces (openspec ep02-freight-storage).
@@ -410,9 +410,21 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
 /**
  * Giant overhead clean industrial ceiling exhaust fan casting TRUE physical dynamic shadows
  * (real ceiling support cross-beams, duct ring, compact hub, and 5 spinning blades — zero fake cookie).
+ *
+ * Params (the research wing's Specimen Vault reuses it, spec research-wing "Dark vaults with their creatures pacing"): `speed`, the
+ * rotor's turn rate (rad/s, default 1.65); `color`, the lamp face and shaft colour (default #ffc278); `glow`, the lamp
+ * face's emissive strength (default 4.4); `shaft`, the light shaft's opacity (default 0.06); `mains`: false keeps it
+ * turning through freight storage's `freight:power` cuts (default true: it follows them); `gain`, its whoosh loop's
+ * gain (default 0.72). Lift the whole fan with the
+ * prop's `pos` y to hang it under a higher ceiling.
  */
-function freightFan(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
+function freightFan(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
+  const runSpeed = numParam(p, 'speed', 1.65);
+  const lampColor = new THREE.Color(strParam(p, 'color', '#ffc278'));
+  const lampGlowIntensity = numParam(p, 'glow', 4.4);
+  const shaftRun = numParam(p, 'shaft', 0.06);
+  const followsMains = boolParam(p, 'mains', true);
   const ceilingY = FREIGHT_FAN.ceilingY;
   const ringY = 6.46;
 
@@ -459,7 +471,7 @@ function freightFan(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   );
 
   // Bright warm high-bay lamp glowing ABOVE the housing & spinning blades (emissive-only -> castShadow = false).
-  const lampGlow = fixtureMaterial(0xffc278, 4.4);
+  const lampGlow = fixtureMaterial(lampColor, lampGlowIntensity);
   const lampMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.05, 24), lampGlow);
   lampMesh.position.set(0, ceilingY - 0.04, 0);
   pb.dynamic(lampMesh);
@@ -497,7 +509,7 @@ function freightFan(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color(0xffc278) }, uOpacity: { value: 0.06 } },
+    uniforms: { uColor: { value: lampColor.clone() }, uOpacity: { value: shaftRun } },
     vertexShader: `
       varying vec2 vUv;
       varying vec3 vNormalV;
@@ -546,17 +558,17 @@ function freightFan(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   });
   shadowCasters.add(rotorCaster);
 
-  const FAN_RUN_SPEED = 1.65;
+  const FAN_RUN_SPEED = runSpeed;
   let targetSpeed = FAN_RUN_SPEED;
   let speed = FAN_RUN_SPEED;
-  let targetShaft = 0.06;
+  let targetShaft = shaftRun;
   pb.on('freight:power', (payload) => {
-    if (!payload || typeof payload !== 'object') return;
+    if (!followsMains || !payload || typeof payload !== 'object') return;
     const rec = payload as Partial<FreightPowerPayload>;
     // The fan is an essential system: it turns on mains and on the partial supply (design 12).
     const on = rec.on === true || rec.essential === true;
     targetSpeed = on ? FAN_RUN_SPEED : 0;
-    targetShaft = on ? 0.06 : 0.004;
+    targetShaft = on ? shaftRun : 0.004;
     if ((payload as Partial<FreightPowerPayload>).instant) {
       speed = targetSpeed;
       shaftMat.uniforms['uOpacity']!.value = targetShaft;
@@ -566,8 +578,8 @@ function freightFan(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   pb.on('level:reset', () => {
     targetSpeed = FAN_RUN_SPEED;
     speed = FAN_RUN_SPEED;
-    targetShaft = 0.06;
-    shaftMat.uniforms['uOpacity']!.value = 0.06;
+    targetShaft = shaftRun;
+    shaftMat.uniforms['uOpacity']!.value = shaftRun;
     rotorCaster.bump();
   });
   pb.tick((_t, dt) => {
@@ -589,7 +601,7 @@ function freightFan(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   pb.soundLoop({
     sound: 'freightFanLoop',
     pos: [0, FREIGHT_FAN.rotorY + 0.2, 0],
-    gain: 0.72,
+    gain: numParam(p, 'gain', 0.72),
     maxDist: 28,
     reverb: 0.35,
     bus: 'ambience',

@@ -2,17 +2,14 @@
   "id": "W5b",
   "name": "Specimen Vault",
   "area": "research",
-  "palette": "control",
+  "palette": "vault",
   "height": 8.0,
-  "visibleFrom": ["W2", "W5c"],
-  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.04, "reverb": "metal_hall" },
+  "visibleFrom": ["W5c"],
+  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.035, "reverb": "metal_hall" },
   "layout": {
     "cells": [[23, 14], [24, 14], [25, 14], [23, 15], [24, 15], [25, 15], [23, 16], [24, 16], [25, 16]],
     "walls": ["wall_plain"],
-    "wallOverride": { "23,14,w": "wall_glass_partition" },
-    "wallParams": { "23,14,w": { "acoustic": "sealed", "height": 4 } },
     "open": ["23,14,n", "24,14,n"],
-    "fixtures": [[24, 15]],
     "extraPieces": [
       { "kit": "wall_plain", "cell": [23, 1, 14], "rot": 90, "params": { "height": 4 } },
       { "kit": "wall_plain", "cell": [23, 1, 14], "rot": 0, "params": { "height": 4 } },
@@ -20,18 +17,19 @@
     ]
   },
   "lights": [
-    { "id": "w5b_light", "slot": 0, "pattern": "steady", "color": "#8fa2ad", "intensity": 2.2, "range": 16, "drop": 2, "backupScale": 1, "ownColor": true }
+    { "id": "w5b_light", "slot": 0, "pattern": "steady", "color": "#ff9a50", "intensity": 13, "range": 11, "shadow": true, "drop": 0, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "glass_cracks", "pos": [90.27, 0, 56], "rot": 90, "params": { "id": "w5b_glass", "seed": 7, "width": 3.9, "height": 3.4, "y": 1.9 } }
+    { "kit": "freight_fan", "pos": [96, 0.82, 60], "params": { "speed": 0.55, "color": "#ff9a50", "glow": 1.4, "shaft": 0.025, "mains": false, "gain": 0.3 } },
+    { "kit": "glass_cracks", "pos": [92, 0, 54.27], "rot": 0, "params": { "id": "w5b_glass", "seed": 7, "width": 3.9, "height": 3.4, "y": 1.9 } }
   ],
   "anchors": [
     { "id": "kerrigan_body", "pos": [90.7, 0, 63.2], "yaw": 270 },
     { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 },
-    { "id": "w5b_pace_1", "pos": [95.5, 0, 57.2] },
-    { "id": "w5b_pace_2", "pos": [95.8, 0, 63.4] },
-    { "id": "w5b_pace_3", "pos": [100.0, 0, 63.4] },
-    { "id": "w5b_pace_4", "pos": [99.8, 0, 57.2] }
+    { "id": "w5b_pace_1", "pos": [94.0, 0, 58.4] },
+    { "id": "w5b_pace_2", "pos": [94.1, 0, 61.6] },
+    { "id": "w5b_pace_3", "pos": [98.0, 0, 61.6] },
+    { "id": "w5b_pace_4", "pos": [97.9, 0, 58.4] }
   ],
   "pacers": [
     {

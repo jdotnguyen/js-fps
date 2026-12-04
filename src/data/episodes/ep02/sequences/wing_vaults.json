@@ -24,7 +24,7 @@
       { "do": "completeObjective", "id": "obj_wing_to_lab_b" },
       { "do": "setObjective", "id": "obj_wing_vault_wait" },
       { "do": "setFlag", "flag": "wing_vaults_stopped" },
-      { "do": "checkpoint", "id": "cp_wing_vaults", "label": "Research Wing · Vault Desk" },
+      { "do": "checkpoint", "id": "cp_wing_vaults", "label": "Research Wing · Specimen Vaults" },
       { "do": "wait", "s": 0.8 },
       { "tag": "grumble", "do": "say", "line": "wing_pruitt_case" },
       { "do": "npcLookAt", "npc": "kerrigan", "target": "npc:pruitt" },
@@ -44,6 +44,32 @@
     },
     "steps": [
       { "do": "emit", "event": "wing:vaults_waiting" }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_door",
+    "trigger": { "event": "wing:talk_kerrigan", "unless": "wing_breach" },
+    "steps": [
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
+      {
+        "do": "if",
+        "flag": "wing_kerrigan_door_said",
+        "then": [{ "do": "setFlag", "flag": "wing_kerrigan_door_said", "value": false }, { "do": "say", "line": "wing_kerrigan_door_2" }],
+        "else": [{ "do": "setFlag", "flag": "wing_kerrigan_door_said" }, { "do": "say", "line": "wing_kerrigan_door_1" }]
+      }
+    ]
+  },
+  {
+    "id": "wing_pruitt_door",
+    "trigger": { "event": "wing:talk_pruitt", "unless": "wing_breach" },
+    "steps": [
+      { "do": "npcLookAt", "npc": "pruitt", "target": "player" },
+      {
+        "do": "if",
+        "flag": "wing_pruitt_door_said",
+        "then": [{ "do": "setFlag", "flag": "wing_pruitt_door_said", "value": false }, { "do": "say", "line": "wing_pruitt_door_2" }],
+        "else": [{ "do": "setFlag", "flag": "wing_pruitt_door_said" }, { "do": "say", "line": "wing_pruitt_door_1" }]
+      }
     ]
   }
 ]

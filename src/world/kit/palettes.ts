@@ -144,6 +144,22 @@ export const AREA_PALETTES: Record<string, AreaPalette> = {
   },
   tunnel: { wallMain: 'rustHeavy', wallAlt: 'concrete', floor: 'concreteFloor', floorAlt: 'diamondRusty', hazard: 'hazard' },
   control: { wallMain: 'paintDark', floor: 'concretePainted', hazard: 'hazardClean' },
+  // The research wing's specimen vaults (W5a, W5b): clean sealed containment, smooth slate walls over dark steel, a
+  // painted concrete deck like the spine's and a steel ceiling, with no paint wear or grime.
+  vault: {
+    wallMain: 'cleanSlate',
+    wallAlt: 'steelDark',
+    ceiling: 'steelDark',
+    trim: 'steelBrushed',
+    floor: 'concretePainted',
+    floorAlt: 'steelBrushed',
+    hazard: 'hazardClean',
+    doorSurround: 'cleanSlate',
+    doorPanel: 'steelDark',
+    doorGlassBar: 'steelBrushed',
+    pipeAccent: 'cleanTeal',
+    pipeMain: 'steelDark',
+  },
   // Lower transit wing (R11 Power Bay, R13d Maintenance Corridor, R15a Departure Bay, R16a-c Arrival Terminal):
   // clean architectural concrete/slate with dark structural steel and brushed trim.
   transit: {
