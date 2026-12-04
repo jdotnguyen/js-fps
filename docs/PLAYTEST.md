@@ -35,7 +35,7 @@ clock and writes the clip's cut to static into `src/data/episodes/ep01/cinematic
 scene's shots, since the clip's held frame is laid out on them.
 
 To check the masked man's body in the post-credits scene without playing to the end of the slice, open
-`/sandbox/topside-call.html?shot=<id>` on your own dev server (`npx vite --port 5200`; AGENTS.md, Shared Machine). It
+`/sandbox/topside-call.html?shot=<id>` on your own dev server (`npx vite --mode playtest --port 5200`; AGENTS.md, Shared Machine). It
 draws any moment of the scene (`?t=<seconds>`, or `topsideCall.seek(t)` from the console). `topsideCall.probe()` measures
 his head and how far each hand sits over what is under it, and `topsideCall.view(position, target, lens)` looks from
 anywhere. `node scripts/topside-call-frames.mjs --url http://localhost:5200/` saves a frame and a probe for every shot.

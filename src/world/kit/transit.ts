@@ -1476,6 +1476,40 @@ function platformRailing(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   return pb.build();
 }
 
+/**
+ * `track_grille`: a full-height security grille closing a track tunnel's mouth (openspec ep02-keeper-and-track-escape
+ * D2). Vertical steel bars stand between a bottom sill and a top header, open between them so the track and train
+ * beyond stay in view. Local frame: like a kit wall, its back sits on the cell edge at z = 0 and it is built inward
+ * toward -Z; `width` runs along X and `height` up from the floor. One collider spans the whole grille; no prompt.
+ */
+function trackGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
+  const pb = new PieceBuilder();
+  const pal = resolvePalette(p, m);
+  const w = Math.max(1, numParam(p, 'width', 4));
+  const h = Math.max(1, numParam(p, 'height', 5));
+  const hw = w / 2;
+  const d = 0.12;
+  const zc = -d / 2;
+  const frame = 0.14;
+  // Sill and header, with a hazard band across the sill so the line on the track reads from the platform.
+  pb.add(slab(w, frame, d), m.steel, at(0, frame / 2, zc));
+  pb.add(slab(w, 0.06, d + 0.01), pal.hazard, at(0, frame - 0.03, zc));
+  pb.add(slab(w, frame, d), m.steel, at(0, h - frame / 2, zc));
+  // Jamb posts at both ends and a mid rail tying the bars together.
+  for (const sx of [-1, 1]) pb.add(slab(0.1, h, d + 0.02), pal.doorPanel, at(sx * (hw - 0.05), h / 2, zc));
+  pb.add(slab(w - 0.2, 0.06, d - 0.02), m.steel, at(0, h * 0.48, zc));
+  // Bars about 0.16 m on centre: too close to pass, open enough to see through.
+  const inner = w - 0.2;
+  const bars = Math.max(2, Math.round(inner / 0.16));
+  const barH = h - 2 * frame;
+  for (let i = 1; i < bars; i++) {
+    const x = -inner / 2 + (inner * i) / bars;
+    pb.add(slab(0.035, barH, 0.035), pal.trim, at(x, frame + barH / 2, zc));
+  }
+  pb.solid(-hw, 0, -d, hw, h, 0, 'metal');
+  return pb.build();
+}
+
 let tunnelSteelMat: THREE.MeshStandardMaterial | undefined;
 /** Tunnel steel with a dim teal emissive base: the ride tunnel has no room lights of its own. */
 function tunnelSteel(): THREE.MeshStandardMaterial {
@@ -1687,19 +1721,21 @@ function transitDarkBore(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   }
   pb.add(slab(w + 2 * t, t, len), steel, at(0, h + t / 2, len / 2));
   pb.solid(-hw - t, h, 0, hw + t, h + t, len, 'metal');
-  pb.solid(-hw, 0, len - 0.3, hw, h + t, len, 'metal');
+  pb.solid(-hw, 0, Math.max(0, len - 0.3), hw, h + t, len, 'metal');
   // A floor, so nothing that gets in can fall out of the world under the walls and the cap.
   pb.solid(-hw - t, -0.3, 0, hw + t, 0, len, 'metal');
-  // Black fog planes, solid at the far end, so the bore reads as continuing into the dark.
+  // Black fog planes, solid at the far end, so the bore reads as continuing into the dark. A bore shallower than
+  // 0.4 m (a recess in a wall with a room behind it, such as W12's south end) gets the solid plane alone, halfway in.
   const fog = new THREE.Group();
   fog.name = 'dark_bore_fog';
+  const shallow = len < 0.4;
   const spacing = Math.min(1.0, (len - 0.4) / 4);
-  const opacity = [1, 0.82, 0.58, 0.32];
+  const opacity = shallow ? [1] : [1, 0.82, 0.58, 0.32];
   for (let k = 0; k < opacity.length; k++) {
     const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: opacity[k]!, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
     mat.name = 'dark-bore-fog';
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    plane.position.set(0, h / 2, len - 0.12 - k * spacing);
+    plane.position.set(0, h / 2, shallow ? len / 2 : len - 0.12 - k * spacing);
     plane.renderOrder = 6;
     plane.frustumCulled = false;
     fog.add(plane);
@@ -2555,6 +2591,7 @@ export const TRANSIT_PROPS: PieceDef[] = [
   propDef('transit_sign', transitSign),
   propDef('transit_depart_board', transitDepartBoard),
   propDef('platform_railing', platformRailing),
+  propDef('track_grille', trackGrille),
   propDef('transit_rotating_beacon', transitRotatingBeacon),
   propDef('blood_decal', bloodDecalProp),
   propDef('fallen_body', fallenBody),

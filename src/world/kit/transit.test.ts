@@ -501,6 +501,22 @@ test('the dark bore past the R16a car is the ride tunnel switched off: unlit ste
   }
 });
 
+test('a shallow dark bore stays inside its wall: one solid black plane, nothing past its length', () => {
+  const m = stubMaterials();
+  const reg = new KitRegistry({ glb: {} });
+  const bore = reg.create('transit_dark_bore', { area: 'transit', width: 3.4, height: 3.4, length: 0.2, wallHeight: 5.6 }, new Rng('shallow'), m);
+  for (const c of bore.colliders) assert.ok(c.max[2] <= 0.2 + 1e-6 && c.min[2] >= -0.25 - 1e-6, 'colliders within the wall and the recess');
+  const box = new THREE.Box3().setFromObject(bore.object);
+  assert.ok(box.max.z <= 0.2 + 1e-6, `nothing reaches past the recess (${box.max.z})`);
+  const fog: THREE.Mesh[] = [];
+  bore.object.traverse((o) => {
+    if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'dark-bore-fog') fog.push(o);
+  });
+  assert.equal(fog.length, 1, 'one fog plane');
+  assert.equal((fog[0]!.material as THREE.MeshBasicMaterial).opacity, 1, 'solid black');
+  assert.ok(fog[0]!.position.z > 0 && fog[0]!.position.z < 0.2, 'inside the recess');
+});
+
 test('a blast gate can be asked to open fast, lifts clear of a car roof, and is bright enough to see coming', () => {
   const m = stubMaterials();
   const reg = new KitRegistry({ glb: {} });

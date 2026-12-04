@@ -34,3 +34,29 @@ test('open, empty and cut: the lid stands back, the cut-out is bare, the seal ha
   const full = build({ open: true, empty: false });
   assert.equal(named(full.object, 'vial'), 1);
 });
+
+// level-kit "Tamper seal strip" (openspec ep02-keeper-and-track-escape D1): the seal on the keeper's hatch.
+const seal = TAG_CASE_PIECES.find((p) => p.id === 'tamper_seal')!;
+const buildSeal = (params: Record<string, string | number | boolean> = {}) => seal.generate(params, undefined as never, undefined as never);
+
+test('tamper_seal: an intact strip runs level across the seam; no collider, no prompt', () => {
+  const out = buildSeal({ width: 0.6, y: 1.2 });
+  assert.equal(out.colliders.length, 0);
+  assert.equal(out.interactions?.length ?? 0, 0);
+  assert.equal(named(out.object, 'seal'), 1);
+  const box = new THREE.Box3().setFromObject(out.object);
+  assert.ok(Math.abs(box.max.x - 0.3) < 0.01 && Math.abs(box.min.x + 0.3) < 0.01, 'spans the width');
+  assert.ok(box.min.y > 1.15 && box.max.y < 1.25, 'one level strip at its height');
+  assert.ok(box.max.z <= 0 && box.min.z > -0.01, 'flat on the wall, in front of it');
+});
+
+test('tamper_seal: a cut seal hangs in two pieces with a gap over the seam', () => {
+  const out = buildSeal({ seal: 'cut', width: 0.6, y: 1.2 });
+  assert.equal(out.colliders.length, 0);
+  const pieces = meshes(out.object).filter((m) => (m.material as THREE.Material).name === 'case-seal');
+  assert.equal(pieces.length, 4, 'two stuck stubs and two hanging ends');
+  const box = new THREE.Box3().setFromObject(out.object);
+  assert.ok(box.min.y < 1.0, 'the ends hang below the line of the strip');
+  const centres = pieces.map((m) => new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).x);
+  assert.ok(!centres.some((x) => Math.abs(x) < 0.03), 'nothing bridges the seam');
+});

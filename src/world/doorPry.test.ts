@@ -119,3 +119,25 @@ test('at the widest pry the ambush uses (0.5) the door still blocks the doorway;
   level.dispose();
   disposeMaterials(materials);
 });
+
+// research-wing spec, "Jay's pass": a jammed door forced open (a pried vault hatch, the lobby's fire door) is walked
+// through, so it offers no "Check jammed door" that would answer that it will not budge.
+test('a jammed door pried open far enough to pass offers no interaction; barely parted, it still does', () => {
+  const materials = createMaterials(8, 4);
+  const data = twoRooms();
+  data.doors[0]!.state = 'jammed';
+  data.doors[0]!.kit = 'bulkhead';
+  const level = new Level(data, { materials, registry: new KitRegistry({ glb: {} }), events: new EventBus(), scene: new THREE.Scene(), inventory: null });
+  const items: Array<{ id: string; enabled?: () => boolean }> = [];
+  level.registerInteractions({ add: (it: { id: string; enabled?: () => boolean }) => (items.push(it), () => undefined) } as never);
+  const door = items.find((i) => i.id === 'door:D')!;
+  assert.equal(door.enabled?.(), true, 'shut and jammed: it can be checked');
+  level.pryDoor('D', 0.2, 0);
+  assert.equal(door.enabled?.(), true, 'barely parted: still a door to check');
+  level.pryDoor('D', 0.78, 0);
+  assert.equal(door.enabled?.(), false, 'forced open: nothing to check, walk through');
+  level.setDoor('D', 'jammed');
+  assert.equal(door.enabled?.(), true, 'shut again by a script: it can be checked again');
+  level.dispose();
+  disposeMaterials(materials);
+});

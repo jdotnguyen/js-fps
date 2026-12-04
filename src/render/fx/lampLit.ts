@@ -7,8 +7,10 @@ import * as THREE from 'three';
  * observation glass they would light the vault's creature with the bright room the player stands in.
  *
  * Given a box (a `lampsOnly` room's cells), a lamp hanging outside it lights nothing either: the pooled fill lights
- * cast no shadows, so a neighbouring room's lamps would otherwise shine through the vault's walls. In the `inside` mode
- * (a door into such a room) only the surface inside the box is treated so: its face in the next room stays lit.
+ * cast no shadows, so a neighbouring room's lamps would otherwise shine through the vault's walls. A light carried at the
+ * eye (the player's flashlight, his muzzle flash) is no lamp hanging outside: it lights the vault from the doorway or the
+ * hallway as it does inside. In the `inside` mode (a door into such a room) only the surface inside the box is treated
+ * so: its face in the next room stays lit.
  */
 
 /** Which fragments are lit by lamps alone: all of them, all of them and only by lamps in the box, or those in the box. */
@@ -34,13 +36,22 @@ const NO_INDIRECT = `
 #endif
 `;
 
-/** Is a point (in view space) outside the box? The view matrix is rigid, so its inverse is its transpose. */
+/** How near the eye (metres) a light hangs to count as carried: the flashlight sits about 0.4 m from it. */
+export const HELD_LIGHT_RANGE = 0.8;
+
+/**
+ * Is a point (in view space) outside the box? The view matrix is rigid, so its inverse is its transpose. A lamp is
+ * shut out when it is outside the box and not carried at the eye (`HELD_LIGHT_RANGE`; the eye is the view origin).
+ */
 const BOX_TEST = `
 uniform vec3 lampBoxMin;
 uniform vec3 lampBoxMax;
 bool lampOutside( const in vec3 viewPos ) {
 	vec3 world = transpose( mat3( viewMatrix ) ) * ( viewPos - viewMatrix[ 3 ].xyz );
 	return any( lessThan( world, lampBoxMin ) ) || any( greaterThan( world, lampBoxMax ) );
+}
+bool lampShut( const in vec3 viewPos ) {
+	return length( viewPos ) > ${HELD_LIGHT_RANGE.toFixed(2)} && lampOutside( viewPos );
 }
 `;
 
@@ -59,8 +70,8 @@ export function lampLitFragment(fragment: string, beginChunk: string, mode: Lamp
   let begin = `bool lampHere = ${here};\n${beginChunk}`.replace(DIR_ANCHOR, `${DIR_ANCHOR}\n\t\tif ( lampHere ) ${ZERO}`);
   if (box) {
     begin = begin
-      .replace(POINT_ANCHOR, `${POINT_ANCHOR}\n\t\tif ( lampHere && lampOutside( pointLight.position ) ) ${ZERO}`)
-      .replace(SPOT_ANCHOR, `${SPOT_ANCHOR}\n\t\tif ( lampHere && lampOutside( spotLight.position ) ) ${ZERO}`);
+      .replace(POINT_ANCHOR, `${POINT_ANCHOR}\n\t\tif ( lampHere && lampShut( pointLight.position ) ) ${ZERO}`)
+      .replace(SPOT_ANCHOR, `${SPOT_ANCHOR}\n\t\tif ( lampHere && lampShut( spotLight.position ) ) ${ZERO}`);
   }
   let out = fragment.replace(BEGIN_INCLUDE, begin).replace(END_INCLUDE, `${NO_INDIRECT}${END_INCLUDE}`);
   if (box) out = out.replace(MAIN, `${BOX_TEST}\n${MAIN}`);

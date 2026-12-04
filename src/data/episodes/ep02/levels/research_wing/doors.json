@@ -96,7 +96,9 @@
       "rot": 180,
       "state": "closed",
       "unlockBy": "script",
-      "params": { "split": true }
+      "params": {
+        "split": true
+      }
     },
     {
       "id": "D_W9_W8",
@@ -113,7 +115,9 @@
       "rot": 180,
       "state": "closed",
       "unlockBy": "script",
-      "params": { "split": true }
+      "params": {
+        "split": true
+      }
     },
     {
       "id": "D_W2_W5a",
@@ -267,6 +271,102 @@
         13
       ],
       "rot": 90,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_W5c_keeper",
+      "kit": "pressure_slide",
+      "between": [
+        "W5c",
+        "W10"
+      ],
+      "cell": [
+        23,
+        0,
+        13
+      ],
+      "rot": 0,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_W5b_keeper",
+      "kit": "bulkhead",
+      "between": [
+        "W10",
+        "W5b"
+      ],
+      "cell": [
+        25,
+        0,
+        13
+      ],
+      "rot": 180,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_keeper_prep",
+      "kit": "pressure_slide",
+      "between": [
+        "W10",
+        "W11"
+      ],
+      "cell": [
+        25,
+        0,
+        12
+      ],
+      "rot": 270,
+      "state": "closed"
+    },
+    {
+      "id": "D_keeper_tunnel",
+      "kit": "pressure_slide",
+      "between": [
+        "W10",
+        "W12"
+      ],
+      "cell": [
+        23,
+        0,
+        12
+      ],
+      "rot": 90,
+      "state": "closed",
+      "access": {
+        "requires": "track_maint_pass"
+      }
+    },
+    {
+      "id": "D_tunnel_maint",
+      "kit": "pressure_slide",
+      "between": [
+        "W12",
+        "W13"
+      ],
+      "cell": [
+        22,
+        0,
+        11
+      ],
+      "rot": 90,
+      "state": "closed"
+    },
+    {
+      "id": "D_maint_R16a",
+      "kit": "pressure_slide",
+      "between": [
+        "W13",
+        "R16a"
+      ],
+      "cell": [
+        21,
+        0,
+        11
+      ],
+      "rot": 0,
       "state": "locked",
       "unlockBy": "script"
     }

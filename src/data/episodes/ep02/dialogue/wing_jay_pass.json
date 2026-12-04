@@ -60,6 +60,66 @@
       "audio": "assets/vo/wing_jay_archives.mp3",
       "minDuration": 3.2,
       "choices": []
+    },
+    {
+      "id": "wing_jay_pass",
+      "speaker": "player",
+      "text": "Track pass. North service door off Vault Observation, if I remember the plan.",
+      "emote": "neutral",
+      "direction": "quiet and dry, turning a dock pass over in his hand; working out the way round, no hurry in it",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 3.8,
+      "choices": []
+    },
+    {
+      "id": "wing_heins_train_01",
+      "speaker": "chief",
+      "text": "You woke the train? Then I'm not the last one breathing down here.",
+      "emote": "alarmed",
+      "direction": "a security chief coming down the stairs with her light and sidearm up, breath short; wary, then a crack of relief she does not trust",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 3.6,
+      "choices": []
+    },
+    {
+      "id": "wing_heins_train_02",
+      "speaker": "chief",
+      "text": "Burrill, the kid from Lab B. Did he reach Dispatch?",
+      "emote": "urgent",
+      "direction": "lowering the weapon but not the guard; asking quickly, already braced for the answer",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 3,
+      "choices": []
+    },
+    {
+      "id": "wing_jay_heins",
+      "speaker": "player",
+      "text": "He's lying in the concourse, Chief. He didn't make it.",
+      "emote": "neutral",
+      "direction": "flat and quiet, no cushioning; a man who has already said it to himself once",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 3,
+      "choices": []
+    },
+    {
+      "id": "wing_heins_train_03",
+      "speaker": "chief",
+      "text": "Then we stop waiting. Car B's lit and its doors are open. Move.",
+      "emote": "neutral",
+      "direction": "a beat of silence swallowed, then orders; steady, hard, leading him to the train",
+      "channel": "local",
+      "priority": "story",
+      "audio": null,
+      "minDuration": 3.2,
+      "choices": []
     }
   ]
 }

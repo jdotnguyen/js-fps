@@ -21,7 +21,8 @@
   ],
   "props": [
     { "kit": "pendant_light", "pos": [97.1, 0, 58.3], "params": { "ceiling": 8, "drop": 3.25, "slots": true, "shade": "brass" } },
-    { "kit": "glass_cracks", "pos": [92, 0, 54.27], "rot": 0, "params": { "id": "w5b_glass", "seed": 7, "width": 3.9, "height": 3.4, "y": 1.9 } }
+    { "kit": "glass_cracks", "pos": [92, 0, 54.27], "rot": 0, "params": { "id": "w5b_glass", "seed": 7, "width": 3.9, "height": 3.4, "y": 1.9 } },
+    { "kit": "tamper_seal", "pos": [101.16, 0, 53.69], "rot": 0, "params": { "seal": "cut", "width": 0.3, "y": 1.4 } }
   ],
   "anchors": [
     { "id": "kerrigan_body", "pos": [90.7, 0, 63.2], "yaw": 270 },

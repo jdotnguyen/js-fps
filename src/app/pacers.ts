@@ -216,6 +216,17 @@ export class Pacers {
     else p.body.place(p.path[0]!, p.yaw);
   }
 
+  /**
+   * Apply the flags at once, as a load does: a pacer hidden by its flag or by `pacer:show` goes now, even in view. A
+   * story jump calls this after setting its flags, since it lands the player before they are set.
+   */
+  snap(): void {
+    for (const p of this.list) {
+      const hiddenByFlag = p.spec.hiddenWhen !== undefined && Boolean(this.d.flags()[p.spec.hiddenWhen]);
+      if (p.shown === false || hiddenByFlag) p.body.root.visible = false;
+    }
+  }
+
   private reset(): void {
     for (const p of this.list) {
       p.shown = null;

@@ -66,6 +66,8 @@ const EYE_HEIGHT = PLAYER_TUNING.eyeHeight;
 const AUTO_DOOR_HOLD = 5.0;
 const AUTO_CLOSE_PLAYER_DIST = 3.6;
 const AUTO_CLOSE_ACTOR_DIST = 2.8;
+/** A jammed door forced at least this far open (`doorPry`) is a way through, not something to check. */
+const PRIED_PASSABLE = 0.5;
 
 declare module '../core/events.ts' {
   interface EventMap {
@@ -1989,6 +1991,12 @@ export class Level implements World, CaptureHost {
     this.pickups.push({ data: pk, mesh, box: { min: [pk.pos[0] - r, pk.pos[1] - 0.05, pk.pos[2] - r], max: [pk.pos[0] + r, pk.pos[1] + 0.3, pk.pos[2] + r] } });
   }
 
+  /** A key pickup with a `shownWhen` flag is live only while the flag is set (no flag source: always). */
+  private pickupShown(pk: KeyPickupData): boolean {
+    if (pk.shownWhen === undefined || !this.flagSource) return true;
+    return Boolean(this.flagSource()[pk.shownWhen]);
+  }
+
   // ---------------------------------------------------------------- queries
 
   /**
@@ -2284,7 +2292,8 @@ export class Level implements World, CaptureHost {
           return level.doorPrompt(door);
         },
         box: door.useBox,
-        enabled: () => door.state !== 'open' && !(door.auto && door.state === 'closed' && level.doorAccessOpen(door)),
+        // A jammed door forced open far enough to walk through (a pried vault hatch, the lobby's fire door) offers nothing.
+        enabled: () => door.state !== 'open' && !(door.auto && door.state === 'closed' && level.doorAccessOpen(door)) && !(door.state === 'jammed' && (door.forced?.target ?? 0) >= PRIED_PASSABLE),
         use: () => this.useDoor(door),
         // A gated door answers a tap with its hint; bulkheads take a hold to open.
         get hold() {
@@ -2317,7 +2326,7 @@ export class Level implements World, CaptureHost {
           id: `pickup:${pk.data.id}`,
           prompt: `Take ${inv?.name(pk.data.item) ?? pk.data.item}`,
           box: pickup.box,
-          enabled: () => !!inv && !inv.has(pickup.data.item),
+          enabled: () => !!inv && !inv.has(pickup.data.item) && this.pickupShown(pickup.data),
           use: () => {
             inv?.give(pickup.data.item, 'pickup');
             pickup.mesh.visible = false;
@@ -2588,7 +2597,7 @@ export class Level implements World, CaptureHost {
       v.open = false;
       v.granted = false;
     }
-    for (const pk of this.pickups) pk.mesh.visible = !this.deps.inventory?.has(pk.data.item);
+    for (const pk of this.pickups) pk.mesh.visible = !this.deps.inventory?.has(pk.data.item) && this.pickupShown(pk.data);
     for (const r of this.source.rooms) if (r.water) this.water.room(r.id)?.setLevel(r.water.level);
     // Props that hold story state (blinds, screens, camera feeds) go back to their authored look.
     this.deps.events.emit('level:reset', {});

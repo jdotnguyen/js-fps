@@ -64,7 +64,8 @@ light it, so a creature in a dark vault stays dark when watched from a bright ro
 A room marked `lampsOnly` SHALL be lit by its own lamps alone: its walls, floor, ceiling and props, the faces of its
 doors inside it, and any scenery creature in it SHALL take no ambient fill, directional key, bounce or reflections from
 the room the camera is in, and no light from a lamp hanging outside its cells, unshadowed pooled lights included. A
-door's face in the neighbouring room SHALL stay lit as that room is.
+light carried at the player's eye (his flashlight, his muzzle flash) is not such a lamp: it SHALL light the room from
+outside it as from inside. A door's face in the neighbouring room SHALL stay lit as that room is.
 
 #### Scenario: The Specimen Vault through the glass
 - **WHEN** the player looks into the Specimen Vault from the lit observation room
@@ -73,6 +74,10 @@ door's face in the neighbouring room SHALL stay lit as that room is.
 #### Scenario: The vault door from the spine
 - **WHEN** the player looks at the Specimen Vault's door from the spine
 - **THEN** the door is lit like the spine around it
+
+#### Scenario: A flashlight from the doorway
+- **WHEN** the player stands outside an open dark vault and shines his flashlight in
+- **THEN** the flashlight lights the vault's walls, floor and what lies in it, as it does once he steps inside
 
 ### Requirement: Scenery creatures can be hidden
 A scenery creature SHALL be hidden or shown by the bus event `pacer:show {id, show}`, and SHALL stay hidden while the

@@ -50,7 +50,7 @@ const inRoom = (id: string, x: number, z: number): boolean =>
   (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
 
 test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and objectives that exist, and says every line", () => {
-  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition']);
+  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition', 'wing_jay_pass_taken', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_heins']);
   const said = new Set<string>();
   for (const def of passDefs) {
     walk(def.steps, (s) => {
@@ -65,7 +65,7 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
       if (s['do'] === 'doorState' || s['do'] === 'doorPry') assert.ok(doors.has(String(s['id'])), `${where} door ${String(s['id'])}`);
       if (s['do'] === 'light') assert.ok(lightIds.has(String(s['id'])), `${where} light ${String(s['id'])}`);
       if (s['do'] === 'glass') assert.ok(glassIds.has(String(s['id'])), `${where} glass ${String(s['id'])}`);
-      if (s['do'] === 'spawn') assert.ok(String(s['pose']) in corpsePoses, `${where} pose ${String(s['pose'])}`);
+      if (s['do'] === 'spawn' && s['dead']) assert.ok(String(s['pose']) in corpsePoses, `${where} pose ${String(s['pose'])}`);
       for (const field of ['to', 'at', 'target']) {
         const v = s[field];
         if (typeof v === 'string' && v.startsWith('anchor:')) assert.ok(anchor(v.slice(7)), `${where}.${field} ${v}`);
@@ -73,10 +73,10 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
     });
   }
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
-  // Few lines, all Jay's, steady and short.
-  assert.equal(lines.size, 5);
+  // Few lines, Jay's and Heins's on the platform (ep02-keeper-and-track-escape D3), steady and short.
+  assert.equal(lines.size, 10);
   for (const l of lines.values()) {
-    assert.equal(l.speaker, 'player', l.id);
+    assert.equal(l.speaker, l.id.startsWith('wing_heins_') ? 'chief' : 'player', l.id);
     assert.equal(l.priority, 'story', l.id);
     assert.equal(l.channel, 'local', l.id);
     assert.ok(l.text.split(/\s+/).length <= 13, `${l.id} is short`);
@@ -434,4 +434,67 @@ test('the story jumps start the archive search where the spine would have, and f
   assert.ok(jump('jay_dock').includes("'opt_wing_archives'"));
   assert.ok(!jump('jay_lobby').includes('opt_wing_archives'), 'the lobby is before the spine');
   for (const name of ['jay_lobby', 'jay_vaults', 'jay_dock']) assert.ok(!jump(name).includes('wing_jay_archives'), `${name} reads no folder`);
+});
+
+// research-wing spec, "Track Maintenance Pass at the empty dock", "Tunnel CRT switchboard", "Track Maintenance Room and R16a
+// reunion with Heins" (openspec ep02-keeper-and-track-escape D3).
+test('headless: the pass, the tunnel, the switchboard and the platform reunion run in order, once each', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, 'obj:obj_wing_jay_dock': 'done' });
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  await settle(m, t, 3);
+  assert.deepEqual(says(t), [], 'the platform is not reachable before the switchboard');
+  // The dock sets the pass objective.
+  t.host.flags['wing_jay_dock'] = false;
+  t.host.events.emit('room:entered', { id: 'W8' });
+  await settle(m, t, 3);
+  assert.equal(t.host.flags['obj:obj_wing_jay_pass'], 'active');
+  // Taking the pass.
+  t.log.length = 0;
+  t.host.events.emit('item:given', { id: 'track_maint_pass', name: 'Track Maintenance Pass', source: 'pickup' });
+  t.host.events.emit('item:given', { id: 'track_maint_pass', name: 'Track Maintenance Pass', source: 'pickup' });
+  await settle(m, t, 3);
+  assert.deepEqual(says(t), ['wing_jay_pass']);
+  assert.equal(t.host.flags['obj:obj_wing_jay_pass'], 'done');
+  assert.equal(t.host.flags['obj:obj_wing_jay_tunnel'], 'active');
+  // Down in the tunnel.
+  t.host.events.emit('room:entered', { id: 'W12' });
+  await settle(m, t, 2);
+  assert.equal(t.host.flags['obj:obj_wing_jay_tunnel'], 'done');
+  assert.equal(t.host.flags['obj:obj_wing_jay_switch'], 'active');
+  // The wrong switchboard does nothing; the right one lights the train and unlocks the door.
+  t.log.length = 0;
+  t.host.events.emit('switchboard:completed', { id: 'x', switchboardId: 'other' });
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['wing_jay_switched'], undefined);
+  t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
+  t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
+  await settle(m, t, 3);
+  assert.equal(t.host.flags['wing_jay_switched'], true);
+  for (const l of ['door D_maint_R16a closed', 'light r16a_train_cabin_a steady', 'light r16a_train_cabin_b steady', 'emit transit:train_aux_lights', 'emit transit:train_door', 'checkpoint cp_wing_jay_switch']) {
+    assert.equal(t.log.filter((x) => x === l).length, 1, l);
+  }
+  assert.equal(t.host.flags['obj:obj_wing_jay_train'], 'active');
+  // Opening onto the platform: Heins, once; no end to the episode.
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  await settle(m, t, 5);
+  assert.deepEqual(says(t), ['wing_heins_train_01', 'wing_heins_train_02', 'wing_jay_heins', 'wing_heins_train_03']);
+  assert.ok(t.log.includes('npc spawn heins') && t.log.includes('npc npcMoveTo heins'));
+  assert.equal(t.host.flags['obj:obj_wing_jay_train'], 'done');
+  order(t, 'say wing_heins_train_03', 'checkpoint cp_wing_jay_train');
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test("headless: a load after the switchboard lights the train and unlocks the door; after the reunion Heins is by the train; before it, neither", async () => {
+  const before = await restore({ ...JAY, wing_jay_goal: true });
+  assert.ok(before.first.includes('door D_W5c_keeper closed') && before.first.includes('door D_W5b_keeper jammed') && before.first.includes('pry D_W5b_keeper 0.78'));
+  assert.ok(!before.first.some((l) => /D_maint_R16a|r16a_train_cabin|npc spawn heins/.test(l)), before.first.join('\n'));
+  const switched = await restore({ ...JAY, wing_jay_goal: true, wing_jay_switched: true });
+  for (const l of ['door D_maint_R16a closed', 'light r16a_train_cabin_a steady', 'light r16a_train_cabin_b steady']) assert.ok(switched.first.includes(l), l);
+  assert.ok(!switched.first.includes('npc spawn heins'));
+  const met = await restore({ ...JAY, wing_jay_goal: true, wing_jay_switched: true, wing_jay_heins: true });
+  assert.ok(met.first.includes('npc spawn heins'));
 });

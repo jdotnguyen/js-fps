@@ -19,7 +19,9 @@ import {
 
 /**
  * Reusable interactive transit-wing puzzle kit pieces (openspec r11-terminal-puzzle-and-battery-swap):
- * - `wall_terminal`: compact recessed CRT circuit-routing terminal (`offline` / `ready` / `solved`)
+ * - `wall_terminal`: compact recessed CRT circuit-routing terminal (`offline` / `ready` / `solved`); with a
+ *   `switchboardId` it opens that command switchboard instead (terminal-switchboard spec, openspec
+ *   ep02-keeper-and-track-escape D2)
  * - `battery_dock`: wall-mounted power-cell dock with animated release/auto-lock lever and Rapier-dropped dead cell
  * - `power_cell`: pickupable glowing industrial battery canister (shares geometry builder with dock + viewmodel)
  */
@@ -117,6 +119,7 @@ function wallTerminal(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const id = strParam(p, 'id', 'wall_terminal');
   const defaultPuzzle = strParam(p, 'puzzleId', 'r11_phase1');
   const label = strParam(p, 'label', 'PHASE 01 PATCH');
+  const switchboardId = strParam(p, 'switchboardId', '');
   let puzzleId = defaultPuzzle;
   let state: WallTerminalState = 'offline';
 
@@ -169,17 +172,17 @@ function wallTerminal(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
       const blink = flashingState.reduced || Math.sin(t * 5) > -0.2;
       ctx.fillStyle = blink ? '#46ffaa' : '#1d6946';
       ctx.font = `800 26px ${SCREEN_FONT}`;
-      ctx.fillText('PATCH READY', w / 2, 98);
+      ctx.fillText(switchboardId ? 'OVERRIDE READY' : 'PATCH READY', w / 2, 98);
       ctx.fillStyle = '#c9ffe4';
       ctx.font = `700 17px ${SCREEN_FONT}`;
-      ctx.fillText('[E] ROUTE CIRCUIT', w / 2, 142);
+      ctx.fillText(switchboardId ? '[E] OVERRIDE' : '[E] ROUTE CIRCUIT', w / 2, 142);
     } else {
       ctx.fillStyle = '#46ffaa';
       ctx.font = `800 28px ${SCREEN_FONT}`;
       ctx.fillText('ONLINE', w / 2, 102);
       ctx.fillStyle = '#9effd0';
       ctx.font = `600 15px ${SCREEN_FONT}`;
-      ctx.fillText('PHASE RELAY ENGAGED', w / 2, 142);
+      ctx.fillText(switchboardId ? 'OVERRIDES ENGAGED' : 'PHASE RELAY ENGAGED', w / 2, 142);
     }
   };
 
@@ -247,6 +250,20 @@ function wallTerminal(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     if (s === 'offline' || s === 'ready' || s === 'solved') setState(s);
   });
 
+  // A switchboard terminal mirrors its board: scripts and restores set it with `switchboard:state`, and completing the
+  // board turns it online.
+  pb.on('switchboard:state', (payload) => {
+    const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+    if (!rec || rec['id'] !== id) return;
+    const s = rec['state'];
+    if (s === 'offline' || s === 'ready' || s === 'solved') setState(s);
+  });
+
+  pb.on('switchboard:completed', (payload) => {
+    const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+    if (rec && rec['id'] === id) setState('solved');
+  });
+
   pb.on('level:reset', () => {
     puzzleId = defaultPuzzle;
     setState('offline');
@@ -261,12 +278,13 @@ function wallTerminal(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   pb.solid(-0.32, 0, -0.28, 0.32, 0.74, 0.02, 'metal');
   pb.interact({
     id: `terminal:${id}`,
-    prompt: 'Use relay terminal',
+    prompt: switchboardId ? 'Use override terminal' : 'Use relay terminal',
     box: { min: [-0.42, -0.05, -0.5], max: [0.42, 0.8, 0.05] },
     enabled: () => state === 'ready',
     use: (emit) => {
       if (state !== 'ready') return;
-      emit('terminal:open', { id, puzzleId });
+      if (switchboardId) emit('switchboard:open', { id, switchboardId });
+      else emit('terminal:open', { id, puzzleId });
     },
   });
 

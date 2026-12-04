@@ -442,6 +442,8 @@ const pickupShape = {
   pos: vec3,
   /** Degrees around Y. */
   rot: optional(num),
+  /** Story flag: the pickup is drawn and takeable only while it is set (e.g. `act_jay`). Default: always. */
+  shownWhen: optional(id),
 };
 
 /** A wall map (ADR-0024): using it fills in every non-hidden room of `reveals`. */

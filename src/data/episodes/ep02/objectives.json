@@ -89,6 +89,31 @@
     "area": "research",
     "target": "room:W8"
   },
+  "obj_wing_jay_pass": {
+    "title": "Docking Bay: check the dock console for transit access",
+    "required": true,
+    "area": "research",
+    "target": "room:W8",
+    "highlight": "pickup:P_track_maint_pass"
+  },
+  "obj_wing_jay_tunnel": {
+    "title": "Vault Observation: take the north service door to the track tunnel",
+    "required": true,
+    "area": "research",
+    "target": "door:D_keeper_tunnel"
+  },
+  "obj_wing_jay_switch": {
+    "title": "South Track Tunnel: restore the traction bus at the override terminal",
+    "required": true,
+    "area": "transit",
+    "target": "anchor:jay_tunnel_jump"
+  },
+  "obj_wing_jay_train": {
+    "title": "Track Maintenance: climb onto the platform to the lit train",
+    "required": true,
+    "area": "transit",
+    "target": "door:D_maint_R16a"
+  },
   "opt_wing_archives": {
     "title": "Research Offices: search the spilled archive files",
     "required": false,

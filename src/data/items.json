@@ -3,6 +3,7 @@
   "card_l2": { "name": "Level 2 Card", "kind": "card", "level": 2 },
   "vent_driver": { "name": "Vent Driver", "kind": "tool" },
   "sample_case": { "name": "Sample Case", "kind": "tool" },
+  "track_maint_pass": { "name": "Track Maintenance Pass", "kind": "tool" },
   "tag_case": { "name": "Sealed TAG Case", "kind": "tool" },
   "station_radio": { "name": "Station Radio", "kind": "tool" },
   "batch47": { "name": "Batch 47", "kind": "tool" }

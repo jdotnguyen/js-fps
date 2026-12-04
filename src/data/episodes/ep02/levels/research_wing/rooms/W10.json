@@ -1,0 +1,198 @@
+{
+  "id": "W10",
+  "name": "Keeper's Service Hall",
+  "area": "research",
+  "palette": "dock",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#0a1216",
+    "fogDensity": 0.01,
+    "ambient": "dock",
+    "reverb": "corridor",
+    "ambience": "hull_groan"
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#d6e6ee",
+      "intensity": 6,
+      "range": 8,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w10_light_a"
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#d6e6ee",
+      "intensity": 6,
+      "range": 8,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w10_light_b"
+    },
+    {
+      "slot": 2,
+      "pattern": "flicker",
+      "color": "#ffd9ac",
+      "intensity": 5,
+      "range": 6,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w10_light_hatch"
+    }
+  ],
+  "layout": {
+    "cells": [
+      [
+        23,
+        12
+      ],
+      [
+        24,
+        12
+      ],
+      [
+        25,
+        12
+      ],
+      [
+        25,
+        13
+      ]
+    ],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": [
+      "wall_panel",
+      "wall_plain"
+    ],
+    "fixtures": [
+      [
+        23,
+        12
+      ],
+      [
+        25,
+        12
+      ],
+      [
+        25,
+        13
+      ]
+    ]
+  },
+  "props": [
+    {
+      "kit": "room_sign",
+      "pos": [
+        91.6,
+        0,
+        46.26
+      ],
+      "rot": 180,
+      "params": {
+        "code": "W10",
+        "name": "KEEPER'S SERVICE HALL",
+        "sub": "VAULT B KEEPER ACCESS · AUTHORISED STAFF",
+        "y": 2.1
+      }
+    },
+    {
+      "kit": "ppe_locker",
+      "pos": [
+        93.7,
+        0,
+        46.25
+      ],
+      "rot": 180
+    },
+    {
+      "kit": "ppe_locker",
+      "pos": [
+        94.35,
+        0,
+        46.25
+      ],
+      "rot": 180
+    },
+    {
+      "kit": "notice_board",
+      "pos": [
+        96.6,
+        0,
+        46.26
+      ],
+      "rot": 180,
+      "params": {
+        "text": "VAULT B · KEEPER ACCESS",
+        "detail": "TWO-PERSON RULE · LOG EVERY ENTRY"
+      }
+    },
+    {
+      "kit": "storage_shelf",
+      "pos": [
+        99.6,
+        0,
+        46.53
+      ],
+      "rot": 180,
+      "params": {
+        "width": 1.6
+      }
+    },
+    {
+      "kit": "cable_tray",
+      "pos": [
+        96,
+        0,
+        47
+      ],
+      "params": {
+        "length": 11.4
+      }
+    },
+    {
+      "kit": "prep_cart",
+      "pos": [
+        98.65,
+        0,
+        51.1
+      ],
+      "rot": 90
+    },
+    {
+      "kit": "sign_danger",
+      "pos": [
+        98.26,
+        0,
+        52.9
+      ],
+      "rot": 270
+    }
+  ],
+  "anchors": [
+    {
+      "id": "wing_keeper_jump",
+      "pos": [
+        91.3,
+        0,
+        48
+      ],
+      "yaw": 270
+    },
+    {
+      "id": "jay_keeper_jump",
+      "pos": [
+        98.6,
+        0,
+        47.6
+      ],
+      "yaw": 215
+    }
+  ]
+}

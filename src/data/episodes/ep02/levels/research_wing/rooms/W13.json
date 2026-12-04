@@ -1,0 +1,191 @@
+{
+  "id": "W13",
+  "name": "Track Maintenance",
+  "area": "transit",
+  "palette": "transit",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#05080b",
+    "fogDensity": 0.02,
+    "ambient": "dark",
+    "reverb": "metal_corridor",
+    "ambience": "pipes_knock"
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "off",
+      "color": "#bcd2dc",
+      "intensity": 3,
+      "range": 6,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w13_light_west"
+    },
+    {
+      "slot": 1,
+      "pattern": "failing",
+      "color": "#bcd2dc",
+      "intensity": 4,
+      "range": 6,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w13_light_door"
+    },
+    {
+      "slot": 2,
+      "pattern": "dying",
+      "color": "#bcd2dc",
+      "intensity": 2.5,
+      "range": 5,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w13_light_south"
+    }
+  ],
+  "layout": {
+    "cells": [
+      [
+        20,
+        11
+      ],
+      [
+        21,
+        11
+      ],
+      [
+        21,
+        12
+      ]
+    ],
+    "walls": [
+      "wall_plain"
+    ]
+  },
+  "props": [
+    {
+      "kit": "switchgear_bank",
+      "pos": [
+        78.55,
+        0,
+        44
+      ],
+      "rot": 270,
+      "params": {
+        "ceiling": 3.6
+      }
+    },
+    {
+      "kit": "workbench",
+      "pos": [
+        83.9,
+        0,
+        49.95
+      ],
+      "params": {
+        "width": 2.4
+      },
+      "rot": 0
+    },
+    {
+      "kit": "sign_danger",
+      "pos": [
+        80,
+        0,
+        42.26
+      ],
+      "rot": 180
+    },
+    {
+      "kit": "room_sign",
+      "pos": [
+        81.4,
+        0,
+        42.26
+      ],
+      "rot": 180,
+      "params": {
+        "code": "R16S-M",
+        "name": "TRACK MAINTENANCE",
+        "sub": "AUTHORISED STAFF ONLY",
+        "y": 2.1
+      }
+    },
+    {
+      "kit": "cable_tray",
+      "pos": [
+        82,
+        0,
+        43
+      ],
+      "params": {
+        "length": 7.4
+      }
+    },
+    {
+      "kit": "storage_shelf",
+      "pos": [
+        85.47,
+        0,
+        48.7
+      ],
+      "rot": 90,
+      "params": {
+        "width": 1.6
+      }
+    },
+    {
+      "kit": "crate_stack",
+      "pos": [
+        85.2,
+        0,
+        46.5
+      ],
+      "rot": 270
+    },
+    {
+      "kit": "cable_drum",
+      "pos": [
+        82.7,
+        0,
+        47.4
+      ]
+    },
+    {
+      "kit": "locker",
+      "pos": [
+        81,
+        0,
+        45.68
+      ],
+      "rot": 0,
+      "params": {
+        "count": 2,
+        "label": "TRACK CREW"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "wing_maint_jump",
+      "pos": [
+        84.8,
+        0,
+        44.6
+      ],
+      "yaw": 0
+    },
+    {
+      "id": "jay_r16a_jump",
+      "pos": [
+        84,
+        0,
+        44.2
+      ],
+      "yaw": 0
+    }
+  ]
+}

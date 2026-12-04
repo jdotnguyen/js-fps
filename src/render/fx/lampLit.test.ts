@@ -27,8 +27,10 @@ test('with a box, a point or spot lamp outside it lights nothing', () => {
   const out = lampLitFragment(standardFrag, begin, 'box')!;
   assert.ok(out);
   assert.ok(out.indexOf('bool lampOutside') < out.indexOf('void main() {'), 'the box test is declared before main');
-  assert.match(out, /getPointLightInfo\( pointLight, geometryPosition, directLight \);\s*if \( lampHere && lampOutside\( pointLight\.position \) \)/);
-  assert.match(out, /getSpotLightInfo\( spotLight, geometryPosition, directLight \);\s*if \( lampHere && lampOutside\( spotLight\.position \) \)/);
+  assert.match(out, /getPointLightInfo\( pointLight, geometryPosition, directLight \);\s*if \( lampHere && lampShut\( pointLight\.position \) \)/);
+  assert.match(out, /getSpotLightInfo\( spotLight, geometryPosition, directLight \);\s*if \( lampHere && lampShut\( spotLight\.position \) \)/);
+  // The flashlight, carried at the eye, still lights the vault from outside it (its doorway, the hallway).
+  assert.match(out, /bool lampShut\( const in vec3 viewPos \) \{\s*return length\( viewPos \) > 0\.80 && lampOutside\( viewPos \);/);
   assert.match(out, /bool lampHere = true;/, 'every fragment');
 });
 
@@ -77,5 +79,5 @@ test("a room's copies keep the level's shared originals, and carry the box to th
   copy.onBeforeCompile(shader as never, {} as never);
   assert.equal(shader.uniforms['lampBoxMin']!.value, box.min);
   assert.equal(shader.uniforms['lampBoxMax']!.value, box.max);
-  assert.ok(shader.fragmentShader.includes('lampOutside( pointLight.position )'));
+  assert.ok(shader.fragmentShader.includes('lampShut( pointLight.position )'));
 });

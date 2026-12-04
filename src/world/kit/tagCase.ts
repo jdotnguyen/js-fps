@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { at, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
-import { PieceBuilder, boolParam, strParam, type PieceDef, type PieceParams } from './types.ts';
+import { PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceParams } from './types.ts';
 
 /**
  * The sealed TAG case Josh carried down (level-kit "The TAG case prop", openspec ep02-jay-pass D10): a small hard case,
@@ -87,6 +87,48 @@ function tagCasePiece(p: PieceParams): PieceBuilder {
   return pb;
 }
 
+/**
+ * A TAG tamper seal taped across a door or hatch seam (level-kit "Tamper seal strip", openspec
+ * ep02-keeper-and-track-escape D1): a red strip with white TAG blocks, its back on the wall at z = 0 and its face toward
+ * -Z like every wall prop. `seal: intact` (default) runs whole across the seam; `seal: cut` leaves its two ends hanging
+ * from where they were stuck, the gap between them where the seam was. Params `width` (strip length, default 0.56 m)
+ * and `y` (height of the strip, default 1.25 m). No collider and no prompt.
+ */
+function tamperSealPiece(p: PieceParams): PieceBuilder {
+  const pb = new PieceBuilder();
+  const cut = strParam(p, 'seal', 'intact') === 'cut';
+  const w = numParam(p, 'width', 0.56);
+  const y = numParam(p, 'y', 1.25);
+  const tapeH = 0.05;
+  const z = -0.003;
+  // A run of tape from `x0` of length `len`, swung down by `angle` about `x0` (positive angle hangs it to the right of
+  // its pivot, negative to the left), with a white TAG block every 0.14 m along it.
+  const strip = (x0: number, len: number, dir: 1 | -1, angle: number): void => {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const rz = -dir * angle;
+    const along = (d: number): [number, number] => [x0 + dir * c * d, y - s * d];
+    const [cx, cy] = along(len / 2);
+    pb.add(slab(len, tapeH, 0.002), SEAL(), at(cx, cy, z, 0, 0, rz));
+    for (let d = 0.07; d < len - 0.04; d += 0.14) {
+      const [bx, by] = along(d);
+      pb.add(slab(0.045, tapeH * 0.45, 0.001), PLATE(), at(bx, by, z - 0.0015, 0, 0, rz));
+    }
+  };
+  if (cut) {
+    // Each end stays stuck by its first few centimetres and hangs from there; the left piece is the longer.
+    const left = w * 0.55;
+    const right = w * 0.4;
+    pb.add(slab(0.04, tapeH, 0.002), SEAL(), at(-w / 2 + 0.02, y, z));
+    pb.add(slab(0.04, tapeH, 0.002), SEAL(), at(w / 2 - 0.02, y, z));
+    strip(-w / 2 + 0.04, left - 0.04, 1, 1.25);
+    strip(w / 2 - 0.04, right - 0.04, -1, 1.05);
+  } else {
+    strip(-w / 2, w, 1, 0);
+  }
+  return pb;
+}
+
 /** Where the carry handle's bar sits on a closed case, in the case's own frame: the point a hand holds it by. */
 export const CASE_HANDLE = new THREE.Vector3(0, CASE_H * 0.62 * 0.55, -CASE_D / 2 - 0.016);
 
@@ -104,6 +146,14 @@ export const TAG_CASE_PIECES: PieceDef[] = [
     footprint: [0, 0],
     generate(params) {
       return tagCasePiece(params).build();
+    },
+  },
+  {
+    id: 'tamper_seal',
+    family: 'prop',
+    footprint: [0, 0],
+    generate(params) {
+      return tamperSealPiece(params).build();
     },
   },
 ];

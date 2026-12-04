@@ -72,6 +72,13 @@ test("R16c keeps two cells: its east cell is the wing's decontamination room, th
     const mine = room(id);
     const theirs = episode1.rooms.find((r) => r.id === id)!;
     assert.deepEqual(cellsOf(mine).sort(), cellsOf(theirs).sort(), id);
+    // R16a gives its south end to the South Track Tunnel (ep02-keeper-and-track-escape D1): the bore, an electrical box and
+    // the ceiling over the tunnel's two cells go, and a flight of steps joins the maintenance door.
+    if (id === 'R16a') {
+      assert.deepEqual({ ...mine.layout, extraPieces: undefined }, { ...theirs.layout, extraPieces: undefined }, id);
+      assert.equal(mine.props?.length, (theirs.props?.length ?? 0) - 2, id);
+      continue;
+    }
     assert.deepEqual(mine.layout, theirs.layout, id);
     assert.equal(mine.props?.length, theirs.props?.length, id);
     assert.deepEqual([mine.anchors, mine.npcs], [undefined, undefined], `${id} has no Episode 1 scene anchors or bodies`);
@@ -149,6 +156,12 @@ const DOORS: Array<[id: string, a: string, b: string, aCell: string, bCell: stri
   ['D_W6_freight', 'W6', 'freight_exit_vestibule', '18,15', '18,16'],
   ['D_W6_W7', 'W6', 'W7', '18,13', '17,13'],
   ['D_W7_perim', 'W7', 'W7a', '16,13', '15,13'],
+  ['D_W5c_keeper', 'W5c', 'W10', '23,13', '23,12'],
+  ['D_W5b_keeper', 'W10', 'W5b', '25,13', '25,14'],
+  ['D_keeper_prep', 'W10', 'W11', '25,12', '26,12'],
+  ['D_keeper_tunnel', 'W10', 'W12', '23,12', '22,12'],
+  ['D_tunnel_maint', 'W12', 'W13', '22,11', '21,11'],
+  ['D_maint_R16a', 'W13', 'R16a', '21,11', '21,10'],
 ];
 
 test('the doors join the rooms the design names, on the edges it gives', () => {
@@ -349,4 +362,45 @@ test('six sirens on each spine wall, evenly spaced, each sweeping its own red li
   const lights = (spine.lights ?? []).filter((l) => l.slot === 'emergency');
   assert.equal(lights.length, 12);
   assert.ok(lights.every((l) => l.shadow === true && l.color === '#ff2a1a'));
+});
+
+test('the keeper perimeter: its rooms sit clear of the ocean windows, and its doors lock or require the pass as designed (ep02-keeper-and-track-escape D1)', () => {
+  assert.deepEqual(cellsOf(room('W10')).sort(), ['23,12', '24,12', '25,12', '25,13']);
+  assert.deepEqual(cellsOf(room('W11')).sort(), span(26, 27, 12, 13).sort());
+  assert.deepEqual(cellsOf(room('W12')).sort(), ['22,11', '22,12']);
+  assert.deepEqual(cellsOf(room('W13')).sort(), ['20,11', '21,11', '21,12']);
+  for (const id of ['W10', 'W11', 'W12', 'W13']) {
+    for (const c of cellsOf(room(id))) {
+      const [x, z] = c.split(',').map(Number) as [number, number];
+      assert.ok(!(x >= 23 && z <= 10), `${id} ${c} stays off R16a's east windows`);
+    }
+  }
+  const door = (id: string): DoorData => level.doors.find((d) => d.id === id)!;
+  for (const id of ['D_W5c_keeper', 'D_W5b_keeper', 'D_maint_R16a']) {
+    assert.equal(door(id).state, 'locked', id);
+    assert.equal(door(id).unlockBy, 'script', id);
+  }
+  assert.deepEqual(door('D_keeper_tunnel').access, { requires: 'track_maint_pass' });
+  assert.equal(room('W12').floorY, -0.6);
+  assert.deepEqual(room('R16a').visibleFrom?.slice().sort(), ['R16b', 'W12']);
+  assert.ok(room('W12').visibleFrom?.includes('R16a'));
+});
+
+test("the tunnel's grille spans its north mouth, R16a's track ends there, and a cut seal hangs on the vault hatch", () => {
+  const grille = room('W12').props?.find((p) => p.kit === 'track_grille');
+  assert.ok(grille);
+  assert.equal(grille.pos[2], 42);
+  assert.ok((grille.params?.['width'] as number) >= 3.4, 'covers the track bed');
+  const bed = room('R16a').props!.find((p) => p.kit === 'track_bed')!;
+  assert.ok(Math.abs(bed.pos[2] + (bed.params!['length'] as number) / 2 - 42) < 1e-6, 'R16a bed ends at z = 42');
+  assert.equal(room('R16a').props!.some((p) => p.kit === 'transit_dark_bore'), false);
+  const seal = room('W5b').props?.find((p) => p.kit === 'tamper_seal');
+  assert.equal(seal?.params?.['seal'], 'cut');
+});
+
+test("the track pass lies on the dock only in Jay's act", () => {
+  const pk = level.pickups?.find((p) => p.item === 'track_maint_pass');
+  assert.ok(pk);
+  assert.equal(pk.room, 'W8');
+  assert.equal(pk.shownWhen, 'act_jay');
 });

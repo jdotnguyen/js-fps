@@ -99,6 +99,7 @@ import { CutsceneController, INTRO_SEQUENCE } from '../game/cutscene.ts';
 import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import { TitleCard } from '../ui/titleCard.ts';
 import { TerminalPuzzleScreen } from '../ui/terminalPuzzle.ts';
+import { TerminalSwitchboardScreen } from '../ui/terminalSwitchboard.ts';
 import { DocumentScreen } from '../ui/documentScreen.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { ChemOperate } from './chemOperate.ts';
@@ -316,6 +317,11 @@ const WING_JUMPS: Readonly<Record<string, string>> = {
   wing_decon: 'wing_decon_jump',
   wing_dock_decon: 'wing_dock_decon_jump',
   wing_r16c: 'r16_dispatch',
+  // The keeper perimeter, the cold feed room, the south track tunnel and the track maintenance room (ep02-keeper-and-track-escape D1).
+  wing_keeper: 'wing_keeper_jump',
+  wing_prep: 'wing_prep_jump',
+  wing_tunnel: 'wing_tunnel_jump',
+  wing_maint: 'wing_maint_jump',
 };
 
 /**
@@ -324,6 +330,8 @@ const WING_JUMPS: Readonly<Record<string, string>> = {
  */
 const WING_DOORS = [
   'D_R16c_W0', 'D_W0_W1', 'D_W0_W6', 'D_W1_W2', 'D_W2_W4', 'D_W2_W3', 'D_W2_W9', 'D_W9_W8', 'D_W2_freight', 'D_freight_entry', 'D_W6_freight', 'D_W6_W7',
+  // The keeper perimeter's service doors; the vault hatch and the platform door stay shut (D_W5b_keeper, D_maint_R16a).
+  'D_W5c_keeper', 'D_keeper_prep', 'D_keeper_tunnel', 'D_tunnel_maint',
 ];
 
 /**
@@ -335,7 +343,9 @@ const WING_STORY_FLAGS = [
   'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_trails', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
   // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the spine entered (the archive search starts, ep02-w4-story-archives D7),
   // the directive read, the dock reached; then the optional archive search done, which no jump's `upTo` reaches.
-  'wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock', 'wing_jay_archives',
+  'wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock',
+  // The escape (ep02-keeper-and-track-escape D3): the pass taken, the tunnel entered, the switchboard done, Heins met.
+  'wing_jay_pass_taken', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_heins', 'wing_jay_archives',
 ] as const;
 /**
  * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
@@ -343,10 +353,10 @@ const WING_STORY_FLAGS = [
  */
 const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met'] as const;
 /** The story's items and hand-off flags, cleared by every story jump and given back by those past them. */
-const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
+const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47', 'track_maint_pass'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
 const WING_OBJECTIVES = [
-  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_comms', 'obj_wing_dispatch', 'obj_wing_jay_dock', 'opt_wing_archives',
+  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_comms', 'obj_wing_dispatch', 'obj_wing_jay_dock', 'obj_wing_jay_pass', 'obj_wing_jay_tunnel', 'obj_wing_jay_switch', 'obj_wing_jay_train', 'opt_wing_archives',
 ] as const;
 /** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
 const WING_DOCUMENTS = [
@@ -388,6 +398,11 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   jay_lobby: { anchor: 'jay_lobby_jump', flags: upTo('wing_jay_goal'), objectives: ['obj_wing_jay_dock'], then: 'wing_breach_restore' },
   // The spine has been entered by then, so the optional archive search is open (ep02-w4-story-archives D7).
   jay_vaults: { anchor: 'jay_vaults_jump', flags: upTo('wing_jay_spine'), objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
+  // The escape (ep02-keeper-and-track-escape D3): the keeper's hall and the tunnel's switchboard with the pass in hand, and
+  // the maintenance room facing the unlocked platform door with the train lit; the restore's `wing:jay_state` puts the wing as a load would.
+  jay_keeper: { anchor: 'jay_keeper_jump', flags: { ...upTo('wing_jay_pass_taken'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_tunnel', 'opt_wing_archives'], then: 'wing_breach_restore' },
+  jay_tunnel: { anchor: 'jay_tunnel_jump', flags: { ...upTo('wing_jay_tunnel'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_switch', 'opt_wing_archives'], then: 'wing_breach_restore' },
+  jay_r16a: { anchor: 'jay_r16a_jump', flags: { ...upTo('wing_jay_switched'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_train', 'opt_wing_archives'], then: 'wing_breach_restore' },
   jay_dock: { anchor: 'jay_dock_jump', flags: { ...upTo('wing_case_found'), 'read:wing_hale_directive': true }, objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
 };
 
@@ -2249,6 +2264,18 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       close: () => game.resume(),
     });
     cleanups.push(() => terminalScreen.dispose());
+    // Command switchboards (terminal-switchboard spec) share the terminal's pause, fades and sounds.
+    events.on('game:switchboard', (p) => shellEvents.emit('game:switchboard', p));
+    events.on('switchboard:open', ({ id, switchboardId }) => game.openSwitchboard(id, switchboardId));
+    const switchboardScreen = new TerminalSwitchboardScreen({
+      parent: uiRoot,
+      events,
+      playSound: (name, gain) => {
+        menuAudio.play(name, { bus: 'ui', ...(gain !== undefined ? { gain } : {}) });
+      },
+      close: () => game.resume(),
+    });
+    cleanups.push(() => switchboardScreen.dispose());
 
     // Readable papers (readable-documents spec, openspec ep02-vault-checkpoint D4): a `document` prop's [E] pauses and
     // opens the page, as the terminal does; putting it down remembers it as `read:<id>`.
@@ -2820,6 +2847,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               if (story?.restart) sequences?.start(story.restart);
               if (story?.then) sequences?.start(story.then);
               if (freight) events.emit('freight:sync', {});
+              // The flags came after the landing: a creature they hide goes now, as on a load, even if it is in view.
+              pacers?.snap();
             }, 200),
           );
         });

@@ -12,8 +12,17 @@
     "yaw": 0
   },
   "acts": [
-    { "id": "josh", "body": "josh", "armed": false },
-    { "id": "jay", "flag": "act_jay", "body": "jay", "armed": true }
+    {
+      "id": "josh",
+      "body": "josh",
+      "armed": false
+    },
+    {
+      "id": "jay",
+      "flag": "act_jay",
+      "body": "jay",
+      "armed": true
+    }
   ],
   "areas": {
     "transit": "Transit Line",
@@ -38,7 +47,11 @@
     "W7a",
     "freight_entry_hall",
     "freight_hall",
-    "freight_exit_vestibule"
+    "freight_exit_vestibule",
+    "W10",
+    "W11",
+    "W12",
+    "W13"
   ],
   "checkpoints": [
     {
@@ -70,6 +83,20 @@
         64.8
       ],
       "yaw": -90
+    }
+  ],
+  "pickups": [
+    {
+      "id": "P_track_maint_pass",
+      "room": "W8",
+      "item": "track_maint_pass",
+      "pos": [
+        80.2,
+        0.95,
+        90.95
+      ],
+      "rot": 0,
+      "shownWhen": "act_jay"
     }
   ]
 }

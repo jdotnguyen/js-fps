@@ -7,10 +7,22 @@
       "unless": "wing_jay_goal"
     },
     "steps": [
-      { "do": "setFlag", "flag": "wing_jay_goal" },
-      { "do": "wait", "s": 2.5 },
-      { "do": "say", "line": "wing_jay_dock" },
-      { "do": "setObjective", "id": "obj_wing_jay_dock" }
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_goal"
+      },
+      {
+        "do": "wait",
+        "s": 2.5
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_dock"
+      },
+      {
+        "do": "setObjective",
+        "id": "obj_wing_jay_dock"
+      }
     ]
   },
   {
@@ -20,96 +32,314 @@
       "requires": "act_jay"
     },
     "steps": [
-      { "do": "doorState", "id": "D_W1_W2", "state": "jammed" },
-      { "do": "doorPry", "id": "D_W1_W2", "open": 0.75, "s": 0 },
-      { "do": "lightState", "room": "W1", "pattern": "dying", "tint": "#6a4a36" },
-      { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
-      { "do": "doorPry", "id": "D_W2_W5b", "open": 0.8, "s": 0 },
-      { "do": "doorState", "id": "D_W2_W5c", "state": "open" },
-      { "do": "doorState", "id": "D_W2_W4", "state": "closed" },
-      { "do": "light", "id": "w5b_light", "pattern": "dying", "tint": "#6f8088" },
-      { "do": "glass", "id": "w5b_glass", "state": "cracked" },
-      { "do": "spawn", "npc": "kerrigan_body", "kind": "jay", "at": "anchor:kerrigan_body", "pose": "corpseWallSlump", "dead": true, "blood": true }
+      {
+        "do": "doorState",
+        "id": "D_W1_W2",
+        "state": "jammed"
+      },
+      {
+        "do": "doorPry",
+        "id": "D_W1_W2",
+        "open": 0.75,
+        "s": 0
+      },
+      {
+        "do": "lightState",
+        "room": "W1",
+        "pattern": "dying",
+        "tint": "#6a4a36"
+      },
+      {
+        "do": "doorState",
+        "id": "D_W2_W5b",
+        "state": "jammed"
+      },
+      {
+        "do": "doorPry",
+        "id": "D_W2_W5b",
+        "open": 0.8,
+        "s": 0
+      },
+      {
+        "do": "doorState",
+        "id": "D_W2_W5c",
+        "state": "open"
+      },
+      {
+        "do": "doorState",
+        "id": "D_W5c_keeper",
+        "state": "closed"
+      },
+      {
+        "do": "doorState",
+        "id": "D_W5b_keeper",
+        "state": "jammed"
+      },
+      {
+        "do": "doorPry",
+        "id": "D_W5b_keeper",
+        "open": 0.78,
+        "s": 0
+      },
+      {
+        "do": "doorState",
+        "id": "D_W2_W4",
+        "state": "closed"
+      },
+      {
+        "do": "light",
+        "id": "w5b_light",
+        "pattern": "dying",
+        "tint": "#6f8088"
+      },
+      {
+        "do": "glass",
+        "id": "w5b_glass",
+        "state": "cracked"
+      },
+      {
+        "do": "spawn",
+        "npc": "kerrigan_body",
+        "kind": "jay",
+        "at": "anchor:kerrigan_body",
+        "pose": "corpseWallSlump",
+        "dead": true,
+        "blood": true
+      },
+      {
+        "do": "emit",
+        "event": "switchboard:state",
+        "payload": {
+          "id": "w12_track_terminal",
+          "state": "ready"
+        }
+      },
+      {
+        "do": "if",
+        "flag": "wing_jay_switched",
+        "then": [
+          {
+            "do": "doorState",
+            "id": "D_maint_R16a",
+            "state": "closed"
+          },
+          {
+            "do": "light",
+            "id": "r16a_light_mid",
+            "pattern": "steady",
+            "tint": "#8fa0b0",
+            "power": 0.35
+          },
+          {
+            "do": "light",
+            "id": "r16a_train_cabin_a",
+            "pattern": "steady",
+            "tint": "#ffb974",
+            "power": 1
+          },
+          {
+            "do": "light",
+            "id": "r16a_train_cabin_b",
+            "pattern": "steady",
+            "tint": "#ffb974",
+            "power": 1
+          },
+          {
+            "do": "emit",
+            "event": "transit:train_aux_lights",
+            "payload": {
+              "carId": "r16a_train",
+              "on": true
+            }
+          },
+          {
+            "do": "emit",
+            "event": "transit:train_door",
+            "payload": {
+              "carId": "r16a_train",
+              "open": true,
+              "instant": true
+            }
+          },
+          {
+            "do": "emit",
+            "event": "switchboard:state",
+            "payload": {
+              "id": "w12_track_terminal",
+              "state": "solved"
+            }
+          }
+        ]
+      },
+      {
+        "do": "if",
+        "flag": "wing_jay_heins",
+        "then": [
+          {
+            "do": "spawn",
+            "npc": "heins",
+            "kind": "heins",
+            "at": "anchor:heins_r16a_train",
+            "pose": "idle"
+          }
+        ]
+      }
     ]
   },
   {
     "id": "wing_jay_badge",
     "trigger": {
       "event": "document:read",
-      "match": { "id": "wing_josh_badge" },
+      "match": {
+        "id": "wing_josh_badge"
+      },
       "requires": "act_jay",
       "unless": "wing_jay_badge"
     },
     "steps": [
-      { "do": "setFlag", "flag": "wing_jay_badge" },
-      { "do": "wait", "s": 0.5 },
-      { "do": "say", "line": "wing_jay_badge" }
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_badge"
+      },
+      {
+        "do": "wait",
+        "s": 0.5
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_badge"
+      }
     ]
   },
   {
     "id": "wing_case_found",
     "trigger": {
       "event": "document:read",
-      "match": { "id": "wing_hale_directive" },
+      "match": {
+        "id": "wing_hale_directive"
+      },
       "requires": "act_jay",
       "unless": "wing_case_found"
     },
     "steps": [
-      { "do": "setFlag", "flag": "wing_case_found" },
-      { "do": "wait", "s": 0.6 },
-      { "do": "say", "line": "wing_jay_hale" },
-      { "do": "checkpoint", "id": "cp_wing_jay_case", "label": "Research Wing · Vault Observation" }
+      {
+        "do": "setFlag",
+        "flag": "wing_case_found"
+      },
+      {
+        "do": "wait",
+        "s": 0.6
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_hale"
+      },
+      {
+        "do": "checkpoint",
+        "id": "cp_wing_jay_case",
+        "label": "Research Wing · Vault Observation"
+      }
     ]
   },
   {
     "id": "wing_jay_dock",
     "trigger": {
       "event": "room:entered",
-      "match": { "id": "W8" },
+      "match": {
+        "id": "W8"
+      },
       "requires": "act_jay",
       "unless": "wing_jay_dock"
     },
     "steps": [
-      { "do": "setFlag", "flag": "wing_jay_dock" },
-      { "do": "wait", "s": 1.2 },
-      { "do": "say", "line": "wing_jay_sub" },
-      { "do": "completeObjective", "id": "obj_wing_jay_dock" },
-      { "do": "checkpoint", "id": "cp_wing_jay_dock", "label": "Research Wing · Docking Bay" }
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_dock"
+      },
+      {
+        "do": "wait",
+        "s": 1.2
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_sub"
+      },
+      {
+        "do": "completeObjective",
+        "id": "obj_wing_jay_dock"
+      },
+      {
+        "do": "setObjective",
+        "id": "obj_wing_jay_pass"
+      },
+      {
+        "do": "checkpoint",
+        "id": "cp_wing_jay_dock",
+        "label": "Research Wing · Docking Bay"
+      }
     ]
   },
   {
     "id": "wing_jay_spine",
     "trigger": {
       "event": "room:entered",
-      "match": { "id": "W2" },
+      "match": {
+        "id": "W2"
+      },
       "requires": "act_jay",
       "unless": "wing_jay_spine"
     },
     "steps": [
-      { "do": "setFlag", "flag": "wing_jay_spine" },
-      { "do": "setObjective", "id": "opt_wing_archives" }
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_spine"
+      },
+      {
+        "do": "setObjective",
+        "id": "opt_wing_archives"
+      }
     ]
   },
   {
     "id": "wing_jay_archive_vault_transfers",
     "trigger": {
       "event": "document:read",
-      "match": { "id": "wing_vault_transfers" },
+      "match": {
+        "id": "wing_vault_transfers"
+      },
       "requires": "act_jay",
       "unless": "wing_jay_archives"
     },
     "steps": [
       {
-        "do": "if", "flag": "read:wing_core_segregation",
+        "do": "if",
+        "flag": "read:wing_core_segregation",
         "then": [
           {
-            "do": "if", "flag": "read:wing_b47_acquisition",
+            "do": "if",
+            "flag": "read:wing_b47_acquisition",
             "then": [
-              { "do": "setFlag", "flag": "wing_jay_archives" },
-              { "do": "completeObjective", "id": "opt_wing_archives" },
-              { "do": "wait", "s": 0.6 },
-              { "do": "say", "line": "wing_jay_archives" },
-              { "do": "checkpoint", "id": "cp_wing_jay_archives", "label": "Research Wing · Research Offices" }
+              {
+                "do": "setFlag",
+                "flag": "wing_jay_archives"
+              },
+              {
+                "do": "completeObjective",
+                "id": "opt_wing_archives"
+              },
+              {
+                "do": "wait",
+                "s": 0.6
+              },
+              {
+                "do": "say",
+                "line": "wing_jay_archives"
+              },
+              {
+                "do": "checkpoint",
+                "id": "cp_wing_jay_archives",
+                "label": "Research Wing · Research Offices"
+              }
             ]
           }
         ]
@@ -120,22 +350,42 @@
     "id": "wing_jay_archive_core_segregation",
     "trigger": {
       "event": "document:read",
-      "match": { "id": "wing_core_segregation" },
+      "match": {
+        "id": "wing_core_segregation"
+      },
       "requires": "act_jay",
       "unless": "wing_jay_archives"
     },
     "steps": [
       {
-        "do": "if", "flag": "read:wing_vault_transfers",
+        "do": "if",
+        "flag": "read:wing_vault_transfers",
         "then": [
           {
-            "do": "if", "flag": "read:wing_b47_acquisition",
+            "do": "if",
+            "flag": "read:wing_b47_acquisition",
             "then": [
-              { "do": "setFlag", "flag": "wing_jay_archives" },
-              { "do": "completeObjective", "id": "opt_wing_archives" },
-              { "do": "wait", "s": 0.6 },
-              { "do": "say", "line": "wing_jay_archives" },
-              { "do": "checkpoint", "id": "cp_wing_jay_archives", "label": "Research Wing · Research Offices" }
+              {
+                "do": "setFlag",
+                "flag": "wing_jay_archives"
+              },
+              {
+                "do": "completeObjective",
+                "id": "opt_wing_archives"
+              },
+              {
+                "do": "wait",
+                "s": 0.6
+              },
+              {
+                "do": "say",
+                "line": "wing_jay_archives"
+              },
+              {
+                "do": "checkpoint",
+                "id": "cp_wing_jay_archives",
+                "label": "Research Wing · Research Offices"
+              }
             ]
           }
         ]
@@ -146,25 +396,243 @@
     "id": "wing_jay_archive_b47_acquisition",
     "trigger": {
       "event": "document:read",
-      "match": { "id": "wing_b47_acquisition" },
+      "match": {
+        "id": "wing_b47_acquisition"
+      },
       "requires": "act_jay",
       "unless": "wing_jay_archives"
     },
     "steps": [
       {
-        "do": "if", "flag": "read:wing_vault_transfers",
+        "do": "if",
+        "flag": "read:wing_vault_transfers",
         "then": [
           {
-            "do": "if", "flag": "read:wing_core_segregation",
+            "do": "if",
+            "flag": "read:wing_core_segregation",
             "then": [
-              { "do": "setFlag", "flag": "wing_jay_archives" },
-              { "do": "completeObjective", "id": "opt_wing_archives" },
-              { "do": "wait", "s": 0.6 },
-              { "do": "say", "line": "wing_jay_archives" },
-              { "do": "checkpoint", "id": "cp_wing_jay_archives", "label": "Research Wing · Research Offices" }
+              {
+                "do": "setFlag",
+                "flag": "wing_jay_archives"
+              },
+              {
+                "do": "completeObjective",
+                "id": "opt_wing_archives"
+              },
+              {
+                "do": "wait",
+                "s": 0.6
+              },
+              {
+                "do": "say",
+                "line": "wing_jay_archives"
+              },
+              {
+                "do": "checkpoint",
+                "id": "cp_wing_jay_archives",
+                "label": "Research Wing · Research Offices"
+              }
             ]
           }
         ]
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_pass_taken",
+    "trigger": {
+      "event": "item:given",
+      "match": {
+        "id": "track_maint_pass"
+      },
+      "requires": "act_jay",
+      "unless": "wing_jay_pass_taken"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_pass_taken"
+      },
+      {
+        "do": "completeObjective",
+        "id": "obj_wing_jay_pass"
+      },
+      {
+        "do": "setObjective",
+        "id": "obj_wing_jay_tunnel"
+      },
+      {
+        "do": "wait",
+        "s": 0.6
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_pass"
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_tunnel",
+    "trigger": {
+      "event": "room:entered",
+      "match": {
+        "id": "W12"
+      },
+      "requires": "act_jay",
+      "unless": "wing_jay_tunnel"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_tunnel"
+      },
+      {
+        "do": "completeObjective",
+        "id": "obj_wing_jay_tunnel"
+      },
+      {
+        "do": "setObjective",
+        "id": "obj_wing_jay_switch"
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_switched",
+    "trigger": {
+      "event": "switchboard:completed",
+      "match": {
+        "switchboardId": "r16_track_override"
+      },
+      "requires": "act_jay",
+      "unless": "wing_jay_switched"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_switched"
+      },
+      {
+        "do": "doorState",
+        "id": "D_maint_R16a",
+        "state": "closed"
+      },
+      {
+        "do": "light",
+        "id": "r16a_light_mid",
+        "pattern": "steady",
+        "tint": "#8fa0b0",
+        "power": 0.35
+      },
+      {
+        "do": "light",
+        "id": "r16a_train_cabin_a",
+        "pattern": "steady",
+        "tint": "#ffb974",
+        "power": 1
+      },
+      {
+        "do": "light",
+        "id": "r16a_train_cabin_b",
+        "pattern": "steady",
+        "tint": "#ffb974",
+        "power": 1
+      },
+      {
+        "do": "emit",
+        "event": "transit:train_aux_lights",
+        "payload": {
+          "carId": "r16a_train",
+          "on": true
+        }
+      },
+      {
+        "do": "emit",
+        "event": "transit:train_door",
+        "payload": {
+          "carId": "r16a_train",
+          "open": true,
+          "instant": true
+        }
+      },
+      {
+        "do": "sfx",
+        "id": "doorUnlocked"
+      },
+      {
+        "do": "completeObjective",
+        "id": "obj_wing_jay_switch"
+      },
+      {
+        "do": "setObjective",
+        "id": "obj_wing_jay_train"
+      },
+      {
+        "do": "checkpoint",
+        "id": "cp_wing_jay_switch",
+        "label": "Research Wing · South Track Tunnel"
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_heins",
+    "trigger": {
+      "event": "room:entered",
+      "match": {
+        "id": "R16a"
+      },
+      "requires": "wing_jay_switched",
+      "unless": "wing_jay_heins"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_heins"
+      },
+      {
+        "do": "spawn",
+        "npc": "heins",
+        "kind": "heins",
+        "at": "anchor:heins_r16a_top",
+        "pose": "idle"
+      },
+      {
+        "do": "npcMoveTo",
+        "npc": "heins",
+        "to": "anchor:heins_r16a_train",
+        "via": "heins_down",
+        "speed": 1.6,
+        "wait": true
+      },
+      {
+        "do": "npcLookAt",
+        "npc": "heins",
+        "target": "player",
+        "turn": true
+      },
+      {
+        "do": "say",
+        "line": "wing_heins_train_01"
+      },
+      {
+        "do": "say",
+        "line": "wing_heins_train_02"
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_heins"
+      },
+      {
+        "do": "say",
+        "line": "wing_heins_train_03"
+      },
+      {
+        "do": "completeObjective",
+        "id": "obj_wing_jay_train"
+      },
+      {
+        "do": "checkpoint",
+        "id": "cp_wing_jay_train",
+        "label": "Research Wing · Arrival Track Dock"
       }
     ]
   }

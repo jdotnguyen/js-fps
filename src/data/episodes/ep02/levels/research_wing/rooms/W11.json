@@ -1,0 +1,205 @@
+{
+  "id": "W11",
+  "name": "Cold Feed Prep",
+  "area": "research",
+  "palette": "dock",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#0b1418",
+    "fogDensity": 0.012,
+    "ambient": "dock",
+    "reverb": "small_office",
+    "ambience": "sample_store"
+  },
+  "fogVolume": {
+    "min": [
+      102.3,
+      0,
+      46.3
+    ],
+    "max": [
+      109.7,
+      0.55,
+      53.7
+    ],
+    "density": 0.8,
+    "heightFalloff": 1.6,
+    "ambient": 0.02,
+    "color": "#d6ecf6"
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#cfe4f0",
+      "intensity": 6,
+      "range": 8,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w11_light_a"
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#cfe4f0",
+      "intensity": 5,
+      "range": 8,
+      "shadow": true,
+      "backupScale": 0.6,
+      "ownColor": true,
+      "id": "w11_light_b"
+    }
+  ],
+  "layout": {
+    "cells": [
+      [
+        26,
+        12
+      ],
+      [
+        27,
+        12
+      ],
+      [
+        26,
+        13
+      ],
+      [
+        27,
+        13
+      ]
+    ],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": [
+      "wall_panel",
+      "wall_plain"
+    ],
+    "fixtures": [
+      [
+        26,
+        12
+      ],
+      [
+        27,
+        13
+      ]
+    ]
+  },
+  "props": [
+    {
+      "kit": "notice_board",
+      "pos": [
+        104,
+        0,
+        46.26
+      ],
+      "rot": 180,
+      "params": {
+        "text": "VAULT FEED SCHEDULE",
+        "detail": "06:00 / 18:00 · M. LINDQVIST"
+      }
+    },
+    {
+      "kit": "freezer_ultra",
+      "pos": [
+        106.4,
+        0,
+        46.25
+      ],
+      "rot": 180
+    },
+    {
+      "kit": "freezer_ultra",
+      "pos": [
+        107.3,
+        0,
+        46.25
+      ],
+      "rot": 180
+    },
+    {
+      "kit": "freezer",
+      "pos": [
+        109.75,
+        0,
+        47.7
+      ],
+      "rot": 90
+    },
+    {
+      "kit": "freezer",
+      "pos": [
+        109.75,
+        0,
+        48.55
+      ],
+      "rot": 90
+    },
+    {
+      "kit": "lab_bench",
+      "pos": [
+        106,
+        0,
+        50.6
+      ],
+      "params": {
+        "width": 3,
+        "clutter": 0
+      }
+    },
+    {
+      "kit": "prep_cart",
+      "pos": [
+        104.1,
+        0,
+        52.3
+      ],
+      "rot": -15
+    },
+    {
+      "kit": "wet_bench",
+      "pos": [
+        107.7,
+        0,
+        53.75
+      ],
+      "params": {
+        "width": 2.2
+      }
+    },
+    {
+      "kit": "storage_shelf",
+      "pos": [
+        102.53,
+        0,
+        52.4
+      ],
+      "rot": 270,
+      "params": {
+        "width": 1.6
+      }
+    },
+    {
+      "kit": "sign_danger",
+      "pos": [
+        109.74,
+        0,
+        51.6
+      ],
+      "rot": 90
+    }
+  ],
+  "anchors": [
+    {
+      "id": "wing_prep_jump",
+      "pos": [
+        103,
+        0,
+        48
+      ],
+      "yaw": 270
+    }
+  ]
+}

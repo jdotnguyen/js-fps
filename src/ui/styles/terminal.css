@@ -459,3 +459,101 @@
   position: relative;
   z-index: 1;
 }
+
+/* Command switchboard (terminal-switchboard spec): readouts over numbered override rows, no circuit grid. */
+.term-sb-stage {
+  align-items: stretch;
+  min-height: 18rem;
+}
+
+.term-sb-board {
+  width: 100%;
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+}
+
+.term-sb-readouts {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgb(57 255 158 / 0.3);
+  background: rgb(2 12 8 / 0.7);
+  font-size: 0.86rem;
+  letter-spacing: 0.12em;
+}
+
+.term-sb-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.term-sb-key {
+  color: rgb(158 255 204 / 0.72);
+}
+
+.term-sb-value {
+  color: #ffc96b;
+  text-shadow: 0 0 8px rgb(255 184 77 / 0.45);
+}
+
+.term-sb-value.live {
+  color: #9effcc;
+  text-shadow: 0 0 10px rgb(57 255 158 / 0.6);
+}
+
+.term-sb-rows {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.term-sb-row {
+  font: inherit;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: clamp(0.85rem, 1.45vw, 1rem);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9effcc;
+  background: rgb(5 18 12 / 0.85);
+  border: 1px solid rgb(57 255 158 / 0.4);
+  cursor: pointer;
+}
+
+.term-sb-row:hover:not(:disabled),
+.term-sb-row:focus-visible {
+  background: rgb(22 72 48 / 0.85);
+  border-color: #9effcc;
+  outline: none;
+  box-shadow: 0 0 14px rgb(57 255 158 / 0.35);
+}
+
+.term-sb-num {
+  color: #d6ffea;
+  font-weight: 700;
+}
+
+.term-sb-state {
+  font-size: 0.76rem;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid rgb(255 184 77 / 0.6);
+  color: #ffc96b;
+}
+
+.term-sb-row.engaged {
+  cursor: default;
+  color: #d6ffea;
+  border-color: #46ffaa;
+  background: rgb(10 48 30 / 0.9);
+}
+
+.term-sb-row.engaged .term-sb-state {
+  border-color: #39ff9e;
+  color: #03150b;
+  background: #39ff9e;
+}

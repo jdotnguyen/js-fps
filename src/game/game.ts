@@ -43,6 +43,8 @@ declare module '../core/events.ts' {
     'game:map': Record<string, never>;
     /** Retro CRT terminal puzzle opened (terminal-puzzle spec): paused, pause menu hidden, mouse free. */
     'game:terminal': { id: string; puzzleId: string };
+    /** A command switchboard opened (terminal-switchboard spec): paused, pause menu hidden, mouse free. */
+    'game:switchboard': { id: string; switchboardId: string };
     /** A readable document opened (readable-documents spec): paused, pause menu hidden, mouse free. */
     'game:document': { id: string };
   }
@@ -323,6 +325,14 @@ export class Game {
     this.setMode('paused');
     if (document.pointerLockElement) document.exitPointerLock();
     this.d.events.emit('game:terminal', { id, puzzleId });
+  }
+
+  /** CRT command switchboard (terminal-switchboard spec): paused and the mouse freed, as for the terminal puzzle. */
+  openSwitchboard(id: string, switchboardId: string): void {
+    if (this.mode !== 'playing') return;
+    this.setMode('paused');
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.d.events.emit('game:switchboard', { id, switchboardId });
   }
 
   /** A readable document (readable-documents spec): pause and free the mouse as the terminal does; the page listens for `game:document`. */

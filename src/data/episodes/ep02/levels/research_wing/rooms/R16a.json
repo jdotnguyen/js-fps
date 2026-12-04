@@ -11,7 +11,8 @@
     "ambience": "transit_dock"
   },
   "visibleFrom": [
-    "R16b"
+    "R16b",
+    "W12"
   ],
   "layout": {
     "cells": [
@@ -165,20 +166,21 @@
         }
       },
       {
-        "kit": "ceiling",
+        "kit": "stairs",
         "cell": [
-          22,
+          21,
           0,
-          11
-        ]
-      },
-      {
-        "kit": "ceiling",
-        "cell": [
-          22,
-          0,
-          12
-        ]
+          10
+        ],
+        "rot": 180,
+        "params": {
+          "rise": 0.6,
+          "run": 1.4,
+          "steps": 3,
+          "width": 2.2,
+          "offset": -1.3,
+          "rails": "none"
+        }
       }
     ]
   },
@@ -188,10 +190,10 @@
       "pos": [
         88,
         -0.6,
-        39.15
+        36.15
       ],
       "params": {
-        "length": 17.7
+        "length": 11.7
       }
     },
     {
@@ -255,20 +257,6 @@
       ],
       "params": {
         "length": 4.95
-      }
-    },
-    {
-      "kit": "transit_dark_bore",
-      "pos": [
-        88,
-        -0.6,
-        42
-      ],
-      "params": {
-        "width": 3.4,
-        "height": 3.4,
-        "length": 6,
-        "wallHeight": 5
       }
     },
     {
@@ -443,31 +431,21 @@
       "params": {}
     },
     {
-      "kit": "electrical_box_02",
-      "pos": [
-        83.1,
-        -0.6,
-        41.75
-      ],
-      "rot": 0,
-      "params": {}
-    },
-    {
       "kit": "crate_stack",
       "pos": [
-        84.4,
+        80.55,
         -0.6,
-        40.6
+        38.6
       ],
-      "rot": 18,
+      "rot": 4,
       "params": {}
     },
     {
       "kit": "crate",
       "pos": [
-        84.7,
+        80.6,
         -0.6,
-        39
+        40.4
       ],
       "rot": -10,
       "params": {
@@ -974,6 +952,53 @@
       "backupScale": 1,
       "ownColor": true,
       "shadow": true
+    }
+  ],
+  "anchors": [
+    {
+      "id": "heins_r16a_top",
+      "pos": [
+        78.4,
+        0,
+        36.4
+      ],
+      "yaw": 90
+    },
+    {
+      "id": "heins_r16a_train",
+      "pos": [
+        83,
+        -0.6,
+        35.6
+      ],
+      "yaw": 150
+    }
+  ],
+  "walks": [
+    {
+      "id": "heins_down",
+      "points": [
+        [
+          78.4,
+          0,
+          36.4
+        ],
+        [
+          79.2,
+          0,
+          36.4
+        ],
+        [
+          81.2,
+          -0.6,
+          36
+        ],
+        [
+          82.6,
+          -0.6,
+          35.7
+        ]
+      ]
     }
   ]
 }
