@@ -34,7 +34,10 @@ export interface DoorVisual {
   closedBox: BoxSpec;
   /** Glass doors let you see the next room even when shut (and sound passes as through glass). */
   seeThrough: boolean;
-  /** A pressure door with a porthole (level-kit spec): the next room is drawn through it when shut, but it blocks sound like any door. */
+  /**
+   * A pressure door with a porthole, or a bulkhead with a wire-glass window (level-kit spec): the next room is drawn through
+   * it when shut, but it blocks sound like any door.
+   */
   porthole: boolean;
   /** Seconds for a full open or close. */
   travelTime: number;
@@ -64,6 +67,62 @@ function mergedLeaf(build: (mb: AoMergeBuilder) => void, name: string): THREE.Gr
 /** Porthole on the +X leaf of a pressure door: centre height above the floor and glass radius (m). */
 export const PORTHOLE = { y: 1.6, r: 0.15 } as const;
 
+/**
+ * Wire-glass window in a bulkhead leaf (level-kit spec "Bulkhead with a wire-glass window", openspec ep02-wing-breach D8):
+ * centre height above the floor, width and height (m). It sits where the wheel would be; the windowed leaf has no wheel.
+ */
+export const BULKHEAD_WINDOW = { y: 1.65, w: 0.62, h: 0.6 } as const;
+
+/** The bulkhead leaf (2.1 x 2.5 x 0.24, centred on its origin) with a rectangular hole for its window. */
+function windowLeafGeometry(cy: number, w: number, h: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(-1.05, -1.25);
+  shape.lineTo(1.05, -1.25);
+  shape.lineTo(1.05, 1.25);
+  shape.lineTo(-1.05, 1.25);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-w / 2, cy - h / 2);
+  hole.lineTo(-w / 2, cy + h / 2);
+  hole.lineTo(w / 2, cy + h / 2);
+  hole.lineTo(w / 2, cy - h / 2);
+  hole.closePath();
+  shape.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.24, bevelEnabled: false });
+  g.translate(0, 0, -0.12);
+  return g;
+}
+
+let wireMaterial: THREE.MeshBasicMaterial | null | undefined;
+/** A square wire mesh drawn over a window's glass: a small repeating canvas texture, or null without a DOM. */
+function wireGlassMaterial(): THREE.MeshBasicMaterial | null {
+  if (wireMaterial !== undefined) return wireMaterial;
+  wireMaterial = null;
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.strokeStyle = 'rgba(40, 44, 46, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 1);
+  ctx.lineTo(32, 1);
+  ctx.moveTo(1, 0);
+  ctx.lineTo(1, 32);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  // One wire square every 2.5 cm or so.
+  tex.repeat.set(BULKHEAD_WINDOW.w / 0.025, BULKHEAD_WINDOW.h / 0.025);
+  tex.anisotropy = 4;
+  wireMaterial = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, name: 'door-wire-glass' });
+  return wireMaterial;
+}
+
 /** A pressure-door leaf (1.02 x 2.4 x 0.14) with a round hole through it for a porthole, centred at leaf-local (0, cy). */
 function portholeLeafGeometry(cy: number, r: number): THREE.BufferGeometry {
   const shape = new THREE.Shape();
@@ -80,8 +139,9 @@ function portholeLeafGeometry(cy: number, r: number): THREE.BufferGeometry {
   return g;
 }
 
-export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; holding?: () => boolean }): DoorVisual {
-  const porthole = kit === 'pressure_slide' && opts?.porthole === true;
+export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; window?: boolean; holding?: () => boolean }): DoorVisual {
+  const windowed = kit === 'bulkhead' && opts?.window === true;
+  const porthole = (kit === 'pressure_slide' && opts?.porthole === true) || windowed;
   const pb = new PieceBuilder();
   const frontPal: AreaPalette | undefined = areas?.front ? AREA_PALETTES[areas.front] : undefined;
   const backPal: AreaPalette | undefined = areas?.back ? AREA_PALETTES[areas.back] : undefined;
@@ -111,16 +171,42 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
 
   if (kit === 'bulkhead') {
     travelTime = 1.8;
+    // Leaf-local window centre (the leaf's origin is 1.25 m above the floor).
+    const wy = BULKHEAD_WINDOW.y - 1.25;
+    const { w: ww, h: wh } = BULKHEAD_WINDOW;
     const leaf = mergedLeaf((mb) => {
-      mb.add(rounded(2.1, 2.5, 0.24, 0.04), leafMat, at(0, 0, 0));
+      mb.add(windowed ? windowLeafGeometry(wy, ww, wh) : rounded(2.1, 2.5, 0.24, 0.04), leafMat, at(0, 0, 0));
       for (const y of [-0.8, 0, 0.8]) mb.add(rounded(2.02, 0.12, 0.32, 0.02), steel, at(0, y, 0));
       for (const fz of [-1, 1]) {
         mb.add(slab(1.9, 0.22, 0.02), brushed, at(0, -1.05, fz * 0.13));
-        mb.add(new THREE.TorusGeometry(0.26, 0.03, 8, 32), steel, at(0, 0.4, fz * 0.2));
-        for (let k = 0; k < 3; k++) mb.add(slab(0.52, 0.025, 0.03), steel, at(0, 0.4, fz * 0.2, 0, 0, (k * PI) / 3));
+        if (windowed) {
+          // A steel frame round the window on each face, in place of the wheel.
+          mb.add(slab(ww + 0.1, 0.05, 0.03), steel, at(0, wy + wh / 2 + 0.025, fz * 0.135));
+          mb.add(slab(ww + 0.1, 0.05, 0.03), steel, at(0, wy - wh / 2 - 0.025, fz * 0.135));
+          mb.add(slab(0.05, wh, 0.03), steel, at(-ww / 2 - 0.025, wy, fz * 0.135));
+          mb.add(slab(0.05, wh, 0.03), steel, at(ww / 2 + 0.025, wy, fz * 0.135));
+        } else {
+          mb.add(new THREE.TorusGeometry(0.26, 0.03, 8, 32), steel, at(0, 0.4, fz * 0.2));
+          for (let k = 0; k < 3; k++) mb.add(slab(0.52, 0.025, 0.03), steel, at(0, 0.4, fz * 0.2, 0, 0, (k * PI) / 3));
+        }
         mb.add(slab(0.3, 0.12, 0.02), m.black, at(0.7, 0.9, fz * 0.13));
       }
     }, 'bulkhead-leaf');
+    if (windowed) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), m.glass);
+      pane.name = 'door-window-glass';
+      pane.position.set(0, wy, 0);
+      pane.renderOrder = 3;
+      leaf.add(pane);
+      const wire = wireGlassMaterial();
+      if (wire) {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), wire);
+        mesh.name = 'door-window-wire';
+        mesh.position.set(0, wy, 0.004);
+        mesh.renderOrder = 4;
+        leaf.add(mesh);
+      }
+    }
     leaf.position.set(0, 1.25, Z);
     leaves.add(leaf);
     setOpen = (f) => {

@@ -149,6 +149,23 @@ export type StationPower = 'mains' | 'backup';
 const DEFAULT_FOG = '#04080a';
 const DEFAULT_FOG_DENSITY = 0.05;
 
+/** A room prop shown by a flag (level-kit "Props shown by a flag", openspec ep02-wing-breach D5). */
+interface GatedProp {
+  room: string;
+  group: THREE.Group;
+  colliders: Collider[];
+  /** World bounds, padded, for the  view test. */
+  sphere: THREE.Sphere;
+  shownWhen?: string;
+  hiddenWhen?: string;
+  swapUnseen: boolean;
+}
+
+/** Should a gated prop be drawn under these flags? */
+function wantShown(g: Pick<GatedProp, 'shownWhen' | 'hiddenWhen'>, flags: Readonly<Record<string, unknown>>): boolean {
+  return (g.shownWhen === undefined || Boolean(flags[g.shownWhen])) && (g.hiddenWhen === undefined || !flags[g.hiddenWhen]);
+}
+
 const SLOT_DEFAULTS: Record<LightSlotKind, { color: string; intensity: number; range: number; emissive: number; drop: number }> = {
   ceiling: { color: '#dcefff', intensity: 10, range: 10, emissive: 3.2, drop: 0.22 },
   wall: { color: '#ffd9a8', intensity: 6, range: 7, emissive: 2.6, drop: 0.12 },
@@ -451,6 +468,9 @@ export class Level implements World, CaptureHost {
   private readonly triggers: TriggerRuntime[] = [];
   private readonly vents: VentRuntime[] = [];
   private readonly soundLoopList: WorldSoundLoop[] = [];
+  /** Props shown by a flag (level-kit "Props shown by a flag"), and where the flags come from. */
+  private readonly gatedProps: GatedProp[] = [];
+  private flagSource: (() => Readonly<Record<string, unknown>>) | null = null;
   private readonly pickups: PickupRuntime[] = [];
   /** Highlighted props' kept geometry by `prop:<id>`; released with the level. */
   private readonly highlightSources = new Map<string, HighlightSource>();
@@ -1129,8 +1149,12 @@ export class Level implements World, CaptureHost {
         list.push({ id, pos: new THREE.Vector3(...prop.after.pos), rotation });
         this.afterPoses.set(prop.after.group, list);
       }
+      // Shown by a flag (level-kit "Props shown by a flag", openspec ep02-wing-breach D5): out of the room merge as its own
+      // group, its sounds and collision following it.
+      const gated = prop.shownWhen !== undefined || prop.hiddenWhen !== undefined ? this.gateProp(r.id, prop, out) : null;
       const staticBefore = room.staticMeshes.length;
-      this.integrate(room, out, matrix, ry, rawSlots);
+      const added = this.integrate(room, out, matrix, ry, rawSlots);
+      if (gated) this.finishGatedProp(gated, added);
       const highlightId = prop.id ?? (typeof prop.params?.['id'] === 'string' ? prop.params['id'] : undefined);
       if (highlightId !== undefined && this.deps.highlights?.has(`prop:${highlightId}`)) this.keepHighlight(`prop:${highlightId}`, room, staticBefore, out.object, highlightId);
     }
@@ -1435,7 +1459,7 @@ export class Level implements World, CaptureHost {
   }
 
   /** Place a piece: dynamic parts join the room group, static meshes wait for merging. */
-  private integrate(room: RoomRuntime, out: PieceOutput, matrix: THREE.Matrix4, ry: number, slots: RawSlot[]): void {
+  private integrate(room: RoomRuntime, out: PieceOutput, matrix: THREE.Matrix4, ry: number, slots: RawSlot[]): Collider[] {
     const obj = out.object;
     obj.applyMatrix4(matrix);
     obj.updateMatrixWorld(true);
@@ -1597,6 +1621,77 @@ export class Level implements World, CaptureHost {
       const p = new THREE.Vector3(...ev.pos).applyMatrix4(matrix);
       this.deps.events.emit('light:sparks', { x: p.x, y: p.y, z: p.z, strong: ev.strong === true });
     });
+    return addedColliders;
+  }
+
+  /**
+   * Wrap a prop's meshes in one group of their own before `integrate` (so they stay out of the room merge), and gate its
+   * sound loops on that group being shown.
+   */
+  private gateProp(room: string, prop: { shownWhen?: string | undefined; hiddenWhen?: string | undefined; swapUnseen?: boolean | undefined; kit: string }, out: PieceOutput): GatedProp {
+    const group = new THREE.Group();
+    group.name = `gated:${prop.kit}`;
+    group.userData.dynamic = true;
+    for (const child of [...out.object.children]) group.add(child);
+    out.object.add(group);
+    for (const sl of out.soundLoops ?? []) {
+      const own = sl.active;
+      sl.active = own ? () => group.visible && own() : () => group.visible;
+    }
+    return {
+      room,
+      group,
+      colliders: [],
+      sphere: new THREE.Sphere(),
+      ...(prop.shownWhen !== undefined ? { shownWhen: prop.shownWhen } : {}),
+      ...(prop.hiddenWhen !== undefined ? { hiddenWhen: prop.hiddenWhen } : {}),
+      swapUnseen: prop.swapUnseen === true,
+    };
+  }
+
+  /** After `integrate`: its colliders, its bounds, and its look with no flags set. */
+  private finishGatedProp(g: GatedProp, colliders: Collider[]): void {
+    g.colliders.push(...colliders);
+    g.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g.group);
+    if (box.isEmpty()) box.setFromCenterAndSize(g.group.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(1, 1, 1));
+    box.getBoundingSphere(g.sphere);
+    // Points and shaders move outside their geometry's bounds (flames rise): pad the sphere so `swapUnseen` is safe.
+    g.sphere.radius += 1.5;
+    this.gatedProps.push(g);
+    this.showGated(g, wantShown(g, {}));
+  }
+
+  private showGated(g: GatedProp, shown: boolean): void {
+    g.group.visible = shown;
+    for (const c of g.colliders) c.enabled = shown;
+  }
+
+  /**
+   * Where props shown by a flag read the flags (the session's game flags). Without a source every such prop is drawn as
+   * if no flag were set (tests, tools).
+   */
+  setFlagSource(fn: (() => Readonly<Record<string, unknown>>) | null): void {
+    this.flagSource = fn;
+    this.updateGatedProps(null);
+  }
+
+  /** Is a prop shown by a flag drawn now (tests). Null for no such prop at that index of the room. */
+  gatedPropShown(room: string, index = 0): boolean | null {
+    const g = this.gatedProps.filter((x) => x.room === room)[index];
+    return g ? g.group.visible : null;
+  }
+
+  /** Apply the flags to the props they gate; a `swapUnseen` change waits until the prop is out of view. */
+  private updateGatedProps(frustum: THREE.Frustum | null): void {
+    if (!this.gatedProps.length) return;
+    const flags = this.flagSource?.() ?? {};
+    for (const g of this.gatedProps) {
+      const want = wantShown(g, flags);
+      if (want === g.group.visible) continue;
+      if (g.swapUnseen && frustum && this.roomById.get(g.room)?.visible && frustum.intersectsSphere(g.sphere)) continue;
+      this.showGated(g, want);
+    }
   }
 
   /** Move a controllable named prop (e.g. dock_chair) and keep its collision boxes aligned. */
@@ -1756,7 +1851,7 @@ export class Level implements World, CaptureHost {
       rng.fork(d.id),
       this.deps.materials,
       { ...(frontArea !== undefined ? { front: frontArea } : {}), ...(backArea !== undefined ? { back: backArea } : {}) },
-      { porthole: d.params?.['porthole'] === true, holding: () => (ref ? this.holding(ref) : false) },
+      { porthole: d.params?.['porthole'] === true, window: d.params?.['window'] === 'wire', holding: () => (ref ? this.holding(ref) : false) },
     );
     const matrix = cellMatrix(d.cell, d.rot);
     const group = new THREE.Group();
@@ -3034,6 +3129,7 @@ export class Level implements World, CaptureHost {
       frustum = this.viewFrustum.setFromProjectionMatrix(this.viewProj);
     }
     this.bindLights(cur, eye, true, dt, frustum);
+    this.updateGatedProps(frustum);
     this.lastTime = t;
     this.lastFlashing = reducedFlashing;
     flashingState.reduced = reducedFlashing;

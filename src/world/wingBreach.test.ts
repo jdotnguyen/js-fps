@@ -1,0 +1,310 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ControlStack } from '../actors/control.ts';
+import { SAMPLE_URLS } from '../audio/sounds/index.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import type { LevelData } from '../data/types/level.ts';
+import { isParallel } from '../script/actions.ts';
+import type { SequenceHost } from '../script/host.ts';
+import { SequenceManager } from '../script/runtime.ts';
+import { validateSequences } from '../script/schema.ts';
+import type { Flags, Step } from '../script/types.ts';
+
+// research-wing spec, "The breach at the vault desk", "Hiding in the research offices", "The trails", "The lobby fire",
+// "The wing after the breach" (openspec ep02-wing-breach D1-D10).
+
+const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+const level = readLevel('research_wing') as LevelData;
+const defs = validateSequences({ 'episodes/ep02/sequences/wing_breach.json': json('../data/episodes/ep02/sequences/wing_breach.json') });
+const lines = new Map<string, any>((json('../data/episodes/ep02/dialogue/wing_breach.json').lines as any[]).map((l) => [l.id, l]));
+const objectives = json('../data/episodes/ep02/objectives.json');
+
+const room = (id: string) => level.rooms.find((r) => r.id === id)!;
+const anchorList = level.rooms.flatMap((r) => (r.anchors ?? []).map((a) => ({ ...a, room: r.id })));
+const anchors = new Set(anchorList.map((a) => a.id));
+const npcs = new Set(level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => n.id)));
+const doors = new Set(level.doors.map((d) => d.id));
+const walks = new Set(level.rooms.flatMap((r) => (r.walks ?? []).map((w) => w.id)));
+
+function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void {
+  for (const step of steps) {
+    if (isParallel(step)) walk(step.parallel, visit);
+    else {
+      const s = step as unknown as Record<string, unknown>;
+      visit(s);
+      for (const branch of ['then', 'else'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
+    }
+  }
+}
+
+const inRoom = (id: string, x: number, z: number): boolean =>
+  (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
+
+test('the breach names only lines, sounds, anchors, doors, walks, NPCs and objectives that exist, and says every line', () => {
+  assert.deepEqual(defs.map((d) => d.id), ['wing_breach_alarm', 'wing_breach_hide', 'wing_lobby_fire', 'wing_breach_restore']);
+  const said = new Set<string>();
+  for (const def of defs) {
+    walk(def.steps, (s) => {
+      const where = `${def.id}: ${String(s['do'])}`;
+      if (s['do'] === 'say') {
+        const line = lines.get(String(s['line']));
+        assert.ok(line, `${where} line ${String(s['line'])}`);
+        said.add(String(s['line']));
+        assert.equal(line.channel === 'pa', s['fixture'] === 'pa_wing_spine', `${where}: the PA speaks from the spine's speaker`);
+      }
+      if (s['do'] === 'sfx') assert.ok(String(s['id']) in SAMPLE_URLS, `${where} sound ${String(s['id'])}`);
+      if (s['do'] === 'setObjective' || s['do'] === 'completeObjective') assert.ok(String(s['id']) in objectives, `${where} objective ${String(s['id'])}`);
+      if (s['do'] === 'doorState' || s['do'] === 'doorPry') assert.ok(doors.has(String(s['id'])), `${where} door ${String(s['id'])}`);
+      if (typeof s['npc'] === 'string') assert.ok(npcs.has(s['npc']), `${where} npc ${s['npc']}`);
+      if (typeof s['via'] === 'string') assert.ok(walks.has(s['via']), `${where} walk ${s['via']}`);
+      for (const field of ['to', 'at', 'target', 'face']) {
+        const v = s[field];
+        if (typeof v === 'string' && v.startsWith('anchor:')) assert.ok(anchors.has(v.slice(7)), `${where}.${field} ${v}`);
+        if (typeof v === 'string' && v.startsWith('npc:')) assert.ok(npcs.has(v.slice(4)), `${where}.${field} ${v}`);
+        if (typeof v === 'string' && v.startsWith('door:')) assert.ok(doors.has(v.slice(5)), `${where}.${field} ${v}`);
+      }
+    });
+  }
+  assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
+  const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
+  assert.deepEqual(
+    ['crew_kerrigan', 'crew_pruitt', 'crew_freight_sci', 'josh', 'pa'].map(count),
+    [5, 4, 2, 3, 2],
+  );
+  for (const l of lines.values()) assert.equal(l.priority, 'story');
+  // TAG's PA is passive, and nobody names or explains what got out.
+  for (const id of ['wing_pa_breach', 'wing_pa_fire']) assert.ok(!/\b(we|you|our|I)\b/.test(lines.get(id).text), `${id} is passive`);
+  for (const l of lines.values()) assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal/i.test(l.text), `${l.id} explains nothing`);
+  assert.equal(lines.get('wing_pruitt_scream').emote, 'scream');
+  assert.ok(lines.get('wing_pruitt_scream').text.endsWith('—'), 'cut off');
+});
+
+test('the trails, the fire and the scorch are props shown by the story\'s flags, the trails only out of view', () => {
+  const props = level.rooms.flatMap((r) => (r.props ?? []).map((p) => ({ ...p, room: r.id })));
+  const trails = props.filter((p) => p.kit === 'blood_decal' && p.shownWhen === 'wing_trails');
+  assert.ok(trails.length >= 10);
+  for (const p of trails) {
+    assert.equal(p.swapUnseen, true, `${p.room} trail at ${p.pos} appears out of view`);
+    assert.ok(inRoom(p.room, p.pos[0], p.pos[2]), `${p.room} trail at ${p.pos} is in its room`);
+  }
+  // No trail goes past the freight entry hall: freight storage keeps its own blood.
+  assert.deepEqual([...new Set(trails.map((p) => p.room))].sort(), ['W1', 'W2', 'freight_entry_hall']);
+  const fires = props.filter((p) => p.kit === 'fire');
+  assert.equal(fires.length, 3);
+  for (const f of fires) {
+    assert.equal(f.room, 'W1');
+    assert.equal(f.shownWhen, 'wing_fire');
+    assert.equal(f.hiddenWhen, 'act_jay', 'burnt out in Jay\'s act');
+  }
+  assert.equal(fires.filter((f) => f.params?.['roar'] !== false).length, 1, 'one roar');
+  // The nearest fills the fire door's window: 2-3 m inside it.
+  const door = level.doors.find((d) => d.id === 'D_W1_W2')!;
+  const near = Math.min(...fires.map((f) => Math.hypot(f.pos[0] - 82, f.pos[2] - 52)));
+  assert.ok(near > 2 && near < 3, `nearest fire ${near.toFixed(2)} m from the door`);
+  for (const s of props.filter((p) => p.kit === 'scorch_mark')) assert.equal(s.shownWhen, 'wing_fire');
+  // The fire door: a bulkhead with a wire-glass window, shut to Josh; freight locked until the fire.
+  assert.equal(door.kit, 'bulkhead');
+  assert.equal(door.params?.['window'], 'wire');
+  assert.equal(door.state, 'locked');
+  const freight = level.doors.find((d) => d.id === 'D_W2_freight')!;
+  assert.equal(freight.state, 'locked');
+  assert.equal(freight.unlockBy, 'script');
+  // The vaults empty as the story says.
+  assert.equal(room('W5b').pacers![0]!.hiddenWhen, 'wing_vaults_done');
+  assert.equal(room('W5a').pacers![0]!.hiddenWhen, 'wing_hid');
+});
+
+test('the lobby trigger spans the spine north of the vault doors\' middle, 4.5 m or more from the lobby door', () => {
+  const trig = (room('W2').triggers ?? []).find((t) => t.id === 'wing_lobby_approach')!;
+  assert.equal(trig.emit, 'wing:lobby_approach');
+  assert.ok(trig.box[0][0] <= 82.35 && trig.box[1][0] >= 89.65, 'wall to wall');
+  assert.ok(trig.box[0][2] - 52 >= 3.5, 'well south of the door');
+  for (const [id, r] of [['josh_breach_jump', 'W4'], ['josh_trails_jump', 'W2'], ['guard_lobby', 'W1'], ['wing_fire_core', 'W1']] as const) {
+    const a = anchorList.find((x) => x.id === id)!;
+    assert.equal(a.room, r, id);
+  }
+  const jump = anchorList.find((x) => x.id === 'josh_trails_jump')!;
+  assert.ok(jump.pos[2] > trig.box[1][2], 'the trails jump lands south of the trigger');
+  assert.ok(String(objectives['obj_wing_freight'].target) === 'door:D_W2_freight');
+  assert.equal(objectives['obj_wing_freight'].completeOn.match.id, 'freight_entry_hall');
+});
+
+/** A headless host: flags and the order things happen in. */
+function makeHost() {
+  const handlers = new Map<string, Set<(p: unknown) => void>>();
+  const log: string[] = [];
+  const control = new ControlStack();
+  const speech: Array<() => void> = [];
+  const host: SequenceHost = {
+    events: {
+      on(name, fn) {
+        const set = handlers.get(name) ?? new Set();
+        handlers.set(name, set);
+        set.add(fn);
+        return () => set.delete(fn);
+      },
+      emit(name, payload) {
+        log.push(`emit ${name}`);
+        for (const fn of [...(handlers.get(name) ?? [])]) fn(payload);
+      },
+    },
+    flags: {} as Flags,
+    resolve: () => ({ x: 0, y: 0, z: 0 }),
+    warn: (m) => log.push(`warn ${m}`),
+    pushControl: (over, owner) => control.push(over, owner),
+    setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
+    pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
+    setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    sfx: (id) => void log.push(`sfx ${id}`),
+    cameraShake: () => undefined,
+    say: (line) => {
+      log.push(`say ${line}`);
+      let finish = (): void => {};
+      const done = new Promise<void>((r) => (finish = r));
+      speech.push(finish);
+      return { done };
+    },
+    checkpoint: (id) => void log.push(`checkpoint ${id}`),
+    npc: (action, step) => {
+      log.push(`npc ${action} ${String(step['npc'] ?? '')}`);
+      return step['wait'] ? Promise.resolve() : undefined;
+    },
+    walkTo: () => Promise.resolve(),
+    lookAt: () => undefined,
+    fade: () => undefined,
+    placePlayer: () => undefined,
+  };
+  return { host, log, speech, control };
+}
+
+const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, seconds: number): Promise<void> => {
+  for (let s = 0; s < seconds; s += 0.1) {
+    while (t.speech.length) t.speech.shift()!();
+    await new Promise((r) => setTimeout(r, 0));
+    m.update(0.1);
+  }
+};
+
+const says = (t: ReturnType<typeof makeHost>): string[] => t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
+
+test('headless: the alarm, the hiding and the fire, in order, each ending at its checkpoint', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_batch47_done: true, wing_vaults_stopped: true });
+  t.host.flags['obj:obj_wing_vault_wait'] = 'active';
+  t.host.events.emit('wing:vaults_waiting', {});
+  assert.ok(m.isRunning('wing_breach_alarm'));
+  // Reading a paper brings the alarm forward.
+  await settle(m, t, 3);
+  assert.equal(t.host.flags['wing_vaults_done'], undefined, 'not yet');
+  t.host.events.emit('document:read', { id: 'wing_vault_signin' });
+  await settle(m, t, 2.5);
+  assert.equal(t.host.flags['wing_vaults_done'], true, 'two seconds after the paper');
+  await settle(m, t, 40);
+  assert.ok(!m.isRunning('wing_breach_alarm'));
+  assert.deepEqual(says(t), [
+    'wing_pruitt_readings', 'wing_kerrigan_check', 'wing_pruitt_hatch', 'wing_kerrigan_cut', 'wing_pruitt_empty', 'wing_pruitt_scream',
+    'wing_kerrigan_theo_call', 'wing_pa_breach', 'wing_josh_what', 'wing_kerrigan_offices',
+  ]);
+  // Each guard goes north through the lobby door, which locks behind him, and is gone.
+  const order = (a: string, b: string) => assert.ok(t.log.indexOf(a) >= 0 && t.log.indexOf(a) < t.log.indexOf(b), `${a} before ${b}`);
+  order('npc despawn pruitt', 'say wing_pruitt_hatch');
+  order('say wing_kerrigan_offices', 'npc despawn kerrigan');
+  assert.equal(t.log.filter((l) => l === 'door D_W1_W2 open').length, 2);
+  assert.equal(t.log.filter((l) => l === 'door D_W1_W2 locked').length, 2);
+  assert.ok(t.log.includes('emit wing:sirens'));
+  assert.ok(t.log.includes('light W2 alarm #ff3a2a'));
+  assert.equal(t.host.flags['wing_breach'], true);
+  assert.equal(t.host.flags['obj:obj_wing_vault_wait'], 'done');
+  assert.equal(t.host.flags['obj:obj_wing_hide'], 'active');
+  assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_breach');
+  assert.equal(t.control.state.move, 'free');
+
+  // Into the offices.
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'W3' });
+  assert.ok(!m.isRunning('wing_breach_hide'), 'only the offices');
+  t.host.events.emit('room:entered', { id: 'W4' });
+  assert.ok(m.isRunning('wing_breach_hide'));
+  m.update(0.1);
+  assert.equal(t.host.flags['wing_hid'], true);
+  assert.ok(t.log.includes('door D_W2_W4 locked'));
+  assert.ok(t.log.includes('npc despawn freight_sci_a'));
+  assert.equal(t.control.state.move, 'free', 'he hides of his own accord');
+  await settle(m, t, 2);
+  assert.equal(t.host.flags['wing_trails'], undefined, 'no trails while it is still out there');
+  await settle(m, t, 60);
+  assert.ok(!m.isRunning('wing_breach_hide'));
+  assert.deepEqual(says(t), ['wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone']);
+  order('pry D_W2_W5a 0.32', 'say wing_neil_radio_hurt');
+  order('say wing_kerrigan_radio_gone', 'pry D_W2_W5b 0.55');
+  order('pry D_W2_W5b 0.55', 'door D_W1_W2 open');
+  assert.equal(t.host.flags['wing_trails'], true);
+  order('door D_W2_W4 closed', 'checkpoint cp_wing_trails');
+  assert.equal(t.host.flags['obj:obj_wing_trail'], 'active');
+  assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_trails');
+
+  // North: the fire.
+  t.log.length = 0;
+  t.host.events.emit('wing:lobby_approach', {});
+  m.update(0.1);
+  assert.equal(t.control.state.move, 'locked');
+  await settle(m, t, 15);
+  assert.ok(!m.isRunning('wing_lobby_fire'));
+  assert.equal(t.host.flags['wing_fire'], true);
+  assert.deepEqual(says(t), ['wing_pa_fire', 'wing_josh_fire']);
+  order('sfx wingFireIgnite', 'door D_W1_W2 sealed');
+  order('door D_W1_W2 sealed', 'say wing_pa_fire');
+  assert.ok(t.log.includes('light W1 fire #ff7a2a'));
+  assert.ok(t.log.includes('door D_W2_freight closed'));
+  assert.equal(t.host.flags['obj:obj_wing_freight'], 'active');
+  assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_fire');
+  assert.equal(t.control.state.move, 'free');
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
+});
+
+test('headless: the alarm comes 20 s after the wait with nothing read', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_vaults_stopped: true });
+  t.host.events.emit('wing:vaults_waiting', {});
+  await settle(m, t, 19.5);
+  assert.equal(t.host.flags['wing_vaults_done'], undefined);
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['wing_vaults_done'], true);
+});
+
+async function restore(flags: Record<string, boolean>): Promise<string[]> {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, flags);
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await settle(m, t, 0.5);
+  // Twice, as after a death restart: the same end state.
+  const first = [...t.log];
+  t.log.length = 0;
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await settle(m, t, 0.5);
+  assert.deepEqual(t.log.filter((l) => !l.startsWith('emit game:')), first.filter((l) => !l.startsWith('emit game:')), 'idempotent');
+  return first;
+}
+
+test('headless: a load at each checkpoint puts the wing back as it was', async () => {
+  const breach = { wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true };
+  const before = await restore({ wing_vaults_stopped: true });
+  assert.ok(!before.some((l) => l.startsWith('door') || l.startsWith('light')), 'nothing before the breach');
+  const a = await restore(breach);
+  assert.ok(a.includes('emit wing:sirens') && a.includes('npc despawn kerrigan') && a.includes('npc despawn pruitt'));
+  assert.ok(a.includes('light W4 alarm #ff3a2a'));
+  assert.ok(!a.some((l) => l.startsWith('pry') || l.startsWith('door')), 'doors as authored');
+  const b = await restore({ ...breach, wing_hid: true, wing_trails: true });
+  assert.ok(b.includes('pry D_W2_W5a 0.32') && b.includes('pry D_W2_W5b 0.55') && b.includes('npc despawn freight_sci_a'));
+  assert.ok(b.includes('door D_W1_W2 open'), 'the lobby door stands open before the fire');
+  const c = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true });
+  assert.ok(c.includes('door D_W1_W2 sealed') && c.includes('light W1 fire #ff7a2a') && c.includes('door D_W2_freight closed'));
+  assert.ok(!c.includes('door D_W1_W2 open'));
+  const jay = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true, wing_josh_dead: true, act_jay: true });
+  assert.ok(jay.includes('light W1 dying #6a4a36'), 'burnt out for Jay');
+  assert.ok(!jay.some((l) => l.startsWith('door D_W1_W2')), 'the fire door left as the jump put it');
+});

@@ -64,7 +64,7 @@
     },
     {
       "id": "D_W1_W2",
-      "kit": "pressure_slide",
+      "kit": "bulkhead",
       "between": [
         "W1",
         "W2"
@@ -76,7 +76,10 @@
       ],
       "rot": 270,
       "state": "locked",
-      "unlockBy": "script"
+      "unlockBy": "script",
+      "params": {
+        "window": "wire"
+      }
     },
     {
       "id": "D_W2_W9",
@@ -183,7 +186,8 @@
         18
       ],
       "rot": 90,
-      "state": "closed"
+      "state": "locked",
+      "unlockBy": "script"
     },
     {
       "id": "D_freight_entry",

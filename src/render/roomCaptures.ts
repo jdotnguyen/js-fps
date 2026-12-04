@@ -38,6 +38,8 @@ export function steadyPatternValue(pattern: LightPattern): number {
       return 0.2;
     case 'alarm':
       return 0.55;
+    case 'fire':
+      return 0.8;
     case 'steady':
     case 'flicker':
     case 'failing':

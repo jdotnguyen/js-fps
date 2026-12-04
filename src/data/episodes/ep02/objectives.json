@@ -23,6 +23,36 @@
     "area": "research",
     "target": "anchor:vault_desk"
   },
+  "obj_wing_hide": {
+    "title": "Research Offices: get inside and stay out of sight",
+    "required": true,
+    "area": "research",
+    "target": "room:W4"
+  },
+  "obj_wing_stay": {
+    "title": "Research Offices: stay out of sight",
+    "required": true,
+    "area": "research",
+    "target": "room:W4"
+  },
+  "obj_wing_trail": {
+    "title": "Research Spine: follow the blood north",
+    "required": true,
+    "area": "research",
+    "target": "anchor:wing_trail_north"
+  },
+  "obj_wing_freight": {
+    "title": "Freight Storage: find another way out",
+    "required": true,
+    "area": "research",
+    "target": "door:D_W2_freight",
+    "completeOn": {
+      "event": "room:entered",
+      "match": {
+        "id": "freight_entry_hall"
+      }
+    }
+  },
   "obj_freight_exit_try": {
     "title": "Freight Storage: reach the Dispatch Exit",
     "required": true,

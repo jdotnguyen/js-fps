@@ -71,3 +71,25 @@ test('the jamb status screens stay on the jamb while the leaves slide', () => {
 test('porthole is ignored on kits other than the pressure door', () => {
   assert.equal(build(true, 'bulkhead').porthole, false);
 });
+
+// level-kit spec "Bulkhead with a wire-glass window" (openspec ep02-wing-breach D8).
+test('a windowed bulkhead is drawn through when shut, with glass and wire in a real hole, and blocks sound', async () => {
+  const { BULKHEAD_WINDOW } = await import('./doors.ts');
+  const door = buildDoor('bulkhead', 3.6, () => 'sealed', new Rng(1), mats, undefined, { window: true });
+  assert.equal(door.porthole, true);
+  assert.equal(door.seeThrough, false);
+  door.setOpen(0);
+  door.leaves.updateMatrixWorld(true);
+  for (const [from, dir] of [[0.5, -1], [-4.5, 1]] as const) {
+    const hits = new THREE.Raycaster(new THREE.Vector3(0, BULKHEAD_WINDOW.y, from), new THREE.Vector3(0, 0, dir), 0, 6).intersectObject(door.leaves, true);
+    const names = hits.map((h) => h.object.name);
+    assert.ok(names.includes('door-window-glass'), `glass seen (${names.join(', ')})`);
+    assert.ok(names[0]!.startsWith('door-window-'), `the window is the first thing hit, no leaf in the way (${names.join(', ')})`);
+  }
+  // A plain bulkhead is solid there.
+  const plain = buildDoor('bulkhead', 3.6, () => 'closed', new Rng(1), mats, undefined, {});
+  assert.equal(plain.porthole, false);
+  plain.leaves.updateMatrixWorld(true);
+  const hits = new THREE.Raycaster(new THREE.Vector3(0, BULKHEAD_WINDOW.y, 0.5), new THREE.Vector3(0, 0, -1), 0, 6).intersectObject(plain.leaves, true);
+  assert.ok(hits.length > 0 && !hits.some((h) => h.object.name === 'door-window-glass'));
+});

@@ -16,7 +16,16 @@
     { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true },
     { "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true }
   ],
+  "props": [
+    { "kit": "office_desk", "pos": [99.4, 0, 67.2], "rot": 180, "params": { "width": 1.6, "top": "white" } },
+    { "kit": "chair", "pos": [99.4, 0, 68.15], "rot": 0 },
+    { "kit": "office_desk", "pos": [99.4, 0, 71.0], "rot": 180, "params": { "width": 1.6, "top": "white" } },
+    { "kit": "chair", "pos": [99.2, 0, 71.95], "rot": 350 },
+    { "kit": "office_desk", "pos": [95.4, 0, 72.9], "rot": 0, "params": { "width": 1.6, "top": "white" } },
+    { "kit": "chair", "pos": [95.5, 0, 71.95], "rot": 190 }
+  ],
   "anchors": [
-    { "id": "wing_offices_jump", "pos": [92, 0, 68], "yaw": -90 }
+    { "id": "wing_offices_jump", "pos": [92, 0, 68], "yaw": -90 },
+    { "id": "josh_breach_jump", "pos": [91.6, 0, 68.4], "yaw": -90 }
   ]
 }

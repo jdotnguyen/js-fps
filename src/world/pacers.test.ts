@@ -44,3 +44,13 @@ test('never over dialogue, nor within the quiet gap after a line', () => {
   assert.equal(c.update(ROAR_QUIET_GAP - 0.5, { ...ctx, speaking: false }), false, 'still inside the gap');
   assert.equal(c.update(0.6, { ...ctx, speaking: false }), true, 'once the gap has passed');
 });
+
+// openspec ep02-wing-breach D6: a hide asked for while the player watches waits until he looks away.
+test('a pacer told to hide while watched stays until it is out of view, then goes for good', async () => {
+  const { pacerDrawn } = await import('./pacers.ts');
+  assert.equal(pacerDrawn({ shown: true, roomDrawn: true, wasDrawn: false, inView: true }), true);
+  assert.equal(pacerDrawn({ shown: true, roomDrawn: false, wasDrawn: true, inView: true }), false, 'never drawn with its room hidden');
+  assert.equal(pacerDrawn({ shown: false, roomDrawn: true, wasDrawn: true, inView: true }), true, 'watched: stays');
+  assert.equal(pacerDrawn({ shown: false, roomDrawn: true, wasDrawn: true, inView: false }), false, 'looked away: gone');
+  assert.equal(pacerDrawn({ shown: false, roomDrawn: true, wasDrawn: false, inView: true }), false, 'once gone, it does not come back into view');
+});

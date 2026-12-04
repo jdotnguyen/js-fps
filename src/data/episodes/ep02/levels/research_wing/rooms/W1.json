@@ -16,7 +16,19 @@
     { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true },
     { "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true }
   ],
+  "props": [
+    { "kit": "blood_decal", "pos": [79.9, 0, 51.1], "rot": 150, "params": { "variant": "drag", "width": 1.5, "height": 1, "count": 5, "spreadW": 3, "spreadH": 0.5, "yawJitter": 8, "seed": "wing_lobby_drag_1" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [77.1, 0, 49.4], "rot": 150, "params": { "variant": "drag", "width": 1.4, "height": 1, "count": 5, "spreadW": 3, "spreadH": 0.5, "yawJitter": 8, "seed": "wing_lobby_drag_2" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "fire", "pos": [79.6, 0, 52.2], "params": { "width": 1.5, "depth": 1, "height": 1.7, "seed": "lobby_fire_1" }, "shownWhen": "wing_fire", "hiddenWhen": "act_jay" },
+    { "kit": "fire", "pos": [78.9, 0, 49.2], "params": { "width": 1.8, "depth": 1.2, "height": 2, "seed": "lobby_fire_2", "roar": false }, "shownWhen": "wing_fire", "hiddenWhen": "act_jay" },
+    { "kit": "fire", "pos": [75.6, 0, 47.9], "params": { "width": 1.4, "depth": 1, "height": 1.5, "seed": "lobby_fire_3", "roar": false }, "shownWhen": "wing_fire", "hiddenWhen": "act_jay" },
+    { "kit": "scorch_mark", "pos": [79.6, 0, 52.2], "params": { "width": 3, "seed": "lobby_scorch_1" }, "shownWhen": "wing_fire" },
+    { "kit": "scorch_mark", "pos": [78.8, 0, 49.0], "params": { "width": 3.6, "seed": "lobby_scorch_2" }, "shownWhen": "wing_fire" },
+    { "kit": "scorch_mark", "pos": [75.4, 0, 47.8], "params": { "width": 2.8, "seed": "lobby_scorch_3" }, "shownWhen": "wing_fire" }
+  ],
   "anchors": [
-    { "id": "wing_lobby_jump", "pos": [75.5, 0, 48.0], "yaw": -90 }
+    { "id": "wing_lobby_jump", "pos": [75.5, 0, 48.0], "yaw": -90 },
+    { "id": "guard_lobby", "pos": [78.6, 0, 51.4], "yaw": 90 },
+    { "id": "wing_fire_core", "pos": [78.4, 1, 51.2] }
   ]
 }

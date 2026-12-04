@@ -21,7 +21,10 @@
   "props": [
     { "kit": "freight_sign", "pos": [70.32, 0, 72], "rot": -90, "params": { "title": "FREIGHT STORAGE", "sub": "RESEARCH WING  ·  BAY 04", "accent": "cyan", "width": 2.4, "height": 0.62, "y": 2.86 } },
     { "kit": "locker", "pos": [75.4, 0, 73.62], "rot": 0, "params": { "count": 3, "label": "PORT-04" } },
-    { "kit": "freight_pallet_stack", "pos": [75.4, 0, 70.9], "rot": 180 }
+    { "kit": "freight_pallet_stack", "pos": [75.4, 0, 70.9], "rot": 180 },
+    { "kit": "blood_decal", "pos": [79.6, 0, 72.2], "rot": 180, "params": { "variant": "drop", "width": 0.32, "height": 0.32, "count": 6, "spreadW": 2.8, "spreadH": 0.35, "seed": "wing_neil_4" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [76.6, 0, 72.3], "rot": 180, "params": { "variant": "smear", "width": 0.55, "height": 0.35, "count": 3, "spreadW": 2.4, "spreadH": 0.25, "yawJitter": 10, "seed": "wing_neil_5" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [73.4, 0, 72.2], "rot": 180, "params": { "variant": "drop", "width": 0.3, "height": 0.3, "count": 6, "spreadW": 2.8, "spreadH": 0.35, "seed": "wing_neil_6" }, "shownWhen": "wing_trails", "swapUnseen": true }
   ],
   "anchors": [
     { "id": "freight_entry", "pos": [78.5, 0, 72], "yaw": 90 }

@@ -2349,6 +2349,31 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -28, maxSeconds: 3.5, fadeOut: 0.5 },
     bassBoostDb: 8,
   },
+  // ---- Episode 2's research wing: the lobby fire seen through the fire door (openspec ep02-wing-breach D11) ----
+  {
+    id: 'wingFireRoar',
+    file: 'emitter-wing-fire-roar.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 10,
+    promptInfluence: 0.6,
+    prompt:
+      'seamless loop of a large indoor fire burning steadily on the other side of a heavy steel door: a deep constant roar of flames, crackling and popping, occasional soft whooshes as it breathes, low rumble, muffled through the door, no alarm, no music, no voice, constant texture',
+    mono: true,
+    loopCrossfade: 0.6,
+  },
+  {
+    id: 'wingFireIgnite',
+    file: 'oneshot-wing-fire-ignite.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3.5,
+    promptInfluence: 0.65,
+    prompt:
+      'a sudden flashover in a small room behind a doorway: a deep violent whoosh of flames catching all at once with a low thump, then loud crackling fire roaring up, close, enclosed room, no explosion debris, no alarm, no music, no voice',
+    trim: { startThresholdDb: -36, maxSeconds: 3.4, fadeOut: 0.6 },
+    mono: true,
+  },
 ];
 
 function loadApiKey(): string {

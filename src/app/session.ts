@@ -328,7 +328,7 @@ const WING_DOORS = [
  */
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_fire', 'wing_josh_dead', 'act_jay',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_trails', 'wing_fire', 'wing_josh_dead', 'act_jay',
 ] as const;
 /**
  * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
@@ -338,7 +338,9 @@ const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 
 /** The story's items and hand-off flags, cleared by every story jump and given back by those past them. */
 const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
-const WING_OBJECTIVES = ['obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait'] as const;
+const WING_OBJECTIVES = [
+  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight',
+] as const;
 /** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
 const WING_DOCUMENTS = ['wing_vault_signin', 'wing_vault_b_record'] as const;
 const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
@@ -346,16 +348,20 @@ const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> 
 
 /**
  * The story jumps of Episode 2's acts (ep02-josh-arrival D7): `josh_*` in Josh's act, `jay_*` in Jay's. `anchor: null`
- * restarts `restart` from its first step, which places the player itself; `doors` opens the wing doors as a wing jump does.
+ * restarts `restart` from its first step, which places the player itself; `doors` opens the wing doors as a wing jump does;
+ * `then` starts a sequence once he has landed (ep02-wing-breach D9: the breach's restore puts the wing as it was).
  */
-const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; doors?: boolean; restart?: string }>> = {
+const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; doors?: boolean; restart?: string; then?: string }>> = {
   josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
   josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_voss_called'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_batch47: { anchor: 'josh_batch47_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
   // Batch 47 made, walking up the spine to the vault desk, whose guards stop him (ep02-vault-checkpoint D8).
   josh_vaults: { anchor: 'josh_vaults_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
-  jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), doors: true },
+  // The breach (ep02-wing-breach D9): just inside the offices as the hiding starts, and on the spine once the trails are there.
+  josh_breach: { anchor: 'josh_breach_jump', flags: upTo('wing_breach'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_hide'], then: 'wing_breach_restore' },
+  josh_trails: { anchor: 'josh_trails_jump', flags: upTo('wing_trails'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_trail'], then: 'wing_breach_restore' },
+  jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), doors: true, then: 'wing_breach_restore' },
 };
 
 /** The anchor a freight or wing jump lands at, or null for any other jump. */
@@ -1137,6 +1143,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     });
     currentPreset = () => game.preset;
+    // Props shown by a flag read the game's flags (level-kit "Props shown by a flag", openspec ep02-wing-breach D5).
+    level?.setFlagSource(() => game.flags);
 
     let setWayfindingSpotlight: ((on: boolean) => void) | null = null;
     const tutorials = new TutorialPrompts({
@@ -2764,6 +2772,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               const at = landing ? level!.anchor(landing) : null;
               if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
               if (story?.restart) sequences?.start(story.restart);
+              if (story?.then) sequences?.start(story.then);
               if (freight) events.emit('freight:sync', {});
             }, 200),
           );
@@ -2963,7 +2972,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           sequences?.update(dt);
           enemies!.update(dt);
           juggernaut?.update(dt);
-          pacers?.update(dt, camera.position);
+          pacers?.update(dt, camera.position, camera);
           if (!solo) squad!.update(dt, camera.position);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
           // After the director: it moves and animates held mates, and hides the ones out of range.

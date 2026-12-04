@@ -23,6 +23,7 @@ import * as cinematic from './cinematic.ts';
 import * as freight from './freight.ts';
 import * as chemSynth from './chemSynth.ts';
 import * as squad from './squad.ts';
+import * as wing from './wing.ts';
 
 export type { SoundSpec } from '../synth.ts';
 export { ZOMBIE_SPLASH_VARIANT } from './creatures.ts';
@@ -70,6 +71,7 @@ export const SAMPLE_URLS = {
   ...freight.samples,
   ...chemSynth.samples,
   ...squad.samples,
+  ...wing.samples,
 };
 
 export type SampleName = keyof typeof SAMPLE_URLS;

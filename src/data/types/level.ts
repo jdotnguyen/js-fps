@@ -127,6 +127,14 @@ const propShape = {
    * puts it at `pos`, turned by `quat` [x, y, z, w] (default: its placed yaw). Needs `params.id` or `dynamic`.
    */
   after: optional(obj({ group: str, pos: vec3, quat: optional(arr(num)) })),
+  /**
+   * Shown by a flag (level-kit "Props shown by a flag", openspec ep02-wing-breach D5): drawn only while `shownWhen` is set
+   * and `hiddenWhen` is not. Its sounds and collision follow it. `swapUnseen`: a change waits until the prop is out of
+   * the player's view. The flags are saved, so a load shows it right with no scene to restore it.
+   */
+  shownWhen: optional(id),
+  hiddenWhen: optional(id),
+  swapUnseen: optional(bool),
 };
 
 const lightShape = {

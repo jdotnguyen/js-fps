@@ -73,6 +73,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `transit.ts` | The departure bay, the transit ride and the R16 arrival |
 | `ui.ts` | Menu sounds |
 | `weapons.ts` | Weapons and spent casings |
+| `wing.ts` | Episode 2's research wing: the lobby fire's roar and its flashover |
 
 A new area gets a new file, listed once in `src/audio/sounds/index.ts`. Only one area file may define a name
 (`src/audio/soundAreas.test.ts` checks this). `src/audio/sounds.ts` only re-exports the index, so code keeps importing

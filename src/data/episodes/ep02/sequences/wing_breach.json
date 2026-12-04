@@ -1,0 +1,194 @@
+[
+  {
+    "id": "wing_breach_alarm",
+    "trigger": {
+      "event": "wing:vaults_waiting",
+      "requires": "wing_vaults_stopped",
+      "unless": "wing_vaults_done"
+    },
+    "steps": [
+      { "do": "waitFor", "event": "document:read", "timeout": 18 },
+      { "do": "wait", "s": 2 },
+      { "do": "setFlag", "flag": "wing_vaults_done" },
+      { "tag": "beeps", "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
+      { "do": "wait", "s": 0.5 },
+      { "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
+      { "do": "wait", "s": 0.5 },
+      { "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
+      { "do": "wait", "s": 0.6 },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "npc:pruitt" },
+      { "do": "say", "line": "wing_pruitt_readings" },
+      { "do": "say", "line": "wing_kerrigan_check" },
+      { "tag": "pruitt_goes", "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_door", "via": "guard_north", "speed": 1.7, "wait": true },
+      { "do": "doorState", "id": "D_W1_W2", "state": "open" },
+      { "do": "wait", "s": 1.4 },
+      { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_lobby", "speed": 1.6, "wait": true },
+      { "do": "doorState", "id": "D_W1_W2", "state": "locked" },
+      { "do": "despawn", "npc": "pruitt" },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
+      { "do": "playerControl", "reset": true },
+      { "do": "wait", "s": 7 },
+      { "tag": "radio", "do": "say", "line": "wing_pruitt_hatch" },
+      { "do": "say", "line": "wing_kerrigan_cut" },
+      { "do": "say", "line": "wing_pruitt_empty" },
+      { "do": "sfx", "id": "r16MonsterRoar", "gain": 0.9 },
+      { "do": "say", "line": "wing_pruitt_scream" },
+      { "tag": "alarm", "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "say", "line": "wing_kerrigan_theo_call" },
+      { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "W3", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "W4", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "sfx", "id": "lockdownAlarm", "at": "anchor:wing_vault_spine", "gain": 1.2 },
+      { "do": "setFlag", "flag": "wing_breach" },
+      { "do": "say", "line": "wing_pa_breach", "fixture": "pa_wing_spine" },
+      { "do": "playerLookAt", "target": "npc:kerrigan", "duration": 0.7 },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
+      { "do": "say", "line": "wing_josh_what" },
+      { "do": "say", "line": "wing_kerrigan_offices" },
+      { "tag": "kerrigan_goes", "do": "npcMoveTo", "npc": "kerrigan", "to": "anchor:guard_door", "via": "guard_north", "speed": 3.2, "wait": true },
+      { "do": "doorState", "id": "D_W1_W2", "state": "open" },
+      { "do": "wait", "s": 1.2 },
+      { "do": "npcMoveTo", "npc": "kerrigan", "to": "anchor:guard_lobby", "speed": 3.0, "wait": true },
+      { "do": "doorState", "id": "D_W1_W2", "state": "locked" },
+      { "do": "despawn", "npc": "kerrigan" },
+      { "do": "playerControl", "reset": true },
+      { "do": "completeObjective", "id": "obj_wing_vault_wait" },
+      { "do": "setObjective", "id": "obj_wing_hide" },
+      { "do": "checkpoint", "id": "cp_wing_breach", "label": "Research Wing · Containment Breach" }
+    ]
+  },
+  {
+    "id": "wing_breach_hide",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W4" },
+      "requires": "wing_breach",
+      "unless": "wing_hid"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_hid" },
+      { "do": "doorState", "id": "D_W2_W4", "state": "locked" },
+      { "do": "despawn", "npc": "freight_sci_a" },
+      { "do": "completeObjective", "id": "obj_wing_hide" },
+      { "do": "setObjective", "id": "obj_wing_stay" },
+      { "do": "wait", "s": 3.5 },
+      { "tag": "stalker", "do": "lightState", "room": "W2", "pattern": "dying", "tint": "#ff3a2a" },
+      { "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_w5a_door", "gain": 1.6 },
+      { "do": "doorState", "id": "D_W2_W5a", "state": "jammed" },
+      { "do": "doorPry", "id": "D_W2_W5a", "open": 0.32, "s": 0.35 },
+      { "do": "wait", "s": 0.8 },
+      { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:wing_w5a_door", "gain": 1.4 },
+      { "do": "wait", "s": 2.6 },
+      { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:wing_lab_door", "gain": 1.2 },
+      { "do": "wait", "s": 4 },
+      { "tag": "neil", "do": "say", "line": "wing_neil_radio_hurt" },
+      { "do": "say", "line": "wing_josh_radio_neil" },
+      { "do": "say", "line": "wing_neil_radio_freight" },
+      { "do": "wait", "s": 1.2 },
+      { "do": "sfx", "id": "stalkerLowGrowl", "at": "anchor:wing_freight_door", "gain": 1.2 },
+      { "do": "wait", "s": 6 },
+      { "tag": "kerrigan", "do": "say", "line": "wing_kerrigan_radio_gone" },
+      { "do": "wait", "s": 2.5 },
+      { "tag": "juggernaut", "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_w5b_door", "gain": 2.2 },
+      { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
+      { "do": "doorPry", "id": "D_W2_W5b", "open": 0.55, "s": 0.3 },
+      { "do": "cameraShake", "amount": 0.25, "s": 0.6 },
+      { "do": "sfx", "id": "r16MonsterRoarBlackout", "at": "anchor:wing_w5b_door", "gain": 1.6 },
+      { "do": "wait", "s": 2.2 },
+      { "do": "sfx", "id": "juggernautStep", "at": "anchor:jugg_step_1", "gain": 1.6 },
+      { "do": "sfx", "id": "freightBodyDrag", "at": "anchor:jugg_step_1", "gain": 1.4 },
+      { "do": "wait", "s": 1.6 },
+      { "do": "sfx", "id": "juggernautStep", "at": "anchor:jugg_step_2", "gain": 1.6 },
+      { "do": "sfx", "id": "freightBodyDrag", "at": "anchor:jugg_step_2", "gain": 1.4 },
+      { "do": "wait", "s": 1.6 },
+      { "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_lobby_door", "gain": 1.8 },
+      { "do": "doorState", "id": "D_W1_W2", "state": "open" },
+      { "do": "wait", "s": 1.4 },
+      { "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:guard_lobby", "gain": 1.2 },
+      { "do": "setFlag", "flag": "wing_trails" },
+      { "do": "wait", "s": 6 },
+      { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "completeObjective", "id": "obj_wing_stay" },
+      { "do": "doorState", "id": "D_W2_W4", "state": "closed" },
+      { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W2_W4" },
+      { "do": "setObjective", "id": "obj_wing_trail" },
+      { "do": "checkpoint", "id": "cp_wing_trails", "label": "Research Wing · Research Offices" }
+    ]
+  },
+  {
+    "id": "wing_lobby_fire",
+    "trigger": {
+      "event": "wing:lobby_approach",
+      "requires": "wing_trails",
+      "unless": "wing_fire"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "playerLookAt", "target": "door:D_W1_W2", "duration": 0.8, "wait": true },
+      { "do": "wait", "s": 0.4 },
+      { "tag": "ignite", "do": "sfx", "id": "wingFireIgnite", "at": "anchor:wing_fire_core", "gain": 2.2 },
+      { "do": "setFlag", "flag": "wing_fire" },
+      { "do": "lightState", "room": "W1", "pattern": "fire", "tint": "#ff7a2a" },
+      { "do": "cameraShake", "amount": 0.18, "s": 0.5 },
+      { "do": "wait", "s": 1.2 },
+      { "do": "doorState", "id": "D_W1_W2", "state": "sealed" },
+      { "do": "wait", "s": 2.2 },
+      { "do": "say", "line": "wing_pa_fire", "fixture": "pa_wing_spine" },
+      { "do": "say", "line": "wing_josh_fire" },
+      { "do": "playerControl", "reset": true },
+      { "do": "completeObjective", "id": "obj_wing_trail" },
+      { "do": "doorState", "id": "D_W2_freight", "state": "closed" },
+      { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W2_freight" },
+      { "do": "setObjective", "id": "obj_wing_freight" },
+      { "do": "checkpoint", "id": "cp_wing_fire", "label": "Research Wing · Lobby Fire" }
+    ]
+  },
+  {
+    "id": "wing_breach_restore",
+    "trigger": {
+      "event": "game:mode",
+      "match": { "mode": "playing", "from": "title" },
+      "requires": "wing_breach"
+    },
+    "steps": [
+      { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "despawn", "npc": "kerrigan" },
+      { "do": "despawn", "npc": "pruitt" },
+      { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "W3", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "W4", "pattern": "alarm", "tint": "#ff3a2a" },
+      {
+        "do": "if", "flag": "wing_hid",
+        "then": [
+          { "do": "despawn", "npc": "freight_sci_a" },
+          { "do": "doorState", "id": "D_W2_W5a", "state": "jammed" },
+          { "do": "doorPry", "id": "D_W2_W5a", "open": 0.32, "s": 0 }
+        ]
+      },
+      {
+        "do": "if", "flag": "wing_trails",
+        "then": [
+          { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
+          { "do": "doorPry", "id": "D_W2_W5b", "open": 0.55, "s": 0 },
+          { "do": "if", "flag": "wing_fire", "is": false, "then": [{ "do": "doorState", "id": "D_W1_W2", "state": "open" }] }
+        ]
+      },
+      {
+        "do": "if", "flag": "wing_fire",
+        "then": [
+          { "do": "doorState", "id": "D_W2_freight", "state": "closed" },
+          {
+            "do": "if", "flag": "act_jay",
+            "then": [{ "do": "lightState", "room": "W1", "pattern": "dying", "tint": "#6a4a36" }],
+            "else": [
+              { "do": "doorState", "id": "D_W1_W2", "state": "sealed" },
+              { "do": "lightState", "room": "W1", "pattern": "fire", "tint": "#ff7a2a" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

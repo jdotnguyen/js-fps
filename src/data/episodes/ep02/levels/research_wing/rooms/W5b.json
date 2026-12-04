@@ -28,7 +28,7 @@
   ],
   "pacers": [
     {
-      "id": "vault_b_juggernaut", "creature": "juggernaut", "route": ["w5b_pace_1", "w5b_pace_2", "w5b_pace_3", "w5b_pace_4"], "speed": 0.45, "pause": [2, 5],
+      "id": "vault_b_juggernaut", "creature": "juggernaut", "route": ["w5b_pace_1", "w5b_pace_2", "w5b_pace_3", "w5b_pace_4"], "speed": 0.45, "pause": [2, 5], "hiddenWhen": "wing_vaults_done",
       "roar": { "sounds": ["r16MonsterRoarBlackout", "r16MonsterRoar"], "every": [25, 45], "near": 22, "cutoff": 420, "rate": [0.78, 0.88], "gain": 2.4 }
     }
   ]

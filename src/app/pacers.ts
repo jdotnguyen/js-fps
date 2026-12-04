@@ -4,7 +4,7 @@ import type { SampleName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import type { RoomData } from '../data/types/level.ts';
 import type { PacerBody } from '../render/fx/pacerBodies.ts';
-import { DEFAULT_SPEED, lapPath, PacingRoute, RoarClock } from '../world/pacers.ts';
+import { DEFAULT_SPEED, lapPath, pacerDrawn, PacingRoute, RoarClock } from '../world/pacers.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {
@@ -46,6 +46,8 @@ interface Pacer {
 
 /** A roar comes from about head height of where the creature stands. */
 const ROAR_HEIGHT = 2.5;
+/** The view test's sphere round a pacer's feet, by creature (m): centre height and radius, generous. */
+const VIEW_BOUNDS: Record<string, { y: number; r: number }> = { juggernaut: { y: 2.6, r: 3.6 }, stalker: { y: 0.9, r: 1.8 } };
 
 /** Every pacer listed in the level's rooms, with its room. */
 export function levelPacers(level: PacerLevel): Array<{ room: string; spec: Spec }> {
@@ -62,6 +64,9 @@ export class Pacers {
   private readonly d: PacerDeps;
   private readonly unsubs: Array<() => void> = [];
   private readonly at = new THREE.Vector3();
+  private readonly frustum = new THREE.Frustum();
+  private readonly viewProj = new THREE.Matrix4();
+  private readonly sphere = new THREE.Sphere();
 
   private constructor(list: Pacer[], d: PacerDeps) {
     this.list = list;
@@ -116,13 +121,31 @@ export class Pacers {
     return this.list.map((p) => p.body.root);
   }
 
-  /** One step: walk the shown pacers whose rooms are drawn; roar when due. */
-  update(dt: number, listener: THREE.Vector3): void {
+  /**
+   * One step: walk the shown pacers whose rooms are drawn; roar when due. With `camera`, a pacer told to hide while the
+   * player can see it stays until he cannot (openspec ep02-wing-breach D6); without one it goes at once.
+   */
+  update(dt: number, listener: THREE.Vector3, camera?: THREE.Camera): void {
     const speaking = this.d.speaking();
+    let frustum: THREE.Frustum | null = null;
     for (const p of this.list) {
       const hiddenByFlag = p.spec.hiddenWhen !== undefined && Boolean(this.d.flags()[p.spec.hiddenWhen]);
       const shown = (p.shown ?? true) && !hiddenByFlag;
-      const drawn = shown && this.d.level.roomVisible(p.room);
+      const roomDrawn = this.d.level.roomVisible(p.room);
+      const wasDrawn = p.body.root.visible;
+      let inView = false;
+      if (!shown && wasDrawn && roomDrawn && camera) {
+        if (!frustum) {
+          camera.updateMatrixWorld();
+          this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+          frustum = this.frustum.setFromProjectionMatrix(this.viewProj);
+        }
+        const b = VIEW_BOUNDS[p.spec.creature] ?? { y: 1.5, r: 3 };
+        this.sphere.center.copy(p.body.root.position).setY(p.body.root.position.y + b.y);
+        this.sphere.radius = b.r;
+        inView = frustum.intersectsSphere(this.sphere);
+      }
+      const drawn = pacerDrawn({ shown, roomDrawn, wasDrawn, inView });
       p.body.root.visible = drawn;
       if (drawn) {
         if (p.route.update(dt, p.body.standing)) p.body.walk(p.path, p.spec.speed ?? DEFAULT_SPEED);

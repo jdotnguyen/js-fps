@@ -19,7 +19,7 @@ test('shipped dialogue files are valid', () => {
   assert.ok(library.allLines().length > 0);
   for (const l of library.allLines()) assert.ok(library.speaker(l.speaker));
   const announcements = library.allLines().filter(l => l.speaker === 'pa');
-  assert.equal(announcements.filter(l => l.priority === 'story').length, 10); // 7 in Episode 1, 3 in Episode 2's Freight Storage
+  assert.equal(announcements.filter(l => l.priority === 'story').length, 12); // 7 in Episode 1; in Episode 2, 3 in Freight Storage and 2 in the research wing's breach
   assert.equal(announcements.filter(l => l.priority === 'background').length, 16);
   for (const l of announcements) {
     assert.equal(l.channel, 'pa');

@@ -24,6 +24,6 @@
     { "id": "w5a_pace_4", "pos": [79.8, 0, 55.8] }
   ],
   "pacers": [
-    { "id": "vault_a_stalker", "creature": "stalker", "route": ["w5a_pace_1", "w5a_pace_2", "w5a_pace_3", "w5a_pace_4"], "speed": 0.55, "pause": [2, 6] }
+    { "id": "vault_a_stalker", "creature": "stalker", "route": ["w5a_pace_1", "w5a_pace_2", "w5a_pace_3", "w5a_pace_4"], "speed": 0.55, "pause": [2, 6], "hiddenWhen": "wing_hid" }
   ]
 }

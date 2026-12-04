@@ -4628,5 +4628,21 @@
     ],
     "at": "2026-12-04T06:40:20.265Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_pa_01",
+    "speakers": [
+      "pa"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_pa_breach",
+      "wing_pa_fire"
+    ],
+    "at": "2026-12-04T07:24:26.182Z",
+    "source": "generated"
   }
 ]

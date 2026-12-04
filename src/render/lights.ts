@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { hash2 } from './tex/noise.ts';
 
 /** Light behaviours from ADR-0002. */
-export const LIGHT_PATTERNS = ['steady', 'flicker', 'dying', 'strobe', 'alarm', 'off', 'failing'] as const;
+export const LIGHT_PATTERNS = ['steady', 'flicker', 'dying', 'strobe', 'alarm', 'off', 'failing', 'fire'] as const;
 export type LightPattern = (typeof LIGHT_PATTERNS)[number];
 
 /**
@@ -38,7 +38,20 @@ export function patternValue(pattern: LightPattern, t: number, seed: number, red
       return failingValue(t, seed);
     case 'alarm':
       return 0.55 + 0.45 * Math.sin(t * Math.PI * 2 * (reducedFlashing ? 0.4 : 0.8));
+    case 'fire':
+      return fireValue(t, seed, reducedFlashing);
   }
+}
+
+/**
+ * Firelight (render-lighting spec "Fire light pattern", openspec ep02-wing-breach D7): three summed sines and a slow wander,
+ * an uneven warm flicker between about 0.55 and 1 that never cuts to dark. Reduced flashing: one slow sine within 0.8-1.
+ */
+export function fireValue(t: number, seed: number, reducedFlashing: boolean): number {
+  const p = (seed % 97) * 0.37;
+  if (reducedFlashing) return 0.9 + 0.1 * Math.sin(t * 1.7 + p);
+  const v = 0.78 + 0.1 * Math.sin(t * 7.3 + p) + 0.07 * Math.sin(t * 13.1 + p * 1.7) + 0.05 * Math.sin(t * 23.7 + p * 2.3) + 0.04 * Math.sin(t * 0.9 + p * 0.5);
+  return Math.min(1, Math.max(0.5, v));
 }
 
 /** Failing-tube pattern (render-lighting spec): each window plans a hold, a stutter and, every other window, a dark spell. */

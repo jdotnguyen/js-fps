@@ -98,3 +98,14 @@ export class RoarClock {
     this.quiet = ROAR_QUIET_GAP;
   }
 }
+
+/**
+ * Is a pacer drawn this frame (scenery-creatures "Scenery creatures can be hidden", openspec ep02-wing-breach D6): only
+ * while its room is drawn; when shown, yes; when told to hide while it was drawn and the player can still see it, it
+ * stays until he cannot.
+ */
+export function pacerDrawn(s: { shown: boolean; roomDrawn: boolean; wasDrawn: boolean; inView: boolean }): boolean {
+  if (!s.roomDrawn) return false;
+  if (s.shown) return true;
+  return s.wasDrawn && s.inView;
+}
