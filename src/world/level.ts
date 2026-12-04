@@ -160,6 +160,10 @@ interface GatedProp {
   shownWhen?: string;
   hiddenWhen?: string;
   swapUnseen: boolean;
+  /** Other things the flag shows with the group: a door's blood, which rides on its leaves. */
+  also?: THREE.Object3D[];
+  /** Rooms (besides `room`) whose view keeps a `swapUnseen` change waiting. */
+  alsoRooms?: string[];
 }
 
 /** Should a gated prop be drawn under these flags? */
@@ -1181,7 +1185,11 @@ export class Level implements World, CaptureHost {
         }
       }
       const highlightId = prop.id ?? (typeof prop.params?.['id'] === 'string' ? prop.params['id'] : undefined);
-      if (highlightId !== undefined && this.deps.highlights?.has(`prop:${highlightId}`)) this.keepHighlight(`prop:${highlightId}`, room, staticBefore, out.object, highlightId);
+      if (highlightId !== undefined && this.deps.highlights?.has(`prop:${highlightId}`)) {
+        // A readable page stops glowing once read; a prop shown by a flag glows through its own group, so only while drawn.
+        const doc = prop.kit === 'document' && typeof prop.params?.['doc'] === 'string' ? prop.params['doc'] : undefined;
+        this.keepHighlight(`prop:${highlightId}`, room, staticBefore, out.object, highlightId, gated?.group, doc === undefined ? undefined : `read:${doc}`);
+      }
     }
 
     // Claim light slots.
@@ -1693,6 +1701,7 @@ export class Level implements World, CaptureHost {
 
   private showGated(g: GatedProp, shown: boolean): void {
     g.group.visible = shown;
+    for (const o of g.also ?? []) o.visible = shown;
     for (const c of g.colliders) c.enabled = shown;
   }
 
@@ -1718,7 +1727,7 @@ export class Level implements World, CaptureHost {
     for (const g of this.gatedProps) {
       const want = wantShown(g, flags);
       if (want === g.group.visible) continue;
-      if (g.swapUnseen && frustum && this.roomById.get(g.room)?.visible && frustum.intersectsSphere(g.sphere)) continue;
+      if (g.swapUnseen && frustum && [g.room, ...(g.alsoRooms ?? [])].some((r) => this.roomById.get(r)?.visible) && frustum.intersectsSphere(g.sphere)) continue;
       this.showGated(g, want);
     }
   }
@@ -1880,7 +1889,13 @@ export class Level implements World, CaptureHost {
       rng.fork(d.id),
       this.deps.materials,
       { ...(frontArea !== undefined ? { front: frontArea } : {}), ...(backArea !== undefined ? { back: backArea } : {}) },
-      { porthole: d.params?.['porthole'] === true, window: d.params?.['window'] === 'wire', split: d.params?.['split'] === true, holding: () => (ref ? this.holding(ref) : false) },
+      {
+        porthole: d.params?.['porthole'] === true,
+        window: d.params?.['window'] === 'wire',
+        split: d.params?.['split'] === true,
+        holding: () => (ref ? this.holding(ref) : false),
+        ...(typeof d.params?.['blood'] === 'string' ? { bloodSeed: Math.round(Number(d.params['bloodSeed'] ?? 1)) } : {}),
+      },
     );
     const matrix = cellMatrix(d.cell, d.rot);
     const group = new THREE.Group();
@@ -1926,6 +1941,21 @@ export class Level implements World, CaptureHost {
     };
     ref = door;
     this.doors.push(door);
+    if (typeof d.params?.['blood'] === 'string') {
+      // The blood rides on the leaves; the flag shows it like a `shownWhen` prop, only changing while unseen if asked (level-kit "A glass door can carry blood").
+      const g: GatedProp = {
+        room: d.between[0],
+        alsoRooms: [d.between[1]],
+        group: new THREE.Group(),
+        colliders: [],
+        sphere: new THREE.Sphere(center.clone(), 2),
+        shownWhen: d.params['blood'],
+        swapUnseen: d.params['swapUnseen'] === true,
+        also: visual.blood,
+      };
+      this.gatedProps.push(g);
+      this.showGated(g, false);
+    }
     // A moving door leaf redraws the cached shadow maps it falls in (shadow-rich-rooms D4); the version follows the
     // leaves' pose, so every way a door moves (auto, scripted, pried) counts.
     this.offs.push(this.casters.add(doorCaster(visual.leaves, group, center)));
@@ -1965,17 +1995,18 @@ export class Level implements World, CaptureHost {
    * Keep what the glow needs from a just-integrated prop: the geometry and world matrix of each of its static meshes
    * (they are about to merge into the room), and its live objects (moving or latched props).
    */
-  private keepHighlight(ref: string, room: RoomRuntime, staticFrom: number, root: THREE.Object3D, id: string): void {
+  private keepHighlight(ref: string, room: RoomRuntime, staticFrom: number, root: THREE.Object3D, id: string, gatedGroup?: THREE.Object3D, doneWhen?: string): void {
     const parts = room.staticMeshes.slice(staticFrom).map((m) => ({ geometry: m.geometry, matrix: m.matrixWorld.clone() }));
     const live: THREE.Object3D[] = [];
     const mover = this.movableProps.get(id)?.object;
     if (mover) live.push(mover);
     else root.children.forEach((c) => { if (c.userData.dynamic) live.push(c); });
-    this.highlightSources.set(ref, { room: room.data.id, parts, live });
+    this.highlightSources.set(ref, { room: room.data.id, parts, live, ...(doneWhen !== undefined ? { doneWhen } : {}) });
   }
 
   /** What the glow draws for `prop:<id>`, or null when no objective names it (or the level has none). */
   highlightSource(ref: string): HighlightSource | null {
+    else if (gatedGroup) live.push(gatedGroup); // its meshes have already joined the room group
     return this.highlightSources.get(ref) ?? null;
   }
 

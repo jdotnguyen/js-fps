@@ -469,3 +469,26 @@ Names and wording marked Proposed were chosen overnight for the user to change.*
 - **The vault guards** [Decided: two, in Jay's body model; Proposed: their names]: **Dale Kerrigan**, the senior
   officer, by the book, who stops Josh at the vault desk; and **Theo Pruitt**, younger and joking, who goes to check
   the juggernaut's vault when its readings go wrong and is killed on air.
+
+## Amendment (2026-12-04, Episode 2: the archive in the research offices)
+*The offices' analysts die in the breach and the bookshelf falls; Jay finds TAG's files on the floor. Spec `research-wing`
+("The archive bookshelf falls in the breach", "Three spilled TAG archive files", "The Tokyo uplink on the offices'
+telemetry console"). The decisions below are Proposed: the wording is for the user to change.*
+- **Earlier sites** [Proposed]: TAG ran three stations before Thalassa. **Kessler Deep** closed with no live recovery and
+  a retained tissue archive. **Anvil** gave one live blind, acoustic specimen, moved to Thalassa's Vault A in YR 2.
+  **Meridian** gave one live 5.1 m specimen, designated "B-47", moved to Vault B in YR 3. The two vault creatures are
+  those two; Thalassa's two-deck vaults and six o'clock feedings are older than Voss's lab work.
+- **C-04** [Proposed]: the Trench Survey Core recovered at 14.8 degrees C above ambient, with its dive team not
+  recovered. It was routed to Lab B (Voss) for culture and kept apart from both vaults. The morning Lab B's culture
+  reached the coolant loop (10 MAR, Day -4), Petrakis logged that both vault specimens stopped feeding and stood
+  against their north bulkheads facing Lab B. This is the link between the outbreak and the creatures; no page says what
+  the bloom is (writing rule 5).
+- **Project B-47** [Proposed]: Josh's grant submissions to the Halvard Foundation and the Northern Research Council were
+  declined through TAG's affiliated review panels until Thalassa's offer was the only one left, so his hydrothermal
+  catalyst could be prepared on site as "Batch 47" for the thermal stabilization of B-47 and C-04. Nobody told him
+  either. His first three refusals read, to Jay, as a man being herded.
+- **The Tokyo uplink** [Proposed]: the offices' console shows the surface distress relay "administratively held" by TAG
+  HQ (seven queued) while the telemetry and CCTV uplink to Tokyo is active, feeding Vault A, Vault B, Lab B and CAM 04.
+  TAG watches; it does not call for help. Readable in both acts.
+- **Jay's reaction** [Proposed]: once he has read all three folders, one quiet line: "Two stations before this one. And
+  they just kept going." The search is optional.

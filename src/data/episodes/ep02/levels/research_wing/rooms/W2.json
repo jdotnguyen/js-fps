@@ -76,7 +76,13 @@
     { "kit": "blood_decal", "pos": [82.9, 0, 52.3], "rot": 150, "params": { "variant": "smear", "width": 1.4, "height": 1, "seed": "wing_drag_door" }, "shownWhen": "wing_trails", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [88.1, 0, 75.5], "rot": 148, "params": { "variant": "drop", "width": 0.32, "height": 0.32, "count": 6, "spreadW": 2.4, "spreadH": 0.35, "seed": "wing_neil_1" }, "shownWhen": "wing_trails", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [86, 0, 74.2], "rot": 148, "params": { "variant": "drop", "width": 0.32, "height": 0.32, "count": 6, "spreadW": 2.4, "spreadH": 0.35, "seed": "wing_neil_2" }, "shownWhen": "wing_trails", "swapUnseen": true },
-    { "kit": "blood_decal", "pos": [83.9, 0, 72.9], "rot": 148, "params": { "variant": "smear", "width": 0.5, "height": 0.35, "count": 3, "spreadW": 2, "spreadH": 0.25, "yawJitter": 10, "seed": "wing_neil_3" }, "shownWhen": "wing_trails", "swapUnseen": true }
+    { "kit": "blood_decal", "pos": [83.9, 0, 72.9], "rot": 148, "params": { "variant": "smear", "width": 0.5, "height": 0.35, "count": 3, "spreadW": 2, "spreadH": 0.25, "yawJitter": 10, "seed": "wing_neil_3" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [89.685, 0, 66.82], "rot": 90, "params": { "surface": "wall", "count": 4, "width": 0.18, "height": 0.18, "spreadW": 0.06, "spreadH": 1.6, "y": 1.25, "seed": "w2_door_jamb_s" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [89.685, 0, 69.18], "rot": 90, "params": { "surface": "wall", "count": 4, "width": 0.18, "height": 0.18, "spreadW": 0.06, "spreadH": 1.6, "y": 1.25, "seed": "w2_door_jamb_n" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [89.74, 0, 66.36], "rot": 90, "params": { "surface": "wall", "count": 6, "width": 0.3, "height": 0.3, "spreadW": 0.2, "spreadH": 1.6, "y": 1.25, "seed": "w2_door_wall_s" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [89.74, 0, 69.64], "rot": 90, "params": { "surface": "wall", "count": 6, "width": 0.3, "height": 0.3, "spreadW": 0.2, "spreadH": 1.6, "y": 1.25, "seed": "w2_door_wall_n" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [89.0, 0, 68], "rot": 90, "params": { "variant": "pool", "width": 1.6, "height": 1.8, "seed": "w2_door_pool" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [88.4, 0, 68], "rot": 90, "params": { "variant": "drop", "width": 0.3, "height": 0.3, "count": 8, "spreadW": 0.6, "spreadH": 2.4, "seed": "w2_door_drops" }, "shownWhen": "wing_office_dead", "swapUnseen": true }
   ],
   "npcs": [
     { "id": "kerrigan", "look": "jay", "at": "kerrigan_post", "pose": "idle", "talk": { "prompt": "Talk", "event": "wing:talk_kerrigan" } },

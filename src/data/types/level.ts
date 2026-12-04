@@ -707,6 +707,9 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
       if (d.between[0] === d.between[1]) throw new ValidationError(`${p} > doors[${i}] > between`, 'a door joins two different rooms');
     });
     level.rooms.forEach((r, ri) => {
+      if (d.params?.['blood'] !== undefined && (d.kit !== 'glass_slide' || typeof d.params['blood'] !== 'string' || d.params['blood'] === '')) {
+        throw new ValidationError(`${p} > doors[${i}] > params > blood`, 'a door can carry blood only if it is a glass_slide, and "blood" names a story flag');
+      }
       const rp = `${p} > rooms[${ri}]`;
       (r.visibleFrom ?? []).forEach((x, k) => room(x, `${rp} > visibleFrom[${k}]`));
       // The layout's kits first, so a typo there is reported where it is written rather than in the built pieces.

@@ -333,8 +333,9 @@ const WING_DOORS = [
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
   'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_trails', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
-  // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the directive read, the dock reached.
-  'wing_jay_goal', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock',
+  // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the spine entered (the archive search starts, ep02-w4-story-archives D7),
+  // the directive read, the dock reached; then the optional archive search done, which no jump's `upTo` reaches.
+  'wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock', 'wing_jay_archives',
 ] as const;
 /**
  * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
@@ -345,10 +346,13 @@ const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_voss_called'
 const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
 const WING_OBJECTIVES = [
-  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_comms', 'obj_wing_dispatch', 'obj_wing_jay_dock',
+  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_comms', 'obj_wing_dispatch', 'obj_wing_jay_dock', 'opt_wing_archives',
 ] as const;
 /** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
-const WING_DOCUMENTS = ['wing_vault_signin', 'wing_vault_b_record', 'wing_josh_badge', 'wing_batch47_label', 'wing_hale_directive'] as const;
+const WING_DOCUMENTS = [
+  'wing_vault_signin', 'wing_vault_b_record', 'wing_josh_badge', 'wing_batch47_label', 'wing_hale_directive',
+  'wing_vault_transfers', 'wing_core_segregation', 'wing_b47_acquisition', 'wing_tokyo_uplink',
+] as const;
 /** Seconds after a story line ends before a tutorial pop-up may open (none between the lines of one exchange). */
 const TUTORIAL_STORY_GAP = 1.5;
 /** Freight storage played through to its escape (ep02-josh-death D9): the jumps out of freight set its four flags. */
@@ -382,8 +386,9 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   // Jay's pass (ep02-jay-pass D11): the burnt lobby, the spine outside the open Specimen Vault, and the dock's
   // decontamination room with the directive read; the restore's `wing:jay_state` puts the wing as a load would.
   jay_lobby: { anchor: 'jay_lobby_jump', flags: upTo('wing_jay_goal'), objectives: ['obj_wing_jay_dock'], then: 'wing_breach_restore' },
-  jay_vaults: { anchor: 'jay_vaults_jump', flags: upTo('wing_jay_badge'), objectives: ['obj_wing_jay_dock'], then: 'wing_breach_restore' },
-  jay_dock: { anchor: 'jay_dock_jump', flags: { ...upTo('wing_case_found'), 'read:wing_hale_directive': true }, objectives: ['obj_wing_jay_dock'], then: 'wing_breach_restore' },
+  // The spine has been entered by then, so the optional archive search is open (ep02-w4-story-archives D7).
+  jay_vaults: { anchor: 'jay_vaults_jump', flags: upTo('wing_jay_spine'), objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
+  jay_dock: { anchor: 'jay_dock_jump', flags: { ...upTo('wing_case_found'), 'read:wing_hale_directive': true }, objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
 };
 
 /** The anchor a freight or wing jump lands at, or null for any other jump. */
