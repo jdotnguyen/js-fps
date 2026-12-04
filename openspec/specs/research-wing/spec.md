@@ -109,6 +109,23 @@ two of its cells. Dressing SHALL keep the walking routes between doors clear.
 - **THEN** the vault beyond is pitch black but for one dim warm lamp hanging over the juggernaut, which sits still and
   is barely made out: the top of its head and its shoulders, the rest of it lost in the dark
 
+### Requirement: Carts parked in the spine
+The spine SHALL hold imported carts (`docs/imported-props.md`): one golf cart (`golf_cart`) parked parallel to the
+south wall in front of the dock decontamination room's window, facing west, and four commercial carts
+(`commercial_cart`) standing lengthwise against the walls, two on each side in the stretch between the specimen vaults'
+doors and the freight and office doors, each a little off square. No cart SHALL stand in front of a door (its 2 m
+opening and half a metre either side), inside the central 3 m aisle, or on another cart. The spine SHALL hold no PPE
+racks. Both models are CC BY 4.0 and are credited in `CREDITS.md`.
+
+#### Scenario: Looking at the dock window
+- **WHEN** the player stands in the spine near its south end
+- **THEN** the golf cart is parked at the pane into the dock decontamination room, beside the door to it, and the door
+  is not blocked
+
+#### Scenario: Walking the spine
+- **WHEN** the player walks the spine past the vault doors
+- **THEN** commercial carts stand against both walls, no door is blocked, and no PPE rack stands in the spine
+
 ### Requirement: Decontamination room finishes and glazing
 Both decontamination rooms SHALL use seamless cool grey epoxy (`deconFloor`) with stainless floor drains and overhead
 stainless spray bars. Dock Decontamination (`W9`) SHALL have split doors and double-glazed windows with each side

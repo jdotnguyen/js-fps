@@ -120,6 +120,26 @@
         "url": "https://3dmodelscc0.itch.io/free-cc0-industrial-3d-models"
       }
     },
+    "commercial_cart": {
+      "url": "assets/models/props/commercial_cart.glb",
+      "size": [
+        0.934,
+        1.056,
+        1.894
+      ],
+      "triangles": 2876,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 3145728,
+      "bytes": 437636,
+      "parts": [],
+      "source": {
+        "title": "Commercial Cart",
+        "author": "Sean Thomas",
+        "licence": "CC BY 4.0",
+        "url": "https://sketchfab.com/3d-models/commercial-cart-0054167542994860b6156ebc1c158997"
+      }
+    },
     "electrical_box": {
       "url": "assets/models/props/electrical_box.glb",
       "size": [
@@ -178,6 +198,26 @@
         "author": "3dmodelscc0",
         "licence": "CC0",
         "url": "https://3dmodelscc0.itch.io/free-cc0-industrial-3d-models"
+      }
+    },
+    "golf_cart": {
+      "url": "assets/models/props/golf_cart.glb",
+      "size": [
+        1.282,
+        1.749,
+        2.374
+      ],
+      "triangles": 3728,
+      "materials": 2,
+      "transparentMaterials": 1,
+      "texturePixels": 8388608,
+      "bytes": 263832,
+      "parts": [],
+      "source": {
+        "title": "area 9 golf cart",
+        "author": "maxdragonn",
+        "licence": "CC BY 4.0",
+        "url": "https://sketchfab.com/3d-models/area-9-golf-cart-5fd13a5303af4f3bbbba993dad35f788"
       }
     },
     "lab_cabinet": {

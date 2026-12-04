@@ -163,6 +163,29 @@
       "triBudget": 1500,
       "texturePxPerM": 512,
       "front": "+x"
+    },
+    {
+      "id": "golf_cart",
+      "source": "area_9_golf_cart.glb",
+      "licence": "CC BY 4.0",
+      "author": "maxdragonn",
+      "title": "area 9 golf cart",
+      "url": "https://sketchfab.com/3d-models/area-9-golf-cart-5fd13a5303af4f3bbbba993dad35f788",
+      "height": 1.75,
+      "triBudget": 4000,
+      "texturePxPerM": 512,
+      "front": "-x"
+    },
+    {
+      "id": "commercial_cart",
+      "source": "commercial_cart.glb",
+      "licence": "CC BY 4.0",
+      "author": "Sean Thomas",
+      "title": "Commercial Cart",
+      "url": "https://sketchfab.com/3d-models/commercial-cart-0054167542994860b6156ebc1c158997",
+      "height": 1.06,
+      "triBudget": 3000,
+      "texturePxPerM": 512
     }
   ]
 }
