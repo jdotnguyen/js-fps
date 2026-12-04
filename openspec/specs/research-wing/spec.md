@@ -1027,3 +1027,10 @@ The Research Spine SHALL have a PPE stand opposite the offices and a steel trans
 #### Scenario: Returning to the spine
 - **WHEN** Josh leaves the lab after the breach, Jay later traverses the spine, or an aftermath save is loaded
 - **THEN** the tipped stand, cart and spilled gear are in place with clear routes, and loading the aftermath makes no crash replay.
+
+### Requirement: Wall-mounted furniture clears the wall's relief
+The Sector Comms Post's rail-comms console (`W7`) and the Docking Bay's "BERTH W-1" sign (`W8`) SHALL stand clear of the wall panels and pilasters behind them, so no part of either is hidden inside the wall. The console SHALL stand 0.28 m further from the wall, with Heins's post and the console camera anchor moved to match, and the sign SHALL hang in front of the pilaster that reaches its back.
+
+#### Scenario: Looking at the comms console and the berth sign
+- **WHEN** the player looks at the rail-comms console in `W7` or the berth sign above the Docking Bay's console bank
+- **THEN** neither clips into the wall, and the whole sign face is readable
