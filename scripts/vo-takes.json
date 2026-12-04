@@ -4644,5 +4644,50 @@
     ],
     "at": "2026-12-04T07:24:26.182Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_what"
+    ],
+    "at": "2026-12-04T07:40:56.973Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_radio_neil"
+    ],
+    "at": "2026-12-04T07:41:02.710Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_fire"
+    ],
+    "at": "2026-12-04T07:41:10.026Z",
+    "source": "generated"
   }
 ]

@@ -109,7 +109,7 @@
       "direction": "frightened and lost, half to himself and half to the guard, voice raised over the alarm",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_josh_what.mp3",
       "minDuration": 1.8,
       "choices": []
     },
@@ -146,7 +146,7 @@
       "direction": "whispering into a station radio, crouched and scared, urgent",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_josh_radio_neil.mp3",
       "minDuration": 2.8,
       "choices": []
     },
@@ -194,7 +194,7 @@
       "direction": "to himself, stunned, staring at the fire behind the door window; then pulling himself together and remembering",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_josh_fire.mp3",
       "minDuration": 3.2,
       "choices": []
     }
