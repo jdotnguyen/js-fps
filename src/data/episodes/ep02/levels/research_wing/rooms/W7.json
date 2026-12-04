@@ -19,7 +19,7 @@
   ],
   "props": [
     { "kit": "security_monitor", "pos": [63.4, 0, 50.45], "rot": 180, "params": { "id": "w7_r16_cams", "camera": "CAM 09  R16 CONCOURSE", "feed": "static" } },
-    { "kit": "console_bank", "pos": [66.1, 0, 50.5], "rot": 180, "params": { "width": 2.6, "mode": "security", "notice": "TRANSIT LINE 01 · SECTOR B|R16 CAMERAS: OFFLINE|CONCOURSE LOCKDOWN: ENGAGED" } },
+    { "kit": "console_bank", "pos": [66.1, 0, 50.78], "rot": 180, "params": { "width": 2.6, "mode": "security", "notice": "TRANSIT LINE 01 · SECTOR B|R16 CAMERAS: OFFLINE|CONCOURSE LOCKDOWN: ENGAGED" } },
     { "kit": "emergency_beacon", "pos": [67.3, 0.9, 50.45] },
     { "kit": "wall_clock", "pos": [68.6, 0, 50.31], "rot": 180, "params": { "y": 2.8 } },
     { "kit": "office_desk", "pos": [66.9, 0, 53.2], "rot": 0, "params": { "width": 1.4, "top": "panel", "papers": 3 } },
@@ -34,9 +34,9 @@
     { "id": "heins_out", "points": [[65.4, 0, 52.0], [63.2, 0, 52.0], [60.4, 0, 52.0]] }
   ],
   "anchors": [
-    { "id": "heins_comms", "pos": [66.1, 0, 51.35], "yaw": 0 },
+    { "id": "heins_comms", "pos": [66.1, 0, 51.65], "yaw": 0 },
     { "id": "wing_comms_jump", "pos": [68.9, 0, 52.6], "yaw": 60 },
     { "id": "josh_comms_jump", "pos": [69.2, 0, 52.0], "yaw": 90 },
-    { "id": "w7_console", "pos": [66.1, 1.2, 50.6] }
+    { "id": "w7_console", "pos": [66.1, 1.2, 50.88] }
   ]
 }

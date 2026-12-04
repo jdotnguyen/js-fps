@@ -43,7 +43,7 @@
     { "kit": "cable_tray", "pos": [78, 0, 91.2], "params": { "length": 7, "ceiling": 4.5, "drop": 0.35 } },
 
     { "kit": "console_bank", "pos": [86, 0, 101.2], "rot": 0, "params": { "width": 3.2, "mode": "control", "notice": "RESEARCH WING DOCK · BERTH W-1|MOON POOL: OPEN · EQUALISED|SUB TRAFFIC: TAG PERSONNEL ONLY|DEPARTURES ON DIRECTOR'S AUTHORITY" } },
-    { "kit": "freight_sign", "pos": [86, 0, 101.72], "rot": 0, "params": { "title": "BERTH W-1", "sub": "PERSONNEL SUB  ·  TAG RESEARCH", "accent": "cyan", "width": 2.6, "height": 0.58, "y": 3.2 } },
+    { "kit": "freight_sign", "pos": [86, 0, 101.5], "rot": 0, "params": { "title": "BERTH W-1", "sub": "PERSONNEL SUB  ·  TAG RESEARCH", "accent": "cyan", "width": 2.6, "height": 0.58, "y": 3.2 } },
     { "kit": "storage_shelf", "pos": [89.6, 0, 101.3], "params": { "width": 2 } },
     { "kit": "freight_bollard", "pos": [81.5, 0, 98.5] },
     { "kit": "freight_bollard", "pos": [90.5, 0, 98.5] },
