@@ -1,9 +1,8 @@
 # Character backgrounds (writer's bible)
 
 Companion to ADR-0022. ADR-0022 holds the decisions; this file holds the depth behind them.
-Status: Accepted (Justin confirmed Okafor's platform-fire past, Priya as the R08 victim, and the supporting-cast names) / Proposed (everything else). Fixed by earlier decisions and not reopened here: Giles hides the
-wound for his contract and his daughter; Okafor never suspects him and steps toward him at the
-reveal; the player is **Jay**, silent, with **no written backstory with anyone** in the squad.
+Status: Accepted (Justin confirmed Okafor's platform-fire past, Priya as the R08 victim, and the supporting-cast names) / Proposed (everything else). Fixed by earlier decisions and not reopened here: the
+player is **Jay**, silent, with **no written backstory with anyone** in the squad.
 
 ## How to use this file
 - **Iceberg rule.** Write the whole character here; show maybe a tenth of it in the slice. The
@@ -27,7 +26,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
   **Mara** (9) topside. Giles is the parent who sends money and voice messages, not the one who
   shows up, and he knows it.
 - Mara is in a good school he can only afford on deep-station hazard pay. One more two-year
-  contract and her place is paid through to the end. This is the whole of why he stays quiet.
+  contract and her place is paid through to the end. This is the whole of why he stays.
 
 ### At Thalassa (2 years)
 - Systems engineer on a TAG maintenance contract: pressure, power, ventilation, coolant. Knows the
@@ -44,19 +43,10 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
   is right.
 - He doesn't know what Lab B does and has made a point of not asking.
 
-### The three days (truth, for the writers)
-| Day | What happened |
-|---|---|
-| -3 | Called to a coolant leak on the line that passes through Lab B's service wall. A lab-side access panel was warped from the inside; he cut his forearm on its edge. The coolant was warm, which it never is. Through the panel gap he saw something on the lab floor that looked like roots in a person's shape. He sealed the panel, logged "leak repaired" and said nothing. |
-| -2 | The cut won't close properly and itches under the skin. He starts wearing long sleeves. Lab B goes into "routine quarantine". He understands what that means and decides it can't mean him. |
-| -1 | Fingers twitch while he works. Short with people for the first time in two years. Calls Mara, talks about nothing for twenty minutes. |
-| 0 (slice) | Arrives for the morning shift and does what he always does: makes it funny. |
-
 ### Personality in depth
 - **Humour as load-bearing structure.** Jokes are how he keeps a situation from being serious.
   The more frightened he is, the more he jokes, which is why he is so funny in the slice.
-- **Competence is his dignity.** He is never wrong about machines. When the bloom starts taking
-  his hands, the first thing he loses is the one thing he was sure of.
+- **Competence is his dignity.** He is never wrong about machines.
 - **Talks to machines, not to people, about feelings.** "Come on, sweetheart, hold for me" to a
   pressure door is the closest he gets to saying he's scared.
 - **Small kindnesses, offhand.** Fixes the cook's broken kettle without being asked; holds doors.
@@ -66,16 +56,13 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 ### Habits and props
 - A worn multitool on his belt, the grip wrapped in electrical tape.
 - A photo of Mara taped inside the lid of his toolbox (seen when he opens it at a panel).
-- Long sleeves, cuffs pulled down. Rubs his forearm when he thinks no one is looking.
 - Drinks two coffees, always argues for a third.
-- Hums tunelessly while working; the hum stops at infection stage 3.
+- Hums tunelessly while working.
 
 ### Surfaces as
-- Intro: forearm rubbing, "slept on it wrong", coffee bargaining with Okafor.
+- Intro: coffee bargaining with Okafor.
 - R06 panel: toolbox lid opens, the photo is visible for a second; "come on, sweetheart".
-- R07: "cut it on the panel" (half true: it *was* a panel, three days ago).
 - Late quiet moment: the one Mara line (e.g. "My kid thinks I fix submarines. Close enough.").
-- Reveal: "Three days. The Lab B panel. I was going to say after the shift."
 
 ---
 
@@ -105,18 +92,15 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 ### What he believes about TAG and Lab B
 - He believes Lab B is running something biological without the containment it should have, and
   that "routine quarantine" is paperwork covering it. He is right.
-- He has not connected it to Giles at all. Giles is his friend, Giles is a pipe man, and Giles
-  says he slept on his arm. He believes him **completely** [Decided].
 
 ### Personality in depth
 - **Calm as discipline, not temperament.** He is not naturally calm; he practises it. In the
   slice, the moments his voice drops are the moments he is most afraid.
 - **Notices everything, accuses no one.** "It's not a diagnosis. It's an observation." He gives
-  people the dignity of telling him themselves. That habit is exactly how he misses Giles.
+  people the dignity of telling him themselves.
 - **Orders as care.** "Sit." "One coffee." "Eat something." Short commands are how he says he
   cares; he would be embarrassed to say it any other way.
-- **Flaw:** trusts people to tell him the truth about their own bodies. With every stranger he is
-  thorough; with his friend he took the joke.
+- **Flaw:** trusts people to tell him the truth about their own bodies.
 
 ### Habits and props
 - A penlight in his breast pocket, clicks it when thinking.
@@ -125,11 +109,10 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 - A small notebook; writes down every patient's name, including the dead.
 
 ### Surfaces as
-- Intro: "It's not a diagnosis. It's an observation." "Arm bothering you?"
+- Intro: "It's not a diagnosis. It's an observation."
 - R05: "Legs! Take its legs!" — the surgeon finding the practical answer before anyone else.
 - R08: talks Priya down over the intercom and tells her she is fine; watches her killed through the glass, says her name once, and writes it in his notebook. "I told her she was fine."
 - Biometric door (R09): his specialist moment; he hesitates before badging into the med lab.
-- Reveal: steps toward Giles ("August-"); his guilt is that he never once doubted him.
 
 ---
 
@@ -151,7 +134,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 - Lab B grew a deep-vent organism, a fungal-like colony that spreads through warm fluids and
   rewrites tissue toward its own growth. Researchers nicknamed it **the bloom** for how it opens.
 - It got into the coolant loop that passes through Lab B's service wall about four days before
-  the slice. Giles's cut was the first exposure outside the lab.
+  the slice.
 - TAG's response: quarantine Lab B, keep working, file it as routine. The lab team were already
   turning by the time of the slice.
 
@@ -163,7 +146,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 | Before -10 | The first core reaches Lab B. |
 | -10 | Lab B begins live culture work. |
 | -4 | Containment breach into the coolant loop; first researcher symptomatic. |
-| -3 | Giles cuts his arm on the Lab B panel. The Halcyon, bringing the second core down, sends its distress call (cold open). |
+| -3 | The Halcyon, bringing the second core down, sends its distress call (cold open). |
 | -2 | "Routine quarantine" of Lab B announced. Okafor's third records request goes unanswered. |
 | -1 | Lab B stops eating in the mess (the tech's line in the intro). |
 | 0 | The slice: the drop in R04, lockdown, the long morning. |
@@ -188,7 +171,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 
 ## Relationships map
 - **Giles ↔ Okafor:** close friends, two years, Thursday coffee. Giles makes him laugh; Okafor
-  stitches him up. The reveal breaks this.
+  stitches him up.
 - **Okafor ↔ Priya:** mentor and nurse; she's the closest thing he has to family aboard. Her death
   in R08 is the moment his calm cracks for the first time.
 - **Giles ↔ Bram:** two contractors; Giles fixes his kitchen things, Bram saves him the last pastry.
@@ -197,8 +180,8 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 
 ## Writing rules that follow from all this
 1. Giles never says he is afraid. Okafor never says he cares. Show both through action.
-2. Giles's jokes get faster through the slice and stop at stage 3; his humming stops with them.
-3. Okafor says a person's name only when it matters (Priya once; "August" at the reveal).
+2. Giles's jokes get faster through the slice as he gets more frightened.
+3. Okafor says a person's name only when it matters (Priya once).
 4. TAG never uses active voice.
 5. Nobody explains the bloom fully. Voss's log comes closest.
 
@@ -209,7 +192,7 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 | Skin | Fair, weathered | Deep brown |
 | Hair | Dark brown, short, receding at the temples | Shaved head |
 | Face | Narrow jaw, three-day stubble, dark circles (tired) | Broad nose, clean-shaven, steady eyes |
-| Outfit | Rust-orange TAG coverall, sleeves **down** (hiding the arm), hi-vis arm bands, grease stains | Light-blue scrubs under a long white lab coat |
+| Outfit | Rust-orange TAG coverall, sleeves down, hi-vis arm bands, grease stains | Light-blue scrubs under a long white lab coat |
 | Props | Multitool on the right hip, tool pouches, chest ID patch | Stethoscope round the neck (the body shows no glasses or penlight; they stay habits in the writing) |
 | Silhouette read | Orange, lean, hi-vis stripes | White coat over blue, stethoscope |
 
@@ -245,9 +228,8 @@ reveal; the player is **Jay**, silent, with **no written backstory with anyone**
 - **Okafor** [Decided]: after her death he switches off the intercom, writes her name in his notebook, and says
   "I told her she was fine." and "Med lab's through there." Nobody mentions TAG in the aftermath; the lockdown order
   (administration, "routine") is on the security console, read by Giles during the rescue.
-- **Giles** [Decided]: he is **not infected** any more. The R06 and R07 infection beats are cut; the intro's arm line
-  stays. The cliffhanger reveal will be rewritten around another character (not yet written); the write-up of his
-  infection above and the climax are stale until then.
+- **Giles** [Decided]: he is **not infected**. The storyline of a hidden infected cut, his tells and a cliffhanger
+  reveal is cancelled, and nothing in the game hints at it.
 
 ## Amendment (2026-11-20, overhaul-priya-r08-death)
 *Superseded where it differs by the 2026-11-22 amendment above: there is no drag, she lies by the glass, and the stinger is the CAM 04 medical bay feed.*
@@ -337,7 +319,8 @@ stay true, but the post-credits scene no longer shows them.*
 - **Voice** [Decided]: Gemini `Iapetus`, shared with the minor `crew_maint`. Pin `gemini-3.1-flash-tts-preview`
   [Proposed], and test one batch first. His `voCast.ts` entry is added when his lines are.
 - **Body** [Decided]: [Nathan Animated 003 - Walking 3D Man](https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc)
-  by Renderpeople, listed as CC BY 4.0 and tagged `noai`. Not imported yet; its `CREDITS.md` row is added with the asset.
+  by Renderpeople, listed as CC BY 4.0 and tagged `noai`. Imported as `josh` (`src/data/cast/josh/body.json`, built by
+  `scripts/fix-josh-glb.mjs`), with its `CREDITS.md` row; the rig has a weighted jaw.
   The downloads are outside the repo, in the user's Downloads folder:
   `nathan_animated_003_-_walking_3d_man.glb` (1.8 MB) and `nathan-animated-003-walking-3d-man/`
   (`source/rp_nathan_animated_003_walking.fbx`, `textures/rp_nathan_animated_003_dif.jpeg`).
@@ -350,3 +333,72 @@ stay true, but the post-credits scene no longer shows them.*
 - **Size** [Decided]: Episode 2 can be about as large as Episode 1.
 - **Open**: how much of Josh's day around the playable freight hall is scripted, where the juggernaut comes from, and whether Episode 2 gets
   its own level that reuses the `R16` rooms.
+
+## Amendment (2026-12-02, Episode 2 opening: the radio and the sub)
+*Planned in [ep02-sub-descent-cinematic](../openspec/changes/ep02-sub-descent-cinematic/proposal.md). It replaces the
+"Opening" note of the 2026-11-30 amendment above. Josh still arrives by personnel sub on day 0.*
+- **Josh is complicit, not a villain** [Decided]: TAG gave him the job and the Batch 47 project. In return he agreed,
+  gratefully and without asking why, to send his readings from Voss's lab to TAG and not through her, and to carry a
+  sealed case down. He is not a TAG agent like Hale; he is a man who said yes to his career.
+- **The sealed case** [Decided]: a small hard case with a TAG mark and a tamper seal. It is never opened or explained.
+  He says he hasn't opened it.
+- **The sub call** [Decided]: Episode 2's opening cutscene. Josh is alone in the descending sub, on the phone to TAG.
+  Only his side is heard; the caller is an unintelligible murmur bleeding from his wireless earbud (Topside's voice,
+  never named or subtitled). Outside, the sub's lamps light fish and plankton, and once, during the call, something
+  vast slides along the edge of the light. He never knows. The signal breaks up, Thalassa's lights come up out of the
+  dark, and the scene ends on the clamps in the moon pool.
+- **The rework** [Decided, 2026-12-03, after the first play-through]: the scene never leaves the cabin. Josh sits in
+  the front seat facing a wide forward viewport over the console, his hands resting on his thighs, and takes the call
+  on a wireless earbud in his right ear. The ocean scrolls past the viewport and the portholes. His face is not seen
+  until the docking: the last shot faces him from the console as the moon pool's light runs down his face.
+- **The phone** [Decided]: it lies face-up on the console, its screen lit for the whole call. It shows only the call
+  (a running timer, signal bars), never who is calling. At the dropout the bars go and the timer stops.
+- **The papers** [Decided: the three papers; Proposed: their details; now on a table, see the dossier]: behind him, his TAG offer letter,
+  the dive team's missing-persons notice and a lab report blacked out but for its heading. Proposed wording: the letter
+  names Dr. Josh Burrill, Research Scientist, Lab B, Thalassa Deep, start date 14 March, project Batch 47; the notice
+  names the two saturation divers LUND, Anders and SATO, Mika, last contact 25 February (day -17), survey day 11,
+  trench wall, helmet channel 2, search suspended 2 March, "NOT RECOVERED". It is text only, with no photographs. The
+  report is "REF. B-47 · RESTRICTED", prepared for head office, its findings redacted, "Recommendation: proceed." It
+  names no organism, sample source or origin (writing rule 5).
+- **Nick Cousineau** [Decided 2026-12-03]: a detective Josh had asked about TAG. In the sub his own phone, on the table
+  behind him, lights with Nick's texts from the night before ("I looked into that TAG company you mentioned.",
+  "Something's not right with them, Josh.", 10 missed calls, "Call me back.") and a new one: "I just got some
+  information on the sample you said you were bringing down there. DO NOT GO." Nick calls; the phone dies at 1%, and
+  Josh never reads it. An "Aiden", who told Nick where Josh was going, is set aside for now.
+- **The dossier** [Decided, 2026-12-03: the rejections, Voss's email, the badge; decided after the user's note the same
+  day: the papers fanned in a half circle on a table under a dim lamp, his own highlighter, hints left by TAG's bars,
+  two rejections; Proposed: the wording]: the papers lie fanned in a half circle on a fold-down table aft, under a
+  small lamp; the buff TAG personnel folder they came from, tabbed "BURRILL, J.", lies open and empty on the bench. At the
+  edge of the fan, two grant rejections, each headed "We regret to inform you", from institutions that do not exist: the
+  Halvard Institute of Marine Sciences (3 June) and the Northern Research Council (8 September). Then his offer letter;
+  the lab report; a station circular of 12 March ("Coolant readings above normal are to be logged, not reported." Lab B
+  "has been placed under routine quarantine", its staff's meals "are to be taken separately", and "Lab B induction:
+  14 March, 0900"); Voss's welcome email; and the missing-persons notice on top. Voss's email is printed, a paperclip on
+  its corner: "Glad to have you. Lab B runs cold, so bring a jumper. See you at the dock. Lena." It is dated 11 March.
+  Josh has been through them with a yellow highlighter, marking what mattered to him: "Research Scientist", "Batch 47",
+  his induction, and Voss's line about the cold. What matters to the player is what TAG's bars missed: one line of the
+  report's findings where the bar falls short of "temperature above", and the circular left plain. The notice's "NOT
+  RECOVERED" is ringed twice in red, by someone else's hand. None of it names the organism, the cores, the Halcyon or what
+  is in the lab (writing rule 5). His provisional badge, THALASSA DEEP · BURRILL, J. · LAB B, lies on its lanyard on the
+  table in front of the fan, with a dashed "PHOTO PENDING" box where the photo goes. One wide of the table, then brief
+  close-ups on those phrases, back to back.
+- **The manifest** [Decided, 2026-12-03: there is one and it is subtly wrong; Proposed: its wording]: a clipboard on
+  the console beside the phone, "PS-2 · PASSENGER MANIFEST": PAX 1: BURRILL, J. (Dr.), Baggage: 1 holdall, Cargo: NIL.
+  The sealed case on the seat beside him is not on it. Nothing points this out: the camera only reaches the manifest
+  as the phone shot ends, for a viewer paying attention.
+- **The cold open ladder** [Decided]: each episode opens with a radio call on black, earlier than the one before,
+  and its card names the real gap to the episode's start:
+
+  | Episode | Call | Day | Card |
+  |---|---|---|---|
+  | 1 | The Halcyon's crew | -3 | THREE DAYS LATER |
+  | 2 | TAG's dive team on the trench wall | -17 | SEVENTEEN DAYS LATER |
+  | 3 | Meridian | months before | FOUR MONTHS LATER |
+  | 4 | Anvil | a year+ before | ONE YEAR LATER |
+  | 5 | Kessler Deep, the first station | years before | SIX YEARS LATER |
+
+- **The trench dive** [Decided]: the expedition's last day is day -17. Core four comes up warm in a diver's hands, then
+  something shows on the wall in their lights and the channel is cut. The cores were recovered and the dive team was
+  not: this is what Topside meant by "they're resting". The aftermath card says so without naming the bloom.
+- **Episode 2's cold open text** [Decided]: lead lines "TAG SURVEY VESSEL · DIVE CONTROL" and "DAY 11 · TRENCH WALL ·
+  HELMET CHANNEL 2"; aftermath "CORES RECOVERED: 4 · DIVE TEAM: NOT RECOVERED"; then "SEVENTEEN DAYS LATER".

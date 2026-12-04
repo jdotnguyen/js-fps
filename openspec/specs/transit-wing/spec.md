@@ -362,17 +362,13 @@ While keeping base wall and floor textures clean, `R16a` (platform floor, west s
 - **THEN** the dock and concourse drop to pitch black on blackout, individual named lights flash cleanly on demand, and the red beacons on the flanking `R16a` dock walls spin their volumetric beams (or hold a steady red lens when `reducedFlashing` is active), resetting to off on level reset
 
 ### Requirement: R11 Power Bay cautious entry and Giles's casual diagnosis
-When Jay opens `D_R10_R11` after completing the `R10` valve sequence, `R11` SHALL play a non-combat narrative beat instead of the legacy wave-defense climax or Giles infection cliffhanger. Jay SHALL remark briefly on entry that it is pitch dark and that this cannot be good, with no other exchange before Giles speaks; Giles SHALL calmly walk past them to the west-wall terminal (`r11_giles_task`), casually noting it is just the power bay, diagnose the tripped transit sub-grid, and voice his realization before starting the generators. Jay's line SHALL follow the door opening, and Okafor SHALL NOT walk to his own spot in the bay before Giles has reached the terminal.
+When Jay opens `D_R10_R11` after completing the `R10` valve sequence, `R11` SHALL play a non-combat narrative beat instead of the legacy wave-defense climax. Jay SHALL remark briefly on entry that it is pitch dark and that this cannot be good, with no other exchange before Giles speaks; Giles SHALL calmly walk past them to the west-wall terminal (`r11_giles_task`), casually noting it is just the power bay, diagnose the tripped transit sub-grid, and voice his realization before starting the generators. Jay's line SHALL follow the door opening, and Okafor SHALL NOT walk to his own spot in the bay before Giles has reached the terminal.
 
 #### Scenario: Entering the dark Power Bay from R10
 - **WHEN** Jay opens `D_R10_R11` with `valve_done` set
 - **THEN** Jay says one short line about the dark bay while no enemies spawn
 - **AND** Giles calmly walks past them to `r11_giles_task`, casually telling them it is just the power room, inspects the terminal, and calls out his diagnosis before beginning the power-up phases
 - **AND** Okafor sets off for `r11_okafor_end` only once Giles has reached the terminal
-
-#### Scenario: No Giles infection escalation or cliffhanger in R11
-- **WHEN** the `R11` Power Bay sequence runs or restores from checkpoint
-- **THEN** `giles.infectionStage` remains `0`, `giles.bandaged` remains `false`, `reveal:trail` is never emitted, and Giles does not confess an injury or transform
 
 ### Requirement: Phased generator startup rumble and progression to R13d
 During the `R11` power-up sequence, Giles SHALL throw the Phase 1 breaker with an audible click, react with a confused line while diagnosing the fault at his console, and only then cue Jay; Phase 1 SHALL pause until Giles cues Jay via VO to the small terminal right of his console and Jay solves its circuit-routing puzzle, energizing Bank 1 (`r11_bank_1a`/`1b`) with `generatorPhase1`. Phase 2 SHALL pause until Giles calls out the dead battery via VO, turns around toward `platform_trolley`, and points at the spare cell while Jay pulls the dock lever to drop the dead battery and inserts the fresh cell (auto-locking the lever), energizing Bank 2 (`r11_bank_2a`/`2b`) with `generatorPhase2`. `D_R13d_R11` SHALL NOT open before Giles's Phase 3 line has played. Phase 3 SHALL run automatically to energize Bank 3 (`r11_bank_3a`/`3b`) with `generatorPhase3`, set `r11_powered`, open `D_R13d_R11`, save `cp_r11_powered`, and guide the player east through `R13d` toward `R15a` Departure Boarding Bay with no combat spawns.
