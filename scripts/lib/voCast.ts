@@ -328,6 +328,21 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: '30s male TAG synthesis technician (Neil Ashby) in the research wing; friendly, quick and a little too talkative with the first new face in weeks. In Freight Storage he is already bled out, a weak, wet, failing voice; the direction of each line says which.',
   },
+  // The research wing's vault guards (openspec ep02-vault-checkpoint D2), in Jay's body model (male). Neither voice is a
+  // main character's: Sadaltager is Episode 1's radio-only Launch Hall diver and an overheard Seed Lab tech,
+  // Zubenelgenubi two overheard Episode 1 extras.
+  crew_kerrigan: {
+    label: 'Kerrigan',
+    voice: 'Sadaltager',
+    model: 'gemini-3.8-flash-tts',
+    profile: '50s male TAG vault security officer (Dale Kerrigan), the senior of two at the research wing vault desk; by the book, tired, even and unhurried, not unkind.',
+  },
+  crew_pruitt: {
+    label: 'Pruitt',
+    voice: 'Zubenelgenubi',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'Late 20s male TAG vault security officer (Theo Pruitt), the junior at the vault desk; easygoing, joking, bored, a little cheeky with his senior.',
+  },
 };
 
 /** The cast entry for `speaker`. Throws before any request is made when the speaker has none. */

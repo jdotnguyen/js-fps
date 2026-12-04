@@ -107,6 +107,24 @@ export class Juggernaut {
     this.root.visible = true;
   }
 
+  /**
+   * Show it standing at `at` facing `yaw`, with no walk and no look target: a scenery creature pacing a vault walks it
+   * from here with `gait.walk` (spec scenery-creatures, openspec ep02-vault-checkpoint D5).
+   */
+  stand(at: THREE.Vector3, yaw: number): void {
+    this.acts.stop();
+    this.rig.setPose(null);
+    this.rig.setFace({ jaw: 0, tongueExtend: 0, tongueCurl: 0 });
+    this.rig.setLimbWeight('arm.L', 1);
+    this.rig.setLimbWeight('arm.R', 1);
+    this.rig.setLookWeight(0);
+    this.rig.setLookTarget(null);
+    this.gait.placeAt(at, yaw);
+    this.rig.update(0);
+    this.active = true;
+    this.root.visible = true;
+  }
+
   /** Play one of its key-pose sequences (`roar_walk`, `roar_full`) over its walk or stance. */
   act(sequence: string): void {
     this.acts.play(sequence);

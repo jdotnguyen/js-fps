@@ -4,13 +4,14 @@
 
 See proposal.md for why. What the engine does today (as of 560823f):
 
-- The spine `W2` is two cells wide (x 84-92) and runs from z 52 to z 88. Its vault stretch is z 56-64: `D_W2_W5a`
-  (bulkhead, locked) on the west wall at z 56-60 beside `W5a`'s glass at z 60-64, and `W5b`'s glass on the east wall at
-  z 56-60 beside `D_W2_W5b` (bulkhead, locked) at z 60-64. The way north is `D_W1_W2` on the west wall at z 52-56 into
+- The spine `W2` is two cells wide (x 82-90; cells are centred on `cell * 4`) and runs from z 50 to z 86. Its vault
+  stretch is z 54-62: `D_W2_W5a` (bulkhead, locked) on the west wall at z 54-58 beside `W5a`'s glass at z 58-62, and
+  `W5b`'s glass on the east wall at z 54-58 beside `D_W2_W5b` (bulkhead, locked) at z 58-62. The way north is `D_W1_W2`
+  on the west wall at z 50-54 into
   the security lobby `W1`; it is a plain auto door (`closed`). The padded tube stands 0.35 m in from each wall up to
-  1.5 m, then curves to the crown at 5.15 m. The cell south of `W5b`'s door on the east side, (22, 16) (x 88-92,
-  z 64-68), has no door or window. The offices door `D_W2_W4` is at z 68-72 on the east wall, the lab's at z 74-78.
-- `W5a` (Stalker Vault, x 76-84, z 56-64, 4 m) and `W5b` (Specimen Vault, x 92-104, z 56-68, 8 m) are empty, lit by
+  1.5 m, then curves to the crown at 5.15 m. The cell south of `W5b`'s door on the east side, (22, 16) (x 86-90,
+  z 62-66), has no door or window. The offices door `D_W2_W4` is at z 66-70 on the east wall, the lab's at z 74-78.
+- `W5a` (Stalker Vault, x 74-82, z 54-62, 4 m) and `W5b` (Specimen Vault, x 90-102, z 54-66, 8 m) are empty, lit by
   one steady light each (intensity 3 and 8).
 - Batch 47 (`ep02-synth-lab`) leaves Josh holding `batch47`, flag `wing_batch47_done`, objective `obj_wing_to_lab_b`
   pointing at `wing_vault_spine` (86, 0, 58), between the vault doors.
@@ -47,21 +48,21 @@ The desk stands in cell (22, 16), the first stretch of east wall south of `D_W2_
 side (x 84.35 to the desk's front at 89.3). Josh, coming north from the lab, reaches the desk before the vaults: the
 check is "nobody goes north of the vaults".
 
-- `office_desk` at (89.7, 0, 66), rot 270 (its user side faces east, so the guards sit facing the spine and its modesty
+- `office_desk` at (87.95, 0, 64), against the plain wall cell (22, 16), rot 270 (its user side faces east, so the guards sit facing the spine and its modesty
   panel faces the tunnel), 1.8 m wide, with its monitor, no random papers, and a new `top: "white"` that paints the top
   and panel in the research palette's `sterileWhite` (D9 of the research-wing change: white like the rest).
-- Two `chair`s behind it, facing west: Pruitt's at (90.75, 0, 65.55) with the new `seat: true` (it emits a `sit_chair`
-  spot, seat 0.5 m, so a room NPC can sit in it), Kerrigan's empty at (90.8, 0, 66.6). A white mug.
+- Two `chair`s behind it, facing west: Pruitt's at (89.0, 0, 63.55) with the new `seat: true` (it emits a `sit_chair`
+  spot, seat 0.5 m, so a room NPC can sit in it), Kerrigan's empty at (89.05, 0, 64.6). A white mug.
 - The sign-in clipboard and the specimen papers on the desk's spine-side edge as `document` props (D4).
-- Anchors: `vault_desk` (the objective's target), `kerrigan_post` (88.6, 0, 64.6, facing south: Kerrigan stands at the
-  desk's north end on the spine side), `kerrigan_stop` (87.4, 0, 67.0, facing south: where he steps out to),
-  `josh_vaults_jump` (87, 0, 73.5, facing north).
+- Anchors: `vault_desk` (the objective's target), `kerrigan_post` (86.85, 0, 62.6, facing south: Kerrigan stands at the
+  desk's north end on the spine side), `kerrigan_stop` (85.65, 0, 65.0, facing south: where he steps out to),
+  `josh_vaults_jump` (86, 0, 71.5, facing north).
 - The research-wing change took out a box that stood here (its D3/D9 note); this is the desk it stood in for.
 
 ### D2. Two guards in Jay's body; new speakers `crew_kerrigan` and `crew_pruitt`
 
 Room NPCs of `W2`: `{"id": "kerrigan", "look": "jay", "at": "kerrigan_post", "pose": "idle"}` and `{"id": "pruitt",
-"look": "jay", "at": [90.75, 0, 65.55], "spot": "sit_chair"}`. Jay's look is the helmeted security uniform (`jay.glb`,
+"look": "jay", "at": [89.0, 0, 63.55], "spot": "sit_chair"}`. Jay's look is the helmeted security uniform (`jay.glb`,
 gender `m` in `src/data/cast/jay/body.json`), already resident in `research_wing` (both acts' bodies are pinned), so the
 guards cost no extra model. Two helmeted guards in the same uniform read as a post, not as twins.
 
@@ -78,7 +79,7 @@ pinned to, which has no 10-a-day quota. [Proposed]
 ### D3. The stop (`wing_vaults_stop`), and the state it leaves
 
 `src/data/episodes/ep02/sequences/wing_vaults.json`. A `W2` enter trigger across the whole tunnel just south of the desk
-(`wing_vault_desk`, x 84.4-91.6, z 67.8-69.6) emits `wing:vault_desk`. The scene triggers on it, requires
+(`wing_vault_desk`, x 82.2-89.8, z 65.8-67.6) emits `wing:vault_desk`. The scene triggers on it, requires
 `wing_batch47_done`, unless `wing_vaults_stopped`, so the guards ignore Josh before Batch 47.
 
 1. Movement locks, look free, no interact. Kerrigan steps out to `kerrigan_stop` and looks at Josh; Josh's view turns
@@ -153,8 +154,8 @@ pass decides how it opens in his act (Open Questions).
 - **Show and hide.** `pacer:show {id, show}` hides or shows one (the breach change hides the juggernaut's when its
   vault is found empty); `hiddenWhen` hides it while a flag is set, so a load after that moment keeps it hidden with no
   restore scene. A level reset clears the event's override.
-- **The vaults.** `W5b`: the juggernaut on a 4-point loop (x 97-101, z 58.6-64.6), 0.45 m/s. `W5a`: the stalker on a
-  4-point loop (x 78-81.8, z 58.2-62), 0.55 m/s. Both lights dimmed (`W5a` 3 to 0.9, `W5b` 8 to 2.2, a cold grey) and
+- **The vaults.** `W5b`: the juggernaut on a 4-point loop (x 95.5-100, z 57.2-63.4), 0.45 m/s. `W5a`: the stalker on a
+  4-point loop (x 76-80, z 55.8-60.4), 0.55 m/s. Both lights dimmed (`W5a` 3 to 0.9, `W5b` 8 to 2.2, a cold grey) and
   the vault fog thickened, so from the bright spine each creature is a shape moving behind the glass.
 
 ### D6. Muffled roars

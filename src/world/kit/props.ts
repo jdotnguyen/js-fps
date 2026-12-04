@@ -103,7 +103,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
 
   chair(p, rng, m, pb) {
     const id = strParam(p, 'id', '');
-    const ry = boolParam(p, 'fixed', false) || id !== '' ? 0 : rng.range(-0.5, 0.5);
+    const ry = boolParam(p, 'fixed', false) || boolParam(p, 'seat', false) || id !== '' ? 0 : rng.range(-0.5, 0.5);
     const f = at(0, 0, 0, 0, ry, 0);
     if (id) {
       // Controllable chair (dock-checkpoint): stays dynamic as one group (2 draw calls) so mesh and collider move together.
@@ -143,6 +143,8 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       }
     }
     pb.solid(-0.28, 0, -0.28, 0.28, 1.07, 0.28, 'rubber');
+    // `seat: true`: a room NPC can sit in it (a `sit_chair` spot facing out of its front, ep02-vault-checkpoint D1).
+    if (boolParam(p, 'seat', false)) pb.spot('sit_chair', 0, 0, -0.02, 0, 0.5);
   },
 
   /** Resting scanning wand on the security desk (dock-checkpoint); shares geometry/material with the held wand. */

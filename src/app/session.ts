@@ -46,6 +46,7 @@ import { CameraFeeds } from '../render/cameraFeed.ts';
 import { createFeedGl, type FeedGl } from '../render/cameraFeedGl.ts';
 import { disposeSeabedCache, preloadSeabed } from '../render/fx/seabed.ts';
 import { disposeSubModelCache, preloadSubModel } from '../render/fx/subModel.ts';
+import { Pacers } from './pacers.ts';
 import { JUGGERNAUT_HIDE_ANCHOR, JUGGERNAUT_REVEAL_ANCHOR, loadJuggernaut, type Juggernaut } from '../render/fx/juggernaut.ts';
 import type { DemoRoom } from '../world/demoRoom.ts';
 import type { Level } from '../world/level.ts';
@@ -98,6 +99,8 @@ import { CutsceneController, INTRO_SEQUENCE } from '../game/cutscene.ts';
 import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import { TitleCard } from '../ui/titleCard.ts';
 import { TerminalPuzzleScreen } from '../ui/terminalPuzzle.ts';
+import { DocumentScreen } from '../ui/documentScreen.ts';
+import { mergeDocuments } from '../data/types/documents.ts';
 import { ChemOperate } from './chemOperate.ts';
 import { CHEM_SYNTH_SAMPLES } from '../world/kit/chemSynth.ts';
 import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
@@ -335,7 +338,9 @@ const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 
 /** The story's items and hand-off flags, cleared by every story jump and given back by those past them. */
 const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
-const WING_OBJECTIVES = ['obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b'] as const;
+const WING_OBJECTIVES = ['obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait'] as const;
+/** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
+const WING_DOCUMENTS = ['wing_vault_signin', 'wing_vault_b_record'] as const;
 const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
   Object.fromEntries(WING_STORY_FLAGS.slice(0, WING_STORY_FLAGS.indexOf(flag) + 1).map((f) => [f, true]));
 
@@ -348,6 +353,8 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_voss_called'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_batch47: { anchor: 'josh_batch47_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
+  // Batch 47 made, walking up the spine to the vault desk, whose guards stop him (ep02-vault-checkpoint D8).
+  josh_vaults: { anchor: 'josh_vaults_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
   jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), doors: true },
 };
 
@@ -466,6 +473,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   /** The player's own body under the camera (first-person-body spec); null when the episode names none, or with `?body=off`. */
   let playerBody: PlayerBody | null = null;
   let juggernaut: Juggernaut | null = null;
+  let pacers: Pacers | null = null;
   /** Sample bodies whose materials keep their shader programs alive for the session. */
   let warmBodies: WarmBodies | null = null;
   /** Streamed body models (body-model-streaming); null with `?bodyStream=off`, where every model is resident. */
@@ -620,6 +628,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     gore = null;
     juggernaut?.dispose();
     juggernaut = null;
+    pacers?.dispose();
+    pacers = null;
     warmBodies?.dispose();
     warmBodies = null;
     bodyStreaming?.dispose();
@@ -887,7 +897,15 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           else juggernaut = j;
         })
       : Promise.resolve();
-    const [, [bodyLibrary, , weaponModels], physicsFactory] = await Promise.all([navPromise, castAssetsPromise, physicsPromise, juggernautPromise]);
+    // A level's scenery creatures (spec scenery-creatures, openspec ep02-vault-checkpoint D5) load now too; a level
+    // without any loads nothing.
+    const pacersPromise = level
+      ? Pacers.load({ level, events, audio, flags: () => game.flags, speaking: () => speech?.speaking() != null }, import.meta.env.BASE_URL).then((p) => {
+          if (disposed) p?.dispose();
+          else pacers = p;
+        })
+      : Promise.resolve();
+    const [, [bodyLibrary, , weaponModels], physicsFactory] = await Promise.all([navPromise, castAssetsPromise, physicsPromise, juggernautPromise, pacersPromise]);
     bodyModels = bodyLibrary;
     level?.setBodyModels(bodyModels);
     const sequenceDefs = loadSequences();
@@ -2186,6 +2204,24 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     cleanups.push(() => terminalScreen.dispose());
 
+    // Readable papers (readable-documents spec, openspec ep02-vault-checkpoint D4): a `document` prop's [E] pauses and
+    // opens the page, as the terminal does; putting it down remembers it as `read:<id>`.
+    events.on('document:open', ({ id }) => game.openDocument(id));
+    events.on('game:document', (p) => shellEvents.emit('game:document', p));
+    events.on('document:read', ({ id }) => {
+      game.flags[`read:${id}`] = true;
+    });
+    const documentScreen = new DocumentScreen({
+      parent: uiRoot,
+      events,
+      documents: mergeDocuments(import.meta.glob<unknown>(['../data/documents.json', '../data/episodes/*/documents.json'], { eager: true, import: 'default' })),
+      playSound: (name, gain) => {
+        menuAudio.play(name, { bus: 'ui', ...(gain !== undefined ? { gain } : {}) });
+      },
+      close: () => game.resume(),
+    });
+    cleanups.push(() => documentScreen.dispose());
+
     events.on('level:reset', () => {
       ambience?.reset();
       propAudio?.reset();
@@ -2405,6 +2441,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (audio.hasSound(name)) audio.play(name, { bus: 'sfx', gain: kind === 'foot' ? 1.4 : 1.0, rate: 0.92 + Math.random() * 0.12 });
       };
     }
+    for (const root of (pacers as Pacers | null)?.roots ?? []) scene.add(root);
     const juggernautAim = new THREE.Vector3();
     events.on('transit:juggernaut_reveal' as never, ((p: { show?: boolean }) => {
       if (!juggernaut || typeof p?.show !== 'boolean') return;
@@ -2564,7 +2601,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
       // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
-      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate };
+      (globalThis as { __scene?: unknown }).__scene = { npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate, pacers: () => pacers, audio };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -2709,6 +2746,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                 inventory.take(it);
               }
               for (const id of WING_OBJECTIVES) delete game.flags[`obj:${id}`];
+              for (const id of WING_DOCUMENTS) delete game.flags[`read:${id}`];
               if (npcs?.has('hale')) void npcs.command('despawn', { npc: 'hale' });
               if (story) {
                 Object.assign(game.flags, story.flags);
@@ -2925,6 +2963,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           sequences?.update(dt);
           enemies!.update(dt);
           juggernaut?.update(dt);
+          pacers?.update(dt, camera.position);
           if (!solo) squad!.update(dt, camera.position);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
           // After the director: it moves and animates held mates, and hides the ones out of range.
@@ -3270,6 +3309,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     reveal(viewmodel.group);
     reveal(gore.group);
     if (juggernaut) reveal((juggernaut as Juggernaut).root);
+    for (const root of (pacers as Pacers | null)?.roots ?? []) reveal(root);
 
     // One sample of every body, for its custom shaders in each form it is drawn in.
     warmBodies = new WarmBodies({ poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders }, bodyModels);

@@ -75,7 +75,8 @@
         13
       ],
       "rot": 270,
-      "state": "closed"
+      "state": "locked",
+      "unlockBy": "script"
     },
     {
       "id": "D_W2_W9",

@@ -213,10 +213,13 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
   }
   for (const id of Object.keys(WING)) {
     const r = room(id);
-    // The synthesis lab has Neil (ep02-synth-lab D1) and the dock decontamination room its cycle trigger (ep02-josh-arrival D5);
-    // nothing else in the wing has a trigger, spawn or NPC yet.
+    // The synthesis lab has Neil (ep02-synth-lab D1), the dock decontamination room its cycle trigger (ep02-josh-arrival D5),
+    // and the spine the vault desk's guards and trigger (ep02-vault-checkpoint D1-D3); nothing else in the wing has a
+    // trigger, spawn or NPC yet.
     const triggers = (r.triggers ?? []).map((t) => t.id);
-    assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [id === 'W9' ? ['wing_dock_decon'] : [], [], id === 'W3' ? ['freight_sci_a'] : []], `${id} holds no trigger, spawn or other NPC yet`);
+    const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk'] : [];
+    const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : [];
+    assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [wantTriggers, [], wantNpcs], `${id} holds no trigger, spawn or other NPC yet`);
   }
   const wingAnchors = Object.keys(WING).flatMap((id) => (room(id).anchors ?? []).map((a) => a.id));
   for (const kind of ['sequences', 'dialogue'] as const) {

@@ -4,7 +4,7 @@
   "area": "research",
   "height": 8.0,
   "visibleFrom": ["W2"],
-  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.02, "reverb": "metal_hall" },
+  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.04, "reverb": "metal_hall" },
   "layout": {
     "cells": [[23, 14], [24, 14], [25, 14], [23, 15], [24, 15], [25, 15], [23, 16], [24, 16], [25, 16]],
     "walls": ["wall_plain"],
@@ -16,9 +16,19 @@
     ]
   },
   "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#b8c4cc", "intensity": 8, "range": 16, "drop": 2, "backupScale": 1, "ownColor": true }
+    { "slot": 0, "pattern": "steady", "color": "#8fa2ad", "intensity": 2.2, "range": 16, "drop": 2, "backupScale": 1, "ownColor": true }
   ],
   "anchors": [
-    { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 }
+    { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 },
+    { "id": "w5b_pace_1", "pos": [95.5, 0, 57.2] },
+    { "id": "w5b_pace_2", "pos": [95.8, 0, 63.4] },
+    { "id": "w5b_pace_3", "pos": [100.0, 0, 63.4] },
+    { "id": "w5b_pace_4", "pos": [99.8, 0, 57.2] }
+  ],
+  "pacers": [
+    {
+      "id": "vault_b_juggernaut", "creature": "juggernaut", "route": ["w5b_pace_1", "w5b_pace_2", "w5b_pace_3", "w5b_pace_4"], "speed": 0.45, "pause": [2, 5],
+      "roar": { "sounds": ["r16MonsterRoarBlackout", "r16MonsterRoar"], "every": [25, 45], "near": 22, "cutoff": 420, "rate": [0.78, 0.88], "gain": 2.4 }
+    }
   ]
 }

@@ -1,0 +1,40 @@
+{
+  "wing_vault_signin": {
+    "title": "SPECIMEN VAULTS A/B · SIGN-IN",
+    "kind": "form",
+    "lines": [
+      "Research Wing security post. All persons entering the",
+      "vault gallery or observation room are to sign in and out.",
+      "",
+      "IN    · NAME          · PURPOSE                · AREA       · OFF.",
+      "05:58 · KERRIGAN, D.  · SHIFT START            · DESK       · DK",
+      "05:58 · PRUITT, T.    · SHIFT START            · DESK       · TP",
+      "06:02 · LINDQVIST, M. · SCHEDULED FEED         · VAULTS A/B · TP",
+      "        out 06:31",
+      "09:12 · HALE, D.      · DIRECTOR'S INSPECTION  · VAULTS A/B · DK",
+      "",
+      "",
+      "Obs. room cleared at Director's request, 09:14.  - DK"
+    ]
+  },
+  "wing_vault_b_record": {
+    "title": "SPECIMEN RECORD · VAULT B",
+    "kind": "memo",
+    "lines": [
+      "Designation:  Hadalophagus sp. nov. \"B-47\"",
+      "Containment:  Vault B, decks 1-2. Observation glass sealed.",
+      "Status:       Live.",
+      "",
+      "Handling",
+      "- Feeding is to be carried out at 06:00 and 18:00 only.",
+      "- Vault lighting is to be kept at ten per cent.",
+      "- The vault door is not to be opened while the specimen",
+      "  is active.",
+      "- Staff are not to approach the glass.",
+      "- Changes in behaviour are to be reported to the Office",
+      "  of the Director.",
+      "",
+      "This record is not to be removed from the vault desk."
+    ]
+  }
+}

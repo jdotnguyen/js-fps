@@ -93,6 +93,13 @@
     "wing_josh_batch": [
       { "wav": "ep02-synth-lab/josh.wav", "from": 6.7, "to": 8.9 },
       { "wav": "ep02-synth-lab/josh.wav", "from": 10.85, "to": 12.75, "gap": 0.45 }
+    ],
+    "wing_josh_lab_b": [{ "wav": "ep02-vault-checkpoint/josh.wav", "from": 0, "to": 3.25 }],
+    "wing_kerrigan_orders": [{ "wav": "ep02-vault-checkpoint/kerrigan_orders.wav", "from": 0, "to": 4.3 }],
+    "wing_josh_one_sample": [
+      { "wav": "ep02-vault-checkpoint/josh_one_sample.wav", "from": 0, "to": 0.95 },
+      { "wav": "ep02-vault-checkpoint/josh_one_sample.wav", "from": 1.7, "to": 3.38, "gap": 0.3 },
+      { "wav": "ep02-vault-checkpoint/josh_one_sample.wav", "from": 4.72, "to": 6.84, "gap": 0.25 }
     ]
   }
 }

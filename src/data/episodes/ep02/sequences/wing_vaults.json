@@ -1,0 +1,49 @@
+[
+  {
+    "id": "wing_vaults_stop",
+    "trigger": {
+      "event": "wing:vault_desk",
+      "requires": "wing_batch47_done",
+      "unless": "wing_vaults_stopped"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "npcLookAt", "npc": "pruitt", "target": "player" },
+      { "do": "npcMoveTo", "npc": "kerrigan", "to": "anchor:kerrigan_stop", "speed": 1.4, "face": "player" },
+      { "do": "playerLookAt", "target": "npc:kerrigan", "duration": 0.7 },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
+      { "tag": "stop", "do": "say", "line": "wing_kerrigan_hold" },
+      { "do": "say", "line": "wing_josh_lab_b" },
+      { "do": "say", "line": "wing_kerrigan_orders" },
+      { "do": "say", "line": "wing_pruitt_orders" },
+      { "do": "say", "line": "wing_josh_one_sample" },
+      { "do": "say", "line": "wing_kerrigan_wait" },
+      { "tag": "call", "do": "npcMoveTo", "npc": "kerrigan", "to": "anchor:kerrigan_post", "speed": 1.1, "wait": true },
+      { "do": "say", "line": "wing_kerrigan_radio" },
+      { "do": "playerControl", "reset": true },
+      { "do": "completeObjective", "id": "obj_wing_to_lab_b" },
+      { "do": "setObjective", "id": "obj_wing_vault_wait" },
+      { "do": "setFlag", "flag": "wing_vaults_stopped" },
+      { "do": "checkpoint", "id": "cp_wing_vaults", "label": "Research Wing · Vault Desk" },
+      { "do": "wait", "s": 0.8 },
+      { "tag": "grumble", "do": "say", "line": "wing_pruitt_case" },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "npc:pruitt" },
+      { "do": "say", "line": "wing_kerrigan_theo" },
+      { "do": "say", "line": "wing_pruitt_quiet" },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
+      { "do": "emit", "event": "wing:vaults_waiting" }
+    ]
+  },
+  {
+    "id": "wing_vaults_restore",
+    "trigger": {
+      "event": "game:mode",
+      "match": { "mode": "playing", "from": "title" },
+      "requires": "wing_vaults_stopped",
+      "unless": "wing_breach"
+    },
+    "steps": [
+      { "do": "emit", "event": "wing:vaults_waiting" }
+    ]
+  }
+]

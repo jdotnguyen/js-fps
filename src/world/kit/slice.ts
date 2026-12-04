@@ -2327,12 +2327,15 @@ const GEN: Record<string, Gen> = {
   office_desk(p, rng, m, pb) {
     const w = numParam(p, 'width', 1.6);
     const exec = boolParam(p, 'exec', false);
-    // `top: 'panel'` swaps the wood for the flat desk-panel paint (no extra textured material in a room without wood).
-    const top = exec ? MAT.woodDark() : strParam(p, 'top', 'wood') === 'panel' ? MAT.deskPanel() : m.woodPanel;
+    // `top: 'panel'` swaps the wood for the flat desk-panel paint (no extra textured material in a room without wood);
+    // `top: 'white'` paints top and modesty panel in the research wing's sterile white (ep02-vault-checkpoint D1).
+    const topKind = strParam(p, 'top', 'wood');
+    const white = !exec && topKind === 'white';
+    const top = exec ? MAT.woodDark() : white ? m.sterileWhite : topKind === 'panel' ? MAT.deskPanel() : m.woodPanel;
     const metal = m.steelBrushed;
     const dark = MAT.deskDark();
     pb.add(rounded(w, 0.05, 0.8, 0.012), top, at(0, 0.75, 0));
-    pb.add(slab(w - 0.1, 0.6, 0.03), exec ? MAT.woodDark() : MAT.deskPanel(), at(0, 0.42, 0.36));
+    pb.add(slab(w - 0.1, 0.6, 0.03), exec ? MAT.woodDark() : white ? m.sterileWhite : MAT.deskPanel(), at(0, 0.42, 0.36));
     for (const x of [-w / 2 + 0.04, w / 2 - 0.04]) pb.add(slab(0.04, 0.73, 0.76), exec ? MAT.woodDark() : metal, at(x, 0.365, 0));
     if (exec) pb.add(slab(0.45, 0.6, 0.7), MAT.woodDark(), at(w / 2 - 0.3, 0.42, 0));
     if (boolParam(p, 'monitor', true)) {

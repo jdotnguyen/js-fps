@@ -4,7 +4,7 @@
   "area": "research",
   "height": 4.0,
   "visibleFrom": ["W2"],
-  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.02, "reverb": "metal_hall" },
+  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.05, "reverb": "metal_hall" },
   "layout": {
     "cells": [[19, 14], [20, 14], [19, 15], [20, 15]],
     "walls": ["wall_plain"],
@@ -13,9 +13,16 @@
     "fixtures": [[19, 14]]
   },
   "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#b8c4cc", "intensity": 3, "range": 9, "backupScale": 1, "ownColor": true }
+    { "slot": 0, "pattern": "steady", "color": "#8fa2ad", "intensity": 0.9, "range": 9, "backupScale": 1, "ownColor": true }
   ],
   "anchors": [
-    { "id": "wing_w5a_jump", "pos": [77, 0, 58], "yaw": -90 }
+    { "id": "wing_w5a_jump", "pos": [77, 0, 58], "yaw": -90 },
+    { "id": "w5a_pace_1", "pos": [80.0, 0, 60.2] },
+    { "id": "w5a_pace_2", "pos": [76.2, 0, 60.4] },
+    { "id": "w5a_pace_3", "pos": [76.0, 0, 56.0] },
+    { "id": "w5a_pace_4", "pos": [79.8, 0, 55.8] }
+  ],
+  "pacers": [
+    { "id": "vault_a_stalker", "creature": "stalker", "route": ["w5a_pace_1", "w5a_pace_2", "w5a_pace_3", "w5a_pace_4"], "speed": 0.55, "pause": [2, 6] }
   ]
 }

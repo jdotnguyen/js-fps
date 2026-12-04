@@ -43,6 +43,8 @@ declare module '../core/events.ts' {
     'game:map': Record<string, never>;
     /** Retro CRT terminal puzzle opened (terminal-puzzle spec): paused, pause menu hidden, mouse free. */
     'game:terminal': { id: string; puzzleId: string };
+    /** A readable document opened (readable-documents spec): paused, pause menu hidden, mouse free. */
+    'game:document': { id: string };
   }
 }
 
@@ -321,6 +323,14 @@ export class Game {
     this.setMode('paused');
     if (document.pointerLockElement) document.exitPointerLock();
     this.d.events.emit('game:terminal', { id, puzzleId });
+  }
+
+  /** A readable document (readable-documents spec): pause and free the mouse as the terminal does; the page listens for `game:document`. */
+  openDocument(id: string): void {
+    if (this.mode !== 'playing') return;
+    this.setMode('paused');
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.d.events.emit('game:document', { id });
   }
 
   openSaveStation(): void {

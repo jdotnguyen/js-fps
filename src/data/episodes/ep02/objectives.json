@@ -17,6 +17,12 @@
     "area": "research",
     "target": "anchor:wing_vault_spine"
   },
+  "obj_wing_vault_wait": {
+    "title": "Vault Desk: wait for the Director's clearance",
+    "required": true,
+    "area": "research",
+    "target": "anchor:vault_desk"
+  },
   "obj_freight_exit_try": {
     "title": "Freight Storage: reach the Dispatch Exit",
     "required": true,

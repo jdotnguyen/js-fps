@@ -57,12 +57,29 @@
     { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 77], "rot": 270, "params": { "phase": 0.00, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 77], "rot": 90, "params": { "phase": 1.57, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 83], "rot": 270, "params": { "phase": 3.14, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
-    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 83], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } }
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 83], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "office_desk", "pos": [87.95, 0, 64], "rot": 270, "params": { "width": 1.8, "top": "white", "papers": 0 } },
+    { "kit": "chair", "pos": [89.0, 0, 63.55], "rot": 90, "params": { "seat": true } },
+    { "kit": "chair", "pos": [89.05, 0, 64.6], "rot": 104, "params": { "fixed": true } },
+    { "kit": "mug", "pos": [88.23, 0.775, 64.8], "params": { "color": "white" } },
+    { "kit": "document", "pos": [87.77, 0.775, 63.4], "rot": 96, "params": { "doc": "wing_vault_signin", "look": "clipboard", "prompt": "Read the sign-in sheet" } },
+    { "kit": "document", "pos": [87.83, 0.775, 64.52], "rot": 80, "params": { "doc": "wing_vault_b_record", "look": "papers", "prompt": "Read the papers" } }
+  ],
+  "npcs": [
+    { "id": "kerrigan", "look": "jay", "at": "kerrigan_post", "pose": "idle" },
+    { "id": "pruitt", "look": "jay", "at": [89.0, 0, 63.55], "spot": "sit_chair" }
+  ],
+  "triggers": [
+    { "id": "wing_vault_desk", "box": [[82.2, 0, 65.8], [89.8, 2.5, 67.6]], "on": "enter", "emit": "wing:vault_desk" }
   ],
   "anchors": [
     { "id": "wing_vaults_jump", "pos": [86, 0, 66], "yaw": 0 },
     { "id": "josh_spine_jump", "pos": [86, 0, 85.5], "yaw": 0 },
     { "id": "wing_hale_exit", "pos": [86, 0, 80], "yaw": 0 },
-    { "id": "wing_vault_spine", "pos": [86, 0, 58], "yaw": 0 }
+    { "id": "wing_vault_spine", "pos": [86, 0, 58], "yaw": 0 },
+    { "id": "vault_desk", "pos": [87.95, 0, 64], "yaw": 90 },
+    { "id": "kerrigan_post", "pos": [86.85, 0, 62.6], "yaw": 180 },
+    { "id": "kerrigan_stop", "pos": [85.65, 0, 65.0], "yaw": 180 },
+    { "id": "josh_vaults_jump", "pos": [86, 0, 71.5], "yaw": 0 }
   ]
 }

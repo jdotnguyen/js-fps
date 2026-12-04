@@ -1,0 +1,80 @@
+/* A readable document's page (readable-documents spec): paper over a dimmed screen. */
+.doc-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  background: rgb(3 6 8 / 0.78);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: auto;
+  outline: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.doc-screen[hidden] {
+  display: none;
+}
+
+.doc-screen.visible {
+  opacity: 1;
+}
+
+.doc-paper {
+  width: min(40rem, 92vw);
+  max-height: 80vh;
+  overflow: auto;
+  padding: clamp(1.4rem, 3vw, 2.4rem) clamp(1.4rem, 3.4vw, 2.8rem);
+  background: #efe9d8;
+  color: #23262a;
+  border-radius: 2px;
+  box-shadow:
+    0 18px 50px rgb(0 0 0 / 0.6),
+    0 0 0 1px rgb(0 0 0 / 0.18);
+  transform: rotate(-0.6deg);
+}
+
+.doc-paper.doc-form {
+  /* A sign-in sheet: faint ruled lines under the text. */
+  background:
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), rgb(70 110 150 / 0.22) calc(1.55em - 1px), rgb(70 110 150 / 0.22) 1.55em),
+    #eef0ea;
+  background-position: 0 3.4em;
+  /* Wide enough for its monospace columns (about 66 characters) to stay one row each on a desktop screen. */
+  width: min(52rem, 95vw);
+}
+
+.doc-paper.doc-form .doc-body {
+  font-size: clamp(0.62rem, 1.15vw, 0.92rem);
+}
+
+.doc-title {
+  margin: 0 0 1.1rem;
+  font-family: var(--mono, ui-monospace, 'Cascadia Mono', Consolas, monospace);
+  font-size: clamp(0.95rem, 1.6vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-bottom: 2px solid #23262a;
+  padding-bottom: 0.5rem;
+}
+
+.doc-body {
+  margin: 0;
+  font-family: 'Courier New', Courier, var(--mono, ui-monospace, monospace);
+  font-size: clamp(0.78rem, 1.35vw, 0.98rem);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.doc-hint {
+  margin: 0;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: rgb(220 230 236 / 0.75);
+}

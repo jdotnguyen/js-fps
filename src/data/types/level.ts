@@ -191,6 +191,35 @@ const walkShape = {
   speed: optional(numRange(0.1, 10)),
 };
 
+/** The creatures a room can show as scenery (spec scenery-creatures). */
+export const PACER_CREATURES = ['juggernaut', 'stalker'] as const;
+
+/**
+ * A scenery creature (spec scenery-creatures, openspec ep02-vault-checkpoint D5): it walks `route` (anchor ids or feet
+ * positions, all inside its room) as a loop at `speed` m/s, stands for a random `pause` ([min, max] s) after each lap,
+ * and walks it again; no AI, no collider. `hiddenWhen` hides it while that flag is set. `roar` (D6): every `every`
+ * ([min, max] s) while the player is within `near` m and nobody has spoken for 3 s, one of `sounds` plays from it,
+ * low-passed at `cutoff` Hz and slowed to a `rate` in [min, max].
+ */
+const pacerShape = {
+  id,
+  creature: oneOf(PACER_CREATURES),
+  route: arr(anchorRef),
+  speed: optional(numRange(0.1, 3)),
+  pause: optional(arr(numRange(0, 60))),
+  hiddenWhen: optional(str),
+  roar: optional(
+    obj({
+      sounds: arr(str),
+      every: arr(numRange(1, 600)),
+      near: numRange(1, 100),
+      cutoff: optional(numRange(60, 20000)),
+      rate: optional(arr(numRange(0.25, 2))),
+      gain: optional(numRange(0.05, 20)),
+    }),
+  ),
+};
+
 const npcShape = {
   id,
   /** Look id (outfit/seed) for the humanoid builder, e.g. "giles", "botanist_2". */
@@ -324,6 +353,8 @@ const roomShape = {
   npcs: optional(arr(obj(npcShape))),
   /** Authored curve walks for scripted beats (ADR-0028). Ids are unique per level. */
   walks: optional(arr(obj(walkShape))),
+  /** Scenery creatures pacing this room (spec scenery-creatures). Ids are unique per level. */
+  pacers: optional(arr(obj(pacerShape))),
   /** Map area this room belongs to (ADR-0024), e.g. "hydroponics". Map stations reveal a whole area. */
   area: optional(id),
   /** Kit palette for the room's surfaces and doors when it is not its area's (ep02-research-wing D9): freight storage
@@ -620,6 +651,27 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
         w.points.forEach((pt, j) => {
           if (typeof pt === 'string' && !anchorSet.has(pt)) throw new ValidationError(`${p} > rooms[${ri}] > walks[${k}] > points[${j}]`, `unknown anchor "${pt}"`);
         });
+      }),
+    );
+    unique(
+      level.rooms.flatMap((r) => (r.pacers ?? []).map((w) => w.id)),
+      `${p} > rooms`,
+      'pacer',
+    );
+    level.rooms.forEach((r, ri) =>
+      (r.pacers ?? []).forEach((w, k) => {
+        const wp = `${p} > rooms[${ri}] > pacers[${k}]`;
+        if (w.route.length < 2) throw new ValidationError(`${wp} > route`, 'a route needs at least 2 points');
+        w.route.forEach((pt, j) => {
+          if (typeof pt === 'string' && !anchorSet.has(pt)) throw new ValidationError(`${wp} > route[${j}]`, `unknown anchor "${pt}"`);
+        });
+        const pair = (v: number[] | undefined, what: string): void => {
+          if (v !== undefined && (v.length !== 2 || v[0]! > v[1]!)) throw new ValidationError(`${wp} > ${what}`, 'expected [min, max]');
+        };
+        pair(w.pause, 'pause');
+        pair(w.roar?.every, 'roar > every');
+        pair(w.roar?.rate, 'roar > rate');
+        if (w.roar && w.roar.sounds.length === 0) throw new ValidationError(`${wp} > roar > sounds`, 'a roar needs at least one sound');
       }),
     );
     room(level.playerStart.room, `${p} > playerStart > room`);
