@@ -49,7 +49,8 @@ See proposal.md for why. What the level and the engine do today (as of aa0221f):
 
 ### D1. Out of freight (`wing_service_enter`)
 
-`src/data/episodes/ep02/sequences/wing_death.json`. Trigger `room:entered` `W6`, requires `freight_escaped`, unless
+`src/data/episodes/ep02/sequences/wing_death.json`. Trigger: the enter trigger `wing_service_in` (`W6` north of z 59.6, so the freight door is
+not closing on him when it locks; event `wing:service_in`), requires `freight_escaped`, unless
 `wing_service`. Everything inside `if wing_fire`, so the freight jumps (which set no wing story flag) still end at the
 vestibule as before.
 
@@ -115,7 +116,7 @@ Trigger `wing:josh_cornered`, requires `wing_service`, unless `wing_josh_dead`. 
    between Josh and the light. The look is locked.
 6. The roar, close (`r16MonsterRoar` at `r16c_jugg_near`, loud), a heavy shake, Josh's cry ("No— no, no, n—",
    `scream`, not waited on).
-7. 0.55 s later: hard cut (`fade` to 1 in 0 s), everything hushed but music (`hush`, 0.05 s), flags `wing_josh_dead`
+7. 0.9 s later: hard cut (`fade` to 1 in 0 s), everything hushed but music (`hush`, 0.05 s), flags `wing_josh_dead`
    and `act_jay` at once (the body swaps under black; a load can never find one without the other).
 
 [Proposed] No model is shown (Non-Goals); the "shape" is the strobe blotted out once, and everything else is sound,
@@ -126,7 +127,8 @@ player's.
 
 Still in `wing_josh_death`, on black:
 
-1. 2 s of black and silence. Jay is placed on `jay_act_start` (D9), `D_R16b_R16c` shut behind him.
+1. 2 s of black and silence. Jay is placed on `jay_act_start` facing south, looking a little down (pitch -0.3), `D_R16b_R16c`
+   shut behind him; `obj_wing_dispatch` completes (it is Josh's, not Jay's).
 2. `wing:jay_state` (below). Hush lifted.
 3. Card "ARRIVAL DISPATCH" / "LATER" (`titleCard`, 3.5 s, the same black card Episode 1 uses for its title: upper case,
    no episode number; [Proposed]).
@@ -136,7 +138,8 @@ Still in `wing_josh_death`, on black:
 `wing_jay_state`: trigger `wing:jay_state`, requires `wing_josh_dead`; instant and idempotent. Emitted by the cut and at
 the end of `wing_breach_restore` (so a load in Jay's act and `jay_r16c` get it):
 - Josh's body: `spawn` `josh_body`, look `josh`, at `anchor:josh_death`, pose `corpseWallSlump`, dead, bloodied.
-- `R16c`: the east light `flicker`, the west `dying`, both cold (power half back; enough to see the body).
+- `R16c`: the east light `steady` tinted a dim cold `#8796a6` (a flicker hid the body in its dips in the browser
+  check), the west `dying` (power half back; enough to see the body).
   `heard_room_comm_r16c_01` set.
 - `W6`, `W0` red `alarm`; `D_R16c_W0` forced as in D3.
 - The other wing doors opened as the `jay_r16c` jump opened them until now (`D_W0_W1`, `D_W0_W6`, `D_W1_W2`,
@@ -152,7 +155,7 @@ that exists replaces it, so the state scene is idempotent.
 
 ### D8. One anchor for the cut and the body
 
-`josh_death` in `R16c` against the south wall, about 1.5 m west of the forced door into `W0` and 3 m from the concourse
+`josh_death` (68.6, 0, 49.35) in `R16c` against the south wall, about 1.4 m west of the forced door into `W0` and 3 m from the concourse
 door, facing north into the room (the body's back to the wall): off both thresholds, in front of Jay's start. Josh is
 walked onto it before the hit (D5.3), and the body lies on it. Sound anchors `r16c_jugg_far` (the dark west end) and
 `r16c_jugg_near` (the room's middle, west of Josh). Exact positions are fixed in the browser check (task 6.2) and
@@ -173,7 +176,9 @@ Loads: from `cp_wing_service` the restore puts the way out back (D3, freight doo
 the death again; from `cp_wing_jay` the restore's `wing:jay_state` puts the body back in Jay's act. No checkpoint is
 taken between the two, and `wing_josh_dead` and `act_jay` are set in one step, so no save falls inside the death.
 
-`jay_act_start` keeps its role (Jay's start, the door behind him) and moves if the browser check finds him not inside
+`jay_act_start` keeps its role (Jay's start, the door behind him). The browser check found it on the `R16c`/`W0` wall
+line (70, 49.6) facing a corner, with Episode 1's remark playing: it moves to (67.6, 0, 47.3), 1.3 m inside the concourse
+door, facing south (180), the body 26° left of straight ahead. Was: moves if the browser check finds him not inside
 the room facing the body (task 6.2).
 
 ### D10. Lines [Proposed]

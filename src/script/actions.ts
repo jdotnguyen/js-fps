@@ -615,7 +615,8 @@ export const ACTIONS: Record<string, ActionDef> = {
   // A `mauled` kill (medbay-attack spec) names its `attacker` (an NPC already there) and the level points its beats use
   // (`marks`: e.g. { cart: 'anchor:r08_cart_top' }).
   kill: npcAct('kill', { npc: str, kind: optional(str), glass: optional(target), lines: optional(record(str)), creature: optional(str), creatureId: optional(str), attacker: optional(str), marks: optional(record(target)) }),
-  spawn: npcAct('spawn', { npc: str, kind: optional(str), at: target }),
+  /** `pose`, `dead`, `blood` (ep02-josh-death D7): lay down a body as a room NPC's `pose`/`dead`/`blood` do (a corpse a scene leaves). */
+  spawn: npcAct('spawn', { npc: str, kind: optional(str), at: target, pose: optional(str), dead: optional(bool), blood: optional(bool) }),
   despawn: npcAct('despawn', { npc: str }),
   attachToTrack: npcAct('attachToTrack', { npc: str, track: str, speed: optional(numRange(0.1, 20)), pose: optional(str) }),
 

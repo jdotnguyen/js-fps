@@ -1,0 +1,65 @@
+{
+  "chapter": "wing_death",
+  "lines": [
+    {
+      "id": "wing_josh_service",
+      "speaker": "josh",
+      "text": "Batch 47's still in one piece. Okay. Lab B... find the trains.",
+      "emote": "whisper",
+      "direction": "out of breath after escaping something in the dark, shaky relief, patting the vial in his pocket, whispering to himself to keep going",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_josh_service.mp3",
+      "minDuration": 3.4,
+      "choices": []
+    },
+    {
+      "id": "wing_josh_door",
+      "speaker": "josh",
+      "text": "Come on... come on, open. Please.",
+      "emote": "urgent",
+      "direction": "whispered and desperate, pulling at a dead door that will not open, close to tears",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_josh_door.mp3",
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "wing_josh_breath",
+      "speaker": "josh",
+      "text": "Oh god. Oh god, oh god...",
+      "emote": "whisper",
+      "direction": "terrified, barely audible, fast ragged breathing between the words, something huge moving in the dark nearby",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_josh_breath.mp3",
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "wing_josh_cry",
+      "speaker": "josh",
+      "text": "No— no, no, n—",
+      "emote": "scream",
+      "direction": "a raw terrified cry as something lunges at him, rising, cut off mid-word",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_josh_cry.mp3",
+      "minDuration": 1.1,
+      "choices": []
+    },
+    {
+      "id": "wing_jay_josh",
+      "speaker": "player",
+      "text": "Ah, hell... Poor bastard.",
+      "emote": "dread",
+      "direction": "quiet and sober, to himself, finding a dead civilian slumped against the wall; a soldier who has seen too many today",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_jay_josh.mp3",
+      "minDuration": 2,
+      "choices": []
+    }
+  ]
+}

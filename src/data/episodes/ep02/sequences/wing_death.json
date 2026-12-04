@@ -1,0 +1,152 @@
+[
+  {
+    "id": "wing_service_enter",
+    "trigger": {
+      "event": "wing:service_in",
+      "requires": "freight_escaped",
+      "unless": "wing_service"
+    },
+    "steps": [
+      {
+        "do": "if", "flag": "wing_fire",
+        "then": [
+          { "do": "setFlag", "flag": "wing_service" },
+          { "do": "emit", "event": "wing:route_state", "payload": {} },
+          { "do": "sfx", "id": "lockdownAlarm", "at": "anchor:wing_service_alarm", "gain": 1.1 },
+          { "do": "completeObjective", "id": "obj_freight_escape" },
+          { "do": "setObjective", "id": "obj_wing_dispatch" },
+          { "do": "checkpoint", "id": "cp_wing_service", "label": "Research Wing · Service Corridor" },
+          { "do": "wait", "s": 1.5 },
+          { "do": "say", "line": "wing_josh_service" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_route_state",
+    "trigger": {
+      "event": "wing:route_state",
+      "requires": "wing_fire",
+      "unless": "act_jay"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
+      { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "lightState", "room": "W6", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "light", "id": "r16c_west", "pattern": "off" },
+      { "do": "light", "id": "r16c_east", "pattern": "dying", "tint": "#9fb4c8" },
+      { "do": "doorState", "id": "D_W0_W1", "state": "sealed" },
+      { "do": "doorState", "id": "D_R16c_W0", "state": "jammed" },
+      { "do": "doorPry", "id": "D_R16c_W0", "open": 0.7, "s": 0 },
+      { "do": "if", "flag": "wing_service", "then": [{ "do": "doorState", "id": "D_W6_freight", "state": "locked" }] }
+    ]
+  },
+  {
+    "id": "wing_r16c_enter",
+    "room": "R16c",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "R16c" },
+      "requires": "wing_service",
+      "unless": "wing_josh_dead"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
+      { "do": "waitFor", "event": "wing:josh_cornered", "timeout": 20, "flag": "wing_cornered" },
+      { "do": "if", "flag": "wing_cornered", "is": false, "then": [{ "do": "emit", "event": "wing:josh_cornered", "payload": {} }] }
+    ]
+  },
+  {
+    "id": "wing_r16c_door",
+    "trigger": {
+      "event": "door:denied",
+      "match": { "id": "D_R16b_R16c" },
+      "requires": "wing_service",
+      "unless": "wing_josh_dead"
+    },
+    "steps": [
+      { "do": "say", "line": "wing_josh_door" },
+      { "do": "emit", "event": "wing:josh_cornered", "payload": {} }
+    ]
+  },
+  {
+    "id": "wing_josh_death",
+    "trigger": {
+      "event": "wing:josh_cornered",
+      "requires": "wing_service",
+      "unless": "wing_josh_dead"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "light", "id": "r16c_east", "pattern": "off" },
+      { "do": "sfx", "id": "powerDown", "at": "anchor:r16c_jugg_near", "gain": 0.9 },
+      { "do": "wait", "s": 1.4 },
+      { "tag": "dark", "do": "sfx", "id": "juggernautStep", "at": "anchor:r16c_jugg_far", "gain": 1.8 },
+      { "do": "wait", "s": 0.9 },
+      { "do": "sfx", "id": "juggernautKnuckle", "at": "anchor:r16c_jugg_far", "gain": 1.6 },
+      { "do": "say", "line": "wing_josh_breath", "wait": false },
+      { "do": "wait", "s": 0.6 },
+      { "do": "playerFrame", "target": "anchor:r16c_jugg_near", "duration": 0.9, "give": 8 },
+      { "do": "playerWalkTo", "to": "anchor:josh_death", "speed": 0.8, "timeout": 3.2, "wait": true },
+      { "tag": "strobe", "do": "light", "id": "r16c_east", "pattern": "strobe", "tint": "#b8c8d8" },
+      { "do": "sfx", "id": "juggernautStep", "at": "anchor:r16c_jugg_near", "gain": 2.2 },
+      { "do": "cameraShake", "amount": 0.15, "s": 0.4 },
+      { "do": "wait", "s": 0.9 },
+      { "do": "playerControl", "look": "locked" },
+      { "do": "sfx", "id": "juggernautKnuckle", "at": "anchor:r16c_jugg_near", "gain": 2 },
+      { "do": "light", "id": "r16c_east", "pattern": "off" },
+      { "do": "wait", "s": 0.35 },
+      { "do": "light", "id": "r16c_east", "pattern": "strobe", "tint": "#b8c8d8" },
+      { "do": "wait", "s": 0.4 },
+      { "tag": "hit", "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:r16c_jugg_near", "gain": 3.2 },
+      { "do": "cameraShake", "amount": 0.7, "s": 1.2 },
+      { "do": "say", "line": "wing_josh_cry", "wait": false },
+      { "do": "wait", "s": 0.9 },
+      { "do": "fade", "to": 1, "s": 0 },
+      { "do": "stopSequence", "id": "wing_r16c_door" },
+      { "do": "hush", "s": 0.05 },
+      { "do": "setFlag", "flag": "wing_josh_dead" },
+      { "do": "setFlag", "flag": "act_jay" },
+      { "do": "playerFrame", "clear": true },
+      { "tag": "cut", "do": "wait", "s": 2 },
+      { "do": "playerPlace", "at": "anchor:jay_act_start", "yaw": 3.1416, "pitch": -0.3 },
+      { "do": "emit", "event": "wing:jay_state", "payload": {} },
+      { "do": "completeObjective", "id": "obj_wing_dispatch" },
+      { "do": "hush", "off": true, "s": 0.4 },
+      { "do": "titleCard", "title": "ARRIVAL DISPATCH", "sub": "LATER", "s": 3.5, "wait": true },
+      { "do": "fade", "to": 0, "s": 2, "wait": true },
+      { "do": "playerControl", "reset": true },
+      { "do": "wait", "s": 1.2 },
+      { "do": "say", "line": "wing_jay_josh" },
+      { "do": "checkpoint", "id": "cp_wing_jay", "label": "Arrival Dispatch" }
+    ]
+  },
+  {
+    "id": "wing_jay_state",
+    "trigger": {
+      "event": "wing:jay_state",
+      "requires": "wing_josh_dead"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
+      { "do": "spawn", "npc": "josh_body", "kind": "josh", "at": "anchor:josh_death", "pose": "corpseWallSlump", "dead": true, "blood": true },
+      { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "light", "id": "r16c_east", "pattern": "steady", "tint": "#8796a6" },
+      { "do": "light", "id": "r16c_west", "pattern": "dying", "tint": "#9fb4c8" },
+      { "do": "lightState", "room": "W6", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "doorState", "id": "D_R16c_W0", "state": "jammed" },
+      { "do": "doorPry", "id": "D_R16c_W0", "open": 0.7, "s": 0 },
+      { "do": "doorState", "id": "D_W0_W1", "state": "open" },
+      { "do": "doorState", "id": "D_W0_W6", "state": "open" },
+      { "do": "doorState", "id": "D_W1_W2", "state": "open" },
+      { "do": "doorState", "id": "D_W2_W4", "state": "open" },
+      { "do": "doorState", "id": "D_W2_W3", "state": "open" },
+      { "do": "doorState", "id": "D_W2_W9", "state": "open" },
+      { "do": "doorState", "id": "D_W9_W8", "state": "open" },
+      { "do": "doorState", "id": "D_freight_entry", "state": "open" },
+      { "do": "doorState", "id": "D_W6_freight", "state": "open" }
+    ]
+  }
+]

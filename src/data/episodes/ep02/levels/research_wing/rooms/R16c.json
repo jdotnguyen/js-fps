@@ -23,6 +23,7 @@
   },
   "lights": [
     {
+      "id": "r16c_west",
       "slot": 0,
       "pattern": "steady",
       "color": "#dce6f2",
@@ -33,6 +34,7 @@
       "shadow": true
     },
     {
+      "id": "r16c_east",
       "slot": 1,
       "pattern": "steady",
       "color": "#dce6f2",
@@ -43,8 +45,23 @@
       "shadow": true
     }
   ],
+  "props": [
+    { "kit": "blood_decal", "pos": [68.6, 0, 47.9], "rot": 176, "params": { "variant": "drag", "width": 1.4, "height": 1, "count": 5, "spreadW": 3, "spreadH": 0.5, "yawJitter": 8, "seed": "r16c_drag_1" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [66.2, 0, 47.7], "rot": 178, "params": { "variant": "drag", "width": 1.2, "height": 0.9, "count": 4, "spreadW": 2.6, "spreadH": 0.45, "yawJitter": 10, "seed": "r16c_drag_2" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [64.3, 0, 47.5], "rot": 172, "params": { "variant": "smear", "width": 0.9, "height": 0.6, "count": 3, "spreadW": 1.8, "spreadH": 0.4, "yawJitter": 14, "seed": "r16c_smear" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [62.9, 0, 47.4], "rot": 170, "params": { "variant": "drop", "width": 0.32, "height": 0.32, "count": 5, "spreadW": 1.2, "spreadH": 0.8, "seed": "r16c_drops" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [68.6, 0, 49.1], "rot": 0, "params": { "variant": "pool", "width": 1.6, "height": 1.3, "seed": "r16c_josh_pool" }, "shownWhen": "wing_josh_dead" },
+    { "kit": "blood_decal", "pos": [67.9, 0, 48.7], "rot": 20, "params": { "variant": "spatter", "width": 0.9, "height": 0.9, "count": 3, "spreadW": 1.8, "spreadH": 1.2, "seed": "r16c_josh_spatter" }, "shownWhen": "wing_josh_dead" }
+  ],
+  "triggers": [
+    { "id": "r16c_west_dark", "box": [[62.3, 0, 46.3], [64.8, 2.5, 49.7]], "on": "enter", "once": false, "emit": "wing:josh_cornered" }
+  ],
   "anchors": [
-    { "id": "jay_act_start", "pos": [70, 0, 49.6], "yaw": 225 },
+    { "id": "jay_act_start", "pos": [67.6, 0, 47.3], "yaw": 180 },
+    { "id": "josh_death", "pos": [68.6, 0, 49.35], "yaw": 0 },
+    { "id": "josh_r16c_jump", "pos": [69.0, 0, 48.0], "yaw": 90 },
+    { "id": "r16c_jugg_far", "pos": [63.0, 1.5, 47.6] },
+    { "id": "r16c_jugg_near", "pos": [65.4, 2.2, 48.2] },
     {
       "id": "r16_dispatch",
       "pos": [

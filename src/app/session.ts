@@ -328,7 +328,7 @@ const WING_DOORS = [
  */
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_hale_gone', 'wing_decon_done', 'wing_voss_called', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_trails', 'wing_fire', 'wing_josh_dead', 'act_jay',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_trails', 'wing_fire', 'wing_service', 'wing_josh_dead', 'act_jay',
 ] as const;
 /**
  * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
@@ -339,19 +339,21 @@ const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_hale_gone', 
 const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
 const WING_OBJECTIVES = [
-  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight',
+  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_dispatch',
 ] as const;
 /** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
 const WING_DOCUMENTS = ['wing_vault_signin', 'wing_vault_b_record'] as const;
+/** Freight storage played through to its escape (ep02-josh-death D9): the jumps out of freight set its four flags. */
+const FREIGHT_DONE = { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true, freight_escaped: true } as const;
 const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
   Object.fromEntries(WING_STORY_FLAGS.slice(0, WING_STORY_FLAGS.indexOf(flag) + 1).map((f) => [f, true]));
 
 /**
  * The story jumps of Episode 2's acts (ep02-josh-arrival D7): `josh_*` in Josh's act, `jay_*` in Jay's. `anchor: null`
- * restarts `restart` from its first step, which places the player itself; `doors` opens the wing doors as a wing jump does;
- * `then` starts a sequence once he has landed (ep02-wing-breach D9: the breach's restore puts the wing as it was).
+ * restarts `restart` from its first step, which places the player itself; `then` starts a sequence once he has landed
+ * (ep02-wing-breach D9: the breach's restore puts the wing as it was, doors included; ep02-josh-death D6, D9).
  */
-const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; doors?: boolean; restart?: string; then?: string }>> = {
+const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; restart?: string; then?: string }>> = {
   josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
   josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_voss_called'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
@@ -361,7 +363,11 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   // The breach (ep02-wing-breach D9): just inside the offices as the hiding starts, and on the spine once the trails are there.
   josh_breach: { anchor: 'josh_breach_jump', flags: upTo('wing_breach'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_hide'], then: 'wing_breach_restore' },
   josh_trails: { anchor: 'josh_trails_jump', flags: upTo('wing_trails'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_trail'], then: 'wing_breach_restore' },
-  jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), doors: true, then: 'wing_breach_restore' },
+  // Out of freight (ep02-josh-death D9): the service corridor as he comes out of the vestibule, and R16c as he steps in.
+  josh_service: { anchor: 'wing_service_jump', flags: { ...upTo('wing_fire'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], then: 'wing_breach_restore' },
+  josh_r16c: { anchor: 'josh_r16c_jump', flags: { ...upTo('wing_service'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], objectives: ['obj_wing_dispatch'], then: 'wing_breach_restore' },
+  // The restore's `wing:jay_state` opens the wing's doors and lays down Josh's body, as the cut to Jay does (ep02-josh-death D6).
+  jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), then: 'wing_breach_restore' },
 };
 
 /** The anchor a freight or wing jump lands at, or null for any other jump. */
@@ -2763,7 +2769,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                   game.flags[`obj:${id}`] = 'active';
                   events.emit('objective:set', { id });
                 }
-                if (story.doors) for (const id of WING_DOORS) level!.setDoor(id, 'open');
               } else {
                 for (const f of WING_ARRIVAL_FLAGS) game.flags[f] = true;
                 if (freight) Object.assign(game.flags, freight.flags);

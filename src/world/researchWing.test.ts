@@ -73,10 +73,11 @@ test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away 
   assert.deepEqual(arrival?.pos, level.playerStart.pos, 'the level opens where the arrival places Josh');
   const jay = room('R16c').anchors?.find((a) => a.id === 'jay_act_start');
   assert.ok(jay, 'jay_act_start');
-  // D_R16b_R16c is on R16c's north edge (z 48): Jay stands just south of it, facing south-east into the room (225; 180
-  // is due south, which looks at the wall 2.5 m away), the door behind him.
-  assert.ok(jay.yaw !== undefined && jay.yaw >= 135 && jay.yaw <= 225);
-  assert.ok(jay.pos[2] > 48 && jay.pos[2] < 50.5 && jay.pos[0] >= 68 && jay.pos[0] <= 72);
+  // D_R16b_R16c is on R16c's north edge (z 46, x 67-69): Jay stands just inside it, facing south to south-east into the
+  // room (180 is due south), the door behind him. ep02-josh-death D9 moved him off the R16c/W0 wall line (x 70), where
+  // the browser found him facing a corner.
+  assert.ok(jay.yaw !== undefined && jay.yaw >= 180 && jay.yaw <= 225);
+  assert.ok(jay.pos[2] > 46.5 && jay.pos[2] < 48 && jay.pos[0] >= 66.5 && jay.pos[0] <= 69.5);
 });
 
 test("the wing is white: its rooms take the research palette (the two vaults a dark one), freight storage keeps the dock's, and no wing room sets its own wall material", () => {
@@ -217,9 +218,10 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
     const r = room(id);
     // The synthesis lab has Neil (ep02-synth-lab D1), the dock decontamination room its cycle trigger (ep02-josh-arrival D5),
     // and the spine the vault desk's guards and trigger (ep02-vault-checkpoint D1-D3) and the lobby fire's trigger
-    // (ep02-wing-breach D4); nothing else in the wing has a trigger, spawn or NPC yet.
+    // (ep02-wing-breach D4), the service corridor the trigger that starts the way out (ep02-josh-death D1); nothing else
+    // in the wing has a trigger, spawn or NPC yet.
     const triggers = (r.triggers ?? []).map((t) => t.id);
-    const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk', 'wing_lobby_approach'] : [];
+    const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk', 'wing_lobby_approach'] : id === 'W6' ? ['wing_service_in'] : [];
     const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : [];
     assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [wantTriggers, [], wantNpcs], `${id} holds no trigger, spawn or other NPC yet`);
   }

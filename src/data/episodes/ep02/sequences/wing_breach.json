@@ -186,7 +186,9 @@
               { "do": "doorState", "id": "D_W1_W2", "state": "sealed" },
               { "do": "lightState", "room": "W1", "pattern": "fire", "tint": "#ff7a2a" }
             ]
-          }
+          },
+          { "do": "emit", "event": "wing:route_state", "payload": {} },
+          { "do": "emit", "event": "wing:jay_state", "payload": {} }
         ]
       }
     ]

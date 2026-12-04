@@ -14,7 +14,15 @@
   "lights": [
     { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 10, "range": 10, "backupScale": 1, "ownColor": true }
   ],
+  "props": [
+    { "kit": "transit_rotating_beacon", "pos": [70.4, 2.8, 53], "rot": 270, "params": { "phase": 0.4, "beamLength": 3, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [73.6, 2.8, 59], "rot": 90, "params": { "phase": 1.9, "beamLength": 3, "light": false, "event": "wing:sirens" } }
+  ],
+  "triggers": [
+    { "id": "wing_service_in", "box": [[70.3, 0, 50.3], [73.7, 2.5, 59.6]], "on": "enter", "once": false, "emit": "wing:service_in" }
+  ],
   "anchors": [
-    { "id": "wing_service_jump", "pos": [72, 0, 60], "yaw": 0 }
+    { "id": "wing_service_jump", "pos": [72, 0, 60], "yaw": 0 },
+    { "id": "wing_service_alarm", "pos": [72, 2.6, 52] }
   ]
 }

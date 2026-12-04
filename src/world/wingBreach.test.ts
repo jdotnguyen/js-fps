@@ -88,8 +88,9 @@ test('the trails, the fire and the scorch are props shown by the story\'s flags,
     assert.equal(p.swapUnseen, true, `${p.room} trail at ${p.pos} appears out of view`);
     assert.ok(inRoom(p.room, p.pos[0], p.pos[2]), `${p.room} trail at ${p.pos} is in its room`);
   }
-  // No trail goes past the freight entry hall: freight storage keeps its own blood.
-  assert.deepEqual([...new Set(trails.map((p) => p.room))].sort(), ['W1', 'W2', 'freight_entry_hall']);
+  // No trail goes past the freight entry hall: freight storage keeps its own blood. The wide one goes on through the
+  // decontamination room into R16c (ep02-josh-death D2).
+  assert.deepEqual([...new Set(trails.map((p) => p.room))].sort(), ['R16c', 'W0', 'W1', 'W2', 'freight_entry_hall']);
   const fires = props.filter((p) => p.kit === 'fire');
   assert.equal(fires.length, 3);
   for (const f of fires) {

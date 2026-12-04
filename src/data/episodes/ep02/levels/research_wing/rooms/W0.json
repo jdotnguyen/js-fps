@@ -30,6 +30,11 @@
       "ownColor": true
     }
   ],
+  "props": [
+    { "kit": "transit_rotating_beacon", "pos": [72, 3.2, 46.4], "rot": 180, "params": { "phase": 0.8, "beamLength": 3, "light": false, "event": "wing:sirens" } },
+    { "kit": "blood_decal", "pos": [73.0, 0, 48.0], "rot": 180, "params": { "variant": "drag", "width": 1.4, "height": 1, "count": 4, "spreadW": 2.4, "spreadH": 0.5, "yawJitter": 8, "seed": "wing_decon_drag_1" }, "shownWhen": "wing_trails", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [71.0, 0, 48.1], "rot": 178, "params": { "variant": "drag", "width": 1.4, "height": 1, "count": 4, "spreadW": 2.4, "spreadH": 0.5, "yawJitter": 8, "seed": "wing_decon_drag_2" }, "shownWhen": "wing_trails", "swapUnseen": true }
+  ],
   "anchors": [
     {
       "id": "wing_decon_jump",

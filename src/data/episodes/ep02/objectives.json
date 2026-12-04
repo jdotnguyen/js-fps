@@ -53,6 +53,12 @@
       }
     }
   },
+  "obj_wing_dispatch": {
+    "title": "Arrival Dispatch: get to the train concourse",
+    "required": true,
+    "area": "transit",
+    "target": "door:D_R16b_R16c"
+  },
   "obj_freight_exit_try": {
     "title": "Freight Storage: reach the Dispatch Exit",
     "required": true,

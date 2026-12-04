@@ -1060,7 +1060,10 @@ export class NpcDirector {
           return Promise.resolve();
         }
         // A streamed model not loaded yet: the body waits for it, as a level NPC's does, rather than being built procedural.
-        this.createOrWait(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, undefined, true);
+        // `pose`, `dead`, `blood` lay down a body as a room NPC's do (ep02-josh-death D7): a corpse is not transformable.
+        const dead = step['dead'] === true;
+        const pose = typeof step['pose'] === 'string' ? step['pose'] : undefined;
+        this.createOrWait(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, pose, !dead, undefined, dead, step['blood'] === true);
         this.spawned.add(npc);
         return Promise.resolve();
       }

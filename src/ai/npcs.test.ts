@@ -665,3 +665,16 @@ test('no brief crossing (keep-crossed-arms): standing and seated NPCs left for f
     assert.deepEqual(crossed, [], `${p} crossed its arms`);
   }
 });
+
+test('spawn can lay down a body: a dead, posed corpse, replaced by a second spawn (ep02-josh-death D7)', async () => {
+  const { npcs } = setup();
+  await npcs.command('spawn', { npc: 'body', kind: 'lab', at: [0, 0, 2], pose: 'corpseWallSlump', dead: true, blood: true });
+  const a = npcs.actor('body')!;
+  assert.equal(a.body.alive, false, 'a corpse');
+  assert.equal(a.body.idlePose, 'corpseWallSlump');
+  assert.equal(a.ambient, false, 'no idle life');
+  await npcs.command('spawn', { npc: 'body', kind: 'lab', at: [0, 0, 2], pose: 'corpseWallSlump', dead: true, blood: true });
+  assert.notEqual(npcs.actor('body'), a, 'spawning again replaces it');
+  await npcs.command('spawn', { npc: 'nurse', kind: 'lab', at: [0, 0, 3] });
+  assert.equal(npcs.actor('nurse')!.body.alive, true, 'a plain spawn still stands');
+});
