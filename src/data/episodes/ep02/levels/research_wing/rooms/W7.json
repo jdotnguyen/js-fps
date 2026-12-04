@@ -1,0 +1,42 @@
+{
+  "id": "W7",
+  "name": "Sector Comms Post",
+  "area": "research",
+  "palette": "dock",
+  "height": 3.6,
+  "atmosphere": { "fog": "#0a1216", "fogDensity": 0.01, "ambient": "dock", "reverb": "small_office" },
+  "layout": {
+    "cells": [[16, 13], [17, 13]],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
+    "fixtures": [[16, 13], [17, 13]]
+  },
+  "lights": [
+    { "id": "w7_l_west", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "ownColor": true },
+    { "id": "w7_l_east", "slot": 1, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "ownColor": true },
+    { "id": "w7_backup", "slot": "emergency", "pattern": "off", "color": "#ff6a2a", "intensity": 5, "range": 6, "drop": 0, "shadow": true, "backupScale": 0.6, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "security_monitor", "pos": [63.4, 0, 50.45], "rot": 180, "params": { "id": "w7_r16_cams", "camera": "CAM 09  R16 CONCOURSE", "feed": "static" } },
+    { "kit": "console_bank", "pos": [66.1, 0, 50.5], "rot": 180, "params": { "width": 2.6, "mode": "security", "notice": "TRANSIT LINE 01 · SECTOR B|R16 CAMERAS: OFFLINE|CONCOURSE LOCKDOWN: ENGAGED" } },
+    { "kit": "emergency_beacon", "pos": [67.3, 0.9, 50.45] },
+    { "kit": "wall_clock", "pos": [68.6, 0, 50.31], "rot": 180, "params": { "y": 2.8 } },
+    { "kit": "office_desk", "pos": [66.9, 0, 53.2], "rot": 0, "params": { "width": 1.4, "top": "panel", "papers": 3 } },
+    { "kit": "chair", "pos": [66.9, 0, 52.4], "rot": 160, "params": { "fixed": true } },
+    { "kit": "locker", "pos": [63.4, 0, 53.7], "rot": 0, "params": { "count": 2, "label": "SECURITY" } },
+    { "kit": "door_sign", "pos": [69.64, 0, 52], "rot": 90, "params": { "door": "D_W6_W7", "height": 0.45, "y": 2.78 } }
+  ],
+  "npcs": [
+    { "id": "heins", "look": "heins", "at": "heins_comms", "pose": "idle" }
+  ],
+  "walks": [
+    { "id": "heins_out", "points": [[65.4, 0, 52.0], [63.2, 0, 52.0], [60.4, 0, 52.0]] }
+  ],
+  "anchors": [
+    { "id": "heins_comms", "pos": [66.1, 0, 51.35], "yaw": 0 },
+    { "id": "wing_comms_jump", "pos": [68.9, 0, 52.6], "yaw": 60 },
+    { "id": "josh_comms_jump", "pos": [69.2, 0, 52.0], "yaw": 90 },
+    { "id": "w7_console", "pos": [66.1, 1.2, 50.6] }
+  ]
+}

@@ -53,8 +53,14 @@
       }
     }
   },
+  "obj_wing_comms": {
+    "title": "Sector Comms Post: find a way through to Dispatch",
+    "required": true,
+    "area": "research",
+    "target": "room:W7"
+  },
   "obj_wing_dispatch": {
-    "title": "Arrival Dispatch: get to the train concourse",
+    "title": "Arrival Dispatch: wait at the concourse door in the dark",
     "required": true,
     "area": "transit",
     "target": "door:D_R16b_R16c"

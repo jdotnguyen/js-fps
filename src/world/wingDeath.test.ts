@@ -11,9 +11,11 @@ import { SequenceManager } from '../script/runtime.ts';
 import { validateSequences } from '../script/schema.ts';
 import type { Flags, Step } from '../script/types.ts';
 
-// research-wing spec, "Out of freight into the service corridor", "The trail leads into a dark R16c", "The concourse
-// door stays shut to Josh", "The juggernaut kills Josh unseen", "The cut to Jay", "The death survives a load", "A scene
-// can lay down a body", "Story jumps out of freight" (openspec ep02-josh-death D1-D10).
+// research-wing spec, "Out of freight into the service corridor", "Josh meets Heins in the Sector Comms Post", "Heins's
+// transit call from inside the room", "Heins leaves and Josh's flashlight is disabled", "The trail leads into a dark R16c",
+// "The concourse door opens onto darkness before the growl", "The juggernaut kills Josh unseen", "The cut to Jay", "The
+// death survives a load", "A scene can lay down a body", "Story jumps out of freight" (openspec ep02-josh-death D1-D10,
+// ep02-heins-call-and-josh-end D1-D6).
 
 const json = (rel: string): any => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const level = readLevel('research_wing') as LevelData;
@@ -29,6 +31,8 @@ const anchorList = level.rooms.flatMap((r) => (r.anchors ?? []).map((a) => ({ ..
 const anchor = (id: string) => anchorList.find((a) => a.id === id)!;
 const doors = new Set(level.doors.map((d) => d.id));
 const lightIds = new Set(level.rooms.flatMap((r) => (r.lights ?? []).map((l) => (l as { id?: string }).id).filter(Boolean)));
+const roomIds = new Set(level.rooms.map((r) => r.id));
+const ep1Lines = new Map<string, any>((json('../data/episodes/ep01/dialogue/slice01_action.json').lines as any[]).map((l) => [l.id, l]));
 
 function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void {
   for (const step of steps) {
@@ -45,7 +49,9 @@ const inRoom = (id: string, x: number, z: number): boolean =>
   (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
 
 test('the death names only lines, sounds, anchors, doors, lights and objectives that exist, and says every line', () => {
-  assert.deepEqual(deathDefs.map((d) => d.id), ['wing_service_enter', 'wing_route_state', 'wing_r16c_enter', 'wing_r16c_door', 'wing_josh_death', 'wing_jay_state']);
+  assert.deepEqual(deathDefs.map((d) => d.id), [
+    'wing_service_enter', 'wing_route_state', 'wing_comms_call', 'wing_perim_follow', 'wing_josh_light_lock', 'wing_r16c_enter', 'wing_r16c_door', 'wing_josh_death', 'wing_jay_state',
+  ]);
   const said = new Set<string>();
   for (const def of deathDefs) {
     walk(def.steps, (s) => {
@@ -59,6 +65,7 @@ test('the death names only lines, sounds, anchors, doors, lights and objectives 
       if (s['do'] === 'setObjective' || s['do'] === 'completeObjective') assert.ok(String(s['id']) in objectives, `${where} objective ${String(s['id'])}`);
       if (s['do'] === 'doorState' || s['do'] === 'doorPry') assert.ok(doors.has(String(s['id'])), `${where} door ${String(s['id'])}`);
       if (s['do'] === 'light') assert.ok(lightIds.has(String(s['id'])), `${where} light ${String(s['id'])}`);
+      if (s['do'] === 'lightState') assert.ok(roomIds.has(String(s['room'])), `${where} room ${String(s['room'])}`);
       if (s['do'] === 'spawn') assert.ok(String(s['pose']) in corpsePoses, `${where} pose ${String(s['pose'])}`);
       for (const field of ['to', 'at', 'target']) {
         const v = s[field];
@@ -68,12 +75,41 @@ test('the death names only lines, sounds, anchors, doors, lights and objectives 
   }
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
   const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
-  assert.deepEqual(['josh', 'player'].map(count), [4, 1]);
+  assert.deepEqual(['josh', 'chief', 'player', 'medic'].map(count), [4, 8, 3, 1]);
   for (const l of lines.values()) assert.equal(l.priority, 'story');
   for (const l of lines.values()) assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal|juggernaut|case/i.test(l.text), `${l.id} explains nothing`);
-  assert.equal(lines.get('wing_josh_cry').emote, 'scream');
-  assert.ok(lines.get('wing_josh_cry').text.endsWith('—'), 'cut off');
+  assert.ok(lines.get('wing_josh_relief').text.endsWith('—'), 'cut off by the growl');
   assert.equal(objectives['obj_wing_dispatch'].target, 'door:D_R16b_R16c');
+  assert.equal(objectives['obj_wing_comms'].target, 'room:W7');
+});
+
+test("the call is Episode 1's own recordings with the channels turned round: Heins in the room, Jay and Okafor on the radio", () => {
+  const call: Array<[id: string, ep1: string, channel: string]> = [
+    ['wing_call_heins_01', 'r15a_heins_01', 'local'],
+    ['wing_call_jay_01', 'r15a_jay_01', 'radio'],
+    ['wing_call_heins_02', 'r15a_heins_02', 'local'],
+    ['wing_call_okafor_02', 'r15a_okafor_02', 'radio'],
+    ['wing_call_heins_03', 'r15a_heins_03', 'local'],
+    ['wing_call_jay_02', 'r15a_jay_02', 'radio'],
+    ['wing_call_heins_04', 'r15a_heins_04', 'local'],
+  ];
+  for (const [id, from, channel] of call) {
+    const mine = lines.get(id);
+    const theirs = ep1Lines.get(from);
+    assert.ok(theirs, from);
+    assert.deepEqual([mine.speaker, mine.text, mine.audio], [theirs.speaker, theirs.text, theirs.audio], id);
+    assert.equal(mine.channel, channel, id);
+    assert.notEqual(theirs.channel, channel, `${id} turns Episode 1's channel round`);
+  }
+  // Said in Episode 1's order, with its pauses (action_climax.json).
+  const steps = deathDefs.find((d) => d.id === 'wing_comms_call')!.steps as any[];
+  const from = steps.findIndex((s) => s.line === 'wing_call_heins_01');
+  const run = steps.slice(from, from + 9).map((s) => (s.do === 'say' ? s.line : `wait ${s.s}`));
+  assert.deepEqual(run, [
+    'wing_call_heins_01', 'wing_call_jay_01', 'wait 0.5', 'wing_call_heins_02', 'wing_call_okafor_02', 'wing_call_heins_03', 'wait 0.4',
+    'wing_call_jay_02', 'wing_call_heins_04',
+  ]);
+  assert.equal(steps[from + 9].id, 'intercomStatic', 'the line dies on "and—"');
 });
 
 test("the trail goes on into R16c's dark end, and the body's blood shows only once he is dead", () => {
@@ -97,6 +133,19 @@ test("the trail goes on into R16c's dark end, and the body's blood shows only on
   const concourse = level.doors.find((d) => d.id === 'D_R16b_R16c')!;
   assert.equal(concourse.state, 'locked');
   assert.equal(concourse.unlockBy, 'script');
+  assert.deepEqual(concourse.between, ['R16b', 'R16c']);
+  // The comms post: its door off the corridor waits for the way out; the perimeter door is Heins's alone.
+  for (const id of ['D_W6_W7', 'D_W7_perim']) {
+    const d = level.doors.find((x) => x.id === id)!;
+    assert.deepEqual([d.state, d.unlockBy], ['locked', 'script'], id);
+  }
+  assert.deepEqual((room('W7').lights ?? []).map((l) => (l as { id?: string }).id), ['w7_l_west', 'w7_l_east', 'w7_backup']);
+  assert.ok((room('W7').lights ?? []).every((l) => l.shadow === true), "W7's lights stay out of R16c next door");
+  assert.deepEqual((room('W7').npcs ?? []).map((n) => [n.id, n.look, n.at]), [['heins', 'heins', 'heins_comms']]);
+  // No siren where the comms post's door now stands.
+  for (const p of (room('W6').props ?? []).filter((x) => x.kit === 'transit_rotating_beacon' && x.pos[0] < 71)) {
+    assert.ok(Math.abs(p.pos[2] - 52) > 1.5, `W6 west siren at z ${p.pos[2]} clears D_W6_W7`);
+  }
 });
 
 test('one anchor for the cut and the body: off both thresholds, in front of Jay', () => {
@@ -118,12 +167,31 @@ test('one anchor for the cut and the body: off both thresholds, in front of Jay'
   const place = deathDefs.find((d) => d.id === 'wing_josh_death')!.steps.find((s) => (s as any).do === 'playerPlace') as any;
   assert.equal(place.at, 'anchor:jay_act_start');
   assert.ok(Math.abs(place.yaw - yaw) < 0.01);
-  for (const [id, r] of [['josh_r16c_jump', 'R16c'], ['wing_service_jump', 'W6'], ['r16c_jugg_far', 'R16c'], ['r16c_jugg_near', 'R16c'], ['wing_service_alarm', 'W6']] as const) {
+  for (const [id, r] of [
+    ['josh_r16c_jump', 'R16c'], ['wing_service_jump', 'W6'], ['r16c_jugg_near', 'R16c'], ['wing_service_alarm', 'W6'],
+    ['heins_comms', 'W7'], ['wing_comms_jump', 'W7'], ['josh_comms_jump', 'W7'], ['w7_console', 'W7'], ['heins_exit', 'W7a'],
+  ] as const) {
     assert.equal(anchor(id)?.room, r, id);
+    assert.ok(inRoom(r, anchor(id).pos[0], anchor(id).pos[2]), `${id} lies in ${r}`);
   }
-  const west = (room('R16c').triggers ?? []).find((t) => t.id === 'r16c_west_dark')!;
-  assert.equal(west.emit, 'wing:josh_cornered');
-  assert.ok(west.box[1][0] < 65.5, 'only the dark end');
+  // The growl is on his left as he faces the concourse door (north): west of the floor in front of it, a few metres off.
+  const growl = anchor('r16c_jugg_near').pos;
+  const nearBox = (room('R16c').triggers ?? []).find((t) => t.id === 'r16c_door_near')!.box;
+  assert.ok(growl[0] < nearBox[0][0] - 1, 'west of the door, on his left');
+  const off = Math.hypot(growl[0] - 68, growl[2] - 47);
+  assert.ok(off > 2.5 && off < 5, `close, in the dark of the room (${off.toFixed(1)} m)`);
+  // The door trigger covers the floor in front of the concourse door, short of Josh's mark and of the jump's landing.
+  const near = (room('R16c').triggers ?? []).find((t) => t.id === 'r16c_door_near')!;
+  assert.equal(near.emit, 'wing:josh_at_door');
+  assert.equal(near.once, false);
+  assert.ok(near.box[0][0] <= 67 && near.box[1][0] >= 69 && near.box[0][2] <= 46.5, 'in front of the door');
+  for (const id of ['josh_death', 'josh_r16c_jump']) assert.ok(anchor(id).pos[2] > near.box[1][2], `${id} short of it`);
+  assert.deepEqual((room('R16c').triggers ?? []).map((t) => t.id), ['r16c_door_near']);
+  // The jump lands facing the door: yaw 0 is north, forward is (-sin, -cos).
+  const jump = anchor('josh_r16c_jump');
+  const jy = (jump.yaw! * Math.PI) / 180;
+  const toDoor = [68 - jump.pos[0], 46 - jump.pos[2]];
+  assert.ok((-Math.sin(jy) * toDoor[0]! - Math.cos(jy) * toDoor[1]!) / Math.hypot(toDoor[0]!, toDoor[1]!) > Math.cos((10 * Math.PI) / 180), 'josh_r16c_jump faces D_R16b_R16c');
   const service = (room('W6').triggers ?? []).find((t) => t.id === 'wing_service_in')!;
   assert.ok(anchor('wing_service_jump').pos[2] > service.box[1][2], 'the jump lands just short of it');
 });
@@ -177,6 +245,7 @@ function makeHost() {
     lookAt: () => undefined,
     fade: (to) => void log.push(`fade ${to}`),
     placePlayer: () => void log.push('place'),
+    setFlashlight: (on) => void log.push(`flashlight ${on}`),
   };
   return { host, log, speech, control };
 }
@@ -199,7 +268,7 @@ const FIRE = {
 };
 const ESCAPED = { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true, freight_escaped: true };
 
-test('headless: out of freight, the door, the end and the cut to Jay, in order', async () => {
+test('headless: out of freight, the comms post, the door, the end and the cut to Jay, in order', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, FIRE, ESCAPED);
@@ -209,72 +278,176 @@ test('headless: out of freight, the door, the end and the cut to Jay, in order',
   for (const l of ['door D_W0_W1 sealed', 'door D_R16c_W0 jammed', 'pry D_R16c_W0 0.7', 'door D_W6_freight locked', 'light r16c_west off', 'light r16c_east dying', 'light W6 alarm #ff3a2a']) {
     assert.ok(t.log.includes(l), l);
   }
-  assert.equal(t.host.flags['obj:obj_wing_dispatch'], 'active');
+  // Decon stays shut until the comms post's scene is over; the comms post's door opens to him.
+  assert.ok(t.log.includes('door D_W0_W6 locked') && t.log.includes('door D_W6_W7 closed'));
+  assert.ok(t.log.includes('light R16b off black') && t.log.includes('light R16a off black'), 'the concourse is dark behind its door');
+  assert.equal(t.host.flags['obj:obj_wing_comms'], 'active');
+  assert.equal(t.host.flags['obj:obj_wing_dispatch'], undefined);
   order(t, 'checkpoint cp_wing_service', 'say wing_josh_service');
   assert.equal(t.host.flags['heard_room_comm_r16c_01'], true, "Episode 1's R16c remark stays out");
 
-  // Into R16c and at the door.
+  // Into the comms post: Heins, the call, the power drop, her orders, the light, her exit.
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'W7' });
+  assert.ok(m.isRunning('wing_comms_call'));
+  await settle(m, t, 0.3);
+  assert.equal(t.control.state.move, 'locked', 'held while she stops him');
+  await settle(m, t, 1.2);
+  assert.ok(m.isRunning('wing_comms_call'));
+  assert.equal(t.control.state.move, 'free', 'free to move from the ring of the call on');
+  assert.equal(t.control.state.interact, true);
+  await settle(m, t, 12);
+  assert.equal(t.host.flags['wing_comms_done'], true);
+  assert.ok(!m.isRunning('wing_comms_call'));
+  assert.deepEqual(says(t), [
+    'wing_heins_halt', 'wing_josh_who', 'wing_heins_rail',
+    'wing_call_heins_01', 'wing_call_jay_01', 'wing_call_heins_02', 'wing_call_okafor_02', 'wing_call_heins_03', 'wing_call_jay_02', 'wing_call_heins_04',
+    'wing_heins_split_01', 'wing_heins_split_02', 'wing_josh_split',
+  ]);
+  order(t, 'say wing_josh_who', 'sfx trainCommsRing');
+  order(t, 'sfx trainCommsRing', 'say wing_heins_rail');
+  order(t, 'say wing_call_heins_04', 'sfx intercomStatic');
+  order(t, 'sfx intercomStatic', 'sfx trainPowerDown');
+  order(t, 'sfx trainPowerDown', 'light w7_l_east off');
+  order(t, 'light w7_l_east off', 'light w7_backup steady');
+  for (const l of ['light R16c off black', 'light R16b off black', 'light R16a off black']) order(t, 'sfx trainPowerDown', l);
+  order(t, 'say wing_heins_split_02', 'flashlight false');
+  order(t, 'flashlight false', 'say wing_josh_split');
+  order(t, 'door D_W7_perim open', 'npc npcMoveTo heins');
+  order(t, 'npc npcMoveTo heins', 'door D_W7_perim locked');
+  order(t, 'door D_W7_perim locked', 'npc despawn heins');
+  order(t, 'npc despawn heins', 'door D_W0_W6 closed');
+  order(t, 'door D_W0_W6 closed', 'checkpoint cp_wing_comms');
+  assert.equal(t.host.flags['obj:obj_wing_comms'], 'done');
+  assert.equal(t.host.flags['obj:obj_wing_dispatch'], 'active');
+  // Free to walk, his light off and held off.
+  assert.equal(t.control.state.move, 'free');
+  assert.equal(t.control.state.flashlight, false);
+  assert.ok(m.isRunning('wing_josh_light_lock'));
+  // Back into the comms post: nothing again.
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'W7' });
+  await settle(m, t, 1);
+  assert.deepEqual(says(t), []);
+
+  // Into pitch-black R16c, and at the door.
   t.log.length = 0;
   t.host.events.emit('room:entered', { id: 'R16c' });
   assert.ok(m.isRunning('wing_r16c_enter'));
   await settle(m, t, 2);
+  assert.ok(t.log.includes('light W0 off black') && t.log.includes('light R16c off black'), 'nothing lights R16c');
   assert.ok(!m.isRunning('wing_josh_death'), 'nothing yet');
   t.host.events.emit('door:denied', { id: 'D_R16b_R16c', reason: 'Locked.' });
   await settle(m, t, 0.3);
   assert.ok(m.isRunning('wing_josh_death'));
   assert.equal(t.control.state.move, 'locked');
+  assert.equal(t.control.state.look, 'locked');
   assert.equal(t.control.state.interact, false);
-  await settle(m, t, 3);
-  assert.equal(t.host.flags['act_jay'], undefined, 'still Josh before the hit');
-  await settle(m, t, 7);
+  await settle(m, t, 1.5);
+  assert.equal(t.host.flags['act_jay'], undefined, 'still Josh before the growl');
+  await settle(m, t, 5);
   assert.equal(t.host.flags['wing_josh_dead'], true);
   assert.equal(t.host.flags['act_jay'], true);
   await settle(m, t, 15);
   assert.ok(!m.isRunning('wing_josh_death'));
-  assert.deepEqual(says(t), ['wing_josh_door', 'wing_josh_breath', 'wing_josh_cry', 'wing_jay_josh']);
-  order(t, 'light r16c_east off', 'sfx juggernautStep');
-  order(t, 'walk', 'light r16c_east strobe');
-  order(t, 'sfx r16MonsterRoar', 'say wing_josh_cry');
-  order(t, 'say wing_josh_cry', 'fade 1');
-  order(t, 'fade 1', 'stop speech');
-  order(t, 'fade 1', 'place');
+  assert.deepEqual(says(t), ['wing_josh_relief', 'wing_jay_josh']);
+  assert.ok(!t.log.includes('walk'), 'Josh is not walked anywhere');
+  order(t, 'sfx doorUnlocked', 'door D_R16b_R16c open');
+  order(t, 'door D_R16b_R16c open', 'say wing_josh_relief');
+  // The growl cuts him off: it starts the moment his line ends.
+  assert.equal(t.log[t.log.indexOf('say wing_josh_relief') + 1], 'sfx stalkerLowGrowl');
+  assert.ok(!t.log.includes('sfx r16MonsterRoarBlackout'), 'a low growl, not the roar');
+  order(t, 'sfx stalkerLowGrowl', 'fade 1');
+  order(t, 'fade 1', 'hush');
+  order(t, 'fade 1', 'door D_R16b_R16c locked');
+  order(t, 'door D_R16b_R16c locked', 'place');
   order(t, 'place', 'npc spawn josh_body dead');
   order(t, 'npc spawn josh_body dead', 'card ARRIVAL DISPATCH / LATER');
   order(t, 'card ARRIVAL DISPATCH / LATER', 'fade 0');
   order(t, 'fade 0', 'say wing_jay_josh');
-  assert.ok(t.log.includes('door D_W0_W1 open') && t.log.includes('door D_W6_freight open'), 'the wing open to Jay as the jump opens it');
+  assert.ok(!t.log.some((l) => l.includes('strobe')), 'no strobe');
+  assert.ok(t.log.includes('door D_W0_W1 open') && t.log.includes('door D_W6_W7 open'), 'the wing open to Jay as the jump opens it');
+  // Freight is behind him: the service corridor's door stays locked, and freight is left as Josh escaped it, so its
+  // grille never stages Neil's death again.
+  assert.ok(t.log.includes('door D_W6_freight locked') && !t.log.includes('door D_W6_freight open'));
+  order(t, 'door D_W6_freight locked', 'emit freight:restore');
+  assert.ok(t.log.includes('light R16c steady none') && t.log.includes('light W0 steady none'), 'the blackout lifted for Jay');
   // The fire door is Jay's pass's: jammed part open, not opened here (ep02-jay-pass D3).
   assert.ok(!t.log.includes('door D_W1_W2 open'));
   // The cut hands on to Jay's goal (ep02-jay-pass D1).
   order(t, 'checkpoint cp_wing_jay', 'emit wing:jay_goal');
   assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_jay');
-  assert.equal(t.control.state.move, 'free');
+  // Jay's controls are his own again, the flashlight included.
+  assert.ok(!m.isRunning('wing_josh_light_lock'));
+  assert.deepEqual([t.control.state.move, t.control.state.look, t.control.state.flashlight], ['free', 'free', true]);
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
 
   // Jay at the door: nothing.
   t.log.length = 0;
   t.host.events.emit('door:denied', { id: 'D_R16b_R16c', reason: 'Locked.' });
   t.host.events.emit('room:entered', { id: 'R16c' });
+  t.host.events.emit('room:entered', { id: 'W7' });
+  t.host.events.emit('wing:no_light', {});
   await settle(m, t, 1);
   assert.deepEqual(says(t), []);
-  assert.ok(!m.isRunning('wing_r16c_enter') && !m.isRunning('wing_josh_death'));
+  assert.ok(!m.isRunning('wing_r16c_enter') && !m.isRunning('wing_josh_death') && !m.isRunning('wing_josh_light_lock'));
 });
 
-test('headless: the dark end, or 20 s in the room, bring the end without the door', async () => {
-  for (const how of ['west', 'wait'] as const) {
-    const t = makeHost();
-    const m = new SequenceManager(t.host, defs);
-    Object.assign(t.host.flags, FIRE, ESCAPED, { wing_service: true });
-    t.host.events.emit('room:entered', { id: 'R16c' });
-    if (how === 'west') t.host.events.emit('trigger:fired', { id: 'r16c_west_dark', event: 'wing:josh_cornered', once: false });
-    else {
-      await settle(m, t, 19);
-      assert.ok(!m.isRunning('wing_josh_death'), 'not before 20 s');
-    }
-    await settle(m, t, 2);
-    assert.ok(m.isRunning('wing_josh_death'), how);
-    assert.ok(!says(t).includes('wing_josh_door'), how);
-  }
+test('headless: walking up to the door brings the end without using it; waiting in the dark does not', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, FIRE, ESCAPED, { wing_service: true, wing_comms_done: true });
+  t.host.events.emit('room:entered', { id: 'R16c' });
+  await settle(m, t, 30);
+  assert.ok(!m.isRunning('wing_josh_death'), 'nothing while he waits away from the door');
+  t.host.events.emit('trigger:fired', { id: 'r16c_door_near', event: 'wing:josh_at_door', once: false });
+  await settle(m, t, 0.5);
+  assert.ok(m.isRunning('wing_josh_death'));
+});
+
+test('the growl plays out in full: the hush waits for it, and the look left holds 1-2 s before the black', () => {
+  const steps = deathDefs.find((d) => d.id === 'wing_josh_death')!.steps as any[];
+  const g = steps.findIndex((x) => x.tag === 'growl');
+  const black = steps.findIndex((x) => x.tag === 'black');
+  const hush = steps.findIndex((x, i) => i > g && x.do === 'hush');
+  const secs = (a: number, b: number) => steps.slice(a, b).reduce((n, x) => n + (x.do === 'wait' ? x.s : x.do === 'playerLookAt' && x.wait ? x.duration : 0), 0);
+  assert.equal(steps[g + 1].do, 'playerLookAt');
+  assert.equal(steps[g + 1].target, 'anchor:r16c_jugg_near', 'he turns to it');
+  const held = secs(g, black);
+  assert.ok(held >= 1.5 && held <= 2.5, `turns and looks ${held.toFixed(2)} s before the black`);
+  // stalkerLowGrowl's takes are 2.48 and 2.56 s long.
+  assert.ok(secs(g, hush) >= 2.6, 'nothing hushes the growl before it ends');
+});
+
+test('headless: following Heins through the perimeter door, he is let back before it shuts', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, FIRE, ESCAPED, { wing_service: true });
+  t.host.events.emit('room:entered', { id: 'W7' });
+  await settle(m, t, 1.5);
+  t.host.events.emit('room:entered', { id: 'W7a' });
+  assert.ok(m.isRunning('wing_perim_follow'));
+  await settle(m, t, 15);
+  assert.ok(m.isRunning('wing_comms_call'), 'her scene waits for him');
+  assert.ok(!t.log.includes('door D_W7_perim locked'), 'not shut on him');
+  assert.equal(t.host.flags['wing_comms_done'], undefined);
+  t.host.events.emit('room:entered', { id: 'W7' });
+  await settle(m, t, 3);
+  assert.ok(!m.isRunning('wing_comms_call') && !m.isRunning('wing_perim_follow'));
+  assert.equal(t.host.flags['wing_comms_done'], true);
+  order(t, 'door D_W7_perim locked', 'npc despawn heins');
+  order(t, 'door D_W7_perim locked', 'checkpoint cp_wing_comms');
+});
+
+test('headless: before the comms post, R16c and its door do nothing', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, FIRE, ESCAPED, { wing_service: true });
+  t.host.events.emit('room:entered', { id: 'R16c' });
+  t.host.events.emit('door:denied', { id: 'D_R16b_R16c', reason: 'Locked.' });
+  await settle(m, t, 20);
+  assert.ok(!m.isRunning('wing_josh_death'));
+  assert.equal(t.host.flags['wing_josh_dead'], undefined);
 });
 
 test('headless: the freight jumps, which play freight without the breach, end at the vestibule as before', async () => {
@@ -282,6 +455,7 @@ test('headless: the freight jumps, which play freight without the breach, end at
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, ESCAPED);
   t.host.events.emit('wing:service_in', {});
+  t.host.events.emit('room:entered', { id: 'W7' });
   t.host.events.emit('room:entered', { id: 'R16c' });
   t.host.events.emit('door:denied', { id: 'D_R16b_R16c', reason: 'Locked.' });
   await settle(m, t, 25);
@@ -289,7 +463,7 @@ test('headless: the freight jumps, which play freight without the breach, end at
   assert.ok(!t.log.some((l) => l.startsWith('door') || l.startsWith('say') || l.startsWith('checkpoint')), t.log.join('\n'));
 });
 
-async function restore(flags: Record<string, boolean>): Promise<string[]> {
+async function restore(flags: Record<string, boolean>): Promise<{ log: string[]; t: ReturnType<typeof makeHost>; m: SequenceManager }> {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, flags);
@@ -299,27 +473,40 @@ async function restore(flags: Record<string, boolean>): Promise<string[]> {
   t.log.length = 0;
   t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
   await settle(m, t, 0.5);
-  assert.deepEqual(t.log.filter((l) => !l.startsWith('emit game:')), first.filter((l) => !l.startsWith('emit game:')), 'idempotent');
+  // The flashlight lock is already holding the second time: it is not started again.
+  const same = (log: string[]) => log.filter((l) => !/^emit (game|sequence):/.test(l) && !l.startsWith('flashlight '));
+  assert.deepEqual(same(t.log), same(first), 'idempotent');
   assert.ok(!first.some((l) => l.startsWith('warn')), first.join('\n'));
-  return first;
+  return { log: first, t, m };
 }
 
-test('headless: a load in the corridor puts the way out back; a load in Jay\'s act puts the body back', async () => {
-  const freight = await restore({ ...FIRE });
+test("headless: a load in the corridor, after the call, or in Jay's act puts the wing back as it was", async () => {
+  const { log: freight } = await restore({ ...FIRE });
   assert.ok(freight.includes('door D_W0_W1 sealed') && freight.includes('pry D_R16c_W0 0.7'), 'the way out as the breach left it');
   assert.ok(!freight.includes('door D_W6_freight locked'), 'freight not yet left');
-  const corridor = await restore({ ...FIRE, ...ESCAPED, wing_service: true });
+  const { log: corridor, t: ct } = await restore({ ...FIRE, ...ESCAPED, wing_service: true });
   assert.ok(corridor.includes('door D_W6_freight locked'));
+  assert.ok(corridor.includes('door D_W0_W6 locked') && corridor.includes('door D_W6_W7 closed'), 'decon shut, the comms post open');
   assert.ok(corridor.includes('light r16c_west off') && corridor.includes('light r16c_east dying'));
-  assert.ok(!corridor.some((l) => l.startsWith('npc spawn')), 'no body before the end');
-  const jay = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_josh_dead: true, act_jay: true });
-  assert.ok(jay.includes('npc spawn josh_body dead'));
+  assert.ok(!corridor.some((l) => l.startsWith('npc spawn') || l === 'npc despawn heins'), 'Heins still waiting at her desk, and no body');
+  assert.equal(ct.control.state.flashlight, true);
+  const { log: comms, t: mt, m: mm } = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_comms_done: true });
+  for (const l of ['npc despawn heins', 'door D_W7_perim locked', 'door D_W0_W6 closed', 'light w7_l_west off', 'light w7_l_east off', 'light w7_backup steady', 'light R16c off black', 'light R16b off black', 'light W0 alarm #ff3a2a', 'flashlight false']) {
+    assert.ok(comms.includes(l), l);
+  }
+  assert.equal(mt.control.state.flashlight, false, 'his light stays off after a load');
+  assert.equal(mt.control.state.move, 'free');
+  assert.ok(mm.isRunning('wing_josh_light_lock'));
+  const { log: jay, t: jt } = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_comms_done: true, wing_josh_dead: true, act_jay: true });
+  assert.ok(jay.includes('npc spawn josh_body dead') && jay.includes('npc despawn heins'));
   assert.ok(jay.includes('light W1 dying #6a4a36'), 'the lobby burnt out');
   assert.ok(jay.includes('door D_W0_W1 open') && jay.includes('pry D_R16c_W0 0.7'));
+  assert.ok(jay.includes('door D_R16b_R16c locked') && jay.includes('door D_W6_W7 open') && jay.includes('light w7_backup steady'));
   assert.ok(jay.includes('emit wing:jay_goal'), "a load in Jay's act hands on to his goal (ep02-jay-pass D1)");
-  assert.ok(!jay.includes('door D_W0_W1 sealed') && !jay.includes('light r16c_west off'), "not Josh's way out");
+  assert.ok(!jay.includes('door D_W0_W1 sealed') && !jay.includes('light r16c_west off') && !jay.includes('flashlight false'), "not Josh's way out");
+  assert.equal(jt.control.state.flashlight, true);
   // jay_r16c sets every story flag through act_jay and no freight flag: the same state.
-  const jump = await restore({ ...FIRE, wing_service: true, wing_josh_dead: true, act_jay: true });
+  const { log: jump } = await restore({ ...FIRE, wing_service: true, wing_comms_done: true, wing_josh_dead: true, act_jay: true });
   const state = (log: string[]) => log.filter((l) => /^(door|pry|light|npc)/.test(l));
   assert.deepEqual(state(jump), state(jay));
 });

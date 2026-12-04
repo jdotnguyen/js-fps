@@ -56,14 +56,14 @@
     { "kit": "document", "pos": [68.05, 0, 48.95], "rot": 300, "params": { "doc": "wing_batch47_label", "look": "vial", "prompt": "Look at the vial" }, "shownWhen": "wing_josh_dead" }
   ],
   "triggers": [
-    { "id": "r16c_west_dark", "box": [[62.3, 0, 46.3], [64.8, 2.5, 49.7]], "on": "enter", "once": false, "emit": "wing:josh_cornered" }
+    { "id": "r16c_door_near", "box": [[66.5, 0, 46.2], [69.5, 2.5, 48.0]], "on": "enter", "once": false, "emit": "wing:josh_at_door" }
   ],
   "anchors": [
     { "id": "jay_act_start", "pos": [67.6, 0, 47.3], "yaw": 180 },
     { "id": "josh_death", "pos": [68.6, 0, 49.35], "yaw": 0 },
-    { "id": "josh_r16c_jump", "pos": [69.0, 0, 48.0], "yaw": 90 },
+    { "id": "josh_r16c_jump", "pos": [69.0, 0, 48.9], "yaw": 19 },
     { "id": "r16c_jugg_far", "pos": [63.0, 1.5, 47.6] },
-    { "id": "r16c_jugg_near", "pos": [65.4, 2.2, 48.2] },
+    { "id": "r16c_jugg_near", "pos": [64.6, 1.5, 47.2] },
     {
       "id": "r16_dispatch",
       "pos": [

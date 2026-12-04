@@ -104,6 +104,16 @@
     "wing_office_josh_intro": [
       { "wav": "ep02-wing-office/josh_intro.wav", "from": 0, "to": 4.0 },
       { "wav": "ep02-wing-office/josh_intro.wav", "from": 10.3, "to": 13.84, "gap": 0.45 }
+    ],
+    "wing_heins_rail": [
+      { "wav": "ep02-heins-call/heins_rail.wav", "from": 0, "to": 4.42 },
+      { "wav": "ep02-heins-call/heins_rail.wav", "from": 8.47, "to": 11.2, "gap": 0.5 }
+    ],
+    "wing_josh_split": [
+      { "wav": "ep02-heins-call/josh_split.wav", "from": 0.25, "to": 1.84 },
+      { "wav": "ep02-heins-call/josh_split.wav", "from": 2.96, "to": 4.21, "gap": 0.45 },
+      { "wav": "ep02-heins-call/josh_split.wav", "from": 5.3, "to": 6.11, "gap": 0.45 },
+      { "wav": "ep02-heins-call/josh_split.wav", "from": 8.45, "to": 9.42, "gap": 0.75 }
     ]
   }
 }

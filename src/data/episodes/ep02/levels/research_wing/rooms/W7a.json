@@ -1,0 +1,17 @@
+{
+  "id": "W7a",
+  "name": "Perimeter Security Lock",
+  "area": "transit",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.014,
+    "reverb": "corridor"
+  },
+  "layout": {
+    "cells": [[15, 13]]
+  },
+  "anchors": [
+    { "id": "heins_exit", "pos": [60.4, 0, 52.0], "yaw": 90 }
+  ]
+}

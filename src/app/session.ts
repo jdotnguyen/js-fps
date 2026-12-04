@@ -312,14 +312,18 @@ const WING_JUMPS: Readonly<Record<string, string>> = {
   wing_vaults: 'wing_vaults_jump',
   wing_lobby: 'wing_lobby_jump',
   wing_service: 'wing_service_jump',
+  wing_comms: 'wing_comms_jump',
   wing_decon: 'wing_decon_jump',
   wing_dock_decon: 'wing_dock_decon_jump',
   wing_r16c: 'r16_dispatch',
 };
 
-/** The doors a wing jump opens, so the whole blockout can be walked from any landing. The vault doors stay shut. */
+/**
+ * The doors a wing jump opens, so the whole blockout can be walked from any landing. The vault doors, the comms post's
+ * perimeter door and the concourse door stay shut (ep02-heins-call-and-josh-end D6).
+ */
 const WING_DOORS = [
-  'D_R16c_W0', 'D_W0_W1', 'D_W0_W6', 'D_W1_W2', 'D_W2_W4', 'D_W2_W3', 'D_W2_W9', 'D_W9_W8', 'D_W2_freight', 'D_freight_entry', 'D_W6_freight',
+  'D_R16c_W0', 'D_W0_W1', 'D_W0_W6', 'D_W1_W2', 'D_W2_W4', 'D_W2_W3', 'D_W2_W9', 'D_W9_W8', 'D_W2_freight', 'D_freight_entry', 'D_W6_freight', 'D_W6_W7',
 ];
 
 /**
@@ -328,7 +332,7 @@ const WING_DOORS = [
  */
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_trails', 'wing_fire', 'wing_service', 'wing_josh_dead', 'act_jay',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_trails', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
   // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the directive read, the dock reached.
   'wing_jay_goal', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock',
 ] as const;
@@ -341,7 +345,7 @@ const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_voss_called'
 const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47'] as const;
 /** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
 const WING_OBJECTIVES = [
-  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_dispatch', 'obj_wing_jay_dock',
+  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_comms', 'obj_wing_dispatch', 'obj_wing_jay_dock',
 ] as const;
 /** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
 const WING_DOCUMENTS = ['wing_vault_signin', 'wing_vault_b_record', 'wing_josh_badge', 'wing_batch47_label', 'wing_hale_directive'] as const;
@@ -367,9 +371,12 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   // The breach (ep02-wing-breach D9): just inside the synthesis lab as the hiding starts, and on the spine once the trails are there.
   josh_breach: { anchor: 'josh_breach_jump', flags: upTo('wing_breach'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_hide'], then: 'wing_breach_restore' },
   josh_trails: { anchor: 'josh_trails_jump', flags: upTo('wing_trails'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_trail'], then: 'wing_breach_restore' },
-  // Out of freight (ep02-josh-death D9): the service corridor as he comes out of the vestibule, and R16c as he steps in.
+  // Out of freight (ep02-josh-death D9): the service corridor as he comes out of the vestibule; just inside the comms
+  // post, where Heins's scene starts as he lands; and R16c in the dark as he steps in, his light off and held off
+  // (ep02-heins-call-and-josh-end D6).
   josh_service: { anchor: 'wing_service_jump', flags: { ...upTo('wing_fire'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], then: 'wing_breach_restore' },
-  josh_r16c: { anchor: 'josh_r16c_jump', flags: { ...upTo('wing_service'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], objectives: ['obj_wing_dispatch'], then: 'wing_breach_restore' },
+  josh_comms: { anchor: 'josh_comms_jump', flags: { ...upTo('wing_service'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], objectives: ['obj_wing_comms'], then: 'wing_breach_restore' },
+  josh_r16c: { anchor: 'josh_r16c_jump', flags: { ...upTo('wing_comms_done'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], objectives: ['obj_wing_dispatch'], then: 'wing_breach_restore' },
   // The restore's `wing:jay_state` opens the wing's doors and lays down Josh's body, as the cut to Jay does (ep02-josh-death D6).
   jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), then: 'wing_breach_restore' },
   // Jay's pass (ep02-jay-pass D11): the burnt lobby, the spine outside the open Specimen Vault, and the dock's
@@ -2783,6 +2790,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               for (const id of WING_OBJECTIVES) delete game.flags[`obj:${id}`];
               for (const id of WING_DOCUMENTS) delete game.flags[`read:${id}`];
               if (npcs?.has('hale')) void npcs.command('despawn', { npc: 'hale' });
+              // Heins waits at the comms post only for a story jump in Josh's act that lands before her scene.
+              const heinsWaits = story !== undefined && !story.flags['wing_comms_done'] && !story.flags['act_jay'];
+              if (!heinsWaits && npcs?.has('heins')) void npcs.command('despawn', { npc: 'heins' });
               if (story) {
                 Object.assign(game.flags, story.flags);
                 for (const it of story.items ?? []) inventory.give(it, 'debug');

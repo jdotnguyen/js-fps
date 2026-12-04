@@ -4,7 +4,7 @@
       "id": "D_R16b_R16c",
       "kit": "pressure_slide",
       "between": [
-        "W16b",
+        "R16b",
         "R16c"
       ],
       "cell": [
@@ -237,6 +237,38 @@
       ],
       "rot": 180,
       "state": "closed"
+    },
+    {
+      "id": "D_W6_W7",
+      "kit": "pressure_slide",
+      "between": [
+        "W6",
+        "W7"
+      ],
+      "cell": [
+        18,
+        0,
+        13
+      ],
+      "rot": 90,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_W7_perim",
+      "kit": "pressure_slide",
+      "between": [
+        "W7",
+        "W7a"
+      ],
+      "cell": [
+        16,
+        0,
+        13
+      ],
+      "rot": 90,
+      "state": "locked",
+      "unlockBy": "script"
     }
   ],
   "vents": []

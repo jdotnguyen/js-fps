@@ -14,7 +14,7 @@
           { "do": "emit", "event": "wing:route_state", "payload": {} },
           { "do": "sfx", "id": "lockdownAlarm", "at": "anchor:wing_service_alarm", "gain": 1.1 },
           { "do": "completeObjective", "id": "obj_freight_escape" },
-          { "do": "setObjective", "id": "obj_wing_dispatch" },
+          { "do": "setObjective", "id": "obj_wing_comms" },
           { "do": "checkpoint", "id": "cp_wing_service", "label": "Research Wing · Service Corridor" },
           { "do": "wait", "s": 1.5 },
           { "do": "say", "line": "wing_josh_service" }
@@ -33,13 +33,133 @@
       { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
       { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
       { "do": "lightState", "room": "W6", "pattern": "alarm", "tint": "#ff3a2a" },
-      { "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" },
-      { "do": "light", "id": "r16c_west", "pattern": "off" },
-      { "do": "light", "id": "r16c_east", "pattern": "dying", "tint": "#9fb4c8" },
+      { "do": "lightState", "room": "R16b", "pattern": "off", "tint": "black" },
+      { "do": "lightState", "room": "R16a", "pattern": "off", "tint": "black" },
       { "do": "doorState", "id": "D_W0_W1", "state": "sealed" },
       { "do": "doorState", "id": "D_R16c_W0", "state": "jammed" },
       { "do": "doorPry", "id": "D_R16c_W0", "open": 0.7, "s": 0 },
-      { "do": "if", "flag": "wing_service", "then": [{ "do": "doorState", "id": "D_W6_freight", "state": "locked" }] }
+      { "do": "if", "flag": "wing_service", "then": [{ "do": "doorState", "id": "D_W6_freight", "state": "locked" }] },
+      {
+        "do": "if", "flag": "wing_comms_done",
+        "then": [
+          { "do": "despawn", "npc": "heins" },
+          { "do": "doorState", "id": "D_W6_W7", "state": "closed" },
+          { "do": "doorState", "id": "D_W7_perim", "state": "locked" },
+          { "do": "doorState", "id": "D_W0_W6", "state": "closed" },
+          { "do": "light", "id": "w7_l_west", "pattern": "off" },
+          { "do": "light", "id": "w7_l_east", "pattern": "off" },
+          { "do": "light", "id": "w7_backup", "pattern": "steady" },
+          { "do": "lightState", "room": "R16c", "pattern": "off", "tint": "black" },
+          {
+            "do": "if", "flag": "running:wing_r16c_enter",
+            "then": [{ "do": "lightState", "room": "W0", "pattern": "off", "tint": "black" }],
+            "else": [{ "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" }]
+          },
+          { "do": "emit", "event": "wing:no_light", "payload": {} }
+        ],
+        "else": [
+          { "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" },
+          { "do": "light", "id": "r16c_west", "pattern": "off" },
+          { "do": "light", "id": "r16c_east", "pattern": "dying", "tint": "#9fb4c8" },
+          { "do": "doorState", "id": "D_W0_W6", "state": "locked" },
+          { "do": "doorState", "id": "D_W6_W7", "state": "closed" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_comms_call",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W7" },
+      "requires": "wing_service",
+      "unless": "wing_comms_done"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
+      { "do": "npcLookAt", "npc": "heins", "target": "player", "turn": true },
+      { "do": "say", "line": "wing_heins_halt" },
+      { "do": "say", "line": "wing_josh_who" },
+      { "do": "wait", "s": 0.4 },
+      { "tag": "ring", "do": "sfx", "id": "trainCommsRing", "at": "anchor:w7_console", "gain": 1.4 },
+      { "do": "playerControl", "reset": true },
+      { "do": "say", "line": "wing_heins_rail" },
+      { "do": "npcLookAt", "npc": "heins", "target": "anchor:w7_console", "turn": true },
+      { "do": "sfx", "id": "intercomClick", "at": "anchor:w7_console", "gain": 1.2 },
+      { "tag": "call", "do": "wait", "s": 0.25 },
+      { "do": "say", "line": "wing_call_heins_01" },
+      { "do": "say", "line": "wing_call_jay_01" },
+      { "do": "wait", "s": 0.5 },
+      { "do": "say", "line": "wing_call_heins_02" },
+      { "do": "say", "line": "wing_call_okafor_02" },
+      { "do": "say", "line": "wing_call_heins_03" },
+      { "do": "wait", "s": 0.4 },
+      { "do": "say", "line": "wing_call_jay_02" },
+      { "do": "say", "line": "wing_call_heins_04" },
+      { "tag": "drop", "do": "sfx", "id": "intercomStatic", "at": "anchor:w7_console", "gain": 1.5 },
+      { "do": "sfx", "id": "trainPowerDown", "gain": 2 },
+      { "do": "light", "id": "w7_l_west", "pattern": "off" },
+      { "do": "light", "id": "w7_l_east", "pattern": "off" },
+      { "do": "light", "id": "w7_backup", "pattern": "steady" },
+      { "do": "lightState", "room": "R16c", "pattern": "off", "tint": "black" },
+      { "do": "lightState", "room": "R16b", "pattern": "off", "tint": "black" },
+      { "do": "lightState", "room": "R16a", "pattern": "off", "tint": "black" },
+      { "do": "wait", "s": 1.4 },
+      { "do": "npcLookAt", "npc": "heins", "target": "player", "turn": true },
+      { "tag": "split", "do": "say", "line": "wing_heins_split_01" },
+      { "do": "say", "line": "wing_heins_split_02" },
+      { "do": "emit", "event": "wing:no_light", "payload": {} },
+      { "do": "npcLookAt", "npc": "heins", "target": "anchor:heins_exit", "turn": true },
+      { "do": "say", "line": "wing_josh_split" },
+      { "do": "doorState", "id": "D_W7_perim", "state": "open" },
+      { "do": "npcMoveTo", "npc": "heins", "to": "anchor:heins_exit", "via": "heins_out", "speed": 5.2, "accel": 9, "wait": true },
+      { "do": "setFlag", "flag": "wing_heins_out" },
+      {
+        "do": "if", "flag": "running:wing_perim_follow",
+        "then": [{ "do": "waitFor", "event": "wing:perim_clear" }],
+        "else": [{ "do": "doorState", "id": "D_W7_perim", "state": "locked" }]
+      },
+      { "do": "wait", "s": 0.6 },
+      { "do": "despawn", "npc": "heins" },
+      { "do": "setFlag", "flag": "wing_comms_done" },
+      { "do": "doorState", "id": "D_W0_W6", "state": "closed" },
+      { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W0_W6", "gain": 1.2 },
+      { "do": "completeObjective", "id": "obj_wing_comms" },
+      { "do": "setObjective", "id": "obj_wing_dispatch" },
+      { "do": "checkpoint", "id": "cp_wing_comms", "label": "Research Wing · Sector Comms Post" }
+    ]
+  },
+  {
+    "id": "wing_perim_follow",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W7a" },
+      "requires": "wing_service",
+      "unless": "act_jay"
+    },
+    "steps": [
+      { "do": "waitFor", "event": "room:entered", "match": { "id": "W7" } },
+      { "do": "if", "flag": "wing_heins_out", "then": [{ "do": "doorState", "id": "D_W7_perim", "state": "locked" }] },
+      { "do": "emit", "event": "wing:perim_clear", "payload": {} }
+    ]
+  },
+  {
+    "id": "wing_josh_light_lock",
+    "trigger": {
+      "event": "wing:no_light",
+      "requires": "wing_fire",
+      "unless": "act_jay"
+    },
+    "steps": [
+      { "do": "playerFlashlight", "on": false },
+      { "do": "playerControl", "flashlight": false },
+      {
+        "do": "loop", "until": "wing:josh_light_free",
+        "steps": [
+          { "do": "waitFor", "event": "wing:jay_state" },
+          { "do": "if", "flag": "act_jay", "then": [{ "do": "emit", "event": "wing:josh_light_free", "payload": {} }] }
+        ]
+      }
     ]
   },
   {
@@ -48,13 +168,14 @@
     "trigger": {
       "event": "room:entered",
       "match": { "id": "R16c" },
-      "requires": "wing_service",
+      "requires": "wing_comms_done",
       "unless": "wing_josh_dead"
     },
     "steps": [
       { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
-      { "do": "waitFor", "event": "wing:josh_cornered", "timeout": 20, "flag": "wing_cornered" },
-      { "do": "if", "flag": "wing_cornered", "is": false, "then": [{ "do": "emit", "event": "wing:josh_cornered", "payload": {} }] }
+      { "do": "lightState", "room": "R16c", "pattern": "off", "tint": "black" },
+      { "do": "lightState", "room": "W0", "pattern": "off", "tint": "black" },
+      { "do": "waitFor", "event": "wing:josh_at_door" }
     ]
   },
   {
@@ -62,54 +183,38 @@
     "trigger": {
       "event": "door:denied",
       "match": { "id": "D_R16b_R16c" },
-      "requires": "wing_service",
+      "requires": "wing_comms_done",
       "unless": "wing_josh_dead"
     },
     "steps": [
-      { "do": "say", "line": "wing_josh_door" },
-      { "do": "emit", "event": "wing:josh_cornered", "payload": {} }
+      { "do": "emit", "event": "wing:josh_at_door", "payload": {} }
     ]
   },
   {
     "id": "wing_josh_death",
     "trigger": {
-      "event": "wing:josh_cornered",
-      "requires": "wing_service",
+      "event": "wing:josh_at_door",
+      "requires": "wing_comms_done",
       "unless": "wing_josh_dead"
     },
     "steps": [
-      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
-      { "do": "light", "id": "r16c_east", "pattern": "off" },
-      { "do": "sfx", "id": "powerDown", "at": "anchor:r16c_jugg_near", "gain": 0.9 },
-      { "do": "wait", "s": 1.4 },
-      { "tag": "dark", "do": "sfx", "id": "juggernautStep", "at": "anchor:r16c_jugg_far", "gain": 1.8 },
-      { "do": "wait", "s": 0.9 },
-      { "do": "sfx", "id": "juggernautKnuckle", "at": "anchor:r16c_jugg_far", "gain": 1.6 },
-      { "do": "say", "line": "wing_josh_breath", "wait": false },
+      { "do": "playerControl", "move": "locked", "look": "locked", "weapons": false, "interact": false, "flashlight": false },
+      { "do": "playerLookAt", "target": "door:D_R16b_R16c", "duration": 0.6 },
+      { "do": "sfx", "id": "doorUnlocked", "at": "door:D_R16b_R16c", "gain": 1.4 },
       { "do": "wait", "s": 0.6 },
-      { "do": "playerFrame", "target": "anchor:r16c_jugg_near", "duration": 0.9, "give": 8 },
-      { "do": "playerWalkTo", "to": "anchor:josh_death", "speed": 0.8, "timeout": 3.2, "wait": true },
-      { "tag": "strobe", "do": "light", "id": "r16c_east", "pattern": "strobe", "tint": "#b8c8d8" },
-      { "do": "sfx", "id": "juggernautStep", "at": "anchor:r16c_jugg_near", "gain": 2.2 },
-      { "do": "cameraShake", "amount": 0.15, "s": 0.4 },
-      { "do": "wait", "s": 0.9 },
-      { "do": "playerControl", "look": "locked" },
-      { "do": "sfx", "id": "juggernautKnuckle", "at": "anchor:r16c_jugg_near", "gain": 2 },
-      { "do": "light", "id": "r16c_east", "pattern": "off" },
-      { "do": "wait", "s": 0.35 },
-      { "do": "light", "id": "r16c_east", "pattern": "strobe", "tint": "#b8c8d8" },
-      { "do": "wait", "s": 0.4 },
-      { "tag": "hit", "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:r16c_jugg_near", "gain": 3.2 },
-      { "do": "cameraShake", "amount": 0.7, "s": 1.2 },
-      { "do": "say", "line": "wing_josh_cry", "wait": false },
-      { "do": "wait", "s": 0.9 },
-      { "do": "fade", "to": 1, "s": 0 },
-      { "do": "stopSequence", "id": "wing_r16c_door" },
-      { "do": "hush", "s": 0.05 },
+      { "tag": "open", "do": "doorState", "id": "D_R16b_R16c", "state": "open" },
+      { "do": "wait", "s": 1.3 },
+      { "do": "say", "line": "wing_josh_relief" },
+      { "tag": "growl", "do": "sfx", "id": "stalkerLowGrowl", "at": "anchor:r16c_jugg_near", "gain": 2.4 },
+      { "do": "playerLookAt", "target": "anchor:r16c_jugg_near", "duration": 0.45, "wait": true },
+      { "do": "wait", "s": 1.5 },
+      { "tag": "black", "do": "fade", "to": 1, "s": 0 },
       { "do": "setFlag", "flag": "wing_josh_dead" },
       { "do": "setFlag", "flag": "act_jay" },
-      { "do": "playerFrame", "clear": true },
-      { "tag": "cut", "do": "wait", "s": 2 },
+      { "do": "doorState", "id": "D_R16b_R16c", "state": "locked" },
+      { "do": "wait", "s": 0.8 },
+      { "do": "hush", "s": 0.3 },
+      { "tag": "cut", "do": "wait", "s": 1.5 },
       { "do": "playerPlace", "at": "anchor:jay_act_start", "yaw": 3.1416, "pitch": -0.3 },
       { "do": "emit", "event": "wing:jay_state", "payload": {} },
       { "do": "completeObjective", "id": "obj_wing_dispatch" },
@@ -131,22 +236,34 @@
     },
     "steps": [
       { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
+      { "do": "despawn", "npc": "heins" },
       { "do": "spawn", "npc": "josh_body", "kind": "josh", "at": "anchor:josh_death", "pose": "corpseWallSlump", "dead": true, "blood": true },
-      { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "lightState", "room": "R16c", "pattern": "steady", "tint": "none" },
       { "do": "light", "id": "r16c_east", "pattern": "steady", "tint": "#8796a6" },
       { "do": "light", "id": "r16c_west", "pattern": "dying", "tint": "#9fb4c8" },
+      { "do": "lightState", "room": "W0", "pattern": "steady", "tint": "none" },
       { "do": "lightState", "room": "W6", "pattern": "alarm", "tint": "#ff3a2a" },
       { "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" },
+      { "do": "lightState", "room": "R16b", "pattern": "off", "tint": "black" },
+      { "do": "lightState", "room": "R16a", "pattern": "off", "tint": "black" },
+      { "do": "light", "id": "w7_l_west", "pattern": "off" },
+      { "do": "light", "id": "w7_l_east", "pattern": "off" },
+      { "do": "light", "id": "w7_backup", "pattern": "steady" },
+      { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "doorState", "id": "D_R16b_R16c", "state": "locked" },
+      { "do": "doorState", "id": "D_W7_perim", "state": "locked" },
       { "do": "doorState", "id": "D_R16c_W0", "state": "jammed" },
       { "do": "doorPry", "id": "D_R16c_W0", "open": 0.7, "s": 0 },
       { "do": "doorState", "id": "D_W0_W1", "state": "open" },
       { "do": "doorState", "id": "D_W0_W6", "state": "open" },
+      { "do": "doorState", "id": "D_W6_W7", "state": "open" },
       { "do": "doorState", "id": "D_W2_W4", "state": "open" },
       { "do": "doorState", "id": "D_W2_W3", "state": "open" },
       { "do": "doorState", "id": "D_W2_W9", "state": "open" },
       { "do": "doorState", "id": "D_W9_W8", "state": "open" },
       { "do": "doorState", "id": "D_freight_entry", "state": "open" },
-      { "do": "doorState", "id": "D_W6_freight", "state": "open" }
+      { "do": "doorState", "id": "D_W6_freight", "state": "locked" },
+      { "do": "emit", "event": "freight:restore", "payload": { "state": "escaped" } }
     ]
   }
 ]

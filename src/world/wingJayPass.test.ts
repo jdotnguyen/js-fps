@@ -213,6 +213,7 @@ function makeHost() {
     lookAt: () => undefined,
     fade: (to) => void log.push(`fade ${to}`),
     placePlayer: () => void log.push('place'),
+    setFlashlight: (on) => void log.push(`flashlight ${on}`),
   };
   return { host, log, speech, control };
 }
@@ -243,8 +244,8 @@ const PASS_STATE = [
 test('headless: from the cut, the goal, the body, the reveal and the dock, in order', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
-  Object.assign(t.host.flags, SERVICE);
-  t.host.events.emit('wing:josh_cornered', {});
+  Object.assign(t.host.flags, SERVICE, { wing_comms_done: true });
+  t.host.events.emit('wing:josh_at_door', {});
   await settle(m, t, 30);
   assert.equal(t.host.flags['act_jay'], true);
   for (const l of PASS_STATE) assert.ok(t.log.includes(l), l);

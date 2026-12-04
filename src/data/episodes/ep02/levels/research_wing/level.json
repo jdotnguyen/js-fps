@@ -21,7 +21,8 @@
   },
   "rooms": [
     "R16c",
-    "W16b",
+    "R16b",
+    "R16a",
     "W0",
     "W1",
     "W2",
@@ -33,6 +34,8 @@
     "W9",
     "W8",
     "W6",
+    "W7",
+    "W7a",
     "freight_entry_hall",
     "freight_hall",
     "freight_exit_vestibule"

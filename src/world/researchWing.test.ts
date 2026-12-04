@@ -43,6 +43,8 @@ const WING: Record<string, string[]> = {
   W3: span(23, 25, 19, 20),
   W8: span(19, 24, 23, 25),
   W6: span(18, 18, 13, 15),
+  // The sector comms post off the service corridor, where Josh meets Heins (ep02-heins-call-and-josh-end D1).
+  W7: span(16, 17, 13, 13),
 };
 
 /** Freight storage where the hall stands in the wing, turned 180° (design D4). */
@@ -58,15 +60,25 @@ test('every wing and freight room has exactly the cells in the design', () => {
   for (const [id, cells] of Object.entries({ ...WING, ...FREIGHT })) assert.deepEqual(cellsOf(room(id)).sort(), [...cells].sort(), id);
 });
 
-test("R16c keeps two cells: its east cell is the wing's decontamination room, the only way in; its north door leads nowhere", () => {
+test("R16c keeps two cells: its east cell is the wing's decontamination room, the only way in; its north door opens on Episode 2's own concourse", () => {
   assert.deepEqual(cellsOf(room('R16c')).sort(), ['16,12', '17,12']);
   const out = level.doors.filter((d) => d.between.includes('R16c')).map((d) => d.id).sort();
   assert.deepEqual(out, ['D_R16b_R16c', 'D_R16c_W0']);
-  // The door validator needs a room on each side, so the way out of Episode 2's R16c ends in a sealed one-cell stub no
-  // door but this one reaches, and the door never opens (design D6).
-  assert.deepEqual(level.doors.find((d) => d.id === 'D_R16b_R16c')?.between, ['W16b', 'R16c']);
-  assert.deepEqual(level.doors.filter((d) => d.between.includes('W16b')).map((d) => d.id), ['D_R16b_R16c']);
-  assert.deepEqual(cellsOf(room('W16b')), ['17,11']);
+  // Episode 2 has its own copies of the concourse and track dock (ep02-heins-call-and-josh-end D2): Episode 1's rooms
+  // on their cells, without Episode 1's scene anchors or its dead.
+  assert.deepEqual(level.doors.find((d) => d.id === 'D_R16b_R16c')?.between, ['R16b', 'R16c']);
+  assert.equal(level.rooms.find((r) => r.id === 'W16b'), undefined);
+  for (const id of ['R16b', 'R16a']) {
+    const mine = room(id);
+    const theirs = episode1.rooms.find((r) => r.id === id)!;
+    assert.deepEqual(cellsOf(mine).sort(), cellsOf(theirs).sort(), id);
+    assert.deepEqual(mine.layout, theirs.layout, id);
+    assert.equal(mine.props?.length, theirs.props?.length, id);
+    assert.deepEqual([mine.anchors, mine.npcs], [undefined, undefined], `${id} has no Episode 1 scene anchors or bodies`);
+  }
+  // The perimeter door out of the comms post ends in a sealed one-cell stub that only it reaches (design D1).
+  assert.deepEqual(level.doors.filter((d) => d.between.includes('W7a')).map((d) => d.id), ['D_W7_perim']);
+  assert.deepEqual(cellsOf(room('W7a')), ['15,13']);
 });
 
 test("two acts: Josh's starts on the dock by the sub, Jay's in R16c facing away from the concourse door (ep02-josh-arrival)", () => {
@@ -135,6 +147,8 @@ const DOORS: Array<[id: string, a: string, b: string, aCell: string, bCell: stri
   ['D_W2_freight', 'W2', 'freight_entry_hall', '21,18', '20,18'],
   ['D_freight_entry', 'freight_entry_hall', 'freight_hall', '18,18', '17,18'],
   ['D_W6_freight', 'W6', 'freight_exit_vestibule', '18,15', '18,16'],
+  ['D_W6_W7', 'W6', 'W7', '18,13', '17,13'],
+  ['D_W7_perim', 'W7', 'W7a', '16,13', '15,13'],
 ];
 
 test('the doors join the rooms the design names, on the edges it gives', () => {
@@ -217,8 +231,9 @@ test('each wing room has a sealed glass window onto a neighbour, which opens tha
   const opens = level.rooms.filter((r) => r.id in WING).flatMap((r) => (r.layout?.open ?? []).map((e) => `${r.id} ${e}`)).sort();
   assert.deepEqual(opens, WINDOWS.map(([, , o, e]) => `${o} ${e}`).sort(), 'no wing room opens an edge without glass across it');
   const owners = new Set([...WINDOWS, ...DOUBLE].flatMap(([o, , n]) => [o, n]));
-  // W0 is walled in by doors and R16b; the Stalker Vault is seen only on the spine's screens (2026-12-04 refinement).
-  assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)).sort(), ['W0', 'W5a'], 'only W0 and the Stalker Vault have no window');
+  // W0 is walled in by doors and R16b; the Stalker Vault is seen only on the spine's screens (2026-12-04 refinement); the
+  // comms post is a closed security room.
+  assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)).sort(), ['W0', 'W5a', 'W7'], 'only W0, the Stalker Vault and the comms post have no window');
 });
 
 test("both vault doors are locked and R16c's door to the concourse stays shut, opened only by script; the observation room's door is unlocked", () => {
@@ -290,10 +305,11 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
     // The synthesis lab has Neil (ep02-synth-lab D1), the dock decontamination room its cycle trigger (ep02-josh-arrival D5),
     // and the spine the vault desk's guards and trigger (ep02-vault-checkpoint D1-D3) and the lobby fire's trigger
     // (ep02-wing-breach D4), the service corridor the trigger that starts the way out (ep02-josh-death D1); nothing else
-    // in the wing has a trigger, spawn or NPC yet, but the offices' two analysts at their desks.
+    // in the wing has a trigger, spawn or NPC yet, but the offices' two analysts at their desks and Heins at the comms post's
+    // console (ep02-heins-call-and-josh-end D1).
     const triggers = (r.triggers ?? []).map((t) => t.id);
     const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk', 'wing_lobby_approach'] : id === 'W6' ? ['wing_service_in'] : [];
-    const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : id === 'W4' ? ['petrakis', 'hartley'] : [];
+    const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : id === 'W4' ? ['petrakis', 'hartley'] : id === 'W7' ? ['heins'] : [];
     assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [wantTriggers, [], wantNpcs], `${id} holds no trigger, spawn or other NPC yet`);
   }
   const wingAnchors = Object.keys(WING).flatMap((id) => (room(id).anchors ?? []).map((a) => a.id));

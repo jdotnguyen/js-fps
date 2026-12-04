@@ -5185,5 +5185,110 @@
     ],
     "at": "2026-12-04T17:00:51.132Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_heins_halt"
+    ],
+    "at": "2026-12-04T18:25:11.178Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_02",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_heins_rail"
+    ],
+    "at": "2026-12-04T18:25:34.782Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_03",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_heins_split_01"
+    ],
+    "at": "2026-12-04T18:25:54.879Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_04",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_heins_split_02"
+    ],
+    "at": "2026-12-04T18:26:16.511Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_who"
+    ],
+    "at": "2026-12-04T18:26:36.430Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_02",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_split"
+    ],
+    "at": "2026-12-04T18:26:58.308Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_03",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_relief"
+    ],
+    "at": "2026-12-04T18:27:16.921Z",
+    "source": "generated"
   }
 ]
