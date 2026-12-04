@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_MOTOR, moveBody, type MotorState } from '../actors/motor.ts';
 import { blockedLegs, catmullRom, PathFollower, planWalk } from '../ai/walkPath.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
 import { loadSequenceFiles, loadSlice01 } from './headlessSlice.ts';
 
 // ADR-0028: authored curve walks stay clear of walls at body radius, sequences only name walks
@@ -40,7 +41,9 @@ test('slice01 walks: every authored curve clears the walls at body radius (doors
 });
 
 test('slice01 walks: sequences only use walks that exist', () => {
-  const known = new Set(level.walkIds());
+  // Episode 2's scenes walk the walks of its own level, research_wing.
+  const wing = readLevel('research_wing') as { rooms: Array<{ walks?: Array<{ id: string }> }> };
+  const known = new Set([...level.walkIds(), ...wing.rooms.flatMap((r) => (r.walks ?? []).map((w) => w.id))]);
   let used = 0;
   for (const [file, seq] of sequences) {
     for (const s of steps(seq)) {

@@ -67,6 +67,8 @@ test('every shipped sequence names only things that exist: lines, sounds, anchor
   // A `grownInside` kill spawns the creature that comes out of the victim (infection-kills spec).
   for (const def of defs) walk(def.steps, (s) => {
     if (s['do'] === 'kill') npcSet.add(typeof s['creatureId'] === 'string' ? s['creatureId'] : `${String(s['npc'])}_creature`);
+    // A scene may lay down a body of its own (ep02-josh-death: Josh where he fell).
+    if (s['do'] === 'spawn' && typeof s['npc'] === 'string') npcSet.add(s['npc']);
   });
   for (const def of defs.filter((d) => !d.id.startsWith('test_') && !d.id.startsWith('cutscene_test'))) {
     walk(def.steps, (s) => {

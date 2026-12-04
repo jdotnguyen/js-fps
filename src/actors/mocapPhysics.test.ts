@@ -264,6 +264,10 @@ test('profiles on today\'s clips: a named character whose own motion has not lan
     if (id === 'lab_creature' || id === 'flood_elite' || id === 'cook') continue;
     // Nor is the player's own body (player-body-in-game D4): it had no motion before profiles, and plays the crew default.
     if (id === 'jay') continue;
+    // Josh is a player's body too (ep02-josh-arrival D3), on the crew walk his own profile names.
+    if (id === 'josh') continue;
+    // Neil (freight_sci_a) is a cast look on a crew body with no walk of its own: he walks the crew pool (ep02-freight-storage).
+    if (id === 'freight_sci_a') continue;
     if (OWN_MOTION_LANDED.has(id)) {
       const a = anim(new Humanoid({ ...look, role: 'npc' }, ctx()));
       // Its own capture for each (Voss, who has no lines, talks with her idle).

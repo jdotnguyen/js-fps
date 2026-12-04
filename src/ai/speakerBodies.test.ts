@@ -50,12 +50,13 @@ test('a recorded scream\'s loudness goes to the body that screams it (voss-death
   assert.deepEqual(got, [loudness, undefined]);
 });
 
-test('every local line has a body to speak from (in slice01 or spawned by a scene), or a deliberately disembodied speaker (voice-playback)', async () => {
+test('every local line has a body to speak from (in an episode level or spawned by a scene), or a deliberately disembodied speaker (voice-playback)', async () => {
   const { readFileSync } = await import('node:fs');
   const { DISEMBODIED } = await import('./speakerBodies.ts');
   const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-  const level = readLevel('slice01') as { rooms: Array<{ npcs?: Array<{ id: string }> }> };
-  const npcIds = new Set(level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => n.id)));
+  // Episode 2's guards stand in its own level, research_wing.
+  const levels = ['slice01', 'research_wing'].map((id) => readLevel(id) as { rooms: Array<{ npcs?: Array<{ id: string }> }> });
+  const npcIds = new Set(levels.flatMap((level) => level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => n.id))));
   // A scene may spawn the body that speaks (the Freight Storage scientist, spawned for his kill).
   const spawned = (v: unknown): void => {
     if (Array.isArray(v)) return v.forEach(spawned);
