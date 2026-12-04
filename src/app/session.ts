@@ -1518,8 +1518,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           // Look only (the cabin reveal, ep02-freight-storage design 16): the player's own view, no movement.
           if (dir.active && dir.freeLook && !dir.lookAt) {
             if (!releaseFreightCam) {
+              // The cabin reveal is lit by the catwalk's own lamps: his flashlight goes out and stays out until it ends.
+              if (flashlight.on) {
+                flashlight.on = false;
+                events.emit('player:flashlight', { on: false });
+              }
               releaseFreightCam = player.control.push(
-                { move: 'locked', look: 'free', weapons: false, interact: false, flashlight: true },
+                { move: 'locked', look: 'free', weapons: false, interact: false, flashlight: false },
                 'freight_cutscene',
               );
             }

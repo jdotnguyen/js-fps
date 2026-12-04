@@ -181,15 +181,15 @@ const C1_DARK_DRAG: readonly DarkCue[] = [
 
 /**
  * Cutscene 2, the cabin reveal (design 16, replacing design 13's fan-pool kill), from `01 RESTORE POWER / PARK HOIST`:
- * the breaker, a roar in the dark (the noise drew it), the fan and its light flicker up, and the cabin's shutters roll up
+ * the breaker, a roar in the dark (the noise drew it), the catwalk edge spotlights flicker up (the fan and its light stay off), and the cabin's shutters roll up
  * from the bottom on the Stalker standing on the catwalk at the glass, a metre from Josh: claws, chest, then its face, and
  * one hit. It stands there, breathing, head tilting, sniffing, looking straight at him, and never touches the glass. Then
- * the hoist motor starts across the hall; its head snaps to the sound, it vaults the rail and drops out of sight, and the
+ * the hoist motor starts across the hall; its head snaps to the sound, it jumps off the unrailed catwalk and drops out of sight, and the
  * hoist lifts the container out of Lane 3. Josh can look round the whole time but not move (`R_FREE` s in all); then the
  * PA and his line (`freight_storage_cutscene2`). Times are seconds from the lever.
  */
 const R_ROAR = 0.4;
-const R_FAN = 0.8;
+const R_SPOTS = 0.8;
 const R_SHUTTERS = 1.1;
 /** Where the Stalker stands on the catwalk, facing the glass (the hunter's yaw, atan2(dx, dz): east). */
 /**
@@ -214,13 +214,13 @@ const REVEAL_ROAR_AT: P3 = { x: 48.5, y: 1.6, z: 66.6 };
 const CABIN_WINDOW_AT: P3 = { x: 42.45, y: 4.1, z: 64.8 };
 /** Josh's head at the console, where it looks. */
 const CONSOLE_HEAD_AT: P3 = { x: 41.65, y: 3.85, z: 64.8 };
-/** The vault: it turns from the glass, goes over the rail and down to the hall floor below the catwalk (s from R_VAULT). */
+/** The jump: it turns from the glass, leaps clear off the open catwalk edge and drops to the hall floor below (s from R_VAULT). */
 const REVEAL_VAULT: ReadonlyArray<{ t: number; at: P3; yaw?: number }> = [
   { t: 0.18, at: REVEAL_AT, yaw: Math.PI / 2 },
-  { t: 0.42, at: { x: 44, y: 2.75, z: 65 } },
-  { t: 0.62, at: { x: 44.25, y: 2.0, z: 65.05 } },
-  { t: 0.9, at: { x: 44.55, y: 0, z: 65.1 } },
-  { t: 1.15, at: { x: 45, y: 0, z: 65.2 } },
+  { t: 0.42, at: { x: 44.35, y: 2.55, z: 65 } },
+  { t: 0.65, at: { x: 44.85, y: 1.4, z: 65.05 } },
+  { t: 0.9, at: { x: 45.2, y: 0, z: 65.1 } },
+  { t: 1.15, at: { x: 45.4, y: 0, z: 65.2 } },
 ];
 
 /**
@@ -242,9 +242,10 @@ const STAIR_LUNGE_FROM: P3 = { x: 44.35, y: 0, z: 71.1 };
 /** What its fallen light is worth, lying on the floor (of the lamp's full power). */
 const FALLEN_LAMP_POWER = 0.3;
 
-// Partial power (design 12): only the fan and its light come back, flickering before they steady.
+// Partial power: the fan and its light stay off; three spotlights along the edge of the catwalk flicker on and steady.
 const FAN_LIGHT = 'freight_fan_light';
-const FAN_FLICKER_DURATION = 0.85;
+const CATWALK_SPOTS = ['freight_catwalk_spot_1', 'freight_catwalk_spot_2', 'freight_catwalk_spot_3', 'freight_cabin_up_1', 'freight_cabin_up_2'] as const;
+const SPOT_FLICKER_DURATION = 0.85;
 
 const GRILLE_OPEN_DURATION = 1.65;
 const CHUTE_WARN_DURATION = 1.1;
@@ -354,7 +355,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       let revealTime = 0;
       let revealBeat = 0;
       let hoistParkTimer = -1;
-      let fanFlickerTimer = -1;
+      let spotFlickerTimer = -1;
       // The north stair's falling lamp and the lunge (time from the trigger, and which beats have played).
       let stairActive = false;
       let stairTime = 0;
@@ -478,18 +479,21 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         });
       };
 
-      /** Essential systems only: backup lighting stays, the fan turns and its light comes up (flickering unless instant). */
+      /** Essential systems only: backup lighting stays, the fan and its light stay off, and the catwalk edge spotlights come up. */
       const essentialPower = (instant: boolean): void => {
-        level.events.emit('freight:power', { on: false, essential: true, ...(instant ? { instant: true } : {}) });
-        fanFlickerTimer = instant ? -1 : FAN_FLICKER_DURATION;
-        level.setLight?.(FAN_LIGHT, instant ? 'steady' : 'flicker', undefined, 1);
+        level.events.emit('freight:power', { on: false, ...(instant ? { instant: true } : {}) });
+        level.setLight?.(FAN_LIGHT, 'steady', undefined, 0);
+        spotFlickerTimer = instant ? -1 : SPOT_FLICKER_DURATION;
+        const pat = instant ? 'steady' : 'flicker';
+        for (const id of CATWALK_SPOTS) level.setLight?.(id, pat, undefined, 1);
       };
 
-      /** Mains (`on`) or full backup: the fan light follows the station and holds no per-light power of its own. */
+      /** Mains (`on`) or full backup: the fan light follows the station and the auxiliary catwalk spots stay off. */
       const stationPower = (on: boolean, instant: boolean): void => {
         level.events.emit('freight:power', { on, ...(instant ? { instant: true } : {}) });
-        fanFlickerTimer = -1;
+        spotFlickerTimer = -1;
         level.setLight?.(FAN_LIGHT, 'steady', undefined, on ? 1 : 0);
+        for (const id of CATWALK_SPOTS) level.setLight?.(id, 'off', undefined, 0);
       };
 
       const cancelCutscenes = (): void => {
@@ -612,16 +616,16 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
           return;
         }
 
-        // escaped
+        // escaped: the grille has closed behind Josh in the exit vestibule.
         hoistState = 'parked';
-        grilleState = 'open';
+        grilleState = 'locked';
         escaped = true;
         essentialPower(true);
         level.events.emit('freight:ambience', { preset: null });
         level.events.emit('freight:blood', { visible: true });
         level.events.emit('freight:lane_cage', { smashed: true, instant: true });
         level.events.emit('freight:hoist', { pose: 'parked', instant: true });
-        level.events.emit('freight:grille', { open: true, instant: true });
+        level.events.emit('freight:grille', { open: false, instant: true });
         emitControls();
         hunter?.reset(true);
         hunter?.setDormant(true);
@@ -712,8 +716,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
           at: R_ROAR,
           run: () => playSound({ sound: 'stalkerDistractRoar', at: REVEAL_ROAR_AT, gain: 3.0, reverb: 0.94, occlude: false, echo: true }),
         },
-        // Essential power only (design 12): the hall stays on backup; the fan and its light flicker up.
-        { at: R_FAN, run: () => essentialPower(false) },
+        // Essential power only: the hall stays on backup; the catwalk edge spotlights flicker up while the fan stays off.
+        { at: R_SPOTS, run: () => essentialPower(false) },
         {
           at: R_SHUTTERS,
           run: () => {
@@ -895,9 +899,14 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       };
 
       const onExitTrigger = (): void => {
-        if (grilleState !== 'open' || escaped) return;
+        if ((grilleState !== 'open' && grilleState !== 'opening') || escaped) return;
         escaped = true;
         act = 'escaped';
+        grilleState = 'locked';
+        grilleTimer = 0;
+        emitControls();
+        level.events.emit('freight:grille', { open: false });
+        playSound({ sound: 'freightGrilleRaise', at: GRILLE_AT, gain: 3.2, rate: 0.92, reverb: 0.72, occlude: false, echo: true });
         hunter?.setDormant(true);
         level.events.emit('freight:stalker_pose', { active: false, at: stalkerHome });
         level.events.emit('freight:state', { state: 'escaped', silent: false });
@@ -997,12 +1006,12 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             for (const d of DRAFT_LAMPS) level.setLight?.(d.light, 'steady');
           }
 
-          // 2. Cutscene 2 (design 12, 13): the roar and the PA after the breaker; the kill runs the fan-pool beat.
-          if (fanFlickerTimer >= 0) {
-            fanFlickerTimer -= dt;
-            if (fanFlickerTimer <= 0) {
-              fanFlickerTimer = -1;
-              level.setLight?.(FAN_LIGHT, 'steady', undefined, 1);
+          // 2. Cutscene 2: the roar, the catwalk edge spotlights steadying, and the cabin reveal.
+          if (spotFlickerTimer >= 0) {
+            spotFlickerTimer -= dt;
+            if (spotFlickerTimer <= 0) {
+              spotFlickerTimer = -1;
+              for (const id of CATWALK_SPOTS) level.setLight?.(id, 'steady', undefined, 1);
             }
           }
 

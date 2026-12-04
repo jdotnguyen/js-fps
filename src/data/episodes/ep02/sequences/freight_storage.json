@@ -1,7 +1,7 @@
 [
   {
     "id": "freight_storage_enter",
-    "room": ["freight_entry_hall", "freight_hall"],
+    "room": ["freight_entry_hall", "freight_hall", "freight_exit_vestibule"],
     "trigger": {
       "event": "room:entered",
       "match": {
@@ -62,7 +62,7 @@
   },
   {
     "id": "freight_storage_sync",
-    "room": ["freight_entry_hall", "freight_hall"],
+    "room": ["freight_entry_hall", "freight_hall", "freight_exit_vestibule"],
     "trigger": {
       "event": "freight:sync"
     },
@@ -231,7 +231,7 @@
   },
   {
     "id": "freight_storage_escaped",
-    "room": "freight_hall",
+    "room": ["freight_hall", "freight_exit_vestibule"],
     "trigger": {
       "event": "freight:state",
       "match": {

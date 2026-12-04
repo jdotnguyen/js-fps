@@ -4,6 +4,7 @@
   "area": "research",
   "palette": "dock",
   "height": 7.2,
+  "visibleFrom": ["freight_exit_vestibule"],
   "atmosphere": {
     "fog": "#081015", "fogDensity": 0.016, "ambient": "dark",
     "reverb": "large_hall", "ambience": "freight_hall", "capture": [52.5, 2.2, 64.8]
@@ -36,7 +37,11 @@
     { "id": "freight_hopper_lamp", "slot": "pendant", "pattern": "off", "color": "#ffb866", "intensity": 70, "range": 13, "shadow": true, "drop": 0, "backupScale": 1, "ownColor": true },
     { "id": "freight_hopper_lamp_s", "slot": "pendant", "pattern": "off", "color": "#ffb866", "intensity": 70, "range": 13, "shadow": true, "drop": 0, "backupScale": 1, "ownColor": true },
     { "id": "freight_stair_lamp_n", "slot": "pendant", "pattern": "off", "color": "#ffb866", "intensity": 55, "range": 11, "shadow": true, "drop": 0, "backupScale": 1, "ownColor": true },
-    { "id": "freight_cabin_light", "slot": "emergency", "pattern": "steady", "color": "#a8e4ff", "intensity": 9, "range": 6, "backupScale": 1, "ownColor": true }
+    { "id": "freight_catwalk_spot_1", "slot": "wall", "pattern": "off", "color": "#ffcfa0", "intensity": 52, "range": 22, "shadow": true, "drop": 0, "backupScale": 0, "ownColor": true },
+    { "id": "freight_catwalk_spot_2", "slot": "wall", "pattern": "off", "color": "#ffcfa0", "intensity": 60, "range": 22, "shadow": true, "drop": 0, "backupScale": 0, "ownColor": true },
+    { "id": "freight_catwalk_spot_3", "slot": "wall", "pattern": "off", "color": "#ffcfa0", "intensity": 52, "range": 22, "shadow": true, "drop": 0, "backupScale": 0, "ownColor": true },
+    { "id": "freight_cabin_up_1", "slot": "wall", "pattern": "off", "color": "#ffcfa0", "intensity": 40, "range": 7, "shadow": false, "drop": 0, "backupScale": 0, "ownColor": true },
+    { "id": "freight_cabin_up_2", "slot": "wall", "pattern": "off", "color": "#ffcfa0", "intensity": 40, "range": 7, "shadow": false, "drop": 0, "backupScale": 0, "ownColor": true }
   ],
   "props": [
     { "kit": "freight_shell_dressing", "pos": [54,0,66], "rot": 180 },
@@ -116,11 +121,11 @@
     { "id": "freight_c1_yank", "pos": [54.4,0,71] }
   ],
   "triggers": [
-    { "id": "freight_try_exit", "box": [[65.7,0.2,62.5],[67.5,2.5,65.5]], "on": "use", "once": false, "prompt": "Open freight grille", "emit": "trigger:freight_try_exit" },
+    { "id": "freight_try_exit", "box": [[65.7,0.2,62.5],[66.9,2.5,65.5]], "on": "use", "once": false, "prompt": "Open freight grille", "emit": "trigger:freight_try_exit" },
     { "id": "freight_park", "box": [[41.65,2.95,65],[42.45,3.7,66.25]], "on": "use", "once": false, "prompt": "Restore power & park hoist", "emit": "trigger:freight_park" },
     { "id": "freight_release", "box": [[41.65,2.95,63.35],[42.45,3.7,64.6]], "on": "use", "once": false, "prompt": "Release grille", "emit": "trigger:freight_release" },
     { "id": "freight_chute", "box": [[62.32,1.08,60.23],[63.28,1.62,60.82]], "on": "use", "once": false, "prompt": "Drop reject bin", "emit": "trigger:freight_chute" },
     { "id": "freight_north_ambush", "box": [[39.55,0.6,68.58],[41.55,3.4,70.6]], "on": "enter", "once": false, "emit": "trigger:freight_north_ambush" },
-    { "id": "freight_exit", "box": [[67.35,0,62.5],[71.5,2.7,65.5]], "on": "enter", "once": false, "emit": "trigger:freight_exit" }
+    { "id": "freight_exit", "box": [[68.5,0,62.5],[72,2.7,65.5]], "on": "enter", "once": false, "emit": "trigger:freight_exit" }
   ]
 }

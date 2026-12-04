@@ -127,6 +127,29 @@ test('freight_storage enforces Hybrid-C Mezzanine blocking on arrival, 250+ Hopp
     assert.ok(walkToExit() > 1.0, 'closed grille physically blocks player before x = 1.0');
     events.emit('freight:grille' as never, { open: true, instant: true } as never);
     assert.ok(walkToExit() <= exit.pos.x + 0.3, 'open grille lets player walk cleanly into calm exit vestibule');
+    // Closing without `instant` rolls the shutter down smoothly over RAISE_DURATION instead of snapping shut in one frame.
+    events.emit('freight:grille' as never, { open: false } as never);
+    const shutter = level.roomGroup('freight_hall')?.getObjectByName('freight_grille-shutter')!;
+    assert.ok(shutter.position.y > 2.5, 'starts rolling down from the top');
+    level.update(1, 0.8, new THREE.Vector3(-1.5, 1.62, 12), false);
+    assert.ok(shutter.position.y > 0.4 && shutter.position.y < 2.3, `mid-roll (${shutter.position.y.toFixed(2)} m)`);
+    level.update(2, 1.2, new THREE.Vector3(-1.5, 1.62, 12), false);
+    assert.ok(shutter.position.y < 0.02, 'closed behind the player');
+    assert.ok(walkToExit() > 1.0, 'closed grille blocks again');
+
+    // Portal visibility across the gate: `freight_exit_vestibule` draws from `freight_hall` and vice versa.
+    const camToExit = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 100);
+    camToExit.position.set(4.5, 1.62, 12.0);
+    camToExit.lookAt(-4.0, 1.62, 12.0);
+    camToExit.updateMatrixWorld(true);
+    level.update(3, 0.016, camToExit.position, false, camToExit);
+    assert.equal(level.roomVisible('freight_exit_vestibule'), true, 'exit vestibule visible beyond the gate from freight_hall');
+    const camBack = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 100);
+    camBack.position.set(-2.5, 1.62, 12.0);
+    camBack.lookAt(4.5, 1.62, 12.0);
+    camBack.updateMatrixWorld(true);
+    level.update(3.1, 0.016, camBack.position, false, camBack);
+    assert.equal(level.roomVisible('freight_hall'), true, 'freight_hall visible looking back from the exit vestibule');
 
     // PlayerMotor climbs the North stair (the only one, design 16) smoothly to +2.2 m without jumping.
     for (const [label, startZ, dirZ] of [['North stair', 3.4, 1]] as const) {
@@ -462,10 +485,29 @@ test('the wall blood by the hopper sits on real faces only: every decal is 2-5 m
   }
 });
 
-test('the cabin (design 16): shutters down until restore power, glass in the window, a railed catwalk along its face off the north landing, the south doorway walled up', () => {
+test('the cabin: shutters down until restore power, glass in the window, no interior cabin light, an unrailed catwalk with three diagonal edge spotlights, the south doorway walled up', () => {
   const { level, events } = build();
   try {
     const colliders = level.playerWorld.colliders as CollisionWorld;
+    const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
+    assert.equal((hall.lights ?? []).some((l) => l.id === 'freight_cabin_light' || l.slot === 'emergency'), false, 'no mezzanine interior light');
+    const spotDefs = (hall.lights ?? []).filter((l) => l.id?.startsWith('freight_catwalk_spot_'));
+    assert.equal(spotDefs.length, 3, 'three spotlights along the edge of the catwalk');
+    assert.ok(spotDefs.every((l) => l.shadow === true && l.pattern === 'off'), 'shadow-casting catwalk spots, off until power restore');
+    // Check the built catwalk spotlight positions & diagonal downward aim in authored frame (catwalk outer edge x = 23.9).
+    const lighting = level.lightingState();
+    const catwalkSlots = lighting.slots
+      .map((s) => s.slot)
+      .filter((s) => s.kind === 'wall' && s.position.x > 22 && (s.aim?.y ?? 0) < 0);
+    assert.equal(catwalkSlots.length, 3, 'all three catwalk edge light slots built');
+    const upSlots = lighting.slots.map((s) => s.slot).filter((s) => s.kind === 'wall' && s.position.x > 22 && (s.aim?.y ?? 0) > 0.9);
+    assert.equal(upSlots.length, 2, 'two ceiling-facing cabin uplights flank the Stalker spawn');
+    assert.equal((hall.lights ?? []).filter((l) => l.id?.startsWith('freight_cabin_up_')).length, 2);
+    for (const s of catwalkSlots) {
+      assert.ok(Math.abs(s.position.x - 23.8) < 0.25 && Math.abs(s.position.y - 2.1) < 0.2, `at the catwalk outer edge (${s.position.x.toFixed(2)}, ${s.position.y.toFixed(2)})`);
+      assert.ok(s.aim && s.aim.x < -0.6 && s.aim.y < -0.35, `aimed diagonally down into the hall (${s.aim?.toArray().map((v) => v.toFixed(2))})`);
+    }
+
     let shutter: THREE.Object3D | undefined;
     let glass: THREE.Object3D | undefined;
     level.group.traverse((o) => {
@@ -490,15 +532,15 @@ test('the cabin (design 16): shutters down until restore power, glass in the win
 
     // The glass stops anything walking or reaching through the window.
     assert.ok(colliders.raycast(26.2, 4.0, 11.2, -1, 0, 0, 1.2) !== null, 'the window is glazed');
-    // The catwalk: walkable from the north landing along the cabin's face, railed on its open side.
+    // The catwalk: walkable from the north landing along the cabin's face, unrailed so nothing blocks jumping off its edge.
     const body: MotorState = { x: 26.0, y: 2.2, z: 7.7, vy: 0, grounded: true };
-    for (let i = 0; i < 60; i++) moveBody(body, -1.6 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
+    for (let i = 0; i < 50; i++) moveBody(body, -1.5 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
     assert.ok(body.x < 25.3 && Math.abs(body.y - 2.2) < 0.06, `off the landing onto the catwalk (${body.x.toFixed(2)}, ${body.y.toFixed(2)})`);
-    for (let i = 0; i < 150; i++) moveBody(body, 0, 2.4 / 60, 1 / 60, DEFAULT_MOTOR, colliders);
-    assert.ok(body.z > 13.6 && Math.abs(body.y - 2.2) < 0.06, `along the cabin's face (z ${body.z.toFixed(2)})`);
-    assert.ok(body.z < 14.36, 'to its railed south end');
+    for (let i = 0; i < 120; i++) moveBody(body, 0, 2.4 / 60, 1 / 60, DEFAULT_MOTOR, colliders);
+    assert.ok(body.z > 12.0 && Math.abs(body.y - 2.2) < 0.06, `along the cabin's face (z ${body.z.toFixed(2)})`);
+    assert.equal(colliders.raycast(25.0, 2.7, 11.2, -1, 0, 0, 2.5), null, 'no rail collider along the catwalk edge');
     for (let i = 0; i < 90; i++) moveBody(body, -2.4 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
-    assert.ok(body.x > 23.8 && Math.abs(body.y - 2.2) < 0.06, `the rail holds (x ${body.x.toFixed(2)})`);
+    assert.ok(body.x < 23.6 && body.y < 0.05, `drops cleanly off the unrailed catwalk onto the floor (${body.x.toFixed(2)}, ${body.y.toFixed(2)})`);
     // The south doorway is walled up: from inside the cabin there is no way out to the south.
     const inside: MotorState = { x: 27.6, y: 2.2, z: 12.6, vy: 0, grounded: true };
     for (let i = 0; i < 90; i++) moveBody(inside, 0, 2.4 / 60, 1 / 60, DEFAULT_MOTOR, colliders);
@@ -538,7 +580,7 @@ test('the center path: from the north stair\'s foot down the middle of the hall 
 test('the two hanging lamps are the hall\'s only backup lights, and once knocked the north one swings north and south, lighting the hopper on its north swings', () => {
   const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
   const backups = (hall.lights ?? []).filter((l) => (l.backupScale ?? 0) > 0).map((l) => l.id);
-  assert.deepEqual(backups, ['freight_hopper_lamp', 'freight_hopper_lamp_s', 'freight_stair_lamp_n', 'freight_cabin_light'], 'only the three hanging lamps and the cabin console glow stay lit on backup power');
+  assert.deepEqual(backups, ['freight_hopper_lamp', 'freight_hopper_lamp_s', 'freight_stair_lamp_n'], 'only the three hanging lamps stay lit on backup power');
 
   const { level, events } = build();
   try {

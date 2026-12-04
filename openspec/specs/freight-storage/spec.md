@@ -28,12 +28,15 @@ Josh SHALL enter alone (without Okafor or Giles) from the research wing's spine,
 ### Requirement: Industrial freight connectors
 The Freight Corridor (`freight_entry_hall`) and Port Transfer Vestibule (`freight_exit_vestibule`) SHALL use panelled
 slate walls, painted concrete and exposed ceiling pipes from the `dock` palette. Shadow-casting fixtures SHALL light
-the route through each connector. Lockers, cargo and equipment SHALL leave the through routes clear.
+the route through each connector. Lockers, cargo and equipment SHALL leave the through routes clear. Freight Storage
+and the Port Transfer Vestibule SHALL declare mutual portal visibility across the dispatch gate opening so the lit
+vestibule is visible from the warehouse when the gate raises, and the closing gate remains visible from the vestibule.
 
 #### Scenario: Entering freight and continuing through the exit
 - **WHEN** Josh follows the Freight Corridor into storage and later crosses the exit grille
 - **THEN** both connectors match the research spine, with warm and cool fixtures in the approach and cool fixtures in
   the vestibule
+- **AND** looking through the raised Exit Grille from Freight Storage shows the lit Port Transfer Vestibule beyond
 - **AND** the freight and port transfer signs are readable from their respective approaches
 
 ### Requirement: True physical overhead fan shadows synchronized with rotor power state
@@ -43,7 +46,7 @@ The overhead center exhaust fan SHALL cast real dynamic shadow-map shadows from 
 #### Scenario: Fan shadows slow and freeze in lockstep with blackout
 - **WHEN** warehouse power is on, the overhead fan spotlight rivals the moving hoist light in brightness and casts bold, genuine rotating shadows of the 5 blades and ceiling support beams across the floor and racks
 - **AND WHEN** warehouse power dies in Act 2 and the physical fan rotor coasts to a stop
-- **THEN** the projected blade shadows slow down and freeze in exact 1:1 lockstep with the physical blades, and resume spinning in sync when power returns in Act 3
+- **THEN** the projected blade shadows slow down and freeze in exact 1:1 lockstep with the physical blades, and both the fan and its spotlight remain off when auxiliary power is restored in Act 3
 
 #### Scenario: Blade shadows read as blades
 - **WHEN** the fan turns under its light
@@ -88,12 +91,13 @@ After the blackout and before power is restored at the Mezzanine, Josh SHALL be 
 
 ### Requirement: Mezzanine power restore brings back essential power only and opens Lane 3 via the hoist
 
-Operating `01 RESTORE POWER / PARK HOIST` SHALL restore only essential power: a Station PA says the supply is at partial capacity, the fan and its light flicker on, the rest of the hall stays dark, and the hoist lifts the Lane 3 container clear of the center aisle. The noise SHALL draw a roar from the dark. Operating `02 RELEASE GRILLE` afterwards SHALL open the exit, turn its lamp green, wake the live Stalker and save checkpoint `cp_freight_open`.
+The Mezzanine Control Cabin SHALL carry no interior room light fixture, relying on its glowing control consoles, and its west catwalk SHALL be unrailed. Operating `01 RESTORE POWER / PARK HOIST` SHALL restore only essential power: a Station PA says the supply is at partial capacity, three spotlights along the outer edge of the catwalk angled diagonally down into the hall flicker on and steady while the overhead fan, fan light and the rest of the hall's mains lights stay off, and the hoist lifts the Lane 3 container clear of the center aisle. The noise SHALL draw a roar from the dark. Operating `02 RELEASE GRILLE` afterwards SHALL open the exit, turn its lamp green, wake the live Stalker and save checkpoint `cp_freight_open`.
 
 #### Scenario: Restore power and release the grille from the mezzanine
 - **WHEN** Josh uses Restore Power / Park Hoist on the Mezzanine
 - **THEN** the Station PA announces partial capacity with essential systems only
-- **AND** the fan spins up and its light flickers on and steadies, while every other hall light stays at backup level
+- **AND** the three catwalk-edge spotlights flicker on and steady facing diagonally down into the hall, while the overhead fan, fan light and every other mains light stay off
+- **AND** two uplights on the catwalk deck outside the window, facing the ceiling and tilted slightly toward the glass, light the Stalker from below without lighting the cabin, and Josh's flashlight goes out when the reveal begins and stays unusable until it ends
 - **AND** a creature's roar answers the breaker noise from somewhere in the dark
 - **AND** the hoist lifts the Lane 3 container out of the center aisle
 - **AND** trying Release Grille before restoring/parking stays locked with interlock feedback
@@ -101,21 +105,21 @@ Operating `01 RESTORE POWER / PARK HOIST` SHALL restore only essential power: a 
 
 #### Scenario: The hall stays dark for the hunt
 - **WHEN** the grille is open and the live Stalker hunts
-- **THEN** the hall is lit only by the fan's pool of light, the backup lights and Josh's flashlight
+- **THEN** the hall is lit only by the diagonal catwalk-edge spotlights, the backup lights and Josh's flashlight
 
 ### Requirement: Cutscene 2 shows the blind Stalker at the cabin glass
 
-After `01 RESTORE POWER / PARK HOIST`, the cabin's window shutters SHALL roll up on the Stalker standing on the catwalk outside the glass, about a metre from Josh, looking straight at him without seeing him, its head never passing through the shutters or the glass. It SHALL leave for the sound of the hoist. Nobody dies in this scene, and Josh can look round but not move for about six seconds.
+After `01 RESTORE POWER / PARK HOIST`, the cabin's window shutters SHALL roll up on the Stalker standing on the unrailed catwalk outside the glass, about a metre from Josh, looking straight at him without seeing him, its head never passing through the shutters or the glass. It SHALL leave for the sound of the hoist, jumping cleanly off the open catwalk edge without rail clipping. Nobody dies in this scene, and Josh can look round but not move for about six seconds.
 
 #### Scenario: The shutters roll up on it
 - **WHEN** Josh operates Restore Power / Park Hoist in the cabin
-- **THEN** a breaker clunk is followed by a distant roar, then the fan and its light flicker on
+- **THEN** a breaker clunk is followed by a distant roar, then the catwalk-edge spotlights flicker on
 - **AND** the shutters roll up from the bottom, showing its claws, then its chest, then its face, and a single hit plays as the face clears
-- **AND** it stands on the catwalk at the glass for about three seconds, still, breathing, head tilting and sniffing, facing Josh, without touching the glass, with only its breath and purr and the fan to be heard
+- **AND** it stands on the catwalk at the glass for about three seconds, still, breathing, head tilting and sniffing, facing Josh, without touching the glass, with only its breath and purr to be heard
 
 #### Scenario: It goes for the hoist
 - **WHEN** the stare ends
-- **THEN** the hoist interlock clears and the hoist motor starts across the hall, its head snaps toward the sound, and it vaults the catwalk rail and drops out of sight
+- **THEN** the hoist interlock clears and the hoist motor starts across the hall, its head snaps toward the sound, and it jumps cleanly off the unrailed catwalk edge onto the hall floor out of sight
 - **AND** the hoist lifts the Lane 3 container out of the center aisle
 - **AND** Josh can move again, the PA announces partial capacity, Josh whispers "...It didn't see me.", and then tells himself the next step is the second console to release the grille
 
@@ -147,7 +151,7 @@ In Act 4, the blind Stalker SHALL resolve per-frame `CollisionWorld` push-out, c
 #### Scenario: Throw an object with LMB or use the Reject Chute to escape without clipping
 - **WHEN** Josh picks up a small object and throws it with LMB (or activates the Reject Chute switch) while the live Stalker hunts the hall
 - **THEN** a thrown-object impact enrages the Stalker into a loud echoing roar before it charges the impact site without clipping through any rack
-- **AND** Josh can cross safely through the green-lit Exit Grille into the calm Port Transfer Vestibule, completing the encounter once
+- **AND** Josh can cross safely through the green-lit Exit Grille into the calm Port Transfer Vestibule, completing the encounter once as the Exit Grille closes and locks behind him
 
 #### Scenario: The Stalker never stands frozen
 - **WHEN** the Stalker finishes a claw sweep or stops anywhere during the hunt

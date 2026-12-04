@@ -615,18 +615,22 @@ function freightFan(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
 function freightDispatch(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
 
-  // Clean brushed-steel exit portal jambs & overhead roller housing (local x = -2.75..0.3, z = ±1.55).
+  // Clean brushed-steel exit portal jambs & overhead roller housing bridging all the way to the vestibule seam (x = -3.0).
   for (const sign of [-1, 1]) {
     const z = sign * 1.56;
-    pb.add(slab(3.0, 4.1, 0.22), m.cleanSlate, at(-1.25, 2.05, z));
+    pb.add(slab(3.24, 4.1, 0.22), m.cleanSlate, at(-1.37, 2.05, z));
     pb.add(slab(0.3, 3.15, 0.28), m.hazardClean, at(0.12, 1.575, sign * 1.48));
+    // Side wall spandrels sealing the 4 m cell edge outside the portal jambs.
+    pb.add(slab(0.246, 4.1, 0.34), m.cleanSlate, at(-2.875, 2.05, sign * 1.83));
   }
-  pb.add(slab(3.05, 1.0, 3.36), m.cleanSlate, at(-1.25, 3.6, 0));
+  pb.add(slab(3.27, 1.0, 3.36), m.cleanSlate, at(-1.36, 3.6, 0));
   pb.add(slab(0.56, 1.0, 3.26), m.steelBrushed, at(0.06, 3.6, 0));
   pb.add(slab(0.08, 0.14, 2.86), m.hazardClean, at(0.34, 3.12, 0));
+  // Upper bulkhead closing the height step above the 3.6 m vestibule ceiling up to the 7.2 m freight hall ceiling.
+  pb.add(slab(0.246, 3.15, 4.0), m.cleanSlate, at(-2.875, 5.675, 0));
 
-  // Clean floor threshold plate (vestibule beyond x = -1.75 is now an open attached room!).
-  pb.add(slab(2.6, 0.03, 2.8), m.steelDark, at(-1.3, 0.015, 0));
+  // Clean floor threshold plate (vestibule beyond x = -3.0 is an open attached room).
+  pb.add(slab(2.92, 0.03, 2.8), m.steelDark, at(-1.46, 0.015, 0));
 
   // Clean waist-high Dispatch Counter north of the exit (world x = 1.5..2.1, z = 6.5..8.35).
   pb.add(slab(0.56, 1.06, 1.84), m.cleanWall, at(0.75, 0.53, -2.58));
@@ -637,8 +641,8 @@ function freightDispatch(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput 
   pb.add(slab(0.12, 0.12, 1.9), m.steelBrushed, at(0.75, 2.68, -2.58));
   pb.add(slab(0.14, 0.14, 1.9), m.steelBrushed, at(0.75, 3.9, -2.58));
 
-  pb.solid(-2.75, 0, -1.68, 0.26, 4.05, -1.42, 'metal');
-  pb.solid(-2.75, 0, 1.42, 0.26, 4.05, 1.68, 'metal');
+  pb.solid(-3.0, 0, -2.0, 0.26, 4.05, -1.42, 'metal');
+  pb.solid(-3.0, 0, 1.42, 0.26, 4.05, 2.0, 'metal');
   pb.solid(0.45, 0, -3.52, 1.06, 1.12, -1.65, 'metal');
   return pb.build();
 }
@@ -701,7 +705,6 @@ function freightGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const apply = (open: boolean, instant = false): void => {
     targetOpen = open;
     if (instant) progress = open ? 1 : 0;
-    else if (!open) progress = 0;
     syncVisual();
   };
 
@@ -781,33 +784,102 @@ function freightMezzanine(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput
   pb.solid(STAIR_X0 - 0.12, 0.4, zBot, STAIR_X0 - 0.01, DECK_Y + 1.0, zTop, 'metal');
   pb.solid(STAIR_X1 + 0.01, 0.4, zBot, STAIR_X1 + 0.12, DECK_Y + 1.0, zTop, 'metal');
 
-  // 3. The catwalk along the cabin's west face, off the north landing: a grating deck level with the Mezzanine's, a rail
-  // on its open side and both ends, and knee braces down to the deck's columns. The Stalker stands on it at the glass.
+  // 3. The catwalk along the cabin's west face, off the north landing: an unrailed grating deck level with the Mezzanine's,
+  // knee braces down to the deck's columns, and three floodlights along its outer edge angled diagonally down into the hall.
   const CW_X0 = MEZZANINE.catwalk.x0;
   const CW_X1 = MEZZANINE.catwalk.x1;
   const cwMid = (CW_X0 + CW_X1) / 2;
   const cwW = CW_X1 - CW_X0;
   pb.add(slab(cwW, 0.05, deckLen), m.steelDark, at(cwMid, DECK_Y - 0.025, deckMid));
   pb.add(slab(0.12, 0.2, deckLen), m.paintDark, at(CW_X0 + 0.06, DECK_Y - 0.15, deckMid));
+  pb.add(slab(0.05, 0.06, deckLen), m.hazardClean, at(CW_X0 + 0.015, DECK_Y - 0.03, deckMid));
   for (let z = -3.6; z < DECK_S; z += 0.6) pb.add(slab(cwW, 0.08, 0.05), m.paintDark, at(cwMid, DECK_Y - 0.13, z));
   pb.solid(CW_X0, DECK_Y - 0.2, -3.82, CW_X1 + 0.02, DECK_Y, DECK_S, 'grate');
   for (const lz of MEZZANINE.columns) {
     pb.add(cylinderBetween(V(-0.36, 1.55, lz), V(CW_X0 + 0.1, DECK_Y - 0.2, lz), 0.04), m.paintDark);
   }
-  const railX = CW_X0 + 0.04;
-  const railY = DECK_Y + 1.05;
-  const rail = (a: THREE.Vector3, b: THREE.Vector3): void => {
-    pb.add(cylinderBetween(a, b, 0.028), m.hazardClean);
-    pb.add(cylinderBetween(V(a.x, DECK_Y + 0.52, a.z), V(b.x, DECK_Y + 0.52, b.z), 0.018), m.steelBrushed);
-  };
-  rail(V(railX, railY, -3.78), V(railX, railY, DECK_S - 0.04));
-  rail(V(railX, railY, DECK_S - 0.04), V(CW_X1, railY, DECK_S - 0.04));
-  rail(V(railX, railY, -3.78), V(STAIR_X0 - 0.06, railY, -3.78));
-  for (let z = -3.78; z <= DECK_S; z += 1.15) pb.add(post(0.024, 1.05, 8), m.steelBrushed, at(railX, DECK_Y, z));
-  for (const x of [CW_X1 - 0.6, -0.1]) pb.add(post(0.024, 1.05, 8), m.steelBrushed, at(x, DECK_Y, -3.78));
-  pb.solid(CW_X0 - 0.02, DECK_Y, -3.82, CW_X0 + 0.1, DECK_Y + 1.1, DECK_S, 'metal');
-  pb.solid(CW_X0, DECK_Y, DECK_S - 0.1, CW_X1, DECK_Y + 1.1, DECK_S + 0.02, 'metal');
-  pb.solid(CW_X0, DECK_Y, -3.84, STAIR_X0 - 0.02, DECK_Y + 1.1, -3.72, 'metal');
+
+  // Three auxiliary spotlights mounted symmetrically along the outer edge of the catwalk, facing diagonally down into the hall.
+  const spotColor = new THREE.Color(0xffcfa0);
+  const spotCones: Array<{ glow: THREE.MeshStandardMaterial; cone: THREE.Mesh; uOpacity: { value: number } }> = [];
+  const downAxis = V(0, -1, 0);
+  for (const [lz, ax, ay, az] of [
+    [-1.9, -0.8, -0.6, -0.06],
+    [0, -0.82, -0.57, 0],
+    [1.9, -0.8, -0.6, 0.06],
+  ] as const) {
+    const aim = V(ax, ay, az).normalize();
+    const spotX = CW_X0 - 0.16;
+    const spotY = DECK_Y - 0.08;
+    pb.add(slab(0.04, 0.16, 0.22), m.steelDark, at(CW_X0 - 0.02, DECK_Y - 0.12, lz));
+    pb.add(slab(0.045, 0.04, 0.24), m.hazardClean, at(CW_X0 - 0.02, DECK_Y - 0.05, lz));
+    pb.add(cylinderBetween(V(CW_X0 - 0.03, DECK_Y - 0.11, lz), V(spotX + 0.02, spotY + 0.04, lz), 0.02), m.steelBrushed);
+
+    const head = new THREE.Group();
+    head.position.set(spotX, spotY, lz);
+    head.quaternion.setFromUnitVectors(downAxis, aim);
+    const body = new THREE.Mesh(rounded(0.22, 0.13, 0.3, 0.02), m.paintDark);
+    body.position.set(0, 0.04, 0);
+    body.userData['noShadow'] = true;
+    const visor = new THREE.Mesh(slab(0.24, 0.07, 0.02), m.steelBrushed);
+    visor.position.set(-0.08, -0.02, 0);
+    visor.userData['noShadow'] = true;
+    const glow = fixtureMaterial(spotColor, 2.2);
+    const lens = new THREE.Mesh(slab(0.18, 0.016, 0.25), glow);
+    lens.position.set(0, -0.03, 0);
+    lens.userData['noShadow'] = true;
+    const lensNode = new THREE.Group();
+    lensNode.position.set(0, -0.05, 0);
+    const uOpacity = { value: 0 };
+    const coneMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: spotColor.clone() }, uOpacity },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalV;
+        varying vec3 vViewPos;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mv.xyz;
+          vNormalV = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying vec3 vNormalV;
+        varying vec3 vViewPos;
+        void main() {
+          float topFade = smoothstep(1.0, 0.82, vUv.y);
+          float bottomFade = smoothstep(0.0, 0.45, vUv.y);
+          float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.75);
+          gl_FragColor = vec4(uColor, topFade * bottomFade * edge * uOpacity);
+        }
+      `,
+    });
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 2.1, 4.4, 18, 1, true), coneMat);
+    cone.position.set(0, -2.24, 0);
+    cone.castShadow = false;
+    cone.visible = false;
+    head.add(body, visor, lens, lensNode, cone);
+    pb.dynamic(head);
+    pb.light([spotX, spotY, lz], 'wall', 0, undefined, { aim: [aim.x, aim.y, aim.z], follow: lensNode, followAim: true, emissive: glow });
+    spotCones.push({ glow, cone, uOpacity });
+  }
+
+  // Two uplights sit on the catwalk deck outside the window, aimed up and a little toward the glass so the Stalker behind it is lit from below; none of it spills into the cabin.
+  const upGlow = fixtureMaterial(spotColor, 2.2);
+  for (const lz of [-0.95, 0.95]) {
+    pb.add(slab(0.26, 0.08, 0.26), m.steelDark, at(-1.3, DECK_Y + 0.04, lz));
+    pb.add(slab(0.18, 0.012, 0.18), upGlow, at(-1.3, DECK_Y + 0.086, lz));
+    pb.light([-1.3, DECK_Y + 0.12, lz], 'wall', 0, undefined, { aim: [0.3, 1, 0], emissive: upGlow });
+  }
 
   // 4. The Control Cabin on the deck (y = 2.2..5.45, z = -3.15..3.15): the north doorway onto the landing; the south one is
   // walled up with the south stair gone.
@@ -871,19 +943,14 @@ function freightMezzanine(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput
     shutterOpen = shutterTarget > shutterOpen ? Math.min(shutterTarget, shutterOpen + step) : Math.max(shutterTarget, shutterOpen - step);
     placeShutter();
   });
-  // The console glow: the cabin's own backup light, low over the desks, spilling out through the glass onto the catwalk.
-  pb.light([0.55, DECK_Y + 1.45, 0], 'emergency');
-
-  // Clean glowing TAG header strips so the elevated Mezzanine stands out cleanly across the entire warehouse.
+  // Clean glowing TAG exterior header & under-deck strips so the elevated Mezzanine reads across the warehouse;
+  // inside the cabin, only the control consoles themselves glow.
   const boothBeacon = fixtureMaterial(0x7beeff, 2.8);
   const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 5.6), boothBeacon);
   frontStrip.position.set(-0.45, DECK_Y + 3.26, 0);
-  const innerStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 4.6), fixtureMaterial(0xe4f7ff, 2.4));
-  innerStrip.position.set(1.05, DECK_Y + 3.06, 0);
   const underStrip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 5.2), fixtureMaterial(0xffc985, 2.0));
   underStrip.position.set(1.1, DECK_Y - 0.26, 0);
   pb.dynamic(frontStrip);
-  pb.dynamic(innerStrip);
   pb.dynamic(underStrip);
 
   // Two clean physical control consoles on the mezzanine desk (z = -0.82 Power/Hoist, z = +0.82 Release Grille).
@@ -965,6 +1032,11 @@ function freightMezzanine(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput
     if (denyFlash > 0) denyFlash = Math.max(0, denyFlash - dt);
     if (denyFlash > 0 || state.hoist === 'sweeping' || state.grille === 'ready' || state.grille === 'opening') {
       refresh(t);
+    }
+    for (const sc of spotCones) {
+      const level = Math.max(0, Math.min(1, sc.glow.emissiveIntensity / 2.2));
+      sc.uOpacity.value = level * 0.07;
+      sc.cone.visible = level > 0.01;
     }
   });
 

@@ -83,6 +83,7 @@ async function setupEncounter() {
   const powerEvents: boolean[] = [];
   const powerPayloads: Array<{ on: boolean; essential?: boolean }> = [];
   const fanLight: Array<{ pattern: string; power: number | undefined }> = [];
+  const catwalkSpots: Array<{ id: string; pattern: string; power: number | undefined }> = [];
   const backupLamp: string[] = [];
   const ambienceEvents: Array<string | null> = [];
   const bloodEvents: boolean[] = [];
@@ -121,6 +122,7 @@ async function setupEncounter() {
   const setLight = level.setLight.bind(level);
   level.setLight = (id, pattern, tint, power) => {
     if (id === 'freight_fan_light') fanLight.push({ pattern, power });
+    if (id.startsWith('freight_catwalk_spot_')) catwalkSpots.push({ id, pattern, power });
     if (id === 'freight_hopper_lamp') backupLamp.push(pattern);
     return setLight(id, pattern, tint, power);
   };
@@ -173,7 +175,7 @@ async function setupEncounter() {
   return {
     level, events, flags, tracker, sequences, interactions, camera, throws,
     checkpoints, spokenLines, sounds, controls, grilles, chuteLamps,
-    powerEvents, powerPayloads, fanLight, backupLamp, ambienceEvents, bloodEvents, laneCageEvents, rackKnocks, objectiveEvents,
+    powerEvents, powerPayloads, fanLight, catwalkSpots, backupLamp, ambienceEvents, bloodEvents, laneCageEvents, rackKnocks, objectiveEvents,
     shutterEvents, hopperLamp, cameraEvents, cameraDirs, hoistPoses, npcCalls, kills, playKill,
     interlockDenials: () => interlockDenials,
     step,
@@ -259,6 +261,7 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
 
     h.sounds.length = 0;
     h.fanLight.length = 0;
+    h.catwalkSpots.length = 0;
     h.hoistPoses.length = 0;
     const flow = (): number => h.sounds.length;
     h.events.emit('trigger:freight_park' as never, {} as never);
@@ -270,16 +273,17 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     assert.equal(h.cameraDirs.at(-1)?.lookAt, undefined);
     assert.equal(h.hoistPoses.length, 0, 'the hoist waits for the reveal');
     h.step(1.2, boothEye);
-    // The roar, then essential power only (design 12): the station stays on backup, the fan comes up, its light flickers.
+    // The roar, then essential power only: the station stays on backup, the fan and its light stay off, and the 3 catwalk spots flicker on.
     const roar = h.sounds.findIndex((s) => s.sound === 'stalkerDistractRoar');
     assert.ok(roar > clunk, 'a distant roar answers the breaker noise');
-    assert.deepEqual(h.powerPayloads.at(-1), { on: false, essential: true }, 'station stays on backup; only essential systems');
-    assert.ok(h.fanLight.some((f) => f.pattern === 'flicker' && f.power === 1), 'fan light flickers on');
+    assert.deepEqual(h.powerPayloads.at(-1), { on: false }, 'station stays on backup; the fan does not turn on');
+    assert.deepEqual(h.fanLight.at(-1), { pattern: 'steady', power: 0 }, 'fan light stays off');
+    assert.equal(h.catwalkSpots.filter((s) => s.pattern === 'flicker' && s.power === 1).length, 3, 'all 3 catwalk edge spots flicker on');
     assert.ok(h.sounds.findIndex((s) => s.sound === 'freightShutterRoll') > roar, 'then the shutters roll up');
     assert.deepEqual(h.shutterEvents.at(-1), { open: true });
     h.step(1.2, boothEye);
     assert.ok(h.sounds.some((s) => s.sound === 'freightRevealHit'), 'one hit as its face clears the shutters');
-    assert.deepEqual(h.fanLight.at(-1), { pattern: 'steady', power: 1 }, 'fan light steadies');
+    assert.equal(h.catwalkSpots.slice(-3).every((s) => s.pattern === 'steady' && s.power === 1), true, 'all 3 catwalk edge spots steady');
     const afterHit = flow();
     h.step(2.4, boothEye);
     assert.equal(h.hoistPoses.length, 0, 'the stare: the hoist has not started');
@@ -351,11 +355,16 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     assert.equal(h.rackKnocks.filter((r) => r.knocked).length, 0, 'rack_b stays standing');
     assert.ok(h.spokenLines.includes('freight_josh_noise_01'), 'Josh: "It went for the noise."');
 
-    // Act 4: Exiting completes objective once.
+    // Act 4: Exiting past the gate completes the objective once and rolls the gate shut behind Josh.
+    h.sounds.length = 0;
     h.events.emit('trigger:freight_exit' as never, {} as never);
     h.step(0.1, SV(-1.5, 1.62, 12.0));
+    assert.deepEqual(h.grilles.at(-1), { open: false }, 'gate starts rolling shut behind Josh');
+    assert.equal(h.controls.at(-1)?.grille, 'locked');
+    assert.ok(h.sounds.some((s) => s.sound === 'freightGrilleRaise'), 'motor sound plays as the gate lowers');
+    assert.equal(grilleBlocked(), true, 'collider blocks backtracking under the closing gate');
     h.events.emit('trigger:freight_exit' as never, {} as never);
-    h.step(0.1, SV(-1.5, 1.62, 12.0));
+    h.step(2.0, SV(-1.5, 1.62, 12.0));
     assert.equal(h.objectiveEvents.filter((e) => e.kind === 'done' && e.id === 'obj_freight_escape').length, 1);
   } finally {
     h.dispose();
@@ -382,21 +391,31 @@ test('checkpoint restores (arrival, dark_search, grille_open) are silent, reset 
     assert.equal(h.powerEvents.at(-1), false);
     assert.deepEqual(h.shutterEvents.at(-1), { open: false, instant: true }, 'the cabin shutters are down');
 
-    // Restore to grille_open -> both racks reset upright, grille passable, silent.
+    // Restore to grille_open -> both racks reset upright, grille passable, catwalk spots steady, fan light off, silent.
     h.sounds.length = 0;
     h.rackKnocks.length = 0;
+    h.catwalkSpots.length = 0;
     h.flags['freight_hoist_parked'] = true;
     h.flags['freight_grille_open'] = true;
     h.events.emit('freight:sync', {});
     h.step(0.1, boothEye);
     assert.equal(h.sounds.length, 0, 'grille_open restore is silent');
-    assert.deepEqual(h.powerPayloads.at(-1), { on: false, essential: true, instant: true }, 'grille_open restores essential power only');
-    assert.deepEqual(h.fanLight.at(-1), { pattern: 'steady', power: 1 }, 'fan light restored steady, no flicker');
+    assert.deepEqual(h.powerPayloads.at(-1), { on: false, instant: true }, 'grille_open keeps station on backup, fan off');
+    assert.deepEqual(h.fanLight.at(-1), { pattern: 'steady', power: 0 }, 'fan light stays off on restore');
+    assert.equal(h.catwalkSpots.slice(-3).every((s) => s.pattern === 'steady' && s.power === 1), true, 'catwalk spots restored steady');
     assert.equal(grilleBlocked(), false);
     assert.deepEqual(h.shutterEvents.at(-1), { open: true, instant: true }, 'the cabin shutters are up');
     assert.equal(h.kills.length, 0, 'no kill replays on a restore');
 
-    // Back to dark_search from essential power: the fan light gives up its own power with the station.
+    // Restore to escaped -> grille is shut and locked behind Josh.
+    h.flags['freight_escaped'] = true;
+    h.events.emit('freight:sync', {});
+    h.step(0.1, SV(-2.5, 1.62, 12.0));
+    assert.deepEqual(h.grilles.at(-1), { open: false, instant: true }, 'escaped restore keeps the gate closed');
+    assert.equal(grilleBlocked(), true);
+    delete h.flags['freight_escaped'];
+
+    // Back to dark_search from essential power: the catwalk spots go dark with the station.
     h.flags['freight_blackout'] = true;
     delete h.flags['freight_hoist_parked'];
     delete h.flags['freight_grille_open'];
@@ -404,6 +423,7 @@ test('checkpoint restores (arrival, dark_search, grille_open) are silent, reset 
     h.step(0.1, boothEye);
     assert.deepEqual(h.powerPayloads.at(-1), { on: false, instant: true });
     assert.deepEqual(h.fanLight.at(-1), { pattern: 'steady', power: 0 }, 'fan light dark in the blackout');
+    assert.equal(h.catwalkSpots.slice(-3).every((s) => s.pattern === 'off' && s.power === 0), true, 'catwalk spots dark in the blackout');
     h.flags['freight_hoist_parked'] = true;
     h.flags['freight_grille_open'] = true;
     h.events.emit('freight:sync', {});

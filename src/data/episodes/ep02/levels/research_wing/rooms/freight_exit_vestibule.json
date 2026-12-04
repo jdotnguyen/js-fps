@@ -4,6 +4,7 @@
   "area": "research",
   "palette": "dock",
   "height": 3.6,
+  "visibleFrom": ["freight_hall"],
   "atmosphere": {
     "fog": "#0c1820", "fogDensity": 0.012, "ambient": "gallery",
     "reverb": "corridor", "ambience": "transit_dispatch", "capture": [74, 1.7, 64]
