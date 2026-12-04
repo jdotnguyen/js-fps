@@ -93,7 +93,7 @@ test('the office scenes name only lines, sounds, anchors, doors and NPCs that ex
 test('after the breach the office is gore: an open vent, bloodied bodies and hundreds of blood marks, swapped in unseen', () => {
   const props = office.props ?? [];
   assert.ok(props.some((p) => p.kit === 'ceiling_vent' && p.params?.['id'] === 'w4_vent'));
-  assert.ok(props.some((p) => p.kit === 'glass_blood' && p.params?.['id'] === 'w4_glass'));
+  assert.ok(!props.some((p) => p.kit === 'glass_blood'), 'no painted blood on the window: the dark decals carry the gore');
   const blood = props.filter((p) => p.kit === 'blood_decal');
   for (const p of blood) {
     assert.equal(p.shownWhen, 'wing_office_dead');

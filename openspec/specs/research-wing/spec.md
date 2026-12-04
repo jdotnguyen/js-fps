@@ -532,13 +532,12 @@ the blood, and a checkpoint SHALL be taken. Both vaults SHALL be empty from then
 When the stalker drops into the offices, the flag `wing_office_dead` SHALL be set and the offices SHALL be left as it left
 them, laid down while Josh is in the lab and so never seen changing: the vent's grate hanging open, both analysts'
 bodies, bloodied, Petrakis slumped against the north wall and Hartley sprawled by the pod, their chairs tipped over,
-pools and spatter of blood on the floor and the desks, several hundred blood marks over the walls, blood across the
-inside of the glass, and the lights flickering. The offices' door SHALL stay locked in Josh's act, so he sees all of it
+pools and spatter of blood on the floor and the desks, several hundred blood marks over the walls, and the lights flickering. The window and the door's glass SHALL stay clean, with no painted blood on them; the blood is the dark photographic decals only, and none is bright red. The offices' door SHALL stay locked in Josh's act, so he sees all of it
 only through the glass; in Jay's act it SHALL stand unlocked. Loading a save SHALL put it back the same.
 
 #### Scenario: Past the offices after the breach
 - **WHEN** Josh walks out of the lab after the breach and past the offices
-- **THEN** through the bloodied glass he sees the open vent, the two bodies and the blood over every wall, and the door stays shut
+- **THEN** through the clean glass he sees the open vent, the two bodies and the blood over every wall, and the door stays shut
 
 #### Scenario: Jay at the offices
 - **WHEN** Jay walks into the offices

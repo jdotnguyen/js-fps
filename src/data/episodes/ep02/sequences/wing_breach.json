@@ -107,7 +107,6 @@
       { "do": "despawn", "npc": "petrakis" },
       { "do": "spawn", "npc": "petrakis_body", "kind": "petrakis", "at": "anchor:petrakis_body", "pose": "corpseWallSlump", "dead": true, "blood": true },
       { "do": "spawn", "npc": "hartley_body", "kind": "hartley", "at": "anchor:hartley_body", "pose": "corpseSprawled", "dead": true, "blood": true },
-      { "do": "emit", "event": "glass:blood", "payload": { "id": "w4_glass", "level": 3 } },
       { "do": "lightState", "room": "W4", "pattern": "flicker", "tint": "none" },
       { "do": "wait", "s": 1.6 },
       { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:w4_desks", "gain": 1.2 },
@@ -200,7 +199,6 @@
           { "do": "spawn", "npc": "petrakis_body", "kind": "petrakis", "at": "anchor:petrakis_body", "pose": "corpseWallSlump", "dead": true, "blood": true },
           { "do": "spawn", "npc": "hartley_body", "kind": "hartley", "at": "anchor:hartley_body", "pose": "corpseSprawled", "dead": true, "blood": true },
           { "do": "ventState", "id": "w4_vent", "state": "open", "instant": true },
-          { "do": "emit", "event": "glass:blood", "payload": { "id": "w4_glass", "level": 3 } },
           { "do": "lightState", "room": "W4", "pattern": "flicker", "tint": "none" }
         ]
       },
