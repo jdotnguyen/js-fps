@@ -33,7 +33,7 @@
       "direction": "quiet and flat, putting it together as he reads a screen; anger held right down, almost under his breath",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_jay_hale.mp3",
       "minDuration": 2.2,
       "choices": []
     },
@@ -45,7 +45,7 @@
       "direction": "dry and tired, unsurprised, looking at an empty moon pool; a short breath of a laugh with no humour in it",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_jay_sub.mp3",
       "minDuration": 1.9,
       "choices": []
     }

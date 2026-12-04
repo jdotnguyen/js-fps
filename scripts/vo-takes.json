@@ -4764,5 +4764,35 @@
     ],
     "at": "2026-12-04T08:02:05.672Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_sub"
+    ],
+    "at": "2026-12-04T08:40:39.972Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_hale"
+    ],
+    "at": "2026-12-04T08:41:13.829Z",
+    "source": "generated"
   }
 ]
