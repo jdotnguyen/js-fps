@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CABIN_HULL as HULL, CABIN_PORTHOLES as PORTHOLES, CABIN_VIEWPORT as VIEWPORT } from '../render/fx/personnelSub.ts';
 import { canvasTexture, hullNormal, hullPaint, instrumentPanel, padding, sidePanel, tagDecal, TEXTURE_MAX, TEXTURE_SMALL, tiled, treadPlate } from './subDescentTextures.ts';
 import { badgeTexture, CARD, DETAILS, detailRegion, detailTextures, FOLDER, folderTexture, HALF_SHEET, MANIFEST, type Paper, PAPERS, paperTexture, SHEET } from './subDescentPapers.ts';
 
@@ -18,13 +19,12 @@ import { badgeTexture, CARD, DETAILS, detailRegion, detailTextures, FOLDER, fold
  * is +z, toward the portholes.
  */
 
-export const HULL = { radius: 1.2, axisY: 0.95, from: -1.8, to: 1.8 } as const;
+export { HULL, PORTHOLES, VIEWPORT };
+export { PORTHOLE_RADIUS } from '../render/fx/personnelSub.ts';
 /** The rear bench along the -z wall, where his folder lies. */
 export const BENCH = { seat: 0.46, front: -0.42, back: -0.96, from: 0.15, to: 1.4 } as const;
 /** The front seat across the cabin, facing the viewport: its cushion's top, front and back edges, and its ends. */
 export const FRONT_SEAT = { seat: 0.46, front: -1.02, back: -0.56, from: -0.69, to: 0.61, backrestTop: 1.02 } as const;
-/** The forward viewport in the bow bulkhead: its centre's height, size and corner radius, and its frame's depth into the cabin. */
-export const VIEWPORT = { y: 1.32, width: 1.2, height: 0.62, radius: 0.2, frame: 0.09, depth: 0.14 } as const;
 /** The console under the viewport: its front edge (toward Josh), its top at the front and at the bulkhead, its width and underside. */
 export const CONSOLE = { front: -1.4, topFront: 0.9, topBack: 0.98, half: 0.62, underside: 0.56 } as const;
 /** The console top's rise toward the viewport, radians: what the phone lies on. */
@@ -33,12 +33,6 @@ export const CONSOLE_SLOPE = Math.atan2(CONSOLE.topBack - CONSOLE.topFront, CONS
 export function consoleTop(x: number): number {
   return CONSOLE.topFront + (CONSOLE.topBack - CONSOLE.topFront) * ((CONSOLE.front - x) / (CONSOLE.front - HULL.from));
 }
-/** The portholes, on the +z wall: centre along the hull and height. */
-export const PORTHOLES = [
-  { x: 0.35, y: 1.2 },
-  { x: -0.95, y: 1.18 },
-] as const;
-export const PORTHOLE_RADIUS = 0.16;
 /** Holes cut in the shell for the portholes; their frames cover the cut's ragged edge. */
 const HOLE = 0.19;
 const FRAME = { inner: 0.17, outer: 0.29 } as const;

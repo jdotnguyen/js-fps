@@ -1,9 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { contentFiles } from '../data/contentFolders.ts';
 import type { DoorData, LevelData, RoomData } from '../data/types/level.ts';
+import { createMaterials, disposeMaterials } from '../render/materials.ts';
+import { SUB_VOLUME } from '../render/fx/personnelSub.ts';
+import { addDockSub } from './kit/dockSub.ts';
+import { PieceBuilder } from './kit/types.ts';
 
 // research-wing spec (openspec ep02-research-wing D1-D3, D6): the wing's rooms are Episode 2's own level, `research_wing`,
 // on the cells the design's grid gives them; they join each other, its copy of R16c and freight as the table says, and
@@ -217,6 +222,30 @@ test("both vault doors and the observation room's are locked and R16c's door to 
 test("the juggernaut's vault is 8 m tall, and the moon pool is an opening in the dock floor", () => {
   assert.equal(room('W5b').height, 8);
   assert.deepEqual(room('W8').layout?.floorOverride, { '21,24': 'floor_pool_opening', '22,24': 'floor_pool_opening' });
+});
+
+test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry', () => {
+  const berth = room('W8');
+  const sub = berth.props?.find((p) => p.kit === 'dock_sub');
+  assert.ok(sub);
+  const materials = createMaterials(32, 1);
+  const piece = new PieceBuilder();
+  try {
+    addDockSub(materials, piece);
+    piece.object.position.set(...sub.pos);
+    piece.object.rotation.y = THREE.MathUtils.degToRad(sub.rot ?? 0);
+    const bounds = new THREE.Box3().setFromObject(piece.object);
+    const size = bounds.getSize(new THREE.Vector3());
+    assert.ok(size.x >= SUB_VOLUME.to - SUB_VOLUME.from - 0.15);
+    assert.ok(size.z >= 2 * SUB_VOLUME.radius - 0.15);
+    assert.ok(bounds.max.y >= SUB_VOLUME.axisY + SUB_VOLUME.radius - 0.15);
+    assert.ok(bounds.min.x > 82.2 && bounds.max.x < 89.8 && bounds.min.z > 94.2 && bounds.max.z < 97.8);
+    const hook = berth.props?.find((p) => p.kit === 'gantry_crane')?.params?.['hook'];
+    assert.ok(typeof hook === 'number' && bounds.max.y < hook - 0.15);
+  } finally {
+    piece.object.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    disposeMaterials(materials);
+  }
 });
 
 test('Episode 1 holds no wing or freight room or door, and its R16c is as it was: three cells, one door to the concourse', () => {

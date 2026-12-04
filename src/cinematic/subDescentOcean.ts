@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Rng } from '../core/rng.ts';
 import type { SubDescentScene } from '../data/types/cinematic.ts';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../render/fx/exterior.ts';
+import { SUB_VOLUME } from '../render/fx/personnelSub.ts';
 import { canvasTexture } from './subDescentTextures.ts';
 import { applyExterior, createWaterDome, EXTERIOR_GLSL, exteriorUniforms, packLamps, WATER_COLOR, WATER_DENSITY, type ExteriorLamp } from '../render/fx/exteriorLight.ts';
 import { createOceanLife, type OceanLife } from '../render/fx/oceanLife.ts';
@@ -32,8 +33,6 @@ export const DESCENT = { pitch: THREE.MathUtils.degToRad(16), level: 6, startSpe
 /** The loop of water segments, each `length` metres along the descent. */
 export const SEGMENTS = { count: 10, length: 10 } as const;
 export const LOOP = SEGMENTS.count * SEGMENTS.length;
-/** The sub's own volume about its axis, bow to stern, which nothing outside ever enters. */
-export const SUB_VOLUME = { axisY: 0.95, radius: 1.7, from: -2.8, to: 4.6 } as const;
 /** The trench wall: this far to the sub's left (+z), near enough to be seen through the viewport, and its height. */
 export const WALL = { side: 5.5, height: 44 } as const;
 /** Marine snow: points in a box that wraps about the sub, `along` metres each way down the descent and `across` to the sides. */

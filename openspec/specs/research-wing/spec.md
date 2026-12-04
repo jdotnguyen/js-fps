@@ -54,13 +54,15 @@ can be walked into.
 - **THEN** they can see into both vaults through their glass, and cannot walk into either
 
 ### Requirement: Docking bay with the moon pool
-The docking bay SHALL have a moon pool opening in its floor, 8 x 4 m, reached from the spine only through the dock
-decontamination room, with a stand-in for the docked personnel sub, about 8 x 3 m, standing in the opening in Josh's act
-until the sub's model replaces it. In Jay's act the opening SHALL be empty.
+The docking bay SHALL have an 8 x 4 m moon pool reached from the spine only through the dock decontamination room. In
+Josh's act the TAG PS-3 SHALL fill the berth at the scale of Episode 2's Sub Descent. Its bolted steel hull SHALL
+carry the cabin's bow viewport, two port-side portholes, and aft hatch. The sub SHALL clear the pool coaming and
+gantry hook. In Jay's act the opening SHALL be empty.
 
 #### Scenario: Judging the bay's scale
 - **WHEN** the player enters the docking bay from its decontamination room in Josh's act
-- **THEN** the pool opening and the sub stand-in are in front of them, and the player cannot fall into the opening
+- **THEN** the sub is about 7.4 m long and 3.4 m across its thrusters, its roof is about 2.6 m above the deck, and the
+  rails prevent the player from falling into the opening
 
 ### Requirement: The freight route returns to R16c
 The freight hall's entry SHALL open off the spine, and its exit SHALL lead through a service corridor and the
@@ -172,7 +174,7 @@ the docked sub. Jay's act SHALL start in `R16c` facing into it, with `D_R16b_R16
 
 #### Scenario: Opening the level
 - **WHEN** the game opens with `?level=research_wing&debug&slot=scratch`
-- **THEN** the player is Josh on the dock beside the sub stand-in, with Josh's body under the camera and no gun
+- **THEN** the player is Josh on the dock beside the personnel sub, with Josh's body under the camera and no gun
 
 #### Scenario: Jay's act
 - **WHEN** the flag `act_jay` is set

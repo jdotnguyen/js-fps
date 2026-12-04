@@ -17,6 +17,8 @@ Episode 2's manifest SHALL name Sub Descent as its opening cinematic (`opening-c
 
 ### Requirement: It stays inside the sub
 Every shot SHALL be inside the sub's cabin. No shot SHALL show the sub from outside, including at the docking.
+The personnel sub's exterior in the [research wing](../research-wing/spec.md) SHALL fit around the cabin at its
+original scale and follow the cabin's layout for the bow viewport, two port-side portholes, and aft hatch.
 
 #### Scenario: Any shot
 - **WHEN** any shot of the cinematic plays

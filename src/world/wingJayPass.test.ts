@@ -130,7 +130,7 @@ test("Jay's act dresses the lobby, the desk, the vault and the dock by flag", ()
   assert.equal(chairs.filter((p) => p.params?.['tipped'] === true && p.shownWhen === 'act_jay').length, 2, 'both chairs over');
   for (const p of chairs) assert.ok(inRoom('W2', p.pos[0], p.pos[2]));
   assert.ok(props.some((p) => p.room === 'W2' && p.kit === 'document' && p.params?.['doc'] === 'wing_vault_signin' && !p.shownWhen && !p.hiddenWhen), 'the sign-in sheet stays');
-  const sub = props.find((p) => p.room === 'W8' && p.kit === 'blockout_box')!;
+  const sub = props.find((p) => p.room === 'W8' && p.kit === 'dock_sub')!;
   assert.equal(sub.hiddenWhen, 'act_jay', 'the sub is gone');
   // The observation room: the case open and empty with its seal cut, a console, the screen to read.
   const obs = props.filter((p) => p.room === 'W5c');

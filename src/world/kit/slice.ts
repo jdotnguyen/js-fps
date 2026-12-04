@@ -19,6 +19,7 @@ import { inFrame, panelWall, wallFrame } from './detail.ts';
 import { AoMergeBuilder } from './merge.ts';
 import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
+import { addDockSub } from './dockSub.ts';
 import { bloodTextureMaterial } from './transit.ts';
 import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, numParam, strParam, swingAngle, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams, type SoundLoopSlot } from './types.ts';
 
@@ -2404,18 +2405,8 @@ const GEN: Record<string, Gen> = {
     pb.solid(-w / 2, 0, -d / 2 - 0.03, w / 2, h, d / 2 + 0.03, 'metal');
   },
 
-  /**
-   * A plain solid box for blockouts (ep02-research-wing D3): `width` (x), `height`, `depth` (z), default 1 m each,
-   * standing on `base` (m, default 0; negative sinks it, as the sub stand-in in the moon pool). Stands in for a model
-   * that comes with the dressing.
-   */
-  blockout_box(p, _rng, _m, pb) {
-    const w = numParam(p, 'width', 1);
-    const h = numParam(p, 'height', 1);
-    const d = numParam(p, 'depth', 1);
-    const base = numParam(p, 'base', 0);
-    pb.add(slab(w, h, d), plain('blockout', 0xf2f4f4, 0.75), at(0, base + h / 2, 0));
-    pb.solid(-w / 2, base, -d / 2, w / 2, base + h, d / 2, 'metal');
+  dock_sub(_p, _rng, m, pb) {
+    addDockSub(m, pb);
   },
 
   /** Low lounge coffee table with steel frame and tabletop. */
