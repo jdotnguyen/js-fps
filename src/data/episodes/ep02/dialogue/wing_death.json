@@ -192,6 +192,115 @@
       "audio": "assets/vo/wing_jay_josh.mp3",
       "minDuration": 2,
       "choices": []
+    },
+    {
+      "id": "wing_cut_okafor_01",
+      "speaker": "medic",
+      "text": "Jay, MOVE! Off the platform!",
+      "emote": "urgent",
+      "direction": "shouting across a concourse at a running man, close by, full voice, command-trained and frightened; gunfire and a charging creature behind her",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_okafor_01.mp3",
+      "minDuration": 2,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_giles_01",
+      "speaker": "engineer",
+      "text": "It's coming towards you, Jay!",
+      "emote": "alarmed",
+      "direction": "shouting a warning, winded and panicked, a few paces off, firing as he backs away",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_giles_01.mp3",
+      "minDuration": 2,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_jay_01",
+      "speaker": "player",
+      "text": "Giles! Okafor! It's between us!",
+      "emote": "alarmed",
+      "direction": "shouting back while running flat out, breathless, a few paces from them and getting farther, a steady man at the edge of panic",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_jay_01.mp3",
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_okafor_02",
+      "speaker": "medic",
+      "text": "Don't stop! Find a door!",
+      "emote": "urgent",
+      "direction": "shouting from farther off, the distance growing, still commanding, voice cracking",
+      "channel": "local",
+      "priority": "story",
+      "gain": 0.7,
+      "audio": "assets/vo/wing_cut_okafor_02.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_jay_02",
+      "speaker": "player",
+      "text": "Okafor. Giles. Talk to me.",
+      "emote": "urgent",
+      "direction": "panting against a door, heard over a handheld radio, breathless, forcing himself to speak steady",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_jay_02.mp3",
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_giles_02",
+      "speaker": "engineer",
+      "text": "Here... we're up the concourse stairs. It's not following. Yet.",
+      "emote": "pained",
+      "direction": "heard over a handheld radio, winded and shaking, hauling for breath between phrases",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_giles_02.mp3",
+      "minDuration": 4,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_okafor_03",
+      "speaker": "medic",
+      "text": "Jay, where are you?",
+      "emote": "question",
+      "direction": "heard over a handheld radio, low and urgent, trying to stay calm",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_okafor_03.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_jay_03",
+      "speaker": "player",
+      "text": "Dispatch. Door's sealed behind me. I can't get back to you.",
+      "emote": "dread",
+      "direction": "heard over a handheld radio, breath still ragged, steady and flat, stating the bad news plainly",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_jay_03.mp3",
+      "minDuration": 4,
+      "choices": []
+    },
+    {
+      "id": "wing_cut_okafor_04",
+      "speaker": "medic",
+      "text": "Then don't try. We'll find another way round—",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, firm, the last words swallowed as the signal breaks up mid-sentence, cut off",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_cut_okafor_04.mp3",
+      "minDuration": 3.4,
+      "choices": []
     }
   ]
 }

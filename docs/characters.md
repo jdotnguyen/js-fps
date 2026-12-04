@@ -492,3 +492,26 @@ telemetry console"). The decisions below are Proposed: the wording is for the us
   TAG watches; it does not call for help. Readable in both acts.
 - **Jay's reaction** [Proposed]: once he has read all three folders, one quiet line: "Two stations before this one. And
   they just kept going." The search is optional.
+
+## Amendment (2026-12-04, Episode 2: Jay cut off from the squad)
+*Episode 1 ends with Jay, Giles and Okafor falling back from the juggernaut on the `R16` platform; Episode 2 cut from
+Josh's death straight to Jay alone and never said where the others went. Spec `research-wing` ("Jay is cut off from the
+squad in the dark", "The squad's last radio check from Dispatch", "The cut-off can be skipped once watched", "The squad's
+radio call at the train"). The decisions below are Proposed: the wording is for the user to change.*
+- **Option B, heard not seen** [Proposed]: the split happens in the black between Josh's cut and the "ARRIVAL DISPATCH"
+  card (which no longer says "LATER"). Jay runs off the platform with Giles's pistol firing behind him; the juggernaut
+  charges him, tearing concourse metal, and ends up between Jay and the others. Okafor and Giles shout in person ("Jay,
+  MOVE!", "It's coming towards you, Jay!"), Jay shouts back that it is between them, Okafor sends him to find a door.
+  Jay gets through `D_R16b_R16c`; it slams and locks, the creature hits it once from the far side and goes quiet.
+  Nothing is drawn. First viewing cannot be skipped; once watched in the slot it can.
+- **The last radio check** [Proposed]: Giles and Okafor are alive, up the concourse stairs, and it is not following,
+  "yet". Jay is in Dispatch and cannot get back. Okafor ("Then don't try. We'll find another way round—") breaks into
+  static. They say nothing more in Jay's act until the platform.
+- **Where they go** [Proposed]: the main stairwell, past the dead lift (its car hung between decks), climbing to the
+  surface distress relay to get a call out above the rock. Jay tells them TAG is holding that relay (he saw it on the
+  offices' console). Okafor: "Then we'll un-hold it. Katie, keep him alive." They do not come to the platform; Jay goes
+  on with Heins alone. A later change or episode builds the climb and the relay.
+- **Where the radio comes back** [Proposed]: on the `R16a` platform, after Jay tells Heins that Burrill did not make it,
+  as the train's rail bus comes up. Heins's "Then we stop waiting" closes the call.
+- **Open**: whether Giles and Okafor reach the surface, what the relay does when un-held, and whether Heins's
+  "not the last one breathing" (said before the call) needs rewording now that two more survivors answer.

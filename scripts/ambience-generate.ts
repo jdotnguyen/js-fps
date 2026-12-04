@@ -2387,6 +2387,41 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -34, maxSeconds: 0.7, fadeOut: 0.1 },
     mono: true,
   },
+  // ---- Jay cut off from the squad, heard in the black (openspec ep02-jay-cut-off D3) ----
+  {
+    id: 'jayRunCutOff',
+    file: 'oneshot-jay-run-cut-off.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 16,
+    promptInfluence: 0.6,
+    prompt:
+      'one man in heavy boots sprinting flat out across a big echoing concrete concourse, breathing hard, gear rattling, for about ten seconds, then his steps change to hollow steel deck plating, a heavy steel sliding door rushes open and slams shut with a huge boom, a deadbolt lock clunks home, then the room goes quiet except for his ragged panting leaning against the door, no voice, no words, no gunshots, no music',
+    trim: { startThresholdDb: -38, maxSeconds: 16, fadeOut: 0.5 },
+  },
+  {
+    id: 'concourseMetalTear',
+    file: 'oneshot-concourse-metal-tear.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4,
+    promptInfluence: 0.65,
+    prompt:
+      'a huge creature smashing through a steel railing and ripping wall cladding off a concrete pillar in a large echoing hall: one violent heavy crash, then a long shriek of metal tearing and bending, panels clattering to the floor, one low rumbling impact, no voice, no roar, no gunshots, no music',
+    trim: { startThresholdDb: -34, maxSeconds: 3.8, fadeOut: 0.4 },
+  },
+  {
+    id: 'doorHeavyBlow',
+    file: 'oneshot-door-heavy-blow.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3,
+    promptInfluence: 0.7,
+    prompt:
+      'one single enormous blow slamming into a closed heavy steel door from the far side, a deep booming thud with a metal clang that rings and dies away, the door buckling slightly in its frame, only one hit, then silence, muffled, no voice, no roar, no music',
+    trim: { startThresholdDb: -32, maxSeconds: 2.8, fadeOut: 0.4 },
+    bassBoostDb: 6,
+  },
   // ---- The dock decontamination room's cycle: lockdown, then the overhead spray bars ----
   {
     id: 'wingDeconLock',

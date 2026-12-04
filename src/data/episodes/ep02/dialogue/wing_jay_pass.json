@@ -120,6 +120,90 @@
       "audio": null,
       "minDuration": 3.2,
       "choices": []
+    },
+    {
+      "id": "wing_train_okafor_01",
+      "speaker": "medic",
+      "text": "Jay, come in. Jay, can you hear me?",
+      "emote": "question",
+      "direction": "heard over a handheld radio, faint and hopeful, crackling back into range, weary",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_okafor_01.mp3",
+      "minDuration": 2,
+      "choices": []
+    },
+    {
+      "id": "wing_train_jay_01",
+      "speaker": "player",
+      "text": "Okafor! Where are you two?",
+      "emote": "relieved",
+      "direction": "speaking into his radio, startled relief at hearing a voice again, quick and warm",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_jay_01.mp3",
+      "minDuration": 2,
+      "choices": []
+    },
+    {
+      "id": "wing_train_giles_01",
+      "speaker": "engineer",
+      "text": "Main stairwell. Lift's dead—car's hung up between decks. We're climbing.",
+      "emote": "neutral",
+      "direction": "heard over a handheld radio, a tired climbing man, echoing in a stairwell, a little out of breath",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_giles_01.mp3",
+      "minDuration": 4.6,
+      "choices": []
+    },
+    {
+      "id": "wing_train_heins_01",
+      "speaker": "chief",
+      "text": "Climbing to where, August?",
+      "emote": "question",
+      "direction": "close by on the platform, sharp and wary, leaning toward the radio",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_heins_01.mp3",
+      "minDuration": 2,
+      "choices": []
+    },
+    {
+      "id": "wing_train_giles_02",
+      "speaker": "engineer",
+      "text": "The surface relay. Get above the rock, get a call out.",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, a plan he is clinging to, breath short, echoing in a stairwell",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_giles_02.mp3",
+      "minDuration": 3.4,
+      "choices": []
+    },
+    {
+      "id": "wing_train_jay_02",
+      "speaker": "player",
+      "text": "It's not broken. TAG's holding it—it was on a console in the offices.",
+      "emote": "dread",
+      "direction": "speaking into his radio, quiet and bitter, as someone who read the screen himself",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_jay_02.mp3",
+      "minDuration": 4,
+      "choices": []
+    },
+    {
+      "id": "wing_train_okafor_02",
+      "speaker": "medic",
+      "text": "Then we'll un-hold it. Katie, keep him alive.",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, steady and resolved, a surgeon asking one thing of a friend",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_okafor_02.mp3",
+      "minDuration": 3.4,
+      "choices": []
     }
   ]
 }

@@ -627,6 +627,47 @@
         "line": "wing_jay_heins"
       },
       {
+        "do": "wait",
+        "s": 0.6
+      },
+      {
+        "do": "sfx",
+        "id": "intercomStatic",
+        "gain": 1.2
+      },
+      {
+        "do": "wait",
+        "s": 0.5
+      },
+      {
+        "do": "say",
+        "line": "wing_train_okafor_01"
+      },
+      {
+        "do": "say",
+        "line": "wing_train_jay_01"
+      },
+      {
+        "do": "say",
+        "line": "wing_train_giles_01"
+      },
+      {
+        "do": "say",
+        "line": "wing_train_heins_01"
+      },
+      {
+        "do": "say",
+        "line": "wing_train_giles_02"
+      },
+      {
+        "do": "say",
+        "line": "wing_train_jay_02"
+      },
+      {
+        "do": "say",
+        "line": "wing_train_okafor_02"
+      },
+      {
         "do": "say",
         "line": "wing_heins_train_03"
       },

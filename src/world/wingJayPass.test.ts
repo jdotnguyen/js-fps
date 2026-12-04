@@ -74,11 +74,15 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
   }
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
   // Few lines, Jay's and Heins's on the platform (ep02-keeper-and-track-escape D3), steady and short.
-  assert.equal(lines.size, 10);
+  // Plus the squad's radio call on the platform: seven lines (ep02-jay-cut-off D2).
+  assert.equal(lines.size, 17);
+  const speakers: Record<string, string> = { okafor: 'medic', giles: 'engineer', heins: 'chief', jay: 'player' };
   for (const l of lines.values()) {
-    assert.equal(l.speaker, l.id.startsWith('wing_heins_') ? 'chief' : 'player', l.id);
+    const call = /^wing_train_(okafor|giles|heins|jay)_/.exec(l.id);
+    assert.equal(l.speaker, call ? speakers[call[1]!] : l.id.startsWith('wing_heins_') ? 'chief' : 'player', l.id);
     assert.equal(l.priority, 'story', l.id);
-    assert.equal(l.channel, 'local', l.id);
+    // Giles and Okafor are on the radio; Jay and Heins speak in the room.
+    assert.equal(l.channel, call && (call[1] === 'okafor' || call[1] === 'giles') ? 'radio' : 'local', l.id);
     assert.ok(l.text.split(/\s+/).length <= 13, `${l.id} is short`);
     assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal|juggernaut|catalyst/i.test(l.text), `${l.id} explains nothing`);
   }
@@ -437,6 +441,11 @@ test('the story jumps start the archive search where the spine would have, and f
   for (const name of ['jay_lobby', 'jay_vaults', 'jay_dock']) assert.ok(!jump(name).includes('wing_jay_archives'), `${name} reads no folder`);
 });
 
+/** The squad's radio call on the R16a platform, in the order it is said (ep02-jay-cut-off D2). */
+const RADIO_CALL = [
+  'wing_train_okafor_01', 'wing_train_jay_01', 'wing_train_giles_01', 'wing_train_heins_01', 'wing_train_giles_02', 'wing_train_jay_02', 'wing_train_okafor_02',
+];
+
 // research-wing spec, "Track Maintenance Pass at the empty dock", "Tunnel CRT switchboard", "Track Maintenance Room and R16a
 // reunion with Heins" (openspec ep02-keeper-and-track-escape D3).
 test('headless: the pass, the tunnel, the switchboard and the platform reunion run in order, once each', async () => {
@@ -482,7 +491,11 @@ test('headless: the pass, the tunnel, the switchboard and the platform reunion r
   t.host.events.emit('room:entered', { id: 'R16a' });
   t.host.events.emit('room:entered', { id: 'R16a' });
   await settle(m, t, 5);
-  assert.deepEqual(says(t), ['wing_heins_train_01', 'wing_heins_train_02', 'wing_jay_heins', 'wing_heins_train_03']);
+  assert.deepEqual(says(t), ['wing_heins_train_01', 'wing_heins_train_02', 'wing_jay_heins', ...RADIO_CALL, 'wing_heins_train_03']);
+  // The radio squelches back into range after Jay's answer, and the call closes on Heins's line (spec: The squad's radio call at the train).
+  order(t, 'say wing_jay_heins', 'sfx intercomStatic');
+  order(t, 'sfx intercomStatic', 'say wing_train_okafor_01');
+  order(t, 'say wing_train_okafor_02', 'say wing_heins_train_03');
   assert.ok(t.log.includes('npc spawn heins') && t.log.includes('npc npcMoveTo heins'));
   assert.equal(t.host.flags['obj:obj_wing_jay_train'], 'done');
   order(t, 'say wing_heins_train_03', 'checkpoint cp_wing_jay_train');
@@ -498,4 +511,12 @@ test("headless: a load after the switchboard lights the train and unlocks the do
   assert.ok(!switched.first.includes('npc spawn heins'));
   const met = await restore({ ...JAY, wing_jay_goal: true, wing_jay_switched: true, wing_jay_heins: true });
   assert.ok(met.first.includes('npc spawn heins'));
+  // Loading cp_wing_jay_train does not play the call again: the room is entered with the reunion already done.
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_switched: true, wing_jay_heins: true });
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  await settle(m, t, 5);
+  assert.deepEqual(says(t), []);
+  assert.ok(!t.log.some((l) => l === 'sfx intercomStatic'));
 });

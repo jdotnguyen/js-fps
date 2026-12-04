@@ -12,6 +12,7 @@
     "cells": [[15, 13]]
   },
   "anchors": [
+    { "id": "heins_past", "pos": [61.2, 0, 52.0], "yaw": 90 },
     { "id": "heins_exit", "pos": [60.4, 0, 52.0], "yaw": 90 }
   ]
 }

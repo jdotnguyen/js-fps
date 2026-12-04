@@ -96,3 +96,14 @@ test('a cable tray hangs from the ceiling on rods and never blocks the way', () 
   assert.ok(box.min.y > 3.4, `nothing hangs into head height (${box.min.y})`);
   assert.equal(tray.colliders.length, 0);
 });
+
+test('an invisible wall is collision only: one solid box, nothing drawn', () => {
+  const out = reg.create('invisible_wall', { w: 3.6, h: 3, d: 0.4 }, new Rng(1), mats);
+  assert.equal(out.colliders.length, 1);
+  assert.deepEqual([out.colliders[0]!.min[0], out.colliders[0]!.max[0], out.colliders[0]!.max[1]], [-1.8, 1.8, 3]);
+  let meshes = 0;
+  out.object.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes++;
+  });
+  assert.equal(meshes, 0);
+});

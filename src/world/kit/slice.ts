@@ -2265,6 +2265,17 @@ const GEN: Record<string, Gen> = {
   },
 
   /**
+   * An invisible wall: collision and nothing drawn (`w` wide, `h` high, `d` deep; default 3.6 x 3 x 0.4 m). Give it
+   * `shownWhen` to raise it when a scene needs the player kept out of a doorway.
+   */
+  invisible_wall(p, _rng, _m, pb) {
+    const w = numParam(p, 'w', 3.6);
+    const h = numParam(p, 'h', 3);
+    const d = numParam(p, 'd', 0.4);
+    pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2);
+  },
+
+  /**
    * A water pump on a skid (flooded-tunnel spec "The pump room overlooks the sump"): motor, volute, flanged pipes into
    * the floor and a dial gauge whose needle hunts. Plays the pump-room loop. Footprint 1.4 x 0.8 m.
    */

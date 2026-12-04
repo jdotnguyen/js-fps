@@ -68,6 +68,24 @@ export const TIGHT_LINES: Readonly<Record<string, number>> = {
   sub_descent_josh_06: BEAT_CAP,
   sub_descent_josh_07: PAUSE_CAP,
   sub_descent_josh_08: PAUSE_CAP,
+  // Jay cut off from the squad in the dark, and the radio call at the train (openspec ep02-jay-cut-off D4): the lines run back to back
+  // over the run cue, so they carry no long air. Giles, winded, keeps a breath between phrases (the beat cap).
+  wing_cut_okafor_01: PAUSE_CAP,
+  wing_cut_giles_01: PAUSE_CAP,
+  wing_cut_jay_01: PAUSE_CAP,
+  wing_cut_okafor_02: PAUSE_CAP,
+  wing_cut_jay_02: PAUSE_CAP,
+  wing_cut_giles_02: BEAT_CAP,
+  wing_cut_okafor_03: PAUSE_CAP,
+  wing_cut_jay_03: PAUSE_CAP,
+  wing_cut_okafor_04: PAUSE_CAP,
+  wing_train_okafor_01: PAUSE_CAP,
+  wing_train_jay_01: PAUSE_CAP,
+  wing_train_giles_01: PAUSE_CAP,
+  wing_train_heins_01: PAUSE_CAP,
+  wing_train_giles_02: PAUSE_CAP,
+  wing_train_jay_02: PAUSE_CAP,
+  wing_train_okafor_02: PAUSE_CAP,
 };
 
 /** A half-open sample range [start, end) to keep. */

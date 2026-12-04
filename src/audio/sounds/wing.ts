@@ -12,4 +12,11 @@ export const samples = {
   wingDeconSpray: 'assets/audio/ambience/oneshot-wing-decon-spray.mp3',
   /** The station radio coming on as Josh takes it from Hale: a chirp and a crackle of squelch. */
   wingRadioBlip: 'assets/audio/ambience/oneshot-wing-radio-blip.mp3',
+  // Jay cut off from the squad, heard in the black (openspec ep02-jay-cut-off D3; ElevenLabs, scripts/ambience-generate.ts).
+  /** Jay's run from the platform to the Dispatch door: concrete steps, then plating, the door sliding and slamming, the lock, his panting. */
+  jayRunCutOff: 'assets/audio/ambience/oneshot-jay-run-cut-off.mp3',
+  /** The juggernaut tearing a railing and pillar cladding on the concourse as it comes between Jay and the others. */
+  concourseMetalTear: 'assets/audio/ambience/oneshot-concourse-metal-tear.mp3',
+  /** One heavy blow on a closed steel door from the far side. */
+  doorHeavyBlow: 'assets/audio/ambience/oneshot-door-heavy-blow.mp3',
 };

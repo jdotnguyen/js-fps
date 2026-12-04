@@ -112,7 +112,9 @@
       { "do": "npcLookAt", "npc": "heins", "target": "anchor:heins_exit", "turn": true },
       { "do": "say", "line": "wing_josh_split" },
       { "do": "doorState", "id": "D_W7_perim", "state": "open" },
-      { "do": "npcMoveTo", "npc": "heins", "to": "anchor:heins_exit", "via": "heins_out", "speed": 5.2, "accel": 9, "wait": true },
+      { "do": "npcMoveTo", "npc": "heins", "to": "anchor:heins_past", "via": "heins_out", "speed": 5.2, "accel": 9, "wait": true },
+      { "do": "setFlag", "flag": "wing_heins_past" },
+      { "do": "npcMoveTo", "npc": "heins", "to": "anchor:heins_exit", "speed": 5.2, "accel": 9, "wait": true },
       { "do": "setFlag", "flag": "wing_heins_out" },
       {
         "do": "if", "flag": "running:wing_perim_follow",
@@ -218,8 +220,80 @@
       { "do": "playerPlace", "at": "anchor:jay_act_start", "yaw": 3.1416, "pitch": -0.3 },
       { "do": "emit", "event": "wing:jay_state", "payload": {} },
       { "do": "completeObjective", "id": "obj_wing_dispatch" },
+      { "do": "hush", "speakers": ["player", "medic", "engineer"], "keep": ["sfx"], "s": 0.1 },
+      { "do": "emit", "event": "wing:jay_cut_off", "payload": {} }
+    ]
+  },
+  {
+    "id": "wing_jay_cut_off",
+    "skippableAfter": "wing_jay_cut_off",
+    "trigger": {
+      "event": "wing:jay_cut_off",
+      "requires": "act_jay"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "locked", "weapons": false, "interact": false, "flashlight": false },
+      {
+        "parallel": [
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "sfx", "id": "jayRunCutOff", "gain": 1.3 },
+              { "do": "wait", "s": 0.2 },
+              { "do": "sfx", "id": "squadPistolShot", "gain": 0.8 },
+              { "do": "wait", "s": 0.7 },
+              { "do": "sfx", "id": "juggernautStep", "gain": 1.5 },
+              { "do": "wait", "s": 0.5 },
+              { "do": "sfx", "id": "squadPistolShot", "gain": 0.8 },
+              { "do": "wait", "s": 0.6 },
+              { "do": "sfx", "id": "juggernautStep", "gain": 1.6 },
+              { "do": "wait", "s": 0.5 },
+              { "do": "sfx", "id": "squadPistolShot", "gain": 0.7 },
+              { "do": "wait", "s": 0.6 },
+              { "do": "sfx", "id": "juggernautStep", "gain": 1.7 },
+              { "do": "wait", "s": 0.5 },
+              { "do": "sfx", "id": "squadPistolShot", "gain": 0.7 },
+              { "do": "wait", "s": 0.5 },
+              { "do": "sfx", "id": "concourseMetalTear", "gain": 1.6 },
+              { "do": "wait", "s": 0.3 },
+              { "do": "sfx", "id": "r16MonsterRoar", "gain": 1.2 },
+              { "do": "wait", "s": 5.4 },
+              { "do": "sfx", "id": "doorHeavyBlow", "gain": 1.8 }
+            ]
+          },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 0.3 },
+              { "do": "say", "line": "wing_cut_okafor_01" },
+              { "do": "say", "line": "wing_cut_giles_01" },
+              { "do": "say", "line": "wing_cut_jay_01" },
+              { "do": "say", "line": "wing_cut_okafor_02" },
+              { "do": "wait", "s": 4.2 },
+              { "do": "say", "line": "wing_cut_jay_02" },
+              { "do": "say", "line": "wing_cut_giles_02" },
+              { "do": "say", "line": "wing_cut_okafor_03" },
+              { "do": "say", "line": "wing_cut_jay_03" },
+              { "do": "say", "line": "wing_cut_okafor_04" },
+              { "do": "sfx", "id": "intercomStatic", "gain": 1.5 }
+            ]
+          }
+        ]
+      },
+      { "do": "wait", "s": 1.2 },
+      { "do": "emit", "event": "wing:jay_fade_in", "payload": {} }
+    ]
+  },
+  {
+    "id": "wing_jay_fade_in",
+    "trigger": {
+      "event": "wing:jay_fade_in",
+      "requires": "act_jay"
+    },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "locked", "weapons": false, "interact": false, "flashlight": false },
       { "do": "hush", "off": true, "s": 0.4 },
-      { "do": "titleCard", "title": "ARRIVAL DISPATCH", "sub": "LATER", "s": 3.5, "wait": true },
+      { "do": "titleCard", "title": "ARRIVAL DISPATCH", "s": 3.5, "wait": true },
       { "do": "fade", "to": 0, "s": 2, "wait": true },
       { "do": "playerControl", "reset": true },
       { "do": "wait", "s": 1.2 },
@@ -237,7 +311,7 @@
     "steps": [
       { "do": "setFlag", "flag": "heard_room_comm_r16c_01" },
       { "do": "despawn", "npc": "heins" },
-      { "do": "spawn", "npc": "josh_body", "kind": "josh", "at": "anchor:josh_death", "pose": "corpseWallSlump", "dead": true, "blood": true },
+      { "do": "spawn", "npc": "josh_body", "kind": "josh", "at": "anchor:josh_death", "pose": "corpseWallLimp", "dead": true, "blood": true },
       { "do": "lightState", "room": "R16c", "pattern": "steady", "tint": "none" },
       { "do": "light", "id": "r16c_east", "pattern": "steady", "tint": "#8796a6" },
       { "do": "light", "id": "r16c_west", "pattern": "dying", "tint": "#9fb4c8" },

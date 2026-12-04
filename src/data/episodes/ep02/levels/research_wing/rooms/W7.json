@@ -26,13 +26,14 @@
     { "kit": "office_desk", "pos": [66.9, 0, 53.2], "rot": 0, "params": { "width": 1.4, "top": "panel", "papers": 3 } },
     { "kit": "chair", "pos": [66.9, 0, 52.4], "rot": 160, "params": { "fixed": true } },
     { "kit": "locker", "pos": [63.4, 0, 53.7], "rot": 0, "params": { "count": 2, "label": "SECURITY" } },
-    { "kit": "door_sign", "pos": [69.64, 0, 52], "rot": 90, "params": { "door": "D_W6_W7", "height": 0.45, "y": 2.78 } }
+    { "kit": "door_sign", "pos": [69.64, 0, 52], "rot": 90, "params": { "door": "D_W6_W7", "height": 0.45, "y": 2.78 } },
+    { "kit": "invisible_wall", "pos": [62.6, 0, 52], "rot": 90, "params": { "w": 3.6, "h": 3, "d": 0.4 }, "shownWhen": "wing_heins_past" }
   ],
   "npcs": [
     { "id": "heins", "look": "heins", "at": "heins_comms", "pose": "idle" }
   ],
   "walks": [
-    { "id": "heins_out", "points": [[65.4, 0, 52.0], [63.2, 0, 52.0], [60.4, 0, 52.0]] }
+    { "id": "heins_out", "points": [[65.4, 0, 52.0], [63.2, 0, 52.0]] }
   ],
   "anchors": [
     { "id": "heins_comms", "pos": [66.1, 0, 51.65], "yaw": 0 },

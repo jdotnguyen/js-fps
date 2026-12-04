@@ -40,7 +40,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
     else {
       const s = step as unknown as Record<string, unknown>;
       visit(s);
-      for (const branch of ['then', 'else'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
+      for (const branch of ['then', 'else', 'steps'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
     }
   }
 }
@@ -50,7 +50,7 @@ const inRoom = (id: string, x: number, z: number): boolean =>
 
 test('the death names only lines, sounds, anchors, doors, lights and objectives that exist, and says every line', () => {
   assert.deepEqual(deathDefs.map((d) => d.id), [
-    'wing_service_enter', 'wing_route_state', 'wing_comms_call', 'wing_perim_follow', 'wing_josh_light_lock', 'wing_r16c_enter', 'wing_r16c_door', 'wing_josh_death', 'wing_jay_state',
+    'wing_service_enter', 'wing_route_state', 'wing_comms_call', 'wing_perim_follow', 'wing_josh_light_lock', 'wing_r16c_enter', 'wing_r16c_door', 'wing_josh_death', 'wing_jay_cut_off', 'wing_jay_fade_in', 'wing_jay_state',
   ]);
   const said = new Set<string>();
   for (const def of deathDefs) {
@@ -75,7 +75,7 @@ test('the death names only lines, sounds, anchors, doors, lights and objectives 
   }
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
   const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
-  assert.deepEqual(['josh', 'chief', 'player', 'medic'].map(count), [4, 8, 3, 1]);
+  assert.deepEqual(['josh', 'chief', 'player', 'medic', 'engineer'].map(count), [4, 8, 6, 5, 2]);
   for (const l of lines.values()) assert.equal(l.priority, 'story');
   for (const l of lines.values()) assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal|juggernaut|case/i.test(l.text), `${l.id} explains nothing`);
   assert.ok(lines.get('wing_josh_relief').text.endsWith('—'), 'cut off by the growl');
@@ -196,8 +196,14 @@ test('one anchor for the cut and the body: off both thresholds, in front of Jay'
   assert.ok(anchor('wing_service_jump').pos[2] > service.box[1][2], 'the jump lands just short of it');
 });
 
+/** The lines of the cut-off in the dark, in the order they are said (design D2). */
+const CUT_OFF = [
+  'wing_cut_okafor_01', 'wing_cut_giles_01', 'wing_cut_jay_01', 'wing_cut_okafor_02',
+  'wing_cut_jay_02', 'wing_cut_giles_02', 'wing_cut_okafor_03', 'wing_cut_jay_03', 'wing_cut_okafor_04',
+];
+
 /** A headless host: flags and the order things happen in. */
-function makeHost() {
+function makeHost(watched = new Set<string>()) {
   const handlers = new Map<string, Set<(p: unknown) => void>>();
   const log: string[] = [];
   const control = new ControlStack();
@@ -216,6 +222,8 @@ function makeHost() {
       },
     },
     flags: {} as Flags,
+    seen: (id) => watched.has(id),
+    markSeen: (id) => void watched.add(id),
     resolve: () => ({ x: 0, y: 0, z: 0 }),
     warn: (m) => log.push(`warn ${m}`),
     pushControl: (over, owner) => control.push(over, owner),
@@ -349,9 +357,9 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   await settle(m, t, 5);
   assert.equal(t.host.flags['wing_josh_dead'], true);
   assert.equal(t.host.flags['act_jay'], true);
-  await settle(m, t, 15);
-  assert.ok(!m.isRunning('wing_josh_death'));
-  assert.deepEqual(says(t), ['wing_josh_relief', 'wing_jay_josh']);
+  await settle(m, t, 30);
+  assert.ok(!m.isRunning('wing_josh_death') && !m.isRunning('wing_jay_cut_off') && !m.isRunning('wing_jay_fade_in'));
+  assert.deepEqual(says(t), ['wing_josh_relief', ...CUT_OFF, 'wing_jay_josh']);
   assert.ok(!t.log.includes('walk'), 'Josh is not walked anywhere');
   order(t, 'sfx doorUnlocked', 'door D_R16b_R16c open');
   order(t, 'door D_R16b_R16c open', 'say wing_josh_relief');
@@ -363,8 +371,21 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   order(t, 'fade 1', 'door D_R16b_R16c locked');
   order(t, 'door D_R16b_R16c locked', 'place');
   order(t, 'place', 'npc spawn josh_body dead');
-  order(t, 'npc spawn josh_body dead', 'card ARRIVAL DISPATCH / LATER');
-  order(t, 'card ARRIVAL DISPATCH / LATER', 'fade 0');
+  // The cut-off is heard in the black, between the black and the card, and nothing is drawn (spec: Jay is cut off from the squad in the dark).
+  order(t, 'npc spawn josh_body dead', 'sfx jayRunCutOff');
+  order(t, 'fade 1', 'sfx jayRunCutOff');
+  order(t, 'sfx jayRunCutOff', 'say wing_cut_okafor_01');
+  order(t, 'say wing_cut_okafor_01', 'say wing_cut_giles_01');
+  order(t, 'say wing_cut_giles_01', 'say wing_cut_jay_01');
+  for (const l of ['sfx concourseMetalTear', 'sfx r16MonsterRoar', 'sfx juggernautStep', 'sfx doorHeavyBlow']) order(t, 'fade 1', l);
+  order(t, 'say wing_cut_okafor_02', 'say wing_cut_jay_02');
+  for (const l of ['sfx concourseMetalTear', 'sfx doorHeavyBlow']) order(t, l, 'card ARRIVAL DISPATCH / ');
+  order(t, 'say wing_cut_okafor_04', 'sfx intercomStatic');
+  order(t, 'sfx intercomStatic', 'card ARRIVAL DISPATCH / ');
+  assert.ok(!t.log.some((l) => l.startsWith('card ') && l !== 'card ARRIVAL DISPATCH / '), 'the card reads ARRIVAL DISPATCH and nothing under it');
+  assert.equal(t.log.filter((l) => l.startsWith('sfx squadPistolShot')).length >= 3, true, "Giles's pistol");
+  assert.ok(t.log.lastIndexOf('fade 1') < t.log.indexOf('card ARRIVAL DISPATCH / '), 'black until the card');
+  order(t, 'card ARRIVAL DISPATCH / ', 'fade 0');
   order(t, 'fade 0', 'say wing_jay_josh');
   assert.ok(!t.log.some((l) => l.includes('strobe')), 'no strobe');
   assert.ok(t.log.includes('door D_W0_W1 open') && t.log.includes('door D_W6_W7 open'), 'the wing open to Jay as the jump opens it');
@@ -392,6 +413,101 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   await settle(m, t, 1);
   assert.deepEqual(says(t), []);
   assert.ok(!m.isRunning('wing_r16c_enter') && !m.isRunning('wing_josh_death') && !m.isRunning('wing_josh_light_lock'));
+});
+
+/** Josh's end up to the black, then into the cut-off in the dark: a headless run with the wing as the comms post leaves it. */
+async function intoCutOff(watched: Set<string>) {
+  const t = makeHost(watched);
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, FIRE, ESCAPED, { wing_service: true, wing_comms_done: true });
+  t.host.events.emit('wing:josh_at_door', {});
+  await settle(m, t, 10);
+  assert.equal(t.host.flags['act_jay'], true);
+  assert.ok(m.isRunning('wing_jay_cut_off'), 'the cut-off is playing in the black');
+  return { t, m };
+}
+
+test('the cut-off in the dark cannot be skipped before it has been watched (spec: The cut-off can be skipped once watched)', async () => {
+  const watched = new Set<string>();
+  const { t, m } = await intoCutOff(watched);
+  assert.equal(m.skippable, false, 'no skip prompt');
+  assert.equal(m.skip(), false, 'holding skip does nothing');
+  assert.ok(m.isRunning('wing_jay_cut_off'));
+  assert.ok(!t.log.includes('card ARRIVAL DISPATCH / '), 'still black, no card');
+  // Josh's end before the black never becomes skippable.
+  const death = deathDefs.find((d) => d.id === 'wing_josh_death')!;
+  assert.equal(death.skippable, undefined);
+  assert.equal(death.skippableAfter, undefined);
+  assert.equal(deathDefs.find((d) => d.id === 'wing_jay_fade_in')!.skippableAfter, undefined);
+  // Watched to the end, it is skippable from then on in the slot.
+  await settle(m, t, 30);
+  assert.ok(!m.isRunning('wing_jay_cut_off') && !m.isRunning('wing_jay_fade_in'));
+  assert.ok(watched.has('wing_jay_cut_off'));
+});
+
+test("skipping a replay of the cut-off still leaves Jay's act, the card, his line and cp_wing_jay, and plays no sound", async () => {
+  const { t, m } = await intoCutOff(new Set(['wing_jay_cut_off']));
+  assert.equal(m.skippable, true);
+  await settle(m, t, 2);
+  const before = t.log.length;
+  const saidBefore = says(t).length;
+  assert.equal(m.skip(), true);
+  assert.ok(!m.isRunning('wing_jay_cut_off'));
+  assert.equal(t.log.slice(before).filter((l) => l.startsWith('sfx ')).length, 0, 'a skip is silent');
+  assert.ok(m.isRunning('wing_jay_fade_in'), 'the card follows at once');
+  await settle(m, t, 15);
+  assert.ok(!m.isRunning('wing_jay_fade_in'));
+  assert.equal(t.host.flags['act_jay'], true);
+  assert.equal(t.host.flags['wing_josh_dead'], true);
+  assert.ok(t.log.includes('door D_R16b_R16c locked'));
+  order(t, 'place', 'card ARRIVAL DISPATCH / ');
+  order(t, 'card ARRIVAL DISPATCH / ', 'fade 0');
+  order(t, 'fade 0', 'say wing_jay_josh');
+  order(t, 'say wing_jay_josh', 'checkpoint cp_wing_jay');
+  order(t, 'checkpoint cp_wing_jay', 'emit wing:jay_goal');
+  assert.deepEqual(says(t).slice(saidBefore), ['wing_jay_josh'], 'the rest of the cut-off is dropped, not played');
+  assert.deepEqual([t.control.state.move, t.control.state.look, t.control.state.flashlight], ['free', 'free', true]);
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
+});
+
+test('loading cp_wing_jay does not play the cut-off again: the state restores without the event that starts it', async () => {
+  const t = makeHost(new Set(['wing_jay_cut_off']));
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, FIRE, ESCAPED, { wing_service: true, wing_comms_done: true, wing_josh_dead: true, act_jay: true });
+  t.host.events.emit('wing:jay_state', {});
+  t.host.events.emit('door:denied', { id: 'D_R16b_R16c', reason: 'Locked.' });
+  t.host.events.emit('room:entered', { id: 'R16c' });
+  await settle(m, t, 3);
+  assert.ok(!m.isRunning('wing_jay_cut_off') && !m.isRunning('wing_jay_fade_in') && !m.isRunning('wing_josh_death'));
+  assert.deepEqual(says(t), []);
+  assert.ok(!t.log.some((l) => l.startsWith('sfx jayRunCutOff') || l.startsWith('card ')));
+});
+
+test("the hush that keeps the black quiet lets the cut-off's three voices through (a hush with no speakers silences every voice)", () => {
+  const death = deathDefs.find((d) => d.id === 'wing_josh_death')!.steps as any[];
+  const hushes = death.filter((x) => x.do === 'hush' && !x.off);
+  assert.ok(hushes.length >= 1);
+  for (const h of hushes.filter((x) => x.keep)) assert.deepEqual([...h.speakers].sort(), ['engineer', 'medic', 'player']);
+  const speakers = new Set(CUT_OFF.map((id) => lines.get(id)?.speaker));
+  assert.deepEqual([...speakers].sort(), ['engineer', 'medic', 'player']);
+  assert.equal(death.findIndex((x) => x.do === 'hush' && x.keep) > death.findIndex((x) => x.do === 'hush' && !x.keep), true);
+});
+
+test('an invisible wall keeps Josh out of the perimeter door once Heins is through it, and never blocks her', () => {
+  const w7 = room('W7') as any;
+  const wall = w7.props.find((p: any) => p.kit === 'invisible_wall');
+  assert.ok(wall, 'a wall at the perimeter door');
+  assert.equal(wall.shownWhen, 'wing_heins_past');
+  // On the comms post's side of the door (x = 62), across its whole opening (z = 52).
+  assert.ok(wall.pos[0] > 62 && wall.pos[0] < 63.2 && wall.pos[2] === 52);
+  assert.ok(wall.params.w >= 3.2, 'wider than the door');
+  const past = anchor('heins_past');
+  assert.equal(past.room, 'W7a');
+  assert.ok(past.pos[0] < wall.pos[0] - wall.params.d / 2, 'she is past the wall before it is raised');
+  const steps = deathDefs.find((d) => d.id === 'wing_comms_call')!.steps as any[];
+  const move = steps.findIndex((x) => x.do === 'npcMoveTo' && x.to === 'anchor:heins_past');
+  assert.ok(move > 0 && steps[move + 1].flag === 'wing_heins_past', 'the wall goes up the moment she is through');
+  assert.equal(steps[move + 2].to, 'anchor:heins_exit');
 });
 
 test('headless: walking up to the door brings the end without using it; waiting in the dark does not', async () => {

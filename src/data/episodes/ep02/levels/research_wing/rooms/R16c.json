@@ -50,8 +50,11 @@
     { "kit": "blood_decal", "pos": [66.2, 0, 47.7], "rot": 178, "params": { "variant": "drag", "width": 1.2, "height": 0.9, "count": 4, "spreadW": 2.6, "spreadH": 0.45, "yawJitter": 10, "seed": "r16c_drag_2" }, "shownWhen": "wing_trails", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [64.3, 0, 47.5], "rot": 172, "params": { "variant": "smear", "width": 0.9, "height": 0.6, "count": 3, "spreadW": 1.8, "spreadH": 0.4, "yawJitter": 14, "seed": "r16c_smear" }, "shownWhen": "wing_trails", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [62.9, 0, 47.4], "rot": 170, "params": { "variant": "drop", "width": 0.32, "height": 0.32, "count": 5, "spreadW": 1.2, "spreadH": 0.8, "seed": "r16c_drops" }, "shownWhen": "wing_trails", "swapUnseen": true },
-    { "kit": "blood_decal", "pos": [68.6, 0, 49.1], "rot": 0, "params": { "variant": "pool", "width": 1.6, "height": 1.3, "seed": "r16c_josh_pool" }, "shownWhen": "wing_josh_dead" },
-    { "kit": "blood_decal", "pos": [67.9, 0, 48.7], "rot": 20, "params": { "variant": "spatter", "width": 0.9, "height": 0.9, "count": 3, "spreadW": 1.8, "spreadH": 1.2, "seed": "r16c_josh_spatter" }, "shownWhen": "wing_josh_dead" },
+    { "kit": "blood_decal", "pos": [68.6, 0, 49.1], "rot": 0, "params": { "variant": "pool", "width": 2.3, "height": 1.8, "seed": "r16c_josh_pool" }, "shownWhen": "wing_josh_dead" },
+    { "kit": "blood_decal", "pos": [67.9, 0, 48.7], "rot": 20, "params": { "variant": "spatter", "width": 1.1, "height": 1.1, "count": 6, "spreadW": 2.6, "spreadH": 1.8, "seed": "r16c_josh_spatter" }, "shownWhen": "wing_josh_dead" },
+    { "kit": "blood_decal", "pos": [69.6, 0, 48.2], "rot": 200, "params": { "variant": "drop", "width": 0.3, "height": 0.3, "count": 9, "spreadW": 2.2, "spreadH": 1.6, "seed": "r16c_josh_drops" }, "shownWhen": "wing_josh_dead" },
+    { "kit": "blood_decal", "pos": [68.6, 0, 49.985], "rot": 0, "params": { "surface": "wall", "variant": "spatter", "count": 9, "width": 0.4, "height": 0.4, "spreadW": 1.7, "spreadH": 1.5, "y": 1.1, "seed": "r16c_josh_wall_spray" }, "shownWhen": "wing_josh_dead" },
+    { "kit": "blood_decal", "pos": [68.55, 0, 49.985], "rot": 0, "params": { "surface": "wall", "variant": "smear", "count": 3, "width": 0.45, "height": 0.9, "spreadW": 0.7, "spreadH": 0.3, "y": 0.55, "seed": "r16c_josh_wall_slide" }, "shownWhen": "wing_josh_dead" },
     { "kit": "document", "pos": [69.1, 0, 49.0], "rot": 25, "params": { "doc": "wing_josh_badge", "look": "badge", "prompt": "Search the body" }, "shownWhen": "wing_josh_dead" },
     { "kit": "document", "pos": [68.05, 0, 48.95], "rot": 300, "params": { "doc": "wing_batch47_label", "look": "vial", "prompt": "Look at the vial" }, "shownWhen": "wing_josh_dead" }
   ],
