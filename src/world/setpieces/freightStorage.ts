@@ -76,26 +76,31 @@ declare module '../../core/events.ts' {
   }
 }
 
+/**
+ * Positions here are world metres where the hall stands in the station (`research_wing`): turned 180° from where it was authored,
+ * `(x, z) -> (68 - x, 76 - z)` (ep02-research-wing D4). Compass words are the hall's own, as the ep02-freight-storage
+ * design names them: its north is world +z, its east world -x.
+ */
 const ROOM = 'freight_hall';
 const GRAVITY = 9.81;
 
-const BIN_START: P3 = { x: 15.5, y: 4.5, z: 0 };
+const BIN_START: P3 = { x: 52.5, y: 4.5, z: 76 };
 const BIN_LAND_Y = 0.62;
-const HOIST_SOUND_AT: P3 = { x: 15.5, y: 5.6, z: 10.5 };
-const BOOTH_PARK_AT: P3 = { x: 25.9, y: 3.35, z: 10.38 };
-const BOOTH_RELEASE_AT: P3 = { x: 25.9, y: 3.35, z: 12.02 };
-const SWITCH_AT: P3 = { x: 5.2, y: 1.25, z: 15.6 };
-const GRILLE_AT: P3 = { x: 1.1, y: 1.6, z: 12.0 };
-const HOPPER_BEACON_AT: P3 = { x: 15.5, y: 2.8, z: 0.9 };
-const HOPPER_IMPACT_AT: P3 = { x: 15.5, y: 0.75, z: 0 };
-const RACK_A_AT: P3 = { x: 9.8, y: 1.8, z: 14.2 };
-const RACK_B_AT: P3 = { x: 21.2, y: 1.8, z: 6.4 };
+const HOIST_SOUND_AT: P3 = { x: 52.5, y: 5.6, z: 65.5 };
+const BOOTH_PARK_AT: P3 = { x: 42.1, y: 3.35, z: 65.62 };
+const BOOTH_RELEASE_AT: P3 = { x: 42.1, y: 3.35, z: 63.98 };
+const SWITCH_AT: P3 = { x: 62.8, y: 1.25, z: 60.4 };
+const GRILLE_AT: P3 = { x: 66.9, y: 1.6, z: 64 };
+const HOPPER_BEACON_AT: P3 = { x: 52.5, y: 2.8, z: 75.1 };
+const HOPPER_IMPACT_AT: P3 = { x: 52.5, y: 0.75, z: 76 };
+const RACK_A_AT: P3 = { x: 58.2, y: 1.8, z: 61.8 };
+const RACK_B_AT: P3 = { x: 46.8, y: 1.8, z: 69.6 };
 /**
  * Rack knockdowns (design 14): each rack hinges on its north rail, so the Stalker runs to the aisle south of it and
  * shoulder-charges its south face. Past the time limit the knock is skipped and the rack stays up.
  */
-const RACK_A_KNOCK = { approach: { x: 9.8, y: 0, z: 17.2 }, face: { x: 9.8, y: 1.4, z: 15.82 }, limit: 9 };
-const RACK_B_KNOCK = { approach: { x: 21.2, y: 0, z: 9.7 }, face: { x: 21.2, y: 1.4, z: 8.02 }, limit: 5.5 };
+const RACK_A_KNOCK = { approach: { x: 58.2, y: 0, z: 58.8 }, face: { x: 58.2, y: 1.4, z: 60.18 }, limit: 9 };
+const RACK_B_KNOCK = { approach: { x: 46.8, y: 0, z: 66.3 }, face: { x: 46.8, y: 1.4, z: 67.98 }, limit: 5.5 };
 
 /**
  * Cutscene 1 (design 11, as reworked 2026-12-02): seen from where Josh stands at the grille; the camera only turns and
@@ -109,7 +114,7 @@ const RACK_B_KNOCK = { approach: { x: 21.2, y: 0, z: 9.7 }, face: { x: 21.2, y: 
  * wash the shadow out (and the hoist worklight, whose shadow the lamp needs), and lays the sound over it.
  */
 /** Where the shot looks: between Neil's way out and the floor the shadow crosses. */
-const C1_LOOK: P3 = { x: 14.2, y: 0.3, z: 8.8 };
+const C1_LOOK: P3 = { x: 53.8, y: 0.3, z: 67.2 };
 /** The shot's zoom (vertical field of view, degrees) from where Josh stands. */
 const C1_FOV = 34;
 /** Lane 2's overhead light: it dies as the scene starts, leaving the lamp to light the lane behind row 2. */
@@ -130,9 +135,9 @@ const DRAFT_LAMPS: ReadonlyArray<{ light: string; lamp: string; sway: number }> 
 /** How long the lane light sputters before it goes dark (s). */
 const C1_LANE_DIE = 0.7;
 /** Row 2's east end, which the Stalker slams round as it takes his ankle. */
-const C1_RACK_END: P3 = { x: 13.25, y: 1.0, z: 6.4 };
-const C1_HOPPER_FOOT: P3 = { x: 15.5, y: 0.4, z: 1.6 };
-const C1_CHUTE_AT: P3 = { x: 15.5, y: 3.2, z: 0.4 };
+const C1_RACK_END: P3 = { x: 54.75, y: 1.0, z: 69.6 };
+const C1_HOPPER_FOOT: P3 = { x: 52.5, y: 0.4, z: 74.4 };
+const C1_CHUTE_AT: P3 = { x: 52.5, y: 3.2, z: 75.6 };
 /** The kill normally ends Cutscene 1 well before this (s); past it the blackout comes anyway. */
 const C1_MAX = 12;
 /** The slam knocks the hopper lamp north, toward the hopper (rad/s: about a 0.6 rad first swing on its chain). */
@@ -153,21 +158,21 @@ const C1_BACKUP_FLICKER = 1.4;
 /** After Josh tries the locked grille: the buzzer and the PA's denial run (s), then a crash in the hall turns the camera. */
 const C1_CRASH_DELAY = 2.6;
 /** The lane cage, where the crash is heard (it is shoved aside as the camera turns). */
-const C1_CRASH_AT: P3 = { x: 6.9, y: 1.0, z: 4.9 };
+const C1_CRASH_AT: P3 = { x: 61.1, y: 1.0, z: 71.1 };
 /** The north lamp, where the backup relay clunks it on. */
-const NORTH_LAMP_AT: P3 = { x: 15.5, y: 3.4, z: 4.9 };
+const NORTH_LAMP_AT: P3 = { x: 52.5, y: 3.4, z: 71.1 };
 type DarkCue = { t: number; sound: SoundName; at: P3; gain: number };
 /**
  * After the blackout, heard only (s from the blackout): the drag from behind row 2 east along Lane 2, round to the
  * hopper's foot, the scrape up its steel and the last crunch and growl up the chute.
  */
 const C1_DARK_DRAG: readonly DarkCue[] = [
-  { t: 0.35, sound: 'freightBodyDrag', at: { x: 13.4, y: 0.2, z: 5.6 }, gain: 2.8 },
-  { t: 0.9, sound: 'stalkerLowGrowl', at: { x: 13.8, y: 1.4, z: 5.0 }, gain: 3.4 },
-  { t: 1.45, sound: 'freightBodyDrag', at: { x: 14.4, y: 0.2, z: 4.6 }, gain: 2.8 },
-  { t: 2.55, sound: 'freightBodyDrag', at: { x: 15.2, y: 0.2, z: 3.4 }, gain: 2.8 },
-  { t: 3.1, sound: 'stalkerLowGrowl', at: { x: 15.3, y: 1.4, z: 2.8 }, gain: 3.4 },
-  { t: 3.6, sound: 'freightBodyDrag', at: { x: 15.5, y: 0.2, z: 2.2 }, gain: 2.8 },
+  { t: 0.35, sound: 'freightBodyDrag', at: { x: 54.6, y: 0.2, z: 70.4 }, gain: 2.8 },
+  { t: 0.9, sound: 'stalkerLowGrowl', at: { x: 54.2, y: 1.4, z: 71 }, gain: 3.4 },
+  { t: 1.45, sound: 'freightBodyDrag', at: { x: 53.6, y: 0.2, z: 71.4 }, gain: 2.8 },
+  { t: 2.55, sound: 'freightBodyDrag', at: { x: 52.8, y: 0.2, z: 72.6 }, gain: 2.8 },
+  { t: 3.1, sound: 'stalkerLowGrowl', at: { x: 52.7, y: 1.4, z: 73.2 }, gain: 3.4 },
+  { t: 3.6, sound: 'freightBodyDrag', at: { x: 52.5, y: 0.2, z: 73.8 }, gain: 2.8 },
   { t: 4.4, sound: 'freightHopperScrape', at: C1_HOPPER_FOOT, gain: 3.6 },
   { t: 4.5, sound: 'stalkerBodyCrunch', at: C1_HOPPER_FOOT, gain: 3.5 },
   { t: 5.6, sound: 'stalkerBodyCrunch', at: C1_CHUTE_AT, gain: 3.2 },
@@ -189,10 +194,10 @@ const R_SHUTTERS = 1.1;
 /** Where the Stalker stands on the catwalk, facing the glass (the hunter's yaw, atan2(dx, dz): east). */
 /**
  * Its snout reaches about 0.4 m past its head bone (measured with the real model: bone 0.53 m east of its root, snout 0.9 m),
- * so the root stands 0.9 m back from the shutters' slats (x 25.46) and its head never goes through the window.
+ * so the root stands 0.9 m back from the shutters' slats (x 42.54) and its head never goes through the window.
  */
-const REVEAL_AT: P3 = { x: 24.4, y: MEZZANINE.deckY, z: 11.0 };
-const REVEAL_YAW = Math.PI / 2;
+const REVEAL_AT: P3 = { x: 43.6, y: MEZZANINE.deckY, z: 65 };
+const REVEAL_YAW = -Math.PI / 2;
 /** Its face's height: the hit lands as the shutters' bottom edge clears it. */
 const REVEAL_FACE_Y = 4.45;
 const R_HIT = R_SHUTTERS + (MEZZANINE.shutterRoll * (REVEAL_FACE_Y - MEZZANINE.window.sill)) / (MEZZANINE.window.head - MEZZANINE.window.sill);
@@ -204,18 +209,18 @@ const R_FREE = R_VAULT + 0.75;
 /** The hoist's sweep to its reveal pose (`freight_hoist`), after which it parks and the grille interlock clears (s). */
 const HOIST_SWEEP = 3.8;
 /** Where the roar comes from: out in the dark of the hall, toward the east racks. */
-const REVEAL_ROAR_AT: P3 = { x: 19.5, y: 1.6, z: 9.4 };
+const REVEAL_ROAR_AT: P3 = { x: 48.5, y: 1.6, z: 66.6 };
 /** The window, where the shutters roll and the hit sits. */
-const CABIN_WINDOW_AT: P3 = { x: 25.55, y: 4.1, z: 11.2 };
+const CABIN_WINDOW_AT: P3 = { x: 42.45, y: 4.1, z: 64.8 };
 /** Josh's head at the console, where it looks. */
-const CONSOLE_HEAD_AT: P3 = { x: 26.35, y: 3.85, z: 11.2 };
+const CONSOLE_HEAD_AT: P3 = { x: 41.65, y: 3.85, z: 64.8 };
 /** The vault: it turns from the glass, goes over the rail and down to the hall floor below the catwalk (s from R_VAULT). */
 const REVEAL_VAULT: ReadonlyArray<{ t: number; at: P3; yaw?: number }> = [
-  { t: 0.18, at: REVEAL_AT, yaw: -Math.PI / 2 },
-  { t: 0.42, at: { x: 24.0, y: 2.75, z: 11.0 } },
-  { t: 0.62, at: { x: 23.75, y: 2.0, z: 10.95 } },
-  { t: 0.9, at: { x: 23.45, y: 0, z: 10.9 } },
-  { t: 1.15, at: { x: 23.0, y: 0, z: 10.8 } },
+  { t: 0.18, at: REVEAL_AT, yaw: Math.PI / 2 },
+  { t: 0.42, at: { x: 44, y: 2.75, z: 65 } },
+  { t: 0.62, at: { x: 44.25, y: 2.0, z: 65.05 } },
+  { t: 0.9, at: { x: 44.55, y: 0, z: 65.1 } },
+  { t: 1.15, at: { x: 45, y: 0, z: 65.2 } },
 ];
 
 /**
@@ -225,15 +230,15 @@ const REVEAL_VAULT: ReadonlyArray<{ t: number; at: P3; yaw?: number }> = [
  */
 const STAIR_LAMP = { light: 'freight_stair_lamp_n', lamp: 'stair_n' } as const;
 /** The stair lamp's ceiling plate and chain (its piece in `freight_hall`), and where it lands. */
-const STAIR_LAMP_AT: P3 = { x: 25.95, y: FREIGHT_FAN.ceilingY - 0.05, z: 5.0 };
+const STAIR_LAMP_AT: P3 = { x: 42.05, y: FREIGHT_FAN.ceilingY - 0.05, z: 71 };
 const STAIR_LAMP_DROP = 2.4;
-const STAIR_CRASH_AT: P3 = { x: 26.13, y: 0.25, z: 5.0 };
+const STAIR_CRASH_AT: P3 = { x: 41.87, y: 0.25, z: 71 };
 const S_LAND = hopperLampFallTime(FREIGHT_FAN.ceilingY - 0.1, STAIR_LAMP_DROP);
 const S_LUNGE = S_LAND + 0.45;
 const S_SEARCH = S_LUNGE + 0.9;
 const S_BOLT = S_SEARCH + 0.6;
 /** Where it waits for the crash, in the dark of the lane north of rack_b, facing the stair. */
-const STAIR_LUNGE_FROM: P3 = { x: 23.65, y: 0, z: 4.9 };
+const STAIR_LUNGE_FROM: P3 = { x: 44.35, y: 0, z: 71.1 };
 /** What its fallen light is worth, lying on the floor (of the lamp's full power). */
 const FALLEN_LAMP_POWER = 0.3;
 
@@ -248,7 +253,12 @@ const CATCH_CUTSCENE_DURATION = 1.55;
 
 /** Calm exit vestibule behind the raised grille. */
 function inExitVestibule(p: Readonly<P3>): boolean {
-  return p.x <= 0.65 && p.z >= 10.5 && p.z <= 13.5;
+  return p.x >= 67.35 && p.x <= 78 && p.z >= 62.5 && p.z <= 65.5;
+}
+
+/** Out of the hall altogether (its 32 x 24 m floor, x 38-70, z 54-78): back in the entry hall or on into the wing. */
+function outsideHall(p: Readonly<P3>): boolean {
+  return p.x < 38 || p.x > 70 || p.z < 54 || p.z > 78;
 }
 
 /** Player is standing elevated on the Mezzanine deck or upper stairs. */
@@ -305,15 +315,15 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         return a ? { x: a.pos.x, y: a.pos.y, z: a.pos.z } : fallback;
       };
 
-      const stalkerHome = anchor('freight_stalker_start', { x: 21.5, y: 0, z: 16.8 });
-      const stalkerPatrol = anchor('freight_patrol', { x: 21.5, y: 0, z: 11.2 });
-      const grilleTarget = anchor('freight_grille_target', { x: 2.6, y: 0, z: 12.0 });
-      const hopperTarget = anchor('freight_hopper', { x: 15.5, y: 0, z: 1.5 });
+      const stalkerHome = anchor('freight_stalker_start', { x: 46.5, y: 0, z: 59.2 });
+      const stalkerPatrol = anchor('freight_patrol', { x: 46.5, y: 0, z: 64.8 });
+      const grilleTarget = anchor('freight_grille_target', { x: 65.4, y: 0, z: 64 });
+      const hopperTarget = anchor('freight_hopper', { x: 52.5, y: 0, z: 74.5 });
       // Kill staging (design 11, 13): where the Stalker waits for each cutscene's kill, facing its victim. Cutscene 1: in
       // Lane 2 behind row 2, facing east toward the cage he crawls out of (the hunter's yaw: atan2(dx, dz)).
-      const c1StalkerAt = anchor('freight_c1_stalker', { x: 11.0, y: 0, z: 5.0 });
-      const c1GrabAt = anchor('freight_c1_grab', { x: 13.6, y: 0, z: 6.1 });
-      const c1StalkerYaw = Math.PI / 2;
+      const c1StalkerAt = anchor('freight_c1_stalker', { x: 57, y: 0, z: 71 });
+      const c1GrabAt = anchor('freight_c1_grab', { x: 54.4, y: 0, z: 69.9 });
+      const c1StalkerYaw = -Math.PI / 2;
 
       const playSound = (cue: FreightSoundCue): void => {
         level.events.emit('freight:sound', cue);
@@ -360,8 +370,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       let catchActive = false;
       let caughtDead = false;
       let catchTime = 0;
-      let catchCamAt: P3 = { x: 10, y: 1.7, z: 11 };
-      let catchLookAt: P3 = { x: 11, y: 1.4, z: 11 };
+      let catchCamAt: P3 = { x: 58, y: 1.7, z: 65 };
+      let catchLookAt: P3 = { x: 57, y: 1.4, z: 65 };
 
       // Reject chute drop & rearm cycle.
       let chutePhase: 'idle' | 'warning' | 'falling' | 'cooldown' = 'idle';
@@ -442,8 +452,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
                 if (disposed || escaped || catchActive || caughtDead || act === 'arrival' || act === 'dark_search') return;
                 catchActive = true;
                 catchTime = 0;
-                const p = lastPlayerFeet ?? { x: 6, y: 0, z: 12 };
-                const s = hunter?.position ?? { x: p.x + 1.2, y: 0, z: p.z };
+                const p = lastPlayerFeet ?? { x: 62, y: 0, z: 64 };
+                const s = hunter?.position ?? { x: p.x - 1.2, y: 0, z: p.z };
                 const dx = s.x - p.x;
                 const dz = s.z - p.z;
                 const len = Math.max(0.01, Math.hypot(dx, dz));
@@ -770,7 +780,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         level.events.emit('freight:hopper_lamp', { lamp: 'north', kick: C1_LAMP_KICK });
         playSound({ sound: 'stalkerDistractRoar', at: { x: c1GrabAt.x, y: 1.7, z: c1GrabAt.z }, gain: 4.4, reverb: 0.9, occlude: false, echo: true });
         playSound({ sound: 'stalkerHitMetalRack', at: C1_RACK_END, gain: 3.4, reverb: 0.85, occlude: false, echo: true });
-        playSound({ sound: 'stalkerBodyCrunch', at: { x: c1GrabAt.x + 0.6, y: 0.3, z: c1GrabAt.z + 1 }, gain: 3.0, reverb: 0.78, occlude: false, echo: true });
+        playSound({ sound: 'stalkerBodyCrunch', at: { x: c1GrabAt.x - 0.6, y: 0.3, z: c1GrabAt.z - 1 }, gain: 3.0, reverb: 0.78, occlude: false, echo: true });
       };
 
       const onReleaseTrigger = (): void => {
@@ -849,7 +859,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
           },
         },
         // Nothing there: its head snaps round, out toward the hall.
-        { at: S_SEARCH, run: () => hunter?.snapTo({ x: 20.5, y: 1.2, z: 9.5 }) },
+        { at: S_SEARCH, run: () => hunter?.snapTo({ x: 47.5, y: 1.2, z: 66.5 }) },
         {
           // It bolts, and smashes into rack_b on the way (Knockdown #2, design 14).
           at: S_BOLT,
@@ -1095,7 +1105,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             act === 'arrival' ||
             act === 'dark_search' ||
             onMezzanine(playerFeet) ||
-            inExitVestibule(playerFeet);
+            inExitVestibule(playerFeet) ||
+            outsideHall(playerFeet);
           hunter?.update(dt, safe ? null : playerFeet);
           if (hunter) {
             // At the glass its breath and purr come through to him; out in the hall, wherever it hunts.

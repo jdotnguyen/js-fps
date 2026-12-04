@@ -1,0 +1,30 @@
+{
+  "id": "freight_exit_vestibule",
+  "name": "Port Transfer Vestibule",
+  "area": "research",
+  "palette": "dock",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#0c1820", "fogDensity": 0.012, "ambient": "gallery",
+    "reverb": "corridor", "ambience": "transit_dispatch", "capture": [74, 1.7, 64]
+  },
+  "layout": {
+    "cells": [[19, 16], [18, 16]],
+    "open": ["18,16,w"],
+    "floor": "floor_tiles", "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"], "wallMaterial": "cleanWall",
+    "fixtures": [[19, 16], [18, 16]]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#c0ece4", "intensity": 16, "range": 10, "backupScale": 1, "ownColor": true },
+    { "slot": 1, "pattern": "steady", "color": "#cce6ee", "intensity": 14, "range": 10, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "freight_sign", "pos": [77.68, 0, 64], "rot": 90, "params": { "title": "PORT TRANSFER", "sub": "EVACUATION BERTHS  →", "accent": "green", "width": 2.6, "height": 0.68, "y": 2.75 } },
+    { "kit": "locker", "pos": [74, 0, 65.62], "rot": 0, "params": { "count": 3, "label": "BERTH-A" } },
+    { "kit": "console", "pos": [74, 0, 62.58], "rot": 180, "params": { "screen": "status" } }
+  ],
+  "anchors": [
+    { "id": "freight_exit", "pos": [71.2, 0, 64], "yaw": -90 }
+  ]
+}

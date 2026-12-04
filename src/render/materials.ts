@@ -20,6 +20,17 @@ const TEXTURE_KEYS: TextureKey[] = [
   'concrete',
 ];
 
+/**
+ * The research wing's pure white (ep02-research-wing D9): no texture, so no panel pattern greys it, and a little
+ * self-light so it still reads white after eye adaptation and tone mapping instead of a pale grey.
+ */
+export const STERILE_WHITE_GLOW = 0.35;
+function sterileWhite(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, emissive: 0xffffff, emissiveIntensity: STERILE_WHITE_GLOW });
+  m.name = 'sterileWhite';
+  return m;
+}
+
 /** Shared material instances (ADR-0002). Per-object variants are cloned from these. */
 /** The one official Thalassa cyan (station-signage spec): door signs, sign accents and the cyan glow material. */
 export const THALASSA_CYAN = '#2fd3ff';
@@ -28,6 +39,8 @@ export const THALASSA_CYAN_HEX = 0x2fd3ff;
 export interface Materials extends Record<PhotoSlotKey, THREE.MeshStandardMaterial> {
   steel: THREE.MeshStandardMaterial;
   hazardClean: THREE.MeshStandardMaterial;
+  /** The research wing's sterile white (ep02-research-wing D9). */
+  sterileWhite: THREE.MeshStandardMaterial;
   glass: THREE.MeshPhysicalMaterial;
   black: THREE.MeshStandardMaterial;
   cable: THREE.MeshStandardMaterial;
@@ -93,6 +106,7 @@ function buildMaterialsFromSets(sets: Record<TextureKey, TexSet>, anisotropy: nu
     ...photoMats,
     steel: photoMats.steelBrushed,
     hazardClean: pbr('hazardClean', 'hazardClean'),
+    sterileWhite: sterileWhite(),
     glass: new THREE.MeshPhysicalMaterial({
       color: 0x9fbac2,
       roughness: 0.04,

@@ -1,0 +1,29 @@
+{
+  "id": "freight_entry_hall",
+  "name": "Freight Corridor",
+  "area": "research",
+  "palette": "dock",
+  "height": 3.4,
+  "atmosphere": {
+    "fog": "#0b141a", "fogDensity": 0.014, "ambient": "gallery",
+    "reverb": "corridor", "ambience": "transit_dispatch", "capture": [74, 1.7, 72]
+  },
+  "layout": {
+    "cells": [[20, 18], [19, 18], [18, 18]],
+    "floor": "floor_tiles", "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"], "wallMaterial": "cleanWall",
+    "fixtures": [[20, 18], [18, 18]]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#cde8f0", "intensity": 15, "range": 9, "backupScale": 1, "ownColor": true },
+    { "slot": 1, "pattern": "steady", "color": "#ffc98e", "intensity": 13, "range": 9, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "freight_sign", "pos": [70.32, 0, 72], "rot": -90, "params": { "title": "FREIGHT STORAGE", "sub": "RESEARCH WING  ·  BAY 04", "accent": "cyan", "width": 2.4, "height": 0.62, "y": 2.86 } },
+    { "kit": "locker", "pos": [75.4, 0, 73.62], "rot": 0, "params": { "count": 3, "label": "PORT-04" } },
+    { "kit": "freight_pallet_stack", "pos": [75.4, 0, 70.9], "rot": 180 }
+  ],
+  "anchors": [
+    { "id": "freight_entry", "pos": [78.5, 0, 72], "yaw": 90 }
+  ]
+}

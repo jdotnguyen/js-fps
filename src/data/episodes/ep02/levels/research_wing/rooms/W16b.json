@@ -1,0 +1,20 @@
+{
+  "id": "W16b",
+  "name": "Sealed Concourse Door",
+  "area": "transit",
+  "height": 8,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.012,
+    "reverb": "metal_hall",
+    "ambience": "transit_concourse"
+  },
+  "layout": {
+    "cells": [
+      [
+        17,
+        11
+      ]
+    ]
+  }
+}

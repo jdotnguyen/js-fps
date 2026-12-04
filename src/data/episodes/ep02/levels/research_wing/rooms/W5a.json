@@ -1,0 +1,21 @@
+{
+  "id": "W5a",
+  "name": "Stalker Vault",
+  "area": "research",
+  "height": 4.0,
+  "visibleFrom": ["W2"],
+  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.02, "reverb": "metal_hall" },
+  "layout": {
+    "cells": [[19, 14], [20, 14], [19, 15], [20, 15]],
+    "walls": ["wall_plain"],
+    "wallOverride": { "20,15,e": "wall_glass_partition" },
+    "wallParams": { "20,15,e": { "acoustic": "sealed" } },
+    "fixtures": [[19, 14]]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#b8c4cc", "intensity": 3, "range": 9, "backupScale": 1, "ownColor": true }
+  ],
+  "anchors": [
+    { "id": "wing_w5a_jump", "pos": [77, 0, 58], "yaw": -90 }
+  ]
+}

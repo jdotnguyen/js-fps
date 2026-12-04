@@ -17,7 +17,7 @@ export interface SetPieceBodyModels {
  * needs more, so `Level` never learns a scene's room, glass or prop names.
  */
 export interface SetPieceLevel {
-  /** The level's id (`slice01`). */
+  /** The level's id (`research_wing`). */
   readonly id: string;
   readonly materials: Materials;
   readonly events: EventBus;

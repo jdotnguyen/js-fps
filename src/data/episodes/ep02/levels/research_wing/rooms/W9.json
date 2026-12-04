@@ -1,0 +1,73 @@
+{
+  "id": "W9",
+  "name": "Dock Decontamination",
+  "area": "research",
+  "height": 4,
+  "visibleFrom": [
+    "W2",
+    "W8"
+  ],
+  "atmosphere": {
+    "fog": "#c9d2d6",
+    "fogDensity": 0.006,
+    "reverb": "small_office"
+  },
+  "layout": {
+    "cells": [
+      [
+        21,
+        22
+      ],
+      [
+        22,
+        22
+      ]
+    ],
+    "walls": [
+      "wall_plain"
+    ],
+    "wallOverride": {
+      "22,22,n": "wall_glass_partition",
+      "22,22,s": "wall_glass_partition"
+    },
+    "wallParams": {
+      "22,22,n": {
+        "acoustic": "sealed"
+      },
+      "22,22,s": {
+        "acoustic": "sealed"
+      }
+    }
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#f6f9fb",
+      "intensity": 10,
+      "range": 9,
+      "backupScale": 1,
+      "ownColor": true
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#f6f9fb",
+      "intensity": 10,
+      "range": 9,
+      "backupScale": 1,
+      "ownColor": true
+    }
+  ],
+  "anchors": [
+    {
+      "id": "wing_dock_decon_jump",
+      "pos": [
+        86,
+        0,
+        88
+      ],
+      "yaw": 180
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "W5b",
+  "name": "Specimen Vault",
+  "area": "research",
+  "height": 8.0,
+  "visibleFrom": ["W2"],
+  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.02, "reverb": "metal_hall" },
+  "layout": {
+    "cells": [[23, 14], [24, 14], [25, 14], [23, 15], [24, 15], [25, 15], [23, 16], [24, 16], [25, 16]],
+    "walls": ["wall_plain"],
+    "wallOverride": { "23,14,w": "wall_glass_partition" },
+    "wallParams": { "23,14,w": { "acoustic": "sealed", "height": 4 } },
+    "fixtures": [[24, 15]],
+    "extraPieces": [
+      { "kit": "wall_plain", "cell": [23, 1, 14], "rot": 90, "params": { "height": 4 } }
+    ]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#b8c4cc", "intensity": 8, "range": 16, "drop": 2, "backupScale": 1, "ownColor": true }
+  ],
+  "anchors": [
+    { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 }
+  ]
+}

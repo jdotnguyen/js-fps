@@ -1,0 +1,280 @@
+{
+  "id": "W3",
+  "name": "Synthesis Lab",
+  "area": "research",
+  "height": 3.6,
+  "visibleFrom": [
+    "W2"
+  ],
+  "atmosphere": {
+    "fog": "#c9d2d6",
+    "fogDensity": 0.008,
+    "reverb": "small_office"
+  },
+  "layout": {
+    "cells": [
+      [23, 19],
+      [24, 19],
+      [25, 19],
+      [23, 20],
+      [24, 20],
+      [25, 20]
+    ],
+    "walls": [
+      "wall_plain"
+    ],
+    "wallOverride": {
+      "23,20,w": "wall_glass_partition"
+    },
+    "wallParams": {
+      "23,20,w": {
+        "acoustic": "sealed"
+      }
+    },
+    "fixtures": [
+      [23, 19],
+      [25, 20]
+    ]
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#f6f9fb",
+      "intensity": 12,
+      "range": 12,
+      "backupScale": 1,
+      "ownColor": true
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#f6f9fb",
+      "intensity": 12,
+      "range": 12,
+      "backupScale": 1,
+      "ownColor": true
+    }
+  ],
+  "anchors": [
+    {
+      "id": "wing_lab_jump",
+      "pos": [92, 0, 76],
+      "yaw": -90
+    },
+    {
+      "id": "w3_scientist",
+      "pos": [95.5, 0, 77.8],
+      "yaw": 180
+    }
+  ],
+  "props": [
+    {
+      "kit": "chem_synthesizer",
+      "pos": [101.25, 0, 78],
+      "rot": 90,
+      "params": {
+        "variant": 0
+      }
+    },
+    {
+      "kit": "radio",
+      "pos": [101.35, 0.92, 77.25],
+      "rot": 75
+    },
+    {
+      "kit": "mug",
+      "pos": [100.95, 0.92, 78.8],
+      "params": {
+        "color": "teal"
+      }
+    },
+    {
+      "kit": "chair",
+      "pos": [99.9, 0, 79.3],
+      "rot": 255
+    },
+    {
+      "kit": "sample_cart",
+      "pos": [100.95, 0, 80.95],
+      "rot": 90
+    },
+    {
+      "kit": "notice_board",
+      "pos": [101.69, 0, 75.6],
+      "rot": 90,
+      "params": {
+        "text": "BATCH 47",
+        "detail": "CALIBRATE BEFORE EVERY RUN"
+      }
+    },
+    {
+      "kit": "pressure_gauge",
+      "pos": [101.69, 0, 80.2],
+      "rot": 90,
+      "params": {
+        "y": 1.7
+      }
+    },
+    {
+      "kit": "ambient_loop",
+      "pos": [100.5, 0, 78],
+      "params": {
+        "sound": "chemAmbience",
+        "y": 1.2,
+        "gain": 0.25,
+        "range": 8
+      }
+    },
+    {
+      "kit": "lab_bench",
+      "pos": [95.5, 0, 78.75],
+      "params": {
+        "width": 2.6,
+        "clutter": 0
+      }
+    },
+    {
+      "kit": "lab_item",
+      "pos": [94.45, 0.925, 78.55],
+      "params": {
+        "type": "flask",
+        "liquid": "teal",
+        "fixed": true
+      }
+    },
+    {
+      "kit": "lab_item",
+      "pos": [94.75, 0.925, 78.6],
+      "params": {
+        "type": "flask",
+        "liquid": "amber",
+        "fixed": true
+      }
+    },
+    {
+      "kit": "lab_item",
+      "pos": [95.15, 0.925, 78.5],
+      "params": {
+        "type": "beaker",
+        "liquid": "teal",
+        "fixed": true
+      }
+    },
+    {
+      "kit": "lab_item",
+      "pos": [95.6, 0.925, 78.65],
+      "params": {
+        "type": "rack",
+        "liquid": "amber",
+        "fixed": true
+      }
+    },
+    {
+      "kit": "lab_item",
+      "pos": [96.15, 0.925, 78.6],
+      "params": {
+        "type": "scope",
+        "fixed": true
+      }
+    },
+    {
+      "kit": "lab_item",
+      "pos": [96.55, 0.925, 78.5],
+      "rot": 20,
+      "params": {
+        "type": "bottle",
+        "liquid": "amber",
+        "fixed": true
+      }
+    },
+    {
+      "kit": "incubator_stack",
+      "pos": [91.3, 0, 74.25],
+      "rot": 180
+    },
+    {
+      "kit": "console",
+      "pos": [94.2, 0, 74.6],
+      "rot": 180,
+      "params": {
+        "screen": "log"
+      }
+    },
+    {
+      "kit": "wall_clock",
+      "pos": [94.2, 0, 74.31],
+      "rot": 180,
+      "params": {
+        "y": 2.75
+      }
+    },
+    {
+      "kit": "biosafety_cabinet",
+      "pos": [97.2, 0, 74.25],
+      "rot": 180
+    },
+    {
+      "kit": "freezer_ultra",
+      "pos": [99.6, 0, 74.25],
+      "rot": 180
+    },
+    {
+      "kit": "potted_plant",
+      "pos": [101.3, 0, 74.75],
+      "params": {
+        "kind": "fern",
+        "pot": "white"
+      }
+    },
+    {
+      "kit": "lab_cabinet",
+      "pos": [92.9, 0, 81.48]
+    },
+    {
+      "kit": "bio_wash_station",
+      "pos": [95.2, 0, 81.55]
+    },
+    {
+      "kit": "storage_shelf",
+      "pos": [97.9, 0, 81.6],
+      "params": {
+        "width": 1.6
+      }
+    },
+    {
+      "kit": "tag_poster",
+      "pos": [99.75, 0, 81.69],
+      "params": {
+        "slogan": "CLEAN HANDS. CLEAN DATA."
+      }
+    },
+    {
+      "kit": "ceiling_vent",
+      "pos": [96, 0, 76.6],
+      "params": {
+        "id": "w3_vent",
+        "ceiling": 3.6,
+        "size": 0.8
+      }
+    },
+    {
+      "kit": "coolant_line",
+      "pos": [0, 0, 0],
+      "params": {
+        "path": "91.2,3.1,74.4;101.6,3.1,74.4;101.6,3.1,77.2",
+        "valves": "2",
+        "sight": "1",
+        "collars": "4"
+      }
+    }
+  ],
+  "npcs": [
+    {
+      "id": "synth_tech",
+      "look": "lab",
+      "at": "w3_scientist",
+      "spot": "work_bench"
+    }
+  ]
+}

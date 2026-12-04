@@ -1,0 +1,44 @@
+{
+  "id": "W0",
+  "name": "Decontamination",
+  "area": "research",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#c9d2d6",
+    "fogDensity": 0.006,
+    "reverb": "small_office"
+  },
+  "layout": {
+    "cells": [
+      [
+        18,
+        12
+      ]
+    ],
+    "walls": [
+      "wall_plain"
+    ]
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#f6f9fb",
+      "intensity": 10,
+      "range": 9,
+      "backupScale": 1,
+      "ownColor": true
+    }
+  ],
+  "anchors": [
+    {
+      "id": "wing_decon_jump",
+      "pos": [
+        72,
+        0,
+        48
+      ],
+      "yaw": -90
+    }
+  ]
+}

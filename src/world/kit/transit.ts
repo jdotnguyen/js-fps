@@ -1976,7 +1976,7 @@ function transitRotatingBeacon(p: PieceParams, _rng: Rng, m: Materials): PieceOu
     steady.visible = on && flashingState.reduced;
     rotor.rotation.y = t * 4.2 + phase;
   });
-  pb.on('transit:r16_beacons', (e) => {
+  pb.on(strParam(p, 'event', 'transit:r16_beacons'), (e) => {
     on = (e as { on?: boolean } | undefined)?.on === true;
   });
   pb.on('level:reset', () => {
@@ -2125,7 +2125,7 @@ const FALLEN_BODY_MODELS: Record<string, string> = {
 };
 
 const bloodImgCache = new Map<string, Promise<HTMLImageElement | null>>();
-function loadBloodImage(texName: string): Promise<HTMLImageElement | null> {
+export function loadBloodImage(texName: string): Promise<HTMLImageElement | null> {
   let p = bloodImgCache.get(texName);
   if (p) return p;
   p = new Promise((resolve) => {
@@ -2141,7 +2141,7 @@ function loadBloodImage(texName: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-function applyBloodOverlayToMaterial(mat: THREE.Material, bloodImg: HTMLImageElement | null, seed: number): THREE.Material {
+export function applyBloodOverlayToMaterial(mat: THREE.Material, bloodImg: HTMLImageElement | null, seed: number): THREE.Material {
   if (!(mat instanceof THREE.MeshStandardMaterial) || !bloodImg || typeof document === 'undefined') return mat;
   const cloned = mat.clone();
   const srcImg = cloned.map?.image as (HTMLImageElement | HTMLCanvasElement | ImageBitmap | undefined);

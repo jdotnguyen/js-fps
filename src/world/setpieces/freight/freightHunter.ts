@@ -314,7 +314,8 @@ export class FreightHunter {
     this.model.root.visible = true;
     this.model.acts.stop();
     this.model.rig.setLookTarget(null);
-    this.model.gait.placeAt(vector(spot), Math.PI);
+    // Facing the hall's north wall: world +z, where the hall stands turned 180° in the station (ep02-research-wing D4).
+    this.model.gait.placeAt(vector(spot), 0);
     this.model.update(0);
   }
 

@@ -1,0 +1,22 @@
+{
+  "id": "W4",
+  "name": "Research Offices",
+  "area": "research",
+  "height": 3.6,
+  "visibleFrom": ["W2"],
+  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.008, "reverb": "small_office" },
+  "layout": {
+    "cells": [[23, 17], [24, 17], [25, 17], [23, 18], [24, 18], [25, 18]],
+    "walls": ["wall_plain"],
+    "wallOverride": { "23,18,w": "wall_glass_partition" },
+    "wallParams": { "23,18,w": { "acoustic": "sealed" } },
+    "fixtures": [[23, 17], [25, 18]]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true },
+    { "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true }
+  ],
+  "anchors": [
+    { "id": "wing_offices_jump", "pos": [92, 0, 68], "yaw": -90 }
+  ]
+}

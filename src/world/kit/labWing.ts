@@ -337,7 +337,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
 
   /**
    * The warped service access panel on Lab B's service wall (wall): a bolted steel plate bowed out from inside, its
-   * top corner sprung open with a dark gap, coolant stains below. Where Giles cut his arm three days ago.
+   * top corner sprung open with a dark gap, coolant stains below.
    */
   service_panel(p, _rng, _m, pb) {
     const y = numParam(p, 'y', 1.25);

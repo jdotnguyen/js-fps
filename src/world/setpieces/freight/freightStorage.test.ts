@@ -6,7 +6,7 @@ import { loadWithoutTextures } from '../../../actors/castModelTestKit.ts';
 import { Interactions } from '../../../actors/interaction.ts';
 import { EventBus } from '../../../core/events.ts';
 import { validate } from '../../../core/validate.ts';
-import { readLevel } from '../../../data/levels/readLevel.ts';
+import { freightLevel } from './freightTestLevel.ts';
 import { validateItemTable } from '../../../data/types/items.ts';
 import { levelValidator, type LevelData } from '../../../data/types/level.ts';
 import { objectivesValidator } from '../../../data/types/objectives.ts';
@@ -42,9 +42,14 @@ const ui = validate(validateUiText, json('../../../data/dialogue/ui.json'), 'dat
 const registry = new KitRegistry({ glb: {} });
 const levelData: LevelData = validate(
   levelValidator(registry.ids(), { items: new Set(Object.keys(items)), uiText: new Set(Object.keys(ui)) }),
-  readLevel('freight_storage'),
-  'freight_storage',
+  freightLevel('station'),
+  'freight rooms',
 );
+// The numbers in these tests are the hall's own, as it was authored; the set piece works where the hall stands in the
+// station, turned 180° (ep02-research-wing D4). S and SV put a hall point in the station, H reads a station point back.
+const S = (x: number, y: number, z: number): { x: number; y: number; z: number } => ({ x: 68 - x, y, z: 76 - z });
+const SV = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(68 - x, y, 76 - z);
+const H = <T extends { x: number; z: number }>(p: T): T => ({ ...p, x: 68 - p.x, z: 76 - p.z });
 const ep02Objectives = validate(objectivesValidator(), json('../../../data/episodes/ep02/objectives.json'), 'ep02/objectives.json');
 const seqDefs = validateSequences({ 'ep02/sequences/freight_storage.json': json('../../../data/episodes/ep02/sequences/freight_storage.json') });
 const loadStalkerLocal = async () => new Stalker(await loadWithoutTextures(new URL('../../../../public/assets/models/infected/rusher.glb', import.meta.url)));
@@ -60,7 +65,7 @@ function fakeMaterials(): Materials {
     tileBroken: s(0x889096), tileWall: s(0xaaaaaa), tileWashroom: s(0x667777), signDanger: s(0xaa4422),
     servicePaint: s(0x777879), hullPlate: s(0x667076), boltPanel: s(0x778088), steelBrushed: s(0x88929a), deckCorrugated: s(0x444a50),
     acousticCeiling: s(0x9a9e9a), vinylPanel: s(0xb8b0a0), officeCeiling: s(0xccccca), woodPanel: s(0x6a4a30), carpet: s(0x2e3440),
-    steelDark: s(0x465058), cleanWall: s(0xb8b6ac), cleanSlate: s(0x62707a), cleanTeal: s(0x3b787c), bloom: s(0xc8c8c8),
+    steelDark: s(0x465058), cleanWall: s(0xb8b6ac), cleanSlate: s(0x62707a), cleanTeal: s(0x3b787c), sterileWhite: s(0xffffff), bloom: s(0xc8c8c8),
     glass: new THREE.MeshPhysicalMaterial({ transparent: true }),
     black: s(0x000000), cable: s(0x111111), glowCyan: s(0x00ffff),
   };
@@ -139,7 +144,7 @@ async function setupEncounter() {
   const throws = new FreightThrows(level, level.playerWorld.colliders as CollisionWorld, null, events, interactions, camera);
 
   let t = 0;
-  const eye = new THREE.Vector3(-4.0, 1.62, 4.0);
+  const eye = SV(-4.0, 1.62, 4.0);
   const step = (seconds: number, atEye = eye) => {
     const dt = 1 / 30;
     const n = Math.max(1, Math.ceil(seconds / dt));
@@ -185,10 +190,10 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
   const h = await setupEncounter();
   try {
     assert.equal(h.tracker.state('obj_freight_exit_try'), 'active');
-    const exitTryEye = new THREE.Vector3(2.2, 1.62, 12.0);
-    const boothEye = new THREE.Vector3(26.8, 3.82, 11.2);
+    const exitTryEye = SV(2.2, 1.62, 12.0);
+    const boothEye = SV(26.8, 3.82, 11.2);
     const colliders = h.level.playerWorld.colliders as CollisionWorld;
-    const grilleBlocked = (): boolean => colliders.raycast(2.2, 1.0, 12.0, -2.0, 0, 0, 2.0) !== null;
+    const grilleBlocked = (): boolean => colliders.raycast(68 - 2.2, 1.0, 76 - 12.0, 2.0, 0, 0, 2.0) !== null;
 
     // Act 1 (design 11): the locked grille, the PA denial, then Neil Ashby's ankle drag, a Stalker kill, then blackout.
     h.sounds.length = 0;
@@ -324,7 +329,7 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     // charge, rack_b stays up, and Josh still says his line.
     h.sounds.length = 0;
     h.rackKnocks.length = 0;
-    const stairEye = new THREE.Vector3(27.4, 3.4, 6.8);
+    const stairEye = SV(27.4, 3.4, 6.8);
     h.events.emit('trigger:freight_north_ambush' as never, {} as never);
     h.events.emit('trigger:freight_north_ambush' as never, {} as never); // duplicate ignored
     h.step(0.2, stairEye);
@@ -348,9 +353,9 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
 
     // Act 4: Exiting completes objective once.
     h.events.emit('trigger:freight_exit' as never, {} as never);
-    h.step(0.1, new THREE.Vector3(-1.5, 1.62, 12.0));
+    h.step(0.1, SV(-1.5, 1.62, 12.0));
     h.events.emit('trigger:freight_exit' as never, {} as never);
-    h.step(0.1, new THREE.Vector3(-1.5, 1.62, 12.0));
+    h.step(0.1, SV(-1.5, 1.62, 12.0));
     assert.equal(h.objectiveEvents.filter((e) => e.kind === 'done' && e.id === 'obj_freight_escape').length, 1);
   } finally {
     h.dispose();
@@ -360,9 +365,9 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
 test('checkpoint restores (arrival, dark_search, grille_open) are silent, reset barricades & racks, and leave no duplicate listeners', async () => {
   const h = await setupEncounter();
   try {
-    const boothEye = new THREE.Vector3(26.8, 3.82, 11.2);
+    const boothEye = SV(26.8, 3.82, 11.2);
     const colliders = h.level.playerWorld.colliders as CollisionWorld;
-    const grilleBlocked = (): boolean => colliders.raycast(2.2, 1.0, 12.0, -2.0, 0, 0, 2.0) !== null;
+    const grilleBlocked = (): boolean => colliders.raycast(68 - 2.2, 1.0, 76 - 12.0, 2.0, 0, 0, 2.0) !== null;
 
     // Restore to dark_search -> Lane 2 cage smashed, blood visible, backup power, silent.
     h.sounds.length = 0;
@@ -423,7 +428,7 @@ test('checkpoint restores (arrival, dark_search, grille_open) are silent, reset 
 
     h.sounds.length = 0;
     h.events.emit('trigger:freight_chute' as never, {} as never);
-    h.step(2.2, new THREE.Vector3(6, 1.62, 15.6));
+    h.step(2.2, SV(6, 1.62, 15.6));
     assert.equal(h.sounds.filter((s) => s.sound === 'freightBinCrash').length, 1);
   } finally {
     h.dispose();
@@ -453,7 +458,7 @@ test('real Stalker: anti-clipping capsule push-out, LMB throw enrages into loud 
     queueMicrotask(hunterLoaded);
     return m;
   }).attach({
-    id: 'freight_storage',
+    id: 'research_wing',
     materials: fakeMaterials(),
     events: realEvents,
     roomGroup: (id) => (id === 'freight_hall' ? stageGroup : null),
@@ -474,21 +479,21 @@ test('real Stalker: anti-clipping capsule push-out, LMB throw enrages into loud 
     // 1. Safe Act 2 dark search -> zero Stalker sounds or catches.
     realEvents.emit('freight:restore', { state: 'dark_search' });
     realSounds.length = 0;
-    realEvents.emit('player:footstep' as never, { x: 21.5, y: 0, z: 11.2, sprint: true } as never);
-    tick(1.5, { x: 21.5, y: 0, z: 11.2 });
+    realEvents.emit('player:footstep' as never, { ...S(21.5, 0, 11.2), sprint: true } as never);
+    tick(1.5, S(21.5, 0, 11.2));
     assert.equal(realSounds.filter((s) => s.sound.startsWith('stalker')).length, 0);
     assert.equal(caught, 0);
 
     // 2. Act 4: LMB thrown canister enrages Stalker into loud echoing stalkerDistractRoar and draws it to impact without clipping into racks!
     realEvents.emit('freight:restore', { state: 'grille_open' });
     realSounds.length = 0;
-    realEvents.emit('freight:throwImpact', { id: 'freight_throw_can_a', material: 'metal', x: 16.5, y: 0.2, z: 11.2, speed: 10 });
-    tick(5.5, { x: 6.0, y: 0, z: 15.6 });
+    realEvents.emit('freight:throwImpact', { id: 'freight_throw_can_a', material: 'metal', ...S(16.5, 0.2, 11.2), speed: 10 });
+    tick(5.5, S(6.0, 0, 15.6));
     assert.ok(realSounds.some((s) => s.sound === 'stalkerDistractRoar' && s.echo === true), 'LMB throw enrages Stalker into loud echoing distract roar');
     const stalkerObj = stageGroup.getObjectByName('stalker') ?? stageGroup.children[0];
     assert.ok(stalkerObj, 'Stalker model mounted');
     // Verify Stalker root stayed strictly outside all rack AABBs (x: 6.3..13.3 / 17.7..24.7, z: 1.8..3.4 / 6.4..8.0 / 14.2..15.8 / 18.4..20.0).
-    const pos = stalkerObj.position;
+    const pos = H(stalkerObj.position);
     const rackXs = [[6.3, 13.3], [17.7, 24.7]] as const;
     const rackZs = [[1.8, 3.4], [6.4, 8.0], [14.2, 15.8], [18.4, 20.0]] as const;
     for (const [x0, x1] of rackXs) {
@@ -505,8 +510,8 @@ test('real Stalker: anti-clipping capsule push-out, LMB throw enrages into loud 
     realSounds.length = 0;
     caught = 0;
     catchFinished = 0;
-    realEvents.emit('player:footstep' as never, { x: 3.1, y: 0, z: 12.0, sprint: true } as never);
-    tick(3.2, { x: 3.1, y: 0, z: 12.0 });
+    realEvents.emit('player:footstep' as never, { ...S(3.1, 0, 12.0), sprint: true } as never);
+    tick(3.2, S(3.1, 0, 12.0));
     assert.equal(caught, 1);
     assert.ok(realSounds.some((s) => s.sound === 'stalkerCatchRoar'));
     assert.equal(catchFinished, 1);
@@ -563,7 +568,7 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
     queueMicrotask(hunterLoaded);
     return m;
   }).attach({
-    id: 'freight_storage',
+    id: 'research_wing',
     materials: fakeMaterials(),
     events: realEvents,
     roomGroup: (id) => (id === 'freight_hall' ? stageGroup : null),
@@ -574,7 +579,7 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
   })!;
   await loadedPromise;
 
-  const mezz = { x: 26.8, y: 2.2, z: 11.2 };
+  const mezz = S(26.8, 2.2, 11.2);
   const tick = (seconds: number, feet: { x: number; y: number; z: number }, until?: () => boolean) => {
     const dt = 1 / 30;
     for (let i = 0; i < Math.ceil(seconds / dt); i++) {
@@ -594,7 +599,7 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
     realEvents.emit('trigger:freight_release' as never, {} as never);
     tick(10, mezz, () => knocks.length > 0);
     assert.equal(knocks.length, 1, 'rack_a went over');
-    const a = knocks[0]!;
+    const a = { ...knocks[0]!, at: H(knocks[0]!.at) };
     assert.equal(a.id, 'rack_a');
     assert.ok(a.t - released > 0.8, 'not on a timer: it takes the run to get there');
     assert.ok(Math.abs(a.at.x - 9.8) < 3.6 && a.at.z > 15.8 && a.at.z < 18.2, `the Stalker is at rack_a's face when it falls (at ${a.at.x.toFixed(2)}, ${a.at.z.toFixed(2)})`);
@@ -604,7 +609,7 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
 
     // Knockdown #2 (design 16): going down the north stair, the stair lamp crashes to the floor; the Stalker lunges out
     // of the dark onto the crash (the stinger), finds nothing, and bolts into rack_b, which falls.
-    const stairFeet = { x: 27.4, y: 1.8, z: 6.6 };
+    const stairFeet = S(27.4, 1.8, 6.6);
     const triggered = clock;
     realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
     realEvents.emit('trigger:freight_north_ambush' as never, {} as never); // fires once per run
@@ -612,18 +617,18 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
     let lungeAt: { x: number; z: number } | null = null;
     tick(2.0, stairFeet, () => {
       if (stingers.length === 0) return false;
-      lungeAt = stalkerAt();
+      lungeAt = H(stalkerAt());
       return true;
     });
     assert.ok(realSounds.some((s) => s.sound === 'freightLampCrash'), 'the lamp crashed first');
     assert.equal(stingers.length, 1, 'the stinger plays on the lunge');
     tick(0.6, stairFeet);
-    const reached = stalkerAt();
+    const reached = H(stalkerAt());
     assert.ok(Math.hypot(reached.x - 26.13, reached.z - 5.0) < 2.0, `it lands on the crash, below him (at ${reached.x.toFixed(2)}, ${reached.z.toFixed(2)})`);
     assert.ok(lungeAt !== null && Math.hypot((lungeAt as { x: number }).x - 26.13, (lungeAt as { z: number }).z - 5.0) > 1.5, 'out of the dark, from beyond the lamp\'s pool');
     tick(10, stairFeet, () => knocks.length > 1);
     assert.equal(knocks.length, 2, 'rack_b went over');
-    const b = knocks[1]!;
+    const b = { ...knocks[1]!, at: H(knocks[1]!.at) };
     assert.equal(b.id, 'rack_b');
     assert.ok(b.t - triggered > 2, 'it bolts into the rack after the lunge');
     assert.ok(Math.abs(b.at.x - 21.2) < 3.6 && b.at.z > 8.0 && b.at.z < 10.6, `the Stalker is at rack_b's face when it falls (at ${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})`);
@@ -653,7 +658,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     queueMicrotask(hunterLoaded);
     return m;
   }).attach({
-    id: 'freight_storage',
+    id: 'research_wing',
     materials: fakeMaterials(),
     events: realEvents,
     roomGroup: (id) => (id === 'freight_hall' ? stageGroup : null),
@@ -663,7 +668,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     setPropTransform: (id, pos, yaw) => level.setPropTransform(id, pos, yaw),
   })!;
   await loadedPromise;
-  const console_ = { x: 26.4, y: 2.2, z: 11.2 };
+  const console_ = S(26.4, 2.2, 11.2);
   const tick = (seconds: number, each?: () => void) => {
     const dt = 1 / 30;
     for (let i = 0; i < Math.ceil(seconds / dt); i++) {
@@ -681,7 +686,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     root().traverse((o) => {
       if (!(o as THREE.Bone).isBone) return;
       o.getWorldPosition(v);
-      east = Math.max(east, v.x);
+      east = Math.max(east, H(v).x);
       top = Math.max(top, v.y);
     });
     return { east, top };
@@ -697,6 +702,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     let top = -Infinity;
     let drift = 0;
     const at = root().position.clone();
+    const atHall = H(at);
     tick(3.7, () => {
       const r = reach();
       east = Math.max(east, r.east);
@@ -704,7 +710,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
       top = Math.max(top, r.top);
       drift = Math.max(drift, root().position.distanceTo(at));
     });
-    assert.ok(Math.abs(at.y - 2.2) < 0.05 && at.x > 24.3 && at.x < 25.5, `on the catwalk (${at.x.toFixed(2)}, ${at.y.toFixed(2)}, ${at.z.toFixed(2)})`);
+    assert.ok(Math.abs(atHall.y - 2.2) < 0.05 && atHall.x > 24.3 && atHall.x < 25.5, `on the catwalk (${atHall.x.toFixed(2)}, ${atHall.y.toFixed(2)}, ${atHall.z.toFixed(2)})`);
     // Its snout reaches about 0.4 m past the furthest bone (measured 2026-12-03: bone 25.50, snout 25.88 with the root at 24.97).
     assert.ok(east + 0.4 < 25.46, `its snout never reaches the shutters or the glass (head bone at x ${east.toFixed(2)})`);
     assert.ok(west > 25.57 - 1.1, `right at the glass, about a metre from Josh (reaches x ${west.toFixed(2)})`);
@@ -715,7 +721,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     tick(3.0);
     assert.equal(camera.at(-1), false, 'controls back');
     assert.ok(root().position.y < 0.1, `down on the hall floor (y ${root().position.y.toFixed(2)})`);
-    assert.ok(root().position.x < 24.3, `west of the catwalk rail (x ${root().position.x.toFixed(2)})`);
+    assert.ok(H(root().position).x < 24.3, `west of the catwalk rail (x ${H(root().position).x.toFixed(2)})`);
   } finally {
     piece.dispose();
     level.dispose();

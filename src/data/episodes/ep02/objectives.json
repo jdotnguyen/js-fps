@@ -2,19 +2,19 @@
   "obj_freight_exit_try": {
     "title": "Freight Storage: reach the Dispatch Exit",
     "required": true,
-    "area": "dock",
+    "area": "research",
     "target": "anchor:freight_grille_target"
   },
   "obj_freight_power": {
     "title": "Mezzanine Motor Control: restore power and release the grille",
     "required": true,
-    "area": "dock",
+    "area": "research",
     "target": "anchor:freight_booth"
   },
   "obj_freight_escape": {
     "title": "Divert the Stalker and escape through the Dispatch Exit",
     "required": true,
-    "area": "dock",
+    "area": "research",
     "target": "anchor:freight_exit"
   }
 }

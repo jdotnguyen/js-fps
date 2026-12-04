@@ -13,7 +13,7 @@ import type { PieceParams, SurfaceMaterial } from './types.ts';
  */
 
 /** Materials a palette entry or `params.material` override may name (surface materials, not glass/black/cable/glow). */
-export const PALETTE_MATERIAL_KEYS = [...PHOTO_SLOT_KEYS, 'steel', 'hazardClean'] as const satisfies ReadonlyArray<keyof Materials>;
+export const PALETTE_MATERIAL_KEYS = [...PHOTO_SLOT_KEYS, 'steel', 'hazardClean', 'sterileWhite'] as const satisfies ReadonlyArray<keyof Materials>;
 export type PaletteMaterialKey = (typeof PALETTE_MATERIAL_KEYS)[number];
 
 export function isPaletteMaterialKey(k: string): k is PaletteMaterialKey {
@@ -45,6 +45,9 @@ export interface AreaPalette {
   pipeAccent?: PaletteMaterialKey;
   /** Main dark ceiling/wall pipes; defaults to `paintDark`. */
   pipeMain?: PaletteMaterialKey;
+  /** Bare steel details that are otherwise always steel: door frames and leaf hardware, wall kick plates, rails
+   *  (ep02-research-wing D9). Unset: each keeps its own steel. */
+  metal?: PaletteMaterialKey;
 }
 
 export const AREA_PALETTES: Record<string, AreaPalette> = {
@@ -202,6 +205,23 @@ export const AREA_PALETTES: Record<string, AreaPalette> = {
     doorPanel: 'steelDark',
     doorGlassBar: 'steelBrushed',
   },
+  // TAG's research wing (ep02-research-wing D9): sterile white throughout, walls, ceilings, trim, floors and doors alike.
+  // Hazard striping keeps its colour: it marks the moon pool's edge.
+  research: {
+    wallMain: 'sterileWhite',
+    wallAlt: 'sterileWhite',
+    ceiling: 'sterileWhite',
+    trim: 'sterileWhite',
+    floor: 'sterileWhite',
+    floorAlt: 'sterileWhite',
+    hazard: 'hazardClean',
+    doorSurround: 'sterileWhite',
+    doorPanel: 'sterileWhite',
+    doorGlassBar: 'sterileWhite',
+    pipeAccent: 'sterileWhite',
+    pipeMain: 'sterileWhite',
+    metal: 'sterileWhite',
+  },
 };
 
 /** Used when a piece has no area (corridors, test rooms): the docking ring look. */
@@ -222,6 +242,8 @@ export interface ResolvedPalette {
   doorGlassBar: THREE.MeshStandardMaterial;
   pipeAccent: THREE.MeshStandardMaterial;
   pipeMain: THREE.MeshStandardMaterial;
+  /** The palette's `metal`, or null where bare steel keeps its own material. */
+  metal: THREE.MeshStandardMaterial | null;
   /** True when `params.material` replaced the area's main surfaces. */
   overridden: boolean;
 }
@@ -273,9 +295,10 @@ export function resolvePalette(params: PieceParams, m: Materials): ResolvedPalet
     doorGlassBar: m[pal.doorGlassBar ?? 'paintBone'],
     pipeAccent: m[pal.pipeAccent ?? 'paintTeal'],
     pipeMain: m[pal.pipeMain ?? 'paintDark'],
+    metal: pal.metal ? m[pal.metal] : null,
     overridden: overrideKey !== undefined,
   };
 }
 
 /** Floor materials that make sense as a tiled floor; other palette floors fall back to `labTile` for `floor_tiles`. */
-export const TILE_FLOOR_KEYS: readonly PaletteMaterialKey[] = ['labTile', 'tileBroken', 'tileWall', 'tileWashroom'];
+export const TILE_FLOOR_KEYS: readonly PaletteMaterialKey[] = ['labTile', 'tileBroken', 'tileWall', 'tileWashroom', 'sterileWhite'];

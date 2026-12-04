@@ -1,0 +1,65 @@
+{
+  "id": "W2",
+  "name": "Research Spine",
+  "area": "research",
+  "height": 5.15,
+  "visibleFrom": ["W5a", "W5b", "W4", "W3", "W9"],
+  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.006, "reverb": "corridor" },
+  "layout": {
+    "cells": [
+      [21, 13], [22, 13], [21, 14], [22, 14], [21, 15], [22, 15], [21, 16], [22, 16], [21, 17], [22, 17],
+      [21, 18], [22, 18], [21, 19], [22, 19], [21, 20], [22, 20], [21, 21], [22, 21]
+    ],
+    "walls": ["wall_plain"],
+    "ceiling": "ceiling_tunnel_padded",
+    "ceilingParams": {
+      "21,13": { "side": "w", "opening": "door" },
+      "22,13": { "side": "e" },
+      "21,14": { "side": "w", "opening": "door" },
+      "22,14": { "side": "e", "opening": "glass" },
+      "21,15": { "side": "w", "opening": "glass" },
+      "22,15": { "side": "e", "opening": "door" },
+      "21,16": { "side": "w" },
+      "22,16": { "side": "e" },
+      "21,17": { "side": "w" },
+      "22,17": { "side": "e", "opening": "door" },
+      "21,18": { "side": "w", "opening": "door" },
+      "22,18": { "side": "e", "opening": "glass" },
+      "21,19": { "side": "w" },
+      "22,19": { "side": "e", "opening": "door" },
+      "21,20": { "side": "w" },
+      "22,20": { "side": "e", "opening": "glass" },
+      "21,21": { "side": "w" },
+      "22,21": { "side": "e" }
+    },
+    "open": ["21,15,w", "22,14,e", "22,18,e", "22,20,e", "22,21,s"],
+    "fixtures": [[22, 13], [21, 15], [22, 17], [21, 19], [22, 21]],
+    "extraPieces": [
+      { "kit": "wall_plain", "cell": [22, 1, 21], "rot": 180, "params": { "height": 1.15 } }
+    ]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 14, "range": 14, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 14, "range": 14, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "slot": 2, "pattern": "steady", "color": "#f6f9fb", "intensity": 14, "range": 14, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "slot": 3, "pattern": "steady", "color": "#f6f9fb", "intensity": 14, "range": 14, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "slot": 4, "pattern": "steady", "color": "#f6f9fb", "intensity": 14, "range": 14, "shaft": 0, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 53], "rot": 270, "params": { "phase": 0.00, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 53], "rot": 90, "params": { "phase": 1.57, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 59], "rot": 270, "params": { "phase": 3.14, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 59], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 65], "rot": 270, "params": { "phase": 0.00, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 65], "rot": 90, "params": { "phase": 1.57, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 71], "rot": 270, "params": { "phase": 3.14, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 71], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 77], "rot": 270, "params": { "phase": 0.00, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 77], "rot": 90, "params": { "phase": 1.57, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [84.88, 3.3, 83], "rot": 270, "params": { "phase": 3.14, "beamLength": 3.4, "light": false, "event": "wing:sirens" } },
+    { "kit": "transit_rotating_beacon", "pos": [91.12, 3.3, 83], "rot": 90, "params": { "phase": 4.71, "beamLength": 3.4, "light": false, "event": "wing:sirens" } }
+  ],
+  "anchors": [
+    { "id": "wing_vaults_jump", "pos": [86, 0, 66], "yaw": 0 }
+  ]
+}

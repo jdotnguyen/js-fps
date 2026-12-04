@@ -289,6 +289,36 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
 ];
 
+/** The freight encounter's jumps (ep02-freight-storage): the anchor each lands at and the encounter flags it sets. */
+const FREIGHT_JUMPS: Readonly<Record<string, { anchor: string; flags: Record<string, boolean> }>> = {
+  freight_entry: { anchor: 'freight_entry', flags: {} },
+  freight_dark: { anchor: 'freight_drag_view', flags: { freight_blackout: true } },
+  freight_booth: { anchor: 'freight_booth', flags: { freight_blackout: true } },
+  freight_open: { anchor: 'freight_booth', flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true } },
+  freight_cover: { anchor: 'freight_cover', flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true } },
+};
+
+/** The research wing's jumps (ep02-research-wing D7): the anchor each lands at, inside its room facing into it. */
+const WING_JUMPS: Readonly<Record<string, string>> = {
+  wing_dock: 'wing_dock_jump',
+  wing_lab: 'wing_lab_jump',
+  wing_offices: 'wing_offices_jump',
+  wing_vaults: 'wing_vaults_jump',
+  wing_lobby: 'wing_lobby_jump',
+  wing_service: 'wing_service_jump',
+  wing_decon: 'wing_decon_jump',
+  wing_dock_decon: 'wing_dock_decon_jump',
+  wing_r16c: 'r16_dispatch',
+};
+
+/** The doors a wing jump opens, so the whole blockout can be walked from any landing. The vault doors stay shut. */
+const WING_DOORS = [
+  'D_R16c_W0', 'D_W0_W1', 'D_W0_W6', 'D_W1_W2', 'D_W2_W4', 'D_W2_W3', 'D_W2_W9', 'D_W9_W8', 'D_W2_freight', 'D_freight_entry', 'D_W6_freight',
+];
+
+/** The anchor a freight or wing jump lands at, or null for any other jump. */
+const anchorJump = (jump: string): string | null => FREIGHT_JUMPS[jump]?.anchor ?? WING_JUMPS[jump] ?? null;
+
 /**
  * The room a session starts in (body-model-streaming "A session loads only what is near its start", openspec
  * stream-cast-body-models D8): a loaded save's position, a debug jump's landing, or the level's player start.
@@ -301,7 +331,10 @@ function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | nu
     return roomOf(x, y, z) ?? level.source.playerStart.room;
   }
   if (jump) {
-    const ref = jump === 'drop' ? 'anchor:kitchen_stand' : jump === 'hydro' ? (level.anchor('cp_round_hydro') ? 'anchor:cp_round_hydro' : 'anchor:hydro_entry') : DEBUG_JUMPS.find(([k]) => k === jump)?.[1];
+    const landing = anchorJump(jump);
+    const ref = landing
+      ? `anchor:${landing}`
+      : jump === 'drop' ? 'anchor:kitchen_stand' : jump === 'hydro' ? (level.anchor('cp_round_hydro') ? 'anchor:cp_round_hydro' : 'anchor:hydro_entry') : DEBUG_JUMPS.find(([k]) => k === jump)?.[1];
     if (ref?.startsWith('anchor:')) {
       const anchor = level.anchor(ref.slice(7));
       if (anchor) return roomOf(anchor.pos.x, anchor.pos.y, anchor.pos.z);
@@ -1193,7 +1226,15 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         wakeDebris = debris;
       }
     }
-    const soloLevel = level?.id === 'freight_storage';
+    // Freight storage (ep02-research-wing D5): its encounter runs wherever the level has the hall. A level with the hall is
+    // Episode 2's research wing, where Josh walks alone: the squad stays out of the whole level.
+    const freightOn = level?.source.rooms.some((r) => r.id === 'freight_hall') ?? false;
+    const solo = freightOn;
+    /** Hide the mates' bodies, never the squad's group: a hidden body keeps its weapon light in the scene, dark,
+     *  so the count of scene lights, and with it every lit material's program, stays as the loading screen built it. */
+    const hideMates = (): void => {
+      for (const m of squad?.mates ?? []) m.body.group.visible = false;
+    };
     let freightCam: { at: THREE.Vector3; lookAt: THREE.Vector3; shake: number; fov: number | null } | null = null;
     /** A freight cutscene has zoomed the camera (`fov`): it eases back to the player's setting once the scene lets go. */
     let freightFovOn = false;
@@ -1202,7 +1243,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     let stalkerIdleLoop: ReturnType<AudioEngine['loop']> | null = null;
     let stalkerPurrLoop: ReturnType<AudioEngine['loop']> | null = null;
 
-    if (soloLevel && level && collisionWorld) {
+    if (freightOn && level && collisionWorld) {
       const freightLevel = level;
       // Preload freight ambience, machinery, horror cues, and Stalker sounds up front so frame-1 cues never drop.
       await audio.loadSamples({
@@ -1489,11 +1530,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       flags: () => game.flags,
       gameOver: () => player.damage(1e6),
     });
-    if (!soloLevel) {
-      scene.add(squad.group);
-    } else {
-      squad.group.visible = false;
-    }
+    scene.add(squad.group);
     motionScene.flags = () => game.flags;
     const SQUAD_PROFILE: Record<string, string> = { engineer: 'giles', medic: 'okafor' };
     events.on('sequence:started', ({ id }) => motionScene.startSequence(id));
@@ -1616,7 +1653,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
     level?.setActors(function* () {
       for (const e of enemies!.director.list) if (e.alive && e.state !== 'dormant' && e.state !== 'playDead') yield e.position;
-      if (!soloLevel) {
+      if (!solo) {
         for (const m of squad!.mates) yield m.position;
       }
       for (const id of npcs!.ids()) {
@@ -1627,7 +1664,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     events.on('game:restarted', () => {
       npcs!.reset();
-      if (!soloLevel) squad!.requestPlacement();
+      if (!solo) squad!.requestPlacement();
     });
 
     const sidearmUp = (): boolean => !freightThrows?.blocksWeapon && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
@@ -2571,41 +2608,32 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           );
         });
       }
-      if (jump && level?.id === 'freight_storage') {
-        const freightJumps: Record<string, { anchor: string; flags: Record<string, boolean> }> = {
-          freight_entry: { anchor: 'freight_entry', flags: {} },
-          freight_dark: { anchor: 'freight_drag_view', flags: { freight_blackout: true } },
-          freight_booth: { anchor: 'freight_booth', flags: { freight_blackout: true } },
-          freight_open: {
-            anchor: 'freight_booth',
-            flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true },
-          },
-          freight_cover: {
-            anchor: 'freight_cover',
-            flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true },
-          },
-        };
-        const target = freightJumps[jump];
-        if (target) {
-          const off = events.on('game:mode', ({ mode }) => {
-            if (mode !== 'playing') return;
-            off();
-            timers.push(
-              setTimeout(() => {
-                sequences?.cancelAll();
-                hud.setFade(0, 0.4);
-                delete game.flags['freight_blackout'];
-                delete game.flags['freight_hoist_parked'];
-                delete game.flags['freight_grille_open'];
-                delete game.flags['freight_escaped'];
-                Object.assign(game.flags, target.flags);
-                const at = level!.anchor(target.anchor);
-                if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
-                events.emit('freight:sync', {});
-              }, 200),
-            );
-          });
-        }
+      const landing = jump && level && freightOn ? anchorJump(jump) : null;
+      if (jump && level && landing) {
+        // A freight or wing jump (ep02-research-wing D5, D7): Episode 1's opening counts as played so none of it starts,
+        // the squad is left behind, and a wing jump opens every wing door but the vaults'.
+        const freight = FREIGHT_JUMPS[jump];
+        const base: Record<string, boolean> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
+        const off = events.on('game:mode', ({ mode }) => {
+          if (mode !== 'playing') return;
+          off();
+          timers.push(
+            setTimeout(() => {
+              sequences?.cancelAll();
+              hud.setFade(0, 0.4);
+              Object.assign(game.flags, base);
+              delete game.flags['freight_blackout'];
+              delete game.flags['freight_hoist_parked'];
+              delete game.flags['freight_grille_open'];
+              delete game.flags['freight_escaped'];
+              if (freight) Object.assign(game.flags, freight.flags);
+              else for (const id of WING_DOORS) level!.setDoor(id, 'open');
+              const at = level!.anchor(landing);
+              if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
+              if (freight) events.emit('freight:sync', {});
+            }, 200),
+          );
+        });
       } else if (jump && jump !== 'drop' && jump !== 'hydro' && level) {
         const base: Record<string, boolean | number> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
         const steps = DEBUG_JUMPS;
@@ -2801,10 +2829,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           sequences?.update(dt);
           enemies!.update(dt);
           juggernaut?.update(dt);
-          if (!soloLevel) squad!.update(dt, camera.position);
+          if (!solo) squad!.update(dt, camera.position);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
           // After the director: it moves and animates held mates, and hides the ones out of range.
-          if (!soloLevel) squad!.syncWeaponLights();
+          if (solo) hideMates();
+          squad!.syncWeaponLights();
           syncAmbiencePhase();
           overheard!.update(dt);
           ambientPa?.update(dt);
@@ -3136,7 +3165,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     world.group.traverse((o) => {
       if (o.name.startsWith('room:') || o.name === 'exterior' || o === world!.group) reveal(o);
     });
-    if (!soloLevel) reveal(squad.group);
+    reveal(squad.group);
     reveal(npcs.group);
     reveal(enemies.director.group);
     reveal(viewmodel.group);

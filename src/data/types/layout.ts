@@ -59,6 +59,8 @@ export const layoutShape = {
   /** Ceiling tile kit (default `ceiling`; `ceiling_pipes` alternates with plain `ceiling`) and its `params.material`. */
   ceiling: optional(str),
   ceilingMaterial: optional(str),
+  /** Per-cell ceiling params keyed `"x,z"` (a tunnel ceiling's side and opening). */
+  ceilingParams: optional(record(params)),
   /** Wall finishes, picked per cell side by a hash (default `wall_panel`, `wall_plain`). */
   walls: optional(arr(str)),
   /** Per-side wall kits and params keyed `"x,z,side"` (a window, a glass partition), and `params.material` for the rest. */
@@ -89,7 +91,7 @@ export const layoutValidator: Validator<RoomLayout> = (v, p) => {
     if (!m) throw new ValidationError(path, `expected a ${what} key like "${what === 'cell' ? '4,3' : '4,3,n'}", got "${key}"`);
     if (!cells.has(`${m[1]},${m[2]}`)) throw new ValidationError(path, `cell ${m[1]},${m[2]} is not one of the room's cells`);
   };
-  for (const field of ['floorOverride', 'floorParams'] as const) for (const k of Object.keys(layout[field] ?? {})) inRoom(k, `${p} > ${field} > ${k}`, CELL, 'cell');
+  for (const field of ['floorOverride', 'floorParams', 'ceilingParams'] as const) for (const k of Object.keys(layout[field] ?? {})) inRoom(k, `${p} > ${field} > ${k}`, CELL, 'cell');
   for (const field of ['wallOverride', 'wallParams'] as const) for (const k of Object.keys(layout[field] ?? {})) inRoom(k, `${p} > ${field} > ${k}`, EDGE, 'cell side');
   (layout.open ?? []).forEach((k, i) => inRoom(k, `${p} > open[${i}]`, EDGE, 'cell side'));
   (layout.fixtures ?? []).forEach(([x, z], i) => inRoom(`${x},${z}`, `${p} > fixtures[${i}]`, CELL, 'cell'));

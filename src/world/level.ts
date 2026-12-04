@@ -1034,7 +1034,7 @@ export class Level implements World, CaptureHost {
         // A sunken room (level-kit spec) builds every piece from `floorY`, one ceiling-height taller, so the
         // ceiling stays at `height` and walls reach down to the floor without a seam at deck level.
         const matrix = floorY !== 0 ? new THREE.Matrix4().makeTranslation(0, floorY, 0).multiply(cellMatrix(cell, rot)) : cellMatrix(cell, rot);
-        const params: PieceParams = { height: height - floorY, ...(r.area !== undefined ? { area: r.area } : {}), ...(piece.params ?? {}) };
+        const params: PieceParams = { height: height - floorY, ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(piece.params ?? {}) };
         const out = registry.create(piece.kit, params, rng.fork(`${r.id}:${piece.kit}:${cell.join(',')}`), m);
         const hullHeight = (piece.kit.startsWith('wall_') || piece.kit.startsWith('ceiling')) && typeof params.height === 'number' ? params.height : height - floorY;
         if (r.hull !== false) hull.addPiece(r.id, cell, piece.kit, rot, hullHeight, out.sockets, floorY);
@@ -1082,7 +1082,7 @@ export class Level implements World, CaptureHost {
         this.paSpeakers.push({ id: prop.params.id, room: r.id, position: grillePosition(matrix),
           ...(typeof adjacentRoom === 'string' ? { adjacentRoom } : {}) });
       }
-      const params: PieceParams = { ceiling: height - prop.pos[1], ...(r.area !== undefined ? { area: r.area } : {}), ...(prop.params ?? {}) };
+      const params: PieceParams = { ceiling: height - prop.pos[1], ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(prop.params ?? {}) };
       // A door sign reads the far room's wing and name from the level data, so a rename needs no other edit (D5).
       if (prop.kit === 'door_sign') Object.assign(params, resolveDoorSign(this.source, r.id, prop.params?.['door']));
       const out = registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
@@ -1745,8 +1745,9 @@ export class Level implements World, CaptureHost {
     const height = Math.max(a.height, b.height);
     const cellPt = new THREE.Vector3(d.cell[0] * CELL, d.cell[1] * DECK_H + 1, d.cell[2] * CELL);
     const aIsFront = a.cells.some((box) => box.containsPoint(cellPt));
-    const frontArea = aIsFront ? a.data.area : b.data.area;
-    const backArea = aIsFront ? b.data.area : a.data.area;
+    // A door takes each side's kit palette: the room's own, else its area's (ep02-research-wing D9).
+    const frontArea = aIsFront ? (a.data.palette ?? a.data.area) : (b.data.palette ?? b.data.area);
+    const backArea = aIsFront ? (b.data.palette ?? b.data.area) : (a.data.palette ?? a.data.area);
     let ref: DoorRuntime | null = null;
     const visual = buildDoor(
       d.kit,
@@ -2875,7 +2876,7 @@ export class Level implements World, CaptureHost {
         const dir: 'open' | 'close' = d.open < d.target ? 'open' : 'close';
         if (d.moving !== dir) {
           d.moving = dir;
-          this.deps.events.emit('door:move', { id: d.data.id, kit: d.data.kit, dir, progress: d.open, position: d.center.clone() });
+          this.deps.events.emit('door:move', { id: d.data.id, kit: d.data.kit, dir, progress: d.open, position: d.center.clone(), ...(typeof d.data.params?.['openSfx'] === 'string' ? { openSfx: d.data.params['openSfx'] } : {}), ...(typeof d.data.params?.['openSfxGain'] === 'number' ? { openSfxGain: d.data.params['openSfxGain'] } : {}) });
         }
         d.open = dir === 'open' ? Math.min(d.target, d.open + speed) : Math.max(d.target, d.open - speed);
         const e = d.open * d.open * (3 - 2 * d.open);

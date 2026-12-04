@@ -27,7 +27,7 @@ Nothing below is committed to git; Justin reviews and commits himself. Never run
 - Systems: scripted camera `playerFrame` (6 deg give), speech overlap lane, TAG FM radio
   (`src/audio/radio.ts`, track in `public/assets/audio/music/tag-fm/`), tutorial pop-ups,
   access gating + key items, enemy AI + director + spawn groups (`src/ai/enemy*.ts`), squad
-  combat/tasks/revive/biometric/reveal hooks + scripted NPCs + cast looks (`src/ai/squad*.ts`,
+  combat/tasks/revive/biometric hooks + scripted NPCs + cast looks (`src/ai/squad*.ts`,
   `npcs.ts`, `castLooks.ts`), map/objectives/hints/barks/pickups (`src/ui/map*`,
   `src/game/guidance.ts`), speech + subtitles wired in main.ts, whole level
   `src/data/episodes/ep01/levels/slice01/` (try `?level=slice01`; names in ADR-0014's "map as built" note).
@@ -55,11 +55,9 @@ B. Action half (ADR-0014 beats 3-8): shotgun as a weapon pickup in R07a (pistol 
    R05 first contact (no fight since trim-lab-wing-encounters: the Voss creature escapes Lab B in the drop's
    blackout and is heard in the ducts); R06 cover-me (Giles bypass task, the escaped creature drops out of the duct,
    90 HP); R07/R08 armory (no play-dead any more),
-   Priya's attack through clear glass (she dies on screen; reworked 2026-11-21 as the `mauled` kill), Giles's panel + bandage; R09 biometric door, wading slowdown, valve
-   (Mara moment); R11 climax (30 s task, 14 enemies, max 8, a hero); cliffhanger reveal
-   (fluid trail, Okafor steps toward Giles, "Stay back, Tomas."), title card, then the
-   stinger on a fullscreen camera feed (the bloom raises Priya's corpse), then endEpisode. Raise `giles.infectionStage` 1/2/3/4
-   at the beats in ADR-0022.
+   Priya's attack through clear glass (she dies on screen; reworked 2026-11-21 as the `mauled` kill), Giles's panel; R09 biometric door, wading slowdown, valve
+   (Mara moment); R11 climax (30 s task, 14 enemies, max 8, a hero); title card, then the
+   stinger on a fullscreen camera feed (the bloom raises Priya's corpse), then endEpisode.
 Then: headless tests for every beat chain + skips, ADR progress notes, and a playtest checklist
 for Justin.
 
@@ -68,7 +66,7 @@ for Justin.
 - Nothing has been seen in a browser: playtest `?level=slice01`, `?level=kit_test&enemies=shambler:3,hero,playDead&debug`, `?debug&seq=cutscene_test`.
 
 ## Update (later 2026-11-17)
-Done since: Giles bandage/veins/sweat (`castTells.ts`), gore clip plane, `cp_climax_won` + `reveal_restore`, `quiet_restore`, the silent researcher walk-by, TAG FM in the R05 ruin. Also done: Priya's drag is a rope (`npcDrag`, lying pose, no gait; `attachToTrack` accepts anchor lists), a manual save mid-reveal and a death restart into `cp_climax_won` both replay the reveal (`running:<id>` flag in `if`, `onRestart` re-fires restores). Suite 431/431. Still open: nothing has been seen in a browser. See `docs/PLAYTEST.md`.
+Done since: gore clip plane, `cp_climax_won`, `quiet_restore`, the silent researcher walk-by, TAG FM in the R05 ruin. Also done: Priya's drag is a rope (`npcDrag`, lying pose, no gait; `attachToTrack` accepts anchor lists), a manual save mid-scene and a death restart into a checkpoint both replay the running scene (`running:<id>` flag in `if`, `onRestart` re-fires restores). Suite 431/431. Still open: nothing has been seen in a browser. See `docs/PLAYTEST.md`.
 
 ## Update (2026-11-19, commons pass)
 - R02 Commons rebuilt as a cafeteria lounge (galley + servery + menu board, self-serve wall, dining under pendants, window bar SW, rug lounge SE with the TV on the east wall). New kit props in `kit/slice.ts`: `servery`, `menu_board`, `drink_station`, `bin_station`, `rug`, `pendant_light`, `bar_counter`, `wall_clock`, `planter`; `dining_table` takes `caddy`.
@@ -77,7 +75,7 @@ Done since: Giles bandage/veins/sweat (`castTells.ts`), gore clip plane, `cp_cli
 - The level generator (retired since by split-level-data) now carries the hand edits that had been made straight to `slice01.json` (R01 security post, steel walls and ceilings, R04/R06 danger signs, R12d washroom tiles) via new room options `wallMaterial` / `ceilingMaterial`. Edit the generator, not the JSON. Other sessions were editing the JSON at the same time, so only R02 was spliced in this pass. A full regen would drop JSON-only edits (e.g. ADR-0028 walks) unless they are ported first.
 
 ## Update (2026-11-21, overhaul-priya-r08-death: room and kill engine)
-- R07 reworked (change `overhaul-priya-r08-death`, design decisions 22-31): one scene from entering the security office to the aftermath (`sec_glass`; `armory_auto`, `sec_glass_near` and `sec_rescue` are gone). R08 is lit on backup power (its own circuit). A room intercom (`src/audio/intercom.ts`, a `pa_speaker` prop with `intercom: 'medbay'` in R07) relays R08 and R08b; the `intercom` and `voiceProject` sequence steps switch it and hold Okafor's voice at 3.5 m. New `medbay` score (`src/audio/scores/medbay.ts`) on the vitals monitor's 0.8 s beat. Dialogue lines can carry a `direction` (VO acting note only). Giles is no longer infected in R06/R07; the cliffhanger still transforms him until it is rewritten.
+- R07 reworked (change `overhaul-priya-r08-death`, design decisions 22-31): one scene from entering the security office to the aftermath (`sec_glass`; `armory_auto`, `sec_glass_near` and `sec_rescue` are gone). R08 is lit on backup power (its own circuit). A room intercom (`src/audio/intercom.ts`, a `pa_speaker` prop with `intercom: 'medbay'` in R07) relays R08 and R08b; the `intercom` and `voiceProject` sequence steps switch it and hold Okafor's voice at 3.5 m. New `medbay` score (`src/audio/scores/medbay.ts`) on the vitals monitor's 0.8 s beat. Dialogue lines can carry a `direction` (VO acting note only).
 - R07/R07a/R08/R08b re-staged (change `overhaul-priya-r08-death`, design decisions 10-12): props out of the walls and off the doors, the glass door `D_R07_R08` (sealed) replaces the east medbay pane, the new `instrument_cart` kit piece is the slam stage, Jay's glass spot is 2.28 m from the cart top. `slice01.test.ts` checks placement, the clear stage and lane, the shotgun facing the armory door, and Jay's sightline. The level generator now also emits the `look: 'lab_creature'` contact spawn, so a regen keeps it.
 - Kill kinds are now three: `grownInside`, `converted` and `mauled` (`src/data/types/kills.ts`, `src/ai/npcKills.ts`). A `mauled` kill has an `attacker` (an NPC id on the `kill` step) and named `marks` (level refs). Its beat events drive both bodies: `pin`, `grip` (hand on a victim joint, or `release`), `attackerPose`, `haulTo` (`faceMark` on arrival), `slam` (windup, strike, head held on the mark, then `kill:impact {n}`), `throw` (into a glass mark, then a slide to the floor) and `drag`. Beats can end `until: 'impacts'`, and `lines` give the victim's voice per impact (`kill:say` / `kill:cut`, wired to speech in `main.ts`). The grip is kinematic: after every body has moved (`KillDirector.lateUpdate`), her gripped joint goes back into the hand (at most 0.5 m a frame).
 - `noticed: { kind: 'stare', at, hold, target: 'player' }` on a `mauled` style: once, during the first beat's approach, the attacker stops and stares at Jay; `kill:notice` brings it forward; the walk makes up the time, so the grab never moves.

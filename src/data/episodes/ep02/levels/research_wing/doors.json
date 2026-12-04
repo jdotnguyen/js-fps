@@ -1,0 +1,219 @@
+{
+  "doors": [
+    {
+      "id": "D_R16b_R16c",
+      "kit": "pressure_slide",
+      "between": [
+        "W16b",
+        "R16c"
+      ],
+      "cell": [
+        17,
+        0,
+        11
+      ],
+      "rot": 180,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_R16c_W0",
+      "kit": "pressure_slide",
+      "between": [
+        "R16c",
+        "W0"
+      ],
+      "cell": [
+        17,
+        0,
+        12
+      ],
+      "rot": 270,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_W0_W1",
+      "kit": "pressure_slide",
+      "between": [
+        "W0",
+        "W1"
+      ],
+      "cell": [
+        18,
+        0,
+        12
+      ],
+      "rot": 270,
+      "state": "closed"
+    },
+    {
+      "id": "D_W0_W6",
+      "kit": "pressure_slide",
+      "between": [
+        "W0",
+        "W6"
+      ],
+      "cell": [
+        18,
+        0,
+        12
+      ],
+      "rot": 180,
+      "state": "closed"
+    },
+    {
+      "id": "D_W1_W2",
+      "kit": "pressure_slide",
+      "between": [
+        "W1",
+        "W2"
+      ],
+      "cell": [
+        20,
+        0,
+        13
+      ],
+      "rot": 270,
+      "state": "closed"
+    },
+    {
+      "id": "D_W2_W9",
+      "kit": "pressure_slide",
+      "between": [
+        "W2",
+        "W9"
+      ],
+      "cell": [
+        21,
+        0,
+        21
+      ],
+      "rot": 180,
+      "state": "closed"
+    },
+    {
+      "id": "D_W9_W8",
+      "kit": "pressure_slide",
+      "between": [
+        "W9",
+        "W8"
+      ],
+      "cell": [
+        21,
+        0,
+        22
+      ],
+      "rot": 180,
+      "state": "closed"
+    },
+    {
+      "id": "D_W2_W5a",
+      "kit": "bulkhead",
+      "between": [
+        "W2",
+        "W5a"
+      ],
+      "cell": [
+        21,
+        0,
+        14
+      ],
+      "rot": 90,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_W2_W5b",
+      "kit": "bulkhead",
+      "between": [
+        "W2",
+        "W5b"
+      ],
+      "cell": [
+        22,
+        0,
+        15
+      ],
+      "rot": 270,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_W2_W4",
+      "kit": "glass_slide",
+      "between": [
+        "W2",
+        "W4"
+      ],
+      "cell": [
+        22,
+        0,
+        17
+      ],
+      "rot": 270,
+      "state": "closed"
+    },
+    {
+      "id": "D_W2_W3",
+      "kit": "glass_slide",
+      "between": [
+        "W2",
+        "W3"
+      ],
+      "cell": [
+        22,
+        0,
+        19
+      ],
+      "rot": 270,
+      "state": "closed"
+    },
+    {
+      "id": "D_W2_freight",
+      "kit": "pressure_slide",
+      "between": [
+        "W2",
+        "freight_entry_hall"
+      ],
+      "cell": [
+        21,
+        0,
+        18
+      ],
+      "rot": 90,
+      "state": "closed"
+    },
+    {
+      "id": "D_freight_entry",
+      "kit": "pressure_slide",
+      "between": [
+        "freight_entry_hall",
+        "freight_hall"
+      ],
+      "cell": [
+        18,
+        0,
+        18
+      ],
+      "rot": 90,
+      "state": "closed"
+    },
+    {
+      "id": "D_W6_freight",
+      "kit": "pressure_slide",
+      "between": [
+        "W6",
+        "freight_exit_vestibule"
+      ],
+      "cell": [
+        18,
+        0,
+        15
+      ],
+      "rot": 180,
+      "state": "closed"
+    }
+  ],
+  "vents": []
+}

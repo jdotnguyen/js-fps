@@ -111,15 +111,34 @@ the episode's id, number, title and starting level.
 - **WHEN** one agent edits Episode 1's level and another edits Episode 2's dialogue
 - **THEN** neither changes a file inside the other episode's folder
 
+### Requirement: Each episode owns its levels
+Every level an episode plays SHALL live in that episode's folder; no level SHALL be shared between episodes or moved
+to the shared levels folder, which holds test levels only. A later episode playing where an earlier one was built SHALL
+build its own level, copying the rooms it needs. The earlier episode's level SHALL stay where it is, keep its way into
+the new place shut as a dead end, and gain no room, door or asset only the later episode uses (user, 2026-12-03).
+
+#### Scenario: Episode 2 plays behind an Episode 1 door
+- **WHEN** Episode 2 needs rooms beyond a door that Episode 1 keeps shut
+- **THEN** those rooms, and a copy of any Episode 1 room Episode 2 also plays in, go in a level inside Episode 2's folder
+- **AND** Episode 1's level is not moved, keeps that door shut, and gains no Episode 2 room
+
+#### Scenario: Two episodes in one station
+- **WHEN** both episodes take place in the same station
+- **THEN** each episode still has its own level files in its own folder, and `src/data/levels/` gains no episode level
+
 ### Requirement: Shared content stays shared
 Content that more than one episode can use (characters, creatures, poses, motion capture, body models, items, enemies,
 kills, difficulty, key bindings, speakers, UI text, scores, room foley, the modular kit, test sequences and test levels)
 SHALL stay outside the episode folders. Episode-only content that a second episode starts using SHALL move to the shared
-folders rather than be copied.
+folders rather than be copied, except levels and their rooms (see "Each episode owns its levels").
 
 #### Scenario: A second episode reuses a file
 - **WHEN** Episode 2 needs a dialogue file that only Episode 1 used so far
 - **THEN** the file moves to the shared folder and exists once
+
+#### Scenario: A second episode reuses a room
+- **WHEN** Episode 2 needs a room that Episode 1's level has
+- **THEN** Episode 2's level gets its own copy of that room, and Episode 1's level stays in Episode 1's folder
 
 ### Requirement: Content ids stay unique across episodes
 Level ids, sequence ids, dialogue line ids and objective ids SHALL be unique across every episode and the shared

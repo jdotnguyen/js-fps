@@ -1,0 +1,57 @@
+{
+  "id": "R16c",
+  "name": "Arrival Dispatch",
+  "area": "transit",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.014,
+    "reverb": "small_office",
+    "ambience": "transit_dispatch"
+  },
+  "layout": {
+    "cells": [
+      [
+        16,
+        12
+      ],
+      [
+        17,
+        12
+      ]
+    ]
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#dce6f2",
+      "intensity": 12,
+      "range": 14,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#dce6f2",
+      "intensity": 12,
+      "range": 14,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true
+    }
+  ],
+  "anchors": [
+    {
+      "id": "r16_dispatch",
+      "pos": [
+        68,
+        0,
+        48
+      ],
+      "yaw": 0
+    }
+  ]
+}

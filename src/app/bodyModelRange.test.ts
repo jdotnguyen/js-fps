@@ -63,7 +63,7 @@ test('body model range: the far side of a door is its other room and what is ope
 });
 
 test('body model range: a scene streams the models of the actors it spawns, and so does the room it plays in', () => {
-  const freight = readLevel('freight_storage') as RangeLevel;
+  const freight = readLevel('research_wing') as RangeLevel;
   const r = new BodyModelRange(freight, readSequences(), streamed);
   assert.ok(streamed('freight_sci_a'), 'freight_sci_a is a streamed model');
   assert.ok(r.scenes.get('freight_storage_cutscene1')?.has('freight_sci_a'), 'Cutscene 1 needs Neil Ashby');

@@ -324,9 +324,9 @@ stay true, but the post-credits scene no longer shows them.*
   The downloads are outside the repo, in the user's Downloads folder:
   `nathan_animated_003_-_walking_3d_man.glb` (1.8 MB) and `nathan-animated-003-walking-3d-man/`
   (`source/rp_nathan_animated_003_walking.fbx`, `textures/rp_nathan_animated_003_dif.jpeg`).
-- **Where he dies** [Decided]: in the hallway past `D_R16b_R16c`, not with the bodies in `R16b`. `R16c` (Arrival
-  Dispatch) is a placeholder for that hallway, which leads on into a port wing of the station that Episode 2 adds.
-  Episode 1 never shows it: the door stays shut and Jay never leaves the train.
+- **Where he dies** [Decided; place changed by the 2026-12-03 amendment below]: in `R16c` (Arrival Dispatch), by
+  `D_R16b_R16c`, not with the bodies in `R16b`. `R16c` leads on into TAG's research wing, which Episode 2 adds.
+  Episode 1 never shows it: the doors stay shut and Jay never leaves the train.
 - **The cut** [Proposed]: his part cuts to black a few steps past that door, as he runs for the port. When Jay opens the
   door in Episode 2, Josh is slumped against the hallway wall (`corpseWallSlump`) where the cut left him. Use one anchor
   for both, so the cut and the body stay together, and place him in the opening door's sightline, not on the threshold.
@@ -402,3 +402,45 @@ stay true, but the post-credits scene no longer shows them.*
   not: this is what Topside meant by "they're resting". The aftermath card says so without naming the bloom.
 - **Episode 2's cold open text** [Decided]: lead lines "TAG SURVEY VESSEL · DIVE CONTROL" and "DAY 11 · TRENCH WALL ·
   HELMET CHANNEL 2"; aftermath "CORES RECOVERED: 4 · DIVE TEAM: NOT RECOVERED"; then "SEVENTEEN DAYS LATER".
+
+## Amendment (2026-12-03, Episode 2: the research wing)
+*Planned in [ep02-research-wing](../openspec/changes/ep02-research-wing/proposal.md); its blockout is Episode 2's own level, `research_wing`
+(`?level=research_wing&debug&slot=scratch&jump=wing_dock`, `docs/PLAYTEST.md`). It replaces the "port wing" of the
+2026-11-30 amendment: Josh's day happens in TAG's research wing, behind `R16c`, and his "Errand" and "The cut" notes give
+way to the beats below where they differ.*
+- **The wing** [Decided]: a clean, all-white annex south of `R16c`, in a level of Episode 2's own with its own copy of
+  `R16c` (Episode 1's level and `R16c` stay as they are). A security lobby off `R16c`'s east end; a spine hall 8 m wide and 40 m long running south to the
+  docking bay; two specimen vaults facing each other across the spine, each seen through observation glass from floor
+  to ceiling, the juggernaut's two decks tall, with a guard post between them; offices and a break room, and the
+  synthesis lab, east of the spine; freight storage off its west side; a service corridor from the freight exit back
+  into `R16c`'s south side. Episode 1's level has no wing: its door `D_R16b_R16c` stays shut as a dead end, and
+  Episode 2's `R16c` has that door shut behind the player.
+- **Arrival** [Decided]: Josh docks in the wing's own docking bay (the moon pool there, not the port's). The bay leads
+  to a calm workspace first; freight comes later.
+- **The vial puzzle** [Decided]: Voss calls him on the radio from Lab B (`R04`). In the synthesis lab he runs the
+  bio-synthesizer and makes **Batch 47**, then carries it north toward the train and Lab B, where Voss waits. All of
+  this happens before Episode 1's train reaches `R16` and before Voss dies.
+- **The vaults** [Decided]: two guards (Jay's body model) stop him at the guard post. He reads papers on their desk that
+  name the creature; he hears the juggernaut roar, muffled, behind its door. Both vaults are dim, each creature only
+  just seen pacing behind the glass. [Proposed] The papers give a scientific name as a label only (writing rule 5):
+  *Hadalophagus* sp. nov. "B-47", echoing Batch 47 and the redacted B-47 report in the sub. The muffled roars are the
+  juggernaut's own, low-passed and heavy in the bass.
+- **The radio** [Decided]: a guard checks the juggernaut's vault, finds it empty, and is killed on air with its roar.
+  Neil Ashby, a scientist, radios that he is going to hide in the freight room. He is not shown being dragged; he is
+  first seen in freight's Cutscene 1.
+- **The trails and the fire** [Decided]: back in the spine Josh finds two blood trails, one into the freight entry hall
+  (Neil's own, vanishing between the north racks where he crawls out in Cutscene 1) and a wide one north into the
+  lobby. Following the north one, a fire breaks out in the lobby and a fire shutter drops, so he takes the freight route:
+  the freight scenes as built. [Proposed] The fire is seen through the shutter's wire glass (flames, flickering light,
+  smoke, a muffled roar of fire), not in the open.
+- **The look** [Decided, 2026-12-03]: the wing is sterile white throughout, and it is sealed by two
+  sterilization rooms: one between `R16c` and the wing (both the lobby and the service corridor open off it), one
+  between the spine and the docking bay. The spine is a round tunnel lined with white padding, red sirens set
+  down its walls for the alarm. Its rooms have windows into each other: the offices and lab onto the spine,
+  the dock's sterilization room onto the spine and the bay, the lobby onto the service corridor. Freight storage keeps
+  its dark industrial look and has no windows onto the wing.
+- **The death** [Decided]: out of freight through the service corridor and the sterilization room into `R16c`, where the juggernaut, whose trail led
+  through the lobby to the concourse, kills him by `D_R16b_R16c`.
+- **Jay's pass** [Decided]: Episode 2 then cuts to Jay, who starts inside `R16c` with that door shut behind him (the
+  `research_wing` level's player start) and crosses the same wing, its
+  lobby burnt out and its halls bloodied, to uncover more of the story.

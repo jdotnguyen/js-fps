@@ -1,0 +1,67 @@
+{
+  "id": "research_wing",
+  "name": "Research Wing",
+  "seed": 2702,
+  "playerStart": {
+    "room": "R16c",
+    "pos": [
+      68,
+      0,
+      48
+    ],
+    "yaw": 0
+  },
+  "areas": {
+    "transit": "Transit Line",
+    "research": "Research Wing"
+  },
+  "rooms": [
+    "R16c",
+    "W16b",
+    "W0",
+    "W1",
+    "W2",
+    "W5a",
+    "W5b",
+    "W4",
+    "W3",
+    "W9",
+    "W8",
+    "W6",
+    "freight_entry_hall",
+    "freight_hall",
+    "freight_exit_vestibule"
+  ],
+  "checkpoints": [
+    {
+      "id": "cp_freight_entry",
+      "room": "freight_entry_hall",
+      "pos": [
+        78.5,
+        0,
+        72
+      ],
+      "yaw": 90
+    },
+    {
+      "id": "cp_freight_dark",
+      "room": "freight_hall",
+      "pos": [
+        63.8,
+        0,
+        64.6
+      ],
+      "yaw": 90
+    },
+    {
+      "id": "cp_freight_open",
+      "room": "freight_hall",
+      "pos": [
+        41,
+        2.2,
+        64.8
+      ],
+      "yaw": -90
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readLevel } from '../data/levels/readLevel.ts';
+import { contentFiles } from '../data/contentFolders.ts';
+import type { DoorData, LevelData, RoomData } from '../data/types/level.ts';
+
+// research-wing spec (openspec ep02-research-wing D1-D3, D6): the wing's rooms are Episode 2's own level, `research_wing`,
+// on the cells the design's grid gives them; they join each other, its copy of R16c and freight as the table says, and
+// Episode 1's `slice01` holds none of it.
+
+const level = readLevel('research_wing') as LevelData;
+const episode1 = readLevel('slice01') as LevelData;
+const room = (id: string): RoomData => {
+  const r = level.rooms.find((x) => x.id === id);
+  assert.ok(r, `room ${id}`);
+  return r;
+};
+
+/** Cells `x0..x1` by `z0..z1`, as "x,z". */
+const span = (x0: number, x1: number, z0: number, z1: number): string[] => {
+  const out: string[] = [];
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) out.push(`${x},${z}`);
+  return out;
+};
+
+/** Design D3's table. */
+const WING: Record<string, string[]> = {
+  W0: span(18, 18, 12, 12),
+  W1: span(19, 20, 12, 13),
+  W2: span(21, 22, 13, 21),
+  W9: span(21, 22, 22, 22),
+  W5a: span(19, 20, 14, 15),
+  W5b: span(23, 25, 14, 16),
+  W4: span(23, 25, 17, 18),
+  W3: span(23, 25, 19, 20),
+  W8: span(19, 24, 23, 25),
+  W6: span(18, 18, 13, 15),
+};
+
+/** Freight storage where the hall stands in the wing, turned 180° (design D4). */
+const FREIGHT: Record<string, string[]> = {
+  freight_hall: span(10, 17, 14, 19),
+  freight_entry_hall: span(18, 20, 18, 18),
+  freight_exit_vestibule: span(18, 19, 16, 16),
+};
+
+const cellsOf = (r: RoomData): string[] => (r.layout?.cells ?? []).map(([x, z]) => `${x},${z}`);
+
+test('every wing and freight room has exactly the cells in the design', () => {
+  for (const [id, cells] of Object.entries({ ...WING, ...FREIGHT })) assert.deepEqual(cellsOf(room(id)).sort(), [...cells].sort(), id);
+});
+
+test("R16c keeps two cells: its east cell is the wing's decontamination room, the only way in; its north door leads nowhere", () => {
+  assert.deepEqual(cellsOf(room('R16c')).sort(), ['16,12', '17,12']);
+  const out = level.doors.filter((d) => d.between.includes('R16c')).map((d) => d.id).sort();
+  assert.deepEqual(out, ['D_R16b_R16c', 'D_R16c_W0']);
+  // The door validator needs a room on each side, so the way out of Episode 2's R16c ends in a sealed one-cell stub no
+  // door but this one reaches, and the door never opens (design D6).
+  assert.deepEqual(level.doors.find((d) => d.id === 'D_R16b_R16c')?.between, ['W16b', 'R16c']);
+  assert.deepEqual(level.doors.filter((d) => d.between.includes('W16b')).map((d) => d.id), ['D_R16b_R16c']);
+  assert.deepEqual(cellsOf(room('W16b')), ['17,11']);
+  assert.equal(level.playerStart.room, 'R16c');
+});
+
+test("the wing is white: its rooms take the research palette, freight storage keeps the dock's, and no wing room sets its own wall material", () => {
+  for (const id of Object.keys(WING)) {
+    assert.equal(room(id).area, 'research', id);
+    assert.equal(room(id).palette, undefined, id);
+    assert.equal(room(id).layout?.wallMaterial, undefined, id);
+  }
+  for (const id of Object.keys(FREIGHT)) assert.equal(room(id).palette, 'dock', id);
+});
+
+test('no cell belongs to two rooms', () => {
+  const owner = new Map<string, string>();
+  const twice: string[] = [];
+  for (const r of level.rooms) {
+    for (const c of cellsOf(r)) {
+      const was = owner.get(c);
+      if (was) twice.push(`${c}: ${was} and ${r.id}`);
+      owner.set(c, r.id);
+    }
+  }
+  assert.deepEqual(twice, []);
+});
+
+/** The door's two cells, as "x,z", by its edge (rot n=0, w=90, s=180, e=270). */
+function doorCells(d: DoorData): [string, string] {
+  const [x, , z] = d.cell;
+  const [dx, dz] = ({ 0: [0, -1], 90: [-1, 0], 180: [0, 1], 270: [1, 0] } as Record<number, [number, number]>)[d.rot]!;
+  return [`${x},${z}`, `${x + dx},${z + dz}`];
+}
+
+const DOORS: Array<[id: string, a: string, b: string, aCell: string, bCell: string]> = [
+  ['D_R16c_W0', 'R16c', 'W0', '17,12', '18,12'],
+  ['D_W0_W1', 'W0', 'W1', '18,12', '19,12'],
+  ['D_W0_W6', 'W0', 'W6', '18,12', '18,13'],
+  ['D_W2_W9', 'W2', 'W9', '21,21', '21,22'],
+  ['D_W9_W8', 'W9', 'W8', '21,22', '21,23'],
+  ['D_W1_W2', 'W1', 'W2', '20,13', '21,13'],
+  ['D_W2_W5a', 'W2', 'W5a', '21,14', '20,14'],
+  ['D_W2_W5b', 'W2', 'W5b', '22,15', '23,15'],
+  ['D_W2_W4', 'W2', 'W4', '22,17', '23,17'],
+  ['D_W2_W3', 'W2', 'W3', '22,19', '23,19'],
+  ['D_W2_freight', 'W2', 'freight_entry_hall', '21,18', '20,18'],
+  ['D_freight_entry', 'freight_entry_hall', 'freight_hall', '18,18', '17,18'],
+  ['D_W6_freight', 'W6', 'freight_exit_vestibule', '18,15', '18,16'],
+];
+
+test('the doors join the rooms the design names, on the edges it gives', () => {
+  for (const [id, a, b, aCell, bCell] of DOORS) {
+    const d = level.doors.find((x) => x.id === id);
+    assert.ok(d, id);
+    assert.deepEqual(d.between, [a, b], id);
+    assert.deepEqual(doorCells(d), [aCell, bCell], id);
+    assert.ok(cellsOf(room(a)).includes(aCell) && cellsOf(room(b)).includes(bCell), `${id} stands between its rooms`);
+  }
+});
+
+test('the freight exit opens onto the hall as authored, and the vestibule leads to the service corridor', () => {
+  assert.deepEqual(room('freight_hall').layout?.open, ['17,16,e']);
+  assert.deepEqual(room('freight_exit_vestibule').layout?.open, ['18,16,w']);
+});
+
+test('the spine reaches the dock only through its decontamination room, and looks into each vault through glass', () => {
+  assert.equal(room('W9').layout?.open, undefined);
+  assert.equal(room('W5a').layout?.wallOverride?.['20,15,e'], 'wall_glass_partition');
+  assert.equal(room('W5b').layout?.wallOverride?.['23,14,w'], 'wall_glass_partition');
+});
+
+/** Every wing window (design D10): [owner, glass edge, neighbour, the neighbour's open edge]. */
+const WINDOWS: Array<[owner: string, edge: string, other: string, open: string]> = [
+  ['W5a', '20,15,e', 'W2', '21,15,w'],
+  ['W5b', '23,14,w', 'W2', '22,14,e'],
+  ['W4', '23,18,w', 'W2', '22,18,e'],
+  ['W3', '23,20,w', 'W2', '22,20,e'],
+  ['W9', '22,22,n', 'W2', '22,21,s'],
+  ['W9', '22,22,s', 'W8', '22,23,n'],
+  ['W1', '19,13,w', 'W6', '18,13,e'],
+];
+
+test('each wing room has a sealed glass window onto a neighbour, which opens that edge and sees through it', () => {
+  const OPP: Record<string, [number, number, string]> = { n: [0, -1, 's'], s: [0, 1, 'n'], e: [1, 0, 'w'], w: [-1, 0, 'e'] };
+  for (const [owner, edge, other, open] of WINDOWS) {
+    const [x, z, side] = edge.split(',');
+    const [dx, dz, back] = OPP[side!]!;
+    const at = `${owner} ${edge}`;
+    assert.equal(open, `${Number(x) + dx},${Number(z) + dz},${back}`, `${at}: the neighbour's edge faces it`);
+    assert.equal(room(owner).layout?.wallOverride?.[edge], 'wall_glass_partition', at);
+    assert.equal(room(owner).layout?.wallParams?.[edge]?.acoustic, 'sealed', at);
+    assert.ok(cellsOf(room(other)).includes(open.split(',').slice(0, 2).join(',')), `${open} is ${other}'s`);
+    assert.ok(room(other).layout?.open?.includes(open), `${other} opens ${open}`);
+    assert.ok(room(owner).visibleFrom?.includes(other) && room(other).visibleFrom?.includes(owner), `${owner} and ${other} see each other`);
+  }
+  const opens = level.rooms.filter((r) => r.id in WING).flatMap((r) => (r.layout?.open ?? []).map((e) => `${r.id} ${e}`)).sort();
+  assert.deepEqual(opens, WINDOWS.map(([, , o, e]) => `${o} ${e}`).sort(), 'no wing room opens an edge without glass across it');
+  const owners = new Set(WINDOWS.flatMap(([o, , n]) => [o, n]));
+  assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)), ['W0'], 'only W0, walled in by doors and R16b, has no window');
+});
+
+test("both vault doors are locked and R16c's door to the concourse stays shut, opened only by script", () => {
+  for (const id of ['D_W2_W5a', 'D_W2_W5b', 'D_R16b_R16c']) {
+    const d = level.doors.find((x) => x.id === id)!;
+    assert.equal(d.state, 'locked', id);
+    assert.equal(d.unlockBy, 'script', id);
+    assert.equal(d.unlockOn, undefined, `${id}: no event unlocks it`);
+  }
+});
+
+test("the juggernaut's vault is 8 m tall, and the moon pool is an opening in the dock floor", () => {
+  assert.equal(room('W5b').height, 8);
+  assert.deepEqual(room('W8').layout?.floorOverride, { '21,24': 'floor_pool_opening', '22,24': 'floor_pool_opening' });
+});
+
+test('Episode 1 holds no wing or freight room or door, and its R16c is as it was: three cells, one door to the concourse', () => {
+  const ids = new Set(Object.keys({ ...WING, ...FREIGHT }));
+  assert.deepEqual(episode1.rooms.filter((r) => ids.has(r.id)).map((r) => r.id), []);
+  assert.deepEqual(episode1.doors.filter((d) => d.between.some((r) => ids.has(r))).map((d) => d.id), []);
+  assert.deepEqual(episode1.checkpoints.filter((c) => c.id.startsWith('cp_freight')).map((c) => c.id), []);
+  assert.equal(episode1.areas?.['research'], undefined);
+  const r16c = episode1.rooms.find((r) => r.id === 'R16c')!;
+  assert.deepEqual(cellsOf(r16c).sort(), ['16,12', '17,12', '18,12']);
+  const doors = episode1.doors.filter((d) => d.between.includes('R16c'));
+  assert.deepEqual(doors.map((d) => [d.id, d.state]), [['D_R16b_R16c', 'closed']]);
+});
+
+test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Episode 1 file names a wing anchor', () => {
+  const wing = new Set(Object.values({ ...WING, ...FREIGHT }).flat());
+  const inWing = (x: number, z: number): boolean => wing.has(`${Math.round(x / 4)},${Math.round(z / 4)}`);
+  const found: string[] = [];
+  for (const r of episode1.rooms) {
+    for (const t of r.triggers ?? []) if (inWing((t.box[0][0] + t.box[1][0]) / 2, (t.box[0][2] + t.box[1][2]) / 2)) found.push(`trigger ${t.id}`);
+    for (const a of r.anchors ?? []) if (inWing(a.pos[0], a.pos[2])) found.push(`anchor ${a.id}`);
+    for (const s of r.spawns ?? []) if (inWing(s.pos[0], s.pos[2])) found.push(`spawn ${s.id}`);
+    for (const n of r.npcs ?? []) if (Array.isArray(n.at) && inWing(n.at[0], n.at[2])) found.push(`npc ${n.id}`);
+  }
+  for (const id of Object.keys(WING)) {
+    const r = room(id);
+    // The synthesis lab has its technician; nothing else in the wing has a trigger, spawn or NPC yet.
+    assert.deepEqual([r.triggers ?? [], r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [[], [], id === 'W3' ? ['synth_tech'] : []], `${id} holds no trigger, spawn or other NPC yet`);
+  }
+  const wingAnchors = Object.keys(WING).flatMap((id) => (room(id).anchors ?? []).map((a) => a.id));
+  for (const kind of ['sequences', 'dialogue'] as const) {
+    for (const f of contentFiles(kind).filter((c) => !c.key.startsWith('episodes/ep02/'))) {
+      const text = readFileSync(f.url, 'utf8');
+      for (const a of wingAnchors) if (text.includes(`"anchor:${a}"`) || text.includes(`"${a}"`)) found.push(`${f.key} names ${a}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+test('the spine is a padded tunnel whose openings stand exactly where its doors and windows are', () => {
+  const spine = room('W2');
+  assert.equal(spine.layout?.ceiling, 'ceiling_tunnel_padded');
+  const outer = (x: number): 'w' | 'e' => (x === 21 ? 'w' : 'e');
+  const expected: Record<string, { side: string; opening?: string }> = {};
+  for (const c of cellsOf(spine)) {
+    const [x, z] = c.split(',').map(Number) as [number, number];
+    const side = outer(x);
+    const edge = `${c},${side}`;
+    const door = level.doors.some((d) => d.between.includes('W2') && doorCells(d).includes(c) && doorCells(d).includes(`${x + (side === 'w' ? -1 : 1)},${z}`));
+    const glass = spine.layout?.open?.includes(edge);
+    expected[c] = { side, ...(door ? { opening: 'door' } : glass ? { opening: 'glass' } : {}) };
+  }
+  assert.deepEqual(spine.layout?.ceilingParams, expected);
+});
+
+test('six sirens down each tunnel wall, evenly spaced, off until the wing switches them on', () => {
+  const sirens = (room('W2').props ?? []).filter((p) => p.kit === 'transit_rotating_beacon');
+  for (const x of [84.88, 91.12]) {
+    const zs = sirens.filter((p) => p.pos?.[0] === x).map((p) => p.pos![2]!);
+    assert.deepEqual(zs, [53, 59, 65, 71, 77, 83], `wall at x ${x}`);
+  }
+  assert.ok(sirens.every((p) => p.params?.['light'] === false && p.params?.['event'] === 'wing:sirens'));
+});

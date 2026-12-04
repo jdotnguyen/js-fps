@@ -23,7 +23,7 @@ const MODEL = new URL('../../../../public/assets/models/infected/rusher.glb', im
 
 /** The hall's anchors, by id. */
 function anchors(): Map<string, { pos: THREE.Vector3; yaw?: number }> {
-  const level = readLevel('freight_storage') as { rooms: Array<{ anchors?: Array<{ id: string; pos: [number, number, number]; yaw?: number }> }> };
+  const level = readLevel('research_wing') as { rooms: Array<{ anchors?: Array<{ id: string; pos: [number, number, number]; yaw?: number }> }> };
   const out = new Map<string, { pos: THREE.Vector3; yaw?: number }>();
   for (const r of level.rooms) for (const a of r.anchors ?? []) out.set(a.id, { pos: new THREE.Vector3(...a.pos), ...(a.yaw !== undefined ? { yaw: a.yaw } : {}) });
   return out;
@@ -33,8 +33,9 @@ async function cutscene1() {
   const at = anchors();
   const stalker = new Stalker(await loadWithoutTextures(MODEL));
   const attacker = new StalkerAttacker(stalker);
-  // Staged as the set piece stages it: in Lane 2 behind row 2, facing east (gait yaw is the hunter's yaw + PI).
-  stalker.gait.placeAt(at.get('freight_c1_stalker')!.pos.clone(), Math.PI / 2 + Math.PI);
+  // Staged as the set piece stages it: in Lane 2 behind row 2, facing the hall's east (gait yaw is the hunter's yaw + PI).
+  // The hall stands turned 180° in the station (ep02-research-wing D4), so its east is world -x: hunter yaw -PI / 2.
+  stalker.gait.placeAt(at.get('freight_c1_stalker')!.pos.clone(), -Math.PI / 2 + Math.PI);
   const npcs = new NpcDirector({
     ctx: {
       poses: new PoseLibrary(loadPoseFile(posesJson)),
@@ -45,7 +46,7 @@ async function cutscene1() {
     },
     nav: null,
     colliders: null,
-    player: () => ({ feet: new THREE.Vector3(1.4, 0, 12), head: new THREE.Vector3(1.4, 1.62, 12) }),
+    player: () => ({ feet: new THREE.Vector3(68 - 1.4, 0, 76 - 12), head: new THREE.Vector3(68 - 1.4, 1.62, 76 - 12) }),
     emit: () => {},
     listen: () => () => {},
     sfx: () => true,
@@ -58,11 +59,11 @@ async function cutscene1() {
     return a ? { pos: a.pos } : null;
   });
   const start = at.get('freight_c1_sci_start')!;
-  npcs.spawnFromLevel([{ id: 'freight_sci_a', look: 'freight_sci_a', pos: start.pos, yaw: start.yaw ?? 0, pose: 'idle' }]);
+  npcs.spawnFromLevel([{ id: 'freight_sci_a', look: 'freight_sci_a', pos: start.pos, yaw: ((start.yaw ?? 0) * Math.PI) / 180, pose: 'idle' }]);
   await Promise.resolve();
   const marks = { out: 'freight_c1_out', grab: 'freight_c1_grab', yank: 'freight_c1_yank' };
   void npcs.command('kill', { npc: 'freight_sci_a', kind: 'freightAnkleDrag', attacker: 'stalker', marks: Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, `anchor:${v}`])) });
-  const camera = new THREE.Vector3(1.4, 1.62, 12);
+  const camera = new THREE.Vector3(68 - 1.4, 1.62, 76 - 12);
   const beat = (): string | null => npcs.kills.running('freight_sci_a')?.beatId ?? null;
   const step = (): void => {
     stalker.update(1 / 60);
@@ -122,7 +123,7 @@ test('Cutscene 1: the yank snatches him back behind the rack end, faster than an
     const p = g.stalker.root.position;
     fastest = Math.max(fastest, Math.hypot(p.x - last.x, p.z - last.z) * 60);
     last = p.clone();
-    victimZ = g.victim().position.z;
+    victimZ = 76 - g.victim().position.z; // the hall's own z, as authored (ep02-research-wing D4)
   }
   assert.ok(fastest > 1.8, `the yank is a snatch (${fastest.toFixed(2)} m/s)`);
   // Behind the end of row 2 (x 13.3, z 6.4..8.0) from the grille: by the end of the yank he is back north of the aisle.

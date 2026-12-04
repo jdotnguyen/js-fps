@@ -8,7 +8,7 @@ import { EventBus } from '../core/events.ts';
 import { validateItemTable } from '../data/types/items.ts';
 import { levelValidator, type LevelData } from '../data/types/level.ts';
 import { validateUiText } from '../data/types/uiText.ts';
-import { readLevel } from '../data/levels/readLevel.ts';
+import { freightLevel } from './setpieces/freight/freightTestLevel.ts';
 import type { Materials } from '../render/materials.ts';
 import { CollisionWorld } from './collision.ts';
 import { FREIGHT_FAN, HOPPER_BOXES, HOPPER_LAMP, MEZZANINE, hopperLampFallTime, yawedFootprint } from './kit/freight.ts';
@@ -33,8 +33,9 @@ const ui = validate(validateUiText, json('../data/dialogue/ui.json'), 'data/dial
 const registry = new KitRegistry({ glb: {} });
 const data: LevelData = validate(
   levelValidator(registry.ids(), { items: new Set(Object.keys(items)), uiText: new Set(Object.keys(ui)) }),
-  readLevel('freight_storage'),
-  'freight_storage',
+  // The hall's geometry, in the frame it was authored in (ep02-research-wing D4): the numbers below are that frame's.
+  freightLevel('authored'),
+  'freight rooms (authored frame)',
 );
 
 function fakeMaterials(): Materials {
@@ -48,7 +49,7 @@ function fakeMaterials(): Materials {
     tileBroken: s(0x889096), tileWall: s(0xaaaaaa), tileWashroom: s(0x667777), signDanger: s(0xaa4422),
     servicePaint: s(0x777879), hullPlate: s(0x667076), boltPanel: s(0x778088), steelBrushed: s(0x88929a), deckCorrugated: s(0x444a50),
     acousticCeiling: s(0x9a9e9a), vinylPanel: s(0xb8b0a0), officeCeiling: s(0xccccca), woodPanel: s(0x6a4a30), carpet: s(0x2e3440),
-    steelDark: s(0x465058), cleanWall: s(0xb8b6ac), cleanSlate: s(0x62707a), cleanTeal: s(0x3b787c), bloom: s(0xc8c8c8),
+    steelDark: s(0x465058), cleanWall: s(0xb8b6ac), cleanSlate: s(0x62707a), cleanTeal: s(0x3b787c), sterileWhite: s(0xffffff), bloom: s(0xc8c8c8),
     glass: new THREE.MeshPhysicalMaterial({ transparent: true }),
     black: s(0x000000), cable: s(0x111111), glowCyan: s(0x00ffff),
   };

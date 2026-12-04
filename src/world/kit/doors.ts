@@ -85,6 +85,10 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   const pb = new PieceBuilder();
   const frontPal: AreaPalette | undefined = areas?.front ? AREA_PALETTES[areas.front] : undefined;
   const backPal: AreaPalette | undefined = areas?.back ? AREA_PALETTES[areas.back] : undefined;
+  // A palette with `metal` (the research wing's white) paints the frame trim and leaf hardware too (ep02-research-wing D9).
+  const metalKey = frontPal?.metal ?? backPal?.metal;
+  const steel = metalKey ? m[metalKey] : m.steel;
+  const brushed = metalKey ? m[metalKey] : m.steelBrushed;
   const leafKey = frontPal?.doorPanel ?? backPal?.doorPanel;
   const leafMat = leafKey ? m[leafKey] : m.paintDark;
   const glassBarKey = frontPal?.doorGlassBar ?? backPal?.doorGlassBar;
@@ -94,7 +98,7 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   const frameSurround = (pal: AreaPalette | undefined): THREE.MeshStandardMaterial =>
     pal?.doorSurround ? m[pal.doorSurround] : m.paintDark;
   doorFrame(pb, m, 4, height, {
-    trim: m.steelBrushed,
+    trim: brushed,
     paintFront: framePaint(frontPal),
     paintBack: framePaint(backPal),
     surroundFront: frameSurround(frontPal),
@@ -109,11 +113,11 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
     travelTime = 1.8;
     const leaf = mergedLeaf((mb) => {
       mb.add(rounded(2.1, 2.5, 0.24, 0.04), leafMat, at(0, 0, 0));
-      for (const y of [-0.8, 0, 0.8]) mb.add(rounded(2.02, 0.12, 0.32, 0.02), m.steel, at(0, y, 0));
+      for (const y of [-0.8, 0, 0.8]) mb.add(rounded(2.02, 0.12, 0.32, 0.02), steel, at(0, y, 0));
       for (const fz of [-1, 1]) {
-        mb.add(slab(1.9, 0.22, 0.02), m.steelBrushed, at(0, -1.05, fz * 0.13));
-        mb.add(new THREE.TorusGeometry(0.26, 0.03, 8, 32), m.steel, at(0, 0.4, fz * 0.2));
-        for (let k = 0; k < 3; k++) mb.add(slab(0.52, 0.025, 0.03), m.steel, at(0, 0.4, fz * 0.2, 0, 0, (k * PI) / 3));
+        mb.add(slab(1.9, 0.22, 0.02), brushed, at(0, -1.05, fz * 0.13));
+        mb.add(new THREE.TorusGeometry(0.26, 0.03, 8, 32), steel, at(0, 0.4, fz * 0.2));
+        for (let k = 0; k < 3; k++) mb.add(slab(0.52, 0.025, 0.03), steel, at(0, 0.4, fz * 0.2, 0, 0, (k * PI) / 3));
         mb.add(slab(0.3, 0.12, 0.02), m.black, at(0.7, 0.9, fz * 0.13));
       }
     }, 'bulkhead-leaf');
@@ -127,31 +131,31 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
     for (const s of [-1, 1]) {
       const leaf = mergedLeaf((mb) => {
         if (glass) {
-          mb.add(rounded(1.02, 0.12, 0.1, 0.02), m.steel, at(0, 1.14, 0));
-          mb.add(rounded(1.02, 0.18, 0.1, 0.02), m.steel, at(0, -1.11, 0));
-          mb.add(rounded(0.08, 2.4, 0.1, 0.02), m.steel, at(-0.47, 0, 0));
-          mb.add(rounded(0.08, 2.4, 0.12, 0.02), m.steel, at(0.47, 0, 0));
+          mb.add(rounded(1.02, 0.12, 0.1, 0.02), steel, at(0, 1.14, 0));
+          mb.add(rounded(1.02, 0.18, 0.1, 0.02), steel, at(0, -1.11, 0));
+          mb.add(rounded(0.08, 2.4, 0.1, 0.02), steel, at(-0.47, 0, 0));
+          mb.add(rounded(0.08, 2.4, 0.12, 0.02), steel, at(0.47, 0, 0));
           mb.add(slab(0.86, 0.06, 0.104), glassBarMat, at(0, -0.15, 0));
         } else {
           // The porthole sits in the +X leaf; that leaf drops its sign plate and grab rail to clear the glass.
           const holed = porthole && s > 0;
           const cy = PORTHOLE.y - 1.2;
           mb.add(holed ? portholeLeafGeometry(cy, PORTHOLE.r) : rounded(1.02, 2.4, 0.14, 0.03), leafMat, at(0, 0, 0));
-          mb.add(rounded(0.06, 2.4, 0.18, 0.02), m.steel, at(-s * 0.48, 0, 0));
+          mb.add(rounded(0.06, 2.4, 0.18, 0.02), steel, at(-s * 0.48, 0, 0));
           for (const fz of [-1, 1]) {
-            mb.add(slab(0.96, 0.22, 0.02), m.steelBrushed, at(0, -0.98, fz * 0.075));
+            mb.add(slab(0.96, 0.22, 0.02), brushed, at(0, -0.98, fz * 0.075));
             mb.add(slab(0.055, 0.14, 0.02), m.hazardClean, at(-s * 0.48, 0.2, fz * 0.095));
             if (holed) {
               // Bolted ring round the glass on each face.
-              mb.add(new THREE.TorusGeometry(PORTHOLE.r + 0.03, 0.025, 8, 32), m.steel, at(0, cy, fz * 0.075));
+              mb.add(new THREE.TorusGeometry(PORTHOLE.r + 0.03, 0.025, 8, 32), steel, at(0, cy, fz * 0.075));
               for (let k = 0; k < 8; k++) {
                 const a = (k * PI) / 4;
                 const rr = PORTHOLE.r + 0.03;
-                mb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6), m.steelBrushed, at(Math.cos(a) * rr, cy + Math.sin(a) * rr, fz * 0.1, PI / 2, 0, 0));
+                mb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6), brushed, at(Math.cos(a) * rr, cy + Math.sin(a) * rr, fz * 0.1, PI / 2, 0, 0));
               }
             } else {
               mb.add(slab(0.3, 0.16, 0.02), m.black, at(s * 0.1, 0.7, fz * 0.075));
-              mb.add(rounded(0.7, 0.05, 0.03, 0.01), m.steel, at(0, 0.3, fz * 0.08));
+              mb.add(rounded(0.7, 0.05, 0.03, 0.01), steel, at(0, 0.3, fz * 0.08));
             }
           }
         }

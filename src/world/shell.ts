@@ -83,7 +83,7 @@ export function buildShell(layout: RoomLayout, doors: ReadonlySet<string>): Shel
   const pieces: ShellPiece[] = [];
   layout.cells.forEach(([x, z], i) => {
     const c: ShellPiece = { kit: ceiling === 'ceiling_pipes' && i % 2 === 0 ? 'ceiling' : ceiling, cell: [x, 0, z] };
-    const p: Params = layout.ceilingMaterial ? { material: layout.ceilingMaterial } : {};
+    const p: Params = { ...(layout.ceilingMaterial ? { material: layout.ceilingMaterial } : {}), ...layout.ceilingParams?.[`${x},${z}`] };
     if (lit && !lit.has(`${x},${z}`)) p['fixture'] = false;
     if (Object.keys(p).length) c.params = p;
     pieces.push(c);

@@ -324,6 +324,9 @@ const roomShape = {
   walks: optional(arr(obj(walkShape))),
   /** Map area this room belongs to (ADR-0024), e.g. "hydroponics". Map stations reveal a whole area. */
   area: optional(id),
+  /** Kit palette for the room's surfaces and doors when it is not its area's (ep02-research-wing D9): freight storage
+   *  belongs to the research wing on the map but keeps the docking ring's industrial look. Default: `area`. */
+  palette: optional(id),
   /** Never revealed by a map station; only drawn once walked (ADR-0024). */
   hidden: optional(bool),
   /** Map outline override: [[x, z], ...] world metres (>= 3 points). Default: derived from the kit cells. */

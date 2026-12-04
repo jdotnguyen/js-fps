@@ -2401,6 +2401,20 @@ const GEN: Record<string, Gen> = {
     pb.solid(-w / 2, 0, -d / 2 - 0.03, w / 2, h, d / 2 + 0.03, 'metal');
   },
 
+  /**
+   * A plain solid box for blockouts (ep02-research-wing D3): `width` (x), `height`, `depth` (z), default 1 m each,
+   * standing on `base` (m, default 0; negative sinks it, as the sub stand-in in the moon pool). Stands in for a model
+   * that comes with the dressing.
+   */
+  blockout_box(p, _rng, _m, pb) {
+    const w = numParam(p, 'width', 1);
+    const h = numParam(p, 'height', 1);
+    const d = numParam(p, 'depth', 1);
+    const base = numParam(p, 'base', 0);
+    pb.add(slab(w, h, d), plain('blockout', 0xf2f4f4, 0.75), at(0, base + h / 2, 0));
+    pb.solid(-w / 2, base, -d / 2, w / 2, base + h, d / 2, 'metal');
+  },
+
   /** Low lounge coffee table with steel frame and tabletop. */
   coffee_table(p, _rng, m, pb) {
     const w = numParam(p, 'width', 1.4);
@@ -4199,6 +4213,47 @@ const STRUCT: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceB
     pb.add(slab(0.12, 0.081, d), MAT.carpetBorder(), at(x1 - 0.06, -0.04, mz));
     pb.solid(x0, -0.2, z0, x1, 0, z1, 'rubber');
     pb.nav(0, 0, 0);
+  },
+
+  /**
+   * One cell of an open pool in the deck (ep02-research-wing D3, the docking bay's moon pool, a blockout): no deck,
+   * a dark well `depth` m deep (default 3) with a floor at its foot. `rim` lists the sides (piece space, n = -Z) that
+   * meet the deck: each gets a well wall, a coaming lip, a waist-high rail and a barrier 2.4 m tall the player can
+   * neither step nor jump over. The sides it leaves out join the next pool cell, open.
+   */
+  floor_pool_opening(p, _rng, m, pb) {
+    const depth = Math.max(0.5, numParam(p, 'depth', 3));
+    const rim = strParam(p, 'rim', 'nesw');
+    const pal = resolvePalette(p, m);
+    const well = pal.metal ?? plain('pool-well', 0x3a4246, 0.7, 0.3);
+    const steel = pal.metal ?? m.steel;
+    const brushed = pal.metal ?? m.steelBrushed;
+    pb.add(slab(4, 0.1, 4), plain('pool-water', 0x0c2a33, 0.15, 0.2), at(0, -depth - 0.05, 0));
+    pb.solid(-2, -depth - 0.2, -2, 2, -depth, 2, 'water');
+    const railH = 1.05;
+    for (const side of ['n', 'e', 's', 'w'] as const) {
+      if (!rim.includes(side)) continue;
+      // Edge in piece space: along X at z = -2 / +2 (n / s), along Z at x = +2 / -2 (e / w).
+      const alongX = side === 'n' || side === 's';
+      const sgn = side === 'n' || side === 'w' ? -1 : 1;
+      const box = (len: number, h: number, thick: number, inset: number, y: number): [number, number, number, number, number, number] => {
+        const c = sgn * (2 - inset);
+        return alongX ? [len, h, thick, 0, y, c] : [thick, h, len, c, y, 0];
+      };
+      const put = (mat: THREE.Material, [w, h, d, x, y, z]: [number, number, number, number, number, number]): void => void pb.add(slab(w, h, d), mat, at(x, y, z));
+      put(well, box(4, depth, 0.1, 0.05, -depth / 2));
+      put(steel, box(4, 0.15, 0.2, 0.1, 0.075));
+      put(pal.hazard, box(4, 0.02, 0.2, 0.1, 0.16));
+      put(brushed, box(4, 0.05, 0.05, 0.1, railH));
+      put(brushed, box(4, 0.04, 0.04, 0.1, railH * 0.55));
+      for (let i = 0; i <= 4; i++) {
+        const u = -2 + i;
+        const c = sgn * 1.9;
+        pb.add(slab(0.05, railH, 0.05), brushed, at(alongX ? u : c, railH / 2, alongX ? c : u));
+      }
+      const [w, , d, x, , z] = box(4, 0, 0.2, 0.1, 0);
+      pb.solid(x - w / 2, 0, z - d / 2, x + w / 2, 2.4, z + d / 2, 'metal');
+    }
   },
 
   /** Ceramic tiles (kitchen, medical, hydroponics wet floors). */

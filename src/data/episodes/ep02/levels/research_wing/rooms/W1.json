@@ -1,0 +1,22 @@
+{
+  "id": "W1",
+  "name": "Security Lobby",
+  "area": "research",
+  "height": 3.6,
+  "visibleFrom": ["W6"],
+  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.008, "reverb": "small_office" },
+  "layout": {
+    "cells": [[19, 12], [20, 12], [19, 13], [20, 13]],
+    "walls": ["wall_plain"],
+    "wallOverride": { "19,13,w": "wall_glass_partition" },
+    "wallParams": { "19,13,w": { "acoustic": "sealed" } },
+    "fixtures": [[19, 12], [20, 13]]
+  },
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true },
+    { "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 12, "range": 12, "backupScale": 1, "ownColor": true }
+  ],
+  "anchors": [
+    { "id": "wing_lobby_jump", "pos": [75.5, 0, 48.0], "yaw": -90 }
+  ]
+}

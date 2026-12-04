@@ -54,7 +54,7 @@ function wallBase(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Matrix4, o:
   const depth = o.depth ?? 0.12;
   const trim = o.pal?.trim ?? m.steel;
   pb.add(slab(L, h + 0.1, depth), backing, inFrame(f, 0, h / 2 - 0.05, -depth / 2));
-  pb.add(slab(L - 0.08, 0.24, 0.03), m.steelBrushed, inFrame(f, 0, 0.12, 0.015));
+  pb.add(slab(L - 0.08, 0.24, 0.03), o.pal?.metal ?? m.steelBrushed, inFrame(f, 0, 0.12, 0.015));
   pb.add(slab(L, 0.06, 0.06), trim, inFrame(f, 0, Math.min(2.55, h - 0.5), 0.03));
   keepoutIn(pb, f, 0, Math.min(2.55, h - 0.5), 0.03, L, 0.06, 0.06);
   if (o.pilaster) pilaster(pb, trim, f, -L / 2 + 0.11, h);
@@ -173,7 +173,7 @@ export function windowWall(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o: 
   const trim = o.pal?.trim ?? m.steel;
   pb.add(slab(L, sill + 0.1, 0.12), m.black, inFrame(f, 0, sill / 2 - 0.05, -0.06));
   pb.add(slab(L, h - head + 0.1, 0.12), m.black, inFrame(f, 0, (h + head) / 2 + 0.05, -0.06));
-  pb.add(slab(L - 0.08, 0.24, 0.03), m.steelBrushed, inFrame(f, 0, 0.12, 0.015));
+  pb.add(slab(L - 0.08, 0.24, 0.03), o.pal?.metal ?? m.steelBrushed, inFrame(f, 0, 0.12, 0.015));
   pb.add(rounded(L - 0.1, 0.48, 0.06), o.pal?.wallMain ?? m.paintDark, inFrame(f, 0, 0.58, 0.03));
   pb.add(rounded(L, 0.14, 0.3, 0.03), trim, inFrame(f, 0, sill - 0.02, 0.06));
   pb.add(rounded(L, 0.18, 0.3, 0.03), trim, inFrame(f, 0, head + 0.06, 0.06));
