@@ -186,14 +186,16 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     for (const sign of [-1, 1]) {
       const x = sign * (halfX - 0.08);
       pb.add(slab(0.14, 1.15, depth - 0.06), m.hazardClean, at(sign * (halfX - 0.03), 0.58, 0));
-      for (const sy of [1.38, 2.6, 3.82, height - 0.06]) {
+      for (const sy of [...[1.38, 2.6, 3.82].filter((y) => y < height - 0.2), height - 0.06]) {
         pb.add(slab(0.06, 0.08, depth - 0.14), m.steelBrushed, at(x, sy, 0));
       }
-      pb.add(cylinderBetween(V(x, 1.4, -halfZ + 0.1), V(x, 2.58, halfZ - 0.1), 0.024), m.steelBrushed);
-      pb.add(cylinderBetween(V(x, 2.62, halfZ - 0.1), V(x, 3.8, -halfZ + 0.1), 0.024), m.steelBrushed);
-      pb.add(cylinderBetween(V(x, 3.84, -halfZ + 0.1), V(x, height - 0.08, halfZ - 0.1), 0.024), m.steelBrushed);
+      // Cross braces zig-zag between the beams, as far up as the rack reaches.
+      if (height - 0.08 >= 2.58) pb.add(cylinderBetween(V(x, 1.4, -halfZ + 0.1), V(x, 2.58, halfZ - 0.1), 0.024), m.steelBrushed);
+      if (height - 0.08 >= 3.8) pb.add(cylinderBetween(V(x, 2.62, halfZ - 0.1), V(x, 3.8, -halfZ + 0.1), 0.024), m.steelBrushed);
+      if (height - 0.08 > 4.14) pb.add(cylinderBetween(V(x, 3.84, -halfZ + 0.1), V(x, height - 0.08, halfZ - 0.1), 0.024), m.steelBrushed);
     }
-    const shelfYs = [0.16, 1.38, 2.6, 3.82];
+    // A lower rack (the docking bay's, under its 4.5 m ceiling) keeps only the tiers its height clears with cargo on them.
+    const shelfYs = [0.16, 1.38, 2.6, 3.82].filter((y) => y + 0.95 <= height);
     const bayW = (len - 0.24) / bays;
     for (let si = 0; si < shelfYs.length; si++) {
       const sy = shelfYs[si]!;

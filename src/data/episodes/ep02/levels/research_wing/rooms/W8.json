@@ -2,32 +2,65 @@
   "id": "W8",
   "name": "Docking Bay",
   "area": "research",
-  "height": 8.0,
+  "palette": "dock",
+  "height": 4.5,
   "visibleFrom": ["W9"],
-  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.006, "reverb": "metal_hall" },
+  "atmosphere": { "fog": "#0a1216", "fogDensity": 0.014, "ambient": "dark", "reverb": "metal_hall" },
   "layout": {
     "cells": [
       [19, 23], [20, 23], [21, 23], [22, 23], [23, 23], [24, 23],
       [19, 24], [20, 24], [21, 24], [22, 24], [23, 24], [24, 24],
       [19, 25], [20, 25], [21, 25], [22, 25], [23, 25], [24, 25]
     ],
-    "walls": ["wall_plain"],
+    "floor": "floor_tiles", "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
+    "ceiling": "ceiling_pipes",
     "open": ["22,23,n"],
     "floorOverride": { "21,24": "floor_pool_opening", "22,24": "floor_pool_opening" },
     "floorParams": { "21,24": { "rim": "nws" }, "22,24": { "rim": "nes" } },
-    "fixtures": [[20, 23], [23, 23], [20, 25], [23, 25]],
+    "fixtures": [[20, 23], [23, 23], [21, 24], [22, 24], [23, 25]],
     "extraPieces": [
-      { "kit": "wall_plain", "cell": [22, 1, 23], "rot": 0, "params": { "height": 4 } }
+      { "kit": "wall_plain", "cell": [22, 1, 23], "rot": 0, "params": { "height": 0.5 } }
     ]
   },
   "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 28, "range": 20, "drop": 2, "backupScale": 1, "ownColor": true },
-    { "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 28, "range": 20, "drop": 2, "backupScale": 1, "ownColor": true },
-    { "slot": 2, "pattern": "steady", "color": "#f6f9fb", "intensity": 28, "range": 20, "drop": 2, "backupScale": 1, "ownColor": true },
-    { "slot": 3, "pattern": "steady", "color": "#f6f9fb", "intensity": 28, "range": 20, "drop": 2, "backupScale": 1, "ownColor": true }
+    { "id": "dock_l_door", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 10, "shaft": 0.02, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "dock_l_glass", "slot": 1, "pattern": "steady", "color": "#d6e6ee", "intensity": 9, "range": 9, "shaft": 0.02, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "dock_l_pool_w", "slot": 2, "pattern": "steady", "color": "#cfe4f0", "intensity": 15, "range": 10, "shaft": 0.03, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "dock_l_pool_e", "slot": 3, "pattern": "steady", "color": "#cfe4f0", "intensity": 15, "range": 10, "shaft": 0.03, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "dock_l_berth", "slot": 4, "pattern": "steady", "color": "#ffd9ac", "intensity": 12, "range": 10, "shaft": 0.02, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "dock_rack_lamp", "slot": "wall", "pattern": "steady", "color": "#ffc98e", "intensity": 70, "range": 12, "shadow": true, "backupScale": 0, "ownColor": true }
   ],
   "props": [
-    { "kit": "blockout_box", "pos": [86, 0, 96], "params": { "width": 7.4, "height": 3, "depth": 3, "base": -1.5 }, "hiddenWhen": "act_jay" }
+    { "kit": "blockout_box", "pos": [86, 0, 96], "params": { "width": 7.4, "height": 3, "depth": 3, "base": -1.5 }, "hiddenWhen": "act_jay" },
+    { "kit": "gantry_crane", "pos": [86, 0, 96], "rot": 90, "params": { "width": 5.2, "length": 11, "height": 3.7, "ceiling": 4.5, "bridge": 1.6, "trolley": 0, "hook": 2.7 } },
+
+    { "kit": "freight_rack", "pos": [75.3, 0, 95.5], "rot": 90, "params": { "length": 7, "height": 3.6 } },
+    { "kit": "freight_rack_lamp", "pos": [76.12, 0, 94.9], "rot": 90, "params": { "headY": 2.3, "clampY": 2.0, "aimX": 0.15, "aimY": -0.55, "aimZ": 1 } },
+    { "kit": "freight_rack", "pos": [78.7, 0, 100.85], "rot": 0, "params": { "length": 5, "height": 3.6 } },
+    { "kit": "freight_pallet_stack", "pos": [79.4, 0, 96.6], "rot": 6 },
+    { "kit": "freight_cart", "pos": [79.6, 0, 93.6], "rot": -4 },
+    { "kit": "locker", "pos": [76.9, 0, 90.55], "rot": 180, "params": { "count": 3, "label": "DOCK CREW" } },
+    { "kit": "console", "pos": [80.2, 0, 90.75], "rot": 180, "params": { "screen": "log" } },
+    { "kit": "cable_tray", "pos": [78, 0, 91.2], "params": { "length": 7, "ceiling": 4.5, "drop": 0.35 } },
+
+    { "kit": "console_bank", "pos": [86, 0, 101.2], "rot": 0, "params": { "width": 3.2, "mode": "control", "notice": "RESEARCH WING DOCK · BERTH W-1|MOON POOL: OPEN · EQUALISED|SUB TRAFFIC: TAG PERSONNEL ONLY|DEPARTURES ON DIRECTOR'S AUTHORITY" } },
+    { "kit": "freight_sign", "pos": [86, 0, 101.72], "rot": 0, "params": { "title": "BERTH W-1", "sub": "PERSONNEL SUB  ·  TAG RESEARCH", "accent": "cyan", "width": 2.6, "height": 0.58, "y": 3.2 } },
+    { "kit": "storage_shelf", "pos": [89.6, 0, 101.3], "params": { "width": 2 } },
+    { "kit": "freight_bollard", "pos": [81.5, 0, 98.5] },
+    { "kit": "freight_bollard", "pos": [90.5, 0, 98.5] },
+    { "kit": "freight_bollard", "pos": [81.5, 0, 93.5] },
+
+    { "kit": "freight_rack", "pos": [96.7, 0, 95.5], "rot": 90, "params": { "length": 7, "height": 3.6 } },
+    { "kit": "console", "pos": [97.35, 0, 100.3], "rot": 90, "params": { "screen": "status" } },
+    { "kit": "pipe_run", "pos": [94, 0, 90.6], "rot": 180, "params": { "length": 7, "height": 0.4, "paint": "teal" } },
+    { "kit": "pipe_labels", "pos": [94, 0, 90.6], "rot": 180, "params": { "length": 7, "y": 0.4, "radius": 0.1, "labels": "SEAWATER INTAKE:#2f7a3a|HYDRAULIC SUPPLY:#b4551c" } },
+    { "kit": "cable_drum", "pos": [92.4, 0, 100.9], "rot": 15 },
+
+    { "kit": "door_sign", "pos": [84, 0, 90.28], "rot": 180, "params": { "door": "D_W9_W8" } },
+    { "kit": "floor_wear", "pos": [86, 0, 99.2], "params": { "kind": "puddle", "width": 3, "depth": 0.6 } },
+    { "kit": "floor_wear", "pos": [83, 0, 93.0], "params": { "kind": "salt", "width": 1.2, "depth": 0.7 } },
+    { "kit": "floor_wear", "pos": [85.2, 0, 92.3], "rot": 20, "params": { "kind": "prints", "width": 0.9, "depth": 2.2 } }
   ],
   "anchors": [
     { "id": "wing_dock_jump", "pos": [86, 0, 91.6], "yaw": 180 },

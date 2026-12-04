@@ -72,14 +72,21 @@ decontamination room into `R16c`, without passing through the spine or the lobby
   `D_R16b_R16c` in view
 
 ### Requirement: A sterile white wing
-Every wing room SHALL be finished in clean white: walls, ceilings, trim, pipes, doors and their frames, and the dock's
-pool rail, with white tile floors. The two specimen vaults SHALL be the exception inside the wing: dark containment
+Every wing room SHALL be finished in clean white: walls, ceilings, trim, pipes, doors and their frames,
+with white tile floors. The two specimen vaults SHALL be the exception inside the wing: dark containment
 rooms (palette `control`), dimly lit, so each creature is only just seen through the glass. Freight storage, inside the
-wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change.
+wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
+dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
+over the pool, lit by a few shadow-casting lights rather than evenly.
 
 #### Scenario: Pure white
-- **WHEN** the player stands in a lit wing room
+- **WHEN** the player stands in a lit wing room other than a vault, freight storage or the docking bay
 - **THEN** its walls, ceiling, floor and doors read white, not grey, and carry no texture pattern
+
+#### Scenario: Entering the dock
+- **WHEN** the player walks from the white dock decontamination room into the docking bay
+- **THEN** the bay is dim and industrial like freight storage, its ceiling low and a gantry spanning the pool, and the
+  ceiling lights and a rack lamp throw shadows of the gantry, the rail and the racks
 
 #### Scenario: Walking from the spine into freight
 - **WHEN** the player walks from the white spine into the freight entry hall
