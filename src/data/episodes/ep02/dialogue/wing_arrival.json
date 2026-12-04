@@ -153,6 +153,20 @@
       "audio": "assets/vo/wing_voss_bring.mp3",
       "minDuration": 3.8,
       "choices": []
+    },
+    {
+      "id": "wing_pa_decon_complete",
+      "speaker": "pa",
+      "text": "Decontamination complete. You may proceed into the Research Wing.",
+      "emote": "neutral",
+      "direction": "automated announcement from a ceiling speaker in a small sealed room, calm, polite and detached, unhurried",
+      "channel": "pa",
+      "paChime": true,
+      "gain": 4,
+      "priority": "story",
+      "audio": "assets/vo/wing_pa_decon_complete.mp3",
+      "minDuration": 3.5,
+      "choices": []
     }
   ]
 }

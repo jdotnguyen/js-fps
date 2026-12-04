@@ -32,11 +32,10 @@
       "21,21": { "side": "w" },
       "22,21": { "side": "e" }
     },
-    "open": ["21,15,w", "22,14,e", "22,18,e", "22,20,e", "22,21,s"],
-    "fixtures": [[22, 13], [21, 15], [22, 17], [21, 19], [22, 21]],
-    "extraPieces": [
-      { "kit": "wall_plain", "cell": [22, 1, 21], "rot": 180, "params": { "height": 1.15 } }
-    ]
+    "open": ["21,15,w", "22,14,e", "22,18,e", "22,20,e"],
+    "wallOverride": { "22,21,s": "wall_glass_partition" },
+    "wallParams": { "22,21,s": { "acoustic": "sealed" } },
+    "fixtures": [[22, 13], [21, 15], [22, 17], [21, 19], [22, 21]]
   },
   "lights": [
     { "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 14, "range": 14, "shaft": 0, "backupScale": 1, "ownColor": true },

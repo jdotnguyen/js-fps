@@ -31,6 +31,16 @@ function sterileWhite(): THREE.MeshStandardMaterial {
   return m;
 }
 
+/**
+ * The decontamination rooms' floor: seamless pale grey epoxy resin with a soft sheen, washable and drained, set apart
+ * from the white walls without the photo steels' near-black (they have nothing to reflect in a white room).
+ */
+function deconFloor(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xc3ccd2, roughness: 0.32, metalness: 0, emissive: 0xc3ccd2, emissiveIntensity: 0.12 });
+  m.name = 'deconFloor';
+  return m;
+}
+
 /** Shared material instances (ADR-0002). Per-object variants are cloned from these. */
 /** The one official Thalassa cyan (station-signage spec): door signs, sign accents and the cyan glow material. */
 export const THALASSA_CYAN = '#2fd3ff';
@@ -41,6 +51,8 @@ export interface Materials extends Record<PhotoSlotKey, THREE.MeshStandardMateri
   hazardClean: THREE.MeshStandardMaterial;
   /** The research wing's sterile white (ep02-research-wing D9). */
   sterileWhite: THREE.MeshStandardMaterial;
+  /** The decontamination rooms' epoxy floor. */
+  deconFloor: THREE.MeshStandardMaterial;
   glass: THREE.MeshPhysicalMaterial;
   black: THREE.MeshStandardMaterial;
   cable: THREE.MeshStandardMaterial;
@@ -107,6 +119,7 @@ function buildMaterialsFromSets(sets: Record<TextureKey, TexSet>, anisotropy: nu
     steel: photoMats.steelBrushed,
     hazardClean: pbr('hazardClean', 'hazardClean'),
     sterileWhite: sterileWhite(),
+    deconFloor: deconFloor(),
     glass: new THREE.MeshPhysicalMaterial({
       color: 0x9fbac2,
       roughness: 0.04,

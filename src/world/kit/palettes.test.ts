@@ -13,7 +13,7 @@ import { readLevel } from '../../data/levels/readLevel.ts';
 // Area palettes (openspec adopt-photoscanned-textures, group 5): every slice01 area has one, every entry names a
 // real Materials key, hazard stripes are rusty only in the tunnel (the dive bay went clean in rebuild-dive-bay), and `params.material` overrides.
 
-const MATERIAL_KEYS = [...PHOTO_SLOT_KEYS, 'steel', 'hazardClean', 'sterileWhite', 'glass', 'black', 'cable', 'glowCyan'];
+const MATERIAL_KEYS = [...PHOTO_SLOT_KEYS, 'steel', 'hazardClean', 'sterileWhite', 'deconFloor', 'glass', 'black', 'cable', 'glowCyan'];
 
 function stubMaterials(): Materials {
   const out: Record<string, THREE.MeshStandardMaterial> = {};

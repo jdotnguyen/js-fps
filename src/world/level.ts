@@ -1860,7 +1860,7 @@ export class Level implements World, CaptureHost {
       rng.fork(d.id),
       this.deps.materials,
       { ...(frontArea !== undefined ? { front: frontArea } : {}), ...(backArea !== undefined ? { back: backArea } : {}) },
-      { porthole: d.params?.['porthole'] === true, window: d.params?.['window'] === 'wire', holding: () => (ref ? this.holding(ref) : false) },
+      { porthole: d.params?.['porthole'] === true, window: d.params?.['window'] === 'wire', split: d.params?.['split'] === true, holding: () => (ref ? this.holding(ref) : false) },
     );
     const matrix = cellMatrix(d.cell, d.rot);
     const group = new THREE.Group();

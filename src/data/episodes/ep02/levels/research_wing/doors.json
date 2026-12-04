@@ -94,7 +94,9 @@
         21
       ],
       "rot": 180,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "script",
+      "params": { "split": true }
     },
     {
       "id": "D_W9_W8",
@@ -109,7 +111,9 @@
         22
       ],
       "rot": 180,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "script",
+      "params": { "split": true }
     },
     {
       "id": "D_W2_W5a",

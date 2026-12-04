@@ -72,6 +72,27 @@ test('porthole is ignored on kits other than the pressure door', () => {
   assert.equal(build(true, 'bulkhead').porthole, false);
 });
 
+/** The material name of the first leaf face a ray hits through the closed +X leaf, from the front (+Z) or the back. */
+function leafFaceFrom(door: ReturnType<typeof buildDoor>, front: boolean): string | undefined {
+  door.setOpen(0);
+  door.leaves.updateMatrixWorld(true);
+  const z = front ? 2 : -6;
+  const [hit] = new THREE.Raycaster(new THREE.Vector3(0.5, 1, z), new THREE.Vector3(0, 0, front ? -1 : 1), 0, 8).intersectObject(door.leaves, true);
+  const mat = (hit?.object as THREE.Mesh | undefined)?.material;
+  return (Array.isArray(mat) ? mat[hit!.face!.materialIndex] : mat)?.name;
+}
+
+// research-wing spec "A sterile white wing": the decontamination room's doors are white inside and dock steel outside.
+test('a split door paints each face from its own room, where the white palette otherwise paints both', () => {
+  const areas = { front: 'research', back: 'dock' };
+  const split = buildDoor('pressure_slide', 4, () => 'closed', new Rng(1), mats, areas, { split: true });
+  assert.equal(leafFaceFrom(split, true), 'sterileWhite');
+  assert.equal(leafFaceFrom(split, false), 'steelDark');
+  const both = buildDoor('pressure_slide', 4, () => 'closed', new Rng(1), mats, areas, {});
+  assert.equal(leafFaceFrom(both, true), 'sterileWhite');
+  assert.equal(leafFaceFrom(both, false), 'sterileWhite');
+});
+
 // level-kit spec "Bulkhead with a wire-glass window" (openspec ep02-wing-breach D8).
 test('a windowed bulkhead is drawn through when shut, with glass and wire in a real hole, and blocks sound', async () => {
   const { BULKHEAD_WINDOW } = await import('./doors.ts');

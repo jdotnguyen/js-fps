@@ -325,7 +325,7 @@ function steamPlume(
 }
 
 /** GPU-driven pressurized downward mist spray cones beneath overhead hydroponics nozzles (0 CPU uploads/frame). */
-const MISTER_CONE_VERT = /* glsl */ `
+export const MISTER_CONE_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uSpray;
   uniform float uDrop;
@@ -351,7 +351,7 @@ const MISTER_CONE_VERT = /* glsl */ `
   }
 `;
 
-const MISTER_CONE_FRAG = /* glsl */ `
+export const MISTER_CONE_FRAG = /* glsl */ `
   uniform float uOpacity;
   varying float vAlpha;
   varying float vLife;
@@ -367,7 +367,7 @@ const MISTER_CONE_FRAG = /* glsl */ `
 `;
 
 /** GPU-driven slow billowing vapor cloud that lingers and fades softly after the mister valve shuts. */
-const MISTER_CLOUD_VERT = /* glsl */ `
+export const MISTER_CLOUD_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uCloud;
   uniform float uDrop;
@@ -391,7 +391,7 @@ const MISTER_CLOUD_VERT = /* glsl */ `
   }
 `;
 
-const MISTER_CLOUD_FRAG = /* glsl */ `
+export const MISTER_CLOUD_FRAG = /* glsl */ `
   uniform float uOpacity;
   varying float vAlpha;
 

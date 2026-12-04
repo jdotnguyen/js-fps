@@ -13,7 +13,7 @@ import type { PieceParams, SurfaceMaterial } from './types.ts';
  */
 
 /** Materials a palette entry or `params.material` override may name (surface materials, not glass/black/cable/glow). */
-export const PALETTE_MATERIAL_KEYS = [...PHOTO_SLOT_KEYS, 'steel', 'hazardClean', 'sterileWhite'] as const satisfies ReadonlyArray<keyof Materials>;
+export const PALETTE_MATERIAL_KEYS = [...PHOTO_SLOT_KEYS, 'steel', 'hazardClean', 'sterileWhite', 'deconFloor'] as const satisfies ReadonlyArray<keyof Materials>;
 export type PaletteMaterialKey = (typeof PALETTE_MATERIAL_KEYS)[number];
 
 export function isPaletteMaterialKey(k: string): k is PaletteMaterialKey {
@@ -253,6 +253,7 @@ export function floorSurfaceForKey(key: PaletteMaterialKey): SurfaceMaterial {
   if (key === 'concrete' || key === 'concreteFloor' || key === 'concretePainted') return 'concrete';
   if (key === 'rubber' || key === 'carpet') return 'rubber';
   if (key === 'grating') return 'grate';
+  if (key === 'deconFloor') return 'concrete';
   return 'metal';
 }
 

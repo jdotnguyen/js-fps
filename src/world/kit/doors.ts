@@ -139,7 +139,11 @@ function portholeLeafGeometry(cy: number, r: number): THREE.BufferGeometry {
   return g;
 }
 
-export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; window?: boolean; holding?: () => boolean }): DoorVisual {
+/**
+ * `split`: each face takes its own room's palette for the frame trim and a pressure door's leaves, instead of a `metal`
+ * palette painting both (the research wing's decontamination doors, white inside and dock steel outside).
+ */
+export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; window?: boolean; split?: boolean; holding?: () => boolean }): DoorVisual {
   const windowed = kit === 'bulkhead' && opts?.window === true;
   const porthole = (kit === 'pressure_slide' && opts?.porthole === true) || windowed;
   const pb = new PieceBuilder();
@@ -149,6 +153,8 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   const metalKey = frontPal?.metal ?? backPal?.metal;
   const steel = metalKey ? m[metalKey] : m.steel;
   const brushed = metalKey ? m[metalKey] : m.steelBrushed;
+  const steelBoth = steel;
+  const brushedBoth = brushed;
   const leafKey = frontPal?.doorPanel ?? backPal?.doorPanel;
   const leafMat = leafKey ? m[leafKey] : m.paintDark;
   const glassBarKey = frontPal?.doorGlassBar ?? backPal?.doorGlassBar;
@@ -157,8 +163,15 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
     pal?.doorPanel ? m[pal.doorPanel] : kit === 'bulkhead' ? m.servicePaint : m.paintDark;
   const frameSurround = (pal: AreaPalette | undefined): THREE.MeshStandardMaterial =>
     pal?.doorSurround ? m[pal.doorSurround] : m.paintDark;
+  // A split door paints each face from its own side's palette: front is +Z, back is -Z.
+  const split = opts?.split === true;
+  const sideSteel = (pal: AreaPalette | undefined): THREE.MeshStandardMaterial => (pal?.metal ? m[pal.metal] : m.steel);
+  const sideBrushed = (pal: AreaPalette | undefined): THREE.MeshStandardMaterial => (pal?.metal ? m[pal.metal] : m.steelBrushed);
+  const sideLeaf = (pal: AreaPalette | undefined): THREE.MeshStandardMaterial => (pal?.doorPanel ? m[pal.doorPanel] : m.paintDark);
+  const face = <T,>(fz: number, front: T, back: T, both: T): T => (split ? (fz > 0 ? front : back) : both);
   doorFrame(pb, m, 4, height, {
-    trim: brushed,
+    trim: split ? sideBrushed(frontPal) : brushed,
+    ...(split ? { trimBack: sideBrushed(backPal) } : {}),
     paintFront: framePaint(frontPal),
     paintBack: framePaint(backPal),
     surroundFront: frameSurround(frontPal),
@@ -226,9 +239,18 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
           // The porthole sits in the +X leaf; that leaf drops its sign plate and grab rail to clear the glass.
           const holed = porthole && s > 0;
           const cy = PORTHOLE.y - 1.2;
-          mb.add(holed ? portholeLeafGeometry(cy, PORTHOLE.r) : rounded(1.02, 2.4, 0.14, 0.03), leafMat, at(0, 0, 0));
-          mb.add(rounded(0.06, 2.4, 0.18, 0.02), steel, at(-s * 0.48, 0, 0));
+          if (split && !holed) {
+            for (const fz of [-1, 1]) {
+              mb.add(rounded(1.02, 2.4, 0.07, 0.02), sideLeaf(fz > 0 ? frontPal : backPal), at(0, 0, fz * 0.035));
+              mb.add(rounded(0.06, 2.4, 0.09, 0.02), sideSteel(fz > 0 ? frontPal : backPal), at(-s * 0.48, 0, fz * 0.045));
+            }
+          } else {
+            mb.add(holed ? portholeLeafGeometry(cy, PORTHOLE.r) : rounded(1.02, 2.4, 0.14, 0.03), leafMat, at(0, 0, 0));
+            mb.add(rounded(0.06, 2.4, 0.18, 0.02), steel, at(-s * 0.48, 0, 0));
+          }
           for (const fz of [-1, 1]) {
+            const steel = face(fz, sideSteel(frontPal), sideSteel(backPal), steelBoth);
+            const brushed = face(fz, sideBrushed(frontPal), sideBrushed(backPal), brushedBoth);
             mb.add(slab(0.96, 0.22, 0.02), brushed, at(0, -0.98, fz * 0.075));
             mb.add(slab(0.055, 0.14, 0.02), m.hazardClean, at(-s * 0.48, 0.2, fz * 0.095));
             if (holed) {

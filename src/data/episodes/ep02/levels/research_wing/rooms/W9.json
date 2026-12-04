@@ -26,6 +26,7 @@
     "walls": [
       "wall_plain"
     ],
+    "floorMaterial": "deconFloor",
     "wallOverride": {
       "22,22,n": "wall_glass_partition",
       "22,22,s": "wall_glass_partition"
@@ -59,6 +60,13 @@
       "ownColor": true
     }
   ],
+  "props": [
+    { "kit": "decon_spray_bar", "pos": [86, 0, 87.3], "params": { "id": "wing_dock_decon", "length": 7.4, "ceiling": 4 } },
+    { "kit": "decon_spray_bar", "pos": [86, 0, 88.7], "params": { "id": "wing_dock_decon", "length": 7.4, "ceiling": 4 } },
+    { "kit": "floor_drain", "pos": [84, 0, 88], "params": { "size": 0.7 } },
+    { "kit": "floor_drain", "pos": [88, 0, 88], "params": { "size": 0.7 } },
+    { "kit": "pa_speaker", "pos": [82.31, 3.2, 88], "rot": 270, "params": { "id": "pa_wing_decon" } }
+  ],
   "anchors": [
     {
       "id": "wing_dock_decon_jump",
@@ -76,6 +84,6 @@
     { "id": "hale_spine", "points": ["wing_hale_decon", [86, 0, 86], "wing_hale_exit"], "speed": 1.3 }
   ],
   "triggers": [
-    { "id": "wing_dock_decon", "box": [[84.8, 0, 89.3], [87.2, 2.5, 90.9]], "on": "enter", "emit": "wing:dock_decon" }
+    { "id": "wing_dock_decon", "box": [[82.3, 0, 87.0], [89.7, 2.5, 89.0]], "on": "enter", "once": false, "emit": "wing:dock_decon" }
   ]
 }

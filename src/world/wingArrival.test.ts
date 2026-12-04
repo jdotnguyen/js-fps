@@ -38,7 +38,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
 }
 
 test('the arrival names only lines, sounds, anchors, walks, doors, rooms, objectives and items that exist', () => {
-  assert.deepEqual(defs.map((d) => d.id), ['wing_arrival', 'wing_dock_decon', 'wing_voss_call']);
+  assert.deepEqual(defs.map((d) => d.id), ['wing_arrival', 'wing_decon_arm', 'wing_dock_decon', 'wing_voss_call']);
   for (const def of defs) {
     walk(def.steps, (s) => {
       const where = `${def.id}: ${String(s['do'])}`;
@@ -154,7 +154,7 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   assert.ok(!m.isRunning('wing_voss_call'), 'no call before decontamination');
   t.host.events.emit('wing:dock_decon', {});
   assert.ok(m.isRunning('wing_dock_decon'));
-  await settle(m, t, 6);
+  await settle(m, t, 9);
   assert.equal(t.host.flags['wing_decon_done'], true);
   assert.equal(t.host.flags['obj:obj_wing_synth_lab'], 'active');
   assert.ok(t.log.includes('door D_W2_W9 open'));
@@ -171,5 +171,43 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   t.host.events.emit('room:entered', { id: 'W2' });
   t.host.events.emit('room:entered', { id: 'W8' });
   assert.ok(!m.isRunning('wing_voss_call') && !m.isRunning('wing_arrival'));
+  assert.deepEqual(t.log.filter((l) => l.startsWith('warn')), []);
+});
+
+test('headless: the dock decontamination room cycles every time Josh comes in from the dock, and only from the dock', async () => {
+  const t = makeHost();
+  t.host.events.on('decon:spray', (p) => void t.log.push(`spray ${String((p as { state?: string }).state)}`));
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_case_given: true, wing_hale_gone: true });
+  const cycle = async (): Promise<string[]> => {
+    const from = t.log.length;
+    t.host.events.emit('wing:dock_decon', {});
+    await settle(m, t, 9);
+    return t.log.slice(from);
+  };
+
+  // From the spine: no cycle.
+  t.host.events.emit('room:entered', { id: 'W2' });
+  assert.deepEqual(await cycle(), []);
+
+  // From the dock: lockdown, spray, the PA, then the spine door opens.
+  t.host.events.emit('room:entered', { id: 'W8' });
+  const first = await cycle();
+  const at = (l: string): number => first.indexOf(l);
+  for (const l of ['door D_W9_W8 locked', 'door D_W2_W9 locked', 'sfx wingDeconLock', 'spray on', 'sfx wingDeconSpray', 'spray off', 'say wing_pa_decon_complete', 'door D_W2_W9 open']) {
+    assert.ok(at(l) >= 0, l);
+  }
+  assert.ok(at('door D_W2_W9 locked') < at('spray on') && at('spray on') < at('spray off'));
+  assert.ok(at('spray off') < at('say wing_pa_decon_complete') && at('say wing_pa_decon_complete') < at('door D_W2_W9 open'));
+  assert.ok(first.includes('checkpoint cp_wing_spine'), 'the first cycle takes the checkpoint');
+
+  // Walking on into the room again without leaving for the dock does nothing.
+  assert.deepEqual(await cycle(), []);
+
+  // Back out to the dock and in again: the whole cycle again, without a second checkpoint.
+  t.host.events.emit('room:entered', { id: 'W8' });
+  const second = await cycle();
+  assert.ok(second.includes('spray on') && second.includes('say wing_pa_decon_complete') && second.includes('door D_W2_W9 open'));
+  assert.ok(!second.some((l) => l.startsWith('checkpoint')));
   assert.deepEqual(t.log.filter((l) => l.startsWith('warn')), []);
 });

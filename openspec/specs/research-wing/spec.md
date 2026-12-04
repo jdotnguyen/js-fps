@@ -73,7 +73,10 @@ decontamination room into `R16c`, without passing through the spine or the lobby
 
 ### Requirement: A sterile white wing
 Every wing room SHALL be finished in clean white: walls, ceilings, trim, pipes, doors and their frames,
-with white tile floors. The two specimen vaults SHALL be the exception inside the wing: dark containment
+with white tile floors. The two decontamination rooms SHALL instead have a seamless pale grey epoxy floor
+(`deconFloor`) with stainless floor drains, and stainless spray bars hung under their ceilings. The dock decontamination room SHALL be white only inside: its
+doors (`split`) show the dock's steel on their spine and dock faces, and its windows are double glazed, the spine and
+the dock each glazing their own side, so from outside its white shows only through the glass. The two specimen vaults SHALL be the exception inside the wing: dark containment
 rooms (palette `control`), dimly lit, so each creature is only just seen through the glass. Freight storage, inside the
 wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
 dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
@@ -192,14 +195,26 @@ Hale is inside the decontamination room.
   then leaves up the spine, and is gone from the level once out of view
 
 ### Requirement: The dock decontamination room cycles
-When Josh steps into the middle of the dock decontamination room after Hale has gone, both its doors SHALL lock, its
-light SHALL turn violet with a hiss for about 4 s, and then its light SHALL return to white and the spine door SHALL
-open. An objective SHALL then point to the synthesis lab, and a checkpoint SHALL be taken.
+Every time the player steps into the middle of the dock decontamination room having come from the docking bay, the
+room SHALL cycle: both its doors SHALL lock (two bolts and a buzz, the light pulsing amber), then its two overhead spray
+bars SHALL blast a loud disinfectant mist down over the whole room for about 5 s under violet light, the mist hanging a
+few seconds after; then the station PA SHALL announce from the room's own speaker that decontamination is complete, and
+only then SHALL the spine door open and the dock door unlock. Neither door SHALL open to the player while it cycles.
+Coming in from the spine SHALL NOT cycle it. Hale's walk through it in the arrival cycles it the same way. The first
+cycle SHALL also set the objective to the synthesis lab and take a checkpoint; later ones SHALL NOT.
 
 #### Scenario: Walking through decontamination
 - **WHEN** Josh walks from the dock into the decontamination room after Hale has left
-- **THEN** the doors shut behind and ahead of him, the room turns violet and hisses, and the spine door opens after,
-  with the objective "find the synthesis lab" set
+- **THEN** the doors shut behind and ahead of him, the bars spray him in mist, the PA says "Decontamination complete",
+  and the spine door opens after, with the objective "find the synthesis lab" set
+
+#### Scenario: Every time from the dock
+- **WHEN** the player walks back out onto the dock and into the decontamination room again
+- **THEN** it locks, sprays and announces again before the spine door opens, with no new checkpoint
+
+#### Scenario: From the spine
+- **WHEN** the player walks into the decontamination room from the spine
+- **THEN** nothing cycles and the dock door opens to them
 
 ### Requirement: Voss's first call
 When Josh first enters the spine after decontamination, Voss SHALL call him on the radio from Lab B: she welcomes him,

@@ -2374,6 +2374,31 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -36, maxSeconds: 3.4, fadeOut: 0.6 },
     mono: true,
   },
+  // ---- The dock decontamination room's cycle: lockdown, then the overhead spray bars ----
+  {
+    id: 'wingDeconLock',
+    file: 'oneshot-wing-decon-lock.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.5,
+    promptInfluence: 0.7,
+    prompt:
+      'a small sealed decontamination airlock locking down: two heavy magnetic door bolts slamming home in quick succession with deep metallic clunks, then one short electronic warning buzz, enclosed tiled steel room, no voice, no music',
+    trim: { startThresholdDb: -32, maxSeconds: 2.4, fadeOut: 0.3 },
+    mono: true,
+  },
+  {
+    id: 'wingDeconSpray',
+    file: 'oneshot-wing-decon-spray.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 6.5,
+    promptInfluence: 0.65,
+    prompt:
+      'loud high pressure decontamination shower in a small sealed steel room: a sharp solenoid valve thunk, then a powerful roaring hiss of disinfectant mist blasting down from overhead nozzle bars all around the listener, steady and intense, then the valves cut off and the hiss dies away with a few drips, no voice, no music',
+    trim: { startThresholdDb: -34, maxSeconds: 6.3, fadeOut: 0.8 },
+    mono: true,
+  },
 ];
 
 function loadApiKey(): string {

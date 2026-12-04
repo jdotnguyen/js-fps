@@ -161,10 +161,29 @@ const WINDOWS: Array<[owner: string, edge: string, other: string, open: string]>
   ['W5c', '24,13,s', 'W5b', '24,14,n'],
   ['W4', '23,18,w', 'W2', '22,18,e'],
   ['W3', '23,20,w', 'W2', '22,20,e'],
-  ['W9', '22,22,n', 'W2', '22,21,s'],
-  ['W9', '22,22,s', 'W8', '22,23,n'],
   ['W1', '19,13,w', 'W6', '18,13,e'],
 ];
+
+/**
+ * The dock decontamination room's windows are double glazed: the spine and the dock each glaze their own side in their
+ * own palette, so the room's white shows only through the glass.
+ */
+const DOUBLE: Array<[owner: string, edge: string, other: string, glass: string]> = [
+  ['W9', '22,22,n', 'W2', '22,21,s'],
+  ['W9', '22,22,s', 'W8', '22,23,n'],
+];
+
+test('the dock decontamination room is double glazed: the spine and the dock each have their own sealed pane', () => {
+  for (const [owner, edge, other, glass] of DOUBLE) {
+    for (const [id, e] of [[owner, edge], [other, glass]] as const) {
+      assert.equal(room(id).layout?.wallOverride?.[e], 'wall_glass_partition', `${id} ${e}`);
+      assert.equal(room(id).layout?.wallParams?.[e]?.acoustic, 'sealed', `${id} ${e}`);
+      assert.ok(!room(id).layout?.open?.includes(e), `${id} does not open ${e}`);
+    }
+    assert.ok(room(owner).visibleFrom?.includes(other) && room(other).visibleFrom?.includes(owner), `${owner} and ${other} see each other`);
+  }
+  for (const id of ['D_W2_W9', 'D_W9_W8']) assert.equal(level.doors.find((d) => d.id === id)?.params?.['split'], true, `${id} is painted per side`);
+});
 
 test('each wing room has a sealed glass window onto a neighbour, which opens that edge and sees through it', () => {
   const OPP: Record<string, [number, number, string]> = { n: [0, -1, 's'], s: [0, 1, 'n'], e: [1, 0, 'w'], w: [-1, 0, 'e'] };
@@ -181,7 +200,7 @@ test('each wing room has a sealed glass window onto a neighbour, which opens tha
   }
   const opens = level.rooms.filter((r) => r.id in WING).flatMap((r) => (r.layout?.open ?? []).map((e) => `${r.id} ${e}`)).sort();
   assert.deepEqual(opens, WINDOWS.map(([, , o, e]) => `${o} ${e}`).sort(), 'no wing room opens an edge without glass across it');
-  const owners = new Set(WINDOWS.flatMap(([o, , n]) => [o, n]));
+  const owners = new Set([...WINDOWS, ...DOUBLE].flatMap(([o, , n]) => [o, n]));
   assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)), ['W0'], 'only W0, walled in by doors and R16b, has no window');
 });
 

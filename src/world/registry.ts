@@ -12,6 +12,7 @@ import { CHEM_SYNTH_PIECES } from './kit/chemSynth.ts';
 import { DOCUMENT_PIECES } from './kit/documents.ts';
 import { FIRE_PIECES } from './kit/fire.ts';
 import { TAG_CASE_PIECES } from './kit/tagCase.ts';
+import { DECON_SPRAY_PIECES } from './kit/deconSpray.ts';
 import { SLICE_PROPS, SLICE_STRUCTURE } from './kit/slice.ts';
 import { DIVE_BAY_PROPS } from './kit/diveBay.ts';
 import { IMPORTED_PROP_PIECES } from './kit/importedProps.ts';
@@ -55,7 +56,7 @@ export interface KitManifest {
 export const validateKitManifest: Validator<KitManifest> = obj({ glb: record(str) });
 
 /** Every built-in kit piece (procedural generators and imported-prop stand-ins). */
-export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...IMPORTED_PROP_PIECES];
+export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...IMPORTED_PROP_PIECES];
 
 export class KitRegistry {
   private readonly defs = new Map<string, PieceDef>();

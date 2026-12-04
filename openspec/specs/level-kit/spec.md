@@ -134,3 +134,23 @@ A `chair` with `tipped: true` SHALL lie on its back on the floor, with a low col
 #### Scenario: A wrecked desk
 - **WHEN** a desk's chairs are placed `tipped`
 - **THEN** they lie on the floor and the player can step around them
+
+### Requirement: A door painted per side
+A door SHALL normally take each side's palette for its wall surround and inset strips, while a palette with its own
+metal (the research wing's white) paints the frame trim and the leaves on both faces. A door with `split: true` SHALL
+instead paint each face wholly from its own side's palette: the trim, the leaves and their hardware on one face never
+show the other room's finish. A porthole leaf keeps one finish.
+
+#### Scenario: The dock decontamination doors
+- **WHEN** the player looks at a decontamination door from the dock or the spine, and then from inside the room
+- **THEN** outside it reads as the dock's dark steel, and inside as the wing's white
+
+### Requirement: Decontamination spray bars
+A `decon_spray_bar` SHALL be a stainless spray manifold hung under the ceiling (`ceiling`, default 4 m), `length` m
+long, with a nozzle every 0.45 m and a valve lamp. The `decon:spray` event with its `id` and `state` `on` SHALL open
+it: a hard jet from every nozzle down to the floor and a mist that fills the room. `off` SHALL shut it, and the mist
+SHALL hang a few seconds before it clears. A level reset SHALL shut it at once. The piece SHALL play no sound itself.
+
+#### Scenario: A decontamination cycle
+- **WHEN** a sequence emits `decon:spray` on for a room's bars and off 5 s later
+- **THEN** every nozzle jets mist to the floor, the room fogs, and the mist clears a few seconds after the valves shut

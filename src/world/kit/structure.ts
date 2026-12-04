@@ -419,6 +419,8 @@ function mergeFan(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 export interface DoorFrameMaterials {
   trim?: THREE.Material;
+  /** Jambs and lintel on the -Z (far) half, when that face takes another room's palette; defaults to `trim`. */
+  trimBack?: THREE.Material;
   /** Jamb/lintel inset strip on the +Z (cell) face; defaults to `m.paintDark`. */
   paintFront?: THREE.Material;
   /** Jamb/lintel inset strip on the -Z (far) face; defaults to `paintFront`. */
@@ -465,14 +467,25 @@ export function doorFrame(pb: PieceBuilder, m: Materials, width: number, h: numb
       pb.add(slab(2.56, th, t), surroundFront, at(0, ty, z));
     }
   }
+  const trimBack = mats.trimBack ?? trim;
+  const splitTrim = trimBack !== trim;
+  const trimOf = (fz: number): THREE.Material => (fz > 0 ? trim : trimBack);
   for (const s of [-1, 1]) {
-    pb.add(rounded(0.32, 2.76, 0.6, 0.03), trim, at(s * 1.16, 1.38, z));
+    if (splitTrim) {
+      for (const fz of [-1, 1]) pb.add(rounded(0.32, 2.76, 0.3, 0.03), trimOf(fz), at(s * 1.16, 1.38, z + fz * 0.15));
+    } else {
+      pb.add(rounded(0.32, 2.76, 0.6, 0.03), trim, at(s * 1.16, 1.38, z));
+    }
     for (const fz of [-1, 1]) {
       pb.add(slab(0.2, 2.2, 0.02), fz > 0 ? paintFront : paintBack, at(s * 1.16, 1.2, z + fz * 0.305));
-      bolts(pb, m, at(s * 1.16, 0, z + fz * 0.31, 0, fz > 0 ? 0 : PI, 0), [-0.1, 0.1], [0.25, 2.25], 0, trim);
+      bolts(pb, m, at(s * 1.16, 0, z + fz * 0.31, 0, fz > 0 ? 0 : PI, 0), [-0.1, 0.1], [0.25, 2.25], 0, trimOf(fz));
     }
   }
-  pb.add(rounded(2.64, 0.36, 0.6, 0.03), trim, at(0, 2.58, z));
+  if (splitTrim) {
+    for (const fz of [-1, 1]) pb.add(rounded(2.64, 0.36, 0.3, 0.03), trimOf(fz), at(0, 2.58, z + fz * 0.15));
+  } else {
+    pb.add(rounded(2.64, 0.36, 0.6, 0.03), trim, at(0, 2.58, z));
+  }
   pb.add(rounded(2.0, 0.04, 0.56, 0.01), trim, at(0, 0, z));
   for (const fz of [-1, 1]) pb.add(slab(1.9, 0.16, 0.02), fz > 0 ? paintFront : paintBack, at(0, 2.58, z + fz * 0.305));
   const half = width / 2;

@@ -15,13 +15,11 @@
     "floor": "floor_tiles", "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "open": ["22,23,n"],
+    "wallOverride": { "22,23,n": "wall_glass_partition" },
+    "wallParams": { "22,23,n": { "acoustic": "sealed" } },
     "floorOverride": { "21,24": "floor_pool_opening", "22,24": "floor_pool_opening" },
     "floorParams": { "21,24": { "rim": "nws" }, "22,24": { "rim": "nes" } },
-    "fixtures": [[20, 23], [23, 23], [21, 24], [22, 24], [23, 25]],
-    "extraPieces": [
-      { "kit": "wall_plain", "cell": [22, 1, 23], "rot": 0, "params": { "height": 0.5 } }
-    ]
+    "fixtures": [[20, 23], [23, 23], [21, 24], [22, 24], [23, 25]]
   },
   "lights": [
     { "id": "dock_l_door", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 10, "shaft": 0.02, "shadow": true, "backupScale": 0.6, "ownColor": true },
