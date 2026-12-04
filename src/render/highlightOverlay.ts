@@ -21,6 +21,8 @@ export interface HighlightSource {
   room: string;
   parts: HighlightPart[];
   live: THREE.Object3D[];
+  /** A flag that ends the glow once set: `read:<doc>` for a readable document. */
+  doneWhen?: string;
 }
 
 const staticCentres = new WeakMap<HighlightSource, THREE.Vector3>();

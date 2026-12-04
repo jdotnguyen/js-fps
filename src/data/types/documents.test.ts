@@ -49,6 +49,8 @@ test('every document prop in every level names a document that exists', () => {
         if (p.kit !== 'document') continue;
         props++;
         const doc = p.params?.['doc'];
+        // No `doc`: unreadable paper dressing (the research offices' spilled sheets), drawn with no prompt.
+        if (doc === undefined) continue;
         if (typeof doc !== 'string' || !(doc in docs)) missing.push(`${id} > ${r.id} > ${String(doc)}`);
       }
     }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Rng } from '../../core/rng.ts';
+import { Rng } from '../../core/rng.ts';
 import { fixtureMaterial, type Materials } from '../../render/materials.ts';
 import { CanvasScreen, SCREEN_FONT } from '../../render/screens.ts';
 import { mouthCues, mouthOpenAt, type MouthCue } from '../../actors/speechActing.ts';
@@ -518,7 +518,7 @@ function crackMaterial(seed: number, state: 'cracked' | 'shattered'): THREE.Mesh
 
 /** Blood smears on glass, one texture per (seed, level), shared by every pane that asks. */
 const bloodGlassCache = new Map<string, THREE.MeshBasicMaterial>();
-function bloodGlassMaterial(seed: number, level: number): THREE.MeshBasicMaterial {
+export function bloodGlassMaterial(seed: number, level: number): THREE.MeshBasicMaterial {
   const key = `${seed}:${level}`;
   let mat = bloodGlassCache.get(key);
   if (mat) return mat;
@@ -2423,26 +2423,54 @@ const GEN: Record<string, Gen> = {
     pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'metal');
   },
 
-  bookshelf(p, rng, _m, pb) {
+  /**
+   * Tall shelf of files, back to the wall (open face toward -Z). `seed` fixes the books so one shelf can be placed twice
+   * (standing, then `fallen` behind a flag) and match. `fallen: true` lays it on its back, open shelves up, reaching out
+   * from the wall: about a third of the books stay in it, the rest lie flat and askew on the floor within a metre. Its
+   * one solid is 0.4 m high, a low obstacle to walk round (spec level-kit, openspec ep02-w4-story-archives D2).
+   */
+  bookshelf(p, rng0, _m, pb) {
     const w = numParam(p, 'width', 1.2);
     const h = numParam(p, 'height', 2);
     const d = 0.35;
-    for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) pb.add(slab(0.04, h, d), MAT.woodDark(), at(x, h / 2, 0));
-    pb.add(slab(w, h, 0.02), MAT.woodDark(), at(0, h / 2, d / 2 - 0.01));
+    const fallen = boolParam(p, 'fallen', false);
+    const seed = Math.round(numParam(p, 'seed', 1));
+    const rng = p['seed'] !== undefined ? new Rng(seed) : rng0;
+    const spill = new Rng(seed + 7919);
+    // Shelf space -> piece space. Standing: as is. Fallen: x flips, up becomes -Z, the back panel lies on the floor.
+    const base = fallen ? new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0)).setPosition(0, d / 2, d / 2) : new THREE.Matrix4();
+    const put = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rz = 0): void => {
+      pb.add(g, mat, base.clone().multiply(at(x, y, z, 0, 0, rz)));
+    };
+    for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) put(slab(0.04, h, d), MAT.woodDark(), x, h / 2, 0);
+    put(slab(w, h, 0.02), MAT.woodDark(), 0, h / 2, d / 2 - 0.01);
     const shelves = Math.max(2, Math.round(h / 0.4));
     for (let s = 0; s <= shelves; s++) {
       const y = 0.04 + (s * (h - 0.08)) / shelves;
-      pb.add(slab(w - 0.04, 0.03, d - 0.02), MAT.woodDark(), at(0, y, 0));
+      put(slab(w - 0.04, 0.03, d - 0.02), MAT.woodDark(), 0, y, 0);
       if (s === shelves) break;
       let x = -w / 2 + 0.06;
       while (x < w / 2 - 0.1) {
         const bw = rng.range(0.025, 0.06);
         const bh = rng.range(0.22, 0.32);
-        if (rng.chance(0.85)) pb.add(slab(bw, bh, rng.range(0.18, 0.26)), MAT.book(Math.floor(rng.range(0, 5))), at(x + bw / 2, y + 0.015 + bh / 2, 0, 0, 0, rng.chance(0.1) ? 0.2 : 0));
+        if (rng.chance(0.85)) {
+          const bd = rng.range(0.18, 0.26);
+          const color = Math.floor(rng.range(0, 5));
+          const lean = rng.chance(0.1) ? 0.2 : 0;
+          if (!fallen || spill.chance(0.34)) put(slab(bw, bh, bd), MAT.book(color), x + bw / 2, y + 0.015 + bh / 2, 0, lean);
+          else {
+            // Spilled: flat on the floor, turned any way, within a metre of the lying shelf (never inside it).
+            const sx = spill.range(-w / 2 - 0.9, w / 2 + 0.9);
+            const sz = spill.range(d / 2 - h - 0.95, d / 2 - h * 0.3);
+            const inside = sz > d / 2 - h - 0.1 && Math.abs(sx) < w / 2 + 0.1;
+            if (!inside) pb.add(slab(bh, bw, bd), MAT.book(color), at(sx, bw / 2 + 0.002, sz, 0, spill.range(0, PI), 0));
+          }
+        }
         x += bw + 0.004;
       }
     }
-    pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'metal');
+    if (fallen) pb.solid(-w / 2, 0, d / 2 - h, w / 2, 0.4, d / 2, 'metal');
+    else pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'metal');
   },
 
   security_monitor(p, rng, m, pb) {

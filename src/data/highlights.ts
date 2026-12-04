@@ -28,14 +28,14 @@ export function targetRoom(level: Pick<LevelData, 'rooms' | 'doors'>, ref: strin
 }
 
 /** The part of an objective table `highlightPropRefs` reads. */
-export type HighlightRefTable = Record<string, { highlight?: string | undefined; targetWhenHeld?: { highlight?: string | undefined } | undefined }>;
+export type HighlightRefTable = Record<string, { highlight?: string | undefined; highlights?: readonly string[] | undefined; targetWhenHeld?: { highlight?: string | undefined } | undefined }>;
 
 /** The `prop:<id>` refs the objective tables name (also from `targetWhenHeld`): the placements a level keeps geometry for. */
 export function highlightPropRefs(tables: Iterable<HighlightRefTable>): Set<string> {
   const out = new Set<string>();
   for (const table of tables) {
     for (const o of Object.values(table)) {
-      for (const ref of [o.highlight, o.targetWhenHeld?.highlight]) if (ref?.startsWith('prop:')) out.add(ref);
+      for (const ref of [o.highlight, ...(o.highlights ?? []), o.targetWhenHeld?.highlight]) if (ref?.startsWith('prop:')) out.add(ref);
     }
   }
   return out;

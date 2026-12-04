@@ -76,5 +76,96 @@
       { "do": "completeObjective", "id": "obj_wing_jay_dock" },
       { "do": "checkpoint", "id": "cp_wing_jay_dock", "label": "Research Wing · Docking Bay" }
     ]
+  },
+  {
+    "id": "wing_jay_spine",
+    "trigger": {
+      "event": "room:entered",
+      "match": { "id": "W2" },
+      "requires": "act_jay",
+      "unless": "wing_jay_spine"
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_jay_spine" },
+      { "do": "setObjective", "id": "opt_wing_archives" }
+    ]
+  },
+  {
+    "id": "wing_jay_archive_vault_transfers",
+    "trigger": {
+      "event": "document:read",
+      "match": { "id": "wing_vault_transfers" },
+      "requires": "act_jay",
+      "unless": "wing_jay_archives"
+    },
+    "steps": [
+      {
+        "do": "if", "flag": "read:wing_core_segregation",
+        "then": [
+          {
+            "do": "if", "flag": "read:wing_b47_acquisition",
+            "then": [
+              { "do": "setFlag", "flag": "wing_jay_archives" },
+              { "do": "completeObjective", "id": "opt_wing_archives" },
+              { "do": "wait", "s": 0.6 },
+              { "do": "say", "line": "wing_jay_archives" },
+              { "do": "checkpoint", "id": "cp_wing_jay_archives", "label": "Research Wing · Research Offices" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_archive_core_segregation",
+    "trigger": {
+      "event": "document:read",
+      "match": { "id": "wing_core_segregation" },
+      "requires": "act_jay",
+      "unless": "wing_jay_archives"
+    },
+    "steps": [
+      {
+        "do": "if", "flag": "read:wing_vault_transfers",
+        "then": [
+          {
+            "do": "if", "flag": "read:wing_b47_acquisition",
+            "then": [
+              { "do": "setFlag", "flag": "wing_jay_archives" },
+              { "do": "completeObjective", "id": "opt_wing_archives" },
+              { "do": "wait", "s": 0.6 },
+              { "do": "say", "line": "wing_jay_archives" },
+              { "do": "checkpoint", "id": "cp_wing_jay_archives", "label": "Research Wing · Research Offices" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_archive_b47_acquisition",
+    "trigger": {
+      "event": "document:read",
+      "match": { "id": "wing_b47_acquisition" },
+      "requires": "act_jay",
+      "unless": "wing_jay_archives"
+    },
+    "steps": [
+      {
+        "do": "if", "flag": "read:wing_vault_transfers",
+        "then": [
+          {
+            "do": "if", "flag": "read:wing_core_segregation",
+            "then": [
+              { "do": "setFlag", "flag": "wing_jay_archives" },
+              { "do": "completeObjective", "id": "opt_wing_archives" },
+              { "do": "wait", "s": 0.6 },
+              { "do": "say", "line": "wing_jay_archives" },
+              { "do": "checkpoint", "id": "cp_wing_jay_archives", "label": "Research Wing · Research Offices" }
+            ]
+          }
+        ]
+      }
+    ]
   }
 ]

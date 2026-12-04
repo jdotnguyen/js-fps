@@ -116,3 +116,13 @@ Example, the sign over the Hydroponics door in `R02.json` (east wall, so `rot` 9
 ```
 
 It reads "Hydroponics" with "Hydroponics Vestibule" beneath. Every door out of the Commons has a different sign.
+
+## 9. Aftermath dressing behind a flag (rule)
+
+A room that changes after a story beat is dressed twice, and a flag picks one. Put `shownWhen` / `hiddenWhen` and `"swapUnseen": true` on each prop so a load restores it and it changes only while unseen (level-kit "Props shown by a flag").
+
+| Piece | How |
+| --- | --- |
+| Fallen bookshelf | Place one `bookshelf` standing (`hiddenWhen`) and one with `"fallen": true` (`shownWhen`) at the same spot, both with the same `seed` so they are the same shelf. The fallen one lies on its back reaching about 2 m out from the wall, books spilled within 1 m, and blocks only as a 0.4 m solid. Keep the way to doors and bodies a metre clear of it. Add unreadable `papers` / `sheet` props round it with the same flag. |
+| Bloodied glass door | Give a `glass_slide` door in `doors.json` `"params": { "blood": "<flag>", "bloodSeed": 11, "swapUnseen": true }`. The smears sit on each leaf and slide away with it. Spatter the frame and threshold with `blood_decal` props that carry the same flag: on the jambs and the wall beside the frame, never centred on the doorway, where a decal hangs in the air once the leaves slide away. A `blood` param on any other door kit fails loading. The research offices' door (Episode 2) keeps clean glass and uses only the spatter. |
+| Spilled folders | `document` props with `"look": "folder"`, a different `rot` each, among the spill. |

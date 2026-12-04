@@ -5187,6 +5187,21 @@
     "source": "generated"
   },
   {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_archives"
+    ],
+    "at": "2026-12-04T18:18:16.598Z",
+    "source": "generated"
+  },
+  {
     "batch": "retake_chief_01",
     "speakers": [
       "chief"

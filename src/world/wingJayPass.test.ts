@@ -50,7 +50,7 @@ const inRoom = (id: string, x: number, z: number): boolean =>
   (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
 
 test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and objectives that exist, and says every line", () => {
-  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock']);
+  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition']);
   const said = new Set<string>();
   for (const def of passDefs) {
     walk(def.steps, (s) => {
@@ -74,7 +74,7 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
   }
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
   // Few lines, all Jay's, steady and short.
-  assert.equal(lines.size, 4);
+  assert.equal(lines.size, 5);
   for (const l of lines.values()) {
     assert.equal(l.speaker, 'player', l.id);
     assert.equal(l.priority, 'story', l.id);
@@ -336,4 +336,102 @@ test("headless: a load anywhere in Jay's pass puts his wing back; the goal plays
   const josh = await restore(SERVICE);
   const jays = ['pry D_W1_W2 0.75', 'pry D_W2_W5b 0.8', 'door D_W2_W5c open', 'glass w5b_glass cracked', 'npc spawn kerrigan_body dead'];
   assert.ok(!josh.first.some((l) => jays.includes(l)), josh.first.join('\n'));
+});
+
+// research-wing spec, "The optional archive search", "The archives survive a load and the jumps" (openspec
+// ep02-w4-story-archives D6-D8). The session sets `read:<id>` when a page is put down, so the host does the same.
+const FOLDERS = ['wing_vault_transfers', 'wing_core_segregation', 'wing_b47_acquisition'] as const;
+const readFolder = async (m: SequenceManager, t: ReturnType<typeof makeHost>, id: string): Promise<void> => {
+  t.host.flags[`read:${id}`] = true;
+  t.host.events.emit('document:read', { id });
+  await settle(m, t, 2);
+};
+
+test('the archive search is defined: optional, aimed at the offices, with one quiet line', () => {
+  const o = objectives['opt_wing_archives'];
+  assert.equal(o.required, false);
+  assert.equal(o.target, 'anchor:w4_archive_files', 'the marker leads to the files themselves (2026-12-04 playtest: none were found)');
+  assert.equal(o.title, 'Research Offices: search the spilled archive files');
+  assert.equal(o.startOn, undefined, 'a sequence starts it, so Josh\'s act never does');
+  const line = lines.get('wing_jay_archives');
+  assert.equal(line.speaker, 'player');
+  assert.equal(line.channel, 'local');
+  assert.equal(line.priority, 'story');
+  const names = new Set<string>();
+  for (const def of passDefs) walk(def.steps, (s) => void (s['do'] === 'checkpoint' && names.add(String(s['id']))));
+  assert.ok(names.has('cp_wing_jay_archives'));
+});
+
+test("headless: entering the spine in Jay's act starts the archive search once, and never in Josh's", async () => {
+  const jay = makeHost();
+  const m = new SequenceManager(jay.host, defs);
+  Object.assign(jay.host.flags, JAY);
+  jay.host.events.emit('room:entered', { id: 'W1' });
+  await settle(m, jay, 1);
+  assert.equal(jay.host.flags['obj:opt_wing_archives'], undefined, 'not from the lobby');
+  jay.host.events.emit('room:entered', { id: 'W2' });
+  await settle(m, jay, 1);
+  assert.equal(jay.host.flags['obj:opt_wing_archives'], 'active');
+  assert.equal(jay.host.flags['wing_jay_spine'], true);
+  jay.host.flags['obj:opt_wing_archives'] = 'dismissed';
+  jay.host.events.emit('room:entered', { id: 'W2' });
+  await settle(m, jay, 1);
+  assert.equal(jay.host.flags['obj:opt_wing_archives'], 'dismissed', 'once only');
+
+  const josh = makeHost();
+  const m2 = new SequenceManager(josh.host, defs);
+  Object.assign(josh.host.flags, SERVICE);
+  josh.host.events.emit('room:entered', { id: 'W2' });
+  await settle(m2, josh, 1);
+  assert.equal(josh.host.flags['obj:opt_wing_archives'], undefined);
+  assert.equal(josh.host.flags['wing_jay_spine'], undefined);
+});
+
+test('headless: reading the three folders in any order completes the search, says the line once and takes the checkpoint', async () => {
+  for (const order of [FOLDERS, [...FOLDERS].reverse(), [FOLDERS[1], FOLDERS[2], FOLDERS[0]]]) {
+    const t = makeHost();
+    const m = new SequenceManager(t.host, defs);
+    Object.assign(t.host.flags, JAY, { wing_jay_spine: true, 'obj:opt_wing_archives': 'active' });
+    await readFolder(m, t, order[0]!);
+    await readFolder(m, t, order[1]!);
+    assert.deepEqual(says(t), [], 'two folders say nothing');
+    assert.equal(t.host.flags['obj:opt_wing_archives'], 'active');
+    assert.ok(!t.log.includes('checkpoint cp_wing_jay_archives'));
+    await readFolder(m, t, order[2]!);
+    await settle(m, t, 2);
+    assert.deepEqual(says(t), ['wing_jay_archives'], order.join());
+    assert.equal(t.host.flags['obj:opt_wing_archives'], 'done');
+    assert.equal(t.host.flags['wing_jay_archives'], true);
+    order.length; // each folder again: nothing more
+    for (const id of FOLDERS) await readFolder(m, t, id);
+    assert.deepEqual(says(t), ['wing_jay_archives'], 'once');
+    assert.equal(t.log.filter((l) => l === 'checkpoint cp_wing_jay_archives').length, 1);
+    const sayAt = t.log.indexOf('say wing_jay_archives');
+    assert.ok(sayAt >= 0 && sayAt < t.log.indexOf('checkpoint cp_wing_jay_archives'), 'line, then checkpoint');
+    assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+  }
+});
+
+test("headless: the same folders read in Josh's act do nothing", async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SERVICE);
+  for (const id of FOLDERS) await readFolder(m, t, id);
+  assert.deepEqual(says(t), []);
+  assert.equal(t.host.flags['wing_jay_archives'], undefined);
+});
+
+test('the story jumps start the archive search where the spine would have, and forget it', () => {
+  const src = readFileSync(new URL('../app/session.ts', import.meta.url), 'utf8');
+  const block = (name: string): string => src.slice(src.indexOf(`const ${name}`), src.indexOf('] as const', src.indexOf(`const ${name}`)));
+  const flags = block('WING_STORY_FLAGS');
+  const order = ['wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock', 'wing_jay_archives'].map((f) => flags.indexOf(`'${f}'`));
+  assert.ok(order.every((i) => i > 0) && [...order].sort((a, b) => a - b).join() === order.join(), 'the jay flags in story order, archives last');
+  assert.ok(block('WING_OBJECTIVES').includes("'opt_wing_archives'"), 'a jump clears it');
+  for (const id of [...FOLDERS, 'wing_tokyo_uplink']) assert.ok(block('WING_DOCUMENTS').includes(`'${id}'`), `a jump forgets ${id} was read`);
+  const jump = (name: string): string => src.split('\n').find((l) => l.trim().startsWith(`${name}: {`))!;
+  assert.ok(jump('jay_vaults').includes("upTo('wing_jay_spine')") && jump('jay_vaults').includes("'opt_wing_archives'"), 'jay_vaults: spine entered, search open');
+  assert.ok(jump('jay_dock').includes("'opt_wing_archives'"));
+  assert.ok(!jump('jay_lobby').includes('opt_wing_archives'), 'the lobby is before the spine');
+  for (const name of ['jay_lobby', 'jay_vaults', 'jay_dock']) assert.ok(!jump(name).includes('wing_jay_archives'), `${name} reads no folder`);
 });

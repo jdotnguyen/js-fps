@@ -2000,13 +2000,13 @@ export class Level implements World, CaptureHost {
     const live: THREE.Object3D[] = [];
     const mover = this.movableProps.get(id)?.object;
     if (mover) live.push(mover);
+    else if (gatedGroup) live.push(gatedGroup); // its meshes have already joined the room group
     else root.children.forEach((c) => { if (c.userData.dynamic) live.push(c); });
     this.highlightSources.set(ref, { room: room.data.id, parts, live, ...(doneWhen !== undefined ? { doneWhen } : {}) });
   }
 
   /** What the glow draws for `prop:<id>`, or null when no objective names it (or the level has none). */
   highlightSource(ref: string): HighlightSource | null {
-    else if (gatedGroup) live.push(gatedGroup); // its meshes have already joined the room group
     return this.highlightSources.get(ref) ?? null;
   }
 

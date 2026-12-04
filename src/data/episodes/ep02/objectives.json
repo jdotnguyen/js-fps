@@ -88,5 +88,12 @@
     "required": true,
     "area": "research",
     "target": "room:W8"
+  },
+  "opt_wing_archives": {
+    "title": "Research Offices: search the spilled archive files",
+    "required": false,
+    "area": "research",
+    "target": "anchor:w4_archive_files",
+    "highlights": ["prop:w4_file_transfers", "prop:w4_file_segregation", "prop:w4_file_b47"]
   }
 }

@@ -114,3 +114,28 @@ test('a windowed bulkhead is drawn through when shut, with glass and wire in a r
   const hits = new THREE.Raycaster(new THREE.Vector3(0, BULKHEAD_WINDOW.y, 0.5), new THREE.Vector3(0, 0, -1), 0, 6).intersectObject(plain.leaves, true);
   assert.ok(hits.length > 0 && !hits.some((h) => h.object.name === 'door-window-glass'));
 });
+
+// level-kit "A glass door can carry blood" (openspec ep02-w4-story-archives D1).
+test('a glass door built with a blood seed carries one hidden smear on each leaf, and moves with it', () => {
+  const door = buildDoor('glass_slide', 3.2, () => 'closed', new Rng(1), mats, undefined, { bloodSeed: 11 });
+  assert.equal(door.blood.length, 2);
+  for (const smear of door.blood) {
+    assert.equal(smear.visible, false, 'hidden until the flag shows it');
+    assert.ok(smear.parent && smear.parent !== door.leaves, 'a child of its leaf, so it slides with it');
+  }
+  const uvs = door.blood.map((s) => (s.geometry.getAttribute('uv') as THREE.BufferAttribute).getX(0));
+  assert.notEqual(uvs[0], uvs[1], 'the two leaves do not mirror');
+  door.setOpen(0);
+  door.leaves.updateMatrixWorld(true);
+  const closed = door.blood.map((s) => s.getWorldPosition(new THREE.Vector3()).x);
+  door.setOpen(1);
+  door.leaves.updateMatrixWorld(true);
+  const open = door.blood.map((s) => s.getWorldPosition(new THREE.Vector3()).x);
+  assert.ok(Math.abs(open[0]!) > Math.abs(closed[0]!) + 0.9 && Math.abs(open[1]!) > Math.abs(closed[1]!) + 0.9, `closed ${closed} open ${open}`);
+  assert.ok(open[0]! < 0 && open[1]! > 0, 'each into its own side of the wall');
+});
+
+test('a door without a blood seed, or of another kit, has no smears', () => {
+  assert.equal(buildDoor('glass_slide', 3.2, () => 'closed', new Rng(1), mats).blood.length, 0);
+  assert.equal(buildDoor('pressure_slide', 3.2, () => 'closed', new Rng(1), mats, undefined, { bloodSeed: 11 }).blood.length, 0);
+});

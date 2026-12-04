@@ -9,6 +9,7 @@ import { slab } from './shapes.ts';
 import { AoMergeBuilder } from './merge.ts';
 import { AREA_PALETTES, type AreaPalette } from './palettes.ts';
 import { doorFrame } from './structure.ts';
+import { bloodGlassMaterial } from './slice.ts';
 import { PieceBuilder, type BoxSpec, type PieceOutput } from './types.ts';
 
 /**
@@ -39,6 +40,11 @@ export interface DoorVisual {
    * it when shut, but it blocks sound like any door.
    */
   porthole: boolean;
+  /**
+   * Blood smeared on each glass leaf of a `glass_slide` door built with `blood` (level-kit "A glass door can carry blood"),
+   * hidden at build and moving with the leaves; the level shows them while the door's flag is set. Empty otherwise.
+   */
+  blood: THREE.Mesh[];
   /** Seconds for a full open or close. */
   travelTime: number;
   tick(t: number): void;
@@ -143,7 +149,7 @@ function portholeLeafGeometry(cy: number, r: number): THREE.BufferGeometry {
  * `split`: each face takes its own room's palette for the frame trim and a pressure door's leaves, instead of a `metal`
  * palette painting both (the research wing's decontamination doors, white inside and dock steel outside).
  */
-export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; window?: boolean; split?: boolean; holding?: () => boolean }): DoorVisual {
+export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; window?: boolean; split?: boolean; holding?: () => boolean; bloodSeed?: number }): DoorVisual {
   const windowed = kit === 'bulkhead' && opts?.window === true;
   const porthole = (kit === 'pressure_slide' && opts?.porthole === true) || windowed;
   const pb = new PieceBuilder();
@@ -179,6 +185,7 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   });
   const leaves = new THREE.Group();
   leaves.name = `door-leaves:${kit}`;
+  const blood: THREE.Mesh[] = [];
   let setOpen: (f: number) => void;
   let travelTime = 0.9;
 
@@ -273,6 +280,20 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
         pane.position.y = 0.02;
         pane.renderOrder = 3;
         leaf.add(pane);
+        if (opts?.bloodSeed !== undefined) {
+          // Each leaf shows its own crop of the glass-blood texture, so the two do not mirror (design D1).
+          const g = new THREE.PlaneGeometry(0.86, 2.1);
+          const [u0, u1] = s < 0 ? [0.32, 0.555] : [0.51, 0.745];
+          const uv = g.getAttribute('uv');
+          for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + uv.getX(i) * (u1 - u0));
+          const smear = new THREE.Mesh(g, bloodGlassMaterial(opts.bloodSeed, 3));
+          smear.name = 'door-blood';
+          smear.position.set(0, 0.02, 0.004);
+          smear.renderOrder = 5;
+          smear.visible = false;
+          leaf.add(smear);
+          blood.push(smear);
+        }
       }
       if (porthole && s > 0) {
         const pane = new THREE.Mesh(new THREE.CircleGeometry(PORTHOLE.r + 0.02, 32), m.glass);
@@ -313,6 +334,7 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
     closedBox: { min: [-1, 0, Z - 0.14], max: [1, 2.4, Z + 0.14] },
     seeThrough: kit === 'glass_slide',
     porthole,
+    blood,
     travelTime,
     tick: (t) => screen.update(t),
   };

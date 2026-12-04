@@ -28,20 +28,25 @@
       "unless": "wing_office_banter"
     },
     "steps": [
-      { "do": "wait", "s": 0.6 },
-      { "do": "say", "line": "wing_office_petrakis_shifts" },
-      { "do": "npcLookAt", "npc": "petrakis", "target": "npc:hartley" },
-      { "do": "say", "line": "wing_office_hartley_tuesday" },
-      { "do": "say", "line": "wing_office_petrakis_coffee" },
-      { "do": "say", "line": "wing_office_hartley_ticket" },
-      { "do": "wait", "s": 0.5 },
-      { "do": "say", "line": "wing_office_petrakis_case" },
-      { "do": "npcLookAt", "npc": "hartley", "target": "npc:petrakis" },
-      { "do": "say", "line": "wing_office_hartley_berth" },
-      { "do": "say", "line": "wing_office_petrakis_trace" },
-      { "do": "say", "line": "wing_office_hartley_clearance" },
-      { "do": "setFlag", "flag": "wing_office_banter" },
-      { "do": "if", "flag": "wing_office_josh_in", "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
+      {
+        "do": "if", "flag": "wing_office_dead", "is": false,
+        "then": [
+          { "do": "wait", "s": 0.6 },
+          { "do": "say", "line": "wing_office_petrakis_shifts" },
+          { "do": "npcLookAt", "npc": "petrakis", "target": "npc:hartley" },
+          { "do": "say", "line": "wing_office_hartley_tuesday" },
+          { "do": "say", "line": "wing_office_petrakis_coffee" },
+          { "do": "say", "line": "wing_office_hartley_ticket" },
+          { "do": "wait", "s": 0.5 },
+          { "do": "say", "line": "wing_office_petrakis_case" },
+          { "do": "npcLookAt", "npc": "hartley", "target": "npc:petrakis" },
+          { "do": "say", "line": "wing_office_hartley_berth" },
+          { "do": "say", "line": "wing_office_petrakis_trace" },
+          { "do": "say", "line": "wing_office_hartley_clearance" },
+          { "do": "setFlag", "flag": "wing_office_banter" },
+          { "do": "if", "flag": "wing_office_josh_in", "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
+        ]
+      }
     ]
   },
   {
@@ -52,7 +57,10 @@
       "requires": "wing_office_banter"
     },
     "steps": [
-      { "do": "if", "flag": "wing_office_asked", "is": false, "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
+      {
+        "do": "if", "flag": "wing_office_dead", "is": false,
+        "then": [{ "do": "if", "flag": "wing_office_asked", "is": false, "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }]
+      }
     ]
   },
   {

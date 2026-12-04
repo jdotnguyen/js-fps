@@ -38,12 +38,25 @@
     { "kit": "chair", "pos": [96.5, 0, 71.75], "rot": 0, "params": { "seat": true }, "hiddenWhen": "wing_office_dead" },
     { "kit": "chair", "pos": [95.4, 0, 68.4], "rot": 130, "params": { "fixed": true, "tipped": true }, "shownWhen": "wing_office_dead" },
     { "kit": "chair", "pos": [97.9, 0, 72.3], "rot": 300, "params": { "fixed": true, "tipped": true }, "shownWhen": "wing_office_dead" },
-    { "kit": "office_desk", "pos": [100.3, 0, 73.35], "rot": 0, "params": { "width": 1.6, "top": "wood", "papers": 5 } },
-    { "kit": "chair", "pos": [100.2, 0, 72.4], "rot": 195 },
+    { "kit": "console_bank", "pos": [101.0, 0, 73.35], "rot": 0, "params": { "width": 1.4, "mode": "lab", "notice": "STATION LINK|DISTRESS RELAY · HELD|UPLINK TOKYO · ACTIVE" } },
+    { "kit": "document", "pos": [101.0, 1.12, 73.65], "params": { "doc": "wing_tokyo_uplink", "look": "screen", "prompt": "Read the screen" } },
+    { "kit": "chair", "pos": [100.9, 0, 72.4], "rot": 195 },
     { "kit": "mug", "pos": [95.95, 0.775, 69.8], "params": { "color": "white" }, "hiddenWhen": "wing_office_dead" },
     { "kit": "mug", "pos": [97.1, 0.775, 71.0], "params": { "color": "teal" }, "hiddenWhen": "wing_office_dead" },
 
     { "kit": "ceiling_vent", "pos": [98.0, 0, 69.0], "params": { "id": "w4_vent", "ceiling": 3.6, "size": 0.8 } },
+
+    { "kit": "bookshelf", "pos": [94.0, 0, 73.55], "rot": 0, "params": { "width": 1.2, "height": 2.0, "seed": 21 }, "hiddenWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "bookshelf", "pos": [94.0, 0, 73.55], "rot": 0, "params": { "width": 1.2, "height": 2.0, "seed": 21, "fallen": true }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "document", "pos": [93.0, 0.005, 72.4], "rot": 20, "params": { "look": "papers" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "document", "pos": [95.0, 0.005, 72.9], "rot": 205, "params": { "look": "papers" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "document", "pos": [92.5, 0.005, 71.0], "rot": 118, "params": { "look": "sheet" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "document", "pos": [94.7, 0.005, 71.2], "rot": 301, "params": { "look": "sheet" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "document", "pos": [95.4, 0.005, 71.9], "rot": 64, "params": { "look": "sheet" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "document", "pos": [93.6, 0.005, 70.9], "rot": 177, "params": { "look": "sheet" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "id": "w4_file_transfers", "kit": "document", "pos": [93.1, 0.005, 69.8], "rot": 15, "params": { "doc": "wing_vault_transfers", "look": "folder", "prompt": "Read the folder" }, "shownWhen": "act_jay" },
+    { "id": "w4_file_segregation", "kit": "document", "pos": [93.9, 0.005, 70.15], "rot": 250, "params": { "doc": "wing_core_segregation", "look": "folder", "prompt": "Read the folder" }, "shownWhen": "act_jay" },
+    { "id": "w4_file_b47", "kit": "document", "pos": [92.3, 0.005, 70.15], "rot": 100, "params": { "doc": "wing_b47_acquisition", "look": "folder", "prompt": "Read the folder" }, "shownWhen": "act_jay" },
 
     { "kit": "blood_decal", "pos": [96, 0, 66.26], "rot": 180, "params": { "surface": "wall", "count": 110, "width": 0.9, "height": 0.9, "spreadW": 11.2, "spreadH": 2.8, "y": 1.75, "seed": "w4_north" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [97.8, 0, 66.27], "rot": 180, "params": { "surface": "wall", "count": 30, "width": 1.3, "height": 1.3, "spreadW": 3.2, "spreadH": 2.2, "y": 2.0, "seed": "w4_spray" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
@@ -54,7 +67,13 @@
     { "kit": "blood_decal", "pos": [96.8, 0, 70.2], "rot": 0, "params": { "count": 150, "width": 0.7, "height": 0.7, "spreadW": 9, "spreadH": 6, "seed": "w4_floor" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [97.6, 0, 71.7], "rot": 150, "params": { "variant": "drag", "width": 1.3, "height": 0.9, "count": 5, "spreadW": 2.4, "spreadH": 0.5, "yawJitter": 10, "seed": "w4_drag" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [96.5, 0.78, 70.4], "rot": 0, "params": { "count": 30, "width": 0.45, "height": 0.45, "spreadW": 1.4, "spreadH": 1.4, "seed": "w4_desks" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
-    { "kit": "blood_decal", "pos": [98.0, 0, 69.0], "rot": 0, "params": { "variant": "drop", "count": 10, "width": 0.3, "height": 0.3, "spreadW": 1.2, "spreadH": 1.2, "seed": "w4_vent_drips" }, "shownWhen": "wing_office_dead", "swapUnseen": true }
+    { "kit": "blood_decal", "pos": [98.0, 0, 69.0], "rot": 0, "params": { "variant": "drop", "count": 10, "width": 0.3, "height": 0.3, "spreadW": 1.2, "spreadH": 1.2, "seed": "w4_vent_drips" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [90.315, 0, 66.82], "rot": 270, "params": { "surface": "wall", "count": 4, "width": 0.18, "height": 0.18, "spreadW": 0.06, "spreadH": 1.6, "y": 1.25, "seed": "w4_door_jamb_s" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [90.315, 0, 69.18], "rot": 270, "params": { "surface": "wall", "count": 4, "width": 0.18, "height": 0.18, "spreadW": 0.06, "spreadH": 1.6, "y": 1.25, "seed": "w4_door_jamb_n" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [90.26, 0, 66.36], "rot": 270, "params": { "surface": "wall", "count": 6, "width": 0.3, "height": 0.3, "spreadW": 0.2, "spreadH": 1.6, "y": 1.25, "seed": "w4_door_wall_s" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [90.26, 0, 69.64], "rot": 270, "params": { "surface": "wall", "count": 6, "width": 0.3, "height": 0.3, "spreadW": 0.2, "spreadH": 1.6, "y": 1.25, "seed": "w4_door_wall_n" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [91.0, 0, 68], "rot": 270, "params": { "variant": "pool", "width": 1.6, "height": 1.8, "seed": "w4_door_pool" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
+    { "kit": "blood_decal", "pos": [90.8, 0, 68], "rot": 270, "params": { "variant": "smear", "width": 1.2, "height": 0.9, "count": 3, "spreadW": 1.6, "spreadH": 0.3, "yawJitter": 8, "seed": "w4_door_smear" }, "shownWhen": "wing_office_dead", "swapUnseen": true }
   ],
   "npcs": [
     { "id": "petrakis", "look": "petrakis", "at": [96.5, 0, 69.05], "spot": "sit_chair" },
@@ -62,6 +81,7 @@
   ],
   "anchors": [
     { "id": "wing_offices_jump", "pos": [92, 0, 68], "yaw": -90 },
+    { "id": "w4_archive_files", "pos": [93.1, 0.3, 70.0] },
     { "id": "w4_vent", "pos": [98.0, 3.3, 69.0] },
     { "id": "w4_desks", "pos": [96.5, 1.2, 70.4] },
     { "id": "petrakis_body", "pos": [96.2, 0, 67.15], "yaw": 180 },

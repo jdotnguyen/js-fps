@@ -34,6 +34,11 @@ const objectiveShape = {
   target: optional(str),
   /** The object to glow while Jay is in its room: "prop:<id>" (a room prop's `id`) or "pickup:<id>" (a level pickup id). */
   highlight: optional(str),
+  /**
+   * Several objects that glow together, alongside `highlight` (a search with more than one find, such as the three
+   * archive files in Episode 2's research offices). A readable `document` among them stops glowing once it is read.
+   */
+  highlights: optional(arr(str)),
   /** Alternate target once the player holds `item` (e.g. dive sample case -> airlock locker). */
   targetWhenHeld: optional(obj(heldTargetShape)),
   /** Hint tiers, vague to explicit. The last tier also fires the nav pulse. */
@@ -60,7 +65,9 @@ export function objectivesValidator(lineIds?: ReadonlySet<string>): Validator<Ob
       if (def.targetWhenHeld !== undefined && !/^(room|door|anchor):[A-Za-z0-9_-]+$/.test(def.targetWhenHeld.target)) {
         throw new ValidationError(`${ip} > targetWhenHeld > target`, 'expected "room:<id>", "door:<id>" or "anchor:<id>"');
       }
-      for (const [h, hp] of [[def.highlight, `${ip} > highlight`], [def.targetWhenHeld?.highlight, `${ip} > targetWhenHeld > highlight`]] as const) {
+      const refs: Array<[string | undefined, string]> = [[def.highlight, `${ip} > highlight`], [def.targetWhenHeld?.highlight, `${ip} > targetWhenHeld > highlight`]];
+      (def.highlights ?? []).forEach((h, i) => refs.push([h, `${ip} > highlights[${i}]`]));
+      for (const [h, hp] of refs) {
         if (h !== undefined && !HIGHLIGHT_REF.test(h)) throw new ValidationError(hp, 'expected "prop:<id>" or "pickup:<id>"');
       }
       (def.hints ?? []).forEach((t, i) => {

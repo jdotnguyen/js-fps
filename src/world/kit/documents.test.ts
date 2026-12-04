@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { DOCUMENT_PIECES } from './documents.ts';
 import type { PieceDef } from './types.ts';
 
@@ -50,4 +51,28 @@ test('a screen draws nothing and still opens its page, its box standing upright'
   const emitted: Array<[string, unknown]> = [];
   it.use((e, p) => emitted.push([e, p]));
   assert.deepEqual(emitted, [['document:open', { id: 'wing_hale_directive' }]]);
+});
+
+// readable-documents "Archive folders are readable too" (openspec ep02-w4-story-archives D3).
+test('a folder lies on the floor with a red band and sheets, and opens its document', () => {
+  const out = build({ doc: 'wing_vault_transfers', look: 'folder', prompt: 'Read the folder' });
+  let meshes = 0;
+  const colours = new Set<number>();
+  out.object.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) {
+      meshes++;
+      colours.add((m.material as THREE.MeshStandardMaterial).color.getHex());
+    }
+  });
+  assert.ok(meshes >= 10, `folder: ${meshes} meshes`);
+  assert.ok(colours.has(0x9c2a22), 'a red band');
+  assert.ok(colours.has(0xc9ae7c), 'buff card');
+  assert.equal(out.interactions?.length, 1);
+  const it = out.interactions![0]!;
+  assert.equal(it.prompt, 'Read the folder');
+  assert.ok(it.box.max[1] <= 0.3, 'a low box, so neighbouring folders stay separate');
+  const emitted: Array<[string, unknown]> = [];
+  it.use((e, p) => emitted.push([e, p]));
+  assert.deepEqual(emitted, [['document:open', { id: 'wing_vault_transfers' }]]);
 });

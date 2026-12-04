@@ -101,6 +101,11 @@
       { "wav": "ep02-vault-checkpoint/josh_one_sample.wav", "from": 1.7, "to": 3.38, "gap": 0.3 },
       { "wav": "ep02-vault-checkpoint/josh_one_sample.wav", "from": 4.72, "to": 6.84, "gap": 0.25 }
     ],
+    "wing_jay_archives": [
+      { "wav": "retake_player_01.wav", "from": 0.25, "to": 0.92 },
+      { "wav": "retake_player_01.wav", "from": 3.0, "to": 5.15, "gap": 0.35 },
+      { "wav": "retake_player_01.wav", "from": 6.72, "to": 8.2, "gap": 0.45 }
+    ],
     "wing_office_josh_intro": [
       { "wav": "ep02-wing-office/josh_intro.wav", "from": 0, "to": 4.0 },
       { "wav": "ep02-wing-office/josh_intro.wav", "from": 10.3, "to": 13.84, "gap": 0.45 }

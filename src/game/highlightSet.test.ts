@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import type { ObjectiveDef } from '../data/types/objectives.ts';
 import { HighlightOverlay, type HighlightSource } from '../render/highlightOverlay.ts';
-import { activeHighlights, highlightRefOf } from './highlightSet.ts';
+import { activeHighlights, highlightRefOf, highlightRefsOf } from './highlightSet.ts';
 
 const dive: ObjectiveDef = {
   id: 'round_dive',
@@ -60,4 +60,20 @@ test('the overlay draws and clears with the set, and never adds a light', () => 
   overlay.set([]);
   assert.equal(overlay.count, 0, 'cleared in the frame the set empties');
   overlay.dispose();
+});
+
+test('an objective can glow several objects at once; one that is done drops out alone', () => {
+  const search: ObjectiveDef = { id: 'opt_search', title: 'x', required: false, highlights: ['prop:file_a', 'prop:file_b', 'prop:file_c'] };
+  const where: Record<string, string> = { 'prop:file_a': 'W4', 'prop:file_b': 'W4', 'prop:file_c': 'W4' };
+  const none = (): boolean => false;
+  assert.deepEqual(highlightRefsOf(search, none), ['prop:file_a', 'prop:file_b', 'prop:file_c']);
+  assert.deepEqual(activeHighlights([search], none, 'W2', (r) => where[r] ?? null), []);
+  assert.deepEqual(
+    activeHighlights([search], none, 'W4', (r) => where[r] ?? null),
+    ['prop:file_a', 'prop:file_b', 'prop:file_c'].map((ref) => ({ ref, required: false })),
+  );
+  // file_b read: its source answers no room, and the other two keep glowing.
+  assert.deepEqual(activeHighlights([search], none, 'W4', (r) => (r === 'prop:file_b' ? null : where[r] ?? null)).map((h) => h.ref), ['prop:file_a', 'prop:file_c']);
+  assert.deepEqual(highlightRefsOf(dive, () => false), ['pickup:P_sample_case']);
+  assert.deepEqual(highlightRefsOf(dive, (i) => i === 'sample_case'), ['prop:sample_locker']);
 });

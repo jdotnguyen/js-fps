@@ -20,7 +20,7 @@ import { buildRoomAdjacency, resolveWorldMarker, type CompassObjectiveInput, typ
 import type { Level } from '../world/level.ts';
 import { Supplies } from './supplies.ts';
 import { HighlightOverlay, highlightCentre, type HighlightEntry, type HighlightSource } from '../render/highlightOverlay.ts';
-import { activeHighlights, highlightRefOf } from './highlightSet.ts';
+import { activeHighlights, highlightRefsOf } from './highlightSet.ts';
 import type { AmmoWeapon } from './pickups.ts';
 import { isKeyPickup } from '../data/types/level.ts';
 
@@ -320,10 +320,10 @@ export class Guidance {
       if (!this.spotlight) {
         const m = resolveWorldMarker(o.id, o.required, playerRoom, feet, this.targetRoomsOf(o, pos), pos, this.adjacency);
         if (m) {
-          // The tether ends on the glowing object itself, not on the anchor point above the floor.
-          const ref = m.kind === 'target' ? highlightRefOf(o, this.d.holds) : undefined;
-          const source = ref ? this.highlightSourceOf(ref) : null;
-          const centre = source && source.room === playerRoom ? highlightCentre(source, this.tmpPos) : null;
+          // The tether ends on the glowing object itself (the first still glowing), not on the anchor point above the floor.
+          const refs = m.kind === 'target' ? highlightRefsOf(o, this.d.holds) : [];
+          const source = refs.map((ref) => this.glowingSourceOf(ref)).find((s) => s?.room === playerRoom) ?? null;
+          const centre = source ? highlightCentre(source, this.tmpPos) : null;
           if (centre) m.point = { x: centre.x, y: centre.y, z: centre.z };
           markerItems.push(m);
         }
@@ -347,13 +347,19 @@ export class Guidance {
     return mesh && room ? { room, parts: [], live: [mesh] } : null;
   }
 
+  /** A highlight's source while it still glows: null once its `doneWhen` flag is set (a document already read). */
+  private glowingSourceOf(ref: string): HighlightSource | null {
+    const source = this.highlightSourceOf(ref);
+    return source?.doneWhen !== undefined && this.d.flags()[source.doneWhen] ? null : source;
+  }
+
   /** Per frame: glow the objects of the active objectives in Jay's room; clear in the frame one completes or swaps. */
   private updateHighlights(show: boolean, active: readonly ObjectiveDef[], playerRoom: string | null): void {
     const entries: HighlightEntry[] = [];
     if (show) {
       const sources = new Map<string, HighlightSource | null>();
       const sourceOf = (ref: string): HighlightSource | null => {
-        if (!sources.has(ref)) sources.set(ref, this.highlightSourceOf(ref));
+        if (!sources.has(ref)) sources.set(ref, this.glowingSourceOf(ref));
         return sources.get(ref) ?? null;
       };
       for (const h of activeHighlights(active, this.d.holds, playerRoom, (ref) => sourceOf(ref)?.room ?? null)) {

@@ -9,8 +9,8 @@ import { PieceBuilder, boolParam, strParam, type PieceDef, type PieceParams } fr
  * emits `document:open {id}` with its `doc` param; the session opens the page. The piece never reads the documents
  * themselves (pieces build before the episode data is merged), so its prompt is its own `prompt` param.
  *
- * Params: `doc` (document id, required), `look` (`clipboard` | `sheet` | `papers` | `badge` | `vial` | `screen`, default
- * `sheet`; `screen` draws nothing, for a page shown on another prop's screen; `vial` takes `broken`, default true), `prompt`
+ * Params: `doc` (document id, required), `look` (`clipboard` | `sheet` | `papers` | `badge` | `vial` | `folder` | `screen`, default
+ * `sheet`; `folder` is a buff TAG archive dossier lying open with a red band and sheets slid out; `screen` draws nothing, for a page shown on another prop's screen; `vial` takes `broken`, default true), `prompt`
  * (default "Read").
  */
 
@@ -37,6 +37,9 @@ const LANYARD = (): THREE.MeshStandardMaterial => paint('lanyard', 0x1f3a5c, 0.8
 const LANYARD_TAB = (): THREE.MeshStandardMaterial => paint('lanyardTab', 0x2c5a8a, 0.6);
 const CAP = (): THREE.MeshStandardMaterial => paint('cap', 0x2a2f35, 0.5);
 const LABEL = (): THREE.MeshStandardMaterial => paint('label', 0xf0ece0, 0.85);
+const BUFF = (): THREE.MeshStandardMaterial => paint('buff', 0xc9ae7c, 0.85);
+const BUFF_DARK = (): THREE.MeshStandardMaterial => paint('buffDark', 0xb09562, 0.88);
+const BAND_RED = (): THREE.MeshStandardMaterial => paint('bandRed', 0x9c2a22, 0.7);
 const STAIN = (): THREE.MeshStandardMaterial => paint('stain', 0x3c5a52, 0.95);
 let glass: THREE.MeshStandardMaterial | null = null;
 const GLASS = (): THREE.MeshStandardMaterial => {
@@ -117,6 +120,29 @@ function documentPiece(p: PieceParams, pb: PieceBuilder): void {
     // The label, a white band round the glass.
     pb.add(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.026, 12, 1, true).rotateZ(Math.PI / 2), LABEL(), at(-0.012, r, 0, 0, 0.4, 0));
     top = 0.03;
+  } else if (look === 'folder') {
+    // An archive dossier (readable-documents "Archive folders are readable too", openspec ep02-w4-story-archives D3):
+    // a buff card cover lying open, a red classification band across the top third of the front cover with a white
+    // label patch, and printed sheets slid out beside it. Its own `rot` tells the folders apart.
+    const cw = 0.24;
+    const cd = 0.31;
+    pb.add(slab(cw, 0.003, cd), BUFF_DARK(), at(-0.012, 0.0015, 0.01, 0, -0.08, 0)); // back cover, a little askew
+    pb.add(slab(cw, 0.003, cd), BUFF(), at(0.015, 0.0036, 0, 0, 0.05, 0)); // the open front cover
+    pb.add(slab(cw - 0.004, 0.0008, cd / 3), BAND_RED(), at(0.015, 0.0054, -cd / 3, 0, 0.05, 0));
+    pb.add(slab(0.09, 0.0008, 0.036), LABEL(), at(0.045, 0.0063, -cd / 3 + 0.002, 0, 0.05, 0));
+    pb.add(slab(0.07, 0.0008, 0.005), INK(), at(0.045, 0.0072, -cd / 3 + 0.002, 0, 0.05, 0));
+    // Sheets fanned out from under the cover.
+    const sheets: Array<[number, number, number]> = [
+      [-0.11, 0.07, 0.42],
+      [-0.09, 0.03, 0.2],
+      [-0.07, 0.1, 0.62],
+    ];
+    sheets.forEach(([x, z, ry], i) => {
+      const y = 0.0022 + i * 0.0007;
+      pb.add(slab(SHEET_W, 0.0008, SHEET_D), i === 1 ? PAPER_BLUE() : PAPER(), at(x, y, z, 0, ry, 0));
+      inkLines(pb, x, y + 0.0007, z, ry, 9, i + 2);
+    });
+    top = 0.012;
   } else if (look === 'screen') {
     // Nothing drawn: the page is on another prop's screen. The box stands upright over it.
     if (!doc) return;

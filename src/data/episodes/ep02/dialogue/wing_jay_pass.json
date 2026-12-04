@@ -48,6 +48,18 @@
       "audio": "assets/vo/wing_jay_sub.mp3",
       "minDuration": 1.9,
       "choices": []
+    },
+    {
+      "id": "wing_jay_archives",
+      "speaker": "player",
+      "text": "Two stations before this one. And they just kept going.",
+      "emote": "dread",
+      "direction": "quiet, reading the last of the folders; the anger of the line about Hale, but tireder, almost to himself",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_jay_archives.mp3",
+      "minDuration": 3.2,
+      "choices": []
     }
   ]
 }

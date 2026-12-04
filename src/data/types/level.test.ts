@@ -59,3 +59,17 @@ test('areas: every room area needs a display name once a level has `areas`; a pr
   room.props[1].id = 'other';
   assert.doesNotThrow(() => check(dup));
 });
+
+// level-kit "A glass door can carry blood" (openspec ep02-w4-story-archives D1): only a glass_slide door takes `blood`.
+test('a door `blood` param needs a glass_slide door and a flag name', () => {
+  const withBlood = (kit: string, blood: unknown): Record<string, any> => {
+    const c = structuredClone(kitTest) as Record<string, any>;
+    c['doors'][0].kit = kit;
+    c['doors'][0].params = { blood, bloodSeed: 11, swapUnseen: true };
+    return c;
+  };
+  assert.deepEqual(check(withBlood('glass_slide', 'wing_office_dead')).doors[0]!.params?.['blood'], 'wing_office_dead');
+  assert.throws(() => check(withBlood('pressure_slide', 'wing_office_dead')), /doors\[0\] > params > blood.*glass_slide/);
+  assert.throws(() => check(withBlood('glass_slide', '')), /params > blood/);
+  assert.throws(() => check(withBlood('glass_slide', true)), /params > blood/);
+});

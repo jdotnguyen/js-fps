@@ -96,5 +96,79 @@
       "",
       "TAG appreciates you."
     ]
+  },
+  "wing_vault_transfers": {
+    "title": "SPECIMEN CUSTODY · INTER-SITE LEDGER",
+    "kind": "form",
+    "lines": [
+      "TAG Industries · Office of the Director, Thalassa",
+      "Specimen custody between sites. Not for general file.",
+      "",
+      "SITE          · STATUS · RECOVERED       · CUSTODY",
+      "KESSLER DEEP  · CLOSED · 0 live          · Tissue archive",
+      "                                           retained",
+      "ANVIL         · CLOSED · 1 live, blind,  · Thalassa",
+      "                         acoustic          Vault A, YR 2",
+      "MERIDIAN      · CLOSED · 1 live, 5.1 m,  · Thalassa",
+      "                         desig. \"B-47\"     Vault B, YR 3",
+      "",
+      "Site closures are not to be discussed with transferred",
+      "staff. Feeding schedules are to be kept as received."
+    ]
+  },
+  "wing_core_segregation": {
+    "title": "MEMORANDUM · SAMPLE C-04 SEGREGATION",
+    "kind": "memo",
+    "lines": [
+      "TO:    Lab B · Dr L. Voss; Vault Security",
+      "RE:    Trench Survey Core C-04",
+      "DATE:  25 FEB",
+      "",
+      "Core C-04 was recovered at 14.8 °C above ambient.",
+      "The dive team was not recovered.",
+      "",
+      "C-04 is to be routed to Lab B for culture. It is to be",
+      "kept segregated from Vaults A and B at all times.",
+      "",
+      "Telemetry note, 10 MAR · O. PETRAKIS",
+      "Both specimens stopped feeding at 05:40. Both were found",
+      "standing against the north bulkheads, facing Lab B.",
+      "Coolant loop alarm, Lab B service wall, 05:38.",
+      "Referred to the Office of the Director."
+    ]
+  },
+  "wing_b47_acquisition": {
+    "title": "EXTERNAL ACQUISITION · PROJECT B-47",
+    "kind": "memo",
+    "lines": [
+      "SUBJECT:   Dr J. Burrill · hydrothermal catalysis",
+      "STATUS:    Acquired",
+      "",
+      "Submissions by the subject to the Halvard Foundation and",
+      "the Northern Research Council were reviewed by affiliated",
+      "panels and declined.",
+      "",
+      "A position at Thalassa was offered on the third refusal",
+      "and accepted.",
+      "",
+      "The subject's catalyst is to be prepared on site as",
+      "\"Batch 47\", for thermal stabilization of B-47 and C-04.",
+      "The subject is not to be briefed on either."
+    ]
+  },
+  "wing_tokyo_uplink": {
+    "title": "STATION LINK STATUS",
+    "kind": "form",
+    "lines": [
+      "THALASSA DEEP · STATION LINK STATUS          14 MAR",
+      "",
+      "SURFACE DISTRESS RELAY ......... ADMINISTRATIVELY HELD",
+      "  held by:  TAG HQ",
+      "  queued:   7",
+      "",
+      "TELEMETRY & CCTV UPLINK (TOKYO) ........... ACTIVE",
+      "  feeds:    VAULT A · VAULT B · LAB B · CAM 04",
+      "  latency:  1.9 s"
+    ]
   }
 }
