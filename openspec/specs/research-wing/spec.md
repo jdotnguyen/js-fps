@@ -59,7 +59,8 @@ both vault doors SHALL stay shut until the breach forces them, and neither vault
 
 #### Scenario: The observation room
 - **WHEN** the player looks through the observation room's glass into the Specimen Vault
-- **THEN** they barely make out the juggernaut in the dark under the fan's turning light
+- **THEN** they barely make out the juggernaut sitting still in the dark, the top of its head and its shoulders caught
+  by one dim lamp hanging over it
 
 ### Requirement: Docking bay with the moon pool
 The docking bay SHALL have an 8 x 4 m moon pool reached from the spine only through the dock decontamination room. In
@@ -88,16 +89,16 @@ with white tile floors. The two decontamination rooms SHALL instead have a seaml
 doors (`split`) show the dock's steel on their spine and dock faces, and its windows are double glazed, the spine and
 the dock each glazing their own side, so from outside its white shows only through the glass. The two specimen vaults SHALL be the exception inside the wing: clean sealed containment
 rooms (palette `vault`: smooth slate walls, steel deck and ceiling, no grime), kept dark ("Dark vaults with their
-creatures pacing"). Freight storage, inside the
+creatures"). Freight storage, inside the
 wing, SHALL keep the docking ring's dark industrial look, and no Episode 1 room SHALL change. The docking bay SHALL be
 dressed like freight storage (palette `dock`): a working dock under a 4.5 m ceiling, with racks, consoles and a gantry
-over the pool, lit by a few shadow-casting lights rather than evenly. The spine, the synthesis lab and the offices SHALL match the
+over the pool, lit by a few shadow-casting lights rather than evenly. The spine, the synthesis lab, the offices and the vault observation room SHALL match the
 docking bay (palette `dock`, painted concrete floors, panelled walls), lit by warm and cool shadow-casting lights; the
 spine SHALL be lit as brightly as the lab, with a ceiling light for every two of its cells.
 
 #### Scenario: Pure white
 - **WHEN** the player stands in a lit wing room other than a vault, freight storage, the docking bay, the spine, the
-  synthesis lab or the offices
+  synthesis lab, the offices or the observation room
 - **THEN** its walls, ceiling, floor and doors read white, not grey, and carry no texture pattern
 
 #### Scenario: Entering the dock
@@ -112,8 +113,8 @@ spine SHALL be lit as brightly as the lab, with a ceiling light for every two of
 
 #### Scenario: Looking into the Specimen Vault
 - **WHEN** the player looks through the observation room's glass into the Specimen Vault
-- **THEN** the vault beyond is pitch black but for the fan's slow warm light, and the juggernaut is barely made out, a
-  shape passing through the light and back into the dark, throwing a shadow that moves with it
+- **THEN** the vault beyond is pitch black but for one dim warm lamp hanging over the juggernaut, which sits still and
+  is barely made out: the top of its head and its shoulders, the rest of it lost in the dark
 
 ### Requirement: The spine's sirens sweep red light
 The spine SHALL be a straight corridor under a 4.5 m pipe ceiling, with six red siren beacons mounted on each wall's
@@ -158,7 +159,7 @@ In Episode 1, `D_R16b_R16c` SHALL stay shut as it always has, and Episode 1's `R
 ### Requirement: Debug jumps into the wing
 With `?debug`, the `research_wing` level SHALL offer a jump into each part of the wing: the dock, the synthesis lab, the
 offices, the vaults, the lobby, both decontamination rooms, the service corridor and `R16c`. A wing jump SHALL land inside its room facing into it,
-SHALL open every wing door but the two vault doors and the observation room's, so the whole wing can be walked from it,
+SHALL open every wing door but the two vault doors and the observation room's (unlocked, opened by hand), so the whole wing can be walked from it,
 and SHALL count the arrival and the lab meeting as played, so no part of them replays, Hale is not on the dock, Neil is
 at his bench and the bio-synthesizer is ready. Wing and freight jumps SHALL play in Josh's act.
 
@@ -385,28 +386,32 @@ fire. The wing jumps SHALL still open it.
 A desk in the vault observation room SHALL hold two readable documents: the guard post's sign-in sheet, which lists the
 guards' shift with their initials and "HALE, D. · DIRECTOR'S INSPECTION · VAULTS A/B" that morning with no time out; and
 the Vault B specimen record, which names the creature as *Hadalophagus* sp. nov. "B-47" and gives containment notes in
-TAG's passive voice, with nothing about what the creature is or where it came from. The room is locked in Josh's act, so
-Jay is the first to read them.
+TAG's passive voice, with nothing about what the creature is or where it came from. The room is open in both acts, so
+Josh may read them first.
 
 #### Scenario: Reading the papers
 - **WHEN** Jay reads the clipboard and the papers on the observation room's desk
 - **THEN** the sign-in sheet shows Hale's inspection of both vaults that morning, and the specimen record names
   *Hadalophagus* sp. nov. "B-47"
 
-### Requirement: Dark vaults with their creatures pacing
-The Specimen Vault SHALL be pitch black but for one warm shadow-casting light high above a slowly turning ceiling fan,
-like freight storage's but slower and warmer and dimmer, so the blades sweep their shadows across the vault and the
-juggernaut is barely made out as it passes through the light. Freight storage's power cuts SHALL NOT stop the fan. The
-Stalker Vault SHALL be lit only by one faint warm hanging lamp. The juggernaut SHALL pace the Specimen Vault and the
-stalker the Stalker Vault as scenery creatures, each casting a shadow that follows its every move. Each creature's loop
-SHALL keep its whole body inside its vault: the juggernaut's stays at least 4 m (its reach as it walks and turns, and a
-margin) from every wall, so no part of it shows through into the offices, the spine or the observation room. The
-juggernaut SHALL roar now and then, muffled and deep, while Josh is near the vaults, never over dialogue.
+### Requirement: Dark vaults with their creatures
+The Specimen Vault SHALL be pitch black but for one dim warm shadow-casting lamp hanging about 1.5 m over the
+juggernaut's head, reaching no further than its shoulders and upper body, so from the observation room only the top of
+its head and some of its body are made out. The juggernaut SHALL sit low on its haunches in the vault as a scenery
+creature, head bowed, a few metres back from the glass, facing it, and roar now and then, muffled and deep, lifting its
+head without getting up, while Josh is near the vaults, never over dialogue. The vault SHALL be lit by its own lamp
+alone: no light of a neighbouring room (the spine, the offices, the observation room) and no fill of the room the
+player watches from SHALL reach its walls, floor, door or creature, while the vault door's face in the spine stays lit
+like the spine. The
+Stalker Vault SHALL be lit only by one faint warm hanging lamp, and the stalker SHALL pace it as a scenery creature.
+Each creature SHALL cast a shadow that follows its every move, and keep its whole body inside its vault: the
+juggernaut at least 4 m (its reach, and a margin) from every wall, so no part of it shows through into the offices,
+the spine or the observation room.
 
 #### Scenario: At the observation glass
 - **WHEN** the player looks into the Specimen Vault from the observation room
-- **THEN** the vault is dark under the fan's slow warm light, a large shape walks slowly round inside it, the blades'
-  shadows sweep over it, and no part of it passes through a wall
+- **THEN** the vault is black, and a large shape sits still in it facing the glass, the lamp over it catching the top
+  of its head and its shoulders, and no part of it passes through a wall
 
 ### Requirement: Story jump to the vault doors
 With `?debug`, `research_wing` SHALL offer `josh_vaults`: Josh in the spine a few metres south of the vault doors,
@@ -744,12 +749,13 @@ Josh's act.
 
 ### Requirement: The vault observation room
 The wing SHALL have a vault observation room off the spine's north-east corner, opposite the lobby door, with sealed
-glass in its south wall looking into the Specimen Vault. Its door SHALL stay locked in Josh's act and SHALL stand open in
-Jay's act.
+glass in its south wall looking into the Specimen Vault. Its door SHALL be unlocked: shut in Josh's act until he opens
+it, and standing open in Jay's act. The glass SHALL be lined by a desk, the console and a second desk, each with its screen and keyboard and
+facing the vault, a chair behind each; the papers lie on the east desk with its terminal, the case on the console.
 
 #### Scenario: Josh at the door
 - **WHEN** Josh tries the observation room's door
-- **THEN** it is locked
+- **THEN** it opens, and he can walk in and look through the glass into the Specimen Vault
 
 ### Requirement: The case and Hale's directive
 On the observation room's console, against the glass, SHALL lie the TAG case, open and empty, its tamper seal cut. The

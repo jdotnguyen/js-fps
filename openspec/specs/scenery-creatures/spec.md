@@ -6,15 +6,25 @@ Creatures that are scenery, not enemies: a room's `pacers` walk a looped route i
 ## Requirements
 
 ### Requirement: A room's scenery creatures pace their route
-A room MAY list scenery creatures (`pacers`), each naming a creature (the juggernaut or the stalker) and a route of at
-least two points inside that room. Each SHALL walk its route as a loop on its own gait at a slow pace, stand for a
-short random pause at the end of each lap, and walk it again, for as long as it is shown. It SHALL have no AI, no
-collider and no navigation, and SHALL never leave its route.
+A room MAY list scenery creatures (`pacers`), each naming a creature (the juggernaut or the stalker) and a route of
+points inside that room. With two or more points it SHALL walk its route as a loop on its own gait at a slow pace,
+stand for a short random pause at the end of each lap, and walk it again, for as long as it is shown. With one point
+it SHALL hold still there, facing that anchor's yaw, breathing and roaring but never walking; one marked `sits` (the
+juggernaut only) SHALL sit there low on its haunches, its head bowed, and roar lifting its head without getting up. It
+SHALL have no AI, no collider and no navigation, and SHALL never leave its route.
+
+#### Scenario: The stalker in its vault
+- **WHEN** the stalker's vault is drawn in `research_wing`
+- **THEN** the stalker walks slowly along its loop inside the vault, its feet stepping, and after each lap stands for
+  a few seconds before walking on
 
 #### Scenario: The juggernaut in its vault
 - **WHEN** the player stands at the Specimen Vault's glass in `research_wing`
-- **THEN** the juggernaut walks slowly along its loop inside the vault, its feet stepping, and after each lap stands for
-  a few seconds before walking on
+- **THEN** the juggernaut sits where it is, facing the glass, its head bowed, its body breathing
+
+#### Scenario: The juggernaut roars sitting
+- **WHEN** the seated juggernaut roars
+- **THEN** it lifts its head and opens its jaw, then settles back into the same sit, never standing
 
 #### Scenario: A route point outside its room
 - **WHEN** a level lists a pacer whose route has a point outside its room's cells, or names an anchor that does not exist
@@ -38,8 +48,31 @@ A drawn scenery creature SHALL cast shadows from the shadow-casting lights that 
 gait and rig every frame. A hidden creature, or one whose room is not drawn, SHALL leave no shadow behind.
 
 #### Scenario: Under the vault lamp
-- **WHEN** the juggernaut walks its loop under the Specimen Vault's hanging lamp
+- **WHEN** the stalker walks its loop under the Stalker Vault's hanging lamp
 - **THEN** its shadow moves across the vault floor with it, limb for limb
+
+### Requirement: A scenery creature is lit only by lamps
+A scenery creature SHALL be lit only by the point and spot lights that reach it. The level's ambient fill, its
+directional key, its bounce probe and its reflection environment, which follow the room the camera is in, SHALL NOT
+light it, so a creature in a dark vault stays dark when watched from a bright room.
+
+#### Scenario: From the observation room
+- **WHEN** the player watches the juggernaut from the lit observation room
+- **THEN** it is lit only where the vault's lamp reaches it, and no brighter than when seen from inside its vault
+
+### Requirement: A dark vault is lit only by its own lamps
+A room marked `lampsOnly` SHALL be lit by its own lamps alone: its walls, floor, ceiling and props, the faces of its
+doors inside it, and any scenery creature in it SHALL take no ambient fill, directional key, bounce or reflections from
+the room the camera is in, and no light from a lamp hanging outside its cells, unshadowed pooled lights included. A
+door's face in the neighbouring room SHALL stay lit as that room is.
+
+#### Scenario: The Specimen Vault through the glass
+- **WHEN** the player looks into the Specimen Vault from the lit observation room
+- **THEN** its walls, floor and door are black, and only what its own lamp reaches shows
+
+#### Scenario: The vault door from the spine
+- **WHEN** the player looks at the Specimen Vault's door from the spine
+- **THEN** the door is lit like the spine around it
 
 ### Requirement: Scenery creatures can be hidden
 A scenery creature SHALL be hidden or shown by the bus event `pacer:show {id, show}`, and SHALL stay hidden while the

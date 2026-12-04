@@ -5,7 +5,7 @@ import type { EventBus } from '../core/events.ts';
 import type { RoomData } from '../data/types/level.ts';
 import type { PacerBody } from '../render/fx/pacerBodies.ts';
 import { ManualCaster, shadowCasters } from '../render/shadowCasters.ts';
-import { DEFAULT_SPEED, lapPath, pacerDrawn, PacingRoute, RoarClock } from '../world/pacers.ts';
+import { DEFAULT_SPEED, holdsStill, lapPath, pacerDrawn, PacingRoute, RoarClock } from '../world/pacers.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {
@@ -19,6 +19,8 @@ export interface PacerLevel {
   readonly source: { readonly rooms: readonly RoomData[] };
   anchor(id: string): { pos: THREE.Vector3; yaw: number } | null;
   roomVisible(id: string): boolean;
+  /** A `lampsOnly` room's box: its creature, like its walls, is lit only by lamps inside it. */
+  lampBox?(id: string): THREE.Box3 | null;
 }
 
 export interface PacerDeps {
@@ -110,21 +112,26 @@ export class Pacers {
     const list: Pacer[] = [];
     await Promise.all(
       found.map(async ({ room, spec }) => {
-        const body = await loadPacerBody(spec.creature, baseUrl);
+        const body = await loadPacerBody(spec.creature, baseUrl, deps.level.lampBox?.(room) ?? undefined);
         if (!body) return; // the loader warned; the room stays empty
         const path = lapPath(spec.route).map((pt) => {
           if (typeof pt !== 'string') return new THREE.Vector3(pt[0], pt[1], pt[2]);
           const a = deps.level.anchor(pt);
           return a ? a.pos.clone() : new THREE.Vector3();
         });
-        const dx = path[1]!.x - path[0]!.x;
-        const dz = path[1]!.z - path[0]!.z;
+        // A one-point route holds still there, facing its anchor's yaw; a lap starts facing its first leg.
+        const first = spec.route[0];
+        const yaw = holdsStill(spec.route)
+          ? typeof first === 'string'
+            ? (deps.level.anchor(first)?.yaw ?? 0)
+            : 0
+          : Math.atan2(path[1]!.x - path[0]!.x, path[1]!.z - path[0]!.z);
         list.push({
           spec,
           room,
           body,
           path,
-          yaw: Math.atan2(dx, dz),
+          yaw,
           route: new PacingRoute(spec.pause),
           clock: spec.roar ? new RoarClock(spec.roar.every, spec.roar.near) : null,
           shown: null,
@@ -167,7 +174,7 @@ export class Pacers {
       const drawn = pacerDrawn({ shown, roomDrawn, wasDrawn, inView });
       p.body.root.visible = drawn;
       if (drawn) {
-        if (p.route.update(dt, p.body.standing)) p.body.walk(p.path, p.spec.speed ?? DEFAULT_SPEED);
+        if (!holdsStill(p.spec.route) && p.route.update(dt, p.body.standing)) p.body.walk(p.path, p.spec.speed ?? DEFAULT_SPEED);
         p.body.update(dt);
         // It breathes and shifts even standing, so its shadow redraws every drawn frame.
         p.caster.bump();
@@ -205,7 +212,8 @@ export class Pacers {
   }
 
   private place(p: Pacer): void {
-    p.body.place(p.path[0]!, p.yaw);
+    if (p.spec.sits && p.body.sit) p.body.sit(p.path[0]!, p.yaw);
+    else p.body.place(p.path[0]!, p.yaw);
   }
 
   private reset(): void {

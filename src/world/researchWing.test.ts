@@ -92,7 +92,7 @@ test("the wing is white: its rooms take the research palette (the two vaults a c
   const VAULT = new Set(['W5a', 'W5b']);
   // The docking bay is a working dock dressed like freight storage (2026-12-04 refinement); the spine beyond its
   // decontamination room, the synthesis lab and the offices off it match it (2026-12-04 restyle).
-  const DOCK = new Set(['W8', 'W2', 'W3', 'W4']);
+  const DOCK = new Set(['W8', 'W2', 'W3', 'W4', 'W5c']);
   for (const id of Object.keys(WING)) {
     assert.equal(room(id).area, 'research', id);
     assert.equal(room(id).palette, VAULT.has(id) ? 'vault' : DOCK.has(id) ? 'dock' : undefined, id);
@@ -222,8 +222,8 @@ test('each wing room has a sealed glass window onto a neighbour, which opens tha
   assert.deepEqual(Object.keys(WING).filter((id) => !owners.has(id)).sort(), ['W0', 'W5a'], 'only W0 and the Stalker Vault have no window');
 });
 
-test("both vault doors and the observation room's are locked and R16c's door to the concourse stays shut, opened only by script", () => {
-  for (const id of ['D_W2_W5a', 'D_W2_W5b', 'D_W2_W5c', 'D_R16b_R16c']) {
+test("both vault doors are locked and R16c's door to the concourse stays shut, opened only by script; the observation room's door is unlocked", () => {
+  for (const id of ['D_W2_W5a', 'D_W2_W5b', 'D_R16b_R16c']) {
     const d = level.doors.find((x) => x.id === id)!;
     assert.equal(d.state, 'locked', id);
     assert.equal(d.unlockBy, 'script', id);
@@ -243,6 +243,10 @@ test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry'
   const materials = createMaterials(32, 1);
   const piece = new PieceBuilder();
   try {
+  // The observation room is open to Josh too (2026-12-04 refinement): a shut door he opens himself.
+  const obs = level.doors.find((x) => x.id === 'D_W2_W5c')!;
+  assert.equal(obs.state, 'closed');
+  assert.equal(obs.unlockBy, undefined);
     addDockSub(materials, piece);
     piece.object.position.set(...sub.pos);
     piece.object.rotation.y = THREE.MathUtils.degToRad(sub.rot ?? 0);

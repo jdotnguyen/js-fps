@@ -205,7 +205,8 @@ export const PACER_CREATURES = ['juggernaut', 'stalker'] as const;
 /**
  * A scenery creature (spec scenery-creatures, openspec ep02-vault-checkpoint D5): it walks `route` (anchor ids or feet
  * positions, all inside its room) as a loop at `speed` m/s, stands for a random `pause` ([min, max] s) after each lap,
- * and walks it again; no AI, no collider. `hiddenWhen` hides it while that flag is set. `roar` (D6): every `every`
+ * and walks it again; no AI, no collider. A route of one point holds it still there, facing that anchor's yaw; `sits`
+ * seats it there (the juggernaut only), and it roars without getting up. `hiddenWhen` hides it while that flag is set. `roar` (D6): every `every`
  * ([min, max] s) while the player is within `near` m and nobody has spoken for 3 s, one of `sounds` plays from it,
  * low-passed at `cutoff` Hz and slowed to a `rate` in [min, max].
  */
@@ -216,6 +217,7 @@ const pacerShape = {
   speed: optional(numRange(0.1, 3)),
   pause: optional(arr(numRange(0, 60))),
   hiddenWhen: optional(str),
+  sits: optional(bool),
   roar: optional(
     obj({
       sounds: arr(str),
@@ -332,6 +334,11 @@ const roomShape = {
        * Must lie inside the room. Default: the centre of the room's area, 1.6 m above its deck.
        */
       capture: optional(vec3),
+      /**
+       * Lit by its own lamps alone (spec scenery-creatures, a dark vault): its surfaces, and any scenery creature in it,
+       * take no fill, bounce or reflections from the room the camera is in, and no light from a lamp outside its cells.
+       */
+      lampsOnly: optional(bool),
     }),
   ),
   /**
@@ -674,7 +681,9 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
     level.rooms.forEach((r, ri) =>
       (r.pacers ?? []).forEach((w, k) => {
         const wp = `${p} > rooms[${ri}] > pacers[${k}]`;
-        if (w.route.length < 2) throw new ValidationError(`${wp} > route`, 'a route needs at least 2 points');
+        if (w.route.length < 1) throw new ValidationError(`${wp} > route`, 'a route needs at least 1 point');
+        if (w.sits && w.route.length !== 1) throw new ValidationError(`${wp} > sits`, 'a creature sits only on a one-point route');
+        if (w.sits && w.creature !== 'juggernaut') throw new ValidationError(`${wp} > sits`, `the ${w.creature} has no sitting pose`);
         w.route.forEach((pt, j) => {
           if (typeof pt === 'string' && !anchorSet.has(pt)) throw new ValidationError(`${wp} > route[${j}]`, `unknown anchor "${pt}"`);
         });

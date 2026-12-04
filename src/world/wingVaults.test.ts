@@ -103,20 +103,48 @@ test('the papers: Hale\'s inspection on the sign-in sheet, the creature named as
   assert.ok(!/bloom|infect|spore|parasite/i.test(record));
 });
 
-test('the vaults: the juggernaut\'s lit only by a slow fan in front of a warm lamp, the stalker\'s by one hanging lamp, each creature pacing a loop clear of the walls', () => {
+/** The top of the juggernaut's head when it sits (m), from its `sit` pose (src/data/creatures/juggernaut/juggernaut.test.ts). */
+const JUGGERNAUT_SEATED = 3.3;
+
+test('the Specimen Vault: pitch black but for one dim lamp over the seated juggernaut, which faces the glass', () => {
+  const w5b = room('W5b');
+  // The fan is gone (2026-12-04 refinement): one dim warm shadowed lamp hangs over the juggernaut's head.
+  assert.ok(!(w5b.props ?? []).some((p) => p.kit === 'freight_fan'), 'no fan');
+  assert.equal(w5b.lights?.length, 1);
+  const lamp = w5b.lights![0]!;
+  assert.equal(lamp.id, 'w5b_light', "Jay's pass dims it by this id");
+  assert.equal(lamp.slot, 'pendant');
+  assert.equal(lamp.shadow, true);
+  assert.ok(new THREE.Color(lamp.color).r > new THREE.Color(lamp.color).b * 1.5, 'warm');
+  const pendants = (w5b.props ?? []).filter((p) => p.kit === 'pendant_light');
+  assert.equal(pendants.length, 1);
+  const pendant = pendants[0]!;
+  assert.equal(pendant.params?.['slots'], true, 'its bulb is the light');
+  assert.equal(pendant.params?.['ceiling'], w5b.height, 'hung from the vault ceiling');
+  const bulbY = Number(pendant.params?.['ceiling']) - Number(pendant.params?.['drop']) + 0.055;
+  // Only its own lamp lights it: no fill from the lit room the player watches from, no lamp through its walls.
+  assert.equal(w5b.atmosphere?.lampsOnly, true, 'lit by its own lamps alone');
+  assert.ok(inRoom('W5b', pendant.pos[0], pendant.pos[2]), 'the lamp hangs inside the vault');
+  // It sits (a one-point route) a few metres back from the glass (z 54), facing it (north is yaw 180).
+  const [juggernaut] = w5b.pacers ?? [];
+  assert.equal(juggernaut?.creature, 'juggernaut');
+  assert.equal(juggernaut.route.length, 1, 'it holds still');
+  assert.equal(juggernaut.sits, true, 'sitting');
+  const rest = anchorList.find((a) => a.id === juggernaut.route[0])!;
+  assert.ok(rest, 'its anchor');
+  assert.ok(Math.abs((rest.yaw ?? 0) - 180) <= 45, 'facing the glass');
+  assert.ok(rest.pos[2] - 54 >= 4 && rest.pos[2] - 54 <= 7, 'a few metres back from the glass');
+  // The lamp hangs over its head, and its light dies out before the floor: the top of its head and its shoulders only.
+  assert.ok(Math.hypot(pendant.pos[0] - rest.pos[0], pendant.pos[2] - rest.pos[2]) < 1, 'over the creature');
+  assert.ok(bulbY - JUGGERNAUT_SEATED >= 1 && bulbY - JUGGERNAUT_SEATED <= 2, 'a metre or two over its head');
+  assert.ok((lamp.range ?? 0) < bulbY - 1, 'the floor, its legs and its knuckles stay black');
+  assert.ok((lamp.range ?? 0) > bulbY - JUGGERNAUT_SEATED + 1, 'its shoulders catch the edge of it');
+  assert.ok((lamp.intensity ?? 0) <= 8, 'dim');
+});
+
+test('the Stalker Vault: lit by one hanging lamp, its creature pacing a loop clear of the walls', () => {
   const w5a = room('W5a');
   const w5b = room('W5b');
-  // The Specimen Vault is pitch black but for one warm shadowed light behind a turning fan (2026-12-04 refinement).
-  assert.equal(w5b.lights?.length, 1);
-  const fanLight = w5b.lights![0]!;
-  assert.equal(fanLight.id, 'w5b_light');
-  assert.equal(fanLight.shadow, true);
-  assert.ok(new THREE.Color(fanLight.color).r > new THREE.Color(fanLight.color).b * 1.5, 'the fan light is warm');
-  const fan = (w5b.props ?? []).find((p) => p.kit === 'freight_fan');
-  assert.ok(fan, 'a fan');
-  assert.ok(Math.hypot(fan.pos[0] - 96, fan.pos[2] - 60) < 0.5, 'over the middle');
-  assert.ok(Number(fan.params?.['speed']) < 1.65 / 2, "turning slower than freight storage's");
-  assert.equal(fan.params?.['mains'], false, "freight storage's power cuts do not stop it");
   for (const r of [w5a]) {
     // One warm pendant, shadowed so its creature throws a shadow, and no ceiling fixture.
     assert.equal(r.lights?.length, 1, r.id);
@@ -136,14 +164,14 @@ test('the vaults: the juggernaut\'s lit only by a slow fan in front of a warm la
   assert.deepEqual((w5b.pacers ?? []).map((p) => p.creature), ['juggernaut']);
   for (const r of [w5a, w5b]) {
     for (const p of r.pacers ?? []) {
-      assert.ok(p.route.length >= 2);
+      assert.ok(p.route.length >= (p.creature === 'stalker' ? 2 : 1));
       for (const pt of p.route) {
         const a = typeof pt === 'string' ? anchorList.find((x) => x.id === pt) : null;
         assert.ok(typeof pt !== 'string' || a, `${p.id}: anchor ${String(pt)}`);
         const [x, , z] = a ? a.pos : (pt as [number, number, number]);
         // Inside its room and clear of the walls: the stalker by its half-length; the juggernaut, whose arms and head
-        // reach up to 3.7 m from its path as it walks and turns (measured in the game), by that and a margin, so no part
-        // of it shows through a wall into the offices, the spine or the observation room.
+        // reach up to 3.7 m from where it stands (measured in the game), by that and a margin, so no part of it shows
+        // through a wall into the offices, the spine or the observation room.
         const clear = p.creature === 'juggernaut' ? 4.0 : 1.5;
         assert.ok(inRoom(r.id, x - clear, z - clear) && inRoom(r.id, x + clear, z + clear), `${p.id}: ${x}, ${z} inside ${r.id}`);
       }

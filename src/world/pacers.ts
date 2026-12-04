@@ -56,6 +56,11 @@ export function lapPath<T>(route: readonly T[]): T[] {
   return route.length < 2 ? [...route] : [...route, route[0]!];
 }
 
+/** A pacer whose route is one point holds still there, breathing, and never walks (a creature sitting in the dark). */
+export function holdsStill(route: readonly unknown[]): boolean {
+  return route.length < 2;
+}
+
 export interface RoarContext {
   /** The pacer is shown (not hidden by an event or its flag). */
   shown: boolean;

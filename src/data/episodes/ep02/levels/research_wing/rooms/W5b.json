@@ -5,7 +5,7 @@
   "palette": "vault",
   "height": 8.0,
   "visibleFrom": ["W5c"],
-  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.035, "reverb": "metal_hall" },
+  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.035, "reverb": "metal_hall", "lampsOnly": true },
   "layout": {
     "cells": [[23, 14], [24, 14], [25, 14], [23, 15], [24, 15], [25, 15], [23, 16], [24, 16], [25, 16]],
     "walls": ["wall_plain"],
@@ -17,23 +17,20 @@
     ]
   },
   "lights": [
-    { "id": "w5b_light", "slot": 0, "pattern": "steady", "color": "#ff9a50", "intensity": 13, "range": 11, "shadow": true, "drop": 0, "backupScale": 1, "ownColor": true }
+    { "id": "w5b_light", "slot": "pendant", "pattern": "steady", "color": "#ffb070", "intensity": 6, "range": 3.4, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "freight_fan", "pos": [96, 0.82, 60], "params": { "speed": 0.55, "color": "#ff9a50", "glow": 1.4, "shaft": 0.025, "mains": false, "gain": 0.3 } },
+    { "kit": "pendant_light", "pos": [97.1, 0, 58.3], "params": { "ceiling": 8, "drop": 3.25, "slots": true, "shade": "brass" } },
     { "kit": "glass_cracks", "pos": [92, 0, 54.27], "rot": 0, "params": { "id": "w5b_glass", "seed": 7, "width": 3.9, "height": 3.4, "y": 1.9 } }
   ],
   "anchors": [
     { "id": "kerrigan_body", "pos": [90.7, 0, 63.2], "yaw": 270 },
     { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 },
-    { "id": "w5b_pace_1", "pos": [94.0, 0, 58.4] },
-    { "id": "w5b_pace_2", "pos": [94.1, 0, 61.6] },
-    { "id": "w5b_pace_3", "pos": [98.0, 0, 61.6] },
-    { "id": "w5b_pace_4", "pos": [97.9, 0, 58.4] }
+    { "id": "w5b_rest", "pos": [97.5, 0, 59.0], "yaw": 205 }
   ],
   "pacers": [
     {
-      "id": "vault_b_juggernaut", "creature": "juggernaut", "route": ["w5b_pace_1", "w5b_pace_2", "w5b_pace_3", "w5b_pace_4"], "speed": 0.45, "pause": [2, 5], "hiddenWhen": "wing_vaults_done",
+      "id": "vault_b_juggernaut", "creature": "juggernaut", "route": ["w5b_rest"], "sits": true, "hiddenWhen": "wing_vaults_done",
       "roar": { "sounds": ["r16MonsterRoarBlackout", "r16MonsterRoar"], "every": [25, 45], "near": 22, "cutoff": 420, "rate": [0.78, 0.88], "gain": 2.4 }
     }
   ]

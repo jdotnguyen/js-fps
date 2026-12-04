@@ -7,6 +7,7 @@ import { isKeyPickup, type SpotKind, type AmbientPreset, type DoorData, type Doo
 import type { UiText } from '../data/types/uiText.ts';
 import type { Inventory } from '../game/inventory.ts';
 import { accessOpen, checkAccess, type AccessHint, type GateKind } from './access.ts';
+import { lampLitOnly } from '../render/fx/lampLit.ts';
 import { createShaft } from '../render/fx/shafts.ts';
 import { createOceanLife, type OceanZone } from '../render/fx/oceanLife.ts';
 import { Particulates } from '../render/fx/particulates.ts';
@@ -713,6 +714,14 @@ export class Level implements World, CaptureHost {
       for (const mesh of door.staticMeshes) mb.addMesh(mesh);
       door.staticMeshes.length = 0;
       door.group.add(mb.build(`door:${door.data.id}`, ao));
+    }
+    // A dark vault is lit by its own lamps alone (spec scenery-creatures): no camera-room fill, no lamp through its walls,
+    // and its doors' faces inside it neither (their faces in the next room stay lit).
+    for (const room of this.rooms) {
+      const box = this.lampBox(room.data.id);
+      if (!box) continue;
+      lampLitOnly(room.group, box, true);
+      for (const door of this.doors) if (door.rooms.includes(room)) lampLitOnly(door.group, box, true, true);
     }
     if (deps.debugChecker) this.setDebugChecker(true);
     for (const v of data.vents ?? []) {
@@ -2008,6 +2017,15 @@ export class Level implements World, CaptureHost {
 
   hasRoom(id: string): boolean {
     return this.roomById.has(id);
+  }
+
+  /** The box of a `lampsOnly` room's cells, the only place its lamps may light it from; null for any other room. */
+  lampBox(id: string): THREE.Box3 | null {
+    const room = this.roomById.get(id);
+    if (!room?.data.atmosphere?.lampsOnly) return null;
+    const box = new THREE.Box3();
+    for (const c of room.cells) box.union(c);
+    return box;
   }
 
   /** A room's scene group (its geometry, props, water and junk), for warming its shaders before it is first seen. */

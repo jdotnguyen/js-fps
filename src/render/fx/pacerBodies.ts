@@ -12,6 +12,8 @@ export interface PacerBody {
   readonly root: THREE.Object3D;
   /** Stand at `at` facing `yaw` (radians), every limb planted. */
   place(at: THREE.Vector3, yaw: number): void;
+  /** Sit at `at` facing `yaw`, if its rig can; it then never walks, and roars sitting. */
+  sit?(at: THREE.Vector3, yaw: number): void;
   /** Walk `path` (floor points, from where it stands) at `speed` m/s. */
   walk(path: THREE.Vector3[], speed: number): void;
   /** It has finished its walk and stands still. */
@@ -28,15 +30,24 @@ async function juggernautBody(baseUrl: string): Promise<PacerBody | null> {
   const j = await loadJuggernaut(baseUrl);
   if (!j) return null;
   j.root.name = 'pacer:juggernaut';
+  let seated = false;
   return {
     root: j.root,
-    place: (at, yaw) => j.stand(at, yaw),
+    place: (at, yaw) => {
+      seated = false;
+      j.stand(at, yaw);
+    },
+    sit: (at, yaw) => {
+      seated = true;
+      j.sit(at, yaw);
+    },
     walk: (path, speed) => j.gait.walk(path, speed),
     get standing() {
       return j.gait.standing;
     },
     roar: () => {
-      if (j.acts.names().includes('roar_walk')) j.act('roar_walk');
+      const act = seated ? 'roar_sit' : 'roar_walk';
+      if (j.acts.names().includes(act)) j.act(act);
     },
     update: (dt) => j.update(dt),
     dispose: () => j.dispose(),
@@ -61,7 +72,16 @@ async function stalkerBody(baseUrl: string): Promise<PacerBody | null> {
   };
 }
 
-/** Load one creature's body, or null (the loader has warned) when its model cannot be loaded. */
-export function loadPacerBody(creature: PacerCreature, baseUrl: string): Promise<PacerBody | null> {
-  return creature === 'juggernaut' ? juggernautBody(baseUrl) : stalkerBody(baseUrl);
+/**
+ * Load one creature's body, or null (the loader has warned) when its model cannot be loaded. It is lit by lamps alone,
+ * never by the fill of the room the player watches it from, and given its room's `box` only by lamps inside it (spec
+ * scenery-creatures).
+ */
+export async function loadPacerBody(creature: PacerCreature, baseUrl: string, box?: THREE.Box3): Promise<PacerBody | null> {
+  const body = await (creature === 'juggernaut' ? juggernautBody(baseUrl) : stalkerBody(baseUrl));
+  if (body) {
+    const { lampLitOnly } = await import('./lampLit.ts');
+    lampLitOnly(body.root, box);
+  }
+  return body;
 }

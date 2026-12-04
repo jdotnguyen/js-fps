@@ -140,6 +140,19 @@ test("Jay's act dresses the lobby, the vault and the dock by flag", () => {
   assert.deepEqual([screen.params?.['doc'], screen.params?.['look']], ['wing_hale_directive', 'screen']);
   assert.ok(Math.hypot(screen.pos[0] - consoleBank.pos[0], screen.pos[2] - consoleBank.pos[2]) < 0.5, 'over the screen');
   for (const p of obs) assert.ok(inRoom('W5c', p.pos[0], p.pos[2]), `${p.kit} in W5c`);
+  // A desk, the console and a second desk line the glass (z 54), each with its terminal facing the vault (rot 0 puts
+  // the screen south and the seat north), and the papers lie on a desk.
+  const desks = obs.filter((p) => p.kit === 'office_desk');
+  assert.equal(desks.length, 2);
+  for (const d of [...desks, consoleBank]) {
+    assert.equal(d.rot ?? 0, 0, `${d.kit} faces the vault`);
+    assert.ok(54 - d.pos[2] < 0.9, `${d.kit} against the glass`);
+    assert.notEqual(d.params?.['monitor'], false, `${d.kit} has its terminal`);
+  }
+  for (const doc of ['wing_vault_signin', 'wing_vault_b_record']) {
+    const paper = obs.find((p) => p.params?.['doc'] === doc)!;
+    assert.ok(desks.some((d) => Math.abs(paper.pos[0] - d.pos[0]) < 0.7 && Math.abs(paper.pos[2] - d.pos[2]) < 0.4), `${doc} on a desk`);
+  }
   assert.ok(glassIds.has('w5b_glass'));
   for (const [id, r] of [['kerrigan_body', 'W5b'], ['jay_lobby_jump', 'W1'], ['jay_vaults_jump', 'W2'], ['jay_dock_jump', 'W9']] as const) {
     assert.equal(anchor(id)?.room, r, id);

@@ -92,6 +92,44 @@ test('act plays a roar over its stance: the jaw opens, then it settles', async (
   assert.ok(j.rig.getFace().jaw < 0.5, 'it settles');
 });
 
+/** The body's world bounds as skinned now. */
+function bodyBox(j: Juggernaut): THREE.Box3 {
+  j.root.updateMatrixWorld(true);
+  const body = meshes(j.root).find((m) => (m.material as THREE.Material).name === 'body') as THREE.SkinnedMesh;
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < body.geometry.attributes.position!.count; i++) box.expandByPoint(body.getVertexPosition(i, v).applyMatrix4(body.matrixWorld));
+  return box;
+}
+
+test('it sits low on its haunches within its limits, feet on the floor, and roars sitting without getting up', async () => {
+  const j = new Juggernaut(await model());
+  j.sit(new THREE.Vector3(0, 0, 0), 0);
+  for (let t = 0; t < 1; t += DT) j.update(DT);
+  assert.deepEqual(j.rig.jointsAtLimit().map((x) => x.name), [], 'no joint forced');
+  const sat = bodyBox(j);
+  // The Specimen Vault hangs its lamp from this (src/world/wingVaults.test.ts: JUGGERNAUT_SEATED).
+  assert.ok(sat.max.y > 3.1 && sat.max.y < 3.5, `its head ${sat.max.y.toFixed(2)} m up`);
+  // Its haunches settle into the floor a little, as that much flesh would; its thick legs cannot fold any further.
+  assert.ok(sat.min.y > -0.3, `${(-sat.min.y * 100).toFixed(0)} cm into the floor`);
+  for (const side of ['leg.L', 'leg.R'] as const) {
+    const sole = j.rig.limb(side).contactPoint(new THREE.Vector3());
+    assert.ok(Math.abs(sole.y) < 0.1, `${side} sole at ${sole.y.toFixed(2)} m`);
+  }
+  j.act('roar_sit');
+  let maxJaw = 0;
+  let top = 0;
+  for (let t = 0; t < j.acts.duration('roar_sit') + 0.1; t += DT) {
+    j.update(DT);
+    maxJaw = Math.max(maxJaw, j.rig.getFace().jaw);
+    top = Math.max(top, bodyBox(j).max.y);
+  }
+  assert.ok(maxJaw > 0.9, 'the jaw opens');
+  assert.ok(top > sat.max.y + 0.2 && top < 4.2, `it lifts its head to ${top.toFixed(2)} m, still sitting`);
+  assert.equal(j.rig.basePose.name, 'sit', 'it settles back into the sit');
+  assert.ok(Math.abs(bodyBox(j).max.y - sat.max.y) < 0.05, 'where it was');
+});
+
 test('the reveal and the acts create no object, material or geometry', async () => {
   const j = new Juggernaut(await model());
   const scene = new THREE.Scene();

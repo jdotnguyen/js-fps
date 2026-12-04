@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lapPath, PacingRoute, RoarClock, ROAR_QUIET_GAP } from './pacers.ts';
+import { holdsStill, lapPath, PacingRoute, RoarClock, ROAR_QUIET_GAP } from './pacers.ts';
 
 // spec scenery-creatures (openspec ep02-vault-checkpoint D5, D6): laps and pauses, and when a pacer roars.
 
@@ -9,6 +9,12 @@ const fixed = (v: number) => () => v;
 test('a lap closes the route back to its start; two points make a there-and-back', () => {
   assert.deepEqual(lapPath(['a', 'b', 'c', 'd']), ['a', 'b', 'c', 'd', 'a']);
   assert.deepEqual(lapPath(['a', 'b']), ['a', 'b', 'a']);
+});
+
+test('a route of one point holds the creature still there; two or more make it walk', () => {
+  assert.equal(holdsStill(['rest']), true);
+  assert.deepEqual(lapPath(['rest']), ['rest']);
+  assert.equal(holdsStill(['a', 'b']), false);
 });
 
 test('the first lap starts after half a pause, the next after the body stands and a full pause', () => {

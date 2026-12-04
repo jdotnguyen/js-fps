@@ -117,12 +117,27 @@ export class Juggernaut {
     this.rig.setFace({ jaw: 0, tongueExtend: 0, tongueCurl: 0 });
     this.rig.setLimbWeight('arm.L', 1);
     this.rig.setLimbWeight('arm.R', 1);
+    this.rig.setLimbWeight('leg.L', 1);
+    this.rig.setLimbWeight('leg.R', 1);
     this.rig.setLookWeight(0);
     this.rig.setLookTarget(null);
     this.gait.placeAt(at, yaw);
     this.rig.update(0);
     this.active = true;
     this.root.visible = true;
+  }
+
+  /**
+   * Show it sitting at `at` facing `yaw`: low on its haunches, its legs folded under it by the `sit` pose (their IK off,
+   * the pose sets them), its knuckles planted where they stand, its head bowed. It never walks from here; it roars with
+   * `roar_sit`, lifting its head without getting up (spec scenery-creatures).
+   */
+  sit(at: THREE.Vector3, yaw: number): void {
+    this.stand(at, yaw);
+    this.rig.setLimbWeight('leg.L', 0);
+    this.rig.setLimbWeight('leg.R', 0);
+    this.rig.setPose('sit');
+    this.rig.update(0);
   }
 
   /** Play one of its key-pose sequences (`roar_walk`, `roar_full`) over its walk or stance. */

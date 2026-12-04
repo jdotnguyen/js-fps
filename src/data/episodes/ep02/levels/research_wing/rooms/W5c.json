@@ -2,18 +2,21 @@
   "id": "W5c",
   "name": "Vault Observation",
   "area": "research",
+  "palette": "dock",
   "height": 4,
   "visibleFrom": ["W2", "W5b"],
-  "atmosphere": { "fog": "#c9d2d6", "fogDensity": 0.006, "reverb": "small_office" },
+  "atmosphere": { "fog": "#0a1216", "fogDensity": 0.006, "ambient": "dock", "reverb": "small_office" },
   "layout": {
     "cells": [[23, 13], [24, 13]],
-    "walls": ["wall_plain"],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
     "wallOverride": { "23,13,s": "wall_glass_partition", "24,13,s": "wall_glass_partition" },
     "wallParams": { "23,13,s": { "acoustic": "sealed" }, "24,13,s": { "acoustic": "sealed" } }
   },
   "lights": [
-    { "id": "w5c_light_a", "slot": 0, "pattern": "steady", "color": "#f6f9fb", "intensity": 2.2, "range": 6, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "w5c_light_b", "slot": 1, "pattern": "steady", "color": "#f6f9fb", "intensity": 2.2, "range": 6, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "w5c_light_a", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 8, "range": 8, "shadow": true, "backupScale": 0.6, "ownColor": true },
+    { "id": "w5c_light_b", "slot": 1, "pattern": "steady", "color": "#ffd9ac", "intensity": 8, "range": 8, "shadow": true, "backupScale": 0.6, "ownColor": true }
   ],
   "props": [
     { "kit": "console_bank", "pos": [94.2, 0, 53.3], "rot": 0, "params": { "width": 3, "mode": "lab", "notice": "TAG · SECURE MESSAGE|TO: DIRECTOR D. HALE|RE: DELIVERY, RESEARCH WING|MESSAGE OPEN" } },
@@ -21,9 +24,13 @@
     { "kit": "tag_case", "pos": [95.25, 0.945, 53.05], "rot": 16, "params": { "open": true, "empty": true, "seal": "cut" } },
     { "kit": "chair", "pos": [93.4, 0, 52.1], "rot": 205 },
     { "kit": "wall_clock", "pos": [95.4, 0, 50.31], "rot": 180, "params": { "y": 2.75 } },
-    { "kit": "office_desk", "pos": [97.0, 0, 51.6], "rot": 270, "params": { "width": 1.4, "top": "white", "papers": 0 } },
-    { "kit": "document", "pos": [96.85, 0.775, 51.15], "rot": 96, "params": { "doc": "wing_vault_signin", "look": "clipboard", "prompt": "Read the sign-in sheet" } },
-    { "kit": "document", "pos": [96.9, 0.775, 52.05], "rot": 80, "params": { "doc": "wing_vault_b_record", "look": "papers", "prompt": "Read the papers" } }
+
+    { "kit": "office_desk", "pos": [91.75, 0, 53.25], "rot": 0, "params": { "width": 1.4, "top": "wood", "papers": 3 } },
+    { "kit": "chair", "pos": [91.75, 0, 52.35], "rot": 180 },
+    { "kit": "office_desk", "pos": [96.9, 0, 53.25], "rot": 0, "params": { "width": 1.6, "top": "wood", "papers": 0 } },
+    { "kit": "chair", "pos": [96.9, 0, 52.35], "rot": 180 },
+    { "kit": "document", "pos": [97.45, 0.775, 53.3], "rot": 176, "params": { "doc": "wing_vault_signin", "look": "clipboard", "prompt": "Read the sign-in sheet" } },
+    { "kit": "document", "pos": [96.3, 0.775, 53.15], "rot": 188, "params": { "doc": "wing_vault_b_record", "look": "papers", "prompt": "Read the papers" } }
   ],
   "anchors": [
     { "id": "w5c_console", "pos": [94.2, 0, 52.4], "yaw": 180 }
