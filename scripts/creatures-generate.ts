@@ -47,6 +47,8 @@ export interface CreatureAudioSpec {
   bassBoostDb?: number;
   /** Optional high cut (Hz): a low-pass after generating, for a sound that must carry no whistle or hiss. */
   lowPassHz?: number;
+  /** Loops only: squash the spikes before levelling, so a spiky bed reaches its mean without the -3 dB peak ceiling holding it down. */
+  compress?: boolean;
   /**
    * One-shots only: raise to this average (mean) dB instead of normalising the peak, under a -1 dB limiter, limiting at
    * most `MAX_LIMIT_DB` (stalker-weight-and-clearance D9). `targetDb` is then unused.
@@ -138,66 +140,91 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt: `${detail}, ${DRY_STEP}`,
   })),
 
-  // 5. Prowl footsteps on sealed concrete (stalker-weight-and-clearance D9): a heavy fleshy foot taking real weight, a deep
-  // thud, wet skin and a short claw tick, no hoof; lighter than the juggernaut's step.
+  // 5. Prowl footsteps on sealed concrete (ep02-freight-followups D7): a heavy bass impact of a big fleshy foot taking its
+  // whole weight, deep and dull, with no claw, tick or patter in it (the claws are their own layer, stalkerClawScrape).
   ...[
-    'one heavy bare fleshy monster foot rolling its full weight slowly onto a sealed concrete floor, a long deep dull thud of a big padded sole that settles into the floor, a wet skin slap and one short claw tick',
-    'a large blind predator creature planting one broad leathery foot on concrete, weighty muffled flesh thump, a faint damp skin squelch and a brief hard claw click',
-    'one slow deliberate step of a huge clawed beast on a concrete warehouse floor, soft heavy pad impact with a deep low thud and a tiny crisp claw tap at the toe',
-    'a heavy stalking monster foot pressing slowly down onto bare concrete and bearing its whole weight, a sustained dense fleshy low body thump, wet sole squelch and one short claw tick',
+    'one heavy bare fleshy monster foot rolling its full weight slowly onto a sealed concrete floor, a long deep dull bass thud of a big padded sole that settles into the floor, a wet skin press',
+    'a large blind predator creature planting one broad leathery foot on concrete, a weighty muffled sub-bass flesh thump like a heavy sack dropped on a floor, soft and dense',
+    'one slow deliberate step of a huge beast on a concrete warehouse floor, a deep low body thud with a soft padded impact, felt in the chest, nothing sharp',
+    'a heavy stalking monster foot pressing slowly down onto bare concrete and bearing its whole weight, a sustained dense fleshy low-frequency thump with a damp squelch of skin',
   ].map((detail, i) => ({
     id: `stalker-step-prowl-concrete-${i + 1}`,
     sound: 'stalkerStepProwlConcrete',
     file: `stalker-step-prowl-concrete-${i + 1}.mp3`,
     duration: 0.65,
-    promptInfluence: 0.75,
+    promptInfluence: 0.78,
     loop: false,
     targetDb: -2.5,
-    targetMeanDb: -8,
+    targetMeanDb: -5,
     maxTrimSeconds: 0.52,
     trim: true,
-    bassBoostDb: 5,
-    prompt: `${detail}, heavy low end, fleshy, no hoof, no hoof clack, no boots, ${DRY_STEP}`,
+    bassBoostDb: 7,
+    lowPassHz: 1800,
+    prompt: `${detail}, heavy low end, deep bass, fleshy, no claws, no claw tick, no scratching, no click, no patter, no hoof, no boots, ${DRY_STEP}`,
   })),
 
-  // 6. Bound footsteps on sealed concrete (D9): the same foot at a run, a harder slam with grit and more low end.
+  // 6. Bound footsteps on sealed concrete: the same foot at a run, a harder, deeper slam, still with no claw or tick.
   ...[
-    'one huge bare monster foot slamming onto concrete at a full sprint, hard deep fleshy slam with heavy sub-bass weight, scattered grit and a sharp claw scrape as it pushes off',
-    'a massive predator creature landing one running stride hard on a concrete floor, booming wet flesh impact, low chest thump and a gritty claw skid',
-    'one violent bounding footfall of a big clawed beast on sealed concrete, heavy padded slam, thick low end, dust grit and a quick claw scratch',
-    'a charging horror creature hammering one broad fleshy foot onto concrete at speed, loud deep thud, wet skin slap and claws biting the floor',
+    'one huge bare monster foot slamming onto concrete at a full sprint, a hard deep fleshy slam with heavy sub-bass weight and a booming low thud',
+    'a massive predator creature landing one running stride hard on a concrete floor, booming wet flesh impact, low chest thump felt in the floor',
+    'one violent bounding footfall of a big beast on sealed concrete, heavy padded slam, thick deep low end, a dense bass hit',
+    'a charging horror creature hammering one broad fleshy foot onto concrete at speed, loud deep bass thud and a wet skin slap, no sharp sounds',
   ].map((detail, i) => ({
     id: `stalker-step-bound-concrete-${i + 1}`,
     sound: 'stalkerStepBoundConcrete',
     file: `stalker-step-bound-concrete-${i + 1}.mp3`,
     duration: 0.7,
-    promptInfluence: 0.76,
+    promptInfluence: 0.78,
     loop: false,
     targetDb: -1.2,
-    targetMeanDb: -7,
+    targetMeanDb: -4,
     maxTrimSeconds: 0.56,
     trim: true,
-    bassBoostDb: 6,
-    prompt: `${detail}, heavy sub-bass, fleshy, no hoof, no boots, ${DRY_STEP}`,
+    bassBoostDb: 8,
+    lowPassHz: 2000,
+    prompt: `${detail}, heavy sub-bass, fleshy, no claws, no claw tick, no scratching, no click, no patter, no hoof, no boots, ${DRY_STEP}`,
   })),
 
-  // 7. Oversized right-hand slam on concrete — heavy braced hoof/talon pound
+  // 6b. The claws on concrete, a layer of their own (ep02-freight-followups D7): a slow drag of hard claws over the floor,
+  // played now and then under a step (src/audio/stalkerAudio.ts `StalkerScrapePicker`), never a run of ticks.
   ...[
-    'a massive mutated monster clawed hand and hard keratin knuckles slamming violently onto concrete to brace for a lunge, thunderous sub-bass floor slam with sharp bony clack',
-    'one huge heavy hoofed-talon creature fist pounding hard onto sealed concrete slab, booming low bass thud and crisp cracking claw strike',
-    'an oversized predator limb hammering down onto industrial concrete, seismic low-end bass impact with sharp hard bone-on-concrete crack',
+    'a slow heavy drag of long hard claws across a bare concrete floor, one long dry rasping scrape, deliberate and menacing, no tapping',
+    'the long keratin claws of a huge creature dragging slowly over sealed concrete, a single low gritty scraping rasp that fades out, no clicks',
+    'one slow gritty claw scrape over concrete as a big beast shifts its weight, a long dry scratching drag with a low rumble, no ticking',
+  ].map((detail, i) => ({
+    id: `stalker-claw-scrape-${i + 1}`,
+    sound: 'stalkerClawScrape',
+    file: `stalker-claw-scrape-${i + 1}.mp3`,
+    duration: 1.3,
+    promptInfluence: 0.75,
+    loop: false,
+    targetDb: -3,
+    targetMeanDb: -11,
+    maxTrimSeconds: 1.2,
+    trim: true,
+    bassBoostDb: 2,
+    prompt: `${detail}, ${DRY_HIT}`,
+  })),
+
+  // 7. Oversized right-hand slam on concrete: a braced pound with heavy bass and no tick (D7); the takes are levelled within 3 dB.
+  ...[
+    'a massive mutated monster hand slamming violently onto concrete to brace for a lunge, a thunderous sub-bass floor slam, a deep dense thud',
+    'one huge heavy creature fist pounding hard onto a sealed concrete slab, a booming low bass thud felt through the floor',
+    'an oversized predator limb hammering down onto industrial concrete, a seismic low-end bass impact, heavy and dull',
   ].map((detail, i) => ({
     id: `stalker-hand-slam-concrete-${i + 1}`,
     sound: 'stalkerHandSlamConcrete',
     file: `stalker-hand-slam-concrete-${i + 1}.mp3`,
     duration: 0.8,
-    promptInfluence: 0.76,
+    promptInfluence: 0.78,
     loop: false,
     targetDb: -1.0,
+    targetMeanDb: -7,
     maxTrimSeconds: 0.65,
     trim: true,
-    bassBoostDb: 7,
-    prompt: `${detail}, heavy bass weight, sharp attack, ${DRY_HIT}`,
+    bassBoostDb: 8,
+    lowPassHz: 2200,
+    prompt: `${detail}, heavy bass weight, no tick, no click, no crack, no claws, ${DRY_HIT}`,
   })),
 
   // 8. Metal rack impact (slamming steel pallet shelving)
@@ -342,10 +369,11 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     duration: 8.0,
     promptInfluence: 0.72,
     loop: true,
-    targetDb: -14.0,
+    targetDb: -24.0,
     bassBoostDb: 4,
+    compress: true,
     prompt:
-      'seamless close-mic horror creature loop of gross wet oozing flesh, thick mucus dripping, viscous squelching pustules pulsing, and damp wet organic slime shifting slowly inside a mutated monster body, disgusting visceral survival horror creature ambience, dry close-mic, no footsteps, no roar, no music, no speech',
+      'seamless close-mic horror creature loop of a soft steady wet oozing, low viscous slime shifting slowly inside a mutated monster body, even and continuous, no sudden loud squelches, no sharp drips, no spikes, quiet and constant, dry close-mic, no footsteps, no roar, no music, no speech',
   },
 
   // 15. Deep bassy Jurassic Park raptor-style guttural purring patrol loop
@@ -480,6 +508,7 @@ function polishClip(filePath: string, spec: CreatureAudioSpec): string {
   if (spec.bassBoostDb && spec.bassBoostDb > 0) {
     preFilters.push(`bass=g=${spec.bassBoostDb}:f=85:w=0.6`);
   }
+  if (spec.loop && spec.compress) preFilters.push('acompressor=threshold=-34dB:ratio=6:attack=4:release=120:makeup=6');
   if (spec.lowPassHz) preFilters.push(`lowpass=f=${spec.lowPassHz}:poles=2`, `lowpass=f=${spec.lowPassHz}:poles=2`);
 
   // Pass 1: mono 44.1 kHz WAV with optional leading-silence trim & duration cap.

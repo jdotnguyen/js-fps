@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CreatureImpact } from '../../actors/creature/impactReport.ts';
 import type { P3 } from '../../ai/nav.ts';
+import { STALKER_STEP_GAIN, StalkerScrapePicker } from '../../audio/stalkerAudio.ts';
 import type { SoundName } from '../../audio/sounds.ts';
 import type { EventName } from '../../core/events.ts';
 import type { PropImpact } from '../../physics/interaction.ts';
@@ -410,6 +411,10 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         stalkerPusher = null;
       };
 
+      /** Seconds of play this piece has run, for the claw scrape's rate limit. */
+      let clock = 0;
+      const scrapes = new StalkerScrapePicker();
+
       const hunter = level.navGraph
         ? new FreightHunter(
             {
@@ -433,11 +438,15 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
                 playSound({
                   sound,
                   at: { x: at.x, y: at.y, z: at.z },
-                  gain: kind === 'hand' ? 4.4 : bounding ? 4.0 : 3.2,
+                  gain: kind === 'hand' ? STALKER_STEP_GAIN.hand : bounding ? STALKER_STEP_GAIN.bound : STALKER_STEP_GAIN.prowl,
                   reverb: 0.86,
                   occlude: false,
                   echo: true,
                 });
+                // The claws drag now and then, a layer of their own under the thud (D7); never on a hand slam.
+                if (kind !== 'hand' && scrapes.shouldScrape(bounding ? 'bound' : 'prowl', clock)) {
+                  playSound({ sound: 'stalkerClawScrape', at: { x: at.x, y: at.y, z: at.z }, gain: STALKER_STEP_GAIN.scrape, reverb: 0.8, occlude: false, echo: false });
+                }
               },
               onCue: (cue, at) => {
                 if (disposed || revealActive || stairActive) return;
@@ -1017,6 +1026,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
 
         update(dt: number, playerFeet?: Readonly<P3>): void {
           if (disposed) return;
+          clock += dt;
           if (playerFeet) lastPlayerFeet = { x: playerFeet.x, y: playerFeet.y, z: playerFeet.z };
 
           // 1. Cutscene 1 (design 11): the kill moves the bodies and the camera holds on the way out from where Josh stands.

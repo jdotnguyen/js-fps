@@ -19,6 +19,8 @@ export const samples = {
   stalkerStepGrate: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-grate-${i}.mp3`),
   stalkerStepProwlConcrete: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-prowl-concrete-${i}.mp3`),
   stalkerStepBoundConcrete: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-bound-concrete-${i}.mp3`),
+  // A claw drag on concrete, played now and then under a step (ep02-freight-followups D7).
+  stalkerClawScrape: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-claw-scrape-${i}.mp3`),
   stalkerHandSlamConcrete: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hand-slam-concrete-${i}.mp3`),
   stalkerHitMetalRack: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hit-metal-rack-${i}.mp3`),
   stalkerScrapeMetal: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-scrape-metal-${i}.mp3`),

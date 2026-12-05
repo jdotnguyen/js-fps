@@ -25,7 +25,7 @@ import { validate } from '../core/validate.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
-import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
+import { STALKER_IDLE_BED_GAIN, STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
@@ -1477,7 +1477,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             stalkerIdleLoop = audio.loop('stalkerIdleBed', {
               bus: 'sfx',
               position: new THREE.Vector3(at.x, at.y + 1.1, at.z),
-              gain: 2.3,
+              gain: STALKER_IDLE_BED_GAIN,
               reverb: 0.72,
               occlude: false,
               refDistance: STALKER_REF_DISTANCE,
@@ -1489,7 +1489,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             stalkerPurrLoop = audio.loop('stalkerIdlePurr', {
               bus: 'sfx',
               position: new THREE.Vector3(at.x, at.y + 1.25, at.z),
-              gain: 2.65,
+              gain: STALKER_PURR_GAIN,
               reverb: 0.88,
               occlude: false,
               refDistance: STALKER_REF_DISTANCE,

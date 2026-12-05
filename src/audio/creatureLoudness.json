@@ -43,6 +43,18 @@
     "mean": -14.7,
     "peak": -1.4
   },
+  "stalker-claw-scrape-1.mp3": {
+    "mean": -12.7,
+    "peak": -1.3
+  },
+  "stalker-claw-scrape-2.mp3": {
+    "mean": -12.9,
+    "peak": -1.3
+  },
+  "stalker-claw-scrape-3.mp3": {
+    "mean": -14.7,
+    "peak": -1.3
+  },
   "stalker-coil-chitter-1.mp3": {
     "mean": -15,
     "peak": -2
@@ -64,16 +76,16 @@
     "peak": -0.6
   },
   "stalker-hand-slam-concrete-1.mp3": {
-    "mean": -5.8,
-    "peak": -1.2
+    "mean": -9.5,
+    "peak": -0.6
   },
   "stalker-hand-slam-concrete-2.mp3": {
-    "mean": -15.1,
-    "peak": -1.4
+    "mean": -12.3,
+    "peak": -0.5
   },
   "stalker-hand-slam-concrete-3.mp3": {
-    "mean": -12.8,
-    "peak": -1.5
+    "mean": -11.7,
+    "peak": -1
   },
   "stalker-hand-slam-metal-1.mp3": {
     "mean": -11.6,
@@ -112,8 +124,8 @@
     "peak": -3.9
   },
   "stalker-idle-bed.mp3": {
-    "mean": -24.5,
-    "peak": -0.2
+    "mean": -29.9,
+    "peak": -3.7
   },
   "stalker-idle-purr.mp3": {
     "mean": -18.9,
@@ -144,19 +156,19 @@
     "peak": -1.5
   },
   "stalker-step-bound-concrete-1.mp3": {
-    "mean": -11.8,
+    "mean": -9.3,
     "peak": -1.4
   },
   "stalker-step-bound-concrete-2.mp3": {
-    "mean": -9.9,
+    "mean": -12.6,
     "peak": -1.4
   },
   "stalker-step-bound-concrete-3.mp3": {
-    "mean": -10,
-    "peak": -1.3
+    "mean": -7,
+    "peak": -0.9
   },
   "stalker-step-bound-concrete-4.mp3": {
-    "mean": -10.8,
+    "mean": -10,
     "peak": -1.4
   },
   "stalker-step-bound-metal-1.mp3": {
@@ -192,20 +204,20 @@
     "peak": -5.5
   },
   "stalker-step-prowl-concrete-1.mp3": {
-    "mean": -15.5,
-    "peak": -1.3
-  },
-  "stalker-step-prowl-concrete-2.mp3": {
-    "mean": -12,
+    "mean": -11.9,
     "peak": -1.4
   },
+  "stalker-step-prowl-concrete-2.mp3": {
+    "mean": -11.4,
+    "peak": -0.7
+  },
   "stalker-step-prowl-concrete-3.mp3": {
-    "mean": -10.5,
+    "mean": -10.1,
     "peak": -1.4
   },
   "stalker-step-prowl-concrete-4.mp3": {
-    "mean": -12,
-    "peak": -1.4
+    "mean": -9,
+    "peak": -1.2
   },
   "stalker-step-prowl-metal-1.mp3": {
     "mean": -20.3,

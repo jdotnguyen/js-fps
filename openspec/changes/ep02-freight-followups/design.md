@@ -69,6 +69,8 @@ At the blackout, `D_W2_freight` goes `locked`. `D_freight_entry` goes `jammed` a
 
 ### D4. Station-wide sounds
 
+As built: each area file lists its own `stationWide` ids and `sounds/index.ts` collects them as `STATION_WIDE_SOUNDS`. `AudioEngine.play` drops the position of one. `FreightSoundCue.at` is optional, and a station-wide cue has none. `src/audio/stationScope.test.ts` scans sequences, cinematics and set piece cue literals. It flagged `lockdownAlarm` with an `at` in `drop.json`, `wing_breach.json` and `wing_death.json`; those positions are removed (the engine ignored them anyway).
+
 Sound definitions gain an optional `scope: 'station'`. `audio.play` drops `position` for a station-scoped sound and plays it centred on the `sfx` bus. A content test walks every sequence `sfx` step and every set-piece cue table it can reach statically (freight cue constants), and fails on any `at` or position given to a station-scoped id.
 
 Scoped from the start:
@@ -84,11 +86,15 @@ Alternative: raise the gain on the positional cue. Rejected, because it fixes on
 
 ### D5. The new shutdown sound [Proposed]
 
+As built: `stationShutdownSlam` is generated (4 s, mean -21.6 dB, peak -4.3 dB, a little louder than `powerDown`) and played with `powerDown` at the blackout, both with no position and no echo copies. The take is the first generation, chosen by measurement, not by ear (the run was unattended).
+
 The new sound is generated with ElevenLabs following `docs/audio-assets.md`, in area file `src/audio/sounds/power.ts`. Proposed id `stationShutdownSlam`, about 3–4 s.
 
 Prompt idea: "massive industrial power failure: heavy breaker relay slam, deep transformer thunk, electrical whine winding down to nothing, large metal building". Recorded in `CREDITS.md`.
 
 ### D6. Echoes from the hall's bounds
+
+As built: the set piece takes the room group's box (`Box3.setFromObject`) as the hall bounds and adds it to every cue as `hall`. `freightCuePlays` (`world/setpieces/freight/freightCue.ts`) returns the direct play and the two echo copies, 0.5 m inside the nearest walls; `session.ts` only plays them. A cue with no `hall` has no echo copies.
 
 The set piece computes echo points from the hall room's world bounds (the cells of `freight_hall` in the level it is built in). It passes them to the cue player through the set piece's context instead of constants: the nearest X wall and the nearest Z wall to the cue, inset 0.5 m.
 
@@ -104,6 +110,11 @@ A test builds `research_wing` and asserts every echo copy of a sample cue grid f
   - The step gain rises by about 3 dB.
   - `stalkerIdleBed` drops by about 6 dB, from 2.3 to about 1.15, and its takes are peak-limited to −3 dB in the generator.
 - **Loudness test.** The test extends to every id with the `stalker` prefix, except `stalkerCatchRoar`, which the spec keeps unchanged and which is the loudest by design. Each is held within 9 dB of the roar with peak ≤ −0.5 dB. The idle bed is additionally held at least 6 dB under the steps.
+- **As built (2026-12-05).**
+  - The takes were picked by measurement, not by ear (the run was unattended). The steps came out about 1.5 dB louder than the old takes, since the 8 dB limiter reach caps a peaky step below its mean target. The step gain rose from 3.2/4.0 to 4.5/5.6 (+3 dB), kept as `STALKER_STEP_GAIN` in `stalkerAudio.ts`.
+  - The idle bed take is compressed (`compress` in the generator), because its spikes kept the -3 dB ceiling from letting it reach a usable level. It lands at -29.9 dB mean with peak -3.7, so its gain is 2.0 (`STALKER_IDLE_BED_GAIN`), about 6.6 dB under the old bed as heard, instead of the 1.15 written above, which assumed the old take.
+  - The loudness test cannot hold the quiet loops, the metal and grate sets and the cover impacts to the roar: they are levelled where they play. The test names each exception with its reason and fails on a new `stalker*` id that is neither held nor named. The idle bed is held 6 dB under the steps at the gains they play at. `stalkerBodyCrunch`, `stalkerLowGrowl` and `stalkerCatchRoar` live in `freight.ts`, outside the loudness manifest, and are not measured.
+  - The scrape picker is `StalkerScrapePicker` in `stalkerAudio.ts`; the set piece step handler asks it with the piece clock.
 - **Metal and grate sets.** These are regenerated the same way only if the playtest shows them pattering. They are untouched by default.
 
 ### D8. The Stalker stays in the world; gate charge

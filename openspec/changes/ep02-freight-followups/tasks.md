@@ -32,9 +32,9 @@ Run only the test files touched (`npm test -- <file>`). Browser checks use `npm 
 
 ## 4. Stalker sounds (D7)
 
-- [ ] 4.1 Regenerate the prowl and bound concrete steps and the hand slam without ticks (`scripts/creatures-generate.ts`). Add `stalkerClawScrape` (3 takes). Lower `stalkerIdleBed` to about 1.15 and peak-limit it. Raise the step gain by about 3 dB. Rewrite `src/audio/creatureLoudness.json`. Verify by listening in the creature rig sandbox, and by `CREDITS.md` entries.
-- [ ] 4.2 Play the claw scrape on some touchdowns (about 1 in 4 prowl, 1 in 3 bound, at most once per 1.2 s) from the freight step handler. Verify with a unit test of the scrape picker's rate limit.
-- [ ] 4.3 Extend `src/audio/stalkerAudio.test.ts` to every `stalker*` id except `stalkerCatchRoar` (within 9 dB of the distract roar, peak ≤ −0.5 dB), with the idle bed at least 6 dB under the steps. Verify `npm test -- src/audio/stalkerAudio.test.ts`.
+- [x] 4.1 Regenerate the prowl and bound concrete steps and the hand slam without ticks (`scripts/creatures-generate.ts`). Add `stalkerClawScrape` (3 takes). Lower `stalkerIdleBed` to about 1.15 and peak-limit it. Raise the step gain by about 3 dB. Rewrite `src/audio/creatureLoudness.json`. Verify by listening in the creature rig sandbox, and by `CREDITS.md` entries.
+- [x] 4.2 Play the claw scrape on some touchdowns (about 1 in 4 prowl, 1 in 3 bound, at most once per 1.2 s) from the freight step handler. Verify with a unit test of the scrape picker's rate limit.
+- [x] 4.3 Extend `src/audio/stalkerAudio.test.ts` to every `stalker*` id except `stalkerCatchRoar` (within 9 dB of the distract roar, peak ≤ −0.5 dB), with the idle bed at least 6 dB under the steps. Verify `npm test -- src/audio/stalkerAudio.test.ts`.
 
 ## 5. The seen test (D9)
 
