@@ -40,6 +40,7 @@ function playThrough(q: TutorialQueue): string[] {
     interact: press('interact'),
     flashlight: press('flashlight'),
     combat: press('fire'),
+    synthesizer: press('interact'),
   };
   q.newRun();
   for (const id of ['move', 'interact', 'flashlight', 'combat'] as const) q.trigger(id);
@@ -184,4 +185,36 @@ test('the flashlight prompt comes with the blackout, not the dark corridor, and 
   on = true;
   events.emit('power:changed', { state: 'backup' });
   assert.equal(shown, 1, 'Flashlight already on: no prompt');
+});
+
+// chem-synthesizer spec "A tutorial card explains the synthesizer on first use" (openspec ep02-wing-pacing D3).
+test('the Bio-Synthesizer card opens on the first operation under "First time only", not the second, never under "Off"', () => {
+  const { q, profile, setMode } = setup('first');
+  assert.equal(PROMPTS.synthesizer.spotlight, true);
+  assert.equal(PROMPTS.synthesizer.title, 'Bio-Synthesizer');
+  assert.ok(!/d+s*moves?/i.test(JSON.stringify(PROMPTS.synthesizer.items)), 'no move count');
+  const events = new EventBus();
+  events.on('chem:operating', () => q.trigger('synthesizer'));
+  events.emit('chem:operating', { id: 'bs03' });
+  assert.equal(q.step(0.016, idle).opened?.id, 'synthesizer');
+  assert.equal(q.step(0.016, press('interact')).dismissed?.id, 'synthesizer', '[E] closes it');
+  assert.ok(profile.has('synthesizer'));
+  // A second operation, the same run or a later one (the profile remembers), opens nothing.
+  events.emit('chem:operating', { id: 'bs03' });
+  assert.equal(q.step(0.016, idle).opened, null);
+  q.newRun();
+  events.emit('chem:operating', { id: 'bs03' });
+  assert.equal(q.step(0.016, idle).opened, null);
+  // "Off": never, even for a profile that has not seen it.
+  profile.clear();
+  q.newRun();
+  setMode('off');
+  events.emit('chem:operating', { id: 'bs03' });
+  assert.equal(q.step(0.016, idle).opened, null);
+  assert.deepEqual(q.pending, []);
+  // "Always": shown once per run even when seen.
+  setMode('always');
+  profile.add('synthesizer');
+  events.emit('chem:operating', { id: 'bs03' });
+  assert.equal(q.step(0.016, idle).opened?.id, 'synthesizer');
 });

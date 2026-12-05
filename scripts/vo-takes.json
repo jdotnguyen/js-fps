@@ -5592,5 +5592,50 @@
     ],
     "at": "2026-12-05T16:38:37.031Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_01",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_machine"
+    ],
+    "at": "2026-12-05T20:57:50.856Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_02",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_valves"
+    ],
+    "at": "2026-12-05T20:58:17.324Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_01",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_machine"
+    ],
+    "at": "2026-12-05T20:58:35.543Z",
+    "source": "generated"
   }
 ]

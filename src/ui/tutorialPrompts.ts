@@ -59,7 +59,7 @@ export interface TutorialPromptsDeps {
  * underneath and is back on Resume. Sprint and crouch get a small non-blocking hint.
  *
  * Triggers: `intro:ended` -> Move (then Look), `look:usable` -> Interact,
- * station power failing (`power:changed` to backup) -> Flashlight, `combat:first` -> Fire / Reload, `tutorial:hint` -> hint.
+ * station power failing (`power:changed` to backup) -> Flashlight, `chem:operating` -> Bio-Synthesizer, `combat:first` -> Fire / Reload, `tutorial:hint` -> hint.
  * Sequences and level triggers fire them with the `emit` action (ADR-0009).
  */
 export class TutorialPrompts {
@@ -109,6 +109,7 @@ export class TutorialPrompts {
     events.on('look:usable', () => this.queue.trigger('interact'));
     wireFlashlightPrompt(events, deps.flashlightOn, () => this.queue.trigger('flashlight'));
     events.on('combat:first', () => this.queue.trigger('combat'));
+    events.on('chem:operating', () => this.queue.trigger('synthesizer'));
     events.on('tutorial:hint', ({ action }) => this.queue.triggerHint(String(action)));
     events.on('game:mode', ({ mode }) => this.onMode(mode));
   }

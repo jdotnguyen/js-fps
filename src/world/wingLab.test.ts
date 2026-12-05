@@ -219,3 +219,11 @@ test('restoring the Batch 47 checkpoint supplies the northbound objective withou
   m.update(0.1);
   assert.equal(t.host.flags['obj:obj_wing_to_lab_b'], 'done');
 });
+
+// research-wing spec, "Neil meets Josh ..." (openspec ep02-wing-pacing D3): Neil gives research context, not a hint.
+test('no line in the lab names a number of moves or tries', () => {
+  for (const l of lines.values()) {
+    assert.ok(!/\b(moves?|tries|attempts?|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(moves?|tries|attempts)\b/i.test(String(l.text)), `${l.id}: ${l.text}`);
+    assert.ok(!/\bI usually take\b/i.test(String(l.text)), l.id);
+  }
+});

@@ -1582,7 +1582,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       ? new ChemOperate(level.group, {
           events,
           flags: () => game.flags,
-          playing: () => game.mode === 'playing' && !game.flying,
+          // A tutorial card over the close-up holds it: its dismissing [E] must not also step back.
+          playing: () => game.mode === 'playing' && !game.flying && !tutorials.blocking,
           locked: () => input?.locked ?? false,
           player,
           camera,

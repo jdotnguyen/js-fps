@@ -20,6 +20,8 @@ declare module '../core/events.ts' {
     'chem:operate': { id: string };
     /** The close-up has started on machine `id`. */
     'chem:opened': { id: string };
+    /** The glide into the close-up on machine `id` has ended: the camera is at the machine (the Bio-Synthesizer card's trigger). */
+    'chem:operating': { id: string };
     /** The close-up on machine `id` is stepping back. */
     'chem:closed': { id: string };
     /** Machine `id` has synthesized its batch: its done flag is already set. */
@@ -84,6 +86,8 @@ export class ChemOperate {
   private release: (() => void) | null = null;
   private autoExit = -1;
   private fresh = false;
+  /** `chem:operating` was emitted for the current close-up. */
+  private announced = false;
   private hovered: THREE.Object3D | null = null;
   private readonly framePos = new THREE.Vector3();
   private readonly frameLook = new THREE.Vector3();
@@ -146,6 +150,7 @@ export class ChemOperate {
     this.current = h;
     h.operating = true;
     this.autoExit = -1;
+    this.announced = false;
     const root = h.synth.root;
     root.updateWorldMatrix(true, false);
     const fov = THREE.MathUtils.clamp(this.d.camera.fov, 40, 110);
@@ -212,6 +217,11 @@ export class ChemOperate {
     }
     const want = this.current ? 1 : 0;
     if (playing) this.blend += (want - this.blend) * Math.min(1, frameDt * GLIDE_RATE);
+    // The glide-in has ended: the camera is at the machine (the first one's Bio-Synthesizer card opens here).
+    if (this.current && !this.announced && this.blend > 0.9) {
+      this.announced = true;
+      this.d.events.emit('chem:operating', { id: this.current.id });
+    }
     if (!this.current) {
       // Control comes back halfway out, a few frames after the step-back key, so that press cannot reopen it.
       if (this.release && this.blend < 0.5) {

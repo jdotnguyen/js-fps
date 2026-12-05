@@ -40,7 +40,7 @@ export interface PromptDef {
   next?: PromptId;
 }
 
-export const PROMPT_IDS = ['move', 'look', 'wayfinding', 'interact', 'flashlight', 'combat'] as const;
+export const PROMPT_IDS = ['move', 'look', 'wayfinding', 'interact', 'flashlight', 'combat', 'synthesizer'] as const;
 export type PromptId = (typeof PROMPT_IDS)[number];
 
 export const PROMPTS: Readonly<Record<PromptId, PromptDef>> = {
@@ -56,6 +56,19 @@ export const PROMPTS: Readonly<Record<PromptId, PromptDef>> = {
       { heading: 'Compass (top)', detail: 'Shows N / E / S / W and direction + distance to active objectives.' },
       { heading: 'Objectives (right)', detail: 'Stays visible with your current tasks as they update.' },
       { heading: 'Room markers', detail: 'Appear in the world only when you are in the same or an adjacent room.' },
+    ],
+  },
+  // The first time the player operates a bio-synthesizer, over its close-up (chem-synthesizer spec; openspec ep02-wing-pacing D3).
+  synthesizer: {
+    id: 'synthesizer',
+    title: 'Bio-Synthesizer',
+    icon: '⚗',
+    spotlight: true,
+    groups: [{ actions: ['interact'], verb: 'continue' }],
+    items: [
+      { heading: 'Goal', detail: 'Bring all three chambers to the same volume. The reactor fires when they match.' },
+      { heading: 'Pouring', detail: 'Liquid only flows into a neighbouring chamber, until the source is empty or the other is full.' },
+      { heading: 'Controls', detail: 'Aim at a switch and click, or press 1-4. R resets. E steps back.' },
     ],
   },
   interact: { id: 'interact', title: 'Interact', icon: '◇', groups: [{ actions: ['interact'], verb: 'use what you are looking at' }] },

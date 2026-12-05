@@ -41,12 +41,12 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 2. Neil's intro and the Bio-Synthesizer card
 
-- [ ] 2.1 Rewrite `wing_neil_machine` and `wing_neil_valves` in `src/data/episodes/ep02/dialogue/wing_lab.json` (D3),
+- [x] 2.1 Rewrite `wing_neil_machine` and `wing_neil_valves` in `src/data/episodes/ep02/dialogue/wing_lab.json` (D3),
   re-record both with `node --experimental-strip-types scripts/vo-generate.ts --ids wing_neil_machine,wing_neil_valves
   --apply` (Fenrir, `gemini-3.8-flash-tts`, one request per line), and update `scripts/vo-takes.json` and Neil's row in
   `docs/voice-casting-standard.md`. Verify: the Episode 2 VO test passes, no line in `wing_lab.json` contains a move
   count (a `wingLab.test.ts` assertion), and the clips have been listened to.
-- [ ] 2.2 Add the `synthesizer` spotlight prompt to `src/ui/tutorials.ts` (D3), emit `chem:operating {id}` from
+- [x] 2.2 Add the `synthesizer` spotlight prompt to `src/ui/tutorials.ts` (D3), emit `chem:operating {id}` from
   `src/app/chemOperate.ts` when the glide-in ends, and trigger the prompt from it in `src/ui/tutorialPrompts.ts`. Verify
   with a tutorials test: the card queues on the first `chem:operating` under "First time only", not on the second, and
   never under "Off".
