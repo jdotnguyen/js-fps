@@ -101,14 +101,17 @@ const SWITCH_AT: P3 = { x: 62.8, y: 1.25, z: 60.4 };
 const GRILLE_AT: P3 = { x: 66.9, y: 1.6, z: 64 };
 /**
  * The gate charge (ep02-freight-followups D8): the bars' hall face, where its shoulder lands, and the flank lanes it may
- * come round by, one either side of the grille along the hall's east apron, out of sight of the vestibule (anchors
- * `freight_gate_flank_n`, `freight_gate_flank_s`).
+ * come round by, out of sight of the vestibule behind the east racks: Lane 2 north of them (`freight_gate_lane_n`) and
+ * the lane between their south rows (`freight_gate_lane_s`), each to its corner by the grille (`freight_gate_flank_n`,
+ * `_s`).
  */
 const GATE_FACE: P3 = { x: 66.8, y: 1.3, z: 64 };
-const GATE_FLANK_N: P3 = { x: 64.2, y: 0, z: 69.6 };
-const GATE_FLANK_S: P3 = { x: 64.2, y: 0, z: 58.6 };
+const GATE_LANE_N: P3 = { x: 52.6, y: 0, z: 71.1 };
+const GATE_FLANK_N: P3 = { x: 63.6, y: 0, z: 71.1 };
+const GATE_LANE_S: P3 = { x: 57.2, y: 0, z: 58.9 };
+const GATE_FLANK_S: P3 = { x: 63.6, y: 0, z: 58.9 };
 /** The longest the charge may take to reach the bars (s) before it gives up. */
-const GATE_CHARGE_LIMIT = 16;
+const GATE_CHARGE_LIMIT = 20;
 const HOPPER_BEACON_AT: P3 = { x: 52.5, y: 2.8, z: 75.1 };
 const HOPPER_IMPACT_AT: P3 = { x: 52.5, y: 0.75, z: 76 };
 const RACK_A_AT: P3 = { x: 58.2, y: 1.8, z: 61.8 };
@@ -359,7 +362,10 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       const c1StalkerAt = anchor('freight_c1_stalker', { x: 57, y: 0, z: 71 });
       const c1GrabAt = anchor('freight_c1_grab', { x: 54.4, y: 0, z: 69.9 });
       const c1StalkerYaw = -Math.PI / 2;
-      const gateFlanks = [anchor('freight_gate_flank_n', GATE_FLANK_N), anchor('freight_gate_flank_s', GATE_FLANK_S)];
+      const gateFlanks = [
+        [anchor('freight_gate_lane_n', GATE_LANE_N), anchor('freight_gate_flank_n', GATE_FLANK_N)],
+        [anchor('freight_gate_lane_s', GATE_LANE_S), anchor('freight_gate_flank_s', GATE_FLANK_S)],
+      ];
 
       // The hall's walls where it stands in this level (D6): echo copies play from them, not from authored constants.
       const hallBox = new THREE.Box3().setFromObject(room);

@@ -1236,7 +1236,7 @@ test("the seen test: a lit Stalker behind the closed grille is seen from the ves
     assert.equal(h.level.seenByPlayer(at, 1.25), false, 'not with his back to it');
     camera.lookAt(60, 1.4, 64);
     camera.updateMatrixWorld();
-    assert.equal(h.level.seenByPlayer({ x: 64.2, y: 1.1, z: 69.6 }, 1.25), false, 'nor round the corner on the flank');
+    assert.equal(h.level.seenByPlayer({ x: 63.6, y: 1.1, z: 71.1 }, 1.25), false, 'nor round the corner on the flank');
   } finally {
     h.dispose();
   }

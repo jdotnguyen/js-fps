@@ -49,7 +49,7 @@ Run only the test files touched (`npm test -- <file>`). Browser checks use `npm 
 
 ## 7. Integration
 
-- [ ] 7.1 Run `npm run typecheck` and the touched test files. In the browser, play the `freight_*` jumps from arrival to exit and confirm each of the following, with screenshots for the PR:
+- [x] 7.1 Run `npm run typecheck` and the touched test files. In the browser, play the `freight_*` jumps from arrival to exit and confirm each of the following, with screenshots for the PR:
   - the objectives at each step;
   - the marker at the gate after the Mezzanine;
   - the loud blackout;

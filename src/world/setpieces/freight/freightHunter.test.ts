@@ -519,7 +519,7 @@ test('a body that loads where the player is looking stays hidden, holding still,
 test('the gate charge: watched, it runs straight at the grille; unwatched, it keeps to the darker flank; it slams once, then searches and prowls on', async () => {
   // openspec ep02-freight-followups task 6.1 (D8). The grille is the line x = 12 in front of the hall, the player beyond it.
   const grille = { approach: { x: 10.4, y: 0, z: 0 }, face: { x: 11.9, y: 1.3, z: 0 } };
-  const flanks = [{ x: 9, y: 0, z: 3 }, { x: 9, y: 0, z: -3 }];
+  const flanks = [[{ x: 4, y: 0, z: 3 }, { x: 9, y: 0, z: 3 }], [{ x: 4, y: 0, z: -3 }, { x: 9, y: 0, z: -3 }]];
   const run = async (watchedAt: (p: P3) => boolean, lit: (p: P3) => number) => {
     const h = setup(makeModel, { boxes: [], seen: (c) => watchedAt(c), lightAt: lit });
     await h.hunter.ready;
@@ -551,10 +551,11 @@ test('the gate charge: watched, it runs straight at the grille; unwatched, it ke
 
   // Unwatched, the north flank lit and the south one dark: it comes round by the south.
   const unwatched = await run(() => false, (p) => (p.z > 1 ? 1 : 0));
-  assert.ok(unwatched.route.some((p) => dist(p, flanks[1]!) < 1.2), 'by the dark south flank');
+  assert.ok(unwatched.route.some((p) => dist(p, flanks[1]![1]!) < 1.2), 'by the dark south flank');
   assert.ok(!unwatched.route.some((p) => p.z > 2), 'not the lit north one');
   assert.equal(unwatched.slams.length, 1);
   // Unwatched but the south flank seen: the north one, dark or not.
+  // (A lane is joined where it hides it best: with nothing seen on the way, at its corner.)
   const southSeen = await run((p) => p.z < -2, () => 0);
-  assert.ok(southSeen.route.some((p) => dist(p, flanks[0]!) < 1.2), 'by the unseen north flank');
+  assert.ok(southSeen.route.some((p) => dist(p, flanks[0]![1]!) < 1.2), 'by the unseen north flank');
 });

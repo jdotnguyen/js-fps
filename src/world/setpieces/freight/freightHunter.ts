@@ -33,13 +33,14 @@ export interface KnockOrder {
 /**
  * The charge at the closing grille after Josh's escape (ep02-freight-followups D8): run to `approach` on the hall side of
  * the bars, then slam `face` with the shoulder. Watched, it runs straight there; unwatched, it goes by whichever of the
- * `flanks` (points along the hall-side lanes) keeps it out of sight and in the dark, and comes into view from that side.
+ * `flanks` keeps it most out of sight, then in the dark, and comes into view from that side. Each flank is a lane along
+ * one side of the hall, its points listed from its far end to its corner by the grille; it may join a lane at any point.
  * `onSlam` fires on the impact; then it searches where it stands and prowls on.
  */
 export interface GateChargeOrder {
   approach: P3;
   face: P3;
-  flanks: readonly P3[];
+  flanks: ReadonlyArray<readonly P3[]>;
   limit: number;
   onSlam(at: P3): void;
   then?(): void;
@@ -663,15 +664,17 @@ export class FreightHunter {
     // Unwatched, it keeps out of sight along the darker flank and comes round into view at the grille.
     if (!this.seenAt(from) && order.flanks.length > 0) {
       let best: { path: Vector3[]; score: number } | null = null;
-      for (const f of order.flanks) {
-        const flank = vector(f).setY(y);
-        if (this.seenAt(flank)) continue;
-        const head = this.knockPath(from, flank);
-        const tail = head ? this.knockPath(head[head.length - 1]!, goal) : null;
-        if (!head || !tail) continue;
-        const route = [...head, ...tail.slice(1)];
-        const score = this.exposure(route, goal) * 100 + (this.options.lightAt?.(flank) ?? 0) * 10 + routeLength(route) * 0.01;
-        if (!best || score < best.score) best = { path: route, score };
+      for (const lane of order.flanks) {
+        const pts = lane.map((p) => vector(p).setY(y));
+        const corner = pts[pts.length - 1];
+        if (!corner || this.seenAt(corner)) continue;
+        const dark = (this.options.lightAt?.(corner) ?? 0) * 10;
+        for (let i = 0; i < pts.length; i++) {
+          const route = this.laneRoute(from, pts.slice(i), goal);
+          if (!route) continue;
+          const score = this.exposure(route, goal) * 100 + dark + routeLength(route) * 0.01;
+          if (!best || score < best.score) best = { path: route, score };
+        }
       }
       if (best) path = best.path;
     }
@@ -701,6 +704,25 @@ export class FreightHunter {
       model.gait.charge(path);
     }
     return true;
+  }
+
+  /** The run from `from` through each of `via` in turn to `goal`, every leg fitting its body, or null. */
+  private laneRoute(from: Vector3, via: readonly Vector3[], goal: Vector3): Vector3[] | null {
+    const route = [from];
+    for (const p of [...via, goal]) {
+      const end = route[route.length - 1]!;
+      if (flatDistance(end, p) <= KNOCK_ARRIVE) continue;
+      // Straight along the lane when its body fits: the navmesh is built once, so it may still route round a lane a
+      // knocked cage or a fallen rack has since opened or shut.
+      if (bodyFits(this.options.nav(), end, p, this.options.colliders)) {
+        route.push(p);
+        continue;
+      }
+      const leg = this.knockPath(end, p);
+      if (!leg) return null;
+      route.push(...leg.slice(1));
+    }
+    return route;
   }
 
   /** How many points of a route, short of the last `GATE_REVEAL` m to `goal`, the player sees (D8). */

@@ -121,7 +121,7 @@ A test builds `research_wing` and asserts every echo copy of a sample cue grid f
 
 As built (2026-12-05):
 - `FreightHunter.chargeGate` reuses the knock's run and shoulder ram, in a state of its own (`gate_charge`, which ignores noises like a knock). The approach is `freight_grille_target`; the shoulder lands on the bars' hall face (x 66.8).
-- The flank lanes are two anchors in `freight_hall`, `freight_gate_flank_n` (64.2, 69.6) and `freight_gate_flank_s` (64.2, 58.6), on the east apron round the corner of the gate passage, so the vestibule cannot see them. Unwatched, it scores each unseen flank by how much of its route the player sees (short of the last 3.5 m), then by the flank's light, then by length, and takes the lowest.
+- A flank is a lane, a chain of anchors in `freight_hall` from its far end to its corner by the grille, which the racks hide from the vestibule. North: Lane 2 behind the east racks (`freight_gate_lane_n` 52.6, 71.1) to `freight_gate_flank_n` (63.6, 71.1). South: the lane between the east racks' south rows (`freight_gate_lane_s` 57.2, 58.9) to `freight_gate_flank_s` (63.6, 58.9); a blocker box shuts that lane's west mouth, so the south lane is joined from its east end. Unwatched, it tries joining each lane at each of its points, scores each route by how many of its points the player sees (short of the last 3.5 m), then the corner's light, then length, and takes the lowest. A lane leg is run straight when the body fits, since the navmesh is built once with Lane 2 still shut by the cage and routes round it by the centre aisle. Headless (the Stalker lured to the far west end, Josh backing into the vestibule) it runs east along the south-west lane hidden by the racks, crosses the centre aisle about 15 m out, takes Lane 2 and comes into view from the north at the grille. An entry further west, behind the north stair, was tried and dropped: it crawls under the Mezzanine deck in the catwalk spots' light, which is slower and no less seen. The charge may take 20 s.
 - The slam is a new kit event `freight:grille_slam` (the shutter bows away from the hall and rattles for 0.75 s), `freightCageSmash` with `stalkerHitMetalRack` at the bars, the alert shriek and strong sparks. No new sound ids.
 - After the slam it searches where it stands (the knock's 2.5 s), then prowls. The `escaped` restore puts it at the grille searching, then prowling; it is no longer dormant there. That restore also runs at the cut to Jay (`wing_death`), where the hall is shut off from him.
 
@@ -160,6 +160,16 @@ As built (2026-12-05): the level's nav already spans the corridor and passes the
 - `freight_storage_enter` gains `once: true`, plus a restore path that runs only on load, never on walking into the corridor.
 
 Then re-entering the corridor no longer runs `applyStableState`, so the Stalker is no longer teleported home.
+
+## Integration check (2026-12-05)
+
+Headless, on a private playtest build (`?level=research_wing&debug&slot=scratch`):
+
+- Objectives: arrival "open the freight gate"; after the blackout "restore power" with the gate step complete; on the open grille "Divert the Stalker and escape through the gate"; after the exit all four complete.
+- The blackout plays `stationShutdownSlam` and `powerDown` at Josh, with no position.
+- Gate charge, watched (Stalker lured 9 m in front of the grille): it runs straight at the bars and slams once 2.7 s after the exit. Unwatched (lured to the far west end): it runs east hidden by the south-west racks, crosses the lit centre aisle about 15 m out (seen for about a second), runs Lane 2 out of sight, and comes into view from the north at the grille; one slam (cage smash, rack hit, shriek). In both, it stayed shown throughout, with no pose step over 0.09 m per frame.
+- Corridor: lured to the inner door and called by Josh's sprint at x 75, it comes through the jammed door and catches him in the corridor 8 s later. The only jump is the existing kill staging at the catch.
+- Not checked by eye: the steps and the scrape (the cues fire as events; headless audio is not heard), and the marker after the Mezzanine beyond its tests (group 2) and the marker on the open grille.
 
 ## Risks / Trade-offs
 
