@@ -1079,3 +1079,165 @@ test("every echo copy of a freight cue plays from the hall's own walls, inside t
     h.dispose();
   }
 });
+
+/** The real Stalker in the freight rooms, with the level's grille and doors following the scene (ep02-freight-followups). */
+async function realHunt(seen?: (centre: { x: number; y: number; z: number }, radius: number) => boolean) {
+  const levelEvents = new EventBus();
+  const level = new Level(levelData, { materials: fakeMaterials(), registry, events: levelEvents, scene: new THREE.Scene(), inventory: null, uiText: ui });
+  levelEvents.emit('freight:lane_cage' as never, { smashed: true, instant: true } as never);
+  levelEvents.emit('freight:hoist' as never, { pose: 'parked', instant: true } as never);
+  const events = new EventBus();
+  const sounds: FreightSoundCue[] = [];
+  const slams: number[] = [];
+  const poses: boolean[] = [];
+  let caught = 0;
+  let clock = 0;
+  events.on('freight:sound', (s) => sounds.push(s));
+  events.on('freight:caught', () => { caught++; });
+  events.on('freight:stalker_pose', (p) => poses.push(p.active));
+  events.on('freight:grille_slam' as never, (() => slams.push(clock)) as never);
+  for (const e of ['freight:grille', 'freight:grille_slam', 'freight:rack_knock'] as const) events.on(e as never, ((p: unknown) => levelEvents.emit(e as never, p as never)) as never);
+  const stageGroup = new THREE.Group();
+  let loaded!: () => void;
+  const ready = new Promise<void>((r) => { loaded = r; });
+  const piece = createFreightStorage(async () => {
+    const m = await loadStalkerLocal();
+    queueMicrotask(loaded);
+    return m;
+  }).attach({
+    id: 'research_wing',
+    materials: fakeMaterials(),
+    events,
+    roomGroup: (id) => (id === 'freight_hall' ? stageGroup : null),
+    anchor: (id) => level.anchor(id),
+    navGraph: () => level.navGraph(),
+    colliders: level.playerWorld.colliders,
+    setPropTransform: (id, pos, yaw) => level.setPropTransform(id, pos, yaw),
+    ...(seen ? { seen } : {}),
+  })!;
+  await ready;
+  const body = () => stageGroup.children[0]!;
+  let levelT = 0;
+  const tick = (seconds: number, feet: { x: number; y: number; z: number } | undefined, each?: () => boolean | void) => {
+    const dt = 1 / 30;
+    for (let i = 0; i < Math.ceil(seconds / dt); i++) {
+      clock += dt;
+      level.update((levelT += dt), dt, new THREE.Vector3(feet?.x ?? 74, 1.62, feet?.z ?? 64), false);
+      piece.update!(dt, feet);
+      if (each?.()) return;
+    }
+  };
+  /** The least distance (m, over the floor) from a point to a level collider at body height. */
+  const clearance = (p: { x: number; z: number }): number => {
+    let least = Infinity;
+    for (const c of level.playerWorld.colliders.query(p.x - 2, p.z - 2, p.x + 2, p.z + 2, [])) {
+      if (c.min[1] > 1.85 || c.max[1] < 0.15) continue;
+      least = Math.min(least, Math.hypot(Math.max(c.min[0] - p.x, 0, p.x - c.max[0]), Math.max(c.min[2] - p.z, 0, p.z - c.max[2])));
+    }
+    return least;
+  };
+  return {
+    level, events, sounds, slams, poses, body, tick, clearance, caught: () => caught, now: () => clock,
+    dispose() {
+      piece.dispose();
+      level.dispose();
+    },
+  };
+}
+
+test('the escape leaves the Stalker in the hall: it charges the closing grille, slams its bars once, and hunts on (ep02-freight-followups D8)', async () => {
+  const h = await realHunt();
+  try {
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.tick(3, S(14, 0, 4));
+    h.events.emit('trigger:freight_exit' as never, {} as never);
+    const vestibule = { x: 71.5, y: 0, z: 64 };
+    let hiddenOnce = false;
+    h.tick(16, vestibule, () => {
+      if (!h.body().visible) hiddenOnce = true;
+      return h.slams.length > 0;
+    });
+    assert.equal(hiddenOnce, false, 'never hidden or put to sleep');
+    assert.equal(h.slams.length, 1, 'it slams the bars');
+    const at = h.body().position;
+    assert.ok(at.x > 63.5 && at.x < 66.9 && Math.abs(at.z - 64) < 1.6, `at the grille's hall face (at ${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
+    assert.ok(h.sounds.some((s) => s.sound === 'freightCageSmash'), 'a heavy metal impact');
+    assert.ok(h.sounds.some((s) => s.sound === 'stalkerAlertShriek'), 'and its shriek');
+    h.poses.length = 0;
+    h.tick(8, vestibule);
+    assert.equal(h.slams.length, 1, 'once');
+    assert.ok(h.body().visible && h.poses.length > 0 && h.poses.every(Boolean), 'still out in the hall, breathing');
+    assert.ok(h.body().position.x < 67, 'on its side of the bars');
+    assert.equal(h.caught(), 0, 'it cannot reach him past the grille');
+  } finally {
+    h.dispose();
+  }
+});
+
+test('the Stalker hunts into the freight corridor through the jammed inner door, its body clear of the frame, and catches him there (ep02-freight-followups D10)', async () => {
+  const h = await realHunt();
+  try {
+    h.level.setDoor('D_freight_entry', 'jammed');
+    h.level.pryDoor('D_freight_entry', 0.8, 0);
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.tick(2, S(14, 0, 4));
+    const hiding = { x: 75.2, y: 0, z: 72 };
+    h.events.emit('player:footstep' as never, { ...hiding, sprint: true } as never);
+    let inCorridor = false;
+    let tightest = Infinity;
+    h.tick(14, hiding, () => {
+      const p = h.body().position;
+      tightest = Math.min(tightest, h.clearance(p));
+      if (p.x > 71) inCorridor = true;
+      return h.caught() > 0;
+    });
+    assert.ok(inCorridor, 'it comes through the inner door into the corridor');
+    assert.ok(tightest >= 0.72 - 0.05, `its 0.72 m body keeps clear of the frame (${tightest.toFixed(2)} m)`);
+    assert.equal(h.caught(), 1, 'and catches him in the corridor');
+  } finally {
+    h.dispose();
+  }
+});
+
+test('walking back into the freight corridor during the hunt restores nothing, so the Stalker is never moved home (ep02-freight-followups D10)', async () => {
+  const h = await setupEncounter();
+  try {
+    const restores: string[] = [];
+    h.events.on('freight:restore', ({ state }) => restores.push(state));
+    h.flags['freight_blackout'] = true;
+    h.flags['freight_hoist_parked'] = true;
+    h.events.emit('freight:sync', {});
+    h.step(0.1, SV(26.8, 3.82, 11.2));
+    assert.deepEqual(restores, ['power_restored'], 'a load restores the hunt');
+    h.step(0.2, SV(10, 1.62, 12));
+    h.step(0.2, SV(-4.0, 1.62, 4.0));
+    h.events.emit('room:entered', { id: 'freight_entry_hall', name: 'Freight Corridor' } as never);
+    h.step(0.2, SV(-4.0, 1.62, 4.0));
+    assert.deepEqual(restores, ['power_restored'], 'walking into the corridor does not');
+  } finally {
+    h.dispose();
+  }
+});
+
+test("the seen test: a lit Stalker behind the closed grille is seen from the vestibule; the level's view holds no camera before the first frame (ep02-freight-followups D9)", async () => {
+  const h = await setupEncounter();
+  try {
+    assert.equal(h.level.playerView(), null, 'no camera yet: a load places freely');
+    h.events.emit('freight:grille', { open: false, instant: true });
+    const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 200);
+    camera.position.set(72, 1.62, 64);
+    camera.lookAt(60, 1.4, 64);
+    camera.updateMatrixWorld();
+    h.level.update(1, 1 / 30, camera.position, false, camera);
+    const at = { x: 65.4, y: 1.1, z: 64 };
+    assert.equal(h.level.seenByPlayer(at, 1.25), true, 'close behind the bars, in view');
+    camera.lookAt(80, 1.4, 64);
+    camera.updateMatrixWorld();
+    assert.equal(h.level.seenByPlayer(at, 1.25), false, 'not with his back to it');
+    camera.lookAt(60, 1.4, 64);
+    camera.updateMatrixWorld();
+    assert.equal(h.level.seenByPlayer({ x: 64.2, y: 1.1, z: 69.6 }, 1.25), false, 'nor round the corner on the flank');
+  } finally {
+    h.dispose();
+  }
+});

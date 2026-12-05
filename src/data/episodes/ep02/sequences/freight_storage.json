@@ -1,6 +1,7 @@
 [
   {
     "id": "freight_storage_enter",
+    "once": true,
     "room": [
       "freight_entry_hall",
       "freight_hall",
@@ -10,66 +11,12 @@
     "steps": [
       {
         "do": "if",
-        "flag": "freight_escaped",
-        "then": [
-          { "do": "emit", "event": "freight:restore", "payload": { "state": "escaped" } },
-          { "do": "doorState", "id": "D_W2_freight", "state": "locked" },
-          { "do": "doorState", "id": "D_freight_entry", "state": "jammed" },
-          { "do": "doorPry", "id": "D_freight_entry", "open": 0.8, "s": 0 },
-          { "do": "completeObjective", "id": "obj_freight_gate" },
-          { "do": "completeObjective", "id": "obj_freight_power" },
-          { "do": "completeObjective", "id": "obj_freight_release" },
-          { "do": "completeObjective", "id": "obj_freight_escape" }
-        ],
+        "flag": "freight_blackout",
+        "then": [],
         "else": [
-          {
-            "do": "if",
-            "flag": "freight_grille_open",
-            "then": [
-              { "do": "emit", "event": "freight:restore", "payload": { "state": "grille_open" } },
-              { "do": "doorState", "id": "D_W2_freight", "state": "locked" },
-              { "do": "doorState", "id": "D_freight_entry", "state": "jammed" },
-              { "do": "doorPry", "id": "D_freight_entry", "open": 0.8, "s": 0 },
-              { "do": "completeObjective", "id": "obj_freight_gate" },
-              { "do": "completeObjective", "id": "obj_freight_power" },
-              { "do": "completeObjective", "id": "obj_freight_release" },
-              { "do": "setObjective", "id": "obj_freight_escape" }
-            ],
-            "else": [
-              {
-                "do": "if",
-                "flag": "freight_hoist_parked",
-                "then": [
-                  { "do": "emit", "event": "freight:restore", "payload": { "state": "power_restored" } },
-                  { "do": "doorState", "id": "D_W2_freight", "state": "locked" },
-                  { "do": "doorState", "id": "D_freight_entry", "state": "jammed" },
-                  { "do": "doorPry", "id": "D_freight_entry", "open": 0.8, "s": 0 },
-                  { "do": "completeObjective", "id": "obj_freight_gate" },
-                  { "do": "completeObjective", "id": "obj_freight_power" },
-                  { "do": "setObjective", "id": "obj_freight_release" }
-                ],
-                "else": [
-                  {
-                    "do": "if",
-                    "flag": "freight_blackout",
-                    "then": [
-                      { "do": "emit", "event": "freight:restore", "payload": { "state": "dark_search" } },
-                      { "do": "doorState", "id": "D_W2_freight", "state": "locked" },
-                      { "do": "doorState", "id": "D_freight_entry", "state": "jammed" },
-                      { "do": "doorPry", "id": "D_freight_entry", "open": 0.8, "s": 0 },
-                      { "do": "completeObjective", "id": "obj_freight_gate" },
-                      { "do": "setObjective", "id": "obj_freight_power" }
-                    ],
-                    "else": [
-                      { "do": "emit", "event": "freight:restore", "payload": { "state": "arrival" } },
-                      { "do": "setObjective", "id": "obj_freight_gate" },
-                      { "do": "checkpoint", "id": "cp_freight_entry", "label": "Freight Storage · Entry" }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
+          { "do": "emit", "event": "freight:restore", "payload": { "state": "arrival" } },
+          { "do": "setObjective", "id": "obj_freight_gate" },
+          { "do": "checkpoint", "id": "cp_freight_entry", "label": "Freight Storage · Entry" }
         ]
       }
     ]

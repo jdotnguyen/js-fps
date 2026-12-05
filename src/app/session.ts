@@ -1094,6 +1094,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     const flashlight = new Flashlight(scene, camera);
     activeFlashlight = flashlight;
+    // The flashlight lights what the player sees (ep02-freight-followups D9: a creature is never moved in his view).
+    level?.setViewLight(flashlight.light);
     const interactions = new Interactions();
     let currentPreset = (): (typeof difficulties)['standard'] => difficulties.standard;
     const player = new Player({

@@ -29,7 +29,8 @@ function clearance(world: CollisionWorld, a: P3, b: P3): number {
   return least;
 }
 
-function setup(load = makeModel, { colliders = false, boxes = [RACK] }: { colliders?: boolean; boxes?: Box[] } = {}) {
+type SeenFn = (centre: P3, radius: number) => boolean;
+function setup(load = makeModel, { colliders = false, boxes = [RACK], seen, lightAt }: { colliders?: boolean; boxes?: Box[]; seen?: SeenFn; lightAt?: (p: P3) => number } = {}) {
   const world = new CollisionWorld();
   for (const b of boxes) world.add(b, 'storage rack', 'metal');
   const nodes = [-1, 3, 7, 11].flatMap(x => [-3, 0, 3].map(z => point(x, z)));
@@ -44,6 +45,8 @@ function setup(load = makeModel, { colliders = false, boxes = [RACK] }: { collid
   const hunter = new FreightHunter({
     scene, nav: () => nav, home: point(0, 0), patrol: point(0, 4), grille: point(10, 0), baseUrl: '/',
     ...(colliders ? { colliders: world } : {}),
+    ...(seen ? { seen } : {}),
+    ...(lightAt ? { lightAt } : {}),
     onImpact: (hit) => impacts.push({ ...hit, t: clock }),
     onAlertShriek: () => shrieks.push(clock), onDistractRoar: () => roars.push(clock),
     onCatch: () => { catches++; }, onStep: (at, kind) => { if (kind === 'foot') steps.push(new Vector3().copy(at)); },
@@ -461,4 +464,97 @@ test('it shrieks as it locks onto a sound, at most once in 3 s however many it h
   assert.equal(h.roars.length, 1, 'and its roar');
   assert.ok(Math.abs(h.roars[0]! - h.shrieks[1]! - 0.35) <= 1 / 30 + 1e-9, `0.35 s after the shriek (${(h.roars[0]! - h.shrieks[1]!).toFixed(3)} s)`);
   h.hunter.dispose();
+});
+
+test('a live reset to a place the player sees never moves the body in a frame: it walks there; a load still places at once', async () => {
+  // openspec ep02-freight-followups task 5.2 (D9).
+  let watched = (p: P3) => dist(p, point(10, 0)) < 1.5;
+  const h = setup(makeModel, { boxes: [], seen: (c) => watched(c) });
+  await h.hunter.ready;
+  h.hunter.wakeToProwl();
+  h.tick(0.5);
+  const before = { ...h.hunter.position };
+  h.hunter.reset(true, true);
+  h.tick(1 / 30);
+  assert.ok(dist(h.hunter.position, before) < 0.2, 'not moved to the seen grille in one frame');
+  let arrived = false;
+  for (let i = 0; i < 30 * 20 && !arrived; i++) {
+    const was = { ...h.hunter.position };
+    h.tick(1 / 30);
+    assert.ok(dist(h.hunter.position, was) < 0.5, 'it walks, never jumps');
+    arrived = dist(h.hunter.position, point(10, 0)) < 1.0;
+  }
+  assert.ok(arrived, 'and gets there');
+
+  // A live reset with neither end seen is a plain placement; a restore (live false) places even when seen.
+  watched = () => false;
+  h.hunter.reset(false, true);
+  assert.ok(dist(h.hunter.position, point(0, 0)) < 0.1);
+  watched = () => true;
+  h.hunter.reset(true);
+  assert.ok(dist(h.hunter.position, point(10, 0)) < 0.1, 'a restore is placed under the load cover');
+  h.hunter.dispose();
+});
+
+test('a body that loads where the player is looking stays hidden, holding still, until that place is unseen', async () => {
+  let watching = true;
+  let release!: (m: Stalker) => void;
+  const model = await makeModel();
+  const h = setup(() => new Promise<Stalker>((resolve) => { release = resolve; }), { seen: () => watching });
+  h.hunter.reset(false);
+  h.hunter.wakeToProwl();
+  release(model);
+  await h.hunter.ready;
+  assert.equal(model.root.visible, false, 'not shown in view');
+  const at = model.root.position.clone();
+  h.tick(1);
+  assert.equal(model.root.visible, false);
+  assert.ok(model.root.position.distanceTo(at) < 0.01, 'holding still while hidden');
+  watching = false;
+  h.tick(1 / 30);
+  assert.equal(model.root.visible, true, 'shown once the place is unseen');
+  h.hunter.dispose();
+});
+
+test('the gate charge: watched, it runs straight at the grille; unwatched, it keeps to the darker flank; it slams once, then searches and prowls on', async () => {
+  // openspec ep02-freight-followups task 6.1 (D8). The grille is the line x = 12 in front of the hall, the player beyond it.
+  const grille = { approach: { x: 10.4, y: 0, z: 0 }, face: { x: 11.9, y: 1.3, z: 0 } };
+  const flanks = [{ x: 9, y: 0, z: 3 }, { x: 9, y: 0, z: -3 }];
+  const run = async (watchedAt: (p: P3) => boolean, lit: (p: P3) => number) => {
+    const h = setup(makeModel, { boxes: [], seen: (c) => watchedAt(c), lightAt: lit });
+    await h.hunter.ready;
+    h.hunter.reset(false);
+    h.hunter.wakeToProwl();
+    h.tick(0.2);
+    const states: string[] = [];
+    const slams: P3[] = [];
+    let thens = 0;
+    assert.equal(h.hunter.chargeGate({ ...grille, flanks, limit: 14, onSlam: (at) => slams.push(at), then: () => { thens++; } }), true);
+    const route = [...h.hunter.route];
+    assert.equal(h.hunter.hear('throw', point(0, 4)), false, 'committed to the charge');
+    for (let i = 0; i < 30 * 24 && states.at(-1) !== 'prowl'; i++) {
+      h.tick(1 / 30);
+      if (states.at(-1) !== h.hunter.state) states.push(h.hunter.state);
+    }
+    h.hunter.dispose();
+    return { route, states, slams, thens };
+  };
+
+  // Watched where it stands: no detour by a flank.
+  const watched = await run((p) => p.x < 1, () => 0);
+  assert.ok(watched.route.every((p) => Math.abs(p.z) < 2.5), `straight at the grille (${watched.route.map((p) => p.z.toFixed(1)).join(', ')})`);
+  assert.equal(watched.slams.length, 1, 'it slams the bars once');
+  assert.ok(watched.slams[0]!.x > 10.6, 'at the bars');
+  assert.deepEqual(watched.states.slice(0, 1), ['gate_charge']);
+  assert.ok(watched.states.includes('search') && watched.states.at(-1) === 'prowl', `then searches and prowls on (${watched.states.join(' > ')})`);
+  assert.equal(watched.thens, 1);
+
+  // Unwatched, the north flank lit and the south one dark: it comes round by the south.
+  const unwatched = await run(() => false, (p) => (p.z > 1 ? 1 : 0));
+  assert.ok(unwatched.route.some((p) => dist(p, flanks[1]!) < 1.2), 'by the dark south flank');
+  assert.ok(!unwatched.route.some((p) => p.z > 2), 'not the lit north one');
+  assert.equal(unwatched.slams.length, 1);
+  // Unwatched but the south flank seen: the north one, dark or not.
+  const southSeen = await run((p) => p.z < -2, () => 0);
+  assert.ok(southSeen.route.some((p) => dist(p, flanks[0]!) < 1.2), 'by the unseen north flank');
 });

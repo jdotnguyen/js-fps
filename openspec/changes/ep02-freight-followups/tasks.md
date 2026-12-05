@@ -38,14 +38,14 @@ Run only the test files touched (`npm test -- <file>`). Browser checks use `npm 
 
 ## 5. The seen test (D9)
 
-- [ ] 5.1 Add `isSeenByPlayer(point, radius)`: camera frustum, unblocked eye ray, and lit by a light or the flashlight cone. Verify with unit tests for on-screen and lit, on-screen and dark, behind a rack, and in the flashlight beam.
-- [ ] 5.2 Guard `hunter.reset()` and every non-cutscene instant placement with it: defer and path when the place is seen; restores before the first frame are exempt. Verify with a hunter test that a reset to a seen point does not move the model in one frame.
+- [x] 5.1 Add `isSeenByPlayer(point, radius)`: camera frustum, unblocked eye ray, and lit by a light or the flashlight cone. Verify with unit tests for on-screen and lit, on-screen and dark, behind a rack, and in the flashlight beam.
+- [x] 5.2 Guard `hunter.reset()` and every non-cutscene instant placement with it: defer and path when the place is seen; restores before the first frame are exempt. Verify with a hunter test that a reset to a seen point does not move the model in one frame.
 
 ## 6. The Stalker stays, hunts the corridor and charges the gate (D8, D10)
 
-- [ ] 6.1 Stop `onExitTrigger` from calling `setDormant(true)`. Add the `gate_charge` state, which paths to the grille in view or by the darker flank when unseen, slams the bars (lunge, grille shake, metal impact, shriek), then goes back to prowl. Verify with a hunter test of the state sequence, and in the browser by backing through the grille while watching and while not watching.
-- [ ] 6.2 Add `freight_entry_hall` to the hunter's nav and catch area through the jammed doorway, keeping body-width planning. Make `freight_storage_enter` run once with load-only restore, so walking into the corridor no longer resets the hunter. Verify with tests: route into the corridor exists at 0.72 m width; `room:entered freight_entry_hall` during the hunt does not move the Stalker.
-- [ ] 6.3 Update freight-storage tests that asserted dormancy on exit. Verify `npm test -- src/world/setpieces/setpieces.test.ts` plus the freight test files.
+- [x] 6.1 Stop `onExitTrigger` from calling `setDormant(true)`. Add the `gate_charge` state, which paths to the grille in view or by the darker flank when unseen, slams the bars (lunge, grille shake, metal impact, shriek), then goes back to prowl. Verify with a hunter test of the state sequence, and in the browser by backing through the grille while watching and while not watching.
+- [x] 6.2 Add `freight_entry_hall` to the hunter's nav and catch area through the jammed doorway, keeping body-width planning. Make `freight_storage_enter` run once with load-only restore, so walking into the corridor no longer resets the hunter. Verify with tests: route into the corridor exists at 0.72 m width; `room:entered freight_entry_hall` during the hunt does not move the Stalker.
+- [x] 6.3 Update freight-storage tests that asserted dormancy on exit. Verify `npm test -- src/world/setpieces/setpieces.test.ts` plus the freight test files.
 
 ## 7. Integration
 

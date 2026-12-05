@@ -65,6 +65,11 @@ export interface FreightGrillePayload {
   instant?: boolean;
 }
 
+/** Something slammed into the closed grille from the hall (ep02-freight-followups D8): its bars shake, `strength` 0..1. */
+export interface FreightGrilleSlamPayload {
+  strength: number;
+}
+
 export interface FreightControlsPayload {
   hoist: 'idle' | 'sweeping' | 'parked';
   grille: 'locked' | 'ready' | 'opening' | 'open';
@@ -734,18 +739,26 @@ function freightGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   }
   pb.dynamic(lampGroup);
 
-  const blocker = pb.solid(-0.18, 0, -1.38, 0.18, 3.05, 1.38, 'metal');
+  // A see-through partition (its bars and slats): it muffles sound lightly and never blocks the view (ep02-freight-followups D9).
+  const blocker = pb.solid(-0.18, 0, -1.38, 0.18, 3.05, 1.38, 'metal', 'glass');
 
   const OPEN_Y = 2.76;
   const RAISE_DURATION = 1.65;
   let targetOpen = false;
   let progress = 0;
+  /** A slam's shake (D8): how hard (0..1) and how long ago (s). */
+  let slam = 0;
+  let slamTime = 0;
+  const SLAM_DECAY = 0.75;
 
   const syncVisual = (): void => {
     const ease = smoothstep(progress);
     const shudder = progress > 0.02 && progress < 0.98 ? Math.sin(progress * 44) * 0.012 : 0;
+    // The bars bow away from the hall (local -x) and rattle along the opening, dying away.
+    const fade = slam > 0 ? slam * Math.max(0, 1 - slamTime / SLAM_DECAY) ** 2 : 0;
     shutter.position.y = ease * OPEN_Y;
-    shutter.position.x = shudder;
+    shutter.position.x = shudder - fade * (0.06 + 0.035 * Math.sin(slamTime * 70));
+    shutter.position.z = fade * 0.022 * Math.sin(slamTime * 53);
     blocker.setEnabled(!(targetOpen && progress >= 0.72));
     if (targetOpen) setEmissive(lampMat, 0x22ff78, 3.6);
     else setEmissive(lampMat, 0xff2618, 3.4);
@@ -762,8 +775,22 @@ function freightGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     const rec = payload as Partial<FreightGrillePayload>;
     if (typeof rec.open === 'boolean') apply(rec.open, rec.instant === true);
   });
-  pb.on('level:reset', () => apply(false, true));
+  pb.on('freight:grille_slam', (payload) => {
+    const rec = payload as Partial<FreightGrilleSlamPayload> | null;
+    slam = Math.max(0, Math.min(1, typeof rec?.strength === 'number' ? rec.strength : 1));
+    slamTime = 0;
+    syncVisual();
+  });
+  pb.on('level:reset', () => {
+    slam = 0;
+    apply(false, true);
+  });
   pb.tick((_t, dt) => {
+    if (slam > 0) {
+      slamTime += dt;
+      if (slamTime >= SLAM_DECAY) slam = 0;
+      syncVisual();
+    }
     const goal = targetOpen ? 1 : 0;
     if (Math.abs(progress - goal) < 1e-4) return;
     const step = dt / RAISE_DURATION;

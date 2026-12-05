@@ -33,6 +33,13 @@ export interface SetPieceLevel {
   setPropTransform?(id: string, pos: P3, yaw: number): boolean;
   /** Switch one named light (`Level.setLight`): pattern, tint and auxiliary power (optional for minimal test handles). */
   setLight?(id: string, pattern: LightPattern, tint?: string, power?: number): boolean;
+  /**
+   * Is a body (a sphere about `centre`, `radius` m) seen by the player: on his screen, in his line of sight and lit by a
+   * light or his flashlight (ep02-freight-followups D9)? False before the first frame (optional for minimal test handles).
+   */
+  seen?(centre: P3, radius: number): boolean;
+  /** How lit a point is by the level's live lights and the flashlight, 0 in the dark (optional for minimal test handles). */
+  lightAt?(p: P3): number;
   /** Asset base URL (defaults to `/`). */
   readonly baseUrl?: string;
 }

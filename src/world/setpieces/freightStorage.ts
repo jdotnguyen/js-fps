@@ -11,6 +11,7 @@ import type {
   FreightChuteLampPayload,
   FreightControlsPayload,
   FreightGrillePayload,
+  FreightGrilleSlamPayload,
   FreightHoistPayload,
   FreightHopperLampPayload,
   FreightLaneCagePayload,
@@ -54,6 +55,7 @@ declare module '../../core/events.ts' {
   interface EventMap {
     'freight:hoist': FreightHoistPayload;
     'freight:grille': FreightGrillePayload;
+    'freight:grille_slam': FreightGrilleSlamPayload;
     'freight:controls': FreightControlsPayload;
     'freight:chute_lamp': FreightChuteLampPayload;
     'freight:power': FreightPowerPayload;
@@ -97,6 +99,16 @@ const BOOTH_PARK_AT: P3 = { x: 42.1, y: 3.35, z: 65.62 };
 const BOOTH_RELEASE_AT: P3 = { x: 42.1, y: 3.35, z: 63.98 };
 const SWITCH_AT: P3 = { x: 62.8, y: 1.25, z: 60.4 };
 const GRILLE_AT: P3 = { x: 66.9, y: 1.6, z: 64 };
+/**
+ * The gate charge (ep02-freight-followups D8): the bars' hall face, where its shoulder lands, and the flank lanes it may
+ * come round by, one either side of the grille along the hall's east apron, out of sight of the vestibule (anchors
+ * `freight_gate_flank_n`, `freight_gate_flank_s`).
+ */
+const GATE_FACE: P3 = { x: 66.8, y: 1.3, z: 64 };
+const GATE_FLANK_N: P3 = { x: 64.2, y: 0, z: 69.6 };
+const GATE_FLANK_S: P3 = { x: 64.2, y: 0, z: 58.6 };
+/** The longest the charge may take to reach the bars (s) before it gives up. */
+const GATE_CHARGE_LIMIT = 16;
 const HOPPER_BEACON_AT: P3 = { x: 52.5, y: 2.8, z: 75.1 };
 const HOPPER_IMPACT_AT: P3 = { x: 52.5, y: 0.75, z: 76 };
 const RACK_A_AT: P3 = { x: 58.2, y: 1.8, z: 61.8 };
@@ -274,9 +286,14 @@ function inExitVestibule(p: Readonly<P3>): boolean {
   return p.x >= 67.35 && p.x <= 78 && p.z >= 62.5 && p.z <= 65.5;
 }
 
-/** Out of the hall altogether (its 32 x 24 m floor, x 38-70, z 54-78): back in the entry hall or on into the wing. */
-function outsideHall(p: Readonly<P3>): boolean {
-  return p.x < 38 || p.x > 70 || p.z < 54 || p.z > 78;
+/**
+ * Out of the hunting ground (ep02-freight-followups D10): neither in the hall (its 32 x 24 m floor, x 38-70, z 54-78) nor
+ * in the freight corridor behind its jammed inner door (x 70-82, z 70-74), so back in the wing or on past the grille.
+ */
+function outsideHuntArea(p: Readonly<P3>): boolean {
+  const inHall = p.x >= 38 && p.x <= 70 && p.z >= 54 && p.z <= 78;
+  const inCorridor = p.x >= 70 && p.x <= 82 && p.z >= 70 && p.z <= 74;
+  return !inHall && !inCorridor;
 }
 
 /** Player is standing elevated on the Mezzanine deck or upper stairs. */
@@ -342,6 +359,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       const c1StalkerAt = anchor('freight_c1_stalker', { x: 57, y: 0, z: 71 });
       const c1GrabAt = anchor('freight_c1_grab', { x: 54.4, y: 0, z: 69.9 });
       const c1StalkerYaw = -Math.PI / 2;
+      const gateFlanks = [anchor('freight_gate_flank_n', GATE_FLANK_N), anchor('freight_gate_flank_s', GATE_FLANK_S)];
 
       // The hall's walls where it stands in this level (D6): echo copies play from them, not from authored constants.
       const hallBox = new THREE.Box3().setFromObject(room);
@@ -381,6 +399,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       let stairActive = false;
       let stairTime = 0;
       let stairBeat = 0;
+      /** It waits for the crash in the dark lane: put there only where the player sees neither it go nor it come (D9). */
+      let stairStaged = false;
 
       // Dual scripted rack knockdowns (Rapier physics cargo spill).
       let rackAKnocked = false;
@@ -425,10 +445,12 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
               patrol: stalkerPatrol,
               grille: grilleTarget,
               baseUrl: level.baseUrl ?? '/',
+              ...(level.seen ? { seen: (centre: P3, radius: number) => level.seen!(centre, radius) } : {}),
+              ...(level.lightAt ? { lightAt: (p: P3) => level.lightAt!(p) } : {}),
               onStep: (at, kind) => {
                 if (disposed || revealActive || stairActive) return;
                 if (hunter?.state === 'orient') return;
-                const bounding = hunter?.state === 'investigate' || hunter?.state === 'knock';
+                const bounding = hunter?.state === 'investigate' || hunter?.state === 'knock' || hunter?.state === 'gate_charge';
                 const sound: SoundName =
                   kind === 'hand'
                     ? 'stalkerHandSlamConcrete'
@@ -561,6 +583,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         stairActive = false;
         stairTime = 0;
         stairBeat = 0;
+        stairStaged = false;
         catchActive = false;
         caughtDead = false;
         catchTime = 0;
@@ -679,9 +702,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         level.events.emit('freight:hoist', { pose: 'parked', instant: true });
         level.events.emit('freight:grille', { open: false, instant: true });
         emitControls();
+        // It stays in the hall after the escape (D8): at the grille, sniffing, then on with its prowl.
         hunter?.reset(true);
-        hunter?.setDormant(true);
-        level.events.emit('freight:stalker_pose', { active: false, at: stalkerHome });
         level.events.emit('freight:state', { state: 'escaped', silent });
       };
 
@@ -883,10 +905,24 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         stairActive = true;
         stairTime = 0;
         stairBeat = 0;
+        stairStaged = false;
+        stageStairLunge();
         level.events.emit('freight:hopper_lamp', { lamp: STAIR_LAMP.lamp, fall: true });
         level.setLight?.(STAIR_LAMP.light, 'flicker');
         level.events.emit('light:sparks' as EventName, { ...STAIR_LAMP_AT, strong: false } as never);
         playSound({ sound: 'freightLampChainSnap', at: STAIR_LAMP_AT, gain: 2.6, reverb: 0.7, occlude: false, echo: true });
+      };
+
+      /**
+       * Put it in the dark lane to wait for the crash, facing it: as the chain snaps, or the first moment before the lamp
+       * lands that neither where it stands nor the lane is seen (D9). Never placed in view: if no such moment comes, it
+       * has no lunge, and goes for the crash's noise from where it is.
+       */
+      const stageStairLunge = (): void => {
+        if (stairStaged || !hunter || !hunter.canPlaceUnseen(STAIR_LUNGE_FROM)) return;
+        stairStaged = true;
+        const yaw = Math.atan2(STAIR_CRASH_AT.x - STAIR_LUNGE_FROM.x, STAIR_CRASH_AT.z - STAIR_LUNGE_FROM.z);
+        hunter.stageScripted(STAIR_LUNGE_FROM, yaw);
       };
 
       /** Josh's line once the Stalker has bolted into rack_b (or missed it). */
@@ -903,21 +939,23 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             level.setLight?.(STAIR_LAMP.light, 'steady', undefined, FALLEN_LAMP_POWER);
             level.events.emit('light:sparks' as EventName, { ...STAIR_CRASH_AT, strong: true } as never);
             playSound({ sound: 'freightLampCrash', at: STAIR_CRASH_AT, gain: 3.4, reverb: 0.8, occlude: false, echo: true });
-            const yaw = Math.atan2(STAIR_CRASH_AT.x - STAIR_LUNGE_FROM.x, STAIR_CRASH_AT.z - STAIR_LUNGE_FROM.z);
-            hunter?.stageScripted(STAIR_LUNGE_FROM, yaw);
+            stageStairLunge();
+            // Never staged unseen: it heard the crash from where it is, and runs at it.
+            if (!stairStaged) hunter?.hear('tote', STAIR_CRASH_AT);
           },
         },
         {
           // Out of the dark onto the crash, right below him.
           at: S_LUNGE,
           run: () => {
+            if (!stairStaged) return;
             hunter?.scriptLunge({ ...STAIR_CRASH_AT, y: 0.3 });
             playSound({ sound: 'freightJumpScareStinger', at: STAIR_CRASH_AT, gain: 2.0, occlude: false, echo: false });
             playSound({ sound: 'stalkerSnarl', at: { ...STAIR_CRASH_AT, y: 1.4 }, gain: 4.2, reverb: 0.86, occlude: false, echo: true });
           },
         },
         // Nothing there: its head snaps round, out along the lane toward rack_b.
-        { at: S_SEARCH, run: () => hunter?.snapTo({ x: 47.5, y: 1.2, z: 70.2 }) },
+        { at: S_SEARCH, run: () => { if (stairStaged) hunter?.snapTo({ x: 47.5, y: 1.2, z: 70.2 }); } },
         {
           // It rages at rack_b's end and claws it over, across the aisle (Knockdown #2, design 14; D5).
           at: S_BOLT,
@@ -961,9 +999,20 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         emitControls();
         level.events.emit('freight:grille', { open: false });
         playSound({ sound: 'freightGrilleRaise', at: GRILLE_AT, gain: 3.2, rate: 0.92, reverb: 0.72, occlude: false, echo: true });
-        hunter?.setDormant(true);
-        level.events.emit('freight:stalker_pose', { active: false, at: stalkerHome });
+        // It stays in the world (D8): the closing grille's motor brings it at the bars, which it slams, then it hunts on.
+        hunter?.chargeGate({ approach: grilleTarget, face: GATE_FACE, flanks: gateFlanks, limit: GATE_CHARGE_LIMIT, onSlam: slamGate });
         level.events.emit('freight:state', { state: 'escaped', silent: false });
+      };
+
+      /** The Stalker's shoulder lands on the shut grille (D8): the bars shake and ring, sparks fly, and it shrieks. */
+      const slamGate = (at: P3): void => {
+        if (disposed) return;
+        const hit: P3 = { x: GATE_FACE.x, y: Math.max(0.8, Math.min(2.2, at.y)), z: at.z };
+        level.events.emit('freight:grille_slam', { strength: 1 });
+        playSound({ sound: 'freightCageSmash', at: hit, gain: 4.4, reverb: 0.8, occlude: false, echo: true });
+        playSound({ sound: 'stalkerHitMetalRack', at: hit, gain: 4.4, reverb: 0.84, occlude: false, echo: true });
+        playSound({ sound: 'stalkerAlertShriek', at: { x: hit.x - 0.6, y: 1.9, z: hit.z }, gain: 4.0, reverb: 0.9, occlude: false, echo: true });
+        level.events.emit('light:sparks' as EventName, { ...hit, strong: true } as never);
       };
 
       const onThrowImpact = (hit: PropImpact): void => {
@@ -1092,6 +1141,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             hunter.wakeToProwl();
           }
           if (stairActive) {
+            if (!stairStaged && stairTime < S_LAND) stageStairLunge();
             stairTime += dt;
             while (stairActive && stairBeat < stairBeats.length && stairBeats[stairBeat]!.at <= stairTime) stairBeats[stairBeat++]!.run();
           }
@@ -1175,7 +1225,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             act === 'dark_search' ||
             onMezzanine(playerFeet) ||
             inExitVestibule(playerFeet) ||
-            outsideHall(playerFeet);
+            outsideHuntArea(playerFeet);
           hunter?.update(dt, safe ? null : playerFeet);
           // Its body shoves what lies in its way, low when it crouches; never moved back by it (D7).
           if (physics && hunter?.bodyOut) {

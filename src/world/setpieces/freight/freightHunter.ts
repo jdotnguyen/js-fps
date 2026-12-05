@@ -9,7 +9,7 @@ import { ManualCaster, shadowCasters } from '../../../render/shadowCasters.ts';
 import type { Stalker } from '../../../render/fx/stalker.ts';
 
 export type FreightNoise = 'tote' | 'grille' | 'hopper' | 'throw' | 'footstep' | 'sprint' | 'gunshot';
-type HuntState = 'waiting' | 'orient' | 'investigate' | 'search' | 'prowl' | 'caught' | 'knock';
+type HuntState = 'waiting' | 'orient' | 'investigate' | 'search' | 'prowl' | 'caught' | 'knock' | 'gate_charge';
 
 /**
  * A scripted charge into an object (ep02-freight-storage design 14): run the nav path to `approach` (in front of the
@@ -27,6 +27,21 @@ export interface KnockOrder {
   style?: 'charge' | 'flail';
   onHit(at: P3): void;
   onMiss?(): void;
+  then?(): void;
+}
+
+/**
+ * The charge at the closing grille after Josh's escape (ep02-freight-followups D8): run to `approach` on the hall side of
+ * the bars, then slam `face` with the shoulder. Watched, it runs straight there; unwatched, it goes by whichever of the
+ * `flanks` (points along the hall-side lanes) keeps it out of sight and in the dark, and comes into view from that side.
+ * `onSlam` fires on the impact; then it searches where it stands and prowls on.
+ */
+export interface GateChargeOrder {
+  approach: P3;
+  face: P3;
+  flanks: readonly P3[];
+  limit: number;
+  onSlam(at: P3): void;
   then?(): void;
 }
 
@@ -48,6 +63,13 @@ interface HunterOptions {
   /** A claw swinging through mid-arc, where it is and which way it sweeps (stalker-weight-and-clearance D7). */
   onSwing?(claw: P3, dir: P3): void;
   onCatch(): void;
+  /**
+   * Is a body (a sphere about `centre`, `radius` m) seen by the player (D9)? Left out: never, so it places freely. An
+   * instant move outside a load waits, or walks, while its start or its end is seen.
+   */
+  seen?(centre: P3, radius: number): boolean;
+  /** How lit a point is (0: dark), to pick the darker flank of a gate charge (D8). */
+  lightAt?(p: P3): number;
 }
 
 const range: Record<FreightNoise, number> = {
@@ -60,6 +82,13 @@ const SEARCH_RADIUS = 2.5;
 const SEARCH_MIN_TIME = 0.5;
 /** Investigations longer than this (m) are run at full height (`charge`); shorter ones are a low scramble (`bound`). */
 const CHARGE_MIN_PATH = 4;
+/** The body as the seen test sees it (D9): a sphere about its chest, wide enough for its head and claws. */
+const SEEN_LIFT = 1.1;
+const SEEN_RADIUS = 1.25;
+/** A gate charge's route counts as seen where a point of it this far (m) or more from the grille is seen (D8). */
+const GATE_REVEAL = 3.5;
+/** How far apart (m) a gate charge's route is sampled for the seen test. */
+const GATE_SAMPLE = 1.5;
 /** A knock's run ends this close to its approach point (m); the shoulder-charge covers the rest. */
 const KNOCK_ARRIVE = 0.6;
 /** The least time between two alert shrieks (s), however many noises it hears (D9). */
@@ -80,6 +109,7 @@ const STALKER_LIMB_CFG: MotorConfig = { radius: 0.22, height: 1.6, stepHeight: 0
 const NAV_RADIUS = STALKER_BODY_CFG.radius;
 
 const flatDistance = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.z - b.z);
+const routeLength = (path: readonly P3[]) => path.reduce((d, p, i) => d + (i ? flatDistance(path[i - 1]!, p) : 0), 0);
 const vector = (p: P3) => new Vector3(p.x, p.y, p.z);
 
 /** Push a floor point out of nearby rack/wall colliders using `resolveHorizontal`. */
@@ -264,6 +294,10 @@ export class FreightHunter {
   });
   private unregisterCaster: (() => void) | null = null;
   private readonly options: HunterOptions;
+  /** Where a live reset could not put it while seen (D9): it goes there once neither end is seen. */
+  private pendingPlace: { at: Vector3; open: boolean } | null = null;
+  /** Its model came in (or woke) where the player sees it: hidden, holding still, until that place is unseen (D9). */
+  private hiddenUntilUnseen = false;
   private readonly headroomCache = new Map<number, number>();
   private readonly headroomFrom = new Vector3(Infinity, 0, Infinity);
 
@@ -286,7 +320,11 @@ export class FreightHunter {
       if (options.colliders) model.gait.headroom = (x, z) => this.headroomAt(x, z);
       this.reset(this.open);
       if (wasDormant) this.setDormant(true);
-      else if (pending) this.hear(pending.kind, pending.at);
+      else {
+        // It loaded after the first frame: never pop in where the player is looking (D9).
+        this.hideWhileSeen();
+        if (pending) this.hear(pending.kind, pending.at);
+      }
     });
   }
 
@@ -312,11 +350,16 @@ export class FreightHunter {
 
   /** Hide and silence the Stalker during Acts 1 & 2 (safe arrival & safe dark flashlight search). */
   setDormant(on: boolean): void {
+    const was = this.dormant;
     this.dormant = on;
     if (on) this.scripted = false;
     if (this.model) this.model.root.visible = !on;
+    if (on) this.hiddenUntilUnseen = false;
+    // Woken where the player sees it: it comes out only once the place is unseen (D9).
+    else if (was) this.hideWhileSeen();
     if (on) {
       this.knockOrder = null;
+      this.pendingPlace = null;
       this.pending = null;
       this.path = [];
       this.phase = 'waiting';
@@ -333,6 +376,8 @@ export class FreightHunter {
   stageForKill(at: P3, yaw: number): void {
     this.scripted = false;
     this.dormant = false;
+    this.pendingPlace = null;
+    this.hiddenUntilUnseen = false;
     this.pending = null;
     this.knockOrder = null;
     this.phase = 'waiting';
@@ -400,6 +445,8 @@ export class FreightHunter {
   /** Face the player closely during the guttural-roar catch cutscene. */
   stageCatch(at: P3, faceTarget: P3): void {
     this.dormant = false;
+    this.pendingPlace = null;
+    this.hiddenUntilUnseen = false;
     this.phase = 'caught';
     if (!this.model) return;
     const pAt = { ...at };
@@ -436,8 +483,70 @@ export class FreightHunter {
     return least;
   }
 
-  reset(openGrille = false): void {
+  /** Is its body seen by the player at a floor point (D9)? */
+  private seenAt(p: P3): boolean {
+    return this.options.seen?.({ x: p.x, y: this.options.home.y + SEEN_LIFT, z: p.z }, SEEN_RADIUS) ?? false;
+  }
+
+  /**
+   * Could it be put at a floor point now without the player seeing it vanish or appear (D9): neither where it stands (when
+   * shown) nor the point is seen? The scene asks before an instant move outside a cutscene.
+   */
+  canPlaceUnseen(at: P3): boolean {
+    const shown = !!this.model && this.model.root.visible && !this.dormant;
+    return !(shown && this.seenAt(this.position)) && !this.seenAt(at);
+  }
+
+  /** Shown where the player sees it: hide it, holding still, until the place is unseen (D9). */
+  private hideWhileSeen(): void {
+    const model = this.model;
+    if (!model || this.dormant || !model.root.visible || !this.seenAt(model.root.position)) return;
+    model.root.visible = false;
+    this.hiddenUntilUnseen = true;
+  }
+
+  /**
+   * Back to its place for a hall state. `live` false (a load or a checkpoint restore, under the load's cover): it is put
+   * there at once, wherever the player looks. `live` true (anything else, D9): where its start or its place is seen, it
+   * walks there instead, or, with no way there, waits until neither is seen and then is put there.
+   */
+  reset(openGrille = false, live = false): void {
+    const model = this.model;
+    const target = openGrille ? this.options.grille : this.options.home;
+    if (live && model && model.root.visible && !this.dormant && !this.dead && (this.seenAt(this.position) || this.seenAt(target))) {
+      this.resetState(openGrille);
+      const spot = vector(target).setY(this.options.home.y);
+      pushClear(spot, STALKER_BODY_CFG, this.options.colliders);
+      const path = approach(this.options.nav(), vector(this.position).setY(this.options.home.y), spot, this.options.colliders);
+      model.acts.stop();
+      model.rig.setLookTarget(null);
+      if (path && path.length > 1) {
+        this.path = path;
+        this.phase = 'prowl';
+        this.timer = 1;
+        model.gait.prowl(path);
+      } else {
+        model.gait.stop();
+        this.pendingPlace = { at: spot, open: openGrille };
+      }
+      return;
+    }
+    this.resetState(openGrille);
+    if (!model) return;
+    const spot = { ...target };
+    pushClear(spot, STALKER_BODY_CFG, this.options.colliders);
+    this.hiddenUntilUnseen = false;
+    model.root.visible = true;
+    model.acts.stop();
+    model.rig.setLookTarget(null);
+    // Facing the hall's north wall: world +z, where the hall stands turned 180° in the station (ep02-research-wing D4).
+    model.gait.placeAt(vector(spot), 0);
+    model.update(0);
+  }
+
+  private resetState(openGrille: boolean): void {
     this.headroomCache.clear();
+    this.pendingPlace = null;
     this.roarIn = -1;
     this.lastShriek = -Infinity;
     this.scripted = false;
@@ -453,15 +562,6 @@ export class FreightHunter {
     this.timer = openGrille ? 8 : 0;
     this.contactTime = 0;
     this.patrolToHome = false;
-    if (!this.model) return;
-    const spot = { ...(openGrille ? this.options.grille : this.options.home) };
-    pushClear(spot, STALKER_BODY_CFG, this.options.colliders);
-    this.model.root.visible = true;
-    this.model.acts.stop();
-    this.model.rig.setLookTarget(null);
-    // Facing the hall's north wall: world +z, where the hall stands turned 180° in the station (ep02-research-wing D4).
-    this.model.gait.placeAt(vector(spot), 0);
-    this.model.update(0);
   }
 
   /** Wake a waiting Stalker into active hall prowl. */
@@ -476,7 +576,7 @@ export class FreightHunter {
   }
 
   hear(kind: FreightNoise, at: P3): boolean {
-    if (this.dead || this.dormant || this.scripted || this.phase === 'caught' || this.phase === 'knock' || this.model?.busy) return false;
+    if (this.dead || this.dormant || this.scripted || this.hiddenUntilUnseen || this.phase === 'caught' || this.phase === 'knock' || this.phase === 'gate_charge' || this.model?.busy) return false;
     const playerStep = kind === 'footstep' || kind === 'sprint';
     if (kind === 'footstep' && this.phase === 'waiting') return false;
     if (playerStep && (this.focus === 'throw' || this.focus === 'hopper' || this.focus === 'tote')) return false;
@@ -546,6 +646,77 @@ export class FreightHunter {
       model.gait.charge(path);
     }
     return true;
+  }
+
+  /**
+   * Charge the closing grille (D8). False when it cannot: no model yet, dormant, held by a kill or a script, catching Jay,
+   * or no way to the grille. A rack knock under way gives way to it (its `onMiss` and `then` run).
+   */
+  chargeGate(order: GateChargeOrder): boolean {
+    const model = this.model;
+    if (!model || this.dead || this.dormant || this.scripted || model.busy || this.phase === 'caught') return false;
+    const y = this.options.home.y;
+    const from = vector(this.position).setY(y);
+    const goal = vector(order.approach).setY(y);
+    const direct = flatDistance(from, goal) <= KNOCK_ARRIVE ? [from] : this.knockPath(from, goal);
+    let path = direct;
+    // Unwatched, it keeps out of sight along the darker flank and comes round into view at the grille.
+    if (!this.seenAt(from) && order.flanks.length > 0) {
+      let best: { path: Vector3[]; score: number } | null = null;
+      for (const f of order.flanks) {
+        const flank = vector(f).setY(y);
+        if (this.seenAt(flank)) continue;
+        const head = this.knockPath(from, flank);
+        const tail = head ? this.knockPath(head[head.length - 1]!, goal) : null;
+        if (!head || !tail) continue;
+        const route = [...head, ...tail.slice(1)];
+        const score = this.exposure(route, goal) * 100 + (this.options.lightAt?.(flank) ?? 0) * 10 + routeLength(route) * 0.01;
+        if (!best || score < best.score) best = { path: route, score };
+      }
+      if (best) path = best.path;
+    }
+    if (!path) return false;
+    if (this.knockOrder) this.endKnock(true);
+    this.knockOrder = {
+      approach: goal,
+      face: order.face,
+      limit: order.limit,
+      onHit: (at) => order.onSlam(at),
+      ...(order.then ? { then: order.then } : {}),
+    };
+    this.knockTimer = order.limit;
+    this.focus = null;
+    this.focusAt = goal.clone();
+    this.searching = false;
+    this.pending = null;
+    this.pendingPlace = null;
+    this.roarIn = -1;
+    this.phase = 'gate_charge';
+    model.acts.stop();
+    model.rig.setLookTarget(null);
+    if (path.length < 2) this.ram(model, this.knockOrder);
+    else {
+      this.knockStage = 'run';
+      this.path = path;
+      model.gait.charge(path);
+    }
+    return true;
+  }
+
+  /** How many points of a route, short of the last `GATE_REVEAL` m to `goal`, the player sees (D8). */
+  private exposure(route: readonly Vector3[], goal: P3): number {
+    if (!this.options.seen) return 0;
+    let seen = 0;
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1]!;
+      const b = route[i]!;
+      const n = Math.max(1, Math.ceil(flatDistance(a, b) / GATE_SAMPLE));
+      for (let k = 0; k < n; k++) {
+        const p = { x: a.x + ((b.x - a.x) * k) / n, y: a.y, z: a.z + ((b.z - a.z) * k) / n };
+        if (flatDistance(p, goal) >= GATE_REVEAL && this.seenAt(p)) seen++;
+      }
+    }
+    return seen;
   }
 
   /**
@@ -669,6 +840,18 @@ export class FreightHunter {
     const model = this.model;
     if (!model || this.dead || this.dormant || dt <= 0) return;
     this.clock += dt;
+    // Held out of sight until its place is unseen (D9): then it is shown where it stands, and the hunt goes on.
+    if (this.hiddenUntilUnseen) {
+      if (this.seenAt(model.root.position)) return;
+      this.hiddenUntilUnseen = false;
+      model.root.visible = true;
+    }
+    // A live reset it could not walk: put there the moment neither end is seen (D9).
+    const place = this.pendingPlace;
+    if (place && !this.seenAt(model.root.position) && !this.seenAt(place.at)) {
+      this.pendingPlace = null;
+      model.gait.placeAt(place.at, 0);
+    }
     if (this.roarIn >= 0 && (this.roarIn -= dt) < 0) {
       this.roarIn = -1;
       this.options.onDistractRoar?.(this.position);
@@ -699,7 +882,7 @@ export class FreightHunter {
     this.resolveRackCollision(model);
     if (this.phase === 'waiting' || this.phase === 'caught') return;
     this.timer -= dt;
-    if (this.phase === 'knock' && this.knockOrder) {
+    if ((this.phase === 'knock' || this.phase === 'gate_charge') && this.knockOrder) {
       const order = this.knockOrder;
       this.knockTimer -= dt;
       const near = flatDistance(this.position, order.approach);

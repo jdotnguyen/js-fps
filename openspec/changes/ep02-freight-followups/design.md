@@ -119,6 +119,12 @@ A test builds `research_wing` and asserts every echo copy of a sample cue grid f
 
 ### D8. The Stalker stays in the world; gate charge
 
+As built (2026-12-05):
+- `FreightHunter.chargeGate` reuses the knock's run and shoulder ram, in a state of its own (`gate_charge`, which ignores noises like a knock). The approach is `freight_grille_target`; the shoulder lands on the bars' hall face (x 66.8).
+- The flank lanes are two anchors in `freight_hall`, `freight_gate_flank_n` (64.2, 69.6) and `freight_gate_flank_s` (64.2, 58.6), on the east apron round the corner of the gate passage, so the vestibule cannot see them. Unwatched, it scores each unseen flank by how much of its route the player sees (short of the last 3.5 m), then by the flank's light, then by length, and takes the lowest.
+- The slam is a new kit event `freight:grille_slam` (the shutter bows away from the hall and rattles for 0.75 s), `freightCageSmash` with `stalkerHitMetalRack` at the bars, the alert shriek and strong sparks. No new sound ids.
+- After the slam it searches where it stands (the knock's 2.5 s), then prowls. The `escaped` restore puts it at the grille searching, then prowling; it is no longer dormant there. That restore also runs at the cut to Jay (`wing_death`), where the hall is shut off from him.
+
 `onExitTrigger` no longer calls `setDormant(true)`. Instead it sets hunter state `gate_charge` with the grille as goal:
 
 - **In view (D9):** the Stalker paths straight to the grille's hall face.
@@ -130,6 +136,13 @@ The idle loops keep running while it is active, and stop only when the player is
 
 ### D9. Seen test, and no instant moves in view
 
+As built (2026-12-05):
+- `isSeenByPlayer(view, centre, radius)` lives in `src/world/playerView.ts`; `Level.playerView()` builds the view from the last frame's camera, every live light slot (`base × level`, its range) and the flashlight (`Level.setViewLight`, set by the session). Set pieces reach it as `SetPieceLevel.seen` and `lightAt`.
+- No light sampling for stealth exists, so "lit" is an inverse-square falloff windowed to the light's range, at least `LIT_MIN` 0.04, without shadows (a lamp behind a rack still lights). A body within 3.5 m counts as seen in any light. A silhouette against a lit wall is not counted.
+- The line of sight tests five points of the body against the collision world and passes see-through partitions (colliders with an `acoustic` marker). The grille's blocker is now marked `glass` for that reason, so sound through its bars also muffles only lightly.
+- Restores are always placed at once: every `freight:restore` is a load or a checkpoint (under the load's cover), not only the first frame. `reset(open, live)` guards any other reset: it walks there, or waits until neither end is seen. A Stalker whose model loads, or wakes, where the player sees it stays hidden and still until that place is unseen.
+- The stair lunge's staging, the one instant move outside a camera cutscene, now happens as the chain snaps, or at the first moment before the lamp lands that neither its place nor the lane is seen. If none comes, it has no lunge and runs at the crash's noise instead (no stinger).
+
 New helper `isSeenByPlayer(point, radius)`. It is true when all three hold:
 - the point is inside the camera frustum;
 - a ray from the eye is not blocked by level collision;
@@ -138,6 +151,8 @@ New helper `isSeenByPlayer(point, radius)`. It is true when all three hold:
 `hunter.reset()`, `teleport` and any `place()` outside a cutscene check the helper first. If the target is seen they defer the move and path there. Restores at load happen before the first rendered frame, so they are exempt.
 
 ### D10. Hunting the corridor
+
+As built (2026-12-05): the level's nav already spans the corridor and passes the pried door (its collider is off past 0.6 open; the opening is 2 m, so the 1.44 m body clears it), so the hunter needed no new nav. `outsideHall` became `outsideHuntArea` (the hall or the corridor, x 70-82, z 70-74). `freight_storage_enter` is `once` and only sets up the arrival; every later state comes from `freight_storage_sync`, which runs on every load and jump.
 
 - The hunter's nav grid gains `freight_entry_hall`'s cells, linked through `D_freight_entry`'s jammed opening.
 - Hearing already ignores `outsideHall`.

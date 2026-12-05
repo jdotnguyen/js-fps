@@ -64,6 +64,7 @@ import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPie
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
 import { resolveDoorSign } from '../data/doorSigns.ts';
 import type { HighlightSource } from '../render/highlightOverlay.ts';
+import { isSeenByPlayer, lightAt, sightBlocked, type PlayerView, type ViewLight } from './playerView.ts';
 
 const EYE_HEIGHT = PLAYER_TUNING.eyeHeight;
 /** Seconds an auto door stays open after reaching fully open while nobody is nearby. */
@@ -566,6 +567,11 @@ export class Level implements World, CaptureHost {
   private initialPatterns: LightPattern[] = [];
   private lastTime = 0;
   private lastFlashing = false;
+  /** The last frame's camera and the player's flashlight, for the seen test (ep02-freight-followups D9). */
+  private viewCamera: THREE.Camera | null = null;
+  private viewLight: THREE.SpotLight | null = null;
+  private readonly seenFrustum = new THREE.Frustum();
+  private readonly seenProj = new THREE.Matrix4();
   /** Lights with an `id` (render-lighting spec: a single scripted light), with their authored colours. */
   private readonly namedLights = new Map<string, { slot: RoomRuntime['slots'][number]; color: THREE.Color; glows: THREE.Color[] }>();
   private readonly tinted = new Map<string, { slots: THREE.Color[]; glows: THREE.Color[]; sky: THREE.Color; ground: THREE.Color; intensity: number }>();
@@ -1507,6 +1513,8 @@ export class Level implements World, CaptureHost {
       colliders: this.collision,
       setPropTransform: (id, pos, yaw) => this.setPropTransform(id, pos, yaw),
       setLight: (id, pattern, tint, power) => this.setLight(id, pattern, tint, power),
+      seen: (centre, radius) => this.seenByPlayer(centre, radius),
+      lightAt: (p) => this.lightAt(p),
     };
     for (const piece of SET_PIECES) {
       const instance = piece.attach(handle);
@@ -2809,6 +2817,54 @@ export class Level implements World, CaptureHost {
     return true;
   }
 
+  /** The player's flashlight, a light of the seen test (ep02-freight-followups D9). */
+  setViewLight(light: THREE.SpotLight | null): void {
+    this.viewLight = light;
+  }
+
+  /**
+   * What the player sees (ep02-freight-followups D9): the last frame's camera, every live light of the level and the
+   * flashlight while it is on. Null before the first frame with a camera.
+   */
+  playerView(): PlayerView | null {
+    const cam = this.viewCamera;
+    if (!cam) return null;
+    cam.updateMatrixWorld();
+    this.seenProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this.seenFrustum.setFromProjectionMatrix(this.seenProj);
+    const eye = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+    return { eye, frustum: this.seenFrustum, lights: this.viewLights(), blocked: (a, b) => sightBlocked(this.collision, a, b) };
+  }
+
+  /** Is a body (a sphere about `centre`) seen by the player: on screen, in his line of sight and lit (D9)? */
+  seenByPlayer(centre: { x: number; y: number; z: number }, radius: number): boolean {
+    return isSeenByPlayer(this.playerView(), centre, radius);
+  }
+
+  /** How lit a point is by the level's live lights and the flashlight (0: dark), on the seen test's scale. */
+  lightAt(p: { x: number; y: number; z: number }): number {
+    return lightAt(this.viewLights(), p);
+  }
+
+  private viewLights(): ViewLight[] {
+    const out: ViewLight[] = [];
+    for (const r of this.rooms) {
+      for (const s of r.slots) {
+        const intensity = s.item.base * s.item.level;
+        if (intensity > 0.005) out.push({ x: s.position.x, y: s.position.y, z: s.position.z, range: s.range, intensity });
+      }
+    }
+    const f = this.viewLight;
+    if (f && f.intensity > 0.01) {
+      f.updateMatrixWorld();
+      f.target.updateMatrixWorld();
+      const at = new THREE.Vector3().setFromMatrixPosition(f.matrixWorld);
+      const dir = new THREE.Vector3().setFromMatrixPosition(f.target.matrixWorld).sub(at).normalize();
+      out.push({ x: at.x, y: at.y, z: at.z, range: f.distance, intensity: f.intensity, dir, cosOuter: Math.cos(f.angle) });
+    }
+    return out;
+  }
+
   /** Current station power (station-power spec). */
   get power(): StationPower {
     return this.powerState;
@@ -3217,6 +3273,7 @@ export class Level implements World, CaptureHost {
 
   update(t: number, dt: number, eye: THREE.Vector3, reducedFlashing: boolean, camera?: THREE.Camera): void {
     this.feetY = eye.y - EYE_HEIGHT;
+    if (camera) this.viewCamera = camera;
     const room = this.roomAt(eye);
     if (room && room !== this.current) {
       this.current = room;
