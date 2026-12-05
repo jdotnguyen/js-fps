@@ -85,6 +85,8 @@
     { "id": "w4_vent", "pos": [98.0, 3.3, 69.0] },
     { "id": "w4_desks", "pos": [96.5, 1.2, 70.4] },
     { "id": "petrakis_body", "pos": [96.2, 0, 67.15], "yaw": 180 },
-    { "id": "hartley_body", "pos": [98.6, 0, 72.5], "yaw": 120 }
+    { "id": "hartley_body", "pos": [98.6, 0, 72.5], "yaw": 120 },
+    { "id": "petrakis_cover", "pos": [97.8, 0, 69.95], "yaw": 285 },
+    { "id": "hartley_cover", "pos": [97.65, 0, 70.9], "yaw": 255 }
   ]
 }

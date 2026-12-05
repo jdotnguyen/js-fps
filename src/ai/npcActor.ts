@@ -46,6 +46,9 @@ export const NPC_ANIMS: Readonly<Record<string, { pose: string; hold: number; bl
   // flooded-tunnel: squad urgent doorway-watching and panicked recoil stances.
   alarm_watch: { pose: 'alarm_watch', hold: Infinity, blend: 0.35 },
   panic_brace: { pose: 'panic_brace', hold: Infinity, blend: 0.3 },
+  // ep02-wing-pacing D7: crouched behind a desk, head down and forearms over it (the analysts at the breach PA).
+  cowerDesk_0: { pose: 'cowerDesk_0', hold: Infinity, blend: 0.6 },
+  cowerDesk_1: { pose: 'cowerDesk_1', hold: Infinity, blend: 0.6 },
 };
 
 /** Small ambient gestures by base pose, picked now and then while an NPC is idle. */
@@ -96,7 +99,7 @@ export const NPC_TUNING = {
 const IN_PLACE_SPEED = 0.3;
 
 /** Base poses of someone working or seated in place: never shoved off their station. */
-const WORK_POSES: ReadonlySet<string> = new Set(['typing', 'sit_idle', 'sit_typing', 'sit_typing_cctv', 'panel_work', 'biometric_scan', 'crouchWork', 'kneel_revive', 'wand_place', 'chair_pull']);
+const WORK_POSES: ReadonlySet<string> = new Set(['typing', 'sit_idle', 'sit_typing', 'sit_typing_cctv', 'panel_work', 'biometric_scan', 'crouchWork', 'kneel_revive', 'wand_place', 'chair_pull', 'cowerDesk_0', 'cowerDesk_1']);
 
 const MOTOR: MotorConfig = { ...DEFAULT_MOTOR, radius: 0.3 };
 

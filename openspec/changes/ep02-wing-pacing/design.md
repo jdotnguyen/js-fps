@@ -164,6 +164,17 @@ At the PA step, a `parallel`:
 Leaving the seat frees it (scene-presence "Walked away"). `wing_breach_restore` places them at those anchors in the
 pose when `wing_breach` is set and `wing_office_dead` is not.
 
+As built (group 4): `cowerDesk_0` is a squat on both feet with the forearms crossed over the back of the head (Hartley);
+`cowerDesk_1` is down on the right knee with the right forearm over the head and the left hand at the raised knee
+(Petrakis). Both are also in `WORK_POSES`, so the cowering bodies are not pushed apart. The anchors are
+`petrakis_cover` [97.8, 0, 69.95] yaw 285 and `hartley_cover` [97.65, 0, 70.9] yaw 255, just east of the desk block's
+side panel (x 97.26), facing east with their backs to it. In the `parallel`, each analyst's branch is a one-pass
+`loop`: `panic_brace`, 0.8 s, then `npcMoveTo` at speed 2.6 with `settle` set to the cower pose. Hartley starts
+0.4 s after Petrakis so they don't move as one. The PA `say` is the parallel's first branch, which group 3 can rework.
+The restore uses `npcMoveTo` with `instant: true` and `settle` in an `else` of the existing `wing_office_dead` `if`,
+not a re-spawn. The poses were checked on `office2` and `botanist2` in the pose bench (`sandbox/poses.html?models=`)
+rather than the cast motion sandbox, because neither body is a named cast member with a motion profile.
+
 ### D8. The deaths are heard through the wall
 
 There is a new step option `through: "wall"` on `say` and `sfx`. The host plays the sound positionally at its source,

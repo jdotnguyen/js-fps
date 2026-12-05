@@ -85,10 +85,10 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 4. The analysts take cover
 
-- [ ] 4.1 Author `src/data/poses/cower.json` (`cowerDesk_0`, `cowerDesk_1`), list it in `src/data/poseFiles.ts`, and add
+- [x] 4.1 Author `src/data/poses/cower.json` (`cowerDesk_0`, `cowerDesk_1`), list it in `src/data/poseFiles.ts`, and add
   both names to `npcActor.ts`'s `npcAnim` list (D7). Verify: the pose-loading tests pass with no duplicate names, and
   the poses look right on `office2` and `botanist2` in the cast motion sandbox (`docs/cast-motion-sandbox.md`).
-- [ ] 4.2 Add W4 anchors `hartley_cover` and `petrakis_cover`, the panic-and-cover `parallel` at the breach PA, and the
+- [x] 4.2 Add W4 anchors `hartley_cover` and `petrakis_cover`, the panic-and-cover `parallel` at the breach PA, and the
   cover placement in `wing_breach_restore` (D7). Verify with `wingOffice.test.ts`/`wingBreach.test.ts` assertions,
   and in the browser (jump `josh_vaults`, wait for the alarm, watch through the glass; then load `cp_wing_breach`).
 

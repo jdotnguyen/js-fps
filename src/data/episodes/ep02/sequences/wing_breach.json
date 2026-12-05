@@ -46,7 +46,28 @@
       { "do": "setFlag", "flag": "wing_office_banter" },
       { "do": "setFlag", "flag": "wing_office_asked" },
       { "do": "despawn", "npc": "freight_sci_a" },
-      { "do": "say", "line": "wing_pa_breach", "fixture": "pa_wing_spine" },
+      {
+        "parallel": [
+          { "do": "say", "line": "wing_pa_breach", "fixture": "pa_wing_spine" },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "npcAnim", "npc": "petrakis", "anim": "panic_brace" },
+              { "do": "wait", "s": 0.8 },
+              { "do": "npcMoveTo", "npc": "petrakis", "to": "anchor:petrakis_cover", "speed": 2.6, "settle": "cowerDesk_1" }
+            ]
+          },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 0.4 },
+              { "do": "npcAnim", "npc": "hartley", "anim": "panic_brace" },
+              { "do": "wait", "s": 0.8 },
+              { "do": "npcMoveTo", "npc": "hartley", "to": "anchor:hartley_cover", "speed": 2.6, "settle": "cowerDesk_0" }
+            ]
+          }
+        ]
+      },
       { "do": "playerLookAt", "target": "npc:kerrigan", "duration": 0.7 },
       { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
       { "do": "say", "line": "wing_josh_what" },
@@ -215,6 +236,10 @@
           { "do": "spawn", "npc": "hartley_body", "kind": "hartley", "at": "anchor:hartley_body", "pose": "corpseSprawled", "dead": true, "blood": true },
           { "do": "ventState", "id": "w4_vent", "state": "open", "instant": true },
           { "do": "lightState", "room": "W4", "pattern": "flicker", "tint": "none" }
+        ],
+        "else": [
+          { "do": "npcMoveTo", "npc": "petrakis", "to": "anchor:petrakis_cover", "settle": "cowerDesk_1", "instant": true },
+          { "do": "npcMoveTo", "npc": "hartley", "to": "anchor:hartley_cover", "settle": "cowerDesk_0", "instant": true }
         ]
       },
       {

@@ -1,4 +1,5 @@
 import corpseFamily from './poses/corpse.json' with { type: 'json' };
+import cowerFamily from './poses/cower.json' with { type: 'json' };
 import gestureFamily from './poses/gesture.json' with { type: 'json' };
 import idleFamily from './poses/idle.json' with { type: 'json' };
 import infectedFamily from './poses/infected.json' with { type: 'json' };
@@ -28,6 +29,7 @@ import { mergePoseFiles } from './mergeFiles.ts';
  */
 export const POSE_FILES = [
   ['data/poses/corpse.json', corpseFamily],
+  ['data/poses/cower.json', cowerFamily],
   ['data/poses/gesture.json', gestureFamily],
   ['data/poses/idle.json', idleFamily],
   ['data/poses/infected.json', infectedFamily],

@@ -355,3 +355,54 @@ test('headless: a load at each checkpoint puts the wing back as it was', async (
   assert.ok(jay.includes('light W1 failing #6a4a36'), 'burnt out for Jay');
   assert.ok(!jay.some((l) => l.startsWith('door D_W1_W2')), 'the fire door left as the jump put it');
 });
+
+test('the analysts take cover behind their desks at the breach PA, and a load before their deaths puts them back in cover (ep02-wing-pacing D7)', async () => {
+  // The cover anchors: in the offices, east of the desk block (x 95.7-97.3, z 69.6-71.2), away from the spine's glass, and
+  // facing away from it (east, yaw 270 +/- 45).
+  for (const [id, deskZ] of [['hartley_cover', 70.9], ['petrakis_cover', 69.95]] as const) {
+    const a = anchorList.find((x) => x.id === id);
+    assert.ok(a, id);
+    assert.equal(a.room, 'W4');
+    assert.ok(a.pos[0] >= 97.6 && a.pos[0] <= 98.2, `${id} just east of the desks`);
+    assert.ok(Math.abs(a.pos[2] - deskZ) < 0.3 && a.pos[2] > 69.6 && a.pos[2] < 71.2, `${id} beside the desk block`);
+    assert.ok(Math.abs((a.yaw ?? 0) - 270) <= 45, `${id} faces away from the glass`);
+  }
+  // At the PA: in one parallel with the announcement, each analyst braces, then hurries to cover and cowers there.
+  const alarm = defs.find((d) => d.id === 'wing_breach_alarm')!;
+  const pa = alarm.steps.find((s) => isParallel(s) && s.parallel.some((c) => !isParallel(c) && c.do === 'say' && c['line'] === 'wing_pa_breach'));
+  assert.ok(pa && isParallel(pa), 'the PA plays in a parallel');
+  const legs: Record<string, Array<Record<string, unknown>>> = {};
+  for (const branch of pa.parallel) {
+    const steps: Array<Record<string, unknown>> = [];
+    walk([branch], (s) => steps.push(s));
+    for (const s of steps) if (s['do'] === 'loop') walk(s['steps'] as Step[], (x) => steps.push(x));
+    const npc = steps.find((s) => typeof s['npc'] === 'string')?.['npc'];
+    if (typeof npc === 'string') legs[npc] = steps.filter((s) => s['npc'] === npc);
+  }
+  for (const [npc, pose] of [['hartley', 'cowerDesk_0'], ['petrakis', 'cowerDesk_1']] as const) {
+    const leg = legs[npc] ?? [];
+    assert.deepEqual(leg.map((s) => s['do']), ['npcAnim', 'npcMoveTo'], `${npc} braces, then moves`);
+    assert.equal(leg[0]!['anim'], 'panic_brace');
+    assert.equal(leg[1]!['to'], `anchor:${npc}_cover`);
+    assert.ok((leg[1]!['speed'] as number) >= 2.5, `${npc} hurries`);
+    assert.equal(leg[1]!['settle'], pose);
+    assert.ok(!leg[1]!['wait'], 'the scene does not wait on the walk');
+  }
+  // A load during the breach puts them straight into cover; after their deaths, only their bodies.
+  const loads = async (flags: Record<string, boolean>): Promise<string[]> => {
+    const t = makeHost();
+    const seen: string[] = [];
+    t.host.npc = (action, step) => void seen.push(`${action} ${String(step['npc'])} ${String(step['to'] ?? step['at'] ?? '')} ${String(step['settle'] ?? step['pose'] ?? '')} ${step['instant'] === true ? 'instant' : ''}`.trim());
+    const m = new SequenceManager(t.host, defs);
+    Object.assign(t.host.flags, flags);
+    t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+    await settle(m, t, 0.3);
+    return seen;
+  };
+  const breach = { wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true };
+  const during = await loads(breach);
+  assert.ok(during.includes('npcMoveTo petrakis anchor:petrakis_cover cowerDesk_1 instant'));
+  assert.ok(during.includes('npcMoveTo hartley anchor:hartley_cover cowerDesk_0 instant'));
+  const after = await loads({ ...breach, wing_hid: true, wing_office_dead: true });
+  assert.ok(!after.some((l) => l.includes('_cover')), 'the dead are not put in cover');
+});
