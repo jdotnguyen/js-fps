@@ -266,6 +266,13 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
   order('door D_W2_W3 locked', 'sfx freightCageSmash');
   order('sfx freightCageSmash', 'sfx ductBang');
+  // The Stalker's shadow at the lab door (ep02-breach-hide-polish D3): in, the glass rattles, a snuffle, on, then the duct.
+  order('pry D_W2_W5a 0.32', 'emit pacer:walk');
+  order('emit pacer:walk', 'emit door:rattle');
+  order('emit door:rattle', 'sfx stalkerSniff');
+  const walkOn = t.log.lastIndexOf('emit pacer:walk');
+  assert.ok(t.log.indexOf('sfx stalkerSniff') < walkOn && walkOn < t.log.indexOf('sfx ductBang'), 'it walks on before the duct');
+  assert.equal(t.log.filter((l) => l === 'emit pacer:walk').length, 2);
   // The carts go as the juggernaut comes out, up the spine and in view of the lab door (ep02-breach-hide-polish D4).
   order('pry D_W2_W5b 0.55', 'throw spine_cart_a');
   order('throw spine_cart_a', 'sfx propCartCrash');
@@ -582,21 +589,45 @@ test('the analysts\' deaths are one scene heard through the wall: every step of 
   const kill = flat.slice(first, last).filter((s) => s['do'] === 'say' || s['do'] === 'sfx');
   assert.ok(kill.length >= 8);
   for (const s of kill) assert.equal(s['through'], 'wall', `${String(s['id'] ?? s['line'])} is heard through the wall`);
-  // The effects and the voices share one parallel with the thrash; none of them is placed away from the offices.
+  // The effects and the voices share one parallel with the thrash; every one is placed in the offices.
   const par = hide.steps.find((s) => isParallel(s) && JSON.stringify(s).includes('wingOfficeThrash'));
   assert.ok(par && isParallel(par), 'one parallel');
   const inPar: Array<Record<string, unknown>> = [];
   walk([par], (s) => inPar.push(s));
-  const ids = inPar.filter((s) => s['do'] === 'sfx').map((s) => s['id']);
-  assert.ok(ids.includes('wingOfficeThrash') && ids.includes('stalkerCatchRoar') && ids.filter((i) => i === 'stalkerBodyCrunch').length === 2 && ids.includes('chairScrape'));
+  for (const s of inPar.filter((x) => x['do'] === 'sfx')) assert.match(String(s['at']), /^anchor:w4_/, `${String(s['id'])} is in the offices`);
   assert.deepEqual(inPar.filter((s) => s['do'] === 'say').map((s) => s['line']), ['wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut']);
-  for (const s of inPar.filter((x) => x['do'] === 'sfx')) assert.equal(s['at'], 'anchor:w4_desks');
-  // The screams start together with the thrash; Petrakis's last words come near its end.
   assert.equal(inPar.find((s) => s['line'] === 'wing_hartley_scream')!['overlap'], true, 'a scream plays beside everything else');
+  // When each sound starts after the roar: each branch's waits summed (ep02-breach-hide-polish D5).
+  const at: Array<{ t: number; s: Record<string, unknown> }> = [];
+  for (const branch of par.parallel as Array<Record<string, unknown>>) {
+    let t = 0;
+    for (const s of (branch['steps'] as Array<Record<string, unknown>> | undefined) ?? [branch]) {
+      if (s['do'] === 'wait') t += s['s'] as number;
+      else at.push({ t, s });
+    }
+  }
+  const layers = at.filter((x) => String(x.s['id']).startsWith('wingKill')).sort((p, q) => p.t - q.t);
+  const when = (pred: (s: Record<string, unknown>) => boolean) => at.find((x) => pred(x.s))!.t;
+  assert.ok(layers.length >= 5, 'several destruction sounds');
+  assert.ok(new Set(layers.map((x) => x.s['at'])).size >= 4, 'from different places in the offices');
+  assert.ok(layers[0]!.t <= 1, 'it starts as the roar dies');
+  // Louder as it goes: each layer's gain is set for its level at the lab's far end, rising from the first to the last
+  // (the files differ in density, so the gains do not rise in step; design.md D5 records the measured levels).
+  assert.ok((layers.at(-1)!.s['gain'] as number) > (layers[0]!.s['gain'] as number) * 2, 'the last layer far over the first');
+  for (let i = 1; i < layers.length; i++) {
+    assert.ok(layers[i]!.t - layers[i - 1]!.t < 1.2, 'overlapping, never a gap');
+  }
+  const scream = Math.min(when((s) => s['line'] === 'wing_hartley_scream'), when((s) => s['line'] === 'wing_petrakis_scream'));
+  const cut = when((s) => s['line'] === 'wing_petrakis_cut');
+  const crunch = when((s) => s['id'] === 'stalkerBodyCrunch');
+  assert.ok(cut >= 6 && cut <= 8.5, `6-8 s of it, Petrakis cut off at ${cut.toFixed(1)} s`);
+  assert.ok(layers.every((x) => x.t < scream), 'the destruction starts before either scream');
+  assert.ok(scream > layers.at(-1)!.t && crunch > scream && cut > crunch, 'the screams at the end, then the crunch, then Petrakis cut off');
+  assert.ok(Math.abs(when((s) => s['line'] === 'wing_hartley_scream') - when((s) => s['line'] === 'wing_petrakis_scream')) < 0.6, 'the two screams together');
   // The analysts' lines are louder than the effects.
   for (const id of ['wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut']) assert.equal(lines.get(id).gain, 1.6, id);
-  // The thrash and the desk smash exist as recorded sounds.
-  for (const id of ['wingOfficeThrash', 'wingLobbyDeskSmash']) assert.ok(id in SAMPLE_URLS, id);
+  // The thrash, the destruction layers and the desk smash exist as recorded sounds.
+  for (const id of ['wingOfficeThrash', 'wingLobbyDeskSmash', ...layers.map((x) => String(x.s['id']))]) assert.ok(id in SAMPLE_URLS, id);
   // The desk is smashed as the lobby door is forced, before the roar, and the lobby light flickers.
   const smash = flat.findIndex((s) => s['id'] === 'wingLobbyDeskSmash');
   const door = flat.findIndex((s) => s['id'] === 'freightCageSmash' && s['at'] === 'anchor:wing_lobby_door');

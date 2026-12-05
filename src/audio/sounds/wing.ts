@@ -10,6 +10,20 @@ export const samples = {
   wingOfficeThrash: 'assets/audio/ambience/oneshot-wing-office-thrash.mp3',
   /** The juggernaut crushing the security desk as it forces the lobby door: a smash and shorting electrics (openspec ep02-wing-pacing D9). */
   wingLobbyDeskSmash: 'assets/audio/ambience/oneshot-wing-lobby-desk-smash.mp3',
+  // The office kill torn apart in layers, each from its own place in the offices and heard through the lab's wall
+  // (openspec ep02-breach-hide-polish D5).
+  /** A steel desk flipped and dragged. */
+  wingKillDeskFlip: 'assets/audio/ambience/oneshot-wing-kill-desk-flip.mp3',
+  /** Monitors smashed off a desk, bursting on the floor. */
+  wingKillMonitorBurst: 'assets/audio/ambience/oneshot-wing-kill-monitor-burst.mp3',
+  /** A metal shelving rack toppling, its hardware spilling. */
+  wingKillShelfTopple: 'assets/audio/ambience/oneshot-wing-kill-shelf-topple.mp3',
+  /** A glass partition smashed in. */
+  wingKillGlassShatter: 'assets/audio/ambience/oneshot-wing-kill-glass-shatter.mp3',
+  /** Chairs hurled into a wall. */
+  wingKillChairHurl: 'assets/audio/ambience/oneshot-wing-kill-chair-hurl.mp3',
+  /** A body slammed onto a steel desk. */
+  wingKillBodySlam: 'assets/audio/ambience/oneshot-wing-kill-body-slam.mp3',
   /** The dock decontamination room locking down: two bolts and a buzz. */
   wingDeconLock: 'assets/audio/ambience/oneshot-wing-decon-lock.mp3',
   /** The dock decontamination room's spray bars: a valve, about 5 s of loud mist, the valves cutting off. */

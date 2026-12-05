@@ -40,6 +40,11 @@ export interface AmbienceAssetSpec {
   /** A low-shelf boost (dB at 90 Hz) after generation, for a one-shot that should land deeper than it came out. */
   bassBoostDb?: number;
   /**
+   * Compress a one-shot after generation (before its peak is set), so a burst of crashes stays dense and loud rather
+   * than one spike over quiet tails: a sound heard through a wall needs the body more than the peak.
+   */
+  compress?: boolean;
+  /**
    * For a loop whose seam still clicks: crossfade its last `loopCrossfade` seconds into its start (equal power) and drop
    * them, so the file ends where it begins.
    */
@@ -2409,6 +2414,91 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -36, maxSeconds: 4, fadeOut: 0.5 },
     mono: true,
   },
+  // ---- The office kill torn apart in layers, each placed in the offices (openspec ep02-breach-hide-polish D5) ----
+  {
+    id: 'wingKillDeskFlip',
+    file: 'oneshot-wing-kill-desk-flip.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.5,
+    promptInfluence: 0.7,
+    prompt:
+      'a heavy steel office desk violently flipped over and dragged screeching across a hard floor, drawers spilling, a loud crashing metal impact, close and loud, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 2.5, fadeOut: 0.3 },
+    mono: true,
+    bassBoostDb: 6,
+    compress: true,
+  },
+  {
+    id: 'wingKillMonitorBurst',
+    file: 'oneshot-wing-kill-monitor-burst.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2,
+    promptInfluence: 0.7,
+    prompt:
+      'two computer monitors smashed off a desk and bursting on a hard floor, cracking plastic, popping screens, glass and electronics scattering, sharp and loud, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 2, fadeOut: 0.3 },
+    mono: true,
+    bassBoostDb: 6,
+    compress: true,
+  },
+  {
+    id: 'wingKillShelfTopple',
+    file: 'oneshot-wing-kill-shelf-topple.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3,
+    promptInfluence: 0.7,
+    prompt:
+      'a tall metal shelving rack toppling over and crashing to the floor, steel frame clanging, boxes of hardware and binders spilling and clattering everywhere, huge and loud, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 3, fadeOut: 0.3 },
+    mono: true,
+    bassBoostDb: 6,
+    compress: true,
+  },
+  {
+    id: 'wingKillGlassShatter',
+    file: 'oneshot-wing-kill-glass-shatter.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.5,
+    promptInfluence: 0.7,
+    prompt:
+      'a large interior glass partition window smashed in by a heavy body, a loud violent shatter and sheets of glass falling and tinkling onto a hard floor, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 2.5, fadeOut: 0.3 },
+    mono: true,
+    bassBoostDb: 6,
+    compress: true,
+  },
+  {
+    id: 'wingKillChairHurl',
+    file: 'oneshot-wing-kill-chair-hurl.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2,
+    promptInfluence: 0.7,
+    prompt:
+      'office chairs hurled hard into a wall one after another, heavy metal and plastic impacts, a chair breaking, wheels clattering across the floor, loud, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 2, fadeOut: 0.3 },
+    mono: true,
+    bassBoostDb: 6,
+    compress: true,
+  },
+  {
+    id: 'wingKillBodySlam',
+    file: 'oneshot-wing-kill-body-slam.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 1.8,
+    promptInfluence: 0.7,
+    prompt:
+      'a heavy human body slammed down hard onto a steel desk, a deep metallic boom and a desk buckling, items bouncing off, brutal and loud, no voice, no scream, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 1.8, fadeOut: 0.3 },
+    mono: true,
+    bassBoostDb: 6,
+    compress: true,
+  },
   // ---- The station radio Hale hands Josh: it chirps as it comes on in his hand ----
   {
     id: 'wingRadioBlip',
@@ -2565,6 +2655,7 @@ function polishOneShot(filePath: string, spec: AmbienceAssetSpec): void {
     filters.push(`silenceremove=start_periods=1:start_duration=0:start_threshold=${spec.trim.startThresholdDb ?? -42}dB`, 'afade=t=in:d=0.002');
   }
   if (spec.bassBoostDb) filters.push(`bass=g=${spec.bassBoostDb}:f=90:w=0.6`);
+  if (spec.compress) filters.push('acompressor=threshold=-30dB:ratio=6:attack=2:release=150:makeup=8', 'alimiter=limit=0.9:attack=2:release=60:level=false');
   if (spec.trim?.maxSeconds) {
     const { maxSeconds } = spec.trim;
     const fade = spec.trim.fadeOut ?? 0.25;

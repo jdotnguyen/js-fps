@@ -89,6 +89,23 @@ player-only collider, a prop-throw step, a shadow-only creature, and a scene-loc
   colour output.
 - If the spine's red `dying` pattern makes the shadow unreadable, the lab-door light holds `steady` red for the beat.
   [Proposed]
+- As built (group 3):
+  - The creature is the W5a pacer's Stalker, walked by a new `pacerWalk` step (`pacer:walk`, src/app/pacers.ts) along
+    three W2 anchors, `stalker_shadow_in` → `stalker_shadow_door` (stops) → `stalker_shadow_out`, then hidden and put
+    back on its own lap. `ShadowOnlySwap` (src/render/fx/shadowOnly.ts) draws it.
+  - The light over the door is `spine_l_desk` (84, 4.2, 76); no light named `spine_l_lab_door` exists. In `dying`
+    it leaves the shadow pool, so the step before the walk holds it `steady` red, and the duct bangs set it back to
+    `dying`. The fallback above is taken.
+  - Three draws the shadow maps inside the frame's first render (the AO scene). `AoSplit` took every mesh that writes
+    no depth out of that render, so a shadow-only mesh cast nothing. Meshes marked `userData.shadowOnly` now stay in
+    it and are kept out of the later passes (render/post.ts).
+  - Low has no shadow lights or atlas (render/tiers.ts), so no shadow map draws it there. The walk names the lamp it
+    passes under (`castFrom`), and its contact disc is cast from that lamp: stretched away from it as long as a 1.7 m
+    body's shadow and darkened to 0.95 (`ContactSample.cast`, render/contactShadows.ts). Where a shadow light covers
+    the spot (High, Medium), the real shadow shows the body and the disc keeps only its soft contact edge.
+  - Checked from inside the lab (scratchpad screenshots): at High a Stalker-shaped shadow sits on the floor in front of
+    the glass, and toggling the caster's `castShadow` shows it is all of the change. No body or smudge is visible. At
+    Low the shadow is the cast disc, an elongated dark shape that moves and stops at the door.
 
 ### D4. A prop-throw step
 
@@ -132,6 +149,34 @@ player-only collider, a prop-throw step, a shadow-only creature, and a scene-loc
 - Loudness: the through-wall muffle stays the same, and gains are raised until the destruction is clearly heard at the
   lab's far end, checked by level measurement against the voices. [Proposed] Aim for the destruction peaking about 3 dB
   over the screams before the muffle.
+- As built (group 4): six one-shots (`wingKill*`, src/audio/sounds/wing.ts), generated mono with a bass shelf and
+  compressed, so their level holds through the 900 Hz through-wall low-pass. They sit at five W4 anchors
+  (`w4_kill_desk`, `_chairs`, `_monitors`, `_glass`, `_shelf`) and `w4_desks`.
+- Measured with a script, as the game plays it: the sfx panner's inverse distance (ref 1.2, rolloff 1.2), the
+  through-wall ×0.55 and 900 Hz low-pass, and the line gain 1.6 for voices. The ear stands at the lab's far end
+  (96, 1.62, 81.5). Levels are RMS over each file's loud part, in dBFS:
+
+  | Cue | Gain | Distance | At the ear |
+  |---|---|---|---|
+  | `stalkerCatchRoar` | (as before) | 11.1 m | -32.8 |
+  | `wingOfficeThrash` (bed) | 1.6 | 11.1 m | -34.4 |
+  | `wingKillDeskFlip` | 5.3 | 11.2 m | -27.9 |
+  | `wingKillChairHurl` | 9.2 | 9.4 m | -26.0 |
+  | `wingKillMonitorBurst` | 10 | 9.7 m | -37.8 (a thin crackle over the others) |
+  | `wingKillGlassShatter` | 14.7 | 10.9 m | -24.0 |
+  | `wingKillBodySlam` | 7.4 | 11.1 m | -22.5 |
+  | `wingKillShelfTopple` | 20 (the cap) | 9.2 m | -23.3 |
+  | `wing_hartley_scream` | line | 11.1 m | -33.0 |
+  | `wing_petrakis_scream` | line | 11.1 m | -24.6 |
+  | `wing_petrakis_cut` | line | 11.1 m | -24.5 |
+  | `stalkerBodyCrunch` | 20 (the cap) | 11.1 m | -53.6 |
+
+  - The destruction rises from -27.9 to -22.5 dB. That is about 2 dB over Petrakis's scream and 10 dB over Hartley's,
+    short of the 3 dB aim. The shelf topple is at the action's gain cap.
+  - The gains don't rise in step, because the files differ in density, so the test checks the last layer is far over
+    the first rather than that every gain rises.
+  - The crunch file is quiet and stays far under the voices even at the cap. It reads as a dull thud after the screams;
+    a louder crunch would need a new file.
 
 ### D6. Freight Stalker: no scrape, walls and distance, rest after the gate
 

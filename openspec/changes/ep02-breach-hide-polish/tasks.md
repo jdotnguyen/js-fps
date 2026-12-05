@@ -40,21 +40,21 @@ top of them and commit only this change's hunks.
 
 ## 3. The shadow at the lab door (D3)
 
-- [ ] 3.1 Build a shadow-only creature (no colour, not in depth pre-pass or SSAO, casts shadows) that reuses the W5a
+- [x] 3.1 Build a shadow-only creature (no colour, not in depth pre-pass or SSAO, casts shadows) that reuses the W5a
   pacer's Stalker model or the freight one. Add a test that it has no colour output.
-- [ ] 3.2 Add W2 anchors `stalker_shadow` and the beat in `wing_breach_hide`: walk in, stop at the lab door, `door:rattle`
+- [x] 3.2 Add W2 anchors `stalker_shadow` and the beat in `wing_breach_hide`: walk in, stop at the lab door, `door:rattle`
   on `D_W2_W3`, a snuffle through the wall, walk on (D3). Add the `door:rattle` leaf shake to glass doors.
-- [ ] 3.3 Browser check from inside the lab at High and Low quality: the shadow is readable on the spine floor in front of
+- [x] 3.3 Browser check from inside the lab at High and Low quality: the shadow is readable on the spine floor in front of
   the door, no body or smudge is visible, and the glass rattles. Screenshot sequence to the scratchpad.
 
 ## 4. The office kill (D5)
 
-- [ ] 4.1 Generate the new destruction one-shots (`docs/audio-assets.md`), add them to the right sound area, and add
+- [x] 4.1 Generate the new destruction one-shots (`docs/audio-assets.md`), add them to the right sound area, and add
   `CREDITS.md` rows. Verify `npm test -- src/audio/sounds.test.ts src/audio/soundAreas.test.ts`.
-- [ ] 4.2 Restructure the kill in `wing_breach_hide`: roar, 6–8 s of escalating overlapping destruction placed around
+- [x] 4.2 Restructure the kill in `wing_breach_hide`: roar, 6–8 s of escalating overlapping destruction placed around
   W4, screams at the end, crunch, Petrakis cut off, silence, all `through: "wall"`. Update `wingBreach.test.ts` for the
   order (destruction before screams, screams last).
-- [ ] 4.3 Level check: the destruction measures louder than the voices at the lab's far end (scripted measurement or
+- [x] 4.3 Level check: the destruction measures louder than the voices at the lab's far end (scripted measurement or
   browser listen). Record the gains in design.md.
 
 ## 5. The freight Stalker (D6)

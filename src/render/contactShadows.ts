@@ -15,6 +15,12 @@ export interface ContactSample {
   radius: number;
   /** True while the body casts a real shadow (within the character-shadow distance). */
   real: boolean;
+  /**
+   * A lamp the body stands under, for a body that must show its shadow on every tier (a creature seen only by its
+   * shadow, research-wing D3): where no shadow light covers it (Low), the disc stretches away from the lamp as long as
+   * the body's shadow would fall and darkens to CONTACT_CAST_STRENGTH. Unset (or null) for a plain contact disc.
+   */
+  cast?: { readonly from: THREE.Vector3; readonly height: number } | null;
 }
 
 export interface ContactBody {
@@ -27,6 +33,10 @@ export const contactBodies = new WeakRegistry<ContactBody>();
 
 /** Darkness at the centre of a disc for a body standing on the floor. */
 export const CONTACT_STRENGTH = 0.55;
+/** Darkness at the centre of a disc cast from a lamp (see ContactSample.cast). */
+export const CONTACT_CAST_STRENGTH = 0.95;
+/** Longest cast disc (m). */
+export const CONTACT_CAST_MAX = 4;
 /** Strength left under a real shadow: only the soft contact edge. */
 export const CONTACT_UNDER_REAL = 0.3;
 /** Fully faded once the body's lowest point is this high above the floor (m). */
@@ -74,6 +84,8 @@ export interface ContactDisc {
   readonly z: number;
   readonly radius: number;
   readonly strength: number;
+  /** Its length (m): twice the radius, or longer for a disc cast from a lamp. */
+  readonly length: number;
 }
 
 const smooth = (e0: number, e1: number, x: number): number => {
@@ -84,7 +96,9 @@ const smooth = (e0: number, e1: number, x: number): number => {
 export class ContactShadows {
   readonly mesh: THREE.InstancedMesh;
   private readonly strength: THREE.InstancedBufferAttribute;
-  private readonly sample: ContactSample = { at: new THREE.Vector3(), radius: 0, real: false };
+  private readonly sample: ContactSample = { at: new THREE.Vector3(), radius: 0, real: false, cast: null };
+  private readonly turn = new THREE.Quaternion();
+  private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   private readonly p = new THREE.Vector3();
@@ -119,19 +133,41 @@ export class ContactShadows {
     for (const b of bodies) {
       if (n >= max) break;
       const s = this.sample;
+      s.cast = null;
       if (!b.contactShadow(s)) continue;
       const floor = opts.floorY ? opts.floorY(s.at.x, s.at.z) : 0;
       const lift = Math.max(0, s.at.y - floor);
       let k = CONTACT_STRENGTH * (1 - smooth(0, CONTACT_FADE_HEIGHT, lift));
       if (opts.camera) k *= 1 - smooth(CONTACT_FAR, CONTACT_FAR + 10, this.p.set(s.at.x, floor, s.at.z).distanceTo(opts.camera));
       this.p.set(s.at.x, floor + 0.01, s.at.z);
-      if (s.real && opts.shadowed?.(this.p)) k = Math.min(k, CONTACT_UNDER_REAL * (1 - smooth(0, CONTACT_FADE_HEIGHT, lift)));
+      const shadowed = s.real && opts.shadowed?.(this.p) === true;
+      if (shadowed) k = Math.min(k, CONTACT_UNDER_REAL * (1 - smooth(0, CONTACT_FADE_HEIGHT, lift)));
+      // Read through the interface: `contactShadow` sets it after the reset above.
+      const cast = shadowed ? null : (s as ContactSample).cast;
+      if (cast) k = Math.max(k, CONTACT_CAST_STRENGTH * (1 - smooth(0, CONTACT_FADE_HEIGHT, lift)));
       if (k <= 0.005) continue;
       const d = s.radius * 2;
-      this.m.compose(this.p, this.q, this.s.set(d, d, 1));
+      let length = d;
+      this.turn.identity();
+      if (cast) {
+        // The floor shadow of a body `height` tall standing `run` out from under a lamp: the disc runs from behind the
+        // feet out along it, away from the lamp.
+        const dx = s.at.x - cast.from.x;
+        const dz = s.at.z - cast.from.z;
+        const run = Math.hypot(dx, dz);
+        const over = cast.from.y - floor - cast.height;
+        const fall = over > 0.1 ? (cast.height * run) / over : CONTACT_CAST_MAX;
+        length = Math.min(CONTACT_CAST_MAX, Math.max(d, fall + s.radius));
+        if (run > 1e-3) {
+          this.turn.setFromAxisAngle(this.up, Math.atan2(-dz, dx));
+          this.p.x += (dx / run) * (length / 2 - s.radius);
+          this.p.z += (dz / run) * (length / 2 - s.radius);
+        }
+      }
+      this.m.compose(this.p, this.turn.multiply(this.q), this.s.set(length, d, 1));
       this.mesh.setMatrixAt(n, this.m);
       this.strength.setX(n, k);
-      this.list.push({ x: this.p.x, y: this.p.y, z: this.p.z, radius: s.radius, strength: k });
+      this.list.push({ x: this.p.x, y: this.p.y, z: this.p.z, radius: s.radius, strength: k, length });
       n++;
     }
     this.mesh.count = n;

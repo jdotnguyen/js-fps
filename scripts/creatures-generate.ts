@@ -442,6 +442,23 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     bassBoostDb: 2,
     prompt: `${detail}, terrifying attack warning, ${DRY_VOCAL}`,
   })),
+  // The Stalker snuffling at the lab's glass door from the spine (ep02-breach-hide-polish D3): low, wet and close, no roar.
+  ...[
+    'a large predator monster sniffing and snuffling slowly at a door seam, three deep wet nasal inhales and a low chesty huff, heavy bassy breath, curious and patient',
+    'a big blind horror creature smelling along a glass door, slow heavy snorting sniffs with a faint wet throat rattle and a soft low exhale, menacing and quiet',
+  ].map((detail, i) => ({
+    id: `stalker-sniff-${i + 1}`,
+    sound: 'stalkerSniff',
+    file: `stalker-sniff-${i + 1}.mp3`,
+    duration: 2.2,
+    promptInfluence: 0.74,
+    loop: false,
+    targetDb: -4.0,
+    maxTrimSeconds: 2.2,
+    trim: true,
+    bassBoostDb: 5,
+    prompt: `${detail}, no roar, no growl, no scream, ${DRY_VOCAL}`,
+  })),
 ];
 
 function loadApiKey(): string {

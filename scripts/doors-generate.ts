@@ -103,6 +103,16 @@ export const DOOR_AUDIO_MANIFEST: readonly DoorAudioSpec[] = [
     prompt:
       'short retro-industrial sci-fi security door access granted subtle two-tone electronic confirm chirp followed immediately by a heavy mechanical steel magnetic lock bolt releasing, crisp foley, no music, no voice',
   },
+  {
+    // Something heavy leaning on the shut lab door from the hallway (ep02-breach-hide-polish D3, `door:rattle`).
+    id: 'doorRattle',
+    file: 'door-rattle.mp3',
+    duration: 1.4,
+    promptInfluence: 0.7,
+    targetPeakDb: -5,
+    prompt:
+      'a shut glass laboratory sliding door rattling in its aluminum frame as something heavy pushes against it from outside, glass panes knocking and buzzing on their track, loose latch clatter, tense, close-miked realistic foley, no voice, no music',
+  },
 ];
 
 function loadApiKey(): string {

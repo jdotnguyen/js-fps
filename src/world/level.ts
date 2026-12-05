@@ -64,6 +64,7 @@ import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPie
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
 import { tipPose, type TipPlan } from '../ai/killTip.ts';
 import { overlapsPlayer, throwImpulse, throwSeconds, throwTrack, type PropTumble } from './propThrow.ts';
+import { RATTLE_SECONDS, rattleOffset } from './doorRattle.ts';
 import { resolveDoorSign } from '../data/doorSigns.ts';
 import type { HighlightSource } from '../render/highlightOverlay.ts';
 import { isSeenByPlayer, lightAt, sightBlocked, type PlayerView, type ViewLight } from './playerView.ts';
@@ -91,6 +92,8 @@ declare module '../core/events.ts' {
     'door:unlocked': { id: string; by: UnlockSource };
     /** A scene threw, tipped or rolled a named prop (ep02-breach-hide-polish D4): its own impact sounds play quieter. */
     'prop:thrown': { id: string };
+    /** Rattle a door's leaves in their frame for `s` seconds (level-kit, ep02-breach-hide-polish D3); its sound with it. */
+    'door:rattle': { id: string; s?: number };
     /** The player tried a door they cannot open; `reason` is shown to them. */
     'door:denied': { id: string; reason: string };
     /**
@@ -524,6 +527,8 @@ export class Level implements World, CaptureHost {
   private latchedOps: LatchedPhysicsOps | null = null;
   /** Props a scene threw with physics off, on their scripted tumble to rest (ep02-breach-hide-polish D4). */
   private readonly propTweens = new Map<string, { plan: TipPlan; t: number; s: number }>();
+  /** Doors rattling in their frames (`door:rattle`): the leaves' rest position and the axis across their plane. */
+  private readonly doorRattles = new Map<string, { leaves: THREE.Object3D; base: THREE.Vector3; across: THREE.Vector3; t: number; s: number }>();
   /** Where a skipped or restored kill leaves props, by `after.group` (livelier-cart-slam D11). */
   private readonly afterPoses = new Map<string, Array<{ id: string; pos: THREE.Vector3; rotation: THREE.Quaternion }>>();
   private readonly npcList: LevelNpc[] = [];
@@ -730,10 +735,15 @@ export class Level implements World, CaptureHost {
   private finalizeBuild(data: LevelData, deps: LevelDeps, ao: AoFn): void {
     this.attachSetPieces();
     this.offs.push(
+      this.deps.events.on('door:rattle', ({ id, s }) => {
+        if (!this.rattleDoor(id, s)) console.warn(`[level] door:rattle: no door "${id}"`);
+      }),
       this.deps.events.on('level:reset', () => {
         for (const piece of this.setPieces) piece.reset?.();
         for (const d of this.dynamicProps.values()) if (d.latched) d.released = false;
         this.propTweens.clear();
+        for (const r of this.doorRattles.values()) r.leaves.position.copy(r.base);
+        this.doorRattles.clear();
         for (const [id, mp] of this.movableProps) {
           this.setPropTransform(id, mp.initialPos, mp.initialYaw);
           this.setPropVisible(id, mp.initialVisible);
@@ -2625,6 +2635,32 @@ export class Level implements World, CaptureHost {
    * Force a door's leaves to `open` (0..1) over `seconds` without changing its state (`doorPry`, level-kit spec): a sealed
    * door stays sealed while something pries it. The next `setDoor` closes or opens it from there. False for unknown ids.
    */
+  /**
+   * Rattle a door's leaves in their frame for `seconds` (`door:rattle`, ep02-breach-hide-polish D3): a few millimetres
+   * across their plane, whatever the door's state. False for an unknown id.
+   */
+  rattleDoor(id: string, seconds = RATTLE_SECONDS): boolean {
+    const d = this.doors.find((x) => x.data.id === id);
+    if (!d) return false;
+    const leaves = d.visual.leaves;
+    const going = this.doorRattles.get(id);
+    const base = going ? going.base : leaves.position.clone();
+    const across = new THREE.Vector3(0, 0, 1).applyQuaternion(leaves.quaternion).setY(0).normalize();
+    this.doorRattles.set(id, { leaves, base, across, t: 0, s: Math.max(0.1, seconds) });
+    return true;
+  }
+
+  private updateDoorRattles(dt: number): void {
+    for (const [id, r] of this.doorRattles) {
+      r.t += dt;
+      if (r.t >= r.s) {
+        r.leaves.position.copy(r.base);
+        this.doorRattles.delete(id);
+      } else r.leaves.position.copy(r.base).addScaledVector(r.across, rattleOffset(r.t, r.s));
+      r.leaves.updateMatrixWorld(true);
+    }
+  }
+
   pryDoor(id: string, open: number, seconds: number): boolean {
     const d = this.doors.find((x) => x.data.id === id);
     if (!d) return false;
@@ -3362,6 +3398,7 @@ export class Level implements World, CaptureHost {
     this.updateDoors(dt, eye);
     this.updateTriggers(eye);
     if (this.propTweens.size) this.updatePropTweens(dt);
+    if (this.doorRattles.size) this.updateDoorRattles(dt);
     this.water.update(dt);
     const feet = { x: eye.x, y: this.feetY, z: eye.z };
     for (const piece of this.setPieces) piece.update?.(dt, feet);

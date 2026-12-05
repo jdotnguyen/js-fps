@@ -33,6 +33,8 @@ export const samples = {
   stalkerAlertShriek: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-alert-shriek-${i}.mp3`),
   stalkerIdleBed: 'assets/audio/creatures/stalker-idle-bed.mp3',
   stalkerIdlePurr: 'assets/audio/creatures/stalker-idle-purr.mp3',
+  // Snuffling at the lab's glass door from the spine in the hide scene (ep02-breach-hide-polish D3).
+  stalkerSniff: [1, 2].map((i) => `assets/audio/creatures/stalker-sniff-${i}.mp3`),
   // The R06 blade hunter's shrieks on a burst and on a lunge's coil (openspec blade-creature-aggression D8; ElevenLabs,
   // scripts/creatures-generate.ts). src/ai/huntShrieks.ts picks them.
   bladeShriekBurst: [1, 2, 3].map((i) => `assets/audio/creatures/blade-shriek-burst-${i}.mp3`),

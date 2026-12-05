@@ -2608,6 +2608,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         toasts!.show('Door', d.reason);
         doorAudio!.onDenied(d.id, level!.anchorPosition('door', d.id));
       });
+      events.on('door:rattle', (d) => {
+        if (game.mode === 'playing') doorAudio!.onRattle(d.id, level!.anchorPosition('door', d.id));
+      });
       events.on('door:unlocked', (d) => {
         toasts!.show('Door unlocked', d.id);
         doorAudio!.onUnlocked(d.id, level!.anchorPosition('door', d.id));

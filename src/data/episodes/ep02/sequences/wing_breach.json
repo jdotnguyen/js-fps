@@ -117,10 +117,17 @@
       { "do": "doorPry", "id": "D_W2_W5a", "open": 0.32, "s": 0.35 },
       { "do": "wait", "s": 0.8 },
       { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:wing_w5a_door", "gain": 1.4 },
-      { "do": "wait", "s": 2.6 },
-      { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:wing_lab_door", "gain": 1.2 },
-      { "do": "wait", "s": 0.6 },
-      { "do": "wait", "s": 1.8 },
+      { "do": "wait", "s": 0.9 },
+      { "tag": "shadow", "do": "light", "id": "spine_l_desk", "pattern": "steady", "tint": "#ff3a2a" },
+      { "do": "pacerWalk", "id": "vault_a_stalker", "route": ["anchor:stalker_shadow_in", "anchor:stalker_shadow_door"], "speed": 2, "shadowOnly": true, "castFrom": [84, 4.2, 76] },
+      { "do": "wait", "s": 2.3 },
+      { "do": "emit", "event": "door:rattle", "payload": { "id": "D_W2_W3", "s": 1.3 } },
+      { "do": "wait", "s": 0.9 },
+      { "do": "sfx", "id": "stalkerSniff", "at": "anchor:wing_lab_door", "gain": 1.1 },
+      { "do": "wait", "s": 1.6 },
+      { "do": "pacerWalk", "id": "vault_a_stalker", "route": ["anchor:stalker_shadow_door", "anchor:stalker_shadow_out"], "speed": 1.6, "shadowOnly": true, "castFrom": [84, 4.2, 76], "hide": true },
+      { "do": "wait", "s": 2.4 },
+      { "do": "light", "id": "spine_l_desk", "pattern": "dying", "tint": "#ff3a2a" },
       { "tag": "office", "do": "sfx", "id": "ductBang", "at": "anchor:w3_duct", "gain": 1.5 },
       { "do": "wait", "s": 0.7 },
       { "do": "sfx", "id": "ductScrape", "at": "anchor:w3_duct", "gain": 1.4 },
@@ -132,26 +139,46 @@
       { "do": "ventState", "id": "w4_vent", "state": "open" },
       {
         "parallel": [
-          { "do": "sfx", "id": "wingOfficeThrash", "at": "anchor:w4_desks", "gain": 1.6, "through": "wall" },
           { "do": "sfx", "id": "stalkerCatchRoar", "at": "anchor:w4_desks", "gain": 1.6, "through": "wall" },
-          { "do": "say", "line": "wing_hartley_scream", "overlap": true, "through": "wall" },
           {
             "do": "loop", "count": 1,
             "steps": [
-              { "do": "wait", "s": 0.9 },
-              { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 1.5, "through": "wall" },
-              { "do": "wait", "s": 1.4 },
-              { "do": "sfx", "id": "chairScrape", "at": "anchor:w4_desks", "gain": 1.4, "through": "wall" },
-              { "do": "wait", "s": 3.3 },
-              { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 1.7, "through": "wall" }
+              { "do": "wait", "s": 0.6 },
+              { "do": "sfx", "id": "wingOfficeThrash", "at": "anchor:w4_desks", "gain": 1.6, "through": "wall" }
             ]
           },
           {
             "do": "loop", "count": 1,
             "steps": [
-              { "do": "wait", "s": 0.5 },
+              { "do": "wait", "s": 0.9 },
+              { "do": "sfx", "id": "wingKillDeskFlip", "at": "anchor:w4_kill_desk", "gain": 5.3, "through": "wall" },
+              { "do": "wait", "s": 0.8 },
+              { "do": "sfx", "id": "wingKillChairHurl", "at": "anchor:w4_kill_chairs", "gain": 9.2, "through": "wall" },
+              { "do": "wait", "s": 0.7 },
+              { "do": "sfx", "id": "wingKillMonitorBurst", "at": "anchor:w4_kill_monitors", "gain": 10, "through": "wall" },
+              { "do": "wait", "s": 0.8 },
+              { "do": "sfx", "id": "wingKillGlassShatter", "at": "anchor:w4_kill_glass", "gain": 14.7, "through": "wall" },
+              { "do": "wait", "s": 0.8 },
+              { "do": "sfx", "id": "wingKillBodySlam", "at": "anchor:w4_desks", "gain": 7.4, "through": "wall" },
+              { "do": "wait", "s": 0.9 },
+              { "do": "sfx", "id": "wingKillShelfTopple", "at": "anchor:w4_kill_shelf", "gain": 20, "through": "wall" }
+            ]
+          },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 5.6 },
+              { "do": "say", "line": "wing_hartley_scream", "overlap": true, "through": "wall" }
+            ]
+          },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 5.9 },
               { "do": "say", "line": "wing_petrakis_scream", "overlap": true, "through": "wall" },
-              { "do": "wait", "s": 4.9 },
+              { "do": "wait", "s": 1.6 },
+              { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 20, "through": "wall" },
+              { "do": "wait", "s": 0.35 },
               { "do": "say", "line": "wing_petrakis_cut", "through": "wall" }
             ]
           }

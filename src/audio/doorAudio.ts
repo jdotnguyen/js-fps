@@ -129,6 +129,21 @@ export class DoorAudio {
     });
   }
 
+  /**
+   * Something rattling a door in its frame (`door:rattle`, ep02-breach-hide-polish D3): the leaves knocking on their
+   * track, at the door, heard through it as any door sound is.
+   */
+  onRattle(_id: string, position: THREE.Vector3 | null): void {
+    if (!this.audio.hasSound('doorRattle')) return;
+    this.audio.play('doorRattle', {
+      bus: 'sfx',
+      ...(position ? { position } : {}),
+      gain: 1.1,
+      reverb: 0.3,
+      rate: 0.96 + Math.random() * 0.08,
+    });
+  }
+
   /** Stop any in-flight door sounds (e.g. level reset or returning to title). */
   stopAll(fadeSeconds = 0.15): void {
     for (const handle of this.active.values()) handle.stop(fadeSeconds);

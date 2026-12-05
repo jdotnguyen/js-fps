@@ -10,4 +10,6 @@ export const samples = {
   doorBulkheadClose: 'assets/audio/doors/door-bulkhead-close.mp3',
   doorDenied: 'assets/audio/doors/door-denied.mp3',
   doorUnlocked: 'assets/audio/doors/door-unlocked.mp3',
+  // Something leaning on a shut door from the far side (`door:rattle`, ep02-breach-hide-polish D3).
+  doorRattle: 'assets/audio/doors/door-rattle.mp3',
 } as const satisfies Record<string, string | readonly string[]>;
