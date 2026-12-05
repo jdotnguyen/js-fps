@@ -140,7 +140,7 @@ export class Guidance {
     this.compass = new CompassHud(d.ui);
     this.worldMarkers = new WorldMarkerHud(d.ui);
     this.highlight = new HighlightOverlay(d.scene);
-    this.adjacency = buildRoomAdjacency(d.model?.doors ?? []);
+    this.adjacency = buildRoomAdjacency(d.model?.doors ?? [], d.model?.passages ?? []);
     this.pulse = new NavPulse(d.nav);
     d.scene.add(this.pulse.group);
 

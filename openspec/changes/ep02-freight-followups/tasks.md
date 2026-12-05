@@ -20,8 +20,8 @@ Run only the test files touched (`npm test -- <file>`). Browser checks use `npm 
 
 ## 2. Wayfinding through open passages (D2)
 
-- [ ] 2.1 Extend `buildRoomAdjacency` (`src/ui/wayfinding.ts`) and its caller (`src/game/guidance.ts`) with layout open edges, each with a marker point at the shared edge's middle. Verify with a new case in `src/ui/wayfinding.route.test.ts`: from `freight_hall`, an objective in `freight_exit_vestibule` marks the gate opening, not `D_freight_entry`.
-- [ ] 2.2 Update `openspec/specs/hud-wayfinding` wording via this change's delta (already written), and check Episode 1 routes still pass: `npm test -- src/ui/wayfinding.test.ts src/ui/wayfinding.route.test.ts`.
+- [x] 2.1 Extend `buildRoomAdjacency` (`src/ui/wayfinding.ts`) and its caller (`src/game/guidance.ts`) with layout open edges, each with a marker point at the shared edge's middle. Verify with a new case in `src/ui/wayfinding.route.test.ts`: from `freight_hall`, an objective in `freight_exit_vestibule` marks the gate opening, not `D_freight_entry`.
+- [x] 2.2 Update `openspec/specs/hud-wayfinding` wording via this change's delta (already written), and check Episode 1 routes still pass: `npm test -- src/ui/wayfinding.test.ts src/ui/wayfinding.route.test.ts`.
 
 ## 3. Station-wide sounds and echoes (D4, D5, D6)
 

@@ -1,4 +1,4 @@
-import { MAP_DECK_H, type MapDoor } from './mapModel.ts';
+import { MAP_DECK_H, type MapLink } from './mapModel.ts';
 
 /**
  * Pure wayfinding math (hud-wayfinding spec): minimal N/E/S/W compass bearings,
@@ -89,17 +89,18 @@ export function computeCompass(
   return { cardinals, objectives: marks };
 }
 
-/** Undirected room-to-doors adjacency index built from `MapModel.doors`. */
-export type RoomAdjacency = ReadonlyMap<string, readonly MapDoor[]>;
+/** Undirected room-to-links adjacency index built from `MapModel.doors` and `MapModel.passages`. */
+export type RoomAdjacency = ReadonlyMap<string, readonly MapLink[]>;
 
-export function buildRoomAdjacency(doors: readonly MapDoor[]): RoomAdjacency {
-  const map = new Map<string, MapDoor[]>();
-  const add = (room: string, door: MapDoor): void => {
+/** Doors and open passages are treated alike: each is a link between two rooms. */
+export function buildRoomAdjacency(doors: readonly MapLink[], passages: readonly MapLink[] = []): RoomAdjacency {
+  const map = new Map<string, MapLink[]>();
+  const add = (room: string, door: MapLink): void => {
     let list = map.get(room);
     if (!list) map.set(room, (list = []));
     list.push(door);
   };
-  for (const d of doors) {
+  for (const d of [...doors, ...passages]) {
     add(d.rooms[0], d);
     if (d.rooms[1] !== d.rooms[0]) add(d.rooms[1], d);
   }
@@ -165,7 +166,7 @@ export function resolveWorldMarker(
     }
   }
   const here = hops.get(playerRoom);
-  let best: MapDoor | null = null;
+  let best: MapLink | null = null;
   let bestDist = Infinity;
   let bestHops = Infinity;
   for (const d of doors) {

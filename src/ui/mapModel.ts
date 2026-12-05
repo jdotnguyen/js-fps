@@ -61,6 +61,9 @@ export interface MapDoor {
   state: DoorState;
 }
 
+/** A link between two rooms the route search can take: a door, or an open passage with no door (an open layout edge, a gate opening). */
+export type MapLink = Pick<MapDoor, 'id' | 'rooms' | 'deck' | 'center'>;
+
 export interface MapVent {
   id: string;
   room: string;
@@ -79,6 +82,8 @@ export interface MapStation {
 export interface MapModel {
   rooms: MapRoom[];
   doors: MapDoor[];
+  /** Open passages between rooms (layout `open` edges that join two rooms, not a window), for the wayfinding route. */
+  passages: MapLink[];
   vents: MapVent[];
   stations: MapStation[];
   bounds: Rect;
@@ -308,6 +313,42 @@ function bounds(rects: readonly Rect[]): Rect {
   return Number.isFinite(b.x0) ? b : { x0: 0, z0: 0, x1: 0, z1: 0 };
 }
 
+/**
+ * Open passages: a room's layout `open` edge whose next cell belongs to another room, with no window or other wall
+ * kit on either side of it (the far side of a glass partition is also listed as open). The marker point is the middle
+ * of the shared edge (spec hud-wayfinding).
+ */
+export function openPassages(data: LevelData): MapLink[] {
+  const owner = new Map<string, string>();
+  const layouts = new Map<string, NonNullable<RoomData['layout']>>();
+  for (const r of data.rooms) {
+    if (!r.layout) continue;
+    layouts.set(r.id, r.layout);
+    for (const [x, z] of r.layout.cells) owner.set(`${x},${z}`, r.id);
+  }
+  const OPP: Record<Dir, Dir> = { n: 's', s: 'n', e: 'w', w: 'e' };
+  const out: MapLink[] = [];
+  const seen = new Set<string>();
+  for (const [room, layout] of layouts) {
+    for (const k of layout.open ?? []) {
+      const [xs, zs, side] = k.split(',');
+      const x = Number(xs);
+      const z = Number(zs);
+      const dir = side as Dir;
+      const [dx, dz] = DIRS[dir];
+      const other = owner.get(`${x + dx},${z + dz}`);
+      if (!other || other === room) continue;
+      const farKey = `${x + dx},${z + dz},${OPP[dir]}`;
+      if (layout.wallOverride?.[k] || layout.wallParams?.[k] || layouts.get(other)?.wallOverride?.[farKey] || layouts.get(other)?.wallParams?.[farKey]) continue;
+      const id = [k, farKey].sort().join('|');
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id: `passage:${room}:${other}`, rooms: [room, other], deck: 0, center: [x * MAP_CELL + dx * HALF, z * MAP_CELL + dz * HALF] });
+    }
+  }
+  return out;
+}
+
 /** Build the whole map from level data. Rooms without `area` use the level id as their area. */
 export function buildMapModel(data: LevelData): MapModel {
   const doors: MapDoor[] = data.doors.map((d) => {
@@ -352,7 +393,7 @@ export function buildMapModel(data: LevelData): MapModel {
     pos: [s.pos[0], s.pos[2]],
   }));
   const areas = [...new Set(rooms.map((r) => r.area))];
-  return { rooms, doors, vents, stations, bounds: bounds(rooms.map((r) => r.bounds)), areas, areaNames: { ...(data.areas ?? {}) } };
+  return { rooms, doors, passages: openPassages(data), vents, stations, bounds: bounds(rooms.map((r) => r.bounds)), areas, areaNames: { ...(data.areas ?? {}) } };
 }
 
 export interface WingLabel {
