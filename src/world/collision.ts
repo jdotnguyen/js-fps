@@ -30,12 +30,18 @@ export interface Collider extends Aabb {
   surface: ColliderSurface | null;
   /** Set on a glass partition. */
   acoustic?: ColliderAcoustic;
+  /**
+   * Stops the player only (level-kit "An invisible wall can stop only the player"; ep02-breach-hide-polish D1). Every
+   * query but `forPlayer` skips it, so NPCs, creatures, shots, sound, navigation and physics pass through.
+   */
+  playerOnly?: true;
 }
 
 export interface BoxLike {
   min: readonly [number, number, number];
   max: readonly [number, number, number];
   acoustic?: ColliderAcoustic;
+  playerOnly?: boolean;
 }
 
 export interface RayHit {
@@ -79,6 +85,7 @@ export class CollisionWorld implements ColliderQuery {
       tag,
       surface,
       ...(box.acoustic ? { acoustic: box.acoustic } : {}),
+      ...(box.playerOnly ? { playerOnly: true as const } : {}),
     };
     this.colliders.push(c);
     if (c.id >= this.stamps.length) {
@@ -143,14 +150,25 @@ export class CollisionWorld implements ColliderQuery {
     }
   }
 
-  /** ColliderQuery for the ADR-0004 motor: append overlapping enabled boxes to `out`. */
+  /** ColliderQuery for the ADR-0004 motor: append overlapping enabled boxes to `out`. Player-only boxes are left out. */
   query(minX: number, minZ: number, maxX: number, maxZ: number, out: Aabb[]): Aabb[] {
     for (const c of this.find(minX, minZ, maxX, maxZ, this.found)) out.push(c);
     return out;
   }
 
-  /** Enabled colliders whose footprint overlaps the rectangle (clears and fills `out`). */
-  find(minX: number, minZ: number, maxX: number, maxZ: number, out: Collider[] = []): Collider[] {
+  /** The player's ColliderQuery: `query` plus the player-only boxes (ep02-breach-hide-polish D1). */
+  readonly forPlayer: ColliderQuery = {
+    query: (minX, minZ, maxX, maxZ, out) => {
+      for (const c of this.find(minX, minZ, maxX, maxZ, this.found, true)) out.push(c);
+      return out;
+    },
+  };
+
+  /**
+   * Enabled colliders whose footprint overlaps the rectangle (clears and fills `out`). Player-only boxes are included
+   * only with `player`.
+   */
+  find(minX: number, minZ: number, maxX: number, maxZ: number, out: Collider[] = [], player = false): Collider[] {
     out.length = 0;
     const stamp = ++this.stamp;
     const stamps = this.stamps;
@@ -165,7 +183,7 @@ export class CollisionWorld implements ColliderQuery {
         if (!list) continue;
         for (let i = 0; i < list.length; i++) {
           const c = list[i]!;
-          if (!c.enabled || stamps[c.id] === stamp) continue;
+          if (!c.enabled || stamps[c.id] === stamp || (c.playerOnly && !player)) continue;
           stamps[c.id] = stamp;
           if (c.maxX < minX || c.minX > maxX || c.maxZ < minZ || c.minZ > maxZ) continue;
           out.push(c);
@@ -175,7 +193,7 @@ export class CollisionWorld implements ColliderQuery {
     return out;
   }
 
-  /** Nearest enabled collider along a ray (direction need not be normalised). */
+  /** Nearest enabled collider along a ray (direction need not be normalised). Player-only boxes are not hit. */
   raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDistance: number): RayHit | null {
     const len = Math.hypot(dx, dy, dz);
     if (len < EPS) return null;
@@ -202,7 +220,7 @@ export class CollisionWorld implements ColliderQuery {
           if (!list) continue;
           for (let i = 0; i < list.length; i++) {
             const c = list[i]!;
-            if (!c.enabled || stamps[c.id] === stamp) continue;
+            if (!c.enabled || stamps[c.id] === stamp || c.playerOnly) continue;
             stamps[c.id] = stamp;
             const d = rayBox(ox, oy, oz, dx, dy, dz, c);
             if (d !== null && d <= maxDistance && (!best || d < best.distance)) best = { collider: c, distance: d };

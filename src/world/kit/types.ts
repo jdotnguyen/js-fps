@@ -39,6 +39,8 @@ export interface BoxSpec {
   acoustic?: ColliderAcoustic;
   /** Initial enabled state for the collider (default true). */
   enabled?: boolean;
+  /** Stops the player only (collision.ts `Collider.playerOnly`). */
+  playerOnly?: boolean;
 }
 
 /** Handle returned by `PieceBuilder.solid` to toggle a collider's enabled state at runtime. */
@@ -418,6 +420,13 @@ export class PieceBuilder {
     return entry.ref;
   }
 
+  /** A collider only the player stops at: NPCs, shots, sound and physics pass through it (ep02-breach-hide-polish D1). */
+  playerOnlySolid(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): SolidRef {
+    const ref = this.solid(minX, minY, minZ, maxX, maxY, maxZ);
+    this.colliders[this.colliders.length - 1]!.playerOnly = true;
+    return ref;
+  }
+
   /** Collider from centre and size. */
   solidC(cx: number, cy: number, cz: number, w: number, h: number, d: number, surface?: SurfaceMaterial): SolidRef {
     return this.solid(cx - w / 2, cy - h / 2, cz - d / 2, cx + w / 2, cy + h / 2, cz + d / 2, surface);
@@ -528,5 +537,6 @@ export function transformBox(box: BoxSpec, matrix: THREE.Matrix4): BoxSpec {
     min: [r(b.min.x), r(b.min.y), r(b.min.z)],
     max: [r(b.max.x), r(b.max.y), r(b.max.z)],
     ...(box.acoustic ? { acoustic: box.acoustic } : {}),
+    ...(box.playerOnly ? { playerOnly: true } : {}),
   };
 }

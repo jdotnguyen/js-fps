@@ -22,6 +22,8 @@ export interface MirrorSource {
     readonly surface?: string | null;
     /** 'glass' or 'sealed' for panes. */
     readonly acoustic?: string;
+    /** Stops the player only (an invisible wall NPCs and props pass); never mirrored (ep02-breach-hide-polish D1). */
+    readonly playerOnly?: boolean;
   }>;
 }
 
@@ -181,7 +183,7 @@ export class PhysicsWorld {
     this.mirrorNew();
     const src = this.source.colliders;
     for (const m of this.mirrored) {
-      const enabled = src[m.index]!.enabled && !this.excluded.has(src[m.index]!.id);
+      const enabled = src[m.index]!.enabled && !src[m.index]!.playerOnly && !this.excluded.has(src[m.index]!.id);
       if (enabled !== m.enabled) {
         if (enabled) this.pushOutOf(src[m.index]!);
         this.current.setColliderEnabled(m.handle, enabled);
@@ -223,7 +225,7 @@ export class PhysicsWorld {
         },
         null,
       );
-      const enabled = c.enabled && !this.excluded.has(c.id);
+      const enabled = c.enabled && !c.playerOnly && !this.excluded.has(c.id);
       if (!enabled) this.current.setColliderEnabled(handle, false);
       this.mirrored.push({ index: i, handle, enabled });
     }

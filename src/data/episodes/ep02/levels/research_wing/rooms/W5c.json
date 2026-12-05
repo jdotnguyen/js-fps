@@ -31,7 +31,7 @@
     { "kit": "chair", "pos": [96.9, 0, 52.35], "rot": 180 },
     { "kit": "document", "pos": [97.45, 0.775, 53.3], "rot": 176, "params": { "doc": "wing_vault_signin", "look": "clipboard", "prompt": "Read the sign-in sheet" } },
     { "kit": "document", "pos": [96.3, 0.775, 53.15], "rot": 188, "params": { "doc": "wing_vault_b_record", "look": "papers", "prompt": "Read the papers" } },
-    { "kit": "invisible_wall", "pos": [92, 0, 50.75], "rot": 0, "params": { "w": 2.4, "h": 3, "d": 0.3 }, "shownWhen": "wing_guards_east", "hiddenWhen": "wing_hid" }
+    { "kit": "invisible_wall", "pos": [92, 0, 50.75], "rot": 0, "params": { "w": 2.4, "h": 3, "d": 0.3, "playerOnly": true }, "shownWhen": "wing_keeper_open", "hiddenWhen": "wing_hid" }
   ],
   "anchors": [
     { "id": "w5c_console", "pos": [94.2, 0, 52.4], "yaw": 180 },

@@ -20,7 +20,10 @@ export type Surface = 'concrete' | 'metal' | 'grate' | 'rubber' | 'water';
 
 /** What the player needs from the level. ADR-0003's loader provides both. */
 export interface PlayerWorld {
+  /** The solids everyone moves against: the player, NPCs and creatures. */
   colliders: ColliderQuery;
+  /** The player's own view, adding solids that stop only the player (`CollisionWorld.forPlayer`). Defaults to `colliders`. */
+  playerColliders?: ColliderQuery;
   surfaceAt(x: number, z: number): Surface;
   /** Depth of standing water at feet height `feetY` (standing-water spec). Worlds without water omit it. */
   waterDepth?(x: number, feetY: number, z: number): number;
@@ -209,6 +212,11 @@ export class Player {
   sprinting = false;
   /** Crouched: toggled with `crouch`; sprinting or jumping stands him up, once there is headroom. */
   crouching = false;
+  /** What the player's body moves against: the world's solids plus those that stop only the player (ep02-breach-hide-polish D1). */
+  private get solids(): ColliderQuery {
+    return this.world.playerColliders ?? this.world.colliders;
+  }
+
   /** The eye is all the way up (not crouched, not on the way up from a crouch or the floor): the body under it can show. */
   get atFullHeight(): boolean {
     return !this.crouching && this.eyeHeight >= PLAYER_TUNING.eyeHeight;
@@ -375,7 +383,7 @@ export class Player {
     this.crouching = this.standQueued = this.crouchEye = false;
     this.eyeHeight = PLAYER_TUNING.eyeHeight;
     // Settle onto whatever floor is below (spawn eye heights are approximate).
-    moveBody(this.body, 0, 0, 1 / 60, { ...DEFAULT_MOTOR, snapDown: 3 }, this.world.colliders);
+    moveBody(this.body, 0, 0, 1 / 60, { ...DEFAULT_MOTOR, snapDown: 3 }, this.solids);
     this.yaw = yaw;
     this.pitch = pitch;
     this.velocity.set(0, 0);
@@ -718,7 +726,7 @@ export class Player {
     const waterJump = this.waterJumpDepth > 0;
     const base = this.motorConfig();
     const motor = waterJump ? { ...base, jumpSpeed: T.jumpSpeed * WADING.jumpSpeedScale, jumpReach: WADING.jumpReach } : { ...base, jumpSpeed: T.jumpSpeed };
-    const r = moveBody(this.body, stepX, stepZ, dt, motor, this.world.colliders);
+    const r = moveBody(this.body, stepX, stepZ, dt, motor, this.solids);
     if (wasAirborne && this.body.grounded) {
       const landDepth = this.world.waterDepth ? this.world.waterDepth(this.body.x, this.body.y, this.body.z) : 0;
       if (landDepth > 0.02) this.waterJumpRecovery = WADING.jumpRecovery;
@@ -768,7 +776,7 @@ export class Player {
   /** Nothing hangs between the crouched head and a standing head over the footprint, so he can stand up here. */
   private roomToStand(): boolean {
     const y = this.body.y;
-    return ceilingHeight(this.body.x, this.body.z, y + PLAYER_TUNING.crouchBodyHeight - 0.05, y + DEFAULT_MOTOR.height, DEFAULT_MOTOR, this.world.colliders) === Infinity;
+    return ceilingHeight(this.body.x, this.body.z, y + PLAYER_TUNING.crouchBodyHeight - 0.05, y + DEFAULT_MOTOR.height, DEFAULT_MOTOR, this.solids) === Infinity;
   }
 
   /** This step's body circles (reused array). */
@@ -791,7 +799,7 @@ export class Player {
         pushOut(this.body.x, this.body.z, b, JAY_RADIUS, -this.wishDir.x, -this.wishDir.z, this.v2);
         if (this.v2.x === 0 && this.v2.z === 0) continue;
         // dt 0: pushing out of a person must not integrate gravity a second time in the same frame.
-        moveBody(this.body, this.v2.x, this.v2.z, 0, this.motorConfig(), this.world.colliders);
+        moveBody(this.body, this.v2.x, this.v2.z, 0, this.motorConfig(), this.solids);
         moved = true;
       }
       if (!moved) break;
@@ -810,7 +818,7 @@ export class Player {
       const y = this.body.y;
       const toY = Math.abs(w.pos.y - y) < FEET_ANCHOR_Y ? w.pos.y : y;
       const from = { x: this.body.x, y, z: this.body.z };
-      const plan = planWalk(from, { x: w.pos.x, y: toY, z: w.pos.z }, { nav: this.nav, world: this.world.colliders, radius: DEFAULT_MOTOR.radius }, w.curve ?? undefined);
+      const plan = planWalk(from, { x: w.pos.x, y: toY, z: w.pos.z }, { nav: this.nav, world: this.solids, radius: DEFAULT_MOTOR.radius }, w.curve ?? undefined);
       if (!plan.routed && this.nav && !w.warned) {
         w.warned = true;
         console.warn(`[nav] Jay: no route from ${from.x.toFixed(1)},${from.z.toFixed(1)} to ${w.pos.x.toFixed(1)},${w.pos.z.toFixed(1)}; walking straight`);

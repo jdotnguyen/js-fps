@@ -60,7 +60,8 @@
         12
       ],
       "rot": 180,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "script"
     },
     {
       "id": "D_W1_W2",
@@ -179,7 +180,8 @@
         17
       ],
       "rot": 270,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "script"
     },
     {
       "id": "D_W2_W3",
@@ -194,7 +196,8 @@
         19
       ],
       "rot": 270,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "script"
     },
     {
       "id": "D_W2_freight",
@@ -240,7 +243,8 @@
         15
       ],
       "rot": 180,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "script"
     },
     {
       "id": "D_W6_W7",

@@ -318,7 +318,7 @@ export class MergeWorkerPool {
   private rr = 0;
 
   constructor(world: CollisionWorld, maxWorkers = 4) {
-    const enabled = world.colliders.filter((c) => c.enabled);
+    const enabled = world.colliders.filter((c) => c.enabled && !c.playerOnly);
     const boxes = new Float32Array(enabled.length * 6);
     for (let i = 0; i < enabled.length; i++) {
       const c = enabled[i]!;

@@ -2231,13 +2231,15 @@ const GEN: Record<string, Gen> = {
 
   /**
    * An invisible wall: collision and nothing drawn (`w` wide, `h` high, `d` deep; default 3.6 x 3 x 0.4 m). Give it
-   * `shownWhen` to raise it when a scene needs the player kept out of a doorway.
+   * `shownWhen` to raise it when a scene needs the player kept out of a doorway. With `playerOnly` it stops the
+   * player alone, so guards and creatures run through it (level-kit; ep02-breach-hide-polish D1).
    */
   invisible_wall(p, _rng, _m, pb) {
     const w = numParam(p, 'w', 3.6);
     const h = numParam(p, 'h', 3);
     const d = numParam(p, 'd', 0.4);
-    pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2);
+    if (p['playerOnly'] === true) pb.playerOnlySolid(-w / 2, 0, -d / 2, w / 2, h, d / 2);
+    else pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2);
   },
 
   /**

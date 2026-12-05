@@ -51,7 +51,9 @@ the engine has loaded, and for good if the engine fails to load (one `[physics]`
   bundle chunk (`physics`, about 1.66 MB gzipped), never part of the title screen. Nothing waits for it.
 - **World.** `src/physics/world.ts` (`PhysicsWorld`) mirrors the level's player collision (`CollisionWorld`) as
   fixed boxes, so bodies hit exactly what the player hits. Every step it follows each box's `enabled` flag, so
-  doors open and close for physics too. A door that closes on a body first moves the body out sideways.
+  doors open and close for physics too. A door that closes on a body first moves the body out sideways. A
+  player-only box (an `invisible_wall` with `playerOnly`) is never mirrored: it stops the player alone, so thrown
+  props, debris and bodies pass through it as NPCs do.
 - **Stepping.** One step per fixed simulation step, at the start of the in-play update, so a pause freezes physics
   and frame rate does not change how things fall.
 - **Restarts.** New game, loads and death restarts rebuild the world empty, so nothing survives from the last

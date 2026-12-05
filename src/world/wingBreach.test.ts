@@ -451,7 +451,9 @@ test('the guards jog east to the keeper\'s hatch, unlocked, and the lock spans o
   assert.equal(w5c.room, 'W5c');
   assert.equal(keeper.room, 'W10');
   const wall = room('W5c').props!.find((p) => p.kit === 'invisible_wall')!;
-  assert.equal(wall.shownWhen, 'wing_guards_east');
+  // It stops Josh alone and stands whenever the keeper door is open, so the guards run through it (ep02-breach-hide-polish D1).
+  assert.equal(wall.shownWhen, 'wing_keeper_open');
+  assert.equal(wall.params?.['playerOnly'], true);
   assert.equal(wall.hiddenWhen, 'wing_hid');
   assert.ok(Math.abs(wall.pos[0] - 92) < 1 && Math.abs(wall.pos[2] - 50) < 1.2, 'across the keeper door D_W5c_keeper (cell 23,13)');
   assert.ok(level.doors.find((d) => d.id === 'D_W5c_keeper')!.state === 'locked');
@@ -473,6 +475,52 @@ test('the guards jog east to the keeper\'s hatch, unlocked, and the lock spans o
   }
   // The PA plays in a parallel with the analysts' cover, inside the lock.
   assert.ok(flat.findIndex((s) => s['line'] === 'wing_pa_breach') > lock && flat.findIndex((s) => s['line'] === 'wing_pa_breach') < unlock);
+});
+
+// research-wing spec, "The keeper door is blocked to Josh while it stands open" (openspec ep02-breach-hide-polish D1).
+test('headless: the player-only keeper wall stands whenever D_W5c_keeper is open in Josh\'s act, through both guard runs', async () => {
+  const t = makeHost();
+  // The guards take a second over each leg, so the door stands open across several frames.
+  const legs: Array<{ left: number; done: () => void }> = [];
+  const npc = t.host.npc!;
+  t.host.npc = (action, step) => {
+    const r = npc(action, step);
+    if (action !== 'npcMoveTo' || !step['wait']) return r;
+    return new Promise<void>((done) => legs.push({ left: 10, done }));
+  };
+  let keeper = 'locked';
+  const opens: boolean[] = [];
+  const setDoor = t.host.setDoor!;
+  t.host.setDoor = (id, state) => {
+    if (id === 'D_W5c_keeper') {
+      keeper = state;
+      if (state === 'open') opens.push(t.host.flags['wing_keeper_open'] === true);
+    }
+    return setDoor(id, state);
+  };
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_batch47_done: true, wing_vaults_stopped: true });
+  t.host.events.emit('wing:vaults_waiting', {});
+  t.host.events.emit('document:read', { id: 'wing_vault_signin' });
+  let openFrames = 0;
+  for (let i = 0; i < 900 && m.isRunning('wing_breach_alarm'); i++) {
+    while (t.speech.length) t.speech.shift()!();
+    for (const l of legs.splice(0)) {
+      if (--l.left > 0) legs.push(l);
+      else l.done();
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    m.update(0.1);
+    if (keeper === 'open') {
+      openFrames++;
+      assert.equal(t.host.flags['wing_keeper_open'], true, `frame ${i}: the keeper door is open with no wall`);
+    }
+  }
+  assert.ok(!m.isRunning('wing_breach_alarm'));
+  assert.deepEqual(opens, [true, true], 'the wall is up as the door opens, for Pruitt and for Kerrigan');
+  assert.ok(openFrames >= 20, `the door stood open ${openFrames} frames`);
+  assert.equal(keeper, 'locked');
+  assert.equal(t.host.flags['wing_keeper_open'], false, 'down again once the door is locked');
 });
 
 test('the wing\'s guards leave the way the restore expects: the fault comes back on a load', async () => {

@@ -13,7 +13,8 @@
         0
       ],
       "rot": 0,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "player"
     },
     {
       "id": "D_R01_R02",
@@ -43,7 +44,8 @@
         4
       ],
       "rot": 90,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "player"
     },
     {
       "id": "D_R03_R05",
@@ -391,6 +393,7 @@
       ],
       "rot": 180,
       "state": "closed",
+      "unlockBy": "player",
       "params": {
         "travelTime": 3.4
       },
@@ -412,7 +415,8 @@
         8
       ],
       "rot": 270,
-      "state": "closed"
+      "state": "closed",
+      "unlockBy": "player"
     },
     {
       "id": "D_R15a_R15c",

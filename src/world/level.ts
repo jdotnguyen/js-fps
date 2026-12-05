@@ -625,6 +625,7 @@ export class Level implements World, CaptureHost {
     this.defaultLocation = startRoomData?.name ?? this.name;
     this.playerWorld = {
       colliders: this.collision,
+      playerColliders: this.collision.forPlayer,
       surfaceAt: (x, z) => this.surfaceAt(x, this.feetY, z) ?? 'metal',
       waterDepth: (x, y, z) => this.water.depthAt(x, y, z),
     };
@@ -2287,7 +2288,7 @@ export class Level implements World, CaptureHost {
     const leaves = new Set<unknown>(this.doors.map((d) => d.collider));
     const mesh = await NavMeshNav.buildAsync({
       world: this.collision,
-      boxes: this.collision.colliders.filter((c) => c.enabled && !leaves.has(c)),
+      boxes: this.collision.colliders.filter((c) => c.enabled && !c.playerOnly && !leaves.has(c)),
       doors: navDoors,
     });
     const missing = mesh.unmarkedDoors();
@@ -2310,7 +2311,7 @@ export class Level implements World, CaptureHost {
     const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || d.state === 'open' || this.opensForActors(d) }));
     if (navmeshReady()) {
       const leaves = new Set<unknown>(this.doors.map((d) => d.collider));
-      const mesh = new NavMeshNav({ world: this.collision, boxes: this.collision.colliders.filter((c) => c.enabled && !leaves.has(c)), doors: navDoors });
+      const mesh = new NavMeshNav({ world: this.collision, boxes: this.collision.colliders.filter((c) => c.enabled && !c.playerOnly && !leaves.has(c)), doors: navDoors });
       const missing = mesh.unmarkedDoors();
       if (missing.length) console.warn(`[nav] doorways with no navmesh: ${missing.join(', ')}`);
       console.info(`[nav] navmesh: ${mesh.edgeCount()} polygons in ${(performance.now() - t0).toFixed(0)} ms`);

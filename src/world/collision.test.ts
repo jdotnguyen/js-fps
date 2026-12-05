@@ -87,3 +87,37 @@ test('surfaceAt reports the material underfoot; later boxes win ties', () => {
   assert.equal(w.surfaceAt(3, 0.02, 0), 'grate');
   assert.equal(w.surfaceAt(-3, 0, 0), 'grate');
 });
+
+// level-kit spec, "An invisible wall can stop only the player" (openspec ep02-breach-hide-polish D1).
+test('a player-only invisible wall stops the player and lets an NPC through; an ordinary one stops both', () => {
+  const mats = new Proxy({} as Record<string, THREE.Material>, {
+    get: (t, k: string) => (t[k] ??= Object.assign(new THREE.MeshStandardMaterial(), { name: k })),
+  }) as unknown as Materials;
+  const reg = new KitRegistry({ glb: {} });
+  const walk = (playerOnly: boolean) => {
+    const wall = reg.create('invisible_wall', { w: 3.6, h: 3, d: 0.4, ...(playerOnly ? { playerOnly: true } : {}) }, new Rng(1), mats);
+    let meshes = 0;
+    wall.object.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) meshes++;
+    });
+    assert.equal(meshes, 0, 'nothing drawn');
+    assert.equal(wall.colliders.length, 1);
+    const w = floorWorld();
+    // Across the corridor at z = -2, as a doorway wall stands.
+    for (const c of wall.colliders) w.add({ ...c, min: [c.min[0], c.min[1], c.min[2] - 2], max: [c.max[0], c.max[1], c.max[2] - 2] }, 'static');
+    const npc: MotorState = { x: 0, y: 0, z: 0, vy: 0, grounded: true };
+    const player: MotorState = { x: 0, y: 0, z: 0, vy: 0, grounded: true };
+    for (let i = 0; i < 120; i++) {
+      moveBody(npc, 0, -3 / 60, 1 / 60, DEFAULT_MOTOR, w);
+      moveBody(player, 0, -3 / 60, 1 / 60, DEFAULT_MOTOR, w.forPlayer);
+    }
+    return { npc: npc.z, player: player.z, ray: w.raycast(0, 1, 0, 0, 0, -1, 5) };
+  };
+  const only = walk(true);
+  assert.ok(only.npc < -4, `the NPC passed, z=${only.npc}`);
+  assert.ok(only.player > -2, `the player is stopped, z=${only.player}`);
+  assert.equal(only.ray, null, 'shots and sight pass through it');
+  const both = walk(false);
+  assert.ok(both.npc > -2 && both.player > -2, `both stopped, npc z=${both.npc}, player z=${both.player}`);
+  assert.ok(both.ray, 'an ordinary wall still blocks a ray');
+});
