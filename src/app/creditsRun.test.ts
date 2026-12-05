@@ -9,7 +9,13 @@ interface Opts {
   instant?: boolean;
   fromSlice?: boolean;
   interlude?: CreditsInterlude;
+  prelude?: (signal: AbortSignal) => Promise<void>;
+  fadeIn?: number;
+  midRoll?: { at: number; play: (signal: AbortSignal) => Promise<void> };
 }
+
+/** Each episode's credits scene, as its `credits.json` names it. */
+const POST_CREDITS: Record<string, string> = { ep01: 'topside_call', ep02: 'security_room' };
 
 /** The shell's side of the credits, with every call it receives logged in order. */
 function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneFails?: boolean; loadFails?: boolean; sceneLoads?: Promise<void> } = {}) {
@@ -22,6 +28,8 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
   let opened: { onClose: (how?: 'ended' | 'closed') => void; opts: Opts } | null = null;
   let loadFails = setup.loadFails ?? false;
   const asked: string[] = [];
+  /** The `postCredits` ids the shell was asked to build. */
+  const built: string[] = [];
 
   const scene = {
     sessionGone: null as (() => Promise<void>) | null,
@@ -31,7 +39,7 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
   };
   const made: CreditsScene = {
     prepare: async () => void log.push('scene:prepare'),
-    play: (signal) => {
+    afterCards: (signal) => {
       log.push('scene:play');
       scene.signal = signal;
       return new Promise<void>((resolve, reject) => {
@@ -40,6 +48,15 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
       });
     },
     dispose: () => void log.push('scene:dispose'),
+  };
+  /** Episode 2's kind of scene: a prelude, a mid-roll return and a carried radio (ep02-ending-and-credits D3, D5). */
+  const room: CreditsScene = {
+    prepare: async () => void log.push('room:prepare'),
+    prelude: async () => void log.push('room:prelude'),
+    fadeIn: 1.5,
+    midRoll: { at: 0.35, play: async () => void log.push('room:midRoll') },
+    carry: { start: (s) => void log.push(`radio:start ${s}`), fadeOut: (s) => void log.push(`radio:fade ${s}`) },
+    dispose: () => void log.push('room:dispose'),
   };
 
   const leaveSession = (): void => {
@@ -57,7 +74,12 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
         },
       };
     },
-    createScene: async (sessionGone) => {
+    createScene: async (id, sessionGone) => {
+      built.push(id);
+      if (id === 'security_room') {
+        log.push('room:create');
+        return room;
+      }
       log.push('scene:create');
       if (setup.sceneFails) throw new Error('no such chunk');
       scene.sessionGone = sessionGone;
@@ -88,7 +110,8 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
     closed: () => void log.push('closed'),
     credits: async (episode) => {
       asked.push(episode);
-      return { headline: [{ title: episode }], sections: [] };
+      const postCredits = POST_CREDITS[episode];
+      return { headline: [{ title: episode }], sections: [], ...(postCredits ? { postCredits } : {}) };
     },
     rollEnded: (episode) => void log.push(`rollEnded ${episode}`),
   });
@@ -99,6 +122,7 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
     run,
     log,
     asked,
+    built,
     scene,
     flush,
     leaveSession,
@@ -280,7 +304,7 @@ test("each showing plays its episode's credits; Episode 1's when none is named (
   const r = rig(t);
   await r.run.show();
   assert.deepEqual(r.asked, ['ep01']);
-  assert.deepEqual(r.opened().opts.credits, { headline: [{ title: 'ep01' }], sections: [] });
+  assert.deepEqual(r.opened().opts.credits, { headline: [{ title: 'ep01' }], sections: [], postCredits: 'topside_call' });
   r.opened().onClose('closed');
   r.take();
   await r.run.show({ episode: 'ep02' });
@@ -308,4 +332,122 @@ test('the title menu credits never lead on to an episode', async (t) => {
   await r.run.show({ episode: 'ep01' });
   r.opened().onClose('ended');
   assert.ok(!r.log.some((l) => l.startsWith('rollEnded')));
+});
+
+// ---------------------------------------------------------------- a scene per episode (ep02-ending-and-credits D3, D5, D6)
+
+test("each episode's credits build the scene its postCredits names: Episode 2 never builds the Topside call", async (t) => {
+  const r = rig(t, { session: true });
+  await r.run.show({ fromSlice: true, episode: 'ep01' });
+  await r.flush();
+  assert.deepEqual(r.built, ['topside_call']);
+  r.opened().onClose();
+  await r.run.show({ fromSlice: true, episode: 'ep02' });
+  await r.flush();
+  assert.deepEqual(r.built, ['topside_call', 'security_room']);
+});
+
+test('Episode 2: prepared during the reunion, its radio starts before the cut, and the credits adopt it', async (t) => {
+  const r = rig(t, { session: true, score: true });
+  r.run.prepare('ep02');
+  await r.flush();
+  assert.deepEqual(r.take(), ['preparation:hold', 'room:create', 'room:prepare']);
+  r.run.prepare('ep02');
+  await r.flush();
+  assert.deepEqual(r.take(), [], 'preparing again keeps the one already made');
+
+  r.run.startCarry('ep02', 0.5);
+  await r.flush();
+  assert.deepEqual(r.take(), ['radio:start 0.5'], 'the L-cut: the radio fades in over the lead-in');
+
+  await r.run.show({ instant: true, fromSlice: true, episode: 'ep02' });
+  await r.flush();
+  assert.deepEqual(r.take(), ['theme:hold', 'credits:show'], 'adopted: nothing made twice, the radio not restarted');
+  assert.equal(r.run.carriesScore, false, 'no score is carried under a scene that carries its own sound');
+  const { opts } = r.opened();
+  assert.equal(opts.interlude, undefined, 'no scene after the cards');
+  assert.ok(opts.prelude, 'the room opens the credits');
+  assert.equal(opts.fadeIn, 1.5, 'after its fade to black');
+  assert.equal(opts.midRoll?.at, 0.35, 'and returns mid-roll');
+
+  r.leaveSession();
+  await opts.prelude!(new AbortController().signal);
+  await opts.midRoll!.play(new AbortController().signal);
+  await r.tick(600_000);
+  assert.deepEqual(r.take(), ['room:prelude', 'room:midRoll'], 'the theme is held throughout, and no score fades');
+
+  r.opened().onClose('ended');
+  assert.deepEqual(r.take(), ['radio:fade 3', 'theme:in 3', 'room:dispose', 'preparation:release', 'closed', 'rollEnded ep02'], 'the radio fades as the theme comes in');
+});
+
+test('Episode 2 credits opened without the lead-in still carry the radio, started as they open', async (t) => {
+  const r = rig(t, { session: true });
+  r.run.prepare('ep02');
+  await r.flush();
+  r.take();
+  await r.run.show({ instant: true, fromSlice: true, episode: 'ep02' });
+  await r.flush();
+  assert.deepEqual(r.take(), ['theme:hold', 'radio:start 0.3', 'credits:show']);
+});
+
+test('Escape on Episode 2 credits quits the session, fades the radio and frees the room', async (t) => {
+  const r = rig(t, { session: true });
+  r.run.prepare('ep02');
+  r.run.startCarry('ep02', 0.5);
+  await r.run.show({ instant: true, fromSlice: true, episode: 'ep02' });
+  await r.flush();
+  r.take();
+  r.opened().onClose('closed');
+  assert.deepEqual(r.take(), ['quit (score stopped)', 'radio:fade 3', 'theme:in 3', 'room:dispose', 'preparation:release', 'closed']);
+});
+
+test('a session that ends without reaching the credits frees the scene prepared for them', async (t) => {
+  const r = rig(t, { session: true });
+  r.run.prepare('ep02');
+  r.run.startCarry('ep02', 0.5);
+  await r.flush();
+  r.take();
+  r.run.discard();
+  assert.deepEqual(r.take(), ['room:dispose', 'preparation:release']);
+  r.run.discard();
+  assert.deepEqual(r.take(), [], 'only once');
+  await r.run.show({ fromSlice: true, episode: 'ep02' });
+  await r.flush();
+  assert.deepEqual(r.built, ['security_room', 'security_room'], 'a later showing makes its own');
+});
+
+test('a scene that arrives after the session was discarded is freed, and its radio never starts', async (t) => {
+  const r = rig(t, { session: true });
+  // Within one turn: the episode's credits data, and so its scene, have not arrived yet.
+  r.run.prepare('ep02');
+  r.run.startCarry('ep02', 0.5);
+  r.run.discard();
+  await r.flush();
+  const log = r.take();
+  assert.ok(!log.includes('radio:start 0.5'), log.join(', '));
+  assert.ok(log.includes('room:dispose'), log.join(', '));
+});
+
+test("a scene prepared for another episode is freed when this one's credits open", async (t) => {
+  const r = rig(t, { session: true });
+  r.run.prepare('ep02');
+  await r.flush();
+  r.take();
+  await r.run.show({ fromSlice: true, episode: 'ep01' });
+  await r.flush();
+  const log = r.take();
+  assert.ok(log.includes('room:dispose'));
+  assert.deepEqual(r.built, ['security_room', 'topside_call']);
+});
+
+test('the title menu credits free a prepared scene and build none', async (t) => {
+  const r = rig(t);
+  r.run.prepare('ep02');
+  await r.flush();
+  r.take();
+  await r.run.show({ episode: 'ep02' });
+  await r.flush();
+  assert.deepEqual(r.take(), ['room:dispose', 'preparation:release', 'credits:show']);
+  assert.equal(r.opened().opts.prelude, undefined);
+  assert.equal(r.opened().opts.midRoll, undefined);
 });

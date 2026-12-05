@@ -590,6 +590,9 @@
     },
     "steps": [
       {
+        "do": "prepareCredits"
+      },
+      {
         "do": "setFlag",
         "flag": "wing_jay_heins"
       },
@@ -690,6 +693,78 @@
         "do": "checkpoint",
         "id": "cp_wing_jay_train",
         "label": "Research Wing · Arrival Track Dock"
+      },
+      {
+        "do": "emit",
+        "event": "wing:ending",
+        "payload": {}
+      }
+    ]
+  },
+  {
+    "id": "wing_ep02_ending",
+    "trigger": {
+      "event": "wing:ending",
+      "requires": "cp:cp_wing_jay_train"
+    },
+    "once": true,
+    "steps": [
+      {
+        "do": "playerControl",
+        "move": "locked",
+        "look": "locked",
+        "weapons": false,
+        "interact": false
+      },
+      {
+        "do": "npcMoveTo",
+        "npc": "heins",
+        "to": "anchor:heins_r16a_board",
+        "speed": 1.2,
+        "wait": false
+      },
+      {
+        "do": "wait",
+        "s": 0.9
+      },
+      {
+        "do": "endEpisode",
+        "leadIn": 0.5
+      }
+    ]
+  },
+  {
+    "id": "wing_ep02_ending_restore",
+    "trigger": {
+      "event": "game:mode",
+      "match": {
+        "mode": "playing",
+        "from": "title"
+      },
+      "requires": "cp:cp_wing_jay_train"
+    },
+    "steps": [
+      {
+        "do": "prepareCredits"
+      },
+      {
+        "do": "wait",
+        "s": 0.3
+      },
+      {
+        "do": "npcLookAt",
+        "npc": "heins",
+        "target": "player",
+        "turn": true
+      },
+      {
+        "do": "wait",
+        "s": 1.7
+      },
+      {
+        "do": "emit",
+        "event": "wing:ending",
+        "payload": {}
       }
     ]
   }

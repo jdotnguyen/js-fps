@@ -4,7 +4,7 @@
  */
 import { validate } from '../core/validate.ts';
 import { validateCredits, type EpisodeCredits } from '../data/types/credits.ts';
-import { nextEpisode, validateEpisodes, type EpisodeManifest } from '../data/types/episode.ts';
+import { episodeOfLevel, nextEpisode, validateEpisodes, type EpisodeManifest } from '../data/types/episode.ts';
 
 const MANIFESTS = import.meta.glob<unknown>('../data/episodes/*/episode.json', { eager: true, import: 'default' });
 const CREDITS = import.meta.glob<unknown>('../data/episodes/*/credits.json', { import: 'default' });
@@ -24,6 +24,11 @@ export function episode(id: string): EpisodeManifest {
 /** The episode after `id`, or null. */
 export function episodeAfter(id: string): EpisodeManifest | null {
   return nextEpisode(EPISODES, id);
+}
+
+/** The episode that starts on `levelId`, or null (a test level). */
+export function episodeForLevel(levelId: string): EpisodeManifest | null {
+  return episodeOfLevel(EPISODES, levelId);
 }
 
 /** An episode's credits (`credits.json`), validated. */

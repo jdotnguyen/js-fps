@@ -91,6 +91,11 @@ export function validateEpisodes(files: Readonly<Record<string, unknown>>, level
   return list;
 }
 
+/** The episode whose manifest starts on `levelId` (a developer URL names only a level), or null. */
+export function episodeOfLevel(list: readonly EpisodeManifest[], levelId: string): EpisodeManifest | null {
+  return list.find((e) => e.level === levelId) ?? null;
+}
+
 /** The episode after `id`, or null. */
 export function nextEpisode(list: readonly EpisodeManifest[], id: string): EpisodeManifest | null {
   const at = list.findIndex((e) => e.id === id);

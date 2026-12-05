@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validate } from '../core/validate.ts';
 import creditsJson from '../data/episodes/ep01/credits.json' with { type: 'json' };
+import ep02Json from '../data/episodes/ep02/credits.json' with { type: 'json' };
 import { validateCredits, type CreditEntry, type ModelCredit } from '../data/types/credits.ts';
 
 // Episode 1's credits (data/episodes/ep01/credits.json, episode-content-folders D4).
@@ -42,8 +43,10 @@ test('likeness credits include Katie Heins and August Giles', () => {
 });
 
 test('model, texture, and audio credits cover third-party assets from CREDITS.md', () => {
-  // 28: the Zombie Walk mesh was removed and its credit moved to the animations (CREDITS.md "Animations").
-  assert.equal(models().length, 28);
+  // 33: the Zombie Walk mesh's credit moved to the animations (CREDITS.md "Animations"); the Benelli viewmodel added
+  // (ca83b52); the office and security crew bodies and the Juggernaut added and the lab sandbox dropped, as the usage
+  // check found (ep02-ending-and-credits 6.3).
+  assert.equal(models().length, 33);
   // Accepted by name: a new licence has to be agreed and added here (Sketchfab Standard is the post-credits loft's).
   const licences = new Set(['CC BY 4.0', 'CC0', 'Sketchfab Standard']);
   for (const m of models()) {
@@ -54,4 +57,43 @@ test('model, texture, and audio credits cover third-party assets from CREDITS.md
   }
   assert.equal(entries('Textures & Surface Materials').length, 3);
   assert.equal(entries('Additional Audio').length, 1);
+});
+
+// Episode 2's credits (ep02-ending-and-credits D9).
+const ep02 = validate(validateCredits, ep02Json, 'data/episodes/ep02/credits.json');
+const ep02Entries = (title: string): CreditEntry[] => {
+  const s = ep02.sections.find((x) => x.title === title);
+  assert.ok(s && 'entries' in s, title);
+  return s.entries;
+};
+
+test('Episode 2: the blackout cuts straight to the director card, with no episode card', () => {
+  // The overlay skips the THALASSA card at the end of an episode (headline.slice(1)).
+  assert.equal(ep02.headline[0]!.title, 'THALASSA');
+  assert.equal(ep02.headline[1]!.eyebrow, 'DIRECTED & CREATED BY');
+  for (const card of ep02.headline.slice(1)) assert.equal(card.title, 'JUSTIN NGUYEN');
+  assert.ok(!ep02.headline.some((c) => c.eyebrow?.startsWith('EPISODE')), 'no episode card');
+  assert.equal(ep02.postCredits, 'security_room');
+});
+
+test("Episode 2: Josh Burrill's likeness is credited, with Katie Heins'", () => {
+  assert.deepEqual(ep02Entries('Likeness'), [
+    { role: 'Research Scientist Dr. Josh Burrill', name: 'Josh Burrill' },
+    { role: 'Security Chief Katie Heins', name: 'Katie Heins' },
+  ]);
+});
+
+test('Episode 2: the music credits name only its tracks', () => {
+  assert.deepEqual(ep02Entries('Original Music').map((c) => c.name), ['"Pressure"', '"TAG FM"']);
+  const card = ep02.headline.find((c) => c.eyebrow === 'MUSIC & SOUND DESIGN');
+  assert.equal(card?.subtitle, '"PRESSURE" · "TAG FM"');
+  for (const other of ['LAB B', 'MEDICAL BAY', 'TAG FM 02']) assert.ok(!card.subtitle.includes(other), other);
+});
+
+test('Episode 2: model credits use accepted licences', () => {
+  const s = ep02.sections.find((x) => x.title === '3D Models');
+  assert.ok(s && 'models' in s);
+  // CC BY-NC 4.0 is the Stalker body's (LostBoyz2078), already accepted for the Zombie Walk clips.
+  const licences = new Set(['CC BY 4.0', 'CC0', 'Sketchfab Standard', 'CC BY-NC 4.0']);
+  for (const m of s.models) assert.ok(licences.has(m.licence), `${m.asset}: ${m.licence}`);
 });

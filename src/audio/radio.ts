@@ -94,6 +94,135 @@ export function noiseBuffer(sampleRate: number, seconds: number, rng: Rng): Floa
   return out;
 }
 
+/**
+ * The cheap radio's sound (ep02-ending-and-credits D5), built once for every radio so they all sound the same: the
+ * track through the wow/flutter delay, the hiss and crackle beds, then the speaker's filters and saturation, out of
+ * `output` at `gain`. The in-world radio puts its panner after it; the credits' office radio plays it as it is.
+ */
+export interface RadioChain {
+  readonly output: AudioNode;
+  /** Start everything at context time `at`, the track `offset` seconds in. */
+  start(at: number, offset: number): void;
+  /** Stop the sources and disconnect every node. */
+  stop(): void;
+}
+
+export function buildRadioChain(ctx: BaseAudioContext, buffer: AudioBuffer, rng: Rng, gain = 1): RadioChain {
+  const fx = RADIO_FX;
+  const sr = ctx.sampleRate;
+  const sources: AudioScheduledSourceNode[] = [];
+  const nodes: AudioNode[] = [];
+  const keep = <T extends AudioNode>(n: T): T => {
+    nodes.push(n);
+    return n;
+  };
+
+  // Music through a wobbling delay (wow + flutter). It loops: the track ends, the station plays it again.
+  const music = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+  const delay = keep(new DelayNode(ctx, { delayTime: fx.baseDelay, maxDelayTime: 0.02 }));
+  for (const [hz, depth] of [[fx.wowHz, fx.wowDepth], [fx.flutterHz, fx.flutterDepth]] as const) {
+    const lfo = new OscillatorNode(ctx, { frequency: hz });
+    lfo.connect(keep(new GainNode(ctx, { gain: depth }))).connect(delay.delayTime);
+    sources.push(lfo);
+  }
+  const pre = keep(new GainNode(ctx, { gain: fx.preGain }));
+  music.connect(delay).connect(pre);
+  sources.push(music);
+
+  // Hiss: band-limited noise with a slow level drift.
+  const hissBuf = ctx.createBuffer(1, sr * 4, sr);
+  hissBuf.copyToChannel(noiseBuffer(sr, 4, rng), 0);
+  const hiss = new AudioBufferSourceNode(ctx, { buffer: hissBuf, loop: true });
+  const hissGain = keep(new GainNode(ctx, { gain: fx.hissLevel }));
+  const drift = new OscillatorNode(ctx, { frequency: fx.hissDriftHz });
+  drift.connect(keep(new GainNode(ctx, { gain: fx.hissLevel * fx.hissDrift }))).connect(hissGain.gain);
+  hiss.connect(keep(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1450, Q: 0.35 }))).connect(hissGain).connect(pre);
+  sources.push(hiss, drift);
+
+  // Crackle bed (9 s loop, so the pattern doesn't line up with the 64 s track).
+  const crackBuf = ctx.createBuffer(1, Math.floor(sr * 9), sr);
+  crackBuf.copyToChannel(crackleBuffer(sr, 9, rng), 0);
+  const crackle = new AudioBufferSourceNode(ctx, { buffer: crackBuf, loop: true });
+  crackle.connect(keep(new BiquadFilterNode(ctx, { type: 'highpass', frequency: 900 }))).connect(pre);
+  sources.push(crackle);
+
+  // Speaker: HP 300, 4th-order LP 3500, small-cabinet bump, saturation, post LP.
+  let node: AudioNode = pre;
+  const chain: AudioNode[] = [
+    new BiquadFilterNode(ctx, { type: 'highpass', frequency: fx.highpass, Q: 0.707 }),
+    new BiquadFilterNode(ctx, { type: 'lowpass', frequency: fx.lowpass, Q: 0.541 }),
+    new BiquadFilterNode(ctx, { type: 'lowpass', frequency: fx.lowpass, Q: 1.307 }),
+    new BiquadFilterNode(ctx, { type: 'peaking', frequency: fx.peakHz, Q: 1, gain: fx.peakDb }),
+    new WaveShaperNode(ctx, { curve: saturationCurve(), oversample: '2x' }),
+    new BiquadFilterNode(ctx, { type: 'lowpass', frequency: fx.postLowpass, Q: 0.707 }),
+    new GainNode(ctx, { gain: fx.outGain * gain }),
+  ];
+  for (const n of chain) node = node.connect(keep(n));
+
+  return {
+    output: node,
+    start(at, offset) {
+      for (const s of sources) {
+        if (s === music) music.start(at, offset % buffer.duration);
+        else s.start(at);
+      }
+    },
+    stop() {
+      for (const s of sources) {
+        try {
+          s.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+      for (const n of nodes) n.disconnect();
+    },
+  };
+}
+
+/**
+ * The credits' office radio (ep02-ending-and-credits D5): the cheap radio's chain with no panner and no reach, a
+ * steady, faint level into `out` (the menu engine's music bus, so it follows the music volume). It loops the track
+ * until it fades out.
+ */
+export interface OfficeRadio {
+  /** Fade out over `seconds`, then stop and free everything. */
+  fadeOut(seconds: number): void;
+  /** Stop at once and free everything. */
+  stop(): void;
+}
+
+export function startOfficeRadio(ctx: BaseAudioContext, out: AudioNode, buffer: AudioBuffer, opts: { level: number; fadeIn: number; offset?: number; rng?: Rng }): OfficeRadio {
+  const chain = buildRadioChain(ctx, buffer, opts.rng ?? new Rng('office radio'));
+  const level = new GainNode(ctx, { gain: 0 });
+  chain.output.connect(level).connect(out);
+  const now = ctx.currentTime;
+  level.gain.setValueAtTime(0, now);
+  if (opts.fadeIn > 0) level.gain.linearRampToValueAtTime(opts.level, now + opts.fadeIn);
+  else level.gain.setValueAtTime(opts.level, now);
+  chain.start(now, opts.offset ?? 0);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const stop = (): void => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+    chain.stop();
+    level.disconnect();
+  };
+  return {
+    fadeOut(seconds) {
+      if (stopped || timer !== null) return;
+      const t = ctx.currentTime;
+      level.gain.cancelScheduledValues(t);
+      level.gain.setValueAtTime(level.gain.value, t);
+      level.gain.linearRampToValueAtTime(0, t + Math.max(0.01, seconds));
+      timer = setTimeout(stop, Math.max(0.01, seconds) * 1000 + 100);
+    },
+    stop,
+  };
+}
+
 interface Playing {
   track: string;
   stop: () => void;
@@ -155,56 +284,13 @@ export class RadioPlayer {
 
   private start(buffer: AudioBuffer, at: THREE.Vector3 | null, gain: number): () => void {
     const ctx = this.audio.ctx;
-    const fx = RADIO_FX;
-    const sr = ctx.sampleRate;
-    const sources: AudioScheduledSourceNode[] = [];
+    const radio = buildRadioChain(ctx, buffer, this.rng, gain);
     const nodes: AudioNode[] = [];
     const keep = <T extends AudioNode>(n: T): T => {
       nodes.push(n);
       return n;
     };
-
-    // Music through a wobbling delay (wow + flutter).
-    const music = new AudioBufferSourceNode(ctx, { buffer, loop: true });
-    const delay = keep(new DelayNode(ctx, { delayTime: fx.baseDelay, maxDelayTime: 0.02 }));
-    for (const [hz, depth] of [[fx.wowHz, fx.wowDepth], [fx.flutterHz, fx.flutterDepth]] as const) {
-      const lfo = new OscillatorNode(ctx, { frequency: hz });
-      lfo.connect(keep(new GainNode(ctx, { gain: depth }))).connect(delay.delayTime);
-      sources.push(lfo);
-    }
-    const pre = keep(new GainNode(ctx, { gain: fx.preGain }));
-    music.connect(delay).connect(pre);
-    sources.push(music);
-
-    // Hiss: band-limited noise with a slow level drift.
-    const hissBuf = ctx.createBuffer(1, sr * 4, sr);
-    hissBuf.copyToChannel(noiseBuffer(sr, 4, this.rng), 0);
-    const hiss = new AudioBufferSourceNode(ctx, { buffer: hissBuf, loop: true });
-    const hissGain = keep(new GainNode(ctx, { gain: fx.hissLevel }));
-    const drift = new OscillatorNode(ctx, { frequency: fx.hissDriftHz });
-    drift.connect(keep(new GainNode(ctx, { gain: fx.hissLevel * fx.hissDrift }))).connect(hissGain.gain);
-    hiss.connect(keep(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1450, Q: 0.35 }))).connect(hissGain).connect(pre);
-    sources.push(hiss, drift);
-
-    // Crackle bed (9 s loop, so the pattern doesn't line up with the 64 s track).
-    const crackBuf = ctx.createBuffer(1, Math.floor(sr * 9), sr);
-    crackBuf.copyToChannel(crackleBuffer(sr, 9, this.rng), 0);
-    const crackle = new AudioBufferSourceNode(ctx, { buffer: crackBuf, loop: true });
-    crackle.connect(keep(new BiquadFilterNode(ctx, { type: 'highpass', frequency: 900 }))).connect(pre);
-    sources.push(crackle);
-
-    // Speaker: HP 300, 4th-order LP 3500, small-cabinet bump, saturation, post LP.
-    let node: AudioNode = pre;
-    const chain: AudioNode[] = [
-      new BiquadFilterNode(ctx, { type: 'highpass', frequency: fx.highpass, Q: 0.707 }),
-      new BiquadFilterNode(ctx, { type: 'lowpass', frequency: fx.lowpass, Q: 0.541 }),
-      new BiquadFilterNode(ctx, { type: 'lowpass', frequency: fx.lowpass, Q: 1.307 }),
-      new BiquadFilterNode(ctx, { type: 'peaking', frequency: fx.peakHz, Q: 1, gain: fx.peakDb }),
-      new WaveShaperNode(ctx, { curve: saturationCurve(), oversample: '2x' }),
-      new BiquadFilterNode(ctx, { type: 'lowpass', frequency: fx.postLowpass, Q: 0.707 }),
-      new GainNode(ctx, { gain: fx.outGain * gain }),
-    ];
-    for (const n of chain) node = node.connect(keep(n));
+    let node: AudioNode = radio.output;
     let unwatch = (): void => undefined;
     if (at) {
       node = node.connect(
@@ -236,20 +322,10 @@ export class RadioPlayer {
     node.connect(this.audio.buses.ambience);
 
     // Start the music at a random point so every visit doesn't begin on bar 1.
-    const t = ctx.currentTime + 0.05;
-    for (const s of sources) {
-      if (s === music) music.start(t, this.rng.next() * buffer.duration);
-      else s.start(t);
-    }
+    radio.start(ctx.currentTime + 0.05, this.rng.next() * buffer.duration);
     return () => {
       unwatch();
-      for (const s of sources) {
-        try {
-          s.stop();
-        } catch {
-          /* already stopped */
-        }
-      }
+      radio.stop();
       for (const n of nodes) n.disconnect();
     };
   }

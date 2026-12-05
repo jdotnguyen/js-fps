@@ -29,6 +29,7 @@ import type { EndCredits } from '../ui/credits.ts';
 import { startSplash } from '../ui/splash.ts';
 import { SessionCoordinator } from './coordinator.ts';
 import { createCreditsRun } from './creditsRun.ts';
+import { createCreditsScene, type CreditsSceneMakers } from './creditsScenes.ts';
 import { runColdOpen } from './coldOpenRun.ts';
 import { keyLabel } from '../ui/hud/playerHud.ts';
 import '../ui/styles/coldOpen.css';
@@ -161,23 +162,39 @@ export async function bootApp(): Promise<void> {
       }));
     let activeScore: ScorePlayer | null = null;
     const idle = new IdleGate();
+    const sceneReducedMotion = (): boolean => settings.get().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The scenes episodes' credits name (ep02-ending-and-credits D3), each its own lazy chunk.
+    const creditsScenes: CreditsSceneMakers = {
+      topside_call: async (sessionGone) => {
+        const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/cinematic.css')]);
+        const s = settings.get();
+        const call = new TopsideCall({
+          // Looked up late: the session leaves a fresh `#game` behind when it goes.
+          canvas: () => sessionGone().then(() => el<HTMLCanvasElement>('#game')),
+          audio: { ctx: menuAudio.ctx, out: menuAudio.master, volumes: { voice: s.voiceVolume, music: s.musicVolume, sfx: s.sfxVolume } },
+          quality: s.quality,
+          reducedMotion: sceneReducedMotion,
+          subtitles: () => settings.get().subtitles,
+        });
+        return { prepare: () => call.prepare(), afterCards: (signal) => call.play(signal), dispose: () => call.dispose() };
+      },
+      // Its own canvas in the credits overlay (D2), and the office radio on the menu engine's music bus (D5).
+      security_room: async () => {
+        const [{ createSecurityRoom }, overlay] = await Promise.all([import('../cinematic/securityRoomBrowser.ts'), loadCredits()]);
+        return createSecurityRoom({
+          parent: overlay.root,
+          audio: { ctx: menuAudio.ctx, out: menuAudio.buses.music },
+          quality: settings.get().quality,
+          reducedMotion: sceneReducedMotion,
+        });
+      },
+    };
     // The credits, with the slice's score and its post-credits scene (creditsRun.ts).
     const creditsRun = createCreditsRun({
       load: loadCredits,
       credits: loadEpisodeCredits,
       rollEnded: (finished) => offerNextEpisode(finished),
-      createScene: async (sessionGone) => {
-        const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/cinematic.css')]);
-        const s = settings.get();
-        return new TopsideCall({
-          // Looked up late: the session leaves a fresh `#game` behind when it goes.
-          canvas: () => sessionGone().then(() => el<HTMLCanvasElement>('#game')),
-          audio: { ctx: menuAudio.ctx, out: menuAudio.master, volumes: { voice: s.voiceVolume, music: s.musicVolume, sfx: s.sfxVolume } },
-          quality: s.quality,
-          reducedMotion: () => settings.get().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
-          subtitles: () => settings.get().subtitles,
-        });
-      },
+      createScene: (id, sessionGone) => createCreditsScene(creditsScenes, id, sessionGone),
       menuMusic,
       score: () => activeScore,
       forgetScore: () => void (activeScore = null),
@@ -342,6 +359,7 @@ export async function bootApp(): Promise<void> {
             launch,
             loading: loadingScreen,
             showCredits: creditsRun.show,
+            credits: creditsRun,
             profile,
             onQuitToTitle: () => coordinator.enterTitle(),
             setActiveScore: (s) => {

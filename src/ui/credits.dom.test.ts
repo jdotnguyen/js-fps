@@ -273,6 +273,211 @@ test('credits without an interlude go from the last card straight to the scroll'
   r.credits.hide();
 });
 
+// ---------------------------------------------------------------- prelude and mid-roll (ep02-ending-and-credits D4)
+
+/** A scene the test ends by hand: `play` as `EndCredits` calls it for a prelude or a mid-roll scene. */
+function scene() {
+  const i = interlude();
+  return {
+    log: i.log,
+    get signal() {
+      return i.signal;
+    },
+    end: i.end,
+    fail: i.fail,
+    play: i.hook.play,
+  };
+}
+
+/** Drive the visor loop on a clock of its own: every frame is 50 ms (the loop's longest step). */
+function clock(t: TestContext) {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  return {
+    frames(n: number): void {
+      for (let k = 0; k < n; k++) {
+        now += 50;
+        const due = [...frames.values()];
+        frames = new Map();
+        for (const fn of due) fn(now);
+      }
+    },
+  };
+}
+
+/** The roll's offset as the track's transform says it. */
+function offset(r: ReturnType<typeof rig>): number {
+  const m = /translate3d\(0, (-?[\d.]+)px/.exec(r.stage.find('credits-scroll-track')!.style.transform);
+  return Number(m![1]);
+}
+
+/** The stub's roll: the mask is 600 px tall and the track 2000 px, so it travels from 624 to -2040. */
+const ROLL_FROM = 624;
+const ROLL_TO = -2040;
+const pauseAt = (at: number): number => ROLL_FROM - at * (ROLL_FROM - ROLL_TO);
+
+test('a prelude covers the screen before the first card, with hard cuts in and out', async (t) => {
+  const r = rig(t);
+  const p = scene();
+  void r.credits.show(undefined, { credits: EP01_CREDITS, instant: true, fromSlice: true, prelude: p.play });
+  assert.deepEqual(p.log, ['play'], 'it starts at once');
+  assert.ok(r.root.classList.contains('snap') && r.root.classList.contains('interlude'), 'the visor, controls and cards are gone from the first frame');
+  assert.ok(!r.root.classList.contains('fading'), 'nothing fades');
+  assert.equal(r.stage.children.length, 0);
+  await r.tick(600_000);
+  assert.equal(r.stage.find('credits-card'), null, 'the cards wait for it');
+  assert.deepEqual(press('Enter'), { prevented: true, stopped: true }, 'other keys go nowhere');
+  p.end();
+  await r.flush();
+  assert.ok(!r.root.classList.contains('snap') && !r.root.classList.contains('interlude'), 'cut back at once');
+  const card = r.stage.find('credits-card');
+  assert.ok(card, 'the first card is up');
+  assert.equal(card.textContent, `${EP01_CREDITS.headline[1]!.eyebrow}${EP01_CREDITS.headline[1]!.title}`, 'the first card after the logo, as at any episode end');
+  r.credits.hide();
+});
+
+test('a prelude with a fade-in: plain black fades in over the game first, then the prelude plays, and the showing settles once covered', async (t) => {
+  const r = rig(t);
+  const p = scene();
+  let covered = false;
+  void r.credits.show(undefined, { credits: EP01_CREDITS, instant: true, fromSlice: true, prelude: p.play, fadeIn: 1.5 }).then(() => void (covered = true));
+  assert.ok(r.root.classList.contains('covering') && r.root.classList.contains('snap'), 'plain black, nothing on it');
+  assert.ok(!r.root.classList.contains('instant'), 'it fades, not cuts');
+  assert.equal(r.root.vars['--credits-cover'], '1.5s');
+  assert.deepEqual(p.log, [], 'the prelude waits for the fade');
+  await r.tick(1400);
+  assert.equal(covered, false);
+  assert.deepEqual(p.log, []);
+  await r.tick(200);
+  assert.equal(covered, true, 'covered: the game underneath can go');
+  assert.deepEqual(p.log, ['play']);
+  assert.ok(!r.root.classList.contains('covering'));
+  r.credits.hide();
+  assert.ok(!r.root.classList.contains('covering'));
+});
+
+test('a prelude that rejects goes straight to the cards', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const r = rig(t);
+  const p = scene();
+  void r.credits.show(undefined, { credits: EP01_CREDITS, instant: true, fromSlice: true, prelude: p.play });
+  p.fail(new Error('assets failed'));
+  await r.flush();
+  assert.ok(r.stage.find('credits-card'));
+  assert.ok(!r.root.classList.contains('snap'));
+  assert.equal(warn.mock.callCount(), 1);
+  r.credits.hide();
+});
+
+test('Escape during the prelude closes the credits, the prelude told to stop first', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const r = rig(t);
+  const p = scene();
+  const atClose: boolean[] = [];
+  void r.credits.show(() => atClose.push(p.signal!.aborted), { credits: EP01_CREDITS, instant: true, fromSlice: true, prelude: p.play });
+  press('Escape');
+  assert.deepEqual(atClose, [true]);
+  assert.equal(r.credits.open, false);
+  assert.ok(!r.root.classList.contains('snap'));
+  p.fail(new Error('aborted'));
+  await r.tick(600_000);
+  assert.equal(r.stage.find('credits-card'), null, 'no card after the close');
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test('the mid-roll scene pauses the roll, hidden, and it resumes from the same offset', async (t) => {
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  const how: string[] = [];
+  void r.credits.show((h) => how.push(h), { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play } });
+  await r.cards();
+  assert.equal(r.scrolling(), true);
+  c.frames(10);
+  assert.deepEqual(m.log, [], 'not yet');
+  for (let n = 0; n < 2000 && m.log.length === 0; n++) c.frames(1);
+  assert.deepEqual(m.log, ['play']);
+  const paused = offset(r);
+  assert.equal(paused, Number(pauseAt(0.35).toFixed(1)), 'exactly on the point');
+  assert.ok(r.root.classList.contains('snap') && r.root.classList.contains('interlude'), 'hard cut: the roll is hidden at once');
+  c.frames(400);
+  await r.tick(600_000);
+  assert.equal(offset(r), paused, 'the roll does not move while the scene plays');
+  assert.deepEqual(how, [], 'and it is not over');
+  m.end();
+  await r.flush();
+  assert.ok(!r.root.classList.contains('snap') && !r.root.classList.contains('interlude'), 'hard cut back');
+  assert.equal(offset(r), paused, 'the roll reappears at the line it showed');
+  c.frames(1);
+  assert.ok(offset(r) < paused && offset(r) > paused - 3, 'and scrolls on from there');
+  c.frames(4000);
+  await r.tick(1200);
+  assert.deepEqual(how, ['ended'], 'the roll runs out as usual');
+  assert.deepEqual(m.log, ['play'], 'the scene plays once');
+});
+
+test('fast-forward over the point still plays the mid-roll scene there', async (t) => {
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play } });
+  await r.cards();
+  press(' ');
+  for (let n = 0; n < 2000 && m.log.length === 0; n++) c.frames(1);
+  assert.deepEqual(m.log, ['play']);
+  assert.equal(offset(r), Number(pauseAt(0.35).toFixed(1)), 'the frame that would have jumped past stops on it');
+  r.credits.hide();
+});
+
+test('a mid-roll scene that rejects lets the roll scroll on at once, with no error on screen', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play } });
+  await r.cards();
+  for (let n = 0; n < 2000 && m.log.length === 0; n++) c.frames(1);
+  const paused = offset(r);
+  m.fail(new Error('not ready'));
+  await r.flush();
+  assert.ok(!r.root.classList.contains('snap'));
+  c.frames(1);
+  assert.ok(offset(r) < paused);
+  assert.equal(warn.mock.callCount(), 1);
+  r.credits.hide();
+});
+
+test('Escape during the mid-roll scene closes the credits and aborts the scene first', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  const how: Array<[string, boolean]> = [];
+  void r.credits.show((h) => how.push([h, m.signal!.aborted]), { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play } });
+  await r.cards();
+  for (let n = 0; n < 2000 && m.log.length === 0; n++) c.frames(1);
+  press('Escape');
+  assert.deepEqual(how, [['closed', true]]);
+  assert.ok(!r.root.classList.contains('snap'));
+  m.fail(new Error('aborted'));
+  await r.flush();
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test('the wheel cannot scroll the roll past a mid-roll scene still to play', async (t) => {
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play } });
+  await r.cards();
+  const wheel = (r.credits as unknown as { onWheel: (e: { deltaY: number }) => void }).onWheel;
+  wheel({ deltaY: 100_000 });
+  assert.equal(offset(r), Number(pauseAt(0.35).toFixed(1)));
+  c.frames(1);
+  assert.deepEqual(m.log, ['play']);
+  r.credits.hide();
+});
+
 test("a close reports how it ended: Escape is 'closed', so it never leads on to the next episode (add-episode-select D11)", async (t) => {
   const r = rig(t);
   const how: string[] = [];

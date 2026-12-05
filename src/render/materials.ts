@@ -221,13 +221,13 @@ export function createMaterials(textureSize: number, anisotropy: number): Materi
   return buildMaterialsFromSets(sets, anisotropy);
 }
 
-/** Load all photo slots in parallel; a failing slot logs once and is left out (procedural fallback). */
-async function loadPhotos(anisotropy: number, baseUrl: string): Promise<PhotoLoads> {
+/** Load the photo slots in parallel; a failing slot logs once and is left out (procedural fallback). */
+async function loadPhotos(anisotropy: number, baseUrl: string, slots: readonly PhotoSlotKey[]): Promise<PhotoLoads> {
   const out: PhotoLoads = {};
   // ?proctex: skip photo textures for a before/after comparison with the procedural set.
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('proctex')) return out;
   await Promise.all(
-    PHOTO_SLOT_KEYS.map(async (key) => {
+    slots.map(async (key) => {
       try {
         out[key] = await loadPhotoTextures(PHOTO_SLOTS[key], baseUrl, anisotropy);
       } catch (err) {
@@ -318,10 +318,16 @@ export function disposeMaterials(materials: Materials): void {
 
 /**
  * Procedural sets (worker) and photo textures (images) load in parallel; resolves when both settle.
- * Slots whose images fail use their manifest fallback generator.
+ * Slots whose images fail use their manifest fallback generator, and so do slots left out of `photoSlots` (a scene that
+ * shows only a few finishes, ep02-ending-and-credits D1).
  */
-export async function createMaterialsAsync(textureSize: number, anisotropy: number, baseUrl: string = import.meta.env.BASE_URL): Promise<Materials> {
-  const [sets, photos] = await Promise.all([generateSetsAsync(textureSize), loadPhotos(anisotropy, baseUrl)]);
+export async function createMaterialsAsync(
+  textureSize: number,
+  anisotropy: number,
+  baseUrl: string = import.meta.env.BASE_URL,
+  photoSlots: readonly PhotoSlotKey[] = PHOTO_SLOT_KEYS,
+): Promise<Materials> {
+  const [sets, photos] = await Promise.all([generateSetsAsync(textureSize), loadPhotos(anisotropy, baseUrl, photoSlots)]);
   return buildMaterialsFromSets(sets, anisotropy, photos);
 }
 

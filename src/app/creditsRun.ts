@@ -1,19 +1,44 @@
 /**
- * The end credits as the shell runs them (end-credits spec; openspec post-credits-two-weeks-before D2, D3, D10). From
- * the slice: the last scene's score carries under the headline cards and fades with the last one, the post-credits scene
- * plays between the cards and the scroll, and the menu theme comes in under the scroll. From the title menu: the credits
- * alone. This module sits in the entry chunk, so it only imports types.
+ * The end credits as the shell runs them (end-credits spec; openspec post-credits-two-weeks-before D2, D3, D10;
+ * ep02-ending-and-credits D3, D5, D6). Each episode's credits name their scene (`postCredits`), which the shell builds.
+ *
+ * Episode 1 (the Topside call, `afterCards`): the last scene's score carries under the headline cards and fades with the
+ * last one, the scene plays between the cards and the scroll, and the menu theme comes in under the scroll.
+ *
+ * Episode 2 (the Security Room): the scene is prepared during the episode's last scene (`prepare`), starts its office
+ * radio before the cut (`startCarry`), opens the credits (`prelude`) and returns mid-roll (`midRoll`). No score is
+ * carried, and the menu theme is held until the credits close, when the radio fades out.
+ *
+ * From the title menu: the credits alone. This module sits in the entry chunk, so it only imports types.
  */
 import type { MenuMusic } from '../audio/menuMusic.ts';
 import type { ScorePlayer } from '../audio/scorePlayer.ts';
-import type { TopsideCall } from '../cinematic/topsideCall.ts';
 import type { EventBus } from '../core/events.ts';
-import type { CreditsInterlude, EndCredits, EpisodeCredits } from '../ui/credits.ts';
+import type { CreditsInterlude, CreditsShowOptions as OverlayOptions, EndCredits, EpisodeCredits } from '../ui/credits.ts';
 
 /** Seconds the last scene's score takes to fade out, and the menu theme to fade in. */
 export const CREDITS_SCORE_FADE = 3;
+/** Fade-in of a scene's carried sound when the credits open without an episode lead-in to start it. */
+const CARRY_FADE_IN = 0.3;
 
-export type CreditsScene = Pick<TopsideCall, 'prepare' | 'play' | 'dispose'>;
+/**
+ * A credits scene (ep02-ending-and-credits D3): loaded by `prepare`, freed by `dispose`, and any of the parts the
+ * credits can play. Every `signal` aborts when the credits close.
+ */
+export interface CreditsScene {
+  prepare(): Promise<void>;
+  dispose(): void;
+  /** Covers the screen before the first headline card. */
+  prelude?(signal: AbortSignal): Promise<void>;
+  /** The credits fade from the game to black over this many seconds before the prelude, instead of cutting in. */
+  readonly fadeIn?: number;
+  /** Plays between the last headline card and the roll (the Topside call). */
+  afterCards?(signal: AbortSignal): Promise<void>;
+  /** Interrupts the roll at `at` (0 to 1) of its travel. */
+  midRoll?: { readonly at: number; play(signal: AbortSignal): Promise<void> } | undefined;
+  /** Sound the scene keeps playing under the whole showing in place of a score (the office radio). */
+  carry?: { start(fadeIn: number): void; fadeOut(seconds: number): void };
+}
 
 export interface CreditsRunDeps {
   /** The credits overlay (a lazy chunk). */
@@ -22,8 +47,11 @@ export interface CreditsRunDeps {
   credits(episode: string): Promise<EpisodeCredits>;
   /** The roll after `episode` ran to its end (not closed early): the shell may offer the next episode (D7). */
   rollEnded?(episode: string): void;
-  /** The post-credits scene, not yet prepared (a lazy chunk). `sessionGone` resolves once no session holds `#game`. */
-  createScene(sessionGone: () => Promise<void>): Promise<CreditsScene>;
+  /**
+   * The scene a `postCredits` id names, not yet prepared (a lazy chunk), or null for an id the shell does not know.
+   * `sessionGone` resolves once no session holds `#game`.
+   */
+  createScene(id: string, sessionGone: () => Promise<void>): Promise<CreditsScene | null>;
   menuMusic: Pick<MenuMusic, 'hold'>;
   /** The score the last session left behind, if any. */
   score(): Pick<ScorePlayer, 'playing' | 'fadeOutAll'> | null;
@@ -51,12 +79,36 @@ export interface CreditsRun {
   show(opts?: CreditsShowOptions): Promise<void>;
   /** The last scene's score is playing under the credits, so entering the title must not stop it. */
   readonly carriesScore: boolean;
+  /**
+   * Build and prepare `episode`'s credits scene ahead of its end (D6). At most one is kept: preparing another
+   * episode's frees the first.
+   */
+  prepare(episode: string): void;
+  /** Start the sound `episode`'s scene carries under its credits, fading in over `seconds` (D5), preparing it if need be. */
+  startCarry(episode: string, seconds: number): void;
+  /** The session ended without reaching the credits: free the scene prepared for them, if any. */
+  discard(): void;
+}
+
+/** A credits scene being made for one episode's credits. */
+interface Slot {
+  readonly episode: string;
+  /** The scene, made but not necessarily prepared; null when the episode has none. Never rejects. */
+  readonly ready: Promise<CreditsScene | null>;
+  made: CreditsScene | null;
+  disposed: boolean;
+  /** Its carried sound has been asked to start. */
+  carrying: boolean;
+  dispose(): void;
+  releasePreparation(): void;
 }
 
 export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
   let open = false;
   let carriesScore = false;
   let themeHeld = false;
+  /** Prepared for an episode's end and not yet adopted by a showing (D6). */
+  let prepared: Slot | null = null;
 
   const fadeScore = (): void => {
     if (!carriesScore) return;
@@ -80,76 +132,162 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
       });
     });
 
-  /** The post-credits scene for one showing of the credits: prepared from now, played when the cards end. */
-  function sliceScene(): { interlude: CreditsInterlude; dispose: () => void } {
-    const releasePreparation = deps.holdPreparation();
-    let scene: CreditsScene | null = null;
-    let disposed = false;
-    let scoreSilent = Promise.resolve();
-    const ready = deps.createScene(sessionGone).then((made) => {
-      scene = made;
-      if (disposed) made.dispose();
-      // A failure is reported by `play`.
-      else made.prepare().catch(() => undefined);
-      return made;
-    });
-    ready.catch(() => undefined);
-    return {
-      interlude: {
-        lastCardOut: () => {
-          if (!carriesScore) return;
-          scoreSilent = new Promise((resolve) => setTimeout(resolve, CREDITS_SCORE_FADE * 1000));
-          fadeScore();
-        },
-        play: async (signal) => {
-          try {
-            // The screen stays black until the score has gone: the scene opens on its card in silence.
-            await scoreSilent;
-            if (signal.aborted) return;
-            await (await ready).play(signal);
-          } finally {
-            // Played through or skipped as unplayable, the theme takes over. A close has seen to it already.
-            if (!signal.aborted) {
-              releaseTheme();
-              releasePreparation();
-            }
-          }
-        },
+  /** Make `episode`'s credits scene (the one its `postCredits` names) and start preparing it at once. */
+  function makeSlot(episode: string): Slot {
+    const release = deps.holdPreparation();
+    let released = false;
+    const slot: Slot = {
+      episode,
+      made: null,
+      disposed: false,
+      carrying: false,
+      ready: deps
+        .credits(episode)
+        .then((data) => (data.postCredits ? deps.createScene(data.postCredits, sessionGone) : null))
+        .then((made) => {
+          slot.made = made;
+          if (!made) return null;
+          if (slot.disposed) made.dispose();
+          // A failure is reported by whatever plays it.
+          else made.prepare().catch(() => undefined);
+          return made;
+        })
+        .catch(() => null),
+      releasePreparation: () => {
+        if (released) return;
+        released = true;
+        release();
       },
       dispose: () => {
-        disposed = true;
-        // Also silences a bass hit still ringing under the scroll.
-        scene?.dispose();
-        releasePreparation();
+        slot.disposed = true;
+        // Also silences a bass hit still ringing under the scroll, and the carried radio.
+        slot.made?.dispose();
+        slot.releasePreparation();
+      },
+    };
+    return slot;
+  }
+
+  /** The scene prepared for `episode`'s credits, taken by the showing that plays it. */
+  function adopt(episode: string): Slot | null {
+    const slot = prepared;
+    prepared = null;
+    if (slot && slot.episode !== episode) {
+      slot.dispose();
+      return null;
+    }
+    return slot;
+  }
+
+  /**
+   * Episode 1's way (post-credits-two-weeks-before D2): the scene is still being made when the credits open, so only its
+   * `afterCards` is offered, and the score carried under the cards fades with the last one.
+   */
+  function afterCardsInterlude(slot: Slot): CreditsInterlude {
+    let scoreSilent = Promise.resolve();
+    return {
+      lastCardOut: () => {
+        if (!carriesScore) return;
+        scoreSilent = new Promise((resolve) => setTimeout(resolve, CREDITS_SCORE_FADE * 1000));
+        fadeScore();
+      },
+      play: async (signal) => {
+        try {
+          // The screen stays black until the score has gone: the scene opens on its card in silence.
+          await scoreSilent;
+          if (signal.aborted) return;
+          const scene = await slot.ready;
+          if (!scene?.afterCards) throw new Error('credits: no scene to play after the cards');
+          await scene.afterCards(signal);
+        } finally {
+          // Played through or skipped as unplayable, the theme takes over. A close has seen to it already.
+          if (!signal.aborted) {
+            releaseTheme();
+            slot.releasePreparation();
+          }
+        }
       },
     };
   }
+
+  /** The parts of a scene already made, mapped onto the overlay's options (D3). */
+  function sceneParts(slot: Slot, scene: CreditsScene): Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll'> {
+    const parts: Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll'> = {};
+    if (scene.prelude) parts.prelude = (signal) => scene.prelude!(signal);
+    if (scene.prelude && scene.fadeIn) parts.fadeIn = scene.fadeIn;
+    if (scene.afterCards) parts.interlude = afterCardsInterlude(slot);
+    if (scene.midRoll) parts.midRoll = { at: scene.midRoll.at, play: (signal) => scene.midRoll!.play(signal) };
+    return parts;
+  }
+
+  const prepare = (episode: string): Slot => {
+    if (prepared?.episode === episode && !prepared.disposed) return prepared;
+    prepared?.dispose();
+    return (prepared = makeSlot(episode));
+  };
 
   return {
     get carriesScore() {
       return carriesScore;
     },
+    prepare: (episode) => void prepare(episode),
+    startCarry: (episode, seconds) => {
+      // Once the credits have opened, the showing has seen to it.
+      if (open) return;
+      const slot = prepare(episode);
+      if (slot.carrying) return;
+      slot.carrying = true;
+      void slot.ready.then((scene) => {
+        if (!slot.disposed) scene?.carry?.start(seconds);
+      });
+    },
+    discard: () => {
+      prepared?.dispose();
+      prepared = null;
+    },
     show(opts = {}) {
       if (open) return Promise.resolve();
       open = true;
+      const episode = opts.episode ?? 'ep01';
       const afterSlice = opts.instant === true || opts.fromSlice === true;
-      carriesScore = afterSlice && deps.score()?.playing === true;
-      const scene = opts.fromSlice ? sliceScene() : null;
-      // The theme stays silent under the carried score, and until the scene is over.
-      if (carriesScore || scene) {
+      // A scene prepared for this episode's end is played; one prepared for another is freed.
+      const adopted = adopt(episode);
+      const slot = opts.fromSlice ? (adopted ?? makeSlot(episode)) : null;
+      if (!opts.fromSlice) adopted?.dispose();
+      // A scene that carries its own sound never has a score under it (D5).
+      carriesScore = afterSlice && !slot?.carrying && !slot?.made?.carry && deps.score()?.playing === true;
+      // The theme stays silent under the carried score, and until the scene is over (or, carrying, until the close).
+      if (carriesScore || slot) {
         themeHeld = true;
         deps.menuMusic.hold(true);
       }
       const end = (): void => {
         open = false;
         fadeScore();
+        // The carried sound fades as the theme comes back, as Episode 1's score hands over to it.
+        slot?.made?.carry?.fadeOut(CREDITS_SCORE_FADE);
         releaseTheme();
-        scene?.dispose();
+        slot?.dispose();
       };
-      const episode = opts.episode ?? 'ep01';
-      return Promise.all([deps.load(), deps.credits(episode)])
-        .then(([credits, data]) =>
-          credits.show(
+      // A prepared scene is made by now (or about to be): the credits open with all its parts. Otherwise its parts
+      // are not known yet, and only the scene after the cards is offered (Episode 1).
+      const known = adopted ? adopted.ready : Promise.resolve(undefined);
+      return Promise.all([deps.load(), deps.credits(episode), known])
+        .then(([credits, data, scene]) => {
+          let parts: Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll'> = {};
+          if (slot && scene === undefined) parts = { interlude: afterCardsInterlude(slot) };
+          else if (slot && scene) {
+            parts = sceneParts(slot, scene);
+            if (scene.carry) {
+              // Its sound replaces any score: it never carries one, and its own starts now if the episode did not.
+              fadeScore();
+              if (!slot.carrying) {
+                slot.carrying = true;
+                scene.carry.start(CARRY_FADE_IN);
+              }
+            }
+          }
+          return credits.show(
             (how) => {
               // The episode is over: closing its credits, even before they have covered the screen, ends the game at once,
               // so it is never seen again (end-credits spec). Before the score fades, so the session leaves it playing.
@@ -163,10 +301,10 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
               credits: data,
               ...(opts.instant !== undefined ? { instant: opts.instant } : {}),
               ...(opts.fromSlice !== undefined ? { fromSlice: opts.fromSlice } : {}),
-              ...(scene ? { interlude: scene.interlude } : {}),
+              ...parts,
             },
-          ),
-        )
+          );
+        })
         .catch((err: unknown) => {
           end();
           console.error('[credits]', err);

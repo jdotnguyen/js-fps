@@ -1,14 +1,67 @@
 {
   "headline": [
     { "eyebrow": "SECTION 07 // DEPTH 3,840M", "title": "THALASSA", "accent": true },
-    { "eyebrow": "DIRECTED & CREATED BY", "title": "JUSTIN NGUYEN" }
+    { "eyebrow": "DIRECTED & CREATED BY", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "STORY, DESIGN & PROGRAMMING", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "ENGINE & RENDERING", "title": "JUSTIN NGUYEN", "subtitle": "JUST-IN-TIME 3D ENGINE // J00K80" },
+    { "eyebrow": "MUSIC & SOUND DESIGN", "title": "JUSTIN NGUYEN", "subtitle": "\"PRESSURE\" · \"TAG FM\"" }
   ],
   "sections": [
     {
+      "title": "Original Music",
+      "entries": [
+        { "role": "Main Theme", "name": "\"Pressure\"" },
+        { "role": "Security Office Radio", "name": "\"TAG FM\"" }
+      ]
+    },
+    {
+      "title": "Likeness",
+      "entries": [
+        { "role": "Research Scientist Dr. Josh Burrill", "name": "Josh Burrill" },
+        { "role": "Security Chief Katie Heins", "name": "Katie Heins" }
+      ]
+    },
+    {
       "title": "3D Models",
       "models": [
-        { "asset": "Nathan Animated 003 - Walking 3D Man", "author": "Renderpeople", "licence": "CC BY 4.0", "usedAs": "Josh Burrill's Body" }
+        { "asset": "Nathan Animated 003 - Walking 3D Man", "author": "Renderpeople", "licence": "CC BY 4.0", "usedAs": "Josh Burrill's Body" },
+        { "asset": "Black Squad Soldier Character", "author": "goaldam.ron", "licence": "Sketchfab Standard", "usedAs": "Jay's Body" },
+        { "asset": "BS-V1 Cyborg", "author": "Blue Spirit", "licence": "CC BY 4.0", "usedAs": "Katie Heins' Body" },
+        { "asset": "A Man in suit", "author": "anuragk1229", "licence": "CC BY 4.0", "usedAs": "Director Hale's Body" },
+        { "asset": "elegant woman", "author": "adri8restuz", "licence": "CC BY 4.0", "usedAs": "Priya Anand's Body" },
+        { "asset": "scientist", "author": "Geont", "licence": "CC BY 4.0", "usedAs": "Freight Scientist" },
+        { "asset": "source scientist", "author": "ค Ⓡℝ𝐎𝐠𝓐ⓝ𝐓𝐚Ŝ Ｐ３𝐃➆", "licence": "CC BY 4.0", "usedAs": "Research Crew" },
+        { "asset": "Security Guard - Rigged 3D Model", "author": "Q.SARDOR", "licence": "CC BY 4.0", "usedAs": "Dead Guard" },
+        { "asset": "Carla Rigged 001 - Rigged 3D Business Women", "author": "Renderpeople", "licence": "CC BY 4.0", "usedAs": "Research Crew" },
+        { "asset": "Zombie Monster Walk", "author": "LostBoyz2078", "licence": "CC BY-NC 4.0", "usedAs": "The Stalker" },
+        { "asset": "monster juggernaut", "author": "sanyaork", "licence": "CC BY 4.0", "usedAs": "The Juggernaut" },
+        { "asset": "AnimatedPistol", "author": "JUST", "licence": "CC BY 4.0", "usedAs": "Jay's Pistol" },
+        { "asset": "Heckler & Koch USP Pistol", "author": "Urpo", "licence": "CC BY 4.0", "usedAs": "Sidearm" },
+        { "asset": "Laboratory Cabinet Storage PBR Low Poly Free", "author": "Naked Singularity Studio", "licence": "CC BY 4.0", "usedAs": "Lab Cabinet" },
+        { "asset": "Free CC0 Industrial 3D Models", "author": "3dmodelscc0", "licence": "CC0", "usedAs": "Industrial Props" },
+        { "asset": "area 9 golf cart", "author": "maxdragonn", "licence": "CC BY 4.0", "usedAs": "Dock Golf Cart" },
+        { "asset": "Commercial Cart", "author": "Sean Thomas", "licence": "CC BY 4.0", "usedAs": "Spine Carts" },
+        { "asset": "Ocean floor scene", "author": "teacherap123", "licence": "CC BY 4.0", "usedAs": "Sea Floor" },
+        { "asset": "Kilo-class Submarine", "author": "spacelynxcanfly", "licence": "CC BY 4.0", "usedAs": "Supply Submarine" }
+      ]
+    },
+    {
+      "title": "Motion Capture",
+      "entries": [
+        { "role": "Universal Animation Library", "name": "Quaternius (CC0)" },
+        { "role": "Motion Capture Database", "name": "Carnegie Mellon University Graphics Lab" },
+        { "role": "Research Motion Dataset 1 & 2", "name": "Bandai Namco Research Inc. (CC BY-NC 4.0)" },
+        { "role": "Zombie Walk Animation", "name": "LostBoyz2078 (CC BY-NC 4.0)" }
+      ]
+    },
+    {
+      "title": "Textures & Surface Materials",
+      "entries": [
+        { "role": "PaintedMetal, DiamondPlate, Rubber & Tiles", "name": "ambientCG (CC0)" },
+        { "role": "Concrete Wall & Brushed Concrete", "name": "Poly Haven (CC0)" },
+        { "role": "Industrial Metal Surfaces", "name": "TextureCan (CC0)" }
       ]
     }
-  ]
+  ],
+  "postCredits": "security_room"
 }

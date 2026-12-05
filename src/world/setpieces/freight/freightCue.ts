@@ -43,6 +43,30 @@ export interface CueInput {
   occlude?: boolean;
   echo?: boolean;
   hall?: HallBounds;
+  /** Where the player hears from. With the hall known, the Stalker fades out as they get away from it (`stalkerReach`). */
+  listener?: CuePoint;
+}
+
+/**
+ * How far outside the hall the Stalker is heard (ep02-ending-and-credits): at full strength up to `STALKER_HEARD_NEAR` m
+ * out (the exit vestibule, looking back through the grille), gone by `STALKER_HEARD_FAR` m. Its cues skip occlusion and
+ * carry far so they fill the hall; without this, its prowl after the escape thudded through the walls across the wing,
+ * out to the R16a platform 20 m away.
+ */
+export const STALKER_HEARD_NEAR = 8;
+export const STALKER_HEARD_FAR = 16;
+
+/** How far a point is outside the hall's floor plan, m (0 inside it). */
+export function outsideHall(p: CuePoint, hall: HallBounds): number {
+  const dx = Math.max(hall.x0 - p.x, 0, p.x - hall.x1);
+  const dz = Math.max(hall.z0 - p.z, 0, p.z - hall.z1);
+  return Math.hypot(dx, dz);
+}
+
+/** The share of the Stalker's loudness a listener there hears: 1 in and near the hall, easing to 0 away from it. */
+export function stalkerReach(listener: CuePoint, hall: HallBounds): number {
+  const u = Math.min(1, Math.max(0, (outsideHall(listener, hall) - STALKER_HEARD_NEAR) / (STALKER_HEARD_FAR - STALKER_HEARD_NEAR)));
+  return 1 - u * u * (3 - 2 * u);
 }
 
 const ECHO_SOUNDS = new Set<string>(['freightRackCollapse', 'freightCageSmash', 'freightHopperScrape', 'freightBinCrash', 'freightGrilleRaise']);
@@ -55,10 +79,13 @@ export function nearestWall(v: number, lo: number, hi: number, inset = ECHO_WALL
   return v < (lo + hi) / 2 ? lo + inset : hi - inset;
 }
 
-/** The plays for one cue: the sound itself, then (with `echo` and a known hall) a copy off the nearest X wall and one off the nearest Z wall. */
+/** The plays for one cue (none for the Stalker far from its hall): the sound itself, then (with `echo` and a known hall) a copy off the nearest X wall and one off the nearest Z wall. */
 export function freightCuePlays(cue: CueInput): CuePlay[] {
-  const wantsEcho = cue.echo ?? (cue.sound.startsWith('stalker') || ECHO_SOUNDS.has(cue.sound));
-  const gain = cue.gain ?? 1;
+  const stalker = cue.sound.startsWith('stalker');
+  const wantsEcho = cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound));
+  const reach = stalker && cue.hall && cue.listener && !STATION_WIDE_SOUNDS.has(cue.sound) ? stalkerReach(cue.listener, cue.hall) : 1;
+  if (reach <= 0) return [];
+  const gain = (cue.gain ?? 1) * reach;
   const direct: CuePlay = { gain, reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42), ...(cue.at ? { at: cue.at } : {}), ...(cue.occlude !== undefined ? { occlude: cue.occlude } : {}) };
   // A station-wide sound is heard at the player, so it has no walls to echo off.
   if (!wantsEcho || !cue.at || !cue.hall || STATION_WIDE_SOUNDS.has(cue.sound)) return [direct];

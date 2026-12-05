@@ -11,18 +11,14 @@ import { episodeDir, episodeIds } from './contentFolders.ts';
 import { validateCredits, type EpisodeCredits } from './types/credits.ts';
 
 /**
- * Rows the roll leaves out, by asset. Each needs a reason; remove a row once an episode credits it.
- * These crew bodies and the Juggernaut were imported without a roll entry; adding them changes the roll the player
- * sees, so it is left to its own change.
+ * Rows no roll credits, by asset. Each needs a reason; remove a row once an episode credits it. An episode's roll lists
+ * only what it loads (src/data/creditsUsage.test.ts), so a row no episode loads stays here.
  */
 const NOT_IN_ROLL = new Set([
-  'Eric Rigged 001 - Rigged 3D Business Man',
-  'Carla Rigged 001 - Rigged 3D Business Women',
-  'Claudia Rigged 002 - 3D Rigged Business Women',
-  'Security Guard - Rigged 3D Model',
-  'monster juggernaut',
-  // Jay's first-person body: only the body-awareness sandbox shows it so far. The episode that first uses it credits it.
-  'Black Squad Soldier Character',
+  // The walkable lab sandbox: only `?level=lab` loads it, never an episode (ep02-ending-and-credits 6.3, 2026-12-05).
+  'Location underground laboratory',
+  // No clip in the mocap core or any character pack is baked from it (ep02-ending-and-credits 6.3, 2026-12-05).
+  '100STYLE',
 ]);
 
 interface Row {

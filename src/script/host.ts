@@ -200,8 +200,18 @@ export interface SequenceHost {
   takeItem?(id: string): boolean;
   /** Record a checkpoint in the game (autosave, toast). */
   checkpoint?(id: string, label: string | undefined): void;
-  /** The running episode is over: record it, autosave, and roll its credits (episode-progression spec). */
-  endEpisode?(): void;
+  /**
+   * The running episode is over: record it, autosave, and roll its credits (episode-progression spec). `instant`: the
+   * screen is not black, so the credits cover it at the cut (ep02-ending-and-credits D5).
+   */
+  endEpisode?(opts?: { instant: true }): void;
+  /**
+   * `endEpisode`'s lead-in (ep02-ending-and-credits D5): start the sound the episode's credits scene carries, fading in
+   * over `seconds`, while the session's music and ambience fade out under it.
+   */
+  leadOut?(seconds: number): void;
+  /** Build and load the running episode's credits scene ahead of its end (ep02-ending-and-credits D6). */
+  prepareCredits?(): void;
   /**
    * NPC and transform actions (ADR-0006/0011): resolves when the action is finished.
    * A skipped scene sends `instant: true`: apply the end state now (teleport, final pose).

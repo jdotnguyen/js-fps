@@ -65,11 +65,13 @@ class FakeGain extends FakeNode {
 }
 
 class FakeBiquad extends FakeNode {
+  readonly type: BiquadFilterType;
   readonly frequency: FakeParam;
   readonly Q: FakeParam;
   readonly gain: FakeParam;
-  constructor(ctx: FakeAudioContext, opts: { frequency?: number; Q?: number; gain?: number } = {}) {
+  constructor(ctx: FakeAudioContext, opts: { type?: BiquadFilterType; frequency?: number; Q?: number; gain?: number } = {}) {
     super(ctx, 'biquad');
+    this.type = opts.type ?? 'lowpass';
     this.frequency = new FakeParam(opts.frequency ?? 350);
     this.Q = new FakeParam(opts.Q ?? 1);
     this.gain = new FakeParam(opts.gain ?? 0);
@@ -83,7 +85,19 @@ class FakeCompressor extends FakeNode {
 }
 
 class FakeWaveShaper extends FakeNode {
-  constructor(ctx: FakeAudioContext) { super(ctx, 'waveshaper'); }
+  readonly curve: Float32Array | null;
+  constructor(ctx: FakeAudioContext, opts: { curve?: Float32Array } = {}) {
+    super(ctx, 'waveshaper');
+    this.curve = opts.curve ?? null;
+  }
+}
+
+class FakeDelay extends FakeNode {
+  readonly delayTime: FakeParam;
+  constructor(ctx: FakeAudioContext, opts: { delayTime?: number } = {}) {
+    super(ctx, 'delay');
+    this.delayTime = new FakeParam(opts.delayTime ?? 0);
+  }
 }
 
 export class FakeSource extends FakeNode {
@@ -117,6 +131,15 @@ export class FakeSource extends FakeNode {
     this.ended = true;
     this.onended?.();
     for (const fn of this.listeners) fn();
+  }
+}
+
+/** An oscillator: a source with a frequency (an LFO in the tests). */
+export class FakeOscillator extends FakeSource {
+  readonly frequency: FakeParam;
+  constructor(ctx: FakeAudioContext, opts: { frequency?: number } = {}) {
+    super(ctx, {});
+    this.frequency = new FakeParam(opts.frequency ?? 440);
   }
 }
 
@@ -227,7 +250,7 @@ export function pathGain(from: FakeNode, to: FakeNode): number {
 /** Install the fakes as globals so `new AudioContext()` etc. work in Node. Returns an uninstall function. */
 export function installFakeWebAudio(): () => void {
   const g = globalThis as Record<string, unknown>;
-  const names = ['AudioContext', 'GainNode', 'BiquadFilterNode', 'DynamicsCompressorNode', 'ConvolverNode', 'WaveShaperNode', 'AudioBufferSourceNode', 'PannerNode'] as const;
+  const names = ['AudioContext', 'GainNode', 'BiquadFilterNode', 'DynamicsCompressorNode', 'ConvolverNode', 'WaveShaperNode', 'AudioBufferSourceNode', 'PannerNode', 'DelayNode', 'OscillatorNode'] as const;
   const prev = names.map((n) => g[n]);
   g.AudioContext = FakeAudioContext;
   g.GainNode = FakeGain;
@@ -237,5 +260,7 @@ export function installFakeWebAudio(): () => void {
   g.WaveShaperNode = FakeWaveShaper;
   g.AudioBufferSourceNode = FakeSource;
   g.PannerNode = FakePanner;
+  g.DelayNode = FakeDelay;
+  g.OscillatorNode = FakeOscillator;
   return () => names.forEach((n, i) => (g[n] = prev[i]));
 }

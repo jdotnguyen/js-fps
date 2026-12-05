@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { episodeDir, episodeIds } from '../contentFolders.ts';
 import { levelFileIds } from '../levels/readLevel.ts';
-import { nextEpisode, validateEpisodes } from './episode.ts';
+import { episodeOfLevel, nextEpisode, validateEpisodes } from './episode.ts';
 import { STOCK_AMMO } from '../../game/loadout.ts';
 import { MAX_HP } from '../../actors/vitals.ts';
 
@@ -22,6 +22,10 @@ test('episodes: the shipped manifests validate with both episodes playable in nu
   assert.deepEqual(list[1]!.startLoadout, { weapons: ['pistol'], ammo: { pistol: STOCK_AMMO.pistol }, health: MAX_HP, items: [] });
   assert.equal(nextEpisode(list, 'ep01')?.id, 'ep02');
   assert.equal(nextEpisode(list, 'ep02'), null);
+  // A developer URL names a level: it plays as the episode that starts there, so its ending rolls that episode's credits.
+  assert.equal(episodeOfLevel(list, 'research_wing')?.id, 'ep02');
+  assert.equal(episodeOfLevel(list, 'slice01')?.id, 'ep01');
+  assert.equal(episodeOfLevel(list, 'kit_test'), null);
 });
 
 test("episodes: Episode 1's stock loadout is what a new game gives today (D11)", () => {

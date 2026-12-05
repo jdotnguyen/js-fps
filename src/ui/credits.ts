@@ -23,6 +23,33 @@ export interface CreditsInterlude {
   play: (signal: AbortSignal) => Promise<void>;
 }
 
+/**
+ * A scene that interrupts the scrolling roll (ep02-ending-and-credits D4): when the roll has travelled `at` (0 to 1) of
+ * its way, it pauses there, hidden, and the picture hard-cuts to `play`; when that settles, it hard-cuts back and the
+ * roll scrolls on from the same place. A rejection resumes the roll at once. `signal` aborts when the credits close.
+ */
+export interface CreditsMidRoll {
+  at: number;
+  play: (signal: AbortSignal) => Promise<void>;
+}
+
+/** What one showing of the credits plays besides its cards and roll. */
+export interface CreditsShowOptions {
+  credits: EpisodeCredits;
+  instant?: boolean;
+  fromSlice?: boolean;
+  /** Plays before the first headline card, entered and left by hard cuts (ep02-ending-and-credits D4). */
+  prelude?: (signal: AbortSignal) => Promise<void>;
+  /**
+   * With a prelude: the credits fade in over the game to plain black over this many seconds, and only then does the
+   * prelude play (the fade to black at the end of Episode 2). The returned promise settles once the fade is done.
+   */
+  fadeIn?: number;
+  /** Plays between the last headline card and the roll, after a fade to black (the Topside call). */
+  interlude?: CreditsInterlude;
+  midRoll?: CreditsMidRoll;
+}
+
 /** Longest wait for the credits' fade-in (`#credits` opacity, 700 ms in credits.css) before calling them shown. */
 const COVER_FALLBACK_MS = 900;
 const CARD_IN_MS = 900;
@@ -96,6 +123,9 @@ export class EndCredits {
   private scrollEndY = 0;
   private scrollStarted = false;
   private scrollDone = false;
+  /** The mid-roll scene still to play, and the roll offset it plays at (set when the scroll starts). */
+  private midRoll: CreditsMidRoll | null = null;
+  private midRollY: number | null = null;
 
   /** This showing's episode credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
   private credits: EpisodeCredits = { headline: [], sections: [] };
@@ -151,7 +181,7 @@ export class EndCredits {
    * is already black at the end of the slice. The cutscene has already shown the title, so this path starts on the
    * director credit.
    */
-  show(onClose: ((how: CreditsClose) => void) | undefined, opts: { credits: EpisodeCredits; instant?: boolean; fromSlice?: boolean; interlude?: CreditsInterlude }): Promise<void> {
+  show(onClose: ((how: CreditsClose) => void) | undefined, opts: CreditsShowOptions): Promise<void> {
     if (this.active) return Promise.resolve();
     this.active = true;
     this.credits = opts.credits;
@@ -162,11 +192,17 @@ export class EndCredits {
     this.scrollDone = false;
     this.scrollMask = null;
     this.scrollTrack = null;
+    this.midRoll = opts.midRoll ?? null;
+    this.midRollY = null;
     this.stage.replaceChildren();
 
     this.root.hidden = false;
-    this.root.classList.toggle('instant', opts.instant === true);
-    if (opts.instant) this.root.classList.add('visible');
+    // A fade to black before a prelude: plain black, nothing on it, fading in over the game.
+    const cover = opts.prelude && opts.fadeIn ? opts.fadeIn : 0;
+    this.root.style.setProperty('--credits-cover', `${cover}s`);
+    this.root.classList.toggle('covering', cover > 0);
+    this.root.classList.toggle('instant', opts.instant === true && cover === 0);
+    if (opts.instant && cover === 0) this.root.classList.add('visible');
     else {
       requestAnimationFrame(() => {
         if (this.active) this.root.classList.add('visible');
@@ -181,7 +217,17 @@ export class EndCredits {
     this.startVisorLoop();
     const headline = this.credits.headline;
     const cards = opts.instant || opts.fromSlice ? headline.slice(1) : headline;
-    void this.runSequence(cards, this.showing.signal, opts.interlude);
+    // The prelude covers the screen from the first frame: no card shows before it.
+    if (opts.prelude) this.enterScene();
+    const showing = this.showing.signal;
+    if (cover > 0) {
+      return this.wait(cover * 1000).then(() => {
+        if (showing.aborted) return;
+        this.root.classList.remove('covering');
+        void this.runSequence(cards, showing, opts.interlude, opts.prelude);
+      });
+    }
+    void this.runSequence(cards, showing, opts.interlude, opts.prelude);
     if (opts.instant) return Promise.resolve();
     return new Promise<void>((resolve) => {
       const done = (): void => {
@@ -216,11 +262,13 @@ export class EndCredits {
     removeEventListener('keyup', this.onKeyUp, { capture: true });
     this.root.removeEventListener('wheel', this.onWheel);
 
-    this.root.classList.remove('visible', 'instant');
+    this.root.classList.remove('visible', 'instant', 'covering');
     this.root.hidden = true;
     this.stage.replaceChildren();
     this.scrollMask = null;
     this.scrollTrack = null;
+    this.midRoll = null;
+    this.midRollY = null;
 
     const cb = this.onCloseCb;
     this.onCloseCb = null;
@@ -237,7 +285,11 @@ export class EndCredits {
     });
   }
 
-  private async runSequence(cards: readonly HeadlineCredit[], closed: AbortSignal, interlude?: CreditsInterlude): Promise<void> {
+  private async runSequence(cards: readonly HeadlineCredit[], closed: AbortSignal, interlude?: CreditsInterlude, prelude?: CreditsShowOptions['prelude']): Promise<void> {
+    if (prelude) {
+      await this.runScene(prelude, closed, 'prelude');
+      if (closed.aborted) return;
+    }
     const reduced = this.isReducedMotion();
     const fadeInMs = reduced ? 250 : CARD_IN_MS;
     const holdMs = reduced ? 1500 : CARD_HOLD_MS;
@@ -299,7 +351,37 @@ export class EndCredits {
 
   private endInterlude(): void {
     this.inInterlude = false;
-    this.root.classList.remove('interlude', 'fading');
+    this.root.classList.remove('interlude', 'fading', 'snap');
+  }
+
+  /**
+   * Hard-cut to a scene (ep02-ending-and-credits D4): the visor, controls, cards and roll vanish at once (`snap`, no
+   * transition), and keys other than Escape go nowhere.
+   */
+  private enterScene(): void {
+    this.inInterlude = true;
+    this.root.classList.add('interlude', 'snap');
+  }
+
+  /** Play a prelude or mid-roll scene, entered and left by hard cuts. A rejection only skips it. */
+  private async runScene(play: (signal: AbortSignal) => Promise<void>, closed: AbortSignal, what: string): Promise<void> {
+    this.enterScene();
+    try {
+      await play(closed);
+    } catch (err) {
+      if (!closed.aborted) console.warn(`[credits] ${what} skipped`, err);
+    }
+    if (!closed.aborted) this.endInterlude();
+  }
+
+  /** The roll has reached its mid-roll scene: hold it there, hidden, until the scene is over. */
+  private playMidRoll(): void {
+    const scene = this.midRoll;
+    const closed = this.showing?.signal;
+    this.midRoll = null;
+    this.midRollY = null;
+    if (!scene || !closed) return;
+    void this.runScene(scene.play, closed, 'mid-roll scene');
   }
 
   private startScroll(): void {
@@ -343,6 +425,10 @@ export class EndCredits {
     const trackH = track.scrollHeight;
     this.scrollY = maskH + 24;
     this.scrollEndY = -trackH - 40;
+    if (this.midRoll) {
+      const at = Math.min(1, Math.max(0, this.midRoll.at));
+      this.midRollY = this.scrollY - at * (this.scrollY - this.scrollEndY);
+    }
     this.scrollStarted = true;
     track.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
   }
@@ -358,11 +444,16 @@ export class EndCredits {
       const dt = Math.min(0.05, Math.max(0, t - lastT));
       lastT = t;
 
-      // Advance scrolling credits if Phase 2 is active.
-      if (this.scrollStarted && !this.scrollDone && this.scrollTrack) {
+      // Advance scrolling credits if Phase 2 is active. A mid-roll scene holds the roll still, and it cannot end then.
+      if (this.scrollStarted && !this.scrollDone && this.scrollTrack && !this.inInterlude) {
         const speed = SCROLL_PX_PER_SEC * (this.fastForward ? FAST_FORWARD_MULT : 1);
         this.scrollY -= speed * dt;
-        if (this.scrollY <= this.scrollEndY) {
+        if (this.midRollY !== null && this.scrollY <= this.midRollY) {
+          // However fast the roll was going, it stops on the point: fast-forward never skips the scene.
+          this.scrollY = this.midRollY;
+          this.scrollTrack.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
+          this.playMidRoll();
+        } else if (this.scrollY <= this.scrollEndY) {
           this.scrollY = this.scrollEndY;
           this.scrollDone = true;
           void this.wait(1200).then(() => {
@@ -480,9 +571,10 @@ export class EndCredits {
   };
 
   private readonly onWheel = (e: WheelEvent): void => {
-    if (!this.scrollStarted || this.scrollDone || !this.scrollTrack || !this.scrollMask) return;
+    if (!this.scrollStarted || this.scrollDone || !this.scrollTrack || !this.scrollMask || this.inInterlude) return;
     const maskH = this.scrollMask.clientHeight || window.innerHeight * 0.78;
-    this.scrollY = Math.min(maskH + 24, Math.max(this.scrollEndY, this.scrollY - e.deltaY * 0.65));
+    // Not past a mid-roll scene still to play: the next frame plays it there.
+    this.scrollY = Math.min(maskH + 24, Math.max(this.midRollY ?? this.scrollEndY, this.scrollY - e.deltaY * 0.65));
     this.scrollTrack.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
   };
 }

@@ -1043,9 +1043,36 @@ export const ACTIONS: Record<string, ActionDef> = {
   }),
 
   // The episode is over (episode-progression spec; add-episode-select D6). Was `endSlice`.
-  endEpisode: act({}, (_s, ctx) => {
-    ctx.host.events.emit('story:slice_end', {});
-    ctx.host.endEpisode?.();
+  // `leadIn` (ep02-ending-and-credits D5): for that many seconds before the cut, the credits scene's sound comes in
+  // while the session's music and ambience give way under it; the episode ends at the cut, after the lead-in.
+  endEpisode: act({ leadIn: optional(numRange(0, 1)) }, (s, ctx) => {
+    const end = (): void => {
+      ctx.host.events.emit('story:slice_end', {});
+      ctx.host.endEpisode?.(s.leadIn ? { instant: true } : undefined);
+    };
+    if (!s.leadIn) return end();
+    ctx.host.leadOut?.(s.leadIn);
+    const wait = timed(s.leadIn);
+    let ended = false;
+    const once = (): void => {
+      if (ended) return;
+      ended = true;
+      end();
+    };
+    return {
+      update(dt) {
+        if (!wait.update(dt)) return false;
+        once();
+        return true;
+      },
+      skip: once,
+    };
+  }),
+
+  // Build and load the running episode's credits scene ahead of its end (ep02-ending-and-credits D6). Instant.
+  prepareCredits: act({}, (_s, ctx) => {
+    if (!ctx.host.prepareCredits) return ctx.missing('prepareCredits');
+    ctx.host.prepareCredits();
   }),
 };
 
@@ -1073,6 +1100,11 @@ const SKIPS: Record<string, SkipFn> = {
   },
   cameraShake: NOOP,
   playerDamage: NOOP,
+  // Skipped before it starts: the episode ends at once, with no lead-in to wait for.
+  endEpisode: (s, ctx) => {
+    ctx.host.events.emit('story:slice_end', {});
+    ctx.host.endEpisode?.(s['leadIn'] ? { instant: true } : undefined);
+  },
   // A projection only lasts while its sequence plays; a skipped one has none to keep.
   voiceProject: NOOP,
   waitPlayerIn: NOOP,

@@ -162,10 +162,10 @@ import overheardJson from '../data/episodes/ep01/overheard.json';
 import creditsJson from '../data/episodes/ep01/credits.json';
 import { validateCredits } from '../data/types/credits.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
-import { EPISODES, episode as episodeManifest, episodeAfter } from './episodes.ts';
+import { EPISODES, episode as episodeManifest, episodeAfter, episodeForLevel } from './episodes.ts';
 import { OpeningRun, openingCinematicFor } from './openingCinematic.ts';
 import { createOpeningBlack, createOpeningSkip } from './openingCinematicDom.ts';
-import type { CreditsShowOptions } from './creditsRun.ts';
+import type { CreditsRun, CreditsShowOptions } from './creditsRun.ts';
 import type { ProfileStore } from '../game/profile.ts';
 import { DEFAULT_EPISODE } from '../game/game.ts';
 import roomFoleyJson from '../data/roomFoley.json';
@@ -213,6 +213,8 @@ export interface SessionShellDeps {
   launch: LaunchPlan;
   loading: LoadingScreen;
   showCredits: (opts?: CreditsShowOptions) => Promise<void>;
+  /** The credits' scenes, prepared and started ahead of an episode's end (ep02-ending-and-credits D5, D6). */
+  credits?: Pick<CreditsRun, 'prepare' | 'startCarry' | 'discard'>;
   /** The player's episode record (add-episode-select D4), shared with the title menu. */
   profile?: Pick<ProfileStore, 'complete'>;
   onQuitToTitle: () => void;
@@ -375,10 +377,10 @@ const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> 
 
 /**
  * The story jumps of Episode 2's acts (ep02-josh-arrival D7): `josh_*` in Josh's act, `jay_*` in Jay's. `anchor: null`
- * restarts `restart` from its first step, which places the player itself; `then` starts a sequence once he has landed
+ * restarts `restart` from its first step, which places the player itself; `then` starts a sequence (or several, in order) once he has landed
  * (ep02-wing-breach D9: the breach's restore puts the wing as it was, doors included; ep02-josh-death D6, D9).
  */
-const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; restart?: string; then?: string }>> = {
+const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; restart?: string; then?: string | readonly string[] }>> = {
   josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
   josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
   josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
@@ -406,6 +408,8 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
   jay_keeper: { anchor: 'jay_keeper_jump', flags: { ...upTo('wing_jay_pass_taken'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_tunnel', 'opt_wing_archives'], then: 'wing_breach_restore' },
   jay_tunnel: { anchor: 'jay_tunnel_jump', flags: { ...upTo('wing_jay_tunnel'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_switch', 'opt_wing_archives'], then: 'wing_breach_restore' },
   jay_r16a: { anchor: 'jay_r16a_jump', flags: { ...upTo('wing_jay_switched'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_train', 'opt_wing_archives'], then: 'wing_breach_restore' },
+  // The ending (ep02-ending-and-credits D7): on the platform after the reunion, as a load at its checkpoint lands; the wing's state first.
+  jay_ending: { anchor: 'jay_ending_jump', flags: { ...upTo('wing_jay_heins'), 'read:wing_hale_directive': true, 'cp:cp_wing_jay_train': true }, items: ['track_maint_pass'], then: ['wing_breach_restore', 'wing_ep02_ending_restore'] },
   jay_dock: { anchor: 'jay_dock_jump', flags: { ...upTo('wing_case_found'), 'read:wing_hale_directive': true }, objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
 };
 
@@ -609,6 +613,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     cookBrew = null;
     if (score && !shell.releaseActiveScore(score)) score.stopAll();
     score = null;
+    // A credits scene prepared for an end this session never reached (ep02-ending-and-credits D6). One the credits
+    // have taken is theirs now, and is kept.
+    shell.credits?.discard();
     storyDucker?.dispose();
     storyDucker = null;
     roomAudio?.stop();
@@ -1454,7 +1461,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           const ref = cue.sound.startsWith('stalker') ? { refDistance: STALKER_REF_DISTANCE } : {};
           // The direct sound, then its echo copies off the hall's own walls (ep02-freight-followups D6). A cue with no place
           // (a station-wide sound) plays at the player.
-          for (const p of freightCuePlays(cue)) {
+          for (const p of freightCuePlays({ ...cue, listener: camera.position })) {
             audio.play(cue.sound, {
               bus: 'sfx',
               ...(p.at ? { position: new THREE.Vector3(p.at.x, p.at.y, p.at.z) } : {}),
@@ -2847,7 +2854,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               const at = landing ? level!.anchor(landing) : null;
               if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
               if (story?.restart) sequences?.start(story.restart);
-              if (story?.then) sequences?.start(story.then);
+              for (const id of typeof story?.then === 'string' ? [story.then] : (story?.then ?? [])) sequences?.start(id);
               if (freight) events.emit('freight:sync', {});
               // The flags came after the landing: a creature they hide goes now, as on a load, even if it is in view.
               pacers?.snap();
@@ -3299,6 +3306,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         after: (s, fn, dropped) => sceneTimers.after(s, fn, dropped),
       },
       showCredits: shell.showCredits,
+      credits: shell.credits,
       finishEpisode: () => {
         const id = game.episode;
         const next = episodeAfter(id);
@@ -3345,7 +3353,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       game.newGame(intent.slot, intent.difficulty, ep.id, ep.startLoadout ? episodeStart(ep.startLoadout) : null);
     } else {
       const slot = saves.firstEmptySlot() ?? 0;
-      game.newGame(slot, 'standard');
+      // A developer URL plays its level as the episode that starts there, so its ending rolls that episode's credits
+      // (ep02-ending-and-credits: `jump=jay_ending`); a test level stays Episode 1's.
+      game.newGame(slot, 'standard', (levelId ? episodeForLevel(levelId)?.id : undefined) ?? DEFAULT_EPISODE);
     }
     // Step sequence once at dt=0 so opening camera placement (e.g. intro_shift_change post_front) is active for warm.
     sequences.update(0);

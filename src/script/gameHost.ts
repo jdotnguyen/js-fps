@@ -65,6 +65,8 @@ export interface GameHostDeps {
   speech?: { say(id: string, opts?: ScriptSpeechOptions): { done: Promise<unknown> } | null; stopAll(): void; stopChannels?(match: (channel: string) => boolean, letFinish?: boolean): void; onlySpeakers?(speakers: readonly string[] | null): void } | null | undefined;
   /** End-credits overlay triggered when an episode finishes; settles once it covers the screen. */
   showCredits?: (opts?: CreditsShowOptions) => void | Promise<void>;
+  /** The credits' scenes, prepared and started ahead of an episode's end (creditsRun.ts; ep02-ending-and-credits D5, D6). */
+  credits?: { prepare(episode: string): void; startCarry(episode: string, seconds: number): void } | undefined;
   /**
    * The episode is over (add-episode-select D6): mark it completed, unlock the next and write the end-of-episode autosave,
    * all before the credits open. Returns the finished episode's id.
@@ -357,7 +359,8 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
     // credits at once keeps both, then show its end credits with the theme song and land on the title (or the
     // next-episode choice). The screen is black (the sequence faded out): cover it with the credits at once (no fade-in
     // for pop-ups to show through) and only then go to the title underneath, so nothing shows in between.
-    endEpisode: () => {
+    // With `instant` (a lead-in, ep02-ending-and-credits D5) the screen is still the game's: the credits cut in over it.
+    endEpisode: (opts) => {
       d.game.flags['slice_done'] = true;
       const episode = d.finishEpisode?.();
       if (!d.showCredits) {
@@ -369,8 +372,16 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
       const toTitle = (): void => {
         if (d.game.mode !== 'title') d.game.quitToTitle();
       };
-      void Promise.resolve(d.showCredits({ fromSlice: true, ...(episode ? { episode } : {}) })).then(toTitle, toTitle);
+      void Promise.resolve(d.showCredits({ fromSlice: true, ...(opts?.instant ? { instant: true } : {}), ...(episode ? { episode } : {}) })).then(toTitle, toTitle);
     },
+    // The L-cut (ep02-ending-and-credits D5): the credits scene's sound comes in as the platform's goes, music and
+    // voices included. The title lifts the hush.
+    leadOut: (seconds) => {
+      d.credits?.startCarry(d.game.episode, seconds);
+      hushed = true;
+      d.audio.hush(['ambience', 'sfx', 'music', 'voice'], seconds);
+    },
+    prepareCredits: () => d.credits?.prepare(d.game.episode),
     hush,
     giveItem: (id) => d.inventory?.give(id, 'script') ?? false,
     takeItem: (id) => d.inventory?.take(id) ?? false,

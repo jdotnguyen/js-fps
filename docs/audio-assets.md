@@ -107,6 +107,12 @@ and `src/audio/stationScope.test.ts` fails when a sequence or a set piece cue gi
 one has no `at` and no echo copies. Echo copies of a freight cue are placed from the hall's own walls
 (`world/setpieces/freight/freightCue.ts`).
 
+**Radio tracks.** A track the station's radios play is listed in `RADIO_TRACKS` (`src/audio/radio.ts`), not in an
+area file, and every radio plays it through the one cheap-radio chain (`buildRadioChain`). The in-world radio is
+diegetic: it sits at its place in the room, on the `ambience` bus, so the ambience volume sets its level. The office
+radio under Episode 2's end credits (`startOfficeRadio`, ep02-ending-and-credits D5) has no place and no panner. It is
+the credits' music, so it plays on the menu engine's `music` bus, and the music volume sets its level.
+
 ## 3. Credit anything you did not generate
 
 A clip from anywhere else (OpenGameArt, Freesound, a purchased pack) must be listed in

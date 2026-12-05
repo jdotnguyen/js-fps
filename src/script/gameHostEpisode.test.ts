@@ -111,3 +111,90 @@ test('a restart that drops the wait lets the card come later, still only once', 
   r.host.episodeCard!();
   assert.equal(r.shown.length, 1);
 });
+
+// ---------------------------------------------------------------- the lead-in and early preparation (ep02-ending-and-credits D5, D6)
+
+/** A host for Episode 2's end: its credits scene, the scene engine's hush and the event bus, all logged. */
+function endingRig() {
+  const log: string[] = [];
+  const listeners = new Map<string, Array<(p: unknown) => void>>();
+  const game = { flags: {} as Record<string, unknown>, mode: 'playing', episode: 'ep02', slot: 0, quitToTitle: () => log.push('title') };
+  const host = createGameHost({
+    events: {
+      on: (name: string, fn: (p: unknown) => void) => {
+        (listeners.get(name) ?? listeners.set(name, []).get(name)!).push(fn);
+        return () => undefined;
+      },
+      emit: (name: string) => void log.push(`event ${name}`),
+    },
+    game,
+    audio: { hush: (buses: readonly string[], s: number) => void log.push(`hush ${buses.join(',')} ${s}`) },
+    speech: { say: () => null, stopAll: () => undefined, onlySpeakers: (who: readonly string[] | null) => void log.push(`speakers ${who === null ? 'all' : who.join(',')}`) },
+    toasts: { show: () => undefined },
+    credits: {
+      prepare: (episode: string) => void log.push(`credits:prepare ${episode}`),
+      startCarry: (episode: string, s: number) => void log.push(`credits:carry ${episode} ${s}`),
+    },
+    finishEpisode: () => {
+      log.push('finish');
+      return 'ep02';
+    },
+    showCredits: (opts?: unknown) => {
+      log.push(`credits ${JSON.stringify(opts)}`);
+      return Promise.resolve();
+    },
+  } as unknown as GameHostDeps);
+  const toTitle = (): void => {
+    for (const fn of listeners.get('game:mode') ?? []) fn({ mode: 'title' });
+  };
+  return { host, log, toTitle };
+}
+
+/** Run one action step as the sequence runtime does, `dt` at a time, until it finishes; returns the steps taken. */
+function runStep(step: Record<string, unknown>, host: ReturnType<typeof endingRig>['host'], dt = 1 / 60): number {
+  const def = ACTIONS[step['do'] as string]!;
+  const running = def.start(def.validate(step, 'step'), { host, seqId: 'test', missing: () => undefined } as never);
+  if (!running) return 0;
+  let n = 0;
+  while (!running.update(dt)) if (++n > 10_000) throw new Error('never finished');
+  return n + 1;
+}
+
+test('prepareCredits asks the shell to prepare the running episode\'s credits scene', () => {
+  const r = endingRig();
+  runStep({ do: 'prepareCredits' }, r.host);
+  assert.deepEqual(r.log, ['credits:prepare ep02']);
+});
+
+test('endEpisode with a lead-in: the radio comes in as the platform fades, and the episode ends at the cut', () => {
+  const r = endingRig();
+  const def = ACTIONS['endEpisode']!;
+  const running = def.start(def.validate({ do: 'endEpisode', leadIn: 0.5 }, 'step'), { host: r.host, seqId: 'test' } as never)!;
+  assert.deepEqual(r.log, ['credits:carry ep02 0.5', 'hush ambience,sfx,music,voice 0.5'], 'the L-cut starts at once');
+  for (let i = 0; i < 29; i++) assert.equal(running.update(1 / 60), false);
+  assert.ok(!r.log.includes('finish'), 'not yet recorded: the episode ends at the cut');
+  assert.equal(running.update(1 / 60) || running.update(1 / 60), true);
+  assert.deepEqual(r.log.slice(2), ['event story:slice_end', 'finish', 'credits {"fromSlice":true,"instant":true,"episode":"ep02"}'], 'recorded and autosaved at the cut, then the credits cut in');
+  r.toTitle();
+  assert.equal(r.log.at(-1), 'speakers all', 'the title lifts the hush');
+});
+
+test('endEpisode without a lead-in is as it always was', () => {
+  const r = endingRig();
+  assert.equal(runStep({ do: 'endEpisode' }, r.host), 0, 'instant');
+  assert.deepEqual(r.log, ['event story:slice_end', 'finish', 'credits {"fromSlice":true,"episode":"ep02"}']);
+});
+
+test("endEpisode's lead-in is 0 to 1 s", () => {
+  const def = ACTIONS['endEpisode']!;
+  for (const leadIn of [-0.1, 1.5]) assert.throws(() => def.validate({ do: 'endEpisode', leadIn }, 'step'), /leadIn/);
+});
+
+test('a skipped endEpisode ends the episode once, at once', () => {
+  const r = endingRig();
+  const def = ACTIONS['endEpisode']!;
+  const running = def.start(def.validate({ do: 'endEpisode', leadIn: 0.5 }, 'step'), { host: r.host, seqId: 'test' } as never)!;
+  running.skip!();
+  running.skip!();
+  assert.equal(r.log.filter((l) => l === 'finish').length, 1);
+});

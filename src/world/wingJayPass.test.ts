@@ -49,12 +49,13 @@ const inRoom = (id: string, x: number, z: number): boolean =>
   (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
 
 test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and objectives that exist, and says every line", () => {
-  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition', 'wing_jay_pass_taken', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_heins']);
+  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition', 'wing_jay_pass_taken', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_heins', 'wing_ep02_ending', 'wing_ep02_ending_restore']);
   const said = new Set<string>();
   for (const def of passDefs) {
     walk(def.steps, (s) => {
       const where = `${def.id}: ${String(s['do'])}`;
-      assert.notEqual(s['do'], 'endEpisode', `${where}: Episode 2's ending is the user's to decide`);
+      // The episode ends in one place, after the reunion (ep02-ending-and-credits D7).
+      if (s['do'] === 'endEpisode') assert.equal(def.id, 'wing_ep02_ending', `${where}: Episode 2 ends only in its ending`);
       if (s['do'] === 'say') {
         assert.ok(lines.has(String(s['line'])), `${where} line ${String(s['line'])}`);
         said.add(String(s['line']));
@@ -208,7 +209,16 @@ function makeHost() {
     hush: (speakers) => void log.push(speakers ? 'hush' : 'hush off'),
     titleCard: (title, sub) => void log.push(`card ${title} / ${sub}`),
     frame: () => undefined,
-    checkpoint: (id) => void log.push(`checkpoint ${id}`),
+    checkpoint: (id) => {
+      log.push(`checkpoint ${id}`);
+      host.flags[`cp:${id}`] = true; // as the game takes it, at once
+    },
+    endEpisode: (opts) => {
+      log.push(`control ${control.state.move} ${control.state.look}`);
+      log.push(`end episode${opts?.instant ? ' instant' : ''}`);
+    },
+    leadOut: (seconds) => void log.push(`lead out ${seconds}`),
+    prepareCredits: () => void log.push('prepare credits'),
     npc: (action, step) => {
       log.push(`npc ${action} ${String(step['npc'] ?? '')}${step['dead'] ? ' dead' : ''}`);
       return step['wait'] ? Promise.resolve() : undefined;
@@ -518,6 +528,106 @@ test("headless: a load after the switchboard lights the train and unlocks the do
   await settle(m, t, 5);
   assert.deepEqual(says(t), []);
   assert.ok(!t.log.some((l) => l === 'sfx intercomStatic'));
+});
+
+// security-room-scene spec, "Heins turns for the train after her last line", "The radio comes in before the cut", "The
+// episode ends at the cut" (openspec ep02-ending-and-credits D5-D7).
+test("Episode 2 ends in one sequence after the reunion's last line, with a lead-in of about half a second", () => {
+  const ending = passDefs.find((d) => d.id === 'wing_ep02_ending')!;
+  assert.deepEqual(ending.trigger, { event: 'wing:ending', requires: 'cp:cp_wing_jay_train' });
+  const ends = ending.steps.filter((s) => (s as { do?: string }).do === 'endEpisode') as unknown as Array<{ leadIn?: number }>;
+  assert.equal(ends.length, 1);
+  assert.ok(ends[0]!.leadIn !== undefined && ends[0]!.leadIn >= 0.4 && ends[0]!.leadIn <= 0.6, `leadIn ${ends[0]!.leadIn}`);
+  const reunion = passDefs.find((d) => d.id === 'wing_jay_heins')!.steps as unknown as Array<Record<string, unknown>>;
+  assert.equal(reunion[0]!['do'], 'prepareCredits', 'the credits scene loads while the reunion plays');
+  const line = reunion.findIndex((s) => s['line'] === 'wing_heins_train_03');
+  const cue = reunion.findIndex((s) => s['do'] === 'emit' && s['event'] === 'wing:ending');
+  const cp = reunion.findIndex((s) => s['do'] === 'checkpoint');
+  assert.ok(line >= 0 && line < cp && cp < cue, 'the last line, the checkpoint, then the ending');
+  // Heins's board mark is at Car B's doors: a few metres from where she speaks, past what she walks before the cut.
+  const from = anchor('heins_r16a_train');
+  const to = anchor('heins_r16a_board');
+  assert.equal(to.room, 'R16a');
+  const d = Math.hypot(to.pos[0] - from.pos[0], to.pos[2] - from.pos[2]);
+  assert.ok(d > 2 && d < 5, `${d.toFixed(2)} m to the doors`);
+  const restore = passDefs.find((x) => x.id === 'wing_ep02_ending_restore')!;
+  assert.deepEqual(restore.trigger, { event: 'game:mode', match: { mode: 'playing', from: 'title' }, requires: 'cp:cp_wing_jay_train' });
+  const restoreSteps = restore.steps as unknown as Array<Record<string, unknown>>;
+  assert.equal(restoreSteps[0]!['do'], 'prepareCredits');
+  assert.ok(!restoreSteps.some((s) => s['do'] === 'say'), 'a load plays no line again');
+  const jumps = readFileSync(new URL('../app/session.ts', import.meta.url), 'utf8');
+  const jump = jumps.split('\n').find((l) => l.trim().startsWith('jay_ending: {'))!;
+  assert.ok(jump.includes("upTo('wing_jay_heins')") && jump.includes("'cp:cp_wing_jay_train': true") && jump.includes("'wing_ep02_ending_restore'"), jump);
+  assert.ok(anchor('jay_ending_jump'), 'the jump lands on the platform');
+  assert.equal(anchor('jay_ending_jump').room, 'R16a');
+});
+
+/** Run the manager in 50 ms frames, finishing each line `lineLength` s after it starts; returns the sim second each log entry was last made. */
+async function runTimed(m: SequenceManager, t: ReturnType<typeof makeHost>, seconds: number, lineLength = 0.6): Promise<Map<string, number>> {
+  const at = new Map<string, number>();
+  let time = 0;
+  let seen = 0;
+  const open: Array<{ finish: () => void; ends: number }> = [];
+  for (; time < seconds; time += 0.05) {
+    while (t.speech.length) open.push({ finish: t.speech.shift()!, ends: time + lineLength });
+    for (let i = open.length - 1; i >= 0; i--) {
+      if (open[i]!.ends <= time + 1e-9) {
+        open[i]!.finish();
+        open.splice(i, 1);
+        at.set('line ended', time);
+      }
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    m.update(0.05);
+    for (; seen < t.log.length; seen++) at.set(t.log[seen]!, time);
+  }
+  return at;
+}
+
+test('headless: the reunion runs into the ending; the cut comes 1.0-1.5 s after the last line ends', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, 'obj:obj_wing_jay_train': 'active' });
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  const at = await runTimed(m, t, 30);
+  assert.deepEqual(says(t), ['wing_heins_train_01', 'wing_heins_train_02', 'wing_jay_heins', ...RADIO_CALL, 'wing_heins_train_03']);
+  order(t, 'prepare credits', 'say wing_heins_train_01');
+  order(t, 'say wing_heins_train_03', 'checkpoint cp_wing_jay_train');
+  assert.ok(t.log.lastIndexOf('npc npcMoveTo heins') > t.log.indexOf('checkpoint cp_wing_jay_train'), 'she sets off for the train after the checkpoint');
+  order(t, 'lead out 0.5', 'end episode instant');
+  assert.equal(t.log.filter((l) => l.startsWith('end episode')).length, 1);
+  const lineEnd = at.get('line ended')!;
+  const cut = at.get('end episode instant')! - lineEnd;
+  assert.ok(cut >= 1.0 && cut <= 1.5, `the cut ${cut.toFixed(2)} s after the line`);
+  const radio = at.get('end episode instant')! - at.get('lead out 0.5')!;
+  assert.ok(Math.abs(radio - 0.5) <= 0.06, `the radio fades in ${radio.toFixed(2)} s before the cut`);
+  assert.ok(at.get('npc npcMoveTo heins')! < at.get('lead out 0.5')!, 'she is walking when the radio comes in');
+  assert.ok(t.log.includes('control locked locked'), "the player's input does nothing at the cut");
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test('headless: a load at the train checkpoint plays no line again and reaches the end', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, wing_jay_heins: true, 'cp:cp_wing_jay_train': true, 'obj:obj_wing_jay_train': 'done' });
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  const at = await runTimed(m, t, 8);
+  assert.deepEqual(says(t), []);
+  order(t, 'npc spawn heins', 'npc npcLookAt heins');
+  order(t, 'prepare credits', 'end episode instant');
+  assert.equal(t.log.filter((l) => l.startsWith('end episode')).length, 1);
+  assert.ok(at.get('end episode instant')! >= 2 && at.get('end episode instant')! <= 4, `the end ${at.get('end episode instant')} s after the load`);
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test('headless: a load at the switchboard does not end the episode before the reunion', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, 'cp:cp_wing_jay_switch': true, 'obj:obj_wing_jay_train': 'active' });
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await runTimed(m, t, 8);
+  assert.ok(!t.log.some((l) => l.startsWith('end episode') || l === 'prepare credits'), t.log.join('\n'));
 });
 
 test('Heins turns to Jay and starts her first line as he arrives, and jogs down to the train while she speaks (spec: Heins greets Jay as he arrives on the platform)', () => {

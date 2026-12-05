@@ -21,7 +21,7 @@ import { CollisionWorld } from '../../collision.ts';
 import type { FreightChuteLampPayload, FreightControlsPayload, FreightGrillePayload, FreightRackKnockPayload } from '../../kit/freight.ts';
 import { createFreightStorage, freightImpactCues, type FreightCameraDirective, type FreightSoundCue } from '../freightStorage.ts';
 import { FreightThrows } from './freightThrows.ts';
-import { freightCuePlays } from './freightCue.ts';
+import { freightCuePlays, outsideHall, STALKER_HEARD_FAR } from './freightCue.ts';
 import { BodyPusher, PhysicsProps } from '../../../physics/interaction.ts';
 import { createRapierEngine } from '../../../physics/rapierAdapter.ts';
 import { PhysicsWorld } from '../../../physics/world.ts';
@@ -1078,6 +1078,35 @@ test("every echo copy of a freight cue plays from the hall's own walls, inside t
   } finally {
     h.dispose();
   }
+});
+
+test("the Stalker is heard in and near its hall, and not across the wing (ep02-ending-and-credits)", () => {
+  const box = (id: string) => {
+    const cells = levelData.rooms.find((r) => r.id === id)!.layout!.cells;
+    return { x0: Math.min(...cells.map(([x]) => x)) * 4 - 2, x1: Math.max(...cells.map(([x]) => x)) * 4 + 2, z0: Math.min(...cells.map(([, z]) => z)) * 4 - 2, z1: Math.max(...cells.map(([, z]) => z)) * 4 + 2 };
+  };
+  const hall = box('freight_hall');
+  const vestibule = box('freight_exit_vestibule');
+  const at = { x: (hall.x0 + hall.x1) / 2, y: 0, z: (hall.z0 + hall.z1) / 2 };
+  const step = (listener: { x: number; y: number; z: number }) => freightCuePlays({ sound: 'stalkerStepProwlConcrete', at, gain: 3, echo: true, hall, listener });
+  const loudness = (listener: { x: number; y: number; z: number }) => step(listener).reduce((sum, p) => sum + p.gain, 0);
+  const full = loudness(at);
+  assert.equal(step(at).length, 3, 'in the hall: the step and its two echoes');
+  // Josh in the exit vestibule, looking back through the grille, hears it as loud as in the hall.
+  assert.equal(loudness({ x: (vestibule.x0 + vestibule.x1) / 2, y: 1.6, z: (vestibule.z0 + vestibule.z1) / 2 }), full, 'from the exit vestibule');
+  // Jay on the R16a platform at the end of the episode, about 20 m off: nothing.
+  assert.deepEqual(step({ x: 81.7, y: 1.1, z: 37.7 }), [], 'from the R16a platform');
+  // It fades on the way, never jumps.
+  let last = full;
+  for (let d = 0; d <= STALKER_HEARD_FAR + 2; d += 0.5) {
+    const now = loudness({ x: hall.x1 + d, y: 1.6, z: at.z });
+    assert.ok(now <= last + 1e-9 && last - now < full * 0.12, `${d} m out: ${now.toFixed(3)}`);
+    last = now;
+  }
+  assert.equal(outsideHall({ x: hall.x1 + 3, y: 0, z: hall.z1 + 4 }, hall), 5);
+  // Not the Stalker, or no listener given: unchanged.
+  assert.equal(freightCuePlays({ sound: 'freightGrilleRaise', at, echo: true, hall, listener: { x: 81.7, y: 1.1, z: 37.7 } }).length, 3);
+  assert.equal(freightCuePlays({ sound: 'stalkerStepProwlConcrete', at, gain: 3, echo: true, hall }).length, 3);
 });
 
 /** The real Stalker in the freight rooms, with the level's grille and doors following the scene (ep02-freight-followups). */
