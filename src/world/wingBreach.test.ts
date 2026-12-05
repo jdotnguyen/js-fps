@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
 import { SAMPLE_URLS } from '../audio/sounds/index.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
@@ -72,7 +72,7 @@ test('the breach names only lines, sounds, anchors, doors, walks, NPCs and objec
   const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
   assert.deepEqual(
     ['crew_kerrigan', 'crew_pruitt', 'crew_freight_sci', 'josh', 'pa', 'crew_hartley', 'crew_petrakis'].map(count),
-    [5, 4, 2, 3, 2, 1, 2],
+    [5, 4, 2, 3, 2, 1, 3],
   );
   for (const l of lines.values()) assert.equal(l.priority, 'story');
   // TAG's PA is passive, and nobody names or explains what got out.
@@ -259,7 +259,7 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   await settle(m, t, 60);
   assert.ok(!m.isRunning('wing_breach_hide'));
   assert.deepEqual(says(t), [
-    'wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_cut',
+    'wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut',
     'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone',
   ]);
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
@@ -529,12 +529,12 @@ test('the analysts\' deaths are one scene heard through the wall: every step of 
   walk([par], (s) => inPar.push(s));
   const ids = inPar.filter((s) => s['do'] === 'sfx').map((s) => s['id']);
   assert.ok(ids.includes('wingOfficeThrash') && ids.includes('stalkerCatchRoar') && ids.filter((i) => i === 'stalkerBodyCrunch').length === 2 && ids.includes('chairScrape'));
-  assert.deepEqual(inPar.filter((s) => s['do'] === 'say').map((s) => s['line']), ['wing_hartley_scream', 'wing_petrakis_cut']);
+  assert.deepEqual(inPar.filter((s) => s['do'] === 'say').map((s) => s['line']), ['wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut']);
   for (const s of inPar.filter((x) => x['do'] === 'sfx')) assert.equal(s['at'], 'anchor:w4_desks');
   // The screams start together with the thrash; Petrakis's last words come near its end.
   assert.equal(inPar.find((s) => s['line'] === 'wing_hartley_scream')!['overlap'], true, 'a scream plays beside everything else');
   // The analysts' lines are louder than the effects.
-  for (const id of ['wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_cut']) assert.equal(lines.get(id).gain, 1.6, id);
+  for (const id of ['wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut']) assert.equal(lines.get(id).gain, 1.6, id);
   // The thrash and the desk smash exist as recorded sounds.
   for (const id of ['wingOfficeThrash', 'wingLobbyDeskSmash']) assert.ok(id in SAMPLE_URLS, id);
   // The desk is smashed as the lobby door is forced, before the roar, and the lobby light flickers.
@@ -570,4 +570,15 @@ test('the lobby fire never locks or turns Josh; the door seals 0.6 s after ignit
   assert.equal(waited, 0.6, 'sealed 0.6 s after ignition');
   assert.equal(objectives['obj_wing_trail'].title, 'Security Lobby: get out north through the lobby');
   assert.ok(flat.some((s) => s['do'] === 'completeObjective' && s['id'] === 'obj_wing_trail'));
+});
+
+test('the analysts\' screams are recordings: Petrakis\'s one credited clip, Hartley\'s two of Priya\'s screams (ep02-wing-pacing D8)', () => {
+  assert.deepEqual(lines.get('wing_hartley_scream').audio, ['assets/vo/react_priya_scream_02.mp3', 'assets/vo/react_priya_scream_03.mp3']);
+  assert.equal(lines.get('wing_petrakis_scream').audio, 'assets/vo/react_petrakis_scream_01.mp3');
+  assert.equal(lines.get('wing_petrakis_scream').speaker, 'crew_petrakis');
+  assert.equal(lines.get('wing_petrakis_scream').emote, 'scream');
+  assert.equal(lines.get('wing_petrakis_scream').channel, 'local');
+  assert.ok(existsSync('public/assets/vo/react_petrakis_scream_01.mp3'));
+  const credits = readFileSync('CREDITS.md', 'utf8');
+  assert.ok(/react_petrakis_scream_01/.test(credits), 'credited');
 });

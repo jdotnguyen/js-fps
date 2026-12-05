@@ -173,6 +173,7 @@ export const CREDITED_REACTION_CLIPS: readonly string[] = [
   'react_priya_cutoff_01', 'react_priya_cutoff_02', 'react_priya_cutoff_03',
   'react_priya_scream_slam_01', 'react_priya_scream_slam_02',
   'react_voss_scream_01', 'react_voss_scream_02', 'react_voss_scream_03',
+  'react_petrakis_scream_01',
 ];
 
 /** The voice and model a reaction batch is generated with: always its speaker's cast entry. */

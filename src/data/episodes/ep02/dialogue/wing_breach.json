@@ -148,10 +148,21 @@
       "priority": "story",
       "gain": 1.6,
       "audio": [
-        "assets/vo/react_priya_cutoff_01.mp3",
-        "assets/vo/react_priya_cutoff_02.mp3",
-        "assets/vo/react_priya_cutoff_03.mp3"
+        "assets/vo/react_priya_scream_02.mp3",
+        "assets/vo/react_priya_scream_03.mp3"
       ],
+      "minDuration": 1.2,
+      "choices": []
+    },
+    {
+      "id": "wing_petrakis_scream",
+      "speaker": "crew_petrakis",
+      "text": "[screaming]",
+      "emote": "scream",
+      "channel": "local",
+      "priority": "story",
+      "gain": 1.6,
+      "audio": "assets/vo/react_petrakis_scream_01.mp3",
       "minDuration": 1.2,
       "choices": []
     },
