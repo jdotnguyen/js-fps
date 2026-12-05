@@ -82,6 +82,8 @@ async function capture(browser, base, e, tmp) {
     // Only the world belongs in the picture: everything over the canvas (visor HUD, prompts, subtitles, cutscene bars,
     // debug panels, the scratch badge) is hidden.
     await context.addInitScript(() => {
+      // A headless Chromium pointer lock can still confine the shared Windows cursor.
+      Element.prototype.requestPointerLock = async () => {};
       const style = document.createElement('style');
       style.textContent = 'body > *:not(#game) { display: none !important; }';
       document.addEventListener('DOMContentLoaded', () => document.head.append(style));
@@ -89,7 +91,7 @@ async function capture(browser, base, e, tmp) {
     const page = await context.newPage();
     page.on('pageerror', (err) => console.log(`[${e.id} page error]`, err.message));
     const shot = e.artShot;
-    const query = `?level=${e.level ?? 'slice01'}&debug&slot=scratch&nosplash${shot.jump ? `&jump=${shot.jump}` : ''}`;
+    const query = `?level=${shot.level ?? e.level ?? 'slice01'}&debug&slot=scratch&nosplash${shot.jump ? `&jump=${shot.jump}` : ''}`;
     await page.goto(new URL(query, base).href);
     const deadline = Date.now() + 180_000;
     while (Date.now() < deadline) {

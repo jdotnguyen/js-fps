@@ -144,7 +144,7 @@ async function serve(): Promise<void> {
   }
 
   const { preview } = await import('vite');
-  server = await preview({ root, build: { outDir }, preview: { host: HOST, port, strictPort: true } });
+  server = await preview({ root, mode: 'playtest', build: { outDir }, preview: { host: HOST, port, strictPort: true } });
   console.log(`[playtest] serving http://${HOST}:${port}/ for ${minutes} minutes`);
 }
 

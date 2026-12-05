@@ -470,6 +470,27 @@ Names and wording marked Proposed were chosen overnight for the user to change.*
   officer, by the book, who stops Josh at the vault desk; and **Theo Pruitt**, younger and joking, who goes to check
   the juggernaut's vault when its readings go wrong and is killed on air.
 
+## Amendment (2026-12-04, Heins's way down to R16)
+*Answers how Heins gets to `R16` after the drop. Spec `transit-wing` ("A sealed upper-deck door and a catwalk behind the
+departure car").*
+- **Her route** [Decided]: after the drop she goes down to `R16` by a passage that enters `R15a` beside its windows
+  (`R15c`, "Upper Deck Access", a placeholder name) and the catwalk behind the departure car's tail to the platform
+  and the train. Nobody uses it while Episode 1 is played: Jay sees only its shut door, which needs a Level 3 card that
+  Episode 1 never gives.
+- **Her call is from R16** [Decided]: her radio call during Jay's ride is made from down there, and its lines stay as
+  recorded. "Security's pinned on the upper deck" is her team, not her; "upper deck" is not a place the game defines.
+- **Where she is, and Josh** [Decided; for Episode 2]: she makes the call from the research wing's service corridor
+  (`W6`), with Josh. When the call cuts out, the traction power goes with it (the PA on the train says so). She sends
+  Josh on to `R16c` and `R16b`, toward the train, and goes to get the power back on herself. Josh dies in `R16c`
+  (2026-12-03 amendment).
+- **Later episodes** [Decided]: the station is larger than Episode 1 shows. A later episode comes back to this part of
+  the station in a level of its own, with copies of these rooms, and opens the passage and other areas with keys found
+  there; Episode 1's level keeps the door shut.
+- **Open**: how she gets from the train at `R16a` into the wing without meeting what killed her squads in the concourse;
+  how she and Josh meet (Episode 2 has Josh alone in `W6` with his radio today); where she goes for the power and what
+  happens to her; what lies past the door in `R15a` and the passage's name; whether "Level 3 Card" is the key's
+  final name.
+
 ## Amendment (2026-12-04, Episode 2: the archive in the research offices)
 *The offices' analysts die in the breach and the bookshelf falls; Jay finds TAG's files on the floor. Spec `research-wing`
 ("The archive bookshelf falls in the breach", "Three spilled TAG archive files", "The Tokyo uplink on the offices'

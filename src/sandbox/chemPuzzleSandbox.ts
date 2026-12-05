@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { getChemPuzzle } from '../game/chemPuzzle.ts';
 import { SAMPLE_URLS } from '../audio/sounds.ts';
+import { requestNativePointerLock } from '../core/pointerLock.ts';
 import { createChemMaterialKit } from './chem/materials.ts';
 import { BENCH_TOP_Y, BENCH_Z, buildLabRoom } from './chem/labRoom.ts';
 import { BioSynthesizer3D, type SynthSoundCue } from './chem/synthesizerModel.ts';
@@ -376,7 +377,7 @@ function boot(): void {
       return;
     }
     if (document.pointerLockElement !== canvas) {
-      canvas.requestPointerLock?.();
+      requestNativePointerLock(canvas);
     }
   });
 

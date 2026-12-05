@@ -614,3 +614,14 @@ The URL `?level=slice01&debug&jump=r11` SHALL play from the Power Bay through th
 #### Scenario: Playing through from the Power Bay
 - **WHEN** the game is opened with `?level=slice01&debug&jump=r11` and play begins
 - **THEN** each stage starts the next one in order until the slice ends
+
+### Requirement: A sealed upper-deck door and a catwalk behind the departure car
+`R15a`'s north wall SHALL have a door, `D_R15a_R15c`, beside the east windows, into a one-cell passage `R15c` ("Upper Deck Access") that leads nowhere in Episode 1. The door SHALL need a Level 3 card (`card_l3`), which Episode 1 never gives, and a door sign over it SHALL name the passage. A grated catwalk (`transit_catwalk`) SHALL cross the track behind the departure car's tail, from the platform's north end to the window side: one step up, its deck clear of the rail heads, with a guard rail on the car's side. The platform railing SHALL start where the catwalk ends and still guard the platform edge from there to the boarding gap. In the story this is the way Security Chief Heins came down to the train; no one uses it in Episode 1, and a later episode builds what lies beyond in its own level.
+
+#### Scenario: Walking to the sealed door
+- **WHEN** Jay walks from the platform's north end east across the catwalk
+- **THEN** he steps up onto the grating over the track, behind the car's tail, and down on the window side in front of the door, and the rail stops him stepping off toward the car
+
+#### Scenario: The door stays shut
+- **WHEN** Jay uses `D_R15a_R15c`
+- **THEN** it stays shut and tells him he needs a Level 3 Card

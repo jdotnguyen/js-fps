@@ -1500,6 +1500,30 @@ test('R16a opens west across a platform onto the concourse stairs, with nothing 
   assert.ok(climb.x < 76 && Math.abs(climb.y) < 0.12, `up the stairs and onto R16b (x ${climb.x.toFixed(2)}, y ${climb.y.toFixed(2)})`);
 });
 
+// transit-wing spec "A sealed upper-deck door and a catwalk behind the departure car".
+test('R15a: a catwalk behind the departure car leads from the platform to the sealed upper-deck door', () => {
+  const { level } = build();
+  level.update(0, 0.016, new THREE.Vector3(48, 1.0, 31), false);
+  const door = data.doors.find((d) => d.id === 'D_R15a_R15c')!;
+  assert.deepEqual(door.access, { requires: 'card_l3' });
+  assert.equal(data.pickups?.some((p) => p.item === 'card_l3'), false, 'Episode 1 holds no card for it');
+  assert.deepEqual(data.doors.filter((d) => d.between.includes('R15c')).map((d) => d.id), ['D_R15a_R15c'], 'the passage behind it is a dead end');
+  const walk = (x: number, z: number, dx: number, dz: number, frames: number): MotorState => {
+    const body: MotorState = { x, y: 0, z, vy: 0, grounded: true };
+    for (let i = 0; i < frames; i++) moveBody(body, dx, dz, 1 / 30, DEFAULT_MOTOR, level.collision);
+    return body;
+  };
+  const mid = walk(44, 31.1, 4 / 30, 0, 30);
+  assert.ok(mid.x > 47 && mid.x < 49.5 && Math.abs(mid.y - 0.2) < 0.05, `up onto the deck over the track (x ${mid.x.toFixed(2)}, y ${mid.y.toFixed(2)})`);
+  const across = walk(44, 31.1, 4 / 30, 0, 90);
+  assert.ok(across.x > 51 && Math.abs(across.y) < 0.05, `across to the window side (x ${across.x.toFixed(2)}, y ${across.y.toFixed(2)})`);
+  const tail = walk(48, 31.1, 0, 4 / 30, 30);
+  assert.ok(tail.z < 32, `the deck's rail keeps you off the track behind the car (z ${tail.z.toFixed(2)})`);
+  const shut = walk(52, 33, 0, -4 / 30, 60);
+  assert.ok(shut.z > 29.6, `the shut door stops you at the north wall (z ${shut.z.toFixed(2)})`);
+  for (const z of [33, 35]) assert.ok(walk(44, z, 4 / 30, 0, 60).x < 45.8, `the platform railing still guards the edge at z ${z}`);
+});
+
 test('R16a guard rail keeps the player off the track, with a boarding gap of at least 2.2 m at the car door', () => {
   const { level } = build();
   const a = data.rooms.find((r) => r.id === 'R16a')!;

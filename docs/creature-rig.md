@@ -103,7 +103,7 @@ Amounts are reached over the step's blend. `SequencePlayer` (`src/actors/creatur
 
 ## Sandbox
 
-`/sandbox/creature-rig.html` on a dev server (on the shared machine, your own `npx vite --port 5200`, as AGENTS.md says) shows either creature beside a 1.78 m reference figure:
+`/sandbox/creature-rig.html` on a dev server (on the shared machine, your own `npx vite --mode playtest --port 5200`, as AGENTS.md says) shows either creature beside a 1.78 m reference figure:
 - `?creature=juggernaut` (default) or `?creature=stalker` (also switchable live from the top dropdown);
 - `?light=studio` (default) or `?light=dark` (**Dark Storage** raking-shadow preset with a low warm work lamp, red rim beacon, and storage rack/crate silhouettes);
 - `?view=full | face | faceSide`.

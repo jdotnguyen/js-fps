@@ -1,0 +1,20 @@
+{
+  "id": "R15c",
+  "name": "Upper Deck Access",
+  "area": "transit",
+  "height": 5,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.014,
+    "reverb": "metal_corridor",
+    "ambience": "transit_boarding"
+  },
+  "layout": {
+    "cells": [
+      [
+        13,
+        7
+      ]
+    ]
+  }
+}

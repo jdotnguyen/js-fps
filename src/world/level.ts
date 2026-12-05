@@ -3291,7 +3291,7 @@ export class Level implements World, CaptureHost {
     for (const d of this.doors) if (d.group.visible) d.visual.tick(t);
     // Taken pickups stay gone, also after loading a save that holds the item.
     const inv = this.deps.inventory;
-    for (const pk of this.pickups) pk.mesh.visible = !inv?.has(pk.data.item);
+    for (const pk of this.pickups) pk.mesh.visible = !inv?.has(pk.data.item) && this.pickupShown(pk.data);
     this.dust.update(eye, t, dt);
   }
 

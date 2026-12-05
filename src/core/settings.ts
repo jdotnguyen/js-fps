@@ -20,6 +20,11 @@ export const PHYSICS_DEFAULT: PhysicsSwitches = Object.freeze({ debris: true, ra
  * one written under the old default would keep the feature off.
  */
 export const PHYSICS_REVISION = 1;
+/**
+ * Saved beside the settings. A save without it was written when the skip hold was twice as long (default 3 s, range
+ * 1.5-6 s), so its skip hold time is halved once on load (intro-sequence spec).
+ */
+export const SKIP_HOLD_REVISION = 1;
 
 /** Player settings persisted to localStorage. Grows with ADR-0012. */
 export interface Settings {
@@ -71,7 +76,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   voiceVolume: 1,
   filmGrain: true,
   eyeAdaptation: true,
-  skipHoldSeconds: 3,
+  skipHoldSeconds: 1.5,
   skipAssist: false,
   tutorialPrompts: 'first',
   hudOpacity: 0.85,
@@ -84,7 +89,7 @@ const STORAGE_KEY = 'js-fps:settings:v1';
 
 /** Numbers that only count inside their range; a stored value outside it falls back to the default. */
 export const SETTING_RANGES = {
-  skipHoldSeconds: [1.5, 6],
+  skipHoldSeconds: [0.75, 3],
   hudOpacity: [0.4, 1],
   hudScale: [0.75, 1.5],
 } as const;
@@ -100,7 +105,8 @@ export function mergeSettings(stored: unknown): Settings {
   const qualities: readonly string[] = ['low', 'medium', 'high'];
   for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>) {
     if (key === 'physics') continue;
-    const v = src[key];
+    let v = src[key];
+    if (key === 'skipHoldSeconds' && typeof v === 'number' && src['skipHoldRevision'] !== SKIP_HOLD_REVISION) v = v / 2;
     if (typeof v !== typeof DEFAULT_SETTINGS[key]) continue;
     if (key === 'quality' && !qualities.includes(v as string)) continue;
     if (key === 'tutorialPrompts' && !(TUTORIAL_MODES as readonly unknown[]).includes(v)) continue;
@@ -147,7 +153,7 @@ export class SettingsStore {
   set<K extends keyof Settings>(key: K, v: Settings[K]): void {
     this.value = { ...this.value, [key]: v };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.value, physicsRevision: PHYSICS_REVISION }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.value, physicsRevision: PHYSICS_REVISION, skipHoldRevision: SKIP_HOLD_REVISION }));
     } catch {
       /* not persisted; fine for this session */
     }

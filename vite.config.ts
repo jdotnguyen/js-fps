@@ -73,7 +73,11 @@ function chunkBudgets(limits: typeof CHUNK_LIMITS): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  ...(mode === 'playtest' && {
+    // Also inherited by Vite preview. Chromium enforces this even if the test never installs a page stub.
+    server: { headers: { 'Content-Security-Policy': 'sandbox allow-scripts allow-same-origin' } },
+  }),
   plugins: [chunkBudgets(CHUNK_LIMITS), voManifestPlugin()],
   optimizeDeps: {
     // Recast's `./wasm` build finds its `.wasm` with `new URL(..., import.meta.url)`; pre-bundling would move the script
@@ -100,4 +104,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

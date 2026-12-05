@@ -67,6 +67,18 @@ const P = {
   grate: () => paint('grate', 0x5b6266, 0.5, 0.6),
 };
 
+function addTransferCase(pb: PieceBuilder, pose: THREE.Matrix4, bright: boolean): void {
+  pb.add(rounded(0.34, 0.145, 0.25, 0.024), bright ? P.yellow() : P.offWhite(), pose.clone().multiply(at(0, 0.074, 0)));
+  pb.add(slab(0.34, 0.018, 0.253), P.darkSteel(), pose.clone().multiply(at(0, 0.096, 0)));
+  pb.add(rounded(0.12, 0.028, 0.032, 0.008), P.black(), pose.clone().multiply(at(0, 0.082, -0.128)));
+  pb.add(slab(0.11, 0.004, 0.064), P.white(), pose.clone().multiply(at(0.055, 0.149, 0.04)));
+}
+
+function addFaceShield(pb: PieceBuilder, pose: THREE.Matrix4): void {
+  pb.add(rounded(0.22, 0.19, 0.038, 0.015), glass('ppe-shield', 0xb9dae4, 0.58), pose);
+  pb.add(rounded(0.224, 0.033, 0.045, 0.009), P.yellow(), pose.clone().multiply(at(0, 0.094, 0)));
+}
+
 function canvasFace(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, glow = 0.35): THREE.MeshStandardMaterial {
   const c = document.createElement('canvas');
   c.width = w;
@@ -456,6 +468,56 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       }
       pb.solid(-0.42, 0, -0.85, 0.42, 0.33, -0.0, 'metal');
     } else pb.solid(-0.42, 0, -0.22, 0.42, 0.82, 0.22, 'metal');
+  },
+
+  /** Freestanding Research Spine PPE stand. The loose gear has a floor pose after the breach. */
+  wing_ppe_stand(p, _rng, _m, pb) {
+    const tipped = boolParam(p, 'tipped', false);
+    const pose = tipped ? at(0, 0.29, 0, -PI / 2) : at(0, 0, 0);
+    for (const x of [-0.35, 0.35]) {
+      pb.add(rounded(0.07, 0.06, 0.58, 0.012), P.darkSteel(), pose.clone().multiply(at(x, 0.04, 0)));
+      pb.add(slab(0.042, 1.4, 0.042), P.steel(), pose.clone().multiply(at(x, 0.72, 0.18)));
+    }
+    pb.add(rounded(0.77, 0.05, 0.5, 0.013), P.darkSteel(), pose.clone().multiply(at(0, 0.19, 0)));
+    pb.add(rounded(0.78, 0.13, 0.06, 0.01), P.safetyGreen(), pose.clone().multiply(at(0, 1.37, 0.16)));
+    pb.add(slab(0.11, 0.023, 0.004), P.white(), pose.clone().multiply(at(0, 1.39, 0.128)));
+    pb.add(slab(0.023, 0.072, 0.004), P.white(), pose.clone().multiply(at(0, 1.39, 0.127)));
+
+    addFaceShield(pb, tipped ? at(-0.39, 0.026, -1.62, -PI / 2, 0.45) : at(-0.18, 1.25, 0.09));
+    addFaceShield(pb, tipped ? at(0.48, 0.027, -0.88, -PI / 2, -0.9) : at(0.18, 1.25, 0.09));
+    if (tipped) pb.solid(-0.395, 0, -1.44, 0.395, 0.58, 0, 'metal');
+    else pb.solid(-0.395, 0, -0.29, 0.395, 1.435, 0.29, 'metal');
+  },
+
+  /** Steel transfer trolley with a closed lower cabinet and a shallow lipped worktop. */
+  wing_transfer_cart(p, _rng, _m, pb) {
+    const tipped = boolParam(p, 'tipped', false);
+    const pose = tipped ? at(0, 0.305, 0, -PI / 2) : at(0, 0, 0);
+    pb.add(rounded(1.14, 0.73, 0.55, 0.045), P.darkSteel(), pose.clone().multiply(at(0, 0.5, 0)));
+    pb.add(rounded(1.17, 0.05, 0.6, 0.013), P.steel(), pose.clone().multiply(at(0, 0.875, 0)));
+    pb.add(slab(1.11, 0.06, 0.035), P.steel(), pose.clone().multiply(at(0, 0.92, 0.27)));
+    for (const x of [-0.49, 0.49]) {
+      for (const z of [-0.2, 0.2]) {
+        pb.add(new THREE.CylinderGeometry(0.067, 0.067, 0.05, 14), P.rubber(), pose.clone().multiply(at(x, 0.067, z, 0, 0, PI / 2)));
+      }
+    }
+    for (const y of [0.35, 0.55, 0.75]) {
+      pb.add(rounded(1.02, 0.17, 0.04, 0.01), P.offWhite(), pose.clone().multiply(at(0, y, -0.284)));
+      pb.add(slab(0.28, 0.023, 0.027), P.black(), pose.clone().multiply(at(0, y + 0.022, -0.302)));
+    }
+    pb.add(rounded(0.07, 0.045, 0.41, 0.016), P.steel(), pose.clone().multiply(at(0.62, 0.84, 0)));
+    if (tipped) {
+      addTransferCase(pb, at(-0.44, 0, -1.16, 0, 0.42), true);
+      pb.solid(-0.585, 0, -0.95, 0.655, 0.593, 0, 'metal');
+    } else {
+      addTransferCase(pb, at(-0.28, 0.9, 0.045, 0, -0.1), true);
+      addTransferCase(pb, at(0.2, 0.9, 0.075, 0, 0.09), false);
+      pb.solid(-0.585, 0, -0.316, 0.655, 0.9, 0.3, 'metal');
+    }
+  },
+
+  wing_transfer_case(_p, _rng, _m, pb) {
+    addTransferCase(pb, at(0, 0, 0), false);
   },
 
   /**

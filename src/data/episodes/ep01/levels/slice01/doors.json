@@ -415,6 +415,24 @@
       "state": "closed"
     },
     {
+      "id": "D_R15a_R15c",
+      "kit": "pressure_slide",
+      "between": [
+        "R15a",
+        "R15c"
+      ],
+      "cell": [
+        13,
+        0,
+        7
+      ],
+      "rot": 180,
+      "state": "closed",
+      "access": {
+        "requires": "card_l3"
+      }
+    },
+    {
       "id": "D_R02_R14a",
       "kit": "glass_slide",
       "between": [

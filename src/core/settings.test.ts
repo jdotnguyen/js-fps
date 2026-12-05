@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_SETTINGS, mergeSettings, PHYSICS_REVISION } from './settings.ts';
+import { DEFAULT_SETTINGS, mergeSettings, PHYSICS_REVISION, SKIP_HOLD_REVISION } from './settings.ts';
 
 test('garbage storage falls back to defaults', () => {
   assert.deepEqual(mergeSettings('nope'), DEFAULT_SETTINGS);
@@ -75,4 +75,13 @@ test('frame rate cap: off by default; 60 and 30 are kept; anything else falls ba
   assert.equal(mergeSettings({ frameRateCap: 60 }).frameRateCap, 60);
   assert.equal(mergeSettings({ frameRateCap: 30 }).frameRateCap, 30);
   for (const bad of [45, 144, '60', -1, null]) assert.equal(mergeSettings({ frameRateCap: bad }).frameRateCap, 0, String(bad));
+});
+
+test('the skip hold defaults to 1.5 s, and a save from before the halving loads with its hold halved once (intro-sequence spec)', () => {
+  assert.equal(DEFAULT_SETTINGS.skipHoldSeconds, 1.5);
+  assert.equal(mergeSettings({ skipHoldSeconds: 3 }).skipHoldSeconds, 1.5);
+  assert.equal(mergeSettings({ skipHoldSeconds: 6 }).skipHoldSeconds, 3);
+  assert.equal(mergeSettings({ skipHoldSeconds: 1.5 }).skipHoldSeconds, 0.75);
+  assert.equal(mergeSettings({ skipHoldSeconds: 2, skipHoldRevision: SKIP_HOLD_REVISION }).skipHoldSeconds, 2, 'a new save is kept as it is');
+  assert.equal(mergeSettings({ skipHoldSeconds: 0.5, skipHoldRevision: SKIP_HOLD_REVISION }).skipHoldSeconds, 1.5, 'out of range falls back');
 });

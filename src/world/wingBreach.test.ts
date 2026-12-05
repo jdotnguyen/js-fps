@@ -253,6 +253,11 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
     'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone',
   ]);
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
+  order('door D_W2_W3 locked', 'sfx propMetal');
+  order('sfx propMetal', 'sfx ductBang');
+  order('say wing_petrakis_cut', 'sfx propCartCrash');
+  order('sfx propCartCrash', 'sfx propThud');
+  order('sfx propThud', 'say wing_neil_radio_hurt');
   // The stalker goes through the ducts over the lab and drops into the offices: the analysts die unseen, next door.
   order('sfx ductBang', 'say wing_petrakis_vent');
   order('say wing_petrakis_cut', 'npc despawn hartley');

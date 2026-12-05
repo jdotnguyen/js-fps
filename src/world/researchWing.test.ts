@@ -174,9 +174,11 @@ test('the doors join the rooms the design names, on the edges it gives', () => {
   }
 });
 
-test('the freight exit opens onto the hall as authored, and the vestibule leads to the service corridor', () => {
+test('the freight exit opens onto the hall as authored, with mutual portal visibility, and the vestibule leads to the service corridor', () => {
   assert.deepEqual(room('freight_hall').layout?.open, ['17,16,e']);
   assert.deepEqual(room('freight_exit_vestibule').layout?.open, ['18,16,w']);
+  assert.deepEqual(room('freight_hall').visibleFrom, ['freight_exit_vestibule']);
+  assert.deepEqual(room('freight_exit_vestibule').visibleFrom, ['freight_hall']);
 });
 
 test('the spine reaches the dock only through its decontamination room, and has no window into either vault, only screens', () => {
@@ -256,6 +258,10 @@ test("both vault doors are locked and R16c's door to the concourse stays shut, o
     assert.equal(d.unlockBy, 'script', id);
     assert.equal(d.unlockOn, undefined, `${id}: no event unlocks it`);
   }
+  // The observation room is open to Josh too (2026-12-04 refinement): a shut door he opens himself.
+  const obs = level.doors.find((x) => x.id === 'D_W2_W5c')!;
+  assert.equal(obs.state, 'closed');
+  assert.equal(obs.unlockBy, undefined);
 });
 
 test("the juggernaut's vault is 8 m tall, and the moon pool is an opening in the dock floor", () => {
@@ -270,10 +276,6 @@ test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry'
   const materials = createMaterials(32, 1);
   const piece = new PieceBuilder();
   try {
-  // The observation room is open to Josh too (2026-12-04 refinement): a shut door he opens himself.
-  const obs = level.doors.find((x) => x.id === 'D_W2_W5c')!;
-  assert.equal(obs.state, 'closed');
-  assert.equal(obs.unlockBy, undefined);
     addDockSub(materials, piece);
     piece.object.position.set(...sub.pos);
     piece.object.rotation.y = THREE.MathUtils.degToRad(sub.rot ?? 0);

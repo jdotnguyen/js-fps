@@ -109,6 +109,8 @@ async function record(url) {
     // Only the feed belongs in the picture: not the debug panels (stats, lil-gui, the running-sequence overlay), the
     // scratch badge, the skip prompt, or the cutscene bars, which would letterbox the feed.
     await context.addInitScript(() => {
+      // A headless Chromium pointer lock can still confine the shared Windows cursor.
+      Element.prototype.requestPointerLock = async () => {};
       const style = document.createElement('style');
       style.textContent =
         '.lil-gui, body > pre, body > div[style*="z-index: 20"], body > div[style*="z-index: 30"], body > div[style*="z-index:20"], body > div[style*="z-index:30"], .skip-prompt, .cine { display: none !important; }';

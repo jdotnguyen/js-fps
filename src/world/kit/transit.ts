@@ -1477,6 +1477,52 @@ function platformRailing(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
 }
 
 /**
+ * `transit_catwalk`: a low grated walkway across a track bed, such as the one behind R15a's departure car. The deck
+ * stands `height` above the floor, clear of the rail heads, on steel edge beams and three low feet that miss both rails.
+ * Hazard nosings mark where it is stepped onto, and a guard rail runs along each side named in `rails` (`n`, `s`).
+ * Local frame: `length` runs along X (across the track), `width` along Z.
+ */
+function transitCatwalk(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
+  const pb = new PieceBuilder();
+  const pal = resolvePalette(p, m);
+  const len = Math.max(1.2, numParam(p, 'length', 4));
+  const w = Math.max(0.8, numParam(p, 'width', 1.6));
+  const h = Math.max(RAIL_TOP + 0.06, numParam(p, 'height', 0.2));
+  const rails = new Set(strParam(p, 'rails', 's').split(',').map((s) => s.trim()));
+  const hl = len / 2;
+  const hw = w / 2;
+
+  pb.add(slab(len, 0.03, w), m.grating, at(0, h - 0.015, 0));
+  for (const z of [-hw + 0.05, hw - 0.05]) pb.add(slab(len, 0.12, 0.1), m.steel, at(0, h - 0.09, z));
+  for (const x of [-hl + 0.05, hl - 0.05]) {
+    pb.add(slab(0.1, 0.12, w - 0.2), m.steel, at(x, h - 0.09, 0));
+    pb.add(slab(0.08, 0.008, w), pal.hazard, at(x - Math.sign(x) * 0.01, h + 0.004, 0));
+  }
+  // Feet at both ends and on the track's centre line, between the rails.
+  for (const x of [-hl + 0.3, 0, hl - 0.3]) {
+    if (Math.abs(Math.abs(x) - RAIL_HALF_GAUGE) < 0.2) continue;
+    pb.add(slab(0.14, h - 0.15, w - 0.3), pal.doorPanel, at(x, (h - 0.15) / 2, 0));
+  }
+  pb.solid(-hl, 0, -hw, hl, h, hw, 'grate');
+
+  const railH = 1.05;
+  for (const side of ['n', 's'] as const) {
+    if (!rails.has(side)) continue;
+    const z = (side === 's' ? 1 : -1) * (hw - 0.05);
+    const posts = Math.max(2, Math.round(len / 1.2) + 1);
+    for (let i = 0; i < posts; i++) {
+      const x = -hl + 0.06 + ((len - 0.12) * i) / (posts - 1);
+      pb.add(slab(0.05, railH, 0.05), pal.doorPanel, at(x, h + railH / 2, z));
+    }
+    pb.add(rounded(len, 0.055, 0.055, 0.015), pal.trim, at(0, h + railH, z));
+    pb.add(slab(len, 0.035, 0.035), pal.trim, at(0, h + railH * 0.54, z));
+    pb.add(slab(len, 0.1, 0.02), pal.hazard, at(0, h + 0.05, z));
+    pb.solid(-hl, h, z - 0.08, hl, h + railH + 0.05, z + 0.08, 'metal');
+  }
+  return pb.build();
+}
+
+/**
  * `track_grille`: a full-height security grille closing a track tunnel's mouth (openspec ep02-keeper-and-track-escape
  * D2). Vertical steel bars stand between a bottom sill and a top header, open between them so the track and train
  * beyond stay in view. Local frame: like a kit wall, its back sits on the cell edge at z = 0 and it is built inward
@@ -2591,6 +2637,7 @@ export const TRANSIT_PROPS: PieceDef[] = [
   propDef('transit_sign', transitSign),
   propDef('transit_depart_board', transitDepartBoard),
   propDef('platform_railing', platformRailing),
+  propDef('transit_catwalk', transitCatwalk),
   propDef('track_grille', trackGrille),
   propDef('transit_rotating_beacon', transitRotatingBeacon),
   propDef('blood_decal', bloodDecalProp),

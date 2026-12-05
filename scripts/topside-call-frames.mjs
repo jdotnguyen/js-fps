@@ -2,7 +2,7 @@
 /**
  * Draws the topside call at chosen moments and saves a frame and a body probe for each (openspec fix-topside-body D1).
  *
- *   npx vite --port 5200                                  (your own dev server: AGENTS.md, Shared Machine)
+ *   npx vite --mode playtest --port 5200                  (your own dev server: AGENTS.md, Shared Machine)
  *   node scripts/topside-call-frames.mjs --url http://127.0.0.1:5200/ [--out <dir>] [--times 19.5,31,50] [--shots]
  *
  * With no `--times`, it draws the middle of every shot plus each move's moment (the taps, the lift, the head tilt). With

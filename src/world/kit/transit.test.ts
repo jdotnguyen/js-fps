@@ -241,6 +241,38 @@ test('transit_depart_board and platform_railing build within expected envelopes'
   assert.ok(rb.max.z - rb.min.z >= 5.5 && rb.max.y >= 1.0, 'railing spans 5.6 m length at ~1.04 m height');
 });
 
+test('transit_catwalk is a grated deck clear of the rail heads, railed only on the sides asked for', () => {
+  const m = stubMaterials();
+  const reg = new KitRegistry({ glb: {} });
+  const walk = reg.create('transit_catwalk', { area: 'transit', length: 4.2, width: 1.7, rails: 's' }, new Rng('walk'), m);
+  const deck = walk.surfaces.find((s) => s.material === 'grate')?.box;
+  assert.ok(deck, 'the deck is a grate collider');
+  assert.ok(deck.max[1] > RAIL_TOP && deck.max[1] <= 0.35, `the deck (${deck.max[1]}) clears the rails and is one step up`);
+  const rails = walk.surfaces.filter((s) => s.material === 'metal').map((s) => s.box);
+  assert.equal(rails.length, 1, 'one guard rail');
+  assert.ok(rails[0]!.min[2] > 0 && rails[0]!.max[1] > 1, 'on the south side, hip high');
+});
+
+test('track_grille is one full-height collider over its span on the cell edge, see-through and without a prompt', () => {
+  const m = stubMaterials();
+  const reg = new KitRegistry({ glb: {} });
+  const grille = reg.create('track_grille', { area: 'transit', width: 4, height: 5 }, new Rng('grille'), m);
+  assert.equal(grille.colliders.length, 1, 'one collider');
+  const c = grille.colliders[0]!;
+  assert.ok(c.min[0] <= -2 && c.max[0] >= 2, 'spans the 4 m width');
+  assert.ok(c.min[1] <= 0 && c.max[1] >= 5, 'full height');
+  assert.ok(c.max[2] <= 0.001 && c.min[2] >= -0.2, 'thin, its back on the cell edge, built inward');
+  assert.equal(grille.interactions?.length ?? 0, 0, 'no prompt');
+  const bars: THREE.Mesh[] = [];
+  grille.object.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      const b = new THREE.Box3().setFromObject(o);
+      if (b.max.x - b.min.x < 0.05 && b.max.y - b.min.y > 4) bars.push(o);
+    }
+  });
+  assert.ok(bars.length >= 15, `vertical bars across the mouth (${bars.length})`);
+});
+
 const railTops = (o: THREE.Object3D): number[] => {
   const tops: number[] = [];
   o.updateMatrixWorld(true);

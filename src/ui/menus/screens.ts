@@ -264,7 +264,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
       toggle('Subtitles', 'subtitles', 'Subtitles show what is being said.'),
       toggle('Reduced flashing', 'reducedFlashing', 'Limits flickering and strobing lights.'),
       toggle('Reduced motion', 'reducedMotion', 'Less camera bob and shake.'),
-      range('Cutscene skip hold time', 'skipHoldSeconds', 1.5, 6, 0.5, (v) => `${v.toFixed(1)} s`),
+      range('Cutscene skip hold time', 'skipHoldSeconds', 0.75, 3, 0.25, (v) => `${Number(v.toFixed(2))} s`),
       toggle('Skip assist', 'skipAssist', 'Press the skip key once to start the countdown, again to cancel, instead of holding it.'),
       ...tutorials(),
     ],

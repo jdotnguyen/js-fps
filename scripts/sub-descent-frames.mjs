@@ -3,7 +3,7 @@
  * Draws the Sub Descent at chosen moments and saves a frame and a probe for each (openspec ep02-sub-descent-cinematic
  * tasks 7.4, 8.3, 11.2, 13.10, 15.3-15.6, 15.8).
  *
- *   npx vite --port 5200                                  (your own dev server: AGENTS.md, Shared Machine)
+ *   npx vite --mode playtest --port 5200                  (your own dev server: AGENTS.md, Shared Machine)
  *   node scripts/sub-descent-frames.mjs --url http://127.0.0.1:5200/ [--out <dir>] [--times 8,31.5,46] [--reduced]
  *
  * With no `--times`, it draws the start, middle and end of every shot, plus the flicker, the shape's shot every 0.6 s,

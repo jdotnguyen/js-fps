@@ -17,6 +17,17 @@ Defines how the game is served for automated browser testing (`npm run playtest:
 - **WHEN** the build of the working tree fails
 - **THEN** the command exits with an error, serves nothing and frees its slot
 
+### Requirement: Playtest pages cannot lock the desktop cursor
+The browser SHALL deny native pointer lock on pages served by `npm run playtest:serve` or the Vite sandbox server started with `--mode playtest`, including when a test omits its pointer-lock init script. The game and chemistry sandbox SHALL skip native pointer-lock requests in Windows automation sessions even on ordinary game servers.
+
+#### Scenario: A test clicks in the game or sandbox
+- **WHEN** a test clicks a control that requests pointer lock on a playtest page
+- **THEN** the cursor remains free
+
+#### Scenario: A player clicks in the ordinary game
+- **WHEN** a player in an ordinary browser opens the game on a server outside playtest mode and clicks to play
+- **THEN** the usual pointer-lock request is made
+
 ### Requirement: Bounded server slots
 At most 4 playtest servers SHALL run at once, each on its own port from 4180 to 4183. A port that another program is already serving SHALL be skipped. A slot SHALL become free when its server's process ends, however it ends, without any file to clean up by hand.
 

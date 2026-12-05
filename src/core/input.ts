@@ -1,5 +1,6 @@
 import type { Action, Keymap } from '../data/types/keymap.ts';
 import type { EventBus } from './events.ts';
+import { requestNativePointerLock } from './pointerLock.ts';
 
 /**
  * Keyboard + mouse input with pointer lock. Edge states (pressed/released) are
@@ -62,14 +63,7 @@ export class Input {
   }
 
   requestLock(): void {
-    if (this.locked) return;
-    // Chrome returns a promise that rejects if re-locking too soon after Esc; that's fine,
-    // the "click to continue" prompt covers it.
-    try {
-      Promise.resolve(this.target.requestPointerLock()).catch(() => undefined);
-    } catch {
-      /* older browsers throw synchronously; ignore */
-    }
+    if (!this.locked) requestNativePointerLock(this.target);
   }
 
   isDown(action: Action): boolean {

@@ -29,7 +29,7 @@ const shape = {
   /** Card art, a path under `public/` (made by `scripts/capture-episode-art.mjs`). */
   art: str,
   /** Where the art is captured from (`scripts/capture-episode-art.mjs`): an optional debug jump, then the camera at `at` looking at `look`. */
-  artShot: optional(obj({ jump: optional(str), at: tuple3(num), look: tuple3(num) })),
+  artShot: optional(obj({ level: optional(str), jump: optional(str), at: tuple3(num), look: tuple3(num) })),
   /** The starting level. Playable episodes only. */
   level: optional(str),
   /**

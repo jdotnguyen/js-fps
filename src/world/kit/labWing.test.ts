@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readLevel } from '../../data/levels/readLevel.ts';
+import type { LevelData } from '../../data/types/level.ts';
 
 // lab-wing spec (rebuild-lab-wing): the lab wing's kit pieces and placement effects, built headlessly.
 const noop = (): void => undefined;
@@ -14,6 +16,7 @@ const { LAB_WING_PROPS, bracketsOn } = await import('./labWing.ts');
 const { applyPlacementFx } = await import('./placementFx.ts');
 const { WALL_MOUNTED_PROPS } = await import('./types.ts');
 const { Rng } = await import('../../core/rng.ts');
+const { at } = await import('./geom.ts');
 
 const mats = new Proxy({} as Record<string | symbol, THREE.Material>, {
   get: (t, k) => (t[k] ??= new THREE.MeshStandardMaterial({ map: new THREE.Texture() })),
@@ -69,6 +72,29 @@ test('R05 pieces: shower is a thin post; the tipped cart is a step, not a perch;
   assert.equal(make('floor_drain').colliders.length, 0);
   assert.ok(Math.abs(top(make('ppe_locker')) - 1.9) < 1e-6 && Math.abs(top(make('ppe_locker', { open: true })) - 1.9) < 1e-6);
   assert.ok(WALL_MOUNTED_PROPS.includes('directory_sign'));
+});
+
+test('Research Spine equipment fits beside the aisle and Freight threshold in both saved states', () => {
+  const wing = readLevel('research_wing') as LevelData;
+  const spine = wing.rooms.find((room) => room.id === 'W2')!;
+  const freight = wing.doors.find((door) => door.id === 'D_W2_freight')!;
+  const threshold = freight.cell[2] * 4;
+  for (const kit of ['wing_transfer_cart']) {
+    const states = spine.props!.filter((prop) => prop.kit === kit && (prop.shownWhen || prop.hiddenWhen));
+    assert.equal(states.length, 2, kit);
+    for (const prop of states) {
+      const tipped = prop.params?.['tipped'] === true;
+      assert.equal(tipped ? prop.shownWhen : prop.hiddenWhen, 'wing_trails');
+      assert.equal(prop.swapUnseen, true);
+      const out = make(kit, prop.params);
+      const transform = at(...prop.pos, 0, THREE.MathUtils.degToRad(prop.rot ?? 0));
+      const bounds = new THREE.Box3().setFromObject(out.object).applyMatrix4(transform);
+      assert.ok(bounds.min.x > 82.25 && bounds.max.x < 85, `${kit} and spill fit along the west wall`);
+      assert.ok(bounds.max.z < threshold - 1 || bounds.min.z > threshold + 1, `${kit} leaves the Freight opening clear`);
+      assert.ok(Math.abs(bounds.min.y) < 0.03, `${kit} rests on the floor`);
+    }
+  }
+  assert.equal(make('wing_transfer_case').colliders.length, 0, 'the strayed case is walkable dressing');
 });
 
 test('R06 pieces: skid and cage are too tall to perch on; the status board turns green for its own door only', () => {

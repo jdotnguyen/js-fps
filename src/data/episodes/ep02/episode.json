@@ -6,5 +6,5 @@
   "coldOpen": true,
   "openingCinematic": "sub_descent",
   "art": "assets/episodes/ep02/card.webp",
-  "artShot": { "jump": "r09", "at": [8, 1.6, 44], "look": [16, 0.6, 48] }
+  "artShot": { "level": "research_wing", "jump": "jay_r16a", "at": [80.5, 0.9, 36.2], "look": [88, 0.2, 35.6] }
 }

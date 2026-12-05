@@ -268,7 +268,7 @@ Scripted walks SHALL have head bob and a faint roll sway of about 0.25°. With r
 - **THEN** the view has no bob or sway, and turns follow the route more slowly
 
 ### Requirement: Hold to skip
-The intro SHALL be skippable by holding `skipCutscene` (default Space or Enter, remappable) for `skipHoldSeconds` (default 3, range 1.5–6). Releasing early SHALL drain the bar at 3x speed. A hint naming the current binding SHALL show for 4 s at the start and again on any input. With skip assist on, one press SHALL start the bar, and a second press or Esc cancels it.
+The intro SHALL be skippable by holding `skipCutscene` (default Space or Enter, remappable) for `skipHoldSeconds` (default 1.5, range 0.75–3, in steps of 0.25; a setting saved before the hold was halved loads halved once). Releasing early SHALL drain the bar at 3x speed. A hint naming the current binding SHALL show for 4 s at the start and again on any input. With skip assist on, one press SHALL start the bar, and a second press or Esc cancels it.
 
 #### Scenario: Hold
 - **WHEN** the player holds the skip key for the full hold time
@@ -285,6 +285,10 @@ The intro SHALL be skippable by holding `skipCutscene` (default Space or Enter, 
 #### Scenario: Accessible bar
 - **WHEN** the skip bar is filling
 - **THEN** it is exposed as a progress bar with its current value, announces "Skipping" when full, and does not rely on colour alone
+
+#### Scenario: A hold time saved before the halving
+- **WHEN** the settings were saved before the hold was halved, with a skip hold time of 3 s
+- **THEN** the game loads it as 1.5 s, once, and keeps whatever the player sets after that
 
 ### Requirement: Skip ends in the watched end state
 Skipping at any point SHALL leave the same state as watching to the end: positions, flags, checkpoint, lines marked as played, and the mug in Jay's hand. Skipping the intro SHALL NOT skip the briefing.
