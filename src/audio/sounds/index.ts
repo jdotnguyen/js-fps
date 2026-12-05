@@ -74,5 +74,12 @@ export const SAMPLE_URLS = {
   ...wing.samples,
 };
 
+/**
+ * Sounds that stand for the whole station (a power failure, a power return, an alarm; spec audio-mix). Each area file
+ * lists its own in `stationWide`. The engine plays one at the player at its set loudness, whatever position a scene gives
+ * it, and a content test fails when a scene gives it one.
+ */
+export const STATION_WIDE_SOUNDS: ReadonlySet<string> = new Set<string>([...power.stationWide, ...transit.stationWide, ...freight.stationWide]);
+
 export type SampleName = keyof typeof SAMPLE_URLS;
 export type SoundName = keyof typeof SOUND_SPECS | SampleName;

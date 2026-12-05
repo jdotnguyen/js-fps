@@ -201,3 +201,24 @@ test('loadSamples respects bounded concurrency and skips already loaded samples'
   });
   assert.equal(secondCalls, 0);
 });
+
+// --- Station-wide sounds (audio-mix: Station-wide sounds are heard at the player) ---
+
+test('a station-wide sound given a position plays at the player: no panner, no occlusion, full gain', () => {
+  const engine = occlusionEngine();
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  const buffers = (engine as unknown as { buffers: Map<SoundName, unknown[]> }).buffers;
+  buffers.set('powerDown', [ctx.createBuffer(1, 800, ctx.sampleRate)]);
+  engine.setOccluder(() => 'wall');
+  const far = new THREE.Vector3(14, 5.6, 0);
+  const made = (name: SoundName): Array<FakeNode & { gain?: { value: number } }> => {
+    const before = ctx.nodes.length;
+    engine.play(name, { bus: 'sfx', position: far, gain: 2.6, reverb: 0.5 });
+    return ctx.nodes.slice(before) as Array<FakeNode & { gain?: { value: number } }>;
+  };
+  const station = made('powerDown');
+  assert.equal(station.some((n) => n.kind === 'panner'), false, 'a station-wide sound has no panner');
+  assert.equal(station.some((n) => n.kind === 'biquad'), false, 'and is not muffled by a wall');
+  assert.equal(station.find((n) => n.kind === 'gain')!.gain!.value, 2.6, 'at its set loudness');
+  assert.equal(made(SOUND).some((n) => n.kind === 'panner'), true, 'a point sound still has one');
+});

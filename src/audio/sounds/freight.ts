@@ -1,5 +1,8 @@
 /** Episode 2 Port Wing Freight Storage ambience, machinery, and Stalker horror cues (openspec ep02-freight-storage). Part of the sound registry (./index.ts). */
 
+/** Station-wide sounds (spec audio-mix): the backup power coming on is heard at the player, not at a lamp. */
+export const stationWide = ['freightBackupOn'] as const;
+
 export const samples = {
   // Lively warehouse room bed & spatial machine emitters (ElevenLabs, scripts/ambience-generate.ts).
   freightHallBed: 'assets/audio/ambience/bed-freight-hall.mp3',

@@ -40,7 +40,7 @@
       { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
       { "do": "lightState", "room": "W3", "pattern": "alarm", "tint": "#ff3a2a" },
       { "do": "lightState", "room": "W4", "pattern": "alarm", "tint": "#ff3a2a" },
-      { "do": "sfx", "id": "lockdownAlarm", "at": "anchor:wing_vault_spine", "gain": 1.2 },
+      { "do": "sfx", "id": "lockdownAlarm", "gain": 1.2 },
       { "do": "setFlag", "flag": "wing_breach" },
       { "do": "setFlag", "flag": "wing_office_banter" },
       { "do": "setFlag", "flag": "wing_office_asked" },

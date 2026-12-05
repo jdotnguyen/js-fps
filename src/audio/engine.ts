@@ -4,7 +4,7 @@ import { yieldFrame, yieldIdle } from '../core/yieldFrame.ts';
 import { Intercom } from './intercom.ts';
 import { OCCLUSION_MIN_DISTANCE, occludeVoice, type Occluder } from './occlusion.ts';
 import { DEFAULT_REVERB, REVERB_CROSSFADE, REVERB_SPECS, renderReverbIr, resolveReverb, type ReverbPreset } from './reverb.ts';
-import { CINEMATIC_SAMPLES, COLD_OPEN_SAMPLES, SAMPLE_URLS, SOUND_SPECS, type SampleName, type SoundName } from './sounds.ts';
+import { CINEMATIC_SAMPLES, COLD_OPEN_SAMPLES, SAMPLE_URLS, SOUND_SPECS, STATION_WIDE_SOUNDS, type SampleName, type SoundName } from './sounds.ts';
 
 /**
  * Web Audio engine (spec: openspec/specs/audio-mix): five buses -> master -> limiter, with the damage
@@ -700,6 +700,11 @@ export class AudioEngine {
   }
 
   play(name: SoundName, voiceOpts: VoiceOptions = {}): LoopHandle {
+    // A station-wide sound is heard at the player, never at a position (spec audio-mix).
+    if (voiceOpts.position && STATION_WIDE_SOUNDS.has(name)) {
+      const { position: _dropped, ...centred } = voiceOpts;
+      voiceOpts = centred;
+    }
     // Decided once, at start (design D5): a sound already playing keeps its treatment.
     const opts = occludeVoice(voiceOpts, this.listenerPos, this.occluder);
     const { source, gain, output } = this.voice(name, opts, false);

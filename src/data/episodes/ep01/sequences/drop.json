@@ -249,7 +249,6 @@
          {
           "do": "sfx",
           "id": "lockdownAlarm",
-          "at": "anchor:labb_glass",
           "beat": true
          },
          {

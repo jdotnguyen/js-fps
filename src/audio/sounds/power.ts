@@ -1,9 +1,14 @@
 /** The station blackout and the R11 power bay. Part of the sound registry (./index.ts). */
 
+/** Station-wide sounds (spec audio-mix): the whole station's power failing or its alarm; always heard at the player, never at a position. */
+export const stationWide = ['lockdownAlarm', 'powerDown', 'stationShutdownSlam'] as const;
+
 export const samples = {
   // The station blackout (station-power spec; ElevenLabs, scripts/ambience-generate.ts). Recorded only, no procedural fallback.
   lockdownAlarm: 'assets/audio/ambience/oneshot-lockdown-alarm.mp3',
   powerDown: 'assets/audio/ambience/oneshot-power-down.mp3',
+  // The warehouse blackout's shutdown: a heavy relay slam, a dying whine and a transformer thunk (openspec ep02-freight-followups D5).
+  stationShutdownSlam: 'assets/audio/ambience/oneshot-station-shutdown-slam.mp3',
   backupHum: 'assets/audio/ambience/emitter-backup-hum.mp3',
   // R11 Power Bay (detail-r11-power-bay / r11-power-bay-narrative): switchgear breaker throw, phased generator rumbles, and hum loop.
   breakerClunk: 'assets/audio/ambience/oneshot-breaker-clunk.mp3',

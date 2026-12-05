@@ -25,10 +25,10 @@ Run only the test files touched (`npm test -- <file>`). Browser checks use `npm 
 
 ## 3. Station-wide sounds and echoes (D4, D5, D6)
 
-- [ ] 3.1 Add `scope?: 'station'` to the sound definition type. In `src/audio/engine.ts`, play a station-scoped sound centred and ignore its position. Mark `powerDown`, `freightBackupOn`, `trainPowerDown` and `lockdownAlarm`. Verify with a unit test in the audio engine tests that a positioned play of a station sound has no panner.
-- [ ] 3.2 Add a content test that scans every sequence `sfx` step and the freight cue tables, and fails on a position for a station-scoped id. Fix any use it flags. Verify `npm test -- <new test file>`.
-- [ ] 3.3 Generate `stationShutdownSlam` with ElevenLabs per `docs/audio-assets.md`, add it to `src/audio/sounds/power.ts` with `scope: 'station'`, and record it in `CREDITS.md`. Play it with `powerDown` in `endCutscene1()`. Verify that the credits test passes, and in the browser (`freight_*` jump to the denied grille) that the blackout is loud from the grille.
-- [ ] 3.4 Replace the fixed echo walls in `src/app/session.ts` with points derived from `freight_hall`'s world bounds, passed from the set piece. Verify with a test that builds `research_wing` and asserts every echo copy of a grid of cue points lies inside `freight_hall`.
+- [x] 3.1 Add `scope?: 'station'` to the sound definition type. In `src/audio/engine.ts`, play a station-scoped sound centred and ignore its position. Mark `powerDown`, `freightBackupOn`, `trainPowerDown` and `lockdownAlarm`. Verify with a unit test in the audio engine tests that a positioned play of a station sound has no panner.
+- [x] 3.2 Add a content test that scans every sequence `sfx` step and the freight cue tables, and fails on a position for a station-scoped id. Fix any use it flags. Verify `npm test -- <new test file>`.
+- [x] 3.3 Generate `stationShutdownSlam` with ElevenLabs per `docs/audio-assets.md`, add it to `src/audio/sounds/power.ts` with `scope: 'station'`, and record it in `CREDITS.md`. Play it with `powerDown` in `endCutscene1()`. Verify that the credits test passes, and in the browser (`freight_*` jump to the denied grille) that the blackout is loud from the grille.
+- [x] 3.4 Replace the fixed echo walls in `src/app/session.ts` with points derived from `freight_hall`'s world bounds, passed from the set piece. Verify with a test that builds `research_wing` and asserts every echo copy of a grid of cue points lies inside `freight_hall`.
 
 ## 4. Stalker sounds (D7)
 

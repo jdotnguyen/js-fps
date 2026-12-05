@@ -13,7 +13,7 @@
           { "do": "setFlag", "flag": "wing_service" },
           { "do": "emit", "event": "wing:route_state", "payload": {} },
           { "do": "power", "state": "mains" },
-          { "do": "sfx", "id": "lockdownAlarm", "at": "anchor:wing_service_alarm", "gain": 1.1 },
+          { "do": "sfx", "id": "lockdownAlarm", "gain": 1.1 },
           { "do": "completeObjective", "id": "obj_freight_escape" },
           { "do": "setObjective", "id": "obj_wing_comms" },
           { "do": "checkpoint", "id": "cp_wing_service", "label": "Research Wing · Service Corridor" },

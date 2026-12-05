@@ -1,5 +1,8 @@
 /** The R15a departure bay, the transit ride and the R16 arrival. Part of the sound registry (./index.ts). */
 
+/** Station-wide sounds (spec audio-mix): the train's power cutting out is heard at the player wherever the scene places it. */
+export const stationWide = ['trainPowerDown'] as const;
+
 export const samples = {
   // R15a Departure Bay & 3-stage abyssal transit ride (r15a-train-ride-narrative).
   trainDoorClose: 'assets/audio/ambience/oneshot-train-door-close.mp3',

@@ -26,6 +26,7 @@ import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
+import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
 import { WarmBodies } from '../actors/warmBodies.ts';
@@ -1436,14 +1437,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         stalkerPurrLoop = null;
       };
 
-      const ECHO_SOUNDS = new Set<string>([
-        'freightRackCollapse',
-        'freightCageSmash',
-        'freightHopperScrape',
-        'freightBinCrash',
-        'freightGrilleRaise',
-      ]);
-
       const offFreight = [
         events.on('freight:sound', (cue) => {
           if (game.mode !== 'playing' || !audio.hasSound(cue.sound)) return;
@@ -1451,44 +1444,21 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             audio.play(cue.sound, { bus: 'sfx', gain: cue.gain ?? 1.9, reverb: 0.35 });
             return;
           }
-          const wantsEcho = cue.echo ?? (cue.sound.startsWith('stalker') || ECHO_SOUNDS.has(cue.sound));
-          const baseGain = cue.gain ?? 1;
           // The Stalker carries across the hall (stalker-weight-and-clearance D9).
           const ref = cue.sound.startsWith('stalker') ? { refDistance: STALKER_REF_DISTANCE } : {};
-          audio.play(cue.sound, {
-            bus: 'sfx',
-            position: new THREE.Vector3(cue.at.x, cue.at.y, cue.at.z),
-            reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42),
-            gain: baseGain,
-            ...ref,
-            ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
-            ...(cue.occlude !== undefined ? { occlude: cue.occlude } : {}),
-          });
-          if (wantsEcho) {
-            // Stereo wall & steel-rack slapback reflections so hoof steps, raptor purrs, and roars echo chillingly off the hall.
-            const wallX = cue.at.x < 14 ? 27.5 : 0.5;
-            const wallZ = cue.at.z < 11 ? 20.5 : 0.5;
+          // The direct sound, then its echo copies off the hall's own walls (ep02-freight-followups D6). A cue with no place
+          // (a station-wide sound) plays at the player.
+          for (const p of freightCuePlays(cue)) {
             audio.play(cue.sound, {
               bus: 'sfx',
-              position: new THREE.Vector3(wallX, Math.max(2.2, cue.at.y + 1.5), cue.at.z),
-              gain: baseGain * 0.44,
-              reverb: 0.94,
-              cutoff: 2400,
-              delay: 0.115,
-              occlude: false,
-              ...ref,
-              ...(cue.rate !== undefined ? { rate: cue.rate * 0.985 } : {}),
-            });
-            audio.play(cue.sound, {
-              bus: 'sfx',
-              position: new THREE.Vector3(cue.at.x, Math.max(2.6, cue.at.y + 2.0), wallZ),
-              gain: baseGain * 0.28,
-              reverb: 0.98,
-              cutoff: 1650,
-              delay: 0.235,
-              occlude: false,
-              ...ref,
-              ...(cue.rate !== undefined ? { rate: cue.rate * 0.97 } : {}),
+              ...(p.at ? { position: new THREE.Vector3(p.at.x, p.at.y, p.at.z) } : {}),
+              reverb: p.reverb,
+              gain: p.gain,
+              ...(p.cutoff !== undefined ? { cutoff: p.cutoff } : {}),
+              ...(p.delay !== undefined ? { delay: p.delay } : {}),
+              ...(p.at ? ref : {}),
+              ...(cue.rate !== undefined ? { rate: cue.rate * (p.rateScale ?? 1) } : {}),
+              ...(p.occlude !== undefined ? { occlude: p.occlude } : cue.occlude !== undefined ? { occlude: cue.occlude } : {}),
             });
           }
         }),

@@ -21,6 +21,7 @@ import { CollisionWorld } from '../../collision.ts';
 import type { FreightChuteLampPayload, FreightControlsPayload, FreightGrillePayload, FreightRackKnockPayload } from '../../kit/freight.ts';
 import { createFreightStorage, freightImpactCues, type FreightCameraDirective, type FreightSoundCue } from '../freightStorage.ts';
 import { FreightThrows } from './freightThrows.ts';
+import { freightCuePlays } from './freightCue.ts';
 import { BodyPusher, PhysicsProps } from '../../../physics/interaction.ts';
 import { createRapierEngine } from '../../../physics/rapierAdapter.ts';
 import { PhysicsWorld } from '../../../physics/world.ts';
@@ -727,7 +728,7 @@ test('rack knockdowns: the Stalker charges into rack_a and flails rack_b over so
     assert.ok(b.t - triggered > 2, 'it goes for the rack after the lunge');
     // Flailed from the north lane (z 3.4-6.4) at the rack's north face (z 6.4), near its west end (stalker-weight-and-clearance D5).
     assert.ok(Math.abs(b.at.x - 22.6) < 1.5 && b.at.z > 4.0 && b.at.z < 6.4, `the Stalker is in the north lane at rack_b's face when it falls (at ${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})`);
-    assert.ok(realSounds.some((s) => s.sound === 'stalkerArmSwing' && H(s.at).z < 6.4), 'its claw swings are heard');
+    assert.ok(realSounds.some((s) => s.sound === 'stalkerArmSwing' && H(s.at!).z < 6.4), 'its claw swings are heard');
     assert.equal(stingers.length, 1, 'one stinger, on the lunge, none on the blow');
     settleLevel();
     assert.ok(lyingAt(21.2, 10.5) && lyingAt(21.2, 12.4), 'rack_b lies south across the centre aisle');
@@ -1044,5 +1045,37 @@ test('objectives name each step, and the spine door locks and the inner door jam
     assert.deepEqual(active(), ['obj_freight_escape']);
   } finally {
     live.dispose();
+  }
+});
+
+test("every echo copy of a freight cue plays from the hall's own walls, inside the hall (ep02-freight-followups D6)", async () => {
+  const h = await setupEncounter();
+  try {
+    h.events.emit('trigger:freight_try_exit' as never, {} as never);
+    h.step(0.2);
+    const cue = h.sounds.find((s) => s.sound === 'freightGrilleDenied');
+    assert.ok(cue?.hall, 'the piece hands the cue the hall it stands in');
+    const room = levelData.rooms.find((r) => r.id === 'freight_hall')!;
+    const cells = room.layout!.cells;
+    const x0 = Math.min(...cells.map(([x]) => x)) * 4 - 2;
+    const x1 = Math.max(...cells.map(([x]) => x)) * 4 + 2;
+    const z0 = Math.min(...cells.map(([, z]) => z)) * 4 - 2;
+    const z1 = Math.max(...cells.map(([, z]) => z)) * 4 + 2;
+    const slack = 0.4; // the room group's boxes include wall thickness
+    assert.ok(Math.abs(cue.hall.x0 - x0) < slack && Math.abs(cue.hall.x1 - x1) < slack && Math.abs(cue.hall.z0 - z0) < slack && Math.abs(cue.hall.z1 - z1) < slack, `the hall's bounds (${JSON.stringify(cue.hall)}) are the cells' (${x0}-${x1}, ${z0}-${z1})`);
+    let copies = 0;
+    for (let x = x0 + 1; x < x1; x += 3) {
+      for (let z = z0 + 1; z < z1; z += 3) {
+        for (const p of freightCuePlays({ sound: 'stalkerRoar', at: { x, y: 1.2, z }, echo: true, hall: cue.hall })) {
+          if (!p.delay) continue;
+          copies++;
+          assert.ok(p.at!.x > x0 && p.at!.x < x1 && p.at!.z > z0 && p.at!.z < z1, `an echo copy of a cue at (${x}, ${z}) lies in the hall: (${p.at!.x}, ${p.at!.z})`);
+        }
+      }
+    }
+    assert.ok(copies > 50);
+    assert.equal(freightCuePlays({ sound: 'powerDown', echo: true, hall: cue.hall }).length, 1, 'a station-wide sound has no echo copies');
+  } finally {
+    h.dispose();
   }
 });

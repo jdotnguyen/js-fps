@@ -93,6 +93,13 @@ this way. Sealed observation glass (`docs/modular-grid-standard.md`) is the exce
 one-shots, footsteps, and sequence and kill sounds (`occlude: 'sealed'`) harder than a closed door,
 except a sound made on the pane. A live room intercom carries a muffled sound at its unmuffled level.
 
+**Station-wide sounds.** A sound that stands for the whole station (a power failure, a power return, an alarm) is
+listed in `stationWide` in its area file (`power.ts`, `transit.ts`, `freight.ts`), which `sounds/index.ts` collects as
+`STATION_WIDE_SOUNDS`. The engine always plays one at the player at its set loudness and drops any position it is given,
+and `src/audio/stationScope.test.ts` fails when a sequence or a set piece cue gives one a position. A set piece cue for
+one has no `at` and no echo copies. Echo copies of a freight cue are placed from the hall's own walls
+(`world/setpieces/freight/freightCue.ts`).
+
 ## 3. Credit anything you did not generate
 
 A clip from anywhere else (OpenGameArt, Freesound, a purchased pack) must be listed in

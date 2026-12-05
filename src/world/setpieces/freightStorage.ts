@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { CreatureImpact } from '../../actors/creature/impactReport.ts';
 import type { P3 } from '../../ai/nav.ts';
 import type { SoundName } from '../../audio/sounds.ts';
@@ -17,6 +18,7 @@ import type {
   FreightShuttersPayload,
 } from '../kit/freight.ts';
 import { FREIGHT_FAN, MEZZANINE, hopperLampFallTime } from '../kit/freight.ts';
+import type { HallBounds } from './freight/freightCue.ts';
 import { FreightHunter } from './freight/freightHunter.ts';
 import type { SetPiece, SetPieceInstance, SetPieceLevel, SetPiecePhysics, SetPiecePusher } from './types.ts';
 
@@ -24,7 +26,10 @@ export type FreightStableState = 'arrival' | 'dark_search' | 'power_restored' | 
 
 export interface FreightSoundCue {
   sound: SoundName;
-  at: P3;
+  /** Where it plays; left out, it plays at the player (a station-wide sound, which never has a position). */
+  at?: P3;
+  /** The hall's walls, for the echo copies (set by the piece, from the room it is built in). */
+  hall?: HallBounds;
   gain?: number;
   rate?: number;
   reverb?: number;
@@ -163,8 +168,6 @@ const C1_BACKUP_FLICKER = 1.4;
 const C1_CRASH_DELAY = 2.6;
 /** The lane cage, where the crash is heard (it is shoved aside as the camera turns). */
 const C1_CRASH_AT: P3 = { x: 61.1, y: 1.0, z: 71.1 };
-/** The north lamp, where the backup relay clunks it on. */
-const NORTH_LAMP_AT: P3 = { x: 52.5, y: 3.4, z: 71.1 };
 type DarkCue = { t: number; sound: SoundName; at: P3; gain: number };
 /**
  * After the blackout, heard only (s from the blackout): the drag from behind row 2 east along Lane 2, round to the
@@ -339,8 +342,12 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       const c1GrabAt = anchor('freight_c1_grab', { x: 54.4, y: 0, z: 69.9 });
       const c1StalkerYaw = -Math.PI / 2;
 
+      // The hall's walls where it stands in this level (D6): echo copies play from them, not from authored constants.
+      const hallBox = new THREE.Box3().setFromObject(room);
+      const hall: HallBounds = { x0: hallBox.min.x, x1: hallBox.max.x, z0: hallBox.min.z, z1: hallBox.max.z };
+
       const playSound = (cue: FreightSoundCue): void => {
-        level.events.emit('freight:sound', cue);
+        level.events.emit('freight:sound', { ...cue, hall });
       };
 
       let act: FreightStableState = 'arrival';
@@ -721,7 +728,9 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         // Pitch dark until the backup relay (C1_BACKUP_AT); the other lamps are already swaying in the draft.
         for (const d of DRAFT_LAMPS) level.events.emit('freight:hopper_lamp', { lamp: d.lamp, sway: d.sway });
         level.events.emit('freight:ambience', { preset: 'freight_dark' });
-        playSound({ sound: 'powerDown', at: HOIST_SOUND_AT, gain: 2.6, reverb: 0.7, occlude: false, echo: true });
+        // Station-wide: heard at Josh at full loudness wherever he stands, never placed at the ceiling (D4).
+        playSound({ sound: 'stationShutdownSlam', gain: 2.6, reverb: 0.5, occlude: false, echo: false });
+        playSound({ sound: 'powerDown', gain: 2.6, reverb: 0.7, occlude: false, echo: false });
         level.events.emit('freight:state', { state: 'dark_search', silent: false });
       };
 
@@ -1032,7 +1041,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
               level.setLight?.(HOPPER_LAMP_LIGHT, 'flicker');
               for (const d of DRAFT_LAMPS) level.setLight?.(d.light, 'flicker');
               backupSteadyIn = C1_BACKUP_FLICKER;
-              playSound({ sound: 'freightBackupOn', at: NORTH_LAMP_AT, gain: 2.0, reverb: 0.6, occlude: false, echo: true });
+              playSound({ sound: 'freightBackupOn', gain: 2.0, reverb: 0.6, occlude: false, echo: false });
             }
             if (at(C1_PA_AT)) level.events.emit('freight:pa_power_down', {});
             while (darkDragNext < C1_DARK_DRAG.length && C1_DARK_DRAG[darkDragNext]!.t <= darkDragTime) {

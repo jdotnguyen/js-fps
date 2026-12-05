@@ -948,6 +948,16 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
       'main power failing across a large underwater steel facility, heavy electrical relays clunking off one after another, big generators spooling down with a falling whine, fluorescent hum dying out into silence, a distant metallic thud, no music, no voice',
   },
   {
+    id: 'stationShutdownSlam',
+    file: 'oneshot-station-shutdown-slam.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4,
+    promptInfluence: 0.6,
+    prompt:
+      'massive industrial power failure in a huge steel warehouse: a heavy breaker relay slamming shut with a deafening metallic crack, a deep transformer thunk, then an electrical whine winding down to nothing, loud, dramatic, no music, no voice',
+  },
+  {
     id: 'backupHum',
     file: 'emitter-backup-hum.mp3',
     category: 'emitter',
