@@ -1,0 +1,150 @@
+# Thalassa Episode Roadmap & Exploration Notes
+
+> Portable design and continuity notes captured during exploration (2026-12-05).
+> Companion to [characters.md](characters.md) and [voice-casting-standard.md](voice-casting-standard.md).
+> Conventions: `[Decided]` = confirmed by Justin; `[Proposed]` = working draft open to revision; `[Open]` = still being explored.
+
+---
+
+## 1. Episode 2 — Dialogue & VO Fixes (Ready for OpenSpec Change Later)
+
+### Confirmed dialogue edits `[Decided]`
+
+1. **`wing_heins_split_02`** (`src/data/episodes/ep02/dialogue/wing_death.json`)
+   - **Problem:** Started with `"You: through decon..."`; Gemini TTS parsed `"You:"` as a speaker label and omitted `"You"` from the shipped clip (`public/assets/vo/wing_heins_split_02.mp3`). Local Whisper confirmed `"Through de-con into dispatch..."`. `vo-check.ts` did not flag it because `PHRASE_CHARS = 6` in `scripts/lib/voCompare.ts`. All 6 other colon-containing lines across the game (`amb_pa_morning_01/04/05/07/08`, `intro_priya_05`) were verified intact.
+   - **Fix:** Change `"You:"` to `"You - "` (or `"You — "`) and re-record via `--ids`.
+   - **Text:** `"You - through decon into Dispatch. Kill your light, nothing in that concourse sees you coming. Wait at the concourse door till I unseal it."`
+
+2. **`wing_jay_heins`** (`src/data/episodes/ep02/dialogue/wing_jay_pass.json`)
+   - **Problem:** Currently unrecorded (`audio: null`) and says `"lying in the concourse"`, whereas Josh dies in Dispatch (`R16c`) by the concourse door.
+   - **Fix:** `"He's in Dispatch, Chief. He didn't make it."`
+
+3. **Katie Heins's 3 train platform lines** (`src/data/episodes/ep02/dialogue/wing_jay_pass.json`)
+   - **Context:** In `wing_jay_heins` (`src/data/episodes/ep02/sequences/wing_jay_pass.json`), Heins walks down the stairs from `R16b` onto `R16a` after taking the perimeter route from `W7`. Between `wing_jay_heins` and `wing_heins_train_03`, the already-voiced 7-line radio call plays with Giles and Okafor climbing the main stairwell to the surface relay, ending with Okafor: `"Then we'll un-hold it. Katie, keep him alive."`
+   - **`wing_heins_train_01`** `[Decided]`:
+     `"Jay! You made it off the car. I came through the concourse—thought I'd lost you too."`
+   - **`wing_heins_train_02`** `[Decided]`:
+     `"Burrill, from Lab B. I sent him through decon into Dispatch. Did you see him?"`
+   - **`wing_heins_train_03`** `[Proposed — refine wording before recording]`:
+     `"Always do, Tomas. Come on, Jay—we're running Car B back to Departure. To reach the rest of the compound we need a full-access card—there's one in Security. Move."`
+     - *Design note:* This line also plays **over the radio** in Episode 3's opening cutscene (from Giles & Okafor's stairwell perspective), so addressing Okafor first and then telling Jay to get back on Car B makes the same clip (`wing_heins_train_03.mp3`) work seamlessly in both Episode 2 (local) and Episode 3 (radio-filtered). Also sets up Episode 2's Security Room cutaway and Episode 4's card objective.
+   - **Spec update needed:** `openspec/specs/research-wing/spec.md` currently quotes the old `"Then we stop waiting. Car B's lit and its doors are open. Move."` line in scenario `Back in range`; update when opening the change.
+
+### Full missing-VO inventory (18 unrecorded lines + 1 retake = 19 lines total) `[Decided: generate via --ids]`
+
+All 18 `"audio": null` lines across the entire codebase live in Episode 2 (0 missing in Episode 1, 0 broken `.mp3` paths on disk):
+
+- **`src/data/episodes/ep02/dialogue/wing_breach.json` (11 lines, `gemini-3.8-flash-tts`)**
+  - **Pruitt** (`crew_pruitt`, `Zubenelgenubi`, 4 lines): `wing_pruitt_readings`, `wing_pruitt_hatch`, `wing_pruitt_empty`, `wing_pruitt_scream`
+  - **Kerrigan** (`crew_kerrigan`, `Sadaltager`, 5 lines): `wing_kerrigan_check`, `wing_kerrigan_cut`, `wing_kerrigan_theo_call`, `wing_kerrigan_lab`, `wing_kerrigan_radio_gone`
+  - **Neil** (`crew_freight_sci`, `Fenrir`, 2 lines): `wing_neil_radio_hurt`, `wing_neil_radio_freight`
+- **`src/data/episodes/ep02/dialogue/wing_jay_pass.json` (7 lines, `gemini-3.1-flash-tts-preview`)**
+  - **Jay** (`player`, `Orus`, 4 lines): `wing_jay_dock`, `wing_jay_badge`, `wing_jay_pass`, `wing_jay_heins`
+  - **Heins** (`chief`, `Kore`, 3 lines): `wing_heins_train_01`, `wing_heins_train_02`, `wing_heins_train_03`
+- **`src/data/episodes/ep02/dialogue/wing_death.json` (1 retake, `gemini-3.1-flash-tts-preview`)**
+  - **Heins** (`chief`, `Kore`, 1 line): `wing_heins_split_02`
+
+> **Generator caveats when running `scripts/vo-generate.ts`:**
+> - **Use `--ids`, NOT `--mode all`.** `vo-generate.ts --mode all` checks for `public/assets/vo/<id>.mp3` rather than `line.audio`, so it would mistakenly queue 9 already-voiced lines (the 7 `wing_call_*` lines that intentionally reuse Episode 1's `r15a_*.mp3` clips, plus `hurt_jay_light` and `hurt_jay_heavy`).
+> - **`gemini-3.8-flash-tts` rejects two-speaker batches** (`docs/voice-casting-standard.md` §2): pass Pruitt, Kerrigan, and Neil in separate `--ids` calls.
+
+---
+
+## 2. Multi-Episode Series Arc `[Decided unless marked Proposed/Open]`
+
+### Cold-Open Ladder (existing canon in `docs/characters.md`, confirmed)
+
+| Episode | Cold-Open Distress Call | Card | Ties Into |
+| --- | --- | --- | --- |
+| **Ep 1** | *Halcyon* supply sub (`"It's in the hull"`) | `THREE DAYS LATER` | Core #2 aboard *Halcyon*; outbreak morning |
+| **Ep 2** | TAG Trench Wall dive team (Core `C-04` warm) | `SEVENTEEN DAYS LATER` | Josh Burrill's arrival & Research Wing breach |
+| **Ep 3** | **Meridian** (Station #3 — `B-47` Juggernaut origin; everyone died, nobody got up) | `FOUR MONTHS LATER` | TAG's relay hold & recovery-over-rescue pattern |
+| **Ep 4** | **Anvil** (Station #2 — Vault A blind acoustic Stalker origin) | `ONE YEAR LATER` | Parallel Jay & Heins return to upper decks |
+| **Ep 5** | **Kessler Deep** (Station #1 — tissue archive only) | `SIX YEARS LATER` | Deep sector / south rail / endgame |
+
+### Episode 2 — Ending & Engaging Credits Sequence `[Decided]`
+
+- **Design Philosophy `[Decided]`:** Give every episode a distinct, engaging credits sequence without always involving Topside (Ep 1 = Topside Tokyo Loft call; Ep 2 = unseen Security Room + continuous tinny `TAG FM 1` + Priya mid-credits snap-cut; Ep 3 = pure ambient hull/dome noise, no music).
+- **Beat-by-Beat Ending Sequence `[Decided]`:**
+  1. **`R16a` Platform (`wing_heins_train_03` -> 1 s Turn & L-Cut):** With Car B powered up, Katie tells Jay they're running Car B back to Departure (`R15a`) and need a **full-access card** from a **Security Room** to open the rest of the compound (`"...there's a spare in Security. Move."`). Katie turns and takes two steps toward Car B's open doors (`~1.0–1.5 s` beat); on the tail end of that second, faint tinny `TAG FM 1` bleeds in a half-beat early (**L-cut**) -> **hard cut** into the Security Room (avoiding a cheesy cut on the literal word `"Security"` and skipping a redundant second train ride).
+  2. **Pre-Credits Cutaway — New Unseen Security Room:** Cut to a **brand-new Security Room** the player has never seen before (teasing Episode 4). The room is empty and dark, with **blood splattered across the desk**. **`TAG FM 1`** (`assets/audio/music/tag-fm/tag-fm-01.mp3`) plays faintly and **tinny** from an in-room speaker/radio. On the security monitors, **Priya is walking down a hallway**.
+  3. **Credits Start (Continuous Tinny Radio Audio):** Hard cut to Episode 2's credits — **do NOT switch to a clean stereo mix or `Pressure`**. Keep the exact same **tinny office `TAG FM 1`** playing uninterrupted from the room as the credits begin.
+  4. **Mid-Credits Snap-Cut (Engaging Interlude — `CreditsInterlude`):** Quickly cut out of the credits straight back into that Security Room while the tinny `TAG FM 1` keeps playing uninterrupted: **Priya enters the office**, pauses, and **turns toward the camera**.
+  5. **Snap-Cut Back to Credits Still Rolling:** Quick cut straight back to the Episode 2 credits continuing to roll out over the same tinny `TAG FM 1`.
+- **Credits Data Note `[Decided]`:**
+  - Expand `src/data/episodes/ep02/credits.json` (currently a minimal stub) to list Episode 2's full headline cards, music/audio, and 3D asset credits in sync with `CREDITS.md`.
+  - Add **Josh Burrill** to the **Likeness** section (matching Ep 1's format for Katie Heins & August Giles, e.g. `{ "role": "Research Scientist Dr. Josh Burrill", "name": "Josh Burrill" }` alongside any returning Likeness cast).
+
+### Episode 3 — Giles & Okafor: The Climb to the Surface Relay + Director Hale
+
+- **Cold Open `[Decided]`:** Meridian's final distress call (`FOUR MONTHS LATER`) — `[Proposed]` a crewman realizing their distress signal is administratively held and TAG sent a specimen recovery rig (for the 5.1 m `B-47`) rather than rescue.
+- **Opening Cutscene `[Decided]`:** Overlaps the end of Episode 2's `R16a` radio call from **Giles and Okafor's perspective** in the main stairwell (lift car hung up between decks). Whoever holds the radio hears Katie Heins's `wing_heins_train_03` line over static telling Jay to hop back on Car B. The radio drops out; Giles and Okafor briefly lay out their next plan, then cut **straight into gameplay** (no separate prologue).
+- **Playable Character `[Decided]`:** **Dr. Tomas Okafor** (first-person), with **August Giles** as live AI squadmate (preserving Giles's model, animations, and banter in view, and giving Okafor the direct personal confrontation with Director Hale after four years of `"approved, pending"` Lab B requests).
+- **Core Spine `[Decided]`:**
+  - Climb from the main stairwell up through **The Conservatory** (upper forest/arboretum dome) and across an **Ocean Glass Skybridge** to **Director Hale's Relay Control Booth** and the **Surface Distress Relay** to break TAG's administrative hold (`wing_tokyo_uplink`: 7 queued distress calls).
+  - Cross paths with **Director Hale**, who is still alive on Thalassa after Topside abandoned him in Episode 1's post-credits call (`"The Halcyon stays docked. Thank you, Director. TAG appreciates you."`).
+  - **Climax `[Decided]`:** Giles and Okafor break TAG's relay hold, releasing the 7 queued distress calls to the surface (which directly triggers Episode 4's surface thread with Nick Cousineau).
+- **Audio & Atmosphere Pillars `[Decided]`:**
+  - Lean into **dark abyssal ocean vistas** with exterior floodlights and swimming fish visible through large glass domes/skybridges.
+  - Heavy use of **deep-sea bass environmental audio** (hull flexing, pressure groans, deep structural creaks).
+  - **Signature Stalker Audio (retroactively seeded into Ep 2 Freight Storage as well):**
+    - Creature sound built around its **raging onslaught roar** (not clicking, which is shelved for now).
+    - A **distinct musical dread note / motif** (unmistakably a dreadful song, not just ambient hull noise) so hearing it in Ep 3 immediately triggers recognition and dread from Ep 2.
+- **Episode 3 Beat-by-Beat Progression & Stalker Arc `[Decided]`:**
+  1. **Stairwell Cutscene -> Start of Climb:** Hear Katie's `wing_heins_train_03` on radio; brief plan; straight to gameplay as Okafor with Giles.
+  2. **Stalker Encounter 1 (Surveillance Tease / False Relief):** Watch the Vault A Stalker on a surveillance screen breaching toward them and hammering on a nearby armored door. The door holds with no visible damage, giving a moment of relief.
+  3. **Stalker Encounter 2 (Vertical Stairwell Chase in Darkness):**
+     - Cutscene tilts up to show how massive the stairwell flight is -> fade to black -> Okafor and Giles are now far up the stairs.
+     - The Stalker busts through below and smashes power-related equipment, **killing the dynamic lights** deck by deck.
+     - Because Okafor and Giles **do not know the Stalker is blind** (only Josh learned that in Ep 2), they scream and panic as they run up, making noise that enrages it even more.
+     - Looking down is pitch black: the player only hears its **raging roars and pounding metal grates** climbing closer until it surges up and lunges — **the stairs collapse beneath it**, plunging it back into the darkness.
+  4. **The Conservatory (Deep-Sea Forest / Arboretum Dome):**
+     - **Peaceful Breather (with calm music):** Giles brings Okafor into a lush, **abundantly lit, warm and humid** deep-sea forest/greenspace dome under the dark ocean (exterior floodlights + swimming fish overhead). Okafor never knew this sanctuary existed (it's Giles's retreat, shared by a few crew) and comments on the warmth and humidity. Keep **full Conservatory lights on** for bright-light horror (skip any sighted-enemy light twist; handle light observations via VO only).
+     - **Accidental Walk-Past Blindness Reveal (Cutscene):** Instead of another behind-glass reveal, Okafor and Giles accidentally run into the Stalker in the open Conservatory during a scripted **cutscene** (for tight control over pacing and realism). They freeze in full light as it pauses near them and stalks past toward a noise, revealing it is blind.
+     - **Machinery + Sneak + Exploding Tank:** To exit toward the Relay, they operate **noisy machinery** via a **Conservatory Climate & Bulkhead Console** (toggling mist sprinklers for 15 s of white-noise sound masking, bulkhead pressurization, and fuel/O2 tank purge). Getting caught during quiet windows is a **one-hit kill**. They hit the Stalker with an **exploding pressurized tank** (reusing Ep 2's fire assets) — seemingly killing it, though it actually survives badly burned.
+  5. **Ocean Glass Skybridge -> Fresh Terminals -> Director Hale -> Surface Relay:**
+     - Cross toward Hale using **fresh terminal puzzles / new interactive menus** (Conservatory Climate & Bulkhead Console, Acoustic/Signal Lock oscilloscope terminal to drop Tokyo's `1.9 s` carrier hold and flush the 7 queued distress packets, and Hale's Booth Override / Security Log terminal).
+     - **Hale's Sealed Booth & Ocean Flood Climax:** Confront living, abandoned Director Hale sealed behind observation glass (with exterior ocean glazing behind him). The **charred, wounded Stalker** (charred texture overlay + wounded motion clips) crashes into Hale's side of the booth, has a catalyst/fury moment over what Hale did to it, and **smashes the exterior ocean window**, violently flooding the sealed booth and killing both Hale and itself (built on Thalassa's existing `standing-water` rising-level system + pressurized spray/mist cone + glass shatter + shorting sparks + sub-bass water-inrush roar).
+     - **Visual tech prerequisite `[Decided]`:** Revisit and improve the **glass-crack shader/texture** before building Hale's window breach (current cracks look poor on large panes like the Juggernaut vault window `W5b`, whereas `R08` Med Lab's cracked glass works well and should be the quality bar).
+  6. **Episode 3 Ending & Credits `[Decided]`:**
+     - **No area-transition ending** (avoid making every episode end on a vehicle/lift transition).
+     - With the Main Stairwell collapsed and the flood interlock sealed behind Hale's booth, **Giles and Okafor remain stranded upstairs in the Relay Dome** — alive, with working station cameras and comms, watching the distress buoy rise into the dark ocean as the first surface static answers back.
+     - **Credits roll over pure ambient noise — no music** (just the deep-sea hull flexes, dome/relay ambience, and quiet post-dialogue stillness).
+     - **Episode 4 handoff:** Giles and Okafor stay active as **Mission Control / voices on radio & station cameras** during Jay and Heins's parallel Episode 4 run (relaying Nick Cousineau's surface traffic and giving Okafor live eyes on the feeds when Jay and Heins encounter risen Priya).
+- **Open Episode 3 / Series Questions `[Open]`:**
+  - **The *Rogue One* flash-forward call + signature sound `[Decided: save for later]`:** Hold this strong narrative card for a later episode (e.g., Ep 5/6) — do **not** spend it on Hale.
+  - **Director Hale's tone:** Dying unrepentant vs. cracking with too-late remorse before the breach.
+  - **Reunion mechanism (end of Ep 4 / start of Ep 5):** How Jay & Heins unlock a way to bring Giles & Okafor back down (e.g., Hale's emergency/Director lift or upper bulkhead override) once Episode 4 wraps.
+
+### Episode 4 — Parallel Timeline: Jay & Katie Heins (`Path 1`: North to `R15a` -> New Security Room -> `R15c`)
+
+- **Cold Open `[Proposed]`:** Anvil (`ONE YEAR LATER`).
+- **Route `[Decided]`:** Resumes right where Episode 2 ended — Jay and Heins ride Car B **back north to `R15a` (Departure Boarding Bay)** and head into the **new Security Room** teased in Episode 2's ending to retrieve the **full-access (`Level 3`) card** needed to unlock `D_R15a_R15c` (**Upper Deck Access**, planted behind the catwalk in Episode 1) and the rest of the compound.
+- **Key Story Beats `[Decided]`:**
+  - **Priya Encounter:** First time the protagonists confront the bloom's reanimation (paying off Episode 1's `CAM 04` stinger and Episode 2's Security Room credits snap-cut — hitting Jay hard while Okafor watches live on the station cameras from the Relay Dome!).
+  - **Nick Cousineau / Surface Thread:** Pays off Josh's dying phone texts from Episode 2's sub descent (`"I looked into that TAG company... DO NOT GO"`) and Episode 3's un-held distress calls, giving the player a window into what is happening topside.
+
+### Episode 5 / 6 — Deep Sector (`Path 2`: South Past `W12`) & Endgame
+
+- **Cold Open (Ep 5) `[Proposed]`:** Kessler Deep (`SIX YEARS LATER`).
+- **Route `[Decided: deferred to Ep 5/6]`:** Continuing south on the rail line past `W12` into a deeper station sector (plus B-47 showdown, *Halcyon* / Topside endgame).
+
+---
+
+## 3. Level Architecture Notes: `R16a` / `W12` South Track & Research Wing Geometry
+
+Verified against `src/data/episodes/ep02/levels/research_wing/rooms/` (2026-12-05):
+
+- **Current collision along track column `x = 22`:**
+  - `R16a` (`x=20..22, z=8..10, floorY=-0.6, h=5.0`) and `W12` South Track Tunnel (`x=22, z=11..12, floorY=-0.6, h=5.0`) sit directly north of:
+    - `W2` Research Spine (`x=21..22, z=13..21, floorY=0.0, h=3.6`)
+    - `W9` Dock Decon (`x=21..22, z=22, floorY=0.0, h=3.6`)
+    - `W8` Docking Bay (`x=19..24, z=23..25, floorY=0.0, h=4.5`) — **with its open moon pool floor cutouts at `(21, 24)` and `(22, 24)`**.
+- **Why raising only `W2`/`W9`/`W8` is impractical:**
+  - 7 rooms connect flat to `W2` at `y = 0` with eye-level spine windows, and `W8`'s moon pool drops vertically through `x = 22` into the ocean.
+  - Engine note: `src/world/level.ts` uses 3D `Box3` room bounds (`DECK_H = 4.0`), but `src/world/shell.ts` currently hardcodes deck `0` (`[x, 0, z]`), `doorEdges()` is 2D `(x, z)`, and `src/world/researchWing.test.ts` asserts no two rooms share an `(x, z)` cell.
+- **Agreed architectural direction `[Decided / Proposed]`:**
+  - **Short term (Ep 2 / Path 1):** Because Episode 4 rides Car B **north** back to `R15a`, `research_wing` needs no vertical rebuild. Replacing `W12`'s south `transit_dark_bore` with a **sealed `transit_blast_gate`** hides the void cleanly and makes `W12` read as a locked spur/siding.
+  - **Later (Ep 5/6 / Path 2):** Combine both techniques if a future episode rides **south** past `W12`:
+    1. A sealed blast gate into a **3-stage hybrid tunnel** (Stage 1 pulls ~10 m into `W12`, where `W2` is already culled, then hands off to a Stage 2 scrolling tunnel teleporting to the next station — identical to `R15a -> R15b -> R16a`).
+    2. If that future episode's own level copy also revisits the Research Wing, place **paired elevation transitions** (e.g. an elevator at `R16c <-> W0` **and** a matching stairwell/service lift at `W10 <-> W12`) so the player's mental map cleanly places the Research Wing above the track deck (with the spur curving clear of the `W8` moon pool past the gate).

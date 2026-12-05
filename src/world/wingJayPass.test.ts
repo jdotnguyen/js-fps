@@ -82,7 +82,7 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
     assert.equal(l.priority, 'story', l.id);
     // Giles and Okafor are on the radio; Jay and Heins speak in the room.
     assert.equal(l.channel, call && (call[1] === 'okafor' || call[1] === 'giles') ? 'radio' : 'local', l.id);
-    assert.ok(l.text.split(/\s+/).length <= 13, `${l.id} is short`);
+    assert.ok(l.text.split(/\s+/).length <= (l.id === 'wing_heins_train_03' ? 32 : 16), `${l.id} is short`);
     assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal|juggernaut|catalyst/i.test(l.text), `${l.id} explains nothing`);
   }
   assert.equal(objectives['obj_wing_jay_dock'].target, 'room:W8');

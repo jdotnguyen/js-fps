@@ -10,7 +10,7 @@
       "direction": "leaning toward the desk monitor after three beeps, puzzled more than worried, tapping the screen; a tired night-shift voice",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_pruitt_readings.mp3",
       "minDuration": 3.2,
       "choices": []
     },
@@ -23,7 +23,7 @@
       "direction": "unbothered, a little weary, it has happened before; giving a routine order without looking up",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_kerrigan_check.mp3",
       "minDuration": 3.2,
       "choices": []
     },
@@ -35,7 +35,7 @@
       "direction": "on a handheld radio in a narrow service passage, quiet and uneasy, slowing on 'cut' as he looks at it",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_pruitt_hatch.mp3",
       "minDuration": 3.0,
       "choices": []
     },
@@ -47,7 +47,7 @@
       "direction": "into his shoulder radio, suddenly sharp and serious, standing up from the desk; an order, quick",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_kerrigan_cut.mp3",
       "minDuration": 2.6,
       "choices": []
     },
@@ -59,7 +59,7 @@
       "direction": "on the radio, whispering in the dark, frightened and trying not to be; a long pause after 'Dale'",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_pruitt_empty.mp3",
       "minDuration": 4.4,
       "choices": []
     },
@@ -71,7 +71,7 @@
       "direction": "on the radio, a whisper that breaks into panic and then a short scream, cut off abruptly mid-word as the radio dies",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_pruitt_scream.mp3",
       "minDuration": 2.6,
       "choices": []
     },
@@ -83,7 +83,7 @@
       "direction": "shouting into his radio, frightened now, loud and fast, the composure gone",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_kerrigan_theo_call.mp3",
       "minDuration": 2.2,
       "choices": []
     },
@@ -122,7 +122,7 @@
       "direction": "pointing south down the corridor to the lab, firm and fast over the alarm, protective; already moving",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_kerrigan_lab.mp3",
       "minDuration": 3.4,
       "choices": []
     },
@@ -173,7 +173,7 @@
       "direction": "on the radio, hurt and whispering, breathing hard through pain, hiding; terrified but trying to be quiet",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_neil_radio_hurt.mp3",
       "minDuration": 4.6,
       "choices": []
     },
@@ -197,7 +197,7 @@
       "direction": "on the radio, whispering through pain, moving as he talks, dragging a hurt leg",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_neil_radio_freight.mp3",
       "minDuration": 3.8,
       "choices": []
     },
@@ -209,7 +209,7 @@
       "direction": "on the radio, low and shaken, whispering in a dark passage; hollow on 'Theo's gone', then a quiet urgent warning",
       "channel": "radio",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/wing_kerrigan_radio_gone.mp3",
       "minDuration": 6.0,
       "choices": []
     },

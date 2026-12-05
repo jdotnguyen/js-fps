@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as THREE from 'three';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { contentFiles } from '../data/contentFolders.ts';
@@ -405,4 +406,25 @@ test("the track pass lies on the dock only in Jay's act", () => {
   assert.ok(pk);
   assert.equal(pk.room, 'W8');
   assert.equal(pk.shownWhen, 'act_jay');
+});
+
+test('every Episode 2 story dialogue line ships with an existing voice recording (ep02-missing-vo-and-train-lines)', () => {
+  const ep02Dialogue = contentFiles('dialogue').filter((f) => f.key.startsWith('episodes/ep02/dialogue/'));
+  assert.ok(ep02Dialogue.length > 0, 'ep02 dialogue files found');
+  const missing: string[] = [];
+  for (const file of ep02Dialogue) {
+    const data = JSON.parse(readFileSync(file.path, 'utf8')) as { lines?: Array<{ id: string; audio?: string | string[] | null }> };
+    for (const line of data.lines ?? []) {
+      const clips = Array.isArray(line.audio) ? line.audio : line.audio ? [line.audio] : [];
+      if (clips.length === 0) {
+        missing.push(`${file.name}:${line.id} (audio is null/empty)`);
+        continue;
+      }
+      for (const rel of clips) {
+        const full = join(process.cwd(), 'public', rel);
+        if (!existsSync(full)) missing.push(`${file.name}:${line.id} (missing ${rel})`);
+      }
+    }
+  }
+  assert.deepEqual(missing, [], `Episode 2 dialogue lines missing VO:\n${missing.join('\n')}`);
 });

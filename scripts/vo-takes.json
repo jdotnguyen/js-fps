@@ -5461,5 +5461,136 @@
     ],
     "at": "2026-12-04T20:55:36.877Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_heins_split_02",
+      "wing_heins_train_01",
+      "wing_heins_train_02",
+      "wing_heins_train_03"
+    ],
+    "at": "2026-12-05T16:35:32.416Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_dock",
+      "wing_jay_badge"
+    ],
+    "at": "2026-12-05T16:37:23.131Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_pass",
+      "wing_jay_heins"
+    ],
+    "at": "2026-12-05T16:37:32.167Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_pruitt_01",
+    "speakers": [
+      "crew_pruitt"
+    ],
+    "voices": [
+      "Zubenelgenubi"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_pruitt_readings",
+      "wing_pruitt_hatch",
+      "wing_pruitt_empty",
+      "wing_pruitt_scream"
+    ],
+    "at": "2026-12-05T16:37:58.138Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_kerrigan_01",
+    "speakers": [
+      "crew_kerrigan"
+    ],
+    "voices": [
+      "Sadaltager"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_kerrigan_check",
+      "wing_kerrigan_cut",
+      "wing_kerrigan_radio_gone"
+    ],
+    "at": "2026-12-05T16:38:09.594Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_01",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_radio_hurt",
+      "wing_neil_radio_freight"
+    ],
+    "at": "2026-12-05T16:38:16.770Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_kerrigan_01",
+    "speakers": [
+      "crew_kerrigan"
+    ],
+    "voices": [
+      "Sadaltager"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_kerrigan_theo_call"
+    ],
+    "at": "2026-12-05T16:38:32.766Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_kerrigan_01",
+    "speakers": [
+      "crew_kerrigan"
+    ],
+    "voices": [
+      "Sadaltager"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_kerrigan_lab"
+    ],
+    "at": "2026-12-05T16:38:37.031Z",
+    "source": "generated"
   }
 ]
