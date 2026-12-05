@@ -50,7 +50,7 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
   `src/app/chemOperate.ts` when the glide-in ends, and trigger the prompt from it in `src/ui/tutorialPrompts.ts`. Verify
   with a tutorials test: the card queues on the first `chem:operating` under "First time only", not on the second, and
   never under "Off".
-- [ ] 2.3 Browser check: the card opens over the close-up on first use, closes with [E], and does not return.
+- [x] 2.3 Browser check: the card opens over the close-up on first use, closes with [E], and does not return.
 
 ## 3. The guards: shorter stop, east route, Kerrigan's death
 
@@ -115,7 +115,7 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 7. The analysts' screams (D8)
 
-- [ ] 7.1 Wire the screams:
+- [x] 7.1 Wire the screams:
   - Copy `C:\Users\justi\Downloads\freesound_community-man-screaming-6958.mp3` to
     `public/assets/vo/react_petrakis_scream_01.mp3` (mono, 44.1 kHz, leading silence trimmed, level-matched into a
     −1 dB limiter).
@@ -129,10 +129,10 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 8. Integration
 
-- [ ] 8.1 Play from `josh_lab` to the freight door in one session. Verify there is no overlapping dialogue, no lock
+- [x] 8.1 Play from `josh_lab` to the freight door in one session. Verify there is no overlapping dialogue, no lock
   longer than the lines aimed at Josh, no NPC vanishing in view, and the loads `cp_wing_vaults`, `cp_wing_breach`,
   `cp_wing_trails` and `cp_wing_fire` restore the new states.
-- [ ] 8.2 Run `npm run typecheck` and the touched test files. Verify both pass.
+- [x] 8.2 Run `npm run typecheck` and the touched test files. Verify both pass.
 
 ## Workflow follow-up
 

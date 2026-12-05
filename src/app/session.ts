@@ -1216,9 +1216,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       mode: () => game.mode,
       playTime: () => game.playTime,
       // A pop-up pauses the game: never over a story line, nor in the short gap between two (a radio call's lines).
-      onRails: () => {
+      onRails: (): boolean => {
         if (speech?.speaking()?.priority === 'story') lastStoryLineAt = game.playTime;
-        return player.onRails || (sequences?.skippable ?? false) || game.playTime - lastStoryLineAt < TUTORIAL_STORY_GAP;
+        // The bio-synthesizer's close-up locks the body but is the very moment its card is for (ep02-wing-pacing D3).
+        return (player.onRails && !chemOperate?.operating) || (sequences?.skippable ?? false) || game.playTime - lastStoryLineAt < TUTORIAL_STORY_GAP;
       },
       sequenceRunning: (id) => sequences?.isRunning(id) ?? false,
       flashlightOn: () => flashlight.on,

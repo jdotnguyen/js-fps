@@ -239,6 +239,19 @@ Every step is marked `through: "wall"`.
 - The aftermath's snarl and duct scrape in W4 are `through: "wall"` too, so no sound of the kill is unmuffled. The
   restore puts the lobby light back to `flicker` between the smash and the fire.
 
+**As built (group 7).** `react_petrakis_scream_01.mp3` is 1.46 s after the leading silence is cut (the original is 1.61 s), lowered 7 dB
+(mean -17.6 dB, peak -7.3 dB) to sit with Priya's and Voss's screams, into a -1 dB limiter. `wing_petrakis_scream` plays
+0.5 s into the thrash as an `overlap` line, so it sits beside Hartley's scream; Petrakis's last words follow at 5.4 s.
+The `CREDITS.md` row says "source page not recorded".
+
+**As built (group 8, browser).** The first-use Bio-Synthesizer card never opened in the browser: the close-up locks the
+body, `Player.onRails` is true while `move` is locked, and the tutorial queue holds every card while the player is on
+rails. `session.ts` now counts the player as on rails for the tutorials only when the bio-synthesizer is not being
+operated (`chemOperate.operating`). On a fresh profile the generic Interact card comes first, then the Bio-Synthesizer
+card over the close-up; `E` closes it without stepping back, and a second operation shows no card. In the vault scene
+the player's movement is locked for about 26 s (the six lines of the stop) and about 23 s at the alarm (Pruitt's scream
+to Kerrigan's order); both are the conversation itself, and Kerrigan's and Pruitt's walks run with control returned.
+
 **The screams** are recordings, not TTS (`docs/voice-casting-standard.md`: screams are recordings). The user decided
 on them on 2026-12-05:
 
