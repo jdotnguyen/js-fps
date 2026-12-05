@@ -161,6 +161,7 @@ function makeHost() {
     pushControl: (over, owner) => control.push(over, owner),
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
+    throwProp: (id, o) => (log.push(o.instant ? `place ${id}` : `throw ${id}`), o.instant ? 'placed' : 'thrown'),
     ventState: (id, state) => void log.push(`vent ${id} ${state}`),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
     fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
@@ -265,9 +266,15 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
   order('door D_W2_W3 locked', 'sfx freightCageSmash');
   order('sfx freightCageSmash', 'sfx ductBang');
-  order('say wing_petrakis_cut', 'sfx propCartCrash');
+  // The carts go as the juggernaut comes out, up the spine and in view of the lab door (ep02-breach-hide-polish D4).
+  order('pry D_W2_W5b 0.55', 'throw spine_cart_a');
+  order('throw spine_cart_a', 'sfx propCartCrash');
   order('sfx propCartCrash', 'sfx propThud');
-  order('sfx propThud', 'say wing_neil_radio_hurt');
+  order('throw spine_transfer_cart', 'sfx propThud');
+  order('throw spine_cart_b', 'door D_W1_W2 open');
+  for (const id of ['spine_cart_a', 'spine_cart_b', 'spine_transfer_cart', 'spine_case_a', 'spine_case_b']) {
+    assert.equal(t.log.filter((l) => l === `throw ${id}`).length, 1, id);
+  }
   // The stalker goes through the ducts over the lab and drops into the offices: the analysts die unseen, next door.
   order('sfx ductBang', 'say wing_petrakis_vent');
   order('say wing_petrakis_cut', 'npc despawn hartley');
@@ -363,6 +370,11 @@ test('headless: a load at each checkpoint puts the wing back as it was', async (
   assert.ok(!c.includes('emit fire:ignite'), 'a load shows the fires at full, with no ignition');
   const jay = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true, wing_josh_dead: true, act_jay: true });
   assert.ok(jay.includes('light W1 failing #6a4a36'), 'burnt out for Jay');
+  // The thrown carts and cases lie at rest, silently, from the trails on, into Jay's act (ep02-breach-hide-polish D4).
+  const spine = ['spine_cart_a', 'spine_cart_b', 'spine_transfer_cart', 'spine_case_a', 'spine_case_b'];
+  for (const loaded of [b, c, jay]) for (const id of spine) assert.ok(loaded.includes(`place ${id}`), `${id} laid out`);
+  for (const loaded of [b, c, jay]) assert.ok(!loaded.some((l) => l.startsWith('throw ') || l.startsWith('sfx ')), 'nothing thrown or heard on a load');
+  assert.ok(!a.some((l) => l.startsWith('place ')), 'upright before the hiding');
   assert.ok(!jay.some((l) => l.startsWith('door D_W1_W2')), 'the fire door left as the jump put it');
 });
 

@@ -838,6 +838,33 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (!ctx.host.pryDoor(s.id, s.open, s.s ?? 0.6)) ctx.host.warn(`${ctx.seqId}: doorPry: no door "${s.id}"`);
   }),
 
+  /**
+   * Throw, tip or roll a named prop (physical-interaction, ep02-breach-hide-polish D4): away from `from` at `strength`
+   * m/s (default 2.5), `tumble` tip (default) or roll. With physics on it flies as a body and lands where it lands; with
+   * physics off it tumbles over `s` seconds to its resting pose, the prop's `after` pose. `instant` (and a skip) puts it
+   * there at once, silently: a scene's restore lays thrown props out with it. Never thrown while the player overlaps it.
+   * Instant: the scene goes on while it flies.
+   */
+  propThrow: act(
+    { id: str, from: optional(target), strength: optional(numRange(0, 12)), tumble: optional(oneOf(['tip', 'roll'] as const)), s: optional(numRange(0.2, 6)), instant: optional(bool) },
+    (s, ctx) => {
+      if (!ctx.host.throwProp) return ctx.missing('propThrow');
+      const from = s.from === undefined ? null : resolve('propThrow', s.from, ctx);
+      const r = ctx.host.throwProp(s.id, {
+        from,
+        ...(s.strength !== undefined ? { strength: s.strength } : {}),
+        ...(s.tumble !== undefined ? { tumble: s.tumble } : {}),
+        ...(s.s !== undefined ? { seconds: s.s } : {}),
+        ...(s.instant ? { instant: true } : {}),
+        eye: ctx.host.resolve('player'),
+      });
+      if (r === 'missing') ctx.host.warn(`${ctx.seqId}: propThrow: no movable prop "${s.id}" with a resting (after) pose`);
+    },
+    (s, p) => {
+      if (!s.instant && s.from === undefined) throw new ValidationError(p, 'propThrow needs "from" unless it is "instant"');
+    },
+  ),
+
   /** Knock a room's swinging lamps (a blast, the hull taking a hit): `strength` rad/s of swing, default 1.2. */
   lightJolt: act({ room: str, strength: optional(numRange(0, 4)) }, (s, ctx) => {
     if (!ctx.host.joltLights) return ctx.missing('lightJolt');
@@ -1118,6 +1145,8 @@ const SKIPS: Record<string, SkipFn> = {
   },
   // A pry in progress snaps to its forced opening.
   doorPry: (s, ctx) => void ctx.host.pryDoor?.(s['id'] as string, s['open'] as number, 0),
+  // A skipped throw leaves the prop at rest where it lands, silently (physical-interaction, ep02-breach-hide-polish D4).
+  propThrow: (s, ctx) => void ctx.host.throwProp?.(s['id'] as string, { instant: true }),
   timeScale: NOOP,
   // A skipped scene leaves the light as the scene set it.
   playerFlashlight: (s, ctx) => void ctx.host.setFlashlight?.(s['on'] as boolean),

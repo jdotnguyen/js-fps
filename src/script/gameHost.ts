@@ -241,6 +241,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
     doorStates: () => d.level?.doorStates() ?? {},
     doorHolding: (id) => d.level?.doorHolding(id) ?? false,
     pryDoor: (id, open, seconds) => d.level?.pryDoor(id, open, seconds) ?? false,
+    throwProp: (id, opts) => d.level?.throwProp(id, opts) ?? 'missing',
     joltLights: (room, strength) => d.level?.joltRoomLights(room, strength) ?? false,
     setLight: (room, pattern, tint) => {
       const ok = d.level?.setRoomLights(room, pattern as LightPattern) ?? false;

@@ -194,6 +194,19 @@ from a headless played kill (`src/physics/labB.test.ts` checks a played kill thr
 the sweep, the tip or the items change. The shelf above the bench and the far bench keep fixed `lab_item` dressing.
 Lab B has 16 loose props, over the guide of ten: the seven on her bench add about two draw calls each.
 
+**Scene throws** (ep02-breach-hide-polish D4). A sequence's `propThrow` step (`{ "id", "from", "strength", "tumble":
+"tip" | "roll", "s" }`) throws a named prop with an `after` pose away from `from` (`Level.throwProp`,
+`src/world/propThrow.ts`). With `interact` on, a `dynamic` prop is released into a dynamic body (`PhysicsProps.release`)
+with an impulse of `strength` m/s (at most `THROW.maxSpeed`): a `roll` stays low and slews, a `tip` lifts a little and
+is hit above its centre so it goes over its bottom edge. It lands where physics leaves it. With the switch off it
+tumbles over `s` seconds on a scripted track (`planTip`) to its `after` pose. Either way its own impact sounds are ducked
+like a sweep's (`prop:thrown`), under the scene's designed crash. `"instant": true`, and a skipped step, put it at its
+`after` pose at once, silently, and a scene's restore lays thrown props out that way. The step is refused while the
+prop overlaps the player. The Research Spine's two commercial carts, its transfer cart and the transfer cart's two cases
+are thrown so by the hide scene's juggernaut beat (`src/world/spineThrow.test.ts` runs the scene's throws with physics on
+and off). A box sliding on the floor with `PROP_FRICTION` goes about 8 m at 12 m/s, so aim a long throw at where it
+should stop.
+
 ## Debug view
 
 With `?debug`, the lil-gui panel has a **Physics** folder: tick **show colliders** to draw them over the scene.

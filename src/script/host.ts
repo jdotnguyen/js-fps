@@ -145,6 +145,15 @@ export interface SequenceHost {
   joltLights?(room: string, strength: number): boolean;
   lightStates?(): Record<string, string>;
   glass?(id: string, state: string): void;
+  /**
+   * `propThrow` (physical-interaction, ep02-breach-hide-polish D4): throw, tip or roll a named prop away from `from` at
+   * `strength` m/s, or with `instant` put it at its resting pose silently. 'overlap' when it overlaps the player at `eye`
+   * (not thrown), 'missing' for an unknown prop or one with no resting pose.
+   */
+  throwProp?(
+    id: string,
+    opts: { from?: Vec3Like | null; strength?: number; tumble?: 'tip' | 'roll'; seconds?: number; instant?: boolean; eye?: Vec3Like | null },
+  ): 'thrown' | 'tumbling' | 'placed' | 'overlap' | 'missing';
   /** A `ceiling_vent` grate's state (closed | open | fallen); `instant` snaps without the swing or fall. */
   ventState?(id: string, state: string, instant: boolean): void;
   /** Security camera feed (render-to-texture, `render/cameraFeed.ts`). */

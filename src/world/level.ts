@@ -62,6 +62,8 @@ import { applySteadyLights, CAPTURE_LAYER, steadyPatternValue, type CaptureHost 
 import { BOUNCE_SHARE, lerpSh, normaliseProbe } from '../render/roomLightProbe.ts';
 import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel, type SetPiecePhysics } from './setpieces/index.ts';
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
+import { tipPose, type TipPlan } from '../ai/killTip.ts';
+import { overlapsPlayer, throwImpulse, throwSeconds, throwTrack, type PropTumble } from './propThrow.ts';
 import { resolveDoorSign } from '../data/doorSigns.ts';
 import type { HighlightSource } from '../render/highlightOverlay.ts';
 import { isSeenByPlayer, lightAt, sightBlocked, type PlayerView, type ViewLight } from './playerView.ts';
@@ -87,6 +89,8 @@ declare module '../core/events.ts' {
     /** A door started opening or closing (or reversed mid-travel); drives spatial door foley. */
     'door:move': { id: string; kit: DoorKit; dir: 'open' | 'close'; progress: number; position: THREE.Vector3; openSfx?: string; openSfxGain?: number };
     'door:unlocked': { id: string; by: UnlockSource };
+    /** A scene threw, tipped or rolled a named prop (ep02-breach-hide-polish D4): its own impact sounds play quieter. */
+    'prop:thrown': { id: string };
     /** The player tried a door they cannot open; `reason` is shown to them. */
     'door:denied': { id: string; reason: string };
     /**
@@ -518,6 +522,8 @@ export class Level implements World, CaptureHost {
   private readonly dynamicProps = new Map<string, { mass: number; loose: boolean; kinematic: boolean; latched?: boolean; released?: boolean; sound: PropSound | null; room: string }>();
   /** Callbacks registered by `PhysicsProps` so latched kit props (vents, panels) release into Rapier when physics is on. */
   private latchedOps: LatchedPhysicsOps | null = null;
+  /** Props a scene threw with physics off, on their scripted tumble to rest (ep02-breach-hide-polish D4). */
+  private readonly propTweens = new Map<string, { plan: TipPlan; t: number; s: number }>();
   /** Where a skipped or restored kill leaves props, by `after.group` (livelier-cart-slam D11). */
   private readonly afterPoses = new Map<string, Array<{ id: string; pos: THREE.Vector3; rotation: THREE.Quaternion }>>();
   private readonly npcList: LevelNpc[] = [];
@@ -727,6 +733,7 @@ export class Level implements World, CaptureHost {
       this.deps.events.on('level:reset', () => {
         for (const piece of this.setPieces) piece.reset?.();
         for (const d of this.dynamicProps.values()) if (d.latched) d.released = false;
+        this.propTweens.clear();
         for (const [id, mp] of this.movableProps) {
           this.setPropTransform(id, mp.initialPos, mp.initialYaw);
           this.setPropVisible(id, mp.initialVisible);
@@ -1870,6 +1877,57 @@ export class Level implements World, CaptureHost {
   propPose(id: string): { pos: THREE.Vector3; rotation: THREE.Quaternion } | null {
     const mp = this.movableProps.get(id);
     return mp ? { pos: mp.object.position.clone(), rotation: mp.object.quaternion.clone() } : null;
+  }
+
+  /**
+   * Throw, tip or roll a named prop (physical-interaction "A scene can throw, tip or roll a named prop", ep02-breach-hide-
+   * polish D4). With physical interaction on and the prop marked `dynamic`, it becomes a dynamic body thrown away from
+   * `from`; otherwise it tumbles on a scripted track to its resting pose (the prop's `after` pose) over `seconds`.
+   * `instant` (a skipped step, a load) puts it at rest at once, silently. Refused while it overlaps the player at `eye`.
+   */
+  throwProp(
+    id: string,
+    opts: { from?: { x: number; y: number; z: number } | null; strength?: number; tumble?: PropTumble; seconds?: number; instant?: boolean; eye?: { x: number; y: number; z: number } | null },
+  ): 'thrown' | 'tumbling' | 'placed' | 'overlap' | 'missing' {
+    const mp = this.movableProps.get(id);
+    if (!mp) return 'missing';
+    const rest = this.afterPose(id);
+    const tumble = opts.tumble ?? 'tip';
+    if (opts.instant) {
+      if (!rest) return 'missing';
+      this.propTweens.delete(id);
+      this.setPropPose(id, rest.pos, rest.rotation);
+      this.latchedOps?.place(id, rest.pos, rest.rotation);
+      return 'placed';
+    }
+    mp.object.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(mp.object);
+    if (opts.eye && overlapsPlayer(bounds, opts.eye)) return 'overlap';
+    const dyn = this.dynamicProps.get(id);
+    if (dyn && this.latchedOps && opts.from) {
+      const center = bounds.getCenter(new THREE.Vector3());
+      const { impulse, spin, at } = throwImpulse(center, opts.from, dyn.mass, opts.strength ?? 2.5, tumble, bounds.max.y - bounds.min.y);
+      if (this.latchedOps.release(id, impulse, spin, at)) {
+        this.propTweens.delete(id);
+        this.deps.events.emit('prop:thrown', { id });
+        return 'thrown';
+      }
+    }
+    if (!rest) return 'missing';
+    const from = { pos: mp.object.position.clone(), rotation: mp.object.quaternion.clone() };
+    this.propTweens.set(id, { plan: throwTrack(from, rest, tumble), t: 0, s: opts.seconds ?? throwSeconds(tumble) });
+    this.deps.events.emit('prop:thrown', { id });
+    return 'tumbling';
+  }
+
+  /** Advance the scripted tumbles of thrown props (physics off). */
+  private updatePropTweens(dt: number): void {
+    for (const [id, tw] of this.propTweens) {
+      tw.t = Math.min(tw.s, tw.t + dt);
+      const pose = tipPose(tw.plan, tw.t / tw.s);
+      this.setPropPose(id, pose.pos, pose.rotation);
+      if (tw.t >= tw.s) this.propTweens.delete(id);
+    }
   }
 
   /**
@@ -3303,6 +3361,7 @@ export class Level implements World, CaptureHost {
     }
     this.updateDoors(dt, eye);
     this.updateTriggers(eye);
+    if (this.propTweens.size) this.updatePropTweens(dt);
     this.water.update(dt);
     const feet = { x: eye.x, y: this.feetY, z: eye.z };
     for (const piece of this.setPieces) piece.update?.(dt, feet);

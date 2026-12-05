@@ -30,9 +30,9 @@ top of them and commit only this change's hunks.
 
 ## 2. Throwing carts (D4)
 
-- [ ] 2.1 Add the `propThrow` action (schema, physics-on impulse, physics-off tumble, skip/load snap, player-overlap
+- [x] 2.1 Add the `propThrow` action (schema, physics-on impulse, physics-off tumble, skip/load snap, player-overlap
   refusal) per `docs/physics.md`. Add action tests for all three paths.
-- [ ] 2.2 Give the spine carts ids. Replace the flag-swapped tipped transfer cart with a thrown one, keeping its rest
+- [x] 2.2 Give the spine carts ids. Replace the flag-swapped tipped transfer cart with a thrown one, keeping its rest
   pose. Add the throws to the juggernaut beat in `wing_breach_hide`, with the roar up the spine and the crash sounds on
   the throws. Update the aftermath test (routes clear, rest poses after a load).
 - [ ] 2.3 Browser check from inside the lab (physics on and off): carts visibly thrown and rolling, then at rest. Load

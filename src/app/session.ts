@@ -1350,6 +1350,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (level) physicsProps = new PhysicsProps(physicsWorld, level, (impact) => {
           if (!freightThrows?.impact(impact)) void hits.play(impact);
         });
+        // A prop a scene throws lands under the scene's own designed crash (ep02-breach-hide-polish D4).
+        cleanups.push(events.on('prop:thrown', ({ id }) => hits.duck(id)));
         wakeDebris = debris;
         // Set pieces' creatures shove and throw props too (stalker-weight-and-clearance D7).
         const setPieceWorld = physicsWorld;

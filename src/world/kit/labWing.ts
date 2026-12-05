@@ -489,9 +489,13 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     else pb.solid(-0.395, 0, -0.29, 0.395, 1.435, 0.29, 'metal');
   },
 
-  /** Steel transfer trolley with a closed lower cabinet and a shallow lipped worktop. */
+  /**
+   * Steel transfer trolley with a closed lower cabinet and a shallow lipped worktop. `cases: false` leaves its two
+   * transfer cases off the top, for a cart a scene throws with the cases as props of their own (ep02-breach-hide-polish D4).
+   */
   wing_transfer_cart(p, _rng, _m, pb) {
     const tipped = boolParam(p, 'tipped', false);
+    const cases = boolParam(p, 'cases', true);
     const pose = tipped ? at(0, 0.305, 0, -PI / 2) : at(0, 0, 0);
     pb.add(rounded(1.14, 0.73, 0.55, 0.045), P.darkSteel(), pose.clone().multiply(at(0, 0.5, 0)));
     pb.add(rounded(1.17, 0.05, 0.6, 0.013), P.steel(), pose.clone().multiply(at(0, 0.875, 0)));
@@ -507,17 +511,21 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     }
     pb.add(rounded(0.07, 0.045, 0.41, 0.016), P.steel(), pose.clone().multiply(at(0.62, 0.84, 0)));
     if (tipped) {
-      addTransferCase(pb, at(-0.44, 0, -1.16, 0, 0.42), true);
+      if (cases) addTransferCase(pb, at(-0.44, 0, -1.16, 0, 0.42), true);
       pb.solid(-0.585, 0, -0.95, 0.655, 0.593, 0, 'metal');
     } else {
-      addTransferCase(pb, at(-0.28, 0.9, 0.045, 0, -0.1), true);
-      addTransferCase(pb, at(0.2, 0.9, 0.075, 0, 0.09), false);
+      if (cases) {
+        addTransferCase(pb, at(-0.28, 0.9, 0.045, 0, -0.1), true);
+        addTransferCase(pb, at(0.2, 0.9, 0.075, 0, 0.09), false);
+      }
       pb.solid(-0.585, 0, -0.316, 0.655, 0.9, 0.3, 'metal');
     }
   },
 
-  wing_transfer_case(_p, _rng, _m, pb) {
-    addTransferCase(pb, at(0, 0, 0), false);
+  /** One transfer case on its own (`bright`: the yellow one). Its box shapes a loose physics body, if it has one. */
+  wing_transfer_case(p, _rng, _m, pb) {
+    addTransferCase(pb, at(0, 0, 0), boolParam(p, 'bright', false));
+    pb.solid(-0.17, 0, -0.125, 0.17, 0.145, 0.125, 'metal');
   },
 
   /**

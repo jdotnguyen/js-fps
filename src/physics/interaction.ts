@@ -107,7 +107,7 @@ export class PlayerPusher extends BodyPusher {
 
 /** Callbacks `PhysicsProps` registers on a `PropSource` so latched kit pieces (vents, panels) can release or snap. */
 export interface LatchedPhysicsOps {
-  release(id: string, impulse: V3, spin?: V3): boolean;
+  release(id: string, impulse: V3, spin?: V3, at?: V3): boolean;
   place(id: string, pos: V3, rotation: Quat): boolean;
   latch(id: string, pos: V3, rotation: Quat): boolean;
 }
@@ -232,7 +232,7 @@ export class PhysicsProps {
     world.exclude(ids);
     this.build();
     source.bindLatched?.({
-      release: (id, impulse, spin) => this.release(id, impulse, spin),
+      release: (id, impulse, spin, at) => this.release(id, impulse, spin, at),
       place: (id, pos, rotation) => this.place(id, pos, rotation),
       latch: (id, pos, rotation) => this.latch(id, pos, rotation),
     });
@@ -351,8 +351,10 @@ export class PhysicsProps {
   /**
    * Release a latched loose body (a ceiling vent grate or wall service panel) into dynamic simulation with a linear
    * impulse (N·s) and optional angular velocity (rad/s). Returns false if the world is resetting or the id is unknown.
+   * A scene throwing a prop (`propThrow`, ep02-breach-hide-polish D4) releases its scripted body the same way, with the
+   * impulse applied `at` a world point above its centre so it goes over.
    */
-  release(id: string, impulse: V3, spin?: V3): boolean {
+  release(id: string, impulse: V3, spin?: V3, at?: V3): boolean {
     if (this.world.resetting || this.generation !== this.world.generation) return false;
     const p = this.live.find((l) => l.id === id);
     if (!p) return false;
@@ -368,7 +370,7 @@ export class PhysicsProps {
     p.kinematic = false;
     e.setTransform(p.body, this.t);
     e.setVelocity(p.body, { x: 0, y: 0, z: 0 }, spin ?? { x: 0, y: 0, z: 0 });
-    e.applyImpulse(p.body, impulse);
+    e.applyImpulse(p.body, impulse, at);
     // Record launch velocity so the first airborne step does not trigger a false mid-air impact sound.
     e.linvel(p.body, p.velocity);
     p.quiet = 0;
