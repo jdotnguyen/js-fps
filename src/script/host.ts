@@ -65,6 +65,8 @@ export interface ScriptSpeechOptions {
   to?: string;
   /** The conversation the line belongs to: one per sequence run (dialogue-channels). */
   channel?: string;
+  /** `'wall'`: heard through a wall, with the same fixed muffle as an `sfx` step's (in-world-audio). */
+  through?: 'wall';
 }
 
 /** How a scripted shot's mouse give behaves (intro-sequence spec). */
@@ -169,7 +171,7 @@ export interface SequenceHost {
   /** Station power (station-power spec): every room on main or backup lights. */
   setPower?(state: 'mains' | 'backup'): void;
   /** `beat`: wait for the score's next beat (adaptive-music spec). */
-  sfx?(id: string, at: Vec3Like | null, opts?: { beat?: boolean; gain?: number; relay?: boolean }): void;
+  sfx?(id: string, at: Vec3Like | null, opts?: { beat?: boolean; gain?: number; relay?: boolean; through?: 'wall' }): void;
   /** Adaptive score: load it, set a cue, or play a stinger. */
   score?(id: string, opts: { cue?: string; stinger?: string; load?: boolean }): void;
   music?(id: string | null, level?: number, restart?: boolean): void;

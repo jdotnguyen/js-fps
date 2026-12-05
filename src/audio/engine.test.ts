@@ -222,3 +222,24 @@ test('a station-wide sound given a position plays at the player: no panner, no o
   assert.equal(station.find((n) => n.kind === 'gain')!.gain!.value, 2.6, 'at its set loudness');
   assert.equal(made(SOUND).some((n) => n.kind === 'panner'), true, 'a point sound still has one');
 });
+
+// in-world-audio "A scene can play sound through a wall" (openspec ep02-wing-pacing D8): the same fixed muffle as a voice.
+test('through: "wall" low-passes at 900 Hz and scales gain by 0.55, whatever the occluder says; unmarked sounds are unchanged', () => {
+  const engine = occlusionEngine();
+  const far = new THREE.Vector3(12, 1.5, 0);
+  engine.setOccluder(() => 'none');
+  const marked = playAndRead(engine, { bus: 'sfx', position: far, gain: 1.5, through: 'wall' });
+  assert.equal(marked.cutoff, 900);
+  assert.ok(Math.abs(marked.gain - 1.5 * 0.55) < 1e-9, `gain ${marked.gain}`);
+  engine.setOccluder(() => 'wall');
+  const walled = playAndRead(engine, { bus: 'sfx', position: far, gain: 1.5, through: 'wall' });
+  assert.equal(walled.cutoff, 900, 'the world occluder does not stack on top');
+  assert.ok(Math.abs(walled.gain - 1.5 * 0.55) < 1e-9);
+  const near = playAndRead(engine, { bus: 'sfx', position: new THREE.Vector3(0.3, 1.7, 0.3), gain: 1.5, through: 'wall' });
+  assert.equal(near.cutoff, null, 'never muffled within 0.6 m');
+  assert.equal(near.gain, 1.5);
+  engine.setOccluder(() => 'none');
+  const plain = playAndRead(engine, { bus: 'sfx', position: far, gain: 1.5 });
+  assert.equal(plain.cutoff, null);
+  assert.equal(plain.gain, 1.5);
+});

@@ -81,7 +81,7 @@ import { TransitRideController } from '../game/transitRide.ts';
 import type { MenuMusic } from '../audio/menuMusic.ts';
 import { PropAudioController } from '../audio/propAudio.ts';
 import { slamKick } from './slamKick.ts';
-import { EARSHOT_LEVEL, voiceAudibility, wallOccluder } from '../audio/occlusion.ts';
+import { EARSHOT_LEVEL, throughWallVoice, voiceAudibility, wallOccluder } from '../audio/occlusion.ts';
 import { loadPhysics } from '../physics/load.ts';
 import { anyPhysics, resolvePhysicsSwitches } from '../physics/switches.ts';
 import { PhysicsWorld } from '../physics/world.ts';
@@ -1897,7 +1897,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
 
     const voiceFrom = new THREE.Vector3();
-    const hearing = (line: DialogueLine, at: SayOptions['at']): Hearing => {
+    const hearing = (line: DialogueLine, at: SayOptions['at'], opts: SayOptions): Hearing => {
       if (line.channel === 'pa') {
         if (line.priority !== 'background' || !at || !level) return 'everywhere';
         const p = at();
@@ -1911,6 +1911,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const p = at();
       if (!p) return 'everywhere';
       voiceFrom.set(p.x, p.y, p.z);
+      // A scene's "through a wall": one fixed muffle, the same as a sound effect's, from the straight-line distance (D8).
+      if (opts.through === 'wall') {
+        const distance = voiceFrom.distanceTo(camera.position);
+        const w = throughWallVoice(distance);
+        return { gain: w.gain, cutoffHz: w.cutoffHz, distance, audible: true };
+      }
       const a = voiceAudibility(level.voicePath(voiceFrom, camera.position));
       const distance = voiceFrom.distanceTo(camera.position);
       const speakerId = projectedVoices.size > 0 ? (speakerNpcId(line.speaker) ?? '') : '';

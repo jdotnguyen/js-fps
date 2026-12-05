@@ -78,6 +78,8 @@ export interface SayOptions {
   channel?: string;
   /** A PA source that travels with the listener, such as a train's own announcement: `at` is read every frame. */
   follow?: boolean;
+  /** `'wall'`: a local voice heard through a wall, with the fixed muffle of a sound effect's (in-world-audio). */
+  through?: 'wall';
 }
 
 export interface PlayRequest {
@@ -170,7 +172,7 @@ export interface SpeechOptions {
   /** combat/idle lines are dropped rather than wait longer than this (2 s). */
   maxWait?: number;
   /** How a line reaches the player (voice-playback). Without it every line is heard everywhere. */
-  hearing?: (line: DialogueLine, at: SayOptions['at']) => Hearing;
+  hearing?: (line: DialogueLine, at: SayOptions['at'], opts: SayOptions) => Hearing;
 }
 
 /** Minimum subtitle hold for recorded VO clips so one-word barks stay readable (voice-playback spec). */
@@ -501,7 +503,7 @@ export class SpeechManager {
   }
 
   private hearingOf(e: Entry): Hearing {
-    return this.hearingFn ? this.hearingFn(e.line, e.opts.at) : 'everywhere';
+    return this.hearingFn ? this.hearingFn(e.line, e.opts.at, e.opts) : 'everywhere';
   }
 
   private audibleNow(e: Entry): boolean {

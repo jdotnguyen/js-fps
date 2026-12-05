@@ -174,3 +174,28 @@ test('Other glass unchanged: ordinary glass muffles only lightly, and not a kill
   const beyond = { ...kill, position: v(-3, 1.5, 0) };
   assert.equal(occludeVoice(beyond, listener, occluder), beyond, 'and through a wall too');
 });
+
+// in-world-audio "A scene can play sound through a wall" (openspec ep02-wing-pacing D8).
+test('through a wall: one fixed muffle for voices and effects, never within 0.6 m', async () => {
+  const { THROUGH_WALL_CUTOFF_HZ, THROUGH_WALL_GAIN_SCALE, throughWall, throughWallVoice } = await import('./occlusion.ts');
+  assert.equal(THROUGH_WALL_CUTOFF_HZ, 900);
+  assert.equal(THROUGH_WALL_GAIN_SCALE, 0.55);
+  const listener = v(0, 1.7, 0);
+  // An effect at 12 m: 900 Hz, x0.55, no world occlusion left on it.
+  const fx = throughWall({ bus: 'sfx', position: v(12, 1, 0), gain: 1.5, through: 'wall', occlude: 'sealed' }, listener);
+  assert.equal(fx.cutoff, 900);
+  assert.ok(Math.abs(fx.gain! - 1.5 * 0.55) < 1e-9);
+  assert.equal(fx.occlude, false);
+  assert.equal(fx.through, undefined);
+  // A voice at the same distance gets the same filter and gain.
+  const voice = throughWallVoice(12);
+  assert.equal(voice.cutoffHz, fx.cutoff);
+  assert.equal(voice.gain, 0.55);
+  // Within 0.6 m neither is muffled.
+  const near = throughWall({ position: v(0.3, 1.7, 0.2), gain: 1.5, through: 'wall' }, listener);
+  assert.equal(near.cutoff, undefined);
+  assert.equal(near.gain, 1.5);
+  assert.deepEqual(throughWallVoice(0.5), { gain: 1, cutoffHz: 20000 });
+  // No position: left as authored.
+  assert.equal(throughWall({ gain: 2, through: 'wall' }, listener).cutoff, undefined);
+});

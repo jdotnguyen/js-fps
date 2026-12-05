@@ -945,9 +945,10 @@ export const ACTIONS: Record<string, ActionDef> = {
 
   /** `beat: true`: land on the score's next beat (adaptive-music spec), or play at once with no score. */
   // `relay: false`: a positioned sound that live intercoms do not carry (the medical bay monitor beep).
-  sfx: act({ id: str, at: optional(target), beat: optional(bool), gain: optional(numRange(0.05, 20)), relay: optional(bool) }, (s, ctx) => {
+  // `through: "wall"`: heard from `at` through a wall, the one fixed muffle a `say` with the same option gets (openspec ep02-wing-pacing D8).
+  sfx: act({ id: str, at: optional(target), beat: optional(bool), gain: optional(numRange(0.05, 20)), relay: optional(bool), through: optional(oneOf(['wall'] as const)) }, (s, ctx) => {
     if (!ctx.host.sfx) return ctx.missing('sfx');
-    const opts = { ...(s.beat ? { beat: true } : {}), ...(s.gain !== undefined ? { gain: s.gain } : {}), ...(s.relay === false ? { relay: false } : {}) };
+    const opts = { ...(s.beat ? { beat: true } : {}), ...(s.gain !== undefined ? { gain: s.gain } : {}), ...(s.relay === false ? { relay: false } : {}), ...(s.through ? { through: s.through } : {}) };
     ctx.host.sfx(s.id, s.at !== undefined ? resolve('sfx', s.at, ctx) : null, Object.keys(opts).length > 0 ? opts : undefined);
   }),
 
@@ -997,7 +998,8 @@ export const ACTIONS: Record<string, ActionDef> = {
    * `channel` names a side conversation inside the sequence (the guard scanning Ruiz while Sung talks with Jay): its
    * lines keep their own order but never queue behind the sequence's main conversation, or it behind them.
    */
-  say: act({ line: (v, p) => (Array.isArray(v) ? arr(str)(v, p) : str(v, p)), wait, overlap: optional(bool), fixture: optional(str), to: optional(str), cooldown: optional(numRange(0, 60)), channel: optional(str) }, (s, ctx) => {
+  // `through: "wall"`: a local voice heard through a wall with the same fixed muffle as an `sfx` (the kill's lines next door).
+  say: act({ line: (v, p) => (Array.isArray(v) ? arr(str)(v, p) : str(v, p)), wait, overlap: optional(bool), fixture: optional(str), to: optional(str), cooldown: optional(numRange(0, 60)), channel: optional(str), through: optional(oneOf(['wall'] as const)) }, (s, ctx) => {
     if (!ctx.host.say) return ctx.missing('say');
     let line: string;
     if (Array.isArray(s.line) || s.cooldown !== undefined) {
@@ -1012,6 +1014,7 @@ export const ACTIONS: Record<string, ActionDef> = {
       ...(s.overlap ? { overlap: true } : {}),
       ...(s.fixture !== undefined ? { fixture: s.fixture } : {}),
       ...(s.to !== undefined ? { to: s.to } : {}),
+      ...(s.through ? { through: s.through } : {}),
       // A sequence is one conversation (it never runs twice at once): its lines share a channel (dialogue-channels).
       // A named side conversation gets a channel of its own, scoped to the sequence so no two sequences share one.
       channel: s.channel !== undefined ? `seq:${ctx.seqId}:${s.channel}` : `seq:${ctx.seqId}`,

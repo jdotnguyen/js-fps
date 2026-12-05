@@ -26,6 +26,13 @@ export const SEALED_GAIN_SCALE = 0.22;
 export const SEALED_PANE_REACH = 0.3;
 /** Sources this close to the listener are never occluded. */
 export const OCCLUSION_MIN_DISTANCE = 0.6;
+/**
+ * A scene's "through a wall" (`through: "wall"` on `say` and `sfx`, in-world-audio "A scene can play sound through a
+ * wall", openspec ep02-wing-pacing D8): one fixed muffle, the same for voices and effects, in place of the voice path and
+ * the world occlusion. The sound still falls off with straight-line distance from its source.
+ */
+export const THROUGH_WALL_CUTOFF_HZ = 900;
+export const THROUGH_WALL_GAIN_SCALE = 0.55;
 /** Cutoff the engine uses for `muffled: true` without an explicit `cutoff`. */
 const MUFFLED_CUTOFF_HZ = 650;
 /** Barriers whose top is at least this high block sound; lower ones let it diffract over. */
@@ -151,6 +158,23 @@ export function occludeVoice(opts: VoiceOptions, listener: THREE.Vector3, occlud
     reverb: Math.max(opts.reverb ?? 0, OCCLUDED_REVERB),
     relayGain,
   };
+}
+
+/**
+ * `through: "wall"` for a positional sound: the fixed wall muffle, world occlusion off. A source within
+ * `OCCLUSION_MIN_DISTANCE` of the listener, or with no position, is left as authored.
+ */
+export function throughWall(opts: VoiceOptions, listener: THREE.Vector3): VoiceOptions {
+  const { through: _through, ...rest } = opts;
+  if (!opts.position || opts.position.distanceTo(listener) <= OCCLUSION_MIN_DISTANCE) return rest;
+  const gain = opts.gain ?? 1;
+  return { ...rest, occlude: false, cutoff: Math.min(rest.cutoff ?? Infinity, THROUGH_WALL_CUTOFF_HZ), gain: gain * THROUGH_WALL_GAIN_SCALE, relayGain: opts.relayGain ?? gain };
+}
+
+/** The gain and tone of a voice line played `through: "wall"`, `distance` m from the listener (the panner adds the distance falloff). */
+export function throughWallVoice(distance: number): { gain: number; cutoffHz: number } {
+  if (distance <= OCCLUSION_MIN_DISTANCE) return { gain: 1, cutoffHz: 20000 };
+  return { gain: THROUGH_WALL_GAIN_SCALE, cutoffHz: THROUGH_WALL_CUTOFF_HZ };
 }
 
 // ------------------------------------------------------------------ voices through the station

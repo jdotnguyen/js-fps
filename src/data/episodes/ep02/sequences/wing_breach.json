@@ -123,15 +123,34 @@
       { "do": "wait", "s": 1.8 },
       { "do": "sfx", "id": "ductBang", "at": "anchor:w4_vent", "gain": 1.4 },
       { "do": "wait", "s": 0.9 },
-      { "do": "say", "line": "wing_petrakis_vent" },
-      { "do": "sfx", "id": "ventCoverBurst", "at": "anchor:w4_vent", "gain": 1.8 },
+      { "tag": "kill", "do": "say", "line": "wing_petrakis_vent", "through": "wall" },
+      { "do": "sfx", "id": "ventCoverBurst", "at": "anchor:w4_vent", "gain": 1.8, "through": "wall" },
       { "do": "ventState", "id": "w4_vent", "state": "open" },
-      { "do": "sfx", "id": "stalkerCatchRoar", "at": "anchor:w4_desks", "gain": 1.6 },
-      { "do": "say", "line": "wing_hartley_scream" },
-      { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 1.5 },
-      { "do": "sfx", "id": "chairScrape", "at": "anchor:w4_desks", "gain": 1.4 },
-      { "do": "say", "line": "wing_petrakis_cut" },
-      { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 1.7 },
+      {
+        "parallel": [
+          { "do": "sfx", "id": "wingOfficeThrash", "at": "anchor:w4_desks", "gain": 1.6, "through": "wall" },
+          { "do": "sfx", "id": "stalkerCatchRoar", "at": "anchor:w4_desks", "gain": 1.6, "through": "wall" },
+          { "do": "say", "line": "wing_hartley_scream", "overlap": true, "through": "wall" },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 0.9 },
+              { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 1.5, "through": "wall" },
+              { "do": "wait", "s": 1.4 },
+              { "do": "sfx", "id": "chairScrape", "at": "anchor:w4_desks", "gain": 1.4, "through": "wall" },
+              { "do": "wait", "s": 3.3 },
+              { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 1.7, "through": "wall" }
+            ]
+          },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 5.4 },
+              { "do": "say", "line": "wing_petrakis_cut", "through": "wall" }
+            ]
+          }
+        ]
+      },
       { "do": "setFlag", "flag": "wing_office_dead" },
       { "do": "despawn", "npc": "hartley" },
       { "do": "despawn", "npc": "petrakis" },
@@ -139,9 +158,9 @@
       { "do": "spawn", "npc": "hartley_body", "kind": "hartley", "at": "anchor:hartley_body", "pose": "corpseSprawled", "dead": true, "blood": true },
       { "do": "lightState", "room": "W4", "pattern": "flicker", "tint": "none" },
       { "do": "wait", "s": 1.6 },
-      { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:w4_desks", "gain": 1.2 },
+      { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:w4_desks", "gain": 1.2, "through": "wall" },
       { "do": "wait", "s": 2.2 },
-      { "do": "sfx", "id": "ductScrape", "at": "anchor:w4_vent", "gain": 1.2 },
+      { "do": "sfx", "id": "ductScrape", "at": "anchor:w4_vent", "gain": 1.2, "through": "wall" },
       { "do": "wait", "s": 1.4 },
       { "do": "sfx", "id": "cartRattle", "at": "anchor:wing_cart_impact", "gain": 1.15 },
       { "do": "wait", "s": 0.3 },
@@ -173,6 +192,8 @@
       { "do": "wait", "s": 1.6 },
       { "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_lobby_door", "gain": 1.8 },
       { "do": "doorState", "id": "D_W1_W2", "state": "open" },
+      { "do": "sfx", "id": "wingLobbyDeskSmash", "at": "anchor:wing_fire_core", "gain": 1.8 },
+      { "do": "lightState", "room": "W1", "pattern": "flicker", "tint": "none" },
       { "do": "wait", "s": 1.4 },
       { "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:guard_lobby", "gain": 1.2 },
       { "do": "setFlag", "flag": "wing_trails" },
@@ -263,7 +284,7 @@
         "then": [
           { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
           { "do": "doorPry", "id": "D_W2_W5b", "open": 0.55, "s": 0 },
-          { "do": "if", "flag": "wing_fire", "is": false, "then": [{ "do": "doorState", "id": "D_W1_W2", "state": "open" }] }
+          { "do": "if", "flag": "wing_fire", "is": false, "then": [{ "do": "doorState", "id": "D_W1_W2", "state": "open" }, { "do": "lightState", "room": "W1", "pattern": "flicker", "tint": "none" }] }
         ]
       },
       {

@@ -33,7 +33,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
     else {
       const s = step as unknown as Record<string, unknown>;
       visit(s);
-      for (const branch of ['then', 'else'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
+      for (const branch of ['then', 'else', 'steps'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
     }
   }
 }
@@ -385,7 +385,6 @@ test('the analysts take cover behind their desks at the breach PA, and a load be
   for (const branch of pa.parallel) {
     const steps: Array<Record<string, unknown>> = [];
     walk([branch], (s) => steps.push(s));
-    for (const s of steps) if (s['do'] === 'loop') walk(s['steps'] as Step[], (x) => steps.push(x));
     const npc = steps.find((s) => typeof s['npc'] === 'string')?.['npc'];
     if (typeof npc === 'string') legs[npc] = steps.filter((s) => s['npc'] === npc);
   }
@@ -512,4 +511,45 @@ test('Pruitt\'s blood is at the keeper\'s hatch in the Keeper\'s Service Hall, s
     assert.ok(Math.abs(p.pos[0] - hx) <= 2 && Math.abs(p.pos[2] - hz) <= 3.2, `blood at ${p.pos} is by the hatch (${hx}, ${hz})`);
   }
   assert.ok(!blood.some((p) => p.pos[0] < 96), 'none near the other end of the hall');
+});
+
+test('the analysts\' deaths are one scene heard through the wall: every step of the kill is "through a wall", over the office thrash (ep02-wing-pacing D8, D9)', () => {
+  const hide = defs.find((d) => d.id === 'wing_breach_hide')!;
+  const flat: Array<Record<string, unknown>> = [];
+  walk(hide.steps, (s) => flat.push(s));
+  const first = flat.findIndex((s) => s['line'] === 'wing_petrakis_vent');
+  const last = flat.findIndex((s) => s['do'] === 'setFlag' && s['flag'] === 'wing_office_dead');
+  const kill = flat.slice(first, last).filter((s) => s['do'] === 'say' || s['do'] === 'sfx');
+  assert.ok(kill.length >= 8);
+  for (const s of kill) assert.equal(s['through'], 'wall', `${String(s['id'] ?? s['line'])} is heard through the wall`);
+  // The effects and the voices share one parallel with the thrash; none of them is placed away from the offices.
+  const par = hide.steps.find((s) => isParallel(s) && JSON.stringify(s).includes('wingOfficeThrash'));
+  assert.ok(par && isParallel(par), 'one parallel');
+  const inPar: Array<Record<string, unknown>> = [];
+  walk([par], (s) => inPar.push(s));
+  const ids = inPar.filter((s) => s['do'] === 'sfx').map((s) => s['id']);
+  assert.ok(ids.includes('wingOfficeThrash') && ids.includes('stalkerCatchRoar') && ids.filter((i) => i === 'stalkerBodyCrunch').length === 2 && ids.includes('chairScrape'));
+  assert.deepEqual(inPar.filter((s) => s['do'] === 'say').map((s) => s['line']), ['wing_hartley_scream', 'wing_petrakis_cut']);
+  for (const s of inPar.filter((x) => x['do'] === 'sfx')) assert.equal(s['at'], 'anchor:w4_desks');
+  // The screams start together with the thrash; Petrakis's last words come near its end.
+  assert.equal(inPar.find((s) => s['line'] === 'wing_hartley_scream')!['overlap'], true, 'a scream plays beside everything else');
+  // The analysts' lines are louder than the effects.
+  for (const id of ['wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_cut']) assert.equal(lines.get(id).gain, 1.6, id);
+  // The thrash and the desk smash exist as recorded sounds.
+  for (const id of ['wingOfficeThrash', 'wingLobbyDeskSmash']) assert.ok(id in SAMPLE_URLS, id);
+  // The desk is smashed as the lobby door is forced, before the roar, and the lobby light flickers.
+  const smash = flat.findIndex((s) => s['id'] === 'wingLobbyDeskSmash');
+  const door = flat.findIndex((s) => s['id'] === 'freightCageSmash' && s['at'] === 'anchor:wing_lobby_door');
+  const roar = flat.findIndex((s) => s['id'] === 'r16MonsterRoar' && s['at'] === 'anchor:guard_lobby');
+  assert.ok(door >= 0 && smash > door && roar > smash, 'door forced, desk smashed, roar');
+  assert.equal(flat[smash]!['at'], 'anchor:wing_fire_core');
+  assert.ok(flat.slice(smash, roar).some((s) => s['do'] === 'lightState' && s['room'] === 'W1' && s['pattern'] === 'flicker'));
+});
+
+test('a load between the desk smash and the fire puts the lobby light back to flickering', async () => {
+  const breach = { wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true, wing_hid: true, wing_trails: true };
+  const trails = await restore(breach);
+  assert.ok(trails.includes('light W1 flicker none'));
+  const fire = await restore({ ...breach, wing_fire: true });
+  assert.ok(!fire.includes('light W1 flicker none'), 'the fire takes over');
 });

@@ -94,14 +94,14 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 5. Deaths through the wall, and the new sounds
 
-- [ ] 5.1 Add `through: "wall"` to the `say` and `sfx` step schemas and implement it in `src/script/gameHost.ts` and the
+- [x] 5.1 Add `through: "wall"` to the `say` and `sfx` step schemas and implement it in `src/script/gameHost.ts` and the
   voice player: straight-line distance, a 900 Hz low-pass and ×0.55, never muffled within 0.6 m (D8). Verify with
   `gameHostSfx.test.ts` and voice-player tests that voice and sfx get the same filter and gain, and that unmarked steps
   are unchanged.
-- [ ] 5.2 Add `wingOfficeThrash` and `wingLobbyDeskSmash` to the ambience generator's manifest and
+- [x] 5.2 Add `wingOfficeThrash` and `wingLobbyDeskSmash` to the ambience generator's manifest and
   `src/audio/sounds/wing.ts`, then generate them with `npm run ambience:generate -- --id <id>` (D8 prompts,
   `docs/audio-assets.md`). Verify: the files exist, the sounds test resolves both names, and you have listened to them.
-- [ ] 5.3 Restructure the kill in `wing_breach_hide` into the D8 `parallel`, mark every step `through: "wall"`, give
+- [x] 5.3 Restructure the kill in `wing_breach_hide` into the D8 `parallel`, mark every step `through: "wall"`, give
   the analysts' lines `gain: 1.6`, and add `wingLobbyDeskSmash` plus `W1` `flicker` after the lobby door is forced (D9).
   Verify with a `wingBreach.test.ts` assertion that every step of the kill is through the wall, and in the browser
   from inside W3 (jump `josh_breach`): every line is clearly heard, muffled alike with the thrash.

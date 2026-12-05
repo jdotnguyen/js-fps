@@ -225,6 +225,20 @@ Every step is marked `through: "wall"`.
 | `wingOfficeThrash` | `public/assets/audio/ambience/oneshot-wing-office-thrash.mp3` | Violent creature tearing apart a small office: steel desks slammed and overturned, chairs hurled into walls, monitors and glass shattering, metal shelving collapsing, wet heavy impacts, a large predator's snarls and a roar, chaotic and continuous for eight seconds. |
 | `wingLobbyDeskSmash` | `public/assets/audio/ambience/oneshot-wing-lobby-desk-smash.mp3` | A huge creature crushing a steel security desk, monitors exploding, live wiring arcing and crackling with a buzzing short that fizzes out. |
 
+**As built (group 5).**
+
+- `through` is an option of `VoiceOptions` (engine) and of `SayOptions` (speech). `throughWall()` in `occlusion.ts` gives an
+  effect the 900 Hz / ×0.55 treatment and turns world occlusion off; `throughWallVoice()` gives a voice the same pair
+  from the session's `hearing` function (the panner supplies the distance falloff for both), and is `audible` always.
+- The kill's steps are in one `parallel`: the thrash, the roar and Hartley's scream (an `overlap` line, so it sits beside
+  the effects, not behind another line on the sequence's channel) start together; a loop times the crunches and the chair,
+  and another delays Petrakis's last words to 5.4 s, over the thrash's tail. The bodies are laid down after the parallel.
+- ElevenLabs's one-shot generations fade out after about 4.5 s whatever the prompt asks. `wingOfficeThrash` is therefore
+  a 0.5 s crossfade of two generations of the same prompt, 8 s long, with a lull at about 3 s. The desk smash is a single
+  generation (about 2 s of sound in a 4 s file).
+- The aftermath's snarl and duct scrape in W4 are `through: "wall"` too, so no sound of the kill is unmuffled. The
+  restore puts the lobby light back to `flicker` between the smash and the fire.
+
 **The screams** are recordings, not TTS (`docs/voice-casting-standard.md`: screams are recordings). The user decided
 on them on 2026-12-05:
 

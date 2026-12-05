@@ -6,6 +6,10 @@ export const samples = {
   wingFireRoar: 'assets/audio/ambience/emitter-wing-fire-roar.mp3',
   /** The flashover as the lobby catches. */
   wingFireIgnite: 'assets/audio/ambience/oneshot-wing-fire-ignite.mp3',
+  /** The creature tearing the offices apart: desks, chairs, glass, shelving, a snarl; about 8 s, heard through the lab's wall (openspec ep02-wing-pacing D8). */
+  wingOfficeThrash: 'assets/audio/ambience/oneshot-wing-office-thrash.mp3',
+  /** The juggernaut crushing the security desk as it forces the lobby door: a smash and shorting electrics (openspec ep02-wing-pacing D9). */
+  wingLobbyDeskSmash: 'assets/audio/ambience/oneshot-wing-lobby-desk-smash.mp3',
   /** The dock decontamination room locking down: two bolts and a buzz. */
   wingDeconLock: 'assets/audio/ambience/oneshot-wing-decon-lock.mp3',
   /** The dock decontamination room's spray bars: a valve, about 5 s of loud mist, the valves cutting off. */

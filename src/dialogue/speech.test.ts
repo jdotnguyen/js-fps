@@ -317,3 +317,21 @@ test('background PA shows subtitles only within 12 m and audible, hides on leavi
   sm.say('pa_story', { overlap: true });
   assert.ok(visible.has('pa_story'), 'story PA shows subtitles station-wide');
 });
+
+// in-world-audio "A scene can play sound through a wall": the line's `through` reaches the hearing function.
+test('a line said through a wall tells the hearing function; an unmarked one does not', () => {
+  const bus = new EventBus();
+  const seen: Array<string | undefined> = [];
+  const sm = new SpeechManager(bus, library, { play: () => ({ stop: () => {} }) }, {
+    hearing: (_line, _at, opts) => {
+      seen.push(opts.through);
+      return 'everywhere';
+    },
+  });
+  sm.say('story_a', { through: 'wall' });
+  run(sm, 3);
+  sm.say('story_b');
+  run(sm, 3);
+  assert.ok(seen.includes('wall'));
+  assert.ok(seen.includes(undefined));
+});

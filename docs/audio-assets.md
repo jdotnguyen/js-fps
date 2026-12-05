@@ -73,7 +73,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `transit.ts` | The departure bay, the transit ride and the R16 arrival |
 | `ui.ts` | Menu sounds |
 | `weapons.ts` | Weapons and spent casings |
-| `wing.ts` | Episode 2's research wing: the lobby fire's roar and its flashover |
+| `wing.ts` | Episode 2's research wing: the lobby fire's roar and its flashover, the offices torn apart (`wingOfficeThrash`, a splice of two generations: ElevenLabs's one-shots fade out after about 4.5 s) and the lobby desk smashed (`wingLobbyDeskSmash`) |
 
 A new area gets a new file, listed once in `src/audio/sounds/index.ts`. Only one area file may define a name
 (`src/audio/soundAreas.test.ts` checks this). `src/audio/sounds.ts` only re-exports the index, so code keeps importing
@@ -92,6 +92,13 @@ occlusion itself. Sequence and kill sounds, footsteps, loops and the other buses
 this way. Sealed observation glass (`docs/modular-grid-standard.md`) is the exception: it muffles
 one-shots, footsteps, and sequence and kill sounds (`occlude: 'sealed'`) harder than a closed door,
 except a sound made on the pane. A live room intercom carries a muffled sound at its unmuffled level.
+
+**Through a wall.** A scene that plays something happening in the next room (the analysts' deaths in
+`wing_breach_hide`) marks each `sfx` and `say` step `"through": "wall"` (openspec `ep02-wing-pacing` D8). The sound
+comes from its source with straight-line distance falloff and one fixed muffle in place of the world occlusion and the
+voice path: a 900 Hz low-pass and ×0.55 gain, the same for effects and voices (`throughWall` and `throughWallVoice` in
+`src/audio/occlusion.ts`). Within 0.6 m of the listener nothing is muffled. A line also gets `gain: 1.6` so it sits over the
+effects.
 
 **Station-wide sounds.** A sound that stands for the whole station (a power failure, a power return, an alarm) is
 listed in `stationWide` in its area file (`power.ts`, `transit.ts`, `freight.ts`), which `sounds/index.ts` collects as

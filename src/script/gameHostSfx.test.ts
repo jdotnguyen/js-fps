@@ -104,3 +104,18 @@ test('a positional sfx step opts out of occlusion', () => {
   assert.ok(calls[0]!.opts?.position, 'still positional');
   assert.equal(calls[1]!.opts?.position, undefined, 'non-positional step has no position to occlude');
 });
+
+// in-world-audio "A scene can play sound through a wall": a `through: "wall"` step asks the engine for the fixed muffle.
+test('a positional sfx step marked through a wall is passed on to the engine; an unmarked one is unchanged', () => {
+  type Opts = { occlude?: boolean | string; position?: unknown; through?: string; gain?: number };
+  const calls: Array<{ name: string; opts: Opts | undefined }> = [];
+  const audio = { hasSound: () => true, play: (name: string, opts?: Opts) => void calls.push({ name, opts }) };
+  const host = createGameHost({ audio, events: { on: () => () => undefined, emit: () => undefined } } as unknown as GameHostDeps);
+  host.sfx!('klaxon', { x: 1, y: 2, z: 3 }, { gain: 1.5, through: 'wall' });
+  host.sfx!('klaxon', { x: 1, y: 2, z: 3 }, { gain: 1.5 });
+  assert.equal(calls[0]!.opts?.through, 'wall');
+  assert.equal(calls[0]!.opts?.gain, 1.5, 'the engine scales it; the host passes the authored gain');
+  assert.ok(calls[0]!.opts?.position);
+  assert.equal(calls[1]!.opts?.through, undefined);
+  assert.equal(calls[1]!.opts?.occlude, 'sealed');
+});

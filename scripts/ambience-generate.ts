@@ -2384,6 +2384,31 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -36, maxSeconds: 3.4, fadeOut: 0.6 },
     mono: true,
   },
+  // ---- The breach heard through the walls of the synthesis lab (openspec ep02-wing-pacing D8, D9) ----
+  {
+    id: 'wingOfficeThrash',
+    file: 'oneshot-wing-office-thrash.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 8,
+    promptInfluence: 0.6,
+    prompt:
+      "a violent creature tearing apart a small office: steel desks slammed and overturned, chairs hurled into walls, monitors and glass shattering, metal shelving collapsing, wet heavy impacts, a large predator's snarls and a roar, chaotic and continuous for eight seconds, no human voices, no screaming, no music",
+    trim: { startThresholdDb: -38, maxSeconds: 8, fadeOut: 0.5 },
+    mono: true,
+  },
+  {
+    id: 'wingLobbyDeskSmash',
+    file: 'oneshot-wing-lobby-desk-smash.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4,
+    promptInfluence: 0.65,
+    prompt:
+      'a huge creature crushing a steel security desk with one heavy blow, monitors exploding, live wiring arcing and crackling with a buzzing short that fizzes out, close and loud, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 4, fadeOut: 0.5 },
+    mono: true,
+  },
   // ---- The station radio Hale hands Josh: it chirps as it comes on in his hand ----
   {
     id: 'wingRadioBlip',

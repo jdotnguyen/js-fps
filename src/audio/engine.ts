@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng.ts';
 import { yieldFrame, yieldIdle } from '../core/yieldFrame.ts';
 import { Intercom } from './intercom.ts';
-import { OCCLUSION_MIN_DISTANCE, occludeVoice, type Occluder } from './occlusion.ts';
+import { OCCLUSION_MIN_DISTANCE, occludeVoice, throughWall, type Occluder } from './occlusion.ts';
 import { DEFAULT_REVERB, REVERB_CROSSFADE, REVERB_SPECS, renderReverbIr, resolveReverb, type ReverbPreset } from './reverb.ts';
 import { CINEMATIC_SAMPLES, COLD_OPEN_SAMPLES, SAMPLE_URLS, SOUND_SPECS, STATION_WIDE_SOUNDS, type SampleName, type SoundName } from './sounds.ts';
 
@@ -49,6 +49,11 @@ export interface VoiceOptions {
    * kills: they play as authored unless sealed observation glass is in the way.
    */
   occlude?: boolean | 'sealed';
+  /**
+   * `'wall'`: a scene's "through a wall" (occlusion.ts `throughWall`): the fixed wall muffle and no world occlusion,
+   * never within 0.6 m of the listener. Voice lines take the same filter and gain.
+   */
+  through?: 'wall';
   /** `false` keeps a positional one-shot off live intercoms (the medical bay monitor beep: heard through the glass only). */
   relay?: boolean;
   /** The level a live intercom carries the sound at (default `gain`): a muffled sound passes its unmuffled level. */
@@ -706,7 +711,7 @@ export class AudioEngine {
       voiceOpts = centred;
     }
     // Decided once, at start (design D5): a sound already playing keeps its treatment.
-    const opts = occludeVoice(voiceOpts, this.listenerPos, this.occluder);
+    const opts = occludeVoice(voiceOpts.through === 'wall' ? throughWall(voiceOpts, this.listenerPos) : voiceOpts, this.listenerPos, this.occluder);
     const { source, gain, output } = this.voice(name, opts, false);
     let stopped = false;
     const finishStop = (): void => {
