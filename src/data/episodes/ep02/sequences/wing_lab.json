@@ -7,6 +7,7 @@
       "requires": "wing_decon_done",
       "unless": "wing_lab_met"
     },
+    "exclusive": "wing_story",
     "steps": [
       { "do": "completeObjective", "id": "obj_wing_synth_lab" },
       { "do": "npcLookAt", "npc": "freight_sci_a", "target": "player" },
@@ -45,6 +46,7 @@
       "event": "chem:solved",
       "match": { "id": "bs03" }
     },
+    "exclusive": "wing_story",
     "steps": [
       { "do": "completeObjective", "id": "obj_wing_batch47" },
       { "do": "wait", "s": 2.6 },

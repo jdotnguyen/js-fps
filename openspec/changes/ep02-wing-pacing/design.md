@@ -70,6 +70,18 @@ asserts that every Episode 2 sequence with a `playerControl` lock is in the grou
 The queued scene's flags must still be checked when it is dequeued (task 1.3 verifies this). If it does not start,
 the trigger re-arms as in D1.
 
+**As built (group 1).** Before this change a dequeued scene always started as if forced, so neither its flags nor its
+`once` were checked again. Now `SequenceManager` remembers how each queued scene was started. A forced start (debug,
+code) still starts as it is. A scene an event reached is decided again when its turn comes: its `unless` set drops it,
+its `requires` cleared drops it and re-arms its trigger, and one a one-shot level trigger reached (without `anywhere`)
+also needs the player in that trigger's room, else the trigger re-arms. Episode 1's queued scenes (the `rails` group:
+`sec_glass` has `anywhere`, the others come from bus events whose flags do not change while they wait) start as before. The D2 test covers the files of Josh's act from the lab to the fire (`wing_lab`, `wing_vaults`,
+`wing_breach`): every scene there that locks movement must be in `wing_story`, and the group is exactly the six named.
+The earlier and later locking scenes (`wing_arrival`, `wing_comms_call`, `wing_josh_light_lock`, `wing_josh_death`, Jay's
+act) are outside this change's scope (non-goal: Josh's act after the fire) and are not in the group. Because the scenes
+queue, `wing_breach_alarm` (started by the stop's last step) now starts the moment the stop ends, and the hiding waits
+for the alarm to end if Josh reaches the lab first.
+
 ### D3. Neil's intro, and the Bio-Synthesizer card
 
 [Proposed] lines, re-recorded with Neil's pinned voice and model (Fenrir, `gemini-3.8-flash-tts`, one request per line,

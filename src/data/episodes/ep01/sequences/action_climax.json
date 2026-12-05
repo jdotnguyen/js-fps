@@ -696,7 +696,8 @@
   "trigger": {
    "event": "trigger:r15a_enter",
    "requires": "r11_powered",
-   "unless": "r13d_walk_started"
+   "unless": "r13d_walk_started",
+   "anywhere": true
   },
   "once": true,
   "steps": [
@@ -797,7 +798,8 @@
   "trigger": {
    "event": "trigger:r15a_boarded",
    "requires": "r15a_ready_to_depart",
-   "unless": "transit_ride_done"
+   "unless": "transit_ride_done",
+   "anywhere": true
   },
   "once": true,
   "steps": [

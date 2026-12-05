@@ -450,7 +450,8 @@
   "id": "admin_glimpse",
   "trigger": {
    "event": "trigger:security_booth",
-   "requires": "briefingSeen"
+   "requires": "briefingSeen",
+   "anywhere": true
   },
   "once": true,
   "steps": [

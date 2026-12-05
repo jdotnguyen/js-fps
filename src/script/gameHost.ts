@@ -406,6 +406,8 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
     ...(d.speech ? { say: (line: string, opts?: ScriptSpeechOptions) => d.speech!.say(line, opts), stopSpeech: () => d.speech!.stopAll(),
         stopSceneSpeech: (id: string) => d.speech!.stopChannels?.((c) => c === `seq:${id}` || c.startsWith(`seq:${id}:`), true) } : {}),
     hasRoom: (room: string) => d.level?.hasRoom(room) ?? true,
+    triggerRoom: (id: string) => d.level?.triggerRoom(id) ?? null,
+    rearmTrigger: (id: string) => d.level?.rearmTrigger(id) ?? false,
   };
   // NPC targets: positions through the same resolver, plus an anchor's facing (Level.anchor yaw).
   d.npcs?.setResolver((ref) => {

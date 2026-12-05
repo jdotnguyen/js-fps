@@ -42,6 +42,11 @@ export interface SequenceTrigger {
   unless?: string;
   /** Only fire when the event payload has these field values (e.g. `{ "requires": "card_l2" }`). */
   match?: Record<string, Scalar>;
+  /**
+   * Held by a one-shot level trigger, start once `requires` is set wherever the player is (sequence-triggers spec).
+   * Without it, the scene starts then only with the player in the trigger's room, and the trigger re-arms otherwise.
+   */
+  anywhere?: boolean;
 }
 
 export interface SequenceDef {

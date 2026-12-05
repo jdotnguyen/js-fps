@@ -6,6 +6,7 @@
       "requires": "wing_vaults_stopped",
       "unless": "wing_vaults_done"
     },
+    "exclusive": "wing_story",
     "steps": [
       { "do": "waitFor", "event": "document:read", "timeout": 18 },
       { "do": "wait", "s": 2 },
@@ -70,6 +71,7 @@
       "requires": "wing_breach",
       "unless": "wing_hid"
     },
+    "exclusive": "wing_story",
     "steps": [
       { "do": "setFlag", "flag": "wing_hid" },
       { "do": "doorState", "id": "D_W2_W3", "state": "locked" },
@@ -161,6 +163,7 @@
       "requires": "wing_trails",
       "unless": "wing_fire"
     },
+    "exclusive": "wing_story",
     "steps": [
       { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
       { "do": "playerLookAt", "target": "door:D_W1_W2", "duration": 0.8, "wait": true },

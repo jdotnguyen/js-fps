@@ -6,6 +6,7 @@
       "requires": "wing_batch47_done",
       "unless": "wing_vaults_stopped"
     },
+    "exclusive": "wing_story",
     "steps": [
       { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
       { "do": "npcLookAt", "npc": "pruitt", "target": "player" },

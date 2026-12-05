@@ -19,7 +19,7 @@ const roomsV: Validator<string | string[]> = (v, p) => {
 
 export const sequenceV = obj({
   id,
-  trigger: optional(obj({ event: str, requires: optional(str), unless: optional(str), match: optional(record(scalar)) })),
+  trigger: optional(obj({ event: str, requires: optional(str), unless: optional(str), match: optional(record(scalar)), anywhere: optional(bool) })),
   skippable: optional(bool),
   skippableAfter: optional(id),
   once: optional(bool),

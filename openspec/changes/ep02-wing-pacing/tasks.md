@@ -18,7 +18,7 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 1. Held triggers and story scenes (engine)
 
-- [ ] 1.1 Implement D1 and cover it with new `src/script/script.test.ts` cases:
+- [x] 1.1 Implement D1 and cover it with new `src/script/script.test.ts` cases:
   - record the firing trigger's id with each held sequence in `src/script/runtime.ts`;
   - start the sequence on release only if the player is in that trigger's room, otherwise drop the hold and call a new
     host `rearmTrigger(id)` (`src/world/level.ts` clears `fired`);
@@ -26,17 +26,17 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
   Verify with these cases: start in the room, re-arm when outside then fire on the next entry, `anywhere` starting from
   elsewhere, and `unless` set while held.
-- [ ] 1.2 Add `"anywhere": true` to every Episode 1 sequence that a one-shot level trigger starts and that has a
+- [x] 1.2 Add `"anywhere": true` to every Episode 1 sequence that a one-shot level trigger starts and that has a
   `requires` flag, so Episode 1 is unchanged. Verify with a test that lists them and asserts the field, and with
   `npm test -- src/script/script.test.ts src/world/labWing.test.ts`.
-- [ ] 1.3 Put `wing_lab_meet`, `wing_batch47`, `wing_vaults_stop`, `wing_breach_alarm`, `wing_breach_hide` and
+- [x] 1.3 Put `wing_lab_meet`, `wing_batch47`, `wing_vaults_stop`, `wing_breach_alarm`, `wing_breach_hide` and
   `wing_lobby_fire` in `exclusive: "wing_story"`, and confirm a dequeued scene re-checks its `requires`/`unless` flags
   (fix in `runtime.ts` if it does not). Verify with a `researchWing.test.ts` assertion that every Episode 2 sequence
   with a `playerControl` lock is in the group, and a script test that a queued scene whose `unless` became set does
   not start.
-- [ ] 1.4 Verify with a `wingVaults.test.ts` case: Josh enters `wing_vault_desk` before Batch 47, `chem:solved` fires
+- [x] 1.4 Verify with a `wingVaults.test.ts` case: Josh enters `wing_vault_desk` before Batch 47, `chem:solved` fires
   with him in W3, `wing_vaults_stop` does not run, and it runs on his next entry into the trigger.
-- [ ] 1.5 Browser check (`josh_lab` jump): walk through the vault desk to the lab, solve the BS-03. Neil and Voss speak
+- [x] 1.5 Browser check (`josh_lab` jump): walk through the vault desk to the lab, solve the BS-03. Neil and Voss speak
   alone, nothing locks or turns the view, and walking back to the guards starts the stop.
 
 ## 2. Neil's intro and the Bio-Synthesizer card

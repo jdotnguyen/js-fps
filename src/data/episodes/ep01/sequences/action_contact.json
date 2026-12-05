@@ -4,7 +4,8 @@
   "trigger": {
    "event": "trigger:r05_enter",
    "requires": "drop_done",
-   "unless": "contact_done"
+   "unless": "contact_done",
+   "anywhere": true
   },
   "resumeFromCheckpoint": true,
   "debugSetup": {
@@ -165,7 +166,8 @@
   "trigger": {
    "event": "trigger:r06_enter",
    "requires": "contact_done",
-   "unless": "r06_ambush_done"
+   "unless": "r06_ambush_done",
+   "anywhere": true
   },
   "debugSetup": {
    "flags": {
@@ -263,7 +265,8 @@
   "trigger": {
    "event": "trigger:r06_door",
    "requires": "contact_done",
-   "unless": "cover_done"
+   "unless": "cover_done",
+   "anywhere": true
   },
   "resumeFromCheckpoint": true,
   "debugSetup": {

@@ -4,7 +4,8 @@
   "trigger": {
    "event": "trigger:r07_enter",
    "requires": "cover_done",
-   "unless": "sec_done"
+   "unless": "sec_done",
+   "anywhere": true
   },
   "exclusive": "rails",
   "resumeFromCheckpoint": true,

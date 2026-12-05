@@ -218,6 +218,10 @@ export interface SequenceHost {
   /** Is this a room of the loaded level? Absent when there is no level (a sequence `room` is then not checked). */
   hasRoom?(room: string): boolean;
   inRoom?(who: 'player' | 'giles' | 'okafor', room: string): boolean;
+  /** The room that lists the level trigger `id`, or null (sequence-triggers spec: a held scene starts only there). */
+  triggerRoom?(id: string): string | null;
+  /** Arm a one-shot level trigger again (openspec ep02-wing-pacing D1). */
+  rearmTrigger?(id: string): boolean;
   /** `gatherIn` timed out or skipped: put squadmates still outside the room near Jay; returns the ids moved. */
   squadPlaceIn?(room: string): string[];
   /** `squadCatchUpIn` (morning-briefing spec): move unseen squadmates outside the room inside it without popping in view. */

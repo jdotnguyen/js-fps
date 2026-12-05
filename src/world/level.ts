@@ -2108,6 +2108,22 @@ export class Level implements World, CaptureHost {
     return this.roomById.has(id);
   }
 
+  /** The room whose file lists the level trigger `id`; null for an unknown trigger (sequence-triggers spec). */
+  triggerRoom(id: string): string | null {
+    return this.triggers.find((t) => t.data.id === id)?.room.data.id ?? null;
+  }
+
+  /**
+   * Arm a one-shot trigger again, so it fires the next time the player enters it (openspec ep02-wing-pacing D1: a held
+   * scene whose flag was set while the player was elsewhere). Returns false for an unknown trigger.
+   */
+  rearmTrigger(id: string): boolean {
+    const t = this.triggers.find((x) => x.data.id === id);
+    if (!t) return false;
+    t.fired = false;
+    return true;
+  }
+
   /** The box of a `lampsOnly` room's cells, the only place its lamps may light it from; null for any other room. */
   lampBox(id: string): THREE.Box3 | null {
     const room = this.roomById.get(id);

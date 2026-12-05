@@ -171,11 +171,19 @@ export class SequenceManager {
   private dying: string[] = [];
   private snapshot: ScriptSnapshot | null = null;
   /**
-   * Sequences a one-shot level trigger reached before their `requires` flag was set (sequence-triggers spec).
-   * Each starts once that flag is set, if its `unless` flag is still clear; checked at the top of `update`.
-   * Dropped on cancelAll (death, restart, new game): the level re-arms its triggers then.
+   * Sequences a one-shot level trigger reached before their `requires` flag was set (sequence-triggers spec), each with
+   * the id of the trigger that reached it. Each starts once that flag is set, if its `unless` flag is still clear and the
+   * player is in the trigger's room (or the trigger says `anywhere`); otherwise the trigger is re-armed (openspec
+   * ep02-wing-pacing D1). Checked at the top of `update`. Dropped on cancelAll (death, restart, new game): the level
+   * re-arms its triggers then.
    */
-  private readonly held = new Set<string>();
+  private readonly held = new Map<string, string | null>();
+  /**
+   * How each queued sequence was started (its `exclusive` group was busy). A forced start (debug, code) starts as it is
+   * when dequeued. One an event reached is decided again then, under the flags as they stand (D2), and one a one-shot
+   * level trigger reached also needs the player in that trigger's room, as a held one does.
+   */
+  private readonly queuedBy = new Map<string, { forced: boolean; trigger: string | null }>();
   /** Starting at a tag: what the fast-forward of each parallel's tagged branch emitted (scene-jumps). */
   private readonly pastAt = new WeakMap<StepPath, PastEvent[]>();
 
@@ -342,6 +350,7 @@ export class SequenceManager {
   /** Stop everything (quit to title, new game). */
   cancelAll(): void {
     this.queue = [];
+    this.queuedBy.clear();
     this.held.clear();
     for (const run of [...this.runs]) this.end(run, true);
   }
@@ -364,7 +373,8 @@ export class SequenceManager {
     // `hold`: the event is a one-shot level trigger, so a sequence held back only by its `requires` flag is kept
     // for later instead of dropped (it can't fire again). Repeatable bus events and level triggers are dropped: Jay
     // sets them off again when he comes back (a held drop once started from the far end of the station).
-    const fire = (list: SequenceDef[], payload?: unknown, hold = false): void => {
+    // `trigger`: the one-shot level trigger's id, kept with a held or queued sequence so it can be re-armed (D1).
+    const fire = (list: SequenceDef[], payload?: unknown, hold = false, trigger: string | null = null): void => {
       for (const d of list) {
         const want = d.trigger?.match;
         if (want) {
@@ -375,10 +385,10 @@ export class SequenceManager {
         const done = d.trigger?.unless;
         if (done && this.host.flags[done]) continue;
         if (need && !this.host.flags[need]) {
-          if (hold) this.held.add(d.id);
+          if (hold) this.held.set(d.id, trigger);
           continue;
         }
-        this.begin(d, false);
+        this.begin(d, false, null, trigger);
       }
     };
     for (const [event, list] of byEvent) {
@@ -389,22 +399,26 @@ export class SequenceManager {
     // triggers write e.g. `round:hydro_log`): a sequence trigger matches either spelling.
     this.subs.push(
       this.host.events.on('trigger:fired', (p) => {
-        const fired = (p as { event?: string; once?: boolean } | null) ?? {};
+        const fired = (p as { id?: string; event?: string; once?: boolean } | null) ?? {};
         const emitted = fired.event ?? '';
         if (!emitted) return;
         // Only a one-shot trigger is held (sequence-triggers spec); one that says `once: false` fires again.
         const hold = fired.once !== false;
+        const trigger = hold && typeof fired.id === 'string' ? fired.id : null;
         const prefixed = byEvent.get(`trigger:${emitted}`);
-        if (prefixed) fire(prefixed, p, hold);
+        if (prefixed) fire(prefixed, p, hold, trigger);
         const plain = byEvent.get(emitted);
-        if (plain) fire(plain, p, hold);
+        if (plain) fire(plain, p, hold, trigger);
       }),
     );
   }
 
-  /** Start held sequences whose `requires` flag is now set; forget those whose `unless` flag got set first. */
+  /**
+   * Start held sequences whose `requires` flag is now set; forget those whose `unless` flag got set first. One whose
+   * player is away from its trigger's room does not start: its trigger is re-armed instead (D1).
+   */
   private releaseHeld(): void {
-    for (const id of [...this.held]) {
+    for (const [id, trigger] of [...this.held]) {
       const d = this.defs.get(id);
       const t = d?.trigger;
       if (!d || !t) {
@@ -417,19 +431,35 @@ export class SequenceManager {
       }
       if (t.requires && !this.host.flags[t.requires]) continue;
       this.held.delete(id);
-      this.begin(d, false);
+      if (!this.atTrigger(d, trigger)) continue;
+      this.begin(d, false, null, trigger);
     }
+  }
+
+  /**
+   * May a sequence a one-shot level trigger reached start now (sequence-triggers spec, openspec ep02-wing-pacing D1)?
+   * Yes when no trigger is known, the trigger says `anywhere`, the host cannot tell rooms, or the player is in the room
+   * that lists the trigger. Otherwise the trigger is re-armed, so the scene is decided again when he next walks into it.
+   */
+  private atTrigger(def: SequenceDef, trigger: string | null): boolean {
+    if (trigger === null || def.trigger?.anywhere) return true;
+    const room = this.host.triggerRoom?.(trigger) ?? null;
+    const inRoom = this.host.inRoom;
+    if (room === null || inRoom === undefined || inRoom.call(this.host, 'player', room)) return true;
+    this.host.rearmTrigger?.(trigger);
+    return false;
   }
 
   // ------------------------------------------------------------------ lifecycle
 
-  private begin(def: SequenceDef, forced: boolean, at: ListPath | null = null): boolean {
+  private begin(def: SequenceDef, forced: boolean, at: ListPath | null = null, trigger: string | null = null): boolean {
     if (!forced && def.once && this.host.flags[`seq:${def.id}`]) return false;
     // A room scene an event reaches while the player is outside its room does not start, and keeps its `once`.
     if (!forced && this.playerLeft(def)) return false;
     if (this.isRunning(def.id) || this.queue.includes(def.id)) return false;
     if (def.exclusive && this.runs.some((r) => r.def.exclusive === def.exclusive)) {
       this.queue.push(def.id);
+      this.queuedBy.set(def.id, { forced, trigger });
       return false;
     }
     if (def.once) this.host.flags[`seq:${def.id}`] = true;
@@ -500,7 +530,21 @@ export class SequenceManager {
       if (!def) continue;
       if (def.exclusive && this.runs.some((r) => r.def.exclusive === def.exclusive)) continue;
       this.queue = this.queue.filter((q) => q !== id);
-      this.begin(def, true);
+      const from = this.queuedBy.get(id) ?? { forced: true, trigger: null };
+      this.queuedBy.delete(id);
+      if (from.forced) {
+        this.begin(def, true);
+        continue;
+      }
+      // An event's start waited its turn (D2): the flags may have changed since, so they decide again.
+      const t = def.trigger;
+      if (t?.unless && this.host.flags[t.unless]) continue;
+      if (t?.requires && !this.host.flags[t.requires]) {
+        if (from.trigger !== null) this.host.rearmTrigger?.(from.trigger);
+        continue;
+      }
+      if (!this.atTrigger(def, from.trigger)) continue;
+      this.begin(def, false, null, from.trigger);
     }
   }
 
@@ -718,6 +762,7 @@ export class SequenceManager {
       cancelSequence: (id) => {
         if (id === run.def.id) return;
         this.queue = this.queue.filter((q) => q !== id);
+        this.queuedBy.delete(id);
         this.cancel(id);
       },
       build: (steps) =>

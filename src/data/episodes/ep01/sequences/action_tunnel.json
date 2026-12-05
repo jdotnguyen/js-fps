@@ -90,7 +90,8 @@
   "trigger": {
    "event": "trigger:r09_enter",
    "requires": "medlab_open",
-   "unless": "tunnel_started"
+   "unless": "tunnel_started",
+   "anywhere": true
   },
   "resumeFromCheckpoint": true,
   "debugSetup": {
@@ -668,7 +669,8 @@
   "trigger": {
    "event": "trigger:r10_ambush",
    "requires": "valve_done",
-   "unless": "ambush_done"
+   "unless": "ambush_done",
+   "anywhere": true
   },
   "debugSetup": {
    "flags": {

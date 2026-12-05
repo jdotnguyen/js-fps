@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
 import { ValidationError } from '../core/validate.ts';
+import { contentFiles } from '../data/contentFolders.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import type { LevelData } from '../data/types/level.ts';
 import type { SequenceHost } from './host.ts';
 import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
@@ -361,6 +365,123 @@ test('death and checkpoint restart drop held level triggers', () => {
   enterTrigger(t, 'r07_enter');
   tick(m, 0.1);
   assert.equal(t.host.flags.ran_count, 1, 'entering again works under the flags as they stand');
+});
+
+// Held triggers wait for the player (sequence-triggers spec; openspec ep02-wing-pacing D1, D2).
+
+/** A host that knows rooms: the trigger `trig_r07_enter` is in R07, and the player stands in `at.room`. */
+function roomHost() {
+  const t = makeHost();
+  const at = { room: 'R07' };
+  const rearmed: string[] = [];
+  t.host.triggerRoom = (id) => (id === 'trig_r07_enter' ? 'R07' : null);
+  t.host.inRoom = (who, room) => who === 'player' && at.room === room;
+  t.host.rearmTrigger = (id) => (rearmed.push(id), true);
+  return { t, at, rearmed };
+}
+
+test('a held level trigger starts its scene when the flag is set with the player in the trigger\'s room', () => {
+  const { t, at, rearmed } = roomHost();
+  const { m } = manager([GATED_ROOM], t);
+  enterTrigger(t, 'r07_enter');
+  at.room = 'R07';
+  t.host.flags.cover_done = true;
+  tick(m, 0.1);
+  assert.equal(t.host.flags.ran_count, 1, 'started at once');
+  assert.deepEqual(rearmed, []);
+});
+
+test('a held level trigger re-arms when the flag is set with the player elsewhere, and starts on his next entry', () => {
+  const { t, at, rearmed } = roomHost();
+  const { m } = manager([GATED_ROOM], t);
+  enterTrigger(t, 'r07_enter');
+  at.room = 'R03';
+  t.host.flags.cover_done = true;
+  tick(m, 0.5);
+  assert.ok(!t.host.flags.ran_count, 'not started away from the trigger');
+  assert.deepEqual(rearmed, ['trig_r07_enter'], 'the trigger is armed again');
+  tick(m, 0.5);
+  assert.deepEqual(rearmed, ['trig_r07_enter'], 'the hold is dropped, so it is re-armed once');
+  // He walks back into it: the level fires it again, and the scene starts under the flags as they stand.
+  at.room = 'R07';
+  enterTrigger(t, 'r07_enter');
+  tick(m, 0.1);
+  assert.equal(t.host.flags.ran_count, 1);
+});
+
+test('a held level trigger that says `anywhere` starts its scene wherever the player is', () => {
+  const { t, at, rearmed } = roomHost();
+  const { m } = manager([{ ...GATED_ROOM, trigger: { ...GATED_ROOM.trigger, anywhere: true } }], t);
+  enterTrigger(t, 'r07_enter');
+  at.room = 'R03';
+  t.host.flags.cover_done = true;
+  tick(m, 0.1);
+  assert.equal(t.host.flags.ran_count, 1);
+  assert.deepEqual(rearmed, []);
+});
+
+test('a held level trigger is dropped when `unless` is set first, wherever the player is', () => {
+  for (const room of ['R07', 'R03']) {
+    const { t, at } = roomHost();
+    const { m } = manager([GATED_ROOM], t);
+    enterTrigger(t, 'r07_enter');
+    at.room = room;
+    t.host.flags.armory_open = true;
+    tick(m, 0.1);
+    t.host.flags.cover_done = true;
+    tick(m, 0.5);
+    at.room = 'R07';
+    enterTrigger(t, 'r07_enter');
+    tick(m, 0.1);
+    assert.ok(!t.host.flags.ran_count, `never started (player in ${room})`);
+  }
+});
+
+test('a queued scene decides again when its turn comes: its `unless` set meanwhile, it does not start', () => {
+  const { t, m } = manager([
+    { id: 'one', exclusive: 'story', steps: [{ do: 'wait', s: 1 }, { do: 'setFlag', flag: 'one' }] },
+    { id: 'two', exclusive: 'story', trigger: { event: 'story:two', unless: 'two_done' }, steps: [{ do: 'setFlag', flag: 'two' }] },
+  ]);
+  m.start('one');
+  t.host.events.emit('story:two', {});
+  assert.ok(m.isRunning('one') && !t.host.flags.two, 'queued behind the first');
+  t.host.flags.two_done = true;
+  tick(m, 1.1);
+  assert.equal(t.host.flags.one, true);
+  assert.ok(!t.host.flags.two, 'not started once its unless flag is set');
+  assert.ok(!m.isRunning('two'));
+});
+
+test('a queued scene a one-shot level trigger reached starts only with the player still in its room, else re-arms', () => {
+  const defs = [
+    { id: 'one', exclusive: 'story', steps: [{ do: 'wait', s: 1 }] },
+    { ...GATED_ROOM, exclusive: 'story' },
+  ];
+  for (const away of [false, true]) {
+    const { t, at, rearmed } = roomHost();
+    const { m } = manager(defs, t);
+    t.host.flags.cover_done = true;
+    m.start('one');
+    enterTrigger(t, 'r07_enter');
+    if (away) at.room = 'R03';
+    tick(m, 1.1);
+    assert.equal(t.host.flags.ran_count, away ? undefined : 1, away ? 'not started away from the trigger' : 'started after the first');
+    assert.deepEqual(rearmed, away ? ['trig_r07_enter'] : []);
+  }
+});
+
+test('Episode 1 keeps its held scenes: every scene a one-shot trigger starts behind a `requires` flag starts from anywhere', () => {
+  const level = readLevel('slice01') as LevelData;
+  const oneShot = new Set(level.rooms.flatMap((r) => (r.triggers ?? []).filter((t) => t.once !== false).map((t) => t.emit)));
+  const held = contentFiles('sequences')
+    .filter((f) => f.key.startsWith('episodes/ep01/'))
+    .flatMap((f) => validateSequences({ [f.key]: JSON.parse(readFileSync(f.url, 'utf8')) }))
+    .filter((d) => d.trigger?.requires !== undefined && (oneShot.has(d.trigger.event) || oneShot.has(d.trigger.event.replace(/^trigger:/, ''))));
+  assert.deepEqual(
+    held.map((d) => d.id).sort(),
+    ['admin_glimpse', 'contact', 'cover_me', 'r06_threshold_ambush', 'r10_ambush', 'r15a_boarding', 'r15a_train_ride', 'sec_glass', 'tunnel_enter'],
+  );
+  for (const d of held) assert.equal(d.trigger?.anywhere, true, `${d.id} starts from anywhere, as before`);
 });
 
 // -------------------------------------------------------------------------- checkpoints

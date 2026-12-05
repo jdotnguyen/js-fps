@@ -315,6 +315,54 @@ test('headless: the guards ignore Josh before Batch 47, stop him with it, and le
   assert.equal(t.log.filter((l) => l === 'emit wing:vaults_waiting').length, before + 1);
 });
 
+test('headless: Josh walks through the vault desk before Batch 47; the stop waits for him to come back, not the lab (ep02-wing-pacing D1)', async () => {
+  const t = makeHost();
+  const labDefs = validateSequences({ 'episodes/ep02/sequences/wing_lab.json': json('../data/episodes/ep02/sequences/wing_lab.json') });
+  const m = new SequenceManager(t.host, [...defs, ...labDefs]);
+  // The level's side: the one-shot trigger in W2, where Josh stands, and its re-arming.
+  const trig = (w2.triggers ?? []).find((x) => x.id === 'wing_vault_desk')!;
+  assert.notEqual(trig.once, false, 'a one-shot trigger');
+  let at = 'W2';
+  let fired = false;
+  t.host.triggerRoom = (id) => (id === trig.id ? 'W2' : null);
+  t.host.inRoom = (who, r) => who === 'player' && r === at;
+  t.host.rearmTrigger = (id) => {
+    if (id === trig.id) fired = false;
+    return id === trig.id;
+  };
+  const enter = (): void => {
+    at = 'W2';
+    if (fired) return;
+    fired = true;
+    t.host.events.emit('trigger:fired', { id: trig.id, event: trig.emit, once: true });
+    t.host.events.emit(trig.emit, { id: trig.id });
+  };
+  Object.assign(t.host.flags, { wing_decon_done: true, wing_lab_met: true });
+  enter();
+  assert.ok(!m.isRunning('wing_vaults_stop'), 'nothing before Batch 47');
+  // On to the lab: the BS-03 sets its flag and Batch 47's lines play there.
+  at = 'W3';
+  await settle(m, t, 0.5);
+  t.host.flags['wing_batch47_done'] = true;
+  t.host.events.emit('chem:solved', { id: 'bs03' });
+  await settle(m, t, 0.2);
+  assert.ok(m.isRunning('wing_batch47'));
+  assert.ok(!m.isRunning('wing_vaults_stop'), 'the stop does not start in the lab');
+  await settle(m, t, 15);
+  assert.ok(!m.isRunning('wing_batch47'));
+  assert.ok(!m.isRunning('wing_vaults_stop') && !t.log.includes('say wing_kerrigan_hold'), 'nor once Batch 47 is over');
+  assert.equal(t.control.state.move, 'free', 'Josh is never locked in the lab');
+  assert.equal(fired, false, 'the vault desk is armed again');
+  // He walks back to the guards: the trigger fires again and the stop starts there.
+  enter();
+  assert.ok(m.isRunning('wing_vaults_stop'));
+  m.update(0.1);
+  assert.equal(t.control.state.move, 'locked');
+  await settle(m, t, 30);
+  assert.equal(t.host.flags['wing_vaults_stopped'], true);
+  assert.equal(t.log.filter((l) => l === 'say wing_kerrigan_hold').length, 1, 'once');
+});
+
 test('headless: talking to a guard at his door turns Josh away, alternating his two lines, until the breach', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);

@@ -428,3 +428,22 @@ test('every Episode 2 story dialogue line ships with an existing voice recording
   }
   assert.deepEqual(missing, [], `Episode 2 dialogue lines missing VO:\n${missing.join('\n')}`);
 });
+
+test("Josh's story scenes never talk over each other: from the lab to the fire, every scene that locks him is in one exclusive group (ep02-wing-pacing D2)", () => {
+  type Seq = { id: string; exclusive?: string; steps: unknown[] };
+  const locks = (steps: unknown[]): boolean =>
+    steps.some((s) => {
+      const step = s as Record<string, unknown>;
+      if (Array.isArray(step['parallel']) && locks(step['parallel'])) return true;
+      if (['then', 'else', 'steps'].some((k) => Array.isArray(step[k]) && locks(step[k] as unknown[]))) return true;
+      return step['do'] === 'playerControl' && step['reset'] !== true;
+    });
+  const story = ['wing_lab.json', 'wing_vaults.json', 'wing_breach.json'].flatMap(
+    (name) => [JSON.parse(readFileSync(contentFiles('sequences').find((f) => f.key === `episodes/ep02/sequences/${name}`)!.path, 'utf8'))].flat() as Seq[],
+  );
+  for (const s of story.filter((x) => locks(x.steps))) assert.equal(s.exclusive, 'wing_story', `${s.id} locks Josh, so it waits its turn`);
+  assert.deepEqual(
+    story.filter((s) => s.exclusive === 'wing_story').map((s) => s.id).sort(),
+    ['wing_batch47', 'wing_breach_alarm', 'wing_breach_hide', 'wing_lab_meet', 'wing_lobby_fire', 'wing_vaults_stop'],
+  );
+});
