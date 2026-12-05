@@ -106,6 +106,7 @@
   "anchors": [
     { "id": "freight_hall_entry", "pos": [68.5,0,72], "yaw": 90 },
     { "id": "freight_booth", "pos": [40.9,2.2,64.8], "yaw": -90 },
+    { "id": "freight_release_console", "pos": [40.9,2.2,63.9], "yaw": -90 },
     { "id": "freight_cover", "pos": [62.8,0,61.8], "yaw": 0 },
     { "id": "freight_grille_target", "pos": [65.4,0,64] },
     { "id": "freight_hopper", "pos": [52.5,0,74.5] },

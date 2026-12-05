@@ -14,9 +14,9 @@ Run only the test files touched (`npm test -- <file>`). Browser checks use `npm 
 
 ## 1. Objectives and doors (D1, D3)
 
-- [ ] 1.1 Add `obj_freight_gate` and `obj_freight_release` to `src/data/episodes/ep02/objectives.json`, retitle `obj_freight_power`, and retarget `obj_freight_escape` to the grille opening. Verify `npm test -- src/world/researchWing.test.ts` (objective ids unique, targets resolve).
-- [ ] 1.2 Add an anchor for the release console in `rooms/freight_hall.json`. In `sequences/freight_storage.json` and `freightStorage.ts`, set the gate objective on entering, the power objective at the blackout, release on hoist park, and escape on grille open. Each restore state maps to its objective. Verify with a freight set-piece test that steps the states and asserts the active objective.
-- [ ] 1.3 At the blackout, lock `D_W2_freight` and jam `D_freight_entry` pried about 0.8 open; re-apply both in every restore after `dark`. Verify with a test asserting the door states after `freight:cutscene1_done` and after a restore at `cp_freight_open`.
+- [x] 1.1 Add `obj_freight_gate` and `obj_freight_release` to `src/data/episodes/ep02/objectives.json`, retitle `obj_freight_power`, and retarget `obj_freight_escape` to the grille opening. Verify `npm test -- src/world/researchWing.test.ts` (objective ids unique, targets resolve).
+- [x] 1.2 Add an anchor for the release console in `rooms/freight_hall.json`. In `sequences/freight_storage.json` and `freightStorage.ts`, set the gate objective on entering, the power objective at the blackout, release on hoist park, and escape on grille open. Each restore state maps to its objective. Verify with a freight set-piece test that steps the states and asserts the active objective.
+- [x] 1.3 At the blackout, lock `D_W2_freight` and jam `D_freight_entry` pried about 0.8 open; re-apply both in every restore after `dark`. Verify with a test asserting the door states after `freight:cutscene1_done` and after a restore at `cp_freight_open`.
 
 ## 2. Wayfinding through open passages (D2)
 

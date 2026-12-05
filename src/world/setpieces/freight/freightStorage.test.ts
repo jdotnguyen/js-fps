@@ -103,6 +103,9 @@ async function setupEncounter() {
   const npcCalls: Array<{ action: string; step: Record<string, unknown> }> = [];
   const kills: Array<{ step: Record<string, unknown>; resolve: () => void }> = [];
   let interlockDenials = 0;
+  /** The door states and pries the sequences asked for, and the last of each by door. */
+  const doorStates: Record<string, string> = {};
+  const doorPries: Record<string, number> = {};
 
   events.on('freight:sound', (s) => sounds.push(s));
   events.on('freight:controls', (c) => controls.push(c));
@@ -142,6 +145,8 @@ async function setupEncounter() {
       checkpoints.push(id);
     },
     warn: () => undefined,
+    setDoor: (id, state) => { doorStates[id] = state; return true; },
+    pryDoor: (id, open) => { doorPries[id] = open; return true; },
     npc: (action, step) => {
       npcCalls.push({ action, step });
       if (action === 'kill' && !step['instant']) return new Promise<void>((resolve) => kills.push({ step, resolve }));
@@ -186,6 +191,7 @@ async function setupEncounter() {
     powerEvents, powerPayloads, fanLight, catwalkSpots, backupLamp, ambienceEvents, bloodEvents, laneCageEvents, rackKnocks, objectiveEvents,
     shutterEvents, hopperLamp, cameraEvents, cameraDirs, hoistPoses, npcCalls, kills, playKill,
     interlockDenials: () => interlockDenials,
+    doorStates, doorPries,
     step,
     dispose() {
       throws.dispose();
@@ -199,7 +205,7 @@ async function setupEncounter() {
 test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential power and the cabin reveal -> grille release -> the stair lamp falls (no Stalker, no knockdowns) -> calm exit', async () => {
   const h = await setupEncounter();
   try {
-    assert.equal(h.tracker.state('obj_freight_exit_try'), 'active');
+    assert.equal(h.tracker.state('obj_freight_gate'), 'active');
     assert.deepEqual(h.level.checkpoints, [], 'the Freight checkpoints are reached by sequences');
     assert.deepEqual(h.checkpoints, ['cp_freight_entry']);
     // Older saves could mark both later checkpoints while entering the hall.
@@ -985,4 +991,58 @@ test('with physical interaction the Stalker shoves the spilled cargo out of its 
   assert.ok(flail.length >= 3, `a knock per swing (${flail.length})`);
   assert.ok(flail.some((f) => f.hits > 0), 'a swing throws what it meets');
   assert.ok(on.movedB >= 4, `rack_b's cargo is thrown (${on.movedB} of 10)`);
+});
+
+test('objectives name each step, and the spine door locks and the inner door jams open at the blackout (ep02-freight-followups D1, D3)', async () => {
+  const h = await setupEncounter();
+  try {
+    const active = (): string[] => ['obj_freight_gate', 'obj_freight_power', 'obj_freight_release', 'obj_freight_escape'].filter((id) => h.tracker.state(id) === 'active');
+    assert.deepEqual(active(), ['obj_freight_gate']);
+    assert.equal(h.doorStates['D_W2_freight'], undefined, 'the doors are untouched before the blackout');
+
+    const restoreAt = (flags: string[]): void => {
+      for (const f of ['freight_blackout', 'freight_hoist_parked', 'freight_grille_open', 'freight_escaped']) delete h.flags[f];
+      for (const f of flags) h.flags[f] = true;
+      h.events.emit('freight:sync', {});
+      h.step(0.1, SV(26.8, 3.82, 11.2));
+    };
+    restoreAt(['freight_blackout']);
+    assert.deepEqual(active(), ['obj_freight_power']);
+    assert.equal(h.doorStates['D_W2_freight'], 'locked');
+    assert.equal(h.doorStates['D_freight_entry'], 'jammed');
+    assert.equal(h.doorPries['D_freight_entry'], 0.8);
+
+    h.doorStates['D_W2_freight'] = 'closed';
+    h.doorStates['D_freight_entry'] = 'closed';
+    restoreAt(['freight_blackout', 'freight_hoist_parked']);
+    assert.deepEqual(active(), ['obj_freight_release']);
+    assert.equal(h.doorStates['D_W2_freight'], 'locked');
+
+    h.doorStates['D_W2_freight'] = 'closed';
+    h.doorStates['D_freight_entry'] = 'closed';
+    restoreAt(['freight_blackout', 'freight_hoist_parked', 'freight_grille_open']);
+    assert.deepEqual(active(), ['obj_freight_escape'], 'a restore at cp_freight_open stands at the escape step');
+    assert.equal(h.doorStates['D_W2_freight'], 'locked');
+    assert.equal(h.doorStates['D_freight_entry'], 'jammed');
+
+  } finally {
+    h.dispose();
+  }
+  const live = await setupEncounter();
+  try {
+    const active = (): string[] => ['obj_freight_gate', 'obj_freight_power', 'obj_freight_release', 'obj_freight_escape'].filter((id) => live.tracker.state(id) === 'active');
+    live.events.emit('freight:state', { state: 'dark_search', silent: false });
+    live.step(0.1);
+    assert.equal(live.doorStates['D_W2_freight'], 'locked');
+    assert.equal(live.doorStates['D_freight_entry'], 'jammed');
+    assert.deepEqual(active(), ['obj_freight_power']);
+    live.events.emit('freight:state', { state: 'power_restored', silent: false });
+    live.step(0.1);
+    assert.deepEqual(active(), ['obj_freight_release']);
+    live.events.emit('freight:state', { state: 'grille_open', silent: false });
+    live.step(0.1);
+    assert.deepEqual(active(), ['obj_freight_escape']);
+  } finally {
+    live.dispose();
+  }
 });

@@ -65,20 +65,26 @@
     "area": "transit",
     "target": "door:D_R16b_R16c"
   },
-  "obj_freight_exit_try": {
-    "title": "Freight Storage: reach the Dispatch Exit",
+  "obj_freight_gate": {
+    "title": "Freight Storage: open the freight gate",
     "required": true,
     "area": "research",
     "target": "anchor:freight_grille_target"
   },
   "obj_freight_power": {
-    "title": "Mezzanine Motor Control: restore power and release the grille",
+    "title": "Mezzanine Motor Control: restore power",
     "required": true,
     "area": "research",
     "target": "anchor:freight_booth"
   },
+  "obj_freight_release": {
+    "title": "Mezzanine Motor Control: release the gate",
+    "required": true,
+    "area": "research",
+    "target": "anchor:freight_release_console"
+  },
   "obj_freight_escape": {
-    "title": "Divert the Stalker and escape through the Dispatch Exit",
+    "title": "Divert the Stalker and escape through the gate",
     "required": true,
     "area": "research",
     "target": "anchor:freight_exit"
