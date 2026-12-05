@@ -299,6 +299,8 @@ export class FreightHunter {
   private pendingPlace: { at: Vector3; open: boolean } | null = null;
   /** Its model came in (or woke) where the player sees it: hidden, holding still, until that place is unseen (D9). */
   private hiddenUntilUnseen = false;
+  /** Put to rest the first frame it is out of sight, once done with the grille (`restOnceUnseen`). */
+  private restPending = false;
   private readonly headroomCache = new Map<number, number>();
   private readonly headroomFrom = new Vector3(Infinity, 0, Infinity);
 
@@ -353,6 +355,7 @@ export class FreightHunter {
   setDormant(on: boolean): void {
     const was = this.dormant;
     this.dormant = on;
+    this.restPending = false;
     if (on) this.scripted = false;
     if (this.model) this.model.root.visible = !on;
     if (on) this.hiddenUntilUnseen = false;
@@ -554,6 +557,7 @@ export class FreightHunter {
     this.open = openGrille;
     this.knockOrder = null;
     this.dormant = false;
+    this.restPending = false;
     this.pending = null;
     this.path = [];
     this.phase = openGrille ? 'search' : 'waiting';
@@ -647,6 +651,20 @@ export class FreightHunter {
       model.gait.charge(path);
     }
     return true;
+  }
+
+  /**
+   * Put the Stalker to rest for good once it is out of sight (ep02-breach-hide-polish D6): after Josh's escape, when it
+   * is done with the grille (no charge or knock under way) and the player does not see where it stands, it goes dormant,
+   * hidden and silent, and stays so. Never while seen, so it never vanishes in view. A reset or a wake undoes the order.
+   */
+  restOnceUnseen(): void {
+    if (!this.dormant && !this.dead) this.restPending = true;
+  }
+
+  /** True while it waits to be put to rest (`restOnceUnseen`). */
+  get resting(): boolean {
+    return this.restPending;
   }
 
   /**
@@ -862,6 +880,11 @@ export class FreightHunter {
     const model = this.model;
     if (!model || this.dead || this.dormant || dt <= 0) return;
     this.clock += dt;
+    // Done with the grille and out of sight: to rest, for the rest of the act (ep02-breach-hide-polish D6).
+    if (this.restPending && this.phase !== 'gate_charge' && this.phase !== 'knock' && !this.seenAt(model.root.position)) {
+      this.setDormant(true);
+      return;
+    }
     // Held out of sight until its place is unseen (D9): then it is shown where it stands, and the hunt goes on.
     if (this.hiddenUntilUnseen) {
       if (this.seenAt(model.root.position)) return;

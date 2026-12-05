@@ -193,6 +193,18 @@ player-only collider, a prop-throw step, a shadow-only creature, and a scene-loc
   (`setDormant(true)`, `stalker_pose` inactive, loops stopped) for the rest of Josh's act.
   - A restore at or after `cp_wing_service` starts it dormant.
   - The corridor hunt before the escape is unchanged.
+- As built (group 5):
+  - `freightCuePlays` (freight/freightCue.ts) gives a Stalker cue `occlude: true` and no echo copies whenever the
+    listener is outside the hall's floor plan. The existing `stalkerReach` fade is the range cap: full out to 8 m
+    beyond the hall, silent by 16 m. No separate `maxDistance` was needed.
+  - From the exit vestibule the slam is heard through the grille, whose blocker counts as glass (×0.75, 2.5 kHz), so it
+    is still clear.
+  - `FreightHunter.restOnceUnseen()` is ordered as the grille closes. Once the charge or knock is over and the seen test
+    says its place is unseen, the hunter goes dormant. A reset or a wake cancels the order.
+  - The `escaped` restore, which only loads after the escape reach (`freight_escaped`, so `cp_wing_service` and later),
+    sets it dormant and its pose inactive.
+  - Browser check (`freight_cover`, exit trigger, camera in the vestibule, then in `W7`): one slam; while watched it
+    prowls on, breathing; with the camera in `W7`, no Stalker sound plays over the next 15 s and its loops stop.
 
 ## Risks / Trade-offs
 

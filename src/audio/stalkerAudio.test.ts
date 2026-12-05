@@ -5,13 +5,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { samples as creatureSamples } from './sounds/creatures.ts';
 import {
-  SCRAPE_CHANCE,
-  SCRAPE_MIN_INTERVAL,
   STALKER_ALERT_SOUND,
   STALKER_IDLE_BED_GAIN,
   STALKER_IDLE_SOUND,
   STALKER_STEP_GAIN,
-  StalkerScrapePicker,
   stalkerCoverSound,
   stalkerCueSound,
   stalkerTouchdownSound,
@@ -27,7 +24,7 @@ import type { HybridMode, StalkerCue } from '../actors/creature/hybridGait.ts';
 const PUBLIC = fileURLToPath(new URL('../../public', import.meta.url));
 
 test('every Stalker floor, cover, cue, and idle lookup maps to a registered sample with files on disk', () => {
-  const seen = new Set<StalkerSoundId>([STALKER_IDLE_SOUND, STALKER_ALERT_SOUND, 'stalkerClawScrape']);
+  const seen = new Set<StalkerSoundId>([STALKER_IDLE_SOUND, STALKER_ALERT_SOUND]);
   const surfaces: StalkerSurface[] = ['plate', 'grate', 'concrete'];
   const modes: HybridMode[] = ['prowl', 'bound', 'coil', 'settling'];
   for (const s of surfaces) {
@@ -41,7 +38,7 @@ test('every Stalker floor, cover, cue, and idle lookup maps to a registered samp
   const cues: StalkerCue[] = ['coil', 'bound', 'sweep', 'armSwing'];
   for (const cue of cues) seen.add(stalkerCueSound(cue));
 
-  assert.equal(seen.size, 16, `expected all 16 Stalker sound IDs, got ${seen.size}`);
+  assert.equal(seen.size, 15, `expected all 15 Stalker sound IDs, got ${seen.size}`);
 
   let totalFiles = 0;
   for (const id of seen) {
@@ -56,7 +53,7 @@ test('every Stalker floor, cover, cue, and idle lookup maps to a registered samp
       totalFiles++;
     }
   }
-  assert.equal(totalFiles, 51, `expected 51 Stalker MP3 files, got ${totalFiles}`);
+  assert.equal(totalFiles, 48, `expected 48 Stalker MP3 files, got ${totalFiles}`);
 });
 
 test('surface routing distinguishes prowl vs bound, metal vs concrete vs grate, and hand slams', () => {
@@ -118,6 +115,7 @@ const NOT_HELD_TO_ROAR: Record<string, string> = {
   stalkerHitMetalRack: 'a cover impact, whose gain is set per hit by speed (freightImpactCues)',
   stalkerScrapeMetal: 'a cover impact, as stalkerHitMetalRack',
   stalkerHitWoodCrate: 'a cover impact, as stalkerHitMetalRack',
+  stalkerSniff: 'a scripted snuffle at the glass door of the lab (wing_breach_hide, ep02-breach-hide-polish D3), quiet by design',
 };
 
 test('every Stalker sound is within 9 dB of the distraction roar with peak at most -0.5 dB, or named as an exception', () => {
@@ -145,31 +143,8 @@ test('the hand slam takes are levelled within 3 dB of each other', () => {
   assert.ok(Math.max(...means) - Math.min(...means) <= 3, `takes at ${means.join(', ')} dB`);
 });
 
-test('the claw scrape plays on some touchdowns, never twice within 1.2 s, and about 1 in 4 prowl and 1 in 3 bound steps', () => {
-  // A deterministic stream of rolls: the picker takes the step when the roll is under the gait's chance.
-  const rolls = [0.1, 0.1, 0.9, 0.2, 0.5, 0.3];
-  let i = 0;
-  const picker = new StalkerScrapePicker(() => rolls[i++ % rolls.length]!);
-  assert.equal(picker.shouldScrape('prowl', 0), true, 'a roll under 1/4 scrapes');
-  assert.equal(picker.shouldScrape('prowl', 0.5), false, 'a second one inside the interval is skipped, without spending its roll on a scrape');
-  assert.equal(picker.shouldScrape('bound', SCRAPE_MIN_INTERVAL + 0.01), true, 'after the interval it may scrape again');
-  assert.equal(picker.shouldScrape('prowl', 10), false, 'a roll of 0.9 does not');
-  assert.equal(picker.shouldScrape('prowl', 11), true, '0.2 is under 1/4');
-  assert.equal(picker.shouldScrape('bound', 20), false, '0.5 is over 1/3');
-  assert.ok(SCRAPE_CHANCE.prowl === 0.25 && Math.abs(SCRAPE_CHANCE.bound - 1 / 3) < 1e-9);
-  // Over many steps every 0.4 s the rate stays under the chance, and is never a run.
-  let seed = 7;
-  const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const p2 = new StalkerScrapePicker(rand);
-  let last = -10;
-  let n = 0;
-  for (let k = 0; k < 2000; k++) {
-    const now = k * 0.4;
-    if (p2.shouldScrape('prowl', now)) {
-      assert.ok(now - last >= SCRAPE_MIN_INTERVAL, 'at most once per interval');
-      last = now;
-      n++;
-    }
-  }
-  assert.ok(n > 100 && n < 2000 * 0.25, `${n} scrapes in 2000 steps`);
+// The claw scrape layer was removed after playtest (ep02-breach-hide-polish D6): its claws are never seen touching the floor.
+test('no claw scrape is registered or generated', () => {
+  assert.ok(!('stalkerClawScrape' in creatureSamples));
+  assert.ok(!Object.keys(loudness).some((f) => f.includes('claw-scrape')));
 });

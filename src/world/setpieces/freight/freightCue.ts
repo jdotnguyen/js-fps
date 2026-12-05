@@ -79,14 +79,24 @@ export function nearestWall(v: number, lo: number, hi: number, inset = ECHO_WALL
   return v < (lo + hi) / 2 ? lo + inset : hi - inset;
 }
 
-/** The plays for one cue (none for the Stalker far from its hall): the sound itself, then (with `echo` and a known hall) a copy off the nearest X wall and one off the nearest Z wall. */
+/**
+ * The plays for one cue (none for the Stalker far from its hall): the sound itself, then (with `echo` and a known hall) a
+ * copy off the nearest X wall and one off the nearest Z wall.
+ *
+ * The Stalker's cues skip occlusion and echo off the hall's walls so they fill the hall. Once the listener is outside
+ * the hall, they are heard through the walls (occluded) with no echo copies, and fade out with `stalkerReach`
+ * (ep02-breach-hide-polish D6).
+ */
 export function freightCuePlays(cue: CueInput): CuePlay[] {
   const stalker = cue.sound.startsWith('stalker');
-  const wantsEcho = cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound));
-  const reach = stalker && cue.hall && cue.listener && !STATION_WIDE_SOUNDS.has(cue.sound) ? stalkerReach(cue.listener, cue.hall) : 1;
+  const placed = stalker && cue.hall && cue.listener && !STATION_WIDE_SOUNDS.has(cue.sound);
+  const away = placed ? outsideHall(cue.listener!, cue.hall!) > 0 : false;
+  const wantsEcho = !away && (cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound)));
+  const reach = placed ? stalkerReach(cue.listener!, cue.hall!) : 1;
   if (reach <= 0) return [];
   const gain = (cue.gain ?? 1) * reach;
-  const direct: CuePlay = { gain, reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42), ...(cue.at ? { at: cue.at } : {}), ...(cue.occlude !== undefined ? { occlude: cue.occlude } : {}) };
+  const occlude = away ? true : cue.occlude;
+  const direct: CuePlay = { gain, reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42), ...(cue.at ? { at: cue.at } : {}), ...(occlude !== undefined ? { occlude } : {}) };
   // A station-wide sound is heard at the player, so it has no walls to echo off.
   if (!wantsEcho || !cue.at || !cue.hall || STATION_WIDE_SOUNDS.has(cue.sound)) return [direct];
   const { at, hall } = cue;

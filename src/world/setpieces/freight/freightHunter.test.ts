@@ -559,3 +559,56 @@ test('the gate charge: watched, it runs straight at the grille; unwatched, it ke
   const southSeen = await run((p) => p.z < -2, () => 0);
   assert.ok(southSeen.route.some((p) => dist(p, flanks[0]![1]!) < 1.2), 'by the unseen north flank');
 });
+
+test('after the gate slam it turns back into the hall and is put to rest once unseen, never while watched (ep02-breach-hide-polish D6)', async () => {
+  const grille = { approach: { x: 10.4, y: 0, z: 0 }, face: { x: 11.9, y: 1.3, z: 0 } };
+  let watched = true;
+  const h = setup(makeModel, { boxes: [], seen: () => watched });
+  await h.hunter.ready;
+  h.hunter.reset(false);
+  h.hunter.wakeToProwl();
+  h.tick(0.2);
+  const slams: P3[] = [];
+  assert.equal(h.hunter.chargeGate({ ...grille, flanks: [], limit: 14, onSlam: (at) => slams.push(at) }), true);
+  h.hunter.restOnceUnseen();
+  // Watched all the way: it slams, turns back, and goes on, in plain sight.
+  for (let i = 0; i < 30 * 20 && h.hunter.state === 'gate_charge'; i++) h.tick(1 / 30);
+  assert.equal(slams.length, 1);
+  h.tick(2);
+  assert.ok(h.hunter.isActive && h.hunter.resting, 'never put away while seen');
+  assert.ok(h.hunter.bodyOut);
+  // Out of sight: at rest at once, hidden and still, and it stays so.
+  watched = false;
+  h.tick(1 / 30);
+  assert.equal(h.hunter.isActive, false);
+  assert.equal(h.hunter.bodyOut, false);
+  const steps = h.steps.length;
+  const at = { ...h.hunter.position };
+  watched = true;
+  h.tick(5);
+  assert.equal(h.steps.length, steps, 'not a step more');
+  assert.ok(dist(h.hunter.position, at) < 1e-6, 'not moved');
+  assert.equal(h.hunter.isActive, false, 'seen again, it does not come back');
+  assert.equal(h.hunter.hear('throw', point(0, 4)), false, 'nor does a noise wake it');
+  h.hunter.dispose();
+});
+
+test('a rest ordered while it charges waits for the slam, even unseen; a reset cancels it', async () => {
+  const grille = { approach: { x: 10.4, y: 0, z: 0 }, face: { x: 11.9, y: 1.3, z: 0 } };
+  const h = setup(makeModel, { boxes: [], seen: () => false });
+  await h.hunter.ready;
+  h.hunter.reset(false);
+  h.hunter.wakeToProwl();
+  h.tick(0.2);
+  const slams: P3[] = [];
+  assert.equal(h.hunter.chargeGate({ ...grille, flanks: [], limit: 14, onSlam: (at) => slams.push(at) }), true);
+  h.hunter.restOnceUnseen();
+  h.tick(0.5);
+  assert.equal(h.hunter.state, 'gate_charge', 'still on its way to the bars');
+  for (let i = 0; i < 30 * 20 && h.hunter.isActive; i++) h.tick(1 / 30);
+  assert.equal(slams.length, 1, 'the slam is never cut short');
+  assert.equal(h.hunter.isActive, false);
+  h.hunter.reset(true);
+  assert.equal(h.hunter.resting, false);
+  h.hunter.dispose();
+});

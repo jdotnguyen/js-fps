@@ -59,13 +59,13 @@ top of them and commit only this change's hunks.
 
 ## 5. The freight Stalker (D6)
 
-- [ ] 5.1 Remove `stalkerClawScrape` (picker, constants, sound, files, credits, loudness entry). Verify
+- [x] 5.1 Remove `stalkerClawScrape` (picker, constants, sound, files, credits, loudness entry). Verify
   `npm test -- src/audio/stalkerAudio.test.ts`.
-- [ ] 5.2 Occlude Stalker cues and drop their echoes while the player is outside `freight_hall`, and cap their range.
+- [x] 5.2 Occlude Stalker cues and drop their echoes while the player is outside `freight_hall`, and cap their range.
   Add a test: a cue with the player in `W7` is occluded and has no echo copies.
-- [ ] 5.3 After the gate slam, rest the hunter once unseen, for the rest of Josh's act, including restores at or after
+- [x] 5.3 After the gate slam, rest the hunter once unseen, for the rest of Josh's act, including restores at or after
   `cp_wing_service`. Extend `freightHunter.test.ts`/`freightStorage.test.ts`.
-- [ ] 5.4 Browser check (`freight_*` → exit → `W7`): after the slam, nothing of the Stalker is heard in `W6`/`W7` while
+- [x] 5.4 Browser check (`freight_*` → exit → `W7`): after the slam, nothing of the Stalker is heard in `W6`/`W7` while
   Heins talks.
 
 ## 6. Integration

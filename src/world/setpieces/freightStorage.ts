@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CreatureImpact } from '../../actors/creature/impactReport.ts';
 import type { P3 } from '../../ai/nav.ts';
-import { STALKER_STEP_GAIN, StalkerScrapePicker } from '../../audio/stalkerAudio.ts';
+import { STALKER_STEP_GAIN } from '../../audio/stalkerAudio.ts';
 import type { SoundName } from '../../audio/sounds.ts';
 import type { EventName } from '../../core/events.ts';
 import type { PropImpact } from '../../physics/interaction.ts';
@@ -437,10 +437,6 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         stalkerPusher = null;
       };
 
-      /** Seconds of play this piece has run, for the claw scrape's rate limit. */
-      let clock = 0;
-      const scrapes = new StalkerScrapePicker();
-
       const hunter = level.navGraph
         ? new FreightHunter(
             {
@@ -471,10 +467,6 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
                   occlude: false,
                   echo: true,
                 });
-                // The claws drag now and then, a layer of their own under the thud (D7); never on a hand slam.
-                if (kind !== 'hand' && scrapes.shouldScrape(bounding ? 'bound' : 'prowl', clock)) {
-                  playSound({ sound: 'stalkerClawScrape', at: { x: at.x, y: at.y, z: at.z }, gain: STALKER_STEP_GAIN.scrape, reverb: 0.8, occlude: false, echo: false });
-                }
               },
               onCue: (cue, at) => {
                 if (disposed || revealActive || stairActive) return;
@@ -708,8 +700,11 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         level.events.emit('freight:hoist', { pose: 'parked', instant: true });
         level.events.emit('freight:grille', { open: false, instant: true });
         emitControls();
-        // It stays in the hall after the escape (D8): at the grille, sniffing, then on with its prowl.
+        // After the escape it is at rest (ep02-breach-hide-polish D6): a load there, at the service corridor's checkpoint
+        // or later, finds the hall quiet.
         hunter?.reset(true);
+        hunter?.setDormant(true);
+        level.events.emit('freight:stalker_pose', { active: false, at: stalkerHome });
         level.events.emit('freight:state', { state: 'escaped', silent });
       };
 
@@ -1005,8 +1000,11 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         emitControls();
         level.events.emit('freight:grille', { open: false });
         playSound({ sound: 'freightGrilleRaise', at: GRILLE_AT, gain: 3.2, rate: 0.92, reverb: 0.72, occlude: false, echo: true });
-        // It stays in the world (D8): the closing grille's motor brings it at the bars, which it slams, then it hunts on.
+        // It stays in the world (D8): the closing grille's motor brings it at the bars, which it slams, then it turns back
+        // into the hall. Out of Josh's sight it is put to rest for the rest of his act, so nothing of it carries into the
+        // corridor and the Comms Post (ep02-breach-hide-polish D6).
         hunter?.chargeGate({ approach: grilleTarget, face: GATE_FACE, flanks: gateFlanks, limit: GATE_CHARGE_LIMIT, onSlam: slamGate });
+        hunter?.restOnceUnseen();
         level.events.emit('freight:state', { state: 'escaped', silent: false });
       };
 
@@ -1081,7 +1079,6 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
 
         update(dt: number, playerFeet?: Readonly<P3>): void {
           if (disposed) return;
-          clock += dt;
           if (playerFeet) lastPlayerFeet = { x: playerFeet.x, y: playerFeet.y, z: playerFeet.z };
 
           // 1. Cutscene 1 (design 11): the kill moves the bodies and the camera holds on the way out from where Josh stands.

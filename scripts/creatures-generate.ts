@@ -141,7 +141,7 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
   })),
 
   // 5. Prowl footsteps on sealed concrete (ep02-freight-followups D7): a heavy bass impact of a big fleshy foot taking its
-  // whole weight, deep and dull, with no claw, tick or patter in it (the claws are their own layer, stalkerClawScrape).
+  // whole weight, deep and dull, with no claw, tick or patter in it (no claw layer: ep02-breach-hide-polish D6).
   ...[
     'one heavy bare fleshy monster foot rolling its full weight slowly onto a sealed concrete floor, a long deep dull bass thud of a big padded sole that settles into the floor, a wet skin press',
     'a large blind predator creature planting one broad leathery foot on concrete, a weighty muffled sub-bass flesh thump like a heavy sack dropped on a floor, soft and dense',
@@ -183,27 +183,6 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     bassBoostDb: 8,
     lowPassHz: 2000,
     prompt: `${detail}, heavy sub-bass, fleshy, no claws, no claw tick, no scratching, no click, no patter, no hoof, no boots, ${DRY_STEP}`,
-  })),
-
-  // 6b. The claws on concrete, a layer of their own (ep02-freight-followups D7): a slow drag of hard claws over the floor,
-  // played now and then under a step (src/audio/stalkerAudio.ts `StalkerScrapePicker`), never a run of ticks.
-  ...[
-    'a slow heavy drag of long hard claws across a bare concrete floor, one long dry rasping scrape, deliberate and menacing, no tapping',
-    'the long keratin claws of a huge creature dragging slowly over sealed concrete, a single low gritty scraping rasp that fades out, no clicks',
-    'one slow gritty claw scrape over concrete as a big beast shifts its weight, a long dry scratching drag with a low rumble, no ticking',
-  ].map((detail, i) => ({
-    id: `stalker-claw-scrape-${i + 1}`,
-    sound: 'stalkerClawScrape',
-    file: `stalker-claw-scrape-${i + 1}.mp3`,
-    duration: 1.3,
-    promptInfluence: 0.75,
-    loop: false,
-    targetDb: -3,
-    targetMeanDb: -11,
-    maxTrimSeconds: 1.2,
-    trim: true,
-    bassBoostDb: 2,
-    prompt: `${detail}, ${DRY_HIT}`,
   })),
 
   // 7. Oversized right-hand slam on concrete: a braced pound with heavy bass and no tick (D7); the takes are levelled within 3 dB.

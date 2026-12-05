@@ -1091,16 +1091,31 @@ test("the Stalker is heard in and near its hall, and not across the wing (ep02-e
   const step = (listener: { x: number; y: number; z: number }) => freightCuePlays({ sound: 'stalkerStepProwlConcrete', at, gain: 3, echo: true, hall, listener });
   const loudness = (listener: { x: number; y: number; z: number }) => step(listener).reduce((sum, p) => sum + p.gain, 0);
   const full = loudness(at);
+  const direct = step(at)[0]!.gain;
   assert.equal(step(at).length, 3, 'in the hall: the step and its two echoes');
-  // Josh in the exit vestibule, looking back through the grille, hears it as loud as in the hall.
-  assert.equal(loudness({ x: (vestibule.x0 + vestibule.x1) / 2, y: 1.6, z: (vestibule.z0 + vestibule.z1) / 2 }), full, 'from the exit vestibule');
+  // Josh in the exit vestibule, looking back through the grille, hears it at full strength, but as any sound beyond the
+  // hall: through its walls and with no echo off them (ep02-breach-hide-polish D6). The grille is no wall.
+  const fromVestibule = step({ x: (vestibule.x0 + vestibule.x1) / 2, y: 1.6, z: (vestibule.z0 + vestibule.z1) / 2 });
+  assert.equal(fromVestibule.length, 1, 'from the exit vestibule: no echo copies');
+  assert.equal(fromVestibule[0]!.gain, 3);
+  assert.equal(fromVestibule[0]!.occlude, true, 'occluded by the walls between');
+  assert.equal(step(at)[0]!.occlude, undefined, 'in the hall it fills the hall, unoccluded as the cue asks');
+  // Josh in W6 or W7 while Heins talks: through the walls with no echo, or not at all.
+  for (const id of ['W6', 'W7']) {
+    const cells = (json(`../../../data/episodes/ep02/levels/research_wing/rooms/${id}.json`) as { layout: { cells: Array<[number, number]> } }).layout.cells;
+    const r = { x0: Math.min(...cells.map(([x]) => x)) * 4 - 2, x1: Math.max(...cells.map(([x]) => x)) * 4 + 2, z0: Math.min(...cells.map(([, z]) => z)) * 4 - 2, z1: Math.max(...cells.map(([, z]) => z)) * 4 + 2 };
+    const plays = step({ x: (r.x0 + r.x1) / 2, y: 1.6, z: (r.z0 + r.z1) / 2 });
+    assert.ok(plays.length <= 1 && plays.every((p) => p.occlude === true), `from ${id}: ${JSON.stringify(plays)}`);
+  }
   // Jay on the R16a platform at the end of the episode, about 20 m off: nothing.
   assert.deepEqual(step({ x: 81.7, y: 1.1, z: 37.7 }), [], 'from the R16a platform');
   // It fades on the way, never jumps.
   let last = full;
   for (let d = 0; d <= STALKER_HEARD_FAR + 2; d += 0.5) {
     const now = loudness({ x: hall.x1 + d, y: 1.6, z: at.z });
-    assert.ok(now <= last + 1e-9 && last - now < full * 0.12, `${d} m out: ${now.toFixed(3)}`);
+    // Stepping out of the hall drops its echoes; beyond that it fades, never jumps.
+    assert.ok(now <= last + 1e-9 && (d === 0.5 || last - now < full * 0.12), `${d} m out: ${now.toFixed(3)}`);
+    if (d > 0) assert.ok(now <= direct + 1e-9, 'outside, only the sound itself');
     last = now;
   }
   assert.equal(outsideHall({ x: hall.x1 + 3, y: 0, z: hall.z1 + 4 }, hall), 5);
@@ -1174,8 +1189,9 @@ async function realHunt(seen?: (centre: { x: number; y: number; z: number }, rad
   };
 }
 
-test('the escape leaves the Stalker in the hall: it charges the closing grille, slams its bars once, and hunts on (ep02-freight-followups D8)', async () => {
-  const h = await realHunt();
+test('the escape: the Stalker charges the closing grille, slams its bars once, turns back, and rests once out of sight (ep02-freight-followups D8, ep02-breach-hide-polish D6)', async () => {
+  let watching = true;
+  const h = await realHunt(() => watching);
   try {
     h.events.emit('freight:restore', { state: 'grille_open' });
     h.tick(3, S(14, 0, 4));
@@ -1195,9 +1211,25 @@ test('the escape leaves the Stalker in the hall: it charges the closing grille, 
     h.poses.length = 0;
     h.tick(8, vestibule);
     assert.equal(h.slams.length, 1, 'once');
-    assert.ok(h.body().visible && h.poses.length > 0 && h.poses.every(Boolean), 'still out in the hall, breathing');
+    assert.ok(h.body().visible && h.poses.length > 0 && h.poses.every(Boolean), 'watched, still out in the hall, breathing');
     assert.ok(h.body().position.x < 67, 'on its side of the bars');
     assert.equal(h.caught(), 0, 'it cannot reach him past the grille');
+    // Josh turns away: it is put to rest, silent, for the rest of his act.
+    watching = false;
+    h.tick(0.2, vestibule);
+    assert.equal(h.body().visible, false, 'at rest once out of sight');
+    assert.equal(h.poses.at(-1), false, 'its breath and purr stop');
+    const heard = h.sounds.length;
+    watching = true;
+    h.tick(10, { x: 74, y: 0, z: 64 });
+    assert.equal(h.sounds.length, heard, 'nothing more of it is heard');
+    assert.equal(h.body().visible, false, 'and it is not seen again');
+    // A load at the service corridor's checkpoint or later finds it at rest too.
+    h.events.emit('freight:restore', { state: 'escaped' });
+    h.tick(3, vestibule);
+    assert.equal(h.body().visible, false);
+    assert.equal(h.poses.at(-1), false);
+    assert.equal(h.sounds.length, heard);
   } finally {
     h.dispose();
   }

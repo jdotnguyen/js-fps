@@ -18,7 +18,6 @@ export type StalkerSoundId =
   | 'stalkerStepProwlConcrete'
   | 'stalkerStepBoundConcrete'
   | 'stalkerHandSlamConcrete'
-  | 'stalkerClawScrape'
   | 'stalkerHitMetalRack'
   | 'stalkerScrapeMetal'
   | 'stalkerHitWoodCrate'
@@ -86,36 +85,6 @@ export function stalkerCueSound(cue: StalkerCue): StalkerSoundId {
  * The gains the Freight Storage set piece and the session play the Stalker's own sounds at (ep02-freight-followups D7).
  * Kept here so `stalkerAudio.test.ts` can hold the idle bed under the steps at the levels they are actually heard at.
  */
-export const STALKER_STEP_GAIN = { prowl: 4.5, bound: 5.6, hand: 4.4, scrape: 3.4 } as const;
+export const STALKER_STEP_GAIN = { prowl: 4.5, bound: 5.6, hand: 4.4 } as const;
 export const STALKER_IDLE_BED_GAIN = 2.0;
 export const STALKER_PURR_GAIN = 2.65;
-
-/** The claw scrape plays on about 1 in 4 prowl steps and 1 in 3 bound steps, and at most once per this many seconds. */
-export const SCRAPE_CHANCE = { prowl: 1 / 4, bound: 1 / 3 } as const;
-export const SCRAPE_MIN_INTERVAL = 1.2;
-
-/**
- * Decides which touchdowns carry a claw scrape: a chance by gait, never twice within `SCRAPE_MIN_INTERVAL` seconds, so
- * it reads as an occasional layer over the thud and never as a run of ticks. `now` is any steady clock in seconds.
- */
-export class StalkerScrapePicker {
-  private last = -Infinity;
-
-  private readonly rand: () => number;
-
-  constructor(rand: () => number = Math.random) {
-    this.rand = rand;
-  }
-
-  /** True when this touchdown should also scrape. */
-  shouldScrape(mode: 'prowl' | 'bound', now: number): boolean {
-    if (now - this.last < SCRAPE_MIN_INTERVAL) return false;
-    if (this.rand() >= SCRAPE_CHANCE[mode]) return false;
-    this.last = now;
-    return true;
-  }
-
-  reset(): void {
-    this.last = -Infinity;
-  }
-}
