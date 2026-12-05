@@ -191,6 +191,7 @@ function makeHost() {
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    setPower: (state) => void log.push(`power ${state}`),
     fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
     light: (id, pattern) => (log.push(`light ${id} ${pattern}`), true),
     glass: (id, state) => void log.push(`glass ${id} ${state}`),
@@ -517,4 +518,24 @@ test("headless: a load after the switchboard lights the train and unlocks the do
   await settle(m, t, 5);
   assert.deepEqual(says(t), []);
   assert.ok(!t.log.some((l) => l === 'sfx intercomStatic'));
+});
+
+test('Heins turns to Jay and starts her first line as he arrives, and jogs down to the train while she speaks (spec: Heins greets Jay as he arrives on the platform)', () => {
+  const steps = passDefs.find((d) => d.id === 'wing_jay_heins')!.steps as unknown as Array<Record<string, unknown>>;
+  const spawn = steps.findIndex((s) => s['do'] === 'spawn' && s['npc'] === 'heins');
+  const look = steps.findIndex((s) => s['do'] === 'npcLookAt' && s['npc'] === 'heins' && s['target'] === 'player');
+  const par = steps.findIndex((s) => Array.isArray(s['parallel']));
+  assert.ok(spawn >= 0 && spawn < look && look < par, 'spawn, then turn to him, then speak and move together');
+  const inside = steps[par]!['parallel'] as Array<Record<string, unknown>>;
+  assert.deepEqual(inside.map((s) => s['do']), ['say', 'npcMoveTo']);
+  assert.equal(inside[0]!['line'], 'wing_heins_train_01');
+  const move = inside[1]!;
+  assert.equal(move['to'], 'anchor:heins_r16a_train');
+  assert.equal(move['via'], 'heins_down');
+  assert.ok((move['speed'] as number) >= 2.75, `a jog, ${String(move['speed'])} m/s`);
+  assert.equal(move['wait'], true);
+  // Nothing between her appearing and her first line: no walk first, no wait.
+  assert.deepEqual(steps.slice(spawn + 1, par).map((s) => s['do']), ['npcLookAt']);
+  // The rest of the reunion follows once she is at the train.
+  assert.equal(steps.findIndex((s) => s['line'] === 'wing_heins_train_02') > par, true);
 });

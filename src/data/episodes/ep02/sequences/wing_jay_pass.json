@@ -601,22 +601,33 @@
         "pose": "idle"
       },
       {
-        "do": "npcMoveTo",
-        "npc": "heins",
-        "to": "anchor:heins_r16a_train",
-        "via": "heins_down",
-        "speed": 1.6,
-        "wait": true
-      },
-      {
         "do": "npcLookAt",
         "npc": "heins",
         "target": "player",
         "turn": true
       },
       {
-        "do": "say",
-        "line": "wing_heins_train_01"
+        "parallel": [
+          {
+            "do": "say",
+            "line": "wing_heins_train_01"
+          },
+          {
+            "do": "npcMoveTo",
+            "npc": "heins",
+            "to": "anchor:heins_r16a_train",
+            "via": "heins_down",
+            "speed": 3,
+            "accel": 6,
+            "wait": true
+          }
+        ]
+      },
+      {
+        "do": "npcLookAt",
+        "npc": "heins",
+        "target": "player",
+        "turn": true
       },
       {
         "do": "say",
