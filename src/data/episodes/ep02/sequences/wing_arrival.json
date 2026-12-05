@@ -87,7 +87,8 @@
     "id": "wing_decon_arm",
     "trigger": {
       "event": "room:entered",
-      "match": { "id": "W8" }
+      "match": { "id": "W8" },
+      "unless": "wing_breach"
     },
     "steps": [
       { "do": "setFlag", "flag": "wing_decon_armed" }
@@ -97,7 +98,8 @@
     "id": "wing_dock_decon",
     "trigger": {
       "event": "wing:dock_decon",
-      "requires": "wing_decon_armed"
+      "requires": "wing_decon_armed",
+      "unless": "wing_breach"
     },
     "steps": [
       { "do": "setFlag", "flag": "wing_decon_armed", "value": false },

@@ -888,28 +888,6 @@
     ]
    }
   },
-  "corpseWallLimp": {
-   "pelvis": [0, -0.86, 0.1],
-   "joints": {
-    "spine": [26, 0, -20],
-    "chest": [14, 0, -12],
-    "neck": [-44, 0, -10],
-    "head": [-22, -26, -30],
-    "jaw": [-14, 0, 0],
-    "thigh_L": [74, 0, -34],
-    "shin_L": [-6, 0, 0],
-    "foot_L": [30, 0, -14],
-    "thigh_R": [86, 0, 18],
-    "shin_R": [-22, 0, 0],
-    "foot_R": [22, 0, 22],
-    "upperArm_L": [8, 0, -10],
-    "foreArm_L": [8, 0, 0],
-    "hand_L": [18, 0, 0],
-    "upperArm_R": [34, 0, 34],
-    "foreArm_R": [34, 0, 0],
-    "hand_R": [24, 0, 0]
-   }
-  },
   "corpseWallSlump": {
    "pelvis": [
     0,

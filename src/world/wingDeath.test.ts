@@ -230,6 +230,7 @@ function makeHost(watched = new Set<string>()) {
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
+    setPower: (state) => void log.push(`power ${state}`),
     fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
     light: (id, pattern) => (log.push(`light ${id} ${pattern}`), true),
     sfx: (id) => void log.push(`sfx ${id}`),
@@ -284,7 +285,7 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   t.host.events.emit('wing:service_in', {});
   await settle(m, t, 3);
   assert.equal(t.host.flags['wing_service'], true);
-  for (const l of ['door D_W0_W1 sealed', 'door D_R16c_W0 jammed', 'pry D_R16c_W0 0.7', 'door D_W6_freight locked', 'light r16c_west off', 'light r16c_east dying', 'light W6 alarm #ff3a2a']) {
+  for (const l of ['door D_W0_W1 sealed', 'door D_W2_W9 open', 'door D_W9_W8 open', 'door D_R16c_W0 jammed', 'pry D_R16c_W0 0.7', 'door D_W6_freight locked', 'light r16c_west off', 'light r16c_east dying', 'light W6 alarm #ff3a2a']) {
     assert.ok(t.log.includes(l), l);
   }
   // Decon stays shut until the comms post's scene is over; the comms post's door opens to him.
@@ -294,6 +295,10 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   assert.equal(t.host.flags['obj:obj_wing_dispatch'], undefined);
   order(t, 'checkpoint cp_wing_service', 'say wing_josh_service');
   assert.equal(t.host.flags['heard_room_comm_r16c_01'], true, "Episode 1's R16c remark stays out");
+  // Freight's power-down left the station on backup: coming out of it, the corridor and the comms post are on mains (spec: The Sector Comms Post is lit until the call cuts).
+  assert.ok(t.log.includes('power mains'), 'mains for the service corridor and the comms post');
+  assert.equal(t.host.flags['station_power'], 'mains');
+  assert.ok(!t.log.includes('power backup'), 'not back on backup yet');
 
   // Into the comms post: Heins, the call, the power drop, her orders, the light, her exit.
   t.log.length = 0;
@@ -317,7 +322,9 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   order(t, 'sfx trainCommsRing', 'say wing_heins_rail');
   order(t, 'say wing_call_heins_04', 'sfx intercomStatic');
   order(t, 'sfx intercomStatic', 'sfx trainPowerDown');
-  order(t, 'sfx trainPowerDown', 'light w7_l_east off');
+  order(t, 'sfx trainPowerDown', 'power backup');
+  order(t, 'power backup', 'light w7_l_east off');
+  assert.equal(t.host.flags['station_power'], 'backup', "the cut leaves it on backup, saved for cp_wing_comms");
   order(t, 'light w7_l_east off', 'light w7_backup steady');
   for (const l of ['light R16c off black', 'light R16b off black', 'light R16a off black']) order(t, 'sfx trainPowerDown', l);
   order(t, 'say wing_heins_split_02', 'flashlight false');
@@ -325,8 +332,8 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   order(t, 'door D_W7_perim open', 'npc npcMoveTo heins');
   order(t, 'npc npcMoveTo heins', 'door D_W7_perim locked');
   order(t, 'door D_W7_perim locked', 'npc despawn heins');
-  order(t, 'npc despawn heins', 'door D_W0_W6 closed');
-  order(t, 'door D_W0_W6 closed', 'checkpoint cp_wing_comms');
+  order(t, 'npc despawn heins', 'door D_W0_W6 open');
+  order(t, 'door D_W0_W6 open', 'checkpoint cp_wing_comms');
   assert.equal(t.host.flags['obj:obj_wing_comms'], 'done');
   assert.equal(t.host.flags['obj:obj_wing_dispatch'], 'active');
   // Free to walk, his light off and held off.
@@ -608,7 +615,7 @@ test("headless: a load in the corridor, after the call, or in Jay's act puts the
   assert.ok(!corridor.some((l) => l.startsWith('npc spawn') || l === 'npc despawn heins'), 'Heins still waiting at her desk, and no body');
   assert.equal(ct.control.state.flashlight, true);
   const { log: comms, t: mt, m: mm } = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_comms_done: true });
-  for (const l of ['npc despawn heins', 'door D_W7_perim locked', 'door D_W0_W6 closed', 'light w7_l_west off', 'light w7_l_east off', 'light w7_backup steady', 'light R16c off black', 'light R16b off black', 'light W0 alarm #ff3a2a', 'flashlight false']) {
+  for (const l of ['npc despawn heins', 'door D_W7_perim locked', 'door D_W0_W6 open', 'light w7_l_west off', 'light w7_l_east off', 'light w7_backup steady', 'light R16c off black', 'light R16b off black', 'light W0 alarm #ff3a2a', 'flashlight false']) {
     assert.ok(comms.includes(l), l);
   }
   assert.equal(mt.control.state.flashlight, false, 'his light stays off after a load');

@@ -271,3 +271,21 @@ test('headless: the dock decontamination room cycles every time Josh comes in fr
   assert.ok(!second.some((l) => l.startsWith('checkpoint')));
   assert.deepEqual(t.log.filter((l) => l.startsWith('warn')), []);
 });
+
+test('headless: from the breach on the dock decontamination room does not cycle (spec: Decontamination stands open during the emergency)', async () => {
+  const t = makeHost();
+  t.host.events.on('decon:spray', (p) => void t.log.push(`spray ${String((p as { state?: string }).state)}`));
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_case_given: true, wing_hale_gone: true, wing_breach: true });
+  // Coming in from the dock arms nothing, and the trigger runs nothing, whether or not it was armed before the breach.
+  t.host.events.emit('room:entered', { id: 'W8' });
+  assert.equal(t.host.flags['wing_decon_armed'], undefined, 'entering the dock arms no cycle');
+  t.host.flags['wing_decon_armed'] = true;
+  t.host.events.emit('wing:dock_decon', {});
+  assert.ok(!m.isRunning('wing_dock_decon'));
+  const from = t.log.length;
+  await settle(m, t, 9);
+  const after = t.log.slice(from);
+  assert.deepEqual(after.filter((l) => l.startsWith('door ') || l.startsWith('spray') || l.startsWith('say ') || l === 'sfx wingDeconLock' || l === 'sfx wingDeconSpray'), [], 'no bolts, no spray, no PA');
+  assert.deepEqual(t.log.filter((l) => l.startsWith('warn')), []);
+});
