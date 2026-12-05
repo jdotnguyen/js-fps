@@ -25,6 +25,7 @@ import { validate } from '../core/validate.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
+import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
 import { WarmBodies } from '../actors/warmBodies.ts';
@@ -84,7 +85,7 @@ import { loadPhysics } from '../physics/load.ts';
 import { anyPhysics, resolvePhysicsSwitches } from '../physics/switches.ts';
 import { PhysicsWorld } from '../physics/world.ts';
 import { physicsDebris, type PhysicsDebrisBackend } from '../physics/debris.ts';
-import { PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
+import { BodyPusher, PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
 import type { FreightThrows } from '../world/setpieces/freight/freightThrows.ts';
 import type {} from '../world/setpieces/freightStorage.ts';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
@@ -1335,6 +1336,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           if (!freightThrows?.impact(impact)) void hits.play(impact);
         });
         wakeDebris = debris;
+        // Set pieces' creatures shove and throw props too (stalker-weight-and-clearance D7).
+        const setPieceWorld = physicsWorld;
+        level?.setPhysics({
+          bodyPusher: (radius, height) => new BodyPusher(setPieceWorld, radius, height),
+          knock: (from, travel, reach, strength, done, style) => void physicsProps?.knock(from, travel, reach, strength, done, style),
+        });
       }
     }
     // Freight storage (ep02-research-wing D5): its encounter runs wherever the level has the hall. A level with the hall is
@@ -1367,7 +1374,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           'stalkerBodyCrunch', 'stalkerLowGrowl', 'stalkerCatchRoar', 'stalkerDistractRoar',
           'stalkerIdleBed', 'stalkerIdlePurr',
           'stalkerStepProwlConcrete', 'stalkerStepBoundConcrete', 'stalkerHandSlamConcrete',
-          'stalkerCoilChitter', 'stalkerSnarl', 'stalkerArmSwing',
+          'stalkerCoilChitter', 'stalkerSnarl', 'stalkerArmSwing', 'stalkerAlertShriek',
           'powerDown', 'winchClunk', 'subClamp', 'breakerClunk', 'doorDenied', 'doorUnlocked', 'propMetal',
         ],
         concurrency: 6,
@@ -1446,11 +1453,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           }
           const wantsEcho = cue.echo ?? (cue.sound.startsWith('stalker') || ECHO_SOUNDS.has(cue.sound));
           const baseGain = cue.gain ?? 1;
+          // The Stalker carries across the hall (stalker-weight-and-clearance D9).
+          const ref = cue.sound.startsWith('stalker') ? { refDistance: STALKER_REF_DISTANCE } : {};
           audio.play(cue.sound, {
             bus: 'sfx',
             position: new THREE.Vector3(cue.at.x, cue.at.y, cue.at.z),
             reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42),
             gain: baseGain,
+            ...ref,
             ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
             ...(cue.occlude !== undefined ? { occlude: cue.occlude } : {}),
           });
@@ -1466,6 +1476,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               cutoff: 2400,
               delay: 0.115,
               occlude: false,
+              ...ref,
               ...(cue.rate !== undefined ? { rate: cue.rate * 0.985 } : {}),
             });
             audio.play(cue.sound, {
@@ -1476,6 +1487,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               cutoff: 1650,
               delay: 0.235,
               occlude: false,
+              ...ref,
               ...(cue.rate !== undefined ? { rate: cue.rate * 0.97 } : {}),
             });
           }
@@ -1498,6 +1510,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               gain: 2.3,
               reverb: 0.72,
               occlude: false,
+              refDistance: STALKER_REF_DISTANCE,
             });
           } else if (stalkerIdleLoop) {
             stalkerIdleLoop.setPosition?.(at.x, at.y + 1.1, at.z);
@@ -1509,6 +1522,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               gain: 2.65,
               reverb: 0.88,
               occlude: false,
+              refDistance: STALKER_REF_DISTANCE,
             });
           } else if (stalkerPurrLoop) {
             stalkerPurrLoop.setPosition?.(at.x, at.y + 1.25, at.z);

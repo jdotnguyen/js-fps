@@ -21,6 +21,10 @@ import { CollisionWorld } from '../../collision.ts';
 import type { FreightChuteLampPayload, FreightControlsPayload, FreightGrillePayload, FreightRackKnockPayload } from '../../kit/freight.ts';
 import { createFreightStorage, freightImpactCues, type FreightCameraDirective, type FreightSoundCue } from '../freightStorage.ts';
 import { FreightThrows } from './freightThrows.ts';
+import { BodyPusher, PhysicsProps } from '../../../physics/interaction.ts';
+import { createRapierEngine } from '../../../physics/rapierAdapter.ts';
+import { PhysicsWorld } from '../../../physics/world.ts';
+import type { SetPiecePhysics } from '../types.ts';
 
 // Headless canvas stubs for kit pieces.
 const noop = (): void => undefined;
@@ -504,6 +508,31 @@ test('real Stalker: anti-clipping capsule push-out, LMB throw enrages into loud 
     assert.equal(realSounds.filter((s) => s.sound.startsWith('stalker')).length, 0);
     assert.equal(caught, 0);
 
+    // 1b. With essential power it prowls out to its patrol point on open floor and turns back, never stalling against a
+    // prop on the way (stalker-weight-and-clearance D8).
+    realEvents.emit('freight:restore', { state: 'power_restored' });
+    {
+      const body = () => H((stageGroup.getObjectByName('stalker') ?? stageGroup.children[0])!.position);
+      const patrol = H(level.anchor('freight_patrol')!.pos);
+      let reached = -1;
+      let backAway = false;
+      let still = 0;
+      let last = body();
+      for (let t = 0; t < 45 && !backAway; t += 0.25) {
+        tick(0.25, S(2.5, 0, 3.0));
+        const at = body();
+        const d = Math.hypot(at.x - patrol.x, at.z - patrol.z);
+        if (reached < 0 && d < 0.8) reached = t;
+        if (reached >= 0 && d > 2.5) backAway = true;
+        still = Math.hypot(at.x - last.x, at.z - last.z) < 0.05 ? still + 0.25 : 0;
+        if (reached < 0) assert.ok(still < 1.5, `stalled on its way to the patrol point at (${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
+        last = at;
+      }
+      assert.ok(reached >= 0, 'it reaches its patrol point');
+      assert.ok(backAway, 'and turns back from it');
+      assert.equal(caught, 0);
+    }
+
     // 2. Act 4: LMB thrown canister enrages Stalker into loud echoing stalkerDistractRoar and draws it to impact without clipping into racks!
     realEvents.emit('freight:restore', { state: 'grille_open' });
     realSounds.length = 0;
@@ -524,6 +553,23 @@ test('real Stalker: anti-clipping capsule push-out, LMB throw enrages into loud 
         );
       }
     }
+
+    // 2b. A charge from the grille round the rack ends into the east aisle behind the window (z 15.8-18.4) takes its
+    // corners without one false impact on a rack (stalker-weight-and-clearance task 3.3, D4).
+    realEvents.emit('freight:restore', { state: 'grille_open' });
+    realSounds.length = 0;
+    const far = S(21.0, 0.2, 17.1);
+    realEvents.emit('freight:throwImpact', { id: 'freight_throw_can_a', material: 'metal', ...far, speed: 10 });
+    let closest = Infinity;
+    for (let t = 0; t < 9; t += 0.25) {
+      tick(0.25, S(2.5, 0, 3.0));
+      const at = (stageGroup.getObjectByName('stalker') ?? stageGroup.children[0])!.position;
+      closest = Math.min(closest, Math.hypot(at.x - far.x, at.z - far.z));
+    }
+    assert.ok(closest < 1.5, `it reached the far aisle (${closest.toFixed(2)} m short)`);
+    const hits = realSounds.filter((s) => s.sound.startsWith('stalkerHit'));
+    assert.equal(hits.length, 0, `no false impacts on the corners (${hits.map((s) => s.sound).join(', ')})`);
+    assert.equal(caught, 0);
 
     // 3. Catch triggers guttural catch roar -> freight:catch_finish once.
     realEvents.emit('freight:restore', { state: 'grille_open' });
@@ -557,7 +603,7 @@ test('a hard charging hit plays a loud metal impact and throws sparks at the con
   assert.equal(rubber.sparks, null, 'rubber does not spark');
 });
 
-test('rack knockdowns are the Stalker charging into each rack: it falls on the impact, the stinger with it (design 14)', async () => {
+test('rack knockdowns: the Stalker charges into rack_a and flails rack_b over south, each falling on the blow, the stinger on the lunge (design 14)', async () => {
   const levelEvents = new EventBus();
   const level = new Level(levelData, { materials: fakeMaterials(), registry, events: levelEvents, scene: new THREE.Scene(), inventory: null, uiText: ui });
   levelEvents.emit('freight:lane_cage' as never, { smashed: true, instant: true } as never);
@@ -579,7 +625,18 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
   });
   realEvents.on('freight:rack_knock', (k) => {
     if (k.knocked) knocks.push({ id: k.id, at: stalkerAt(), t: clock });
+    // The level's racks follow the scene, so where rack_b lies can be read from the level's colliders.
+    levelEvents.emit('freight:rack_knock' as never, k as never);
   });
+  let levelT = 0;
+  /** Run the level's own clock a second, so a rack the scene knocked finishes falling. */
+  const settleLevel = (): void => {
+    for (let i = 0; i < 30; i++) level.update((levelT += 1 / 30), 1 / 30, SV(26.8, 3.82, 11.2), false);
+  };
+  const lyingAt = (x: number, z: number): boolean => {
+    const p = S(x, 0, z);
+    return level.playerWorld.colliders.query(p.x - 0.01, p.z - 0.01, p.x + 0.01, p.z + 0.01, []).some((b) => b.max[1] > 0.3 && b.min[1] < 1.5);
+  };
 
   let hunterLoaded!: () => void;
   const loadedPromise = new Promise<void>((r) => { hunterLoaded = r; });
@@ -644,20 +701,34 @@ test('rack knockdowns are the Stalker charging into each rack: it falls on the i
     assert.equal(stingers.length, 1, 'the stinger plays on the lunge');
     tick(0.6, stairFeet);
     const reached = H(stalkerAt());
-    assert.ok(Math.hypot(reached.x - 26.13, reached.z - 5.0) < 2.0, `it lands on the crash, below him (at ${reached.x.toFixed(2)}, ${reached.z.toFixed(2)})`);
-    assert.ok(lungeAt !== null && Math.hypot((lungeAt as { x: number }).x - 26.13, (lungeAt as { z: number }).z - 5.0) > 1.5, 'out of the dark, from beyond the lamp\'s pool');
+    assert.ok(Math.hypot(reached.x - 25.4, reached.z - 5.0) < 2.0, `it lands on the crash, below him (at ${reached.x.toFixed(2)}, ${reached.z.toFixed(2)})`);
+    assert.ok(lungeAt !== null && Math.hypot((lungeAt as { x: number }).x - 25.4, (lungeAt as { z: number }).z - 5.0) > 1.5, 'out of the dark, from beyond the lamp\'s pool');
+    // The crash lies a metre clear of the stair's hall-side rail (x 26.43-26.54): its body lands short of the rail, never over it.
+    assert.ok(reached.x < 26.43 - 0.72, `its body stays clear of the stair's rail (x ${reached.x.toFixed(2)})`);
     tick(10, stairFeet, () => knocks.length > 1);
     assert.equal(knocks.length, 2, 'rack_b went over');
     const b = { ...knocks[1]!, at: H(knocks[1]!.at) };
     assert.equal(b.id, 'rack_b');
-    assert.ok(b.t - triggered > 2, 'it bolts into the rack after the lunge');
-    assert.ok(Math.abs(b.at.x - 21.2) < 3.6 && b.at.z > 8.0 && b.at.z < 10.6, `the Stalker is at rack_b's face when it falls (at ${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})`);
-    assert.equal(stingers.length, 1, 'one stinger, on the lunge, none on the impact');
+    assert.ok(b.t - triggered > 2, 'it goes for the rack after the lunge');
+    // Flailed from the north lane (z 3.4-6.4) at the rack's north face (z 6.4), near its west end (stalker-weight-and-clearance D5).
+    assert.ok(Math.abs(b.at.x - 22.6) < 1.5 && b.at.z > 4.0 && b.at.z < 6.4, `the Stalker is in the north lane at rack_b's face when it falls (at ${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})`);
+    assert.ok(realSounds.some((s) => s.sound === 'stalkerArmSwing' && H(s.at).z < 6.4), 'its claw swings are heard');
+    assert.equal(stingers.length, 1, 'one stinger, on the lunge, none on the blow');
+    settleLevel();
+    assert.ok(lyingAt(21.2, 10.5) && lyingAt(21.2, 12.4), 'rack_b lies south across the centre aisle');
+    assert.ok(!lyingAt(21.2, 5.0), 'away from the Stalker: the north lane stays clear');
 
-    // A restore stands both racks back up, and the stair trigger works again on the next run.
+    // A restore stands both racks back up, and on the next run down the stair rack_b goes over south again (D6).
     realEvents.emit('freight:restore', { state: 'grille_open' });
     tick(0.2, mezz);
+    settleLevel();
     assert.equal(knocks.length, 2);
+    assert.ok(!lyingAt(21.2, 10.5) && lyingAt(21.2, 7.2), 'rack_b stands again');
+    realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
+    tick(14, stairFeet, () => knocks.length > 2);
+    assert.equal(knocks.length, 3, 'rack_b went over again');
+    settleLevel();
+    assert.ok(lyingAt(21.2, 10.5) && !lyingAt(21.2, 5.0), "south again");
   } finally {
     piece.dispose();
     level.dispose();
@@ -746,4 +817,163 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     piece.dispose();
     level.dispose();
   }
+});
+
+/**
+ * Both knockdowns, played with physical interaction on (`physics`) or off. Returns the Stalker's path, each knock and
+ * its time, and what the props did.
+ */
+async function playKnockdowns(physicsOn: boolean) {
+  const levelEvents = new EventBus();
+  const level = new Level(levelData, { materials: fakeMaterials(), registry, events: levelEvents, scene: new THREE.Scene(), inventory: null, uiText: ui });
+  levelEvents.emit('freight:lane_cage' as never, { smashed: true, instant: true } as never);
+  levelEvents.emit('freight:hoist' as never, { pose: 'parked', instant: true } as never);
+  const world = physicsOn ? await PhysicsWorld.create(createRapierEngine, level.collision) : null;
+  const props = world ? new PhysicsProps(world, level) : null;
+  const realEvents = new EventBus();
+  const stageGroup = new THREE.Group();
+  const knocks: Array<{ id: string; t: number }> = [];
+  const swings: Array<{ claw: { x: number; y: number; z: number }; t: number; hits: number }> = [];
+  let pushers = 0;
+  let livePushers = 0;
+  let pieceGone = false;
+  let clock = 0;
+  realEvents.on('freight:rack_knock', (k) => {
+    if (k.knocked) knocks.push({ id: k.id, t: clock });
+    levelEvents.emit('freight:rack_knock' as never, k as never);
+  });
+  let loaded!: () => void;
+  const ready = new Promise<void>((r) => { loaded = r; });
+  const piece = createFreightStorage(async () => {
+    const m = await loadStalkerLocal();
+    queueMicrotask(loaded);
+    return m;
+  }).attach({
+    id: 'research_wing',
+    materials: fakeMaterials(),
+    events: realEvents,
+    roomGroup: (id) => (id === 'freight_hall' ? stageGroup : null),
+    anchor: (id) => level.anchor(id),
+    navGraph: () => level.navGraph(),
+    colliders: level.playerWorld.colliders,
+    setPropTransform: (id, pos, yaw) => level.setPropTransform(id, pos, yaw),
+  })!;
+  await ready;
+  if (world && props) {
+    const physics: SetPiecePhysics = {
+      bodyPusher: (radius, height) => {
+        pushers++;
+        livePushers++;
+        const pusher = new BodyPusher(world, radius, height);
+        return { update: (feet, h) => pusher.update(feet, h), destroy: () => { livePushers--; pusher.destroy(); } };
+      },
+      knock: (from, travel, reach, strength, done, style) => {
+        swings.push({ claw: { ...from }, t: clock, hits: props.knock(from, travel, reach, strength, done, style) });
+      },
+    };
+    piece.setPhysics!(physics);
+  }
+  const cargo = (rack: string): string[] => level.physicsProps().filter((p) => p.id.startsWith(`${rack}_cargo_`)).map((p) => p.id);
+  const pos = (id: string): THREE.Vector3 => level.propState(id)!.pos.clone();
+  const start = new Map([...cargo('rack_a'), ...cargo('rack_b')].map((id) => [id, pos(id)]));
+  const path: Array<{ x: number; z: number }> = [];
+  /** The nearest any cargo it charges through came to the Stalker's centre (m, over the floor, below its back). */
+  let nearestCargo = Infinity;
+  let watched: string[] = [];
+  const stalker = (): THREE.Vector3 => stageGroup.children[0]!.position;
+  const mezz = S(26.8, 2.2, 11.2);
+  const eye = SV(26.8, 3.82, 11.2);
+  let levelT = 0;
+  const tick = (seconds: number, feet: { x: number; y: number; z: number }, until?: () => boolean): void => {
+    const dt = 1 / 30;
+    for (let i = 0; i < Math.ceil(seconds / dt); i++) {
+      clock += dt;
+      piece.update!(dt, feet);
+      level.update((levelT += dt), dt, eye, false);
+      if (world && props) {
+        world.step(dt);
+        props.sync(dt);
+      }
+      const at = stalker();
+      path.push({ x: at.x, z: at.z });
+      {
+        for (const id of watched) {
+          const c = pos(id);
+          if (c.y < 1.6) nearestCargo = Math.min(nearestCargo, Math.hypot(c.x - at.x, c.z - at.z));
+        }
+      }
+      if (until?.()) return;
+    }
+  };
+  try {
+    realEvents.emit('freight:restore', { state: 'power_restored' });
+    tick(1.0, mezz);
+    realEvents.emit('trigger:freight_release' as never, {} as never);
+    tick(10, mezz, () => knocks.length > 0);
+    // rack_a's cargo mostly comes to rest on the fallen rack: four pieces of it are laid on the open floor across the
+    // Stalker's next run, and a thrown thing lands beyond them, 6 m east, so it charges straight through them.
+    tick(1.5, mezz);
+    const from = stalker().clone();
+    const noise = { x: from.x + 6, y: 0, z: from.z };
+    const spilled = cargo('rack_a').slice(0, 4);
+    if (props) {
+      for (const [i, id] of spilled.entries()) {
+        props.place(id, { x: from.x + 1.6 + i * 0.9, y: 0.45, z: from.z + (i % 2 ? 0.25 : -0.25) }, { x: 0, y: 0, z: 0, w: 1 });
+      }
+      tick(0.3, mezz);
+    } else tick(0.3, mezz);
+    const before = new Map(spilled.map((id) => [id, pos(id)]));
+    watched = spilled;
+    realEvents.emit('freight:throwImpact' as never, { id: 'test_throw', material: 'metal', speed: 6, ...noise } as never);
+    tick(3.5, mezz);
+    watched = [];
+    const reachedNoise = Math.hypot(stalker().x - noise.x, stalker().z - noise.z);
+    const shoved = spilled.filter((id) => pos(id).distanceTo(before.get(id)!) > 0.3).length;
+    realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
+    tick(14, S(27.4, 1.8, 6.6), () => knocks.length > 1);
+    const flailAt = clock;
+    tick(2, S(27.4, 1.8, 6.6));
+    // Thrown: off its place along the rack (riding the rack over, without physics, keeps it).
+    const moved = (rack: string): number => cargo(rack).filter((id) => Math.abs(pos(id).x - start.get(id)!.x) > 0.05).length;
+    const movedA = moved('rack_a');
+    const movedB = moved('rack_b');
+    const liveBeforeRestore = livePushers;
+    realEvents.emit('freight:restore', { state: 'grille_open' });
+    const liveAfterRestore = livePushers;
+    tick(0.5, mezz);
+    piece.dispose();
+    pieceGone = true;
+    const liveAfterDispose = livePushers;
+    return { knocks, path, swings, pushers, nearestCargo, shoved, flailAt, reachedNoise, liveBeforeRestore, liveAfterRestore, liveAfterDispose, movedA, movedB };
+  } finally {
+    if (!pieceGone) piece.dispose();
+    world?.destroy();
+    level.dispose();
+  }
+}
+
+test('with physical interaction the Stalker shoves the spilled cargo out of its body and flails rack_b\'s cargo along its swings, on the same path and timing as without (stalker-weight-and-clearance D7)', async () => {
+  const on = await playKnockdowns(true);
+  const off = await playKnockdowns(false);
+  // Off: nothing physical exists, and both racks still go over on the blow.
+  assert.deepEqual(off.knocks.map((k) => k.id), ['rack_a', 'rack_b']);
+  assert.equal(off.movedA + off.movedB, 0, 'with physics off nothing is thrown');
+  // On: the same knocks at the same moments, on the same path to the step.
+  assert.deepEqual(on.knocks, off.knocks, 'the knockdowns play the same');
+  assert.equal(on.path.length, off.path.length);
+  const drift = Math.max(...on.path.map((p, i) => Math.hypot(p.x - off.path[i]!.x, p.z - off.path[i]!.z)));
+  assert.ok(drift < 1e-6, `what it shoves never moves it (drift ${drift})`);
+  assert.ok(on.pushers >= 1, 'its body pushes');
+  assert.ok(on.reachedNoise < 1.5, `it ran through to the noise (${on.reachedNoise.toFixed(2)} m short)`);
+  assert.ok(on.shoved >= 3, `it shoves the spilled cargo in its way (${on.shoved} of 4)`);
+  assert.ok(on.nearestCargo > 0.72, `no cargo is left inside its 0.72 m body (nearest centre ${on.nearestCargo.toFixed(2)} m)`);
+  assert.equal(on.liveBeforeRestore, 1, 'one pusher while it hunts');
+  assert.equal(on.liveAfterRestore, 0, 'a checkpoint restore removes it');
+  assert.equal(on.liveAfterDispose, 0, 'and so does disposing the scene');
+  assert.equal(off.pushers, 0);
+  // The flail: three swings each knock what is near the claw, and rack_b's cargo leaves its shelves.
+  const flail = on.swings.filter((s) => s.t >= on.knocks[1]!.t - 1.2);
+  assert.ok(flail.length >= 3, `a knock per swing (${flail.length})`);
+  assert.ok(flail.some((f) => f.hits > 0), 'a swing throws what it meets');
+  assert.ok(on.movedB >= 4, `rack_b's cargo is thrown (${on.movedB} of 10)`);
 });

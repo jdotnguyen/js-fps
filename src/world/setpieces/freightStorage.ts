@@ -18,7 +18,7 @@ import type {
 } from '../kit/freight.ts';
 import { FREIGHT_FAN, MEZZANINE, hopperLampFallTime } from '../kit/freight.ts';
 import { FreightHunter } from './freight/freightHunter.ts';
-import type { SetPiece, SetPieceInstance, SetPieceLevel } from './types.ts';
+import type { SetPiece, SetPieceInstance, SetPieceLevel, SetPiecePhysics, SetPiecePusher } from './types.ts';
 
 export type FreightStableState = 'arrival' | 'dark_search' | 'power_restored' | 'grille_open' | 'escaped';
 
@@ -100,7 +100,11 @@ const RACK_B_AT: P3 = { x: 46.8, y: 1.8, z: 69.6 };
  * shoulder-charges its south face. Past the time limit the knock is skipped and the rack stays up.
  */
 const RACK_A_KNOCK = { approach: { x: 58.2, y: 0, z: 58.8 }, face: { x: 58.2, y: 1.4, z: 60.18 }, limit: 9 };
-const RACK_B_KNOCK = { approach: { x: 46.8, y: 0, z: 66.3 }, face: { x: 46.8, y: 1.4, z: 67.98 }, limit: 5.5 };
+/**
+ * Knockdown #2 is a flail from the north lane at rack_b's north face, which then goes over south, away from it, across the
+ * centre aisle (stalker-weight-and-clearance D5, D6).
+ */
+const RACK_B_KNOCK = { approach: { x: 45.4, y: 0, z: 70.8 }, face: { x: 45.4, y: 1.4, z: 69.6 }, limit: 5.5, style: 'flail' as const };
 
 /**
  * Cutscene 1 (design 11, as reworked 2026-12-02): seen from where Josh stands at the grille; the camera only turns and
@@ -230,15 +234,24 @@ const REVEAL_VAULT: ReadonlyArray<{ t: number; at: P3; yaw?: number }> = [
  */
 const STAIR_LAMP = { light: 'freight_stair_lamp_n', lamp: 'stair_n' } as const;
 /** The stair lamp's ceiling plate and chain (its piece in `freight_hall`), and where it lands. */
-const STAIR_LAMP_AT: P3 = { x: 42.05, y: FREIGHT_FAN.ceilingY - 0.05, z: 71 };
+const STAIR_LAMP_AT: P3 = { x: 42.75, y: FREIGHT_FAN.ceilingY - 0.05, z: 71 };
 const STAIR_LAMP_DROP = 2.4;
-const STAIR_CRASH_AT: P3 = { x: 41.87, y: 0.25, z: 71 };
+// Clear of the stair's hall-side rail (x 41.57) by a metre, so the lunge onto it never reaches over the rail (D5).
+const STAIR_CRASH_AT: P3 = { x: 42.6, y: 0.25, z: 71 };
 const S_LAND = hopperLampFallTime(FREIGHT_FAN.ceilingY - 0.1, STAIR_LAMP_DROP);
 const S_LUNGE = S_LAND + 0.45;
 const S_SEARCH = S_LUNGE + 0.9;
 const S_BOLT = S_SEARCH + 0.6;
-/** Where it waits for the crash, in the dark of the lane north of rack_b, facing the stair. */
-const STAIR_LUNGE_FROM: P3 = { x: 44.35, y: 0, z: 71.1 };
+/** Where it waits for the crash, in the dark of the lane north of rack_b, facing the stair: a 2.5 m lunge from it. */
+const STAIR_LUNGE_FROM: P3 = { x: 45.1, y: 0, z: 71.1 };
+/**
+ * The Stalker's own pusher (stalker-weight-and-clearance D7): its body's radius plus the player pusher's margin, its
+ * standing height and its crouched height (m). Each flail swing throws what lies within `SWING_REACH` m of the claw along
+ * the swing, at `SWING_STRENGTH` times a walker's knock.
+ */
+const STALKER_PUSHER = { radius: 0.72 + 0.12, height: 1.85, crouched: 1.45 } as const;
+const SWING_REACH = 1.1;
+const SWING_STRENGTH = 2.4;
 /** What its fallen light is worth, lying on the floor (of the lamp's full power). */
 const FALLEN_LAMP_POWER = 0.3;
 
@@ -317,7 +330,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       };
 
       const stalkerHome = anchor('freight_stalker_start', { x: 46.5, y: 0, z: 59.2 });
-      const stalkerPatrol = anchor('freight_patrol', { x: 46.5, y: 0, z: 64.8 });
+      const stalkerPatrol = anchor('freight_patrol', { x: 53.5, y: 0, z: 64.9 });
       const grilleTarget = anchor('freight_grille_target', { x: 65.4, y: 0, z: 64 });
       const hopperTarget = anchor('freight_hopper', { x: 52.5, y: 0, z: 74.5 });
       // Kill staging (design 11, 13): where the Stalker waits for each cutscene's kill, facing its victim. Cutscene 1: in
@@ -382,6 +395,13 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
 
       let lastPlayerFeet: P3 | null = null;
       let disposed = false;
+      /** Physical interaction, once loaded and switched on (D7): the Stalker shoves and throws props only with it. */
+      let physics: SetPiecePhysics | null = null;
+      let stalkerPusher: SetPiecePusher | null = null;
+      const dropPusher = (): void => {
+        stalkerPusher?.destroy();
+        stalkerPusher = null;
+      };
 
       const hunter = level.navGraph
         ? new FreightHunter(
@@ -432,6 +452,10 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
                   echo: true,
                 });
               },
+              onSwing: (claw, dir) => {
+                if (disposed || !physics) return;
+                physics.knock(claw, dir, SWING_REACH, SWING_STRENGTH, new Set<string>(), 'swing');
+              },
               onImpact: (hit) => {
                 if (disposed || revealActive || dragActive) return;
                 const { sound, sparks } = freightImpactCues(hit);
@@ -444,6 +468,17 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
                   sound: 'stalkerDistractRoar',
                   at: { x: at.x, y: at.y + 1.4, z: at.z },
                   gain: 4.4,
+                  reverb: 0.9,
+                  occlude: false,
+                  echo: true,
+                });
+              },
+              onAlertShriek: (at) => {
+                if (disposed || revealActive || stairActive) return;
+                playSound({
+                  sound: 'stalkerAlertShriek',
+                  at: { x: at.x, y: at.y + 1.5, z: at.z },
+                  gain: 4.0,
                   reverb: 0.9,
                   occlude: false,
                   echo: true,
@@ -517,6 +552,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       };
 
       const applyStableState = (state: FreightStableState, silent = true): void => {
+        dropPusher();
         cancelCutscenes();
         act = state;
         grilleTimer = 0;
@@ -862,10 +898,10 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             playSound({ sound: 'stalkerSnarl', at: { ...STAIR_CRASH_AT, y: 1.4 }, gain: 4.2, reverb: 0.86, occlude: false, echo: true });
           },
         },
-        // Nothing there: its head snaps round, out toward the hall.
-        { at: S_SEARCH, run: () => hunter?.snapTo({ x: 47.5, y: 1.2, z: 66.5 }) },
+        // Nothing there: its head snaps round, out along the lane toward rack_b.
+        { at: S_SEARCH, run: () => hunter?.snapTo({ x: 47.5, y: 1.2, z: 70.2 }) },
         {
-          // It bolts, and smashes into rack_b on the way (Knockdown #2, design 14).
+          // It rages at rack_b's end and claws it over, across the aisle (Knockdown #2, design 14; D5).
           at: S_BOLT,
           run: () => {
             stairActive = false;
@@ -964,6 +1000,11 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
 
       return {
         killAttackers: () => (hunter ? [{ id: 'stalker', get: () => hunter.attacker }] : []),
+
+        setPhysics(p: SetPiecePhysics | null): void {
+          dropPusher();
+          physics = p;
+        },
 
         update(dt: number, playerFeet?: Readonly<P3>): void {
           if (disposed) return;
@@ -1117,6 +1158,11 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
             inExitVestibule(playerFeet) ||
             outsideHall(playerFeet);
           hunter?.update(dt, safe ? null : playerFeet);
+          // Its body shoves what lies in its way, low when it crouches; never moved back by it (D7).
+          if (physics && hunter?.bodyOut) {
+            stalkerPusher ??= physics.bodyPusher(STALKER_PUSHER.radius, STALKER_PUSHER.height);
+            stalkerPusher.update(hunter.position, hunter.crouching ? STALKER_PUSHER.crouched : STALKER_PUSHER.height);
+          } else if (stalkerPusher) dropPusher();
           if (hunter) {
             // At the glass its breath and purr come through to him; out in the hall, wherever it hunts.
             const atGlass = revealActive && revealTime >= R_SHUTTERS && revealTime < R_FREE;
@@ -1133,6 +1179,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
 
         dispose(): void {
           disposed = true;
+          dropPusher();
+          physics = null;
           cancelCutscenes();
           for (const off of offs) off();
           offs.length = 0;

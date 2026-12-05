@@ -104,6 +104,13 @@ nothing comes back from it, so a limb underfoot never slows, blocks or lifts the
 the player's collision, it reaches a physics prop first, and the player pushes the prop rather than stopping at it.
 Pieces locked in place after 6 s wake up for another 2 s when the player comes within about 1 m of them.
 
+`PlayerPusher` is a `BodyPusher` sized for the player. A set piece's creature gets a `BodyPusher` of its own through
+`SetPieceInstance.setPhysics`, which the session calls only once the engine has loaded with `interact` on: the
+freight Stalker's is 0.84 m wide (its 0.72 m body plus the same margin), 1.85 m tall and 1.45 m crouched, follows its
+root, and is removed on a checkpoint restore and when the scene is disposed. Like the player's, it is never pushed
+back, so the creature's path is the same with physics on or off (stalker-weight-and-clearance D7). A capsule lower than
+its width sinks into the floor so its top stays at the height asked for.
+
 **No stomp.** The player's stomp was removed on 2026-12-02 (change `player-crouch`); C is crouch.
 `BodyDamage.applyToCorpse` and `Humanoid.stompHit` are still there but nothing calls them.
 
@@ -133,6 +140,9 @@ floor is hit once, out to its side of their path and a little ahead and up, high
 does a session without the switch. A restart stands everything up again; so does loading a save made after the kill.
 
 Lab B no longer uses the knock (voss-death-scene §5): see "Sweeps and tips" below.
+
+A claw swing knocks with `style: 'swing'`: what is within reach of the claw goes along the swing, a little away from
+the claw and up (`SWING_KNOCK`). Each swing of the freight Stalker's flail does this at its claw (1.1 m, strength 2.4).
 
 **Impact sounds.** A dynamic prop with `"sound": "cart" | "glass" | "metal" | "thud"` is heard when it hits something;
 without one it is silent. `PhysicsProps` reports any step in which such a prop's velocity changes by more than

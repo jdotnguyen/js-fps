@@ -94,12 +94,14 @@ export interface FreightShuttersPayload {
 
 /**
  * The Mezzanine's measures (piece-local; the piece stands at [26, 0, 11.2]): the deck, its south edge (the south stair is
- * gone), the deck columns, the catwalk along the cabin's west face, the window and its shutters' roll time (s).
+ * gone), the deck columns, the north stair's sides (x0 on the hall side), the catwalk along the cabin's west face, the
+ * window and its shutters' roll time (s).
  */
 export const MEZZANINE = {
   deckY: 2.2,
   south: 3.16,
   columns: [-3.55, -1.65, 1.65, 2.9],
+  stair: { x0: 0.55, x1: 1.75 },
   catwalk: { x0: -2.1, x1: -0.5 },
   window: { sill: 3.25, head: 4.95, halfZ: 2.8 },
   shutterRoll: 1.6,
@@ -156,8 +158,10 @@ function setEmissive(mat: THREE.MeshStandardMaterial, hex: number, intensity: nu
 
 /**
  * Towering clean TAG pallet rack (default 7.0 m × 1.6 m × 4.8 m, 4 tiers).
- * When `knockId` is set, the frame hinges along its north bottom rail (`z = -halfZ`) so the Stalker can
- * slam it down into the north lane (`freight:rack_knock`) while 10 shelf crates & drums release into Rapier physics.
+ * When `knockId` is set, the frame hinges along a bottom rail so the Stalker can slam it down (`freight:rack_knock`)
+ * while 10 shelf crates & drums release into Rapier physics. `fall` names the side it goes over: `north` (-z, the
+ * default) tips it onto the next row, `south` (+z) lays it flat on the floor of the aisle there, about 4.8 m out
+ * (stalker-weight-and-clearance D6).
  * `beamBay` (static racks; a bay index from the -x end) stocks that bay's bottom shelf with sheets stored on edge, long
  * side along z, instead of crates: light from a lamp across the north lane passes between them (Cutscene 1's shadow,
  * ep02-freight-storage design 11) while a look along the aisle, at a slant, meets sheet after sheet. A rack with one
@@ -169,6 +173,8 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const depth = numParam(p, 'depth', 1.6);
   const height = numParam(p, 'height', 4.8);
   const knockId = strParam(p, 'knockId', '');
+  // -1: it goes over to -z (north); 1: to +z (south).
+  const fallSign = strParam(p, 'fall', 'north') === 'south' ? 1 : -1;
   const beamBay = numParam(p, 'beamBay', -1);
   const halfX = len / 2;
   const halfZ = depth / 2;
@@ -243,10 +249,10 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const rackRoot = new THREE.Group();
   rackRoot.name = `freight-rack-knock:${knockId}`;
   const pivot = new THREE.Group();
-  // Hinge along bottom north edge (z = -halfZ) so tipping -Math.PI / 2 drops the rack northward into the aisle.
-  pivot.position.set(0, 0, -halfZ);
+  // Hinge along the bottom rail on the side it falls to, so turning it a quarter about x lays it down that way.
+  pivot.position.set(0, 0, fallSign * halfZ);
   const frame = new THREE.Group();
-  frame.position.set(0, 0, halfZ);
+  frame.position.set(0, 0, -fallSign * halfZ);
   pivot.add(frame);
   rackRoot.add(pivot);
 
@@ -329,8 +335,8 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     const entry: SpillItem = {
       mesh: item,
       home,
-      impulse: [rng.range(-1.8, 1.8), rng.range(0.4, 1.6), -rng.range(4.2, 7.6) - si * 1.1],
-      spin: [rng.range(-4.5, -1.5), rng.range(-2.2, 2.2), rng.range(-2.4, 2.4)],
+      impulse: [rng.range(-1.8, 1.8), rng.range(0.4, 1.6), fallSign * (rng.range(4.2, 7.6) + si * 1.1)],
+      spin: [fallSign < 0 ? rng.range(-4.5, -1.5) : rng.range(1.5, 4.5), rng.range(-2.2, 2.2), rng.range(-2.4, 2.4)],
       handle: null,
     };
     pb.latchedProp({
@@ -348,20 +354,58 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   }
 
   const uprightCol = pb.solid(-halfX, 0, -halfZ, halfX, height, halfZ, 'metal');
-  // Fallen footprint lies cleanly northward on the floor (z = -halfZ - 2.65 .. -halfZ + 0.25, leaving northern half of center lane passable!).
-  const fallenCol = pb.solid(-halfX, 0, -halfZ - 2.55, halfX, 1.55, -halfZ + 0.25, 'metal');
+  // North: it comes to rest against the next row, its footprint 2.8 m into the north lane, leaving that lane's far half
+  // passable. South: it lies flat across the aisle floor, its full height out (D6).
+  const fallenCol = fallSign < 0
+    ? pb.solid(-halfX, 0, -halfZ - 2.55, halfX, 1.55, -halfZ + 0.25, 'metal')
+    : pb.solid(-halfX, 0, halfZ - 0.25, halfX, 1.55, halfZ + height - 0.05, 'metal');
+  // How far over it ends (rad): the north one leans on its neighbour; the south one lies on the floor.
+  const fallenAngle = fallSign < 0 ? Math.PI * 0.485 : Math.PI * 0.497;
   fallenCol.setEnabled(false);
 
   const FALL_DURATION = 0.68;
   let knocked = false;
   let progress = 0;
   let released = false;
+  /**
+   * Without physics (`release` refuses), the cargo stays on its shelves and goes over with the rack rather than hanging
+   * where the shelves stood: each item follows the pivot's turn from the upright pose.
+   */
+  let cargoRides = false;
+  const uprightPivotInv = new THREE.Matrix4();
+  const turn = new THREE.Matrix4();
+  const itemPose = new THREE.Matrix4();
+  const one = new THREE.Vector3(1, 1, 1);
+  const scratchScale = new THREE.Vector3();
+  const rideCargo = (): void => {
+    pivot.updateMatrixWorld(true);
+    turn.multiplyMatrices(pivot.matrixWorld, uprightPivotInv);
+    for (const s of spills) {
+      const base = s.handle;
+      const parent = s.mesh.parent;
+      if (!base || !parent) continue;
+      parent.updateWorldMatrix(true, false);
+      itemPose.compose(base.basePos, base.baseQuat, one).premultiply(parent.matrixWorld).premultiply(turn);
+      itemPose.premultiply(new THREE.Matrix4().copy(parent.matrixWorld).invert());
+      itemPose.decompose(s.mesh.position, s.mesh.quaternion, scratchScale);
+      s.mesh.updateMatrixWorld(true);
+    }
+  };
+  const releaseCargo = (): void => {
+    released = true;
+    pivot.rotation.x = 0;
+    pivot.updateMatrixWorld(true);
+    uprightPivotInv.copy(pivot.matrixWorld).invert();
+    cargoRides = false;
+    for (const s of spills) if (s.handle && !s.handle.release(s.impulse, s.spin)) cargoRides = true;
+  };
 
   const syncRack = (): void => {
     const ease = Math.min(1, progress * progress);
-    pivot.rotation.x = -ease * (Math.PI * 0.485);
+    pivot.rotation.x = fallSign * ease * fallenAngle;
     uprightCol.setEnabled(!knocked);
     fallenCol.setEnabled(knocked && progress >= 0.4);
+    if (cargoRides) rideCargo();
   };
 
   const applyKnock = (want: boolean, instant = false): void => {
@@ -369,24 +413,29 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     if (!want) {
       progress = 0;
       released = false;
+      cargoRides = false;
       syncRack();
       for (const s of spills) {
-        s.mesh.position.set(s.home[0], s.home[1], s.home[2]);
-        s.mesh.rotation.set(0, 0, 0);
+        // Once the level has the item, it hangs from the room's group: back to the pose the level recorded for it
+        // there, not its place in the rack's own frame (which would put it at the level's origin).
+        if (s.handle) {
+          s.mesh.position.copy(s.handle.basePos);
+          s.mesh.quaternion.copy(s.handle.baseQuat);
+        } else {
+          s.mesh.position.set(s.home[0], s.home[1], s.home[2]);
+          s.mesh.rotation.set(0, 0, 0);
+        }
         s.handle?.latchAtObject();
       }
       return;
     }
     if (instant) {
+      if (!released) releaseCargo();
       progress = 1;
       syncRack();
-      if (!released) {
-        released = true;
-        for (const s of spills) s.handle?.release(s.impulse, s.spin);
-      }
     } else if (!released) {
-      released = true;
-      for (const s of spills) s.handle?.release(s.impulse, s.spin);
+      releaseCargo();
+      syncRack();
     }
   };
 
@@ -757,8 +806,10 @@ function freightMezzanine(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput
   const STEPS = 10;
   const RISE = DECK_Y / (STEPS + 1); // 0.20 m per riser (well below motor stepHeight 0.35 m)
   const TREAD = 0.34;
-  const STAIR_X0 = 0.55;
-  const STAIR_X1 = 2.35;
+  // 1.2 m wide, its hall-side edge (x0) kept: the gap between its wall-side rail and the hall wall behind it is 1.88 m, wide
+  // enough for the Stalker's 1.44 m body (stalker-weight-and-clearance D1).
+  const STAIR_X0 = MEZZANINE.stair.x0;
+  const STAIR_X1 = MEZZANINE.stair.x1;
   const STAIR_CX = (STAIR_X0 + STAIR_X1) / 2;
   const STAIR_W = STAIR_X1 - STAIR_X0;
   for (let i = 0; i < STEPS; i++) {

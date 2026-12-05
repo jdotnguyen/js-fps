@@ -221,7 +221,8 @@ export class StalkerAttacker implements KillAttacker {
       }
       if (speed > RUN_SPEED) {
         this.walk = { kind: 'charge', resolve, arriveYaw };
-        this.stalker.gait.charge([start, ...pts], speed);
+        // A kill's run is timed: it faces its way at once (stalker-weight-and-clearance D4).
+        this.stalker.gait.charge([start, ...pts], speed, { snapFacing: true });
         return;
       }
       this.walk = { kind: 'move', resolve, arriveYaw: null };

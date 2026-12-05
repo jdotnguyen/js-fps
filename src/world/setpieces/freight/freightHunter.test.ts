@@ -11,9 +11,27 @@ import { FreightHunter } from './freightHunter.ts';
 const point = (x: number, z: number) => new Vector3(x, 0, z);
 const dist = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.z - b.z);
 const makeModel = async () => new Stalker(await loadWithoutTextures(new URL('../../../../public/assets/models/infected/rusher.glb', import.meta.url)));
-function setup(load = makeModel, { colliders = false } = {}) {
+type Box = { min: [number, number, number]; max: [number, number, number] };
+const RACK: Box = { min: [4, 0, -2], max: [6, 2.4, 2] };
+
+/** The least distance (m, over the floor) from the segment a-b to any box at body height. */
+function clearance(world: CollisionWorld, a: P3, b: P3): number {
+  let least = Infinity;
+  const n = Math.max(1, Math.ceil(dist(a, b) / 0.05));
+  for (let i = 0; i <= n; i++) {
+    const x = a.x + ((b.x - a.x) * i) / n;
+    const z = a.z + ((b.z - a.z) * i) / n;
+    for (const c of world.colliders) {
+      if (c.minY > 1.85 || c.maxY < 0.15) continue;
+      least = Math.min(least, Math.hypot(Math.max(c.minX - x, 0, x - c.maxX), Math.max(c.minZ - z, 0, z - c.maxZ)));
+    }
+  }
+  return least;
+}
+
+function setup(load = makeModel, { colliders = false, boxes = [RACK] }: { colliders?: boolean; boxes?: Box[] } = {}) {
   const world = new CollisionWorld();
-  world.add({ min: [4, 0, -2], max: [6, 2.4, 2] }, 'storage rack', 'metal');
+  for (const b of boxes) world.add(b, 'storage rack', 'metal');
   const nodes = [-1, 3, 7, 11].flatMap(x => [-3, 0, 3].map(z => point(x, z)));
   const nav = new NavGraph({ world, nodes, radius: 0.4 });
   const scene = new Group();
@@ -21,10 +39,13 @@ function setup(load = makeModel, { colliders = false } = {}) {
   const impacts: Array<CreatureImpact & { t: number }> = [];
   let clock = 0;
   let catches = 0;
+  const shrieks: number[] = [];
+  const roars: number[] = [];
   const hunter = new FreightHunter({
     scene, nav: () => nav, home: point(0, 0), patrol: point(0, 4), grille: point(10, 0), baseUrl: '/',
     ...(colliders ? { colliders: world } : {}),
     onImpact: (hit) => impacts.push({ ...hit, t: clock }),
+    onAlertShriek: () => shrieks.push(clock), onDistractRoar: () => roars.push(clock),
     onCatch: () => { catches++; }, onStep: (at, kind) => { if (kind === 'foot') steps.push(new Vector3().copy(at)); },
   }, load);
   function tick(seconds: number, player: P3 | null = null) {
@@ -33,8 +54,47 @@ function setup(load = makeModel, { colliders = false } = {}) {
       hunter.update(1 / 30, player);
     }
   }
-  return { hunter, nav, scene, tick, steps, impacts, catches: () => catches };
+  return { hunter, world, nav, scene, tick, steps, impacts, shrieks, roars, now: () => clock, catches: () => catches };
 }
+
+test('every leg the Stalker plans keeps its 0.72 m body clear of the racks, and it never sets out through a gap narrower than its body', async () => {
+  // openspec stalker-weight-and-clearance task 1.1 (D2).
+  const h = setup(makeModel, { colliders: true });
+  await h.hunter.ready;
+  assert.equal(h.hunter.hear('tote', point(10, 0)), true);
+  const route = [...h.hunter.route];
+  assert.ok(route.length >= 3, 'it goes round the rack');
+  for (let i = 1; i < route.length; i++) {
+    const c = clearance(h.world, route[i - 1]!, route[i]!);
+    assert.ok(c >= 0.72 - 1e-6, `leg ${i} passes ${c.toFixed(2)} m from the rack`);
+  }
+  h.hunter.dispose();
+
+  // A wall at x 8-8.2 with a 0.9 m gap in it (z -0.45..0.45): wide enough for a man, not for the Stalker.
+  const wall = (z0: number, z1: number): Box => ({ min: [8, 0, z0], max: [8.2, 2.4, z1] });
+  const g = setup(makeModel, { colliders: true, boxes: [wall(-6, -0.45), wall(0.45, 6)] });
+  await g.hunter.ready;
+  g.hunter.wakeToProwl();
+  g.tick(0.5);
+  // The can lands just beyond the gap: it goes to the near side of it and searches there, never through.
+  if (g.hunter.hear('throw', point(9, 0))) {
+    for (let i = 1; i < g.hunter.route.length; i++) {
+      const c = clearance(g.world, g.hunter.route[i - 1]!, g.hunter.route[i]!);
+      assert.ok(c >= 0.72 - 1e-6, `leg ${i} passes ${c.toFixed(2)} m from the wall`);
+    }
+  }
+  // It may go round the wall's far end (a wider way), but never across the wall's line inside it, nor into it.
+  let was = { ...g.hunter.position };
+  for (let i = 0; i < 30 * 12; i++) {
+    g.hunter.update(1 / 30, null);
+    const at = { ...g.hunter.position };
+    if ((was.x - 8.1) * (at.x - 8.1) <= 0 && was.x !== at.x) assert.ok(Math.abs(at.z) > 6 + 0.7, `crossed the wall's line at z ${at.z.toFixed(2)}`);
+    const c = clearance(g.world, at, at);
+    assert.ok(c >= 0.72 - 0.03, `pushed into the gap (${c.toFixed(2)} m from a wall at ${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
+    was = at;
+  }
+  g.hunter.dispose();
+});
 
 test('a falling tote draws the blind Stalker around a rack, a remote bin redirects it, and its feet sound where they land', async () => {
   const h = setup();
@@ -284,5 +344,121 @@ test('a knock charges to the object and reports the hit on the shoulder impact; 
   assert.equal(hits.length, 0, 'no hit past the limit');
   assert.equal(misses, 1);
   assert.equal(thens, 1);
+  h.hunter.dispose();
+});
+
+test('the Stalker crouches under a low deck on its own colliders, rises past it, and does not rear up into a sweep under it', async () => {
+  // openspec stalker-weight-and-clearance task 3.2 (D3): a 1.94 m deck across z 4-8, like the Mezzanine's.
+  const DECK: Box = { min: [-3, 1.94, 4], max: [3, 2.2, 8] };
+  const model = await makeModel();
+  const h = setup(async () => model, { colliders: true, boxes: [DECK] });
+  await h.hunter.ready;
+  const bones: import('three').Object3D[] = [];
+  model.root.traverse((o) => { if ((o as { isBone?: boolean }).isBone) bones.push(o); });
+  const p = new Vector3();
+  const underDeckBonesClear = () => {
+    for (const b of bones) {
+      b.getWorldPosition(p);
+      if (Math.abs(p.x) <= 3 && p.z >= 4 && p.z <= 8) assert.ok(p.y < 1.94, `${b.name} at ${p.y.toFixed(2)} m in the deck (root z ${h.hunter.position.z.toFixed(2)}, ${h.hunter.state}, ${model.gait.mode}, ${model.rig.basePose.name})`);
+    }
+  };
+  assert.equal(h.hunter.hear('tote', point(0, 14)), true);
+  let crouched = false;
+  for (let i = 0; i < 30 * 16 && h.hunter.state !== 'search'; i++) {
+    h.hunter.update(1 / 30, null);
+    crouched ||= model.gait.crouching;
+    underDeckBonesClear();
+  }
+  assert.ok(crouched, 'it crouched under the deck');
+  assert.equal(h.hunter.state, 'search');
+  assert.ok(dist(h.hunter.position, point(0, 14)) < 0.2, 'it reached the noise past the deck');
+  assert.equal(model.gait.crouching, false, 'and rose once clear of it');
+
+  // A noise under the deck: it arrives crouched and sniff-searches there, never rearing into the sweep.
+  h.hunter.reset();
+  assert.equal(h.hunter.hear('throw', point(0, 6)), true);
+  let swept = false;
+  for (let i = 0; i < 30 * 10; i++) {
+    h.hunter.update(1 / 30, null);
+    swept ||= model.gait.mode === 'sweep';
+    underDeckBonesClear();
+  }
+  assert.equal(swept, false, 'no sweep under the deck');
+  assert.ok(model.gait.searchProbes > 0, 'it sniff-searched instead');
+  h.hunter.dispose();
+});
+
+test("a flail knock claws the object over on the first claw's blow; a flail that would land too late leaves it standing", async () => {
+  // openspec stalker-weight-and-clearance task 4.3 (D5).
+  const model = await makeModel();
+  const h = setup(async () => model, { colliders: true });
+  await h.hunter.ready;
+  h.hunter.reset(true);
+  h.hunter.wakeToProwl();
+  const swings: string[] = [];
+  model.onSwing = (arm) => swings.push(arm);
+  const hits: P3[] = [];
+  let thens = 0;
+  let misses = 0;
+  // The rack's west face (x = 4), flailed from the aisle 1.2 m in front of it.
+  assert.equal(h.hunter.knock({
+    approach: { x: 2.8, y: 0, z: 0 }, face: { x: 4, y: 1.4, z: 0 }, limit: 8, style: 'flail',
+    onHit: (at) => hits.push(at), onMiss: () => { misses++; }, then: () => { thens++; },
+  }), true);
+  let swungAtHit = -1;
+  for (let i = 0; i < 10 * 30 && thens === 0; i++) {
+    h.tick(1 / 30);
+    if (hits.length && swungAtHit < 0) swungAtHit = swings.length;
+  }
+  assert.equal(hits.length, 1, 'one blow knocks it');
+  assert.equal(swungAtHit, 1, 'on the first claw, the right forehand');
+  assert.equal(misses, 0);
+  assert.equal(thens, 1);
+  assert.ok(dist(hits[0]!, point(4, 0)) < 0.5, `the claw meets the face (at ${hits[0]!.x.toFixed(2)}, ${hits[0]!.z.toFixed(2)})`);
+  assert.deepEqual(swings, ['arm.R', 'arm.L', 'arm.R'], 'it flails on through all three swings');
+  assert.ok(h.hunter.position.x < 4 - 0.6, 'the body never passes into the rack');
+
+  // Given less time than its blow takes: the object stays up, and the miss is reported.
+  h.hunter.reset(true);
+  h.hunter.wakeToProwl();
+  hits.length = 0;
+  thens = 0;
+  misses = 0;
+  const at = h.hunter.position;
+  h.hunter.knock({
+    approach: { x: at.x, y: 0, z: at.z }, face: { x: at.x + 1.2, y: 1.4, z: at.z }, limit: 0.3, style: 'flail',
+    onHit: (p) => hits.push(p), onMiss: () => { misses++; }, then: () => { thens++; },
+  });
+  h.tick(2);
+  assert.equal(hits.length, 0, 'a late flail knocks nothing over');
+  assert.equal(misses, 1);
+  assert.equal(thens, 1);
+  h.hunter.dispose();
+});
+
+test('it shrieks as it locks onto a sound, at most once in 3 s however many it hears, and a throw has it shriek and then roar', async () => {
+  // openspec stalker-weight-and-clearance task 6.3 (D9).
+  const h = setup();
+  await h.hunter.ready;
+  h.hunter.wakeToProwl();
+  h.tick(0.5);
+  // A burst of running steps around it: it locks on to the first, and stays quiet for the rest of the burst.
+  const heard: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    if (h.hunter.hear('sprint', point(3 + (i % 3), i % 2 ? 1 : -1))) heard.push(h.now());
+    h.tick(0.4);
+  }
+  assert.ok(heard.length >= 2, `it heard several steps (${heard.length})`);
+  assert.equal(h.shrieks.length, 1, `one shriek for the burst (${h.shrieks.map((t) => t.toFixed(2)).join(', ')})`);
+  assert.equal(h.roars.length, 0, 'no roar for steps');
+  // Past the gap, a throw: the shriek, then the roar 0.35 s after it.
+  h.tick(3);
+  const t0 = h.now();
+  assert.equal(h.hunter.hear('throw', point(10, 0)), true);
+  h.tick(1);
+  assert.equal(h.shrieks.length, 2, 'a shriek for the throw');
+  assert.ok(Math.abs(h.shrieks[1]! - t0) < 1e-9, 'at once');
+  assert.equal(h.roars.length, 1, 'and its roar');
+  assert.ok(Math.abs(h.roars[0]! - h.shrieks[1]! - 0.35) <= 1 / 30 + 1e-9, `0.35 s after the shriek (${(h.roars[0]! - h.shrieks[1]!).toFixed(3)} s)`);
   h.hunter.dispose();
 });

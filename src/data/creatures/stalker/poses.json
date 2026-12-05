@@ -547,16 +547,16 @@
   },
   "sequences": {
     "freeze_coil": [
-      { "pose": "listen_cock_r", "blend": 0.14, "hold": 0.24, "tremble": 1.6, "hands": 0, "look": 1 },
-      { "pose": "crouched_coil", "blend": 0.22, "hold": 0.45, "tremble": 2.4, "hands": 1, "look": 1 }
+      { "pose": "listen_cock_r", "blend": 0.22, "hold": 0.38, "tremble": 0.8, "hands": 0, "look": 1 },
+      { "pose": "crouched_coil", "blend": 0.35, "hold": 0.72, "tremble": 1.2, "hands": 1, "look": 1 }
     ],
     "frantic_sweep": [
-      { "pose": "sweep_windup", "blend": 0.2, "hold": 0.06, "tremble": 1.6, "hands": 0, "look": 0.2 },
-      { "pose": "sweep_r", "blend": 0.13, "hold": 0.12, "tremble": 3.2, "hands": 0, "look": 0.2 },
-      { "pose": "sweep_l", "blend": 0.16, "hold": 0.16, "tremble": 3.5, "hands": 0, "look": 0.2 },
-      { "pose": "listen_cock_l", "blend": 0.35, "hold": 0.55, "tremble": 1.4, "hands": 0, "look": 1 },
-      { "pose": "listen_cock_r", "blend": 0.28, "hold": 0.45, "tremble": 1.2, "hands": 0, "look": 1 },
-      { "pose": "standing_prowl", "blend": 0.35, "hold": 0.15, "tremble": 0, "hands": 0, "look": 1 }
+      { "pose": "sweep_windup", "blend": 0.32, "hold": 0.1, "tremble": 0.8, "hands": 0, "look": 0.2 },
+      { "pose": "sweep_r", "blend": 0.26, "hold": 0.19, "tremble": 1.6, "hands": 0, "look": 0.2 },
+      { "pose": "sweep_l", "blend": 0.26, "hold": 0.26, "tremble": 1.75, "hands": 0, "look": 0.2 },
+      { "pose": "listen_cock_l", "blend": 0.56, "hold": 0.88, "tremble": 0.7, "hands": 0, "look": 1 },
+      { "pose": "listen_cock_r", "blend": 0.45, "hold": 0.72, "tremble": 0.6, "hands": 0, "look": 1 },
+      { "pose": "standing_prowl", "blend": 0.56, "hold": 0.24, "tremble": 0, "hands": 0, "look": 1 }
     ],
     "strike": [
       { "pose": "lunge_reach", "blend": 0.12, "hold": 0.04, "tremble": 1.5, "hands": 0, "look": 1 },
@@ -573,9 +573,16 @@
       { "pose": "haul_reach_up", "blend": 0.3, "hold": 0.3, "tremble": 0.8, "hands": 0, "look": 0.4 },
       { "pose": "haul_pull", "blend": 0.45, "hold": 0.4, "tremble": 1.4, "hands": 0, "look": 0.4 }
     ],
+    "rage_flail": [
+      { "pose": "sweep_windup", "blend": 0.32, "hold": 0.08, "tremble": 0.8, "hands": 0, "look": 0.3 },
+      { "pose": "sweep_r", "blend": 0.28, "hold": 0.12, "tremble": 1.4, "hands": 0, "look": 0.3 },
+      { "pose": "sweep_l", "blend": 0.28, "hold": 0.12, "tremble": 1.5, "hands": 0, "look": 0.3 },
+      { "pose": "sweep_r", "blend": 0.28, "hold": 0.16, "tremble": 1.4, "hands": 0, "look": 0.3 },
+      { "pose": "standing_prowl", "blend": 0.5, "hold": 0.2, "tremble": 0, "hands": 0, "look": 1 }
+    ],
     "shoulder_charge": [
-      { "pose": "shoulder_brace", "blend": 0.2, "hold": 0.1, "tremble": 1.2, "hands": 0, "look": 0.6 },
-      { "pose": "shoulder_hit", "blend": 0.12, "hold": 0.3, "tremble": 3, "hands": 0, "look": 0.3 }
+      { "pose": "shoulder_brace", "blend": 0.32, "hold": 0.16, "tremble": 0.6, "hands": 0, "look": 0.6 },
+      { "pose": "shoulder_hit", "blend": 0.2, "hold": 0.48, "tremble": 1.5, "hands": 0, "look": 0.3 }
     ]
   }
 }

@@ -7,7 +7,11 @@
  *     with a clean tail fade, and normalize peak dB.
  *   - Passive loops (`loop: true`) use ElevenLabs seamless looping and normalize mean loudness to `-22 dB` RMS.
  *
+ * Every run rewrites `src/audio/creatureLoudness.json` (average and peak dB per file present), which
+ * `stalkerAudio.test.ts` reads to keep the Stalker's mix from sinking (stalker-weight-and-clearance D9).
+ *
  * Usage:
+ *   npm run creatures:generate -- --loudness   (rewrite the loudness manifest only)
  *   npm run creatures:generate -- --list
  *   npm run creatures:generate -- --all
  *   npm run creatures:generate -- --id stalker-step-prowl-metal-1 --force
@@ -18,6 +22,10 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT_DIR = join(ROOT, 'public/assets/audio/creatures');
+const LOUDNESS_PATH = join(ROOT, 'src/audio/creatureLoudness.json');
+/** The ceiling a `targetMeanDb` clip is limited to, and the most it is pushed into that limiter (dB). */
+const PEAK_CEILING_DB = -1;
+const MAX_LIMIT_DB = 8;
 const API_URL = 'https://api.elevenlabs.io/v1/sound-generation';
 const MODEL_ID = 'eleven_text_to_sound_v2';
 const OUTPUT_FORMAT = 'mp3_44100_128';
@@ -37,6 +45,13 @@ export interface CreatureAudioSpec {
   trim?: boolean;
   /** Optional low-shelf sub-bass boost in dB (centered at 85 Hz) for heavy predator weight. */
   bassBoostDb?: number;
+  /** Optional high cut (Hz): a low-pass after generating, for a sound that must carry no whistle or hiss. */
+  lowPassHz?: number;
+  /**
+   * One-shots only: raise to this average (mean) dB instead of normalising the peak, under a -1 dB limiter, limiting at
+   * most `MAX_LIMIT_DB` (stalker-weight-and-clearance D9). `targetDb` is then unused.
+   */
+  targetMeanDb?: number;
   prompt: string;
 }
 
@@ -123,12 +138,13 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt: `${detail}, ${DRY_STEP}`,
   })),
 
-  // 5. Prowl footsteps on sealed concrete — sharp heavy hoof-like clacks + sub-bass floor weight
+  // 5. Prowl footsteps on sealed concrete (stalker-weight-and-clearance D9): a heavy fleshy foot taking real weight, a deep
+  // thud, wet skin and a short claw tick, no hoof; lighter than the juggernaut's step.
   ...[
-    'one sharp hard heavy monster hoof-like claw foot stepping decisively onto a solid concrete warehouse floor, crisp resonant keratin hoof clack paired with a deep sub-bass floor thud',
-    'a heavy predatory alien beast planting one hard cloven hoof-like talon firmly onto sealed concrete, sharp crisp clack transient with heavy low-end bass weight',
-    'one weighty stalking creature hoof-claw striking industrial concrete flooring, sharp bony clack and deep rumbling sub-bass floor impact',
-    'a large blind horror predator taking one heavy measured step on concrete, distinct sharp hard hoof clack with weighty low bass thump',
+    'one heavy bare fleshy monster foot rolling its full weight slowly onto a sealed concrete floor, a long deep dull thud of a big padded sole that settles into the floor, a wet skin slap and one short claw tick',
+    'a large blind predator creature planting one broad leathery foot on concrete, weighty muffled flesh thump, a faint damp skin squelch and a brief hard claw click',
+    'one slow deliberate step of a huge clawed beast on a concrete warehouse floor, soft heavy pad impact with a deep low thud and a tiny crisp claw tap at the toe',
+    'a heavy stalking monster foot pressing slowly down onto bare concrete and bearing its whole weight, a sustained dense fleshy low body thump, wet sole squelch and one short claw tick',
   ].map((detail, i) => ({
     id: `stalker-step-prowl-concrete-${i + 1}`,
     sound: 'stalkerStepProwlConcrete',
@@ -137,18 +153,19 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     promptInfluence: 0.75,
     loop: false,
     targetDb: -2.5,
+    targetMeanDb: -8,
     maxTrimSeconds: 0.52,
     trim: true,
-    bassBoostDb: 6,
-    prompt: `${detail}, heavy bass, sharp hoof attack, ${DRY_STEP}`,
+    bassBoostDb: 5,
+    prompt: `${detail}, heavy low end, fleshy, no hoof, no hoof clack, no boots, ${DRY_STEP}`,
   })),
 
-  // 6. Bound footsteps on sealed concrete — thunderous sharp hoof slams at full sprint
+  // 6. Bound footsteps on sealed concrete (D9): the same foot at a run, a harder slam with grit and more low end.
   ...[
-    'one explosive heavy monster hoof-claw slamming violently onto a solid concrete floor at full sprint, thunderous sub-bass stomp with razor-sharp hard keratin hoof strike',
-    'a massive sprinting horror beast hammering one hard bony hoof down onto industrial concrete, booming low bass impact and sharp loud hoof crack',
-    'one aggressive bounding predator hind hoof stomping hard onto concrete slab, seismic low-end thump and crisp hard hoof clack',
-    'a heavy charging alien creature hoof striking sealed concrete at speed, loud cracking hoof impact with deep chest-rattling bass weight',
+    'one huge bare monster foot slamming onto concrete at a full sprint, hard deep fleshy slam with heavy sub-bass weight, scattered grit and a sharp claw scrape as it pushes off',
+    'a massive predator creature landing one running stride hard on a concrete floor, booming wet flesh impact, low chest thump and a gritty claw skid',
+    'one violent bounding footfall of a big clawed beast on sealed concrete, heavy padded slam, thick low end, dust grit and a quick claw scratch',
+    'a charging horror creature hammering one broad fleshy foot onto concrete at speed, loud deep thud, wet skin slap and claws biting the floor',
   ].map((detail, i) => ({
     id: `stalker-step-bound-concrete-${i + 1}`,
     sound: 'stalkerStepBoundConcrete',
@@ -157,10 +174,11 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     promptInfluence: 0.76,
     loop: false,
     targetDb: -1.2,
+    targetMeanDb: -7,
     maxTrimSeconds: 0.56,
     trim: true,
-    bassBoostDb: 7,
-    prompt: `${detail}, heavy sub-bass, sharp hoof transient, ${DRY_STEP}`,
+    bassBoostDb: 6,
+    prompt: `${detail}, heavy sub-bass, fleshy, no hoof, no boots, ${DRY_STEP}`,
   })),
 
   // 7. Oversized right-hand slam on concrete — heavy braced hoof/talon pound
@@ -236,22 +254,46 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt: `${detail}, no metallic ring, ${DRY_HIT}`,
   })),
 
-  // 11. Arm swing whoosh (wide 1.28 m frantic claw slashes)
+  // 11. Arm swing (D9): one beat of a huge dragon's wing, a deep whump of displaced air and a leathery membrane snap, no
+  // whistle or swish; its highs cut after generating.
   ...[
-    'a huge heavy mutated monster arm slashing rapidly through the air, dense low-mid air whoosh with subtle wet fleshy whip of long claws',
-    'one violent wide swipe of a massive clawed beast limb cutting air fast, deep heavy whoosh and taut sinew snap',
-    'a giant predatory creature arm whipping sideways through dark air, thick forceful air swoosh with faint organic flesh rustle',
+    'one single powerful beat of a huge dragon wing, a deep whump of displaced air and a leathery membrane snap, heavy low air pressure',
+    'a giant leathery bat-like wing thrown down once with great force, a dense low whoomp of air and a taut skin membrane crack',
+    'one heavy sweep of an enormous creature wing through still air, a deep thick air thump with a dry leathery flap',
   ].map((detail, i) => ({
     id: `stalker-arm-swing-${i + 1}`,
     sound: 'stalkerArmSwing',
     file: `stalker-arm-swing-${i + 1}.mp3`,
     duration: 0.75,
-    promptInfluence: 0.68,
+    promptInfluence: 0.7,
     loop: false,
     targetDb: -5.0,
+    targetMeanDb: -8,
     maxTrimSeconds: 0.65,
     trim: true,
-    prompt: `${detail}, ${DRY_HIT}`,
+    bassBoostDb: 3,
+    lowPassHz: 3200,
+    prompt: `${detail}, single wing beat only, no whistle, no swish, no sword, no wind howl, dry close-mic horror creature foley, no reverb, no voice, no music`,
+  })),
+
+  // 11b. Alert shriek (D9): a big predator locking onto a sound, loud, piercing and ragged with a throaty low body under it.
+  ...[
+    'a huge blind predator creature letting out one loud piercing ragged shriek as it locks onto a sound, a raw tearing high scream with a deep throaty growl under it',
+    'a monstrous horror beast screeching once, sharp and earsplitting, a rasping torn-throat shriek over a heavy low chest rumble, startled and hunting',
+    'one sudden violent shriek of a large alien predator hearing its prey, a shrill ragged cry cracking into a rough throaty snarl underneath',
+  ].map((detail, i) => ({
+    id: `stalker-alert-shriek-${i + 1}`,
+    sound: 'stalkerAlertShriek',
+    file: `stalker-alert-shriek-${i + 1}.mp3`,
+    duration: 1.3,
+    promptInfluence: 0.74,
+    loop: false,
+    targetDb: -1.0,
+    targetMeanDb: -6,
+    maxTrimSeconds: 1.2,
+    trim: true,
+    bassBoostDb: 3,
+    prompt: `${detail}, ${DRY_VOCAL}`,
   })),
 
   // 12. Blind alert / coil vocalisation — deep bassy raptor-like clicking & throat rattle
@@ -438,6 +480,7 @@ function polishClip(filePath: string, spec: CreatureAudioSpec): string {
   if (spec.bassBoostDb && spec.bassBoostDb > 0) {
     preFilters.push(`bass=g=${spec.bassBoostDb}:f=85:w=0.6`);
   }
+  if (spec.lowPassHz) preFilters.push(`lowpass=f=${spec.lowPassHz}:poles=2`, `lowpass=f=${spec.lowPassHz}:poles=2`);
 
   // Pass 1: mono 44.1 kHz WAV with optional leading-silence trim & duration cap.
   execFileSync(
@@ -470,8 +513,15 @@ function polishClip(filePath: string, spec: CreatureAudioSpec): string {
     const fadeDur = Math.min(0.05, dur * 0.2);
     const fadeStart = Math.max(0, dur - fadeDur);
     postFilters.push(`afade=t=out:st=${fadeStart.toFixed(4)}:d=${fadeDur.toFixed(4)}`);
-    const gainDb = vol ? spec.targetDb - vol.max : 0;
-    if (Math.abs(gainDb) >= 0.5) postFilters.push(`volume=${gainDb.toFixed(2)}dB`);
+    if (spec.targetMeanDb !== undefined) {
+      // Toward the average, pushing the peaks into a -1 dB limiter by no more than MAX_LIMIT_DB.
+      const gainDb = vol ? Math.min(spec.targetMeanDb - vol.mean, PEAK_CEILING_DB - vol.max + MAX_LIMIT_DB) : 0;
+      if (Math.abs(gainDb) >= 0.5) postFilters.push(`volume=${gainDb.toFixed(2)}dB`);
+      postFilters.push(`alimiter=limit=${Math.pow(10, PEAK_CEILING_DB / 20).toFixed(4)}:attack=1:release=40:level=0`);
+    } else {
+      const gainDb = vol ? spec.targetDb - vol.max : 0;
+      if (Math.abs(gainDb) >= 0.5) postFilters.push(`volume=${gainDb.toFixed(2)}dB`);
+    }
   }
 
   // Pass 2: final normalized mono 44.1 kHz MP3.
@@ -539,8 +589,25 @@ async function generateOne(spec: CreatureAudioSpec, apiKey: string, force: boole
   return 'generated';
 }
 
+/** Rewrite the loudness manifest: average and peak dB of every manifest file present, by file name. */
+function writeLoudness(): void {
+  const out: Record<string, { mean: number; peak: number }> = {};
+  for (const spec of [...CREATURE_AUDIO_MANIFEST].sort((a, b) => a.file.localeCompare(b.file))) {
+    const path = join(OUT_DIR, spec.file);
+    if (!existsSync(path)) continue;
+    const v = detectVolume(path);
+    if (v) out[spec.file] = { mean: v.mean, peak: v.max };
+  }
+  writeFileSync(LOUDNESS_PATH, `${JSON.stringify(out, null, 2)}\n`);
+  console.log(`Loudness of ${Object.keys(out).length} files -> src/audio/creatureLoudness.json`);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.includes('--loudness')) {
+    writeLoudness();
+    return;
+  }
   const listOnly = args.includes('--list');
   const force = args.includes('--force');
   const all = args.includes('--all');
@@ -572,6 +639,7 @@ async function main(): Promise<void> {
     else skipped++;
   }
   console.log(`\nDone: ${generated} generated, ${skipped} skipped.`);
+  writeLoudness();
 }
 
 main().catch((err: unknown) => {

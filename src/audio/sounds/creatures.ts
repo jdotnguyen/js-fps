@@ -27,6 +27,8 @@ export const samples = {
   stalkerCoilChitter: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-coil-chitter-${i}.mp3`),
   stalkerSnarl: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-snarl-${i}.mp3`),
   stalkerDistractRoar: [1, 2].map((i) => `assets/audio/creatures/stalker-distract-roar-${i}.mp3`),
+  // Its shriek as it locks onto a sound (stalker-weight-and-clearance D9).
+  stalkerAlertShriek: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-alert-shriek-${i}.mp3`),
   stalkerIdleBed: 'assets/audio/creatures/stalker-idle-bed.mp3',
   stalkerIdlePurr: 'assets/audio/creatures/stalker-idle-purr.mp3',
   // The R06 blade hunter's shrieks on a burst and on a lunge's coil (openspec blade-creature-aggression D8; ElevenLabs,

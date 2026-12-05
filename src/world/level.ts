@@ -58,7 +58,7 @@ import { addMurkTo } from '../render/water/murk.ts';
 import { FloatingJunk } from '../render/water/junk.ts';
 import { applySteadyLights, CAPTURE_LAYER, steadyPatternValue, type CaptureHost } from '../render/roomCaptures.ts';
 import { BOUNCE_SHARE, lerpSh, normaliseProbe } from '../render/roomLightProbe.ts';
-import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel } from './setpieces/index.ts';
+import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel, type SetPiecePhysics } from './setpieces/index.ts';
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
 import { resolveDoorSign } from '../data/doorSigns.ts';
 import type { HighlightSource } from '../render/highlightOverlay.ts';
@@ -1514,6 +1514,11 @@ export class Level implements World, CaptureHost {
   /** Hand loaded body models to any set piece that mounts imported creature geometry. */
   setBodyModels(models: SetPieceBodyModels): void {
     for (const piece of this.setPieces) piece.setBodyModels?.(models);
+  }
+
+  /** Hand the set pieces the physics they may use, once it has loaded with interaction on (null: none). */
+  setPhysics(physics: SetPiecePhysics | null): void {
+    for (const piece of this.setPieces) piece.setPhysics?.(physics);
   }
 
   /** Place a piece: dynamic parts join the room group, static meshes wait for merging. */

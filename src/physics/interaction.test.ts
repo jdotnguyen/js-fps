@@ -11,7 +11,7 @@ import { Level } from '../world/level.ts';
 import { KitRegistry } from '../world/registry.ts';
 import { createRapierEngine } from './rapierAdapter.ts';
 import { PhysicsWorld } from './world.ts';
-import { PhysicsProps, PlayerPusher } from './interaction.ts';
+import { BodyPusher, PhysicsProps, PlayerPusher } from './interaction.ts';
 import { physicsDebris, STATIC_AFTER } from './debris.ts';
 
 // physical-interaction spec, Block 5 tasks 6.1 and 6.3, headless (a stub 2D canvas for the gore system's textures).
@@ -393,5 +393,37 @@ test('instant fallen restore snaps latched vents silently to the floor, and leve
   }
   assert.ok(level.propState('cv')!.pos.y > 3.5, 'cv re-latched at ceiling');
   assert.ok(level.propState('wv')!.pos.z > 7.5, 'wv re-latched at wall');
+  world.destroy();
+});
+
+test('a creature-sized body pusher charging through a crate shoves it aside and keeps its own line, and crouches lower', async () => {
+  // openspec stalker-weight-and-clearance task 5.1 (D7): the Stalker's 0.72 m body, 1.85 m tall, at a 4.5 m/s charge.
+  const level = propLevel();
+  const world = await PhysicsWorld.create(createRapierEngine, level.collision);
+  const props = new PhysicsProps(world, level);
+  const pusher = new BodyPusher(world, 0.72 + 0.12, 1.85);
+  assert.ok(pusher instanceof BodyPusher && new PlayerPusher(world, DEFAULT_MOTOR.radius) instanceof BodyPusher, 'the player pusher is a body pusher');
+  const crate = level.propState('crate_a')!.pos.clone();
+  // The creature's root is scripted (its gait follows its path): the pusher follows it, and nothing it hits moves it.
+  const feet = { x: -3, y: 0, z: 0.2 };
+  let crouched = false;
+  for (let i = 0; i < 80; i++) {
+    feet.x += 4.5 * STEP;
+    pusher.update(feet, i > 40 ? 1.2 : 1.85);
+    world.step(STEP);
+    props.sync(STEP);
+    crouched ||= i > 40;
+  }
+  assert.ok(feet.x > 2.9, 'the line it ran is its own');
+  const moved = level.propState('crate_a')!.pos;
+  assert.ok(moved.distanceTo(crate) > 0.5, `the crate was shoved (${moved.distanceTo(crate).toFixed(2)} m)`);
+  assert.ok(Math.abs(moved.z - crate.z) > 0.3 || moved.x > feet.x - 0.5, 'aside or ahead, out of its way');
+  // Crouched (a 1.2 m capsule), it shoves only what is below 1.2 m: nothing reaches above it.
+  assert.ok(crouched);
+  const top = world.engine.raycast({ x: feet.x, y: 1.6, z: feet.z }, { x: 0, y: -1, z: 0 }, 0.3);
+  assert.equal(top, null, 'nothing of the crouched pusher at 1.3-1.6 m');
+  const low = world.engine.raycast({ x: feet.x, y: 1.1, z: feet.z }, { x: 0, y: -1, z: 0 }, 0.6);
+  assert.ok(low, 'its crouched capsule is there below');
+  pusher.destroy();
   world.destroy();
 });

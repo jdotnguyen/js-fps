@@ -2,7 +2,7 @@ import { Vector3, type Object3D } from 'three';
 import type { MoveMark, StalkerCue } from '../../../actors/creature/hybridGait.ts';
 import { ImpactReporter, type CreatureImpact } from '../../../actors/creature/impactReport.ts';
 import { StalkerAttacker } from '../../../actors/creature/stalkerAttacker.ts';
-import { resolveHorizontal, type ColliderQuery, type MotorConfig, type MotorState } from '../../../actors/motor.ts';
+import { resolveHorizontal, type Aabb, type ColliderQuery, type MotorConfig, type MotorState } from '../../../actors/motor.ts';
 import type { Navigator, P3 } from '../../../ai/nav.ts';
 import { PERCEPTION } from '../../../ai/perception.ts';
 import { ManualCaster, shadowCasters } from '../../../render/shadowCasters.ts';
@@ -20,6 +20,11 @@ export interface KnockOrder {
   approach: P3;
   face: P3;
   limit: number;
+  /**
+   * How it brings the object down from the approach point: a shoulder charge into the face (the default), or a flail of
+   * its claws across it, the first claw to reach the face knocking it over (stalker-weight-and-clearance D5).
+   */
+  style?: 'charge' | 'flail';
   onHit(at: P3): void;
   onMiss?(): void;
   then?(): void;
@@ -36,8 +41,12 @@ interface HunterOptions {
   onStep(at: P3, kind: 'foot' | 'hand'): void;
   onCue?(cue: StalkerCue, at: P3): void;
   onDistractRoar?(at: P3): void;
+  /** It shrieks as it locks onto a sound it heard (stalker-weight-and-clearance D9), at most every `ALERT_SHRIEK_GAP` s. */
+  onAlertShriek?(at: P3): void;
   /** A hard hit on a rack or wall while moving fast (stalker-motion-and-kills D9); the scene picks sparks and sound. */
   onImpact?(impact: CreatureImpact): void;
+  /** A claw swinging through mid-arc, where it is and which way it sweeps (stalker-weight-and-clearance D7). */
+  onSwing?(claw: P3, dir: P3): void;
   onCatch(): void;
 }
 
@@ -46,7 +55,6 @@ const range: Record<FreightNoise, number> = {
   footstep: 7.5, sprint: 18, gunshot: 45,
   tote: 40, grille: 52, hopper: 52, throw: 40,
 };
-const radius = 0.42;
 /** Sniff-search circle around a heard noise, and the least search time worth starting one for (s). */
 const SEARCH_RADIUS = 2.5;
 const SEARCH_MIN_TIME = 0.5;
@@ -54,6 +62,10 @@ const SEARCH_MIN_TIME = 0.5;
 const CHARGE_MIN_PATH = 4;
 /** A knock's run ends this close to its approach point (m); the shoulder-charge covers the rest. */
 const KNOCK_ARRIVE = 0.6;
+/** The least time between two alert shrieks (s), however many noises it hears (D9). */
+export const ALERT_SHRIEK_GAP = 3;
+/** A throw's distraction roar follows its alert shriek by this much (s). */
+export const THROW_ROAR_DELAY = 0.35;
 /** Shoulder-charge speed into a rack (m/s): fast enough for a hard impact report. */
 const KNOCK_RAM_SPEED = 5;
 
@@ -61,6 +73,11 @@ const KNOCK_RAM_SPEED = 5;
 const STALKER_BODY_CFG: MotorConfig = { radius: 0.72, height: 1.85, stepHeight: 0.15, snapDown: 0.25, gravity: 18, jumpSpeed: 0, jumpReach: 0 };
 const STALKER_WAYPOINT_CFG: MotorConfig = { radius: 0.88, height: 1.85, stepHeight: 0.15, snapDown: 0.25, gravity: 18, jumpSpeed: 0, jumpReach: 0 };
 const STALKER_LIMB_CFG: MotorConfig = { radius: 0.22, height: 1.6, stepHeight: 0.1, snapDown: 0.1, gravity: 18, jumpSpeed: 0, jumpReach: 0 };
+/**
+ * Every route is planned with the body's own radius (stalker-weight-and-clearance D2), so it never sets out through a gap
+ * its 1.44 m body cannot pass: the per-frame push-out can only stop it, not route it.
+ */
+const NAV_RADIUS = STALKER_BODY_CFG.radius;
 
 const flatDistance = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.z - b.z);
 const vector = (p: P3) => new Vector3(p.x, p.y, p.z);
@@ -75,12 +92,101 @@ function pushClear(p: { x: number; y: number; z: number }, cfg: MotorConfig, col
   }
 }
 
+/** How far apart (m) a leg's body-fit checks are made, and the slack (m) they allow for a body resting against a face. */
+const FIT_STEP = 0.25;
+const FIT_SLACK = 0.02;
+const FIT_CFG: MotorConfig = { ...STALKER_BODY_CFG, radius: STALKER_BODY_CFG.radius - FIT_SLACK };
+
+/**
+ * Can the body walk straight from `a` to `b` (D2)? The nav's own check casts three lines a radius apart, which misses a
+ * box end beside the leg's end and a post between the lines, so the body's circle is also tried every `FIT_STEP` along
+ * the leg (its start is where it already stands).
+ */
+function bodyFits(nav: Navigator, a: P3, b: P3, colliders?: ColliderQuery): boolean {
+  if (!nav.direct(a, b, NAV_RADIUS)) return false;
+  if (!colliders) return true;
+  const len = flatDistance(a, b);
+  const n = Math.max(1, Math.ceil(len / FIT_STEP));
+  const s: MotorState = { x: 0, y: a.y, z: 0, vy: 0, grounded: true };
+  for (let i = 1; i <= n; i++) {
+    s.x = a.x + ((b.x - a.x) * i) / n;
+    s.z = a.z + ((b.z - a.z) * i) / n;
+    if (resolveHorizontal(s, FIT_CFG, colliders)) return false;
+  }
+  return true;
+}
+
+/** How far past the body's radius a corner detour stands off a box's corner (m), and how many detours deep it may go. */
+const DETOUR_MARGIN = 0.14;
+const DETOUR_DEPTH = 3;
+
+/** The least distance over the floor from the segment a-b to a box (sampled every 10 cm). */
+function segmentBoxDistance(a: P3, b: P3, box: Aabb): number {
+  const n = Math.max(1, Math.ceil(flatDistance(a, b) / 0.1));
+  let least = Infinity;
+  for (let i = 0; i <= n; i++) {
+    const x = a.x + ((b.x - a.x) * i) / n;
+    const z = a.z + ((b.z - a.z) * i) / n;
+    least = Math.min(least, Math.hypot(Math.max(box.min[0] - x, 0, x - box.max[0]), Math.max(box.min[2] - z, 0, z - box.max[2])));
+  }
+  return least;
+}
+
+/**
+ * The legs from `a` to `b` the body fits along (each end point, `b` last): straight when it fits, else round the corner of
+ * the nearest box in the way, stood off it diagonally by the radius and `DETOUR_MARGIN`, `depth` corners deep at most.
+ * The navmesh string-pulls round corners at a man's width, so its legs cut a rack's corner by half the Stalker's body.
+ */
+function detour(nav: Navigator, a: Vector3, b: Vector3, colliders: ColliderQuery | undefined, depth = DETOUR_DEPTH): Vector3[] | null {
+  if (bodyFits(nav, a, b, colliders)) return [b];
+  if (!colliders || depth <= 0) return null;
+  const r = NAV_RADIUS;
+  const boxes = colliders.query(Math.min(a.x, b.x) - r, Math.min(a.z, b.z) - r, Math.max(a.x, b.x) + r, Math.max(a.z, b.z) + r, []);
+  let block: Aabb | null = null;
+  let nearest = r;
+  for (const box of boxes) {
+    if (box.max[1] <= a.y + STALKER_BODY_CFG.stepHeight || box.min[1] >= a.y + STALKER_BODY_CFG.height) continue;
+    const d = segmentBoxDistance(a, b, box);
+    if (d < nearest) {
+      nearest = d;
+      block = box;
+    }
+  }
+  if (!block) return null;
+  const off = r + DETOUR_MARGIN;
+  const corners: Vector3[] = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const c = new Vector3((sx < 0 ? block.min[0] : block.max[0]) + sx * off, a.y, (sz < 0 ? block.min[2] : block.max[2]) + sz * off);
+      const s: MotorState = { x: c.x, y: a.y, z: c.z, vy: 0, grounded: true };
+      if (!resolveHorizontal(s, FIT_CFG, colliders)) corners.push(c);
+    }
+  }
+  corners.sort((p, q) => flatDistance(a, p) + flatDistance(p, b) - (flatDistance(a, q) + flatDistance(q, b)));
+  for (const c of corners) {
+    const head = detour(nav, a, c, colliders, depth - 1);
+    if (!head) continue;
+    const tail = detour(nav, c, b, colliders, depth - 1);
+    if (tail) return [...head, ...tail];
+  }
+  return null;
+}
+
+/**
+ * Headroom probes (stalker-weight-and-clearance D3): the lowest underside of any solid over a disc of `HEADROOM_REACH` m
+ * about a point (the body's shoulders) whose bottom is over `HEADROOM_FLOOR` m off the floor. Answers are cached on a
+ * `HEADROOM_CELL` m grid while the root moves less than that from where the cache began.
+ */
+const HEADROOM_REACH = 0.45;
+const HEADROOM_FLOOR = 0.3;
+const HEADROOM_CELL = 0.25;
+
 /** Searches the floor beside a shelf or hopper when an impact lands inside its footprint, biasing waypoints toward aisle centerlines. */
 function approach(nav: Navigator, from: P3, target: P3, colliders?: ColliderQuery): Vector3[] | null {
   const start = vector(from);
   const goal = vector(target).setY(start.y);
   const tryPoint = (p: P3) => {
-    const steps = nav.findPath(start, p, { radius });
+    const steps = nav.findPath(start, p, { radius: NAV_RADIUS });
     if (!steps?.length) return null;
     const path = [start];
     for (let i = 0; i < steps.length; i++) {
@@ -89,14 +195,10 @@ function approach(nav: Navigator, from: P3, target: P3, colliders?: ColliderQuer
       if (colliders && i < steps.length - 1) pushClear(next, STALKER_WAYPOINT_CFG, colliders);
       const prev = path[path.length - 1]!;
       if (flatDistance(prev, next) < 0.01) continue;
-      if (!nav.direct(prev, next, radius)) {
-        // Fallback to un-nudged step if nudge crossed a narrow opening.
-        const raw = vector(steps[i]!).setY(start.y);
-        if (!nav.direct(prev, raw, radius)) return null;
-        path.push(raw);
-      } else {
-        path.push(next);
-      }
+      // Round any corner the leg cuts; failing that, the un-nudged step (the nudge may have crossed a narrow opening).
+      const legs = detour(nav, prev, next, colliders) ?? detour(nav, prev, vector(steps[i]!).setY(start.y), colliders);
+      if (!legs) return null;
+      path.push(...legs);
     }
     return path;
   };
@@ -126,6 +228,11 @@ export class FreightHunter {
   private pending: { kind: FreightNoise; at: P3 } | null = null;
   private phase: HuntState = 'waiting';
   private timer = 0;
+  /** Its own clock (s), for the shriek's gap. */
+  private clock = 0;
+  private lastShriek = -Infinity;
+  /** A throw's roar still to come (s), or -1. */
+  private roarIn = -1;
   private focus: FreightNoise | null = null;
   /** Where the noise it is searching came from. */
   private focusAt: Vector3 | null = null;
@@ -157,6 +264,8 @@ export class FreightHunter {
   });
   private unregisterCaster: (() => void) | null = null;
   private readonly options: HunterOptions;
+  private readonly headroomCache = new Map<number, number>();
+  private readonly headroomFrom = new Vector3(Infinity, 0, Infinity);
 
   constructor(options: HunterOptions, load = loadModel) {
     this.options = options;
@@ -170,9 +279,11 @@ export class FreightHunter {
       this.unregisterCaster = shadowCasters.add(this.caster);
       model.onFootfall = (_side, kind, at) => options.onStep(at, kind);
       model.onCue = (cue, at) => options.onCue?.(cue, at);
+      model.onSwing = (_arm, claw, dir) => options.onSwing?.(claw, dir);
       model.onBlow = (kind, at) => {
-        if (kind === 'impact') this.knockImpact(at);
+        if (kind === 'impact' || kind === 'flail') this.knockImpact(at);
       };
+      if (options.colliders) model.gait.headroom = (x, z) => this.headroomAt(x, z);
       this.reset(this.open);
       if (wasDormant) this.setDormant(true);
       else if (pending) this.hear(pending.kind, pending.at);
@@ -180,6 +291,8 @@ export class FreightHunter {
   }
 
   get state(): HuntState { return this.phase; }
+  /** The route it last planned to run or prowl (tests: every leg of it fits its body). */
+  get route(): readonly Readonly<P3>[] { return this.path; }
   /**
    * The Stalker as a kill's attacker (stalker-motion-and-kills D5, D8), or null until its model has loaded. A level
    * registers it with its NPC director (`registerAttacker('stalker', () => hunter.attacker)`); while a kill holds it, the
@@ -190,6 +303,10 @@ export class FreightHunter {
     this.killAdapter ??= new StalkerAttacker(this.model);
     return this.killAdapter;
   }
+  /** Its body is out in the hall (loaded, shown, not dormant): what can shove props. */
+  get bodyOut(): boolean { return !!this.model && !this.dead && !this.dormant && this.model.root.visible; }
+  /** It is crouched under low headroom (D3). */
+  get crouching(): boolean { return this.model?.gait.crouching ?? false; }
   get position(): Readonly<P3> { return this.model?.root.position ?? (this.open ? this.options.grille : this.options.home); }
   get isActive(): boolean { return !this.dormant && !this.dead && this.phase !== 'waiting'; }
 
@@ -294,7 +411,35 @@ export class FreightHunter {
     this.model.update(0);
   }
 
+  /** Clear height (m) over the floor at a point, for the gait's crouch (D3). */
+  private headroomAt(x: number, z: number): number {
+    const col = this.options.colliders;
+    if (!col) return Infinity;
+    const root = this.model?.root.position;
+    if (root && flatDistance(root, this.headroomFrom) >= HEADROOM_CELL) {
+      this.headroomCache.clear();
+      this.headroomFrom.copy(root);
+    }
+    const ix = Math.round(x / HEADROOM_CELL);
+    const iz = Math.round(z / HEADROOM_CELL);
+    const key = ix * 100003 + iz;
+    const known = this.headroomCache.get(key);
+    if (known !== undefined) return known;
+    const floor = this.options.home.y;
+    const cx = ix * HEADROOM_CELL;
+    const cz = iz * HEADROOM_CELL;
+    let least = Infinity;
+    for (const box of col.query(cx - HEADROOM_REACH, cz - HEADROOM_REACH, cx + HEADROOM_REACH, cz + HEADROOM_REACH, [])) {
+      if (box.min[1] > floor + HEADROOM_FLOOR) least = Math.min(least, box.min[1] - floor);
+    }
+    this.headroomCache.set(key, least);
+    return least;
+  }
+
   reset(openGrille = false): void {
+    this.headroomCache.clear();
+    this.roarIn = -1;
+    this.lastShriek = -Infinity;
     this.scripted = false;
     this.open = openGrille;
     this.knockOrder = null;
@@ -352,14 +497,17 @@ export class FreightHunter {
     this.focusAt = vector(at);
     this.searching = false;
     if (kind === 'grille') this.open = true;
-    if (kind === 'throw') {
-      // Thrown distractions piss the Stalker off into a loud echoing roar before it charges!
-      this.options.onDistractRoar?.(this.position);
-    }
+    // Thrown distractions piss it off into a loud echoing roar just after its shriek, before it charges.
+    if (kind === 'throw') this.roarIn = THROW_ROAR_DELAY;
     if (movingAfterSteps) this.depart();
     else {
       this.phase = 'orient';
-      this.timer = kind === 'tote' ? 0.7 : kind === 'hopper' || kind === 'throw' ? 0.52 : 0.38;
+      if (this.clock - this.lastShriek >= ALERT_SHRIEK_GAP) {
+        this.lastShriek = this.clock;
+        this.options.onAlertShriek?.(this.position);
+      }
+      // Long enough for the slower coil to settle before it sets off (stalker-weight-and-clearance D4: about ×1.6).
+      this.timer = kind === 'tote' ? 1.1 : kind === 'hopper' || kind === 'throw' ? 0.85 : 0.6;
       this.model.acts.stop();
       this.model.gait.coil(vector(at));
     }
@@ -402,24 +550,26 @@ export class FreightHunter {
 
   /**
    * The run to a knock's approach point: the cleared route `approach` gives when it can, else the nav graph's own steps
-   * (a corner the cleared route judges too tight, such as row 3's west end by the chute switch; the per-frame push-out
-   * still keeps the body out of the racks).
+   * when every leg of them fits the body (D2). Neither: no run, and the object stays put.
    */
   private knockPath(from: Vector3, goal: P3): Vector3[] | null {
     const nav = this.options.nav();
     const cleared = approach(nav, from, goal, this.options.colliders);
     if (cleared) return cleared;
-    const steps = nav.findPath(from, vector(goal), { radius });
+    const steps = nav.findPath(from, vector(goal), { radius: NAV_RADIUS });
     if (!steps?.length) return null;
-    return [from, ...steps.map((p) => vector(p).setY(from.y))];
+    const path = [from, ...steps.map((p) => vector(p).setY(from.y))];
+    for (let i = 1; i < path.length; i++) if (!bodyFits(nav, path[i - 1]!, path[i]!, this.options.colliders)) return null;
+    return path;
   }
 
   private ram(model: Stalker, order: KnockOrder): void {
     this.knockStage = 'ram';
-    model.gait.shoulderCharge(vector(order.face), { speed: KNOCK_RAM_SPEED });
+    if (order.style === 'flail') model.gait.flail(vector(order.face));
+    else model.gait.shoulderCharge(vector(order.face), { speed: KNOCK_RAM_SPEED });
   }
 
-  /** The shoulder landed: the object goes over now, the Stalker rebounds, then the hunt resumes (`then`). */
+  /** The shoulder or the claw landed: the object goes over now, the Stalker recovers, then the hunt resumes (`then`). */
   private knockImpact(at: Vector3): void {
     const order = this.knockOrder;
     if (!order || this.knockStage !== 'ram') return;
@@ -457,7 +607,8 @@ export class FreightHunter {
     this.phase = 'search';
     this.searching = false;
     this.timer = this.focus === 'throw' || this.focus === 'hopper' ? 10 : 6;
-    this.model!.gait.sweep(this.model!.acts);
+    // No rearing up under a low deck: crouched, it goes straight to its sniff-search (D3).
+    if (!this.model!.gait.crouching) this.model!.gait.sweep(this.model!.acts);
   }
 
   /** After the sweep: sniff-search around the noise point (only along legs the hall lets it walk), then a living stand. */
@@ -466,13 +617,9 @@ export class FreightHunter {
     const center = this.focusAt ?? vector(this.position);
     const nav = this.options.nav();
     const colliders = this.options.colliders;
-    model.gait.search(center.clone().setY(this.options.home.y), SEARCH_RADIUS, this.timer, {
-      canReach: (from, to) => {
-        if (!nav.direct(from, to, radius)) return false;
-        if (!colliders) return true;
-        const s: MotorState = { x: to.x, y: this.options.home.y, z: to.z, vy: 0, grounded: true };
-        return !resolveHorizontal(s, STALKER_BODY_CFG, colliders);
-      },
+    const y = this.options.home.y;
+    model.gait.search(center.clone().setY(y), SEARCH_RADIUS, this.timer, {
+      canReach: (from, to) => bodyFits(nav, { x: from.x, y, z: from.z }, { x: to.x, y, z: to.z }, colliders),
     });
   }
 
@@ -482,7 +629,10 @@ export class FreightHunter {
     const next = this.patrolToHome ? (this.open ? this.options.grille : this.options.home) : this.options.patrol;
     this.patrolToHome = !this.patrolToHome;
     const path = approach(this.options.nav(), vector(this.position).setY(this.options.home.y), next, this.options.colliders);
-    if (path && path.length > 1) this.model!.gait.prowl(path);
+    if (path && path.length > 1) {
+      this.path = path;
+      this.model!.gait.prowl(path);
+    }
     this.timer = 1;
   }
 
@@ -518,6 +668,11 @@ export class FreightHunter {
   update(dt: number, playerFeet: P3 | null): void {
     const model = this.model;
     if (!model || this.dead || this.dormant || dt <= 0) return;
+    this.clock += dt;
+    if (this.roarIn >= 0 && (this.roarIn -= dt) < 0) {
+      this.roarIn = -1;
+      this.options.onDistractRoar?.(this.position);
+    }
     this.impacts.advance(dt);
     model.update(dt);
     // Its limbs move every frame it is out (even standing, it breathes and sways), so its shadow redraws with it.

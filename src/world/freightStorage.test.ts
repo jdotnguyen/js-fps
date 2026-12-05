@@ -107,15 +107,24 @@ test('freight_storage enforces Hybrid-C Mezzanine blocking on arrival, 250+ Hopp
     events.emit('freight:hoist' as never, { pose: 'parked', instant: true } as never);
     assert.ok(walkEast(11.0, 11.1) > 17.5, 'Lane 3 center aisle opens cleanly once Mezzanine hoist lifts container');
 
-    // Both rack knockdowns leave the northern half of Lane 3 (z = 9.8) passable for the Act 4 escape!
+    // After both knockdowns Josh still gets out (stalker-weight-and-clearance D6): rack_b lies across the centre aisle's
+    // east half (x 17.7-24.7, z 8.0-12.8) and rack_a over its west half's far side (z 11.65-14.45), so from the stair's
+    // foot he runs west along the north lane past rack_b's end, through the gap between the wings into the aisle, and
+    // along its near side to the grille.
     events.emit('freight:rack_knock' as never, { id: 'rack_a', knocked: true, instant: true } as never);
     events.emit('freight:rack_knock' as never, { id: 'rack_b', knocked: true, instant: true } as never);
-    const escapeWest = (): number => {
-      const b: MotorState = { x: 18.0, y: 0, z: 9.8, vy: 0, grounded: true };
-      for (let i = 0; i < 240; i++) moveBody(b, -3.5 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
-      return b.x;
-    };
-    assert.ok(escapeWest() < 5.0, 'northern center corridor stays cleanly passable even after both rack knockdowns');
+    const josh: MotorState = { x: 27.15, y: 0, z: 3.2, vy: 0, grounded: true };
+    for (const [x, z] of [[25.1, 3.7], [25.1, 4.9], [15.5, 4.9], [15.5, 9.8], [4.0, 9.8]] as const) {
+      for (let i = 0; i < 600 && Math.hypot(x - josh.x, z - josh.z) > 0.05; i++) {
+        const d = Math.hypot(x - josh.x, z - josh.z);
+        const step = Math.min(3.5 / 60, d);
+        moveBody(josh, ((x - josh.x) / d) * step, ((z - josh.z) / d) * step, 1 / 60, DEFAULT_MOTOR, colliders);
+      }
+      assert.ok(Math.hypot(x - josh.x, z - josh.z) < 0.1, `Josh's escape reaches (${x}, ${z}) after both knockdowns (stopped at ${josh.x.toFixed(2)}, ${josh.z.toFixed(2)})`);
+    }
+    const lying = (x: number, z: number) => colliders.query(x - 0.01, z - 0.01, x + 0.01, z + 0.01, []).some((b) => b.max[1] > 0.3 && b.min[1] < 1.5);
+    assert.ok(lying(21.2, 10.5) && lying(21.2, 12.5), 'rack_b lies south across the centre aisle');
+    assert.ok(!lying(21.2, 5.0), 'and leaves the north lane clear');
 
     // Exit grille blocks when closed, walks into calm vestibule when open.
     const exit = level.anchor('freight_exit')!;
@@ -153,10 +162,86 @@ test('freight_storage enforces Hybrid-C Mezzanine blocking on arrival, 250+ Hopp
 
     // PlayerMotor climbs the North stair (the only one, design 16) smoothly to +2.2 m without jumping.
     for (const [label, startZ, dirZ] of [['North stair', 3.4, 1]] as const) {
-      const body: MotorState = { x: 27.45, y: 0, z: startZ, vy: 0, grounded: true };
+      const body: MotorState = { x: 27.15, y: 0, z: startZ, vy: 0, grounded: true };
       for (let i = 0; i < 140; i++) moveBody(body, 0, (dirZ * 3.2) / 60, 1 / 60, DEFAULT_MOTOR, colliders);
       assert.ok(body.y >= 2.15 && body.y <= 2.26, `${label} climbs cleanly to +2.2 m Mezzanine deck (reached y=${body.y.toFixed(2)})`);
     }
+  } finally {
+    level.dispose();
+  }
+});
+
+test('the north stair is 1.2 m wide: the Stalker fits between its wall-side rail and the wall, and Josh still climbs and descends it', () => {
+  // openspec stalker-weight-and-clearance task 2.1 (D1). Authored frame: the hall's wall behind the stair is at x 29.75.
+  const { level } = build();
+  try {
+    const colliders = level.playerWorld.colliders as CollisionWorld;
+    const WALL = 29.75;
+    // The stair runs z 3.98-7.38; across it, from the wall toward the hall, the first thing met is its wall-side rail.
+    for (const z of [4.2, 5.6, 7.1]) {
+      const hit = colliders.raycast(WALL - 0.05, 1.0, z, -1, 0, 0, 4);
+      assert.ok(hit, `the stair's rail is there at z ${z}`);
+      const gap = hit.distance + 0.05;
+      assert.ok(gap >= 1.85 && gap <= 1.95, `gap from the wall-side rail to the wall at z ${z}: ${gap.toFixed(2)} m`);
+      const low = colliders.raycast(WALL - 0.05, 0.25, z, -1, 0, 0, 4);
+      assert.ok(!low || low.distance + 0.05 >= 1.85, `nothing lower in the gap at z ${z} (${low ? (low.distance + 0.05).toFixed(2) : 'none'} m)`);
+    }
+    // A Stalker-sized body walks the gap behind the stair, from under the deck past the stair's foot.
+    const stalker = { ...DEFAULT_MOTOR, radius: 0.72, height: 1.85, stepHeight: 0.15 };
+    const body: MotorState = { x: (WALL + 27.87) / 2, y: 0, z: 10, vy: 0, grounded: true };
+    // 7.8 m south, past the stair's foot (z 3.98) and short of the low crate at z 1.18 by the wall.
+    for (let i = 0; i < 5.2 * 60; i++) moveBody(body, 0, -1.5 / 60, 1 / 60, stalker, colliders);
+    assert.ok(body.z < 2.6 && body.y < 0.05, `through the gap behind the stair (at ${body.x.toFixed(2)}, ${body.z.toFixed(2)})`);
+    assert.ok(Math.abs(body.x - (WALL + 27.87) / 2) < 0.05, `not pushed aside (x ${body.x.toFixed(2)})`);
+    // Josh climbs the narrower stair and comes back down it.
+    const josh: MotorState = { x: 27.15, y: 0, z: 3.4, vy: 0, grounded: true };
+    for (let i = 0; i < 140; i++) moveBody(josh, 0, 3.2 / 60, 1 / 60, DEFAULT_MOTOR, colliders);
+    assert.ok(josh.y >= 2.15 && josh.y <= 2.26, `up on the deck (y ${josh.y.toFixed(2)})`);
+    for (let i = 0; i < 140; i++) moveBody(josh, 0, -3.2 / 60, 1 / 60, DEFAULT_MOTOR, colliders);
+    assert.ok(josh.y < 0.05 && josh.z < 3.6, `back down on the floor (y ${josh.y.toFixed(2)}, z ${josh.z.toFixed(2)})`);
+    assert.ok(Math.abs(josh.x - 27.15) < 0.05, 'the rails keep him on the treads');
+  } finally {
+    level.dispose();
+  }
+});
+
+test("the Stalker's patrol point is open floor at least 1 m from everything, and the cart and its canister stand clear of rack_b's fall and the centre aisle", () => {
+  // openspec stalker-weight-and-clearance task 2.2 (D8). Authored frame: the centre aisle runs z 8.0-14.2 between the rows,
+  // and rack_b (x 17.7-24.7) falls south across it into z 7.75-12.8.
+  const { level, events } = build();
+  try {
+    const colliders = level.playerWorld.colliders as CollisionWorld;
+    const patrol = level.anchor('freight_patrol')!.pos;
+    assert.ok(Number.isFinite(patrol.x) && Number.isFinite(patrol.z), "the patrol anchor is placed");
+    const nearest = (): number => {
+      let least = Infinity;
+      for (const c of colliders.query(patrol.x - 3, patrol.z - 3, patrol.x + 3, patrol.z + 3, [])) {
+        if (c.max[1] <= 0.05 || c.min[1] >= 1.85) continue;
+        least = Math.min(least, Math.hypot(Math.max(c.min[0] - patrol.x, 0, patrol.x - c.max[0]), Math.max(c.min[2] - patrol.z, 0, patrol.z - c.max[2])));
+      }
+      return least;
+    };
+    for (const pose of ['arrival', 'parked'] as const) {
+      events.emit('freight:hoist' as never, { pose, instant: true } as never);
+      level.update(0, 0.016, new THREE.Vector3(26.8, 3.82, 11.2), false);
+      assert.ok(nearest() >= 1.0, `hoist ${pose}: the patrol point is ${nearest().toFixed(2)} m from a collider`);
+    }
+    events.emit('freight:rack_knock' as never, { id: 'rack_a', knocked: true, instant: true } as never);
+    events.emit('freight:rack_knock' as never, { id: 'rack_b', knocked: true, instant: true } as never);
+    assert.ok(nearest() >= 1.0, `racks down: the patrol point is ${nearest().toFixed(2)} m from a collider`);
+    assert.ok(patrol.z > 8.0 + 1 && patrol.z < 14.2 - 1, `it stands in the centre aisle (${patrol.x}, ${patrol.z})`);
+
+    const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
+    const cart = (hall.props ?? []).find((p) => p.kit === 'freight_cart')!;
+    const can = level.physicsProps().find((p) => p.id === 'freight_throw_can_c')!;
+    assert.ok(cart && can, 'the cart and canister c are in the hall');
+    // The cart's collider: 2.08 x 1.08 m about its position (turned 180°, square to the rows).
+    const [cx, , cz] = cart.pos;
+    assert.ok(cz - 0.54 > 12.8 + 0.15, `the cart (z ${(cz - 0.54).toFixed(2)}-${(cz + 0.54).toFixed(2)}) stands clear of rack_b's fall`);
+    assert.ok(cz + 0.54 < 14.2, 'and against the row south of the aisle, not out in it');
+    const canAt = can.object.getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs(canAt.x - cx) < 1.0 && Math.abs(canAt.z - cz) < 0.5 && canAt.y > 0.2, `canister c stands on the cart (${canAt.x.toFixed(2)}, ${canAt.y.toFixed(2)}, ${canAt.z.toFixed(2)})`);
+    assert.ok(Math.hypot(cx - patrol.x, cz - patrol.z) > 3, 'away from the patrol point');
   } finally {
     level.dispose();
   }
@@ -709,8 +794,11 @@ test('the stair lamp hangs from the ceiling beside the north stair, clear of hea
     assert.equal(lamps.length, 1, 'one stair lamp, by the only stair');
     const lamp = lamps[0]!;
     const w = lamp.getWorldPosition(new THREE.Vector3());
-    // The north stair runs x 26.55-28.35, z 3.98-7.38: the lamp hangs just off its west side, over the hall floor.
-    assert.ok(w.x > 25.6 && w.x < 26.5 && w.z > 4.0 && w.z < 6.0, `beside the stair (${w.x.toFixed(2)}, ${w.z.toFixed(2)})`);
+    // The north stair runs x 26.55-27.75, z 3.98-7.38, its hall-side rail at x 26.43: the lamp hangs a metre or more off
+    // that side over the hall floor, so it falls clear of the rail and the lunge onto it never reaches over it
+    // (stalker-weight-and-clearance D5).
+    assert.ok(w.x > 24.9 && w.x < 25.6 && w.z > 4.0 && w.z < 6.0, `beside the stair (${w.x.toFixed(2)}, ${w.z.toFixed(2)})`);
+    assert.ok(26.43 - w.x >= 0.8, `clear of the rail (${(26.43 - w.x).toFixed(2)} m)`);
     assert.ok(w.z < 7.38, 'north of the catwalk');
     const rim = w.y - 2.4;
     assert.ok(rim > 2.2 + 1.8 + 0.3, `its shade hangs at ${rim.toFixed(2)} m, over a head on the stair`);
@@ -735,6 +823,7 @@ test('the stair lamp hangs from the ceiling beside the north stair, clear of hea
       if ((o as THREE.Mesh).isMesh && o.visible) box.expandByObject(o);
     });
     assert.ok(box.min.y > -0.08 && box.max.y < 0.7, `it lies on the floor (y ${box.min.y.toFixed(2)}..${box.max.y.toFixed(2)})`);
+    assert.ok(box.max.x < 26.43 - 0.3, `and clear of the stair's rail (to x ${box.max.x.toFixed(2)})`);
     assert.equal(heap!.visible, true, 'its torn chain lies beside it');
     // Others are left alone, and a restore hangs it back up.
     const others = find().length;

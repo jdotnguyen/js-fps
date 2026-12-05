@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { LimbKind } from '../../actors/creature/gait.ts';
-import { HybridGait, type BlowKind, type StalkerCue } from '../../actors/creature/hybridGait.ts';
+import { HybridGait, type BlowKind, type StalkerCue, type SwingArm } from '../../actors/creature/hybridGait.ts';
 import type { LimbSide } from '../../actors/creature/limbIk.ts';
 import type { CreatureRig } from '../../actors/creature/rig.ts';
 import { SequencePlayer } from '../../actors/creature/sequences.ts';
@@ -33,6 +33,8 @@ export class Stalker {
   onCue: ((cue: StalkerCue, at: THREE.Vector3) => void) | null = null;
   /** Called once per blow a move lands: a lunge's strike (the claw hand) or a shoulder-charge's impact (the lead shoulder). */
   onBlow: ((kind: BlowKind, at: THREE.Vector3) => void) | null = null;
+  /** Called mid-arc on each claw swing of a flail, with the claw and the swing's direction (stalker-weight-and-clearance D5). */
+  onSwing: ((arm: SwingArm, claw: THREE.Vector3, dir: THREE.Vector3) => void) | null = null;
   /**
    * A kill holds the body (stalker-motion-and-kills D8): its own controller (`FreightHunter`) gives no orders while this is
    * set, but still calls `update`.
@@ -86,6 +88,7 @@ export class Stalker {
     this.gait.onTouchdown = (side, at, kind) => this.onFootfall?.(side, kind, at);
     this.gait.onCue = (cue, at) => this.onCue?.(cue, at);
     this.gait.onBlow = (kind, at) => this.onBlow?.(kind, at);
+    this.gait.onSwing = (arm, claw, dir) => this.onSwing?.(arm, claw, dir);
     this.acts = new SequencePlayer(this.rig, STALKER_POSES);
     this.gait.acts = this.acts;
   }

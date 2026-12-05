@@ -37,8 +37,27 @@ export interface SetPieceLevel {
   readonly baseUrl?: string;
 }
 
+/**
+ * The physics a set piece may use once the engine has loaded with physical interaction on (stalker-weight-and-clearance
+ * D7). Never given with it off, so a piece plays the same without it, throwing nothing.
+ */
+export interface SetPiecePhysics {
+  /** A kinematic capsule `radius` m wide and `height` m tall that shoves props and is never pushed back. */
+  bodyPusher(radius: number, height: number): SetPiecePusher;
+  /** `PhysicsProps.knock`: knock the loose props within `reach` m of `from`, each once per `done` set. */
+  knock(from: P3, travel: P3, reach: number, strength: number, done: Set<string>, style?: 'walk' | 'swing'): void;
+}
+
+/** A body pusher a set piece owns: follow the feet each step (a new height for a crouch), destroy when done. */
+export interface SetPiecePusher {
+  update(feet: P3, height?: number): void;
+  destroy(): void;
+}
+
 /** A set piece wired into one built level. */
 export interface SetPieceInstance {
+  /** The physics world is ready (or gone: null); see `SetPiecePhysics`. */
+  setPhysics?(physics: SetPiecePhysics | null): void;
   /** Called once imported body models finish loading, so set pieces can swap in real creature geometry. */
   setBodyModels?(models: SetPieceBodyModels): void;
   /** Creature bodies this piece lends the kill system as attackers (`NpcDirector.registerAttacker`), by kill id. */

@@ -3,7 +3,7 @@ import { labBFloor } from './labBFloor.ts';
 import { r06CeilingClaw } from './r06CeilingClaw.ts';
 import type { SetPiece } from './types.ts';
 
-export type { SetPiece, SetPieceBodyModels, SetPieceInstance, SetPieceLevel } from './types.ts';
+export type { SetPiece, SetPieceBodyModels, SetPieceInstance, SetPieceLevel, SetPiecePhysics, SetPiecePusher } from './types.ts';
 
 /**
  * Every set piece, attached in this order once a level's rooms are built (content-layout spec, design D7). Kept by

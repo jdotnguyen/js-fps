@@ -27,39 +27,59 @@ export const PUSHER_HEIGHT = 1.7;
 /** A move longer than this in one step is a teleport (respawn, scripted placement): rebuild instead of sweeping. */
 const TELEPORT = 1;
 
-export class PlayerPusher {
+/** A change in a body pusher's height smaller than this (m) keeps its capsule; a bigger one rebuilds it. */
+const HEIGHT_STEP = 0.1;
+
+/**
+ * An invisible kinematic capsule (plus a low boot box) following a walker's feet: it shoves dynamic bodies aside and
+ * nothing pushes it back, so the walker is never slowed (stalker-weight-and-clearance D7). `PlayerPusher` is the player's;
+ * a creature gets one of its own size, its height following a crouch.
+ */
+export class BodyPusher {
   private readonly world: PhysicsWorld;
-  private readonly radius: number;
+  readonly radius: number;
+  private height: number;
+  private builtHeight = 0;
   private body: BodyHandle | null = null;
   private generation = -1;
   private readonly last = new THREE.Vector3();
   private readonly t: Transform = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 
-  /** `motorRadius`: the player motor's radius; the capsule adds `PUSHER_MARGIN`. */
-  constructor(world: PhysicsWorld, motorRadius: number) {
+  /** `radius` and `height` (m) of the capsule itself. */
+  constructor(world: PhysicsWorld, radius: number, height = PUSHER_HEIGHT) {
     this.world = world;
-    this.radius = motorRadius + PUSHER_MARGIN;
+    this.radius = radius;
+    this.height = height;
   }
 
-  /** Follow the player's feet. Call once per fixed step, before the physics step, so this step's pushes use it. */
-  update(feet: { x: number; y: number; z: number }): void {
+  /**
+   * Follow the feet (and, given one, a new height: a crouch). Call once per fixed step, before the physics step, so this
+   * step's pushes use it.
+   */
+  update(feet: { x: number; y: number; z: number }, height = this.height): void {
     const e = this.world.engine;
-    const center = { x: feet.x, y: feet.y + PUSHER_HEIGHT / 2, z: feet.z };
+    this.height = height;
+    // A capsule is never shorter than its width: lower than that (a wide body crouched), it sinks into the floor (which a
+    // kinematic body ignores) so its top stays at `height`.
+    const halfHeight = Math.max(0.05, this.height / 2 - this.radius);
+    const centerY = this.height - halfHeight - this.radius;
+    const center = { x: feet.x, y: feet.y + centerY, z: feet.z };
     const stale = this.generation !== this.world.generation;
-    if (this.body !== null && !stale && this.last.distanceTo(center as THREE.Vector3Like) > TELEPORT) {
+    const resized = Math.abs(this.height - this.builtHeight) > HEIGHT_STEP;
+    if (this.body !== null && !stale && (resized || this.last.distanceTo(center as THREE.Vector3Like) > TELEPORT)) {
       e.destroyBody(this.body);
       this.body = null;
     }
     if (this.body === null || stale) {
       this.generation = this.world.generation;
+      this.builtHeight = this.height;
       this.body = e.createBody({ kind: 'kinematic', position: center });
-      const halfHeight = Math.max(0.05, PUSHER_HEIGHT / 2 - this.radius);
       e.createCollider({ shape: { kind: 'capsule', halfHeight, radius: this.radius }, friction: 0.4 }, this.body);
       // Low flat-sided boot box extending slightly below floor level (kinematic ignores fixed floor) so SAT always resolves thin floor debris (vent grates, panels) horizontally instead of pinning them down.
       e.createCollider(
         {
           shape: { kind: 'cuboid', halfExtents: { x: this.radius * 0.72, y: 0.1, z: this.radius * 0.72 } },
-          offset: { x: 0, y: -PUSHER_HEIGHT / 2 + 0.02, z: 0 },
+          offset: { x: 0, y: -centerY + 0.02, z: 0 },
           friction: 0.2,
         },
         this.body,
@@ -74,6 +94,14 @@ export class PlayerPusher {
   destroy(): void {
     if (this.body !== null && this.generation === this.world.generation) this.world.engine.destroyBody(this.body);
     this.body = null;
+  }
+}
+
+/** The player's pusher: `PUSHER_HEIGHT` tall and `PUSHER_MARGIN` wider than the player motor, so it meets a prop first. */
+export class PlayerPusher extends BodyPusher {
+  /** `motorRadius`: the player motor's radius; the capsule adds `PUSHER_MARGIN`. */
+  constructor(world: PhysicsWorld, motorRadius: number) {
+    super(world, motorRadius + PUSHER_MARGIN, PUSHER_HEIGHT);
   }
 }
 
@@ -114,6 +142,11 @@ export const PROP_FRICTION = 0.5;
  * height), so things topple and tumble instead of sliding.
  */
 export const KNOCK = { speed: 1.6, along: 0.4, up: 0.25, above: 0.45 } as const;
+/**
+ * A claw's swing (stalker-weight-and-clearance D7) throws what it meets along the swing rather than out to the side: this
+ * much of the throw is away from the claw, and this much up.
+ */
+export const SWING_KNOCK = { away: 0.3, up: 0.35 } as const;
 
 /**
  * Changes of velocity in one step smaller than this (m/s) are not reported: it clears the step of gravity a resting
@@ -228,9 +261,10 @@ export class PhysicsProps {
   /**
    * Knock over the loose props within `reach` m (over the floor) of `from`, off to whichever side of `travel` they
    * stand and a little along it. Each prop is hit once per `done` set, so a caller can sweep a moving body past them
-   * step by step. Returns how many it hit.
+   * step by step. With `swing` (a claw sweeping through, D7) they go along `travel` instead, a little away and up.
+   * Returns how many it hit.
    */
-  knock(from: V3, travel: V3, reach: number, strength: number, done: Set<string>): number {
+  knock(from: V3, travel: V3, reach: number, strength: number, done: Set<string>, style: 'walk' | 'swing' = 'walk'): number {
     if (this.world.resetting || this.generation !== this.world.generation) return 0;
     const e = this.world.engine;
     let hits = 0;
@@ -244,10 +278,16 @@ export class PhysicsProps {
       done.add(p.id);
       hits++;
       const ahead = new THREE.Vector3(travel.x, 0, travel.z).normalize();
-      // Sideways, not straight ahead: a prop is first in reach while still in front of a walker.
-      const side = away.clone().addScaledVector(ahead, -away.dot(ahead));
-      const dir = (side.lengthSq() > 1e-4 ? side.normalize() : away.normalize()).addScaledVector(ahead, KNOCK.along);
-      dir.y = KNOCK.up;
+      let dir: THREE.Vector3;
+      if (style === 'swing') {
+        dir = ahead.clone().addScaledVector(away.lengthSq() > 1e-4 ? away.clone().normalize() : ahead, SWING_KNOCK.away);
+        dir.y = SWING_KNOCK.up;
+      } else {
+        // Sideways, not straight ahead: a prop is first in reach while still in front of a walker.
+        const side = away.clone().addScaledVector(ahead, -away.dot(ahead));
+        dir = (side.lengthSq() > 1e-4 ? side.normalize() : away.normalize()).addScaledVector(ahead, KNOCK.along);
+        dir.y = KNOCK.up;
+      }
       const j = dir.multiplyScalar(p.mass * KNOCK.speed * strength);
       e.applyImpulse(p.body, { x: j.x, y: j.y, z: j.z }, { x: c.x, y: c.y + p.height * KNOCK.above, z: c.z });
     }

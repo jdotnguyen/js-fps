@@ -736,3 +736,154 @@ test('onCue reports charge on launch, lunge as the lunge starts and strike once 
   for (let i = 0; i < 120 && s.gait.active; i++) s.update(1 / 60);
   assert.deepEqual(cues, ['charge', 'lunge', 'strike']);
 });
+
+// openspec stalker-weight-and-clearance task 3.1 (D3): the headroom crouch.
+const DECK = { z0: 6, z1: 10, underside: 1.94 };
+const underDeck = (_x: number, z: number): number => (z >= DECK.z0 && z <= DECK.z1 ? DECK.underside : Infinity);
+
+test('charging under a 1.94 m deck: it slows to a crouch before the edge, keeps every bone below the deck, and rises past it', async () => {
+  const s = await makeStalker();
+  s.gait.headroom = underDeck;
+  s.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+  s.gait.charge([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 16)], 4.5);
+  const bones: THREE.Bone[] = [];
+  s.root.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o as THREE.Bone); });
+  assert.ok(bones.length >= s.rig.joints.length, 'every bone of the skeleton');
+  const dt = 1 / 60;
+  const p = new THREE.Vector3();
+  let crouched = false;
+  let fastest = 0;
+  let underFastest = 0;
+  for (let i = 0; i < 60 * 14 && s.gait.active; i++) {
+    s.update(dt);
+    fastest = Math.max(fastest, s.gait.speed);
+    crouched ||= s.gait.crouching;
+    for (const bone of bones) {
+      bone.getWorldPosition(p);
+      if (p.z >= DECK.z0 - 0.05 && p.z <= DECK.z1 + 0.05) {
+        assert.ok(p.y < DECK.underside, `${bone.name} at ${p.y.toFixed(2)} m reaches into the deck (root z ${s.root.position.z.toFixed(2)})`);
+      }
+    }
+    if (s.root.position.z >= DECK.z0 && s.root.position.z <= DECK.z1) underFastest = Math.max(underFastest, s.gait.speed);
+  }
+  assert.ok(crouched, 'it crouched');
+  assert.ok(fastest > 4, `it charged on open floor (${fastest.toFixed(2)} m/s)`);
+  assert.ok(underFastest <= 0.95, `no faster than a prowl under the deck (${underFastest.toFixed(2)} m/s)`);
+  assert.ok(!s.gait.crouching, 'it rose once past the deck');
+  assert.ok(Math.abs(s.root.position.z - 16) < 0.1, 'and reached the end of its path');
+  s.rig.update(1);
+  let top = 0;
+  for (const bone of bones) top = Math.max(top, bone.getWorldPosition(p).y);
+  assert.ok(top > 1.95, `standing upright again (${top.toFixed(2)} m)`);
+});
+
+test('with clear headroom every gait moves exactly as it does without a headroom probe', async () => {
+  const run = async (probe: boolean, mode: 'prowl' | 'bound' | 'charge') => {
+    const s = await makeStalker();
+    if (probe) s.gait.headroom = () => Infinity;
+    s.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+    s.gait[mode]([new THREE.Vector3(0, 0, 0), new THREE.Vector3(2, 0, 5), new THREE.Vector3(2, 0, 9)]);
+    const out: number[] = [];
+    const head = new THREE.Vector3();
+    for (let i = 0; i < 240 && s.gait.active; i++) {
+      s.update(1 / 60);
+      s.rig.joint('Bone_SM_Head_17').bone.getWorldPosition(head);
+      out.push(s.root.position.x, s.root.position.y, s.root.position.z, s.root.rotation.y, head.y);
+    }
+    return out;
+  };
+  for (const mode of ['prowl', 'bound', 'charge'] as const) {
+    assert.deepEqual(await run(true, mode), await run(false, mode), `${mode} unchanged`);
+  }
+});
+
+test('a sound behind the prowling Stalker: its head snaps round within 0.2 s, its body takes at least 1.2 s to come round', async () => {
+  // openspec stalker-weight-and-clearance task 3.3 (D4).
+  const s = await makeStalker();
+  s.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+  s.gait.prowl([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 6)]);
+  const dt = 1 / 60;
+  for (let i = 0; i < 90; i++) s.update(dt);
+  const head = s.rig.joint('Bone_SM_Head_17');
+  const here = s.root.position.clone().setY(0);
+  const sound = here.clone().add(new THREE.Vector3(0, 0, -4));
+  const soundAt = sound.clone().setY(head.bone.getWorldPosition(new THREE.Vector3()).y);
+  s.gait.snap(soundAt);
+  s.gait.prowl([here, sound]);
+  let headAt = Infinity;
+  let bodyAt = Infinity;
+  const faceYaw = Math.PI;
+  for (let i = 1; i <= 240 && bodyAt === Infinity; i++) {
+    s.update(dt);
+    if (headAt === Infinity) {
+      const to = soundAt.clone().sub(head.bone.getWorldPosition(new THREE.Vector3())).normalize();
+      const err = THREE.MathUtils.radToDeg(s.rig.lookAt.forward(head, new THREE.Vector3()).angleTo(to));
+      const limited = s.rig.jointsAtLimit().some((j) => j.name === 'Bone_SM_Head_17' || j.name === 'Bone_SM_Neck_16');
+      if (err <= 5 || limited) headAt = i * dt;
+    }
+    const off = Math.abs(Math.atan2(Math.sin(s.root.rotation.y - faceYaw), Math.cos(s.root.rotation.y - faceYaw)));
+    if (off < THREE.MathUtils.degToRad(10)) bodyAt = i * dt;
+  }
+  assert.ok(headAt <= 0.2 + 1e-6, `head round in ${headAt.toFixed(3)} s`);
+  assert.ok(bodyAt >= 1.2 && bodyAt < 4, `body round in ${bodyAt.toFixed(2)} s`);
+});
+
+test('a path that doubles back is taken as a swing round, not a pivot: it barely moves on until it faces its way', async () => {
+  const s = await makeStalker();
+  s.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+  s.gait.charge([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -8)]);
+  let moved = 0;
+  const start = s.root.position.clone();
+  for (let i = 0; i < 30; i++) {
+    s.update(1 / 60);
+    moved = Math.max(moved, s.root.position.distanceTo(start));
+  }
+  assert.ok(moved < 0.35, `moved ${moved.toFixed(2)} m in its first half-second, still facing away`);
+  // A kill's timed run opts out: it faces its way at once and is off.
+  const k = await makeStalker();
+  k.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+  k.gait.charge([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -8)], 4.5, { snapFacing: true });
+  for (let i = 0; i < 30; i++) k.update(1 / 60);
+  assert.ok(k.root.position.z < -1, `the kill charge ran ${(-k.root.position.z).toFixed(2)} m`);
+});
+
+test('flail at a point: it swings round onto it with its feet planted, the first right claw reports the blow there, and each of three swings is cued', async () => {
+  // openspec stalker-weight-and-clearance task 4.1 (D5).
+  const s = await makeStalker();
+  s.gait.placeAt(new THREE.Vector3(0, 0, 0), Math.PI / 2);
+  for (let i = 0; i < 20; i++) s.update(1 / 60);
+  const point = new THREE.Vector3(0, 1.4, 1.25);
+  const blows: Array<{ kind: string; at: THREE.Vector3; t: number }> = [];
+  const swings: Array<{ arm: string; claw: THREE.Vector3; dir: THREE.Vector3; t: number }> = [];
+  let cues = 0;
+  let t = 0;
+  s.onBlow = (kind, at) => blows.push({ kind, at: at.clone(), t });
+  s.gait.onSwing = (arm, claw, dir) => swings.push({ arm, claw: claw.clone(), dir: dir.clone(), t });
+  const onCue = s.gait.onCue;
+  s.gait.onCue = (cue, at) => { if (cue === 'armSwing') cues++; onCue?.(cue, at); };
+  let feet0: THREE.Vector3[] = [];
+  const blowAt = s.gait.flail(point);
+  let drift = 0;
+  for (let i = 0; i < 60 * 4 && s.gait.active; i++) {
+    t += 1 / 60;
+    s.update(1 / 60);
+    // The feet stay planted once it rears up (its turn and step onto the point done, the last foot landed).
+    if (t < blowAt - 0.54 + 0.3) continue;
+    const feet = (['leg.L', 'leg.R'] as const).map((side) => s.rig.limb(side).contactPoint(new THREE.Vector3()).setY(0));
+    if (feet0.length === 0) feet0 = feet;
+    feet.forEach((f, k) => { drift = Math.max(drift, f.distanceTo(feet0[k]!)); });
+  }
+  assert.equal(blows.length, 1, 'one blow');
+  assert.equal(blows[0]!.kind, 'flail');
+  assert.ok(Math.abs(blows[0]!.t - blowAt) < 0.05, `on time (${blows[0]!.t.toFixed(2)} s, said ${blowAt.toFixed(2)} s)`);
+  assert.ok(blows[0]!.at.distanceTo(point) < 0.35, `the claw reaches the point (${blows[0]!.at.distanceTo(point).toFixed(2)} m off)`);
+  assert.deepEqual(swings.map((w) => w.arm), ['arm.R', 'arm.L', 'arm.R'], 'right, left, right');
+  assert.equal(cues, 3, 'an armSwing cue for each swing');
+  for (let i = 1; i < swings.length; i++) assert.ok(swings[i]!.t - swings[i - 1]!.t >= 0.25, 'each swing reads as heavy');
+  const facing = Math.atan2(Math.sin(s.root.rotation.y), Math.cos(s.root.rotation.y));
+  assert.ok(Math.abs(facing) < THREE.MathUtils.degToRad(35), `it faces the point (${THREE.MathUtils.radToDeg(facing).toFixed(1)}°)`);
+  assert.ok(swings[0]!.dir.x > 0.5, 'the right claw sweeps across to its left');
+  assert.ok(swings[1]!.dir.x < -0.5, 'the left claw sweeps back to its right');
+  assert.ok(drift < 0.03, `feet stay planted (${(drift * 100).toFixed(1)} cm)`);
+  assert.equal(s.gait.mode, 'standing');
+});

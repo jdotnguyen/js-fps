@@ -25,12 +25,20 @@ export type StalkerSoundId =
   | 'stalkerCoilChitter'
   | 'stalkerSnarl'
   | 'stalkerDistractRoar'
+  | 'stalkerAlertShriek'
   | 'stalkerIdleBed'
   | 'stalkerIdlePurr';
 
 /** Seamless passive close-mic body loops (gross wet oozing + deep Jurassic-Park raptor purr). */
 export const STALKER_IDLE_SOUND: StalkerSoundId = 'stalkerIdleBed';
 export const STALKER_PURR_SOUND: StalkerSoundId = 'stalkerIdlePurr';
+/** Its shriek as it locks onto a sound it heard (stalker-weight-and-clearance D9). */
+export const STALKER_ALERT_SOUND: StalkerSoundId = 'stalkerAlertShriek';
+/**
+ * Every Stalker sound is heard at full level out to this distance (m) and falls off beyond it: louder over a big hall
+ * than the default, so its steps and swings carry (D9).
+ */
+export const STALKER_REF_DISTANCE = 4.5;
 
 /** Foot or oversized right-hand touchdown sound ID for a gait mode and floor surface. */
 export function stalkerTouchdownSound(mode: HybridMode, kind: LimbKind, surface: StalkerSurface): StalkerSoundId {
