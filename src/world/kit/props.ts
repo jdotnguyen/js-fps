@@ -83,7 +83,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     const screen = new CanvasScreen(512, 288, kind === 'log' ? drawLog : kind === 'hydro' ? drawHydroClimate : drawStatus);
     const assembly = new THREE.Group();
     assembly.position.set(0, 1.36, 0.22);
-    assembly.rotation.x = -0.26;
+    assembly.rotation.x = 0.26;
     const housing = new THREE.Mesh(rounded(1.05, 0.62, 0.1, 0.02), housingMat);
     const display = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.53), screen.material);
     display.position.z = -0.052;
@@ -121,7 +121,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       };
       const rubberParts = [
         toFlat(rounded(0.48, 0.08, 0.46, 0.03), inFrame(f, 0, 0.5, 0)),
-        toFlat(rounded(0.46, 0.5, 0.06, 0.03), inFrame(f, 0, 0.82, 0.22, -0.12, 0, 0)),
+        toFlat(rounded(0.46, 0.5, 0.06, 0.03), inFrame(f, 0, 0.82, 0.22, 0.12, 0, 0)),
       ];
       const steelParts: THREE.BufferGeometry[] = [toFlat(cylinderBetween(V(0, 0.08, 0), V(0, 0.48, 0), 0.03))];
       for (let k = 0; k < 5; k++) {
@@ -139,7 +139,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       const tip = tipped ? at(0, 0.27, 0, PI / 2, 0, 0) : null;
       const place = (mat4?: THREE.Matrix4): THREE.Matrix4 | undefined => (tip ? tip.clone().multiply(mat4 ?? new THREE.Matrix4()) : mat4);
       pb.add(rounded(0.48, 0.08, 0.46, 0.03), m.rubber, place(inFrame(f, 0, 0.5, 0)));
-      pb.add(rounded(0.46, 0.5, 0.06, 0.03), m.rubber, place(inFrame(f, 0, 0.82, 0.22, -0.12, 0, 0)));
+      pb.add(rounded(0.46, 0.5, 0.06, 0.03), m.rubber, place(inFrame(f, 0, 0.82, 0.22, 0.12, 0, 0)));
       pb.add(cylinderBetween(V(0, 0.08, 0), V(0, 0.48, 0), 0.03), m.steel, place());
       for (let k = 0; k < 5; k++) {
         const a = (k * 2 * PI) / 5 + ry;

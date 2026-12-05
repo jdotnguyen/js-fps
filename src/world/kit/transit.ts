@@ -8,6 +8,7 @@ import { flashingState } from '../../render/flashing.ts';
 import { trackAnisotropy } from '../../render/anisotropy.ts';
 import { CanvasScreen, SCREEN_FONT } from '../../render/screens.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
+import type { WallDecalLookup } from './detail.ts';
 import { resolvePalette } from './palettes.ts';
 import { slab } from './shapes.ts';
 import {
@@ -1145,7 +1146,7 @@ function powerTerminal(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   if (screen) screen.material.name = 'power-terminal-screen';
   const assembly = new THREE.Group();
   assembly.position.set(0, 1.36, 0.18);
-  assembly.rotation.x = -0.22;
+  assembly.rotation.x = 0.22;
   assembly.add(new THREE.Mesh(rounded(1.16, 0.66, 0.12, 0.02), pal.doorPanel));
   const display = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.56), screen ? screen.material : pal.doorPanel);
   display.position.z = -0.062;
@@ -2202,6 +2203,22 @@ const ALL_WALL_BLOOD = [
   'drop_01', 'drop_02', 'drop_03',
 ] as const;
 
+/**
+ * The wall tiles under the wall decal being built, set by the level around the call so a decal can stand in front of the
+ * wall's relief (spec level-kit "Wall decals sit in front of the wall's relief"). Without one a wall decal keeps its
+ * own 0.008 m standoff.
+ */
+let wallDecalLookup: WallDecalLookup | null = null;
+export function withWallDecalLookup<T>(lookup: WallDecalLookup | null, build: () => T): T {
+  const prev = wallDecalLookup;
+  wallDecalLookup = lookup;
+  try {
+    return build();
+  } finally {
+    wallDecalLookup = prev;
+  }
+}
+
 function bloodDecalProp(p: PieceParams): PieceOutput {
   const pb = new PieceBuilder();
   const surface = strParam(p, 'surface', 'floor') === 'wall' ? 'wall' : 'floor';
@@ -2221,7 +2238,8 @@ function bloodDecalProp(p: PieceParams): PieceOutput {
       pb.add(geo, mat, at(0, 0.008, 0, -Math.PI / 2, 0, 0));
     } else {
       const y = numParam(p, 'y', h / 2);
-      pb.add(geo, mat, at(0, y, -0.008, 0, Math.PI, 0));
+      const stand = wallDecalLookup?.({ x: 0, y, width: w, height: h, roll: 0 });
+      pb.add(geo, mat, at(stand?.shiftX ?? 0, y + (stand?.shiftY ?? 0), -(stand?.offset ?? 0.008), 0, Math.PI, 0));
     }
     return pb.build();
   }
@@ -2251,7 +2269,10 @@ function bloodDecalProp(p: PieceParams): PieceOutput {
     } else {
       const isLeak = texName.startsWith('leak_');
       const roll = isLeak ? (next() - 0.5) * 0.16 : (next() - 0.5) * 1.4;
-      pb.add(geo, mat, at(dx, Math.max(sh * 0.35, baseY + d2), -lift, 0, Math.PI, roll));
+      const y = Math.max(sh * 0.35, baseY + d2);
+      const stand = wallDecalLookup?.({ x: dx, y, width: sw, height: sh, roll });
+      const stack = lift - 0.008; // stamps stack 1.4 mm apart so overlaps do not z-fight
+      pb.add(geo, mat, at(dx + (stand?.shiftX ?? 0), y + (stand?.shiftY ?? 0), -(stand ? stand.offset + stack : lift), 0, Math.PI, roll));
     }
   }
   return pb.build();

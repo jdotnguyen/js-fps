@@ -50,7 +50,7 @@ A 3.2 m wall reads as three bands, never one flat surface:
 | Accent panel or material swap | One wall per room, facing the main entry | 1 |
 
 - Place decals **by rule** (corner, under fixture, beside door), never by uniform random scatter.
-- Decals sit ≥ 0.004 m proud of the surface (grid standard §3) and use `polygonOffset`.
+- Decals sit ≥ 0.004 m proud of the **frontmost relief** of the surface under them (panels, plates, trim rail, skirting; pilasters when a stamp cannot clear them), not of the backing plane (grid standard §3), and use `polygonOffset` only as a tie-breaker. A wall `blood_decal` gets this from the kit: the level hands it the wall tiles of its room (`wallDecalLookup`, `src/world/kit/detail.ts`), so the room data needs no hand-tuned depth.
 
 ## 5. Prop placement (rule)
 

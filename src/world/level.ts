@@ -15,6 +15,8 @@ import { LightController, type ControlledLight, type LightPattern, type ShaftUni
 import { createDebugCheckerMaterial, disposeTexture, fixtureMaterial, type Materials } from '../render/materials.ts';
 import { CollisionWorld, type Collider, type ColliderSurface } from './collision.ts';
 import { at } from './kit/geom.ts';
+import { wallDecalLookup, type DecalWallTile } from './kit/detail.ts';
+import { withWallDecalLookup } from './kit/transit.ts';
 import { grillePosition, selectPaSpeaker, type PaSpeaker } from './paSpeakers.ts';
 import { buildDoor, DOOR_JAMB_SCREEN, type DoorVisual } from './kit/doors.ts';
 import { edgeDir, GridOccupancy, sharedEdgeKey } from './kit/grid.ts';
@@ -1081,6 +1083,8 @@ export class Level implements World, CaptureHost {
 
     const cellKeys = new Set<string>();
     const rawSlots: RawSlot[] = [];
+    // The room's plain and panelled wall tiles: a wall decal stands in front of the relief of the tile it lies on.
+    const decalTiles: DecalWallTile[] = [];
     for (const piece of r.pieces) {
       const cells = piece.cells ?? (piece.cell ? [piece.cell] : []);
       for (const cell of cells) {
@@ -1098,6 +1102,9 @@ export class Level implements World, CaptureHost {
         const params: PieceParams = { height: height - floorY, ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(piece.params ?? {}) };
         const out = registry.create(piece.kit, params, rng.fork(`${r.id}:${piece.kit}:${cell.join(',')}`), m);
         const hullHeight = (piece.kit.startsWith('wall_') || piece.kit.startsWith('ceiling')) && typeof params.height === 'number' ? params.height : height - floorY;
+        if (piece.kit.startsWith('wall_') && piece.kit !== 'wall_glass_partition') {
+          decalTiles.push({ toLocal: matrix.clone().invert(), style: piece.kit === 'wall_plain' || piece.kit === 'wall_vent' ? 'plain' : 'panel', height: hullHeight });
+        }
         if (r.hull !== false) hull.addPiece(r.id, cell, piece.kit, rot, hullHeight, out.sockets, floorY);
         for (const k of out.keepouts ?? []) {
           const box = new THREE.Box3(new THREE.Vector3(...k.min), new THREE.Vector3(...k.max)).applyMatrix4(matrix);
@@ -1146,7 +1153,8 @@ export class Level implements World, CaptureHost {
       const params: PieceParams = { ceiling: height - prop.pos[1], ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(prop.params ?? {}) };
       // A door sign reads the far room's wing and name from the level data, so a rename needs no other edit (D5).
       if (prop.kit === 'door_sign') Object.assign(params, resolveDoorSign(this.source, r.id, prop.params?.['door']));
-      const out = registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
+      const buildProp = (): PieceOutput => registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
+      const out = prop.kit === 'blood_decal' && params['surface'] === 'wall' ? withWallDecalLookup(wallDecalLookup(decalTiles, matrix), buildProp) : buildProp();
       // Burnt (level-kit "A charred prop", ep02-lobby-fire-redo D9): remapped before the room merges it.
       if (prop.charred) charPiece(out, this.charredMaterials);
       if (WALL_MOUNTED_PROPS.includes(prop.kit)) {
