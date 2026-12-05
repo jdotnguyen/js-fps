@@ -33,7 +33,7 @@ The HUD SHALL display a top-center compass strip while playing (hidden on title,
 - **THEN** the compass shows each active objective's directional pip and live distance in metres, clamping to the left or right edge when the target is behind Jay
 
 ### Requirement: In-world objective markers follow the door route
-A screen-projected in-world objective marker (icon and distance) SHALL be shown for each active objective that resolves to a target and a target room. When Jay is in the objective's room, the marker SHALL point at the objective's target position. When Jay is in any other room, the marker SHALL point at the door that starts the shortest door route to the target room, however many rooms away it is, choosing the nearest door when routes tie. When no route exists, no in-world marker SHALL be shown.
+A screen-projected in-world objective marker (icon and distance) SHALL be shown for each active objective that resolves to a target and a target room. When Jay is in the objective's room, the marker SHALL point at the objective's target position. When Jay is in any other room, the marker SHALL point at the door or open passage that starts the shortest route to the target room, however many rooms away it is, choosing the nearest when routes tie. An open passage is a gap between two rooms with no door, such as an open layout edge or a gate opening; it counts as a link in the route like a door. When no route exists, no in-world marker SHALL be shown.
 
 #### Scenario: Objective is two or more rooms away
 - **GIVEN** Jay is in R03 and `round_hydro` targets Hydroponics (2+ rooms away)
@@ -49,6 +49,11 @@ A screen-projected in-world objective marker (icon and distance) SHALL be shown 
 - **GIVEN** Jay is in Hydroponics (R14) and `round_hydro` targets `anchor:hydro_log`
 - **WHEN** the HUD renders
 - **THEN** the in-world marker points directly at `anchor:hydro_log` with live distance
+
+#### Scenario: The way on is an open passage
+- **GIVEN** Josh is in Freight Storage and the escape objective targets the Port Transfer Vestibule, joined to the hall by the gate's opening with no door
+- **WHEN** the HUD renders
+- **THEN** the in-world marker sits on the gate opening, not on the door he entered the hall by
 
 ### Requirement: Quiet-half objectives resolve to concrete targets
 `obj_briefing`, the three morning round objectives (`round_hydro`, `round_dive`, `round_admin`) and the return to the gallery (`round_return`) SHALL resolve to concrete target positions so compass distances and adjacent-room markers stay accurate throughout the quiet half. For `round_dive`, the target SHALL reflect the current sub-step (the sample case pickup before it is held, then the airlock locker once held). `round_return` SHALL point into the middle of the Observation Gallery, which Jay walks into to start the drop (see `gallery-drop`).
