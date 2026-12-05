@@ -1,10 +1,14 @@
 {
   "id": "ep02",
   "number": 2,
-  "title": "Coming soon",
-  "status": "comingSoon",
+  "title": "Research Wing",
+  "status": "playable",
+  "description": "Josh Burrill descends to Thalassa to deliver a case to Director Hale.",
+  "level": "research_wing",
   "coldOpen": true,
   "openingCinematic": "sub_descent",
+  "card": { "title": "EPISODE 2", "sub": "RESEARCH WING", "s": 4 },
+  "startLoadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 36 } }, "health": 100, "items": [] },
   "art": "assets/episodes/ep02/card.webp",
   "artShot": { "level": "research_wing", "jump": "jay_r16a", "at": [80.5, 0.9, 36.2], "look": [88, 0.2, 35.6] }
 }

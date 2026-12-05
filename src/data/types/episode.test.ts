@@ -10,13 +10,16 @@ import { MAX_HP } from '../../actors/vitals.ts';
 const files = (): Record<string, unknown> =>
   Object.fromEntries(episodeIds().map((id) => [`data/episodes/${id}/episode.json`, JSON.parse(readFileSync(new URL('episode.json', episodeDir(id)), 'utf8'))]));
 
-test('episodes: the shipped manifests validate, in number order, Episode 1 playable and Episode 2 Coming soon', () => {
+test('episodes: the shipped manifests validate with both episodes playable in number order', () => {
   const list = validateEpisodes(files(), new Set(levelFileIds()));
-  assert.deepEqual(list.map((e) => [e.id, e.number, e.status]), [['ep01', 1, 'playable'], ['ep02', 2, 'comingSoon']]);
+  assert.deepEqual(list.map((e) => [e.id, e.number, e.status]), [['ep01', 1, 'playable'], ['ep02', 2, 'playable']]);
   assert.equal(list[0]!.title, 'Thalassa Deep');
   assert.equal(list[0]!.level, 'slice01');
   assert.deepEqual(list[0]!.card, { title: 'EPISODE 1', sub: 'THALASSA DEEP', s: 4 });
-  assert.equal(list[1]!.teaser, undefined, 'no teaser written yet');
+  assert.equal(list[1]!.level, 'research_wing');
+  assert.equal(list[1]!.coldOpen, true);
+  assert.equal(list[1]!.openingCinematic, 'sub_descent');
+  assert.deepEqual(list[1]!.startLoadout, { weapons: ['pistol'], ammo: { pistol: STOCK_AMMO.pistol }, health: MAX_HP, items: [] });
   assert.equal(nextEpisode(list, 'ep01')?.id, 'ep02');
   assert.equal(nextEpisode(list, 'ep02'), null);
 });

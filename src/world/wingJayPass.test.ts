@@ -25,7 +25,6 @@ const lines = new Map<string, any>((json('../data/episodes/ep02/dialogue/wing_ja
 const objectives = json('../data/episodes/ep02/objectives.json');
 const documents = json('../data/episodes/ep02/documents.json');
 const corpsePoses = json('../data/poses/corpse.json').poses;
-const episode = json('../data/episodes/ep02/episode.json');
 
 const room = (id: string) => level.rooms.find((r) => r.id === id)!;
 const anchorList = level.rooms.flatMap((r) => (r.anchors ?? []).map((a) => ({ ...a, room: r.id })));
@@ -87,7 +86,6 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
     assert.ok(!/bloom|infect|spore|parasite|creature|monster|specimen|hadal|juggernaut|catalyst/i.test(l.text), `${l.id} explains nothing`);
   }
   assert.equal(objectives['obj_wing_jay_dock'].target, 'room:W8');
-  assert.equal(episode.status, 'comingSoon', 'Episode 2 stays Coming soon');
 });
 
 test("the directive is TAG's, in the passive, names no sender and nothing of what was in the case", () => {

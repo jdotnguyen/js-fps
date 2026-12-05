@@ -482,7 +482,7 @@ const levelShape = {
   vents: optional(arr(obj(ventShape))),
   pickups: optional(arr(obj(pickupShape))),
   mapStations: optional(arr(obj(mapStationShape))),
-  checkpoints: arr(obj({ id, room: id, pos: vec3, yaw: num })),
+  checkpoints: arr(obj({ id, room: id, pos: vec3, yaw: num, scripted: optional(bool) })),
   /**
    * Wing display names by room `area` (ep01-wayfinding-signs D6): what the map labels a wing and what door signs read.
    * Once a level has `areas`, every area a room uses needs a name.

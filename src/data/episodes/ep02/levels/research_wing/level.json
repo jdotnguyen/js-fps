@@ -56,6 +56,7 @@
   "checkpoints": [
     {
       "id": "cp_freight_entry",
+      "scripted": true,
       "room": "freight_entry_hall",
       "pos": [
         78.5,
@@ -66,6 +67,7 @@
     },
     {
       "id": "cp_freight_dark",
+      "scripted": true,
       "room": "freight_hall",
       "pos": [
         63.8,
@@ -76,6 +78,7 @@
     },
     {
       "id": "cp_freight_open",
+      "scripted": true,
       "room": "freight_hall",
       "pos": [
         41,

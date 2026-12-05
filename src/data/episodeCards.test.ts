@@ -29,7 +29,6 @@ const json = (u: URL): unknown => JSON.parse(readFileSync(u, 'utf8'));
 
 test('each playable episode places its title card exactly once', () => {
   const playable = episodeIds().filter((id) => (json(new URL('episode.json', episodeDir(id))) as { status: string }).status === 'playable');
-  assert.deepEqual(playable, ['ep01']);
   const episodes = playable.map((id) => {
     const dir = new URL('sequences/', episodeDir(id));
     return { id, files: existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => json(new URL(f, dir))) : [] };

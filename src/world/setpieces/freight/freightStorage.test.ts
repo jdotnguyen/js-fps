@@ -136,7 +136,11 @@ async function setupEncounter() {
     flags,
     resolve: () => null,
     say: (id) => { spokenLines.push(id); return { done: Promise.resolve() }; },
-    checkpoint: (id) => checkpoints.push(id),
+    checkpoint: (id) => {
+      if (flags[`cp:${id}`]) return;
+      flags[`cp:${id}`] = true;
+      checkpoints.push(id);
+    },
     warn: () => undefined,
     npc: (action, step) => {
       npcCalls.push({ action, step });
@@ -196,6 +200,11 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
   const h = await setupEncounter();
   try {
     assert.equal(h.tracker.state('obj_freight_exit_try'), 'active');
+    assert.deepEqual(h.level.checkpoints, [], 'the Freight checkpoints are reached by sequences');
+    assert.deepEqual(h.checkpoints, ['cp_freight_entry']);
+    // Older saves could mark both later checkpoints while entering the hall.
+    h.flags['cp:cp_freight_dark'] = true;
+    h.flags['cp:cp_freight_open'] = true;
     const exitTryEye = SV(2.2, 1.62, 12.0);
     const boothEye = SV(26.8, 3.82, 11.2);
     const colliders = h.level.playerWorld.colliders as CollisionWorld;

@@ -58,18 +58,6 @@ its teaser line when it has one, and Back, and SHALL NOT start a game or open a 
 - **WHEN** the player moves focus down the list with the keyboard or a gamepad
 - **THEN** focus reaches the Coming soon entry and a screen reader announces it as Coming soon
 
-### Requirement: Only unlocked episodes can start
-Episode 1 SHALL always be unlocked. A playable episode that is not yet unlocked SHALL show as locked, with the words
-"Finish Episode N to unlock" naming the episode before it, and choosing it SHALL start nothing.
-
-#### Scenario: Episode 2 released but not reached
-- **WHEN** Episode 2 is playable and the player has not finished Episode 1
-- **THEN** Episode 2 shows as locked with "Finish Episode 1 to unlock" and cannot be started
-
-#### Scenario: Episode 2 unlocked
-- **WHEN** Episode 2 is playable and the player has finished Episode 1
-- **THEN** Episode 2 can be started from the list
-
 ### Requirement: Finished episodes show a checkmark
 An episode the player has finished SHALL show a checkmark and the word "Completed" on its entry. Completion SHALL be
 kept apart from save slots: deleting or overwriting a slot SHALL NOT remove it. A scratch session SHALL neither read nor
@@ -94,3 +82,17 @@ ammo, health and carried items) and no flags from any other playthrough.
 #### Scenario: Replaying Episode 1
 - **WHEN** the player has finished Episode 1 and starts it again from the list
 - **THEN** it starts at its opening with Episode 1's stock loadout
+
+### Requirement: Every playable episode can start
+
+Every episode with playable manifest status SHALL be selectable from New Game regardless of the profile's completion history. Choosing a playable episode SHALL open the save slot choice.
+
+#### Scenario: Episode 2 on a fresh profile
+
+- **WHEN** a player with a fresh profile chooses playable Episode 2 from New Game
+- **THEN** the save slot choice opens without requiring Episode 1 completion
+
+#### Scenario: Replaying a completed episode
+
+- **WHEN** the episode list shows a completed playable episode
+- **THEN** its Completed marker appears and the episode can be started again

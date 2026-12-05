@@ -92,7 +92,7 @@ g['addEventListener'] ??= () => undefined;
 g['removeEventListener'] ??= () => undefined;
 
 const { Menu } = await import('./menu.ts');
-const { creditsListScreen, episodeListScreen, episodeState, nextEpisodeScreen, resumeChoice, titleCreditsChoice } = await import('./episodeScreens.ts');
+const { creditsListScreen, episodeListScreen, nextEpisodeScreen, resumeChoice, titleCreditsChoice } = await import('./episodeScreens.ts');
 
 const EP1: EpisodeManifest = {
   id: 'ep01',
@@ -108,12 +108,12 @@ const EP1: EpisodeManifest = {
 const SOON: EpisodeManifest = { id: 'ep02', number: 2, title: 'Coming soon', status: 'comingSoon', art: 'assets/episodes/ep02/card.webp' };
 const EP2_OUT: EpisodeManifest = { ...EP1, id: 'ep02', number: 2, title: 'Second', art: 'assets/episodes/ep02/card.webp' };
 
-function rig(episodes: EpisodeManifest[], completed: string[] = [], unlocked: string[] = ['ep01']) {
+function rig(episodes: EpisodeManifest[], completed: string[] = []) {
   const root = new El('div');
   root.hidden = true;
   const menu = new Menu(root as unknown as HTMLElement);
   const chosen: string[] = [];
-  const profile = { isCompleted: (id: string) => completed.includes(id), isUnlocked: (id: string) => unlocked.includes(id) };
+  const profile = { isCompleted: (id: string) => completed.includes(id) };
   menu.show(episodeListScreen({ episodes, profile, choose: (e) => chosen.push(e.id) }));
   const panel = (): El => root.children[0]!;
   const cards = (): El[] => panel().querySelectorAll('.episode-card');
@@ -159,27 +159,28 @@ test('a teaser shows on the Coming soon screen once written', () => {
   assert.equal(r.panel().querySelector('.episode-teaser')!.textContent, 'The lights go out below.');
 });
 
-test('a playable episode not yet unlocked is locked: "Finish Episode 1 to unlock", focusable, and choosing it does nothing', () => {
-  const r = rig([EP1, EP2_OUT]);
-  assert.equal(episodeState(EP2_OUT, r.profile), 'locked');
-  const locked = r.cards()[1]!;
-  assert.equal(locked.attrs['aria-disabled'], 'true');
-  assert.equal(locked.querySelector('.episode-status')!.textContent, 'Finish Episode 1 to unlock');
-  locked.emit('click');
-  assert.deepEqual(r.chosen, []);
-  assert.equal(r.panel().querySelector('h1')!.textContent, 'New game');
-  const open = rig([EP1, EP2_OUT], ['ep01'], ['ep01', 'ep02']);
-  open.cards()[1]!.emit('click');
-  assert.deepEqual(open.chosen, ['ep02'], 'unlocked once Episode 1 is finished');
+test('every playable episode can start on a fresh profile', () => {
+  const ep3 = { ...EP2_OUT, id: 'ep03', number: 3 };
+  const r = rig([EP1, EP2_OUT, ep3]);
+  for (const card of r.cards()) {
+    assert.ok(card.classList.contains('playable'));
+    assert.equal(card.attrs['aria-disabled'], undefined);
+    assert.equal(card.querySelector('.episode-status'), null);
+    card.emit('click');
+  }
+  assert.deepEqual(r.chosen, ['ep01', 'ep02', 'ep03']);
 });
 
 test('a finished episode shows a checkmark and "Completed"', () => {
-  const r = rig([EP1, SOON], ['ep01'], ['ep01', 'ep02']);
-  const one = r.cards()[0]!;
+  const r = rig([EP1, EP2_OUT], ['ep02']);
+  assert.equal(r.cards()[0]!.querySelector('.episode-status'), null);
+  const one = r.cards()[1]!;
   assert.ok(one.classList.contains('completed'));
   assert.equal(one.querySelector('.episode-check')!.textContent, '✓');
   assert.match(one.querySelector('.episode-status')!.textContent, /Completed/);
   assert.match(one.attrs['aria-label']!, /Completed/);
+  one.emit('click');
+  assert.deepEqual(r.chosen, ['ep02']);
 });
 
 test('art that fails to load is dropped and the card stays usable', () => {
@@ -216,7 +217,7 @@ test('the next-episode screen: the episode number and title, Continue focused, a
 
 test("Credits on the title: Episode 1's directly with one or no episode finished; a list of only the finished ones with more", () => {
   const EP3: EpisodeManifest = { ...EP1, id: 'ep03', number: 3, title: 'Third' };
-  const record = (done: string[]) => ({ isCompleted: (id: string) => done.includes(id), isUnlocked: () => true });
+  const record = (done: string[]) => ({ isCompleted: (id: string) => done.includes(id) });
   assert.deepEqual(titleCreditsChoice([EP1, SOON], record([])), { kind: 'play', episode: 'ep01' });
   assert.deepEqual(titleCreditsChoice([EP1, SOON], record(['ep01'])), { kind: 'play', episode: 'ep01' });
   const c = titleCreditsChoice([EP1, EP2_OUT, EP3], record(['ep01', 'ep02']));

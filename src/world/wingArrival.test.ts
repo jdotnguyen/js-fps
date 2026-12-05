@@ -154,6 +154,7 @@ function makeHost() {
       return step['wait'] ? Promise.resolve() : undefined;
     },
     fade: () => undefined,
+    episodeCard: () => log.push(`episodeCard ${control.state.move}`),
     placePlayer: () => undefined,
   };
   return { host, log, held, speech, control };
@@ -211,6 +212,7 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   assert.ok(vossEnd < t.log.indexOf('sfx wingDeconLock'), 'the cycle waits for the call');
   assert.equal(moveAt.get('wing_hale_lab'), 'locked');
   assert.equal(moveAt.get('wing_voss_bring'), 'free', 'free to move once Hale is through the door, the call still going');
+  assert.deepEqual(t.log.filter((l) => l.startsWith('episodeCard ')), ['episodeCard free']);
   // Josh holds the radio up from taking it until the call's last line.
   assert.ok(t.log.indexOf('hold station_radio') > t.log.indexOf('give station_radio'));
   assert.ok(t.log.indexOf('hold ') > vossEnd);

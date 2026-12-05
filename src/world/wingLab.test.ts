@@ -60,7 +60,7 @@ test('the BS-03 is the lab machine, ready on the meeting and done on Batch 47', 
 });
 
 test('the lab names only lines, anchors, NPCs, objectives and items that exist', () => {
-  assert.deepEqual(defs.map((d) => d.id), ['wing_lab_meet', 'wing_batch47']);
+  assert.deepEqual(defs.map((d) => d.id), ['wing_lab_meet', 'wing_batch47', 'wing_batch47_restore']);
   for (const def of defs) {
     walk(def.steps, (s) => {
       const where = `${def.id}: ${String(s['do'])}`;
@@ -201,4 +201,21 @@ test('headless: Neil waits out Voss, meets Josh and shows him the BS-03; solving
   t.host.events.emit('room:entered', { id: 'W3' });
   assert.ok(!m.isRunning('wing_lab_meet'));
   assert.deepEqual(t.log.filter((l) => l.startsWith('warn')), []);
+});
+
+test('restoring the Batch 47 checkpoint supplies the northbound objective without replaying the radio call', () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  t.host.flags['cp:cp_wing_batch47'] = true;
+  t.host.flags['wing_batch47_done'] = true;
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  t.host.events.emit('game:restarted', { checkpoint: 'cp_wing_batch47' });
+  m.update(0.1);
+  assert.equal(t.host.flags['obj:obj_wing_to_lab_b'], 'active');
+  assert.deepEqual(t.log, []);
+
+  t.host.flags['obj:obj_wing_to_lab_b'] = 'done';
+  t.host.events.emit('game:restarted', { checkpoint: 'cp_wing_vaults' });
+  m.update(0.1);
+  assert.equal(t.host.flags['obj:obj_wing_to_lab_b'], 'done');
 });

@@ -188,6 +188,7 @@
       }
     },
     "steps": [
+      { "do": "if", "flag": "freight_blackout", "is": false, "then": [{ "do": "setFlag", "flag": "cp:cp_freight_dark", "value": false }] },
       { "do": "setFlag", "flag": "freight_blackout", "value": true },
       { "do": "completeObjective", "id": "obj_freight_exit_try" },
       { "do": "setObjective", "id": "obj_freight_power" },
@@ -220,6 +221,7 @@
       }
     },
     "steps": [
+      { "do": "if", "flag": "freight_grille_open", "is": false, "then": [{ "do": "setFlag", "flag": "cp:cp_freight_open", "value": false }] },
       { "do": "setFlag", "flag": "freight_blackout", "value": true },
       { "do": "setFlag", "flag": "freight_hoist_parked", "value": true },
       { "do": "setFlag", "flag": "freight_grille_open", "value": true },

@@ -783,7 +783,7 @@ export class Level implements World, CaptureHost {
         });
       }
     }
-    this.checkpoints = data.checkpoints.map((cp) => {
+    this.checkpoints = data.checkpoints.filter((cp) => !cp.scripted).map((cp) => {
       const room = this.roomById.get(cp.room)!;
       return { id: cp.id, label: room.data.name, reached: (feet: THREE.Vector3) => this.roomAt(this.scratch2.copy(feet).setY(feet.y + 0.5)) === room };
     });

@@ -8,17 +8,14 @@ import type { Menu, Screen } from './menu.ts';
 
 export interface EpisodeRecord {
   isCompleted(id: string): boolean;
-  isUnlocked(id: string): boolean;
 }
 
 export interface EpisodeMenuDeps {
   episodes: readonly EpisodeManifest[];
   profile: EpisodeRecord;
-  /** A playable, unlocked episode was chosen: go on to the slot choice. */
+  /** A playable episode was chosen. Go on to the slot choice. */
   choose(episode: EpisodeManifest, menu: Menu): void;
 }
-
-export type EpisodeState = 'playable' | 'locked' | 'comingSoon';
 
 /**
  * What picking a save up does (Continue, Load game; add-episode-select D7, D11): a save made in play loads; an
@@ -32,12 +29,6 @@ export function resumeChoice(
   const next = episodes.find((e) => e.id === save.next);
   if (!next) return { kind: 'load' };
   return next.status === 'playable' ? { kind: 'continue' } : { kind: 'comingSoon', episode: next };
-}
-
-/** What the player can do with an episode: start it, see it is locked, or see that it is coming. */
-export function episodeState(e: EpisodeManifest, profile: EpisodeRecord): EpisodeState {
-  if (e.status === 'comingSoon') return 'comingSoon';
-  return e.number === 1 || profile.isUnlocked(e.id) ? 'playable' : 'locked';
 }
 
 /** "EPISODE 2". */
@@ -59,37 +50,33 @@ function art(e: EpisodeManifest, staticOver: boolean): HTMLElement {
 }
 
 function card(e: EpisodeManifest, d: EpisodeMenuDeps, menu: Menu, autofocus: boolean): HTMLButtonElement {
-  const state = episodeState(e, d.profile);
-  const completed = state === 'playable' && d.profile.isCompleted(e.id);
+  const comingSoon = e.status === 'comingSoon';
+  const completed = !comingSoon && d.profile.isCompleted(e.id);
   const status =
-    state === 'comingSoon'
+    comingSoon
       ? h('span', { class: 'episode-status soon', text: 'Coming soon' })
-      : state === 'locked'
-        ? h('span', { class: 'episode-status locked', text: `Finish Episode ${e.number - 1} to unlock` })
-        : completed
-          ? h('span', { class: 'episode-status done' }, h('span', { class: 'episode-check', 'aria-hidden': 'true', text: '✓' }), ' Completed')
-          : null;
-  const label = [episodeLabel(e), e.title, state === 'comingSoon' ? 'Coming soon' : state === 'locked' ? `locked, finish Episode ${e.number - 1} to unlock` : completed ? 'Completed' : e.description]
+      : completed
+        ? h('span', { class: 'episode-status done' }, h('span', { class: 'episode-check', 'aria-hidden': 'true', text: '✓' }), ' Completed')
+        : null;
+  const label = [episodeLabel(e), e.title, comingSoon ? 'Coming soon' : completed ? 'Completed' : e.description]
     .filter(Boolean)
     .join('. ');
   const onClick = (): void => {
-    if (state === 'comingSoon') menu.push(comingSoonScreen(e));
-    else if (state === 'playable') d.choose(e, menu);
-    // Locked: nothing starts, and focus stays (episode-select spec).
+    if (comingSoon) menu.push(comingSoonScreen(e));
+    else d.choose(e, menu);
   };
   return button('', onClick, {
-    class: `menu-btn episode-card ${state}${completed ? ' completed' : ''}`,
+    class: `menu-btn episode-card ${e.status}${completed ? ' completed' : ''}`,
     'aria-label': label,
-    ...(state === 'locked' ? { 'aria-disabled': 'true' } : {}),
     ...(autofocus ? { autofocus: true } : {}),
   },
-    art(e, state === 'comingSoon'),
+    art(e, comingSoon),
     h(
       'span',
       { class: 'episode-text' },
       h('span', { class: 'episode-number', text: episodeLabel(e) }),
       h('span', { class: 'episode-title', text: e.title }),
-      e.description && state !== 'comingSoon' ? h('small', { class: 'episode-desc', text: e.description }) : null,
+      e.description && !comingSoon ? h('small', { class: 'episode-desc', text: e.description }) : null,
       status,
     ),
   );
@@ -117,7 +104,7 @@ export function creditsListScreen(done: readonly EpisodeManifest[], play: (episo
 
 /** New game, first screen: every episode in number order. */
 export function episodeListScreen(d: EpisodeMenuDeps): Screen {
-  const first = d.episodes.find((e) => episodeState(e, d.profile) === 'playable');
+  const first = d.episodes.find((e) => e.status === 'playable');
   return {
     title: 'New game',
     subtitle: 'Choose an episode.',

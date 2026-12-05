@@ -53,6 +53,7 @@
       { "tag": "leave", "do": "emit", "event": "wing:voss_call" },
       { "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_decon", "via": "hale_exit", "speed": 1.7, "wait": true },
       { "do": "playerControl", "reset": true },
+      { "do": "episodeCard" },
       { "do": "wait", "s": 0.6 },
       { "do": "doorState", "id": "D_W9_W8", "state": "locked" },
       { "do": "doorState", "id": "D_W2_W9", "state": "locked" },

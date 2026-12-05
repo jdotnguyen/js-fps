@@ -58,5 +58,17 @@
       { "do": "say", "line": "wing_voss_lab_b" },
       { "do": "setObjective", "id": "obj_wing_to_lab_b" }
     ]
+  },
+  {
+    "id": "wing_batch47_restore",
+    "trigger": {
+      "event": "game:mode",
+      "match": { "mode": "playing", "from": "title" },
+      "requires": "cp:cp_wing_batch47",
+      "unless": "obj:obj_wing_to_lab_b"
+    },
+    "steps": [
+      { "do": "setObjective", "id": "obj_wing_to_lab_b" }
+    ]
   }
 ]

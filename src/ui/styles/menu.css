@@ -388,9 +388,6 @@
 .episode-status.done { color: #9fe8c8; }
 .episode-check { font-weight: bold; }
 .episode-card:hover .episode-art-img, .episode-card:focus-visible .episode-art-img { filter: brightness(1.05) saturate(1); transform: scale(1.04); }
-.episode-card.locked { cursor: default; }
-.episode-card.locked .episode-art-img { filter: brightness(0.45) grayscale(0.7); }
-.episode-card.locked:hover .episode-art-img, .episode-card.locked:focus-visible .episode-art-img { filter: brightness(0.6) grayscale(0.7); }
 /* Reduced motion: the focused card changes brightness and outline only, it never moves or scales. */
 .reduced-motion .episode-art-img { transition: filter 160ms linear; }
 .reduced-motion .episode-card:hover .episode-art-img, .reduced-motion .episode-card:focus-visible .episode-art-img { transform: none; }
