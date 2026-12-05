@@ -105,6 +105,7 @@ import { TerminalSwitchboardScreen } from '../ui/terminalSwitchboard.ts';
 import { DocumentScreen } from '../ui/documentScreen.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { ChemOperate } from './chemOperate.ts';
+import { resetSpecimenScreenStates, setSpecimenScreenState } from '../world/kit/specimenScreen.ts';
 import { CHEM_SYNTH_SAMPLES } from '../world/kit/chemSynth.ts';
 import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
@@ -1191,6 +1192,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     currentPreset = () => game.preset;
     // Props shown by a flag read the game's flags (level-kit "Props shown by a flag", openspec ep02-wing-breach D5).
     level?.setFlagSource(() => game.flags);
+    // A scene's `screen:state { id, state }` puts an identified specimen screen in a fault, or back (openspec ep02-wing-pacing D5).
+    resetSpecimenScreenStates();
+    events.on('screen:state', ({ id, state }) => setSpecimenScreenState(String(id), String(state)));
 
     let setWayfindingSpotlight: ((on: boolean) => void) | null = null;
     /** When a story line last played (game time, s): tutorial pop-ups wait TUTORIAL_STORY_GAP after it. */

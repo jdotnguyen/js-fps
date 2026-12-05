@@ -173,6 +173,61 @@
         52.9
       ],
       "rot": 270
+    },
+    {
+      "kit": "blood_decal",
+      "pos": [
+        100.4,
+        0,
+        52.5
+      ],
+      "rot": 0,
+      "params": {
+        "variant": "pool",
+        "width": 1.7,
+        "height": 1.4,
+        "seed": "wing_keeper_pool"
+      },
+      "shownWhen": "act_jay"
+    },
+    {
+      "kit": "blood_decal",
+      "pos": [
+        100.9,
+        0,
+        51.5
+      ],
+      "rot": 0,
+      "params": {
+        "variant": "spatter",
+        "width": 1.1,
+        "height": 1.1,
+        "count": 4,
+        "spreadW": 2,
+        "spreadH": 1.6,
+        "seed": "wing_keeper_spatter"
+      },
+      "shownWhen": "act_jay"
+    },
+    {
+      "kit": "blood_decal",
+      "pos": [
+        100.2,
+        0,
+        53.4
+      ],
+      "rot": 90,
+      "params": {
+        "variant": "drag",
+        "width": 1.4,
+        "height": 1,
+        "count": 4,
+        "spreadW": 1.4,
+        "spreadH": 0.5,
+        "yawJitter": 8,
+        "seed": "wing_keeper_drag"
+      },
+      "shownWhen": "act_jay"
     }
   ],
   "anchors": [
@@ -193,6 +248,15 @@
         47.6
       ],
       "yaw": 215
+    },
+    {
+      "id": "guard_keeper",
+      "pos": [
+        92,
+        0,
+        47.6
+      ],
+      "yaw": 0
     }
   ]
 }

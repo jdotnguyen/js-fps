@@ -54,14 +54,14 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 3. The guards: shorter stop, east route, Kerrigan's death
 
-- [ ] 3.1 Move `wing_vaults_stop`'s `playerControl reset` to after `wing_kerrigan_wait`, and walk Kerrigan back at
+- [x] 3.1 Move `wing_vaults_stop`'s `playerControl reset` to after `wing_kerrigan_wait`, and walk Kerrigan back at
   1.6 m/s with control returned (D4). Verify with a `wingVaults.test.ts` assertion that the lock ends before the
   `call` tag and that `wing:vaults_waiting` still fires after the grumble.
-- [ ] 3.2 Add a `fault` state to `src/world/kit/specimenScreen.ts`, driven by `screen:state {id, state}`, give the W2
+- [x] 3.2 Add a `fault` state to `src/world/kit/specimenScreen.ts`, driven by `screen:state {id, state}`, give the W2
   juggernaut telemetry screen the id `w2_jugg_tele`, emit `fault` at the beeps, and re-emit it in the restore and Jay
   state sequences (D5). Verify with a kit test that the fault state redraws flat and red, and a `wingBreach.test.ts`
   assertion that the beeps emit it.
-- [ ] 3.3 Author the east route:
+- [x] 3.3 Author the east route:
   - W2 walk `guard_east`;
   - W10 anchor `guard_keeper`;
   - a W5c `invisible_wall` across `D_W5c_keeper`, `shownWhen: "wing_guards_east"`, `hiddenWhen: "wing_hid"`;
@@ -70,17 +70,17 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
   Verify with `wingBreach.test.ts` assertions: no `playerControl` in Pruitt's leg, his speed is at least 2.75, he never
   goes through `D_W1_W2`, and `D_W5c_keeper` ends locked. Also verify `wallClearance`/`researchWing` tests pass.
-- [ ] 3.4 Shorten the alarm lock to `wing_pruitt_scream` through `wing_kerrigan_lab`, move the PA into a `parallel`
+- [x] 3.4 Shorten the alarm lock to `wing_pruitt_scream` through `wing_kerrigan_lab`, move the PA into a `parallel`
   with the sirens, and send Kerrigan the same way at 3.4 m/s with accel 8, unseen, returning control as he starts to run
   (D5). Verify with a `wingBreach.test.ts` assertion that the lock spans only those steps, and in the browser that he
   never vanishes on screen (jump `josh_vaults`, wait for the alarm).
-- [ ] 3.5 Rewrite `wing_kerrigan_radio_gone` (D6) on top of the uncommitted working-tree edits in
+- [x] 3.5 Rewrite `wing_kerrigan_radio_gone` (D6) on top of the uncommitted working-tree edits in
   `dialogue/wing_breach.json`, add its roar and `intercomStatic` cut-off in `wing_breach_hide`, and re-record it
   (Sadaltager, `gemini-3.8-flash-tts`). Verify: the VO test passes, the clip ends cut off, and its row in
   `docs/voice-casting-standard.md` is updated.
-- [ ] 3.6 Add Pruitt's blood at the keeper's hatch in `W10.json` (`shownWhen: "act_jay"`) (D6). Verify with a
+- [x] 3.6 Add Pruitt's blood at the keeper's hatch in `W10.json` (`shownWhen: "act_jay"`) (D6). Verify with a
   `wingJayPass.test.ts` assertion and a browser check with the `jay_keeper` jump.
-- [ ] 3.7 Update `docs/PLAYTEST.md` where it describes the guards leaving north. Verify by reading the section against
+- [x] 3.7 Update `docs/PLAYTEST.md` where it describes the guards leaving north. Verify by reading the section against
   the new route.
 
 ## 4. The analysts take cover

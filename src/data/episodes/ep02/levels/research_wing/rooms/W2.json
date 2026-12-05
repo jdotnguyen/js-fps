@@ -60,7 +60,7 @@
     { "kit": "floor_wear", "pos": [86, 0, 84.2], "params": { "kind": "prints", "width": 0.9, "depth": 2.2 } },
     { "kit": "specimen_screen", "pos": [82.36, 0, 59.1], "rot": 270, "params": { "specimen": "stalker", "page": "blueprint", "width": 1.1 } },
     { "kit": "specimen_screen", "pos": [82.36, 0, 60.3], "rot": 270, "params": { "specimen": "stalker", "page": "telemetry", "width": 1.1 } },
-    { "kit": "specimen_screen", "pos": [89.64, 0, 55.4], "rot": 90, "params": { "specimen": "juggernaut", "page": "telemetry", "width": 1.1 } },
+    { "kit": "specimen_screen", "pos": [89.64, 0, 55.4], "rot": 90, "params": { "specimen": "juggernaut", "page": "telemetry", "width": 1.1, "id": "w2_jugg_tele" } },
     { "kit": "specimen_screen", "pos": [89.64, 0, 56.6], "rot": 90, "params": { "specimen": "juggernaut", "page": "blueprint", "width": 1.1 } },
     { "kit": "pa_speaker", "pos": [86, 3.2, 50.31], "rot": 180, "params": { "id": "pa_wing_spine" } },
     { "kit": "wing_transfer_cart", "pos": [82.95, 0, 74.55], "rot": 270, "hiddenWhen": "wing_trails", "swapUnseen": true },
@@ -96,7 +96,8 @@
     { "id": "wing_lobby_approach", "box": [[82.2, 0, 55.5], [89.8, 2.5, 58.5]], "on": "enter", "emit": "wing:lobby_approach" }
   ],
   "walks": [
-    { "id": "guard_north", "points": [[87.0, 0, 60.6], [85.4, 0, 56.4]] }
+    { "id": "guard_north", "points": [[87.0, 0, 60.6], [85.4, 0, 56.4]] },
+    { "id": "guard_east", "points": [[86.0, 0, 55.2], [87.6, 0, 52.8], [89.0, 0, 52.0], [90.0, 0, 52.0], [91.2, 0, 51.9]] }
   ],
   "anchors": [
     { "id": "wing_vaults_jump", "pos": [86, 0, 66], "yaw": 0 },

@@ -14,8 +14,18 @@ import { PieceBuilder, numParam, strParam, type PieceDef, type PieceParams } fro
  * (its vitals and the vault's readings ticking over, a slow trace and a scrolling log). `width` (m, default 1.5), `y`
  * (screen centre height, default 1.65). The drawings are baked from the models by `scripts/bake-creature-blueprints.ts`.
  *
+ * A screen with an `id` can be put in a `fault` state by a scene (`screen:state { id, state }`, openspec ep02-wing-pacing D5):
+ * its telemetry page redraws with the trace flat, the readout and frame red and "SIGNAL LOST" blinking.
+ *
  * The names are labels only (writing rule 5): nothing on a screen says what the creatures are or where they came from.
  */
+
+declare module '../../core/events.ts' {
+  interface EventMap {
+    /** A scene puts the identified specimen screen `id` in a state: `fault`, or `normal` again. */
+    'screen:state': { id: string; state: string };
+  }
+}
 
 interface Plate {
   height: number;
@@ -26,7 +36,7 @@ interface Plate {
   front: { outline: number[][]; contours: number[][] };
 }
 
-interface Specimen {
+export interface Specimen {
   plate: Plate;
   vault: string;
   genus: string;
@@ -39,7 +49,7 @@ interface Specimen {
   seed: number;
 }
 
-const SPECIMENS: Record<string, Specimen> = {
+export const SPECIMENS: Record<string, Specimen> = {
   juggernaut: {
     plate: juggernautPlate as Plate,
     vault: 'VAULT B',
@@ -63,6 +73,25 @@ const SPECIMENS: Record<string, Specimen> = {
     seed: 9,
   },
 };
+
+/** The state a scene has put each identified screen in (`screen:state`); a screen with no entry is normal. */
+const screenStates = new Map<string, string>();
+
+/** A scene's `screen:state { id, state }`: `fault` for a lost signal, `normal` to clear it. */
+export function setSpecimenScreenState(id: string, state: string): void {
+  if (state === 'normal') screenStates.delete(id);
+  else screenStates.set(id, state);
+}
+
+/** The state of screen `id`: `fault` or `normal`. */
+export function specimenScreenState(id: string): string {
+  return screenStates.get(id) ?? 'normal';
+}
+
+/** A new session starts with every screen normal. */
+export function resetSpecimenScreenStates(): void {
+  screenStates.clear();
+}
 
 const PEN_CYCLE = 16;
 const PEN_DRAW = 10;
@@ -221,12 +250,20 @@ export function drawSpecimenBlueprint(ctx: CanvasRenderingContext2D, t: number, 
   ctx.fillText(`MASS EST. ${sp.mass}   /   ${sp.notes}`, 28, h - 22);
 }
 
-export function drawSpecimenTelemetry(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, sp: Specimen): void {
-  ctx.fillStyle = '#04090d';
+export function drawSpecimenTelemetry(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, sp: Specimen, fault = false): void {
+  ctx.fillStyle = fault ? '#0d0505' : '#04090d';
   ctx.fillRect(0, 0, w, h);
-  const green = '#7dffb0';
-  const dim = 'rgba(125,255,176,0.45)';
-  const amber = '#ffc66b';
+  // A fault turns every green of the page red.
+  const green = fault ? '#ff5a4a' : '#7dffb0';
+  if (fault) {
+    // The screen's frame goes red.
+    ctx.strokeStyle = '#ff5a4a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
+    ctx.lineWidth = 1;
+  }
+  const dim = fault ? 'rgba(255,90,74,0.45)' : 'rgba(125,255,176,0.45)';
+  const amber = fault ? '#ff5a4a' : '#ffc66b';
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.font = `bold 20px ${SCREEN_FONT}`;
@@ -246,16 +283,27 @@ export function drawSpecimenTelemetry(ctx: CanvasRenderingContext2D, t: number, 
 
   const [hr, rr, temp] = sp.vitals;
   const s = sp.seed;
-  const rows: Array<[string, string, boolean]> = [
-    ['HEART RATE', `${Math.round(hr + wobble(t, s) * 3)} BPM`, false],
-    ['RESPIRATION', `${(rr + wobble(t, s + 3) * 0.8).toFixed(1)} /MIN`, false],
-    ['CORE TEMP', `${(temp + wobble(t * 0.3, s + 5) * 0.15).toFixed(2)} C`, false],
-    ['NEURAL ACTIVITY', `${Math.round(62 + wobble(t, s + 7) * 21)} %`, wobble(t, s + 7) > 0.55],
-    ['SEDATION', `${(31 - ((t / 40) % 6)).toFixed(1)} MG/KG`, true],
-    ['MASS', sp.mass, false],
-    ['VAULT LIGHT', '10 %', false],
-    ['DOOR SEALS', 'LOCKED', false],
-  ];
+  const rows: Array<[string, string, boolean]> = fault
+    ? [
+        ['HEART RATE', '--- BPM', true],
+        ['RESPIRATION', '--- /MIN', true],
+        ['CORE TEMP', '--- C', true],
+        ['NEURAL ACTIVITY', '--- %', true],
+        ['SEDATION', '0.0 MG/KG', true],
+        ['MASS', '---', true],
+        ['VAULT LIGHT', '---', true],
+        ['DOOR SEALS', 'NO SIGNAL', true],
+      ]
+    : [
+        ['HEART RATE', `${Math.round(hr + wobble(t, s) * 3)} BPM`, false],
+        ['RESPIRATION', `${(rr + wobble(t, s + 3) * 0.8).toFixed(1)} /MIN`, false],
+        ['CORE TEMP', `${(temp + wobble(t * 0.3, s + 5) * 0.15).toFixed(2)} C`, false],
+        ['NEURAL ACTIVITY', `${Math.round(62 + wobble(t, s + 7) * 21)} %`, wobble(t, s + 7) > 0.55],
+        ['SEDATION', `${(31 - ((t / 40) % 6)).toFixed(1)} MG/KG`, true],
+        ['MASS', sp.mass, false],
+        ['VAULT LIGHT', '10 %', false],
+        ['DOOR SEALS', 'LOCKED', false],
+      ];
   ctx.font = `17px ${SCREEN_FONT}`;
   rows.forEach(([label, value, warn], i) => {
     const y = 104 + i * 30;
@@ -277,7 +325,8 @@ export function drawSpecimenTelemetry(ctx: CanvasRenderingContext2D, t: number, 
     const tt = t - (gw - i) * 0.02;
     const ph = (((tt % beat) + beat) % beat) / beat;
     const spike = ph < 0.04 ? Math.sin((ph / 0.04) * Math.PI) * 1.0 : ph > 0.06 && ph < 0.12 ? -Math.sin(((ph - 0.06) / 0.06) * Math.PI) * 0.35 : 0;
-    const v = spike + Math.sin(tt * 6 + s) * 0.03;
+    // A lost signal is a flat line.
+    const v = fault ? 0 : spike + Math.sin(tt * 6 + s) * 0.03;
     const y = gy + gh / 2 - v * gh * 0.4;
     if (i === 0) ctx.moveTo(gx + i, y);
     else ctx.lineTo(gx + i, y);
@@ -287,6 +336,15 @@ export function drawSpecimenTelemetry(ctx: CanvasRenderingContext2D, t: number, 
   ctx.font = `13px ${SCREEN_FONT}`;
   ctx.fillStyle = dim;
   ctx.fillText('ECG  LEAD II', gx + 8, gy + 18);
+  if (fault && Math.floor(t * 2) % 2 === 0) {
+    ctx.font = `bold 26px ${SCREEN_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = green;
+    ctx.fillText('SIGNAL LOST', gx + gw / 2, gy + gh / 2 - 14);
+    ctx.textAlign = 'left';
+    ctx.font = `13px ${SCREEN_FONT}`;
+    ctx.fillStyle = dim;
+  }
   const bands = ['DELTA', 'THETA', 'ALPHA', 'BETA', 'GAMMA'];
   const by = gy + gh + 22;
   bands.forEach((b, i) => {
@@ -347,8 +405,17 @@ function specimenScreen(p: PieceParams): PieceBuilder {
   const w = numParam(p, 'width', 1.5);
   const h = w * 0.5625;
   const y = numParam(p, 'y', 1.65);
-  const draw = page === 'telemetry' ? drawSpecimenTelemetry : drawSpecimenBlueprint;
-  const screen = new CanvasScreen(1024, 576, (ctx, t, cw, ch) => draw(ctx, t, cw, ch, sp), 1.05, 6);
+  const id = strParam(p, 'id', '');
+  const screen = new CanvasScreen(
+    1024,
+    576,
+    (ctx, t, cw, ch) => {
+      if (page !== 'telemetry') drawSpecimenBlueprint(ctx, t, cw, ch, sp);
+      else drawSpecimenTelemetry(ctx, t, cw, ch, sp, id !== '' && specimenScreenState(id) === 'fault');
+    },
+    1.05,
+    6,
+  );
   pb.add(rounded(w + 0.1, h + 0.1, 0.06, 0.015), frameMat(), at(0, y, -0.03));
   pb.add(slab(0.24, 0.16, 0.04), frameMat(), at(0, y, -0.005));
   const display = new THREE.Mesh(new THREE.PlaneGeometry(w, h), screen.material);

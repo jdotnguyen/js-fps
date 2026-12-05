@@ -215,21 +215,31 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
     'wing_pruitt_readings', 'wing_kerrigan_check', 'wing_pruitt_hatch', 'wing_kerrigan_cut', 'wing_pruitt_empty', 'wing_pruitt_scream',
     'wing_kerrigan_theo_call', 'wing_pa_breach', 'wing_josh_what', 'wing_kerrigan_lab',
   ]);
-  // Each guard goes north through the lobby door, which locks behind him, and is gone.
+  // Each guard goes east through the vault observation room to the keeper's hatch, which locks behind him, and is gone
+  // (ep02-wing-pacing D5); the lobby door is never opened by them.
   const order = (a: string, b: string) => assert.ok(t.log.indexOf(a) >= 0 && t.log.indexOf(a) < t.log.indexOf(b), `${a} before ${b}`);
   order('npc despawn pruitt', 'say wing_pruitt_hatch');
   order('say wing_kerrigan_lab', 'npc despawn kerrigan');
   // Neil leaves the lab at the alarm, and the offices' scene can no longer start.
   assert.ok(t.log.includes('npc despawn freight_sci_a'));
   assert.equal(t.host.flags['wing_office_asked'], true);
-  assert.equal(t.log.filter((l) => l === 'door D_W1_W2 open').length, 2);
-  assert.equal(t.log.filter((l) => l === 'door D_W1_W2 locked').length, 2);
+  assert.ok(!t.log.some((l) => l.startsWith('door D_W1_W2')), 'no guard goes through the lobby door');
+  assert.equal(t.log.filter((l) => l === 'door D_W2_W5c open').length, 2);
+  assert.equal(t.log.filter((l) => l === 'door D_W5c_keeper locked').length, 2);
+  assert.equal(t.log.filter((l) => l === 'door D_W2_W5c closed').length, 2);
+  assert.equal(t.log.filter((l) => l === 'door D_W5c_keeper locked').at(-1), 'door D_W5c_keeper locked');
+  assert.ok(t.log.lastIndexOf('door D_W5c_keeper locked') > t.log.lastIndexOf('door D_W5c_keeper open'), 'the keeper door ends locked');
+  assert.equal(t.host.flags['wing_guards_east'], true, 'the invisible wall is up again after both have passed');
+  assert.equal(t.log.filter((l) => l === 'emit screen:state').length, 1, 'the beeps put the telemetry screen in a fault');
   assert.ok(t.log.includes('emit wing:sirens'));
   assert.ok(t.log.includes('light W2 alarm #ff3a2a'));
   assert.equal(t.host.flags['wing_breach'], true);
   assert.equal(t.host.flags['obj:obj_wing_vault_wait'], 'done');
   assert.equal(t.host.flags['obj:obj_wing_hide'], 'active');
-  assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_breach');
+  // The checkpoint comes as control returns, with Kerrigan still on his way out (a load puts both guards away).
+  order('say wing_kerrigan_lab', 'checkpoint cp_wing_breach');
+  order('checkpoint cp_wing_breach', 'npc despawn kerrigan');
+  assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'npc despawn kerrigan');
   assert.equal(t.control.state.move, 'free');
 
   // Into the synthesis lab.
@@ -253,8 +263,8 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
     'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone',
   ]);
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
-  order('door D_W2_W3 locked', 'sfx propMetal');
-  order('sfx propMetal', 'sfx ductBang');
+  order('door D_W2_W3 locked', 'sfx freightCageSmash');
+  order('sfx freightCageSmash', 'sfx ductBang');
   order('say wing_petrakis_cut', 'sfx propCartCrash');
   order('sfx propCartCrash', 'sfx propThud');
   order('sfx propThud', 'say wing_neil_radio_hurt');
@@ -405,4 +415,101 @@ test('the analysts take cover behind their desks at the breach PA, and a load be
   assert.ok(during.includes('npcMoveTo hartley anchor:hartley_cover cowerDesk_0 instant'));
   const after = await loads({ ...breach, wing_hid: true, wing_office_dead: true });
   assert.ok(!after.some((l) => l.includes('_cover')), 'the dead are not put in cover');
+});
+
+test('the guards jog east to the keeper\'s hatch, unlocked, and the lock spans only the scream to Kerrigan\'s order (ep02-wing-pacing D5)', () => {
+  const alarm = defs.find((d) => d.id === 'wing_breach_alarm')!;
+  const flat: Array<Record<string, unknown>> = [];
+  walk(alarm.steps, (s) => flat.push(s));
+  const at = (pred: (s: Record<string, unknown>) => boolean): number => flat.findIndex(pred);
+  const say = (line: string): number => at((s) => s['do'] === 'say' && s['line'] === line);
+  // The beeps put the W2 telemetry screen in a fault, and the screen exists with that id.
+  const fault = flat.find((s) => s['do'] === 'emit' && s['event'] === 'screen:state');
+  assert.deepEqual(fault?.['payload'], { id: 'w2_jugg_tele', state: 'fault' });
+  assert.ok(at((s) => s === fault) > at((s) => s['tag'] === 'beeps') - 1 && at((s) => s === fault) < say('wing_pruitt_readings'));
+  const screen = room('W2').props!.find((p) => p.kit === 'specimen_screen' && p.params?.['id'] === 'w2_jugg_tele');
+  assert.equal(screen?.params?.['specimen'], 'juggernaut');
+  assert.equal(screen?.params?.['page'], 'telemetry');
+  // Pruitt: no lock, a jog (a walk clip is under 2.75 m/s), never through the lobby door, to the hatch.
+  const pStart = at((s) => s['tag'] === 'pruitt_goes');
+  const pEnd = say('wing_pruitt_hatch');
+  const pruitt = flat.slice(pStart, pEnd);
+  assert.ok(!pruitt.some((s) => s['do'] === 'playerControl'), 'the player is not locked while Pruitt leaves');
+  const legs = pruitt.filter((s) => s['do'] === 'npcMoveTo');
+  assert.ok(legs.length >= 2);
+  for (const l of legs) assert.ok((l['speed'] as number) >= 2.75, 'a jog');
+  assert.equal(legs[0]!['via'], 'guard_east');
+  assert.equal(legs.at(-1)!['to'], 'anchor:guard_keeper');
+  assert.ok(!flat.some((s) => s['id'] === 'D_W1_W2'), 'nobody goes through the lobby door');
+  const doorSeq = flat.filter((s) => s['do'] === 'doorState').map((s) => `${String(s['id'])} ${String(s['state'])}`);
+  assert.equal(doorSeq.filter((d) => d === 'D_W5c_keeper locked').length, 2);
+  assert.equal(doorSeq.at(-1), 'D_W2_W5c closed');
+  // The walk, the anchors and the wall: the hatch is east of the spine, the wall stands across it and is dropped for the run.
+  const walkPts = room('W2').walks!.find((w) => w.id === 'guard_east')!.points;
+  assert.ok(walkPts.every((p) => Number(p[0]) >= 85 && Number(p[0]) <= 92), 'east of the spine\'s west wall, through the W2-W5c door');
+  const w5c = anchorList.find((a) => a.id === 'guard_w5c')!;
+  const keeper = anchorList.find((a) => a.id === 'guard_keeper')!;
+  assert.equal(w5c.room, 'W5c');
+  assert.equal(keeper.room, 'W10');
+  const wall = room('W5c').props!.find((p) => p.kit === 'invisible_wall')!;
+  assert.equal(wall.shownWhen, 'wing_guards_east');
+  assert.equal(wall.hiddenWhen, 'wing_hid');
+  assert.ok(Math.abs(wall.pos[0] - 92) < 1 && Math.abs(wall.pos[2] - 50) < 1.2, 'across the keeper door D_W5c_keeper (cell 23,13)');
+  assert.ok(level.doors.find((d) => d.id === 'D_W5c_keeper')!.state === 'locked');
+  // Kerrigan: the same way, faster, from where control returns; the lock is the scream through his order and no more.
+  const lock = at((s) => s['do'] === 'playerControl' && s['move'] === 'locked');
+  const unlock = at((s) => s['do'] === 'playerControl' && s['reset'] === true);
+  assert.equal(flat.filter((s) => s['do'] === 'playerControl').length, 2, 'one lock, one release');
+  assert.ok(lock < say('wing_pruitt_scream'), 'locked as the scream starts');
+  assert.equal(say('wing_pruitt_hatch') < lock, true);
+  assert.ok(unlock > say('wing_kerrigan_lab'), 'released after his order');
+  const kStart = at((s) => s['tag'] === 'kerrigan_goes');
+  assert.ok(unlock < kStart, 'control is back before he runs');
+  assert.ok(!flat.slice(unlock).some((s) => s['do'] === 'say'), 'no line after the release');
+  const kLegs = flat.slice(kStart).filter((s) => s['do'] === 'npcMoveTo');
+  assert.equal(kLegs[0]!['via'], 'guard_east');
+  for (const l of kLegs) {
+    assert.equal(l['speed'], 3.4);
+    assert.equal(l['accel'], 8);
+  }
+  // The PA plays in a parallel with the analysts' cover, inside the lock.
+  assert.ok(flat.findIndex((s) => s['line'] === 'wing_pa_breach') > lock && flat.findIndex((s) => s['line'] === 'wing_pa_breach') < unlock);
+});
+
+test('the wing\'s guards leave the way the restore expects: the fault comes back on a load', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true });
+  t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  await settle(m, t, 0.3);
+  assert.ok(t.log.includes('emit screen:state'), 'the telemetry screen is back in its fault');
+});
+
+test('Kerrigan\'s last radio call breaks off and ends in a roar and static (ep02-wing-pacing D6)', () => {
+  const l = lines.get('wing_kerrigan_radio_gone');
+  assert.equal(l.channel, 'radio');
+  assert.ok(String(l.text).endsWith('—'), 'cut off mid-sentence');
+  assert.ok(/blood/.test(l.text) && /hatch/.test(l.text));
+  const hide = defs.find((d) => d.id === 'wing_breach_hide')!;
+  const flat: Array<Record<string, unknown>> = [];
+  walk(hide.steps, (s) => flat.push(s));
+  const i = flat.findIndex((s) => s['line'] === 'wing_kerrigan_radio_gone');
+  assert.equal(flat[i + 1]!['id'], 'r16MonsterRoar');
+  assert.equal(flat[i + 1]!['at'], undefined, 'heard over his radio, not placed');
+  assert.equal(flat[i + 2]!['id'], 'intercomStatic');
+});
+
+test('Pruitt\'s blood is at the keeper\'s hatch in the Keeper\'s Service Hall, shown in Jay\'s act only (ep02-wing-pacing D6)', () => {
+  const hatch = level.doors.find((d) => d.id === 'D_W5b_keeper')!;
+  assert.deepEqual(hatch.between, ['W10', 'W5b']);
+  const blood = (room('W10').props ?? []).filter((p) => p.kit === 'blood_decal');
+  assert.deepEqual(new Set(blood.map((p) => p.params?.['variant'])), new Set(['pool', 'spatter', 'drag']), 'a pool, a spray and a drag smear');
+  const hx = hatch.cell[0] * 4;
+  const hz = hatch.cell[2] * 4 + 2;
+  for (const p of blood) {
+    assert.equal(p.shownWhen, 'act_jay', 'not in Josh\'s act');
+    assert.ok(inRoom('W10', p.pos[0], p.pos[2]), `blood at ${p.pos} is in the room`);
+    assert.ok(Math.abs(p.pos[0] - hx) <= 2 && Math.abs(p.pos[2] - hz) <= 3.2, `blood at ${p.pos} is by the hatch (${hx}, ${hz})`);
+  }
+  assert.ok(!blood.some((p) => p.pos[0] < 96), 'none near the other end of the hall');
 });

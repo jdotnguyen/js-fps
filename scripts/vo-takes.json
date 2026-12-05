@@ -5637,5 +5637,20 @@
     ],
     "at": "2026-12-05T20:58:35.543Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_crew_kerrigan_01",
+    "speakers": [
+      "crew_kerrigan"
+    ],
+    "voices": [
+      "Sadaltager"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_kerrigan_radio_gone"
+    ],
+    "at": "2026-12-05T21:07:10.793Z",
+    "source": "generated"
   }
 ]

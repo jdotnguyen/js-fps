@@ -383,3 +383,22 @@ test('headless: talking to a guard at his door turns Josh away, alternating his 
   await settle(m, t, 0.3);
   assert.ok(!t.log.slice(before).some((l) => l.startsWith('say ')), 'nothing once the breach has begun');
 });
+
+test('the stop locks Josh only for the conversation: control returns before Kerrigan walks back and calls it in (ep02-wing-pacing D4)', () => {
+  const stop = defs.find((d) => d.id === 'wing_vaults_stop')!;
+  const flat: Array<Record<string, unknown>> = [];
+  walk(stop.steps, (s) => flat.push(s));
+  const idx = (pred: (s: Record<string, unknown>) => boolean): number => flat.findIndex(pred);
+  const lock = idx((s) => s['do'] === 'playerControl' && s['move'] === 'locked');
+  const reset = idx((s) => s['do'] === 'playerControl' && s['reset'] === true);
+  const wait = idx((s) => s['do'] === 'say' && s['line'] === 'wing_kerrigan_wait');
+  const call = idx((s) => s['tag'] === 'call');
+  assert.ok(lock === 0 && reset === wait + 1, 'the lock ends right after "wait here"');
+  assert.ok(reset < call, 'the lock ends before the call tag');
+  assert.equal(flat[call]!['do'], 'npcMoveTo');
+  assert.equal(flat[call]!['speed'], 1.6, 'Kerrigan walks back at 1.6 m/s');
+  assert.ok(idx((s) => s['line'] === 'wing_kerrigan_radio') > call, 'the radio call comes with control returned');
+  for (const id of ['completeObjective', 'setObjective', 'setFlag', 'checkpoint']) assert.ok(idx((s) => s['do'] === id) > reset, `${id} follows the release`);
+  assert.equal(flat.at(-1)!['event'], 'wing:vaults_waiting');
+  assert.ok(idx((s) => s['tag'] === 'grumble') > call && idx((s) => s['tag'] === 'grumble') < flat.length - 1, 'the grumble comes before the wait event');
+});

@@ -138,6 +138,26 @@ runs in a `parallel` with the sirens and lights rather than before Josh's line. 
 **Alternatives.** Keeping the lobby route and only hiding the pop was rejected: the lines send Pruitt to the keeper's
 hatch.
 
+**As built (group 3).**
+
+- The fault is a module-level state in `specimenScreen.ts` (`setSpecimenScreenState`), set by a session subscriber to
+  `screen:state` (the `emit` action carries it; no new action) and cleared when a session starts. The restore sequence
+  re-emits it. Jay's states need no re-emit of their own: every Jay jump and load plays `wing_breach_restore`.
+- The invisible wall shares the player's colliders with the NPCs, so a wall standing across the hatch would block the
+  guard too. `wing_guards_east` is therefore set only once the guard is through (just before the door locks) and cleared
+  before Kerrigan's run; both doors are opened at the start of each run so the guard never meets a closing leaf.
+- The last leg is a real jog through the open hatch door, not a `whenUnseen` placement: `whenUnseen` teleports the NPC
+  to its target the moment he is unseen, and leaves him standing in view when he is not, which is worse than the walk.
+  The guard is despawned 1.5 s after the hatch door has locked, behind it, so he is never removed in view.
+- The alarm's lock now starts at the scream and ends after `wing_kerrigan_lab`; the PA is still the first branch of the
+  analysts' `parallel` (group 4). The objective and `cp_wing_breach` come with the release, while Kerrigan is still on
+  his way out (a load removes both guards), and the lab hiding, if Josh reached the lab already, waits in its queue for
+  Kerrigan's exit (`wing_story`). `wing_kerrigan_radio_gone` was re-recorded 2026-12-05 and its tail trimmed 0.05 s after
+  his last word.
+- Pruitt's blood is three `blood_decal` props in W10 by `D_W5b_keeper` (the hatch the Specimen Vault is entered by);
+  the pre-existing `wingBreach.test.ts` failure (`sfx propMetal`, a sound the hide never played) was a stale name and is
+  fixed.
+
 ### D6. Kerrigan dies, and the guards' remains
 
 [Proposed] `wing_kerrigan_radio_gone` becomes: "Theo's gone. There's just blood back here. The hatch is open, it went

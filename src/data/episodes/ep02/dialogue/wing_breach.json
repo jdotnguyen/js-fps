@@ -204,9 +204,9 @@
     {
       "id": "wing_kerrigan_radio_gone",
       "speaker": "crew_kerrigan",
-      "text": "Theo's gone. There's just blood back here. It went back in through the vault. Doctor, stay put. Don't make a sound.",
+      "text": "Theo's gone. There's just blood back here. The hatch is open, it went back in through the—",
       "emote": "dread",
-      "direction": "on the radio, low and shaken, whispering in a dark passage; hollow on 'Theo's gone', then a quiet urgent warning",
+      "direction": "whispering into a radio, frightened and shaken, hollow on 'Theo's gone'; cut off abruptly mid-word on 'the—' as something takes him, the line just stops",
       "channel": "radio",
       "priority": "story",
       "audio": "assets/vo/wing_kerrigan_radio_gone.mp3",
