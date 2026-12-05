@@ -36,7 +36,7 @@
     "target": "room:W3"
   },
   "obj_wing_trail": {
-    "title": "Research Spine: follow the blood north",
+    "title": "Security Lobby: get out north through the lobby",
     "required": true,
     "area": "research",
     "target": "anchor:wing_trail_north"

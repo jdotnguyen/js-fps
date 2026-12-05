@@ -108,7 +108,7 @@ Run only the test files you touch (AGENTS.md, Shared Machine). Browser checks us
 
 ## 6. The lobby fire without a lock
 
-- [ ] 6.1 Change `obj_wing_trail`'s text (D9) and remove `playerControl` and `playerLookAt` from `wing_lobby_fire`, with
+- [x] 6.1 Change `obj_wing_trail`'s text (D9) and remove `playerControl` and `playerLookAt` from `wing_lobby_fire`, with
   the door sealing 0.6 s after ignition. Verify with a `wingLobby.test.ts` assertion of no lock or look steps and the
   objective switch, and in the browser (jump `josh_trails`): the fire flares at the desk ahead, the shutter falls before
   Josh reaches it, then the PA, then the freight objective, with no loss of control.

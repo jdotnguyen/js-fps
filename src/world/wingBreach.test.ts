@@ -289,7 +289,7 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   t.host.events.on('fire:ignite', (p) => void ignited.push(p as { id: string; delay: number; grow: number }));
   t.host.events.emit('wing:lobby_approach', {});
   m.update(0.1);
-  assert.equal(t.control.state.move, 'locked');
+  assert.equal(t.control.state.move, 'free', 'no lock while the lobby burns (ep02-wing-pacing D9)');
   await settle(m, t, 15);
   assert.ok(!m.isRunning('wing_lobby_fire'));
   assert.equal(t.host.flags['wing_fire'], true);
@@ -552,4 +552,22 @@ test('a load between the desk smash and the fire puts the lobby light back to fl
   assert.ok(trails.includes('light W1 flicker none'));
   const fire = await restore({ ...breach, wing_fire: true });
   assert.ok(!fire.includes('light W1 flicker none'), 'the fire takes over');
+});
+
+test('the lobby fire never locks or turns Josh; the door seals 0.6 s after ignition, then the PA, then freight (ep02-wing-pacing D9)', () => {
+  const fire = defs.find((d) => d.id === 'wing_lobby_fire')!;
+  const flat: Array<Record<string, unknown>> = [];
+  walk(fire.steps, (s) => flat.push(s));
+  assert.ok(!flat.some((s) => s['do'] === 'playerControl' || s['do'] === 'playerLookAt'), 'no lock, no look step');
+  const ignite = flat.findIndex((s) => s['tag'] === 'ignite');
+  const seal = flat.findIndex((s) => s['do'] === 'doorState' && s['state'] === 'sealed');
+  const pa = flat.findIndex((s) => s['line'] === 'wing_pa_fire');
+  const josh = flat.findIndex((s) => s['line'] === 'wing_josh_fire');
+  const freight = flat.findIndex((s) => s['do'] === 'setObjective' && s['id'] === 'obj_wing_freight');
+  assert.ok(ignite === 0, 'it ignites at once');
+  assert.ok(seal > ignite && pa > seal && josh > pa && freight > josh, 'ignite, seal, PA, Josh, freight');
+  const waited = flat.slice(ignite, seal).filter((s) => s['do'] === 'wait').reduce((n, s) => n + Number(s['s']), 0);
+  assert.equal(waited, 0.6, 'sealed 0.6 s after ignition');
+  assert.equal(objectives['obj_wing_trail'].title, 'Security Lobby: get out north through the lobby');
+  assert.ok(flat.some((s) => s['do'] === 'completeObjective' && s['id'] === 'obj_wing_trail'));
 });
