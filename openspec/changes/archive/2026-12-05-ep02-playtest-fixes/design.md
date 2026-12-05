@@ -200,3 +200,30 @@ her 4.2 s line ends.
   `W6`/`W7`/`W0` confirms the alarm red still holds.
 - [Merge with `ep02-ending-and-credits`] → Different steps of `wing_jay_heins`. Whichever lands second re-applies its
   steps.
+
+## Implementation notes
+
+Decisions taken while implementing, where the build differs from the text above.
+
+- **D2:** a wall decal slides sideways off a pilaster instead of being trimmed at it, and stands over the pilaster only
+  when no clear gap fits. The kit asks `wallDecalLookup` (`detail.ts`), which the level builds from the room's wall tiles and
+  hands to `blood_decal` through `withWallDecalLookup` (`transit.ts`) around the call, because piece params hold only
+  strings, numbers and booleans. A wall decal with no tile under it keeps its old 8 mm standoff. The constants the walls
+  are drawn with are now `WALL_RELIEF` in `detail.ts`, which the lookup reads. The same lookup lifts `R16c`'s wall spray,
+  which sat 0.235 m inside the wall, onto the wall face.
+- **D3:** the marks are kept whole inside the pane by construction (each is kept a corner radius from the pane's edge)
+  rather than clipped in its UVs. `shattered` glass gets 8-12 larger marks. The new module is `src/render/glassCrack.ts`
+  and the layout is `src/world/kit/glassCracks.ts`.
+- **D5:** the south wall has a rib at x 76 and pilasters at x 74 and 78, so the lockers are three runs (5 at x 72.1, 3 at
+  x 74.95, 2 at x 77.08) and not one. The console is on the east end wall (x 77.4, z 64, rot 90), since the north wall's
+  door opening takes the whole cell. `freightVestibule.test.ts` checks no locker or console stands in a pilaster.
+- **D6:** `wing_route_state` and `wing_jay_state` did not set backup before, so they now do (route state only once
+  `wing_comms_done`), to keep jumps and loads on the post-cut look. The service corridor scene sets `mains` right after
+  its route state, so `cp_wing_service` saves `mains` and `cp_wing_comms` saves `backup`.
+- **D7:** `josh_death` moved to z 49.52 (back 0.05 m from the wall face at 49.75). His blood pool, spatter, drops, badge
+  and vial moved 0.17 m with it, and the two wall decals went from z 49.985 (inside the wall) to 49.77.
+- **D8:** `wing_route_state` opens `D_W2_W9` and `D_W9_W8`; `D_W0_W6` goes to `open` once the call has played.
+- **Not mine, found on the way:** `wallClearance.test.ts` fails on `research_wing` for five notice boards, gauges and posters
+  on mid-bay ribs (`W3`, `W4`, `W10`, `W11`) and `wingBreach.test.ts` fails on "door D_W2_W3 locked before sfx
+  propMetal". Both fail on a clean checkout of the commit before this change. `ep02-wing-pacing` already lists the
+  clearance test.
