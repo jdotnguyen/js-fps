@@ -42,7 +42,8 @@
     { "kit": "console", "pos": [80.2, 0, 90.75], "rot": 180, "params": { "screen": "log" } },
     { "kit": "cable_tray", "pos": [78, 0, 91.2], "params": { "length": 7, "ceiling": 4.5, "drop": 0.35 } },
 
-    { "kit": "console_bank", "pos": [86, 0, 101.2], "rot": 0, "params": { "width": 3.2, "mode": "control", "notice": "RESEARCH WING DOCK · BERTH W-1|MOON POOL: OPEN · EQUALISED|SUB TRAFFIC: TAG PERSONNEL ONLY|DEPARTURES ON DIRECTOR'S AUTHORITY" } },
+    { "id": "w8_berth_console", "kit": "console_bank", "pos": [86, 0, 101.2], "rot": 0, "params": { "width": 3.2, "mode": "control", "notice": "RESEARCH WING DOCK · BERTH W-1|MOON POOL: OPEN · EQUALISED|SUB TRAFFIC: TAG PERSONNEL ONLY|DEPARTURES ON DIRECTOR'S AUTHORITY" } },
+    { "kit": "document", "pos": [86, 1.15, 101.41], "params": { "doc": "wing_dock_routes", "look": "screen", "prompt": "Check exit routes" }, "shownWhen": "act_jay" },
     { "kit": "freight_sign", "pos": [86, 0, 101.5], "rot": 0, "params": { "title": "BERTH W-1", "sub": "PERSONNEL SUB  ·  TAG RESEARCH", "accent": "cyan", "width": 2.6, "height": 0.58, "y": 3.2 } },
     { "kit": "storage_shelf", "pos": [89.6, 0, 101.3], "params": { "width": 2 } },
     { "kit": "freight_bollard", "pos": [81.5, 0, 98.5] },
@@ -61,6 +62,8 @@
     { "kit": "floor_wear", "pos": [85.2, 0, 92.3], "rot": 20, "params": { "kind": "prints", "width": 0.9, "depth": 2.2 } }
   ],
   "anchors": [
+    { "id": "w8_berth_screen", "pos": [86, 1.4, 101.41] },
+    { "id": "w8_berth_pass", "pos": [87.2, 0.94, 100.95] },
     { "id": "wing_dock_jump", "pos": [86, 0, 91.6], "yaw": 180 },
     { "id": "josh_arrival", "pos": [94, 0, 98.6], "yaw": 0 },
     { "id": "hale_dock", "pos": [94, 0, 97.0], "yaw": 180 },

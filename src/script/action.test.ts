@@ -75,7 +75,7 @@ test('the action sequences name only things that exist: lines, sounds, anchors, 
       if (s['do'] === 'setObjective' || s['do'] === 'completeObjective') assert.ok(String(s['id']) in objectives, `${where} objective ${String(s['id'])}`);
       if (s['do'] === 'doorState' || s['do'] === 'doorPry') assert.ok(doorIds.has(s['id'] as string), `${where} door ${String(s['id'])}`);
       if (s['do'] === 'lightState') assert.ok(roomIds.has(s['room'] as string), `${where} room ${String(s['room'])}`);
-      if (['spawnGroup', 'despawnGroup', 'waitGroup'].includes(String(s['do']))) assert.ok(groupIds.has(s['group'] as string), `${where} group ${String(s['group'])}`);
+      if (['spawnGroup', 'despawnGroup', 'alertGroup', 'waitGroup'].includes(String(s['do']))) assert.ok(groupIds.has(s['group'] as string), `${where} group ${String(s['group'])}`);
       if (typeof s['npc'] === 'string') assert.ok(npcSet.has(s['npc']), `${where} npc ${s['npc']}`);
       for (const field of ['to', 'target', 'at', 'from', 'lookAt', 'dir']) {
         const v = s[field];
@@ -201,6 +201,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
     },
     hasSpawnGroup: (g) => groups.has(g),
     despawnGroup: (g) => (log.push(`despawnGroup ${g}`), groups.has(g)),
+    alertGroup: (g) => (log.push(`alertGroup ${g}`), groups.has(g)),
     groupCleared: (g) => groups.get(g)?.cleared ?? false,
     // Squad placement steps (unify-checkpoint-restore): everyone counts as in the room.
     squadRegroup: () => [],

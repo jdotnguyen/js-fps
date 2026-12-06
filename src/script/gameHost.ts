@@ -60,7 +60,7 @@ export interface GameHostDeps {
   /** Scripted NPCs and the squad hand-over (ADR-0009/0011): `npc:<id>` targets and NPC actions. */
   npcs?: NpcDirector | null | undefined;
   /** Enemy spawn groups (ADR-0007 `spawnGroup` / `despawnGroup`). */
-  enemies?: { spawnGroup(group: string, from?: { pos: { x: number; y: number; z: number }; yaw?: number }): boolean; despawnGroup(group: string): boolean; groupCleared(group: string): boolean; hasGroup(group: string): boolean } | null | undefined;
+  enemies?: { spawnGroup(group: string, from?: { pos: { x: number; y: number; z: number }; yaw?: number }): boolean; despawnGroup(group: string): boolean; alertGroup(group: string): boolean; groupCleared(group: string): boolean; hasGroup(group: string): boolean } | null | undefined;
   /** Speech manager for `say`; without it lines are skipped with a warning. */
   speech?: { say(id: string, opts?: ScriptSpeechOptions): { done: Promise<unknown> } | null; stopAll(): void; stopChannels?(match: (channel: string) => boolean, letFinish?: boolean): void; onlySpeakers?(speakers: readonly string[] | null): void } | null | undefined;
   /** End-credits overlay triggered when an episode finishes; settles once it covers the screen. */
@@ -401,7 +401,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
             if (ok) void d.npcs!.command('despawn', { npc: id });
             return ok;
           },
-          despawnGroup: (g: string) => d.enemies!.despawnGroup(g), groupCleared: (g: string) => d.enemies!.groupCleared(g), hasSpawnGroup: (g: string) => d.enemies!.hasGroup(g) }
+          despawnGroup: (g: string) => d.enemies!.despawnGroup(g), alertGroup: (g: string) => d.enemies!.alertGroup(g), groupCleared: (g: string) => d.enemies!.groupCleared(g), hasSpawnGroup: (g: string) => d.enemies!.hasGroup(g) }
       : {}),
     ...(d.npcs ? { npc: (action: string, step: Readonly<Record<string, unknown>>) => d.npcs!.command(action, step), releaseNpcs: (ids: readonly string[]) => d.npcs!.endScene(ids) } : {}),
     // Streamed bodies (body-model-streaming D7): a scene waits for a body-less NPC, then builds it anyway.

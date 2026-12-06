@@ -923,6 +923,43 @@ export class Humanoid {
   }
 
   /**
+   * Dead, milky-white eyes (a spawn point's `whiteEyes`, enemy-encounters). A procedural body's eyes turn pale in its
+   * shader; an imported model's own eyeball surfaces (`eyeball_l` and the like) lose their iris texture for a clouded
+   * white, on this body's materials only. Returns false when the body has no eyes to change (an imported model with the
+   * eyes painted into its face texture).
+   */
+  setWhiteEyes(on: boolean): boolean {
+    this.materials.uniforms.uWhiteEyes.value = on ? 1 : 0;
+    this.whiteEyesOn = on;
+    if (!this.modelId) return true;
+    let found = false;
+    for (const [key, mat] of Object.entries(this.materials.surfaces)) {
+      if (!/eye/i.test(key) || /lash|brow|lid/i.test(key)) continue;
+      found = true;
+      const base = (this.eyeBase ??= new Map()).get(mat) ?? { map: mat.map, color: mat.color.clone(), roughness: mat.roughness };
+      this.eyeBase.set(mat, base);
+      mat.map = on ? null : base.map;
+      if (on) mat.color.setRGB(0.5, 0.52, 0.48);
+      else mat.color.copy(base.color);
+      // Dull and rough: a dead eye has no wet glint, and a glossy one blazes white in the flashlight.
+      mat.roughness = on ? 0.85 : base.roughness;
+      mat.needsUpdate = true;
+    }
+    return found;
+  }
+
+  /** Whether `setWhiteEyes(true)` is in force. */
+  private whiteEyesOn = false;
+
+  /** Whether `mat` is one of this body's eyeball surfaces while its eyes are white (a blood coat must leave it clean). */
+  isWhiteEye(mat: THREE.MeshStandardMaterial): boolean {
+    return this.whiteEyesOn && (this.eyeBase?.has(mat) ?? false);
+  }
+
+  /** The eyeball surfaces' own look before `setWhiteEyes`, to put back. */
+  private eyeBase: Map<THREE.MeshStandardMaterial, { map: THREE.Texture | null; color: THREE.Color; roughness: number }> | null = null;
+
+  /**
    * Get up from lying (or from a fall). `sequence` names a pose sequence to rise with instead, such as the R06 hunter's
    * kneeling landing (`blade_vent_land`, blade-creature-aggression design D6); without it nothing changes.
    */
@@ -1515,6 +1552,11 @@ export class Humanoid {
 
   /** 0..1 lunge (AI lurch bursts and attacks, ADR-0007): lean in, arms out, jaw wide. */
   charge = 0;
+  /**
+   * An upright enemy runs on the captured human walk-to-jog cycle instead of the shamble (an opening charge,
+   * enemy-encounters): its stride, contacts and footsteps match the speed; the infected twitches still layer on.
+   */
+  run = false;
   /** Which arm is winding up for a swipe (AI windup phase), or null. */
   windupSide: Side | null = null;
   /** True while holding a grab on the player (keeps blades clear of the camera). */
@@ -2325,6 +2367,11 @@ export class Humanoid {
 
   private bodyDisposed = false;
 
+  /** The body has been disposed (or released for warm-up): late asset work (a blood stain still loading) skips it. */
+  get disposed(): boolean {
+    return this.bodyDisposed;
+  }
+
   /** This body's motion profile with the scene variants in effect (character-motion spec). */
   private resolveMotion(quiet = false): ReturnType<typeof resolveProfile> {
     const profile = this.spec.profile;
@@ -2682,9 +2729,10 @@ export class Humanoid {
       else if (loc.mode === 'drag') gait = 'drag';
       else if (loc.blind) gait = 'flail';
       else if (this.spec.hero) gait = 'heavy';
-      else if (this.speed > 0.05 || this.spec.role === 'enemy') gait = this.spec.role === 'enemy' ? 'shamble' : 'walk';
+      else if (this.speed > 0.05 || this.spec.role === 'enemy') gait = this.spec.role === 'enemy' && !this.run ? 'shamble' : 'walk';
     }
     this.animator.gait = gait;
+    this.animator.run = this.run && gait === 'walk';
     this.animator.speed = this.carried ? 0 : this.speed;
     this.animator.reverse = this.backward;
     const crawling = gait === 'crawl' || gait === 'drag';
@@ -2730,6 +2778,36 @@ export class Humanoid {
     this.animator.deathTwitch = 3 + this.infectionLevel * 1.5;
     this.charge = 0;
     this.pendingPool = 0.9;
+  }
+
+  /**
+   * Come without these limbs (a spawn point's `missingLimbs`, a laid-down body's): the parts are gone and the stump caps
+   * show, with no debris, spurt, pool or HP spent, and no limb-loss kill counted (enemy-encounters). Locomotion, grip and
+   * hit capsules follow the damage model at once. Under reduced gore the limb hangs limp and dark instead, as a cut one does.
+   */
+  preSever(regions: readonly SeverableRegion[]): void {
+    const lost = this.damage.preSever(regions);
+    if (lost.length === 0) return;
+    for (const region of regions) {
+      const jointName = SEVER_JOINT[region];
+      if (this.ctx.gore?.mode === 'reduced') {
+        const sub = new Set(subtree(jointName));
+        for (const j of sub) {
+          this.animator.limp.add(JOINT_INDEX[j]);
+          const idx = this.boneIndex.get(j);
+          if (idx !== undefined) this.materials.uniforms.uDark.value[idx] = 1;
+        }
+        for (const e of this.geo.extraBones) {
+          if (!sub.has(this.rootJointOf(e))) continue;
+          const idx = this.boneIndex.get(e.name);
+          if (idx !== undefined) this.materials.uniforms.uDark.value[idx] = 1;
+        }
+        continue;
+      }
+      for (const j of subtree(jointName)) this.detached.add(j);
+      this.stumpsOn.add(jointName);
+    }
+    this.applyBoneScales();
   }
 
   // ---------------------------------------------------------------- internals: severing

@@ -15,6 +15,8 @@ import { hears, inPlayerView, PERCEPTION, type NoiseKind, type SenseSource } fro
 import { Spawner, type SpawnPointData, type SpawnRequest } from './spawner.ts';
 import { fireShot, WEAPON_HITS, type ShotReport } from '../actors/shots.ts';
 import { castSpec } from '../actors/castLooks.ts';
+import { stainBody, type BloodAmount } from '../actors/bodyBlood.ts';
+import type { SeverableRegion } from '../actors/skeleton.ts';
 
 /**
  * Runs every enemy (ADR-0007): spawning and limits, perception events (noise, alert sharing),
@@ -209,6 +211,25 @@ export class EnemyDirector implements EnemyHost {
     return this.spawner.isCleared(group);
   }
 
+  /** Wake `e` to the player's position, as a door spawn's: the usual alert sound, then the chase. */
+  private alertToPlayer(e: Enemy): void {
+    const p = this.targets.find((t) => t.kind === 'player');
+    if (p) e.sense(p.feet(tmpV), 'sound', p.id, this);
+  }
+
+  /**
+   * Sequence action `alertGroup` (enemy-encounters, "A scene can alert a spawn group at once"): every living member of the
+   * group turns on the player, as a spawn point's `alert` does. Members already hunting carry on; dead ones and a group
+   * with no members are left alone. False for an unknown group.
+   */
+  alertGroup(group: string): boolean {
+    if (!this.hasGroup(group)) return false;
+    for (const e of this.list) {
+      if (e.group === group && e.state !== 'dead') this.alertToPlayer(e);
+    }
+    return true;
+  }
+
   /** Sequence action `despawnGroup`: drop queued spawns and remove the group's enemies at once. */
   despawnGroup(group: string): boolean {
     if (!this.hasGroup(group)) return false;
@@ -231,7 +252,7 @@ export class EnemyDirector implements EnemyHost {
   }
 
   /** Spawn one enemy now (debug, scripts). Feet position. */
-  spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop'; id?: string; model?: string | null; look?: string; hp?: number } = {}): Enemy {
+  spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop'; id?: string; model?: string | null; look?: string; hp?: number; blood?: BloodAmount; whiteEyes?: boolean; missingLimbs?: readonly SeverableRegion[]; alert?: boolean; charge?: number } = {}): Enemy {
     const table = this.d.table;
     const tuning = table[variant];
     const id = opts.id ?? `${variant}-${++this.counter}`;
@@ -274,6 +295,13 @@ export class EnemyDirector implements EnemyHost {
     const e = new Enemy({ id, variant, tuning, group: opts.group ?? null, pos, yaw, spec, start, ...(dropTo !== undefined ? { dropTo } : {}) }, this.d.ctx, rng, (this.list.length * 0.037) % 0.2);
     this.list.push(e);
     this.group.add(e.body.group);
+    // A risen crewman's dressing (enemy-encounters): limbs it came without, its blood, dead white eyes; its opening charge.
+    if (opts.missingLimbs?.length) e.body.preSever(opts.missingLimbs);
+    if (opts.blood) stainBody(e.body, id, opts.blood);
+    if (opts.whiteEyes) e.body.setWhiteEyes(true);
+    if (opts.charge) e.chargeOnSpawn(opts.charge);
+    // Already hunting: as a door spawn, it hears the player at once (the usual groan, then the chase).
+    if (opts.alert && e.state === 'dormant') this.alertToPlayer(e);
     if (start === 'emerge' || start === 'drop') {
       // Out of a vent or through the ceiling: it comes out already hunting the player.
       const p = this.targets.find((t) => t.kind === 'player');
@@ -649,6 +677,11 @@ export class EnemyDirector implements EnemyHost {
     if (p.infection !== undefined) opts.infection = p.infection;
     if (p.model !== undefined) opts.model = p.model;
     if (p.hp !== undefined) opts.hp = p.hp;
+    if (p.blood !== undefined) opts.blood = p.blood;
+    if (p.whiteEyes !== undefined) opts.whiteEyes = p.whiteEyes;
+    if (p.missingLimbs !== undefined) opts.missingLimbs = p.missingLimbs;
+    if (p.alert !== undefined) opts.alert = p.alert;
+    if (p.charge !== undefined) opts.charge = p.charge;
     const e = this.spawn(r.variant, pos, yaw, opts);
     // Door and vent spawns arrive hunting; floor and corpse spawns wait to notice someone.
     if (p.kind === 'door' && e.state === 'dormant') {

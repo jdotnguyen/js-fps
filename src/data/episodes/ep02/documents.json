@@ -1,4 +1,19 @@
 {
+  "wing_dock_routes": {
+    "title": "Berth W-1 · Exit routes",
+    "kind": "map",
+    "lines": [
+      "W8   DOCKING BAY",
+      " ├── Moon Pool           EMPTY",
+      " ├── Arrival Concourse   SEALED",
+      " └── Keeper's Service Hall",
+      "      │  Track Maintenance Pass",
+      "      │  required at tunnel door",
+      "      └── South Track Tunnel",
+      "           └── Track Maintenance",
+      "                └── R16a Platform"
+    ]
+  },
   "wing_vault_signin": {
     "title": "SPECIMEN VAULTS A/B · SIGN-IN",
     "kind": "form",

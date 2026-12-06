@@ -25,7 +25,7 @@ import { MUSIC_TRACKS } from '../audio/musicTracks.ts';
 import scoresJson from '../data/scores.json' with { type: 'json' };
 
 const SCORE_IDS = Object.keys(scoresJson) as [string, ...string[]];
-import { DOOR_STATES } from '../data/types/level.ts';
+import { DOOR_STATES, SPAWN_MISSING_LIMBS } from '../data/types/level.ts';
 import { LIGHT_PATTERNS } from '../render/lights.ts';
 
 /** Limbs a script can cut off (skeleton.ts SeverableRegion). */
@@ -594,7 +594,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   /** `via`: an authored level walk (ADR-0028) to follow on the way, as a smooth curve. */
   /** `whenUnseen`: move off-stage the moment Jay cannot see the NPC, even mid-walk (skipped: at once). */
   /** `settle`: a seated or leaning pose (`sit_chair`, `lean_counter`) to take on arrival, at the target's feet and facing; with `whenUnseen` it is taken the moment the NPC is placed. */
-  npcMoveTo: npcAct('npcMoveTo', { npc: str, to: target, via: optional(str), speed: optional(numRange(0.1, 10)), accel: optional(numRange(0.5, 20)), pose: optional(str), whenUnseen: optional(bool), settle: optional(str), face: optional(target) }),
+  npcMoveTo: npcAct('npcMoveTo', { npc: str, to: target, via: optional(str), speed: optional(numRange(0.1, 10)), accel: optional(numRange(0.5, 20)), decel: optional(numRange(0.5, 20)), pose: optional(str), whenUnseen: optional(bool), settle: optional(str), face: optional(target) }),
   /** `by` drags the body along on a rope (lying pose, no gait); `stop` lets go. Skipped: let go. */
   npcDrag: npcAct('npcDrag', { npc: str, by: optional(str), pose: optional(str), distance: optional(numRange(0.3, 4)), stop: optional(bool) }),
   npcAnim: npcAct('npcAnim', { npc: str, anim: str, hold: optional(numRange(0, 30)) }),
@@ -615,8 +615,11 @@ export const ACTIONS: Record<string, ActionDef> = {
   // A `mauled` kill (medbay-attack spec) names its `attacker` (an NPC already there) and the level points its beats use
   // (`marks`: e.g. { cart: 'anchor:r08_cart_top' }).
   kill: npcAct('kill', { npc: str, kind: optional(str), glass: optional(target), lines: optional(record(str)), creature: optional(str), creatureId: optional(str), attacker: optional(str), marks: optional(record(target)) }),
-  /** `pose`, `dead`, `blood` (ep02-josh-death D7): lay down a body as a room NPC's `pose`/`dead`/`blood` do (a corpse a scene leaves). */
-  spawn: npcAct('spawn', { npc: str, kind: optional(str), at: target, pose: optional(str), dead: optional(bool), blood: optional(bool) }),
+  /**
+   * `pose`, `dead`, `blood` (ep02-josh-death D7): lay down a body as a room NPC's `pose`/`dead`/`blood` do (a corpse a scene leaves).
+   * `missingLimbs`: the body comes without them, stumps capped and nothing thrown (enemy-encounters), as a spawn point's do.
+   */
+  spawn: npcAct('spawn', { npc: str, kind: optional(str), at: target, pose: optional(str), dead: optional(bool), blood: optional(bool), missingLimbs: optional(arr(oneOf(SPAWN_MISSING_LIMBS))) }),
   despawn: npcAct('despawn', { npc: str }),
   attachToTrack: npcAct('attachToTrack', { npc: str, track: str, speed: optional(numRange(0.1, 20)), pose: optional(str) }),
 
@@ -643,6 +646,11 @@ export const ACTIONS: Record<string, ActionDef> = {
       },
       cancel: off,
     };
+  }),
+  /** Turn every living member of a spawn group on the player at once (a spawn point's `alert`, run on a group already out). */
+  alertGroup: act({ group: str }, (s, ctx) => {
+    if (!ctx.host.alertGroup) return ctx.missing('alertGroup');
+    if (!ctx.host.alertGroup(s.group)) ctx.host.warn(`${ctx.seqId}: alertGroup: no group "${s.group}"`);
   }),
   /** Remove a group's enemies and drop its queued spawns at once. */
   despawnGroup: act({ group: str }, (s, ctx) => {

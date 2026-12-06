@@ -250,6 +250,11 @@ export class Enemy {
   /** Damage taken while latched (shot off at GRAB_BREAK_DAMAGE, as a grab). */
   private latchDamage = 0;
   private readonly latchAt = new THREE.Vector3();
+  /**
+   * An opening charge (enemy-encounters, a spawn point's `charge`): pursuit at this speed (m/s) on a running gait, with no
+   * lurch pauses, until the first attack, a stagger, a lost leg or a lost target ends it for good. 0: none (every other enemy).
+   */
+  private openingCharge = 0;
   /** Floor a dropping enemy lands on, and the height it fell from. */
   private dropTo = 0;
   private dropFrom = 0;
@@ -341,9 +346,22 @@ export class Enemy {
   // ---------------------------------------------------------------- control
 
   setState(s: EnemyState, duration = 0): void {
+    // The opening charge lasts through the groan and the chase only: an attack, stagger, grab or lost target ends it.
+    if (s !== 'alerted' && s !== 'chase') this.openingCharge = 0;
     this.state = s;
     this.stateT = 0;
     this.stateDur = duration;
+  }
+
+  /** Give this enemy an opening charge at `speed` m/s (see `openingCharge`); the hunter and heroes keep their own approach. */
+  chargeOnSpawn(speed: number): void {
+    if (this.hunt || this.variant === 'hero') return;
+    this.openingCharge = Math.max(0, speed);
+  }
+
+  /** Still on its opening charge (tests, debug). */
+  get charging(): boolean {
+    return this.openingCharge > 0;
   }
 
   /** Hear or be told about something at `p` (noise, an ally's alert, a script). */
@@ -448,6 +466,7 @@ export class Enemy {
     let accel: number | undefined;
     body.lookTarget = null;
     body.speedScale = 1;
+    body.run = false;
     if (this.state !== 'windup' && this.state !== 'chase') body.charge = 0;
 
     const t = this.target;
@@ -540,6 +559,15 @@ export class Enemy {
         this.lurchLeft -= dt;
         if (this.lurchLeft > 0) body.speedScale = this.tuning.lurch[0] / ENEMY_WALK_SPEED;
         body.charge = recent && !loc.blind && dist < 2.6 ? 1 : 0;
+        if (this.openingCharge > 0) {
+          if (loc.mode !== 'walk' || loc.blind || loc.limp >= LIMP_NO_LURCH) this.openingCharge = 0;
+          else {
+            // Sustained: the run's own speed, never a lurch's pause, on the running gait (the stride follows the speed).
+            body.speedScale = this.openingCharge / ENEMY_WALK_SPEED;
+            body.run = true;
+            this.lurchLeft = 0;
+          }
+        }
         const reach = this.reach();
         // A crawler or dragger going for a leg it can hold (D6, D13) closes on a point short of his nearer ankle, its reaching
         // shoulder within an arm of it and its head clear of his feet; then it reaches (a short windup, arm out low).

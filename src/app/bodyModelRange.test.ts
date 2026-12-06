@@ -70,3 +70,42 @@ test('body model range: a scene streams the models of the actors it spawns, and 
   const hall = r.rooms.get('freight_hall')!;
   assert.ok(hall.has('freight_sci_a'), 'he loads near the hall, before the scene runs');
 });
+
+test('body model range: a room\'s enemy spawn models are the room\'s (the W13 workers load before the switchboard)', () => {
+  const wing = readLevel('research_wing') as RangeLevel;
+  const r = new BodyModelRange(wing, readSequences(), streamed);
+  const workers = ['botanist1', 'botanist2', 'botanist3'];
+  for (const m of workers) assert.ok(streamed(m), `${m} is a streamed model`);
+  const own = r.rooms.get('W13')!;
+  for (const m of workers) assert.ok(own.has(m), `W13 places ${m}`);
+  // The tunnel and the hall beyond it are within two doors of W13, so the bodies load while Jay is still on his way.
+  for (const room of ['W12', 'W10']) {
+    const near = r.modelsNear(room);
+    for (const m of workers) assert.ok(near.has(m), `${m} is in range from ${room}`);
+  }
+  // Far from W13 they are not (botanist2 also dresses W4's crew, so only the other two are checked).
+  for (const m of ['botanist1', 'botanist3']) {
+    for (const room of ['W2', 'W8', 'W0']) assert.ok(!r.modelsNear(room).has(m), `${m} is out of range from ${room}`);
+  }
+});
+
+test('body model range: a spawn point counts by its model or its look, and resident models are left out', () => {
+  const lvl: RangeLevel = {
+    rooms: [
+      {
+        id: 'A',
+        spawns: [
+          { id: 'a1', model: 'botanist1' },
+          { id: 'a2', model: 'resident_model' },
+          { id: 'a3' },
+        ],
+      },
+      { id: 'B' },
+    ],
+    doors: [{ id: 'D', between: ['A', 'B'] }],
+  };
+  const r = new BodyModelRange(lvl, [], (m) => m === 'botanist1');
+  assert.deepEqual([...r.rooms.get('A')!], ['botanist1']);
+  assert.ok(!r.rooms.has('B'));
+  assert.deepEqual([...r.modelsNear('B')], ['botanist1']);
+});

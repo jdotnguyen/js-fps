@@ -34,6 +34,7 @@ export class DocumentScreen {
   private readonly paper: HTMLElement;
   private readonly titleEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
+  private readonly hint: HTMLElement;
   private readonly unsubs: Array<() => void> = [];
   private openId: string | null = null;
 
@@ -42,12 +43,12 @@ export class DocumentScreen {
     this.titleEl = h('h2', { class: 'doc-title', id: 'doc-title' });
     this.bodyEl = h('pre', { class: 'doc-body' });
     this.paper = h('article', { class: 'doc-paper' }, this.titleEl, this.bodyEl);
-    const hint = h('p', { class: 'doc-hint', text: '[E] / [Esc]  Put it down' });
+    this.hint = h('p', { class: 'doc-hint' });
     this.root = h(
       'div',
       { class: 'doc-screen', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'doc-title', hidden: true, tabindex: -1 },
       this.paper,
-      hint,
+      this.hint,
     );
     this.root.addEventListener('keydown', this.onKeyDown);
     this.root.addEventListener('click', this.onClick);
@@ -79,6 +80,7 @@ export class DocumentScreen {
     this.openId = id;
     this.titleEl.textContent = doc.title;
     this.bodyEl.textContent = doc.lines.join('\n');
+    this.hint.textContent = doc.kind === 'map' ? '[E] / [Esc]  Close terminal' : '[E] / [Esc]  Put it down';
     this.paper.className = `doc-paper doc-${doc.kind ?? 'memo'}`;
     this.root.hidden = false;
     this.root.focus({ preventScroll: true });

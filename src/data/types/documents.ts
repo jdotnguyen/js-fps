@@ -6,7 +6,7 @@ import { arr, obj, oneOf, optional, record, str, validate, ValidationError, type
  * (`data/episodes/<episode>/documents.json`); one used by more than one episode moves to a shared `data/documents.json`.
  *
  * `lines` are shown in a typewriter face with spaces kept, so a form's columns line up; an empty string is a blank line.
- * `kind` only changes the paper: a `form` (ruled, as a sign-in sheet) or a `memo` (plain).
+ * `kind` selects the presentation for a ruled form, plain memo, or terminal route map.
  */
 
 const DOCUMENT_ID = /^[a-z][a-z0-9_]*$/;
@@ -14,7 +14,7 @@ const DOCUMENT_ID = /^[a-z][a-z0-9_]*$/;
 const documentShape = {
   title: str,
   lines: arr(str),
-  kind: optional(oneOf(['form', 'memo'] as const)),
+  kind: optional(oneOf(['form', 'memo', 'map'] as const)),
 };
 
 export type DocumentDef = Infer<typeof documentShape> & { id: string };

@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
-import type { DifficultyTable } from '../data/types/difficulty.ts';
+import difficultyJson from '../data/difficulty.json' with { type: 'json' };
+import { validate } from '../core/validate.ts';
+import { validateDifficultyTable } from '../data/types/difficulty.ts';
 import type { PickupData } from '../data/types/level.ts';
 import type { Materials } from '../render/materials.ts';
 import { Supplies, type SuppliesDeps } from './supplies.ts';
@@ -20,29 +22,56 @@ function gun(): THREE.Object3D {
   return g;
 }
 
-function supplies(propModel?: SuppliesDeps['propModel']): { s: Supplies; flags: Record<string, boolean>; feet: { x: number; y: number; z: number }; pickup: () => THREE.Object3D | null } {
+function supplies(propModel?: SuppliesDeps['propModel'], placed = SHOTGUN) {
   const feet = { x: 0, y: 0, z: 0 };
   const scene = new THREE.Scene();
   const mat = new THREE.MeshStandardMaterial();
   const flags: Record<string, boolean> = {};
+  const difficulties = validate(validateDifficultyTable, difficultyJson, 'difficulty.json');
+  const pistol = { mag: 0, reserve: 0 };
   const s = new Supplies({
     scene,
     materials: { paintDark: mat, paintBone: mat } as unknown as Materials,
     events: new EventBus(),
-    placed: [SHOTGUN],
-    difficulties: {} as DifficultyTable,
-    preset: () => ({}) as never,
+    placed: [placed],
+    difficulties,
+    preset: () => difficulties.standard,
     flags: () => flags,
     feet: () => feet,
     hp: () => 100,
     heal: () => false,
-    ammo: () => ({}),
-    addAmmo: () => {},
+    ammo: () => ({ pistol }),
+    addAmmo: (_weapon, n) => { pistol.reserve += n; },
     giveWeapon: () => true,
     ...(propModel ? { propModel } : {}),
   });
-  return { s, flags, feet, pickup: () => scene.getObjectByName('supply:S_shotgun_pickup') ?? null };
+  return { s, flags, feet, pistol, pickup: () => s.meshOf(placed.id) };
 }
+
+test('a gated ammo box appears on act change, collects once, and follows restored flags', () => {
+  const ammo = { id: 'dock_ammo', kind: 'ammo_pistol', room: 'W8', pos: [0, 0.94, 0], shownWhen: 'act_jay', amount: 24 } as PickupData;
+  const { s, flags, feet, pickup, pistol } = supplies(undefined, ammo);
+  assert.equal(pickup()?.visible, false);
+  s.update(0.016);
+  assert.equal(pistol.reserve, 0);
+  assert.equal(flags['pickup:dock_ammo'], undefined);
+  flags['act_jay'] = true;
+  feet.x = 2;
+  s.update(0.016);
+  assert.equal(pickup()?.visible, true);
+  feet.x = 0;
+  s.update(0.016);
+  assert.equal(pistol.reserve, 24);
+  assert.equal(flags['pickup:dock_ammo'], true);
+  s.reset();
+  s.update(0.016);
+  assert.equal(pickup(), null);
+  assert.equal(pistol.reserve, 24);
+  delete flags['pickup:dock_ammo'];
+  delete flags['act_jay'];
+  s.reset();
+  assert.equal(pickup()?.visible, false);
+});
 
 const names = (o: THREE.Object3D): string[] => {
   const out: string[] = [];

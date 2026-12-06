@@ -69,10 +69,10 @@
         "rot": 270,
         "params": {
           "rise": 0.6,
-          "run": 0.9,
+          "run": 0.93,
           "steps": 3,
           "width": 2.2,
-          "offset": -1.55,
+          "offset": -1.535,
           "rails": "none"
         }
       },

@@ -114,10 +114,10 @@ interface UsageLevel extends RangeLevel {
   /** The player's body act by act (first-person-body spec), a body model id. */
   acts?: ReadonlyArray<{ id: string; body?: string | undefined }> | undefined;
   rooms: ReadonlyArray<
-    RangeLevel['rooms'][number] & {
+    Omit<RangeLevel['rooms'][number], 'spawns'> & {
       pieces?: ReadonlyArray<{ kit: string }> | undefined;
       props?: ReadonlyArray<{ kit: string }> | undefined;
-      spawns?: ReadonlyArray<{ id: string; variant?: string | undefined; look?: string | undefined }> | undefined;
+      spawns?: ReadonlyArray<{ id: string; model?: string | undefined; variant?: string | undefined; look?: string | undefined }> | undefined;
       pacers?: ReadonlyArray<{ id: string; creature: string }> | undefined;
       anchors?: ReadonlyArray<{ id: string }> | undefined;
     }
@@ -179,6 +179,8 @@ function resolveLoads(ep: EpisodeSources, t: Tables): { files: Map<string, strin
           const model = castSpec(s.look, s.id).model;
           if (model) body(model, `${at} spawn ${s.id} look "${s.look}"`);
         }
+        // A spawn that names its own body (a `model`, or a look with one) draws nothing from its variant's crowd.
+        if (s.model || (s.look && castSpec(s.look, s.id).model)) continue;
         const variant = s.variant ?? 'shambler';
         for (const [id, def] of Object.entries(t.bodies)) if (def.variants.includes(variant)) body(id, `${at} spawn ${s.id} (${variant})`);
       }

@@ -123,6 +123,8 @@ interface MoveCmd {
   target: THREE.Vector3;
   /** How hard it speeds up (m/s²) and turns (rad/s) on the way; default a walk's (a lunge is harder: a kill's rush). */
   accel?: number;
+  /** How hard it brakes into turns and the arrival (m/s²); default a walk's. */
+  decel?: number;
   turnRate?: number;
   /** Someone within this far of the target (m, beyond their own radius) does not turn it aside: it is going to them. */
   targetClear?: number;
@@ -318,7 +320,7 @@ export class NpcActor {
   }
 
   /** Walk to a point (pathing when a nav graph is present). `instant` teleports there. `face` keeps the body facing a point as it walks (backing away). */
-  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; turnRate?: number; targetClear?: number } = {}): Promise<void> {
+  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number } = {}): Promise<void> {
     this.stopMove();
     this.pendingPlaced = null;
     this.follow = null;
@@ -350,6 +352,7 @@ export class NpcActor {
         warned: false,
         speed: opts.speed ?? NPC_TUNING.walk,
         ...(opts.accel !== undefined ? { accel: opts.accel } : {}),
+        ...(opts.decel !== undefined ? { decel: opts.decel } : {}),
         ...(opts.turnRate !== undefined ? { turnRate: opts.turnRate } : {}),
         ...(opts.targetClear !== undefined ? { targetClear: opts.targetClear } : {}),
         yaw: opts.yaw,
@@ -379,7 +382,7 @@ export class NpcActor {
         console.warn(`[nav] ${this.id}: no route from ${me.x.toFixed(1)},${me.z.toFixed(1)} to ${target.x.toFixed(1)},${target.z.toFixed(1)}; walking straight`);
       }
     }
-    return new PathFollower(points, { speed: m.speed, v0: Math.min(m.speed, v0), ...(m.accel !== undefined ? { accel: m.accel } : {}) });
+    return new PathFollower(points, { speed: m.speed, v0: Math.min(m.speed, v0), ...(m.accel !== undefined ? { accel: m.accel } : {}), ...(m.decel !== undefined ? { decel: m.decel } : {}) });
   }
 
   /** Be pulled along behind `get()` (a dragger), `dist` m back, in a lying pose. */

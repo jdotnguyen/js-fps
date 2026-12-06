@@ -1,5 +1,6 @@
 import type { LevelData } from '../data/types/level.ts';
 import type { EnemyVariantId } from './enemyData.ts';
+import type { SeverableRegion } from '../actors/skeleton.ts';
 
 /**
  * Spawn bookkeeping (ADR-0007 "Spawning and limits"). Pure, no three.js.
@@ -32,6 +33,16 @@ export interface SpawnPointData {
   /** `drop`: fall from the point to the floor below. */
   start?: 'drop' | undefined;
   on?: string | undefined;
+  /** Blood on the body (enemy-encounters): a moderate spatter or a corpse's drenching. */
+  blood?: 'light' | 'heavy' | undefined;
+  /** Dead, milky-white eyes. */
+  whiteEyes?: boolean | undefined;
+  /** Limbs the enemy comes without (silently: no debris, no limb-loss kill counted). */
+  missingLimbs?: readonly SeverableRegion[] | undefined;
+  /** Spawns already hunting the player. */
+  alert?: boolean | undefined;
+  /** An opening charge at this speed (m/s) on a running gait, until its first attack or a stagger. */
+  charge?: number | undefined;
 }
 
 export interface SpawnRequest {

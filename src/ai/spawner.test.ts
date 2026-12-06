@@ -125,3 +125,25 @@ test('a level spawn point with "variant": "rusher" validates and spawns rushers'
   room.spawns = [{ id: 'sp_bad', pos: [0, 0, 5], kind: 'door', variant: 'sprinter' }];
   assert.throws(() => validate(levelValidator(kits), raw, 'kit_test+bad'), /variant/);
 });
+
+test('spawn points take blood, white eyes, missing limbs, alert and a charge; a bad limb region fails with its path', () => {
+  const raw = readLevel('kit_test') as { rooms: Array<{ id: string; spawns?: unknown[] }> };
+  const kits = new KitRegistry(validate(validateKitManifest, JSON.parse(readFileSync(new URL('../data/kit-manifest.json', import.meta.url), 'utf8')), 'kit-manifest'), undefined).ids();
+  const room = raw.rooms[0]!;
+  room.spawns = [
+    { id: 'sp_risen', pos: [0, 0, 5], kind: 'floor', variant: 'rusher', blood: 'light', whiteEyes: true, missingLimbs: ['upperArm_L'], alert: true, charge: 4.2 },
+  ];
+  const data = validate(levelValidator(kits), raw, 'kit_test+risen');
+  const p = spawnPointsOf(data)[0]!;
+  assert.equal(p.blood, 'light');
+  assert.equal(p.whiteEyes, true);
+  assert.deepEqual(p.missingLimbs, ['upperArm_L']);
+  assert.equal(p.alert, true);
+  assert.equal(p.charge, 4.2);
+  room.spawns = [{ id: 'sp_bad', pos: [0, 0, 5], kind: 'floor', missingLimbs: ['wing_L'] }];
+  assert.throws(() => validate(levelValidator(kits), raw, 'kit_test+bad'), /spawns\[0\] > missingLimbs\[0\]/);
+  room.spawns = [{ id: 'sp_bad', pos: [0, 0, 5], kind: 'floor', missingLimbs: ['head'] }];
+  assert.throws(() => validate(levelValidator(kits), raw, 'kit_test+head'), /missingLimbs/);
+  room.spawns = [{ id: 'sp_bad', pos: [0, 0, 5], kind: 'floor', blood: 'drenched' }];
+  assert.throws(() => validate(levelValidator(kits), raw, 'kit_test+blood'), /blood/);
+});

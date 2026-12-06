@@ -93,7 +93,8 @@
   ],
   "triggers": [
     { "id": "wing_vault_desk", "box": [[82.2, 0, 65.8], [89.8, 2.5, 67.6]], "on": "enter", "emit": "wing:vault_desk" },
-    { "id": "wing_lobby_approach", "box": [[82.2, 0, 55.5], [89.8, 2.5, 58.5]], "on": "enter", "emit": "wing:lobby_approach" }
+    { "id": "wing_lobby_approach", "box": [[82.2, 0, 55.5], [89.8, 2.5, 58.5]], "on": "enter", "emit": "wing:lobby_approach" },
+    { "id": "wing_kerrigan_return", "box": [[82.2, 0, 68.8], [89.8, 2.5, 70.4]], "on": "enter", "emit": "wing:kerrigan_return", "once": false }
   ],
   "walks": [
     { "id": "guard_north", "points": [[87.0, 0, 60.6], [85.4, 0, 56.4]] },

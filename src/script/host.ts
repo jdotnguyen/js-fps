@@ -235,6 +235,8 @@ export interface SequenceHost {
   groupCleared?(group: string): boolean;
   /** `squadRegroup` (squad-tasks spec): bring far, unseen squadmates near Jay; returns the ids moved. */
   squadRegroup?(distance?: number): string[];
+  /** Wake every living member of a spawn group toward the player; false for an unknown group. */
+  alertGroup?(group: string): boolean;
   /** `gatherIn` (scene-gathering spec): is Jay or a squadmate inside the room? Unknown rooms count as inside. */
   /** Is this a room of the loaded level? Absent when there is no level (a sequence `room` is then not checked). */
   hasRoom?(room: string): boolean;

@@ -322,11 +322,13 @@ test('no Episode 1 trigger, anchor, spawn or NPC lies in a wing room, and no Epi
     // and the spine the vault desk's guards and trigger (ep02-vault-checkpoint D1-D3) and the lobby fire's trigger
     // (ep02-wing-breach D4), the service corridor the trigger that starts the way out (ep02-josh-death D1); nothing else
     // in the wing has a trigger, spawn or NPC yet, but the offices' two analysts at their desks and Heins at the comms post's
-    // console (ep02-heins-call-and-josh-end D1).
+    // console (ep02-heins-call-and-josh-end D1). Jay's return up the spine has its trigger in W2 and risen Kerrigan's spawn
+    // in W5b (ep02-jay-encounters D3).
     const triggers = (r.triggers ?? []).map((t) => t.id);
-    const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk', 'wing_lobby_approach'] : id === 'W6' ? ['wing_service_in'] : [];
+    const wantTriggers = id === 'W9' ? ['wing_dock_decon'] : id === 'W2' ? ['wing_vault_desk', 'wing_lobby_approach', 'wing_kerrigan_return'] : id === 'W6' ? ['wing_service_in'] : [];
+    const wantSpawns = id === 'W5b' ? ['w5b_kerrigan'] : [];
     const wantNpcs = id === 'W3' ? ['freight_sci_a'] : id === 'W2' ? ['kerrigan', 'pruitt'] : id === 'W4' ? ['petrakis', 'hartley'] : id === 'W7' ? ['heins'] : [];
-    assert.deepEqual([triggers, r.spawns ?? [], (r.npcs ?? []).map((n) => n.id)], [wantTriggers, [], wantNpcs], `${id} holds no trigger, spawn or other NPC yet`);
+    assert.deepEqual([triggers, (r.spawns ?? []).map((sp) => sp.id), (r.npcs ?? []).map((n) => n.id)], [wantTriggers, wantSpawns, wantNpcs], `${id} holds no trigger, spawn or other NPC yet`);
   }
   const wingAnchors = Object.keys(WING).flatMap((id) => (room(id).anchors ?? []).map((a) => a.id));
   for (const kind of ['sequences', 'dialogue'] as const) {

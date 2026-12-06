@@ -49,7 +49,7 @@ const inRoom = (id: string, x: number, z: number): boolean =>
   (room(id).layout?.cells ?? []).some(([cx, cz]) => Math.abs(x - cx! * 4) <= 2 && Math.abs(z - cz! * 4) <= 2);
 
 test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and objectives that exist, and says every line", () => {
-  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition', 'wing_jay_pass_taken', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_heins', 'wing_ep02_ending', 'wing_ep02_ending_restore']);
+  assert.deepEqual(passDefs.map((d) => d.id), ['wing_jay_goal', 'wing_jay_pass_state', 'wing_jay_badge', 'wing_case_found', 'wing_jay_dock', 'wing_jay_spine', 'wing_jay_archive_vault_transfers', 'wing_jay_archive_core_segregation', 'wing_jay_archive_b47_acquisition', 'wing_jay_console_read', 'wing_jay_pass_taken', 'wing_kerrigan_state', 'wing_kerrigan_restart', 'wing_kerrigan_ambush', 'wing_kerrigan_cleared', 'wing_kerrigan_retire', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_w13_workers', 'wing_jay_w13_restart', 'wing_jay_w13_restored', 'wing_jay_w13_reveal', 'wing_jay_w13_cleared', 'wing_jay_w13_retire', 'wing_jay_heins', 'wing_ep02_ending', 'wing_ep02_ending_restore']);
   const said = new Set<string>();
   for (const def of passDefs) {
     walk(def.steps, (s) => {
@@ -172,6 +172,7 @@ function makeHost() {
   const log: string[] = [];
   const control = new ControlStack();
   const speech: Array<() => void> = [];
+  const spawnedGroups = new Set<string>();
   const host: SequenceHost = {
     events: {
       on(name, fn) {
@@ -228,6 +229,21 @@ function makeHost() {
     fade: (to) => void log.push(`fade ${to}`),
     placePlayer: () => void log.push('place'),
     setFlashlight: (on) => void log.push(`flashlight ${on}`),
+    // Enemy groups and the score (ep02-jay-encounters): one trigger per group, as the director keeps it.
+    spawnGroup: (g) => {
+      log.push(`spawnGroup ${g}`);
+      if (spawnedGroups.has(g)) return false;
+      spawnedGroups.add(g);
+      return true;
+    },
+    hasSpawnGroup: () => true,
+    despawnGroup: (g) => (log.push(`despawnGroup ${g}`), true),
+    alertGroup: (g) => (log.push(`alertGroup ${g}`), true),
+    // Props the breach restore throws are not under test here.
+    throwProp: () => 'placed',
+    ventState: (id, state) => void log.push(`vent ${id} ${state}`),
+    groupCleared: () => false,
+    score: (id, o) => void log.push(`score ${id}${o.cue ? ` ${o.cue}` : ''}${o.stinger ? ` +${o.stinger}` : ''}${o.load ? ' load' : ''}`),
   };
   return { host, log, speech, control };
 }
@@ -333,6 +349,50 @@ async function restore(flags: Record<string, unknown>): Promise<{ first: string[
   assert.ok(!first.some((l) => l.startsWith('warn')), first.join('\n'));
   return { first, flags: t.host.flags };
 }
+
+test('the berth screen, pass and ammo share the south counter with separate objective targets', () => {
+  const dock = room('W8');
+  const screen = dock.props!.find((p) => p.params?.['doc'] === 'wing_dock_routes')!;
+  const counter = dock.props!.find((p) => p.id === 'w8_berth_console')!;
+  const pass = level.pickups!.find((p) => p.id === 'P_track_maint_pass')!;
+  const ammo = level.pickups!.find((p) => p.id === 'P_wing_jay_ammo')!;
+  assert.equal(counter.kit, 'console_bank');
+  for (const p of [screen, pass, ammo]) {
+    assert.equal(p.shownWhen, 'act_jay');
+    assert.ok(Math.abs(p.pos[0] - counter.pos[0]) < 1.6 && Math.abs(p.pos[2] - counter.pos[2]) < 0.5);
+  }
+  assert.equal(objectives.obj_wing_jay_console.target, 'anchor:w8_berth_screen');
+  assert.equal(objectives.obj_wing_jay_console.highlight, 'prop:w8_berth_console');
+  assert.equal(anchor('w8_berth_screen').pos[0], screen.pos[0]);
+  assert.equal(objectives.obj_wing_jay_pass.target, 'anchor:w8_berth_pass');
+  assert.equal(objectives.obj_wing_jay_pass.highlight, 'pickup:P_track_maint_pass');
+  assert.deepEqual(anchor('w8_berth_pass').pos, pass.pos);
+  assert.equal(documents.wing_dock_routes.kind, 'map');
+});
+
+test('taking the pass first leaves the route to the tunnel active after inspecting the map', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, JAY, { wing_jay_goal: true });
+  t.host.events.emit('room:entered', { id: 'W8' });
+  t.host.events.emit('item:given', { id: 'track_maint_pass', name: 'Track Maintenance Pass', source: 'pickup' });
+  await settle(m, t, 6);
+  t.host.events.emit('document:read', { id: 'wing_dock_routes' });
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['obj:obj_wing_jay_console'], 'done');
+  assert.equal(t.host.flags['obj:obj_wing_jay_pass'], 'done');
+  assert.equal(t.host.flags['obj:obj_wing_jay_tunnel'], 'active');
+});
+
+test('current and legacy dock saves keep their correct next objective across restore', async () => {
+  for (const id of ['obj_wing_jay_console', 'obj_wing_jay_pass', 'obj_wing_jay_tunnel']) {
+    const held = id === 'obj_wing_jay_tunnel';
+    const loaded = await restore({ ...JAY, wing_jay_goal: true, wing_jay_dock: true, wing_jay_pass_taken: held,
+      'cp:cp_wing_jay_dock': true, 'obj:obj_wing_jay_dock': 'done', [`obj:${id}`]: 'active' });
+    assert.equal(loaded.flags[`obj:${id}`], 'active');
+    assert.equal(loaded.flags['obj:obj_wing_jay_console'], id === 'obj_wing_jay_console' ? 'active' : undefined);
+  }
+});
 
 test("headless: a load anywhere in Jay's pass puts his wing back; the goal plays once, from the cut's save only", async () => {
   // cp_wing_jay is taken before the goal: the goal plays.
@@ -464,10 +524,14 @@ test('headless: the pass, the tunnel, the switchboard and the platform reunion r
   t.host.events.emit('room:entered', { id: 'R16a' });
   await settle(m, t, 3);
   assert.deepEqual(says(t), [], 'the platform is not reachable before the switchboard');
-  // The dock sets the pass objective.
+  // Jay checks the berth screen before taking the pass beside it.
   t.host.flags['wing_jay_dock'] = false;
   t.host.events.emit('room:entered', { id: 'W8' });
   await settle(m, t, 3);
+  assert.equal(t.host.flags['obj:obj_wing_jay_console'], 'active');
+  t.host.events.emit('document:read', { id: 'wing_dock_routes' });
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['obj:obj_wing_jay_console'], 'done');
   assert.equal(t.host.flags['obj:obj_wing_jay_pass'], 'active');
   // Taking the pass.
   t.log.length = 0;
@@ -491,7 +555,11 @@ test('headless: the pass, the tunnel, the switchboard and the platform reunion r
   t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
   await settle(m, t, 3);
   assert.equal(t.host.flags['wing_jay_switched'], true);
-  for (const l of ['door D_maint_R16a closed', 'light r16a_train_cabin_a steady', 'light r16a_train_cabin_b steady', 'emit transit:train_aux_lights', 'emit transit:train_door', 'checkpoint cp_wing_jay_switch']) {
+  // The switchboard lights Car B; the platform door stays locked until the workers are down (design D6f).
+  assert.ok(!t.log.includes('door D_maint_R16a closed'), 'the platform door is not unlocked by the switchboard');
+  assert.ok(!t.log.includes('sfx doorUnlocked'));
+  assert.equal(t.log.filter((l) => l === 'door D_keeper_tunnel open').length, 1, 'the keeper door is held open for the workers');
+  for (const l of ['light r16a_train_cabin_a steady', 'light r16a_train_cabin_b steady', 'emit transit:train_aux_lights', 'emit transit:train_door', 'checkpoint cp_wing_jay_switch']) {
     assert.equal(t.log.filter((x) => x === l).length, 1, l);
   }
   assert.equal(t.host.flags['obj:obj_wing_jay_train'], 'active');
@@ -516,8 +584,11 @@ test("headless: a load after the switchboard lights the train and unlocks the do
   assert.ok(before.first.includes('door D_W5c_keeper closed') && before.first.includes('door D_W5b_keeper jammed') && before.first.includes('pry D_W5b_keeper 0.78'));
   assert.ok(!before.first.some((l) => /D_maint_R16a|r16a_train_cabin|npc spawn heins/.test(l)), before.first.join('\n'));
   const switched = await restore({ ...JAY, wing_jay_goal: true, wing_jay_switched: true });
-  for (const l of ['door D_maint_R16a closed', 'light r16a_train_cabin_a steady', 'light r16a_train_cabin_b steady']) assert.ok(switched.first.includes(l), l);
+  for (const l of ['light r16a_train_cabin_a steady', 'light r16a_train_cabin_b steady']) assert.ok(switched.first.includes(l), l);
+  assert.ok(!switched.first.includes('door D_maint_R16a closed'), 'workers pending: the platform door stays locked');
   assert.ok(!switched.first.includes('npc spawn heins'));
+  const cleared = await restore({ ...JAY, wing_jay_goal: true, wing_jay_switched: true, wing_jay_w13_done: true });
+  assert.ok(cleared.first.includes('door D_maint_R16a closed'), 'workers cleared: the platform door is unlocked');
   const met = await restore({ ...JAY, wing_jay_goal: true, wing_jay_switched: true, wing_jay_heins: true });
   assert.ok(met.first.includes('npc spawn heins'));
   // Loading cp_wing_jay_train does not play the call again: the room is entered with the reunion already done.
@@ -584,7 +655,7 @@ async function runTimed(m: SequenceManager, t: ReturnType<typeof makeHost>, seco
   return at;
 }
 
-test('headless: the reunion runs into the ending; the cut comes 1.0-1.5 s after the last line ends', async () => {
+test('headless: the reunion runs into the ending; Car B departs, Heins calls, and the cut comes 0.4-0.7 s after her call ends, with no wait', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, 'obj:obj_wing_jay_train': 'active' });
@@ -604,11 +675,11 @@ test('headless: the reunion runs into the ending; the cut comes 1.0-1.5 s after 
   const radio = at.get('end episode instant')! - at.get('lead out 0.5')!;
   assert.ok(Math.abs(radio - 0.5) <= 0.06, `the radio fades in ${radio.toFixed(2)} s before the cut`);
   assert.ok(at.get('npc npcMoveTo heins')! < at.get('lead out 0.5')!, 'she is walking when the radio comes in');
-  assert.ok(t.log.includes('control locked locked'), "the player's input does nothing at the cut");
+  assert.ok(t.log.includes('control locked free'), 'Jay cannot move at the cut, and keeps the camera');
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
 });
 
-test('headless: a load at the train checkpoint plays no line again and reaches the end', async () => {
+test('headless: a load at the train checkpoint plays the reunion no more, but the departure and the cab call, and reaches the end', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, wing_jay_heins: true, 'cp:cp_wing_jay_train': true, 'obj:obj_wing_jay_train': 'done' });
@@ -619,7 +690,7 @@ test('headless: a load at the train checkpoint plays no line again and reaches t
   order(t, 'npc spawn heins', 'npc npcLookAt heins');
   order(t, 'prepare credits', 'end episode instant');
   assert.equal(t.log.filter((l) => l.startsWith('end episode')).length, 1);
-  assert.ok(at.get('end episode instant')! >= 7 && at.get('end episode instant')! <= 14, `the end ${at.get('end episode instant')} s after the load`);
+  assert.ok(at.get('end episode instant')! >= 5 && at.get('end episode instant')! <= 14, `the end ${at.get('end episode instant')} s after the load`);
   order(t, 'emit wing:ending', 'say wing_heins_cab_01');
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
 });
@@ -652,6 +723,293 @@ test('Heins turns to Jay and starts her first line as he arrives, and jogs down 
   // The rest of the reunion follows once she is at the train.
   assert.equal(steps.findIndex((s) => s['line'] === 'wing_heins_train_02') > par, true);
 });
+
+// research-wing "Track Maintenance Room and R16a reunion with Heins", enemy-encounters "Spawn points can dress enemies as
+// blood-spattered regular crew with white eyes" (openspec ep02-jay-encounters D2, D4, D5).
+test('W13 holds two or three risen maintenance workers, inactive until the switchboard, inside the room', () => {
+  const w13 = room('W13');
+  const workers = (w13.spawns ?? []).filter((s) => s.group === 'wing_jay_w13');
+  assert.ok(workers.length >= 2 && workers.length <= 3, `${workers.length} workers`);
+  const cells = w13.layout!.cells.map(([x, z]) => [x, z] as const);
+  for (const s of workers) {
+    assert.equal(s.active, false, `${s.id} waits for the switchboard`);
+    assert.equal(s.variant ?? 'shambler', 'shambler', `${s.id} is a regular risen crewman`);
+    assert.match(s.model ?? '', /^botanist[123]$/, `${s.id} wears a maintenance body with its own eyeballs`);
+    assert.equal(s.blood, 'heavy', `${s.id} is covered in blood`);
+    assert.equal(s.whiteEyes, true);
+    assert.ok(!s.missingLimbs && !s.charge, `${s.id} is whole and walks`);
+    // Inside one of W13's own cells (a cell spans 2 m either side of its centre), clear of its walls.
+    const [x, , z] = s.pos;
+    assert.ok(cells.some(([cx, cz]) => Math.abs(x - cx * 4) <= 1.6 && Math.abs(z - cz * 4) <= 1.6), `${s.id} at ${x}, ${z}`);
+  }
+  assert.equal(new Set(workers.map((s) => s.model)).size, workers.length, 'each a different face');
+  // Nothing else ever triggers the group: only Jay's sequences name it.
+  const named = defs.filter((d) => JSON.stringify(d.steps).includes('"wing_jay_w13"')).map((d) => d.id);
+  assert.deepEqual(named.sort(), ['wing_jay_w13_retire', 'wing_jay_w13_reveal', 'wing_jay_w13_workers']);
+});
+
+const SWITCH = { ...JAY, wing_jay_goal: true, wing_jay_dock: true, wing_jay_pass_taken: true, wing_jay_tunnel: true };
+
+test('headless: the switchboard wakes the W13 workers behind the closed door; the platform door waits for the fight', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SWITCH, { 'obj:obj_wing_jay_switch': 'active' });
+  // Before the switchboard the workers' door means nothing.
+  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  await settle(m, t, 1);
+  assert.ok(!t.log.some((l) => /^alertGroup|^score labB ambush/.test(l)), 'no reveal before the switchboard');
+  t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
+  await settle(m, t, 1);
+  assert.equal(t.log.filter((l) => l === 'spawnGroup wing_jay_w13').length, 1);
+  order(t, 'score labB load', 'checkpoint cp_wing_jay_switch');
+  // The keeper's service door is held open before they come out, so they can chase into the hall (design D6d).
+  assert.equal(t.log.filter((l) => l === 'door D_keeper_tunnel open').length, 1);
+  order(t, 'door D_keeper_tunnel open', 'spawnGroup wing_jay_w13');
+  assert.ok(!t.log.includes('door D_maint_R16a closed'), 'the platform door stays locked');
+  assert.ok(!t.log.some((l) => l.startsWith('score labB ambush')), 'no music until the door opens');
+  // Entering the room is no longer the cue: the door opening is, with a hit, and the workers turn on Jay (design D6e).
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'W13' });
+  await settle(m, t, 1);
+  assert.ok(!t.log.some((l) => l.startsWith('score')), 'entering W13 plays nothing');
+  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  await settle(m, t, 1);
+  assert.equal(t.log.filter((l) => l === 'score labB ambush +stab').length, 1, 'one hit, once');
+  assert.equal(t.log.filter((l) => l === 'alertGroup wing_jay_w13').length, 1, 'the group turns once');
+  order(t, 'score labB ambush +stab', 'alertGroup wing_jay_w13');
+  // The last worker down: the door unlocks with its clunk, the music ends and settles for good.
+  t.log.length = 0;
+  t.host.events.emit('group:cleared', { group: 'wing_jay_w13' });
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['wing_jay_w13_done'], true);
+  assert.ok(t.log.includes('door D_maint_R16a closed') && t.log.includes('sfx doorUnlocked'));
+  assert.ok(t.log.includes('score labB end'));
+  // A door opening now does nothing more.
+  t.log.length = 0;
+  t.host.flags['wing_jay_w13_revealed'] = false;
+  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  await settle(m, t, 1);
+  assert.ok(!t.log.some((l) => /^alertGroup|^score/.test(l)), 'cleared workers are not alerted');
+  // The platform: the reunion as before, nothing to retire.
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  await settle(m, t, 5);
+  assert.ok(!t.log.includes('despawnGroup wing_jay_w13'));
+  assert.equal(says(t)[0], 'wing_heins_train_01');
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test('headless: a worker opening the door from its side gives the same hit as Jay opening it', async () => {
+  // door:opened carries only the door's id, so who opens it makes no difference to the trigger.
+  const trigger = passDefs.find((d) => d.id === 'wing_jay_w13_reveal')!.trigger as { event: string; match?: Record<string, unknown>; requires?: string; unless?: string };
+  assert.equal(trigger.event, 'door:opened');
+  assert.deepEqual(trigger.match, { id: 'D_tunnel_maint' });
+  assert.equal(trigger.requires, 'wing_jay_switched');
+  assert.equal(trigger.unless, 'wing_jay_w13_revealed', 'once only');
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SWITCH, { wing_jay_switched: true });
+  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  await settle(m, t, 1);
+  assert.ok(t.log.includes('score labB ambush +stab') && t.log.includes('alertGroup wing_jay_w13'));
+  // Another door does nothing.
+  const u = makeHost();
+  const n = new SequenceManager(u.host, defs);
+  Object.assign(u.host.flags, SWITCH, { wing_jay_switched: true });
+  u.host.events.emit('door:opened', { id: 'D_maint_R16a' });
+  await settle(n, u, 1);
+  assert.ok(!u.log.some((l) => /^alertGroup|^score/.test(l)));
+});
+
+test('headless: the platform door unlocks only when the group is cleared, and a restore puts it back as it was', async () => {
+  const pending = await restore({ ...SWITCH, wing_jay_switched: true, 'cp:cp_wing_jay_switch': true });
+  assert.ok(!pending.first.includes('door D_maint_R16a closed'), 'workers pending: locked');
+  assert.ok(pending.first.includes('door D_keeper_tunnel open'), 'workers pending: the keeper door is held open');
+  const done = await restore({ ...SWITCH, wing_jay_switched: true, wing_jay_w13_done: true });
+  assert.ok(done.first.includes('door D_maint_R16a closed'), 'workers cleared: unlocked');
+  assert.ok(!done.first.includes('door D_keeper_tunnel open'), 'workers cleared: nothing to hold the door for');
+  // An unreachable worker removed by the director still counts as down: the sequence reacts to group:cleared, not to kills.
+  const clear = passDefs.find((d) => d.id === 'wing_jay_w13_cleared')!;
+  assert.deepEqual(clear.trigger, { event: 'group:cleared', match: { group: 'wing_jay_w13' }, requires: 'act_jay', unless: 'wing_jay_w13_done' });
+});
+
+test('headless: running past the workers to the platform retires them and the music, and the reunion still plays', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SWITCH, { 'obj:obj_wing_jay_switch': 'active' });
+  t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
+  await settle(m, t, 1);
+  t.host.events.emit('room:entered', { id: 'W13' });
+  await settle(m, t, 1);
+  t.log.length = 0;
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  await settle(m, t, 5);
+  assert.equal(t.host.flags['wing_jay_w13_done'], true);
+  assert.ok(t.log.includes('despawnGroup wing_jay_w13') && t.log.includes('score labB stop'));
+  assert.deepEqual(says(t).slice(0, 2), ['wing_heins_train_01', 'wing_heins_train_02']);
+  assert.ok(t.log.includes('checkpoint cp_wing_jay_train'));
+  assert.equal(t.host.flags['enemy:kills'], undefined, 'running away counts no kill');
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test('headless: loads and restarts bring back pending workers only', async () => {
+  const pending = await restore({ ...SWITCH, wing_jay_switched: true, 'cp:cp_wing_jay_switch': true });
+  assert.equal(pending.first.filter((l) => l === 'spawnGroup wing_jay_w13').length, 1, 'a load at the switch brings the workers back');
+  // The restored group starts the ambush cue alone, with no stinger; opening the door still turns them on Jay, with no second hit.
+  assert.ok(pending.first.includes('score labB ambush'), 'the cue returns');
+  assert.ok(!pending.first.some((l) => l.includes('+stab')), 'with no stinger');
+  for (const done of [{ wing_jay_w13_done: true }, { wing_jay_w13_done: true, wing_jay_heins: true }, { wing_jay_heins: true }]) {
+    const r = await restore({ ...SWITCH, wing_jay_switched: true, ...done });
+    assert.ok(!r.first.includes('spawnGroup wing_jay_w13'), `no workers with ${JSON.stringify(done)}`);
+  }
+  const before = await restore({ ...SWITCH });
+  assert.ok(!before.first.includes('spawnGroup wing_jay_w13'), 'none before the switchboard');
+  // A death in the fight: the checkpoint restart puts them back once the director has reset.
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SWITCH, { wing_jay_switched: true });
+  t.host.events.emit('game:restarted', { checkpoint: 'cp_wing_jay_switch' });
+  assert.ok(!t.log.includes('spawnGroup wing_jay_w13'), 'not in the same instant as the reset');
+  await settle(m, t, 1);
+  assert.ok(t.log.includes('spawnGroup wing_jay_w13'));
+  assert.ok(t.log.includes('door D_keeper_tunnel open'), 'the keeper door is held open again');
+  assert.ok(t.log.includes('score labB ambush') && !t.log.some((l) => l.includes('+stab')), 'the cue, no stinger');
+  t.log.length = 0;
+  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  await settle(m, t, 1);
+  assert.ok(t.log.includes('alertGroup wing_jay_w13'), 'the door still turns them on Jay');
+  assert.ok(!t.log.some((l) => l.startsWith('score')), 'but the restart replays no stinger');
+});
+
+test('story jumps land with the platform door as the encounter left it: locked until the workers are cleared', async () => {
+  const src = readFileSync(new URL('../app/session.ts', import.meta.url), 'utf8');
+  const list = src.slice(src.indexOf('const WING_STORY_FLAGS'), src.indexOf('] as const', src.indexOf('const WING_STORY_FLAGS')));
+  const flagList = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1]!).filter((f) => f.startsWith('wing_') || f === 'act_jay');
+  for (const f of ['wing_jay_w13_cued', 'wing_jay_w13_revealed']) {
+    assert.ok(flagList.includes(f), `a story jump forgets ${f}`);
+    assert.ok(flagList.indexOf(f) < flagList.indexOf('wing_jay_w13_done'), `${f} comes before the workers are done`);
+  }
+  const upTo = (flag: string): Record<string, boolean> => Object.fromEntries(flagList.slice(0, flagList.indexOf(flag) + 1).map((f) => [f, true]));
+  const jumpFlag = (name: string): string => src.split('\n').find((l) => l.trim().startsWith(`${name}: {`))!.match(/upTo\('(\w+)'\)/)![1]!;
+  // jay_tunnel lands before the switchboard; the platform door stays as it is built, locked, and no worker waits yet.
+  const tunnel = await restore({ ...upTo(jumpFlag('jay_tunnel')) });
+  assert.ok(!tunnel.first.includes('door D_maint_R16a closed') && !tunnel.first.includes('spawnGroup wing_jay_w13'));
+  // jay_r16a and jay_ending land with the workers resolved and the door unlocked.
+  for (const name of ['jay_r16a', 'jay_ending']) {
+    const r = await restore({ ...upTo(jumpFlag(name)) });
+    assert.ok(r.first.includes('door D_maint_R16a closed'), `${name} lands with the platform door unlocked`);
+    assert.ok(!r.first.includes('spawnGroup wing_jay_w13'), `${name} spawns no workers`);
+  }
+});
+
+// research-wing "Kerrigan rises from Vault B on the return up the spine" (openspec ep02-jay-encounters D3, D5).
+test('the return crossing is a repeatable volume across the spine south of the vault; Kerrigan waits in W5b with his corpse\'s missing arm', () => {
+  const w2 = room('W2');
+  const t = (w2.triggers ?? []).find((x) => x.id === 'wing_kerrigan_return')!;
+  assert.equal(t.once, false, 'every crossing is heard: the pass, not the first crossing, arms it');
+  assert.equal(t.emit, 'wing:kerrigan_return');
+  const [[x0, , z0], [x1, , z1]] = t.box;
+  assert.ok(x0 <= 82.5 && x1 >= 89.5, 'spans the spine wall to wall');
+  assert.ok(z0 > 64 && z1 < 72, 'south of the vault door, short of the freight door');
+  const k = (room('W5b').spawns ?? []).find((sp) => sp.group === 'wing_kerrigan')!;
+  assert.equal(k.active, false);
+  assert.equal(k.variant, 'rusher');
+  assert.equal(k.look, 'jay', 'his armored guard uniform');
+  assert.equal(k.hp, 105);
+  assert.equal(k.blood, 'light');
+  assert.equal(k.alert, true);
+  assert.ok((k.charge ?? 0) >= 3.4, 'runs, well past a rusher lurch');
+  const cells = room('W5b').layout!.cells;
+  assert.ok(cells.some(([cx, cz]) => Math.abs(k.pos[0] - cx * 4) <= 1.6 && Math.abs(k.pos[2] - cz * 4) <= 1.6), 'inside the vault');
+  const corpse = JSON.stringify(defs.find((d) => d.id === 'wing_kerrigan_state')!.steps);
+  assert.ok(corpse.includes('"npc":"kerrigan_body"'));
+  assert.deepEqual(k.missingLimbs, JSON.parse(corpse.match(/"missingLimbs":(\[[^\]]*\])/)![1]!), 'the same arm gone on the body and on the man');
+  const named = defs.filter((d) => JSON.stringify(d.steps).includes('"wing_kerrigan"')).map((d) => d.id);
+  assert.deepEqual(named.sort(), ['wing_kerrigan_ambush', 'wing_kerrigan_retire', 'wing_kerrigan_state']);
+});
+
+const DOCK = { ...JAY, wing_jay_goal: true, wing_jay_spine: true, wing_jay_dock: true };
+
+test('headless: walking south does nothing; the pass arms the next crossing north, which raises Kerrigan once with the slam', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, DOCK, { 'obj:obj_wing_jay_pass': 'active' });
+  t.host.events.emit('wing:kerrigan_return', { id: 'wing_kerrigan_return' });
+  await settle(m, t, 1);
+  assert.ok(!t.log.includes('spawnGroup wing_kerrigan'), 'outbound, no pass: the corpse stays');
+  t.host.events.emit('item:given', { id: 'track_maint_pass' });
+  await settle(m, t, 3);
+  assert.ok(t.log.includes('score labB load'), 'the score is ready before the crossing');
+  assert.ok(!t.log.includes('spawnGroup wing_kerrigan'), 'the dock stays quiet while Jay waits there');
+  t.log.length = 0;
+  t.host.events.emit('wing:kerrigan_return', { id: 'wing_kerrigan_return' });
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['wing_kerrigan_ambush'], true);
+  order(t, 'npc despawn kerrigan_body', 'spawnGroup wing_kerrigan');
+  assert.ok(t.log.includes('score labB ambush +slam'));
+  assert.ok(!m.isRunning('wing_kerrigan_ambush'), 'the start ends at once, waiting on no kill');
+  t.log.length = 0;
+  t.host.events.emit('wing:kerrigan_return', { id: 'wing_kerrigan_return' });
+  await settle(m, t, 1);
+  assert.deepEqual(t.log.filter((l) => /kerrigan|labB/.test(l) && !l.startsWith('emit ')), [], 'a second crossing does nothing');
+  // His death ends the cue and takes the checkpoint on the return leg.
+  t.host.events.emit('group:cleared', { group: 'wing_kerrigan' });
+  await settle(m, t, 1);
+  assert.equal(t.host.flags['wing_kerrigan_done'], true);
+  order(t, 'score labB end', 'checkpoint cp_wing_jay_kerrigan');
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test('headless: a Kerrigan killed after the switchboard ends the cue but leaves the later checkpoint standing', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SWITCH, { wing_kerrigan_ambush: true, wing_jay_switched: true });
+  t.host.events.emit('group:cleared', { group: 'wing_kerrigan' });
+  await settle(m, t, 1);
+  assert.ok(t.log.includes('score labB end'));
+  assert.ok(!t.log.includes('checkpoint cp_wing_jay_kerrigan'));
+});
+
+test('headless: outrunning Kerrigan to the platform retires him and his music; no kill, no checkpoint, the reunion plays', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, SWITCH, { wing_kerrigan_ambush: true, wing_jay_switched: true, wing_jay_w13_done: true });
+  t.host.events.emit('room:entered', { id: 'R16a' });
+  await settle(m, t, 5);
+  assert.equal(t.host.flags['wing_kerrigan_done'], true);
+  assert.ok(t.log.includes('despawnGroup wing_kerrigan') && t.log.includes('score labB stop'));
+  assert.ok(!t.log.includes('checkpoint cp_wing_jay_kerrigan'));
+  assert.equal(says(t)[0], 'wing_heins_train_01');
+});
+
+test('headless: loads and restarts give one corpse before the ambush, one live Kerrigan while it is open, and neither after', async () => {
+  const before = await restore({ ...DOCK, wing_jay_pass_taken: true });
+  assert.equal(before.first.filter((l) => l === 'npc spawn kerrigan_body dead').length, 1);
+  assert.ok(!before.first.includes('spawnGroup wing_kerrigan'));
+  const open = await restore({ ...DOCK, wing_jay_pass_taken: true, wing_kerrigan_ambush: true, 'cp:cp_wing_jay_archives': true });
+  assert.ok(!open.first.includes('npc spawn kerrigan_body dead'), 'no static duplicate');
+  assert.equal(open.first.filter((l) => l === 'spawnGroup wing_kerrigan').length, 1);
+  assert.ok(open.first.includes('score labB ambush') && !open.first.some((l) => l.includes('+slam')), 'the cue again, not the stinger');
+  for (const done of [{ wing_kerrigan_done: true }, { wing_kerrigan_done: true, wing_jay_switched: true, wing_jay_w13_done: true, wing_jay_heins: true }]) {
+    const r = await restore({ ...DOCK, wing_jay_pass_taken: true, wing_kerrigan_ambush: true, ...done });
+    assert.ok(!r.first.includes('npc spawn kerrigan_body dead') && !r.first.includes('spawnGroup wing_kerrigan'), JSON.stringify(done));
+    assert.ok(!r.first.includes('score labB ambush'));
+  }
+  // A death restart: the reset clears scene NPCs and the director, so the corpse or the live Kerrigan comes back after it.
+  for (const [flags, want] of [[{}, 'npc spawn kerrigan_body dead'], [{ wing_kerrigan_ambush: true }, 'spawnGroup wing_kerrigan']] as const) {
+    const t = makeHost();
+    const m = new SequenceManager(t.host, defs);
+    Object.assign(t.host.flags, DOCK, { wing_jay_pass_taken: true }, flags);
+    t.host.events.emit('game:restarted', { checkpoint: 'cp_wing_jay_dock' });
+    assert.ok(!t.log.includes(want), 'not in the same instant as the reset');
+    await settle(m, t, 1);
+    assert.equal(t.log.filter((l) => l === want).length, 1, want);
+    assert.ok(!t.log.includes('checkpoint cp_wing_jay_kerrigan'), 'a restore awards no defeat checkpoint');
+  }
+});
+
+// security-room-scene spec, "Heins calls the guard from Car B", "Heins turns for the train after her last line"
 // (openspec ep02-security-room-hails D1, D12).
 test("Car B's departure runs in order: the last line, boarding, the doors, the lights, the call, then the end", () => {
   const ending = passDefs.find((d) => d.id === 'wing_ep02_ending')!;

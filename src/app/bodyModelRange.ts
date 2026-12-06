@@ -11,6 +11,8 @@ export interface RangeLevel {
     id: string;
     visibleFrom?: readonly string[] | undefined;
     npcs?: ReadonlyArray<{ id: string; look: string; model?: string | undefined }> | undefined;
+    /** Enemy spawn points, active or not: the body each uses is the room's (body-model-streaming). */
+    spawns?: ReadonlyArray<{ id: string; model?: string | undefined; look?: string | undefined }> | undefined;
   }>;
   doors: ReadonlyArray<{ id: string; between: readonly [string, string] | readonly string[] }>;
 }
@@ -33,15 +35,26 @@ export function levelNpcModels(level: RangeLevel): Array<{ id: string; room: str
   return level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => ({ id: n.id, room: r.id, model: npcModel(n.look, n.id, n.model) })));
 }
 
-/** Room id -> the streamed models its NPCs use. Rooms with none are left out. */
+/**
+ * A spawn point's body model, resolved the way `EnemyDirector.spawn` resolves it: its `look`'s model, else its own
+ * `model` (null: a procedural or randomly picked body, nothing to stream).
+ */
+export function spawnPointModel(spawn: { id: string; model?: string | undefined; look?: string | undefined }): string | null {
+  if (spawn.look !== undefined) return castSpec(spawn.look, spawn.id).model ?? spawn.model ?? null;
+  return spawn.model ?? null;
+}
+
+/** Room id -> the streamed models its NPCs and its enemy spawn points use. Rooms with none are left out. */
 export function roomModels(level: RangeLevel, streamed: (model: string) => boolean): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
-  for (const n of levelNpcModels(level)) {
-    if (!n.model || !streamed(n.model)) continue;
-    let set = out.get(n.room);
-    if (!set) out.set(n.room, (set = new Set()));
-    set.add(n.model);
-  }
+  const add = (room: string, model: string | null): void => {
+    if (!model || !streamed(model)) return;
+    let set = out.get(room);
+    if (!set) out.set(room, (set = new Set()));
+    set.add(model);
+  };
+  for (const n of levelNpcModels(level)) add(n.room, n.model);
+  for (const r of level.rooms) for (const sp of r.spawns ?? []) add(r.id, spawnPointModel(sp));
   return out;
 }
 

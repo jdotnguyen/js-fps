@@ -29,6 +29,12 @@
     { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 },
     { "id": "w5b_rest", "pos": [97.5, 0, 59.0], "yaw": 205 }
   ],
+  "spawns": [
+    {
+      "id": "w5b_kerrigan", "pos": [91.4, 0, 62.6], "kind": "floor", "group": "wing_kerrigan", "active": false, "variant": "rusher", "yaw": 300,
+      "look": "jay", "hp": 105, "missingLimbs": ["upperArm_L"], "blood": "light", "alert": true, "charge": 4.2
+    }
+  ],
   "pacers": [
     {
       "id": "vault_b_juggernaut", "creature": "juggernaut", "route": ["w5b_rest"], "sits": true, "hiddenWhen": "wing_vaults_done",

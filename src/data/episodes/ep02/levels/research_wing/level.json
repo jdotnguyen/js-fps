@@ -94,11 +94,19 @@
       "room": "W8",
       "item": "track_maint_pass",
       "pos": [
-        80.2,
-        0.95,
-        90.95
+        87.2,
+        0.94,
+        100.95
       ],
       "rot": 0,
+      "shownWhen": "act_jay"
+    },
+    {
+      "id": "P_wing_jay_ammo",
+      "room": "W8",
+      "kind": "ammo_pistol",
+      "amount": 24,
+      "pos": [84.8, 0.94, 100.95],
       "shownWhen": "act_jay"
     }
   ]

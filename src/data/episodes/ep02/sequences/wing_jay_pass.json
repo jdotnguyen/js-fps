@@ -103,13 +103,9 @@
         "state": "cracked"
       },
       {
-        "do": "spawn",
-        "npc": "kerrigan_body",
-        "kind": "jay",
-        "at": "anchor:kerrigan_body",
-        "pose": "corpseWallSlump",
-        "dead": true,
-        "blood": true
+        "do": "emit",
+        "event": "wing:kerrigan_state",
+        "payload": {}
       },
       {
         "do": "emit",
@@ -124,9 +120,15 @@
         "flag": "wing_jay_switched",
         "then": [
           {
-            "do": "doorState",
-            "id": "D_maint_R16a",
-            "state": "closed"
+            "do": "if",
+            "flag": "wing_jay_w13_done",
+            "then": [
+              {
+                "do": "doorState",
+                "id": "D_maint_R16a",
+                "state": "closed"
+              }
+            ]
           },
           {
             "do": "light",
@@ -173,6 +175,16 @@
               "id": "w12_track_terminal",
               "state": "solved"
             }
+          },
+          {
+            "do": "emit",
+            "event": "wing:w13_workers",
+            "payload": {}
+          },
+          {
+            "do": "emit",
+            "event": "wing:w13_restored",
+            "payload": {}
           }
         ]
       },
@@ -274,8 +286,27 @@
         "id": "obj_wing_jay_dock"
       },
       {
-        "do": "setObjective",
-        "id": "obj_wing_jay_pass"
+        "do": "if",
+        "flag": "wing_jay_pass_taken",
+        "is": false,
+        "then": [
+          {
+            "do": "if",
+            "flag": "read:wing_dock_routes",
+            "then": [
+              {
+                "do": "setObjective",
+                "id": "obj_wing_jay_pass"
+              }
+            ],
+            "else": [
+              {
+                "do": "setObjective",
+                "id": "obj_wing_jay_console"
+              }
+            ]
+          }
+        ]
       },
       {
         "do": "checkpoint",
@@ -444,6 +475,27 @@
     ]
   },
   {
+    "id": "wing_jay_console_read",
+    "trigger": {
+      "event": "document:read",
+      "match": {
+        "id": "wing_dock_routes"
+      },
+      "requires": "act_jay",
+      "unless": "wing_jay_pass_taken"
+    },
+    "steps": [
+      {
+        "do": "completeObjective",
+        "id": "obj_wing_jay_console"
+      },
+      {
+        "do": "setObjective",
+        "id": "obj_wing_jay_pass"
+      }
+    ]
+  },
+  {
     "id": "wing_jay_pass_taken",
     "trigger": {
       "event": "item:given",
@@ -457,6 +509,18 @@
       {
         "do": "setFlag",
         "flag": "wing_jay_pass_taken"
+      },
+      {
+        "do": "if",
+        "flag": "obj:obj_wing_jay_console",
+        "is": "done",
+        "then": [],
+        "else": [
+          {
+            "do": "completeObjective",
+            "id": "obj_wing_jay_console"
+          }
+        ]
       },
       {
         "do": "completeObjective",
@@ -473,6 +537,165 @@
       {
         "do": "say",
         "line": "wing_jay_pass"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "load": true
+      }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_state",
+    "trigger": {
+      "event": "wing:kerrigan_state",
+      "requires": "act_jay"
+    },
+    "steps": [
+      {
+        "do": "wait",
+        "s": 0.1
+      },
+      {
+        "do": "if",
+        "flag": "wing_kerrigan_ambush",
+        "is": false,
+        "then": [
+          {
+            "do": "spawn",
+            "npc": "kerrigan_body",
+            "kind": "jay",
+            "at": "anchor:kerrigan_body",
+            "pose": "corpseWallSlump",
+            "dead": true,
+            "blood": true,
+            "missingLimbs": [
+              "upperArm_L"
+            ]
+          }
+        ],
+        "else": [
+          {
+            "do": "if",
+            "flag": "wing_kerrigan_done",
+            "is": false,
+            "then": [
+              {
+                "do": "spawnGroup",
+                "group": "wing_kerrigan",
+                "unlessSpawned": true
+              },
+              {
+                "do": "score",
+                "id": "labB",
+                "cue": "ambush"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_restart",
+    "trigger": {
+      "event": "game:restarted",
+      "requires": "act_jay"
+    },
+    "steps": [
+      {
+        "do": "emit",
+        "event": "wing:kerrigan_state",
+        "payload": {}
+      }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_ambush",
+    "trigger": {
+      "event": "wing:kerrigan_return",
+      "requires": "wing_jay_pass_taken",
+      "unless": "wing_kerrigan_ambush"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_kerrigan_ambush"
+      },
+      {
+        "do": "despawn",
+        "npc": "kerrigan_body"
+      },
+      {
+        "do": "spawnGroup",
+        "group": "wing_kerrigan",
+        "unlessSpawned": true
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "ambush",
+        "stinger": "slam"
+      }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_cleared",
+    "trigger": {
+      "event": "group:cleared",
+      "match": {
+        "group": "wing_kerrigan"
+      },
+      "requires": "act_jay",
+      "unless": "wing_kerrigan_done"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_kerrigan_done"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "end"
+      },
+      {
+        "do": "if",
+        "flag": "wing_jay_switched",
+        "is": false,
+        "then": [
+          {
+            "do": "checkpoint",
+            "id": "cp_wing_jay_kerrigan",
+            "label": "Research Wing · Research Spine"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_retire",
+    "trigger": {
+      "event": "room:entered",
+      "match": {
+        "id": "R16a"
+      },
+      "requires": "wing_kerrigan_ambush",
+      "unless": "wing_kerrigan_done"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_kerrigan_done"
+      },
+      {
+        "do": "despawnGroup",
+        "group": "wing_kerrigan"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "stop"
       }
     ]
   },
@@ -517,11 +740,6 @@
         "flag": "wing_jay_switched"
       },
       {
-        "do": "doorState",
-        "id": "D_maint_R16a",
-        "state": "closed"
-      },
-      {
         "do": "light",
         "id": "r16a_light_mid",
         "pattern": "steady",
@@ -560,10 +778,6 @@
         }
       },
       {
-        "do": "sfx",
-        "id": "doorUnlocked"
-      },
-      {
         "do": "completeObjective",
         "id": "obj_wing_jay_switch"
       },
@@ -572,9 +786,187 @@
         "id": "obj_wing_jay_train"
       },
       {
+        "do": "score",
+        "id": "labB",
+        "load": true
+      },
+      {
+        "do": "emit",
+        "event": "wing:w13_workers",
+        "payload": {}
+      },
+      {
         "do": "checkpoint",
         "id": "cp_wing_jay_switch",
         "label": "Research Wing · South Track Tunnel"
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_w13_workers",
+    "trigger": {
+      "event": "wing:w13_workers",
+      "requires": "wing_jay_switched",
+      "unless": "wing_jay_w13_done"
+    },
+    "steps": [
+      {
+        "do": "wait",
+        "s": 0.1
+      },
+      {
+        "do": "if",
+        "flag": "wing_jay_heins",
+        "is": false,
+        "then": [
+          {
+            "do": "doorState",
+            "id": "D_keeper_tunnel",
+            "state": "open"
+          },
+          {
+            "do": "spawnGroup",
+            "group": "wing_jay_w13",
+            "unlessSpawned": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_w13_restart",
+    "trigger": {
+      "event": "game:restarted",
+      "requires": "wing_jay_switched",
+      "unless": "wing_jay_w13_done"
+    },
+    "steps": [
+      {
+        "do": "emit",
+        "event": "wing:w13_workers",
+        "payload": {}
+      },
+      {
+        "do": "emit",
+        "event": "wing:w13_restored",
+        "payload": {}
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_w13_restored",
+    "trigger": {
+      "event": "wing:w13_restored",
+      "requires": "wing_jay_switched",
+      "unless": "wing_jay_w13_done"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_w13_cued"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "ambush"
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_w13_reveal",
+    "trigger": {
+      "event": "door:opened",
+      "match": {
+        "id": "D_tunnel_maint"
+      },
+      "requires": "wing_jay_switched",
+      "unless": "wing_jay_w13_revealed"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_w13_revealed"
+      },
+      {
+        "do": "if",
+        "flag": "wing_jay_w13_done",
+        "is": false,
+        "then": [
+          {
+            "do": "if",
+            "flag": "wing_jay_w13_cued",
+            "is": false,
+            "then": [
+              {
+                "do": "score",
+                "id": "labB",
+                "cue": "ambush",
+                "stinger": "stab"
+              }
+            ]
+          },
+          {
+            "do": "alertGroup",
+            "group": "wing_jay_w13"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_w13_cleared",
+    "trigger": {
+      "event": "group:cleared",
+      "match": {
+        "group": "wing_jay_w13"
+      },
+      "requires": "act_jay",
+      "unless": "wing_jay_w13_done"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_w13_done"
+      },
+      {
+        "do": "doorState",
+        "id": "D_maint_R16a",
+        "state": "closed"
+      },
+      {
+        "do": "sfx",
+        "id": "doorUnlocked"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "end"
+      }
+    ]
+  },
+  {
+    "id": "wing_jay_w13_retire",
+    "trigger": {
+      "event": "room:entered",
+      "match": {
+        "id": "R16a"
+      },
+      "requires": "wing_jay_switched",
+      "unless": "wing_jay_w13_done"
+    },
+    "steps": [
+      {
+        "do": "setFlag",
+        "flag": "wing_jay_w13_done"
+      },
+      {
+        "do": "despawnGroup",
+        "group": "wing_jay_w13"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "stop"
       }
     ]
   },
@@ -719,16 +1111,11 @@
       {
         "do": "npcMoveTo",
         "npc": "heins",
-        "to": "anchor:heins_r16a_board",
-        "speed": 7,
-        "wait": true
-      },
-      {
-        "do": "npcMoveTo",
-        "npc": "heins",
         "to": "anchor:heins_carb_cab",
         "via": "heins_board",
-        "speed": 7,
+        "speed": 5.95,
+        "accel": 8.5,
+        "decel": 5.1,
         "wait": false
       },
       {
@@ -738,7 +1125,7 @@
       {
         "do": "playerWalkTo",
         "to": "anchor:jay_carb_cab",
-        "speed": 1.3,
+        "speed": 2.6,
         "timeout": 8,
         "wait": true
       },
@@ -806,6 +1193,23 @@
         "power": 1
       },
       {
+        "do": "sfx",
+        "id": "trainPullout",
+        "gain": 1.5
+      },
+      {
+        "do": "cameraShake",
+        "amount": 0.025,
+        "s": 1.2
+      },
+      {
+        "do": "wait",
+        "s": 1
+      },
+      {
+        "do": "say",
+        "line": "wing_heins_cab_01"
+      },
       {
         "do": "endEpisode",
         "leadIn": 0.5

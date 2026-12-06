@@ -45,6 +45,7 @@ interface Live {
   pos: [number, number, number];
   mesh: THREE.Group;
   dropped: boolean;
+  shownWhen: string | undefined;
   t: number;
   /** A weapon pickup shows its gun's model (true) or the box stand-in until the model is loaded. */
   modelled?: boolean;
@@ -82,7 +83,7 @@ export class Supplies {
     this.random = deps.random ?? Math.random;
     this.group.name = 'supplies';
     deps.scene.add(this.group);
-    for (const p of deps.placed) if (p.kind) this.spawn(p.id, p.kind, p.pos, p.rot ?? 0, p.amount, undefined, false);
+    this.reset();
     // Enemy deaths roll a need-based drop. The enemy code may name the event either way.
     for (const name of ['enemy:died', 'enemy:killed']) {
       deps.events.on(name as EventName, ((p: unknown) => this.onEnemyDeath(p)) as never);
@@ -96,9 +97,16 @@ export class Supplies {
 
   /** New game or load: placed pickups follow the flags, drops vanish. */
   reset(): void {
-    for (let i = this.live.length - 1; i >= 0; i--) if (this.live[i]!.dropped) this.remove(i);
+    const flags = this.d.flags();
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const l = this.live[i]!;
+      if (l.dropped || flags[takenFlag(l.id)]) this.remove(i);
+      else l.mesh.visible = !l.shownWhen || Boolean(flags[l.shownWhen]);
+    }
     const placed = new Set(this.live.map((l) => l.id));
-    for (const p of this.d.placed) if (p.kind && !placed.has(p.id)) this.spawn(p.id, p.kind, p.pos, p.rot ?? 0, p.amount, undefined, false);
+    for (const p of this.d.placed) {
+      if (p.kind && !placed.has(p.id) && !flags[takenFlag(p.id)]) this.spawn(p.id, p.kind, p.pos, p.rot ?? 0, p.amount, undefined, false, p.shownWhen);
+    }
   }
 
   /** Drop a supply at a position (enemy drops, or scripts). */
@@ -116,6 +124,10 @@ export class Supplies {
       if (!l.dropped && flags[takenFlag(l.id)]) {
         this.remove(i);
         continue;
+      }
+      if (l.shownWhen) {
+        l.mesh.visible = Boolean(flags[l.shownWhen]);
+        if (!l.mesh.visible) continue;
       }
       l.t += dt;
       if (WEAPON_PICKUP[l.kind] && !l.modelled) this.dressWeapon(l);
@@ -157,10 +169,11 @@ export class Supplies {
     if (drop) this.drop(drop.kind, drop.amount, [at[0], at[1], at[2]]);
   }
 
-  private spawn(id: string, kind: SupplyKind, pos: readonly number[], rot: number, base: number | undefined, fixed: number | undefined, dropped: boolean): void {
+  private spawn(id: string, kind: SupplyKind, pos: readonly number[], rot: number, base: number | undefined, fixed: number | undefined, dropped: boolean, shownWhen?: string): void {
     const m = this.d.materials;
     const mesh = new THREE.Group();
     mesh.name = `supply:${id}`;
+    mesh.visible = !shownWhen || Boolean(this.d.flags()[shownWhen]);
     if (WEAPON_PICKUP[kind]) {
       // A box Breacher (barrel, receiver, pump, stock and an amber stripe), shown until its gun's model is loaded (dressWeapon).
       const parts: Array<[number, number, number, number, number, number]> = [
@@ -181,7 +194,7 @@ export class Supplies {
       mesh.position.set(pos[0]!, pos[1]!, pos[2]!);
       mesh.rotation.y = (rot * Math.PI) / 180;
       this.group.add(mesh);
-      const l: Live = { id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, t: 0 };
+      const l: Live = { id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, shownWhen, t: 0 };
       this.live.push(l);
       this.dressWeapon(l);
       return;
@@ -205,7 +218,7 @@ export class Supplies {
     mesh.position.set(pos[0]!, pos[1]!, pos[2]!);
     mesh.rotation.y = (rot * Math.PI) / 180;
     this.group.add(mesh);
-    this.live.push({ id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, t: this.random() * 6 });
+    this.live.push({ id, kind, base, fixed, pos: [pos[0]!, pos[1]!, pos[2]!], mesh, dropped, shownWhen, t: this.random() * 6 });
   }
 
   /** Swap a weapon pickup's box stand-in for its gun's model, once the model is loaded. */

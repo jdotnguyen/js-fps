@@ -65,6 +65,10 @@ export const SPAWN_VARIANTS = ['shambler', 'hero', 'playDead', 'rusher', 'bladeH
 /** How a spawn point's enemies arrive when not the kind's default (enemy-encounters): `drop` falls from the point. */
 export const SPAWN_STARTS = ['drop'] as const;
 export const SPAWN_OUTFITS = ['security', 'engineer', 'medic', 'lab', 'crew'] as const;
+/** How much blood a spawn point's enemies wear (enemy-encounters): a moderate spatter, or a corpse's drenching. */
+export const SPAWN_BLOOD = ['light', 'heavy'] as const;
+/** Limb regions an enemy can come without (enemy-encounters `missingLimbs`): arms and legs, never the head. */
+export const SPAWN_MISSING_LIMBS = ['upperArm_L', 'foreArm_L', 'upperArm_R', 'foreArm_R', 'thigh_L', 'shin_L', 'thigh_R', 'shin_R'] as const;
 
 export const SLOT_KINDS = ['auto', 'ceiling', 'wall', 'emergency', 'pendant'] as const;
 
@@ -295,6 +299,16 @@ const spawnShape = {
   /** `drop`: appear at the point and fall to the floor below, landing hard, instead of emerging on the floor. */
   start: optional(oneOf(SPAWN_STARTS)),
   on: optional(str),
+  /** Seeded photographic blood on the body (enemy-encounters): `light` a moderate spatter, `heavy` a corpse's. */
+  blood: optional(oneOf(SPAWN_BLOOD)),
+  /** Dead, milky-white eyes (procedural bodies, and imported models with their own eyeball surfaces). */
+  whiteEyes: optional(bool),
+  /** Limbs the enemy comes without: hidden with their stump caps, no debris, full HP, no limb-loss kill counted. */
+  missingLimbs: optional(arr(oneOf(SPAWN_MISSING_LIMBS))),
+  /** Spawns already hunting the player (as a door or vent spawn does). */
+  alert: optional(bool),
+  /** An opening charge (m/s): runs at the player at this speed on a running gait until its first attack or a stagger. */
+  charge: optional(numRange(2, 6)),
   /** Floats in standing water (a play-dead corpse face down in the flooded tunnel): exempt from the sunken-floor check. */
   float: optional(bool),
 };

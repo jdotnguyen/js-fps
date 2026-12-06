@@ -172,3 +172,22 @@ test('crowd bodies keep the ADR-0006 tables', () => {
   assert.equal(d.apply('torso', 20).applied, 10);
   assert.equal(d.apply('torso', 20, true).applied, 20, 'weak spot multiplier 1 without a profile');
 });
+
+test('pre-severed limbs: gone from the start, no HP spent, and not counted toward the three-limb kill', () => {
+  const d = new BodyDamage(105);
+  assert.deepEqual(d.preSever(['upperArm_L']), ['upperArm_L', 'foreArm_L']);
+  assert.ok(d.isSevered('upperArm_L') && d.isSevered('foreArm_L'));
+  assert.equal(d.dead, false);
+  assert.equal(d.hpOf('torso'), d.maxHp.torso, 'the torso pool is whole');
+  const loc = d.locomotion();
+  assert.equal(loc.canGrabL, false);
+  assert.equal(loc.canGrabR, true);
+  assert.equal(loc.armsLost, 1);
+  assert.equal(loc.mode, 'walk');
+  // Two limbs lost in combat on top of the missing arm: still standing (it would take three).
+  d.apply('head', 1e3);
+  const second = d.apply('foreArm_R', 1e3);
+  assert.equal(second.killed, false);
+  assert.equal(d.dead, false);
+  assert.equal(d.apply('shin_L', 1e3).killed, true, 'a third combat limb kills');
+});

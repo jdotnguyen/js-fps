@@ -235,6 +235,8 @@ export function pivotCadence(turnRate: number): number {
 
 export class Animator {
   gait: GaitStyle = 'none';
+  /** A twitchy (infected) body on the `walk` gait runs the captured walk-to-jog cycle, not the shamble (an enemy's opening charge). */
+  run = false;
   /** Ground speed in m/s, set by the mover. */
   speed = 0;
   /** Scales how fast the locomotion cycle turns for a given ground speed (a scripted kill slows the rushing creature's steps). */
@@ -1316,7 +1318,11 @@ export class Animator {
     // A one-shot clip owns the body while it plays, even on the move (overhaul-priya-r08-death: Priya's stumble mid-run).
     if (this.useMocap && !this.seq && !this.oneShot && this.convulse <= 0.01) {
       if (this.twitchy) {
-        if (this.gait === 'crawl') {
+        if (this.run && this.gait === 'walk') {
+          // An opening charge (enemy-encounters): the human walk-to-jog blend, its stride matched to the ground speed.
+          mode = 'loco';
+          targetW = 1;
+        } else if (this.gait === 'crawl') {
           // A crawler on the captured crawl (infected-floor-mocap D4); without the clip it keeps the authored crawl.
           if (this.mocap.has(INFECTED_CRAWL)) {
             mode = 'crawl';

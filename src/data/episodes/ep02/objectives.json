@@ -95,11 +95,18 @@
     "area": "research",
     "target": "room:W8"
   },
-  "obj_wing_jay_pass": {
-    "title": "Docking Bay: check the dock console for transit access",
+  "obj_wing_jay_console": {
+    "title": "Docking Bay: check the berth routing terminal",
     "required": true,
     "area": "research",
-    "target": "room:W8",
+    "target": "anchor:w8_berth_screen",
+    "highlight": "prop:w8_berth_console"
+  },
+  "obj_wing_jay_pass": {
+    "title": "Docking Bay: take the Track Maintenance Pass",
+    "required": true,
+    "area": "research",
+    "target": "anchor:w8_berth_pass",
     "highlight": "pickup:P_track_maint_pass"
   },
   "obj_wing_jay_tunnel": {

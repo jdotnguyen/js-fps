@@ -53,6 +53,26 @@
   font-size: clamp(0.62rem, 1.15vw, 0.92rem);
 }
 
+.doc-paper.doc-map {
+  width: min(35rem, 100%);
+  box-sizing: border-box;
+  border: 1px solid #456c64;
+  background: #101e20;
+  color: #b2e8d5;
+  transform: none;
+}
+
+.doc-map .doc-title {
+  color: #deeee8;
+  border-color: #456c64;
+}
+
+.doc-map .doc-body {
+  white-space: pre;
+  font-size: clamp(0.7rem, 2.7vw, 1rem);
+  line-height: 1.65;
+}
+
 .doc-title {
   margin: 0 0 1.1rem;
   font-family: var(--mono, ui-monospace, 'Cascadia Mono', Consolas, monospace);

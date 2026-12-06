@@ -15,6 +15,8 @@ export interface BodyUniforms extends WoundUniforms {
   uInfect: THREE.IUniform<number>;
   /** Bioluminescence of eyes, pustules and tendril tips (0 on a healthy body). */
   uGlow: THREE.IUniform<number>;
+  /** 1: milky, dead white eyes on a body that is otherwise not far gone (a risen crewman, enemy-encounters); 0 follows infection. */
+  uWhiteEyes: THREE.IUniform<number>;
   /** Per-bone darkening (Reduced gore marks dead limbs this way). */
   uDark: THREE.IUniform<Float32Array>;
   /**
@@ -116,6 +118,7 @@ varying float vBulge;
 varying float vTear;
 uniform float uInfect;
 uniform float uGlow;
+uniform float uWhiteEyes;
 float gRot;
 float inner;
 uniform vec4 uWound[${WOUND_SLOTS}];
@@ -158,6 +161,8 @@ const FRAG_COLOR = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, raw, gRot);
   // Milky, sick eyes.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.47, 0.4), step(0.5, vGlow) * uInfect * 0.8);
+  // Dead white eyes (enemy-encounters whiteEyes): a pale, clouded ball with no iris, whatever the infection.
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.57, 0.53), step(0.5, vGlow) * uWhiteEyes);
   diffuseColor.rgb *= 1.0 - 0.82 * vDark;
   // Skin stretched over a lump: bruised, purple-dark, with a dark vein web round it.
   float lump = clamp(vBulge, 0.0, 1.0);
@@ -273,6 +278,7 @@ function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key:
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uInfect = uniforms.uInfect;
     shader.uniforms.uGlow = uniforms.uGlow;
+    shader.uniforms.uWhiteEyes = uniforms.uWhiteEyes;
     shader.uniforms.uDark = uniforms.uDark;
     shader.uniforms.uBulge = uniforms.uBulge;
     shader.uniforms.uBulgeAmp = uniforms.uBulgeAmp;
@@ -332,6 +338,7 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
   const uniforms: BodyUniforms = {
     uInfect: { value: 0 },
     uGlow: { value: 0 },
+    uWhiteEyes: { value: 0 },
     uDark: { value: new Float32Array(MAX_BONES) },
     uBulge: { value: Array.from({ length: MAX_BULGES }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uBulgeAmp: { value: new Float32Array(MAX_BULGES) },
@@ -345,8 +352,8 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
   body.name = 'humanoid-body';
   const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0, envMapIntensity: 1.8 });
   wet.name = 'humanoid-wet';
-  hook(body, uniforms, 'tag-humanoid-body-v5');
-  hook(wet, uniforms, 'tag-humanoid-wet-v5');
+  hook(body, uniforms, 'tag-humanoid-body-v6');
+  hook(wet, uniforms, 'tag-humanoid-wet-v6');
   const surfaces: Record<string, THREE.MeshStandardMaterial> = {};
   for (const [key, def] of Object.entries(surfaceDefs)) {
     // Vertex colours stay on (white on imported pieces) so the infection shader reads the same inputs.
@@ -361,7 +368,7 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
       side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
     m.name = `humanoid-surface:${key}`;
-    hook(m, uniforms, 'tag-humanoid-surface-v3');
+    hook(m, uniforms, 'tag-humanoid-surface-v4');
     surfaces[key] = m;
   }
   return { body, wet, surfaces, uniforms };

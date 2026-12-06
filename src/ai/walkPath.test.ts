@@ -65,3 +65,23 @@ test('PathFollower starts from a stand gently and keeps a re-plan moving', () =>
   const g = new PathFollower(catmullRom([P(0, 0), P(10, 0)]), { speed: 1.4, v0: 1.3 });
   assert.ok(g.update(0, 0, 1 / 30).speed > 1.2);
 });
+
+test('PathFollower: a run with harder accel and decel gets far nearer its speed on a short dash than at a walk\'s rates', () => {
+  /** The fastest it goes along an 8 m straight, walked ideally. */
+  const peak = (opts: { accel?: number; decel?: number }): number => {
+    const f = new PathFollower(catmullRom([P(0, 0), P(8, 0)]), { speed: 7, ...opts });
+    let x = 0;
+    let top = 0;
+    for (let i = 0; i < 30 * 20; i++) {
+      const st = f.update(x, 0, 1 / 30);
+      top = Math.max(top, st.speed);
+      x += st.speed / 30;
+      if (st.done) break;
+    }
+    return top;
+  };
+  const walk = peak({});
+  const run = peak({ accel: 10, decel: 6 });
+  assert.ok(walk < 3.5, `a walk's rates hold a 7 m/s move to a jog over 8 m (${walk.toFixed(2)})`);
+  assert.ok(run > 5, `a run's rates reach a sprint (${run.toFixed(2)})`);
+});

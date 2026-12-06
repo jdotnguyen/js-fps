@@ -123,6 +123,8 @@ export class BodyDamage {
   readonly maxHp: Readonly<Record<Region, number>>;
   private readonly hp: Record<Region, number>;
   private readonly severed = new Set<SeverableRegion>();
+  /** Limbs the body came without (`preSever`): they shape its gait and grip but are not combat losses toward LIMBS_TO_KILL. */
+  private readonly bornWithout = new Set<Limb>();
   private deadBy: 'torso' | 'limbs' | null = null;
   readonly profile: DamageProfile;
 
@@ -160,6 +162,33 @@ export class BodyDamage {
     const out = new Set<Limb>();
     for (const r of this.severed) out.add(limbOf(r));
     return out;
+  }
+
+  /**
+   * Start without these regions (and everything below each), as an enemy raised already maimed (enemy-encounters
+   * "Spawn points can pre-sever limbs"). It spends no HP elsewhere, kills nothing and counts toward no limb-loss kill:
+   * only limbs lost in combat afterwards do. Returns the regions newly marked lost.
+   */
+  preSever(regions: Iterable<SeverableRegion>): SeverableRegion[] {
+    const lost: SeverableRegion[] = [];
+    if (this.dead) return lost;
+    for (const region of regions) {
+      for (const r of [region, ...REGION_CHILDREN[region]]) {
+        if (this.severed.has(r)) continue;
+        this.severed.add(r);
+        this.hp[r] = 0;
+        lost.push(r);
+      }
+      this.bornWithout.add(limbOf(region));
+    }
+    return lost;
+  }
+
+  /** Limbs lost in combat (not those the body came without), toward the LIMBS_TO_KILL death. */
+  private combatLimbsLost(): number {
+    let n = 0;
+    for (const l of this.limbsLost()) if (!this.bornWithout.has(l)) n++;
+    return n;
   }
 
   /** `weakSpot` routes the hit to the torso pool at the profile's weak-spot multiplier. */
@@ -203,7 +232,7 @@ export class BodyDamage {
     }
     const limb = limbOf(region);
     if (!limbsBefore.has(limb)) result.newLimb = limb;
-    if (this.limbsLost().size >= LIMBS_TO_KILL) {
+    if (this.combatLimbsLost() >= LIMBS_TO_KILL) {
       this.deadBy = 'limbs';
       result.killed = true;
       result.killedBy = 'limbs';

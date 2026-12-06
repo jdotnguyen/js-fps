@@ -174,6 +174,8 @@ export interface FollowOptions {
   endSpeed?: number;
   /** How fast it speeds up (m/s²; default a walk's, `WALK_SHAPE.accel`). A creature's rush is harder. */
   accel?: number;
+  /** How hard it brakes into turns and the arrival (m/s²; default a walk's, `WALK_SHAPE.decel`). A run that brakes at a walk's rate never gets up to speed on a short dash. */
+  decel?: number;
 }
 
 export interface FollowStep {
@@ -211,7 +213,7 @@ export class PathFollower {
     this.length = this.s[n - 1]!;
     this.lookahead = opts.lookahead ?? WALK_SHAPE.lookahead;
     this.speed = opts.v0 ?? 0;
-    this.vmax = speedProfile(this.points, this.s, opts.speed, opts.endSpeed ?? WALK_SHAPE.endSpeed);
+    this.vmax = speedProfile(this.points, this.s, opts.speed, opts.endSpeed ?? WALK_SHAPE.endSpeed, opts.decel ?? WALK_SHAPE.decel);
   }
 
   /** Progress along the walk, metres. */
@@ -264,7 +266,7 @@ export class PathFollower {
     const cap = Math.min(this.capAt(this.at), this.capAt(Math.min(this.length, this.at + 0.3)));
     // Far off the line (shoved, stepped round someone): don't sprint back, just walk.
     const target = Math.min(cap, this.opts.speed);
-    const accel = target > this.speed ? (this.opts.accel ?? WALK_SHAPE.accel) : WALK_SHAPE.decel * 2;
+    const accel = target > this.speed ? (this.opts.accel ?? WALK_SHAPE.accel) : (this.opts.decel ?? WALK_SHAPE.decel) * 2;
     const dv = target - this.speed;
     this.speed += Math.sign(dv) * Math.min(Math.abs(dv), accel * dt);
     // Never overshoot the spot in one frame.
@@ -299,7 +301,7 @@ export class PathFollower {
 }
 
 /** Per-point speed cap: slower through turns (heading change over a window), braking into each. */
-function speedProfile(pts: P3[], s: Float64Array, vCruise: number, vEnd: number): Float64Array {
+function speedProfile(pts: P3[], s: Float64Array, vCruise: number, vEnd: number, decel: number): Float64Array {
   const n = pts.length;
   const v = new Float64Array(n).fill(vCruise);
   const head = new Float64Array(n);
@@ -317,7 +319,7 @@ function speedProfile(pts: P3[], s: Float64Array, vCruise: number, vEnd: number)
   }
   v[n - 1] = Math.min(v[n - 1]!, vEnd);
   // Brake into slow spots: v_i <= sqrt(v_{i+1}^2 + 2 a ds).
-  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! ** 2 + 2 * WALK_SHAPE.decel * (s[i + 1]! - s[i]!)));
+  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! ** 2 + 2 * decel * (s[i + 1]! - s[i]!)));
   return v;
 }
 
