@@ -154,7 +154,8 @@ test('cast motion coverage: every row of the D11 scene table is gathered, with s
   const reqs = requests();
   const has = (look: string, source: string, pose: string): boolean => reqs.some((r) => r.look === look && r.source === source && r.pose === pose);
   for (const [look, source, poses] of D11_ROWS) for (const pose of poses) assert.ok(has(look, source, pose), `${source} asks ${look} for ${pose}`);
-  for (const look of ['giles', 'okafor', 'priya', 'hale', 'cook']) assert.ok(reqs.some((r) => r.look === look && r.pose === 'talk'), `${look} speaks in a sequence`);
+  // Bram serves in silence now (ep01-playthrough-audit D4), so he is not among the speakers.
+  for (const look of ['giles', 'okafor', 'priya', 'hale']) assert.ok(reqs.some((r) => r.look === look && r.pose === 'talk'), `${look} speaks in a sequence`);
   assert.ok(!reqs.some((r) => r.pose.startsWith('corpse')), 'corpse poses are not living motion');
 });
 

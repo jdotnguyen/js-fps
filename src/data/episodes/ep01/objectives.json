@@ -131,8 +131,13 @@
   "obj_r11_phase2": {
     "title": "Replace the dead battery in the power dock",
     "required": true,
-    "target": "anchor:r11_battery_dock",
-    "highlight": "prop:r11_battery_dock"
+    "target": "anchor:r11_spare_battery",
+    "highlight": "prop:r11_spare_cell",
+    "targetWhenHeld": {
+      "item": "power_cell",
+      "target": "anchor:r11_battery_dock",
+      "highlight": "prop:r11_battery_dock"
+    }
   },
   "obj_transit_board": {
     "title": "Departure Boarding Bay: board the transit train",
@@ -164,6 +169,8 @@
     "title": "Find the Hydroponics wall map",
     "required": false,
     "area": "hydroponics",
+    "target": "map:hydro_map",
+    "highlight": "map:hydro_map",
     "startOn": {
       "event": "map:areaEntered",
       "match": {
@@ -181,6 +188,8 @@
     "title": "Find the Dive Bay wall map",
     "required": false,
     "area": "dive_bay",
+    "target": "map:dive_map",
+    "highlight": "map:dive_map",
     "startOn": {
       "event": "map:areaEntered",
       "match": {
@@ -198,6 +207,8 @@
     "title": "Find the TAG Admin wall map",
     "required": false,
     "area": "admin",
+    "target": "map:admin_map",
+    "highlight": "map:admin_map",
     "startOn": {
       "event": "map:areaEntered",
       "match": {

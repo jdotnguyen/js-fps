@@ -49,8 +49,12 @@ const objectiveShape = {
 export type ObjectiveDef = Infer<typeof objectiveShape> & { id: string };
 export type ObjectiveTable = Record<string, ObjectiveDef>;
 
-/** A `highlight` reference. */
-export const HIGHLIGHT_REF = /^(prop|pickup):[A-Za-z0-9_-]+$/;
+/** A `highlight` reference: a prop, a pickup or a wall map station (`map:<stationId>`). */
+export const HIGHLIGHT_REF = /^(prop|pickup|map):[A-Za-z0-9_-]+$/;
+
+/** An objective `target` reference. `map:<stationId>` aims at a wall map station. */
+export const TARGET_REF = /^(room|door|anchor|map):[A-Za-z0-9_-]+$/;
+const TARGET_EXPECTED = 'expected "room:<id>", "door:<id>", "anchor:<id>" or "map:<stationId>"';
 
 /** Validate the table; with `lineIds`, every hint line must exist in the dialogue library. */
 export function objectivesValidator(lineIds?: ReadonlySet<string>): Validator<ObjectiveTable> {
@@ -61,14 +65,14 @@ export function objectivesValidator(lineIds?: ReadonlySet<string>): Validator<Ob
     for (const [id, def] of Object.entries(raw)) {
       const ip = `${p} > ${id}`;
       if (!/^[a-z0-9_]+$/.test(id)) throw new ValidationError(ip, `objective ids are lower_snake_case, got "${id}"`);
-      if (def.target !== undefined && !/^(room|door|anchor):[A-Za-z0-9_-]+$/.test(def.target)) throw new ValidationError(`${ip} > target`, 'expected "room:<id>", "door:<id>" or "anchor:<id>"');
-      if (def.targetWhenHeld !== undefined && !/^(room|door|anchor):[A-Za-z0-9_-]+$/.test(def.targetWhenHeld.target)) {
-        throw new ValidationError(`${ip} > targetWhenHeld > target`, 'expected "room:<id>", "door:<id>" or "anchor:<id>"');
+      if (def.target !== undefined && !TARGET_REF.test(def.target)) throw new ValidationError(`${ip} > target`, TARGET_EXPECTED);
+      if (def.targetWhenHeld !== undefined && !TARGET_REF.test(def.targetWhenHeld.target)) {
+        throw new ValidationError(`${ip} > targetWhenHeld > target`, TARGET_EXPECTED);
       }
       const refs: Array<[string | undefined, string]> = [[def.highlight, `${ip} > highlight`], [def.targetWhenHeld?.highlight, `${ip} > targetWhenHeld > highlight`]];
       (def.highlights ?? []).forEach((h, i) => refs.push([h, `${ip} > highlights[${i}]`]));
       for (const [h, hp] of refs) {
-        if (h !== undefined && !HIGHLIGHT_REF.test(h)) throw new ValidationError(hp, 'expected "prop:<id>" or "pickup:<id>"');
+        if (h !== undefined && !HIGHLIGHT_REF.test(h)) throw new ValidationError(hp, 'expected "prop:<id>", "pickup:<id>" or "map:<stationId>"');
       }
       (def.hints ?? []).forEach((t, i) => {
         if (t.length === 0) throw new ValidationError(`${ip} > hints[${i}]`, 'empty hint tier');

@@ -108,6 +108,12 @@ export interface GuidanceDeps {
 }
 
 /**
+ * Props the player carries that are not inventory items, by the id an objective's `targetWhenHeld.item` may name. The
+ * spare power cell (`cell:held`) counts as held, so the R11 objective swaps from the cell to the dock (ep01-playthrough-audit D13).
+ */
+export const CARRIED_PROPS: readonly string[] = ['power_cell'];
+
+/**
  * Wires the ADR-0024 map and objectives and the barks and hints into the running
  * game, plus supply pickups (ADR-0005/0008): one object so `main.ts` only creates it,
  * steps it and renders it.
@@ -132,6 +138,12 @@ export class Guidance {
   private lowAmmoSaid = false;
   private lowHealthSaid = false;
   private lastMode = 'title';
+  /** Carried props (`CARRIED_PROPS`) Jay holds now. */
+  private readonly carried = new Set<string>();
+  /** Wall map panel groups by station id, for `map:` highlights and targets. */
+  private readonly stationGroups = new Map<string, THREE.Group>();
+  /** Held: an inventory item or a carried prop. */
+  private readonly holds = (id: string): boolean => this.d.holds(id) || this.carried.has(id);
 
   constructor(d: GuidanceDeps) {
     this.d = d;
@@ -221,7 +233,7 @@ export class Guidance {
             player: () => ({ ...d.player.feet(), yaw: d.player.yaw() }),
             currentRoom: () => d.level?.currentRoomId() ?? null,
             itemName: d.itemName,
-            holds: d.holds,
+            holds: this.holds,
             mapKeys: () => d.keys('map'),
             close: d.resume,
             title: `Station map · ${d.level?.name ?? ''}`,
@@ -229,6 +241,11 @@ export class Guidance {
         : null;
     if (d.model && d.mapState) this.buildStations(d.model, d.mapState);
 
+    d.events.on('cell:held' as never, ((p: { held?: boolean }) => {
+      if (p?.held === true) this.carried.add('power_cell');
+      else this.carried.delete('power_cell');
+    }) as never);
+    d.events.on('level:reset' as never, (() => this.carried.clear()) as never);
     d.events.on('room:entered', ({ id }) => this.onRoom(id));
     d.events.on('objective:set', () => this.hints.progress());
     d.events.on('objective:done', () => this.hints.progress());
@@ -326,7 +343,7 @@ export class Guidance {
         const m = resolveWorldMarker(o.id, o.required, playerRoom, feet, this.targetRoomsOf(o, pos), pos, this.adjacency);
         if (m) {
           // The tether ends on the glowing object itself (the first still glowing), not on the anchor point above the floor.
-          const refs = m.kind === 'target' ? highlightRefsOf(o, this.d.holds) : [];
+          const refs = m.kind === 'target' ? highlightRefsOf(o, this.holds) : [];
           const source = refs.map((ref) => this.glowingSourceOf(ref)).find((s) => s?.room === playerRoom) ?? null;
           const centre = source ? highlightCentre(source, this.tmpPos) : null;
           if (centre) m.point = { x: centre.x, y: centre.y, z: centre.z };
@@ -345,6 +362,11 @@ export class Guidance {
     if (!level) return null;
     const [kind, id] = ref.split(':') as [string, string];
     if (kind === 'prop') return level.highlightSource(ref);
+    if (kind === 'map') {
+      const group = this.stationGroups.get(id);
+      const room = level.source.mapStations?.find((s) => s.id === id)?.room;
+      return group && room ? { room, parts: [], live: [group] } : null;
+    }
     const key = level.pickupHighlight(id);
     if (key) return { room: key.room, parts: [], live: [key.mesh] };
     const mesh = this.supplies.meshOf(id);
@@ -367,7 +389,7 @@ export class Guidance {
         if (!sources.has(ref)) sources.set(ref, this.glowingSourceOf(ref));
         return sources.get(ref) ?? null;
       };
-      for (const h of activeHighlights(active, this.d.holds, playerRoom, (ref) => sourceOf(ref)?.room ?? null)) {
+      for (const h of activeHighlights(active, this.holds, playerRoom, (ref) => sourceOf(ref)?.room ?? null)) {
         entries.push({ key: h.ref, source: sourceOf(h.ref)!, required: h.required });
       }
     }
@@ -377,7 +399,7 @@ export class Guidance {
 
   /** Explicit target ref for `o`, swapping to `targetWhenHeld` once its item is carried. */
   targetRefOf(o: ObjectiveDef): string | undefined {
-    if (o.targetWhenHeld && this.d.holds(o.targetWhenHeld.item)) return o.targetWhenHeld.target;
+    if (o.targetWhenHeld && this.holds(o.targetWhenHeld.item)) return o.targetWhenHeld.target;
     return o.target;
   }
 
@@ -387,7 +409,7 @@ export class Guidance {
     const ref = this.targetRefOf(o);
     if (ref && level) {
       const [kind, id] = ref.split(':') as [string, string];
-      const p = kind === 'anchor' ? level.anchor(id)?.pos : level.anchorPosition(kind as 'door' | 'room', id);
+      const p = kind === 'anchor' ? level.anchor(id)?.pos : kind === 'map' ? this.stationGroups.get(id)?.position : level.anchorPosition(kind as 'door' | 'room', id);
       if (p) return { x: p.x, y: kind === 'anchor' ? p.y : Math.floor(p.y / MAP_DECK_H) * MAP_DECK_H, z: p.z };
     }
     const model = this.d.model;
@@ -460,6 +482,7 @@ export class Guidance {
       g.position.set(st.pos[0], y + 1.35, st.pos[1]);
       g.rotation.y = yaw;
       this.d.scene.add(g);
+      this.stationGroups.set(st.id, g);
       const r = 0.55;
       const station: MapStation = st;
       this.d.interactions.add({

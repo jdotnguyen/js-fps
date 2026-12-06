@@ -516,10 +516,6 @@
                     {
                       "do": "say",
                       "line": "intro_jay_03"
-                    },
-                    {
-                      "do": "say",
-                      "line": "intro_giles_01"
                     }
                   ]
                 }
@@ -664,29 +660,13 @@
       "event": "detector:scan",
       "payload": {
         "id": "dock_arch",
-        "result": "alarm"
+        "result": "pass"
       }
     },
     {
       "do": "sfx",
-      "id": "archAlarm",
+      "id": "archPass",
       "at": "anchor:arch"
-    },
-    {
-      "do": "say",
-      "line": "intro_guard_05"
-    },
-    {
-      "do": "say",
-      "line": "intro_giles_alarm_01"
-    },
-    {
-      "do": "say",
-      "line": "intro_okafor_alarm_01"
-    },
-    {
-      "do": "say",
-      "line": "intro_guard_06"
     },
     {
       "do": "npcMoveTo",
@@ -703,6 +683,12 @@
       "do": "npcLookAt",
       "npc": "dock_guard",
       "target": "none"
+    },
+    {
+      "do": "npcLookAt",
+      "npc": "okafor",
+      "target": "npc:giles",
+      "turn": true
     },
     {
       "do": "say",
@@ -736,40 +722,18 @@
     },
     {
       "do": "playerFrame",
-      "target": "heading",
-      "give": 35,
-      "duration": 0.8
+      "clear": true
+    },
+    {
+      "do": "playerControl",
+      "move": "free",
+      "look": "free",
+      "weapons": false,
+      "interact": false,
+      "flashlight": false
     },
     {
       "parallel": [
-        {
-          "do": "loop",
-          "count": 1,
-          "steps": [
-            {
-              "do": "wait",
-              "s": 0.4
-            },
-            {
-              "do": "playerWalkTo",
-              "to": "anchor:kitchen_stand",
-              "via": "intro_jay_kitchen",
-              "speed": 1.45,
-              "timeout": 45,
-              "wait": true
-            },
-            {
-              "do": "radio",
-              "track": "tag_fm_01",
-              "at": "anchor:radio"
-            },
-            {
-              "do": "setFlag",
-              "flag": "radio_place",
-              "value": "commons"
-            }
-          ]
-        },
         {
           "do": "loop",
           "count": 1,
@@ -791,18 +755,6 @@
                     {
                       "do": "say",
                       "line": "intro_giles_05"
-                    },
-                    {
-                      "do": "say",
-                      "line": "pa_quarantine_01",
-                      "fixture": "pa_walk",
-                      "wait": false,
-                      "overlap": true
-                    },
-                    {
-                      "do": "setFlag",
-                      "flag": "pa_quarantine_played",
-                      "value": true
                     },
                     {
                       "do": "say",
@@ -858,20 +810,8 @@
                 {
                   "do": "waitFor",
                   "event": "trigger:commons_enter",
-                  "timeout": 20,
+                  "timeout": 70,
                   "flag": "intro_jay_in_kitchen"
-                }
-              ]
-            },
-            {
-              "do": "if",
-              "flag": "intro_kitchen_panned",
-              "is": false,
-              "then": [
-                {
-                  "do": "waitFor",
-                  "event": "intro:kitchen_panned",
-                  "timeout": 12
                 }
               ]
             },
@@ -883,151 +823,9 @@
             {
               "do": "npcMoveTo",
               "npc": "cook",
-              "to": "anchor:cook_turn_okafor"
-            },
-            {
-              "do": "say",
-              "line": "intro_cook_01"
-            },
-            {
-              "parallel": [
-                {
-                  "do": "loop",
-                  "count": 1,
-                  "steps": [
-                    {
-                      "do": "say",
-                      "line": "intro_giles_09"
-                    },
-                    {
-                      "do": "say",
-                      "line": "intro_okafor_06"
-                    }
-                  ]
-                },
-                {
-                  "do": "loop",
-                  "count": 1,
-                  "steps": [
-                    {
-                      "do": "npcMoveTo",
-                      "npc": "cook",
-                      "to": "anchor:cook_coffee",
-                      "wait": true
-                    },
-                    {
-                      "do": "npcAnim",
-                      "npc": "cook",
-                      "anim": "typing"
-                    },
-                    {
-                      "do": "sfx",
-                      "id": "coffeeBrew",
-                      "at": "anchor:coffee_machine",
-                      "gain": 0.35
-                    },
-                    {
-                      "do": "wait",
-                      "s": 0.9
-                    },
-                    {
-                      "do": "npcAnim",
-                      "npc": "cook",
-                      "anim": "idle"
-                    },
-                    {
-                      "do": "npcMoveTo",
-                      "npc": "cook",
-                      "to": "anchor:cook_turn_okafor",
-                      "wait": true
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "do": "loop",
-          "count": 1,
-          "steps": [
-            {
-              "do": "waitFor",
-              "event": "trigger:commons_enter",
-              "timeout": 40,
-              "flag": "intro_jay_in_kitchen"
-            },
-            {
-              "do": "credit",
-              "card": 4
-            },
-            {
-              "do": "episodeCard"
-            },
-            {
-              "do": "playerFrame",
-              "target": "anchor:intro_pan_left",
-              "duration": 0.8,
+              "to": "anchor:cook_turn_okafor",
               "wait": true
             },
-            {
-              "do": "playerFrame",
-              "target": "anchor:intro_pan_left",
-              "sweep": "anchor:intro_pan_right",
-              "duration": 3.4,
-              "wait": true
-            },
-            {
-              "do": "playerFrame",
-              "target": "npc:cook",
-              "duration": 1.1,
-              "turn": "left",
-              "wait": true
-            },
-            {
-              "do": "setFlag",
-              "flag": "intro_kitchen_panned",
-              "value": true
-            },
-            {
-              "do": "emit",
-              "event": "intro:kitchen_panned"
-            },
-            {
-              "do": "playerFrame",
-              "target": "speaker",
-              "duration": 0.8
-            }
-          ]
-        },
-        {
-          "do": "npcTask",
-          "npc": "dock_guard",
-          "task": "return_to_desk",
-          "wait": true
-        }
-      ]
-    },
-    {
-      "do": "setFlag",
-      "flag": "intro_jay_in_kitchen",
-      "value": false
-    },
-    {
-      "do": "setFlag",
-      "flag": "intro_kitchen_panned",
-      "value": false
-    },
-    {
-      "parallel": [
-        {
-          "do": "say",
-          "line": "intro_cook_03"
-        },
-        {
-          "do": "loop",
-          "count": 1,
-          "steps": [
             {
               "do": "npcAnim",
               "npc": "cook",
@@ -1046,37 +844,15 @@
               "do": "npcAnim",
               "npc": "cook",
               "anim": "idle"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "parallel": [
-        {
-          "do": "say",
-          "line": "intro_okafor_10"
-        },
-        {
-          "do": "npcMoveTo",
-          "npc": "cook",
-          "to": "anchor:cook_serve_giles",
-          "via": "cook_to_giles",
-          "speed": 1.55,
-          "wait": true
-        }
-      ]
-    },
-    {
-      "parallel": [
-        {
-          "do": "say",
-          "line": "intro_giles_15"
-        },
-        {
-          "do": "loop",
-          "count": 1,
-          "steps": [
+            },
+            {
+              "do": "npcMoveTo",
+              "npc": "cook",
+              "to": "anchor:cook_serve_giles",
+              "via": "cook_to_giles",
+              "speed": 1.55,
+              "wait": true
+            },
             {
               "do": "npcAnim",
               "npc": "cook",
@@ -1100,25 +876,142 @@
               "do": "setFlag",
               "flag": "bram_coffee_served",
               "value": true
+            },
+            {
+              "do": "npcAnim",
+              "npc": "okafor",
+              "anim": "drink"
+            },
+            {
+              "do": "npcAnim",
+              "npc": "giles",
+              "anim": "drink"
+            },
+            {
+              "do": "npcMoveTo",
+              "npc": "cook",
+              "to": "anchor:cook_stand"
             }
           ]
+        },
+        {
+          "do": "loop",
+          "count": 1,
+          "steps": [
+            {
+              "do": "waitFor",
+              "event": "trigger:commons_enter",
+              "timeout": 45,
+              "flag": "intro_jay_in_kitchen"
+            },
+            {
+              "do": "playerControl",
+              "move": "locked",
+              "look": "clamped",
+              "weapons": false,
+              "interact": false,
+              "flashlight": false
+            },
+            {
+              "parallel": [
+                {
+                  "do": "playerWalkTo",
+                  "to": "anchor:kitchen_stand",
+                  "speed": 1.45,
+                  "timeout": 20,
+                  "wait": true
+                },
+                {
+                  "do": "loop",
+                  "count": 1,
+                  "steps": [
+                    {
+                      "do": "if",
+                      "flag": "intro_jay_in_kitchen",
+                      "is": false,
+                      "then": [
+                        {
+                          "do": "waitFor",
+                          "event": "trigger:commons_enter",
+                          "timeout": 20,
+                          "flag": "intro_jay_in_kitchen"
+                        }
+                      ]
+                    },
+                    {
+                      "do": "credit",
+                      "card": 4
+                    },
+                    {
+                      "do": "episodeCard"
+                    },
+                    {
+                      "do": "playerFrame",
+                      "target": "anchor:intro_pan_left",
+                      "duration": 0.8,
+                      "wait": true
+                    },
+                    {
+                      "do": "playerFrame",
+                      "target": "anchor:intro_pan_left",
+                      "sweep": "anchor:intro_pan_right",
+                      "duration": 3.4,
+                      "wait": true
+                    },
+                    {
+                      "do": "playerFrame",
+                      "target": "npc:cook",
+                      "duration": 1.1,
+                      "turn": "left",
+                      "wait": true
+                    },
+                    {
+                      "do": "setFlag",
+                      "flag": "intro_kitchen_panned",
+                      "value": true
+                    },
+                    {
+                      "do": "emit",
+                      "event": "intro:kitchen_panned"
+                    },
+                    {
+                      "do": "playerFrame",
+                      "target": "speaker",
+                      "duration": 0.8
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "do": "radio",
+              "track": "tag_fm_01",
+              "at": "anchor:radio"
+            },
+            {
+              "do": "setFlag",
+              "flag": "radio_place",
+              "value": "commons"
+            }
+          ]
+        },
+        {
+          "do": "npcTask",
+          "npc": "dock_guard",
+          "task": "return_to_desk",
+          "wait": true
         }
       ]
     },
     {
-      "do": "npcAnim",
-      "npc": "okafor",
-      "anim": "drink"
+      "do": "setFlag",
+      "flag": "intro_jay_in_kitchen",
+      "value": false
     },
     {
-      "do": "npcAnim",
-      "npc": "giles",
-      "anim": "drink"
-    },
-    {
-      "do": "npcMoveTo",
-      "npc": "cook",
-      "to": "anchor:cook_stand"
+      "do": "setFlag",
+      "flag": "intro_kitchen_panned",
+      "value": false
     },
     {
       "do": "npcMoveTo",
@@ -1162,18 +1055,6 @@
     {
       "do": "say",
       "line": "intro_priya_03"
-    },
-    {
-      "do": "say",
-      "line": "intro_giles_10"
-    },
-    {
-      "do": "say",
-      "line": "intro_priya_04"
-    },
-    {
-      "do": "say",
-      "line": "intro_giles_11"
     },
     {
       "do": "npcMoveTo",
@@ -1243,10 +1124,6 @@
     {
       "do": "say",
       "line": "intro_okafor_09"
-    },
-    {
-      "do": "say",
-      "line": "intro_giles_14"
     },
     {
       "do": "setFlag",

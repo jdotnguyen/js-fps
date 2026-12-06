@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readLevel } from './levels/readLevel.ts';
 import { highlightHits, targetRoom } from './highlights.ts';
+import { CARRIED_PROPS } from '../game/guidance.ts';
+import { objectivesValidator } from './types/objectives.ts';
 import { readFileSync } from 'node:fs';
 import type { LevelData } from './types/level.ts';
 import type { ObjectiveDef } from './types/objectives.ts';
@@ -30,4 +32,28 @@ test('every Episode 1 objective that targets an object anchor names it with a hi
     if (!o.target?.startsWith('anchor:') || STANDING.has(o.target.slice(7))) continue;
     assert.ok(o.highlight, `${oid} targets ${o.target} but has no highlight`);
   }
+});
+
+test('every targetWhenHeld item is an inventory item or a carried prop guidance knows', () => {
+  const items = Object.keys(JSON.parse(readFileSync(new URL('./items.json', import.meta.url), 'utf8')) as Record<string, unknown>);
+  for (const [oid, o] of Object.entries(objectives)) {
+    if (!o.targetWhenHeld) continue;
+    const item = o.targetWhenHeld.item;
+    assert.ok(items.includes(item) || CARRIED_PROPS.includes(item), `${oid}: "${item}" is neither an item nor a carried prop`);
+  }
+});
+
+test('an objective may name a wall map station, and a malformed map ref is rejected', () => {
+  const validate = objectivesValidator();
+  const ok = validate({ opt_x: { title: 'Find it', required: false, target: 'map:hydro_map', highlight: 'map:hydro_map' } }, 'objectives');
+  assert.equal(ok['opt_x']!.highlight, 'map:hydro_map');
+  assert.throws(() => validate({ opt_x: { title: 'x', required: false, highlight: 'map:bad id' } }, 'objectives'), /highlight/);
+  assert.throws(() => validate({ opt_x: { title: 'x', required: false, target: 'map:' } }, 'objectives'), /target/);
+  assert.throws(() => validate({ opt_x: { title: 'x', required: false, targetWhenHeld: { item: 'a', target: 'map:no way' } } }, 'objectives'), /targetWhenHeld/);
+});
+
+test('map: refs resolve to the station room', () => {
+  assert.deepEqual(highlightHits(level, 'map:hydro_map'), [{ kind: 'map', room: 'R12a' }]);
+  assert.equal(targetRoom(level, 'map:dive_map'), 'R13a');
+  assert.deepEqual(highlightHits(level, 'map:nowhere'), []);
 });

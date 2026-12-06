@@ -98,6 +98,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
     },
     markLinePlayed: (line) => void log.push(`played ${line}`),
     stopSpeech: () => void log.push('stopSpeech'),
+    stopLine: (line) => void log.push(`stopLine ${line}`),
     checkpoint: (id) => void log.push(`checkpoint ${id}`),
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
@@ -676,7 +677,7 @@ async function playThrough(g: Game, events: string[]): Promise<void> {
   await until(g, () => g.log.includes('event terminal:enable'), 30);
   await advance(g, 0.5);
   g.host.events.emit('terminal:solved', { id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' });
-  await until(g, () => g.log.includes('npc npcAnim giles point'), 30);
+  await until(g, () => g.log.includes('event cell:enable'), 30);
   await advance(g, 0.2);
   g.host.events.emit('dock:powered' as never, { id: 'r11_battery_dock' } as never);
   await settle('r11_powered');
@@ -783,6 +784,24 @@ test('a counted loop inside a skipped sequence applies its body (a block, not an
   assert.equal(m.skip(), true);
   assert.equal(g.host.flags['blockDone'], true);
   assert.ok(g.log.includes('played climax_giles_02'));
+});
+
+test('r11: powering the dock mid-line cuts the battery line before the next one, and his arms stay at his sides', async () => {
+  const g = makeGame(['r11_power_bay']);
+  setFlags(g, VALVE_DONE);
+  openR11(g);
+  await until(g, () => g.log.includes('event terminal:enable'), 30);
+  await advance(g, 0.5);
+  g.host.events.emit('terminal:solved', { id: 'r11_phase1_terminal', puzzleId: 'r11_phase1' });
+  await until(g, () => g.log.includes('event cell:enable'), 30);
+  await advance(g, 0.3);
+  assert.ok(at(g, 'say r11_giles_phase2_battery') >= 0, 'the battery line plays');
+  assert.ok(!g.log.includes('npc npcAnim giles point'), 'Giles does not point');
+  assert.equal(count(g, 'stopLine r11_giles_phase2_battery'), 0, 'not cut before the dock is powered');
+  g.host.events.emit('dock:powered' as never, { id: 'r11_battery_dock' } as never);
+  await until(g, () => said(g, 'r11_giles_05') >= 1, 10);
+  const stop = at(g, 'stopLine r11_giles_phase2_battery');
+  assert.ok(stop > at(g, 'event dock:powered') && stop < at(g, 'say r11_giles_05'), 'the line is cut after the dock powers and before "Phase two"');
 });
 
 test('loading a save after cp_r11_powered restores R11 online with D_R13d_R11 open and does not replay r11_power_bay', async () => {

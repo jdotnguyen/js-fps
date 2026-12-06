@@ -228,19 +228,14 @@
     "turn": true
    },
    {
+    "do": "npcAnim",
+    "npc": "giles",
+    "anim": "idle"
+   },
+   {
     "do": "say",
     "line": "r11_giles_phase2_battery",
     "wait": false
-   },
-   {
-    "do": "wait",
-    "s": 0.35
-   },
-   {
-    "do": "npcAnim",
-    "npc": "giles",
-    "anim": "point",
-    "hold": 4.2
    },
    {
     "do": "waitFor",
@@ -248,6 +243,10 @@
     "match": {
      "id": "r11_battery_dock"
     }
+   },
+   {
+    "do": "stopLine",
+    "line": "r11_giles_phase2_battery"
    },
    {
     "do": "completeObjective",
@@ -1318,7 +1317,11 @@
     "do": "playerFrame",
     "target": "anchor:r16_concourse_look",
     "duration": 3.8,
-    "wait": true
+    "wait": false
+   },
+   {
+    "do": "wait",
+    "s": 2.8
    },
    {
     "do": "sfx",

@@ -197,6 +197,8 @@ export interface SequenceHost {
   markLinePlayed?(line: string): void;
   /** Cut off every line still playing (a scene was skipped). */
   stopSpeech?(): void;
+  /** End one line (the `stopLine` action): stop it if playing, drop it if queued, otherwise nothing. */
+  stopLine?(line: string): void;
   /** Drop every line a sequence has queued, on its own channel and its named side channels, and let the one playing finish (scene-presence). */
   stopSceneSpeech?(sequenceId: string): void;
   /** A room scene ended early (scene-presence): these NPCs drop their scripted look and gesture and go back to idle. */

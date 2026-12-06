@@ -62,7 +62,7 @@ export interface GameHostDeps {
   /** Enemy spawn groups (ADR-0007 `spawnGroup` / `despawnGroup`). */
   enemies?: { spawnGroup(group: string, from?: { pos: { x: number; y: number; z: number }; yaw?: number }): boolean; despawnGroup(group: string): boolean; alertGroup(group: string): boolean; groupCleared(group: string): boolean; hasGroup(group: string): boolean } | null | undefined;
   /** Speech manager for `say`; without it lines are skipped with a warning. */
-  speech?: { say(id: string, opts?: ScriptSpeechOptions): { done: Promise<unknown> } | null; stopAll(): void; stopChannels?(match: (channel: string) => boolean, letFinish?: boolean): void; onlySpeakers?(speakers: readonly string[] | null): void } | null | undefined;
+  speech?: { say(id: string, opts?: ScriptSpeechOptions): { done: Promise<unknown> } | null; stopAll(): void; stop?(id: string): void; stopChannels?(match: (channel: string) => boolean, letFinish?: boolean): void; onlySpeakers?(speakers: readonly string[] | null): void } | null | undefined;
   /** End-credits overlay triggered when an episode finishes; settles once it covers the screen. */
   showCredits?: (opts?: CreditsShowOptions) => void | Promise<void>;
   /** The credits' scenes, prepared and started ahead of an episode's end (creditsRun.ts; ep02-ending-and-credits D5, D6). */
@@ -417,7 +417,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
           },
         }
       : {}),
-    ...(d.speech ? { say: (line: string, opts?: ScriptSpeechOptions) => d.speech!.say(line, opts), stopSpeech: () => d.speech!.stopAll(),
+    ...(d.speech ? { say: (line: string, opts?: ScriptSpeechOptions) => d.speech!.say(line, opts), stopSpeech: () => d.speech!.stopAll(), stopLine: (line: string) => d.speech!.stop?.(line),
         stopSceneSpeech: (id: string) => d.speech!.stopChannels?.((c) => c === `seq:${id}` || c.startsWith(`seq:${id}:`), true) } : {}),
     hasRoom: (room: string) => d.level?.hasRoom(room) ?? true,
     triggerRoom: (id: string) => d.level?.triggerRoom(id) ?? null,

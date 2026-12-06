@@ -1,7 +1,7 @@
 /**
  * ADR-0023 / morning-briefing spec (data/episodes/ep01/sequences/briefing_gallery.json):
  * valid, every line exists and is story priority, runs free-roam without locking control,
- * locks D_R02_R03 guarded on everyone inside R03 and unlocks it at the end, activates the
+ * never locks D_R02_R03 and leaves it closed at the end, activates the
  * three rounds live on brief_heins_05, and skipping lands in the same end state.
  */
 import { test } from 'node:test';
@@ -66,12 +66,13 @@ function assertEnd(host: SequenceHost, log: string[], control: ControlStack, doo
   for (const id of ['round_hydro', 'round_dive', 'round_admin']) assert.equal(host.flags[`obj:${id}`], 'active', id);
   assert.equal(host.flags['briefingSeen'], true);
   assert.equal(control.state.move, 'free');
-  assert.equal(doors['D_R02_R03'], 'closed', 'gallery door unlocked at end');
+  assert.equal(doors['D_R02_R03'], 'closed', 'gallery door closed (never locked) at end');
+  assert.ok(!log.includes('door D_R02_R03 locked'), 'the briefing never locks the gallery door');
   assert.equal(log.filter((e) => e === 'checkpoint cp_briefing').length, 1);
   assert.ok(!log.some((e) => e.startsWith('warn')), log.filter((e) => e.startsWith('warn')).join('\n'));
 }
 
-test('if Jay stepped back out of R03 before the lock cue, D_R02_R03 does not lock him out', async () => {
+test('the briefing never locks the gallery door D_R02_R03, whether Jay is inside or has stepped out', async () => {
   const { host, log, control, doors } = makeHost({ playerInR03: false });
   const m = new SequenceManager(host, [briefing]);
   m.start('briefing_gallery');
@@ -80,10 +81,10 @@ test('if Jay stepped back out of R03 before the lock cue, D_R02_R03 does not loc
     if (i % 4 === 0) await Promise.resolve();
   }
   assertEnd(host, log, control, doors);
-  assert.ok(!log.includes('door D_R02_R03 locked'), 'never locks Jay outside R03');
+  assert.ok(!log.includes('door D_R02_R03 locked'), 'never locks the gallery door');
 });
 
-test('skipping the briefing lands in the same end state with D_R02_R03 unlocked', () => {
+test('skipping the briefing lands in the same end state with D_R02_R03 closed', () => {
   const { host, log, control, doors } = makeHost();
   const m = new SequenceManager(host, [briefing]);
   m.start('briefing_gallery');

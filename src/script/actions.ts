@@ -1023,6 +1023,13 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (s.speech !== false) ctx.host.stopSpeech?.();
   }),
   hush: act({ speakers: optional(arr(str)), off: optional(bool), s: optional(numRange(0, 10)), keep: optional(arr(oneOf(['sfx'] as const))) }, (s, ctx) => {
+  /**
+   * End one dialogue line now (ep01-playthrough-audit D15): a line that is playing stops with its subtitle, a queued one is
+   * dropped, and an unknown or finished line does nothing. Unlike `stopSequence`, no other line is touched.
+   */
+  stopLine: act({ line: str }, (s, ctx) => {
+    ctx.host.stopLine?.(s.line);
+  }),
     if (!ctx.host.hush) return ctx.missing('hush');
     ctx.host.hush(s.off ? null : (s.speakers ?? []), s.s ?? 0.5, s.keep);
   }),
