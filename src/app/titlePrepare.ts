@@ -18,7 +18,6 @@ import type { PreloadGroup, TitlePreload } from './titlePreload.ts';
 
 /** Item names the session `take`s. Warmed items are only listed so tests and logs can name them. */
 export const ITEMS = {
-  sessionCode: 'code:session',
   levelCode: 'code:level',
   navmeshEngine: 'engine:navmesh',
   physicsEngine: 'engine:physics',
@@ -40,7 +39,6 @@ export type SharedLoaders = Record<ItemName, () => Promise<unknown>>;
 
 /** What invalidates each item (see TitlePreload). Anything not listed is shared. */
 export const ITEM_GROUP: Readonly<Record<ItemName, PreloadGroup>> = {
-  [ITEMS.sessionCode]: 'shared',
   [ITEMS.levelCode]: 'shared',
   [ITEMS.navmeshEngine]: 'shared',
   [ITEMS.physicsEngine]: 'shared',
@@ -100,7 +98,6 @@ export interface WorldPrep {
 export function realSharedLoaders(options: { baseUrl: string; /** The call clip of the episode a New Game starts by default (`coldOpen.json`); the shared static and squelch decode with it. */ coldOpenClip?: () => string; physicsSetting: () => PhysicsSwitches; search: string; audio: AudioEngine; quality: () => string; world: () => WorldPrep | null; yieldTo?: () => Promise<void> }): SharedLoaders {
   const { baseUrl, physicsSetting, search, audio, quality, world, yieldTo, coldOpenClip } = options;
   return {
-    [ITEMS.sessionCode]: () => import('./session.ts'),
     [ITEMS.levelCode]: () =>
       Promise.all([import('../world/level.ts'), import('../world/registry.ts'), import('../render/roomCaptures.ts'), import('../render/gltf.ts'), import('../data/kit-manifest.json')]),
     [ITEMS.navmeshEngine]: async () => (await import('../ai/navmeshBuild.ts')).initNavmesh(),

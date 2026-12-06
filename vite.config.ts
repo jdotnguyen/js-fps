@@ -41,29 +41,47 @@ function voManifestPlugin(): Plugin {
   };
 }
 
-/** Chunk-size limits, minified kB (startup-bundle spec; trim-startup-bundle D6). This plugin is the one place they live. */
+/** Chunk-size limits, minified kB unless named gzip (startup-bundle spec; trim-startup-bundle D6). This plugin is the one place they live. */
 const CHUNK_LIMITS = {
   /** The entry chunk fails the build above this: the title screen loads only the shell (session-loading spec). */
   entry: 250,
+  /** The build fails above this gzip total for the entry chunk plus its static imports (defer-session-code D2, D3). */
+  startupGzip: 280,
   /** Any other chunk warns above this; the lazy chunks load behind the loading screen. */
   chunk: 1500,
   /** The physics engine embeds its WebAssembly as text until Rapier ships a Node-loadable package (design D3). */
   named: { physics: 4500 } as Readonly<Record<string, number>>,
 };
 
-/** Report the entry chunk's size, fail the build when it is over budget, and warn about oversized chunks. */
+/** Report the entry chunk and startup path sizes, fail the build when either is over budget, and warn about oversized chunks. */
 function chunkBudgets(limits: typeof CHUNK_LIMITS): Plugin {
   return {
     name: 'thalassa-chunk-budgets',
     apply: 'build',
     generateBundle(_options, bundle) {
-      for (const chunk of Object.values(bundle)) {
-        if (chunk.type !== 'chunk') continue;
+      const chunks = Object.values(bundle).filter((output) => output.type === 'chunk');
+      const byFile = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+      for (const chunk of chunks) {
         const kb = Buffer.byteLength(chunk.code) / 1000;
         if (chunk.isEntry) {
           const gzipKb = gzipSync(chunk.code).byteLength / 1000;
           this.info(`entry chunk ${chunk.fileName}: ${kb.toFixed(1)} kB (gzip ${gzipKb.toFixed(1)} kB), budget ${limits.entry} kB`);
           if (kb > limits.entry) this.error(`entry chunk ${chunk.fileName} is ${kb.toFixed(1)} kB, over its ${limits.entry} kB budget (startup-bundle spec)`);
+          // The startup path: the entry and everything it imports statically. A Set also visits what is added while iterating.
+          const path = new Set([chunk.fileName]);
+          for (const file of path) for (const imported of byFile.get(file)?.imports ?? []) path.add(imported);
+          const sizes = [...path]
+            .flatMap((file) => {
+              const code = byFile.get(file)?.code;
+              return code === undefined ? [] : [{ file, gzipKb: gzipSync(code).byteLength / 1000 }];
+            })
+            .sort((a, b) => b.gzipKb - a.gzipKb);
+          const total = sizes.reduce((sum, size) => sum + size.gzipKb, 0);
+          this.info(`startup path: ${sizes.length} chunks, gzip ${total.toFixed(1)} kB, budget ${limits.startupGzip} kB`);
+          if (total > limits.startupGzip) {
+            const largest = sizes.slice(0, 3).map((size) => `${size.file} ${size.gzipKb.toFixed(1)} kB`).join(', ');
+            this.error(`startup path is ${total.toFixed(1)} kB gzip, over its ${limits.startupGzip} kB budget (startup-bundle spec). Largest chunks: ${largest}`);
+          }
           continue;
         }
         const limit = limits.named[chunk.name] ?? limits.chunk;

@@ -7,11 +7,17 @@ Prepares the first play session's player-independent assets and engines while th
 ## Requirements
 
 ### Requirement: The title prepares the session's player-independent assets
-While the splash and title menu are showing, the shell SHALL prepare the assets and engines a session needs that do not depend on which menu entry the player picks and do not need a WebGL context. The title SHALL create no renderer and hold no resources on the GPU; a context that exists only to read the GPU's limits is allowed if it is released at once.
+While the splash and title menu are showing, the shell SHALL prepare the assets and engines a session needs that do not depend on which menu entry the player picks and do not need a WebGL context. The title SHALL create no renderer and hold no resources on the GPU; a context that exists only to read the GPU's limits is allowed if it is released at once. The play session's own code is not prepared on the title: a session SHALL fetch it when it is created.
 
 #### Scenario: What gets prepared
 - **WHEN** preparation has finished on the title
-- **THEN** the session, mocap, physics and navmesh code and wasm, the default level's data, built world and navmesh, the body, weapon and environment models, the mocap packs, the procedural textures, the procedural sound effects and the gameplay samples are ready
+- **THEN** the level, mocap, physics and navmesh code and wasm, the default level's data, built world and navmesh, the body, weapon and environment models, the mocap packs, the procedural textures, the procedural sound effects and the gameplay samples are ready
+- **AND** the play session's code has not been fetched by preparation
+
+#### Scenario: The session code loads when a destination is chosen
+- **WHEN** the player chooses New game, Continue or Load game, or an auto-load URL starts a session
+- **THEN** the session's code is fetched then, as part of creating the session
+- **AND** the session reaches gameplay with the same behavior as when its code was already loaded
 
 #### Scenario: The prepared world is used whole
 - **WHEN** a session adopts the prepared world for the default level
