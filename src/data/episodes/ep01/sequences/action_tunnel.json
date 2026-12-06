@@ -938,6 +938,11 @@
     ]
    },
    {
+    "do": "setFlag",
+    "flag": "blade_voice",
+    "value": false
+   },
+   {
     "do": "sfx",
     "id": "creatureSeverShriek",
     "at": "anchor:r09_flood_door",
@@ -999,11 +1004,6 @@
    {
     "do": "despawn",
     "npc": "r09_flood_shambler"
-   },
-   {
-    "do": "setFlag",
-    "flag": "blade_voice",
-    "value": false
    },
    {
     "do": "emit",
