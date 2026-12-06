@@ -15,11 +15,11 @@
  */
 import * as THREE from 'three';
 import type { Settings } from '../core/settings.ts';
-import type { FeedDraw } from '../render/cameraFeed.ts';
+import type { Feed, FeedDraw } from '../render/cameraFeed.ts';
 import type { CreditsScene } from '../app/creditsRun.ts';
 import { PREPARE_CEILING_MS } from './player.ts';
 import { createSecurityRoomRadio, OFFICE_RADIO_BARS, type RadioOutput, type SecurityRoomRadio, type SecurityRoomRadioDeps } from './securityRoomAudio.ts';
-import { playDoor, type DoorPlayback } from './securityRoomDoor.ts';
+import { DOOR_LEAD_BARS, playDoor, type DoorPlayback } from './securityRoomDoor.ts';
 import { hailSpeaker, loadSecurityRoom, loadSecurityRoomHails, type SecurityRoomData, type SecurityRoomHailCue } from './securityRoomData.ts';
 import type { DialogueLine } from '../data/types/dialogue.ts';
 import type { HailVoice } from './securityRoomVoice.ts';
@@ -49,6 +49,8 @@ export interface SecurityRoomView {
   compile(): Promise<void>;
   /** Draw a frame with the shot's depth of field. */
   render(focus: FocusSample, dt: number): void;
+  /** Draw a camera feed's finished picture over the whole view instead (a shot seen through the office's CCTV). */
+  overlay?(feed: Feed): void;
   setSize(width: number, height: number, devicePixelRatio: number): void;
   /** Free the picture chain, the feed's pass and the renderer with its context. */
   dispose(): void;
@@ -60,6 +62,10 @@ export interface SecurityRoomStageLike {
   readonly camera: THREE.PerspectiveCamera;
   apply(sample: ShotSample, dt: number): void;
   update(dt: number): void;
+  /** The office camera's feed while a shot is seen through it. */
+  readonly cctv?: Feed | null;
+  /** The office camera's signal lost (its static) or back. */
+  cctvStatic?(on: boolean): void;
   dispose(): void;
 }
 
@@ -192,7 +198,7 @@ export class SecurityRoom implements CreditsScene {
     this.radio = createRadio(opts.audio, { load: (signal) => this.deps.loadRadio(signal), warn: this.deps.warn });
     this.carry = { start: (fadeIn) => this.radio.start(fadeIn), fadeOut: (seconds) => this.radio.fadeOut(seconds) };
     // A bar before the snap-cut, a door opens in the room with the music radio (D11).
-    this.midRollPart = { at: this.data.midRoll.at, play: (signal) => this.playMidRoll(signal), lead: { seconds: OFFICE_RADIO_BARS.bar, cue: () => this.playDoorLead() } };
+    this.midRollPart = { at: this.data.midRoll.at, play: (signal) => this.playMidRoll(signal), lead: { seconds: OFFICE_RADIO_BARS.bar * DOOR_LEAD_BARS, cue: () => this.playDoorLead() } };
   }
 
   get state(): SecurityRoomState {
@@ -516,7 +522,12 @@ export class SecurityRoom implements CreditsScene {
         const s = sample(t);
         stage.apply(s, dt);
         stage.update(dt);
-        if (!s.black) view.render(s.focus, dt);
+        // A shot seen through the office's CCTV draws its feed (rendered by the stage at the camera's own rate) instead.
+        const cctv = s.cctv ? stage.cctv : null;
+        if (!s.black) {
+          if (cctv && view.overlay) view.overlay(cctv);
+          else view.render(s.focus, dt);
+        }
         return s.black;
       };
       const tick = (now: number): void => {
@@ -571,6 +582,12 @@ export class SecurityRoom implements CreditsScene {
       this.staticSound = { stop: call.stop, until: this.opts.audio.ctx.currentTime + call.duration };
     }
     if (this.opts.reducedMotion()) return;
+    // Seen through the office camera, its own feed loses the signal: the CCTV's pale green grain, as Episode 1's stinger ends.
+    const stage = this.stage;
+    if (stage?.cctv && stage.cctvStatic) {
+      stage.cctvStatic(true);
+      return;
+    }
     const ctx = this.staticCtx;
     if (ctx) {
       const image = (this.staticImage ??= ctx.createImageData(STATIC_SIZE.w, STATIC_SIZE.h));

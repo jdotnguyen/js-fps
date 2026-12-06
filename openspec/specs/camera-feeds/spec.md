@@ -40,7 +40,11 @@ A live feed SHALL render at its set frame rate on average, with gaps between fra
 - **THEN** the feed renders at most once on the next frame
 
 ### Requirement: A fullscreen feed looks clear
-A feed over the whole view SHALL keep the CCTV look (tint, scanlines, vignette, label, REC dot) at a strength suited to its size on screen: scanlines and grain no coarser than a few screen pixels, faces and hands readable in the shot, and colour still visible. Monitor feeds SHALL keep today's look.
+A feed over the whole view SHALL keep the CCTV look (tint, scanlines, vignette, label, REC dot) at a strength suited to its size on screen: scanlines and grain no coarser than a few screen pixels, faces and hands readable in the shot, and colour still visible. Monitor feeds SHALL keep today's look. A fullscreen feed MAY instead take the `surveillance` look, which leaves a dark room dark: less gain than the fullscreen look, less colour and darker corners, with the same screen-resolution scanlines and fine grain.
+
+#### Scenario: A surveillance feed stays dark
+- **WHEN** the Security Room's mid-roll shot is seen through the office camera
+- **THEN** the picture is darker than the film's own shots of the room, and a figure in it can still be made out
 
 #### Scenario: Scanlines at fullscreen
 - **WHEN** a feed covers a 1920x1080 view

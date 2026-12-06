@@ -23,7 +23,7 @@ const { createMaterials } = await import('../render/materials.ts');
 const { SecurityRoom } = await import('./securityRoom.ts');
 const { loadSecurityRoomAssets } = await import('./securityRoomAssets.ts');
 const { createSecurityRoomRadio, OFFICE_RADIO_BARS, OFFICE_RADIO_LEVEL } = await import('./securityRoomAudio.ts');
-const { SecurityRoomStage } = await import('./securityRoomStage.ts');
+const { CCTV_FEED, SecurityRoomStage } = await import('./securityRoomStage.ts');
 const { loadSecurityRoom, loadSecurityRoomHails, midRollSeconds, preludeSeconds } = await import('./securityRoomData.ts');
 const { mp3Seconds } = await import('../audio/mp3TestKit.ts');
 const { PREPARE_CEILING_MS } = await import('./player.ts');
@@ -167,8 +167,10 @@ function rig(opts: RigOptions = {}) {
   const parent = new FakeParent();
   const seen = {
     renders: 0,
-    /** The blur of each frame drawn. */
+    /** The blur of each frame drawn through the film's lens. */
     bokeh: [] as number[],
+    /** The feed of each frame drawn as a camera feed over the whole view instead. */
+    overlays: [] as string[],
     /** Frames played with the canvas hidden (a blackout). */
     hiddenFrames: 0,
     /** Shots drawn while the card was up. */
@@ -246,6 +248,11 @@ function rig(opts: RigOptions = {}) {
         const feed = stage.feeds.get(d.feed.monitor)!;
         track(feed.raw as never, 'feed raw');
         track(feed.output as never, 'feed output');
+        const cctv = stage.feeds.get(CCTV_FEED);
+        if (cctv) {
+          track(cctv.raw as never, 'cctv raw');
+          track(cctv.output as never, 'cctv output');
+        }
         return (seen.stage = stage);
       },
       createView: () => ({
@@ -255,6 +262,11 @@ function rig(opts: RigOptions = {}) {
           seen.firstRenderTrack ??= seen.radio?.trackTime() ?? null;
           seen.renders++;
           seen.bokeh.push(focus.bokeh);
+        },
+        overlay: (feed) => {
+          seen.firstRenderTrack ??= seen.radio?.trackTime() ?? null;
+          seen.renders++;
+          seen.overlays.push(feed.id);
         },
         setSize: noop,
         dispose: () => void seen.viewDisposed++,
@@ -386,6 +398,7 @@ test('ready: the prelude shows its card on black, cuts in on its first frame, pl
   const frames = await r.playOut(prelude);
   assertOnTheBeat(r, frames);
   assert.ok(r.seen.bokeh.every((b) => b === 0), 'no depth of field');
+  assert.deepEqual(r.seen.overlays, [], 'the prelude is the film\'s lens, never the office camera');
   const preludeHidden = r.seen.hiddenFrames;
   assert.equal(r.canvas.hidden, true, 'a hard cut out');
   assert.ok(r.room.midRoll, 'the snap-cut is offered');
@@ -394,6 +407,8 @@ test('ready: the prelude shows its card on black, cuts in on its first frame, pl
   assert.equal(r.canvas.hidden, false);
   const midFrames = await r.playOut(mid);
   assert.equal(r.seen.hiddenFrames, preludeHidden, 'the mid-roll has no blackout');
+  assert.ok(r.seen.overlays.length > 0 && r.seen.overlays.every((id) => id === CCTV_FEED), 'the snap-cut is seen through the office camera');
+  assert.equal(r.seen.stage!.feeds.get(CCTV_FEED)!.look, 'surveillance', 'in its dark look');
   assert.ok(Math.abs(midFrames * FRAME - midRollSeconds(data.midRoll)) <= OFFICE_RADIO_BARS.bar / 2 + 0.1, 'the shot runs its length, fitted by half a bar at most');
   assert.equal(r.seen.radio!.state, 'playing', 'the radio carried on through both shots');
   assert.ok(r.seen.live.size > 100, `${r.seen.live.size} things loaded and built`);
@@ -652,7 +667,7 @@ test('a call that is more than a moment late is skipped, and the roll goes on', 
   r.room.dispose();
 });
 
-test('the snap-cut breaks up into TV static over its last moments, with the radio squelch as it starts, then cuts back', async () => {
+test("the snap-cut's office camera loses its signal over its last moments (its own pale green static, not the grey overlay), with the radio squelch as it starts, then cuts to black", async () => {
   const r = rig();
   r.room.carry.start(0.5);
   await r.room.prepare();
@@ -670,14 +685,16 @@ test('the snap-cut breaks up into TV static over its last moments, with the radi
   const call = r.seen.calls.find((c) => c.id === 'keyUp')!;
   assert.equal(r.seen.calls.length, 1, 'the one squelch, and no other call in the snap-cut');
   assert.equal(call.gain, 1);
-  assert.equal(r.staticEl.hidden, false, 'the picture is breaking up as it sounds');
+  assert.equal(r.staticEl.hidden, true, 'no grey static over the picture');
+  assert.equal(r.seen.stage!.feeds.get(CCTV_FEED)!.state, 'static', 'the office camera has lost its signal as it sounds');
+  assert.equal(r.seen.overlays.at(-1), CCTV_FEED, 'still drawn through the camera');
   const begun = r.ctx.currentTime;
   const frames = await r.playOut(mid);
   assert.ok(Math.abs(frames * FRAME - 0.45) <= 4 * FRAME, `${(frames * FRAME).toFixed(2)} s of static, then the cut`);
   assert.equal(call.stopped, null, 'the squelch ran its course before the cut: nothing is cut off');
   assert.ok(r.ctx.currentTime - begun < 0.6);
   assert.equal(captioned, false, 'a squelch and static have no caption');
-  assert.equal(r.staticEl.hidden, true, 'the static is gone at the cut');
+  assert.equal(r.staticEl.hidden, true, 'nothing over the black');
   assert.equal(r.canvas.hidden, true);
   r.room.dispose();
   assert.equal(r.staticEl.removed, true);
@@ -833,7 +850,7 @@ test('the door: loaded with the room, played from the roll\'s lead-in through a 
   await r.room.prepare();
   assert.equal(r.seen.doorLoads, 1, 'fetched once, with the room');
   const lead = r.room.midRoll!.lead!;
-  assert.equal(lead.seconds, OFFICE_RADIO_BARS.bar, 'a bar before the snap-cut');
+  assert.equal(lead.seconds, OFFICE_RADIO_BARS.bar * 1.5, 'a bar and a half before the snap-cut');
   assert.equal(doorSources(r).length, 0, 'nothing before the lead-in');
   lead.cue();
   const [door] = doorSources(r);

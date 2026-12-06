@@ -29,7 +29,7 @@ test('the authored staging loads, with the shot timings the spec asks for', () =
   assert.ok(prelude >= PRELUDE_SECONDS.min && prelude <= PRELUDE_SECONDS.max, `prelude ${prelude} s`);
   const mid = midRollSeconds(d.midRoll);
   assert.ok(mid >= MID_ROLL_SECONDS.min && mid <= MID_ROLL_SECONDS.max, `mid-roll ${mid} s, about 4-12 s`);
-  assert.equal(d.midRoll.at, 0.35);
+  assert.equal(d.midRoll.at, 0, "the scene cuts in as the last card goes, before the roll moves");
   assert.ok(Math.abs(d.midRoll.hold - 7) <= 0.25, 'the shot holds about 7 s after she faces the lens, long enough for the last call and a silence after it');
 });
 

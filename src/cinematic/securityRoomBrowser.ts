@@ -53,6 +53,10 @@ export function createView(canvas: HTMLCanvasElement, quality: Settings['quality
     render(focus, dt) {
       picture.render(focus, dt);
     },
+    overlay(f) {
+      // Alone: the picture was not drawn this frame, the feed replaces it.
+      feed.overlay(f, true);
+    },
     setSize(width, height, devicePixelRatio) {
       picture.setSize(width, height, devicePixelRatio);
     },

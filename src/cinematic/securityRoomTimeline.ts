@@ -44,6 +44,8 @@ export interface ShotSample {
   feed: { fov: number; track: boolean };
   /** Nothing drawn: the blackout before the cards. */
   black: boolean;
+  /** Seen through the office's security camera (`midRoll.cctv`): the stage's CCTV feed drawn over the whole view. */
+  cctv?: true;
   priya: PriyaSample;
   /** The shot has run its length. */
   done: boolean;
@@ -177,7 +179,7 @@ export function samplePrelude(d: Pick<SecurityRoomData, 'prelude' | 'feed'>, t: 
   return { ...frame(last, shotSeconds(last), true), feed: { fov: d.feed.fov, track: false }, black: true, priya, done: t >= preludeSeconds(d) };
 }
 
-/** The mid-roll shot `t` s in: always the corner's framing, everything sharp, the feed at rest. */
+/** The mid-roll shot `t` s in: always the corner's framing, everything sharp, the feed at rest; through the CCTV with `cctv`. */
 export function sampleMidRoll(d: Pick<SecurityRoomData, 'midRoll' | 'camera' | 'feed'>, t: number): ShotSample {
   const m = d.midRoll;
   const c = d.camera;
@@ -189,6 +191,7 @@ export function sampleMidRoll(d: Pick<SecurityRoomData, 'midRoll' | 'camera' | '
     focus: NO_FOCUS,
     feed: { fov: d.feed.fov, track: false },
     black: false,
+    ...(m.cctv ? { cctv: true as const } : {}),
     priya: { where: 'office', at: walk.at, heading, speed: walk.speed, look: t >= m.lookAt },
     done: t >= midRollSeconds(m),
   };

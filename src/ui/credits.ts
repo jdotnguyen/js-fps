@@ -29,11 +29,12 @@ export interface CreditsInterlude {
  * roll scrolls on from the same place. A rejection resumes the roll at once. `signal` aborts when the credits close.
  */
 export interface CreditsMidRoll {
+  /** How far through the roll it cuts in, 0-1; 0 cuts in as the last headline card goes, before the roll has moved. */
   at: number;
   play: (signal: AbortSignal) => Promise<void>;
   /**
    * Called once, when the roll is `seconds` or less from `at` at its scroll speed (ep02-security-room-hails D11): a warning
-   * sound before the cut. A close before then cancels it.
+   * sound before the cut. A close before then cancels it. At `at` 0 it is called over the last card instead.
    */
   lead?: { seconds: number; cue: () => void };
 }
@@ -61,6 +62,8 @@ const CARD_IN_MS = 900;
 const CARD_HOLD_MS = 2100;
 const CARD_OUT_MS = 900;
 const CARD_GAP_MS = 250;
+/** Black after a mid-roll scene before the roll fades back up (over `#credits::after`'s 1.2 s). */
+const MID_ROLL_BLACK_MS = 1500;
 const SCROLL_PX_PER_SEC = 52;
 const FAST_FORWARD_MULT = 3.5;
 
@@ -325,6 +328,7 @@ export class EndCredits {
       // Force layout before adding .active so the fade-in transition triggers.
       void el.offsetWidth;
       el.classList.add('active');
+      if (index === cards.length - 1 && !interlude) this.leadOverLastCard(fadeInMs + holdMs + fadeOutMs + CARD_GAP_MS, closed);
       await this.wait(fadeInMs + holdMs);
       if (closed.aborted) return;
       el.classList.remove('active');
@@ -343,6 +347,24 @@ export class EndCredits {
       if (closed.aborted) return;
     }
     this.startScroll();
+  }
+
+  /**
+   * A mid-roll scene at the very start of the roll (`at` 0) cuts in as the last card goes, before the roll has scrolled: its
+   * lead plays over that card, `lead.seconds` before the card is gone (at once if the card is shorter), once.
+   */
+  private leadOverLastCard(cardMs: number, closed: AbortSignal): void {
+    const lead = this.midRollLead;
+    if (!lead || !this.midRoll || this.midRoll.at > 0) return;
+    void this.wait(Math.max(0, cardMs - lead.seconds * 1000)).then(() => {
+      if (closed.aborted || this.midRollLead !== lead) return;
+      this.midRollLead = null;
+      try {
+        lead.cue();
+      } catch (err) {
+        console.warn('[credits] mid-roll lead skipped', err);
+      }
+    });
   }
 
   private async runInterlude(interlude: CreditsInterlude, closed: AbortSignal): Promise<void> {
@@ -372,15 +394,31 @@ export class EndCredits {
     this.root.classList.add('interlude', 'snap');
   }
 
-  /** Play a prelude or mid-roll scene, entered and left by hard cuts. A rejection only skips it. */
-  private async runScene(play: (signal: AbortSignal) => Promise<void>, closed: AbortSignal, what: string): Promise<void> {
+  /**
+   * Play a prelude or mid-roll scene, entered by a hard cut. A prelude is left by a hard cut too; a mid-roll scene that
+   * played (`fadeBack`) is left on black, which holds `MID_ROLL_BLACK_MS` and then fades off the roll, as Episode 1's
+   * stinger leaves for its credits. A rejection only skips it, straight back to the roll.
+   */
+  private async runScene(play: (signal: AbortSignal) => Promise<void>, closed: AbortSignal, what: string, fadeBack = false): Promise<void> {
     this.enterScene();
+    let played = true;
     try {
       await play(closed);
     } catch (err) {
+      played = false;
       if (!closed.aborted) console.warn(`[credits] ${what} skipped`, err);
     }
-    if (!closed.aborted) this.endInterlude();
+    if (closed.aborted) return;
+    if (!fadeBack || !played) return this.endInterlude();
+    await this.wait(MID_ROLL_BLACK_MS);
+    if (closed.aborted) return;
+    // Black laid over everything at once, the scene's snap taken off under it, then the black fades away.
+    this.root.style.setProperty('--credits-fade', '0ms');
+    this.root.classList.add('fading');
+    this.inInterlude = false;
+    this.root.classList.remove('interlude', 'snap');
+    void this.root.offsetWidth;
+    this.root.classList.remove('fading');
   }
 
   /** The roll has reached its mid-roll scene: hold it there, hidden, until the scene is over. */
@@ -391,7 +429,7 @@ export class EndCredits {
     this.midRollY = null;
     this.midRollLead = null;
     if (!scene || !closed) return;
-    void this.runScene(scene.play, closed, 'mid-roll scene');
+    void this.runScene(scene.play, closed, 'mid-roll scene', true);
   }
 
   private startScroll(): void {

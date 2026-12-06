@@ -107,8 +107,13 @@ const sceneShape = {
   /** Calls over the credits' cards, timed from the cut to black (ep02-security-room-hails D2, D9). */
   roll: obj({ lines: arr(hailCue) }),
   midRoll: obj({
-    /** Fraction of the roll's scroll where it pauses for the shot. */
-    at: numRange(0.05, 0.95),
+    /** Fraction of the roll's scroll where it pauses for the shot; 0 cuts in as the last headline card goes. */
+    at: numRange(0, 0.95),
+    /**
+     * Seen through the office's own security camera, not the film's lens: the corner camera's picture drawn fullscreen
+     * through the camera feeds' CCTV pass in its dark `surveillance` look, captioned `label`, at `fps` frames a second.
+     */
+    cctv: optional(obj({ label: str, fps: numRange(4, 30) })),
     priya: walk,
     /** When her head turns to the lens, then when her shoulders start to follow and how long they take; the hold after. */
     lookAt: numRange(0, 10),

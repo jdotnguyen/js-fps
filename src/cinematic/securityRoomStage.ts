@@ -16,7 +16,7 @@ import { PoseLibrary } from '../actors/poses.ts';
 import { Rng } from '../core/rng.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
-import { CameraFeeds, FEED_FPS, FEED_SIZE, type FeedDraw } from '../render/cameraFeed.ts';
+import { CameraFeeds, FEED_FPS, FEED_SIZE, type Feed, type FeedDraw } from '../render/cameraFeed.ts';
 import type { Materials } from '../render/materials.ts';
 import type { KitRegistry } from '../world/registry.ts';
 import { buildShell } from '../world/shell.ts';
@@ -34,6 +34,9 @@ export const PRIYA_POSE = 'slumpedStand';
 const FEED_TRACK_HEIGHT = 1.35;
 /** How fast her gait follows the walk the timeline sets (the default 4/s would slide her feet as she sets out). */
 const GAIT_ACCEL = 12;
+/** The office's own security camera (`midRoll.cctv`): its feed's id, and its size, sharp enough over the whole view. */
+export const CCTV_FEED = 'office_cctv';
+const CCTV_SIZE = { w: FEED_SIZE.w * 3, h: FEED_SIZE.h * 3 };
 
 export interface SecurityRoomStageAssets {
   materials: Materials;
@@ -62,6 +65,8 @@ export class SecurityRoomStage {
   /** Which set she was last put in: moving her to the other is a jump, not a walk. */
   private placed: ShotSample['priya']['where'] | null = null;
   private readonly forward = new THREE.Vector3();
+  /** The CCTV feed is live: the shot is seen through it. */
+  private cctvLive = false;
   private disposed = false;
 
   private readonly data: SecurityRoomData;
@@ -129,6 +134,21 @@ export class SecurityRoomStage {
       size: { w: FEED_SIZE.w, h: FEED_SIZE.h },
       look: 'monitor',
     });
+    // The corner's view through the office's camera: off (nothing rendered) until a shot asks for it.
+    const cctv = data.midRoll.cctv;
+    if (cctv) {
+      this.feeds.apply(CCTV_FEED, {
+        state: 'off',
+        from: { x: c.from[0], y: c.from[1], z: c.from[2] },
+        lookAt: { x: c.lookAt[0], y: c.lookAt[1], z: c.lookAt[2] },
+        fullscreen: true,
+        label: cctv.label,
+        fov: c.fov,
+        fps: cctv.fps,
+        size: CCTV_SIZE,
+        look: 'surveillance',
+      });
+    }
     const screen = this.scene.getObjectByName(`feed:${f.monitor}`);
     if (screen) {
       this.scene.updateMatrixWorld(true);
@@ -184,6 +204,23 @@ export class SecurityRoomStage {
     if (!walking) body.turnHeading(p.heading);
     body.lookTarget = p.look ? this.camera.position : null;
     this.aimFeed(sample.feed);
+    const cctv = sample.cctv === true && this.feeds.get(CCTV_FEED) !== undefined;
+    if (cctv !== this.cctvLive) {
+      this.cctvLive = cctv;
+      this.feeds.apply(CCTV_FEED, { state: cctv ? 'live' : 'off', from: null, lookAt: null, fullscreen: true });
+    }
+  }
+
+  /** The office camera loses its signal (its static, the CCTV's pale green grain) or gets it back; only while it is live. */
+  cctvStatic(on: boolean): void {
+    const feed = this.cctvLive ? this.feeds.get(CCTV_FEED) : undefined;
+    const state = on ? 'static' : 'live';
+    if (feed && feed.state !== state) this.feeds.apply(CCTV_FEED, { state, from: null, lookAt: null, fullscreen: true });
+  }
+
+  /** The office camera's feed while the shot is seen through it (draw it over the whole view), else null. */
+  get cctv(): Feed | null {
+    return this.cctvLive ? (this.feeds.get(CCTV_FEED) ?? null) : null;
   }
 
   /** The monitor's camera: zoomed as the shot has it, and kept on Priya's chest when it tracks her. */

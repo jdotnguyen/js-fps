@@ -97,7 +97,7 @@
     },
     {
       "kit": "blood_decal",
-      "pos": [1.75, 0.827, -1.28],
+      "pos": [1.7, 0.825, -1.33],
       "rot": 4,
       "params": {
         "surface": "floor",
@@ -107,34 +107,38 @@
         "count": 4,
         "spreadW": 0.9,
         "spreadH": 0.06,
-        "seed": "secroom-desk"
+        "seed": "secroom-desk",
+        "flush": true
       }
     },
     {
       "kit": "blood_decal",
-      "pos": [1.26, 0.828, -1.22],
+      "pos": [1.26, 0.825, -1.27],
       "rot": 70,
       "params": {
         "surface": "floor",
         "variant": "pool",
         "width": 0.6,
         "height": 0.45,
-        "seed": "secroom-desk-pool"
+        "seed": "secroom-desk-pool",
+        "flush": true
       }
     },
     {
       "kit": "blood_decal",
-      "pos": [1.78, 0.857, -1.1],
-      "rot": 92,
+      "pos": [1.7, 0.855, -1.13],
+      "rot": 0,
       "params": {
         "surface": "floor",
         "variant": "smear",
-        "width": 0.5,
-        "height": 0.18,
+        "width": 0.25,
+        "height": 0.1,
         "count": 2,
-        "spreadW": 0.5,
-        "spreadH": 0.08,
-        "seed": "secroom-desk-smear"
+        "spreadW": 0.2,
+        "spreadH": 0.02,
+        "yawJitter": 8,
+        "seed": "secroom-desk-smear",
+        "flush": true
       }
     },
     {
@@ -323,7 +327,7 @@
       { "id": "secroom_heins_02", "at": 7, "gain": 0.6 }
     ]
   },
-  "midRoll": { "at": 0.35, "priya": { "from": [6.5, 0, 0.05], "to": [4.3, 0, 0.35], "speed": 0.95, "start": 0.15 },
+  "midRoll": { "at": 0, "cctv": { "label": "CAM 03  SECURITY OFFICE", "fps": 12 }, "priya": { "from": [6.5, 0, 0.05], "to": [4.3, 0, 0.35], "speed": 0.95, "start": 0.15 },
     "lookAt": 2.75,
     "turnAt": 3,
     "turn": 0.6,

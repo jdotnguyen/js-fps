@@ -83,6 +83,9 @@ export const LOOKS = {
   monitor: { gain: 2.2, colour: 0.2, noise: 0.1, scan: 0.16, vignette: 0.9, gamma: 1, labelScale: 1, inset: 0 },
   // `inset`: caption and REC dot sit below the 11vh cinematic bars the stinger runs under.
   fullscreen: { gain: 1.5, colour: 0.45, noise: 0.05, scan: 0, vignette: 0.55, gamma: 1.3, labelScale: 0.5, inset: 0.13 },
+  // A whole-view feed with no auto gain to lift the room: the dim office stays dim, its colour mostly drained, the corners
+  // dark. No cinematic bars over it, so no inset.
+  surveillance: { gain: 2.2, colour: 0.55, noise: 0.02, scan: 0, vignette: 0.7, gamma: 1.3, labelScale: 0.4, inset: 0 },
 } as const;
 
 /** Fullscreen scanlines: depth, and screen pixels per line (clamped by the view's height). */
@@ -277,7 +280,8 @@ export function createFeedGl(d: FeedGlDeps): FeedGl {
         overlayQuad.scale.set(screenAspect > feedAspect ? 1 : feedAspect / screenAspect, screenAspect > feedAspect ? screenAspect / feedAspect : 1, 1);
         const u = overlayMat.uniforms as Record<string, THREE.IUniform>;
         u['tFeed']!.value = feed.output.texture;
-        u['uScan']!.value = feed.look === 'fullscreen' ? OVERLAY_SCAN.depth : 0;
+        // A look that leaves its scanlines out of the texture has them drawn here, at screen resolution.
+        u['uScan']!.value = LOOKS[feed.look].scan === 0 ? OVERLAY_SCAN.depth : 0;
         u['uPitch']!.value = scanPitch(size.y);
         const auto = renderer.autoClear;
         renderer.autoClear = false;

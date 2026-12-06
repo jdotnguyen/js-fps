@@ -16,7 +16,8 @@ import type { FeedDraw } from '../render/cameraFeed.ts';
  * - `securityRoom.play()` plays the prelude, then the mid-roll, in real time.
  * - `securityRoom.ready` is true once loaded; `securityRoom.length` is the prelude's length.
  *
- * `?t=<seconds>` draws that prelude moment on load; `?mid=<seconds>` a mid-roll one.
+ * `?t=<seconds>` draws that prelude moment on load; `?mid=<seconds>` a mid-roll one. `?film` draws the mid-roll shot
+ * through the film's lens instead of the office's CCTV.
  */
 
 const STEP = 1 / 30;
@@ -26,7 +27,10 @@ async function boot(): Promise<void> {
   const readout = document.querySelector<HTMLDivElement>('#readout')!;
   const params = new URLSearchParams(location.search);
   const quality = (params.get('quality') as 'low' | 'medium' | 'high' | null) ?? 'high';
-  const data = loadSecurityRoom();
+  const loaded = loadSecurityRoom();
+  // `?film`: the mid-roll shot through the film's lens, not the office's CCTV (to compare the two).
+  const { cctv: _cctv, ...lens } = loaded.midRoll;
+  const data = params.has('film') ? { ...loaded, midRoll: lens } : loaded;
   const assets = await loadSecurityRoomAssets(sources(quality), data, new AbortController().signal);
   let draw: FeedDraw | null = null;
   const forward: FeedDraw = { scene: (f, c) => draw?.scene(f, c), look: (f, t) => draw?.look(f, t) };
@@ -49,7 +53,11 @@ async function boot(): Promise<void> {
     stage.apply(s, dt);
     stage.update(dt);
     canvas.style.visibility = s.black ? 'hidden' : 'visible';
-    if (!s.black) view.render(s.focus, dt);
+    const cctv = s.cctv ? stage.cctv : null;
+    if (!s.black) {
+      if (cctv && view.overlay) view.overlay(cctv);
+      else view.render(s.focus, dt);
+    }
     readout.textContent = `${label}\nfocus ${s.focus.distance.toFixed(2)} m  bokeh ${s.focus.bokeh}  feed fov ${s.feed.fov.toFixed(1)}${s.black ? '\nBLACK' : ''}`;
   };
   /** Step the prelude to `t`, drawing every step so the body and the feed move as they would. */

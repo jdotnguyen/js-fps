@@ -728,6 +728,20 @@ test('blood_decal shares cached materials with zero colliders, and fallen_body i
   const matB = (b.object.children[0] as THREE.Mesh).material;
   assert.equal(matA, matB, 'same variant + seed bucket shares one cached material');
 
+  // A flush mark (blood on a desk top) lies 1 mm up with a constant depth offset, so it never draws over a hand on it.
+  const flush = bloodDef.generate({ surface: 'floor', variant: 'spatter', seed: 'desk', count: 4, flush: true }, new Rng('f'), m);
+  const stamps = flush.object.children as THREE.Mesh[];
+  assert.equal(stamps.length, 4);
+  for (const s of stamps) {
+    assert.ok(s.position.y >= 0.001 - 1e-9 && s.position.y <= 0.0018, `flush stamp at ${(s.position.y * 1000).toFixed(2)} mm`);
+    const fm = s.material as THREE.MeshStandardMaterial;
+    assert.equal(fm.polygonOffsetFactor, 0, 'no slope-scaled offset');
+    assert.ok(fm.polygonOffset && fm.polygonOffsetUnits < 0, 'still pulled toward the camera');
+  }
+  assert.notEqual((stamps[0]!.material as THREE.Material), matA, 'its own material, not the floor marks\'');
+  const floor = bloodDef.generate({ surface: 'floor', variant: 'spatter', seed: 'desk', count: 4 }, new Rng('f'), m);
+  assert.ok((floor.object.children as THREE.Mesh[]).every((s) => s.position.y >= 0.008 - 1e-9), 'a floor mark keeps its 8 mm standoff');
+
   const bodyDef = TRANSIT_PROPS.find((d) => d.id === 'fallen_body')!;
   const body = bodyDef.generate({ area: 'transit' }, new Rng('body'), m);
   assert.equal(body.colliders.length, 0, 'fallen body does not block movement');

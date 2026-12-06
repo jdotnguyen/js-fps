@@ -2183,6 +2183,21 @@ export function bloodTextureMaterial(variant: string, seed: string, explicitTex:
   return mat;
 }
 
+/** A blood decal's material for a `flush` mark: the shared one with a constant depth offset instead of a slope-scaled one. */
+function flushBloodMaterial(variant: string, seed: string, explicitTex: string): THREE.MeshStandardMaterial {
+  const base = bloodTextureMaterial(variant, seed, explicitTex);
+  const key = `${base.name}-flush`;
+  let mat = bloodMatCache.get(key);
+  if (mat) return mat;
+  mat = base.clone();
+  mat.name = key;
+  mat.polygonOffsetFactor = 0;
+  mat.polygonOffsetUnits = -4;
+  mat.userData['beforeFog'] = true;
+  bloodMatCache.set(key, mat);
+  return mat;
+}
+
 /**
  * Glossy dark-red CC0 photographic blood decal for floors (`surface: 'floor'`) or walls/pillars (`surface: 'wall'`).
  * Zero colliders; shares cached materials per texture asset in `public/assets/textures/blood/`.
@@ -2228,14 +2243,21 @@ function bloodDecalProp(p: PieceParams): PieceOutput {
   const h = numParam(p, 'height', 1.6);
   const seed = strParam(p, 'seed', 'r16');
   const count = Math.max(1, Math.round(numParam(p, 'count', 1)));
+  // `flush`: blood on a prop's top (a desk) seen low and close. The floor standoff (8 mm, stamps 1.4 mm apart) shows
+  // there as a gap, and the slope-scaled polygon offset, huge at a grazing angle, draws the mark over a hand resting on
+  // the top. A flush mark lies 1 mm up, its stamps 0.2 mm apart, with a constant depth offset only.
+  const flush = boolParam(p, 'flush', false);
+  const lift = flush ? 0.001 : 0.008;
+  const stack = flush ? 0.0002 : 0.0014;
+  const material = (tex: string): THREE.MeshStandardMaterial => (flush ? flushBloodMaterial(variant, seed, tex) : bloodTextureMaterial(variant, seed, tex));
   // An aligned cluster: each floor mark turns at most this far (degrees) off the prop's +X, so a run of smears reads as a drag.
   const yawJitter = p['yawJitter'] === undefined ? null : THREE.MathUtils.degToRad(numParam(p, 'yawJitter', 10));
 
   if (count === 1) {
-    const mat = bloodTextureMaterial(variant, seed, explicitTex);
+    const mat = material(explicitTex);
     const geo = new THREE.PlaneGeometry(w, h);
     if (surface === 'floor') {
-      pb.add(geo, mat, at(0, 0.008, 0, -Math.PI / 2, 0, 0));
+      pb.add(geo, mat, at(0, lift, 0, -Math.PI / 2, 0, 0));
     } else {
       const y = numParam(p, 'y', h / 2);
       const stand = wallDecalLookup?.({ x: 0, y, width: w, height: h, roll: 0 });
@@ -2256,23 +2278,23 @@ function bloodDecalProp(p: PieceParams): PieceOutput {
 
   for (let i = 0; i < count; i++) {
     const texName = explicitTex || pool[Math.floor(next() * pool.length)]!;
-    const mat = bloodTextureMaterial(variant, seed, texName);
+    const mat = material(texName);
     const sw = w * (0.65 + next() * 0.85);
     const sh = h * (0.65 + next() * 0.85);
     const dx = (next() - 0.5) * spreadW;
     const d2 = (next() - 0.5) * spreadH;
-    const lift = 0.008 + (i % 10) * 0.0014;
+    const stamp = (i % 10) * stack;
     const geo = new THREE.PlaneGeometry(sw, sh);
     if (surface === 'floor') {
       const yaw = yawJitter === null ? next() * Math.PI * 2 : (next() - 0.5) * yawJitter;
-      pb.add(geo, mat, at(dx, lift, d2, -Math.PI / 2, 0, yaw));
+      pb.add(geo, mat, at(dx, lift + stamp, d2, -Math.PI / 2, 0, yaw));
     } else {
       const isLeak = texName.startsWith('leak_');
       const roll = isLeak ? (next() - 0.5) * 0.16 : (next() - 0.5) * 1.4;
       const y = Math.max(sh * 0.35, baseY + d2);
       const stand = wallDecalLookup?.({ x: dx, y, width: sw, height: sh, roll });
-      const stack = lift - 0.008; // stamps stack 1.4 mm apart so overlaps do not z-fight
-      pb.add(geo, mat, at(dx + (stand?.shiftX ?? 0), y + (stand?.shiftY ?? 0), -(stand ? stand.offset + stack : lift), 0, Math.PI, roll));
+      // Stamps stack apart so overlaps do not z-fight.
+      pb.add(geo, mat, at(dx + (stand?.shiftX ?? 0), y + (stand?.shiftY ?? 0), -(stand ? stand.offset + stamp : lift + stamp), 0, Math.PI, roll));
     }
   }
   return pb.build();

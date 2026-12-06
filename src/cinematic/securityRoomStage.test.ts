@@ -13,7 +13,7 @@ const ctx2d = new Proxy({} as Record<string | symbol, unknown>, {
 
 const { KitRegistry } = await import('../world/registry.ts');
 const { loadSecurityRoom, shotSeconds } = await import('./securityRoomData.ts');
-const { SecurityRoomStage, PRIYA_INFECTION } = await import('./securityRoomStage.ts');
+const { CCTV_FEED, SecurityRoomStage, PRIYA_INFECTION } = await import('./securityRoomStage.ts');
 const { sampleMidRoll, samplePrelude } = await import('./securityRoomTimeline.ts');
 const { FEED_SIZE } = await import('../render/cameraFeed.ts');
 const { default: priyaPack } = await import('../data/cast/priya/mocap.json', { with: { type: 'json' } });
@@ -75,6 +75,37 @@ test('the feed renders at 10 fps, and Priya is put where each shot has her', () 
   stage.apply(facing, 1 / 60);
   assert.ok(Math.abs(stage.priya.heading - facing.priya.heading) < 1e-9, 'turned as the timeline turns her');
   assert.equal(stage.priya.lookTarget, stage.camera.position, 'looking at the lens');
+  stage.dispose();
+});
+
+test('the mid-roll shot is seen through the office\'s own camera: a dark fullscreen feed from the corner, live only for that shot', () => {
+  const { stage, draws } = build();
+  const cctv = stage.feeds.get(CCTV_FEED)!;
+  assert.ok(cctv, 'the office camera is built');
+  assert.equal(cctv.fullscreen, true);
+  assert.equal(cctv.look, 'surveillance');
+  assert.equal(cctv.label, data.midRoll.cctv!.label);
+  assert.equal(cctv.fps, data.midRoll.cctv!.fps);
+  assert.deepEqual(cctv.camera.position.toArray(), [...data.camera.from], 'the corner the shot is framed from');
+  assert.equal(cctv.camera.fov, data.camera.fov);
+  // The prelude: the office camera renders nothing.
+  for (let i = 0; i < 30; i++) {
+    stage.apply(samplePrelude(data, 1 + i / 60, false), 1 / 60);
+    stage.update(1 / 60);
+  }
+  assert.equal(cctv.state, 'off');
+  assert.equal(stage.cctv, null);
+  const preludeScenes = draws.scene;
+  // The snap-cut: live from its first frame, at the camera's own rate.
+  for (let i = 0; i < 60; i++) {
+    stage.apply(sampleMidRoll(data, i / 60), 1 / 60);
+    stage.update(1 / 60);
+  }
+  assert.equal(stage.cctv, cctv);
+  assert.equal(cctv.state, 'live');
+  assert.ok(cctv.hasFrame, 'a frame to show from the cut');
+  const fps = draws.scene - preludeScenes - 10; // the monitor's own 10 a second go on
+  assert.ok(Math.abs(fps - data.midRoll.cctv!.fps) <= 2, `${fps} office camera frames in 1 s`);
   stage.dispose();
 });
 

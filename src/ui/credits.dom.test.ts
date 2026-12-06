@@ -406,7 +406,14 @@ test('the mid-roll scene pauses the roll, hidden, and it resumes from the same o
   assert.deepEqual(how, [], 'and it is not over');
   m.end();
   await r.flush();
-  assert.ok(!r.root.classList.contains('snap') && !r.root.classList.contains('interlude'), 'hard cut back');
+  // Black for a moment, the roll held, then the black fades off it (as Episode 1's stinger leaves for its credits).
+  assert.ok(r.root.classList.contains('snap') && r.root.classList.contains('interlude'), 'black after the scene');
+  await r.tick(1490);
+  c.frames(5);
+  assert.ok(r.root.classList.contains('snap'), 'still black at 1.49 s');
+  assert.equal(offset(r), paused, 'the roll held under it');
+  await r.tick(10);
+  assert.ok(!r.root.classList.contains('snap') && !r.root.classList.contains('interlude') && !r.root.classList.contains('fading'), 'the black fading off');
   assert.equal(offset(r), paused, 'the roll reappears at the line it showed');
   c.frames(1);
   assert.ok(offset(r) < paused && offset(r) > paused - 3, 'and scrolls on from there');
@@ -452,6 +459,54 @@ test('the mid-roll lead-in is called once, as the roll comes within its lead of 
   c.frames(4000);
   await r.tick(1200);
   assert.equal(led.length, 1, 'and not again as the roll runs on');
+});
+
+test('a scene at the very start of the roll cuts in as the last card goes, before the roll moves, its lead over that card', async (t) => {
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  const led: number[] = [];
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0, play: m.play, lead: { seconds: 3, cue: () => led.push(1) } } });
+  for (let i = 0; i < CARDS - 1; i++) {
+    await r.tick(SHOWN_MS);
+    await r.tick(OUT_MS);
+  }
+  // The last card is up for SHOWN_MS + OUT_MS: its lead comes three seconds before it is gone.
+  const leadAt = SHOWN_MS + OUT_MS - 3000;
+  await r.tick(leadAt - 10);
+  assert.deepEqual(led, [], 'not yet');
+  await r.tick(20);
+  assert.deepEqual(led, [1], 'three seconds before the last card is gone');
+  assert.equal(r.scrolling(), false, 'over the card, not the roll');
+  await r.tick(SHOWN_MS - leadAt - 10);
+  await r.tick(OUT_MS);
+  assert.equal(r.scrolling(), true);
+  assert.deepEqual(m.log, [], 'the cut is on the roll\'s first frame');
+  c.frames(1);
+  assert.deepEqual(m.log, ['play']);
+  assert.equal(offset(r), pauseAt(0), 'before a line of the roll has come up');
+  assert.deepEqual(led, [1], 'the lead once');
+  m.end();
+  await r.flush();
+  await r.tick(1500);
+  c.frames(1);
+  assert.ok(offset(r) < pauseAt(0), 'and after the black the roll scrolls on from its start');
+  r.credits.hide();
+});
+
+test('a close during the last card cancels a lead over it', async (t) => {
+  const r = rig(t);
+  const m = scene();
+  const led: number[] = [];
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0, play: m.play, lead: { seconds: 3, cue: () => led.push(1) } } });
+  for (let i = 0; i < CARDS - 1; i++) {
+    await r.tick(SHOWN_MS);
+    await r.tick(OUT_MS);
+  }
+  press('Escape');
+  await r.tick(600_000);
+  assert.deepEqual(led, []);
+  assert.deepEqual(m.log, []);
 });
 
 test('a close before the lead-in is due cancels it, and the scene never plays', async (t) => {

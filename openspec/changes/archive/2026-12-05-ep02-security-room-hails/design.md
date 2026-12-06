@@ -172,3 +172,21 @@ Data, code and assets only. A save at `cp_wing_jay_train` plays the new departur
 
 - The cue times and gains, the door's filter and level, and whether the cab call needs a dry retake. These are tuned by ear.
 - Whether the room's door model needs to be set open for the snap-cut's first frame.
+
+## Playtest Follow-ups (2026-12-05)
+
+Settled by playtest after the tasks were done. The main specs (`security-room-scene`, `camera-feeds`) were edited
+directly, so this change is archived without re-syncing its delta.
+
+- **The snap-cut comes right after the cards.** `midRoll.at` may now be 0: the scene cuts in as the last headline card
+  goes, before a line of the roll has come up. The door (D11) then plays over that card, a bar and a half (about 3 s)
+  before the cut, instead of a bar before it.
+- **It is seen through the office camera.** `midRoll.cctv` draws the corner's view through the camera feeds' CCTV pass
+  at 12 fps, in a new `surveillance` look, darker than `fullscreen`, with less colour.
+- **It ends like Episode 1's CAM 04 stinger.** Over its last 0.45 s the camera's own feed goes to its pale green static
+  in place of the grey overlay, the picture cuts to black on the downbeat, and after 1.5 s of black the roll fades up
+  over 1.2 s.
+- **Blood lies flat on the desk.** `blood_decal` gains `flush`: a 1 mm standoff, 0.2 mm between stamps and a constant
+  depth offset. The slope-scaled offset drew the marks over the guard's fingers at the desk shot's grazing angle.
+- **Heins runs for Car B in one move.** `npcMoveTo` gains `decel` for braking, beside `accel`. Her run is 5.95 m/s
+  with accel 8.5 and decel 5.1. At a walk's rates the dash never got past about 2.3 m/s.

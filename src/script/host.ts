@@ -47,11 +47,14 @@ export interface CameraFeedOptions {
   fps?: number;
   /** Render size in pixels; a feed that never sets it renders at 320x180. */
   size?: { w: number; h: number };
-  /** CCTV look strength: `monitor` (default) for in-world screens, `fullscreen` for a feed over the whole view. */
+  /**
+   * CCTV look strength: `monitor` (default) for in-world screens, `fullscreen` for a feed over the whole view,
+   * `surveillance` for a whole-view feed left as dark as the room it watches (the Security Room's mid-roll shot).
+   */
   look?: FeedLook;
 }
 
-export type FeedLook = 'monitor' | 'fullscreen';
+export type FeedLook = 'monitor' | 'fullscreen' | 'surveillance';
 
 export interface SpeechLike {
   done: Promise<unknown>;

@@ -98,14 +98,16 @@ credits, or give way to "Pressure" or any score. If the track ends before the cr
 - **THEN** the radio fades out over about 3 s and the title menu theme plays on the title
 
 ### Requirement: The mid-roll snap-cut to Priya
-Part way through the roll, the picture SHALL hard-cut back to the Security Room, seen wide from its high corner. The
-radio SHALL go on unbroken. Priya SHALL already be through the office's door and walking in. She SHALL stop, then turn toward the camera. About 7 s
-after she faces the camera, the picture SHALL hard-cut back to the roll on a downbeat of the radio, as the cut to black before the credits does. The shot MAY run up to half a bar (1 s) longer or shorter than authored so that it ends on the downbeat. She SHALL NOT attack, speak or reach the
+As the last headline card goes, before a line of the roll has come up, the picture SHALL hard-cut back to the Security
+Room, seen wide from its high corner through the office's own security camera: the camera feeds' CCTV look (tint,
+grain, scanlines, vignette, a caption naming the camera, a REC dot), darker than the film's own shots and with its
+colour mostly drained, Priya still made out. The roll SHALL then scroll from its start. The radio SHALL go on unbroken. Priya SHALL already be through the office's door and walking in. She SHALL stop, then turn toward the camera. About 7 s
+after she faces the camera, the picture SHALL hard-cut to black on a downbeat of the radio, as the cut to black before the credits does; after about 1.5 s of black the roll SHALL fade up (about 1.2 s), as Episode 1's CAM 04 stinger leaves for its credits. The shot MAY run up to half a bar (1 s) longer or shorter than authored so that it ends on the downbeat. She SHALL NOT attack, speak or reach the
 camera.
 
 #### Scenario: She turns
-- **WHEN** the roll reaches the snap-cut
-- **THEN** the Security Room appears with no fade, Priya walks in, stops and turns her face to the camera, and the roll reappears with no fade about 7 s later
+- **WHEN** the last headline card has gone
+- **THEN** the Security Room appears on the office camera with no fade, Priya walks in, stops and turns her face to the camera, and about 7 s later the picture cuts to black, then the roll fades up and scrolls from its start
 
 #### Scenario: Back to the roll on the beat
 - **WHEN** the snap-cut's hold ends
@@ -172,17 +174,17 @@ Seven seconds after the cut to black, with the first headline card showing and n
 - **THEN** only TAG FM 1 is heard
 
 ### Requirement: The snap-cut breaks up into TV static
-Over its last half second the snap-cut's picture SHALL break up into TV static, thickening until it fills the frame, and the desk radio SHALL give one short squelch and burst of static with no voice as the static starts; the picture SHALL then cut back to the roll. Under reduced motion the static SHALL NOT be drawn, and the squelch SHALL still sound.
+Over its last half second the office camera SHALL lose its signal: its picture SHALL turn to the CCTV look's own pale green static (as the CAM 04 stinger's feed does), and the desk radio SHALL give one short squelch and burst of static with no voice as the static starts; the picture SHALL then cut to black. Under reduced motion the static SHALL NOT be drawn, and the squelch SHALL still sound.
 
 #### Scenario: Static out
 - **WHEN** the snap-cut's hold is ending
-- **THEN** the picture dissolves into TV static with the radio's squelch, and the roll then reappears with a hard cut
+- **THEN** the office camera turns to pale green static with the radio's squelch, the picture cuts to black, and about 1.5 s later the roll fades up
 
 ### Requirement: A door opens before the snap-cut
-A bar of the radio (about 2 s) before the roll reaches the mid-roll snap-cut, a station door SHALL be heard opening in the Security Room, faint and muffled, as if heard in the room with the music radio and not through it. The snap-cut SHALL open with the door already open.
+A bar and a half of the radio (about 3 s) before the mid-roll snap-cut, over the last headline card, a station door SHALL be heard opening in the Security Room, faint and muffled, as if heard in the room with the music radio and not through it. The snap-cut SHALL open with the door already open.
 
 #### Scenario: Someone came in
-- **WHEN** the roll is about 2 s from the snap-cut
+- **WHEN** the last headline card is about 3 s from gone
 - **THEN** a door opens, faint, behind the credits, and the snap-cut then shows Priya already through it
 
 ### Requirement: The hails sound like the station's radio

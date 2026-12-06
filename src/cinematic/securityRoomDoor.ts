@@ -8,6 +8,8 @@ import type { RadioOutput } from './securityRoomAudio.ts';
 
 /** The sound: the station's pressure door opening (assets/audio/doors). */
 export const DOOR_SOUND = 'assets/audio/doors/door-pressure-open.mp3';
+/** How long before the snap-cut it sounds, in bars of the radio's track: a bar and a half, a little earlier than one bar. */
+export const DOOR_LEAD_BARS = 1.5;
 /** How muffled it is, Hz: a door in another room (tuned by ear). */
 export const DOOR_CUTOFF_HZ = 2200;
 /** How loud it is against the sfx bus (tuned by ear). */
