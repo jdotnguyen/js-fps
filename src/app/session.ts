@@ -44,6 +44,7 @@ import { anisotropyFor, clampTier, materialTextureUnits, RENDER_TIERS, type GpuL
 import { applyAnisotropy, clearTrackedAnisotropy, currentAnisotropy, setAnisotropy } from '../render/anisotropy.ts';
 import { setCharacterShadowDistance, type FootstepEvent } from '../actors/humanoid.ts';
 import { Flashlight } from '../render/flashlight.ts';
+import { beamProbe } from '../render/flashlightRange.ts';
 import { LIGHT_PATTERNS } from '../render/lights.ts';
 import { CameraFeeds } from '../render/cameraFeed.ts';
 import { createFeedGl, type FeedGl } from '../render/cameraFeedGl.ts';
@@ -1788,6 +1789,21 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     player.setNav(world.navGraph());
     player.setBodies(() => npcs!.solidBodies());
+    // The beam dims on a near wall, door or squadmate (player-flashlight; ep01-playthrough-audit D17).
+    if (collisionWorld) {
+      const cw = collisionWorld;
+      flashlight.setRangeProbe(
+        beamProbe(
+          flashlight.light,
+          {
+            raycast: (...ray) => cw.raycast(...ray),
+            bodies: () => npcs!.solidBodies(),
+            floorY: () => player.body.y,
+          },
+          flashlight.light.distance,
+        ),
+      );
+    }
     if (level) {
       await npcs.spawnFromLevelAsync(level.npcSpawns(), (frac) => {
         loading.setProgress(0.76 + frac * 0.06, 'Deploying station crew…');
@@ -2346,7 +2362,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     events.on('score:stinger' as never, (p: { id?: string }) => {
       if (typeof p?.id === 'string') score!.stinger(p.id);
     });
-    events.on('player:flashlight', () => roomAudio?.flashlightClick());
+    events.on('player:flashlight', (e) => roomAudio?.flashlightClick(e.on));
     events.on('player:footstep', (f) => {
       waterFx?.footstep(f.x, f.y, f.z, f.landing ? 'land' : f.sprint ? 'sprint' : 'walk', 'player');
       if (game.mode === 'playing' && !game.flying) footsteps!.playPlayer(f);

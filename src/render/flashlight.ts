@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pauseShadow } from './shadowMapKeep.ts';
 import { cookieTexture } from './cookies.ts';
+import { FlashlightRange, type RangeProbe } from './flashlightRange.ts';
 
 /** Flashlight shadow biases and soft-PCF radius in texels (`PCFShadowMap` since r183). */
 export const FLASHLIGHT_SHADOW = { bias: -0.0004, normalBias: 0.02, radius: 2 } as const;
@@ -19,6 +20,8 @@ export class Flashlight {
   private readonly dir = new THREE.Vector3(0, 0, -1);
   private readonly right = new THREE.Vector3();
   private level = 0;
+  /** Close-range dimming (ep01-playthrough-audit D17); without a probe the beam is always at full strength. */
+  private range: FlashlightRange | null = null;
 
   constructor(scene: THREE.Scene, camera: THREE.Camera) {
     this.camera = camera;
@@ -39,6 +42,19 @@ export class Flashlight {
     this.on = !this.on;
   }
 
+  /**
+   * Measure the distance to the surface at the beam's centre (null: nothing in range). The beam then dims while that
+   * surface is close (player-flashlight "The beam dims on close surfaces"). Pass null to remove it.
+   */
+  setRangeProbe(probe: RangeProbe | null): void {
+    this.range = probe ? new FlashlightRange(probe) : null;
+  }
+
+  /** Current close-range scale on the beam (1 = full strength). */
+  get rangeScale(): number {
+    return this.range?.scale ?? 1;
+  }
+
   update(dt: number): void {
     const step = Math.min(dt, 1 / 30);
     // The beam points exactly where the camera looks, on every frame: no spring, nothing that trails a turn.
@@ -53,7 +69,13 @@ export class Flashlight {
     // Short fade instead of a hard snap when toggling.
     const goal = this.on ? 1 : 0;
     this.level += (goal - this.level) * Math.min(1, step * 18);
-    this.light.intensity = this.intensity * this.level;
+    let scale = 1;
+    if (this.range) {
+      // Probe only while the beam is lit; it settles at once when it comes back on.
+      if (this.on || this.level > 0.001) scale = this.range.update(step);
+      else this.range.idle();
+    }
+    this.light.intensity = this.intensity * this.level * scale;
     // Skip shadow-map rendering while off without toggling castShadow (which recompiles materials).
     if (this.level > 0.001) this.light.shadow.autoUpdate = true;
     else pauseShadow(this.light.shadow);

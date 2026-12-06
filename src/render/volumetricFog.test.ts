@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FogVolumeState, MAX_FOG_LIGHTS, MAX_WAKE_STAMPS, selectFogLights, VolumetricFogPass, type FogLightInput } from './volumetricFog.ts';
+import {
+  FLASHLIGHT_FOG,
+  FogVolumeState,
+  MAX_FOG_LIGHTS,
+  MAX_WAKE_STAMPS,
+  ROOM_FOG_G,
+  selectFogLights,
+  VolumetricFogPass,
+  type FogLightInput,
+} from './volumetricFog.ts';
 
 const R08_SPEC = {
   room: 'R08',
@@ -125,4 +134,12 @@ test('VolumetricFogPass follows tier quality and reports active volume state cle
   assert.equal(pass.hasActiveVolume(), false);
 
   pass.dispose();
+});
+
+test("the flashlight's forward lobe in the mist is no stronger than a room light's, and it leaves a clear zone", () => {
+  // volumetric-fog "The flashlight's forward lobe is bounded" (ep01-playthrough-audit D18).
+  assert.ok(FLASHLIGHT_FOG.g <= ROOM_FOG_G, `g ${FLASHLIGHT_FOG.g} > room ${ROOM_FOG_G}`);
+  assert.ok(FLASHLIGHT_FOG.scatter <= 1, `scatter ${FLASHLIGHT_FOG.scatter}`);
+  assert.ok(FLASHLIGHT_FOG.clearStart >= 0.6, `clear zone starts at ${FLASHLIGHT_FOG.clearStart} m`);
+  assert.ok(FLASHLIGHT_FOG.clearEnd > FLASHLIGHT_FOG.clearStart);
 });

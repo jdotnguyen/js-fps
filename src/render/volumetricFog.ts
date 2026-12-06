@@ -5,6 +5,17 @@ const FULLSCREEN_VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0)
 
 /** Maximum active dynamic lights evaluated per volumetric floor-mist volume. */
 export const MAX_FOG_LIGHTS = 8;
+/** Henyey-Greenstein anisotropy of room lights in the mist. */
+export const ROOM_FOG_G = 0.22;
+/**
+ * How the player's flashlight lights the mist (volumetric-fog "Live room lights and flashlight illuminate the mist";
+ * ep01-playthrough-audit D18): a forward lobe no stronger than a room light's, a scatter scale, and a clear zone that
+ * fades the beam's mist in between `clearStart` and `clearEnd` metres from the camera, so it reads as a cone rather
+ * than a haze over the view.
+ */
+export const FLASHLIGHT_FOG = { g: 0.12, scatter: 0.6, clearStart: 1.0, clearEnd: 3.0 } as const;
+/** GLSL float literal. */
+const glslFloat = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 /** Maximum wake/impact impulses stamped into the 2D floor wake field in a single frame. */
 export const MAX_WAKE_STAMPS = 8;
 /** Default 2D floor wake texture dimensions (width x height, mapped over volume XZ). */
@@ -74,7 +85,7 @@ export interface FogLightInput {
   readonly cosOuter?: number;
   /** Cosine of inner spot half-angle when directional. */
   readonly cosInner?: number;
-  /** True for the player's chest flashlight (near-camera clear zone + forward phase). */
+  /** True for the player's chest flashlight (near-camera clear zone and its own phase: `FLASHLIGHT_FOG`). */
   readonly isFlashlight?: boolean;
 }
 
@@ -501,9 +512,10 @@ void main() {
       }
 
       float isFlash = uLightCol[j].w;
-      float nearClear = mix(1.0, smoothstep(0.6, 1.8, t), isFlash);
-      float phase = hgPhase(dot(rayDir, -ldir), mix(0.22, 0.38, isFlash)) * 4.0 * 3.14159265;
-      lit += uLightCol[j].rgb * att * spot * nearClear * mix(1.0, phase, 0.55) * 0.30;
+      float nearClear = mix(1.0, smoothstep(${glslFloat(FLASHLIGHT_FOG.clearStart)}, ${glslFloat(FLASHLIGHT_FOG.clearEnd)}, t), isFlash);
+      float phase = hgPhase(dot(rayDir, -ldir), mix(${glslFloat(ROOM_FOG_G)}, ${glslFloat(FLASHLIGHT_FOG.g)}, isFlash)) * 4.0 * 3.14159265;
+      float scatter = mix(1.0, ${glslFloat(FLASHLIGHT_FOG.scatter)}, isFlash);
+      lit += uLightCol[j].rgb * att * spot * nearClear * scatter * mix(1.0, phase, 0.55) * 0.30;
     }
 
     float stepAlpha = 1.0 - exp(-sigma * dt);
