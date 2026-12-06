@@ -15,9 +15,9 @@ declare module '../core/events.ts' {
   interface EventMap {
     /** A `mauled` victim says a line (her beat's `lines`), from her own head. */
     'kill:say': { npc: string; line: string };
-    /** A `mauled` victim's voice stops now (a slam impact, or the throw into the glass). */
+    /** A `mauled` victim's voice stops now (a slam impact, a toss landing, or the throw into the glass). */
     'kill:cut': { npc: string };
-    /** A slam impact landed (`n` counts from 1 in its beat) at `at`: sequences wait on it, the view jolts with it. */
+    /** A slam impact or a toss landing (`n` counts from 1 in its beat) at `at`: sequences wait on it, the view jolts with it. */
     'kill:impact': { npc: string; n: number; at?: Vec3Like; instant?: boolean };
     /** Bring a `mauled` attacker's stare forward (the first bang on the glass); `npc` is the victim, or every kill. */
     'kill:notice': { npc?: string };
@@ -150,6 +150,15 @@ interface Throw {
   arc: number;
 }
 
+/** `mauled` `toss` (priya-cart-throw-death D2): flying off the blade onto the floor at a mark. */
+interface Toss {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  t: number;
+  s: number;
+  arc: number;
+}
+
 /**
  * A part drawn onto a mark (`touch`, voss-death-scene D4). `follow` reads a moving target every frame (the attacker's
  * blade or wrist, priya-backstab-at-glass D2). `from` is where the part was held by the touch this one replaced on it,
@@ -180,6 +189,8 @@ interface ActiveKill {
   floorY: number;
   slam: Slam | null;
   thrown: Throw | null;
+  /** In the air from a `toss`, onto the floor (D2). */
+  tossed: Toss | null;
   /** The throw has landed: from now on her body is kept on her side of the pane (infection-kills "The body stays on her side"). */
   landed: boolean;
   /** The attacker's held pose (its last `attackerPose`), which it returns to after each slam. */
@@ -382,6 +393,7 @@ export class KillDirector {
       floorY: actor.position.y,
       slam: null,
       thrown: null,
+      tossed: null,
       landed: false,
       attackerPose: 'maul_grip',
       approach: null,
@@ -496,7 +508,7 @@ export class KillDirector {
       // At the glass she leans the last few centimetres in, so her palms meet the pane (walks stop a little short).
       const g = k.glass;
       // (Not while a mauled attacker holds her, throws her or drags her: then the grip or the flight places her.)
-      const free = k.grip === null && k.thrown === null && k.actor.body.carried === null;
+      const free = k.grip === null && k.thrown === null && k.tossed === null && k.actor.body.carried === null;
       // A route beat owns her position (D3): no lean. And only while she pounds and arches (D13): from the burst on she
       // falls where she is, and the collapse takes her off the stand point, clear of the creature.
       // A `toGlass` to a mark (priya-backstab-at-glass D1) leans her onto it the same way, until something takes hold of her.
@@ -537,6 +549,7 @@ export class KillDirector {
   lateUpdate(dt: number): void {
     for (const k of this.active.values()) {
       if (k.thrown) this.updateThrow(k, dt);
+      else if (k.tossed) this.updateToss(k, dt);
       else if (k.grip && k.attacker && !k.pinning) this.applyGrip(k);
       // Hands that follow the attacker go back onto it where it and she end the frame (D2).
       if (k.touches.some((tc) => tc.follow)) this.refollow(k);
@@ -1209,6 +1222,40 @@ export class KillDirector {
     }
   }
 
+  /** `toss` (D2): let go of her, and fly her face first to the mark on the floor (placed there in a skipped kill). */
+  private startToss(k: ActiveKill, e: KillEvent): void {
+    const at = this.mark(k, e.mark);
+    if (!at) return;
+    this.release(k);
+    k.actor.gripped = false;
+    k.actor.stopMove();
+    const v = k.actor;
+    const to = at.clone().setY(k.floorY);
+    if (k.instant) {
+      v.place(to);
+      return;
+    }
+    const from = v.position.clone();
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    if (Math.hypot(dx, dz) > 1e-3) v.body.setHeading(Math.atan2(-dx, -dz));
+    k.tossed = { from, to, t: 0, s: Math.max(0.05, e.s ?? 0.5), arc: e.arc ?? MAUL.arc };
+  }
+
+  /** In the air from a toss; on landing, an impact: her voice cut, the beat's next line, the view's jolt. */
+  private updateToss(k: ActiveKill, dt: number): void {
+    const ts = k.tossed!;
+    ts.t = Math.min(1, ts.t + dt / ts.s);
+    const p = ts.from.clone().lerp(ts.to, ts.t);
+    p.y = ts.from.y + (k.floorY - ts.from.y) * ts.t + 4 * ts.arc * ts.t * (1 - ts.t);
+    k.actor.place(p);
+    if (ts.t < 1) return;
+    k.tossed = null;
+    k.actor.place(ts.to);
+    const n = k.run.impact();
+    this.w.emit('kill:impact', { npc: k.npc, n, at: { x: ts.to.x, y: ts.to.y, z: ts.to.z } });
+  }
+
   /**
    * After the throw lands: no joint of her body may be past the pane (infection-kills "The body stays on her side"). The
    * slide and corpse poses lie her out from a root only 0.6 m off the glass, so a long pose can reach back through it.
@@ -1229,7 +1276,8 @@ export class KillDirector {
     if (!th.hit) {
       th.t = Math.min(1, th.t + dt / th.s);
       const p = th.from.clone().lerp(th.to, th.t);
-      p.y = k.floorY + 4 * th.arc * th.t * (1 - th.t);
+      // From the height she is held at (raised on a blade, priya-cart-throw-death D8) down to the floor, over the arc.
+      p.y = th.from.y + (k.floorY - th.from.y) * th.t + 4 * th.arc * th.t * (1 - th.t);
       v.place(p);
       if (th.t < 1) return;
       // Contact: her head (or upper back) meets the pane at the aimed point.
@@ -1352,6 +1400,7 @@ export class KillDirector {
     k.grip = null;
     k.slam = null;
     k.thrown = null;
+    k.tossed = null;
     for (const off of k.offs) off();
     k.offs.length = 0;
     k.actor.body.endKill();
@@ -1690,6 +1739,9 @@ export class KillDirector {
       }
       case 'throw':
         this.startThrow(k, e);
+        return;
+      case 'toss':
+        this.startToss(k, e);
         return;
       case 'backTo': {
         const at = this.mark(k, e.mark);

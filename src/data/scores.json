@@ -342,13 +342,22 @@
           "brutal": 1
         }
       },
-      "kill:slam": {
+      "kill:toss": {
         "fade": 0.1,
         "distance": false,
         "layers": {
           "drone": 1,
           "pulse": 0.6,
           "brutal": 0.9
+        }
+      },
+      "kill:stab": {
+        "fade": 0.08,
+        "distance": false,
+        "layers": {
+          "drone": 1,
+          "pulse": 0.8,
+          "brutal": 1
         }
       },
       "kill:throw": {

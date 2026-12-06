@@ -689,15 +689,16 @@ test('medbay staging: clear spine, viewing strip, stage and lane; the shotgun fa
   const deg = THREE.MathUtils.degToRad;
   const room = (id: string) => data.rooms.find((r) => r.id === id)!;
   const anchor = (id: string): [number, number, number] => data.rooms.flatMap((r) => r.anchors ?? []).find((a) => a.id === id)!.pos as [number, number, number];
-  const boxesOf = (id: string): Array<{ kit: string; box: THREE.Box3 }> => {
+  const boxesOf = (id: string): Array<{ kit: string; box: THREE.Box3; id?: string }> => {
     const r = room(id);
-    const out: Array<{ kit: string; box: THREE.Box3 }> = [];
+    const out: Array<{ kit: string; box: THREE.Box3; id?: string }> = [];
     for (const p of r.props ?? []) {
       // Loose props (the cart's instruments, livelier-cart-slam D12) have no collision for movement: never in the way.
       if (p.dynamic?.loose) continue;
       const m = new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, deg(p.rot ?? 0), 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
       const made = registry.create(p.kit, { ceiling: r.height ?? 3.2, area: r.area ?? 'security', ...(p.params ?? {}) }, new Rng(`${id}:${p.kit}:${p.pos.join(',')}`), mats);
-      for (const c of made.colliders) out.push({ kit: p.kit, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)).applyMatrix4(m) });
+      const pid = typeof p.params?.['id'] === 'string' ? (p.params['id'] as string) : undefined;
+      for (const c of made.colliders) out.push({ kit: p.kit, box: new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)).applyMatrix4(m), ...(pid ? { id: pid } : {}) });
     }
     return out;
   };
@@ -713,12 +714,14 @@ test('medbay staging: clear spine, viewing strip, stage and lane; the shotgun fa
   }
 
 
-  // R08 "Only the cart in front of the pane": nothing else within 2.5 m of the centre pane (x -2..2 on the partition, z 46.0).
+  // R08 "Only the cart in front of the pane": nothing else within 2.5 m of the centre pane (x -2..2 on the partition, z 46.0),
+  // the second cart included (priya-cart-throw-death D4).
   const r08 = boxesOf('R08');
-  for (const { kit, box } of r08) {
-    if (kit === 'instrument_cart') continue;
+  assert.ok(r08.some((b) => b.id === 'r08_cart2'), 'the second cart is in R08');
+  for (const { kit, box, id } of r08) {
+    if (id === 'r08_cart') continue;
     const d = Math.hypot(Math.max(0, box.min.x - 2, -2 - box.max.x), Math.max(0, box.min.z - 46.0));
-    assert.ok(d >= 2.5, `R08 ${kit} is ${d.toFixed(2)} m from the centre pane`);
+    assert.ok(d >= 2.5, `R08 ${id ?? kit} is ${d.toFixed(2)} m from the centre pane`);
   }
   // "Clear lane": the creature's route surgery door -> along the glass -> the impale spot keeps 0.6 m from every R08 collider.
   // (Along the glass, between the pane and the cart, then in to the corner.)
@@ -729,6 +732,23 @@ test('medbay staging: clear spine, viewing strip, stage and lane; the shotgun fa
       const x = a[0] + (b[0] - a[0]) * t;
       const z = a[2] + (b[2] - a[2]) * t;
       for (const { kit, box } of r08) assert.ok(dist2d(box, x, z) >= 0.6, `lane point (${x.toFixed(2)}, ${z.toFixed(2)}) is ${dist2d(box, x, z).toFixed(2)} m from ${kit}`);
+    }
+  }
+  // "Round the fallen cart" (priya-cart-throw-death D9): its walk out after the throw, from where it stabbed her past the
+  // first cart lying on its side and on to the surgery door, keeps 0.4 m from the cart in its after pose.
+  {
+    const cartProp = room('R08').props!.find((p) => p.params?.['id'] === 'r08_cart')! as unknown as { kit: string; params: Record<string, unknown>; after: { pos: number[]; quat: number[] } };
+    const made = registry.create(cartProp.kit, { ceiling: 3.2, area: 'security', ...cartProp.params }, new Rng('r08_cart:after'), mats);
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(...(cartProp.after.pos as [number, number, number])), new THREE.Quaternion(...(cartProp.after.quat as [number, number, number, number])).normalize(), new THREE.Vector3(1, 1, 1));
+    const fallen = made.colliders.map((c) => new THREE.Box3(new THREE.Vector3(...c.min), new THREE.Vector3(...c.max)).applyMatrix4(m));
+    const out: Array<[number, number, number]> = ['r08_stab_from', 'r08_exit_past', 'r08_surgery_in'].map(anchor);
+    for (let i = 0; i + 1 < out.length; i++) {
+      const [a, b] = [out[i]!, out[i + 1]!];
+      for (let t = 0; t <= 1.0001; t += 0.05) {
+        const x = a[0] + (b[0] - a[0]) * t;
+        const z = a[2] + (b[2] - a[2]) * t;
+        for (const box of fallen) assert.ok(dist2d(box, x, z) >= 0.4, `walk out (${x.toFixed(2)}, ${z.toFixed(2)}) is ${dist2d(box, x, z).toFixed(2)} m from the fallen cart`);
+      }
     }
   }
   // Priya's walks (beds -> door -> wall) are navmesh routes round the cart; 'medbay rescue staging' checks they reach.
@@ -747,7 +767,7 @@ test('medbay staging: clear spine, viewing strip, stage and lane; the shotgun fa
   }
 
   // Everyone who stands on a spot in these rooms stands clear of the furniture (capsule 0.3 m).
-  const spots = ['r07_glass_jay', 'r07_glass_giles', 'r07_glass_okafor', 'r07_medbay_door', 'r07_armory_panel', 'okafor_biometric', 'r07_regroup', 'r07_panel', 'priya_wait', 'priya_door', 'priya_sit', 'priya_cower', 'r08_impale', 'r08_along', 'priya_rest', 'r07_console', 'cam04_figure', 'r08_lurk', 'r08_slam_spot'];
+  const spots = ['r07_glass_jay', 'r07_glass_giles', 'r07_glass_okafor', 'r07_medbay_door', 'r07_armory_panel', 'okafor_biometric', 'r07_regroup', 'r07_panel', 'priya_wait', 'priya_door', 'priya_sit', 'priya_cower', 'r08_impale', 'r08_along', 'priya_rest', 'r07_console', 'cam04_figure', 'r08_lurk', 'r08_toss_from', 'r08_stalk', 'r08_stab_from'];
   const furniture = [...boxesOf('R07'), ...boxesOf('R07a'), ...r08, ...boxesOf('R08b')].filter((b) => floor(b.box));
   for (const id of spots) {
     const a = anchor(id);
@@ -1105,7 +1125,8 @@ test('the R08 backstab marks: in R08, on the navmesh, and priya_pound within 0.7
   const { level } = sharedBuild();
   const nav = level.navGraph();
   const sit = level.anchor('priya_sit')!.pos;
-  for (const id of ['priya_recoil', 'priya_pound', 'r08_behind', 'cartEdge', 'r08_cart_hand_l', 'r08_cart_hand_r']) {
+  // priya-cart-throw-death: where she lands, crawls and is stabbed, and where it stands to swat the second cart.
+  for (const id of ['priya_recoil', 'priya_pound', 'r08_behind', 'r08_toss_land', 'r08_crawl_mid', 'r08_crawl_end', 'r08_stab_from', 'r08_stalk', 'r08_cart2_top']) {
     const a = level.anchor(id);
     assert.ok(a, `${id} exists`);
     assert.equal(level.roomAt(new THREE.Vector3(a.pos.x, Math.max(a.pos.y, 0.1), a.pos.z))?.data.id, 'R08', `${id} is in R08`);

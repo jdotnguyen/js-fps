@@ -523,6 +523,42 @@ test('mauled: thrown into the pane where it was aimed, she slides to the floor a
   assert.ok(priya.position.z > 0 && priya.position.z < 0.75, `at the base of the pane (z ${priya.position.z.toFixed(2)})`);
 });
 
+// priya-cart-throw-death D2: a toss flies her off the blade onto a floor mark; the landing is an impact, and no glass is struck.
+test('mauled: a toss flies her off the hold along an arc onto its floor mark, and the landing cuts her voice as an impact', () => {
+  const style = {
+    kind: 'mauled',
+    beats: [
+      { id: 'hold', poses: ['kill_carried'], convulse: 0, until: 'time', s: 1, max: 1, events: [{ t: 0, do: 'grip', hand: 'R', joint: 'chest', lift: 0.6 }] },
+      { id: 'toss', poses: ['kill_thrown'], convulse: 0, until: 'time', s: 1.2, max: 1.5, lines: ['scream_toss', ''], events: [{ t: 0, do: 'toss', mark: 'land', s: 0.5, arc: 0.7 }] },
+      { id: 'still', poses: ['crawl'], convulse: 0, until: 'time', s: 0.5, max: 0.5 },
+    ],
+  };
+  const g = mauledSetup({ tossTest: style }, { marks: { ...MARKS, land: { x: 1.6, y: 0, z: 1.9 } }, priya: { x: 0, y: 0, z: 1.2 }, thing: { x: 0, y: 0, z: 1.75 } });
+  void g.npcs.command('kill', { ...MAUL_STEP, kind: 'tossTest', marks: { ...MAUL_STEP.marks, land: 'anchor:land' } });
+  const priya = g.npcs.actor('priya')!;
+  let last = priya.position.clone();
+  let worst = 0;
+  let peak = 0;
+  g.step(3.5, () => {
+    if (g.beat() === 'toss') {
+      worst = Math.max(worst, priya.position.distanceTo(last));
+      peak = Math.max(peak, priya.position.y);
+    }
+    last = priya.position.clone();
+  });
+  assert.deepEqual(beatOrder(g), ['hold', 'toss', 'still', 'done']);
+  assert.ok(Math.hypot(priya.position.x - 1.6, priya.position.z - 1.9) < 1e-3 && Math.abs(priya.position.y) < 1e-6, `she lies on the mark (${priya.position.x.toFixed(2)}, ${priya.position.y.toFixed(2)}, ${priya.position.z.toFixed(2)})`);
+  assert.ok(worst < 0.5, `never more than 0.5 m in a frame (${worst.toFixed(3)})`);
+  assert.ok(peak > 0.3, `she flies (${peak.toFixed(2)} m up)`);
+  const tossAt = g.beatAt('toss');
+  const impact = g.emitted.find((e) => e.name === 'kill:impact');
+  assert.ok(impact && Math.abs(impact.at - tossAt - 0.5) < 2 / 60, `the landing is an impact as she lands (${impact ? (impact.at - tossAt).toFixed(3) : 'none'})`);
+  assert.ok(g.emitted.some((e) => e.name === 'kill:cut' && Math.abs(e.at - impact!.at) < 1e-9), 'and cuts her voice');
+  assert.ok(g.emitted.some((e) => e.name === 'kill:say' && (e.payload as { line: string }).line === 'scream_toss'), 'she screamed as she was thrown');
+  assert.ok(!g.goreCalls.some((c) => c.kind.startsWith('glass:')), 'no glass is struck');
+  assert.ok(!g.emitted.some((e) => e.name === 'kill:thrown'));
+});
+
 // ---- "It notices him" (medbay-attack spec): the attacker stops once on its way to her and stares at Jay.
 
 const STARE_STYLE = {

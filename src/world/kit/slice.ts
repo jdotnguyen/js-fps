@@ -2904,7 +2904,8 @@ const GEN: Record<string, Gen> = {
 
   /**
    * Steel instrument cart (medbay-attack spec, R08): about 1.0 x 0.55 m, a lipped top at 0.9 m, a lower shelf, casters
-   * and a push handle on the +X end. Long side along X. The top is the slam target (`r08_cart_top`).
+   * and a push handle on the +X end. Long side along X. R08 has two; the kill throws Priya into the first (`r08_cart_top`) and
+   * knocks both over (priya-cart-throw-death).
    *
    * `instruments: false` leaves them off: the level then places them as loose `cart_item` props (livelier-cart-slam D1).
    * Its boxes follow the frame (tray, lips, shelf, posts), not one block, so loose things rest on the drawn surfaces and

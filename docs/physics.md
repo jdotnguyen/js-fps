@@ -165,8 +165,8 @@ kill's own designed crash; a kinematic prop makes no impact sounds of its own. C
 **Kinematic props.** `"dynamic": { "mass": 30, "kinematic": true }` makes a scripted body: physics never moves it, and
 whatever rests on it rides along or is shoved when a script moves it (`PhysicsProps.drive`, with
 `Level.setPropPose` for its meshes and collision). Its collision stays in `CollisionWorld`, so it is still an
-obstacle. Without physics the script moves it the same way. The R08 instrument cart is one
-(openspec change `livelier-cart-slam`).
+obstacle. Without physics the script moves it the same way. The two R08 instrument carts are
+(openspec changes `livelier-cart-slam`, `priya-cart-throw-death`).
 
 **Bursts.** A kill's `slam` event can carry `"burst": { "reach": 0.5, "strength": 1.3, "up": 0.45 }`: when it lands,
 every loose prop whose centre is within `reach` m of the impact is thrown once, up and away, mostly along the slammed
@@ -178,12 +178,15 @@ slam's own wind-up. Skipped and restored kills throw and move nothing.
 
 **Layouts.** A prop can carry `"after": { "group": "r08_cart", "pos": [...], "quat": [...] }`: a kill's
 `{ "do": "layout", "prop": "r08_cart" }` event puts every prop of that group there, at rest and silent, but only in a
-skipped or restored kill, so the scene shows the aftermath a played one leaves. In R08 the poses are recorded from a
-headless run of the three bursts (`src/physics/r08.test.ts` runs the same); re-record them when the burst or the
-items change.
+skipped or restored kill, so the scene shows the aftermath a played one leaves.
 
-R08 uses all three: nine loose instruments on the kinematic cart, thrown by the three head slams, the cart rocking
-and sliding about 8 cm, and laid out on the floor when the scene is skipped.
+R08 (`priya-cart-throw-death`): the creature throws Priya into the first cart (`r08_cart`, nine loose instruments in
+`r08_cart_load`), which tips over onto its side away from the glass, and on its way to her it knocks over the second
+cart (`r08_cart2`, three in `r08_cart2_load`) the same way. Both are `tip`s, so they fall on the same frames with
+physics on or off. The instruments' `after` poses are recorded from a headless played kill:
+`R08_RECORD=1 npm test -- src/physics/r08.test.ts` writes them into `R08.json`, and the same file checks a played kill
+lands them near there. Re-record them when the tips, their bursts or the items change. The kill's `still` beat lays
+out all four groups, so a skip at any beat leaves the same end state.
 
 **Sweeps and tips** (voss-death-scene D8-D10). A kill's `sweep` event (`{ "from": mark, "dir": [x, z], "reach",
 "strength", "group" }`) throws the loose props within `reach` of the mark along `dir` (`BurstOptions.dir`: a burst

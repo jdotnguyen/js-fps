@@ -40,6 +40,8 @@
     "maul_lift": "blade_maul_lift",
     "maul_windup": "blade_maul_windup",
     "maul_stab_windup": "blade_maul_stab_windup",
+    "maul_downstab_windup": "blade_maul_downstab_windup",
+    "maul_downstab": "blade_maul_downstab",
     "maul_impact": "blade_maul_impact",
     "slamWindup": "blade_slam_windup",
     "slamImpact": "blade_slam_impact",

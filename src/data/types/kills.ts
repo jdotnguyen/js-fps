@@ -78,8 +78,12 @@ export function clipSpeedAt(speed: ClipSpeed | undefined, t: number): number {
  * scripted track lasting `s`, rolling about its bottom edge `edge` m out from its origin, identical with physics on and
  * off. As it starts, its load is thrown with `burst` (physics on) or laid out from `group` (off). Neither moves anything
  * in a skipped or restored kill: that kill's `layout` events lay the groups out instead.
+ *
+ * `toss` (priya-cart-throw-death D2) lets go of her and flies her along an arc onto a floor `mark` over `s` seconds, face
+ * first the way she flies, peaking `arc` m over the line from where she was; her landing is a kill impact (her voice cut,
+ * the beat's next line, `kill:impact`). Unlike `throw` it strikes no glass.
  */
-export const KILL_EVENTS = ['pose', 'sfx', 'kick', 'gore', 'glass', 'tear', 'die', 'creature', 'light', 'toGlass', 'face', 'stinger', 'pin', 'grip', 'attackerPose', 'attackerPerf', 'haulTo', 'slam', 'throw', 'drag', 'infect', 'backTo', 'walkTo', 'attackerLook', 'knock', 'layout', 'touch', 'look', 'sweep', 'tip', 'say'] as const;
+export const KILL_EVENTS = ['pose', 'sfx', 'kick', 'gore', 'glass', 'tear', 'die', 'creature', 'light', 'toGlass', 'face', 'stinger', 'pin', 'grip', 'attackerPose', 'attackerPerf', 'haulTo', 'slam', 'throw', 'drag', 'infect', 'backTo', 'walkTo', 'attackerLook', 'knock', 'layout', 'touch', 'look', 'sweep', 'tip', 'say', 'toss'] as const;
 
 /**
  * The parts of the victim a `touch` event (voss-death-scene D4) puts on a mark: a hand (its wrist joint), a hip (the hip
@@ -90,7 +94,7 @@ export const TOUCH_PARTS = ['hand_L', 'hand_R', 'hip_L', 'hip_R', 'knee_L', 'kne
 export type TouchPart = (typeof TOUCH_PARTS)[number];
 
 /** The `mauled` events that need an attacker on the kill step. */
-export const ATTACKER_EVENTS: readonly KillEventKind[] = ['pin', 'grip', 'attackerPose', 'attackerPerf', 'haulTo', 'slam', 'throw', 'drag', 'walkTo', 'attackerLook'];
+export const ATTACKER_EVENTS: readonly KillEventKind[] = ['pin', 'grip', 'attackerPose', 'attackerPerf', 'haulTo', 'slam', 'throw', 'drag', 'walkTo', 'attackerLook', 'toss'];
 export type KillEventKind = (typeof KILL_EVENTS)[number];
 
 /** Kick directions in the victim's own frame (she faces forward); `pull` is a glass streak's. */
@@ -167,7 +171,7 @@ const eventShape = {
   kind: optional(str),
   count: optional(numRange(1, 400)),
   size: optional(numRange(0.02, 6)),
-  /** `gore spurt`/`drip`: seconds; `glass streak`: seconds to run down; `tip`: seconds the prop takes to go over. */
+  /** `gore spurt`/`drip`: seconds; `glass streak`: seconds to run down; `tip`: seconds the prop takes to go over; `throw`/`toss`: seconds in the air. */
   s: optional(numRange(0, 30)),
   /** `glass print`: which palm. */
   hand: optional(oneOf(['L', 'R'] as const)),
@@ -246,7 +250,7 @@ const eventShape = {
   yank: optional(bool),
   /** `haulTo`/`drag`: marks walked through, in order, on the way to `mark` (along the glass, round the cart). */
   via: optional(arr(str)),
-  /** `throw`: how high (m) her body arcs on the way (over a cart between her and the glass). */
+  /** `throw`/`toss`: how high (m) her body arcs on the way (over a cart between her and the glass). */
   arc: optional(numRange(0, 2)),
   /** `slam`: seconds the attacker winds up before this one (default `MAUL.windup`): the last, hardest one waits longest. */
   windup: optional(numRange(0.05, 2)),
@@ -599,7 +603,7 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
         if (e.blade !== undefined && e.do !== 'grip') throw new ValidationError(`${ep} > blade`, '"blade" is for a grip');
         if (e.lift !== undefined && e.do !== 'grip') throw new ValidationError(`${ep} > lift`, '"lift" is for a grip');
         if (e.do === 'grip' && !e.release && !e.joint) throw new ValidationError(ep, 'grip needs "joint" (or "release": true)');
-        if ((e.do === 'haulTo' || e.do === 'walkTo' || e.do === 'slam' || e.do === 'throw' || e.do === 'drag' || e.do === 'backTo') && !e.mark) throw new ValidationError(ep, `${e.do} needs "mark"`);
+        if ((e.do === 'haulTo' || e.do === 'walkTo' || e.do === 'slam' || e.do === 'throw' || e.do === 'toss' || e.do === 'drag' || e.do === 'backTo') && !e.mark) throw new ValidationError(ep, `${e.do} needs "mark"`);
         if (e.do === 'touch' && [e.mark !== undefined, e.follow !== undefined, e.release === true].filter(Boolean).length !== 1) throw new ValidationError(ep, 'touch needs one of "mark", "follow" or "release": true');
         if (e.follow !== undefined && e.do !== 'touch') throw new ValidationError(`${ep} > follow`, '"follow" is for a touch');
         if (e.follow !== undefined && 'blade' in e.follow && style.kind !== 'mauled') throw new ValidationError(`${ep} > follow`, 'only "mauled" kills have an attacker to follow');

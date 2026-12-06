@@ -48,8 +48,10 @@ async function playing(): Promise<{ audio: Recorder; player: ScorePlayer }> {
 
 const loud = (audio: Recorder): string[] => [...audio.gains].filter(([, v]) => v > 0.001).map(([k]) => k).sort();
 
-test('the kill beats cue the score by their own events, and the slams duck it', async () => {
-  for (const ev of ['kill:noticed', 'kill:impale', 'kill:slam', 'kill:throw', 'kill:still']) assert.ok(ev in DEF.cues, ev);
+// priya-cart-throw-death D11: the toss into the cart and the down-stab take the slams' cues.
+test('the kill beats cue the score by their own events, and the impacts duck it', async () => {
+  for (const ev of ['kill:noticed', 'kill:impale', 'kill:toss', 'kill:stab', 'kill:throw', 'kill:still']) assert.ok(ev in DEF.cues, ev);
+  assert.ok(!('kill:slam' in DEF.cues), 'no cue waits on a beat the kill no longer plays');
   assert.equal(DEF.duck?.event, 'kill:impact');
   assert.ok((DEF.cues['kill:impale']!.layers!['brutal'] ?? 0) > 0.5);
 });

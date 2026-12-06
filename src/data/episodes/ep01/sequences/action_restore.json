@@ -338,9 +338,15 @@
          "cower": "anchor:priya_cower",
          "impale": "anchor:r08_impale",
          "around": "anchor:r08_around",
-         "slamSpot": "anchor:r08_slam_spot",
-         "slamFace": "anchor:r08_slam_face",
          "cart": "anchor:r08_cart_top",
+         "tossFrom": "anchor:r08_toss_from",
+         "tossLand": "anchor:r08_toss_land",
+         "crawlMid": "anchor:r08_crawl_mid",
+         "crawlEnd": "anchor:r08_crawl_end",
+         "stalk": "anchor:r08_stalk",
+         "cart2": "anchor:r08_cart2_top",
+         "stabFrom": "anchor:r08_stab_from",
+         "exitPast": "anchor:r08_exit_past",
          "throwAt": "anchor:r08_throw_point",
          "rest": "anchor:priya_rest",
          "exit": "anchor:r08_along",
@@ -389,9 +395,15 @@
        },
        {
         "do": "gore",
-        "at": "anchor:r08_slam_spot",
+        "at": "anchor:r08_toss_blood",
         "kind": "pool",
-        "size": 0.5
+        "size": 0.75
+       },
+       {
+        "do": "gore",
+        "at": "anchor:r08_stab_blood",
+        "kind": "pool",
+        "size": 0.7
        },
        {
         "do": "light",

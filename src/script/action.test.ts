@@ -142,7 +142,7 @@ function makeGame(only?: string[], opts: { holdMauled?: boolean } = {}) {
       // Otherwise a mauled kill plays its beats in order, as the kill engine does, then ends (overhaul-priya-r08-death D16).
       if (action === 'kill' && step['kind'] === 'mauled' && !step['instant']) {
         return (async () => {
-          for (const beat of ['plead', 'noticed', 'impale', 'carry', 'slam', 'throw', 'still']) {
+          for (const beat of ['plead', 'noticed', 'impale', 'carry', 'toss', 'crawl', 'stab', 'roar', 'throw', 'still']) {
             await Promise.resolve();
             emitRaw(`kill:${beat}`, { npc: step['npc'], beat });
           }

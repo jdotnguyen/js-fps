@@ -251,6 +251,8 @@ test('mauled: a kill style needs known events, and the attacker events only in m
   );
   assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', beats: [{ id: 'a', poses: ['idle'], convulse: 0, until: 'impacts', max: 1 }] } }, 'k'), /needs "impacts"/);
   assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', beats: [{ id: 'a', poses: ['idle'], convulse: 0, until: 'time', s: 1, max: 1, events: [{ t: 0, do: 'haulTo' }] }] } }, 'k'), /haulTo needs "mark"/);
+  assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', beats: [{ id: 'a', poses: ['idle'], convulse: 0, until: 'time', s: 1, max: 1, events: [{ t: 0, do: 'toss', s: 0.5 }] }] } }, 'k'), /toss needs "mark"/);
+  assert.throws(() => validate(validateKillTable, { g: { kind: 'grownInside', beats: [{ id: 'a', poses: ['idle'], convulse: 0, until: 'time', s: 1, max: 1, events: [{ t: 0, do: 'toss', mark: 'cart' }] }] } }, 'k'), /toss is only for "mauled" kills/);
 });
 
 test('mauled: three impacts end the slam beat, one tick each', () => {

@@ -49,7 +49,7 @@ or on the creature's walk back. Its `burst` throws the load the way it falls. Th
 `r08_cart_load` (the cart alone stays `r08_cart`), as Lab B splits `labb_cart` and `labb_cart_load`, so that with physics
 off the tip lays out the instruments without also popping the cart to its end pose for a frame. The instruments' `after`
 poses are re-recorded from a headless run of the tip and its burst (`src/physics/r08.test.ts`, `R08_RECORD=1`). A
-`cart_crash` plays from the cart as it lands, and a gore pool goes down where her body lands (`r08_toss_land`).
+`cart_crash` plays from the cart as it lands, and a gore pool goes down under her chest where she lands (`r08_toss_blood`).
 Alternative: tipping it east over its short end, the way she flies; rejected as less believable for a 1.0 x 0.55 m cart and
 because it would lie across her crawl.
 
@@ -65,28 +65,34 @@ toward the glass. The first cart is never moved by this. Alternatives: moving th
 the stare, the beg timing and the tested lane) or keeping the second cart inside the 2.5 m zone (rejected by the user).
 
 **D5 The crawl.** `crawl` is a route beat: from where she lands (`r08_toss_land`) through `r08_crawl_mid` to
-`r08_crawl_end`, about a metre toward the centre pane, playing the shared `infected_crawl` take in a loop (the beat's
-fallback pose is the generic `crawl`). Her whimpers reuse `sec_priya_17` ("[fast, panicked breathing, a whimper]"); her
+`r08_crawl_end`, about 1.2 m toward the centre pane at the take's own speed, playing the shared `infected_crawl` take in
+a loop (the beat's fallback pose is `kill_pinned`). The generic `crawl` pose lies forward of the body's origin (the
+origin at her feet), while the take is centred on it; so the new prone poses (`kill_tossed` for the flight,
+`kill_pinned` for the landing and the stab) shift the body back (`rootPos` z 0.85) to put her hips on the origin, and
+the landing, the take and the stab line up without a jump. Her whimpers reuse `sec_priya_17` ("[fast, panicked breathing, a whimper]"); her
 scream as she is thrown reuses `sec_priya_21`, cut by the landing, and the scream at the down-stab reuses `sec_priya_22`.
 No new VO.
 
-**D6 The down-stab.** Two new blade creature poses, `blade_maul_downstab_windup` (right blade raised high, trunk coiled
+**D6 The down-stab.** Two new blade creature poses, `blade_maul_downstab_windup` (both blades raised, the right one highest, trunk coiled
 over her) and `blade_maul_downstab` (trunk bent forward, right blade driven down to her back at floor height), mapped from
 the generic names `maul_downstab_windup` and `maul_downstab`, with humanoid fallbacks of the same names in
 `src/data/poses/maul.json`. They stay inside the arm envelope (`docs/blade-creature.md`). `stab` starts only once the
-creature stands within reach behind her (`startWhen: inReach`, `side: back`), then a `pin` lines it up behind her, the
+creature stands within reach behind her (`startWhen: inReach`, `side: back`), then a `pin` (0.42 m behind her hips, 0.17 m to her left) lines its right blade up over her spine, the
 windup holds, and at the strike its blade grips her spine (`grip` with `blade`, a low `lift`) while she arches in a new
 `kill_pinned` pose (prone, back arched, arms reaching toward the glass). Blood bursts and pools at her back. The stab sound
 is quieter than the backstab, which stays the loudest sound from her body.
 
 **D7 The roar on the blade.** `roar` raises the grip's `lift` to the most the grip allows (1.2 m) and plays the existing
 `scream` performance with `creatureScreamFar` (gain 20) and `attackerLook glassLook`: the scream pose raises the blade
-arms, and her body, held at the blade, goes up with the right one. She hangs in `kill_carried`. The scream and its sound
+arms, and her body, held at the blade, goes up with the right one. She stays in `kill_pinned` until the blade starts up
+and then hangs in `kill_carried` (`pose` at 0.45 s), so her hips never drop through the floor while the hold moves from
+her back to her chest. The creature keeps its heading (about 55 degrees off the pane's normal) and turns its head to the
+glass; a turn on the spot would need a new event. The scream and its sound
 are removed from `still`, so the creature screams exactly once in the scene.
 
 **D8 The window throw is unchanged in data.** The `throw` beat keeps its events, `throwAt` and rest, so she strikes the
-centre pane at the same point and lies at the same spot (`throwAt` + 0.6 m along the pane's normal, which `priya_rest`
-matches) in `corpseSlumped`. One runtime change: the throw's arc now starts from her height when it begins (she hangs up to
+centre pane at the same point and lies at the same spot (`throwAt` + 0.6 m along the pane's normal; `priya_rest`, where a skip or restore lays her, has always been about 10 cm
+east of that and stays so) in `corpseSlumped`. One runtime change: the throw's arc now starts from her height when it begins (she hangs up to
 1.2 m off the floor after the roar) instead of from the floor, so she does not drop a metre in the first frame. The
 contact point, slide and rest are computed as before.
 
@@ -94,8 +100,9 @@ contact point, slide and rest are computed as before.
 `r08_exit_past`, south of the fallen first cart, so the creature does not walk through the cart on its way to the surgery.
 
 **D10 Skip, restore, stinger.** An instant kill fires `layout` for `r08_cart`, `r08_cart_load`, `r08_cart2` and
-`r08_cart2_load` (events at the start of `toss` and `crawl`), then puts her at `rest` as before. `action_restore.json`
-lays the blood pool at `r08_toss_land` instead of the old slam spot and keeps every other step. The stinger and CAM 04 use
+`r08_cart2_load` (four events at the start of `still`, so a skip at any beat before it lays all four out; in play they do
+nothing), then puts her at `rest` as before. `action_restore.json` lays a pool at `r08_toss_blood` (where her chest lands)
+and one at `r08_stab_blood` instead of the old slam-spot pool, and keeps every other step. The stinger and CAM 04 use
 whatever the level holds, which is the same end state.
 
 **D11 Score and reactions.** The medbay score's `kill:slam` cue becomes `kill:toss` (same layers), and a `kill:stab` cue
@@ -107,6 +114,10 @@ stay in the room and off her resting spot, and a played run lands them at the re
 covers all four groups. `slice01.test.ts` exempts only `r08_cart` (by id) from the 2.5 m zone. `npcKills.test.ts` gains a
 `toss` case (arc, landing, impact, voice). The beat list in `action.test.ts` and the cue list in `medbayScore.test.ts`
 follow the new beats.
+
+**D13 Events in time order.** A beat fires its events in list order as its clock passes each `t`, so an event listed after a
+later one waits for it. The rewritten beats list their events in time order (the old `carry` did not, which held its
+early gore back to 1.3 s).
 
 ## Risks / Trade-offs
 

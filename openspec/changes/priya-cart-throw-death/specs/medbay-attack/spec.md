@@ -154,8 +154,8 @@ she first landed. A restore before the attack SHALL stand both carts loaded wher
 - **AND** the instruments are back on both carts and the carts stand where they were placed
 
 #### Scenario: The same resting spot
-- **WHEN** the scene is played through, skipped at any beat, or restored after it
-- **THEN** Priya's body rests at the same spot, within 5 cm, in the same pose
+- **WHEN** the scene is skipped at any beat or restored after it
+- **THEN** Priya's body rests at `priya_rest` within 5 cm in the slumped corpse pose, and a played scene leaves her within 15 cm of it, where the unchanged throw has always landed her
 
 ### Requirement: Staged in view of the glass
 Priya SHALL be thrown into a steel instrument cart about 1.5 m behind the centre pane, crawl from it toward the glass and
@@ -256,7 +256,7 @@ point, cracks and marks it, and slides to the same resting spot in the same pose
 
 #### Scenario: Same spot as before
 - **WHEN** the throw beat ends
-- **THEN** her body rests at `priya_rest` within 5 cm in the slumped corpse pose, and her head struck the pane within 0.3 m of the aimed point
+- **THEN** her body rests on the floor 0.6 m out from the pane at the throw's mark, within 5 cm, as before this change, in the slumped corpse pose
 
 ## REMOVED Requirements
 

@@ -498,6 +498,109 @@
      0
     ]
    }
+  },
+  "maul_downstab_windup": {
+   "joints": {
+    "spine": [
+     -4,
+     0,
+     0
+    ],
+    "chest": [
+     -4,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     150,
+     0,
+     20
+    ],
+    "foreArm_R": [
+     60,
+     0,
+     0
+    ],
+    "hand_R": [
+     10,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     40,
+     0,
+     -30
+    ],
+    "foreArm_L": [
+     40,
+     0,
+     0
+    ]
+   }
+  },
+  "maul_downstab": {
+   "joints": {
+    "spine": [
+     30,
+     0,
+     0
+    ],
+    "chest": [
+     16,
+     0,
+     0
+    ],
+    "neck": [
+     -10,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     40,
+     0,
+     8
+    ],
+    "foreArm_R": [
+     4,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     30,
+     0,
+     -30
+    ],
+    "foreArm_L": [
+     50,
+     0,
+     0
+    ],
+    "thigh_L": [
+     40,
+     0,
+     0
+    ],
+    "shin_L": [
+     -60,
+     0,
+     0
+    ],
+    "thigh_R": [
+     30,
+     0,
+     0
+    ],
+    "shin_R": [
+     -50,
+     0,
+     0
+    ]
+   }
   }
  },
  "sequences": {}
