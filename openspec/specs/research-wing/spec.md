@@ -285,13 +285,14 @@ Coming in from the spine SHALL NOT cycle it. Hale's walk through it in the arriv
 ### Requirement: Voss's first call
 As Hale walks off after his last line, while Josh still waits on the dock, Voss SHALL call him
 on the radio from Lab B: she welcomes him, apologises for not meeting him at the dock, and asks him to start Batch 47 in
-the synthesis lab and bring it to Lab B. Josh SHALL answer once. The decontamination room SHALL not start Hale's cycle
-until the call has ended, so the spray never covers it. The call SHALL play once.
+the synthesis lab and bring it to Lab B. Josh SHALL answer once. Hale's cycle SHALL start as soon as he is inside the
+decontamination room, as it does for Josh, without waiting for the call; only the room's PA announcement SHALL wait for
+the call to end. The call SHALL play once.
 
 #### Scenario: Waiting on the dock
 - **WHEN** Hale has said his last line and walks off toward decontamination
 - **THEN** Voss's three radio lines play, unpositioned with the radio's squelch, with Josh's reply after the first,
-  the radio up in view until the last, and Hale's cycle starts only after it
+  the radio up in view until the last, and Hale's cycle starts as soon as he is inside, with the PA announcement after the call
 
 ### Requirement: Story jumps for each act
 With `?debug`, `research_wing` SHALL offer `josh_dock` (the arrival from its first frame), `josh_spine` (the spine

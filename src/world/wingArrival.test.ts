@@ -200,8 +200,8 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   assert.ok(lastMove < t.log.indexOf('door D_W2_W9 closed') && t.log.indexOf('door D_W2_W9 closed') < t.log.indexOf('npc despawn hale'));
   // The radio chirps as Josh takes it.
   assert.ok(t.log.indexOf('sfx wingRadioBlip') > -1 && t.log.indexOf('sfx wingRadioBlip') < t.log.indexOf('give station_radio'));
-  // Voss calls while Josh waits on the dock and Hale walks off: after Hale's last line, before control comes back and
-  // before Hale's cycle starts, so the spray never covers her.
+  // Voss calls while Josh waits on the dock and Hale walks off: after Hale's last line, and
+  // before the room's PA announces the end of Hale's cycle.
   assert.deepEqual(
     t.log.filter((l) => l.startsWith('say wing_voss') || l.startsWith('say wing_josh_voss_reply')),
     ['say wing_voss_welcome', 'say wing_josh_voss_reply', 'say wing_voss_batch', 'say wing_voss_bring'],
@@ -209,7 +209,7 @@ test('headless: Josh hands over the case, takes the radio, Hale cycles out, then
   assert.equal(t.host.flags['wing_voss_called'], true);
   const vossEnd = t.log.indexOf('say wing_voss_bring');
   assert.ok(t.log.indexOf('say wing_voss_welcome') > t.log.indexOf('say wing_hale_lab'));
-  assert.ok(vossEnd < t.log.indexOf('sfx wingDeconLock'), 'the cycle waits for the call');
+  assert.ok(vossEnd < t.log.indexOf('say wing_pa_decon_complete'), 'the PA waits for the call');
   assert.equal(moveAt.get('wing_hale_lab'), 'locked');
   assert.equal(moveAt.get('wing_voss_bring'), 'free', 'free to move once Hale is through the door, the call still going');
   assert.deepEqual(t.log.filter((l) => l.startsWith('episodeCard ')), ['episodeCard free']);

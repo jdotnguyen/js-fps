@@ -55,14 +55,8 @@
       { "do": "playerControl", "reset": true },
       { "do": "setObjective", "id": "obj_wing_synth_lab" },
       { "do": "episodeCard" },
-      { "do": "wait", "s": 0.6 },
       { "do": "doorState", "id": "D_W9_W8", "state": "locked" },
       { "do": "doorState", "id": "D_W2_W9", "state": "locked" },
-      {
-        "do": "if",
-        "flag": "running:wing_voss_call",
-        "then": [{ "do": "waitFor", "event": "wing:voss_call_done", "timeout": 30 }]
-      },
       { "do": "sfx", "id": "wingDeconLock", "at": "anchor:wing_hale_decon", "gain": 1.4 },
       { "do": "lightState", "room": "W9", "pattern": "alarm", "tint": "#ffae42" },
       { "do": "wait", "s": 1.2 },
@@ -73,6 +67,11 @@
       { "do": "emit", "event": "decon:spray", "payload": { "id": "wing_dock_decon", "state": "off" } },
       { "do": "lightState", "room": "W9", "pattern": "steady", "tint": "none" },
       { "do": "wait", "s": 1.2 },
+      {
+        "do": "if",
+        "flag": "running:wing_voss_call",
+        "then": [{ "do": "waitFor", "event": "wing:voss_call_done", "timeout": 30 }]
+      },
       { "do": "say", "line": "wing_pa_decon_complete", "fixture": "pa_wing_decon" },
       { "do": "doorState", "id": "D_W2_W9", "state": "open" },
       { "do": "npcMoveTo", "npc": "hale", "to": "anchor:wing_hale_exit", "via": "hale_spine", "speed": 1.7, "wait": true },
