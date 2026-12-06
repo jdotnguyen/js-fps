@@ -42,6 +42,11 @@ export const OPENING_SCENES: Readonly<Record<string, OpeningFactory>> = {
     const [{ SubDescent }] = await Promise.all([import('../cinematic/subDescent.ts'), import('../ui/styles/cinematic.css')]);
     return new SubDescent({ ...deps, parent: document.body });
   },
+  // Episode 3: Giles & Okafor in the Main Stairwell (openspec ep03-opening-and-cold-open).
+  main_stairwell: async (deps) => {
+    const [{ MainStairwell }] = await Promise.all([import('../cinematic/mainStairwell.ts'), import('../ui/styles/cinematic.css')]);
+    return new MainStairwell({ ...deps, parent: document.body });
+  },
 };
 
 /**

@@ -221,6 +221,21 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: '30s female TAG dive control on the surface survey vessel; brisk, calm, clipped checklist radio manner, a little strained at the end of a long expedition.',
   },
+  // Episode 3's cold open: Station Meridian's held emergency channel four months before Thalassa's outbreak
+  // (openspec ep03-opening-and-cold-open D2). Opposite-gender voices borrowed from Ep 1 extras (neither used in Ep 2 or
+  // prior cold opens); the baked radio chain sets them apart. Radio only.
+  meridian_comms: {
+    label: 'MeridianComms',
+    voice: 'Algieba',
+    model: 'gemini-3.8-flash-tts',
+    profile: '30s male comms officer aboard TAG Station Meridian on an emergency radio channel; frayed, strained, and desperate after hours without help, tipping into raw fury and sudden terror.',
+  },
+  meridian_recovery: {
+    label: 'RecoveryVessel',
+    voice: 'Achernar',
+    model: 'gemini-3.8-flash-tts',
+    profile: '40s female TAG recovery-vessel operator on the approach channel; calm, procedural, detached retro-corporate passive-voice manner, completely unmoved by panic.',
+  },
   // Multi-room overheard crew & solo ambient speakers (living-station-audio), recorded single-speaker on 3.8.
   crew_exec_1: {
     label: 'ExecMan',

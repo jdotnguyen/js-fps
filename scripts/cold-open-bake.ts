@@ -43,13 +43,27 @@ interface Pause {
   kind: 'pause';
   seconds: number;
 }
-type Piece = Fragment | Dropout | Pause;
+/**
+ * Layered breach SFX (metal tear, creature roar, credited screams) pushed hot into the radio chain and chopped by an
+ * accelerating rapid carrier-breakup stutter right into the hard squelch cut (openspec ep03-opening-and-cold-open D3).
+ */
+interface Breach {
+  kind: 'breach';
+  duration: number;
+  caption: string;
+  layers: ReadonlyArray<{ file: string; delayMs: number; gainDb?: number }>;
+  /** Start time inside the breach where rapid stutter-chop begins; alternating [keep, static] durations follow. */
+  stutterFrom: number;
+  stutterPattern: ReadonlyArray<readonly [number, number]>;
+}
+type Piece = Fragment | Dropout | Pause | Breach;
 
 /** One episode's call: its pieces, the clip it is written to, and the sound registry key that names the clip. */
 interface Bake {
   pieces: readonly Piece[];
   out: string;
   clip: string;
+  tempo?: number;
 }
 
 // Spans measured with silencedetect (n=-38 dB, d=0.12) on the takes recorded 2026-11-28.
@@ -89,10 +103,72 @@ const EP02_PIECES: readonly Piece[] = [
   { kind: 'voice', take: 'cold_dive_04', from: 2.2, to: 2.99, text: '', hardEnd: true },
 ];
 
+// Episode 3: Station Meridian's held emergency channel (openspec ep03-opening-and-cold-open D2, D3), recorded 2026-12-05
+// (`cold_meridian_01-03`). Long internal pauses in takes 02 and 03 are tightened; the caller finishes their lines cleanly
+// before a metal tear, B-47's roar, and layered credited screams overload the mic with rapid carrier stutter into the cut.
+const EP03_PIECES: readonly Piece[] = [
+  {
+    kind: 'voice',
+    take: 'cold_meridian_01',
+    from: 0,
+    to: 6.45,
+    text: "TAG vessel, this is Meridian—our distress relay's been held at HQ for six hours. We have eleven people left.",
+  },
+  { kind: 'dropout', seconds: 0.24 },
+  {
+    kind: 'voice',
+    take: 'cold_meridian_02',
+    from: 0,
+    to: 0.66,
+    text: 'Meridian, this vessel is not fitted for evacuation. Clearance is requested for lower-bay recovery.',
+  },
+  { kind: 'pause', seconds: 0.08 },
+  { kind: 'voice', take: 'cold_meridian_02', from: 1.13, to: 3.62, text: '' },
+  { kind: 'pause', seconds: 0.1 },
+  { kind: 'voice', take: 'cold_meridian_02', from: 4.49, to: 6.92, text: '' },
+  { kind: 'dropout', seconds: 0.2 },
+  {
+    kind: 'voice',
+    take: 'cold_meridian_03',
+    from: 0,
+    to: 2.99,
+    text: "What the fuck do you mean you're not fitted for evacuation?! Wait—it's through the bulkhead!",
+  },
+  { kind: 'pause', seconds: 0.1 },
+  { kind: 'voice', take: 'cold_meridian_03', from: 4.71, to: 5.44, text: '' },
+  { kind: 'pause', seconds: 0.06 },
+  { kind: 'voice', take: 'cold_meridian_03', from: 6.4, to: 6.72, text: '' },
+  { kind: 'pause', seconds: 0.05 },
+  { kind: 'voice', take: 'cold_meridian_03', from: 7.75, to: 8.92, text: '' },
+  {
+    kind: 'breach',
+    duration: 2.05,
+    caption: '[ roar, screaming ]',
+    layers: [
+      { file: 'public/assets/audio/ambience/oneshot-concourse-metal-tear.mp3', delayMs: 0, gainDb: 1 },
+      { file: 'public/assets/audio/ambience/oneshot-r16-monster-roar.mp3', delayMs: 120, gainDb: 4 },
+      { file: 'public/assets/vo/react_petrakis_scream_01.mp3', delayMs: 280, gainDb: 2 },
+      { file: 'public/assets/vo/react_voss_scream_01.mp3', delayMs: 460, gainDb: -4 },
+    ],
+    stutterFrom: 0.72,
+    stutterPattern: [
+      [0.22, 0.06],
+      [0.17, 0.06],
+      [0.13, 0.06],
+      [0.1, 0.06],
+      [0.08, 0.05],
+      [0.07, 0.05],
+      [0.06, 0.05],
+      [0.05, 0.05],
+    ],
+  },
+];
+
 /** Every episode that has a baked call. */
 const BAKES: Readonly<Record<string, Bake>> = {
   ep01: { pieces: EP01_PIECES, out: 'public/assets/audio/ambience/cold-open-call.mp3', clip: 'coldOpenCall' },
   ep02: { pieces: EP02_PIECES, out: 'public/assets/audio/ambience/cold-open-call-ep02.mp3', clip: 'coldOpenCallEp02' },
+  ep03: { pieces: EP03_PIECES, out: 'public/assets/audio/ambience/cold-open-call-ep03.mp3', clip: 'coldOpenCallEp03', tempo: 0.96 },
 };
 
 const episode = process.argv[2];
@@ -119,15 +195,70 @@ function duration(file: string): number {
 
 mkdirSync(WORK, { recursive: true });
 const files: string[] = [];
-const cues: Array<{ at: number; end: number; text: string; gap?: boolean }> = [];
+const cues: Array<{ at: number; end: number; text: string; gap?: boolean; caption?: boolean }> = [];
+const tempo = bake.tempo ?? TEMPO;
 let t = 0;
 bake.pieces.forEach((p, i) => {
   const out = join(WORK, `piece-${String(i).padStart(2, '0')}.wav`);
   if (p.kind === 'voice') {
     const trims = p.hardEnd ? TRIM_START : `${TRIM_START},${TRIM_END}`;
-    ffmpeg(['-i', join(VO, `${p.take}.mp3`), '-af', `atrim=${p.from}:${p.to},asetpts=PTS-STARTPTS,${trims},atempo=${TEMPO},${RADIO},aresample=${RATE}`, '-ac', '1', out]);
+    ffmpeg(['-i', join(VO, `${p.take}.mp3`), '-af', `atrim=${p.from}:${p.to},asetpts=PTS-STARTPTS,${trims},atempo=${tempo},${RADIO},aresample=${RATE}`, '-ac', '1', out]);
   } else if (p.kind === 'pause') {
     ffmpeg(['-f', 'lavfi', '-i', `anullsrc=r=${RATE}:cl=mono`, '-t', String(p.seconds), '-ac', '1', out]);
+  } else if (p.kind === 'breach') {
+    const mixed = join(WORK, `breach-${String(i).padStart(2, '0')}-raw.wav`);
+    const inputs = p.layers.flatMap((l) => ['-i', join(ROOT, l.file)]);
+    const chains = p.layers.map(
+      (l, idx) => `[${idx}:a]aresample=${RATE},aformat=channel_layouts=mono,volume=${l.gainDb ?? 0}dB,adelay=${l.delayMs}|${l.delayMs}[l${idx}]`,
+    );
+    const mixInputs = p.layers.map((_, idx) => `[l${idx}]`).join('');
+    const overdrive = 'volume=9dB,highpass=f=300,lowpass=f=3400,acompressor=threshold=-22dB:ratio=6:attack=3:release=50:makeup=5,asoftclip=type=tanh';
+    ffmpeg([
+      ...inputs,
+      '-filter_complex',
+      `${chains.join(';')};${mixInputs}amix=inputs=${p.layers.length}:duration=longest:normalize=0,atrim=0:${p.duration},asetpts=PTS-STARTPTS,${overdrive},aresample=${RATE}[out]`,
+      '-map',
+      '[out]',
+      '-ac',
+      '1',
+      mixed,
+    ]);
+    // Rapid carrier-breakup stutter: keep solid roar/scream lead, then cut rapidly between audio and static bursts into a hard end.
+    const chops: string[] = [];
+    const lead = join(WORK, `breach-${String(i).padStart(2, '0')}-lead.wav`);
+    ffmpeg(['-i', mixed, '-af', `atrim=0:${p.stutterFrom},asetpts=PTS-STARTPTS`, '-ac', '1', lead]);
+    chops.push(lead);
+    let cursor = p.stutterFrom;
+    p.stutterPattern.forEach(([keep, stat], j) => {
+      if (cursor >= p.duration) return;
+      const keepEnd = Math.min(p.duration, cursor + keep);
+      if (keepEnd > cursor + 0.01) {
+        const seg = join(WORK, `breach-${String(i).padStart(2, '0')}-k${j}.wav`);
+        ffmpeg(['-i', mixed, '-af', `atrim=${cursor.toFixed(3)}:${keepEnd.toFixed(3)},asetpts=PTS-STARTPTS`, '-ac', '1', seg]);
+        chops.push(seg);
+      }
+      cursor = keepEnd;
+      const statDur = Math.min(stat, Math.max(0, p.duration - cursor));
+      if (statDur > 0.01) {
+        const st = join(WORK, `breach-${String(i).padStart(2, '0')}-s${j}.wav`);
+        ffmpeg([
+          '-f',
+          'lavfi',
+          '-i',
+          `anoisesrc=color=pink:amplitude=0.45:duration=${statDur.toFixed(3)}:sample_rate=${RATE}`,
+          '-af',
+          'highpass=f=500,lowpass=f=3200,tremolo=f=28:d=0.8',
+          '-ac',
+          '1',
+          st,
+        ]);
+        chops.push(st);
+        cursor += statDur;
+      }
+    });
+    const chopList = join(WORK, `breach-${String(i).padStart(2, '0')}-chops.txt`);
+    writeFileSync(chopList, chops.map((f) => `file '${f.replace(/\\/g, '/')}'`).join('\n'));
+    ffmpeg(['-f', 'concat', '-safe', '0', '-i', chopList, '-ac', '1', out]);
   } else {
     // Band-passed pink noise with a fast flutter: the channel breaking up.
     ffmpeg(['-f', 'lavfi', '-i', `anoisesrc=color=pink:amplitude=0.35:duration=${p.seconds}:sample_rate=${RATE}`, '-af', 'highpass=f=500,lowpass=f=3000,tremolo=f=23:d=0.7,afade=t=in:d=0.02', '-ac', '1', out]);
@@ -136,6 +267,7 @@ bake.pieces.forEach((p, i) => {
   files.push(out);
   if (p.kind === 'voice' && p.text) cues.push({ at: round(t), end: round(t + d), text: p.text });
   else if ((p.kind === 'voice' || p.kind === 'pause') && cues.length) cues[cues.length - 1]!.end = round(t + d);
+  else if (p.kind === 'breach') cues.push({ at: round(t), end: round(t + d), text: p.caption, caption: true });
   else if (p.kind === 'dropout') cues.push({ at: round(t), end: round(t + d), text: '', gap: true });
   t += d;
 });
@@ -143,6 +275,7 @@ const list = join(WORK, 'pieces.txt');
 writeFileSync(list, files.map((f) => `file '${f.replace(/\\/g, '/')}'`).join('\n'));
 ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-af', 'loudnorm=I=-17:TP=-1.5:LRA=9', '-ar', String(RATE), '-ac', '1', '-b:a', '64k', OUT]);
 const total = duration(OUT);
+if (cues.length) cues[cues.length - 1]!.end = round(total);
 writeFileSync(
   CUES,
   `${JSON.stringify({ source: 'scripts/cold-open-bake.ts', clip: bake.clip, duration: round(total), cues }, null, 2)}\n`,

@@ -75,7 +75,7 @@ export class ColdOpen {
     // Every node is in the DOM from the start; each fades on its own CSS delay (D2).
     const texts = this.timeline.texts.map((t) => fading('p', `cold-open-text cold-open-${t.id}`, t.at, t.out, t.fade, t.text));
     const subs = this.timeline.subtitles.map((s) =>
-      fading('p', `cold-open-sub${s.gap ? ' gap' : ''}`, s.at, s.end, 0.08, s.gap ? '[ static ]' : s.text),
+      fading('p', `cold-open-sub${s.gap ? ' gap' : s.caption ? ' caption' : ''}`, s.at, s.end, 0.08, s.gap ? '[ static ]' : s.text),
     );
     const noise = h('div', { class: 'cold-open-noise', style: `--cut:${this.timeline.cutAt}s` }, h('div', { class: 'cold-open-noise-tile' }));
     this.root = h(

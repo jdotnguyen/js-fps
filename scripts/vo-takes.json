@@ -5744,5 +5744,113 @@
     ],
     "at": "2026-12-06T01:09:25.660Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_meridian_recovery_01",
+    "speakers": [
+      "meridian_recovery"
+    ],
+    "voices": [
+      "Achernar"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "cold_meridian_02"
+    ],
+    "at": "2026-12-06T02:04:39.271Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_meridian_comms_01",
+    "speakers": [
+      "meridian_comms"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "cold_meridian_03"
+    ],
+    "at": "2026-12-06T02:04:44.297Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_meridian_comms_01",
+    "speakers": [
+      "meridian_comms"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "cold_meridian_01"
+    ],
+    "at": "2026-12-06T02:04:54.982Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "stairwell_giles_01",
+      "stairwell_giles_03"
+    ],
+    "at": "2026-12-06T02:08:30.715Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "stairwell_okafor_01",
+      "stairwell_okafor_02"
+    ],
+    "at": "2026-12-06T02:08:36.260Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "stairwell_giles_02",
+      "stairwell_giles_04"
+    ],
+    "at": "2026-12-06T02:08:27.154Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_pa_01",
+    "speakers": [
+      "pa"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "stairwell_pa_01"
+    ],
+    "at": "2026-12-06T02:08:47.446Z",
+    "source": "generated"
   }
 ]

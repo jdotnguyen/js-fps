@@ -23,6 +23,8 @@ export interface SubtitleCue {
   /** Empty for a dropout (`gap`), which shows as a break. */
   text: string;
   gap: boolean;
+  /** Non-speech sound caption (e.g. `[ roar, screaming ]`), shown without the caller's radio name prefix. */
+  caption: boolean;
 }
 
 export interface ColdOpenTimeline {
@@ -63,7 +65,7 @@ export function buildTimeline(spec: ColdOpenSpec, opts: { subtitles: boolean } =
     { id: 'later', text: spec.later, at: laterAt, out: laterOut, fade: FADE },
   ];
   const subtitles = opts.subtitles
-    ? call.cues.map((c) => ({ at: round(CALL_AT + c.at), end: round(CALL_AT + c.end), text: c.text, gap: !!c.gap }))
+    ? call.cues.map((c) => ({ at: round(CALL_AT + c.at), end: round(CALL_AT + c.end), text: c.text, gap: !!c.gap, caption: !!c.caption }))
     : [];
   return { staticFrom: 0, staticTo: cutAt, callAt: CALL_AT, cutAt, texts, subtitles, total: round(laterOut + FADE) };
 }

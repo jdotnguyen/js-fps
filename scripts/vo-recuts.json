@@ -119,6 +119,18 @@
       { "wav": "ep02-heins-call/josh_split.wav", "from": 2.96, "to": 4.21, "gap": 0.45 },
       { "wav": "ep02-heins-call/josh_split.wav", "from": 5.3, "to": 6.11, "gap": 0.45 },
       { "wav": "ep02-heins-call/josh_split.wav", "from": 8.45, "to": 9.42, "gap": 0.75 }
+    ],
+    "cold_meridian_01": [{ "wav": "ep03-cold-open/meridian_01.wav", "from": 0, "to": 6.45 }],
+    "stairwell_giles_02": [{ "wav": "ep03-main-stairwell/giles.wav", "from": 8.9, "to": 14.28 }],
+    "stairwell_giles_03": [
+      { "wav": "ep03-main-stairwell/giles.wav", "from": 15.95, "to": 16.36 },
+      { "wav": "ep03-main-stairwell/giles.wav", "from": 18.62, "to": 19.64, "gap": 0.35 }
+    ],
+    "stairwell_pa_01": [
+      { "wav": "ep03-main-stairwell/pa.wav", "from": 0.26, "to": 1.03 },
+      { "wav": "ep03-main-stairwell/pa.wav", "from": 1.96, "to": 4.78, "gap": 0.4 },
+      { "wav": "ep03-main-stairwell/pa.wav", "from": 5.12, "to": 6.03, "gap": 0.25 },
+      { "wav": "ep03-main-stairwell/pa.wav", "from": 6.99, "to": 9.34, "gap": 0.4 }
     ]
   }
 }

@@ -1,0 +1,125 @@
+{
+  "chapter": "main_stairwell",
+  "lines": [
+    {
+      "id": "stairwell_overlap_jay_01",
+      "speaker": "player",
+      "text": "It's not broken. TAG's holding it—it was on a console in the offices.",
+      "emote": "dread",
+      "direction": "reused Episode 2 R16a clip played through Okafor's handheld radio in the stairwell",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_jay_02.mp3",
+      "minDuration": 4.0,
+      "choices": []
+    },
+    {
+      "id": "stairwell_overlap_okafor_01",
+      "speaker": "medic",
+      "text": "Then we'll un-hold it. Katie, keep him alive.",
+      "emote": "urgent",
+      "direction": "reused Episode 2 R16a clip spoken live by Okafor into the handheld radio on the stairwell landing",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_train_okafor_02.mp3",
+      "minDuration": 3.4,
+      "choices": []
+    },
+    {
+      "id": "stairwell_overlap_heins_01",
+      "speaker": "chief",
+      "text": "Always do, Tomas. Come on, Jay—we're running Car B back to Departure. We'll need a full-access card to open the rest of the compound... there's a spare in Security. Move.",
+      "emote": "neutral",
+      "direction": "reused Episode 2 R16a clip heard through Okafor's handheld radio, fading into static as the train pulls out",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_heins_train_03.mp3",
+      "minDuration": 6.4,
+      "choices": []
+    },
+    {
+      "id": "stairwell_giles_01",
+      "speaker": "engineer",
+      "text": "Lift's hung halfway to Deck Three. No power, no shortcuts. Six decks up to the surface relay, straight through the upper dome.",
+      "emote": "neutral",
+      "direction": "catching his breath in a cold steel stairwell, pointing up the dead lift shaft and then the stairs; blue-collar, pragmatic, tired but steady",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_giles_01.mp3",
+      "minDuration": 5.2,
+      "choices": []
+    },
+    {
+      "id": "stairwell_okafor_01",
+      "speaker": "medic",
+      "text": "Then we climb. Nobody else dies down here waiting on TAG.",
+      "emote": "urgent",
+      "direction": "deep, quiet, disciplined resolve after losing Priya; measured and low, not shouting",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_okafor_01.mp3",
+      "minDuration": 3.2,
+      "choices": []
+    },
+    {
+      "id": "stairwell_giles_02",
+      "speaker": "engineer",
+      "text": "Relax, Doc. Big bastard's still tearing up the concourse. Four inches of hull steel between it and us.",
+      "emote": "neutral",
+      "direction": "waving off a distant rumble with dry, weathered nervous humour; gravelly and reassuring",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_giles_02.mp3",
+      "minDuration": 4.4,
+      "choices": []
+    },
+    {
+      "id": "stairwell_okafor_02",
+      "speaker": "medic",
+      "text": "Four inches wasn't enough in Lab B.",
+      "emote": "dread",
+      "direction": "flat, quiet, dry reality check; calm voice dropping low",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_okafor_02.mp3",
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "stairwell_giles_03",
+      "speaker": "engineer",
+      "text": "Wait. That's not the big one.",
+      "emote": "dread",
+      "direction": "sudden stillness, eyes locked on a surveillance monitor; voice dropping flat and fast as the humour drains out",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_giles_03.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    },
+    {
+      "id": "stairwell_pa_01",
+      "speaker": "pa",
+      "text": "Attention. Main stairwell access bulkhead integrity: eighty percent. Personnel are advised to clear the deck.",
+      "emote": "neutral",
+      "direction": "calm, smooth, overly polite automated TAG corporate station PA announcement; completely unhurried passive voice",
+      "channel": "pa",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_pa_01.mp3",
+      "minDuration": 4.8,
+      "choices": []
+    },
+    {
+      "id": "stairwell_giles_04",
+      "speaker": "engineer",
+      "text": "Eighty percent on one hit?! Stairs, Tomas—MOVE!",
+      "emote": "urgent",
+      "direction": "loud, alarmed disbelief snapping straight into an urgent shout as a second slam rocks the door; fast and raw",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_giles_04.mp3",
+      "minDuration": 2.6,
+      "choices": []
+    }
+  ]
+}

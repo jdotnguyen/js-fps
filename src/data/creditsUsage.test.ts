@@ -21,6 +21,7 @@ import { castSpec } from '../actors/castLooks.ts';
 import { GILES, OKAFOR } from '../actors/squadLooks.ts';
 import { BodyModelRange, type RangeLevel, type RangeSequence } from '../app/bodyModelRange.ts';
 import { SCENE_BODIES as SECURITY_ROOM_BODIES } from '../cinematic/securityRoomAssets.ts';
+import { MAIN_STAIRWELL_BODIES } from '../cinematic/mainStairwellAssets.ts';
 import { SUB_DESCENT_BODIES } from '../cinematic/subDescentAssets.ts';
 import { LOFT_URL, SCENE_BODIES as TOPSIDE_CALL_BODIES } from '../cinematic/topsideCallAssets.ts';
 import { validate } from '../core/validate.ts';
@@ -91,6 +92,7 @@ const CINEMATIC_LOADS: Readonly<Record<string, { bodies: readonly string[]; file
   topside_call: { bodies: TOPSIDE_CALL_BODIES, files: [LOFT_URL] },
   sub_descent: { bodies: SUB_DESCENT_BODIES, files: [] },
   security_room: { bodies: SECURITY_ROOM_BODIES, files: [] },
+  main_stairwell: { bodies: MAIN_STAIRWELL_BODIES, files: [] },
 };
 
 /** The data every resolver reads; the fixtures swap parts of it. */

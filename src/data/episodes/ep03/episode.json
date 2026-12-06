@@ -1,0 +1,9 @@
+{
+  "id": "ep03",
+  "number": 3,
+  "title": "Surface Relay",
+  "status": "comingSoon",
+  "art": "assets/episodes/ep03/card.webp",
+  "coldOpen": true,
+  "openingCinematic": "main_stairwell"
+}

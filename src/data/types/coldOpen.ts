@@ -34,7 +34,7 @@ export const coldOpenValidator: Validator<ColdOpenData> = (v, p) => {
 /** Where each fragment of the baked call falls (written by scripts/cold-open-bake.ts). */
 export interface CallCues {
   duration: number;
-  cues: ReadonlyArray<{ at: number; end: number; text: string; gap?: boolean }>;
+  cues: ReadonlyArray<{ at: number; end: number; text: string; gap?: boolean; caption?: boolean }>;
 }
 
 /** What the cold open plays for one episode: its text and its baked call's cues. */

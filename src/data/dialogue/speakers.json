@@ -71,6 +71,14 @@
     "name": "Dive Control", "kind": "voice", "f0": 200, "formants": 1.1, "tempo": 1.15, "attack": 1,
     "breath": 0.2, "rasp": 0.03, "drive": 0.25, "detune": 0, "brightness": 5200, "channel": "radio"
   },
+  "meridian_comms": {
+    "name": "Meridian", "kind": "voice", "f0": 118, "formants": 0.96, "tempo": 1.1, "attack": 1,
+    "breath": 0.28, "rasp": 0.06, "drive": 0.25, "detune": 0, "brightness": 5200, "channel": "radio"
+  },
+  "meridian_recovery": {
+    "name": "Recovery Vessel", "kind": "voice", "f0": 198, "formants": 1.12, "tempo": 1.05, "attack": 1,
+    "breath": 0.14, "rasp": 0.02, "drive": 0.22, "detune": 0, "brightness": 5200, "channel": "radio"
+  },
   "radio_dock": {
     "name": "Docking Ring", "kind": "voice", "f0": 118, "formants": 0.95, "tempo": 1.2, "attack": 1,
     "breath": 0.3, "rasp": 0.04, "drive": 0.25, "detune": 0, "brightness": 5200, "channel": "radio"

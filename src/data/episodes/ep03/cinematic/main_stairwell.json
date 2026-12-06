@@ -1,0 +1,246 @@
+{
+  "staging": {
+    "cast": {
+      "giles": {
+        "position": [-2.35, 0, -1.35],
+        "yaw": -125
+      },
+      "okafor": {
+        "position": [-0.85, 0, -0.45],
+        "yaw": 58
+      }
+    },
+    "marks": {
+      "gilesHead": [-2.35, 1.56, -1.35],
+      "okaforHead": [-0.85, 1.56, -0.45],
+      "radio": [-1.05, 1.24, -0.58],
+      "lift": [-2.0, 1.9, -5.85],
+      "stairsUp": [2.8, 4.2, -1.0],
+      "door": [-5.88, 1.4, -1.6],
+      "terminal": [-5.79, 1.52, 0.55],
+      "beacon": [-5.78, 2.82, -1.6]
+    }
+  },
+  "radio": {
+    "lines": ["stairwell_overlap_jay_01", "stairwell_overlap_heins_01"],
+    "degradeFrom": 17.3,
+    "offAt": 19.0
+  },
+  "rumble": {
+    "at": 30.8,
+    "duration": 1.8,
+    "amplitude": 0.014
+  },
+  "terminal": {
+    "alertAt": 41.1,
+    "integrityDropAt": 44.4,
+    "integrityAfter": 80
+  },
+  "stalkerFeed": {
+    "start": 41.2,
+    "end": 44.3,
+    "from": [40.0, 0, -19.5],
+    "to": [40.0, 0, -2.2],
+    "camera": {
+      "from": [38.55, 3.22, -0.5],
+      "lookAt": [40.05, 1.15, -13.0],
+      "fov": 46,
+      "label": "CAM 02 · CONCOURSE APPROACH"
+    }
+  },
+  "impacts": [
+    { "at": 44.4, "strength": 1.0, "roar": true },
+    { "at": 52.5, "strength": 0.85, "roar": false }
+  ],
+  "pa": {
+    "chimeAt": 44.6,
+    "line": "stairwell_pa_01"
+  },
+  "stingerAt": 41.6,
+  "sounds": {
+    "ambience": "ambHullHum",
+    "deep": "subDeepAmbience",
+    "groan": "subPressureGroan",
+    "drip": "drip",
+    "rumble": "waterRumble",
+    "static": "subCallDropout",
+    "chirp": "archAlarm",
+    "stinger": "freightJumpScareStinger",
+    "slam": "stalkerHandSlamMetal",
+    "heavySlam": "floodDoorSlam",
+    "roar": "stalkerCatchRoar",
+    "paChime": "archPass",
+    "beacon": "lockdownAlarm"
+  },
+  "shots": [
+    {
+      "id": "landing_wide",
+      "start": 0.0,
+      "fadeIn": 1.0,
+      "cast": {
+        "giles": { "pose": "idle_weight", "look": "okaforHead" },
+        "okafor": { "pose": "idle", "look": "radio" }
+      },
+      "camera": {
+        "lens": 24,
+        "ease": "inOut",
+        "keys": [
+          { "t": 0.0, "position": [-1.25, 1.72, 3.95], "target": [-0.35, 2.05, -2.65] },
+          { "t": 5.5, "position": [-1.15, 1.68, 3.65], "target": [-0.45, 1.95, -2.55] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "okaforHead", "range": 4.2, "bokeh": 1.1 }]
+      },
+      "lines": [{ "id": "stairwell_overlap_jay_01", "at": 0.9 }]
+    },
+    {
+      "id": "okafor_radio",
+      "start": 5.5,
+      "cast": {
+        "giles": { "pose": "idle_weight", "look": "okaforHead" },
+        "okafor": { "pose": "idle", "look": "radio" }
+      },
+      "camera": {
+        "lens": 44,
+        "ease": "out",
+        "keys": [
+          { "t": 0.0, "position": [-2.05, 1.56, 1.02], "target": [-0.82, 1.52, -0.45] },
+          { "t": 3.4, "position": [-1.92, 1.56, 0.9], "target": [-0.82, 1.52, -0.45] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "okaforHead", "range": 1.2, "bokeh": 2.6 }]
+      },
+      "lines": [{ "id": "stairwell_overlap_okafor_01", "at": 0.7 }]
+    },
+    {
+      "id": "giles_plan",
+      "start": 8.9,
+      "cast": {
+        "giles": { "pose": "idle_hips", "look": "okaforHead", "lookTo": { "mark": "lift", "at": 10.6, "duration": 1.0 } },
+        "okafor": { "pose": "idle", "look": "radio", "lookTo": { "mark": "gilesHead", "at": 9.8, "duration": 0.9 } }
+      },
+      "camera": {
+        "lens": 36,
+        "ease": "inOut",
+        "keys": [
+          { "t": 0.0, "position": [-0.05, 1.55, 0.85], "target": [-2.35, 1.55, -1.55] },
+          { "t": 17.7, "position": [-0.25, 1.56, 0.65], "target": [-2.4, 1.58, -1.65] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "gilesHead", "range": 2.0, "bokeh": 2.0 }]
+      },
+      "lines": [
+        { "id": "stairwell_overlap_heins_01", "at": 0.7 },
+        { "id": "stairwell_giles_01", "at": 11.0 }
+      ]
+    },
+    {
+      "id": "okafor_climb",
+      "start": 26.6,
+      "cast": {
+        "giles": { "pose": "idle_weight", "look": "okaforHead", "lookTo": { "mark": "door", "at": 4.3, "duration": 0.55 } },
+        "okafor": { "pose": "idle_weight", "look": "stairsUp", "lookTo": { "mark": "door", "at": 4.3, "duration": 0.55 } }
+      },
+      "camera": {
+        "lens": 38,
+        "ease": "out",
+        "keys": [
+          { "t": 0.0, "position": [0.45, 1.55, 0.95], "target": [-0.92, 1.56, -0.45] },
+          { "t": 5.2, "position": [0.25, 1.54, 0.85], "target": [-0.95, 1.62, -0.5] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "okaforHead", "range": 1.6, "bokeh": 2.2 }]
+      },
+      "lines": [{ "id": "stairwell_okafor_01", "at": 0.7 }]
+    },
+    {
+      "id": "two_shot_door",
+      "start": 31.8,
+      "cast": {
+        "giles": { "pose": "idle_hips", "look": "door", "lookTo": { "mark": "terminal", "at": 9.35, "duration": 0.35 } },
+        "okafor": { "pose": "idle", "look": "gilesHead", "lookTo": { "mark": "terminal", "at": 9.35, "duration": 0.35 } }
+      },
+      "camera": {
+        "lens": 32,
+        "ease": "inOut",
+        "keys": [
+          { "t": 0.0, "position": [0.55, 1.54, 1.65], "target": [-2.45, 1.48, -0.85] },
+          { "t": 9.8, "position": [0.4, 1.54, 1.5], "target": [-2.55, 1.48, -0.75] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "gilesHead", "range": 2.6, "bokeh": 1.6 }]
+      },
+      "lines": [
+        { "id": "stairwell_giles_02", "at": 0.7 },
+        { "id": "stairwell_okafor_02", "at": 6.7 }
+      ]
+    },
+    {
+      "id": "cctv_monitor",
+      "start": 41.6,
+      "cast": {
+        "giles": { "pose": "idle", "look": "terminal" },
+        "okafor": { "pose": "idle", "look": "terminal" }
+      },
+      "camera": {
+        "lens": 46,
+        "ease": "out",
+        "keys": [
+          { "t": 0.0, "position": [-4.45, 1.48, 0.55], "target": [-5.79, 1.48, 0.55] },
+          { "t": 2.6, "position": [-4.65, 1.48, 0.55], "target": [-5.79, 1.48, 0.55] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "terminal", "range": 2.0, "bokeh": 0 }]
+      },
+      "lines": [{ "id": "stairwell_giles_03", "at": 0.7 }]
+    },
+    {
+      "id": "door_impact",
+      "start": 44.2,
+      "cast": {
+        "giles": { "pose": "idle_weight", "look": "door" },
+        "okafor": { "pose": "idle_weight", "look": "door" }
+      },
+      "camera": {
+        "lens": 28,
+        "ease": "out",
+        "keys": [
+          { "t": 0.0, "position": [0.35, 1.42, 2.05], "target": [-4.35, 1.52, -1.25] },
+          { "t": 8.1, "position": [0.22, 1.44, 1.9], "target": [-4.45, 1.52, -1.2] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "door", "range": 3.4, "bokeh": 1.2 }]
+      },
+      "lines": [{ "id": "stairwell_pa_01", "at": 0.7 }]
+    },
+    {
+      "id": "giles_move",
+      "start": 52.3,
+      "cast": {
+        "giles": { "pose": "idle_weight", "look": "okaforHead" },
+        "okafor": { "pose": "idle", "look": "gilesHead" }
+      },
+      "camera": {
+        "lens": 36,
+        "ease": "out",
+        "keys": [
+          { "t": 0.0, "position": [-0.25, 1.54, 1.15], "target": [-2.35, 1.54, -1.35] },
+          { "t": 3.1, "position": [-0.42, 1.56, 0.95], "target": [-2.35, 1.58, -1.45] }
+        ]
+      },
+      "focus": {
+        "keys": [{ "t": 0.0, "on": "gilesHead", "range": 1.6, "bokeh": 2.0 }]
+      },
+      "lines": [{ "id": "stairwell_giles_04", "at": 0.7 }]
+    }
+  ],
+  "cut": 55.4,
+  "blackSeconds": 1.5
+}

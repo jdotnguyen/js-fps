@@ -62,6 +62,8 @@
 .cold-open-sub .co-out::before { content: var(--caller, ''); font-weight: 700; color: #9ad0dc; }
 .cold-open-sub.gap .co-out { color: rgb(223 233 236 / 0.55); letter-spacing: 0.3em; }
 .cold-open-sub.gap .co-out::before { content: none; }
+.cold-open-sub.caption .co-out { color: rgb(223 233 236 / 0.85); font-style: italic; }
+.cold-open-sub.caption .co-out::before { content: none; }
 
 /* Static: a small tile on an oversized layer, jumped about by transform; cut dead with the call. */
 .cold-open-noise { position: absolute; inset: 0; opacity: 0.3; }

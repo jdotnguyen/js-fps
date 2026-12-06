@@ -1,0 +1,41 @@
+{
+  "chapter": "cold_open_ep03",
+  "lines": [
+    {
+      "id": "cold_meridian_01",
+      "speaker": "meridian_comms",
+      "text": "TAG vessel, this is Meridian—our distress relay's been held at HQ for six hours. We have eleven people left.",
+      "emote": "urgent",
+      "direction": "strained, frayed comms officer on an emergency radio channel, exhausted and pleading for rescue, quick but clear",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/cold_meridian_01.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "cold_meridian_02",
+      "speaker": "meridian_recovery",
+      "text": "Meridian, this vessel is not fitted for evacuation. Clearance is requested for lower-bay recovery.",
+      "emote": "neutral",
+      "direction": "calm, flat, procedural corporate radio operator, completely detached and unhurried",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/cold_meridian_02.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "cold_meridian_03",
+      "speaker": "meridian_comms",
+      "text": "What the fuck do you mean you're not fitted for evacuation?! Wait—it's through the bulkhead!",
+      "emote": "alarmed",
+      "direction": "erupting in furious disbelief on the first sentence, then snapping straight into raw terror as something smashes through the door behind him; finish both sentences clearly, no scream after",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/cold_meridian_03.mp3",
+      "minDuration": 3.6,
+      "choices": []
+    }
+  ]
+}

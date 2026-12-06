@@ -1,0 +1,40 @@
+{
+  "source": "scripts/cold-open-bake.ts",
+  "clip": "coldOpenCallEp03",
+  "duration": 20.426,
+  "cues": [
+    {
+      "at": 0,
+      "end": 6.605,
+      "text": "TAG vessel, this is Meridian—our distress relay's been held at HQ for six hours. We have eleven people left."
+    },
+    {
+      "at": 6.605,
+      "end": 6.845,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 6.845,
+      "end": 12.666,
+      "text": "Meridian, this vessel is not fitted for evacuation. Clearance is requested for lower-bay recovery."
+    },
+    {
+      "at": 12.666,
+      "end": 12.866,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 12.866,
+      "end": 18.385,
+      "text": "What the fuck do you mean you're not fitted for evacuation?! Wait—it's through the bulkhead!"
+    },
+    {
+      "at": 18.385,
+      "end": 20.426,
+      "text": "[ roar, screaming ]",
+      "caption": true
+    }
+  ]
+}

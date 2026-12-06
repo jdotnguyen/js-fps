@@ -1,0 +1,28 @@
+# Tasks
+
+## 1. Episode 3 Manifest & Cold Open Schema Support
+
+- [x] 1.1 Create `src/data/episodes/ep03/episode.json` (`id: "ep03"`, `number: 3`, `title: "Surface Relay"`, `status: "comingSoon"`, `art: "assets/episodes/ep03/card.webp"`, `coldOpen: true`, `openingCinematic: "main_stairwell"`), update `src/data/types/episode.test.ts` to assert `ep03` validates as `comingSoon` after `ep02`, and verify `npm test -- src/data/types/episode.test.ts src/data/episodeCards.test.ts` passes.
+- [x] 1.2 Add optional unprefixed `caption?: boolean` cue support to `src/data/types/coldOpen.ts`, `src/ui/coldOpen.ts`, and `src/ui/styles/coldOpen.css` (rendering `[ roar, screaming ]` without the caller prefix while keeping `[ static ]` gap behavior intact), add DOM/unit coverage in `src/ui/coldOpen.dom.test.ts` and `src/ui/coldOpen.test.ts`, and verify both tests pass.
+
+## 2. Meridian Cold Open VO & Radio Bake
+
+- [x] 2.1 Add `meridian_comms` (`Algieba`, `gemini-3.8-flash-tts`) and `meridian_recovery` (`Achernar`, `gemini-3.8-flash-tts`) to `src/data/dialogue/speakers.json`, `scripts/lib/voCast.ts`, and `docs/voice-casting-standard.md`, author `src/data/episodes/ep03/dialogue/cold_open.json` (`cold_meridian_01`–`03`), and verify `npm test -- scripts/lib/voCast.test.ts`.
+- [x] 2.2 Record `cold_meridian_01`, `cold_meridian_02`, and `cold_meridian_03` via `node --experimental-strip-types scripts/vo-generate.ts --ids ... --apply` (separate requests per `3.8` speaker per `docs/voice-casting-standard.md`), listen/word-check with `scripts/vo-check.ts`, verify `scripts/vo-trace.ts` shows zero off-model clips, and update `docs/voice-casting-standard.md` §2.
+- [x] 2.3 Extend `scripts/cold-open-bake.ts` with `ep03` support (layering `oneshot-concourse-metal-tear.mp3`, `oneshot-r16-monster-roar.mp3`, and credited screams through hot radio overdrive + accelerating rapid carrier-breakup stutter into a hard cut, emitting the unprefixed `[ roar, screaming ]` caption cue), register `coldOpenCallEp03` in `src/audio/sounds/coldOpen.ts`, author `src/data/episodes/ep03/coldOpen.json`, run `node --experimental-strip-types scripts/cold-open-bake.ts ep03` to produce `public/assets/audio/ambience/cold-open-call-ep03.mp3` and `src/data/episodes/ep03/coldOpenCall.json`, and verify `npm test -- src/data/types/coldOpen.test.ts src/app/coldOpenClips.test.ts`.
+
+## 3. Main Stairwell Cutscene VO & Data
+
+- [x] 3.1 Author `src/data/episodes/ep03/dialogue/main_stairwell.json` with the 3 reused `R16a` overlap entries (pointing at existing `assets/vo/wing_train_jay_02.mp3`, `assets/vo/wing_train_okafor_02.mp3`, `assets/vo/wing_heins_train_03.mp3` under unique `ep03` line IDs) plus the 7 new lines (`stairwell_giles_01`–`04`, `stairwell_okafor_01`–`02`, `stairwell_pa_01`), and verify `npm test -- src/data/contentFolders.test.ts`.
+- [x] 3.2 Record `stairwell_giles_01`–`04` and `stairwell_okafor_01`–`02` (shared `gemini-2.5-flash-preview-tts` batch) and `stairwell_pa_01` (`gemini-3.1-flash-tts-preview` single request) using `scripts/vo-generate.ts --ids ... --apply`, verify word check (`scripts/vo-check.ts`) and model trace (`scripts/vo-trace.ts`), and document the new takes in `docs/voice-casting-standard.md`.
+- [x] 3.3 Author `src/data/episodes/ep03/cinematic/main_stairwell.json` (shots, camera keys, focus keys, cast poses, radio-overlap timing, rumble/shake cue, terminal motion-alert chirp, Stalker CCTV run window, pressure-door slams, PA 80% readout cue, and hard cut) and implement + unit-test its validator and pure timeline sampler in `src/cinematic/mainStairwellData.ts`, `src/cinematic/mainStairwellTimeline.ts`, `src/cinematic/mainStairwellData.test.ts`, and `src/cinematic/mainStairwellTimeline.test.ts`; verify both test files pass.
+
+## 4. Main Stairwell 3D Stage, Live Stalker CCTV & Audio
+
+- [x] 4.1 Implement `src/cinematic/mainStairwellAssets.ts` and `src/cinematic/mainStairwellStage.ts` building the Main Stairwell lower landing (grated deck, rising steel stairs, wire-mesh lift shaft with tilted hung-up lift car, sealed `DECK 1 · CONCOURSE ACCESS` armored pressure door, red warning beacon, wall surveillance terminal with 100% -> 80% integrity strip, dust particles) and off-stage dim approach corridor with the rigged Vault A Stalker rendered onto the terminal via `cameraFeedGl`, plus stage/disposal unit tests in `src/cinematic/mainStairwellStage.test.ts`; verify tests pass.
+- [x] 4.2 Implement `src/cinematic/mainStairwellAudio.ts` (live stairwell reverb bus for Giles & Okafor, handheld-radio bandpass + static-degradation bus for Jay & Heins, Station PA bus with chime for `stairwell_pa_01`, continuous stairwell/hull ambience bed, deep rumble, motion-alert chirp, Stalker dread stinger, two heavy pressure-door slams, and muffled Stalker roar) and `src/cinematic/mainStairwell.ts` (`MainStairwell extends CinematicPlayer`), with unit tests in `src/cinematic/mainStairwell.test.ts` verifying lifecycle, skip, disposal, reduced motion, and reduced flashing; verify tests pass.
+
+## 5. Wiring, Sandbox & Verification
+
+- [x] 5.1 Register `main_stairwell` lazily in `src/app/openingCinematic.ts` (`OPENING_SCENES`), add `sandbox/main-stairwell.html` and `src/sandbox/mainStairwellSandbox.ts` (shot selector, scrubber, reduced-motion/flashing toggles, play-from-here), and verify `npm test -- src/app/openingCinematic.test.ts`.
+- [x] 5.2 Run `npm run typecheck`, `npm run build`, and `npm test` on all touched/related suites, then visually review `sandbox/main-stairwell.html` (every shot, live Stalker CCTV monitor, door slam, 80% readout, subtitles, reduced motion/flashing) and the New Game Episode 3 `Coming soon` card in a headless browser on an isolated server (`docs/PLAYTEST.md`) and close the browser/server cleanly.
