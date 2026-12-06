@@ -245,6 +245,16 @@ D must not edit `src/app/session.ts`. C makes the one-line call-site change in t
 
 - [ ] 5.1 Once all four sections have landed, run `npm test` and `npm run typecheck`. Then play one full new game of Episode 1 through to the stinger with `?slot=scratch`, checking the browser items from 1.13, 2.8, 3.5 and 4.4 along the way.
 
+## 6. Playtest follow-ups
+
+- [x] 6.1 **Lab B intercom** (D21): `R03.json` `labb` `params.level` 1.76 to 1.1.
+- [x] 6.2 **Drop blackout** (D23): in `drop.json`, `fade` to 1 and the R04 `fogVolume` to 0 with the lights off, and both back with the emergency lights. A skipped drop ends clear.
+- [x] 6.3 **Map terminal glow** (D23): `params.id` on the `map_station` props, and the map objectives highlight `prop:<id>`. `highlights.test.ts` covers it.
+- [x] 6.4 **Flashlight up close** (D22): `nearScale` gets the 0.5 near factor. `flashlightRange.test.ts` covers it.
+- [x] 6.5 **Flashlight clicks in levels** (D24): `playFlashlightClick` called from `session.ts` when there is no `roomAudio`.
+- [x] 6.6 **R10 bulkhead** (D24): `openSfxFixed` in `doorAudio.ts` and `level.ts`, set on `D_R10_R11` with gain 1.5.
+- [ ] 6.7 Browser check: Voss's scene loudness; the drop blackout and the lights returning; the three map terminals glowing as a whole; the flashlight on a close wall; the F clicks in R09; the R10 bulkhead heard from both sides.
+
 ### Status (2026-12-06)
 
 - All implementation tasks landed: e1c689c (proposal), cc46b13 (B), bb46465 (A), b62cd4c (C), 3102200 (D), c7ab7ce (the blade voice now goes off at the arm sever rather than at the despawn).

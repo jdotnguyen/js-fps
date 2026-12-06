@@ -66,6 +66,7 @@ import type { DemoRoomAudio } from '../world/demoRoomAudio.ts';
 import { AMBIENCE_PRESETS, AmbienceDirector, type StationPhase } from '../audio/ambience.ts';
 import { DoorAudio } from '../audio/doorAudio.ts';
 import type { AudioEngine } from '../audio/engine.ts';
+import { playFlashlightClick } from '../audio/flashlightClick.ts';
 import { CasingAudio, ejectOnWeaponEvents } from '../audio/casings.ts';
 import { playPickupSounds } from '../audio/pickupSounds.ts';
 import { ImpactAudio } from '../audio/impacts.ts';
@@ -2364,7 +2365,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     events.on('score:stinger' as never, (p: { id?: string }) => {
       if (typeof p?.id === 'string') score!.stinger(p.id);
     });
-    events.on('player:flashlight', (e) => roomAudio?.flashlightClick(e.on));
+    // The demo room's audio plays the click itself; in a level there is none, so the engine does (ep01-playthrough-audit D24).
+    events.on('player:flashlight', (e) => (roomAudio ? roomAudio.flashlightClick(e.on) : playFlashlightClick(audio, e.on)));
     events.on('player:footstep', (f) => {
       waterFx?.footstep(f.x, f.y, f.z, f.landing ? 'land' : f.sprint ? 'sprint' : 'walk', 'player');
       if (game.mode === 'playing' && !game.flying) footsteps!.playPlayer(f);

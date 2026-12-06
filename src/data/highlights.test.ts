@@ -57,3 +57,14 @@ test('map: refs resolve to the station room', () => {
   assert.equal(targetRoom(level, 'map:dive_map'), 'R13a');
   assert.deepEqual(highlightHits(level, 'map:nowhere'), []);
 });
+
+test('a map objective glows the whole map_station prop in its station room, not guidance\'s small panel', () => {
+  const mapObjectives = Object.entries(objectives).filter(([, o]) => o.target?.startsWith('map:'));
+  assert.ok(mapObjectives.length >= 3);
+  for (const [oid, o] of mapObjectives) {
+    assert.ok(o.highlight?.startsWith('prop:'), `${oid}: highlight the map_station prop`);
+    const room = level.rooms.find((r) => r.id === targetRoom(level, o.target!));
+    const prop = room?.props?.find((p) => p.params?.['id'] === o.highlight!.slice(5));
+    assert.equal(prop?.kit, 'map_station', `${oid}: ${o.highlight} is not a map_station in ${room?.id}`);
+  }
+});

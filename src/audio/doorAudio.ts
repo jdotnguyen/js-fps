@@ -21,6 +21,8 @@ export interface DoorMoveEvent {
   openSfx?: string;
   /** Gain for `openSfx` (door `params.openSfxGain`), in place of the kit's. */
   openSfxGain?: number;
+  /** Play `openSfx` at a fixed level, not at the door (door `params.openSfxFixed`), so it is heard the same from either side. */
+  openSfxFixed?: boolean;
 }
 
 interface DoorClipSpec {
@@ -94,7 +96,7 @@ export class DoorAudio {
 
     const handle = this.audio.play(sound, {
       bus: 'sfx',
-      position: e.position,
+      ...(override && e.openSfxFixed ? {} : { position: e.position }),
       gain: override && e.openSfxGain ? e.openSfxGain : spec.gain,
       reverb: spec.reverb,
       rate: 0.97 + Math.random() * 0.06,

@@ -14,6 +14,10 @@ import * as THREE from 'three';
 export const NEAR_REF = 2.6;
 /** Below this the dimming stops falling (the cap holds from here out). */
 export const NEAR_MIN = 0.5;
+/** Inside this distance (m) the beam gets only `NEAR_GAIN` of what the cap leaves; it eases back to full by `NEAR_REF` (ep01-playthrough-audit D22). */
+export const NEAR_HALF = 1.3;
+/** The extra close-range factor on the beam, half strength. */
+export const NEAR_GAIN = 0.5;
 /** Scene seconds between probes (~10 Hz). */
 export const PROBE_INTERVAL = 0.1;
 /** Smoothing time constants (s): dimming is quicker than brightening, so a near wall never flashes white. */
@@ -25,12 +29,13 @@ export const MAX_STEP = 1 / 30;
 /**
  * Scale on the beam's intensity for a surface `d` metres away at its centre. With inverse-square decay the light on that
  * surface is `I·s/d²`; for `d < NEAR_REF` this makes it `I/NEAR_REF²` (and less below `NEAR_MIN`), and it never rises
- * as the surface comes closer.
+ * as the surface comes closer. Up close it is a further `NEAR_GAIN` weaker (full below `NEAR_HALF`, eased to 1 at `NEAR_REF`).
  */
 export function nearScale(d: number): number {
   if (!(d < NEAR_REF)) return 1;
   const k = Math.max(d, NEAR_MIN) / NEAR_REF;
-  return k * k;
+  const t = Math.min(1, Math.max(0, (d - NEAR_HALF) / (NEAR_REF - NEAR_HALF)));
+  return k * k * (NEAR_GAIN + (1 - NEAR_GAIN) * t * t * (3 - 2 * t));
 }
 
 /** Distance (m) to the surface at the beam's centre, or null when nothing is in range. */

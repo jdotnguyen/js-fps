@@ -88,7 +88,7 @@ declare module '../core/events.ts' {
     'door:opened': { id: string };
     'door:closed': { id: string };
     /** A door started opening or closing (or reversed mid-travel); drives spatial door foley. */
-    'door:move': { id: string; kit: DoorKit; dir: 'open' | 'close'; progress: number; position: THREE.Vector3; openSfx?: string; openSfxGain?: number };
+    'door:move': { id: string; kit: DoorKit; dir: 'open' | 'close'; progress: number; position: THREE.Vector3; openSfx?: string; openSfxGain?: number; openSfxFixed?: boolean };
     'door:unlocked': { id: string; by: UnlockSource };
     /** A scene threw, tipped or rolled a named prop (ep02-breach-hide-polish D4): its own impact sounds play quieter. */
     'prop:thrown': { id: string };
@@ -3258,7 +3258,7 @@ export class Level implements World, CaptureHost {
         const dir: 'open' | 'close' = d.open < d.target ? 'open' : 'close';
         if (d.moving !== dir) {
           d.moving = dir;
-          this.deps.events.emit('door:move', { id: d.data.id, kit: d.data.kit, dir, progress: d.open, position: d.center.clone(), ...(typeof d.data.params?.['openSfx'] === 'string' ? { openSfx: d.data.params['openSfx'] } : {}), ...(typeof d.data.params?.['openSfxGain'] === 'number' ? { openSfxGain: d.data.params['openSfxGain'] } : {}) });
+          this.deps.events.emit('door:move', { id: d.data.id, kit: d.data.kit, dir, progress: d.open, position: d.center.clone(), ...(typeof d.data.params?.['openSfx'] === 'string' ? { openSfx: d.data.params['openSfx'] } : {}), ...(typeof d.data.params?.['openSfxGain'] === 'number' ? { openSfxGain: d.data.params['openSfxGain'] } : {}), ...(d.data.params?.['openSfxFixed'] === true ? { openSfxFixed: true } : {}) });
         }
         d.open = dir === 'open' ? Math.min(d.target, d.open + speed) : Math.max(d.target, d.open - speed);
         const e = d.open * d.open * (3 - 2 * d.open);

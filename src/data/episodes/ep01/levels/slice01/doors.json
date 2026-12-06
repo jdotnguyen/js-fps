@@ -223,7 +223,8 @@
       "unlockOn": "valve:r10_main",
       "params": {
         "openSfx": "heavyBulkheadOpen",
-        "openSfxGain": 5.5
+        "openSfxGain": 1.5,
+        "openSfxFixed": true
       }
     },
     {

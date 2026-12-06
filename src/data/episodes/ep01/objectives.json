@@ -170,7 +170,7 @@
     "required": false,
     "area": "hydroponics",
     "target": "map:hydro_map",
-    "highlight": "map:hydro_map",
+    "highlight": "prop:hydro_map_station",
     "startOn": {
       "event": "map:areaEntered",
       "match": {
@@ -189,7 +189,7 @@
     "required": false,
     "area": "dive_bay",
     "target": "map:dive_map",
-    "highlight": "map:dive_map",
+    "highlight": "prop:dive_map_station",
     "startOn": {
       "event": "map:areaEntered",
       "match": {
@@ -208,7 +208,7 @@
     "required": false,
     "area": "admin",
     "target": "map:admin_map",
-    "highlight": "map:admin_map",
+    "highlight": "prop:admin_map_station",
     "startOn": {
       "event": "map:areaEntered",
       "match": {

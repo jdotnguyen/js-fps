@@ -6,6 +6,8 @@ import {
   DIM_TAU,
   FlashlightRange,
   MAX_STEP,
+  NEAR_GAIN,
+  NEAR_HALF,
   NEAR_MIN,
   NEAR_REF,
   nearScale,
@@ -25,6 +27,14 @@ test('near light is capped: the centre surface never gets more light than at NEA
     prev = s;
   }
   assert.ok(nearScale(0.1) <= nearScale(NEAR_MIN), 'inside NEAR_MIN the scale does not rise either');
+});
+
+test('up close the beam is half as strong again, easing back to the cap by NEAR_REF', () => {
+  const k = (d: number): number => (Math.max(d, NEAR_MIN) / NEAR_REF) ** 2;
+  for (const d of [NEAR_MIN, 0.9, NEAR_HALF]) assert.ok(Math.abs(nearScale(d) - k(d) * NEAR_GAIN) < 1e-12, `d ${d}`);
+  assert.ok(Math.abs(nearScale(NEAR_REF - 1e-9) - 1) < 1e-6, 'continuous at NEAR_REF');
+  const mid = (NEAR_HALF + NEAR_REF) / 2;
+  assert.ok(nearScale(mid) > k(mid) * NEAR_GAIN && nearScale(mid) < k(mid), 'eased between');
 });
 
 test('far surfaces get the full beam', () => {

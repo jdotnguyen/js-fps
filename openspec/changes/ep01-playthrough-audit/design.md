@@ -295,6 +295,24 @@ In `r10_ambush`:
 - **The one call-site change:** `session.ts:2364` becomes `(e) => roomAudio?.flashlightClick(e.on)`. Section C owns that line, because Section C owns `session.ts`. Until it lands, the default `on = true` keeps every press audible.
 - **Docs:** update the `player.ts` and generator rows in `docs/audio-assets.md`. `CREDITS.md` does not change, because these are generated clips and the doc requires credits only for clips from elsewhere.
 
+### D21. Lab B intercom quieter
+
+The `labb` intercom in R03 drops from `level` 1.76 to 1.1, so Voss's scene is not drowned. The global `INTERCOM_FX` overdrive stays as it is.
+
+### D22. Closer flashlight dimming
+
+`nearScale` gains a second factor: 0.5 at or inside `NEAR_HALF` (1.3 m), eased by smoothstep to 1 at `NEAR_REF`. It stays continuous and never rises as the surface nears, and the cap of D17 still holds. Colour is untouched.
+
+### D23. Map terminals glow as a whole, and the drop blackout is black
+
+- **Map glow:** an objective's `map:<stationId>` highlight draws guidance's small 0.9x0.7 panel, which is only a sliver of the terminal the player sees. The three map objectives now highlight `prop:<id>` on the room's `map_station` prop (`hydro_map_station`, `dive_map_station`, `admin_map_station`, set as `params.id`). Their `target` stays `map:`. The highlight table already keeps geometry for `prop:` refs the objective tables name.
+- **Drop blackout:** at the Lab B lights-off moment the screen fades to black (`fade` to 1 over 0.03 s) and the R04 fog volume goes to density 0. When the emergency lights return, `fade` goes to 0 over 0.05 s and the fog goes back to 1.05. Audio and subtitles are unaffected (the fade overlay sits under the subtitles). A skip runs both ends of the pair, so it ends clear.
+
+### D24. Flashlight clicks in levels, and the R10 bulkhead heard from both sides
+
+- **Clicks:** `roomAudio` only exists in the demo room, so levels played nothing. `session.ts` now calls `playFlashlightClick(audio, on)` (`src/audio/flashlightClick.ts`) when there is no `roomAudio`, with the demo room keeping its own call so there is no double click. The samples decode in the ordinary gameplay load.
+- **Bulkhead:** a door param `openSfxFixed: true` plays the `openSfx` clip with no position, so occlusion cannot mute it from one side. `D_R10_R11` sets it, with `openSfxGain` 1.5 (was 5.5 positional).
+
 ### D20. File ownership across the four sections
 
 Each file belongs to one section, as listed at the top of each section in `tasks.md`. The overlaps are resolved like this:

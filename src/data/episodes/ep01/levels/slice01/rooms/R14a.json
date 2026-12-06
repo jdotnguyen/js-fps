@@ -34,7 +34,8 @@
         13.69
       ],
       "params": {
-        "area": "ADMIN"
+        "area": "ADMIN",
+        "id": "admin_map_station"
       }
     },
     {

@@ -28,7 +28,8 @@
       ],
       "rot": 270,
       "params": {
-        "area": "DIVE_BAY"
+        "area": "DIVE_BAY",
+        "id": "dive_map_station"
       }
     },
     {

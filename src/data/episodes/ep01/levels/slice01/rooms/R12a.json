@@ -35,7 +35,8 @@
       ],
       "rot": 180,
       "params": {
-        "area": "HYDROPONICS"
+        "area": "HYDROPONICS",
+        "id": "hydro_map_station"
       }
     },
     {

@@ -98,3 +98,16 @@ test('stopAll fades and clears active door voices', () => {
   doors.stopAll(0.2);
   assert.equal(engine.played[0]!.stoppedWith, 0.2);
 });
+
+test('a door with openSfxFixed plays its open sound at the player, not at the door (heard the same from both sides)', () => {
+  const engine = new MockDoorAudioEngine();
+  engine.durations.set('doorBulkheadOpen', 1.85);
+  engine.durations.set('heavyBulkheadOpen', 4);
+  const doors = new DoorAudio(engine);
+  const pos = new THREE.Vector3(3, 1.2, -4);
+  doors.onMove({ id: 'D1', kit: 'bulkhead', dir: 'open', progress: 0, position: pos, openSfx: 'heavyBulkheadOpen', openSfxGain: 1.5, openSfxFixed: true });
+  doors.onMove({ id: 'D2', kit: 'bulkhead', dir: 'open', progress: 0, position: pos, openSfx: 'heavyBulkheadOpen', openSfxGain: 1.5 });
+  assert.equal(engine.played[0]!.opts.position, undefined);
+  assert.equal(engine.played[0]!.opts.gain, 1.5);
+  assert.deepEqual(engine.played[1]!.opts.position, pos);
+});
