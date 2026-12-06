@@ -242,28 +242,6 @@ begins.
 - **WHEN** the same `mauled` kill runs once with the stare brought forward and once without
 - **THEN** every beat after the approach begins at the same time in both runs
 
-### Requirement: Mauled kill beats play in order
-The R08 `mauled` kill SHALL play these beats in order: plead, impale, carry, slam, throw, still. During plead the victim
-backs away and the attacker walks to her. The slam beat SHALL hit the victim's head on its target three times. Other
-`mauled` styles (such as the Stalker's) SHALL play their own authored beats in the order their data lists them. As with
-other kinds, a sequence step SHALL be able to start when each beat begins.
-
-#### Scenario: Beat order
-- **WHEN** the R08 kill runs from start to end
-- **THEN** the beats begin in the order plead, impale, carry, slam, throw, still
-
-#### Scenario: Three slams
-- **WHEN** the slam beat plays
-- **THEN** the victim's head strikes the slam target three separate times, each with its own impact sound and blood
-
-#### Scenario: Script reacts to an impact
-- **WHEN** a slam impact lands
-- **THEN** a sequence step waiting on that impact runs within the same frame
-
-#### Scenario: Another mauled style
-- **WHEN** a Stalker `mauled` style lists the beats freeze, strike, pin, still
-- **THEN** they begin in that order, each when the one before it ends
-
 ### Requirement: The attacker only takes hold when it has walked into reach
 A beat in which the attacker first takes hold of the victim SHALL begin only once the attacker has walked to within arm's
 reach of her. While a `mauled` kill runs, the attacker SHALL never be placed instantly at a new position; only a skip or a
@@ -278,29 +256,17 @@ restore may place it.
 - **THEN** it never moves more than 0.3 m between two frames
 
 ### Requirement: The attacker is in contact with the victim
-From the impale beat until the throw releases her, the attacker's body SHALL stand within arm's reach of the victim's body.
-No blood from the attack SHALL start at a point more than 0.4 m from the victim's body.
+From the impale beat until the toss releases her, and again from the stab until the throw releases her, the attacker's body
+SHALL stand within arm's reach of the victim's body. No blood from the attack SHALL start at a point more than 0.4 m from
+the victim's body.
 
 #### Scenario: No attack from across the room
-- **WHEN** the distance between the attacker's holding hand or claw and the victim's body is sampled at each frame of the impale, carry and slam beats
+- **WHEN** the distance between the attacker's holding blade or claw and the victim's body is sampled at each frame of the impale, carry, stab and roar beats, once the hold has drawn her in
 - **THEN** it never exceeds 0.25 m
 
 #### Scenario: Blood starts on her
 - **WHEN** any spray, spurt or chunk is thrown during a `mauled` kill
 - **THEN** it starts within 0.4 m of the victim's body
-
-### Requirement: The attacker holds the victim
-While the attacker holds the victim, the held part of her body SHALL stay at the attacker's hand or claw, and the rest of her
-body SHALL hang from that point. She SHALL be held impaled through the torso on its claw during impale and carry, and by the
-head during slam.
-
-#### Scenario: Carried on the claw
-- **WHEN** the attacker walks during the carry beat
-- **THEN** the victim's torso stays within 0.1 m of the attacker's claw at every frame
-
-#### Scenario: Held for the slams
-- **WHEN** the slam beat plays
-- **THEN** the victim's head stays within 0.1 m of the attacker's gripping hand between impacts
 
 ### Requirement: The throw lands where it is aimed
 The throw beat SHALL release the victim and carry her body to a named point on a glass partition. Her head or shoulders
@@ -320,16 +286,6 @@ body SHALL cross the pane.
 - **WHEN** the throw beat ends
 - **THEN** the victim's head or upper back touched the pane within 0.3 m of the aimed point
 - **AND** her body comes to rest on the floor against the base of the pane, and is not moved again by the kill
-
-### Requirement: The victim's voice worsens with each beat
-A `mauled` kill SHALL let each beat name the victim's line or sound. Across the slam beat, her voice SHALL go from a full
-scream, to a cut-off cry, to a wet gasp, and be silent after the third impact. She SHALL make no voiced sound after the slam
-beat apart from at most two breaths.
-
-#### Scenario: Silenced by the third slam
-- **WHEN** the third slam impact lands
-- **THEN** any line the victim is speaking stops within 0.2 s
-- **AND** no scream or word from her plays for the rest of the kill
 
 ### Requirement: Glass marks follow contact
 During any kill, blood and damage on a glass partition SHALL appear only on the pane the victim touches, at the point where
@@ -379,18 +335,6 @@ square or flat-coloured specks.
 #### Scenario: Reduced gore
 - **WHEN** gore is set to reduced
 - **THEN** the drops keep the same shape and are dark, with fewer of them
-
-### Requirement: The view to the slam stays clear
-Until the throw beat, no blood on the struck pane SHALL cover the straight line from the middle of the viewing strip to the
-victim's head on the slam target. Gore SHALL stop at the pane's own face and never show on the player's side.
-
-#### Scenario: Watching the slams
-- **WHEN** the player looks through the centre pane at the slam target from the viewing strip during the slam beat
-- **THEN** the victim's head and the attacker's arm are not hidden by blood on the glass
-
-#### Scenario: Nothing on Jay's side
-- **WHEN** any blood is thrown during the R08 kill
-- **THEN** none of it appears on the corridor side of the medbay glass
 
 ### Requirement: The Lab B kill runs on a fixed clock
 From the moment Okafor's question ends, each beat of the Lab B kill from panic to the end of still SHALL begin at the same
@@ -571,3 +515,66 @@ toward a mark (where a sound came from), holds for the authored time, and turns 
 #### Scenario: Glass falls behind the victim
 - **WHEN** a sequence asks the Stalker to notice at a mark where a glass just broke
 - **THEN** its head reaches the mark's direction within 0.2 s, it holds for the authored time, and the next beat begins at its authored time
+
+### Requirement: The victim's voice follows the beats
+A `mauled` kill SHALL let each beat name the victim's line or sound. In the R08 kill she SHALL scream as she is thrown,
+cut off as she lands; whimper as she crawls; scream once at the down-stab; and make no voiced sound from the roar to the
+end of the kill.
+
+#### Scenario: Cut off by the landing
+- **WHEN** her body lands from the toss
+- **THEN** any line she is speaking stops within 0.2 s
+
+#### Scenario: Silent on the blade
+- **WHEN** the roar beat begins
+- **THEN** no scream, whimper or word from her plays for the rest of the kill
+
+### Requirement: The attacker holds the victim on its blade
+While the attacker holds the victim, the held part of her body SHALL stay at the attacker's hand or claw, and the rest of her
+body SHALL hang from that point. In the R08 kill she SHALL be held impaled through the torso on its blade during impale and
+carry, and pinned on its blade by the back during stab and roar.
+
+#### Scenario: Carried on the claw
+- **WHEN** the attacker lifts her during the carry beat
+- **THEN** the victim's torso stays within 0.1 m of the attacker's blade at every frame
+
+#### Scenario: Raised for the roar
+- **WHEN** the roar beat plays
+- **THEN** the victim's torso stays within 0.1 m of the attacker's blade while the blade rises, and her body is lifted off the floor
+
+### Requirement: Mauled kill beats play in their authored order
+The R08 `mauled` kill SHALL play these beats in order: plead, beg, windup, impale, carry, toss, crawl, stab, roar, throw,
+still. During plead the victim backs away and the attacker walks to her. The toss SHALL throw her off the attacker's blade
+onto the floor; it SHALL NOT strike glass. Other `mauled` styles (such as the Stalker's) SHALL play their own authored
+beats in the order their data lists them. As with other kinds, a sequence step SHALL be able to start when each beat
+begins.
+
+#### Scenario: Beat order
+- **WHEN** the R08 kill runs from start to end
+- **THEN** the beats begin in the order plead, beg, windup, impale, carry, toss, crawl, stab, roar, throw, still
+
+#### Scenario: Tossed onto the floor
+- **WHEN** a toss event names a floor mark and a flight time
+- **THEN** the victim's body leaves the attacker's hold, follows an arc to that mark over that time, never moving more than 0.5 m between two frames, and rests on the floor there
+- **AND** her landing counts as an impact: her voice is cut and a sequence step waiting on the impact runs within the same frame
+
+#### Scenario: Script reacts to an impact
+- **WHEN** an impact lands
+- **THEN** a sequence step waiting on that impact runs within the same frame
+
+#### Scenario: Another mauled style
+- **WHEN** a Stalker `mauled` style lists the beats freeze, strike, pin, still
+- **THEN** they begin in that order, each when the one before it ends
+
+### Requirement: The view to her stays clear
+Until the throw beat, no blood on the centre pane SHALL cover the straight line from the middle of the viewing strip to the
+victim's head where she lands from the toss and where she crawls. Gore SHALL stop at the pane's own face and never show on
+the player's side.
+
+#### Scenario: Watching the crawl
+- **WHEN** the player looks through the centre pane at her from the viewing strip during the crawl and the stab
+- **THEN** her head and the attacker's arm are not hidden by blood on the glass
+
+#### Scenario: Nothing on Jay's side
+- **WHEN** any blood is thrown during the R08 kill
+- **THEN** none of it appears on the corridor side of the medbay glass

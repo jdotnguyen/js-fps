@@ -25,7 +25,7 @@ Lines on one channel SHALL play one after another in the order the sequence says
 - **THEN** the three lines play in that order with a brief pause between them and never overlap
 
 #### Scenario: PA over the banter
-- **WHEN** the quarantine PA plays during the walk with Giles and Okafor
+- **WHEN** the gallery lockdown PA plays during the drop while the squad are talking
 - **THEN** it starts at once over their lines, as before
 
 ### Requirement: A speaker never talks over themself

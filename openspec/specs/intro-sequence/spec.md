@@ -82,7 +82,7 @@ Ruiz and Sung SHALL come off the sub together. Ruiz goes first and Sung queues b
 - **THEN** the arch shows a pass and she walks on without a wand scan
 
 ### Requirement: Squad arrival through the checkpoint
-After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through one at a time. Okafor SHALL greet Jay while he is still walking in from the airlock, and Jay answers before Okafor reaches the counter. Giles SHALL get a line in as the pair close in. Each then stops at the counter in front of Jay, then walks through the arch. Okafor SHALL pass cleanly. Giles SHALL set the arch off with his multitool, which happens every morning: the guard sighs, Okafor gets a dry line, and the beat stays warm, with no hint of illness. Both SHALL then wait on the station side near the booth's open side.
+After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through one at a time. Okafor SHALL greet Jay while he is still walking in from the airlock, and Jay answers before Okafor reaches the counter. Giles SHALL NOT speak on the walk in. Each then stops at the counter in front of Jay, then walks through the arch. Both SHALL pass the arch cleanly, with no alarm and no banter about it. Both SHALL then wait on the station side near the booth's open side. Okafor SHALL turn to face Giles for his call to go to the kitchen, because he is saying it to Giles about Jay.
 
 #### Scenario: One at a time
 - **WHEN** Okafor and Giles arrive
@@ -94,7 +94,7 @@ After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through 
 
 #### Scenario: Giles speaks as they close in
 - **WHEN** Giles follows Okafor in from the airlock
-- **THEN** his line about Jay's posture plays during the walk in, before the guard's line greeting Okafor at the arch
+- **THEN** no line of his plays before the guard greets Okafor at the arch
 
 #### Scenario: Straight on to the arch
 - **WHEN** the guard has greeted Okafor at the arch
@@ -102,11 +102,11 @@ After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through 
 
 #### Scenario: Giles sets off the arch
 - **WHEN** Giles walks through the arch
-- **THEN** the arch alarms, the guard and Okafor each react with a line, and Giles walks on to the station side
+- **THEN** the arch shows a pass with the pass sound, no alarm sounds, no one speaks about it, and Giles walks on to the station side
 
 #### Scenario: Banter on the station side
 - **WHEN** both squadmates have passed the arch
-- **THEN** the only talk left on the station side is Okafor's call to go to the kitchen
+- **THEN** the only talk left on the station side is Okafor's call to go to the kitchen, said turned toward Giles
 
 ### Requirement: Speaker shots at the post and in the kitchen
 While Jay stands at his post, and in the Commons once the entrance pan has landed on Bram, the view SHALL ease to each speaker who has a body as their line starts, taking about 0.6–1.0 s. When Jay speaks to someone named as the line's addressee, the view SHALL ease to that person instead. Jay's other lines and speakers without a body SHALL keep the current shot. Two exchanges are exceptions. While Sung talks with Jay at the counter, the view SHALL track Sung, and other speakers' lines SHALL NOT turn it. During the squad's walk in from the airlock to the counter, the view SHALL track Okafor in the same way. The speaker shot SHALL resume after each exception ends.
@@ -142,42 +142,8 @@ During a framed or speaker shot, the mouse SHALL push the view at most 6° off t
 - **WHEN** the player moves the mouse hard during a framed shot
 - **THEN** the view moves no more than 6° off the aim and returns to it once the mouse is still
 
-### Requirement: Walk to the kitchen on rails
-When Jay leaves the booth, he SHALL walk on rails from his post to the kitchen in R02, leaving by the booth's open side. Giles and Okafor walk ahead to the kitchen counter. During the walk, the quarantine PA SHALL play over the squad's banter.
-
-#### Scenario: The walk
-- **WHEN** Okafor's kitchen line ends
-- **THEN** Jay walks on rails from `post_front` to `kitchen_stand`, and the squad arrives at the counter
-
-#### Scenario: Blocked walk
-- **WHEN** Jay's walk is blocked and he has not arrived within the walk's timeout
-- **THEN** he is placed at `kitchen_stand` and the intro continues
-
-#### Scenario: PA over the banter
-- **WHEN** the quarantine PA plays during the walk
-- **THEN** it plays at once over the squad's lines, and both subtitles show together with the PA above
-
-### Requirement: Heading shot on the walk
-As Jay leaves the booth, the speaker shot SHALL end. From there until Jay walks into the Commons, the view SHALL face a point a little ahead along Jay's route at eye height and turn smoothly with the route. The mouse SHALL push the view up to about 35° sideways and 26° vertically. The view SHALL hold for about 0.5 s after the mouse stops, then settle back over about 1 s.
-
-#### Scenario: Facing where the rails go
-- **WHEN** Jay walks the route's turn into the Commons without touching the mouse
-- **THEN** the view turns with the route and stays facing ahead
-
-#### Scenario: Looking around
-- **WHEN** the player pushes the mouse to look at a speaker beside the route
-- **THEN** the view moves up to the leeway limit and does not snap to the speaker
-
-#### Scenario: Letting go
-- **WHEN** the player stops moving the mouse after looking aside
-- **THEN** the view holds for about 0.5 s, then settles back to facing ahead
-
-#### Scenario: Speakers do not steer the walk view
-- **WHEN** a squadmate's line starts during the walk
-- **THEN** the view does not turn to them
-
 ### Requirement: Kitchen scene
-In the kitchen, Bram greets the squad and serves them, then Priya comes in, sends Okafor to sit and teases Giles before she offers Jay a coffee. The squad wait at the counter until Jay walks into the Commons, and Bram's greeting starts then. As Jay comes through the Commons door, the view SHALL stop facing along the route, ease to the left side of the room, pan steadily from left to right across the crew at their tables, then turn back to the left to Bram, in about 5 s. The view SHALL NOT carry on round to the right to reach Bram. Bram's greeting SHALL start once the view is on him. From then on the view SHALL follow each speaker in turn, Priya included, as speaker shots. The TAG FM radio SHALL start when Jay reaches the kitchen.
+In the kitchen, Bram serves the squad without speaking, then Priya comes in, sends Okafor to sit and offers Jay a coffee. As Jay comes into the Commons, the view SHALL ease to the left side of the room, pan steadily from left to right across the crew at their tables, then turn back to the left to Bram, in about 5 s. The view SHALL NOT carry on round to the right to reach Bram. From the end of the pan, the view SHALL follow each speaker in turn, Priya included, as speaker shots. The TAG FM radio SHALL start when Jay reaches the kitchen.
 
 #### Scenario: Walking in
 - **WHEN** Jay comes through the Commons door
@@ -188,9 +154,13 @@ In the kitchen, Bram greets the squad and serves them, then Priya comes in, send
 - **WHEN** the pan has reached the right side of the room, at any point on Jay's walk to `kitchen_stand`
 - **THEN** the view turns left to Bram and never turns right past the pan's right end
 
+#### Scenario: Bram says nothing
+- **WHEN** the kitchen scene plays from the pan to the end of the intro
+- **THEN** no line of Bram's plays
+
 #### Scenario: Bram greets once he is in view
 - **WHEN** the squad reach the counter before Jay is in the Commons
-- **THEN** Bram's greeting waits until Jay has walked in and the view has landed on Bram
+- **THEN** Bram does not start serving until Jay has walked in, and he serves without a greeting or any other line
 
 #### Scenario: From the coffee to Priya
 - **WHEN** Giles has his mug
@@ -201,7 +171,7 @@ In the kitchen, Bram greets the squad and serves them, then Priya comes in, send
 - **THEN** the view turns to her, and then follows whoever speaks
 
 #### Scenario: Priya turns to Jay
-- **WHEN** Giles has answered Priya about his coffee count
+- **WHEN** Priya has said she has been practising Okafor's line
 - **THEN** Priya moves to offer Jay a mug, with no other exchange between
 
 #### Scenario: Radio
@@ -209,15 +179,19 @@ In the kitchen, Bram greets the squad and serves them, then Priya comes in, send
 - **THEN** the TAG FM radio starts playing in the Commons
 
 ### Requirement: Bram serves the squad
-Bram SHALL already be making coffee when Giles and Okafor come in. They SHALL walk round him and settle back against the counter, turned toward each other. Bram SHALL hand Okafor a mug beside him, then take a tight route round to Giles's far side, so Jay sees the hand-off side-on, before going back to his station. Bram's pour, walk to Giles, and mug hand-offs SHALL overlap with the surrounding kitchen banter so dialogue does not stall in silence while he walks.
+Bram SHALL already be making coffee when Giles and Okafor come in. They SHALL walk round him and settle back against the counter, turned toward each other. Bram SHALL hand Okafor a mug beside him, then take a tight route round to Giles's far side, so Jay sees the hand-off side-on, before going back to his station. He SHALL serve without speaking, and his service SHALL run during the Commons pan, so no long silence is left before Priya comes in.
 
 #### Scenario: Coffee for the squad
-- **WHEN** the squad are at the counter and Bram's greeting is done
-- **THEN** Bram hands Okafor a mug, then moves cleanly around to Giles's far side while Okafor and Giles exchange lines, handing Giles his mug side-on so both hold their mugs leaning back against the counter
+- **WHEN** the squad are at the counter and Jay has walked into the Commons
+- **THEN** Bram hands Okafor a mug, then moves cleanly around to Giles's far side, handing Giles his mug side-on so both hold their mugs leaning back against the counter
 
 #### Scenario: No long silent stall before Giles receives coffee
-- **WHEN** Okafor thanks Bram for his mug
-- **THEN** Bram is already moving around to Giles's far side and delivers Giles's mug without an extended silent detour or an abrupt torso lean
+- **WHEN** the pan lands on Bram
+- **THEN** Bram is already serving or has served, and Priya comes in once Giles holds his mug, without an extended silent wait
+
+#### Scenario: Served flag
+- **WHEN** Bram hands Giles his mug, or the intro is skipped
+- **THEN** `bram_coffee_served` is set
 
 ### Requirement: Coffee hand-off
 The intro's last beat SHALL be a framed shot of Priya holding out a mug, with a "Take coffee" interact prompt. Taking the mug, or waiting 6 s, SHALL end the hand-off with the mug in Jay's hand. Priya then leaves for the medical bay after a closing exchange. She SHALL walk away from Jay toward the Observation Gallery door, and SHALL be taken off-stage the moment she is out of the player's view, without stopping anywhere first.
@@ -239,11 +213,15 @@ The intro's last beat SHALL be a framed shot of Priya holding out a mug, with a 
 - **THEN** she is taken off-stage at once, mid-walk, and is no longer in the Commons, the Observation Gallery or any doorway
 
 ### Requirement: End of the intro
-When the intro ends, control SHALL return in the Commons, the `cp_intro` checkpoint SHALL save, and these flags SHALL be set: `introSeen`, `pa_quarantine_played`, `priya_met`, and `radio_place` = `commons`. The morning briefing is a separate sequence and SHALL NOT start as part of the intro.
+When the intro ends, control SHALL return in the Commons, the `cp_intro` checkpoint SHALL save, and these flags SHALL be set: `introSeen`, `priya_met`, and `radio_place` = `commons`. The intro SHALL NOT play the quarantine PA or set `pa_quarantine_played`. The morning briefing is a separate sequence and SHALL NOT start as part of the intro.
 
 #### Scenario: Watched to the end
 - **WHEN** the intro finishes
 - **THEN** the player has control in the Commons, `cp_intro` is saved, and all of the listed flags are set
+
+#### Scenario: No quarantine PA in the intro
+- **WHEN** the intro is watched through or skipped at any point
+- **THEN** `pa_quarantine_01` has not played and `pa_quarantine_played` is not set
 
 ### Requirement: Letterbox bars while on rails
 Black bars SHALL show at the top and bottom of the screen, each 11% of viewport height, whenever a sequence is running and the player is on rails (movement locked, or a scripted walk active). They SHALL fade in and out over 0.6 s, or crossfade in 0.15 s with reduced motion. Saving SHALL be disabled while on rails.
@@ -346,8 +324,8 @@ The intro SHALL avoid multi-second dead-air stalls between docking, checkpoint, 
 - **THEN** Sung looks toward Jay rather than toward the dock guard
 
 #### Scenario: Kitchen banter crosses between three or more speakers
-- **WHEN** Giles remarks to Okafor about Priya (`intro_giles_10`), Priya offers coffee to Jay (`intro_priya_05`), or Okafor and Giles wrap up with Jay (`intro_okafor_09`, `intro_giles_14`)
-- **THEN** each speaker looks at their intended addressee (Okafor or Jay) rather than at the previous speaker
+- **WHEN** Okafor answers Priya (`intro_okafor_07`), Priya offers coffee to Jay (`intro_priya_05`), or Okafor wraps up with Jay (`intro_okafor_09`)
+- **THEN** each speaker looks at their intended addressee rather than at the previous speaker
 
 #### Scenario: Skipped intro keeps exact end state
 - **WHEN** the intro is skipped at any point after the pacing and gaze updates
@@ -383,3 +361,30 @@ From a new game until the Lab B drop, Jay's pistol SHALL be out of view entirely
 #### Scenario: Debug jumps
 - **WHEN** a developer jumps into the level with `?jump=drop`
 - **THEN** no pistol is in view, and a jump to any later stage starts armed
+
+### Requirement: Jay walks to the Commons himself
+Once Okafor has called the squad to the kitchen, the intro SHALL give Jay free movement and free look, with no weapons, no flashlight and no interact, and no letterbox bars. Giles and Okafor SHALL walk ahead to the kitchen counter and talk on the way. When Jay walks into the Commons, the intro SHALL take control back, run the Commons pan and walk him to `kitchen_stand`. The intro SHALL stay skippable throughout.
+
+#### Scenario: Free on the way
+- **WHEN** Okafor's kitchen line ends and the squad sets off
+- **THEN** Jay can walk and look freely, no letterbox bars show, and he cannot draw a weapon, switch on the flashlight or use anything
+
+#### Scenario: The squad talks as they walk ahead
+- **WHEN** Jay follows the squad toward the Commons
+- **THEN** Giles's eggs banter with Jay and his ring-three pump line play as Giles and Okafor walk to the counter
+
+#### Scenario: Entering the Commons
+- **WHEN** Jay walks into the Commons
+- **THEN** his movement locks, the last opening credit and the episode card show, the Commons pan plays, and he is walked on to `kitchen_stand`
+
+#### Scenario: Dawdling
+- **WHEN** Jay has not walked into the Commons 45 s after being given control
+- **THEN** the intro takes control and walks him to `kitchen_stand`, and the Commons pan plays as he comes through the door
+
+#### Scenario: Blocked walk
+- **WHEN** Jay's walk to `kitchen_stand` is blocked and he has not arrived within the walk's timeout
+- **THEN** he is placed at `kitchen_stand` and the intro continues
+
+#### Scenario: Skip during the free walk
+- **WHEN** the intro is skipped while Jay is walking to the Commons on his own
+- **THEN** the end state matches watching the intro through

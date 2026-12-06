@@ -175,14 +175,6 @@ moves away, within the security office.
 - **WHEN** the player walks from the back of the security office to the viewing strip during the rescue
 - **THEN** the glass layer is louder at the strip than at the back of the room
 
-### Requirement: Her motif returns in the aftermath
-In the aftermath, the Priya motif SHALL play once more, slower and detuned, under the silence, and SHALL end before
-Okafor's first aftermath line, which he speaks while walking to the console.
-
-#### Scenario: The last time
-- **WHEN** the aftermath begins
-- **THEN** the Priya motif plays slower and detuned, and has stopped before "I told her she was fine." starts
-
 ### Requirement: Bus events cue only live scores
 A game event SHALL cue only a score that is loaded and has not been released or begun fading out. A game event SHALL NOT
 load or restart a score. A sequence's score step SHALL load or start a score as before.

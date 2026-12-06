@@ -59,17 +59,6 @@ Sung and Ruiz SHALL NOT attend the morning briefing and SHALL NOT enter R03. Aft
 - **WHEN** Heins says `brief_heins_02`
 - **THEN** the briefing goes straight on to `brief_heins_03` with no reply from Sung
 
-### Requirement: Gallery door locks during the briefing with a spoken cue
-Once Jay, Giles, and Okafor are inside R03 after Heins's opening beat, Heins SHALL speak a voiced line instructing them to lock the door behind them (`brief_heins_door`, recorded on her pinned voice and model), and `D_R02_R03` SHALL close and lock for the remainder of the briefing. If Jay stepped back out into the Commons before the door locks, `D_R02_R03` SHALL NOT lock him outside. When the briefing ends or is skipped, `D_R02_R03` SHALL return to unlocked (`closed`).
-
-#### Scenario: Normal briefing inside R03
-- **WHEN** Jay remains in R03 as Giles and Okafor enter
-- **THEN** Heins tells them to lock the door, `D_R02_R03` closes and locks, and `D_R02_R03` unlocks when the briefing finishes
-
-#### Scenario: Jay steps back out before the lock cue
-- **WHEN** Jay backs out into R02 before the lock step runs
-- **THEN** `D_R02_R03` does not lock Jay outside R03
-
 ### Requirement: Objectives update live during the briefing
 The briefing objective (`obj_briefing`) SHALL start as soon as the intro ends and complete when `briefing_gallery` starts. The three morning round objectives (`round_hydro`, `round_dive`, `round_admin`) SHALL activate as Heins assigns them on `brief_heins_05`, rather than waiting until after her dismissal line.
 
@@ -81,8 +70,8 @@ The briefing objective (`obj_briefing`) SHALL start as soon as the intro ends an
 `briefing_gallery` SHALL remain skippable via the hold-to-skip control. Skipping at any point SHALL leave the same end state as watching to completion: `briefingSeen` set, `obj_briefing` done, all three round objectives active, `D_R02_R03` unlocked (`closed`), Giles and Okafor at their briefing marks inside R03, remaining lines marked played, and `cp_briefing` saved.
 
 #### Scenario: Skipping mid-briefing while the door is locked
-- **WHEN** the player skips `briefing_gallery` after `D_R02_R03` has locked
-- **THEN** `D_R02_R03` unlocks, `briefingSeen` is true, all three round objectives are active, and `cp_briefing` is saved
+- **WHEN** the player skips `briefing_gallery` while Heins is speaking (the door is never locked now, so a skip at any point counts)
+- **THEN** `D_R02_R03` is unlocked, `briefingSeen` is true, all three round objectives are active, and `cp_briefing` is saved
 
 ### Requirement: Commons dawdle reminder does not force player onto rails
 If Jay lingers in the Commons before entering R03, Giles MAY call out a verbal reminder and walk toward the gallery door, but the game SHALL NOT lock Jay's movement or walk him to the door on rails.
@@ -90,3 +79,14 @@ If Jay lingers in the Commons before entering R03, Giles MAY call out a verbal r
 #### Scenario: Lingering in the Commons for over 90 seconds
 - **WHEN** Jay stays in R02 for 90 seconds after the intro without entering R03
 - **THEN** Giles calls out a reminder, and Jay retains full movement and look control with no letterbox bars
+
+### Requirement: The gallery door stays unlocked during the briefing
+`briefing_gallery` SHALL NOT lock `D_R02_R03`, play a lock click, or ask anyone to lock the door. Jay SHALL be able to leave the gallery during the briefing. Heins SHALL give Giles his ring-three pump job in one exchange: her med-checks line ending "Giles...", then his "Let me guess. Ring three pump.", then she goes straight on to Jay's rounds.
+
+#### Scenario: Normal briefing inside R03
+- **WHEN** Jay remains in R03 as Giles and Okafor walk in and the briefing plays through
+- **THEN** `D_R02_R03` is never locked and no lock-the-door line plays
+
+#### Scenario: The pump job
+- **WHEN** Giles has said "Let me guess. Ring three pump."
+- **THEN** Heins's next line is Jay's rounds (`brief_heins_05`), with no reply about the pump from either of them
