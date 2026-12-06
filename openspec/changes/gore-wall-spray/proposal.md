@@ -9,7 +9,7 @@ Severed limbs often land without leaving any blood. A piece marks only its first
 - A ring-buffered layer of photographic blood decals in `GoreSystem`. It is one instanced mesh over a small atlas built from `public/assets/textures/blood/` (spatters and fresh puddles). It has a fixed cap, recycles the oldest decal first, and is freed by `clear()` and `dispose()`. In reduced gore it uses a dark, red-free variant.
 - Severed pieces mark where they land. A floor or prop-top landing leaves a growing puddle and a spatter at any speed, once per piece. A wall strike leaves a spatter. A piece that comes to rest without having marked a floor or top leaves the puddle where it lies. The physics backend reports up to four contacts per piece instead of only the first; the landing sound still plays once. The ballistic floor model now reports its first floor contact too.
 - These photographic decals replace the procedural splat ring (`MAX_IMPACT_MARKS`) for piece impacts. Pools from a sever point, glass marks and drop marks are unchanged.
-- A player shot that hits a body traces on past the hit. If a wall face is within 2 m behind the hit along the shot, blood spatter sprays onto that face: a few decals spread around the point and kept within the face, with a cap per shot. Squad and enemy shots never spray. Doors and glass panes are skipped.
+- A player shot that hits a body traces on past the hit. If a wall face is within 2 m behind the hit along the shot, blood spatter sprays onto that face: a few decals spread around the point and kept within the face, with a cap per shot. Squad and enemy shots never spray. Doors, glass panes and solids under 2 m tall (railings, counters) are skipped.
 
 ## Capabilities
 

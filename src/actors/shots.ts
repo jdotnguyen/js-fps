@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { HitResult } from './damage.ts';
 import type { BodyHit } from './humanoid.ts';
 import type { Aabb, ColliderQuery } from './motor.ts';
+import { WALL_BOX_HEIGHT } from './bloodDecals.ts';
 
 /**
  * Player hitscan (ADR-0005 "Firing and hits"): rays from the camera centre with spread, tested
@@ -36,6 +37,23 @@ export interface ShotTargets {
   applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string, coreDamage?: number): HitResult | null;
 }
 
+/** How far behind a body the player shot a wall face still takes blood spray (m; spec blood-decals). */
+export const SPRAY_REACH = 2;
+
+/** A wall face behind a body hit that the hit's blood sprays onto (spec blood-decals, gore-wall-spray D5). */
+export interface WallSpray {
+  /** Where the pellet's line, continued past the body, meets the face. */
+  point: THREE.Vector3;
+  /** Unit normal of the face, toward the shooter (an axis: the colliders are axis-aligned boxes). */
+  normal: THREE.Vector3;
+  /** The pellet's direction. */
+  dir: THREE.Vector3;
+  /** Metres from the body hit to the face (at most `SPRAY_REACH`). */
+  gap: number;
+  /** The collider box the face belongs to. */
+  box: Aabb;
+}
+
 export interface ShotReport {
   /** Pellets that hit a body. */
   bodyHits: number;
@@ -43,24 +61,64 @@ export interface ShotReport {
   perBody: Map<BodyHit['humanoid'], number>;
   /** Nearest world impact of the first pellet, if it hit a wall (for sparks and decals). */
   wall: THREE.Vector3 | null;
+  /** The player's body hits with a wall face close behind, in pellet order (empty for anyone else's shot). */
+  sprays: WallSpray[];
 }
 
-/** Distance along a normalised ray to the first collider, or Infinity. Uses `raycast` when the world has one. */
-export function rayWorld(world: ColliderQuery, o: THREE.Vector3, d: THREE.Vector3, max: number): number {
-  const fast = (world as { raycast?: (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, m: number) => { distance: number } | null }).raycast;
+/** The first collider along a normalised ray within `max`: its box and distance, or null. */
+export function rayWorldHit(world: ColliderQuery, o: THREE.Vector3, d: THREE.Vector3, max: number): { distance: number; box: Aabb } | null {
+  const fast = (world as { raycast?: (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, m: number) => { distance: number; collider: Aabb } | null }).raycast;
   if (typeof fast === 'function') {
     const hit = fast.call(world, o.x, o.y, o.z, d.x, d.y, d.z, max);
-    return hit ? hit.distance : Infinity;
+    return hit ? { distance: hit.distance, box: hit.collider } : null;
   }
   const ex = o.x + d.x * max;
   const ez = o.z + d.z * max;
   const boxes = world.query(Math.min(o.x, ex), Math.min(o.z, ez), Math.max(o.x, ex), Math.max(o.z, ez), []);
-  let best = Infinity;
+  let best: { distance: number; box: Aabb } | null = null;
   for (const b of boxes) {
     const t = rayAabb(o, d, b);
-    if (t !== null && t <= max && t < best) best = t;
+    if (t !== null && t <= max && (!best || t < best.distance)) best = { distance: t, box: b };
   }
   return best;
+}
+
+/** Distance along a normalised ray to the first collider, or Infinity. Uses `raycast` when the world has one. */
+export function rayWorld(world: ColliderQuery, o: THREE.Vector3, d: THREE.Vector3, max: number): number {
+  return rayWorldHit(world, o, d, max)?.distance ?? Infinity;
+}
+
+/**
+ * The outward normal of the face of `box` a ray travelling along `dir` entered at `point` (gore-wall-spray D6): of the
+ * faces that look back against the ray, the one whose plane is nearest the point.
+ */
+export function entryNormal(box: Aabb, point: THREE.Vector3, dir: THREE.Vector3, out = new THREE.Vector3()): THREE.Vector3 {
+  const p = [point.x, point.y, point.z];
+  const d = [dir.x, dir.y, dir.z];
+  let best = Infinity;
+  out.set(0, 0, 0);
+  for (let k = 0; k < 3; k++) {
+    const dk = d[k]!;
+    if (Math.abs(dk) < 1e-9) continue;
+    // A ray going +k enters through the min face (normal -k); going -k, through the max face.
+    const face = dk > 0 ? box.min[k]! : box.max[k]!;
+    const gap = Math.abs(p[k]! - face);
+    if (gap < best) {
+      best = gap;
+      out.set(0, 0, 0).setComponent(k, dk > 0 ? -1 : 1);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether blood may spray onto `box` (gore-wall-spray D7): only a wall-height solid (`WALL_BOX_HEIGHT`; a railing's or
+ * a counter's collision box is not its visible shape, and spray on it would hang in the air), never a door (it opens)
+ * and never a glass partition (glass has its own marks and clear view bands).
+ */
+export function sprayable(box: Aabb): boolean {
+  const b = box as Aabb & { tag?: string; acoustic?: string };
+  return box.max[1] - box.min[1] >= WALL_BOX_HEIGHT && !(b.tag?.startsWith('door:') ?? false) && !b.acoustic;
 }
 
 function rayAabb(o: THREE.Vector3, d: THREE.Vector3, b: Aabb): number | null {
@@ -107,9 +165,10 @@ export function fireShot(
   by = 'player',
   spreadRad?: number,
 ): ShotReport {
-  const report: ShotReport = { bodyHits: 0, perBody: new Map(), wall: null };
+  const report: ShotReport = { bodyHits: 0, perBody: new Map(), wall: null, sprays: [] };
   // Trace the whole shell against the same body pose before a pellet can sever a part or kill it.
   const impacts: { hit: BodyHit; dir: THREE.Vector3 }[] = [];
+  const player = by === 'player';
   const spread = spreadRad !== undefined ? Math.max(0, spreadRad) : spec.hip + (spec.aim - spec.hip) * Math.min(1, Math.max(0, aimBlend));
   side.crossVectors(view, up);
   if (side.lengthSq() < 1e-8) side.set(1, 0, 0);
@@ -124,7 +183,8 @@ export function fireShot(
       q.setFromAxisAngle(axis, tilt);
       ray.applyQuaternion(q).normalize();
     }
-    const wall = rayWorld(world, origin, ray, spec.range);
+    const solid = rayWorldHit(world, origin, ray, spec.range);
+    const wall = solid ? solid.distance : Infinity;
     const limit = Math.min(wall, spec.range);
     const hit = targets.raycast(origin, ray, limit);
     if (!hit) {
@@ -132,6 +192,12 @@ export function fireShot(
       continue;
     }
     impacts.push({ hit, dir: ray.clone() });
+    // The player's hit sprays the wall face close behind the body (spec blood-decals; only walls, design D6, D7).
+    if (player && solid && wall - hit.distance <= SPRAY_REACH && sprayable(solid.box)) {
+      const point = origin.clone().addScaledVector(ray, wall);
+      const normal = entryNormal(solid.box, point, ray);
+      if (Math.abs(normal.y) < 0.5 && normal.lengthSq() > 0) report.sprays.push({ point, normal, dir: ray.clone(), gap: Math.max(0, wall - hit.distance), box: solid.box });
+    }
   }
   for (const { hit, dir } of impacts) {
     const f = spec.falloff;

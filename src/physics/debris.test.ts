@@ -16,6 +16,7 @@ const ctx = new Proxy({} as Record<string | symbol, unknown>, {
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => ctx, style: {} }) };
 
 const { GoreSystem, MAX_DEBRIS } = await import('../actors/gore.ts');
+const { WALL_DECAL_STANDOFF } = await import('../actors/bloodDecals.ts');
 const { Rng } = await import('../core/rng.ts');
 type Gore = InstanceType<typeof GoreSystem>;
 
@@ -145,24 +146,28 @@ test('every piece is at rest and asleep within 6 s of being severed', async () =
   world.destroy();
 });
 
+/** Blood decals made in play, split into wall spatters (facing -X, the test wall) and landing puddles. */
+function marks(gore: Gore): { wall: ReturnType<Gore['bloodDecals']['list']>; puddles: ReturnType<Gore['bloodDecals']['list']> } {
+  const all = gore.bloodDecals.list();
+  return { wall: all.filter((d) => d.normal.x < -0.95), puddles: all.filter((d) => d.kind === 'puddle') };
+}
+
 test('a head striking a wall leaves a splat on the wall where it hit, and a limb landing leaves a pool', async () => {
   const { world, gore } = await setup();
   sever(gore, new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(9, 0.5, 0), 0, 0.11);
   run(world, gore, 0.5);
-  assert.equal(gore.impactMarkCount, 1, 'one splat');
-  const splat = gore.group.children.find((c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).renderOrder === 2)!;
-  assert.ok(Math.abs(splat.position.x - 1) < 0.01, `on the wall face (x ${splat.position.x.toFixed(3)})`);
-  assert.ok(splat.position.y > 1.2 && splat.position.y < 1.8, `at the height it struck (${splat.position.y.toFixed(2)} m)`);
-  const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(splat.quaternion);
-  assert.ok(facing.x < -0.95, 'facing back into the room');
+  const { wall } = marks(gore);
+  assert.equal(wall.length, 1, 'one splat');
+  const splat = wall[0]!;
+  assert.ok(splat.at.x < 1 && splat.at.x > 1 - WALL_DECAL_STANDOFF - 0.01, `on the wall face, in front of its relief (x ${splat.at.x.toFixed(3)})`);
+  assert.ok(splat.at.y > 1.2 && splat.at.y < 1.8, `at the height it struck (${splat.at.y.toFixed(2)} m)`);
 
-  const pools = (): THREE.Object3D[] => gore.group.children.filter((c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).renderOrder === 1);
-  const before = pools().length;
   sever(gore, new THREE.Vector3(-3.4, 2.2, 0), new THREE.Vector3(0, -2, 0), 0.6, 0.05);
   run(world, gore, 1);
-  const added = pools().slice(before);
+  // The head lands on the floor meanwhile: only the marks by the bench are the leg's.
+  const added = marks(gore).puddles.filter((d) => d.at.x < -2);
   assert.equal(added.length, 1, 'one pool');
-  assert.ok(Math.abs(added[0]!.position.y - 0.804) < 0.01, `on the bench top, not the floor (${added[0]!.position.y.toFixed(3)} m)`);
+  assert.ok(Math.abs(added[0]!.at.y - 0.804) < 0.01, `on the bench top, not the floor (${added[0]!.at.y.toFixed(3)} m)`);
   world.destroy();
 });
 
@@ -172,9 +177,50 @@ test('an impact mark respects the gore clip plane', async () => {
   gore.burst(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), 1, false, { axis: 'x', at: 0.5, keep: 'below' });
   sever(gore, new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(9, 0.5, 0), 0, 0.11);
   run(world, gore, 0.5);
-  const splat = gore.group.children.find((c) => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).renderOrder === 2)!;
-  assert.ok(splat.position.x <= 0.51, `kept on the allowed side (x ${splat.position.x.toFixed(3)})`);
+  const splat = marks(gore).wall[0]!;
+  assert.ok(splat.at.x <= 0.51, `kept on the allowed side (x ${splat.at.x.toFixed(3)})`);
   world.destroy();
+});
+
+test('a slow limb that touches a wall before it falls still marks the floor where it lands (the R10 door chop)', async () => {
+  const { world, gore } = await setup();
+  // A forearm against the wall (its far end touching the face at x = 1), drifting into it at 0.6 m/s, 1.2 m up.
+  sever(gore, new THREE.Vector3(0.6, 1.2, 0), new THREE.Vector3(0.6, 0, 0), 0.35, 0.05);
+  run(world, gore, 2);
+  const { wall, puddles } = marks(gore);
+  assert.equal(wall.length, 0, 'too slow to splat the wall');
+  assert.equal(puddles.length, 1, 'one landing mark');
+  assert.ok(Math.abs(puddles[0]!.at.y) < 0.01, `on the floor (${puddles[0]!.at.y.toFixed(3)} m)`);
+  world.destroy();
+});
+
+test('a limb that bounces before it settles leaves one landing mark', async () => {
+  const { world, gore } = await setup();
+  sever(gore, new THREE.Vector3(-1, 2.5, 0), new THREE.Vector3(0.5, 3, 0), 0.6, 0.05);
+  run(world, gore, STATIC_AFTER + 0.5);
+  assert.equal(marks(gore).puddles.length, 1);
+  world.destroy();
+});
+
+test('with physics off a piece marks where it lands, once', () => {
+  const gore = new GoreSystem(new Rng('floor-marks'), () => 0.5);
+  sever(gore, new THREE.Vector3(0, 2, 0), new THREE.Vector3(1, 0, 0), 0.6, 0.05);
+  for (let i = 0; i < 300; i++) gore.update(STEP);
+  const { puddles } = marks(gore);
+  assert.equal(puddles.length, 1);
+  assert.ok(Math.abs(puddles[0]!.at.y - 0.5) < 0.01, `on the floor height (${puddles[0]!.at.y.toFixed(3)} m)`);
+});
+
+test('a piece that comes to rest without reporting a floor contact leaves its mark where it lies', () => {
+  const gore = new GoreSystem(new Rng('rest-mark'), () => 0);
+  // A backend that reports nothing and lays the piece to rest at once (a contact the engine never reported).
+  gore.setDebrisBackend({ name: 'silent', add() {}, release() {}, update: (pieces) => pieces.forEach((p) => (p.asleep = true)) });
+  sever(gore, new THREE.Vector3(1, 0.85, 2), new THREE.Vector3(), 0.5, 0.05);
+  for (let i = 0; i < 30; i++) gore.update(STEP);
+  const { puddles } = marks(gore);
+  assert.equal(puddles.length, 1, 'one mark, not one per frame');
+  assert.ok(Math.abs(puddles[0]!.at.y - 0.804) < 0.01, `under the piece, on what it lies on (${puddles[0]!.at.y.toFixed(3)} m)`);
+  assert.ok(Math.abs(puddles[0]!.at.z - 2) < 1e-6 && puddles[0]!.at.x >= 1 - 1e-6 && puddles[0]!.at.x <= 1.5 + 1e-6, 'under the piece');
 });
 
 test('over the cap the oldest piece fades and its body is freed; reduced mode makes no bodies', async () => {

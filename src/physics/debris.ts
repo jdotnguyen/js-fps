@@ -5,9 +5,9 @@
  * probe), CCD on so a shotgun-speed limb cannot tunnel through a wall, mass from its length. The body's origin is
  * the piece object's origin, so the body transform is written straight back to the object.
  *
- * - First impact: the first contact with something that is not another piece is reported once, with the point and
- *   surface normal from a raycast along the piece's path (the engine's contact point can be a rough guess on the
- *   first touch), for pools and splats.
+ * - Impacts: the first `MAX_IMPACT_REPORTS` contacts with something that is not another piece are reported, each with
+ *   the point and surface normal from a raycast along the piece's path (the engine's contact point can be a rough
+ *   guess on the first touch), for landing marks and spatters; the landing sound plays for the first only.
  * - Settling: the engine's own sleeping, and a hard cutoff at `STATIC_AFTER` seconds that makes the body fixed, so a
  *   piece at rest never costs step time again but other pieces still land on it.
  * - Restarts: `PhysicsWorld.reset()` destroys the engine. Pieces from an earlier generation are left where they lie,
@@ -32,13 +32,16 @@ const ANGULAR_DAMPING = 0.6;
 const SPIN_SCALE = 0.6;
 /** A locked piece the player touches simulates again for this long before it locks once more (s). */
 export const WAKE_TIME = 2;
+/** Surface contacts of one piece reported for marks; its landing sound is the first one's only (gore-wall-spray D12). */
+export const MAX_IMPACT_REPORTS = 4;
 
 interface Tracked {
   piece: DebrisPiece;
   body: BodyHandle;
   collider: ColliderHandle;
   generation: number;
-  impacted: boolean;
+  /** Surface contacts reported so far, up to `MAX_IMPACT_REPORTS` (gore-wall-spray D12). */
+  impacts: number;
   frozen: boolean;
   /** Seconds simulated since it was severed or last woken; at `STATIC_AFTER` it is made static. */
   activeFor: number;
@@ -185,7 +188,7 @@ export function physicsDebris(world: PhysicsWorld, landed?: (hit: DebrisImpact) 
         body,
         collider,
         generation,
-        impacted: false,
+        impacts: 0,
         frozen: false,
         activeFor: 0,
         prevVel: { x: piece.velocity.x, y: piece.velocity.y, z: piece.velocity.z },
@@ -199,20 +202,23 @@ export function physicsDebris(world: PhysicsWorld, landed?: (hit: DebrisImpact) 
     update(pieces, dt, impacts) {
       dropStale();
       const e = world.engine;
-      // First impacts from the step that just ran (the world steps before gore updates).
+      // Impacts from the step that just ran (the world steps before gore updates): the first few surface contacts of
+      // each piece, so one that touches a door before it falls still reports the floor (gore-wall-spray D12).
       for (const c of world.contacts()) {
         const ta = byCollider.get(c.a);
         const tb = byCollider.get(c.b);
         if (ta && tb) continue; // Piece on piece: no mark, and both keep waiting for a real surface.
         const t = ta ?? tb;
-        if (!t || t.impacted) continue;
-        t.impacted = true;
+        if (!t || t.impacts >= MAX_IMPACT_REPORTS) continue;
+        const first = t.impacts === 0;
+        t.impacts++;
         // Contact normals point from a toward b; the surface's outward normal points toward the piece.
         const n = ta ? { x: -c.normal.x, y: -c.normal.y, z: -c.normal.z } : c.normal;
         const hit = impact(t, c.point, n, c.exact);
         if (!hit) continue;
         impacts(hit);
-        landed?.(hit);
+        // The thud is heard once, for the first contact (severed-debris "A landing piece is heard").
+        if (first) landed?.(hit);
       }
       for (const piece of pieces) {
         const t = tracked.get(piece);

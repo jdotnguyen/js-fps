@@ -110,8 +110,10 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     d.camera.getWorldPosition(tmp);
     d.camera.getWorldDirection(view);
     const spreadRad = d.accuracy?.spreadRad;
-    const { wall } = director.playerShot(weapon, tmp, view, d.player.aimBlend, Math.random, spreadRad);
+    const { wall, sprays } = director.playerShot(weapon, tmp, view, d.player.aimBlend, Math.random, spreadRad);
     d.accuracy?.onShot(weapon);
+    // Blood from the bodies it hit sprays the walls close behind them (spec blood-decals; player shots only).
+    if (sprays.length) d.ctx.gore.wallSpray(sprays);
     if (wall) ev.emit('weapon:impact', { weapon, x: wall.x, y: wall.y, z: wall.z, dx: view.x, dy: view.y, dz: view.z });
   });
   // Crouched steps make no noise the infected can hear.

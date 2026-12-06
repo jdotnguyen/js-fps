@@ -36,7 +36,11 @@ One shot SHALL add at most 6 spatter decals, however many pellets hit bodies in 
 - **THEN** at most 6 spatter decals are added for that shot
 
 ### Requirement: Spray stays on the wall face
-Spray SHALL land only on a vertical face of a static wall or prop. It SHALL NOT land on a door, on a glass pane, on a floor or on a ceiling, and a spatter decal SHALL NOT hang past the edge of the face it is on.
+Spray SHALL land only on a vertical face of a static, wall-height solid (at least 2 m tall). It SHALL NOT land on a door, a glass pane, a railing or other low solid, a floor or a ceiling. A spatter decal SHALL NOT hang past the edge of the face it is on.
+
+#### Scenario: Body at a railing
+- **WHEN** the player shoots an infected standing in front of a handrail with the room's wall further behind
+- **THEN** no spatter hangs in the air at the railing
 
 #### Scenario: Body in a doorway
 - **WHEN** the player shoots a body standing in front of a closed door

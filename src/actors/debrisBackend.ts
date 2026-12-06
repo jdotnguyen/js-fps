@@ -22,9 +22,12 @@ export interface DebrisPiece {
   dispose: () => void;
   /** The backend moving this piece (set by `GoreSystem.addDebris`). */
   backend: DebrisBackend;
+  /** It has left its landing mark on a floor or prop top, and its spatter on a wall (gore-wall-spray D10, D11). */
+  landMarked?: boolean;
+  wallMarked?: boolean;
 }
 
-/** Where a piece first struck something, for marks (design D5): world point, surface normal, approach speed. */
+/** Where a piece struck something, for marks (design D5): world point, surface normal, approach speed. */
 export interface DebrisImpact {
   piece: DebrisPiece;
   point: THREE.Vector3;
@@ -37,7 +40,7 @@ export interface DebrisBackend {
   readonly name: string;
   /** Take over a new piece at its current world transform. */
   add(piece: DebrisPiece): void;
-  /** Move the backend's live, non-fading pieces by `dt`; report first impacts through `impacts`. */
+  /** Move the backend's live, non-fading pieces by `dt`; report their impacts with surfaces through `impacts`. */
   update(pieces: readonly DebrisPiece[], dt: number, impacts: (hit: DebrisImpact) => void): void;
   /** Stop simulating a piece (it starts fading, or is cleared); its object stays where it is. */
   release(piece: DebrisPiece): void;
@@ -47,16 +50,20 @@ const GRAVITY = 9.8;
 export const DEBRIS_SLEEP_AFTER = 3;
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** The original debris model (ADR-0006): gravity, spin and a bounce off `floorY`. No walls, no impacts. */
+/**
+ * The original debris model (ADR-0006): gravity, spin and a bounce off `floorY`. No walls. Its first floor contact is
+ * reported as an impact, so a piece marks where it lands at once (gore-wall-spray D12).
+ */
 export function floorDebris(floorY: (x: number, z: number) => number): DebrisBackend {
   const tmp = new THREE.Vector3();
   const tmpAxis = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
+  const reported = new WeakSet<DebrisPiece>();
   return {
     name: 'floor',
     add() {},
     release() {},
-    update(pieces, dt) {
+    update(pieces, dt, impacts) {
       for (const d of pieces) {
         if (d.asleep) continue;
         if (d.age > DEBRIS_SLEEP_AFTER + 2) {
@@ -86,6 +93,10 @@ export function floorDebris(floorY: (x: number, z: number) => number): DebrisBac
         }
         const floor = floorY(lx, lz) + d.radius;
         if (lowest < floor) {
+          if (!reported.has(d)) {
+            reported.add(d);
+            impacts({ piece: d, point: new THREE.Vector3(lx, floor - d.radius, lz), normal: UP.clone(), speed: Math.max(0, -d.velocity.y) });
+          }
           o.position.y += floor - lowest;
           if (d.velocity.y < 0) d.velocity.y *= -0.22;
           d.velocity.x *= 0.72;

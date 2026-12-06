@@ -12,7 +12,7 @@ The photographic CC0 blood textures (`public/assets/textures/blood/*.webp`, 512 
 
 **Goals:** photographic blood wherever a severed piece lands (any speed, any backend) or strikes a wall; spatter on a wall within 2 m behind a body the player shoots; a fixed budget, freed with gore; a red-free reduced-gore variant; no new per-frame cost when nothing bleeds.
 
-**Non-goals:** spray from squad or enemy shots; spray on floors, ceilings, doors or glass; changing sever-point pools, glass marks, drop marks or body stains; clearing gore on restart (gore keeps today's lifetime).
+**Non-goals:** spray from squad or enemy shots; spray on floors, ceilings, doors, glass or solids under 2 m; changing sever-point pools, glass marks, drop marks or body stains; clearing gore on restart (gore keeps today's lifetime).
 
 ## Decisions
 
@@ -46,11 +46,12 @@ A reduced decal keeps the texture's alpha, so the shape stays. Its colour is rep
 
 ### D7. What is never sprayed
 Never sprayed:
+- **Boxes under 2 m tall (`WALL_BOX_HEIGHT`).** A collision box is not always the visible shape. The browser check found this: spray from a body at the R09 tunnel walkway landed on a handrail's box and hung in the air between the rails. Counters, crates and railings are left out, so spray goes only on walls and wall-height solids.
 - **Door colliders (`tag` starting with `door:`).** The door opens and the decal would hang in the air.
 - **Glass partitions (`acoustic` set).** Glass has its own crack and mark system, and authored clear view bands that spray must not cover.
 - **Player-only boxes.** The ray already skips these.
 
-All other colliders are static (room walls and props). A box with no tag (a `BoxColliders` test world) counts as a wall.
+All other colliders are static. A wall-height box with no tag (a `BoxColliders` test world) counts as a wall. When a body stands at a railing, the shot's line stops at the railing's box, so the wall further behind gets no spray either. That is accepted.
 
 ### D8. Spray shape and cap
 At most `WALL_SPRAY_PER_SHOT = 6` decals per shot. The first spraying pellet gets 2 or 3 decals and each further pellet 1, until the cap. A shotgun at point blank reaches 6, and a pistol hit makes 2 or 3.
@@ -60,7 +61,7 @@ Size and spread grow with the gap, because blood spreads with distance. The size
 ### D9. Kept on the face, in front of the relief
 `clampToFace` keeps the whole decal on the struck box face. It moves the centre in from the face's edges by half the decal size, and shrinks the decal to the face when the face is smaller. Spray beside a doorway never hangs in the opening.
 
-The standoff from the face is `WALL_DECAL_STANDOFF = 0.064` m for a box at least 2 m tall: a wall, whose relief stands up to 0.06 m (panels and trim, `WALL_RELIEF`) in front of its collider face, plus `DECAL_STANDOFF` (0.004). Shorter boxes (props) get 0.006 m. A test asserts the bound against `WALL_RELIEF`, so it cannot fall behind the kit.
+The standoff from the face is `WALL_DECAL_STANDOFF = 0.064` m for a box at least 2 m tall: a wall, whose relief stands up to 0.06 m (panels and trim, `WALL_RELIEF`) in front of its collider face, plus `DECAL_STANDOFF` (0.004). Shorter boxes (props) would get 0.006 m, but D7 keeps spray off them. A test asserts the bound against `WALL_RELIEF`, so it cannot fall behind the kit.
 
 Pilasters (0.16 m) can still cover part of a decal. That is accepted, because the runtime has no wall-tile lookup. Each new decal also stands a further `(slot % 8) * 0.0008` m out, so overlapping decals do not z-fight.
 
@@ -99,7 +100,7 @@ Gore clips are infinite axis-aligned planes, kept in a registry from scripted ki
   - The reduced variant draws no red (the shader constant is neutral, and the instance flag is set).
   - `entryNormal` on each face.
   - `clampToFace`.
-  - Spray only within 2 m, only for `player`, never on doors, glass or floors.
+  - Spray only within 2 m, only for `player`, never on doors, glass, railings or floors.
   - At most 6 per shot.
   - A slow, door-touching limb leaves a landing mark (physics test room).
   - A resting piece with no reported contact gets a mark.

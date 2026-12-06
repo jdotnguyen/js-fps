@@ -4,11 +4,14 @@ import { CRACK_VARIANTS, createCrackMaterial } from '../render/glassCrack.ts';
 import { clearOfBand, clipCoord, sameClip, type ClearBand, type GoreClip } from './goreClip.ts';
 import { floorDebris, type DebrisBackend, type DebrisImpact, type DebrisPiece } from './debrisBackend.ts';
 import { ManualCaster, RigidCaster, shadowCasters } from '../render/shadowCasters.ts';
+import { BloodDecals, WALL_DECAL_STANDOFF, type SprayTarget } from './bloodDecals.ts';
+import { SPRAY_REACH } from './shots.ts';
 
 /**
  * Severing effects (ADR-0006): rigid debris, fluid spurts and floor pools. One instance per
  * scene, shared by every humanoid. Budgets from ADR-0015: 24 debris, decals kept well
- * under the 64 total.
+ * under the 64 total. The photographic blood decals made in play (landing marks, wall spray)
+ * are one instanced mesh with a ring of their own (`bloodDecals.ts`, gore-wall-spray D1, D2).
  */
 
 export type GoreMode = 'full' | 'reduced';
@@ -56,10 +59,10 @@ const GRAVITY = 9.8;
 const FADE_TIME = 0.6;
 const MAX_CLIPS = 16;
 const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
-/** A piece must strike a surface at least this fast (m/s) to leave a mark where it lands. */
-const IMPACT_MARK_SPEED = 1.5;
-/** Splats from pieces striking walls, ring-buffered apart from the glass marks. */
-export const MAX_IMPACT_MARKS = 12;
+/** A piece landing at least this fast (m/s) splashes standing water there (its blood mark needs no speed, gore-wall-spray D10). */
+const SPLASH_SPEED = 1.5;
+/** A piece must strike a wall at least this fast (m/s) to leave a spatter there (gore-wall-spray D10). */
+export const WALL_MARK_SPEED = 1;
 
 export interface Emitter {
   /** Object the spurt is attached to (a stump bone or a debris piece). */
@@ -252,6 +255,39 @@ function onFloorUnderMist<T extends THREE.Material>(mat: T): T {
   return mat;
 }
 
+const _probe = new THREE.Vector3();
+const _scale = new THREE.Vector3();
+
+/** A piece's length (m, world): from its first probe to its last. */
+function pieceLength(d: DebrisPiece): number {
+  const first = d.probes[0];
+  const last = d.probes[d.probes.length - 1];
+  if (!first || !last) return 0;
+  d.object.getWorldScale(_scale);
+  return first.distanceTo(last) * _scale.x;
+}
+
+/**
+ * The surface point under a piece at rest (gore-wall-spray D11): under its lowest probe, on whichever is higher of the
+ * level floor there and the bottom of the piece, so a piece on a bench marks the bench top.
+ */
+export function restPoint(d: DebrisPiece, floorY: (x: number, z: number) => number, out: THREE.Vector3): THREE.Vector3 {
+  const o = d.object;
+  o.updateWorldMatrix(true, false);
+  o.getWorldScale(_scale);
+  let lowest = Infinity;
+  out.setFromMatrixPosition(o.matrixWorld);
+  for (const p of d.probes) {
+    _probe.copy(p).applyMatrix4(o.matrixWorld);
+    if (_probe.y < lowest) {
+      lowest = _probe.y;
+      out.copy(_probe);
+    }
+  }
+  out.y = Math.max(floorY(out.x, out.z), (Number.isFinite(lowest) ? lowest : out.y) - d.radius * _scale.x);
+  return out;
+}
+
 export class GoreSystem {
   mode: GoreMode = 'full';
   /** Something came down on a floor (a piece, a chunk): standing water splashes there (standing-water spec). */
@@ -355,6 +391,9 @@ export class GoreSystem {
     }
     this.group.add(this.chunkMesh);
     this.unregisterCaster = shadowCasters.add(this.shadowCaster);
+    // Photographic blood decals (gore-wall-spray D1): their own rng, so they never shift the rest of gore's stream.
+    this.decals = new BloodDecals(new Rng('gore-blood-decals'));
+    this.group.add(this.decals.mesh);
 
     const tex = poolTexture();
     const pool = (color: number): THREE.MeshStandardMaterial =>
@@ -391,6 +430,8 @@ export class GoreSystem {
       if (m.alphaMap) textures.add(m.alphaMap);
       if (m.normalMap) textures.add(m.normalMap);
     }
+    // The blood decal atlas is uploaded with the level's textures (gore-wall-spray D3).
+    textures.add(this.decals.atlas);
     return [...textures];
   }
 
@@ -439,43 +480,74 @@ export class GoreSystem {
     this.debrisBackend = backend ?? this.floorBackend;
   }
 
-  /** Splats left where pieces struck walls and props: their own ring, so they never push out authored glass marks. */
-  private readonly impactMarks: THREE.Mesh[] = [];
-  private impactCursor = 0;
+  /** Photographic blood decals made in play: landing marks and wall spray, one ring (gore-wall-spray D1, D2). */
+  private readonly decals: BloodDecals;
 
-  /** Where a piece first strikes something: a pool on a floor or prop top, a splat on a wall (severed-debris spec). */
+  /**
+   * Where a piece strikes something (severed-debris "Marks follow the real landing point", gore-wall-spray D10): on a
+   * floor or prop top its landing mark at any speed, once per piece; on a wall a spatter at `WALL_MARK_SPEED` or faster,
+   * once per piece; nothing on a ceiling.
+   */
   private markImpact(hit: DebrisImpact): void {
-    if (hit.speed < IMPACT_MARK_SPEED) return;
+    const piece = hit.piece;
     const at = this.tmp.copy(hit.point);
     // The same clip planes as spray and chunks: a mark never lands on the far side of a gore clip's glass.
     for (const clip of this.clips) at[clip.axis] = clipCoord(clip, at[clip.axis], 0)[0];
-    const size = Math.min(0.6, 0.18 + hit.piece.radius * 2 + hit.speed * 0.02);
     if (hit.normal.y > 0.6) {
-      this.onLand?.(at.x, at.y, at.z, size);
-      this.pool(at, size * 0.8, this.mode === 'reduced', at.y);
+      if (hit.speed >= SPLASH_SPEED) this.onLand?.(at.x, at.y, at.z, Math.min(0.6, 0.18 + piece.radius * 2 + hit.speed * 0.02));
+      if (piece.landMarked) return;
+      piece.landMarked = true;
+      this.landMark(at, piece);
       return;
     }
     if (hit.normal.y < -0.6) return; // A ceiling: drips would come from the spray, not a mark.
-    let m = this.impactMarks.length < MAX_IMPACT_MARKS ? undefined : this.impactMarks[this.impactCursor];
-    if (!m) {
-      m = new THREE.Mesh(this.glassPlane, this.glassMaterials().splat);
-      m.renderOrder = 2;
-      this.group.add(m);
-      this.impactMarks.push(m);
-    } else {
-      this.impactCursor = (this.impactCursor + 1) % MAX_IMPACT_MARKS;
-    }
-    const mats = this.glassMaterials();
-    m.material = this.mode === 'reduced' ? mats.reduced : mats.splat;
-    m.position.copy(at).addScaledVector(hit.normal, 0.004);
-    m.lookAt(m.position.x + hit.normal.x, m.position.y + hit.normal.y, m.position.z + hit.normal.z);
-    m.rotateZ(this.rng.range(0, Math.PI * 2));
-    m.scale.set(size, size, 1);
+    if (piece.wallMarked || hit.speed < WALL_MARK_SPEED) return;
+    piece.wallMarked = true;
+    const size = Math.min(0.7, 0.3 + piece.radius * 2 + hit.speed * 0.03);
+    // No collider box comes with an impact: a wall is assumed, and the spatter stands in front of its relief (D9).
+    at.addScaledVector(hit.normal, WALL_DECAL_STANDOFF);
+    this.decals.stamp({ at, normal: hit.normal, kind: 'spatter', size, dark: this.mode === 'reduced', grow: 0.1 });
   }
 
-  /** Impact splats currently placed (tests). */
-  get impactMarkCount(): number {
-    return this.impactMarks.length;
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly markAt = new THREE.Vector3();
+  private readonly restAt = new THREE.Vector3();
+
+  /**
+   * A piece's landing mark on the surface at `at` (a floor or prop top): a puddle that spreads under it and a spatter
+   * beside it. Under standing water, a blood cloud instead (gore-wall-spray D10).
+   */
+  private landMark(at: THREE.Vector3, piece: DebrisPiece): void {
+    const length = pieceLength(piece);
+    const size = Math.min(0.75, Math.max(0.3, 0.3 + length * 0.45));
+    const dark = this.mode === 'reduced';
+    const level = this.waterLevelAt?.(at.x, at.z) ?? null;
+    if (level !== null && at.y < level - 0.02) {
+      this.pool(at, size, dark, at.y);
+      return;
+    }
+    const p = this.markAt.copy(at);
+    p.y += 0.004;
+    this.decals.stamp({ at: p, normal: this.up, kind: 'puddle', size: size * 0.8, dark, grow: 1.6 });
+    const a = this.rng.range(0, Math.PI * 2);
+    const d = size * this.rng.range(0.25, 0.5);
+    p.x += Math.cos(a) * d;
+    p.z += Math.sin(a) * d;
+    this.decals.stamp({ at: p, normal: this.up, kind: 'spatter', size: size * this.rng.range(0.9, 1.3), dark, grow: 0.12 });
+  }
+
+  /** Blood decals made in play (tests): how many, and each one's centre, normal, size, kind and reduced flag. */
+  get bloodDecals(): BloodDecals {
+    return this.decals;
+  }
+
+  /**
+   * Blood sprayed from a player's shot onto the wall faces behind the bodies it hit (`ShotReport.sprays`, spec
+   * blood-decals): at most `WALL_SPRAY_PER_SHOT` decals, red-free in reduced gore. Returns how many were placed.
+   */
+  wallSpray(targets: readonly SprayTarget[]): number {
+    if (targets.length === 0) return 0;
+    return this.decals.spray(targets, this.mode === 'reduced', SPRAY_REACH);
   }
 
   get activePools(): number {
@@ -776,6 +848,7 @@ export class GoreSystem {
     this.updateEmitters(dt);
     this.updateParticles(dt);
     this.updateChunks(dt);
+    this.decals.update(dt);
     for (const m of this.glassMarks) {
       if (m.age >= m.run) continue;
       m.age = Math.min(m.run, m.age + dt);
@@ -807,9 +880,7 @@ export class GoreSystem {
       d.dispose();
     }
     this.debris.length = 0;
-    for (const m of this.impactMarks) m.removeFromParent();
-    this.impactMarks.length = 0;
-    this.impactCursor = 0;
+    this.decals.clear();
     this.emitters.length = 0;
     for (const p of this.pools) p.mesh.removeFromParent();
     this.pools.length = 0;
@@ -918,6 +989,16 @@ export class GoreSystem {
       list.push(d);
     }
     for (const [backend, list] of this.backendPieces) if (list.length) backend.update(list, dt, this.onImpact);
+    // A piece at rest that never reported a floor or top contact leaves its landing mark where it lies (D11).
+    for (const list of this.backendPieces.values()) {
+      for (const d of list) {
+        if (!d.asleep || d.landMarked || d.fading >= 0) continue;
+        d.landMarked = true;
+        const at = restPoint(d, this.floorY, this.restAt);
+        for (const clip of this.clips) at[clip.axis] = clipCoord(clip, at[clip.axis], 0)[0];
+        this.landMark(at, d);
+      }
+    }
   }
 
   private readonly ePos = new THREE.Vector3();
@@ -1114,6 +1195,7 @@ export class GoreSystem {
     (this.chunkMesh.material as THREE.Material).dispose();
     this.glassPlane.dispose();
     this.streakPlane.dispose();
+    this.decals.dispose();
     const mats: THREE.MeshStandardMaterial[] = [this.poolMats.full, this.poolMats.reduced];
     if (this.cloudMats) mats.push(this.cloudMats.full, this.cloudMats.reduced);
     if (this.glassMats) mats.push(...Object.values(this.glassMats));
