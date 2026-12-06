@@ -282,7 +282,7 @@ A level spawn point SHALL accept optional `missingLimbs` (an array of severable 
 
 #### Scenario: A rusher with an authored opening charge
 - **WHEN** a rusher is configured to charge its target on spawn
-- **THEN** its initial unobstructed pursuit sustains a running gait until attack range or interruption, with footsteps and forward motion matching the stride
+- **THEN** it rouses at once, without the groaning pause, and its initial unobstructed pursuit sustains a running gait until attack range or interruption, with footsteps and forward motion matching the stride
 - **AND** ordinary rushers retain their existing movement tuning
 
 #### Scenario: Invalid severable region fails validation

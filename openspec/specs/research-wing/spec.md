@@ -525,7 +525,8 @@ taken off stage only while Josh cannot see him. From the alarm on, the Specimen 
 Pruitt SHALL report on the radio that the keeper's hatch is open with its seal cut, Kerrigan SHALL tell him not to go
 in, and Pruitt SHALL report the vault empty, then be cut off mid-scream by a heavy thump from the juggernaut at the exact moment his voice stops. Josh is not on
 that channel: Pruitt's lines SHALL come out of the radio on Kerrigan's chest, with a growl and the thump through it. The
-growl and the thump SHALL also sound from the Specimen Vault, and the thump SHALL shake the view of a Josh near it. Kerrigan SHALL shout
+growl and the thump SHALL also sound from the Specimen Vault, and the thump SHALL shake the view of a Josh near it.
+Over the handheld, voice, growl and thump SHALL be clearly a radio and quiet beside Kerrigan's own voice. Kerrigan SHALL shout
 for him. No body SHALL be shown in Josh's act.
 
 #### Scenario: On air

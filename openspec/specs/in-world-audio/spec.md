@@ -780,6 +780,14 @@ A pickup sound SHALL be heard at the listener, without direction, distance fallo
 - **WHEN** a supply is collected before its recording has loaded, or the file is missing
 - **THEN** the supply is collected with its message and HUD change, and the game carries on without an error
 
+### Requirement: A scene can play a sound out of a radio
+A sequence's sound step SHALL be able to ask to be heard out of a radio's small speaker: from its position, without the
+deep bass and the top of the band, so what a handheld picks up (a growl, a blow) sounds like it came down the line.
+
+#### Scenario: A blow heard over a handheld
+- **WHEN** a scene plays a heavy blow both out of a character's handheld and from where it landed
+- **THEN** the handheld's copy is thin and comes from the character, and the other is full and comes from the place
+
 ### Requirement: A scene can play sound through a wall
 A sequence's sound and line steps SHALL be able to ask to be heard "through a wall": from the source's direction,
 falling off with straight-line distance, with one fixed wall muffle (low-passed, quieter) that is the same for voices

@@ -40,11 +40,26 @@ Lines on the `local` channel SHALL be positioned at the speaker's head using equ
 - **THEN** his voice comes from Hale's head in the office, not from the centre of the player's head
 
 ### Requirement: Radio channel
-Lines on the `radio` channel SHALL sound like comms: band-limited to about 300-3400 Hz, saturated and compressed, with a squelch click at the start and end and a low static bed under the line. Radio lines SHALL NOT be positioned and SHALL NOT use the room reverb.
+Lines on the `radio` channel SHALL sound like comms: band-limited to about 300-3400 Hz, saturated and compressed, with a squelch click at the start and end and a low static bed under the line. Radio lines in the player's own ear SHALL NOT be positioned and SHALL NOT use the room reverb. A scene can instead play one from a device in the room (below).
 
 #### Scenario: Director over the intercom
 - **WHEN** Director Hale speaks on the radio channel
 - **THEN** his line is heard centred with comms filtering, a squelch at each end and static underneath
+
+### Requirement: A radio line can come from a device in the room
+A scene SHALL be able to play a radio line out of a device in the world: a handheld a character wears, or a speaker such
+as a console. It is for comms the player is not part of. The line SHALL sound like a radio (narrower than the player's
+own, saturated and compressed, with its click and static), come from the device, and carry, take the room's reverb and
+show its subtitle as a voice there would. A worn handheld SHALL sit at its wearer's chest and be quieter than a console
+speaker. None of it SHALL be heard in the player's own ear.
+
+#### Scenario: Someone else's handheld
+- **WHEN** a scene plays a radio line from a character's handheld and the player walks away from that character
+- **THEN** the line, its click and its static come from the character's chest and fade with distance
+
+#### Scenario: A call on a console
+- **WHEN** a character in the room talks with someone over a console
+- **THEN** the replies come out of the console in radio tone
 
 ### Requirement: Station PA
 
