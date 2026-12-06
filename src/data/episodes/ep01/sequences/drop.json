@@ -365,11 +365,6 @@
       "s": 0.03
      },
      {
-      "do": "fogVolume",
-      "room": "R04",
-      "density": 0
-     },
-     {
       "do": "lightState",
       "room": "R04",
       "pattern": "off",
@@ -455,11 +450,6 @@
       "do": "fade",
       "to": 0,
       "s": 0.05
-     },
-     {
-      "do": "fogVolume",
-      "room": "R04",
-      "density": 1.05
      },
      {
       "do": "lightState",

@@ -248,7 +248,7 @@ D must not edit `src/app/session.ts`. C makes the one-line call-site change in t
 ## 6. Playtest follow-ups
 
 - [x] 6.1 **Lab B intercom** (D21): `R03.json` `labb` `params.level` 1.76 to 1.1.
-- [x] 6.2 **Drop blackout** (D23): in `drop.json`, `fade` to 1 and the R04 `fogVolume` to 0 with the lights off, and both back with the emergency lights. A skipped drop ends clear.
+- [x] 6.2 **Drop blackout** (D23): in `drop.json`, `fade` to 1 with the lights off, and back to 0 with the emergency lights. A skipped drop ends clear.
 - [x] 6.3 **Map terminal glow** (D23): `params.id` on the `map_station` props, and the map objectives highlight `prop:<id>`. `highlights.test.ts` covers it.
 - [x] 6.4 **Flashlight up close** (D22): `nearScale` gets the 0.5 near factor. `flashlightRange.test.ts` covers it.
 - [x] 6.5 **Flashlight clicks in levels** (D24): `playFlashlightClick` called from `session.ts` when there is no `roomAudio`.

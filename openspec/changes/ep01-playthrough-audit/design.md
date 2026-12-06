@@ -306,7 +306,7 @@ The `labb` intercom in R03 drops from `level` 1.76 to 1.1, so Voss's scene is no
 ### D23. Map terminals glow as a whole, and the drop blackout is black
 
 - **Map glow:** an objective's `map:<stationId>` highlight draws guidance's small 0.9x0.7 panel, which is only a sliver of the terminal the player sees. The three map objectives now highlight `prop:<id>` on the room's `map_station` prop (`hydro_map_station`, `dive_map_station`, `admin_map_station`, set as `params.id`). Their `target` stays `map:`. The highlight table already keeps geometry for `prop:` refs the objective tables name.
-- **Drop blackout:** at the Lab B lights-off moment the screen fades to black (`fade` to 1 over 0.03 s) and the R04 fog volume goes to density 0. When the emergency lights return, `fade` goes to 0 over 0.05 s and the fog goes back to 1.05. Audio and subtitles are unaffected (the fade overlay sits under the subtitles). A skip runs both ends of the pair, so it ends clear.
+- **Drop blackout:** at the Lab B lights-off moment the screen fades to black (`fade` to 1 over 0.03 s); when the emergency lights return, `fade` goes to 0 over 0.05 s. The black screen hides the mist, so the R04 fog volume is left alone (the `lab-wing` "Lab B floor mist" requirement says no sequence changes it, and `fogVolume` is not available to sequences). Audio and subtitles are unaffected. A skip runs both ends of the pair, so it ends clear.
 
 ### D24. Flashlight clicks in levels, and the R10 bulkhead heard from both sides
 
