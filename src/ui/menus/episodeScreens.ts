@@ -95,9 +95,8 @@ export function titleCreditsChoice(episodes: readonly EpisodeManifest[], profile
 export function creditsListScreen(done: readonly EpisodeManifest[], play: (episode: string) => void): Screen {
   return {
     title: 'Credits',
-    build: (m) => [
+    build: () => [
       ...done.map((e, i) => button(`${episodeLabel(e)}: ${e.title}`, () => play(e.id), i === 0 ? { autofocus: true } : {})),
-      button('Back', () => m.back(), { class: 'menu-btn small' }),
     ],
   };
 }
@@ -111,7 +110,6 @@ export function episodeListScreen(d: EpisodeMenuDeps): Screen {
     variant: 'episode-list',
     build: (m) => [
       ...d.episodes.map((e) => card(e, d, m, e === first)),
-      button('Back', () => m.back(), { class: 'menu-btn small' }),
     ],
   };
 }
@@ -124,6 +122,7 @@ export function nextEpisodeScreen(e: EpisodeManifest, onContinue: () => void): S
   return {
     title: `${episodeLabel(e)}: ${e.title}`,
     variant: 'episode-next',
+    ownBack: true,
     build: (m) => [
       art(e, false),
       e.description ? h('p', { class: 'menu-text', text: e.description }) : null,
@@ -138,11 +137,10 @@ export function comingSoonScreen(e: EpisodeManifest): Screen {
   return {
     title: episodeLabel(e),
     variant: 'episode-soon',
-    build: (m) => [
+    build: () => [
       art(e, true),
       h('p', { class: 'episode-soon-label', text: 'Coming soon' }),
       e.teaser ? h('p', { class: 'menu-text episode-teaser', text: e.teaser }) : null,
-      button('Back', () => m.back(), { autofocus: true }),
     ],
   };
 }

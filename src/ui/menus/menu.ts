@@ -8,6 +8,8 @@ export interface Screen {
   /** Decorative art shown in place of the heading text; the text stays in the heading for screen readers. */
   titleArt?: () => Node;
   build(menu: Menu): Array<Node | null | false>;
+  /** The screen supplies its own Back-like button (Cancel, Main menu), so the menu adds none. */
+  ownBack?: boolean;
   /** Esc / Back on the root screen. Omit to make Esc do nothing there. */
   onBack?: () => void;
 }
@@ -53,6 +55,14 @@ export class Menu {
   constructor(root: HTMLElement, opts: MenuOptions = {}) {
     this.root = root;
     this.opts = opts;
+    root.addEventListener('pointerdown', (e) => {
+      // A click on bare panel keeps focus inside the menu, or Esc (heard on the root) would go unheard.
+      if (e.target instanceof HTMLElement && !e.target.closest('button, input, select, label')) {
+        requestAnimationFrame(() => {
+          if (this.panel && !root.contains(document.activeElement)) this.panel.focus({ preventScroll: true });
+        });
+      }
+    });
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -188,9 +198,13 @@ export class Menu {
       screen.subtitle ? h('p', { class: 'menu-sub', text: screen.subtitle }) : null,
       ...screen.build(this),
     );
-    if (this.stack.length > 1) {
-      panel.append(h('p', { class: 'menu-hint', text: 'Esc to go back' }));
+    // Every screen above the root ends in a Back button (Esc does the same), so no screen needs its own.
+    if (this.stack.length > 1 && !screen.ownBack) {
+      const back = h('button', { class: 'menu-btn small menu-back', type: 'button', text: 'Back' });
+      back.addEventListener('click', () => this.back());
+      panel.append(back);
     }
+    panel.tabIndex = -1;
     this.panel = panel;
     if (entrance) {
       if (document.hidden) panel.classList.add('menu-instant');
@@ -199,7 +213,7 @@ export class Menu {
     this.root.replaceChildren(panel);
     this.root.hidden = false;
     const first = panel.querySelector<HTMLElement>('[autofocus]') ?? panel.querySelector<HTMLElement>('button, input, select');
-    first?.focus();
+    (first ?? panel).focus();
   }
 
   /** Play the entrance on a new panel. The motion is CSS (menu.css); only the title's decode is scripted. */

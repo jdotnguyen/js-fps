@@ -69,6 +69,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
 
   const confirmScreen = (title: string, message: string, confirmLabel: string, onConfirm: () => void): Screen => ({
     title,
+    ownBack: true,
     build: (m) => [
       h('p', { class: 'menu-text', text: message }),
       button(confirmLabel, onConfirm, { class: 'menu-btn danger' }),
@@ -238,35 +239,60 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
     return [h('div', { class: 'menu-field' }, h('label', { for: id, text: 'Tutorial pop-ups' }), select), h('div', { class: 'menu-field' }, reset, status)];
   };
 
-  const settingsScreen = (): Screen => ({
-    title: 'Settings',
-    subtitle: 'Changes apply and save immediately.',
-    build: () => [
-      h('h2', { text: 'Controls' }),
+  const pct = (v: number): string => `${Math.round(v * 100)}%`;
+
+  /** One category of Settings, opened from the Settings list; the menu adds its Back button. */
+  const settingsPage = (title: string, subtitle: string, build: () => Node[]): Screen => ({ title, subtitle, build });
+
+  const controlsPage = (): Screen =>
+    settingsPage('Controls', 'Look and aiming.', () => [
       range('Mouse sensitivity', 'mouseSensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)),
       toggle('Invert vertical look', 'invertY'),
       range('Field of view', 'fov', 70, 95, 1, (v) => `${v}°`),
-      h('h2', { text: 'Graphics' }),
+    ]);
+
+  const graphicsPage = (): Screen =>
+    settingsPage('Graphics', 'Quality and picture.', () => [
       quality(),
       frameRateCap(),
       toggle('Film grain', 'filmGrain'),
       toggle('Eye adaptation', 'eyeAdaptation', 'Exposure adjusts slowly when you move between dark and bright rooms.'),
-      h('h2', { text: 'HUD' }),
-      range('HUD opacity', 'hudOpacity', ...SETTING_RANGES.hudOpacity, 0.05, (v) => `${Math.round(v * 100)}%`),
-      range('HUD scale', 'hudScale', ...SETTING_RANGES.hudScale, 0.05, (v) => `${Math.round(v * 100)}%`),
+    ]);
+
+  const audioPage = (): Screen =>
+    settingsPage('Audio', 'Volume levels.', () => [
+      range('Master volume', 'masterVolume', 0, 1, 0.01, pct),
+      range('Music volume', 'musicVolume', 0, 1, 0.01, pct),
+      range('SFX volume', 'sfxVolume', 0, 1, 0.01, pct),
+      range('Voice volume', 'voiceVolume', 0, 1, 0.01, pct),
+    ]);
+
+  const hudPage = (): Screen =>
+    settingsPage('HUD', 'The on-screen panels.', () => [
+      range('HUD opacity', 'hudOpacity', ...SETTING_RANGES.hudOpacity, 0.05, pct),
+      range('HUD scale', 'hudScale', ...SETTING_RANGES.hudScale, 0.05, pct),
       toggle('Calm HUD', 'calmHud', 'The panels dim when nothing is happening.'),
-      h('h2', { text: 'Audio' }),
-      range('Master volume', 'masterVolume', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`),
-      range('Music volume', 'musicVolume', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`),
-      range('SFX volume', 'sfxVolume', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`),
-      range('Voice volume', 'voiceVolume', 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`),
-      h('h2', { text: 'Accessibility' }),
+    ]);
+
+  const accessibilityPage = (): Screen =>
+    settingsPage('Accessibility', 'Subtitles, motion, cutscene skipping and tutorials.', () => [
       toggle('Subtitles', 'subtitles', 'Subtitles show what is being said.'),
       toggle('Reduced flashing', 'reducedFlashing', 'Limits flickering and strobing lights.'),
       toggle('Reduced motion', 'reducedMotion', 'Less camera bob and shake.'),
       range('Cutscene skip hold time', 'skipHoldSeconds', 0.75, 3, 0.25, (v) => `${Number(v.toFixed(2))} s`),
       toggle('Skip assist', 'skipAssist', 'Press the skip key once to start the countdown, again to cancel, instead of holding it.'),
       ...tutorials(),
+    ]);
+
+  const settingsScreen = (): Screen => ({
+    title: 'Settings',
+    subtitle: 'Changes apply and save immediately.',
+    build: (m) => [
+      button('Controls', () => m.push(controlsPage()), { autofocus: true }, h('small', { text: 'Mouse sensitivity, look inversion, field of view' })),
+      button('Graphics', () => m.push(graphicsPage()), {}, h('small', { text: 'Quality, frame rate, film grain, eye adaptation' })),
+      button('Audio', () => m.push(audioPage()), {}, h('small', { text: 'Master, music, effects and voice volume' })),
+      button('HUD', () => m.push(hudPage()), {}, h('small', { text: 'Opacity, scale, calm HUD' })),
+      button('Accessibility', () => m.push(accessibilityPage()), {}, h('small', { text: 'Subtitles, reduced flashing and motion, skipping, tutorials' })),
     ],
   });
 

@@ -120,3 +120,21 @@ If the game opens the pause menu because its tab was hidden, the player SHALL fi
 #### Scenario: Return to the tab
 - **WHEN** the tab is hidden during play and the player returns to it
 - **THEN** the pause panel is fully shown and the world is desaturated and dimmed
+
+### Requirement: Every sub-screen has a Back button
+Every menu screen opened over another (title menu or pause menu) SHALL end in a Back button that does what Esc does there, so a mouse-only player can always go back. A screen with its own Cancel or Main menu button, which already goes back, SHALL NOT add a second. Esc SHALL still go back while focus is anywhere on the panel, including after a click on its empty space. The panel SHALL NOT show an "Esc to go back" hint.
+
+#### Scenario: Back from a sub-screen
+- **WHEN** the player opens Load game, a Settings page, the episode list or the credits list and clicks Back
+- **THEN** the screen below shows again, with no entrance replayed
+
+#### Scenario: Esc after clicking the panel
+- **WHEN** the player clicks empty space on a sub-screen and presses Esc
+- **THEN** the menu goes back one screen
+
+### Requirement: Settings is a list of category pages
+Settings SHALL open a list of Controls, Graphics, Audio, HUD and Accessibility, each with a one-line summary. Choosing one SHALL open a page with that category's options only, and Back SHALL return to the list. Changes SHALL apply and save immediately, as before.
+
+#### Scenario: Changing a volume
+- **WHEN** the player opens Settings, then Audio, and moves Music volume
+- **THEN** the change applies and saves at once, and Back returns to the Settings list
