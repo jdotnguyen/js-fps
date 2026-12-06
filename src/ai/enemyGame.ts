@@ -11,6 +11,7 @@ import type { World } from '../world/world.ts';
 import { ENEMY_VARIANT_IDS, validateEnemyTable, type EnemyVariantId } from './enemyData.ts';
 import { EnemyDirector } from './enemyDirector.ts';
 import { BladeSteps } from '../audio/bladeSteps.ts';
+import { soundForSurface } from '../audio/footsteps.ts';
 import { HuntShrieks, SHRIEK_SOUNDS } from './huntShrieks.ts';
 import { ZombieVoices } from '../audio/zombieVoices.ts';
 import { BLADE_SHRIEK_CARRY, BLADE_SHRIEK_GAIN, BladeVoice } from '../audio/bladeVoice.ts';
@@ -139,12 +140,16 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
       audio!.play(name, { bus: 'sfx', gain: BLADE_SHRIEK_GAIN, refDistance: BLADE_SHRIEK_CARRY, rate: s.rate, position: new THREE.Vector3(s.x, s.y, s.z), reverb: 0.4 });
     },
   });
-  // Its footfalls, whenever it moves (src/audio/bladeSteps.ts): the clawed concrete steps. Behind sealed glass they are
-  // occluded like its other sounds, and a room's live intercom carries them.
+  // Its footfalls, whenever it moves (src/audio/bladeSteps.ts): the boot step of the floor under it, pitched down,
+  // with a low-passed copy underneath for weight. Occluded behind sealed glass; a room's live intercom carries them.
   const bladeSteps = new BladeSteps((s) => {
-    const name = s.running ? 'stalkerStepBoundConcrete' : 'stalkerStepProwlConcrete';
+    const surface = d.world.surfaceAt ? d.world.surfaceAt(s.x, s.y, s.z) : d.world.playerWorld.surfaceAt(s.x, s.z);
+    const name = soundForSurface(surface);
     if (!audio?.hasSound(name)) return;
-    audio.play(name, { bus: 'sfx', gain: s.running ? 3 : 2.4, rate: 0.82 + Math.random() * 0.1, position: new THREE.Vector3(s.x, s.y + 0.1, s.z), occlude: 'sealed', reverb: 0.3 });
+    const opts = { bus: 'sfx', rate: 0.78 + Math.random() * 0.06, position: new THREE.Vector3(s.x, s.y + 0.1, s.z), occlude: 'sealed', reverb: 0.25 } as const;
+    const gain = s.running ? 2.2 : 1.7;
+    audio.play(name, { ...opts, gain });
+    audio.play(name, { ...opts, gain: gain * 1.8, rate: opts.rate * 0.75, cutoff: 260 });
   });
   // Recorded zombie voices take turns; until the clips have loaded, an alert falls back to the synthesised moan.
   const zombieVoices = new ZombieVoices({
