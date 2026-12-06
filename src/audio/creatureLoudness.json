@@ -11,14 +11,6 @@
     "mean": -15.3,
     "peak": -1.6
   },
-  "blade-shriek-lunge-1.mp3": {
-    "mean": -17.1,
-    "peak": -1.5
-  },
-  "blade-shriek-lunge-2.mp3": {
-    "mean": -14.5,
-    "peak": -2.4
-  },
   "stalker-alert-shriek-1.mp3": {
     "mean": -11,
     "peak": -1
@@ -278,5 +270,17 @@
   "stalker-step-prowl-sharp-4.mp3": {
     "mean": -18.4,
     "peak": -1.1
+  },
+  "vent-crawl-1.mp3": {
+    "mean": -19.1,
+    "peak": -4.2
+  },
+  "vent-crawl-2.mp3": {
+    "mean": -27.3,
+    "peak": -4.4
+  },
+  "vent-crawl-3.mp3": {
+    "mean": -19.5,
+    "peak": -4.5
   }
 }

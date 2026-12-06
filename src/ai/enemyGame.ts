@@ -126,9 +126,9 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
   // Cheap audio: a groan when one notices you, a heavy knock when a hero slams.
   const audio = d.audio;
   const shrieks = new HuntShrieks();
-  let huntClock = 0;
-  // The blade creature shrieks every few seconds for as long as it is alive and shown, in every scene it is in, not
-  // only the R06 hunt (src/audio/bladeVoice.ts). Until the recordings have loaded, the Stalker's snarl stands in.
+  // While the game flag `blade_voice` is on (only the R10 ambush sets it) the blade creature shrieks every few seconds
+  // for as long as it is alive and shown (src/audio/bladeVoice.ts). Until the recordings have loaded, the Stalker's
+  // snarl stands in.
   const bladeVoice = new BladeVoice({
     play: (s) => {
       const name = audio?.hasSound('bladeShriekBurst') ? 'bladeShriekBurst' : audio?.hasSound('stalkerSnarl') ? 'stalkerSnarl' : null;
@@ -153,14 +153,14 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
       const e = director.list.find((x) => x.id === a.id);
       zombieVoices.alerted({ x: a.x, y: a.y + 1.5, z: a.z }, e?.hero ?? false);
     });
-    // The R06 hunter shrieks as it bursts and as it coils to lunge (blade-creature-aggression D8); until the recordings
-    // have loaded, the Stalker's snarl and chitter stand in.
+    // The R06 hunter shrieks once, as it rises from its drop into its first burst (ep01-playthrough-audit D11); until
+    // the recording has loaded, the Stalker's snarl stands in.
     ev.on('enemy:hunt', (h) => {
-      const sound = shrieks.cue(h.id, h.phase, huntClock);
+      const sound = shrieks.cue(h.id, h.phase);
       if (!sound) return;
       const body = director.list.find((x) => x.id === h.id)?.body;
       if (body) bladeVoice.heard(body);
-      const name = audio.hasSound(sound) ? sound : SHRIEK_SOUNDS[h.phase].fallback;
+      const name = audio.hasSound(sound) ? sound : SHRIEK_SOUNDS.burst.fallback;
       audio.play(name, { bus: 'sfx', gain: BLADE_SHRIEK_GAIN, refDistance: BLADE_SHRIEK_CARRY, rate: 0.96 + Math.random() * 0.08, position: new THREE.Vector3(h.x, h.y + 1.6, h.z), reverb: 0.35 });
     });
     ev.on('enemy:slam', (s) => audio.play('metalKnock', { bus: 'sfx', gain: 1, rate: 0.45, position: new THREE.Vector3(s.x, s.y, s.z), reverb: 0.5 }));
@@ -192,9 +192,10 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
         pendingDebug = [];
       }
       d.camera.getWorldPosition(tmp);
-      huntClock += dt;
       director.update(dt, tmp);
       if (audio && mode === 'playing') zombieVoices.update(dt, director.list, tmp);
+      // Only while a scene has turned it on (`blade_voice`, set by r10_ambush); off, it also clears its timers.
+      bladeVoice.setEnabled(d.game.flags['blade_voice'] === true);
       if (audio && mode === 'playing') bladeVoice.update(dt, BLADE_BODIES, tmp);
     },
     addDebug(gui) {

@@ -115,10 +115,9 @@ function isPrioritySample(name: SampleName): boolean {
     name === 'creatureChargeRage' ||
     // The R10 bulkhead opens with it (door `openSfx`), reachable by `jump=` before background decoding finishes.
     name === 'heavyBulkheadOpen' ||
-    // The blade creature shrieks the moment it is shown (src/audio/bladeVoice.ts), and its stand-in snarl is not loaded
-    // outside the freight level, so a shriek still waiting in the background queue plays nothing.
+    // The blade creature shrieks the moment its voice is on (src/audio/bladeVoice.ts) or the R06 hunter rises, and the
+    // stand-in snarl is not loaded outside the freight level, so a shriek still waiting in the background queue plays nothing.
     name === 'bladeShriekBurst' ||
-    name === 'bladeShriekLunge' ||
     // The intro's docking sounds play seconds into a new game.
     /^(ui|pickup|pistol|shotgun|dryFire|foot|door|waterSplash|sub(Pass|Clamp))/.test(name)
   );

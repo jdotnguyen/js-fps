@@ -370,8 +370,8 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     bassBoostDb: 8,
     prompt: `${detail}, heavy sub-bass, loud visceral rage, no music, no human words`,
   })),
-  // 17. The R06 blade hunter's hunting shrieks (openspec blade-creature-aggression task 5.1): a short rising shriek as it
-  // breaks into a burst, and a sharper, rasping screech as it coils for a lunge. Generated at peak -5 dB, then each raised to a mean of about -15 dB (peak -1.4 or lower) to sit with the Stalker's snarls.
+  // 17. The R06 blade hunter's one shriek, as it rises and breaks into its first burst (openspec blade-creature-aggression
+  // task 5.1; the lunge shriek was retired in ep01-playthrough-audit D11). Generated at peak -5 dB, then each raised to a mean of about -15 dB (peak -1.4 or lower) to sit with the Stalker's snarls.
   ...[
     'a thin emaciated mutated humanoid creature letting out a sudden short rising wet shriek as it breaks into a sprint, torn raw throat, rattling high scream with clicking jaw',
     'a starved infected horror creature giving one sharp ragged screech as it lunges into a run, strained ripped vocal cords, wet gurgling rasp rising into a piercing cry',
@@ -389,21 +389,25 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     bassBoostDb: 3,
     prompt: `${detail}, aggressive and frightening, ${DRY_VOCAL}`,
   })),
+  // 18. The maimed R10 elite crawling off through the R09 ducts (ep01-playthrough-audit D12): three takes of scrabbling,
+  // dragging and thumping inside sheet-metal ductwork, muffled and moving away. Played by the `r10_vent_escape` sequence
+  // at three ceiling anchors, with the duct bangs, at falling gain. Distinct from the Lab B vent-cover one-shots (ambience).
   ...[
-    'a mutated blade-armed horror creature coiling to pounce with a harsh drawn-in hissing screech that snaps into a piercing scream, wet torn throat, savage and sudden',
-    'an infected slasher creature crouching to leap, a sharp rasping inhaled shriek bursting into a violent high scream, ragged vocal cords and clicking jaw',
-  ].map((detail, i) => ({
-    id: `blade-shriek-lunge-${i + 1}`,
-    sound: 'bladeShriekLunge',
-    file: `blade-shriek-lunge-${i + 1}.mp3`,
-    duration: 1.0,
-    promptInfluence: 0.76,
+    { duration: 2.2, detail: 'a wounded creature crawling and scrabbling away along the inside of a sheet-metal air duct, hard claws scraping and skittering on thin metal, uneven dragging, a few dull knocks against the duct walls' },
+    { duration: 2.5, detail: 'something large and injured clambering steadily through a ventilation shaft, continuous scratching claws and scuffing limbs on tin ductwork, hollow metal thumps and a rattling flex of the duct, getting further away' },
+    { duration: 1.8, detail: 'a creature dragging itself along a metal vent pipe, frantic scraping and scuttling claw clicks, muffled booming creak of the duct taking its weight, retreating into the distance' },
+  ].map(({ duration, detail }, i) => ({
+    id: `vent-crawl-${i + 1}`,
+    sound: 'ventCrawl',
+    file: `vent-crawl-${i + 1}.mp3`,
+    duration,
+    promptInfluence: 0.7,
     loop: false,
-    targetDb: -5.0,
-    maxTrimSeconds: 0.95,
+    targetDb: -4.0,
+    maxTrimSeconds: duration - 0.05,
     trim: true,
     bassBoostDb: 2,
-    prompt: `${detail}, terrifying attack warning, ${DRY_VOCAL}`,
+    prompt: `${detail}, muffled by the metal, moving away, no voice, no growl, no scream, no speech, no music, dry close foley recording`,
   })),
   // The Stalker snuffling at the lab's glass door from the spine (ep02-breach-hide-polish D3): low, wet and close, no roar.
   ...[

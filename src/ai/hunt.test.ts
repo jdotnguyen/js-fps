@@ -235,21 +235,40 @@ test('a shambler or lab_creature drop still falls as a corpse and unfolds at its
   assert.ok(stood > 1.5, `unfolded in ${stood.toFixed(2)} s, as before`);
 });
 
-// ------------------------------------------------------------------ shrieks (task 5.2, design D8)
+// ------------------------------------------------------------------ the one shriek (ep01-playthrough-audit D11)
 
-test('the lunge shriek plays when it coils, before it leaves the ground, even right after a burst shriek', async () => {
+test('a hunter that drops, gets up, bursts twice and lunges shrieks exactly once, and once again after a reset', async () => {
   const { HuntShrieks } = await import('./huntShrieks.ts');
   const shrieks = new HuntShrieks();
-  const { dir, events, e } = faceOff(2.2, { edit: LUNGE_ONLY });
-  let t = 0;
-  const played: Array<{ sound: string; t: number }> = [];
+  const { dir, events } = hunterDirector({ edit: (r) => ((r.hunt.freeze.chance = 0), (r.hunt.burst.interval = [0.4, 0.4]), (r.hunt.burst.seconds = [0.5, 0.5])) });
+  const player = stubTarget('player', [0, 0, 6], { grabbable: false });
+  dir.addTarget(player);
+  const e = dir.spawn('bladeHunter', { x: 0, y: 3.2, z: 0 }, 0, { hp: 90, start: 'drop' });
+  const cues: string[] = [];
+  const played: string[] = [];
   events.on('enemy:hunt', (h) => {
-    const sound = shrieks.cue(h.id, h.phase, t);
-    if (sound) played.push({ sound, t });
+    cues.push(h.phase);
+    const sound = shrieks.cue(h.id, h.phase);
+    if (sound) played.push(sound);
   });
-  shrieks.cue(e.id, 'burst', 0);
-  run(dir, 3, () => e.hunt!.phase === 'leap', () => (t += 1 / 60));
-  const lunge = played.find((p) => p.sound === 'bladeShriekLunge');
-  assert.ok(lunge, 'a lunge shriek played');
-  assert.ok(t - lunge.t >= 0.35 - 1e-6, `it shrieked ${(t - lunge.t).toFixed(2)} s before take-off`);
+  run(dir, 14, undefined, () => {
+    // Once it is up and has burst, put Jay where it coils for a lunge.
+    if (cues.filter((c) => c === 'burst').length >= 2 && !cues.includes('lunge')) player.pos.set(0, 0, e.position.z + 2.2);
+    if (cues.filter((c) => c === 'burst').length >= 2 && cues.includes('lunge')) player.pos.set(0, 0, 40);
+  });
+  assert.ok(cues.filter((c) => c === 'burst').length >= 2, `it burst at least twice (${cues.join(',')})`);
+  assert.ok(cues.includes('lunge'), `it coiled for a lunge (${cues.join(',')})`);
+  assert.deepEqual(played, ['bladeShriekBurst'], 'one shriek in all');
+  shrieks.reset();
+  assert.equal(shrieks.cue(e.id, 'burst'), 'bladeShriekBurst', 'one again after a reset');
+  assert.equal(shrieks.cue(e.id, 'burst'), null);
+  assert.equal(shrieks.cue(e.id, 'lunge'), null);
+});
+
+test('a lunge cue never shrieks, even from an enemy that has not shrieked yet', async () => {
+  const { HuntShrieks } = await import('./huntShrieks.ts');
+  const shrieks = new HuntShrieks();
+  assert.equal(shrieks.cue('a', 'lunge'), null);
+  assert.equal(shrieks.cue('a', 'burst'), 'bladeShriekBurst', 'its first burst still does');
+  assert.equal(shrieks.cue('b', 'burst'), 'bladeShriekBurst', 'each enemy has its own');
 });

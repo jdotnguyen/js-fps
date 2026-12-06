@@ -1,8 +1,11 @@
 /**
- * The blade creature shrieks for as long as it is alive: every few seconds, from wherever it stands, in every scene it
- * is shown in (the Lab B drop, the R06 hunt, Priya's death in R08, the R09/R10 flood, the R11 fight). A shriek the
+ * The blade creature shrieks on its own only while a scene has turned its voice on (the game flag `blade_voice`, which
+ * src/ai/enemyGame.ts feeds into `enabled`; openspec ep01-playthrough-audit D10). Episode 1 turns it on for the R10
+ * door-pry ambush alone. While on, every shown, live body shrieks every few seconds from wherever it stands. A shriek the
  * R06 hunt already cued (`heard`, src/ai/huntShrieks.ts) counts, so the two never stack, and a scripted scream
- * performance plays its own sound, so none comes on top of it. A dead or hidden body is silent.
+ * performance plays its own sound, so none comes on top of it. A dead or hidden body is silent. With the voice off, which
+ * is the default and the state after every load or restart, the creature makes only the sounds its scene scripts and the
+ * hunt's one shriek, and turning it on again starts over with a quick first shriek.
  *
  * Pure logic; the caller supplies the bodies each frame and the `play` function, which keeps this testable without
  * Web Audio.
@@ -68,6 +71,7 @@ export class BladeVoice {
   private readonly rng: () => number;
   /** Seconds until each creature's next shriek; a creature absent from here has not been heard since it was shown. */
   private readonly next = new Map<BladeVoiceBody, number>();
+  private enabled = false;
 
   constructor(opts: BladeVoiceOptions) {
     this.playFn = opts.play;
@@ -80,10 +84,12 @@ export class BladeVoice {
 
   /** A shriek from `body` just played elsewhere (the R06 hunt's burst or coil): the next one waits a full gap. */
   heard(body: BladeVoiceBody): void {
+    if (!this.enabled) return;
     this.next.set(body, this.between(BLADE_SHRIEK_GAP));
   }
 
   update(dt: number, bodies: Iterable<BladeVoiceBody>, listener: { x: number; y: number; z: number }): void {
+    if (!this.enabled) return;
     const seen = new Set<BladeVoiceBody>();
     for (const b of bodies) {
       if (!b.alive || !bladeShown(b.group)) continue;
@@ -108,6 +114,16 @@ export class BladeVoice {
     }
     // Gone, dead or hidden: shown again later, it starts over with a quick first shriek.
     for (const b of this.next.keys()) if (!seen.has(b)) this.next.delete(b);
+  }
+
+  /** Turns the constant voice on or off. Off clears every timer, so turning it on again starts with a first shriek. */
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    if (!on) this.next.clear();
+  }
+
+  get isEnabled(): boolean {
+    return this.enabled;
   }
 
   reset(): void {

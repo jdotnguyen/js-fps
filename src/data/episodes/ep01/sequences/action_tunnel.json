@@ -731,6 +731,11 @@
     "at": "anchor:r09_pry"
    },
    {
+    "do": "setFlag",
+    "flag": "blade_voice",
+    "value": true
+   },
+   {
     "do": "playerControl",
     "move": "slow",
     "look": "clamped",
@@ -958,7 +963,7 @@
    {
     "do": "npcMoveTo",
     "npc": "r09_flood_shambler",
-    "to": "anchor:r09_flood_shambler",
+    "to": "anchor:r09_escape",
     "speed": 2.5
    },
    {
@@ -973,6 +978,101 @@
    {
     "do": "wait",
     "s": 0.8
+   },
+   {
+    "do": "npcMoveTo",
+    "npc": "r09_flood_shambler",
+    "to": "anchor:r09_escape",
+    "speed": 2.5,
+    "wait": true
+   },
+   {
+    "do": "npcMoveTo",
+    "npc": "r09_flood_shambler",
+    "to": "anchor:r09_vent_exit",
+    "whenUnseen": true
+   },
+   {
+    "do": "wait",
+    "s": 0.4
+   },
+   {
+    "do": "despawn",
+    "npc": "r09_flood_shambler"
+   },
+   {
+    "do": "setFlag",
+    "flag": "blade_voice",
+    "value": false
+   },
+   {
+    "do": "emit",
+    "event": "r10:elite_vented"
+   }
+  ]
+ },
+ {
+  "id": "r10_vent_escape",
+  "trigger": {
+   "event": "r10:elite_vented"
+  },
+  "once": true,
+  "steps": [
+   {
+    "do": "sfx",
+    "id": "ductBang",
+    "at": "anchor:r09_duct_a",
+    "gain": 1.6
+   },
+   {
+    "do": "wait",
+    "s": 0.5
+   },
+   {
+    "do": "sfx",
+    "id": "ventCrawl",
+    "at": "anchor:r09_duct_a",
+    "gain": 1.5
+   },
+   {
+    "do": "wait",
+    "s": 1
+   },
+   {
+    "do": "sfx",
+    "id": "ductBang",
+    "at": "anchor:r09_duct_b",
+    "gain": 1.2
+   },
+   {
+    "do": "wait",
+    "s": 0.4
+   },
+   {
+    "do": "sfx",
+    "id": "ventCrawl",
+    "at": "anchor:r09_duct_b",
+    "gain": 1
+   },
+   {
+    "do": "wait",
+    "s": 1
+   },
+   {
+    "do": "sfx",
+    "id": "ductBang",
+    "at": "anchor:r09_duct_c",
+    "gain": 0.8
+   },
+   {
+    "do": "wait",
+    "s": 0.5
+   },
+   {
+    "do": "sfx",
+    "id": "ventCrawl",
+    "at": "anchor:r09_duct_c",
+    "gain": 0.6
    }
   ]
  }

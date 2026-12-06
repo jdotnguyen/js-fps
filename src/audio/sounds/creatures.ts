@@ -35,10 +35,9 @@ export const samples = {
   stalkerIdlePurr: 'assets/audio/creatures/stalker-idle-purr.mp3',
   // Snuffling at the lab's glass door from the spine in the hide scene (ep02-breach-hide-polish D3).
   stalkerSniff: [1, 2].map((i) => `assets/audio/creatures/stalker-sniff-${i}.mp3`),
-  // The R06 blade hunter's shrieks on a burst and on a lunge's coil (openspec blade-creature-aggression D8; ElevenLabs,
-  // scripts/creatures-generate.ts). src/ai/huntShrieks.ts picks them.
+  // The R06 blade hunter's one shriek as it rises into its first burst (ep01-playthrough-audit D11; ElevenLabs,
+  // scripts/creatures-generate.ts). src/ai/huntShrieks.ts picks it.
   bladeShriekBurst: [1, 2, 3].map((i) => `assets/audio/creatures/blade-shriek-burst-${i}.mp3`),
-  bladeShriekLunge: [1, 2].map((i) => `assets/audio/creatures/blade-shriek-lunge-${i}.mp3`),
   // The Lab B creature's escape through the vents (trim-lab-wing-encounters; ElevenLabs, scripts/ambience-generate.ts).
   ventCoverRip: 'assets/audio/ambience/oneshot-vent-cover-rip.mp3',
   ventCoverBurst: 'assets/audio/ambience/oneshot-vent-cover-burst.mp3',
@@ -46,6 +45,8 @@ export const samples = {
   ductScrape: [1, 2].map((i) => `assets/audio/ambience/oneshot-duct-scrape-${i}.mp3`),
   creatureLand: [1, 2].map((i) => `assets/audio/ambience/oneshot-creature-land-${i}.mp3`),
   grateClatter: 'assets/audio/ambience/oneshot-grate-clatter.mp3',
+  // The maimed R10 elite crawling away through the R09 ducts (ep01-playthrough-audit D12; ElevenLabs, scripts/creatures-generate.ts).
+  ventCrawl: [1, 2, 3].map((i) => `assets/audio/creatures/vent-crawl-${i}.mp3`),
 } as const satisfies Record<string, string | readonly string[]>;
 
 /** The `zombieVoice` clip the boot splash plays while the logo shambles in. */
