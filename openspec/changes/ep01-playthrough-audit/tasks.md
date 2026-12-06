@@ -24,33 +24,33 @@ Files A owns:
   - new `src/script/stopLine.test.ts`
   - `src/data/types/objectives.test.ts`, if it exists
 
-- [ ] 1.1 **Dock** (D1), in `intro_shift_change.json`:
+- [x] 1.1 **Dock** (D1), in `intro_shift_change.json`:
   - Remove `say intro_giles_01` from Okafor's walk-in loop.
   - Change the Giles arch scan to `result: "pass"` with `sfx archPass`, and remove the four alarm lines (`intro_guard_05`, `intro_giles_alarm_01`, `intro_okafor_alarm_01`, `intro_guard_06`).
   - Add `npcLookAt okafor npc:giles turn:true` right before `say intro_okafor_03`.
 
   Verify: running `npm test -- src/script/intro.test.ts` logs one `detector:scan` per arrival, all `pass`, and no `archAlarm`.
-- [ ] 1.2 **Free walk** (D2, D3):
+- [x] 1.2 **Free walk** (D2, D3):
   - Replace the `playerFrame heading` step and the on-rails walk with the hand-back (`playerFrame` clear, then `playerControl move free / look free / weapons, interact, flashlight false`).
   - Restructure the walk `parallel` into the squad branch, the player branch (wait for `trigger:commons_enter` with a 45 s timeout, lock, then walk to `kitchen_stand` and pan in parallel, then the radio) and the guard branch, as D2 lays out.
   - Remove the `say pa_quarantine_01` step and `setFlag pa_quarantine_played` (D5). Keep `intro_giles_06`.
 
   Verify: `intro.test.ts` passes with the updates in 1.6.
-- [ ] 1.3 **Kitchen** (D4):
+- [x] 1.3 **Kitchen** (D4):
   - Remove the `say` steps for `intro_cook_01`, `intro_giles_09`, `intro_okafor_06`, `intro_cook_03`, `intro_okafor_10` and `intro_giles_15`, and the coffee-brew re-pour loop.
   - Move Bram's silent service into the pan branch. It runs once the squad is at the counter and Jay is in the Commons, and ends with `setFlag bram_coffee_served`.
   - Start Priya's entrance only after the pan has landed and `bram_coffee_served` is set.
   - Remove the `say` steps for `intro_giles_10`, `intro_priya_04`, `intro_giles_11` and `intro_giles_14`.
 
   Verify: running `intro.test.ts` logs no `say` of a cut line, and `bram_coffee_served` is set both when the intro is watched and when it is skipped.
-- [ ] 1.4 **Briefing** (D6), in `briefing_gallery.json`:
+- [x] 1.4 **Briefing** (D6), in `briefing_gallery.json`:
   - Remove steps 7–12: `brief_heins_door`, the duplicate catch-up, the `locked ifAllIn` door step and the click.
   - Remove `brief_heins_04` and `brief_giles_02`.
   - Keep `brief_heins_03`, `brief_giles_01` and the final `doorState closed`.
 
   Verify: `npm test -- src/script/briefing.test.ts` passes after 1.6.
-- [ ] 1.5 **Dialogue JSON** (D7): delete exactly the 16 lines listed in D7 from `slice01.json`. Keep `intro_giles_09`, `intro_okafor_06` and `pa_quarantine_01`. Do not touch `scripts/vo-takes.json`, the mp3s or the docs. Verify: `git grep -w` on each deleted id finds only `scripts/vo-takes.json`, docs history and archived changes, and `npm test -- src/dialogue/library.test.ts src/script/script.test.ts` passes.
-- [ ] 1.6 **Intro and briefing tests**:
+- [x] 1.5 **Dialogue JSON** (D7): delete exactly the 16 lines listed in D7 from `slice01.json`. Keep `intro_giles_09`, `intro_okafor_06` and `pa_quarantine_01`. Do not touch `scripts/vo-takes.json`, the mp3s or the docs. Verify: `git grep -w` on each deleted id finds only `scripts/vo-takes.json`, docs history and archived changes, and `npm test -- src/dialogue/library.test.ts src/script/script.test.ts` passes.
+- [x] 1.6 **Intro and briefing tests**:
   - `intro.test.ts`:
     - Drop the `pa_quarantine_played` assertion and assert that the flag is not set.
     - Change `played intro_giles_14` to `played intro_okafor_09`.
@@ -61,7 +61,7 @@ Files A owns:
   - `briefing.test.ts`: replace the lock-out test with "the briefing never locks `D_R02_R03`".
 
   Verify: `npm test -- src/script/intro.test.ts src/script/briefing.test.ts` passes.
-- [ ] 1.7 **Map station highlights** (D8):
+- [x] 1.7 **Map station highlights** (D8):
   - Code:
     - `objectives.ts`: let `HIGHLIGHT_REF` and the target regexes accept `map:`.
     - `highlights.ts`: add the `'map'` kind to `highlightHits` and `targetRoom`.
@@ -70,20 +70,20 @@ Files A owns:
   - Tests: the existing highlight contract test in `highlights.test.ts` must pass with these refs. Add a validator test that rejects `map:` with a bad id format.
 
   Verify: `npm test -- src/data/highlights.test.ts` passes.
-- [ ] 1.8 **Lab B intercom** (D9): in `rooms/R03.json`, change the `labb` intercom's `params.level` from 2.2 to 1.76. Leave `R07.json` as it is. Verify in the browser (task 1.13).
-- [ ] 1.9 **R11 battery highlight** (D13):
+- [x] 1.8 **Lab B intercom** (D9): in `rooms/R03.json`, change the `labb` intercom's `params.level` from 2.2 to 1.76. Leave `R07.json` as it is. Verify in the browser (task 1.13).
+- [x] 1.9 **R11 battery highlight** (D13):
   - In `guidance.ts`, track carried props: `power_cell` follows `cell:held`, and `level:reset` clears it. Fold it into the `holds` check guidance uses.
   - Export `CARRIED_PROPS`.
   - Set `obj_r11_phase2` to `target anchor:r11_spare_battery`, `highlight prop:r11_spare_cell`, `targetWhenHeld { item: power_cell, target: anchor:r11_battery_dock, highlight: prop:r11_battery_dock }`.
   - Add a contract test in `highlights.test.ts`: every `targetWhenHeld.item` is an `items.json` id or in `CARRIED_PROPS`.
 
   Verify: `npm test -- src/data/highlights.test.ts` passes.
-- [ ] 1.10 **`stopLine` step** (D15):
+- [x] 1.10 **`stopLine` step** (D15):
   - Add the `stopLine { line }` action, `SequenceHost.stopLine?`, and the `gameHost` mapping to `speech.stop`.
   - Write `src/script/stopLine.test.ts`: it stops a playing line, drops a queued one, and does nothing for an unknown or finished line.
 
   Verify: `npm test -- src/script/stopLine.test.ts` passes.
-- [ ] 1.11 **R11 Giles** (D14, D15), in `r11_power_bay`:
+- [x] 1.11 **R11 Giles** (D14, D15), in `r11_power_bay`:
   - Remove `wait 0.35` and `npcAnim giles point hold 4.2`.
   - Add `npcAnim giles idle` after his turn toward `anchor:r11_spare_battery`.
   - Add `stopLine r11_giles_phase2_battery` right after `waitFor dock:powered`.
@@ -94,7 +94,7 @@ Files A owns:
   - Add a test: `dock:powered` while the battery line plays logs a stop of that line before `say r11_giles_05`.
 
   Verify: `npm test -- src/script/action.test.ts` passes.
-- [ ] 1.12 **R16 flicker** (D16): in `r16_arrival_finale`, set the 3.8 s `playerFrame` to `wait:false` and follow it with `wait 2.8`. Verify: `action.test.ts` still passes. Check the timing in the browser (1.13).
+- [x] 1.12 **R16 flicker** (D16): in `r16_arrival_finale`, set the 3.8 s `playerFrame` to `wait:false` and follow it with `wait 2.8`. Verify: `action.test.ts` still passes. Check the timing in the browser (1.13).
 - [ ] 1.13 **Section A verification**:
   - Run `npm test -- src/script/intro.test.ts src/script/briefing.test.ts src/script/action.test.ts src/script/stopLine.test.ts src/data/highlights.test.ts src/script/quiet.test.ts src/dialogue/library.test.ts`.
   - Run `npm run typecheck`.
@@ -129,7 +129,7 @@ Files B owns:
 - Assets: `public/assets/audio/creatures/vent-crawl-*.mp3` (new) and `public/assets/audio/creatures/blade-shriek-lunge-*.mp3` (removed)
 - Tests: new `src/script/r10Escape.test.ts`
 
-- [ ] 2.1 **Voice gate** (D10):
+- [x] 2.1 **Voice gate** (D10):
   - Give `BladeVoice` an enabled gate. Disabled: no shrieks, and its timers clear.
   - In `enemyGame.ts`, update it only while `game.flags['blade_voice'] === true`.
   - Update the `bladeVoice.ts` header.
@@ -139,26 +139,26 @@ Files B owns:
     - re-enabled → the first shriek within `BLADE_FIRST_SHRIEK`
 
   Verify: `npm test -- src/audio/bladeVoice.test.ts` passes.
-- [ ] 2.2 **One hunter shriek** (D11):
+- [x] 2.2 **One hunter shriek** (D11):
   - `HuntShrieks.cue` returns a sound only for an enemy's first `burst` since `reset()`, and never for `lunge`.
   - Remove `SHRIEK_SOUNDS.lunge`.
   - Rewrite the coil test in `hunt.test.ts` so it asserts that a hunter dropping, rising, bursting twice and lunging produces exactly one shriek, and one again after `reset()`.
 
   Verify: `npm test -- src/ai/hunt.test.ts` passes.
-- [ ] 2.3 **Retire the lunge shriek clips** (D11):
+- [x] 2.3 **Retire the lunge shriek clips** (D11):
   - Remove `bladeShriekLunge` from `sounds/creatures.ts`, `engine.ts`'s priority list and the `creatures-generate.ts` manifest.
   - Delete `blade-shriek-lunge-1.mp3` and `blade-shriek-lunge-2.mp3`.
   - Run `npm run creatures:generate -- --loudness`.
 
   Verify: `npm test -- src/audio/audit.test.ts src/audio/stalkerAudio.test.ts src/audio/soundAreas.test.ts` passes.
-- [ ] 2.4 **Vent-crawl recording** (D12): add `vent-crawl-{1..3}` (sound `ventCrawl`) to the `creatures-generate.ts` manifest, following `docs/audio-assets.md`, and generate the clips with `npm run creatures:generate -- --id vent-crawl-1` and the others. `ELEVENLABS_API_KEY` must be in `.env`. Register `ventCrawl` in `sounds/creatures.ts` with the vent-escape clips, and refresh `creatureLoudness.json`. Verify: `npm test -- src/audio/audit.test.ts` passes once the sequence in 2.6 uses the sound.
-- [ ] 2.5 **Duct anchors** (D12): add these anchors to `rooms/R09.json`:
+- [x] 2.4 **Vent-crawl recording** (D12): add `vent-crawl-{1..3}` (sound `ventCrawl`) to the `creatures-generate.ts` manifest, following `docs/audio-assets.md`, and generate the clips with `npm run creatures:generate -- --id vent-crawl-1` and the others. `ELEVENLABS_API_KEY` must be in `.env`. Register `ventCrawl` in `sounds/creatures.ts` with the vent-escape clips, and refresh `creatureLoudness.json`. Verify: `npm test -- src/audio/audit.test.ts` passes once the sequence in 2.6 uses the sound.
+- [x] 2.5 **Duct anchors** (D12): add these anchors to `rooms/R09.json`:
   - `r09_escape`: on the sump floor, out of the porthole's view
   - `r09_vent_exit`: off-stage
   - `r09_duct_a`, `r09_duct_b`, `r09_duct_c`: ceiling height, east to west from the R09–R10 door
 
   Verify: `npm test -- src/world/slice01.test.ts` passes (anchors in their room).
-- [ ] 2.6 **R10 ambush and escape** (D10, D12), in `action_tunnel.json` `r10_ambush`:
+- [x] 2.6 **R10 ambush and escape** (D10, D12), in `action_tunnel.json` `r10_ambush`:
   - `setFlag blade_voice true` after the elite spawns.
   - Retarget step 47 to `anchor:r09_escape`.
   - After `flood_okafor_03`'s wait:
@@ -167,7 +167,7 @@ Files B owns:
   - Add the sequence `r10_vent_escape` (`trigger: { event: "r10:elite_vented" }`, `once: true`): `ductBang`/`ventCrawl` steps along `r09_duct_a` → `b` → `c`, about 6 s or less, with falling gain.
 
   Verify: `npm test -- src/script/action.test.ts` passes. B runs it but does not edit it.
-- [ ] 2.7 **R10 escape tests** (D10, D12): write `src/script/r10Escape.test.ts` with a minimal host. It covers:
+- [x] 2.7 **R10 escape tests** (D10, D12): write `src/script/r10Escape.test.ts` with a minimal host. It covers:
   - the ambush despawns `r09_flood_shambler` and emits `r10:elite_vented`
   - `r10_vent_escape` plays its sounds
   - `blade_voice` is true during the pry and false when `r10_ambush` ends, including after a skip or a stop mid-sequence
@@ -194,7 +194,7 @@ Files C owns:
 - `src/render/volumetricFog.ts`, `src/render/volumetricFog.test.ts`
 - `src/app/session.ts`, including D19's flashlight-click line for Section D
 
-- [ ] 3.1 **Range module** (D17): write `flashlightRange.ts` with `nearScale(d)` (`NEAR_REF` about 1.6 m, `NEAR_MIN` 0.5 m) and a `FlashlightRange` that probes about every 0.1 s and smooths asymmetrically. Write `flashlightRange.test.ts`:
+- [x] 3.1 **Range module** (D17): write `flashlightRange.ts` with `nearScale(d)` (`NEAR_REF` about 1.6 m, `NEAR_MIN` 0.5 m) and a `FlashlightRange` that probes about every 0.1 s and smooths asymmetrically. Write `flashlightRange.test.ts`:
   - For d in [0.5, 24], `nearScale(d)/d² ≤ 1/NEAR_REF²`, and the scale never rises as d falls.
   - The scale is 1 at d ≥ `NEAR_REF`.
   - With no hit, the scale is 1.
@@ -202,14 +202,14 @@ Files C owns:
   - No frame changes the scale by more than the smoothing allows.
 
   Verify: `npm test -- src/render/flashlightRange.test.ts` passes.
-- [ ] 3.2 **Wire the dimming** (D17):
+- [x] 3.2 **Wire the dimming** (D17):
   - `Flashlight.setRangeProbe()`, with `update()` applying the smoothed scale. Colour, angle, decay and shadow stay unchanged.
   - In `session.ts`, build the probe: a camera-centre ray against `CollisionWorld.raycast` plus `npcs.solidBodies()` cylinders, 0–2 m high.
 
   Verify: `npm test -- src/render/flashlight.test.ts` passes unchanged with no probe set.
-- [ ] 3.3 **Fog scatter** (D18): export `FLASHLIGHT_FOG` (g about 0.12, clear zone about 1.0–3.0 m, scatter about 0.6) and `ROOM_FOG_G` (0.22) from `volumetricFog.ts`, injected into the shader source. Add a bound test to `volumetricFog.test.ts`: `g ≤ ROOM_FOG_G`, scatter ≤ 1, clear-zone start ≥ 0.6. Verify: `npm test -- src/render/volumetricFog.test.ts` passes.
-- [ ] 3.4 **Click call site for D** (D19): in `session.ts`, change the `player:flashlight` handler to `(e) => roomAudio?.flashlightClick(e.on)`. Verify: `npm run typecheck` passes, together with D's `flashlightClick(on = true)` signature if D has landed. If not, leave a comment and do it after D lands.
-- [ ] 3.5 **Section C verification**:
+- [x] 3.3 **Fog scatter** (D18): export `FLASHLIGHT_FOG` (g about 0.12, clear zone about 1.0–3.0 m, scatter about 0.6) and `ROOM_FOG_G` (0.22) from `volumetricFog.ts`, injected into the shader source. Add a bound test to `volumetricFog.test.ts`: `g ≤ ROOM_FOG_G`, scatter ≤ 1, clear-zone start ≥ 0.6. Verify: `npm test -- src/render/volumetricFog.test.ts` passes.
+- [x] 3.4 **Click call site for D** (D19): in `session.ts`, change the `player:flashlight` handler to `(e) => roomAudio?.flashlightClick(e.on)`. Verify: `npm run typecheck` passes, together with D's `flashlightClick(on = true)` signature if D has landed. If not, leave a comment and do it after D lands.
+- [x] 3.5 **Section C verification**:
   - Run `npm test -- src/render/flashlightRange.test.ts src/render/flashlight.test.ts src/render/volumetricFog.test.ts`.
   - Run `npm run typecheck`.
   - Browser checks, at High and Low quality:
@@ -229,13 +229,13 @@ Files D owns:
 
 D must not edit `src/app/session.ts`. C makes the one-line call-site change in task 3.4.
 
-- [ ] 4.1 **Generate the clicks** (D19): following `docs/audio-assets.md`, extend `scripts/pickups-generate.ts` with an output directory per spec, and add `flashlight-on-{1,2}` and `flashlight-off-{1,2}` prompts (a tactile rubberised push-button, a single click; the on click crisp, the off click softer and lower). Generate them into `public/assets/audio/player/` with `npm run pickups:generate -- --id …`. Verify: the four files exist, are mono and trimmed, and the script's `--list` shows them.
-- [ ] 4.2 **Register and play** (D19):
+- [x] 4.1 **Generate the clicks** (D19): following `docs/audio-assets.md`, extend `scripts/pickups-generate.ts` with an output directory per spec, and add `flashlight-on-{1,2}` and `flashlight-off-{1,2}` prompts (a tactile rubberised push-button, a single click; the on click crisp, the off click softer and lower). Generate them into `public/assets/audio/player/` with `npm run pickups:generate -- --id …`. Verify: the four files exist, are mono and trimmed, and the script's `--list` shows them.
+- [x] 4.2 **Register and play** (D19):
   - Register `flashlightOn` and `flashlightOff` in `sounds/player.ts` `samples`, and keep the `click` spec.
   - Change `demoRoomAudio.flashlightClick(on = true)` to play `flashlightOn` or `flashlightOff` when `hasSound` reports it, and otherwise `click` on the `ui` bus.
 
   Verify: `npm test -- src/audio/audit.test.ts src/audio/soundAreas.test.ts src/audio/sounds.test.ts` passes.
-- [ ] 4.3 **Docs** (D19): in `docs/audio-assets.md`, update the `player.ts` row and the generator table so the pickups generator also covers the flashlight clicks in `public/assets/audio/player/`. `CREDITS.md` does not change, because the clips are generated. Verify: the doc names the new folder and sounds.
+- [x] 4.3 **Docs** (D19): in `docs/audio-assets.md`, update the `player.ts` row and the generator table so the pickups generator also covers the flashlight clicks in `public/assets/audio/player/`. `CREDITS.md` does not change, because the clips are generated. Verify: the doc names the new folder and sounds.
 - [ ] 4.4 **Section D verification**:
   - Run `npm test -- src/audio/audit.test.ts src/audio/soundAreas.test.ts src/audio/sounds.test.ts`.
   - Run `npm run typecheck`.
@@ -244,3 +244,10 @@ D must not edit `src/app/session.ts`. C makes the one-line call-site change in t
 ## 5. Integration
 
 - [ ] 5.1 Once all four sections have landed, run `npm test` and `npm run typecheck`. Then play one full new game of Episode 1 through to the stinger with `?slot=scratch`, checking the browser items from 1.13, 2.8, 3.5 and 4.4 along the way.
+
+### Status (2026-12-06)
+
+- All implementation tasks landed: e1c689c (proposal), cc46b13 (B), bb46465 (A), b62cd4c (C), 3102200 (D), c7ab7ce (the blade voice now goes off at the arm sever rather than at the despawn).
+- C tuned `NEAR_REF` to 2.6 m (not 1.6): at 1.6 and 2.2 m Okafor's coat still bloomed at 0.7–1.5 m. C also lets the probe pass through glass colliders.
+- Full `npm test`: 2929/2933 pass with 2 failures, both outside this change (`voCatalog`: the unreferenced Episode 2 clip `wing_josh_split.mp3`; `episodeScreens.dom.test.ts`: the title credits list gains a `Back` entry). `npm run typecheck` fails only in other agents' uncommitted Episode 3 files (`session.ts` `reducedFlashing` / `checkpoint:reached`, `stairwellWiring.test.ts`, `stairwellChase.test.ts`).
+- Still open, for the user's playtest: 1.13 (intro free walk, dawdle and skip; briefing; intercom loudness; R11 cell and dock glow, Giles's arms, the early-insert cut; R16 flicker), 2.8 (the R06 hunter's single shriek; R08 silence; a load after the ambush), 4.4 (listen to the four flashlight clicks; the on takes run 0.48 s), 5.1 (one full playthrough). Also audition `vent-crawl-1..3` (take 2 is quiet).
