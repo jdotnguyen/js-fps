@@ -7,6 +7,57 @@ import { director, room, run, stubTarget } from './enemyTestKit.ts';
 
 const kinds = (log: Array<[string, unknown]>, name: string): unknown[] => log.filter(([n]) => n === name).map(([, p]) => p);
 
+test('a pistol head hit still counts toward a shambler kill after decapitation', () => {
+  const { dir } = director();
+  const e = dir.spawn('shambler', { x: 0, y: 0, z: -2.5 }, Math.PI);
+  const origin = new THREE.Vector3(0, 1.5, 0);
+  const view = new THREE.Vector3(0, 0, -1);
+  const point = new THREE.Vector3(0, 1.5, -2.5);
+  dir.raycast = () => ({ humanoid: e.body, joint: 'head', region: 'head', distance: 2.5, point });
+  dir.playerShot('pistol', origin, view, 0);
+  assert.equal(e.body.damage.isSevered('head'), true);
+  assert.equal(e.body.damage.hpOf('torso'), 72);
+
+  dir.raycast = () => ({ humanoid: e.body, joint: 'chest', region: 'torso', distance: 2.5, point });
+  for (let shots = 0; shots < 3; shots++) {
+    dir.playerShot('pistol', origin, view, 0);
+  }
+  assert.equal(e.body.damage.hpOf('torso'), 18);
+  dir.playerShot('pistol', origin, view, 0);
+  assert.equal(e.body.damage.causeOfDeath, 'torso');
+});
+
+test('a close shotgun shell can kill a shambler through its head or chest', () => {
+  for (const region of ['head', 'torso'] as const) {
+    const { dir } = director();
+    const e = dir.spawn('shambler', { x: 0, y: 0, z: -2.5 }, Math.PI);
+    const point = new THREE.Vector3(0, 1.5, -2.5);
+    let rays = 0;
+    dir.raycast = () => ++rays <= 5 && !e.body.damage.isSevered('head')
+      ? { humanoid: e.body, joint: region === 'head' ? 'head' : 'spine', region, distance: 2.5, point }
+      : null;
+
+    const report = dir.playerShot('shotgun', new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(0, 0, -1), 0);
+    assert.equal(report.bodyHits, 5);
+    assert.equal(e.body.damage.causeOfDeath, 'torso');
+    assert.equal(e.body.damage.isSevered('head'), region === 'head');
+  }
+});
+
+test('two close chest blasts kill a Standard blade hunter', () => {
+  const { dir } = director();
+  const e = dir.spawn('bladeHunter', { x: 0, y: 0, z: -2.5 }, Math.PI);
+  const origin = new THREE.Vector3(0, 1.5, 0);
+  const view = new THREE.Vector3(0, 0, -1);
+  const point = new THREE.Vector3(0, 1.5, -2.5);
+  dir.raycast = () => ({ humanoid: e.body, joint: 'spine', region: 'torso', distance: 2.5, point });
+
+  dir.playerShot('shotgun', origin, view, 0);
+  assert.equal(e.body.damage.hpOf('torso'), 20);
+  dir.playerShot('shotgun', origin, view, 0);
+  assert.equal(e.body.damage.dead, true);
+});
+
 test('dormant -> alerted -> chase -> windup -> swipe -> recover, damaging the target', () => {
   const { dir, log } = director();
   const p = stubTarget('player', [0, 0, 0], { grabbable: false });

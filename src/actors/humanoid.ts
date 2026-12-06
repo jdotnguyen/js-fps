@@ -1292,10 +1292,10 @@ export class Humanoid {
   }
 
   /** Apply weapon damage at a hit (ADR-0005 calls this). `dir` is the shot direction. */
-  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3): HitResult {
+  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, coreDamage?: number): HitResult {
     const wasWalking = this.locomotion.mode === 'walk';
     const weak = this.isWeakSpot(hit);
-    const result = this.damage.apply(hit.region, amount, weak);
+    const result = this.damage.apply(hit.region, amount, weak, coreDamage);
     const gore = this.ctx.gore;
     // Vivid arterial spurt erupting straight out of the impact wound, plus through-spray and bone-anchored bleeding.
     const entryDir = dir.clone().multiplyScalar(-1.15).add(new THREE.Vector3(0, 0.45, 0));
@@ -1351,7 +1351,7 @@ export class Humanoid {
     if (this.state === 'playingDead') this.getUp();
 
     if (result.killedBy === 'torso') {
-      // Torso destroyed: it bursts.
+      // A fatal hit to the shared kill pool bursts at the struck part.
       gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.8, 0)), 90);
       gore.chunks(hit.point, dir.clone().multiplyScalar(0.6), 9);
     }

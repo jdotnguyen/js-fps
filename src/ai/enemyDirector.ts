@@ -457,7 +457,7 @@ export class EnemyDirector implements EnemyHost {
   }
 
   /** Apply weapon damage (player or squad) to the hit body: gore, severing, stagger, waking, alerting. */
-  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string): HitResult | null {
+  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string, coreDamage?: number): HitResult | null {
     const cosmetic = this.cosmeticTargets?.().find((t) => t.body === hit.humanoid);
     if (cosmetic) {
       cosmetic.body.applyCosmeticHit(hit, amount, dir, { ...(cosmetic.lockArms !== undefined ? { lockArms: cosmetic.lockArms } : {}) });
@@ -468,7 +468,7 @@ export class EnemyDirector implements EnemyHost {
       // Shooting a corpse still makes it bleed.
       return hit.humanoid.applyHit(hit, amount, dir);
     }
-    const result = hit.humanoid.applyHit(hit, amount, dir);
+    const result = hit.humanoid.applyHit(hit, amount, dir, coreDamage);
     const shooter = this.targets.find((t) => t.id === by) ?? null;
     if (shooter) shooter.feet(tmpW);
     e.onDamaged(result.applied, shooter ? tmpW : null, shooter ? by : null, this);

@@ -131,11 +131,11 @@ A light hit SHALL make a blade hunter flinch for at most 0.2 s without stopping 
 - **THEN** the windup carries on and the swipe lands on time
 
 ### Requirement: Blade hunter keeps the original creature's health
-A blade hunter SHALL keep the 90-health creature's health and per-part toughness: at Standard it has 90 health, its torso takes 20 pistol rounds, and its head and limbs come off on the same round as before. Light hits never stun-lock it (see "Blade hunter flinches through light hits"). Its health SHALL scale with the difficulty's enemy health multiplier. Bodies without its profile SHALL take damage as before.
+A blade hunter SHALL keep the 90-health creature's base health and per-part toughness. Light hits never stun-lock it (see "Blade hunter flinches through light hits"). Its health SHALL scale with the difficulty's enemy health multiplier.
 
 #### Scenario: Center mass
 - **WHEN** Jay hits a Standard blade hunter only in the torso with the pistol
-- **THEN** it dies on the 20th hit, not before
+- **THEN** it dies on the tenth hit
 
 #### Scenario: Taking limbs
 - **WHEN** Jay hits its head or one of its arms or legs with the pistol at Standard
@@ -145,9 +145,33 @@ A blade hunter SHALL keep the 90-health creature's health and per-part toughness
 - **WHEN** the R06 creature spawns on Story, Standard and Survival
 - **THEN** it has 67.5, 90 and 112.5 health
 
-#### Scenario: Others unchanged
-- **WHEN** a shambler, rusher, play-dead or hero takes a hit
-- **THEN** it loses the same health and staggers as before this change
+### Requirement: Player head and chest hits share a health pool
+
+Player pistol rounds and shotgun pellets SHALL deal their full head or chest damage to the torso health pool on unarmored targets. Head hits SHALL also damage the head toward decapitation. Limb hits SHALL damage the struck part and retain their effects on movement, attacks, and dismemberment. Armored regions, weak spots, and squad sidearms SHALL use their existing damage rules.
+
+#### Scenario: Pistol center mass
+- **WHEN** a player pistol round hits an unarmored chest
+- **THEN** it deals 18 damage to the torso health pool and five such hits kill a Standard shambler with default health
+
+#### Scenario: Pistol head hit followed by chest hits
+- **WHEN** a player pistol round hits a Standard shambler's unarmored head and severs it
+- **THEN** the shot also deals 18 damage to the torso health pool, leaving four chest hits to kill a shambler that was at full health
+
+### Requirement: Shotgun pellets retain their damage falloff
+
+Each of the player's eight shotgun pellets SHALL deal 20 damage on a hit to the shared head and chest health pool and 9 part damage on a head or limb hit. Damage SHALL fall linearly from full at 6 m to half at 12 m. Hit regions SHALL be determined for the entire shell before applying damage.
+
+#### Scenario: Close head or chest blast
+- **WHEN** five or more pellets from one shell hit the head or chest of a Standard shambler with default health within 6 m
+- **THEN** the shambler dies from that shell, even if it severs the head partway through the hit
+
+#### Scenario: Tougher blade hunter
+- **WHEN** the player lands two close-range shells with at least five chest pellets each against a full-health Standard blade hunter with default health
+- **THEN** it survives the first shell and dies on the second
+
+#### Scenario: Leg shot
+- **WHEN** a shotgun pellet hits a leg
+- **THEN** it damages the leg and can cause a limp or sever the leg without draining the torso health pool
 
 ### Requirement: Only the R06 creature is a blade hunter
 In Episode 1, only the `r06_duct` spawn SHALL use the `bladeHunter` variant. Its tuning SHALL NOT change the shambler, hero, play-dead or rusher variants, or creatures driven by sequences.

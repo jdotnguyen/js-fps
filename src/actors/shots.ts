@@ -6,12 +6,14 @@ import type { Aabb, ColliderQuery } from './motor.ts';
 /**
  * Player hitscan (ADR-0005 "Firing and hits"): rays from the camera centre with spread, tested
  * against the level colliders and enemy hit capsules (ADR-0006). First hit wins; pellets resolve
- * independently. Damage numbers follow the ADR-0005 table [Assumed]. The viewmodel owns ammo and
+ * independently. Damage rules follow the enemy-encounters spec. The viewmodel owns ammo and
  * animation and only emits `weapon:fired`; this turns that into hits.
  */
 
 export interface WeaponHitSpec {
   damage: number;
+  /** Damage per round or pellet to the shared head and chest kill pool. */
+  coreDamage: number;
   pellets: number;
   /** Spread half-angle (radians) from the hip and fully aimed. */
   hip: number;
@@ -24,14 +26,14 @@ export interface WeaponHitSpec {
 }
 
 export const WEAPON_HITS: Record<'pistol' | 'shotgun', WeaponHitSpec> = {
-  pistol: { damage: 18, pellets: 1, hip: 0.02, aim: 0.004, range: 60, falloff: null, staggerPellets: Infinity },
-  shotgun: { damage: 9, pellets: 8, hip: 0.075, aim: 0.055, range: 40, falloff: { from: 6, to: 12, min: 0.5 }, staggerPellets: 3 },
+  pistol: { damage: 18, coreDamage: 18, pellets: 1, hip: 0.02, aim: 0.004, range: 60, falloff: null, staggerPellets: Infinity },
+  shotgun: { damage: 9, coreDamage: 20, pellets: 8, hip: 0.075, aim: 0.055, range: 40, falloff: { from: 6, to: 12, min: 0.5 }, staggerPellets: 3 },
 };
 
 /** What the shots hit: the enemy director implements this. */
 export interface ShotTargets {
   raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): BodyHit | null;
-  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string): HitResult | null;
+  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string, coreDamage?: number): HitResult | null;
 }
 
 export interface ShotReport {
@@ -106,6 +108,8 @@ export function fireShot(
   spreadRad?: number,
 ): ShotReport {
   const report: ShotReport = { bodyHits: 0, perBody: new Map(), wall: null };
+  // Trace the whole shell against the same body pose before a pellet can sever a part or kill it.
+  const impacts: { hit: BodyHit; dir: THREE.Vector3 }[] = [];
   const spread = spreadRad !== undefined ? Math.max(0, spreadRad) : spec.hip + (spec.aim - spec.hip) * Math.min(1, Math.max(0, aimBlend));
   side.crossVectors(view, up);
   if (side.lengthSq() < 1e-8) side.set(1, 0, 0);
@@ -127,9 +131,12 @@ export function fireShot(
       if (p === 0 && Number.isFinite(wall)) report.wall = origin.clone().addScaledVector(ray, wall);
       continue;
     }
+    impacts.push({ hit, dir: ray.clone() });
+  }
+  for (const { hit, dir } of impacts) {
     const f = spec.falloff;
     const share = f ? 1 - (1 - f.min) * Math.min(1, Math.max(0, (hit.distance - f.from) / (f.to - f.from))) : 1;
-    targets.applyHit(hit, spec.damage * share, ray.clone(), by);
+    targets.applyHit(hit, spec.damage * share, dir, by, spec.coreDamage * share);
     report.bodyHits++;
     report.perBody.set(hit.humanoid, (report.perBody.get(hit.humanoid) ?? 0) + 1);
   }

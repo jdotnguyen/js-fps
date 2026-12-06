@@ -49,14 +49,18 @@ function shoot(dir: EnemyDirector, e: Enemy, region: Region, amount = 18): Retur
 
 // ------------------------------------------------------------------ toughness (task 2.4, design D10)
 
-test('a Standard hunter keeps the original creature health: it dies on the 20th pistol round to the torso, not before', () => {
+test('a Standard hunter dies on the tenth player pistol round to the torso', () => {
   const { dir, e } = faceOff(6);
-  let n = 0;
-  while (e.body.alive && n < 60) {
-    shoot(dir, e, 'torso');
-    n++;
+  const origin = new THREE.Vector3(0, 1.2, 0);
+  const view = new THREE.Vector3(0, 0, -1);
+  const point = e.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  dir.raycast = () => ({ humanoid: e.body, joint: 'chest', region: 'torso', distance: 6, point });
+  for (let shots = 0; shots < 9; shots++) {
+    dir.playerShot('pistol', origin, view, 0);
   }
-  assert.equal(n, 20, `died on hit ${n}`);
+  assert.equal(e.body.damage.hpOf('torso'), 18);
+  dir.playerShot('pistol', origin, view, 0);
+  assert.equal(e.body.damage.dead, true);
 });
 
 test('each of its limbs and its head comes off on the same pistol round as the original 90-health creature', () => {

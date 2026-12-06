@@ -100,7 +100,7 @@ export interface LocomotionState {
 
 export interface HitResult {
   region: Region;
-  /** Damage actually removed from the region after its multiplier. */
+  /** Damage applied after multipliers. Player firearm head hits report the damage to the kill pool when it is used. */
   applied: number;
   /** Region that was cut off by this hit, if any. */
   severed: SeverableRegion | null;
@@ -163,12 +163,24 @@ export class BodyDamage {
   }
 
   /** `weakSpot` routes the hit to the torso pool at the profile's weak-spot multiplier. */
-  apply(hitRegion: Region, amount: number, weakSpot = false): HitResult {
+  apply(hitRegion: Region, amount: number, weakSpot = false, coreDamage = 0): HitResult {
     const region: Region = weakSpot ? 'torso' : hitRegion;
+    const taken = weakSpot ? this.profile.weakSpotTaken : (this.profile.taken?.[region] ?? DAMAGE_TAKEN[region]);
+    // Authored armor and weak spots keep their own damage rules.
+    const useCoreDamage = coreDamage > 0 && !weakSpot && this.profile.taken?.[region] === undefined;
+    if (useCoreDamage && region === 'head') {
+      const head = this.applyPart(region, amount * taken, false);
+      const core = this.applyPart('torso', coreDamage, false);
+      return { ...head, applied: core.applied || head.applied, killed: head.killed || core.killed, killedBy: head.killedBy ?? core.killedBy };
+    }
+    const applied = useCoreDamage && region === 'torso' ? coreDamage : amount * taken;
+    return this.applyPart(region, applied, weakSpot);
+  }
+
+  private applyPart(region: Region, amount: number, weakSpot: boolean): HitResult {
     const result: HitResult = { region, applied: 0, severed: null, lost: [], newLimb: null, killed: false, killedBy: null, weakSpot };
     if (this.dead || amount <= 0 || this.isSevered(region)) return result;
-    const taken = weakSpot ? this.profile.weakSpotTaken : (this.profile.taken?.[region] ?? DAMAGE_TAKEN[region]);
-    const applied = Math.min(this.hp[region], amount * taken);
+    const applied = Math.min(this.hp[region], amount);
     this.hp[region] -= applied;
     result.applied = applied;
     if (this.hp[region] > 1e-6) return result;
