@@ -86,7 +86,8 @@ decontamination room into `R16c`, without passing through the spine or the lobby
 The wing SHALL use the docking bay's `dock` palette with panelled slate walls, dark steel ceilings and doors, brushed
 trim, painted concrete and pools of warm and cool light. The specimen vaults SHALL use the `vault` palette with smooth
 slate walls and no grime. The spine SHALL be lit as brightly as the synthesis lab, with a ceiling light for every
-two of its cells. Dressing SHALL keep the walking routes between doors clear.
+two of its cells, every one of its lights warm white, and a hanging lamp in front of each vault door lighting the guard
+posted there. Dressing SHALL keep the walking routes between doors clear.
 
 #### Scenario: From the security lobby to freight
 - **WHEN** the player visits the security lobby, service corridor or either freight connector under normal lighting
@@ -102,7 +103,12 @@ two of its cells. Dressing SHALL keep the walking routes between doors clear.
 #### Scenario: Walking from the dock up the spine
 - **WHEN** the player walks from the dock decontamination room into the spine
 - **THEN** the spine is an industrial corridor like the docking bay, its painted concrete floor and panelled walls lit
-  as brightly as the synthesis lab seen through its window, by ceiling lights that throw shadows
+  as brightly as the synthesis lab seen through its window, by warm ceiling lights that throw shadows, with no cool or
+  blue-white light among them
+
+#### Scenario: The guards under their lamps
+- **WHEN** Josh walks up the spine toward the vault doors before the breach
+- **THEN** a lamp hangs in front of each vault door and Kerrigan and Pruitt each stand in its warm pool, clearly lit
 
 #### Scenario: Looking into the Specimen Vault
 - **WHEN** the player looks through the observation room's glass into the Specimen Vault
@@ -505,13 +511,14 @@ taken off stage only while Josh cannot see him. From the alarm on, the Specimen 
 
 ### Requirement: Pruitt is killed on the radio
 Pruitt SHALL report on the radio that the keeper's hatch is open with its seal cut, Kerrigan SHALL tell him not to go
-in, and Pruitt SHALL report the vault empty, then be cut off mid-scream with the juggernaut's roar. Kerrigan SHALL shout
+in, and Pruitt SHALL report the vault empty, then be cut off mid-scream by a heavy thump from the juggernaut, heard loud over the radio at the
+exact moment his voice stops. Kerrigan SHALL shout
 for him. No body SHALL be shown in Josh's act.
 
 #### Scenario: On air
 - **WHEN** Pruitt has gone east to the keeper's hatch
-- **THEN** his voice comes over the radio wherever Josh stands, ends in a scream cut off by a roar, and Kerrigan shouts
-  his name
+- **THEN** his voice comes over the radio wherever Josh stands, ends in a scream, a heavy thump cuts the scream off at
+  the moment the voice stops, and Kerrigan shouts his name
 
 ### Requirement: The station alarm
 When Pruitt is cut off, the spine's twelve red sirens SHALL start turning, the spine's, the lab's and the offices'
@@ -579,8 +586,9 @@ any way to unlock it until the scene unlocks the lab. While he stays there he SH
 Through the lab's glass door he SHALL also see and hear the breach without ever seeing a creature's body or shadow:
 
 - Before the duct, the lab's glass door SHALL rattle in its frame and a low snuffle SHALL be heard through it.
-- While the juggernaut goes north, its roar SHALL come from up the spine, and carts in the spine SHALL be thrown, tip
-  over and roll.
+- While the juggernaut goes north, its roar (the louder second roar of Episode 1's ending) SHALL be heard loud and
+  clear in the lab, at the same level wherever Josh stands, with a small shake of the view, and carts in the spine
+  SHALL be thrown, tip over and roll.
 
 The spine's lights SHALL fail to a flicker meanwhile. Then, after a quiet spell, the lab door SHALL unlock, the objective
 SHALL point north along the blood, and a checkpoint SHALL be taken. Both vaults SHALL be empty from then on, and Neil
@@ -608,7 +616,8 @@ gone from the lab.
 
 #### Scenario: Carts in the spine
 - **WHEN** the juggernaut goes north up the spine while Josh watches through the lab door
-- **THEN** he hears its roar up the spine and sees carts thrown, tipping and rolling in the spine
+- **THEN** he hears its roar loud and clear, the view shakes a little with it, and he sees carts thrown, tipping and
+  rolling in the spine
 
 #### Scenario: Kerrigan is cut off
 - **WHEN** Kerrigan's last radio call plays

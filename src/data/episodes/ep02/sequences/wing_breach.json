@@ -38,7 +38,20 @@
       { "do": "say", "line": "wing_kerrigan_cut" },
       { "do": "say", "line": "wing_pruitt_empty" },
       { "do": "sfx", "id": "r16MonsterRoar", "gain": 0.9 },
-      { "tag": "alarm", "do": "say", "line": "wing_pruitt_scream" },
+      {
+        "tag": "alarm",
+        "parallel": [
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "waitFor", "event": "speech:started", "match": { "id": "wing_pruitt_scream" }, "timeout": 3 },
+              { "do": "wait", "s": 3.3 },
+              { "do": "sfx", "id": "juggernautStep", "gain": 3.2 }
+            ]
+          },
+          { "do": "say", "line": "wing_pruitt_scream" }
+        ]
+      },
       { "do": "say", "line": "wing_kerrigan_theo_call" },
       { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
       { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
@@ -207,7 +220,8 @@
       { "do": "cameraShake", "amount": 0.25, "s": 0.6 },
       { "do": "sfx", "id": "r16MonsterRoarBlackout", "at": "anchor:wing_w5b_door", "gain": 1.6 },
       { "do": "wait", "s": 0.9 },
-      { "tag": "carts", "do": "sfx", "id": "r16MonsterRoarBlackout", "at": "anchor:jugg_step_1", "gain": 4 },
+      { "tag": "carts", "do": "sfx", "id": "r16MonsterRoarBlackout", "gain": 4.8 },
+      { "do": "cameraShake", "amount": 0.22, "s": 0.9 },
       { "do": "wait", "s": 0.5 },
       { "do": "sfx", "id": "cartRattle", "at": "anchor:spine_cart_a", "gain": 1.4 },
       { "do": "propThrow", "id": "spine_cart_a", "from": [81.37, 0.5, 62.61], "strength": 12, "tumble": "roll", "s": 1.3 },
