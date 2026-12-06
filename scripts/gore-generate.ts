@@ -256,7 +256,7 @@ export const GORE_MANIFEST: readonly GoreAssetSpec[] = [
     loop: false,
     duration: 1.4,
     promptInfluence: 0.65,
-    prompt: `a human body thrown hard back-first into a thick reinforced glass window, deep dull thud, the pane flexing and cracking with a sharp splintering tick, then a soft slide down the glass, horror foley, ${DRY}`,
+    prompt: `one violent impact: a very heavy body slams into a thick glass window, a huge low bass THUD and at the same instant a loud sharp CRACK of the glass splitting, brittle splintering snap, no ringing, no chime, no bell tone, no shattering, ${DRY}`,
   },
   {
     id: 'glass_squeak',

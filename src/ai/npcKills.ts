@@ -37,7 +37,7 @@ export interface KillWorld {
   /** Subscribe to a bus event; returns the unsubscriber. */
   listen: ((name: string, fn: (payload: unknown) => void) => () => void) | undefined;
   /** Play the first of `ids` that exists at `at` (as `variant`, else a random one); false when none does. */
-  sfx: ((ids: readonly string[], at: Vec3Like, gain?: number, variant?: number) => boolean) | undefined;
+  sfx: ((ids: readonly string[], at: Vec3Like, gain?: number, variant?: number, seconds?: number) => boolean) | undefined;
   /** A low creature growl or groan (a short slice of a recorded one) from `at`. */
   growl?: ((at: Vec3Like) => void) | undefined;
   warn: (m: string) => void;
@@ -1320,10 +1320,9 @@ export class KillDirector {
       else at.x = k.glass.at.x;
     }
     this.impactMarks(at, n, MAUL.slideS, () => Math.random());
-    // The thud and crack of the pane, loud: the recording, with the synthesized pane ring layered under it.
-    this.w.sfx?.(['body_glass_hit', 'creature_glass_hit', 'glassThud'], th.point, 3.5);
-    this.w.sfx?.(['glassThud'], th.point, 2);
-    this.w.sfx?.(['blood_splat_glass', 'glassThud'], th.point, 1.5);
+    // The thud and crack of the pane, loud (one recording; no synthesized ring, which sounds like a bell).
+    this.w.sfx?.(['body_glass_hit', 'creature_glass_hit', 'glassThud'], at, 3.5);
+    this.w.sfx?.(['blood_splat_glass', 'glassThud'], at, 1.5);
   }
 
   /**
@@ -1484,7 +1483,7 @@ export class KillDirector {
           at = tmpB.set(at.x, at.y, at.z);
           at[axis] = k.glass.at[axis] + k.glass.n[axis] * 0.15;
         }
-        if (this.w.sfx && !this.w.sfx(e.id, at, e.gain)) this.w.warn(`kill ${k.npc}: no sound "${e.id.join('" or "')}" yet`);
+        if (this.w.sfx && !this.w.sfx(e.id, at, e.gain, undefined, e.s)) this.w.warn(`kill ${k.npc}: no sound "${e.id.join('" or "')}" yet`);
         return;
       }
       case 'kick':

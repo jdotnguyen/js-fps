@@ -1748,11 +1748,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         for (const a of level?.layOut(group) ?? []) physicsProps?.place(a.id, a.pos, a.rotation);
       },
       listen: (name, fn) => events.on(name as never, fn as never),
-      sfx: (ids, at, gain, variant) => {
+      sfx: (ids, at, gain, variant, seconds) => {
         const id = ids.find((n) => audio.hasSound(n as SoundName));
         if (!id) return false;
         // Kill sounds play as authored, except behind sealed observation glass (in-world-audio: World sound occlusion).
-        audio.play(id as SoundName, { position: new THREE.Vector3(at.x, at.y, at.z), occlude: 'sealed', ...(gain !== undefined ? { gain } : {}), ...(variant !== undefined ? { variant } : {}) });
+        audio.play(id as SoundName, { position: new THREE.Vector3(at.x, at.y, at.z), occlude: 'sealed', ...(gain !== undefined ? { gain } : {}), ...(variant !== undefined ? { variant } : {}), ...(seconds !== undefined ? { duration: seconds } : {}) });
         return true;
       },
       growl: (at) => {

@@ -287,6 +287,7 @@
           { "t": 0, "do": "sfx", "id": ["creature_clicks"], "joint": "head" },
           { "t": 0.45, "do": "attackerPose", "pose": "maul_downstab", "blend": 0.07 },
           { "t": 0.5, "do": "grip", "hand": "R", "joint": "spine", "blade": 0.4, "lift": 0.25 },
+          { "t": 0.5, "do": "sfx", "id": ["impale_backstab"], "joint": "spine", "gain": 2.4 },
           { "t": 0.5, "do": "sfx", "id": ["impale_wet"], "joint": "spine", "gain": 1.2 },
           { "t": 0.5, "do": "say", "id": ["sec_priya_22"] },
           { "t": 0.52, "do": "kick", "joint": "spine", "dir": "up", "strength": 1.2 },
@@ -308,7 +309,7 @@
           { "t": 0, "do": "grip", "hand": "R", "joint": "chest", "blade": 0.45, "lift": 1.2 },
           { "t": 0, "do": "attackerLook", "mark": "glassLook" },
           { "t": 0.2, "do": "attackerPerf", "perf": "scream" },
-          { "t": 0.2, "do": "sfx", "id": ["creatureScreamFar"], "joint": "chest", "gain": 20 },
+          { "t": 0.2, "do": "sfx", "id": ["creatureScreamFar"], "joint": "chest", "gain": 20, "s": 2.4 },
           { "t": 0.4, "do": "gore", "kind": "spurt", "joint": "spine", "s": 1.4 },
           { "t": 0.45, "do": "pose", "pose": "kill_carried", "blend": 0.35 },
           { "t": 0.6, "do": "sfx", "id": ["blood_drip"], "joint": "spine" }

@@ -94,7 +94,7 @@ export interface NpcDirectorDeps {
   /** Subscribe to a bus event (a kill listens for its lines ending); returns the unsubscriber. */
   listen?: (name: string, fn: (payload: unknown) => void) => () => void;
   /** Play the first of `ids` that exists, at a world point; false when none does. */
-  sfx?: (ids: readonly string[], at: Vec3Like, gain?: number, variant?: number) => boolean;
+  sfx?: (ids: readonly string[], at: Vec3Like, gain?: number, variant?: number, seconds?: number) => boolean;
   growl?: (at: Vec3Like) => void;
   /** A kill's `knock`: throw loose physics props near a point (`PhysicsProps.knock`). Absent: nothing moves. */
   knock?: (from: Vec3Like, travel: Vec3Like, reach: number, strength: number, done: Set<string>) => void;
