@@ -4,6 +4,8 @@ export const samples = {
   // ElevenLabs (scripts/ambience-generate.ts). Recorded only, no procedural fallback.
   /** The lobby fire's roar, a mono loop played low-passed from each `fire` prop while it burns. */
   wingFireRoar: 'assets/audio/ambience/emitter-wing-fire-roar.mp3',
+  /** The blast in the lobby as the fire starts, before the fire door seals (openspec ep02-audit-audio-vo D4). */
+  wingLobbyExplosion: 'assets/audio/ambience/oneshot-wing-lobby-explosion.mp3',
   /** The flashover as the lobby catches. */
   wingFireIgnite: 'assets/audio/ambience/oneshot-wing-fire-ignite.mp3',
   /** The creature tearing the offices apart: desks, chairs, glass, shelving, a snarl; about 8 s, heard through the lab's wall (openspec ep02-wing-pacing D8). */

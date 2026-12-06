@@ -1,49 +1,49 @@
 {
   "source": "scripts/cold-open-bake.ts",
   "clip": "coldOpenCallEp02",
-  "duration": 14.574,
+  "duration": 18.204,
   "cues": [
     {
       "at": 0,
-      "end": 3.305,
+      "end": 4.131,
       "text": "Diver One, Control. That's the last core. Bring it up when you're ready."
     },
     {
-      "at": 3.305,
-      "end": 3.605,
+      "at": 4.131,
+      "end": 4.506,
       "text": "",
       "gap": true
     },
     {
-      "at": 3.605,
-      "end": 6.383,
+      "at": 4.506,
+      "end": 7.979,
       "text": "Copy, Control. Core four's up. Bagging it."
     },
     {
-      "at": 6.383,
-      "end": 6.663,
+      "at": 7.979,
+      "end": 8.329,
       "text": "",
       "gap": true
     },
     {
-      "at": 6.663,
-      "end": 10.216,
+      "at": 8.329,
+      "end": 12.77,
       "text": "Hold on. It's warm. Through the glove, it's... warm."
     },
     {
-      "at": 10.216,
-      "end": 11.264,
+      "at": 12.77,
+      "end": 14.08,
       "text": "Control, are you getting my temp?"
     },
     {
-      "at": 11.264,
-      "end": 12.464,
+      "at": 14.08,
+      "end": 15.58,
       "text": "",
       "gap": true
     },
     {
-      "at": 12.464,
-      "end": 14.574,
+      "at": 15.58,
+      "end": 18.204,
       "text": "Something's on the wall. Bring the lights ov—"
     }
   ]

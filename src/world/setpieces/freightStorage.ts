@@ -811,14 +811,16 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         // The shutters are fully up on it a metre away: Josh jumps (the view jolts; his stifled line is a sequence).
         { at: R_SHUTTERS_UP, run: () => level.events.emit('freight:startle', {}) },
         {
-          // The interlock clears and the hoist motor starts across the hall; its head snaps to the sound.
+          // The interlock clears and the hoist lurches into motion across the hall, loud and industrial; its head snaps
+          // to the sound and it roars that way (ep02-audit-audio-vo D5).
           at: R_HOIST,
           run: () => {
             playSound({ sound: 'winchClunk', at: HOIST_SOUND_AT, gain: 2.2, reverb: 0.45, occlude: false, echo: true });
+            playSound({ sound: 'freightHoistLurch', at: HOIST_SOUND_AT, gain: 3.2, reverb: 0.6, occlude: false, echo: true });
             level.events.emit('freight:hoist', { pose: 'reveal_sweep' });
             hoistParkTimer = HOIST_SWEEP;
             hunter?.snapTo({ x: HOIST_SOUND_AT.x, y: HOIST_SOUND_AT.y, z: HOIST_SOUND_AT.z });
-            playSound({ sound: 'stalkerSnarl', at: { x: REVEAL_AT.x, y: REVEAL_AT.y + 1.9, z: REVEAL_AT.z }, gain: 2.6, reverb: 0.5, occlude: false, echo: false });
+            playSound({ sound: 'stalkerDistractRoar', at: { x: REVEAL_AT.x + 0.5, y: REVEAL_AT.y + 1.9, z: REVEAL_AT.z }, gain: 3.0, reverb: 0.7, occlude: false, echo: true });
           },
         },
         {

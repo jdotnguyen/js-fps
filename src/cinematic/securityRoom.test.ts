@@ -595,6 +595,9 @@ test('over the credits: the radio call is made at its cue after the cut to black
   r.room.dispose();
 });
 
+/** The calls the roll makes over the credits (the prelude has its own hails since ep02-audit-audio-vo D9). */
+const rollCalls = (r: ReturnType<typeof rig>) => r.seen.calls.filter((c) => data.roll.lines.some((l) => l.id === c.id));
+
 test('over the credits: with subtitles off the call is made and nothing is captioned; a recording that did not load leaves it silent', async () => {
   const quiet = rig({ subtitles: false });
   const a = await startPrelude(quiet);
@@ -614,10 +617,10 @@ test('over the credits: with subtitles off the call is made and nothing is capti
   const cut2 = await toTheCut(missing);
   let captioned = '';
   await missing.playUntil(() => {
-    captioned += missing.captions.text;
+    if (missing.ctx.currentTime > cut2) captioned += missing.captions.text;
     return missing.ctx.currentTime - cut2 > data.roll.lines[0]!.at + 3;
   });
-  assert.deepEqual(missing.seen.calls.map((c) => c.id), [], 'the call was never made');
+  assert.deepEqual(rollCalls(missing).map((c) => c.id), [], 'the call was never made');
   assert.equal(captioned, '', 'and never captioned');
   assert.equal(missing.seen.warnings.length, 0, 'no error on screen or in the console');
   missing.room.dispose();
@@ -632,13 +635,13 @@ test('a call that is more than a moment late is skipped, and the roll goes on', 
   r.ctx.advance(1);
   r.win.frame();
   await settle();
-  assert.equal(r.seen.calls.length, 0, 'the call is not made late');
+  assert.equal(rollCalls(r).length, 0, 'the call is not made late');
   await r.playOut(playing);
   for (let i = 0; i < 600; i++) {
     r.win.frame();
     r.ctx.advance(FRAME);
   }
-  assert.equal(r.seen.calls.length, 0);
+  assert.equal(rollCalls(r).length, 0);
   r.room.dispose();
 });
 
@@ -692,7 +695,7 @@ test('Escape over the cards after the prelude ended: the roll\'s clock stops wit
     r.win.frame();
     r.ctx.advance(FRAME);
   }
-  assert.deepEqual(r.seen.calls.map((c) => c.id), [], 'no call was made');
+  assert.deepEqual(rollCalls(r).map((c) => c.id), [], 'no call was made');
 });
 
 // ep02-security-room-hails D13: the cut to the card lands on a downbeat, the card runs two bars, and the room follows on the next one.

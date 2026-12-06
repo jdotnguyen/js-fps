@@ -60,7 +60,7 @@
     "target": "room:W7"
   },
   "obj_wing_dispatch": {
-    "title": "Arrival Dispatch: wait at the concourse door in the dark",
+    "title": "Arrival Concourse: go through decon to the concourse door",
     "required": true,
     "area": "transit",
     "target": "door:D_R16b_R16c"

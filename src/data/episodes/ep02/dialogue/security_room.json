@@ -38,6 +38,18 @@
       "choices": []
     },
     {
+      "id": "secroom_heins_05",
+      "speaker": "chief",
+      "text": "Novak, I repeat, we're headed to Security for the access card. I repeat, headed to Security for the access card. Novak, what's your status?",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, a security chief calling her own officer who has not answered; brisk and procedural, repeating herself, a growing edge of worry on the last question; says only these words, then stops and waits in silence",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/secroom_heins_05.mp3",
+      "minDuration": 6,
+      "choices": []
+    },
+    {
       "id": "secroom_heins_04",
       "speaker": "chief",
       "text": "...Danny?",

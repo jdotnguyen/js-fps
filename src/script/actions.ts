@@ -1158,6 +1158,8 @@ const SKIPS: Record<string, SkipFn> = {
     // A skipped rattle leaves nothing to hear or see (ep02-breach-hide-polish D3).
     if (ev === 'door:rattle') return;
     // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
+    // Nor does a skipped burst of debris or sparks (ep02-audit-audio-vo D4).
+    if (ev === 'fx:debris' || ev === 'light:sparks') return;
     ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : ev === 'fire:ignite' ? { ...payload, delay: 0, grow: 0 } : payload);
   },
   // A pry in progress snaps to its forced opening.

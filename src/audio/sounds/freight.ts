@@ -23,6 +23,8 @@ export const samples = {
   // Cutscene 2's cabin reveal (the shutters, the one hit) and the north stair's falling lamp (design 16).
   freightShutterRoll: 'assets/audio/ambience/oneshot-freight-shutter-roll.mp3',
   freightRevealHit: 'assets/audio/ambience/oneshot-freight-reveal-hit.mp3',
+  // The hoist lurching into motion at the end of the stare, loud enough to draw the Stalker (openspec ep02-audit-audio-vo D5).
+  freightHoistLurch: 'assets/audio/ambience/oneshot-freight-hoist-lurch.mp3',
   freightLampChainSnap: 'assets/audio/ambience/oneshot-freight-lamp-chain-snap.mp3',
   freightLampCrash: 'assets/audio/ambience/oneshot-freight-lamp-crash.mp3',
   // Quiet eerie horror music loop played during Act 2 safe dark flashlight search.

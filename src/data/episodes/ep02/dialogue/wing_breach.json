@@ -228,6 +228,18 @@
       "choices": []
     },
     {
+      "id": "wing_heins_override",
+      "speaker": "chief",
+      "text": "This is Chief Heins, to anyone still in the research wing. I'm overriding the locks from here. I've opened every door I can. If you can hear this, get out through the north door. Now.",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio on an open channel, a security chief broadcasting to whoever is left alive in a wing under attack; brisk, clear and controlled, urgency under the calm, every instruction spelled out; says only these words",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_heins_override.mp3",
+      "minDuration": 7,
+      "choices": []
+    },
+    {
       "id": "wing_pa_fire",
       "speaker": "pa",
       "text": "Fire has been detected in the Security Lobby. Fire doors have been sealed. Staff are to evacuate by the nearest safe route.",

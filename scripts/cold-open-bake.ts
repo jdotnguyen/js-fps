@@ -64,6 +64,11 @@ interface Bake {
   out: string;
   clip: string;
   tempo?: number;
+  /**
+   * An atempo applied to the whole joined call, voices, pauses and dropouts alike, after the per-fragment tempo; the cue
+   * times are divided by it. Episode 2's is 0.8, the call slowed 20% (openspec ep02-audit-audio-vo D1).
+   */
+  stretch?: number;
 }
 
 // Spans measured with silencedetect (n=-38 dB, d=0.12) on the takes recorded 2026-11-28.
@@ -167,7 +172,7 @@ const EP03_PIECES: readonly Piece[] = [
 /** Every episode that has a baked call. */
 const BAKES: Readonly<Record<string, Bake>> = {
   ep01: { pieces: EP01_PIECES, out: 'public/assets/audio/ambience/cold-open-call.mp3', clip: 'coldOpenCall' },
-  ep02: { pieces: EP02_PIECES, out: 'public/assets/audio/ambience/cold-open-call-ep02.mp3', clip: 'coldOpenCallEp02' },
+  ep02: { pieces: EP02_PIECES, out: 'public/assets/audio/ambience/cold-open-call-ep02.mp3', clip: 'coldOpenCallEp02', stretch: 0.8 },
   ep03: { pieces: EP03_PIECES, out: 'public/assets/audio/ambience/cold-open-call-ep03.mp3', clip: 'coldOpenCallEp03', tempo: 0.96 },
 };
 
@@ -273,8 +278,11 @@ bake.pieces.forEach((p, i) => {
 });
 const list = join(WORK, 'pieces.txt');
 writeFileSync(list, files.map((f) => `file '${f.replace(/\\/g, '/')}'`).join('\n'));
-ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-af', 'loudnorm=I=-17:TP=-1.5:LRA=9', '-ar', String(RATE), '-ac', '1', '-b:a', '64k', OUT]);
+const stretch = bake.stretch ?? 1;
+const stretchFilter = stretch === 1 ? '' : `atempo=${stretch},`;
+ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-af', `${stretchFilter}loudnorm=I=-17:TP=-1.5:LRA=9`, '-ar', String(RATE), '-ac', '1', '-b:a', '64k', OUT]);
 const total = duration(OUT);
+if (stretch !== 1) for (const c of cues) Object.assign(c, { at: round(c.at / stretch), end: round(c.end / stretch) });
 if (cues.length) cues[cues.length - 1]!.end = round(total);
 writeFileSync(
   CUES,

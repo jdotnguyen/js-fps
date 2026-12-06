@@ -60,6 +60,7 @@ import { WaterSystem } from '../render/water/system.ts';
 import { WaterSplashes } from '../render/water/splashes.ts';
 import { Sparks } from '../render/fx/sparks.ts';
 import { WaterDisturbances, type SplashEvent, type StepKind } from '../world/waterDisturbances.ts';
+import { DebrisBurst } from '../render/fx/debrisBurst.ts';
 import { lightBudgetOf, type World } from '../world/world.ts';
 import type { DemoRoomAudio } from '../world/demoRoomAudio.ts';
 import { AMBIENCE_PRESETS, AmbienceDirector, type StationPhase } from '../audio/ambience.ts';
@@ -541,6 +542,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let waterSystem: WaterSystem | null = null;
   let sparks: Sparks | null = null;
   let splashes: WaterSplashes | null = null;
+  let debris: DebrisBurst | null = null;
   let feedGl: FeedGl | null = null;
   let cameraFeeds: CameraFeeds | null = null;
   let physicsWorld: PhysicsWorld | null = null;
@@ -675,6 +677,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     sparks?.dispose();
     sparks = null;
     splashes?.dispose();
+    debris?.dispose();
+    debris = null;
     splashes = null;
     viewmodel?.dispose();
     viewmodel = null;
@@ -1262,6 +1266,15 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // Warm a room's shaders ahead of its door (D40): reveal it for the compile's synchronous pass only; with
       // KHR_parallel_shader_compile the links finish off the main thread while the scene plays.
       const uploadedTextures = new WeakSet<THREE.Texture>();
+    // Debris blown out of a doorway (ep02-audit-audio-vo D4): cosmetic, drawn only while playing.
+    debris = level ? new DebrisBurst((x, z) => level!.floorAt(x, z)) : null;
+    if (debris) {
+      scene.add(debris.points);
+      events.on('fx:debris', (e) => {
+        if (game.mode !== 'playing') return;
+        debris!.burst({ x: e.x, y: e.y, z: e.z }, { x: e.dx, y: e.dy, z: e.dz }, e.count, e.speed);
+      });
+    }
       const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'aoMap', 'bumpMap'] as const;
       events.on('render:warm', ({ room }) => {
         const g = level!.roomGroup(room);
@@ -3337,6 +3350,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             npcs?.forEachActor((id, x, y, z, heavy) => level!.trackFogActor(id, x, y, z, sceneDt, heavy ? 0.72 : 0.55, heavy ? 1.4 : 1.0));
           }
           post!.volumetricFog.setLights(level.collectFogLights(flashlight?.light));
+        debris?.update(sceneDt, splashSize.y, camera.fov);
           // Smoke volumes show their stand-in layers while the pass is off (Low), switched live (volumetric-fog).
           level.setVolumetricQuality(post!.volumetricFog.getQuality());
         }

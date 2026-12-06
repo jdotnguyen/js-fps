@@ -219,8 +219,11 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   assert.ok(!m.isRunning('wing_breach_hide'));
   assert.deepEqual(says(t), [
     'wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut',
-    'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone',
+    'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone', 'wing_heins_override',
   ]);
+  // Heins opens the lab over the radio, then it unlocks (ep02-audit-audio-vo D3); the throw is the juggernaut's louder roar.
+  order('say wing_heins_override', 'door D_W2_W3 closed');
+  order('sfx r16MonsterRoarBlackout', 'throw spine_cart_a');
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
   order('door D_W2_W3 locked', 'sfx freightCageSmash');
   order('sfx freightCageSmash', 'sfx ductBang');
@@ -506,7 +509,15 @@ test('the lobby fire never locks or turns Josh; the door seals 0.6 s after ignit
   const pa = flat.findIndex((s) => s['line'] === 'wing_pa_fire');
   const josh = flat.findIndex((s) => s['line'] === 'wing_josh_fire');
   const freight = flat.findIndex((s) => s['do'] === 'setObjective' && s['id'] === 'obj_wing_freight');
-  assert.ok(ignite === 0, 'it ignites at once');
+  // The blast comes first, with the shake and the debris out of the doorway, and the flashover a moment after it
+  // (ep02-audit-audio-vo D4), all before the door seals.
+  const blast = flat.findIndex((s) => s['tag'] === 'blast');
+  assert.equal(blast, 0, 'it blows at once');
+  assert.ok(ignite > blast && flat.slice(blast, ignite).reduce((n, s) => n + (s['do'] === 'wait' ? (s['s'] as number) : 0), 0) <= 0.25, 'it ignites at once');
+  for (const what of ['cameraShake', 'fx:debris']) {
+    const i = flat.findIndex((s) => s['do'] === what || s['event'] === what);
+    assert.ok(i > 0 && i < seal, `${what} before the seal`);
+  }
   assert.ok(seal > ignite && pa > seal && josh > pa && freight > josh, 'ignite, seal, PA, Josh, freight');
   assert.ok(flat.some((s) => s['do'] === 'completeObjective' && s['id'] === 'obj_wing_trail'));
 });

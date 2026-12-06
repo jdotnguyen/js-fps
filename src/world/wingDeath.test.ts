@@ -126,9 +126,9 @@ test('one anchor for the cut and the body: off both thresholds, in front of Jay'
   }
 });
 
-/** The lines of the cut-off in the dark, in the order they are said (design D2). */
+/** The lines of the cut-off in the dark, in the order they are said (design D2; Jay no longer shouts back, ep02-audit-audio-vo D8). */
 const CUT_OFF = [
-  'wing_cut_okafor_01', 'wing_cut_giles_01', 'wing_cut_jay_01', 'wing_cut_okafor_02',
+  'wing_cut_okafor_01', 'wing_cut_giles_01', 'wing_cut_okafor_02',
   'wing_cut_jay_02', 'wing_cut_giles_02', 'wing_cut_okafor_03', 'wing_cut_jay_03', 'wing_cut_okafor_04',
 ];
 
@@ -240,13 +240,13 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   assert.ok(m.isRunning('wing_comms_call'));
   assert.equal(t.control.state.move, 'free', 'free to move from the ring of the call on');
   assert.equal(t.control.state.interact, true);
-  await settle(m, t, 12);
+  await settle(m, t, 25);
   assert.equal(t.host.flags['wing_comms_done'], true);
   assert.ok(!m.isRunning('wing_comms_call'));
   assert.deepEqual(says(t), [
     'wing_heins_halt', 'wing_josh_who', 'wing_heins_rail',
     'wing_call_heins_01', 'wing_call_jay_01', 'wing_call_heins_02', 'wing_call_okafor_02', 'wing_call_heins_03', 'wing_call_jay_02', 'wing_call_heins_04',
-    'wing_heins_split_01', 'wing_heins_split_02', 'wing_josh_split',
+    'wing_heins_split_01', 'wing_heins_wait', 'wing_josh_wait', 'wing_heins_radio_close', 'wing_heins_radio_open',
   ]);
   order(t, 'say wing_josh_who', 'sfx trainCommsRing');
   order(t, 'sfx trainCommsRing', 'say wing_heins_rail');
@@ -257,8 +257,12 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   assert.equal(t.host.flags['station_power'], 'backup', "the cut leaves it on backup, saved for cp_wing_comms");
   order(t, 'light w7_l_east off', 'light w7_backup steady');
   for (const l of ['light R16c off black', 'light R16b off black', 'light R16a off black']) order(t, 'sfx trainPowerDown', l);
-  order(t, 'say wing_heins_split_02', 'flashlight false');
-  order(t, 'flashlight false', 'say wing_josh_split');
+  order(t, 'say wing_heins_wait', 'flashlight false');
+  order(t, 'flashlight false', 'say wing_josh_wait');
+  // He waits for her call, shut in the comms post: her two radio calls come after she has gone, and only then does decon open (ep02-audit-audio-vo D6).
+  order(t, 'npc despawn heins', 'say wing_heins_radio_close');
+  order(t, 'say wing_heins_radio_close', 'say wing_heins_radio_open');
+  order(t, 'say wing_heins_radio_open', 'door D_W0_W6 open');
   order(t, 'door D_W7_perim open', 'npc npcMoveTo heins');
   order(t, 'npc npcMoveTo heins', 'door D_W7_perim locked');
   order(t, 'door D_W7_perim locked', 'npc despawn heins');
@@ -313,7 +317,7 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   order(t, 'fade 1', 'sfx jayRunCutOff');
   order(t, 'sfx jayRunCutOff', 'say wing_cut_okafor_01');
   order(t, 'say wing_cut_okafor_01', 'say wing_cut_giles_01');
-  order(t, 'say wing_cut_giles_01', 'say wing_cut_jay_01');
+  order(t, 'say wing_cut_giles_01', 'say wing_cut_okafor_02');
   for (const l of ['sfx concourseMetalTear', 'sfx r16MonsterRoar', 'sfx juggernautStep', 'sfx doorHeavyBlow']) order(t, 'fade 1', l);
   order(t, 'say wing_cut_okafor_02', 'say wing_cut_jay_02');
   for (const l of ['sfx concourseMetalTear', 'sfx doorHeavyBlow']) order(t, l, 'card ARRIVAL DISPATCH / ');
@@ -483,7 +487,8 @@ test('headless: following Heins through the perimeter door, he is let back befor
   assert.ok(!t.log.includes('door D_W7_perim locked'), 'not shut on him');
   assert.equal(t.host.flags['wing_comms_done'], undefined);
   t.host.events.emit('room:entered', { id: 'W7' });
-  await settle(m, t, 3);
+  // Then her two radio calls (ep02-audit-audio-vo D6).
+  await settle(m, t, 12);
   assert.ok(!m.isRunning('wing_comms_call') && !m.isRunning('wing_perim_follow'));
   assert.equal(t.host.flags['wing_comms_done'], true);
   order(t, 'door D_W7_perim locked', 'npc despawn heins');

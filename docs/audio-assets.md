@@ -74,7 +74,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `transit.ts` | The departure bay, the transit ride and the R16 arrival |
 | `ui.ts` | Menu sounds |
 | `weapons.ts` | Weapons and spent casings |
-| `wing.ts` | Episode 2's research wing: the lobby fire's roar and its flashover, the offices torn apart (`wingOfficeThrash`, a splice of two generations: ElevenLabs's one-shots fade out after about 4.5 s) and the lobby desk smashed (`wingLobbyDeskSmash`) |
+| `wing.ts` | Episode 2's research wing: the lobby fire's roar, the blast before it (`wingLobbyExplosion`) and its flashover, the offices torn apart (`wingOfficeThrash`, a splice of two generations: ElevenLabs's one-shots fade out after about 4.5 s) and the lobby desk smashed (`wingLobbyDeskSmash`) |
 
 A new area gets a new file, listed once in `src/audio/sounds/index.ts`. Only one area file may define a name
 (`src/audio/soundAreas.test.ts` checks this). `src/audio/sounds.ts` only re-exports the index, so code keeps importing

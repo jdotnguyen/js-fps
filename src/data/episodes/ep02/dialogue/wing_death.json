@@ -146,27 +146,51 @@
       "choices": []
     },
     {
-      "id": "wing_heins_split_02",
+      "id": "wing_heins_wait",
       "speaker": "chief",
-      "text": "You - through decon into Dispatch. Kill your light, nothing in that concourse sees you coming. Wait at the concourse door till I unseal it.",
+      "text": "Burrill, stay put and wait for my call. I'm unlocking decon through to the Arrival Concourse from the perimeter.",
       "emote": "urgent",
-      "direction": "quiet, firm orders to a frightened civilian, close to him, every instruction clear",
+      "direction": "in the dark on emergency light, quiet, firm orders to a frightened civilian close beside her, already moving for the door; clear and clipped",
       "channel": "local",
       "priority": "story",
-      "audio": "assets/vo/wing_heins_split_02.mp3",
-      "minDuration": 5.6,
+      "audio": "assets/vo/wing_heins_wait.mp3",
+      "minDuration": 4.6,
       "choices": []
     },
     {
-      "id": "wing_josh_split",
+      "id": "wing_josh_wait",
       "speaker": "josh",
-      "text": "Light off. Dispatch. Wait at the door. ...Please hurry.",
+      "text": "Okay. Waiting.",
       "emote": "whisper",
-      "direction": "repeating his orders back to steady himself, frightened, switching his torch off",
+      "direction": "whispered, frightened, swallowing his nerves as she goes; two small words to himself as much as to her",
       "channel": "local",
       "priority": "story",
-      "audio": "assets/vo/wing_josh_split.mp3",
-      "minDuration": 3,
+      "audio": "assets/vo/wing_josh_wait.mp3",
+      "minDuration": 1.4,
+      "choices": []
+    },
+    {
+      "id": "wing_heins_radio_close",
+      "speaker": "chief",
+      "text": "Almost there... hold on.",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, out of breath, moving fast through a corridor, low and tense",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_heins_radio_close.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    },
+    {
+      "id": "wing_heins_radio_open",
+      "speaker": "chief",
+      "text": "Done, decon's open. Go, Burrill, now!",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, breathless and urgent, a sharp order to run, rising on \"now\"",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/wing_heins_radio_open.mp3",
+      "minDuration": 2.2,
       "choices": []
     },
     {
@@ -215,18 +239,6 @@
       "priority": "story",
       "audio": "assets/vo/wing_cut_giles_01.mp3",
       "minDuration": 2,
-      "choices": []
-    },
-    {
-      "id": "wing_cut_jay_01",
-      "speaker": "player",
-      "text": "Giles! Okafor! It's between us!",
-      "emote": "alarmed",
-      "direction": "shouting back while running flat out, breathless, a few paces from them and getting farther, a steady man at the edge of panic",
-      "channel": "local",
-      "priority": "story",
-      "audio": "assets/vo/wing_cut_jay_01.mp3",
-      "minDuration": 2.2,
       "choices": []
     },
     {

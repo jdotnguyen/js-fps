@@ -2572,6 +2572,32 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -34, maxSeconds: 6.3, fadeOut: 0.8 },
     mono: true,
   },
+  // ---- Episode 2 audit notes (openspec ep02-audit-audio-vo D4, D5) ----
+  {
+    id: 'wingLobbyExplosion',
+    file: 'oneshot-wing-lobby-explosion.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4,
+    promptInfluence: 0.6,
+    prompt:
+      'a violent gas line explosion in a small security lobby heard from just outside its open doorway: one huge deep concussive boom, a blast of air, glass and debris clattering and showering out onto a steel floor, a low rumble rolling away, close and loud, no voice, no music, no alarm',
+    trim: { startThresholdDb: -36, maxSeconds: 4, fadeOut: 0.6 },
+    bassBoostDb: 4,
+    mono: true,
+  },
+  {
+    id: 'freightHoistLurch',
+    file: 'oneshot-freight-hoist-lurch.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 4.5,
+    promptInfluence: 0.6,
+    prompt:
+      'a huge industrial cargo hoist in a cavernous steel warehouse lurching into motion: a heavy relay clunk, a big electric motor spinning up with a rising whine, a gearbox grinding, steel chain rattling taut, loud screeching metal-on-metal grind and a deep clank as the load jerks, echoing off concrete walls, very loud, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 4.5, fadeOut: 0.6 },
+    mono: true,
+  },
 ];
 
 function loadApiKey(): string {
