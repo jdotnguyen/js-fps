@@ -35,6 +35,9 @@ export const FLINCH: Record<HitKind, Motion> = {
   generic: { ...still, pitch: 5.0 * DEG, dip: 0.08, shake: 1.8 * DEG, shakeTime: 0.22, aim: 0.38 },
 };
 
+/** A start, not a hit (freight-reveal-startle D3): the head snaps back and up with a short tremor, and the aim never moves. */
+export const STARTLE: Motion = { ...still, pitch: 6 * DEG, push: -0.1, dip: 0.03, shake: 1.4 * DEG, shakeTime: 0.3, aim: 0 };
+
 /** The smallest hit still moves the view by this share of the full motion. */
 const FLOOR = 0.4;
 const REDUCED = 0.3;
@@ -102,6 +105,19 @@ export class HitFlinch {
     this.dip.kick(m.dip * k);
     this.aimPitch.kick(m.pitch * m.aim * k);
     this.aimYaw.kick(m.yaw * m.aim * side * k);
+    if (m.shake * k > this.shakeNow()) {
+      this.shake = m.shake * k;
+      this.shakeTime = this.shakeLeft = m.shakeTime;
+    }
+  }
+
+  /** A fright with no blow: the view jolts back at full strength (the `REDUCED` share with reduced motion), the aim stays. */
+  startle(reducedMotion: boolean): void {
+    const m = STARTLE;
+    const k = reducedMotion ? REDUCED : 1;
+    this.pitch.kick(m.pitch * k);
+    this.push.kick(m.push * k);
+    this.dip.kick(m.dip * k);
     if (m.shake * k > this.shakeNow()) {
       this.shake = m.shake * k;
       this.shakeTime = this.shakeLeft = m.shakeTime;

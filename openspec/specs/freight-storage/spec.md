@@ -103,11 +103,11 @@ After the blackout and before power is restored at the Mezzanine, Josh SHALL be 
 
 ### Requirement: Mezzanine power restore brings back essential power only and opens Lane 3 via the hoist
 
-The Mezzanine Control Cabin SHALL carry no interior room light fixture, relying on its glowing control consoles, and its west catwalk SHALL be unrailed. Operating `01 RESTORE POWER / PARK HOIST` SHALL restore only essential power: a Station PA says the supply is at partial capacity, three spotlights along the outer edge of the catwalk angled diagonally down into the hall flicker on and steady while the overhead fan, fan light and the rest of the hall's mains lights stay off, and the hoist lifts the Lane 3 container clear of the center aisle. The noise SHALL draw a roar from the dark. Operating `02 RELEASE GRILLE` afterwards SHALL open the exit, turn its lamp green, wake the live Stalker and save checkpoint `cp_freight_open`.
+The Mezzanine Control Cabin SHALL carry no interior room light fixture, relying on its glowing control consoles, and its west catwalk SHALL be unrailed. Operating `01 RESTORE POWER / PARK HOIST` SHALL restore only essential power, with no Station PA announcement: three spotlights along the outer edge of the catwalk angled diagonally down into the hall flicker on and steady while the overhead fan, fan light and the rest of the hall's mains lights stay off, and the hoist lifts the Lane 3 container clear of the center aisle. The noise SHALL draw a roar from the dark. Operating `02 RELEASE GRILLE` afterwards SHALL open the exit, turn its lamp green, wake the live Stalker and save checkpoint `cp_freight_open`.
 
 #### Scenario: Restore power and release the grille from the mezzanine
 - **WHEN** Josh uses Restore Power / Park Hoist on the Mezzanine
-- **THEN** the Station PA announces partial capacity with essential systems only
+- **THEN** no Station PA announcement plays
 - **AND** the three catwalk-edge spotlights flicker on and steady facing diagonally down into the hall, while the overhead fan, fan light and every other mains light stay off
 - **AND** two uplights on the catwalk deck outside the window, facing the ceiling and tilted slightly toward the glass, light the Stalker from below without lighting the cabin, and Josh's flashlight goes out when the reveal begins and stays unusable until it ends
 - **AND** a creature's roar answers the breaker noise from somewhere in the dark
@@ -121,7 +121,7 @@ The Mezzanine Control Cabin SHALL carry no interior room light fixture, relying 
 
 ### Requirement: Cutscene 2 shows the blind Stalker at the cabin glass
 
-After `01 RESTORE POWER / PARK HOIST`, the cabin's window shutters SHALL roll up on the Stalker standing on the unrailed catwalk outside the glass, about a metre from Josh, looking straight at him without seeing him, its head never passing through the shutters or the glass. It SHALL leave for the sound of the hoist, jumping cleanly off the open catwalk edge without rail clipping. Nobody dies in this scene, and Josh can look round but not move for about six seconds.
+After `01 RESTORE POWER / PARK HOIST`, the cabin's window shutters SHALL roll up on the Stalker standing on the unrailed catwalk outside the glass, about a metre from Josh, looking straight at him without seeing him, its head never passing through the shutters or the glass. Josh SHALL startle when the shutters are fully up. It SHALL leave for the sound of the hoist, jumping cleanly off the open catwalk edge without rail clipping. Nobody dies in this scene, and Josh can look round but not move for about six seconds.
 
 #### Scenario: The shutters roll up on it
 - **WHEN** Josh operates Restore Power / Park Hoist in the cabin
@@ -129,15 +129,23 @@ After `01 RESTORE POWER / PARK HOIST`, the cabin's window shutters SHALL roll up
 - **AND** the shutters roll up from the bottom, showing its claws, then its chest, then its face, and a single hit plays as the face clears
 - **AND** it stands on the catwalk at the glass for about three seconds, still, breathing, head tilting and sniffing, facing Josh, without touching the glass, with only its breath and purr to be heard
 
+#### Scenario: Josh jumps when the shutters are up
+- **WHEN** the shutters finish rolling up on the Stalker
+- **THEN** Josh's view jolts back as he jumps, and his aim is where it was once the jolt settles
+- **AND** he says a short, stifled startled line in his own voice, under his breath, finished before the hoist motor starts
+- **AND** the Stalker does not react to it
+- **AND** with reduced motion on, the jolt is smaller and the line plays the same
+
 #### Scenario: It goes for the hoist
 - **WHEN** the stare ends
 - **THEN** the hoist interlock clears and the hoist motor starts across the hall, its head snaps toward the sound, and it jumps cleanly off the unrailed catwalk edge onto the hall floor out of sight
 - **AND** the hoist lifts the Lane 3 container out of the center aisle
-- **AND** Josh can move again, the PA announces partial capacity, Josh whispers "...It didn't see me.", and then tells himself the next step is the second console to release the grille
+- **AND** Josh can move again, and within about half a second he whispers "...It didn't see me.", then, straight after it, tells himself the next step is the second console to release the grille
+- **AND** no Station PA line plays between his freedom and those lines
 
 #### Scenario: Restored after the reveal
 - **WHEN** a checkpoint from after Cutscene 2 is restored
-- **THEN** the scene does not replay and the shutters are up
+- **THEN** the scene does not replay, the shutters are up, and neither the startle nor his lines play again
 
 ### Requirement: Dual scripted rack knockdowns with Rapier physics cargo spill and North stair jump-scare
 
@@ -190,21 +198,28 @@ In Act 4, the blind Stalker SHALL resolve per-frame `CollisionWorld` push-out, c
 
 ### Requirement: Global heavy-bass Stalker audio with heavy footsteps, alert shriek, wing-beat swings, Jurassic-Park purr, wet ooze idle, and warehouse echoes
 
-Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and loud wherever it appears: heavy bass footsteps on concrete with no tick or patter (lighter than the Juggernaut's, no hoof clack), an occasional separate claw scrape, a loud shriek when it is alerted, deep wing-beat swings, and two patrol/idle layers (a wet oozing sound kept well under its steps, and a deep raptor-style purr). In Freight Storage they SHALL carry `large_hall` reverb and wall/rack echo.
+Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and loud wherever it appears: heavy footsteps on concrete with a sharp attack and no tick, patter, scrape or onset hiss (lighter than the Juggernaut's, no hoof clack), a loud shriek when it is alerted, deep wing-beat swings, and two patrol/idle layers (a wet oozing sound kept well under its steps, and a deep raptor-style purr). In Freight Storage they SHALL carry `large_hall` reverb, and all but its steps SHALL carry wall/rack echo. Its sounds SHALL be muffled by the walls between it and Josh and SHALL fall off with distance, so that from rooms beyond the freight connectors it is faint or silent.
 
 #### Scenario: Stalker patrols and hunts with echoing heavy-bass audio
 - **WHEN** the live Stalker prowls, bounds, or reacts to a thrown distraction in Freight Storage
-- **THEN** its heavy footsteps, wet oozing idle, deep bassy raptor purr, and distraction roar play loudly with heavy sub-bass and audible `large_hall` reverb + wall/rack slapback echo tails
+- **THEN** its heavy footsteps, wet oozing idle, deep bassy raptor purr, and distraction roar play loudly with heavy sub-bass and audible `large_hall` reverb
+- **AND** its roar and other non-step sounds also carry wall/rack slapback echo tails
 
 #### Scenario: Its steps carry weight
 - **WHEN** the Stalker walks or runs on a concrete floor
-- **THEN** each footstep is a deep bass thud of a heavy body, heavier when it runs, and lighter than the Juggernaut's
-- **AND** no footstep is a hoof-like clack, and no footstep or hand landing carries a claw tick or a light patter
+- **THEN** each footstep is a heavy body's thud with a sharp, distinct attack ahead of its low body and a short tail, heavier when it runs, and lighter than the Juggernaut's
+- **AND** its walking and running steps are one family of sounds: a walking step is a softer, slightly deeper version of a running one
+- **AND** no footstep is a hoof-like clack, and no footstep or hand landing carries a claw tick, a scrape, a light patter, or a burst of high hiss at its start
+- **AND** successive steps vary, drawn from several takes in several treatments
 
 #### Scenario: Its claws scrape now and then
 - **WHEN** the Stalker walks or runs for several steps
-- **THEN** a claw scrape on the floor is heard on some steps, not every step, as a separate layer over the thud
-- **AND** it is never heard as a fast run of light ticks
+- **THEN** no claw scrape is heard on any step; its steps are the bass thuds alone (the scrape layer was removed after
+  playtest, since its claws are not seen touching the floor)
+
+#### Scenario: In the same room it is heard clean
+- **WHEN** Josh is in Freight Storage while the Stalker walks or runs there
+- **THEN** each step is heard unmuffled and once, with the room's reverb, and no delayed, filtered or detuned copy of it follows
 
 #### Scenario: The wet idle sits under it
 - **WHEN** the Stalker stands or prowls near Josh
@@ -223,7 +238,11 @@ Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and lo
 #### Scenario: It is heard across the hall
 - **WHEN** the Stalker walks, runs, shrieks or swings 10 m from Josh
 - **THEN** each sound is clearly audible over the hall's ambience and music
-- **AND** every Stalker sound, including its idle layers, scrape and hand landings, measured at the same distance and gain, stays within a set range below its distraction roar
+- **AND** every Stalker sound, including its idle layers and hand landings, measured at the same distance and gain, stays within a set range below its distraction roar
+
+#### Scenario: Heard from beyond the hall
+- **WHEN** the Stalker moves in Freight Storage while Josh is in the service corridor or the Sector Comms Post
+- **THEN** its sounds are muffled and faint, never louder than the room's own speech and ambience
 
 ### Requirement: Catch cutscene with guttural roar, Death Overlay, and clean checkpoint restores
 
@@ -326,7 +345,7 @@ During the live hunt the Stalker SHALL be able to follow a noise or Josh out of 
 - **THEN** the Stalker stays where it is and is not moved back to its home
 
 ### Requirement: The Stalker charges the closing gate
-When Josh crosses the grille into the vestibule and the grille closes behind him, the Stalker SHALL come for the grille and slam into its bars once it reaches them. It SHALL then go back to its hunt. The slam SHALL be seen and heard from the vestibule.
+When Josh crosses the grille into the vestibule and the grille closes behind him, the Stalker SHALL come for the grille and slam into its bars once it reaches them. It SHALL then turn back into the hall, and once it is out of Josh's view it SHALL be put to rest for the rest of Josh's act: silent, never shown again, and never moved while seen. The slam SHALL be seen and heard from the vestibule.
 
 #### Scenario: Watching it come
 - **WHEN** Josh crosses the grille and turns to watch the hall while the Stalker is in view
@@ -336,6 +355,10 @@ When Josh crosses the grille into the vestibule and the grille closes behind him
 - **WHEN** Josh backs through the grille watching it, and the Stalker is out of sight
 - **THEN** it comes from the dark along one side of the hall and comes into view from that side before it slams the bars
 - **AND** it never appears in the open in front of him
+
+#### Scenario: After the slam
+- **WHEN** the Stalker has slammed the grille and Josh walks on to the service corridor and the Sector Comms Post
+- **THEN** it has turned away into the dark and is no longer heard
 
 ### Requirement: The Stalker never appears in view
 The Stalker SHALL never be shown, hidden or moved instantly where Josh can see it. A place counts as seen when it is on Josh's screen, has a clear line of sight from his eyes and is lit by any light or his flashlight. Any instant reposition SHALL happen only at a place that is not seen, and a place that cannot be reached that way SHALL be reached by moving there.

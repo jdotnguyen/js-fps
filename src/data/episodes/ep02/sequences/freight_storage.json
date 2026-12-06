@@ -115,16 +115,22 @@
     ]
   },
   {
+    "id": "freight_storage_startle",
+    "room": "freight_hall",
+    "trigger": { "event": "freight:startle" },
+    "steps": [
+      { "do": "say", "line": "freight_josh_startle_01", "wait": false }
+    ]
+  },
+  {
     "id": "freight_storage_cutscene2",
     "room": "freight_hall",
     "trigger": { "event": "freight:cutscene2_done" },
     "steps": [
       { "do": "wait", "s": 0.3 },
-      { "do": "say", "line": "pa_freight_partial", "wait": true, "fixture": "pa_freight_hall" },
-      { "do": "wait", "s": 0.5 },
       { "do": "say", "line": "freight_josh_unseen_01", "wait": true },
       { "do": "emit", "event": "tutorial:hint", "payload": { "action": "crouch" } },
-      { "do": "wait", "s": 0.8 },
+      { "do": "wait", "s": 0.4 },
       { "do": "say", "line": "freight_josh_release_01", "wait": true }
     ]
   },

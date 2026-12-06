@@ -12,6 +12,7 @@
  *
  * Usage:
  *   npm run creatures:generate -- --loudness   (rewrite the loudness manifest only)
+ *   npm run creatures:generate -- --derive     (make the shipped Stalker steps from `scripts/creature-src/`, no API calls)
  *   npm run creatures:generate -- --list
  *   npm run creatures:generate -- --all
  *   npm run creatures:generate -- --id stalker-step-prowl-metal-1 --force
@@ -22,6 +23,7 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT_DIR = join(ROOT, 'public/assets/audio/creatures');
+const SRC_DIR = join(ROOT, 'scripts/creature-src');
 const LOUDNESS_PATH = join(ROOT, 'src/audio/creatureLoudness.json');
 /** The ceiling a `targetMeanDb` clip is limited to, and the most it is pushed into that limiter (dB). */
 const PEAK_CEILING_DB = -1;
@@ -54,6 +56,8 @@ export interface CreatureAudioSpec {
    * most `MAX_LIMIT_DB` (stalker-weight-and-clearance D9). `targetDb` is then unused.
    */
   targetMeanDb?: number;
+  /** A source take, kept in `scripts/creature-src/` and never shipped: `--derive` builds the shipped files from it. */
+  source?: boolean;
   prompt: string;
 }
 
@@ -140,30 +144,9 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
     prompt: `${detail}, ${DRY_STEP}`,
   })),
 
-  // 5. Prowl footsteps on sealed concrete (ep02-freight-followups D7): a heavy bass impact of a big fleshy foot taking its
-  // whole weight, deep and dull, with no claw, tick or patter in it (no claw layer: ep02-breach-hide-polish D6).
-  ...[
-    'one heavy bare fleshy monster foot rolling its full weight slowly onto a sealed concrete floor, a long deep dull bass thud of a big padded sole that settles into the floor, a wet skin press',
-    'a large blind predator creature planting one broad leathery foot on concrete, a weighty muffled sub-bass flesh thump like a heavy sack dropped on a floor, soft and dense',
-    'one slow deliberate step of a huge beast on a concrete warehouse floor, a deep low body thud with a soft padded impact, felt in the chest, nothing sharp',
-    'a heavy stalking monster foot pressing slowly down onto bare concrete and bearing its whole weight, a sustained dense fleshy low-frequency thump with a damp squelch of skin',
-  ].map((detail, i) => ({
-    id: `stalker-step-prowl-concrete-${i + 1}`,
-    sound: 'stalkerStepProwlConcrete',
-    file: `stalker-step-prowl-concrete-${i + 1}.mp3`,
-    duration: 0.65,
-    promptInfluence: 0.78,
-    loop: false,
-    targetDb: -2.5,
-    targetMeanDb: -5,
-    maxTrimSeconds: 0.52,
-    trim: true,
-    bassBoostDb: 7,
-    lowPassHz: 1800,
-    prompt: `${detail}, heavy low end, deep bass, fleshy, no claws, no claw tick, no scratching, no click, no patter, no hoof, no boots, ${DRY_STEP}`,
-  })),
-
-  // 6. Bound footsteps on sealed concrete: the same foot at a run, a harder, deeper slam, still with no claw or tick.
+  // 6. Bound footsteps on sealed concrete: the same foot at a run, a harder, deeper slam, still with no claw or tick. These are
+  // SOURCES, kept in `scripts/creature-src/`, not shipped: `--derive` makes the shipped step files from them (ep02-stalker-sharp-steps D1).
+  // The prowl set that was group 5 is retired (D2).
   ...[
     'one huge bare monster foot slamming onto concrete at a full sprint, a hard deep fleshy slam with heavy sub-bass weight and a booming low thud',
     'a massive predator creature landing one running stride hard on a concrete floor, booming wet flesh impact, low chest thump felt in the floor',
@@ -172,6 +155,7 @@ export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
   ].map((detail, i) => ({
     id: `stalker-step-bound-concrete-${i + 1}`,
     sound: 'stalkerStepBoundConcrete',
+    source: true,
     file: `stalker-step-bound-concrete-${i + 1}.mp3`,
     duration: 0.7,
     promptInfluence: 0.78,
@@ -583,12 +567,13 @@ function polishClip(filePath: string, spec: CreatureAudioSpec): string {
 }
 
 async function generateOne(spec: CreatureAudioSpec, apiKey: string, force: boolean): Promise<'generated' | 'skipped'> {
-  const outPath = join(OUT_DIR, spec.file);
+  const dir = spec.source ? SRC_DIR : OUT_DIR;
+  const outPath = join(dir, spec.file);
   if (existsSync(outPath) && !force) {
     console.log(`[skip] ${spec.id.padEnd(32)} -> ${spec.file} (${probeAudio(outPath)})`);
     return 'skipped';
   }
-  mkdirSync(OUT_DIR, { recursive: true });
+  mkdirSync(dir, { recursive: true });
   const res = await fetch(`${API_URL}?output_format=${encodeURIComponent(OUTPUT_FORMAT)}`, {
     method: 'POST',
     headers: {
@@ -614,14 +599,65 @@ async function generateOne(spec: CreatureAudioSpec, apiKey: string, force: boole
   return 'generated';
 }
 
+/**
+ * The shipped Stalker steps, derived from the four bound sources (ep02-stalker-sharp-steps D1). The filter chains are the
+ * ones the user auditioned, verbatim; each ends in a limiter and is written as mono 44.1 kHz 128 kbps MP3. The pitch
+ * and level of a walking step are baked in, so a play needs no rate.
+ */
+const PUNCH = 'acompressor=threshold=-26dB:ratio=5:attack=16:release=90:makeup=5';
+const TIGHT = 'highpass=f=38,equalizer=f=130:t=q:w=1:g=-4,equalizer=f=1600:t=q:w=1.2:g=5,afade=t=out:st=0.26:d=0.14';
+const SLOWER = 'asetrate=41454,aresample=44100';
+// The audition's limiter (0.891), then 0.7 dB off: the MP3 decodes about 0.6 dB over its limiter and the audio tests hold peaks to -0.5 dB.
+const LIMIT = 'alimiter=limit=0.891,volume=-0.7dB';
+export interface DerivedStep {
+  file: string;
+  /** The source take, 1-4. */
+  take: number;
+  chain: string;
+}
+export const DERIVED_STEPS: DerivedStep[] = [1, 2, 3, 4].flatMap((take) => [
+  { file: `stalker-step-bound-punch-${take}.mp3`, take, chain: [PUNCH, LIMIT].join(',') },
+  { file: `stalker-step-bound-tight-${take}.mp3`, take, chain: [TIGHT, LIMIT].join(',') },
+  { file: `stalker-step-bound-sharp-${take}.mp3`, take, chain: [TIGHT, PUNCH, LIMIT].join(',') },
+  { file: `stalker-step-prowl-${take}.mp3`, take, chain: [SLOWER, 'volume=-3dB', LIMIT].join(',') },
+  { file: `stalker-step-prowl-sharp-${take}.mp3`, take, chain: [TIGHT, PUNCH, SLOWER, 'volume=-3dB', LIMIT].join(',') },
+]);
+
+/** The energy above 1.5 kHz in a file's first 40 ms, dB (the onset hiss the retired prowl clip had, D5). */
+export function onsetHissDb(filePath: string): number | null {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-t', '0.04', '-i', filePath, '-af', 'highpass=f=1500,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
+  const text = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+  const m = text.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
+  return m ? Number(m[1]) : null;
+}
+/** The ceiling for that, dB: the retired clip measured -24, the sources -32 to -43. */
+export const ONSET_HISS_CEILING_DB = -28;
+
+/** Build the shipped step files from the sources, with no API calls; fails if a file has onset hiss. */
+function deriveSteps(): void {
+  mkdirSync(OUT_DIR, { recursive: true });
+  const bad: string[] = [];
+  for (const d of DERIVED_STEPS) {
+    const src = join(SRC_DIR, `stalker-step-bound-concrete-${d.take}.mp3`);
+    if (!existsSync(src)) throw new Error(`Missing source ${src}`);
+    const out = join(OUT_DIR, d.file);
+    execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', src, '-ac', '1', '-af', d.chain, '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '128k', out], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const hiss = onsetHissDb(out);
+    console.log(`[derive] ${d.file.padEnd(34)} (${probeAudio(out)}, onset above 1.5 kHz ${hiss?.toFixed(1) ?? '?'} dB)`);
+    if (hiss === null || hiss > ONSET_HISS_CEILING_DB) bad.push(`${d.file} ${hiss} dB`);
+  }
+  if (bad.length) throw new Error(`Onset hiss over ${ONSET_HISS_CEILING_DB} dB: ${bad.join(', ')}`);
+}
+
 /** Rewrite the loudness manifest: average and peak dB of every manifest file present, by file name. */
 function writeLoudness(): void {
   const out: Record<string, { mean: number; peak: number }> = {};
-  for (const spec of [...CREATURE_AUDIO_MANIFEST].sort((a, b) => a.file.localeCompare(b.file))) {
-    const path = join(OUT_DIR, spec.file);
+  const shipped = [...CREATURE_AUDIO_MANIFEST.filter((s) => !s.source).map((s) => s.file), ...DERIVED_STEPS.map((d) => d.file)];
+  for (const file of shipped.sort((a, b) => a.localeCompare(b))) {
+    const path = join(OUT_DIR, file);
     if (!existsSync(path)) continue;
     const v = detectVolume(path);
-    if (v) out[spec.file] = { mean: v.mean, peak: v.max };
+    if (v) out[file] = { mean: v.mean, peak: v.max };
   }
   writeFileSync(LOUDNESS_PATH, `${JSON.stringify(out, null, 2)}\n`);
   console.log(`Loudness of ${Object.keys(out).length} files -> src/audio/creatureLoudness.json`);
@@ -629,6 +665,11 @@ function writeLoudness(): void {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args.includes('--derive')) {
+    deriveSteps();
+    writeLoudness();
+    return;
+  }
   if (args.includes('--loudness')) {
     writeLoudness();
     return;

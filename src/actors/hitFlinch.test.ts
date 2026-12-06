@@ -119,3 +119,28 @@ test('no time passes, nothing moves; reset clears it', () => {
   assert.deepEqual({ ...flinch.view }, { pitch: 0, yaw: 0, roll: 0, push: 0, dip: 0 });
   assert.deepEqual(flinch.aimStep(), { yaw: 0, pitch: 0 });
 });
+
+test('a startle jolts the view back and up, never moves the aim, and settles within 0.5 s', () => {
+  const run = (reduced: boolean) => {
+    const f = new HitFlinch();
+    f.startle(reduced);
+    let pitch = 0;
+    let push = 0;
+    let aim = 0;
+    for (let t = 0; t < 0.5; t += DT) {
+      f.update(DT);
+      const s = f.aimStep();
+      aim += Math.abs(s.yaw) + Math.abs(s.pitch);
+      pitch = Math.max(pitch, f.view.pitch);
+      push = Math.min(push, f.view.push);
+    }
+    return { f, pitch, push, aim };
+  };
+  const full = run(false);
+  assert.ok(full.pitch > 3 * DEG, 'the view pitches up');
+  assert.ok(full.push < -0.03, 'and pushes back');
+  assert.equal(full.aim, 0, 'the aim never moves');
+  assert.ok(Math.abs(full.f.view.pitch) < 0.2 * DEG && Math.abs(full.f.view.push) < 0.005, 'settled within 0.5 s');
+  const less = run(true);
+  assert.ok(less.pitch <= full.pitch * 0.3 + 1e-6 && less.push >= full.push * 0.3 - 1e-6, 'reduced motion gives the REDUCED share');
+});

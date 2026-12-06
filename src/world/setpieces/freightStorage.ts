@@ -67,6 +67,8 @@ declare module '../../core/events.ts' {
     'freight:cutscene1': Record<string, never>;
     'freight:cutscene1_done': Record<string, never>;
     'freight:cutscene2': Record<string, never>;
+    /** The shutters are fully up on the Stalker: Josh jumps (his view jolts, and `freight_storage_startle` says his line). */
+    'freight:startle': Record<string, never>;
     'freight:cutscene2_done': Record<string, never>;
     'freight:ambience': { preset: 'freight_hall' | 'freight_dark' | null };
     'freight:pa_denied': Record<string, never>;
@@ -208,8 +210,8 @@ const C1_DARK_DRAG: readonly DarkCue[] = [
  * from the bottom on the Stalker standing on the catwalk at the glass, a metre from Josh: claws, chest, then its face, and
  * one hit. It stands there, breathing, head tilting, sniffing, looking straight at him, and never touches the glass. Then
  * the hoist motor starts across the hall; its head snaps to the sound, it jumps off the unrailed catwalk and drops out of sight, and the
- * hoist lifts the container out of Lane 3. Josh can look round the whole time but not move (`R_FREE` s in all); then the
- * PA and his line (`freight_storage_cutscene2`). Times are seconds from the lever.
+ * hoist lifts the container out of Lane 3. Josh jumps as the shutters finish rolling up (`R_SHUTTERS_UP`). He can look round
+ * the whole time but not move (`R_FREE` s in all); then his two lines (`freight_storage_cutscene2`). Times are seconds from the lever.
  */
 const R_ROAR = 0.4;
 const R_SPOTS = 0.8;
@@ -224,6 +226,8 @@ const REVEAL_YAW = -Math.PI / 2;
 /** Its face's height: the hit lands as the shutters' bottom edge clears it. */
 const REVEAL_FACE_Y = 4.45;
 const R_HIT = R_SHUTTERS + (MEZZANINE.shutterRoll * (REVEAL_FACE_Y - MEZZANINE.window.sill)) / (MEZZANINE.window.head - MEZZANINE.window.sill);
+/** The shutters are fully up: Josh startles. */
+const R_SHUTTERS_UP = R_SHUTTERS + MEZZANINE.shutterRoll;
 /** The stare, then the hoist motor; the head snaps to it, the vault, and Josh moves again as it drops out of sight. */
 const R_STARE = 2.8;
 const R_HOIST = R_HIT + R_STARE;
@@ -804,6 +808,8 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
         },
         // Its face clears the shutters: one hit, then only its breath and purr through the glass, and the fan.
         { at: R_HIT, run: () => playSound({ sound: 'freightRevealHit', at: CONSOLE_HEAD_AT, gain: 2.4, reverb: 0.2, occlude: false, echo: false }) },
+        // The shutters are fully up on it a metre away: Josh jumps (the view jolts; his stifled line is a sequence).
+        { at: R_SHUTTERS_UP, run: () => level.events.emit('freight:startle', {}) },
         {
           // The interlock clears and the hoist motor starts across the hall; its head snaps to the sound.
           at: R_HOIST,
@@ -831,7 +837,7 @@ export function createFreightStorage(loadModel: FreightHunterLoader = defaultHun
       const pendingSounds: Array<{ in: number; cue: FreightSoundCue }> = [];
 
       /**
-       * Cutscene 2 is over as it drops out of sight: Josh moves again on essential power, the PA and his line play
+       * Cutscene 2 is over as it drops out of sight: Josh moves again on essential power, his two lines play
        * (`freight_storage_cutscene2`), and the hoist parks when its sweep is done.
        */
       const endCutscene2 = (): void => {

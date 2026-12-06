@@ -151,22 +151,6 @@
     "mean": -20.9,
     "peak": -4.4
   },
-  "stalker-step-bound-concrete-1.mp3": {
-    "mean": -9.3,
-    "peak": -1.4
-  },
-  "stalker-step-bound-concrete-2.mp3": {
-    "mean": -12.6,
-    "peak": -1.4
-  },
-  "stalker-step-bound-concrete-3.mp3": {
-    "mean": -7,
-    "peak": -0.9
-  },
-  "stalker-step-bound-concrete-4.mp3": {
-    "mean": -10,
-    "peak": -1.4
-  },
   "stalker-step-bound-metal-1.mp3": {
     "mean": -21.8,
     "peak": -4
@@ -182,6 +166,54 @@
   "stalker-step-bound-metal-4.mp3": {
     "mean": -23.7,
     "peak": -3.6
+  },
+  "stalker-step-bound-punch-1.mp3": {
+    "mean": -12.3,
+    "peak": -1.1
+  },
+  "stalker-step-bound-punch-2.mp3": {
+    "mean": -14.4,
+    "peak": -1.1
+  },
+  "stalker-step-bound-punch-3.mp3": {
+    "mean": -11.6,
+    "peak": -1.1
+  },
+  "stalker-step-bound-punch-4.mp3": {
+    "mean": -12.3,
+    "peak": -1.1
+  },
+  "stalker-step-bound-sharp-1.mp3": {
+    "mean": -14.4,
+    "peak": -1.2
+  },
+  "stalker-step-bound-sharp-2.mp3": {
+    "mean": -16.5,
+    "peak": -1.1
+  },
+  "stalker-step-bound-sharp-3.mp3": {
+    "mean": -13.8,
+    "peak": -1.2
+  },
+  "stalker-step-bound-sharp-4.mp3": {
+    "mean": -15.8,
+    "peak": -1.1
+  },
+  "stalker-step-bound-tight-1.mp3": {
+    "mean": -13.9,
+    "peak": -3.6
+  },
+  "stalker-step-bound-tight-2.mp3": {
+    "mean": -18.5,
+    "peak": -5.2
+  },
+  "stalker-step-bound-tight-3.mp3": {
+    "mean": -10.9,
+    "peak": -1.1
+  },
+  "stalker-step-bound-tight-4.mp3": {
+    "mean": -17.2,
+    "peak": -4.6
   },
   "stalker-step-grate-1.mp3": {
     "mean": -26.5,
@@ -199,21 +231,21 @@
     "mean": -23.3,
     "peak": -5.5
   },
-  "stalker-step-prowl-concrete-1.mp3": {
-    "mean": -11.9,
-    "peak": -1.4
+  "stalker-step-prowl-1.mp3": {
+    "mean": -12.4,
+    "peak": -4.6
   },
-  "stalker-step-prowl-concrete-2.mp3": {
-    "mean": -11.4,
-    "peak": -0.7
+  "stalker-step-prowl-2.mp3": {
+    "mean": -15.7,
+    "peak": -4.5
   },
-  "stalker-step-prowl-concrete-3.mp3": {
-    "mean": -10.1,
-    "peak": -1.4
+  "stalker-step-prowl-3.mp3": {
+    "mean": -10.2,
+    "peak": -3.9
   },
-  "stalker-step-prowl-concrete-4.mp3": {
-    "mean": -9,
-    "peak": -1.2
+  "stalker-step-prowl-4.mp3": {
+    "mean": -13.2,
+    "peak": -4.6
   },
   "stalker-step-prowl-metal-1.mp3": {
     "mean": -20.3,
@@ -230,5 +262,21 @@
   "stalker-step-prowl-metal-4.mp3": {
     "mean": -26,
     "peak": -7.7
+  },
+  "stalker-step-prowl-sharp-1.mp3": {
+    "mean": -17.1,
+    "peak": -1.1
+  },
+  "stalker-step-prowl-sharp-2.mp3": {
+    "mean": -19.1,
+    "peak": -1.2
+  },
+  "stalker-step-prowl-sharp-3.mp3": {
+    "mean": -16.6,
+    "peak": -1.1
+  },
+  "stalker-step-prowl-sharp-4.mp3": {
+    "mean": -18.4,
+    "peak": -1.1
   }
 }

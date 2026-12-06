@@ -14,18 +14,6 @@
       "choices": []
     },
     {
-      "id": "pa_freight_partial",
-      "speaker": "pa",
-      "text": "Auxiliary supply at partial capacity. Essential systems only. Thank you for your patience.",
-      "emote": "neutral",
-      "channel": "pa",
-      "gain": 4,
-      "priority": "story",
-      "audio": "assets/vo/pa_freight_partial.mp3",
-      "minDuration": 3.5,
-      "choices": []
-    },
-    {
       "id": "pa_freight_power_down",
       "speaker": "pa",
       "text": "Error. Main power failure, Freight Storage. Backup lighting is now active.",
@@ -60,6 +48,18 @@
       "priority": "story",
       "audio": "assets/vo/freight_sci_help_02.mp3",
       "minDuration": 1.6,
+      "choices": []
+    },
+    {
+      "id": "freight_josh_startle_01",
+      "speaker": "josh",
+      "text": "Jesus—",
+      "emote": "whisper",
+      "direction": "a sharp involuntary intake of breath as he flinches back from the glass, then the word \"Jesus\" clearly voiced but hushed, a strained stage whisper clamped down at once because it is a metre away; stifled, no scream",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_josh_startle_01.mp3",
+      "minDuration": 1.0,
       "choices": []
     },
     {

@@ -100,6 +100,7 @@ async function setupEncounter() {
   const cameraEvents: boolean[] = [];
   const cameraDirs: FreightCameraDirective[] = [];
   const hoistPoses: string[] = [];
+  let startles = 0;
   /** NPC commands the sequences gave (spawn, kill, despawn), and the live kills held until the test plays them. */
   const npcCalls: Array<{ action: string; step: Record<string, unknown> }> = [];
   const kills: Array<{ step: Record<string, unknown>; resolve: () => void }> = [];
@@ -122,6 +123,7 @@ async function setupEncounter() {
   events.on('freight:hopper_lamp', (l) => hopperLamp.push(l));
   events.on('freight:camera', (c) => { cameraEvents.push(c.active); cameraDirs.push(c); });
   events.on('freight:hoist', (e) => hoistPoses.push(e.pose));
+  events.on('freight:startle', () => { startles++; });
   events.on('objective:set', ({ id }) => objectiveEvents.push({ kind: 'set', id }));
   events.on('objective:done', ({ id }) => objectiveEvents.push({ kind: 'done', id }));
 
@@ -192,6 +194,7 @@ async function setupEncounter() {
     powerEvents, powerPayloads, fanLight, catwalkSpots, backupLamp, ambienceEvents, bloodEvents, laneCageEvents, rackKnocks, objectiveEvents,
     shutterEvents, hopperLamp, cameraEvents, cameraDirs, hoistPoses, npcCalls, kills, playKill,
     interlockDenials: () => interlockDenials,
+    startles: () => startles,
     doorStates, doorPries,
     step,
     dispose() {
@@ -305,7 +308,16 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     assert.ok(h.sounds.some((s) => s.sound === 'freightRevealHit'), 'one hit as its face clears the shutters');
     assert.equal(h.catwalkSpots.slice(-3).every((s) => s.pattern === 'steady' && s.power === 1), true, 'all 3 catwalk edge spots steady');
     const afterHit = flow();
-    h.step(2.4, boothEye);
+    assert.equal(h.startles(), 0, 'Josh has not startled while the shutters are still rolling');
+    h.step(0.4, boothEye);
+    assert.equal(h.startles(), 1, 'Josh startles once, as the shutters finish rolling up');
+    assert.ok(!h.sounds.some((s) => s.sound === 'winchClunk'), 'before the hoist motor');
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve();
+      h.step(0.05, boothEye);
+    }
+    assert.ok(h.spokenLines.includes('freight_josh_startle_01'), 'his stifled line is spoken then');
+    h.step(1.8, boothEye);
     assert.equal(h.hoistPoses.length, 0, 'the stare: the hoist has not started');
     assert.ok(
       h.sounds.slice(afterHit).every((s) => s.sound !== 'freightRevealHit' && s.sound !== 'freightJumpScareStinger'),
@@ -326,9 +338,9 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
       await Promise.resolve();
       h.step(0.05, boothEye);
     }
-    const pa = h.spokenLines.indexOf('pa_freight_partial');
     const josh = h.spokenLines.indexOf('freight_josh_unseen_01');
-    assert.ok(pa >= 0 && josh > pa, 'the PA reports partial capacity, then Josh: "...It didn\'t see me."');
+    assert.ok(!h.spokenLines.includes('pa_freight_partial'), 'no PA line after the reveal');
+    assert.ok(h.spokenLines.indexOf('freight_josh_startle_01') >= 0 && josh > h.spokenLines.indexOf('freight_josh_startle_01'), 'after the startle, Josh says he was unseen');
     assert.equal(h.flags['freight_hoist_parked'], true);
     assert.notEqual(h.controls.at(-1)?.hoist, 'parked', 'the hoist is still sweeping');
     h.step(4.0, boothEye);
@@ -426,6 +438,7 @@ test('checkpoint restores (arrival, dark_search, grille_open) are silent, reset 
     assert.equal(grilleBlocked(), false);
     assert.deepEqual(h.shutterEvents.at(-1), { open: true, instant: true }, 'the cabin shutters are up');
     assert.equal(h.kills.length, 0, 'no kill replays on a restore');
+    assert.equal(h.startles(), 0, 'a restore never replays the startle');
 
     // Restore to escaped -> grille is shut and locked behind Josh.
     h.flags['freight_escaped'] = true;
@@ -1092,7 +1105,12 @@ test("the Stalker is heard in and near its hall, and not across the wing (ep02-e
   const loudness = (listener: { x: number; y: number; z: number }) => step(listener).reduce((sum, p) => sum + p.gain, 0);
   const full = loudness(at);
   const direct = step(at)[0]!.gain;
-  assert.equal(step(at).length, 3, 'in the hall: the step and its two echoes');
+  // A step in the hall is one clean play: no echo copies, unoccluded, with no cutoff (ep02-stalker-sharp-steps D3).
+  assert.equal(step(at).length, 1, 'in the hall: the step alone, no echo copies');
+  assert.equal(step(at)[0]!.cutoff, undefined, 'with no cutoff');
+  assert.equal(step(at)[0]!.reverb, 0.86, 'with the hall reverb');
+  assert.equal(freightCuePlays({ sound: 'stalkerStepBoundConcrete', at, gain: 3, echo: true, hall, listener: at }).length, 1, 'a run step too');
+  assert.equal(freightCuePlays({ sound: 'stalkerDistractRoar', at, gain: 3, echo: true, hall, listener: at }).length, 3, 'a roar in the hall still has its echoes');
   // Josh in the exit vestibule, looking back through the grille, hears it at full strength, but as any sound beyond the
   // hall: through its walls and with no echo off them (ep02-breach-hide-polish D6). The grille is no wall.
   const fromVestibule = step({ x: (vestibule.x0 + vestibule.x1) / 2, y: 1.6, z: (vestibule.z0 + vestibule.z1) / 2 });
@@ -1121,7 +1139,8 @@ test("the Stalker is heard in and near its hall, and not across the wing (ep02-e
   assert.equal(outsideHall({ x: hall.x1 + 3, y: 0, z: hall.z1 + 4 }, hall), 5);
   // Not the Stalker, or no listener given: unchanged.
   assert.equal(freightCuePlays({ sound: 'freightGrilleRaise', at, echo: true, hall, listener: { x: 81.7, y: 1.1, z: 37.7 } }).length, 3);
-  assert.equal(freightCuePlays({ sound: 'stalkerStepProwlConcrete', at, gain: 3, echo: true, hall }).length, 3);
+  assert.equal(freightCuePlays({ sound: 'stalkerStepProwlConcrete', at, gain: 3, echo: true, hall }).length, 1);
+  assert.equal(freightCuePlays({ sound: 'stalkerDistractRoar', at, gain: 3, echo: true, hall }).length, 3);
 });
 
 /** The real Stalker in the freight rooms, with the level's grille and doors following the scene (ep02-freight-followups). */

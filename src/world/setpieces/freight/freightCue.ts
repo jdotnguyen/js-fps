@@ -91,12 +91,14 @@ export function freightCuePlays(cue: CueInput): CuePlay[] {
   const stalker = cue.sound.startsWith('stalker');
   const placed = stalker && cue.hall && cue.listener && !STATION_WIDE_SOUNDS.has(cue.sound);
   const away = placed ? outsideHall(cue.listener!, cue.hall!) > 0 : false;
-  const wantsEcho = !away && (cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound)));
+  // A step is heard clean in the hall: the copies are delayed, low-passed and detuned, and would smear each thud (ep02-stalker-sharp-steps D3).
+  const step = cue.sound.startsWith('stalkerStep');
+  const wantsEcho = !away && !step && (cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound)));
   const reach = placed ? stalkerReach(cue.listener!, cue.hall!) : 1;
   if (reach <= 0) return [];
   const gain = (cue.gain ?? 1) * reach;
   const occlude = away ? true : cue.occlude;
-  const direct: CuePlay = { gain, reverb: cue.reverb ?? (wantsEcho ? 0.86 : 0.42), ...(cue.at ? { at: cue.at } : {}), ...(occlude !== undefined ? { occlude } : {}) };
+  const direct: CuePlay = { gain, reverb: cue.reverb ?? (wantsEcho || (step && !away) ? 0.86 : 0.42), ...(cue.at ? { at: cue.at } : {}), ...(occlude !== undefined ? { occlude } : {}) };
   // A station-wide sound is heard at the player, so it has no walls to echo off.
   if (!wantsEcho || !cue.at || !cue.hall || STATION_WIDE_SOUNDS.has(cue.sound)) return [direct];
   const { at, hall } = cue;

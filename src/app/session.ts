@@ -1558,6 +1558,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           toasts?.show('Interlock active', 'Restore power & park the hoist first');
         }),
         events.on('freight:state', ({ state, silent }) => {
+        // The shutters are up on the Stalker a metre away: his view jolts back, his aim stays (freight-reveal-startle D3).
+        events.on('freight:startle', () => player.startle()),
           if (!silent && state === 'escaped') toasts?.show('Freight Storage cleared', 'Port Transfer corridor ahead');
         }),
         events.on('freight:catch_finish', () => {

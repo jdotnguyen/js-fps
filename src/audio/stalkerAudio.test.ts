@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { samples as creatureSamples } from './sounds/creatures.ts';
@@ -53,7 +54,7 @@ test('every Stalker floor, cover, cue, and idle lookup maps to a registered samp
       totalFiles++;
     }
   }
-  assert.equal(totalFiles, 48, `expected 48 Stalker MP3 files, got ${totalFiles}`);
+  assert.equal(totalFiles, 60, `expected 60 Stalker MP3 files, got ${totalFiles}`);
 });
 
 test('surface routing distinguishes prowl vs bound, metal vs concrete vs grate, and hand slams', () => {
@@ -147,4 +148,20 @@ test('the hand slam takes are levelled within 3 dB of each other', () => {
 test('no claw scrape is registered or generated', () => {
   assert.ok(!('stalkerClawScrape' in creatureSamples));
   assert.ok(!Object.keys(loudness).some((f) => f.includes('claw-scrape')));
+});
+
+// ep02-stalker-sharp-steps D5: the retired prowl clip began with high-pitched hiss (-24 dB above 1.5 kHz in its first
+// 40 ms); the sources measure -32 to -43 dB. `creatures-generate.ts --derive` fails on the same ceiling; this keeps a
+// replaced file from slipping past it. Needs ffmpeg, which the derive pass needs too.
+test('no Stalker step starts with a burst of high hiss', (t) => {
+  if (spawnSync('ffmpeg', ['-version']).status !== 0) return t.skip('ffmpeg is not installed');
+  const ceiling = -28;
+  for (const id of ['stalkerStepProwlConcrete', 'stalkerStepBoundConcrete'] as const) {
+    for (const rel of (creatureSamples as unknown as Record<string, readonly string[]>)[id]!) {
+      const r = spawnSync('ffmpeg', ['-hide_banner', '-t', '0.04', '-i', join(PUBLIC, rel), '-af', 'highpass=f=1500,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
+      const m = `${r.stdout}\n${r.stderr}`.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
+      assert.ok(m, `${rel}: ffmpeg measured nothing`);
+      assert.ok(Number(m[1]) <= ceiling, `${rel} has ${m[1]} dB above 1.5 kHz in its first 40 ms (ceiling ${ceiling})`);
+    }
+  }
 });

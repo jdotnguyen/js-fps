@@ -535,6 +535,11 @@ export class Player {
     this.onVitals(change);
   }
 
+  /** A fright with no damage (Freight Storage's reveal): the view jolts back, the aim stays where it was. */
+  startle(): void {
+    this.flinch.startle(this.d.settings().reducedMotion);
+  }
+
   heal(amount: number): void {
     this.vitals.heal(amount);
   }

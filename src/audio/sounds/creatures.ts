@@ -17,8 +17,9 @@ export const samples = {
   stalkerStepBoundMetal: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-bound-metal-${i}.mp3`),
   stalkerHandSlamMetal: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hand-slam-metal-${i}.mp3`),
   stalkerStepGrate: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-grate-${i}.mp3`),
-  stalkerStepProwlConcrete: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-prowl-concrete-${i}.mp3`),
-  stalkerStepBoundConcrete: [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-bound-concrete-${i}.mp3`),
+  // Derived from four sources by `creatures-generate.ts --derive` (ep02-stalker-sharp-steps D1): a walk is the run, a little slower and softer.
+  stalkerStepProwlConcrete: ['prowl', 'prowl-sharp'].flatMap((kind) => [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-${kind}-${i}.mp3`)),
+  stalkerStepBoundConcrete: ['punch', 'tight', 'sharp'].flatMap((kind) => [1, 2, 3, 4].map((i) => `assets/audio/creatures/stalker-step-bound-${kind}-${i}.mp3`)),
   // A claw drag on concrete, played now and then under a step (ep02-freight-followups D7).
   stalkerHandSlamConcrete: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hand-slam-concrete-${i}.mp3`),
   stalkerHitMetalRack: [1, 2, 3].map((i) => `assets/audio/creatures/stalker-hit-metal-rack-${i}.mp3`),
