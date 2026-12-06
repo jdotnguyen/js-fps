@@ -197,7 +197,7 @@
       "text": "Neil? It's Josh. I'm in the lab. Where are you?",
       "emote": "whisper",
       "direction": "whispering into a station radio, crouched and scared, urgent",
-      "channel": "radio",
+      "channel": "local",
       "priority": "story",
       "audio": "assets/vo/wing_josh_radio_neil.mp3",
       "minDuration": 2.8,

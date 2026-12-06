@@ -69,6 +69,11 @@ player-only collider, a prop-throw step, a shadow-only creature, and a scene-loc
 
 ### D3. The Stalker's shadow at the lab door
 
+> **Removed after playtest (2026-12-05).** The shadow read badly where it fell on the floor, so the walk, the
+> shadow-only renderer, the Low-tier cast disc, the `pacerWalk` step and the W2 shadow anchors were taken out. The
+> door's glass rattle and the snuffle stay: the Stalker at the door is heard, not seen. The notes below record what
+> was built.
+
 - A shadow caster is the W5a pacer's Stalker model, reused so no second model is loaded, or the freight Stalker's GLB
   if the pacer can't be borrowed.
   - It is drawn with `colorWrite: false` and `depthWrite: false`, and `castShadow: true`, so it puts only a shadow in
@@ -205,6 +210,14 @@ player-only collider, a prop-throw step, a shadow-only creature, and a scene-loc
     sets it dormant and its pose inactive.
   - Browser check (`freight_cover`, exit trigger, camera in the vestibule, then in `W7`): one slam; while watched it
     prowls on, breathing; with the camera in `W7`, no Stalker sound plays over the next 15 s and its loops stop.
+
+## Playtest follow-ups (group 7)
+
+- The alarm no longer locks Josh's movement from Pruitt's scream to Kerrigan's order. The player-only keeper wall (D1)
+  already keeps him from following the guards. The look toward Kerrigan stays as a short turn.
+- The shadow walk is removed (see D3).
+- `wing_josh_radio_neil` moves from the `radio` channel to `local`: Josh is the player, so his voice is heard clearly
+  and only Neil's lines are filtered. A test keeps every Josh line off the radio channel.
 
 ## Verification (group 6)
 

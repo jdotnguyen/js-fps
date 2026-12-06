@@ -5,7 +5,8 @@
 ### Requirement: Josh hides in the synthesis lab
 At the alarm Neil SHALL leave the synthesis lab unseen, and the analysts' talk can no longer start. Kerrigan SHALL order
 Josh back to the synthesis lab and jog east after Pruitt the same way Pruitt went. He SHALL be taken off stage only
-once Josh cannot see him. Josh's movement SHALL be locked only from Pruitt's scream until Kerrigan has given the order.
+once Josh cannot see him. Josh's movement SHALL NOT be locked at any point of the alarm; the keeper door's wall keeps
+him from following the guards.
 The objective SHALL point to the lab and a checkpoint SHALL be taken. Josh SHALL walk there under his own control. When
 he enters the lab its door SHALL lock behind him, the offices' door SHALL lock too, and neither SHALL offer the player
 any way to unlock it until the scene unlocks the lab. While he stays there he SHALL hear:
@@ -15,16 +16,16 @@ any way to unlock it until the scene unlocks the lab. While he stays there he SH
 3. Petrakis whispering that something is in the vent, then the vent bursting, the office torn apart, both analysts
    screaming at the end, and Petrakis cut off mid-word.
 4. The thing going back up the duct.
-5. Neil on the radio saying something caught him in the corridor and took his leg, Josh answering from the lab, and
+5. Neil on the radio saying something caught him in the corridor and took his leg, Josh answering from the lab in his
+   own clear voice (he is the player, so only Neil is heard through the radio), and
    Neil saying he is going to hide in freight storage.
 6. Kerrigan on the radio saying Pruitt is gone, telling him to keep quiet, and being cut off mid-line.
 7. The Specimen Vault's door forced, the juggernaut's roar, and something dragged north up the spine and out through
    the lobby door, where the security desk is smashed with an electrical crack.
 
-Through the lab's glass door he SHALL also see the breach without ever seeing a creature's body:
+Through the lab's glass door he SHALL also see and hear the breach without ever seeing a creature's body or shadow:
 
-- Before the duct, the Stalker's shadow SHALL slide along the spine floor into view, stop at the lab door while the
-  glass rattles and a low snuffle is heard through it, then move on.
+- Before the duct, the lab's glass door SHALL rattle in its frame and a low snuffle SHALL be heard through it.
 - While the juggernaut goes north, its roar SHALL come from up the spine, and carts in the spine SHALL be thrown, tip
   over and roll.
 
@@ -40,10 +41,17 @@ gone from the lab.
 - **WHEN** Josh looks at the lab door or the offices' door and presses the interact key while the breach plays
 - **THEN** neither offers to unlock, neither opens, and he stays in the lab
 
-#### Scenario: The shadow at the door
+#### Scenario: Something at the door
 - **WHEN** Josh watches the lab's glass door from inside as the Stalker goes by
-- **THEN** a creature's shadow crosses the spine floor, stops at the door while the glass rattles, then moves away,
-  and no part of the creature's body is seen
+- **THEN** the glass rattles and he hears it snuffle at the door, and neither its body nor its shadow is seen
+
+#### Scenario: Josh is never held still at the alarm
+- **WHEN** Pruitt screams on his radio and Kerrigan orders Josh to the lab
+- **THEN** Josh can move the whole time, and if he follows Kerrigan he is stopped at the keeper door
+
+#### Scenario: Josh answers Neil in his own voice
+- **WHEN** Josh answers Neil's radio call from the lab
+- **THEN** Neil's lines sound through a radio and Josh's line is heard clearly, unfiltered
 
 #### Scenario: Carts in the spine
 - **WHEN** the juggernaut goes north up the spine while Josh watches through the lab door

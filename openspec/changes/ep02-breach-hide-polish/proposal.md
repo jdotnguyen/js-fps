@@ -22,8 +22,8 @@ The second playtest of Episode 2 (2026-12-05) found the breach weaker than desig
   `unlockBy: script`. A content test fails on any door a sequence locks unless the door declares who may unlock it.
 - **The breach is seen from the locked lab.** While Josh hides, three things happen in the spine outside the lab's glass
   door:
-  - The Stalker's shadow slides along the floor, stops at the lab door while the glass rattles and it snuffles, then
-    moves on toward the vent. Only its shadow is ever seen, never its body.
+  - The lab door's glass rattles and the Stalker snuffles at it, then it goes into the vent. Neither its body nor its
+    shadow is seen (a shadow walk was built and then removed after playtest: it looked wrong on the floor).
   - The juggernaut's roar comes from up the spine.
   - Carts are thrown, tipped and rolled. A new sequence step throws or tips a named prop: a physical impulse with
     physics on, a scripted tumble with physics off.

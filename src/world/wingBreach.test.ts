@@ -266,13 +266,10 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
   order('door D_W2_W3 locked', 'sfx freightCageSmash');
   order('sfx freightCageSmash', 'sfx ductBang');
-  // The Stalker's shadow at the lab door (ep02-breach-hide-polish D3): in, the glass rattles, a snuffle, on, then the duct.
-  order('pry D_W2_W5a 0.32', 'emit pacer:walk');
-  order('emit pacer:walk', 'emit door:rattle');
+  // The Stalker at the lab door, heard and never seen (ep02-breach-hide-polish D3): the glass rattles, a snuffle, then the duct.
+  order('pry D_W2_W5a 0.32', 'emit door:rattle');
   order('emit door:rattle', 'sfx stalkerSniff');
-  const walkOn = t.log.lastIndexOf('emit pacer:walk');
-  assert.ok(t.log.indexOf('sfx stalkerSniff') < walkOn && walkOn < t.log.indexOf('sfx ductBang'), 'it walks on before the duct');
-  assert.equal(t.log.filter((l) => l === 'emit pacer:walk').length, 2);
+  order('sfx stalkerSniff', 'sfx ductBang');
   // The carts go as the juggernaut comes out, up the spine and in view of the lab door (ep02-breach-hide-polish D4).
   order('pry D_W2_W5b 0.55', 'throw spine_cart_a');
   order('throw spine_cart_a', 'sfx propCartCrash');
@@ -435,7 +432,7 @@ test('the analysts take cover behind their desks at the breach PA, and a load be
   assert.ok(!after.some((l) => l.includes('_cover')), 'the dead are not put in cover');
 });
 
-test('the guards jog east to the keeper\'s hatch, unlocked, and the lock spans only the scream to Kerrigan\'s order (ep02-wing-pacing D5)', () => {
+test('the guards jog east to the keeper\'s hatch, unlocked, and Josh is never locked (ep02-wing-pacing D5, ep02-breach-hide-polish D1)', () => {
   const alarm = defs.find((d) => d.id === 'wing_breach_alarm')!;
   const flat: Array<Record<string, unknown>> = [];
   walk(alarm.steps, (s) => flat.push(s));
@@ -476,24 +473,21 @@ test('the guards jog east to the keeper\'s hatch, unlocked, and the lock spans o
   assert.equal(wall.hiddenWhen, 'wing_hid');
   assert.ok(Math.abs(wall.pos[0] - 92) < 1 && Math.abs(wall.pos[2] - 50) < 1.2, 'across the keeper door D_W5c_keeper (cell 23,13)');
   assert.ok(level.doors.find((d) => d.id === 'D_W5c_keeper')!.state === 'locked');
-  // Kerrigan: the same way, faster, from where control returns; the lock is the scream through his order and no more.
-  const lock = at((s) => s['do'] === 'playerControl' && s['move'] === 'locked');
-  const unlock = at((s) => s['do'] === 'playerControl' && s['reset'] === true);
-  assert.equal(flat.filter((s) => s['do'] === 'playerControl').length, 2, 'one lock, one release');
-  assert.ok(lock < say('wing_pruitt_scream'), 'locked as the scream starts');
-  assert.equal(say('wing_pruitt_hatch') < lock, true);
-  assert.ok(unlock > say('wing_kerrigan_lab'), 'released after his order');
+  // Kerrigan: the same way, faster, after his order. Josh is never locked: the keeper wall holds him back (ep02-breach-hide-polish D1).
+  assert.ok(!flat.some((s) => s['do'] === 'playerControl'), 'Josh keeps his movement through the alarm');
+  const order = say('wing_kerrigan_lab');
   const kStart = at((s) => s['tag'] === 'kerrigan_goes');
-  assert.ok(unlock < kStart, 'control is back before he runs');
-  assert.ok(!flat.slice(unlock).some((s) => s['do'] === 'say'), 'no line after the release');
+  assert.ok(order < kStart, 'he runs after his order');
+  assert.ok(!flat.slice(order + 1).some((s) => s['do'] === 'say'), 'no line after his order');
   const kLegs = flat.slice(kStart).filter((s) => s['do'] === 'npcMoveTo');
   assert.equal(kLegs[0]!['via'], 'guard_east');
   for (const l of kLegs) {
     assert.equal(l['speed'], 3.4);
     assert.equal(l['accel'], 8);
   }
-  // The PA plays in a parallel with the analysts' cover, inside the lock.
-  assert.ok(flat.findIndex((s) => s['line'] === 'wing_pa_breach') > lock && flat.findIndex((s) => s['line'] === 'wing_pa_breach') < unlock);
+  // The PA plays in a parallel with the analysts' cover, between the scream and Kerrigan's order.
+  const pa = flat.findIndex((s) => s['line'] === 'wing_pa_breach');
+  assert.ok(pa > say('wing_pruitt_scream') && pa < order);
 });
 
 // research-wing spec, "The keeper door is blocked to Josh while it stands open" (openspec ep02-breach-hide-polish D1).
@@ -549,6 +543,12 @@ test('the wing\'s guards leave the way the restore expects: the fault comes back
   t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
   await settle(m, t, 0.3);
   assert.ok(t.log.includes('emit screen:state'), 'the telemetry screen is back in its fault');
+});
+
+test('Josh answers Neil in his own voice: the player\'s line is not on the radio channel, Neil\'s are', () => {
+  assert.equal(lines.get('wing_josh_radio_neil').channel, 'local');
+  for (const id of ['wing_neil_radio_hurt', 'wing_neil_radio_freight']) assert.equal(lines.get(id).channel, 'radio');
+  for (const l of lines.values()) if (l.speaker === 'josh') assert.notEqual(l.channel, 'radio', `${l.id}: Josh is the player`);
 });
 
 test('Kerrigan\'s last radio call breaks off and ends in a roar and static (ep02-wing-pacing D6)', () => {

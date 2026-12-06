@@ -73,6 +73,14 @@ top of them and commit only this change's hunks.
 - [x] 6.1 Run `npm run typecheck` and the touched tests. Play `josh_vaults` → hide → trails → fire → freight → `W7` once
   on your own server. Then `openspec validate ep02-breach-hide-polish --strict`.
 
+## 7. Playtest follow-ups
+
+- [x] 7.1 Drop the alarm's movement lock (scream to Kerrigan's order); the keeper wall holds Josh back. Update the
+  guard test.
+- [x] 7.2 Remove the Stalker's shadow walk: the `pacerWalk` steps and action, the shadow-only renderer, the Low-tier
+  cast disc and the W2 shadow anchors. Keep the glass rattle and snuffle.
+- [x] 7.3 Put `wing_josh_radio_neil` on the `local` channel, with a test that no Josh line is on the radio.
+
 ## Workflow follow-up
 
 - Archive the change and sync its specs once the user has played it.

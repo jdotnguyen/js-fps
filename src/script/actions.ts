@@ -839,24 +839,6 @@ export const ACTIONS: Record<string, ActionDef> = {
   }),
 
   /**
-   * Walk a scenery creature (scenery-creatures, openspec ep02-breach-hide-polish D3): it stands at `route`'s first point
-   * and walks the rest at `speed` m/s, shown for the scene whatever its flag says. `shadowOnly` draws only its shadow, and
-   * `castFrom`, the lamp it walks under, grounds that shadow on a tier with no shadow lights (Low);
-   * `hide` takes it away when it gets there. Instant: the scene goes on while it walks.
-   */
-  pacerWalk: act(
-    { id: str, route: arr(target), speed: optional(numRange(0.1, 4)), shadowOnly: optional(bool), castFrom: optional(target), hide: optional(bool) },
-    (s, ctx) => {
-      const path = s.route.map((t) => resolve('pacerWalk', t, ctx)).filter((v): v is Vec3Like => v !== null);
-      const from = s.castFrom === undefined ? null : resolve('pacerWalk', s.castFrom, ctx);
-      ctx.host.events.emit('pacer:walk', { id: s.id, path: path.map((v) => ({ x: v.x, y: v.y, z: v.z })), ...(s.speed !== undefined ? { speed: s.speed } : {}), ...(s.shadowOnly ? { shadowOnly: true } : {}), ...(from ? { castFrom: { x: from.x, y: from.y, z: from.z } } : {}), ...(s.hide ? { hide: true } : {}) });
-    },
-    (s, p) => {
-      if (s.route.length < 1) throw new ValidationError(p, 'pacerWalk needs at least one route point');
-    },
-  ),
-
-  /**
    * Throw, tip or roll a named prop (physical-interaction, ep02-breach-hide-polish D4): away from `from` at `strength`
    * m/s (default 2.5), `tumble` tip (default) or roll. With physics on it flies as a body and lands where it lands; with
    * physics off it tumbles over `s` seconds to its resting pose, the prop's `after` pose. `instant` (and a skip) puts it
@@ -1158,19 +1140,13 @@ const SKIPS: Record<string, SkipFn> = {
   emit: (s, ctx) => {
     const ev = s['event'] as string;
     const payload = (s['payload'] as Record<string, Scalar> | undefined) ?? {};
-    // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
     // A skipped rattle leaves nothing to hear or see (ep02-breach-hide-polish D3).
     if (ev === 'door:rattle') return;
+    // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
     ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : ev === 'fire:ignite' ? { ...payload, delay: 0, grow: 0 } : payload);
   },
   // A pry in progress snaps to its forced opening.
   doorPry: (s, ctx) => void ctx.host.pryDoor?.(s['id'] as string, s['open'] as number, 0),
-  // A skipped walk ends where it was going, at once (and gone, with `hide`).
-  pacerWalk: (s, ctx) => {
-    const route = s['route'] as TargetRef[];
-    const end = route.length ? resolve('pacerWalk', route[route.length - 1]!, ctx) : null;
-    ctx.host.events.emit('pacer:walk', { id: s['id'] as string, path: end ? [{ x: end.x, y: end.y, z: end.z }] : [], instant: true, ...(s['shadowOnly'] ? { shadowOnly: true } : {}), ...(s['hide'] ? { hide: true } : {}) });
-  },
   // A skipped throw leaves the prop at rest where it lands, silently (physical-interaction, ep02-breach-hide-polish D4).
   propThrow: (s, ctx) => void ctx.host.throwProp?.(s['id'] as string, { instant: true }),
   timeScale: NOOP,

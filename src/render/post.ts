@@ -223,13 +223,8 @@ export function skipsAo(obj: THREE.Object3D): boolean {
   return !!mat && (mat.transparent || !mat.depthWrite);
 }
 
-/**
- * Points, lines and sprites (dust, debug lines) never feed the AO depth either, as with GTAO. A shadow-only body
- * (`userData.shadowOnly`, render/fx/shadowOnly.ts) stays in the AO scene's render, where it writes nothing: three draws
- * the shadow maps and the shadow atlas inside that render, and a mesh whose mask is cleared there casts no shadow.
- */
+/** Points, lines and sprites (dust, debug lines) never feed the AO depth either, as with GTAO. */
 function drawnAfterAo(obj: THREE.Object3D): boolean {
-  if (obj.userData['shadowOnly']) return false;
   return skipsAo(obj) || (obj as THREE.Points).isPoints === true || (obj as THREE.Line).isLine === true || (obj as THREE.Sprite).isSprite === true;
 }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { CONTACT_CAST_STRENGTH, CONTACT_FADE_HEIGHT, CONTACT_STRENGTH, CONTACT_UNDER_REAL, ContactShadows, contactBodies, type ContactBody, type ContactSample } from './contactShadows.ts';
+import { CONTACT_FADE_HEIGHT, CONTACT_STRENGTH, CONTACT_UNDER_REAL, ContactShadows, contactBodies, type ContactBody, type ContactSample } from './contactShadows.ts';
 import { Humanoid } from '../actors/humanoid.ts';
 import { ctx } from '../ai/enemyTestKit.ts';
 import { ShadowPool } from '../world/shadowPool.ts';
@@ -49,40 +49,6 @@ test('under a real shadow the disc weakens to a soft edge; with no real shadow i
   const [real, far] = cs.discs();
   assert.equal(real!.strength, CONTACT_UNDER_REAL);
   assert.equal(far!.strength, CONTACT_STRENGTH, 'beyond the character-shadow distance: no real shadow to double');
-});
-
-// research-wing "The shadow at the door" (ep02-breach-hide-polish D3): a creature seen only by its shadow shows one
-// on Low too, where no shadow light draws it.
-test('a disc cast from a lamp stretches away from it, as long as the shadow, where no shadow light covers it', () => {
-  const cs = new ContactShadows();
-  const cast = (x: number, z: number): ContactBody => ({
-    contactShadow(out: ContactSample): boolean {
-      out.at.set(x, 0, z);
-      out.radius = 0.85;
-      out.real = true;
-      out.cast = { from: new THREE.Vector3(0, 4.2, 0), height: 1.5 };
-      return true;
-    },
-  });
-  cs.update([cast(3, 0), cast(0, 3), body(9, 0, 9)]);
-  const [east, south, plain] = cs.discs();
-  const fall = (1.5 * 3) / (4.2 - 1.5);
-  assert.ok(Math.abs(east!.length - (fall + 0.85)) < 1e-6, 'as long as the shadow of a 1.5 m body under a 4.2 m lamp');
-  assert.ok(Math.abs(east!.x - (3 + east!.length / 2 - 0.85)) < 1e-6 && Math.abs(east!.z) < 1e-6, 'out from the feet, away from the lamp');
-  assert.equal(east!.strength, CONTACT_CAST_STRENGTH);
-  assert.equal(plain!.length, 0.9, 'a plain disc is round');
-  const m = new THREE.Matrix4();
-  for (const [i, along] of [[0, new THREE.Vector3(1, 0, 0)], [1, new THREE.Vector3(0, 0, 1)]] as const) {
-    cs.mesh.getMatrixAt(i, m);
-    const long = new THREE.Vector3(1, 0, 0).transformDirection(m);
-    assert.ok(Math.abs(long.dot(along)) > 0.999, 'its long side points away from the lamp');
-    assert.ok(new THREE.Vector3(0, 0, 1).transformDirection(m).y > 0.999, 'and it faces up');
-  }
-  assert.ok(Math.abs(south!.z - (3 + south!.length / 2 - 0.85)) < 1e-6);
-  // Under a shadow light (High) the real shadow shows the body: only the soft contact edge stays.
-  cs.update([cast(3, 0)], { shadowed: () => true });
-  assert.equal(cs.discs()[0]!.strength, CONTACT_UNDER_REAL);
-  assert.equal(cs.discs()[0]!.length, 1.7);
 });
 
 test('far bodies fade out with camera distance, and hidden bodies show nothing', () => {
