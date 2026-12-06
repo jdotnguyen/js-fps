@@ -6,17 +6,21 @@
  */
 import { arr, bool, num, numRange, obj, optional, str, tuple3, ValidationError, validate, type Infer, type Validator } from '../core/validate.ts';
 import sceneJson from '../data/episodes/ep02/cinematic/security_room.json' with { type: 'json' };
+import hailsJson from '../data/episodes/ep02/dialogue/security_room.json' with { type: 'json' };
+import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
+import { validateChapter, validateSpeakers, type DialogueLine, type VoiceProfile } from '../data/types/dialogue.ts';
 import { layoutValidator, params } from '../data/types/layout.ts';
 import { PHOTO_SLOT_KEYS, type PhotoSlotKey } from '../render/tex/manifest.ts';
 import { AREA_PALETTES } from '../world/kit/palettes.ts';
 import { CELL, WALL_T } from '../world/kit/types.ts';
 
 export const SECURITY_ROOM_FILE = 'data/episodes/ep02/cinematic/security_room.json';
+export const SECURITY_ROOM_HAILS_FILE = 'data/episodes/ep02/dialogue/security_room.json';
 
 /** The prelude's length with its blackout, s. */
 export const PRELUDE_SECONDS = { min: 7, max: 30 } as const;
-/** The mid-roll shot's length, s: entering, stopping, turning, and the hold (about 4-9 s). */
-export const MID_ROLL_SECONDS = { min: 4, max: 9 } as const;
+/** The mid-roll shot's length, s: entering, stopping, turning, and the hold (about 4-12 s). */
+export const MID_ROLL_SECONDS = { min: 4, max: 12 } as const;
 
 const color: Validator<string> = (v, p) => {
   const s = str(v, p);
@@ -41,6 +45,18 @@ const tuple2 = (): Validator<[number, number]> => (v, p) => {
   if (!Array.isArray(v) || v.length !== 2) throw new ValidationError(p, `expected [from, to], got ${JSON.stringify(v)}`);
   return [num(v[0], `${p}[0]`), num(v[1], `${p}[1]`)];
 };
+
+/** The roll's cues start up to this long after the cut to black, s. */
+export const ROLL_SECONDS = 20;
+
+/**
+ * A call over the desk radio, starting `at` s into its shot (the prelude after its card; the mid-roll from its cut; the roll
+ * from the cut to black). Either a line (`id`, a dialogue line of the hails' chapter) or a key-up (`keyUp`: that many seconds
+ * of squelch and static with no voice). `gain` scales the voice level for this call (default 1).
+ */
+const hailShape = { id: optional(str), keyUp: optional(numRange(0.1, 3)), at: numRange(0, 60), gain: optional(numRange(0, 1.5)) };
+const hailCue = obj(hailShape);
+export type SecurityRoomHailCue = Infer<typeof hailShape>;
 
 const light = obj({ pos: tuple3(), color, candela: numRange(0, 100) });
 /** A walk along a straight line at `speed` m/s, setting out `start` s into the shot. */
@@ -81,11 +97,15 @@ const sceneShape = {
     /** The picture fades from the game to black over this many seconds before the card (the end of the episode). */
     fadeIn: optional(numRange(0, 3)),
     /** Where we are, on black before the shots: it fades in and out over `fade` s, `seconds` in all. */
-    card: optional(obj({ title: str, sub: optional(str), seconds: numRange(1, 8), fade: numRange(0, 2) })),
+    card: optional(obj({ title: str, sub: optional(str), seconds: numRange(1, 8), fade: numRange(0, 2), before: optional(numRange(0, 8)) })),
     shots: arr(shot),
     black: numRange(0, 3),
     priya: walk,
+    /** Heins's calls over the desk radio (ep02-security-room-hails D2). */
+    lines: arr(hailCue),
   }),
+  /** Calls over the credits' cards, timed from the cut to black (ep02-security-room-hails D2, D9). */
+  roll: obj({ lines: arr(hailCue) }),
   midRoll: obj({
     /** Fraction of the roll's scroll where it pauses for the shot. */
     at: numRange(0.05, 0.95),
@@ -94,7 +114,9 @@ const sceneShape = {
     lookAt: numRange(0, 10),
     turnAt: numRange(0, 10),
     turn: numRange(0.1, 3),
-    hold: numRange(0.5, 6),
+    hold: numRange(0.5, 9),
+    /** Heins's calls over the desk radio, from the cut. */
+    lines: arr(hailCue),
   }),
 };
 const shape = obj(sceneShape);
@@ -123,6 +145,24 @@ export function insideRoom(room: SecurityRoomData['rooms'][number], at: V3): boo
 /** The room a point stands in, or null. */
 export function roomAt(data: Pick<SecurityRoomData, 'rooms'>, at: V3): SecurityRoomData['rooms'][number] | null {
   return data.rooms.find((r) => insideRoom(r, at)) ?? null;
+}
+
+let hails: ReadonlyMap<string, DialogueLine> | null = null;
+
+/** The hails' dialogue lines by id, validated once (data/episodes/ep02/dialogue/security_room.json). */
+export function loadSecurityRoomHails(): ReadonlyMap<string, DialogueLine> {
+  hails ??= new Map(validate(validateChapter, hailsJson, SECURITY_ROOM_HAILS_FILE).lines.map((l) => [l.id, l]));
+  return hails;
+}
+
+let speakers: Readonly<Record<string, VoiceProfile>> | null = null;
+
+/** A speaker's voice profile (its `name` is the subtitle name) from data/dialogue/speakers.json, validated once. */
+export function hailSpeaker(id: string): VoiceProfile {
+  speakers ??= validate(validateSpeakers, speakersJson, 'data/dialogue/speakers.json');
+  const profile = speakers[id];
+  if (!profile) throw new Error(`security room: no speaker "${id}"`);
+  return profile;
 }
 
 /** The mid-roll shot's length, s. */
@@ -170,7 +210,24 @@ export const validateSecurityRoom: Validator<SecurityRoomData> = (v, p) => {
   if (prelude < PRELUDE_SECONDS.min || prelude > PRELUDE_SECONDS.max) {
     throw new ValidationError(`${p} > prelude`, `the prelude runs ${prelude.toFixed(2)} s; keep it ${PRELUDE_SECONDS.min}-${PRELUDE_SECONDS.max} s`);
   }
+  const lines = loadSecurityRoomHails();
+  const checkCues = (cues: readonly SecurityRoomHailCue[], within: number, at: string): void => {
+    cues.forEach((c, i) => {
+      if ((c.id !== undefined ? 1 : 0) + (c.keyUp !== undefined ? 1 : 0) !== 1) throw new ValidationError(`${at} > lines[${i}]`, 'give exactly one of "id" or "keyUp"');
+      if (c.id !== undefined) {
+        const line = lines.get(c.id);
+        if (!line) throw new ValidationError(`${at} > lines[${i}] > id`, `"${c.id}" is not a line of ${SECURITY_ROOM_HAILS_FILE}`);
+        if (line.speaker !== 'chief' || line.channel !== 'radio') throw new ValidationError(`${at} > lines[${i}] > id`, `"${c.id}" must be Heins (chief) on the radio channel`);
+      }
+      if (i > 0 && c.at <= cues[i - 1]!.at) throw new ValidationError(`${at} > lines[${i}] > at`, 'cue times must rise');
+      if (c.at >= within) throw new ValidationError(`${at} > lines[${i}] > at`, `the call starts at ${c.at} s, after the shot ends (${within.toFixed(2)} s)`);
+    });
+  };
+  checkCues(d.prelude.lines, d.prelude.shots.reduce((sum, s) => sum + shotSeconds(s), 0), `${p} > prelude`);
+  // The roll's times run from the cut to black, within the first `ROLL_SECONDS` of the credits.
+  checkCues(d.roll.lines, ROLL_SECONDS, `${p} > roll`);
   const m = d.midRoll;
+  checkCues(m.lines, midRollSeconds(m), `${p} > midRoll`);
   const arrives = m.priya.start + Math.hypot(m.priya.to[0] - m.priya.from[0], m.priya.to[2] - m.priya.from[2]) / m.priya.speed;
   if (m.lookAt < arrives) throw new ValidationError(`${p} > midRoll > lookAt`, `she looks to the lens at ${m.lookAt} s, before she stops (${arrives.toFixed(2)} s)`);
   if (m.turnAt < m.lookAt) throw new ValidationError(`${p} > midRoll > turnAt`, 'her shoulders turn after her head');

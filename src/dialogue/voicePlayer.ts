@@ -66,6 +66,11 @@ export function renderStatic(sr: number, rng: Rng): Buf {
   return normalize(out.subarray(0, out.length - f).slice(), 0.5);
 }
 
+/** The static bed's level under a key-up, where a spoken line has it at 0.05 under its voice (tuned by ear). */
+const KEY_UP_BED = 0.14;
+/** The opening and closing squelch's level into the radio chain. */
+const SQUELCH_LEVEL = 0.6;
+
 /** Stop a source now and cut it from the graph. */
 function silence(source: AudioBufferSourceNode): void {
   try {
@@ -393,6 +398,38 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     };
   }
 
+  /**
+   * A radio key-up with no voice (ep02-security-room-hails D10): the opening squelch, the static bed for `seconds`, then the
+   * closing squelch, as if someone keyed the radio and said nothing. `gain` scales the whole of it. Its `duration` is the
+   * whole call with the closing squelch; `stop` cuts it at once, also before it has started sounding.
+   */
+  keyUp(seconds: number, gain = 1): VoicePlayback {
+    const ctx = this.ctx;
+    const level = Math.max(0, gain);
+    const t0 = ctx.currentTime + 0.01;
+    const end = t0 + Math.max(0, seconds);
+    const opening = this.blip(t0, SQUELCH_LEVEL * level);
+    const closing = this.blip(end, SQUELCH_LEVEL * level);
+    const staticSrc = new AudioBufferSourceNode(ctx, { buffer: this.staticBuf, loop: true });
+    const bed = new GainNode(ctx, { gain: 0 });
+    bed.gain.setTargetAtTime(KEY_UP_BED * level, t0, 0.02);
+    bed.gain.setTargetAtTime(0, end, 0.02);
+    staticSrc.connect(bed).connect(this.radioBed);
+    staticSrc.start(t0);
+    staticSrc.stop(end + 0.08);
+    this.owned(staticSrc, () => bed.disconnect());
+    let stopped = false;
+    return {
+      duration: end - t0 + 0.16,
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        // Nothing of a key-up outlives its stop: the squelches not yet played are cancelled with the bed.
+        for (const s of [opening, closing, staticSrc]) silence(s);
+      },
+    };
+  }
+
   /** Bytes of decoded audio held: recorded VO, cached procedural renders, squelch and static. */
   decodedBytes(): number {
     let bytes = 0;
@@ -427,9 +464,9 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     }
   }
 
-  private blip(at: number): AudioBufferSourceNode {
+  private blip(at: number, level = SQUELCH_LEVEL): AudioBufferSourceNode {
     const s = new AudioBufferSourceNode(this.ctx, { buffer: this.squelch });
-    const g = new GainNode(this.ctx, { gain: 0.6 });
+    const g = new GainNode(this.ctx, { gain: level });
     s.connect(g).connect(this.radioIn);
     this.owned(s, () => g.disconnect());
     s.start(at);

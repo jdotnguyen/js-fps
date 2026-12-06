@@ -184,6 +184,11 @@ export async function bootApp(): Promise<void> {
         return createSecurityRoom({
           parent: overlay.root,
           audio: { ctx: menuAudio.ctx, out: menuAudio.buses.music },
+          // Heins's calls over the desk radio, and their captions (ep02-security-room-hails).
+          voice: { ctx: menuAudio.ctx, out: menuAudio.buses.voice },
+          // The station door heard a bar before the snap-cut.
+          sfx: { ctx: menuAudio.ctx, out: menuAudio.buses.sfx },
+          subtitles: () => settings.get().subtitles,
           quality: settings.get().quality,
           reducedMotion: sceneReducedMotion,
         });

@@ -77,6 +77,20 @@
 #credits.snap.covering {
   transition: opacity var(--credits-cover) linear;
 }
+/* The TV static the snap-cut breaks up into before it cuts back to the roll (securityRoom.ts), over the picture. */
+.credits-scene-static {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.credits-scene-static[hidden] {
+  display: none;
+}
 /* The scene's own picture (src/cinematic/securityRoom.ts), over everything in the credits while it plays a shot. */
 .credits-scene {
   position: absolute;
@@ -120,6 +134,33 @@
   padding-left: 0.34em;
   text-transform: uppercase;
   color: rgb(207 232 240 / 0.62);
+}
+/* Heins's calls over the desk radio, captioned as the game captions a radio voice (ep02-security-room-hails D5). */
+.credits-scene-subtitles {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: max-content;
+  max-width: min(46rem, 90vw);
+  pointer-events: none;
+  font-family: var(--mono);
+  color: #f0f7fa;
+}
+.credits-scene-subtitles[hidden] {
+  display: none;
+}
+.credits-scene-subtitles .subtitle {
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  text-align: center;
+  background: rgb(0 0 0 / 0.62);
+}
+.credits-scene-subtitles .subtitle-name {
+  font-weight: 700;
 }
 
 .credits-visor {

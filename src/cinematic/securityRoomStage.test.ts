@@ -128,3 +128,24 @@ test('dispose frees every geometry, the feed\'s render targets, Priya\'s body an
   assert.equal(stage.scene.children.length, 0, 'nothing left in the scene');
   stage.dispose(); // twice is harmless
 });
+
+// ep02-security-room-hails D6: the handheld radio on the desk.
+
+test('the station radio kit lies on its back on the surface it is placed on, display up, and the stage builds it on the desk', async () => {
+  const { Rng } = await import('../core/rng.ts');
+  const { RADIO } = await import('../world/kit/stationRadio.ts');
+  const out = new KitRegistry({ glb: {} }).create('station_radio', {}, new Rng('station-radio'), finishes() as never);
+  const box = new THREE.Box3().setFromObject(out.object);
+  assert.ok(Math.abs(box.min.y) < 0.002, `rests on its surface (lowest point ${box.min.y.toFixed(4)} m)`);
+  assert.ok(box.max.y < RADIO.d + 0.01, `lies flat, ${(box.max.y * 100).toFixed(1)} cm tall`);
+  assert.ok(box.max.z - box.min.z > RADIO.h, 'its long axis along the surface, with the antenna');
+  const placed = data.dressing.find((p) => p.kit === 'station_radio')!;
+  const { stage } = build();
+  let meshes = 0;
+  stage.scene.traverse((o) => {
+    const p = o.getWorldPosition(new THREE.Vector3());
+    if ((o as THREE.Mesh).isMesh && Math.hypot(p.x - placed.pos[0], p.z - placed.pos[2]) < 0.15 && Math.abs(p.y - placed.pos[1]) < 0.06) meshes++;
+  });
+  assert.ok(meshes >= 3, `${meshes} meshes of the radio on the desk where it was placed`);
+  stage.dispose();
+});

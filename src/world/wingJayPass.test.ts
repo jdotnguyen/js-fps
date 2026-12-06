@@ -74,8 +74,8 @@ test("Jay's pass names only lines, sounds, anchors, doors, lights, glass and obj
   }
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
   // Few lines, Jay's and Heins's on the platform (ep02-keeper-and-track-escape D3), steady and short.
-  // Plus the squad's radio call on the platform: seven lines (ep02-jay-cut-off D2).
-  assert.equal(lines.size, 17);
+  // Plus the squad's radio call on the platform: seven lines (ep02-jay-cut-off D2), and Heins's call from the cab (ep02-security-room-hails D1).
+  assert.equal(lines.size, 18);
   const speakers: Record<string, string> = { okafor: 'medic', giles: 'engineer', heins: 'chief', jay: 'player' };
   for (const l of lines.values()) {
     const call = /^wing_train_(okafor|giles|heins|jay)_/.exec(l.id);
@@ -589,8 +589,8 @@ test('headless: the reunion runs into the ending; the cut comes 1.0-1.5 s after 
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, 'obj:obj_wing_jay_train': 'active' });
   t.host.events.emit('room:entered', { id: 'R16a' });
-  const at = await runTimed(m, t, 30);
-  assert.deepEqual(says(t), ['wing_heins_train_01', 'wing_heins_train_02', 'wing_jay_heins', ...RADIO_CALL, 'wing_heins_train_03']);
+  const at = await runTimed(m, t, 40);
+  assert.deepEqual(says(t), ['wing_heins_train_01', 'wing_heins_train_02', 'wing_jay_heins', ...RADIO_CALL, 'wing_heins_train_03', 'wing_heins_cab_01']);
   order(t, 'prepare credits', 'say wing_heins_train_01');
   order(t, 'say wing_heins_train_03', 'checkpoint cp_wing_jay_train');
   assert.ok(t.log.lastIndexOf('npc npcMoveTo heins') > t.log.indexOf('checkpoint cp_wing_jay_train'), 'she sets off for the train after the checkpoint');
@@ -598,7 +598,9 @@ test('headless: the reunion runs into the ending; the cut comes 1.0-1.5 s after 
   assert.equal(t.log.filter((l) => l.startsWith('end episode')).length, 1);
   const lineEnd = at.get('line ended')!;
   const cut = at.get('end episode instant')! - lineEnd;
-  assert.ok(cut >= 1.0 && cut <= 1.5, `the cut ${cut.toFixed(2)} s after the line`);
+  assert.ok(cut >= 0.4 && cut <= 0.7, `the cut ${cut.toFixed(2)} s after the call`);
+  order(t, 'say wing_heins_train_03', 'say wing_heins_cab_01');
+  order(t, 'say wing_heins_cab_01', 'lead out 0.5');
   const radio = at.get('end episode instant')! - at.get('lead out 0.5')!;
   assert.ok(Math.abs(radio - 0.5) <= 0.06, `the radio fades in ${radio.toFixed(2)} s before the cut`);
   assert.ok(at.get('npc npcMoveTo heins')! < at.get('lead out 0.5')!, 'she is walking when the radio comes in');
@@ -612,12 +614,13 @@ test('headless: a load at the train checkpoint plays no line again and reaches t
   Object.assign(t.host.flags, JAY, { wing_jay_goal: true, wing_jay_dock: true, wing_jay_switched: true, wing_jay_heins: true, 'cp:cp_wing_jay_train': true, 'obj:obj_wing_jay_train': 'done' });
   t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
   t.host.events.emit('room:entered', { id: 'R16a' });
-  const at = await runTimed(m, t, 8);
-  assert.deepEqual(says(t), []);
+  const at = await runTimed(m, t, 20);
+  assert.deepEqual(says(t), ['wing_heins_cab_01']);
   order(t, 'npc spawn heins', 'npc npcLookAt heins');
   order(t, 'prepare credits', 'end episode instant');
   assert.equal(t.log.filter((l) => l.startsWith('end episode')).length, 1);
-  assert.ok(at.get('end episode instant')! >= 2 && at.get('end episode instant')! <= 4, `the end ${at.get('end episode instant')} s after the load`);
+  assert.ok(at.get('end episode instant')! >= 7 && at.get('end episode instant')! <= 14, `the end ${at.get('end episode instant')} s after the load`);
+  order(t, 'emit wing:ending', 'say wing_heins_cab_01');
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
 });
 
@@ -648,4 +651,78 @@ test('Heins turns to Jay and starts her first line as he arrives, and jogs down 
   assert.deepEqual(steps.slice(spawn + 1, par).map((s) => s['do']), ['npcLookAt']);
   // The rest of the reunion follows once she is at the train.
   assert.equal(steps.findIndex((s) => s['line'] === 'wing_heins_train_02') > par, true);
+});
+// (openspec ep02-security-room-hails D1, D12).
+test("Car B's departure runs in order: the last line, boarding, the doors, the lights, the call, then the end", () => {
+  const ending = passDefs.find((d) => d.id === 'wing_ep02_ending')!;
+  const steps: Array<Record<string, unknown>> = [];
+  walk(ending.steps, (s) => steps.push(s));
+  const at = (pred: (s: Record<string, unknown>) => boolean, what: string): number => {
+    const i = steps.findIndex(pred);
+    assert.ok(i >= 0, what);
+    return i;
+  };
+  const reunion = passDefs.find((d) => d.id === 'wing_jay_heins')!.steps as unknown as Array<Record<string, unknown>>;
+  assert.ok(reunion.findIndex((s) => s['line'] === 'wing_heins_train_03') < reunion.findIndex((s) => s['do'] === 'emit' && s['event'] === 'wing:ending'), 'the last line comes first');
+  const lock = at((s) => s['do'] === 'playerControl', 'the player is locked');
+  const heins = at((s) => s['do'] === 'npcMoveTo' && s['to'] === 'anchor:heins_carb_cab', 'Heins walks into the cab');
+  assert.equal(steps[heins]!['via'], 'heins_board');
+  const jay = at((s) => s['do'] === 'playerWalkTo' && s['to'] === 'anchor:jay_carb_cab', 'Jay follows her in');
+  const doors = at((s) => s['do'] === 'emit' && s['event'] === 'transit:train_door' && (s['payload'] as { open?: boolean }).open === false, 'the doors close');
+  const cabin = at((s) => s['do'] === 'light' && s['id'] === 'r16a_train_cabin_a', 'the cabin lights');
+  const dark = at((s) => s['do'] === 'lightState' && s['room'] === 'R16a' && s['pattern'] === 'off', 'the platform lights go out');
+  const pull = at((s) => s['do'] === 'sfx' && s['id'] === 'trainPullout', 'the pull-out');
+  const shake = at((s) => s['do'] === 'cameraShake', 'the car lurches');
+  const call = at((s) => s['do'] === 'say' && s['line'] === 'wing_heins_cab_01', 'the cab call');
+  const end = at((s) => s['do'] === 'endEpisode', 'the end');
+  assert.ok(lock < heins && heins < jay && jay < doors && doors < cabin && cabin < dark && dark < pull && pull <= shake && shake < call && call < end, 'in order');
+  // The cut follows the call at once, after only the half-second lead-in: no wait between them.
+  assert.equal(end, call + 1);
+  assert.ok((steps[heins]!['speed'] as number) >= 5, 'Heins runs for the cab');
+  assert.equal(steps[end]!['leadIn'], 0.5);
+  // The platform fade is gone: nothing in the ending fades the screen.
+  assert.ok(!steps.some((s) => s['do'] === 'fade'), 'no fade');
+  // The restore plays the same departure from Heins's turn.
+  const restore = passDefs.find((d) => d.id === 'wing_ep02_ending_restore')!.steps as unknown as Array<Record<string, unknown>>;
+  assert.ok(restore.some((s) => s['do'] === 'emit' && s['event'] === 'wing:ending'));
+});
+
+test("the cab call is Heins's own voice on the car, not the radio, and is said once", () => {
+  const l = lines.get('wing_heins_cab_01');
+  assert.equal(l.text, "Novak, it's Heins. Pick up.");
+  assert.equal(l.speaker, 'chief');
+  assert.equal(l.channel, 'local');
+  assert.equal(l.priority, 'story');
+  assert.equal(l.audio, 'assets/vo/secroom_heins_01.mp3');
+  let said = 0;
+  for (const def of passDefs) walk(def.steps, (s) => (said += s['do'] === 'say' && s['line'] === 'wing_heins_cab_01' ? 1 : 0));
+  assert.equal(said, 1);
+});
+
+test("Heins and Jay stand on Car B's floor in the cab, clear of its walls and benches", () => {
+  const car = props.find((p) => p.room === 'R16a' && p.kit === 'transit_train_shell' && p.params?.['id'] === 'r16a_train')!;
+  const w = car.params?.['width'] as number;
+  const len = car.params?.['length'] as number;
+  const floorY = car.pos[1] + 0.4 + 0.08; // the car rides 0.4 m above the track, and its floor slab is 0.08 m thick
+  // Walls 0.14 m, benches 0.4 m deep along both sides; a body needs 0.3 m more.
+  const aisle = w / 2 - 0.14 - 0.4 - 0.3;
+  const ends = len / 2 - 0.14 - 0.5;
+  for (const id of ['heins_carb_cab', 'jay_carb_cab']) {
+    const a = anchor(id);
+    assert.equal(a.room, 'R16a', id);
+    assert.ok(Math.abs(a.pos[0] - car.pos[0]) <= aisle, `${id} in the aisle: ${a.pos[0]}`);
+    assert.ok(Math.abs(a.pos[2] - car.pos[2]) <= ends, `${id} clear of the car's ends: ${a.pos[2]}`);
+    assert.ok(Math.abs(a.pos[1] - floorY) <= 0.05, `${id} on the floor: ${a.pos[1]} vs ${floorY}`);
+  }
+  const heins = anchor('heins_carb_cab');
+  const jay = anchor('jay_carb_cab');
+  const gap = Math.hypot(heins.pos[0] - jay.pos[0], heins.pos[2] - jay.pos[2]);
+  assert.ok(gap >= 1.5 && gap <= 2.5, `Jay stands about two metres behind her: ${gap.toFixed(2)} m`);
+  // The walk in is clear of the benches by the door: through the doorway (z within the door's half-width), then the aisle.
+  const walkPts = room('R16a').walks!.find((x) => x.id === 'heins_board')!.points;
+  for (const pt of walkPts.slice(0, 2)) {
+    const [x, , z] = pt as unknown as number[];
+    if (x! > car.pos[0] - w / 2 + 0.14) assert.ok(Math.abs(z! - car.pos[2]) <= 1.05 - 0.2, `inside the door's span at x ${x}`);
+  }
+  assert.deepEqual(walkPts.at(-1), heins.pos, 'the walk ends where she stands');
 });

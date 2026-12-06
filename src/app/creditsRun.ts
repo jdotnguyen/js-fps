@@ -35,7 +35,7 @@ export interface CreditsScene {
   /** Plays between the last headline card and the roll (the Topside call). */
   afterCards?(signal: AbortSignal): Promise<void>;
   /** Interrupts the roll at `at` (0 to 1) of its travel. */
-  midRoll?: { readonly at: number; play(signal: AbortSignal): Promise<void> } | undefined;
+  midRoll?: { readonly at: number; play(signal: AbortSignal): Promise<void>; readonly lead?: { readonly seconds: number; cue(): void } } | undefined;
   /** Sound the scene keeps playing under the whole showing in place of a score (the office radio). */
   carry?: { start(fadeIn: number): void; fadeOut(seconds: number): void };
 }
@@ -216,7 +216,10 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
     if (scene.prelude) parts.prelude = (signal) => scene.prelude!(signal);
     if (scene.prelude && scene.fadeIn) parts.fadeIn = scene.fadeIn;
     if (scene.afterCards) parts.interlude = afterCardsInterlude(slot);
-    if (scene.midRoll) parts.midRoll = { at: scene.midRoll.at, play: (signal) => scene.midRoll!.play(signal) };
+    if (scene.midRoll) {
+      const lead = scene.midRoll.lead;
+      parts.midRoll = { at: scene.midRoll.at, play: (signal) => scene.midRoll!.play(signal), ...(lead ? { lead: { seconds: lead.seconds, cue: () => lead.cue() } } : {}) };
+    }
     return parts;
   }
 

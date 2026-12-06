@@ -215,3 +215,31 @@ test('local voices use equalpower panning with 4 m full-clarity radius and 0.6 r
   assert.equal(paPanner!.refDistance, 3);
   assert.equal(paPanner!.rolloffFactor, 1);
 });
+
+// ep02-security-room-hails D10: a radio key-up, the squelch and the static with no voice.
+test('a key-up is an opening squelch, static for its length and a closing squelch, with no voice, at the level it is given', (t) => {
+  t.after(installFakeWebAudio());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const audio = new AudioEngine();
+  const ctx = audio.ctx as unknown as FakeAudioContext;
+  const player = new WebAudioVoicePlayer({ ctx: audio.ctx, master: audio.buses.voice });
+  const made = ctx.nodes.length;
+  const playback = player.keyUp(0.6, 0.5);
+  const fresh = ctx.nodes.slice(made);
+  const sources = fresh.filter((n) => n.kind === 'source') as FakeSource[];
+  assert.equal(sources.length, 3, 'opening squelch, static bed and closing squelch: no voice');
+  const heard = (n: FakeNode): boolean => reaches(n, audio.ctx.destination as unknown as FakeNode);
+  assert.ok(sources.every(heard), 'all through the radio chain to the voice bus');
+  const looped = sources.filter((s) => s.loop);
+  assert.equal(looped.length, 1, 'one static bed');
+  const [bed] = looped;
+  const squelches = sources.filter((s) => !s.loop);
+  assert.ok(Math.abs(squelches[0]!.started![0]! - bed!.started![0]!) < 1e-9, 'the opening squelch starts with the static');
+  assert.ok(Math.abs(squelches[1]!.started![0]! - bed!.started![0]! - 0.6) < 1e-9, 'the closing squelch comes after the static, 0.6 s on');
+  assert.ok(bed!.stopAt! > squelches[1]!.started![0]!, 'the static stops just after the closing squelch');
+  assert.ok(Math.abs(playback.duration! - (0.6 + 0.16)) < 1e-9, 'its length with the closing squelch');
+  assert.ok(fresh.some((n) => n.kind === 'gain' && (n as unknown as { gain: { value: number } }).gain.value === 0.3), 'the squelches at the level asked for (0.6 of 0.5)');
+  playback.stop(true);
+  assert.deepEqual(sources.map(heard), [false, false, false], 'stopped, nothing of it is left, the closing squelch not yet played included');
+  playback.stop(true);
+});

@@ -31,6 +31,11 @@ export interface CreditsInterlude {
 export interface CreditsMidRoll {
   at: number;
   play: (signal: AbortSignal) => Promise<void>;
+  /**
+   * Called once, when the roll is `seconds` or less from `at` at its scroll speed (ep02-security-room-hails D11): a warning
+   * sound before the cut. A close before then cancels it.
+   */
+  lead?: { seconds: number; cue: () => void };
 }
 
 /** What one showing of the credits plays besides its cards and roll. */
@@ -126,6 +131,8 @@ export class EndCredits {
   /** The mid-roll scene still to play, and the roll offset it plays at (set when the scroll starts). */
   private midRoll: CreditsMidRoll | null = null;
   private midRollY: number | null = null;
+  /** The mid-roll's lead-in, until it has been called. */
+  private midRollLead: CreditsMidRoll['lead'] | null = null;
 
   /** This showing's episode credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
   private credits: EpisodeCredits = { headline: [], sections: [] };
@@ -194,6 +201,7 @@ export class EndCredits {
     this.scrollTrack = null;
     this.midRoll = opts.midRoll ?? null;
     this.midRollY = null;
+    this.midRollLead = opts.midRoll?.lead ?? null;
     this.stage.replaceChildren();
 
     this.root.hidden = false;
@@ -269,6 +277,7 @@ export class EndCredits {
     this.scrollTrack = null;
     this.midRoll = null;
     this.midRollY = null;
+    this.midRollLead = null;
 
     const cb = this.onCloseCb;
     this.onCloseCb = null;
@@ -380,6 +389,7 @@ export class EndCredits {
     const closed = this.showing?.signal;
     this.midRoll = null;
     this.midRollY = null;
+    this.midRollLead = null;
     if (!scene || !closed) return;
     void this.runScene(scene.play, closed, 'mid-roll scene');
   }
@@ -448,6 +458,16 @@ export class EndCredits {
       if (this.scrollStarted && !this.scrollDone && this.scrollTrack && !this.inInterlude) {
         const speed = SCROLL_PX_PER_SEC * (this.fastForward ? FAST_FORWARD_MULT : 1);
         this.scrollY -= speed * dt;
+        // A warning before the scene: once the roll is its lead from the point (at the speed it is going), once.
+        const lead = this.midRollLead;
+        if (lead && this.midRollY !== null && (this.scrollY - this.midRollY) / speed <= lead.seconds) {
+          this.midRollLead = null;
+          try {
+            lead.cue();
+          } catch (err) {
+            console.warn('[credits] mid-roll lead skipped', err);
+          }
+        }
         if (this.midRollY !== null && this.scrollY <= this.midRollY) {
           // However fast the roll was going, it stops on the point: fast-forward never skips the scene.
           this.scrollY = this.midRollY;

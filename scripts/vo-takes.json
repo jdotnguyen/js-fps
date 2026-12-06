@@ -5654,6 +5654,68 @@
     "source": "generated"
   },
   {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "secroom_heins_02"
+    ],
+    "at": "2026-12-05T22:06:11.155Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_02",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "secroom_heins_03",
+      "secroom_heins_04"
+    ],
+    "at": "2026-12-05T22:06:26.545Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_02",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "secroom_heins_04"
+    ],
+    "at": "2026-12-05T22:06:57.070Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "secroom_heins_01",
+      "secroom_heins_02"
+    ],
+    "at": "2026-12-05T22:07:16.603Z",
+    "source": "generated"
+  },
+  {
     "batch": "retake_josh_01",
     "speakers": [
       "josh"

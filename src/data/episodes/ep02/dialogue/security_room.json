@@ -1,0 +1,53 @@
+{
+  "chapter": "security_room",
+  "lines": [
+    {
+      "id": "secroom_heins_01",
+      "speaker": "chief",
+      "text": "Novak, it's Heins. Pick up.",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, brisk and businesslike, a security chief calling her own officer; says only these five words, then stops and waits in silence; no other callsigns, no replies, nothing added",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/secroom_heins_01.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    },
+    {
+      "id": "secroom_heins_02",
+      "speaker": "chief",
+      "text": "We're on Car B, coming to you. Get the spare card out of the safe.",
+      "emote": "urgent",
+      "direction": "heard over a handheld radio, crisp and clipped, giving orders on the move; a faint edge under the briskness that nobody has answered",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/secroom_heins_02.mp3",
+      "minDuration": 3.6,
+      "choices": []
+    },
+    {
+      "id": "secroom_heins_03",
+      "speaker": "chief",
+      "text": "Novak, we're at Departure. Coming over now.",
+      "emote": "alarmed",
+      "direction": "heard over a handheld radio, clipped, a first edge of worry showing through the procedure; still the chief, but she has been calling a while",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/secroom_heins_03.mp3",
+      "minDuration": 2.6,
+      "choices": []
+    },
+    {
+      "id": "secroom_heins_04",
+      "speaker": "chief",
+      "text": "...Danny?",
+      "emote": "dread",
+      "direction": "heard over a handheld radio, quiet and almost to herself, a first name she doesn't usually use; the worry finally out in the open",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/secroom_heins_04.mp3",
+      "minDuration": 1.2,
+      "choices": []
+    }
+  ]
+}

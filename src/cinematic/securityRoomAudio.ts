@@ -36,14 +36,18 @@ export interface SecurityRoomRadioDeps {
 }
 
 export interface SecurityRoomRadio {
-  /** Fade in over `fadeIn` s. Before the track has decoded, it starts when it does, the fade counted from now. */
+  /**
+   * Fade in over `fadeIn` s, the cut that follows it landing on a bar line: the track starts a bar less `fadeIn` in, so
+   * it is on the bar line when the fade is over. Before the track has decoded, it starts when it does, the fade counted from now.
+   */
   start(fadeIn: number): void;
   /** Fade out over `seconds` and stop; a radio not yet started never starts. */
   fadeOut(seconds: number): void;
   /** Free the radio. One already fading out finishes its fade; one still playing fades out quickly. */
   dispose(): void;
   /**
-   * How far into the track it is, s, counted from its first sample and not wrapped at the loop (the loop is whole bars);
+   * How far into the track it is, s, counted from its first sample and not wrapped at the loop (the loop is whole bars; it
+   * starts a bar less its fade-in in);
    * null until it sounds and once it is fading out.
    */
   trackTime(): number | null;
@@ -60,14 +64,17 @@ export function createSecurityRoomRadio(output: RadioOutput, deps: SecurityRoomR
   let state: SecurityRoomRadio['state'] = 'idle';
   /** When `start` was asked, on the audio clock, and the fade it asked for. */
   let asked: { at: number; fadeIn: number } | null = null;
-  /** When the track's first sample played, on the audio clock (it starts from its top). */
+  /** When the track's first sample would have played, on the audio clock (the track starts `offset` s in). */
   let startedAt = 0;
 
   const sound = (): void => {
     if (!buffer || !asked || state !== 'waiting') return;
-    const left = asked.fadeIn - (output.ctx.currentTime - asked.at);
-    startedAt = output.ctx.currentTime;
-    radio = start(output.ctx, output.out, buffer, { level: OFFICE_RADIO_LEVEL, fadeIn: Math.max(MIN_FADE_IN, left), ...(deps.rng ? { rng: deps.rng } : {}) });
+    const now = output.ctx.currentTime;
+    const left = asked.fadeIn - (now - asked.at);
+    // The cut falls where the fade was to end: a bar line, so the picture cuts on a downbeat (ep02-security-room-hails D13).
+    const offset = Math.max(0, OFFICE_RADIO_BARS.first + OFFICE_RADIO_BARS.bar - left);
+    startedAt = now - offset;
+    radio = start(output.ctx, output.out, buffer, { level: OFFICE_RADIO_LEVEL, fadeIn: Math.max(MIN_FADE_IN, left), offset, ...(deps.rng ? { rng: deps.rng } : {}) });
     state = 'playing';
   };
 

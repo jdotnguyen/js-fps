@@ -91,17 +91,22 @@
       "rot": 165
     },
     {
+      "kit": "station_radio",
+      "pos": [1.12, 0.825, -1.37],
+      "rot": 170
+    },
+    {
       "kit": "blood_decal",
-      "pos": [1.75, 0.827, -1.42],
+      "pos": [1.75, 0.827, -1.28],
       "rot": 4,
       "params": {
         "surface": "floor",
         "variant": "spatter",
-        "width": 0.7,
-        "height": 0.4,
+        "width": 0.6,
+        "height": 0.3,
         "count": 4,
-        "spreadW": 1.1,
-        "spreadH": 0.12,
+        "spreadW": 0.9,
+        "spreadH": 0.06,
         "seed": "secroom-desk"
       }
     },
@@ -233,12 +238,12 @@
     "grating"
   ],
   "prelude": {
-    "fadeIn": 1.5,
     "card": {
       "title": "SECURITY ROOM",
-      "sub": "THALASSA DEEP",
-      "seconds": 3.5,
-      "fade": 0.8
+      "sub": "UPPER DECK",
+      "seconds": 4,
+      "fade": 0.8,
+      "before": 2
     },
     "shots": [
       {
@@ -310,12 +315,19 @@
       "to": [40.3, 0, 0.9],
       "speed": 0.47,
       "start": 13
-    }
+    },
+    "lines": []
+  },
+  "roll": {
+    "lines": [
+      { "id": "secroom_heins_02", "at": 7, "gain": 0.6 }
+    ]
   },
   "midRoll": { "at": 0.35, "priya": { "from": [6.5, 0, 0.05], "to": [4.3, 0, 0.35], "speed": 0.95, "start": 0.15 },
     "lookAt": 2.75,
     "turnAt": 3,
     "turn": 0.6,
-    "hold": 5
+    "hold": 7,
+    "lines": []
   }
 }

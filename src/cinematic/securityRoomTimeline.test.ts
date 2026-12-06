@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { OFFICE_RADIO_BARS } from './securityRoomAudio.ts';
 import { loadSecurityRoom, midRollSeconds, roomAt, shotSeconds } from './securityRoomData.ts';
-import { fitPrelude, headingToward, preludeSeconds, sampleMidRoll, samplePrelude, type ShotSample } from './securityRoomTimeline.ts';
+import { fitMidRoll, fitPrelude, headingToward, preludeSeconds, sampleMidRoll, samplePrelude, type ShotSample } from './securityRoomTimeline.ts';
 
 // ep02-ending-and-credits D8: the prelude and the mid-roll shot, beat by beat.
 
@@ -158,7 +158,7 @@ test('mid-roll: the first framing, an empty feed, and Priya in, stopping, turnin
     assert.ok(angle(s.priya.heading, headingToward(s.priya.at, d.camera.from)) < 0.02, `t=${t}: facing the lens`);
   }
   assert.ok(angle(sampleMidRoll(d, d.midRoll.turnAt - 0.01).priya.heading, headingToward(d.midRoll.priya.from, d.midRoll.priya.to)) < 1e-6, 'shoulders still before the turn');
-  assert.ok(length - faced >= 4.75 && length - faced <= 5.25, 'about 5 s held on her face');
+  assert.ok(length - faced >= 6.75 && length - faced <= 7.25, 'about 7 s held on her face');
   assert.equal(sampleMidRoll(d, length).done, true);
 });
 
@@ -186,4 +186,18 @@ test('prelude: fitted to the radio, the cut to black lands on a bar line and the
   const end = 0.3 + shotSeconds(d.prelude.shots[0]!);
   assert.ok(Math.abs(0.3 + shotSeconds(spread) - Math.round(end / 2) * 2) < 1e-9);
   assert.equal(spread.keys![0]!.at, 0);
+});
+
+// ep02-security-room-hails D8: the cut back to the roll lands on a downbeat, as the cut to black does.
+
+test('the snap-cut is fitted to the radio: it ends on a bar line, its hold moved by half a bar at most, and nothing else changes', () => {
+  const bars = OFFICE_RADIO_BARS;
+  for (const trackAt of [0, 0.3, 1.1, 7.77, 13.9, 63.5]) {
+    const m = fitMidRoll(d.midRoll, trackAt, bars);
+    const end = trackAt + midRollSeconds(m);
+    const off = Math.abs((end - bars.first) / bars.bar - Math.round((end - bars.first) / bars.bar)) * bars.bar;
+    assert.ok(off < 1e-9, `ends on a bar line (${off.toFixed(4)} s off) from ${trackAt}`);
+    assert.ok(Math.abs(m.hold - d.midRoll.hold) <= bars.bar / 2 + 1e-9, 'the hold moves by half a bar at most');
+    assert.deepEqual({ ...m, hold: 0 }, { ...d.midRoll, hold: 0 }, 'only the hold changes');
+  }
 });

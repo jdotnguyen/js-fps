@@ -712,7 +712,7 @@
       {
         "do": "playerControl",
         "move": "locked",
-        "look": "locked",
+        "look": "free",
         "weapons": false,
         "interact": false
       },
@@ -720,13 +720,92 @@
         "do": "npcMoveTo",
         "npc": "heins",
         "to": "anchor:heins_r16a_board",
-        "speed": 1.2,
+        "speed": 7,
+        "wait": true
+      },
+      {
+        "do": "npcMoveTo",
+        "npc": "heins",
+        "to": "anchor:heins_carb_cab",
+        "via": "heins_board",
+        "speed": 7,
         "wait": false
+      },
+      {
+        "do": "wait",
+        "s": 0.8
+      },
+      {
+        "do": "playerWalkTo",
+        "to": "anchor:jay_carb_cab",
+        "speed": 1.3,
+        "timeout": 8,
+        "wait": true
+      },
+      {
+        "do": "wait",
+        "s": 0.6
+      },
+      {
+        "do": "emit",
+        "event": "transit:train_door",
+        "payload": {
+          "carId": "r16a_train",
+          "open": false
+        }
+      },
+      {
+        "do": "sfx",
+        "id": "trainDoorClose",
+        "gain": 1.3
+      },
+      {
+        "do": "light",
+        "id": "r16a_train_cabin_a",
+        "pattern": "steady",
+        "tint": "#ffb974",
+        "power": 1
+      },
+      {
+        "do": "light",
+        "id": "r16a_train_cabin_b",
+        "pattern": "steady",
+        "tint": "#ffb974",
+        "power": 1
       },
       {
         "do": "wait",
         "s": 0.9
       },
+      {
+        "do": "lightState",
+        "room": "R16a",
+        "pattern": "off",
+        "tint": "black"
+      },
+      {
+        "do": "emit",
+        "event": "transit:train_aux_lights",
+        "payload": {
+          "carId": "r16a_train",
+          "on": false
+        }
+      },
+      {
+        "do": "light",
+        "id": "r16a_train_cabin_a",
+        "pattern": "steady",
+        "tint": "#ffb974",
+        "power": 1
+      },
+      {
+        "do": "light",
+        "id": "r16a_train_cabin_b",
+        "pattern": "steady",
+        "tint": "#ffb974",
+        "power": 1
+      },
+      {
       {
         "do": "endEpisode",
         "leadIn": 0.5

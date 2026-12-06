@@ -11,14 +11,14 @@ interface Opts {
   interlude?: CreditsInterlude;
   prelude?: (signal: AbortSignal) => Promise<void>;
   fadeIn?: number;
-  midRoll?: { at: number; play: (signal: AbortSignal) => Promise<void> };
+  midRoll?: { at: number; play: (signal: AbortSignal) => Promise<void>; lead?: { seconds: number; cue: () => void } };
 }
 
 /** Each episode's credits scene, as its `credits.json` names it. */
 const POST_CREDITS: Record<string, string> = { ep01: 'topside_call', ep02: 'security_room' };
 
 /** The shell's side of the credits, with every call it receives logged in order. */
-function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneFails?: boolean; loadFails?: boolean; sceneLoads?: Promise<void> } = {}) {
+function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneFails?: boolean; loadFails?: boolean; sceneLoads?: Promise<void>; roomFade?: number } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const log: string[] = [];
   const events = new EventBus();
@@ -53,8 +53,9 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
   const room: CreditsScene = {
     prepare: async () => void log.push('room:prepare'),
     prelude: async () => void log.push('room:prelude'),
-    fadeIn: 1.5,
-    midRoll: { at: 0.35, play: async () => void log.push('room:midRoll') },
+    // Episode 2's scene cuts to its card on a beat: no fade from the game (ep02-security-room-hails D13). A scene may still ask for one.
+    ...(setup.roomFade ? { fadeIn: setup.roomFade } : {}),
+    midRoll: { at: 0.35, play: async () => void log.push('room:midRoll'), lead: { seconds: 2, cue: () => void log.push('room:lead') } },
     carry: { start: (s) => void log.push(`radio:start ${s}`), fadeOut: (s) => void log.push(`radio:fade ${s}`) },
     dispose: () => void log.push('room:dispose'),
   };
@@ -367,8 +368,11 @@ test('Episode 2: prepared during the reunion, its radio starts before the cut, a
   const { opts } = r.opened();
   assert.equal(opts.interlude, undefined, 'no scene after the cards');
   assert.ok(opts.prelude, 'the room opens the credits');
-  assert.equal(opts.fadeIn, 1.5, 'after its fade to black');
+  assert.equal(opts.fadeIn, undefined, 'cut to, with no fade to black');
   assert.equal(opts.midRoll?.at, 0.35, 'and returns mid-roll');
+  assert.equal(opts.midRoll?.lead?.seconds, 2, 'with its lead-in a bar before');
+  opts.midRoll!.lead!.cue();
+  assert.deepEqual(r.take(), ['room:lead'], "which is the scene's own");
 
   r.leaveSession();
   await opts.prelude!(new AbortController().signal);
@@ -399,6 +403,15 @@ test('Escape on Episode 2 credits quits the session, fades the radio and frees t
   r.take();
   r.opened().onClose('closed');
   assert.deepEqual(r.take(), ['quit (score stopped)', 'radio:fade 3', 'theme:in 3', 'room:dispose', 'preparation:release', 'closed']);
+});
+
+test('a scene that asks for a fade from the game still gets it, passed to the overlay with its prelude', async (t) => {
+  const r = rig(t, { roomFade: 1.5 });
+  r.run.prepare('ep02');
+  await r.flush();
+  await r.run.show({ instant: true, fromSlice: true, episode: 'ep02' });
+  await r.flush();
+  assert.equal(r.opened().opts.fadeIn, 1.5);
 });
 
 test('a session that ends without reaching the credits frees the scene prepared for them', async (t) => {

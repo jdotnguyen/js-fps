@@ -121,6 +121,18 @@ export function fitPrelude(p: SecurityRoomData['prelude'], trackAt: number, bars
   return { ...p, shots: [...p.shots.slice(0, -1), retimed(last, shotSeconds(last) + (cut - end))], black };
 }
 
+/**
+ * The snap-cut fitted to the radio, which is `trackAt` s into its track as the shot starts: its hold is stretched or
+ * squeezed by up to half a bar so that the hard cut back to the roll lands on a bar line, the downbeat, as the prelude's
+ * cut to black does (ep02-security-room-hails D8).
+ */
+export function fitMidRoll(m: SecurityRoomData['midRoll'], trackAt: number, bars: Bars): SecurityRoomData['midRoll'] {
+  const end = trackAt + midRollSeconds(m);
+  // The nearest bar line to where the shot would end (on a tie, the later one).
+  const k = Math.floor((end - bars.first) / bars.bar + 0.5);
+  return { ...m, hold: m.hold + (bars.first + k * bars.bar - end) };
+}
+
 /** The lens and focus of one shot, `t` s into it (eased over the shot; the last framing under reduced motion). */
 function frame(s: SecurityRoomShot, t: number, reducedMotion: boolean): Pick<ShotSample, 'camera' | 'focus'> {
   const length = shotSeconds(s);

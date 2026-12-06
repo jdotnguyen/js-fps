@@ -122,6 +122,18 @@
       "choices": []
     },
     {
+      "id": "wing_heins_cab_01",
+      "speaker": "chief",
+      "text": "Novak, it's Heins. Pick up.",
+      "emote": "urgent",
+      "direction": "calling her own officer on the car's cab radio, brisk and businesslike; says only these five words, then waits in silence for an answer that does not come",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/secroom_heins_01.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    },
+    {
       "id": "wing_train_okafor_01",
       "speaker": "medic",
       "text": "Jay, come in. Jay, can you hear me?",

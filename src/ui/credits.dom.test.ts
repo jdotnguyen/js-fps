@@ -429,6 +429,58 @@ test('fast-forward over the point still plays the mid-roll scene there', async (
   r.credits.hide();
 });
 
+// ep02-security-room-hails D11: a warning sound a set time before the scene.
+test('the mid-roll lead-in is called once, as the roll comes within its lead of the point, and before the scene plays', async (t) => {
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  const led: number[] = [];
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play, lead: { seconds: 2, cue: () => led.push(offset(r)) } } });
+  await r.cards();
+  c.frames(10);
+  assert.deepEqual(led, [], 'not yet');
+  for (let n = 0; n < 2000 && led.length === 0; n++) c.frames(1);
+  assert.equal(led.length, 1);
+  // At 52 px a second, two seconds is 104 px from the point (give or take a frame's 2.6 px).
+  assert.ok(Math.abs(led[0]! - pauseAt(0.35) - 104) <= 6, `called ${(led[0]! - pauseAt(0.35)).toFixed(1)} px from the point`);
+  assert.deepEqual(m.log, [], 'the scene has not started');
+  for (let n = 0; n < 2000 && m.log.length === 0; n++) c.frames(1);
+  assert.deepEqual(m.log, ['play']);
+  assert.equal(led.length, 1, 'once');
+  m.end();
+  await r.flush();
+  c.frames(4000);
+  await r.tick(1200);
+  assert.equal(led.length, 1, 'and not again as the roll runs on');
+});
+
+test('a close before the lead-in is due cancels it, and the scene never plays', async (t) => {
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  const led: number[] = [];
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play, lead: { seconds: 2, cue: () => led.push(1) } } });
+  await r.cards();
+  c.frames(20);
+  press('Escape');
+  c.frames(600);
+  assert.deepEqual(led, []);
+  assert.deepEqual(m.log, []);
+});
+
+test('a lead-in that throws is skipped with a warning, and the scene still plays', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const c = clock(t);
+  const r = rig(t);
+  const m = scene();
+  void r.credits.show(undefined, { credits: EP01_CREDITS, fromSlice: true, midRoll: { at: 0.35, play: m.play, lead: { seconds: 2, cue: () => { throw new Error('no door'); } } } });
+  await r.cards();
+  for (let n = 0; n < 2000 && m.log.length === 0; n++) c.frames(1);
+  assert.deepEqual(m.log, ['play']);
+  assert.equal(warn.mock.callCount(), 1);
+  r.credits.hide();
+});
+
 test('a mid-roll scene that rejects lets the roll scroll on at once, with no error on screen', async (t) => {
   const warn = t.mock.method(console, 'warn', () => undefined);
   const c = clock(t);

@@ -16,7 +16,9 @@ import { createPicture } from './picture.ts';
 import { SecurityRoom, type SecurityRoomOptions, type SecurityRoomView } from './securityRoom.ts';
 import { loadSecurityRoomAssets, type SecurityRoomSources } from './securityRoomAssets.ts';
 import { fetchOfficeRadio } from './securityRoomAudio.ts';
+import { fetchDoorSound } from './securityRoomDoor.ts';
 import { SecurityRoomStage } from './securityRoomStage.ts';
+import { createHailVoice } from './securityRoomVoice.ts';
 
 /** The game's loaders for the scene (exported for the sandbox). */
 export function sources(quality: Settings['quality']): SecurityRoomSources {
@@ -77,6 +79,8 @@ export function createSecurityRoom(opts: SecurityRoomGameOptions): SecurityRoom 
       createStage: (data, assets, draw) => new SecurityRoomStage(data, assets, draw),
       createView,
       loadRadio: fetchOfficeRadio(opts.audio.ctx, src.baseUrl),
+      loadDoor: fetchDoorSound(opts.sfx.ctx, src.baseUrl),
+      createVoice: (output) => createHailVoice(output, src.baseUrl),
       warn: (m) => console.warn(m),
     },
   });
