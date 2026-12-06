@@ -8,23 +8,34 @@
     },
     "exclusive": "wing_story",
     "steps": [
-      { "do": "waitFor", "event": "document:read", "timeout": 18 },
-      { "do": "wait", "s": 2 },
+      { "do": "waitFor", "event": "document:read", "timeout": 8 },
+      { "do": "wait", "s": 1 },
       { "do": "setFlag", "flag": "wing_vaults_done" },
       { "tag": "beeps", "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
       { "do": "emit", "event": "screen:state", "payload": { "id": "w2_jugg_tele", "state": "fault" } },
-      { "do": "wait", "s": 0.5 },
-      { "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
-      { "do": "wait", "s": 0.5 },
-      { "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
-      { "do": "wait", "s": 0.6 },
       { "do": "npcLookAt", "npc": "kerrigan", "target": "npc:pruitt" },
+      {
+        "parallel": [
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 0.5 },
+              { "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 },
+              { "do": "wait", "s": 0.5 },
+              { "do": "sfx", "id": "monitorBeep", "at": "anchor:vault_desk", "gain": 1.4 }
+            ]
+          },
+          { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:pruitt_screen", "speed": 2.2, "accel": 6, "wait": true }
+        ]
+      },
+      { "do": "npcLookAt", "npc": "pruitt", "target": "anchor:vault_desk" },
+      { "do": "wait", "s": 0.3 },
       { "do": "say", "line": "wing_pruitt_readings" },
       { "do": "say", "line": "wing_kerrigan_check" },
       { "tag": "pruitt_goes", "do": "doorState", "id": "D_W2_W5c", "state": "open" },
       { "do": "setFlag", "flag": "wing_keeper_open" },
       { "do": "doorState", "id": "D_W5c_keeper", "state": "open" },
-      { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_w5c", "via": "guard_east", "speed": 3.0, "accel": 6, "wait": true },
+      { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_w5c", "via": "screen_east", "speed": 3.0, "accel": 6, "wait": true },
       { "do": "npcMoveTo", "npc": "pruitt", "to": "anchor:guard_keeper", "speed": 3.0, "accel": 6, "wait": true },
       { "do": "setFlag", "flag": "wing_guards_east" },
       { "do": "doorState", "id": "D_W5c_keeper", "state": "locked" },
@@ -207,9 +218,9 @@
       { "tag": "neil", "do": "say", "line": "wing_neil_radio_hurt" },
       { "do": "say", "line": "wing_josh_radio_neil" },
       { "do": "say", "line": "wing_neil_radio_freight" },
-      { "do": "wait", "s": 1.2 },
+      { "do": "wait", "s": 0.5 },
       { "do": "sfx", "id": "stalkerLowGrowl", "at": "anchor:wing_freight_door", "gain": 1.2 },
-      { "do": "wait", "s": 6 },
+      { "do": "wait", "s": 2.5 },
       { "tag": "kerrigan", "do": "say", "line": "wing_kerrigan_radio_gone" },
       { "do": "sfx", "id": "r16MonsterRoar", "gain": 0.9 },
       { "do": "sfx", "id": "intercomStatic", "gain": 1.5 },

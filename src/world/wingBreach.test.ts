@@ -167,7 +167,7 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   assert.equal(t.host.flags['wing_vaults_done'], undefined, 'not yet');
   t.host.events.emit('document:read', { id: 'wing_vault_signin' });
   await settle(m, t, 2.5);
-  assert.equal(t.host.flags['wing_vaults_done'], true, 'two seconds after the paper');
+  assert.equal(t.host.flags['wing_vaults_done'], true, 'soon after the paper');
   await settle(m, t, 40);
   assert.ok(!m.isRunning('wing_breach_alarm'));
   assert.deepEqual(says(t), [
@@ -284,12 +284,12 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
 });
 
-test('headless: the alarm comes 20 s after the wait with nothing read', async () => {
+test('headless: the alarm comes 9 s after the wait with nothing read', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, { wing_vaults_stopped: true });
   t.host.events.emit('wing:vaults_waiting', {});
-  await settle(m, t, 19.5);
+  await settle(m, t, 8.5);
   assert.equal(t.host.flags['wing_vaults_done'], undefined);
   await settle(m, t, 1);
   assert.equal(t.host.flags['wing_vaults_done'], true);
@@ -400,8 +400,11 @@ test('the guards jog east to the keeper\'s hatch, unlocked, and Josh is never lo
   const pruitt = flat.slice(pStart, pEnd);
   assert.ok(!pruitt.some((s) => s['do'] === 'playerControl'), 'the player is not locked while Pruitt leaves');
   const legs = pruitt.filter((s) => s['do'] === 'npcMoveTo');
-  assert.equal(legs[0]!['via'], 'guard_east');
+  assert.equal(legs[0]!['via'], 'screen_east');
   assert.equal(legs.at(-1)!['to'], 'anchor:guard_keeper');
+  // He is at the faulted screen before he reads it out.
+  const toScreen = at((s) => s['npc'] === 'pruitt' && s['to'] === 'anchor:pruitt_screen');
+  assert.ok(toScreen >= 0 && toScreen < say('wing_pruitt_readings') && flat[toScreen]!['wait'] === true);
   assert.ok(!flat.some((s) => s['id'] === 'D_W1_W2'), 'nobody goes through the lobby door');
   const doorSeq = flat.filter((s) => s['do'] === 'doorState').map((s) => `${String(s['id'])} ${String(s['state'])}`);
   assert.equal(doorSeq.filter((d) => d === 'D_W5c_keeper locked').length, 2);

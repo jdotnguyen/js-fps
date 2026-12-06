@@ -487,10 +487,11 @@ to the guards SHALL start the stop.
 - **THEN** Josh stands in the spine facing the guards, holding Batch 47, and walking north starts their stop
 
 ### Requirement: The readings go wrong at the vaults
-While Josh waits at the vault doors, the Specimen Vault's telemetry screen SHALL alarm 20 s after the wait began (or 2 s
+While Josh waits at the vault doors, the Specimen Vault's telemetry screen SHALL alarm 9 s after the wait began (or 1 s
 after a paper is put down, though in Josh's act the papers are locked in the observation room). From the alarm, that
 screen in the spine SHALL show a fault: its trace goes flat and its readout turns red with a lost-signal warning. It
-SHALL stay that way for the rest of the act. Pruitt SHALL say the Specimen Vault's readings have gone flat, and Kerrigan
+SHALL stay that way for the rest of the act. As it alarms, Pruitt SHALL walk from his door to that screen, and
+facing it SHALL say the Specimen Vault's readings have gone flat, and Kerrigan
 SHALL send him round by the keeper's hatch to look. Pruitt SHALL jog east, through the vault observation room and its
 door into the Keeper's Service Hall, which SHALL lock again behind him. An invisible wall SHALL stop Josh following a guard
 through the keeper door while it stands open. Josh's movement SHALL NOT be locked while Pruitt leaves. Pruitt SHALL be
@@ -498,8 +499,8 @@ taken off stage only while Josh cannot see him. From the alarm on, the Specimen 
 
 #### Scenario: Waiting without reading
 - **WHEN** Josh waits at the vault doors
-- **THEN** about 20 s after the guards fall quiet the telemetry screen beeps and its trace goes flat and red, Pruitt
-  reads it out, and Kerrigan sends him east to the keeper's hatch
+- **THEN** about 9 s after the guards fall quiet the telemetry screen beeps and its trace goes flat and red, Pruitt
+  walks up to it and reads it out, and Kerrigan sends him east to the keeper's hatch
 
 #### Scenario: Following Pruitt
 - **WHEN** Josh walks after Pruitt toward the observation room's door
