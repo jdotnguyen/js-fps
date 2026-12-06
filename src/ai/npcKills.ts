@@ -1320,8 +1320,10 @@ export class KillDirector {
       else at.x = k.glass.at.x;
     }
     this.impactMarks(at, n, MAUL.slideS, () => Math.random());
-    this.w.sfx?.(['body_glass_hit', 'creature_glass_hit', 'glassThud'], th.point);
-    this.w.sfx?.(['blood_splat_glass', 'glassThud'], th.point);
+    // The thud and crack of the pane, loud: the recording, with the synthesized pane ring layered under it.
+    this.w.sfx?.(['body_glass_hit', 'creature_glass_hit', 'glassThud'], th.point, 3.5);
+    this.w.sfx?.(['glassThud'], th.point, 2);
+    this.w.sfx?.(['blood_splat_glass', 'glassThud'], th.point, 1.5);
   }
 
   /**

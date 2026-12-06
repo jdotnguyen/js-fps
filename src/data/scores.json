@@ -373,16 +373,14 @@
         "fade": 2.5,
         "distance": false,
         "layers": {
-          "drone": 0.55,
-          "glass": 0.25
+          "drone": 0.55
         }
       },
       "aftermath": {
         "fade": 3,
         "distance": false,
         "layers": {
-          "drone": 0.4,
-          "hold": 1
+          "drone": 0.4
         }
       },
       "aftermath_out": {

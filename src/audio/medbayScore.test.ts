@@ -59,7 +59,7 @@ test('the kill beats cue the score by their own events, and the impacts duck it'
 test('Ends with the intercom: the end cue silences every layer and frees the score', async () => {
   const { audio, player } = await playing();
   player.cue('medbay', 'aftermath');
-  assert.ok((audio.gains.get('hold') ?? 0) > 0.5, 'her motif, slowed, in the aftermath');
+  assert.equal(audio.gains.get('hold') ?? 0, 0, 'her motif never returns after the attack');
   player.cue('medbay', 'end');
   assert.deepEqual(loud(audio), []);
   player.update(1.2, null, () => null);
