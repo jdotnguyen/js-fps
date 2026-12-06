@@ -1059,7 +1059,8 @@ export const ACTIONS: Record<string, ActionDef> = {
     } else line = s.line;
     // `from`: a radio line out of a speaker there. An NPC's handheld sits on the chest, below the head the target gives.
     const source = s.from !== undefined ? resolve('say', s.from, ctx) : null;
-    const from = source ? { x: source.x, y: source.y - (typeof s.from === 'string' && s.from.startsWith('npc:') ? 0.35 : 0), z: source.z } : null;
+    const worn = typeof s.from === 'string' && s.from.startsWith('npc:');
+    const from = source ? { x: source.x, y: source.y - (worn ? 0.35 : 0), z: source.z, device: worn ? ('handheld' as const) : ('speaker' as const) } : null;
     const h = ctx.host.say(line, {
       ...(from ? { from } : {}),
       ...(s.overlap ? { overlap: true } : {}),

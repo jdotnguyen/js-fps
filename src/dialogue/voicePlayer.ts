@@ -71,6 +71,29 @@ const KEY_UP_BED = 0.14;
 /** The opening and closing squelch's level into the radio chain. */
 const SQUELCH_LEVEL = 0.6;
 
+/** The radio colour: the player's own is full band; a speaker in the room (`handset`) is narrower. */
+const OWN_RADIO_BAND = { low: 300, high: 3400 };
+const HANDSET_BAND = { low: 450, high: 2800 };
+/**
+ * A handset's level after its radio chain. The chain itself adds about 3-4 dB, so these put a console's speaker at the
+ * level of the voice as recorded, and a handheld on someone's chest at about half of it.
+ */
+const HANDSET_LEVEL = { handheld: 0.38, speaker: 0.65 } as const;
+
+/** Band limits, a nasal peak, overdrive and compression into `out`. Sound goes in at the first node. */
+function radioNodes(ctx: BaseAudioContext, band: { low: number; high: number }, out: AudioNode): AudioNode[] {
+  const nodes: AudioNode[] = [
+    new BiquadFilterNode(ctx, { type: 'highpass', frequency: band.low, Q: 0.7 }),
+    new BiquadFilterNode(ctx, { type: 'lowpass', frequency: band.high, Q: 0.7 }),
+    new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1600, Q: 1, gain: 4 }),
+    new WaveShaperNode(ctx, { curve: radioCurve(3), oversample: '2x' }),
+    new DynamicsCompressorNode(ctx, { threshold: -22, knee: 4, ratio: 6, attack: 0.003, release: 0.12 }),
+    new GainNode(ctx, { gain: 1.3 }),
+  ];
+  nodes.reduce((a, b) => a.connect(b)).connect(out);
+  return nodes;
+}
+
 /** Stop a source now and cut it from the graph. */
 function silence(source: AudioBufferSourceNode): void {
   try {
@@ -134,15 +157,10 @@ export class WebAudioVoicePlayer implements VoicePlayer {
 
     // Radio chain, shared by every radio line.
     this.radioIn = new GainNode(ctx, { gain: 1 });
-    const hp = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 300, Q: 0.7 });
-    const lp = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3400, Q: 0.7 });
-    const mid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1600, Q: 1, gain: 4 });
-    const shaper = new WaveShaperNode(ctx, { curve: radioCurve(3), oversample: '2x' });
-    const comp = new DynamicsCompressorNode(ctx, { threshold: -22, knee: 4, ratio: 6, attack: 0.003, release: 0.12 });
-    const makeup = new GainNode(ctx, { gain: 1.3 });
-    this.radioIn.connect(hp).connect(lp).connect(mid).connect(shaper).connect(comp).connect(makeup).connect(this.output);
+    const first = radioNodes(ctx, OWN_RADIO_BAND, this.output)[0]!;
+    this.radioIn.connect(first);
     this.radioBed = new GainNode(ctx, { gain: 1 });
-    this.radioBed.connect(hp);
+    this.radioBed.connect(first);
 
     this.squelch = this.toBuffer(renderSquelch(ctx.sampleRate, new Rng('squelch')));
     this.staticBuf = this.toBuffer(renderStatic(ctx.sampleRate, new Rng('static')));
@@ -270,27 +288,41 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     let squelch: AudioBufferSourceNode | null = null;
     let leadIn = 0;
 
-    if (ownRadio) {
-      lineGain.connect(this.radioIn);
-      squelch = this.blip(t0);
+    // A handset has a radio chain of its own, which the room then places; its click and hiss go through it too.
+    let radioInput = this.radioIn;
+    let handsetOut: GainNode | null = null;
+    if (req.handset) {
+      handsetOut = new GainNode(ctx, { gain: HANDSET_LEVEL[req.handset] });
+      radioInput = new GainNode(ctx, { gain: 1 });
+      const chain = radioNodes(ctx, HANDSET_BAND, handsetOut);
+      radioInput.connect(chain[0]!);
+      nodes.push(radioInput, ...chain, handsetOut);
+    }
+    // The nodes outlive both the voice and the hiss, so a handset's closing click is still heard.
+    let sounding = 1;
+    const release = (): void => {
+      if (--sounding === 0) for (const n of nodes) n.disconnect();
+    };
+    if (req.line.channel === 'radio') {
+      lineGain.connect(radioInput);
+      squelch = this.blip(t0, SQUELCH_LEVEL, radioInput);
       staticSrc = new AudioBufferSourceNode(ctx, { buffer: this.staticBuf, loop: true });
       bed = new GainNode(ctx, { gain: 0 });
       bed.gain.setTargetAtTime(0.05, t0, 0.02);
-      staticSrc.connect(bed).connect(this.radioBed);
+      staticSrc.connect(bed).connect(req.handset ? radioInput : this.radioBed);
       staticSrc.start(t0);
       const bedNode = bed;
-      this.owned(staticSrc, () => bedNode.disconnect());
+      sounding++;
+      this.owned(staticSrc, () => {
+        bedNode.disconnect();
+        release();
+      });
+    }
+    if (ownRadio) {
       // Voice starts just after the squelch.
       src.start(t0 + 0.07);
     } else {
-      let localOut: AudioNode = lineGain;
-      if (req.handset) {
-        const hp = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 300, Q: 0.7 });
-        const lp = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3400, Q: 0.7 });
-        const mid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1600, gain: 4, Q: 1 });
-        localOut = lineGain.connect(hp).connect(lp).connect(mid);
-        nodes.push(hp, lp, mid);
-      }
+      let localOut: AudioNode = handsetOut ?? lineGain;
       if (isPa) {
         const hp = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 340, Q: 0.7 });
         const lp = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3900, Q: 0.7 });
@@ -341,12 +373,10 @@ export class WebAudioVoicePlayer implements VoicePlayer {
         localOut.connect(send).connect(this.reverbIn);
         nodes.push(send);
       }
-      src.start(t0 + leadIn);
+      src.start(t0 + (req.handset ? 0.07 : leadIn));
     }
 
-    this.owned(src, () => {
-      for (const n of nodes) n.disconnect();
-    });
+    this.owned(src, release);
 
     // A screaming kill victim's jaw follows the take that is playing (voss-death-scene D11).
     const loudness = recordedBuf && req.line.emote === 'scream' ? loudnessEnvelope(recordedBuf.getChannelData(0), recordedBuf.sampleRate) : null;
@@ -394,7 +424,7 @@ export class WebAudioVoicePlayer implements VoicePlayer {
         const cleanupAt = t + (interrupted ? 0.1 : 0.15);
         chime?.stop(cleanupAt);
         if (staticSrc) {
-          this.blip(t);
+          this.blip(t, SQUELCH_LEVEL, radioInput);
           bed?.gain.setTargetAtTime(0, t, 0.02);
           staticSrc.stop(t + 0.08);
         }
@@ -473,10 +503,10 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     }
   }
 
-  private blip(at: number, level = SQUELCH_LEVEL): AudioBufferSourceNode {
+  private blip(at: number, level = SQUELCH_LEVEL, into: AudioNode = this.radioIn): AudioBufferSourceNode {
     const s = new AudioBufferSourceNode(this.ctx, { buffer: this.squelch });
     const g = new GainNode(this.ctx, { gain: level });
-    s.connect(g).connect(this.radioIn);
+    s.connect(g).connect(into);
     this.owned(s, () => g.disconnect());
     s.start(at);
     return s;

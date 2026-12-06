@@ -81,7 +81,7 @@ export interface SayOptions {
   /** `'wall'`: a local voice heard through a wall, with the fixed muffle of a sound effect's (in-world-audio). */
   through?: 'wall';
   /** A radio line out of a speaker at `at` (someone's handheld, a console): placed in the room and heard like a voice. */
-  handset?: boolean;
+  handset?: 'handheld' | 'speaker';
 }
 
 export interface PlayRequest {
@@ -89,7 +89,7 @@ export interface PlayRequest {
   profile: VoiceProfile;
   at: SayOptions['at'];
   follow?: boolean;
-  handset?: boolean;
+  handset?: 'handheld' | 'speaker';
   babble: boolean;
 }
 
@@ -429,7 +429,7 @@ export class SpeechManager {
       profile: e.profile,
       at: e.opts.at,
       ...(e.opts.follow ? { follow: true } : {}),
-      ...(e.opts.handset ? { handset: true } : {}),
+      ...(e.opts.handset ? { handset: e.opts.handset } : {}),
       babble: e.line.babble ?? this.babble,
     });
     const duration = playback.duration !== undefined ? Math.max(MIN_VO_DURATION, playback.duration) : e.duration;

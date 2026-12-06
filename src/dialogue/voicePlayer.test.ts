@@ -243,3 +243,23 @@ test('a key-up is an opening squelch, static for its length and a closing squelc
   assert.deepEqual(sources.map(heard), [false, false, false], 'stopped, nothing of it is left, the closing squelch not yet played included');
   playback.stop(true);
 });
+
+test('a handset line\'s voice, hiss and click all come out of the speaker in the room, never the player\'s own radio', (t) => {
+  t.after(installFakeWebAudio());
+  const audio = new AudioEngine();
+  const ctx = audio.ctx as unknown as FakeAudioContext;
+  const speakers = JSON.parse(readFileSync(new URL('../data/dialogue/speakers.json', import.meta.url), 'utf8'));
+  const radio = { id: 'radio', channel: 'radio', speaker: 'engineer', priority: 'story', emote: 'neutral', audio: null, choices: [], minDuration: 0, text: 'Testing.' };
+  const library = new DialogueLibrary(speakers, { test: { chapter: 'test', lines: [radio] } });
+  const player = new WebAudioVoicePlayer({ ctx: audio.ctx, master: audio.buses.voice, reverbIn: audio.voiceReverbIn });
+  const speech = new SpeechManager(new EventBus(), library, player);
+  const before = ctx.nodes.length;
+  speech.say('radio', { handset: 'handheld', at: () => ({ x: 1, y: 1.2, z: 3 }) });
+  speech.update(0.3);
+  const made = ctx.nodes.slice(before);
+  const panner = made.find((n) => n instanceof FakePanner)!;
+  const sources = made.filter((n) => n.kind === 'source');
+  assert.equal(sources.length, 3, 'opening squelch, static bed and voice');
+  assert.ok(sources.every((s) => reaches(s, panner)));
+  assert.ok(reaches(panner, audio.buses.voice as unknown as FakeNode));
+});

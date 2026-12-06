@@ -71,7 +71,7 @@ export interface ScriptSpeechOptions {
   /** `'wall'`: heard through a wall, with the same fixed muffle as an `sfx` step's (in-world-audio). */
   through?: 'wall';
   /** A radio line played by a speaker standing here (someone's handheld, a console), not in the player's own ear. */
-  from?: { x: number; y: number; z: number };
+  from?: { x: number; y: number; z: number; device: 'handheld' | 'speaker' };
 }
 
 /** How a scripted shot's mouse give behaves (intro-sequence spec). */

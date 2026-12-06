@@ -2033,7 +2033,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const line = dialogue.line(id);
       // Someone else's radio: heard out of that speaker, where it stands.
       const from = opts?.from;
-      if (from && line.channel === 'radio') return speech!.say(id, { ...opts, handset: true, at: () => from });
+      if (from && line.channel === 'radio') return speech!.say(id, { ...opts, handset: from.device, at: () => from });
       const isSquadVoice = line.speaker === 'engineer' || line.speaker === 'medic';
       if (line.channel === 'local' && !isSquadVoice && !opts?.at && speakerHeadAt(line.speaker)) {
         const speaker = line.speaker;
