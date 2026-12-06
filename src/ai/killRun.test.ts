@@ -438,6 +438,7 @@ test('kill schema: track pieces need a clip or a pose, in time order; "from"/"to
   assert.throws(() => ok([{ at: 0 }]), /a "clip" or a "pose"/);
   assert.throws(() => ok([{ at: 0, clip: 'a', pose: 'idle' }]), /a "clip" or a "pose"/);
   assert.throws(() => ok([{ at: 0, pose: 'idle', from: 1 }]), /for a clip piece/);
+  assert.throws(() => ok([{ at: 0, pose: 'idle', inPlace: true }]), /for a clip piece/);
   assert.throws(() => ok([{ at: 0, clip: 'a', from: 2, to: 1 }]), /"to" must come after "from"/);
   assert.throws(() => ok([{ at: 1, clip: 'a' }, { at: 1, pose: 'idle' }]), /time order/);
   assert.throws(() => ok([{ at: 0, clip: 'a' }], { clip: 'b' }), /not both/);
@@ -518,6 +519,13 @@ test('a route beat\'s clips play in place; a beat with no route plays them as be
   const plain = trackHarness([{ at: 0, clip: 'walk' }], { walk: 1 });
   plain.step(0.1);
   assert.ok(plain.what().includes('clip walk 0.3 from 0'));
+  assert.ok(!plain.what().some((w) => w.includes('in place')));
+});
+
+test('a clip piece marked "inPlace" plays in place without a route, so the route beat after it starts where she lies (priya-cart-throw-death D14)', () => {
+  const h = trackHarness([{ at: 0, clip: 'lie', from: 0.3, to: 0.31, inPlace: true }], { lie: 3 });
+  h.step(0.1);
+  assert.ok(h.what().includes('clip lie 0.3 from 0.3 in place'));
 });
 
 // ------------------------------------------------------------------ waiting motion (voss-death-scene D6)

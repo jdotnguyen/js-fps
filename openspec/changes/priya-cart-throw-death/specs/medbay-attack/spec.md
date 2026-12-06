@@ -122,7 +122,7 @@ seen and heard, before it throws her at the window. It SHALL scream once in the 
 
 #### Scenario: The roar on the blade
 - **WHEN** the creature's scream sounds
-- **THEN** it rears with its jaw open and its blades raised, in view from the security office, and her body is held on its raised blade, higher than when it stabbed her
+- **THEN** it rears with its jaw open and its blades raised, in view from the security office, and her body hangs limp on its raised blade, higher than when it stabbed her
 
 #### Scenario: Only once
 - **WHEN** the scene plays from the creature's entry to the surgery door closing
@@ -201,7 +201,8 @@ across the room. She SHALL NOT turn round on the blade: she already faces away f
 ### Requirement: Thrown into the cart
 After the carry, the creature SHALL throw Priya off its blade into the first instrument cart. Her body SHALL fly through the
 air and strike the cart, which SHALL go over onto its side toward the back of the room, away from the glass, spilling its
-instruments. She SHALL drop to the floor beside it, and blood SHALL stay on the floor where she lands.
+instruments. She SHALL drop to the floor beside it and go limp as she lands, face down, with no flailing, twitching or
+jolt, and blood SHALL stay on the floor where she lands.
 
 #### Scenario: The cart goes over
 - **WHEN** her body reaches the cart
@@ -210,6 +211,10 @@ instruments. She SHALL drop to the floor beside it, and blood SHALL stay on the 
 #### Scenario: Blood where she lands
 - **WHEN** she drops beside the cart
 - **THEN** a blood pool appears under her there and is still there after the scene
+
+#### Scenario: Limp on landing
+- **WHEN** she lands beside the cart
+- **THEN** she settles face down within about 0.3 s and then lies still, with no convulsion or jolt, until she starts to get up
 
 #### Scenario: Never moved instantly
 - **WHEN** her body is sampled every frame of the toss
@@ -230,17 +235,27 @@ and SHALL NOT move the first cart.
 - **THEN** the first cart's pose does not change
 
 ### Requirement: She crawls toward the glass
-After she lands, Priya SHALL crawl on her belly toward the centre pane, away from the creature, whimpering, until it stabs
-her. She SHALL move by crawling, never slide or jump, and SHALL make no words.
+After she lands, Priya SHALL lie limp for about a second and a half, then push herself up onto her hands and knees where
+she lies, and crawl on her hands and knees toward the centre pane, away from the creature, whimpering. She SHALL stop on
+her hands and knees where the crawl ends and stay so until it stabs her. She SHALL move by crawling, never slide or jump,
+and SHALL make no words.
 
 #### Scenario: Crawling away
 - **WHEN** the crawl beat plays
 - **THEN** she moves at least 0.6 m closer to the centre pane in a crawl, and her whimpering plays from her
 
+#### Scenario: She gets up where she lies
+- **WHEN** she pushes up onto her hands and knees
+- **THEN** her body does not slide along the floor: her spine moves less than 0.1 m across the floor from where she lay until she starts to crawl
+
+#### Scenario: Waiting on hands and knees
+- **WHEN** the crawl has ended and the creature has not yet stabbed her
+- **THEN** she holds still on her hands and knees
+
 ### Requirement: It stabs her down as she crawls
 The creature SHALL come up behind her while she crawls, wind up with its blade raised and drive it down into her back,
 holding her pinned on it. It SHALL reach her by walking, and the stab SHALL begin only when it stands within reach behind
-her. She SHALL arch and scream on the stab, with blood bursting from her back and pooling under her.
+her. She SHALL scream on the stab, with blood bursting from her back and pooling under her.
 
 #### Scenario: From behind
 - **WHEN** the stab beat begins
@@ -249,6 +264,18 @@ her. She SHALL arch and scream on the stab, with blood bursting from her back an
 #### Scenario: Pinned on the blade
 - **WHEN** the down-stab lands
 - **THEN** its right blade is in her back, and her back stays on it until the throw
+
+### Requirement: She goes limp under the blade
+Priya SHALL stay on her hands and knees through the creature's wind-up, taking no other pose before the blade goes in. As
+the blade goes in she SHALL drop limp to the floor under it, and SHALL stay limp from then on.
+
+#### Scenario: No pose before the blade
+- **WHEN** the creature winds up behind her
+- **THEN** she keeps the hands-and-knees pose she stopped in until the blade goes in
+
+#### Scenario: Limp under the blade
+- **WHEN** the down-stab lands
+- **THEN** she drops face down within about 0.2 s and then shows no convulsion
 
 ### Requirement: The window throw is unchanged
 After the roar the creature SHALL throw her off its blade at the centre pane, as before: she strikes the pane at the same

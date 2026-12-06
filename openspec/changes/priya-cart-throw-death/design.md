@@ -119,6 +119,24 @@ follow the new beats.
 later one waits for it. The rewritten beats list their events in time order (the old `carry` did not, which held its
 early gore back to 1.3 s).
 
+**D14 Limp, not flailing (playtest 2026-12-06).** Landing from the toss, she flailed for a second: the toss beat kept a
+convulsion, jolted her chest up and switched to `kill_pinned` in 0.2 s, and the crawl then popped onto all fours. Now:
+- She lands on a lying frame of `infected_rise_prone` (0.3 s into the take, face down), with no convulsion and no kick,
+  and lies still for about 1.4 s.
+- She pushes up with the same take from 0.3 s to 1.38 s, where the take reaches the crawl pose (the closest frame to
+  `infected_crawl` 0.5 s, measured over the joint rotations). The crawl plays on from 0.5 s to the end of its take, then
+  loops from the start with no seam. The crawl beat is 1 s longer, so every event in it and its route moves 1 s later.
+- At the end of the route she holds the take's 1.38 s frame (hands and knees), and the stab beat keeps that frame until
+  the blade lands, so no pose is taken during the wind-up.
+- On the blade she drops to the take's lying frame over 0.2 s, with no convulsion; the roar keeps that frame until it
+  lifts her into `kill_carried`. `kill_pinned` is no longer used and is removed.
+- Lying is a frame of the take, not the `corpseProne` pose. A pose lies by tipping its root, and blending one into the
+  take slid her up to 0.9 m along the floor; under the grip it threw her about by 0.7 m.
+- The toss beat has no route, so its clip piece would rebase her origin under her hips. The crawl, which has a route,
+  then draws her hips over the origin, which slid her 0.47 m. A new piece option, `inPlace`, plays the toss's lying
+  frame in place as a route beat would, so both beats place her the same way.
+- No physics ragdoll: the ragdoll is only a prototype and is off by default.
+
 ## Risks / Trade-offs
 
 - [The circling walk may read as a detour] -> It is staged as a predator coming round behind her; the user judges it in

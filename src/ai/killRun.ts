@@ -311,7 +311,7 @@ export class KillRun {
     }
     const id = s.clip!;
     const from = s.from ?? 0;
-    const duration = this.hooks.clip?.(id, s.blend ?? 0.3, { from, inPlace: beat.route !== undefined }) ?? null;
+    const duration = this.hooks.clip?.(id, s.blend ?? 0.3, { from, inPlace: s.inPlace ?? beat.route !== undefined }) ?? null;
     if (duration === null || !(duration > 0)) {
       if (!this.missingClips.has(id)) {
         this.missingClips.add(id);

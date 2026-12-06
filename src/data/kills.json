@@ -221,8 +221,12 @@
       {
         "id": "toss",
         "poses": ["kill_tossed"],
+        "track": [
+          { "at": 0, "pose": "kill_tossed", "blend": 0.12 },
+          { "at": 0.57, "clip": "infected_rise_prone", "from": 0.3, "to": 0.31, "blend": 0.3, "inPlace": true }
+        ],
         "blend": 0.12,
-        "convulse": 0.3,
+        "convulse": 0,
         "until": "time",
         "s": 1.6,
         "max": 2,
@@ -235,9 +239,7 @@
           { "t": 0.12, "do": "gore", "kind": "spurt", "joint": "spine", "s": 1 },
           { "t": 0.5, "do": "tip", "prop": "r08_cart", "s": 0.8, "edge": 0.275, "burst": { "reach": 1.0, "strength": 0.8, "up": 0.4 }, "group": "r08_cart_load" },
           { "t": 0.5, "do": "sfx", "id": ["cartSlam"], "prop": "r08_cart", "gain": 1.4 },
-          { "t": 0.57, "do": "pose", "pose": "kill_pinned", "blend": 0.2 },
           { "t": 0.57, "do": "sfx", "id": ["body_bench_hit"], "joint": "chest", "gain": 1.2 },
-          { "t": 0.6, "do": "kick", "joint": "chest", "dir": "up", "strength": 0.8 },
           { "t": 0.65, "do": "gore", "kind": "pool", "joint": "chest", "size": 0.75 },
           { "t": 0.7, "do": "attackerPose", "pose": "maul_prowl", "blend": 0.5 },
           { "t": 1.3, "do": "sfx", "id": ["cart_crash"], "prop": "r08_cart", "gain": 1.6 }
@@ -245,29 +247,35 @@
       },
       {
         "id": "crawl",
-        "poses": ["kill_pinned"],
-        "track": [{ "at": 0.5, "clip": "infected_crawl", "loop": true, "blend": 0.5 }],
+        "poses": ["corpseProne"],
+        "track": [
+          { "at": 0, "clip": "infected_rise_prone", "from": 0.3, "to": 0.31, "blend": 0.1 },
+          { "at": 0.3, "clip": "infected_rise_prone", "from": 0.3, "to": 1.38, "blend": 0.45 },
+          { "at": 1.38, "clip": "infected_crawl", "from": 0.5, "to": 1.63, "blend": 0.12 },
+          { "at": 2.51, "clip": "infected_crawl", "loop": true, "blend": 0.04 },
+          { "at": 4.9, "clip": "infected_rise_prone", "from": 1.37, "to": 1.38, "blend": 0.35 }
+        ],
         "blend": 0.2,
-        "convulse": 0.15,
+        "convulse": 0,
         "until": "time",
-        "s": 4.2,
-        "max": 5,
+        "s": 5.2,
+        "max": 6,
         "lines": ["sec_priya_17"],
         "route": [
-          { "mark": "tossLand", "t": 0.4 },
-          { "mark": "crawlMid", "t": 2.2 },
-          { "mark": "crawlEnd", "t": 3.9, "face": -55 }
+          { "mark": "tossLand", "t": 1.4 },
+          { "mark": "crawlMid", "t": 3.2 },
+          { "mark": "crawlEnd", "t": 4.9, "face": -55 }
         ],
         "events": [
-          { "t": 0.3, "do": "walkTo", "mark": "stalk", "faceMark": "cart2", "speed": 1.6 },
-          { "t": 1.4, "do": "attackerPose", "pose": "attack_windup", "blend": 0.2 },
-          { "t": 1.75, "do": "attackerPose", "pose": "attack_strike", "blend": 0.08 },
-          { "t": 1.8, "do": "tip", "prop": "r08_cart2", "s": 0.8, "edge": 0.275, "burst": { "reach": 0.8, "strength": 0.6, "up": 0.35 }, "group": "r08_cart2_load" },
-          { "t": 1.8, "do": "sfx", "id": ["cartSlam"], "prop": "r08_cart2", "gain": 1.2 },
-          { "t": 2.3, "do": "attackerPose", "pose": "maul_prowl", "blend": 0.4 },
-          { "t": 2.4, "do": "walkTo", "mark": "stabFrom", "speed": 2.0 },
-          { "t": 2.6, "do": "sfx", "id": ["cart_crash"], "prop": "r08_cart2", "gain": 1.3 },
-          { "t": 2.6, "do": "gore", "kind": "pool", "joint": "chest", "size": 0.3 }
+          { "t": 1.3, "do": "walkTo", "mark": "stalk", "faceMark": "cart2", "speed": 1.6 },
+          { "t": 2.4, "do": "attackerPose", "pose": "attack_windup", "blend": 0.2 },
+          { "t": 2.75, "do": "attackerPose", "pose": "attack_strike", "blend": 0.08 },
+          { "t": 2.8, "do": "tip", "prop": "r08_cart2", "s": 0.8, "edge": 0.275, "burst": { "reach": 0.8, "strength": 0.6, "up": 0.35 }, "group": "r08_cart2_load" },
+          { "t": 2.8, "do": "sfx", "id": ["cartSlam"], "prop": "r08_cart2", "gain": 1.2 },
+          { "t": 3.3, "do": "attackerPose", "pose": "maul_prowl", "blend": 0.4 },
+          { "t": 3.4, "do": "walkTo", "mark": "stabFrom", "speed": 2.0 },
+          { "t": 3.6, "do": "sfx", "id": ["cart_crash"], "prop": "r08_cart2", "gain": 1.3 },
+          { "t": 3.6, "do": "gore", "kind": "pool", "joint": "chest", "size": 0.3 }
         ]
       },
       {
@@ -275,9 +283,13 @@
         "startWhen": "inReach",
         "reach": 1.2,
         "side": "back",
-        "poses": ["kill_pinned"],
+        "poses": ["corpseProne"],
+        "track": [
+          { "at": 0, "clip": "infected_rise_prone", "from": 1.37, "to": 1.38, "blend": 0.1 },
+          { "at": 0.52, "clip": "infected_rise_prone", "from": 0.3, "to": 0.31, "blend": 0.2 }
+        ],
         "blend": 0.12,
-        "convulse": 0.55,
+        "convulse": 0,
         "until": "time",
         "s": 1.5,
         "max": 2,
@@ -291,7 +303,7 @@
           { "t": 0.5, "do": "sfx", "id": ["impale_wet"], "joint": "spine", "gain": 1.2 },
           { "t": 0.5, "do": "say", "id": ["sec_priya_22"] },
           { "t": 0.52, "do": "kick", "joint": "spine", "dir": "up", "strength": 1.2 },
-          { "t": 0.52, "do": "kick", "joint": "head", "dir": "back", "strength": 0.8 },
+          { "t": 0.52, "do": "kick", "joint": "head", "dir": "back", "strength": 0.5 },
           { "t": 0.55, "do": "gore", "kind": "spurt", "joint": "spine", "s": 1.8 },
           { "t": 0.58, "do": "gore", "kind": "burst", "joint": "spine", "count": 110 },
           { "t": 0.8, "do": "gore", "kind": "pool", "joint": "spine", "size": 0.7 }
@@ -299,9 +311,10 @@
       },
       {
         "id": "roar",
-        "poses": ["kill_pinned"],
+        "poses": ["corpseProne"],
+        "track": [{ "at": 0, "clip": "infected_rise_prone", "from": 0.3, "to": 0.31, "blend": 0.05 }],
         "blend": 0.2,
-        "convulse": 0.2,
+        "convulse": 0,
         "until": "time",
         "s": 2.2,
         "max": 2.8,

@@ -305,6 +305,11 @@ const trackShape = {
    * with no fixed end. Use a take baked as a loop (its seam blended) and leave `from`/`to` out to loop the whole take.
    */
   loop: optional(bool),
+  /**
+   * Play the clip with her hips over the body's origin, as a route beat does (default: only in a beat with a route).
+   * A lying frame before a route beat sets it, so the route beat's first clip starts where she lies, with no slide.
+   */
+  inPlace: optional(bool),
 };
 
 /**
@@ -541,7 +546,7 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
       for (const [k, s] of (b.track ?? []).entries()) {
         const sp2 = `${bp} > track[${k}]`;
         if ((s.clip === undefined) === (s.pose === undefined)) throw new ValidationError(sp2, 'a track piece has a "clip" or a "pose"');
-        if (s.pose !== undefined && (s.from !== undefined || s.to !== undefined || s.speed !== undefined || s.loop !== undefined)) throw new ValidationError(sp2, '"from", "to", "speed" and "loop" are for a clip piece');
+        if (s.pose !== undefined && (s.from !== undefined || s.to !== undefined || s.speed !== undefined || s.loop !== undefined || s.inPlace !== undefined)) throw new ValidationError(sp2, '"from", "to", "speed", "loop" and "inPlace" are for a clip piece');
         if (s.from !== undefined && s.to !== undefined && s.to <= s.from) throw new ValidationError(sp2, '"to" must come after "from"');
         if (s.at > b.max) throw new ValidationError(sp2, `starts after the beat's time limit (${b.max} s)`);
         if (k > 0 && s.at <= b.track![k - 1]!.at) throw new ValidationError(sp2, 'pieces must be in time order');

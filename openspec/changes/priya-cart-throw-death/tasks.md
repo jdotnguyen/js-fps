@@ -24,3 +24,9 @@
 ## 5. Browser check
 
 - [x] 5.1 Playtest jump `r08_attack` (`docs/PLAYTEST.md`) on a private `npm run playtest:serve` copy with `?slot=scratch`: capture the lift and lamp hit, the toss and first cart going over, the crawl and second cart going over, the down-stab, the roar on the blade, the window throw and the end state; then skip mid-crawl and check the same end state (the scene has no skip input in play: a skip mid-crawl is checked headless in `src/physics/r08.test.ts`, and the restored end state in the browser from `jump=r09`)
+
+## 6. Limp landing, getting up, limp on the stab (design D14)
+
+- [x] 6.1 Rewrite the `toss`, `crawl`, `stab` and `roar` beats in `src/data/kills.json` with clip tracks of `infected_rise_prone` and `infected_crawl`, with no convulsion; move the crawl's route and events 1 s later; verify with a headless probe of her spine on every frame (no slide over 0.1 m at the landing or the get-up) and `npm test -- src/physics/r08.test.ts src/ai/npcKills.test.ts`
+- [x] 6.2 Add the track piece option `inPlace` (`src/data/types/kills.ts`, `src/ai/killRun.ts`), allowed on clip pieces only; verify `npm test -- src/ai/killRun.test.ts`
+- [x] 6.3 Remove the unused `kill_pinned` pose from `src/data/poses/kill.json`

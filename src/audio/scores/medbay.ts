@@ -11,7 +11,6 @@
  *   pulse   low toms on the beat, doubling in the last bars         the walk past Jay
  *   rise    Shepard-Risset rising sines                             the walk past Jay
  *   brutal  impacts and cracks on the b2                            the impale to the throw
- *   hold    the priya motif at half speed, detuned and far away     the aftermath
  */
 import type { Rng } from '../../core/rng.ts';
 import { Biquad, OnePole, TAU, white } from '../dsp.ts';
@@ -171,13 +170,6 @@ function brutal(sr: number, n: number, rng: Rng): Stereo {
   return withRoom(out, sr, 0.3, 3.5);
 }
 
-function hold(sr: number, n: number): Stereo {
-  const out = stereo(n);
-  // Her motif once, at half speed, detuned and wavering, far away.
-  for (const [note, beat] of MOTIF.slice(0, 7)) boxNote(out, sr, beat * 2 * MEDBAY_BEAT, note, 0.45, -28 + (beat % 3) * 9);
-  return withRoom(out, sr, 0.9, 7, 0.55);
-}
-
 // ------------------------------------------------------------------ stingers
 
 /** The surgery door opening: a dissonant cluster with a hard attack and a long ring. */
@@ -206,7 +198,6 @@ const LAYER_RMS: Record<string, number> = {
   pulse: 0.07,
   rise: 0.055,
   brutal: 0.1,
-  hold: 0.05,
 };
 
 /** The loudest cue (the impale): keep that mix under clipping. */
@@ -224,7 +215,6 @@ export function renderMedbay(sr: number, rng: Rng): RenderedScore {
     pulse: pulse(sr, n, rng.fork('pulse')),
     rise: rise(sr, n),
     brutal: brutal(sr, n, rng.fork('brutal')),
-    hold: hold(sr, n),
   };
   for (const [name, s] of Object.entries(layers)) {
     const r = rms(s);

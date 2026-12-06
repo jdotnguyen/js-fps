@@ -59,7 +59,7 @@ test('the kill beats cue the score by their own events, and the impacts duck it'
 test('Ends with the intercom: the end cue silences every layer and frees the score', async () => {
   const { audio, player } = await playing();
   player.cue('medbay', 'aftermath');
-  assert.equal(audio.gains.get('hold') ?? 0, 0, 'her motif never returns after the attack');
+  assert.equal(audio.gains.get('priya') ?? 0, 0, 'her motif never returns after the attack');
   player.cue('medbay', 'end');
   assert.deepEqual(loud(audio), []);
   player.update(1.2, null, () => null);
@@ -112,4 +112,10 @@ test('Skipped scene: no cue plays the hit, so a skip or a restore past the stab 
   const { audio, player } = await playing();
   for (const cue of Object.keys(DEF.cues)) player.cue('medbay', cue);
   assert.ok(audio.shots.every((g) => g !== (DEF.stingers['impale'] as { gain: number }).gain || g === DEF.stingers['stab']), 'only the emerge stab');
+});
+
+test('Her motif never returns after the attack starts (ep01-playthrough-audit): no cue from the impale on plays it', () => {
+  const after = ['kill:impale', 'kill:toss', 'kill:stab', 'kill:throw', 'kill:still', 'aftermath', 'aftermath_out'];
+  for (const cue of after) assert.equal(DEF.cues[cue]!.layers?.['priya'] ?? 0, 0, cue);
+  assert.ok(!DEF.layers.includes('hold'), 'the slowed aftermath motif is gone');
 });

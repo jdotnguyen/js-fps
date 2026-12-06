@@ -322,6 +322,21 @@ Each file belongs to one section, as listed at the top of each section in `tasks
 - `src/audio/engine.ts` belongs to B (D11).
 - `docs/audio-assets.md` belongs to D. B's new clip falls under the existing "Creature movement" generator row, so B needs no doc edit.
 
+### D25. Priya's death sounds, her music, and the blade creature's footsteps (playtest 2026-12-06)
+
+- **Pane impact.** The thud and crack when she hits the window is `body_glass_hit`. Its recording was never generated,
+  so a stand-in played. It is generated now, asking for a low thud and a sharp crack with no ring, and raised to full
+  level. It plays at gain 8 from the point on the pane. The synthesized `glassThud` layered under it rang like a bell,
+  so it is gone.
+- **Down-stab.** It plays the `impale_backstab` hit, as the first stab does.
+- **Roar.** The far scream is cut to 2.4 s (a new `s` on a kill `sfx` event), so it no longer runs over the hit.
+- **Music.** Her motif never returns after the attack starts. No cue from `kill:impale` on raises the `priya` layer,
+  and the slowed `hold` layer and the aftermath's high glass tones are removed. The aftermath is the drone alone.
+- **Footsteps.** The blade creature steps whenever it moves (`src/audio/bladeSteps.ts`): once per 0.8 m covered, and
+  never when it is placed. Each step is the player's boot step for the floor under it, pitched down. A low-passed copy
+  an octave lower sits under it for weight. The level is set by ear: gain 0.42 walking and 0.55 running, with the low
+  layer at 1.8 times that. The Stalker's claw steps were tried first and rejected by ear.
+
 ## Risks / Trade-offs
 
 - **A free walk can let Jay outrun the squad.** The pan and lock then happen before they reach the counter. Bram's service waits for them, and Priya waits for the service, so the order holds. Mitigation: playtest a sprint and a dawdle.

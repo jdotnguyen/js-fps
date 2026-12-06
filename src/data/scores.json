@@ -227,8 +227,7 @@
       "breath",
       "pulse",
       "rise",
-      "brutal",
-      "hold"
+      "brutal"
     ],
     "stingers": {
       "stab": 0.9,
@@ -387,8 +386,7 @@
         "fade": 1,
         "distance": false,
         "layers": {
-          "drone": 0.4,
-          "hold": 0
+          "drone": 0.4
         }
       },
       "end": {
