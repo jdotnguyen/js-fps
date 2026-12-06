@@ -165,12 +165,11 @@ test('the burning lobby sends no more than MAX_FOG_LIGHTS fog lights, the flashl
 });
 
 // research-wing "Sector Comms Post off the service corridor": screens over Heins's desk (ep02-lobby-fire-redo D11).
-test('a CCTV wall hangs over the W7 rail-comms console, clear of the clock and the beacon, its R16 tiles on static', () => {
+test('a CCTV wall hangs over the W7 rail-comms console, clear of the clock, its R16 tiles on static', () => {
   const w7 = (level.rooms.find((r) => r.id === 'W7')!.props ?? []);
   const cctv = w7.find((p) => p.kit === 'cctv_wall')!;
   const desk = w7.find((p) => p.kit === 'console_bank')!;
   const clock = w7.find((p) => p.kit === 'wall_clock')!;
-  const beacon = w7.find((p) => p.kit === 'emergency_beacon')!;
   const width = Number(cctv.params?.['width']);
   const half = width / 2;
   const bottom = Number(cctv.params?.['y']);
@@ -179,9 +178,8 @@ test('a CCTV wall hangs over the W7 rail-comms console, clear of the clock and t
   assert.equal(cctv.rot, desk.rot, 'facing the room, like the desk');
   assert.ok(bottom > 1.8, 'above the console\'s screens');
   assert.ok(bottom + height < 3.5, 'under the ceiling');
-  // The clock (0.4 m across) and the beacon (on the desk, under 1.1 m) stay clear of it.
+  // The clock (0.4 m across) stays clear of it.
   assert.ok(Math.abs(clock.pos[0] - cctv.pos[0]) > half + 0.25, 'clear of the clock');
-  assert.ok(beacon.pos[1] + 0.2 < bottom, 'clear above the beacon');
   const labels = String(cctv.params?.['labels']).split('|');
   const statics = String(cctv.params?.['static']).split('|').map(Number);
   const r16 = labels.flatMap((l, i) => (l.includes('R16') ? [i] : []));

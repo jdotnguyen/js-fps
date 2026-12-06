@@ -216,6 +216,30 @@
       "audio": "assets/vo/wing_train_okafor_02.mp3",
       "minDuration": 3.4,
       "choices": []
+    },
+    {
+      "id": "wing_jay_kerrigan_jump",
+      "speaker": "player",
+      "text": "Jesus—! Back! Get back!",
+      "emote": "alarmed",
+      "direction": "a violent jump scare: something bursts out of a doorway right at him; startled shout, breathless and loud, backing away",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_jay_kerrigan_jump.mp3",
+      "minDuration": 1.4,
+      "choices": []
+    },
+    {
+      "id": "wing_jay_kerrigan_dale",
+      "speaker": "player",
+      "text": "Dale. ...God. I'm sorry.",
+      "emote": "dread",
+      "direction": "a moment after shooting it dead, recognising the face of a colleague; very quiet, shaken, a short catch before the apology; never theatrical",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/wing_jay_kerrigan_dale.mp3",
+      "minDuration": 2.4,
+      "choices": []
     }
   ]
 }

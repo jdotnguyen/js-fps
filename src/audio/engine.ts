@@ -54,6 +54,8 @@ export interface VoiceOptions {
    * never within 0.6 m of the listener. Voice lines take the same filter and gain.
    */
   through?: 'wall';
+  /** Out of a handheld radio's small speaker (ep02 Pruitt's call on Kerrigan's chest): no deep bass, no top. */
+  handset?: boolean;
   /** `false` keeps a positional one-shot off live intercoms (the medical bay monitor beep: heard through the glass only). */
   relay?: boolean;
   /** The level a live intercom carries the sound at (default `gain`): a muffled sound passes its unmuffled level. */
@@ -858,6 +860,13 @@ export class AudioEngine {
       const lp = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: opts.cutoff ?? 650, Q: 0.5 });
       node.connect(lp);
       node = lp;
+    }
+    if (opts.handset) {
+      for (const [type, frequency] of [['highpass', 300], ['lowpass', 3400]] as const) {
+        const band = new BiquadFilterNode(this.ctx, { type, frequency, Q: 0.7 });
+        node.connect(band);
+        node = band;
+      }
     }
     const gain = new GainNode(this.ctx, { gain: opts.gain ?? 1 });
     node.connect(gain);

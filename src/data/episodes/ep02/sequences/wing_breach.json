@@ -45,10 +45,11 @@
       { "do": "despawn", "npc": "pruitt" },
       { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
       { "do": "wait", "s": 7 },
-      { "tag": "radio", "do": "say", "line": "wing_pruitt_hatch" },
+      { "tag": "radio", "do": "say", "line": "wing_pruitt_hatch", "from": "npc:kerrigan" },
       { "do": "say", "line": "wing_kerrigan_cut" },
-      { "do": "say", "line": "wing_pruitt_empty" },
-      { "do": "sfx", "id": "r16MonsterRoar", "gain": 0.9 },
+      { "do": "say", "line": "wing_pruitt_empty", "from": "npc:kerrigan" },
+      { "do": "sfx", "id": "r16MonsterRoar", "at": "npc:kerrigan", "gain": 0.9, "through": "handset" },
+      { "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:wing_w5b_door", "gain": 1.4 },
       {
         "tag": "alarm",
         "parallel": [
@@ -57,10 +58,12 @@
             "steps": [
               { "do": "waitFor", "event": "speech:started", "match": { "id": "wing_pruitt_scream" }, "timeout": 3 },
               { "do": "wait", "s": 3.3 },
-              { "do": "sfx", "id": "juggernautStep", "gain": 3.2 }
+              { "do": "sfx", "id": "juggernautStep", "at": "npc:kerrigan", "gain": 3.2, "through": "handset" },
+              { "do": "sfx", "id": "juggernautStep", "at": "anchor:wing_w5b_door", "gain": 3.2 },
+              { "do": "cameraShake", "amount": 0.3, "s": 0.7, "at": "anchor:wing_w5b_door", "within": 12 }
             ]
           },
-          { "do": "say", "line": "wing_pruitt_scream" }
+          { "do": "say", "line": "wing_pruitt_scream", "from": "npc:kerrigan" }
         ]
       },
       { "do": "say", "line": "wing_kerrigan_theo_call" },

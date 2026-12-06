@@ -1946,7 +1946,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const distance = voiceFrom.distanceTo(camera.position);
         return { gain: a.gain, cutoffHz: a.cutoffHz, distance, audible: a.level >= EARSHOT_LEVEL };
       }
-      if (line.channel !== 'local' || !at || !level) return 'everywhere';
+      if ((line.channel !== 'local' && !opts.handset) || !at || !level) return 'everywhere';
       const p = at();
       if (!p) return 'everywhere';
       voiceFrom.set(p.x, p.y, p.z);
@@ -2031,6 +2031,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         });
       }
       const line = dialogue.line(id);
+      // Someone else's radio: heard out of that speaker, where it stands.
+      const from = opts?.from;
+      if (from && line.channel === 'radio') return speech!.say(id, { ...opts, handset: true, at: () => from });
       const isSquadVoice = line.speaker === 'engineer' || line.speaker === 'medic';
       if (line.channel === 'local' && !isSquadVoice && !opts?.at && speakerHeadAt(line.speaker)) {
         const speaker = line.speaker;

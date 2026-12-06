@@ -13,14 +13,12 @@
     "fixtures": [[16, 13], [17, 13]]
   },
   "lights": [
-    { "id": "w7_l_west", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "ownColor": true },
-    { "id": "w7_l_east", "slot": 1, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "ownColor": true },
-    { "id": "w7_backup", "slot": "emergency", "pattern": "off", "color": "#ff2a1e", "intensity": 60, "range": 10, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "w7_l_west", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "w7_l_east", "slot": 1, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
     { "kit": "security_monitor", "pos": [63.4, 0, 50.45], "rot": 180, "params": { "id": "w7_r16_cams", "camera": "CAM 09  R16 CONCOURSE", "feed": "static" } },
     { "kit": "console_bank", "pos": [66.1, 0, 50.78], "rot": 180, "params": { "width": 2.6, "mode": "security", "notice": "TRANSIT LINE 01 · SECTOR B|R16 CAMERAS: OFFLINE|CONCOURSE LOCKDOWN: ENGAGED" } },
-    { "kit": "emergency_beacon", "pos": [67.3, 0.9, 50.45] },
     { "kit": "cctv_wall", "pos": [66.1, 0, 50.42], "rot": 180, "params": { "id": "w7_cctv", "width": 2.4, "y": 1.9, "live": 0, "static": "4|5", "labels": "CAM 11  SPINE NORTH|CAM 12  VAULT DOORS|CAM 13  SYNTH LAB CORR|CAM 14  DOCK|CAM 05  R16 CONCOURSE|CAM 06  R16 PLATFORM" } },
     { "kit": "wall_clock", "pos": [68.6, 0, 50.31], "rot": 180, "params": { "y": 2.8 } },
     { "kit": "office_desk", "pos": [66.9, 0, 53.2], "rot": 0, "params": { "width": 1.4, "top": "panel", "papers": 3 } },

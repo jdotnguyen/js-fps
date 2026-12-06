@@ -248,7 +248,9 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     const recordedBuf = this.pickRecorded(req.line);
     const buffer = recordedBuf ?? this.buffer(req);
     const isPa = req.line.channel === 'pa';
-    const position = req.line.channel === 'radio' ? null : req.at?.();
+    // A handset line is a radio voice that stands somewhere: placed like a local one, coloured like a small speaker.
+    const ownRadio = req.line.channel === 'radio' && !req.handset;
+    const position = ownRadio ? null : req.at?.();
     if (isPa && !position) {
       if (import.meta.env?.DEV) console.warn(`[voice] missing PA fixture for ${req.line.id}`);
       return { ...(recordedBuf ? { duration: recordedBuf.duration } : {}), stop() {} };
@@ -268,7 +270,7 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     let squelch: AudioBufferSourceNode | null = null;
     let leadIn = 0;
 
-    if (req.line.channel === 'radio') {
+    if (ownRadio) {
       lineGain.connect(this.radioIn);
       squelch = this.blip(t0);
       staticSrc = new AudioBufferSourceNode(ctx, { buffer: this.staticBuf, loop: true });
@@ -282,6 +284,13 @@ export class WebAudioVoicePlayer implements VoicePlayer {
       src.start(t0 + 0.07);
     } else {
       let localOut: AudioNode = lineGain;
+      if (req.handset) {
+        const hp = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 300, Q: 0.7 });
+        const lp = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3400, Q: 0.7 });
+        const mid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1600, gain: 4, Q: 1 });
+        localOut = lineGain.connect(hp).connect(lp).connect(mid);
+        nodes.push(hp, lp, mid);
+      }
       if (isPa) {
         const hp = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 340, Q: 0.7 });
         const lp = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3900, Q: 0.7 });

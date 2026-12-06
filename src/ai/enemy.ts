@@ -143,6 +143,8 @@ export const THINK = 0.2;
 export const REPATH = 0.5;
 const MOTOR: MotorConfig = { ...DEFAULT_MOTOR, radius: 0.3 };
 const WAYPOINT_REACHED = 0.5;
+/** Seconds one with an opening charge takes to rouse. */
+const CHARGE_ROUSE_S = 0.1;
 /** Stand off this close to the target instead of walking into it. */
 const STAND_OFF = 0.75;
 /** How long an enemy may make no progress before it gives up its path and sidesteps (DoD: < 2 s stuck). */
@@ -812,7 +814,8 @@ export class Enemy {
 
   private alert(host: EnemyHost, source: SenseSource, delay?: number): void {
     const [lo, hi] = this.tuning.alertDelay;
-    this.setState('alerted', delay ?? host.rng.range(lo, hi));
+    // One on an opening charge bursts straight out: no stop to groan (the Kerrigan ambush lands on its music).
+    this.setState('alerted', delay ?? (this.openingCharge > 0 ? CHARGE_ROUSE_S : host.rng.range(lo, hi)));
     this.path = null;
     host.onAlert(this, source);
   }

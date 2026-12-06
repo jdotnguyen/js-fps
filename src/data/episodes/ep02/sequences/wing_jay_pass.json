@@ -632,10 +632,28 @@
         "unlessSpawned": true
       },
       {
+        "do": "wait",
+        "s": 0.4
+      },
+      {
         "do": "score",
         "id": "labB",
         "cue": "ambush",
         "stinger": "slam"
+      },
+      {
+        "do": "sfx",
+        "id": "zombieVoice",
+        "at": "anchor:wing_w5b_door",
+        "gain": 2.5
+      },
+      {
+        "do": "wait",
+        "s": 0.2
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_kerrigan_jump"
       }
     ]
   },
@@ -670,6 +688,14 @@
             "label": "Research Wing · Research Spine"
           }
         ]
+      },
+      {
+        "do": "wait",
+        "s": 1.2
+      },
+      {
+        "do": "say",
+        "line": "wing_jay_kerrigan_dale"
       }
     ]
   },

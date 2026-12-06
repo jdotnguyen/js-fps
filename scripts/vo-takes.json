@@ -5942,5 +5942,35 @@
     ],
     "at": "2026-12-06T11:50:20.461Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_kerrigan_jump"
+    ],
+    "at": "2026-12-06T19:35:00.116Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_jay_kerrigan_dale"
+    ],
+    "at": "2026-12-06T19:35:05.624Z",
+    "source": "generated"
   }
 ]

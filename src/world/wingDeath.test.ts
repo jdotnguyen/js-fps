@@ -162,7 +162,7 @@ function makeHost(watched = new Set<string>()) {
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
     setPower: (state) => void log.push(`power ${state}`),
     fogVolume: (room, density, seconds) => (log.push(`fog ${room} ${density} ${seconds}`), true),
-    light: (id, pattern) => (log.push(`light ${id} ${pattern}`), true),
+    light: (id, pattern, tint) => (log.push(`light ${id} ${pattern}${tint && id.startsWith('w7_') ? ` ${tint}` : ''}`), true),
     sfx: (id) => void log.push(`sfx ${id}`),
     cameraShake: () => undefined,
     say: (line) => {
@@ -253,9 +253,8 @@ test('headless: out of freight, the comms post, the door, the end and the cut to
   order(t, 'say wing_call_heins_04', 'sfx intercomStatic');
   order(t, 'sfx intercomStatic', 'sfx trainPowerDown');
   order(t, 'sfx trainPowerDown', 'power backup');
-  order(t, 'power backup', 'light w7_l_east off');
+  order(t, 'power backup', 'light w7_l_east steady #ff2a1e');
   assert.equal(t.host.flags['station_power'], 'backup', "the cut leaves it on backup, saved for cp_wing_comms");
-  order(t, 'light w7_l_east off', 'light w7_backup steady');
   for (const l of ['light R16c off black', 'light R16b off black', 'light R16a off black']) order(t, 'sfx trainPowerDown', l);
   order(t, 'say wing_heins_wait', 'flashlight false');
   order(t, 'flashlight false', 'say wing_josh_wait');
@@ -548,7 +547,7 @@ test("headless: a load in the corridor, after the call, or in Jay's act puts the
   assert.ok(!corridor.some((l) => l.startsWith('npc spawn') || l === 'npc despawn heins'), 'Heins still waiting at her desk, and no body');
   assert.equal(ct.control.state.flashlight, true);
   const { log: comms, t: mt, m: mm } = await restore({ ...FIRE, ...ESCAPED, wing_service: true, wing_comms_done: true });
-  for (const l of ['npc despawn heins', 'door D_W7_perim locked', 'door D_W0_W6 open', 'light w7_l_west off', 'light w7_l_east off', 'light w7_backup steady', 'light R16c off black', 'light R16b off black', 'light W0 alarm #ff3a2a', 'flashlight false']) {
+  for (const l of ['npc despawn heins', 'door D_W7_perim locked', 'door D_W0_W6 open', 'light w7_l_west steady #ff2a1e', 'light w7_l_east steady #ff2a1e', 'light R16c off black', 'light R16b off black', 'light W0 alarm #ff3a2a', 'flashlight false']) {
     assert.ok(comms.includes(l), l);
   }
   assert.equal(mt.control.state.flashlight, false, 'his light stays off after a load');
@@ -558,7 +557,7 @@ test("headless: a load in the corridor, after the call, or in Jay's act puts the
   assert.ok(jay.includes('npc spawn josh_body dead') && jay.includes('npc despawn heins'));
   assert.ok(jay.includes('light W1 failing #6a4a36'), 'the lobby burnt out');
   assert.ok(jay.includes('door D_W0_W1 open') && jay.includes('pry D_R16c_W0 0.7'));
-  assert.ok(jay.includes('door D_R16b_R16c locked') && jay.includes('door D_W6_W7 open') && jay.includes('light w7_backup steady'));
+  assert.ok(jay.includes('door D_R16b_R16c locked') && jay.includes('door D_W6_W7 open') && jay.includes('light w7_l_east steady #ff2a1e'));
   assert.ok(jay.includes('emit wing:jay_goal'), "a load in Jay's act hands on to his goal (ep02-jay-pass D1)");
   assert.ok(!jay.includes('door D_W0_W1 sealed') && !jay.includes('light r16c_west off') && !jay.includes('flashlight false'), "not Josh's way out");
   assert.equal(jt.control.state.flashlight, true);

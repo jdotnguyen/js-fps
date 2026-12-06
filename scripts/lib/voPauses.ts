@@ -20,6 +20,7 @@ export const TAIL = 0.18;
  * (lines 5, 10, 14, 17, 19 and 22 of decision 29) get `BEAT_CAP`.
  */
 export const TIGHT_LINES: Readonly<Record<string, number>> = {
+  wing_jay_kerrigan_dale: PAUSE_CAP,
   sec_priya_10: BEAT_CAP,
   sec_okafor_10: PAUSE_CAP,
   sec_priya_11: PAUSE_CAP,

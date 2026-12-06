@@ -523,13 +523,14 @@ taken off stage only while Josh cannot see him. From the alarm on, the Specimen 
 
 ### Requirement: Pruitt is killed on the radio
 Pruitt SHALL report on the radio that the keeper's hatch is open with its seal cut, Kerrigan SHALL tell him not to go
-in, and Pruitt SHALL report the vault empty, then be cut off mid-scream by a heavy thump from the juggernaut, heard loud over the radio at the
-exact moment his voice stops. Kerrigan SHALL shout
+in, and Pruitt SHALL report the vault empty, then be cut off mid-scream by a heavy thump from the juggernaut at the exact moment his voice stops. Josh is not on
+that channel: Pruitt's lines SHALL come out of the radio on Kerrigan's chest, with a growl and the thump through it. The
+growl and the thump SHALL also sound from the Specimen Vault, and the thump SHALL shake the view of a Josh near it. Kerrigan SHALL shout
 for him. No body SHALL be shown in Josh's act.
 
 #### Scenario: On air
 - **WHEN** Pruitt has gone east to the keeper's hatch
-- **THEN** his voice comes over the radio wherever Josh stands, ends in a scream, a heavy thump cuts the scream off at
+- **THEN** his voice comes from Kerrigan's radio, fading with Josh's distance from Kerrigan, ends in a scream, a heavy thump cuts the scream off at
   the moment the voice stops, and Kerrigan shouts his name
 
 ### Requirement: The station alarm
@@ -991,7 +992,7 @@ The wing SHALL have a Sector Comms Post (`W7`, cells `16,13` and `17,13`) openin
 
 #### Scenario: Screens over Heins's desk
 - **WHEN** Heins works the rail-comms desk and Josh looks at her
-- **THEN** a bank of surveillance screens hangs on the wall above the desk, clear of the wall clock and the beacon,
+- **THEN** a bank of surveillance screens hangs on the wall above the desk, clear of the wall clock,
   showing wing camera views labelled by place, its `R16` tiles on static
 
 ### Requirement: Arrival Concourse and Track Dock in Episode 2's level
@@ -1025,7 +1026,7 @@ When Josh enters `W7` after escaping freight storage following the lobby fire, S
 - **THEN** Heins is gone and the comms console sits on emergency backup
 
 ### Requirement: Heins's transit call from inside the room
-In `W7`, the rail-comms console SHALL chime as the lower rail bus comes online, and Heins SHALL hail Transit Car One locally in the room while Jay and Okafor answer over the console's radio channel, reusing the shipped Episode 1 recordings (`r15a_heins_01..04`, `r15a_jay_01..02`, `r15a_okafor_02`) with inverted channels. At the cut-off of `r15a_heins_04`, static and `trainPowerDown` SHALL play and `W7`'s lights SHALL drop to emergency backup.
+In `W7`, the rail-comms console SHALL chime as the lower rail bus comes online, and Heins SHALL hail Transit Car One locally in the room while Jay and Okafor answer out of the console itself (never in Josh's own ear), reusing the shipped Episode 1 recordings (`r15a_heins_01..04`, `r15a_jay_01..02`, `r15a_okafor_02`) with inverted channels. At the cut-off of `r15a_heins_04`, static and `trainPowerDown` SHALL play and `W7`'s overhead lights SHALL turn red on emergency backup.
 
 #### Scenario: Hearing the call from Heins's side
 - **WHEN** the rail-comms console chimes during Josh's meeting with Heins
@@ -1293,7 +1294,7 @@ West of `W12` (`D_tunnel_maint` at `22,11,w`), Track Maintenance (`W13`, `20..21
 - **THEN** she turns toward Car B, the episode cuts to the Security Room, and Episode 2 is recorded as completed
 
 ### Requirement: Kerrigan rises from Vault B on the return up the spine
-When Jay returns north up the Research Spine with `track_maint_pass`, Kerrigan SHALL rise in Vault B and sprint after Jay through `D_W2_W5b` as an alerted `rusher`. The static corpse SHALL disappear as the ambush begins, and a horror music cue SHALL play. Risen Kerrigan SHALL wear his armored guard uniform, have 105 base HP before difficulty scaling, and appear with one arm missing and moderate blood spatter.
+When Jay returns north up the Research Spine with `track_maint_pass`, Kerrigan SHALL rise in Vault B and sprint after Jay through `D_W2_W5b` as an alerted `rusher`. The static corpse SHALL disappear as the ambush begins, and a horror music cue SHALL play as he comes through the door, not before, with a zombie growl and Jay's startled shout. If Jay kills him, Jay SHALL then recognise him and say he is sorry; if Jay gets away, the line SHALL NOT play. Risen Kerrigan SHALL wear his armored guard uniform, have 105 base HP before difficulty scaling, and appear with one arm missing and moderate blood spatter.
 
 #### Scenario: Returning north up the spine with the pass
 - **WHEN** Jay holds `track_maint_pass` and walks north up `W2` past the offices toward the Specimen Vault
@@ -1448,20 +1449,19 @@ until the `W7` call has played.
 - **THEN** the doors stand open as they did before the load
 
 ### Requirement: The Sector Comms Post is lit until the call cuts
-When Josh walks into `W7` in his act, its main lights SHALL be on at full, white power, and its red emergency light
-SHALL be off, however he got there: through freight storage (whose power-down left the rest of the station on backup)
-or by a jump or load. Only the cut-off of Heins's call SHALL drop the main lights out and light the emergency light, a strong red that
-floods the whole room so it reads as red emergency light, never as pitch black.
-After the cut, the room SHALL stay on emergency backup for the rest of Josh's act and in Jay's.
+When Josh walks into `W7` in his act, its overhead lights SHALL be on at full, white power, with no red light or lamp
+in the room, however he got there: through freight storage (whose power-down left the rest of the station on backup)
+or by a jump or load. Only the cut-off of Heins's call SHALL turn the overhead lights red, flooding the whole room so it reads as red
+emergency light, never as pitch black. After the cut, the room SHALL stay red for the rest of Josh's act and in Jay's.
 
 #### Scenario: Played through from freight
 - **WHEN** Josh comes out of freight storage after its power-down and walks into `W7`
-- **THEN** the room is lit white with no red light, and at the "and—" of Heins's fourth line its white lights die and
-  the whole room is lit red by the emergency light
+- **THEN** the room is lit white with no red light, and at the "and—" of Heins's fourth line its overhead lights turn
+  red and light the whole room
 
 #### Scenario: Reloading after the call
 - **WHEN** `cp_wing_comms` is loaded
-- **THEN** `W7` is on its red emergency light with its main lights out
+- **THEN** `W7`'s overhead lights are red
 
 ### Requirement: Josh's body rests on the floor
 Josh's body in `R16c` SHALL lie in the same slumped corpse pose as Priya's body in Episode 1's medbay: seated on the

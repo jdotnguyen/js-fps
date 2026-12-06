@@ -327,7 +327,7 @@ export function createGameHost(d: GameHostDeps): SequenceHost {
       const gain = opts?.gain !== undefined ? { gain: opts.gain } : {};
       const relay = opts?.relay === false ? { relay: false } : {};
       // `through: "wall"` (openspec ep02-wing-pacing D8): the engine applies the one fixed wall muffle instead.
-      const through = opts?.through === 'wall' ? { through: 'wall' as const } : {};
+      const through = opts?.through === 'wall' ? { through: 'wall' as const } : opts?.through === 'handset' ? { handset: true } : {};
       d.audio.play(id as SoundName, at ? { position: v3(at), occlude: 'sealed', ...gain, ...relay, ...through, ...delay } : { ...gain, ...delay });
     },
     ...(d.ambience ? { ambience: (id: string) => d.ambience!.setOverride(id) } : {}),

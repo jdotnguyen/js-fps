@@ -31,7 +31,7 @@
   ],
   "spawns": [
     {
-      "id": "w5b_kerrigan", "pos": [91.4, 0, 62.6], "kind": "floor", "group": "wing_kerrigan", "active": false, "variant": "rusher", "yaw": 300,
+      "id": "w5b_kerrigan", "pos": [90.7, 0, 60], "kind": "floor", "group": "wing_kerrigan", "active": false, "variant": "rusher", "yaw": 90,
       "look": "jay", "hp": 105, "missingLimbs": ["upperArm_L"], "blood": "light", "alert": true, "charge": 4.2
     }
   ],

@@ -540,9 +540,13 @@ export const ACTIONS: Record<string, ActionDef> = {
     if (s.wait) return timed(s.s ?? 0.8);
   }),
 
-  cameraShake: act({ amount: numRange(0, 1), s: numRange(0, 30), wait }, (s, ctx) => {
+  // `at` with `within`: only a player within that many metres of `at` feels it.
+  cameraShake: act({ amount: numRange(0, 1), s: numRange(0, 30), wait, at: optional(target), within: optional(numRange(0, 200)) }, (s, ctx) => {
+    const centre = s.at !== undefined ? resolve('cameraShake', s.at, ctx) : null;
+    const player = centre ? ctx.host.resolve('player') : null;
+    const far = centre !== null && player !== null && s.within !== undefined && Math.hypot(player.x - centre.x, player.z - centre.z) > s.within;
     if (!ctx.host.cameraShake) ctx.missing('cameraShake');
-    else ctx.host.cameraShake(s.amount, s.s);
+    else if (!far) ctx.host.cameraShake(s.amount, s.s);
     if (s.wait) return timed(s.s);
   }),
 
@@ -982,7 +986,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   /** `beat: true`: land on the score's next beat (adaptive-music spec), or play at once with no score. */
   // `relay: false`: a positioned sound that live intercoms do not carry (the medical bay monitor beep).
   // `through: "wall"`: heard from `at` through a wall, the one fixed muffle a `say` with the same option gets (openspec ep02-wing-pacing D8).
-  sfx: act({ id: str, at: optional(target), beat: optional(bool), gain: optional(numRange(0.05, 20)), relay: optional(bool), through: optional(oneOf(['wall'] as const)) }, (s, ctx) => {
+  sfx: act({ id: str, at: optional(target), beat: optional(bool), gain: optional(numRange(0.05, 20)), relay: optional(bool), through: optional(oneOf(['wall', 'handset'] as const)) }, (s, ctx) => {
     if (!ctx.host.sfx) return ctx.missing('sfx');
     const opts = { ...(s.beat ? { beat: true } : {}), ...(s.gain !== undefined ? { gain: s.gain } : {}), ...(s.relay === false ? { relay: false } : {}), ...(s.through ? { through: s.through } : {}) };
     ctx.host.sfx(s.id, s.at !== undefined ? resolve('sfx', s.at, ctx) : null, Object.keys(opts).length > 0 ? opts : undefined);
@@ -1042,7 +1046,7 @@ export const ACTIONS: Record<string, ActionDef> = {
    * lines keep their own order but never queue behind the sequence's main conversation, or it behind them.
    */
   // `through: "wall"`: a local voice heard through a wall with the same fixed muffle as an `sfx` (the kill's lines next door).
-  say: act({ line: (v, p) => (Array.isArray(v) ? arr(str)(v, p) : str(v, p)), wait, overlap: optional(bool), fixture: optional(str), to: optional(str), cooldown: optional(numRange(0, 60)), channel: optional(str), through: optional(oneOf(['wall'] as const)) }, (s, ctx) => {
+  say: act({ line: (v, p) => (Array.isArray(v) ? arr(str)(v, p) : str(v, p)), wait, overlap: optional(bool), fixture: optional(str), to: optional(str), cooldown: optional(numRange(0, 60)), channel: optional(str), through: optional(oneOf(['wall'] as const)), from: optional(target) }, (s, ctx) => {
     if (!ctx.host.say) return ctx.missing('say');
     let line: string;
     if (Array.isArray(s.line) || s.cooldown !== undefined) {
@@ -1053,7 +1057,11 @@ export const ACTIONS: Record<string, ActionDef> = {
       memo.next++;
       memo.freeAt = ctx.elapsed + (s.cooldown ?? 0);
     } else line = s.line;
+    // `from`: a radio line out of a speaker there. An NPC's handheld sits on the chest, below the head the target gives.
+    const source = s.from !== undefined ? resolve('say', s.from, ctx) : null;
+    const from = source ? { x: source.x, y: source.y - (typeof s.from === 'string' && s.from.startsWith('npc:') ? 0.35 : 0), z: source.z } : null;
     const h = ctx.host.say(line, {
+      ...(from ? { from } : {}),
       ...(s.overlap ? { overlap: true } : {}),
       ...(s.fixture !== undefined ? { fixture: s.fixture } : {}),
       ...(s.to !== undefined ? { to: s.to } : {}),
