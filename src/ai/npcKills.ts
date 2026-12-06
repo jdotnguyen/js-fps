@@ -1321,7 +1321,7 @@ export class KillDirector {
     }
     this.impactMarks(at, n, MAUL.slideS, () => Math.random());
     // The thud and crack of the pane, loud (one recording; no synthesized ring, which sounds like a bell).
-    this.w.sfx?.(['body_glass_hit', 'creature_glass_hit', 'glassThud'], at, 3.5);
+    this.w.sfx?.(['body_glass_hit', 'creature_glass_hit', 'glassThud'], at, 8);
     this.w.sfx?.(['blood_splat_glass', 'glassThud'], at, 1.5);
   }
 

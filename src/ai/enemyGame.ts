@@ -10,6 +10,7 @@ import enemiesJson from '../data/enemies.json';
 import type { World } from '../world/world.ts';
 import { ENEMY_VARIANT_IDS, validateEnemyTable, type EnemyVariantId } from './enemyData.ts';
 import { EnemyDirector } from './enemyDirector.ts';
+import { BladeSteps } from '../audio/bladeSteps.ts';
 import { HuntShrieks, SHRIEK_SOUNDS } from './huntShrieks.ts';
 import { ZombieVoices } from '../audio/zombieVoices.ts';
 import { BLADE_SHRIEK_CARRY, BLADE_SHRIEK_GAIN, BladeVoice } from '../audio/bladeVoice.ts';
@@ -138,6 +139,13 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
       audio!.play(name, { bus: 'sfx', gain: BLADE_SHRIEK_GAIN, refDistance: BLADE_SHRIEK_CARRY, rate: s.rate, position: new THREE.Vector3(s.x, s.y, s.z), reverb: 0.4 });
     },
   });
+  // Its footfalls, whenever it moves (src/audio/bladeSteps.ts): the clawed concrete steps. Behind sealed glass they are
+  // occluded like its other sounds, and a room's live intercom carries them.
+  const bladeSteps = new BladeSteps((s) => {
+    const name = s.running ? 'stalkerStepBoundConcrete' : 'stalkerStepProwlConcrete';
+    if (!audio?.hasSound(name)) return;
+    audio.play(name, { bus: 'sfx', gain: s.running ? 3 : 2.4, rate: 0.82 + Math.random() * 0.1, position: new THREE.Vector3(s.x, s.y + 0.1, s.z), occlude: 'sealed', reverb: 0.3 });
+  });
   // Recorded zombie voices take turns; until the clips have loaded, an alert falls back to the synthesised moan.
   const zombieVoices = new ZombieVoices({
     play: (c) => {
@@ -199,6 +207,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
       // Only while a scene has turned it on (`blade_voice`, set by r10_ambush); off, it also clears its timers.
       bladeVoice.setEnabled(d.game.flags['blade_voice'] === true);
       if (audio && mode === 'playing') bladeVoice.update(dt, BLADE_BODIES, tmp);
+      if (audio && mode === 'playing') bladeSteps.update(dt, BLADE_BODIES, tmp);
     },
     addDebug(gui) {
       const f = gui.addFolder('Enemies');

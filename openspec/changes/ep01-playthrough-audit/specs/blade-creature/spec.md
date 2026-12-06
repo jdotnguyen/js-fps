@@ -41,3 +41,13 @@ The creature SHALL shriek on its own only while a scene has turned its voice on.
 #### Scenario: Reached by a jump
 - **WHEN** play starts at `jump=r10_flood` and Jay walks into the ambush
 - **THEN** the elite's first shriek plays the recording, not silence
+
+## ADDED Requirements
+
+### Requirement: The blade creature's footfalls are heard
+A shown, living blade creature SHALL make a footfall for each stride of ground it covers, in play and in scripted
+scenes. Standing still or being placed somewhere else SHALL make none.
+
+#### Scenario: It walks to her
+- **WHEN** the creature walks across the medbay
+- **THEN** its steps are heard in time with the ground it covers
