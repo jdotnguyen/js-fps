@@ -206,6 +206,20 @@ player-only collider, a prop-throw step, a shadow-only creature, and a scene-loc
   - Browser check (`freight_cover`, exit trigger, camera in the vestibule, then in `W7`): one slam; while watched it
     prowls on, breathing; with the camera in `W7`, no Stalker sound plays over the next 15 s and its loops stop.
 
+## Verification (group 6)
+
+Run headless on the production build (`npm run playtest:serve`), with screenshots and logs in the session scratchpad:
+
+- Keeper wall: Josh was put behind Pruitt in `W5c` and held W toward the hatch. Pruitt walked on into `W10` (z 47.7) and
+  the flag cleared behind him. Josh slid along the wall and never got past z 50.6.
+- Lab door: during the hide the prompt reads "[E] Check locked door". E only sends `door:denied` for `D_W2_W3`.
+- Carts: seen from the lab glass with physics on and off, they are thrown and tumble, then rest. A `josh_trails` load
+  shows them at rest and plays no cart sound.
+- Josh's act chained from `josh_vaults`: the desk stop, the alarm, into the lab, the hide, `cp_wing_trails`, the lobby
+  fire, `cp_wing_fire`, with no errors.
+- Freight to `W7`: the freight puzzles were jumped (`freight_cover`) and the fire's flag set, then the exit, the
+  service corridor (`cp_wing_service`) and Heins's call in `W7`. No Stalker sound played from the service corridor on.
+
 ## Risks / Trade-offs
 
 - [Shadow-only rendering may still write to the depth pre-pass or SSAO and leave a dark smudge] → Exclude the caster

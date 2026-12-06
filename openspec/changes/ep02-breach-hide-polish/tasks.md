@@ -25,7 +25,7 @@ top of them and commit only this change's hunks.
 - [x] 1.4 Make `W5c`'s wall `playerOnly`, shown by `wing_keeper_open`. Set and clear that flag with the keeper door in
   both guard runs. Extend `src/world/wingVaults.test.ts` or `wingBreach.test.ts`: the flag is set whenever
   `D_W5c_keeper` is open in Josh's act.
-- [ ] 1.5 Browser check (`josh_vaults`): chase each guard into `W5c`. Josh is stopped at the keeper doorway, and the
+- [x] 1.5 Browser check (`josh_vaults`): chase each guard into `W5c`. Josh is stopped at the keeper doorway, and the
   guard passes. In the lab during the hide, [E] at the lab door offers no unlock.
 
 ## 2. Throwing carts (D4)
@@ -35,7 +35,7 @@ top of them and commit only this change's hunks.
 - [x] 2.2 Give the spine carts ids. Replace the flag-swapped tipped transfer cart with a thrown one, keeping its rest
   pose. Add the throws to the juggernaut beat in `wing_breach_hide`, with the roar up the spine and the crash sounds on
   the throws. Update the aftermath test (routes clear, rest poses after a load).
-- [ ] 2.3 Browser check from inside the lab (physics on and off): carts visibly thrown and rolling, then at rest. Load
+- [x] 2.3 Browser check from inside the lab (physics on and off): carts visibly thrown and rolling, then at rest. Load
   `cp_wing_trails`: carts at rest, no sound.
 
 ## 3. The shadow at the lab door (D3)
@@ -70,7 +70,7 @@ top of them and commit only this change's hunks.
 
 ## 6. Integration
 
-- [ ] 6.1 Run `npm run typecheck` and the touched tests. Play `josh_vaults` → hide → trails → fire → freight → `W7` once
+- [x] 6.1 Run `npm run typecheck` and the touched tests. Play `josh_vaults` → hide → trails → fire → freight → `W7` once
   on your own server. Then `openspec validate ep02-breach-hide-polish --strict`.
 
 ## Workflow follow-up
