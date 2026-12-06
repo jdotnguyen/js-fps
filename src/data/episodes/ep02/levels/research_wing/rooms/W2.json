@@ -41,8 +41,7 @@
     { "id": "spine_siren_8", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true },
     { "id": "spine_siren_9", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true },
     { "id": "spine_siren_10", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "spine_siren_11", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "spine_siren_12", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "spine_siren_11", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
     { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 53], "rot": 270, "params": { "phase": 0.00, "sweep": true, "event": "wing:sirens" } },
@@ -51,12 +50,12 @@
     { "kit": "transit_rotating_beacon", "pos": [89.73, 3.3, 59], "rot": 90, "params": { "phase": 4.71, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 65], "rot": 270, "params": { "phase": 0.00, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [89.73, 3.3, 65], "rot": 90, "params": { "phase": 1.57, "sweep": true, "event": "wing:sirens" } },
-    { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 71], "rot": 270, "params": { "phase": 3.14, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [89.73, 3.3, 71], "rot": 90, "params": { "phase": 4.71, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 77], "rot": 270, "params": { "phase": 0.00, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [89.73, 3.3, 77], "rot": 90, "params": { "phase": 1.57, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 83], "rot": 270, "params": { "phase": 3.14, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [89.73, 3.3, 83], "rot": 90, "params": { "phase": 4.71, "sweep": true, "event": "wing:sirens" } },
+    { "kit": "freight_sign", "pos": [82.28, 0, 72], "rot": 270, "params": { "title": "FREIGHT STORAGE", "sub": "RESEARCH WING  ·  BAY 04", "accent": "cyan", "width": 2.4, "height": 0.62, "y": 3.12 } },
     { "kit": "pendant_light", "pos": [88.6, 0, 60], "params": { "ceiling": 4.5, "drop": 1.5, "slots": true } },
     { "kit": "pendant_light", "pos": [83.4, 0, 56], "params": { "ceiling": 4.5, "drop": 1.5, "slots": true } },
     { "kit": "pipe_run", "pos": [82.6, 0, 80], "rot": 270, "params": { "length": 10, "height": 0.4, "paint": "teal" } },

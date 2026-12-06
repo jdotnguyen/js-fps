@@ -1,7 +1,7 @@
 # station-signage Specification
 
 ## Purpose
-Defines the station's in-world door signs and the one set of place names that signs, the map and objective titles share, so the player can tell from a hub which door leads where and match it to the map and the objective list.
+Defines the station's in-world door signs and slate signs, their lettering, and the one set of place names that signs, the map and objective titles share, so the player can tell from a hub which door leads where and match it to the map and the objective list.
 
 ## Requirements
 
@@ -26,6 +26,24 @@ A door sign SHALL be a flat, grime-free panel with crisp text. It SHALL be eithe
 #### Scenario: Close up
 - **WHEN** Jay stands 1 m from a sign
 - **THEN** the text edges are sharp, with no blur, smearing or grime
+
+### Requirement: Signs use the logo's lettering
+Every door sign and slate sign SHALL be lettered in the heavy chamfered capitals of the Thalassa logo, with no flicker, wobble or other fault effect. This covers dark, white and every accent colour alike. Letters SHALL keep their proportions at every size: a panel too narrow for its text SHALL be built wider, never the text squeezed or stretched. A door title with no second line that overruns the usual panel width SHALL break onto two lines. The tests SHALL fail on a sign with a character the lettering cannot draw.
+
+#### Scenario: A long name
+- **WHEN** Josh looks at a door sign into the Research Wing
+- **THEN** it reads "RESEARCH WING" in the logo's capitals on a wider panel, its letters the same shape as on a short sign
+
+#### Scenario: A long name with no second line
+- **WHEN** Jay looks at the Commons door into the Observation Gallery
+- **THEN** the sign reads "OBSERVATION" above "GALLERY"
+
+### Requirement: No sign is hidden
+A door sign or slate sign SHALL stand in front of any door panel, housing, ledge or fitting behind it, so its whole face is in view from its approach. A widened sign SHALL clear the wall structure and fittings beside it.
+
+#### Scenario: Above a deep door frame
+- **WHEN** the player looks at a sign over a door whose header stands out from the wall, at the research offices, the synthesis lab or Freight Storage's exit grille
+- **THEN** the whole sign is in front of the header and readable
 
 ### Requirement: One official Thalassa cyan
 The game SHALL define Thalassa cyan once, as `#2fd3ff`. Door signs that use cyan SHALL use that value. The station's cyan glow material SHALL use that value.

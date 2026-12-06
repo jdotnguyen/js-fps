@@ -20,7 +20,6 @@
     { "slot": 1, "pattern": "steady", "color": "#ffc98e", "intensity": 13, "range": 9, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "freight_sign", "pos": [70.32, 0, 72], "rot": -90, "params": { "title": "FREIGHT STORAGE", "sub": "RESEARCH WING  ·  BAY 04", "accent": "cyan", "width": 2.4, "height": 0.62, "y": 2.86 } },
     { "kit": "locker", "pos": [75.4, 0, 73.62], "rot": 0, "params": { "count": 3, "label": "PORT-04" } },
     { "kit": "freight_pallet_stack", "pos": [75.4, 0, 70.9], "rot": 180 },
     { "kit": "floor_wear", "pos": [75.3, 0, 71.12], "rot": 8, "params": { "kind": "oil", "width": 1.8, "depth": 1.05 } },

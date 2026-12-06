@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Rng } from '../../core/rng.ts';
 import { trackAnisotropy } from '../../render/anisotropy.ts';
+import { layoutWord } from '../../render/logo.ts';
 import { THALASSA_CYAN, type Materials } from '../../render/materials.ts';
+import { SIGN_GLYPHS } from '../../render/signLetters.ts';
 import { at } from './geom.ts';
 import { slab } from './shapes.ts';
 import { PieceBuilder, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
@@ -10,6 +12,9 @@ import { PieceBuilder, numParam, strParam, type PieceDef, type PieceOutput, type
  * Signage kit shared by every episode (ep01-wayfinding-signs D4): `freight_sign` (Episode 2's TAG slate panel, moved
  * here from `freight.ts` with its params unchanged) and `door_sign` (the Commons door signs). Both are spotless,
  * canvas-lit panels that face local -z, like every wall prop.
+ *
+ * Text is the logo's lettering (`render/signLetters.ts`), capitals only, always at its true proportions: a panel too narrow
+ * for its text is built wider, never the text squeezed. A level's `width` is therefore the least width.
  */
 
 /** Dark slate panel behind a dark sign. */
@@ -36,100 +41,139 @@ function signMaterial(key: string, canvas: HTMLCanvasElement, emissive: number):
   return mat;
 }
 
+/** One line of a sign: capitals `cap` metres tall, centred `y` metres below the panel's top. */
+export interface SignLine {
+  text: string;
+  cap: number;
+  y: number;
+  /** Space between letters, in the lettering's 100-unit cap height. */
+  gap: number;
+  sub: boolean;
+}
+
+export interface SignLayout {
+  /** Panel width in metres: the authored width, or wider when a line needs it. */
+  width: number;
+  lines: SignLine[];
+}
+
+const TITLE_GAP = 18;
+const SUB_GAP = 30;
+
+/** Width in metres of `text` at capital height `cap`. Throws on a character the lettering has no glyph for. */
+export function signTextWidth(text: string, cap: number, gap: number): number {
+  return (layoutWord(text.toUpperCase(), gap, SIGN_GLYPHS).width * cap) / 100;
+}
+
+function fitWidth(least: number, lines: readonly SignLine[], margin: number): number {
+  const need = Math.max(...lines.map((l) => signTextWidth(l.text, l.cap, l.gap))) + margin * 2;
+  return Math.max(least, Math.ceil(need * 100) / 100);
+}
+
+/** Door sign capitals in metres: the title is at least 0.2 m tall (station-signage spec, "Signs are clean and legible"). */
+export const DOOR_TITLE_CAP = 0.2;
+const DOOR_SUB_CAP = 0.095;
+const DOOR_LINE_GAP = 0.07;
+const DOOR_MARGIN = 0.1;
+
+/** A `door_sign`: a title, on two lines when it has no sub-line and overruns the least width, and a smaller sub-line. */
+export function doorSignLayout(title: string, sub: string, leastWidth: number, height: number): SignLayout {
+  const words = title.split(' ');
+  let titles = [title];
+  if (!sub && words.length > 1 && signTextWidth(title, DOOR_TITLE_CAP, TITLE_GAP) + DOOR_MARGIN * 2 > leastWidth) {
+    const half = Math.ceil(words.length / 2);
+    titles = [words.slice(0, half).join(' '), words.slice(half).join(' ')];
+  }
+  const block = titles.length * DOOR_TITLE_CAP + (titles.length - 1) * DOOR_LINE_GAP + (sub ? DOOR_LINE_GAP + DOOR_SUB_CAP : 0);
+  let top = (height - block) / 2;
+  const lines: SignLine[] = titles.map((text) => {
+    const line = { text, cap: DOOR_TITLE_CAP, y: top + DOOR_TITLE_CAP / 2, gap: TITLE_GAP, sub: false };
+    top += DOOR_TITLE_CAP + DOOR_LINE_GAP;
+    return line;
+  });
+  if (sub) lines.push({ text: sub, cap: DOOR_SUB_CAP, y: top + DOOR_SUB_CAP / 2, gap: SUB_GAP, sub: true });
+  return { width: fitWidth(leastWidth, lines, DOOR_MARGIN), lines };
+}
+
+/** A `freight_sign`: title and sub-line scaled with the panel's height, below its accent stripe. */
+export function freightSignLayout(title: string, sub: string, leastWidth: number, height: number): SignLayout {
+  const lines: SignLine[] = [{ text: title, cap: height * 0.22, y: height * (sub ? 0.46 : 0.56), gap: TITLE_GAP, sub: false }];
+  if (sub) lines.push({ text: sub, cap: height * 0.105, y: height * 0.775, gap: SUB_GAP, sub: true });
+  return { width: fitWidth(leastWidth, lines, height * 0.2), lines };
+}
+
+/** Draw a layout's lines centred on the canvas, `pxPerM` canvas pixels to the metre. */
+function drawLines(ctx: CanvasRenderingContext2D, layout: SignLayout, pxPerM: number, ink: string, subInk: string): void {
+  for (const line of layout.lines) {
+    const word = layoutWord(line.text.toUpperCase(), line.gap, SIGN_GLYPHS);
+    const scale = (line.cap * pxPerM) / 100;
+    const x = (layout.width * pxPerM - word.width * scale) / 2;
+    ctx.fillStyle = line.sub ? subInk : ink;
+    for (const letter of word.letters) {
+      ctx.save();
+      ctx.translate(x + letter.x * scale, line.y * pxPerM - 50 * scale);
+      ctx.scale(scale, scale);
+      ctx.fill(new Path2D(letter.d), 'evenodd');
+      ctx.restore();
+    }
+  }
+}
+
+/** Canvas pixels per metre of a `freight_sign`. */
+const FREIGHT_PX_PER_M = 480;
+
 /** The `freight_sign` face: slate panel, accent stripe, white title and accent sub-line. `cyan` is the official cyan. */
-export function cleanSignMaterial(title: string, sub: string, accent: string): THREE.MeshStandardMaterial {
-  const key = `${title}|${sub}|${accent}`;
+export function cleanSignMaterial(title: string, sub: string, accent: string, layout: SignLayout, height: number): THREE.MeshStandardMaterial {
+  const key = `${title}|${sub}|${accent}|${layout.width}x${height}`;
   const cached = signMatCache.get(key);
   if (cached) return cached;
   const accentHex = accent === 'amber' ? '#ffb838' : accent === 'green' ? '#2ef08a' : accent === 'red' ? '#ff4636' : THALASSA_CYAN;
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 288;
+  canvas.width = Math.round(layout.width * FREIGHT_PX_PER_M);
+  canvas.height = Math.round(height * FREIGHT_PX_PER_M);
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    const W = canvas.width;
+    const H = canvas.height;
     // Clean matte TAG slate background
     ctx.fillStyle = '#14222c';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, W, H);
     // Crisp top accent stripe
     ctx.fillStyle = accentHex;
-    ctx.fillRect(0, 0, canvas.width, 22);
+    ctx.fillRect(0, 0, W, H * 0.076);
     // Crisp bottom hairline & outer frame
     ctx.strokeStyle = 'rgba(215, 238, 248, 0.35)';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(12, 34, canvas.width - 24, canvas.height - 46);
-    // Title
-    ctx.fillStyle = '#f2f8fb';
-    ctx.font = 'bold 92px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, canvas.width / 2, sub ? 132 : 162, canvas.width - 72);
-    if (sub) {
-      ctx.fillStyle = accentHex;
-      ctx.font = '600 42px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(sub, canvas.width / 2, 224, canvas.width - 72);
-    }
+    ctx.lineWidth = H * 0.021;
+    ctx.strokeRect(H * 0.042, H * 0.118, W - H * 0.084, H * 0.84);
+    drawLines(ctx, layout, FREIGHT_PX_PER_M, '#f2f8fb', accentHex);
   }
   return signMaterial(key, canvas, 0.34);
 }
 
 export type DoorSignStyle = 'dark' | 'light';
 
-/** Canvas pixels per metre of sign. */
+/** Canvas pixels per metre of a `door_sign`. */
 const PX_PER_M = 640;
-/** Title em height in metres: glyphs well over 0.2 m (station-signage spec, "Signs are clean and legible"). */
-const TITLE_EM = 0.24;
-const SUB_EM = 0.13;
-const FONT = '"Segoe UI", system-ui, sans-serif';
 
-/** The `door_sign` face: a flat panel, a large title (two lines when it will not fit on one) and a smaller sub-line. */
-export function doorSignMaterial(title: string, sub: string, style: DoorSignStyle, width: number, height: number): THREE.MeshStandardMaterial {
-  const key = `door|${style}|${width}x${height}|${title}|${sub}`;
+/** The `door_sign` face: a flat panel carrying the layout's title and sub-line. */
+export function doorSignMaterial(title: string, sub: string, style: DoorSignStyle, layout: SignLayout, height: number): THREE.MeshStandardMaterial {
+  const key = `door|${style}|${layout.width}x${height}|${title}|${sub}`;
   const cached = signMatCache.get(key);
   if (cached) return cached;
   const dark = style === 'dark';
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(width * PX_PER_M);
+  canvas.width = Math.round(layout.width * PX_PER_M);
   canvas.height = Math.round(height * PX_PER_M);
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const W = canvas.width;
     const H = canvas.height;
-    const ink = dark ? THALASSA_CYAN : '#050607';
-    const subInk = dark ? '#e8f2f7' : '#050607';
     ctx.fillStyle = dark ? DARK_PANEL : '#f4f7f8';
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = dark ? 'rgba(47, 211, 255, 0.55)' : 'rgba(5, 6, 7, 0.7)';
     ctx.lineWidth = 6;
     ctx.strokeRect(10, 10, W - 20, H - 20);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const maxW = W - 64;
-    const titleFont = (px: number): string => `700 ${px}px ${FONT}`;
-    let px = Math.round(TITLE_EM * PX_PER_M);
-    ctx.font = titleFont(px);
-    let lines = [title];
-    const words = title.split(' ');
-    if (ctx.measureText(title).width > maxW && !sub && words.length > 1) {
-      // No sub-line to make room for: break the title in two lines of full size rather than shrink it.
-      const half = Math.ceil(words.length / 2);
-      lines = [words.slice(0, half).join(' '), words.slice(half).join(' ')];
-    }
-    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
-    if (widest > maxW) px = Math.floor((px * maxW) / widest);
-    ctx.font = titleFont(px);
-    const subPx = Math.round(SUB_EM * PX_PER_M);
-    const block = lines.length * px * 1.05 + (sub ? subPx * 1.5 : 0);
-    let y = (H - block) / 2 + (px * 1.05) / 2;
-    ctx.fillStyle = ink;
-    for (const line of lines) {
-      ctx.fillText(line, W / 2, y, maxW);
-      y += px * 1.05;
-    }
-    if (sub) {
-      ctx.fillStyle = subInk;
-      ctx.font = `600 ${subPx}px ${FONT}`;
-      ctx.fillText(sub, W / 2, y + subPx * 0.25, maxW);
-    }
+    drawLines(ctx, layout, PX_PER_M, dark ? THALASSA_CYAN : '#050607', dark ? '#e8f2f7' : '#050607');
   }
   return signMaterial(key, canvas, dark ? 0.5 : 0.4);
 }
@@ -140,13 +184,14 @@ export function freightSign(p: PieceParams, _rng: Rng, m: Materials): PieceOutpu
   const title = strParam(p, 'title', 'FREIGHT');
   const sub = strParam(p, 'sub', '');
   const accent = strParam(p, 'accent', 'cyan');
-  const w = numParam(p, 'width', 2.4);
   const h = numParam(p, 'height', 0.68);
+  const layout = freightSignLayout(title, sub, numParam(p, 'width', 2.4), h);
+  const w = layout.width;
   const y = numParam(p, 'y', 2.8);
   const frame = new THREE.Group();
   const backing = new THREE.Mesh(slab(w + 0.08, h + 0.08, 0.05), m.steelBrushed);
   backing.position.set(0, y, 0);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cleanSignMaterial(title, sub, accent));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cleanSignMaterial(title, sub, accent, layout, h));
   face.position.set(0, y, -0.028);
   face.rotation.y = Math.PI;
   frame.add(backing, face);
@@ -167,11 +212,12 @@ export function doorSign(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const title = strParam(p, 'title', 'DOOR');
   const sub = strParam(p, 'sub', '');
   const style: DoorSignStyle = strParam(p, 'style', 'dark') === 'light' ? 'light' : 'dark';
-  const w = numParam(p, 'width', DOOR_SIGN.width);
   const h = numParam(p, 'height', DOOR_SIGN.height);
+  const layout = doorSignLayout(title, sub, numParam(p, 'width', DOOR_SIGN.width), h);
+  const w = layout.width;
   const y = numParam(p, 'y', DOOR_SIGN.y);
   pb.add(slab(w + 0.06, h + 0.06, 0.04), m.steelBrushed, at(0, y, 0.02));
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), doorSignMaterial(title, sub, style, w, h));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), doorSignMaterial(title, sub, style, layout, h));
   face.position.set(0, y, -0.002);
   face.rotation.y = Math.PI;
   pb.dynamic(face);

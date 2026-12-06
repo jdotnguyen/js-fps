@@ -39,7 +39,7 @@ its east end wall.
 - **THEN** both connectors match the research spine, with warm and cool fixtures in the approach and cool fixtures in
   the vestibule
 - **AND** looking through the raised Exit Grille from Freight Storage shows the lit Port Transfer Vestibule beyond
-- **AND** the freight sign is readable from its approach
+- **AND** the Freight Storage sign above the spine's freight door is readable from the spine
 
 #### Scenario: Walking down the vestibule
 - **WHEN** Josh walks east down the Port Transfer Vestibule from the grille

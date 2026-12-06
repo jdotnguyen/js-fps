@@ -143,19 +143,29 @@ built by its adjoining room. Its pane onto the spine SHALL be a dark mirror from
   wash-down space
 
 ### Requirement: The spine's sirens sweep red light
-The spine SHALL be a straight corridor under a 4.5 m pipe ceiling, with six red siren beacons mounted on each wall's
-face, evenly spaced, off until the wing's siren event fires. A siren SHALL draw no beam cones: it turns a reflector in a
+The spine SHALL be a straight corridor under a 4.5 m pipe ceiling, with red siren beacons mounted on its walls'
+faces, off until the wing's siren event fires: six evenly spaced on the east wall, and five on the west, whose place
+beside the freight door is left to that door's sign. A siren SHALL draw no beam cones: it turns a reflector in a
 ruby dome and throws a narrow red light that sweeps the walls and floor as it turns. The service corridor's and the
 decontamination room's sirens SHALL be the same.
 
 #### Scenario: Sirens waiting
 - **WHEN** the wing is entered
-- **THEN** six dark red sirens stand on each spine wall, flush with its face, and stay dark whatever light the spine has
+- **THEN** six dark red sirens stand on the spine's east wall and five on its west, flush with its face, and stay dark
+  whatever light the spine has
 
 #### Scenario: The alarm
 - **WHEN** the wing's siren event fires
 - **THEN** each siren's dome glows and its red light turns, sweeping over the walls, floor and doors, with no cone drawn
   in the air
+
+### Requirement: Freight Storage is signed from the spine
+A "FREIGHT STORAGE" slate sign, with "RESEARCH WING · BAY 04" beneath, SHALL hang above the spine's freight door,
+facing into the spine. The freight corridor SHALL carry no second copy at its far door.
+
+#### Scenario: Looking for freight
+- **WHEN** Josh looks west at the freight door from the spine
+- **THEN** the sign above it reads "FREIGHT STORAGE", clear of the door's header and of any siren
 
 ### Requirement: Windows into the wing's rooms
 Each wing room that shares a free wall with a walkable room SHALL have a sealed glass window in it, so the offices, the
@@ -523,7 +533,7 @@ for him. No body SHALL be shown in Josh's act.
   the moment the voice stops, and Kerrigan shouts his name
 
 ### Requirement: The station alarm
-When Pruitt is cut off, the spine's twelve red sirens SHALL start turning, the spine's, the lab's and the offices'
+When Pruitt is cut off, the spine's eleven red sirens SHALL start turning, the spine's, the lab's and the offices'
 lights SHALL pulse red, an alarm SHALL sound, the PA SHALL report a containment breach in TAG's passive voice, and the
 flag `wing_breach` SHALL be set.
 

@@ -21,7 +21,7 @@
     { "id": "office_l_racks", "slot": 2, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 10, "shadow": true, "backupScale": 0.6, "ownColor": true }
   ],
   "props": [
-    { "kit": "door_sign", "pos": [90.03, 0, 68], "rot": 270, "params": { "door": "D_W2_W4", "style": "light" } },
+    { "kit": "door_sign", "pos": [90.28, 0, 68], "rot": 270, "params": { "door": "D_W2_W4", "style": "light" } },
 
     { "kit": "hardware_rack", "pos": [93.0, 0, 66.27], "rot": 180, "params": { "width": 1.8 } },
     { "kit": "hardware_rack", "pos": [95.0, 0, 66.27], "rot": 180, "params": { "width": 1.8 } },

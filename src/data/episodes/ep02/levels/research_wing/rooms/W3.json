@@ -262,7 +262,7 @@
         "collars": "4"
       }
     },
-    { "kit": "door_sign", "pos": [90.03, 0, 76], "rot": 270, "params": { "door": "D_W2_W3", "style": "light" } },
+    { "kit": "door_sign", "pos": [90.28, 0, 76], "rot": 270, "params": { "door": "D_W2_W3", "style": "light" } },
     { "kit": "lab_item", "pos": [94.95, 0.925, 78.95], "rot": -8, "params": { "type": "tray", "fixed": true } },
     { "kit": "lab_item", "pos": [96.3, 0.925, 78.95], "params": { "type": "vial", "liquid": "amber", "fixed": true } },
     { "kit": "mug", "pos": [96.75, 0.925, 78.95], "params": { "color": "white" } }
