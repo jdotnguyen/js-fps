@@ -49,6 +49,7 @@ export interface TutorialPromptsDeps {
   focusId: () => string | null;
   /** Called when a spotlight callout opens/closes so live HUD elements can elevate above the backdrop. */
   onSpotlight?: (on: boolean) => void;
+  onControllerDismiss?: () => void;
 }
 
 /**
@@ -139,13 +140,18 @@ export class TutorialPrompts {
     const { input } = this.d;
     const r = this.queue.step(dt, {
       onRails: this.d.onRails(),
-      pressed: (a) => input.wasPressed(a),
-      looked: this.lookAccum >= LOOK_THRESHOLD,
+      pressed: (a) => input.wasPressed(a) || (this.queue.current?.id === 'synthesizer' && a === 'interact' && input.controllerWasPressed('jump')),
+      looked: this.lookAccum >= LOOK_THRESHOLD || input.controllerLooking,
       clicked: this.clicked || input.wasPressed('fire'),
     });
     this.lookAccum = 0;
     this.clicked = false;
     if (r.dismissed) {
+      const controllerDismissed = r.dismissed.groups.some(({ actions }) => actions.some((action) =>
+        action === 'look' ? input.controllerLooking : input.controllerWasPressed(action),
+      )) || (r.dismissed.spotlight && input.controllerWasPressed('fire'))
+        || (r.dismissed.id === 'synthesizer' && input.controllerWasPressed('jump'));
+      if (controllerDismissed) this.d.onControllerDismiss?.();
       this.close();
       this.d.events.emit('tutorial:dismissed', { id: r.dismissed.id });
     }
@@ -181,7 +187,7 @@ export class TutorialPrompts {
   }
 
   private open(def: PromptDef): void {
-    const { groups, sentence } = describePrompt(def, this.d.bindings);
+    const { groups, sentence } = describePrompt(def, this.d.bindings, true);
     this.overlay.classList.toggle('reduced', this.d.settings.get().reducedMotion);
     this.overlay.classList.toggle('spotlight', def.spotlight === true);
     this.icon.textContent = def.icon;
@@ -192,23 +198,31 @@ export class TutorialPrompts {
             'ul',
             { class: 'tutorial-bullets' },
             ...def.items.map((it) =>
-              h('li', {}, h('strong', { text: `${it.heading}: ` }), h('span', { text: it.detail })),
+              h('li', {}, h('strong', { text: `${it.heading}: ` }), h('span', { text: it.detail }),
+                def.id === 'synthesizer' && it.heading === 'Controls'
+                  ? h('span', { text: ' Xbox: D-pad selects a transfer, A pours, X resets, and B steps back.' }) : null),
             ),
           ),
         ]
       : [];
     this.body.replaceChildren(
       ...bullets,
-      ...groups.map((g) =>
-        h('p', { class: 'tutorial-line' }, h('span', { class: 'tutorial-keys', 'aria-hidden': 'true' }, ...g.keys.map((k) => h('kbd', { text: k }))), h('span', { text: g.text })),
-      ),
+      ...groups.map((g) => h('div', { class: 'tutorial-inputs' },
+        h('p', { class: 'tutorial-line' },
+          h('strong', { text: 'Keyboard / mouse' }),
+          h('span', { class: 'tutorial-keys', 'aria-hidden': 'true' }, ...g.keys.map((k) => h('kbd', { text: k }))),
+          h('span', { text: g.text })),
+        g.xbox ? h('p', { class: 'tutorial-line' }, h('strong', { text: 'Xbox' }), h('span', { text: g.xbox })) : null,
+      )),
     );
     const wasHidden = this.overlay.hidden;
     this.overlay.hidden = false;
     this.d.onSpotlight?.(def.spotlight === true);
     if (wasHidden) this.restoreFocus = document.activeElement;
     this.card.focus({ preventScroll: true });
-    this.live.textContent = sentence;
+    this.live.textContent = def.id === 'synthesizer'
+      ? `${sentence} Xbox. Use the D-pad to select a transfer. A pours, X resets, and B steps back.`
+      : sentence;
   }
 
   private close(): void {
@@ -223,9 +237,9 @@ export class TutorialPrompts {
   }
 
   private showHint(def: HintDef): void {
-    const d = describeHint(def, this.d.bindings);
+    const d = describeHint(def, this.d.bindings, true);
     if (!d) return;
-    this.hintEl.replaceChildren(h('kbd', { text: d.key }), h('span', { text: d.text }));
+    this.hintEl.replaceChildren(h('kbd', { text: d.key }), h('span', { text: d.text }), d.xbox ? h('span', { text: `Xbox: ${d.xbox}` }) : '');
     this.hintEl.hidden = false;
   }
 }

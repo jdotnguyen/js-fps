@@ -6,7 +6,7 @@ Defines the reusable retro CRT terminal puzzle overlay and data-driven circuit-r
 ## Requirements
 
 ### Requirement: Interactive wall terminal opens a retro CRT puzzle overlay
-Activating an enabled wall terminal SHALL fade the viewport to black, release pointer lock, and display a full-screen retro CRT terminal overlay with monospace phosphor styling, header status text, and an exit control (`Escape`). Backing out before solving SHALL fade cleanly back to gameplay and leave the terminal interactable for another attempt.
+Activating an enabled wall terminal SHALL fade the viewport to black, release mouse pointer lock if held, and display a full-screen retro CRT terminal overlay with monospace phosphor styling and header status text. Escape or controller B SHALL fade back to gameplay and leave an unsolved terminal interactable for another attempt. Exit and completion SHALL support resuming mouse play with pointer lock or controller play without it.
 
 #### Scenario: Entering and exiting a terminal before solving
 - **WHEN** the player presses interact (`E`) on an active wall terminal and then presses `Escape` before solving
@@ -16,6 +16,10 @@ Activating an enabled wall terminal SHALL fade the viewport to black, release po
 #### Scenario: Terminal stays inactive until enabled or after solved
 - **WHEN** a terminal has not been unlocked by its room sequence or has already been solved
 - **THEN** it does not open the puzzle overlay on interact
+
+#### Scenario: Exit with controller B
+- **WHEN** the player opens an enabled terminal with RB and exits with B before solving it
+- **THEN** gameplay resumes without pointer lock and the same terminal can be opened again
 
 ### Requirement: Rotatable circuit-routing grid from bottom-left to top-right
 The circuit puzzle SHALL render a data-driven grid of rotatable conduit tiles supporting straight, 90-degree elbow, 3-way T-junction, and 4-way cross pieces with a power input at the bottom-left tile and a target output at the top-right tile. Every cell of the grid SHALL hold a conduit. A pipe SHALL run from outside the grid to its edge at both the input and the output corner, so the start and end are plain to see. Clicking a tile SHALL rotate it 90 degrees clockwise (right-click counter-clockwise), recalculate connected power flow from the input, and visually illuminate every energized segment in real time.
@@ -53,3 +57,11 @@ Interacting with tiles in the CRT terminal SHALL play the existing menu hover so
 #### Scenario: Opening and solving play terminal audio
 - **WHEN** the terminal opens and later completes its circuit
 - **THEN** the terminal open sound plays on entry and the generated circuit lock-in sound plays on completion
+
+### Requirement: Controller operation of the circuit grid
+
+The D-pad SHALL move visible focus between conduit tiles. A SHALL rotate the focused tile clockwise and X counterclockwise, using the same rotation and power-flow rules as mouse input.
+
+#### Scenario: Rotate a tile with the controller
+- **WHEN** the player focuses a conduit tile with the D-pad and presses A or X
+- **THEN** the focused tile rotates in the corresponding direction and power flow updates

@@ -1,3 +1,4 @@
+import { GamepadNavigation, gamepadUsed, type GamepadFrame } from '../core/gamepad.ts';
 import type { EventBus } from '../core/events.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { getSwitchboard, SwitchboardState, type SwitchDef } from '../game/switchboard.ts';
@@ -65,6 +66,7 @@ export class TerminalSwitchboardScreen {
   private locked = false;
   private closing = false;
   private timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly padNavigation = new GamepadNavigation();
 
   constructor(deps: TerminalSwitchboardDeps) {
     this.d = deps;
@@ -106,7 +108,7 @@ export class TerminalSwitchboardScreen {
     const footer = h(
       'footer',
       { class: 'term-footer' },
-      h('span', { text: 'CLICK OR [1]-[9]: ENGAGE OVERRIDE  |  ESC: DISCONNECT' }),
+      h('span', { text: 'CLICK / [1]-[9] / A: ENGAGE  |  D-PAD: SELECT  |  ESC / B: DISCONNECT' }),
       this.countEl,
     );
 
@@ -138,6 +140,33 @@ export class TerminalSwitchboardScreen {
 
   get isOpen(): boolean {
     return !this.root.hidden;
+  }
+
+  controller(frame: GamepadFrame): boolean {
+    if (!this.state || this.closing) return false;
+    if (this.locked) return true;
+    if (frame.pressed.has('B')) {
+      this.d.playSound('uiSelect');
+      this.cancel();
+      return true;
+    }
+    if (gamepadUsed(frame)) this.root.classList.add('controller-focus');
+    const direction = this.padNavigation.read(frame, false);
+    const confirm = frame.pressed.has('A');
+    if (!direction && !confirm) return true;
+    const available = this.rows.filter((row) => !row.btn.disabled);
+    if (!available.length) return true;
+    const index = available.findIndex((row) => row.btn === document.activeElement);
+    const step = direction === 'Up' || direction === 'Left' ? -1 : 1;
+    const nextIndex = index < 0 ? 0 : direction ? (index + step + available.length) % available.length : index;
+    const next = available[nextIndex];
+    if (!next) return true;
+    next.btn.focus({ preventScroll: true });
+    if (confirm) {
+      this.engage(next.sw.id);
+      if (next.btn.disabled) available[(nextIndex + 1) % available.length]?.btn.focus({ preventScroll: true });
+    }
+    return true;
   }
 
   get current(): SwitchboardState | null {

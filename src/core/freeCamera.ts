@@ -29,8 +29,8 @@ export class FreeCamera {
   }
 
   /** Per rendered frame, for smooth mouse look. */
-  look(): void {
-    const { x, y } = this.input.consumeLook();
+  look(frameDt = 0): void {
+    const { x, y } = this.input.consumeLook(frameDt);
     const s = this.settings();
     const k = LOOK_SCALE * s.mouseSensitivity;
     this.yaw -= x * k;

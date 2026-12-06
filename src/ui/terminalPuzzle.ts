@@ -1,3 +1,4 @@
+import { GamepadNavigation, gamepadUsed, type GamepadFrame } from '../core/gamepad.ts';
 import type { EventBus } from '../core/events.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { CircuitPuzzleState, getCircuitPuzzle, type TileKind } from '../game/circuitPuzzle.ts';
@@ -140,6 +141,7 @@ export class TerminalPuzzleScreen {
   private locked = false;
   private closing = false;
   private timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly padNavigation = new GamepadNavigation();
 
   constructor(deps: TerminalPuzzleDeps) {
     this.d = deps;
@@ -194,7 +196,7 @@ export class TerminalPuzzleScreen {
     const footer = h(
       'footer',
       { class: 'term-footer' },
-      h('span', { text: 'LEFT CLICK: ROTATE CW  |  RIGHT CLICK: ROTATE CCW  |  ESC: DISCONNECT' }),
+      h('span', { text: 'LEFT CLICK / A: CW  |  RIGHT CLICK / X: CCW  |  D-PAD: SELECT  |  ESC / B: DISCONNECT' }),
       this.nodesEl,
     );
 
@@ -227,6 +229,43 @@ export class TerminalPuzzleScreen {
 
   get isOpen(): boolean {
     return !this.root.hidden;
+  }
+
+  controller(frame: GamepadFrame): boolean {
+    if (!this.state || this.closing) return false;
+    if (this.locked) return true;
+    if (frame.pressed.has('B')) {
+      this.d.playSound('uiSelect');
+      this.cancel();
+      return true;
+    }
+    if (gamepadUsed(frame)) this.root.classList.add('controller-focus');
+    const direction = this.padNavigation.read(frame, false);
+    let index = this.tileBtns.indexOf(document.activeElement as HTMLButtonElement);
+    const hasCommand = direction || frame.pressed.has('A') || frame.pressed.has('X');
+    if (index < 0 && hasCommand) {
+      index = this.tileBtns.findIndex((button) => !button.disabled);
+    } else if (direction && index >= 0) {
+      const { cols, rows } = this.state.def;
+      const dx = direction === 'Left' ? -1 : direction === 'Right' ? 1 : 0;
+      const dy = direction === 'Up' ? -1 : direction === 'Down' ? 1 : 0;
+      let x = index % cols + dx;
+      let y = Math.floor(index / cols) + dy;
+      while (x >= 0 && x < cols && y >= 0 && y < rows) {
+        const next = y * cols + x;
+        if (!this.tileBtns[next]?.disabled) {
+          index = next;
+          break;
+        }
+        x += dx;
+        y += dy;
+      }
+    }
+    if (index < 0 || !hasCommand) return true;
+    this.tileBtns[index]?.focus({ preventScroll: true });
+    if (frame.pressed.has('A')) this.rotateTile(index, 1);
+    else if (frame.pressed.has('X')) this.rotateTile(index, -1);
+    return true;
   }
 
   get currentPuzzle(): CircuitPuzzleState | null {

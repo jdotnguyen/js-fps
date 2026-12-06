@@ -9,6 +9,7 @@ import { validateItemTable } from '../data/types/items.ts';
 import { validateUiText } from '../data/types/uiText.ts';
 import { validateScoreTable } from '../data/types/scores.ts';
 import { EventBus } from '../core/events.ts';
+import { GamepadInput, gamepadUsed, startGamepadPolling } from '../core/gamepad.ts';
 import type { MemProbe } from '../core/memProbe.ts';
 import { SettingsStore, type Settings } from '../core/settings.ts';
 import { persistentStore } from '../core/storage.ts';
@@ -64,6 +65,8 @@ function showBootError(err: unknown): void {
  */
 export async function bootApp(): Promise<void> {
   const splash = startSplash(document.querySelector<HTMLElement>('#splash'));
+  const gamepad = new GamepadInput();
+  let stopGamepad: (() => void) | undefined;
   try {
     const launch = parseLaunchPlan(location.search);
     readDetailFlag(location.search);
@@ -334,6 +337,7 @@ export async function bootApp(): Promise<void> {
               settings: () => settings.get(),
               skipKeys: keymap.skipCutscene,
               skipLabel: keyLabel(keymap.skipCutscene[0] ?? 'Space'),
+              gamepad,
               clips,
             });
       },
@@ -351,6 +355,7 @@ export async function bootApp(): Promise<void> {
             settings,
             saves,
             keymap,
+            gamepad,
             difficulties,
             itemTable,
             uiText,
@@ -382,6 +387,35 @@ export async function bootApp(): Promise<void> {
         );
       },
     });
+
+    let controllerMenusReady = false;
+    gamepad.onFrame((frame) => {
+      if (credits?.visible) {
+        if (frame.pressed.has('B')) {
+          gamepad.quarantine();
+          credits.hide();
+        }
+        return true;
+      }
+      if (!controllerMenusReady || !menu.visible || menuRoot.classList.contains('signal-loss')) return;
+      if (gamepadUsed(frame)) idle.touch();
+      if (frame.pressed.has('A') || frame.pressed.has('B') || frame.pressed.has('Menu')) gamepad.quarantine();
+      if (frame.pressed.has('Menu') && coordinator.active?.game.mode === 'paused') coordinator.menuAdapter().resume();
+      else menu.controller(frame);
+      return true;
+    });
+    const usePointer = (): void => { gamepad.active = false; };
+    const preferKeyboardInMenu = (): void => {
+      if (menu.visible || coordinator.active?.game.mode === 'paused') usePointer();
+    };
+    addEventListener('pointerdown', usePointer, { capture: true });
+    addEventListener('keydown', preferKeyboardInMenu, { capture: true });
+    const stopPolling = startGamepadPolling(gamepad);
+    stopGamepad = () => {
+      stopPolling();
+      removeEventListener('pointerdown', usePointer, { capture: true });
+      removeEventListener('keydown', preferKeyboardInMenu, { capture: true });
+    };
 
     // Menu UI hover / click / open sounds.
     const menuControl = (t: EventTarget | null): HTMLElement | null =>
@@ -448,15 +482,18 @@ export async function bootApp(): Promise<void> {
       // Dev/sandbox URL: arm preload during the splash, then launch session loading immediately after.
       coordinator.armPreload();
       await splash.finish();
+      controllerMenusReady = true;
       splashOver();
       await coordinator.start({ kind: 'autoLoad', plan: launch.autoLoad });
     } else {
       coordinator.enterTitle();
       shellEvents.emit('game:booted', { at: performance.now() });
       await splash.finish();
+      controllerMenusReady = true;
       splashOver();
     }
   } catch (err: unknown) {
+    stopGamepad?.();
     splash.abort();
     showBootError(err);
   }

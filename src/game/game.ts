@@ -117,7 +117,7 @@ export class Game {
     this.d = deps;
     deps.events.on('input:pointerLock', ({ locked }) => {
       // Esc or alt-tab while playing releases the mouse: that is "pause".
-      if (!locked && this.mode === 'playing') this.pause();
+      if (!locked && !this.d.input.controllerActive && this.mode === 'playing') this.pause();
     });
     deps.events.on('player:died', () => this.gameOver());
   }
@@ -401,7 +401,7 @@ export class Game {
     }
     if (this.mode === 'playing') {
       if (this.flying) {
-        this.d.freeCam.look();
+        this.d.freeCam.look(frameDt);
         hud.hide();
         return;
       }

@@ -3,6 +3,7 @@ import type { Interactions } from '../actors/interaction.ts';
 import type { Navigator } from '../ai/nav.ts';
 import type { EventBus, EventName } from '../core/events.ts';
 import type { Input } from '../core/input.ts';
+import type { GamepadFrame } from '../core/gamepad.ts';
 import type { DifficultyPreset, DifficultyTable } from '../data/types/difficulty.ts';
 import type { ObjectiveDef, ObjectiveTable } from '../data/types/objectives.ts';
 import { BarkSystem, type BarkLine } from '../dialogue/barks.ts';
@@ -260,6 +261,10 @@ export class Guidance {
   /** The map screen is up. */
   get mapOpen(): boolean {
     return this.map?.isOpen ?? false;
+  }
+
+  controller(frame: GamepadFrame): void {
+    this.map?.controller(frame);
   }
 
   /** Fixed step while playing (and no tutorial pop-up is blocking). */

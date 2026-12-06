@@ -4,6 +4,7 @@
  * and the intro use). Both are removed once they are done.
  */
 import { SkipHold } from '../script/skipHold.ts';
+import { XBOX_ACTIONS, type GamepadInput } from '../core/gamepad.ts';
 import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import type { OpeningRunDeps, OpeningSkip } from './openingCinematic.ts';
 
@@ -46,6 +47,7 @@ export interface OpeningSkipOptions {
   settings(): { skipHoldSeconds: number; skipAssist: boolean };
   keys(): readonly string[];
   label(): string;
+  gamepad?: GamepadInput;
 }
 
 /** Hold the skip key for the skip hold time (or, with assist on, press it once) to skip. */
@@ -60,6 +62,7 @@ export function createOpeningSkip(o: OpeningSkipOptions): OpeningSkip {
       const ui = new CutsceneUi(host);
       const hold = new SkipHold();
       let held = false;
+      let padHeld = false;
       let pressed = false;
       let hint = 0;
       let raf = 0;
@@ -71,7 +74,7 @@ export function createOpeningSkip(o: OpeningSkipOptions): OpeningSkip {
         const dt = Math.min(1, Math.max(0, (now - last) / 1000));
         last = now;
         const { skipHoldSeconds: seconds, skipAssist: assist } = o.settings();
-        const fired = hold.update(dt, { held, pressed }, { seconds, assist });
+        const fired = hold.update(dt, { held: held || padHeld, pressed }, { seconds, assist });
         pressed = false;
         hint = Math.max(0, hint - dt);
         if (fired) {
@@ -83,7 +86,7 @@ export function createOpeningSkip(o: OpeningSkipOptions): OpeningSkip {
         const label = o.label();
         const text = hold.armed ? `Skipping… press [${label}] again to cancel` : assist ? `Press [${label}] to skip` : `Hold [${label}] to skip`;
         ui.setSkip(hint > 0 || hold.progress > 0 || hold.armed, text, hold.progress);
-        if (hint > 0 || hold.progress > 0 || hold.armed || held) raf = requestAnimationFrame(frame);
+        if (hint > 0 || hold.progress > 0 || hold.armed || held || padHeld) raf = requestAnimationFrame(frame);
       };
       const wake = (): void => {
         if (done || raf !== 0) return;
@@ -103,6 +106,17 @@ export function createOpeningSkip(o: OpeningSkipOptions): OpeningSkip {
       };
       addEventListener('keydown', onKey, true);
       addEventListener('keyup', onKey, true);
+      o.gamepad?.quarantine();
+      const offPad = o.gamepad?.onFrame((state) => {
+        const button = XBOX_ACTIONS.skipCutscene!;
+        const down = state.down.has(button);
+        const edge = state.pressed.has(button);
+        if (done || (down === padHeld && !edge)) return;
+        padHeld = down;
+        pressed ||= edge;
+        hint = HINT;
+        wake();
+      });
       const offActivity = ui.onActivity(() => {
         hint = HINT;
         wake();
@@ -113,6 +127,8 @@ export function createOpeningSkip(o: OpeningSkipOptions): OpeningSkip {
         removeEventListener('keydown', onKey, true);
         removeEventListener('keyup', onKey, true);
         offActivity();
+        offPad?.();
+        o.gamepad?.quarantine();
         host.remove();
         off = null;
       };

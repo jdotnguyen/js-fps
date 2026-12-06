@@ -1,9 +1,10 @@
-import type { Action, Keymap } from '../data/types/keymap.ts';
+import { ACTIONS, type Action, type Keymap } from '../data/types/keymap.ts';
 import type { EventBus } from './events.ts';
+import { EMPTY_GAMEPAD, XBOX_ACTIONS, type GamepadFrame, type GamepadInput } from './gamepad.ts';
 import { requestNativePointerLock } from './pointerLock.ts';
 
 /**
- * Keyboard + mouse input with pointer lock. Edge states (pressed/released) are
+ * Keyboard, mouse, and controller actions. Edge states (pressed/released) are
  * per simulation step: call `endStep()` after each fixed update so a press is
  * seen exactly once. Mouse look deltas are per rendered frame: `consumeLook()`.
  */
@@ -11,17 +12,24 @@ export class Input {
   locked = false;
   private readonly target: HTMLElement;
   private readonly keymap: Keymap;
+  private readonly gamepad: GamepadInput | undefined;
   private readonly down = new Set<string>();
-  private readonly pressed = new Set<string>();
-  private readonly released = new Set<string>();
+  private readonly pressed = new Set<Action>();
+  private readonly released = new Set<Action>();
+  private readonly padPressed = new Set<Action>();
+  private readonly padReleased = new Set<Action>();
+  private pad = EMPTY_GAMEPAD;
+  private padCutscene = false;
+  private sprintToggled = false;
   private lookX = 0;
   private lookY = 0;
   private wheelDelta = 0;
   private readonly cleanup: Array<() => void> = [];
 
-  constructor(target: HTMLElement, keymap: Keymap, events: EventBus) {
+  constructor(target: HTMLElement, keymap: Keymap, events: EventBus, gamepad?: GamepadInput) {
     this.target = target;
     this.keymap = keymap;
+    this.gamepad = gamepad;
 
     const listen = <K extends keyof WindowEventMap>(
       type: K,
@@ -55,6 +63,7 @@ export class Input {
     // pointerlockchange fires on document (DocumentEventMap), not window.
     const onLockChange = (): void => {
       this.locked = document.pointerLockElement === this.target;
+      if (this.locked && this.gamepad) this.gamepad.active = false;
       if (!this.locked) this.reset();
       events.emit('input:pointerLock', { locked: this.locked });
     };
@@ -62,30 +71,91 @@ export class Input {
     this.cleanup.push(() => document.removeEventListener('pointerlockchange', onLockChange));
   }
 
+  get controllerActive(): boolean {
+    return this.gamepad?.active ?? false;
+  }
+
   requestLock(): void {
-    if (!this.locked) requestNativePointerLock(this.target);
+    if (!this.locked && !this.controllerActive) requestNativePointerLock(this.target);
+  }
+
+  setGamepad(frame: GamepadFrame, cutscene = false): void {
+    const previous = this.pad;
+    const wasSprinting = this.sprintToggled;
+    const oldCutscene = this.padCutscene;
+    this.pad = frame;
+    this.padCutscene = cutscene;
+    if (!frame.connected) {
+      this.padPressed.clear();
+      this.padReleased.clear();
+      this.sprintToggled = false;
+    } else if (!cutscene && frame.pressed.has('LS')) {
+      this.sprintToggled = !this.sprintToggled;
+    }
+    for (const action of ACTIONS) {
+      const before = this.keyboardDown(action) || this.padDown(action, previous, wasSprinting, oldCutscene);
+      this.recordEdge(action, before, this.padPressed, this.padReleased);
+    }
+  }
+
+  clearControllerSprint(): void {
+    this.sprintToggled = false;
+  }
+
+  get controllerSprinting(): boolean {
+    return this.sprintToggled;
+  }
+
+  private padDown(action: Action, frame = this.pad, sprint = this.sprintToggled, cutscene = this.padCutscene): boolean {
+    if (action === 'sprint') return !cutscene && sprint;
+    if (action === 'skipCutscene') return cutscene && frame.down.has('A');
+    if (cutscene && action === 'jump') return false;
+    if (action === 'moveForward') return frame.move.y < 0;
+    if (action === 'moveBack') return frame.move.y > 0;
+    if (action === 'moveLeft') return frame.move.x < 0;
+    if (action === 'moveRight') return frame.move.x > 0;
+    const button = XBOX_ACTIONS[action];
+    return button !== undefined && frame.down.has(button);
+  }
+
+  private keyboardDown(action: Action): boolean {
+    return this.keymap[action].some((code) => this.down.has(code));
   }
 
   isDown(action: Action): boolean {
-    return this.keymap[action].some((c) => this.down.has(c));
+    return this.keyboardDown(action) || this.padDown(action);
   }
 
   wasPressed(action: Action): boolean {
-    return this.keymap[action].some((c) => this.pressed.has(c));
+    return this.pressed.has(action) || this.padPressed.has(action);
   }
 
   wasReleased(action: Action): boolean {
-    return this.keymap[action].some((c) => this.released.has(c));
+    return this.released.has(action) || this.padReleased.has(action);
   }
 
-  /** -1 / 0 / 1 from two opposing actions. */
+  controllerWasPressed(action: Action): boolean {
+    return this.padPressed.has(action);
+  }
+
+  /** Keyboard axes take precedence when the corresponding keys are held. */
   axis(negative: Action, positive: Action): number {
-    return (this.isDown(positive) ? 1 : 0) - (this.isDown(negative) ? 1 : 0);
+    const neg = this.keyboardDown(negative);
+    const pos = this.keyboardDown(positive);
+    if (neg || pos) return Number(pos) - Number(neg);
+    if (negative === 'moveBack' && positive === 'moveForward') return -this.pad.move.y;
+    if (negative === 'moveLeft' && positive === 'moveRight') return this.pad.move.x;
+    return Number(this.padDown(positive)) - Number(this.padDown(negative));
   }
 
-  /** Mouse movement since the last call, in pixels. */
-  consumeLook(): { x: number; y: number } {
-    const out = { x: this.lookX, y: this.lookY };
+  get controllerLooking(): boolean {
+    return this.pad.look.x !== 0 || this.pad.look.y !== 0;
+  }
+
+  /** Mouse movement plus stick turning over this rendered frame, in equivalent pixels. */
+  consumeLook(frameDt = 0): { x: number; y: number } {
+    const stickRate = 1400;
+    const out = { x: this.lookX + this.pad.look.x * stickRate * frameDt, y: this.lookY + this.pad.look.y * stickRate * frameDt };
     this.lookX = 0;
     this.lookY = 0;
     return out;
@@ -101,6 +171,8 @@ export class Input {
   endStep(): void {
     this.pressed.clear();
     this.released.clear();
+    this.padPressed.clear();
+    this.padReleased.clear();
   }
 
   dispose(): void {
@@ -109,17 +181,31 @@ export class Input {
   }
 
   private press(code: string): void {
-    if (!this.down.has(code)) this.pressed.add(code);
-    this.down.add(code);
+    this.updateKey(code, true);
   }
 
   private release(code: string): void {
-    if (this.down.delete(code)) this.released.add(code);
+    this.updateKey(code, false);
+  }
+
+  private updateKey(code: string, down: boolean): void {
+    if (this.down.has(code) === down) return;
+    const changed = ACTIONS.filter((action) => this.keymap[action].includes(code));
+    const before = changed.map((action) => this.isDown(action));
+    if (down) this.down.add(code);
+    else this.down.delete(code);
+    changed.forEach((action, index) => this.recordEdge(action, before[index]!));
+  }
+
+  private recordEdge(action: Action, before: boolean, pressed = this.pressed, released = this.released): void {
+    const after = this.isDown(action);
+    if (after && !before) pressed.add(action);
+    else if (!after && before) released.add(action);
   }
 
   private reset(): void {
-    for (const c of this.down) this.released.add(c);
-    this.down.clear();
+    for (const code of this.down) this.release(code);
+    this.pressed.clear();
     this.lookX = 0;
     this.lookY = 0;
   }

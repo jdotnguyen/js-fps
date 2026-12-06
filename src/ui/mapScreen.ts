@@ -1,4 +1,5 @@
 import type { EventBus } from '../core/events.ts';
+import { EMPTY_GAMEPAD, GamepadNavigation, gamepadUsed, type GamepadFrame } from '../core/gamepad.ts';
 import { h } from './dom.ts';
 import { gateLabel, MAP_DECK_H, wingLabels, type MapDoor, type MapModel, type MapState, type MapVent, type P2 } from './mapModel.ts';
 import type { ObjectiveTracker } from './objectives.ts';
@@ -244,6 +245,40 @@ export class MapScreen {
     if (this.isOpen) this.layout(false);
   };
 
+  private readonly padNavigation = new GamepadNavigation();
+  private readonly padPan = new GamepadNavigation();
+
+  controller(frame: GamepadFrame): void {
+    if (!this.isOpen) return;
+    if (frame.pressed.has('B') || frame.pressed.has('View')) {
+      this.close();
+      return;
+    }
+    if (frame.pressed.has('Y')) this.centre();
+    if (frame.pressed.has('RT')) this.zoom(1.25);
+    if (frame.pressed.has('LT')) this.zoom(0.8);
+    if (gamepadUsed(frame)) this.root.classList.add('controller-focus');
+    const focusDirection = this.padNavigation.read(frame, false);
+    const active = document.activeElement;
+    if (focusDirection) {
+      const buttons = [...this.root.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+      const index = buttons.indexOf(active as HTMLButtonElement);
+      const step = focusDirection === 'Up' || focusDirection === 'Left' ? -1 : 1;
+      const next = index < 0 ? (step > 0 ? 0 : buttons.length - 1) : (index + step + buttons.length) % buttons.length;
+      buttons[next]?.focus();
+    } else if (frame.pressed.has('A') && active instanceof HTMLButtonElement && this.root.contains(active)) {
+      active.click();
+    }
+    const direction = this.padPan.read({ ...frame, down: EMPTY_GAMEPAD.down });
+    if (direction) {
+      const step = 60;
+      const x = direction === 'Left' ? step : direction === 'Right' ? -step : 0;
+      const y = direction === 'Up' ? step : direction === 'Down' ? -step : 0;
+      this.view.pan(x, y);
+      this.draw();
+    }
+  }
+
   dispose(): void {
     removeEventListener('resize', this.onResize);
     this.root.remove();
@@ -255,7 +290,7 @@ export class MapScreen {
 
   open(): void {
     const keys = this.d.mapKeys().map((c) => c.replace(/^(Key|Digit)/, '')).join(' / ') || 'M';
-    (this.root.querySelector('.map-close-hint') as HTMLElement).textContent = `${keys} or Esc to close`;
+    (this.root.querySelector('.map-close-hint') as HTMLElement).textContent = `${keys} / Esc / View / B to close`;
     this.restoreFocus = document.activeElement;
     this.root.hidden = false;
     this.root.classList.toggle('high-contrast', this.highContrast);

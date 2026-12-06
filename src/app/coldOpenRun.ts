@@ -6,6 +6,7 @@
 import type { AudioEngine } from '../audio/engine.ts';
 import type { ColdOpenRun } from './coordinator.ts';
 import type { ColdOpenSpec } from '../data/types/coldOpen.ts';
+import type { GamepadInput } from '../core/gamepad.ts';
 import { ColdOpen, type ColdOpenClips } from '../ui/coldOpen.ts';
 
 /** The signal loss (coldOpen.css `.signal-loss`): about 1.2 s. */
@@ -24,6 +25,7 @@ export interface ColdOpenRunDeps {
   settings(): { subtitles: boolean; reducedMotion: boolean; reducedFlashing: boolean; skipHoldSeconds: number; skipAssist: boolean };
   skipKeys: readonly string[];
   skipLabel: string;
+  gamepad?: GamepadInput;
   /** The starting episode's text and baked call (`coldOpen.json`, `coldOpenCall.json`). */
   spec: ColdOpenSpec;
   /** The episode's decoded clips (the title's preload when it holds them), or null when nothing was prepared. */
@@ -50,6 +52,7 @@ export function runColdOpen(d: ColdOpenRunDeps): ColdOpenRun {
     reducedMotion: s.reducedMotion,
     reducedFlashing: s.reducedFlashing,
     skip: { seconds: s.skipHoldSeconds, assist: s.skipAssist, keys: d.skipKeys, label: d.skipLabel },
+    ...(d.gamepad ? { gamepad: d.gamepad } : {}),
     onEnd: (how) => settle(how),
   });
 

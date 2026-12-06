@@ -1,4 +1,5 @@
 import type { EventBus } from '../core/events.ts';
+import { GamepadNavigation, type GamepadFrame } from '../core/gamepad.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import type { DocumentTable } from '../data/types/documents.ts';
 import { h } from './dom.ts';
@@ -37,6 +38,7 @@ export class DocumentScreen {
   private readonly hint: HTMLElement;
   private readonly unsubs: Array<() => void> = [];
   private openId: string | null = null;
+  private readonly padNavigation = new GamepadNavigation();
 
   constructor(deps: DocumentScreenDeps) {
     this.d = deps;
@@ -70,6 +72,15 @@ export class DocumentScreen {
     return this.openId;
   }
 
+  controller(frame: GamepadFrame): void {
+    if (!this.isOpen) return;
+    if (frame.pressed.has('B')) this.putDown();
+    else {
+      const direction = this.padNavigation.read(frame);
+      if (direction === 'Up' || direction === 'Down') this.paper.scrollTop += direction === 'Down' ? 60 : -60;
+    }
+  }
+
   open(id: string): void {
     const doc = this.d.documents[id];
     if (!doc) {
@@ -80,7 +91,7 @@ export class DocumentScreen {
     this.openId = id;
     this.titleEl.textContent = doc.title;
     this.bodyEl.textContent = doc.lines.join('\n');
-    this.hint.textContent = doc.kind === 'map' ? '[E] / [Esc]  Close terminal' : '[E] / [Esc]  Put it down';
+    this.hint.textContent = doc.kind === 'map' ? '[E] / [Esc] / [B]  Close terminal' : '[E] / [Esc] / [B]  Put it down';
     this.paper.className = `doc-paper doc-${doc.kind ?? 'memo'}`;
     this.root.hidden = false;
     this.root.focus({ preventScroll: true });

@@ -42,10 +42,10 @@ export class PlayerHud {
   private operatePrompt: string | null = null;
   private readonly visor: VisorHud;
 
-  constructor(root: HTMLElement, prompt: HTMLElement, interactKey: string, timers: Pick<SceneTimers, 'after'>) {
+  constructor(root: HTMLElement, prompt: HTMLElement, interactKey: string, timers: Pick<SceneTimers, 'after'>, controllerKey?: string) {
     this.timers = timers;
     this.prompt = prompt;
-    this.keyLabel = keyLabel(interactKey);
+    this.keyLabel = controllerKey ? `${keyLabel(interactKey)} / ${controllerKey}` : keyLabel(interactKey);
     this.fade = document.createElement('div');
     this.fade.className = 'screen-fade';
     this.hint = document.createElement('div');

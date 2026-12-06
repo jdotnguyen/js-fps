@@ -679,7 +679,10 @@ export class Player {
         if (mode === 'slow') speed *= T.slowScale;
         if (this.hitSlow > 0) speed *= T.hitSlowScale;
       }
+      speed *= Math.min(1, len);
+      if (input.controllerSprinting && !canSprint) input.clearControllerSprint();
     }
+    if (input.controllerSprinting && (this.walkTarget || mode === 'locked' || dead)) input.clearControllerSprint();
     if (!this.walkTarget && (mode === 'locked' || dead)) this.sprinting = false;
     // A scripted walk, going down or dying stands him up.
     if (this.walkTarget || dead || this.downed) this.crouching = this.standQueued = false;
@@ -919,7 +922,7 @@ export class Player {
 
   /** Mouse look, look assist and look clamp. Call once per rendered frame. */
   look(frameDt: number): void {
-    const { x, y } = this.d.input.consumeLook();
+    const { x, y } = this.d.input.consumeLook(frameDt);
     const mode = this.control.state.look;
     const s = this.d.settings();
     if (this.framing && !this.grabbed) {

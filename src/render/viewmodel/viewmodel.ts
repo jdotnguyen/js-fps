@@ -637,21 +637,21 @@ export class Viewmodel {
     this.sprintBlend = approach(this.sprintBlend, player.sprinting ? 1 : 0, dt / 0.18);
     this.cooldown = Math.max(0, this.cooldown - dt);
 
-    const fireDown = input.isDown('fire') && input.locked;
+    const fireDown = input.isDown('fire') && (input.locked || input.controllerActive);
     const rDown = input.isDown('reload');
     const d1 = input.isDown('weapon1');
     const d2 = input.isDown('weapon2');
     if (active && this.holster < 0.4) {
       const wheel = input.consumeWheel();
-      if (d1 && !this.prev1) this.requestSwitch('pistol');
-      if (d2 && !this.prev2) this.requestSwitch('shotgun');
+      if ((d1 && !this.prev1) || (input.controllerActive && input.controllerWasPressed('weapon1'))) this.requestSwitch('pistol');
+      if ((d2 && !this.prev2) || (input.controllerActive && input.controllerWasPressed('weapon2'))) this.requestSwitch('shotgun');
       if (wheel !== 0) this.requestSwitch(this.current === 'pistol' ? 'shotgun' : 'pistol');
     }
     // A restart to before the armory takes the shotgun back out of Jay's hands.
     if (!this.owns(this.current) && this.pending === null) this.requestSwitch('pistol');
     if (active && this.holster < 0.4) {
-      if (rDown && !this.prevR) this.startReload();
-      if (fireDown && !this.prevFire) this.tryFire();
+      if ((rDown && !this.prevR) || (input.controllerActive && input.controllerWasPressed('reload'))) this.startReload();
+      if ((fireDown && !this.prevFire) || (input.controllerActive && input.controllerWasPressed('fire'))) this.tryFire();
     }
     this.prevFire = fireDown;
     this.prevR = rDown;

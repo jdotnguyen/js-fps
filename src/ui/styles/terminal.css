@@ -557,3 +557,4 @@
   color: #03150b;
   background: #39ff9e;
 }
+.term-screen.controller-focus :is(.term-tile, .term-sb-row):focus { outline: 2px solid currentColor; outline-offset: 2px; }

@@ -6,6 +6,7 @@
  * clock and every text node fades by CSS from the same start, so the session loading underneath cannot hitch it.
  * JavaScript wakes only at the end, on a skip, and to fill the skip prompt while the key is held. Styles: coldOpen.css.
  */
+import { XBOX_ACTIONS, type GamepadInput } from '../core/gamepad.ts';
 import { SkipHold } from '../script/skipHold.ts';
 import type { ColdOpenSpec } from '../data/types/coldOpen.ts';
 import { buildTimeline, FADE, type ColdOpenTimeline } from './coldOpenTimeline.ts';
@@ -38,6 +39,7 @@ export interface ColdOpenOptions {
   reducedMotion: boolean;
   reducedFlashing: boolean;
   skip: { seconds: number; assist: boolean; keys: readonly string[]; label: string };
+  gamepad?: GamepadInput;
   /** `ended`: the card ("THREE DAYS LATER") has faded to black. `skipped`: a full hold. Called once. */
   onEnd(reason: 'ended' | 'skipped'): void;
 }
@@ -67,6 +69,8 @@ export class ColdOpen {
   private pressed = false;
   private done = false;
   private offActivity: (() => void) | null = null;
+  private offGamepad: (() => void) | null = null;
+  private padHeld = false;
 
   constructor(parent: HTMLElement, opts: ColdOpenOptions) {
     this.opts = opts;
@@ -120,6 +124,17 @@ export class ColdOpen {
     this.endTimer = setTimeout(() => this.finish('ended'), (t.total + audioLead) * 1000);
     addEventListener('keydown', this.onKey, true);
     addEventListener('keyup', this.onKey, true);
+    this.opts.gamepad?.quarantine();
+    this.offGamepad = this.opts.gamepad?.onFrame((frame) => {
+      const button = XBOX_ACTIONS.skipCutscene!;
+      const held = frame.down.has(button);
+      const pressed = frame.pressed.has(button);
+      if (held === this.padHeld && !pressed) return;
+      this.padHeld = held;
+      this.pressed ||= pressed;
+      this.hint = HINT;
+      this.wake();
+    }) ?? null;
     this.offActivity = this.skipUi.onActivity(() => {
       this.hint = HINT;
       this.wake();
@@ -145,6 +160,7 @@ export class ColdOpen {
   private finish(reason: 'ended' | 'skipped'): void {
     if (this.done) return;
     this.done = true;
+    this.opts.gamepad?.quarantine();
     this.clearTimers();
     this.skipUi.setSkip(false, '', 0);
     this.opts.onEnd(reason);
@@ -159,6 +175,8 @@ export class ColdOpen {
     removeEventListener('keyup', this.onKey, true);
     this.offActivity?.();
     this.offActivity = null;
+    this.offGamepad?.();
+    this.offGamepad = null;
   }
 
   private stopAudio(seconds: number): void {
@@ -205,14 +223,15 @@ export class ColdOpen {
     const dt = Math.min(1, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     if (this.step(dt)) return;
-    if (this.hint > 0 || this.hold.progress > 0 || this.hold.armed || this.held) this.raf = requestAnimationFrame(this.frame);
+    if (this.hint > 0 || this.hold.progress > 0 || this.hold.armed || this.held || this.padHeld) this.raf = requestAnimationFrame(this.frame);
     else this.skipUi.setSkip(false, '', 0);
   };
 
   /** One step of the skip hold; true when it fired. Exposed for tests through `stepSkip`. */
   private step(dt: number): boolean {
-    const { seconds, assist, label } = this.opts.skip;
-    const fired = this.hold.update(dt, { held: this.held, pressed: this.pressed }, { seconds, assist });
+    const { seconds, assist } = this.opts.skip;
+    const label = this.opts.gamepad ? `${this.opts.skip.label} / ${XBOX_ACTIONS.skipCutscene}` : this.opts.skip.label;
+    const fired = this.hold.update(dt, { held: this.held || this.padHeld, pressed: this.pressed }, { seconds, assist });
     this.pressed = false;
     this.hint = Math.max(0, this.hint - dt);
     if (fired) {

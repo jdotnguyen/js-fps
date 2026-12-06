@@ -16,6 +16,7 @@ import { createDebugTools, type DebugTools } from '../core/debug.ts';
 import { EventBus } from '../core/events.ts';
 import { FreeCamera } from '../core/freeCamera.ts';
 import { Input } from '../core/input.ts';
+import { EMPTY_GAMEPAD, GamepadNavigation, gamepadUsed, XBOX_ACTIONS, type GamepadInput } from '../core/gamepad.ts';
 import { Loop } from '../core/loop.ts';
 import type { MemProbe } from '../core/memProbe.ts';
 import { Rng } from '../core/rng.ts';
@@ -197,6 +198,7 @@ export interface SessionShellDeps {
   settings: SettingsStore;
   saves: SaveStore;
   keymap: Keymap;
+  gamepad?: GamepadInput;
   difficulties: DifficultyTable;
   itemTable: ItemTable;
   uiText: UiText;
@@ -1076,7 +1078,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
 
     camera.position.copy(world.spawn.position);
-    input = new Input(canvas, keymap, events);
+    input = new Input(canvas, keymap, events, shell.gamepad);
     const freeCam = new FreeCamera(camera, input, () => settings.get());
     freeCam.yaw = world.spawn.yaw;
     freeCam.speed = 2.5;
@@ -1141,8 +1143,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     toasts = new Toasts(document.body);
     // Delays counted in play time: stepped by the fixed loop, so a frozen scene holds them (game-pause).
     const sceneTimers = new SceneTimers();
-    const hud = new PlayerHud(uiRoot, el<HTMLElement>('#interact'), keymap.interact[0] ?? 'KeyE', sceneTimers);
-    hud.connect({ events, camera, settings, reloadKey: keyLabel(keymap.reload[0] ?? 'KeyR') });
+    const hud = new PlayerHud(uiRoot, el<HTMLElement>('#interact'), keymap.interact[0] ?? 'KeyE', sceneTimers, XBOX_ACTIONS.interact);
+    hud.connect({ events, camera, settings, reloadKey: `${keyLabel(keymap.reload[0] ?? 'KeyR')} / ${XBOX_ACTIONS.reload}` });
     cleanups.push(() => hud.dispose());
     // The visor boots up when play starts: after the opening, a load or a checkpoint restore (visor-hud D11).
     events.on('sequence:ended', ({ id, cancelled }) => {
@@ -1157,7 +1159,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       hud,
       ui: new CutsceneUi(uiRoot),
       timers: sceneTimers,
-      skipKeyLabel: () => keyLabel(keymap.skipCutscene[0] ?? 'Space'),
+      skipKeyLabel: () => `${keyLabel(keymap.skipCutscene[0] ?? 'Space')} / ${XBOX_ACTIONS.skipCutscene}`,
       hasIntro: () => level?.anchor('post_front') != null,
     });
 
@@ -1226,6 +1228,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       flashlightOn: () => flashlight.on,
       focusId: () => interactions.focus?.target.id ?? null,
       onSpotlight: (on) => setWayfindingSpotlight?.(on),
+      onControllerDismiss: () => {
+        shell.gamepad?.quarantine();
+        input?.setGamepad(EMPTY_GAMEPAD);
+      },
     });
 
     gore = new GoreSystem(new Rng('game-gore'), level ? (x, z) => level!.floorAt(x, z) : undefined);
@@ -1602,6 +1608,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           // A tutorial card over the close-up holds it: its dismissing [E] must not also step back.
           playing: () => game.mode === 'playing' && !game.flying && !tutorials.blocking,
           locked: () => input?.locked ?? false,
+          controllerActive: () => input?.controllerActive ?? false,
           player,
           camera,
           setPrompt: (text) => hud.setOperatePrompt(text),
@@ -1612,7 +1619,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (chemOperate.handles.length) void audio.loadSamples({ names: [...CHEM_SYNTH_SAMPLES], concurrency: 3 });
     }
     const stepPhysics = (dt: number): void => {
-      freightThrows?.update(dt, player.alive && player.control.state.interact && input!.locked && input!.wasPressed('fire'), input!.isDown('fire'));
+      freightThrows?.update(dt, player.alive && player.control.state.interact && (input!.locked || input!.controllerActive) && input!.wasPressed('fire'), input!.isDown('fire'));
       if (!physicsWorld) return;
       if (pusher) {
         wakeDebris?.wakeNear(player.body, DEFAULT_MOTOR.radius + 0.8);
@@ -2986,7 +2993,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const updatePrompt = (): void => {
       if (disposed || !input) return;
       prompt.textContent = 'Click to continue · WASD move · Shift sprint · RMB aim · F flashlight · E use · V shove · Esc pause';
-      prompt.hidden = !(game.mode === 'playing' && !input.locked);
+      prompt.hidden = !(game.mode === 'playing' && !input.locked && !input.controllerActive);
     };
     events.on('input:pointerLock', updatePrompt);
     events.on('game:mode', updatePrompt);
@@ -3006,6 +3013,67 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     };
     addEventListener('keydown', onEscapePause);
     cleanups.push(() => removeEventListener('keydown', onEscapePause));
+
+    if (shell.gamepad) {
+      const pad = shell.gamepad;
+      let lastController = input.controllerActive;
+      let wasSkippable = false;
+      const deathNavigation = new GamepadNavigation();
+      const transition = (): void => {
+        pad.quarantine();
+        input?.setGamepad(EMPTY_GAMEPAD);
+      };
+      cleanups.push(
+        events.on('game:mode', transition),
+        events.on('chem:opened', transition),
+        events.on('chem:closed', transition),
+        events.on('sequence:ended', () => { if (wasSkippable && !sequences?.skippable) transition(); }),
+        pad.onFrame((frame) => {
+          if (input?.locked && gamepadUsed(frame)) document.exitPointerLock?.();
+          if (lastController !== pad.active) {
+            lastController = pad.active;
+            updatePrompt();
+          }
+          if (!input || held) return;
+          if (freightDeathOverlay) {
+            const buttons = Array.from(freightDeathOverlay.querySelectorAll('button'));
+            if (deathNavigation.read(frame)) {
+              const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              buttons[(index + 1) % buttons.length]?.focus();
+            }
+            if (frame.pressed.has('A')) {
+              transition();
+              (buttons.find((button) => button === document.activeElement) ?? buttons[0])?.click();
+            }
+            return;
+          }
+          if (game.mode === 'paused') {
+            if (documentScreen.isOpen) documentScreen.controller(frame);
+            else if (guidance?.mapOpen) guidance.controller(frame);
+            else if (!terminalScreen.controller(frame)) switchboardScreen.controller(frame);
+            return;
+          }
+          if (game.mode !== 'playing') return;
+          if (frame.pressed.has('Menu')) {
+            game.pause();
+            return;
+          }
+          if (chemOperate?.active && !tutorials.blocking) {
+            chemOperate.controller(frame);
+            return;
+          }
+          const skippable = sequences?.skippable ?? false;
+          if (wasSkippable !== skippable && frame.down.has('A') && !frame.pressed.has('A')) {
+            pad.quarantine();
+            input.setGamepad({ ...frame, down: new Set([...frame.down].filter((button) => button !== 'A')) }, skippable);
+            wasSkippable = skippable;
+            return;
+          }
+          wasSkippable = skippable;
+          input.setGamepad(frame, wasSkippable);
+        }),
+      );
+    }
 
     const onResize = (): void => {
       if (!renderer || !post) return;
@@ -3481,7 +3549,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             subtitles: () => settings.get().subtitles,
           };
         },
-        skip: createOpeningSkip({ parent: document.body, settings: () => settings.get(), keys: () => keymap.skipCutscene, label: () => keyLabel(keymap.skipCutscene[0] ?? 'Space') }),
+        skip: createOpeningSkip({
+          parent: document.body,
+          settings: () => settings.get(),
+          keys: () => keymap.skipCutscene,
+          label: () => `${keyLabel(keymap.skipCutscene[0] ?? 'Space')} / ${XBOX_ACTIONS.skipCutscene}`,
+          ...(shell.gamepad ? { gamepad: shell.gamepad } : {}),
+        }),
         black: createOpeningBlack(document.body),
       });
       await opening.prepare();

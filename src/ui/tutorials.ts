@@ -1,4 +1,5 @@
 import type { EventBus } from '../core/events.ts';
+import { XBOX_ACTIONS, xboxButtonLabel } from '../core/gamepad.ts';
 import type { TutorialMode } from '../core/settings.ts';
 import type { KeyValueStore } from '../core/storage.ts';
 import { ACTIONS, type Action } from '../data/types/keymap.ts';
@@ -143,6 +144,7 @@ export function inputLabel(input: PromptInput, bindings: Bindings): string | nul
 export interface DescribedGroup {
   keys: string[];
   text: string;
+  xbox?: string;
 }
 
 function orList(keys: string[]): string {
@@ -151,8 +153,8 @@ function orList(keys: string[]): string {
 }
 
 /** What the pop-up shows and announces, built from the current bindings. */
-export function describePrompt(def: PromptDef, bindings: Bindings): { groups: DescribedGroup[]; sentence: string } {
-  const groups = def.groups.map((g) => {
+export function describePrompt(def: PromptDef, bindings: Bindings, xbox = false): { groups: DescribedGroup[]; sentence: string } {
+  const groups: DescribedGroup[] = def.groups.map((g) => {
     const keys = [...new Set(g.actions.map((a) => inputLabel(a, bindings) ?? 'Unbound'))];
     const text =
       g.actions.length === 1 && g.actions[0] === 'look'
@@ -160,20 +162,31 @@ export function describePrompt(def: PromptDef, bindings: Bindings): { groups: De
         : def.spotlight
           ? `Press ${orList(keys)} or click to ${g.verb}.`
           : `Press ${orList(keys)} to ${g.verb}.`;
-    return { keys, text };
+    if (!xbox) return { keys, text };
+    if (def.id === 'move') return { keys, text, xbox: 'Tilt the left stick to move.' };
+    if (def.id === 'look') return { keys, text, xbox: 'Tilt the right stick to look around.' };
+    const buttons = def.id === 'synthesizer'
+      ? [xboxButtonLabel(XBOX_ACTIONS.jump!)]
+      : [...new Set(g.actions.flatMap((action) => {
+          const button = action === 'look' ? undefined : XBOX_ACTIONS[action];
+          return button ? [xboxButtonLabel(button)] : [];
+        }))];
+    return { keys, text, ...(buttons.length ? { xbox: `Press ${orList(buttons)} to ${g.verb}.` } : {}) };
   });
   const bullets = (def.items ?? []).map((it) => `${it.heading}: ${it.detail}`).join(' ');
-  const parts = [def.title + '.', bullets, groups.map((g) => g.text).join(' ')].filter(Boolean);
+  const parts = [def.title + '.', bullets, ...groups.map((g) => g.xbox ? `Keyboard and mouse. ${g.text} Xbox. ${g.xbox}` : g.text)].filter(Boolean);
   return { groups, sentence: parts.join(' ') };
 }
 
 /** Hint text, or null when the action has no binding (the hint is then skipped). */
-export function describeHint(def: HintDef, bindings: Bindings): { key: string; text: string } | null {
+export function describeHint(def: HintDef, bindings: Bindings, xbox = false): { key: string; text: string; xbox?: string } | null {
   if (!isAction(def.action)) return null;
   const code = bindings(def.action)[0];
   if (code === undefined) return null;
   const key = codeLabel(code);
-  return { key, text: `${def.hold ? 'Hold' : 'Press'} ${key} to ${def.verb}.` };
+  const button = xbox ? XBOX_ACTIONS[def.action] : undefined;
+  const controller = button === 'LS' ? 'Click the left stick to sprint.' : button ? `Press ${xboxButtonLabel(button)} to ${def.verb}.` : undefined;
+  return { key, text: `${def.hold ? 'Hold' : 'Press'} ${key} to ${def.verb}.`, ...(controller ? { xbox: controller } : {}) };
 }
 
 /** "Seen" tutorials, per profile (ADR-0016). */

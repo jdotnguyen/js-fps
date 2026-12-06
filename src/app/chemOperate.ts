@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EventBus } from '../core/events.ts';
+import { GamepadNavigation, type GamepadFrame } from '../core/gamepad.ts';
 import type { ControlState } from '../actors/control.ts';
 import { wrapAngle } from '../actors/springs.ts';
 import { chemKeyAction, chemStateFor, chemVariant } from '../game/chemStation.ts';
@@ -37,6 +38,7 @@ export interface ChemOperateDeps {
   playing: () => boolean;
   /** The mouse is locked to the game. */
   locked: () => boolean;
+  controllerActive?: () => boolean;
   player: {
     readonly yaw: number;
     readonly pitch: number;
@@ -89,6 +91,8 @@ export class ChemOperate {
   /** `chem:operating` was emitted for the current close-up. */
   private announced = false;
   private hovered: THREE.Object3D | null = null;
+  private transfer = 0;
+  private readonly padNavigation = new GamepadNavigation();
   private readonly framePos = new THREE.Vector3();
   private readonly frameLook = new THREE.Vector3();
   private readonly eye = new THREE.Vector3();
@@ -142,6 +146,21 @@ export class ChemOperate {
     return this.current;
   }
 
+  controller(frame: GamepadFrame): void {
+    const synth = this.current?.synth;
+    if (!synth || !this.d.playing() || synth.isBusy()) return;
+    if (frame.pressed.has('B')) this.close();
+    else if (frame.pressed.has('X')) synth.triggerAction({ kind: 'reset' });
+    else {
+      const direction = this.padNavigation.read(frame, false);
+      if (direction) this.transfer = (this.transfer + (direction === 'Left' || direction === 'Up' ? 3 : 1)) % 4;
+      if (frame.pressed.has('A') && this.announced) {
+        const [from, to] = CONTROLLER_TRANSFERS[this.transfer]!;
+        synth.triggerAction({ kind: 'pour', from, to });
+      }
+    }
+  }
+
   /** Start operating machine `id` (its `[E]`). Only a ready machine opens. */
   open(id: string): void {
     if (this.current) return;
@@ -151,6 +170,7 @@ export class ChemOperate {
     h.operating = true;
     this.autoExit = -1;
     this.announced = false;
+    this.transfer = 0;
     const root = h.synth.root;
     root.updateWorldMatrix(true, false);
     const fov = THREE.MathUtils.clamp(this.d.camera.fov, 40, 110);
@@ -257,15 +277,22 @@ export class ChemOperate {
     const h = this.current!;
     let label: string | null = null;
     if (this.blend > 0.7) {
-      this.ray.setFromCamera(this.center, this.d.camera);
-      const hit = this.ray.intersectObjects(h.synth.hitMeshes, false)[0];
-      this.hovered = hit ? hit.object : null;
+      if (this.d.controllerActive?.()) {
+        const [from, to] = CONTROLLER_TRANSFERS[this.transfer]!;
+        this.hovered = h.synth.meshForAction({ kind: 'pour', from, to });
+      } else {
+        this.ray.setFromCamera(this.center, this.d.camera);
+        const hit = this.ray.intersectObjects(h.synth.hitMeshes, false)[0];
+        this.hovered = hit ? hit.object : null;
+      }
       label = h.synth.setHoveredMesh(this.hovered);
     }
     this.d.setPrompt(
       h.synth.isSolved() || h.synth.isBusy()
         ? ''
-        : label
+        : this.d.controllerActive?.()
+          ? `D-pad: select · [A] ${label?.replace(/ \[\d\]$/, '') ?? 'pour'} · [X] reset · [B] step back`
+          : label
           ? `[Click] ${label}`
           : 'Aim at a switch and click · [1-4] pour · [R] reset · [E] step back',
     );
@@ -277,3 +304,5 @@ export class ChemOperate {
     this.offs.length = 0;
   }
 }
+
+const CONTROLLER_TRANSFERS = [[0, 1], [1, 0], [1, 2], [2, 1]] as const;

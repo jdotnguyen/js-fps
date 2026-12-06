@@ -1,3 +1,4 @@
+import { GamepadNavigation, gamepadUsed, type GamepadFrame } from '../../core/gamepad.ts';
 import { h } from '../dom.ts';
 
 export interface Screen {
@@ -51,11 +52,13 @@ export class Menu {
   private stopEntrance: (() => void) | null = null;
   /** Set while the panel is closing: undoes the closing state. */
   private stopLeave: (() => void) | null = null;
+  private readonly padNavigation = new GamepadNavigation();
 
   constructor(root: HTMLElement, opts: MenuOptions = {}) {
     this.root = root;
     this.opts = opts;
     root.addEventListener('pointerdown', (e) => {
+      root.classList.remove('controller-focus');
       // A click on bare panel keeps focus inside the menu, or Esc (heard on the root) would go unheard.
       if (e.target instanceof HTMLElement && !e.target.closest('button, input, select, label')) {
         requestAnimationFrame(() => {
@@ -89,6 +92,39 @@ export class Menu {
   /** A screen is open. False as soon as a close starts, while the panel is still animating out. */
   get visible(): boolean {
     return !this.root.hidden && this.stack.length > 0;
+  }
+
+  controller(frame: GamepadFrame): void {
+    if (gamepadUsed(frame)) this.root.classList.add('controller-focus');
+    if (frame.pressed.has('B')) {
+      this.back();
+      return;
+    }
+    const direction = this.padNavigation.read(frame);
+    const focused = document.activeElement;
+    if (direction === 'Up' || direction === 'Down') this.moveFocus(direction === 'Down' ? 1 : -1);
+    else if (direction === 'Left' || direction === 'Right') {
+      const step = direction === 'Right' ? 1 : -1;
+      if (focused instanceof HTMLInputElement && focused.type === 'range') {
+        const value = focused.value;
+        if (step > 0) focused.stepUp();
+        else focused.stepDown();
+        if (focused.value !== value) {
+          focused.dispatchEvent(new Event('input', { bubbles: true }));
+          focused.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      } else if (focused instanceof HTMLSelectElement) {
+        const next = Math.max(0, Math.min(focused.options.length - 1, focused.selectedIndex + step));
+        if (next !== focused.selectedIndex) {
+          focused.selectedIndex = next;
+          focused.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      } else this.moveFocus(step);
+    }
+    if (frame.pressed.has('A') && !direction) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && this.root.contains(active)) active.click();
+    }
   }
 
   /** The entrance of the last `show`, kept through an animated close; a plain `hide` forgets it. */
@@ -198,7 +234,7 @@ export class Menu {
       screen.subtitle ? h('p', { class: 'menu-sub', text: screen.subtitle }) : null,
       ...screen.build(this),
     );
-    // Every screen above the root ends in a Back button (Esc does the same), so no screen needs its own.
+    // Every screen above the root ends in a Back button (Esc and B do the same), so no screen needs its own.
     if (this.stack.length > 1 && !screen.ownBack) {
       const back = h('button', { class: 'menu-btn small menu-back', type: 'button', text: 'Back' });
       back.addEventListener('click', () => this.back());

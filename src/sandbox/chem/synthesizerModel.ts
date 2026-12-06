@@ -332,6 +332,10 @@ export class BioSynthesizer3D {
     return true;
   }
 
+  meshForAction(action: SynthButtonAction): THREE.Object3D | null {
+    return this.buttons.find((button) => this.sameAction(button.action, action))?.hitMesh ?? null;
+  }
+
   private sameAction(a: SynthButtonAction, b: SynthButtonAction): boolean {
     if (a.kind !== b.kind) return false;
     if (a.kind === 'pour' && b.kind === 'pour') return a.from === b.from && a.to === b.to;

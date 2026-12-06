@@ -427,3 +427,4 @@
 /* The next-episode choice after the credits (episode-progression spec; D7). */
 .menu-panel.episode-next { width: min(720px, 92vw); }
 .episode-next .episode-art { margin: 0.6rem 0 1rem; }
+.controller-focus :is(button, select, input):focus { outline: 2px solid #9fd8e6; outline-offset: 2px; }
