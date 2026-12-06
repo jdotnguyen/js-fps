@@ -28,6 +28,7 @@ add an entry there, then generate it:
 | Footsteps | `npm run footsteps:generate -- --id <id>` | `public/assets/audio/footsteps/` |
 | Creature movement, cover strikes, arm swings, blind vocalisations, and passive loops | `npm run creatures:generate -- --id <id>` | `public/assets/audio/creatures/` |
 | Supply pickups: pistol rounds, shotgun shells, medkit | `npm run pickups:generate -- --id <id>` | `public/assets/audio/pickups/` |
+| The flashlight's on and off switch clicks (`flashlightOn`, `flashlightOff`; the synthesized `click` stays as the fallback until they load, and for doors and sequences). Same script, own output folder | `npm run pickups:generate -- --id flashlightOn1` | `public/assets/audio/player/` |
 | Episode 2 3D chemical synthesizer foley and lab bay ambience | `npm run chem:generate -- --id <id>` | `public/assets/audio/chem/` |
 | Infected-kill body sounds (bone crunches, tearing, the burst, blood on glass, drips, the creature), and the player's own hit impacts and low-health heartbeat, and a squadmate's stomp, shove and ankle-latch scrabble | `npm run gore:generate -- --id <id>` | `public/assets/audio/gore/` |
 | Spent-casing landings (brass and shotgun hulls, per floor surface). Its manifest mixes CC0 cuts, whose raw downloads live in `../audio-src/casings/`, with ElevenLabs prompts | `npm run casings:generate -- --id <id>` | `public/assets/audio/weapons/casings/` |
@@ -66,7 +67,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `footsteps.ts` | Boot steps and wading |
 | `impacts.ts` | Loose props and severed pieces hitting things |
 | `kills.ts` | Infected-kill body sounds and the R08 and Lab B scenes |
-| `player.ts` | The flashlight, supply pickups, hits on the player, the low-health heartbeat and breathing |
+| `player.ts` | The flashlight (its sampled on and off clicks, and the synthesized `click`), supply pickups, hits on the player, the low-health heartbeat and breathing |
 | `power.ts` | The station blackout and the R11 power bay |
 | `roomLife.ts` | Living-station room beds, emitters and room-life foley |
 | `squad.ts` | Giles and Okafor breaking free of the infected: the stomp, the shove and the ankle-latch scrabble (their hit impacts reuse `player.ts`) |

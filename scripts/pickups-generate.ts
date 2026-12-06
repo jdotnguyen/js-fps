@@ -1,7 +1,8 @@
 /**
  * ElevenLabs Sound Effects generator + ffmpeg timing/loudness fitter for supply pickups (add-pickup-sounds D2, D3).
  *
- * Generates the pistol-round, shotgun-shell and medkit pickup takes into `public/assets/audio/pickups/`, made mono,
+ * Generates the pistol-round, shotgun-shell and medkit pickup takes into `public/assets/audio/pickups/`, and the
+ * flashlight on and off clicks (ep01-playthrough-audit D19) into `public/assets/audio/player/`, made mono,
  * with leading silence trimmed so the sound lands on the pickup, and levelled to one loudness through a peak limiter:
  * the takes are mostly a sharp hit, too quiet in play when only peak-normalized.
  *
@@ -13,10 +14,11 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const OUT_DIR = join(ROOT, 'public/assets/audio/pickups');
+const PICKUPS_DIR = join(ROOT, 'public/assets/audio/pickups');
+const PLAYER_DIR = join(ROOT, 'public/assets/audio/player');
 const API_URL = 'https://api.elevenlabs.io/v1/sound-generation';
 const MODEL_ID = 'eleven_text_to_sound_v2';
 const OUTPUT_FORMAT = 'mp3_44100_128';
@@ -34,10 +36,22 @@ export interface PickupAudioSpec {
   file: string;
   promptInfluence: number;
   prompt: string;
+  /** Where the file is written; the pickups folder when absent. */
+  outDir?: string;
 }
 
-function takes(id: string, file: string, count: number, prompt: string): PickupAudioSpec[] {
-  return Array.from({ length: count }, (_, i) => ({ id: `${id}${i + 1}`, file: `${file}-${i + 1}.mp3`, promptInfluence: 0.65, prompt }));
+function takes(id: string, file: string, count: number, prompt: string, outDir?: string): PickupAudioSpec[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${id}${i + 1}`,
+    file: `${file}-${i + 1}.mp3`,
+    promptInfluence: 0.65,
+    prompt,
+    ...(outDir ? { outDir } : {}),
+  }));
+}
+
+function outPathOf(spec: PickupAudioSpec): string {
+  return join(spec.outDir ?? PICKUPS_DIR, spec.file);
 }
 
 export const PICKUP_AUDIO_MANIFEST: readonly PickupAudioSpec[] = [
@@ -58,6 +72,20 @@ export const PICKUP_AUDIO_MANIFEST: readonly PickupAudioSpec[] = [
     'pickup-medkit',
     2,
     'one quick hand grab of a soft padded nylon first aid pouch, brisk fabric rustle and a soft muffled pat of the case into the palm, single short close-up foley action, dry, no music, no voice, no electronic chime',
+  ),
+  ...takes(
+    'flashlightOn',
+    'flashlight-on',
+    2,
+    'one single crisp firm click of a tactile rubberised push-button switch on a heavy flashlight being pressed on, a short sharp snap in the hand, close-mic, dry, no reverb, no double click, no beep, no music, no voice',
+    PLAYER_DIR,
+  ),
+  ...takes(
+    'flashlightOff',
+    'flashlight-off',
+    2,
+    'one single soft low muted click of a tactile rubberised push-button switch on a heavy flashlight being pressed off, a short dull dampened thunk in the hand, close-mic, dry, no reverb, no double click, no beep, no music, no voice',
+    PLAYER_DIR,
   ),
 ];
 
@@ -136,12 +164,12 @@ function polishClip(inPath: string, outPath: string): void {
 }
 
 async function generateOne(spec: PickupAudioSpec, apiKey: string, force: boolean): Promise<'generated' | 'skipped'> {
-  const outPath = join(OUT_DIR, spec.file);
+  const outPath = outPathOf(spec);
   if (existsSync(outPath) && !force) {
     console.log(`[skip] ${spec.id.padEnd(12)} -> ${spec.file} (${probeAudio(outPath)})`);
     return 'skipped';
   }
-  mkdirSync(OUT_DIR, { recursive: true });
+  mkdirSync(dirname(outPath), { recursive: true });
   const res = await fetch(`${API_URL}?output_format=${encodeURIComponent(OUTPUT_FORMAT)}`, {
     method: 'POST',
     headers: {
@@ -175,7 +203,7 @@ async function main(): Promise<void> {
   const listOnly = args.includes('--list');
   if (args.includes('--relevel')) {
     for (const s of PICKUP_AUDIO_MANIFEST) {
-      const path = join(OUT_DIR, s.file);
+      const path = outPathOf(s);
       const source = `${path}.source.mp3`;
       renameSync(path, source);
       polishClip(source, path);
@@ -192,9 +220,9 @@ async function main(): Promise<void> {
     if (args[i] === '--id' && args[i + 1]) ids.push(args[++i]!);
   }
   if (listOnly || (!all && ids.length === 0)) {
-    console.log(`Pickup audio manifest (${PICKUP_AUDIO_MANIFEST.length} assets -> public/assets/audio/pickups/):\n`);
+    console.log(`Pickup audio manifest (${PICKUP_AUDIO_MANIFEST.length} assets -> public/assets/audio/pickups/ and player/):\n`);
     for (const s of PICKUP_AUDIO_MANIFEST) {
-      const exists = existsSync(join(OUT_DIR, s.file)) ? 'YES' : '---';
+      const exists = existsSync(outPathOf(s)) ? 'YES' : '---';
       console.log(`  [${exists}] ${s.id.padEnd(12)} ${s.file}`);
     }
     return;

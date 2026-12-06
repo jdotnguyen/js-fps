@@ -153,8 +153,11 @@ export class DemoRoomAudio {
     });
   }
 
-  flashlightClick(): void {
-    this.engine.play('click', { bus: 'ui', gain: 0.5 });
+  /** One press of the flashlight switch: the sampled on or off click once loaded, the synthesized `click` until then. */
+  flashlightClick(on = true): void {
+    const name = on ? 'flashlightOn' : 'flashlightOff';
+    if (this.engine.hasSound(name)) this.engine.play(name, { bus: 'ui', gain: 0.6 });
+    else this.engine.play('click', { bus: 'ui', gain: 0.5 });
   }
 
   stop(): void {

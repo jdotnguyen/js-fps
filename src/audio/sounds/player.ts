@@ -4,7 +4,7 @@ import type { Rng } from '../../core/rng.ts';
 import { Biquad, fadeEdges, makeBuf, normalize, TAU, white, type Buf } from '../dsp.ts';
 import { type SoundSpec } from '../synth.ts';
 
-/** Flashlight switch: two clicks. */
+/** Flashlight switch: two clicks. The fallback for the flashlight's own sampled clicks, and the click doors and sequences use. */
 export function click(sr: number, rng: Rng): Buf {
   const b = makeBuf(sr, 0.06);
   const noise = white(rng);
@@ -33,6 +33,9 @@ export const samples = {
   lowHeartbeat: 'assets/audio/gore/low-heartbeat.mp3',
   // Jay's heavy breathing at low health (Gemini TTS, scripts/vo-reactions.ts --only react_jay_breath).
   jayBreath: ['assets/vo/react_jay_breath_01.mp3', 'assets/vo/react_jay_breath_02.mp3', 'assets/vo/react_jay_breath_03.mp3'],
+  // The flashlight switch, one press each way; the synthesized `click` plays until these load (ElevenLabs, scripts/pickups-generate.ts).
+  flashlightOn: [1, 2].map((i) => `assets/audio/player/flashlight-on-${i}.mp3`),
+  flashlightOff: [1, 2].map((i) => `assets/audio/player/flashlight-off-${i}.mp3`),
   // Collecting a supply (ElevenLabs, scripts/pickups-generate.ts).
   pickupPistolAmmo: [1, 2, 3].map((i) => `assets/audio/pickups/pickup-pistol-ammo-${i}.mp3`),
   pickupShells: [1, 2, 3].map((i) => `assets/audio/pickups/pickup-shells-${i}.mp3`),
