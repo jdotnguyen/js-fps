@@ -25,3 +25,7 @@ To fire the squad's pistols, use `/sandbox/squad-sidearms.html` instead: Giles a
 ## Squad hits
 
 To see the squad take hits, use `/sandbox/squad-hits.html` (squad-hit-reactions): the real Squad and enemy director in a lit room. Buttons stage a crawler or dragger latching Okafor's or Giles's leg, or a standing infected grabbing one of them. Fixed cameras (side, front, back, top-down) follow the pair, with pause, step and slow motion. Watch for the hand leaving the ankle or shin, any part of the latcher sinking into his legs, his held foot sliding, and the stomp release. `window.squadHits` drives it from a script: `stage('medic', 'crawl')`, `view('side')`, `pause(true)`, `step(n)`, `state()`.
+
+## Smoke check
+
+`npm run smoke:sandboxes` opens the cast motion, actors, poses, blade creature and creature rig sandboxes one after another in a headless browser (its own Vite server on port 5210, stopped afterwards) and fails, naming the sandbox, on a page error, a console error, a failed fetch, a body model that did not load, a sandbox that never reports ready within 60 s, or a cast motion row with no body. `-- --only poses` checks one. It needs `playwright-core` (not a project dependency: set `PLAYWRIGHT_CORE` to its folder, and `PLAYWRIGHT_CHROMIUM` to a Chromium, as for `scripts/capture-episode-art.mjs`). Run it after motion, pose, rig or model changes. It judges loading only; how motion looks is still judged by eye here.

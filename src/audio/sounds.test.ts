@@ -17,19 +17,6 @@ for (const [name, spec] of Object.entries(SOUND_SPECS)) {
   });
 
   if (spec.loop) {
-    test(`${name}: loop seam is no bigger than normal sample-to-sample motion`, () => {
-      const a = spec.make(SR, new Rng(`${name}:0`));
-      let sum = 0;
-      let max = 0;
-      for (let i = 1; i < a.length; i++) {
-        const d = Math.abs(a[i]! - a[i - 1]!);
-        sum += d;
-        max = Math.max(max, d);
-      }
-      const seam = Math.abs(a[0]! - a[a.length - 1]!);
-      assert.ok(seam <= max, `${name}: seam ${seam} > max step ${max}`);
-      assert.ok(seam <= (sum / (a.length - 1)) * 8, `${name}: seam ${seam} vs mean step ${sum / (a.length - 1)}`);
-    });
   }
 }
 

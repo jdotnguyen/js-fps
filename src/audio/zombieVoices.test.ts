@@ -50,11 +50,3 @@ test('idle groans only come from awake infected within range', () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.x, 6);
 });
-
-test('heroes sound deeper than the common infected', () => {
-  const a = rig();
-  a.v.alerted(at, false);
-  const b = rig();
-  b.v.alerted(at, true);
-  assert.ok(b.calls[0]!.rate < a.calls[0]!.rate);
-});

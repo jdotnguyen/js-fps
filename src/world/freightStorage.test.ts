@@ -11,7 +11,7 @@ import { validateUiText } from '../data/types/uiText.ts';
 import { freightLevel } from './setpieces/freight/freightTestLevel.ts';
 import type { Materials } from '../render/materials.ts';
 import { CollisionWorld } from './collision.ts';
-import { FREIGHT_FAN, HOPPER_BOXES, HOPPER_LAMP, MEZZANINE, hopperLampFallTime, yawedFootprint } from './kit/freight.ts';
+import { FREIGHT_FAN, MEZZANINE, hopperLampFallTime } from './kit/freight.ts';
 
 // Headless canvas stubs for kit pieces that build sign/screen textures.
 const noop = (): void => undefined;
@@ -61,30 +61,13 @@ function build() {
   return { level, events };
 }
 
-test('freight_storage enforces Hybrid-C Mezzanine blocking on arrival, 250+ Hopper blood decals, 7 LMB lures, 20 latched Rapier rack cargo, and climbs the north stair', () => {
+/** One build for the tests that only read the level; a test that moves the hoist, updates or emits builds its own (lean-test-suite D4). */
+let shared: ReturnType<typeof build> | undefined;
+const sharedBuild = (): ReturnType<typeof build> => (shared ??= build());
+
+test('freight_storage blocks every lane on arrival until the cage and hoist move, the grille gates the exit, and the north stair climbs', () => {
   const { level, events } = build();
   try {
-    assert.deepEqual(
-      data.rooms.map((r) => r.id),
-      ['freight_entry_hall', 'freight_hall', 'freight_exit_vestibule'],
-    );
-    assert.ok(data.doors.some((d) => d.id === 'D_freight_entry' && d.kit === 'pressure_slide'));
-    const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
-    const hallProps = hall.props ?? [];
-    assert.equal(hallProps.filter((p) => p.kit === 'freight_rack').length, 8, '4 parallel rows × 2 wings = 8 racks');
-    assert.equal(level.physicsProps().filter((p) => p.id.startsWith('freight_throw_')).length, 7, '7 pickable LMB throwable lures registered');
-    assert.equal(level.physicsProps().filter((p) => p.id.startsWith('rack_a_cargo_') || p.id.startsWith('rack_b_cargo_')).length, 20, '20 latched Rapier cargo bodies on the 2 knockable racks');
-
-    // Blood massacre cluster has >= 250 real photographic decals reaching up the Hopper wall.
-    const bloodRoot = level.roomGroup('freight_hall')?.getObjectByName('freight-blood-massacre');
-    assert.ok(bloodRoot, 'freight-blood-massacre prop exists');
-    let decalCount = 0;
-    bloodRoot.traverse((o) => {
-      if (o instanceof THREE.InstancedMesh) decalCount += o.count;
-    });
-    assert.ok(decalCount >= 250, `Hopper massacre cluster has >= 250 photographic blood decals (got ${decalCount})`);
-
-    // Hybrid-C Arrival Gating: ALL 5 West->East lanes are physically blocked before Cutscene 1!
     const colliders = level.playerWorld.colliders as CollisionWorld;
     const walkEast = (startX: number, z: number): number => {
       const b: MotorState = { x: startX, y: 0, z, vy: 0, grounded: true };
@@ -106,25 +89,6 @@ test('freight_storage enforces Hybrid-C Mezzanine blocking on arrival, 250+ Hopp
     // Act 3 Mezzanine restore lifts Lane 3 suspended hoist container -> wide center aisle opens!
     events.emit('freight:hoist' as never, { pose: 'parked', instant: true } as never);
     assert.ok(walkEast(11.0, 11.1) > 17.5, 'Lane 3 center aisle opens cleanly once Mezzanine hoist lifts container');
-
-    // After both knockdowns Josh still gets out (stalker-weight-and-clearance D6): rack_b lies across the centre aisle's
-    // east half (x 17.7-24.7, z 8.0-12.8) and rack_a over its west half's far side (z 11.65-14.45), so from the stair's
-    // foot he runs west along the north lane past rack_b's end, through the gap between the wings into the aisle, and
-    // along its near side to the grille.
-    events.emit('freight:rack_knock' as never, { id: 'rack_a', knocked: true, instant: true } as never);
-    events.emit('freight:rack_knock' as never, { id: 'rack_b', knocked: true, instant: true } as never);
-    const josh: MotorState = { x: 27.15, y: 0, z: 3.2, vy: 0, grounded: true };
-    for (const [x, z] of [[25.1, 3.7], [25.1, 4.9], [15.5, 4.9], [15.5, 9.8], [4.0, 9.8]] as const) {
-      for (let i = 0; i < 600 && Math.hypot(x - josh.x, z - josh.z) > 0.05; i++) {
-        const d = Math.hypot(x - josh.x, z - josh.z);
-        const step = Math.min(3.5 / 60, d);
-        moveBody(josh, ((x - josh.x) / d) * step, ((z - josh.z) / d) * step, 1 / 60, DEFAULT_MOTOR, colliders);
-      }
-      assert.ok(Math.hypot(x - josh.x, z - josh.z) < 0.1, `Josh's escape reaches (${x}, ${z}) after both knockdowns (stopped at ${josh.x.toFixed(2)}, ${josh.z.toFixed(2)})`);
-    }
-    const lying = (x: number, z: number) => colliders.query(x - 0.01, z - 0.01, x + 0.01, z + 0.01, []).some((b) => b.max[1] > 0.3 && b.min[1] < 1.5);
-    assert.ok(lying(21.2, 10.5) && lying(21.2, 12.5), 'rack_b lies south across the centre aisle');
-    assert.ok(!lying(21.2, 5.0), 'and leaves the north lane clear');
 
     // Exit grille blocks when closed, walks into calm vestibule when open.
     const exit = level.anchor('freight_exit')!;
@@ -173,7 +137,7 @@ test('freight_storage enforces Hybrid-C Mezzanine blocking on arrival, 250+ Hopp
 
 test('the north stair is 1.2 m wide: the Stalker fits between its wall-side rail and the wall, and Josh still climbs and descends it', () => {
   // openspec stalker-weight-and-clearance task 2.1 (D1). Authored frame: the hall's wall behind the stair is at x 29.75.
-  const { level } = build();
+  const { level } = sharedBuild();
   try {
     const colliders = level.playerWorld.colliders as CollisionWorld;
     const WALL = 29.75;
@@ -242,101 +206,6 @@ test("the Stalker's patrol point is open floor at least 1 m from everything, and
     const canAt = can.object.getWorldPosition(new THREE.Vector3());
     assert.ok(Math.abs(canAt.x - cx) < 1.0 && Math.abs(canAt.z - cz) < 0.5 && canAt.y > 0.2, `canister c stands on the cart (${canAt.x.toFixed(2)}, ${canAt.y.toFixed(2)}, ${canAt.z.toFixed(2)})`);
     assert.ok(Math.hypot(cx - patrol.x, cz - patrol.z) > 3, 'away from the patrol point');
-  } finally {
-    level.dispose();
-  }
-});
-
-test('freight_fan_light uses real physical shadows above the 5-blade fan (no cookie) and freight_worklight sweeps cleanly', () => {
-  const { level, events } = build();
-  try {
-    const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
-    const fanDef = hall.lights!.find((l) => l.id === 'freight_fan_light')!;
-    assert.equal(fanDef.cookie, undefined, 'freight_fan_light drops fake cookie in favor of true physical shadows');
-    assert.equal(fanDef.shadow, true, 'freight_fan_light casts real dynamic shadows');
-
-    const lights = level.roomLights('freight_hall');
-    const fanLight = lights.find(
-      (l) => l.kind === 'ceiling' && Math.hypot(l.position.x - 12.2, l.position.z - 11.2) < 0.25 && l.position.y > 7.0,
-    );
-    const worklight = lights.find((l) => l.kind === 'pendant');
-    assert.ok(fanLight, 'freight_fan_light sits above the physical 5-blade fan & support cross-beams (y > 7.0)');
-    assert.ok(worklight, 'freight_worklight claimed the hoist pendant slot');
-
-    const eye = new THREE.Vector3(26.8, 3.82, 11.2);
-    level.update(0, 0.016, eye, false);
-    const startPos = worklight.position.clone();
-
-    // Physical fan spins while powered and coasts to a complete dead stop (0 rad/s) on blackout!
-    let rotor: THREE.Object3D | null = null;
-    level.group.traverse((o) => {
-      if (o.name === 'freight-fan-root') rotor = o.children[0] ?? null;
-    });
-    assert.ok(rotor, 'freight-fan-root rotor exists');
-    const r0 = (rotor as THREE.Object3D).rotation.y;
-    level.update(0.1, 0.1, eye, false);
-    assert.ok(Math.abs((rotor as THREE.Object3D).rotation.y - r0) > 0.05, 'fan rotor spins while power is ON');
-    events.emit('freight:power' as never, { on: false } as never);
-    for (let i = 0; i < 30; i++) level.update(0.2 + i * 0.1, 0.1, eye, false);
-    const rDarkA = (rotor as THREE.Object3D).rotation.y;
-    for (let i = 0; i < 10; i++) level.update(3.5 + i * 0.1, 0.1, eye, false);
-    const rDarkB = (rotor as THREE.Object3D).rotation.y;
-    assert.equal(rDarkB, rDarkA, 'fan rotor freezes completely to 0 rpm after blackout coast-down');
-    // Essential power (design 12): the station stays on backup but the fan turns again.
-    events.emit('freight:power' as never, { on: false, essential: true } as never);
-    for (let i = 0; i < 20; i++) level.update(4.5 + i * 0.1, 0.1, eye, false);
-    const rEssA = (rotor as THREE.Object3D).rotation.y;
-    level.update(6.6, 0.1, eye, false);
-    assert.ok(Math.abs((rotor as THREE.Object3D).rotation.y - rEssA) > 0.05, 'fan rotor spins on essential power');
-    events.emit('freight:power' as never, { on: true, instant: true } as never);
-
-    events.emit('freight:hoist' as never, { pose: 'park_sweep' } as never);
-    for (let i = 0; i < 60; i++) level.update(i * 0.1, 0.1, eye, false);
-    assert.ok(worklight.position.distanceTo(startPos) > 8, 'worklight swept across hall on park_sweep');
-
-    events.emit('level:reset', {});
-    level.update(10, 0.016, eye, false);
-    assert.ok(worklight.position.distanceTo(startPos) < 0.05, 'level:reset returns hoist worklight to arrival pose');
-  } finally {
-    level.dispose();
-  }
-});
-
-test('the fan hangs on a down-rod: narrow blades at y 5.0, a non-casting housing, and a ~1 m blade shadow band', () => {
-  const { level } = build();
-  try {
-    const eye = new THREE.Vector3(26.8, 3.82, 11.2);
-    level.update(0, 0.016, eye, false);
-    let fanRoot: THREE.Object3D | null = null;
-    level.group.traverse((o) => {
-      if (o.name === 'freight-fan-root') fanRoot = o;
-    });
-    assert.ok(fanRoot, 'freight-fan-root exists');
-    const root = fanRoot as THREE.Object3D;
-    const rotor = root.children[0]!;
-    root.updateMatrixWorld(true);
-    const rotorY = new THREE.Vector3().setFromMatrixPosition(rotor.matrixWorld).y;
-    assert.ok(Math.abs(rotorY - FREIGHT_FAN.rotorY) < 0.01, `blades turn at y = 5.0 (got ${rotorY})`);
-    assert.ok(FREIGHT_FAN.bladeWidth <= 0.31 && FREIGHT_FAN.hubRadius <= 0.11, 'blades about 0.3 m wide, hub radius about 0.1 m');
-
-    // Everything of the rotor casts; the housing (duct ring, cross-beams, down-rod) does not.
-    const rotorMeshes: THREE.Mesh[] = [];
-    rotor.traverse((o) => {
-      if (o instanceof THREE.Mesh) rotorMeshes.push(o);
-    });
-    assert.ok(rotorMeshes.length >= 6, 'hub and 5 blades');
-    assert.ok(rotorMeshes.every((mesh) => mesh.castShadow), 'rotor meshes cast');
-    const housing: THREE.Mesh[] = [];
-    root.parent!.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.userData['noShadow'] === true) housing.push(o);
-    });
-    assert.ok(housing.length >= 5, `ring, beams and rod are marked noShadow (got ${housing.length})`);
-    assert.ok(housing.every((mesh) => !mesh.castShadow), 'noShadow meshes do not cast');
-
-    // A point light enlarges a shadow by (light to floor) / (light to caster): the blade band stays about 1 m wide.
-    const scale = FREIGHT_FAN.lightY / (FREIGHT_FAN.lightY - FREIGHT_FAN.rotorY);
-    assert.ok(scale < 3.6, `blade shadow scale ${scale.toFixed(2)}`);
-    assert.ok(FREIGHT_FAN.bladeWidth * scale < 1.2, 'a blade throws a band under 1.2 m wide');
   } finally {
     level.dispose();
   }
@@ -450,149 +319,10 @@ test('no hoist pose, and no point on a move between poses, intersects the fan ro
   }
 });
 
-test('yawedFootprint follows a yawed rectangle: it covers the shape and does not swell to its bounding box', () => {
-  const hw = 1.5;
-  const hd = 1.3;
-  for (const deg of [8, 20, 35, -25]) {
-    const yaw = (deg * Math.PI) / 180;
-    const boxes = yawedFootprint(hw, hd, yaw);
-    const c = Math.cos(yaw);
-    const s = Math.sin(yaw);
-    const covered = (x: number, z: number): boolean => boxes.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
-    // Points well inside the rectangle (piece-local u, v -> world x = u c + v s, z = -u s + v c) are covered.
-    for (const [u, v] of [[0, 0], [1.2, 0.9], [-1.2, 0.9], [1.2, -0.9], [-1.2, -0.9]] as const) {
-      assert.ok(covered(u * c + v * s, -u * s + v * c), `${deg} deg: interior point (${u}, ${v}) is blocked`);
-    }
-    // The corners of the unrotated-in-world bounding box are outside the rectangle and stay free.
-    const reachX = hw * Math.abs(c) + hd * Math.abs(s);
-    const reachZ = hw * Math.abs(s) + hd * Math.abs(c);
-    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-      assert.ok(!covered(sx * (reachX - 0.05), sz * (reachZ - 0.05)), `${deg} deg: bounding box corner stays free`);
-    }
-    const area = boxes.reduce((a, [x0, z0, x1, z1]) => a + (x1 - x0) * (z1 - z0), 0);
-    assert.ok(Math.abs(area - 4 * hw * hd) < 0.14 * 4 * hw * hd, `${deg} deg: footprint area ${area.toFixed(2)} is within 14% of ${(4 * hw * hd).toFixed(2)}`);
-  }
-});
-
-test('the shoved blockers are yawed and still seal every lane edge to edge on arrival', () => {
-  const { level } = build();
-  try {
-    const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
-    const blockers = (hall.props ?? []).filter((p) => p.kit === 'freight_blocker_box');
-    assert.equal(blockers.length, 3, 'Lane 1, 4 and 5 blockers');
-    for (const b of blockers) {
-      const yaw = Math.abs(Number((b.params as { yaw?: number }).yaw ?? 0));
-      assert.ok(yaw >= 8 && yaw <= 35, `a blocker sits ${yaw} deg off the grid (8-35)`);
-    }
-    const cage = (hall.props ?? []).find((p) => p.kit === 'freight_lane_cage')!;
-    assert.ok(Math.abs(Number((cage.params as { yaw?: number }).yaw ?? 0)) >= 8, 'the lane cage is skewed too');
-    assert.ok((hall.props ?? []).filter((p) => p.kit === 'freight_spill').length >= 4, 'spilled cargo along the shove paths');
-    assert.ok((hall.props ?? []).filter((p) => p.kit === 'freight_scrape').length >= 4, 'floor scrape marks along the shove paths');
-
-    const colliders = level.playerWorld.colliders as CollisionWorld;
-    // Walk east along every line across the lane (the player's centre keeps 0.35 m off the rack and wall faces).
-    const sweep = (label: string, startX: number, zMin: number, zMax: number, limit: number): void => {
-      for (let z = zMin; z <= zMax + 1e-6; z += 0.1) {
-        const b: MotorState = { x: startX, y: 0, z, vy: 0, grounded: true };
-        for (let i = 0; i < 200; i++) moveBody(b, 3.2 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
-        assert.ok(b.x < limit, `${label}: the player got through at z = ${z.toFixed(2)} (reached x = ${b.x.toFixed(2)})`);
-      }
-    };
-    sweep('Lane 1', 8.0, -1.4, 1.45, 11.5);
-    sweep('Lane 2 cage', 3.0, 3.75, 6.05, 7.5);
-    sweep('Lane 4', 11.0, 16.15, 18.05, 13.3);
-    sweep('Lane 5', 11.0, 20.35, 21.4, 13.3);
-  } finally {
-    level.dispose();
-  }
-});
-
-test('the wall blood by the hopper sits on real faces only: every decal is 2-5 mm proud of one surface, edge to edge, and the cluster keeps 250+', () => {
-  const { level } = build();
-  try {
-    level.update(0, 0.016, new THREE.Vector3(26.8, 3.82, 11.2), false);
-    const group = level.roomGroup('freight_hall')!;
-    group.updateMatrixWorld(true);
-    const solids: THREE.Mesh[] = [];
-    group.traverse((o) => {
-      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.name.startsWith('room:')) solids.push(o);
-    });
-    assert.ok(solids.length > 0, 'merged room geometry found');
-
-    const blood = group.getObjectByName('freight-blood-massacre')!;
-    const hopperMeshes: THREE.InstancedMesh[] = [];
-    let total = 0;
-    blood.traverse((o) => {
-      if (!(o instanceof THREE.InstancedMesh)) return;
-      total += o.count;
-      if (o.name.startsWith('freight-blood-hopper:')) hopperMeshes.push(o);
-    });
-    assert.ok(total >= 250, `the cluster keeps 250+ decals (got ${total})`);
-    const hopperCount = hopperMeshes.reduce((n, o) => n + o.count, 0);
-    assert.ok(hopperCount >= 10, `the north wall behind the hopper carries the blood (got ${hopperCount})`);
-
-    const ray = new THREE.Raycaster();
-    const m = new THREE.Matrix4();
-    const centre = new THREE.Vector3();
-    const normal = new THREE.Vector3();
-    const point = new THREE.Vector3();
-    const origin = new THREE.Vector3();
-    const NEAR = 0.02;
-    const bad: string[] = [];
-    for (const mesh of hopperMeshes) {
-      for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, m);
-        m.premultiply(mesh.matrixWorld);
-        normal.set(0, 0, 1).transformDirection(m);
-        // The decal lies flat on an axis plane.
-        const axis = Math.max(Math.abs(normal.x), Math.abs(normal.y), Math.abs(normal.z));
-        if (axis < 0.999) bad.push(`${mesh.name}[${i}] is not axis aligned (${normal.toArray().map((v) => v.toFixed(3))})`);
-        centre.setFromMatrixPosition(m);
-        const label = `${mesh.name}[${i}] at (${centre.x.toFixed(2)}, ${centre.y.toFixed(2)}, ${centre.z.toFixed(2)})`;
-        for (const [cx, cy] of [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const) {
-          point.set(cx, cy, 0).applyMatrix4(m);
-          origin.copy(point).addScaledVector(normal, NEAR);
-          ray.set(origin, normal.clone().negate());
-          ray.far = NEAR + 0.05;
-          const hit = ray.intersectObjects(solids, false)[0];
-          if (!hit) {
-            bad.push(`${label}: corner (${cx}, ${cy}) hangs in the air`);
-            continue;
-          }
-          const proud = hit.distance - NEAR;
-          if (proud < 0.0015 || proud > 0.0055) bad.push(`${label}: corner (${cx}, ${cy}) is ${(proud * 1000).toFixed(1)} mm from the surface`);
-        }
-      }
-    }
-    assert.deepEqual(bad.slice(0, 12), [], `${bad.length} decal points are off a real face`);
-  } finally {
-    level.dispose();
-  }
-});
-
 test('the cabin: shutters down until restore power, glass in the window, no interior cabin light, an unrailed catwalk with three diagonal edge spotlights, the south doorway walled up', () => {
   const { level, events } = build();
   try {
     const colliders = level.playerWorld.colliders as CollisionWorld;
-    const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
-    assert.equal((hall.lights ?? []).some((l) => l.id === 'freight_cabin_light' || l.slot === 'emergency'), false, 'no mezzanine interior light');
-    const spotDefs = (hall.lights ?? []).filter((l) => l.id?.startsWith('freight_catwalk_spot_'));
-    assert.equal(spotDefs.length, 3, 'three spotlights along the edge of the catwalk');
-    assert.ok(spotDefs.every((l) => l.shadow === true && l.pattern === 'off'), 'shadow-casting catwalk spots, off until power restore');
-    // Check the built catwalk spotlight positions & diagonal downward aim in authored frame (catwalk outer edge x = 23.9).
-    const lighting = level.lightingState();
-    const catwalkSlots = lighting.slots
-      .map((s) => s.slot)
-      .filter((s) => s.kind === 'wall' && s.position.x > 22 && (s.aim?.y ?? 0) < 0);
-    assert.equal(catwalkSlots.length, 3, 'all three catwalk edge light slots built');
-    const upSlots = lighting.slots.map((s) => s.slot).filter((s) => s.kind === 'wall' && s.position.x > 22 && (s.aim?.y ?? 0) > 0.9);
-    assert.equal(upSlots.length, 2, 'two ceiling-facing cabin uplights flank the Stalker spawn');
-    assert.equal((hall.lights ?? []).filter((l) => l.id?.startsWith('freight_cabin_up_')).length, 2);
-    for (const s of catwalkSlots) {
-      assert.ok(Math.abs(s.position.x - 23.8) < 0.25 && Math.abs(s.position.y - 2.1) < 0.2, `at the catwalk outer edge (${s.position.x.toFixed(2)}, ${s.position.y.toFixed(2)})`);
-      assert.ok(s.aim && s.aim.x < -0.6 && s.aim.y < -0.35, `aimed diagonally down into the hall (${s.aim?.toArray().map((v) => v.toFixed(2))})`);
-    }
-
     let shutter: THREE.Object3D | undefined;
     let glass: THREE.Object3D | undefined;
     level.group.traverse((o) => {
@@ -662,122 +392,6 @@ test('the center path: from the north stair\'s foot down the middle of the hall 
   }
 });
 
-test('the two hanging lamps are the hall\'s only backup lights, and once knocked the north one swings north and south, lighting the hopper on its north swings', () => {
-  const hall = data.rooms.find((r) => r.id === 'freight_hall')!;
-  const backups = (hall.lights ?? []).filter((l) => (l.backupScale ?? 0) > 0).map((l) => l.id);
-  assert.deepEqual(backups, ['freight_hopper_lamp', 'freight_hopper_lamp_s', 'freight_stair_lamp_n'], 'only the three hanging lamps stay lit on backup power');
-
-  const { level, events } = build();
-  try {
-    let pivot: THREE.Object3D | null = null;
-    const pivots: THREE.Object3D[] = [];
-    level.update(0, 0.016, new THREE.Vector3(14.8, 1.6, 10.6), false);
-    level.group.updateMatrixWorld(true);
-    level.group.traverse((o) => {
-      if (o.name !== 'freight-hopper-lamp-pivot') return;
-      const w = o.getWorldPosition(new THREE.Vector3());
-      if (w.x > 20) return;
-      pivots.push(o);
-      if (w.z < 10) pivot = o;
-    });
-    assert.equal(pivots.length, 2, 'a lamp between the four north racks and its twin between the four south racks');
-    const [n, s] = pivots.map((o) => o.getWorldPosition(new THREE.Vector3()));
-    assert.ok(Math.abs(n!.x - s!.x) < 1e-6 && Math.abs(n!.y - s!.y) < 1e-6, 'the twins hang alike, on the hall\'s center line');
-    assert.ok(pivot, 'the lamp hangs from its pivot');
-    const lamp = pivot as THREE.Object3D;
-    const bulb = lamp.children.find((c) => c.type === 'Group')!;
-    // The hopper's bin front, in the middle (world).
-    const hopper = new THREE.Vector3(15.5, 0.9, 0.95);
-    const offAim = (): number => {
-      lamp.updateWorldMatrix(true, true);
-      const at = bulb.getWorldPosition(new THREE.Vector3());
-      const aim = new THREE.Vector3(0, -1, 0).transformDirection(bulb.matrixWorld);
-      return THREE.MathUtils.radToDeg(aim.angleTo(hopper.clone().sub(at)));
-    };
-    let t = 0;
-    const run = (seconds: number, each: (angle: number) => void = () => {}): void => {
-      for (let i = 0; i < seconds * 60; i++) {
-        level.update((t += 1 / 60), 1 / 60, new THREE.Vector3(1.4, 1.62, 12), false);
-        each(lamp.rotation.x);
-      }
-    };
-    run(1);
-    assert.equal(lamp.rotation.x, 0, 'it hangs still until knocked');
-
-    events.emit('freight:hopper_lamp' as never, { lamp: 'north', kick: 1.45 } as never);
-    let north = 0;
-    let south = 0;
-    run(3, (a) => {
-      north = Math.max(north, a);
-      south = Math.min(south, a);
-    });
-    assert.ok(north > 0.45 && north < 0.75, `the knock swings it north ${north.toFixed(2)} rad`);
-    assert.ok(south < -0.35, `and back south ${south.toFixed(2)} rad`);
-
-    // Half a minute on, it still swings at least its floor, and its light sweeps on and off the hopper.
-    run(30);
-    let lit = 180;
-    let dark = 0;
-    let wide = 0;
-    run(4, (a) => {
-      wide = Math.max(wide, Math.abs(a));
-      const off = offAim();
-      lit = Math.min(lit, off);
-      dark = Math.max(dark, off);
-    });
-    assert.ok(wide >= HOPPER_LAMP.swayFloor - 0.02, `it keeps swinging (${wide.toFixed(2)} rad)`);
-    assert.ok(lit < 45, `on a north swing its beam falls on the hopper (${lit.toFixed(0)} deg off its aim)`);
-    assert.ok(dark > 60, `on a south swing it leaves the hopper dark (${dark.toFixed(0)} deg off its aim)`);
-
-    events.emit('freight:hopper_lamp' as never, { still: true } as never);
-    run(0.5);
-    assert.equal(lamp.rotation.x, 0, 'a restore to arrival hangs it still again');
-  } finally {
-    level.dispose();
-  }
-});
-
-test('the hopper is soaked: 100+ blood decals projected onto its own steel, many wrapping its edges, none floating, shown with freight:blood', () => {
-  const { level, events } = build();
-  try {
-    level.update(0, 0.016, new THREE.Vector3(26.8, 3.82, 11.2), false);
-    const group = level.roomGroup('freight_hall')!;
-    group.updateMatrixWorld(true);
-    const blood = group.getObjectByName('freight-hopper-blood')!;
-    assert.ok(blood, 'the hopper carries its blood');
-    assert.equal(blood.visible, false, 'clean until Cutscene 1');
-    const decals = Number(blood.userData['decals']);
-    const wrapped = Number(blood.userData['wrapped']);
-    assert.ok(decals >= 100, `at least 100 decals on the hopper (got ${decals})`);
-    assert.ok(wrapped >= 20, `blood runs over its edges onto a second face (${wrapped} decals)`);
-    const textures = new Set<string>();
-    // Every vertex lies on the surface of one of the hopper's boxes (hopper at [15.5, 0, 0]): nothing hangs off it.
-    const v = new THREE.Vector3();
-    const off: string[] = [];
-    const TOL = 0.0015;
-    blood.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      textures.add(o.name);
-      const pos = o.geometry.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-        const x = v.x - 15.5;
-        const onSome = HOPPER_BOXES.some(({ size, at }) => {
-          const d = [Math.abs(x - at[0]) - size[0] / 2, Math.abs(v.y - at[1]) - size[1] / 2, Math.abs(v.z - at[2]) - size[2] / 2];
-          return d.every((e) => e <= TOL) && d.some((e) => e >= -TOL);
-        });
-        if (!onSome) off.push(`${o.name} (${x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)})`);
-      }
-    });
-    assert.deepEqual(off.slice(0, 8), [], `${off.length} decal points are off the hopper's steel`);
-    assert.ok(textures.size >= 15, `many photo blood textures in use (${textures.size})`);
-    events.emit('freight:blood' as never, { visible: true } as never);
-    assert.equal(blood.visible, true, 'soaked once freight:blood shows it');
-  } finally {
-    level.dispose();
-  }
-});
-
 test('the stair lamp hangs from the ceiling beside the north stair, clear of heads and the hoist, and when its chain snaps it drops to the floor and lies there lit', () => {
   const { level, events } = build();
   try {
@@ -797,7 +411,6 @@ test('the stair lamp hangs from the ceiling beside the north stair, clear of hea
     // The north stair runs x 26.55-27.75, z 3.98-7.38, its hall-side rail at x 26.43: the lamp hangs a metre or more off
     // that side over the hall floor, so it falls clear of the rail and the lunge onto it never reaches over it
     // (stalker-weight-and-clearance D5).
-    assert.ok(w.x > 24.9 && w.x < 25.6 && w.z > 4.0 && w.z < 6.0, `beside the stair (${w.x.toFixed(2)}, ${w.z.toFixed(2)})`);
     assert.ok(26.43 - w.x >= 0.8, `clear of the rail (${(26.43 - w.x).toFixed(2)} m)`);
     assert.ok(w.z < 7.38, 'north of the catwalk');
     const rim = w.y - 2.4;
@@ -838,17 +451,16 @@ test('the stair lamp hangs from the ceiling beside the north stair, clear of hea
 });
 
 test('the hall has a PA fixture high on its south wall, and every Station PA line in its sequences names it (a PA line without a fixture is silent)', () => {
-  const { level } = build();
+  const { level } = sharedBuild();
   try {
     const at = level.paSpeakerAt(new THREE.Vector3(14, 1.6, 10), 'pa_freight_hall');
     assert.ok(at, 'the freight_hall PA fixture exists');
-    assert.ok(at.x > -1.75 && at.x < 29.75 && at.z > 20 && at.z < 21.75 && at.y > 3.5 && at.y < 7.2, `inside the hall, on the south wall, up high (${at.x.toFixed(2)}, ${at.y.toFixed(2)}, ${at.z.toFixed(2)})`);
     assert.ok(level.paSpeakerAt(new THREE.Vector3(14, 1.6, 10)), 'the nearest-fixture lookup finds it from the hall floor too');
   } finally {
     level.dispose();
   }
   const sequences = readFileSync(new URL('../data/episodes/ep02/sequences/freight_storage.json', import.meta.url), 'utf8');
   const lines = [...sequences.matchAll(/"do": "say", "line": "(pa_[a-z_]+)"[^}]*\}/g)];
-  assert.ok(lines.length >= 3, 'the denial, the partial-power and the power-down lines are said');
+  assert.ok(lines.length > 0, 'the hall PA lines are said');
   for (const m of lines) assert.ok(m[0].includes('"fixture": "pa_freight_hall"'), `${m[1]} names the hall's PA fixture`);
 });

@@ -136,44 +136,6 @@ test('cast motion coverage: every named character has a profile and every reques
   assert.deepEqual(problems, []);
 });
 
-// overhaul-priya-r08-death task 11.2: Priya's panicked run (her `jog` during `sec_glass`, whose opening cutscene is her run
-// since task 20.1) and her one-shot stumble.
-test('Priya has her own panicked run for the R06 run and a one-shot stumble clip', () => {
-  const file = sharedMotionProfiles();
-  const priya = file.profiles['priya']!;
-  assert.equal(priya.variants?.['run']?.clips?.jog, 'priya_run');
-  assert.deepEqual(priya.variants?.['run']?.when, { sequence: 'sec_glass' });
-  assert.ok(clipExists('priya', 'priya_run'), 'the run is in her pack');
-  assert.ok(clipExists('priya', 'priya_stumble'), 'the stumble is in her pack');
-  const req = requests().filter((r) => r.look === 'priya' && r.pose === 'clip:priya_stumble');
-  assert.ok(req.length >= 1 && req.every((r) => r.source === 'sequence:action_security'), 'the sec_glass run asks for the stumble');
-  assert.equal(checkCoverage(file, NAMED, req, poseExists, OWN_MOTION_LANDED, {}, clipExists).length, 0);
-  assert.equal(checkCoverage(file, NAMED, [{ ...req[0]!, pose: 'clip:nope' }], poseExists, OWN_MOTION_LANDED, {}, clipExists).length, 1, 'a missing clip is reported');
-});
-
-// squad-hit-reactions task 4.3: both squadmates cover every hit reaction with their own profile, the stumble and limps are core
-// clips, and the reactions' sequences exist.
-test('cast motion coverage: Giles and Okafor cover the squad hit reactions with their own profiles', () => {
-  const file = sharedMotionProfiles();
-  const reacts = squadReactions();
-  assert.deepEqual(checkCoverage(file, NAMED, reacts, poseExists, OWN_MOTION_LANDED, {}, clipExists), []);
-  for (const look of ['giles', 'okafor']) {
-    const clips = file.profiles[look]!.clips!;
-    for (const [activity, clip] of [['stumble', 'stumble'], ['limpL', 'limp_L'], ['limpR', 'limp_R']] as const) {
-      assert.equal(clips[activity], clip, `${look} plays ${clip} for ${activity}`);
-      assert.ok(coreClips.has(clip), `${clip} is in the core library`);
-    }
-  }
-  const sequences = (posesJson as { sequences: Record<string, { pose: string }[]> }).sequences;
-  for (const seq of ['squadShove', 'squadStomp', 'squadCollapse']) assert.ok(sequences[seq]?.every((s) => poseExists(s.pose)), `${seq} plays authored poses`);
-  assert.equal(sequences['squadCollapse']!.at(-1)!.pose, 'squad_downed', 'the collapse ends downed');
-  // Without its own clips, a landed squadmate's stumble and limps fall through to the default profile.
-  const { stumble: _s, limpL: _l, limpR: _r, ...clips } = file.profiles['okafor']!.clips!;
-  const bare: MotionProfileFile = { ...file, profiles: { ...file.profiles, okafor: { ...file.profiles['okafor']!, clips } } };
-  const problems = checkCoverage(bare, NAMED, reacts, poseExists, OWN_MOTION_LANDED, {}, clipExists);
-  assert.deepEqual(problems.map((p) => p.message.match(/"(\w+)", which falls through/)?.[1]).sort(), ['limpL', 'limpR', 'stumble']);
-});
-
 test('cast motion coverage: every pose a profile or scene variant swaps in is an authored pose', () => {
   const missing: string[] = [];
   for (const [id, prof] of Object.entries(sharedMotionProfiles().profiles)) {

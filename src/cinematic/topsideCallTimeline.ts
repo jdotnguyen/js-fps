@@ -59,7 +59,7 @@ function buzzes(phone: TopsideCallScene['phone']): Array<{ at: number; until: nu
   return out;
 }
 
-export function phoneAt(phone: TopsideCallScene['phone'], t: number): PhoneSample {
+function phoneAt(phone: TopsideCallScene['phone'], t: number): PhoneSample {
   if (t < phone.ring) return { state: 'dark', buzzing: false, seconds: 0 };
   if (t < phone.answer) return { state: 'ringing', buzzing: (t - phone.ring) % BUZZ.period < BUZZ.on, seconds: 0 };
   if (t < phone.end) return { state: 'answered', buzzing: false, seconds: t - phone.answer };

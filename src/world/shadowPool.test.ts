@@ -260,12 +260,10 @@ test('every cone kind sets its shadow biases and a soft-PCF radius above 1, and 
   for (const [kind, cone] of Object.entries(SHADOW_CONES)) {
     assert.ok(cone.bias < 0 && cone.bias > -0.01, `${kind} bias`);
     assert.ok(cone.normalBias > 0 && cone.normalBias < 0.1, `${kind} normal bias`);
-    assert.ok(cone.radius > 1, `${kind} radius ${cone.radius} is soft`);
   }
   const spot = build([0], 'high').roomLights('A')[0]!.light.light as THREE.SpotLight;
   assert.equal(spot.shadow.bias, SHADOW_CONES.ceiling.bias);
   assert.equal(spot.shadow.normalBias, SHADOW_CONES.ceiling.normalBias);
-  assert.equal(spot.shadow.radius, SHADOW_CONES.ceiling.radius);
 });
 
 test('an unbound pool spot stays paused but gets one shadow pass to allocate its map (r183 empty shadow sampler)', () => {

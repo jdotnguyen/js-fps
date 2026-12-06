@@ -132,23 +132,6 @@ test('every kind and surface maps to a registered bank, except deep water', () =
     }
 });
 
-test('brass and hulls never share a floor bank; only the water plip is shared, pitched down for hulls', () => {
-  for (const s of ['concrete', 'metal', 'grate', 'soft'] as const) assert.notEqual(casingSound('brass', s)!.sound, casingSound('hull', s)!.sound);
-  assert.equal(casingSound('brass', 'shallow')!.sound, casingSound('hull', 'shallow')!.sound);
-  assert.ok(casingSound('hull', 'shallow')!.rate < casingSound('brass', 'shallow')!.rate);
-});
-
-test('soft floors are at least 8 dB under concrete', () => {
-  for (const k of KINDS) {
-    const db = 20 * Math.log10(casingSound(k, 'soft')!.gain / casingSound(k, 'concrete')!.gain);
-    assert.ok(db <= -8, `${k}: soft is ${db.toFixed(1)} dB vs concrete`);
-  }
-});
-
-test('every casing bank has at least 4 variants', () => {
-  for (const [name, urls] of Object.entries(SAMPLE_URLS)) if (name.startsWith('casing')) assert.ok(Array.isArray(urls) && urls.length >= 4, `${name}`);
-});
-
 // ---- playback ----------------------------------------------------------------------------------------------------
 
 interface Played {

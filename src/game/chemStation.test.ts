@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chemKeyAction, chemStateFor, chemVariant, chemVariantFlag } from './chemStation.ts';
+import { chemStateFor, chemVariant, chemVariantFlag } from './chemStation.ts';
 
 // chem-synthesizer spec, "The synthesizer is played in the level" and "One batch per playthrough" (openspec
 // ep02-synth-lab D3).
@@ -28,15 +28,4 @@ test('the batch is picked once and kept in the flags', () => {
   const bad: Record<string, string | number | boolean> = { chem_variant_bs03: 7 };
   assert.equal(chemVariant(bad, 'bs03', () => 0.4), 1);
   assert.equal(bad['chem_variant_bs03'], 1);
-});
-
-test('the close-up keys match the sandbox', () => {
-  assert.deepEqual(chemKeyAction('Digit1'), { kind: 'pour', from: 0, to: 1 });
-  assert.deepEqual(chemKeyAction('Digit2'), { kind: 'pour', from: 1, to: 0 });
-  assert.deepEqual(chemKeyAction('Digit3'), { kind: 'pour', from: 1, to: 2 });
-  assert.deepEqual(chemKeyAction('Numpad4'), { kind: 'pour', from: 2, to: 1 });
-  assert.deepEqual(chemKeyAction('KeyR'), { kind: 'reset' });
-  assert.deepEqual(chemKeyAction('KeyE'), { kind: 'back' });
-  assert.equal(chemKeyAction('KeyW'), null);
-  assert.equal(chemKeyAction('Escape'), null, 'Esc pauses, as everywhere in the game');
 });

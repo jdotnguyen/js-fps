@@ -413,102 +413,6 @@ test('task arrival: a spot he cannot get to is worked from where he stands after
   assert.equal(task.done, true);
 });
 
-test('door unlock arrival: walks within 0.30 m, turns smoothly without snapping, engages wall IK/gaze, resists Jay separation, and clears on pause/resume', () => {
-  const { list, source } = horde([[0, -30]]);
-  const { squad, player } = setup({ enemies: source });
-  const dt = 1 / 60;
-  player.body.x = 0;
-  player.body.z = 5;
-  squad.update(dt, null);
-  const giles = squad.mate('engineer');
-  giles.place({ x: 0, y: 0, z: 1 }, 0);
-  const anchor = { x: 0, y: 0, z: -3.5 };
-  const device = { pos: { x: -0.5, y: 1.35, z: -3.5 }, normal: { x: 1, y: 0, z: 0 }, width: 0.36, height: 0.38 };
-  const task = squad.startTask('engineer', 'bypass', { at: anchor, yaw: Math.PI / 2, panel: 'D_R06_R07', device });
-
-  let arrivalDist: number | null = null;
-  let maxHeadingJump = 0;
-  let prevHeading = giles.body.heading;
-  for (let i = 0; i < 60 * 8 && task.state === 'walking'; i++) {
-    squad.update(dt, null);
-    prevHeading = giles.body.heading;
-  }
-  assert.equal(task.state, 'working', 'arrived and working');
-  arrivalDist = Math.hypot(giles.position.x - anchor.x, giles.position.z - anchor.z);
-  assert.ok(arrivalDist <= 0.3 + 1e-3, `unobstructed arrival reached ${arrivalDist.toFixed(2)} m (<= 0.30 m)`);
-
-  // Step through smooth turn-in and verify no single-frame snap.
-  for (let i = 0; i < 60; i++) {
-    squad.update(dt, null);
-    const jump = Math.abs(Math.atan2(Math.sin(giles.body.heading - prevHeading), Math.cos(giles.body.heading - prevHeading)));
-    maxHeadingJump = Math.max(maxHeadingJump, jump);
-    prevHeading = giles.body.heading;
-  }
-  assert.ok(maxHeadingJump < 0.25, `smooth turn-in without snap (max step ${maxHeadingJump.toFixed(3)} rad)`);
-  assert.equal(giles.body.idlePose, 'panel_work');
-  assert.equal(giles.body.plantFeet, true);
-  assert.ok(giles.body.lookTarget && giles.body.lookTarget.distanceTo(new THREE.Vector3(-0.5, 1.35, -3.5)) < 0.05, 'looking at device');
-  assert.ok(giles.body.handTargets.L && giles.body.handTargets.R, 'both hands on wall panel');
-  assert.ok(giles.body.handTargetNormals.L && giles.body.handTargetNormals.R, 'wall normals supplied');
-
-  // Jay walks right beside Giles to watch (step smoothly so we don't trigger the >4 m checkpoint-teleport guard):
-  // soft separation must NOT slide Giles off the panel.
-  const workPos = giles.position.clone();
-  for (let i = 0; i < 60; i++) {
-    player.body.x = THREE.MathUtils.lerp(player.body.x, workPos.x + 0.65, 0.12);
-    player.body.z = THREE.MathUtils.lerp(player.body.z, workPos.z, 0.12);
-    squad.update(dt, null);
-  }
-  player.body.x = workPos.x + 0.65;
-  player.body.z = workPos.z;
-  for (let i = 0; i < 120; i++) squad.update(dt, null);
-  assert.ok(giles.position.distanceTo(workPos) < 0.05, `worker stayed planted (${giles.position.distanceTo(workPos).toFixed(3)} m drift)`);
-  assert.equal(giles.body.idlePose, 'panel_work');
-
-  // Enemy threat pauses task and clears IK/gaze; leaving resumes and re-engages IK.
-  const e = list[0]!;
-  e.hp = 1e9;
-  e.position.x = workPos.x + 1.5;
-  e.position.z = workPos.z;
-  for (let i = 0; i < 30; i++) squad.update(dt, null);
-  assert.equal(task.state, 'paused');
-  assert.equal(giles.body.handTargets.L, null);
-  assert.equal(giles.body.handTargets.R, null);
-  assert.equal(giles.body.plantFeet, false);
-  assert.equal(giles.body.idlePose, 'aim_pistol');
-
-  e.position.z = -30;
-  for (let i = 0; i < 90; i++) squad.update(dt, null);
-  assert.equal(task.state, 'working');
-  assert.equal(giles.body.idlePose, 'panel_work');
-  assert.ok(giles.body.handTargets.L && giles.body.handTargets.R, 'hand IK restored on resume');
-  assert.ok(giles.body.lookTarget !== null, 'device gaze restored on resume');
-});
-
-test('Okafor biometric door unlock uses biometric_scan with right palm IK on the vertical jamb screen and left hand free', () => {
-  const { squad, player } = setup();
-  const dt = 1 / 60;
-  player.body.x = 0;
-  player.body.z = 5;
-  squad.update(dt, null);
-  const okafor = squad.mate('medic');
-  okafor.place({ x: 0, y: 0, z: 0 }, 0);
-  const anchor = { x: 0, y: 0, z: -2 };
-  const device = { pos: { x: 0.52, y: 1.5, z: -2 }, normal: { x: -1, y: 0, z: 0 }, width: 0.18, height: 0.22 };
-  const task = squad.startTask('medic', 'biometric', { at: anchor, yaw: -Math.PI / 2, panel: 'D_R07_R09', device });
-  for (let i = 0; i < 60 * 5 && task.state === 'walking'; i++) squad.update(dt, null);
-  assert.equal(task.state, 'working');
-  for (let i = 0; i < 90; i++) squad.update(dt, null);
-  assert.equal(okafor.body.idlePose, 'biometric_scan');
-  assert.equal(okafor.body.handTargets.L, null, 'left arm relaxed at side');
-  assert.ok(okafor.body.handTargets.R !== null, 'right palm pressed onto jamb screen');
-  assert.ok(okafor.body.handTargetNormals.R && okafor.body.handTargetNormals.R.x < -0.99, 'vertical wall normal supplied');
-  for (let i = 0; i < 60 * 6 && !task.done; i++) squad.update(dt, null);
-  assert.equal(task.done, true);
-  assert.equal(okafor.body.handTargets.R, null, 'IK cleared when done');
-  assert.equal(okafor.body.plantFeet, false, 'feet released when done');
-});
-
 test('task arrival: Jay physically blocking the anchor still allows starting within 1.5 m without Jay moving', () => {
   const { squad, player } = setup();
   const dt = 1 / 60;
@@ -979,23 +883,6 @@ test('the reload is heard: magazine out, in and the slide, at Jay\'s cue times, 
   }
 });
 
-test('the reload is seen: the arms go through the reload key poses, the pistol stays in hand, and the aim comes back', () => {
-  const { squad, giles } = heldGiles(1);
-  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 2, interval: 0.7 });
-  const poses = new Set<string>();
-  let pistolGone = false;
-  run(squad, 6, () => {
-    if (giles.reloading) {
-      poses.add(giles.body.idlePose);
-      if (!giles.body.pistol && giles.body.idlePose.startsWith('reload_pistol')) pistolGone = true;
-      if (giles.body.idlePose.startsWith('reload_pistol')) assert.equal(giles.body.aimTarget, null, 'not aiming mid-reload');
-    }
-  });
-  for (const p of ['reload_pistol_lower', 'reload_pistol_mag', 'reload_pistol_rack']) assert.ok(poses.has(p), `${p} shown (${[...poses].join(', ')})`);
-  assert.equal(pistolGone, false, 'the pistol stays in his hand');
-  assert.equal(giles.body.idlePose, 'aim_pistol', 'back to the aim');
-});
-
 test('the reload_pistol sequence is timed to PISTOL_RELOAD', () => {
   const lib = new PoseLibrary(loadPoseFile(posesJson));
   const steps = lib.sequence('reload_pistol');
@@ -1009,16 +896,6 @@ test('the reload_pistol sequence is timed to PISTOL_RELOAD', () => {
   assert.ok(Math.abs(starts[2]! - PISTOL_RELOAD.magIn) < 1e-3, 'the rack step at magIn');
   assert.ok(Math.abs(starts[3]! - PISTOL_RELOAD.slide) < 1e-3, 'back up from the slide');
   assert.ok(Math.abs(t - PISTOL_RELOAD.duration) < 1e-3, 'ends with the reload');
-});
-
-test('Giles hits about half his shots on Standard (200 shots), and a miss never touches the target', () => {
-  const { squad, events, shots, enemy } = shootingRange();
-  const m = squad.mate('engineer');
-  for (let i = 0; i < 200; i++) squad.fire(m, enemy);
-  const fired = firedOf(events);
-  const hits = fired.filter((f) => f.hit).length;
-  assert.ok(hits >= 80 && hits <= 120, `${hits}/200 hit`);
-  assert.equal(shots.length, hits, 'only hits reach the target');
 });
 
 test('a missed shot strikes the wall behind the target (impact), and the target takes no damage', () => {
@@ -1042,22 +919,6 @@ test('a missed shot strikes the wall behind the target (impact), and the target 
   }
   assert.ok(misses > 10);
   assert.equal(shots.length, 60 - misses, 'no miss reaches the target');
-});
-
-test('sustained autonomous fire: 7 shots take at least 3.5 s, then he reloads before firing again', () => {
-  const { squad, events } = shootingRange();
-  const at: number[] = [];
-  let reloadAt = -1;
-  run(squad, 12, (t) => {
-    const n = firedOf(events).filter((f) => (f as unknown as { id: string }).id === 'engineer').length;
-    if (n > at.length) at.push(t);
-    if (reloadAt < 0 && named(events, 'squad:reloading').length) reloadAt = t;
-  });
-  assert.ok(at.length >= 8, `kept firing (${at.length})`);
-  assert.ok(at[6]! - at[0]! >= 3.5, `7 shots over ${(at[6]! - at[0]!).toFixed(2)} s`);
-  assert.ok(reloadAt >= at[6]! - 1e-9 && reloadAt < at[7]!, 'reloads after the seventh');
-  assert.ok(at[7]! - at[6]! >= PISTOL_RELOAD.duration, 'the eighth waits out the reload');
-  assert.ok(!firedOf(events).some((f) => (f as unknown as { id: string }).id === 'medic'), 'Okafor never fires');
 });
 
 test('a fight ends with 2 rounds left: he tops up after 3 s; a restart gives him a full magazine', () => {

@@ -34,11 +34,6 @@ test('stalker rig maps all 59 skinned joints and neutral matches bind vertices w
   const modelled = modelledWorld(mesh, scene);
   const maxGap = Math.max(...skinned.map((p, i) => p.distanceTo(modelled[i]!)));
   assert.ok(maxGap <= 0.001, `neutral vertex gap ${(maxGap * 1000).toFixed(3)} mm`);
-  // Oversized right arm keeps its modelled asymmetry (>1.4x left arm reach).
-  const len = (a: string, b: string) => rig.joint(a).bone.getWorldPosition(new THREE.Vector3()).distanceTo(rig.joint(b).bone.getWorldPosition(new THREE.Vector3()));
-  const leftArm = len('_guideBn_UpperArm_L_19', '_guideBn_ForeArm_L_20') + len('_guideBn_ForeArm_L_20', 'Bone_SM_Hand_L_21');
-  const rightArm = len('_guideBn_UpperArm_R_41', '_guideBn_ForeArm_R_42') + len('_guideBn_ForeArm_R_42', 'Bone_SM_Hand_R_43');
-  assert.ok(rightArm > leftArm * 1.4, `rightArm ${rightArm.toFixed(2)} m vs leftArm ${leftArm.toFixed(2)} m`);
 });
 
 test('every authored Stalker pose stays inside every joint limit', async () => {
@@ -125,22 +120,4 @@ test('Stalker right forearm roll shares twist and gut springs react cleanly to s
   }
   const settled = Math.abs(THREE.MathUtils.radToDeg(rig.springAngle('Bone_SM_Guts2_62')));
   assert.ok(settled <= 2, `gut spring settled ${settled.toFixed(2)} deg`);
-});
-
-test('the hunt sequences move like a heavy body: the sweep takes 1.2 s or more with each claw arc 0.25 s or more, and none trembles hard', () => {
-  // openspec stalker-weight-and-clearance task 3.4 (D4): frantic_sweep, freeze_coil and shoulder_charge about ×1.6, tremble halved.
-  const seqs = STALKER_POSES.sequences!;
-  const sweep = seqs['frantic_sweep']!;
-  const slashEnd = sweep.findIndex((s) => s.pose === 'sweep_l') + 1;
-  const slashing = sweep.slice(0, slashEnd).reduce((t, s) => t + s.blend + s.hold, 0);
-  assert.ok(slashing >= 1.2, `the wind-up and both slashes take ${slashing.toFixed(2)} s`);
-  for (const s of sweep.filter((s) => s.pose === 'sweep_r' || s.pose === 'sweep_l')) {
-    assert.ok(s.blend >= 0.25, `the ${s.pose} arc takes ${s.blend} s`);
-  }
-  for (const name of ['frantic_sweep', 'freeze_coil', 'shoulder_charge']) {
-    for (const s of seqs[name]!) assert.ok((s.tremble ?? 0) <= 1.75, `${name} ${s.pose} trembles at ${s.tremble}`);
-  }
-  const span = (name: string) => seqs[name]!.reduce((t, s) => t + s.blend + s.hold, 0);
-  assert.ok(span('freeze_coil') >= 1.6, `freeze_coil takes ${span('freeze_coil').toFixed(2)} s`);
-  assert.ok(span('shoulder_charge') >= 1.1, `shoulder_charge takes ${span('shoulder_charge').toFixed(2)} s`);
 });

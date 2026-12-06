@@ -9,8 +9,8 @@ import type { VoiceOptions } from '../audio/engine.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { CollisionWorld } from '../world/collision.ts';
 import { shotPoints, type SquadEvents } from '../ai/squad.ts';
-import { RATE_JITTER, RELOAD_SOUNDS, SQUAD_SHOT, wireSquadShots } from './squadShots.ts';
-import { MUZZLE_FLASH_TIME, SLIDE_CYCLE, SLIDE_TRAVEL } from '../actors/squadPistol.ts';
+import { RELOAD_SOUNDS, SQUAD_SHOT, wireSquadShots } from './squadShots.ts';
+import { MUZZLE_FLASH_TIME } from '../actors/squadPistol.ts';
 import { EventBus } from '../core/events.ts';
 
 /** Squad covering fire wired up (squad-sidearms task 3.3): one gunshot at the muzzle, one brass landing, no enemy noise, the slide kick. */
@@ -96,33 +96,6 @@ test('a scripted volley with a gain plays its shots that much quieter, non-posit
   assert.equal(shots[0]!.opts!.gain, SQUAD_SHOT.gain);
   assert.ok(Math.abs(shots[1]!.opts!.gain! - SQUAD_SHOT.gain * 0.6) < 1e-9, 'quieter by its gain');
   assert.equal(shots[1]!.opts!.position, undefined, 'non-positional');
-});
-
-test('consecutive squad shots vary in pitch within ±4%', () => {
-  const r = range();
-  for (let i = 0; i < 12; i++) r.fire();
-  const rates = r.played.filter((p) => p.name === 'squadPistolShot').map((p) => p.opts!.rate!);
-  assert.equal(rates.length, 12);
-  for (const x of rates) assert.ok(Math.abs(x - 1) <= RATE_JITTER + 1e-9, `rate ${x}`);
-  assert.ok(new Set(rates).size > 6, 'they differ');
-});
-
-test('the slide kicks back on a shot and is closed again within 0.15 s', () => {
-  const r = range();
-  assert.equal(r.body.slideTravel, 0, 'closed at rest');
-  r.fire();
-  let peak = 0;
-  let closedAt = Infinity;
-  const dt = 1 / 120;
-  for (let t = dt; t <= 0.3; t += dt) {
-    r.body.update(dt);
-    peak = Math.max(peak, r.body.slideTravel);
-    if (r.body.slideTravel === 0 && closedAt === Infinity && peak > 0) closedAt = t;
-  }
-  assert.ok(peak > SLIDE_TRAVEL * 0.5, `the slide moved back (${(peak * 1000).toFixed(1)} mm)`);
-  assert.ok(closedAt <= 0.15, `closed again at ${closedAt.toFixed(3)} s`);
-  assert.ok(SLIDE_CYCLE <= 0.15);
-  assert.equal(r.body.slideTravel, 0);
 });
 
 test('a squad shot flashes at the muzzle and fires the shared light there; the flash is gone within its time', () => {

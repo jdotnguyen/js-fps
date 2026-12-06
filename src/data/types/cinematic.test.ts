@@ -47,12 +47,6 @@ function passes(change: (s: TopsideCallScene) => void, validator = check): void 
 const cues = scene.shots.flatMap((s) =>
   s.lines.map((cue) => ({ id: cue.id, shot: s.id, at: s.start + cue.at, speaker: lines.get(cue.id)!.speaker, seconds: clipSeconds(cue.id) })),
 );
-/** Where a lineless tap is furthest down, scene time. */
-const tapPeak = (id: string): number => {
-  const s = shot(scene, id);
-  const tap = s.moves!.find((m) => m.tap !== undefined)!;
-  return s.start + tap.at + tap.duration / 2;
-};
 
 // ---------------------------------------------------------------- the validator
 
@@ -201,47 +195,6 @@ test('topside call: the face turn falls in the last shot before the tilt, and th
 
 test('topside call: every line of the chapter is cued once, in script order', () => {
   assert.deepEqual(cues.map((c) => c.id), chapter.lines.map((l) => l.id));
-  assert.equal(chapter.lines.length, 13);
-  assert.deepEqual(
-    chapter.lines.map((l) => l.id),
-    [
-      ...['hale_01', 'topside_01', 'hale_02', 'topside_02', 'hale_03', 'topside_03', 'hale_04'],
-      ...['topside_04', 'topside_05', 'hale_05', 'topside_06', 'hale_06', 'topside_07'],
-    ].map((id) => `topside_call_${id}`),
-  );
-});
-
-test('topside call: the 14 shots, their poses and where he looks', () => {
-  const lean = 'sitLeanTable';
-  // Reaching to the phone in the shots that show his hand on it (fix-topside-body D4).
-  const reach = 'sitLeanReach';
-  assert.deepEqual(
-    scene.shots.map((s) => [s.id, s.cast.topside!.pose, s.cast.topside!.look]),
-    [
-      ['ring', 'sitArmsOut', 'phone'],
-      ['wide', 'sitArmsOut', 'phone'],
-      ['answer', reach, 'phone'],
-      ['phoneLow', reach, 'phone'],
-      ['single', 'sitArmsOut', 'phone'],
-      ['phoneSide', 'sitArmsOut', 'phone'],
-      ['push', 'sitArmsOut', 'phone'],
-      ['armrest', 'sitArmsOut', 'phone'],
-      ['tablet', lean, 'tablet'],
-      ['lit', lean, 'tablet'],
-      ['phoneHigh', lean, 'phone'],
-      ['slide', lean, 'tablet'],
-      ['hangUp', reach, 'tablet'],
-      ['close', 'sitUpright', null],
-    ],
-  );
-  // The hand close-ups answer and end the call, each with a tap of the finger at the cue.
-  for (const id of ['answer', 'hangUp']) assert.ok(shot(scene, id).focus.keys.every((k) => k.on === HAND_MARK), id);
-  assert.ok(Math.abs(tapPeak('answer') - scene.phone.answer) < 1e-6, 'the finger answers');
-  assert.ok(Math.abs(tapPeak('hangUp') - scene.phone.end) < 1e-6, 'the finger hangs up');
-  // His left hand on the armrest in the pause, its fingers lifting.
-  assert.ok(shot(scene, 'armrest').moves!.some((m) => m.lift !== undefined && m.line === undefined));
-  // The feed starts on the cut past his shoulder onto the tablet.
-  assert.equal(scene.feed.start, shot(scene, 'tablet').start);
 });
 
 test('topside call: each recording ends before the next line starts and before its cut', () => {
@@ -252,43 +205,4 @@ test('topside call: each recording ends before the next line starts and before i
       assert.ok(end <= next, `${cue.id} ends ${end.toFixed(2)} s into shot ${s.id}, past ${next.toFixed(2)} s`);
     });
   });
-});
-
-test('topside call: lines follow about 0.5 s apart, but for the pause after "And how many got up again?"', () => {
-  cues.slice(1).forEach((cue, i) => {
-    const before = cues[i]!;
-    const gap = cue.at - before.at - before.seconds;
-    // "Please—" is cut off by the sign-off, which follows without waiting.
-    const [from, to] = cue.id === 'topside_call_hale_04' ? [1.5, 2.6] : cue.id === 'topside_call_topside_07' ? [0.1, 0.45] : [0.35, 0.7];
-    assert.ok(gap >= from && gap <= to, `${cue.id} follows ${gap.toFixed(2)} s after ${before.id}`);
-  });
-  // The other two pauses: before he answers (the ringing), and before the last beat.
-  const first = cues[0]!;
-  assert.ok(first.at - scene.phone.answer >= 0.8, 'a beat between the click and Hale');
-  assert.ok(scene.phone.answer - scene.phone.ring > 10, 'he lets it ring');
-  const last = cues.at(-1)!;
-  assert.ok(scene.bassHit.at - (last.at + last.seconds) > 4, 'the last beat has no words');
-});
-
-test('topside call: Hale is heard only after the answer and before the hang-up, and the sign-off is last', () => {
-  for (const cue of cues.filter((c) => c.speaker === 'director')) {
-    assert.ok(cue.at > scene.phone.answer && cue.at + cue.seconds < scene.phone.end, cue.id);
-  }
-  const last = cues.at(-1)!;
-  assert.deepEqual([last.id, last.speaker], ['topside_call_topside_07', 'topside']);
-  // "Please—" is cut off: the sign-off follows without waiting.
-  const please = cues.at(-2)!;
-  assert.equal(please.id, 'topside_call_hale_06');
-  assert.ok(last.at - (please.at + please.seconds) < 0.6);
-});
-
-test('topside call: the ending: the face turn, then his tilt, and the bass hit on the static within 2 s of it', () => {
-  const close = shot(scene, 'close');
-  const face = scene.feed.start + scene.feed.faceAt;
-  const tilt = close.start + close.headTilt!.at;
-  assert.ok(face >= close.start && face < tilt, 'Priya turns first, in the last shot');
-  assert.ok(scene.bassHit.at - tilt <= 2 && scene.bassHit.at > tilt, `the bass hit ${(scene.bassHit.at - tilt).toFixed(2)} s after the tilt starts`);
-  assert.ok(Math.abs(scene.feed.start + scene.feed.staticAt - scene.bassHit.at) <= 0.2);
-  // Design D5 planned about 64.5 s; the recorded lines set the final length.
-  assert.ok(scene.bassHit.at > 60 && scene.bassHit.at < 70, `the bass hit is at ${scene.bassHit.at} s`);
 });

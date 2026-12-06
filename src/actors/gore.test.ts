@@ -14,72 +14,6 @@ const ctx = new Proxy({} as Record<string | symbol, unknown>, {
 const { GoreSystem } = await import('./gore.ts');
 const { Rng } = await import('../core/rng.ts');
 
-const marksOf = (g: InstanceType<typeof GoreSystem>): THREE.Mesh[] => g.group.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).renderOrder === 2);
-
-test('a crack sits centred on its point, on the pane face, with its own crack decal and a random turn', () => {
-  const gore = new GoreSystem(new Rng('crack'));
-  const n = new THREE.Vector3(0, 0, 1);
-  const at = new THREE.Vector3(0.3, 1.5, 45.78);
-  gore.glassMark(at, n, 'crack', 0.6);
-  gore.glassMark(at.clone().setX(-0.4), n, 'crack', 0.6);
-  gore.glassMark(at.clone().setX(1.1), n, 'splat', 0.4);
-  gore.update(1);
-  const [a, b, splat] = marksOf(gore);
-  assert.ok(a && b && splat);
-  assert.ok(a.position.distanceTo(at) < 0.15, `centred within 0.15 m (${a.position.distanceTo(at).toFixed(3)})`);
-  assert.ok(Math.abs(a.position.z - at.z - 0.004) < 1e-6, 'on the pane face, just proud of it');
-  const alpha = (m: THREE.Mesh): unknown => (m.material as THREE.MeshStandardMaterial).alphaMap;
-  assert.notEqual(alpha(a), alpha(splat), 'a crack decal, not the blood blob');
-  assert.ok(Math.abs(a.scale.x - 0.6) < 1e-6 && Math.abs(a.scale.y - 0.6) < 1e-6, 'full size once grown');
-  const turn = (m: THREE.Mesh): number => new THREE.Euler().setFromQuaternion(m.quaternion, 'ZYX').z;
-  assert.notEqual(turn(a).toFixed(3), turn(b).toFixed(3), 'each crack is turned differently');
-});
-
-test('a streak pulled along the pane runs from its start the way it is pulled, and stays on the pane', () => {
-  const gore = new GoreSystem(new Rng('pull'));
-  const n = new THREE.Vector3(0, 0, 1);
-  const start = new THREE.Vector3(0.2, 0.9, 45.78);
-  gore.glassMark(start, n, 'streak', 0.9, { along: new THREE.Vector3(1, 0, 0.3), run: 1 });
-  gore.update(2);
-  const [m] = marksOf(gore);
-  assert.ok(m);
-  m.updateMatrixWorld(true);
-  const top = new THREE.Vector3(0, 0, 0).applyMatrix4(m.matrixWorld);
-  const end = new THREE.Vector3(0, -1, 0).applyMatrix4(m.matrixWorld);
-  assert.ok(top.distanceTo(start) < 0.01, 'it starts at the hand');
-  assert.ok(Math.abs(end.x - (start.x + 0.9)) < 0.02 && Math.abs(end.y - start.y) < 0.02, `it ends 0.9 m along +x (${end.x.toFixed(2)}, ${end.y.toFixed(2)})`);
-  assert.ok(Math.abs(end.z - top.z) < 1e-6, 'flat on the pane (the pull into the glass is dropped)');
-});
-
-test('a plain streak still runs straight down', () => {
-  const gore = new GoreSystem(new Rng('down'));
-  const start = new THREE.Vector3(0, 1.2, 0);
-  gore.glassMark(start, new THREE.Vector3(0, 0, 1), 'streak', 0.6, { run: 1 });
-  gore.update(2);
-  const [m] = marksOf(gore);
-  m!.updateMatrixWorld(true);
-  const end = new THREE.Vector3(0, -1, 0).applyMatrix4(m!.matrixWorld);
-  assert.ok(end.y < start.y - 0.55 && Math.abs(end.x - start.x) < 0.05);
-});
-
-// standing-water spec "Blood clouds in water" (overhaul-flooded-tunnel D7).
-test('under standing water a pool becomes a spreading cloud just under the surface, and fades', () => {
-  const g = new GoreSystem(new Rng('cloud'), () => -1.2);
-  g.waterLevelAt = (x) => (x < 5 ? -0.45 : null);
-  g.pool(new THREE.Vector3(1, -1.2, 0), 0.6);
-  assert.equal(g.cloudCount(), 1);
-  const cloud = g.group.getObjectByName('gore-blood-cloud')!;
-  assert.ok(Math.abs(cloud.position.y - (-0.45 - 0.03)) < 1e-9, 'just under the surface');
-  assert.equal(g.group.children.filter((c) => c.name !== 'gore-blood-cloud' && (c as THREE.Mesh).geometry instanceof THREE.PlaneGeometry && c.position.y < -1).length, 0, 'no floor pool under the water');
-  const s0 = cloud.scale.x;
-  g.update(5);
-  assert.ok(cloud.scale.x > s0, 'it spreads');
-  g.update(20);
-  assert.equal(g.cloudCount(), 0, 'gone after its life');
-  g.pool(new THREE.Vector3(8, -1.2, 0), 0.6);
-  assert.equal(g.cloudCount(), 0, 'on dry ground it pools as before');
-});
-
 // infection-kills "Blood reads as liquid" (overhaul-priya-r08-death 10.1, 10.2): droplets, not square points, and drops
 // that leave marks where they land.
 const { MAX_DROP_MARKS, DROP_SIZE } = await import('./gore.ts');
@@ -173,23 +107,6 @@ test('Clear view band: drops striking a pane leave no mark in its band, and none
   assert.ok(onPane > 10, `${onPane} marks on the pane outside the band`);
 });
 
-test('a safety-glass crack has a second copy on the pane\'s far face, and is still centred on its point', () => {
-  const gore = new GoreSystem(new Rng('crack2'));
-  const n = new THREE.Vector3(0, 0, 1);
-  const at = new THREE.Vector3(0.3, 1.5, 45.78);
-  gore.glassMark(at, n, 'crack', 0.7);
-  gore.update(1);
-  const [crack] = marksOf(gore);
-  const back = crack!.getObjectByName('gore-crack-back') as THREE.Mesh;
-  assert.ok(back && back.visible, 'a far-face copy');
-  crack!.updateMatrixWorld(true);
-  const bp = back.getWorldPosition(new THREE.Vector3());
-  assert.ok(bp.z < crack!.position.z - 0.005 && bp.z > crack!.position.z - 0.03, `behind the near face (${(crack!.position.z - bp.z).toFixed(3)} m)`);
-  assert.ok(crack!.position.distanceTo(at) < 0.15);
-  gore.glassMark(at, n, 'splat', 0.3);
-  assert.equal(marksOf(gore).filter((m) => m.getObjectByName('gore-crack-back')?.visible).length, 1, 'only the crack has one');
-});
-
 test('the warm samples hold every material a mark or pool is drawn with, before any blood has flown', () => {
   const gore = new GoreSystem(new Rng('warm'));
   const warm = new Set((gore.warmSamples().children as THREE.Mesh[]).map((m) => m.material as THREE.MeshStandardMaterial));
@@ -210,59 +127,4 @@ test('the warm samples hold every material a mark or pool is drawn with, before 
   const drawn = gore.group.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh && (c as THREE.Mesh).material instanceof THREE.MeshStandardMaterial);
   assert.ok(drawn.length >= 10, `marks and pools were made (${drawn.length})`);
   for (const mesh of drawn) assert.ok(warmed.has(features(mesh.material as THREE.MeshStandardMaterial)), `${mesh.name} ${features(mesh.material as THREE.MeshStandardMaterial)}`);
-});
-
-test('a drip falls nearly straight down from its anchor wherever it goes, leaving a trail of drops behind someone walking', () => {
-  const gore = new GoreSystem(new Rng('drip'));
-  // A head bone 1.2 m up, pitched forward and scaled like an imported rig's, walking 1 m/s along x for 3 s.
-  const holder = new THREE.Group();
-  const head = new THREE.Object3D();
-  holder.add(head);
-  head.position.set(0, 1.2, 0);
-  head.rotation.set(-0.9, 0.4, 0);
-  head.scale.setScalar(0.01);
-  gore.drip(head, new THREE.Vector3(0, -5, 9), 3, 16);
-  for (let t = 0; t < 4; t += 1 / 60) {
-    head.position.x = Math.min(t, 3);
-    head.updateMatrixWorld(true);
-    gore.update(1 / 60);
-  }
-  const marks = gore.group.getObjectByName('gore-drop-marks') as THREE.InstancedMesh;
-  const m = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  const mouthZ = head.localToWorld(new THREE.Vector3(0, -5, 9)).z;
-  const xs: number[] = [];
-  for (let i = 0; i < gore.dropMarkTotal; i++) {
-    marks.getMatrixAt(i, m);
-    p.setFromMatrixPosition(m);
-    xs.push(p.x);
-    assert.ok(Math.abs(p.z - mouthZ) < 0.08, `a drop lands under her mouth's path (${(p.z - mouthZ).toFixed(3)} m off)`);
-  }
-  assert.ok(xs.length >= 10, `${xs.length} drops on the floor`);
-  assert.ok(Math.min(...xs) < 0.5 && Math.max(...xs) > 2.4, `along the whole walk (${Math.min(...xs).toFixed(2)} to ${Math.max(...xs).toFixed(2)} m)`);
-  const before = gore.dropMarkTotal;
-  gore.update(1);
-  assert.equal(gore.dropMarkTotal, before, 'and it stops when its time is up');
-});
-
-// medbay-volumetric-fog D1: blood on the floor is drawn before the floor mist (the mist veils it, like the room's floor
-// blood); drops in the air and blood on the glass are drawn after it.
-test('floor pools and drop marks are drawn under the floor mist; airborne drops and glass marks over it', async () => {
-  const { AoSplit } = await import('../render/post.ts');
-  const gore = new GoreSystem(new Rng('mist'));
-  gore.pool(new THREE.Vector3(0, 0, 0), 0.6);
-  gore.glassMark(new THREE.Vector3(0, 1.4, -1), new THREE.Vector3(0, 0, 1), 'splat', 0.4);
-  const scene = new THREE.Scene();
-  scene.add(gore.group);
-  const split = new AoSplit();
-  split.beginAoScene(scene);
-  split.beginBeforeFog();
-  const underMist = (o: THREE.Object3D): boolean => o.layers.mask !== 0;
-  const pools = gore.group.children.filter((c) => (c as THREE.Mesh).isMesh && c.rotation.x === -Math.PI / 2 && c.name === '');
-  assert.ok(pools.length > 0 && pools.every(underMist), 'the pool is under the mist');
-  assert.ok(underMist(gore.group.getObjectByName('gore-drop-marks')!), 'drop marks are under the mist');
-  assert.ok(!underMist(gore.group.getObjectByName('gore-droplets')!), 'airborne drops are not');
-  assert.ok(marksOf(gore).length > 0 && marksOf(gore).every((m) => !underMist(m)), 'glass marks are not');
-  split.end();
-  gore.dispose();
 });

@@ -91,42 +91,6 @@ async function ride(longer: Record<string, number> = {}) {
   return { marks, at, finale: sequences.isRunning('r16_arrival_finale') };
 }
 
-test('the power-loss announcement finishes well before the train reaches R16', async () => {
-  const r = await ride();
-  const spare = r.at('transit:stage:arrival') - r.at('finished r16_pa_01');
-  assert.ok(spare >= 2, `r16_pa_01 ends ${spare.toFixed(1)} s before the hand-off to R16a`);
-});
-
-test('Giles answers the lost call just after the announcement says the power is gone', async () => {
-  const r = await ride();
-  const into = r.at('say r15a_giles_04') - r.at('say r16_pa_01');
-  // The recording pauses after "...traction power has been lost." from 4.6 s to 5.2 s.
-  assert.ok(into >= 4.6 && into <= 5.3, `Giles starts ${into.toFixed(2)} s into the announcement`);
-  assert.ok(r.at('say r15a_giles_04') < r.at('finished r16_pa_01'), 'while it is still going');
-  assert.ok(r.at('say r15a_giles_04') - r.at('finished r15a_heins_04') <= 7.5, 'soon after Heins cuts off');
-  r.at('finished r15a_giles_04');
-});
-
-test('R16 goes dark before the train leaves the bay and nothing lights it on the way', async () => {
-  const r = await ride();
-  for (const room of ['R16a', 'R16b']) {
-    assert.ok(r.at(`room ${room} off`) <= r.at('transit:stage:pullout'), `${room} is off before the pull-out`);
-  }
-  const lit = r.marks.filter((m) => m.t < r.at('transit:arrived_r16') && /^room R16[ab] (?!off)/.test(m.name));
-  assert.deepEqual(lit, []);
-});
-
-test('the gate and the arrival line play during the glide, and the finale follows the stop', async () => {
-  const r = await ride();
-  const [from, to] = [r.at('transit:stage:arrival'), r.at('transit:stage:arrived')];
-  assert.ok(r.marks.some((m) => m.name === 'sfx blastGateOpen' && m.t >= from && m.t <= to), 'the R16a gate sounds as it lifts');
-  const dock = r.at('say r15a_okafor_03');
-  assert.ok(dock >= from && dock <= to, `r15a_okafor_03 is said during the glide (${dock.toFixed(1)} s)`);
-  const quiet = r.at('transit:arrived_r16') - to;
-  assert.ok(quiet <= 2, `the finale starts ${quiet.toFixed(1)} s after the train stops`);
-  assert.equal(r.finale, true);
-});
-
 test('an announcement that runs past the arrival never makes the script miss it', async () => {
   const r = await ride({ r16_pa_01: 8 });
   assert.ok(r.at('finished r16_pa_01') > r.at('transit:stage:arrival'), 'the line really is late');

@@ -62,16 +62,6 @@ test('one card at a time: a new card replaces the one on screen, and each fades 
   assert.equal(credits.showing, null);
 });
 
-test('the logo is centred, the rest lower left', () => {
-  const { credits, view } = setup();
-  for (let i = 0; i < HEADLINE_CREDITS.length; i++) credits.show(i);
-  assert.deepEqual(
-    view.cards.map((c) => c.place),
-    ['centre', 'lower-left', 'lower-left', 'lower-left', 'lower-left'],
-  );
-  assert.equal(credits.show(HEADLINE_CREDITS.length), false, 'an unknown card shows nothing');
-});
-
 test('a skipped or dropped intro clears the card and the caption at once', () => {
   const { credits, view, timers, events } = setup();
   credits.show(3);

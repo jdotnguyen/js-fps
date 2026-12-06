@@ -238,17 +238,6 @@ test('stopAll during the render drops the late result', async () => {
   assert.equal(audio.starts.length, 0);
 });
 
-test('the shipped Lab B score holds a steady level: no distance tie, no ducking', async () => {
-  const { audio, player, land } = setup();
-  player.cue('labB', 'hold');
-  await land();
-  const bus = audio.bus_.v;
-  player.onEvent('creature:pound');
-  for (let i = 0; i < 30; i++) player.update(0.1, { x: i, y: 0, z: 0 }, () => ({ x: 0, y: 0, z: 0 }));
-  assert.equal(audio.bus_.v, bus);
-  assert.equal(audio.gains.get('voice')!.v, TABLE['labB']!.cues['hold']!.layers!['voice']);
-});
-
 test('fadeOutAll fades the score on the audio clock and frees it after; a cue during the fade starts it over', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { audio, player, land } = setup();

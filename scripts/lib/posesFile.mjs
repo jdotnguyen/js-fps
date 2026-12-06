@@ -20,8 +20,8 @@ export function poseFilePaths() {
   const owned = ['cast/', 'creatures/'].flatMap((dir) =>
     readdirSync(new URL(dir, DATA), { recursive: true })
       .map((f) => String(f).replace(/\\/g, '/'))
-      // The Juggernaut has its own rig: its poses are another format.
-      .filter((f) => f.endsWith('/poses.json') && f !== 'juggernaut/poses.json')
+      // The Juggernaut and the Stalker have their own rigs: their poses are another format.
+      .filter((f) => f.endsWith('/poses.json') && f !== 'juggernaut/poses.json' && f !== 'stalker/poses.json')
       .map((f) => new URL(`${dir}${f}`, DATA)),
   );
   return [...families, ...owned];

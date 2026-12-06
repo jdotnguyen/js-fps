@@ -26,15 +26,3 @@ test('sparks over water land in it (each landing calls back once); over a dry fl
   dry.burst(0, 2.9, 0, true);
   assert.equal(dry.waiting, 0);
 });
-
-test('a cut-out throws a bigger shower than a strike', () => {
-  let seed = 9;
-  const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const s = new Sparks(() => ({ y: -10, water: true }), rnd);
-  const count = (strong: boolean): number => {
-    const before = (s as unknown as { cursor: number }).cursor;
-    s.burst(0, 3, 0, strong);
-    return ((s as unknown as { cursor: number }).cursor - before + 512) % 512;
-  };
-  assert.ok(count(true) > count(false));
-});

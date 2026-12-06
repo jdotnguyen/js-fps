@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { ctx } from '../ai/enemyTestKit.ts';
 import type { Animator } from './animator.ts';
 import { Humanoid } from './humanoid.ts';
-import { resolveProfile, sharedMotionProfiles, validateMotionProfiles } from './motionProfiles.ts';
-import { sharedMocapLibrary } from './mocap.ts';
+import { validateMotionProfiles } from './motionProfiles.ts';
 import { motionScene } from './motionScene.ts';
 import { GILES } from './squadLooks.ts';
 
@@ -125,15 +124,4 @@ test('talkArms 0: a talking body keeps its arms and wrists at rest; the jaw stil
   // The wrists keep only the hand solver's follow-through of the talking trunk (a few degrees), with no speech accents.
   assert.ok(hushed.wrist < 0.09 && hushed.wrist < loud.wrist, `wrists stay quiet (${hushed.wrist.toFixed(3)} vs ${loud.wrist.toFixed(3)} rad)`);
   assert.ok(hushed.jaw > 0.1, 'the jaw still talks');
-});
-
-test("Bram's intro: no talk gestures on his arms until the coffee is served, then he talks with his hands again", () => {
-  const flags: Record<string, boolean> = {};
-  const scene = (seq: boolean) => ({ sequences: new Set(seq ? ['intro_shift_change'] : []), task: null, flag: (n: string) => Boolean(flags[n]) });
-  const lib = sharedMocapLibrary();
-  const talkArms = (seq: boolean): number => resolveProfile(lib, sharedMotionProfiles(), 'bram', 'm', false, scene(seq), true).style.talkArms;
-  assert.equal(talkArms(false), 1, 'everyday Bram gestures');
-  assert.equal(talkArms(true), 0, 'intro, before the hand-off');
-  flags['bram_coffee_served'] = true;
-  assert.equal(talkArms(true), 1, 'intro, after both mugs are handed over');
 });

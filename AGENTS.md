@@ -65,7 +65,7 @@ Match nearby TypeScript. Use two-space indentation, single quotes, and semicolon
 
 ## Testing Guidelines
 
-Use Node's built-in `node:test` runner and `node:assert/strict`. Place tests next to the relevant code as `<module>.test.ts`, such as `src/world/collision.test.ts`. Run `npm test` before opening a pull request. The repository defines no numeric coverage threshold. For changes to visuals, input, or gameplay, also exercise the affected path in the browser using `docs/PLAYTEST.md` as a reference.
+Use Node's built-in `node:test` runner and `node:assert/strict`. Place tests next to the relevant code as `<module>.test.ts`, such as `src/world/collision.test.ts`. Write a unit test for a rule that any edit could break and a playtest would miss or find late: logic and state machines, data-to-code contracts (ids, anchors, references exist), validators, budgets, reachability and clearance, freeing on dispose, save/skip/restore, and regressions for hard-to-find bugs. Do not write one for a choice: what an author placed or tuned, or how something looks, moves, sounds or is paced (a prop in a room, a light colour, a pose angle, a cue time). Check those in the browser with `docs/PLAYTEST.md` (a playtest jump of the affected path) or the sandboxes, and where a value matters only as a limit, assert the bound. See the `test-suite` spec. Run the test files you touched, and `npm test` before opening a pull request. The repository defines no numeric coverage threshold.
 
 ## Commit & Pull Request Guidelines
 

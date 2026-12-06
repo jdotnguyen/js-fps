@@ -346,20 +346,6 @@ test('6.1: the carriage follows the last wound at half health, survives a revive
   assert.equal(a.m.body.carriage, null);
 });
 
-test('6.2: at 0 health he collapses into squad_downed over 0.6-1.2 s, and gets up again', async () => {
-  const a = await oneMate('medic');
-  a.squad.damageMate('medic', 200, { from: new THREE.Vector3(0, 1.5, 1), kind: 'swipe', side: 'R' });
-  assert.ok(a.m.downed);
-  assert.equal(a.m.body.reacting, 'collapse');
-  const t = steps(a, 2, () => a.m.body.reacting === null);
-  assert.ok(t >= 0.6 && t <= 1.25, `collapse took ${t.toFixed(2)} s`);
-  assert.ok(a.m.body.poseIs('squad_downed'), 'lying downed');
-  a.m.getUp(a.squad, true);
-  assert.equal(a.m.downed, false);
-  steps(a, 2);
-  assert.ok(!a.m.body.poseIs('squad_downed'), 'up again');
-});
-
 test('6.3: a checkpoint restore clears both mates\' wound marks, carriage and holds', async () => {
   const a = await oneMate('medic');
   for (const m of a.squad.mates) {

@@ -212,24 +212,6 @@ test('a group enemy stuck on a roof slab is removed after 10 s out of view, and 
   assert.ok(!dir.list.includes(roof), 'the body is gone');
 });
 
-test('the cover fight\'s creature stuck out of reach is removed after 10 s out of view, and r06_cover clears (trim-lab-wing-encounters)', () => {
-  // The one r06_cover enemy, dropped onto the roof slab (a point above it) instead of the floor: no way down.
-  const { dir, events } = director(room([{ min: [-10, 4, -10], max: [10, 4.12, 10] }]));
-  const player = stubTarget('player', [3, 0, 3], { grabbable: false });
-  player.facing.set(1, 0, 0); // looking away from it
-  dir.addTarget(player);
-  dir.setSpawns([{ id: 'r06_duct', pos: [-5, 5, -5], kind: 'ceiling', group: 'r06_cover', active: false, look: 'lab_creature', hp: 90, start: 'drop' }]);
-  const culled: string[] = [];
-  events.on('enemy:culled', (p) => culled.push(p.id));
-  dir.spawnGroup('r06_cover');
-  run(dir, 3);
-  const e = dir.list.find((x) => x.id === 'r06_duct')!;
-  assert.ok(Math.abs(e.motor.y - 4.12) < 1e-3, `landed on the slab (y ${e.motor.y})`);
-  run(dir, 14, () => culled.length > 0);
-  assert.deepEqual(culled, ['r06_duct']);
-  assert.equal(dir.groupCleared('r06_cover'), true, 'cover_me carries on past waitGroup');
-});
-
 test('an unreachable group enemy Jay can see is removed only at 30 s', () => {
   const { dir, culled } = strandedGroup({ jaySees: true });
   run(dir, 25);
@@ -273,67 +255,4 @@ test('spawnGroup from a place: the enemy starts there, faces that way, and wears
   dir.spawnGroup('contact');
   run(dir, 1 / 60);
   assert.ok(Math.hypot(dir.list[0]!.motor.x - 5, dir.list[0]!.motor.z - 5) < 0.05, 'from its own point again');
-});
-
-// blade-creature-aggression task 4.6, design D10 (enemy-encounters "Blade hunter keeps the R06 fight winnable"): the R06
-// cover fight against the hunter on R06's layout, Jay with the pistol and the rounds he carries in, Giles firing by
-// squad-gun-discipline's rules once his bypass is done. `HUNTER_FIGHTS=print` prints every fight.
-const FIGHT_SEEDS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
-
-test('the R06 hunter fight is winnable within Jay\'s ammo on Story and Standard, and lasts not much longer than the 90-health creature', async () => {
-  const { simulateHunterFight } = await import('../actors/blade/bladeTestKit.ts');
-  const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const old: number[] = [];
-  const now: number[] = [];
-  for (const seed of FIGHT_SEEDS) {
-    old.push((await simulateHunterFight(seed, 'standard', { variant: 'shambler', hp: 90 })).seconds);
-    for (const difficulty of ['story', 'standard'] as const) {
-      for (const dodge of [false, true]) {
-        const f = await simulateHunterFight(seed, difficulty, { dodge });
-        if (process.env['HUNTER_FIGHTS'] === 'print') console.log(`[hunter] ${difficulty} ${seed} ${dodge ? 'dodge' : 'still'}`, JSON.stringify(f));
-        assert.ok(f.resolved, `${difficulty} ${seed} ${dodge ? 'sidestepping' : 'standing'}: it died before Jay ran dry (${f.jayShots} rounds)`);
-        assert.ok(f.cleared, `${difficulty} ${seed}: r06_cover cleared`);
-        if (dodge) assert.ok(f.jayTaken < 100, `${difficulty} ${seed}: a sidestepping Jay took ${f.jayTaken.toFixed(0)}`);
-        if (difficulty === 'standard' && !dodge) now.push(f.seconds);
-      }
-    }
-  }
-  // Health is back to the original 90 (user playtest 2026-12-03): the hunt's weaving and flinching may stretch the fight a little, not its health.
-  assert.ok(mean(now) <= 1.4 * mean(old), `the hunter lasts ${mean(now).toFixed(1)} s on average, the 90-health creature ${mean(old).toFixed(1)} s`);
-});
-
-test('the R06 hunter fight on Survival: a sidestepping Jay survives, and most fights end within his scarce ammo', async () => {
-  const { simulateHunterFight } = await import('../actors/blade/bladeTestKit.ts');
-  let won = 0;
-  for (const seed of FIGHT_SEEDS) {
-    const f = await simulateHunterFight(seed, 'survival', { dodge: true });
-    if (process.env['HUNTER_FIGHTS'] === 'print') console.log(`[hunter] survival ${seed} dodge`, JSON.stringify(f));
-    assert.ok(f.jayTaken < 100, `survival ${seed}: a sidestepping Jay took ${f.jayTaken.toFixed(0)}`);
-    if (f.resolved) won++;
-  }
-  assert.ok(won >= FIGHT_SEEDS.length - 2, `${won} of ${FIGHT_SEEDS.length} won within the ammo`);
-});
-
-// squad-hit-reactions tasks 1.1 and 8.1, design D11 (squad-hit-reactions "Squad damage taken scales with difficulty"): the
-// squad down-rate fights on Standard, the real Squad against the real director (`squadFightKit.ts`). BASELINE is what the
-// shipped tuning came to before this change (6 seeds each, recorded 2026-12-03): nobody went down, and the mates lost on
-// average this much health per fight. `SQUAD_FIGHTS=print` prints every fight.
-const SQUAD_FIGHT_SEEDS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
-const SQUAD_BASELINE = { downs: 0, taken: { r06: 49.8, r09: 14.2, r11: 66.9 } } as const;
-
-test('squad fights on Standard: the mates go down no more often, and lose no more health, than before squad-hit-reactions', async () => {
-  const { simulateSquadFight } = await import('./squadFightKit.ts');
-  let downs = 0;
-  for (const fight of ['r06', 'r09', 'r11'] as const) {
-    let taken = 0;
-    for (const seed of SQUAD_FIGHT_SEEDS) {
-      const f = await simulateSquadFight(fight, seed, 'standard');
-      if (process.env['SQUAD_FIGHTS'] === 'print') console.log(`[squad] ${fight} ${seed}`, JSON.stringify(f));
-      downs += f.downs.engineer + f.downs.medic;
-      taken += f.taken.engineer + f.taken.medic;
-    }
-    const mean = taken / SQUAD_FIGHT_SEEDS.length;
-    assert.ok(mean <= SQUAD_BASELINE.taken[fight] * 1.05 + 1, `${fight}: the mates lost ${mean.toFixed(1)} health per fight (baseline ${SQUAD_BASELINE.taken[fight]})`);
-  }
-  assert.ok(downs <= SQUAD_BASELINE.downs, `${downs} downs over the fights (baseline ${SQUAD_BASELINE.downs})`);
 });

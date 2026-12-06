@@ -47,7 +47,7 @@ const DEFAULT_CHAIR_GRIP = { pos: new THREE.Vector3(5.8, 0, 3.88), yaw: 152 * DE
 export const CHAIR_BACK_LOCAL = { y: 1.07, z: 0.25 } as const;
 
 /** World position of the chair's backrest top grip point for a given chair floor position and yaw. */
-export function chairBackGrip(pos: Vec3Like, yaw: number, out = new THREE.Vector3()): THREE.Vector3 {
+function chairBackGrip(pos: Vec3Like, yaw: number, out = new THREE.Vector3()): THREE.Vector3 {
   return out.set(pos.x + CHAIR_BACK_LOCAL.z * Math.sin(yaw), pos.y + CHAIR_BACK_LOCAL.y, pos.z + CHAIR_BACK_LOCAL.z * Math.cos(yaw));
 }
 

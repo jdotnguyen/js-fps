@@ -44,36 +44,6 @@ function play(info: HitInfo, opts: { seconds?: number; reduced?: boolean; dt?: n
   return out;
 }
 
-test('a swipe from the left rolls and turns the view and the aim to the right', () => {
-  const { far } = play(hit('swipe', 1, 'L'));
-  // Yaw falls as the view turns right; roll is negative as the head tips right.
-  assert.ok(far.yaw < -2 * DEG, `yaw ${far.yaw / DEG}`);
-  assert.ok(far.roll < -3 * DEG, `roll ${far.roll / DEG}`);
-  assert.ok(far.aimYaw < -0.5 * DEG, `aim ${far.aimYaw / DEG}`);
-  const other = play(hit('swipe', 1, 'R')).far;
-  assert.ok(other.yaw > 2 * DEG && other.roll > 3 * DEG && other.aimYaw > 0.5 * DEG);
-});
-
-test('each kind moves its own way', () => {
-  const bite = play(hit('bite', 1));
-  assert.ok(bite.far.pitch < -3 * DEG, 'down');
-  assert.ok(bite.far.push > 0.04, 'forward');
-  assert.equal(bite.peak.roll, 0);
-  const slam = play(hit('slam', 1));
-  assert.ok(slam.peak.dip > 0.08 && slam.far.pitch < -2 * DEG);
-  assert.ok(slam.peak.roll > 0.2 * DEG, 'it shakes');
-  const grab = play(hit('grab', 0.1));
-  assert.ok(grab.peak.pitch > 0.1 * DEG && grab.peak.pitch < 1 * DEG, 'a small tremor');
-  assert.equal(grab.peak.aimYaw + grab.peak.aimPitch, 0, 'which leaves the aim alone');
-  assert.ok(play(hit('generic', 1)).far.pitch > 1 * DEG, 'a small pitch up');
-});
-
-test('a 25-point hit moves the view further than an 8-point hit', () => {
-  const big = play(hit('swipe', 1, 'L')).peak;
-  const small = play(hit('swipe', 8 / 25, 'L')).peak;
-  for (const k of ['pitch', 'yaw', 'roll', 'aimYaw'] as const) assert.ok(big[k] > small[k] * 1.4, k);
-});
-
 test('the view settles within 0.4 s and the aim comes back, at 30 or 144 frames a second', () => {
   for (const dt of [1 / 30, 1 / 144]) {
     for (const kind of ['swipe', 'bite', 'slam', 'grab', 'generic'] as const) {
@@ -100,14 +70,6 @@ test('aim that was held back is not taken off again', () => {
     f.aimMoved(0, applied);
   }
   assert.ok(Math.abs(moved) < 1e-9, `pushed down by ${moved / DEG} deg`);
-});
-
-test('reduced motion moves the view and the aim at most a third as far', () => {
-  for (const kind of ['swipe', 'bite', 'slam', 'grab'] as const) {
-    const full = play(hit(kind, 1, 'L')).peak;
-    const less = play(hit(kind, 1, 'L'), { reduced: true }).peak;
-    for (const k of Object.keys(full) as Array<keyof typeof full>) assert.ok(less[k] <= full[k] / 3 + 1e-6, `${kind} ${k}`);
-  }
 });
 
 test('no time passes, nothing moves; reset clears it', () => {

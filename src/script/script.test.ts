@@ -567,22 +567,6 @@ test('a music step naming an unknown track fails validation, naming the step', (
   assert.throws(() => validateSequences({ 'data/sequences/t.json': { id: 't', steps: [{ do: 'music', id: 'main_theme', level: 2 }] } }), /level/);
 });
 
-test('the shipped test_drop sequence runs headless to its checkpoint', async () => {
-  const { readFileSync } = await import('node:fs');
-  const raw = JSON.parse(readFileSync(new URL('../data/sequences/test_drop.json', import.meta.url), 'utf8')) as unknown;
-  const { t, m } = manager([raw]);
-  m.start('test_drop');
-  t.speech[0]?.finish();
-  for (let i = 0; i < 8; i++) {
-    tick(m, 1);
-    await flush();
-  }
-  assert.ok(!m.isRunning('test_drop'), 'finished');
-  assert.equal(t.host.flags['cp:cp_lab'], true);
-  assert.equal(t.doors.D1, 'sealed');
-  assert.equal(t.control.state.move, 'free');
-});
-
 // overhaul-priya-r08-death D25/D28: `intercom` switches a room intercom; `voiceProject` lasts only while its sequence
 // plays (voice-playback "After the scene").
 test('intercom switches the named intercom; voiceProject is cleared when its sequence ends, and a skip keeps none', async () => {

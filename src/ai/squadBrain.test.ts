@@ -61,10 +61,7 @@ test('kill-share guard halves squad damage above 35 % and resets after the fight
   assert.equal(k.player + k.squad, 0, 'a long lull ends the fight');
 });
 
-test('tasks pause when threatened, resume, never reset, and report progress; durations match the ADR', () => {
-  assert.equal(TASKS['bypass_long']!.duration, 20);
-  assert.equal(TASKS['power_restore']!.duration, 30);
-  assert.equal(TASKS['biometric']!.duration, 5);
+test('tasks pause when threatened, resume, never reset, and report progress', () => {
   assert.equal(TASKS['biometric']!.who, 'medic');
   const log: string[] = [];
   const t = new SquadTask('bypass_long', {}, {

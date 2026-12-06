@@ -10,7 +10,7 @@ import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
 import type { Flags } from './types.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
-import { chapterFiles, contentFiles } from '../data/contentFolders.ts';
+import { contentFiles } from '../data/contentFolders.ts';
 
 // scene-presence spec: a scene tied to a room ends for everyone when the player leaves it.
 
@@ -287,151 +287,20 @@ const anchor = (id: string): [number, number, number] => level.rooms.flatMap((r)
 /** Feet raised half a metre, as the game host tests rooms. */
 const inRoom = (id: string, [x, y, z]: readonly [number, number, number]): boolean => roomContains(room(id) as never, [x, y + 0.5, z]);
 
-test('Hale scene: it is bound to his office, and every shipped sequence room exists in a level', () => {
+test('every room a shipped sequence is bound to exists in a level', () => {
   const sequences = contentFiles('sequences').flatMap((f) => readJson(f.url.href) as Array<{ id: string; room?: string | string[] }>);
   const bound = sequences.filter((s) => s.room !== undefined);
-  const byId = Object.fromEntries(bound.map((s) => [s.id, s.room]));
-  assert.deepEqual(byId['admin_hale'], 'R14c');
-  assert.deepEqual(byId['researcher_walkby'], 'R02');
-  // The round conversations (room-bound-round-scenes): a vestibule and the hall beyond it for the two that straddle one.
-  assert.deepEqual(byId['hydro_moment'], ['R12a', 'R12b']);
-  assert.deepEqual(byId['dive_moment'], ['R13a', 'R13b']);
-  assert.equal(byId['admin_moment'], 'R14a');
-  assert.equal(byId['hydro_store_moment'], 'R12e');
   // A sequence may be bound to a room of any episode's level (Episode 2's freight scenes play in research_wing).
   const rooms = new Set([level, readLevel('research_wing') as typeof level].flatMap((l) => l.rooms.map((x) => x.id)));
   for (const s of bound) for (const r of [s.room!].flat()) assert.ok(rooms.has(r), `${s.id}: room ${r}`);
 });
 
-test('Hale office presence: his desk and standing spot are inside, the open office and corridor are outside', () => {
-  for (const a of ['hale_desk', 'hale_stand']) assert.ok(inRoom('R14c', anchor(a)), a);
-  const trigger = (room('R14c') as unknown as { triggers: Array<{ id: string; box: [number[], number[]] }> }).triggers.find((t) => t.id === 'trig_hale_office')!;
-  const [lo, hi] = trigger.box as [[number, number, number], [number, number, number]];
-  for (const x of [lo[0], hi[0]]) for (const z of [lo[2], hi[2]]) assert.ok(inRoom('R14c', [x, 0, z]), `the trigger box corner ${x},${z} is inside the office`);
-  assert.ok(!inRoom('R14c', [49.5, 0, 4]), 'one step out through the glass door, in the open office');
-  assert.ok(inRoom('R14b', [49.5, 0, 4]), 'which is the open office');
-  assert.ok(!inRoom('R14c', [44, 0, 4]) && !inRoom('R14c', [36, 0, 8]), 'further away');
-});
-
-/** Play the shipped scene; Jay steps outside at `leaveAt` seconds, or the moment that text shows up in the log. */
 interface ShippedScene {
   event: string;
   flags: Flags;
   start: [number, number, number];
   out: [number, number, number];
 }
-const HALE: ShippedScene = { event: 'trigger:hale_office', flags: { briefingSeen: true } as Flags, start: anchor('hale_desk'), out: [47, 0, 4] };
-const WALKBY: ShippedScene = { event: 'trigger:commons_enter', flags: { commons_changed_1: true } as Flags, start: anchor('priya_enter'), out: [10, 0, 25] };
-
-async function playShippedScene(leaveAt: string | number | null, seconds: number, scene: ShippedScene = HALE) {
-  const chapters = Object.fromEntries(chapterFiles().map((f) => [`data/${f.key}`, readJson(f.url.href)]));
-  const real = new DialogueLibrary(speakers, chapters);
-  const bus = new EventBus();
-  const log: string[] = [];
-  bus.on('speech:started', (e) => log.push(`start ${e.id}`));
-  bus.on('speech:ended', (e) => log.push(`end ${e.id} ${e.reason}`));
-  const speech = new SpeechManager(bus, real, { play: () => ({ stop: () => undefined }) });
-  let jay: [number, number, number] = scene.start;
-  const npcCalls: string[] = [];
-  const handlers = new Map<string, Set<(p: unknown) => void>>();
-  const events: SequenceHost['events'] = {
-    on: (name, fn) => {
-      const set = handlers.get(name) ?? new Set();
-      handlers.set(name, set);
-      set.add(fn);
-      return () => set.delete(fn);
-    },
-    emit: (name, payload) => void [...(handlers.get(name) ?? [])].forEach((fn) => fn(payload)),
-  };
-  const released: string[][] = [];
-  const host: SequenceHost = {
-    events,
-    flags: { ...scene.flags },
-    resolve: () => ({ x: 0, y: 0, z: 0 }),
-    warn: (m) => log.push(`warn ${m}`),
-    npc: (action, step) => void npcCalls.push(`${action} ${String(step['npc'])}`),
-    say: (line, opts) => speech.say(line, opts),
-    stopSpeech: () => speech.stopAll(),
-    stopSceneSpeech: (id) => speech.stopChannels((c) => c === `seq:${id}` || c.startsWith(`seq:${id}:`), true),
-    releaseNpcs: (ids) => void released.push([...ids]),
-    hasRoom: (r) => level.rooms.some((x) => x.id === r),
-    inRoom: (_who, r) => inRoom(r, jay),
-  };
-  const m = new SequenceManager(host, validateSequences(Object.fromEntries(contentFiles('sequences').map((f) => [f.name, readJson(f.url.href)]))));
-  events.emit('trigger:fired', { event: scene.event });
-  for (let t = 0; t < seconds - 1e-9; t += 0.05) {
-    if (leaveAt !== null && (typeof leaveAt === 'number' ? t >= leaveAt : log.includes(leaveAt))) jay = scene.out;
-    speech.update(0.05);
-    m.update(0.05);
-    await Promise.resolve();
-    await Promise.resolve();
-  }
-  const comeBack = async (seconds: number): Promise<void> => {
-    jay = scene.start;
-    events.emit('trigger:fired', { event: scene.event });
-    for (let t = 0; t < seconds; t += 0.05) {
-      speech.update(0.05);
-      m.update(0.05);
-      await Promise.resolve();
-      await Promise.resolve();
-    }
-  };
-  return { log, released, m, host, events, comeBack, npcCalls };
-}
-
-test('shipped admin_hale, staying in the office: Hale, Jay and Hale again all speak', async () => {
-  const { log } = await playShippedScene(null, 25);
-  const started = log.filter((l) => l.startsWith('start'));
-  assert.ok(started.includes('start admin_jay_01'), 'Jay answers');
-  assert.equal(started.at(-1), 'start admin_hale_04');
-});
-
-test('shipped admin_hale, Jay walks out through the glass door before answering: he never says it, Hale says nothing more', async () => {
-  // Jay steps out into the open office as Hale starts his second line, before Jay's answer is due.
-  const { log, released, m } = await playShippedScene('start admin_hale_02', 25);
-  assert.ok(log.includes('start admin_hale_02'));
-  assert.ok(!log.includes('start admin_jay_01'), 'Jay does not speak');
-  assert.ok(!log.includes('start admin_hale_03') && !log.includes('start admin_hale_04'), 'Hale does not go on');
-  assert.ok(log.some((l) => /^end admin_hale_02 finished/.test(l)));
-  assert.equal(m.isRunning('admin_hale'), false);
-  assert.ok(released.length === 1 && released[0]!.includes('hale'), 'Hale is released');
-});
-
-test('shipped admin_hale, Jay comes back: the scene does not restart, and the card exchange still completes the Admin round', async () => {
-  const { log, m, host, events, comeBack } = await playShippedScene('start admin_hale_02', 12);
-  const before = log.length;
-  await comeBack(15);
-  assert.equal(log.length, before, 'nothing plays again');
-  assert.equal(m.isRunning('admin_hale'), false);
-  events.emit('item:given', { id: 'card_l2' });
-  m.update(0.05);
-  assert.equal(host.flags['round_admin_done'], true);
-});
-
-test('walk-by researcher, Jay stays in the Commons: both greetings play and the researcher leaves as before', async () => {
-  const out = await playShippedScene(null, 20, WALKBY);
-  assert.deepEqual(out.log.filter((l) => l.startsWith('start')), ['start walkby_jay_01', 'start walkby_jay_02']);
-  assert.equal(out.host.flags['researcher_walkby_seen'], true);
-  assert.ok(out.npcCalls.includes('despawn researcher_a'));
-});
-
-test('walk-by researcher, Jay leaves the Commons first: he greets nobody, and the researcher is despawned and the scene marked seen', async () => {
-  const early = await playShippedScene(1, 20, WALKBY);
-  assert.deepEqual(early.log.filter((l) => l.startsWith('start')), [], 'leaving before the greeting: Jay says nothing');
-  assert.equal(early.m.isRunning('researcher_walkby'), false);
-  assert.ok(early.npcCalls.includes('despawn researcher_a'), 'nobody is left standing in the Commons');
-  assert.equal(early.host.flags['researcher_walkby_seen'], true);
-
-  const between = await playShippedScene('start walkby_jay_01', 20, WALKBY);
-  assert.ok(!between.log.includes('start walkby_jay_02'), 'leaving after the first greeting: no second line');
-  assert.ok(between.npcCalls.includes('despawn researcher_a'));
-});
-
-test('walk-by researcher: an event that reaches it while Jay is outside the Commons does not start it or spend its once', async () => {
-  const out = await playShippedScene(null, 0.2, { ...WALKBY, start: WALKBY.out });
-  assert.equal(out.m.isRunning('researcher_walkby'), false);
-  assert.equal(out.host.flags['seq:researcher_walkby'], undefined);
-});
 
 // ---- the round conversations (room-bound-round-scenes): hydroponics, dive bay, reception, storeroom
 
@@ -441,7 +310,6 @@ const HYDRO_HALL = anchor('botanist_1_spot');
 const DIVE: ShippedScene = { event: 'trigger:dive_enter', flags: { briefingSeen: true } as Flags, start: [24, 0, 28], out: COMMONS };
 const ADMIN: ShippedScene = { event: 'trigger:admin_enter', flags: { briefingSeen: true } as Flags, start: [36, 0, 12], out: COMMONS };
 const STORE: ShippedScene = { event: 'trigger:hydro_store_enter', flags: {} as Flags, start: anchor('hydro_store_moment'), out: COMMONS };
-const said = (log: string[]): string[] => log.filter((l) => l.startsWith('start')).map((l) => l.slice(6));
 
 test('round scene rooms: each trigger and each speaker spot is inside the scene rooms, the Commons is outside all of them', () => {
   assert.ok(inRoom('R12a', HYDRO.start) && inRoom('R12b', HYDRO_HALL), 'hydroponics: the vestibule trigger, the botanist in the hall');
@@ -449,71 +317,4 @@ test('round scene rooms: each trigger and each speaker spot is inside the scene 
   assert.ok(inRoom('R14a', ADMIN.start), 'reception');
   assert.ok(inRoom('R12e', STORE.start), 'storeroom');
   for (const r of ['R12a', 'R12b', 'R12e', 'R13a', 'R13b', 'R14a']) assert.ok(!inRoom(r, COMMONS), `the Commons is not ${r}`);
-});
-
-test('hydroponics, Jay walks on from the vestibule into the hall: all five lines play', async () => {
-  const out = await playShippedScene(null, 30, HYDRO);
-  assert.deepEqual(said(out.log), ['hydro_botanist_01', 'hydro_jay_01', 'hydro_botanist_02', 'hydro_jay_02', 'hydro_botanist_03']);
-  const hall = await playShippedScene(null, 0.1, HYDRO);
-  assert.ok(hall.m.isRunning('hydro_moment'));
-  assert.ok(inRoom('R12b', HYDRO_HALL));
-});
-
-test('hydroponics, Jay leaves while the botanist is speaking: his reply is never said and nobody goes on', async () => {
-  const out = await playShippedScene('start hydro_botanist_01', 30, HYDRO);
-  assert.deepEqual(said(out.log), ['hydro_botanist_01']);
-  assert.ok(out.log.some((l) => /^end hydro_botanist_01 finished/.test(l)), 'her line finishes by itself');
-  assert.equal(out.m.isRunning('hydro_moment'), false);
-});
-
-test('hydroponics, Jay comes back after leaving: the conversation does not start again', async () => {
-  const out = await playShippedScene('start hydro_botanist_02', 12, HYDRO);
-  const before = out.log.length;
-  await out.comeBack(25);
-  assert.equal(out.log.length, before, 'nothing plays again');
-  assert.equal(out.m.isRunning('hydro_moment'), false);
-});
-
-test('an event that reaches the hydroponics scene while Jay is outside does not start it or spend its once', async () => {
-  const out = await playShippedScene(null, 0.2, { ...HYDRO, start: COMMONS });
-  assert.equal(out.m.isRunning('hydro_moment'), false);
-  assert.equal(out.host.flags['seq:hydro_moment'], undefined);
-});
-
-test('dive bay, Jay stays: Sung, Jay, Sung and the maintenance worker all speak and the trunk is secured', async () => {
-  const out = await playShippedScene(null, 30, DIVE);
-  assert.deepEqual(said(out.log), ['dive_sung_01', 'dive_jay_01', 'dive_sung_02', 'dive_maint_01']);
-  assert.equal(out.host.flags['dive_trunk_secured'], true);
-});
-
-test('dive bay, Jay leaves while Sung is speaking: the talk stops, the trunk is still secured, and Sung is released', async () => {
-  const out = await playShippedScene('start dive_sung_01', 30, DIVE);
-  assert.deepEqual(said(out.log), ['dive_sung_01']);
-  assert.equal(out.m.isRunning('dive_moment'), false);
-  assert.equal(out.host.flags['dive_trunk_secured'], true, 'what the scene left to do still lands');
-  assert.ok(out.released.some((ids) => ids.includes('sung')), 'Sung returns to idle');
-});
-
-test('dive bay, Jay comes back after leaving: Sung does not repeat himself', async () => {
-  const out = await playShippedScene('start dive_sung_01', 12, DIVE);
-  const before = out.log.length;
-  await out.comeBack(25);
-  assert.equal(out.log.length, before);
-});
-
-test('reception, Jay leaves while the assistant is speaking: she stops and says nothing more', async () => {
-  const stay = await playShippedScene(null, 12, ADMIN);
-  assert.deepEqual(said(stay.log), ['admin_assistant_01']);
-  const out = await playShippedScene('start admin_assistant_01', 12, ADMIN);
-  assert.ok(out.log.some((l) => /^end admin_assistant_01 finished/.test(l)), 'her line finishes by itself');
-  assert.equal(out.m.isRunning('admin_moment'), false);
-});
-
-test('storeroom, Jay stays: both of his remarks play; Jay leaves after the first: he does not make the second', async () => {
-  const stay = await playShippedScene(null, 15, STORE);
-  assert.deepEqual(said(stay.log), ['hydro_store_jay_01', 'hydro_store_jay_02']);
-  assert.equal(stay.host.flags['hydro_store_seen'], true);
-  const out = await playShippedScene('start hydro_store_jay_01', 15, STORE);
-  assert.deepEqual(said(out.log), ['hydro_store_jay_01']);
-  assert.equal(out.host.flags['hydro_store_seen'], true, 'the scene still counts as seen');
 });

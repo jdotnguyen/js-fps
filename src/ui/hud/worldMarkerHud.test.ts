@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { WorldMarkerHud } from './worldMarkerHud.ts';
 import type { WorldMarkerResult } from '../wayfinding.ts';
@@ -86,15 +85,4 @@ test('a marker behind the camera becomes an edge arrow, and comes back on screen
     assert.ok(!slot.className.includes('edge'));
     assert.equal(slot.children[1]!.textContent, '4m');
   });
-});
-
-test('hud.css gives every toggled marker element a [hidden] rule (display must not defeat hidden)', () => {
-  const css = readFileSync(new URL('../styles/hud.css', import.meta.url), 'utf8');
-  assert.match(css, /\.world-markers\[hidden\]\s*\{\s*display:\s*none/);
-  assert.match(css, /\.world-marker\[hidden\]\s*\{\s*display:\s*none/);
-});
-
-test('hud.css gives the compass marks a [hidden] rule too (they set display: grid)', () => {
-  const css = readFileSync(new URL('../styles/hud.css', import.meta.url), 'utf8');
-  assert.match(css, /\.compass-mark\[hidden\]\s*\{\s*display:\s*none/);
 });

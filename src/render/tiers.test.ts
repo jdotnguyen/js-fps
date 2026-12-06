@@ -9,22 +9,6 @@ import type { Effect } from 'postprocessing';
 
 // render-quality spec (openspec fidelity-first-rendering): one table owns every tier's budget.
 
-test('each tier holds the render-quality spec values', () => {
-  const row = (q: keyof typeof RENDER_TIERS) => {
-    const t = RENDER_TIERS[q];
-    return [t.fillLights, t.shadowLights, t.shadowMapSize, t.pixelRatioCap, t.smaa, t.anisotropy, t.characterShadowDistance];
-  };
-  assert.deepEqual(row('low'), [12, 0, 512, 1, false, 8, 15]);
-  assert.deepEqual(row('medium'), [16, 2, 1024, 1.25, true, 8, 15]);
-  assert.deepEqual(row('high'), [32, 2, 2048, Infinity, true, 'max', 40]);
-  // High: no fixed shadow-light count. Two native spots carry light patterns; the atlas shadows every other opted-in
-  // visible light, and the fill pool grows to the level's peak (render-lighting spec).
-  assert.deepEqual([RENDER_TIERS.low.shadowAtlasTile, RENDER_TIERS.medium.shadowAtlasTile, RENDER_TIERS.high.shadowAtlasTile], [0, 0, 1024]);
-  assert.deepEqual([RENDER_TIERS.low.fillToPeak, RENDER_TIERS.medium.fillToPeak, RENDER_TIERS.high.fillToPeak], [false, false, true]);
-  assert.deepEqual([RENDER_TIERS.low.gtao, RENDER_TIERS.medium.gtao, RENDER_TIERS.high.gtao], [false, false, true], 'GTAO stays High only');
-  assert.deepEqual([RENDER_TIERS.low.bloom, RENDER_TIERS.medium.bloom, RENDER_TIERS.high.bloom], [false, true, true], 'bloom stays Medium and High');
-});
-
 test('High renders at the display pixel ratio uncapped; Low and Medium keep their caps', () => {
   assert.equal(tierPixelRatio('high', 2), 2, 'High on a DPR 2 display renders at 2');
   assert.equal(tierPixelRatio('high', 3), 3);

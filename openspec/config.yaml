@@ -30,3 +30,12 @@ schema: spec-driven
 #     archive:
 #       guidance:
 #         - Summarize the archive outcome before finishing
+
+rules:
+  specs:
+    - A scenario about how something looks, moves, sounds or is paced, or about what an author placed or tuned, is verified by a named browser check (a playtest jump or a sandbox), not a unit test.
+    - Only scenarios that state a rule (logic, data-to-code contracts, validators, budgets, reachability, freeing on dispose, save/skip/restore, a hard-to-find bug) are written to be unit tested.
+  tasks:
+    - Verification for visual, motion, audio, pacing and authored-content work is a browser check that names the playtest jump or sandbox, not a unit test.
+    - Write a unit test only for what the test-suite spec keeps (rules, not choices); never a test that restates the JSON or tuning the task just wrote.
+    - Where a value matters only as a limit, test the bound, not the value.

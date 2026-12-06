@@ -200,95 +200,6 @@ test('in-world-audio "Power sounds": on backup power the tubes fall silent and t
   dir.dispose();
 });
 
-test('flickering room lights drive buzz gain and fire zap arcs on re-ignition', () => {
-  const audio = new MockAmbienceAudio();
-  const dir = new AmbienceDirector(audio, new Rng('light-test'));
-  dir.setMode('playing');
-  const lamp = { level: 0.2, pattern: 'flicker' };
-  dir.enterRoom('hull_hum', [{ position: new THREE.Vector3(1, 3, 2), light: lamp }]);
-
-  const buzz = audio.loops.find((l) => l.name === 'fluorescentBuzz');
-  assert.ok(buzz, 'expected fluorescentBuzz loop for flickering room fixture');
-
-  dir.update(1.0, new THREE.Vector3(0, 1.6, 0));
-  lamp.level = 0.95;
-  dir.update(1.1, new THREE.Vector3(0, 1.6, 0));
-
-  assert.ok(audio.plays.some((p) => p.name === 'zap'), 'expected zap when flickering light snaps back on');
-  dir.dispose();
-  assert.equal(buzz.stoppedWith, 0);
-});
-
-test('all five Hydroponics room presets resolve, crossfade, and hot-swap ElevenLabs beds', () => {
-  const hydroPresets = [
-    ['hydro_vestibule', 'ambHydroVestibule'],
-    ['hydro_misters', 'ambHydroMisters'],
-    ['hydro_seed_lab', 'ambHydroSeedLab'],
-    ['hydro_plant_room', 'ambHydroPlantRoom'],
-    ['hydro_storeroom', 'ambHydroStoreroom'],
-  ] as const;
-
-  const audio = new MockAmbienceAudio();
-  const dir = new AmbienceDirector(audio, new Rng('hydro-amb'));
-  dir.setMode('playing');
-
-  for (const [preset, sample] of hydroPresets) {
-    assert.ok(isAmbiencePreset(preset), `${preset} exists`);
-    dir.enterRoom(preset, [], 1.5);
-    assert.equal(dir.currentPreset, preset);
-    const before = audio.loops.filter((l) => l.stoppedWith === null);
-    assert.ok(before.length >= 1, `${preset} starts fallback bed before decode`);
-    assert.ok(!before.some((l) => l.name === sample), `${preset} starts on fallback before ${sample} decodes`);
-    audio.emitSampleLoaded(sample);
-    const after = audio.loops.filter((l) => l.stoppedWith === null);
-    assert.ok(after.some((l) => l.name === sample), `${preset} hot-swaps to ${sample}`);
-  }
-
-  dir.dispose();
-});
-
-test('living-station presets resolve, crossfade, and hot-swap ElevenLabs beds', () => {
-  const newPresets = [
-    ['dock_ring', 'ambDockRing'],
-    ['dock_walk', 'ambDockWalk'],
-    ['dock_airlock', 'ambDockAirlock'],
-    ['obs_gallery', 'ambObsGallery'],
-    ['security_office', 'ambSecurityOffice'],
-    ['armory', 'ambArmory'],
-    ['surgery', 'ambSurgery'],
-    ['power_bay', 'ambPowerBay'],
-    ['wet_vestibule', 'ambWetVestibule'],
-    ['rov_workshop', 'ambRovWorkshop'],
-    ['sample_store', 'ambSampleStore'],
-    ['admin_reception', 'ambAdminReception'],
-    ['admin_open_office', 'ambAdminOpenOffice'],
-    ['directors_office', 'ambDirectorsOffice'],
-    ['admin_boardroom', 'ambAdminBoardroom'],
-    ['security_booth', 'ambSecurityBooth'],
-    ['transit_boarding', 'ambTransitBoarding'],
-    ['transit_tunnel', 'ambTransitTunnel'],
-    ['transit_dock', 'ambTransitDock'],
-    ['transit_concourse', 'ambTransitConcourse'],
-    ['transit_dispatch', 'ambTransitDispatch'],
-    ['dead_station', 'ambDeadStation'],
-  ] as const;
-
-  const audio = new MockAmbienceAudio();
-  const dir = new AmbienceDirector(audio, new Rng('living-presets'));
-  dir.setMode('playing');
-
-  for (const [preset, sample] of newPresets) {
-    assert.ok(isAmbiencePreset(preset), `${preset} exists`);
-    dir.enterRoom(preset, [], 1.5);
-    assert.equal(dir.currentPreset, preset);
-    audio.emitSampleLoaded(sample);
-    const active = audio.loops.filter((l) => l.stoppedWith === null);
-    assert.ok(active.some((l) => l.name === sample), `${preset} hot-swaps to ${sample}`);
-  }
-
-  dir.dispose();
-});
-
 test('station phase shifts inhabited presets to dead_station under blackout and gates distantMoan out of morning', () => {
   const audio = new MockAmbienceAudio();
   audio.emitSampleLoaded('ambAdminOpenOffice');
@@ -320,16 +231,6 @@ test('station phase shifts inhabited presets to dead_station under blackout and 
   assert.equal(dir.currentPreset, 'commons_murmur');
   dir.setPhase('lockdown', 2.0);
   assert.equal(dir.currentPreset, 'dead_station');
-
-  // Power Bay scales bed gain up when station power is restored.
-  dir.setPhase('blackout', 0);
-  dir.enterRoom('power_bay', [], 0);
-  dir.update(601, new THREE.Vector3(0, 1.6, 0));
-  const activePower = audio.loops.find((l) => l.name === 'ambPowerBay' && l.stoppedWith === null)!;
-  const beforeRestore = activePower.gains.at(-1)!;
-  dir.setPowerRestored(true, 1.0);
-  const afterRestore = activePower.gains.at(-1)!;
-  assert.ok(afterRestore > beforeRestore * 1.2, 'power_bay bed scales up on power restore');
 
   dir.dispose();
 });

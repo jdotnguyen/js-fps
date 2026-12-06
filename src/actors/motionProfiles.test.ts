@@ -156,35 +156,6 @@ test('profile uniqueness: a named character with clips of its own shares its idl
   assert.ok(landed >= 3, 'at least one character has an idle, talk and walk of its own');
 });
 
-test('Giles\'s scene variants: each applies only in its own scene, task or stage', () => {
-  const lib = sharedMocapLibrary();
-  const file = sharedMotionProfiles();
-  const scene = (o: { sequences?: string[]; task?: string | null }) => ({
-    sequences: new Set(o.sequences ?? []),
-    task: o.task ?? null,
-    flag: () => false,
-  });
-  const at = (o: Parameters<typeof scene>[0]) => resolveProfile(lib, file, 'giles', 'm', false, scene(o));
-  const everyday = at({});
-  assert.deepEqual(everyday.variants, []);
-  assert.equal(everyday.holds.lean_back, 'giles_hold');
-  assert.equal(everyday.holds.crouch, 'giles_hold');
-  assert.equal(at({ sequences: ['intro_shift_change'] }).holds.lean_back, 'giles_coffee', 'intro: the kitchen coffee hold');
-  for (const task of ['bypass', 'bypass_short', 'bypass_long', 'unlock_locker']) {
-    assert.equal(at({ task }).clips.work, 'giles_panel', `${task}: standing panel work`);
-    assert.equal(at({ task }).holds.crouch, 'giles_panel', `${task}: panel work hold`);
-  }
-  assert.equal(at({ task: 'power_restore' }).style.headPitch, 10, 'console: head down over the console');
-  assert.equal(at({ task: 'reroute' }).variants[0], 'console');
-  assert.equal(at({ task: 'biometric' }).variants.length, 0, 'someone else\'s task changes nothing');
-  // Every clip his profile and variants name is in the library (nothing falls back).
-  const named = [file.profiles['giles']!, ...Object.values(file.profiles['giles']!.variants ?? {})].flatMap((l) => [
-    ...Object.values(l.clips ?? {}),
-    ...Object.values(l.holds ?? {}),
-  ]);
-  for (const id of named) assert.ok(lib.has(id), `${id} is in the library`);
-});
-
 test('a variant condition can list several tasks or sequences; an empty list is rejected', () => {
   const ok = validateMotionProfiles(
     {
@@ -195,103 +166,6 @@ test('a variant condition can list several tasks or sequences; an empty list is 
   );
   assert.deepEqual(ok.profiles['p']!.variants!['v']!.when.task, ['a', 'b']);
   rejects({ ...base(), profiles: { ...(base().profiles as object), p: { gender: 'm', variants: { v: { when: { task: [] } } } } } }, /non-empty list/);
-});
-
-test('Okafor\'s scene variants: intro coffee, console stillness and the revive apply only in their scene or task', () => {
-  const lib = sharedMocapLibrary();
-  const file = sharedMotionProfiles();
-  const scene = (o: { sequences?: string[]; task?: string | null }) => ({ sequences: new Set(o.sequences ?? []), task: o.task ?? null, flag: () => false });
-  const at = (o: Parameters<typeof scene>[0]) => resolveProfile(lib, file, 'okafor', 'm', false, scene(o));
-  const everyday = at({});
-  assert.deepEqual(everyday.variants, []);
-  assert.equal(everyday.holds.kneel, 'okafor_hold', 'downed or kneeling without a revive: his ordinary hold, not the revive');
-  assert.equal(at({ task: 'revive' }).holds.kneel, 'okafor_revive', 'reviving: kneeling with his hands working');
-  assert.equal(at({ sequences: ['intro_shift_change'] }).holds.lean_back, 'okafor_coffee');
-  assert.equal(at({ task: 'biometric' }).variants[0], 'console');
-  assert.equal(at({ task: 'bypass' }).variants.length, 0, 'Giles\'s tasks change nothing for Okafor');
-  assert.ok(everyday.style.tempo < 1 && everyday.style.fidgetRate < 1 && everyday.style.posture > 0, 'slow, still and upright');
-  for (const id of Object.values(file.profiles['okafor']!.clips ?? {})) assert.ok(lib.has(id), `${id} is in the library`);
-});
-
-test('Heins, Hale and Sung (task 6.8): their own clips, Heins stiller at her post in the briefing, Hale more nervous on rounds', () => {
-  const lib = sharedMocapLibrary();
-  const file = sharedMotionProfiles();
-  const scene = (sequences: string[] = []) => ({ sequences: new Set(sequences), task: null, flag: () => false });
-  const at = (id: string, g: 'm' | 'f', seqs?: string[]) => resolveProfile(lib, file, id, g, false, scene(seqs));
-  for (const [id, g] of [['heins', 'f'], ['hale', 'm'], ['sung', 'm']] as const) {
-    const everyday = at(id, g);
-    assert.deepEqual(everyday.variants, [], `${id} everyday`);
-    for (const slot of ['idle', 'walk', 'jog'] as const) assert.equal(everyday.clips[slot], `${id}_${slot}`, `${id} ${slot}`);
-    for (const clip of Object.values(file.profiles[id]!.clips ?? {})) assert.ok(lib.has(clip), `${clip} is in the library`);
-  }
-  // Heins: firm and upright; in the briefing and the drop, stiller still.
-  const heins = at('heins', 'f');
-  const post = at('heins', 'f', ['briefing_gallery']);
-  assert.deepEqual(post.variants, ['post']);
-  assert.deepEqual(at('heins', 'f', ['drop']).variants, ['post']);
-  assert.ok(heins.style.posture > 0.3 && post.style.fidgetRate < heins.style.fidgetRate, 'upright, and stiller on her post');
-  // Hale: talks with his own capture; quicker and more restless on rounds and in the briefing.
-  const hale = at('hale', 'm');
-  assert.equal(hale.clips.talk, 'hale_talk');
-  for (const seq of ['rounds', 'briefing_gallery']) {
-    const briefing = at('hale', 'm', [seq]);
-    assert.deepEqual(briefing.variants, ['briefing'], seq);
-    assert.ok(briefing.style.fidgetRate > hale.style.fidgetRate && briefing.style.tempo > hale.style.tempo, `${seq}: more nervous`);
-  }
-  assert.deepEqual(at('hale', 'm', ['intro_shift_change']).variants, [], 'other sequences leave him as he is');
-  // Sung: heavy (slow tempo, wide arm carry) and no scene variants.
-  const sung = at('sung', 'm', ['intro_shift_change', 'rounds']);
-  assert.deepEqual(sung.variants, []);
-  assert.ok(sung.style.tempo < 0.9 && sung.style.armCarry > 1.1, 'heavy');
-});
-
-test('profile pose swaps: Okafor glances his own way everywhere; others keep the shared glance', () => {
-  const lib = sharedMocapLibrary();
-  const file = sharedMotionProfiles();
-  assert.equal(resolveProfile(lib, file, 'okafor', 'm').poses['glance'], 'okafor_glance');
-  assert.equal(resolveProfile(lib, file, 'okafor', 'm').poses['glance_other'], 'okafor_glance_other');
-  assert.equal(resolveProfile(lib, file, 'giles', 'm').poses['glance'], undefined);
-  assert.equal(resolveProfile(lib, file, undefined, 'm').poses['glance'], undefined);
-});
-
-test('dock_guard motion binding: dock_guard resolves to his own relaxed low carry while another security crew NPC keeps the crew default', async () => {
-  const { castSpec } = await import('./castLooks.ts');
-  const { Humanoid } = await import('./humanoid.ts');
-  const { ctx } = await import('../ai/enemyTestKit.ts');
-  const lib = sharedMocapLibrary();
-  const file = sharedMotionProfiles();
-
-  const guardSpec = castSpec('security', 'dock_guard');
-  const otherSpec = castSpec('security', 'security_patrol_2');
-  assert.equal(guardSpec.profile, 'dock_guard');
-  assert.equal(otherSpec.profile, undefined);
-
-  const guardMotion = resolveProfile(lib, file, guardSpec.profile, 'm');
-  const otherMotion = resolveProfile(lib, file, otherSpec.profile, 'm');
-  assert.equal(guardMotion.profile, 'dock_guard');
-  assert.equal(guardMotion.poses['idle_wand'], 'dock_guard_idle_wand');
-  assert.equal(otherMotion.profile, 'crew_m');
-  assert.equal(otherMotion.poses['idle_wand'], undefined);
-
-  const guardBody = new Humanoid({ ...guardSpec, height: 1.78, role: 'npc', pose: 'idle_wand' }, ctx());
-  const otherBody = new Humanoid({ ...otherSpec, height: 1.78, role: 'npc', pose: 'idle_wand' }, ctx());
-  guardBody.update(1 / 30);
-  otherBody.update(1 / 30);
-  assert.equal(guardBody.poseName, 'dock_guard_idle_wand');
-  assert.equal(guardBody.holding, 'wand');
-  assert.equal(otherBody.poseName, 'idle_wand');
-  assert.equal(otherBody.holding, 'wand');
-  // Relaxed low carry (dock-checkpoint "the wand rests low by his thigh"): once the poses have blended in, the guard's right
-  // hand hangs like an arm at his side, clearly below the raised default carry. Measured from the pelvis, because the guard
-  // stands on a straight planted leg and so a little taller than the crew idle (fix-dock-guard-posture-and-wand).
-  const idleBody = new Humanoid({ ...guardSpec, height: 1.78, role: 'npc', pose: 'idle' }, ctx());
-  for (let i = 0; i < 60; i++) for (const b of [guardBody, otherBody, idleBody]) b.update(1 / 30);
-  const handOverPelvis = (b: InstanceType<typeof Humanoid>): number => b.jointWorld('hand_R').y - b.jointWorld('pelvis').y;
-  const guardHand = handOverPelvis(guardBody);
-  const otherHand = handOverPelvis(otherBody);
-  const hanging = handOverPelvis(idleBody);
-  assert.ok(guardHand < otherHand - 0.05, `dock_guard hand (${guardHand.toFixed(3)} m from the pelvis) rests lower than the default carry (${otherHand.toFixed(3)} m)`);
-  assert.ok(guardHand < hanging + 0.01, `and no higher than an arm hanging at his side (${hanging.toFixed(3)} m)`);
 });
 
 test('dock_guard standing on guard1 keeps pelvis upright without FootIK ankle-height knee collapse', async () => {

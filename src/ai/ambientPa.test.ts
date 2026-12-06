@@ -42,15 +42,6 @@ function setup(init: { phase?: StationPhase; grilleDist?: number | null } = {}) 
   return { dir, state, said, stopped };
 }
 
-test('ambient_pa.json uses background priority on the pa channel', () => {
-  assert.ok(MORNING.length >= 8);
-  assert.ok(DARK.length >= 6);
-  for (const l of paJson.lines) {
-    assert.equal(l.channel, 'pa');
-    assert.equal(l.priority, 'background');
-  }
-});
-
 test('AmbientPaDirector plays non-repeating morning notices near a grille and switches to dark notices after drop', () => {
   const g = setup();
   for (let i = 0; i < 80; i++) g.dir.update(1);

@@ -1445,7 +1445,6 @@ function transitDepartBoard(p: PieceParams, _rng: Rng, m: Materials): PieceOutpu
   }
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), screen ? screen.material : pal.doorPanel);
   face.name = 'transit_board_face';
-  face.userData['boardMode'] = mode;
   face.applyMatrix4(at(0, y, -0.085, 0, Math.PI, 0));
   pb.dynamic(face);
   if (screen) pb.tick((t) => screen!.update(t));

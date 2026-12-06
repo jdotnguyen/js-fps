@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { Rng } from '../core/rng.ts';
 import * as THREE from 'three';
-import { RADIO_FX, RADIO_REACH, RADIO_TRACKS, RadioPlayer, crackleBuffer, radioReach, saturationCurve, startOfficeRadio } from './radio.ts';
+import { RADIO_FX, RADIO_TRACKS, RadioPlayer, crackleBuffer, saturationCurve, startOfficeRadio } from './radio.ts';
 import type { AudioEngine } from './engine.ts';
 import { FakeAudioContext, FakeNode, FakeSource, installFakeWebAudio, reaches } from './testing/fakeWebAudio.ts';
-import { readLevel } from '../data/levels/readLevel.ts';
 
 test('the saturation curve is odd, monotonic and hits +/-1 at the ends', () => {
   const c = saturationCurve(2.2, 1025);
@@ -29,18 +28,6 @@ test('every radio track file exists', () => {
   for (const [id, url] of Object.entries(RADIO_TRACKS)) {
     assert.ok(existsSync(new URL(`../../public/${url}`, import.meta.url)), `${id}: ${url}`);
   }
-});
-
-test('the radio fills the Commons kitchen and is silent well before the R07 to R09 door', () => {
-  assert.ok(RADIO_REACH.fadeFrom >= 20 && RADIO_REACH.silentAt <= 25);
-  const level = readLevel('slice01') as { rooms: Array<{ id: string; anchors?: Array<{ id: string; pos: number[] }> }> };
-  const commons = level.rooms.find((r) => r.id === 'R02')!;
-  const [rx, ry, rz] = commons.anchors!.find((a) => a.id === 'radio')!.pos as [number, number, number];
-  const from = (x: number, z: number): number => radioReach(Math.hypot(x - rx, 1.6 - ry, z - rz));
-  assert.equal(from(25.6, 13.4), 1, 'at the kitchen stand');
-  assert.equal(from(6, 44), 0, 'at the R07 to R09 door');
-  assert.equal(radioReach(RADIO_REACH.silentAt), 0);
-  assert.ok(radioReach(22.5) > 0 && radioReach(22.5) < 1, 'fades, no hard edge');
 });
 
 // ---------------------------------------------------------------- one sound for every radio (ep02-ending-and-credits D5)

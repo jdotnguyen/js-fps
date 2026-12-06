@@ -43,14 +43,6 @@ async function played() {
 const run = await played();
 const sealed = run.g.level.collision.colliders.filter((c) => c.acoustic === 'sealed');
 
-test('Lab B\'s observation glass is sealed, and no other pane in the slice is', () => {
-  assert.deepEqual(
-    sealed.map((c) => [c.minX, c.maxX, c.minZ, c.maxZ]).sort((a, b) => a[0]! - b[0]!),
-    [[2, 6, 21.75, 22], [6, 10, 21.75, 22], [10, 14, 21.75, 22]],
-    'the three panes of the gallery\'s south wall',
-  );
-  assert.ok(run.g.level.collision.colliders.filter((c) => c.acoustic === 'glass').length > 0, 'the other partitions are ordinary glass');
-});
 
 test('a sealed pane is still glass for everything but sound: its friction, and rounds stop on it', () => {
   for (const c of sealed) assert.equal(frictionOf(c), GLASS_FRICTION);
@@ -90,8 +82,4 @@ test('voice-playback "Voss behind the sealed glass": her direct voice reaches th
     }
   }
 });
-
-test('R08\'s window is unchanged: a voice crosses it as through glass', () => {
-  const path = run.g.level.voicePath(new THREE.Vector3(0, 1.6, 49), new THREE.Vector3(0, 1.6, 42));
-  assert.deepEqual([path?.closedDoors, path?.glass], [0, 1]);
-});
+

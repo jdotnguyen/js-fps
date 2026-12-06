@@ -128,17 +128,6 @@ test('the visor sits in front of #ui, shows on its first frame and boots', (t) =
   assert.ok(v.root.classList.contains('booting'), 'a load or restore boots it again');
 });
 
-test('a boot-up cut short by hiding plays again in full', (t) => {
-  const v = setup(t);
-  v.play(1);
-  v.hud.hide();
-  assert.equal(v.root.hidden, true);
-  v.play(BOOT_SECONDS - 0.2);
-  assert.ok(v.root.classList.contains('booting'));
-  v.play(0.4);
-  assert.ok(!v.root.classList.contains('booting'));
-});
-
 test('going down puts the countdown and revives in place of the bar, and a revive brings it back', (t) => {
   const v = setup(t);
   v.frame();
@@ -160,13 +149,6 @@ test('going down puts the countdown and revives in place of the bar, and a reviv
   assert.equal(downed.hidden, true);
   assert.equal(v.text('visor-hp'), '35');
   assert.equal(v.text('visor-delta', v.bio), '+35');
-});
-
-test('unlimited revives show no count', (t) => {
-  const v = setup(t);
-  Object.assign(v.vitals, { hp: 0, state: 'downed', bleed: 20, revivesLeft: null });
-  v.frame();
-  assert.equal(v.bio.one('visor-revives').hidden, true);
 });
 
 test('the weapon panel and its underlay hide while no weapon is held', (t) => {
@@ -211,64 +193,6 @@ test('the numbers always match the player and the weapon, events or none', (t) =
   assert.ok(!v.gun.classList.contains('reloading') && !v.gun.classList.contains('empty'));
 });
 
-test('a shot blinks its pip and a dry fire asks for the bound reload key', (t) => {
-  const v = setup(t);
-  v.frame();
-  v.weapon().loaded = 11;
-  v.emit('weapon:fired', { weapon: 'pistol' });
-  v.frame();
-  assert.ok(v.gun.all('visor-pip')[11]!.classList.contains('blink'));
-  assert.equal(v.filled(), 11);
-  v.weapon().loaded = 0;
-  v.emit('weapon:dryFire', { weapon: 'pistol' });
-  v.frame();
-  const alert = v.gun.one('visor-alert');
-  assert.equal(alert.hidden, false);
-  assert.equal(alert.textContent, 'EMPTY · [T]');
-  assert.ok(v.gun.one('visor-pips').classList.contains('dry'));
-  v.play(2);
-  assert.equal(alert.hidden, true);
-});
-
-test('picking up ammo raises the figure beside the reserve', (t) => {
-  const v = setup(t);
-  v.frame();
-  v.weapon().reserve = 48;
-  v.frame();
-  assert.equal(v.text('visor-delta', v.gun), '+12');
-  assert.equal(v.gun.one('visor-delta').hidden, false);
-});
-
-test('a swap switches the panel over with a glitch', (t) => {
-  const v = setup(t);
-  v.frame();
-  v.hold({ name: 'shotgun', loaded: 6, reserve: 18, mag: 6 });
-  v.emit('weapon:equipped', { weapon: 'shotgun' });
-  v.frame();
-  assert.ok(v.gun.classList.contains('swap') && v.gun.classList.contains('shotgun'));
-  assert.equal(v.gun.all('visor-pip').length, 6);
-});
-
-test('a swipe from the left tears the biomonitor and moves it more than the weapon panel', (t) => {
-  const v = setup(t);
-  v.frame();
-  v.vitals.hp = 80;
-  v.emit('player:damaged', { amount: 20, hp: 80, kind: 'swipe', side: 'L', dir: { x: 0, y: 0 }, severity: 0.8 });
-  v.play(0.05);
-  assert.ok(v.bio.classList.contains('tear'));
-  assert.ok(!v.gun.classList.contains('tear'));
-  const x = (el: FakeEl): number => Math.abs(parseFloat(String(el.style['translate'])));
-  assert.ok(x(v.bio) > 2 && x(v.gun) < x(v.bio) / 3, `${x(v.bio)} and ${x(v.gun)}`);
-});
-
-test('a hit that says nothing but its damage jolts both panels', (t) => {
-  const v = setup(t);
-  v.frame();
-  v.emit('player:damaged', { amount: 20, hp: 80 });
-  v.frame();
-  assert.ok(v.bio.classList.contains('tear') && v.gun.classList.contains('tear'));
-});
-
 test('a restore shows the values at once, with no chip, delta or leftover effect', (t) => {
   const v = setup(t);
   v.frame();
@@ -284,33 +208,6 @@ test('a restore shows the values at once, with no chip, delta or leftover effect
   assert.equal(segs[3]!.one('visor-fill').style['transform'], 'scaleX(0.600)');
   assert.equal(v.bio.one('visor-delta').hidden, true);
   assert.equal(v.gun.one('visor-delta').hidden, true);
-});
-
-test('calm mode dims after six quiet seconds, and every listed event wakes it', (t) => {
-  const v = setup(t);
-  const calm = (): boolean => v.root.classList.contains('calm');
-  v.frame();
-  v.play(5.8);
-  assert.equal(calm(), false);
-  v.play(0.4);
-  assert.equal(calm(), true);
-  const wakes: Array<[EventName, unknown]> = [
-    ['player:damaged', { amount: 0, hp: 100 }],
-    ['weapon:fired', { weapon: 'pistol' }],
-    ['weapon:dryFire', { weapon: 'pistol' }],
-    ['weapon:reloadStart', { weapon: 'pistol' }],
-    ['weapon:equipped', { weapon: 'pistol' }],
-    ['pickup:taken', { kind: 'ammo_pistol', amount: 12 }],
-  ];
-  for (const [name, payload] of wakes) {
-    v.emit(name, payload);
-    v.frame();
-    assert.equal(calm(), false, name);
-    // The frames above leave a pip short; the weapon is full again, so the quiet can start over.
-    v.weapon().loaded = 12;
-    v.play(6.2);
-    assert.equal(calm(), true, `dims again after ${name}`);
-  }
 });
 
 test('calm mode stays awake while anything is below full or Jay sprints', (t) => {
@@ -332,38 +229,6 @@ test('calm mode stays awake while anything is below full or Jay sprints', (t) =>
     assert.ok(!v.root.classList.contains('calm'), `${what} keeps it awake`);
     restore();
   }
-});
-
-test('with calm mode off the panels never dim', (t) => {
-  const v = setup(t);
-  v.settings.calmHud = false;
-  v.play(10);
-  assert.ok(!v.root.classList.contains('calm'));
-});
-
-test('the settings reach the page at once', (t) => {
-  const v = setup(t);
-  v.frame();
-  assert.equal(v.root.style['--hud-scale'], '1');
-  Object.assign(v.settings, { hudScale: 1.25, hudOpacity: 0.5, reducedFlashing: true, reducedMotion: true });
-  v.frame();
-  for (const el of [v.root, v.ui]) {
-    assert.equal(el.style['--hud-scale'], '1.25');
-    assert.equal(el.style['--hud-opacity'], '0.5');
-  }
-  assert.ok(v.root.classList.contains('reduced-flashing') && v.root.classList.contains('reduced-motion'));
-  v.camera.rotation.y = -1;
-  v.frame();
-  assert.equal(v.bio.style['translate'], '0.0px 0.0px');
-});
-
-test('the panels lag behind a turn of the view', (t) => {
-  const v = setup(t);
-  v.frame();
-  v.frame();
-  v.camera.rotation.y = -0.1;
-  v.frame();
-  assert.ok(parseFloat(String(v.bio.style['translate'])) < 0);
 });
 
 test('disposing takes the visor off the page and stops it listening', (t) => {

@@ -105,14 +105,6 @@ test('a full brew: walk to the machine, work it with the sound, walk back and fa
   assert.equal(r.sounds[0]!.stoppedAt, null, 'the clip was left to finish');
 });
 
-test('later brews are two to three minutes of free time apart', () => {
-  const r = rig();
-  r.until(() => r.sounds.length === 1, 75, 'first brew');
-  r.until(() => r.brew.state === 'waiting', 20, 'back');
-  const wait = r.until(() => r.cook.walking !== null, 181, 'second brew');
-  assert.ok(wait >= COOK_BREW_TUNING.wait[0] - 0.2, `second wait ${wait.toFixed(1)}`);
-});
-
 test('the wait runs only while Jay is free in the Commons after the intro', () => {
   for (const key of ['introOver', 'playerFree'] as const) {
     const r = rig();

@@ -41,18 +41,6 @@ function harness(style: KillStyle, opts: { glass?: boolean; arriveAfter?: number
   return { run, beats, convulse, events, step, done: () => isDone, now: () => now };
 }
 
-test('a grown-inside kill plays its beats in order: scratch, panic, glass, arch, burst, still, creature', () => {
-  const h = harness(grown);
-  h.step(0.1);
-  assert.deepEqual(h.beats, ['scratch']);
-  h.run.lineEnded('plea');
-  h.step(2);
-  h.run.lineEnded('scream');
-  h.step(15);
-  assert.deepEqual(h.beats, ['scratch', 'panic', 'glass', 'arch', 'burst', 'still', 'creature']);
-  assert.ok(h.done(), 'the kill ends');
-});
-
 test('beats follow their audio: the scream ending starts the arch', () => {
   const style = validate(validateKillTable, {
     k: {
@@ -147,44 +135,6 @@ test('without glass the kill skips the glass beat', () => {
   h.run.lineEnded('plea');
   h.step(14);
   assert.deepEqual(h.beats, ['scratch', 'panic', 'arch', 'burst', 'still', 'creature']);
-});
-
-test('convulsion builds to the burst: panic < arch < burst, and none once she is still', () => {
-  const h = harness(grown);
-  h.step(0.05);
-  h.run.lineEnded('plea');
-  h.run.lineEnded('scream');
-  h.step(15);
-  const c = (b: string): number => h.convulse.get(b) ?? -1;
-  assert.ok(c('scratch') < c('panic') && c('panic') < c('arch') && c('arch') < c('burst'), JSON.stringify([...h.convulse]));
-  assert.equal(c('burst'), 1);
-  assert.equal(c('still'), 0);
-  const twitches = h.events.filter((e) => e.beat === 'still' && e.do === 'kick');
-  assert.ok(twitches.length <= 2, 'at most two death twitches');
-});
-
-test('every bone crunch in the arch comes with a jolt at the same moment', () => {
-  const h = harness(grown);
-  h.step(0.05);
-  h.run.lineEnded('plea');
-  h.run.lineEnded('scream');
-  h.step(15);
-  const arch = h.events.filter((e) => e.beat === 'arch');
-  const crunches = arch.filter((e) => e.do === 'sfx');
-  assert.ok(crunches.length >= 3);
-  for (const c of crunches) assert.ok(arch.some((e) => e.do === 'kick' && Math.abs(e.t - c.t) < 1e-6), `a kick with the crunch at ${c.t.toFixed(2)} s`);
-});
-
-test('the creature appears in the first second of the burst, and the chest tears then', () => {
-  const h = harness(grown);
-  h.step(0.05);
-  h.run.lineEnded('plea');
-  h.run.lineEnded('scream');
-  h.step(15);
-  const burst = h.events.filter((e) => e.beat === 'burst');
-  const creature = burst.find((e) => e.do === 'creature');
-  assert.ok(creature && creature.t < 1);
-  assert.ok(burst.some((e) => e.do === 'tear'));
 });
 
 test('a skipped or restored kill jumps to its end state at once', () => {
@@ -322,16 +272,6 @@ test('mauled: a missing slam still ends the beat at its time limit', () => {
   assert.ok(Math.abs(still.at - slamAt - 6) < 0.05, `ended at max (${(still.at - slamAt).toFixed(2)} s)`);
 });
 
-test('mauled: her voice goes scream, cut-off cry, wet gasp, then silence, cut at each impact and as each beat opens on a line', () => {
-  const h = mauledHarness(mauledStyle(), true);
-  h.step(4);
-  const seq = h.voice.map((v) => (v.do === 'say' ? v.line : 'CUT'));
-  // A beat's opening line cuts whatever she is still saying first (priya-backstab-at-glass: the stab cuts her begging).
-  assert.deepEqual(seq, ['CUT', 'scream', 'CUT', 'scream_full', 'CUT', 'cry_cut', 'CUT', 'gasp_wet', 'CUT']);
-  const third = h.voice.filter((v) => v.do === 'cut').at(-1)!; // the third impact's
-  assert.ok(h.voice.every((v) => v.do === 'cut' || v.at <= third.at), 'nothing is said after the third impact');
-});
-
 test('mauled: a noticed reaction is only for mauled kills, and an unknown kind is refused', () => {
   const beat = { id: 'a', poses: ['idle'], convulse: 0, until: 'time', s: 1, max: 1 };
   assert.throws(() => validate(validateKillTable, { g: { kind: 'grownInside', noticed: { kind: 'stare', at: 1, hold: 1, target: 'player' }, beats: [beat] } }, 'k'), /only "mauled" kills/);
@@ -340,13 +280,6 @@ test('mauled: a noticed reaction is only for mauled kills, and an unknown kind i
   assert.doesNotThrow(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'orient', at: 1, hold: 1, target: 'glassFall', turnBody: true }, beats: [beat] } }, 'k'));
   assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'stare', at: 1, hold: 1, target: 'glassFall' }, beats: [beat] } }, 'k'), /a stare is at "player"/);
   assert.throws(() => validate(validateKillTable, { m: { kind: 'mauled', noticed: { kind: 'stare', at: 1, hold: 1, target: 'player', turnBody: true }, beats: [beat] } }, 'k'), /"turnBody" is for an orient/);
-});
-
-test('slice-stinger: the bloom raises her in order - still, twitch, turn, rise, face', () => {
-  const h = harness(kills['convertedRise']!);
-  h.step(12);
-  assert.deepEqual(h.beats, ['still', 'twitch', 'turn', 'rise', 'face']);
-  assert.ok(h.done());
 });
 
 // ------------------------------------------------------------------ captured clips in beats (stinger-feed-and-rise)

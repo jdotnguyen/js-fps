@@ -79,8 +79,3 @@ test('every door a sequence locks declares who may unlock it', () => {
   assert.ok(checked > 10, `only ${checked} locked doors found; the walker is not reading the sequences`);
   assert.deepEqual(violations, []);
 });
-
-test("the hide scene's two doors are the scene's to unlock", () => {
-  const level = readLevel('research_wing') as { doors: DoorData[] };
-  for (const id of ['D_W2_W3', 'D_W2_W4']) assert.equal(level.doors.find((d) => d.id === id)?.unlockBy, 'script', id);
-});

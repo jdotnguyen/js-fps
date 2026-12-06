@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import difficultyJson from '../data/difficulty.json' with { type: 'json' };
 import { validate } from '../core/validate.ts';
 import { validateDifficultyTable } from '../data/types/difficulty.ts';
-import { inReach, rollDrop, supplyAmount } from './pickups.ts';
+import { rollDrop, supplyAmount } from './pickups.ts';
 
 const table = validate(validateDifficultyTable, difficultyJson, 'data/difficulty.json');
 const seq = (...v: number[]) => {
@@ -46,10 +46,4 @@ test('never ammo for a weapon not owned; the emptier weapon gets it', () => {
   assert.equal(rollDrop(table.story, table, { hp: 100, ammo: {} }, seq(0.9, 0)), null);
   const both = { hp: 100, ammo: { pistol: { reserve: 30, mag: 12 }, shotgun: { reserve: 2, mag: 6 } } };
   assert.equal(rollDrop(table.story, table, both, seq(0.9, 0))!.kind, 'ammo_shotgun');
-});
-
-test('pickup reach is 1 m flat', () => {
-  assert.equal(inReach({ x: 0, y: 0, z: 0 }, [0.9, 0.3, 0]), true);
-  assert.equal(inReach({ x: 0, y: 0, z: 0 }, [1.1, 0, 0]), false);
-  assert.equal(inReach({ x: 0, y: 0, z: 0 }, [0, 2, 0]), false);
 });

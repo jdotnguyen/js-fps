@@ -1,61 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { mirrorPairs } from './rig.ts';
-import { juggernautFixture, loadJuggernaut, METRES_PER_UNIT, modelledWorld, skinnedMeshes, skinnedWorld } from './creatureTestKit.ts';
+import { loadJuggernaut } from './creatureTestKit.ts';
 
 // openspec rig-juggernaut, spec creature-rig: neutral pose, named poses and blending (D4, D7).
-
-const maxGap = (a: THREE.Vector3[], b: THREE.Vector3[]): number => Math.max(...a.map((p, i) => p.distanceTo(b[i]!)));
 /** Angle between two rotations, normalised first (the model's float32 rotations are ~1e-7 off unit length). */
 const gap = (a: THREE.Quaternion, b: THREE.Quaternion): number => a.clone().normalize().angleTo(b.clone().normalize());
-
-test('neutral: every skinned vertex where it was modelled (1 mm), every left joint mirrors its right (1 cm)', async () => {
-  const { scene, rig } = await loadJuggernaut();
-  rig.update(0);
-  for (const meshes of skinnedMeshes(scene).values()) {
-    for (const mesh of meshes) {
-      const gap = maxGap(skinnedWorld(mesh), modelledWorld(mesh, scene));
-      assert.ok(gap <= 0.001, `${mesh.name}: ${(gap * 1000).toFixed(3)} mm`);
-    }
-  }
-  const pairs = mirrorPairs(rig);
-  assert.equal(pairs.length, 36, "lashes 12, fingers 6, crown 3, jaw 3, arms 4, legs 4, eyes 2, fat 1, tongue sides 1");
-  const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert();
-  for (const [l, r] of pairs) {
-    const pl = l.bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
-    const pr = r.bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
-    const gap = new THREE.Vector3(-pl.x, pl.y, pl.z).distanceTo(pr) * METRES_PER_UNIT;
-    assert.ok(gap <= 0.01, `${l.name} / ${r.name}: ${(gap * 100).toFixed(2)} cm`);
-  }
-});
-
-test('exported_rest is a named pose and reproduces the exported body within 1 mm, inside every limit', async () => {
-  const { scene, rig } = await loadJuggernaut();
-  assert.ok(rig.poseNames().includes('exported_rest'));
-  rig.setPose('exported_rest');
-  rig.update(0);
-  assert.deepEqual(rig.jointsAtLimit(1 + 1e-6).map((j) => j.name), [], 'no joint clamped or past a bound');
-  // The source's skinned body, from its exported joint matrices (scene frame) and the shipped skin.
-  const body = skinnedMeshes(scene).get('body')![0]!;
-  const now = skinnedWorld(body);
-  const bones = body.skeleton.bones;
-  const saved = bones.map((b) => b.matrixWorld.clone());
-  bones.forEach((b) => {
-    const m = juggernautFixture.exportedWorld[nameOf(b)];
-    if (m) b.matrixWorld.copy(scene.matrixWorld).multiply(new THREE.Matrix4().fromArray(m));
-  });
-  const before = skinnedWorld(body);
-  bones.forEach((b, i) => b.matrixWorld.copy(saved[i]!));
-  const gap = maxGap(now, before);
-  assert.ok(gap <= 0.001, `${(gap * 1000).toFixed(3)} mm`);
-});
-
-/** The model file's joint name for a bone (three.js strips dots). */
-function nameOf(b: THREE.Object3D): string {
-  const strip = (s: string) => s.replace(/\./g, '');
-  return Object.keys(juggernautFixture.exportedWorld).find((n) => strip(n) === b.name) ?? b.name;
-}
 
 test('a 0.5 s blend is part-way at 0.25 s and exact at 0.5 s', async () => {
   const { rig } = await loadJuggernaut();

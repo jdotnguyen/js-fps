@@ -44,18 +44,12 @@ test('every exchange names real lines, a real chat group or solo speaker in its 
   }
 });
 
-test('each Commons pair keeps its 1-before/2-after cadence, and no overheard line is spare or reused', () => {
-  const count = (chat: string, phase: string): number => data.exchanges.filter((x) => x.chat === chat && x.phase === phase).length;
-  for (const chat of ['commons_bar', 'commons_wall']) {
-    assert.equal(count(chat, 'before'), 1, chat);
-    assert.equal(count(chat, 'after'), 2, chat);
-  }
+test('no overheard line is spare or reused', () => {
   const used = data.exchanges.flatMap((x) => x.lines);
   assert.deepEqual([...used].sort(), [...lines.keys()].sort());
 });
 
 test('overheard lines are local background lines with their own recording path, and Jay says none', () => {
-  assert.equal(commonsChapter.lines.length, 24);
   assert.ok(stationChapter.lines.length >= 40);
   for (const l of commonsChapter.lines) assert.equal(l.audio, `assets/vo/${l.id}.mp3`, l.id);
   for (const l of allLines) {

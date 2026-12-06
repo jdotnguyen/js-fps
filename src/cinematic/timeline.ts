@@ -154,7 +154,7 @@ function curve(keys: ReadonlyArray<{ t: number }>, points: readonly Vec3[], i: n
 }
 
 /** Vertical angle of a 35 mm equivalent lens: a 24 mm tall frame. */
-export const lensFov = (lens: number): number => (2 * Math.atan(12 / lens) * 180) / Math.PI;
+const lensFov = (lens: number): number => (2 * Math.atan(12 / lens) * 180) / Math.PI;
 
 function cameraAt(shot: CinematicShot, time: number, reducedMotion: boolean): CameraSample {
   const { keys, ease, lens } = shot.camera;

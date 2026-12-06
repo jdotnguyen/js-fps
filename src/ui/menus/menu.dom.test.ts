@@ -103,13 +103,6 @@ g['document'] = doc;
 g['requestAnimationFrame'] = (fn: (now: number) => void) => (frames.set(++nextFrame, fn), nextFrame);
 g['cancelAnimationFrame'] = (id: number) => void frames.delete(id);
 
-/** Run the pending animation frame at `now` ms. */
-function frame(now: number): void {
-  const due = [...frames.values()];
-  frames = new Map();
-  for (const fn of due) fn(now);
-}
-
 const { Menu } = await import('./menu.ts');
 const { button } = await import('../dom.ts');
 type Screen = import('./menu.ts').Screen;
@@ -140,29 +133,6 @@ function make(t: TestContext, opts: { reducedMotion?: boolean; reducedFlashing?:
 const spoken = (n: El): string =>
   n.attrs['aria-hidden'] === 'true' ? '' : n.children.length ? n.children.map(spoken).join('') : n.textContent;
 
-test('an opening with an entrance marks the panel and focuses the first button at once', (t) => {
-  const { root, menu, pause, panel } = make(t);
-  menu.show(pause, { entrance: 'visor' });
-  assert.ok(panel().classList.contains('menu-enter-visor'));
-  assert.equal(menu.entrance, 'visor');
-  assert.equal(menu.visible, true);
-  assert.equal(root.hidden, false);
-  const buttons = panel().querySelectorAll('.menu-btn');
-  assert.equal(doc.activeElement, buttons[0]);
-  assert.deepEqual(buttons.map((b) => b.vars['--i']), ['0', '1', '2'], 'staggered in order');
-  buttons[2]!.emit('click');
-});
-
-test('a show without an entrance has none', (t) => {
-  const { menu, pause, panel, heading } = make(t);
-  menu.show(pause);
-  assert.ok(!panel().classList.contains('menu-enter-visor'));
-  assert.equal(menu.entrance, null);
-  assert.equal(heading().children.length, 0, 'plain heading text');
-  assert.equal(heading().textContent, 'Save station');
-  assert.equal(frames.size, 0);
-});
-
 test('push, back and refresh never replay the entrance, and keep the last one', (t) => {
   const { menu, pause, sub, panel, heading } = make(t);
   menu.show(pause, { entrance: 'visor' });
@@ -177,28 +147,6 @@ test('push, back and refresh never replay the entrance, and keep the last one', 
     assert.equal(menu.entrance, 'visor', what);
     assert.equal(frames.size, 0, `${what}: the old decode stopped`);
   }
-});
-
-test('the entrance ends on the panel’s last animation, not on a button’s or an earlier one', (t) => {
-  const { menu, pause, panel } = make(t);
-  menu.show(pause, { entrance: 'visor' });
-  const p = panel();
-  p.emit('animationend', { animationName: 'menu-visor-unfold' });
-  p.emit('animationend', { animationName: 'menu-visor-settle', target: p.querySelector('.menu-btn') });
-  assert.ok(p.classList.contains('menu-enter-visor'));
-  p.emit('animationend', { animationName: 'menu-visor-settle' });
-  assert.ok(!p.classList.contains('menu-enter-visor'));
-  assert.equal(frames.size, 0);
-});
-
-test('a timeout ends the entrance if no animation event does', (t) => {
-  const { menu, pause, panel, heading } = make(t);
-  menu.show(pause, { entrance: 'visor' });
-  t.mock.timers.tick(449);
-  assert.ok(panel().classList.contains('menu-enter-visor'));
-  t.mock.timers.tick(1);
-  assert.ok(!panel().classList.contains('menu-enter-visor'));
-  assert.equal(heading().children[1]!.textContent, 'Save station');
 });
 
 test('a close with a leave is closed at once, takes no input, and empties after its animation', (t) => {
@@ -220,16 +168,6 @@ test('a close with a leave is closed at once, takes no input, and empties after 
   assert.equal(root.children.length, 0);
   assert.equal(root.inert, false);
   assert.ok(!('aria-hidden' in root.attrs) && !root.classList.contains('menu-leaving'));
-});
-
-test('the leave ends by 200 ms without an animation event', (t) => {
-  const { root, menu, pause } = make(t);
-  menu.show(pause, { entrance: 'visor' });
-  menu.hide({ leave: true });
-  t.mock.timers.tick(199);
-  assert.equal(root.hidden, false);
-  t.mock.timers.tick(1);
-  assert.equal(root.hidden, true);
 });
 
 test('a show during the leave restores a live panel, and the old leave does nothing more', (t) => {
@@ -295,35 +233,6 @@ test('a tab hidden part way through finishes the entrance, or the leave', (t) =>
   assert.equal(root.hidden, true);
 });
 
-test('the root carries the accessibility settings for the stylesheet', (t) => {
-  const { root, menu, pause } = make(t, { reducedMotion: true, reducedFlashing: true });
-  menu.show(pause, { entrance: 'visor' });
-  assert.ok(root.classList.contains('reduced-motion') && root.classList.contains('reduced-flashing'));
-});
-
-test('the title decodes left to right while its accessible name stays the real title', (t) => {
-  const { menu, pause, heading } = make(t);
-  menu.show(pause, { entrance: 'visor' });
-  const h1 = heading();
-  const visual = h1.children[1]!;
-  assert.equal(h1.children[0]!.className, 'sr-only');
-  assert.equal(visual.attrs['aria-hidden'], 'true');
-  const seen: string[] = [];
-  for (let now = 1000; now <= 1260; now += 16) {
-    assert.equal(spoken(h1), 'Save station');
-    seen.push(visual.textContent);
-    frame(now);
-  }
-  seen.push(visual.textContent);
-  assert.ok(seen.every((s) => s.length === 'Save station'.length), 'never changes length');
-  assert.ok(seen.every((s) => s[4] === ' '), 'the space stays put');
-  assert.ok(/^[#/\\<>=+01_ ]+$/.test(seen[0]!), 'starts scrambled');
-  assert.ok(seen.some((s) => s.startsWith('Save') && !s.endsWith('station')), 'resolves from the left');
-  assert.equal(seen.at(-1), 'Save station');
-  assert.equal(frames.size, 0, 'the frames stop');
-  assert.equal(spoken(h1), 'Save station');
-});
-
 test('Esc is the menu’s own: it goes back or resumes, never reaches the game, and a held key acts once', (t) => {
   const { root, menu, pause, sub, heading } = make(t);
   let resumed = 0;
@@ -339,12 +248,4 @@ test('Esc is the menu’s own: it goes back or resumes, never reaches the game, 
   esc();
   assert.equal(resumed, 1);
   assert.equal(stopped, 3, 'every press stays in the menu, repeats too');
-});
-
-test('with reduced motion the title shows its text from the start', (t) => {
-  const { menu, pause, heading } = make(t, { reducedMotion: true });
-  menu.show(pause, { entrance: 'visor' });
-  assert.equal(spoken(heading()), 'Save station');
-  assert.equal(heading().children[1]!.textContent, 'Save station');
-  assert.equal(frames.size, 0);
 });

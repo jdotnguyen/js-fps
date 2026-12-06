@@ -132,6 +132,5 @@ test('every episode\'s opening cinematic is a scene the registry can make', asyn
     const manifest = JSON.parse(readFileSync(new URL(`${dir}/episode.json`, root), 'utf8')) as { id: string; openingCinematic?: string };
     return manifest.openingCinematic ? [[manifest.id, manifest.openingCinematic] as const] : [];
   });
-  assert.ok(named.some(([id]) => id === 'ep02'), 'Episode 2 opens on the Sub Descent');
   for (const [id, scene] of named) assert.ok(scene in OPENING_SCENES, `${id} names "${scene}", which no scene registers`);
 });

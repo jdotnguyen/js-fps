@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SHADOW_MAP_TYPE } from './renderer.ts';
-import { Flashlight, FLASHLIGHT_SHADOW } from './flashlight.ts';
+import { Flashlight } from './flashlight.ts';
 import { pauseShadow } from './shadowMapKeep.ts';
 
 // render-lighting: shadows have soft edges. r183 deprecates PCFSoftShadowMap (it warns and falls back);
@@ -11,14 +11,6 @@ import { pauseShadow } from './shadowMapKeep.ts';
 test('the renderer uses PCFShadowMap, not the deprecated PCFSoftShadowMap', () => {
   assert.equal(SHADOW_MAP_TYPE, THREE.PCFShadowMap);
   assert.notEqual(SHADOW_MAP_TYPE, THREE.PCFSoftShadowMap);
-});
-
-test('the flashlight shadow sets its biases and a soft-PCF radius above 1', () => {
-  const light = new Flashlight(new THREE.Scene(), new THREE.PerspectiveCamera()).light;
-  assert.ok(light.castShadow);
-  assert.equal(light.shadow.bias, FLASHLIGHT_SHADOW.bias);
-  assert.equal(light.shadow.normalBias, FLASHLIGHT_SHADOW.normalBias);
-  assert.ok(light.shadow.radius > 1);
 });
 
 test('pauseShadow stops the pass, and asks for one pass when the light has no shadow map yet (r183 empty shadow sampler)', () => {

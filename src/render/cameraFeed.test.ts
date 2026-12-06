@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { CameraFeeds, FEED_FPS, type Feed, type FeedDraw } from './cameraFeed.ts';
+import { createFeedGl, scanPitch } from './cameraFeedGl.ts';
 import type { CameraFeedOptions } from '../script/host.ts';
 
 // ADR-0023 camera feeds, headless: the state machine, the throttle, which meshes get the screen,
@@ -176,4 +177,27 @@ test('after a hitch the feed renders once, not a burst of catch-up frames', () =
   assert.equal(calls.scene.length - before, 1, 'one render for the long frame');
   feeds.update(1 / 60, 1.02);
   assert.equal(calls.scene.length - before, 1, 'nothing queued for the next frame');
+});
+
+test('fullscreen scanlines are at most 4 screen pixels apart at any view height', () => {
+  assert.equal(scanPitch(1080), 3);
+  for (const h of [480, 720, 1080, 1440, 2160, 4320]) {
+    const p = scanPitch(h);
+    assert.ok(p >= 2 && p <= 4, `${p} px at ${h} px tall`);
+  }
+});
+
+test('warm compiles the look for a render target and the overlay for the screen, where each draws (session-loading)', () => {
+  let target: THREE.WebGLRenderTarget | null = null;
+  const compiled: boolean[] = [];
+  const renderer = {
+    setRenderTarget: (t: THREE.WebGLRenderTarget | null) => void (target = t),
+    compile: () => void compiled.push(target !== null),
+  } as unknown as THREE.WebGLRenderer;
+  const gl = createFeedGl({ renderer, scene: new THREE.Scene() });
+  gl.warm();
+  assert.deepEqual(compiled, [true, false]);
+  assert.equal(target, null);
+  assert.equal(gl.failed, false);
+  gl.dispose();
 });

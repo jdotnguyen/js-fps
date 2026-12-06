@@ -92,7 +92,7 @@ g['addEventListener'] ??= () => undefined;
 g['removeEventListener'] ??= () => undefined;
 
 const { Menu } = await import('./menu.ts');
-const { creditsListScreen, episodeListScreen, nextEpisodeScreen, resumeChoice, titleCreditsChoice } = await import('./episodeScreens.ts');
+const { creditsListScreen, episodeListScreen, resumeChoice, titleCreditsChoice } = await import('./episodeScreens.ts');
 
 const EP1: EpisodeManifest = {
   id: 'ep01',
@@ -120,21 +120,6 @@ function rig(episodes: EpisodeManifest[], completed: string[] = []) {
   return { root, menu, chosen, panel, cards, profile };
 }
 
-test('the list shows each episode in order with its art, number, title and description, and Episode 1 focused', () => {
-  const r = rig([EP1, SOON]);
-  assert.equal(r.panel().querySelector('h1')!.textContent, 'New game');
-  const [one, two] = r.cards();
-  assert.equal(one!.querySelector('img')!.attrs['src'], '/assets/episodes/ep01/card.webp');
-  assert.equal(one!.querySelector('img')!.attrs['loading'], 'lazy');
-  assert.equal(one!.querySelector('.episode-number')!.textContent, 'EPISODE 1');
-  assert.equal(one!.querySelector('.episode-title')!.textContent, 'Thalassa Deep');
-  assert.equal(one!.querySelector('.episode-desc')!.textContent, 'A routine shift begins.');
-  assert.equal(doc.activeElement, one);
-  assert.equal(two!.querySelector('.episode-number')!.textContent, 'EPISODE 2');
-  one!.emit('click');
-  assert.deepEqual(r.chosen, ['ep01']);
-});
-
 test('Coming soon: focusable, announced as Coming soon, its art under static; choosing it opens its screen and starts nothing', () => {
   const r = rig([EP1, SOON]);
   const soon = r.cards()[1]!;
@@ -153,12 +138,6 @@ test('Coming soon: focusable, announced as Coming soon, its art under static; ch
   assert.equal(r.panel().querySelector('h1')!.textContent, 'New game');
 });
 
-test('a teaser shows on the Coming soon screen once written', () => {
-  const r = rig([EP1, { ...SOON, teaser: 'The lights go out below.' }]);
-  r.cards()[1]!.emit('click');
-  assert.equal(r.panel().querySelector('.episode-teaser')!.textContent, 'The lights go out below.');
-});
-
 test('every playable episode can start on a fresh profile', () => {
   const ep3 = { ...EP2_OUT, id: 'ep03', number: 3 };
   const r = rig([EP1, EP2_OUT, ep3]);
@@ -169,18 +148,6 @@ test('every playable episode can start on a fresh profile', () => {
     card.emit('click');
   }
   assert.deepEqual(r.chosen, ['ep01', 'ep02', 'ep03']);
-});
-
-test('a finished episode shows a checkmark and "Completed"', () => {
-  const r = rig([EP1, EP2_OUT], ['ep02']);
-  assert.equal(r.cards()[0]!.querySelector('.episode-status'), null);
-  const one = r.cards()[1]!;
-  assert.ok(one.classList.contains('completed'));
-  assert.equal(one.querySelector('.episode-check')!.textContent, '✓');
-  assert.match(one.querySelector('.episode-status')!.textContent, /Completed/);
-  assert.match(one.attrs['aria-label']!, /Completed/);
-  one.emit('click');
-  assert.deepEqual(r.chosen, ['ep02']);
 });
 
 test('art that fails to load is dropped and the card stays usable', () => {
@@ -197,22 +164,6 @@ test('Continue on an end-of-episode save: the next episode when playable, its Co
   assert.deepEqual(resumeChoice({ next: null }, [EP1, SOON]), { kind: 'load' });
   assert.deepEqual(resumeChoice({ next: 'ep02' }, [EP1, SOON]), { kind: 'comingSoon', episode: SOON });
   assert.deepEqual(resumeChoice({ next: 'ep02' }, [EP1, EP2_OUT]), { kind: 'continue' });
-});
-
-test('the next-episode screen: the episode number and title, Continue focused, and Main menu back to the title', () => {
-  const root = new El('div');
-  const menu = new Menu(root as unknown as HTMLElement);
-  const log: string[] = [];
-  menu.show({ title: 'THALASSA', build: () => [] });
-  menu.push(nextEpisodeScreen(EP2_OUT, () => log.push('continue')));
-  const panel = root.children[0]!;
-  assert.equal(panel.querySelector('h1')!.textContent, 'EPISODE 2: Second');
-  const [cont, main] = panel.querySelectorAll('button');
-  assert.equal(doc.activeElement, cont);
-  cont!.emit('click');
-  assert.deepEqual(log, ['continue']);
-  main!.emit('click');
-  assert.equal(root.children[0]!.querySelector('h1')!.textContent, 'THALASSA');
 });
 
 test("Credits on the title: Episode 1's directly with one or no episode finished; a list of only the finished ones with more", () => {

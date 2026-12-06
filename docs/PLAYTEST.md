@@ -363,3 +363,7 @@ What it costs: the preparation runs behind the splash and loader, and the main t
 The preparation works in 6 ms slices (`TITLE_SLICE_MS`) and the body models wait for the splash to end. Measured with an immediate click (a Playwright tab, the splash's whole 9 s): frames over 50 ms 36 to 9, over 100 ms 19 to 3, worst frame 450 ms to 217 ms; tasks of 100 ms or more in a Chrome trace 24 to 5. The preparation now finishes about 11 s after load instead of 8.8 s. A New game after a few seconds on the menu still adopts everything (textures, level, navmesh and cast all prepared; the stages outside shader compile add up to about 1.3 s).
 
 What is left to see: a few short stalls from single room-geometry builds and single sounds. If they bother you, the next steps are cutting the room build into steps the way the merge now is, and synthesizing the sounds in a worker.
+
+## Character sandbox smoke check
+
+After motion, pose, rig or body-model changes run `npm run smoke:sandboxes` (see `docs/cast-motion-sandbox.md`). It checks that the character sandboxes load and show every cast member without errors; how the motion looks is still a playtest or sandbox judgement.

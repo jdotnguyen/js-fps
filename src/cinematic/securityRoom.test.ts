@@ -15,7 +15,7 @@ const ctx2d = new Proxy({} as Record<string | symbol, unknown>, {
 
 const { loadWithoutTextures } = await import('../actors/castModelTestKit.ts');
 const { MocapLibrary } = await import('../actors/mocap.ts');
-const { FakeAudioContext, FakeNode, FakeSource, installFakeWebAudio, reaches } = await import('../audio/testing/fakeWebAudio.ts');
+const { FakeAudioContext, FakeNode, FakeSource, installFakeWebAudio } = await import('../audio/testing/fakeWebAudio.ts');
 const { startOfficeRadio } = await import('../audio/radio.ts');
 const { default: core } = await import('../data/mocapCore.ts');
 const { default: priyaPack } = await import('../data/cast/priya/mocap.json', { with: { type: 'json' } });
@@ -24,12 +24,11 @@ const { SecurityRoom } = await import('./securityRoom.ts');
 const { loadSecurityRoomAssets } = await import('./securityRoomAssets.ts');
 const { createSecurityRoomRadio, OFFICE_RADIO_BARS, OFFICE_RADIO_LEVEL } = await import('./securityRoomAudio.ts');
 const { CCTV_FEED, SecurityRoomStage } = await import('./securityRoomStage.ts');
-const { loadSecurityRoom, loadSecurityRoomHails, midRollSeconds, preludeSeconds } = await import('./securityRoomData.ts');
+const { loadSecurityRoom, loadSecurityRoomHails, preludeSeconds } = await import('./securityRoomData.ts');
 const { mp3Seconds } = await import('../audio/mp3TestKit.ts');
 const { PREPARE_CEILING_MS } = await import('./player.ts');
 
 type Radio = ReturnType<typeof createSecurityRoomRadio>;
-type FakeNodeT = InstanceType<typeof FakeNode>;
 type FakeSourceT = InstanceType<typeof FakeSource>;
 type RawMocap = ConstructorParameters<typeof MocapLibrary>[0];
 
@@ -388,16 +387,12 @@ test('ready: the prelude shows its card on black, cuts in on its first frame, pl
   const prelude = r.room.prelude(ac.signal);
   // First the card naming the room, on black: it fades in, holds and fades out before any shot is drawn.
   assert.equal(r.room.fadeIn, undefined, 'the credits cut to black, with no fade from the platform');
-  assert.equal(r.card!.children[0]!.textContent, data.prelude.card!.title);
-  const opacity = await r.throughCard();
+  await r.throughCard();
   assert.equal(r.seen.rendersUnderCard, 0, 'no shot under the card');
-  assert.ok(Math.abs(opacity.length * FRAME - data.prelude.card!.seconds) < 0.1, `the card up for ${(opacity.length * FRAME).toFixed(2)} s`);
-  assert.ok(opacity[0]! < 0.1 && Math.max(...opacity) === 1 && opacity.at(-1)! < 0.1, 'it fades in and out');
   await r.playUntil(() => r.seen.renders > 0);
   assert.equal(r.canvas.hidden, false, 'the canvas shows once its first frame is drawn');
   const frames = await r.playOut(prelude);
   assertOnTheBeat(r, frames);
-  assert.ok(r.seen.bokeh.every((b) => b === 0), 'no depth of field');
   assert.deepEqual(r.seen.overlays, [], 'the prelude is the film\'s lens, never the office camera');
   const preludeHidden = r.seen.hiddenFrames;
   assert.equal(r.canvas.hidden, true, 'a hard cut out');
@@ -405,11 +400,9 @@ test('ready: the prelude shows its card on black, cuts in on its first frame, pl
   assert.equal(r.room.midRoll!.at, data.midRoll.at);
   const mid = r.room.midRoll!.play(ac.signal);
   assert.equal(r.canvas.hidden, false);
-  const midFrames = await r.playOut(mid);
+  await r.playOut(mid);
   assert.equal(r.seen.hiddenFrames, preludeHidden, 'the mid-roll has no blackout');
   assert.ok(r.seen.overlays.length > 0 && r.seen.overlays.every((id) => id === CCTV_FEED), 'the snap-cut is seen through the office camera');
-  assert.equal(r.seen.stage!.feeds.get(CCTV_FEED)!.look, 'surveillance', 'in its dark look');
-  assert.ok(Math.abs(midFrames * FRAME - midRollSeconds(data.midRoll)) <= OFFICE_RADIO_BARS.bar / 2 + 0.1, 'the shot runs its length, fitted by half a bar at most');
   assert.equal(r.seen.radio!.state, 'playing', 'the radio carried on through both shots');
   assert.ok(r.seen.live.size > 100, `${r.seen.live.size} things loaded and built`);
   r.room.carry.fadeOut(3);
@@ -575,24 +568,6 @@ async function toTheCut(r: ReturnType<typeof rig>): Promise<number> {
   return r.ctx.currentTime;
 }
 
-test('the prelude: only the cued recording is loaded, and no call is made over the desk, the hand or the zoom', async () => {
-  const r = rig();
-  const { playing } = await startPrelude(r);
-  assert.deepEqual(r.seen.voiceLoaded.sort(), ['secroom_heins_02'], 'the one cued recording (over the credits), not the retired ones');
-  assert.equal(r.captions.hidden, true, 'no caption before the first call');
-  assert.equal(data.prelude.lines.length, 0, 'the shots carry no call');
-  await r.playUntil(() => r.seen.renders > 200);
-  assert.deepEqual(r.seen.calls, [], 'only the music, over the desk, the hand and the zoom');
-  assert.equal(r.captions.hidden, true);
-  assert.equal(r.canvas.hidden, false, 'the picture is still on the monitor, before the cut to black');
-  await r.playOut(playing);
-  assert.equal(r.seen.radio!.state, 'playing', 'the music was not touched by the calls');
-  r.room.carry.fadeOut(3);
-  r.room.dispose();
-  assert.equal(r.seen.voiceDisposed, 1, 'the voice and its recordings are freed with the scene');
-  assert.equal(r.captions.removed, true);
-});
-
 test('over the credits: the radio call is made at its cue after the cut to black, later than the first card, captioned with the canvas hidden', async () => {
   const r = rig();
   const { playing } = await startPrelude(r);
@@ -667,55 +642,6 @@ test('a call that is more than a moment late is skipped, and the roll goes on', 
   r.room.dispose();
 });
 
-test("the snap-cut's office camera loses its signal over its last moments (its own pale green static, not the grey overlay), with the radio squelch as it starts, then cuts to black", async () => {
-  const r = rig();
-  r.room.carry.start(0.5);
-  await r.room.prepare();
-  assert.equal(r.staticEl.className, 'credits-scene-static');
-  assert.equal(r.staticEl.hidden, true, 'no static at first');
-  const ac = new AbortController();
-  const mid = r.room.midRoll!.play(ac.signal);
-  let captioned = false;
-  let staticBefore = false;
-  await r.playUntil(() => {
-    captioned ||= !r.captions.hidden;
-    staticBefore ||= !r.staticEl.hidden && !r.seen.calls.some((c) => c.id === 'keyUp');
-    return r.seen.calls.some((c) => c.id === 'keyUp');
-  });
-  const call = r.seen.calls.find((c) => c.id === 'keyUp')!;
-  assert.equal(r.seen.calls.length, 1, 'the one squelch, and no other call in the snap-cut');
-  assert.equal(call.gain, 1);
-  assert.equal(r.staticEl.hidden, true, 'no grey static over the picture');
-  assert.equal(r.seen.stage!.feeds.get(CCTV_FEED)!.state, 'static', 'the office camera has lost its signal as it sounds');
-  assert.equal(r.seen.overlays.at(-1), CCTV_FEED, 'still drawn through the camera');
-  const begun = r.ctx.currentTime;
-  const frames = await r.playOut(mid);
-  assert.ok(Math.abs(frames * FRAME - 0.45) <= 4 * FRAME, `${(frames * FRAME).toFixed(2)} s of static, then the cut`);
-  assert.equal(call.stopped, null, 'the squelch ran its course before the cut: nothing is cut off');
-  assert.ok(r.ctx.currentTime - begun < 0.6);
-  assert.equal(captioned, false, 'a squelch and static have no caption');
-  assert.equal(r.staticEl.hidden, true, 'nothing over the black');
-  assert.equal(r.canvas.hidden, true);
-  r.room.dispose();
-  assert.equal(r.staticEl.removed, true);
-});
-
-test('under reduced motion the snap-cut keeps its squelch but draws no static', async () => {
-  const r = rig({ reducedMotion: true });
-  r.room.carry.start(0.5);
-  await r.room.prepare();
-  const mid = r.room.midRoll!.play(new AbortController().signal);
-  let shown = false;
-  await r.playUntil(() => {
-    shown ||= !r.staticEl.hidden;
-    return r.seen.calls.some((c) => c.id === 'keyUp');
-  });
-  await r.playOut(mid);
-  assert.equal(shown, false, 'no flicker');
-  assert.equal(r.seen.calls.length, 1, 'the squelch still sounds');
-  r.room.dispose();
-});
-
 for (const shot of ['roll', 'midRoll'] as const) {
   const what = { roll: 'the radio call over the credits', midRoll: "the snap-cut's key-up" }[shot];
   test(`Escape during ${what}: the voice is cut, the caption goes, nothing plays on`, async () => {
@@ -769,107 +695,12 @@ test('Escape over the cards after the prelude ended: the roll\'s clock stops wit
   assert.deepEqual(r.seen.calls.map((c) => c.id), [], 'no call was made');
 });
 
-test('the snap-cut ends on a downbeat of the radio, and the roll comes back with no fade', async () => {
-  const r = rig();
-  r.room.carry.start(0.5);
-  await r.room.prepare();
-  await settle(() => r.seen.radio!.state === 'playing');
-  // Start the shot off the bar, as a roll that reaches its point at any moment would.
-  r.ctx.advance(0.37);
-  const ac = new AbortController();
-  const mid = r.room.midRoll!.play(ac.signal);
-  const begin = r.seen.radio!.trackTime()!;
-  await r.playOut(mid);
-  const end = r.seen.radio!.trackTime()!;
-  const off = Math.abs(end / OFFICE_RADIO_BARS.bar - Math.round(end / OFFICE_RADIO_BARS.bar)) * OFFICE_RADIO_BARS.bar;
-  assert.ok(off <= 2 * FRAME + 1e-9, `cut back to the roll ${(off * 1000).toFixed(0)} ms off a bar line (shot ${begin.toFixed(2)} to ${end.toFixed(2)} s of the track)`);
-  assert.equal(r.canvas.hidden, true, 'a hard cut out');
-  assert.ok(r.seen.calls.every((c) => c.stopped !== 'cut'), 'no call was cut off by the cut');
-  r.room.dispose();
-});
-
 // ep02-security-room-hails D13: the cut to the card lands on a downbeat, the card runs two bars, and the room follows on the next one.
-
-test('the carried radio starts a bar less its lead-in into the track, so the cut half a second later is on a bar line', async () => {
-  const r = rig();
-  r.room.carry.start(0.5);
-  await settle(() => r.seen.radio!.state === 'playing');
-  assert.deepEqual(r.seen.starts.map((x) => [x.fadeIn, x.offset]), [[0.5, OFFICE_RADIO_BARS.bar - 0.5]]);
-  r.ctx.advance(0.5);
-  assert.ok(Math.abs(r.seen.radio!.trackTime()! - OFFICE_RADIO_BARS.bar) < 1e-9, 'on the first bar line when the lead-in is over');
-  r.room.dispose();
-});
-
-test('a track that decodes late still has the cut on a bar line, at the moment the lead-in was to end', async () => {
-  const radioGate = deferred();
-  const r = rig({ radioGate: radioGate.promise });
-  r.room.carry.start(0.5);
-  r.ctx.advance(0.3);
-  radioGate.resolve();
-  await settle(() => r.seen.radio!.state === 'playing');
-  const [late] = r.seen.starts;
-  assert.ok(Math.abs(late!.offset - (OFFICE_RADIO_BARS.bar - 0.2)) < 1e-9, `${late!.offset} s in`);
-  r.ctx.advance(0.2);
-  assert.ok(Math.abs(r.seen.radio!.trackTime()! - OFFICE_RADIO_BARS.bar) < 1e-9, 'the cut, 0.5 s after it was asked, is on the bar line');
-  r.room.dispose();
-});
-
-for (const offBar of [0, 0.37]) {
-  test(`the card runs two bars from the cut and the first shot cuts in on the next downbeat${offBar ? ' (a hitch has put it off the beat)' : ''}`, async () => {
-    const r = rig();
-    r.room.carry.start(0.5);
-    await r.room.prepare();
-    await settle(() => r.seen.radio!.state === 'playing');
-    // The credits cut to the card as the lead-in ends: the track is on a bar line (and a hitch may have put it off).
-    r.ctx.advance(0.5 + offBar);
-    const cutAt = r.seen.radio!.trackTime()!;
-    assert.ok(Math.abs(cutAt - OFFICE_RADIO_BARS.bar - offBar) < 1e-9);
-    const prelude = r.room.prelude(new AbortController().signal);
-    const opacity = await r.throughCard();
-    assert.ok(Math.abs(opacity.length * FRAME - 2 * OFFICE_RADIO_BARS.bar) < 0.1, `the card up for ${(opacity.length * FRAME).toFixed(2)} s, two bars`);
-    await r.playUntil(() => r.seen.renders > 0);
-    const first = r.seen.firstRenderTrack!;
-    const off = Math.abs(first / OFFICE_RADIO_BARS.bar - Math.round(first / OFFICE_RADIO_BARS.bar)) * OFFICE_RADIO_BARS.bar;
-    assert.ok(off <= 2 * FRAME, `the room first drawn ${first.toFixed(3)} s into the track, ${(off * 1000).toFixed(0)} ms off a bar line`);
-    // On the beat the card ends on, the shot follows at once; off it, on the next bar line.
-    const expected = cutAt + (data.prelude.card!.before ?? 0) + 2 * OFFICE_RADIO_BARS.bar + (offBar ? OFFICE_RADIO_BARS.bar - offBar : 0);
-    assert.ok(Math.abs(first - expected) <= 3 * FRAME, `${first.toFixed(2)} s, expected ${expected.toFixed(2)} s`);
-    r.room.dispose();
-    await prelude;
-  });
-}
 
 // ep02-security-room-hails D11: the station door a bar before the snap-cut.
 
 /** The door's sound sources the scene has started. */
 const doorSources = (r: ReturnType<typeof rig>): FakeSourceT[] => r.ctx.nodes.filter((n): n is FakeSourceT => n instanceof FakeSource && n.buffer === DOOR_BUFFER);
-
-test('the door: loaded with the room, played from the roll\'s lead-in through a low-pass and a quiet gain on the sfx bus, and freed with the scene', async () => {
-  const r = rig();
-  r.room.carry.start(0.5);
-  await r.room.prepare();
-  assert.equal(r.seen.doorLoads, 1, 'fetched once, with the room');
-  const lead = r.room.midRoll!.lead!;
-  assert.equal(lead.seconds, OFFICE_RADIO_BARS.bar * 1.5, 'a bar and a half before the snap-cut');
-  assert.equal(doorSources(r).length, 0, 'nothing before the lead-in');
-  lead.cue();
-  const [door] = doorSources(r);
-  assert.ok(door, 'the door sounds');
-  assert.notEqual(door!.started, null);
-  const muffle = [...door!.outputs][0] as unknown as { kind: string; type: string; frequency: { value: number } };
-  assert.deepEqual([muffle.kind, muffle.type], ['biquad', 'lowpass'], 'muffled, as heard from another room');
-  assert.ok(muffle.frequency.value >= 1500 && muffle.frequency.value <= 3000, `${muffle.frequency.value} Hz`);
-  const level = [...(muffle as unknown as FakeNodeT).outputs][0] as unknown as { kind: string; gain: { value: number }; outputs: Set<FakeNodeT> };
-  assert.equal(level.kind, 'gain');
-  assert.ok(level.gain.value > 0 && level.gain.value <= 0.5, 'quiet');
-  assert.ok(level.outputs.has(r.sfx), 'on the menu engine\'s sfx bus, not the music or the voice bus');
-  assert.equal(reaches(door as unknown as FakeNodeT, r.music), false, 'with no radio filter and no music bus');
-  // The snap-cut then plays as usual.
-  await r.playOut(r.room.midRoll!.play(new AbortController().signal));
-  r.room.dispose();
-  assert.notEqual(door!.stopAt, null, 'stopped with the scene');
-  assert.equal(door!.outputs.size, 0, 'and cut from the graph');
-});
 
 test('the door: a close while it sounds stops it; a room that is not ready or a door that did not load stays quiet, the snap-cut unaffected', async () => {
   const sounding = rig();

@@ -55,16 +55,6 @@ const find = (root: FakeEl, cls: string): FakeEl | undefined => {
 
 const ep02Docs = validateDocuments(JSON.parse(readFileSync(new URL('../data/episodes/ep02/documents.json', import.meta.url), 'utf8')), 'ep02/documents.json');
 
-test('the berth routing terminal is a map: its tree lines up in the fixed-width face, statuses in one column', () => {
-  const doc = ep02Docs['wing_dock_routes']!;
-  assert.equal(doc.kind, 'map');
-  for (const line of doc.lines) assert.ok(line.length <= 40, `fits the terminal: "${line}"`);
-  const statusCols = doc.lines.filter((l) => / (EMPTY|SEALED)$/.test(l)).map((l) => l.search(/(EMPTY|SEALED)$/));
-  assert.equal(statusCols.length, 2);
-  assert.equal(new Set(statusCols).size, 1, 'EMPTY and SEALED share a column');
-  assert.ok(doc.lines.some((l) => l.includes('R16a Platform')), 'the route ends at the platform');
-});
-
 test('a map opens on the terminal styling with its own hint, and E, Esc or a click closes it and reports it read', async () => {
   const g = globalThis as Record<string, unknown>;
   const savedDoc = g['document'];

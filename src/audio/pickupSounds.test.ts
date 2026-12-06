@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../core/events.ts';
 import { SUPPLY_KINDS, type SupplyKind } from '../data/types/level.ts';
 import type { VoiceOptions } from './engine.ts';
-import { PICKUP_RATE_MAX, PICKUP_RATE_MIN, PICKUP_SOUNDS, playPickupSounds } from './pickupSounds.ts';
+import { PICKUP_SOUNDS, playPickupSounds } from './pickupSounds.ts';
 import { SAMPLE_URLS, type SoundName } from './sounds.ts';
 
 interface Played {
@@ -66,17 +66,6 @@ test('heard as the player\'s own: SFX bus, no position', () => {
   assert.equal(opts.position, undefined);
   assert.equal(opts.gain, 1);
   assert.equal(opts.reverb, 0.1);
-});
-
-test('the playback rate varies within 0.96 to 1.04', () => {
-  assert.deepEqual([PICKUP_RATE_MIN, PICKUP_RATE_MAX], [0.96, 1.04]);
-  const rolls = [0, 0.5, 0.999999];
-  let i = 0;
-  const { take, played } = setup({ random: () => rolls[i++]! });
-  for (const _ of rolls) take('ammo_pistol');
-  const rates = played.map((p) => p.opts.rate!);
-  assert.equal(new Set(rates).size, rolls.length);
-  for (const r of rates) assert.ok(r >= PICKUP_RATE_MIN && r <= PICKUP_RATE_MAX, `rate ${r}`);
 });
 
 test('a recording that is not loaded plays nothing and throws nothing', () => {

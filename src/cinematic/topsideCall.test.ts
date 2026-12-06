@@ -435,7 +435,7 @@ test('an asset that fails rejects prepare and play, and frees the rest', async (
   assertFreed(r);
 });
 
-test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the bass hit and the end', async (t) => {
+test('the whole scene: card, cuts, subtitles, the bass hit and the end', async (t) => {
   const spoken: Array<{ who: string; id: string }> = [];
   const speak = Humanoid.prototype.speak;
   t.mock.method(Humanoid.prototype, 'speak', function (this: Humanoid, ...args: Parameters<Humanoid['speak']>) {
@@ -450,14 +450,6 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   const black = (): string => overlay.find('cinematic-black')!.style['opacity']!;
   const card = overlay.find('cinematic-card')!;
   const subtitles = overlay.find('subtitles')!;
-  const topside = r.seen.scene!.getObjectByName('humanoid:topside')!;
-  const head = topside.getObjectByName('head')!;
-  /** Which way the mask faces: its pitch (down is negative) and how far it turns from +z, in degrees. */
-  const mask = (): { pitch: number; yaw: number } => {
-    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
-    return { pitch: THREE.MathUtils.radToDeg(Math.asin(ahead.y)), yaw: THREE.MathUtils.radToDeg(Math.atan2(ahead.x, ahead.z)) };
-  };
-
   await r.runTo(1.5);
   assert.deepEqual([card.text, card.style['opacity'], black()], ['TAG HEADQUARTERSTOKYO', '1', '1']);
   assert.deepEqual([card.find('cinematic-card-text')!.text, card.find('cinematic-card-subtext')!.text], ['TAG HEADQUARTERS', 'TOKYO']);
@@ -467,29 +459,13 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   await r.runTo(shot('wide') + 2);
   assert.equal(black(), '0');
   assert.equal(subtitles.text, '', 'nobody speaks while it rings');
-  // He regards the phone from under his brow, the mask still toward the room, not his crown (fix-topside-body D3).
-  assert.ok(mask().pitch < -4 && mask().pitch > -16, `he looks down at the phone (${mask().pitch.toFixed(1)} degrees)`);
   const h1 = shot('phoneLow') + sceneJson.shots.find((s) => s.id === 'phoneLow')!.lines[0]!.at;
   await r.runTo(h1 + 0.5);
   assert.equal(subtitles.text, 'Director Hale: Can you hear me? It\'s out of Lab B. It\'s in Medical. You have to pull us out.');
   await r.runTo(shot('single') + 1);
   assert.equal(subtitles.text, 'Topside: Good morning, Director.');
 
-  // The last shot: sitting up straight, the mask square to the lens, level, then leaning toward it.
-  const close = sceneJson.shots.at(-1)!;
-  await r.runTo(close.start + 0.05, 0.05);
-  const upright = head.getWorldPosition(new THREE.Vector3());
-  for (const at of [0.05, 1, 2, close.headTilt!.at - 0.1]) {
-    await r.runTo(close.start + at, 0.05);
-    const m = mask();
-    assert.ok(Math.abs(m.yaw) < 4 && Math.abs(m.pitch) < 6, `${at} s into the close-up the mask faces ${m.yaw.toFixed(1)} yaw, ${m.pitch.toFixed(1)} pitch`);
-    assert.ok(head.getWorldPosition(new THREE.Vector3()).distanceTo(upright) < 0.05, 'already upright on the cut');
-  }
-  assert.ok(upright.y > 1.18, `upright head height ${upright.y.toFixed(2)}`);
-  const level = mask().pitch;
   await r.runTo(HIT - 0.05, 0.05);
-  assert.ok(level - mask().pitch > 3.5, `the head leans forward (${level.toFixed(1)} to ${mask().pitch.toFixed(1)})`);
-
   // Every one of his lines acted, once, in order; Hale's are only heard.
   assert.deepEqual(
     spoken,
@@ -536,71 +512,6 @@ test('the whole scene: card, cuts, the upright pose and the mask, subtitles, the
   for (const node of r.ctx.nodes) if (node !== r.out) assert.equal(node.outputs.size, 0, `a ${node.kind} node is still connected after the ring-out`);
 });
 
-test('Topside keeps his arms where each shot\'s pose puts them, and makes his set movements on top of it', async () => {
-  const r = rig();
-  const { done, abort } = await begin(r);
-  const topside = r.seen.scene!.getObjectByName('humanoid:topside')!;
-  const at = (bone: string): THREE.Vector3 => {
-    topside.updateWorldMatrix(true, true);
-    return topside.getObjectByName(bone)!.getWorldPosition(new THREE.Vector3());
-  };
-  /** How far apart the left index and little fingers are, metres. */
-  const spread = (): number => at('finger_L_index_3').distanceTo(at('finger_L_pinky_3'));
-  /** When a lineless set movement of a shot starts, is furthest, and ends, scene time. */
-  const span = (s: (typeof sceneJson.shots)[number], kind: 'lift' | 'tap'): { from: number; peak: number; to: number } | null => {
-    const m = (s.moves ?? []).find((x) => (x as Record<string, unknown>)[kind] !== undefined);
-    if (!m) return null;
-    const from = s.start + m.at;
-    return { from, peak: from + m.duration / 2, to: from + m.duration };
-  };
-
-  // Every shot up to the close-up: the arms stay at their places from the cut on, but for the lifted hand. His idle sway
-  // slides them a few centimetres; a speech gesture would take a hand over 20 cm off.
-  for (const s of sceneJson.shots.slice(0, -1)) {
-    const end = (sceneJson.shots[sceneJson.shots.indexOf(s) + 1]?.start ?? HIT) - 0.05;
-    await r.runTo(s.start + 0.1, 0.05);
-    const rest = new Map(['hand_L', 'hand_R', 'foreArm_L', 'foreArm_R'].map((bone) => [bone, at(bone)]));
-    const lift = span(s, 'lift');
-    const before = lift && { hand: at('hand_L'), spread: spread() };
-    let full: { hand: THREE.Vector3; spread: number } | null = null;
-    const tap = span(s, 'tap');
-    /** The index fingertip's joint in the hand's own frame: the hand's idle sway moves and turns both. */
-    const fingertip = (): THREE.Vector3 => topside.getObjectByName('hand_R')!.worldToLocal(at('finger_R_index_3'));
-    const finger = { rest: fingertip(), down: null as THREE.Vector3 | null };
-    for (let t = s.start + 0.2; t < end; t += 0.1) {
-      await r.runTo(t, 0.05);
-      if (lift && Math.abs(t - lift.peak) < 0.05) full = { hand: at('hand_L'), spread: spread() };
-      if (tap && Math.abs(t - tap.peak) < 0.05) finger.down = fingertip();
-      for (const [bone, home] of rest) {
-        if (lift && bone === 'hand_L' && t > lift.from - 0.05 && t < lift.to + 0.05) continue;
-        const off = at(bone).distanceTo(home);
-        assert.ok(off < 0.045, `${bone} is ${(off * 100).toFixed(1)} cm off its place ${(t - s.start).toFixed(1)} s into shot ${s.id}`);
-      }
-    }
-    if (tap) {
-      // His index finger comes down onto the phone and back: the hand itself stays on the table.
-      assert.ok(finger.down, `shot ${s.id}: the tap's peak was sampled`);
-      const moved = finger.down.distanceTo(finger.rest);
-      assert.ok(moved > 0.01, `the finger curls ${(moved * 100).toFixed(1)} cm in shot ${s.id}`);
-      await r.runTo(tap.to + 0.05, 0.02);
-      const back = fingertip().distanceTo(finger.rest);
-      // The hand solver's own fidget moves a finger a few millimetres.
-      assert.ok(back < 0.01, `the finger is ${(back * 100).toFixed(1)} cm from where it was, after the tap in shot ${s.id}`);
-    }
-    if (!lift) continue;
-    // The fingers lift off the armrest in the pause, spread, and settle again.
-    assert.ok(full, `shot ${s.id}: the lift's peak was sampled`);
-    const up = full.hand.y - before!.hand.y;
-    assert.ok(up > 0.03 && up < 0.08, `the left hand lifts ${(up * 100).toFixed(1)} cm in shot ${s.id}`);
-    assert.ok(full.spread - before!.spread > 0.006, `the fingers spread ${((full.spread - before!.spread) * 100).toFixed(1)} cm`);
-    await r.runTo(lift.to + 0.05, 0.02);
-    assert.ok(at('hand_L').distanceTo(before!.hand) < 0.02, 'back on the armrest');
-  }
-
-  abort.abort();
-  await done;
-});
-
 test('closing the credits while the bass hit rings out silences it', async () => {
   const r = rig({ subtitles: false });
   const { done } = await begin(r);
@@ -625,30 +536,17 @@ test('a feed that fails to load skips the scene, and frees the rest', async () =
   assertFreed(r);
 });
 
-test('the phone shakes while it buzzes and the tablet plays the feed on the timeline\'s clock; Escape stops the video', async () => {
+test('the tablet plays the feed on the timeline\'s clock; Escape stops the video', async () => {
   const r = rig();
   const { done, abort } = await begin(r);
   const video = r.seen.video!;
-  const phone = r.seen.scene!.getObjectByName('phone')!;
   const tablet = r.seen.scene!.getObjectByName('tablet')!;
   const light = (): number => {
     let level = 0;
     tablet.traverse((o) => void (o instanceof THREE.RectAreaLight && (level = o.intensity)));
     return level;
   };
-  const { phone: cues, feed } = sceneJson;
-  const home = phone.position.clone();
-
-  // Ringing: the phone skitters in bursts and comes back to rest between them.
-  const moved: number[] = [];
-  for (let t = shot('ring'); t < cues.answer - 0.1; t += 0.05) {
-    await r.runTo(t, 0.05);
-    moved.push(phone.position.distanceTo(home));
-  }
-  assert.ok(Math.max(...moved) > 0.0005, 'it shakes');
-  assert.ok(moved.filter((d) => d === 0).length > 10, 'and rests between the buzzes');
-  await r.runTo(cues.answer + 0.2, 0.05);
-  assert.equal(phone.position.distanceTo(home), 0, 'still once answered');
+  const { feed } = sceneJson;
 
   // The tablet is dark, with the video unplayed, until the cut onto it.
   await r.runTo(feed.start - 0.2, 0.25);
@@ -664,43 +562,6 @@ test('the phone shakes while it buzzes and the tablet plays the feed on the time
   video.seeks.length = seeks;
   await r.runTo(feed.start + 3.1, 0.05);
   assert.equal(video.seeks.length, seeks, 'a video on time is left alone');
-
-  abort.abort();
-  await done;
-  assertFreed(r);
-});
-
-test('Hale is heard through the phone line, Topside straight on the voice bus, and the phone\'s sounds follow its cues', async () => {
-  const r = rig();
-  const { done, abort } = await begin(r);
-  /** The kinds of node a source's sound passes through on its way to the output. */
-  const route = (source: FakeNode): string[] => {
-    const kinds: string[] = [];
-    for (let node: FakeNode | undefined = [...source.outputs][0]; node && node !== r.out; node = [...node.outputs][0]) kinds.push(node.kind);
-    return kinds;
-  };
-  const lines = sceneJson.shots.flatMap((s) => s.lines.map((l) => l.id));
-  for (const id of lines) {
-    const [source] = r.sources(`/vo/${id}.mp3`);
-    const kinds = route(source as unknown as FakeNode);
-    if (id.includes('_hale_')) {
-      assert.deepEqual(kinds.slice(0, 6), ['biquad', 'biquad', 'biquad', 'waveshaper', 'compressor', 'gain'], `${id} goes through the phone line`);
-    } else assert.ok(!kinds.includes('waveshaper') && !kinds.includes('biquad'), `${id} is not on the phone: ${kinds.join(' > ')}`);
-    assert.equal(kinds.at(-1), 'gain', `${id} reaches the master`);
-  }
-
-  // The buzz: one burst per ring, from the ring on black to the answer; then the click and, at the end, the tone.
-  const t0 = 0.1;
-  const { phone } = sceneJson;
-  const buzzes = r.sources('phone-buzz');
-  assert.ok(buzzes.length >= 5, `${buzzes.length} bursts`);
-  assert.ok(Math.abs(buzzes[0]!.started![0]! - (t0 + phone.ring)) < 1e-9, 'the first buzz is on the ring');
-  assert.ok(buzzes.every((b) => b.stopAt! <= t0 + phone.answer + 0.01), 'no buzz after the answer');
-  const [click] = r.sources('phone-speaker');
-  const [hangUp] = r.sources('phone-call-end');
-  assert.ok(Math.abs(click!.started![0]! - (t0 + phone.answer)) < 1e-9);
-  assert.ok(Math.abs(hangUp!.started![0]! - (t0 + phone.end)) < 1e-9);
-  for (const s of [...buzzes, click!, hangUp!]) assert.ok(!route(s as unknown as FakeNode).includes('waveshaper'), 'the phone\'s own sounds are not filtered as the line');
 
   abort.abort();
   await done;

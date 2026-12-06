@@ -57,25 +57,6 @@ test('transit_train_shell has walkable interior floor, open boarding doorway, an
   assert.equal(closedOpposite, true, 'opposite -X side wall is solid');
 });
 
-test('concourse_pillar, checkin_booth, and seam_header match their target architectural envelopes', () => {
-  const m = stubMaterials();
-  const boxOf = (o: THREE.Object3D): THREE.Box3 => new THREE.Box3().setFromObject(o);
-
-  const pillar = TRANSIT_PROPS.find((d) => d.id === 'concourse_pillar')!.generate({ area: 'transit', height: 8 }, new Rng('p'), m);
-  const pb = boxOf(pillar.object);
-  assert.ok(pb.max.y >= 7.95 && pb.max.y <= 8.05, `pillar reaches 8 m (${pb.max.y})`);
-  assert.ok(pb.max.x - pb.min.x >= 1.4, 'pillar is wide enough to conceal a large figure');
-
-  const booth = TRANSIT_PROPS.find((d) => d.id === 'checkin_booth')!.generate({ area: 'transit' }, new Rng('b'), m);
-  const bb = boxOf(booth.object);
-  assert.ok(bb.max.y >= 3.1 && bb.max.x - bb.min.x >= 3.5, 'check-in booth spans expected envelope');
-
-  const header = TRANSIT_PROPS.find((d) => d.id === 'seam_header')!.generate({ area: 'transit', bottom: 5, top: 8 }, new Rng('h'), m);
-  const hb = boxOf(header.object);
-  assert.ok(hb.min.y >= 4.95 && hb.max.y >= 7.95, `seam header spans 5..8 m (${hb.min.y}..${hb.max.y})`);
-  assert.ok(header.colliders.every((c) => c.min[1] >= 5), 'seam header never blocks walkable floor below 5 m');
-});
-
 test('wall_plain and wall_panel scale cleanly up to 8.0 m height without gaps above 3.85 m', () => {
   const m = stubMaterials();
   for (const id of ['wall_plain', 'wall_panel'] as const) {
@@ -211,20 +192,6 @@ test('transit_train_shell has clean cabin interior, animated boarding door, and 
   for (const l of train.listeners ?? []) if (l.event === 'level:reset') l.fn({});
   assert.equal(door.position.z, openZ, 'level:reset reopens boarding door');
   assert.equal(doorCollider.enabled, false, 'level:reset disables doorway collider');
-});
-
-test('transit_sea_tunnel_rig builds clean glass tunnel rings and scrolls when active', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  const rig = reg.create('transit_sea_tunnel_rig', { area: 'transit' }, new Rng('tunnel'), m);
-  const ring0 = rig.object.getObjectByName('sea_tunnel_ring_0')!;
-  assert.ok(ring0, 'sea-tunnel rig creates modular tunnel rings');
-  const z0 = ring0.position.z;
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:tunnel_scroll') l.fn({ active: true, speed: 20 });
-  rig.tick?.(0.1, 0.1);
-  assert.notEqual(ring0.position.z, z0, 'tunnel ring scrolls along track when active');
-  for (const l of rig.listeners ?? []) if (l.event === 'level:reset') l.fn({});
-  assert.equal(ring0.position.z, z0, 'level:reset restores ring position');
 });
 
 test('transit_depart_board and platform_railing build within expected envelopes', () => {
@@ -402,137 +369,6 @@ test('an opened blast gate leaves the whole bore clear: nothing static crosses t
   assert.equal(crossing.length, 1, 'only the shutter collider (disabled when open) can cross the bore');
 });
 
-test('the cabin has a subtle warm emissive bounce of its own and a dimmed warm roof strip', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  const car = reg.create('transit_train_shell', { area: 'transit', length: 10.4, id: 'r15a_train', carId: 'r15a_train' }, new Rng('fill'), m);
-  let filled = 0;
-  let strip: THREE.MeshStandardMaterial | null = null;
-  car.object.traverse((c) => {
-    if (!(c instanceof THREE.Mesh) || Array.isArray(c.material)) return;
-    const mat = c.material;
-    if (mat instanceof THREE.MeshStandardMaterial && mat.emissiveIntensity > 0.05 && mat.emissiveIntensity <= 0.2 && mat.emissive.getHex() === 0x241508) filled++;
-    if (mat.name === 'cabin-ceiling-led') strip = mat as THREE.MeshStandardMaterial;
-  });
-  assert.ok(filled > 20, `cabin surfaces carry the subtle warm fill (${filled} meshes)`);
-  assert.ok(strip, 'roof LED strip exists');
-  assert.ok((strip as THREE.MeshStandardMaterial).emissiveIntensity <= 0.8, 'roof strip is dimmed so the cabin reads dark and warm');
-  assert.equal((strip as THREE.MeshStandardMaterial).emissive.getHex(), 0xffcf94, 'roof strip uses warm amber-white glow');
-  // The shared palette materials are untouched by the fill.
-  assert.notEqual(m['steel' as keyof typeof m], undefined);
-});
-
-test('the ride tunnel is one closed, lit hallway: wall texture between the lights, no windows, no ocean', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  for (const id of ['transit_sea_tunnel_rig', 'transit_tunnel_shroud']) {
-    const out = reg.create(id, { area: 'transit', length: 18 }, new Rng(id), m);
-    out.object.updateMatrixWorld(true);
-    const names = new Set<string>();
-    let glassPanes = 0;
-    let lights = 0;
-    out.object.traverse((c) => {
-      if (!(c instanceof THREE.Mesh) || Array.isArray(c.material)) return;
-      for (let a: THREE.Object3D | null = c; a; a = a.parent) if (a.name === 'rig_gate_root') return; // the approaching gate is its own piece
-      names.add(c.material.name);
-      if (c.name === 'shroud_window_glass' || c.material.name === 'ocean-glass') glassPanes++;
-      if (c.material.name.endsWith('guide-light') || c.material.name.endsWith('roof-light')) lights++;
-      if (c.material instanceof THREE.ShaderMaterial) assert.fail(id + ' draws no shader effects outside the hallway');
-    });
-    assert.equal(glassPanes, 0, id + ' has no windows');
-    assert.equal(names.has('black'), false, id + ' uses no unlit black slab');
-    for (const need of ['transit-tunnel-steel', 'transit-rail']) assert.ok(names.has(need), id + ' has ' + need);
-    assert.ok(lights >= 6, id + ' has lit roof, guide and rib bars (' + lights + ')');
-    assert.equal(out.object.getObjectByName('abyss_marine_snow'), undefined, id + ' draws no ocean');
-    // The wall texture sits between the lit rib bars on both sides: a wall slab whose inner face is at x = +/-2.1.
-    let wallsOnBothSides = 0;
-    out.object.traverse((c) => {
-      if (!(c instanceof THREE.Mesh) || Array.isArray(c.material)) return;
-      const b = new THREE.Box3().setFromObject(c);
-      if (Math.abs(Math.abs(b.min.x) - 2.17) < 0.1 && b.max.y - b.min.y > 3.9 && b.max.z - b.min.z > 5.9) wallsOnBothSides++;
-    });
-    assert.ok(wallsOnBothSides >= 2, id + ' has full-height wall panels on both sides');
-  }
-});
-
-test('the hallway fades to black at its open ends, and the rig brings a closed gate to where the R16a gate will be', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  // Fog planes: thicker toward the end, solid at the end.
-  for (const [params, ends] of [[{ fog: 'south' }, 1], [{ fog: 'north' }, 1], [{ fog: 'both' }, 2], [{}, 0]] as const) {
-    const sh = reg.create('transit_tunnel_shroud', { area: 'transit', length: 18, ...params }, new Rng('fog'), m);
-    const fogs = sh.object.children.filter((c) => c.name === 'hall_fog');
-    assert.equal(fogs.length, ends, 'shroud fog ' + JSON.stringify(params));
-    for (const g of fogs) {
-      const ops = g.children.map((c) => ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity).sort((a, b) => b - a);
-      assert.equal(ops[0], 1, 'solid black at the end');
-      assert.ok(ops.every((o, i) => i === 0 || o < ops[i - 1]!), 'thinner away from the end');
-      for (const c of g.children) assert.ok(Math.abs(c.position.z) > 5.9, 'fog starts well beyond a car at the end of the pull-out');
-    }
-  }
-  const rig = reg.create('transit_sea_tunnel_rig', { area: 'transit' }, new Rng('rigfog'), m);
-  assert.equal(rig.object.children.filter((c) => c.name === 'hall_fog').length, 2, 'the rig fades to black at both ends');
-
-  // The approaching gate: hidden until armed, then rides the scroll toward the car and stops 10.125 m ahead.
-  const holder = rig.object.getObjectByName('rig_gate_holder')!;
-  const gate = holder.getObjectByName('rig_gate_root')!;
-  assert.equal(gate.visible, false, 'no gate before the slow-down');
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:tunnel_scroll') l.fn({ active: true, speed: 20 });
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:rig_gate') l.fn({ arm: true });
-  assert.equal(gate.visible, true);
-  assert.ok(Math.abs(gate.position.z - (27 + 1.875)) < 1e-6, 'it starts in the fog, 27 m ahead');
-  rig.tick?.(0.1, 0.5);
-  assert.ok(Math.abs(gate.position.z - (27 - 10 + 1.875)) < 1e-6, 'it rides the scroll toward the car');
-  for (let i = 0; i < 20; i++) rig.tick?.(1 + i * 0.5, 0.5);
-  assert.ok(Math.abs(gate.position.z - (10.125 + 1.875)) < 1e-6, 'it stops exactly where R16a\'s closed gate is, 10.125 m ahead');
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:rig_gate') l.fn({ arm: false });
-  assert.equal(gate.visible, false, 'released at the hand-off');
-
-  // Analytical wallZ mode: honors explicit wallZ without render-tick drift and clamps to RIG_GATE_FINAL_Z (10.125).
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:rig_gate') l.fn({ arm: true, wallZ: 15.5 });
-  assert.equal(gate.visible, true);
-  assert.ok(Math.abs(gate.position.z - (15.5 + 1.875)) < 1e-6, 'explicit wallZ sets gate position directly');
-  rig.tick?.(10, 0.5);
-  assert.ok(Math.abs(gate.position.z - (15.5 + 1.875)) < 1e-6, 'render tick does not drift an analytically driven gate');
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:rig_gate') l.fn({ arm: true, wallZ: 9.0 });
-  assert.ok(Math.abs(gate.position.z - (10.125 + 1.875)) < 1e-6, 'explicit wallZ clamps at RIG_GATE_FINAL_Z');
-  for (const l of rig.listeners ?? []) if (l.event === 'transit:rig_gate') l.fn({ arm: false });
-});
-
-test('the dark bore past the R16a car is the ride tunnel switched off: unlit steel, black fog that thickens to the back, and a solid liner', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  const bore = reg.create('transit_dark_bore', { area: 'transit', width: 3.4, height: 3.4, length: 6, wallHeight: 5 }, new Rng('dark'), m);
-  let liners = 0;
-  bore.object.traverse((c) => {
-    if (!(c instanceof THREE.Mesh) || Array.isArray(c.material)) return;
-    const mat = c.material as THREE.MeshStandardMaterial;
-    if (mat.name === 'transit-dark-bore-steel') {
-      liners++;
-      assert.equal(mat.emissive.getHex(), 0, 'the liner is not emissive');
-    }
-    assert.ok(!(mat.name.includes('light') || mat.name.includes('guide') || mat.name.includes('led')), 'no lit strip or guide bar in the dark bore: ' + mat.name);
-    assert.ok(!(c instanceof THREE.Light), 'no scene light');
-  });
-  assert.ok(liners > 0, 'steel liner exists');
-  const fog = bore.object.getObjectByName('dark_bore_fog')!;
-  const planes = fog.children as THREE.Mesh[];
-  assert.equal(planes.length, 4, 'four fog planes');
-  const ops = planes.map((c) => (c.material as THREE.MeshBasicMaterial).opacity);
-  assert.equal(ops[0], 1, 'solid black at the back wall');
-  assert.ok(ops.every((o, i) => i === 0 || o < ops[i - 1]!), 'thinner toward the mouth');
-  for (const c of planes) assert.ok(c.position.z > 2 && c.position.z < 6, 'every fog plane is inside the bore, away from the portal (z ' + c.position.z + ')');
-  assert.ok(planes[0]!.position.z > planes[3]!.position.z, 'the opaque plane is at the far end');
-  // The liner is solid: its side walls and roof block a capsule.
-  const solids = bore.colliders ?? [];
-  assert.ok(solids.length >= 8, 'wall piers, header, liner side walls, roof, end cap and floor are colliders');
-  // The portal is open: nothing solid crosses the bore's axis between the wall plane and the end cap.
-  for (const col of solids) {
-    const crossesAxis = col.min[0] < 0 && col.max[0] > 0 && col.min[1] < 1.7 && col.max[1] > 1.7;
-    if (crossesAxis) assert.ok(col.min[2] >= 5.6, 'only the end cap crosses the axis');
-  }
-});
-
 test('a shallow dark bore stays inside its wall: one solid black plane, nothing past its length', () => {
   const m = stubMaterials();
   const reg = new KitRegistry({ glb: {} });
@@ -639,55 +475,6 @@ test('transit_train_shell comms terminal LED responds to transit:comms_state and
   assert.equal((ledMat as THREE.MeshStandardMaterial).emissive.getHex(), 0x38e8b8, 'level:reset returns LED to idle');
 });
 
-test('transit_depart_board supports departure (default) and arrival modes', () => {
-  const m = stubMaterials();
-  const def = TRANSIT_PROPS.find((d) => d.id === 'transit_depart_board')!;
-  const dep = def.generate({ area: 'transit' }, new Rng('dep'), m);
-  const arr = def.generate({ area: 'transit', mode: 'arrival' }, new Rng('arr'), m);
-  assert.equal(dep.object.getObjectByName('transit_board_face')?.userData['boardMode'], 'departure');
-  assert.equal(arr.object.getObjectByName('transit_board_face')?.userData['boardMode'], 'arrival');
-});
-
-test('transit_rotating_beacon spins when enabled, obeys reducedFlashing, and resets cleanly', async () => {
-  const { flashingState } = await import('../../render/flashing.ts');
-  const m = stubMaterials();
-  const def = TRANSIT_PROPS.find((d) => d.id === 'transit_rotating_beacon')!;
-  const out = def.generate({ area: 'transit', phase: 0.5 }, new Rng('beacon'), m);
-  const rotor = out.object.getObjectByName('r16_beacon_rotor')!;
-  const steady = out.object.getObjectByName('r16_beacon_steady')!;
-  assert.ok(rotor && steady, 'rotor and steady lens meshes exist');
-  assert.equal(out.lightSlots?.length, 1, 'claims one emergency light slot by default');
-  assert.equal(out.lightSlots?.[0]!.kind, 'emergency');
-
-  const emit = (ev: string, payload?: unknown) => {
-    for (const l of out.listeners ?? []) if (l.event === ev) l.fn(payload);
-  };
-
-  out.tick?.(0, 0.016);
-  assert.equal(rotor.visible, false);
-  assert.equal(steady.visible, false);
-
-  flashingState.reduced = false;
-  emit('transit:r16_beacons', { on: true });
-  out.tick?.(1, 0.016);
-  const r1 = rotor.rotation.y;
-  out.tick?.(2, 0.016);
-  assert.equal(rotor.visible, true);
-  assert.equal(steady.visible, false);
-  assert.notEqual(rotor.rotation.y, r1, 'rotor turns over time');
-
-  flashingState.reduced = true;
-  out.tick?.(3, 0.016);
-  assert.equal(rotor.visible, false, 'no rotating beam under reducedFlashing');
-  assert.equal(steady.visible, true, 'steady red lens shown under reducedFlashing');
-
-  flashingState.reduced = false;
-  emit('level:reset');
-  out.tick?.(4, 0.016);
-  assert.equal(rotor.visible, false);
-  assert.equal(steady.visible, false);
-});
-
 test('transit_rotating_beacon with sweep: no beam cones, a turning reflector and a gated emergency spot that follows it', () => {
   const m = stubMaterials();
   const def = TRANSIT_PROPS.find((d) => d.id === 'transit_rotating_beacon')!;
@@ -773,25 +560,6 @@ test('R16b concourse dressing pieces (truss, monument sign, bench, stanchion, lu
   assert.equal(luggage.colliders.length, 0, 'abandoned luggage cluster is uncollided');
 });
 
-test('transit_sea_tunnel_rig exposes four inward-aimed passing rib lights that scroll with the tunnel', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  const out = reg.create('transit_sea_tunnel_rig', { area: 'transit', autoScroll: true, speed: 20 }, new Rng('pass'), m);
-  assert.equal(out.lightSlots.length, 4, 'rig provides four passing rib light slots');
-  for (const s of out.lightSlots) {
-    assert.ok(s.follow, 'each passing light follows a live anchor');
-    assert.ok(s.aim, 'each passing light specifies an inward aim vector');
-    assert.ok(Math.sign(s.aim[0]) === -Math.sign(s.pos[0]), 'aim points inward across the train windows');
-  }
-  const before = out.lightSlots.map((s) => s.follow!.position.z);
-  out.tick?.(0.1, 0.1); // moves 2.0 m along -Z (mod 12 m)
-  const after = out.lightSlots.map((s) => s.follow!.position.z);
-  for (let i = 0; i < 4; i++) {
-    assert.notEqual(after[i], before[i], `passing light ${i} moves as the tunnel scrolls`);
-    assert.ok(after[i]! >= -6 && after[i]! < 6, `passing light ${i} stays wrapped within [-6, 6)`);
-  }
-});
-
 test('transit:tunnel_power shifts sea-tunnel rig and shroud strips to emergency red and resets on level:reset', () => {
   const m = stubMaterials();
   const reg = new KitRegistry({ glb: {} });
@@ -845,23 +613,6 @@ test('transit_train_shell with auxLights exposes two downward light slots and to
 
   for (const l of train.listeners ?? []) if (l.event === 'level:reset') l.fn({});
   assert.ok(pools.every((pl) => !pl.visible), 'aux pools hide on level:reset');
-});
-
-test('transit_tunnel_shroud exposes inward-aimed rib lights when ribLights is set', () => {
-  const m = stubMaterials();
-  const reg = new KitRegistry({ glb: {} });
-  const plain = reg.create('transit_tunnel_shroud', { area: 'transit', length: 36, fog: 'south' }, new Rng('plain'), m);
-  assert.equal(plain.lightSlots.length, 0, 'shroud without ribLights exposes no light slots');
-
-  const lit = reg.create('transit_tunnel_shroud', { area: 'transit', length: 36, fog: 'south', ribLights: 4 }, new Rng('lit'), m);
-  assert.equal(lit.lightSlots.length, 4, 'shroud with ribLights: 4 exposes four inward-aimed rib light slots');
-  const expectedZ = [-16.5, -13.5, -10.5, -7.5];
-  lit.lightSlots.forEach((s, i) => {
-    assert.ok(s.follow, `rib light ${i} attaches to an anchor (no flat diffuser plate)`);
-    assert.ok(s.aim, `rib light ${i} specifies an inward aim vector`);
-    assert.ok(Math.sign(s.aim[0]) === -Math.sign(s.pos[0]), `rib light ${i} aims inward across the track`);
-    assert.equal(s.pos[2], expectedZ[i], `rib light ${i} aligns with rib ${i}`);
-  });
 });
 
 test('wall_terminal transitions offline -> ready -> solved, gates interaction, and resets cleanly', () => {

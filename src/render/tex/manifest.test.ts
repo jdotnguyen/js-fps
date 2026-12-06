@@ -4,18 +4,6 @@ import { existsSync } from 'node:fs';
 import { TEXTURE_SPECS } from './generators.ts';
 import { PHOTO_SLOTS, PHOTO_SLOT_KEYS } from './manifest.ts';
 
-const EXPECTED = [
-  'paintBone', 'paintDark', 'paintTeal', 'labPanel', 'diamond', 'diamondHazard', 'diamondRusty', 'hazard', 'rubber',
-  'rustHeavy', 'rustDrip', 'rustBlotch', 'concrete', 'concreteFloor', 'concretePainted', 'labTile', 'tileBroken',
-  'tileWall', 'tileWashroom', 'signDanger', 'hullPlate', 'boltPanel', 'steelBrushed', 'deckCorrugated',
-  'acousticCeiling', 'vinylPanel', 'officeCeiling', 'woodPanel', 'carpet', 'servicePaint', 'grating',
-  'steelDark', 'cleanWall', 'cleanSlate', 'cleanTeal', 'bloom',
-];
-
-test('photo slot list matches the design', () => {
-  assert.deepEqual([...PHOTO_SLOT_KEYS].sort(), [...EXPECTED].sort());
-});
-
 test('every photo slot has a valid fallback, positive scale and sane tint', () => {
   for (const key of PHOTO_SLOT_KEYS) {
     const s = PHOTO_SLOTS[key];

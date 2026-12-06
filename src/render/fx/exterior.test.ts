@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
-import { buildExterior, createBeamConeGeometry, createExteriorBeamMaterial, lampCount, legColumns, placeFloodlights, windowRuns, type ExteriorColumn, type ExteriorWindow } from './exterior.ts';
+import { buildExterior, createBeamConeGeometry, createExteriorBeamMaterial, lampCount, windowRuns, type ExteriorColumn, type ExteriorWindow } from './exterior.ts';
 
 /** A window tile on a north wall (outward -Z) centred at x, glass centre height 1.65. */
 const north = (room: string, x: number, flicker = false): ExteriorWindow => ({
@@ -26,32 +26,12 @@ test('adjacent tiles merge into one run; other walls and rooms stay separate', (
   assert.deepEqual(lens, ['A:12', 'A:4', 'B:4']);
 });
 
-test('floodlights sit above and outside the glass, aimed out and down, and only the first of a flicker run flickers', () => {
-  const lamps = placeFloodlights(windowRuns([north('A', 4, true), north('A', 8), north('A', 12)]));
-  assert.equal(lamps.length, 2);
-  for (const l of lamps) {
-    assert.ok(l.position.y > 2.4, 'above the window head');
-    assert.ok(l.position.z < -1.79, 'outside the glass');
-    assert.ok(l.direction.z < -0.5 && l.direction.y < -0.5, 'out and down');
-  }
-  assert.deepEqual(lamps.map((l) => l.flicker), [true, false]);
-  assert.ok(Math.abs(lamps[1]!.position.x - lamps[0]!.position.x - 6) < 1e-6, 'evenly spaced along the run');
-});
-
 const columns = (): ExteriorColumn[] => {
   const out: ExteriorColumn[] = [];
   for (let gx = 0; gx < 4; gx++) for (let gz = 0; gz < 2; gz++) out.push({ gx, gz, x: gx * 4, z: gz * 4, bottom: -0.85 });
   out.push({ gx: 4, gz: 0, x: 16, z: 0, bottom: -0.85 }); // a one-cell corridor stub
   return out;
 };
-
-test('legs stand under the footprint, at column centres, on every wing', () => {
-  const cols = columns();
-  const legs = legColumns(cols);
-  assert.ok(legs.length >= 4);
-  for (const l of legs) assert.ok(cols.some((c) => c.x === l.x && c.z === l.z));
-  assert.ok(legs.some((l) => l.gx === 4), 'the corridor stub has a leg');
-});
 
 test('the exterior builds headless, flickers only flagged lamps, and hides on request', () => {
   const ext = buildExterior({ columns: columns(), windows: [north('A', 4, true), north('A', 8), north('A', 12)], steel: new THREE.MeshStandardMaterial(), rng: new Rng('t') });

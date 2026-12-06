@@ -28,7 +28,8 @@
     "casings:generate": "node --experimental-strip-types scripts/casings-generate.ts",
     "impacts:generate": "node --experimental-strip-types scripts/impacts-generate.ts",
     "pickups:generate": "node --experimental-strip-types scripts/pickups-generate.ts",
-    "chem:generate": "node --experimental-strip-types scripts/chem-generate.ts"
+    "chem:generate": "node --experimental-strip-types scripts/chem-generate.ts",
+    "smoke:sandboxes": "node scripts/sandbox-smoke.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

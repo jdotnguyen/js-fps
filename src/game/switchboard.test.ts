@@ -2,20 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSwitchboard, SwitchboardState, SWITCHBOARDS } from './switchboard.ts';
 
-test('r16_track_override lists the three track overrides with their readouts', () => {
-  const def = getSwitchboard('r16_track_override');
-  assert.equal(def.header, 'THALASSA TRANSIT // SUB-STATION R16-S');
-  assert.deepEqual(
-    def.switches.map((s) => s.label),
-    ['RESTORE SECTOR B TRACTION BUS', 'UNLOCK PLATFORM MAINT DOOR (R16A-S)', 'RELEASE CAR B BOARDING INTERLOCK'],
-  );
-  assert.deepEqual(
-    def.switches.map((s) => `${s.readout}: ${s.offText}`),
-    ['TRACTION BUS: CUT (ADMIN OVERRIDE)', 'MAINT ACCESS R16A-S: LOCKED', 'CAR B (R16A): DARK / SEALED'],
-  );
-  assert.deepEqual(def.switches.map((s) => s.onText), ['ONLINE', 'UNLOCKED', 'OPEN']);
-});
-
 test('switches latch, update their readouts and complete the board once all required are engaged', () => {
   const s = new SwitchboardState(getSwitchboard('r16_track_override'));
   const [bus, door, car] = s.def.switches;

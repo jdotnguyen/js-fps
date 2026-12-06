@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
-import { BodyWounds, createWoundUniforms, snapToSurface, WOUND_DRY, WOUND_FADE, WOUND_SLOTS, woundFade, woundWetness, worldToBindMatrix, type WoundPlacement } from './bodyWounds.ts';
+import { BodyWounds, createWoundUniforms, snapToSurface, WOUND_SLOTS, worldToBindMatrix, type WoundPlacement } from './bodyWounds.ts';
 import { GoreSystem } from './gore.ts';
 import { Humanoid, type HumanoidContext } from './humanoid.ts';
 import { PoseLibrary } from './poses.ts';
@@ -145,31 +145,6 @@ test('a seventh wound replaces the oldest', () => {
   // Added in one frame (no time between), the oldest is still the first made.
   const eighth = wounds.add(claw(100));
   assert.equal(eighth, slots[1]);
-});
-
-test('a wound is wet for about 20 s, fades from 60 s and is gone by 90 s', () => {
-  const u = createWoundUniforms();
-  const wounds = new BodyWounds(u);
-  const slot = wounds.add({ ...claw(), strength: 0.8 });
-  assert.equal(woundWetness(0), 1);
-  const step = (seconds: number): void => {
-    for (let t = 0; t < seconds; t += 0.5) wounds.update(0.5);
-  };
-  step(WOUND_DRY);
-  assert.ok(Math.abs(u.uWoundAge.value[slot]! - WOUND_DRY) < 1e-3);
-  assert.equal(woundWetness(u.uWoundAge.value[slot]!), 0, 'dry by 20 s');
-  assert.ok(woundWetness(5) > woundWetness(10) && woundWetness(10) > woundWetness(15));
-  assert.ok(Math.abs(u.uWoundNormal.value[slot]!.w - 0.8) < 1e-6, 'full strength while drying');
-  step(WOUND_FADE[0] - WOUND_DRY);
-  assert.ok(u.uWoundNormal.value[slot]!.w > 0.79, 'full strength at 60 s');
-  step(15);
-  const mid = u.uWoundNormal.value[slot]!.w;
-  assert.ok(mid > 0.2 && mid < 0.6, `half faded at 75 s: ${mid}`);
-  step(WOUND_FADE[1] - WOUND_FADE[0] - 15);
-  assert.equal(u.uWoundNormal.value[slot]!.w, 0, 'gone by 90 s');
-  assert.equal(wounds.count, 0);
-  assert.equal(woundFade(90), 0);
-  assert.equal(woundFade(120), 0);
 });
 
 test('no game time, no ageing: a paused game holds wounds as they are', () => {

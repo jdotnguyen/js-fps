@@ -74,7 +74,7 @@ function catmull(p0: readonly number[], p1: readonly number[], p2: readonly numb
 }
 
 /** The heading that faces from `a` toward `b`. */
-export function headingToward(a: readonly number[], b: readonly number[]): number {
+function headingToward(a: readonly number[], b: readonly number[]): number {
   return Math.atan2(-(b[0]! - a[0]!), -(b[2]! - a[2]!));
 }
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { WaterBody } from '../../world/water.ts';
-import { MURK, MURK_ANCHORS, addMurk, murkAmount, murkBoxes, murkRows, patchMurkShader, updateMurk } from './murk.ts';
+import { MURK, MURK_ANCHORS, addMurk, murkBoxes, murkRows, patchMurkShader, updateMurk } from './murk.ts';
 
 // standing-water spec "Depth makes the water murky" (overhaul-flooded-tunnel D5).
 
@@ -11,16 +11,6 @@ test('every anchor the murk patch needs exists in the installed three.js standar
     const src = name.startsWith('vertex') ? THREE.ShaderLib.standard.vertexShader : THREE.ShaderLib.standard.fragmentShader;
     assert.ok(src.includes(anchor), `${name}: ${anchor}`);
   }
-});
-
-test('submerged stairs: the first step is clear and each lower one is fainter', () => {
-  const eye = { x: 0, y: 1.2, z: 0 };
-  // Steps 24 cm apart going down under a surface at -0.45, seen from the landing.
-  const steps = [-0.48, -0.72, -0.96, -1.2].map((y, i) => murkAmount(eye, { x: 0, y, z: -1.2 - i * 0.48 }, -0.45));
-  assert.ok(steps[0]! < 0.15, `first submerged step barely tinted (${steps[0]})`);
-  for (let i = 1; i < steps.length; i++) assert.ok(steps[i]! > steps[i - 1]!, 'each lower step is fainter');
-  assert.ok(steps.at(-1)! > 0.6, `the sump floor is mostly lost (${steps.at(-1)})`);
-  assert.equal(murkAmount(eye, { x: 0, y: 0, z: -2 }, -0.45), 0, 'nothing above the water is tinted');
 });
 
 test('an L-shaped footprint: one murk box per cell, stopping 0.2 m short of the walls but not between cells', () => {

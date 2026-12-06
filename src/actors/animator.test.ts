@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import priyaPack from '../data/cast/priya/mocap.json' with { type: 'json' };
 import { Humanoid } from './humanoid.ts';
-import { Animator, pivotCadence, PIVOT_STEP_ANGLE, PIVOT_STEPS_MAX } from './animator.ts';
+import { Animator } from './animator.ts';
 import { sharedMocapLibrary, type RawMocapFile } from './mocap.ts';
 import { JOINT_NAMES, type JointName } from './skeleton.ts';
 import { ctx } from '../ai/enemyTestKit.ts';
@@ -41,34 +41,12 @@ test('playKillClip finds priya_rise in her pack and returns its length; an unkno
   h.dispose();
 });
 
-test('the clip drives the body: the trunk moves a long way from lying (u 0) to standing (u 1)', () => {
-  const lying = body({ u: 0 });
-  const standing = body({ u: 1 });
-  const moved = maxAngle(rotations(lying), rotations(standing), ['pelvis', 'thigh_L', 'shin_L']);
-  assert.ok(moved > 0.8, `hips and legs turned ${moved.toFixed(2)} rad from lying to standing`);
-  lying.dispose();
-  standing.dispose();
-});
-
 test('without convulsion the body is the clip, frame for frame (same phase -> same pose)', () => {
   const a = body({ u: 0.6 });
   const b = body({ u: 0.6, frames: 35 });
   assert.ok(maxAngle(rotations(a), rotations(b), TRUNK) < 0.002, 'held clip frame: only spring settling (< 0.1 deg)');
   a.dispose();
   b.dispose();
-});
-
-test('convulsion layers over the clip: joints shake around the clip pose, not replace it', () => {
-  const still = body({ u: 0.6 });
-  const shaking = body({ u: 0.6, convulse: 0.1 });
-  const lying = body({ u: 0 });
-  const shake = maxAngle(rotations(still), rotations(shaking));
-  const clipMotion = maxAngle(rotations(lying), rotations(still), ['pelvis', 'thigh_L', 'shin_L']);
-  assert.ok(shake > 0.005, `convulsion moves the joints (${shake.toFixed(3)} rad)`);
-  assert.ok(shake < clipMotion * 0.5, `but far less than the clip itself (${shake.toFixed(3)} vs ${clipMotion.toFixed(3)} rad)`);
-  still.dispose();
-  shaking.dispose();
-  lying.dispose();
 });
 
 test('the body keeps the clip while it plays (its own per-frame pose choice does not cut it) and setPose stops it', () => {
@@ -97,36 +75,6 @@ test('during a clip the convulsion clock runs at a third of its speed', () => {
   const expected = 1 / 30 + (60 / 30) * Animator.CLIP_CONVULSE_RATE;
   assert.ok(Math.abs(a.convulsePhase - expected) < 1e-6, `${a.convulsePhase} vs ${expected}`);
   h.dispose();
-});
-
-// voss-death-scene D3: on a route the clip plays in place (its travel across the floor removed; the route moves the body).
-function stumbleHips(inPlace: boolean): { hips: THREE.Vector3[]; origin: THREE.Vector3[] } {
-  const h = new Humanoid({ seed: 'stumble-test', outfit: 'crew', role: 'npc' }, ctx());
-  h.beginKill();
-  h.setPose('idle', 0.01);
-  for (let i = 0; i < 10; i++) h.update(1 / 30);
-  h.playKillClip('priya_stumble', 0.01, { inPlace });
-  const hips: THREE.Vector3[] = [];
-  const origin: THREE.Vector3[] = [];
-  for (let f = 0; f <= 30; f++) {
-    h.killClipPhase(f / 30);
-    h.update(1 / 30);
-    h.group.updateMatrixWorld(true);
-    hips.push(h.bones.pelvis.getWorldPosition(new THREE.Vector3()).sub(h.group.position).setY(0));
-    origin.push(h.group.position.clone());
-  }
-  h.dispose();
-  return { hips, origin };
-}
-
-test('In place: a travelling take played on a route keeps its hips over the origin (sway only), and the origin stays put', () => {
-  const free = stumbleHips(false);
-  const placed = stumbleHips(true);
-  const travel = free.hips.at(-1)!.distanceTo(free.hips[2]!);
-  const most = Math.max(...placed.hips.slice(2).map((p) => p.length()));
-  assert.ok(travel > 0.35, `the take travels ${travel.toFixed(2)} m when played as it is`);
-  assert.ok(most < 0.08, `in place its hips stay within ${most.toFixed(3)} m of the origin`);
-  assert.ok(placed.origin.every((p) => p.distanceTo(placed.origin[0]!) < 1e-9), 'and the body is not moved under it');
 });
 
 test('playKillClip "from" starts the take partway: its first frame is the one asked for', () => {
@@ -245,40 +193,4 @@ test('Layer: a new layer pose blends in over its blend; the layer eases off when
   assert.ok(maxAngle(rotations(plain), rotations(h), hands) < 0.05, 'and the hands nearly so');
   h.dispose();
   plain.dispose();
-});
-
-test('Look in a kill: the head turns to the target within the glance and back when it ends', () => {
-  const h = layered(ARMS);
-  /** Where the head faces, on the floor plane. */
-  const fwd = (): THREE.Vector3 => {
-    h.group.updateMatrixWorld(true);
-    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(h.bones.head.getWorldQuaternion(new THREE.Quaternion()));
-    return ahead.setY(0).normalize();
-  };
-  const before = fwd();
-  const turn = (): number => THREE.MathUtils.radToDeg(before.angleTo(fwd()));
-  // 60 degrees to her left, at eye height, 2 m away.
-  const yaw = THREE.MathUtils.degToRad(60);
-  h.lookTarget = new THREE.Vector3(-Math.sin(yaw) * 2, 1.55, -Math.cos(yaw) * 2);
-  for (let i = 0; i < 15; i++) h.update(1 / 30);
-  const half = turn();
-  for (let i = 0; i < 21; i++) h.update(1 / 30); // 1.2 s, the default glance
-  const turned = turn();
-  // The head (with the neck and chest under it) turns most of the way; there are no eyes to make up the rest.
-  assert.ok(turned > 60 * 0.7 && turned < 65, `head turned ${turned.toFixed(1)} deg toward a target 60 deg off`);
-  assert.ok(half > turned * 0.9, `most of it within half a second (${half.toFixed(1)} deg)`);
-  h.lookTarget = null;
-  for (let i = 0; i < 45; i++) h.update(1 / 30);
-  assert.ok(turn() < 5, `and looks ahead again (${turn().toFixed(1)} deg)`);
-  h.dispose();
-});
-
-test('turning on the spot steps about 40 degrees a step, never more than about two steps a second', () => {
-  // An NPC's in-place turn (2 rad/s) and the old quick ones (3.4 rad/s): no more than PIVOT_STEPS_MAX steps a second.
-  for (const rate of [2, 3.4, -3.4, 6]) assert.ok(pivotCadence(rate) * 2 <= PIVOT_STEPS_MAX + 1e-9, `${rate} rad/s`);
-  // A slow turn still takes whole steps, one per PIVOT_STEP_ANGLE.
-  assert.ok(Math.abs(pivotCadence(1.2) * 2 - 1.2 / PIVOT_STEP_ANGLE) < 1e-9);
-  // A 180-degree turn at the crew's 2 rad/s: about three steps, not seven.
-  const steps = (Math.PI / 2) * pivotCadence(2) * 2;
-  assert.ok(steps > 2 && steps < 4, `${steps.toFixed(1)} steps`);
 });

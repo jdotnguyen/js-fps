@@ -1142,7 +1142,7 @@ function hopperYellow(m: Materials): THREE.MeshStandardMaterial {
  * The Reject Hopper's boxes in hopper-local metres (size, centre, finish): the bin's base, floor, walls and hazard stripe,
  * the chute's walls and its hazard collar. Its blood is projected onto these (`HOPPER_BLOOD`).
  */
-export const HOPPER_BOXES: ReadonlyArray<{ size: readonly [number, number, number]; at: readonly [number, number, number]; finish: 'yellow' | 'floor' | 'hazard' }> = [
+const HOPPER_BOXES: ReadonlyArray<{ size: readonly [number, number, number]; at: readonly [number, number, number]; finish: 'yellow' | 'floor' | 'hazard' }> = [
   { size: [2.68, 0.48, 2.46], at: [0, 0.24, -0.3], finish: 'yellow' },
   { size: [2.4, 0.08, 2.18], at: [0, 0.52, -0.3], finish: 'floor' },
   { size: [2.7, 0.76, 0.16], at: [0, 0.88, 0.85], finish: 'yellow' },
@@ -1974,7 +1974,7 @@ function freightRackLamp(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
 }
 
 /** The hopper lamp's tie frame height (on the 4.8 m racks' ends), its chain (m), and how it swings. */
-export const HOPPER_LAMP = {
+const HOPPER_LAMP = {
   frameY: 4.87,
   drop: 1.6,
   /** The racks' inner ends from the lamp, east and west (the rows end at x 13.3 and start at 17.7, about x 15.5). */
@@ -2180,7 +2180,7 @@ const DEG = Math.PI / 180;
  * yawed by `yaw` radians about the piece origin. Colliders are axis-aligned, so a yawed box becomes a staircase of
  * slabs `step` m wide, each as deep as the rectangle is at the slab's middle.
  */
-export function yawedFootprint(hw: number, hd: number, yaw: number, step = 0.4): Array<[number, number, number, number]> {
+function yawedFootprint(hw: number, hd: number, yaw: number, step = 0.4): Array<[number, number, number, number]> {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   if (Math.abs(s) < 1e-6) return [[-hw * Math.abs(c), -hd * Math.abs(c), hw * Math.abs(c), hd * Math.abs(c)]];

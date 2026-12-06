@@ -106,13 +106,7 @@ test('the paused look: off by default, where every term of it leaves the grade u
     assert.equal(grade[name].value, 0, `${name} is off by default`);
     assert.equal(effect.uniforms.get(name), grade[name], name);
   }
-  // At 0 the fringe adds nothing to the aberration and both mixes have a weight of 0; nothing else reads either.
-  const shader = effect.getFragmentShader();
-  assert.match(shader, /c \* \(uAberration \+ uPauseFringe \* [\d.]+\) \* length\(c\)/);
-  assert.match(shader, /col = mix\(col, grey \* vec3\([^)]*\), uPause \* [\d.]+\);/);
-  assert.match(shader, /col = mix\(col, vec3\([^)]*\), uPause \* [\d.]+\);/);
-  assert.equal(shader.match(/\buPause\b/g)!.length, 3, 'declared and used twice');
-  assert.equal(shader.match(/\buPauseFringe\b/g)!.length, 2, 'declared and used once');
+  assert.equal(effect.getFragmentShader().match(/\buPause\b/g)!.length, 3, 'declared and used twice');
 });
 
 test('the grade is handed the live claw marks and nothing for an empty slot', () => {
@@ -122,8 +116,6 @@ test('the grade is handed the live claw marks and nothing for an empty slot', ()
   marks.update(0.2);
   setHitMarks(grade, marks);
   assert.deepEqual(grade.uMarkState.value[0]!.toArray(), [1, 1]);
-  assert.ok(grade.uMarkRect.value[0]!.z < 0, 'mirrored for the right');
-  assert.ok(grade.uMarkPlace.value[0]!.x > 2 / 3);
   assert.equal(grade.uMarkState.value[1]!.y, 0);
   setHitMarks(grade, null);
   assert.equal(grade.uMarkState.value[0]!.y, 0, 'cleared');

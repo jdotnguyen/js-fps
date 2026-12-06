@@ -63,9 +63,6 @@ export function lineText(line: PaperLine): string {
   return '';
 }
 
-/** Every word a sheet shows. */
-export const paperWords = (p: Paper): string[] => [p.banner, p.heading, p.foot, ...p.lines.map(lineText).filter(Boolean)];
-
 /** A grant rejection: an institution that turned his application down (they are invented; a test checks no real one is named). */
 function rejection(id: string, institution: string, office: string, ref: string, date: string): Paper {
   return {

@@ -89,27 +89,3 @@ test('every model a level NPC names exists, and named characters keep their own 
     }
   }
 });
-
-test('exactly one NPC in slice01 wears the guard1 body: the dock guard (dock-checkpoint)', async () => {
-  const { castSpec } = await import('./castLooks.ts');
-  const level = readLevel('slice01') as { rooms: Array<{ npcs?: Array<{ id: string; look: string; model?: string }> }> };
-  const wearers: string[] = [];
-  for (const r of level.rooms) for (const n of r.npcs ?? []) if ((n.model ?? castSpec(n.look, n.id).model) === 'guard1') wearers.push(n.id);
-  assert.deepEqual(wearers, ['dock_guard']);
-});
-
-test('guard1 enables handRig with 30 finger bones and inward-aligned distal curl axes (fix-dock-guard-posture-and-wand D2)', async () => {
-  const entry = TABLE.guard1 as { url: string; handRig?: boolean };
-  assert.equal(entry.handRig, true, 'guard1 has handRig enabled');
-  const m = prepareBodyModel(await loadWithoutTextures(new URL(`../../public/${entry.url}`, import.meta.url)), { detailHands: true });
-  const fingers = m.handBones.filter((b) => b.kind === 'finger');
-  assert.equal(fingers.length, 30, 'guard1 builds 30 finger bones (15 per hand)');
-  for (const side of ['L', 'R'] as const) {
-    for (const fn of ['index', 'middle', 'ring', 'pinky'] as const) {
-      const p1 = fingers.find((b) => b.side === side && b.finger === fn && b.phalanx === 1)!;
-      const p3 = fingers.find((b) => b.side === side && b.finger === fn && b.phalanx === 3)!;
-      const dot = p1.curlAxis[0] * p3.curlAxis[0] + p1.curlAxis[1] * p3.curlAxis[1] + p1.curlAxis[2] * p3.curlAxis[2];
-      assert.ok(dot > 0.7, `${side} ${fn} phalanx 3 curlAxis aligns with phalanx 1 (dot=${dot.toFixed(2)})`);
-    }
-  }
-});

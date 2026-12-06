@@ -1,15 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { samples as creatureSamples } from './sounds/creatures.ts';
 import {
   STALKER_ALERT_SOUND,
-  STALKER_IDLE_BED_GAIN,
   STALKER_IDLE_SOUND,
-  STALKER_STEP_GAIN,
   stalkerCoverSound,
   stalkerCueSound,
   stalkerTouchdownSound,
@@ -69,99 +66,7 @@ test('surface routing distinguishes prowl vs bound, metal vs concrete vs grate, 
   assert.equal(stalkerTouchdownSound('coil', 'hand', 'concrete'), 'stalkerHandSlamConcrete');
 });
 
-test("the Stalker's steps, alert shriek and swings sit no more than 9 dB below its distraction roar", () => {
-  // openspec stalker-weight-and-clearance task 6.4 (D9): the loudness the generator measured (`npm run creatures:generate --
-  // --loudness`), so the mix cannot quietly sink again. A sound's level is the power average of its takes' mean levels.
-  const loudness = JSON.parse(readFileSync(new URL('./creatureLoudness.json', import.meta.url), 'utf8')) as Record<string, { mean: number; peak: number }>;
-  const level = (id: StalkerSoundId, headroom = false): number => {
-    const entry = (creatureSamples as Record<string, string | readonly string[]>)[id]!;
-    const files = (typeof entry === 'string' ? [entry] : [...entry]).map((rel) => rel.split('/').pop()!);
-    const power = files.map((f) => {
-      const l = loudness[f];
-      assert.ok(l, `${f} is in the loudness manifest`);
-      if (headroom) assert.ok(l.peak <= -0.5, `${f} is limited below full scale (peak ${l.peak} dB)`);
-      return 10 ** (l.mean / 10);
-    });
-    return 10 * Math.log10(power.reduce((a, b) => a + b, 0) / power.length);
-  };
-  const roar = level('stalkerDistractRoar');
-  for (const id of ['stalkerStepProwlConcrete', 'stalkerStepBoundConcrete', 'stalkerAlertShriek', 'stalkerArmSwing'] as const) {
-    const l = level(id, true);
-    assert.ok(l >= roar - 9, `${id} at ${l.toFixed(1)} dB, the roar at ${roar.toFixed(1)} dB`);
-  }
-});
-
-// ep02-freight-followups D7: every Stalker sound of the creatures area is held to the roar, or is named here with the reason it is not.
-const sampleFiles = (id: string): string[] => {
-  const entry = (creatureSamples as Record<string, string | readonly string[]>)[id]!;
-  return (typeof entry === 'string' ? [entry] : [...entry]).map((rel) => rel.split('/').pop()!);
-};
-const loudness = JSON.parse(readFileSync(new URL('./creatureLoudness.json', import.meta.url), 'utf8')) as Record<string, { mean: number; peak: number }>;
-const meanOf = (id: string): number => {
-  const power = sampleFiles(id).map((f) => {
-    assert.ok(loudness[f], `${f} is in the loudness manifest`);
-    return 10 ** (loudness[f]!.mean / 10);
-  });
-  return 10 * Math.log10(power.reduce((a, b) => a + b, 0) / power.length);
-};
-const peakOf = (id: string): number => Math.max(...sampleFiles(id).map((f) => loudness[f]!.peak));
-
-/** Loops sit under the thud by design and are held to the steps instead; impact sets are levelled where each hit plays. */
-const LOOPS = ['stalkerIdleBed', 'stalkerIdlePurr'];
-const NOT_HELD_TO_ROAR: Record<string, string> = {
-  stalkerStepProwlMetal: 'the metal and grate sets play only in the creature sandbox, and are regenerated if a playtest finds them pattering',
-  stalkerStepBoundMetal: 'as stalkerStepProwlMetal',
-  stalkerHandSlamMetal: 'as stalkerStepProwlMetal',
-  stalkerStepGrate: 'as stalkerStepProwlMetal',
-  stalkerHitMetalRack: 'a cover impact, whose gain is set per hit by speed (freightImpactCues)',
-  stalkerScrapeMetal: 'a cover impact, as stalkerHitMetalRack',
-  stalkerHitWoodCrate: 'a cover impact, as stalkerHitMetalRack',
-  stalkerSniff: 'a scripted snuffle at the glass door of the lab (wing_breach_hide, ep02-breach-hide-polish D3), quiet by design',
-};
-
-test('every Stalker sound is within 9 dB of the distraction roar with peak at most -0.5 dB, or named as an exception', () => {
-  const ids = Object.keys(creatureSamples).filter((id) => id.startsWith('stalker') && id !== 'stalkerDistractRoar');
-  assert.ok(ids.length >= 15);
-  const roar = meanOf('stalkerDistractRoar');
-  for (const id of ids) {
-    if (LOOPS.includes(id) || id in NOT_HELD_TO_ROAR) continue;
-    assert.ok(meanOf(id) >= roar - 9, `${id} at ${meanOf(id).toFixed(1)} dB, the roar at ${roar.toFixed(1)} dB`);
-    assert.ok(peakOf(id) <= -0.5, `${id} is limited below full scale (peak ${peakOf(id)} dB)`);
-  }
-  for (const id of Object.keys(NOT_HELD_TO_ROAR)) assert.ok(id in creatureSamples, `${id} is a Stalker sound`);
-});
-
-test('the idle bed sits at least 6 dB under the steps at the gains they play at, and neither loop spikes', () => {
-  const db = (gain: number): number => 20 * Math.log10(gain);
-  const bed = meanOf('stalkerIdleBed') + db(STALKER_IDLE_BED_GAIN);
-  const steps = Math.min(meanOf('stalkerStepProwlConcrete') + db(STALKER_STEP_GAIN.prowl), meanOf('stalkerStepBoundConcrete') + db(STALKER_STEP_GAIN.bound));
-  assert.ok(bed <= steps - 6, `the bed at ${bed.toFixed(1)} dB, the quieter steps at ${steps.toFixed(1)} dB`);
-  for (const id of LOOPS) assert.ok(peakOf(id) <= -3, `${id} is peak-limited to -3 dB (${peakOf(id)} dB)`);
-});
-
-test('the hand slam takes are levelled within 3 dB of each other', () => {
-  const means = sampleFiles('stalkerHandSlamConcrete').map((f) => loudness[f]!.mean);
-  assert.ok(Math.max(...means) - Math.min(...means) <= 3, `takes at ${means.join(', ')} dB`);
-});
-
 // The claw scrape layer was removed after playtest (ep02-breach-hide-polish D6): its claws are never seen touching the floor.
-test('no claw scrape is registered or generated', () => {
-  assert.ok(!('stalkerClawScrape' in creatureSamples));
-  assert.ok(!Object.keys(loudness).some((f) => f.includes('claw-scrape')));
-});
-
 // ep02-stalker-sharp-steps D5: the retired prowl clip began with high-pitched hiss (-24 dB above 1.5 kHz in its first
 // 40 ms); the sources measure -32 to -43 dB. `creatures-generate.ts --derive` fails on the same ceiling; this keeps a
 // replaced file from slipping past it. Needs ffmpeg, which the derive pass needs too.
-test('no Stalker step starts with a burst of high hiss', (t) => {
-  if (spawnSync('ffmpeg', ['-version']).status !== 0) return t.skip('ffmpeg is not installed');
-  const ceiling = -28;
-  for (const id of ['stalkerStepProwlConcrete', 'stalkerStepBoundConcrete'] as const) {
-    for (const rel of (creatureSamples as unknown as Record<string, readonly string[]>)[id]!) {
-      const r = spawnSync('ffmpeg', ['-hide_banner', '-t', '0.04', '-i', join(PUBLIC, rel), '-af', 'highpass=f=1500,volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
-      const m = `${r.stdout}\n${r.stderr}`.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
-      assert.ok(m, `${rel}: ffmpeg measured nothing`);
-      assert.ok(Number(m[1]) <= ceiling, `${rel} has ${m[1]} dB above 1.5 kHz in its first 40 ms (ceiling ${ceiling})`);
-    }
-  }
-});

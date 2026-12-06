@@ -70,28 +70,3 @@ test('a failing tube never changes more than three times in any second, and redu
 });
 
 // render-lighting spec "Fire light pattern" (openspec ep02-wing-breach D7).
-test('firelight wavers warmly and never goes dark; reduced, it stays above 0.8 and moves slowly', () => {
-  for (const seed of [1, 7, 23]) {
-    let lo = 1;
-    let hi = 0;
-    for (let t = 0; t < 30; t += 1 / 60) {
-      const v = patternValue('fire', t, seed, false);
-      lo = Math.min(lo, v);
-      hi = Math.max(hi, v);
-    }
-    assert.ok(lo >= 0.5 && hi <= 1, `seed ${seed}: ${lo}-${hi}`);
-    assert.ok(hi - lo > 0.25, `seed ${seed} wavers (${lo}-${hi})`);
-    let prev = patternValue('fire', 0, seed, true);
-    let turns = 0;
-    let dir = 0;
-    for (let t = 1 / 60; t < 10; t += 1 / 60) {
-      const v = patternValue('fire', t, seed, true);
-      assert.ok(v >= 0.8 && v <= 1, `reduced ${v}`);
-      const d = Math.sign(v - prev);
-      if (d !== 0 && dir !== 0 && d !== dir) turns++;
-      if (d !== 0) dir = d;
-      prev = v;
-    }
-    assert.ok(turns / 10 <= 3, `reduced: ${turns / 10} changes/s`);
-  }
-});

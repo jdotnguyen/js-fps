@@ -37,25 +37,6 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
 
 const inOffice = (x: number, z: number): boolean => x > 90 && x < 102 && z > 66 && z < 74;
 
-test('the offices are dressed like freight storage: dock palette, concrete floor, hardware racks, no white', () => {
-  assert.equal(office.palette, 'dock');
-  assert.equal(office.layout?.floorMaterial, 'concretePainted');
-  assert.ok(!(office.props ?? []).some((p) => p.params?.['top'] === 'white'), 'no white desks');
-  const racks = (office.props ?? []).filter((p) => p.kit === 'hardware_rack');
-  assert.ok(racks.length >= 4, `${racks.length} hardware racks`);
-  for (const r of racks) assert.ok(inOffice(r.pos[0], r.pos[2]), `rack at ${r.pos}`);
-  // Two seats facing over one desk pod, one per analyst.
-  const seats = (office.props ?? []).filter((p) => p.kit === 'chair' && p.params?.['seat'] === true);
-  assert.equal(seats.length, 2);
-  for (const n of office.npcs ?? []) {
-    assert.equal(n.spot, 'sit_chair', n.id);
-    const at = n.at as number[];
-    assert.ok(seats.some((s) => Math.hypot(s.pos[0] - at[0]!, s.pos[2] - at[2]!) < 0.2), `${n.id} sits in a seat`);
-    // No wordless crowd chatter: every word they say is a subtitled line.
-    assert.equal(n.chat, undefined, `${n.id} has no chat murmur`);
-  }
-});
-
 test('the analysts are named, voiced and cast on bodies no main character wears', () => {
   for (const [speaker, npc, name, model, tts] of [['crew_hartley', 'hartley', 'Hartley', 'office2', 'gemini-3.1-flash-tts-preview'], ['crew_petrakis', 'petrakis', 'Petrakis', 'botanist2', 'gemini-3.8-flash-tts']] as const) {
     assert.equal(npcIdForSpeaker(speaker), npc);
@@ -91,41 +72,9 @@ test('the office scenes name only lines, sounds, anchors, doors and NPCs that ex
   assert.deepEqual([...lines.keys()].filter((id) => !said.has(id)), []);
 });
 
-test('after the breach the office is gore: an open vent, bloodied bodies and hundreds of blood marks, swapped in unseen', () => {
-  const props = office.props ?? [];
-  assert.ok(props.some((p) => p.kit === 'ceiling_vent' && p.params?.['id'] === 'w4_vent'));
-  assert.ok(!props.some((p) => p.kit === 'glass_blood'), 'no painted blood on the window: the dark decals carry the gore');
-  const blood = props.filter((p) => p.kit === 'blood_decal');
-  for (const p of blood) {
-    assert.equal(p.shownWhen, 'wing_office_dead');
-    assert.equal(p.swapUnseen, true);
-    assert.ok(inOffice(p.pos[0], p.pos[2]), `blood at ${p.pos}`);
-  }
-  const marks = (wall: boolean): number =>
-    blood.filter((p) => (p.params?.['surface'] === 'wall') === wall).reduce((n, p) => n + Number(p.params?.['count'] ?? 1), 0);
-  assert.ok(marks(true) >= 250, `${marks(true)} marks on the walls`);
-  assert.ok(marks(false) >= 50, `${marks(false)} on the floor and desks`);
-  for (const id of ['petrakis_body', 'hartley_body', 'w4_vent', 'w4_desks']) assert.ok(anchors.has(id), id);
-});
-
 // research-wing spec, "Blood on the offices' door after the breach", "The archive bookshelf falls in the breach", "Three
 // spilled TAG archive files", "The Tokyo uplink on the offices' telemetry console" (openspec ep02-w4-story-archives).
 const documents = json('../data/episodes/ep02/documents.json');
-const allProps = level.rooms.flatMap((r) => (r.props ?? []).map((p) => ({ ...p, room: r.id })));
-
-test("the offices' glass door is clean glass, with the breach's spatter at its frame and on the floor", () => {
-  const door = level.doors.find((d) => d.id === 'D_W2_W4')!;
-  assert.equal(door.kit, 'glass_slide');
-  assert.equal(door.params?.['blood'], undefined, 'no painted blood on the leaves');
-  const near = (p: { pos: [number, number, number] }): boolean => Math.abs(p.pos[0] - 90) < 1.5 && Math.abs(p.pos[2] - 68) < 2;
-  for (const room of ['W2', 'W4']) {
-    const spatter = allProps.filter((p) => p.room === room && p.kit === 'blood_decal' && near(p) && p.shownWhen === 'wing_office_dead');
-    assert.ok(spatter.length >= 2, `${room}: spatter at the threshold`);
-    assert.ok(spatter.some((p) => p.params?.['surface'] === 'wall'), `${room}: on the frame`);
-    assert.ok(spatter.some((p) => p.params?.['surface'] !== 'wall'), `${room}: on the floor`);
-    for (const p of spatter) assert.equal(p.swapUnseen, true, `${room}: laid down unseen`);
-  }
-});
 
 test('the archive shelf stands before the breach and lies fallen after it: one shelf, one seed, opposite gates', () => {
   const shelves = office.props!.filter((p) => p.kit === 'bookshelf');
@@ -152,54 +101,14 @@ test('the archive shelf stands before the breach and lies fallen after it: one s
   assert.ok(x0 > 91 && x1 < 95.6, 'between the storage shelf and the pod');
 });
 
-test('the spill: folders only in Jay\'s act, loose papers with the breach, none readable but the three', () => {
+test('the archive folders resolve to pages and lie in the offices', () => {
   const docs = office.props!.filter((p) => p.kit === 'document');
   const folders = docs.filter((p) => p.params?.['look'] === 'folder');
-  assert.deepEqual(folders.map((p) => p.params?.['doc']).sort(), ['wing_b47_acquisition', 'wing_core_segregation', 'wing_vault_transfers']);
   for (const f of folders) {
     assert.equal(f.shownWhen, 'act_jay');
     assert.ok(inOffice(f.pos[0], f.pos[2]), `folder at ${f.pos}`);
     assert.ok(documents[String(f.params?.['doc'])], `${String(f.params?.['doc'])} resolves to a page`);
   }
-  for (let i = 0; i < folders.length; i++)
-    for (let j = i + 1; j < folders.length; j++) assert.ok(Math.hypot(folders[i]!.pos[0] - folders[j]!.pos[0], folders[i]!.pos[2] - folders[j]!.pos[2]) > 0.8, 'prompts apart (a turned box reaches at most 0.37 m from its folder)');
-  const loose = docs.filter((p) => p.params?.['doc'] === undefined);
-  assert.ok(loose.length >= 4, 'papers and sheets round the shelf');
-  for (const p of loose) {
-    assert.equal(p.shownWhen, 'wing_office_dead');
-    assert.equal(p.swapUnseen, true);
-  }
-});
-
-test("the archive pages are TAG's, in the passive voice, and say nothing of what the bloom is", () => {
-  const text = (id: string): string => documents[id].lines.join('\n');
-  const ledger = text('wing_vault_transfers');
-  for (const s of ['KESSLER DEEP', '0 live', 'Tissue archive', 'ANVIL', 'blind', 'Vault A', 'MERIDIAN', '5.1 m', '"B-47"', 'Vault B']) assert.ok(ledger.includes(s), s);
-  const memo = text('wing_core_segregation');
-  for (const s of ['C-04', '14.8 °C above ambient', 'The dive team was not recovered.', 'Dr L. Voss', 'segregated from Vaults A and B', '10 MAR · O. PETRAKIS', 'north bulkheads, facing Lab B']) assert.ok(memo.includes(s), s);
-  const b47 = text('wing_b47_acquisition');
-  for (const s of ['Dr J. Burrill', 'Halvard Foundation', 'Northern Research Council', 'declined', '"Batch 47"', 'B-47 and C-04']) assert.ok(b47.includes(s), s);
-  for (const id of ['wing_vault_transfers', 'wing_core_segregation', 'wing_b47_acquisition', 'wing_tokyo_uplink']) {
-    assert.ok(!/\b(we|you|our|I|us)\b/.test(text(id)), `${id}: no we, you or I`);
-    assert.ok(!/bloom|spore|organism|pathogen|infect|Hale|case/i.test(text(id)), `${id}: names nothing of the contents or Hale's case`);
-    for (const l of documents[id].lines) assert.ok(l.length <= 62, `${id} fits the page: ${l}`);
-  }
-});
-
-test("the telemetry console under the east-wall sign shows the station link, readable in both acts", () => {
-  const bank = office.props!.find((p) => p.kit === 'console_bank')!;
-  assert.ok(bank.pos[0] > 99 && bank.pos[2] > 73, 'by the east wall, against the south wall');
-  assert.ok(!office.props!.some((p) => p.kit === 'office_desk' && p.pos[0] > 99), 'it replaced the south-east desk');
-  const notice = office.props!.find((p) => p.kit === 'notice_board')!;
-  assert.ok(Math.abs(notice.pos[2] - bank.pos[2]) < 1.5, 'under the sign');
-  const screen = office.props!.find((p) => p.kit === 'document' && p.params?.['doc'] === 'wing_tokyo_uplink')!;
-  assert.equal(screen.params?.['look'], 'screen');
-  assert.equal(screen.shownWhen, undefined);
-  assert.equal(screen.hiddenWhen, undefined);
-  assert.ok(Math.hypot(screen.pos[0] - bank.pos[0], screen.pos[2] - bank.pos[2]) < 0.5, 'over its screen');
-  const page = documents['wing_tokyo_uplink'].lines.join('\n');
-  assert.ok(/SURFACE DISTRESS RELAY \.+ ADMINISTRATIVELY HELD/.test(page));
-  assert.ok(/TELEMETRY & CCTV UPLINK \(TOKYO\) \.+ ACTIVE/.test(page));
 });
 
 function makeHost() {

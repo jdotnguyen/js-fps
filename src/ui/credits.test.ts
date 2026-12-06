@@ -7,7 +7,6 @@ import { validateCredits, type CreditEntry, type ModelCredit } from '../data/typ
 
 // Episode 1's credits (data/episodes/ep01/credits.json, episode-content-folders D4).
 const credits = validate(validateCredits, creditsJson, 'data/episodes/ep01/credits.json');
-const HEADLINE = credits.headline;
 const entries = (title: string): CreditEntry[] => {
   const s = credits.sections.find((x) => x.title === title);
   assert.ok(s && 'entries' in s, title);
@@ -18,29 +17,6 @@ const models = (): ModelCredit[] => {
   assert.ok(s && 'models' in s);
   return s.models;
 };
-
-test('only the opening headline cards credit Justin Nguyen', () => {
-  assert.ok(HEADLINE.length >= 2);
-  const nonTitleHeadlines = HEADLINE.slice(1);
-  for (const card of nonTitleHeadlines) {
-    assert.equal(card.title, 'JUSTIN NGUYEN');
-  }
-});
-
-test('music credits list all original tracks and scores', () => {
-  const names = entries('Original Music').map((c) => c.name);
-  assert.deepEqual(names, ['"Pressure"', '"Lab B"', '"Medical Bay"', '"TAG FM"', '"TAG FM 02"']);
-  const musicCard = HEADLINE.find((c) => c.eyebrow === 'MUSIC & SOUND DESIGN');
-  assert.ok(musicCard?.subtitle);
-  for (const title of ['PRESSURE', 'LAB B', 'MEDICAL BAY', '"TAG FM"', 'TAG FM 02']) {
-    assert.ok(musicCard.subtitle.includes(title), `expected ${title} in ${musicCard.subtitle}`);
-  }
-});
-
-test('likeness credits include Katie Heins and August Giles', () => {
-  const names = entries('Likeness').map((c) => c.name);
-  assert.deepEqual(names, ['Katie Heins', 'August Giles']);
-});
 
 test('model, texture, and audio credits cover third-party assets from CREDITS.md', () => {
   // 33: the Zombie Walk mesh's credit moved to the animations (CREDITS.md "Animations"); the Benelli viewmodel added
@@ -61,34 +37,6 @@ test('model, texture, and audio credits cover third-party assets from CREDITS.md
 
 // Episode 2's credits (ep02-ending-and-credits D9).
 const ep02 = validate(validateCredits, ep02Json, 'data/episodes/ep02/credits.json');
-const ep02Entries = (title: string): CreditEntry[] => {
-  const s = ep02.sections.find((x) => x.title === title);
-  assert.ok(s && 'entries' in s, title);
-  return s.entries;
-};
-
-test('Episode 2: the blackout cuts straight to the director card, with no episode card', () => {
-  // The overlay skips the THALASSA card at the end of an episode (headline.slice(1)).
-  assert.equal(ep02.headline[0]!.title, 'THALASSA');
-  assert.equal(ep02.headline[1]!.eyebrow, 'DIRECTED & CREATED BY');
-  for (const card of ep02.headline.slice(1)) assert.equal(card.title, 'JUSTIN NGUYEN');
-  assert.ok(!ep02.headline.some((c) => c.eyebrow?.startsWith('EPISODE')), 'no episode card');
-  assert.equal(ep02.postCredits, 'security_room');
-});
-
-test("Episode 2: Josh Burrill's likeness is credited, with Katie Heins'", () => {
-  assert.deepEqual(ep02Entries('Likeness'), [
-    { role: 'Research Scientist Dr. Josh Burrill', name: 'Josh Burrill' },
-    { role: 'Security Chief Katie Heins', name: 'Katie Heins' },
-  ]);
-});
-
-test('Episode 2: the music credits name only its tracks', () => {
-  assert.deepEqual(ep02Entries('Original Music').map((c) => c.name), ['"Pressure"', '"TAG FM"']);
-  const card = ep02.headline.find((c) => c.eyebrow === 'MUSIC & SOUND DESIGN');
-  assert.equal(card?.subtitle, '"PRESSURE" · "TAG FM"');
-  for (const other of ['LAB B', 'MEDICAL BAY', 'TAG FM 02']) assert.ok(!card.subtitle.includes(other), other);
-});
 
 test('Episode 2: model credits use accepted licences', () => {
   const s = ep02.sections.find((x) => x.title === '3D Models');

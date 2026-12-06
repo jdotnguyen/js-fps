@@ -79,7 +79,7 @@ void main() {
  * magnified over the whole view: less gain and grain, more colour, a lighter vignette, and its
  * scanlines are drawn by the overlay at screen resolution (OVERLAY_SCAN), not into the texture.
  */
-export const LOOKS = {
+const LOOKS = {
   monitor: { gain: 2.2, colour: 0.2, noise: 0.1, scan: 0.16, vignette: 0.9, gamma: 1, labelScale: 1, inset: 0 },
   // `inset`: caption and REC dot sit below the 11vh cinematic bars the stinger runs under.
   fullscreen: { gain: 1.5, colour: 0.45, noise: 0.05, scan: 0, vignette: 0.55, gamma: 1.3, labelScale: 0.5, inset: 0.13 },
@@ -89,7 +89,7 @@ export const LOOKS = {
 } as const;
 
 /** Fullscreen scanlines: depth, and screen pixels per line (clamped by the view's height). */
-export const OVERLAY_SCAN = { depth: 0.12, minPitch: 2, maxPitch: 4, linesPerView: 360 } as const;
+const OVERLAY_SCAN = { depth: 0.12, minPitch: 2, maxPitch: 4, linesPerView: 360 } as const;
 
 /** Screen pixels between fullscreen scanlines for a drawing buffer `height` pixels tall. */
 export function scanPitch(height: number): number {
