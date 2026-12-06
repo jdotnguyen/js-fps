@@ -956,6 +956,15 @@ export class NpcDirector {
     return r;
   }
 
+  /** The point `stop` m short of the player's feet on the line from `from`, facing him (a chase's first target). */
+  private chaseTarget(from: P3, stop: number): ResolvedTarget {
+    const p = this.env.playerFeet;
+    const d = Math.hypot(p.x - from.x, p.z - from.z);
+    const k = d > stop ? (d - stop) / d : 0;
+    const yaw = Math.atan2(-(p.x - from.x), -(p.z - from.z));
+    return { pos: { x: from.x + (p.x - from.x) * k, y: p.y, z: from.z + (p.z - from.z) * k }, yaw };
+  }
+
   private getter(ref: unknown): (() => THREE.Vector3 | null) | null {
     if (ref === undefined || ref === null || ref === 'none') return null;
     if (ref === 'player') return () => this.env.playerHead;
@@ -1048,7 +1057,9 @@ export class NpcDirector {
     if (!this.isSquad(npc)) this.sceneHeld.add(npc);
     switch (action) {
       case 'npcMoveTo': {
-        const at = this.target(step['to'], action, npc);
+        // `chase`: going to the player as he moves, stopping this far short of him (ep02-audit-fixes D5).
+        const chaseStop = step['to'] === 'player' && typeof step['chase'] === 'number' ? step['chase'] : null;
+        const at = chaseStop !== null ? this.chaseTarget(a.position, chaseStop) : this.target(step['to'], action, npc);
         if (!at) return Promise.resolve();
         this.hold(npc);
         // Off-stage move: it happens the moment Jay cannot see the NPC, even mid-walk, so no one pops out of
@@ -1071,7 +1082,7 @@ export class NpcDirector {
         // mate's scripted aim, such as the Juggernaut's head in the R16 finale); anything else is a target reference.
         const faceRef = step['face'];
         const face = faceRef === 'aim' ? () => a.body.aimTarget : faceRef !== undefined ? this.getter(faceRef) : null;
-        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), instant });
+        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), ...(chaseStop !== null ? { chase: { get: () => this.env.playerFeet, stop: chaseStop } } : {}), instant });
         if (!settle) return moved;
         // A walk cut short by a later command also resolves: only settle if the body actually got there.
         return moved.then(() => {

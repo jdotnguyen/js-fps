@@ -13,6 +13,8 @@ export interface PlayerAct {
   body?: string | undefined;
   /** False: no gun for the whole act (design D4). Default true. */
   armed?: boolean | undefined;
+  /** False: no flashlight for the whole act, off and unswitchable (ep02-audit-fixes D6). Default true. */
+  flashlight?: boolean | undefined;
 }
 
 /** The act in force: the last act whose flag is set, else the first. Null for a level with no acts. */
@@ -45,6 +47,11 @@ export function actsProblem(acts: readonly PlayerAct[], knownLook: (id: string) 
     if (a.body !== undefined && !knownLook(a.body)) return [`acts[${i}] > body`, `no named look "${a.body}" (src/actors/castLooks.ts)`];
   }
   return null;
+}
+
+/** Whether the act in force lets the player have a flashlight (none for a level with no acts says yes). */
+export function actFlashlight(acts: readonly PlayerAct[] | undefined, flags: Readonly<Record<string, unknown>>): boolean {
+  return currentAct(acts, flags)?.flashlight !== false;
 }
 
 /** The look ids every act can put under the camera, with the episode's own (for pinning their models before play). */

@@ -157,7 +157,9 @@ test('headless: the guards ignore Josh before Batch 47, stop him with it, and le
   t.host.events.emit('wing:vault_desk', {});
   assert.ok(m.isRunning('wing_vaults_stop'));
   m.update(0.1);
-  assert.equal(t.control.state.move, 'locked', 'stopped in his tracks');
+  await new Promise((r) => setTimeout(r, 0));
+  m.update(0.1);
+  assert.equal(t.control.state.move, 'locked', 'held once Kerrigan reaches him');
   await settle(m, t, 25);
   assert.ok(!m.isRunning('wing_vaults_stop'));
   assert.deepEqual(
@@ -226,6 +228,8 @@ test('headless: Josh walks through the vault desk before Batch 47; the stop wait
   enter();
   assert.ok(m.isRunning('wing_vaults_stop'));
   m.update(0.1);
+  await new Promise((r) => setTimeout(r, 0));
+  m.update(0.1);
   assert.equal(t.control.state.move, 'locked');
   await settle(m, t, 30);
   assert.equal(t.host.flags['wing_vaults_stopped'], true);
@@ -262,7 +266,11 @@ test('the stop locks Josh only for the conversation: control returns before Kerr
   const reset = idx((s) => s['do'] === 'playerControl' && s['reset'] === true);
   const wait = idx((s) => s['do'] === 'say' && s['line'] === 'wing_kerrigan_wait');
   const call = idx((s) => s['tag'] === 'call');
-  assert.ok(lock === 0 && reset === wait + 1, 'the lock ends right after "wait here"');
+  // 2026-12-06 audit (ep02-audit-fixes D5): Kerrigan chases Josh where he is, and only then is Josh held.
+  const chase = idx((s) => s['do'] === 'npcMoveTo' && s['npc'] === 'kerrigan' && s['to'] === 'player');
+  assert.ok(chase >= 0 && typeof flat[chase]!['chase'] === 'number' && flat[chase]!['wait'] === true, 'Kerrigan chases the player');
+  assert.ok(lock === chase + 1, 'the lock starts once he has reached Josh');
+  assert.ok(reset === wait + 1, 'the lock ends right after "wait here"');
   assert.ok(reset < call, 'the lock ends before the call tag');
   assert.equal(flat[call]!['do'], 'npcMoveTo');
   assert.equal(flat[call]!['speed'], 1.6, 'Kerrigan walks back at 1.6 m/s');

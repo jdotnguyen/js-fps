@@ -227,3 +227,16 @@ test('no line in the lab names a number of moves or tries', () => {
     assert.ok(!/\bI usually take\b/i.test(String(l.text)), l.id);
   }
 });
+
+// 2026-12-06 audit (ep02-audit-fixes D3): Neil's meeting never holds, walks or turns Josh, and the BS-03 is ready and
+// marked from its first step, so he can go straight to it while Neil talks.
+test('the lab meeting never takes Josh\'s control, and readies the BS-03 before any line', () => {
+  const meet = defs.find((d) => d.id === 'wing_lab_meet')!;
+  const flat = JSON.stringify(meet.steps);
+  for (const verb of ['playerControl', 'playerWalkTo', 'playerLookAt']) assert.ok(!flat.includes(`"${verb}"`), verb);
+  const steps = meet.steps as Array<Record<string, unknown>>;
+  const ready = steps.findIndex((s) => s['do'] === 'setFlag' && s['flag'] === 'wing_lab_met');
+  const marked = steps.findIndex((s) => s['do'] === 'setObjective' && s['id'] === 'obj_wing_batch47');
+  const firstLine = steps.findIndex((s) => s['do'] === 'say');
+  assert.ok(ready >= 0 && ready < firstLine && marked >= 0 && marked < firstLine);
+});

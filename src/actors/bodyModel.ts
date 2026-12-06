@@ -60,6 +60,8 @@ export interface PrepareOptions {
    * floor poses (infected-floor-mocap D6). Default false.
    */
   smoothSeams?: boolean;
+  /** Material names whose meshes are left out (a prop baked into the model, such as a syringe in a hand; ep02-audit-fixes D8). */
+  dropMaterials?: readonly string[];
 }
 
 /** Which of a creature model's bones to keep as detail bones (from its profile, e.g. data/creatures/blade/creature.json). */
@@ -524,8 +526,10 @@ export function* prepareBodyModelSteps(root: THREE.Object3D, opts: PrepareOption
   }
   root.updateMatrixWorld(true);
   const meshes: THREE.SkinnedMesh[] = [];
+  const drop = new Set(opts.dropMaterials ?? []);
+  const dropped = (m: THREE.SkinnedMesh): boolean => drop.size > 0 && (Array.isArray(m.material) ? m.material : [m.material]).every((mat) => drop.has(mat.name));
   root.traverse((o) => {
-    if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh && !dropped(o as THREE.SkinnedMesh)) meshes.push(o as THREE.SkinnedMesh);
   });
   const first = meshes[0];
   if (!first) throw new Error('body model: no skinned mesh (is it rigged?)');

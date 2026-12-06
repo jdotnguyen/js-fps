@@ -15,7 +15,8 @@
     {
       "id": "josh",
       "body": "josh",
-      "armed": false
+      "armed": false,
+      "flashlight": false
     },
     {
       "id": "jay",

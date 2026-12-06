@@ -196,13 +196,13 @@ In Act 4, the blind Stalker SHALL resolve per-frame `CollisionWorld` push-out, c
 - **WHEN** the Stalker runs through cargo spilled by a knockdown, or past a dropped spool or canister, with physical interaction on
 - **THEN** the objects are shoved aside from its path and clatter as they go, and the Stalker neither slows nor passes through them
 
-### Requirement: Global heavy-bass Stalker audio with heavy footsteps, alert shriek, wing-beat swings, Jurassic-Park purr, wet ooze idle, and warehouse echoes
+### Requirement: Global heavy-bass Stalker audio with heavy footsteps, alert shriek, wing-beat swings, Jurassic-Park purr, and warehouse echoes
 
-Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and loud wherever it appears: heavy footsteps on concrete with a sharp attack and no tick, patter, scrape or onset hiss (lighter than the Juggernaut's, no hoof clack), a loud shriek when it is alerted, deep wing-beat swings, and two patrol/idle layers (a wet oozing sound kept well under its steps, and a deep raptor-style purr). In Freight Storage they SHALL carry `large_hall` reverb, and all but its steps SHALL carry wall/rack echo. Its sounds SHALL be muffled by the walls between it and Josh and SHALL fall off with distance, so that from rooms beyond the freight connectors it is faint or silent.
+Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and loud wherever it appears: heavy footsteps on concrete with a sharp attack and no tick, patter, scrape or onset hiss (lighter than the Juggernaut's, no hoof clack), a loud shriek when it is alerted, deep wing-beat swings, and one patrol/idle layer, a deep raptor-style purr (the wet oozing layer was removed after the 2026-12-06 audit: it sounded like a leak). In Freight Storage they SHALL carry `large_hall` reverb, and all but its steps SHALL carry wall/rack echo. Its sounds SHALL be muffled by the walls between it and Josh and SHALL fall off with distance, so that from rooms beyond the freight connectors it is faint or silent.
 
 #### Scenario: Stalker patrols and hunts with echoing heavy-bass audio
 - **WHEN** the live Stalker prowls, bounds, or reacts to a thrown distraction in Freight Storage
-- **THEN** its heavy footsteps, wet oozing idle, deep bassy raptor purr, and distraction roar play loudly with heavy sub-bass and audible `large_hall` reverb
+- **THEN** its heavy footsteps, deep bassy raptor purr, and distraction roar play loudly with heavy sub-bass and audible `large_hall` reverb
 - **AND** its roar and other non-step sounds also carry wall/rack slapback echo tails
 
 #### Scenario: Its steps carry weight
@@ -223,7 +223,7 @@ Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and lo
 
 #### Scenario: The wet idle sits under it
 - **WHEN** the Stalker stands or prowls near Josh
-- **THEN** its wet oozing idle is heard under its breathing and purr, quieter than its steps at the same distance
+- **THEN** only its breathing and purr are heard from it between steps, and no wet oozing or dripping loop plays
 
 #### Scenario: It shrieks when alerted
 - **WHEN** the Stalker hears a sound and turns toward it
@@ -238,7 +238,7 @@ Keeping `stalkerCatchRoar` unchanged, the Stalker's sounds SHALL be heavy and lo
 #### Scenario: It is heard across the hall
 - **WHEN** the Stalker walks, runs, shrieks or swings 10 m from Josh
 - **THEN** each sound is clearly audible over the hall's ambience and music
-- **AND** every Stalker sound, including its idle layers and hand landings, measured at the same distance and gain, stays within a set range below its distraction roar
+- **AND** every Stalker sound, including its purr and hand landings, measured at the same distance and gain, stays within a set range below its distraction roar
 
 #### Scenario: Heard from beyond the hall
 - **WHEN** the Stalker moves in Freight Storage while Josh is in the service corridor or the Sector Comms Post

@@ -119,6 +119,11 @@ export interface NpcEnv {
   bodies?: (self: NpcActor, fn: (x: number, z: number, r: number) => void) => void;
 }
 
+/** A chasing move is done this far (m) past its stop distance from its target. */
+export const CHASE_REACH = 0.35;
+/** A chasing move replans once its target point has moved this far (m). */
+export const CHASE_RETARGET = 0.25;
+
 interface MoveCmd {
   target: THREE.Vector3;
   /** How hard it speeds up (m/s²) and turns (rad/s) on the way; default a walk's (a lunge is harder: a kill's rush). */
@@ -140,6 +145,8 @@ interface MoveCmd {
   yaw: number | undefined;
   /** Keep facing this point while walking (backing away from it); null when it has none. */
   face: (() => P3 | null) | null;
+  /** Going to a moving target (`npcMoveTo { chase }`): its live position and how far short of it to stop (m). */
+  chase: { get: () => P3 | null; stop: number } | null;
   repathT: number;
   stuckT: number;
   /** Seconds waiting on Jay in the way (capped; the move is only given up past BLOCKED_GIVE_UP). */
@@ -320,7 +327,7 @@ export class NpcActor {
   }
 
   /** Walk to a point (pathing when a nav graph is present). `instant` teleports there. `face` keeps the body facing a point as it walks (backing away). */
-  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number } = {}): Promise<void> {
+  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number; chase?: { get: () => P3 | null; stop: number } } = {}): Promise<void> {
     this.stopMove();
     this.pendingPlaced = null;
     this.follow = null;
@@ -357,6 +364,7 @@ export class NpcActor {
         ...(opts.targetClear !== undefined ? { targetClear: opts.targetClear } : {}),
         yaw: opts.yaw,
         face: opts.face ?? null,
+        chase: opts.chase ?? null,
         repathT: 0,
         stuckT: 0,
         blockT: 0,
@@ -366,6 +374,26 @@ export class NpcActor {
         resolve,
       };
     });
+  }
+
+  /**
+   * A chasing move (`npcMoveTo { chase }`, ep02-audit-fixes D5): keep its target `stop` m short of the moving target along
+   * the line from here, replanning when the target has moved on. True once within reach of the target: the move is done.
+   */
+  private chaseStep(m: MoveCmd, me: P3): boolean {
+    const c = m.chase!;
+    const t = c.get();
+    if (!t) return false;
+    const d = Math.hypot(t.x - me.x, t.z - me.z);
+    if (d <= c.stop + CHASE_REACH) return true;
+    const k = (d - c.stop) / d;
+    const nx = me.x + (t.x - me.x) * k;
+    const nz = me.z + (t.z - me.z) * k;
+    if (Math.hypot(nx - m.target.x, nz - m.target.z) > CHASE_RETARGET) {
+      m.target.set(nx, t.y, nz);
+      m.follower = null;
+    }
+    return false;
   }
 
   /** Plan the route for a move from the feet `me` (ADR-0028): nav route, authored curve or track, rounded. */
@@ -602,7 +630,10 @@ export class NpcActor {
       }
       return;
     }
-    if (m) {
+    if (m?.chase && this.chaseStep(m, me)) {
+      this.move = null;
+      m.resolve();
+    } else if (m) {
       if (m.usePath) m.repathT -= dt;
       if (!m.follower || (m.usePath && m.repathT <= 0)) {
         m.repathT = NPC_TUNING.repath;
@@ -611,7 +642,10 @@ export class NpcActor {
       const st = m.follower.update(me.x, me.z, dt);
       const toEnd = Math.hypot(m.target.x - me.x, m.target.z - me.z);
       // Arrived: on the spot, or as close as the body gets to one in a nook or by furniture (ADR-0028).
-      if ((toEnd <= NPC_TUNING.arrive && st.remaining < 0.35) || (st.done && toEnd < 1.6) || (m.stuckT > 0.6 && st.remaining < 1 && toEnd < 1.6)) {
+      // A chase only ends within reach of its target (chaseStep); reaching its last point it waits there for the next.
+      if (m.chase && toEnd <= NPC_TUNING.arrive) {
+        speed = 0;
+      } else if (!m.chase && ((toEnd <= NPC_TUNING.arrive && st.remaining < 0.35) || (st.done && toEnd < 1.6) || (m.stuckT > 0.6 && st.remaining < 1 && toEnd < 1.6))) {
         this.move = null;
         if (m.yaw !== undefined) {
           this.faceYaw = m.yaw;

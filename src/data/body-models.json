@@ -58,6 +58,7 @@
   },
   "botanist2": {
     "url": "assets/models/crew/botanist_2.glb",
+    "dropMaterials": ["syringe"],
     "variants": [],
     "share": 0,
     "gender": "m",

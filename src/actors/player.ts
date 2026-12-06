@@ -117,6 +117,8 @@ export interface PlayerDeps {
   events: EventBus;
   settings: () => Readonly<Settings>;
   flashlight: Flashlight;
+  /** False while the player has no flashlight at all (an act without one, ep02-audit-fixes D6): the key does nothing. */
+  flashlightAllowed?: () => boolean;
   interactions: Interactions;
   difficulty: () => DifficultyPreset;
   world: PlayerWorld;
@@ -575,7 +577,7 @@ export class Player {
     const c = this.control.state;
     const alive = this.alive;
 
-    if (input.wasPressed('flashlight') && c.flashlight && this.vitals.state !== 'dead') {
+    if (input.wasPressed('flashlight') && c.flashlight && (this.d.flashlightAllowed?.() ?? true) && this.vitals.state !== 'dead') {
       flashlight.toggle();
       events.emit('player:flashlight', { on: flashlight.on });
     }

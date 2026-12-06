@@ -15,7 +15,7 @@
   "lights": [
     { "id": "w7_l_west", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "ownColor": true },
     { "id": "w7_l_east", "slot": 1, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 8, "shadow": true, "ownColor": true },
-    { "id": "w7_backup", "slot": "emergency", "pattern": "off", "color": "#ff6a2a", "intensity": 5, "range": 6, "drop": 0, "shadow": true, "backupScale": 0.6, "ownColor": true }
+    { "id": "w7_backup", "slot": "emergency", "pattern": "off", "color": "#ff2a1e", "intensity": 60, "range": 10, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
     { "kit": "security_monitor", "pos": [63.4, 0, 50.45], "rot": 180, "params": { "id": "w7_r16_cams", "camera": "CAM 09  R16 CONCOURSE", "feed": "static" } },

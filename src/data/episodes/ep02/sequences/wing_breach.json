@@ -48,6 +48,10 @@
       { "do": "setFlag", "flag": "wing_breach" },
       { "do": "setFlag", "flag": "wing_office_banter" },
       { "do": "setFlag", "flag": "wing_office_asked" },
+      {
+        "do": "if", "flag": "wing_office_josh_in", "is": false,
+        "then": [{ "do": "setFlag", "flag": "wing_office_locked" }, { "do": "doorState", "id": "D_W2_W4", "state": "locked" }]
+      },
       { "do": "despawn", "npc": "freight_sci_a" },
       {
         "parallel": [

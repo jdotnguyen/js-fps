@@ -116,6 +116,8 @@ function makeHost() {
   const log: string[] = [];
   const control = new ControlStack();
   const speech: Array<() => void> = [];
+  // Where the player is, from the last room he entered (scene-presence: the talk belongs to the offices).
+  let room = '';
   const host: SequenceHost = {
     events: {
       on(name, fn) {
@@ -126,6 +128,7 @@ function makeHost() {
       },
       emit(name, payload) {
         log.push(`emit ${name}`);
+        if (name === 'room:entered') room = String((payload as { id?: unknown }).id ?? '');
         for (const fn of [...(handlers.get(name) ?? [])]) fn(payload);
       },
     },
@@ -151,6 +154,7 @@ function makeHost() {
     lookAt: () => undefined,
     fade: () => undefined,
     placePlayer: () => undefined,
+    inRoom: (who, r) => who === 'player' && r === room,
   };
   return { host, log, speech };
 }
@@ -163,7 +167,7 @@ const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, second
   }
 };
 
-test('headless: the analysts talk, notice Josh, ask him out, and the door locks once he is back in the spine', async () => {
+test('headless: the analysts talk, notice Josh, ask him out, and the door locks once it shuts behind him', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   t.host.events.emit('room:entered', { id: 'W2' });
@@ -180,6 +184,9 @@ test('headless: the analysts talk, notice Josh, ask him out, and the door locks 
   assert.ok(t.log.includes('say wing_office_hartley_nag'), 'he lingered');
   t.host.events.emit('room:entered', { id: 'W2' });
   await settle(m, t, 1);
+  assert.ok(!t.log.includes('door D_W2_W4 locked'), 'not while the door stands open');
+  t.host.events.emit('door:closed', { id: 'D_W2_W4' });
+  await settle(m, t, 0.3);
   assert.ok(t.log.includes('door D_W2_W4 locked'));
   assert.equal(t.host.flags['wing_office_locked'], true);
   // Played once.
@@ -209,25 +216,40 @@ test('headless: walking in after their talk goes straight to the greeting; a loa
   }
 });
 
-test('headless: leaving mid-talk does not end it; Hartley only notices Josh inside, and a walk-out mid-ask still locks', async () => {
+// 2026-12-06 audit: walking out cuts their talk short, and the door locks behind Josh once it shuts, asked or not.
+test('headless: leaving mid-talk ends it, and the door locks once it shuts unless he comes back in', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   t.host.events.emit('room:entered', { id: 'W4' });
-  await settle(m, t, 0.3);
+  await settle(m, t, 0.8);
   t.host.events.emit('room:entered', { id: 'W2' });
-  await settle(m, t, 10);
+  await settle(m, t, 3);
   const says = t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
-  assert.ok(says.includes('wing_office_hartley_clearance'), 'they talked on after he left');
+  assert.ok(!says.includes('wing_office_hartley_clearance'), 'their talk ended when he left: ' + says.join(', '));
   assert.ok(!says.includes('wing_office_hartley_notice'), 'nobody notices an empty doorway');
-  assert.equal(t.host.flags['wing_office_banter'], true);
-  // Back in: straight to the greeting; out again while she asks: the door locks once she is done.
+  assert.equal(t.host.flags['wing_office_banter'], true, 'the ended talk counts as heard');
+  // Back in before the door shuts: nothing locks.
   t.host.events.emit('room:entered', { id: 'W4' });
-  await settle(m, t, 2);
-  assert.ok(t.log.includes('say wing_office_hartley_notice'));
+  t.host.events.emit('door:closed', { id: 'D_W2_W4' });
+  await settle(m, t, 9);
+  assert.ok(!t.log.includes('door D_W2_W4 locked'), 'not while he is inside');
+  // Out again: it locks once it shuts.
   t.host.events.emit('room:entered', { id: 'W2' });
-  assert.ok(!t.log.includes('door D_W2_W4 locked'), 'not before she has asked');
-  await settle(m, t, 20);
-  assert.ok(t.log.includes('door D_W2_W4 locked'), t.log.join('\n'));
+  await settle(m, t, 0.3);
+  t.host.events.emit('door:closed', { id: 'D_W2_W4' });
+  await settle(m, t, 0.3);
+  assert.ok(t.log.includes('door D_W2_W4 locked'), t.log.join(' | '));
+});
+
+test("headless: in Jay's act leaving the offices locks nothing", async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, { wing_breach: true, wing_office_dead: true, act_jay: true });
+  t.host.events.emit('room:entered', { id: 'W4' });
+  t.host.events.emit('room:entered', { id: 'W2' });
+  t.host.events.emit('door:closed', { id: 'D_W2_W4' });
+  await settle(m, t, 9);
+  assert.ok(!t.log.includes('door D_W2_W4 locked'));
 });
 
 // Once the analysts are dead (Jay's act, or Josh after the breach), walking into the offices says nothing, whether or

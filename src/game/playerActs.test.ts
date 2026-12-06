@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actBodies, actsProblem, currentAct, type PlayerAct } from './playerActs.ts';
+import { actBodies, actFlashlight, actsProblem, currentAct, type PlayerAct } from './playerActs.ts';
 
 // first-person-body spec, "A level's acts name the player" (openspec ep02-josh-arrival D1).
 
@@ -41,4 +41,12 @@ test('every body an act can show is pinned, with the episode’s when an act kee
   assert.deepEqual(actBodies(undefined, 'jay'), ['jay']);
   assert.deepEqual(actBodies([{ id: 'a' }, { id: 'b', flag: 'f', body: 'josh' }], 'jay').sort(), ['jay', 'josh']);
   assert.deepEqual(actBodies(undefined, undefined), []);
+});
+
+// ep02-audit-fixes D6: an act can take the flashlight away (Josh's in the research wing); the others keep it.
+test('actFlashlight: only an act with flashlight false takes the light away', () => {
+  const acts = [{ id: 'josh', body: 'josh', flashlight: false }, { id: 'jay', flag: 'act_jay', body: 'jay' }];
+  assert.equal(actFlashlight(acts, {}), false);
+  assert.equal(actFlashlight(acts, { act_jay: true }), true);
+  assert.equal(actFlashlight(undefined, {}), true, 'a level with no acts keeps it');
 });

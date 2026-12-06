@@ -27,7 +27,8 @@
     { "id": "dock_l_pool_w", "slot": 2, "pattern": "steady", "color": "#cfe4f0", "intensity": 15, "range": 10, "shaft": 0.03, "shadow": true, "backupScale": 0.6, "ownColor": true },
     { "id": "dock_l_pool_e", "slot": 3, "pattern": "steady", "color": "#cfe4f0", "intensity": 15, "range": 10, "shaft": 0.03, "shadow": true, "backupScale": 0.6, "ownColor": true },
     { "id": "dock_l_berth", "slot": 4, "pattern": "steady", "color": "#ffd9ac", "intensity": 12, "range": 10, "shaft": 0.02, "shadow": true, "backupScale": 0.6, "ownColor": true },
-    { "id": "dock_rack_lamp", "slot": "wall", "pattern": "steady", "color": "#ffc98e", "intensity": 70, "range": 12, "shadow": true, "backupScale": 0, "ownColor": true }
+    { "id": "dock_rack_lamp", "slot": "wall", "pattern": "steady", "color": "#ffc98e", "intensity": 70, "range": 12, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "dock_l_hale", "slot": "pendant", "pattern": "steady", "color": "#ffb46e", "intensity": 26, "range": 6, "shadow": true, "backupScale": 0.6, "ownColor": true }
   ],
   "props": [
     { "kit": "dock_sub", "pos": [86.9, 0, 96], "rot": 180, "hiddenWhen": "act_jay" },
@@ -55,6 +56,7 @@
     { "kit": "pipe_run", "pos": [94, 0, 90.6], "rot": 180, "params": { "length": 7, "height": 0.4, "paint": "teal" } },
     { "kit": "pipe_labels", "pos": [94, 0, 90.6], "rot": 180, "params": { "length": 7, "y": 0.4, "radius": 0.1, "labels": "SEAWATER INTAKE:#2f7a3a|HYDRAULIC SUPPLY:#b4551c" } },
     { "kit": "cable_drum", "pos": [92.4, 0, 100.9], "rot": 15 },
+    { "kit": "pendant_light", "pos": [94, 0, 97.45], "params": { "ceiling": 4.5, "drop": 1.75, "slots": true, "shade": "brass" } },
 
     { "kit": "door_sign", "pos": [84, 0, 90.28], "rot": 180, "params": { "door": "D_W9_W8" } },
     { "kit": "floor_wear", "pos": [86, 0, 99.2], "params": { "kind": "puddle", "width": 3, "depth": 0.6 } },

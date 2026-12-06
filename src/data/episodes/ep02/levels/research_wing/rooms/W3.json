@@ -111,14 +111,6 @@
       }
     },
     {
-      "kit": "pressure_gauge",
-      "pos": [101.69, 0, 80.2],
-      "rot": 90,
-      "params": {
-        "y": 1.7
-      }
-    },
-    {
       "kit": "ambient_loop",
       "pos": [100.5, 0, 78],
       "params": {
@@ -197,7 +189,7 @@
     },
     {
       "kit": "console",
-      "pos": [94.2, 0, 74.6],
+      "pos": [95.2, 0, 74.6],
       "rot": 180,
       "params": {
         "screen": "log"
@@ -218,7 +210,7 @@
     },
     {
       "kit": "freezer_ultra",
-      "pos": [99.6, 0, 74.25],
+      "pos": [99.05, 0, 74.25],
       "rot": 180
     },
     {
@@ -246,7 +238,7 @@
     },
     {
       "kit": "tag_poster",
-      "pos": [99.75, 0, 81.69],
+      "pos": [100.95, 0, 81.69],
       "params": {
         "slogan": "CLEAN HANDS. CLEAN DATA."
       }

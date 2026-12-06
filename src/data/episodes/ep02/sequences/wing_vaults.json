@@ -8,9 +8,10 @@
     },
     "exclusive": "wing_story",
     "steps": [
-      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
       { "do": "npcLookAt", "npc": "pruitt", "target": "player" },
-      { "do": "npcMoveTo", "npc": "kerrigan", "to": "anchor:kerrigan_stop", "speed": 1.4, "face": "player" },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
+      { "do": "npcMoveTo", "npc": "kerrigan", "to": "player", "chase": 1.3, "speed": 2.6, "accel": 6, "wait": true },
+      { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
       { "do": "playerLookAt", "target": "npc:kerrigan", "duration": 0.7 },
       { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
       { "tag": "stop", "do": "say", "line": "wing_kerrigan_hold" },

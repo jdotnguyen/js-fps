@@ -505,8 +505,9 @@ const levelShape = {
   /**
    * Who the player is, act by act (first-person-body spec; openspec ep02-josh-arrival D1): the first act by default, a
    * later one while its `flag` is set. `body` is a named cast look over the episode's; `armed: false` keeps the gun away.
+   * `flashlight: false`: no flashlight for the whole act (ep02-audit-fixes D6).
    */
-  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool) }))),
+  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool), flashlight: optional(bool) }))),
 };
 
 export type LevelData = Infer<typeof levelShape>;

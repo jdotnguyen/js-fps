@@ -31,6 +31,8 @@ const modelShape = {
   rig: optional(oneOf(['blade'] as const)),
   /** Stays loaded for the whole session (the squad). Models with `variants` or a `rig` are resident without it; the rest stream. */
   resident: optional(bool),
+  /** Material names of meshes not to draw: a prop baked into the model (botanist2's syringe; ep02-audit-fixes D8). */
+  dropMaterials: optional(arr(str)),
   /** Attribution for CREDITS.md and the credits screen (CC-BY and friends require it). */
   credit: obj({ title: str, author: str, source: str, license: str }),
 };
@@ -71,6 +73,7 @@ export function prepareOptionsFor(def: BodyModelDef): PrepareOptions {
   if (def.sickTint !== undefined) out.sickTint = def.sickTint;
   if (def.handRig) out.detailHands = true;
   if (def.smoothSeams) out.smoothSeams = true;
+  if (def.dropMaterials?.length) out.dropMaterials = def.dropMaterials;
   if (def.rig === 'blade') {
     const p = bladeCreatureProfile();
     out.creature = { segments: p.segments, limbs: p.limbs, hits: p.hits };

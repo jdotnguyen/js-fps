@@ -26,7 +26,7 @@ import { validate } from '../core/validate.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
-import { STALKER_IDLE_BED_GAIN, STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
+import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
@@ -146,7 +146,7 @@ import { Inventory } from '../game/inventory.ts';
 import { buildMapModel, MapState, type MapModel } from '../ui/mapModel.ts';
 import { Guidance } from '../game/guidance.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
-import { actBodies, currentAct } from '../game/playerActs.ts';
+import { actBodies, actFlashlight, currentAct } from '../game/playerActs.ts';
 import { loadDialogueLibrary } from '../dialogue/load.ts';
 import { SpeechManager, type Hearing, type SayOptions } from '../dialogue/speech.ts';
 import { projectionGain } from '../dialogue/projection.ts';
@@ -1120,6 +1120,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       events,
       settings: () => settings.get(),
       flashlight,
+      // An act without a flashlight (Josh's, ep02-audit-fixes D6): the key does nothing.
+      flashlightAllowed: (): boolean => actFlashlight(level?.source.acts, game.flags),
       interactions,
       difficulty: () => currentPreset(),
       world: world.playerWorld,
@@ -1230,7 +1232,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         return (player.onRails && !chemOperate?.operating) || (sequences?.skippable ?? false) || game.playTime - lastStoryLineAt < TUTORIAL_STORY_GAP;
       },
       sequenceRunning: (id) => sequences?.isRunning(id) ?? false,
-      flashlightOn: () => flashlight.on,
+      // No flashlight in the act counts as on: the prompt never teaches a light the player does not have.
+      flashlightOn: () => flashlight.on || !actFlashlight(level?.source.acts, game.flags),
       focusId: () => interactions.focus?.target.id ?? null,
       onSpotlight: (on) => setWayfindingSpotlight?.(on),
       onControllerDismiss: () => {
@@ -1396,7 +1399,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     let freightFovOn = false;
     let releaseFreightCam: (() => void) | null = null;
     let freightDeathOverlay: HTMLElement | null = null;
-    let stalkerIdleLoop: ReturnType<AudioEngine['loop']> | null = null;
     let stalkerPurrLoop: ReturnType<AudioEngine['loop']> | null = null;
 
     if (freightOn && level && collisionWorld) {
@@ -1410,7 +1412,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           'freightDarkTension', 'freightHullCreak', 'freightGrilleRaise', 'freightChuteWarn', 'freightBinCrash',
           'freightBodyDrag', 'freightHopperScrape', 'freightCageSmash', 'freightRackCollapse', 'freightJumpScareStinger',
           'stalkerBodyCrunch', 'stalkerLowGrowl', 'stalkerCatchRoar', 'stalkerDistractRoar',
-          'stalkerIdleBed', 'stalkerIdlePurr',
+          'stalkerIdlePurr',
           'stalkerStepProwlConcrete', 'stalkerStepBoundConcrete', 'stalkerHandSlamConcrete',
           'stalkerCoilChitter', 'stalkerSnarl', 'stalkerArmSwing', 'stalkerAlertShriek',
           'powerDown', 'winchClunk', 'subClamp', 'breakerClunk', 'doorDenied', 'doorUnlocked', 'propMetal',
@@ -1468,8 +1470,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       };
 
       const stopIdleLoop = (): void => {
-        stalkerIdleLoop?.stop(0.2);
-        stalkerIdleLoop = null;
         stalkerPurrLoop?.stop(0.25);
         stalkerPurrLoop = null;
       };
@@ -1507,21 +1507,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }),
         events.on('freight:stalker_pose', ({ active, at }) => {
           if (!active || game.mode !== 'playing') {
-            if (stalkerIdleLoop || stalkerPurrLoop) stopIdleLoop();
+            if (stalkerPurrLoop) stopIdleLoop();
             return;
           }
-          if (!stalkerIdleLoop && audio.hasSound('stalkerIdleBed')) {
-            stalkerIdleLoop = audio.loop('stalkerIdleBed', {
-              bus: 'sfx',
-              position: new THREE.Vector3(at.x, at.y + 1.1, at.z),
-              gain: STALKER_IDLE_BED_GAIN,
-              reverb: 0.72,
-              occlude: false,
-              refDistance: STALKER_REF_DISTANCE,
-            });
-          } else if (stalkerIdleLoop) {
-            stalkerIdleLoop.setPosition?.(at.x, at.y + 1.1, at.z);
-          }
+          // Only its purr: the wet ooze bed sounded like a leak (ep02-audit-fixes D9).
           if (!stalkerPurrLoop && audio.hasSound('stalkerIdlePurr')) {
             stalkerPurrLoop = audio.loop('stalkerIdlePurr', {
               bus: 'sfx',
@@ -3300,6 +3289,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           });
         }
         squadMuzzleLight?.update(sceneDt);
+        // An act without a flashlight keeps it off, however it was on (a load, a jump; ep02-audit-fixes D6).
+        if (flashlight.on && !actFlashlight(level?.source.acts, game.flags)) flashlight.on = false;
         flashlight.update(sceneDt);
         world!.update(simTime, sceneDt, camera.position, settings.get().reducedFlashing, camera);
         if (level && levelStats) {
