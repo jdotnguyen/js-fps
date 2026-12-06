@@ -147,7 +147,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     const name = soundForSurface(surface);
     if (!audio?.hasSound(name)) return;
     const opts = { bus: 'sfx', rate: 0.78 + Math.random() * 0.06, position: new THREE.Vector3(s.x, s.y + 0.1, s.z), occlude: 'sealed', reverb: 0.25 } as const;
-    const gain = s.running ? 2.2 : 1.7;
+    const gain = s.running ? 1.1 : 0.85;
     audio.play(name, { ...opts, gain });
     audio.play(name, { ...opts, gain: gain * 1.8, rate: opts.rate * 0.75, cutoff: 260 });
   });
