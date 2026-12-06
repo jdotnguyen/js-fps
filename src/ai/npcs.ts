@@ -3,7 +3,7 @@ import { castSpec } from '../actors/castLooks.ts';
 import { Humanoid, type HumanoidContext } from '../actors/humanoid.ts';
 import { REGIONS, type SeverableRegion } from '../actors/skeleton.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
-import { trackAsset } from '../core/pendingAssets.ts';
+import { stainBody } from '../actors/bodyBlood.ts';
 import type { Interactable } from '../actors/interaction.ts';
 import type { ColliderQuery } from '../actors/motor.ts';
 import { separate, type SepBody } from '../actors/separation.ts';
@@ -163,96 +163,6 @@ const LISTEN_LINGER = 1.2;
 /** A walker outweighs a standing body, so the standing one yields. */
 const WALKER_MASS = 4;
 
-const CORPSE_BLOOD_TEX = [
-  'pool_01', 'pool_02', 'pool_03', 'pool_04', 'pool_05',
-  'spatter_01', 'spatter_02', 'spatter_03', 'spatter_04', 'spatter_05',
-  'smear_01', 'smear_02', 'smear_03', 'smear_04',
-  'leak_01', 'leak_02', 'leak_03',
-  'drop_01', 'drop_02', 'drop_03',
-] as const;
-const corpseBloodImgCache = new Map<string, Promise<HTMLImageElement | null>>();
-function loadCorpseBloodImage(texName: string): Promise<HTMLImageElement | null> {
-  let p = corpseBloodImgCache.get(texName);
-  if (p) return p;
-  p = new Promise((resolve) => {
-    if (typeof Image === 'undefined') return resolve(null);
-    const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = `${base}assets/textures/blood/${texName}.webp`;
-  });
-  corpseBloodImgCache.set(texName, p);
-  return p;
-}
-
-function applyBloodToBody(body: Humanoid, seedStr: string): void {
-  if (typeof document === 'undefined' || typeof Image === 'undefined') return;
-  const seed = Math.abs(seedStr.split('').reduce((h, c) => ((h * 31) ^ c.charCodeAt(0)) | 0, 0));
-  // Pick a varied set of 8 blood textures (pools, spatters, smears, leaks, drops) per body.
-  const picks: string[] = [];
-  for (let k = 0; k < 8; k++) {
-    picks.push(CORPSE_BLOOD_TEX[(seed + k * 3) % CORPSE_BLOOD_TEX.length]!);
-  }
-  const stained = Promise.all(picks.map(loadCorpseBloodImage)).then((loaded) => {
-    const imgs = loaded.filter((img): img is HTMLImageElement => img !== null);
-    if (imgs.length === 0) return;
-    let idx = 0;
-    for (const mat of body.surfaceMaterials()) {
-      if (mat.alphaTest > 0) continue; // skip hair cards
-      const w = 512;
-      const h = 512;
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d');
-      if (!ctx) continue;
-      const srcImg = mat.map?.image as (HTMLImageElement | HTMLCanvasElement | ImageBitmap | undefined);
-      if (srcImg) {
-        try {
-          ctx.drawImage(srcImg as CanvasImageSource, 0, 0, w, h);
-        } catch {
-          ctx.fillStyle = `#${mat.color.getHexString()}`;
-          ctx.fillRect(0, 0, w, h);
-        }
-      } else {
-        ctx.fillStyle = `#${mat.color.getHexString()}`;
-        ctx.fillRect(0, 0, w, h);
-      }
-      // Stamp 12 varied blood textures across a 4x3 UV grid so front, back, and limbs are heavily drenched.
-      for (let i = 0; i < 12; i++) {
-        const bloodImg = imgs[(seed + idx + i) % imgs.length]!;
-        const gx = i % 4;
-        const gy = Math.floor(i / 4);
-        const jitterX = ((seed * 97 + idx * 41 + i * 173) % 96) - 48;
-        const jitterY = ((seed * 131 + idx * 59 + i * 199) % 112) - 56;
-        const sx = (gx + 0.5) * (w / 4) + jitterX;
-        const sy = (gy + 0.5) * (h / 3) + jitterY;
-        const a = ((seed * 1.7 + idx * 1.3 + i * 2.1) % 6.28);
-        const sz = 175 + ((seed * 53 + idx * 29 + i * 71) % 165);
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(a);
-        ctx.globalAlpha = 0.92;
-        ctx.drawImage(bloodImg, -sz / 2, -sz / 2, sz, sz);
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.globalAlpha = 0.65;
-        ctx.drawImage(bloodImg, -sz / 2, -sz / 2, sz, sz);
-        ctx.restore();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.flipY = mat.map ? mat.map.flipY : false;
-      mat.map = tex;
-      mat.roughness = Math.min(mat.roughness, 0.28);
-      mat.needsUpdate = true;
-      idx++;
-    }
-  });
-  trackAsset(stained);
-}
-
 const SQUAD_NAMES: Readonly<Record<string, SquadId>> = { giles: 'engineer', engineer: 'engineer', okafor: 'medic', medic: 'medic' };
 
 export class NpcDirector {
@@ -269,6 +179,8 @@ export class NpcDirector {
   private readonly parked = new Set<SquadId>();
   private readonly levelSpawns = new Map<string, NpcSpawn>();
   private readonly spawned = new Set<string>();
+  /** Limbs a scene's laid-down body comes without (`spawn` step `missingLimbs`, enemy-encounters), by NPC id. */
+  private readonly missingLimbs = new Map<string, SeverableRegion[]>();
   /** How each non-squad body was made. */
   private readonly bodyArgs = new Map<string, BodyArgs>();
   /** Level NPCs waiting for their streamed model (D4). */
@@ -1008,7 +920,9 @@ export class NpcDirector {
       idle = 'idle';
     }
     const body = new Humanoid({ ...spec, role: dead ? 'corpse' : 'npc', pose: idle, ...(transformable ? { transformable: true } : {}) }, this.deps.ctx);
-    if (blood) applyBloodToBody(body, id);
+    if (blood) stainBody(body, id, 'heavy');
+    const missing = this.missingLimbs.get(id);
+    if (missing) body.preSever(missing);
     const a = new NpcActor(id, body);
     if (dead) {
       a.ambient = false;
@@ -1108,6 +1022,9 @@ export class NpcDirector {
         // `pose`, `dead`, `blood` lay down a body as a room NPC's do (ep02-josh-death D7): a corpse is not transformable.
         const dead = step['dead'] === true;
         const pose = typeof step['pose'] === 'string' ? step['pose'] : undefined;
+        const missing = Array.isArray(step['missingLimbs']) ? (step['missingLimbs'] as SeverableRegion[]) : [];
+        if (missing.length > 0) this.missingLimbs.set(npc, missing);
+        else this.missingLimbs.delete(npc);
         this.createOrWait(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, pose, !dead, undefined, dead, step['blood'] === true);
         this.spawned.add(npc);
         return Promise.resolve();
@@ -1148,11 +1065,13 @@ export class NpcDirector {
         const pose = typeof step['pose'] === 'string' ? step['pose'] : undefined;
         // `accel` (m/s²): how hard they get up to speed; a run out of a room needs more than the walking default.
         const accel = typeof step['accel'] === 'number' ? step['accel'] : undefined;
+        // `decel` (m/s²): how hard they brake into turns and the arrival; a run needs more than a walk's.
+        const decel = typeof step['decel'] === 'number' ? step['decel'] : undefined;
         // `face`: keep facing a point while walking, backing away from it. "aim" is the body's live aim target (a squad
         // mate's scripted aim, such as the Juggernaut's head in the R16 finale); anything else is a target reference.
         const faceRef = step['face'];
         const face = faceRef === 'aim' ? () => a.body.aimTarget : faceRef !== undefined ? this.getter(faceRef) : null;
-        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), instant });
+        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), instant });
         if (!settle) return moved;
         // A walk cut short by a later command also resolves: only settle if the body actually got there.
         return moved.then(() => {

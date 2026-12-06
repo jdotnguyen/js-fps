@@ -13,6 +13,7 @@ import { SUB_RADIUS, SUB_SAIL_TOP, SUB_LENGTH, SUB_SCALE, createSubModel } from 
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { exteriorize } from '../../render/fx/exteriorLight.ts';
 import { at, cylinderBetween, pipe, rounded } from './geom.ts';
+import { RADIO } from './stationRadio.ts';
 import { PA_GRILLE_Y, PA_GRILLE_Z } from '../paSpeakers.ts';
 import { lathe, slab } from './shapes.ts';
 import { inFrame, panelWall, wallFrame } from './detail.ts';
@@ -656,6 +657,21 @@ const GEN: Record<string, Gen> = {
     for (const x of [0.05, 0.11]) pb.add(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 12), m.steel, at(x, 0.06, -0.06, PI / 2, 0, 0));
     pb.add(cylinderBetween(V(0.13, 0.18, 0.03), V(0.22, 0.48, 0.06), 0.004, 6), m.steel);
     pb.add(rounded(0.24, 0.02, 0.02, 0.008), m.paintDark, at(0, 0.19, 0));
+  },
+
+  /**
+   * The handheld station radio (stationRadio.ts) lying on its back on a surface, display up and unlit, antenna along the
+   * desk (ep02-security-room-hails D6). Origin on the surface, under the middle of the body.
+   */
+  station_radio(_p, _rng, m, pb) {
+    const { w, h, d } = RADIO;
+    const lie = at(0, d / 2, 0, PI / 2, 0, 0);
+    // The body lies with its long axis along +Z and its display (the front, -Z in the radio's own frame) facing up.
+    pb.add(rounded(w, h, d, 0.008), m.black, lie);
+    pb.add(new THREE.CylinderGeometry(0.007, 0.009, 0.075, 8), m.rubber, at(RADIO.w * 0.28, d / 2 - 0.004, h / 2 + 0.037, PI / 2, 0, 0));
+    pb.add(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 10), m.rubber, at(-RADIO.w * 0.25, d / 2, h / 2 + 0.006, PI / 2, 0, 0));
+    pb.add(slab(0.038, 0.002, 0.018), m.glass, at(0, d + 0.001, 0.038));
+    pb.add(slab(0.044, 0.002, 0.05), m.grating, at(0, d + 0.001, -0.025));
   },
 
   // ---------------------------------------------------------------- the supply sub (intro-sequence spec)

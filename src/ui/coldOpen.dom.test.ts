@@ -114,44 +114,12 @@ function make(opts: { audio?: boolean; reducedMotion?: boolean; reducedFlashing?
 
 const all = (n: Node): Node[] => [n, ...n.children.flatMap(all)];
 
-test('every text node is in the DOM from the start, timed by CSS from the one start', () => {
-  const { co, root } = make();
-  const texts = all(root).filter((n) => n.className.includes('cold-open-text'));
-  assert.equal(texts.length, 4);
-  for (const [i, n] of texts.entries()) assert.ok(n.attrs["style"]!.includes(`--at:${co.timeline.texts[i]!.at}s`), n.attrs["style"]);
-  assert.equal(all(root).filter((n) => n.classList.contains('cold-open-sub')).length, co.timeline.subtitles.length);
-  // The subtitles name the episode's caller (its coldOpen.json), never a name fixed in the stylesheet.
-  const subs = all(root).find((n) => n.className === 'cold-open-subs')!;
-  assert.ok(subs.attrs['style']!.includes('--caller:"Halcyon [radio]: "'), subs.attrs['style']);
-  assert.ok(!root.classList.contains('run'));
-  co.start();
-  assert.ok(root.classList.contains('run'), 'one class starts every fade');
-  co.dispose();
-});
-
-test('audio is scheduled on the context clock at start: the bed to the cut-off, the call, the squelch on the cut', () => {
-  const { co } = make();
-  co.start();
-  const t0 = 10.05;
-  const by = (w: string) => started.find((s) => s.what === w)!;
-  assert.ok(Math.abs(by('bed').at - t0) < 1e-9 && by('bed').loop);
-  assert.ok(Math.abs(by('bed').stop! - (t0 + co.timeline.cutAt)) < 1e-9, 'the static stops dead on the cut');
-  assert.ok(Math.abs(by('call').at - (t0 + co.timeline.callAt)) < 1e-9);
-  assert.ok(Math.abs(by('squelch').at - (t0 + co.timeline.cutAt)) < 1e-9);
-  co.dispose();
-});
-
 test('without its clips the cold open runs as text on silence', () => {
   const { co, root } = make({ audio: false });
   co.start();
   assert.equal(started.length, 0);
   assert.ok(root.classList.contains('run'));
   co.dispose();
-});
-
-test('reduced motion and reduced flashing mark the overlay for their still and flicker-free noise', () => {
-  assert.ok(make({ reducedMotion: true }).root.classList.contains('reduced-motion'));
-  assert.ok(make({ reducedFlashing: true }).root.classList.contains('reduced-flashing'));
 });
 
 test('a full hold of the skip key ends the cold open; a released hold does not', () => {

@@ -62,6 +62,12 @@ All 18 `"audio": null` lines across the entire codebase live in Episode 2 (0 mis
 | **Ep 4** | **Anvil** (Station #2 — Vault A blind acoustic Stalker origin) | `ONE YEAR LATER` | Parallel Jay & Heins return to upper decks |
 | **Ep 5** | **Kessler Deep** (Station #1 — tissue archive only) | `SIX YEARS LATER` | Deep sector / south rail / endgame |
 
+### Episode 2 — Jay's Dock Terminal and Encounters `[Decided]`
+
+- **Docking Bay (`W8`).** Point Jay to the south berth counter under `BERTH W-1`. Pressing `[E]` on the terminal opens a map showing the empty moon pool, the sealed Arrival Concourse, and the route through Keeper's Service Hall, South Track Tunnel, and Track Maintenance to `R16a`. A separate objective points to the Track Maintenance Pass beside the terminal. `D_keeper_tunnel` stays red and locked until Jay has the pass. A small pistol ammo pickup at the berth supplies Jay before the return trip.
+- **Vault B (`W5b`).** Kerrigan lies dead inside the vault on Jay's walk south to the dock. When Jay returns north with the pass, a horror cue plays as Kerrigan rises and sprints out of the vault to attack. He wears his security armor, has a modest health increase, and appears with one arm missing and moderate blood spatter.
+- **Track Maintenance (`W13`).** Restoring traction power at the `W12` switchboard lights Car B and unlocks the platform door. Two or three risen workers confront Jay in `W13` on the way to `R16a`. They use regular crew bodies with moderate blood spatter and milky-white eyes.
+
 ### Episode 2 — Ending & Engaging Credits Sequence `[Decided]`
 
 - **Design Philosophy `[Decided]`:** Give every episode a distinct, engaging credits sequence without always involving Topside (Ep 1 = Topside Tokyo Loft call; Ep 2 = unseen Security Room + continuous tinny `TAG FM 1` + Priya mid-credits snap-cut; Ep 3 = pure ambient hull/dome noise, no music).
@@ -122,7 +128,7 @@ All 18 `"audio": null` lines across the entire codebase live in Episode 2 (0 mis
 - **Route `[Decided]`:** Resumes right where Episode 2 ended — Jay and Heins ride Car B **back north to `R15a` (Departure Boarding Bay)** and head into the **new Security Room** teased in Episode 2's ending (Heins has called the guard, Novak, from Car B with no answer: Episode 2's ending) to retrieve the **full-access (`Level 3`) card** needed to unlock `D_R15a_R15c` (**Upper Deck Access**, planted behind the catwalk in Episode 1) and the rest of the compound.
 - **Upper Deck `[Decided 2026-12-05]`:** the formal name of the area behind `D_R15a_R15c`, where the Security Room is. Episode 2's Security Room card reads SECURITY ROOM / UPPER DECK; Episode 4 uses the same name for the area.
 - **Key Story Beats `[Decided]`:**
-  - **Priya Encounter:** First time the protagonists confront the bloom's reanimation (paying off Episode 1's `CAM 04` stinger and Episode 2's Security Room credits snap-cut — hitting Jay hard while Okafor watches live on the station cameras from the Relay Dome!).
+  - **Priya encounter.** Jay can gun down the freshly risen Kerrigan and workers in Episode 2. Priya has been risen much longer and puts up a tougher fight in Episode 4. The encounter pays off Episode 1's `CAM 04` stinger and Episode 2's Security Room cutaway as Okafor watches live from the Relay Dome.
   - **Nick Cousineau / Surface Thread:** Pays off Josh's dying phone texts from Episode 2's sub descent (`"I looked into that TAG company... DO NOT GO"`) and Episode 3's un-held distress calls, giving the player a window into what is happening topside.
 
 ### Episode 5 / 6 — Deep Sector (`Path 2`: South Past `W12`) & Endgame

@@ -124,6 +124,17 @@
           "brutal": 0.51
         }
       },
+      "ambush": {
+        "fade": 0.6,
+        "layers": {
+          "drone": 0.6,
+          "heartFast": 0.5,
+          "pulse": 0.46,
+          "rise": 0.4,
+          "voice": 0.3,
+          "brutal": 0.45
+        }
+      },
       "end": {
         "fade": 0.4,
         "stinger": "end",
