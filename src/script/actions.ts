@@ -1027,7 +1027,6 @@ export const ACTIONS: Record<string, ActionDef> = {
     ctx.cancelSequence(s.id);
     if (s.speech !== false) ctx.host.stopSpeech?.();
   }),
-  hush: act({ speakers: optional(arr(str)), off: optional(bool), s: optional(numRange(0, 10)), keep: optional(arr(oneOf(['sfx'] as const))) }, (s, ctx) => {
   /**
    * End one dialogue line now (ep01-playthrough-audit D15): a line that is playing stops with its subtitle, a queued one is
    * dropped, and an unknown or finished line does nothing. Unlike `stopSequence`, no other line is touched.
@@ -1035,6 +1034,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   stopLine: act({ line: str }, (s, ctx) => {
     ctx.host.stopLine?.(s.line);
   }),
+  hush: act({ speakers: optional(arr(str)), off: optional(bool), s: optional(numRange(0, 10)), keep: optional(arr(oneOf(['sfx'] as const))) }, (s, ctx) => {
     if (!ctx.host.hush) return ctx.missing('hush');
     ctx.host.hush(s.off ? null : (s.speakers ?? []), s.s ?? 0.5, s.keep);
   }),
@@ -1167,9 +1167,9 @@ const SKIPS: Record<string, SkipFn> = {
     const payload = (s['payload'] as Record<string, Scalar> | undefined) ?? {};
     // A skipped rattle leaves nothing to hear or see (ep02-breach-hide-polish D3).
     if (ev === 'door:rattle') return;
-    // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
     // Nor does a skipped burst of debris or sparks (ep02-audit-audio-vo D4).
     if (ev === 'fx:debris' || ev === 'light:sparks') return;
+    // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
     ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : ev === 'fire:ignite' ? { ...payload, delay: 0, grow: 0 } : payload);
   },
   // A pry in progress snaps to its forced opening.
