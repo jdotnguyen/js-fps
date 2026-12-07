@@ -41,6 +41,7 @@ test('palette floor materials map to matching acoustic surfaces', () => {
   assert.equal(soundForSurface('metal'), 'footPlate');
   assert.equal(soundForSurface('grate'), 'footGrate');
   assert.equal(soundForSurface('rubber'), 'footRubber');
+  assert.equal(soundForSurface('soil'), 'footSoil');
 });
 
 test('FootstepAudio plays player steps on concrete without back-to-back variant repeats', () => {

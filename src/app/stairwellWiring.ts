@@ -29,6 +29,8 @@ export interface StairwellAudioTarget {
       refDistance?: number;
     },
   ): void;
+  /** Low-pass everything but speech for `seconds` (the engine's damage muffle), then open back up. */
+  muffle?(seconds?: number, cutoff?: number): void;
 }
 
 export interface StairwellWiringDeps {
@@ -40,14 +42,22 @@ export interface StairwellWiringDeps {
   sayLine?: (lineId: string) => void;
   /** Teleport player & save checkpoint on the Beat 2 -> Beat 3 mid-climb skip. */
   onMidClimbSkip?: (to: P3, checkpoint: string) => void;
+  /**
+   * The Flight 8B collapse shot (ep03-conservatory-overhaul D12): `target` given, lock movement and look and turn the view
+   * onto it; null, hand the view back.
+   */
+  onCollapseFrame?: (target: P3 | null) => void;
 }
+
+/** Cutoff (Hz) of the ringing near-silence after the Flight 8B fall: dull enough to read as ears ringing, speech stays clear. */
+export const COLLAPSE_RING_CUTOFF = 380;
 
 /** Vertical shaft slapback echo delay (s) and gain scale for roaring/metallic impacts in the 32 m shaft. */
 const SHAFT_ECHO_DELAY = 0.22;
 const SHAFT_ECHO_GAIN = 0.38;
 
 export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
-  const { events, audio, isPlaying, reducedFlashing, sayLine, onMidClimbSkip } = deps;
+  const { events, audio, isPlaying, reducedFlashing, sayLine, onMidClimbSkip, onCollapseFrame } = deps;
 
   events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
 
@@ -85,6 +95,14 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
     events.on('stairwell:bark', ({ id }) => {
       if (!isPlaying()) return;
       sayLine?.(id);
+    }),
+    events.on('stairwell:collapse_frame', ({ active, target }) => {
+      if (active && target && isPlaying()) onCollapseFrame?.(target);
+      else if (!active) onCollapseFrame?.(null);
+    }),
+    events.on('stairwell:ring', ({ seconds }) => {
+      if (!isPlaying()) return;
+      audio.muffle?.(seconds, COLLAPSE_RING_CUTOFF);
     }),
     events.on('stairwell:mid_climb_skip', ({ to, checkpoint }) => {
       events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });

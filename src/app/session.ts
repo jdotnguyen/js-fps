@@ -1740,6 +1740,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
     }
     if (level && level.source.id === 'stairwell') {
+      let releaseCollapseFrame: (() => void) | null = null;
       const offStairwell = wireStairwellChase({
         events,
         audio,
@@ -1750,8 +1751,26 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           player.placeAtEye(new THREE.Vector3(to.x, to.y + PLAYER_TUNING.eyeHeight, to.z), Math.PI);
           events.emit('checkpoint:reached' as never, { id: checkpoint, label: 'Main Stairwell' } as never);
         },
+        // The Flight 8B collapse shot (ep03-conservatory-overhaul D12): a short lock with the view eased onto the flight.
+        onCollapseFrame: (target) => {
+          if (!target) {
+            releaseCollapseFrame?.();
+            releaseCollapseFrame = null;
+            return;
+          }
+          // Sent again as the span falls: one lock, the view eased onto each new target.
+          releaseCollapseFrame ??= player.control.push(
+            { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: true },
+            'stairwell_collapse',
+          );
+          player.lookAt(new THREE.Vector3(target.x, target.y, target.z), { duration: 0.35, weight: 1 });
+        },
       });
       cleanups.push(offStairwell);
+      cleanups.push(() => {
+        releaseCollapseFrame?.();
+        releaseCollapseFrame = null;
+      });
       // The encounter unlocks `D_C01_B01` by `door:unlock` (no door lists it as `unlockOn`): without this the blast never opened it.
       cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
       // A death restart or a load puts the Conservatory as its checkpoint had it (ep03-conservatory-overhaul D13).

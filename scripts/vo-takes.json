@@ -6068,5 +6068,130 @@
     ],
     "at": "2026-12-06T22:17:52.007Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_walk_01",
+      "cons_giles_walk_02"
+    ],
+    "at": "2026-12-07T02:09:38.037Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_whisper_split",
+      "cons_giles_whisper_turn",
+      "cons_giles_whisper_mist",
+      "cons_giles_whisper_walkway",
+      "cons_giles_whisper_clear"
+    ],
+    "at": "2026-12-07T02:10:05.788Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_airlock_01"
+    ],
+    "at": "2026-12-07T02:10:20.144Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_hail_01"
+    ],
+    "at": "2026-12-07T02:10:31.576Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_hail_02"
+    ],
+    "at": "2026-12-07T02:10:38.105Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_lift_01"
+    ],
+    "at": "2026-12-07T02:10:47.365Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_walk_01"
+    ],
+    "at": "2026-12-07T02:11:04.895Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_bench_01"
+    ],
+    "at": "2026-12-07T02:11:32.190Z",
+    "source": "generated"
   }
 ]

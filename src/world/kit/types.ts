@@ -49,7 +49,7 @@ export interface SolidRef {
   setEnabled(on: boolean): void;
 }
 
-export const SURFACE_MATERIALS = ['concrete', 'metal', 'grate', 'rubber', 'water'] as const;
+export const SURFACE_MATERIALS = ['concrete', 'metal', 'grate', 'rubber', 'water', 'soil'] as const;
 export type SurfaceMaterial = (typeof SURFACE_MATERIALS)[number];
 
 /** `pendant`: a hanging lamp bulb (warm, short range, the light sits just under the bulb); see `pendant_light` `slots`. */

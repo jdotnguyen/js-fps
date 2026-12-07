@@ -16,7 +16,7 @@ import { WADING, canSprintAt, downedEye, wadeScale } from './wading.ts';
 import { MAX_HP, Vitals, type VitalsChange } from './vitals.ts';
 
 /** Footstep / wading surfaces (ADR-0003 `surfaces`). */
-export type Surface = 'concrete' | 'metal' | 'grate' | 'rubber' | 'water';
+export type Surface = 'concrete' | 'metal' | 'grate' | 'rubber' | 'water' | 'soil';
 
 /** What the player needs from the level. ADR-0003's loader provides both. */
 export interface PlayerWorld {

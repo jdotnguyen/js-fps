@@ -165,6 +165,16 @@ export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'misterSpray',
   'misterSputter',
   'concourseMetalTear',
+  // The encounter's own sounds (ep03-conservatory-overhaul 6.5); they replace the borrowed archAlarm, floodDoorSlam and powerDown.
+  'conservatoryShaftBang',
+  'conservatoryCableTwang',
+  'conservatoryLiftPry',
+  'conservatoryValveHiss',
+  'conservatoryBulkheadPressurize',
+  'conservatoryO2Purge',
+  'conservatoryTankExplosion',
+  'conservatoryRadioStatic',
+  'conservatoryCalmMusic',
 ];
 
 /** Episode 3 Ocean Glass Skybridge & Surface Relay climax sample bank. */
@@ -196,6 +206,7 @@ const BRASS_CASING_BY_SURFACE: Readonly<Record<SurfaceMaterial, SampleName>> = {
   grate: 'casingBrassGrate',
   rubber: 'casingBrassSoft',
   water: 'casingWater',
+  soil: 'casingBrassSoft',
 };
 
 const HULL_CASING_BY_SURFACE: Readonly<Record<SurfaceMaterial, SampleName>> = {
@@ -204,6 +215,7 @@ const HULL_CASING_BY_SURFACE: Readonly<Record<SurfaceMaterial, SampleName>> = {
   grate: 'casingHullGrate',
   rubber: 'casingHullSoft',
   water: 'casingWater',
+  soil: 'casingHullSoft',
 };
 
 const LOCKED_DOOR_STATES: ReadonlySet<string> = new Set(['locked', 'sealed', 'jammed']);
@@ -263,6 +275,8 @@ function roomSurfaces(room: RoomData): Set<SurfaceMaterial> {
   for (const p of room.props ?? []) {
     if (p.kit === 'floor_grate' || p.kit === 'catwalk' || p.kit === 'walkway') surfaces.add('grate');
     else if (p.kit === 'floor_carpet') surfaces.add('rubber');
+    // The dome's forest floor is a `soil` collider (ep03-conservatory-overhaul D6).
+    else if (p.kit === 'conservatory_dome') surfaces.add('soil');
   }
   if (room.water) surfaces.add('water');
   if (surfaces.size === 0) surfaces.add('metal');

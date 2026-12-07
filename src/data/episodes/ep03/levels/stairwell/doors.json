@@ -14,22 +14,24 @@
       "between": ["S02_vestibule", "C01_conservatory"],
       "cell": [1, 8, -2],
       "rot": 0,
-      "state": "closed"
+      "state": "closed",
+      "params": { "frameHeight": 4.0 }
     },
     {
       "id": "D_C01_B01",
       "kit": "pressure_slide",
       "between": ["C01_conservatory", "B01_entry"],
-      "cell": [1, 8, -9],
+      "cell": [1, 8, -17],
       "rot": 0,
       "state": "locked",
-      "unlockBy": "script"
+      "unlockBy": "script",
+      "params": { "frameHeight": 4.0 }
     },
     {
       "id": "D_B01_H01",
       "kit": "pressure_slide",
       "between": ["B01_skybridge", "H01_relay_gallery"],
-      "cell": [1, 8, -16],
+      "cell": [1, 8, -24],
       "rot": 0,
       "state": "closed"
     }

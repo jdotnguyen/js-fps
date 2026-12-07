@@ -63,10 +63,27 @@ declare module '../../core/events.ts' {
 const GALLERY_ROOM = 'H01_relay_gallery';
 const BOOTH_ROOM = 'H02_hale_booth';
 
-const HALE_STAND: P3 = { x: 12.6, y: 32.0, z: -72.2 };
-const STALKER_ENTRY: P3 = { x: 16.2, y: 32.0, z: -68.2 };
-const OCEAN_WINDOW_POS: P3 = { x: 12.4, y: 33.4, z: -77.6 };
-const BUOY_POS: P3 = { x: 4.0, y: 33.5, z: -84.0 };
+const HALE_STAND: P3 = { x: 12.6, y: 32.0, z: -104.2 };
+const STALKER_ENTRY: P3 = { x: 16.2, y: 32.0, z: -100.2 };
+const OCEAN_WINDOW_POS: P3 = { x: 12.4, y: 33.4, z: -109.6 };
+const BUOY_POS: P3 = { x: 4.0, y: 33.5, z: -116.0 };
+
+/**
+ * The climax's staging points and the room each must lie in (ep03-conservatory-overhaul D1: they moved 32 m north
+ * with the rooms). The buoy rises outside the gallery's north glass, so it names no room. A level-contract test checks
+ * these against the level.
+ */
+export const RELAY_STAGING: readonly { id: string; room: string | null; pos: P3 }[] = [
+  { id: 'hale_stand', room: BOOTH_ROOM, pos: HALE_STAND },
+  { id: 'stalker_entry', room: BOOTH_ROOM, pos: STALKER_ENTRY },
+  { id: 'ocean_window', room: BOOTH_ROOM, pos: OCEAN_WINDOW_POS },
+  { id: 'charred_approach', room: BOOTH_ROOM, pos: { x: 13.2, y: 32.0, z: -106.5 } },
+  { id: 'charred_window', room: BOOTH_ROOM, pos: { x: 12.6, y: 32.0, z: -108.7 } },
+  { id: 'hale_drag_end', room: BOOTH_ROOM, pos: { x: HALE_STAND.x, y: 32.0, z: -99.8 } },
+  { id: 'skybridge_groan', room: 'B01_skybridge', pos: { x: 4.0, y: 34.0, z: -86.0 } },
+  { id: 'gallery_pass', room: BOOTH_ROOM, pos: { x: 10.0, y: 34.5, z: -104.0 } },
+  { id: 'buoy', room: null, pos: BUOY_POS },
+];
 
 export const CONFRONTATION_DURATION = 16.5;
 export const BREACH_DURATION = 5.2;
@@ -350,7 +367,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
       unsubs.push(
         level.events.on('relay:skybridge_entered', () => {
           if (state !== 'skybridge') return;
-          emitSound('hullGroan', { x: 4.0, y: 34.0, z: -54.0 }, 0.78, 0.86);
+          emitSound('hullGroan', { x: 4.0, y: 34.0, z: -86.0 }, 0.78, 0.86);
           level.events.emit('relay:shake', { intensity: 0.018, duration: 1.1 });
           level.events.emit('relay:bark', { id: 'relay_giles_01' });
           level.events.emit('checkpoint:reached' as never, { id: 'cp_skybridge_entry', label: 'Ocean Glass Skybridge' } as never);
@@ -412,7 +429,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
           // 1. Skybridge ambient deep-sea hull flexes while crossing B01_skybridge
           if (state === 'skybridge') {
             groanTimer -= dt;
-            if (groanTimer <= 0 && playerFeet && playerFeet.z < -42 && playerFeet.z > -66) {
+            if (groanTimer <= 0 && playerFeet && playerFeet.z < -74 && playerFeet.z > -98) {
               groanTimer = 8.5;
               emitSound('hullGroan', { x: 4.0, y: 34.0, z: playerFeet.z - 2 }, 0.62, 0.78);
               level.events.emit('relay:shake', { intensity: 0.012, duration: 0.85 });
@@ -451,12 +468,12 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
           // 3. Charred, wounded Stalker bursts into H02 and smashes the exterior ocean window
           if (state === 'stalker_breach') {
             if (stateTimer < 1.6) {
-              moveCharredStalkerToward({ x: 13.2, y: 32.0, z: -74.5 }, 2.9, dt);
+              moveCharredStalkerToward({ x: 13.2, y: 32.0, z: -106.5 }, 2.9, dt);
               // Hale recoils backward toward the west glass in panic
               haleGroup.position.x = THREE.MathUtils.lerp(haleGroup.position.x, 11.4, Math.min(1, dt * 3));
               haleGroup.rotation.y = THREE.MathUtils.lerp(haleGroup.rotation.y, 0.4, Math.min(1, dt * 4));
             } else {
-              moveCharredStalkerToward({ x: 12.6, y: 32.0, z: -76.7 }, 3.4, dt);
+              moveCharredStalkerToward({ x: 12.6, y: 32.0, z: -108.7 }, 3.4, dt);
             }
 
             if (breachStage === 0 && stateTimer >= 1.6) {
@@ -517,11 +534,11 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
             sprayCone.rotation.z += dt * 4.5;
 
             // Sweep Hale & charred Stalker back under the rising dark surge
-            haleGroup.position.z = THREE.MathUtils.lerp(HALE_STAND.z, -67.8, u);
+            haleGroup.position.z = THREE.MathUtils.lerp(HALE_STAND.z, -99.8, u);
             haleGroup.position.y = HALE_STAND.y + Math.sin(u * Math.PI) * 0.4 - u * 0.65;
             haleGroup.rotation.x = u * 1.45;
             if (stalker) {
-              stalker.root.position.z = THREE.MathUtils.lerp(-76.5, -69.0, u);
+              stalker.root.position.z = THREE.MathUtils.lerp(-108.5, -101.0, u);
               stalker.root.rotation.x = u * 1.3;
               stalker.rig.update(dt);
             }
@@ -529,7 +546,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
             waterDisturbTimer -= dt;
             if (waterDisturbTimer <= 0) {
               waterDisturbTimer = 0.25;
-              level.disturbWater?.(BOOTH_ROOM, 12.2 + Math.sin(stateTimer * 7) * 1.6, -75.5 + u * 4.0, 1.4, -0.35);
+              level.disturbWater?.(BOOTH_ROOM, 12.2 + Math.sin(stateTimer * 7) * 1.6, -107.5 + u * 4.0, 1.4, -0.35);
             }
 
             if (stateTimer >= FLOOD_DURATION) {
@@ -540,7 +557,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
               shardGroup.visible = false;
               level.events.emit('relay:interlock_state', { unlocked: true });
               level.events.emit('relay:console_state', { status: 'ready' });
-              emitSound('archPass', { x: 10.0, y: 34.5, z: -72.0 }, 0.85, 0.95);
+              emitSound('archPass', { x: 10.0, y: 34.5, z: -104.0 }, 0.85, 0.95);
               level.events.emit('relay:bark', { id: 'relay_giles_02' });
               level.events.emit('checkpoint:reached' as never, { id: 'cp_relay_post_flood', label: 'Surface Relay' } as never);
               enterState('relay_ready');

@@ -152,6 +152,24 @@ export const FOOTSTEP_AUDIO_MANIFEST: readonly FootstepAudioSpec[] = [
     maxTrimSeconds: 0.75,
     prompt: 'one leg pushing through deep flood water, thick gurgling slosh and a low surge, single step, dry close-mic foley recording, no reverb, no echo, no voice, no music',
   },
+  // Forest soil in the Conservatory dome (openspec ep03-conservatory-overhaul D6): a soft, quiet step on damp loam,
+  // peaking a few dB under the concrete steps so it reads as the quiet floor.
+  ...[
+    'rubber-soled work boot taking one soft step on damp packed garden soil, muffled earthy thud with a faint crumble of loose dirt',
+    'one quiet boot step on soft forest loam, dull padded impact and a light crunch of dry leaf litter under the sole',
+    'a boot planting one gentle step on moist potting soil in a greenhouse bed, soft compressed earth thump, faint grainy shuffle',
+    'one careful footstep on soft dark earth, low muted heel thud and a small gritty soil crumble as the toe rolls',
+    'work boot pressing one step into springy mossy forest floor soil, soft damp thud with a few tiny twig and leaf rustles',
+    'one walking step on loose garden dirt path, soft dusty earthen thump and a short sandy scuff of the sole',
+  ].map((detail, i) => ({
+    id: `soil-${i + 1}`,
+    file: `foot-soil-${i + 1}.mp3`,
+    duration: 0.5,
+    promptInfluence: 0.72,
+    targetPeakDb: -7.0,
+    maxTrimSeconds: 0.42,
+    prompt: `${detail}, single isolated footstep only, one step not multiple, dry close-mic foley recording, no reverb, no echo, no metallic ring, no voice, no music`,
+  })),
   // The Juggernaut's walk (openspec juggernaut-walk-and-roar D8): a five-metre creature's bare feet and the knuckles of its fists
   // landing on a concrete concourse floor. Played on each touchdown of its gait.
   ...[

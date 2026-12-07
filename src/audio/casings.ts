@@ -77,6 +77,7 @@ function classify(surface: ColliderSurface | null, depth: number): CasingSurface
     case 'grate':
       return 'grate';
     case 'rubber':
+    case 'soil':
       return 'soft';
     case 'metal':
     case null:

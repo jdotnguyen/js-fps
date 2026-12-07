@@ -4,7 +4,7 @@
   "area": "stairwell",
   "palette": "dock",
   "height": 36.0,
-  "visibleFrom": ["S02_vestibule"],
+  "visibleFrom": ["S02_vestibule", "C00_lift_lobby"],
   "atmosphere": {
     "fog": "#05090d",
     "fogDensity": 0.018,

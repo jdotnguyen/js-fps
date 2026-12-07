@@ -210,6 +210,20 @@ interface RoomRuntime {
   stats: { drawCalls: number; triangles: number; materials: number };
 }
 
+/** A room's `FogExp2` target easing from one density and colour to another (`Level.setRoomFog`). */
+interface RoomFogTween {
+  room: RoomRuntime;
+  fromDensity: number;
+  toDensity: number;
+  fromColor: THREE.Color;
+  toColor: THREE.Color;
+  elapsed: number;
+  seconds: number;
+}
+
+/** The highest `FogExp2` density a room may author or be set to (the `atmosphere.fogDensity` cap). */
+export const ROOM_FOG_MAX_DENSITY = 0.3;
+
 interface DoorRuntime {
   data: DoorData;
   visual: DoorVisual;
@@ -562,6 +576,8 @@ export class Level implements World, CaptureHost {
   private readonly fogVolumeByRoom = new Map<string, FogVolumeState>();
   private readonly fogVolumeList: FogVolumeState[] = [];
   private readonly fogLightsScratch: FogLightInput[] = [];
+  /** Runtime `FogExp2` overrides in flight (`setRoomFog`), keyed by room id; dropped once each settles. */
+  private readonly roomFogTweens = new Map<string, RoomFogTween>();
   /** Low-quality stand-ins for smoke volumes (ep02-lobby-fire-redo D5), drawn only while the volumetric pass is off. */
   private readonly smokeLayers: Array<{ layers: SmokeLayers; room: RoomRuntime }> = [];
   private smokeStandIn = false;
@@ -739,6 +755,7 @@ export class Level implements World, CaptureHost {
         if (!this.rattleDoor(id, s)) console.warn(`[level] door:rattle: no door "${id}"`);
       }),
       this.deps.events.on('level:reset', () => {
+        this.resetRoomFog();
         for (const piece of this.setPieces) piece.reset?.();
         for (const d of this.dynamicProps.values()) if (d.latched) d.released = false;
         this.propTweens.clear();
@@ -1540,6 +1557,8 @@ export class Level implements World, CaptureHost {
       disturbWater: (room, x, z, radius, strength) => {
         this.water.room(room)?.disturb(x, z, radius, strength);
       },
+      setFogVolume: (room, scale, seconds = 0) => this.setFogVolume(room, scale, seconds),
+      setRoomFog: (room, density, seconds = 0, color) => this.setRoomFog(room, density, seconds, color),
       seen: (centre, radius) => this.seenByPlayer(centre, radius),
       lightAt: (p) => this.lightAt(p),
     };
@@ -2005,7 +2024,9 @@ export class Level implements World, CaptureHost {
   private buildDoor(d: DoorData, rng: Rng): void {
     const a = this.roomById.get(d.between[0])!;
     const b = this.roomById.get(d.between[1])!;
-    const height = Math.max(a.height, b.height);
+    // A door into a tall open room (the Conservatory dome) can stop its frame short with `params.frameHeight`.
+    const frameHeight = d.params?.['frameHeight'];
+    const height = typeof frameHeight === 'number' ? frameHeight : Math.max(a.height, b.height);
     const cellPt = new THREE.Vector3(d.cell[0] * CELL, d.cell[1] * DECK_H + 1, d.cell[2] * CELL);
     const aIsFront = a.cells.some((box) => box.containsPoint(cellPt));
     // A door takes each side's kit palette: the room's own, else its area's (ep02-research-wing D9).
@@ -3304,6 +3325,55 @@ export class Level implements World, CaptureHost {
     return true;
   }
 
+  /**
+   * Override a room's `FogExp2` (ep03-conservatory-overhaul D7): ease its density, and its colour when `color` is given,
+   * to the target over `seconds` (at once when `seconds <= 0`). `density` null eases back to the authored atmosphere.
+   * The scene fog follows the current room's values as before. A level reset puts every room back as authored. False
+   * for an unknown room.
+   */
+  setRoomFog(roomId: string, density: number | null, seconds = 0, color?: string | null): boolean {
+    const room = this.roomById.get(roomId);
+    if (!room) return false;
+    const authored = room.data.atmosphere;
+    const toDensity = density === null ? (authored?.fogDensity ?? DEFAULT_FOG_DENSITY) : Math.max(0, Math.min(ROOM_FOG_MAX_DENSITY, density));
+    const toColor =
+      density === null || color === null ? new THREE.Color(authored?.fog ?? DEFAULT_FOG) : color !== undefined ? new THREE.Color(color) : room.fog.clone();
+    if (seconds <= 0) {
+      this.roomFogTweens.delete(roomId);
+      room.fogDensity = toDensity;
+      room.fog.copy(toColor);
+      return true;
+    }
+    this.roomFogTweens.set(roomId, { room, fromDensity: room.fogDensity, toDensity, fromColor: room.fog.clone(), toColor, elapsed: 0, seconds });
+    return true;
+  }
+
+  /** A room's current `FogExp2` target (tests and debug); null for an unknown room. */
+  roomFog(roomId: string): { density: number; color: number } | null {
+    const room = this.roomById.get(roomId);
+    return room ? { density: room.fogDensity, color: room.fog.getHex() } : null;
+  }
+
+  /** Every room's `FogExp2` back to its authored atmosphere, at once. */
+  private resetRoomFog(): void {
+    this.roomFogTweens.clear();
+    for (const r of this.rooms) {
+      r.fogDensity = r.data.atmosphere?.fogDensity ?? DEFAULT_FOG_DENSITY;
+      r.fog.set(r.data.atmosphere?.fog ?? DEFAULT_FOG);
+    }
+  }
+
+  private updateRoomFog(dt: number): void {
+    for (const [id, tw] of this.roomFogTweens) {
+      tw.elapsed = Math.min(tw.seconds, tw.elapsed + dt);
+      const t = tw.elapsed / tw.seconds;
+      const k = t * t * (3 - 2 * t);
+      tw.room.fogDensity = tw.fromDensity + (tw.toDensity - tw.fromDensity) * k;
+      tw.room.fog.copy(tw.fromColor).lerp(tw.toColor, k);
+      if (tw.elapsed >= tw.seconds) this.roomFogTweens.delete(id);
+    }
+  }
+
   /** Forward a moving actor's feet position into any matching volumetric floor-mist volume. */
   trackFogActor(id: string, x: number, y: number, z: number, dt: number, radius = 0.55, weight = 1): void {
     for (const v of this.fogVolumeList) if (v.visible) v.trackActor(id, x, y, z, dt, radius, weight);
@@ -3411,6 +3481,7 @@ export class Level implements World, CaptureHost {
     this.water.update(dt);
     const feet = { x: eye.x, y: this.feetY, z: eye.z };
     for (const piece of this.setPieces) piece.update?.(dt, feet);
+    if (this.roomFogTweens.size) this.updateRoomFog(dt);
 
     // Frustum-clipped multi-hop portal culling.
     const cur = this.current;

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "skybridge_airlock_doubt",
+    "once": true,
+    "room": ["B01_entry", "B01_skybridge"],
+    "trigger": { "event": "conservatory:airlock_entered" },
+    "steps": [
+      { "do": "wait", "s": 1.2 },
+      { "do": "say", "line": "cons_giles_airlock_01" },
+      { "do": "wait", "s": 0.4 },
+      { "do": "say", "line": "cons_okafor_airlock_01" }
+    ]
+  }
+]

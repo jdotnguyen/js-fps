@@ -119,3 +119,75 @@ test('quiet-window pressurization alerts the blind Stalker and contact triggers 
 
   inst.dispose();
 });
+
+/** A handle that records the fog hooks the mist drives (ep03-conservatory-overhaul D7). */
+function fogLevel() {
+  const { level, events } = fakeLevel(true);
+  const fog: string[] = [];
+  level.setFogVolume = (room, scale, seconds = 0) => (fog.push(`volume ${room} ${scale} ${seconds}`), true);
+  level.setRoomFog = (room, density, seconds = 0, color) => (fog.push(`room ${room} ${density} ${seconds} ${color ?? 'authored'}`), true);
+  return { level, events, fog };
+}
+
+// The Stalker stands here after a restore to `stealth` until it is sent somewhere.
+const STALKER = { x: -0.5, y: 32, z: -29.5 };
+const step = (surface: 'soil' | 'grate', dist: number, gait: 'crouch' | 'walk' | 'sprint') => ({
+  surface,
+  x: STALKER.x + dist,
+  y: STALKER.y,
+  z: STALKER.z,
+  sprint: gait === 'sprint',
+  ...(gait === 'crouch' ? { crouch: true } : {}),
+});
+
+test('stealth hearing runs on player:footstep: the walkway carries where the soil does not', () => {
+  const { level, events } = fakeLevel(true);
+  let roars = 0;
+  events.on('conservatory:sound', (e) => {
+    if (e.sound === 'stalkerCatchRoar') roars++;
+  });
+  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  events.emit('conservatory:restore', { state: 'stealth' });
+
+  events.emit('player:footstep', step('soil', 4, 'walk'));
+  assert.equal(roars, 0, 'a soil step 4 m away is not heard');
+  events.emit('player:footstep', step('grate', 4, 'walk'));
+  assert.equal(roars, 1, 'the same step on the walkway is heard');
+  events.emit('player:footstep', step('grate', 4, 'walk'));
+  assert.equal(roars, 1, 'a hunting Stalker retargets without roaring again');
+  inst.dispose();
+});
+
+test('the mist masks walking, still gives away a sprint within 2 m, and ramps the room fog in and out', () => {
+  const { level, events, fog } = fogLevel();
+  let roars = 0;
+  events.on('conservatory:sound', (e) => {
+    if (e.sound === 'stalkerCatchRoar') roars++;
+  });
+  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  events.emit('conservatory:restore', { state: 'stealth' });
+  assert.deepEqual(fog.splice(0), ['volume C01_conservatory 0 0', 'room C01_conservatory null 0 authored'], 'a restore clears the mist at once');
+
+  events.emit('conservatory:mist_toggle', {});
+  assert.equal(fog.length, 2);
+  assert.match(fog[0]!, /^volume C01_conservatory 1 1\.5$/);
+  assert.match(fog[1]!, /^room C01_conservatory 0\.3 1\.5 #/);
+  fog.length = 0;
+
+  events.emit('player:footstep', step('grate', 1, 'walk'));
+  events.emit('player:footstep', step('grate', 0.8, 'crouch'));
+  assert.equal(roars, 0, 'walking and crouching are masked in the mist, even on the walkway');
+  events.emit('player:footstep', step('soil', 1.8, 'sprint'));
+  assert.equal(roars, 1, 'sprinting within 2 m in the mist is heard');
+
+  // The burst ends: the fog clears over about 3 s.
+  for (let i = 0; i < Math.ceil(MIST_DURATION / 0.1) + 1; i++) inst.update?.(0.1, { x: 40, y: 32, z: 0 });
+  assert.deepEqual(fog.splice(0), ['volume C01_conservatory 0 3', 'room C01_conservatory null 3 authored']);
+
+  // A level reset mid-burst snaps it clear.
+  events.emit('conservatory:mist_toggle', {});
+  fog.length = 0;
+  events.emit('level:reset', {});
+  assert.deepEqual(fog, ['volume C01_conservatory 0 0', 'room C01_conservatory null 0 authored']);
+  inst.dispose();
+});

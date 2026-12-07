@@ -11,23 +11,36 @@
     "ambient": "gallery",
     "reverb": "corridor",
     "ambience": "hull_hum",
-    "capture": [4.0, 33.7, -40.0]
+    "capture": [4.0, 33.7, -72.0]
   },
   "layout": {
-    "cells": [[1, -10]],
+    "cells": [[1, -18]],
     "deck": 8,
-    "open": ["1,-10,n"],
+    "open": ["1,-18,n"],
     "floor": "floor_tiles",
     "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "fixtures": [[1, -10]]
+    "fixtures": [[1, -18]]
   },
   "lights": [
-    { "id": "skybridge_entry_l0", "slot": 0, "pattern": "steady", "color": "#a8d8ee", "intensity": 24, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "skybridge_entry_l0", "slot": 0, "pattern": "steady", "color": "#8fc8ea", "intensity": 22, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "skybridge_entry_warm", "slot": "wall", "pattern": "steady", "color": "#ffcf8a", "intensity": 6, "range": 3.5, "shadow": false, "backupScale": 1, "ownColor": true }
   ],
-  "props": [],
+  "props": [
+    { "kit": "pressure_lock_dressing", "pos": [4.0, 32.0, -70.28], "rot": 180, "params": { "door": "D_C01_B01", "warm": "#ffcf8a", "cold": "#8fd0ea", "seed": 19 } },
+    { "kit": "ambient_loop", "pos": [4.0, 32.0, -70.5], "rot": 0, "params": { "sound": "conservatoryWarmAirHiss", "gain": 0.22, "range": 4.5, "y": 1.2 } }
+  ],
   "anchors": [
-    { "id": "skybridge_airlock_start", "pos": [4.0, 32.0, -40.0], "yaw": 0 }
+    { "id": "skybridge_airlock_start", "pos": [4.0, 32.0, -72.0], "yaw": 0 }
+  ],
+  "triggers": [
+    {
+      "id": "T_skybridge_airlock",
+      "on": "enter",
+      "box": [[2.3, 31.8, -73.6], [5.7, 35.0, -70.6]],
+      "once": true,
+      "emit": "conservatory:airlock_entered"
+    }
   ]
 }

@@ -3,6 +3,8 @@ import type { P3 } from '../../ai/nav.ts';
 import type { SoundName } from '../../audio/sounds.ts';
 import { loadStalker, type Stalker } from '../../render/fx/stalker.ts';
 import { conservatoryDomeWaypoints } from '../kit/conservatory.ts';
+import { hearsFootstep } from './conservatory/hearing.ts';
+import { rampMistFog } from './conservatory/mist.ts';
 import type { SetPiece, SetPieceInstance, SetPieceLevel } from './types.ts';
 
 /**
@@ -11,8 +13,10 @@ import type { SetPiece, SetPieceInstance, SetPieceLevel } from './types.ts';
  * Manages Beat 4 inside `C01_conservatory` (world center [4, 32, -24]):
  * - `breather`: lush bright sanctuary banter with Giles & Okafor.
  * - `reveal_cutscene`: scripted freeze-in-full-light walk-past showing the Vault A Stalker is blind.
- * - `stealth`: blind Stalker patrols the wooded pathways; 15 s mist sprinklers mask footsteps &
- *   bulkhead pressurization; loud noise in quiet windows alerts the Stalker (one-hit kill on contact).
+ * - `stealth`: blind Stalker patrols the wooded pathways; it hears `player:footstep` by floor and gait
+ *   (`conservatory/hearing.ts`, ep03-conservatory-overhaul D6); 15 s mist sprinklers mask footsteps (all but a close
+ *   sprint) & bulkhead pressurization and white the dome out (`conservatory/mist.ts`, D7); loud noise in quiet windows
+ *   alerts the Stalker (one-hit kill on contact).
  * - `tank_blast` -> `cleared`: O2 manifold purge lures the Stalker beside the tank and ignites
  *   (`fire:ignite` + `conservatory:tank_blast`), seemingly killing it and unlocking `D_C01_B01`.
  */
@@ -64,8 +68,8 @@ export const PRESSURIZE_DURATION = 6.0;
 export const REVEAL_DURATION = 7.2;
 export const TANK_LURE_DURATION = 2.2;
 const CATCH_RADIUS = 1.45;
-const QUIET_SPRINT_HEAR_RADIUS = 7.5;
-const QUIET_WALK_HEAR_RADIUS = 3.2;
+/** How long a heard footstep holds the Stalker on its spot (s). */
+const FOOTSTEP_ALERT_SECONDS = 5.0;
 
 export interface ConservatoryEncounterOptions {
   loadModel?: (baseUrl?: string) => Promise<Stalker | null>;
@@ -110,7 +114,6 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       let strideTimer = 0;
       let stridePhase = 0;
       let caughtEmitted = false;
-      let prevPlayerPos: THREE.Vector3 | null = null;
 
       const emitSound = (sound: SoundName, at?: P3, gain = 0.85, rate = 1): void => {
         level.events.emit('conservatory:sound', { sound, ...(at ? { at } : {}), gain, rate, reverb: 0.65 });
@@ -141,17 +144,35 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         });
       };
 
-      const alertStalkerTo = (target: P3, duration = 6.0): void => {
+      /** Send the Stalker to `target`. It roars as it turns, unless it was already hunting (`roar: false`). */
+      const alertStalkerTo = (target: P3, duration = 6.0, roar = true): void => {
         alertTarget = new THREE.Vector3(target.x, target.y, target.z);
         alertTimer = duration;
-        emitSound('stalkerCatchRoar', { x: stalkerPos.x, y: stalkerPos.y + 1.4, z: stalkerPos.z }, 0.8, 1.05);
+        if (roar) emitSound('stalkerCatchRoar', { x: stalkerPos.x, y: stalkerPos.y + 1.4, z: stalkerPos.z }, 0.8, 1.05);
+      };
+
+      /**
+       * The mist sprinklers start (D6, D7): `seconds` of masking, the Stalker loses its trail, and the dome whites out.
+       * The one entry for anything that starts a burst.
+       */
+      const startMist = (seconds = MIST_DURATION): void => {
+        mistRemaining = seconds;
+        alertTarget = null; // Loud white-noise mist drowns out acoustic tracking
+        level.events.emit('conservatory:mist_state', { active: true, remaining: mistRemaining });
+        rampMistFog(level, ROOM, true);
+      };
+
+      /** The mist stops: masking ends at once and the dome clears over `MIST_FOG.rampOut`, or at once with `instant`. */
+      const endMist = (instant = false): void => {
+        mistRemaining = 0;
+        level.events.emit('conservatory:mist_state', { active: false, remaining: 0 });
+        rampMistFog(level, ROOM, false, instant);
       };
 
       const detonateTank = (instant = false): void => {
         pressurized = true;
         pressurizing = false;
-        mistRemaining = 0;
-        level.events.emit('conservatory:mist_state', { active: false, remaining: 0 });
+        endMist(instant);
         level.events.emit('conservatory:tank_blast', { instant });
         level.events.emit('fire:ignite', { id: 'cons_tank_fire', delay: 0, grow: instant ? 0 : 0.4 });
         level.events.emit('door:unlock', { id: 'D_C01_B01' });
@@ -178,14 +199,13 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         alertTarget = null;
         alertTimer = 0;
         caughtEmitted = false;
-        prevPlayerPos = null;
         stalkerPos.set(DOME_CENTER[0] - 4.5, DOME_CENTER[1], DOME_CENTER[2] - 5.5);
         if (stalker) {
           stalker.root.visible = false;
           stalker.root.position.copy(stalkerPos);
         }
         level.events.emit('conservatory:cutscene', { active: false });
-        level.events.emit('conservatory:mist_state', { active: false, remaining: 0 });
+        endMist(true);
       };
 
       const restore = (p: ConservatoryRestorePayload): void => {
@@ -222,10 +242,14 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         }),
         level.events.on('conservatory:mist_toggle', () => {
           if (state !== 'stealth' || mistRemaining > 0) return;
-          mistRemaining = MIST_DURATION;
-          alertTarget = null; // Loud white-noise mist drowns out acoustic tracking
-          level.events.emit('conservatory:mist_state', { active: true, remaining: mistRemaining });
+          startMist();
           emitSound('archPass', CONSOLE_WORLD, 0.7, 0.9);
+        }),
+        // Footsteps carry by floor and gait (D6): the walkway is loud, the soil quiet, the mist masks all but a close sprint.
+        level.events.on('player:footstep', (step) => {
+          if (state !== 'stealth' || caughtEmitted) return;
+          if (!hearsFootstep(step, stalkerPos, mistRemaining > 0)) return;
+          alertStalkerTo({ x: step.x, y: step.y, z: step.z }, FOOTSTEP_ALERT_SECONDS, alertTarget === null);
         }),
         level.events.on('conservatory:pressurize', () => {
           if (state !== 'stealth' || pressurized || pressurizing) return;
@@ -308,9 +332,7 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           // 2. Active mist sprinkler countdown & bulkhead pressurization progress
           if (mistRemaining > 0) {
             mistRemaining = Math.max(0, mistRemaining - dt);
-            if (mistRemaining === 0) {
-              level.events.emit('conservatory:mist_state', { active: false, remaining: 0 });
-            }
+            if (mistRemaining === 0) endMist();
           }
           if (pressurizing) {
             pressurizeTimer -= dt;
@@ -325,20 +347,8 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           // 3. Acoustic bright-light blind-Stalker stealth loop
           if (state === 'stealth') {
             if (playerFeet) {
-              const pVec = new THREE.Vector3(playerFeet.x, playerFeet.y, playerFeet.z);
-              const playerSpeed = prevPlayerPos && dt > 1e-4 ? pVec.distanceTo(prevPlayerPos) / dt : 0;
-              prevPlayerPos = pVec.clone();
-
-              const distToPlayer = Math.hypot(pVec.x - stalkerPos.x, pVec.z - stalkerPos.z);
-              // Quiet window acoustic detection (active mist masks movement completely)
-              if (mistRemaining <= 0) {
-                const heardSprint = playerSpeed > 3.6 && distToPlayer <= QUIET_SPRINT_HEAR_RADIUS;
-                const heardWalk = playerSpeed > 1.2 && distToPlayer <= QUIET_WALK_HEAR_RADIUS;
-                if (heardSprint || heardWalk) {
-                  alertStalkerTo({ x: pVec.x, y: pVec.y, z: pVec.z }, 5.0);
-                }
-              }
-
+              // Hearing runs on `player:footstep` (above); here only contact.
+              const distToPlayer = Math.hypot(playerFeet.x - stalkerPos.x, playerFeet.z - stalkerPos.z);
               // One-hit kill on contact during stealth
               if (distToPlayer <= CATCH_RADIUS && !caughtEmitted) {
                 caughtEmitted = true;

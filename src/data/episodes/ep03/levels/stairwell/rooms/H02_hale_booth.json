@@ -15,50 +15,50 @@
     "ambient": "gallery",
     "reverb": "corridor",
     "ambience": "hull_hum",
-    "capture": [14.0, 34.0, -72.0]
+    "capture": [14.0, 34.0, -104.0]
   },
   "layout": {
     "cells": [
-      [3, -19], [4, -19],
-      [3, -18], [4, -18],
-      [3, -17], [4, -17]
+      [3, -27], [4, -27],
+      [3, -26], [4, -26],
+      [3, -25], [4, -25]
     ],
     "deck": 8,
-    "open": ["3,-19,w", "3,-18,w", "3,-17,w"],
+    "open": ["3,-27,w", "3,-26,w", "3,-25,w"],
     "wallOverride": {
-      "3,-19,n": "wall_window",
-      "4,-19,n": "wall_window",
-      "4,-18,e": "wall_window"
+      "3,-27,n": "wall_window",
+      "4,-27,n": "wall_window",
+      "4,-26,e": "wall_window"
     },
     "floor": "floor_tiles",
     "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "fixtures": [[3, -18], [4, -18]]
+    "fixtures": [[3, -26], [4, -26]]
   },
   "lights": [
     { "id": "hale_booth_l0", "slot": 0, "pattern": "steady", "color": "#ffd8a6", "intensity": 52, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
     { "id": "hale_booth_l1", "slot": 1, "pattern": "steady", "color": "#c8e6f6", "intensity": 46, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "desk", "pos": [13.8, 32.0, -72.2], "rot": 270 },
-    { "kit": "chair", "pos": [14.8, 32.0, -72.2], "rot": 270 },
+    { "kit": "desk", "pos": [13.8, 32.0, -104.2], "rot": 270 },
+    { "kit": "chair", "pos": [14.8, 32.0, -104.2], "rot": 270 },
     {
       "kit": "glass_cracks",
-      "pos": [12.0, 32.0, -77.9],
+      "pos": [12.0, 32.0, -109.9],
       "rot": 180,
       "params": { "id": "h02_ocean_window", "seed": 31, "width": 3.9, "height": 2.3, "y": 1.5 }
     },
     {
       "kit": "glass_cracks",
-      "pos": [16.0, 32.0, -77.9],
+      "pos": [16.0, 32.0, -109.9],
       "rot": 180,
       "params": { "id": "h02_ocean_window_e", "seed": 37, "width": 3.9, "height": 2.3, "y": 1.5 }
     }
   ],
   "anchors": [
-    { "id": "hale_booth_stand", "pos": [12.6, 32.0, -72.2], "yaw": -90 },
-    { "id": "hale_booth_window", "pos": [13.2, 32.0, -76.5], "yaw": 0 },
-    { "id": "hale_booth_stalker_entry", "pos": [16.2, 32.0, -68.2], "yaw": -25 }
+    { "id": "hale_booth_stand", "pos": [12.6, 32.0, -104.2], "yaw": -90 },
+    { "id": "hale_booth_window", "pos": [13.2, 32.0, -108.5], "yaw": 0 },
+    { "id": "hale_booth_stalker_entry", "pos": [16.2, 32.0, -100.2], "yaw": -25 }
   ]
 }

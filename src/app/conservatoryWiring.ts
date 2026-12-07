@@ -196,7 +196,7 @@ export function conservatoryRestoreForCheckpoint(checkpoint: string | null | und
   return CLEARED_CHECKPOINTS.has(checkpoint ?? '') ? { state: 'cleared' } : { state: 'breather' };
 }
 
-const CLEARED_CHECKPOINTS: ReadonlySet<string> = new Set(['cp_conservatory_clear', 'cp_skybridge_entry', 'cp_relay_gallery', 'cp_relay_post_flood']);
+const CLEARED_CHECKPOINTS: ReadonlySet<string> = new Set(['cp_conservatory_clear', 'cp_skybridge_airlock', 'cp_skybridge_entry', 'cp_relay_gallery', 'cp_relay_post_flood']);
 
 /**
  * The restore a Conservatory debug jump emits. `conservatory_lift` and `conservatory_stealth` map to the closest

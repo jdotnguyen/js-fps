@@ -88,6 +88,8 @@ export function soundForSurface(surface: ColliderSurface | Surface | null | unde
       return 'footGrate';
     case 'rubber':
       return 'footRubber';
+    case 'soil':
+      return 'footSoil';
     case 'water':
       return 'footWadeShallow';
     case 'metal':
@@ -144,7 +146,7 @@ function rateScaleForKind(kind: FootstepKind): number {
 /**
  * Spatialized, surface-accurate footstep playback for Jay and every humanoid in the world.
  *
- * - Picks surface-matched sound banks (`footConcrete`, `footPlate`, `footGrate`, `footRubber`).
+ * - Picks surface-matched sound banks (`footConcrete`, `footPlate`, `footGrate`, `footRubber`, `footSoil`).
  * - Never repeats the exact same variant twice in a row per sound bank.
  * - Applies 3D HRTF positioning via `AudioEngine`, smooth distance falloff/culling,
  *   distance air-absorption low-pass, and wall/door occlusion muffling.

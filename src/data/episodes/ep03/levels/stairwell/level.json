@@ -26,6 +26,7 @@
   "rooms": [
     "S01",
     "S02_vestibule",
+    "C00_lift_lobby",
     "C01_conservatory",
     "B01_entry",
     "B01_skybridge",
@@ -65,28 +66,34 @@
       "id": "cp_conservatory_clear",
       "scripted": true,
       "room": "C01_conservatory",
-      "pos": [4.0, 32.0, -35.8],
+      "pos": [4.0, 32.0, -67.5],
+      "yaw": 0
+    },
+    {
+      "id": "cp_skybridge_airlock",
+      "room": "B01_entry",
+      "pos": [4.0, 32.0, -72.0],
       "yaw": 0
     },
     {
       "id": "cp_skybridge_entry",
       "scripted": true,
       "room": "B01_skybridge",
-      "pos": [4.0, 32.0, -43.2],
+      "pos": [4.0, 32.0, -75.2],
       "yaw": 0
     },
     {
       "id": "cp_relay_gallery",
       "scripted": true,
       "room": "H01_relay_gallery",
-      "pos": [4.0, 32.0, -67.6],
+      "pos": [4.0, 32.0, -99.6],
       "yaw": 0
     },
     {
       "id": "cp_relay_post_flood",
       "scripted": true,
       "room": "H01_relay_gallery",
-      "pos": [4.0, 32.0, -73.8],
+      "pos": [4.0, 32.0, -105.8],
       "yaw": 0
     }
   ],

@@ -2,7 +2,15 @@ import * as THREE from 'three';
 import type { P3 } from '../../ai/nav.ts';
 import type { SoundName } from '../../audio/sounds.ts';
 import { loadStalker, type Stalker } from '../../render/fx/stalker.ts';
-import { DECK_COUNT, DECK_HEIGHT, stairwellTowerWaypoints, type StairwellWaypoint } from '../stairwellTower.ts';
+import {
+  DECK_COUNT,
+  DECK_HEIGHT,
+  FLIGHT_B_CENTER_X,
+  FLIGHT_Z_NORTH,
+  FLIGHT_Z_SOUTH,
+  stairwellTowerWaypoints,
+  type StairwellWaypoint,
+} from '../stairwellTower.ts';
 import type { StairwellCollapsePayload, StairwellSmashPayload } from '../kit/stairwell.ts';
 import type { SetPiece, SetPieceInstance, SetPieceLevel, SetPiecePhysics, SetPiecePusher } from './types.ts';
 
@@ -48,6 +56,13 @@ declare module '../../core/events.ts' {
     'stairwell:reduced_flashing': { enabled: boolean };
     'stairwell:sound': StairwellSoundCue;
     'stairwell:bark': { deck: number; id: string };
+    /**
+     * The Flight 8B collapse shot (ep03-conservatory-overhaul D12): `active` turns the player's view onto `target` under a
+     * short movement and look lock, sent again with a new `target` as the span falls; `active: false` hands the view back.
+     */
+    'stairwell:collapse_frame': { active: boolean; target?: P3 };
+    /** The ringing near-silence after the fall: everything but speech low-passed for `seconds`, before Giles speaks. */
+    'stairwell:ring': { seconds: number };
   }
 }
 
@@ -57,6 +72,24 @@ const GRAVITY = 9.81;
 export const DECK_BLACKOUT_SECONDS = 0.45;
 /** Maximum allowed brightness transitions/second under reducedFlashing (render-lighting & stairwell-chase specs). */
 export const REDUCED_FLASHING_MAX_HZ = 3;
+
+/** How long the collapse shot holds the player's view on Flight 8B (s, D12). */
+export const COLLAPSE_LOOK_SECONDS = 1.5;
+/** When the ringing duck starts after the shear (s), and how long it runs before Giles's line (D12). */
+export const COLLAPSE_RING_DELAY = 0.6;
+export const COLLAPSE_RING_SECONDS = 2.0;
+/** How long sparks shower from the shear and the falling span (s). */
+const SPARK_SECONDS = 2.2;
+/** Where the shot first looks: just past the Deck 9 edge where Flight 8B shears, a little below the landing. */
+export const COLLAPSE_LOOK_TARGET: P3 = { x: FLIGHT_B_CENTER_X, y: DECK_COUNT * DECK_HEIGHT - 1.2, z: FLIGHT_Z_NORTH + 1.6 };
+/** The shot then follows the falling span down, but no lower than this (m), so it never stares straight down the shaft. */
+export const COLLAPSE_LOOK_FLOOR_Y = DECK_COUNT * DECK_HEIGHT - 6;
+/** Seconds between the shot's target updates while it follows the span, and the least move (m) worth one. */
+const LOOK_FOLLOW_INTERVAL = 0.2;
+const LOOK_FOLLOW_MIN_MOVE = 0.4;
+/** The Deck 8 lights by the flight, tinted spark-orange on the firelight pattern while it falls (calm under reduced flashing). */
+const SPARK_LIGHT_IDS = ['stair_d8_a', 'stair_d8_b'] as const;
+const SPARK_TINT = '#ff9440';
 
 const STALKER_PUSHER_RADIUS = 0.42; // 0.84 m wide (docs/physics.md)
 const STALKER_PUSHER_HEIGHT = 1.85;
@@ -94,6 +127,101 @@ export function deckBlackoutBrightness(elapsed: number, reducedFlashing: boolean
 function deckWaypointIndex(waypoints: readonly StairwellWaypoint[], deck: number): number {
   const idx = waypoints.findIndex((w) => w.deck === deck && (w.kind === 'mid_landing_b' || w.kind === 'flight_a_start'));
   return idx >= 0 ? idx : waypoints.length - 1;
+}
+
+/**
+ * A small additive spark shower that follows the falling Flight 8B (D12). Owned by the set piece, so the tower is left
+ * alone; it lights nothing itself, the Deck 8 lights carry the glow.
+ */
+class SparkShower {
+  static readonly COUNT = 120;
+  readonly points: THREE.Points;
+  private readonly pos: Float32Array;
+  private readonly vel = new Float32Array(SparkShower.COUNT * 3);
+  private readonly life = new Float32Array(SparkShower.COUNT);
+  private next = 0;
+  private alive = 0;
+  private readonly tmp = new THREE.Vector3();
+
+  constructor() {
+    this.pos = new Float32Array(SparkShower.COUNT * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffb860,
+      size: 0.08,
+      sizeAttenuation: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.points.name = 'stairwell_8b_sparks';
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    this.clear();
+  }
+
+  /** Throw `n` sparks from `at` (the parent's local space). */
+  emit(at: THREE.Vector3, n: number): void {
+    for (let k = 0; k < n; k++) {
+      const i = this.next;
+      this.next = (this.next + 1) % SparkShower.COUNT;
+      this.pos[i * 3] = at.x;
+      this.pos[i * 3 + 1] = at.y;
+      this.pos[i * 3 + 2] = at.z;
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.5 + Math.random() * 3.5;
+      this.vel[i * 3] = Math.cos(a) * sp;
+      this.vel[i * 3 + 1] = Math.random() * 2.5 - 0.5;
+      this.vel[i * 3 + 2] = Math.sin(a) * sp;
+      this.life[i] = 0.45 + Math.random() * 0.7;
+    }
+    this.points.visible = true;
+  }
+
+  update(dt: number): void {
+    if (!this.points.visible) return;
+    this.alive = 0;
+    for (let i = 0; i < SparkShower.COUNT; i++) {
+      if (this.life[i]! <= 0) continue;
+      this.life[i]! -= dt;
+      if (this.life[i]! <= 0) {
+        this.pos[i * 3 + 1] = -1000;
+        continue;
+      }
+      this.alive++;
+      this.vel[i * 3 + 1]! -= GRAVITY * dt;
+      this.pos[i * 3]! += this.vel[i * 3]! * dt;
+      this.pos[i * 3 + 1]! += this.vel[i * 3 + 1]! * dt;
+      this.pos[i * 3 + 2]! += this.vel[i * 3 + 2]! * dt;
+    }
+    (this.points.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    if (this.alive === 0) this.points.visible = false;
+  }
+
+  /** Spark from a random point along the falling span, `flight` the tower's Flight 8B group. */
+  emitAlong(flight: THREE.Object3D, parent: THREE.Object3D, n: number): void {
+    const u = Math.random();
+    this.tmp.set((Math.random() - 0.5) * 2.2, -2 * u, (FLIGHT_Z_SOUTH - FLIGHT_Z_NORTH) * u);
+    flight.localToWorld(this.tmp);
+    parent.worldToLocal(this.tmp);
+    this.emit(this.tmp, n);
+  }
+
+  clear(): void {
+    this.life.fill(0);
+    for (let i = 0; i < SparkShower.COUNT; i++) this.pos[i * 3 + 1] = -1000;
+    this.points.visible = false;
+    this.alive = 0;
+  }
+
+  dispose(): void {
+    this.points.removeFromParent();
+    this.points.geometry.dispose();
+    (this.points.material as THREE.Material).dispose();
+  }
 }
 
 export interface StairwellChaseOptions {
@@ -137,6 +265,40 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       let stalkerFallVelY = 0;
       let stalkerBottomCrashed = false;
       let deck9Reached = false;
+
+      // The framed collapse (D12): seconds since the shear, or -1 when no collapse is playing out.
+      let collapseClock = -1;
+      let framing = false;
+      let ringed = false;
+      let gilesSpoke = false;
+      let sparkLights = false;
+      let sparkAcc = 0;
+      let sparks: SparkShower | null = null;
+      const hinge = new THREE.Vector3();
+      const lookAt = new THREE.Vector3();
+      const lastLook = new THREE.Vector3();
+      let lookFollow = 0;
+      let fallingFlight: THREE.Object3D | null = null;
+
+      const setSparkLights = (on: boolean): void => {
+        sparkLights = on;
+        for (const id of SPARK_LIGHT_IDS) {
+          if (on) level.setLight?.(id, 'fire', SPARK_TINT, 1);
+          else level.setLight?.(id, 'steady', 'none', 1);
+        }
+      };
+
+      /** Stop the collapse beat where it stands: hand the view back, drop the sparks and their light. */
+      const endCollapseBeat = (): void => {
+        collapseClock = -1;
+        fallingFlight = null;
+        if (framing) {
+          framing = false;
+          level.events.emit('stairwell:collapse_frame', { active: false });
+        }
+        if (sparkLights) setSparkLights(false);
+        sparks?.clear();
+      };
 
       const emitSound = (sound: SoundName, at?: P3, gain = 0.85, rate = 1): void => {
         level.events.emit('stairwell:sound', { sound, ...(at ? { at } : {}), gain, rate, reverb: 0.72 });
@@ -254,7 +416,76 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         stalkerFallVelY = 0.8;
         stalkerBottomCrashed = false;
         emitSound('stalkerCatchRoar', { x: stalkerPos.x, y: stalkerPos.y + 1.2, z: stalkerPos.z }, 0.95, 0.92);
-        level.events.emit('stairwell:bark', { deck: 8, id: 'chase_giles_03' });
+        // D12: turn the player's view onto the flight under a short lock, light the fall with sparks, then a ringing
+        // near-silence before Giles speaks (the bark waits for the timeline in `update`).
+        hinge.set(FLIGHT_B_CENTER_X, DECK_COUNT * DECK_HEIGHT, FLIGHT_Z_NORTH);
+        emitSound('concourseMetalTear', { x: hinge.x, y: hinge.y - 0.4, z: hinge.z + 0.6 }, 1.0, 1.08);
+        collapseClock = 0;
+        ringed = false;
+        gilesSpoke = false;
+        sparkAcc = 0;
+        framing = true;
+        level.events.emit('stairwell:collapse_frame', { active: true, target: { ...COLLAPSE_LOOK_TARGET } });
+        lastLook.set(COLLAPSE_LOOK_TARGET.x, COLLAPSE_LOOK_TARGET.y, COLLAPSE_LOOK_TARGET.z);
+        // The span may be a physics prop held outside the room's group, so look for it from the scene root.
+        let root: THREE.Object3D = room;
+        while (root.parent) root = root.parent;
+        fallingFlight = root.getObjectByName('stairwell_flight_8b') ?? null;
+        lookFollow = 0;
+        setSparkLights(true);
+        if (!sparks) {
+          sparks = new SparkShower();
+          room.add(sparks.points);
+        }
+        sparks.clear();
+        room.worldToLocal(hinge);
+        sparks.emit(hinge, 40);
+      };
+
+      /** Advance the framed collapse: release the view, start the ring, then Giles's line; sparks throughout. */
+      const stepCollapseBeat = (dt: number): void => {
+        if (collapseClock < 0) {
+          sparks?.update(dt);
+          return;
+        }
+        collapseClock += dt;
+        if (framing && collapseClock < COLLAPSE_LOOK_SECONDS) {
+          // Follow the span down (its middle, in world space), a few times a second.
+          lookFollow += dt;
+          const flight = fallingFlight;
+          if (flight?.visible && lookFollow >= LOOK_FOLLOW_INTERVAL) {
+            lookFollow = 0;
+            lookAt.set(0, -1, (FLIGHT_Z_SOUTH - FLIGHT_Z_NORTH) / 2);
+            flight.localToWorld(lookAt);
+            lookAt.y = Math.max(COLLAPSE_LOOK_FLOOR_Y, Math.min(COLLAPSE_LOOK_TARGET.y, lookAt.y));
+            if (lookAt.distanceTo(lastLook) >= LOOK_FOLLOW_MIN_MOVE) {
+              lastLook.copy(lookAt);
+              level.events.emit('stairwell:collapse_frame', { active: true, target: { x: lookAt.x, y: lookAt.y, z: lookAt.z } });
+            }
+          }
+        }
+        if (framing && collapseClock >= COLLAPSE_LOOK_SECONDS) {
+          framing = false;
+          level.events.emit('stairwell:collapse_frame', { active: false });
+        }
+        if (!ringed && collapseClock >= COLLAPSE_RING_DELAY) {
+          ringed = true;
+          level.events.emit('stairwell:ring', { seconds: COLLAPSE_RING_SECONDS });
+        }
+        if (!gilesSpoke && collapseClock >= COLLAPSE_RING_DELAY + COLLAPSE_RING_SECONDS) {
+          gilesSpoke = true;
+          level.events.emit('stairwell:bark', { deck: 8, id: 'chase_giles_03' });
+        }
+        if (sparks && collapseClock < SPARK_SECONDS) {
+          const flight = fallingFlight;
+          sparkAcc += dt * 45;
+          const n = Math.floor(sparkAcc);
+          sparkAcc -= n;
+          if (n > 0 && flight?.visible) sparks.emitAlong(flight, room, n);
+        }
+        if (sparkLights && collapseClock >= SPARK_SECONDS) setSparkLights(false);
+        sparks?.update(dt);
+        if (gilesSpoke && !framing && !sparkLights) collapseClock = -1;
       };
 
       const restore = (payload: StairwellRestorePayload): void => {
@@ -271,6 +502,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       };
 
       const reset = (): void => {
+        endCollapseBeat();
         dropPusher();
         killedDecks.clear();
         dimming.clear();
@@ -343,6 +575,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           if (disposed) return;
           const dt = Math.min(Math.max(rawDt, 0), 0.1);
           stepDimming(dt);
+          stepCollapseBeat(dt);
 
           if (state === 'deck1_hold') {
             // Beat 2: false-relief muffled door slams on Deck 1 armored door
@@ -441,6 +674,10 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         dispose() {
           if (disposed) return;
           disposed = true;
+          if (framing) level.events.emit('stairwell:collapse_frame', { active: false });
+          framing = false;
+          sparks?.dispose();
+          sparks = null;
           dropPusher();
           for (const off of unsubs) off();
           unsubs.length = 0;

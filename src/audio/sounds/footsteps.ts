@@ -118,6 +118,9 @@ export const samples = {
   footConcrete: [1, 2, 3, 4, 5, 6, 7].map((i) => `assets/audio/footsteps/foot-concrete-${i}.mp3`),
   // Seven boot steps cut from the first ~4 s of freesound_community "metal footsteps" (14727).
   footPlate: [1, 2, 3, 4, 5, 6, 7].map((i) => `assets/audio/footsteps/foot-metal-${i}.mp3`),
+  // Six soft boot steps on forest soil for the Conservatory dome (ElevenLabs, scripts/footsteps-generate.ts;
+  // openspec ep03-conservatory-overhaul D6).
+  footSoil: [1, 2, 3, 4, 5, 6].map((i) => `assets/audio/footsteps/foot-soil-${i}.mp3`),
   // Wading in standing water (in-world-audio spec; ElevenLabs, scripts/footsteps-generate.ts): ankle-to-knee and thigh deep.
   footWadeShallow: [1, 2, 3].map((i) => `assets/audio/footsteps/foot-wade-shallow-${i}.mp3`),
   footWadeDeep: [1, 2, 3].map((i) => `assets/audio/footsteps/foot-wade-deep-${i}.mp3`),

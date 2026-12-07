@@ -35,6 +35,17 @@ export interface SetPieceLevel {
   setLight?(id: string, pattern: LightPattern, tint?: string, power?: number): boolean;
   /** Change a room's standing-water level smoothly over `seconds` (optional for minimal test handles). */
   setWaterLevel?(room: string, level: number, seconds?: number): boolean;
+  /**
+   * Fade a room's volumetric fog density scale (`Level.setFogVolume`) over `seconds`, at once when 0. False when the room
+   * has no fog volume (optional for minimal test handles).
+   */
+  setFogVolume?(room: string, scale: number, seconds?: number): boolean;
+  /**
+   * Override a room's `FogExp2` (`Level.setRoomFog`): ease to `density` (null: the authored value) and, when given, to
+   * `color` (null: the authored colour) over `seconds`. Every tier draws it; a level reset restores the authored fog
+   * (optional for minimal test handles).
+   */
+  setRoomFog?(room: string, density: number | null, seconds?: number, color?: string | null): boolean;
   /** Stamp a ripple disturbance on a room's standing water (optional for minimal test handles). */
   disturbWater?(room: string, x: number, z: number, radius: number, strength: number): void;
   /**
