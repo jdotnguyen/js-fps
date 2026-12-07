@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
+import type { ConservatoryRestorePayload } from '../world/setpieces/conservatoryEncounter.ts';
 
 /**
  * Runtime session wiring for Episode 3's Conservatory encounter (`conservatoryEncounter`,
@@ -185,3 +186,25 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
     for (const off of unsubs) off();
   };
 }
+
+/**
+ * The encounter state a checkpoint or a debug jump restores (ep03-conservatory-overhaul, spec "Conservatory jumps and
+ * checkpoints restore the encounter"). Everything from `cp_conservatory_clear` on is `cleared` (door unlocked, tank
+ * scorched); anything earlier, and no checkpoint, is `breather` (Stalker hidden, door locked, fire out).
+ */
+export function conservatoryRestoreForCheckpoint(checkpoint: string | null | undefined): ConservatoryRestorePayload {
+  return CLEARED_CHECKPOINTS.has(checkpoint ?? '') ? { state: 'cleared' } : { state: 'breather' };
+}
+
+const CLEARED_CHECKPOINTS: ReadonlySet<string> = new Set(['cp_conservatory_clear', 'cp_skybridge_entry', 'cp_relay_gallery', 'cp_relay_post_flood']);
+
+/**
+ * The restore a Conservatory debug jump emits. `conservatory_lift` and `conservatory_stealth` map to the closest
+ * states the encounter has today (the lift climb and the split stealth are built by later tasks 6.2 and 5.x).
+ */
+export const CONSERVATORY_JUMP_RESTORES: Readonly<Record<string, ConservatoryRestorePayload>> = {
+  conservatory: { state: 'breather' },
+  conservatory_lift: { state: 'breather' },
+  conservatory_stealth: { state: 'stealth' },
+  conservatory_clear: { state: 'cleared' },
+};

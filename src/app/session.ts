@@ -28,7 +28,7 @@ import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { wireStairwellChase } from './stairwellWiring.ts';
-import { wireConservatory } from './conservatoryWiring.ts';
+import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
 import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
@@ -321,7 +321,11 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
     ['stairwell_climb', 'cp_stairwell_climb', {}],
+    ['stairwell_top', 'cp_stairwell_top', {}],
     ['conservatory', 'cp_conservatory_entry', {}],
+    ['conservatory_lift', 'cp_conservatory_entry', {}],
+    ['conservatory_stealth', 'cp_conservatory_entry', {}],
+    ['conservatory_clear', 'cp_conservatory_clear', {}],
     ['skybridge', 'cp_skybridge_entry', {}],
     ['relay_climax', 'cp_relay_gallery', {}],
     ['relay_post_flood', 'cp_relay_post_flood', {}],
@@ -1748,6 +1752,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         },
       });
       cleanups.push(offStairwell);
+      // The encounter unlocks `D_C01_B01` by `door:unlock` (no door lists it as `unlockOn`): without this the blast never opened it.
+      cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
+      // A death restart or a load puts the Conservatory as its checkpoint had it (ep03-conservatory-overhaul D13).
+      cleanups.push(events.on('game:restarted', ({ checkpoint }) => events.emit('conservatory:restore' as never, conservatoryRestoreForCheckpoint(checkpoint) as never)));
 
       let conservatoryDeathOverlay: HTMLElement | null = null;
       let releaseConservatoryDead: (() => void) | null = null;
@@ -3226,6 +3234,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
               if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
               if (jump === 'stairwell_climb') events.emit('stairwell:restore' as never, { state: 'chase', brokenDeck: 3 } as never);
+              if (jump === 'stairwell_top') events.emit('stairwell:restore' as never, { state: 'collapsed' } as never);
+              if (jump && CONSERVATORY_JUMP_RESTORES[jump]) events.emit('conservatory:restore' as never, CONSERVATORY_JUMP_RESTORES[jump] as never);
               if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });
               if (jump === 'r13d') {
                 level!.setDoor('D_R13d_R11', 'open');

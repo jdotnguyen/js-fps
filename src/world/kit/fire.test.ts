@@ -116,6 +116,31 @@ test('fire:ignite keeps a fire dark for its delay and grows it; without the even
   assert.equal(fire.ignition.level(30), 1);
 });
 
+test('a fire with lit: false is dormant until fire:ignite and dormant again after a level reset', () => {
+  const fire = firePiece({ id: 'tank', seed: 'g', lit: false });
+  const out = fire.build();
+  const ignite = out.listeners!.find((l) => l.event === 'fire:ignite')!;
+  const reset = out.listeners!.find((l) => l.event === 'level:reset')!;
+  out.tick?.(10, 0.016);
+  assert.equal(fire.ignition.level(10), 0, 'dormant at load');
+  assert.equal(out.object.getObjectByName('fire-flames')!.visible, false);
+  assert.equal(out.fogEmitters![0]!.intensity(10), 0, 'no light on the smoke');
+
+  ignite.fn({ id: 'other', delay: 0, grow: 0 });
+  out.tick?.(11, 0.016);
+  assert.equal(fire.ignition.level(11), 0, 'another fire\'s event leaves it dormant');
+
+  ignite.fn({ id: 'tank', delay: 0, grow: 0 });
+  out.tick?.(12, 0.016);
+  assert.equal(fire.ignition.level(12), 1, 'lit once ignited');
+  assert.equal(out.object.getObjectByName('fire-flames')!.visible, true);
+
+  reset.fn(undefined);
+  out.tick?.(13, 0.016);
+  assert.equal(fire.ignition.level(13), 0, 'dormant again after a reset');
+  assert.equal(out.object.getObjectByName('fire-flames')!.visible, false);
+});
+
 test('a scorch mark lies on the floor or stands on a wall, with no collider', () => {
   for (const surface of ['floor', 'wall']) {
     const out = build('scorch_mark', { surface, width: 2, seed: 's' });

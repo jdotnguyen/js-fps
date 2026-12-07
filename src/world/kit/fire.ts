@@ -312,7 +312,7 @@ export interface FireIgnition {
 
 /**
  * `fire`: params `width`, `depth` (m), `height` (flame height), `smoke`, `roar` (the muffled `wingFireRoar` loop),
- * `gain`, `seed`, `flames` (false: smouldering, smoke and a few embers), `id` (for `fire:ignite`), `light` (the
+ * `gain`, `seed`, `lit` (false: dark until `fire:ignite`, and again after a reset), `flames` (false: smouldering, smoke and a few embers), `id` (for `fire:ignite`), `light` (the
  * strength of its fog light) and `ceiling` (filled in by the level). No collider and no scene light of its own: the
  * room's lights carry the glow on surfaces (light pattern `fire`); the flames light the room's smoke volume only.
  */
@@ -330,13 +330,16 @@ export function firePiece(p: PieceParams): PieceBuilder & { ignition: FireIgniti
   const burning = boolParam(p, 'flames', true);
 
   // Ignition (D8): a pending `fire:ignite` starts at the next drawn frame; without one the fire is at full.
+  // `lit: false` (ep03-conservatory-overhaul): dormant, hidden and giving no light until `fire:ignite`, and again after a reset.
+  const litAtLoad = boolParam(p, 'lit', true);
+  let dormant = !litAtLoad;
   let pending: { delay: number; grow: number } | null = null;
   let start = -Infinity;
   let growFor = 0;
   let lastT = 0;
   const ignition: FireIgnition = {
     level(t) {
-      if (pending) return 0;
+      if (dormant || pending) return 0;
       if (t < start) return 0;
       if (growFor <= 0) return 1;
       const k = Math.min(1, (t - start) / growFor);
@@ -347,9 +350,11 @@ export function firePiece(p: PieceParams): PieceBuilder & { ignition: FireIgniti
     pb.on('fire:ignite', (payload) => {
       const ev = payload as { id?: unknown; delay?: unknown; grow?: unknown } | undefined;
       if (!ev || ev.id !== id) return;
+      dormant = false;
       pending = { delay: typeof ev.delay === 'number' ? Math.max(0, ev.delay) : 0, grow: typeof ev.grow === 'number' ? Math.max(0, ev.grow) : 0 };
     });
     pb.on('level:reset', () => {
+      dormant = !litAtLoad;
       pending = null;
       start = -Infinity;
       growFor = 0;

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EventBus } from '../core/events.ts';
 import type { SoundName } from '../audio/sounds.ts';
-import { wireConservatory, type ConservatoryAudioTarget, type ConservatoryLoopHandle } from './conservatoryWiring.ts';
+import * as THREE from 'three';
+import type { Materials } from '../render/materials.ts';
+import type { SetPieceLevel } from '../world/setpieces/types.ts';
+import { createConservatoryEncounter } from '../world/setpieces/conservatoryEncounter.ts';
+import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES, type ConservatoryAudioTarget, type ConservatoryLoopHandle } from './conservatoryWiring.ts';
 // Register conservatory:* event typings
 import '../world/setpieces/conservatoryEncounter.ts';
 
@@ -99,5 +103,52 @@ describe('wireConservatory (ep03-conservatory Task 4.2)', () => {
     assert.equal(resetCount, 1);
     events.emit('conservatory:caught', {});
     assert.equal(caughtCount, 1);
+  });
+});
+
+describe('Conservatory restores (ep03-conservatory-overhaul 2.2)', () => {
+  function fakeLevel() {
+    const events = new EventBus();
+    const level: SetPieceLevel = { id: 'stairwell', materials: {} as Materials, events, roomGroup: (id) => (id === 'C01_conservatory' ? new THREE.Group() : null) };
+    return { level, events };
+  }
+
+  it('maps checkpoints: earlier ones to breather, from the clear on to cleared', () => {
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_entry'), { state: 'breather' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_stairwell_top'), { state: 'breather' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint(null), { state: 'breather' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_clear'), { state: 'cleared' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_skybridge_entry'), { state: 'cleared' });
+  });
+
+  it('every Conservatory jump has a restore', () => {
+    for (const k of ['conservatory', 'conservatory_lift', 'conservatory_stealth', 'conservatory_clear']) assert.ok(CONSERVATORY_JUMP_RESTORES[k], k);
+  });
+
+  it('the entry restore leaves the encounter in breather with the Stalker hidden, the door locked and the fire out; the clear restore clears it and unlocks', () => {
+    const { level, events } = fakeLevel();
+    const states: string[] = [];
+    const unlocks: string[] = [];
+    const fires: string[] = [];
+    events.on('conservatory:state', (e) => states.push(e.state));
+    events.on('door:unlock', (e) => unlocks.push(e.id));
+    events.on('fire:ignite', (e) => fires.push(e.id));
+    const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+
+    events.emit('conservatory:restore', conservatoryRestoreForCheckpoint('cp_conservatory_entry'));
+    assert.equal(states.at(-1), 'breather');
+    assert.deepEqual(unlocks, [], 'door stays locked');
+    assert.deepEqual(fires, [], 'no fire ignited');
+
+    events.emit('conservatory:restore', conservatoryRestoreForCheckpoint('cp_conservatory_clear'));
+    assert.equal(states.at(-1), 'cleared');
+    assert.deepEqual(unlocks, ['D_C01_B01']);
+    assert.deepEqual(fires, ['cons_tank_fire']);
+
+    // Back to the entry (a death restart on an earlier save): no further unlock, no fire event.
+    events.emit('conservatory:restore', conservatoryRestoreForCheckpoint('cp_conservatory_entry'));
+    assert.equal(states.at(-1), 'breather');
+    assert.equal(unlocks.length, 1);
+    inst.dispose();
   });
 });
