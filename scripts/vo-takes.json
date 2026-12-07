@@ -5854,6 +5854,39 @@
     "source": "generated"
   },
   {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "chase_giles_01",
+      "chase_giles_02",
+      "chase_giles_03"
+    ],
+    "at": "2026-12-06T04:38:37.768Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "chase_okafor_01",
+      "chase_okafor_02"
+    ],
+    "at": "2026-12-06T04:38:57.130Z",
+    "source": "generated"
+  },
+  {
     "batch": "retake_chief_01",
     "speakers": [
       "chief"
@@ -5971,6 +6004,69 @@
       "wing_jay_kerrigan_dale"
     ],
     "at": "2026-12-06T19:35:05.624Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_01",
+      "cons_giles_02"
+    ],
+    "at": "2026-12-06T19:58:46.987Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_02",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_03",
+      "cons_giles_04"
+    ],
+    "at": "2026-12-06T19:59:03.069Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_01",
+      "cons_okafor_02"
+    ],
+    "at": "2026-12-06T19:58:00.000Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "relay_hale_03"
+    ],
+    "at": "2026-12-06T22:17:52.007Z",
     "source": "generated"
   }
 ]

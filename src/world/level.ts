@@ -1531,6 +1531,15 @@ export class Level implements World, CaptureHost {
       colliders: this.collision,
       setPropTransform: (id, pos, yaw) => this.setPropTransform(id, pos, yaw),
       setLight: (id, pattern, tint, power) => this.setLight(id, pattern, tint, power),
+      setWaterLevel: (room, level, seconds = 0) => {
+        const body = this.water.room(room);
+        if (!body) return false;
+        body.setLevel(level, seconds);
+        return true;
+      },
+      disturbWater: (room, x, z, radius, strength) => {
+        this.water.room(room)?.disturb(x, z, radius, strength);
+      },
       seen: (centre, radius) => this.seenByPlayer(centre, radius),
       lightAt: (p) => this.lightAt(p),
     };

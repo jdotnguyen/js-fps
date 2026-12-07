@@ -69,6 +69,6 @@ test('a playable episode without a scene, or with one the shell cannot build, fa
       { id: 'ep02', status: 'playable', postCredits: 'harbour_call' },
       { id: 'ep03', status: 'planned', postCredits: undefined },
     ]),
-    ['ep01: a playable episode names no postCredits scene', 'ep02: postCredits "harbour_call" is not a scene the shell can build (topside_call, security_room)'],
+    ['ep01: a playable episode names no postCredits scene', 'ep02: postCredits "harbour_call" is not a scene the shell can build (topside_call, security_room, relay_buoy)'],
   );
 });

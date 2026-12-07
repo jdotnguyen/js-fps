@@ -51,6 +51,8 @@ const edge: Validator<string> = (v, p) => {
 export const layoutShape = {
   /** The room's cells, in order: ceilings are built one per cell in this order, so numeric light slots follow it. */
   cells: arr(cellXZ),
+  /** Optional vertical deck index (each deck = 4 m; default 0). Used for elevated upper-deck rooms. */
+  deck: optional(int),
   /** Floor tile kit (default `floor`), per-cell kits keyed `"x,z"`, per-cell params, and `params.material` for the rest. */
   floor: optional(str),
   floorOverride: optional(record(str)),

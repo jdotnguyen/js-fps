@@ -1,15 +1,20 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng.ts';
+import type { PaneFracturePlan } from '../world/kit/glassCracks.ts';
 
-// The cracked-glass look: the impact cracks the gore system leaves on a pane when someone is thrown at it (Priya's death
-// in Episode 1's medbay), shared with the `glass_cracks` overlay of the level kit so a cracked partition looks the same
-// (spec level-kit "Cracked glass stays on its pane", openspec ep02-playtest-fixes D3).
+// The cracked-glass look:
+// 1. Localized impact cracks (`drawCrack` / `createCrackMaterial`) for gore impacts (Priya's death in R08).
+// 2. Pane-wide laminated pressure-glass fractures (`drawPaneFracture` / `createPaneCrackMaterial`, openspec
+//    ep03-skybridge-and-relay D2) with connected stress branches, micro-frosting, ridge normal maps, and grazing-angle
+//    Fresnel internal-reflection sheen so large panes (H02 ocean window, W5b vault window) read as unified fractured
+//    glass rather than scattered circular decals.
 
 /** Crack decal variants (drawn once each at CRACK_SIZE px); a crack picks one and a random rotation. */
 export const CRACK_VARIANTS = 2;
 const CRACK_SIZE = 1024;
 /** The crack's normal map is built at this size from its alpha (the fractures catch the light). */
 const CRACK_NORMAL_SIZE = 512;
+const PANE_MAX_DIM = 1024;
 
 /**
  * Broken safety glass, white on clear (infection-kills "Cracks look like broken safety glass"): a frosted crush disc at the
@@ -104,6 +109,76 @@ export function drawCrack(variant: number): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Draw a full pane-wide laminated fracture map from a `PaneFracturePlan` onto an aspect-matched canvas:
+ * frosted impact hubs, chipped micro-crazing, soft glass-stress halos, and crisp high-contrast fracture lines.
+ */
+export function drawPaneFracture(plan: PaneFracturePlan, seed: number): HTMLCanvasElement {
+  const aspect = Math.max(0.25, Math.min(4, plan.width / Math.max(0.1, plan.height)));
+  const cw = aspect >= 1 ? PANE_MAX_DIM : Math.max(256, Math.round(PANE_MAX_DIM * aspect));
+  const ch = aspect >= 1 ? Math.max(256, Math.round(PANE_MAX_DIM / aspect)) : PANE_MAX_DIM;
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('2D canvas unavailable');
+  const rng = new Rng(`pane-fracture-draw-${seed}-${plan.hubs.length}-${plan.strokes.length}`);
+
+  const toX = (mx: number): number => ((mx / plan.width) + 0.5) * cw;
+  const toY = (my: number): number => (0.5 - (my / plan.height)) * ch;
+  const pxPerM = Math.min(cw / Math.max(0.1, plan.width), ch / Math.max(0.1, plan.height));
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 1. Frosted crush cores & chipped micro-shards at each impact hub.
+  for (const hub of plan.hubs) {
+    const hx = toX(hub.x);
+    const hy = toY(hub.y);
+    const hr = Math.max(6, hub.radius * pxPerM);
+    const grad = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr * 1.9);
+    grad.addColorStop(0, 'rgba(255,255,255,0.88)');
+    grad.addColorStop(0.45, 'rgba(235,250,255,0.48)');
+    grad.addColorStop(0.8, 'rgba(205,238,248,0.16)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(hx, hy, hr * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    const chips = Math.min(180, Math.max(40, Math.round(hr * 3)));
+    for (let i = 0; i < chips; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const d = hr * Math.sqrt(rng.next()) * 1.4;
+      ctx.fillStyle = `rgba(255,255,255,${rng.range(0.3, 0.82)})`;
+      ctx.fillRect(hx + Math.cos(a) * d, hy + Math.sin(a) * d, rng.range(1, 3.2), rng.range(1, 3.2));
+    }
+  }
+
+  // 2. Soft internal-refraction halo under primary fractures, followed by razor-sharp crack cores.
+  for (const stroke of plan.strokes) {
+    if (stroke.points.length < 2) continue;
+    ctx.beginPath();
+    const [x0, y0] = stroke.points[0]!;
+    ctx.moveTo(toX(x0), toY(y0));
+    for (let i = 1; i < stroke.points.length; i++) {
+      const [px, py] = stroke.points[i]!;
+      ctx.lineTo(toX(px), toY(py));
+    }
+    // Wide subtle refraction fringe
+    ctx.strokeStyle = `rgba(210,242,252,${Math.min(0.42, stroke.alpha * 0.32)})`;
+    ctx.lineWidth = Math.max(2.2, stroke.weight * 3.4);
+    ctx.stroke();
+
+    // Sharp white safety-glass cleavage edge
+    ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, stroke.alpha)})`;
+    ctx.lineWidth = Math.max(1.0, stroke.weight * 1.45);
+    ctx.stroke();
+  }
+
+  return c;
+}
+
 export function crackTexture(variant: number): { alpha: THREE.Texture; normal: THREE.Texture | null } {
   const c = drawCrack(variant);
   const alpha = new THREE.CanvasTexture(c);
@@ -128,7 +203,7 @@ export function crackNormal(src: HTMLCanvasElement): THREE.Texture | null {
   for (let i = 0; i < n * n; i++) h[i] = img.data[i * 4 + 3]! / 255;
   const out = new Uint8Array(n * n * 4);
   const at = (x: number, y: number): number => h[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))]!;
-  const strength = 3;
+  const strength = 3.6;
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
@@ -148,6 +223,25 @@ export function crackNormal(src: HTMLCanvasElement): THREE.Texture | null {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.needsUpdate = true;
   return tex;
+}
+
+/** Add grazing-angle Fresnel internal-reflection glow along fractured glass edges. */
+function applyCrackFresnel(mat: THREE.MeshStandardMaterial, tintHex = 0xd6f4ff, boost = 0.65): void {
+  const tint = new THREE.Color(tintHex);
+  mat.customProgramCacheKey = () => `glass-crack-fresnel-${tintHex}-${boost}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms['uCrackFresnelTint'] = { value: tint };
+    shader.uniforms['uCrackFresnelBoost'] = { value: boost };
+    shader.fragmentShader =
+      `uniform vec3 uCrackFresnelTint;\nuniform float uCrackFresnelBoost;\n` +
+      shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `float crackNdotV = abs(dot(normalize(normal), normalize(vViewPosition)));
+         float crackFresnel = pow(clamp(1.0 - crackNdotV, 0.0, 1.0), 1.85);
+         gl_FragColor.rgb += uCrackFresnelTint * (0.14 + crackFresnel * uCrackFresnelBoost);
+         #include <dithering_fragment>`,
+      );
+  };
 }
 
 /**
@@ -173,6 +267,42 @@ export function createCrackMaterial(variant: number): THREE.MeshStandardMaterial
     m.normalMap = tex.normal;
     m.normalScale.set(1.2, 1.2);
   }
+  applyCrackFresnel(m, 0xd8f2fc, 0.45);
   m.name = `glass-crack-${variant}`;
+  return m;
+}
+
+/**
+ * Pane-wide laminated fracture material for `glass_cracks` overlays: ridge normal shading + Fresnel silver-cyan
+ * internal-reflection edge boost so large ocean/observation panes gleam realistically under dynamic lights.
+ */
+export function createPaneCrackMaterial(plan: PaneFracturePlan, seed: number, label: string): THREE.MeshStandardMaterial {
+  const canvas = drawPaneFracture(plan, seed);
+  const alpha = new THREE.CanvasTexture(canvas);
+  alpha.colorSpace = THREE.NoColorSpace;
+  alpha.anisotropy = 4;
+  const normal = crackNormal(canvas);
+
+  const m = new THREE.MeshStandardMaterial({
+    color: 0xe8f6fa,
+    emissive: 0x3b6a7c,
+    emissiveIntensity: 0.16,
+    alphaMap: alpha,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    roughness: 0.06,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  if (normal) {
+    m.normalMap = normal;
+    m.normalScale.set(1.6, 1.6);
+  }
+  applyCrackFresnel(m, 0xd8f6ff, 0.72);
+  m.name = `glass-pane-crack-${label}`;
   return m;
 }

@@ -17,8 +17,8 @@ import { RADIO } from './stationRadio.ts';
 import { PA_GRILLE_Y, PA_GRILLE_Z } from '../paSpeakers.ts';
 import { lathe, slab } from './shapes.ts';
 import { inFrame, panelWall, wallFrame } from './detail.ts';
-import { createCrackMaterial } from '../../render/glassCrack.ts';
-import { crackLayout, type CrackState } from './glassCracks.ts';
+import { createPaneCrackMaterial } from '../../render/glassCrack.ts';
+import { paneFractureLayout, VISIBLE_CRACK_STATES, type VisibleCrackState } from './glassCracks.ts';
 import { AoMergeBuilder } from './merge.ts';
 import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
@@ -457,12 +457,19 @@ function screenPlane(material: THREE.Material, w: number, h: number, x: number, 
   return mesh;
 }
 
-const CRACK_DEPTH = 0.012; // the far copy of a crack sits one pane thickness behind (the gore system's depth)
+const CRACK_DEPTH = 0.012; // the far copy of a crack sits one pane thickness behind (the laminated glass depth)
 
-/** The shared crack decal materials (the gore system's look), one per variant, used by every pane that asks. */
-const crackMats: THREE.MeshStandardMaterial[] = [];
-function sharedCrackMaterial(variant: number): THREE.MeshStandardMaterial {
-  return (crackMats[variant] ??= createCrackMaterial(variant));
+/** Cached pane-wide laminated fracture materials keyed by (seed, state, width, height). */
+const paneCrackMats = new Map<string, THREE.MeshStandardMaterial>();
+function sharedPaneCrackMaterial(seed: number, state: VisibleCrackState, w: number, h: number): THREE.MeshStandardMaterial {
+  const key = `${seed}:${state}:${w.toFixed(2)}:${h.toFixed(2)}`;
+  let mat = paneCrackMats.get(key);
+  if (!mat) {
+    const plan = paneFractureLayout(seed, state, w, h);
+    mat = createPaneCrackMaterial(plan, seed, key);
+    paneCrackMats.set(key, mat);
+  }
+  return mat;
 }
 
 /** Blood smears on glass, one texture per (seed, level), shared by every pane that asks. */
@@ -953,10 +960,11 @@ const GEN: Record<string, Gen> = {
   },
 
   /**
-   * Crack overlay for a glass partition (ADR-0014 beat 2, `glass` action): hidden while intact, a few impact cracks
-   * (the medbay kill's crack look) when `cracked`, more and larger when `shattered`. Origin on the pane's plane at its
-   * centre column; `width` x `height` is the pane (default: the glass partition's 3.9 x 2.25 at `y` 1.475). Every mark
-   * lies inside that rectangle, so none reaches the frame or the wall.
+   * Pane-wide laminated fracture overlay for glass partitions and ocean viewports (spec level-kit "Cracked glass stays
+   * on its pane", openspec ep03-skybridge-and-relay D2): hidden while `intact` or `breached`, progressively showing
+   * `hairline`, `cracked`, `critical`, and `shattered` pane-spanning stress fractures with Fresnel internal reflection
+   * and laminated depth parallax. Origin on the pane's plane at its centre column; `width` x `height` is the pane
+   * (default: 3.9 x 2.25 at `y` 1.475). Every fracture lies strictly inside the pane rectangle.
    */
   glass_cracks(p, _rng, _m, pb) {
     const w = numParam(p, 'width', 3.9);
@@ -964,26 +972,25 @@ const GEN: Record<string, Gen> = {
     const y = numParam(p, 'y', 1.475);
     const id = strParam(p, 'id', 'glass');
     const seed = Math.round(numParam(p, 'seed', 1));
-    const plane = new THREE.PlaneGeometry(1, 1);
-    const groups = new Map<CrackState, THREE.Group>();
-    for (const state of ['cracked', 'shattered'] as const) {
+    // Slight inward shrink on the laminated far copy guarantees its parallax shift never steps outside the pane frame.
+    const nearGeo = new THREE.PlaneGeometry(w, h);
+    const farGeo = new THREE.PlaneGeometry(Math.max(0.05, w - 0.02), Math.max(0.05, h - 0.02));
+    const groups = new Map<VisibleCrackState, THREE.Group>();
+    for (const state of VISIBLE_CRACK_STATES) {
       const group = new THREE.Group();
+      group.name = `glass-cracks-${state}`;
       group.visible = false;
-      for (const mark of crackLayout(seed, state, w, h)) {
-        const mat = sharedCrackMaterial(mark.variant);
-        const near = new THREE.Mesh(plane, mat);
-        near.position.set(mark.x, y + mark.y, -0.004);
-        near.rotation.set(0, Math.PI, -mark.roll);
-        near.scale.set(mark.size, mark.size, 1);
-        near.renderOrder = 4;
-        // A crack runs through the pane: a second copy on its far face gives it depth.
-        const far = new THREE.Mesh(plane, mat);
-        far.position.set(0.006, -0.004, -CRACK_DEPTH);
-        far.rotation.z = 0.05;
-        far.renderOrder = 4;
-        near.add(far);
-        group.add(near);
-      }
+      const mat = sharedPaneCrackMaterial(seed, state, w, h);
+      const near = new THREE.Mesh(nearGeo, mat);
+      near.position.set(0, y, -0.004);
+      near.rotation.set(0, Math.PI, 0);
+      near.renderOrder = 4;
+      // Laminated second layer on the far face of the pane gives fracture depth as the player moves.
+      const far = new THREE.Mesh(farGeo, mat);
+      far.position.set(0.006, -0.004, -CRACK_DEPTH);
+      far.renderOrder = 4;
+      near.add(far);
+      group.add(near);
       groups.set(state, group);
       pb.dynamic(group);
     }

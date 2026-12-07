@@ -1,0 +1,65 @@
+{
+  "ep03_skybridge_map": {
+    "title": "DECK 9 · SKYBRIDGE & RELAY SCHEMATIC",
+    "kind": "map",
+    "lines": [
+      "DECK 9 (ELEVATION +32.0M · DEPTH 3,808M)",
+      "==============================================",
+      "",
+      "   [EXTERIOR OCEAN · DISTRESS BUOY CRADLE]",
+      "                     |",
+      "   +-----------------+--------------------+",
+      "   | H01 RELAY       # H02 DIRECTOR BOOTH |",
+      "   | GALLERY         # (FLOOD INTERLOCK)  |",
+      "   |  * Signal Lock  #  * Ext Ocean Pane  |",
+      "   |  * CCTV Bank    #  * Manual Lockout  |",
+      "   +--------+--------+--------------------+",
+      "            | D_B01_H01",
+      "   +--------+--------+",
+      "   | B01 SKYBRIDGE   |  <-- YOU ARE HERE",
+      "   | 24M GLASS SPAN  |      38.4 MPa LOAD",
+      "   +--------+--------+",
+      "            | D_C01_B01",
+      "   [ C01 CONSERVATORY DOME ]",
+      "            | (STAIRWELL S01 COLLAPSED)"
+    ]
+  },
+  "ep03_hale_override_log": {
+    "title": "SURFACE RELAY · OVERRIDE & COMMS AUDIT",
+    "kind": "form",
+    "lines": [
+      "TAG INDUSTRIES · THALASSA SURFACE RELAY (DECK 9)",
+      "AUTOMATIC OVERRIDE LOG · 14 MAR",
+      "",
+      "TIME  · ORIGIN      · ACTION",
+      "06:04 · TOKYO HQ    · ADMINISTRATIVE HOLD ENGAGED",
+      "                      CARRIER LATENCY: 1.9 s",
+      "09:21 · STATION OPS · DISTRESS PACKET #01 QUEUED",
+      "09:29 · MEDBAY      · DISTRESS PACKET #04 QUEUED",
+      "09:42 · DIRECTOR    · H02 BOOTH SEALED (LOCAL LOCK)",
+      "09:44 · DIRECTOR    · CALL TO TOKYO HQ — COMPLETED",
+      "                      NOTE: HALCYON DEPARTURE DENIED",
+      "09:47 · RELAY BUS   · 7 PACKETS HELD PENDING RELEASE",
+      "",
+      "SAFETY NOTICE: H02 BOOTH FLOOD INTERLOCK AUTOMATICALLY",
+      "RELEASES LOCAL CONSOLE LOCK ON HULL PRESSURE LOSS."
+    ]
+  },
+  "ep03_okafor_pending_memo": {
+    "title": "LAB B REQUISITION LEDGER · DR. T. OKAFOR",
+    "kind": "memo",
+    "lines": [
+      "TAG INDUSTRIES · MEDICAL & CONTAINMENT REVIEW",
+      "APPLICANT: Dr. Tomas Okafor (Chief Medical Officer)",
+      "",
+      "REQ-4102 (YR 1) · Biosafety Airlock Upgrade .... APPROVED, PENDING",
+      "REQ-4418 (YR 2) · Redundant Sedation Gas ....... APPROVED, PENDING",
+      "REQ-4790 (YR 3) · Specimen Pathology Audit ..... APPROVED, PENDING",
+      "REQ-5104 (YR 4) · Independent Surface Comms .... APPROVED, PENDING",
+      "",
+      "MARGIN NOTE (INITIALED D.H.):",
+      "  'Keep Tomas busy with crew physicals. Tokyo wants",
+      "   Lab B lean until Batch 47 clears trials.'"
+    ]
+  }
+}

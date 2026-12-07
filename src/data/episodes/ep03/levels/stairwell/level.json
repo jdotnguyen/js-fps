@@ -1,0 +1,95 @@
+{
+  "id": "stairwell",
+  "name": "Main Stairwell, Conservatory & Surface Relay",
+  "seed": 3101,
+  "playerStart": {
+    "room": "S01",
+    "pos": [-0.85, 0, -0.45],
+    "yaw": 180
+  },
+  "squadStart": {
+    "engineer": [-2.35, 0, -1.35]
+  },
+  "acts": [
+    {
+      "id": "okafor",
+      "body": "okafor",
+      "armed": false
+    }
+  ],
+  "areas": {
+    "stairwell": "Main Stairwell",
+    "conservatory": "The Conservatory",
+    "skybridge": "Ocean Glass Skybridge",
+    "relay": "Surface Relay Dome"
+  },
+  "rooms": [
+    "S01",
+    "S02_vestibule",
+    "C01_conservatory",
+    "B01_entry",
+    "B01_skybridge",
+    "H01_relay_gallery",
+    "H02_hale_booth"
+  ],
+  "checkpoints": [
+    {
+      "id": "cp_stairwell_start",
+      "scripted": true,
+      "room": "S01",
+      "pos": [-0.85, 0, -0.45],
+      "yaw": 180
+    },
+    {
+      "id": "cp_stairwell_climb",
+      "scripted": true,
+      "room": "S01",
+      "pos": [2.2, 12.0, -4.3],
+      "yaw": 180
+    },
+    {
+      "id": "cp_stairwell_top",
+      "scripted": true,
+      "room": "S02_vestibule",
+      "pos": [4.0, 32.0, -7.8],
+      "yaw": 0
+    },
+    {
+      "id": "cp_conservatory_entry",
+      "scripted": true,
+      "room": "C01_conservatory",
+      "pos": [4.0, 32.0, -12.2],
+      "yaw": 0
+    },
+    {
+      "id": "cp_conservatory_clear",
+      "scripted": true,
+      "room": "C01_conservatory",
+      "pos": [4.0, 32.0, -35.8],
+      "yaw": 0
+    },
+    {
+      "id": "cp_skybridge_entry",
+      "scripted": true,
+      "room": "B01_skybridge",
+      "pos": [4.0, 32.0, -43.2],
+      "yaw": 0
+    },
+    {
+      "id": "cp_relay_gallery",
+      "scripted": true,
+      "room": "H01_relay_gallery",
+      "pos": [4.0, 32.0, -67.6],
+      "yaw": 0
+    },
+    {
+      "id": "cp_relay_post_flood",
+      "scripted": true,
+      "room": "H01_relay_gallery",
+      "pos": [4.0, 32.0, -73.8],
+      "yaw": 0
+    }
+  ],
+  "pickups": [],
+  "mapStations": []
+}

@@ -12,6 +12,7 @@ import type { CreditsScene } from './creditsRun.ts';
 export const CREDITS_SCENES = {
   topside_call: { music: 'the last scene\'s score carried under the cards, then the menu theme around the Topside call' },
   security_room: { music: 'the office radio (tinny TAG FM 1) throughout, around the Security Room' },
+  relay_buoy: { music: 'pure deep-sea and Relay Dome ambient noise throughout (no music), around the buoy ascent' },
 } as const satisfies Readonly<Record<string, { music: string }>>;
 
 export type CreditsSceneId = keyof typeof CREDITS_SCENES;

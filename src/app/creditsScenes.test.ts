@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { validate } from '../core/validate.ts';
 import ep01Json from '../data/episodes/ep01/credits.json' with { type: 'json' };
 import ep02Json from '../data/episodes/ep02/credits.json' with { type: 'json' };
+import ep03Json from '../data/episodes/ep03/credits.json' with { type: 'json' };
 import { validateCredits } from '../data/types/credits.ts';
 import type { CreditsScene } from './creditsRun.ts';
 import { createCreditsScene, type CreditsSceneMakers } from './creditsScenes.ts';
@@ -13,7 +14,7 @@ function makers(built: string[]): CreditsSceneMakers {
     built.push(id);
     return { prepare: async () => undefined, dispose: () => undefined };
   };
-  return { topside_call: fake('topside_call'), security_room: fake('security_room') };
+  return { topside_call: fake('topside_call'), security_room: fake('security_room'), relay_buoy: fake('relay_buoy') };
 }
 
 const gone = (): Promise<void> => Promise.resolve();
@@ -31,6 +32,13 @@ test("Episode 2's credits build the Security Room and never the Topside call (po
   const scene = await createCreditsScene(makers(built), postCredits(ep02Json, 'ep02/credits.json')!, gone);
   assert.ok(scene);
   assert.deepEqual(built, ['security_room']);
+});
+
+test("Episode 3's credits build its own ambient-only relay_buoy scene (end-credits delta)", async () => {
+  const built: string[] = [];
+  const scene = await createCreditsScene(makers(built), postCredits(ep03Json, 'ep03/credits.json')!, gone);
+  assert.ok(scene);
+  assert.deepEqual(built, ['relay_buoy']);
 });
 
 test('an id the shell does not know means no scene, and nothing is loaded', async (t) => {

@@ -27,6 +27,9 @@ import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
+import { wireStairwellChase } from './stairwellWiring.ts';
+import { wireConservatory } from './conservatoryWiring.ts';
+import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
@@ -70,14 +73,14 @@ import { disposeMergeCaches } from '../world/kit/merge.ts';
 import { WaterSystem } from '../render/water/system.ts';
 import { WaterSplashes } from '../render/water/splashes.ts';
 import { Sparks } from '../render/fx/sparks.ts';
-import { WaterDisturbances, type SplashEvent, type StepKind } from '../world/waterDisturbances.ts';
 import { DebrisBurst } from '../render/fx/debrisBurst.ts';
+import { WaterDisturbances, type SplashEvent, type StepKind } from '../world/waterDisturbances.ts';
 import { lightBudgetOf, type World } from '../world/world.ts';
 import type { DemoRoomAudio } from '../world/demoRoomAudio.ts';
 import { AMBIENCE_PRESETS, AmbienceDirector, type StationPhase } from '../audio/ambience.ts';
 import { DoorAudio } from '../audio/doorAudio.ts';
-import type { AudioEngine } from '../audio/engine.ts';
 import { playFlashlightClick } from '../audio/flashlightClick.ts';
+import type { AudioEngine } from '../audio/engine.ts';
 import { CasingAudio, ejectOnWeaponEvents } from '../audio/casings.ts';
 import { playPickupSounds } from '../audio/pickupSounds.ts';
 import { ImpactAudio } from '../audio/impacts.ts';
@@ -117,11 +120,11 @@ import { CutsceneUi } from '../ui/hud/cutsceneUi.ts';
 import { TitleCard } from '../ui/titleCard.ts';
 import { TerminalPuzzleScreen } from '../ui/terminalPuzzle.ts';
 import { TerminalSwitchboardScreen } from '../ui/terminalSwitchboard.ts';
+import { SignalLockScreen } from '../ui/signalTerminal.ts';
 import { DocumentScreen } from '../ui/documentScreen.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { ChemOperate } from './chemOperate.ts';
 import { resetSpecimenScreenStates, setSpecimenScreenState } from '../world/kit/specimenScreen.ts';
-import { CHEM_SYNTH_SAMPLES } from '../world/kit/chemSynth.ts';
 import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { Player, PLAYER_TUNING } from '../actors/player.ts';
@@ -317,6 +320,11 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
     ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
+    ['stairwell_climb', 'cp_stairwell_climb', {}],
+    ['conservatory', 'cp_conservatory_entry', {}],
+    ['skybridge', 'cp_skybridge_entry', {}],
+    ['relay_climax', 'cp_relay_gallery', {}],
+    ['relay_post_flood', 'cp_relay_post_flood', {}],
 ];
 
 /** The freight encounter's jumps (ep02-freight-storage): the anchor each lands at and the encounter flags it sets. */
@@ -630,11 +638,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let warmBodies: WarmBodies | null = null;
   /** Streamed body models (body-model-streaming); null with `?bodyStream=off`, where every model is resident. */
   let bodyStreaming: BodyStreaming | null = null;
+  /** Destination-scoped gameplay audio streamer (openspec stream-gameplay-audio). */
+  let audioStreamer: AudioSampleStreamer | null = null;
   let gore: GoreSystem | null = null;
   let waterSystem: WaterSystem | null = null;
   let sparks: Sparks | null = null;
-  let splashes: WaterSplashes | null = null;
   let debris: DebrisBurst | null = null;
+  let splashes: WaterSplashes | null = null;
   let feedGl: FeedGl | null = null;
   let cameraFeeds: CameraFeeds | null = null;
   let physicsWorld: PhysicsWorld | null = null;
@@ -770,9 +780,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     waterSystem = null;
     sparks?.dispose();
     sparks = null;
-    splashes?.dispose();
     debris?.dispose();
     debris = null;
+    splashes?.dispose();
     splashes = null;
     viewmodel?.dispose();
     viewmodel = null;
@@ -1402,10 +1412,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (!e.strong && audio.hasSound('tubeStrike')) audio.play('tubeStrike', { bus: 'ambience', position: new THREE.Vector3(e.x, e.y, e.z), gain: 0.45, reverb: 0.3 });
       });
     }
-    if (level) {
-      // Warm a room's shaders ahead of its door (D40): reveal it for the compile's synchronous pass only; with
-      // KHR_parallel_shader_compile the links finish off the main thread while the scene plays.
-      const uploadedTextures = new WeakSet<THREE.Texture>();
     // Debris blown out of a doorway (ep02-audit-audio-vo D4): cosmetic, drawn only while playing.
     debris = level ? new DebrisBurst((x, z) => level!.floorAt(x, z)) : null;
     if (debris) {
@@ -1415,6 +1421,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         debris!.burst({ x: e.x, y: e.y, z: e.z }, { x: e.dx, y: e.dy, z: e.dz }, e.count, e.speed);
       });
     }
+    if (level) {
+      // Warm a room's shaders ahead of its door (D40): reveal it for the compile's synchronous pass only; with
+      // KHR_parallel_shader_compile the links finish off the main thread while the scene plays.
+      const uploadedTextures = new WeakSet<THREE.Texture>();
       const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'aoMap', 'bumpMap'] as const;
       events.on('render:warm', ({ room }) => {
         const g = level!.roomGroup(room);
@@ -1724,6 +1734,121 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         for (const off of offFreight) off();
         freightThrows?.dispose();
       });
+    }
+    if (level && level.source.id === 'stairwell') {
+      const offStairwell = wireStairwellChase({
+        events,
+        audio,
+        isPlaying: () => game.mode === 'playing',
+        reducedFlashing: () => settings.get().reducedFlashing,
+        sayLine: (lineId) => void speech?.say(lineId),
+        onMidClimbSkip: (to, checkpoint) => {
+          player.placeAtEye(new THREE.Vector3(to.x, to.y + PLAYER_TUNING.eyeHeight, to.z), Math.PI);
+          events.emit('checkpoint:reached' as never, { id: checkpoint, label: 'Main Stairwell' } as never);
+        },
+      });
+      cleanups.push(offStairwell);
+
+      let conservatoryDeathOverlay: HTMLElement | null = null;
+      let releaseConservatoryDead: (() => void) | null = null;
+      let releaseConservatoryCutscene: (() => void) | null = null;
+
+      const hideConservatoryDeath = (): void => {
+        if (conservatoryDeathOverlay) {
+          conservatoryDeathOverlay.remove();
+          conservatoryDeathOverlay = null;
+        }
+        if (releaseConservatoryDead) {
+          releaseConservatoryDead();
+          releaseConservatoryDead = null;
+        }
+      };
+
+      const showConservatoryDeath = (): void => {
+        hideConservatoryDeath();
+        releaseConservatoryDead = player.control.push(
+          { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: false },
+          'conservatory_dead',
+        );
+        document.exitPointerLock?.();
+        hud.setFade(0.88, 0.45);
+        const overlay = document.createElement('div');
+        overlay.id = 'conservatory-death-overlay';
+        overlay.style.cssText =
+          'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(4,9,13,0.82);backdrop-filter:blur(4px);font-family:"Segoe UI",system-ui,sans-serif;color:#eef6fa;';
+        overlay.innerHTML = `
+          <div style="letter-spacing:0.28em;font-size:13px;color:#ff4c3b;text-transform:uppercase;">BIOMONITOR FLATLINE</div>
+          <div style="font-size:38px;font-weight:700;letter-spacing:0.12em;">SIGNAL LOST</div>
+          <div style="font-size:14px;color:#9eb5c2;margin-bottom:10px;">The blind Stalker tracked your sound in the Conservatory.</div>
+          <div style="display:flex;gap:14px;">
+            <button data-action="restart" style="padding:12px 24px;background:#1e3a46;border:1px solid #42e4f0;color:#eef8fc;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Restart from Checkpoint</button>
+            <button data-action="title" style="padding:12px 22px;background:rgba(20,30,38,0.85);border:1px solid #5c7582;color:#c2d4de;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Return to Title</button>
+          </div>
+        `;
+        overlay.querySelector('[data-action="restart"]')?.addEventListener('click', () => {
+          hideConservatoryDeath();
+          game.restartFromCheckpoint();
+          input?.requestLock();
+        });
+        overlay.querySelector('[data-action="title"]')?.addEventListener('click', () => {
+          hideConservatoryDeath();
+          hud.setFade(0, 0.25);
+          game.showTitle();
+        });
+        document.body.appendChild(overlay);
+        conservatoryDeathOverlay = overlay;
+      };
+
+      const offConservatory = wireConservatory({
+        events,
+        audio,
+        isPlaying: () => game.mode === 'playing',
+        sayLine: (lineId) => speech?.say(lineId)?.done,
+        onCutsceneChange: (active) => {
+          if (active) {
+            if (!releaseConservatoryCutscene) {
+              releaseConservatoryCutscene = player.control.push(
+                { move: 'locked', look: 'free', weapons: false, interact: false, flashlight: true },
+                'conservatory_cutscene',
+              );
+            }
+          } else if (releaseConservatoryCutscene) {
+            releaseConservatoryCutscene();
+            releaseConservatoryCutscene = null;
+          }
+        },
+        onCaught: () => showConservatoryDeath(),
+        onReset: () => {
+          hideConservatoryDeath();
+          if (releaseConservatoryCutscene) {
+            releaseConservatoryCutscene();
+            releaseConservatoryCutscene = null;
+          }
+        },
+        onToast: (title, detail) => toasts?.show(title, detail),
+      });
+      cleanups.push(offConservatory);
+
+      const offRelay = wireRelayClimax({
+        events,
+        audio,
+        isPlaying: () => game.mode === 'playing',
+        sayLine: (lineId) => speech?.say(lineId)?.done,
+        onShake: (intensity, duration) => {
+          events.emit('camera:shake', { amount: intensity, seconds: duration });
+        },
+        onToast: (title, detail) => toasts?.show(title, detail),
+        prepareCredits: () => shell.credits?.prepare('ep03'),
+        onEpisodeComplete: () => {
+          const id = game.episode;
+          const next = episodeAfter(id);
+          shell.profile?.complete(id, next?.id ?? null);
+          game.writeEpisodeEnd(next?.id ?? null);
+          shell.credits?.startCarry(id, 1.2);
+          void shell.showCredits({ instant: true, fromSlice: true, episode: id });
+        },
+      });
+      cleanups.push(offRelay);
     }
     // The level's bio-synthesizers, played in a 3D close-up (chem-synthesizer spec; openspec ep02-synth-lab D3-D4).
     const chemOperate = level
@@ -2445,6 +2570,18 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       close: () => game.resume(),
     });
     cleanups.push(() => switchboardScreen.dispose());
+    // Oscilloscope Signal Lock terminal (signal-lock-terminal spec, ep03-skybridge-and-relay D3).
+    events.on('game:signal', (p) => shellEvents.emit('game:signal', p));
+    events.on('signal:open', ({ id, lockId }) => game.openSignal(id, lockId));
+    const signalScreen = new SignalLockScreen({
+      parent: uiRoot,
+      events,
+      playSound: (name, gain) => {
+        menuAudio.play(name, { bus: 'ui', ...(gain !== undefined ? { gain } : {}) });
+      },
+      close: () => game.resume(),
+    });
+    cleanups.push(() => signalScreen.dispose());
 
     // Readable papers (readable-documents spec, openspec ep02-vault-checkpoint D4): a `document` prop's [E] pauses and
     // opens the page, as the terminal does; putting it down remembers it as `read:<id>`.
@@ -3088,6 +3225,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               }
               player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
               if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
+              if (jump === 'stairwell_climb') events.emit('stairwell:restore' as never, { state: 'chase', brokenDeck: 3 } as never);
+              if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });
               if (jump === 'r13d') {
                 level!.setDoor('D_R13d_R11', 'open');
                 level!.setDoor('D_R13d_R15a', 'closed');
@@ -3218,7 +3357,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           if (game.mode === 'paused') {
             if (documentScreen.isOpen) documentScreen.controller(frame);
             else if (guidance?.mapOpen) guidance.controller(frame);
-            else if (!terminalScreen.controller(frame)) switchboardScreen.controller(frame);
+            else if (!terminalScreen.controller(frame) && !switchboardScreen.controller(frame)) signalScreen.controller(frame);
             return;
           }
           if (game.mode !== 'playing') return;
@@ -3485,13 +3624,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
         splashes?.update(sceneDt, renderer!.getDrawingBufferSize(splashSize).y, camera.fov);
         sparks?.update(sceneDt, splashSize.y, camera.fov);
+        debris?.update(sceneDt, splashSize.y, camera.fov);
         if (level && level.fogVolumes().length > 0) {
           if (game.mode === 'playing' && !sceneFreeze.frozen) {
             level.trackFogActor('player', player.body.x, player.body.y, player.body.z, sceneDt, 0.55, 1.0);
             npcs?.forEachActor((id, x, y, z, heavy) => level!.trackFogActor(id, x, y, z, sceneDt, heavy ? 0.72 : 0.55, heavy ? 1.4 : 1.0));
           }
           post!.volumetricFog.setLights(level.collectFogLights(flashlight?.light));
-        debris?.update(sceneDt, splashSize.y, camera.fov);
           // Smoke volumes show their stand-in layers while the pass is off (Low), switched live (volumetric-fog).
           level.setVolumetricQuality(post!.volumetricFog.getQuality());
         }

@@ -1,5 +1,25 @@
 {
   "props": {
+    "anthurium_botany_01": {
+      "url": "assets/models/props/anthurium_botany_01.glb",
+      "size": [
+        4.729,
+        0.847,
+        3.052
+      ],
+      "triangles": 1853,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 1069812,
+      "parts": [],
+      "source": {
+        "title": "Anthurium Botany 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/anthurium_botany_01"
+      }
+    },
     "benelli_m4": {
       "url": "assets/models/props/benelli_m4.glb",
       "size": [
@@ -120,6 +140,26 @@
         "url": "https://3dmodelscc0.itch.io/free-cc0-industrial-3d-models"
       }
     },
+    "calathea_orbifolia_01": {
+      "url": "assets/models/props/calathea_orbifolia_01.glb",
+      "size": [
+        5.576,
+        0.94,
+        2.671
+      ],
+      "triangles": 1996,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 1192800,
+      "parts": [],
+      "source": {
+        "title": "Calathea Orbifolia 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/calathea_orbifolia_01"
+      }
+    },
     "commercial_cart": {
       "url": "assets/models/props/commercial_cart.glb",
       "size": [
@@ -138,6 +178,46 @@
         "author": "Sean Thomas",
         "licence": "CC BY 4.0",
         "url": "https://sketchfab.com/3d-models/commercial-cart-0054167542994860b6156ebc1c158997"
+      }
+    },
+    "dead_tree_trunk": {
+      "url": "assets/models/props/dead_tree_trunk.glb",
+      "size": [
+        11.547,
+        1.08,
+        1.043
+      ],
+      "triangles": 2998,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 2496948,
+      "parts": [],
+      "source": {
+        "title": "Dead Tree Trunk",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/dead_tree_trunk"
+      }
+    },
+    "dead_tree_trunk_02": {
+      "url": "assets/models/props/dead_tree_trunk_02.glb",
+      "size": [
+        4.582,
+        1.187,
+        1.19
+      ],
+      "triangles": 2998,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 3517296,
+      "parts": [],
+      "source": {
+        "title": "Dead Tree Trunk 02",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/dead_tree_trunk_02"
       }
     },
     "electrical_box": {
@@ -180,6 +260,26 @@
         "url": "https://3dmodelscc0.itch.io/free-cc0-industrial-3d-models"
       }
     },
+    "fern_02": {
+      "url": "assets/models/props/fern_02.glb",
+      "size": [
+        5.063,
+        1.1,
+        4.434
+      ],
+      "triangles": 1998,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 775132,
+      "parts": [],
+      "source": {
+        "title": "Fern 02",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/fern_02"
+      }
+    },
     "gas_cylinder": {
       "url": "assets/models/props/gas_cylinder.glb",
       "size": [
@@ -220,6 +320,66 @@
         "url": "https://sketchfab.com/3d-models/area-9-golf-cart-5fd13a5303af4f3bbbba993dad35f788"
       }
     },
+    "island_tree_01": {
+      "url": "assets/models/props/island_tree_01.glb",
+      "size": [
+        6.35,
+        6.728,
+        6.115
+      ],
+      "triangles": 5379,
+      "materials": 3,
+      "transparentMaterials": 1,
+      "texturePixels": 37748736,
+      "bytes": 5228444,
+      "parts": [],
+      "source": {
+        "title": "Island Tree 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/island_tree_01"
+      }
+    },
+    "island_tree_02": {
+      "url": "assets/models/props/island_tree_02.glb",
+      "size": [
+        6.904,
+        6.197,
+        7.333
+      ],
+      "triangles": 5913,
+      "materials": 3,
+      "transparentMaterials": 1,
+      "texturePixels": 37748736,
+      "bytes": 5041604,
+      "parts": [],
+      "source": {
+        "title": "Island Tree 02",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/island_tree_02"
+      }
+    },
+    "island_tree_03": {
+      "url": "assets/models/props/island_tree_03.glb",
+      "size": [
+        8.342,
+        7.387,
+        7.82
+      ],
+      "triangles": 5935,
+      "materials": 3,
+      "transparentMaterials": 1,
+      "texturePixels": 37748736,
+      "bytes": 4959408,
+      "parts": [],
+      "source": {
+        "title": "Island Tree 03",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/island_tree_03"
+      }
+    },
     "lab_cabinet": {
       "url": "assets/models/props/lab_cabinet.glb",
       "size": [
@@ -241,6 +401,66 @@
         "author": "Naked Singularity Studio",
         "licence": "CC BY 4.0",
         "url": "https://sketchfab.com/3d-models/laboratory-cabinet-storage-pbr-low-poly-free-6c5d3bde09dd4f55ad973d8429441190"
+      }
+    },
+    "moss_01": {
+      "url": "assets/models/props/moss_01.glb",
+      "size": [
+        1.866,
+        0.35,
+        0.255
+      ],
+      "triangles": 204,
+      "materials": 1,
+      "transparentMaterials": 1,
+      "texturePixels": 3145728,
+      "bytes": 248732,
+      "parts": [],
+      "source": {
+        "title": "Moss 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/moss_01"
+      }
+    },
+    "pachira_aquatica_01": {
+      "url": "assets/models/props/pachira_aquatica_01.glb",
+      "size": [
+        5.931,
+        1.641,
+        0.851
+      ],
+      "triangles": 2147,
+      "materials": 2,
+      "transparentMaterials": 0,
+      "texturePixels": 25165824,
+      "bytes": 2234220,
+      "parts": [],
+      "source": {
+        "title": "Pachira Aquatica 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/pachira_aquatica_01"
+      }
+    },
+    "park_bench": {
+      "url": "assets/models/props/park_bench.glb",
+      "size": [
+        1.913,
+        0.86,
+        0.691
+      ],
+      "triangles": 3998,
+      "materials": 3,
+      "transparentMaterials": 0,
+      "texturePixels": 9437184,
+      "bytes": 1033584,
+      "parts": [],
+      "source": {
+        "title": "Classic Park Bench (Low Poly)",
+        "author": "Berk Gedik",
+        "licence": "CC BY 4.0",
+        "url": "https://sketchfab.com/3d-models/none-01a5b64427984632bb44242da3813bb1"
       }
     },
     "platform_trolley": {
@@ -283,6 +503,186 @@
         "author": "Rico Cilliers",
         "licence": "CC0",
         "url": "https://polyhaven.com/a/power_box_01"
+      }
+    },
+    "rock_moss_set_01": {
+      "url": "assets/models/props/rock_moss_set_01.glb",
+      "size": [
+        4.288,
+        0.938,
+        3.73
+      ],
+      "triangles": 2286,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 1729292,
+      "parts": [],
+      "source": {
+        "title": "Rock Moss Set 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/rock_moss_set_01"
+      }
+    },
+    "rock_moss_set_02": {
+      "url": "assets/models/props/rock_moss_set_02.glb",
+      "size": [
+        6.936,
+        1.134,
+        2.866
+      ],
+      "triangles": 2214,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 1777592,
+      "parts": [],
+      "source": {
+        "title": "Rock Moss Set 02",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/rock_moss_set_02"
+      }
+    },
+    "root_cluster_01": {
+      "url": "assets/models/props/root_cluster_01.glb",
+      "size": [
+        2.037,
+        0.729,
+        1.329
+      ],
+      "triangles": 2156,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 3692540,
+      "parts": [],
+      "source": {
+        "title": "Root Cluster 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/root_cluster_01"
+      }
+    },
+    "shrub_01": {
+      "url": "assets/models/props/shrub_01.glb",
+      "size": [
+        10.445,
+        1.593,
+        0.876
+      ],
+      "triangles": 2446,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 1368240,
+      "parts": [],
+      "source": {
+        "title": "Shrub 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/shrub_01"
+      }
+    },
+    "shrub_02": {
+      "url": "assets/models/props/shrub_02.glb",
+      "size": [
+        6.375,
+        1.796,
+        2.415
+      ],
+      "triangles": 2493,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 912816,
+      "parts": [],
+      "source": {
+        "title": "Shrub 02",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/shrub_02"
+      }
+    },
+    "shrub_03": {
+      "url": "assets/models/props/shrub_03.glb",
+      "size": [
+        5.09,
+        1.5,
+        0.563
+      ],
+      "triangles": 2497,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 897156,
+      "parts": [],
+      "source": {
+        "title": "Shrub 03",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/shrub_03"
+      }
+    },
+    "shrub_04": {
+      "url": "assets/models/props/shrub_04.glb",
+      "size": [
+        5.059,
+        1.9,
+        1.266
+      ],
+      "triangles": 2417,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 769360,
+      "parts": [],
+      "source": {
+        "title": "Shrub 04",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/shrub_04"
+      }
+    },
+    "tree_stump_01": {
+      "url": "assets/models/props/tree_stump_01.glb",
+      "size": [
+        2.236,
+        0.897,
+        2.493
+      ],
+      "triangles": 1860,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 2987220,
+      "parts": [],
+      "source": {
+        "title": "Tree Stump 01",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/tree_stump_01"
+      }
+    },
+    "tree_stump_02": {
+      "url": "assets/models/props/tree_stump_02.glb",
+      "size": [
+        2.898,
+        0.988,
+        2.662
+      ],
+      "triangles": 1998,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 12582912,
+      "bytes": 3634044,
+      "parts": [],
+      "source": {
+        "title": "Tree Stump 02",
+        "author": "Poly Haven",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/tree_stump_02"
       }
     }
   }

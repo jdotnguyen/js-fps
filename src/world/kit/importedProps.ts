@@ -46,6 +46,19 @@ const SHAPES: Record<string, (s: [number, number, number]) => Box[]> = {
   // Bloom masses (rebuild-lab-wing): solid, but 1.1 m tall so they are never a perch (Jay's jump reaches 1.0 m).
   bloom_growth_c: ([w, , d]) => [[[-w / 2, 0, -d / 2], [w / 2, 1.1, d / 2]]],
   bloom_growth_d: ([w, , d]) => [[[-w / 2, 0, -d / 2], [w / 2, 1.1, d / 2]]],
+  // Conservatory canopy trees: trunk collider at player height + elevated canopy above 2.6 m so players walk freely underneath.
+  island_tree_01: ([w, h, d]) => [
+    [[-0.35, 0, -0.35], [0.35, 2.6, 0.35]],
+    [[-w / 2, 2.6, -d / 2], [w / 2, h, d / 2]],
+  ],
+  island_tree_02: ([w, h, d]) => [
+    [[-0.35, 0, -0.35], [0.35, 2.6, 0.35]],
+    [[-w / 2, 2.6, -d / 2], [w / 2, h, d / 2]],
+  ],
+  island_tree_03: ([w, h, d]) => [
+    [[-0.4, 0, -0.4], [0.4, 2.6, 0.4]],
+    [[-w / 2, 2.6, -d / 2], [w / 2, h, d / 2]],
+  ],
 };
 
 const fullBox = ([w, h, d]: [number, number, number]): Box[] => [[[-w / 2, 0, -d / 2], [w / 2, h, d / 2]]];

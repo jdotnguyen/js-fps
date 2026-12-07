@@ -186,6 +186,226 @@
       "height": 1.06,
       "triBudget": 3000,
       "texturePxPerM": 512
+    },
+    {
+      "id": "park_bench",
+      "source": "classic_park_bench_low_poly.glb",
+      "licence": "CC BY 4.0",
+      "author": "Berk Gedik",
+      "title": "Classic Park Bench (Low Poly)",
+      "url": "https://sketchfab.com/3d-models/none-01a5b64427984632bb44242da3813bb1",
+      "height": 0.86,
+      "triBudget": 4000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "island_tree_01",
+      "source": "island_tree_01_2k.gltf/island_tree_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Island Tree 01",
+      "url": "https://polyhaven.com/a/island_tree_01",
+      "height": 6.8,
+      "triBudget": 6000,
+      "texturePxPerM": 256
+    },
+    {
+      "id": "island_tree_02",
+      "source": "island_tree_02_2k.gltf/island_tree_02_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Island Tree 02",
+      "url": "https://polyhaven.com/a/island_tree_02",
+      "height": 6.2,
+      "triBudget": 6000,
+      "texturePxPerM": 256
+    },
+    {
+      "id": "island_tree_03",
+      "source": "island_tree_03_2k.gltf/island_tree_03_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Island Tree 03",
+      "url": "https://polyhaven.com/a/island_tree_03",
+      "height": 7.4,
+      "triBudget": 6000,
+      "texturePxPerM": 256
+    },
+    {
+      "id": "shrub_01",
+      "source": "shrub_01_2k.gltf/shrub_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Shrub 01",
+      "url": "https://polyhaven.com/a/shrub_01",
+      "height": 1.6,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "shrub_02",
+      "source": "shrub_02_2k.gltf/shrub_02_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Shrub 02",
+      "url": "https://polyhaven.com/a/shrub_02",
+      "height": 1.8,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "shrub_03",
+      "source": "shrub_03_2k.gltf/shrub_03_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Shrub 03",
+      "url": "https://polyhaven.com/a/shrub_03",
+      "height": 1.5,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "shrub_04",
+      "source": "shrub_04_2k.gltf/shrub_04_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Shrub 04",
+      "url": "https://polyhaven.com/a/shrub_04",
+      "height": 1.9,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "fern_02",
+      "source": "fern_02_2k.gltf/fern_02_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Fern 02",
+      "url": "https://polyhaven.com/a/fern_02",
+      "height": 1.1,
+      "triBudget": 2000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "anthurium_botany_01",
+      "source": "anthurium_botany_01_2k.gltf/anthurium_botany_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Anthurium Botany 01",
+      "url": "https://polyhaven.com/a/anthurium_botany_01",
+      "height": 0.85,
+      "triBudget": 2000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "calathea_orbifolia_01",
+      "source": "calathea_orbifolia_01_2k.gltf/calathea_orbifolia_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Calathea Orbifolia 01",
+      "url": "https://polyhaven.com/a/calathea_orbifolia_01",
+      "height": 0.95,
+      "triBudget": 2000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "pachira_aquatica_01",
+      "source": "pachira_aquatica_01_2k.gltf/pachira_aquatica_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Pachira Aquatica 01",
+      "url": "https://polyhaven.com/a/pachira_aquatica_01",
+      "height": 1.65,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "moss_01",
+      "source": "moss_01_2k.gltf/moss_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Moss 01",
+      "url": "https://polyhaven.com/a/moss_01",
+      "height": 0.35,
+      "triBudget": 1500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "rock_moss_set_01",
+      "source": "rock_moss_set_01_2k.gltf/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Rock Moss Set 01",
+      "url": "https://polyhaven.com/a/rock_moss_set_01",
+      "height": 0.95,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "rock_moss_set_02",
+      "source": "rock_moss_set_02_2k.gltf/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Rock Moss Set 02",
+      "url": "https://polyhaven.com/a/rock_moss_set_02",
+      "height": 1.15,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "root_cluster_01",
+      "source": "root_cluster_01_2k.gltf/root_cluster_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Root Cluster 01",
+      "url": "https://polyhaven.com/a/root_cluster_01",
+      "height": 0.75,
+      "triBudget": 2500,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "dead_tree_trunk",
+      "source": "dead_tree_trunk_2k.gltf/dead_tree_trunk_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Dead Tree Trunk",
+      "url": "https://polyhaven.com/a/dead_tree_trunk",
+      "height": 1.1,
+      "triBudget": 3000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "dead_tree_trunk_02",
+      "source": "dead_tree_trunk_02_2k.gltf/dead_tree_trunk_02_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Dead Tree Trunk 02",
+      "url": "https://polyhaven.com/a/dead_tree_trunk_02",
+      "height": 1.2,
+      "triBudget": 3000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "tree_stump_01",
+      "source": "tree_stump_01_2k.gltf/tree_stump_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Tree Stump 01",
+      "url": "https://polyhaven.com/a/tree_stump_01",
+      "height": 0.9,
+      "triBudget": 2000,
+      "texturePxPerM": 512
+    },
+    {
+      "id": "tree_stump_02",
+      "source": "tree_stump_02_2k.gltf/tree_stump_02_2k.gltf",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "title": "Tree Stump 02",
+      "url": "https://polyhaven.com/a/tree_stump_02",
+      "height": 1.0,
+      "triBudget": 2000,
+      "texturePxPerM": 512
     }
   ]
 }

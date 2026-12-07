@@ -1,0 +1,104 @@
+{
+  "id": "C01_conservatory",
+  "name": "The Conservatory",
+  "area": "conservatory",
+  "palette": "hydro",
+  "height": 14.0,
+  "visibleFrom": ["S02_vestibule", "B01_entry"],
+  "atmosphere": {
+    "fog": "#10201a",
+    "fogDensity": 0.009,
+    "ambient": "gallery",
+    "reverb": "large_hall",
+    "ambience": "hydro_grow",
+    "capture": [4.0, 34.0, -24.0]
+  },
+  "layout": {
+    "cells": [
+      [-2, -9], [-1, -9], [0, -9], [1, -9], [2, -9], [3, -9], [4, -9],
+      [-2, -8], [-1, -8], [0, -8], [1, -8], [2, -8], [3, -8], [4, -8],
+      [-2, -7], [-1, -7], [0, -7], [1, -7], [2, -7], [3, -7], [4, -7],
+      [-2, -6], [-1, -6], [0, -6], [1, -6], [2, -6], [3, -6], [4, -6],
+      [-2, -5], [-1, -5], [0, -5], [1, -5], [2, -5], [3, -5], [4, -5],
+      [-2, -4], [-1, -4], [0, -4], [1, -4], [2, -4], [3, -4], [4, -4],
+      [-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [3, -3], [4, -3]
+    ],
+    "deck": 8,
+    "open": [
+      "-2,-9,n", "-1,-9,n", "0,-9,n", "2,-9,n", "3,-9,n", "4,-9,n",
+      "-2,-3,s", "-1,-3,s", "0,-3,s", "2,-3,s", "3,-3,s", "4,-3,s",
+      "-2,-9,w", "-2,-8,w", "-2,-7,w", "-2,-6,w", "-2,-5,w", "-2,-4,w", "-2,-3,w",
+      "4,-9,e", "4,-8,e", "4,-7,e", "4,-6,e", "4,-5,e", "4,-4,e", "4,-3,e"
+    ],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "cons_grow_0", "slot": 0, "pattern": "steady", "color": "#fff0cc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_1", "slot": 1, "pattern": "steady", "color": "#ffe8bc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_2", "slot": 2, "pattern": "steady", "color": "#fff0cc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_3", "slot": 3, "pattern": "steady", "color": "#ffe8bc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_4", "slot": 4, "pattern": "steady", "color": "#fff0cc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_5", "slot": 5, "pattern": "steady", "color": "#ffe8bc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_6", "slot": 6, "pattern": "steady", "color": "#fff0cc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_grow_7", "slot": 7, "pattern": "steady", "color": "#ffe8bc", "intensity": 145, "range": 18, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "cons_oculus", "slot": 8, "pattern": "steady", "color": "#fff6de", "intensity": 220, "range": 24, "shadow": true, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "conservatory_dome", "pos": [4.0, 32.0, -24.0], "rot": 0 },
+
+    { "kit": "island_tree_03", "pos": [-1.4, 32.0, -19.2], "rot": 25 },
+    { "kit": "island_tree_01", "pos": [9.2, 32.0, -18.8], "rot": 115 },
+    { "kit": "island_tree_02", "pos": [9.4, 32.0, -29.0], "rot": 210 },
+    { "kit": "island_tree_01", "pos": [-1.8, 32.0, -28.6], "rot": 310 },
+    { "kit": "island_tree_02", "pos": [0.4, 32.0, -16.8], "rot": 70 },
+    { "kit": "island_tree_03", "pos": [7.6, 32.0, -16.6], "rot": 175 },
+
+    { "kit": "shrub_01", "pos": [8.4, 32.0, -20.6], "rot": 40, "params": { "solid": false } },
+    { "kit": "shrub_02", "pos": [-0.8, 32.0, -20.8], "rot": 130, "params": { "solid": false } },
+    { "kit": "shrub_03", "pos": [8.2, 32.0, -27.4], "rot": 230, "params": { "solid": false } },
+    { "kit": "shrub_04", "pos": [-1.2, 32.0, -27.2], "rot": 315, "params": { "solid": false } },
+    { "kit": "fern_02", "pos": [0.8, 32.0, -21.0], "rot": 15, "params": { "solid": false } },
+    { "kit": "fern_02", "pos": [7.4, 32.0, -26.8], "rot": 195, "params": { "solid": false } },
+    { "kit": "anthurium_botany_01", "pos": [6.8, 32.0, -21.2], "rot": 55, "params": { "solid": false } },
+    { "kit": "calathea_orbifolia_01", "pos": [1.0, 32.0, -27.0], "rot": 145, "params": { "solid": false } },
+    { "kit": "pachira_aquatica_01", "pos": [10.4, 32.0, -21.6], "rot": 270, "params": { "solid": false } },
+
+    { "kit": "moss_01", "pos": [2.2, 32.0, -21.8], "rot": 0, "params": { "solid": false } },
+    { "kit": "rock_moss_set_01", "pos": [-2.8, 32.0, -21.4], "rot": 20, "params": { "solid": false } },
+    { "kit": "rock_moss_set_02", "pos": [10.2, 32.0, -26.6], "rot": 160, "params": { "solid": false } },
+    { "kit": "root_cluster_01", "pos": [-0.6, 32.0, -18.4], "rot": 45, "params": { "solid": false } },
+    { "kit": "dead_tree_trunk", "pos": [-3.4, 32.0, -26.4], "rot": 110, "params": { "solid": false } },
+    { "kit": "dead_tree_trunk_02", "pos": [8.4, 32.0, -18.0], "rot": 65, "params": { "solid": false } },
+    { "kit": "tree_stump_01", "pos": [6.4, 32.0, -19.2], "rot": 80, "params": { "solid": false } },
+    { "kit": "tree_stump_02", "pos": [-2.2, 32.0, -25.8], "rot": 210, "params": { "solid": false } },
+
+    { "kit": "park_bench", "pos": [14.8, 32.0, -24.0], "rot": 90 },
+    { "kit": "fire", "pos": [-0.6, 32.0, -30.2], "rot": 0, "params": { "id": "cons_tank_fire", "lit": false, "width": 2.4, "depth": 2.4 } }
+  ],
+  "anchors": [
+    { "id": "cons_entry", "pos": [4.0, 32.0, -12.2], "yaw": 0 },
+    { "id": "cons_clearing", "pos": [4.0, 32.0, -24.0], "yaw": 0 },
+    { "id": "cons_bench", "pos": [13.8, 32.0, -24.0], "yaw": 90 },
+    { "id": "cons_console", "pos": [9.2, 32.0, -32.6], "yaw": 0 },
+    { "id": "cons_tank", "pos": [-0.6, 32.0, -30.4], "yaw": 0 },
+    { "id": "cons_exit", "pos": [4.0, 32.0, -35.8], "yaw": 0 }
+  ],
+  "triggers": [
+    {
+      "id": "T_cons_entry",
+      "on": "enter",
+      "box": [[2.0, 31.8, -14.2], [6.0, 35.0, -11.2]],
+      "once": true,
+      "emit": "conservatory:entered"
+    },
+    {
+      "id": "T_cons_clearing",
+      "on": "enter",
+      "box": [[0.5, 31.8, -27.2], [7.5, 35.0, -20.8]],
+      "once": true,
+      "emit": "conservatory:clearing_reached"
+    }
+  ]
+}

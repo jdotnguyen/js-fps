@@ -316,7 +316,7 @@ const spawnShape = {
 const roomShape = {
   id,
   name: str,
-  height: optional(numRange(2, 12)),
+  height: optional(numRange(2, 40)),
   /**
    * Sunken floor (level-kit spec, overhaul-flooded-tunnel): the room's pieces build from this height (m, relative
    * to its deck) instead of the deck, while the ceiling stays at `height` and doors stay at deck level.
@@ -330,8 +330,8 @@ const roomShape = {
    */
   water: optional(
     obj({
-      level: numRange(-3, 6),
-      floor: optional(numRange(-3, 6)),
+      level: numRange(-3, 45),
+      floor: optional(numRange(-3, 45)),
       /** Junk floating on it (world x, z; yaw in degrees). */
       /** Drips and a pouring pipe that keep disturbing it (standing-water spec: ripples from drips and pouring water). */
       emitters: optional(arr(obj({ kind: oneOf(['drip', 'pour'] as const), at: xz, rate: numRange(0.01, 60), radius: numRange(0.01, 2), strength: numRange(-1, 1) }))),

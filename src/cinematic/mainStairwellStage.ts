@@ -299,7 +299,9 @@ export class MainStairwellStage implements CinematicStage {
 
     this.beaconLight.intensity = sample.beacon * 34;
     this.beaconDomeMat.emissiveIntensity = 0.2 + sample.beacon * 3.4;
-    this.tower.liftFaultLight.intensity = sample.liftLamp * 15 * this.tower.getDeckPower(1);
+    if (this.tower.liftFaultLight) {
+      this.tower.liftFaultLight.intensity = sample.liftLamp * 15 * this.tower.getDeckPower(1);
+    }
 
     if (sample.terminalAlert) {
       this.terminalLight.color.setHex(0xff3828);

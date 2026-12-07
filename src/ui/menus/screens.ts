@@ -386,6 +386,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
   events.on('game:map', () => menu.hide());
   events.on('game:terminal', () => menu.hide());
   events.on('game:switchboard', () => menu.hide());
+  events.on('game:signal', () => menu.hide());
   events.on('game:document', () => menu.hide());
   return menu;
 }

@@ -80,9 +80,10 @@ export function buildShell(layout: RoomLayout, doors: ReadonlySet<string>): Shel
   const floorDefault: Params | undefined = layout.floorMaterial ? { material: layout.floorMaterial } : undefined;
   const wallDefault: Params | undefined = layout.wallMaterial ? { material: layout.wallMaterial } : undefined;
 
+  const deck = layout.deck ?? 0;
   const pieces: ShellPiece[] = [];
   layout.cells.forEach(([x, z], i) => {
-    const c: ShellPiece = { kit: ceiling === 'ceiling_pipes' && i % 2 === 0 ? 'ceiling' : ceiling, cell: [x, 0, z] };
+    const c: ShellPiece = { kit: ceiling === 'ceiling_pipes' && i % 2 === 0 ? 'ceiling' : ceiling, cell: [x, deck, z] };
     const p: Params = { ...(layout.ceilingMaterial ? { material: layout.ceilingMaterial } : {}), ...layout.ceilingParams?.[`${x},${z}`] };
     if (lit && !lit.has(`${x},${z}`)) p['fixture'] = false;
     if (Object.keys(p).length) c.params = p;
@@ -97,12 +98,12 @@ export function buildShell(layout: RoomLayout, doors: ReadonlySet<string>): Shel
     g.cells.push(cell);
   };
   for (const [x, z] of layout.cells) {
-    put(floorOverride[`${x},${z}`] ?? floor, [x, 0, z], 0, floorParams[`${x},${z}`] ?? floorDefault);
+    put(floorOverride[`${x},${z}`] ?? floor, [x, deck, z], 0, floorParams[`${x},${z}`] ?? floorDefault);
     for (const s of SIDES) {
       if (inRoom.has(`${x + STEP[s][0]},${z + STEP[s][1]}`)) continue;
       const ek = edgeKey(x, z, s);
       if (doors.has(ek) || open.has(ek)) continue;
-      put(wallOverride[ek] ?? wallChoice(walls, x, z, s), [x, 0, z], WALL_ROT[s], wallParams[ek] ?? wallDefault);
+      put(wallOverride[ek] ?? wallChoice(walls, x, z, s), [x, deck, z], WALL_ROT[s], wallParams[ek] ?? wallDefault);
     }
   }
   for (const g of groups.values()) {

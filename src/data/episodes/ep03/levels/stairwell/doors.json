@@ -1,0 +1,37 @@
+{
+  "doors": [
+    {
+      "id": "D_S01_S02",
+      "kit": "pressure_slide",
+      "between": ["S01", "S02_vestibule"],
+      "cell": [1, 8, -1],
+      "rot": 0,
+      "state": "closed"
+    },
+    {
+      "id": "D_S02_C01",
+      "kit": "pressure_slide",
+      "between": ["S02_vestibule", "C01_conservatory"],
+      "cell": [1, 8, -2],
+      "rot": 0,
+      "state": "closed"
+    },
+    {
+      "id": "D_C01_B01",
+      "kit": "pressure_slide",
+      "between": ["C01_conservatory", "B01_entry"],
+      "cell": [1, 8, -9],
+      "rot": 0,
+      "state": "locked",
+      "unlockBy": "script"
+    },
+    {
+      "id": "D_B01_H01",
+      "kit": "pressure_slide",
+      "between": ["B01_skybridge", "H01_relay_gallery"],
+      "cell": [1, 8, -16],
+      "rot": 0,
+      "state": "closed"
+    }
+  ]
+}

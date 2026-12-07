@@ -33,6 +33,10 @@ export interface SetPieceLevel {
   setPropTransform?(id: string, pos: P3, yaw: number): boolean;
   /** Switch one named light (`Level.setLight`): pattern, tint and auxiliary power (optional for minimal test handles). */
   setLight?(id: string, pattern: LightPattern, tint?: string, power?: number): boolean;
+  /** Change a room's standing-water level smoothly over `seconds` (optional for minimal test handles). */
+  setWaterLevel?(room: string, level: number, seconds?: number): boolean;
+  /** Stamp a ripple disturbance on a room's standing water (optional for minimal test handles). */
+  disturbWater?(room: string, x: number, z: number, radius: number, strength: number): void;
   /**
    * Is a body (a sphere about `centre`, `radius` m) seen by the player: on his screen, in his line of sight and lit by a
    * light or his flashlight (ep02-freight-followups D9)? False before the first frame (optional for minimal test handles).

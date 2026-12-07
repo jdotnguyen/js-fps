@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
+import { EventBus } from '../core/events.ts';
+import { validate } from '../core/validate.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import { levelValidator } from '../data/types/level.ts';
+import { createMaterials, disposeMaterials } from '../render/materials.ts';
+import { CollisionWorld } from './collision.ts';
+import { loadLevel } from './level.ts';
+import { KitRegistry } from './registry.ts';
 import {
   CLEAR_HEADROOM,
   DECK_COUNT,
+  DECK_HEIGHT,
   HALF_DECK_HEIGHT,
   STEP_RISE,
   STEPS_PER_FLIGHT,
   buildStairwellTower,
+  stairwellTowerCollision,
+  stairwellTowerLightSlots,
+  stairwellTowerWaypoints,
 } from './stairwellTower.ts';
 
 test('stairwell tower keeps player step-height and headroom clearance bounds', () => {
@@ -15,11 +28,80 @@ test('stairwell tower keeps player step-height and headroom clearance bounds', (
   assert.equal(STEPS_PER_FLIGHT * STEP_RISE, HALF_DECK_HEIGHT, 'steps must meet mid-landing with no vertical gap');
 });
 
-test('stairwell tower isolates per-deck power circuits and disposes cleanly', () => {
+test('stairwell tower collision supports continuous player capsule traversal across all 16 flights', () => {
+  const boxes = stairwellTowerCollision();
+  const world = new CollisionWorld();
+  for (const b of boxes) world.add({ min: b.min, max: b.max }, b.tag, b.surface);
+
+  const waypoints = stairwellTowerWaypoints();
+  assert.equal(waypoints[0]!.pos[1], 0);
+  assert.equal(waypoints.at(-1)!.pos[1], DECK_COUNT * DECK_HEIGHT);
+
+  const playerRadius = 0.35;
+  const playerHeight = 1.75;
+  const stepHeight = 0.35;
+
+  // Sample along every segment of the climb spine: floor must rise by <= stepHeight per sample
+  // and a full player capsule (radius 0.35, height 1.75) standing on the floor must never clip overhead/side solids.
+  let prevFloorY = 0;
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = waypoints[i]!.pos;
+    const b = waypoints[i + 1]!.pos;
+    const steps = 16;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const x = a[0] + (b[0] - a[0]) * t;
+      const z = a[2] + (b[2] - a[2]) * t;
+      const expectedY = a[1] + (b[1] - a[1]) * t;
+      // Find highest supporting floor surface within +/- 0.45 m of expectedY
+      let floorY = -Infinity;
+      for (const c of world.colliders) {
+        if (!c.enabled) continue;
+        if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ && c.maxY <= expectedY + 0.45 && c.maxY >= expectedY - 0.5) {
+          if (c.maxY > floorY) floorY = c.maxY;
+        }
+      }
+      assert.ok(Number.isFinite(floorY), `missing floor support at (${x.toFixed(2)}, ${expectedY.toFixed(2)}, ${z.toFixed(2)})`);
+      assert.ok(floorY - prevFloorY <= stepHeight + 1e-4, `step jump ${(floorY - prevFloorY).toFixed(3)} m exceeds stepHeight`);
+      prevFloorY = floorY;
+
+      // Player capsule bounding box clearance above stepHeight (next tread lip <= 0.20 m <= 0.35 m stepHeight)
+      const hits = world
+        .find(x - playerRadius, z - playerRadius, x + playerRadius, z + playerRadius)
+        .filter((c) => c.maxY > floorY + stepHeight + 0.01 && c.minY < floorY + playerHeight);
+      assert.equal(hits.length, 0, `capsule clipped ${hits.map((h) => h.tag).join(',')} at (${x.toFixed(2)}, ${floorY.toFixed(2)}, ${z.toFixed(2)})`);
+    }
+  }
+
+  // Flight 8B colliders must be tagged so the collapse setpiece can disable them cleanly
+  const flight8BBoxes = boxes.filter((b) => b.flight8B);
+  assert.equal(flight8BBoxes.length, STEPS_PER_FLIGHT);
+});
+
+test('stairwell tower exports valid ShadowAtlas light slot contracts for every deck', () => {
+  const slots = stairwellTowerLightSlots();
+  const ids = new Set<string>();
+  const decksCovered = new Set<number>();
+  for (const s of slots) {
+    assert.ok(!ids.has(s.id), `duplicate light slot id ${s.id}`);
+    ids.add(s.id);
+    decksCovered.add(s.deck);
+    const aimLen = Math.hypot(s.aim[0], s.aim[1], s.aim[2]);
+    assert.ok(Math.abs(aimLen - 1) < 1e-4, `aim vector on ${s.id} must be unit length`);
+    assert.ok(s.range > 0 && s.cone > 0 && s.cone < 90, `invalid spot range/cone on ${s.id}`);
+  }
+  assert.equal(decksCovered.size, DECK_COUNT);
+});
+
+test('stairwell tower isolates per-deck power circuits, exposes breakables, and disposes cleanly', () => {
   const tower = buildStairwellTower({ shadowDecks: [1] });
   try {
     assert.equal(tower.decks.length, DECK_COUNT);
     assert.equal(tower.appliances.length, DECK_COUNT);
+    assert.ok(tower.flight8BGroup.children.length > 0, 'Flight 8B collapsible group must hold mesh parts');
+    for (const app of tower.appliances) {
+      assert.ok(app.separableParts.length > 0, `deck ${app.deck} appliance must expose separable parts`);
+    }
 
     // Cutting Deck 1 must drop Deck 1 lights & emissives to zero without cutting upper decks.
     tower.setDeckPower(1, 0);
@@ -36,4 +118,61 @@ test('stairwell tower isolates per-deck power circuits and disposes cleanly', ()
     tower.dispose();
   }
   assert.equal(tower.root.children.length, 0);
+});
+
+test('playable stairwell level validates, binds all 8 decks of lights & checkpoints, and disposes cleanly', async () => {
+  const g = globalThis as { document?: unknown; Path2D?: unknown };
+  const hadDoc = 'document' in g;
+  const prevDoc = g.document;
+  const hadPath2D = 'Path2D' in g;
+  const prevPath2D = g.Path2D;
+  if (!g.document) {
+    const noop = () => undefined;
+    const grad = () => ({ addColorStop: noop });
+    const ctx = new Proxy(
+      { measureText: () => ({ width: 10 }), createLinearGradient: grad, createRadialGradient: grad },
+      { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : noop) },
+    );
+    g.document = { createElement: () => ({ width: 256, height: 128, getContext: () => ctx, style: {} }) };
+  }
+  if (!g.Path2D) {
+    const noop = () => undefined;
+    g.Path2D = function Path2D() {
+      return new Proxy({}, { get: () => noop });
+    };
+  }
+  const registry = new KitRegistry({ glb: {} });
+  const data = validate(levelValidator(registry.ids()), readLevel('stairwell'), 'episodes/ep03/levels/stairwell');
+  const cpIds = new Set(data.checkpoints.map((c) => c.id));
+  assert.ok(cpIds.has('cp_stairwell_start') && cpIds.has('cp_stairwell_climb') && cpIds.has('cp_stairwell_top'));
+
+  const mats = createMaterials(8, 4);
+  const events = new EventBus();
+  const scene = new THREE.Scene();
+  const level = await loadLevel(data, {
+    materials: mats,
+    registry,
+    events,
+    scene,
+    lightBudget: { fillLights: 8, shadowLights: 2, shadowMapSize: 512 },
+  });
+  try {
+    // Every deck's primary angled spot binds to a real controlled light switchable via Level.setLight
+    for (let d = 1; d <= DECK_COUNT; d++) {
+      assert.equal(level.setLight(`stair_d${d}_a`, 'off'), true, `stair_d${d}_a missing in built level`);
+      assert.equal(level.setLight(`stair_d${d}_a`, 'steady'), true);
+    }
+    // Checkpoints resolve to their authored rooms cleanly
+    for (const cp of data.checkpoints) {
+      assert.equal(level.roomAt(new THREE.Vector3(cp.pos[0], cp.pos[1] + 0.5, cp.pos[2]))?.data.id, cp.room, `checkpoint ${cp.id} outside ${cp.room}`);
+    }
+  } finally {
+    level.dispose();
+    registry.dispose();
+    disposeMaterials(mats);
+    if (!hadDoc) delete g.document;
+    else g.document = prevDoc;
+    if (!hadPath2D) delete g.Path2D;
+    else g.Path2D = prevPath2D;
+  }
 });

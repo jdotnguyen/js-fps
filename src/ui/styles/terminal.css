@@ -558,3 +558,134 @@
   background: #39ff9e;
 }
 .term-screen.controller-focus :is(.term-tile, .term-sb-row):focus { outline: 2px solid currentColor; outline-offset: 2px; }
+
+
+/* Oscilloscope Signal Lock terminal (signal-lock-terminal spec, openspec ep03-skybridge-and-relay D3). */
+.term-sig-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(640px, 100%);
+  margin: 0 auto;
+}
+
+.term-sig-scope-wrap {
+  position: relative;
+  border: 1px solid rgb(57 255 158 / 0.42);
+  background: #03100b;
+  padding: 0.45rem;
+  box-shadow: inset 0 0 18px rgb(0 0 0 / 0.72);
+}
+
+.term-sig-scope {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.term-sig-align {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffc96b;
+}
+
+.term-signal.carrier-locked .term-sig-align {
+  color: #5cffe0;
+  text-shadow: 0 0 8px rgb(92 255 224 / 0.65);
+}
+
+.term-sig-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.term-sig-row {
+  display: grid;
+  grid-template-columns: 7.5rem 2.2rem 1fr 2.2rem 5.4rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.term-sig-label,
+.term-sig-val {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #a8f5d0;
+}
+
+.term-sig-val {
+  text-align: right;
+  color: #5cffe0;
+}
+
+.term-sig-step {
+  border: 1px solid rgb(57 255 158 / 0.48);
+  background: rgb(8 30 21 / 0.92);
+  color: #7effbf;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+
+.term-sig-step:hover,
+.term-sig-step:focus-visible {
+  background: rgb(16 56 38 / 0.96);
+  border-color: #5cffe0;
+  outline: none;
+}
+
+.term-sig-slider {
+  accent-color: #46ffaa;
+  width: 100%;
+}
+
+.term-sig-packets {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+}
+
+.term-sig-pill {
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.35rem 0.2rem;
+  border: 1px solid rgb(255 184 77 / 0.42);
+  color: #ffc96b;
+  background: rgb(28 18 6 / 0.75);
+}
+
+.term-sig-pill.sent {
+  border-color: #5cffe0;
+  color: #03150b;
+  background: #5cffe0;
+  box-shadow: 0 0 12px rgb(92 255 224 / 0.45);
+}
+
+.term-sig-flush {
+  border: 1px solid rgb(57 255 158 / 0.45);
+  background: rgb(7 26 19 / 0.9);
+  color: #7c9e8d;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 0.7rem 1rem;
+  cursor: not-allowed;
+}
+
+.term-signal.carrier-locked .term-sig-flush:not(:disabled) {
+  border-color: #5cffe0;
+  background: rgb(14 68 54 / 0.96);
+  color: #d6fff4;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgb(92 255 224 / 0.35);
+}

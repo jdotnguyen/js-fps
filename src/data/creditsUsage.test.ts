@@ -57,6 +57,11 @@ const EVERY_SESSION: readonly CodeLoad[] = [
 const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
   ep01: [...EVERY_SESSION],
   ep02: [...EVERY_SESSION],
+  ep03: [
+    ...EVERY_SESSION,
+    { file: 'assets/models/infected/rusher.glb', reason: 'Episode 3 set pieces (stairwellChase, conservatoryEncounter, relayClimax) load the Stalker directly via loadStalker' },
+    { file: 'assets/models/squad/hale.glb', reason: 'relayClimax stages Director Hale inside H02_hale_booth from loaded cast body models' },
+  ],
 };
 
 /**
@@ -79,6 +84,23 @@ const NOT_SHOWN: Readonly<Record<string, readonly CodeLoad[]>> = {
       'assets/models/squad/bram.glb',
     ].map((file) => ({ file, reason: 'a resident cast body (residentModelIds); Episode 2 has no squadStart and never places this character' })),
     { file: 'assets/models/weapons/shotgun.glb', reason: "Jay's first-person shotgun: Episode 2's acts are unarmed or pistol only, and it places no shotgun pickup" },
+  ],
+  ep03: [
+    ...[
+      'assets/models/infected/necromorph_crowd.glb',
+      'assets/models/infected/gamechar.glb',
+      'assets/models/infected/necromorph_slasher.glb',
+    ].map((file) => ({ file, reason: 'a resident infected body (residentModelIds); Episode 3 spawns only the Stalker' })),
+    ...[
+      'assets/models/squad/priya.glb',
+      'assets/models/squad/sung.glb',
+      'assets/models/squad/ruiz.glb',
+      'assets/models/squad/bram.glb',
+    ].map((file) => ({ file, reason: 'a resident cast body (residentModelIds); Episode 3 never places this character' })),
+    { file: 'assets/models/weapons/pistol.glb', reason: "Jay's first-person pistol: Episode 3 plays unarmed as Dr. Okafor" },
+    { file: 'assets/models/weapons/shotgun.glb', reason: "Jay's first-person shotgun: Episode 3 plays unarmed as Dr. Okafor" },
+    { file: 'assets/models/weapons/squad_pistol.glb', reason: 'Squad sidearm: Episode 3 is unarmed survival stealth with no gunplay' },
+    { file: 'assets/models/vehicles/kilo_submarine.glb', reason: 'Supply submarine preloaded every session; Episode 3 takes place entirely on the upper decks' },
   ],
 };
 
@@ -171,7 +193,11 @@ function resolveLoads(ep: EpisodeSources, t: Tables): { files: Map<string, strin
     const range = new BodyModelRange(level, ep.sequences, () => true);
     for (const [where, models] of [...range.rooms, ...range.scenes]) for (const m of models) body(m, `${level.id} ${where}`);
     if (level.squadStart) for (const spec of [GILES, OKAFOR]) if (spec.model) body(spec.model, `${level.id} squad (${spec.profile})`);
-    for (const act of level.acts ?? []) if (act.body) body(act.body, `${level.id} act ${act.id}, the player's body`);
+    for (const act of level.acts ?? []) {
+      if (!act.body) continue;
+      const model = t.bodies[act.body] ? act.body : castSpec(act.body, act.id).model ?? act.body;
+      body(model, `${level.id} act ${act.id}, the player's body`);
+    }
     for (const room of level.rooms) {
       const at = `${level.id} ${room.id}`;
       for (const p of room.pieces ?? []) kit(p.kit, `${at} piece`);

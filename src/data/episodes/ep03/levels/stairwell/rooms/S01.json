@@ -1,0 +1,84 @@
+{
+  "id": "S01",
+  "name": "Main Stairwell",
+  "area": "stairwell",
+  "palette": "dock",
+  "height": 36.0,
+  "visibleFrom": ["S02_vestibule"],
+  "atmosphere": {
+    "fog": "#05090d",
+    "fogDensity": 0.018,
+    "ambient": "dark",
+    "reverb": "large_hall",
+    "ambience": "hull_hum",
+    "capture": [-1.2, 1.8, 0.5]
+  },
+  "layout": {
+    "cells": [
+      [-1, -1], [0, -1], [1, -1],
+      [-1, 0], [0, 0], [1, 0],
+      [-1, 1], [0, 1], [1, 1]
+    ],
+    "open": [
+      "-1,-1,n", "0,-1,n", "1,-1,n",
+      "-1,1,s", "0,1,s", "1,1,s",
+      "-1,-1,w", "-1,0,w", "-1,1,w",
+      "1,-1,e", "1,0,e", "1,1,e"
+    ],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "stair_d1_a", "slot": "wall", "pattern": "steady", "color": "#a6d2ee", "intensity": 175, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d1_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d1_c", "slot": "wall", "pattern": "steady", "color": "#b4d8f2", "intensity": 195, "range": 13.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d2_a", "slot": "wall", "pattern": "steady", "color": "#c0dbf0", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d2_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d2_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d3_a", "slot": "wall", "pattern": "steady", "color": "#a6d2ee", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d3_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d3_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d4_a", "slot": "wall", "pattern": "steady", "color": "#c0dbf0", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d4_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d4_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d5_a", "slot": "wall", "pattern": "steady", "color": "#a6d2ee", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d5_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d5_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d6_a", "slot": "wall", "pattern": "steady", "color": "#c0dbf0", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d6_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d6_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d7_a", "slot": "wall", "pattern": "steady", "color": "#a6d2ee", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d7_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d7_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d8_a", "slot": "wall", "pattern": "steady", "color": "#c0dbf0", "intensity": 165, "range": 10.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d8_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 135, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d8_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 140, "range": 9.2, "shadow": false, "backupScale": 0, "ownColor": true }
+  ],
+  "props": [
+    { "kit": "stairwell_tower", "pos": [0, 0, 0], "rot": 0 }
+  ],
+  "anchors": [
+    { "id": "stair_d1_start", "pos": [-0.85, 0, -0.45], "yaw": 180 },
+    { "id": "stair_d1_giles", "pos": [-2.35, 0, -1.35], "yaw": -125 },
+    { "id": "stair_d2_hold", "pos": [4.8, 4.0, -4.3], "yaw": 180 },
+    { "id": "stair_d4_chase", "pos": [2.2, 12.0, -4.3], "yaw": 180 },
+    { "id": "stair_d9_top", "pos": [4.2, 32.0, -4.4], "yaw": 0 }
+  ],
+  "triggers": [
+    {
+      "id": "T_stair_deck2_reached",
+      "on": "enter",
+      "box": [[1.0, 3.5, -5.8], [5.9, 6.2, -3.0]],
+      "once": true,
+      "emit": "stairwell:deck2_reached"
+    },
+    {
+      "id": "T_stair_deck9_reached",
+      "on": "enter",
+      "box": [[1.0, 31.5, -5.9], [5.9, 34.5, -3.1]],
+      "once": true,
+      "emit": "stairwell:deck9_reached"
+    }
+  ]
+}

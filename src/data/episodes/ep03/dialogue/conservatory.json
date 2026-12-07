@@ -1,0 +1,77 @@
+{
+  "chapter": "conservatory",
+  "lines": [
+    {
+      "id": "cons_giles_01",
+      "speaker": "engineer",
+      "text": "Take a breath, Tomas. Welcome to the Conservatory. Built this dome for the oxygen scrubbers... still got my favorite bench in the clearing.",
+      "emote": "neutral",
+      "direction": "Catching his breath, warm and relieved, showing off a quiet hidden garden sanctuary",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/cons_giles_01.mp3",
+      "minDuration": 9.2,
+      "choices": []
+    },
+    {
+      "id": "cons_okafor_01",
+      "speaker": "medic",
+      "text": "Real trees... under the ocean? August, it's actually warm in here.",
+      "emote": "neutral",
+      "direction": "Soft amazement and quiet relief, looking up at a bright humid glass dome",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/cons_okafor_01.mp3",
+      "minDuration": 5.6,
+      "choices": []
+    },
+    {
+      "id": "cons_giles_02",
+      "speaker": "engineer",
+      "text": "Tomas... don't move a muscle. It looked right past us in full light. It's blind—it's hunting by sound! Use the mist sprinklers on the northeast console to mask our footsteps.",
+      "emote": "dread",
+      "direction": "Tight, urgent hushed whisper right after a predator walks past them without seeing them",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/cons_giles_02.mp3",
+      "minDuration": 12.7,
+      "choices": []
+    },
+    {
+      "id": "cons_giles_03",
+      "speaker": "engineer",
+      "text": "Bulkhead line's pressurized! If we purge the O2 tank over in the northwest bed, the hiss will pull it right beside the manifold—then blow it!",
+      "emote": "urgent",
+      "direction": "Low urgent whisper from cover, tense tactical realization",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/cons_giles_03.mp3",
+      "minDuration": 7.5,
+      "choices": []
+    },
+    {
+      "id": "cons_okafor_02",
+      "speaker": "medic",
+      "text": "Hold on—purging the O2 tank now! Get back!",
+      "emote": "urgent",
+      "direction": "Sharp urgent warning as a high-pressure oxygen manifold hisses and ignites",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/cons_okafor_02.mp3",
+      "minDuration": 3.3,
+      "choices": []
+    },
+    {
+      "id": "cons_giles_04",
+      "speaker": "engineer",
+      "text": "That did it... I think we actually dropped it! Bulkhead's open—let's get onto the Skybridge before anything else wakes up!",
+      "emote": "urgent",
+      "direction": "Breathless shocked relief after an explosion, urging his friend toward the open exit",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/cons_giles_04.mp3",
+      "minDuration": 5.8,
+      "choices": []
+    }
+  ]
+}

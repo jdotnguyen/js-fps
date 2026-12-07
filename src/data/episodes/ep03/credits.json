@@ -1,0 +1,47 @@
+{
+  "headline": [
+    { "eyebrow": "SECTION 07 // DEPTH 3,808M", "title": "THALASSA", "accent": true },
+    { "eyebrow": "DIRECTED & CREATED BY", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "STORY, DESIGN & PROGRAMMING", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "ENGINE & RENDERING", "title": "JUSTIN NGUYEN", "subtitle": "JUST-IN-TIME 3D ENGINE // J00K80" },
+    { "eyebrow": "SOUND DESIGN", "title": "JUSTIN NGUYEN", "subtitle": "SURFACE RELAY // AMBIENT MIX" }
+  ],
+  "sections": [
+    {
+      "title": "Likeness",
+      "entries": [
+        { "role": "Technician August Giles", "name": "August Giles" }
+      ]
+    },
+    {
+      "title": "3D Models",
+      "models": [
+        { "asset": "Mechanic 1", "author": "SidewalkNZ", "licence": "CC BY 4.0", "usedAs": "August Giles' Body" },
+        { "asset": "Doctor - Sketchfab Weekly - 13 Mar'23", "author": "BrushDip", "licence": "CC BY 4.0", "usedAs": "Dr. Tomas Okafor's Body" },
+        { "asset": "A Man in suit", "author": "anuragk1229", "licence": "CC BY 4.0", "usedAs": "Director Hale's Body" },
+        { "asset": "Zombie Monster Walk", "author": "LostBoyz2078", "licence": "CC BY-NC 4.0", "usedAs": "The Stalker" },
+        { "asset": "Classic Park Bench (Low Poly)", "author": "Berk Gedik", "licence": "CC BY 4.0", "usedAs": "Conservatory Bench" },
+        { "asset": "Conservatory botanical trees, shrubs, ferns, mossy rocks, roots, fallen trunks and stumps", "author": "Poly Haven", "licence": "CC0", "usedAs": "Conservatory Arboretum" },
+        { "asset": "Ocean floor scene", "author": "teacherap123", "licence": "CC BY 4.0", "usedAs": "Sea Floor" }
+      ]
+    },
+    {
+      "title": "Motion Capture",
+      "entries": [
+        { "role": "Universal Animation Library", "name": "Quaternius (CC0)" },
+        { "role": "Motion Capture Database", "name": "Carnegie Mellon University Graphics Lab" },
+        { "role": "Research Motion Dataset 1 & 2", "name": "Bandai Namco Research Inc. (CC BY-NC 4.0)" },
+        { "role": "Zombie Walk Animation", "name": "LostBoyz2078 (CC BY-NC 4.0)" }
+      ]
+    },
+    {
+      "title": "Textures & Surface Materials",
+      "entries": [
+        { "role": "PaintedMetal, DiamondPlate, Rubber & Tiles", "name": "ambientCG (CC0)" },
+        { "role": "Concrete Wall & Brushed Concrete", "name": "Poly Haven (CC0)" },
+        { "role": "Industrial Metal Surfaces", "name": "TextureCan (CC0)" }
+      ]
+    }
+  ],
+  "postCredits": "relay_buoy"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "B01_entry",
+  "name": "Skybridge Airlock",
+  "area": "skybridge",
+  "palette": "dock",
+  "height": 4.0,
+  "visibleFrom": ["C01_conservatory", "B01_skybridge"],
+  "atmosphere": {
+    "fog": "#081218",
+    "fogDensity": 0.012,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [4.0, 33.7, -40.0]
+  },
+  "layout": {
+    "cells": [[1, -10]],
+    "deck": 8,
+    "open": ["1,-10,n"],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
+    "ceiling": "ceiling_pipes",
+    "fixtures": [[1, -10]]
+  },
+  "lights": [
+    { "id": "skybridge_entry_l0", "slot": 0, "pattern": "steady", "color": "#a8d8ee", "intensity": 24, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [],
+  "anchors": [
+    { "id": "skybridge_airlock_start", "pos": [4.0, 32.0, -40.0], "yaw": 0 }
+  ]
+}

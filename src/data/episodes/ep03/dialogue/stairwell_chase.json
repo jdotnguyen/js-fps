@@ -1,0 +1,65 @@
+{
+  "chapter": "stairwell_chase",
+  "lines": [
+    {
+      "id": "chase_giles_01",
+      "speaker": "engineer",
+      "text": "It's through the door! It just took out the lower breakers—climb, Tomas!",
+      "emote": "urgent",
+      "direction": "Shouting over heavy footsteps while sprinting up metal stairs, breathless and alarmed",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/chase_giles_01.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "chase_okafor_01",
+      "speaker": "medic",
+      "text": "August, the lights are dying right under us! I can't see it—keep moving!",
+      "emote": "dread",
+      "direction": "Breathless, panicked doctor sprinting up dark metal grates, voice echoing in a tall stairwell",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/chase_okafor_01.mp3",
+      "minDuration": 4.9,
+      "choices": []
+    },
+    {
+      "id": "chase_giles_02",
+      "speaker": "engineer",
+      "text": "Don't look down! Keep yelling so I know you're behind me—two more decks!",
+      "emote": "urgent",
+      "direction": "Panting hard while climbing stairs, yelling back over his shoulder in panic",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/chase_giles_02.mp3",
+      "minDuration": 3.7,
+      "choices": []
+    },
+    {
+      "id": "chase_okafor_02",
+      "speaker": "medic",
+      "text": "It's right under the grating! Hurry—the top landing's right there!",
+      "emote": "dread",
+      "direction": "Strained, terrified shout while sprinting the last flights, out of breath",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/chase_okafor_02.mp3",
+      "minDuration": 3.7,
+      "choices": []
+    },
+    {
+      "id": "chase_giles_03",
+      "speaker": "engineer",
+      "text": "Whoa—get clear! The stairs just went!",
+      "emote": "urgent",
+      "direction": "Sudden shocked shout as steel grating collapses behind them, breathless relief and terror",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/chase_giles_03.mp3",
+      "minDuration": 2.6,
+      "choices": []
+    }
+  ]
+}

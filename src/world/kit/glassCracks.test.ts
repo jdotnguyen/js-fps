@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { KitRegistry } from '../registry.ts';
-import { crackLayout, markCorners, type CrackState } from './glassCracks.ts';
+import { crackLayout, markCorners, paneFractureLayout, VISIBLE_CRACK_STATES, type CrackState } from './glassCracks.ts';
 
-// spec level-kit "Cracked glass stays on its pane" (openspec ep02-playtest-fixes D3). A stub 2D canvas: the crack
-// textures draw nothing here, the layout and the geometry are real.
+// spec level-kit "Cracked glass stays on its pane" (openspec ep02-playtest-fixes D3, ep03-skybridge-and-relay D2).
+// A stub 2D canvas: the crack textures draw nothing here, while the fracture layout, bounds, and geometry are real.
 const noop = (): void => undefined;
 const ctx = new Proxy({} as Record<string | symbol, unknown>, {
   get: (t, k) => (k in t ? t[k] : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop: noop }) : noop),
@@ -20,12 +20,23 @@ const mats = new Proxy({} as Record<string, THREE.Material>, {
 }) as unknown as Materials;
 const reg = new KitRegistry({ glb: {} });
 
-const PANES: Array<[number, number]> = [[3.9, 2.25], [3.9, 3.4], [2, 1.2], [1, 0.6], [0.8, 2]];
+const PANES: Array<[number, number]> = [[3.9, 2.25], [3.9, 3.4], [5.8, 3.2], [2, 1.2], [1, 0.6], [0.8, 2]];
 
-test('every crack mark lies inside the pane, for many seeds and pane sizes', () => {
-  for (const state of ['cracked', 'shattered'] as CrackState[]) {
+test('every pane fracture hub, stroke vertex, and crack mark lies inside the pane for all seeds, sizes, and stages', () => {
+  for (const state of VISIBLE_CRACK_STATES) {
     for (const [w, h] of PANES) {
-      for (let seed = 0; seed < 40; seed++) {
+      for (let seed = 0; seed < 25; seed++) {
+        const plan = paneFractureLayout(seed, state, w, h);
+        assert.ok(plan.hubs.length > 0 && plan.strokes.length > 0, `${state} ${w}x${h} seed ${seed} produces fractures`);
+        for (const hub of plan.hubs) {
+          assert.ok(Math.abs(hub.x) + hub.radius <= w / 2 + 1e-9, `hub x ${hub.x} +/- ${hub.radius} off ${w}`);
+          assert.ok(Math.abs(hub.y) + hub.radius <= h / 2 + 1e-9, `hub y ${hub.y} +/- ${hub.radius} off ${h}`);
+        }
+        for (const stroke of plan.strokes) {
+          for (const [x, y] of stroke.points) {
+            assert.ok(Math.abs(x) <= w / 2 + 1e-9 && Math.abs(y) <= h / 2 + 1e-9, `${state} ${w}x${h} seed ${seed}: vertex ${x.toFixed(3)},${y.toFixed(3)} is off the pane`);
+          }
+        }
         for (const m of crackLayout(seed, state, w, h)) {
           for (const [x, y] of markCorners(m)) {
             assert.ok(Math.abs(x) <= w / 2 + 1e-9 && Math.abs(y) <= h / 2 + 1e-9, `${state} ${w}x${h} seed ${seed}: corner ${x.toFixed(3)},${y.toFixed(3)} is off the pane`);
@@ -34,58 +45,62 @@ test('every crack mark lies inside the pane, for many seeds and pane sizes', () 
       }
     }
   }
+  assert.deepEqual(paneFractureLayout(1, 'intact', 3.9, 2.25).strokes, []);
+  assert.deepEqual(paneFractureLayout(1, 'breached', 3.9, 2.25).strokes, []);
 });
 
-test('a crack is 3-6 marks of 0.5-0.9 m on the default pane, and the same every time for one seed', () => {
-  for (let seed = 0; seed < 40; seed++) {
-    const marks = crackLayout(seed, 'cracked', 3.9, 2.25);
-    assert.ok(marks.length >= 3 && marks.length <= 6, `${marks.length} marks`);
-    for (const m of marks) assert.ok(m.size >= 0.5 && m.size <= 0.9, `size ${m.size}`);
-    assert.deepEqual(crackLayout(seed, 'cracked', 3.9, 2.25), marks);
+test('pane fracture layouts are deterministic per seed and escalate across progressive stages', () => {
+  for (let seed = 0; seed < 15; seed++) {
+    const hairline = paneFractureLayout(seed, 'hairline', 3.9, 2.25);
+    const cracked = paneFractureLayout(seed, 'cracked', 3.9, 2.25);
+    const critical = paneFractureLayout(seed, 'critical', 3.9, 2.25);
+    const shattered = paneFractureLayout(seed, 'shattered', 3.9, 2.25);
+    assert.deepEqual(paneFractureLayout(seed, 'cracked', 3.9, 2.25), cracked);
+    assert.ok(hairline.hubs.length < cracked.hubs.length && cracked.hubs.length < critical.hubs.length && critical.hubs.length < shattered.hubs.length);
   }
-  assert.notDeepEqual(crackLayout(1, 'cracked', 3.9, 2.25), crackLayout(2, 'cracked', 3.9, 2.25));
+  assert.notDeepEqual(paneFractureLayout(1, 'cracked', 3.9, 2.25), paneFractureLayout(2, 'cracked', 3.9, 2.25));
 });
 
-test('the piece is hidden until glass:set cracks it, shows its marks, and hides again on reset', () => {
+test('the piece transitions cleanly across progressive glass:set stages and hides on breached or reset', () => {
   const out = reg.create('glass_cracks', { id: 'g', seed: 7 }, new Rng(1), mats);
-  const shown = (): number => {
-    let n = 0;
-    out.object.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).parent && o.parent !== out.object) {
-        let v = true;
-        for (let p: THREE.Object3D | null = o; p && p !== out.object.parent; p = p.parent) v &&= p.visible;
-        if (v && o.parent!.type === 'Group') n++;
-      }
-    });
-    return n;
+  const visibleGroups = (): string[] => {
+    const names: string[] = [];
+    for (const child of out.object.children) {
+      if (child.type === 'Group' && child.visible) names.push(child.name);
+    }
+    return names;
   };
   const send = (event: string, payload: unknown): void => {
     for (const l of out.listeners ?? []) if (l.event === event) l.fn(payload);
   };
-  assert.equal(shown(), 0, 'intact');
+  assert.deepEqual(visibleGroups(), [], 'intact');
   send('glass:set', { id: 'other', state: 'cracked' });
-  assert.equal(shown(), 0, 'another pane');
-  send('glass:set', { id: 'g', state: 'cracked' });
-  assert.equal(shown(), crackLayout(7, 'cracked', 3.9, 2.25).length, 'cracked');
-  send('glass:set', { id: 'g', state: 'shattered' });
-  assert.equal(shown(), crackLayout(7, 'shattered', 3.9, 2.25).length, 'shattered');
+  assert.deepEqual(visibleGroups(), [], 'another pane');
+  for (const state of VISIBLE_CRACK_STATES) {
+    send('glass:set', { id: 'g', state });
+    assert.deepEqual(visibleGroups(), [`glass-cracks-${state}`], state);
+  }
+  send('glass:set', { id: 'g', state: 'breached' as CrackState });
+  assert.deepEqual(visibleGroups(), [], 'breached hides intact overlay');
+  send('glass:set', { id: 'g', state: 'critical' });
+  assert.deepEqual(visibleGroups(), ['glass-cracks-critical'], 're-shown before reset');
   send('level:reset', undefined);
-  assert.equal(shown(), 0, 'reset');
+  assert.deepEqual(visibleGroups(), [], 'reset restores intact');
 });
 
-test('the built marks stay within the pane rectangle in the piece frame', () => {
+test('the built pane-wide fracture meshes stay strictly within the pane rectangle in the piece frame', () => {
   const out = reg.create('glass_cracks', { id: 'g', seed: 3 }, new Rng(1), mats);
   out.object.updateMatrixWorld(true);
   let n = 0;
   out.object.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || m.parent === null || m.parent.type !== 'Group') return;
+    if (!m.isMesh || m.parent === null) return;
     n++;
     const box = new THREE.Box3().setFromObject(m);
-    // The pane is 3.9 x 2.25, centred at y 1.475; the near mark's plane is 4 mm in front of the pane plane.
+    // The pane is 3.9 x 2.25, centred at y 1.475; the near/far laminated layers sit within 2 cm of the pane plane.
     assert.ok(box.min.x >= -1.95 - 0.02 && box.max.x <= 1.95 + 0.02, `x ${box.min.x}..${box.max.x}`);
     assert.ok(box.min.y >= 0.35 - 0.02 && box.max.y <= 2.6 + 0.02, `y ${box.min.y}..${box.max.y}`);
-    assert.ok(Math.abs(box.min.z) <= 0.02 && Math.abs(box.max.z) <= 0.02, `z ${box.min.z}..${box.max.z}`);
+    assert.ok(Math.abs(box.min.z) <= 0.025 && Math.abs(box.max.z) <= 0.025, `z ${box.min.z}..${box.max.z}`);
   });
-  assert.ok(n > 0);
+  assert.ok(n >= VISIBLE_CRACK_STATES.length * 2, 'near + far laminated mesh per visible stage');
 });

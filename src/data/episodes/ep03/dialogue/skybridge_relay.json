@@ -1,0 +1,113 @@
+{
+  "chapter": "skybridge_relay",
+  "lines": [
+    {
+      "id": "relay_giles_01",
+      "speaker": "engineer",
+      "text": "Easy across the glass, Tomas. 3,800 metres of ocean pressing on these ribs... Relay Dome's right ahead.",
+      "emote": "dread",
+      "direction": "Low, tense, hushed awe walking across a creaking underwater glass bridge",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_giles_01.mp3",
+      "minDuration": 10.2,
+      "choices": []
+    },
+    {
+      "id": "relay_hale_01",
+      "speaker": "director",
+      "text": "Step back from that console, Doctor. Tokyo placed an administrative hold on the surface relay for a reason. I will not compromise containment.",
+      "emote": "neutral",
+      "direction": "Cold, polished, defensive corporate administrator speaking over a sealed booth intercom, hiding strain",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/relay_hale_01.mp3",
+      "minDuration": 10.5,
+      "choices": []
+    },
+    {
+      "id": "relay_okafor_01",
+      "speaker": "medic",
+      "text": "Containment failed hours ago, Hale. Four years of approved-pending while you fed our crew to whatever was in those vaults. Lift the lock.",
+      "emote": "urgent",
+      "direction": "Low, controlled, devastating anger from a trauma surgeon confronting the man who got his staff killed",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_okafor_01.mp3",
+      "minDuration": 10.8,
+      "choices": []
+    },
+    {
+      "id": "relay_hale_02",
+      "speaker": "director",
+      "text": "Everything I authorized followed direct corporate protocol. Topside is monitoring telemetry right now—extraction clears as soon as this sector stabilizes.",
+      "emote": "urgent",
+      "direction": "Clipped, defensive rationalization beginning to fray at the edges over intercom",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/relay_hale_02.mp3",
+      "minDuration": 11.0,
+      "choices": []
+    },
+    {
+      "id": "relay_okafor_02",
+      "speaker": "medic",
+      "text": "Read your own relay audit, Director. The Halcyon stays docked. Topside isn't coming for you either.",
+      "emote": "dread",
+      "direction": "Quiet, flat, devastating certainty; no shouting",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_okafor_02.mp3",
+      "minDuration": 7.4,
+      "choices": []
+    },
+    {
+      "id": "relay_hale_03",
+      "speaker": "director",
+      "text": "No—no, they promised—wait, what is that in the vent?! Open the bulkhead! Okafor, open the booth—it's in here!",
+      "emote": "urgent",
+      "direction": "Composure shattering into raw, breathless terror as a monster crashes into his sealed booth",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/relay_hale_03.mp3",
+      "minDuration": 7.1,
+      "choices": []
+    },
+    {
+      "id": "relay_giles_02",
+      "speaker": "engineer",
+      "text": "Flood interlock held... God, the whole booth went under. Look—pressure loss dropped Hale's lockout on the relay console. Cut Tokyo's carrier, Tomas.",
+      "emote": "dread",
+      "direction": "Shaken, hushed stillness staring through intact glass at a flooded booth, then pointing quietly to the unlocked terminal",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_giles_02.mp3",
+      "minDuration": 12.6,
+      "choices": []
+    },
+    {
+      "id": "relay_okafor_03",
+      "speaker": "medic",
+      "text": "Hold is severed... all seven distress packets away. Look outside—the buoy's rising. Somebody topside is going to hear us.",
+      "emote": "neutral",
+      "direction": "Exhausted, quiet relief watching a blinking beacon ascend into dark ocean water",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_okafor_03.mp3",
+      "minDuration": 11.2,
+      "choices": []
+    },
+    {
+      "id": "relay_giles_03",
+      "speaker": "engineer",
+      "text": "Stairs are gone and the booth's flooded, so we're stuck up here awhile. Good news is the station cameras are live—let's keep eyes on Jay and Katie.",
+      "emote": "neutral",
+      "direction": "Weathered, quiet, steady determination in the silent dome after the storm",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_giles_03.mp3",
+      "minDuration": 8.4,
+      "choices": []
+    }
+  ]
+}
