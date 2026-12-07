@@ -462,6 +462,44 @@ export class NpcDirector {
   }
 
   /**
+   * A squadmate's scripted `shadow` mode (ep03-conservatory-overhaul D10, set by the Conservatory encounter): held and
+   * parked like `npcFollow { stay }`, crouched where he stops and walking low between spots (`shadowMove`), out of the
+   * follow AI's way. Off drops the crouch and hands him back to his AI. True when the mode changed.
+   */
+  setShadow(id: string, on: boolean): boolean {
+    const m = this.mateOf(id);
+    const a = this.actor(id, false);
+    if (!m || !a) return false;
+    if (on) {
+      this.hold(id);
+      this.parked.add(m.id);
+      a.followTarget(null);
+      a.resetPose('crouchWork');
+      a.body.crouchWalk = true;
+      return true;
+    }
+    a.body.crouchWalk = false;
+    if (!this.held.has(m.id)) {
+      a.resetPose(this.deps.squad?.restPose() ?? 'idle');
+      return true;
+    }
+    this.release(id);
+    return true;
+  }
+
+  /**
+   * In `shadow` mode: walk him low to `to` (nav routed) and turn to face `watch` there, watching it on the way; `instant`
+   * puts him there at once (a restore that left him out of the room).
+   */
+  shadowMove(id: string, to: P3, watch: P3, speed: number, instant = false): void {
+    const a = this.actor(id, false);
+    if (!a || !a.body.crouchWalk) return;
+    const look = new THREE.Vector3(watch.x, watch.y + 1.4, watch.z);
+    a.lookAt(() => look);
+    void a.moveTo(to, { speed, yaw: Math.atan2(-(watch.x - to.x), -(watch.z - to.z)), instant });
+  }
+
+  /**
    * A room scene ended early because Jay left (scene-presence): each NPC it directed drops its scripted look and any
    * gesture in flight, and stands in its base pose. Squadmates also go back to their own AI.
    */

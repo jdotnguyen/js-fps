@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import type { Aabb } from '../../actors/motor.ts';
-import type { P3 } from '../../ai/nav.ts';
+import { segmentHit, type Navigator, type P3 } from '../../ai/nav.ts';
+import type { Surface } from '../../actors/player.ts';
 import type { SoundName } from '../../audio/sounds.ts';
 import { loadStalker, type Stalker } from '../../render/fx/stalker.ts';
 import { DOME_CONSOLE, DOME_IRRIGATION_VALVE, DOME_O2_MANIFOLD, conservatoryDomeWaypoints } from '../kit/conservatory.ts';
 import { hearsFootstep } from './conservatory/hearing.ts';
 import { LIFT_CLIMB, liftClimbCues, type LiftClimbCue, type LiftClimbTimeline } from './conservatory/liftClimb.ts';
 import { rampMistFog } from './conservatory/mist.ts';
-import type { SetPiece, SetPieceInstance, SetPieceLevel } from './types.ts';
+import { ShadowPlanner, type ShadowEnv } from './conservatory/shadow.ts';
+import { STALKER_NAV, planStalkerRoute, routeLength, routeThrough, stalkerFloor } from './conservatory/stalkerPath.ts';
+import { WHISPER_LINES, Whispers } from './conservatory/whispers.ts';
+import type { SetPiece, SetPieceActors, SetPieceInstance, SetPieceLevel } from './types.ts';
 
 /**
  * Episode 3 Conservatory encounter set piece (`conservatoryEncounter`, openspec ep03-conservatory D3,
@@ -25,7 +29,11 @@ import type { SetPiece, SetPieceInstance, SetPieceLevel } from './types.ts';
  * - `stealth`: blind Stalker patrols the wooded pathways; it hears `player:footstep` by floor and gait
  *   (`conservatory/hearing.ts`, ep03-conservatory-overhaul D6); 15 s mist sprinklers mask footsteps (all but a close
  *   sprint) & bulkhead pressurization and white the dome out (`conservatory/mist.ts`, D7); loud noise in quiet windows
- *   alerts the Stalker (one-hit kill on contact).
+ *   alerts the Stalker (one-hit kill on contact). Its patrol (the `stalker_patrol_NN` anchors), alert and the tank lure
+ *   walk nav routes round the trees, and it waits where it is when it has none (`conservatory/stalkerPath.ts`, D11).
+ *   Giles splits off in `shadow` mode (D10): crouched, 8-14 m from the Stalker at the `cover_NN` anchors
+ *   (`conservatory/shadow.ts`), whispering hints (`conservatory/whispers.ts`). The Stalker never hears or catches him:
+ *   it listens only to `player:footstep` and catches only the player.
  * - `tank_blast` -> `cleared`: O2 manifold purge lures the Stalker beside the tank and ignites
  *   (`fire:ignite` + `conservatory:tank_blast`), seemingly killing it and unlocking `D_C01_B01`.
  */
@@ -79,6 +87,10 @@ declare module '../../core/events.ts' {
     'conservatory:walkpast_static': Record<string, never>;
     /** Where the static burst sounded: Giles's radio. The Stalker snaps toward it. */
     'conservatory:radio_heard': P3;
+    /** Giles's `shadow` mode (D10): on at stealth start, off on `cleared`, a reset or a restore. The session holds him. */
+    'conservatory:shadow': { active: boolean };
+    /** In `shadow` mode: crouch-walk Giles to `to` and face `watch` (the Stalker) there; `instant` puts him there. */
+    'conservatory:shadow_move': { to: P3; watch: P3; instant?: boolean };
     'door:unlock': { id: string };
     'checkpoint:reached': { id: string; label?: string };
   }
@@ -123,6 +135,20 @@ const LOBBY_BOX = { minX: -6, maxX: -2, minZ: -10.6, maxZ: -5.3 } as const;
 const SHAFT_TOP: P3 = { x: -2.85, y: 32.0, z: -5.4 };
 /** Where the Stalker stands once the walk-past has handed off (and after a restore to `stealth`). */
 const STEALTH_START_FALLBACK: P3 = { x: -11.0, y: 30.8, z: -36.0 };
+
+/**
+ * The patrol (D11): the room's `stalker_patrol_NN` anchors in walking order, a loop of the forest with a pass along the
+ * walkway on each side (01-04 are on the walkway, 05-12 in the forest). It starts from `stalker_patrol_08`.
+ */
+const PATROL_ORDER: readonly string[] = [8, 11, 7, 3, 9, 6, 2, 12, 5, 1, 10, 4].map((n) => `stalker_patrol_${String(n).padStart(2, '0')}`);
+/** Giles's cover spots (D10): `cover_01` on, each beside a trunk. */
+const COVER_ANCHOR = (n: number): string => `cover_${String(n).padStart(2, '0')}`;
+const MAX_COVER = 40;
+/** The walkway's deck is at the dome's origin height; the forest floor 1.2 m below. A player above this is up on it. */
+const WALKWAY_ABOVE = DOME_CENTER[1] - 0.6;
+const LOUD_SURFACES: ReadonlySet<Surface> = new Set(['grate', 'metal']);
+/** Giles is not in the dome when he is farther than this from its centre across (m), or this far off its height (m). */
+const SHADOW_AWAY = { radius: 36, height: 3 } as const;
 
 /** The bench talk once the player reaches the clearing, then the climb (D8: "after the sanctuary breather"). */
 export const BENCH_TALK: ReadonlyArray<{ at: number; line: string }> = [
@@ -234,10 +260,30 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       const tankFront = at('cons_tank', TANK_FRONT);
       const stealthStart = at('stalker_patrol_08', STEALTH_START_FALLBACK);
 
-      // Patrol on the forest floor only (the walkway is reached by ramps; nav-bound movement is D11's).
-      const patrol = conservatoryDomeWaypoints()
-        .filter((w) => w.ring === 'forest' || w.ring === 'clearing')
-        .map((w) => new THREE.Vector3(w.pos[0] + DOME_CENTER[0], w.pos[1] + DOME_CENTER[1], w.pos[2] + DOME_CENTER[2]));
+      // The patrol: the authored anchors (D11); a handle without them (tests) walks the kit's forest ring. Read on first use:
+      // the level registers its anchors after it attaches its set pieces.
+      const patrol: THREE.Vector3[] = [];
+      const patrolPoints = (): THREE.Vector3[] => {
+        if (patrol.length > 0) return patrol;
+        const authored = PATROL_ORDER.map((id) => level.anchor?.(id)?.pos ?? null).filter((p): p is THREE.Vector3 => p !== null);
+        if (authored.length >= 2) patrol.push(...authored.map((p) => p.clone()));
+        else {
+          for (const w of conservatoryDomeWaypoints()) {
+            if (w.ring === 'forest' || w.ring === 'clearing') patrol.push(new THREE.Vector3(w.pos[0] + DOME_CENTER[0], w.pos[1] + DOME_CENTER[1], w.pos[2] + DOME_CENTER[2]));
+          }
+        }
+        return patrol;
+      };
+      // Giles's cover spots, read on first use the same way.
+      const covers: P3[] = [];
+      const readCovers = (): void => {
+        if (covers.length > 0) return;
+        for (let n = 1; n <= MAX_COVER; n++) {
+          const a = level.anchor?.(COVER_ANCHOR(n));
+          if (a) covers.push({ x: a.pos.x, y: a.pos.y, z: a.pos.z });
+        }
+      };
+      const nav = (): Navigator | null => level.navGraph?.() ?? null;
 
       const unsubs: Array<() => void> = [];
       let state: ConservatoryState = 'breather';
@@ -277,6 +323,31 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       let strideTimer = 0;
       let stridePhase = 0;
       let caughtEmitted = false;
+      let patrolWait = 0;
+
+      // Its nav route (D11): the waypoints toward `routeGoal`, how far along, the re-plan clock, and no route (it waits).
+      let route: THREE.Vector3[] = [];
+      let routeCursor = 0;
+      let routeGoal: THREE.Vector3 | null = null;
+      let replanClock = 0;
+      let routeBlocked = false;
+
+      // Giles in `shadow` mode (D10), and his whispers.
+      let actors: SetPieceActors | null = null;
+      let shadowOn = false;
+      const planner = new ShadowPlanner(covers);
+      const whispers = new Whispers();
+      let lastStepSurface: Surface | null = null;
+      const shadowEnv: ShadowEnv = {
+        pathLength: (a, b) => {
+          const n = nav();
+          if (!n) return Math.hypot(b.x - a.x, b.z - a.z);
+          const p = n.findPath(a, b, { radius: 0.25 });
+          return p ? routeLength(a, p) : null;
+        },
+        // A trunk (any solid) across the line at chest height, Giles crouched behind it and the Stalker standing.
+        blocked: (a, b) => (level.colliders ? segmentHit(level.colliders, a.x, a.y + 1.0, a.z, b.x, b.y + 1.2, b.z) !== null : false),
+      };
 
       // ---------------------------------------------------------------- the lift doors (D8)
       let doors: { group: THREE.Object3D; left: THREE.Object3D | null; right: THREE.Object3D | null; restL: number; restR: number } | null | undefined;
@@ -368,8 +439,18 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         });
       };
 
+      /** Drop the nav route: the next `travel` plans afresh. */
+      const clearRoute = (): void => {
+        route = [];
+        routeCursor = 0;
+        routeGoal = null;
+        replanClock = 0;
+        routeBlocked = false;
+      };
+
       const placeStalker = (p: P3, visible: boolean): void => {
         stalkerPos.set(p.x, p.y, p.z);
+        clearRoute();
         if (stalker) {
           stalker.root.position.copy(stalkerPos);
           stalker.root.visible = visible;
@@ -380,7 +461,51 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       const alertStalkerTo = (target: P3, duration = 6.0, roar = true): void => {
         alertTarget = new THREE.Vector3(target.x, target.y, target.z);
         alertTimer = duration;
-        if (roar) emitSound('stalkerCatchRoar', { x: stalkerPos.x, y: stalkerPos.y + 1.4, z: stalkerPos.z }, 0.8, 1.05);
+        if (roar) {
+          // A new hunt plans at once; a trail it is already on re-plans on its own clock.
+          replanClock = 0;
+          emitSound('stalkerCatchRoar', { x: stalkerPos.x, y: stalkerPos.y + 1.4, z: stalkerPos.z }, 0.8, 1.05);
+        }
+      };
+
+      // ---------------------------------------------------------------- Giles's shadow mode (D10)
+
+      /** Stealth starts: Giles splits off (the session holds him crouched) and says so. */
+      const enterShadow = (): void => {
+        if (shadowOn) return;
+        shadowOn = true;
+        readCovers();
+        planner.reset();
+        whispers.reset();
+        level.events.emit('conservatory:shadow', { active: true });
+        level.events.emit('conservatory:bark', { id: WHISPER_LINES.split });
+        whispers.said();
+      };
+
+      const leaveShadow = (): void => {
+        if (!shadowOn) return;
+        shadowOn = false;
+        planner.reset();
+        level.events.emit('conservatory:shadow', { active: false });
+      };
+
+      /** Keep Giles in the band (a new spot when he or his spot leaves it), and whisper what the rules call for. */
+      const updateShadow = (dt: number, playerFeet: Readonly<P3> | undefined): void => {
+        if (!shadowOn) return;
+        const feet = actors?.feet('giles') ?? null;
+        if (feet) {
+          // Not in the dome at all (a jump or a restore left him where the level built him): plan from where the player
+          // stands and put him on his first spot at once.
+          const away = Math.hypot(feet.x - DOME_CENTER[0], feet.z - DOME_CENTER[2]) > SHADOW_AWAY.radius || Math.abs(feet.y - DOME_CENTER[1]) > SHADOW_AWAY.height;
+          const giles = away ? (havePlayer ? lastPlayer : domeWorld([0, -1.2, 0])) : feet;
+          const to = planner.update(dt, giles, stalkerPos, shadowEnv);
+          if (to) level.events.emit('conservatory:shadow_move', { to: { ...to }, watch: { x: stalkerPos.x, y: stalkerPos.y, z: stalkerPos.z }, ...(away ? { instant: true } : {}) });
+        }
+        if (state !== 'stealth') return;
+        const player = playerFeet ? { x: playerFeet.x, y: playerFeet.y, z: playerFeet.z } : null;
+        const onWalkway = player !== null && player.y > WALKWAY_ABOVE && lastStepSurface !== null && LOUD_SURFACES.has(lastStepSurface);
+        const rule = whispers.update(dt, { stalker: stalkerPos, stalkerYaw, player, playerOnWalkway: onWalkway, mistRemaining, hunting: alertTarget !== null });
+        if (rule) level.events.emit('conservatory:bark', { id: WHISPER_LINES[rule] });
       };
 
       /**
@@ -409,6 +534,7 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         level.events.emit('fire:ignite', { id: 'cons_tank_fire', delay: 0, grow: instant ? 0 : 0.4 });
         level.events.emit('door:unlock', { id: 'D_C01_B01' });
         if (stalker) stalker.root.visible = false;
+        leaveShadow();
         enterState('cleared', instant);
         if (!instant) {
           emitSound('conservatoryTankExplosion', TANK_WORLD, 1.0);
@@ -460,6 +586,18 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         }
       };
 
+      const inLobby = (p: P3): boolean => p.x > LOBBY_BOX.minX && p.x < LOBBY_BOX.maxX && p.z > LOBBY_BOX.minZ && p.z < LOBBY_BOX.maxZ;
+
+      /**
+       * The walk-past's points as the Stalker walks them (D9 with D11): legs out of the lift lobby as authored, the rest
+       * round the trees by the nav route, cut short where there is none. A handle without nav (tests) walks them straight.
+       */
+      const walkThrough = (from: P3, pts: readonly THREE.Vector3[]): THREE.Vector3[] => {
+        const n = nav();
+        if (!n) return [...pts];
+        return routeThrough(n, from, pts, (a) => inLobby(a)).map((p) => new THREE.Vector3(p.x, p.y, p.z));
+      };
+
       /** The doors have given: out it comes, toward the player (D9). */
       const startWalkpast = (): void => {
         walkPhase = 'emerge';
@@ -467,9 +605,12 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         phaseClock = 0;
         walkCursor = 0;
         lurePoint = null;
-        walkRoute = walkpastRoute(
-          [routePoint('lift_lobby_doors'), routePoint('lift_lobby_mid'), routePoint('lift_lobby_exit'), routePoint('lift_lobby_ramp_foot')],
-          havePlayer ? lastPlayer : null,
+        walkRoute = walkThrough(
+          SHAFT_TOP,
+          walkpastRoute(
+            [routePoint('lift_lobby_doors'), routePoint('lift_lobby_mid'), routePoint('lift_lobby_exit'), routePoint('lift_lobby_ramp_foot')],
+            havePlayer ? lastPlayer : null,
+          ),
         );
         placeStalker(SHAFT_TOP, true);
         enterState('reveal_cutscene');
@@ -498,8 +639,8 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         const beyond = new THREE.Vector3(lurePoint.x + dir.x * WALKPAST.beyond + side.x * 1.6, floorY, lurePoint.z + dir.z * WALKPAST.beyond + side.z * 1.6);
         walkRoute = [mid, beyond];
         // Still inside the lift lobby (the player met it there): the only way on is back out through the arch, wide of
-        // him, then down into the forest (until the Stalker paths on the nav mesh, D11).
-        if (stalkerPos.x > LOBBY_BOX.minX && stalkerPos.x < LOBBY_BOX.maxX && stalkerPos.z > LOBBY_BOX.minZ && stalkerPos.z < LOBBY_BOX.maxZ) {
+        // him, then down into the forest.
+        if (inLobby(stalkerPos)) {
           const exit = routePoint('lift_lobby_exit');
           const foot = routePoint('lift_lobby_ramp_foot');
           const aside = lastPlayer.x > exit.x ? -1.4 : 1.4;
@@ -507,6 +648,7 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           near.set(THREE.MathUtils.clamp(near.x, LOBBY_BOX.minX + 0.6, LOBBY_BOX.maxX - 0.6), stalkerPos.y, THREE.MathUtils.clamp(near.z, LOBBY_BOX.minZ + 0.8, LOBBY_BOX.maxZ - 0.8));
           walkRoute = [near, new THREE.Vector3(exit.x + aside, exit.y, exit.z), new THREE.Vector3(foot.x + aside, foot.y, foot.z), new THREE.Vector3(foot.x + aside, foot.y, foot.z - WALKPAST.beyond)];
         }
+        walkRoute = walkThrough(stalkerPos, walkRoute);
         walkCursor = 0;
         walkPhase = 'past';
         phaseClock = 0;
@@ -517,8 +659,25 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         level.events.emit('conservatory:walkpast_beat', { beat: 'done' });
         level.events.emit('conservatory:bark', { id: 'cons_giles_02' });
         alertTarget = null;
-        patrolCursor = 0;
+        startPatrol();
         enterState('stealth');
+        enterShadow();
+      };
+
+      /** The patrol picks up at the point nearest where the Stalker stands (on from it when it is already there). */
+      const startPatrol = (): void => {
+        let best = 0;
+        let bestD = Infinity;
+        patrolPoints().forEach((p, i) => {
+          const d = Math.hypot(p.x - stalkerPos.x, p.z - stalkerPos.z);
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        });
+        patrolCursor = bestD < 1 ? best + 1 : best;
+        patrolWait = 0;
+        clearRoute();
       };
 
       // ---------------------------------------------------------------- reset & restore
@@ -538,9 +697,12 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         pressurized = false;
         tankLureTimer = 0;
         patrolCursor = 0;
+        patrolWait = 0;
         alertTarget = null;
         alertTimer = 0;
         caughtEmitted = false;
+        lastStepSurface = null;
+        leaveShadow();
         placeStalker(stealthStart, false);
         setDoors(false, 0);
         level.events.emit('conservatory:lift_deck', { deck: 0 });
@@ -565,8 +727,10 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         } else if (p.state === 'stealth' || p.state === 'reveal_cutscene' || p.state === 'tank_blast') {
           // A walk-past or blast cannot be resumed halfway: both come back as the stealth they lead into or out of.
           enterState('stealth', true);
+          startPatrol();
           ensureStalkerLoaded();
           if (stalker) stalker.root.visible = true;
+          enterShadow();
         } else if (p.state === 'lift_climb') {
           startClimb();
         } else {
@@ -596,7 +760,9 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           emitSound('conservatoryValveHiss', VALVE_WORLD, 0.75);
         }),
         // Footsteps carry by floor and gait (D6): the walkway is loud, the soil quiet, the mist masks all but a close sprint.
+        // Only the player's steps: Giles's (and anyone else's) never reach it (D10).
         level.events.on('player:footstep', (step) => {
+          lastStepSurface = step.surface;
           if (state !== 'stealth' || caughtEmitted) return;
           if (!hearsFootstep(step, stalkerPos, mistRemaining > 0)) return;
           alertStalkerTo({ x: step.x, y: step.y, z: step.z }, FOOTSTEP_ALERT_SECONDS, alertTarget === null);
@@ -631,8 +797,10 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           const step = Math.min(dist, speed * dt);
           stalkerPos.x += (dx / dist) * step;
           stalkerPos.z += (dz / dist) * step;
-          // Down a ramp or up onto the walkway: the height follows the ground covered.
-          stalkerPos.y += (target.y - stalkerPos.y) * (step / dist);
+          // Down a ramp or up onto the walkway: its feet stay on the floor under it, or (no colliders) the height follows
+          // the ground covered.
+          const floor = level.colliders ? stalkerFloor(level.colliders, stalkerPos.x, stalkerPos.z, Math.max(stalkerPos.y, target.y)) : null;
+          stalkerPos.y = floor ?? stalkerPos.y + (target.y - stalkerPos.y) * (step / dist);
           stalkerYaw = Math.atan2(dx, dz);
         }
         strideTimer -= dt;
@@ -648,6 +816,48 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           stalker.rig.update(dt);
         }
         return dist;
+      };
+
+      /** Stand where it is, working the air (no route, D11). */
+      const holdStill = (dt: number): void => {
+        if (!stalker) return;
+        stalker.root.position.copy(stalkerPos);
+        stalker.rig.setPose('standing_prowl');
+        stalker.rig.update(dt);
+      };
+
+      /**
+       * Walk toward `goal` along the nav route (D11), re-planning when the goal moves on (at most every
+       * `STALKER_NAV.replan` s). Returns the distance left along the route, 0 once its end is reached, or -1 while it has
+       * no route and waits where it stands. A handle without nav (tests) walks straight.
+       */
+      const travel = (goal: P3, speed: number, dt: number): number => {
+        const n = nav();
+        if (!n) return moveStalkerToward(goal instanceof THREE.Vector3 ? goal : new THREE.Vector3(goal.x, goal.y, goal.z), speed, dt);
+        replanClock -= dt;
+        const moved = !routeGoal || Math.hypot(routeGoal.x - goal.x, routeGoal.z - goal.z) > STALKER_NAV.retarget;
+        if (moved && (!routeGoal || replanClock <= 0)) {
+          replanClock = STALKER_NAV.replan;
+          routeGoal = new THREE.Vector3(goal.x, goal.y, goal.z);
+          const r = planStalkerRoute(n, stalkerPos, goal);
+          route = r ? r.map((p) => new THREE.Vector3(p.x, p.y, p.z)) : [];
+          routeCursor = 0;
+          routeBlocked = r === null;
+        }
+        if (routeBlocked) {
+          holdStill(dt);
+          return -1;
+        }
+        let next = route[routeCursor];
+        while (next && Math.hypot(next.x - stalkerPos.x, next.z - stalkerPos.z) < 0.1) next = route[++routeCursor];
+        if (!next) {
+          holdStill(dt);
+          return 0;
+        }
+        moveStalkerToward(next, speed, dt);
+        let left = Math.hypot(next.x - stalkerPos.x, next.z - stalkerPos.z);
+        for (let i = routeCursor + 1; i < route.length; i++) left += Math.hypot(route[i]!.x - route[i - 1]!.x, route[i]!.z - route[i - 1]!.z);
+        return left;
       };
 
       /** Walk the current route; true once its last point is reached. */
@@ -762,10 +972,13 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
             }
           }
 
+          // Giles keeps his distance and whispers (D10).
+          updateShadow(dt, playerFeet);
+
           // 3. Acoustic bright-light blind-Stalker stealth loop
           if (state === 'stealth') {
             if (playerFeet) {
-              // Hearing runs on `player:footstep` (above); here only contact.
+              // Hearing runs on `player:footstep` (above); here only contact, and only with the player, never Giles (D10).
               const distToPlayer = Math.hypot(playerFeet.x - stalkerPos.x, playerFeet.z - stalkerPos.z);
               // One-hit kill on contact during stealth
               if (distToPlayer <= CATCH_RADIUS && !caughtEmitted) {
@@ -778,12 +991,21 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
 
             if (alertTarget) {
               alertTimer -= dt;
-              const rem = moveStalkerToward(alertTarget, 5.2, dt);
-              if (rem < 0.6 || alertTimer <= 0) alertTarget = null;
-            } else if (patrol.length > 0) {
+              const rem = travel(alertTarget, 5.2, dt);
+              if ((rem >= 0 && rem < 0.6) || alertTimer <= 0) {
+                alertTarget = null;
+                clearRoute();
+              }
+            } else if (patrolPoints().length > 0) {
               const wp = patrol[patrolCursor % patrol.length]!;
-              const rem = moveStalkerToward(wp, 2.2, dt);
-              if (rem < 0.7) patrolCursor++;
+              const rem = travel(wp, 2.2, dt);
+              // Reached, or no route there for a while: on to the next point.
+              patrolWait = rem < 0 ? patrolWait + dt : 0;
+              if ((rem >= 0 && rem < 0.7) || patrolWait >= STALKER_NAV.patrolWait) {
+                patrolCursor++;
+                patrolWait = 0;
+                clearRoute();
+              }
             }
             return;
           }
@@ -791,13 +1013,16 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           // 4. O2 tank purge lure & detonation climax
           if (state === 'tank_blast') {
             tankLureTimer -= dt;
-            moveStalkerToward(new THREE.Vector3(tankFront.x, tankFront.y, tankFront.z), 5.6, dt);
+            travel(tankFront, 5.6, dt);
             if (tankLureTimer <= 0) {
               detonateTank(false);
             }
           }
         },
         reset,
+        setActors(a) {
+          actors = a;
+        },
         dispose() {
           if (disposed) return;
           disposed = true;

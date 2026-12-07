@@ -38,9 +38,9 @@ Browser checks use your own `npm run playtest:serve` copy with `?level=stairwell
 
 - [x] 5.1 Add `soil` to `SurfaceMaterial` and to the footstep sounds (per `docs/audio-assets.md`). Use it for the dome floor collider. Verify: the typecheck passes; browser check that soil steps sound soft. `[skill: threejs-audio-generator]` for the soil step samples, if none fit
 - [x] 5.2 Replace the encounter's position-delta hearing with `player:footstep` and a surface Ãƒâ€” gait radius table, with the mist rules (D6). Verify: unit tests for the spec orderings (walkway louder than soil; crouch < walk < sprint; sprinting within 2 m in mist is heard).
-- [ ] 5.3 Move the Stalker's patrol, alert and lure onto `navGraph().findPath` with authored patrol anchors and a wait-on-no-path fallback (D11). Verify: a unit test that a path to a point behind a trunk avoids every solid collider; browser check that it never walks through a tree on `?jump=conservatory_stealth`.
+- [x] 5.3 Move the Stalker's patrol, alert and lure onto `navGraph().findPath` with authored patrol anchors and a wait-on-no-path fallback (D11). Verify: a unit test that a path to a point behind a trunk avoids every solid collider; browser check that it never walks through a tree on `?jump=conservatory_stealth`.
 - [x] 5.4 Add the room-fog hooks: `SetPieceLevel.setFogVolume` and a `setRoomFog` `FogExp2` override that lerps and is restored on reset. Add the dome's dormant `smoke` volume and ramp both on mist start and stop (D7). Verify: a unit test that the override restores on `level:reset`; browser check of the whiteout (about 3-4 m) and the clear-out on High and on Low. `[skill: threejs-aaa-graphics-builder]`
-- [ ] 5.5 Add Giles's scripted `shadow` mode (D10): crouched move pose, authored `cover` anchors, scoring for the 8-14 m band and a blocker, re-plan at most every 1.5 s, and exclusion from the Stalker's hearing and catching. Verify: unit tests that the chosen spot lies in the band when one exists, that he re-plans when he leaves it, and that he never triggers alert or catch; browser check on `?jump=conservatory_stealth`. `[skill: threejs-gameplay-systems]`
+- [x] 5.5 Add Giles's scripted `shadow` mode (D10): crouched move pose, authored `cover` anchors, scoring for the 8-14 m band and a blocker, re-plan at most every 1.5 s, and exclusion from the Stalker's hearing and catching. Verify: unit tests that the chosen spot lies in the band when one exists, that he re-plans when he leaves it, and that he never triggers alert or catch; browser check on `?jump=conservatory_stealth`. `[skill: threejs-gameplay-systems]`
 
 ## 6. Beats, cutscenes and dialogue (Opus, medium)
 
@@ -52,7 +52,7 @@ Browser checks use your own `npm run playtest:serve` copy with `?level=stairwell
 
 ## 7. Spec and docs upkeep (Sonnet, low)
 
-- [ ] 7.1 Update `docs/episode-roadmap.md` Episode 3 beat 4 (the lift-shaft arrival, Giles splits off, the blinding mist) and `docs/PLAYTEST.md` (new jumps and what each lands on). Verify: the docs name every new jump.
+- [x] 7.1 Update `docs/episode-roadmap.md` Episode 3 beat 4 (the lift-shaft arrival, Giles splits off, the blinding mist) and `docs/PLAYTEST.md` (new jumps and what each lands on). Verify: the docs name every new jump.
 
 ## 8. Integration (Opus, medium)
 

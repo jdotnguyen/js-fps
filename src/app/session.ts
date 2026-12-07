@@ -1859,6 +1859,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           }
         },
         onToast: (title, detail) => toasts?.show(title, detail),
+        // Giles's stealth shadow mode (ep03-conservatory-overhaul D10): held crouched, walking low between cover spots.
+        shadow: {
+          set: (on) => void npcs?.setShadow('giles', on),
+          move: (to, watch, speed, instant) => npcs?.shadowMove('giles', to, watch, speed, instant),
+        },
       });
       cleanups.push(offConservatory);
 
@@ -2046,6 +2051,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     scene.add(npcs.group, npcs.fx);
     // Creature kill attackers a set piece owns (the freight Stalker, stalker-motion-and-kills D8).
     for (const a of level?.killAttackers() ?? []) npcs.registerAttacker(a.id, a.get);
+    // Where people stand, for set pieces that watch them (the Conservatory keeps Giles near its Stalker, D10).
+    level?.setSetPieceActors({
+      feet: (id) => {
+        if (npcs?.isSquad(id)) return npcs.squadFeet(id === 'engineer' ? 'giles' : id === 'medic' ? 'okafor' : (id as 'giles' | 'okafor'));
+        const p = npcs?.actor(id, false)?.position;
+        return p ? { x: p.x, y: p.y, z: p.z } : null;
+      },
+    });
     // Let the player's gunshots spurt blood and flinch the scripted R10 door-pry creature (with arms locked to the door).
     enemies.director.setCosmeticTargets(() => {
       if (!level || level.currentRoomId() !== 'R10' || (level.doorOpenness('D_R09_R10') ?? 0) <= 0.08) return [];

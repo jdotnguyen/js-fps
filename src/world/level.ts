@@ -60,7 +60,7 @@ import { addMurkTo } from '../render/water/murk.ts';
 import { FloatingJunk } from '../render/water/junk.ts';
 import { applySteadyLights, CAPTURE_LAYER, steadyPatternValue, type CaptureHost } from '../render/roomCaptures.ts';
 import { BOUNCE_SHARE, lerpSh, normaliseProbe } from '../render/roomLightProbe.ts';
-import { SET_PIECES, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel, type SetPiecePhysics } from './setpieces/index.ts';
+import { SET_PIECES, type SetPieceActors, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel, type SetPiecePhysics } from './setpieces/index.ts';
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
 import { tipPose, type TipPlan } from '../ai/killTip.ts';
 import { overlapsPlayer, throwImpulse, throwSeconds, throwTrack, type PropTumble } from './propThrow.ts';
@@ -1588,6 +1588,11 @@ export class Level implements World, CaptureHost {
   /** Hand the set pieces the physics they may use, once it has loaded with interaction on (null: none). */
   setPhysics(physics: SetPiecePhysics | null): void {
     for (const piece of this.setPieces) piece.setPhysics?.(physics);
+  }
+
+  /** Hand the set pieces the session's people once they are built (null: none); see `SetPieceActors`. */
+  setSetPieceActors(actors: SetPieceActors | null): void {
+    for (const piece of this.setPieces) piece.setActors?.(actors);
   }
 
   /** Place a piece: dynamic parts join the room group, static meshes wait for merging. */

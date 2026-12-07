@@ -638,6 +638,41 @@ export class Animator {
     done();
   }
 
+  // ---------------------------------------------------------------- crouched walk (ep03-conservatory-overhaul D10)
+
+  /**
+   * Walk low (Giles shadowing the Conservatory's Stalker): on the move the hips drop and the knees and hips bend, the
+   * trunk leaning forward over them, on top of whatever walk runs. Standing still the body's own pose holds the crouch
+   * (`crouchWork`), so the layer fades out with the speed.
+   */
+  crouchWalk = false;
+  private crouchW = 0;
+  /** The layer at full weight: hip flexion (deg; the knee bends twice it, the ankle levels the foot), pelvis drop (m). */
+  static readonly CROUCH_WALK = { hip: 42, drop: 0.2, spine: -14, chest: -8, head: 14, fade: 0.35, fullSpeed: 0.6 } as const;
+
+  private applyCrouchWalk(dt: number): void {
+    const c = Animator.CROUCH_WALK;
+    const want = this.crouchWalk && !this.creature && !this.twitchy && !this.oneShot && !this.seq ? THREE.MathUtils.clamp(this.speed / c.fullSpeed, 0, 1) : 0;
+    const step = dt / c.fade;
+    this.crouchW = want > this.crouchW ? Math.min(want, this.crouchW + step) : Math.max(want, this.crouchW - step);
+    const w = this.crouchW;
+    if (w < 1e-3) return;
+    for (const s of ['L', 'R'] as const) {
+      this.add(`thigh_${s}`, c.hip * w, 0, 0);
+      this.add(`shin_${s}`, -2 * c.hip * w, 0, 0);
+      this.add(`foot_${s}`, c.hip * w, 0, 0);
+    }
+    this.add('spine', c.spine * w, 0, 0);
+    this.add('chest', c.chest * w, 0, 0);
+    this.add('head', c.head * w, 0, 0);
+    this.bob.y -= c.drop * w;
+  }
+
+  /** How far the crouched walk is on now (0..1; tests). */
+  get crouchWalkWeight(): number {
+    return this.crouchW;
+  }
+
   /** The hurt leg of the wounded carriage (D9): its limp clip (`limpL`/`limpR` activity) replaces the walk. Null walks as usual. */
   carriageLimp: Side | null = null;
   private limpSet: MotionSet | null = null;
@@ -1026,6 +1061,7 @@ export class Animator {
       this.updateHold(dt);
     }
     this.updateGait(dt, mocapActive);
+    this.applyCrouchWalk(dt);
     if (this.perf) {
       if (this.speed > 0.25) {
         // Moving cuts a standing performance straight into the gait with no standing pause (design D8).

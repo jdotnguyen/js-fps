@@ -283,7 +283,7 @@ test('the walk-past pauses beside the player, turns to the static from the radio
   assert.equal(states.at(-1), 'stealth');
   assert.ok(closest > 1.45, `it never touches the player on the way past (${closest} m)`);
   assert.equal(caught, 0);
-  assert.equal(barks.at(-1), 'cons_giles_02');
+  assert.deepEqual(barks.slice(-2), ['cons_giles_02', 'cons_giles_whisper_split'], 'Giles whispers, then splits off');
   inst.dispose();
 });
 
@@ -326,25 +326,109 @@ test('the walk-past route stops short of a player beside it and never walks thro
     const pts = walkpastRoute(route, player);
     const end = pts.at(-1)!;
     const gap = Math.hypot(end.x - player.x, end.z - player.z);
-    assert.ok(Math.abs(gap - WALKPAST.pauseFromPlayer) < 0.3, );
+    assert.ok(Math.abs(gap - WALKPAST.pauseFromPlayer) < 0.3, `pauses ${WALKPAST.pauseFromPlayer} m from a player at ${player.x},${player.z} (${gap.toFixed(2)} m)`);
     assert.ok(near(pts, player) > WALKPAST.pauseFromPlayer - 0.3, 'never walks through him');
   }
 });
 
-test('the walk-past route stops short of a player beside it and never walks through him', () => {
-  const route = [{ x: -2.85, y: 32, z: -7 }, { x: -4, y: 32, z: -8.2 }, { x: -4, y: 32, z: -12.4 }, { x: -4, y: 30.8, z: -18.6 }];
-  const near = (pts: { x: number; z: number }[], p: { x: number; z: number }) => {
-    let m = Infinity;
-    for (let i = 1; i < pts.length; i++) {
-      for (let t = 0; t <= 1; t += 0.05) m = Math.min(m, Math.hypot(pts[i - 1]!.x + (pts[i]!.x - pts[i - 1]!.x) * t - p.x, pts[i - 1]!.z + (pts[i]!.z - pts[i - 1]!.z) * t - p.z));
-    }
-    return m;
+// ------------------------------------------------------------------ Giles's shadow mode (ep03-conservatory-overhaul D10)
+
+test('Giles shadows the Stalker in stealth: on at its start, spots in the 8-14 m band, off on clear, reset and restore', async () => {
+  const { level, events } = fakeLevel(true);
+  // Cover spots in a ring round the forest (as the room's `cover_NN` anchors are).
+  const covers = Array.from({ length: 16 }, (_, i) => ({ x: 4 + Math.cos((i / 16) * Math.PI * 2) * 14, y: 30.8, z: -40 + Math.sin((i / 16) * Math.PI * 2) * 14 }));
+  const shadow: boolean[] = [];
+  const moves: Array<{ to: { x: number; z: number }; watch: { x: number; z: number } }> = [];
+  const barks: string[] = [];
+  let caught = 0;
+  let roars = 0;
+  events.on('conservatory:shadow', (e) => shadow.push(e.active));
+  events.on('conservatory:shadow_move', (e) => moves.push(e));
+  events.on('conservatory:bark', (e) => barks.push(e.id));
+  events.on('conservatory:caught', () => caught++);
+  events.on('conservatory:sound', (e) => {
+    if (e.sound === 'stalkerCatchRoar') roars++;
+  });
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const inst = createConservatoryEncounter({ loadModel: async () => stalker as never }).attach(level)!;
+  // The level registers its anchors after it attaches its set pieces: the encounter reads them on first use.
+  level.anchor = (id) => {
+    const m = /^cover_(\d\d)$/.exec(id);
+    const c = m ? covers[Number(m[1]) - 1] : undefined;
+    return c ? { pos: new THREE.Vector3(c.x, c.y, c.z), yaw: 0 } : null;
   };
-  for (const player of [{ x: -4, y: 32, z: -11.5 }, { x: -4, y: 31.4, z: -16 }, { x: 1, y: 30.8, z: -35.7 }, { x: 12, y: 30.8, z: -30 }]) {
-    const pts = walkpastRoute(route, player);
-    const end = pts.at(-1)!;
-    const gap = Math.hypot(end.x - player.x, end.z - player.z);
-    assert.ok(Math.abs(gap - WALKPAST.pauseFromPlayer) < 0.3, `pauses ${WALKPAST.pauseFromPlayer} m from a player at ${player.x},${player.z} (${gap.toFixed(2)} m)`);
-    assert.ok(near(pts, player) > WALKPAST.pauseFromPlayer - 0.3, 'never walks through him');
+  let giles = { x: 1.9, y: 30.8, z: -35.5 };
+  inst.setActors?.({ feet: (id) => (id === 'giles' ? giles : null) });
+
+  events.emit('conservatory:restore', { state: 'stealth' });
+  await new Promise((r) => setTimeout(r, 0)); // the model loads
+  assert.deepEqual(shadow, [true], 'a restore to stealth (the conservatory_stealth jump) enters shadow mode');
+  assert.equal(barks.at(-1), 'cons_giles_whisper_split', 'and he says he is splitting off');
+
+  // The Stalker patrols; he walks to each spot he is sent to (here: arrives at once).
+  const far = { x: 30, y: 32, z: -40 };
+  for (let i = 0; i < 600; i++) {
+    inst.update?.(0.1, far);
+    const m = moves.at(-1);
+    if (m) giles = { x: m.to.x, y: 30.8, z: m.to.z };
   }
+  assert.ok(moves.length >= 2, `he moves as the Stalker does (${moves.length} moves)`);
+  for (const m of moves) {
+    const d = Math.hypot(m.to.x - m.watch.x, m.to.z - m.watch.z);
+    assert.ok(d >= 8 && d <= 14, `each spot is in the band from the Stalker (${d.toFixed(1)} m)`);
+  }
+
+  // Under its nose: the Stalker never hears or catches him (it listens to the player's steps, and catches the player).
+  const before = { moves: moves.length };
+  for (let i = 0; i < 100; i++) {
+    // Wherever the Stalker is now, put Giles on it.
+    giles = { x: stalker.root.position.x + 0.3, y: 30.8, z: stalker.root.position.z };
+    inst.update?.(0.05, far);
+  }
+  assert.equal(caught, 0, 'Giles is never caught');
+  assert.equal(roars, 0, 'and never alerts it');
+  assert.ok(moves.length > before.moves, 'he gets clear again');
+
+  events.emit('conservatory:restore', { state: 'cleared' });
+  assert.equal(shadow.at(-1), false, 'the blast restore (cleared) ends it');
+  events.emit('conservatory:restore', { state: 'stealth' });
+  assert.equal(shadow.at(-1), true);
+  events.emit('level:reset', {});
+  assert.equal(shadow.at(-1), false, 'a reset ends it');
+  events.emit('conservatory:restore', { state: 'stealth' });
+  events.emit('conservatory:restore', { state: 'breather' });
+  assert.deepEqual(shadow.slice(-2), [true, false], 'a restore to an earlier state ends it');
+  inst.dispose();
+});
+
+test('the tank blast ends shadow mode', () => {
+  const { level, events } = fakeLevel(true);
+  const shadow: boolean[] = [];
+  events.on('conservatory:shadow', (e) => shadow.push(e.active));
+  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  events.emit('conservatory:restore', { state: 'stealth', pressurized: true });
+  events.emit('conservatory:ignite_tank', {});
+  for (let i = 0; i < Math.ceil((TANK_LURE_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 30, y: 32, z: -40 });
+  assert.deepEqual(shadow, [true, false]);
+  inst.dispose();
+});
+
+test('a restore that left Giles out of the dome puts him on his first spot at once; in it he walks', () => {
+  const { level, events } = fakeLevel(true);
+  level.anchor = (id) => (id === 'cover_01' ? { pos: new THREE.Vector3(1, 30.8, -40), yaw: 0 } : id === 'cover_02' ? { pos: new THREE.Vector3(-1, 30.8, -30), yaw: 0 } : null);
+  const moves: Array<{ instant?: boolean }> = [];
+  events.on('conservatory:shadow_move', (e) => moves.push(e));
+  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  let giles = { x: 0, y: 0, z: 0 };
+  inst.setActors?.({ feet: () => giles });
+  events.emit('conservatory:restore', { state: 'stealth' });
+  inst.update?.(0.1, { x: 1.06, y: 30.8, z: -35.66 });
+  assert.equal(moves.length, 1);
+  assert.equal(moves[0]!.instant, true, 'out of the room (where the level built him): placed');
+  events.emit('conservatory:restore', { state: 'stealth' });
+  giles = { x: 2, y: 30.8, z: -36 };
+  inst.update?.(0.1, { x: 1.06, y: 30.8, z: -35.66 });
+  assert.equal(moves.length, 2);
+  assert.equal(moves[1]!.instant, undefined, 'in the dome: he walks');
+  inst.dispose();
 });

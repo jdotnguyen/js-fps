@@ -2474,6 +2474,20 @@ export class Humanoid {
     return this.carriageNow;
   }
 
+  /** Walk low, hips dropped and knees bent (`Animator.crouchWalk`; ep03-conservatory-overhaul D10, Giles's shadow mode). */
+  get crouchWalk(): boolean {
+    return this.animator.crouchWalk;
+  }
+
+  set crouchWalk(on: boolean) {
+    this.animator.crouchWalk = on;
+  }
+
+  /** How far the crouched walk is on now (0..1; tests). */
+  get crouchWalkWeight(): number {
+    return this.animator.crouchWalkWeight;
+  }
+
   /** How far the carriage's guard is on now (0..1; tests). */
   get guardWeight(): number {
     return this.animator.guardWeight;

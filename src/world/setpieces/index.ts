@@ -6,7 +6,7 @@ import { relayClimax } from './relayClimax.ts';
 import { stairwellChase } from './stairwellChase.ts';
 import type { SetPiece } from './types.ts';
 
-export type { SetPiece, SetPieceBodyModels, SetPieceInstance, SetPieceLevel, SetPiecePhysics, SetPiecePusher } from './types.ts';
+export type { SetPiece, SetPieceActors, SetPieceBodyModels, SetPieceInstance, SetPieceLevel, SetPiecePhysics, SetPiecePusher } from './types.ts';
 
 /**
  * Every set piece, attached in this order once a level's rooms are built (content-layout spec, design D7). Kept by

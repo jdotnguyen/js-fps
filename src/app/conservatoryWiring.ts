@@ -3,6 +3,7 @@ import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import type { ConservatoryRestorePayload } from '../world/setpieces/conservatoryEncounter.ts';
+import { SHADOW } from '../world/setpieces/conservatory/shadow.ts';
 
 /**
  * Runtime session wiring for Episode 3's Conservatory encounter (`conservatoryEncounter`,
@@ -10,8 +11,9 @@ import type { ConservatoryRestorePayload } from '../world/setpieces/conservatory
  *
  * Routes positional dome audio (and Giles's radio static, from his handheld), runs the breather's calm music until the
  * first bang from the lift shaft, manages the 15 s white-noise mist sprinkler audio loop, locks player movement during
- * the walk-past, chains Giles's and Okafor's entry lines, tells the encounter where the walk-past's static sounded, and
- * triggers the death/checkpoint-restart handler on contact.
+ * the walk-past, chains Giles's and Okafor's entry lines, tells the encounter where the walk-past's static sounded,
+ * holds and moves Giles in his stealth `shadow` mode (ep03-conservatory-overhaul D10; his whispers are barks, said at his
+ * position as local lines), and triggers the death/checkpoint-restart handler on contact.
  */
 
 export interface ConservatoryLoopHandle {
@@ -52,6 +54,16 @@ export interface ConservatoryWiringDeps {
   onReset?: () => void;
   /** Show a subtle HUD toast on mist activation or encounter clear. */
   onToast?: (title: string, detail: string) => void;
+  /**
+   * Giles's `shadow` mode (ep03-conservatory-overhaul D10): hold him crouched (`set(true)`), walk him low to a spot facing
+   * the Stalker (`move`), hand him back to his AI (`set(false)`). Only the encounter's events drive it.
+   */
+  shadow?: ConservatoryShadowTarget;
+}
+
+export interface ConservatoryShadowTarget {
+  set(on: boolean): void;
+  move(to: { x: number; y: number; z: number }, watch: { x: number; y: number; z: number }, speed: number, instant: boolean): void;
 }
 
 const DOME_MIST_POS = new THREE.Vector3(4.0, 37.5, -40.0);
@@ -66,12 +78,20 @@ export const CONSERVATORY_BARK_CHAINS: Readonly<Record<string, readonly string[]
 const CALM_MUSIC = { gain: 0.55, fadeIn: 3.0, fadeOut: 2.5 } as const;
 
 export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
-  const { events, audio, isPlaying, sayLine, radioAt, onCutsceneChange, onCaught, onReset, onToast } = deps;
+  const { events, audio, isPlaying, sayLine, radioAt, onCutsceneChange, onCaught, onReset, onToast, shadow } = deps;
 
   let mistLoop: ConservatoryLoopHandle | null = null;
   let calmMusic: ConservatoryLoopHandle | null = null;
   let cutsceneActive = false;
   let breatherToken = 0;
+  let shadowing = false;
+
+  /** Into or out of Giles's shadow mode; out only lets go of him when the mode had him (never a scene's hold). */
+  const setShadow = (on: boolean): void => {
+    if (shadowing === on) return;
+    shadowing = on;
+    shadow?.set(on);
+  };
 
   const stopMistLoop = (withSputter = false): void => {
     if (!mistLoop) return;
@@ -104,6 +124,7 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
     stopMistLoop(false);
     stopCalmMusic(0.3);
     setCutscene(false);
+    setShadow(false);
     onReset?.();
   };
 
@@ -198,6 +219,10 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
       if (!silent && state === 'cleared') {
         onToast?.('Conservatory cleared', 'Skybridge bulkhead unlocked');
       }
+    }),
+    events.on('conservatory:shadow', ({ active }) => setShadow(active)),
+    events.on('conservatory:shadow_move', ({ to, watch, instant }) => {
+      if (shadowing) shadow?.move(to, watch, SHADOW.speed, instant === true);
     }),
     events.on('conservatory:caught', () => {
       breatherToken++;

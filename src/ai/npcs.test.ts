@@ -733,3 +733,32 @@ test('spawn can lay down a body: a dead, posed corpse, replaced by a second spaw
   await npcs.command('spawn', { npc: 'nurse', kind: 'lab', at: [0, 0, 3] });
   assert.equal(npcs.actor('nurse')!.body.alive, true, 'a plain spawn still stands');
 });
+
+// ep03-conservatory-overhaul D10: Giles's scripted shadow mode holds him out of the follow AI, crouched, walks him low to
+// each spot facing the Stalker, and hands him back to his AI when it ends, with no sequence running.
+test('shadow mode: held and parked crouched, walks low to a spot facing what he watches, released when it ends', () => {
+  const { npcs, squad } = setup({ squad: true, running: () => false });
+  const giles = squad!.mate('engineer');
+  const a = npcs.actor('giles')!;
+  a.place({ x: 0, y: 0, z: 2 }, 0);
+  assert.equal(npcs.setShadow('giles', true), true);
+  assert.equal(giles.scripted, true, 'held out of the follow AI');
+  assert.equal(npcs.isParked('engineer'), true, 'kept between scenes');
+  assert.equal(a.body.crouchWalk, true);
+  assert.equal(a.basePose, 'crouchWork', 'crouched where he stops');
+
+  npcs.shadowMove('giles', { x: 0, y: 0, z: -4 }, { x: 0, y: 0, z: -9 }, 1.5);
+  let crouched = 0;
+  for (let i = 0; i < 600; i++) {
+    squad!.update(1 / 60, null);
+    npcs.update(1 / 60, null);
+    crouched = Math.max(crouched, a.body.crouchWalkWeight);
+  }
+  assert.ok(Math.hypot(a.position.x, a.position.z + 4) < 0.6, `he reaches the spot (${a.position.x.toFixed(2)},${a.position.z.toFixed(2)})`);
+  assert.ok(crouched > 0.5, 'walking low on the way');
+  assert.equal(giles.scripted, true, 'still held with no sequence running');
+
+  assert.equal(npcs.setShadow('giles', false), true);
+  assert.equal(giles.scripted, false, 'back to his AI');
+  assert.equal(a.body.crouchWalk, false);
+});

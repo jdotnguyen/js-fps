@@ -76,10 +76,21 @@ export interface SetPiecePusher {
   destroy(): void;
 }
 
+/**
+ * The people a set piece may watch once the session has built them (ep03-conservatory-overhaul D10: the Conservatory
+ * keeps Giles near its Stalker). Read-only; a piece moves people only through events the session answers.
+ */
+export interface SetPieceActors {
+  /** Where a named NPC or squadmate (`giles`) stands, or null when there is none. */
+  feet(id: string): P3 | null;
+}
+
 /** A set piece wired into one built level. */
 export interface SetPieceInstance {
   /** The physics world is ready (or gone: null); see `SetPiecePhysics`. */
   setPhysics?(physics: SetPiecePhysics | null): void;
+  /** The session's people are built (or gone: null); see `SetPieceActors`. */
+  setActors?(actors: SetPieceActors | null): void;
   /** Called once imported body models finish loading, so set pieces can swap in real creature geometry. */
   setBodyModels?(models: SetPieceBodyModels): void;
   /** Creature bodies this piece lends the kill system as attackers (`NpcDirector.registerAttacker`), by kill id. */

@@ -289,4 +289,35 @@ describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', 
     inst.dispose();
     seq.dispose();
   });
+
+  // ep03-conservatory-overhaul D10: the encounter's shadow events hold and move Giles; letting go happens only when the
+  // mode had him, so a reset never frees him from someone else's scene.
+  it("drives Giles's shadow mode from the encounter's events and lets him go on clear and reset", () => {
+    const events = new EventBus();
+    const calls: string[] = [];
+    const dispose = wireConservatory({
+      events,
+      audio: fakeAudio([]).audio,
+      isPlaying: () => true,
+      shadow: {
+        set: (on) => calls.push(`set ${on}`),
+        move: (to, watch, speed) => calls.push(`move ${to.x},${to.z} watching ${watch.x},${watch.z} at ${speed}`),
+      },
+    });
+    events.emit('level:reset', {});
+    events.emit('conservatory:shadow_move', { to: { x: 1, y: 30.8, z: -30 }, watch: { x: 0, y: 30.8, z: -40 } });
+    assert.deepEqual(calls, [], 'not in the mode: a reset lets nobody go and a move goes nowhere');
+    events.emit('conservatory:shadow', { active: true });
+    events.emit('conservatory:shadow', { active: true });
+    events.emit('conservatory:shadow_move', { to: { x: 1, y: 30.8, z: -30 }, watch: { x: 0, y: 30.8, z: -40 } });
+    events.emit('conservatory:shadow', { active: false });
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0], 'set true');
+    assert.match(calls[1]!, /^move 1,-30 watching 0,-40 at /);
+    assert.equal(calls[2], 'set false');
+    events.emit('conservatory:shadow', { active: true });
+    events.emit('level:reset', {});
+    assert.deepEqual(calls.slice(-2), ['set true', 'set false'], 'a reset ends it');
+    dispose();
+  });
 });
