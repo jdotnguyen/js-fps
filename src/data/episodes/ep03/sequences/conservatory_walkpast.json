@@ -1,0 +1,19 @@
+[
+  {
+    "id": "conservatory_walkpast",
+    "trigger": { "event": "conservatory:walkpast_beat", "match": { "beat": "start" } },
+    "steps": [
+      { "do": "playerControl", "move": "locked", "look": "locked", "weapons": false, "interact": false, "flashlight": true },
+      { "do": "npcFollow", "npc": "giles", "stay": true },
+      { "do": "npcAnim", "npc": "giles", "anim": "crouchWork", "hold": 30 },
+      { "do": "playerLookAt", "target": [-2.85, 33.4, -6.6], "duration": 0.7 },
+      { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "pause" }, "timeout": 25 },
+      { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "lure" }, "timeout": 6 },
+      { "do": "sfx", "id": "conservatoryRadioStatic", "at": "npc:giles", "through": "handset", "gain": 0.9 },
+      { "do": "emit", "event": "conservatory:walkpast_static" },
+      { "do": "playerLookAt", "target": "npc:giles", "duration": 0.9 },
+      { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "done" }, "timeout": 20 },
+      { "do": "npcFollow", "npc": "giles" }
+    ]
+  }
+]

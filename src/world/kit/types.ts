@@ -98,6 +98,11 @@ export interface LightSlot {
   gate?: { on: boolean };
   /** Half-angle (degrees) of the slot's shadow spot, in place of its kind's cone (a siren's narrow beam). */
   cone?: number;
+  /**
+   * With `cone`: a wide cone (a grow-light sun) that still takes a fill light when it holds no shadow spot (Low, or a
+   * full shadow pool), instead of glowing alone as a narrow beam does.
+   */
+  fill?: boolean;
 }
 
 /** Pendulum swing about the X axis through `pivot` (piece space): `amp` radians, `period` seconds. */
@@ -259,8 +264,8 @@ export interface PieceOutput {
   lightSlots: LightSlot[];
   navNodes: Array<{ pos: Vec3 }>;
   surfaces: Array<{ box: BoxSpec; material: SurfaceMaterial }>;
-  /** Per-frame animation (screens, fans, abyss shader). */
-  tick?: (t: number, dt: number) => void;
+  /** Per-frame animation (screens, fans, abyss shader). `eye` is the view's world position (distance LOD), when known. */
+  tick?: (t: number, dt: number, eye?: THREE.Vector3) => void;
   /**
    * Named events the piece reacts to (blinds, wall screens, the supply sub). The loader
    * subscribes each to the game event bus and to level trigger emits of the same name.
@@ -305,7 +310,12 @@ export interface PieceDef {
   importedProp?: boolean;
   /** For imported props: the model's recorded cost, and the stand-in's own triangles, for the room budgets. */
   importedCost?: { materials: number; triangles: number; standInTriangles: number };
-  generate(params: PieceParams, rng: Rng, m: Materials): PieceOutput;
+  /**
+   * Imported-prop models this piece draws itself (the foliage scatter's plants): the registry preloads them with the
+   * piece and hands them to `generate` as `models`. Each is a loaded GLB's template, to read and never to change.
+   */
+  models?: readonly string[];
+  generate(params: PieceParams, rng: Rng, m: Materials, models?: (id: string) => THREE.Object3D | null): PieceOutput;
 }
 
 export function numParam(p: PieceParams, key: string, fallback: number): number {
@@ -343,7 +353,7 @@ export class PieceBuilder {
   private readonly interactionList: PieceInteraction[] = [];
   private readonly soundListeners: Array<(ev: PropSoundEvent) => void> = [];
   private readonly sparkListeners: Array<(ev: PropSparkEvent) => void> = [];
-  private readonly ticks: Array<(t: number, dt: number) => void> = [];
+  private readonly ticks: Array<(t: number, dt: number, eye?: THREE.Vector3) => void> = [];
   private readonly listeners: Array<{ event: string; fn: (payload: unknown) => void }> = [];
   private readonly colliderRefs: Array<{ index: number; ref: SolidRef; bound: { enabled: boolean } | null }> = [];
 
@@ -449,6 +459,7 @@ export class PieceBuilder {
       emissive?: THREE.MeshStandardMaterial;
       gate?: { on: boolean };
       cone?: number;
+      fill?: boolean;
     },
   ): void {
     this.lightSlots.push({
@@ -463,6 +474,7 @@ export class PieceBuilder {
       ...(opts?.emissive ? { emissive: opts.emissive } : {}),
       ...(opts?.gate ? { gate: opts.gate } : {}),
       ...(opts?.cone !== undefined ? { cone: opts.cone } : {}),
+      ...(opts?.fill ? { fill: true } : {}),
     });
   }
 
@@ -480,7 +492,7 @@ export class PieceBuilder {
     this.navNodes.push({ pos: [x, y, z] });
   }
 
-  tick(fn: (t: number, dt: number) => void): void {
+  tick(fn: (t: number, dt: number, eye?: THREE.Vector3) => void): void {
     this.ticks.push(fn);
   }
 
@@ -495,8 +507,8 @@ export class PieceBuilder {
       surfaces: this.surfaces,
     };
     if (ticks.length) {
-      out.tick = (t, dt) => {
-        for (const f of ticks) f(t, dt);
+      out.tick = (t, dt, eye) => {
+        for (const f of ticks) f(t, dt, eye);
       };
     }
     if (this.listeners.length) out.listeners = this.listeners;

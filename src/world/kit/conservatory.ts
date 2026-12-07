@@ -44,6 +44,16 @@ const RAMP_STEPS = 8;
 export const DOME_SEGMENTS = 48;
 /** Radius of the clearing's stone floor around the dome centre. */
 export const CLEARING_RADIUS = 5.5;
+/** The grow-light sun (D3): its disc's height above the walkway (over the canopy, under the oculus), radius and cone. */
+export const SUN_Y = 24;
+export const SUN_RADIUS = 1.8;
+/** Half-angle (degrees) of the sun's shadow cone: the whole forest floor out to the walkway from SUN_Y. */
+export const SUN_CONE = 52;
+/** The ring fills (D3): shadowless lamps over the walkway, between the doorways, at this height. */
+export const RING_FILL_ANGLES: readonly number[] = [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 330];
+export const RING_FILL_Y = 6.4;
+/** Light slots the dome offers: the sun first, then one per ring fill. */
+export const DOME_LIGHT_SLOTS = 1 + RING_FILL_ANGLES.length;
 
 export interface ConservatoryColliderSpec {
   readonly min: Vec3;
@@ -567,16 +577,20 @@ const conservatoryDomePiece: PieceDef = {
     const stoneMat = new THREE.MeshStandardMaterial({ name: 'cons_stone', map: makeFlagstoneTexture(), roughness: 0.82, metalness: 0.02 });
     const glassMat = new THREE.MeshStandardMaterial({
       name: 'cons_glass',
-      color: 0x9fd4df,
+      color: 0x5f8c96,
       roughness: 0.06,
       metalness: 0.15,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.1,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const frostMat = new THREE.MeshStandardMaterial({ name: 'cons_frost', color: 0xd8ece8, roughness: 0.7, metalness: 0, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
-    const growLampMat = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xffe4a8, emissiveIntensity: 2.6, roughness: 0.2 });
+    // The glass draws before the volumetric mist, so a whiteout veils the panes as it veils the sea behind them (5.4).
+    glassMat.userData['beforeFog'] = true;
+    frostMat.userData['beforeFog'] = true;
+    // The sun disc: its emissive strength follows the claimed light (its data's `emissive`, D3).
+    const sunMat = new THREE.MeshStandardMaterial({ name: 'cons_sun', color: 0x000000, emissive: 0xfff1d6, emissiveIntensity: 8, roughness: 1, metalness: 0 });
     const mistConeMat = new THREE.MeshBasicMaterial({
       color: 0xdaf4fa,
       map: makeMistSprayTexture(),
@@ -715,26 +729,36 @@ const conservatoryDomePiece: PieceDef = {
       mb.add(rounded(lobby.gap.maxX - lobby.gap.minX + 0.6, 0.5, 0.4, 0.04), ribSteel, at((lobby.gap.minX + lobby.gap.maxX) / 2, 3.95, 28.95));
     }
 
-    // 5. Grow-light fixtures (the room's light slots 0-8) and the mist sprinkler ring.
-    const growRingR = 15;
-    const growY = 16;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const lx = Math.sin(a) * growRingR;
-      const lz = Math.cos(a) * growRingR;
-      const t = Math.acos(growRingR / DOME_RADIUS);
-      mb.add(rounded(2.2, 0.16, 0.5, 0.04), darkSteel, at(lx, growY + 0.1, lz, 0, a));
-      mb.add(cylinderBetween(new THREE.Vector3(lx, growY + 0.2, lz), new THREE.Vector3(lx, capY(t), lz), 0.02, 4), darkSteel);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 0.36), growLampMat);
-      lamp.position.set(lx, growY - 0.0, lz);
-      lamp.rotation.y = a;
-      g.add(lamp);
-      b.light([lx, growY - 0.15, lz], 'ceiling', a, undefined, { aim: [0, -1, 0], cone: 70, emissive: growLampMat });
+    // 5. The grow-light sun (light slot 0, D3), the ring fills (slots 1-8) and the mist sprinkler ring.
+    // The sun: a 3.6 m emissive disc in a reflector hung on four struts from the oculus ring, above the canopy. Its slot
+    // is the room's shadow light (a wide downward cone that falls back to a fill light on Low); bloom sells the source.
+    const oculusY = capY(tMax);
+    // Reflector bowl: the profile runs from the crown out and down, so its faces show from below.
+    mb.add(lathe([[0, 1.22], [0.5, 1.2], [1.1, 1.05], [SUN_RADIUS + 0.2, 0.45], [SUN_RADIUS + 0.35, -0.05]], 48), paintSteel, at(0, SUN_Y, 0));
+    mb.add(new THREE.TorusGeometry(SUN_RADIUS + 0.3, 0.09, 6, 64), paintSteel, at(0, SUN_Y - 0.02, 0, Math.PI / 2));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const foot = new THREE.Vector3(Math.sin(a) * (SUN_RADIUS + 0.2), SUN_Y + 0.4, Math.cos(a) * (SUN_RADIUS + 0.2));
+      const head = new THREE.Vector3(Math.sin(a) * 2.3, oculusY, Math.cos(a) * 2.3);
+      mb.add(cylinderBetween(foot, head, 0.05, 6), darkSteel);
     }
-    const oculusLamp = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.18, 32), growLampMat);
-    oculusLamp.position.set(0, capY(tMax) - 0.3, 0);
-    g.add(oculusLamp);
-    b.light([0, capY(tMax) - 0.5, 0], 'ceiling', 0, undefined, { aim: [0, -1, 0], cone: 72, emissive: growLampMat });
+    sunMat.emissiveIntensity = 8;
+    const sun = new THREE.Mesh(new THREE.CircleGeometry(SUN_RADIUS, 48), sunMat);
+    sun.name = 'conservatory_dome:sun';
+    sun.rotation.x = Math.PI / 2; // faces down
+    sun.position.set(0, SUN_Y - 0.03, 0);
+    g.add(sun);
+    b.light([0, SUN_Y - 0.3, 0], 'ceiling', 0, undefined, { aim: [0, -1, 0], cone: SUN_CONE, emissive: sunMat, fill: true });
+    // Ring fills: shadowless lamps on brackets off the knee-wall ribs, over the walkway, so its edge never goes dark.
+    for (const deg of RING_FILL_ANGLES) {
+      const a = deg * DEG;
+      const s = Math.sin(a);
+      const c = Math.cos(a);
+      const lampR = DOME_RADIUS - 2.4;
+      mb.add(cylinderBetween(new THREE.Vector3(s * (DOME_RADIUS - 0.1), KNEE_WALL_HEIGHT, c * (DOME_RADIUS - 0.1)), new THREE.Vector3(s * lampR, RING_FILL_Y + 0.12, c * lampR), 0.05, 6), darkSteel);
+      mb.add(rounded(1.5, 0.12, 0.42, 0.03), darkSteel, at(s * lampR, RING_FILL_Y + 0.08, c * lampR, 0, a + Math.PI / 2));
+      b.light([s * lampR, RING_FILL_Y, c * lampR], 'ceiling', a + Math.PI / 2);
+    }
 
     const mistR = 16;
     const mistY = 17.5;

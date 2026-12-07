@@ -44,6 +44,13 @@ export const exteriorUniforms = {
   /** rgb colour x intensity, w cos(inner). */
   uLampCol: { value: vec4s() },
   uLampCount: { value: 0 },
+  /**
+   * A room's runtime whiteout (ep03-conservatory-overhaul 5.4: the Conservatory mist): the exterior seen through its
+   * glass fades into this colour at the extra `FogExp2` density the room is set to, so a whiteout also hides the sea,
+   * the floodlight beams and the sea life behind the glass. 0 in clear weather (`Level` sets both each frame).
+   */
+  uMistColor: { value: new THREE.Color(0xffffff) },
+  uMistDensity: { value: 0 },
 };
 
 /** Dome brightness factor for a view direction's height (y of the unit vector). Mirrors the dome shader. */
@@ -71,6 +78,15 @@ export function packLamps(lamps: readonly ExteriorLamp[], eye: THREE.Vector3): n
   u.uLampCount.value = order.length;
   return order.length;
 }
+
+/** The whiteout over the exterior: `FogExp2`'s curve at the room's extra density (`uMistDensity`). */
+export const MIST_GLSL = /* glsl */ `
+uniform vec3 uMistColor;
+uniform float uMistDensity;
+float mistFog(float dist) {
+  float k = uMistDensity * dist;
+  return clamp(1.0 - exp(-k * k), 0.0, 1.0);
+}`;
 
 /** Uniform declarations and helpers, for exterior ShaderMaterials (beams, fish) and patched standard materials. */
 export const EXTERIOR_GLSL = /* glsl */ `
@@ -121,7 +137,8 @@ vec3 extLampsSpec(vec3 p, vec3 n, vec3 v, float rough) {
 float waterFog(float dist) {
   float k = uWaterDensity * dist;
   return clamp(1.0 - exp(-k * k), 0.0, 1.0);
-}`;
+}
+${MIST_GLSL}`;
 
 const OUTGOING = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
 let warned = false;
@@ -162,7 +179,41 @@ export function patchExteriorShader(shader: { vertexShader: string; fragmentShad
       vec3 extV = normalize(cameraPosition - vExtWorld);
       vec3 outgoingLight = (totalDiffuse + totalSpecular) * uExtAmbient + totalEmissiveRadiance + diffuseColor.rgb * extLamps(vExtWorld, extN) + extLampsSpec(vExtWorld, extN, extV, roughnessFactor);`,
     )
-    .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uWaterColor, waterFog(length(vExtWorld - cameraPosition)));');
+    .replace(
+      '#include <fog_fragment>',
+      `float extDist = length(vExtWorld - cameraPosition);
+      gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, uWaterColor, waterFog(extDist)), uMistColor, mistFog(extDist));`,
+    );
+}
+
+/** Rewrite a fogless basic program (a lamp lens) so a room's whiteout still covers it. Exposed for tests. */
+export function patchMistShader(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
+  shader.uniforms['uMistColor'] = exteriorUniforms.uMistColor;
+  shader.uniforms['uMistDensity'] = exteriorUniforms.uMistDensity;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vMistWorld;')
+    .replace(
+      '#include <worldpos_vertex>',
+      `#include <worldpos_vertex>
+      vec4 mistWorld = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        mistWorld = instanceMatrix * mistWorld;
+      #endif
+      vMistWorld = (modelMatrix * mistWorld).xyz;`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying vec3 vMistWorld;\n${MIST_GLSL}`)
+    .replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uMistColor, mistFog(length(vMistWorld - cameraPosition)));');
+}
+
+/** Let a fogless basic material (a lamp lens outside) fade into a room's whiteout; clear weather draws it unchanged. */
+export function applyMist<T extends THREE.Material>(material: T): T {
+  if (!(material instanceof THREE.MeshBasicMaterial) || material.userData['mist'] === true) return material;
+  material.userData['mist'] = true;
+  const prior = material.customProgramCacheKey.call(material);
+  material.onBeforeCompile = (shader) => patchMistShader(shader);
+  material.customProgramCacheKey = () => `mist|${prior}`;
+  return material;
 }
 
 const patched = new WeakMap<THREE.Material, THREE.Material>();
@@ -209,6 +260,7 @@ export function createWaterDome(radius = 60): THREE.Mesh {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uWaterColor;
+      ${MIST_GLSL}
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
@@ -216,7 +268,9 @@ export function createWaterDome(radius = 60): THREE.Mesh {
         vec3 col = uWaterColor * (1.0 + ${DOME_LIFT.toFixed(3)} * y * y * (3.0 - 2.0 * y));
         // Dither so the near-black gradient never bands.
         col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-        gl_FragColor = vec4(max(col, 0.0), 1.0);
+        // A whiteout covers the open water too, as if it were the dome's radius away.
+        col = mix(max(col, 0.0), uMistColor, mistFog(${radius.toFixed(1)}));
+        gl_FragColor = vec4(col, 1.0);
       }`,
     side: THREE.BackSide,
     depthWrite: false,
@@ -227,6 +281,8 @@ export function createWaterDome(radius = 60): THREE.Mesh {
   dome.frustumCulled = false;
   dome.renderOrder = -10;
   dome.userData['skipGtao'] = true;
+  // Behind the room's volumetric mist, not over it: a volume in front of a window veils the open water too.
+  dome.userData['beforeFog'] = true;
   dome.castShadow = false;
   dome.receiveShadow = false;
   return dome;

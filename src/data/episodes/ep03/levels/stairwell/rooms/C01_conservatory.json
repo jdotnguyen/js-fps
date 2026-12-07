@@ -8,16 +8,16 @@
   "hull": false,
   "visibleFrom": ["S02_vestibule", "C00_lift_lobby", "B01_entry"],
   "atmosphere": {
-    "fog": "#10201a",
-    "fogDensity": 0.009,
-    "ambient": "gallery",
+    "fog": "#9aa585",
+    "fogDensity": 0.007,
+    "ambient": "conservatory",
     "reverb": "large_hall",
     "ambience": "hydro_grow",
     "capture": [4.0, 34.0, -40.0]
   },
   "fogVolume": {
     "min": [-26.0, 30.8, -70.0],
-    "max": [34.0, 52.0, -10.0],
+    "max": [34.0, 61.0, -10.0],
     "density": 1.4,
     "heightFalloff": 0.1,
     "profile": "smoke",
@@ -60,41 +60,72 @@
     "fixtures": []
   },
   "lights": [
-    { "id": "cons_grow_0", "slot": 0, "pattern": "steady", "color": "#fff0cc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_1", "slot": 1, "pattern": "steady", "color": "#ffe8bc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_2", "slot": 2, "pattern": "steady", "color": "#fff0cc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_3", "slot": 3, "pattern": "steady", "color": "#ffe8bc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_4", "slot": 4, "pattern": "steady", "color": "#fff0cc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_5", "slot": 5, "pattern": "steady", "color": "#ffe8bc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_6", "slot": 6, "pattern": "steady", "color": "#fff0cc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_grow_7", "slot": 7, "pattern": "steady", "color": "#ffe8bc", "intensity": 240, "range": 28, "shadow": false, "backupScale": 1, "ownColor": true },
-    { "id": "cons_oculus", "slot": 8, "pattern": "steady", "color": "#fff6de", "intensity": 500, "range": 38, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "cons_sun", "slot": 0, "pattern": "steady", "color": "#fff1d6", "intensity": 500, "range": 40, "shadow": true, "priority": 1, "emissive": 8, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_1", "slot": 1, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_2", "slot": 2, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_3", "slot": 3, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_4", "slot": 4, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_5", "slot": 5, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_6", "slot": 6, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_7", "slot": 7, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_8", "slot": 8, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true }
   ],
   "props": [
     { "kit": "conservatory_dome", "pos": [4, 32, -40], "rot": 0 },
     { "kit": "lift_deck_indicator", "pos": [-4, 36.55, -11.45], "rot": 0 },
 
-    { "kit": "island_tree_03", "pos": [-6, 30.8, -30], "rot": 25 },
-    { "kit": "island_tree_01", "pos": [15, 30.8, -31], "rot": 115 },
-    { "kit": "island_tree_02", "pos": [16, 30.8, -51], "rot": 210 },
-    { "kit": "island_tree_01", "pos": [-7, 30.8, -52], "rot": 310 },
-    { "kit": "island_tree_02", "pos": [-13, 30.8, -32], "rot": 70 },
-    { "kit": "island_tree_03", "pos": [20, 30.8, -36], "rot": 175 },
+    {
+      "kit": "foliage_scatter",
+      "pos": [4, 30.8, -40],
+      "rot": 0,
+      "params": {
+        "layer": "canopy",
+        "seed": 11,
+        "count": 55,
+        "rMin": 0,
+        "rMax": 24.6,
+        "dome": true,
+        "exclude": "s 0 26 0 -26 3.0; c -2.4 4 2.3; c 5.23 5.23 2.3; c 5.23 -5.23 2.3; c -5.23 -5.23 2.3; c -4.6 -13.5 2.3; c 12.12 7 2.3; c 21.2 -6.4 2.0; c -21.3 -6.3 2.0; c -15.4 5.4 2.0; c 13.4 -7.8 2.6; c 9 12.4 1.0; c -12.6 -10.4 1.2; c -9.2 11.6 1.0; c 0 0 1.0; c -2.06 4.54 1.0; c -2.94 4.34 1.0; c 18.6 -3.8 1.0; c -18.6 -3.8 1.0; c 5.6 -3 1.0; c -8 21.4 1.0; c 9 8 1.0; c 14 -14 1.0; c -14 -14 1.0; c -15 4 1.0; c 0 -15 1.0; c 6 18 1.0; c -18 -8 1.0; c 16 -8 1.0; c 1.72 10.86 0.6; c 7.72 15.15 0.6; c 7.78 7.78 0.6; c 15.15 7.72 0.6; c 10.86 1.72 0.6; c 16.79 -2.66 0.6; c 9.8 -4.99 0.6; c 12.02 -12.02 0.6; c 4.99 -9.8 0.6; c 2.66 -16.79 0.6; c -1.72 -10.86 0.6; c -7.72 -15.15 0.6; c -7.78 -7.78 0.6; c -15.15 -7.72 0.6; c -10.86 -1.72 0.6; c -16.79 2.66 0.6; c -9.8 4.99 0.6; c -12.02 12.02 0.6; c -4.99 9.8 0.6; c -2.66 16.79 0.6",
+        "fixed": "island_tree_01 4.05 11.76 0 2.1; island_tree_02 8.72 17.11 47 2.34; island_tree_03 10.04 10.04 94 2.58; island_tree_01 17.11 8.72 141 2.22; island_tree_02 12.57 3.1 188 2.46; island_tree_03 16.45 -4.83 235 2.1; island_tree_01 11.64 -3.79 282 2.34; island_tree_02 11.45 -14.15 329 2.58; island_tree_03 5.99 -11.76 16 2.22; island_tree_01 4.2 -18.5 63 2.46; island_tree_02 -3.9 -9.1 110 2.1; island_tree_03 -8.72 -17.11 157 2.34; island_tree_01 -9.34 -9.34 204 2.58; island_tree_02 -16.35 -9.57 251 2.22; island_tree_03 -12.57 -3.1 298 2.46; island_tree_01 -18.96 3 345 2.1; island_tree_02 -11.76 5.99 32 2.34; island_tree_03 -13.58 13.58 79 2.58; island_tree_01 -7.19 9.92 126 2.22; island_tree_02 -4.2 18.5 173 2.46"
+      }
+    },
+    {
+      "kit": "foliage_scatter",
+      "pos": [4, 30.8, -40],
+      "rot": 0,
+      "params": {
+        "layer": "mid",
+        "seed": 5,
+        "count": 90,
+        "rMin": 0,
+        "rMax": 24.4,
+        "dome": true,
+        "exclude": "s 0 26 0 -26 2.4; c -2.4 4 1.8; c 5.23 5.23 1.8; c 5.23 -5.23 1.8; c -5.23 -5.23 1.8; c -4.6 -13.5 1.8; c 12.12 7 1.8; c 21.2 -6.4 1.6; c -21.3 -6.3 1.6; c -15.4 5.4 2.4; c 13.4 -7.8 3.0; c 9 12.4 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3; c 0 0 0.8; c -2.06 4.54 0.8; c -2.94 4.34 0.8; c 18.6 -3.8 0.8; c -18.6 -3.8 0.8; c 5.6 -3 0.8; c -8 21.4 0.8; c 9 8 0.8; c 14 -14 0.8; c -14 -14 0.8; c -15 4 0.8; c 0 -15 0.8; c 6 18 0.8; c -18 -8 0.8; c 16 -8 0.8"
+      }
+    },
+    {
+      "kit": "foliage_scatter",
+      "pos": [4, 30.8, -40],
+      "rot": 0,
+      "params": {
+        "layer": "undergrowth",
+        "seed": 7,
+        "count": 380,
+        "rMin": 0,
+        "rMax": 24.4,
+        "dome": true,
+        "exclude": "c -2.4 4 1.4; c 5.23 5.23 1.4; c 5.23 -5.23 1.4; c -5.23 -5.23 1.4; c -4.6 -13.5 1.4; c 12.12 7 1.4; c 21.2 -6.4 1.2; c -21.3 -6.3 1.2; c -15.4 5.4 2.4; c 13.4 -7.8 3.0; c 9 12.4 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3"
+      }
+    },
 
-    { "kit": "shrub_01", "pos": [13.4, 30.8, -29.2], "rot": 40, "params": { "solid": false } },
-    { "kit": "shrub_02", "pos": [-8.2, 30.8, -28.6], "rot": 130, "params": { "solid": false } },
-    { "kit": "shrub_03", "pos": [18.2, 30.8, -52.6], "rot": 230, "params": { "solid": false } },
-    { "kit": "shrub_04", "pos": [-9, 30.8, -53.8], "rot": 315, "params": { "solid": false } },
-    { "kit": "fern_02", "pos": [-4.6, 30.8, -31.4], "rot": 15, "params": { "solid": false } },
-    { "kit": "fern_02", "pos": [14.2, 30.8, -49.6], "rot": 195, "params": { "solid": false } },
-    { "kit": "anthurium_botany_01", "pos": [9.4, 30.8, -32.6], "rot": 55, "params": { "solid": false } },
-    { "kit": "calathea_orbifolia_01", "pos": [-2.2, 30.8, -47.4], "rot": 145, "params": { "solid": false } },
-    { "kit": "pachira_aquatica_01", "pos": [21.6, 30.8, -33.4], "rot": 270, "params": { "solid": false } },
-    { "kit": "moss_01", "pos": [6.8, 30.8, -36.6], "rot": 0, "params": { "solid": false } },
+    { "kit": "shrub_01", "pos": [21.68, 30.8, -22.32], "rot": 45, "params": { "solid": false } },
+    { "kit": "shrub_01", "pos": [-6.57, 30.8, -62.66], "rot": 205, "params": { "solid": false } },
+    { "kit": "shrub_04", "pos": [21.68, 30.8, -57.68], "rot": 135, "params": { "solid": false } },
+    { "kit": "shrub_04", "pos": [-17.65, 30.8, -27.5], "rot": 300, "params": { "solid": false } },
+    { "kit": "dead_tree_trunk", "pos": [-17.72, 30.8, -51.55], "rot": 242, "params": { "solid": false } },
     { "kit": "rock_moss_set_01", "pos": [-11.4, 30.8, -34.6], "rot": 20, "params": { "solid": false } },
     { "kit": "rock_moss_set_02", "pos": [17.4, 30.8, -47.8], "rot": 160, "params": { "solid": false } },
     { "kit": "root_cluster_01", "pos": [-5.2, 30.8, -28.4], "rot": 45, "params": { "solid": false } },
-    { "kit": "dead_tree_trunk", "pos": [-15.6, 30.8, -50.2], "rot": 110, "params": { "solid": false } },
     { "kit": "tree_stump_01", "pos": [13, 30.8, -27.6], "rot": 80, "params": { "solid": false } },
     { "kit": "tree_stump_02", "pos": [-8.6, 30.8, -50.4], "rot": 210, "params": { "solid": false } },
 

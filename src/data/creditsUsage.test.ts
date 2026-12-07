@@ -27,7 +27,7 @@ import { LOFT_URL, SCENE_BODIES as TOPSIDE_CALL_BODIES } from '../cinematic/tops
 import { validate } from '../core/validate.ts';
 import { JUGGERNAUT_REVEAL_ANCHOR, JUGGERNAUT_URL } from '../render/fx/juggernaut.ts';
 import { validateSequences } from '../script/schema.ts';
-import { KitRegistry, validateKitManifest } from '../world/registry.ts';
+import { KIT_PIECES, KitRegistry, validateKitManifest } from '../world/registry.ts';
 import { bodyModelsJson } from './bodyModelFiles.ts';
 import { episodeDir, episodeIds } from './contentFolders.ts';
 import kitManifestJson from './kit-manifest.json' with { type: 'json' };
@@ -123,6 +123,8 @@ interface Tables {
   bodies: Readonly<Record<string, { url: string; variants: readonly string[]; resident?: boolean; rig?: unknown }>>;
   /** Kit id -> GLB (the kit manifest, written with the imported-props catalogue). */
   kitGlb: Readonly<Record<string, string>>;
+  /** Kit id -> the imported models that piece draws itself (`PieceDef.models`: the foliage scatter's plants). */
+  pieceModels?: Readonly<Record<string, readonly string[]>>;
   /** Creature id -> its model: a served path, or a body model id. */
   creatures: Readonly<Record<string, string>>;
   /** Mocap source keys the session always loads: the core library's and every character pack's. */
@@ -178,6 +180,7 @@ function resolveLoads(ep: EpisodeSources, t: Tables): { files: Map<string, strin
   };
   const kit = (id: string, why: string): void => {
     if (t.kitGlb[id]) add(t.kitGlb[id], `${why}: kit "${id}"`);
+    for (const m of t.pieceModels?.[id] ?? []) if (t.kitGlb[m]) add(t.kitGlb[m], `${why}: kit "${id}" draws "${m}"`);
   };
   const creature = (id: string, why: string): void => {
     const model = t.creatures[id];
@@ -327,6 +330,7 @@ for (const pack of [mocapCoreJson as { sources: Record<string, { title: string }
 const REAL: Tables = {
   bodies: bodyModelsJson as Tables['bodies'],
   kitGlb: kitManifest.glb,
+  pieceModels: Object.fromEntries(KIT_PIECES.flatMap((d) => (d.models ? [[d.id, d.models]] : []))),
   creatures: Object.fromEntries(
     readdirSync(new URL('data/creatures/', ROOT)).map((id) => [id, (readJson(new URL(`data/creatures/${id}/creature.json`, ROOT)) as { model: string }).model]),
   ),

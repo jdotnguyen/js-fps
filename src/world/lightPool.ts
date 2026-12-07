@@ -23,6 +23,10 @@ export interface PooledSlot {
   aim?: THREE.Vector3;
   /** Half-angle (degrees) of its shadow spot in place of its kind's cone (a siren's narrow beam). A beam never takes a fill light. */
   cone?: number;
+  /** With `cone`: a wide cone that takes a fill light when it holds no shadow spot (a grow-light sun on Low). */
+  fill?: boolean;
+  /** Above 0: ranks ahead of every other opted-in light of its room for a shadow spot (level data `priority`). */
+  shadowRank?: number;
   /** Scratch: score used while sorting. */
   score: number;
 }

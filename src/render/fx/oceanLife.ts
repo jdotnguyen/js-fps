@@ -116,7 +116,7 @@ const FISH_FRAG = /* glsl */ `
     // The shared water fog (exterior-ocean spec): fish fade at the same rate as the seabed behind them.
     // Not self-lit: a faint silhouette in the dark, properly visible only in a lamp's light.
     float lit = clamp(0.08 + dot(extLamps(vFishWorld, vec3(0.0)), vec3(0.333)) * 0.12, 0.0, 1.2);
-    vec3 col = mix(vTint * vShade * lit, uWaterColor, waterFog(vDepth));
+    vec3 col = mix(mix(vTint * vShade * lit, uWaterColor, waterFog(vDepth)), uMistColor, mistFog(vDepth));
     gl_FragColor = vec4(col, 0.88);
   }
 `;
@@ -184,6 +184,8 @@ const BUBBLE_FRAG = /* glsl */ `
       // Sparse, dim bioluminescence: a few faint points in the dark, not a starfield.
       gl_FragColor = vec4(col, glow * glow * vAlpha * (0.22 + 0.6 * lit));
     }
+    // Additive: a room's whiteout hides them rather than tinting them.
+    gl_FragColor.a *= 1.0 - mistFog(length(vPWorld - cameraPosition));
   }
 `;
 

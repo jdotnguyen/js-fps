@@ -21,6 +21,7 @@ import { LAB_WING_PROPS } from './kit/labWing.ts';
 import { TRANSIT_PROPS, TRANSIT_STRUCTURE } from './kit/transit.ts';
 import { FREIGHT_PROPS } from './kit/freight.ts';
 import { CONSERVATORY_PROPS } from './kit/conservatory.ts';
+import { FOLIAGE_SCATTER_PIECES } from './kit/foliageScatter.ts';
 import { SKYBRIDGE_PROPS } from './kit/skybridge.ts';
 import { SIGNAGE_PROPS } from './kit/signage.ts';
 import { STAIRWELL_PROPS } from './kit/stairwell.ts';
@@ -60,7 +61,7 @@ export interface KitManifest {
 export const validateKitManifest: Validator<KitManifest> = obj({ glb: record(str) });
 
 /** Every built-in kit piece (procedural generators and imported-prop stand-ins). */
-export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...STAIRWELL_PROPS, ...CONSERVATORY_PROPS, ...SKYBRIDGE_PROPS, ...IMPORTED_PROP_PIECES];
+export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...STAIRWELL_PROPS, ...CONSERVATORY_PROPS, ...FOLIAGE_SCATTER_PIECES, ...SKYBRIDGE_PROPS, ...IMPORTED_PROP_PIECES];
 
 export class KitRegistry {
   private readonly defs = new Map<string, PieceDef>();
@@ -98,7 +99,7 @@ export class KitRegistry {
     /** When set, only yield once this many ms of main-thread parse work have elapsed since the last yield. */
     sliceMs?: number,
   ): Promise<void> {
-    const wanted = [...new Set(ids)].filter((id) => this.manifest.glb[id] && !this.glbs.has(id));
+    const wanted = [...new Set([...ids].flatMap((id) => [id, ...this.pieceModels(id)]))].filter((id) => this.manifest.glb[id] && !this.glbs.has(id));
     if (!wanted.length) return;
     let done = 0;
     const total = wanted.length;
@@ -200,12 +201,18 @@ export class KitRegistry {
     return applyPlacementFx(this.createBase(id, params, rng, m), params);
   }
 
+  /** The imported models a piece draws itself (`PieceDef.models`, the foliage scatter's plants): loaded with it. */
+  pieceModels(id: string): readonly string[] {
+    return this.defs.get(id)?.models ?? [];
+  }
+
   private createBase(id: string, params: PieceParams, rng: Rng, m: Materials): PieceOutput {
     const glb = this.glbs.get(id);
     const def = this.defs.get(id);
     if (glb && def?.importedProp) return withModel(def.generate(params, rng, m), glb.clone(true), this.slotMaterial(params, m));
     if (glb) return fromGlb(glb.clone(true));
     if (!def) throw new Error(`unknown kit piece "${id}"`);
+    if (def.models) return def.generate(params, rng, m, (model) => this.glbs.get(model) ?? null);
     return def.generate(params, rng, m);
   }
 

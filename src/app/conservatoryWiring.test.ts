@@ -9,18 +9,26 @@ import { createConservatoryEncounter } from '../world/setpieces/conservatoryEnco
 import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES, type ConservatoryAudioTarget, type ConservatoryLoopHandle } from './conservatoryWiring.ts';
 // Register conservatory:* event typings
 import '../world/setpieces/conservatoryEncounter.ts';
+import { readFileSync } from 'node:fs';
+import { ControlStack } from '../actors/control.ts';
+import { SequenceManager } from '../script/runtime.ts';
+import { validateSequences } from '../script/schema.ts';
+import type { SequenceHost } from '../script/host.ts';
+import { LIFT_CLIMB } from '../world/setpieces/conservatory/liftClimb.ts';
 
 function fakeAudio(available: readonly SoundName[]) {
   const set = new Set<SoundName>(available);
   const plays: SoundName[] = [];
-  const loops: Array<{ sound: SoundName; stopped: boolean }> = [];
+  const opts: Array<Parameters<ConservatoryAudioTarget['play']>[1]> = [];
+  const loops: Array<{ sound: SoundName; stopped: boolean; bus?: string }> = [];
   const audio: ConservatoryAudioTarget = {
     hasSound: (name) => set.has(name),
-    play: (name) => {
+    play: (name, o) => {
       plays.push(name);
+      opts.push(o);
     },
-    loop: (name): ConservatoryLoopHandle => {
-      const rec = { sound: name, stopped: false };
+    loop: (name, o): ConservatoryLoopHandle => {
+      const rec = { sound: name, stopped: false, ...(o?.bus ? { bus: o.bus } : {}) };
       loops.push(rec);
       return {
         stop() {
@@ -29,7 +37,7 @@ function fakeAudio(available: readonly SoundName[]) {
       };
     },
   };
-  return { audio, plays, loops };
+  return { audio, plays, opts, loops };
 }
 
 describe('wireConservatory (ep03-conservatory Task 4.2)', () => {
@@ -150,5 +158,135 @@ describe('Conservatory restores (ep03-conservatory-overhaul 2.2)', () => {
     assert.equal(states.at(-1), 'breather');
     assert.equal(unlocks.length, 1);
     inst.dispose();
+  });
+});
+
+describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', () => {
+  it("plays radio sound only from Giles's radio, never in the ear, and answers the walk-past's static with where it sounded", () => {
+    const events = new EventBus();
+    const { audio, plays, opts } = fakeAudio(['conservatoryRadioStatic', 'conservatoryShaftBang']);
+    let radio: THREE.Vector3 | null = new THREE.Vector3(1, 31.6, -36);
+    const heard: Array<{ x: number; z: number }> = [];
+    events.on('conservatory:radio_heard', (p) => heard.push({ x: p.x, z: p.z }));
+    const dispose = wireConservatory({ events, audio, isPlaying: () => true, radioAt: () => radio?.clone() ?? null });
+
+    events.emit('conservatory:sound', { sound: 'conservatoryRadioStatic', from: 'radio' });
+    assert.deepEqual(plays, ['conservatoryRadioStatic']);
+    assert.ok(opts[0]?.position && opts[0].position.distanceTo(radio!) < 1e-6 && opts[0].handset === true);
+    events.emit('conservatory:sound', { sound: 'conservatoryShaftBang', at: { x: -2.4, y: 1.6, z: -5 }, refDistance: 14 });
+    assert.equal(opts[1]?.refDistance, 14, 'the shaft bangs carry');
+
+    events.emit('conservatory:walkpast_static', {});
+    assert.deepEqual(heard, [{ x: 1, z: -36 }]);
+
+    radio = null;
+    events.emit('conservatory:sound', { sound: 'conservatoryRadioStatic', from: 'radio' });
+    assert.equal(plays.length, 2, 'no radio, no static: never played in the ear');
+    dispose();
+  });
+
+  it('runs the calm music on the music bus until it is faded, and stops it on a reset', () => {
+    const events = new EventBus();
+    const { audio, loops } = fakeAudio(['conservatoryCalmMusic']);
+    const dispose = wireConservatory({ events, audio, isPlaying: () => true });
+    events.emit('conservatory:calm_music', { on: true });
+    events.emit('conservatory:calm_music', { on: true });
+    assert.equal(loops.length, 1);
+    assert.equal(loops[0]!.bus, 'music');
+    events.emit('conservatory:calm_music', { on: false });
+    assert.equal(loops[0]!.stopped, true);
+    events.emit('conservatory:calm_music', { on: true });
+    events.emit('level:reset', {});
+    assert.equal(loops[1]!.stopped, true);
+    dispose();
+  });
+
+  it('chains the entry lines in order', async () => {
+    const events = new EventBus();
+    const { audio } = fakeAudio([]);
+    const said: string[] = [];
+    const dispose = wireConservatory({ events, audio, isPlaying: () => true, sayLine: (id) => (said.push(id), Promise.resolve()) });
+    events.emit('conservatory:bark', { id: 'cons_giles_01' });
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    assert.deepEqual(said, ['cons_giles_01', 'cons_okafor_01', 'cons_giles_walk_01', 'cons_okafor_walk_01']);
+    dispose();
+  });
+
+  it('the walk-past sequence locks and frames the player, and a checkpoint restart or reset mid-walk-past releases control and the camera', async () => {
+    const events = new EventBus();
+    const control = new ControlStack();
+    const looks: string[] = [];
+    const sfx: string[] = [];
+    const npc: string[] = [];
+    const def = JSON.parse(readFileSync(new URL('../data/episodes/ep03/sequences/conservatory_walkpast.json', import.meta.url), 'utf8'));
+    const host: SequenceHost = {
+      events: events as unknown as SequenceHost['events'],
+      flags: {},
+      resolve: (t) => (typeof t === 'string' && t.startsWith('npc:') ? { x: 2.5, y: 32.4, z: -38 } : { x: -4, y: 32, z: -12.4 }),
+      warn: () => {},
+      pushControl: (over, owner) => control.push(over, owner),
+      lookAt: (at) => looks.push(`${at.x},${at.z}`),
+      sfx: (id) => sfx.push(id),
+      npc: (action, step) => void npc.push(`${action} ${String(step['npc'])}`),
+    };
+    const seq = new SequenceManager(host, validateSequences({ 'conservatory_walkpast.json': def }));
+    const { level } = { level: { id: 'stairwell', materials: {} as Materials, events, roomGroup: (id: string) => (id === 'C01_conservatory' ? new THREE.Group() : null) } as SetPieceLevel };
+    const inst = createConservatoryEncounter({ loadModel: async () => null, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
+    const locks: boolean[] = [];
+    const dispose = wireConservatory({ events, audio: fakeAudio([]).audio, isPlaying: () => true, radioAt: () => new THREE.Vector3(2.5, 32, -38), onCutsceneChange: (a) => locks.push(a) });
+    const player = { x: 1, y: 30.8, z: -35.7 };
+    const step = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        inst.update?.(0.05, player);
+        seq.update(0.05);
+      }
+    };
+    const toWalkpast = async () => {
+      events.emit('conservatory:restore', { state: 'lift_climb' });
+      step(120);
+      await new Promise((r) => setTimeout(r, 0));
+      step(1);
+      assert.ok(seq.isRunning('conservatory_walkpast'), 'the doors opening starts the walk-past sequence');
+      assert.equal(control.state.move, 'locked');
+      assert.equal(control.state.look, 'locked');
+      assert.equal(locks.at(-1), true);
+    };
+
+    // The full walk-past: the static plays from Giles, the Stalker goes past, play hands back.
+    await toWalkpast();
+    assert.ok(npc.includes('npcFollow giles') && npc.includes('npcAnim giles'), 'Giles holds and crouches');
+    for (let i = 0; i < 40 && !sfx.includes('conservatoryRadioStatic'); i++) {
+      step(10);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    assert.deepEqual(sfx, ['conservatoryRadioStatic']);
+    for (let i = 0; i < 80 && seq.isRunning('conservatory_walkpast'); i++) {
+      step(10);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    assert.equal(seq.isRunning('conservatory_walkpast'), false);
+    assert.equal(control.state.move, 'free', 'control is handed back after the walk-past');
+    assert.equal(locks.at(-1), false);
+
+    // A death restart mid-walk-past: the checkpoint's restore (session) and the sequence's cancel free everything.
+    await toWalkpast();
+    events.emit('game:restarted', { checkpoint: 'cp_conservatory_entry' });
+    events.emit('conservatory:restore', conservatoryRestoreForCheckpoint('cp_conservatory_entry'));
+    assert.equal(seq.isRunning('conservatory_walkpast'), false);
+    assert.equal(control.state.move, 'free');
+    assert.equal(control.state.look, 'free', 'the camera is released');
+    assert.equal(locks.at(-1), false);
+
+    // A level reset mid-walk-past (a new game: the session cancels every sequence).
+    await toWalkpast();
+    events.emit('level:reset', {});
+    seq.cancelAll();
+    assert.equal(control.state.move, 'free');
+    assert.equal(control.state.look, 'free');
+    assert.equal(locks.at(-1), false);
+
+    dispose();
+    inst.dispose();
+    seq.dispose();
   });
 });

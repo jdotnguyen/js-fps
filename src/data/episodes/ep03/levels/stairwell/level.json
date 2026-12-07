@@ -51,8 +51,8 @@
     {
       "id": "cp_stairwell_top",
       "scripted": true,
-      "room": "S02_vestibule",
-      "pos": [4.0, 32.0, -7.8],
+      "room": "S01",
+      "pos": [4.0, 32.0, -4.5],
       "yaw": 0
     },
     {

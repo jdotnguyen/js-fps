@@ -49,7 +49,7 @@ const xz = (v: unknown, p: string): [number, number] => {
 /** Things that float on standing water (standing-water spec, overhaul-flooded-tunnel). */
 export const WATER_JUNK_KINDS = ['paper', 'hardhat', 'glove', 'cup', 'sheen'] as const;
 
-export const AMBIENT_PRESETS = ['normal', 'emergency', 'flooded', 'dark', 'dock', 'commons', 'admin', 'hydro', 'gallery'] as const;
+export const AMBIENT_PRESETS = ['normal', 'emergency', 'flooded', 'dark', 'dock', 'commons', 'admin', 'hydro', 'gallery', 'conservatory'] as const;
 export type AmbientPreset = (typeof AMBIENT_PRESETS)[number];
 
 /**
@@ -164,6 +164,11 @@ const lightShape = {
   pool: optional(bool),
   /** true: casts shadows as a downward cone while the tier's shadow pool has room; otherwise lights the room unshadowed (render-lighting spec). */
   shadow: optional(bool),
+  /**
+   * 1: this shadow light ranks ahead of every other opted-in light of its room for the tier's shadow spots, so a room's
+   * key light (the Conservatory's grow-light sun) keeps Medium's shadow whatever is nearer (ep03-conservatory-overhaul D3).
+   */
+  priority: optional(numRange(0, 1)),
   /**
    * A pattern this shadow light projects while it holds one of the tier's patterned shadow spots: a grille, a turning
    * vent fan or a cracked lens (render-lighting "Light patterns"). Without a patterned spot it lights evenly.

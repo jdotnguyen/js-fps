@@ -156,16 +156,13 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 /** Episode 3 Conservatory encounter sample bank, registered with `C01_conservatory`. */
 export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'stalkerCatchRoar',
-  'floodDoorSlam',
   'archPass',
-  'powerDown',
-  'archAlarm',
   'misterValve',
   'ambHydroMisters',
   'misterSpray',
   'misterSputter',
   'concourseMetalTear',
-  // The encounter's own sounds (ep03-conservatory-overhaul 6.5); they replace the borrowed archAlarm, floodDoorSlam and powerDown.
+  // The encounter's own sounds (ep03-conservatory-overhaul 6.5), in place of the borrowed archAlarm, floodDoorSlam and powerDown.
   'conservatoryShaftBang',
   'conservatoryCableTwang',
   'conservatoryLiftPry',

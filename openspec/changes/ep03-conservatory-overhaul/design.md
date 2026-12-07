@@ -265,6 +265,28 @@ Giles's line. A new jump `stairwell_top` restores `collapsed` and lands at `cp_s
   - A scatter budget tested as a bound.
   - A memory check with `?slot=scratch&memprobe` on the conservatory jumps.
   - `threejs-debug-profiler` checks draw calls and triangles in view from the walkway.
+  - **Measured 2026-12-06** (task 4.4; production build, headless Chromium on the D3D11 GPU, 1600x900, vsync off).
+    The forest is 63 canopy trees (20 of them placed beside cover spots), 79 mid-storey shrubs and 331 undergrowth
+    plants: about 640k triangles if every plant drew at full detail, against a tested bound of 900k. Draw calls and
+    triangles count every GL draw in a frame (shadow, normal and post passes included):
+
+    | Tier | View | Draw calls | Triangles | Shadowed spots | Frame |
+    | --- | --- | --- | --- | --- | --- |
+    | High | walkway | 629 | 1.71M | 2 | 6.8 ms |
+    | High | clearing | 272 | 0.92M | 0-2 | 3.8 ms |
+    | Medium | walkway | 623 | 1.71M | 2 | 5.4 ms |
+    | Medium | clearing | 260 | 0.89M | 2 | 2.7 ms |
+    | Low | walkway | 262 | 0.68M | 0 | 2.6 ms |
+    | Low | clearing | 227 | 0.81M | 0 | 2.3 ms |
+
+    With vsync on, every view holds 60 fps (17.2-17.5 ms) on every tier. The LOD distances stay as designed: trees
+    switch to their far copy at 26 m, shrubs cull at 38 m and undergrowth at 24 m. The density stays at the count above.
+    - Memory (`?slot=scratch&memprobe&jump=conservatory`, High, after load and at the walkway and the clearing,
+      unchanged between them): JS heap 207 MB, GPU textures 3,276 MB in 454 textures, GPU buffers 32 MB in 4,171
+      buffers, decoded audio 578 MB, 1,017 geometries.
+    - The scatter loads no model the room did not already load: its kinds are the imported trees, shrubs and plants
+      the room placed one by one before. It adds only instance matrices and the three trees' thinned far leaf copies,
+      well under 1 MB. So no figure rises by 15% or more.
 - **[Risk] One shadowed sun cannot shade a 60 m room on Medium.** Mitigations: the ambient preset carries the brightness;
   the sun is the single shadow priority; the ring fills have no shadows. On Low, with no shadows, it relies on contrast
   in the materials.

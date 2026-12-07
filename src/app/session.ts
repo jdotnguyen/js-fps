@@ -323,8 +323,9 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['stairwell_climb', 'cp_stairwell_climb', {}],
     ['stairwell_top', 'cp_stairwell_top', {}],
     ['conservatory', 'cp_conservatory_entry', {}],
-    ['conservatory_lift', 'cp_conservatory_entry', {}],
-    ['conservatory_stealth', 'cp_conservatory_entry', {}],
+    // The lift climb starts at once (ep03-conservatory-overhaul D8), and the stealth is just after the walk-past: both at Giles's bench.
+    ['conservatory_lift', 'anchor:cons_bench_player', {}],
+    ['conservatory_stealth', 'anchor:cons_bench_player', {}],
     ['conservatory_clear', 'cp_conservatory_clear', {}],
     ['skybridge', 'cp_skybridge_entry', {}],
     ['relay_climax', 'cp_relay_gallery', {}],
@@ -1831,6 +1832,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         audio,
         isPlaying: () => game.mode === 'playing',
         sayLine: (lineId) => speech?.say(lineId)?.done,
+        // Giles's handheld on his chest (as a sequence's `say from npc:` places it): radio sound plays only from there.
+        radioAt: () => {
+          const head = npcs?.head('giles');
+          return head ? head.setY(head.y - 0.35) : null;
+        },
         onCutsceneChange: (active) => {
           if (active) {
             if (!releaseConservatoryCutscene) {

@@ -6,11 +6,13 @@ import type { Materials } from '../../render/materials.ts';
 import {
   MIST_DURATION,
   PRESSURIZE_DURATION,
-  REVEAL_DURATION,
   TANK_LURE_DURATION,
   createConservatoryEncounter,
+  walkpastRoute,
+  WALKPAST,
   type ConservatoryState,
 } from './conservatoryEncounter.ts';
+import { LIFT_CLIMB, liftClimbCues, liftClimbLength, liftClimbProblems } from './conservatory/liftClimb.ts';
 import type { SetPieceLevel } from './types.ts';
 
 function fakeLevel(hasRoom = true) {
@@ -33,7 +35,7 @@ test('conservatoryEncounter attaches only when C01_conservatory exists', () => {
   inst.dispose();
 });
 
-test('conservatoryEncounter runs reveal cutscene, 15s mist masking, pressurization, and O2 tank blast unlock', () => {
+test('conservatoryEncounter runs breather, climb, walk-past, 15s mist masking, pressurization, and O2 tank blast unlock', () => {
   const { level, events } = fakeLevel(true);
   const states: ConservatoryState[] = [];
   const mistEvents: boolean[] = [];
@@ -59,13 +61,13 @@ test('conservatoryEncounter runs reveal cutscene, 15s mist masking, pressurizati
 
   const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
 
-  // Enter clearing -> bright-light blindness reveal cutscene -> stealth
+  // Clearing -> bench talk -> lift climb -> walk-past (the piece lures itself without a sequence) -> stealth
+  const bench = { x: 1.06, y: 30.8, z: -35.66 };
   events.emit('conservatory:clearing_reached', {});
-  assert.equal(states.at(-1), 'reveal_cutscene');
-  assert.equal(cutscenes.at(-1), true);
-  for (let i = 0; i < Math.ceil((REVEAL_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 4, y: 32, z: -24 });
-  assert.equal(states.at(-1), 'stealth');
-  assert.equal(cutscenes.at(-1), false);
+  assert.equal(states.at(-1), undefined, 'the bench talk is still the breather');
+  for (let i = 0; i < 2000 && states.at(-1) !== 'stealth'; i++) inst.update?.(0.1, bench);
+  assert.deepEqual(states, ['lift_climb', 'reveal_cutscene', 'stealth']);
+  assert.deepEqual(cutscenes.slice(-2), [true, false]);
 
   // Activate 15s mist sprinklers then pressurize -> zero Stalker alert roars while masked!
   roars = 0;
@@ -110,7 +112,7 @@ test('quiet-window pressurization alerts the blind Stalker and contact triggers 
   // Quiet window pressurization draws the Stalker to the console and kills on contact
   events.emit('conservatory:pressurize', {});
   assert.equal(alertRoars, 1, 'quiet-window machinery must alert the blind Stalker');
-  for (let i = 0; i < 60; i++) inst.update?.(0.1, { x: 9.2, y: 32, z: -33.8 });
+  for (let i = 0; i < 100; i++) inst.update?.(0.1, { x: 22.6, y: 30.8, z: -43.8 });
   assert.equal(caught, 1, 'Stalker reaching the player in stealth triggers one-hit kill');
 
   // Restoring cleared checkpoint unlocks D_C01_B01 silently
@@ -130,7 +132,7 @@ function fogLevel() {
 }
 
 // The Stalker stands here after a restore to `stealth` until it is sent somewhere.
-const STALKER = { x: -0.5, y: 32, z: -29.5 };
+const STALKER = { x: -11, y: 30.8, z: -36 };
 const step = (surface: 'soil' | 'grate', dist: number, gait: 'crouch' | 'walk' | 'sprint') => ({
   surface,
   x: STALKER.x + dist,
@@ -190,4 +192,159 @@ test('the mist masks walking, still gives away a sprint within 2 m, and ramps th
   events.emit('level:reset', {});
   assert.deepEqual(fog, ['volume C01_conservatory 0 0', 'room C01_conservatory null 0 authored']);
   inst.dispose();
+});
+
+// ------------------------------------------------------------------ the lift climb (ep03-conservatory-overhaul D8)
+
+test('the lift climb keeps its rules: nine decks, gaps that never grow, the hail between decks 3 and 5, doors after Deck 9', () => {
+  assert.deepEqual(liftClimbProblems(LIFT_CLIMB), []);
+  const gaps = LIFT_CLIMB.decks.slice(1).map((t, i) => t - LIFT_CLIMB.decks[i]!);
+  for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i]! <= gaps[i - 1]!, `gap ${i + 1} (${gaps[i]} s) is not longer than gap ${i} (${gaps[i - 1]} s)`);
+  const cues = liftClimbCues();
+  const deck9 = cues.findIndex((c) => c.kind === 'deck' && c.deck === 9);
+  assert.ok(cues.findIndex((c) => c.kind === 'pry') > deck9 && cues.findIndex((c) => c.kind === 'open') > deck9);
+  // The checker catches a climb that slows down, and a hail that runs into Deck 5.
+  assert.match(liftClimbProblems({ ...LIFT_CLIMB, decks: [0, 2, 6, 8, 10, 12, 14, 16, 18] }).join(), /longer than/);
+  assert.match(liftClimbProblems({ ...LIFT_CLIMB, lines: [{ at: LIFT_CLIMB.decks[3]!, line: 'cons_giles_hail_01', length: 30 }] }).join(), /between decks 3 and 5/);
+});
+
+test('the climb lights decks 1-9 in order with a bang from the shaft each, plays the static from the radio, and forces the doors only after Deck 9', () => {
+  const { level, events } = fakeLevel(true);
+  const log: string[] = [];
+  const bangs: number[] = [];
+  let lastDeck = 0;
+  events.on('conservatory:lift_deck', (e) => {
+    log.push(`deck ${e.deck}`);
+    if (e.deck > 0) lastDeck = e.deck;
+  });
+  events.on('conservatory:lift_doors', (e) => log.push(`doors ${e.open ? 'open' : 'shut'}${e.instant ? ' instant' : ''} after deck ${lastDeck}`));
+  events.on('conservatory:calm_music', (e) => log.push(`music ${e.on}`));
+  events.on('conservatory:bark', (e) => log.push(`say ${e.id}`));
+  events.on('conservatory:walkpast_beat', (e) => log.push(`beat ${e.beat}`));
+  events.on('conservatory:sound', (e) => {
+    if (e.sound === 'conservatoryShaftBang') {
+      bangs.push(lastDeck);
+      assert.ok(e.at && e.at.x < -1 && e.at.z > -6.1 && e.at.z < -3, 'the bang comes from the shaft');
+    }
+    if (e.sound === 'conservatoryRadioStatic') {
+      log.push('static');
+      assert.equal(e.from, 'radio', "the static comes out of Giles's radio");
+      assert.equal(e.at, undefined, 'never in the ear: placed by the radio alone');
+    }
+  });
+  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  events.emit('conservatory:restore', { state: 'lift_climb' });
+  log.length = 0;
+  for (let i = 0; i < Math.ceil((liftClimbLength() + 0.2) / 0.05); i++) inst.update?.(0.05, { x: 1, y: 30.8, z: -35.7 });
+
+  assert.deepEqual(log.filter((l) => l.startsWith('deck')), ['deck 1', 'deck 2', 'deck 3', 'deck 4', 'deck 5', 'deck 6', 'deck 7', 'deck 8', 'deck 9']);
+  assert.deepEqual(bangs, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(log.indexOf('music false'), log.indexOf('deck 1') - 1, 'the calm music fades at the first bang');
+  const hail = log.indexOf('say cons_giles_hail_01');
+  assert.ok(hail > log.indexOf('deck 3') && log.indexOf('say cons_giles_hail_02') < log.indexOf('deck 5'));
+  assert.ok(log.indexOf('static') > hail && log.indexOf('static') < log.indexOf('say cons_giles_hail_02'));
+  assert.deepEqual(log.filter((l) => l.startsWith('doors')), ['doors open after deck 9']);
+  assert.ok(log.indexOf('beat start') > log.indexOf('doors open after deck 9'), 'the walk-past starts once the doors have given');
+  inst.dispose();
+});
+
+test('the walk-past pauses beside the player, turns to the static from the radio, goes past and hands off into stealth', async () => {
+  const { level, events } = fakeLevel(true);
+  const beats: string[] = [];
+  const states: string[] = [];
+  const barks: string[] = [];
+  events.on('conservatory:walkpast_beat', (e) => beats.push(e.beat));
+  events.on('conservatory:state', (e) => states.push(e.state));
+  events.on('conservatory:bark', (e) => barks.push(e.id));
+  let caught = 0;
+  events.on('conservatory:caught', () => caught++);
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
+  const player = { x: 1, y: 30.8, z: -35.7 };
+  events.emit('conservatory:restore', { state: 'lift_climb' });
+  await new Promise((r) => setTimeout(r, 0)); // the model loads
+  let pausedAt: number | null = null;
+  for (let i = 0; i < 600 && !beats.includes('lure'); i++) {
+    inst.update?.(0.05, player);
+    if (beats.at(-1) === 'pause' && pausedAt === null) pausedAt = Math.hypot(stalker.root.position.x - player.x, stalker.root.position.z - player.z);
+  }
+  assert.deepEqual(beats, ['start', 'pause', 'lure']);
+  assert.ok(pausedAt !== null && pausedAt > 1.5 && pausedAt < 3.5, `it pauses close to the player (${pausedAt} m)`);
+  assert.equal(states.at(-1), 'reveal_cutscene');
+
+  // The sequence's static sounds from Giles's radio, behind the player: it goes past toward it.
+  events.emit('conservatory:radio_heard', { x: 2.5, y: 31.6, z: -38 });
+  let closest = Infinity;
+  for (let i = 0; i < 600 && states.at(-1) !== 'stealth'; i++) {
+    inst.update?.(0.05, player);
+    closest = Math.min(closest, Math.hypot(stalker.root.position.x - player.x, stalker.root.position.z - player.z));
+  }
+  assert.deepEqual(beats, ['start', 'pause', 'lure', 'gone', 'done']);
+  assert.equal(states.at(-1), 'stealth');
+  assert.ok(closest > 1.45, `it never touches the player on the way past (${closest} m)`);
+  assert.equal(caught, 0);
+  assert.equal(barks.at(-1), 'cons_giles_02');
+  inst.dispose();
+});
+
+test('a reset or a checkpoint restore during the walk-past releases the cutscene and returns the encounter to that state', () => {
+  const { level, events } = fakeLevel(true);
+  const cutscenes: boolean[] = [];
+  const states: string[] = [];
+  events.on('conservatory:cutscene', (e) => cutscenes.push(e.active));
+  events.on('conservatory:state', (e) => states.push(e.state));
+  const inst = createConservatoryEncounter({ loadModel: async () => null, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
+  const run = () => {
+    events.emit('conservatory:restore', { state: 'lift_climb' });
+    for (let i = 0; i < 200 && states.at(-1) !== 'reveal_cutscene'; i++) inst.update?.(0.05, { x: 1, y: 30.8, z: -35.7 });
+    assert.equal(states.at(-1), 'reveal_cutscene');
+    assert.equal(cutscenes.at(-1), true);
+  };
+  run();
+  events.emit('level:reset', {});
+  assert.equal(cutscenes.at(-1), false, 'a reset releases the cutscene');
+  for (let i = 0; i < 100; i++) inst.update?.(0.1, { x: 1, y: 30.8, z: -35.7 });
+  assert.notEqual(states.at(-1), 'stealth', 'nothing of the walk-past runs on after a reset');
+
+  run();
+  events.emit('conservatory:restore', { state: 'breather' });
+  assert.equal(cutscenes.at(-1), false, 'a checkpoint restore releases the cutscene');
+  assert.equal(states.at(-1), 'breather');
+  inst.dispose();
+});
+
+test('the walk-past route stops short of a player beside it and never walks through him', () => {
+  const route = [{ x: -2.85, y: 32, z: -7 }, { x: -4, y: 32, z: -8.2 }, { x: -4, y: 32, z: -12.4 }, { x: -4, y: 30.8, z: -18.6 }];
+  const near = (pts: { x: number; z: number }[], p: { x: number; z: number }) => {
+    let m = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      for (let t = 0; t <= 1; t += 0.05) m = Math.min(m, Math.hypot(pts[i - 1]!.x + (pts[i]!.x - pts[i - 1]!.x) * t - p.x, pts[i - 1]!.z + (pts[i]!.z - pts[i - 1]!.z) * t - p.z));
+    }
+    return m;
+  };
+  for (const player of [{ x: -4, y: 32, z: -11.5 }, { x: -4, y: 31.4, z: -16 }, { x: 1, y: 30.8, z: -35.7 }, { x: 12, y: 30.8, z: -30 }]) {
+    const pts = walkpastRoute(route, player);
+    const end = pts.at(-1)!;
+    const gap = Math.hypot(end.x - player.x, end.z - player.z);
+    assert.ok(Math.abs(gap - WALKPAST.pauseFromPlayer) < 0.3, );
+    assert.ok(near(pts, player) > WALKPAST.pauseFromPlayer - 0.3, 'never walks through him');
+  }
+});
+
+test('the walk-past route stops short of a player beside it and never walks through him', () => {
+  const route = [{ x: -2.85, y: 32, z: -7 }, { x: -4, y: 32, z: -8.2 }, { x: -4, y: 32, z: -12.4 }, { x: -4, y: 30.8, z: -18.6 }];
+  const near = (pts: { x: number; z: number }[], p: { x: number; z: number }) => {
+    let m = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      for (let t = 0; t <= 1; t += 0.05) m = Math.min(m, Math.hypot(pts[i - 1]!.x + (pts[i]!.x - pts[i - 1]!.x) * t - p.x, pts[i - 1]!.z + (pts[i]!.z - pts[i - 1]!.z) * t - p.z));
+    }
+    return m;
+  };
+  for (const player of [{ x: -4, y: 32, z: -11.5 }, { x: -4, y: 31.4, z: -16 }, { x: 1, y: 30.8, z: -35.7 }, { x: 12, y: 30.8, z: -30 }]) {
+    const pts = walkpastRoute(route, player);
+    const end = pts.at(-1)!;
+    const gap = Math.hypot(end.x - player.x, end.z - player.z);
+    assert.ok(Math.abs(gap - WALKPAST.pauseFromPlayer) < 0.3, `pauses ${WALKPAST.pauseFromPlayer} m from a player at ${player.x},${player.z} (${gap.toFixed(2)} m)`);
+    assert.ok(near(pts, player) > WALKPAST.pauseFromPlayer - 0.3, 'never walks through him');
+  }
 });

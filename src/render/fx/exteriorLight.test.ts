@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ShaderLib } from 'three';
-import { EXTERIOR_HOOKS, MAX_EXTERIOR_LAMPS, applyExterior, domeLift, exteriorUniforms, packLamps, patchExteriorShader, type ExteriorLamp } from './exteriorLight.ts';
+import { EXTERIOR_HOOKS, MAX_EXTERIOR_LAMPS, applyExterior, applyMist, domeLift, exteriorUniforms, packLamps, patchExteriorShader, patchMistShader, type ExteriorLamp } from './exteriorLight.ts';
 
 const lamp = (x: number): ExteriorLamp => ({
   position: new THREE.Vector3(x, 0, 0),
@@ -56,4 +56,22 @@ test('applyExterior shares one copy per source material and leaves other materia
   assert.equal(applyExterior(a), a);
   const basic = new THREE.MeshBasicMaterial();
   assert.equal(applyExterior(basic), basic);
+});
+
+// ep03-conservatory-overhaul 5.4: a room's whiteout reaches the exterior, which draws without scene fog.
+test('exterior shaders and fogless lamp lenses fade into the shared whiteout', () => {
+  const ext = { vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader, uniforms: {} as Record<string, THREE.IUniform> };
+  patchExteriorShader(ext);
+  assert.ok(ext.fragmentShader.includes('mistFog('));
+  assert.equal(ext.uniforms['uMistDensity'], exteriorUniforms.uMistDensity, 'shares the whiteout uniform');
+  for (const h of ['#include <common>', '#include <worldpos_vertex>']) assert.ok(ShaderLib.basic.vertexShader.includes(h), `basic vertex hook ${h}`);
+  for (const h of ['#include <common>', '#include <fog_fragment>']) assert.ok(ShaderLib.basic.fragmentShader.includes(h), `basic fragment hook ${h}`);
+  const lens = { vertexShader: ShaderLib.basic.vertexShader, fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} as Record<string, THREE.IUniform> };
+  patchMistShader(lens);
+  assert.ok(lens.vertexShader.includes('vMistWorld ='));
+  assert.ok(lens.fragmentShader.includes('mistFog(length(vMistWorld - cameraPosition))'));
+  assert.equal(lens.uniforms['uMistColor'], exteriorUniforms.uMistColor);
+  const m = applyMist(new THREE.MeshBasicMaterial({ fog: false }));
+  assert.match(m.customProgramCacheKey(), /^mist\|/);
+  assert.equal(exteriorUniforms.uMistDensity.value, 0, 'clear weather by default');
 });

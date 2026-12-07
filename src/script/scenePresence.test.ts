@@ -290,8 +290,9 @@ const inRoom = (id: string, [x, y, z]: readonly [number, number, number]): boole
 test('every room a shipped sequence is bound to exists in a level', () => {
   const sequences = contentFiles('sequences').flatMap((f) => readJson(f.url.href) as Array<{ id: string; room?: string | string[] }>);
   const bound = sequences.filter((s) => s.room !== undefined);
-  // A sequence may be bound to a room of any episode's level (Episode 2's freight scenes play in research_wing).
-  const rooms = new Set([level, readLevel('research_wing') as typeof level].flatMap((l) => l.rooms.map((x) => x.id)));
+  // A sequence may be bound to a room of any episode's level (Episode 2's freight scenes play in research_wing,
+  // Episode 3's airlock in stairwell).
+  const rooms = new Set([level, readLevel('research_wing') as typeof level, readLevel('stairwell') as typeof level].flatMap((l) => l.rooms.map((x) => x.id)));
   for (const s of bound) for (const r of [s.room!].flat()) assert.ok(rooms.has(r), `${s.id}: room ${r}`);
 });
 

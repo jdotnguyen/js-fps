@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Rng } from '../../core/rng.ts';
-import { EXTERIOR_GLSL, applyExterior, createWaterDome, exteriorUniforms, packLamps, type ExteriorLamp } from './exteriorLight.ts';
+import { EXTERIOR_GLSL, applyExterior, applyMist, createWaterDome, exteriorUniforms, packLamps, type ExteriorLamp } from './exteriorLight.ts';
 import { createSeabed, type Seabed } from './seabed.ts';
 
 /**
@@ -184,7 +184,8 @@ const BEAM_FRAG = /* glsl */ `
     vec3 sp = vWorld * 9.0 + vec3(sin(uTime * 0.2) * 2.0, uTime * 1.1, 0.0);
     float snow = step(0.992, h3(floor(sp))) * (0.6 + 0.4 * sin(uTime * 3.0 + h3(floor(sp) + 1.0) * 20.0));
     vec3 col = vec3(1.0, 0.95, 0.82) * (uBody * face * body + snow * 0.5 * uSnow * body);
-    col *= uLevel * (1.0 - waterFog(length(vWorld - cameraPosition)));
+    float dist = length(vWorld - cameraPosition);
+    col *= uLevel * (1.0 - waterFog(dist)) * (1.0 - mistFog(dist));
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -310,7 +311,8 @@ export function buildExterior(o: ExteriorOptions): Exterior {
   // ------------------------------------------------------------ floodlights
   const floodlights = placeFloodlights(windowRuns(o.windows));
   const lensSteady = new THREE.MeshBasicMaterial({ color: new THREE.Color(LAMP_COLOR).multiplyScalar(3), toneMapped: false, fog: false });
-  const lensFlicker = lensSteady.clone();
+  const lensFlicker = applyMist(lensSteady.clone());
+  applyMist(lensSteady);
   const beamSteady = createExteriorBeamMaterial(1);
   const beamFlicker = createExteriorBeamMaterial(1);
   const bodies: THREE.BufferGeometry[] = [];

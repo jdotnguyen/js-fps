@@ -51,7 +51,7 @@ import type { KillAttacker } from '../ai/killAttacker.ts';
 import { gridNodes, NavGraph, type Navigator, type P3 } from '../ai/nav.ts';
 import { NavMeshNav, navmeshReady } from '../ai/navmesh.ts';
 import { buildExterior, type Exterior, type ExteriorWindow } from '../render/fx/exterior.ts';
-import type { ExteriorLamp } from '../render/fx/exteriorLight.ts';
+import { exteriorUniforms, type ExteriorLamp } from '../render/fx/exteriorLight.ts';
 import { VoiceGraph, type VoicePath, type VoicePortal } from '../audio/voicePath.ts';
 import type { WorldSfxEvent, WorldSoundLoop } from '../audio/propAudio.ts';
 import { WaterBodies, WaterBody } from './water.ts';
@@ -155,6 +155,9 @@ export const AMBIENT: Record<AmbientPreset, { sky: number; ground: number; inten
   hydro: { sky: 0xe6f2ea, ground: 0x1c2520, intensity: 0.42, keyColor: 0xf2faf4, keyIntensity: 0.34 },
   // Observation gallery: dim and neutral, so its lamps and two ceiling pools carry the room and the lab beyond its glass glows through.
   gallery: { sky: 0x9ea6ab, ground: 0x0d0f11, intensity: 0.12, keyColor: 0xa4adb3, keyIntensity: 0.16 },
+  // Conservatory dome (ep03-conservatory-overhaul D3): the grow-light sun's warm white from above and green bounce from the
+  // forest below. It carries the dome on every tier, Low included, where no sun shadow and no volumetric light help.
+  conservatory: { sky: 0xffefd0, ground: 0x6f7142, intensity: 3.4, keyColor: 0xffe4b8, keyIntensity: 2.6 },
 };
 /** Ambient under backup power (station-power spec): darker than `emergency`, with no red. */
 export const BACKUP_AMBIENT = { sky: 0x3a3630, ground: 0x040404, intensity: 0.06, keyColor: 0x4a443c, keyIntensity: 0.08 };
@@ -200,7 +203,7 @@ interface RoomRuntime {
   group: THREE.Group;
   cells: THREE.Box3[];
   slots: Array<PooledSlot & { kind: LightSlotKind; backup?: boolean; ownColor?: boolean; backupScale?: number }>;
-  ticks: Array<(t: number, dt: number) => void>;
+  ticks: Array<(t: number, dt: number, eye?: THREE.Vector3) => void>;
   staticMeshes: THREE.Mesh[];
   merger: AoMergeBuilder;
   ambient: { sky: THREE.Color; ground: THREE.Color; intensity: number; keyColor: THREE.Color; keyIntensity: number };
@@ -409,6 +412,8 @@ interface RawSlot {
   gate?: { on: boolean };
   /** Half-angle (degrees) of the slot's shadow spot, in place of its kind's cone (a siren's narrow beam). */
   cone?: number;
+  /** With `cone`: may still take a fill light when it holds no shadow spot (kit LightSlot `fill`). */
+  fill?: boolean;
 }
 
 /** Placement matrix for a grid cell and a rotation in degrees. */
@@ -1355,6 +1360,8 @@ export class Level implements World, CaptureHost {
         ...(light.backupScale !== undefined ? { backupScale: light.backupScale, backup: true } : {}),
         ...(initialAim ? { aim: initialAim } : {}),
         ...(slot.cone !== undefined ? { cone: slot.cone } : {}),
+        ...(slot.fill ? { fill: true } : {}),
+        ...(light.priority ? { shadowRank: light.priority } : {}),
         score: 0,
       });
       if (slot.swing) swingRefs.at(-1)!.ref = room.slots[room.slots.length - 1]!;
@@ -1689,7 +1696,7 @@ export class Level implements World, CaptureHost {
       const aimFrom = s.aimFrom ? { aimFrom: s.aimFrom } : {};
       const emissive = s.emissive ? { emissive: s.emissive } : {};
       const gate = s.gate ? { gate: s.gate } : {};
-      const cone = s.cone !== undefined ? { cone: s.cone } : {};
+      const cone = s.cone !== undefined ? { cone: s.cone, ...(s.fill ? { fill: true } : {}) } : {};
       slots.push(
         s.swing
           ? { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive, ...gate, ...cone, swing: { ...s.swing, pivot: new THREE.Vector3(...s.swing.pivot).applyMatrix4(matrix) } }
@@ -3498,6 +3505,13 @@ export class Level implements World, CaptureHost {
         fog.density += (cur.fogDensity - fog.density) * k;
         if (scene.background instanceof THREE.Color) scene.background.copy(fog.color);
       }
+      // A runtime whiteout (setRoomFog above the authored density) also covers the exterior behind the glass, whose
+      // shaders draw without scene fog: the sea, the floodlight beams and the sea life (ep03-conservatory-overhaul 5.4).
+      const mist = Math.max(0, cur.fogDensity - (cur.data.atmosphere?.fogDensity ?? DEFAULT_FOG_DENSITY));
+      const ext = exteriorUniforms;
+      ext.uMistDensity.value += (mist - ext.uMistDensity.value) * k;
+      if (ext.uMistDensity.value < 1e-4) ext.uMistDensity.value = 0;
+      ext.uMistColor.value.copy(fog instanceof THREE.FogExp2 ? fog.color : cur.fog);
       const amb = this.powerState === 'backup' ? this.backupAmbient : cur.ambient;
       // Bounce light (room-light-response D5): with a capture, the probe carries `w` of the preset and the hemisphere the rest.
       const sh = this.roomSh.get(cur.data.id);
@@ -3529,7 +3543,7 @@ export class Level implements World, CaptureHost {
     this.pool.finish();
     this.shadowPool.finish();
 
-    for (const r of this.rooms) if (r.visible) for (const tick of r.ticks) tick(t, dt);
+    for (const r of this.rooms) if (r.visible) for (const tick of r.ticks) tick(t, dt, eye);
     for (const vol of this.fogVolumeList) {
       vol.visible = this.roomById.get(vol.room)?.visible ?? false;
       vol.advance(dt);
@@ -3609,8 +3623,8 @@ export class Level implements World, CaptureHost {
     if (shadows) this.shadowPool.assign(slots, eye, { dt, frustum, casters: this.casters });
     else this.shadowPool.suspend();
     // A beam (a slot with its own narrow cone, a siren's sweep) only ever lights as a spot: as a fill point light it
-    // would wash the whole room, so without a spot it keeps just its glowing lens.
-    for (const s of slots) if (!this.shadowPool.holds(s) && s.cone === undefined) fill.push(s);
+    // would wash the whole room, so without a spot it keeps just its glowing lens. A wide cone marked `fill` (a sun) may.
+    for (const s of slots) if (!this.shadowPool.holds(s) && (s.cone === undefined || s.fill === true)) fill.push(s);
     this.pool.assign(fill, eye);
   }
 
@@ -3691,6 +3705,8 @@ export class Level implements World, CaptureHost {
   dispose(): void {
     for (const off of this.offs) off();
     this.offs.length = 0;
+    // The exterior whiteout is shared with every exterior shader (a cutscene's sea too): clear it with the level.
+    exteriorUniforms.uMistDensity.value = 0;
     for (const src of this.highlightSources.values()) for (const part of src.parts) part.geometry.dispose();
     this.highlightSources.clear();
     for (const piece of this.setPieces) piece.dispose();
@@ -3731,7 +3747,10 @@ export class Level implements World, CaptureHost {
     const geoms = new Set<THREE.BufferGeometry>();
     const mats = new Set<THREE.Material>();
     const textures = new Set<THREE.Texture>();
+    const instanced: THREE.InstancedMesh[] = [];
     this.group.traverse((o) => {
+      // An instanced mesh (the foliage scatter's plants) also frees its per-instance buffers.
+      if (o instanceof THREE.InstancedMesh) instanced.push(o);
       if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) {
         if (o.geometry) geoms.add(o.geometry);
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -3745,6 +3764,7 @@ export class Level implements World, CaptureHost {
         }
       }
     });
+    for (const im of instanced) im.dispose();
     for (const g of geoms) g.dispose();
     for (const t of textures) disposeTexture(t);
     for (const m of mats) m.dispose();

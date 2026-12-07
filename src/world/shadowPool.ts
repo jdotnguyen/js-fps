@@ -302,14 +302,14 @@ export class ShadowPool {
     this.suspended = false;
     this.openAtlas();
 
-    // Rank: lit area in view, then the current room (priority 1), then nearest.
+    // Rank: lit area in view, then the current room (priority 1), then a light its data ranks first (a sun), then nearest.
     const c = this.candidates;
     c.length = 0;
     for (const s of slots) {
       if (s.shadow !== true || s.pooled === false) continue;
       const angle = s.cone ?? SHADOW_CONES[s.kind ?? 'ceiling'].angle;
       const inView = frustum ? frustum.intersectsSphere(litSphere(s.position, s.range, angle, sphere, s.aim)) : true;
-      s.score = (inView ? 0 : 2e8) + (s.priority >= 1 ? 0 : 1e8) + Math.min(s.position.distanceToSquared(camera), 9e7);
+      s.score = (inView ? 0 : 4e8) + (s.priority >= 1 ? 0 : 2e8) + ((s.shadowRank ?? 0) > 0 ? 0 : 1e8) + Math.min(s.position.distanceToSquared(camera), 9e7);
       s.item.light = null;
       c.push(s);
     }
