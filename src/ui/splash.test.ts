@@ -22,7 +22,7 @@ function fakeEl(): { hidden: boolean; classList: { add: (c: string) => void; con
   return el;
 }
 
-const { startSplash } = await import('./splash.ts');
+const { startSplash, ZOMBIE_SPLASH_SAMPLES } = await import('./splash.ts');
 
 function fakeRoot(): { root: HTMLElement; engine: ReturnType<typeof fakeEl>; dev: ReturnType<typeof fakeEl>; pointerHandlers: Handler[]; rootEl: ReturnType<typeof fakeEl> } {
   const engine = fakeEl();
@@ -164,4 +164,39 @@ test('both cards play their intro videos to the end, their sound on the SFX bus'
     g.matchMedia = () => ({ matches: true });
     mock.timers.reset();
   }
+});
+
+test('normal boot requests no gameplay samples, while ?zombiesplash prepares its own cues', () => {
+  g.matchMedia = () => ({ matches: false });
+  try {
+    const requested: string[][] = [];
+    const engine = {
+      ctx: { state: 'running' },
+      loadSamples: async (opts: { names?: Iterable<string> }) => {
+        requested.push([...(opts.names ?? [])]);
+      },
+    };
+    const normal = startSplash(fakeRoot().root, '');
+    normal.attachAudio(engine as never);
+    assert.deepEqual(requested, [], 'normal splash requests no gameplay samples');
+
+    const zombie = startSplash(fakeRoot().root, '?zombiesplash');
+    zombie.attachAudio(engine as never);
+    assert.deepEqual(requested, [[...ZOMBIE_SPLASH_SAMPLES]], 'alternate splash owns its three cues');
+  } finally {
+    g.matchMedia = () => ({ matches: true });
+  }
+});
+
+test('reduced-motion ?zombiesplash skips the zombie act and requests no samples', () => {
+  g.matchMedia = () => ({ matches: true });
+  const requested: string[][] = [];
+  const zombie = startSplash(fakeRoot().root, '?zombiesplash');
+  zombie.attachAudio({
+    ctx: { state: 'running' },
+    loadSamples: async (opts: { names?: Iterable<string> }) => {
+      requested.push([...(opts.names ?? [])]);
+    },
+  } as never);
+  assert.deepEqual(requested, []);
 });

@@ -93,10 +93,17 @@ export class SessionCoordinator {
   /** Start a new game, load a save, or auto-launch a debug/sandbox session. */
   async start(intent: SessionIntent): Promise<boolean> {
     if (this.loading) return false;
-    // Loading a save from the pause menu within the same already-loaded level restores immediately.
+    // Loading a save from the pause menu within the same already-loaded level restores immediately
+    // once the destination's immediate gameplay audio is ready.
     if (intent.kind === 'load' && this.session && (this.session.levelId === null || this.session.levelId === intent.save.level)) {
-      this.session.game.load(intent.save);
-      return true;
+      this.loading = true;
+      try {
+        await this.session.prepareLoad?.(intent.save);
+        this.session.game.load(intent.save);
+        return true;
+      } finally {
+        this.loading = false;
+      }
     }
 
     this.loading = true;

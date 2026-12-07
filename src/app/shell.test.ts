@@ -71,6 +71,9 @@ test('SessionCoordinator manages title -> load -> play -> quit-to-title disposal
           quitToTitle: () => coordinator.enterTitle(),
         } as unknown as PlaySession['game'],
         resetTutorials: () => undefined,
+        prepareLoad: async (save) => {
+          log.push(`session:${id}:prepareLoad:${save.checkpoint}`);
+        },
         dispose: () => log.push(`session:dispose:${id}`),
       };
       return fake;
@@ -104,6 +107,8 @@ test('SessionCoordinator manages title -> load -> play -> quit-to-title disposal
     map: {},
   };
   await coordinator.start({ kind: 'load', save: sampleSave });
+  assert.ok(log.includes('session:1:prepareLoad:cp_valve'), 'in-place load prepares destination audio');
+  assert.ok(log.indexOf('session:1:prepareLoad:cp_valve') < log.indexOf('session:1:inplace-load'), 'prepareLoad runs before game.load');
   assert.ok(log.includes('session:1:inplace-load'));
 
   // Quit to title disposes session 1 and restores title backdrop & menu.

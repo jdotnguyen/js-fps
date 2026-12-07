@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { installFakeWebAudio, reaches, type FakeAudioContext, type FakeNode } from './testing/fakeWebAudio.ts';
 import { AudioEngine, UI_SAMPLE_NAMES, UI_SOUND_NAMES, type BusName, type VoiceOptions } from './engine.ts';
 import { GLASS_CUTOFF_HZ, GLASS_GAIN_SCALE, OCCLUDED_CUTOFF_HZ, OCCLUDED_GAIN_SCALE, OCCLUDED_REVERB } from './occlusion.ts';
-import type { SoundName } from './sounds.ts';
+import { SAMPLE_URLS, type SoundName } from './sounds.ts';
 
 let uninstall: () => void;
 before(() => {
@@ -235,4 +235,224 @@ test('through: "wall" low-passes at 900 Hz and scales gain by 0.55, whatever the
   const plain = playAndRead(engine, { bus: 'sfx', position: far, gain: 1.5 });
   assert.equal(plain.cutoff, null);
   assert.equal(plain.gain, 1.5);
+});
+
+// --- URL coalescing, variant ordering, failure/retry, teardown & UI ownership (openspec stream-gameplay-audio) ---
+
+function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void } {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+test('simultaneous aliases share one fetch/decode, reuse the same buffer, and avoid double-counting decodedBytes', async () => {
+  const engine = new AudioEngine();
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  const fetches = new Map<string, number>();
+  const gates = new Map<string, ReturnType<typeof deferred<AudioBuffer | null>>>();
+  const made = new Map<string, AudioBuffer>();
+
+  const fetchSample = (_name: string, url: string): Promise<AudioBuffer | null> => {
+    fetches.set(url, (fetches.get(url) ?? 0) + 1);
+    const gate = deferred<AudioBuffer | null>();
+    gates.set(url, gate);
+    return gate.promise;
+  };
+
+  // roomTone and ambHullHum alias bed-hull-hum.mp3; kill_crunch aliases head_crunch_1..3.
+  const a = engine.loadSamples({ names: ['roomTone', 'kill_crunch'], concurrency: 4, fetchSample });
+  const b = engine.loadSamples({ names: ['ambHullHum', 'head_crunch_3', 'head_crunch_1'], concurrency: 4, fetchSample });
+
+  // Resolve in arbitrary order as fetches become pending (kill_crunch iterates its URLs sequentially).
+  for (let round = 0; round < 6; round++) {
+    await Promise.resolve();
+    for (const [url, gate] of [...gates]) {
+      gates.delete(url);
+      const buf = ctx.createBuffer(1, 128 + made.size * 16, ctx.sampleRate) as unknown as AudioBuffer;
+      made.set(url, buf);
+      gate.resolve(buf);
+    }
+    await Promise.resolve();
+  }
+  await Promise.all([a, b]);
+
+  // Every unique URL was fetched exactly once.
+  const hullUrl = SAMPLE_URLS.roomTone;
+  const crunchUrls = SAMPLE_URLS.kill_crunch;
+  assert.equal(fetches.get(hullUrl), 1, 'roomTone and ambHullHum share one fetch');
+  for (const u of crunchUrls) assert.equal(fetches.get(u), 1, `${u} fetched once`);
+
+  const internalBuffers = (engine as unknown as { buffers: Map<SoundName, AudioBuffer[]> }).buffers;
+  assert.equal(internalBuffers.get('roomTone')![0], internalBuffers.get('ambHullHum')![0], 'aliases share the exact AudioBuffer');
+  assert.equal(internalBuffers.get('kill_crunch')![0], internalBuffers.get('head_crunch_3')![0]);
+  assert.equal(internalBuffers.get('kill_crunch')![1], internalBuffers.get('head_crunch_1')![0]);
+
+  // Subsequent request for the remaining alias (head_crunch_2 -> kill-crunch-4.mp3) hits the URL cache with 0 fetches.
+  let extraFetches = 0;
+  await engine.loadSamples({
+    names: ['head_crunch_2'],
+    fetchSample: async () => {
+      extraFetches++;
+      return null;
+    },
+  });
+  assert.equal(extraFetches, 0);
+  assert.equal(
+    internalBuffers.get('head_crunch_2')![0],
+    internalBuffers.get('kill_crunch')![crunchUrls.indexOf(SAMPLE_URLS.head_crunch_2)],
+  );
+
+  // decodedBytes counts each unique shared AudioBuffer once.
+  const beforeReverbBytes = new AudioEngine().decodedBytes();
+  const expectedSampleBytes = [...made.values()].reduce((sum, buf) => sum + buf.length * buf.numberOfChannels * 4, 0);
+  assert.equal(engine.decodedBytes() - beforeReverbBytes, expectedSampleBytes);
+});
+
+test('multi-variant banks preserve exact SAMPLE_URLS variant order even when a later variant was pre-cached', async () => {
+  const engine = new AudioEngine();
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  const crunchUrls = SAMPLE_URLS.kill_crunch;
+  const tagByUrl = new Map<string, AudioBuffer>(
+    crunchUrls.map((url, idx) => [url, ctx.createBuffer(1, (idx + 1) * 100, ctx.sampleRate) as unknown as AudioBuffer]),
+  );
+
+  // Pre-load the last variant first via its alias head_crunch_2, then load kill_crunch.
+  await engine.loadSamples({ names: ['head_crunch_2'], fetchSample: async (_n, url) => tagByUrl.get(url) ?? null });
+  await engine.loadSamples({ names: ['kill_crunch'], fetchSample: async (_n, url) => tagByUrl.get(url) ?? null });
+
+  const internalBuffers = (engine as unknown as { buffers: Map<SoundName, AudioBuffer[]> }).buffers;
+  assert.deepEqual(
+    internalBuffers.get('kill_crunch')!.map((b) => b.length),
+    crunchUrls.map((_, idx) => (idx + 1) * 100),
+    'variant positions match SAMPLE_URLS order',
+  );
+});
+
+test('failed loads preserve procedural fallback and permit retry (including partial multi-variant retries)', async () => {
+  const engine = new AudioEngine();
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  engine.renderSounds(['pistolShot']);
+  const proceduralCount = engine.variantCount('pistolShot');
+  assert.ok(proceduralCount > 1);
+
+  // Total failure (rejected promise) keeps procedural fallback intact and allows retry.
+  await engine.loadSamples({
+    names: ['pistolShot'],
+    fetchSample: async () => {
+      throw new Error('network error');
+    },
+  });
+  assert.equal(engine.hasSound('pistolShot'), true, 'procedural fallback remains playable');
+  assert.equal(engine.hasSample('pistolShot'), false, 'failed sample is not marked loaded');
+  assert.equal(engine.variantCount('pistolShot'), proceduralCount);
+
+  const recorded = ctx.createBuffer(1, 77, ctx.sampleRate) as unknown as AudioBuffer;
+  await engine.loadSamples({ names: ['pistolShot'], fetchSample: async () => recorded });
+  assert.equal(engine.hasSample('pistolShot'), true);
+  assert.equal(engine.variantCount('pistolShot'), 1);
+
+  // Partial failure on a 3-variant bank caches succeeded URLs and retries only the failed URL in order.
+  const zUrls: readonly string[] = SAMPLE_URLS.zombieVoice;
+  const calls: string[] = [];
+  let failMiddle = true;
+  const fetchZombie = async (_n: string, url: string): Promise<AudioBuffer | null> => {
+    calls.push(url);
+    if (failMiddle && url === zUrls[1]) return null;
+    const idx = zUrls.indexOf(url);
+    return ctx.createBuffer(1, 50 + idx * 10, ctx.sampleRate) as unknown as AudioBuffer;
+  };
+  await engine.loadSamples({ names: ['zombieVoice'], fetchSample: fetchZombie });
+  assert.equal(engine.hasSample('zombieVoice'), false, 'incomplete variant bank stays retryable');
+  assert.equal(calls.length, 3);
+
+  calls.length = 0;
+  failMiddle = false;
+  await engine.loadSamples({ names: ['zombieVoice'], fetchSample: fetchZombie });
+  assert.deepEqual(calls, [zUrls[1]], 'retry fetches only the previously failed variant URL');
+  assert.equal(engine.hasSample('zombieVoice'), true);
+  const zBuffers = (engine as unknown as { buffers: Map<SoundName, AudioBuffer[]> }).buffers.get('zombieVoice')!;
+  assert.deepEqual(zBuffers.map((b) => b.length), [50, 60, 70], 'full variant order restored after retry');
+});
+
+test('teardown during decode discards stale completions and never pollutes a later session', async () => {
+  const engine = new AudioEngine();
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  const staleGate = deferred<AudioBuffer | null>();
+  const freshGate = deferred<AudioBuffer | null>();
+
+  const session1 = engine.loadSamples({ names: ['wingDeconSpray'], fetchSample: () => staleGate.promise });
+  await Promise.resolve();
+
+  // Session 1 tears down while decode is in flight.
+  engine.releaseGameplayBuffers();
+
+  // Session 2 begins loading the same sample.
+  const session2 = engine.loadSamples({ names: ['wingDeconSpray'], fetchSample: () => freshGate.promise });
+  await Promise.resolve();
+
+  const staleBuf = ctx.createBuffer(1, 111, ctx.sampleRate) as unknown as AudioBuffer;
+  const freshBuf = ctx.createBuffer(1, 222, ctx.sampleRate) as unknown as AudioBuffer;
+
+  // Stale completion lands first — must NOT populate buffers or loadedSamples.
+  staleGate.resolve(staleBuf);
+  await session1;
+  assert.equal(engine.hasSample('wingDeconSpray'), false, 'stale completion does not publish');
+  assert.equal(engine.hasSound('wingDeconSpray'), false);
+
+  // Fresh session completion publishes cleanly.
+  freshGate.resolve(freshBuf);
+  await session2;
+  assert.equal(engine.hasSample('wingDeconSpray'), true);
+  const internalBuffers = (engine as unknown as { buffers: Map<SoundName, AudioBuffer[]> }).buffers;
+  assert.equal(internalBuffers.get('wingDeconSpray')![0], freshBuf);
+});
+
+test('overlapping UI and session ownership preserves UI buffers across gameplay teardown even mid-decode', async () => {
+  const engine = new AudioEngine();
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  const uiGate = deferred<AudioBuffer | null>();
+  const gameplayGate = deferred<AudioBuffer | null>();
+  const fetchCounts = new Map<string, number>();
+
+  const fetchSample = (name: string, url: string): Promise<AudioBuffer | null> => {
+    fetchCounts.set(url, (fetchCounts.get(url) ?? 0) + 1);
+    if (name === 'uiSelect') return uiGate.promise;
+    if (name === 'wingDeconLock') return gameplayGate.promise;
+    return Promise.resolve(ctx.createBuffer(1, 32, ctx.sampleRate) as unknown as AudioBuffer);
+  };
+
+  // Session starts loading both a UI sample and a gameplay sample, while UI concurrently requests uiSelect.
+  const sessionLoad = engine.loadSamples({ names: ['uiSelect', 'wingDeconLock'], concurrency: 2, fetchSample });
+  const uiLoad = engine.loadSamples({ names: ['uiSelect'], concurrency: 1, fetchSample });
+  await Promise.resolve();
+
+  // Gameplay teardown occurs while both decodes are still in flight.
+  engine.releaseGameplayBuffers();
+
+  const uiBuf = ctx.createBuffer(1, 90, ctx.sampleRate) as unknown as AudioBuffer;
+  const gameplayBuf = ctx.createBuffer(1, 180, ctx.sampleRate) as unknown as AudioBuffer;
+  uiGate.resolve(uiBuf);
+  gameplayGate.resolve(gameplayBuf);
+  await Promise.all([sessionLoad, uiLoad]);
+
+  assert.equal(fetchCounts.get(SAMPLE_URLS.uiSelect), 1, 'overlapping session + UI requests coalesce to one fetch');
+  assert.equal(engine.hasSample('uiSelect'), true, 'UI buffer survives mid-decode gameplay teardown');
+  assert.equal(engine.hasSample('wingDeconLock'), false, 'gameplay buffer is discarded on teardown');
+
+  // Calling releaseGameplayBuffers again still preserves the completed UI sample and its URL cache.
+  engine.releaseGameplayBuffers();
+  assert.equal(engine.hasSample('uiSelect'), true);
+  let refetched = 0;
+  await engine.loadSamples({
+    names: ['uiSelect'],
+    fetchSample: async () => {
+      refetched++;
+      return null;
+    },
+  });
+  assert.equal(refetched, 0, 'preserved UI sample requires zero re-fetches');
 });

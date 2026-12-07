@@ -35,7 +35,7 @@ import { runColdOpen } from './coldOpenRun.ts';
 import { keyLabel } from '../ui/hud/playerHud.ts';
 import '../ui/styles/coldOpen.css';
 import { coldOpenFor } from './coldOpens.ts';
-import { loadColdOpenClips, type PreparedColdOpenClips } from './coldOpenClips.ts';
+import type { PreparedColdOpenClips } from './coldOpenClips.ts';
 import { DEFAULT_LEVEL, parseLaunchPlan } from './launch.ts';
 import { IdleGate, TITLE_SLICE_MS } from './titleIdle.ts';
 import { TitleArming } from './titleArming.ts';
@@ -229,20 +229,24 @@ export async function bootApp(): Promise<void> {
     for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const) menuRoot.addEventListener(type, () => idle.touch(), { capture: true, passive: true });
     const autoLevel = launch.autoLoad?.levelParam;
     const autoIsStation = !autoLevel || (autoLevel !== 'demo' && autoLevel !== 'lab' && autoLevel !== 'corner');
+    let pendingAutoLoad = launch.autoLoad !== null;
     const arming = new TitleArming({
       defaultLevel: autoIsStation && autoLevel ? autoLevel : DEFAULT_LEVEL,
       quality: () => settings.get().quality,
       probe: () => probeGpuLimits(),
       worldAllowed: !launch.checker && autoIsStation,
       current: () => coordinator.currentPreload,
-      loaders: (preload, limits) =>
-        realSharedLoaders({
+      loaders: (preload, limits) => {
+        const skipColdOpen = pendingAutoLoad;
+        return realSharedLoaders({
           baseUrl: import.meta.env.BASE_URL,
-          // The title prepares the call of the episode New Game starts first: the first playable one with a cold open.
-          coldOpenClip: () => EPISODES.map((e) => (e.status === 'playable' ? coldOpenFor(e.id)?.clip : undefined)).find((c) => c !== undefined) ?? 'coldOpenCall',
+          // The title prepares the call of the episode New Game starts first (the first playable one with a cold open);
+          // direct auto-load URLs never run a cold open, while returning to the title later does.
+          coldOpenClip: () => (skipColdOpen ? null : EPISODES.map((e) => (e.status === 'playable' ? coldOpenFor(e.id)?.clip : undefined)).find((c) => c !== undefined) ?? 'coldOpenCall'),
           physicsSetting: () => settings.get().physics,
           search: location.search,
           audio,
+          menuAudio,
           yieldTo: idleAfterSplash,
           quality: () => preload.current.quality,
           world: () =>
@@ -258,7 +262,8 @@ export async function bootApp(): Promise<void> {
                   sliceMs: TITLE_SLICE_MS,
                 }
               : null,
-        }),
+        });
+      },
     });
     const menu = createMenus(menuRoot, {
       game: {
@@ -325,7 +330,8 @@ export async function bootApp(): Promise<void> {
         if (!spec) return null;
         // The title decoded the default episode's call; another episode's is decoded now (it waits on the signal loss).
         const prepared = preload?.peek<PreparedColdOpenClips | null>(ITEMS.coldOpenAudio) ?? null;
-        const clips = prepared ? prepared.then((c) => (c && c.clip === spec.clip ? c : loadColdOpenClips((url) => menuAudio.decodeUrl(url), import.meta.env.BASE_URL, spec.clip))) : loadColdOpenClips((url) => menuAudio.decodeUrl(url), import.meta.env.BASE_URL, spec.clip);
+        const loadOwn = () => import('./coldOpenClips.ts').then(({ loadColdOpenClips }) => loadColdOpenClips((url) => menuAudio.decodeUrl(url), import.meta.env.BASE_URL, spec.clip));
+        const clips = prepared ? prepared.then((c) => (c && c.clip === spec.clip ? c : loadOwn())) : loadOwn();
         return runColdOpen({
               spec,
               parent: document.body,
@@ -481,6 +487,7 @@ export async function bootApp(): Promise<void> {
     if (launch.autoLoad) {
       // Dev/sandbox URL: arm preload during the splash, then launch session loading immediately after.
       coordinator.armPreload();
+      pendingAutoLoad = false;
       await splash.finish();
       controllerMenusReady = true;
       splashOver();

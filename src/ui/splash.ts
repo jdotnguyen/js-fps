@@ -13,8 +13,11 @@
  * Add `?nosplash` to the URL to skip the splash while developing.
  */
 import type { AudioEngine } from '../audio/engine.ts';
-import { ZOMBIE_SPLASH_VARIANT } from '../audio/sounds.ts';
-import { playAct, type Act, type ActSounds } from './splashAct.ts';
+import { ZOMBIE_SPLASH_VARIANT, type SampleName } from '../audio/sounds.ts';
+import type { Act, ActSounds } from './splashAct.ts';
+
+/** Recorded cues owned by the alternate `?zombiesplash` act (openspec stream-gameplay-audio). */
+export const ZOMBIE_SPLASH_SAMPLES: readonly SampleName[] = ['zombieVoice', 'shotgunShot', 'shotgunPump'];
 
 /** An intro video: its length, and the frame with the whole logo up, shown as a still with reduced motion. */
 interface Intro {
@@ -80,6 +83,7 @@ export function startSplash(root: HTMLElement | null, search = location.search):
 
   let audio: AudioEngine | null = null;
   let activeAct: Act | null = null;
+  let zombieSamplesReady: Promise<void> | null = null;
 
   // Mirror the loading prompt ("Generating textures…") during Stage 0.
   const prompt = document.querySelector<HTMLElement>('#prompt');
@@ -165,6 +169,9 @@ export function startSplash(root: HTMLElement | null, search = location.search):
   return {
     attachAudio(engine) {
       audio = engine;
+      if (zombieEasterEgg && !reduceMotion && typeof engine.loadSamples === 'function') {
+        zombieSamplesReady = engine.loadSamples({ names: ZOMBIE_SPLASH_SAMPLES, concurrency: 3 }).catch(() => undefined);
+      }
     },
     async finish() {
       // Do not wait for the menu theme: MenuMusic starts looping when its worker render lands.
@@ -187,6 +194,7 @@ export function startSplash(root: HTMLElement | null, search = location.search):
 
       // Stage 2: Developer splash (the J00K80 signature intro video).
       if (zombieEasterEgg && !reduceMotion && devEl && logo) {
+        const [{ playAct }] = await Promise.all([import('./splashAct.ts'), zombieSamplesReady]);
         if (devVideo) devVideo.hidden = true;
         logo.hidden = false;
         devEl.hidden = false;

@@ -100,8 +100,6 @@ export class Pacers {
       this.place(p);
       this.unsubs.push(shadowCasters.add(p.caster));
     }
-    const sounds = [...new Set(list.flatMap((p) => p.spec.roar?.sounds ?? []))] as SampleName[];
-    if (sounds.length) void d.audio.loadSamples({ names: sounds, concurrency: 2 });
   }
 
   /** Load the level's pacers' bodies (none, and nothing imported, for a level without pacers). */

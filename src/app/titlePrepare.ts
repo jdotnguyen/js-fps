@@ -26,7 +26,6 @@ export const ITEMS = {
   weapons: 'models:weapons',
   bodyModels: 'models:body',
   audioSounds: 'audio:sounds',
-  audioSamples: 'audio:samples',
   /** The New Game cold open's call, static and squelch (openspec intro-cold-open D5): the shell takes them, not a session. */
   coldOpenAudio: 'audio:coldOpen',
   materials: 'quality:materials',
@@ -47,14 +46,13 @@ export const ITEM_GROUP: Readonly<Record<ItemName, PreloadGroup>> = {
   [ITEMS.weapons]: 'shared',
   [ITEMS.bodyModels]: 'shared',
   [ITEMS.audioSounds]: 'shared',
-  [ITEMS.audioSamples]: 'shared',
   [ITEMS.coldOpenAudio]: 'shared',
   [ITEMS.materials]: 'quality',
   [ITEMS.world]: 'level',
 };
 
 /** Items whose finished result a session adopts through `take`; the rest are warmed. */
-export const TAKEN_ITEMS: readonly ItemName[] = [ITEMS.mocap, ITEMS.weapons, ITEMS.bodyModels, ITEMS.audioSounds, ITEMS.audioSamples, ITEMS.materials, ITEMS.world];
+export const TAKEN_ITEMS: readonly ItemName[] = [ITEMS.mocap, ITEMS.weapons, ITEMS.bodyModels, ITEMS.audioSounds, ITEMS.materials, ITEMS.world];
 
 /** Start every item of `group`. Items already started or held are skipped, so this can be called again safely. */
 export function armGroup(preload: TitlePreload, group: PreloadGroup, loaders: SharedLoaders, release: Partial<Record<ItemName, (value: never) => void>> = {}): void {
@@ -95,8 +93,9 @@ export interface WorldPrep {
   sliceMs?: number;
 }
 
-export function realSharedLoaders(options: { baseUrl: string; /** The call clip of the episode a New Game starts by default (`coldOpen.json`); the shared static and squelch decode with it. */ coldOpenClip?: () => string; physicsSetting: () => PhysicsSwitches; search: string; audio: AudioEngine; quality: () => string; world: () => WorldPrep | null; yieldTo?: () => Promise<void> }): SharedLoaders {
-  const { baseUrl, physicsSetting, search, audio, quality, world, yieldTo, coldOpenClip } = options;
+export function realSharedLoaders(options: { baseUrl: string; /** The call clip of the episode a New Game starts by default (`coldOpen.json`), or null when no cold open can run (auto-load URL). */ coldOpenClip?: () => string | null; physicsSetting: () => PhysicsSwitches; search: string; audio: AudioEngine; /** Shell/menu audio engine for cold-open clips (survives gameplay buffer teardown). Defaults to `audio`. */ menuAudio?: AudioEngine; quality: () => string; world: () => WorldPrep | null; yieldTo?: () => Promise<void> }): SharedLoaders {
+  const { baseUrl, physicsSetting, search, audio, menuAudio, quality, world, yieldTo, coldOpenClip } = options;
+  const coldOpenEngine = menuAudio ?? audio;
   return {
     [ITEMS.levelCode]: () =>
       Promise.all([import('../world/level.ts'), import('../world/registry.ts'), import('../render/roomCaptures.ts'), import('../render/gltf.ts'), import('../data/kit-manifest.json')]),
@@ -126,9 +125,10 @@ export function realSharedLoaders(options: { baseUrl: string; /** The call clip 
     },
     // The engine is the shell's and already skips sounds it holds, so a session that finds these done costs nothing.
     // One sound per slice, so a slice stays well under a frame at the title (the session load uses batches of four).
+    // Gameplay recorded samples are NOT loaded on the title (openspec stream-gameplay-audio): only the active shell
+    // presentation's own cues (UI samples, optional zombie splash, cold open) decode before a destination is chosen.
     [ITEMS.audioSounds]: () => audio.renderSoundsAsync(undefined, { batchSize: 1 }),
-    [ITEMS.audioSamples]: () => audio.loadGameplaySamples(),
-    [ITEMS.coldOpenAudio]: async () => (await import('./coldOpenClips.ts')).loadColdOpenClips((url) => audio.decodeUrl(url), baseUrl, coldOpenClip?.()),
+    [ITEMS.coldOpenAudio]: async () => (await import('./coldOpenClips.ts')).loadColdOpenClips((url) => coldOpenEngine.decodeUrl(url), baseUrl, coldOpenClip?.()),
     [ITEMS.materials]: async () => {
       const [{ createMaterialsAsync, textureSizeFor }, { currentAnisotropy }] = await Promise.all([import('../render/materials.ts'), import('../render/anisotropy.ts')]);
       return createMaterialsAsync(textureSizeFor(quality()), currentAnisotropy(), baseUrl);

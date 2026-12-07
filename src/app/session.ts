@@ -34,6 +34,17 @@ import { WarmBodies } from '../actors/warmBodies.ts';
 import { BodyModelRange } from './bodyModelRange.ts';
 import { warmSteps } from './bodyModelStreamer.ts';
 import { BodyStreaming } from './bodyStreaming.ts';
+import {
+  AudioSamplePlan,
+  CHEM_ENCOUNTER_SAMPLES,
+  CONSERVATORY_ENCOUNTER_SAMPLES,
+  FREIGHT_ENCOUNTER_SAMPLES,
+  STAIRWELL_ENCOUNTER_SAMPLES,
+  TERMINAL_MENU_SAMPLES,
+  resolveSandboxAudio,
+  type AudioPlanState,
+} from './audioSamplePlan.ts';
+import { AudioSampleStreamer } from './audioSampleStreamer.ts';
 import { ProgramWatch, programWarning } from '../render/programWatch.ts';
 import { createMaterialsAsync, disposeMaterials, textureSizeFor, type Materials } from '../render/materials.ts';
 import { collectTextures } from '../render/textures.ts';
@@ -233,6 +244,8 @@ export interface PlaySession {
   readonly levelId: string | null;
   /** A held session (`held` intent) starts its render loop, sound and opening scene here; otherwise already started. */
   start?(): void;
+  /** Prepare destination-scoped gameplay audio before an in-place save restore on this level. */
+  prepareLoad?(save: SaveData): Promise<void>;
   /** The episode names an opening cinematic: the session waits held for `start`, even without a cold open (opening-cinematic spec). */
   readonly opening?: boolean;
   resetTutorials(): void;
@@ -449,6 +462,84 @@ function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | nu
   return level.source.playerStart.room;
 }
 
+/**
+ * Resolve the destination audio state for any session entry point (new game, next episode, save restore, or
+ * debug jump / `?seq=` / `?enemies=`), matching the start room, restore flags, and immediately active scenes.
+ */
+function resolveEntryAudioState(
+  level: Level,
+  intent: SessionIntent,
+  opts: { jump: string | null; seq: string | null; hasDebugEnemies: boolean; episodeStartWeapons?: readonly string[] | undefined; search: string },
+): AudioPlanState {
+  const room = sessionStartRoom(level, intent, opts.jump);
+  const flags: Record<string, string | number | boolean> = {};
+  const pendingScenes: string[] = [];
+  const doorStates = new Map<string, string>();
+  const hasShotgunPickup = (level.source.pickups ?? []).some((p) => p.kind === 'weapon_shotgun');
+  let ownsShotgun = !hasShotgunPickup;
+
+  if (intent.kind === 'load') {
+    Object.assign(flags, intent.save.flags);
+    ownsShotgun = intent.save.loadout.weapons.includes('shotgun') || flags['weapon:shotgun'] === true;
+  } else if (intent.kind === 'nextEpisode') {
+    ownsShotgun = intent.save.loadout.weapons.includes('shotgun');
+  } else if (intent.kind === 'newGame') {
+    if (opts.episodeStartWeapons) ownsShotgun = opts.episodeStartWeapons.includes('shotgun');
+  }
+
+  const jump = opts.jump;
+  const freightOn = level.source.rooms.some((r) => r.id === 'freight_hall');
+  if (jump) {
+    const landing = freightOn ? anchorJump(jump) : null;
+    const story = freightOn ? STORY_JUMPS[jump] : undefined;
+    const freight = freightOn ? FREIGHT_JUMPS[jump] : undefined;
+    if (jump === 'drop') {
+      Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true });
+    } else if (jump === 'hydro') {
+      Object.assign(flags, { introSeen: true, briefingSeen: true });
+    } else if (landing || story) {
+      Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true });
+      if (story) {
+        Object.assign(flags, story.flags);
+        if (story.restart) pendingScenes.push(story.restart);
+        for (const id of typeof story.then === 'string' ? [story.then] : (story.then ?? [])) pendingScenes.push(id);
+      } else {
+        for (const f of WING_ARRIVAL_FLAGS) flags[f] = true;
+        if (freight) {
+          Object.assign(flags, freight.flags);
+          pendingScenes.push('freight_storage_sync');
+        } else {
+          for (const id of WING_DOORS) doorStates.set(id, 'open');
+        }
+      }
+    } else {
+      const upto = DEBUG_JUMPS.findIndex(([key]) => key === jump);
+      if (upto >= 0) {
+        Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true });
+        for (const [, , add] of DEBUG_JUMPS.slice(0, upto + 1)) Object.assign(flags, add);
+        pendingScenes.push('action_restore');
+        const into = DEBUG_JUMPS[upto]![3];
+        if (into) pendingScenes.push(into.seq);
+        if (jump === 'r10_ambush') pendingScenes.push('flood_alarm_restore');
+        if (jump === 'stinger_priya') pendingScenes.push('stinger_priya');
+        if (jump === 'r16_finale') pendingScenes.push('r16_restore');
+        if (jump === 'r11' && new URLSearchParams(opts.search).get('power') !== 'on') pendingScenes.push('r11_power_bay');
+      }
+    }
+    if (flags['weapon:shotgun'] === true) ownsShotgun = true;
+  }
+
+  if (opts.seq) pendingScenes.push(opts.seq);
+  return {
+    room,
+    flags,
+    pendingScenes,
+    ...(doorStates.size > 0 ? { doorStates } : {}),
+    ownsShotgun,
+    hasDebugEnemies: opts.hasDebugEnemies,
+  };
+}
+
 export async function createPlaySession(shell: SessionShellDeps, intent: SessionIntent, preload: TitlePreload | null = null): Promise<PlaySession> {
   const { settings, saves, keymap, difficulties, itemTable, uiText, scores, audio, menuAudio, audioBytes, menuMusic, shellEvents, memProbe, launch, loading } = shell;
   const canvas = el<HTMLCanvasElement>('#game');
@@ -643,6 +734,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     squadMuzzleLight = null;
     voicePlayer?.dispose();
     voicePlayer = null;
+    audioStreamer?.dispose();
+    audioStreamer = null;
     audio.releaseGameplayBuffers();
     audio.setOccluder(null);
     audio.clearIntercoms();
@@ -843,21 +936,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         : null;
     stationAssetsPromise?.catch(() => undefined);
 
-    // Stage 1 (0.06..0.24): Materials, exterior models, chunked procedural SFX & priority gameplay audio in parallel.
-    const [loadedMaterials, , , , gameplayAudio] = await Promise.all([
+    // Stage 1 (0.06..0.24): Materials, exterior models & chunked procedural SFX in parallel.
+    // Recorded gameplay samples are resolved once the target level and entry state are known (stream-gameplay-audio).
+    const [loadedMaterials] = await Promise.all([
       adopt(ITEMS.materials, () => createMaterialsAsync(texSize, currentAnisotropy())),
       preloadSeabed(import.meta.env.BASE_URL),
       preloadSubModel(import.meta.env.BASE_URL),
       adopt(ITEMS.audioSounds, () => audio.renderSoundsAsync(undefined, { batchSize: 4 })),
-      adopt(ITEMS.audioSamples, () =>
-        audio.loadGameplaySamples({
-          onProgress: (done, total) => {
-            setProgress(0.06 + (done / Math.max(1, total)) * 0.16, 'Preparing audio and textures…');
-          },
-        }),
-      ),
     ]);
-    void gameplayAudio.background;
     materials = loadedMaterials;
     applyAnisotropy(); // prepared materials may predate the GPU's maximum
     measureMaterialUnits(Object.values(materials).filter((m): m is THREE.Material => m instanceof THREE.Material));
@@ -976,6 +1062,56 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     bodyModels = bodyLibrary;
     level?.setBodyModels(bodyModels);
     const sequenceDefs = loadSequences();
+    const validatedKills = validate(validateKillTable, killsJson, 'data/kills.json');
+    const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
+    const validatedOverheard = validate(validateOverheard, overheardJson, 'data/episodes/ep01/overheard.json');
+    const entryJump = launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null;
+    const hasDebugEnemies = Boolean(new URLSearchParams(location.search).get('enemies'));
+
+    // Destination-scoped gameplay audio (openspec stream-gameplay-audio): prepare immediate player, room,
+    // and scene recordings in parallel with navmesh/cast, then stream adjacent/approach rooms in the background.
+    let immediateAudioReady: Promise<unknown> = Promise.resolve();
+    const liveDoorStates = (): Map<string, string> => new Map(Object.entries(level?.doorStates() ?? {}));
+    if (level) {
+      const lvl = level;
+      const levelSolo = lvl.source.rooms.some((r) => r.id === 'freight_hall');
+      const epManifest = intent.kind === 'newGame' ? episodeManifest(intent.episode ?? DEFAULT_EPISODE) : null;
+      const entryAudioState = resolveEntryAudioState(lvl, intent, {
+        jump: entryJump,
+        seq: launch.debug.seq,
+        hasDebugEnemies,
+        episodeStartWeapons: epManifest?.startLoadout?.weapons,
+        search: location.search,
+      });
+      const plan = new AudioSamplePlan({
+        level: lvl.source,
+        sequences: sequenceDefs,
+        kills: validatedKills,
+        roomFoley: validatedRoomFoley,
+        soundLoops: lvl.soundLoops(),
+        hasSquad: !levelSolo,
+        overheardRoom: validatedOverheard.room,
+      });
+      audioStreamer = new AudioSampleStreamer({
+        audio,
+        menuAudio,
+        plan,
+        state: () => ({
+          room: lvl.currentRoomId(),
+          flags: game ? game.flags : entryAudioState.flags,
+          runningScenes: sequences?.running().map((r) => r.id) ?? [],
+          doorStates: liveDoorStates(),
+          ownsShotgun: viewmodel ? viewmodel.owns('shotgun') : entryAudioState.ownsShotgun === true,
+          hasDebugEnemies,
+        }),
+      });
+      immediateAudioReady = audioStreamer.prepareImmediate(entryAudioState);
+    } else {
+      const sandboxKind = levelParam === 'lab' || levelParam === 'corner' ? levelParam : 'demo';
+      const sandboxRes = resolveSandboxAudio({ kind: sandboxKind, hasDebugEnemies });
+      immediateAudioReady = audio.loadSamples({ names: sandboxRes.immediate, concurrency: 4 });
+    }
+    immediateAudioReady.catch(() => undefined);
     // Streamed body models (body-model-streaming, openspec stream-cast-body-models): the loading screen loads those in
     // range of the start room, and a streamer takes over after the fade. `?bodyStream=off` makes every model resident.
     const bodyStream = new URLSearchParams(location.search).get('bodyStream') !== 'off';
@@ -1404,22 +1540,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     if (freightOn && level && collisionWorld) {
       const freightLevel = level;
-      // Preload freight ambience, machinery, horror cues, and Stalker sounds up front so frame-1 cues never drop.
-      await audio.loadSamples({
-        names: [
-          'freightHallBed', 'freightFanLoop', 'freightHoistMotor', 'freightBoothHum', 'freightChuteHum',
-          'freightEngineLoop', 'freightMachineLife', 'freightGrilleDenied', 'freightBackupOn',
-          'freightShutterRoll', 'freightRevealHit', 'freightLampChainSnap', 'freightLampCrash',
-          'freightDarkTension', 'freightHullCreak', 'freightGrilleRaise', 'freightChuteWarn', 'freightBinCrash',
-          'freightBodyDrag', 'freightHopperScrape', 'freightCageSmash', 'freightRackCollapse', 'freightJumpScareStinger',
-          'stalkerBodyCrunch', 'stalkerLowGrowl', 'stalkerCatchRoar', 'stalkerDistractRoar',
-          'stalkerIdlePurr',
-          'stalkerStepProwlConcrete', 'stalkerStepBoundConcrete', 'stalkerHandSlamConcrete',
-          'stalkerCoilChitter', 'stalkerSnarl', 'stalkerArmSwing', 'stalkerAlertShriek',
-          'powerDown', 'winchClunk', 'subClamp', 'breakerClunk', 'doorDenied', 'doorUnlocked', 'propMetal',
-        ],
-        concurrency: 6,
-      });
+      // Freight & Stalker samples stream when freight becomes reachable or active (openspec stream-gameplay-audio).
       const { FreightThrows } = await import('../world/setpieces/freight/freightThrows.ts');
       freightThrows = new FreightThrows(freightLevel, collisionWorld, physicsProps, events, interactions, camera);
 
@@ -1620,7 +1741,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       : null;
     if (chemOperate) {
       cleanups.push(() => chemOperate.dispose());
-      if (chemOperate.handles.length) void audio.loadSamples({ names: [...CHEM_SYNTH_SAMPLES], concurrency: 3 });
     }
     const stepPhysics = (dt: number): void => {
       freightThrows?.update(dt, player.alive && player.control.state.interact && (input!.locked || input!.controllerActive) && input!.wasPressed('fire'), input!.isDown('fire'));
@@ -1725,7 +1845,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       setPropVisible: (id, visible) => level?.setPropVisible(id, visible) ?? false,
       propState: (id) => level?.propState(id) ?? null,
       panelDevice: (panel, near) => level?.panelDevice(panel, near) ?? null,
-      kills: validate(validateKillTable, killsJson, 'data/kills.json'),
+      kills: validatedKills,
       knock: (from, travel, reach, strength, done) => void physicsProps?.knock(from, travel, reach, strength, done),
       // The R08 slam (livelier-cart-slam): what it throws, the cart it rocks, and the aftermath a skip lays out. The Lab B
       // sweep and cart (voss-death-scene D8-D10) throw the same way; what they throw is heard quieter under their crash.
@@ -2073,7 +2193,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       game.flags['station_power'] === 'backup' ? 'blackout' : game.flags['drop_started'] ? 'lockdown' : 'morning';
 
     // The voiced station pairs/groups and solo ambient speakers (in-world-audio: Multi-room overheard).
-    const overheardData = validate(validateOverheard, overheardJson, 'data/episodes/ep01/overheard.json');
+    const overheardData = validatedOverheard;
     npcs!.keepInPlace(
       overheardData.exchanges.map((x) => x.chat).filter((c): c is string => c !== undefined),
       () => !game.flags['drop_started'],
@@ -2135,7 +2255,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     murmur = new ConversationMurmur(audio, (at) => (level ? voiceAudibility(level.voicePath(at, camera.position)).gain : 1));
     // The room itself (in-world-audio: Chairs scrape, Cups and cutlery, Kitchen sounds, Bram makes a brew).
     commonsSounds = new CommonsSounds(audio, { room: overheardData.room, counter: level?.anchor('counter')?.pos ?? null });
-    roomFoley = new RoomFoleyDirector(audio, validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json'));
+    roomFoley = new RoomFoleyDirector(audio, validatedRoomFoley);
     npcs!.watchSpots((_, spot) => commonsSounds?.chair(spot));
     const cookStand = level?.anchor('cook_stand');
     const cookCoffee = level?.anchor('cook_coffee');
@@ -2297,9 +2417,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     events.on('game:saveStation', () => shellEvents.emit('game:saveStation', {}));
     events.on('game:map', () => shellEvents.emit('game:map', {}));
     events.on('game:terminal', (p) => shellEvents.emit('game:terminal', p));
-    events.on('terminal:open', ({ id, puzzleId }) => game.openTerminal(id, puzzleId));
-    // Terminal puzzle SFX play while the scene audio is frozen (game-pause), so load them on menuAudio.
-    void menuAudio.loadSamples({ names: ['terminalBoot', 'terminalSolved'], concurrency: 2 });
+    events.on('terminal:open', ({ id, puzzleId }) => {
+      audioStreamer?.promoteMenu(TERMINAL_MENU_SAMPLES);
+      game.openTerminal(id, puzzleId);
+    });
     const terminalScreen = new TerminalPuzzleScreen({
       parent: uiRoot,
       events,
@@ -2311,7 +2432,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     cleanups.push(() => terminalScreen.dispose());
     // Command switchboards (terminal-switchboard spec) share the terminal's pause, fades and sounds.
     events.on('game:switchboard', (p) => shellEvents.emit('game:switchboard', p));
-    events.on('switchboard:open', ({ id, switchboardId }) => game.openSwitchboard(id, switchboardId));
+    events.on('switchboard:open', ({ id, switchboardId }) => {
+      audioStreamer?.promoteMenu(TERMINAL_MENU_SAMPLES);
+      game.openSwitchboard(id, switchboardId);
+    });
     const switchboardScreen = new TerminalSwitchboardScreen({
       parent: uiRoot,
       events,
@@ -2605,7 +2729,28 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       syncAmbiencePhase(0);
       audio.setRoomReverb(r.reverb);
       ambience?.enterRoom(r.ambience, level?.roomLights(r.id) ?? []);
+      audioStreamer?.refresh();
     });
+    if (audioStreamer) {
+      const refreshAudio = (): void => {
+        if (!disposed) audioStreamer?.refresh();
+      };
+      events.on('sequence:started', refreshAudio);
+      events.on('sequence:ended', refreshAudio);
+      events.on('door:unlocked', refreshAudio);
+      events.on('door:state', refreshAudio);
+      events.on('weapon:given' as never, refreshAudio as never);
+      events.on('item:given', refreshAudio);
+      events.on('objective:set', refreshAudio);
+      events.on('power:changed', refreshAudio);
+      events.on('game:restarted', refreshAudio);
+      events.on('level:reset', refreshAudio);
+      events.on('freight:restore' as never, (() => audioStreamer?.promote(FREIGHT_ENCOUNTER_SAMPLES)) as never);
+      events.on('freight:sync' as never, (() => audioStreamer?.promote(FREIGHT_ENCOUNTER_SAMPLES)) as never);
+      events.on('chem:operate' as never, (() => audioStreamer?.promote(CHEM_ENCOUNTER_SAMPLES)) as never);
+      events.on('stairwell:state' as never, (() => audioStreamer?.promote(STAIRWELL_ENCOUNTER_SAMPLES)) as never);
+      events.on('conservatory:state' as never, (() => audioStreamer?.promote(CONSERVATORY_ENCOUNTER_SAMPLES)) as never);
+    }
     events.on('power:changed', () => {
       syncAmbiencePhase();
       if (ambienceRoom) ambience?.rebindLights(level?.roomLights(ambienceRoom) ?? []);
@@ -3442,6 +3587,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       tickOverlay();
     }
 
+    // Ensure destination-scoped immediate gameplay audio is decoded before running the opening state / releasing control.
+    await immediateAudioReady;
     // Stage 5 (0.83..0.93): Apply starting game state + chunked GPU texture pre-upload.
     stages.begin('texture-upload');
     loading.setProgress(0.84, 'Uploading textures to GPU…');
@@ -3625,6 +3772,16 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       game,
       levelId,
       start: begin,
+      prepareLoad: async (save) => {
+        if (!audioStreamer || !level || disposed) return;
+        const nextState = resolveEntryAudioState(level, { kind: 'load', save }, {
+          jump: null,
+          seq: null,
+          hasDebugEnemies,
+          search: location.search,
+        });
+        await audioStreamer.prepareImmediate(nextState);
+      },
       opening: openingId !== null,
       resetTutorials: () => tutorials.reset(),
       dispose,

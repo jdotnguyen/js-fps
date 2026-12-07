@@ -108,6 +108,14 @@ export function createAudioContext(): AudioContext {
 export const UI_SOUND_NAMES: ReadonlyArray<keyof typeof SOUND_SPECS> = ['uiHover', 'uiSelect'];
 /** Recorded samples needed on the title screen before any 3D session loads. */
 export const UI_SAMPLE_NAMES: ReadonlyArray<SampleName> = ['uiHover', 'uiSelect', 'uiMenuOpen', 'uiVisorEngage', 'uiVisorDisengage'];
+const UI_SAMPLE_SET: ReadonlySet<string> = new Set<string>(UI_SAMPLE_NAMES);
+const UI_KEEP_SET: ReadonlySet<string> = new Set<string>([...UI_SOUND_NAMES, ...UI_SAMPLE_NAMES]);
+
+interface PendingUrlLoad {
+  readonly gen: number;
+  readonly promise: Promise<AudioBuffer | null>;
+  keepOnRelease: boolean;
+}
 
 function isPrioritySample(name: SampleName): boolean {
   return (
@@ -145,6 +153,12 @@ export class AudioEngine {
   private activeReverb: ReverbPreset;
   private readonly buffers = new Map<SoundName, AudioBuffer[]>();
   private readonly loadedSamples = new Set<SampleName>();
+  /** Decoded buffers keyed by resolved URL so aliases and overlapping banks decode once (stream-gameplay-audio D4). */
+  private readonly urlBuffers = new Map<string, AudioBuffer>();
+  /** In-flight URL decodes shared across concurrent callers and aliases. */
+  private readonly urlPending = new Map<string, PendingUrlLoad>();
+  /** Resolved URLs owned by UI samples (preserved across `releaseGameplayBuffers`). */
+  private readonly uiUrls = new Set<string>();
   private readonly sampleListeners = new Set<(name: SampleName) => void>();
   private sampleGen = 0;
   private readonly rng = new Rng('audio-engine');
@@ -435,11 +449,14 @@ export class AudioEngine {
     return this.loadedSamples.has(name);
   }
 
-  /** Bytes of decoded audio this engine holds: every sound's buffers plus the reverb impulse responses. */
+  /** Bytes of decoded audio this engine holds: every unique retained sound buffer plus the reverb impulse responses. */
   decodedBytes(): number {
+    const seen = new Set<AudioBuffer>();
+    for (const list of this.buffers.values()) for (const b of list) seen.add(b);
+    for (const b of this.urlBuffers.values()) seen.add(b);
+    for (const r of this.reverbs.values()) if (r.conv.buffer) seen.add(r.conv.buffer);
     let bytes = 0;
-    for (const list of this.buffers.values()) for (const b of list) bytes += b.length * b.numberOfChannels * 4;
-    for (const r of this.reverbs.values()) if (r.conv.buffer) bytes += r.conv.buffer.length * r.conv.buffer.numberOfChannels * 4;
+    for (const b of seen) bytes += b.length * b.numberOfChannels * 4;
     return bytes;
   }
 
@@ -456,6 +473,60 @@ export class AudioEngine {
     };
   }
 
+  private resolveSampleUrl(url: string): string {
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '';
+    return base ? `${base}${url}` : url;
+  }
+
+  /**
+   * Share in-flight and completed decodes by resolved URL per engine lifetime (openspec stream-gameplay-audio D4).
+   * UI-owned URLs survive `releaseGameplayBuffers()`; stale gameplay completions are discarded; failures are never cached.
+   */
+  private loadUrl(
+    resolvedUrl: string,
+    keepOnRelease: boolean,
+    load: () => Promise<AudioBuffer | null>,
+  ): Promise<AudioBuffer | null> {
+    if (keepOnRelease) this.uiUrls.add(resolvedUrl);
+    const cached = this.urlBuffers.get(resolvedUrl);
+    if (cached) return Promise.resolve(cached);
+
+    const existing = this.urlPending.get(resolvedUrl);
+    if (existing && (existing.gen === this.sampleGen || existing.keepOnRelease)) {
+      if (keepOnRelease) existing.keepOnRelease = true;
+      return existing.promise;
+    }
+
+    const gen = this.sampleGen;
+    const entry: PendingUrlLoad = {
+      gen,
+      keepOnRelease,
+      promise: undefined as unknown as Promise<AudioBuffer | null>,
+    };
+    let raw: Promise<AudioBuffer | null>;
+    try {
+      raw = load();
+    } catch (err) {
+      raw = Promise.reject(err);
+    }
+    const promise = raw.then(
+      (buf) => {
+        if (this.urlPending.get(resolvedUrl) === entry) this.urlPending.delete(resolvedUrl);
+        if (!buf) return null;
+        if (!entry.keepOnRelease && entry.gen !== this.sampleGen) return null;
+        this.urlBuffers.set(resolvedUrl, buf);
+        return buf;
+      },
+      () => {
+        if (this.urlPending.get(resolvedUrl) === entry) this.urlPending.delete(resolvedUrl);
+        return null;
+      },
+    );
+    (entry as { promise: Promise<AudioBuffer | null> }).promise = promise;
+    this.urlPending.set(resolvedUrl, entry);
+    return promise;
+  }
+
   /**
    * Fetch and decode recorded samples (SAMPLE_URLS), replacing any procedural sound of the same
    * name. Bounded concurrency + optional idle yields avoid starving active frames.
@@ -467,7 +538,8 @@ export class AudioEngine {
     onProgress?: (done: number, total: number) => void;
     fetchSample?: (name: SampleName, url: string) => Promise<AudioBuffer | null>;
   } = {}): Promise<void> {
-    const names = (opts.names ? [...opts.names] : (Object.keys(SAMPLE_URLS) as SampleName[])).filter((n) => !this.loadedSamples.has(n));
+    const rawNames = opts.names ? [...opts.names] : (Object.keys(SAMPLE_URLS) as SampleName[]);
+    const names = [...new Set(rawNames)].filter((n) => !this.loadedSamples.has(n));
     const total = names.length;
     if (total === 0) {
       opts.onProgress?.(1, 1);
@@ -479,23 +551,38 @@ export class AudioEngine {
     let next = 0;
     let done = 0;
     const worker = async (): Promise<void> => {
-      while (next < names.length && this.sampleGen === gen) {
+      while (next < names.length) {
         const name = names[next++]!;
+        const isUi = UI_SAMPLE_SET.has(name);
+        if (!isUi && this.sampleGen !== gen) continue;
         const urls = SAMPLE_URLS[name];
         const urlList = typeof urls === 'string' ? [urls] : urls;
         const list: AudioBuffer[] = [];
+        let allOk = true;
+        let stale = false;
         for (const url of urlList) {
-          if (this.sampleGen !== gen) return;
-          const buf = await loadOne(name, url);
-          if (this.sampleGen !== gen) return;
+          if (!isUi && this.sampleGen !== gen) {
+            stale = true;
+            break;
+          }
+          const resolved = this.resolveSampleUrl(url);
+          const buf = await this.loadUrl(resolved, isUi, () => loadOne(name, url));
+          if (!isUi && this.sampleGen !== gen) {
+            stale = true;
+            break;
+          }
           if (buf) list.push(buf);
+          else allOk = false;
           if (opts.idle) await yieldIdle();
         }
-        if (this.sampleGen !== gen) return;
-        if (list.length > 0) {
+        if (stale || (!isUi && this.sampleGen !== gen)) continue;
+        if (allOk && list.length > 0) {
           this.buffers.set(name, list);
+          const first = !this.loadedSamples.has(name);
           this.loadedSamples.add(name);
-          for (const fn of this.sampleListeners) fn(name);
+          if (first) for (const fn of this.sampleListeners) fn(name);
+        } else if (list.length > 0 && !this.loadedSamples.has(name)) {
+          this.buffers.set(name, list);
         }
         done++;
         opts.onProgress?.(done, total);
@@ -528,12 +615,17 @@ export class AudioEngine {
   /** Drop decoded gameplay SFX/ambience buffers while keeping UI menu sounds alive (session teardown). */
   releaseGameplayBuffers(): void {
     this.sampleGen++;
-    const keep = new Set<string>([...UI_SOUND_NAMES, ...UI_SAMPLE_NAMES]);
     for (const name of [...this.buffers.keys()]) {
-      if (!keep.has(name)) this.buffers.delete(name);
+      if (!UI_KEEP_SET.has(name)) this.buffers.delete(name);
     }
     for (const name of [...this.loadedSamples]) {
-      if (!keep.has(name)) this.loadedSamples.delete(name);
+      if (!UI_KEEP_SET.has(name)) this.loadedSamples.delete(name);
+    }
+    for (const url of [...this.urlBuffers.keys()]) {
+      if (!this.uiUrls.has(url)) this.urlBuffers.delete(url);
+    }
+    for (const [url, pending] of [...this.urlPending]) {
+      if (!pending.keepOnRelease) this.urlPending.delete(url);
     }
   }
 
@@ -764,14 +856,16 @@ export class AudioEngine {
   }
 
   /** Fetch and decode a file outside the registry's own loading (the cold open's clips on the title), or null on failure. */
-  async decodeUrl(url: string): Promise<AudioBuffer | null> {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      return await this.ctx.decodeAudioData(await res.arrayBuffer());
-    } catch {
-      return null;
-    }
+  decodeUrl(url: string): Promise<AudioBuffer | null> {
+    return this.loadUrl(url, false, async () => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        return await this.ctx.decodeAudioData(await res.arrayBuffer());
+      } catch {
+        return null;
+      }
+    });
   }
 
   /** A stereo buffer from rendered channels, for `loopStereo`. A buffer is not tied to the engine that made it. */

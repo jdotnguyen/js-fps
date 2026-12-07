@@ -11,7 +11,7 @@ While the splash and title menu are showing, the shell SHALL prepare the assets 
 
 #### Scenario: What gets prepared
 - **WHEN** preparation has finished on the title
-- **THEN** the level, mocap, physics and navmesh code and wasm, the default level's data, built world and navmesh, the body, weapon and environment models, the mocap packs, the procedural textures, the procedural sound effects and the gameplay samples are ready
+- **THEN** the level, mocap, physics and navmesh code and wasm, the default level's data, built world and navmesh, the body, weapon and environment models, the mocap packs, the procedural textures and the procedural sound effects are ready. Recorded samples are limited to those required by the active shell presentation or an explicitly selected destination
 - **AND** the play session's code has not been fetched by preparation
 
 #### Scenario: The session code loads when a destination is chosen
@@ -38,6 +38,11 @@ While the splash and title menu are showing, the shell SHALL prepare the assets 
 - **WHEN** the player chooses New game, Continue or Load game on the default level after preparation finished
 - **THEN** the loading screen does not fetch, synthesize, decode or build anything that preparation already produced
 - **AND** the session reaches gameplay with the same behavior as an unprepared load
+
+#### Scenario: Idle title and return from play
+- **WHEN** the player stays on the title without selecting a game, including after Quit to title
+- **THEN** only recordings used by the active shell presentation may be requested or decoded
+- **AND** an alternate splash that plays gameplay sounds may prepare its own cues
 
 ### Requirement: Prepared results are keyed by level, quality and GPU limits
 Prepared results SHALL be valid only for the level, graphics quality and GPU limits they were made for. Changing the graphics quality on the title SHALL discard the quality-dependent results, including the built world, and prepare them again. A session SHALL use prepared results only when the level, quality and GPU limits all match. A discarded result SHALL release what it holds.

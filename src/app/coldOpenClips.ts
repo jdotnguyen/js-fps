@@ -10,8 +10,9 @@ import type { ColdOpenClips } from '../ui/coldOpen.ts';
 /** The clips, and which call clip (`SAMPLE_URLS` key) they hold, so a New Game of another episode can tell they are not its own. */
 export type PreparedColdOpenClips = ColdOpenClips & { clip: string };
 
-/** `clip` is the episode's call (a key of `SAMPLE_URLS`, named by its `coldOpen.json`). */
-export async function loadColdOpenClips(decode: (url: string) => Promise<AudioBuffer | null>, baseUrl = '', clip = 'coldOpenCall'): Promise<PreparedColdOpenClips | null> {
+/** `clip` is the episode's call (a key of `SAMPLE_URLS`, named by its `coldOpen.json`), or null to skip. */
+export async function loadColdOpenClips(decode: (url: string) => Promise<AudioBuffer | null>, baseUrl = '', clip: string | null = 'coldOpenCall'): Promise<PreparedColdOpenClips | null> {
+  if (clip === null) return null;
   const callUrl: unknown = (SAMPLE_URLS as Record<string, unknown>)[clip];
   if (typeof callUrl !== 'string') return null;
   const [call, bed, squelch] = await Promise.all([callUrl, SAMPLE_URLS.coldOpenStatic, SAMPLE_URLS.coldOpenSquelch].map((u) => decode(`${baseUrl}${u}`).catch(() => null)));

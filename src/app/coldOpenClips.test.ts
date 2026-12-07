@@ -36,4 +36,7 @@ test("the episode's own call clip is decoded with the shared static and squelch,
   assert.deepEqual(decoded.sort(), [SAMPLE_URLS.coldOpenCallEp02, SAMPLE_URLS.coldOpenSquelch, SAMPLE_URLS.coldOpenStatic].map((u) => `/base/${u}`).sort());
   assert.equal((await loadColdOpenClips(async (url) => buffer(url)))?.clip, 'coldOpenCall', 'Episode 1: the Halcyon call by default');
   assert.equal(await loadColdOpenClips(async (url) => buffer(url), '', 'noSuchClip'), null, 'an unknown clip name plays the cold open as text on silence');
+  const skipped: string[] = [];
+  assert.equal(await loadColdOpenClips(async (url) => (skipped.push(url), buffer(url)), '/base/', null), null, 'null clip skips fetching cold open audio');
+  assert.deepEqual(skipped, []);
 });
