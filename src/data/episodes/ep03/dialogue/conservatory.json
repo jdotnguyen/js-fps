@@ -153,7 +153,7 @@
       "direction": "Low and uneasy, staring at a deck indicator lighting up across the dome",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/cons_okafor_lift_01.mp3",
       "minDuration": 0,
       "choices": []
     },
@@ -242,7 +242,7 @@
       "direction": "Quiet, shaken doubt in a cold airlock after the adrenaline drains, looking back at the door",
       "channel": "local",
       "priority": "story",
-      "audio": null,
+      "audio": "assets/vo/cons_giles_airlock_01.mp3",
       "minDuration": 0,
       "choices": []
     },

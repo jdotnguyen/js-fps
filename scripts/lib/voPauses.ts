@@ -90,6 +90,7 @@ export const TIGHT_LINES: Readonly<Record<string, number>> = {
   // Episode 3's Conservatory (ep03-conservatory-overhaul 6.4): the takes held 2-6 s of dead air between phrases.
   cons_giles_hail_02: BEAT_CAP,
   cons_giles_lift_01: PAUSE_CAP,
+  cons_giles_airlock_01: BEAT_CAP,
 };
 
 /** A half-open sample range [start, end) to keep. */

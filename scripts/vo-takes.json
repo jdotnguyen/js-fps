@@ -6193,5 +6193,35 @@
     ],
     "at": "2026-12-07T02:11:32.190Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_airlock_01"
+    ],
+    "at": "2026-12-07T04:01:10.856Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_lift_01"
+    ],
+    "at": "2026-12-07T04:03:58.025Z",
+    "source": "generated"
   }
 ]

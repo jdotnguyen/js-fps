@@ -47,7 +47,7 @@ Browser checks use your own `npm run playtest:serve` copy with `?level=stairwell
 - [ ] 6.1 Frame the Flight 8B collapse (D12): a `playerLookAt` on the flight, a short lock, the spark-lit fall, and the ringing duck before Giles's line. Verify: browser check climbing from `?jump=stairwell_climb` to Deck 9, and that reduced flashing still holds.
 - [x] 6.2 Build the lift climb timeline (D8): data-driven deck times with non-increasing gaps; per-deck lamp, positional bang and cable sounds; the radio hail between decks 3 and 5 from Giles's radio; the pry-open. Verify: a unit test that the deck intervals are non-increasing and that the doors open only after Deck 9; browser check on `?jump=conservatory_lift`.
 - [x] 6.3 Author `src/data/episodes/ep03/sequences/conservatory_walkpast.json` (D9) and join it to the set piece's Stalker motion. The static burst plays from Giles's radio. Verify: the walk-past restore test (control unlocked, camera released on reset); browser check on `?jump=conservatory_lift`. `[skill: threejs-gameplay-systems]`
-- [ ] 6.4 Write the new lines (breather walk to the bench, radio hail and static reply, "that's not a lift car", stealth whispers and hints, the airlock doubt) in `src/data/episodes/ep03/dialogue/conservatory.json`. Record them on the speakers' pinned voices with `--ids` per `docs/voice-casting-standard.md`. Verify: the dialogue and VO-file contract tests pass; listen in the browser.
+- [x] 6.4 Write the new lines (breather walk to the bench, radio hail and static reply, "that's not a lift car", stealth whispers and hints, the airlock doubt) in `src/data/episodes/ep03/dialogue/conservatory.json`. Record them on the speakers' pinned voices with `--ids` per `docs/voice-casting-standard.md`. Verify: the dialogue and VO-file contract tests pass; listen in the browser.
 - [x] 6.5 Make the encounter sounds per `docs/audio-assets.md`: shaft bangs and cable twang, lift pry-open, valve hiss, O2 purge, tank explosion, warm-air hiss in the vestibule, and the calm dome music loop that fades at the first bang. Replace the borrowed `archAlarm`, `floodDoorSlam` and `powerDown` cues. Verify: the audio manifest tests pass; listen on `?jump=conservatory` through `?jump=conservatory_clear`. `[skill: threejs-audio-generator]`
 
 ## 7. Spec and docs upkeep (Sonnet, low)
@@ -56,9 +56,9 @@ Browser checks use your own `npm run playtest:serve` copy with `?level=stairwell
 
 ## 8. Integration (Opus, medium)
 
-- [ ] 8.1 Play the whole stretch from `?jump=stairwell_climb` to the Skybridge airlock on High and on Low: collapse, threshold, reveal, sanctuary, climb, walk-past, stealth (including one death and its restore), the blast and the airlock. Verify: a written pass/fail per beat in the change notes. `[skill: threejs-qa-release]`
-- [ ] 8.2 Run `npm run typecheck` and the touched test files, then `npm test`. Verify: all pass.
-- [ ] 8.3 Take after-screenshots at the 1.1 poses and compare them side by side with the baseline. Verify: the comparison images are in the scratch folder for the pull request. `[skill: threejs-qa-release]`
+- [x] 8.1 Play the whole stretch from `?jump=stairwell_climb` to the Skybridge airlock on High and on Low: collapse, threshold, reveal, sanctuary, climb, walk-past, stealth (including one death and its restore), the blast and the airlock. Verify: a written pass/fail per beat in the change notes. `[skill: threejs-qa-release]`
+- [x] 8.2 Run `npm run typecheck` and the touched test files, then `npm test`. Verify: all pass.
+- [x] 8.3 Take after-screenshots at the 1.1 poses and compare them side by side with the baseline. Verify: the comparison images are in the scratch folder for the pull request. `[skill: threejs-qa-release]`
 
 ## Workflow follow-up
 
