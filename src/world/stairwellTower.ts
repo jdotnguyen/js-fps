@@ -1,13 +1,17 @@
 import * as THREE from 'three';
+import { THALASSA_CYAN, type Materials } from '../render/materials.ts';
+import { slab } from './kit/shapes.ts';
 import type { SurfaceMaterial, Vec3 } from './kit/types.ts';
 
 /**
  * Canonical Episode 3 Main Stairwell tower geometry, open metal-grate switchback flights,
- * always-closed LIFT 01 shaft doors, corner power appliances, and angled down-and-across
- * per-deck dynamic lighting (openspec ep03-opening-and-cold-open & ep03-stairwell-chase).
+ * always-closed LIFT 01 shaft doors, inner-column trunk riser boxes, 3-zone vertical shaft
+ * dressing, collapsible Flights 8B..5B, and baffled down-and-across dynamic lighting
+ * (openspec ep03-opening-and-cold-open, ep03-stairwell-chase, ep03-stairwell-overhaul).
  *
- * Shared by the Episode 3 opening cutscene (`MainStairwellStage`) and the playable stairwell chase
- * so the room layout, deck heights, lift doors, grates, and breaker placements stay 1-to-1 identical.
+ * Shared by the Episode 3 opening cutscene (`MainStairwellStage`) and the playable `stairwell_tower`
+ * kit piece (`src/world/kit/stairwell.ts`) so layout, deck heights, lift doors, Deck 1 bulkhead,
+ * grates, and riser placements stay 1-to-1 continuous.
  */
 
 export const TOWER_WIDTH = 12.0; // X: -6..+6 (3 modular cells)
@@ -30,18 +34,46 @@ export const FLIGHT_WIDTH = 2.2;
 export const FLIGHT_A_CENTER_X = 2.2; // Inner flight (X: +1.1..+3.3), climbs South (y -> y+2)
 export const FLIGHT_B_CENTER_X = 4.8; // Outer flight (X: +3.7..+5.9), climbs North (y+2 -> y+4)
 export const LIFT_CENTER_X = -2.0; // Closed LIFT 01 shaft centered on North wall (Z = -6)
-export const LIFT_WALL_Z = -5.94;
+export const LIFT_WALL_Z = -5.92;
+/**
+ * LIFT 01's rear doors on Deck 9, opening north into the Conservatory lift lobby (ep03-conservatory-overhaul D8). They
+ * sit off the shaft's centre line, inside the lobby's single cell (world x -6..-2), so the opening is narrower than the
+ * front doors; the front doors on the shaft side stay sealed. Built with `exitOpeningDeck9` unless `liftRearDeck9` is
+ * false.
+ */
+export const LIFT_REAR_DOOR_X = -2.85;
+export const LIFT_REAR_DOOR_WIDTH = 1.2;
+export const LIFT_REAR_DOOR_HEIGHT = 2.4;
+export const INNER_COLUMN_X = 1.02; // Central steel column overhanging the 7m x 9m open vertical shaft
+
+/** The four stacked outer Flight B spans that shear in the Deck 9 domino collapse (top-down order). */
+export const COLLAPSIBLE_FLIGHT_B_DECKS = [8, 7, 6, 5] as const;
+export type CollapsibleFlightDeck = (typeof COLLAPSIBLE_FLIGHT_B_DECKS)[number];
+
+/**
+ * The decks whose inner column carries a trunk riser box (ep03-stairwell-overhaul D3). Each feeds the decks above it:
+ * the chase's circuit map (`RISER_CIRCUITS` in `setpieces/stairwellChase.ts`) says which go dark when it is smashed.
+ */
+export const RISER_DECKS = [1, 3, 5, 7] as const;
+export type RiserDeck = (typeof RISER_DECKS)[number];
+
+/** The photo-textured finishes the tower draws, for a scene that loads only what it shows (the opening cutscene). */
+export const STAIRWELL_TOWER_PHOTO_SLOTS = ['grating', 'steelBrushed', 'steelDark', 'cleanSlate', 'cleanTeal', 'boltPanel', 'rustHeavy', 'concretePainted'] as const;
 
 export interface PowerApplianceMount {
   /** 1-based deck number (1..8). */
   readonly deck: number;
   readonly kind: 'breaker_cabinet' | 'transformer_box';
   readonly position: readonly [number, number, number];
-  /** World Y rotation in radians so the front face points into the landing. */
+  /** World Y rotation in radians; local +Z points outward into the open vertical shaft (-X). */
   readonly yaw: number;
   readonly group: THREE.Group;
   /** Separable rigid-body sub-meshes (`appliance_door`, `appliance_housing`, `appliance_coil`) detached on Stalker smash. */
   readonly separableParts: readonly THREE.Object3D[];
+  /** Live amber status LED material (extinguished when smashed). */
+  readonly liveLedMaterial: THREE.MeshStandardMaterial;
+  /** Tiny non-illuminating red fault LED material (lights dimly when smashed so dead boxes dot the dark abyss). */
+  readonly faultLedMaterial: THREE.MeshStandardMaterial;
 }
 
 export interface StairwellColliderSpec {
@@ -49,14 +81,26 @@ export interface StairwellColliderSpec {
   readonly max: Vec3;
   readonly surface: SurfaceMaterial;
   readonly tag: string;
-  /** True for the collapsible Deck 8 -> Deck 9 Flight 8B steps/stringers. */
+  /** True for the collapsible Deck 8 -> Deck 9 Flight 8B steps. */
   readonly flight8B?: true;
+  /** Present (`5 | 6 | 7 | 8`) for all four outer Flight B spans participating in the domino collapse. */
+  readonly flightBDeck?: CollapsibleFlightDeck;
 }
 
 export interface StairwellWaypoint {
   /** 1-based deck (1..9, where 9 is the Deck 9 Conservatory entry landing at y = 32 m). */
   readonly deck: number;
-  readonly kind: 'lobby' | 'flight_a_start' | 'mid_landing_a' | 'mid_landing_b' | 'flight_b_end' | 'top_landing';
+  readonly kind:
+    | 'lobby'
+    | 'flight_a_start'
+    | 'flight_a_bottom'
+    | 'flight_a_top'
+    | 'mid_landing_a'
+    | 'mid_landing_b'
+    | 'flight_b_bottom'
+    | 'flight_b_top'
+    | 'flight_b_end'
+    | 'top_landing';
   readonly pos: Vec3;
 }
 
@@ -82,15 +126,35 @@ export interface DeckLightSpec {
   readonly baseEmissives: readonly number[];
 }
 
+export interface Deck1BulkheadHandle {
+  readonly doorGroup: THREE.Group;
+  readonly doorLeaf: THREE.Group;
+  readonly beaconDomeMaterial: THREE.MeshStandardMaterial;
+  /** The terminal's status screen (the cutscene hides it under its live camera feed). */
+  readonly monitor: THREE.Mesh;
+  readonly setStatus: (integrityPct: number, breached: boolean) => void;
+  readonly setBreached: (breached: boolean) => void;
+}
+
 export interface StairwellTowerOptions {
+  /** Shared Thalassa PBR materials (`m.grating`, `m.cleanSlate`, `m.boltPanel`, `m.steelBrushed`, etc.). */
+  materials?: Materials;
   /** Which 1-based decks cast real shadows from their primary angled spots (default [1, 2, 3]). */
   shadowDecks?: readonly number[];
   /** Include the Deck 1 lobby hero angled key spot for character lighting (default true). */
   includeLobbyHeroLight?: boolean;
   /** Skip creating embedded Three.js SpotLights when the playable Level's ShadowAtlas owns the lights (default true). */
   createLights?: boolean;
-  /** Carve a 2.0m x 2.4m Conservatory exit doorway in the North wall at Deck 9 (X: 3..5, Y: 32..34.4, Z: -6). */
+  /** Leave cell [1, 8, -1] (X: 2..6, Y: 32..36, Z: -6) clear on the North wall for `D_S01_S02` (default false). */
   exitOpeningDeck9?: boolean;
+  /** With `exitOpeningDeck9`, carve LIFT 01's rear doorway on Deck 9 and hang its closed doors (default true). */
+  liftRearDeck9?: boolean;
+  /** Build Deck 1 floor plane inside the tower (true for standalone cinematic/tests, false when RoomLayout owns y=0). */
+  includeFloor?: boolean;
+  /** Build y=36 ceiling plane inside the tower (true for standalone cinematic/tests, false when RoomLayout owns y=36). */
+  includeCeiling?: boolean;
+  /** Mount Deck 1's Armored Concourse Bulkhead Door, red warning beacon, and CCTV terminal for playable continuity. */
+  includeDeck1Bulkhead?: boolean;
 }
 
 export interface StairwellTower {
@@ -99,17 +163,29 @@ export interface StairwellTower {
   readonly decks: readonly DeckLightSpec[];
   readonly appliances: readonly PowerApplianceMount[];
   readonly liftFaultLight: THREE.SpotLight | null;
-  /** Dedicated hinged group for Flight 8B (y = 30..32 m), pivoted at its north top edge for the chase collapse. */
+  /** Dedicated hinged group for Flight 8B (y = 30..32 m), pivoted at its north top edge. */
   readonly flight8BGroup: THREE.Group;
-  /** Set a deck's power level in [0, 1] (0 = pitch black, 1 = full angled dynamic lighting). */
+  /** All four collapsible outer Flight B groups (`8, 7, 6, 5`), each pivoted at its north top edge (`topY`). */
+  readonly flightBGroups: ReadonlyMap<CollapsibleFlightDeck, THREE.Group>;
+  /** Emissive shear-spark flare materials per collapsible Flight B (`8, 7, 6, 5`), pulsed briefly as each flight tears free. */
+  readonly flightSparkMaterials: ReadonlyMap<CollapsibleFlightDeck, THREE.MeshBasicMaterial>;
+  /** Present when `includeDeck1Bulkhead: true`: animates integrity readout, beacon dome, and pried door breach. */
+  readonly deck1Bulkhead: Deck1BulkheadHandle | null;
+  /** Set a deck's power level in [0, 1] (0 = pitch black + red fault LED, 1 = full angled dynamic lighting). */
   setDeckPower(deck: number, level: number): void;
   /** Get the current power level of a 1-based deck. */
   getDeckPower(deck: number): number;
-  /** Dispose every geometry, material, texture, and light created by the tower. */
+  /** Dispose every geometry, local material, local texture, and light created by the tower (never shared `Materials`). */
   dispose(): void;
 }
 
-function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, srgb = true): THREE.Texture {
+function createOwnedCanvasTex(
+  ownedTextures: Set<THREE.Texture>,
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+  srgb = true,
+): THREE.Texture {
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -119,36 +195,42 @@ function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) =
       draw(ctx);
       const tex = new THREE.CanvasTexture(canvas);
       if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+      ownedTextures.add(tex);
       return tex;
     }
   }
   const fallback = new THREE.DataTexture(new Uint8Array([140, 148, 156, 255]), 1, 1);
   fallback.needsUpdate = true;
+  ownedTextures.add(fallback);
   return fallback;
 }
 
-/** Alpha-cutout industrial bar/grid metal grate texture pair (color + alphaMap). */
-function makeOpenGrateTextures(repeatX: number, repeatY: number): { map: THREE.Texture; alphaMap: THREE.Texture } {
-  const map = canvasTex(128, 128, (ctx) => {
+/** Scale a PlaneGeometry's UVs into world metres (`1 UV = 1 m`) so `m.grating` tiles at its native PBR density. */
+function metricPlane(w: number, d: number): THREE.PlaneGeometry {
+  const g = new THREE.PlaneGeometry(w, d);
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * w, uv.getY(i) * d);
+  }
+  return g;
+}
+
+/** Fallback alpha-cutout grate textures used only when standalone tests/cinematics omit `Materials`. */
+function makeFallbackGrateTextures(ownedTextures: Set<THREE.Texture>): { map: THREE.Texture; alphaMap: THREE.Texture } {
+  const map = createOwnedCanvasTex(ownedTextures, 128, 128, (ctx) => {
     ctx.fillStyle = '#38444f';
     ctx.fillRect(0, 0, 128, 128);
-    // Steel crossbars with highlight bevels
     ctx.fillStyle = '#5a6a78';
     for (let i = 0; i < 128; i += 16) {
       ctx.fillRect(i, 0, 4, 128);
       ctx.fillRect(0, i, 128, 4);
     }
-    ctx.fillStyle = '#252f38';
-    for (let i = 0; i < 128; i += 16) {
-      ctx.fillRect(i + 4, 0, 2, 128);
-      ctx.fillRect(0, i + 4, 128, 2);
-    }
   });
-  const alphaMap = canvasTex(
+  const alphaMap = createOwnedCanvasTex(
+    ownedTextures,
     128,
     128,
     (ctx) => {
-      // Black = transparent opening, White = solid metal bar
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, 128, 128);
       ctx.fillStyle = '#ffffff';
@@ -156,162 +238,124 @@ function makeOpenGrateTextures(repeatX: number, repeatY: number): { map: THREE.T
         ctx.fillRect(i, 0, 5, 128);
         ctx.fillRect(0, i, 128, 5);
       }
-      // Subtle diagonal brace bar every second cell
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(128, 128);
-      ctx.moveTo(0, 64);
-      ctx.lineTo(64, 128);
-      ctx.moveTo(64, 0);
-      ctx.lineTo(128, 64);
-      ctx.stroke();
     },
     false,
   );
   for (const t of [map, alphaMap]) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(repeatX, repeatY);
   }
   return { map, alphaMap };
 }
 
-function makeLobbyFloorTexture(): THREE.Texture {
-  const tex = canvasTex(512, 512, (ctx) => {
-    ctx.fillStyle = '#202830';
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#151b21';
-    ctx.lineWidth = 4;
-    for (let i = 0; i <= 512; i += 128) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
-      ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#2a3540';
-    for (let y = 16; y < 512; y += 64) {
-      for (let x = 16; x < 512; x += 64) {
-        ctx.fillRect(x, y, 8, 8);
-      }
-    }
-  });
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
-  return tex;
-}
-
-function makeShaftWallTexture(): THREE.Texture {
-  const tex = canvasTex(512, 512, (ctx) => {
-    ctx.fillStyle = '#2d3741';
-    ctx.fillRect(0, 0, 512, 316);
-    ctx.fillStyle = '#b48224';
-    ctx.fillRect(0, 316, 512, 14);
-    ctx.fillStyle = '#182027';
-    ctx.fillRect(0, 330, 512, 8);
-    ctx.fillStyle = '#202830';
-    ctx.fillRect(0, 338, 512, 174);
-    ctx.strokeStyle = '#161d23';
-    ctx.lineWidth = 4;
-    for (let x = 0; x <= 512; x += 128) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 512);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = '#3b4854';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 148);
-    ctx.lineTo(512, 148);
-    ctx.stroke();
-  });
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 8);
-  return tex;
-}
-
-function makeSignTexture(top: string, bottom: string, accent = '#c88c22', bg = '#162028'): THREE.Texture {
-  return canvasTex(512, 128, (ctx) => {
+/** Official Thalassa dark-slate + `#2fd3ff` cyan station signage (`docs/surface-dressing-standard.md` §8). */
+function makeSignTexture(
+  ownedTextures: Set<THREE.Texture>,
+  top: string,
+  bottom: string,
+  accent = THALASSA_CYAN,
+  bg = '#0b141a',
+): THREE.Texture {
+  return createOwnedCanvasTex(ownedTextures, 512, 128, (ctx) => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 512, 128);
     ctx.fillStyle = accent;
-    ctx.fillRect(0, 0, 512, 12);
-    ctx.fillRect(0, 116, 512, 12);
-    ctx.fillStyle = '#e7f0f6';
-    ctx.font = 'bold 34px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillRect(0, 0, 512, 8);
+    ctx.fillRect(0, 120, 512, 8);
+    ctx.fillRect(0, 0, 10, 128);
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 31px ui-monospace, Menlo, Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(top, 256, 50);
-    ctx.fillStyle = '#a5bccb';
-    ctx.font = 'bold 20px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText(bottom, 256, 88);
+    ctx.fillText(top, 260, 48);
+    ctx.fillStyle = '#d8e6ee';
+    ctx.font = 'bold 19px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(bottom, 260, 88);
   });
 }
 
-function makeLiftPanelTexture(): THREE.Texture {
-  return canvasTex(256, 256, (ctx) => {
-    ctx.fillStyle = '#14191e';
+function makeLiftPanelTexture(ownedTextures: Set<THREE.Texture>): THREE.Texture {
+  return createOwnedCanvasTex(ownedTextures, 256, 256, (ctx) => {
+    ctx.fillStyle = '#0b141a';
     ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = '#4c5a66';
+    ctx.strokeStyle = '#2d4554';
     ctx.lineWidth = 6;
     ctx.strokeRect(6, 6, 244, 244);
-    ctx.fillStyle = '#24140a';
-    ctx.fillRect(24, 24, 208, 76);
-    ctx.fillStyle = '#ff9830';
-    ctx.font = 'bold 40px ui-monospace, Menlo, Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('FAULT', 128, 62);
-    ctx.fillStyle = '#cfdce5';
-    ctx.font = 'bold 21px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('LIFT 01 · HUNG UP', 128, 140);
+    ctx.fillStyle = '#22100c';
+    ctx.fillRect(22, 22, 212, 74);
     ctx.fillStyle = '#ff5a3c';
-    ctx.font = 'bold 20px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('DOORS SEALED', 128, 178);
-    ctx.fillStyle = '#8fa3b0';
-    ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('USE MAIN STAIRWELL', 128, 214);
-  });
-}
-
-function makeDeckStencilTexture(deck: number): THREE.Texture {
-  return canvasTex(256, 128, (ctx) => {
-    ctx.fillStyle = '#19232c';
-    ctx.fillRect(0, 0, 256, 128);
-    ctx.fillStyle = '#c88c22';
-    ctx.fillRect(0, 0, 14, 128);
-    ctx.fillStyle = '#dce8f0';
-    ctx.font = 'bold 44px ui-monospace, Menlo, Consolas, monospace';
+    ctx.font = 'bold 36px ui-monospace, Menlo, Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`DECK ${deck}`, 134, 52);
-    ctx.fillStyle = '#8ba3b5';
-    ctx.font = 'bold 18px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText(deck === DECK_COUNT + 1 ? 'CONSERVATORY' : 'MAIN STAIRWELL', 134, 96);
+    ctx.fillText('FAULT · D2/3', 128, 59);
+    ctx.fillStyle = THALASSA_CYAN;
+    ctx.font = 'bold 20px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('LIFT 01 · HUNG CAR', 128, 136);
+    ctx.fillStyle = '#ff6b4a';
+    ctx.font = 'bold 19px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('SHAFT DOORS SEALED', 128, 174);
+    ctx.fillStyle = '#9bb2c0';
+    ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('PROCEED BY STAIRS', 128, 212);
   });
 }
 
-function makeHazardStripeTexture(): THREE.Texture {
-  const tex = canvasTex(128, 128, (ctx) => {
-    ctx.fillStyle = '#c99322';
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.fillStyle = '#1a1e22';
-    for (let i = -128; i < 256; i += 32) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + 16, 0);
-      ctx.lineTo(i - 112, 128);
-      ctx.lineTo(i - 128, 128);
-      ctx.closePath();
-      ctx.fill();
-    }
+function makeDeckStencilTexture(ownedTextures: Set<THREE.Texture>, deck: number): THREE.Texture {
+  return createOwnedCanvasTex(ownedTextures, 256, 128, (ctx) => {
+    ctx.fillStyle = '#0b141a';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = THALASSA_CYAN;
+    ctx.fillRect(0, 0, 12, 128);
+    ctx.fillRect(0, 122, 256, 6);
+    ctx.fillStyle = '#eaf4fa';
+    ctx.font = 'bold 42px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`DECK ${deck}`, 134, 50);
+    ctx.fillStyle = THALASSA_CYAN;
+    ctx.font = 'bold 17px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(deck === DECK_COUNT + 1 ? 'CONSERVATORY LOCK' : 'MAIN STAIRWELL', 134, 94);
   });
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 1);
-  return tex;
+}
+
+function drawBulkheadMonitor(canvas: HTMLCanvasElement, integrityPct: number, breached: boolean): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = '#0d0608';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#d93228';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+
+  // Top surveillance static/corridor loss frame
+  ctx.fillStyle = '#180c0e';
+  ctx.fillRect(16, 16, w - 32, 164);
+  for (let y = 20; y < 176; y += 8) {
+    ctx.fillStyle = y % 16 === 0 ? 'rgba(255,70,56,0.14)' : 'rgba(180,220,235,0.05)';
+    ctx.fillRect(18, y, w - 36, 3);
+  }
+  ctx.fillStyle = '#ff4b3e';
+  ctx.font = 'bold 24px ui-monospace, Menlo, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(breached ? 'CAM 02 · SIGNAL LOST' : 'CAM 02 · PROXIMITY ALERT', w / 2, 78);
+  ctx.fillStyle = '#f2c6c2';
+  ctx.font = 'bold 17px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillText(breached ? 'CONCOURSE BULKHEAD BREACHED' : 'BIO-CONTACT AT SEAL DOOR', w / 2, 118);
+
+  // Integrity bar at bottom
+  const pct = Math.max(0, Math.min(100, Math.round(integrityPct)));
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ff584a';
+  ctx.font = 'bold 19px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillText(breached ? 'SEAL FAILURE' : 'BULKHEAD INTEGRITY', 18, 210);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${pct}%`, w - 18, 210);
+  ctx.fillStyle = '#1a1214';
+  ctx.fillRect(18, 232, w - 36, 20);
+  ctx.fillStyle = pct <= 25 || breached ? '#ff2a1f' : '#ff7b29';
+  ctx.fillRect(18, 232, ((w - 36) * pct) / 100, 20);
 }
 
 /** Build a cylinder bar aligned directly between two 3D points (avoids Euler sign errors). */
@@ -326,86 +370,123 @@ function barBetween(a: THREE.Vector3, b: THREE.Vector3, radius: number, mat: THR
   return mesh;
 }
 
-/** Build a mounted electrical power appliance (breaker cabinet or transformer box) with separable parts. */
+/**
+ * Build a column-mounted electrical trunk riser appliance (`breaker_cabinet` or `transformer_box`)
+ * with separable Rapier parts (`door`, `housing`, `coil`) AND a tiny non-illuminating red fault LED.
+ * Local `+Z` points outward off the column into the `7 m x 9 m` open vertical shaft.
+ */
 function buildPowerAppliance(
   kind: 'breaker_cabinet' | 'transformer_box',
   darkSteel: THREE.Material,
-  trim: THREE.Material,
+  brushedSteel: THREE.Material,
   hazard: THREE.Material,
-  statusLedMat: THREE.Material,
+  liveLedMat: THREE.MeshStandardMaterial,
+  faultLedMat: THREE.MeshStandardMaterial,
 ): { group: THREE.Group; separableParts: THREE.Object3D[] } {
   const g = new THREE.Group();
   g.name = `power_${kind}`;
   const separableParts: THREE.Object3D[] = [];
+
+  // Permanent scorched steel wall-mount chassis + tiny red fault LED (stays on column after smash!)
+  const backplate = new THREE.Mesh(slab(0.68, 0.96, 0.08, 1), darkSteel);
+  backplate.position.set(0, 0, 0.04);
+  backplate.castShadow = true;
+  backplate.receiveShadow = true;
+
+  // Exposed internal busbar detail seen once front housing/door tears away
+  const busbar = new THREE.Mesh(slab(0.42, 0.56, 0.04, 1), brushedSteel);
+  busbar.position.set(0, -0.04, 0.09);
+  const faultLed = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.03, 0.018), faultLedMat);
+  faultLed.position.set(-0.21, 0.36, 0.092);
+  const liveLed = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.038, 0.018), liveLedMat);
+  liveLed.position.set(0.2, 0.36, 0.092);
+  g.add(backplate, busbar, faultLed, liveLed);
+
   if (kind === 'breaker_cabinet') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.18, 0.34), darkSteel);
-    body.position.set(0, 0, 0);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    // Separable front breaker door + handle (ready for Rapier PhysicsProps.release in chase)
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.06, 0.05), trim);
-    door.name = 'appliance_door';
-    door.position.set(0, 0, 0.185);
-    door.castShadow = true;
-    door.receiveShadow = true;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 0.02), hazard);
-    stripe.position.set(0, -0.38, 0.03);
-    door.add(stripe);
-    separableParts.push(door);
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.02), statusLedMat);
-    led.position.set(0.22, 0.42, 0.175);
-    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.4, 8), trim);
-    conduit.name = 'appliance_conduit';
-    conduit.position.set(-0.24, 1.15, -0.04);
-    conduit.castShadow = true;
-    separableParts.push(conduit);
-    g.add(body, door, led, conduit);
-  } else {
-    const backplate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.06), trim);
-    backplate.position.set(0, 0, -0.2);
-    backplate.receiveShadow = true;
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.44), darkSteel);
+    const housing = new THREE.Mesh(slab(0.64, 0.88, 0.22, 1), darkSteel);
     housing.name = 'appliance_housing';
+    housing.position.set(0, -0.02, 0.19);
     housing.castShadow = true;
     housing.receiveShadow = true;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.11, 0.02), hazard);
-    stripe.position.set(0, -0.22, 0.23);
+    separableParts.push(housing);
+
+    const door = new THREE.Mesh(slab(0.6, 0.82, 0.045, 1), brushedSteel);
+    door.name = 'appliance_door';
+    door.position.set(0, -0.02, 0.325);
+    door.castShadow = true;
+    door.receiveShadow = true;
+    const stripe = new THREE.Mesh(slab(0.54, 0.11, 0.012, 0.5), hazard);
+    stripe.position.set(0, -0.26, 0.03);
+    door.add(stripe);
+    separableParts.push(door);
+
+    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.95, 8), brushedSteel);
+    coil.name = 'appliance_coil';
+    coil.position.set(0, 0.72, 0.14);
+    coil.castShadow = true;
+    separableParts.push(coil);
+
+    g.add(housing, door, coil);
+  } else {
+    const housing = new THREE.Mesh(slab(0.72, 0.68, 0.3, 1), darkSteel);
+    housing.name = 'appliance_housing';
+    housing.position.set(0, -0.04, 0.23);
+    housing.castShadow = true;
+    housing.receiveShadow = true;
+    const stripe = new THREE.Mesh(slab(0.64, 0.1, 0.012, 0.5), hazard);
+    stripe.position.set(0, -0.2, 0.158);
     housing.add(stripe);
     separableParts.push(housing);
-    // Cooling fins + ceramic coils on top (detach independently on smash)
-    for (const ox of [-0.24, 0, 0.24]) {
-      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.28, 10), trim);
-      coil.name = 'appliance_coil';
-      coil.position.set(ox, 0.48, 0.02);
+
+    const door = new THREE.Mesh(slab(0.66, 0.56, 0.04, 1), brushedSteel);
+    door.name = 'appliance_door';
+    door.position.set(0, -0.04, 0.405);
+    door.castShadow = true;
+    separableParts.push(door);
+
+    // The coil pair tears loose as one part, so every riser has three (door, housing, coil).
+    const coils = new THREE.Group();
+    coils.name = 'appliance_coil';
+    coils.position.set(0, 0.44, 0.22);
+    for (const ox of [-0.2, 0.2]) {
+      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.26, 10), brushedSteel);
+      coil.position.set(ox, 0, 0);
       coil.castShadow = true;
-      separableParts.push(coil);
-      g.add(coil);
+      coils.add(coil);
     }
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.02), statusLedMat);
-    led.position.set(-0.26, 0.24, -0.16);
-    g.add(backplate, housing, led);
+    separableParts.push(coils);
+    g.add(housing, door, coils);
   }
   return { group: g, separableParts };
 }
 
 /**
- * Pure walkable & structural collision boxes for the canonical 8-deck open-grate switchback stairwell
- * (openspec ep03-stairwell-chase D1). Every step rise is `STEP_RISE = 0.20 m` (<= 0.35 m player stepHeight)
- * and Flight 8B boxes carry `flight8B: true` so the chase setpiece can disable them on collapse.
+ * Pure walkable & structural collision boxes for the canonical 8-deck open-grate switchback stairwell.
+ * Step rise is `STEP_RISE = 0.20 m` (<= 0.35 m player stepHeight), Deck 9 North leaves clear headroom
+ * for `D_S01_S02`, and `Flights 8B..5B` carry `flightBDeck` tags (`flight8B: true` on 8B) for domino collapse.
  */
-export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } = {}): StairwellColliderSpec[] {
+export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean; liftRearDeck9?: boolean } = {}): StairwellColliderSpec[] {
   const out: StairwellColliderSpec[] = [];
   const halfW = TOWER_WIDTH / 2;
   const halfD = TOWER_DEPTH / 2;
 
-  // Deck 1 lobby floor + top ceiling + 4 perimeter shaft walls + always-closed LIFT 01 shaft column
   out.push({ min: [-halfW, -0.25, -halfD], max: [halfW, 0, halfD], surface: 'metal', tag: 'stairwell:floor' });
   out.push({ min: [-halfW, TOWER_CEILING_Y, -halfD], max: [halfW, TOWER_CEILING_Y + 0.3, halfD], surface: 'metal', tag: 'stairwell:ceiling' });
   if (options.exitOpeningDeck9) {
     const topY = DECK_COUNT * DECK_HEIGHT; // 32.0
-    // North wall split around the Deck 9 Conservatory doorway (X: 3.0..5.0, Y: 32.0..34.5)
+    // Leave cell [1, 8, -1]'s doorway (X: 3.0..5.0, Y: 32.0..34.5) clear for `D_S01_S02`
     out.push({ min: [-halfW, 0, -halfD - 0.3], max: [halfW, topY, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_low' });
-    out.push({ min: [-halfW, topY, -halfD - 0.3], max: [3.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_l' });
+    if (options.liftRearDeck9 ?? true) {
+      // Split again around LIFT 01's rear doorway; the closed doors fill it with their own collider.
+      const r0 = LIFT_REAR_DOOR_X - LIFT_REAR_DOOR_WIDTH / 2;
+      const r1 = LIFT_REAR_DOOR_X + LIFT_REAR_DOOR_WIDTH / 2;
+      out.push({ min: [-halfW, topY, -halfD - 0.3], max: [r0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_ll' });
+      out.push({ min: [r1, topY, -halfD - 0.3], max: [3.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_l' });
+      out.push({ min: [r0, topY + LIFT_REAR_DOOR_HEIGHT, -halfD - 0.3], max: [r1, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_lift_lintel' });
+      out.push({ min: [r0, topY, -halfD - 0.36], max: [r1, topY + LIFT_REAR_DOOR_HEIGHT, -halfD], surface: 'metal', tag: 'stairwell:lift_rear_doors' });
+    } else {
+      out.push({ min: [-halfW, topY, -halfD - 0.3], max: [3.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_l' });
+    }
     out.push({ min: [5.0, topY, -halfD - 0.3], max: [halfW, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_r' });
     out.push({ min: [3.0, topY + 2.5, -halfD - 0.3], max: [5.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_lintel' });
   } else {
@@ -414,7 +495,7 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
   out.push({ min: [-halfW, 0, halfD], max: [halfW, TOWER_CEILING_Y, halfD + 0.3], surface: 'concrete', tag: 'stairwell:wall_s' });
   out.push({ min: [-halfW - 0.3, 0, -halfD], max: [-halfW, TOWER_CEILING_Y, halfD], surface: 'concrete', tag: 'stairwell:wall_w' });
   out.push({ min: [halfW, 0, -halfD], max: [halfW + 0.3, TOWER_CEILING_Y, halfD], surface: 'concrete', tag: 'stairwell:wall_e' });
-  // Always-closed LIFT 01 column (protrudes slightly from North wall; sealed on every deck)
+  // Always-closed LIFT 01 column on North wall
   out.push({
     min: [LIFT_CENTER_X - 1.34, 0, -halfD],
     max: [LIFT_CENTER_X + 1.34, TOWER_CEILING_Y, LIFT_WALL_Z + 0.22],
@@ -431,7 +512,6 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
     const midY = baseY + HALF_DECK_HEIGHT;
     const topY = baseY + DECK_HEIGHT;
 
-    // Flight A steps (X: +1.1..+3.3, climbs South from Z = -3.2 -> +1.6)
     for (let s = 0; s < STEPS_PER_FLIGHT; s++) {
       const top = baseY + (s + 1) * STEP_RISE;
       const z0 = FLIGHT_Z_NORTH + s * STEP_TREAD;
@@ -443,7 +523,6 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
         tag: `stairwell:d${d}_fa_s${s}`,
       });
     }
-    // Flight A west railing (separates stairs from the 7m x 9m open vertical shaft) & center divider rail
     out.push({
       min: [FLIGHT_A_CENTER_X - halfFlightW - 0.02, baseY, FLIGHT_Z_NORTH],
       max: [FLIGHT_A_CENTER_X - halfFlightW + railT, midY + railH, FLIGHT_Z_SOUTH],
@@ -457,12 +536,11 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
       tag: `stairwell:d${d}_center_rail`,
     });
 
-    // South Mid-Landing (X: +1.1..+5.9, Z: +1.6..+4.4, y = midY) + open-edge safety railings
     out.push({ min: [1.1, midY - SLAB_THICKNESS, FLIGHT_Z_SOUTH], max: [5.9, midY, 4.4], surface: 'grate', tag: `stairwell:d${d}_mid` });
     out.push({ min: [1.1, midY, FLIGHT_Z_SOUTH], max: [1.1 + railT, midY + railH, 4.4], surface: 'metal', tag: `stairwell:d${d}_mid_rail_w` });
     out.push({ min: [1.1, midY, 4.4 - railT], max: [5.9, midY + railH, 4.4], surface: 'metal', tag: `stairwell:d${d}_mid_rail_s` });
 
-    // Flight B steps (X: +3.7..+5.9, climbs North from Z = +1.6 -> -3.2; d === DECK_COUNT is collapsible Flight 8B)
+    const collapsibleDeck = (COLLAPSIBLE_FLIGHT_B_DECKS as readonly number[]).includes(d) ? (d as CollapsibleFlightDeck) : undefined;
     const is8B = d === DECK_COUNT;
     for (let s = 0; s < STEPS_PER_FLIGHT; s++) {
       const top = midY + (s + 1) * STEP_RISE;
@@ -474,10 +552,10 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
         surface: 'grate',
         tag: `stairwell:d${d}_fb_s${s}`,
         ...(is8B ? { flight8B: true as const } : {}),
+        ...(collapsibleDeck ? { flightBDeck: collapsibleDeck } : {}),
       });
     }
 
-    // Upper North Main Deck Landing (y = topY = Deck d+1) + Lift Access Bridge + open-edge railings
     out.push({ min: [1.1, topY - SLAB_THICKNESS, -5.9], max: [5.9, topY, FLIGHT_Z_NORTH], surface: 'grate', tag: `stairwell:d${d + 1}_main` });
     out.push({ min: [-3.6, topY - SLAB_THICKNESS, -5.9], max: [1.1, topY, -3.4], surface: 'grate', tag: `stairwell:d${d + 1}_bridge` });
     out.push({ min: [-3.6, topY, -5.9], max: [-3.6 + railT, topY + railH, -3.4], surface: 'metal', tag: `stairwell:d${d + 1}_bridge_rail_w` });
@@ -488,13 +566,14 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
 }
 
 /**
- * Ordered navigation waypoint spine from Deck 1 lobby up all 16 open-grate flights to Deck 9 (`y = 32 m`),
- * shared by Giles (squadmate climb) and the chasing Vault A Stalker (openspec ep03-stairwell-chase D1).
+ * Stair-accurate navigation waypoint spine from Deck 1 lobby up all 16 open-grate flights to Deck 9 (`y = 32 m`).
+ * Separates flat landing segments (`Z = -4.3 <-> -3.2` and `Z = +1.6 <-> +2.8`) from sloped stair runs
+ * (`Z = -3.2 <-> +1.6`) so `HybridGait` limb IK plants feet cleanly on every grating tread without floating or sinking.
  */
 export function stairwellTowerWaypoints(): StairwellWaypoint[] {
   const out: StairwellWaypoint[] = [
     { deck: 1, kind: 'lobby', pos: [-1.2, 0, -1.5] },
-    { deck: 1, kind: 'lobby', pos: [-1.2, 0, -4.3] },
+    { deck: 1, kind: 'lobby', pos: [-0.2, 0, -4.3] },
   ];
   for (let d = 1; d <= DECK_COUNT; d++) {
     const baseY = (d - 1) * DECK_HEIGHT;
@@ -502,8 +581,12 @@ export function stairwellTowerWaypoints(): StairwellWaypoint[] {
     const topY = baseY + DECK_HEIGHT;
     out.push(
       { deck: d, kind: 'flight_a_start', pos: [FLIGHT_A_CENTER_X, baseY, -4.3] },
-      { deck: d, kind: 'mid_landing_a', pos: [FLIGHT_A_CENTER_X, midY, 2.8] },
-      { deck: d, kind: 'mid_landing_b', pos: [FLIGHT_B_CENTER_X, midY, 2.8] },
+      { deck: d, kind: 'flight_a_bottom', pos: [FLIGHT_A_CENTER_X, baseY, FLIGHT_Z_NORTH] },
+      { deck: d, kind: 'flight_a_top', pos: [FLIGHT_A_CENTER_X, midY, FLIGHT_Z_SOUTH] },
+      { deck: d, kind: 'mid_landing_a', pos: [FLIGHT_A_CENTER_X, midY, 2.75] },
+      { deck: d, kind: 'mid_landing_b', pos: [FLIGHT_B_CENTER_X, midY, 2.75] },
+      { deck: d, kind: 'flight_b_bottom', pos: [FLIGHT_B_CENTER_X, midY, FLIGHT_Z_SOUTH] },
+      { deck: d + 1, kind: 'flight_b_top', pos: [FLIGHT_B_CENTER_X, topY, FLIGHT_Z_NORTH] },
       { deck: d + 1, kind: d === DECK_COUNT ? 'top_landing' : 'flight_b_end', pos: [FLIGHT_B_CENTER_X, topY, -4.3] },
     );
   }
@@ -519,68 +602,68 @@ function unitAim(from: Vec3, to: Vec3): Vec3 {
 }
 
 /**
- * Per-deck angled down-and-across light slot specs ready for Thalassa's `ShadowAtlas` (`LightSlot` + room lights),
- * guaranteeing every lit deck casts crisp open-grate shadows while shut-off lower decks drop dark (D2).
+ * Per-deck baffled, angled down-and-across light slot specs for Thalassa's `ShadowAtlas`.
+ * Tight range (`7.8–9.0 m`) and restrained intensities keep de-energized decks 100% pitch black.
  */
 export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
   const out: StairwellLightSlotSpec[] = [];
   for (let d = 1; d <= DECK_COUNT; d++) {
     const baseY = (d - 1) * DECK_HEIGHT;
     const midY = baseY + HALF_DECK_HEIGHT;
-    const pA: Vec3 = [5.72, baseY + 3.15, -0.8];
+    const pA: Vec3 = [5.72, baseY + 3.12, -0.8];
     const tA: Vec3 = [1.15, baseY + 0.35, -0.8];
     out.push({
       id: `stair_d${d}_a`,
       deck: d,
       pos: pA,
       aim: unitAim(pA, tA),
-      cone: 54,
-      range: 9.6,
+      cone: 50,
+      range: 8.4,
       color: d % 2 === 1 ? 0xa6d2ee : 0xc0dbf0,
-      intensity: d === 1 ? 68 : 64,
+      intensity: d === 1 ? 42 : 36,
       shadow: true,
     });
 
-    const pB: Vec3 = [5.72, midY + 2.55, 3.45];
-    const tB: Vec3 = [1.55, midY - 0.15, 1.25];
+    const pB: Vec3 = [5.72, midY + 2.52, 3.4];
+    const tB: Vec3 = [1.55, midY - 0.15, 1.3];
     out.push({
       id: `stair_d${d}_b`,
       deck: d,
       pos: pB,
       aim: unitAim(pB, tB),
-      cone: 50,
-      range: 8.6,
+      cone: 46,
+      range: 7.8,
       color: 0xffd296,
-      intensity: 46,
+      intensity: 28,
       shadow: true,
     });
 
     if (d === 1) {
-      const pL: Vec3 = [-5.45, 3.65, 2.35];
-      const tL: Vec3 = [-1.2, 1.1, -1.65];
+      const pL: Vec3 = [-5.45, 3.55, 1.85];
+      const tL: Vec3 = [-2.2, 1.05, -1.45];
       out.push({
         id: 'stair_d1_c',
         deck: 1,
         pos: pL,
         aim: unitAim(pL, tL),
-        cone: 58,
-        range: 13.0,
+        cone: 54,
+        range: 10.5,
         color: 0xb4d8f2,
-        intensity: 190,
+        intensity: 58,
         shadow: true,
       });
     } else {
-      const pC: Vec3 = [0.4, baseY + 3.25, -3.55];
+      const pC: Vec3 = [0.4, baseY + 3.18, -3.55];
       const tC: Vec3 = [-2.0, baseY + 0.9, -5.85];
       out.push({
         id: `stair_d${d}_c`,
         deck: d,
         pos: pC,
         aim: unitAim(pC, tC),
-        cone: 54,
-        range: 9.2,
+        cone: 48,
+        range: 7.8,
         color: 0x9cc8e6,
-        intensity: 135,
+        intensity: 30,
         shadow: false,
       });
     }
@@ -589,11 +672,43 @@ export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
 }
 
 /** Build the canonical 8-deck, 12m x 12m open-grate switchback Main Stairwell tower. */
+/**
+ * LIFT 01's closed rear doors on Deck 9, seen from the Conservatory lift lobby (north face of the North wall): a steel
+ * frame, two brushed leaves (`lift01_rear_door_l` / `_r`, which slide apart along X when pried) and a hazard sill.
+ * Uses the tower's materials only, so the tower's dispose frees its geometry.
+ */
+function buildLiftRearDoors(baseY: number, frame: THREE.Material, leaf: THREE.Material, hazard: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'lift01_rear_doors';
+  const z = -TOWER_DEPTH / 2 - 0.14;
+  const w = LIFT_REAR_DOOR_WIDTH;
+  const h = LIFT_REAR_DOOR_HEIGHT;
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, zz: number, name?: string): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, zz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    if (name) mesh.name = name;
+    g.add(mesh);
+    return mesh;
+  };
+  for (const s of [-1, 1]) add(slab(0.14, h + 0.14, 0.12, 1), frame, LIFT_REAR_DOOR_X + s * (w / 2 + 0.07), baseY + (h + 0.14) / 2, z - 0.06);
+  add(slab(w + 0.28, 0.14, 0.12, 1), frame, LIFT_REAR_DOOR_X, baseY + h + 0.07, z - 0.06);
+  add(slab(w + 0.28, 0.03, 0.2, 1), hazard, LIFT_REAR_DOOR_X, baseY + 0.015, z - 0.1);
+  for (const s of [-1, 1]) add(slab(w / 2 - 0.01, h - 0.02, 0.06, 1), leaf, LIFT_REAR_DOOR_X + (s * w) / 4, baseY + h / 2, z - 0.03, s < 0 ? 'lift01_rear_door_l' : 'lift01_rear_door_r');
+  return g;
+}
+
 export function buildStairwellTower(options: StairwellTowerOptions = {}): StairwellTower {
+  const m = options.materials;
   const shadowDeckSet = new Set(options.shadowDecks ?? [1, 2, 3]);
   const includeLobbyHeroLight = options.includeLobbyHeroLight ?? true;
   const createLights = options.createLights ?? true;
   const exitOpeningDeck9 = options.exitOpeningDeck9 ?? false;
+  const liftRearDeck9 = exitOpeningDeck9 && (options.liftRearDeck9 ?? true);
+  const includeFloor = options.includeFloor ?? true;
+  const includeCeiling = options.includeCeiling ?? true;
+  const includeDeck1Bulkhead = options.includeDeck1Bulkhead ?? false;
 
   const root = new THREE.Group();
   root.name = 'main_stairwell_tower';
@@ -602,208 +717,455 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   const decks: DeckLightSpec[] = [];
   const deckPower = new Map<number, number>();
   const appliances: PowerApplianceMount[] = [];
+  const ownedMaterials = new Set<THREE.Material>();
+  const ownedTextures = new Set<THREE.Texture>();
 
-  // Shared materials
-  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x202932, roughness: 0.68, metalness: 0.58 });
-  const brushedSteel = new THREE.MeshStandardMaterial({ color: 0x52616e, roughness: 0.42, metalness: 0.76 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x3b4854, roughness: 0.54, metalness: 0.68 });
-  const yellowRail = new THREE.MeshStandardMaterial({ color: 0xd09b2c, roughness: 0.48, metalness: 0.32 });
-  const shaftWall = new THREE.MeshStandardMaterial({ map: makeShaftWallTexture(), roughness: 0.76, metalness: 0.22 });
-  const lobbyFloorMat = new THREE.MeshStandardMaterial({ map: makeLobbyFloorTexture(), roughness: 0.68, metalness: 0.3 });
-  const hazardMat = new THREE.MeshStandardMaterial({ map: makeHazardStripeTexture(), roughness: 0.55, metalness: 0.25 });
+  const ownMat = <T extends THREE.Material>(mat: T): T => {
+    ownedMaterials.add(mat);
+    return mat;
+  };
 
-  const treadGrateTex = makeOpenGrateTextures(4, 1);
-  const treadGrateMat = new THREE.MeshStandardMaterial({
-    map: treadGrateTex.map,
-    alphaMap: treadGrateTex.alphaMap,
-    alphaTest: 0.5,
-    side: THREE.DoubleSide,
-    roughness: 0.5,
-    metalness: 0.72,
-  });
+  // Use Thalassa's photoscanned PBR Materials when provided; lightweight fallbacks in standalone tests/cinematics
+  const darkSteel: THREE.Material = m
+    ? m.steelDark
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x202932, roughness: 0.68, metalness: 0.58 }));
+  const brushedSteel: THREE.Material = m
+    ? m.steelBrushed
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x52616e, roughness: 0.42, metalness: 0.76 }));
+  const wallMainMat: THREE.Material = m
+    ? m.cleanSlate
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x3b4854, roughness: 0.66, metalness: 0.25 }));
+  const wallUpperMat: THREE.Material = m
+    ? m.boltPanel
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x2f3a44, roughness: 0.58, metalness: 0.42 }));
+  const pipeAccentMat: THREE.Material = m
+    ? m.cleanTeal
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x2f5f66, roughness: 0.52, metalness: 0.35 }));
+  const rustAccentMat: THREE.Material = m
+    ? m.rustHeavy
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x5c3a28, roughness: 0.85, metalness: 0.3 }));
+  const lobbyFloorMat: THREE.Material = m
+    ? m.concretePainted
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0x2c343b, roughness: 0.72, metalness: 0.15 }));
+  const hazardMat: THREE.Material = m
+    ? m.hazardClean
+    : ownMat(new THREE.MeshStandardMaterial({ color: 0xc99322, roughness: 0.55, metalness: 0.25 }));
+  const yellowRail = ownMat(new THREE.MeshStandardMaterial({ color: 0xc8962c, roughness: 0.46, metalness: 0.38 }));
 
-  const landingGrateTex = makeOpenGrateTextures(8, 5);
-  const landingGrateMat = new THREE.MeshStandardMaterial({
-    map: landingGrateTex.map,
-    alphaMap: landingGrateTex.alphaMap,
-    alphaTest: 0.5,
-    side: THREE.DoubleSide,
-    roughness: 0.5,
-    metalness: 0.72,
-  });
+  let grateMat: THREE.Material;
+  if (m) {
+    grateMat = m.grating;
+  } else {
+    const fb = makeFallbackGrateTextures(ownedTextures);
+    grateMat = ownMat(
+      new THREE.MeshStandardMaterial({
+        map: fb.map,
+        alphaMap: fb.alphaMap,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        roughness: 0.5,
+        metalness: 0.72,
+      }),
+    );
+  }
 
   const halfW = TOWER_WIDTH / 2; // 6.0
   const halfD = TOWER_DEPTH / 2; // 6.0
 
-  // 1. Deck 1 solid lobby floor + top ceiling + 4 perimeter tower walls (12m x 12m x 36m)
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(TOWER_WIDTH, TOWER_DEPTH), lobbyFloorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(TOWER_WIDTH, TOWER_DEPTH), darkSteel);
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.y = TOWER_CEILING_Y;
-  root.add(floor, ceiling);
-
-  const addWall = (w: number, h: number, x: number, y: number, z: number, ry: number): void => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), shaftWall);
-    m.position.set(x, y, z);
-    m.rotation.y = ry;
-    m.receiveShadow = true;
-    root.add(m);
-  };
-  if (exitOpeningDeck9) {
-    const topY = DECK_COUNT * DECK_HEIGHT; // 32.0
-    addWall(TOWER_WIDTH, topY, 0, topY / 2, -halfD - 0.1, 0); // North lower (0..32)
-    addWall(9.0, TOWER_CEILING_Y - topY, -1.5, (topY + TOWER_CEILING_Y) / 2, -halfD - 0.1, 0); // North top-left (-6..+3)
-    addWall(1.0, TOWER_CEILING_Y - topY, 5.5, (topY + TOWER_CEILING_Y) / 2, -halfD - 0.1, 0); // North top-right (+5..+6)
-    addWall(2.0, TOWER_CEILING_Y - (topY + 2.5), 4.0, (topY + 2.5 + TOWER_CEILING_Y) / 2, -halfD - 0.1, 0); // North lintel
-  } else {
-    addWall(TOWER_WIDTH, TOWER_CEILING_Y, 0, TOWER_CEILING_Y / 2, -halfD - 0.1, 0); // North
+  // 1. Optional standalone floor/ceiling (omitted in playable S01 where RoomLayout owns y=0 & y=36 with zero z-fight!)
+  if (includeFloor) {
+    const floor = new THREE.Mesh(slab(TOWER_WIDTH, 0.12, TOWER_DEPTH, 1), lobbyFloorMat);
+    floor.position.set(0, -0.06, 0);
+    floor.receiveShadow = true;
+    root.add(floor);
   }
-  addWall(TOWER_WIDTH, TOWER_CEILING_Y, 0, TOWER_CEILING_Y / 2, halfD + 0.1, 0); // South
-  addWall(TOWER_DEPTH, TOWER_CEILING_Y, -halfW - 0.1, TOWER_CEILING_Y / 2, 0, Math.PI / 2); // West
-  addWall(TOWER_DEPTH, TOWER_CEILING_Y, halfW + 0.1, TOWER_CEILING_Y / 2, 0, Math.PI / 2); // East
+  if (includeCeiling) {
+    const ceiling = new THREE.Mesh(slab(TOWER_WIDTH, 0.14, TOWER_DEPTH, 1), darkSteel);
+    ceiling.position.set(0, TOWER_CEILING_Y + 0.07, 0);
+    root.add(ceiling);
+  }
 
-  // Tall vertical structural I-beams & vertical utility risers running up the open West/North shaft
-  const ribGeo = new THREE.BoxGeometry(0.28, TOWER_CEILING_Y, 0.34);
-  const ribCoords: [number, number][] = [
-    [-5.86, -4.0],
-    [-5.86, 0.0],
-    [-5.86, 4.0],
-    [5.86, -4.0],
-    [5.86, 0.0],
-    [5.86, 4.0],
-    [-4.0, 5.86],
-    [0.0, 5.86],
-    [4.0, 5.86],
-    [0.85, -5.86],
+  // 2. 3-band Thalassa architectural perimeter walls (kickplate 0..0.25m, cleanSlate 0.25..2.40m, boltPanel 2.40..4.0m)
+  // Built per 4m deck course with >= 8 mm relief offsets so zero coplanar polygons ever z-fight under the flashlight!
+  const addBandedWallCourse = (
+    w: number,
+    baseY: number,
+    cx: number,
+    cz: number,
+    ry: number,
+    inwardSignX: number,
+    inwardSignZ: number,
+  ): void => {
+    const wallT = 0.14;
+    // Main panel band (0.25 .. 2.40 m)
+    const mainH = 2.15;
+    const mainMesh = new THREE.Mesh(slab(w, mainH, wallT, 1), wallMainMat);
+    mainMesh.position.set(cx, baseY + 0.25 + mainH / 2, cz);
+    mainMesh.rotation.y = ry;
+    mainMesh.receiveShadow = true;
+
+    // Upper service band (2.40 .. 4.00 m)
+    const upperH = 1.6;
+    const upperMesh = new THREE.Mesh(slab(w, upperH, wallT, 1), wallUpperMat);
+    upperMesh.position.set(cx, baseY + 2.4 + upperH / 2, cz);
+    upperMesh.rotation.y = ry;
+    upperMesh.receiveShadow = true;
+
+    // Brushed-steel kickplate (0.00 .. 0.25 m), proud inward by 10 mm
+    const kickT = 0.024;
+    const kickOffset = wallT / 2 + kickT / 2 - 0.004;
+    const kickMesh = new THREE.Mesh(slab(w, 0.25, kickT, 1), brushedSteel);
+    kickMesh.position.set(cx + inwardSignX * kickOffset, baseY + 0.125, cz + inwardSignZ * kickOffset);
+    kickMesh.rotation.y = ry;
+    kickMesh.receiveShadow = true;
+
+    // Horizontal steel datum rail at y + 2.40 m (DOOR_H line), proud inward by 14 mm
+    const railOffset = wallT / 2 + 0.014;
+    const railMesh = new THREE.Mesh(slab(w, 0.055, 0.03, 1), darkSteel);
+    railMesh.position.set(cx + inwardSignX * railOffset, baseY + 2.4, cz + inwardSignZ * railOffset);
+    railMesh.rotation.y = ry;
+    railMesh.castShadow = true;
+    railMesh.receiveShadow = true;
+
+    root.add(mainMesh, upperMesh, kickMesh, railMesh);
+  };
+
+  for (let course = 0; course < DECK_COUNT + 1; course++) {
+    const cy = course * DECK_HEIGHT;
+    // North wall (inner face at Z = -6.00; on Deck 9 course===8 with exitOpeningDeck9, leave X: 2..6 open for D_S01_S02!)
+    if (exitOpeningDeck9 && course === DECK_COUNT && liftRearDeck9) {
+      // X: -6 .. +2 around LIFT 01's rear doorway (r0..r1, 0..2.4 m); the upper band runs on over it.
+      const r0 = LIFT_REAR_DOOR_X - LIFT_REAR_DOOR_WIDTH / 2;
+      const r1 = LIFT_REAR_DOOR_X + LIFT_REAR_DOOR_WIDTH / 2;
+      addBandedWallCourse(r0 + halfW, cy, (r0 - halfW) / 2, -halfD - 0.07, 0, 0, 1);
+      addBandedWallCourse(2.0 - r1, cy, (r1 + 2.0) / 2, -halfD - 0.07, 0, 0, 1);
+      const lintel = new THREE.Mesh(slab(LIFT_REAR_DOOR_WIDTH, 4.0 - LIFT_REAR_DOOR_HEIGHT, 0.14, 1), wallUpperMat);
+      lintel.position.set(LIFT_REAR_DOOR_X, cy + LIFT_REAR_DOOR_HEIGHT + (4.0 - LIFT_REAR_DOOR_HEIGHT) / 2, -halfD - 0.07);
+      lintel.receiveShadow = true;
+      root.add(lintel);
+      root.add(buildLiftRearDoors(cy, darkSteel, brushedSteel, hazardMat));
+    } else if (exitOpeningDeck9 && course === DECK_COUNT) {
+      addBandedWallCourse(8.0, cy, -2.0, -halfD - 0.07, 0, 0, 1); // X: -6 .. +2 (cell [1, 8, -1] is X: +2 .. +6)
+    } else {
+      addBandedWallCourse(TOWER_WIDTH, cy, 0, -halfD - 0.07, 0, 0, 1);
+    }
+    // South wall (inner face at Z = +6.00)
+    addBandedWallCourse(TOWER_WIDTH, cy, 0, halfD + 0.07, 0, 0, -1);
+    // West wall (inner face at X = -6.00)
+    addBandedWallCourse(TOWER_DEPTH, cy, -halfW - 0.07, 0, Math.PI / 2, 1, 0);
+    // East wall (inner face at X = +6.00)
+    addBandedWallCourse(TOWER_DEPTH, cy, halfW + 0.07, 0, Math.PI / 2, -1, 0);
+  }
+
+  // Structural vertical PBR steel pilasters & shaft I-beams (proud clear of walls, metre UVs via slab())
+  const pilasterGeo = slab(0.26, TOWER_CEILING_Y, 0.3, 1);
+  const pilasterCoords: [number, number][] = [
+    [-5.84, -4.0],
+    [-5.84, 0.0],
+    [-5.84, 4.0],
+    [5.84, -4.0],
+    [5.84, 0.0],
+    [5.84, 4.0],
+    [-4.0, 5.84],
+    [0.0, 5.84],
+    [4.0, 5.84],
+    [0.82, -5.84],
   ];
-  const ribs = new THREE.InstancedMesh(ribGeo, trim, ribCoords.length);
+  const pilasters = new THREE.InstancedMesh(pilasterGeo, darkSteel, pilasterCoords.length);
   const m4 = new THREE.Matrix4();
-  ribCoords.forEach(([x, z], i) => {
+  pilasterCoords.forEach(([x, z], i) => {
     m4.makeTranslation(x, TOWER_CEILING_Y / 2, z);
-    ribs.setMatrixAt(i, m4);
+    pilasters.setMatrixAt(i, m4);
   });
-  ribs.castShadow = true;
-  ribs.receiveShadow = true;
-  root.add(ribs);
+  pilasters.castShadow = true;
+  pilasters.receiveShadow = true;
+  root.add(pilasters);
 
-  // Heavy industrial vertical shaft pipes rising up the open NW/W corner
-  for (const [px, pz, rad] of [
-    [-5.45, -5.45, 0.16],
-    [-5.05, -5.52, 0.1],
-    [-5.52, -4.95, 0.09],
-    [-5.55, 5.45, 0.15],
-    [-5.15, 5.52, 0.09],
+  // Heavy industrial vertical shaft pipes rising up the open NW/SW corners + Mid-Shaft (Decks 4-6) & Upper-Dome (Decks 7-9) zone dressing
+  for (const [px, pz, rad, useAccent] of [
+    [-5.42, -5.42, 0.15, false],
+    [-5.02, -5.5, 0.095, true],
+    [-5.5, -4.95, 0.085, false],
+    [-5.52, 5.42, 0.14, false],
+    [-5.12, 5.5, 0.09, true],
   ] as const) {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, TOWER_CEILING_Y, 10), trim);
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, TOWER_CEILING_Y, 10), useAccent ? pipeAccentMat : darkSteel);
     pipe.position.set(px, TOWER_CEILING_Y / 2, pz);
     pipe.castShadow = true;
     pipe.receiveShadow = true;
     root.add(pipe);
   }
 
-  // Central vertical steel stair-support columns anchoring the inner edge of Flight A (X = +1.05) all the way up
+  // Zone 2 (Decks 4..6, y = 12..24m): Horizontal manifold collars & service cross-headers across the West/South shaft wall
+  for (const y of [13.4, 17.4, 21.4]) {
+    const crossPipe = barBetween(new THREE.Vector3(-5.78, y, -4.8), new THREE.Vector3(-5.78, y, 5.2), 0.085, pipeAccentMat);
+    const southHeader = barBetween(new THREE.Vector3(-5.4, y + 0.35, 5.76), new THREE.Vector3(0.8, y + 0.35, 5.76), 0.095, darkSteel);
+    root.add(crossPipe, southHeader);
+  }
+
+  // Zone 3 (Decks 7..9, y = 24..36m): Upper-dome Conservatory hydro-feeder manifolds curving down from the Deck 9 ceiling
+  for (const zOff of [-2.4, 1.2]) {
+    const feederDrop = barBetween(new THREE.Vector3(-0.6, 35.85, zOff), new THREE.Vector3(-5.65, 31.2, zOff), 0.11, pipeAccentMat);
+    const collar = new THREE.Mesh(slab(0.36, 0.36, 0.36, 1), brushedSteel);
+    collar.position.set(-3.1, 33.5, zOff);
+    root.add(feederDrop, collar);
+  }
+
+  // Central vertical steel stair-support columns anchoring the inner edge (`X = INNER_COLUMN_X = +1.02`) all the way up
   for (const cz of [FLIGHT_Z_NORTH, FLIGHT_Z_SOUTH]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.2, TOWER_CEILING_Y, 0.2), darkSteel);
-    col.position.set(1.05, TOWER_CEILING_Y / 2, cz);
+    const col = new THREE.Mesh(slab(0.22, TOWER_CEILING_Y, 0.22, 1), darkSteel);
+    col.position.set(INNER_COLUMN_X, TOWER_CEILING_Y / 2, cz);
     col.castShadow = true;
     col.receiveShadow = true;
     root.add(col);
   }
 
-  // 2. Always-closed LIFT 01 shaft column & sealed double doors on North wall (Decks 1..8)
-  const liftColumnFrame = new THREE.Mesh(new THREE.BoxGeometry(2.68, TOWER_CEILING_Y, 0.26), darkSteel);
+  // 3. Always-closed LIFT 01 shaft column + Zone 1 hung-car hoistway inspection grille between Decks 2 & 3 ("Lift's hung halfway to Deck Three")
+  const liftColumnFrame = new THREE.Mesh(slab(2.68, TOWER_CEILING_Y, 0.24, 1), darkSteel);
   liftColumnFrame.position.set(LIFT_CENTER_X, TOWER_CEILING_Y / 2, LIFT_WALL_Z);
   liftColumnFrame.castShadow = true;
   liftColumnFrame.receiveShadow = true;
   root.add(liftColumnFrame);
 
+  // Hung LIFT 01 hoist cables & stalled counterweight/car undercarriage visible alongside the lift column at y = 5.0..9.2m
+  const hoistBay = new THREE.Group();
+  hoistBay.name = 'lift01_hung_hoist_detail';
+  for (const cx of [-3.58, -3.76]) {
+    hoistBay.add(barBetween(new THREE.Vector3(cx, 0.2, -5.55), new THREE.Vector3(cx, TOWER_CEILING_Y - 0.2, -5.55), 0.018, brushedSteel));
+  }
+  const hungCounterweight = new THREE.Mesh(slab(0.56, 1.85, 0.36, 1), brushedSteel);
+  hungCounterweight.position.set(-3.67, 6.8, -5.55);
+  hungCounterweight.castShadow = true;
+  const hungStripe = new THREE.Mesh(slab(0.58, 0.22, 0.38, 0.5), hazardMat);
+  hungStripe.position.set(-3.67, 5.98, -5.55);
+  hoistBay.add(hungCounterweight, hungStripe);
+  root.add(hoistBay);
+
   for (let d = 1; d <= DECK_COUNT + 1; d++) {
     const baseY = (d - 1) * DECK_HEIGHT;
-    // Closed twin brushed-steel lift doors (flush & tightly shut with a thin center seam!)
-    const doorL = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.55, 0.09), brushedSteel);
-    doorL.position.set(LIFT_CENTER_X - 0.52, baseY + 1.275, LIFT_WALL_Z + 0.12);
-    const doorR = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.55, 0.09), brushedSteel);
-    doorR.position.set(LIFT_CENTER_X + 0.52, baseY + 1.275, LIFT_WALL_Z + 0.12);
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.56, 0.11), darkSteel);
-    seam.position.set(LIFT_CENTER_X, baseY + 1.28, LIFT_WALL_Z + 0.12);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.22, 0.24), trim);
-    lintel.position.set(LIFT_CENTER_X, baseY + 2.66, LIFT_WALL_Z + 0.14);
-    for (const m of [doorL, doorR, lintel]) {
-      m.castShadow = true;
-      m.receiveShadow = true;
+    const doorL = new THREE.Mesh(slab(1.01, 2.52, 0.07, 1), brushedSteel);
+    doorL.position.set(LIFT_CENTER_X - 0.515, baseY + 1.26, LIFT_WALL_Z + 0.145);
+    const doorR = new THREE.Mesh(slab(1.01, 2.52, 0.07, 1), brushedSteel);
+    doorR.position.set(LIFT_CENTER_X + 0.515, baseY + 1.26, LIFT_WALL_Z + 0.145);
+    const seam = new THREE.Mesh(slab(0.026, 2.52, 0.08, 1), darkSteel);
+    seam.position.set(LIFT_CENTER_X, baseY + 1.26, LIFT_WALL_Z + 0.148);
+    const lintel = new THREE.Mesh(slab(2.46, 0.22, 0.22, 1), darkSteel);
+    lintel.position.set(LIFT_CENTER_X, baseY + 2.64, LIFT_WALL_Z + 0.16);
+    for (const part of [doorL, doorR, lintel]) {
+      part.castShadow = true;
+      part.receiveShadow = true;
     }
     root.add(doorL, doorR, seam, lintel);
 
     if (d === 1) {
       const mainSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.6, 0.65),
-        new THREE.MeshStandardMaterial({
-          map: makeSignTexture('MAIN STAIRWELL · DECK 1', '↑ DECKS 2–8 · SURFACE RELAY'),
-          roughness: 0.45,
-          metalness: 0.15,
-        }),
+        new THREE.PlaneGeometry(2.6, 0.62),
+        ownMat(
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture(ownedTextures, 'MAIN STAIRWELL · DECK 1', '↑ DECKS 2–9 · CONSERVATORY & RELAY'),
+            roughness: 0.42,
+            metalness: 0.12,
+          }),
+        ),
       );
-      mainSign.position.set(LIFT_CENTER_X, 3.25, LIFT_WALL_Z + 0.24);
+      mainSign.position.set(LIFT_CENTER_X, 3.22, LIFT_WALL_Z + 0.285);
       mainSign.receiveShadow = true;
       root.add(mainSign);
 
       const liftPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.52, 0.52),
-        new THREE.MeshStandardMaterial({
-          map: makeLiftPanelTexture(),
-          emissive: 0x3b1f08,
-          emissiveIntensity: 0.35,
-          roughness: 0.4,
-        }),
+        new THREE.PlaneGeometry(0.5, 0.5),
+        ownMat(
+          new THREE.MeshStandardMaterial({
+            map: makeLiftPanelTexture(ownedTextures),
+            emissive: 0x22100a,
+            emissiveIntensity: 0.45,
+            roughness: 0.38,
+          }),
+        ),
       );
-      liftPanel.position.set(LIFT_CENTER_X + 1.62, 1.55, LIFT_WALL_Z + 0.16);
+      liftPanel.position.set(LIFT_CENTER_X + 1.64, 1.52, -5.975);
       liftPanel.receiveShadow = true;
       root.add(liftPanel);
 
       const stairDirSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.6, 0.42),
-        new THREE.MeshStandardMaterial({
-          map: makeSignTexture('STAIRS UP ↑', 'DECKS 2–8 · CONSERVATORY'),
-          roughness: 0.45,
-          metalness: 0.15,
-        }),
+        new THREE.PlaneGeometry(1.65, 0.42),
+        ownMat(
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture(ownedTextures, 'STAIRS UP ↑', 'CONSERVATORY · DECK 9'),
+            roughness: 0.42,
+            metalness: 0.12,
+          }),
+        ),
       );
-      stairDirSign.position.set(FLIGHT_A_CENTER_X, 2.45, -5.82);
+      // Clear of the wall's datum rail (its face is at z -5.971), so the rail never cuts through the sign.
+      stairDirSign.position.set(FLIGHT_A_CENTER_X, 2.42, -5.955);
       stairDirSign.receiveShadow = true;
       root.add(stairDirSign);
     } else {
       const stencil = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.2, 0.6),
-        new THREE.MeshStandardMaterial({
-          map: makeDeckStencilTexture(d),
-          roughness: 0.5,
-          metalness: 0.15,
-        }),
+        new THREE.PlaneGeometry(1.22, 0.58),
+        ownMat(
+          new THREE.MeshStandardMaterial({
+            map: makeDeckStencilTexture(ownedTextures, d),
+            roughness: 0.45,
+            metalness: 0.12,
+          }),
+        ),
       );
-      stencil.position.set(LIFT_CENTER_X, baseY + 3.12, LIFT_WALL_Z + 0.2);
+      stencil.position.set(LIFT_CENTER_X, baseY + 3.12, LIFT_WALL_Z + 0.285);
       stencil.receiveShadow = true;
       root.add(stencil);
     }
   }
 
-  // 3. Instanced open metal-grate treads, yellow nosings, and balusters for Flights 1A..8A (Flight 8B is collapsible!)
-  const totalTreads = (DECK_COUNT * 2 - 1) * STEPS_PER_FLIGHT;
-  const treadMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(FLIGHT_WIDTH - 0.14, STEP_TREAD - 0.04), treadGrateMat, totalTreads);
-  const nosingMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(FLIGHT_WIDTH - 0.1, 0.032, 0.045), yellowRail, totalTreads);
-  const treadFrameL = new THREE.InstancedMesh(new THREE.BoxGeometry(FLIGHT_WIDTH - 0.1, 0.04, 0.035), darkSteel, totalTreads);
-  treadMesh.castShadow = true;
-  treadMesh.receiveShadow = true;
-  nosingMesh.castShadow = true;
-  nosingMesh.receiveShadow = true;
-  treadFrameL.castShadow = true;
+  // 4. Optional Playable Deck 1 Cutscene Continuity Props: Armored Concourse Bulkhead, Red Warning Beacon & CCTV Terminal
+  let deck1Bulkhead: Deck1BulkheadHandle | null = null;
+  if (includeDeck1Bulkhead) {
+    const doorGroup = new THREE.Group();
+    doorGroup.name = 'deck1_concourse_bulkhead';
+    doorGroup.position.set(-5.94, 0, -1.6);
 
-  // Dedicated hinged Flight 8B group pivoted at its top north hinge (Deck 9 landing edge) for the chase collapse
-  const flight8BGroup = new THREE.Group();
-  flight8BGroup.name = 'stairwell_flight_8b';
-  flight8BGroup.position.set(FLIGHT_B_CENTER_X, DECK_COUNT * DECK_HEIGHT, FLIGHT_Z_NORTH);
-  root.add(flight8BGroup);
+    const frameL = new THREE.Mesh(slab(0.24, 2.75, 0.22, 1), darkSteel);
+    frameL.position.set(0.08, 1.375, -1.04);
+    const frameR = new THREE.Mesh(slab(0.24, 2.75, 0.22, 1), darkSteel);
+    frameR.position.set(0.08, 1.375, 1.04);
+    const frameTop = new THREE.Mesh(slab(0.28, 0.24, 2.3, 1), darkSteel);
+    frameTop.position.set(0.1, 2.64, 0);
+    const darkVoid = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.86, 2.52),
+      ownMat(new THREE.MeshBasicMaterial({ color: 0x020305 })),
+    );
+    darkVoid.position.set(0.015, 1.26, 0);
+    darkVoid.rotation.y = Math.PI / 2;
+
+    const doorLeaf = new THREE.Group();
+    doorLeaf.position.set(0.09, 0, 0);
+    const leafSlab = new THREE.Mesh(slab(0.16, 2.5, 1.84, 1), brushedSteel);
+    leafSlab.position.set(0, 1.25, 0);
+    leafSlab.castShadow = true;
+    leafSlab.receiveShadow = true;
+    const doorSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.48, 0.36),
+      ownMat(
+        new THREE.MeshStandardMaterial({
+          map: makeSignTexture(ownedTextures, 'DECK 1 · CONCOURSE ACCESS', 'ARMORED BULKHEAD · SEALED', '#ff5a3c'),
+          roughness: 0.42,
+        }),
+      ),
+    );
+    doorSign.position.set(0.088, 1.78, 0);
+    doorSign.rotation.y = Math.PI / 2;
+    const doorLatch = new THREE.Mesh(slab(0.12, 0.44, 0.14, 0.5), hazardMat);
+    doorLatch.position.set(0.09, 1.15, -0.58);
+    doorLeaf.add(leafSlab, doorSign, doorLatch);
+    doorGroup.add(frameL, frameR, frameTop, darkVoid, doorLeaf);
+    root.add(doorGroup);
+
+    const beaconDomeMaterial = ownMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x881414,
+        emissive: 0xff2218,
+        emissiveIntensity: 2.2,
+        roughness: 0.25,
+      }),
+    );
+    const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.08, 12), darkSteel);
+    beaconBase.rotation.z = Math.PI / 2;
+    beaconBase.position.set(-5.92, 2.86, -1.6);
+    const beaconDome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), beaconDomeMaterial);
+    beaconDome.position.set(-5.84, 2.86, -1.6);
+    root.add(beaconBase, beaconDome);
+
+    // Wall surveillance CCTV terminal (X = -5.9, Y = 1.48, Z = +0.55)
+    const termHousing = new THREE.Mesh(slab(0.16, 0.68, 0.78, 1), darkSteel);
+    termHousing.position.set(-5.9, 1.48, 0.55);
+    termHousing.castShadow = true;
+    termHousing.receiveShadow = true;
+
+    let monCanvas: HTMLCanvasElement | null = null;
+    let monTex: THREE.Texture;
+    if (typeof document !== 'undefined') {
+      monCanvas = document.createElement('canvas');
+      monCanvas.width = 512;
+      monCanvas.height = 280;
+      drawBulkheadMonitor(monCanvas, 80, false);
+      monTex = new THREE.CanvasTexture(monCanvas);
+      monTex.colorSpace = THREE.SRGBColorSpace;
+      ownedTextures.add(monTex);
+    } else {
+      monTex = new THREE.DataTexture(new Uint8Array([36, 12, 12, 255]), 1, 1);
+      monTex.needsUpdate = true;
+      ownedTextures.add(monTex);
+    }
+    const termScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.64, 0.48),
+      ownMat(new THREE.MeshBasicMaterial({ map: monTex })),
+    );
+    termScreen.position.set(-5.812, 1.48, 0.55);
+    termScreen.rotation.y = Math.PI / 2;
+    root.add(termHousing, termScreen);
+
+    deck1Bulkhead = {
+      doorGroup,
+      doorLeaf,
+      beaconDomeMaterial,
+      monitor: termScreen,
+      setStatus(integrityPct, breached) {
+        if (monCanvas) {
+          drawBulkheadMonitor(monCanvas, integrityPct, breached);
+          monTex.needsUpdate = true;
+        }
+      },
+      setBreached(breached) {
+        if (breached) {
+          // Visibly buckled & wrenched inward on its top/south hinge where the Stalker forced entry
+          doorLeaf.position.set(0.32, -0.03, 0.38);
+          doorLeaf.rotation.set(0.06, -0.44, -0.09);
+        } else {
+          doorLeaf.position.set(0.09, 0, 0);
+          doorLeaf.rotation.set(0, 0, 0);
+        }
+        if (monCanvas) {
+          drawBulkheadMonitor(monCanvas, breached ? 0 : 80, breached);
+          monTex.needsUpdate = true;
+        }
+      },
+    };
+  }
+
+  // 5. Instanced open metal-grate treads for all non-collapsible flights (8 Flight As + 4 lower Flight Bs = 12 flights)
+  const collapsibleSet = new Set<number>(COLLAPSIBLE_FLIGHT_B_DECKS);
+  const staticFlightCount = DECK_COUNT + (DECK_COUNT - collapsibleSet.size); // 8 + 4 = 12 flights
+  const totalTreads = staticFlightCount * STEPS_PER_FLIGHT;
+  const treadMesh = new THREE.InstancedMesh(metricPlane(FLIGHT_WIDTH - 0.14, STEP_TREAD - 0.05), grateMat, totalTreads);
+  const nosingMesh = new THREE.InstancedMesh(slab(FLIGHT_WIDTH - 0.1, 0.024, 0.036, 0.5), yellowRail, totalTreads);
+  const treadFrameL = new THREE.InstancedMesh(slab(FLIGHT_WIDTH - 0.1, 0.032, STEP_TREAD - 0.06, 1), darkSteel, totalTreads);
+  for (const im of [treadMesh, nosingMesh, treadFrameL]) {
+    im.castShadow = true;
+    im.receiveShadow = true;
+  }
+
+  // Dedicated collapsible outer Flight B groups (`8, 7, 6, 5`), each pivoted at its top north hinge (`topY`)
+  const flightBGroups = new Map<CollapsibleFlightDeck, THREE.Group>();
+  const flightSparkMaterials = new Map<CollapsibleFlightDeck, THREE.MeshBasicMaterial>();
+  for (const cd of COLLAPSIBLE_FLIGHT_B_DECKS) {
+    const grp = new THREE.Group();
+    grp.name = cd === 8 ? 'stairwell_flight_8b' : `stairwell_flight_${cd}b`;
+    grp.position.set(FLIGHT_B_CENTER_X, cd * DECK_HEIGHT, FLIGHT_Z_NORTH);
+    root.add(grp);
+    flightBGroups.set(cd, grp);
+
+    const sparkMat = ownMat(
+      new THREE.MeshBasicMaterial({
+        color: 0xffb85c,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
+    );
+    flightSparkMaterials.set(cd, sparkMat);
+  }
+  const flight8BGroup = flightBGroups.get(8)!;
 
   const postTransforms: THREE.Matrix4[] = [];
   const rotXNeg90 = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
@@ -815,42 +1177,41 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     zMin: number,
     zMax: number,
     y: number,
-    rails: { north?: boolean; south?: boolean; west?: boolean; east?: boolean; railGapNorthX?: [number, number] },
+    rails: { north?: boolean; south?: boolean; west?: boolean; east?: boolean },
   ): void => {
     const w = xMax - xMin;
     const d = zMax - zMin;
     const cx = (xMin + xMax) / 2;
     const cz = (zMin + zMax) / 2;
 
-    // Open-grate walking surface
-    const grate = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, d - 0.12), landingGrateMat);
+    // Open-grate walking surface sits +6 mm proud of perimeter support beams so zero coplanar faces z-fight!
+    const grate = new THREE.Mesh(metricPlane(w - 0.12, d - 0.12), grateMat);
     grate.rotation.x = -Math.PI / 2;
     grate.position.set(cx, y, cz);
     grate.castShadow = true;
     grate.receiveShadow = true;
     root.add(grate);
 
-    // Solid steel perimeter frame beams (under the grate edge so it reads structurally grounded)
-    const beamH = SLAB_THICKNESS;
+    const beamH = SLAB_THICKNESS - 0.008;
+    const beamY = y - 0.008 - beamH / 2;
     const beamT = 0.09;
-    const nBeam = new THREE.Mesh(new THREE.BoxGeometry(w, beamH, beamT), darkSteel);
-    nBeam.position.set(cx, y - beamH / 2, zMin + beamT / 2);
-    const sBeam = new THREE.Mesh(new THREE.BoxGeometry(w, beamH, beamT), darkSteel);
-    sBeam.position.set(cx, y - beamH / 2, zMax - beamT / 2);
-    const wBeam = new THREE.Mesh(new THREE.BoxGeometry(beamT, beamH, d), darkSteel);
-    wBeam.position.set(xMin + beamT / 2, y - beamH / 2, cz);
-    const eBeam = new THREE.Mesh(new THREE.BoxGeometry(beamT, beamH, d), darkSteel);
-    eBeam.position.set(xMax - beamT / 2, y - beamH / 2, cz);
+    const nBeam = new THREE.Mesh(slab(w, beamH, beamT, 1), darkSteel);
+    nBeam.position.set(cx, beamY, zMin + beamT / 2);
+    const sBeam = new THREE.Mesh(slab(w, beamH, beamT, 1), darkSteel);
+    sBeam.position.set(cx, beamY, zMax - beamT / 2);
+    const wBeam = new THREE.Mesh(slab(beamT, beamH, d - beamT * 2, 1), darkSteel);
+    wBeam.position.set(xMin + beamT / 2, beamY, cz);
+    const eBeam = new THREE.Mesh(slab(beamT, beamH, d - beamT * 2, 1), darkSteel);
+    eBeam.position.set(xMax - beamT / 2, beamY, cz);
     for (const b of [nBeam, sBeam, wBeam, eBeam]) {
       b.castShadow = true;
       b.receiveShadow = true;
     }
     root.add(nBeam, sBeam, wBeam, eBeam);
 
-    // Safety railings along open drop edges
     const addEdgeRail = (a: THREE.Vector3, b: THREE.Vector3): void => {
       root.add(barBetween(new THREE.Vector3(a.x, y + 1.02, a.z), new THREE.Vector3(b.x, y + 1.02, b.z), 0.028, yellowRail));
-      root.add(barBetween(new THREE.Vector3(a.x, y + 0.52, a.z), new THREE.Vector3(b.x, y + 0.52, b.z), 0.016, trim));
+      root.add(barBetween(new THREE.Vector3(a.x, y + 0.52, a.z), new THREE.Vector3(b.x, y + 0.52, b.z), 0.016, brushedSteel));
       const dist = a.distanceTo(b);
       const segs = Math.max(1, Math.round(dist / 1.25));
       for (let i = 0; i <= segs; i++) {
@@ -866,21 +1227,22 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     if (rails.north) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMin + 0.06), new THREE.Vector3(xMax - 0.06, 0, zMin + 0.06));
   };
 
-  // Build each of the 8 decks
   for (let d = 1; d <= DECK_COUNT; d++) {
     const baseY = (d - 1) * DECK_HEIGHT;
     const midY = baseY + HALF_DECK_HEIGHT;
     const topY = baseY + DECK_HEIGHT;
 
     // --- Flight A (inner, X = +2.2): climbs South from (Z = -3.2, baseY) to (Z = +1.6, midY) ---
+    // Each tread is drawn at its collider's top, so feet stand on the grate, not above it.
     for (let s = 0; s < STEPS_PER_FLIGHT; s++) {
-      const y = baseY + (s + 0.5) * STEP_RISE;
+      const y = baseY + (s + 1) * STEP_RISE;
       const z = FLIGHT_Z_NORTH + (s + 0.5) * STEP_TREAD;
       m4.makeTranslation(FLIGHT_A_CENTER_X, y, z).multiply(rotXNeg90);
       treadMesh.setMatrixAt(treadIdx, m4);
-      m4.makeTranslation(FLIGHT_A_CENTER_X, y + 0.008, z - STEP_TREAD * 0.45);
+      // Front safety nosing sits strictly ahead of grate edge; support frame sits 6 mm below grate plane!
+      m4.makeTranslation(FLIGHT_A_CENTER_X, y + 0.006, z - STEP_TREAD * 0.48);
       nosingMesh.setMatrixAt(treadIdx, m4);
-      m4.makeTranslation(FLIGHT_A_CENTER_X, y - 0.012, z + STEP_TREAD * 0.44);
+      m4.makeTranslation(FLIGHT_A_CENTER_X, y - 0.024, z);
       treadFrameL.setMatrixAt(treadIdx, m4);
       treadIdx++;
 
@@ -889,7 +1251,6 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
         postTransforms.push(new THREE.Matrix4().makeTranslation(FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2 - 0.06, y + 0.51, z));
       }
     }
-    // Flight A stringers & yellow handrails (exact vector alignment!)
     for (const edgeX of [FLIGHT_A_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2 - 0.06]) {
       root.add(
         barBetween(
@@ -898,21 +1259,17 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           0.065,
           darkSteel,
         ),
-      );
-      root.add(
         barBetween(
           new THREE.Vector3(edgeX, baseY + 1.02, FLIGHT_Z_NORTH),
           new THREE.Vector3(edgeX, midY + 1.02, FLIGHT_Z_SOUTH),
           0.028,
           yellowRail,
         ),
-      );
-      root.add(
         barBetween(
           new THREE.Vector3(edgeX, baseY + 0.52, FLIGHT_Z_NORTH),
           new THREE.Vector3(edgeX, midY + 0.52, FLIGHT_Z_SOUTH),
           0.015,
-          trim,
+          brushedSteel,
         ),
       );
     }
@@ -921,48 +1278,62 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     addLandingFrameAndGrate(1.1, 5.9, FLIGHT_Z_SOUTH, 4.4, midY, { west: true, south: true });
 
     // --- Flight B (outer, X = +4.8): climbs North from (Z = +1.6, midY) to (Z = -3.2, topY) ---
-    if (d === DECK_COUNT) {
-      // Dedicated collapsible open-grate Flight 8B in local coordinates relative to its top north hinge
+    const collapseGroup = flightBGroups.get(d as CollapsibleFlightDeck);
+    if (collapseGroup) {
       const pivotX = FLIGHT_B_CENTER_X;
       const pivotY = topY;
       const pivotZ = FLIGHT_Z_NORTH;
-      const treadGeo8B = new THREE.PlaneGeometry(FLIGHT_WIDTH - 0.14, STEP_TREAD - 0.04);
-      const nosingGeo8B = new THREE.BoxGeometry(FLIGHT_WIDTH - 0.1, 0.032, 0.045);
-      const frameGeo8B = new THREE.BoxGeometry(FLIGHT_WIDTH - 0.1, 0.04, 0.035);
-      const postGeo8B = new THREE.CylinderGeometry(0.018, 0.018, 1.02, 6);
+      const treadGeoB = metricPlane(FLIGHT_WIDTH - 0.14, STEP_TREAD - 0.05);
+      const nosingGeoB = slab(FLIGHT_WIDTH - 0.1, 0.024, 0.036, 0.5);
+      const frameGeoB = slab(FLIGHT_WIDTH - 0.1, 0.032, STEP_TREAD - 0.06, 1);
+      const postGeoB = new THREE.CylinderGeometry(0.018, 0.018, 1.02, 6);
       for (let s = 0; s < STEPS_PER_FLIGHT; s++) {
-        const ly = midY + (s + 0.5) * STEP_RISE - pivotY;
+        const ly = midY + (s + 1) * STEP_RISE - pivotY;
         const lz = FLIGHT_Z_SOUTH - (s + 0.5) * STEP_TREAD - pivotZ;
-        const tread = new THREE.Mesh(treadGeo8B, treadGrateMat);
+        const tread = new THREE.Mesh(treadGeoB, grateMat);
         tread.rotation.x = -Math.PI / 2;
         tread.position.set(0, ly, lz);
         tread.castShadow = true;
         tread.receiveShadow = true;
-        const nosing = new THREE.Mesh(nosingGeo8B, yellowRail);
-        nosing.position.set(0, ly + 0.008, lz + STEP_TREAD * 0.45);
+        const nosing = new THREE.Mesh(nosingGeoB, yellowRail);
+        nosing.position.set(0, ly + 0.006, lz + STEP_TREAD * 0.48);
         nosing.castShadow = true;
-        const frame = new THREE.Mesh(frameGeo8B, darkSteel);
-        frame.position.set(0, ly - 0.012, lz - STEP_TREAD * 0.44);
-        flight8BGroup.add(tread, nosing, frame);
+        const frame = new THREE.Mesh(frameGeoB, darkSteel);
+        frame.position.set(0, ly - 0.024, lz);
+        collapseGroup.add(tread, nosing, frame);
         if (s % 2 === 0 || s === STEPS_PER_FLIGHT - 1) {
-          const post = new THREE.Mesh(postGeo8B, trim);
+          const post = new THREE.Mesh(postGeoB, brushedSteel);
           post.position.set(-FLIGHT_WIDTH / 2 + 0.06, ly + 0.51, lz);
           post.castShadow = true;
-          flight8BGroup.add(post);
+          collapseGroup.add(post);
         }
       }
       for (const lx of [-FLIGHT_WIDTH / 2 + 0.06, FLIGHT_WIDTH / 2 - 0.06]) {
-        flight8BGroup.add(
+        collapseGroup.add(
           barBetween(
             new THREE.Vector3(lx, midY - 0.06 - pivotY, FLIGHT_Z_SOUTH - pivotZ),
             new THREE.Vector3(lx, -0.06, 0),
             0.065,
-            darkSteel,
+            d === DECK_COUNT ? rustAccentMat : darkSteel,
           ),
         );
       }
+      // Corroded gusset hanger plates on Flight 8B foreshadowing its structural shear
+      if (d === DECK_COUNT) {
+        for (const lx of [-FLIGHT_WIDTH / 2 + 0.08, FLIGHT_WIDTH / 2 - 0.08]) {
+          const gusset = new THREE.Mesh(slab(0.14, 0.28, 0.34, 1), rustAccentMat);
+          gusset.position.set(lx, -0.14, 0.16);
+          collapseGroup.add(gusset);
+        }
+      }
+      // Spark-flash emissive bar along hinge & outer stringer so each domino shear visibly flashes in the dark shaft
+      const sparkMat = flightSparkMaterials.get(d as CollapsibleFlightDeck)!;
+      const sparkBar = new THREE.Mesh(new THREE.BoxGeometry(FLIGHT_WIDTH - 0.2, 0.08, 0.22), sparkMat);
+      sparkBar.position.set(0, -0.04, 0.14);
+      collapseGroup.add(sparkBar);
+
       const railLx = FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06 - pivotX;
-      flight8BGroup.add(
+      collapseGroup.add(
         barBetween(
           new THREE.Vector3(railLx, midY + 1.02 - pivotY, FLIGHT_Z_SOUTH - pivotZ),
           new THREE.Vector3(railLx, 1.02, 0),
@@ -973,18 +1344,18 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           new THREE.Vector3(railLx, midY + 0.52 - pivotY, FLIGHT_Z_SOUTH - pivotZ),
           new THREE.Vector3(railLx, 0.52, 0),
           0.015,
-          trim,
+          brushedSteel,
         ),
       );
     } else {
       for (let s = 0; s < STEPS_PER_FLIGHT; s++) {
-        const y = midY + (s + 0.5) * STEP_RISE;
+        const y = midY + (s + 1) * STEP_RISE;
         const z = FLIGHT_Z_SOUTH - (s + 0.5) * STEP_TREAD;
         m4.makeTranslation(FLIGHT_B_CENTER_X, y, z).multiply(rotXNeg90);
         treadMesh.setMatrixAt(treadIdx, m4);
-        m4.makeTranslation(FLIGHT_B_CENTER_X, y + 0.008, z + STEP_TREAD * 0.45);
+        m4.makeTranslation(FLIGHT_B_CENTER_X, y + 0.006, z + STEP_TREAD * 0.48);
         nosingMesh.setMatrixAt(treadIdx, m4);
-        m4.makeTranslation(FLIGHT_B_CENTER_X, y - 0.012, z - STEP_TREAD * 0.44);
+        m4.makeTranslation(FLIGHT_B_CENTER_X, y - 0.024, z);
         treadFrameL.setMatrixAt(treadIdx, m4);
         treadIdx++;
 
@@ -992,7 +1363,6 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           postTransforms.push(new THREE.Matrix4().makeTranslation(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, y + 0.51, z));
         }
       }
-      // Flight B inner handrail + both stringers
       for (const edgeX of [FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, FLIGHT_B_CENTER_X + FLIGHT_WIDTH / 2 - 0.06]) {
         root.add(
           barBetween(
@@ -1010,13 +1380,11 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           0.028,
           yellowRail,
         ),
-      );
-      root.add(
         barBetween(
           new THREE.Vector3(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, midY + 0.52, FLIGHT_Z_SOUTH),
           new THREE.Vector3(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, topY + 0.52, FLIGHT_Z_NORTH),
           0.015,
-          trim,
+          brushedSteel,
         ),
       );
     }
@@ -1025,48 +1393,62 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     addLandingFrameAndGrate(1.1, 5.9, -5.9, FLIGHT_Z_NORTH, topY, {});
     addLandingFrameAndGrate(-3.6, 1.1, -5.9, -3.4, topY, { west: true, south: true });
 
-    // --- Mounted Power Appliance on every deck's hairpin corner (ready for Rapier destruction in chase) ---
-    const appLedMat = new THREE.MeshStandardMaterial({
-      color: 0xffc668,
-      emissive: 0xffa634,
-      emissiveIntensity: 1.8,
-      roughness: 0.3,
-    });
-    const appKind: 'breaker_cabinet' | 'transformer_box' = d % 2 === 1 ? 'breaker_cabinet' : 'transformer_box';
-    const appPos: [number, number, number] =
-      d === 1
-        ? [5.72, 1.25, -4.65] // Deck 1 main breaker cabinet near Flight 1A entry
-        : d % 2 === 1
-          ? [5.72, baseY + 1.25, -4.65] // Odd decks: North Main Landing east wall
-          : [5.7, midY + 1.18, 3.25]; // Even decks: South Mid-Landing east hairpin wall
-    const appYaw = -Math.PI / 2;
-    const builtApp = buildPowerAppliance(appKind, darkSteel, trim, hazardMat, appLedMat);
-    builtApp.group.position.fromArray(appPos);
-    builtApp.group.rotation.y = appYaw;
-    root.add(builtApp.group);
-    appliances.push({
-      deck: d,
-      kind: appKind,
-      position: appPos,
-      yaw: appYaw,
-      group: builtApp.group,
-      separableParts: builtApp.separableParts,
-    });
+    // --- Inner-Column Trunk Riser Appliance (`X = INNER_COLUMN_X`, overhanging the 7m x 9m open shaft!) ---
+    const liveLedMat = ownMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffc668,
+        emissive: 0xffa634,
+        emissiveIntensity: 1.6,
+        roughness: 0.3,
+      }),
+    );
+    const faultLedMat = ownMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x3a0808,
+        emissive: 0xff1e14,
+        emissiveIntensity: 0, // Ignites dimly to 1.35 ONLY once smashed!
+        roughness: 0.35,
+      }),
+    );
+    // Riser decks only (1, 3, 5, 7): on the west face of the inner column at the foot of Flight A, hung over the shaft.
+    const riserIdx = (RISER_DECKS as readonly number[]).indexOf(d);
+    if (riserIdx >= 0) {
+      const appKind: 'breaker_cabinet' | 'transformer_box' = riserIdx % 2 === 0 ? 'breaker_cabinet' : 'transformer_box';
+      const appPos: [number, number, number] = [INNER_COLUMN_X - 0.11, baseY + 1.28, FLIGHT_Z_NORTH];
+      // yaw = -PI/2 turns local +Z into world -X, straight out over the open shaft.
+      const appYaw = -Math.PI / 2;
+      const builtApp = buildPowerAppliance(appKind, darkSteel, brushedSteel, hazardMat, liveLedMat, faultLedMat);
+      builtApp.group.position.fromArray(appPos);
+      builtApp.group.rotation.y = appYaw;
+      root.add(builtApp.group);
+      appliances.push({
+        deck: d,
+        kind: appKind,
+        position: appPos,
+        yaw: appYaw,
+        group: builtApp.group,
+        separableParts: builtApp.separableParts,
+        liveLedMaterial: liveLedMat,
+        faultLedMaterial: faultLedMat,
+      });
+    }
 
-    // --- Per-deck Angled Down-and-Across Dynamic Lighting (tight range so killed lower decks drop to black!) ---
-    const tubeMat = new THREE.MeshStandardMaterial({
-      color: 0xdff2ff,
-      emissive: 0x9bd2f2,
-      emissiveIntensity: 2.2,
-      roughness: 0.25,
-    });
+    // --- Baffled Per-Deck Angled Down-and-Across Sconces (recessed diffuser inside dark steel cowl -> zero floating white brick!) ---
+    const tubeMat = ownMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xcfe8f8,
+        emissive: 0x8cc4e4,
+        emissiveIntensity: 1.15,
+        roughness: 0.3,
+      }),
+    );
     const deckLights: THREE.SpotLight[] = [];
     const deckBaseIntensities: number[] = [];
-    const deckEmissives: THREE.MeshStandardMaterial[] = [tubeMat, appLedMat];
-    const deckBaseEmissives: number[] = [2.2, 1.8];
+    const deckEmissives: THREE.MeshStandardMaterial[] = riserIdx >= 0 ? [tubeMat, liveLedMat] : [tubeMat];
+    const deckBaseEmissives: number[] = riserIdx >= 0 ? [1.15, 1.6] : [1.15];
 
     const addDeckSconce = (
-      at: [number, number, number],
+      atPos: [number, number, number],
       aim: [number, number, number],
       color: number,
       intensity: number,
@@ -1074,17 +1456,28 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       angle: number,
       castShadow: boolean,
     ): THREE.SpotLight | null => {
-      // Baffled wall-mounted industrial sconce housing + glowing diffuser strip
-      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.92), darkSteel);
-      hood.position.set(at[0] + (at[0] > 0 ? 0.14 : -0.14), at[1] + 0.08, at[2]);
-      hood.castShadow = true;
-      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.78), tubeMat);
-      diffuser.position.set(at[0] + (at[0] > 0 ? 0.04 : -0.04), at[1], at[2]);
-      root.add(hood, diffuser);
+      const onEast = atPos[0] > 2.5;
+      const onWest = atPos[0] < -2.5;
+      const cowl = new THREE.Group();
+      cowl.position.set(atPos[0], atPos[1], atPos[2]);
+      if (onWest) cowl.rotation.y = Math.PI;
+      else if (!onEast) cowl.rotation.y = Math.PI / 2;
+
+      // Shielded industrial cowl: top visor, side cheeks, and recessed downward-angled lens
+      const back = new THREE.Mesh(slab(0.1, 0.2, 0.88, 1), darkSteel);
+      back.position.set(0.18, 0.02, 0);
+      const visor = new THREE.Mesh(slab(0.24, 0.04, 0.9, 1), darkSteel);
+      visor.position.set(0.08, 0.11, 0);
+      visor.rotation.z = 0.28;
+      visor.castShadow = true;
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.74), tubeMat);
+      lens.position.set(0.1, 0.01, 0);
+      cowl.add(back, visor, lens);
+      root.add(cowl);
 
       if (!createLights) return null;
-      const spot = new THREE.SpotLight(color, intensity, distance, angle, 0.62, 1.8);
-      spot.position.fromArray(at);
+      const spot = new THREE.SpotLight(color, intensity, distance, angle, 0.62, 1.85);
+      spot.position.fromArray(atPos);
       spot.target.position.fromArray(aim);
       root.add(spot, spot.target);
       if (castShadow) {
@@ -1103,61 +1496,22 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     };
 
     const shadowsOn = shadowDeckSet.has(d);
-    // 1. Primary stairwell sconce on East wall aimed diagonally down-and-across (~-38 deg) across both open-grate flights
     addDeckSconce(
-      [5.72, baseY + 3.15, -0.8],
+      [5.72, baseY + 3.12, -0.8],
       [1.15, baseY + 0.35, -0.8],
       d % 2 === 1 ? 0xa6d2ee : 0xc0dbf0,
-      d === 1 ? 68 : 64,
-      9.6, // tight range: physically attenuates to 0 before reaching 2 decks below
-      1.04,
+      d === 1 ? 68 : 60,
+      9.0,
+      1.0,
       shadowsOn,
     );
-
-    // 2. Secondary mid-landing angled sconce on South-East corner aimed across Flight B & South Mid-Landing
-    addDeckSconce(
-      [5.72, midY + 2.55, 3.45],
-      [1.55, midY - 0.15, 1.25],
-      0xffd296,
-      46,
-      8.6,
-      0.98,
-      false,
-    );
-
-    // 3. North elevator-bridge angled sconce (lights DECK 2..8 stencils, closed lift doors & underside grate silhouette)
+    addDeckSconce([5.72, midY + 2.52, 3.4], [1.55, midY - 0.15, 1.3], 0xffd296, 42, 8.2, 0.94, false);
     if (d >= 2) {
-      addDeckSconce(
-        [0.4, baseY + 3.25, -3.55],
-        [-2.0, baseY + 0.9, -5.85],
-        0x9cc8e6,
-        42,
-        8.2,
-        1.02,
-        false,
-      );
+      addDeckSconce([0.4, baseY + 3.18, -3.55], [-2.0, baseY + 0.9, -5.85], 0x9cc8e6, 38, 8.0, 0.98, false);
     }
-
-    // Deck 1 hero angled down-and-across lobby key & counter-fill (illuminates Giles, Okafor, closed LIFT 01 & armored door)
     if (d === 1 && includeLobbyHeroLight) {
-      addDeckSconce(
-        [-5.65, 3.65, 2.35],
-        [-1.35, 1.05, -1.25],
-        0xb4d8f2,
-        72,
-        12.5,
-        1.05,
-        true,
-      );
-      addDeckSconce(
-        [0.85, 3.45, 2.85],
-        [-2.45, 1.25, -1.65],
-        0xffd8a8,
-        52,
-        11.0,
-        1.02,
-        false,
-      );
+      addDeckSconce([-5.65, 3.55, 1.85], [-1.35, 1.05, -1.25], 0xb4d8f2, 68, 12.0, 1.02, true);
+      addDeckSconce([0.85, 3.45, 2.85], [-2.45, 1.25, -1.65], 0xffd8a8, 48, 10.5, 0.98, false);
     }
 
     decks.push({
@@ -1175,14 +1529,13 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   treadFrameL.instanceMatrix.needsUpdate = true;
   root.add(treadMesh, nosingMesh, treadFrameL);
 
-  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1.02, 6), trim, postTransforms.length);
+  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1.02, 6), brushedSteel, postTransforms.length);
   postTransforms.forEach((mat, i) => postMesh.setMatrixAt(i, mat));
   postMesh.castShadow = true;
   postMesh.receiveShadow = true;
   postMesh.instanceMatrix.needsUpdate = true;
   root.add(postMesh);
 
-  // Warm amber fault wash right over Deck 1's closed LIFT 01 doors & sign (tracks liftLamp flicker)
   let liftFaultLight: THREE.SpotLight | null = null;
   if (createLights) {
     liftFaultLight = new THREE.SpotLight(0xffa94a, 14, 9.5, 0.85, 0.68, 1.7);
@@ -1200,32 +1553,26 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     spec.lights.forEach((l, i) => {
       l.intensity = spec.baseIntensities[i]! * clamped;
     });
-    spec.emissiveMaterials.forEach((m, i) => {
-      m.emissiveIntensity = spec.baseEmissives[i]! * clamped;
+    spec.emissiveMaterials.forEach((em, i) => {
+      em.emissiveIntensity = spec.baseEmissives[i]! * clamped;
     });
+    const app = appliances.find((a) => a.deck === deck);
+    if (app) {
+      app.faultLedMaterial.emissiveIntensity = clamped <= 0.02 ? 1.35 : 0;
+    }
   };
 
   const getDeckPower = (deck: number): number => deckPower.get(deck) ?? 0;
 
   const dispose = (): void => {
     const geometries = new Set<THREE.BufferGeometry>();
-    const materials = new Set<THREE.Material>();
-    const textures = new Set<THREE.Texture>();
     root.traverse((o) => {
       const mObj = o as THREE.Mesh;
-      if (!mObj.isMesh) return;
-      geometries.add(mObj.geometry);
-      for (const m of Array.isArray(mObj.material) ? mObj.material : [mObj.material]) {
-        if (!m) continue;
-        materials.add(m);
-        for (const v of Object.values(m)) {
-          if ((v as THREE.Texture | null)?.isTexture) textures.add(v as THREE.Texture);
-        }
-      }
+      if (mObj.isMesh && mObj.geometry) geometries.add(mObj.geometry);
     });
     for (const g of geometries) g.dispose();
-    for (const t of textures) t.dispose();
-    for (const m of materials) m.dispose();
+    for (const t of ownedTextures) t.dispose();
+    for (const mat of ownedMaterials) mat.dispose();
     for (const l of lights) l.dispose();
     root.clear();
   };
@@ -1237,6 +1584,9 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     appliances,
     liftFaultLight,
     flight8BGroup,
+    flightBGroups,
+    flightSparkMaterials,
+    deck1Bulkhead,
     setDeckPower,
     getDeckPower,
     dispose,

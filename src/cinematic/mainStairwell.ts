@@ -14,7 +14,10 @@ import chapterJson from '../data/episodes/ep03/dialogue/main_stairwell.json' wit
 import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
 import { posesJson } from '../data/poseFiles.ts';
 import { audioUrls, validateChapter, validateSpeakers } from '../data/types/dialogue.ts';
+import { currentAnisotropy } from '../render/anisotropy.ts';
 import { createGltfLoader } from '../render/gltf.ts';
+import { createMaterialsAsync, textureSizeFor } from '../render/materials.ts';
+import { STAIRWELL_TOWER_PHOTO_SLOTS } from '../world/stairwellTower.ts';
 import { loadMainStairwellAssets, type MainStairwellAssets, type MainStairwellFiles, type MainStairwellSources } from './mainStairwellAssets.ts';
 import { startMainStairwellAudio } from './mainStairwellAudio.ts';
 import { validateMainStairwell, type MainStairwellScene } from './mainStairwellData.ts';
@@ -99,10 +102,13 @@ export function mainStairwellFiles(scene: MainStairwellScene, data: SceneData): 
   };
 }
 
-function sources(ctx: BaseAudioContext): MainStairwellSources {
+function sources(ctx: BaseAudioContext, quality: Settings['quality']): MainStairwellSources {
+  const baseUrl = import.meta.env.BASE_URL;
   return {
-    baseUrl: import.meta.env.BASE_URL,
+    baseUrl,
     gltf: createGltfLoader,
+    // The playable stairwell's finishes, so the tower looks the same when the scene hands over to play.
+    materials: () => createMaterialsAsync(textureSizeFor(quality), currentAnisotropy(), baseUrl, STAIRWELL_TOWER_PHOTO_SLOTS),
     mocap: async () => {
       const core = await import('../data/mocapCore.ts');
       return new MocapLibrary(core.default as unknown as RawMocapFile);
@@ -139,7 +145,7 @@ export class MainStairwell extends CinematicPlayer<MainStairwellAssets, MainStai
     this.cfg = data.scene;
     this.plan = mainStairwellSchedule(data.scene);
     this.reducedFlashing = opts.reducedFlashing;
-    this.loadAssets = opts.deps?.loadAssets ?? ((files, signal) => loadMainStairwellAssets(sources(opts.audio.ctx), files, signal));
+    this.loadAssets = opts.deps?.loadAssets ?? ((files, signal) => loadMainStairwellAssets(sources(opts.audio.ctx, opts.quality), files, signal));
   }
 
   protected load(signal: AbortSignal): Promise<MainStairwellAssets> {

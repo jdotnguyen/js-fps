@@ -4,6 +4,7 @@ import type { MocapLibrary } from '../actors/mocap.ts';
 import { validate } from '../core/validate.ts';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 import { loadStalker, type Stalker, type StalkerModelLoader } from '../render/fx/stalker.ts';
+import { disposeMaterials, type Materials } from '../render/materials.ts';
 
 /**
  * Everything Main Stairwell loads (openspec ep03-opening-and-cold-open D4): Giles and Okafor's cast bodies, a mocap
@@ -51,6 +52,11 @@ export interface MainStairwellAssets {
   bodies: BodyModelLibrary;
   mocap: MocapLibrary;
   stalker: Stalker | null;
+  /**
+   * The station's finishes for the tower, the same the playable stairwell wears (ep03-stairwell-overhaul D1). Absent
+   * (tests) the tower falls back to plain materials.
+   */
+  materials?: Materials | null;
   clips: MainStairwellClips;
   /** Free every model, rig and clip loaded for this scene. Stage bodies must be disposed first. */
   dispose(): void;
@@ -60,6 +66,8 @@ export interface MainStairwellSources {
   baseUrl: string;
   gltf: () => Promise<BodyModelLoader>;
   stalker?: () => Promise<Stalker | null>;
+  /** The tower's photo-textured finishes (`STAIRWELL_TOWER_PHOTO_SLOTS`); none, and the tower uses plain materials. */
+  materials?: () => Promise<Materials>;
   mocap: () => Promise<MocapLibrary>;
   audio: (url: string, signal: AbortSignal) => Promise<AudioBuffer>;
 }
@@ -103,6 +111,13 @@ export async function loadMainStairwellAssets(
     return stalker;
   };
 
+  const finishes = async (): Promise<Materials | null> => {
+    if (!sources.materials) return null;
+    const m = await sources.materials();
+    own(() => disposeMaterials(m));
+    return m;
+  };
+
   const clip = (url: string): Promise<AudioBuffer> => sources.audio(sources.baseUrl + url, signal);
   const takes = (urls: readonly string[]): Promise<AudioBuffer[]> => Promise.all(urls.map(clip));
   const voice = async (): Promise<void> => {
@@ -121,11 +136,12 @@ export async function loadMainStairwellAssets(
   });
 
   try {
-    const [, library, stalker, ambience, deep, groan, drip, rumble, radioStatic, chirp, stinger, slam, heavySlam, roar, paChime, beacon] = await Promise.race([
+    const [, library, stalker, materials, ambience, deep, groan, drip, rumble, radioStatic, chirp, stinger, slam, heavySlam, roar, paChime, beacon] = await Promise.race([
       Promise.all([
         cast(),
         sources.mocap(),
         stalkerLoad(),
+        finishes(),
         clip(files.ambience),
         clip(files.deep),
         takes(files.groan),
@@ -148,6 +164,7 @@ export async function loadMainStairwellAssets(
       bodies,
       mocap: library,
       stalker,
+      materials,
       clips: {
         ambience,
         deep,

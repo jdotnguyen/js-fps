@@ -1,23 +1,26 @@
 import * as THREE from 'three';
 import {
-  DECK_COUNT,
+  COLLAPSIBLE_FLIGHT_B_DECKS,
   DECK_HEIGHT,
   FLIGHT_B_CENTER_X,
   FLIGHT_Z_NORTH,
+  FLIGHT_Z_SOUTH,
   buildStairwellTower,
   stairwellTowerCollision,
   stairwellTowerLightSlots,
   stairwellTowerWaypoints,
+  type CollapsibleFlightDeck,
 } from '../stairwellTower.ts';
 import { PieceBuilder, type BoxSpec, type LatchedPhysicsHandle, type PieceDef, type SolidRef, type Vec3 } from './types.ts';
 
 /**
- * Playable Episode 3 Main Stairwell kit piece (`stairwell_tower`, openspec ep03-stairwell-chase).
+ * Playable Episode 3 Main Stairwell kit piece (`stairwell_tower`, openspec ep03-stairwell-overhaul).
  *
- * Wraps the canonical 8-deck, 12m x 12m open-grate switchback tower (`src/world/stairwellTower.ts`) so
- * the playable level shares 1-to-1 geometry, closed LIFT 01 doors, angled down-and-across ShadowAtlas
- * light slots, Rapier latched power appliances (with deterministic ?physics=off tumble fallback), and
- * the collapsible Flight 8B grate span with Episode 3's opening cinematic.
+ * Mounts the canonical 8-deck, 12m x 12m open-grate switchback tower using Thalassa's photoscanned
+ * PBR `Materials` (zero coplanar floor/ceiling/wall z-fighting), Deck 1's Armored Concourse Bulkhead
+ * Door + warning beacon + CCTV terminal, inner-column separable Rapier riser boxes (mass-scaled `N·s`
+ * impulses into the 7m x 9m shaft + tiny red fault LEDs), and the 4-tier Rapier domino collapse
+ * (`Flights 8B -> 7B -> 6B -> 5B`) with deterministic `?physics=off` parity.
  */
 
 export interface StairwellSmashPayload {
@@ -29,6 +32,14 @@ export interface StairwellCollapsePayload {
   instant?: boolean;
 }
 
+export interface StairwellBreachPayload {
+  instant?: boolean;
+}
+
+export interface StairwellIntegrityPayload {
+  integrity: number;
+}
+
 interface LatchedPartRecord {
   readonly deck: number;
   readonly object: THREE.Object3D;
@@ -36,39 +47,94 @@ interface LatchedPartRecord {
   readonly restQuat: THREE.Quaternion;
   readonly shaftLandPos: THREE.Vector3;
   readonly shaftLandQuat: THREE.Quaternion;
-  readonly impulse: Vec3;
-  readonly spin: Vec3;
+  readonly worldVel: Vec3;
+  readonly localImpulse: Vec3;
+  readonly localSpin: Vec3;
   handle: LatchedPhysicsHandle | null;
   fallback: { active: boolean; vel: THREE.Vector3; spin: THREE.Vector3 } | null;
 }
 
+interface CollapsibleFlightRecord {
+  readonly deck: CollapsibleFlightDeck;
+  readonly group: THREE.Group;
+  readonly solids: readonly SolidRef[];
+  readonly sparkMat: THREE.MeshBasicMaterial;
+  readonly restPos: THREE.Vector3;
+  readonly restQuat: THREE.Quaternion;
+  readonly triggerAt: number;
+  readonly localImpulse: Vec3;
+  readonly localSpin: Vec3;
+  handle: LatchedPhysicsHandle | null;
+  sheared: boolean;
+  /** Seconds since it sheared (-1 before); it is put away at `FLIGHT_PARK_AFTER`. */
+  sinceShear: number;
+  /** Fallen into the dark, crashed and put away. */
+  parked: boolean;
+  sparkElapsed: number;
+  fallbackElapsed: number | null;
+}
+
 const GRAVITY = 9.81;
+
+/** Mass (kg) of each riser part, by mesh name (ep03-stairwell-overhaul D4). */
+const RISER_PART_MASS: Readonly<Record<string, number>> = {
+  appliance_housing: 10,
+  appliance_door: 8,
+  appliance_coil: 3.5,
+};
+
+/**
+ * The open shaft a physics-off riser part falls down (world x/z, m): west of the inner column, south of the lift
+ * bridges, inside the walls. A part that reaches an edge bounces off it.
+ */
+const SHAFT_BOUNDS = { minX: -5.6, maxX: 0.7, minZ: -3.2, maxZ: 5.6 } as const;
+
+/** How long after it shears a falling flight is put away for good (s): it has crashed into the dark shaft by then. */
+const FLIGHT_PARK_AFTER = 2.4;
+/** Below this height (m) a falling flight has gone into the pitch-black lower shaft and is put away. */
+const FLIGHT_SWALLOW_Y = 15;
+
+/** Schedule (seconds after `stairwell:collapse_8b`) at which each stacked outer Flight B shears loose. */
+export const DOMINO_SHEAR_SCHEDULE: Readonly<Record<CollapsibleFlightDeck, number>> = {
+  8: 0.0,
+  7: 0.44,
+  6: 0.84,
+  5: 1.2,
+};
 
 const stairwellTowerPiece: PieceDef = {
   id: 'stairwell_tower',
   family: 'prop',
   footprint: [0, 0],
-  generate() {
+  generate(_params, _rng, m) {
     const b = new PieceBuilder();
-    const tower = buildStairwellTower({ createLights: false, exitOpeningDeck9: true });
+    const tower = buildStairwellTower({
+      materials: m,
+      createLights: false,
+      exitOpeningDeck9: true,
+      includeFloor: false, // S01.json RoomLayout owns y=0 concretePainted floor (zero coplanar z-fight!)
+      includeCeiling: false, // S01.json RoomLayout owns y=36 ceiling (zero coplanar z-fight!)
+      includeDeck1Bulkhead: true,
+    });
     tower.root.traverse((o) => {
       o.userData.dynamic = true;
     });
     b.dynamic(tower.root);
 
-    // 1. Walkable collision across all 16 open-grate flights, landings, closed lift & walls (Flight 8B toggleable!)
-    const flight8BSolids: SolidRef[] = [];
+    // 1. Walkable collision across all 16 open-grate flights, landings, closed lift & walls (Flights 8B..5B toggleable!)
+    const flightBSolids = new Map<CollapsibleFlightDeck, SolidRef[]>();
+    for (const cd of COLLAPSIBLE_FLIGHT_B_DECKS) flightBSolids.set(cd, []);
     for (const box of stairwellTowerCollision({ exitOpeningDeck9: true })) {
       const ref = b.solid(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], box.surface);
-      if (box.flight8B) flight8BSolids.push(ref);
+      if (box.flightBDeck) flightBSolids.get(box.flightBDeck)!.push(ref);
     }
 
-    // 2. Navigation spine nodes for Giles and the Stalker across all 8 decks
+    // 2. Stair-accurate navigation spine nodes for Giles and the Stalker across all 8 decks
     for (const wp of stairwellTowerWaypoints()) {
       b.nav(wp.pos[0], wp.pos[1], wp.pos[2]);
     }
 
-    // 3. Per-deck angled down-and-across ShadowAtlas wall light slots
+    // 3. Per-deck baffled down-and-across ShadowAtlas wall light slots
     for (const slot of stairwellTowerLightSlots()) {
       const deckSpec = tower.decks.find((d) => d.deck === slot.deck);
       const emissive = deckSpec?.emissiveMaterials[0];
@@ -79,7 +145,7 @@ const stairwellTowerPiece: PieceDef = {
       });
     }
 
-    // 4. Latched Rapier power-appliance sub-parts on every deck (sound: 'metal', loose: true, ?physics=off fallback)
+    // 4. Latched Rapier trunk-riser sub-parts on the inner shaft column (mass-scaled N·s impulses into the 7m x 9m void!)
     tower.root.updateMatrixWorld(true);
     const partsByDeck = new Map<number, LatchedPartRecord[]>();
     const allParts: LatchedPartRecord[] = [];
@@ -105,12 +171,25 @@ const stairwellTowerPiece: PieceDef = {
         const hz = Math.max(0.06, size.z * 0.5);
         const localColliders: BoxSpec[] = [{ min: [-hx, -hy, -hz], max: [hx, hy, hz] }];
 
-        // Aim smashed debris inward (-X) toward the 7m x 9m open vertical shaft so it tumbles past the rail into the dark
-        const spreadZ = (idx - 1) * 0.7;
-        const impulse: Vec3 = [-5.5 - idx * 0.9, 1.4 + idx * 0.4, spreadZ];
-        const spin: Vec3 = [2.5 + idx, -3.2, 4.1 - idx * 0.7];
-        const shaftLandPos = new THREE.Vector3(-1.4 - ((app.deck * 1.1 + idx * 0.65) % 3.2), 0.18 + idx * 0.06, -1.6 + ((app.deck * 1.7 + idx * 0.9) % 4.6));
-        const shaftLandQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI * 0.46, app.deck * 0.8 + idx, 0.25));
+        // D4: housing 10 kg, door 8 kg, coil 3.5 kg.
+        const mass = RISER_PART_MASS[part.name] ?? 4;
+        // Launch velocity (m/s, world): out over the shaft (-X), a little up, and south (+Z), away from the lift
+        // bridges north of the column, so every part falls clear down the open shaft. The impulse is mass * velocity
+        // (N·s), in the part's own frame as `release` takes it.
+        const worldVel: Vec3 = [-5.2 - idx * 0.3, 1.8 + idx * 0.2, 0.5 + idx * 0.4];
+        const invRest = restQuat.clone().invert();
+        const impVec = new THREE.Vector3(worldVel[0] * mass, worldVel[1] * mass, worldVel[2] * mass).applyQuaternion(invRest);
+        const spinVec = new THREE.Vector3(3.4 + idx * 1.1, -4.0, 4.6 - idx * 0.9).applyQuaternion(invRest);
+        const localImpulse: Vec3 = [impVec.x, impVec.y, impVec.z];
+        const localSpin: Vec3 = [spinVec.x, spinVec.y, spinVec.z];
+
+        // Where a physics-off part comes to rest on the Deck 1 floor, inside the shaft.
+        const shaftLandPos = new THREE.Vector3(
+          -1.2 - ((app.deck * 1.15 + idx * 0.7) % 3.6),
+          0.16 + idx * 0.05,
+          -2.6 + ((app.deck * 1.65 + idx * 0.95) % 5.6),
+        );
+        const shaftLandQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI * 0.48, app.deck * 0.85 + idx, 0.22));
 
         const rec: LatchedPartRecord = {
           deck: app.deck,
@@ -119,15 +198,16 @@ const stairwellTowerPiece: PieceDef = {
           restQuat,
           shaftLandPos,
           shaftLandQuat,
-          impulse,
-          spin,
+          worldVel,
+          localImpulse,
+          localSpin,
           handle: null,
           fallback: null,
         };
         b.latchedProp({
           id: `stair_d${app.deck}_part_${partSeq++}`,
           object: part,
-          mass: idx === 0 ? 12 : 4.5,
+          mass,
           localColliders,
           sound: 'metal',
           bind: (handle) => {
@@ -140,18 +220,64 @@ const stairwellTowerPiece: PieceDef = {
       partsByDeck.set(app.deck, list);
     }
 
+    // 5. Latched Rapier 4-Tier Collapsible Flight B Assemblies (`8B -> 7B -> 6B -> 5B`)
+    const flightRecords: CollapsibleFlightRecord[] = [];
+    for (const cd of COLLAPSIBLE_FLIGHT_B_DECKS) {
+      const grp = tower.flightBGroups.get(cd)!;
+      grp.removeFromParent();
+      const restPos = new THREE.Vector3(FLIGHT_B_CENTER_X, cd * DECK_HEIGHT, FLIGHT_Z_NORTH);
+      const restQuat = new THREE.Quaternion();
+      grp.position.copy(restPos);
+      grp.quaternion.copy(restQuat);
+
+      // D4: a 55 kg span. Released shoved in toward the shaft (-X, about 1.2 m/s) and down (3.4 m/s and up), pitching
+      // nose-down (+X spin), so each falls in and down rather than settling on the flight below it.
+      const mass = 55;
+      const localImpulse: Vec3 = [-66, -187 - (8 - cd) * 15, cd % 2 === 0 ? 30 : -24];
+      const localSpin: Vec3 = [2.35 + (8 - cd) * 0.18, cd % 2 === 0 ? 0.38 : -0.34, -0.26];
+      const rec: CollapsibleFlightRecord = {
+        deck: cd,
+        group: grp,
+        solids: flightBSolids.get(cd) ?? [],
+        sparkMat: tower.flightSparkMaterials.get(cd)!,
+        restPos,
+        restQuat,
+        triggerAt: DOMINO_SHEAR_SCHEDULE[cd],
+        localImpulse,
+        localSpin,
+        handle: null,
+        sheared: false,
+        sinceShear: -1,
+        parked: false,
+        sparkElapsed: 0,
+        fallbackElapsed: null,
+      };
+      b.latchedProp({
+        id: cd === 8 ? 'stair_flight_8b' : `stair_flight_${cd}b`,
+        object: grp,
+        mass,
+        localColliders: [{ min: [-1.0, -1.95, 0.25], max: [1.0, -0.08, 4.55] }],
+        sound: 'metal',
+        bind: (handle) => {
+          rec.handle = handle;
+        },
+      });
+      flightRecords.push(rec);
+    }
+
     const smashDeck = (deck: number, instant = false): void => {
       if (smashedDecks.has(deck)) return;
       smashedDecks.add(deck);
       const app = tower.appliances.find((a) => a.deck === deck);
-      const deckSpec = tower.decks.find((d) => d.deck === deck);
-      const ledMat = deckSpec?.emissiveMaterials[1];
-      if (ledMat) ledMat.emissiveIntensity = 0;
+      if (app) {
+        app.liveLedMaterial.emissiveIntensity = 0;
+        app.faultLedMaterial.emissiveIntensity = 1.35; // Tiny non-illuminating red fault LED remains in pitch darkness!
+      }
 
       if (!instant && app) {
-        b.sparkAt([app.position[0] - 0.3, app.position[1], app.position[2]], true);
-        b.soundAt('stalkerHandSlamMetal', [app.position[0], app.position[1], app.position[2]], { gain: 0.9, maxDist: 32 });
-        b.soundAt('powerDown', [app.position[0], app.position[1], app.position[2]], { gain: 0.75, maxDist: 32 });
+        b.sparkAt([app.position[0] - 0.32, app.position[1], app.position[2]], true);
+        b.soundAt('stalkerHandSlamMetal', [app.position[0], app.position[1], app.position[2]], { gain: 0.92, maxDist: 34 });
+        b.soundAt('powerDown', [app.position[0], app.position[1], app.position[2]], { gain: 0.78, maxDist: 34 });
       }
 
       for (const rec of partsByDeck.get(deck) ?? []) {
@@ -162,37 +288,83 @@ const stairwellTowerPiece: PieceDef = {
           rec.handle?.placeAtObject();
           continue;
         }
-        const usedRapier = rec.handle?.release(rec.impulse, rec.spin) ?? false;
+        const usedRapier = rec.handle?.release(rec.localImpulse, rec.localSpin) ?? false;
         if (!usedRapier) {
-          // Deterministic ?physics=off ballistic tumble down into the open shaft
           rec.fallback = {
             active: true,
-            vel: new THREE.Vector3(rec.impulse[0] * 0.75, rec.impulse[1] * 0.8, rec.impulse[2] * 0.6),
-            spin: new THREE.Vector3(rec.spin[0], rec.spin[1], rec.spin[2]),
+            vel: new THREE.Vector3(rec.worldVel[0], rec.worldVel[1], rec.worldVel[2]),
+            spin: new THREE.Vector3(rec.localSpin[0], rec.localSpin[1], rec.localSpin[2]),
           };
         }
       }
     };
 
-    // 5. Collapsible Flight 8B state (hinges downward & shears into the dark shaft)
-    let collapsed8B = false;
-    let collapseTime = 0;
-    const collapse8B = (instant = false): void => {
-      if (collapsed8B) return;
-      collapsed8B = true;
-      for (const ref of flight8BSolids) ref.setEnabled(false);
+    let dominoActive = false;
+    let dominoElapsed = 0;
+    let reducedFlashing = false;
+
+    /**
+     * A fallen flight has crashed into the pitch-black lower shaft: hide it and lay its body to rest on the Deck 1 floor,
+     * out of the way, so nothing of it is left to simulate or to see from above.
+     */
+    const parkFlight = (rec: CollapsibleFlightRecord, boom: boolean): void => {
+      if (rec.parked) return;
+      rec.parked = true;
+      rec.fallbackElapsed = null;
+      rec.sparkMat.opacity = 0;
+      rec.sparkElapsed = 0;
+      rec.group.position.set(-3.2 + (rec.deck - 5) * 0.55, 0.35 + (rec.deck - 5) * 0.14, 1.4 + (rec.deck - 5) * 0.4);
+      rec.group.quaternion.setFromEuler(new THREE.Euler(Math.PI * 0.48, (rec.deck - 5) * 0.25, 0.12));
+      rec.group.visible = false;
+      rec.handle?.placeAtObject();
+      // The crash on Deck 1, far below: loudest for the first span down, the rest piling on.
+      if (boom) b.soundAt('floodDoorSlam', [-2.4, 0.6, 1.6], { gain: rec.deck === 8 ? 1.0 : 0.7, maxDist: 44, rate: 0.78 });
+    };
+
+    const shearFlight = (rec: CollapsibleFlightRecord, instant: boolean): void => {
+      if (rec.sheared) return;
+      rec.sheared = true;
+      rec.sinceShear = 0;
+      for (const ref of rec.solids) ref.setEnabled(false);
+
       if (instant) {
-        collapseTime = 3.0;
-        tower.flight8BGroup.rotation.x = Math.PI * 0.48;
-        tower.flight8BGroup.position.set(FLIGHT_B_CENTER_X, DECK_COUNT * DECK_HEIGHT - 12.0, FLIGHT_Z_NORTH);
-        tower.flight8BGroup.visible = false;
+        parkFlight(rec, false);
+        return;
+      }
+
+      const topY = rec.deck * DECK_HEIGHT;
+      // Dual shear spark showers at top north hinge & bottom south stringer
+      b.sparkAt([FLIGHT_B_CENTER_X, topY - 0.22, FLIGHT_Z_NORTH + 0.35], true);
+      b.sparkAt([FLIGHT_B_CENTER_X - 0.55, topY - 1.85, FLIGHT_Z_SOUTH - 0.3], true);
+      rec.sparkElapsed = 0.001;
+      rec.sparkMat.opacity = reducedFlashing ? 0.55 : 1.0;
+
+      if (rec.deck === 8) {
+        b.soundAt('concourseMetalTear', [FLIGHT_B_CENTER_X, topY - 0.8, FLIGHT_Z_NORTH + 1.8], { gain: 1.0, maxDist: 38 });
       } else {
-        collapseTime = 0;
-        b.sparkAt([FLIGHT_B_CENTER_X, DECK_COUNT * DECK_HEIGHT - 0.4, FLIGHT_Z_NORTH + 0.5], true);
-        b.soundAt('concourseMetalTear', [FLIGHT_B_CENTER_X, DECK_COUNT * DECK_HEIGHT - 1.0, FLIGHT_Z_NORTH + 2.0], {
-          gain: 1.0,
-          maxDist: 36,
+        b.soundAt('stalkerHandSlamMetal', [FLIGHT_B_CENTER_X, topY - 1.0, 0.0], {
+          gain: Math.max(0.55, 0.95 - (8 - rec.deck) * 0.1),
+          maxDist: 38,
         });
+      }
+
+      const usedRapier = rec.handle?.release(rec.localImpulse, rec.localSpin) ?? false;
+      if (!usedRapier) {
+        rec.fallbackElapsed = 0;
+      }
+    };
+
+    const collapseCascade = (instant = false): void => {
+      if (dominoActive) return;
+      dominoActive = true;
+      dominoElapsed = 0;
+      if (instant) {
+        for (const rec of flightRecords) shearFlight(rec, true);
+        return;
+      }
+      // Shear Flight 8B immediately at t = 0; Flights 7B, 6B, 5B shear sequentially as 8B crashes down through them!
+      for (const rec of flightRecords) {
+        if (rec.triggerAt <= 0) shearFlight(rec, false);
       }
     };
 
@@ -204,16 +376,26 @@ const stairwellTowerPiece: PieceDef = {
         rec.object.quaternion.copy(rec.restQuat);
         rec.handle?.latchAtObject();
       }
-      for (const d of tower.decks) {
-        const led = d.emissiveMaterials[1];
-        if (led) led.emissiveIntensity = d.baseEmissives[1] ?? 1.8;
+      for (const app of tower.appliances) {
+        app.liveLedMaterial.emissiveIntensity = 1.6;
+        app.faultLedMaterial.emissiveIntensity = 0;
       }
-      collapsed8B = false;
-      collapseTime = 0;
-      tower.flight8BGroup.visible = true;
-      tower.flight8BGroup.rotation.set(0, 0, 0);
-      tower.flight8BGroup.position.set(FLIGHT_B_CENTER_X, DECK_COUNT * DECK_HEIGHT, FLIGHT_Z_NORTH);
-      for (const ref of flight8BSolids) ref.setEnabled(true);
+      tower.deck1Bulkhead?.setBreached(false);
+      dominoActive = false;
+      dominoElapsed = 0;
+      for (const rec of flightRecords) {
+        rec.sheared = false;
+        rec.sinceShear = -1;
+        rec.parked = false;
+        rec.sparkElapsed = 0;
+        rec.fallbackElapsed = null;
+        rec.sparkMat.opacity = 0;
+        rec.group.visible = true;
+        rec.group.position.copy(rec.restPos);
+        rec.group.quaternion.copy(rec.restQuat);
+        rec.handle?.latchAtObject();
+        for (const ref of rec.solids) ref.setEnabled(true);
+      }
     };
 
     b.on('stairwell:appliance_smash', (payload) => {
@@ -222,38 +404,97 @@ const stairwellTowerPiece: PieceDef = {
     });
     b.on('stairwell:collapse_8b', (payload) => {
       const p = payload as StairwellCollapsePayload | undefined;
-      collapse8B(Boolean(p?.instant));
+      collapseCascade(Boolean(p?.instant));
+    });
+    b.on('stairwell:breach', (payload) => {
+      const p = payload as StairwellBreachPayload | undefined;
+      const instant = Boolean(p?.instant);
+      tower.deck1Bulkhead?.setBreached(true);
+      if (!instant) {
+        b.sparkAt([-5.62, 1.35, -1.6], true);
+      }
+    });
+    b.on('stairwell:door_integrity', (payload) => {
+      const p = payload as StairwellIntegrityPayload | undefined;
+      if (p && typeof p.integrity === 'number') {
+        tower.deck1Bulkhead?.setStatus(p.integrity, p.integrity <= 0);
+      }
+    });
+    b.on('stairwell:reduced_flashing', (payload) => {
+      const p = payload as { enabled?: boolean } | undefined;
+      reducedFlashing = Boolean(p?.enabled);
     });
     b.on('level:reset', () => resetAll());
 
     const spinDelta = new THREE.Quaternion();
     const spinEuler = new THREE.Euler();
-    b.tick((_t, dt) => {
+    b.tick((t, dt) => {
       const step = Math.min(dt, 0.05);
-      // Advance ?physics=off ballistic fallbacks cleanly down to the shaft floor
+
+      // Pulse Deck 1 red warning beacon dome (steady under reducedFlashing)
+      if (tower.deck1Bulkhead) {
+        tower.deck1Bulkhead.beaconDomeMaterial.emissiveIntensity = reducedFlashing
+          ? 1.8
+          : 0.7 + 2.1 * (0.5 + 0.5 * Math.sin(t * 5.2));
+      }
+
+      // Advance ?physics=off ballistic fallbacks for smashed riser parts
       for (const rec of allParts) {
         const fb = rec.fallback;
         if (!fb?.active) continue;
         fb.vel.y -= GRAVITY * step;
-        rec.object.position.addScaledVector(fb.vel, step);
+        const p = rec.object.position;
+        p.addScaledVector(fb.vel, step);
+        // Off the shaft's walls, losing most of the speed, so a part never leaves the tower.
+        if (p.x < SHAFT_BOUNDS.minX || p.x > SHAFT_BOUNDS.maxX) {
+          p.x = THREE.MathUtils.clamp(p.x, SHAFT_BOUNDS.minX, SHAFT_BOUNDS.maxX);
+          fb.vel.x *= -0.3;
+        }
+        if (p.z < SHAFT_BOUNDS.minZ || p.z > SHAFT_BOUNDS.maxZ) {
+          p.z = THREE.MathUtils.clamp(p.z, SHAFT_BOUNDS.minZ, SHAFT_BOUNDS.maxZ);
+          fb.vel.z *= -0.3;
+        }
         spinEuler.set(fb.spin.x * step, fb.spin.y * step, fb.spin.z * step);
         spinDelta.setFromEuler(spinEuler);
         rec.object.quaternion.multiply(spinDelta);
-        if (rec.object.position.y <= rec.shaftLandPos.y) {
-          rec.object.position.y = rec.shaftLandPos.y;
+        if (p.y <= rec.shaftLandPos.y) {
+          // Lands where it fell, lying flat.
+          p.y = rec.shaftLandPos.y;
+          rec.object.quaternion.copy(rec.shaftLandQuat);
           fb.active = false;
         }
       }
 
-      // Advance hinged Flight 8B collapse into the 32m abyss
-      if (collapsed8B && tower.flight8BGroup.visible) {
-        collapseTime += step;
-        const hingePhase = Math.min(1, collapseTime / 0.55);
-        tower.flight8BGroup.rotation.x = hingePhase * hingePhase * (Math.PI * 0.44);
-        if (collapseTime > 0.55) {
-          const dropT = collapseTime - 0.55;
-          tower.flight8BGroup.position.y = DECK_COUNT * DECK_HEIGHT - 0.5 * GRAVITY * dropT * dropT;
-          if (tower.flight8BGroup.position.y < 1.5) tower.flight8BGroup.visible = false;
+      // Advance 4-tier domino stair collapse (`8B -> 7B -> 6B -> 5B`), spark flashes, and pitch-black vanish
+      if (dominoActive) {
+        dominoElapsed += step;
+        for (const rec of flightRecords) {
+          if (!rec.sheared && dominoElapsed >= rec.triggerAt) {
+            shearFlight(rec, false);
+          }
+          if (rec.sparkElapsed > 0) {
+            rec.sparkElapsed += step;
+            const fade = Math.max(0, 1 - rec.sparkElapsed / 0.38);
+            rec.sparkMat.opacity = (reducedFlashing ? 0.55 : 1.0) * fade * fade;
+            if (fade <= 0) rec.sparkElapsed = 0;
+          }
+          if (rec.fallbackElapsed !== null && !rec.parked) {
+            // Physics off: swing nose-down about the top hinge, then drop, drifting in toward the shaft.
+            rec.fallbackElapsed += step;
+            const hingeU = Math.min(1, rec.fallbackElapsed / 0.36);
+            rec.group.rotation.x = hingeU * hingeU * (Math.PI * 0.44);
+            rec.group.rotation.z = -hingeU * 0.14;
+            if (rec.fallbackElapsed > 0.22) {
+              const dropT = rec.fallbackElapsed - 0.22;
+              rec.group.position.y = rec.restPos.y - 3.2 * dropT - 0.5 * GRAVITY * dropT * dropT;
+              rec.group.position.x = rec.restPos.x - 1.2 * dropT;
+            }
+          }
+          // Gone into the pitch-black lower shaft, or long enough down to have crashed: put it away.
+          if (rec.sheared && !rec.parked) {
+            rec.sinceShear += step;
+            if (rec.group.position.y < FLIGHT_SWALLOW_Y || rec.sinceShear >= FLIGHT_PARK_AFTER) parkFlight(rec, true);
+          }
         }
       }
     });

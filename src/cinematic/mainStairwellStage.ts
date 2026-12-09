@@ -9,7 +9,7 @@ import { firstPose } from '../data/types/cinematic.ts';
 import type { Emote } from '../data/types/dialogue.ts';
 import { CameraFeeds, FEED_FPS, FEED_SIZE, type FeedDraw } from '../render/cameraFeed.ts';
 import { createFeedGl, type FeedGl } from '../render/cameraFeedGl.ts';
-import { buildStairwellTower, type StairwellTower } from '../world/stairwellTower.ts';
+import { buildStairwellTower, type Deck1BulkheadHandle, type StairwellTower } from '../world/stairwellTower.ts';
 import { ActorRig } from './actorRig.ts';
 import type { MainStairwellAssets } from './mainStairwellAssets.ts';
 import type { MainStairwellScene } from './mainStairwellData.ts';
@@ -31,7 +31,8 @@ import type { CameraSample } from './timeline.ts';
 const NO_GORE = {} as GoreSystem;
 const deg = THREE.MathUtils.degToRad;
 const MONITOR_ID = 'stairwell_cam';
-const DOOR_REST_X = -5.88;
+/** Where the tower's Deck 1 bulkhead stands (`buildStairwellTower`'s `deck1_concourse_bulkhead`); it rattles about here. */
+const DOOR_REST_X = -5.94;
 
 function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.Texture {
   if (typeof document !== 'undefined') {
@@ -103,24 +104,6 @@ function makeHallFloorTexture(): THREE.Texture {
   return tex;
 }
 
-function makeSignTexture(top: string, bottom: string, accent = '#c88c22', bg = '#18222a'): THREE.Texture {
-  return canvasTex(512, 128, (ctx) => {
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = accent;
-    ctx.fillRect(0, 0, 512, 12);
-    ctx.fillRect(0, 116, 512, 12);
-    ctx.fillStyle = '#e7f0f6';
-    ctx.font = 'bold 32px ui-monospace, Menlo, Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(top, 256, 50);
-    ctx.fillStyle = '#a5bccb';
-    ctx.font = 'bold 20px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText(bottom, 256, 88);
-  });
-}
-
 function drawStatusCanvas(canvas: HTMLCanvasElement, alert: boolean, integrity: number): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -183,10 +166,17 @@ export class MainStairwellStage implements CinematicStage {
 
     // Mount the canonical 8-deck, 12m x 12m open-grate switchback stairwell tower
     // Shadow-cast on Decks 1-3 + lobby hero spot + beacon = 5 native shadow spots total (safe for WebGL texture units).
-    this.tower = buildStairwellTower({ shadowDecks: [1, 2, 3], includeLobbyHeroLight: true });
+    // The playable stairwell's own finishes and Deck 1 bulkhead, beacon and terminal (ep03-stairwell-overhaul D1), so the
+    // hand-over to play changes nothing on screen.
+    this.tower = buildStairwellTower({
+      shadowDecks: [1, 2, 3],
+      includeLobbyHeroLight: true,
+      includeDeck1Bulkhead: true,
+      ...(assets.materials ? { materials: assets.materials } : {}),
+    });
     this.scene.add(this.tower.root);
 
-    const built = this.buildDeck1PropsAndCctvHallway();
+    const built = this.buildDeck1PropsAndCctvHallway(this.tower.deck1Bulkhead!);
     this.doorGroup = built.doorGroup;
     this.terminalScreen = built.terminalScreen;
     this.beaconLight = built.beaconLight;
@@ -432,50 +422,19 @@ export class MainStairwellStage implements CinematicStage {
     return g;
   }
 
-  private buildDeck1PropsAndCctvHallway() {
+  private buildDeck1PropsAndCctvHallway(bulkhead: Deck1BulkheadHandle) {
     const darkSteel = new THREE.MeshStandardMaterial({ color: 0x222c35, roughness: 0.68, metalness: 0.55 });
     const brushedSteel = new THREE.MeshStandardMaterial({ color: 0x4b5864, roughness: 0.45, metalness: 0.72 });
     const stationWall = new THREE.MeshStandardMaterial({ map: makeStationWallTexture(), roughness: 0.76, metalness: 0.2 });
     const trim = new THREE.MeshStandardMaterial({ color: 0x3d4b57, roughness: 0.55, metalness: 0.65 });
-    const yellowRail = new THREE.MeshStandardMaterial({ color: 0xcf9b2e, roughness: 0.5, metalness: 0.3 });
     const hallFloorMat = new THREE.MeshStandardMaterial({ map: makeHallFloorTexture(), roughness: 0.68, metalness: 0.25 });
 
-    // Heavy armored pressure door (`DECK 1 · CONCOURSE ACCESS`) on the West wall (X = -5.88, Z = -1.6, facing +X)
-    const doorGroup = new THREE.Group();
-    doorGroup.position.set(DOOR_REST_X, 0, -1.6);
-    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.55, 1.85), darkSteel);
-    doorLeaf.position.set(0, 1.275, 0);
-    doorLeaf.castShadow = true;
-    doorLeaf.receiveShadow = true;
-    const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 2.15), trim);
-    doorFrameTop.position.set(0.04, 2.62, 0);
-    doorFrameTop.castShadow = true;
-    doorFrameTop.receiveShadow = true;
-    const doorSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.48, 0.36),
-      new THREE.MeshStandardMaterial({ map: makeSignTexture('DECK 1 · CONCOURSE ACCESS', 'ARMORED BULKHEAD · SEALED'), roughness: 0.45 }),
-    );
-    doorSign.position.set(0.11, 1.78, 0);
-    doorSign.rotation.y = Math.PI / 2;
-    doorSign.receiveShadow = true;
-    const doorLatch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.12), yellowRail);
-    doorLatch.position.set(0.12, 1.15, -0.58);
-    doorLatch.castShadow = true;
-    doorGroup.add(doorLeaf, doorFrameTop, doorSign, doorLatch);
-    this.scene.add(doorGroup);
-
-    // Overhead red warning beacon above the armored door (X = -5.78, Y = 2.82, Z = -1.6)
-    const beaconDomeMat = new THREE.MeshStandardMaterial({ color: 0x881414, emissive: 0xff2218, emissiveIntensity: 0.2, roughness: 0.25 });
-    const beaconDome = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), beaconDomeMat);
-    beaconDome.position.set(-5.78, 2.82, -1.6);
-    this.scene.add(beaconDome);
-
-    // Wall surveillance terminal beside the door (X = -5.88, Y = 1.48, Z = +0.55, facing +X)
-    const termHousing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.66, 0.76), trim);
-    termHousing.position.set(-5.88, 1.48, 0.55);
-    termHousing.castShadow = true;
-    termHousing.receiveShadow = true;
-    this.scene.add(termHousing);
+    // The armored door, its beacon dome and the terminal's housing are the tower's (`includeDeck1Bulkhead`): the scene
+    // rattles the door and pulses the dome, and lays its live camera feed and status strip over the terminal's own screen.
+    const doorGroup = bulkhead.doorGroup;
+    const beaconDomeMat = bulkhead.beaconDomeMaterial;
+    beaconDomeMat.emissiveIntensity = 0.2;
+    bulkhead.monitor.visible = false;
 
     const terminalScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(0.6, 0.34),
