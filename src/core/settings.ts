@@ -25,6 +25,11 @@ export const PHYSICS_REVISION = 1;
  * 1.5-6 s), so its skip hold time is halved once on load (intro-sequence spec).
  */
 export const SKIP_HOLD_REVISION = 1;
+/**
+ * Saved beside the settings. A save without it was written when the frame-rate cap defaulted to none, so a stored 0
+ * (no cap) becomes 60 once on load; after that a 0 is the player's own choice (render-quality spec, mac-gpu-performance D9).
+ */
+export const FRAME_CAP_REVISION = 1;
 
 /** Player settings persisted to localStorage. Grows with ADR-0012. */
 export interface Settings {
@@ -66,7 +71,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   invertY: false,
   fov: 80,
   quality: 'medium',
-  frameRateCap: 0,
+  frameRateCap: 60,
   subtitles: true,
   reducedFlashing: false,
   reducedMotion: false,
@@ -107,6 +112,7 @@ export function mergeSettings(stored: unknown): Settings {
     if (key === 'physics') continue;
     let v = src[key];
     if (key === 'skipHoldSeconds' && typeof v === 'number' && src['skipHoldRevision'] !== SKIP_HOLD_REVISION) v = v / 2;
+    if (key === 'frameRateCap' && v === 0 && src['frameCapRevision'] !== FRAME_CAP_REVISION) v = DEFAULT_SETTINGS.frameRateCap;
     if (typeof v !== typeof DEFAULT_SETTINGS[key]) continue;
     if (key === 'quality' && !qualities.includes(v as string)) continue;
     if (key === 'tutorialPrompts' && !(TUTORIAL_MODES as readonly unknown[]).includes(v)) continue;
@@ -153,7 +159,7 @@ export class SettingsStore {
   set<K extends keyof Settings>(key: K, v: Settings[K]): void {
     this.value = { ...this.value, [key]: v };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.value, physicsRevision: PHYSICS_REVISION, skipHoldRevision: SKIP_HOLD_REVISION }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.value, physicsRevision: PHYSICS_REVISION, skipHoldRevision: SKIP_HOLD_REVISION, frameCapRevision: FRAME_CAP_REVISION }));
     } catch {
       /* not persisted; fine for this session */
     }

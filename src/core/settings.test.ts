@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_SETTINGS, mergeSettings, PHYSICS_REVISION, SKIP_HOLD_REVISION } from './settings.ts';
+import { DEFAULT_SETTINGS, FRAME_CAP_REVISION, mergeSettings, PHYSICS_REVISION, SKIP_HOLD_REVISION } from './settings.ts';
 
 test('garbage storage falls back to defaults', () => {
   assert.deepEqual(mergeSettings('nope'), DEFAULT_SETTINGS);
@@ -70,11 +70,17 @@ test('HUD settings default for a save from before them, and stay inside their ra
   assert.deepEqual([bad.hudOpacity, bad.hudScale, bad.calmHud], [0.85, 1, true]);
 });
 
-test('frame rate cap: off by default; 60 and 30 are kept; anything else falls back to off', () => {
-  assert.equal(mergeSettings({}).frameRateCap, 0);
+test('frame rate cap: 60 by default; 60, 30 and off are kept; anything else falls back to 60', () => {
+  assert.equal(mergeSettings({}).frameRateCap, 60);
   assert.equal(mergeSettings({ frameRateCap: 60 }).frameRateCap, 60);
   assert.equal(mergeSettings({ frameRateCap: 30 }).frameRateCap, 30);
-  for (const bad of [45, 144, '60', -1, null]) assert.equal(mergeSettings({ frameRateCap: bad }).frameRateCap, 0, String(bad));
+  assert.equal(mergeSettings({ frameRateCap: 0, frameCapRevision: FRAME_CAP_REVISION }).frameRateCap, 0, 'off chosen after the move');
+  for (const bad of [45, 144, '60', -1, null]) assert.equal(mergeSettings({ frameRateCap: bad }).frameRateCap, 60, String(bad));
+});
+
+test('frame rate cap: a save from before the 60 default holding no cap moves to 60 once', () => {
+  assert.equal(mergeSettings({ frameRateCap: 0 }).frameRateCap, 60);
+  assert.equal(mergeSettings({ frameRateCap: 30 }).frameRateCap, 30, 'a chosen cap is kept');
 });
 
 test('the skip hold defaults to 1.5 s, and a save from before the halving loads with its hold halved once (intro-sequence spec)', () => {

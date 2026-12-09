@@ -2,7 +2,7 @@
 
 ## 1. Frame-rate cap default
 
-- [ ] 1.1 Default `frameRateCap` to 60 and add `FRAME_CAP_REVISION` with its one-time move of a stored 0 to 60 in `mergeSettings` and the store's save (D9); verify `src/core/settings.test.ts` covers: new player gets 60, old save with 0 gets 60, a save with the revision keeps 0
+- [x] 1.1 Default `frameRateCap` to 60 and add `FRAME_CAP_REVISION` with its one-time move of a stored 0 to 60 in `mergeSettings` and the store's save (D9); verify `src/core/settings.test.ts` covers: new player gets 60, old save with 0 gets 60, a save with the revision keeps 0
 
 ## 2. Performance overlay
 
