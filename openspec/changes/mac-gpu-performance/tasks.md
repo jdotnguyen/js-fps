@@ -29,8 +29,8 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 Browser check on `npm run playtest:serve` with device scale factor 2: the conservatory jump and a flooded room at Medium and High with `?perf&slot=scratch`. Confirm the overlay readings, each switch, that dynamic resolution steps under load (pin 50% then auto), that sharpening shows no halos on wall signs, that foliage dissolves near the camera with whole shadows, and that the water reflection is skipped when looking away. No console errors
-- [ ] 6.2 Run the touched test files and `npm run typecheck`
+- [x] 6.1 Browser check on `npm run playtest:serve` with device scale factor 2: the conservatory jump and a flooded room at Medium and High with `?perf&slot=scratch`. Confirm the overlay readings, each switch, that dynamic resolution steps under load (pin 50% then auto), that sharpening shows no halos on wall signs, that foliage dissolves near the camera with whole shadows, and that the water reflection is skipped when looking away. No console errors
+- [x] 6.2 Run the touched test files and `npm run typecheck`
 
 ## Workflow follow-up
 

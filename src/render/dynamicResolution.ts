@@ -21,6 +21,11 @@ export interface GovernorConfig {
   maxBackoffMs: number;
   /** Frames longer than this are hitches (a compile, a stream) and are ignored. */
   hitchMs: number;
+  /**
+   * Where the GPU's own frame time is known: a window whose GPU median is under this times the target is not held up
+   * by the GPU (the CPU or the display is), and lowering resolution would only cost sharpness, so it does not step down.
+   */
+  gpuBoundFactor: number;
 }
 
 export const GOVERNOR_DEFAULTS: Readonly<GovernorConfig> = Object.freeze({
@@ -32,6 +37,7 @@ export const GOVERNOR_DEFAULTS: Readonly<GovernorConfig> = Object.freeze({
   upAfterMs: 2000,
   maxBackoffMs: 32000,
   hitchMs: 100,
+  gpuBoundFactor: 0.8,
 });
 
 /**
@@ -54,6 +60,7 @@ export class ResolutionGovernor {
   private current = 1;
   private floorScale = 0.6;
   private windowFrames: number[] = [];
+  private windowGpu: number[] = [];
   private windowMs = 0;
   private goodMs = 0;
   private waitMs: number;
@@ -89,6 +96,7 @@ export class ResolutionGovernor {
   reset(): void {
     this.current = 1;
     this.windowFrames = [];
+    this.windowGpu = [];
     this.windowMs = 0;
     this.goodMs = 0;
     this.waitMs = this.cfg.upAfterMs;
@@ -98,21 +106,25 @@ export class ResolutionGovernor {
 
   /**
    * Feed one rendered frame's interval. `active` is false while the game is paused, in a menu, loading or frozen: those
-   * frames are ignored. Returns true when the scale changed.
+   * frames are ignored. `gpuMs`, the GPU's own time for the frame where the browser reports it, keeps a frame held up
+   * elsewhere from costing resolution. Returns true when the scale changed.
    */
-  frame(frameMs: number, targetMs: number, active: boolean): boolean {
+  frame(frameMs: number, targetMs: number, active: boolean, gpuMs: number | null = null): boolean {
     if (!active || !(frameMs > 0) || frameMs > this.cfg.hitchMs || !(targetMs > 0)) return false;
     if (this.skipNext) {
       this.skipNext = false;
       return false;
     }
     this.windowFrames.push(frameMs);
+    if (gpuMs !== null && gpuMs > 0) this.windowGpu.push(gpuMs);
     this.windowMs += frameMs;
     if (this.windowMs < this.cfg.windowMs) return false;
 
     const frames = this.windowFrames;
+    const gpu = this.windowGpu.sort((a, b) => a - b);
     const elapsed = this.windowMs;
     this.windowFrames = [];
+    this.windowGpu = [];
     this.windowMs = 0;
     const misses = frames.filter((f) => f > targetMs * this.cfg.missFactor).length;
     const sorted = [...frames].sort((a, b) => a - b);
@@ -120,7 +132,9 @@ export class ResolutionGovernor {
     const wasProbing = this.probing;
     this.probing = false;
 
-    if (misses / frames.length >= this.cfg.downShare) {
+    // Known GPU time well under the target: the GPU is not what is missing frames, so the window counts as good.
+    const gpuIdle = gpu.length > frames.length / 2 && gpu[Math.floor(gpu.length / 2)]! < targetMs * this.cfg.gpuBoundFactor;
+    if (misses / frames.length >= this.cfg.downShare && !gpuIdle) {
       this.goodMs = 0;
       // A step up that made frames miss doubles the wait before the next try; a drop under load resets it.
       this.waitMs = wasProbing ? Math.min(this.cfg.maxBackoffMs, this.waitMs * 2) : this.cfg.upAfterMs;
@@ -148,13 +162,15 @@ export class ResolutionGovernor {
 /** What `RenderScale` drives; the session supplies it. */
 export interface RenderScaleHost {
   renderer: { setPixelRatio(ratio: number): void; getPixelRatio(): number };
-  post: { setSize(width: number, height: number, pixelRatio: number): void; setSharpen(strength: number): void };
+  post: { setSize(width: number, height: number, pixelRatio: number, tierRatio?: number): void; setSharpen(strength: number): void };
   /** The tier's pixel ratio (the display's, limited by the tier's cap). */
   tierRatio(): number;
   /** The Dynamic resolution setting. */
   enabled(): boolean;
   /** The frame target, ms: the cap's interval, or 60 fps with no cap. */
   targetMs(): number;
+  /** The GPU's time for the last frames (ms), where the browser reports it; null otherwise. */
+  gpuMs?(): number | null;
   /** The canvas's CSS size. */
   size(): { width: number; height: number };
 }
@@ -200,13 +216,13 @@ export class RenderScale {
     const ratio = this.tier * scale;
     if (Math.abs(this.host.renderer.getPixelRatio() - ratio) > 1e-6) this.host.renderer.setPixelRatio(ratio);
     const { width, height } = this.host.size();
-    this.host.post.setSize(width, height, ratio);
+    this.host.post.setSize(width, height, ratio, this.tier);
     this.host.post.setSharpen(sharpenStrength(scale));
   }
 
   /** Feed one rendered frame (`frameDt` seconds); `active` while playing. Applies a changed scale at once. */
   frame(frameDt: number, active: boolean): void {
     if (this.pin !== null || !this.host.enabled()) return;
-    if (this.governor.frame(frameDt * 1000, this.host.targetMs(), active)) this.apply();
+    if (this.governor.frame(frameDt * 1000, this.host.targetMs(), active, this.host.gpuMs?.() ?? null)) this.apply();
   }
 }

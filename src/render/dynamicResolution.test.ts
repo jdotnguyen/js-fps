@@ -126,3 +126,14 @@ test('RenderScale: pixel ratio is the tier times the scale; off or pinned overri
   for (let i = 0; i < 200; i++) rs.frame(0.03, true);
   assert.equal(ratio, 2, 'off: frames never change it');
 });
+
+test('where GPU time is known and well under the target, missed frames do not cost resolution', () => {
+  const g = new ResolutionGovernor();
+  g.setFloor(0.6);
+  for (let t = 0; t < 5000; t += 22) g.frame(22, TARGET, true, 6);
+  assert.equal(g.scale, 1, 'held up by the CPU: the scale stays');
+  for (let t = 0; t < 1000; t += 22) g.frame(22, TARGET, true, 20);
+  assert.ok(g.scale < 1, 'held up by the GPU: the scale steps down');
+  for (let t = 0; t < 30_000; t += 22) g.frame(22, TARGET, true, 6);
+  assert.equal(g.scale, 1, 'once the GPU has room again, slow frames from elsewhere do not keep the scale down');
+});

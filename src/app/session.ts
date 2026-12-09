@@ -34,6 +34,7 @@ import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { createRenderer, tierPixelRatio } from '../render/renderer.ts';
 import { frameTargetMs, RenderScale } from '../render/dynamicResolution.ts';
+import { GpuTimer, type TimerGl } from '../render/gpuTimer.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
 import { WarmBodies } from '../actors/warmBodies.ts';
 import { BodyModelRange } from './bodyModelRange.ts';
@@ -3032,13 +3033,18 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
     };
 
-    // Dynamic resolution (render-quality spec): the tier's pixel ratio times a scale the frame times decide.
+    // Dynamic resolution (render-quality spec): the tier's pixel ratio times a scale the frame times decide. The GPU's
+    // own frame time, where the browser reports it, keeps frames held up elsewhere from costing resolution (the
+    // performance overlay's per-pass timings stand in for it while the overlay is open: queries cannot nest).
+    const frameGpu = new GpuTimer(renderer.getContext() as unknown as TimerGl);
+    cleanups.push(() => frameGpu.dispose());
     const renderScale = new RenderScale({
       renderer,
       post,
       tierRatio: () => tierPixelRatio(settings.get().quality, devicePixelRatio),
       enabled: () => settings.get().dynamicResolution,
       targetMs: () => frameTargetMs(settings.get().frameRateCap),
+      gpuMs: () => (perf ? perf.gpuMs() : frameGpu.available ? (frameGpu.read().get('frame') ?? null) : null),
       size: () => ({ width: innerWidth, height: innerHeight }),
     });
     const applySettings = (): void => {
@@ -3726,10 +3732,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
         if (!coverFeed) {
           // Shadow-atlas tiles first (High): the water reflection and the main render both sample them.
+          if (!perf) frameGpu.begin('frame');
           if (!perf?.shadowsFrozen) world!.renderShadows?.(renderer!, camera);
           waterSystem?.update(renderer!, sceneDt, scene, camera);
           post!.render(simTime, viewmodel!.aimFocus);
+          if (!perf) frameGpu.end();
         }
+        frameGpu.poll();
         feedGl!.overlay(coverFeed, coverFeed !== null);
         if (programWatch) {
           const programs = renderer!.info.programs ?? [];
@@ -3923,6 +3932,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // models' skins build separate mask programs, which would otherwise compile on the first aimed frame.
     post.render(0, { weapon: 'pistol', amount: 1 });
     post.render(0, { weapon: 'shotgun', amount: 1 });
+    // Dynamic resolution's sharpen pass, and anti-aliasing drawing into a buffer for it (mac-gpu-performance D5): both
+    // programs build here, not on the first frame the scale drops.
+    post.setSharpen(0.3);
+    post.render(0);
+    renderScale.apply();
     await yieldFrame();
     renderer.shadowMap.needsUpdate = true;
     post.render(1 / 60);

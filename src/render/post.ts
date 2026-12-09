@@ -437,7 +437,11 @@ export interface Post {
   adaptation: EyeAdaptationPass;
   /** Settings "Eye adaptation": off forces the multiplier to 1.0 through the uniform alone, never rebuilding the chain. */
   setEyeAdaptation(on: boolean): void;
-  setSize(width: number, height: number, pixelRatio: number): void;
+  /**
+   * Size the chain for a canvas of `width` x `height` CSS pixels at `pixelRatio`. `tierRatio` (the tier's own ratio,
+   * before dynamic resolution) decides half-resolution AO, so a scale change never rebuilds the AO programs.
+   */
+  setSize(width: number, height: number, pixelRatio: number, tierRatio?: number): void;
   setQuality(quality: Settings['quality']): void;
   /** Sharpen the final image by `strength` (0 turns the pass off; dynamic resolution sets it). */
   setSharpen(strength: number): void;
@@ -536,8 +540,8 @@ export function createPost(
       if (on && grade.uAdaptOn.value === 0) adaptation.reset();
       grade.uAdaptOn.value = on ? 1 : 0;
     },
-    setSize(width, height, pixelRatio) {
-      ao.configuration.halfRes = aoHalfRes(pixelRatio);
+    setSize(width, height, pixelRatio, tierRatio = pixelRatio) {
+      ao.configuration.halfRes = aoHalfRes(tierRatio);
       composer.setSize(width, height);
       grade.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     },
@@ -594,7 +598,7 @@ export function createPost(
 }
 
 /**
- * Ambient occlusion at half resolution (depth-aware upsampling) from a render pixel ratio of 1.5 (post-processing spec;
+ * Ambient occlusion at half resolution (depth-aware upsampling) from a tier pixel ratio of 1.5 (post-processing spec;
  * mac-gpu-performance D6): at a ratio of 2 that is still as many AO texels as a 1x display.
  */
 export function aoHalfRes(pixelRatio: number): boolean {

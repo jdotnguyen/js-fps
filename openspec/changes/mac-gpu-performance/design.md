@@ -94,6 +94,12 @@ Keys: Alt+1 to Alt+8 (by `event.code`, so a Mac's Option characters don't matter
   freezes). Shader compiles and streaming never cost resolution.
 - **Why frame intervals and not GPU time?** GPU timers aren't available everywhere (D2). With vsync, an interval shows
   a miss but not headroom, which is what the probe-and-back-off rule is for.
+- **GPU time as a veto.** Where the timer exists, a window whose median GPU frame time is under 0.8 × the target
+  doesn't step down. A machine held up by its CPU would otherwise lose sharpness for nothing (seen on the developer PC:
+  6 ms of GPU at 2560×1600, yet frames over 20 ms in headless Chromium). The session times the whole frame with one
+  query. While the overlay is open, its per-pass sum stands in, because queries can't nest.
+- **No first-use compiles.** The loading warm-up renders once with sharpening on, so the sharpen pass and SMAA's
+  off-screen variant (its output encoding changes when it stops being last) are built before play.
 - **The setting.** `dynamicResolution: boolean`, default true, on the Graphics page. Off pins the scale to 1.
 
 ### D5. Sharpening is a small effect pass that runs only while scaled
@@ -106,8 +112,9 @@ anti-aliasing switch use it too.
 
 ### D6. Ambient occlusion goes half resolution at a pixel ratio of 1.5 or more
 
-`post.setSize(w, h, ratio)` sets `ao.configuration.halfRes = ratio >= 1.5`. n8ao rebuilds its targets on that change
-and upsamples with depth awareness. At a ratio of 2, half resolution still has as many AO texels as a 1× display, so
+`post.setSize(w, h, ratio, tierRatio)` sets `ao.configuration.halfRes = tierRatio >= 1.5`. The decision uses the tier's ratio,
+not the scaled one: flipping it rebuilds n8ao's programs, which must never happen as dynamic resolution moves (first
+browser check: a pin from 100% to 75% to 50% compiled them during play). n8ao upsamples with depth awareness. At a ratio of 2, half resolution still has as many AO texels as a 1× display, so
 creases read the same.
 
 ### D7. Water skips its mirror render when no surface is in view

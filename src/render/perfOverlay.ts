@@ -28,6 +28,8 @@ export interface PerfHost {
 export interface PerfOverlay {
   /** Call once per rendered frame with the real frame interval (seconds). */
   frame(frameDt: number): void;
+  /** The GPU time of the timed sections (ms), or null where the browser gives no GPU timings. */
+  gpuMs(): number | null;
   /** True while shadow-map redraws are switched off: the session skips its per-frame shadow updates. */
   readonly shadowsFrozen: boolean;
   /** Re-apply the switches after the session reapplied its settings (a tier change). */
@@ -163,6 +165,12 @@ export function createPerfOverlay(host: PerfHost): PerfOverlay {
         sinceRefresh = 0;
         refresh();
       }
+    },
+    gpuMs() {
+      if (!timer.available) return null;
+      let total = 0;
+      for (const ms of timer.read().values()) total += ms;
+      return total > 0 ? total : null;
     },
     get shadowsFrozen() {
       return off.has('shadows');

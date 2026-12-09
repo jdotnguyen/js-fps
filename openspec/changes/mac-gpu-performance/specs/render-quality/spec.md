@@ -37,6 +37,10 @@ the target for a while, and SHALL wait longer before trying again each time a st
 - **WHEN** the player leaves that room and frames meet the target for several seconds
 - **THEN** the scale steps back up toward the tier's pixel ratio
 
+#### Scenario: Frames held up by the CPU
+- **WHEN** the browser reports GPU time, frames miss their target, and the GPU's own frame time is well under the target
+- **THEN** the render scale does not change
+
 #### Scenario: A single hitch
 - **WHEN** one frame takes 300 ms (a shader compile or a level stream) and the rest meet the target
 - **THEN** the render scale does not change
