@@ -1435,7 +1435,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       scene.add(debris.points);
       events.on('fx:debris', (e) => {
         if (game.mode !== 'playing') return;
-        debris!.burst({ x: e.x, y: e.y, z: e.z }, { x: e.dx, y: e.dy, z: e.dz }, e.count, e.speed);
+        debris!.burst({ x: e.x, y: e.y, z: e.z }, { x: e.dx, y: e.dy, z: e.dz }, e.count, e.speed, e.embers ?? true);
       });
     }
     if (level) {
@@ -1772,6 +1772,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           move: (m) => npcs?.leadMove('giles', m.track, m.speed, m.watch, m.instant),
         },
         openExit: () => level!.setDoor('D_S01_S02', 'open'),
+        // The bulkhead's hits through the floor (D7): the player's own shake, none with reduced motion.
+        rumble: (amount, seconds) => player.rumble(amount, seconds),
         // The Flight 8B collapse shot (ep03-conservatory-overhaul D12): a short lock with the view eased onto the flight.
         onCollapseFrame: (target) => {
           if (!target) {

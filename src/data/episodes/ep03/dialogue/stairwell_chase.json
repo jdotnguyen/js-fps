@@ -60,6 +60,54 @@
       "audio": "assets/vo/chase_giles_03.mp3",
       "minDuration": 2.6,
       "choices": []
+    },
+    {
+      "id": "chase_pa_60",
+      "speaker": "pa",
+      "text": "Bulkhead integrity: sixty percent.",
+      "emote": "neutral",
+      "direction": "calm, smooth, overly polite automated TAG corporate station PA announcement; completely unhurried, brief, speaks only the line",
+      "channel": "pa",
+      "priority": "story",
+      "audio": "assets/vo/chase_pa_60.mp3",
+      "minDuration": 2.8,
+      "choices": []
+    },
+    {
+      "id": "chase_pa_40",
+      "speaker": "pa",
+      "text": "Bulkhead integrity: forty percent.",
+      "emote": "neutral",
+      "direction": "calm, smooth, overly polite automated TAG corporate station PA announcement; completely unhurried, brief, speaks only the line",
+      "channel": "pa",
+      "priority": "story",
+      "audio": "assets/vo/chase_pa_40.mp3",
+      "minDuration": 3.2,
+      "choices": []
+    },
+    {
+      "id": "chase_pa_20",
+      "speaker": "pa",
+      "text": "Bulkhead integrity: twenty percent.",
+      "emote": "neutral",
+      "direction": "calm, smooth, overly polite automated TAG corporate station PA announcement; completely unhurried, brief, speaks only the line",
+      "channel": "pa",
+      "priority": "story",
+      "audio": "assets/vo/chase_pa_20.mp3",
+      "minDuration": 3.3,
+      "choices": []
+    },
+    {
+      "id": "chase_pa_breach",
+      "speaker": "pa",
+      "text": "Bulkhead failure. Please evacuate the stairwell.",
+      "emote": "neutral",
+      "direction": "calm, smooth, overly polite automated TAG corporate station PA announcement; completely unhurried, brief, speaks only the line",
+      "channel": "pa",
+      "priority": "story",
+      "audio": "assets/vo/chase_pa_breach.mp3",
+      "minDuration": 3.3,
+      "choices": []
     }
   ]
 }

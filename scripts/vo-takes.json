@@ -6223,5 +6223,65 @@
     ],
     "at": "2026-12-07T04:03:58.025Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_pa_04",
+    "speakers": [
+      "pa"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "chase_pa_breach"
+    ],
+    "at": "2026-12-09T23:25:19.028Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_pa_01",
+    "speakers": [
+      "pa"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "chase_pa_60"
+    ],
+    "at": "2026-12-09T23:24:15.646Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_pa_02",
+    "speakers": [
+      "pa"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "chase_pa_40"
+    ],
+    "at": "2026-12-09T23:24:37.986Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_pa_03",
+    "speakers": [
+      "pa"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "chase_pa_20"
+    ],
+    "at": "2026-12-09T23:24:57.155Z",
+    "source": "generated"
   }
 ]

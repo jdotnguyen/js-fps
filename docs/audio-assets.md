@@ -71,6 +71,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `power.ts` | The station blackout and the R11 power bay |
 | `roomLife.ts` | Living-station room beds, emitters and room-life foley |
 | `squad.ts` | Giles and Okafor breaking free of the infected: the stomp, the shove and the ankle-latch scrabble (their hit impacts reuse `player.ts`) |
+| `stairwell.ts` | Episode 3's Main Stairwell: the Deck 1 bulkhead's hits, its breach boom and crumbling debris, the alarm loop, and the chase's music (a chase loop and the aftermath drone, ElevenLabs music, their prompts beside them) |
 | `transit.ts` | The departure bay, the transit ride and the R16 arrival |
 | `ui.ts` | Menu sounds |
 | `weapons.ts` | Weapons and spent casings |

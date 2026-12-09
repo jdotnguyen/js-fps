@@ -537,6 +537,11 @@ export class Player {
     this.onVitals(change);
   }
 
+  /** A ground shake through the view (HitFlinch.rumble); none with reduced motion. */
+  rumble(amount: number, seconds: number): void {
+    this.flinch.rumble(amount, seconds, this.d.settings().reducedMotion);
+  }
+
   /** A fright with no damage (Freight Storage's reveal): the view jolts back, the aim stays where it was. */
   startle(): void {
     this.flinch.startle(this.d.settings().reducedMotion);

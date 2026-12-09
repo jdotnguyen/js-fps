@@ -56,7 +56,9 @@
     { "id": "stair_d7_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 28, "range": 7.8, "shadow": false, "backupScale": 0, "ownColor": true },
     { "id": "stair_d8_a", "slot": "wall", "pattern": "steady", "color": "#c0dbf0", "intensity": 38, "range": 8.2, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_d8_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 28, "range": 7.8, "shadow": true, "backupScale": 0, "ownColor": true },
-    { "id": "stair_d8_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 28, "range": 7.8, "shadow": false, "backupScale": 0, "ownColor": true }
+    { "id": "stair_d8_c", "slot": "wall", "pattern": "steady", "color": "#9cc8e6", "intensity": 28, "range": 7.8, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_alarm_a", "slot": "wall", "pattern": "off", "color": "#ff2a18", "intensity": 30, "range": 9, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_alarm_b", "slot": "wall", "pattern": "off", "color": "#ff2a18", "intensity": 26, "range": 9, "shadow": false, "backupScale": 0, "ownColor": true }
   ],
   "props": [
     { "kit": "stairwell_tower", "pos": [0, 0, 0], "rot": 0 },

@@ -12,9 +12,10 @@ declare module '../../core/events.ts' {
   interface EventMap {
     /**
      * A burst of debris from (x, y, z) along (dx, dy, dz) (normalised here), `count` pieces (default 60) at about
-     * `speed` m/s (default 6). Drawn only while playing; a skipped scene draws none.
+     * `speed` m/s (default 6). `embers: false` throws dark chunks only (crumbling concrete). Drawn only while playing; a
+     * skipped scene draws none.
      */
-    'fx:debris': { x: number; y: number; z: number; dx: number; dy: number; dz: number; count?: number; speed?: number };
+    'fx:debris': { x: number; y: number; z: number; dx: number; dy: number; dz: number; count?: number; speed?: number; embers?: boolean };
   }
 }
 
@@ -106,8 +107,8 @@ export class DebrisBurst {
     this.points.renderOrder = 4;
   }
 
-  /** Throw `count` pieces from `at` in a cone about `dir` at about `speed` m/s. */
-  burst(at: THREE.Vector3Like, dir: THREE.Vector3Like, count = 60, speed = 6): void {
+  /** Throw `count` pieces from `at` in a cone about `dir` at about `speed` m/s; with `embers` false, no glowing ones. */
+  burst(at: THREE.Vector3Like, dir: THREE.Vector3Like, count = 60, speed = 6, embers = true): void {
     const d = new THREE.Vector3(dir.x, dir.y, dir.z);
     if (d.lengthSq() < 1e-6) d.set(0, 1, 0);
     d.normalize();
@@ -120,7 +121,7 @@ export class DebrisBurst {
     for (let i = 0; i < n; i++) {
       const k = this.cursor;
       this.cursor = (this.cursor + 1) % MAX_DEBRIS;
-      const ember = i % EMBER_EVERY === 0;
+      const ember = embers && i % EMBER_EVERY === 0;
       const spread = 0.55;
       const s = speed * (0.45 + this.random() * 0.75);
       v.copy(d)

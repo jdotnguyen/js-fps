@@ -106,3 +106,24 @@ test('a startle jolts the view back and up, never moves the aim, and settles wit
   const less = run(true);
   assert.ok(less.pitch <= full.pitch * 0.3 + 1e-6 && less.push >= full.push * 0.3 - 1e-6, 'reduced motion gives the REDUCED share');
 });
+
+test('a rumble shakes the view within its size, never moves the aim, dies in its time, and is none with reduced motion', () => {
+  const run = (reduced: boolean) => {
+    const f = new HitFlinch();
+    f.rumble(1 * DEG, 0.45, reduced);
+    let peak = 0;
+    let aim = 0;
+    for (let t = 0; t < 0.5; t += DT) {
+      f.update(DT);
+      const s = f.aimStep();
+      aim += Math.abs(s.yaw) + Math.abs(s.pitch);
+      peak = Math.max(peak, Math.abs(f.view.pitch), Math.abs(f.view.yaw), Math.abs(f.view.roll));
+    }
+    return { f, peak, aim };
+  };
+  const full = run(false);
+  assert.ok(full.peak > 0.2 * DEG && full.peak <= 1 * DEG + 1e-9, `shakes within its size (${full.peak / DEG} deg)`);
+  assert.equal(full.aim, 0, 'the aim never moves');
+  assert.ok(Math.abs(full.f.view.pitch) + Math.abs(full.f.view.yaw) + Math.abs(full.f.view.roll) < 1e-9, 'gone once its time is up');
+  assert.equal(run(true).peak, 0, 'none with reduced motion');
+});

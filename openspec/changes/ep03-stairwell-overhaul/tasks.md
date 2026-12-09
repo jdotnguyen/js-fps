@@ -25,3 +25,14 @@
 
 - [x] 5.1 Build collapsible Rapier `latchedProp` assemblies and toggleable `SolidRef` colliders for `Flights 8B, 7B, 6B, and 5B` in `stairwellTower.ts` / `kit/stairwell.ts` (`?physics=off` kinematic fallback included), and frame the Deck 9 cascade in `stairwellChase.ts` (`reducedMotion`-safe camera turn, sequential shear spark bursts, pitch-black swallow below `y = 15 m`, Deck 1 boom, `cp_stairwell_top` save/restore), verifying in `/?level=stairwell&debug&slot=scratch&nosplash` and testing collider disable/checkpoint restore parity in `src/world/setpieces/stairwellChase.test.ts`
 - [x] 5.2 Run full integration verification (`npm run typecheck`, touched unit tests, High/Medium/Low + `?physics=off` + `reducedFlashing` browser pass in `/?level=stairwell&debug&slot=scratch&nosplash`, update `docs/PLAYTEST.md` stairwell section, and recapture `public/assets/episodes/ep03/card.webp` via `node scripts/capture-episode-art.mjs --only ep03`)
+
+## 6. Second Playtest: Bulkhead Countdown, Audible Climb, Visible Stalker & Chase Cue (D7)
+
+- [x] 6.1 Put the collapsible Flights 5B-8B and the riser boxes' breakaway parts back in the scene (`PieceBuilder.latchedProp` adds an object with no parent) and test that every latched object the stairwell kit makes is in its output
+- [x] 6.2 Load the stairwell tower's footsteps (its grate treads are procedural, its plate landings recorded) and every sound the chase plays (`audioSamplePlan.ts`), with a test that the `S01` plan holds `footPlate` and each chase sound; verify the player's, Giles's and the Stalker's steps are heard on the stairs
+- [x] 6.3 Generate the bulkhead hit, breach boom, debris crumble and alarm loop (`scripts/ambience-generate.ts`, `src/audio/sounds/stairwell.ts`), and the PA's `chase_pa_60`, `_40`, `_20` and `_breach` lines, per `docs/audio-assets.md` and `docs/voice-casting-standard.md`
+- [x] 6.4 Rework the Deck 1 hold: 80% falling 20% a hit every 3 s to the breach, each hit a boom, crumbling debris and a rumble (none with reduced motion), the breach the biggest; red alarm lights, the alarm loop and the PA on Deck 1 until the Deck 1 riser goes; tests for the countdown, the early breach and reset
+- [ ] 6.5 Give the Stalker its dim shadowless light from load, dark while parked; verify it reads below the player on High, Medium and Low with no shader compiled in play
+- [x] 6.6 Make and wire the chase cue (from its head on the breach, louder as the Stalker closes, cut when Flight 8B shears) and the Deck 9 drone; credit nothing generated, pass `npm run audio:audit`
+- [ ] 6.7 Browser pass of the whole climb, `stairwell_climb` and `stairwell_top`, with `?physics=off` and reduced flashing and motion; update `docs/PLAYTEST.md`
+

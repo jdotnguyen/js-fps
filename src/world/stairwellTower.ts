@@ -605,6 +605,19 @@ function unitAim(from: Vec3, to: Vec3): Vec3 {
  * Per-deck baffled, angled down-and-across light slot specs for Thalassa's `ShadowAtlas`.
  * Tight range (`7.8–9.0 m`) and restrained intensities keep de-energized decks 100% pitch black.
  */
+/**
+ * Deck 1's two red alarm lights (ep03-stairwell-overhaul D7), offered by the kit after the deck slots so `S01.json`'s
+ * two alarm lights claim them: one over the bulkhead, one across the deck by the lift. Not part of any deck's circuit.
+ */
+export function stairwellAlarmLightSlots(): StairwellLightSlotSpec[] {
+  const over: Vec3 = [-5.55, 3.5, -1.6];
+  const across: Vec3 = [-4.6, 3.5, 4.6];
+  return [
+    { id: 'stair_alarm_a', deck: 1, pos: over, aim: unitAim(over, [-1.5, 0, -1.2]), cone: 65, range: 9, color: 0xff2a18, intensity: 30, shadow: false },
+    { id: 'stair_alarm_b', deck: 1, pos: across, aim: unitAim(across, [-1.2, 0, 0.6]), cone: 65, range: 9, color: 0xff2a18, intensity: 26, shadow: false },
+  ];
+}
+
 export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
   const out: StairwellLightSlotSpec[] = [];
   for (let d = 1; d <= DECK_COUNT; d++) {

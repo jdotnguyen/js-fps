@@ -71,6 +71,36 @@ Three constraints shape how this overhaul integrates into Thalassa:
   - When Okafor enters `T_stair_deck9_reached` (`y = 32 m`), open `D_S01_S02` (held by Giles at `[4.0, 32.0, -6.4]`), snap the Stalker up to `Flight 7B/8A` (`y = 28.5 m`) if further back so there is zero awkward wait, and push a `3.0 s` camera framing (`move: 'locked'`, `look` gently aimed toward `[4.6, 28.5, -0.8]` with Okafor's flashlight forced on + Giles's beam angled down the outer stack) so the player clearly sees the Stalker lunge onto `8B` and cascade through `8B -> 7B -> 6B -> 5B` in sparks before disappearing into pitch darkness.
   - Release player control, complete the stairwell objective, save `cp_stairwell_top`, and wire `game:restarted` / checkpoint restore to emit `stairwell:restore` from saved checkpoint id (`cp_stairwell_start` -> fresh start; `cp_stairwell_top` or later -> `collapsed` with Decks 1–8 off and `8B..5B` collapsed).
 
+### D7: Second playtest: the bulkhead countdown, the sound of the climb, a visible Stalker, and a chase cue
+The first playtest of the built climb (2026-12-09) found silent footsteps, invisible Flights 5B-8B, a breach with no weight
+and a Stalker lost in the dark. Decided with the user the same day:
+- **Bugs.** The stairwell's sample plan read `S01`'s concrete floor and never loaded the recorded plate steps of the
+  tower's metal landings (only the treads' synthesized grate steps could sound), and left the Stalker's own steps out of
+  the stairwell bank, so they were dropped as "not loaded". The plan counts the `stairwell_tower` kit as grate and metal
+  floor, and every sound the chase plays is in the bank. The kit
+  marks every tower object dynamic before it lifts the collapsible flights and riser parts out for physics, and
+  `PieceBuilder.latchedProp` re-adds only unmarked objects, so they were never put back: `latchedProp` adds any object
+  without a parent.
+- **The countdown replaces D3's 3.5 s hold.** The bulkhead starts at 80% and each hit takes 20%: 60, 40, 20, then the
+  breach at 0, one every 3 s, room for each PA reading (the breach 12 s after the player reaches Deck 1; reaching Deck 2 still breaks it at
+  once). A hit is a deep bass boom at the door, dust and chunks crumbling down the wall around it (`fx:debris`, no
+  embers, cosmetic), a small camera rumble (none with reduced motion), and the terminal's new reading. The breach is the
+  biggest boom, the metal tear and the roar, a harder rumble and a burst of debris.
+- **The alarm.** From the start of the hold two red lights on Deck 1 run the `alarm` pattern (a slow swell under reduced
+  flashing), an alarm loop sounds from Deck 1, and the station PA reads each hit (`chase_pa_60`, `_40`, `_20`) and
+  the breach (`chase_pa_breach`), short lines in the PA's cast voice (`docs/voice-casting-standard.md`). The opening
+  scene's own 80% line stands for the first reading. The alarm and its lights die with Deck 1's circuit when the Stalker
+  smashes the Deck 1 riser.
+- **New sounds** are generated (`docs/audio-assets.md`): the bulkhead hit (three variants), the breach boom, the debris
+  crumble (two variants) and the alarm loop, registered in their own area file, `src/audio/sounds/stairwell.ts`.
+- **The Stalker carries a dim light.** A short-range, shadowless point light rides with it, as if it caught spill from
+  the shaft, so it reads as a shape below the player while the decks it climbs are dark. It is in the scene from load,
+  dark while the Stalker is parked, so the light count never changes. The dead decks stay dark (D3).
+- **Music.** No music in the hold: the alarm, the PA and the hits carry it. A driving chase cue starts at its head on the
+  breach, rides louder as the Stalker closes, and cuts dead when Flight 8B shears; a low drone holds Deck 9 for the
+  aftermath and fades. Both are new Episode 3 tracks. A loop started with an `offset` starts there, not at a random
+  point.
+
 ## Risks / Trade-offs
 
 - **[Risk] 4 collapsing Rapier flight bodies (`8B..5B`) + 12 riser parts + 8 loose props could spike Rapier step time if all stay awake simultaneously.** -> Mitigation: Earlier riser parts (`D1, D3, D5`) fall to Deck 1 and sleep seconds before Deck 9 is reached; `8B..5B` use single simplified box colliders (`2.1 m x 0.16 m x 4.8 m`, `loose: true`), keeping simultaneous active bodies under 10 and well inside the `1.5 ms` step budget.

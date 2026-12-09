@@ -9,8 +9,13 @@ import { PLAYER_TUNING } from '../../actors/player.ts';
 import type { Stalker } from '../../render/fx/stalker.ts';
 import { DECK_COUNT, DECK_HEIGHT, RISER_DECKS } from '../stairwellTower.ts';
 import {
+  ALARM_LIGHT_IDS,
   BREACH_AFTER,
   BREACH_ROAR,
+  BULKHEAD_HIT_INTERVAL,
+  PA_BREACH,
+  PA_READINGS,
+  STAIRWELL_CHASE_SOUNDS,
   CATCH_DISTANCE,
   DOOR_START_INTEGRITY,
   GILES_DOOR,
@@ -141,20 +146,42 @@ test('a climb at a run: the bulkhead breaks, the risers go one by one with their
   }
 });
 
-test('the bulkhead counts down while the player is on Deck 1 and gives at 3.5 s, or as he starts up the first flight', () => {
-  const { level, events } = fakeLevel(true);
+test('the bulkhead counts down 80-60-40-20 under the alarm, each hit read by the PA, and gives on the fifth, or as he starts up the first flight', () => {
+  const { level, events, lightState } = fakeLevel(true);
   const integrity: number[] = [];
   const breaches: boolean[] = [];
+  const pa: string[] = [];
+  const alarm: boolean[] = [];
+  const rumbles: number[] = [];
+  const music: string[] = [];
   events.on('stairwell:door_integrity', (e) => integrity.push(e.integrity));
   events.on('stairwell:breach', (e) => breaches.push(Boolean(e.instant)));
+  events.on('stairwell:pa', (e) => pa.push(e.id));
+  events.on('stairwell:alarm', (e) => alarm.push(e.on));
+  events.on('stairwell:rumble', (e) => rumbles.push(e.amount));
+  events.on('stairwell:music', (e) => music.push(e.cue));
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
   const deck1 = { x: -0.85, y: 0, z: -0.45 };
-  for (let t = 0; t < BREACH_AFTER - 0.1; t += 0.05) inst.update?.(0.05, deck1);
+  inst.update?.(0.05, deck1);
+  assert.deepEqual(alarm, [true], 'the alarm sounds as the hold begins');
+  for (const id of ALARM_LIGHT_IDS) assert.equal(lightState.get(id)?.pattern, 'alarm', `${id} runs red`);
+  for (let t = 0.05; t < BREACH_AFTER - 0.1; t += 0.05) inst.update?.(0.05, deck1);
+  assert.equal(BREACH_AFTER, 4 * BULKHEAD_HIT_INTERVAL);
   assert.deepEqual(breaches, [], 'not yet');
-  assert.deepEqual(integrity, [DOOR_START_INTEGRITY, 55, 25]);
+  assert.deepEqual(integrity, [DOOR_START_INTEGRITY, 60, 40, 20]);
+  assert.deepEqual(pa, [PA_READINGS[60], PA_READINGS[40], PA_READINGS[20]]);
+  assert.equal(rumbles.length, 3, 'each hit shakes the view');
   for (let i = 0; i < 4; i++) inst.update?.(0.05, deck1);
   assert.deepEqual(breaches, [false]);
   assert.equal(integrity.at(-1), 0);
+  assert.equal(pa.at(-1), PA_BREACH);
+  assert.equal(rumbles.length as number, 4, 'the breach shakes too');
+  assert.ok(rumbles[3]! > rumbles[0]!, 'harder than a hit');
+  assert.deepEqual(music, ['chase'], 'the chase cue starts at the breach');
+  // The alarm runs on Deck 1's power: out with the Deck 1 riser.
+  for (let i = 0; i < 200 && alarm.length < 2; i++) inst.update?.(0.05, { x: 3.5, y: 5, z: 4 });
+  assert.deepEqual(alarm, [true, false], 'the Deck 1 riser smash silences it');
+  for (const id of ALARM_LIGHT_IDS) assert.equal(lightState.get(id)?.pattern, 'off');
 
   events.emit('level:reset', {});
   breaches.length = 0;
@@ -443,7 +470,7 @@ test('a reset or restore mid-collapse hands the view back, and a restored collap
 
 // Playtest bug 9 (ep03-conservatory-overhaul): every Conservatory and Skybridge jump played the Deck 1 door slams at the
 // stairwell's foot, since the reset left the piece in `deck1_hold`. They belong to a player on Deck 1 only.
-test('the Deck 1 door slams play only with the player on Deck 1, never after a jump up to the dome', () => {
+test('the Deck 1 door hits play only with the player on Deck 1, never after a jump up to the dome', () => {
   const { level, events } = fakeLevel(true);
   const sounds: string[] = [];
   events.on('stairwell:sound', (e) => sounds.push(e.sound));
@@ -452,7 +479,7 @@ test('the Deck 1 door slams play only with the player on Deck 1, never after a j
   for (let i = 0; i < 200; i++) inst.update?.(0.05, { x: 4, y: 32, z: -12.2 });
   assert.equal(sounds.join(), '', 'nothing slams with the player in the Conservatory');
   for (let i = 0; i < 200; i++) inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
-  assert.ok(sounds.includes('stalkerHandSlamMetal') && sounds.includes('floodDoorSlam'), 'on Deck 1 the door is slammed');
+  assert.ok(sounds.includes('stairwellBulkheadHit') && sounds.includes('stairwellDebrisCrumble'), 'on Deck 1 the door is struck');
   inst.dispose();
 });
 
@@ -470,5 +497,25 @@ test('after the breach it roars in the doorway before it charges: a player who n
   }
   assert.ok(breachAt > 0 && caughtAt > 0, 'breached, then caught');
   assert.ok(caughtAt - breachAt >= BREACH_ROAR + 0.5, `${(caughtAt - breachAt).toFixed(2)} s from the breach to the catch`);
+  inst.dispose();
+});
+
+test('every sound the chase plays is one it lists, and its music stops on a catch, a reset and a fall', () => {
+  const { level, events } = fakeLevel(true);
+  const sounds = new Set<string>();
+  const music: string[] = [];
+  events.on('stairwell:sound', (e) => sounds.add(e.sound));
+  events.on('stairwell:music', (e) => music.push(e.cue));
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  // Stand at the foot: the hold, the breach, then caught.
+  for (let i = 0; i < 600; i++) inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
+  assert.equal(music.at(-1), 'stop', 'a catch stops the cue');
+  events.emit('level:reset', {});
+  assert.equal(music.at(-1), 'stop');
+  events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 8 });
+  events.emit('stairwell:deck9_reached', {});
+  for (let i = 0; i < 400; i++) inst.update?.(0.05, { x: 4, y: DECK_COUNT * DECK_HEIGHT, z: -6.4 });
+  assert.equal(music.at(-1), 'aftermath', 'the fall cuts to the drone');
+  for (const s of sounds) assert.ok((STAIRWELL_CHASE_SOUNDS as readonly string[]).includes(s), `${s} is listed`);
   inst.dispose();
 });

@@ -12,11 +12,13 @@ import {
   AudioSamplePlan,
   CHEM_ENCOUNTER_SAMPLES,
   KILL_CODE_SAMPLES,
+  STAIRWELL_ENCOUNTER_SAMPLES,
   isGameplaySample,
   FREIGHT_ENCOUNTER_SAMPLES,
   TERMINAL_MENU_SAMPLES,
 } from './audioSamplePlan.ts';
 import { AudioSampleStreamer } from './audioSampleStreamer.ts';
+import { STAIRWELL_CHASE_SOUNDS } from '../world/setpieces/stairwellChase.ts';
 
 const killsJson: unknown = JSON.parse(readFileSync(new URL('../data/kills.json', import.meta.url), 'utf8'));
 const roomFoleyJson: unknown = JSON.parse(readFileSync(new URL('../data/roomFoley.json', import.meta.url), 'utf8'));
@@ -215,4 +217,15 @@ test('a scripted kill prepares every recording the kill code plays itself, so th
   const labB = plan.resolve({ room: 'R03', flags: { rounds_done: true } });
   const all = new Set<string>([...labB.immediate, ...labB.upcoming]);
   for (const name of ['creature_glass_hit', 'blood_splat_glass', 'body_glass_hit']) assert.ok(all.has(name), `Lab B prepares ${name}`);
+});
+
+test('the Main Stairwell loads its footsteps and every sound its chase plays', () => {
+  for (const sound of STAIRWELL_CHASE_SOUNDS) assert.ok(STAIRWELL_ENCOUNTER_SAMPLES.includes(sound), `${sound} is in the stairwell bank`);
+  const level = readLevel('stairwell') as LevelData;
+  const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: true });
+  const s01 = plan.resolve({ room: 'S01', flags: {} });
+  const all = new Set<string>([...s01.immediate, ...s01.upcoming]);
+  // Grate steps are procedural, always there; the landings' recorded plate steps must load.
+  assert.ok(all.has('footPlate'), 'the landings ring as plate');
+  for (const sound of ['stairwellBulkheadHit', 'stairwellAlarm', 'stalkerStepGrate']) assert.ok(all.has(sound), `${sound} is ready in S01`);
 });

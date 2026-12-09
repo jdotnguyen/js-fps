@@ -66,7 +66,7 @@ export interface VoiceOptions {
   variant?: number;
   /** Start this many seconds from now, on the audio clock, so a hold moves it along with everything else. */
   delay?: number;
-  /** Play only a slice of the clip: start `offset` s in, for `duration` s (at rate 1), fading out at the end. */
+  /** Play only a slice of the clip: start `offset` s in, for `duration` s (at rate 1), fading out at the end. A `loop` starts `offset` s in (else at a random point). */
   offset?: number;
   duration?: number;
 }
@@ -910,7 +910,8 @@ export class AudioEngine {
   loop(name: SoundName, opts: VoiceOptions = {}): LoopHandle {
     const { source, gain, output, panner } = this.voice(name, opts, true);
     const buffer = source.buffer;
-    source.start(0, buffer ? this.rng.next() * buffer.duration : 0);
+    // From a random point, so two of a bed never phase; from `offset` when given (a music cue starts at its head).
+    source.start(0, buffer ? (opts.offset !== undefined ? Math.min(Math.max(0, opts.offset), buffer.duration) : this.rng.next() * buffer.duration) : 0);
     let stopped = false;
     const finishStop = (): void => {
       if (stopped) return;

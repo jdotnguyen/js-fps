@@ -187,6 +187,22 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
       assert.equal(level.setLight(`stair_d${d}_a`, 'off'), true, `stair_d${d}_a missing in built level`);
       assert.equal(level.setLight(`stair_d${d}_a`, 'steady'), true);
     }
+    // The collapsible flights and the riser boxes' parts are lifted out of the tower to latch: each is put back in the scene
+    // (ep03-stairwell-overhaul D7, the flights once missing). The level's group is what the session adds to the scene.
+    for (const cd of COLLAPSIBLE_FLIGHT_B_DECKS) {
+      const flight = level.group.getObjectByName(cd === 8 ? 'stairwell_flight_8b' : `stairwell_flight_${cd}b`);
+      assert.ok(flight, `Flight ${cd}B is in the scene`);
+      let top: THREE.Object3D = flight;
+      while (top.parent) top = top.parent;
+      assert.equal(top, level.group, `Flight ${cd}B hangs from the level`);
+    }
+    for (const part of ['appliance_door', 'appliance_housing', 'appliance_coil']) {
+      const found: THREE.Object3D[] = [];
+      level.group.traverse((o) => {
+        if (o.name === part) found.push(o);
+      });
+      assert.equal(found.length, RISER_DECKS.length, `every riser's ${part} is in the level`);
+    }
     for (const cp of data.checkpoints) {
       assert.equal(level.roomAt(new THREE.Vector3(cp.pos[0], cp.pos[1] + 0.5, cp.pos[2]))?.data.id, cp.room, `checkpoint ${cp.id} outside ${cp.room}`);
     }

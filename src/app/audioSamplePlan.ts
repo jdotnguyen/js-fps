@@ -149,9 +149,19 @@ export const FREIGHT_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 
 /** Episode 3 Main Stairwell vertical chase sample bank, registered with `S01`. */
 export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  // Every sound the chase plays (`STAIRWELL_CHASE_SOUNDS`; a test checks they are all here), and the kit's riser smash.
   'concourseMetalTear',
   'stalkerCatchRoar',
   'stalkerHandSlamMetal',
+  'stalkerStepGrate',
+  'stalkerAlertShriek',
+  'stalkerHitMetalRack',
+  'stairwellBulkheadHit',
+  'stairwellBreachBoom',
+  'stairwellDebrisCrumble',
+  'stairwellAlarm',
+  'stairwellChaseMusic',
+  'stairwellAftermathDrone',
   'floodDoorSlam',
   'powerDown',
 ];
@@ -276,6 +286,11 @@ function roomSurfaces(room: RoomData): Set<SurfaceMaterial> {
     else if (p.kit === 'floor_carpet') surfaces.add('rubber');
     // The dome's forest floor is a `soil` collider (ep03-conservatory-overhaul D6).
     else if (p.kit === 'conservatory_dome') surfaces.add('soil');
+    // The Main Stairwell's treads and landings are open grate on steel frames (ep03-stairwell-overhaul D7).
+    else if (p.kit === 'stairwell_tower') {
+      surfaces.add('grate');
+      surfaces.add('metal');
+    }
   }
   if (room.water) surfaces.add('water');
   if (surfaces.size === 0) surfaces.add('metal');

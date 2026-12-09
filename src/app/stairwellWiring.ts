@@ -3,15 +3,22 @@ import type { P3 } from '../ai/nav.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
-import type { StairwellGilesMove } from '../world/setpieces/stairwellChase.ts';
+import type { StairwellGilesMove, StairwellMusicCue } from '../world/setpieces/stairwellChase.ts';
 
 /**
  * Runtime session wiring for Episode 3's Main Stairwell chase (`stairwellChase`, openspec ep03-stairwell-overhaul).
  *
  * Plays positional reverberant shaft audio (pounding metal grates, electrical breaker pops, echoing Stalker roars with a
  * vertical shaft slapback copy), plays the panicked Giles/Okafor barks, and hands the session what it acts on: Giles's
- * lead run, the Deck 9 door, the collapse shot and the catch.
+ * lead run, the Deck 9 door, the collapse shot and the catch. Sounds Deck 1's alarm, the PA's countdown, the bulkhead's
+ * rumble through the view, and the chase's music (ep03-stairwell-overhaul D7).
  */
+
+/** A looping sound the wiring holds (the engine's `LoopHandle`). */
+export interface StairwellLoop {
+  setGain(value: number, timeConstant?: number): void;
+  stop(fadeSeconds?: number): void;
+}
 
 export interface StairwellAudioTarget {
   hasSound(name: SoundName): boolean;
@@ -31,6 +38,10 @@ export interface StairwellAudioTarget {
   ): void;
   /** Low-pass everything but speech for `seconds` (the engine's damage muffle), then open back up. */
   muffle?(seconds?: number, cutoff?: number): void;
+  loop?(
+    name: SoundName,
+    opts?: { bus?: 'sfx' | 'ambience' | 'music'; position?: THREE.Vector3; gain?: number; reverb?: number; offset?: number; refDistance?: number; occlude?: boolean },
+  ): StairwellLoop;
 }
 
 export interface StairwellWiringDeps {
@@ -54,7 +65,20 @@ export interface StairwellWiringDeps {
    * onto it; null, hand the view back.
    */
   onCollapseFrame?: (target: P3 | null) => void;
+  /** Shake the player's view (`amount` radians, dying over `seconds`); the player drops it under reduced motion. */
+  rumble?: (amount: number, seconds: number) => void;
 }
+
+/** Deck 1's alarm speaker, over the bulkhead, and its loop's gain. */
+const ALARM_AT = { x: -5.4, y: 3.3, z: -1.6 } as const;
+const ALARM_GAIN = 0.55;
+/**
+ * The chase cue (D7): its gain with the Stalker far behind and on the player's heels, its fade in, and how fast it rides
+ * between them. The drone after the fall, its gain and fade in; and the fade out of either when it stops.
+ */
+export const CHASE_MUSIC = { low: 0.32, high: 0.62, fadeIn: 0.4, ride: 0.6 } as const;
+export const AFTERMATH_MUSIC = { gain: 0.34, fadeIn: 2.5 } as const;
+const MUSIC_FADE_OUT = 2.0;
 
 /** Cutoff (Hz) of the ringing near-silence after the Flight 8B fall: dull enough to read as ears ringing, speech stays clear. */
 export const COLLAPSE_RING_CUTOFF = 380;
@@ -64,7 +88,47 @@ const SHAFT_ECHO_DELAY = 0.22;
 const SHAFT_ECHO_GAIN = 0.38;
 
 export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
-  const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, onCollapseFrame } = deps;
+  const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, onCollapseFrame, rumble } = deps;
+  let alarm: StairwellLoop | null = null;
+  let music: { cue: Exclude<StairwellMusicCue, 'stop'>; loop: StairwellLoop } | null = null;
+  let intensity = 0.5;
+  // The cue the chase last asked for: one asked for out of play (a jump's restore) starts with the chase's first tick.
+  let wanted: StairwellMusicCue = 'stop';
+
+  const stopMusic = (cut: boolean): void => {
+    music?.loop.stop(cut ? 0.05 : MUSIC_FADE_OUT);
+    music = null;
+  };
+  const playMusic = (cue: StairwellMusicCue, cut: boolean): void => {
+    wanted = cue;
+    if (cue === 'stop') return stopMusic(cut);
+    if (music?.cue === cue) return;
+    stopMusic(cut);
+    const name = cue === 'chase' ? 'stairwellChaseMusic' : 'stairwellAftermathDrone';
+    if (!isPlaying() || !audio.loop || !audio.hasSound(name)) return;
+    // From its head: the cue opens on its first hit.
+    const loop = audio.loop(name, { bus: 'music', gain: 0, offset: 0 });
+    const target = cue === 'chase' ? CHASE_MUSIC.low + (CHASE_MUSIC.high - CHASE_MUSIC.low) * intensity : AFTERMATH_MUSIC.gain;
+    loop.setGain(target, (cue === 'chase' ? CHASE_MUSIC.fadeIn : AFTERMATH_MUSIC.fadeIn) / 3);
+    music = { cue, loop };
+  };
+  const setAlarm = (on: boolean): void => {
+    if (!on) {
+      alarm?.stop(0.4);
+      alarm = null;
+      return;
+    }
+    if (alarm || !isPlaying() || !audio.loop || !audio.hasSound('stairwellAlarm')) return;
+    alarm = audio.loop('stairwellAlarm', {
+      bus: 'sfx',
+      position: new THREE.Vector3(ALARM_AT.x, ALARM_AT.y, ALARM_AT.z),
+      gain: 0,
+      reverb: 0.6,
+      refDistance: 4,
+      occlude: false,
+    });
+    alarm.setGain(ALARM_GAIN, 0.1);
+  };
 
   events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
 
@@ -81,17 +145,18 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
         gain,
         reverb,
         ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
+        ...(cue.delay ? { delay: cue.delay } : {}),
         ...(pos && isStalker ? { refDistance: STALKER_REF_DISTANCE } : {}),
         occlude: false,
       });
       // Add a band-limited vertical shaft echo copy for roars and heavy metallic impacts
-      if (pos && (isStalker || cue.sound === 'concourseMetalTear' || cue.sound === 'floodDoorSlam')) {
+      if (pos && (isStalker || cue.sound === 'concourseMetalTear' || cue.sound === 'floodDoorSlam' || cue.sound === 'stairwellBulkheadHit' || cue.sound === 'stairwellBreachBoom')) {
         audio.play(cue.sound, {
           bus: 'sfx',
           position: new THREE.Vector3(pos.x * 0.5, pos.y + 6.0, pos.z * 0.5),
           gain: gain * SHAFT_ECHO_GAIN,
           reverb: Math.min(1, reverb + 0.15),
-          delay: SHAFT_ECHO_DELAY,
+          delay: SHAFT_ECHO_DELAY + (cue.delay ?? 0),
           cutoff: 1900,
           rate: (cue.rate ?? 1) * 0.96,
           ...(isStalker ? { refDistance: STALKER_REF_DISTANCE } : {}),
@@ -102,6 +167,19 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
     events.on('stairwell:bark', ({ id }) => {
       if (!isPlaying()) return;
       sayLine?.(id);
+    }),
+    events.on('stairwell:pa', ({ id }) => {
+      if (isPlaying()) sayLine?.(id);
+    }),
+    events.on('stairwell:alarm', ({ on }) => setAlarm(on)),
+    events.on('stairwell:rumble', ({ amount, seconds }) => {
+      if (isPlaying()) rumble?.(amount, seconds);
+    }),
+    events.on('stairwell:music', ({ cue, cut }) => playMusic(cue, Boolean(cut))),
+    events.on('stairwell:music_intensity', ({ value }) => {
+      intensity = Math.min(1, Math.max(0, value));
+      if (wanted === 'chase' && !music) playMusic('chase', false);
+      if (music?.cue === 'chase') music.loop.setGain(CHASE_MUSIC.low + (CHASE_MUSIC.high - CHASE_MUSIC.low) * intensity, CHASE_MUSIC.ride / 3);
     }),
     events.on('stairwell:collapse_frame', ({ active, target }) => {
       if (active && target && isPlaying()) onCollapseFrame?.(target);
@@ -125,5 +203,7 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
 
   return () => {
     for (const off of unsubs) off();
+    setAlarm(false);
+    stopMusic(true);
   };
 }

@@ -124,6 +124,16 @@ export class HitFlinch {
     }
   }
 
+  /**
+   * A ground shake with no blow (a door struck below, ep03-stairwell-overhaul D7): the noise shake only, `amount` radians
+   * dying over `seconds`. None with reduced motion; never smaller than a shake already running.
+   */
+  rumble(amount: number, seconds: number, reducedMotion: boolean): void {
+    if (reducedMotion || amount <= 0 || seconds <= 0 || amount <= this.shakeNow()) return;
+    this.shake = amount;
+    this.shakeTime = this.shakeLeft = seconds;
+  }
+
   update(dt: number): void {
     if (dt <= 0) return;
     this.time += dt;

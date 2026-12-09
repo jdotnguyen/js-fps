@@ -84,3 +84,63 @@ test('the collapse shot locks and releases through onCollapseFrame, and the ring
   assert.deepEqual(frames, ['4.8,29.4,0', null, null]);
   dispose();
 });
+
+test("Deck 1's alarm, the PA, the rumble and the chase's music start and stop with the chase, and none outlives dispose", () => {
+  const events = new EventBus();
+  let playing = true;
+  const loops: Array<{ name: string; offset?: number; gains: number[]; stopped: boolean }> = [];
+  const said: string[] = [];
+  const shakes: number[] = [];
+  const audio: StairwellAudioTarget = {
+    hasSound: () => true,
+    play() {},
+    loop(name, opts) {
+      const l = { name, ...(opts?.offset !== undefined ? { offset: opts.offset } : {}), gains: [] as number[], stopped: false };
+      loops.push(l);
+      return { setGain: (v) => void l.gains.push(v), stop: () => void (l.stopped = true) };
+    },
+  };
+  const live = (name: string) => loops.filter((l) => l.name === name && !l.stopped);
+  const dispose = wireStairwellChase({
+    events,
+    audio,
+    isPlaying: () => playing,
+    reducedFlashing: () => false,
+    sayLine: (id) => said.push(id),
+    rumble: (amount) => shakes.push(amount),
+  });
+
+  events.emit('stairwell:alarm', { on: true });
+  events.emit('stairwell:alarm', { on: true });
+  assert.equal(live('stairwellAlarm').length, 1, 'one alarm loop');
+  events.emit('stairwell:pa', { id: 'chase_pa_60' });
+  events.emit('stairwell:rumble', { amount: 0.01, seconds: 0.4 });
+  assert.deepEqual(said, ['chase_pa_60']);
+  assert.deepEqual(shakes, [0.01]);
+  events.emit('stairwell:alarm', { on: false });
+  assert.equal(live('stairwellAlarm').length, 0, 'the alarm stops with Deck 1');
+
+  events.emit('stairwell:music', { cue: 'chase' });
+  assert.equal(live('stairwellChaseMusic').length, 1);
+  assert.equal(live('stairwellChaseMusic')[0]!.offset, 0, 'the cue starts at its head');
+  events.emit('stairwell:music_intensity', { value: 1 });
+  events.emit('stairwell:music', { cue: 'chase' });
+  assert.equal(loops.filter((l) => l.name === 'stairwellChaseMusic').length, 1, 'asked again, it plays on');
+  events.emit('stairwell:music', { cue: 'aftermath', cut: true });
+  assert.equal(live('stairwellChaseMusic').length, 0, 'cut as the flight falls');
+  assert.equal(live('stairwellAftermathDrone').length, 1);
+  events.emit('stairwell:music', { cue: 'stop', cut: true });
+  assert.equal(live('stairwellAftermathDrone').length, 0);
+
+  // A jump's restore asks for the cue out of play: it starts with the chase's first tick in play.
+  playing = false;
+  events.emit('stairwell:music', { cue: 'chase' });
+  assert.equal(live('stairwellChaseMusic').length, 0);
+  playing = true;
+  events.emit('stairwell:music_intensity', { value: 0.5 });
+  assert.equal(live('stairwellChaseMusic').length, 1);
+
+  events.emit('stairwell:alarm', { on: true });
+  dispose();
+  assert.equal(loops.filter((l) => !l.stopped).length, 0, 'dispose stops every loop');
+});

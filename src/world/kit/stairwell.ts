@@ -7,6 +7,7 @@ import {
   FLIGHT_Z_SOUTH,
   buildStairwellTower,
   stairwellTowerCollision,
+  stairwellAlarmLightSlots,
   stairwellTowerLightSlots,
   stairwellTowerWaypoints,
   type CollapsibleFlightDeck,
@@ -144,6 +145,10 @@ const stairwellTowerPiece: PieceDef = {
         ...(emissive ? { emissive } : {}),
       });
     }
+
+    // Deck 1's alarm lights, after the deck slots (S01.json's two alarm lights claim them; ep03-stairwell-overhaul D7).
+    // Plain fills, no cone: a coned slot without a shadow spot never takes a fill light.
+    for (const slot of stairwellAlarmLightSlots()) b.light(slot.pos, 'wall', 0);
 
     // 4. Latched Rapier trunk-riser sub-parts on the inner shaft column (mass-scaled N·s impulses into the 7m x 9m void!)
     tower.root.updateMatrixWorld(true);

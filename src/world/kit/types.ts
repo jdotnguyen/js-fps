@@ -397,9 +397,13 @@ export class PieceBuilder {
     return object;
   }
 
-  /** Register a latched loose physics sub-prop (vent grate, wall service panel). Marks `spec.object` dynamic. */
+  /**
+   * Register a latched loose physics sub-prop (vent grate, wall service panel). Marks `spec.object` dynamic and puts it in
+   * the piece unless it is already in it: a piece may mark a whole tree dynamic and lift the object out of it first (the
+   * stairwell's collapsible flights, ep03-stairwell-overhaul D7).
+   */
   latchedProp(spec: LatchedPropSpec): void {
-    if (!spec.object.userData.dynamic) this.dynamic(spec.object);
+    if (!spec.object.userData.dynamic || !spec.object.parent) this.dynamic(spec.object);
     this.latchedPropList.push(spec);
   }
 

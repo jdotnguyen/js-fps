@@ -69,3 +69,23 @@ The Stalker model and its materials SHALL be pre-warmed during level loading so 
 #### Scenario: Stalling on the stairs triggers a lethal catch instead of a softlock
 - **WHEN** the player stops climbing during the active stairwell chase and allows the Stalker to close within catch reach
 - **THEN** the Stalker catches the player, presents the Episode 3 death and checkpoint-restart screen, and never runs past the player or collapses `Flight 8B` while the player is below Deck 9
+
+### Requirement: The bulkhead countdown and the sound of the climb
+While the player is on Deck 1 before the breach, the bulkhead SHALL start at 80% integrity and lose 20% with each Stalker hit until it breaks at 0%. Each hit SHALL be heard as a deep boom with debris crumbling down the wall around the door and a small camera rumble that reduced motion removes, and the breach SHALL be the loudest. Red alarm lights, an alarm and station PA announcements SHALL run on Deck 1 through the hold. The player's, Giles's and the Stalker's footsteps SHALL be heard on the stairs, and the Stalker SHALL stay visible as a dimly lit shape below the player in the dark decks.
+
+#### Scenario: The door counts down to the breach
+- **WHEN** the player stays on Deck 1 after the opening scene
+- **THEN** the terminal reads 80, 60, 40 and 20% with a boom, falling debris and a PA announcement at each hit, the red alarm lights turn on Deck 1, and the door breaks at the fifth reading as the Stalker comes through
+
+#### Scenario: Climbing early still breaks the door
+- **WHEN** the player climbs onto Deck 2 before the countdown ends
+- **THEN** the bulkhead breaks at once and the chase begins
+
+#### Scenario: Footsteps on the grate
+- **WHEN** the player, Giles or the Stalker climbs a flight
+- **THEN** each one's steps are heard on the metal grate
+
+#### Scenario: The Stalker below in the dark
+- **WHEN** the player looks down the shaft at the Stalker climbing through decks whose power it has cut
+- **THEN** its body is dimly lit and readable, and its light was in the scene from load so no shader compiles in play
+

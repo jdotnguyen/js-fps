@@ -39,7 +39,27 @@ export interface StairwellSoundCue {
   gain?: number;
   rate?: number;
   reverb?: number;
+  /** Seconds before it plays. */
+  delay?: number;
 }
+
+/** Every sound the chase plays itself: the stairwell's sample bank must hold them all (a test checks). */
+export const STAIRWELL_CHASE_SOUNDS = [
+  'concourseMetalTear',
+  'stalkerCatchRoar',
+  'stalkerHandSlamMetal',
+  'stalkerStepGrate',
+  'stalkerAlertShriek',
+  'stalkerHitMetalRack',
+  'stairwellBulkheadHit',
+  'stairwellBreachBoom',
+  'stairwellDebrisCrumble',
+  'floodDoorSlam',
+] as const satisfies readonly SoundName[];
+export type StairwellChaseSound = (typeof STAIRWELL_CHASE_SOUNDS)[number];
+
+/** The chase's music (D7): the chase cue, the drone after the fall, or none. `cut` stops the one playing dead. */
+export type StairwellMusicCue = 'chase' | 'aftermath' | 'stop';
 
 export interface StairwellRestorePayload {
   state: Exclude<StairwellChaseState, 'caught'>;
@@ -81,6 +101,15 @@ declare module '../../core/events.ts' {
     'stairwell:collapse_frame': { active: boolean; target?: P3 };
     /** The ringing near-silence after the fall: everything but speech low-passed for `seconds`, before Giles speaks. */
     'stairwell:ring': { seconds: number };
+    /** Deck 1's alarm (D7): its loop sounding, while its red lights run. */
+    'stairwell:alarm': { on: boolean };
+    /** A station PA announcement (D7), a line id. */
+    'stairwell:pa': { id: string };
+    /** A ground shake through the player's view (D7): `amount` radians for `seconds`; the session drops it with reduced motion. */
+    'stairwell:rumble': { amount: number; seconds: number };
+    'stairwell:music': { cue: StairwellMusicCue; cut?: boolean };
+    /** How close the Stalker is, 0 (far) to 1 (on the player), a few times a second in the chase: the cue rides with it. */
+    'stairwell:music_intensity': { value: number };
   }
 }
 
@@ -102,13 +131,33 @@ export const RISER_CIRCUITS: Readonly<Record<RiserDeck, readonly number[]>> = {
   7: [8],
 };
 
-/** Seconds with the player on Deck 1 before the bulkhead gives (D3), and its terminal's integrity through the slams. */
-export const BREACH_AFTER = 3.5;
+/**
+ * The bulkhead countdown (D7): its integrity as the hold begins, what each of the Stalker's hits takes, and the seconds
+ * between hits (room for the PA's reading of each). The hit that takes it to 0 breaks it.
+ */
 export const DOOR_START_INTEGRITY = 80;
-const DOOR_SLAMS: ReadonlyArray<{ at: number; integrity: number }> = [
-  { at: 1.2, integrity: 55 },
-  { at: 2.4, integrity: 25 },
+export const BULKHEAD_HIT_DAMAGE = 20;
+export const BULKHEAD_HIT_INTERVAL = 3;
+/** Seconds with the player on Deck 1 before the bulkhead gives. */
+export const BREACH_AFTER = (DOOR_START_INTEGRITY / BULKHEAD_HIT_DAMAGE) * BULKHEAD_HIT_INTERVAL;
+/** The PA's reading after a hit, by the integrity it leaves (D7). The opening scene's own line read the 80%. */
+export const PA_READINGS: Readonly<Record<number, string>> = { 60: 'chase_pa_60', 40: 'chase_pa_40', 20: 'chase_pa_20' };
+export const PA_BREACH = 'chase_pa_breach';
+/** A hit's camera rumble and the breach's (radians of shake, seconds): small ones. */
+export const HIT_RUMBLE = { amount: 0.011, seconds: 0.45 } as const;
+export const BREACH_RUMBLE = { amount: 0.028, seconds: 0.9 } as const;
+/** Where a hit shakes debris loose: along the wall over and beside the bulkhead, falling out from it. */
+const DEBRIS_SPOTS: readonly P3[] = [
+  { x: -5.72, y: 3.25, z: -2.9 },
+  { x: -5.72, y: 3.4, z: -1.6 },
+  { x: -5.72, y: 3.25, z: -0.3 },
 ];
+/** Deck 1's red alarm lights (`S01.json`, D7): on through the hold, out with Deck 1's power. */
+export const ALARM_LIGHT_IDS = ['stair_alarm_a', 'stair_alarm_b'] as const;
+/** The Stalker's carried light (D7): dim, short and shadowless, at its chest, so it reads in the decks it has darkened. */
+export const STALKER_GLOW = { color: 0xa9bccc, intensity: 7, distance: 4.5, height: 1.25 } as const;
+/** Seconds between the chase cue's intensity updates. */
+const MUSIC_INTENSITY_INTERVAL = 0.25;
 /** The Stalker stands roaring in the broken doorway this long before it charges: the player's moment to run. */
 export const BREACH_ROAR = 1.4;
 /** Where the Stalker comes through the bulkhead (inside the door at x = -5.88). */
@@ -463,9 +512,11 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       let pusher: SetPiecePusher | null = null;
       let actors: SetPieceActors | null = null;
 
-      // The bulkhead hold: seconds with the player on Deck 1, and the slams taken.
+      // The bulkhead hold: seconds with the player on Deck 1, the hits taken, and whether Deck 1's alarm is sounding.
       let holdClock = 0;
-      let slams = 0;
+      let hits = 0;
+      let alarmOn = false;
+      let musicTimer = 0;
 
       // The Stalker: how far along its way it is, the leg it is running, the riser it is striking.
       let stalker: Stalker | null = null;
@@ -503,6 +554,20 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       room.add(sparks.points);
       sparks.points.visible = true;
       onFirstDraw(sparks.points, () => sparks.clear());
+      // The Stalker's light (D7) hangs where play never hides it, and is always in the scene, dark while it waits: the
+      // scene's light count never changes (render-lighting).
+      const glow = new THREE.PointLight(STALKER_GLOW.color, 0, STALKER_GLOW.distance, 2);
+      glow.name = 'stairwell_stalker_glow';
+      glow.castShadow = false;
+      const glowParent = level.stageGroup?.() ?? room;
+      glowParent.add(glow);
+      const placeGlow = (lit: boolean): void => {
+        if (lit) {
+          room.localToWorld(glow.position.set(stalkerPos.x, stalkerPos.y + STALKER_GLOW.height, stalkerPos.z));
+          glowParent.worldToLocal(glow.position);
+        } else glow.position.set(PARKED.x, PARKED.y, PARKED.z);
+        glow.intensity = lit ? STALKER_GLOW.intensity : 0;
+      };
       let stalkerWarmed = false;
       const hinge = new THREE.Vector3();
       const lookAt = new THREE.Vector3();
@@ -511,8 +576,33 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       let fallingFlight: THREE.Object3D | null = null;
       const tmp = new THREE.Vector3();
 
-      const emitSound = (sound: SoundName, at?: P3, gain = 0.85, rate = 1): void => {
-        level.events.emit('stairwell:sound', { sound, ...(at ? { at: { x: at.x, y: at.y, z: at.z } } : {}), gain, rate, reverb: 0.72 });
+      const emitSound = (sound: StairwellChaseSound, at?: P3, gain = 0.85, rate = 1, delay = 0): void => {
+        level.events.emit('stairwell:sound', { sound, ...(at ? { at: { x: at.x, y: at.y, z: at.z } } : {}), gain, rate, reverb: 0.72, ...(delay > 0 ? { delay } : {}) });
+      };
+
+      const setAlarm = (on: boolean): void => {
+        if (alarmOn === on) return;
+        alarmOn = on;
+        for (const id of ALARM_LIGHT_IDS) level.setLight?.(id, on ? 'alarm' : 'off', undefined, on ? 1 : 0);
+        level.events.emit('stairwell:alarm', { on });
+      };
+
+      /** Debris shaken off the wall around the bulkhead: chunks falling out and down, and their crumble after the boom. */
+      const shakeDebris = (count: number): void => {
+        for (const at of DEBRIS_SPOTS) {
+          level.events.emit('fx:debris', { x: at.x, y: at.y, z: at.z, dx: 1, dy: -0.35, dz: 0, count, speed: 1.4, embers: false });
+        }
+        emitSound('stairwellDebrisCrumble', DEBRIS_SPOTS[1], 0.85, 1, 0.22);
+      };
+
+      /** One of the Stalker's hits on the bulkhead (D7): the boom, the crumble, the rumble, the terminal and the PA. */
+      const hitBulkhead = (integrity: number): void => {
+        level.events.emit('stairwell:door_integrity', { integrity });
+        emitSound('stairwellBulkheadHit', BULKHEAD, 1.0);
+        shakeDebris(10);
+        level.events.emit('stairwell:rumble', { ...HIT_RUMBLE });
+        const line = PA_READINGS[integrity];
+        if (line) level.events.emit('stairwell:pa', { id: line });
       };
 
       const setDeckLights = (deck: number, pattern: 'steady' | 'off', power?: number): void => {
@@ -611,6 +701,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       const killDeck = (deck: number, instant: boolean): void => {
         if (deck < 1 || deck > DECK_COUNT || killedDecks.has(deck)) return;
         killedDecks.add(deck);
+        // Deck 1's alarm runs on Deck 1's power.
+        if (deck === 1) setAlarm(false);
         if (instant) {
           dimming.delete(deck);
           setDeckLights(deck, 'off', 0);
@@ -703,9 +795,17 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         else stalker?.gait.placeAt(BREACH_POINT, Math.atan2(1, 0));
         ensurePusher();
         if (!instant) {
-          emitSound('concourseMetalTear', BULKHEAD, 1.0);
-          emitSound('stalkerCatchRoar', { x: BREACH_POINT.x, y: 1.6, z: BREACH_POINT.z }, 0.95);
+          // The biggest boom of the hold, the door tearing away, the roar (D7).
+          emitSound('stairwellBreachBoom', BULKHEAD, 1.0);
+          emitSound('concourseMetalTear', BULKHEAD, 0.9, 1, 0.12);
+          emitSound('stalkerCatchRoar', { x: BREACH_POINT.x, y: 1.6, z: BREACH_POINT.z }, 0.95, 1, 0.45);
+          level.events.emit('fx:debris', { x: BULKHEAD.x + 0.3, y: 1.6, z: BULKHEAD.z, dx: 1, dy: 0.25, dz: 0, count: 90, speed: 5, embers: false });
+          shakeDebris(16);
+          level.events.emit('stairwell:rumble', { ...BREACH_RUMBLE });
+          level.events.emit('stairwell:pa', { id: PA_BREACH });
         }
+        level.events.emit('stairwell:music', { cue: 'chase' });
+        musicTimer = 0;
         // Giles goes as soon as the door does.
         gilesThink = 0;
       };
@@ -716,6 +816,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         striking = null;
         level.events.emit('stairwell:collapse_8b', { instant });
         enterState('collapsed', instant);
+        // The chase cue cuts dead as the flight shears; the drone holds Deck 9 after (D7).
+        level.events.emit('stairwell:music', instant ? { cue: 'stop', cut: true } : { cue: 'aftermath', cut: true });
         if (instant) {
           falling = false;
           bottomCrashed = true;
@@ -819,7 +921,9 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         dimming.clear();
         knockedProps.clear();
         holdClock = 0;
-        slams = 0;
+        hits = 0;
+        setAlarm(false);
+        level.events.emit('stairwell:music', { cue: 'stop', cut: true });
         striking = null;
         surge = 0;
         roar = 0;
@@ -951,16 +1055,18 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           setGilesLead(true);
           level.events.emit('stairwell:giles_move', { track: [GILES_START], speed: GILES_SPEED, watch: BULKHEAD, instant: true });
         }
-        if (holdClock === 0) level.events.emit('stairwell:door_integrity', { integrity: DOOR_START_INTEGRITY });
-        holdClock += dt;
-        const slam = DOOR_SLAMS[slams];
-        if (slam && holdClock >= slam.at) {
-          slams++;
-          level.events.emit('stairwell:door_integrity', { integrity: slam.integrity });
-          emitSound('stalkerHandSlamMetal', BULKHEAD, 0.85);
-          emitSound('floodDoorSlam', BULKHEAD, 0.7);
+        if (holdClock === 0) {
+          level.events.emit('stairwell:door_integrity', { integrity: DOOR_START_INTEGRITY });
+          setAlarm(true);
         }
-        if (holdClock >= BREACH_AFTER) breach(false);
+        holdClock += dt;
+        // A hit every interval, each taking its share of the door, until one breaks it (D7).
+        while (state === 'deck1_hold' && holdClock >= (hits + 1) * BULKHEAD_HIT_INTERVAL) {
+          hits++;
+          const integrity = DOOR_START_INTEGRITY - hits * BULKHEAD_HIT_DAMAGE;
+          if (integrity > 0) hitBulkhead(integrity);
+          else breach(false);
+        }
       };
 
       const stepChase = (dt: number, playerFeet: Readonly<P3> | null): void => {
@@ -1001,6 +1107,12 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         } else path.sample(stalkerS, stalkerPos);
         pusher?.update({ x: stalkerPos.x, y: stalkerPos.y, z: stalkerPos.z }, STALKER_PUSHER_HEIGHT);
 
+        musicTimer -= dt;
+        if (musicTimer <= 0) {
+          musicTimer = MUSIC_INTENSITY_INTERVAL;
+          level.events.emit('stairwell:music_intensity', { value: THREE.MathUtils.clamp(1 - (playerS - stalkerS - 4) / 14, 0, 1) });
+        }
+
         stepTimer -= dt;
         if (!stalker && stepTimer <= 0) {
           // No body to step: its footfalls on the grates by the clock.
@@ -1037,6 +1149,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       const caught = (playerFeet: Readonly<P3>): void => {
         striking = null;
         enterState('caught');
+        level.events.emit('stairwell:music', { cue: 'stop' });
         const chest = new THREE.Vector3(playerFeet.x, playerFeet.y + 1.2, playerFeet.z);
         if (stalker) stalker.gait.lunge(chest);
         emitSound('stalkerCatchRoar', { x: stalkerPos.x, y: stalkerPos.y + 1.4, z: stalkerPos.z }, 1.0);
@@ -1087,6 +1200,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           } else if (state === 'chase') stepChase(dt, feet);
           else if (state === 'caught') stalker?.update(dt);
           else if (state === 'collapsed' && falling) stepFall(dt);
+          // Its light rides with it while it is in the shaft (D7).
+          placeGlow((state === 'chase' || state === 'caught' || (state === 'collapsed' && falling)) && stalkerPos.y > PARKED.y + 1);
         },
         reset,
         dispose() {
@@ -1095,6 +1210,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           if (framing) level.events.emit('stairwell:collapse_frame', { active: false });
           framing = false;
           sparks.dispose();
+          glow.removeFromParent();
+          glow.dispose();
           dropPusher();
           for (const off of unsubs) off();
           unsubs.length = 0;

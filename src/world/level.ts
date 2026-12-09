@@ -1578,6 +1578,7 @@ export class Level implements World, CaptureHost {
       materials: this.deps.materials,
       events: this.deps.events,
       roomGroup: (id) => this.roomGroup(id),
+      stageGroup: () => this.group,
       anchor: (id) => this.anchor(id),
       navGraph: () => this.navGraph(),
       colliders: this.collision,

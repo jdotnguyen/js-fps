@@ -23,6 +23,11 @@ export interface SetPieceLevel {
   readonly events: EventBus;
   /** A room's built group, its static meshes already merged. Null when the level has no such room. */
   roomGroup(id: string): THREE.Group | null;
+  /**
+   * The level's own group, which play never hides (a room's group is hidden out of view): for a set piece's real lights,
+   * which must stay in the scene so its light count never changes (render-lighting).
+   */
+  stageGroup?(): THREE.Group;
   /** Named anchor lookup (optional for minimal test handles). */
   anchor?(id: string): { pos: THREE.Vector3; yaw: number } | null;
   /** Live room navigation graph (optional for minimal test handles). */
