@@ -38,6 +38,7 @@ import { LightPool, type PooledSlot } from './lightPool.ts';
 import { ShadowPool, type ShadowAtlasBudget } from './shadowPool.ts';
 import { FogVolumeState, type FogLightInput, type VolumetricFogQuality } from '../render/volumetricFog.ts';
 import { SmokeLayers } from '../render/smokeLayers.ts';
+import { roomExposure } from '../render/eyeAdaptation.ts';
 import { CharredMaterials, charPiece } from './kit/charred.ts';
 import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import type { LightBudget } from './world.ts';
@@ -144,7 +145,25 @@ export interface LevelDeps {
   highlights?: ReadonlySet<string>;
 }
 
-export const AMBIENT: Record<AmbientPreset, { sky: number; ground: number; intensity: number; keyColor: number; keyIntensity: number }> = {
+/**
+ * An ambient preset. `exposure` scales eye adaptation's key while the player is in the room (1 when unset), so a room
+ * meant to read brighter than the station's neutral, such as the conservatory, is not adapted back down to it.
+ * `ownCircuit` keeps the preset under backup power instead of `BACKUP_AMBIENT` (a room on its own supply).
+ */
+export interface AmbientLook {
+  sky: number;
+  ground: number;
+  intensity: number;
+  keyColor: number;
+  keyIntensity: number;
+  exposure?: number;
+  ownCircuit?: boolean;
+}
+
+/** Eye adaptation key scale of a preset: 1 (the station's neutral) unless the preset sets `exposure`. */
+export const ambientExposure = (look: Pick<AmbientLook, 'exposure'>): number => look.exposure ?? 1;
+
+export const AMBIENT: Record<AmbientPreset, AmbientLook> = {
   normal: { sky: 0x8fb0bd, ground: 0x0e1215, intensity: 0.22, keyColor: 0x88a9bd, keyIntensity: 0.28 },
   emergency: { sky: 0xb04a3a, ground: 0x120606, intensity: 0.16, keyColor: 0xa85040, keyIntensity: 0.22 },
   flooded: { sky: 0x2f7a80, ground: 0x031012, intensity: 0.24, keyColor: 0x4a9ca6, keyIntensity: 0.26 },
@@ -157,7 +176,10 @@ export const AMBIENT: Record<AmbientPreset, { sky: number; ground: number; inten
   gallery: { sky: 0x9ea6ab, ground: 0x0d0f11, intensity: 0.12, keyColor: 0xa4adb3, keyIntensity: 0.16 },
   // Conservatory dome (ep03-conservatory-overhaul D3): the grow-light sun's warm white from above and green bounce from the
   // forest below. It carries the dome on every tier, Low included, where no sun shadow and no volumetric light help.
-  conservatory: { sky: 0xffefd0, ground: 0x6f7142, intensity: 3.4, keyColor: 0xffe4b8, keyIntensity: 2.6 },
+  // The dome's grow lights and climate plant run on their own circuit, so the station's backup power (Episode 3 starts
+  // on it) leaves this ambient as it is; its own exposure keeps eye adaptation from pulling the sanctuary back down
+  // to the station's neutral grey (playtest bug 5).
+  conservatory: { sky: 0xffefd0, ground: 0x8a8752, intensity: 3.4, keyColor: 0xffe4b8, keyIntensity: 2.6, exposure: 2.6, ownCircuit: true },
 };
 /** Ambient under backup power (station-power spec): darker than `emergency`, with no red. */
 export const BACKUP_AMBIENT = { sky: 0x3a3630, ground: 0x040404, intensity: 0.06, keyColor: 0x4a443c, keyIntensity: 0.08 };
@@ -206,7 +228,7 @@ interface RoomRuntime {
   ticks: Array<(t: number, dt: number, eye?: THREE.Vector3) => void>;
   staticMeshes: THREE.Mesh[];
   merger: AoMergeBuilder;
-  ambient: { sky: THREE.Color; ground: THREE.Color; intensity: number; keyColor: THREE.Color; keyIntensity: number };
+  ambient: { sky: THREE.Color; ground: THREE.Color; intensity: number; keyColor: THREE.Color; keyIntensity: number; exposure: number; ownCircuit: boolean };
   fog: THREE.Color;
   fogDensity: number;
   visible: boolean;
@@ -617,7 +639,11 @@ export class Level implements World, CaptureHost {
     intensity: BACKUP_AMBIENT.intensity,
     keyColor: new THREE.Color(BACKUP_AMBIENT.keyColor),
     keyIntensity: BACKUP_AMBIENT.keyIntensity,
+    exposure: 1,
+    ownCircuit: false,
   };
+  /** Eye adaptation key scale, eased toward the current room's (`AmbientLook.exposure`) with the rest of its ambient. */
+  private exposure = 1;
   private readonly scratch2 = new THREE.Vector3();
   private feetY = 0;
   /** Scene-specific behaviour attached once the rooms are built (`setpieces/index.ts`). */
@@ -1093,6 +1119,8 @@ export class Level implements World, CaptureHost {
         intensity: preset.intensity,
         keyColor: new THREE.Color(preset.keyColor),
         keyIntensity: preset.keyIntensity,
+        exposure: ambientExposure(preset),
+        ownCircuit: preset.ownCircuit === true,
       },
       fog: new THREE.Color(r.atmosphere?.fog ?? DEFAULT_FOG),
       fogDensity: r.atmosphere?.fogDensity ?? DEFAULT_FOG_DENSITY,
@@ -3523,7 +3551,7 @@ export class Level implements World, CaptureHost {
       ext.uMistDensity.value += (mist - ext.uMistDensity.value) * k;
       if (ext.uMistDensity.value < 1e-4) ext.uMistDensity.value = 0;
       ext.uMistColor.value.copy(fog instanceof THREE.FogExp2 ? fog.color : cur.fog);
-      const amb = this.powerState === 'backup' ? this.backupAmbient : cur.ambient;
+      const amb = this.powerState === 'backup' && !cur.ambient.ownCircuit ? this.backupAmbient : cur.ambient;
       // Bounce light (room-light-response D5): with a capture, the probe carries `w` of the preset and the hemisphere the rest.
       const sh = this.roomSh.get(cur.data.id);
       const w = sh ? this.bounceShare : 0;
@@ -3535,6 +3563,8 @@ export class Level implements World, CaptureHost {
       this.hemi.intensity += (amb.intensity * (1 - w) - this.hemi.intensity) * k;
       this.keyFill.color.lerp(amb.keyColor, k);
       this.keyFill.intensity += (amb.keyIntensity - this.keyFill.intensity) * k;
+      this.exposure += (amb.exposure - this.exposure) * k;
+      roomExposure.value = this.exposure;
     }
 
     // Light pool: slots of visible rooms, current room first; shadow lights to what is in view.
@@ -3718,6 +3748,7 @@ export class Level implements World, CaptureHost {
     this.offs.length = 0;
     // The exterior whiteout is shared with every exterior shader (a cutscene's sea too): clear it with the level.
     exteriorUniforms.uMistDensity.value = 0;
+    roomExposure.value = 1; // shared with the post chain, like the whiteout
     for (const src of this.highlightSources.values()) for (const part of src.parts) part.geometry.dispose();
     this.highlightSources.clear();
     for (const piece of this.setPieces) piece.dispose();

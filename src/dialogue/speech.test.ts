@@ -335,3 +335,24 @@ test('a line said through a wall tells the hearing function; an unmarked one doe
   assert.ok(seen.includes('wall'));
   assert.ok(seen.includes(undefined));
 });
+
+// ep03-conservatory-overhaul playtest bug 10: "Mist's dying" waited behind a story line and was said after the mist had
+// gone. A line given `stillValid` is asked again before it starts, and dropped when its moment has passed.
+test('a queued line whose condition no longer holds is dropped, not played late; one that still holds plays', async () => {
+  const { sm, log } = setup();
+  sm.say('story_a');
+  let holds = true;
+  const stale = sm.say('hint_a', { stillValid: () => holds });
+  run(sm, 0.5);
+  holds = false;
+  run(sm, 2);
+  assert.ok(log.includes('drop hint_a'), 'the stale hint is dropped');
+  assert.ok(!log.includes('start hint_a'), 'and never said');
+  assert.equal(await stale.done, 'dropped');
+
+  sm.say('story_b');
+  const fresh = sm.say('hint_a', { stillValid: () => true });
+  run(sm, 4);
+  assert.ok(log.includes('start hint_a'), 'a hint that still fits plays after the story line');
+  assert.equal(await fresh.done, 'finished');
+});

@@ -201,15 +201,90 @@ describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', 
     dispose();
   });
 
-  it('chains the entry lines in order', async () => {
+  // Playtest bug 10: a hint carries its condition to the speech manager, which asks it again before saying it late.
+  it("hands a hint's condition to the line, so a stale one can be dropped", () => {
     const events = new EventBus();
     const { audio } = fakeAudio([]);
-    const said: string[] = [];
-    const dispose = wireConservatory({ events, audio, isPlaying: () => true, sayLine: (id) => (said.push(id), Promise.resolve()) });
-    events.emit('conservatory:bark', { id: 'cons_giles_01' });
-    for (let i = 0; i < 6; i++) await Promise.resolve();
-    assert.deepEqual(said, ['cons_giles_01', 'cons_okafor_01', 'cons_giles_walk_01', 'cons_okafor_walk_01']);
+    const said: Array<{ id: string; valid: boolean | null }> = [];
+    const dispose = wireConservatory({ events, audio, isPlaying: () => true, sayLine: (id, opts) => void said.push({ id, valid: opts?.stillValid ? opts.stillValid() : null }) });
+    let mist = true;
+    events.emit('conservatory:bark', { id: 'cons_giles_whisper_mist', valid: () => mist });
+    events.emit('conservatory:bark', { id: 'cons_giles_02' });
+    mist = false;
+    events.emit('conservatory:bark', { id: 'cons_giles_whisper_mist', valid: () => mist });
+    assert.deepEqual(said, [
+      { id: 'cons_giles_whisper_mist', valid: true },
+      { id: 'cons_giles_02', valid: null },
+      { id: 'cons_giles_whisper_mist', valid: false },
+    ]);
     dispose();
+  });
+
+  // The sanctuary (beat 4): Giles walks Okafor to his bench, they talk there once Okafor has come, and only then the
+  // climb starts. A death restart to the breather mid-walk starts it all over cleanly.
+  it('the sanctuary walks Giles to his bench and talks there before the climb, and starts over after a restore', async () => {
+    const events = new EventBus();
+    const said: string[] = [];
+    const moves: Array<{ to: unknown; via: unknown; arrive: () => void }> = [];
+    const def = JSON.parse(readFileSync(new URL('../data/episodes/ep03/sequences/conservatory_sanctuary.json', import.meta.url), 'utf8'));
+    const host: SequenceHost = {
+      events: events as unknown as SequenceHost['events'],
+      flags: {},
+      resolve: () => ({ x: 0, y: 32, z: 0 }),
+      warn: () => {},
+      inRoom: () => true,
+      hasRoom: () => true,
+      say: (line) => (said.push(line), { done: Promise.resolve('finished') }),
+      npc: (action, step) => {
+        if (action !== 'npcMoveTo') return;
+        return new Promise<void>((arrive) => moves.push({ to: step['to'], via: step['via'], arrive }));
+      },
+    };
+    const seq = new SequenceManager(host, validateSequences({ 'conservatory_sanctuary.json': def }));
+    const level = { id: 'stairwell', materials: {} as Materials, events, roomGroup: (id: string) => (id === 'C01_conservatory' ? new THREE.Group() : null) } as SetPieceLevel;
+    const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+    const states: string[] = [];
+    events.on('conservatory:state', (e) => states.push(e.state));
+    const entry = { x: 4, y: 32, z: -12.2 };
+    const bench = { x: 1.06, y: 30.8, z: -35.66 };
+    const step = async (n: number, at: { x: number; y: number; z: number }) => {
+      for (let i = 0; i < n; i++) {
+        inst.update?.(0.1, at);
+        seq.update(0.1);
+        await Promise.resolve();
+      }
+    };
+    const walk = async () => {
+      events.emit('conservatory:entered', {});
+      await step(50, entry);
+      assert.deepEqual(said.slice(-4), ['cons_giles_01', 'cons_okafor_01', 'cons_giles_walk_01', 'cons_okafor_walk_01'], 'the welcome, then the lines on the way');
+      assert.deepEqual(moves.at(-1)?.to, 'anchor:cons_bench');
+      assert.equal(moves.at(-1)?.via, 'giles_to_bench', 'Giles leads along the walkway and down the lobby path');
+    };
+
+    await walk();
+    // Restored to the breather mid-walk (a death restart at cp_conservatory_entry): nothing of the old walk runs on.
+    events.emit('game:restarted', { checkpoint: 'cp_conservatory_entry' });
+    events.emit('conservatory:restore', { state: 'breather' });
+    moves.at(-1)!.arrive(); // the old walk's promise settling late changes nothing
+    await step(1700, entry);
+    assert.equal(states.includes('lift_climb'), false, 'no climb from a breather that has not begun again');
+    assert.equal(said.includes('cons_giles_walk_02'), false);
+
+    // The walk again: the climb waits for Giles at the bench and Okafor beside him.
+    said.length = 0;
+    await walk();
+    await step(600, entry);
+    assert.equal(states.includes('lift_climb'), false, 'no climb while Giles is still walking');
+    moves.at(-1)!.arrive();
+    await step(100, entry);
+    assert.equal(said.includes('cons_giles_walk_02'), false, 'the bench talk waits for Okafor');
+    await step(5, bench);
+    assert.deepEqual(said.slice(-2), ['cons_giles_walk_02', 'cons_okafor_bench_01']);
+    await step(40, bench);
+    assert.equal(states.at(-1), 'lift_climb', 'the climb starts after the bench talk');
+    inst.dispose();
+    seq.dispose();
   });
 
   it('the walk-past sequence locks and frames the player, and a checkpoint restart or reset mid-walk-past releases control and the camera', async () => {

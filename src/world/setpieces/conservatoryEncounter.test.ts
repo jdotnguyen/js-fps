@@ -61,10 +61,19 @@ test('conservatoryEncounter runs breather, climb, walk-past, 15s mist masking, p
 
   const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
 
-  // Clearing -> bench talk -> lift climb -> walk-past (the piece lures itself without a sequence) -> stealth
+  // Clearing -> Giles at his bench -> bench talk -> lift climb -> walk-past (the piece lures itself without a sequence)
+  // -> stealth
   const bench = { x: 1.06, y: 30.8, z: -35.66 };
+  const sanctuary: string[] = [];
+  events.on('conservatory:sanctuary', (e) => sanctuary.push(e.beat));
   events.emit('conservatory:clearing_reached', {});
-  assert.equal(states.at(-1), undefined, 'the bench talk is still the breather');
+  assert.deepEqual(sanctuary, ['walk'], 'Giles sets off for his bench');
+  for (let i = 0; i < 50; i++) inst.update?.(0.1, bench);
+  assert.equal(states.at(-1), undefined, 'the sanctuary is still the breather');
+  events.emit('conservatory:sanctuary', { beat: 'giles_at_bench' });
+  inst.update?.(0.1, bench);
+  assert.deepEqual(sanctuary, ['walk', 'giles_at_bench', 'bench'], 'Okafor is with him: the talk can start');
+  events.emit('conservatory:sanctuary', { beat: 'talked' });
   for (let i = 0; i < 2000 && states.at(-1) !== 'stealth'; i++) inst.update?.(0.1, bench);
   assert.deepEqual(states, ['lift_climb', 'reveal_cutscene', 'stealth']);
   assert.deepEqual(cutscenes.slice(-2), [true, false]);
@@ -430,5 +439,53 @@ test('a restore that left Giles out of the dome puts him on his first spot at on
   inst.update?.(0.1, { x: 1.06, y: 30.8, z: -35.66 });
   assert.equal(moves.length, 2);
   assert.equal(moves[1]!.instant, undefined, 'in the dome: he walks');
+  inst.dispose();
+});
+
+// Playtest bug 2: `gone` came 0.02 s after `lure` when the nav found no way past (the route came back empty), so the
+// Stalker never walked past and stealth began with it still where it paused. `gone` must wait for the walk itself.
+test('the walk-past says gone only after the Stalker has walked past, even when the nav finds no way', async () => {
+  const { level, events } = fakeLevel(true);
+  // A nav that never has a route and never a clear line: the worst case for the walk-past's planning.
+  level.navGraph = () => ({ findPath: () => null, direct: () => false }) as never;
+  const beats: Array<{ beat: string; t: number; x: number; z: number }> = [];
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  let t = 0;
+  events.on('conservatory:walkpast_beat', (e) => beats.push({ beat: e.beat, t, x: stalker.root.position.x, z: stalker.root.position.z }));
+  const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
+  const player = { x: 1.06, y: 30.8, z: -35.66 };
+  events.emit('conservatory:restore', { state: 'lift_climb' });
+  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 2000 && !beats.some((b) => b.beat === 'lure'); i++, t += 0.05) inst.update?.(0.05, player);
+  events.emit('conservatory:radio_heard', { x: 1.94, y: 31.6, z: -35.46 });
+  const lure = { t, x: stalker.root.position.x, z: stalker.root.position.z };
+  for (let i = 0; i < 2000 && !beats.some((b) => b.beat === 'gone'); i++, t += 0.05) inst.update?.(0.05, player);
+  const gone = beats.find((b) => b.beat === 'gone');
+  assert.ok(gone, 'it goes');
+  assert.ok(gone.t - lure.t >= WALKPAST.minPastSeconds, `gone ${(gone.t - lure.t).toFixed(2)} s after the static`);
+  const moved = Math.hypot(gone.x - lure.x, gone.z - lure.z);
+  assert.ok(moved >= WALKPAST.minPastDistance - 0.5, `it walked on past (${moved.toFixed(1)} m)`);
+  inst.dispose();
+});
+
+test('with Okafor at the bench the Stalker pauses at the authored spot, a couple of metres from him', async () => {
+  const { level, events } = fakeLevel(true);
+  const pause = { x: 0.3, y: 33.0, z: -33.2 };
+  level.anchor = (id) => (id === 'cons_walkpast_pause' ? { pos: new THREE.Vector3(pause.x, pause.y, pause.z), yaw: 0 } : null);
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  let pausedAt: { x: number; z: number } | null = null;
+  events.on('conservatory:walkpast_beat', (e) => {
+    if (e.beat === 'pause') pausedAt = { x: stalker.root.position.x, z: stalker.root.position.z };
+  });
+  const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
+  const player = { x: 1.06, y: 30.8, z: -35.66 };
+  events.emit('conservatory:restore', { state: 'lift_climb' });
+  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 2000 && !pausedAt; i++) inst.update?.(0.05, player);
+  assert.ok(pausedAt, 'it pauses');
+  const p = pausedAt as { x: number; z: number };
+  assert.ok(Math.hypot(p.x - pause.x, p.z - pause.z) < 0.2, 'at cons_walkpast_pause');
+  const d = Math.hypot(p.x - player.x, p.z - player.z);
+  assert.ok(d >= 2 && d <= 3.2, `close to Okafor (${d.toFixed(2)} m)`);
   inst.dispose();
 });

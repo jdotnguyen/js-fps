@@ -1839,7 +1839,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         events,
         audio,
         isPlaying: () => game.mode === 'playing',
-        sayLine: (lineId) => speech?.say(lineId)?.done,
+        sayLine: (lineId, opts) => speech?.say(lineId, opts)?.done,
         // Giles's handheld on his chest (as a sequence's `say from npc:` places it): radio sound plays only from there.
         radioAt: () => {
           const head = npcs?.head('giles');

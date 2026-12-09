@@ -156,7 +156,6 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 /** Episode 3 Conservatory encounter sample bank, registered with `C01_conservatory`. */
 export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'stalkerCatchRoar',
-  'archPass',
   'misterValve',
   'ambHydroMisters',
   'misterSpray',

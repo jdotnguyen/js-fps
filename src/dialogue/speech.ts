@@ -82,6 +82,11 @@ export interface SayOptions {
   through?: 'wall';
   /** A radio line out of a speaker at `at` (someone's handheld, a console): placed in the room and heard like a voice. */
   handset?: 'handheld' | 'speaker';
+  /**
+   * Asked again whenever the line, queued behind another, is about to start (and while it waits): false drops it, so a
+   * hint about something already over ("the mist's dying" once it has gone) is never said late.
+   */
+  stillValid?: () => boolean;
 }
 
 export interface PlayRequest {
@@ -292,7 +297,7 @@ export class SpeechManager {
     // Stale barks are dropped rather than played late.
     for (const lane of this.lanes.values()) {
       for (const e of [...lane.queue]) {
-        if (DROPPABLE.has(e.line.priority) && this.now - e.enqueuedAt > this.maxWait) {
+        if ((DROPPABLE.has(e.line.priority) && this.now - e.enqueuedAt > this.maxWait) || e.opts.stillValid?.() === false) {
           lane.queue.splice(lane.queue.indexOf(e), 1);
           this.drop(e);
         }
@@ -397,6 +402,11 @@ export class SpeechManager {
         // Background talk gives way to any other line the player can hear.
         if (next.line.priority === 'background' && this.audibleForegroundPlaying()) break;
         lane.queue.shift();
+        // A line whose moment has passed while it waited is dropped, not played late.
+        if (next.opts.stillValid?.() === false) {
+          this.drop(next);
+          continue;
+        }
         // Jay answers the conversation he can hear: elsewhere, his line is dropped and the scene carries on.
         if (next.line.speaker === 'player' && lane.lastOther && !this.audibleNow(lane.lastOther)) {
           this.drop(next);

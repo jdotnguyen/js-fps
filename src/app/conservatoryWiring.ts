@@ -11,8 +11,8 @@ import { SHADOW } from '../world/setpieces/conservatory/shadow.ts';
  *
  * Routes positional dome audio (and Giles's radio static, from his handheld), runs the breather's calm music until the
  * first bang from the lift shaft, manages the 15 s white-noise mist sprinkler audio loop, locks player movement during
- * the walk-past, chains Giles's and Okafor's entry lines, tells the encounter where the walk-past's static sounded,
- * holds and moves Giles in his stealth `shadow` mode (ep03-conservatory-overhaul D10; his whispers are barks, said at his
+ * the walk-past, says the encounter's lines (a stale hint is dropped, not said late), tells the encounter where the
+ * walk-past's static sounded, holds and moves Giles in his stealth `shadow` mode (ep03-conservatory-overhaul D10; his whispers are barks, said at his
  * position as local lines), and triggers the death/checkpoint-restart handler on contact.
  */
 
@@ -42,8 +42,11 @@ export interface ConservatoryWiringDeps {
   events: EventBus;
   audio: ConservatoryAudioTarget;
   isPlaying: () => boolean;
-  /** Play a dialogue line id from `conservatory.json` (with subtitles). */
-  sayLine?: (lineId: string) => void | Promise<unknown>;
+  /**
+   * Play a dialogue line id from `conservatory.json` (with subtitles). `stillValid`: asked again when the line would
+   * start after waiting behind another; false drops it (a stale hint, bug 10).
+   */
+  sayLine?: (lineId: string, opts?: { stillValid?: () => boolean }) => void | Promise<unknown>;
   /** Where Giles's handheld radio is right now (his chest), or null with no Giles: radio sounds play only from there. */
   radioAt?: () => THREE.Vector3 | null;
   /** Lock or unlock player movement during the bright-light walk-past cutscene. */
@@ -68,12 +71,6 @@ export interface ConservatoryShadowTarget {
 
 const DOME_MIST_POS = new THREE.Vector3(4.0, 37.5, -40.0);
 
-/** Lines that lead into more, each after the one before ends; any other bark cuts the chain short. */
-export const CONSERVATORY_BARK_CHAINS: Readonly<Record<string, readonly string[]>> = {
-  // The entry (beat 4): the welcome, Okafor's wonder, and the walk down toward the bench.
-  cons_giles_01: ['cons_okafor_01', 'cons_giles_walk_01', 'cons_okafor_walk_01'],
-};
-
 /** The breather's calm loop: its level, and how long it takes to fade at the first bang (s). */
 const CALM_MUSIC = { gain: 0.55, fadeIn: 3.0, fadeOut: 2.5 } as const;
 
@@ -83,7 +80,6 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
   let mistLoop: ConservatoryLoopHandle | null = null;
   let calmMusic: ConservatoryLoopHandle | null = null;
   let cutsceneActive = false;
-  let breatherToken = 0;
   let shadowing = false;
 
   /** Into or out of Giles's shadow mode; out only lets go of him when the mode had him (never a scene's hold). */
@@ -120,26 +116,11 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
   };
 
   const resetLocalState = (): void => {
-    breatherToken++;
     stopMistLoop(false);
     stopCalmMusic(0.3);
     setCutscene(false);
     setShadow(false);
     onReset?.();
-  };
-
-  /** Say `id`, then each line chained after it while nothing else has been said in between. */
-  const sayChain = (id: string): void => {
-    const token = ++breatherToken;
-    const rest = CONSERVATORY_BARK_CHAINS[id] ?? [];
-    const next = (i: number, res: void | Promise<unknown> | undefined): void => {
-      if (i >= rest.length || !res || typeof (res as Promise<unknown>).then !== 'function') return;
-      void (res as Promise<unknown>).then(() => {
-        if (token !== breatherToken || !isPlaying()) return;
-        next(i + 1, sayLine?.(rest[i]!));
-      });
-    };
-    next(0, sayLine?.(id));
   };
 
   const unsubs = [
@@ -161,9 +142,10 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
         occlude: false,
       });
     }),
-    events.on('conservatory:bark', ({ id }) => {
+    // The entry and bench lines are the sanctuary sequence's own (`conservatory_sanctuary`); these are the encounter's.
+    events.on('conservatory:bark', ({ id, valid }) => {
       if (!isPlaying()) return;
-      sayChain(id);
+      void sayLine?.(id, valid ? { stillValid: valid } : undefined);
     }),
     events.on('conservatory:calm_music', ({ on }) => {
       if (!on) {
@@ -211,10 +193,7 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
         stopMistLoop(true);
       }
     }),
-    events.on('conservatory:cutscene', ({ active }) => {
-      if (active) breatherToken++;
-      setCutscene(active);
-    }),
+    events.on('conservatory:cutscene', ({ active }) => setCutscene(active)),
     events.on('conservatory:state', ({ state, silent }) => {
       if (!silent && state === 'cleared') {
         onToast?.('Conservatory cleared', 'Skybridge bulkhead unlocked');
@@ -225,7 +204,6 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
       if (shadowing) shadow?.move(to, watch, SHADOW.speed, instant === true);
     }),
     events.on('conservatory:caught', () => {
-      breatherToken++;
       stopMistLoop(false);
       setCutscene(false);
       onCaught?.();

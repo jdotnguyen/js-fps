@@ -179,3 +179,69 @@ test("the encounter's Stalker hunts a noise behind a trunk and patrols the dome 
     restore();
   }
 });
+
+// Playtest bug 2 (ep03-conservatory-overhaul D9): on the real dome the walk-past stopped at the lobby exit, 22 m from
+// Okafor (the nav refused the stepped ramp), and went straight to `gone`. It must come down the lobby path to pause a
+// couple of metres from him at the bench, then walk past on the side away from him once the static sounds.
+test('the walk-past on the real dome comes down to the bench, pauses close to Okafor and walks past wide of him', async () => {
+  const { THREE, built, EventBus, restore } = await buildDome();
+  try {
+    const { createConservatoryEncounter, WALKPAST } = await import('../conservatoryEncounter.ts');
+    const { LIFT_CLIMB } = await import('./liftClimb.ts');
+    const nav = built.navGraph();
+    const events = new EventBus();
+    const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+    const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach({
+      id: 'stairwell',
+      materials: {} as never,
+      events,
+      roomGroup: (id) => built.roomGroup(id),
+      anchor: (id) => built.anchor(id),
+      navGraph: () => nav,
+      colliders: nav.world,
+    })!;
+    const player = built.anchor('cons_bench_player')!.pos;
+    const radio = built.anchor('cons_bench')!.pos.clone().setY(32.1); // Giles's handheld, crouched at his bench
+    const flat = (p: P3): number => Math.hypot(p.x - player.x, p.z - player.z);
+    const beats: Array<{ beat: string; t: number; at: P3 }> = [];
+    let t = 0;
+    const here = (): P3 => ({ x: stalker.root.position.x, y: stalker.root.position.y, z: stalker.root.position.z });
+    events.on('conservatory:walkpast_beat', (e) => beats.push({ beat: e.beat, t, at: here() }));
+    events.on('conservatory:walkpast_static', () => events.emit('conservatory:radio_heard', { x: radio.x, y: radio.y, z: radio.z }));
+    events.emit('conservatory:restore', { state: 'lift_climb' });
+    await new Promise((r) => setTimeout(r, 0));
+    let closest = Infinity;
+    let closestAt: P3 | null = null;
+    for (let i = 0; i < 2400 && !beats.some((b) => b.beat === 'done'); i++, t += 0.05) {
+      inst.update?.(0.05, player);
+      if (beats.at(-1)?.beat === 'lure' && !beats.some((b) => b.beat === 'static')) {
+        beats.push({ beat: 'static', t, at: here() });
+        events.emit('conservatory:walkpast_static', {});
+      }
+      if (beats.some((b) => b.beat === 'static') && !beats.some((b) => b.beat === 'gone')) {
+        const d = flat(here());
+        if (d < closest) {
+          closest = d;
+          closestAt = here();
+        }
+      }
+    }
+    const beat = (n: string) => beats.find((b) => b.beat === n);
+    assert.deepEqual(beats.map((b) => b.beat), ['start', 'pause', 'lure', 'static', 'gone', 'done']);
+    const pause = beat('pause')!;
+    assert.ok(flat(pause.at) >= 1.9 && flat(pause.at) <= 3.2, `it pauses close to Okafor (${flat(pause.at).toFixed(2)} m), not in the lobby`);
+    assert.ok(Math.abs(pause.at.y - 30.8) < 0.3, 'down on the forest floor');
+    // Past him: never closer than the pause, and on the far side of its line to the radio from him.
+    assert.ok(closest >= 1.8, `it never comes closer than 1.8 m on the way past (${closest.toFixed(2)} m)`);
+    const lineX = radio.x - pause.at.x;
+    const lineZ = radio.z - pause.at.z;
+    const side = (p: P3): number => lineX * (p.z - pause.at.z) - lineZ * (p.x - pause.at.x);
+    const gone = beat('gone')!;
+    assert.ok(side(gone.at) * side(player) < 0 && closestAt !== null && side(closestAt) * side(player) <= 0, 'it goes by on the side away from him');
+    assert.ok(gone.t - beat('static')!.t >= WALKPAST.minPastSeconds, 'gone only after it has walked past');
+    assert.ok(Math.hypot(gone.at.x - pause.at.x, gone.at.z - pause.at.z) >= WALKPAST.minPastDistance - 0.5, 'and well on past him');
+    inst.dispose();
+  } finally {
+    restore();
+  }
+});

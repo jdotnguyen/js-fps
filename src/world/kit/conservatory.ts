@@ -54,6 +54,22 @@ export const RING_FILL_ANGLES: readonly number[] = [22.5, 67.5, 112.5, 157.5, 20
 export const RING_FILL_Y = 6.4;
 /** Light slots the dome offers: the sun first, then one per ring fill. */
 export const DOME_LIGHT_SLOTS = 1 + RING_FILL_ANGLES.length;
+/** Fog for an additive material (the mist spray): it fades to nothing with distance instead of toward the fog colour. */
+export const ADDITIVE_FOG_FRAGMENT = /* glsl */ `
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  gl_FragColor.rgb *= 1.0 - fogFactor;
+#endif`;
+/** The dome glass's Fresnel reflection of the lit forest (linear colour), added after the lit colour, and its opacity. */
+export const GLASS_SHEEN_FRAGMENT = /* glsl */ `
+#include <opaque_fragment>
+float glassFresnel = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 5.0);
+gl_FragColor.rgb += vec3(0.55, 0.46, 0.33) * glassFresnel;
+gl_FragColor.a = clamp(gl_FragColor.a + 0.6 * glassFresnel, 0.0, 1.0);`;
 
 export interface ConservatoryColliderSpec {
   readonly min: Vec3;
@@ -589,6 +605,12 @@ const conservatoryDomePiece: PieceDef = {
     // The glass draws before the volumetric mist, so a whiteout veils the panes as it veils the sea behind them (5.4).
     glassMat.userData['beforeFog'] = true;
     frostMat.userData['beforeFog'] = true;
+    // Glass against the sea (playtest bug 5): the room has no reflection probe, so the panes add a Fresnel reflection of
+    // the warm forest themselves. Seen face-on they stay clear to the sea; at a slant, round the ring and up into the
+    // crown, they catch a warm sheen and read as glass.
+    glassMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', GLASS_SHEEN_FRAGMENT);
+    };
     // The sun disc: its emissive strength follows the claimed light (its data's `emissive`, D3).
     const sunMat = new THREE.MeshStandardMaterial({ name: 'cons_sun', color: 0x000000, emissive: 0xfff1d6, emissiveIntensity: 8, roughness: 1, metalness: 0 });
     const mistConeMat = new THREE.MeshBasicMaterial({
@@ -600,6 +622,12 @@ const conservatoryDomePiece: PieceDef = {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
+    // Scene fog would mix the additive spray toward the fog colour and so brighten it with distance: in the whiteout the
+    // far cones lit the canopy up as a bright band and showed the trees in front of it as silhouettes (playtest bug 4).
+    // Fogged, the spray fades out instead, like everything else beyond 3-4 m.
+    mistConeMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', ADDITIVE_FOG_FRAGMENT);
+    };
 
     // 1. Forest floor: soil disc, stone paths and the clearing.
     mb.add(planarUv(new THREE.CircleGeometry(WALKWAY_INNER_RADIUS + 0.05, 96), 4), soilMat, at(0, FOREST_FLOOR_Y, 0, -Math.PI / 2));
@@ -780,7 +808,7 @@ const conservatoryDomePiece: PieceDef = {
     g.add(tank.scorch, consoleScreen.screen, consoleScreen.lamps);
 
     // 7. Floodlights outside the glass: housings, beams and `exterior-lamp` markers (nearest 8 light the sea).
-    const beamMat = createExteriorBeamMaterial(1, 0.05);
+    const beamMat = createExteriorBeamMaterial(1, 0.08);
     const lensMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xbfe9ff, emissiveIntensity: 3, roughness: 0.3 });
     const beams: THREE.BufferGeometry[] = [];
     const LAMP_COUNT = 10;
@@ -1087,15 +1115,25 @@ export const LIFT_INDICATOR_DECKS = 9;
  * The deck indicator above the lift lobby arch, read from Giles's bench (D8): nine numbered lamps in a steel housing
  * with a `LIFT 01` plate. It listens for `conservatory:lift_deck` `{ deck }` (1-9, 0 for none) and lights that deck's
  * lamp and every one below it dimly; `level:reset` puts it dark. Faces -Z (into the dome).
+ *
+ * Params for a repeater standing in the forest (playtest bug 6: the arch panel is 22 m from the bench, behind trunks):
+ * `post` (m) stands the panel on a pole that high above the prop's origin (the floor), with a slim collider; `scale`
+ * sizes the panel.
  */
 const liftDeckIndicatorPiece: PieceDef = {
   id: 'lift_deck_indicator',
   family: 'prop',
   footprint: [0, 0],
-  generate() {
+  generate(p) {
     const b = new PieceBuilder();
+    const root = new THREE.Group();
+    root.name = 'lift_deck_indicator';
+    const post = Math.max(0, numParam(p, 'post', 0));
+    const scale = Math.max(0.2, numParam(p, 'scale', 1));
     const g = new THREE.Group();
-    g.name = 'lift_deck_indicator';
+    g.position.y = post;
+    g.scale.setScalar(scale);
+    root.add(g);
     const housing = new THREE.MeshStandardMaterial({ color: 0x2c3438, roughness: 0.45, metalness: 0.7 });
     const face = new THREE.MeshStandardMaterial({ color: 0x0c0f10, roughness: 0.4, metalness: 0.2 });
     const width = 3.2;
@@ -1125,17 +1163,28 @@ const liftDeckIndicatorPiece: PieceDef = {
       const mat = new THREE.MeshStandardMaterial({ color: 0x1a1208, emissive: 0xffb347, emissiveMap: digit, emissiveIntensity: 0.06, roughness: 0.35 });
       lampMats.push(mat);
       const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), mat);
-      lamp.position.set(-width / 2 + 0.22 + ((d - 1) * (width - 0.44)) / (LIFT_INDICATOR_DECKS - 1), 0, -0.1);
+      // Read from the front (-Z), deck 1 on the left: that is the panel's +X end.
+      lamp.position.set(width / 2 - 0.22 - ((d - 1) * (width - 0.44)) / (LIFT_INDICATOR_DECKS - 1), 0, -0.1);
       lamp.rotation.y = Math.PI;
       const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 6, 24), housing);
       bezel.position.copy(lamp.position).setZ(-0.1);
       g.add(lamp, bezel);
     }
-    // Bracket up to the arch header.
-    for (const x of [-1.2, 1.2]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), housing);
-      arm.position.set(x, 0.55, 0.05);
-      g.add(arm);
+    if (post > 0) {
+      // A pole down to the floor behind the housing, with a slim collider.
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, post, 10), housing);
+      pole.position.set(0, post / 2, 0.14 * scale);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.08, 12), housing);
+      foot.position.set(0, 0.04, 0.14 * scale);
+      root.add(pole, foot);
+      b.solid(-0.12, 0, 0.14 * scale - 0.12, 0.12, post, 0.14 * scale + 0.12, 'metal');
+    } else {
+      // Bracket up to the arch header.
+      for (const x of [-1.2, 1.2]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), housing);
+        arm.position.set(x, 0.55, 0.05);
+        g.add(arm);
+      }
     }
     const set = (deck: number): void => {
       lampMats.forEach((mat, i) => {
@@ -1144,10 +1193,10 @@ const liftDeckIndicatorPiece: PieceDef = {
     };
     b.on('conservatory:lift_deck', (payload) => set(Number((payload as { deck?: number } | undefined)?.deck ?? 0)));
     b.on('level:reset', () => set(0));
-    g.traverse((o) => {
+    root.traverse((o) => {
       o.userData.dynamic = true;
     });
-    b.dynamic(g);
+    b.dynamic(root);
     return b.build();
   },
 };

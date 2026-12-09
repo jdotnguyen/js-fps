@@ -9,11 +9,14 @@ import type { FogVolumeState } from './volumetricFog.ts';
  */
 
 const LAYER_VERT = /* glsl */ `
+  #include <fog_pars_vertex>
   varying vec3 vWorld;
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
     vWorld = w.xyz;
-    gl_Position = projectionMatrix * viewMatrix * w;
+    vec4 mvPosition = viewMatrix * w;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
   }
 `;
 
@@ -26,6 +29,7 @@ const LAYER_FRAG = /* glsl */ `
   uniform vec2 uMinXZ;
   uniform vec2 uMaxXZ;
   varying vec3 vWorld;
+  #include <fog_pars_fragment>
 
   float hash2(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -48,6 +52,8 @@ const LAYER_FRAG = /* glsl */ `
     float fade = smoothstep(0.0, 0.6, min(edge.x, edge.y));
     float a = uAlpha * fade * (0.55 + 0.6 * n);
     gl_FragColor = vec4(uBase + uTint * (0.6 + 0.5 * n), clamp(a, 0.0, 1.0));
+    // Fogged like the room (a whiteout hides layers more than a few metres up; a thin room fog barely touches them).
+    #include <fog_fragment>
   }
 `;
 
@@ -79,6 +85,7 @@ export class SmokeLayers {
     for (let i = 0; i < count; i++) {
       const k = count === 1 ? 0 : i / (count - 1);
       const uniforms: Record<string, THREE.IUniform> = {
+        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uTime: { value: 0 },
         uAlpha: { value: 0 },
         uLayer: { value: i },
@@ -89,7 +96,7 @@ export class SmokeLayers {
       };
       const mesh = new THREE.Mesh(
         geo,
-        new THREE.ShaderMaterial({ uniforms, vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        new THREE.ShaderMaterial({ uniforms, vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true }),
       );
       mesh.name = 'smoke-layer';
       mesh.position.set(cx, top - (top - bottom) * k, cz);

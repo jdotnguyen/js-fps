@@ -24,7 +24,7 @@
     "fixtures": [[-1, -2]]
   },
   "lights": [
-    { "id": "cons_lobby_l0", "slot": 0, "pattern": "steady", "color": "#ffe2b0", "intensity": 14, "range": 9, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "cons_lobby_l0", "slot": 0, "pattern": "steady", "color": "#ffe2b0", "intensity": 90, "range": 11, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [],
   "anchors": [

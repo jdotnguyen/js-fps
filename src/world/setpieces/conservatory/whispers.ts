@@ -66,6 +66,27 @@ export class Whispers {
     this.closeCall = false;
   }
 
+  /**
+   * Whether what `rule` warns of still holds in `s` (no edges, no timers): asked again when a whisper that waited behind
+   * another line would start, so a stale one ("Mist's dying" once the mist is gone) is dropped, not said late.
+   */
+  static holds(rule: WhisperRule, s: WhisperInput): boolean {
+    if (rule === 'mist') return s.mistRemaining > 0;
+    if (!s.player) return false;
+    const d = flat(s.stalker, s.player);
+    switch (rule) {
+      case 'turn': {
+        const bearing = Math.atan2(s.player.x - s.stalker.x, s.player.z - s.stalker.z);
+        const off = Math.abs(Math.atan2(Math.sin(bearing - s.stalkerYaw), Math.cos(bearing - s.stalkerYaw)));
+        return d <= WHISPERS.turnRange && off <= WHISPERS.turnCone;
+      }
+      case 'walkway':
+        return s.playerOnWalkway && d <= WHISPERS.walkwayRange;
+      case 'clear':
+        return !s.hunting && d >= WHISPERS.clearRange;
+    }
+  }
+
   /** The line said at stealth start: counts toward the shared gap. */
   said(): void {
     this.lastAny = this.clock;

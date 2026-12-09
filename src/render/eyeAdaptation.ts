@@ -27,6 +27,16 @@ export const GATE_SETTLE = 0.05;
 export const TAU_DARKER = 1.1;
 export const TAU_BRIGHTER = 0.3;
 
+/**
+ * The current room's key scale (its ambient preset's `exposure`, 1 for every preset that sets none). The level eases it
+ * with the rest of the room's ambient as the player moves between rooms, and the pass multiplies the key by it, so a
+ * room authored brighter than the station's neutral stays brighter once adapted (ep03-conservatory-overhaul, bug 5).
+ */
+export const roomExposure = { value: 1 };
+
+/** The key the filter and the grade use this frame: `base` scaled by the current room's exposure. */
+export const roomAdaptKey = (base = ADAPT_KEY): number => base * roomExposure.value;
+
 /** The filter's state, all in log2 luminance except `held` (seconds). */
 export interface AdaptState {
   /** Follows the measurement quickly. */
@@ -154,6 +164,8 @@ export class EyeAdaptationPass extends Pass {
   /** Seconds since the last frame; set by `post.render`. */
   dt = 1 / 60;
   private readonly uniforms: AdaptUniforms;
+  /** The key before the room's exposure scales it (`uAdaptKey`'s value when the pass was made). */
+  private readonly baseKey: number;
   private readonly measure: THREE.WebGLRenderTarget;
   private readonly states: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   private readonly measureMat: THREE.ShaderMaterial;
@@ -165,6 +177,7 @@ export class EyeAdaptationPass extends Pass {
     super('EyeAdaptationPass');
     this.needsSwap = false;
     this.uniforms = uniforms;
+    this.baseKey = uniforms.uAdaptKey.value;
     this.measure = new THREE.WebGLRenderTarget(MEASURE_SIZE, MEASURE_SIZE, {
       type: THREE.HalfFloatType,
       format: THREE.RedFormat,
@@ -212,6 +225,8 @@ export class EyeAdaptationPass extends Pass {
     const u = this.stateMat.uniforms;
     u['previous']!.value = prev.texture;
     u['dt']!.value = Math.min(Math.max(this.dt, 0), 0.1);
+    // The grade reads the same uniform after this pass, so the state and the multiplier agree on the room's key.
+    this.uniforms.uAdaptKey.value = roomAdaptKey(this.baseKey);
     u['key']!.value = this.uniforms.uAdaptKey.value;
     u['reset']!.value = this.needsReset ? 1 : 0;
     this.needsReset = false;

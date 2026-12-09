@@ -1,0 +1,32 @@
+[
+  {
+    "id": "conservatory_sanctuary",
+    "room": "C01_conservatory",
+    "trigger": { "event": "conservatory:sanctuary", "match": { "beat": "walk" } },
+    "steps": [
+      { "do": "say", "line": "cons_giles_01" },
+      { "do": "say", "line": "cons_okafor_01" },
+      {
+        "parallel": [
+          { "do": "npcMoveTo", "npc": "giles", "to": "anchor:cons_bench", "via": "giles_to_bench", "speed": 1.35, "wait": true },
+          {
+            "do": "loop", "count": 1,
+            "steps": [
+              { "do": "wait", "s": 0.4 },
+              { "do": "say", "line": "cons_giles_walk_01" },
+              { "do": "wait", "s": 2.5 },
+              { "do": "say", "line": "cons_okafor_walk_01" }
+            ]
+          }
+        ]
+      },
+      { "do": "npcFollow", "npc": "giles", "stay": true },
+      { "do": "npcLookAt", "npc": "giles", "target": "player" },
+      { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "giles_at_bench" } },
+      { "do": "waitFor", "event": "conservatory:sanctuary", "match": { "beat": "bench" }, "timeout": 60 },
+      { "do": "say", "line": "cons_giles_walk_02" },
+      { "do": "say", "line": "cons_okafor_bench_01" },
+      { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "talked" } }
+    ]
+  }
+]

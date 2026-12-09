@@ -149,6 +149,31 @@ No room may own a directional light, and the light set must stay constant. So th
   - Glass shot contrast: 90 or more (44), because floodlit fish add the contrast.
   - On Low the ambient preset has to carry the dome on its own: the baseline Low reveal is 95% near-black pixels.
 
+**Notes: why the rebuilt dome was dark (playtest bug 5, fixed 2026-12-09).**
+- **Root cause.** Episode 3 starts with Episode 1's flags, `station_power: backup` among them, so `action_restore` puts the
+  station on backup power. Under backup every room's ambient was swapped for `BACKUP_AMBIENT`, so the `conservatory`
+  preset never applied. The dome was lit only by its pooled lights, and eye adaptation sat on its 1.6 ceiling.
+- **Own circuit.** An ambient preset can set `ownCircuit`, which keeps it under backup power. Only `conservatory` sets
+  it; its lights were already `backupScale: 1`.
+- **Own exposure.** With its ambient back, adaptation pulled the dome down to the 0.7 floor, to the station's neutral
+  grey. A preset can now set `exposure`, which scales the adaptation key. It eases with the rest of the preset and is 1
+  for every other preset (unit tested). `conservatory` uses 2.6.
+- **Retune.** The hemisphere ground is a lighter green bounce (`#8a8752`), so leaf undersides and trunks under the
+  canopy are not murky. The glass adds a Fresnel reflection of the warm forest, the floodlight beams are brighter, and
+  the lift lobby's key light is 90 (was 14), so the Stalker steps out of the lift in full light.
+- **Measured** (`fix-M` in the scratch folder, 1600x900, the same poses before and after; mean luminance of 255):
+
+  | Shot | High | Medium | Low | Before (High / Low) |
+  | --- | --- | --- | --- | --- |
+  | Reveal (target 90 High, 50 Low) | 94.5 | 94.6 | 93.4 | 38 / 41 |
+  | Walkway (target 45) | 127 | 127 | 91 | 90 / 55 |
+  | Bench view | 98 | 101 | 98 | 25 / 29 |
+  | Tank | 102 | 101 | 98 | 42 / 45 |
+  | Glass contrast, p95-p5 (target 90) | 153 | 152 | 156 | 95 / 95 |
+
+  The old `metrics.mjs` is gone, so the glass contrast here is the p95-p5 luminance spread. Its RMS contrast rose from
+  30 to 48.
+
 ### D4: Handrails you can jump over
 Jump apex is about 0.63 m. The handrail keeps its visual height (about 1.0 m), but its collider is a low kerb whose top
 is below what a standing jump clears. A unit test asserts this bound against the motor's numbers.
@@ -199,6 +224,15 @@ colliders, and the placements are deterministic from the seed.
   `setRoomFog(room, density, seconds)`, which lerps and is restored on reset. The same hook drives it on every tier as
   a safety net under the volume.
   - At density 0.3, an object 4 m away is about 24% visible, which matches "about 3-4 m".
+  - **Why Low did not blind (playtest bug 4, fixed 2026-12-09).** The `FogExp2` reached 0.3 on Low, but two things
+    drew without it:
+    - The 12 additive sprinkler cones. Scene fog mixes an additive material toward the fog colour, so the far cones grew
+      brighter. They lit the canopy as a white band, with the fogged trees in front of it as silhouettes. The cones now
+      fade to nothing with the fog.
+    - The Low smoke stand-in layers, a `ShaderMaterial` with no fog, 20-30 m up. They now take the scene fog. In the
+      other smoke room, `W1`, at density 0.008 and a few metres away, the change is under 0.2%.
+  - **Result.** Low whiteout: edge density 0.072 → 0.039 and p95-p5 spread 157 → 67. Shapes past about 4-5 m are gone,
+    as on High. The dome clears as before once the burst ends.
 - **Flashlight.** Its clear zone of 1-3 m is kept, so the player is not blind at arm's length.
 - The sprinkler cones and spray from today's kit stay as dressing.
 - **Alternative.** Particle-only mist: does not hide anything at 4 m and costs fill rate.
@@ -287,6 +321,21 @@ Giles's line. A new jump `stairwell_top` restores `collapsed` and lands at `cp_s
     - The scatter loads no model the room did not already load: its kinds are the imported trees, shrubs and plants
       the room placed one by one before. It adds only instance matrices and the three trees' thinned far leaf copies,
       well under 1 MB. So no figure rises by 15% or more.
+  - **Re-measured 2026-12-09** after the brightness fix (bug 5). The fix adds no light, draw or pass: a preset change,
+    a glass shader term, brighter beams and a brighter lobby light. Same build and GPU, 1600x900. Draws and triangles
+    are per frame over every pass (`renderer.info` reset each frame; these poses, so not comparable to the table
+    above):
+
+    | Tier | View | Draw calls | Triangles | Shadowed spots | Frame, vsync off (mean / p95) |
+    | --- | --- | --- | --- | --- | --- |
+    | High | walkway | 214 | 0.53M | 0 | 9.4 / 20.9 ms |
+    | High | clearing | 252 | 0.80M | 2 | 9.4 / 21.3 ms |
+    | Medium | walkway | 208 | 0.53M | 2 | 9.6 / 22.5 ms |
+    | Medium | clearing | 246 | 0.80M | 2 | 9.4 / 21.2 ms |
+    | Low | walkway | 189 | 0.53M | 0 | 9.3 / 20.7 ms |
+    | Low | clearing | 227 | 0.80M | 0 | 9.3 / 20.3 ms |
+
+    With vsync on, the `?perf` overlay reads 57 fps (1% low 54, 17.4-17.5 ms) at both views on every tier, as before.
 - **[Risk] One shadowed sun cannot shade a 60 m room on Medium.** Mitigations: the ambient preset carries the brightness;
   the sun is the single shadow priority; the ring fills have no shadows. On Low, with no shadows, it relies on contrast
   in the materials.

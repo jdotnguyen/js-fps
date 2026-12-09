@@ -64,3 +64,16 @@ test('"clear" follows a close call once the Stalker is well off and not hunting'
   assert.ok(fired.includes('clear'), fired.join());
   assert.equal(fired.filter((r) => r === 'clear').length, 1);
 });
+
+// Playtest bug 10: a whisper that waited behind a story line is asked again before it is said.
+test('a whisper still holds only while what it warns of is so', () => {
+  const base: WhisperInput = { stalker: { x: 0, y: 0, z: 0 }, stalkerYaw: 0, player: { x: 0, y: 0, z: 5 }, playerOnWalkway: false, mistRemaining: 2, hunting: false };
+  assert.equal(Whispers.holds('mist', base), true);
+  assert.equal(Whispers.holds('mist', { ...base, mistRemaining: 0 }), false, "the mist's gone: no \"Mist's dying\"");
+  assert.equal(Whispers.holds('turn', base), true, 'facing him at 5 m');
+  assert.equal(Whispers.holds('turn', { ...base, stalkerYaw: Math.PI }), false, 'turned away');
+  assert.equal(Whispers.holds('walkway', { ...base, playerOnWalkway: true }), true);
+  assert.equal(Whispers.holds('walkway', base), false, 'off the grating');
+  assert.equal(Whispers.holds('clear', { ...base, player: { x: 0, y: 0, z: 20 } }), true);
+  assert.equal(Whispers.holds('clear', { ...base, player: { x: 0, y: 0, z: 20 }, hunting: true }), false, 'hunting again');
+});
