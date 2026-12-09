@@ -416,6 +416,11 @@ class GradePass extends EffectPass {
   }
 }
 
+/** A post pass the performance overlay can switch off for the session (performance-overlay spec). */
+export type PostSwitch = 'ao' | 'fog' | 'bloom' | 'smaa';
+
+const NONE_OFF: ReadonlySet<PostSwitch> = new Set();
+
 export interface Post {
   composer: EffectComposer;
   /** Ambient occlusion, High only. */
@@ -431,6 +436,10 @@ export interface Post {
   setEyeAdaptation(on: boolean): void;
   setSize(width: number, height: number, pixelRatio: number): void;
   setQuality(quality: Settings['quality']): void;
+  /** Passes switched off for the session by the performance overlay; a tier switch keeps them off. */
+  setOff(off: ReadonlySet<PostSwitch>): void;
+  /** Every pass of the chain with a readable name, for the performance overlay's GPU timings. */
+  readonly labelled: ReadonlyArray<{ readonly pass: Pass; readonly label: string }>;
   /** `focus`: the ADS focus for the current weapon (Viewmodel.aimFocus); none or a zero amount bypasses the pass. */
   render(time: number, focus?: { readonly weapon: WeaponId; readonly amount: number }): void;
   /** Free the chain's render targets and materials (session teardown). */
@@ -487,6 +496,22 @@ export function createPost(
   composer.addPass(main);
   composer.addPass(smaa);
 
+  let currentQuality = quality;
+  let off: ReadonlySet<PostSwitch> = NONE_OFF;
+  const tierTargets = (): PostTierTargets => ({ ao, volumetricFog, smaa, main, effects: { bloom, grade: gradeEffect, toneMapping } });
+  const labelled: Array<{ pass: Pass; label: string }> = [
+    { pass: aoScene, label: 'scene + shadows' },
+    { pass: ao, label: 'ambient occlusion' },
+    { pass: depthCopy, label: 'depth copy' },
+    { pass: beforeFog, label: 'decals' },
+    { pass: volumetricFog, label: 'volumetric fog' },
+    { pass: afterAo, label: 'see-through' },
+    { pass: adaptation, label: 'eye adaptation' },
+    ...(weaponFocus ? [{ pass: weaponFocus as Pass, label: 'aim focus' }] : []),
+    { pass: main, label: 'bloom + grade' },
+    { pass: smaa, label: 'anti-aliasing' },
+  ];
+
   const post: Post = {
     composer,
     ao,
@@ -504,8 +529,14 @@ export function createPost(
       grade.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     },
     setQuality(q) {
-      applyPostTier({ ao, volumetricFog, smaa, main, effects: { bloom, grade: gradeEffect, toneMapping } }, q);
+      currentQuality = q;
+      applyPostTier(tierTargets(), q, off);
     },
+    setOff(next) {
+      off = new Set(next);
+      applyPostTier(tierTargets(), currentQuality, off);
+    },
+    labelled,
     render(time, focus) {
       if (weaponFocus) {
         const amount = focus?.amount ?? 0;
@@ -555,19 +586,20 @@ export interface PostTierTargets {
 
 /**
  * Follow the tier (render-quality / post-processing spec): AO on High, volumetric fog, bloom and SMAA on Medium and
- * High. Bloom lives in the merged pass, so turning it on or off rebuilds that pass's effects (one recompile, only when
+ * High, less any pass the performance overlay switched off (`off`). Bloom lives in the merged pass, so turning it on or off rebuilds that pass's effects (one recompile, only when
  * it changes). The last enabled pass draws to the screen.
  */
-export function applyPostTier(t: PostTierTargets, quality: Settings['quality']): void {
+export function applyPostTier(t: PostTierTargets, quality: Settings['quality'], off: ReadonlySet<PostSwitch> = NONE_OFF): void {
   const tier = RENDER_TIERS[quality];
-  t.ao.enabled = tier.gtao;
-  t.volumetricFog?.setQuality(tier.volumetricFog);
-  t.smaa.enabled = tier.smaa;
+  const bloomOn = tier.bloom && !off.has('bloom');
+  t.ao.enabled = tier.gtao && !off.has('ao');
+  t.volumetricFog?.setQuality(off.has('fog') ? 'off' : tier.volumetricFog);
+  t.smaa.enabled = tier.smaa && !off.has('smaa');
   t.smaa.renderToScreen = true;
-  t.main.renderToScreen = !tier.smaa;
-  if (t.main.bloomOn !== tier.bloom) {
+  t.main.renderToScreen = !t.smaa.enabled;
+  if (t.main.bloomOn !== bloomOn) {
     const { bloom, grade, toneMapping } = t.effects;
-    t.main.setEffectList(tier.bloom ? [bloom, grade, toneMapping] : [grade, toneMapping]);
-    t.main.bloomOn = tier.bloom;
+    t.main.setEffectList(bloomOn ? [bloom, grade, toneMapping] : [grade, toneMapping]);
+    t.main.bloomOn = bloomOn;
   }
 }

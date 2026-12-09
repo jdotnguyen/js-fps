@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { HitMarks } from './hitMarks.ts';
-import { AoSplit, createGradeEffect, setHitMarks, skipsAo } from './post.ts';
+import { AoSplit, applyPostTier, createGradeEffect, setHitMarks, skipsAo, type PostSwitch, type PostTierTargets } from './post.ts';
 
 const mesh = (mat: THREE.MeshStandardMaterialParameters, userData: Record<string, unknown> = {}): THREE.Mesh => {
   const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(mat));
@@ -131,4 +131,40 @@ test('eye adaptation: the grade reads the adaptation uniforms, and the setting s
   grade.uAdaptOn.value = 0;
   assert.equal(effect.uniforms.get('uAdaptOn')!.value, 0);
   assert.equal(effect.getFragmentShader(), before, 'no shader change, so no rebuild');
+});
+
+function tierTargets(): PostTierTargets & { fog: string[]; lists: number } {
+  const t = {
+    fog: [] as string[],
+    lists: 0,
+    ao: { enabled: false },
+    volumetricFog: { setQuality: (q: string) => void t.fog.push(q) },
+    smaa: { enabled: false, renderToScreen: false },
+    main: {
+      renderToScreen: false,
+      bloomOn: null as boolean | null,
+      setEffectList: () => {
+        t.lists++;
+      },
+    },
+    effects: { bloom: {} as never, grade: {} as never, toneMapping: {} as never },
+  };
+  return t;
+}
+
+test('applyPostTier: the overlay switches turn passes off on top of the tier, and the screen goes to the last pass on', () => {
+  const t = tierTargets();
+  applyPostTier(t, 'high');
+  assert.deepEqual([t.ao.enabled, t.smaa.enabled, t.main.bloomOn, t.fog.at(-1)], [true, true, true, 'high']);
+  assert.deepEqual([t.smaa.renderToScreen, t.main.renderToScreen], [true, false]);
+
+  const off = new Set<PostSwitch>(['ao', 'fog', 'bloom', 'smaa']);
+  applyPostTier(t, 'high', off);
+  assert.deepEqual([t.ao.enabled, t.smaa.enabled, t.main.bloomOn, t.fog.at(-1)], [false, false, false, 'off']);
+  assert.equal(t.main.renderToScreen, true, 'with anti-aliasing off the merged pass draws to the screen');
+
+  const lists = t.lists;
+  applyPostTier(t, 'medium', off);
+  assert.equal(t.lists, lists, 'bloom staying off does not rebuild the merged pass');
+  assert.equal(t.fog.at(-1), 'off', 'a tier switch keeps the overlay switches');
 });

@@ -6,10 +6,10 @@
 
 ## 2. Performance overlay
 
-- [ ] 2.1 Add `perf` to `parseLaunchPlan` (`?perf` or `?debug`); verify in `src/app/launch.test.ts`
-- [ ] 2.2 Add `src/render/frameStats.ts` (ring of intervals, fps, mean, 1% low) with `frameStats.test.ts` covering the spec's 1% low scenario
-- [ ] 2.3 Add `src/render/gpuTimer.ts` (pooled `TIME_ELAPSED` queries, delayed readback, disjoint drop, `available: false` without the extension) with a test against a fake GL for the pooling and the unavailable path
-- [ ] 2.4 Add `src/render/perfOverlay.ts`: the panel, pass timing wrappers, Alt+1..8 switches (D3), session-only; wire it lazily in `session.ts` and re-apply switches after `applySettings`; verify with `npm run typecheck` and the browser check in 6.1
+- [x] 2.1 Add `perf` to `parseLaunchPlan` (`?perf` or `?debug`); verify in `src/app/shell.test.ts` (where the launch-plan tests live)
+- [x] 2.2 Add `src/render/frameStats.ts` (ring of intervals, fps, mean, 1% low) with `frameStats.test.ts` covering the spec's 1% low scenario
+- [x] 2.3 Add `src/render/gpuTimer.ts` (pooled `TIME_ELAPSED` queries, delayed readback, disjoint drop, `available: false` without the extension) with a test against a fake GL for the pooling and the unavailable path
+- [x] 2.4 Add `src/render/perfOverlay.ts`: the panel, pass timing wrappers, Alt+1..8 switches (D3), session-only; wire it lazily in `session.ts` and re-apply switches after `applySettings`; verify with `npm run typecheck` and the browser check in 6.1
 
 ## 3. Dynamic resolution and sharpening
 

@@ -16,6 +16,8 @@ export interface LaunchPlan {
   vmlab: boolean;
   scratch: boolean;
   memprobe: boolean;
+  /** `?perf` (or `?debug`): the performance overlay (performance-overlay spec). */
+  perf: boolean;
   debug: DebugFlags;
   checker: boolean;
   bodyModels: string | null;
@@ -41,6 +43,7 @@ export function parseLaunchPlan(search: string): LaunchPlan {
     vmlab: params.has('vmlab'),
     scratch: isScratchSession(search),
     memprobe: params.has('memprobe'),
+    perf: params.has('perf') || debug.enabled,
     debug,
     checker: params.has('checker'),
     bodyModels: params.get('bodyModels'),

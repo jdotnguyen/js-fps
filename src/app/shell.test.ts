@@ -33,6 +33,13 @@ test('parseLaunchPlan stays on title menu by default and auto-loads on debug/san
   assert.equal(vmlab.vmlab, true);
 });
 
+test('parseLaunchPlan opens the performance overlay with ?perf or ?debug only', () => {
+  assert.equal(parseLaunchPlan('').perf, false);
+  assert.equal(parseLaunchPlan('?perf').perf, true);
+  assert.equal(parseLaunchPlan('?perf').autoLoad, null, '?perf alone stays on the title screen');
+  assert.equal(parseLaunchPlan('?level=slice01&debug').perf, true);
+});
+
 test('SessionCoordinator manages title -> load -> play -> quit-to-title disposal and error recovery', async () => {
   const log: string[] = [];
   let sessionSeq = 0;

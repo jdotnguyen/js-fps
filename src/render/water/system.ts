@@ -60,6 +60,8 @@ export class WaterSystem {
   private readonly textureMatrix = new THREE.Matrix4();
   private target: THREE.WebGLRenderTarget | null = null;
   private scale = WATER_REFLECTION_SCALE.high;
+  /** The performance overlay's switch: no mirror render while set (performance-overlay spec). */
+  reflectionOff = false;
   /** Objects hidden from the mirror (the first-person gun and hands); their lights stay on. */
   hideFromReflection: () => THREE.Object3D[] = () => [];
 
@@ -111,7 +113,8 @@ export class WaterSystem {
   private reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     const visible = this.surfaces.filter((s) => this.level.roomVisible(s.body.room));
     for (const s of this.surfaces) if (!visible.includes(s)) s.uniforms.uReflOn.value = 0;
-    if (this.scale === 0 || visible.length === 0) return;
+    if (this.reflectionOff) for (const v of visible) v.uniforms.uReflOn.value = 0;
+    if (this.scale === 0 || visible.length === 0 || this.reflectionOff) return;
     const h = visible[0]!.body.level;
     if (!mirrorCamera(camera, h, this.mirror, this.textureMatrix)) {
       for (const s of visible) s.uniforms.uReflOn.value = 0;

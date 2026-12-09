@@ -682,6 +682,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let input: Input | null = null;
   let loop: Loop | null = null;
   let debug: DebugTools | null = null;
+  /** The performance overlay (`?perf` or `?debug`; performance-overlay spec). */
+  let perf: import('../render/perfOverlay.ts').PerfOverlay | null = null;
   let physicsView: import('../physics/debugView.ts').PhysicsDebugView | null = null;
   let activeFlashlight: Flashlight | null = null;
   let overlayRaf: number | null = null;
@@ -770,6 +772,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     physicsView = null;
     debug?.gui.destroy();
     debug = null;
+    perf?.dispose();
+    perf = null;
     guidance?.dispose?.();
     guidance = null;
     toasts?.dispose();
@@ -3043,9 +3047,30 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       post.grade.uGrain.value = s.filmGrain ? GRAIN : 0;
       post.setEyeAdaptation(s.eyeAdaptation);
       game.applyVolume();
+      perf?.reapply();
     };
     applySettings();
     cleanups.push(shellEvents.on('settings:changed', applySettings));
+    if (launch.perf) {
+      const { createPerfOverlay } = await import('../render/perfOverlay.ts');
+      if (!disposed) {
+        perf = createPerfOverlay({
+          renderer,
+          post,
+          scene,
+          quality: () => settings.get().quality,
+          frameCap: () => settings.get().frameRateCap,
+          water: waterSystem,
+          scale: null,
+          timed: [
+            { label: 'water', target: waterSystem, method: 'update' },
+            { label: 'shadow atlas', target: world, method: 'renderShadows' },
+            { label: 'room capture', target: roomCaptures, method: 'step' },
+            { label: 'camera feeds', target: cameraFeeds, method: 'update' },
+          ],
+        });
+      }
+    }
 
     // Developer sessions report programs first compiled during play (session-loading "First-use shader compiles are
     // reported"). Set once the warm-up is done; another graphics quality and the debug fly camera are exempt.
@@ -3531,6 +3556,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
       render: (_alpha, frameDt) => {
         debug?.beginFrame();
+        perf?.frame(frameDt);
         // The scene gets no time while frozen; menus and the HUD keep the real frame time.
         const sceneDt = sceneFreeze.time(frameDt);
         if (game.mode === 'playing') cameraFeeds!.update(sceneDt, simTime);
@@ -3668,7 +3694,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         hurtAudio.update(showHurt && player.vitals.low);
         hitMarks.update(sceneDt);
         setHitMarks(post!.grade, showHurt ? hitMarks : null);
-        renderer!.shadowMap.needsUpdate = true;
+        // The performance overlay's shadow switch keeps every map as it is (performance-overlay spec).
+        if (!perf?.shadowsFrozen) renderer!.shadowMap.needsUpdate = true;
         const coverFeed = game.mode === 'playing' && !feedGl!.failed ? cameraFeeds!.fullscreen : null;
         if (waterFx && game.mode === 'playing' && !sceneFreeze.frozen) {
           waterFx.wade('player', player.body.x, player.body.y, player.body.z);
@@ -3689,7 +3716,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
         if (!coverFeed) {
           // Shadow-atlas tiles first (High): the water reflection and the main render both sample them.
-          world!.renderShadows?.(renderer!, camera);
+          if (!perf?.shadowsFrozen) world!.renderShadows?.(renderer!, camera);
           waterSystem?.update(renderer!, sceneDt, scene, camera);
           post!.render(simTime, viewmodel!.aimFocus);
         }
