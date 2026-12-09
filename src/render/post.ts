@@ -14,7 +14,9 @@ import {
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import type { Settings } from '../core/settings.ts';
+import { BLOOD_GLSL } from '../actors/bloodPalette.ts';
 import { CLEAR_RADIUS, MARK_SLOTS, markRect, markState, type HitMarks } from './hitMarks.ts';
+import { VISOR_CLEAR_RADIUS, VISOR_SLOTS } from './visorBlood.ts';
 import { isSharedHitMarkAtlas } from './hitMarkAtlas.ts';
 import { RENDER_TIERS } from './tiers.ts';
 import { WeaponFocusPass } from './weaponFocus.ts';
@@ -33,6 +35,8 @@ export interface GradeUniforms extends AdaptUniforms {
   uLift: THREE.Uniform<THREE.Vector3>;
   uGain: THREE.Uniform<THREE.Vector3>;
   uDamage: THREE.Uniform<number>;
+  uVisorBlood: THREE.Uniform<THREE.Vector4[]>;
+  uVisorDark: THREE.Uniform<number>;
   uHitFlash: THREE.Uniform<number>;
   uHitDir: THREE.Uniform<THREE.Vector2>;
   /** The claw mark atlas (scripts/hit-marks): R the cut, G wet, B height for the warp, A draw-on order. */
@@ -60,6 +64,8 @@ uniform float uAberration;
 uniform vec3 uLift;
 uniform vec3 uGain;
 uniform float uDamage;
+uniform vec4 uVisorBlood[${VISOR_SLOTS}];
+uniform float uVisorDark;
 uniform float uHitFlash;
 uniform vec2 uHitDir;
 uniform sampler2D uMarks;
@@ -112,6 +118,28 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec2 cover;
   vec2 warp;
   gradeMarks(uv, cover, warp);
+  vec2 shape = vec2(uResolution.x / uResolution.y, 1.0);
+  vec2 screen = c * shape;
+  float visor = 0.0;
+  float glint = 0.0;
+  if (length(screen) > ${VISOR_CLEAR_RADIUS}) {
+    for (int i = 0; i < ${VISOR_SLOTS}; i++) {
+      vec4 slot = uVisorBlood[i];
+      if (slot.w <= 0.0) continue;
+      vec2 offset = screen - slot.xy + vec2(0.0, slot.z * 0.008);
+      float envelope = 1.0 - smoothstep(0.055, 0.16, length(offset));
+      if (envelope <= 0.0) continue;
+      vec2 grid = offset * vec2(55.0, 46.0);
+      float seed = gradeHash(floor(grid) + slot.xy);
+      vec2 bead = fract(grid) - vec2(0.25 + 0.5 * seed, 0.25 + 0.5 * fract(seed * 11.7));
+      float radius = 0.04 + 0.25 * seed * seed;
+      float coverBead = 1.0 - smoothstep(radius * 0.68, radius, length(bead));
+      float alpha = coverBead * envelope * slot.w * smoothstep(0.0, 0.05, slot.z) * (1.0 - smoothstep(3.0, 4.5, slot.z));
+      warp += alpha * bead * 0.018 / shape;
+      glint = max(glint, alpha * smoothstep(0.2, 0.8, bead.y / radius));
+      visor = max(visor, alpha);
+    }
+  }
   vec2 at = uv + warp; // a mark bends what is seen through it
   vec3 base = texture2D(inputBuffer, uv).rgb;
   vec3 seen = texture2D(inputBuffer, at).rgb;
@@ -141,6 +169,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float shown = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(col, vec3(shown * 0.75 + 0.085, shown * 0.03, shown * 0.025), cover.y * 0.7);
   col = mix(col, vec3(shown * 0.22 + 0.032, shown * 0.012, shown * 0.01), cover.x);
+
+  col = mix(col, mix(${BLOOD_GLSL.FRESH}, vec3(0.027), uVisorDark), visor * 0.88) + glint * 0.14;
 
   // Paused: the frozen world drains towards a cold grey, then dims towards a lifted floor rather than being multiplied
   // down, so a dark room or a low-health frame is not crushed to black.
@@ -197,6 +227,8 @@ export function createGradeEffect(adapt: AdaptUniforms = createAdaptUniforms()):
     uLift: new THREE.Uniform(new THREE.Vector3(0.002, 0.004, 0.006)),
     uGain: new THREE.Uniform(new THREE.Vector3(0.98, 1.0, 1.04)),
     uDamage: new THREE.Uniform(0),
+    uVisorBlood: new THREE.Uniform(Array.from({ length: VISOR_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0))),
+    uVisorDark: new THREE.Uniform(0),
     uHitFlash: new THREE.Uniform(0),
     uHitDir: new THREE.Uniform(new THREE.Vector2()),
     uMarks: new THREE.Uniform<THREE.Texture>(noMarks()),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { SLAM, slamFalloff } from '../actors/slam.ts';
 import { GRAB_BREAK_DAMAGE } from './enemy.ts';
-import { director, room, run, stubTarget } from './enemyTestKit.ts';
+import { director, room, run, STUB_GORE, stubTarget } from './enemyTestKit.ts';
 
 const kinds = (log: Array<[string, unknown]>, name: string): unknown[] => log.filter(([n]) => n === name).map(([, p]) => p);
 
@@ -507,4 +507,30 @@ test('rise: a library without the get-up clip falls back to the authored poses, 
     console.warn = warn;
   }
   assert.equal(warned.filter((m) => m.includes('infected_rise_supine')).length, 1, 'one warning names the missing clip');
+});
+
+test('secondary spray reaches the victim and nearby bodies inside the exit cone', () => {
+  const { dir } = director();
+  const bodies = [[0, 0], [0, -1.2], [0, -2.3], [0, 1]].map(([x, z]) =>
+    dir.spawn('shambler', { x: x!, y: 0, z: z! }, 0).body);
+  const wet = new Set<number>();
+  bodies.forEach((body, i) => { body.drenchBody = () => { wet.add(i); }; });
+  dir.drenchBodies(bodies[0]!, bodies[0]!.jointWorld('chest'), new THREE.Vector3(0, 0, -1), 1);
+  assert.deepEqual([...wet], [0, 1]);
+});
+
+test('a squad shot that severs a head emits no radial room spray', () => {
+  const { dir } = director();
+  const victim = dir.spawn('shambler', { x: 0, y: 0, z: -1 }, 0).body;
+  const gore = STUB_GORE;
+  const original = gore.severSpray;
+  let sprays = 0;
+  gore.severSpray = () => ++sprays;
+  try {
+    const hit = { humanoid: victim, joint: 'head' as const, region: 'head' as const, distance: 1, point: victim.jointWorld('head') };
+    assert.equal(dir.applyHit(hit, 250, new THREE.Vector3(0, 0, -1), 'giles')?.severed, 'head');
+    assert.equal(sprays, 0);
+  } finally {
+    gore.severSpray = original;
+  }
 });

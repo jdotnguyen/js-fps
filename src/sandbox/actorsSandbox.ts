@@ -20,6 +20,9 @@ import { createMaterials } from '../render/materials.ts';
 import { createPost } from '../render/post.ts';
 import { Flashlight } from '../render/flashlight.ts';
 import { GoreSystem } from '../actors/gore.ts';
+import { AudioEngine } from '../audio/engine.ts';
+import { SeverAudioPlayer } from '../audio/severAudio.ts';
+import { CollisionWorld } from '../world/collision.ts';
 import { Humanoid, type BodyHit, type HumanoidSpec } from '../actors/humanoid.ts';
 import { PoseLibrary } from '../actors/poses.ts';
 import { separate, type SepBody } from '../actors/separation.ts';
@@ -144,6 +147,14 @@ async function boot(): Promise<void> {
   scene.add(room);
 
   const gore = new GoreSystem(new Rng('sandbox-gore'));
+  const sandboxColliders = new CollisionWorld();
+  sandboxColliders.add({ min: [-8, -0.2, -9], max: [8, 0, 9] }, 'room:sandbox');
+  sandboxColliders.add({ min: [-8, 3.4, -9], max: [8, 3.6, 9] }, 'room:sandbox');
+  sandboxColliders.add({ min: [-8, 0, -8.2], max: [8, 3.4, -8] }, 'room:sandbox');
+  sandboxColliders.add({ min: [-8, 0, 8], max: [8, 3.4, 8.2] }, 'room:sandbox');
+  sandboxColliders.add({ min: [-7.2, 0, -9], max: [-7, 3.4, 9] }, 'room:sandbox');
+  sandboxColliders.add({ min: [7, 0, -9], max: [7.2, 3.4, 9] }, 'room:sandbox');
+  gore.setColliderWorld(sandboxColliders);
   scene.add(gore.group);
   const flashlight = new Flashlight(scene, camera);
   // adopt-physics-engine Block 0 trial (`?physics`), loaded lazily so the engine is fetched only then.
@@ -177,8 +188,22 @@ async function boot(): Promise<void> {
     return spec;
   };
 
+  const sandboxAudio = new AudioEngine();
+  const sandboxSeverAudio = new SeverAudioPlayer();
+  window.addEventListener('pointerdown', () => {
+    void sandboxAudio.resume().then(() => sandboxAudio.loadSamples({ names: ['kill_crunch', 'kill_tear', 'kill_burst'] }));
+  }, { once: true });
+
   const spawn = (spec: HumanoidSpec, x: number, z: number, heading: number): Humanoid => {
-    const h = new Humanoid(resolveModel(spec), { poses, gore, bodyModels });
+    const h = new Humanoid(resolveModel(spec), {
+      poses,
+      gore,
+      bodyModels,
+      onSever: (sev) => {
+        sandboxAudio.updateListener(camera);
+        sandboxSeverAudio.play(sandboxAudio, sev, gore.mode);
+      },
+    });
     h.group.position.set(x, 0, z);
     h.heading = heading;
     h.group.rotation.y = heading;

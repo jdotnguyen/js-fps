@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { addMurk } from '../render/water/murk.ts';
 import { loadHitMarkAtlas } from '../render/hitMarkAtlas.ts';
 import { MARK_ATLAS } from '../render/hitMarks.ts';
-import { createWoundUniforms, WOUND_DRAW_ON, WOUND_DRY, WOUND_SLOTS, type WoundUniforms } from './bodyWounds.ts';
+import { BLOOD_GLSL as B } from './bloodPalette.ts';
+import { createWoundUniforms, DRENCH_DRY, DRENCH_SLOTS, WOUND_DRAW_ON, WOUND_DRY, WOUND_SLOTS, type WoundUniforms } from './bodyWounds.ts';
 
 /** Upper bound on bones per humanoid (21 joints + detail hand/twist bones + growths, ribs, tendrils, stumps). */
 export const MAX_BONES = 96;
@@ -127,6 +128,9 @@ uniform vec4 uWoundNormal[${WOUND_SLOTS}];
 uniform float uWoundAge[${WOUND_SLOTS}];
 uniform float uWoundDark;
 uniform sampler2D uWoundAtlas;
+uniform vec4 uDrenchDir[${DRENCH_SLOTS}];
+uniform vec4 uDrenchBand[${DRENCH_SLOTS}];
+uniform float uDrenchAge[${DRENCH_SLOTS}];
 varying vec3 vBodyNormal;
 float gWoundWet;
 float gWoundCrust;
@@ -147,15 +151,15 @@ const FRAG_COLOR = /* glsl */ `
   float k = vSkin * smoothstep(0.0, 1.0, uInfect);
   diffuseColor.rgb = mix(diffuseColor.rgb, sick * (0.6 + 0.6 * diffuseColor.rgb), k);
   float stain = (1.0 - vSkin) * uInfect * 0.45 * smoothstep(0.2, 0.9, 0.5 + 0.5 * m);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.02, 0.02), stain);
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${B.DEEP}, stain);
   // Rot and blood, revealed progressively by infection: a dark crusted rim, glistening
   // meat inside, clotted streaks.
   float r = vRot * uInfect * 1.6;
   gRot = smoothstep(0.32, 0.6, r);
   inner = smoothstep(0.55, 0.95, r);
   float grain = 0.5 + 0.5 * sin(q.x * 2.3 + sin(q.y * 3.1) * 2.0) * sin(q.z * 2.7 + q.y);
-  vec3 crust = vec3(0.07, 0.012, 0.012);
-  vec3 meat = mix(vec3(0.16, 0.012, 0.02), vec3(0.34, 0.05, 0.06), grain);
+  vec3 crust = ${B.DRIED};
+  vec3 meat = mix(${B.DEEP}, ${B.MEAT}, grain);
   meat = mix(meat, vec3(0.42, 0.24, 0.2), smoothstep(0.85, 1.0, grain) * 0.6 * (1.0 - vSkin));
   vec3 raw = mix(crust, meat, inner);
   diffuseColor.rgb = mix(diffuseColor.rgb, raw, gRot);
@@ -174,8 +178,8 @@ const FRAG_COLOR = /* glsl */ `
     vec3 tq = vBodyPos * 70.0;
     float tg = 0.5 + 0.5 * sin(tq.x + sin(tq.y * 1.3) * 2.0) * sin(tq.z * 1.7 + tq.y);
     // Dark clotted rim, then wet meat that only goes bright deep inside, with darker pits.
-    vec3 meat = mix(vec3(0.14, 0.008, 0.015), vec3(0.34, 0.03, 0.045), tg * smoothstep(0.45, 0.9, vTear));
-    vec3 wound = mix(vec3(0.035, 0.003, 0.005), meat, smoothstep(0.2, 0.55, vTear));
+    vec3 meat = mix(${B.DEEP}, ${B.MEAT}, tg * smoothstep(0.45, 0.9, vTear));
+    vec3 wound = mix(${B.DEEP} * 0.7, meat, smoothstep(0.2, 0.55, vTear));
     diffuseColor.rgb = mix(diffuseColor.rgb, wound, smoothstep(0.02, 0.22, vTear));
   }
 }
@@ -233,8 +237,8 @@ gWoundCrust = 0.0;
     if (cut + film <= 0.002) continue;
     float wet = 1.0 - smoothstep(0.0, ${WOUND_DRY}.0, age);
     // Blood: bright wet red when fresh, a brown crust once dry. The opened skin goes near black at the deepest.
-    vec3 blood = mix(vec3(0.085, 0.028, 0.018), vec3(0.24, 0.01, 0.016), wet);
-    vec3 gash = mix(vec3(0.028, 0.01, 0.007), vec3(0.05, 0.003, 0.006), wet);
+    vec3 blood = mix(${B.DRIED}, ${B.FRESH}, wet);
+    vec3 gash = mix(${B.DRIED} * 0.4, ${B.DEEP} * 0.45, wet);
     // Reduced gore: grime and a dark torn line, no red.
     blood = mix(blood, diffuseColor.rgb * vec3(0.42, 0.4, 0.38), uWoundDark);
     gash = mix(gash, vec3(0.028, 0.026, 0.025), uWoundDark);
@@ -242,6 +246,34 @@ gWoundCrust = 0.0;
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(blood, gash, smoothstep(0.35, 0.95, m.r)), cut);
     gWoundWet = max(gWoundWet, max(cut, film * 0.8) * wet * (1.0 - uWoundDark));
     gWoundCrust = max(gWoundCrust, cut * (1.0 - wet));
+  }
+  // Secondary directional blood drenching (visceral-gore-overhaul D6): splashes across torso/shoulders & nearby bodies.
+  float skipEye = step(0.5, vGlow) * step(0.5, uWhiteEyes);
+  if (skipEye < 0.5) {
+    for (int j = 0; j < ${DRENCH_SLOTS}; j++) {
+      float ds = uDrenchDir[j].w;
+      if (ds <= 0.0) continue;
+      vec3 ddir = uDrenchDir[j].xyz;
+      vec4 band = uDrenchBand[j];
+      float dfacing = smoothstep(-0.18, 0.42, dot(bn, ddir));
+      if (dfacing <= 0.0) continue;
+      float dy = abs(vBodyPos.y - band.x) / max(0.18, band.y);
+      float yMask = 1.0 - smoothstep(0.55, 1.15, dy);
+      if (yMask <= 0.0) continue;
+      vec3 dp = vBodyPos * vec3(29.0, 11.0, 29.0) + vec3(band.z, band.z * 0.37, -band.z);
+      float streak = 0.5 + 0.5 * sin(dp.x + sin(dp.y * 0.9) * 1.6) * sin(dp.z * 1.1 + dp.y * 0.4);
+      float flecks = 0.5 + 0.5 * sin(dp.x * 2.7 - dp.z * 2.3 + sin(dp.y * 3.1) * 1.8);
+      float pattern = clamp(streak * 0.72 + flecks * 0.48, 0.0, 1.0);
+      float threshold = mix(0.72, 0.16, clamp(ds * dfacing * yMask, 0.0, 1.0));
+      float coat = smoothstep(threshold, threshold + 0.18, pattern) * ds * dfacing * yMask;
+      if (coat <= 0.003) continue;
+      float dwet = 1.0 - smoothstep(0.0, ${DRENCH_DRY}.0, uDrenchAge[j]);
+      vec3 dBlood = mix(${B.DRIED}, ${B.FRESH}, dwet);
+      dBlood = mix(dBlood, vec3(0.025), uWoundDark);
+      diffuseColor.rgb = mix(diffuseColor.rgb, dBlood, coat * mix(0.65, 0.9, dwet));
+      gWoundWet = max(gWoundWet, coat * dwet);
+      gWoundCrust = max(gWoundCrust, coat * (1.0 - dwet));
+    }
   }
 }
 `;
@@ -290,6 +322,9 @@ function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key:
     shader.uniforms.uWoundAge = uniforms.uWoundAge;
     shader.uniforms.uWoundDark = uniforms.uWoundDark;
     shader.uniforms.uWoundAtlas = uniforms.uWoundAtlas;
+    shader.uniforms.uDrenchDir = uniforms.uDrenchDir;
+    shader.uniforms.uDrenchBand = uniforms.uDrenchBand;
+    shader.uniforms.uDrenchAge = uniforms.uDrenchAge;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`)
@@ -352,8 +387,8 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
   body.name = 'humanoid-body';
   const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0, envMapIntensity: 1.8 });
   wet.name = 'humanoid-wet';
-  hook(body, uniforms, 'tag-humanoid-body-v6');
-  hook(wet, uniforms, 'tag-humanoid-wet-v6');
+  hook(body, uniforms, 'tag-humanoid-body-v7');
+  hook(wet, uniforms, 'tag-humanoid-wet-v7');
   const surfaces: Record<string, THREE.MeshStandardMaterial> = {};
   for (const [key, def] of Object.entries(surfaceDefs)) {
     // Vertex colours stay on (white on imported pieces) so the infection shader reads the same inputs.
@@ -368,7 +403,7 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
       side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
     m.name = `humanoid-surface:${key}`;
-    hook(m, uniforms, 'tag-humanoid-surface-v4');
+    hook(m, uniforms, 'tag-humanoid-surface-v5');
     surfaces[key] = m;
   }
   return { body, wet, surfaces, uniforms };

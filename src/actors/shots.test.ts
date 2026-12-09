@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { entryNormal, fireShot, SPRAY_REACH, sprayable, WEAPON_HITS, type ShotTargets } from './shots.ts';
+import {
+  computeShotIntensity,
+  entryNormal,
+  fireShot,
+  projectBloodSpray,
+  SPRAY_REACH_MAX,
+  SPRAY_REACH_MIN,
+  sprayable,
+  sprayableSurface,
+  sprayReachForIntensity,
+  WEAPON_HITS,
+  type ShotTargets,
+} from './shots.ts';
 import type { BodyHit } from './humanoid.ts';
 import { CollisionWorld } from '../world/collision.ts';
 import type { ColliderQuery } from './motor.ts';
@@ -46,46 +58,105 @@ test('fireShot preserves default aimBlend interpolation when spreadRad is omitte
   assert.ok(Math.abs(aimDir!.angleTo(view) - WEAPON_HITS.pistol.aim) < 1e-4);
 });
 
-// Wall spray (spec blood-decals, gore-wall-spray D5-D7): a player's body hit sprays the wall face close behind it.
+test('shot intensity and spray reach grow from distant grazing hits up to close heavy blasts', () => {
+  const graze = computeShotIntensity({ totalDamage: 4.5, totalCore: 10, pellets: 1, minDistance: 12 });
+  const pistol = computeShotIntensity({ totalDamage: 18, totalCore: 18, pellets: 1, minDistance: 3 });
+  const shotgunClose = computeShotIntensity({ totalDamage: 72, totalCore: 160, pellets: 8, minDistance: 1.4, killed: true });
+  assert.ok(graze < pistol && pistol < shotgunClose, `${graze} < ${pistol} < ${shotgunClose}`);
+  assert.ok(sprayReachForIntensity(graze) >= SPRAY_REACH_MIN - 1e-6);
+  assert.ok(sprayReachForIntensity(shotgunClose) <= SPRAY_REACH_MAX + 1e-6);
+  assert.ok(sprayReachForIntensity(shotgunClose) > 3.5, 'heavy close shotgun blast reaches well past 3 m');
+});
 
-/** A body `bodyAt` m down the view (-Z from the origin), and a 0.2 m thick wall whose face is at z = -`wallAt`. */
-function sprayShot(bodyAt: number, wallAt: number, opts: { by?: string; tag?: string; acoustic?: 'glass'; view?: THREE.Vector3; floor?: boolean } = {}): ReturnType<typeof fireShot> {
+/** Build a corridor test room around -Z: side walls, back wall at -`wallAt`, floor at y = 0, ceiling at y = 2.8. */
+function sprayCorridorShot(
+  bodyAt: number,
+  wallAt: number,
+  opts: { by?: string; tag?: string; acoustic?: 'glass'; weapon?: 'pistol' | 'shotgun'; ceiling?: boolean; floor?: boolean } = {},
+): ReturnType<typeof fireShot> {
   const world = new CollisionWorld();
+  world.add(
+    { min: [-5, 0, -wallAt - 0.2], max: [5, 3, -wallAt], ...(opts.acoustic ? { acoustic: opts.acoustic } : {}) },
+    opts.tag ?? 'room:R1',
+  );
   if (opts.floor) world.add({ min: [-5, -0.2, -20], max: [5, 0, 5] }, 'room:R1');
-  else world.add({ min: [-5, 0, -wallAt - 0.2], max: [5, 3, -wallAt], ...(opts.acoustic ? { acoustic: opts.acoustic } : {}) }, opts.tag ?? 'room:R1');
+  if (opts.ceiling) world.add({ min: [-5, 2.8, -20], max: [5, 3.1, 5] }, 'room:R1');
   const humanoid = {} as BodyHit['humanoid'];
+  const spec = WEAPON_HITS[opts.weapon ?? 'shotgun'];
   const targets: ShotTargets = {
     raycast: (o, dir, max) => (bodyAt <= max ? { humanoid, joint: 'spine', region: 'torso', distance: bodyAt, point: o.clone().addScaledVector(dir, bodyAt) } : null),
     applyHit: () => null,
   };
-  const view = opts.view ?? new THREE.Vector3(0, 0, -1);
-  return fireShot(WEAPON_HITS.shotgun, new THREE.Vector3(0, 1.5, 0), view, 1, world, targets, () => 0.5, opts.by ?? 'player', 0);
+  return fireShot(spec, new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(0, 0, -1), 1, world, targets, () => 0.5, opts.by ?? 'player', 0, () => 0);
 }
 
-test('a player hit sprays the wall face up to 2 m behind the body, facing the shooter, and not one further', () => {
-  const near = sprayShot(3, 4.5);
-  assert.equal(near.sprays.length, WEAPON_HITS.shotgun.pellets, 'one spray per pellet that hit');
-  const s = near.sprays[0]!;
-  assert.ok(Math.abs(s.point.z + 4.5) < 1e-6, 'on the wall face');
-  assert.ok(Math.abs(s.gap - 1.5) < 1e-6);
-  assert.deepEqual(s.normal.toArray(), [0, 0, 1], 'facing back toward the shooter');
-  assert.equal(sprayShot(3, 3 + SPRAY_REACH).sprays.length, WEAPON_HITS.shotgun.pellets, 'exactly at the reach');
-  assert.equal(sprayShot(3, 3 + SPRAY_REACH + 0.05).sprays.length, 0, 'past the reach');
-  assert.equal(sprayShot(3, 6).sprays.length, 0, '3 m behind');
+test('heavy shotgun hit reaches walls 3 m behind and sprays both wall and floor, while walls beyond max reach stay clean', () => {
+  // Body at z = -1.5, wall at z = -4.5 (3 m gap behind the body).
+  const hit = sprayCorridorShot(1.5, 4.5, { weapon: 'shotgun', floor: true, ceiling: true });
+  const wallSprays = hit.sprays.filter((s) => Math.abs(s.normal.y) < 0.5);
+  const floorSprays = hit.sprays.filter((s) => s.normal.y > 0.5);
+  assert.ok(wallSprays.length > 0, 'reaches wall 3 m behind heavy shotgun blast');
+  assert.ok(floorSprays.length > 0, 'casts directional floor splatter behind the body');
+  assert.deepEqual(wallSprays[0]!.normal.toArray(), [0, 0, 1], 'facing back toward shooter');
+
+  // Light distant pistol hit (body at 11 m, wall 3.2 m further at 14.2 m) does not reach 3.2 m.
+  const farLight = sprayCorridorShot(11, 14.2, { weapon: 'pistol' });
+  assert.equal(farLight.sprays.filter((s) => Math.abs(s.normal.y) < 0.5).length, 0);
+
+  // Wall 6 m behind any shot (past SPRAY_REACH_MAX = 4.5 m) gets zero wall spray.
+  const tooFar = sprayCorridorShot(1.5, 7.5, { weapon: 'shotgun' });
+  assert.equal(tooFar.sprays.filter((s) => Math.abs(s.normal.y) < 0.5).length, 0);
 });
 
-test('only the player sprays walls', () => {
-  assert.equal(sprayShot(3, 4).sprays.length > 0, true);
-  assert.equal(sprayShot(3, 4, { by: 'giles' }).sprays.length, 0);
+test('only the player sprays surfaces', () => {
+  assert.equal(sprayCorridorShot(2, 3.5, { floor: true }).sprays.length > 0, true);
+  assert.equal(sprayCorridorShot(2, 3.5, { by: 'giles', floor: true }).sprays.length, 0);
+  assert.equal(sprayCorridorShot(2, 3.5, { by: 'enemy', floor: true }).sprays.length, 0);
 });
 
-test('no spray on a door, a glass pane, a railing or the floor', () => {
-  assert.equal(sprayShot(3, 4, { tag: 'door:D_R09_R10' }).sprays.length, 0, 'a door');
-  assert.equal(sprayShot(3, 4, { acoustic: 'glass' }).sprays.length, 0, 'glass');
-  const down = new THREE.Vector3(0, -1, -0.6).normalize();
-  assert.equal(sprayShot(1.2, 0, { floor: true, view: down }).sprays.length, 0, 'the floor behind a body shot from above');
-  assert.equal(sprayable({ min: [0, 0, 0], max: [1, 3, 1] }), true, 'a wall-height box with no tag counts as a wall');
-  assert.equal(sprayable({ min: [0, 0, 0], max: [0.05, 1.1, 4] }), false, 'a railing: its collision box is not its visible shape');
+test('headBurst and limbSever project across walls, floors, and ceilings within reach', () => {
+  const world = new CollisionWorld();
+  world.add({ min: [-2, -0.2, -4], max: [2, 0, 4] }, 'room:R1'); // floor
+  world.add({ min: [-2, 2.7, -4], max: [2, 3.0, 4] }, 'room:R1'); // ceiling (1.1 m above head)
+  world.add({ min: [-1.8, 0, -4], max: [-1.5, 3, 4] }, 'room:R1'); // left wall
+  world.add({ min: [1.5, 0, -4], max: [1.8, 3, 4] }, 'room:R1'); // right wall
+  world.add({ min: [-2, 0, -3.5], max: [2, 3, -3.2] }, 'room:R1'); // back wall
+
+  const burst = projectBloodSpray({
+    origin: new THREE.Vector3(0, 1.65, 0),
+    dir: new THREE.Vector3(0, 0.1, -1).normalize(),
+    intensity: 1.3,
+    mode: 'headBurst',
+    world,
+    floorY: () => 0,
+    random: () => 0.4,
+  });
+  assert.ok(burst.some((s) => Math.abs(s.normal.y) < 0.5), 'sprays corridor walls');
+  assert.ok(burst.some((s) => s.normal.y > 0.5), 'sprays floor');
+  assert.ok(burst.some((s) => s.normal.y < -0.5), 'sprays ceiling above the bursting head');
+});
+
+test('sprayableSurface accepts walls, level floors and ceilings while rejecting doors, glass, railings and counters on all faces', () => {
+  const wallN = new THREE.Vector3(0, 0, 1);
+  const floorN = new THREE.Vector3(0, 1, 0);
+  const ceilN = new THREE.Vector3(0, -1, 0);
+
+  assert.equal(sprayable({ min: [0, 0, 0], max: [1, 3, 1] }), true, 'wall-height solid');
+  assert.equal(sprayable({ min: [0, 0, 0], max: [0.05, 1.1, 4] }), false, 'railing vertical face');
+
+  // Doors and glass are rejected on every face.
+  assert.equal(sprayCorridorShot(2, 3, { tag: 'door:D_R09_R10' }).sprays.length, 0, 'closed door');
+  assert.equal(sprayCorridorShot(2, 3, { acoustic: 'glass' }).sprays.length, 0, 'glass partition');
+
+  // Level floor slab and ceiling slab are eligible.
+  assert.equal(sprayableSurface({ min: [-4, -0.2, -4], max: [4, 0, 4] }, floorN, 0), true, 'level floor');
+  assert.equal(sprayableSurface({ min: [-4, 2.7, -4], max: [4, 3.0, 4] }, ceilN, 0), true, 'level ceiling');
+
+  // Low railing / counter (< 2 m tall, sitting on floor y = 0) is rejected on its sides, top, AND underside.
+  const counter = { min: [0, 0, 0] as const, max: [1, 0.95, 2] as const };
+  assert.equal(sprayableSurface(counter, wallN, 0), false, 'counter side');
+  assert.equal(sprayableSurface(counter, floorN, 0), false, 'counter top');
+  assert.equal(sprayableSurface(counter, ceilN, 0), false, 'counter underside');
 });
 
 test('the entered face of a box gives the normal, against the ray', () => {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GUI } from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import type { WeaponAccuracy } from '../actors/accuracy.ts';
 import { BLADE_BODIES, type HumanoidContext } from '../actors/humanoid.ts';
+import { SeverAudioPlayer } from '../audio/severAudio.ts';
 import type { Player } from '../actors/player.ts';
 import type { AudioEngine } from '../audio/engine.ts';
 import type { EventBus } from '../core/events.ts';
@@ -32,6 +33,22 @@ import { spawnPointsOf, type SpawnPointData } from './spawner.ts';
 
 export { spawnPointsOf };
 
+declare module '../core/events.ts' {
+  interface EventMap {
+    /** Emitted on heavy body shots, limb severs and head explosions (drives close-range visor & weapon blood blowback). */
+    'gore:burst': {
+      x: number;
+      y: number;
+      z: number;
+      dx: number;
+      dy: number;
+      dz: number;
+      intensity: number;
+      kind: 'shot' | 'limbSever' | 'headBurst';
+    };
+  }
+}
+
 export interface EnemyGameDeps {
   events: EventBus;
   ctx: HumanoidContext;
@@ -46,6 +63,8 @@ export interface EnemyGameDeps {
   squad?: { mates: ReadonlyArray<{ id: string; position: THREE.Vector3 }> } | null;
   /** Dynamic player weapon accuracy state (weapon-accuracy spec). */
   accuracy?: WeaponAccuracy;
+  /** The head-burst hit-stop (visceral-gore-overhaul D13): asked once per player shot that bursts a living infected's head. */
+  hitStop?: { trigger(): boolean };
   search?: string;
 }
 
@@ -112,10 +131,29 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     d.camera.getWorldPosition(tmp);
     d.camera.getWorldDirection(view);
     const spreadRad = d.accuracy?.spreadRad;
-    const { wall, sprays } = director.playerShot(weapon, tmp, view, d.player.aimBlend, Math.random, spreadRad);
+    // Who was alive before the shot: only a living infected's burst head stops the game (not a laid body's).
+    const aliveBefore = new Set<unknown>();
+    for (const e of director.list) if (e.alive) aliveBefore.add(e.body);
+    const { wall, sprays, bodySummaries } = director.playerShot(weapon, tmp, view, d.player.aimBlend, Math.random, spreadRad);
     d.accuracy?.onShot(weapon);
-    // Blood from the bodies it hit sprays the walls close behind them (spec blood-decals; player shots only).
+    // Blood from the bodies it hit sprays the walls, floors and ceilings behind them (spec blood-decals; player shots only).
     if (sprays.length) d.ctx.gore.wallSpray(sprays);
+    for (const [body, summary] of bodySummaries) {
+      if (summary.severed === 'head' && aliveBefore.has(body)) d.hitStop?.trigger();
+      // Severs already emit `gore:burst` via `ctx.onSever`; emit here for heavy non-sever impacts (`intensity >= 0.65`).
+      if (!summary.severed && summary.intensity >= 0.65) {
+        ev.emit('gore:burst', {
+          x: summary.point.x,
+          y: summary.point.y,
+          z: summary.point.z,
+          dx: summary.dir.x,
+          dy: summary.dir.y,
+          dz: summary.dir.z,
+          intensity: summary.intensity,
+          kind: 'shot',
+        });
+      }
+    }
     if (wall) ev.emit('weapon:impact', { weapon, x: wall.x, y: wall.y, z: wall.z, dx: view.x, dy: view.y, dz: view.z });
   });
   // Crouched steps make no noise the infected can hear.
@@ -127,8 +165,25 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     director.noise('impact', { x: s.origin[0], y: s.origin[1], z: s.origin[2] }, 'player');
   });
 
-  // Cheap audio: a groan when one notices you, a heavy knock when a hero slams.
+  // Cheap audio: a groan when one notices you, a heavy knock when a hero slams, wet crunch/burst on severs.
   const audio = d.audio;
+  const severAudio = new SeverAudioPlayer();
+  const prevOnSever = d.ctx.onSever;
+  d.ctx.onSever = (sev) => {
+    prevOnSever?.(sev);
+    severAudio.play(audio, sev, d.ctx.gore.mode);
+    director.drenchBodies(sev.body, sev.point, sev.dir, sev.intensity);
+    ev.emit('gore:burst', {
+      x: sev.point.x,
+      y: sev.point.y,
+      z: sev.point.z,
+      dx: sev.dir.x,
+      dy: sev.dir.y,
+      dz: sev.dir.z,
+      intensity: sev.intensity,
+      kind: sev.region === 'head' ? 'headBurst' : 'limbSever',
+    });
+  };
   const shrieks = new HuntShrieks();
   // While the game flag `blade_voice` is on (only the R10 ambush sets it) the blade creature shrieks every few seconds
   // for as long as it is alive and shown (src/audio/bladeVoice.ts). Until the recordings have loaded, the Stalker's

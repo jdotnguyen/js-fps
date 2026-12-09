@@ -485,18 +485,18 @@ export class EnemyDirector implements EnemyHost {
   }
 
   /** Apply weapon damage (player or squad) to the hit body: gore, severing, stagger, waking, alerting. */
-  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string, coreDamage?: number): HitResult | null {
+  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, by: string, coreDamage?: number, shotIntensity?: number): HitResult | null {
     const cosmetic = this.cosmeticTargets?.().find((t) => t.body === hit.humanoid);
     if (cosmetic) {
-      cosmetic.body.applyCosmeticHit(hit, amount, dir, { ...(cosmetic.lockArms !== undefined ? { lockArms: cosmetic.lockArms } : {}) });
+      cosmetic.body.applyCosmeticHit(hit, amount, dir, { ...(cosmetic.lockArms !== undefined ? { lockArms: cosmetic.lockArms } : {}), ...(shotIntensity !== undefined ? { shotIntensity } : {}) });
       return null;
     }
     const e = this.enemyOf(hit);
     if (!e || !e.alive) {
       // Shooting a corpse still makes it bleed.
-      return hit.humanoid.applyHit(hit, amount, dir);
+      return hit.humanoid.applyHit(hit, amount, dir, undefined, shotIntensity, by === 'player');
     }
-    const result = hit.humanoid.applyHit(hit, amount, dir, coreDamage);
+    const result = hit.humanoid.applyHit(hit, amount, dir, coreDamage, shotIntensity, by === 'player');
     const shooter = this.targets.find((t) => t.id === by) ?? null;
     if (shooter) shooter.feet(tmpW);
     e.onDamaged(result.applied, shooter ? tmpW : null, shooter ? by : null, this);
@@ -518,7 +518,10 @@ export class EnemyDirector implements EnemyHost {
     spreadRad?: number,
   ): ShotReport {
     const spec = WEAPON_HITS[weapon];
-    const report = fireShot(spec, origin, view, aimBlend, this.colliders, this, random, 'player', spreadRad);
+    const report = fireShot(spec, origin, view, aimBlend, this.colliders, this, random, 'player', spreadRad, (x, z) => floorBelow({ x, y: origin.y, z, vy: 0, grounded: false }, this.colliders));
+    for (const [body, hit] of report.bodySummaries) {
+      if (!hit.severed && hit.intensity >= 0.7) this.drenchBodies(body, hit.point, hit.dir, hit.intensity);
+    }
     for (const [body, pellets] of report.perBody) {
       if (pellets < spec.staggerPellets) continue;
       const e = this.list.find((x) => x.body === body);
@@ -526,6 +529,24 @@ export class EnemyDirector implements EnemyHost {
     }
     this.noise('gunshot', origin, 'player');
     return report;
+  }
+
+  laidBodies?: () => Iterable<Humanoid>;
+
+  drenchBodies(victim: Humanoid, point: THREE.Vector3, dir: THREE.Vector3, strength: number): void {
+    victim.drenchBody(point, dir.clone().negate().add(new THREE.Vector3(0, 0.5, 0)), strength);
+    const chest = new THREE.Vector3();
+    const travel = new THREE.Vector3();
+    const splash = (body: Humanoid): void => {
+      if (body === victim || !body.group.visible) return;
+      body.jointWorld('chest', chest);
+      travel.subVectors(chest, point);
+      const distance = travel.length();
+      if (distance >= 2.2 || distance < 0.001 || travel.dot(dir) < distance * 0.5) return;
+      body.drenchBody(chest, travel.negate(), strength * (1 - distance / 2.2));
+    };
+    for (const e of this.list) splash(e.body);
+    if (this.laidBodies) for (const body of this.laidBodies()) splash(body);
   }
 
   /** Stagger an enemy (shotgun blast, shove), optionally pushing it `push` m along (dx, dz). */

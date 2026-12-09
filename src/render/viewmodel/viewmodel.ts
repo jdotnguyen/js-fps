@@ -601,7 +601,18 @@ export class Viewmodel {
 
   // ---- per frame -----------------------------------------------------------------------
 
+  splashBlood(strength: number, dark: boolean): void {
+    if (this.group.visible && this.gunOut && !this.heldKind && this.d.enabled()) this.rigs[this.current].splash(strength, dark);
+  }
+
+  clearBlood(): void {
+    this.rigs.pistol.ageBlood(14);
+    this.rigs.shotgun.ageBlood(14);
+  }
+
   update(frameDt: number): void {
+    this.rigs.pistol.ageBlood(frameDt);
+    this.rigs.shotgun.ageBlood(frameDt);
     const dt = Math.min(frameDt, 1 / 20);
     const { camera, player, input } = this.d;
     this.group.visible = this.d.visible();

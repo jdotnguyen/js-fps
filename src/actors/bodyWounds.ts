@@ -16,6 +16,11 @@ export const WOUND_FADE = [60, 90] as const;
 /** Seconds the streaks take to draw on along the swing (the atlas's A channel). */
 export const WOUND_DRAW_ON = 0.12;
 
+/** Directional secondary blood-drench slots per body (visceral-gore-overhaul D6): GPU-only, zero texture allocations. */
+export const DRENCH_SLOTS = 2;
+export const DRENCH_DRY = 25;
+export const DRENCH_FADE = [75, 100] as const;
+
 export type WoundKind = 'claw' | 'bite';
 
 /**
@@ -36,6 +41,12 @@ export interface WoundUniforms {
   uWoundAge: THREE.IUniform<Float32Array>;
   /** 1 in reduced gore: dark scuffs and tears, no red. */
   uWoundDark: THREE.IUniform<number>;
+  /** Per drench slot: bind-pose outward splash direction xyz; w current strength 0..1 (0 = empty). */
+  uDrenchDir: THREE.IUniform<THREE.Vector4[]>;
+  /** Per drench slot: x = bind-pose height centre (m), y = vertical spread (m), z = pattern seed offset, w = 0. */
+  uDrenchBand: THREE.IUniform<THREE.Vector4[]>;
+  /** Per drench slot: seconds since the drench landed. */
+  uDrenchAge: THREE.IUniform<Float32Array>;
 }
 
 /** Empty slots (w 0 everywhere: a Vector4 starts with w 1, which would read as a live slot). */
@@ -46,6 +57,9 @@ export function createWoundUniforms(): WoundUniforms {
     uWoundNormal: { value: Array.from({ length: WOUND_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uWoundAge: { value: new Float32Array(WOUND_SLOTS) },
     uWoundDark: { value: 0 },
+    uDrenchDir: { value: Array.from({ length: DRENCH_SLOTS }, () => new THREE.Vector4(0, 1, 0, 0)) },
+    uDrenchBand: { value: Array.from({ length: DRENCH_SLOTS }, () => new THREE.Vector4(1.2, 0.6, 0, 0)) },
+    uDrenchAge: { value: new Float32Array(DRENCH_SLOTS) },
   };
 }
 
@@ -209,5 +223,106 @@ export class BodyWounds {
 
   setDark(dark: boolean): void {
     this.uniforms.uWoundDark.value = dark ? 1 : 0;
+  }
+}
+
+export function drenchFade(age: number): number {
+  const [a, b] = DRENCH_FADE;
+  const t = Math.min(1, Math.max(0, (age - a) / (b - a)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+export function drenchWetness(age: number): number {
+  const t = Math.min(1, Math.max(0, age / DRENCH_DRY));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+export interface DrenchPlacement {
+  /** Bind-pose outward direction toward the blood source. */
+  dir: THREE.Vector3;
+  /** Bind-pose vertical centre (m) and vertical spread (m). */
+  height: number;
+  spread: number;
+  /** Splash strength 0..1. */
+  strength: number;
+}
+
+/**
+ * Manages the `DRENCH_SLOTS` per-body blood drench uniforms (visceral-gore-overhaul D6): recycles oldest slot first,
+ * ages on game time only, and allocates zero textures.
+ */
+export class BodyDrench {
+  private readonly base = new Float32Array(DRENCH_SLOTS);
+  private readonly born = new Float64Array(DRENCH_SLOTS);
+  private seq = 0;
+  private readonly tmp = new THREE.Vector3();
+  readonly uniforms: WoundUniforms;
+
+  constructor(uniforms: WoundUniforms) {
+    this.uniforms = uniforms;
+  }
+
+  get count(): number {
+    let n = 0;
+    for (let i = 0; i < DRENCH_SLOTS; i++) if (this.uniforms.uDrenchDir.value[i]!.w > 0) n++;
+    return n;
+  }
+
+  maxStrength(): number {
+    let best = 0;
+    for (let i = 0; i < DRENCH_SLOTS; i++) best = Math.max(best, this.uniforms.uDrenchDir.value[i]!.w);
+    return best;
+  }
+
+  maxWetness(): number {
+    let best = 0;
+    for (let i = 0; i < DRENCH_SLOTS; i++) {
+      if (this.uniforms.uDrenchDir.value[i]!.w <= 0) continue;
+      best = Math.max(best, drenchWetness(this.uniforms.uDrenchAge.value[i]!));
+    }
+    return best;
+  }
+
+  add(p: DrenchPlacement): number {
+    const u = this.uniforms;
+    let slot = -1;
+    for (let i = 0; i < DRENCH_SLOTS && slot < 0; i++) if (u.uDrenchDir.value[i]!.w <= 0) slot = i;
+    if (slot < 0) {
+      slot = 0;
+      for (let i = 1; i < DRENCH_SLOTS; i++) if (this.born[i]! < this.born[slot]!) slot = i;
+    }
+    const seq = ++this.seq;
+    const d = this.tmp.copy(p.dir);
+    if (d.lengthSq() < 1e-10) d.set(0, 1, 0);
+    else d.normalize();
+    const strength = Math.min(1, Math.max(0.05, p.strength));
+    this.base[slot] = strength;
+    this.born[slot] = seq;
+    u.uDrenchDir.value[slot]!.set(d.x, d.y, d.z, strength);
+    u.uDrenchBand.value[slot]!.set(p.height, Math.max(0.2, p.spread), (seq * 3.71) % 31.4, 0);
+    u.uDrenchAge.value[slot] = 0;
+    return slot;
+  }
+
+  update(dt: number): void {
+    if (!(dt > 0)) return;
+    const u = this.uniforms;
+    for (let i = 0; i < DRENCH_SLOTS; i++) {
+      const dirW = u.uDrenchDir.value[i]!;
+      if (dirW.w <= 0) continue;
+      const age = u.uDrenchAge.value[i]! + dt;
+      u.uDrenchAge.value[i] = age;
+      dirW.w = this.base[i]! * drenchFade(age);
+      if (dirW.w <= 0) this.base[i] = 0;
+    }
+  }
+
+  clear(): void {
+    const u = this.uniforms;
+    for (let i = 0; i < DRENCH_SLOTS; i++) {
+      u.uDrenchDir.value[i]!.w = 0;
+      u.uDrenchAge.value[i] = 0;
+      this.base[i] = 0;
+    }
   }
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BLOOD_GLSL } from '../../actors/bloodPalette.ts';
 import type { WeaponId } from './rig.ts';
 
 /**
@@ -107,6 +108,26 @@ function holdFrame(clip: THREE.AnimationClip, name: string, which: 'first' | 'la
 const IDLE_AIM_CALM = 0.6;
 
 export class GlbWeapon {
+  readonly blood = {
+    uVmBlood: { value: 0 }, uVmWet: { value: 0 }, uVmSeed: { value: 0 }, uVmDark: { value: 0 },
+  };
+  private bloodAge = 14;
+  private coverage = 0;
+
+  splash(strength: number, dark: boolean): void {
+    if (this.blood.uVmBlood.value === 0) this.blood.uVmSeed.value = Math.random() * 14;
+    this.coverage = Math.min(1, this.blood.uVmBlood.value + strength);
+    this.bloodAge = 0;
+    this.blood.uVmDark.value = Number(dark);
+    this.ageBlood(0);
+  }
+
+  ageBlood(dt: number): void {
+    this.bloodAge = Math.min(14, this.bloodAge + dt);
+    this.blood.uVmWet.value = Math.max(0, 1 - this.bloodAge / 6);
+    this.blood.uVmBlood.value = this.coverage * (1 - THREE.MathUtils.smoothstep(this.bloodAge, 4, 14));
+  }
+
   readonly id: WeaponId;
   /** Posed by the Viewmodel each frame (position + rotation about the reference point). */
   readonly root = new THREE.Group();
@@ -145,6 +166,31 @@ export class GlbWeapon {
       o.renderOrder = 10;
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
+        for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+          mat.customProgramCacheKey = () => 'viewmodel-blood-v1';
+          mat.onBeforeCompile = (shader) => {
+            Object.assign(shader.uniforms, this.blood);
+            shader.vertexShader = 'varying vec3 vVmLocalPos;\n' + shader.vertexShader.replace(
+              '#include <begin_vertex>', '#include <begin_vertex>\nvVmLocalPos = position;',
+            );
+            shader.fragmentShader = 'varying vec3 vVmLocalPos; uniform float uVmBlood, uVmWet, uVmSeed, uVmDark;\n' + shader.fragmentShader
+              .replace('#include <color_fragment>', `#include <color_fragment>
+                float vmCoat = 0.0;
+                if (uVmBlood > 0.0) {
+                  vec3 grid = vVmLocalPos * 3.0 + uVmSeed;
+                  vec3 cell = floor(grid);
+                  float seed = fract(sin(dot(cell, vec3(12.9898,78.233,37.719))) * 43758.5453);
+                  vec3 bead = fract(grid) - (0.3 + 0.4 * fract(seed * vec3(1.0,9.1,27.0)));
+                  float radius = 0.12 + 0.37 * seed * seed;
+                  float exposure = 0.65 + 0.35 * max(normalize(vNormal).y, 0.0);
+                  vmCoat = (1.0 - smoothstep(radius * 0.65, radius, length(bead))) * uVmBlood * exposure;
+                  diffuseColor.rgb = mix(diffuseColor.rgb, mix(${BLOOD_GLSL.FRESH}, vec3(0.028), uVmDark), vmCoat);
+                }`)
+              .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.55,0.12,uVmWet), vmCoat);')
+              .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - vmCoat;');
+          };
+        }
         mesh.castShadow = false;
         mesh.receiveShadow = false;
         // Screen-space AO is tuned for the level (1 m radius); a gun 0.13-0.3 m from the lens sits inside it and came out

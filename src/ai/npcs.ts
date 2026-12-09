@@ -173,6 +173,10 @@ export class NpcDirector {
   /** Scene-level effects the NPCs own (the kill key light); add to the scene beside `group`. */
   readonly fx = new THREE.Group();
   private readonly deps: NpcDirectorDeps;
+  *laidBodies(): Iterable<Humanoid> {
+    for (const a of this.actors.values()) if (!a.body.alive) yield a.body;
+  }
+
   private readonly actors = new Map<string, NpcActor>();
   /** Creature attackers a level registered for its kills (the Stalker, stalker-motion-and-kills D8), by id. */
   private readonly attackers = new Map<string, () => KillAttacker | null>();
@@ -983,6 +987,7 @@ export class NpcDirector {
       a.followTarget(null);
       a.lookAt(null);
       a.offering = null;
+      a.body.clearDrench();
       if (a.body.infection > 0) a.body.setInfection(0); // the Lab B researcher is human again
       const poseName = s.pose && this.deps.ctx.poses.has(s.pose) ? s.pose : 'idle';
       if (s.dead) {

@@ -7,9 +7,9 @@ import type { Emote } from '../data/types/dialogue.ts';
 import type { LoudnessEnvelope } from '../audio/loudness.ts';
 import { bodyGeometryFromModel } from './bodyModel.ts';
 import { bladeCreatureProfile, type BodyModelLibrary } from './bodyModelLibrary.ts';
-import { buildBodyGeometry, triangleCount, woundCap, type BodyGeometry, type ExtraBone, type ExtraBoneDef, type Look, type Outfit, type PartGeometry } from './bodyGeometry.ts';
+import { buildBodyGeometry, skullFragmentParts, triangleCount, woundCap, type BodyGeometry, type ExtraBone, type ExtraBoneDef, type Look, type Outfit, type PartGeometry } from './bodyGeometry.ts';
 import { createBodyMaterials, DRY, MAX_BONES, MAX_BULGES, type BodyMaterials } from './bodyMaterial.ts';
-import { BodyWounds, snapToSurface, worldToBindMatrix, type WoundKind } from './bodyWounds.ts';
+import { BodyDrench, BodyWounds, snapToSurface, worldToBindMatrix, type WoundKind } from './bodyWounds.ts';
 import { stepWetHeight, wetLine } from './wetness.ts';
 import { rayCapsule } from './capsule.ts';
 import { BodyDamage, DEFAULT_PROFILE, HERO_BASE_HP, HERO_PROFILE, POISE_WINDOW, SHAMBLER_BASE_HP, type DamageProfile, type HitResult, type LocomotionState } from './damage.ts';
@@ -20,6 +20,7 @@ import { LimbContactSolver, type ContactKind } from './limbContact.ts';
 import type { ColliderQuery } from './motor.ts';
 import { SLAM, SlamState } from './slam.ts';
 import type { GoreSystem } from './gore.ts';
+import { computeShotIntensity } from './shots.ts';
 import { solveTwoBone } from './ik.ts';
 import { clipRootSpeed, type MocapLibrary } from './mocap.ts';
 import type { TouchPart } from '../data/types/kills.ts';
@@ -178,7 +179,20 @@ export interface HumanoidContext {
   waterDepth?: (x: number, feetY: number, z: number) => number;
   /** A body moving in standing water this frame (its slosh, in-world-audio spec): world feet position and speed (m/s). */
   onWade?: (actor: string, x: number, y: number, z: number, speed: number, dt: number) => void;
+  /** Fired whenever a limb or head severs on a body (combat audio, secondary drenching, close-range visor/weapon blowback). */
+  onSever?: (ev: SeverEvent) => void;
 }
+
+export interface SeverEvent {
+  body: Humanoid;
+  region: SeverableRegion;
+  point: THREE.Vector3;
+  dir: THREE.Vector3;
+  intensity: number;
+}
+
+/** Collision-safe cap on initial launch speed (m/s) of detached limbs and skull fragments (design D4). */
+export const MAX_LIMB_LAUNCH_SPEED = 6.5;
 
 export interface BodyHit {
   humanoid: Humanoid;
@@ -287,6 +301,7 @@ export class Humanoid {
   private readonly geo: BodyGeometry;
   private readonly materials: BodyMaterials;
   /** Claw and bite marks on the skin (squad-hit-reactions D8). */
+  private readonly drench: BodyDrench;
   private readonly wounds: BodyWounds;
   private readonly meshes: THREE.SkinnedMesh[] = [];
   /** Geometry made only for a warm-up sample (`toWarmSample`). */
@@ -371,6 +386,7 @@ export class Humanoid {
     this.triangles = triangleCount(this.geo.parts);
     this.restAnkleHeight = model ? restAnkleHeightOf(this.geo.jointOffsets) : ANKLE_CLEARANCE;
     this.materials = createBodyMaterials(this.geo.surfaces);
+    this.drench = new BodyDrench(this.materials.uniforms);
     this.wounds = new BodyWounds(this.materials.uniforms);
     this.bones = this.buildSkeleton();
     this.buildMeshes();
@@ -860,9 +876,26 @@ export class Humanoid {
     this.wounds.add({ kind, centre, swing: worldSwing.clone().transformDirection(toBind), normal, radius });
   }
 
+  drenchBody(point: THREE.Vector3, towardSource: THREE.Vector3, strength: number): void {
+    const mesh = this.meshes[0];
+    const index = this.boneIndex.get('chest');
+    if (!mesh || index === undefined) return;
+    const bone = this.bones.chest;
+    bone.updateWorldMatrix(true, false);
+    const toBind = worldToBindMatrix(bone.matrixWorld, mesh.skeleton.boneInverses[index]!, mesh.bindMatrix);
+    const height = point.clone().applyMatrix4(toBind).y;
+    this.drench.add({ dir: towardSource.clone().transformDirection(toBind), height, spread: 0.65, strength });
+    this.setWoundDark(this.ctx.gore.mode === 'reduced');
+  }
+
+  clearDrench(): void {
+    this.drench.clear();
+  }
+
   /** Heal every wound mark at once (load, restore, restart, title). */
   clearWounds(): void {
     this.wounds.clear();
+    this.clearDrench();
   }
 
   /** Reduced gore draws wounds as dark scuffs. `update` keeps it in step with the gore system's mode. */
@@ -1253,29 +1286,23 @@ export class Humanoid {
   stompHit(hit: BodyHit, amount: number, dir: THREE.Vector3): HitResult {
     if (this.alive) return this.applyHit(hit, amount, dir);
     const result = this.damage.applyToCorpse(hit.region, amount);
-    this.ctx.gore.burst(hit.point, dir.clone().multiplyScalar(0.4).add(new THREE.Vector3(0, 0.6, 0)), 18);
-    if (result.severed) this.sever(result.severed, dir);
+    this.ctx.gore.burst(hit.point, dir.clone().multiplyScalar(0.4).add(new THREE.Vector3(0, 0.6, 0)), 26);
+    if (result.severed) this.sever(result.severed, dir, result.severed === 'head' ? 1.15 : 0.75);
     return result;
   }
+
+  /** Next simulation time (s) at which a non-sever bullet hit may emit an impact blood mist cloud on this body. */
+  private nextImpactMistAt = -1;
 
   /**
    * Cosmetic bullet impact (no damage, no severing, no death): spurts blood at the struck point and plays a
    * directional flinch. Pass `lockArms: true` for scripted creatures whose arms are anchored (e.g. prying a door).
    */
-  applyCosmeticHit(hit: BodyHit, amount: number, dir: THREE.Vector3, opts: { lockArms?: boolean } = {}): void {
-    const gore = this.ctx.gore;
-    const entryDir = dir.clone().multiplyScalar(-1.15).add(new THREE.Vector3(0, 0.45, 0));
-    gore.burst(hit.point, entryDir, 38, undefined, undefined, 0.85, 1.35);
-    gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.35, 0)), 16, undefined, undefined, 1.0, 1.1);
-    gore.chunks(hit.point, dir.clone().multiplyScalar(-0.35), this.rng.chance(0.55) ? 2 : 1);
-    const struckBone = this.bones[hit.joint];
-    if (struckBone) {
-      struckBone.updateWorldMatrix(true, false);
-      const invBone = struckBone.matrixWorld.clone().invert();
-      const localPt = hit.point.clone().applyMatrix4(invBone);
-      const localSpurt = entryDir.clone().transformDirection(invBone);
-      gore.woundSpurt?.(struckBone, localPt, localSpurt, 0.24);
-    }
+  applyCosmeticHit(hit: BodyHit, amount: number, dir: THREE.Vector3, opts: { lockArms?: boolean; shotIntensity?: number } = {}): void {
+    const effIntensity =
+      opts.shotIntensity ??
+      computeShotIntensity({ totalDamage: amount, totalCore: amount, pellets: 1, minDistance: hit.distance ?? 4 });
+    this.emitShotGore(hit, amount, amount, dir, effIntensity, false, false);
 
     const invQ = this.group.quaternion.clone().invert();
     const localDir = dir.clone().applyQuaternion(invQ);
@@ -1328,25 +1355,79 @@ export class Humanoid {
     this.animator.kick(joint, tmpBlow.d.copy(dir).applyQuaternion(invQ), strength, 0);
   }
 
-  /** Apply weapon damage at a hit (ADR-0005 calls this). `dir` is the shot direction. */
-  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, coreDamage?: number): HitResult {
-    const wasWalking = this.locomotion.mode === 'walk';
-    const weak = this.isWeakSpot(hit);
-    const result = this.damage.apply(hit.region, amount, weak, coreDamage);
+  /** Emit intensity-scaled entry/exit blood bursts, meat chunks, arterial wound spurt, and heavy-hit blood mist (design D1). */
+  private emitShotGore(
+    hit: BodyHit,
+    amount: number,
+    coreAmount: number,
+    dir: THREE.Vector3,
+    intensity: number,
+    weak: boolean,
+    killedByTorso: boolean,
+  ): void {
     const gore = this.ctx.gore;
-    // Vivid arterial spurt erupting straight out of the impact wound, plus through-spray and bone-anchored bleeding.
+    const pelletPower = THREE.MathUtils.clamp((amount + coreAmount * 0.35) / 24, 0.22, 1.9);
+    const entryCount = Math.max(10, Math.round((16 + 26 * pelletPower) * (0.65 + 0.55 * intensity)));
+    const exitCount = Math.max(5, Math.round((7 + 15 * pelletPower) * (0.65 + 0.6 * intensity)));
+    const entrySpeed = 0.88 + 0.78 * intensity;
+    const exitSpeed = 0.78 + 0.72 * intensity;
+    const spread = 0.72 + 0.32 * Math.min(1.2, intensity);
+
     const entryDir = dir.clone().multiplyScalar(-1.15).add(new THREE.Vector3(0, 0.45, 0));
-    gore.burst(hit.point, entryDir, 38, undefined, undefined, 0.85, 1.35);
-    gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.35, 0)), 16, undefined, undefined, 1.0, 1.1);
-    gore.chunks(hit.point, dir.clone().multiplyScalar(-0.35), this.rng.chance(0.55) ? 2 : 1);
+    gore.burst(hit.point, entryDir, entryCount, undefined, undefined, spread, entrySpeed);
+    gore.burst(hit.point, dir.clone().multiplyScalar(0.85).add(new THREE.Vector3(0, 0.35, 0)), exitCount, undefined, undefined, spread * 1.15, exitSpeed);
+
+    const chunkCount =
+      intensity < 0.28 ? (this.rng.chance(0.35) ? 1 : 0)
+      : Math.max(1, Math.round(1 + 2.4 * pelletPower * intensity));
+    if (chunkCount > 0) {
+      gore.chunks(hit.point, dir.clone().multiplyScalar(-0.35), chunkCount, undefined, 0.85 + 0.5 * intensity);
+    }
+
     const struckBone = this.bones[hit.joint];
     if (struckBone) {
       struckBone.updateWorldMatrix(true, false);
       const invBone = struckBone.matrixWorld.clone().invert();
       const localPt = hit.point.clone().applyMatrix4(invBone);
       const localSpurt = entryDir.clone().transformDirection(invBone);
-      gore.woundSpurt?.(struckBone, localPt, localSpurt, 0.24);
+      gore.woundSpurt?.(struckBone, localPt, localSpurt, 0.16 + 0.22 * intensity, undefined, {
+        rate: Math.round(115 + 190 * intensity),
+        speed: 2.3 + 1.9 * intensity,
+      });
     }
+
+    if (intensity >= 0.65 && this.time >= this.nextImpactMistAt) {
+      this.nextImpactMistAt = this.time + 0.06;
+      gore.mist?.(hit.point, 0.42 + 0.3 * Math.min(1.4, intensity), dir);
+    }
+    if (weak) gore.burst(hit.point, dir.clone().multiplyScalar(-0.9).add(new THREE.Vector3(0, 0.2, 0)), Math.round(32 + 24 * intensity), undefined, undefined, 0.95, entrySpeed);
+    if (killedByTorso) {
+      gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.8, 0)), Math.round(75 + 45 * intensity), undefined, undefined, 1.1, exitSpeed);
+      gore.chunks(hit.point, dir.clone().multiplyScalar(0.6), Math.round(7 + 5 * intensity), undefined, 1 + 0.35 * intensity);
+    }
+  }
+
+  /** Apply weapon damage at a hit (ADR-0005 calls this). `dir` is the shot direction. */
+  applyHit(hit: BodyHit, amount: number, dir: THREE.Vector3, coreDamage?: number, shotIntensity?: number, sprayRoom = true): HitResult {
+    const wasWalking = this.locomotion.mode === 'walk';
+    const weak = this.isWeakSpot(hit);
+    const result = this.damage.apply(hit.region, amount, weak, coreDamage);
+    const effIntensity =
+      shotIntensity !== undefined
+        ? Math.max(
+            shotIntensity,
+            result.severed === 'head' ? 1.1 : result.severed ? 0.85 : result.killed ? shotIntensity + 0.2 : shotIntensity,
+          )
+        : computeShotIntensity({
+            totalDamage: amount,
+            totalCore: coreDamage ?? amount,
+            pellets: 1,
+            minDistance: hit.distance ?? 4,
+            weakSpot: weak,
+            killed: result.killed,
+            severed: result.severed,
+          });
+    this.emitShotGore(hit, amount, coreDamage ?? amount, dir, Math.min(1.5, effIntensity), weak, result.killedBy === 'torso');
 
     const invQ = this.group.quaternion.clone().invert();
     const localDir = dir.clone().applyQuaternion(invQ);
@@ -1381,17 +1462,11 @@ export class Humanoid {
         this.poiseDamage = 0;
       }
     }
-    if (weak) gore.burst(hit.point, dir.clone().multiplyScalar(-0.9).add(new THREE.Vector3(0, 0.2, 0)), 40);
     if (result.applied > 0) this.huntFlinch();
 
-    if (result.severed) this.sever(result.severed, dir);
+    if (result.severed) this.sever(result.severed, dir, Math.min(1.5, effIntensity), sprayRoom);
     if (this.state === 'playingDead') this.getUp();
 
-    if (result.killedBy === 'torso') {
-      // A fatal hit to the shared kill pool bursts at the struck part.
-      gore.burst(hit.point, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.8, 0)), 90);
-      gore.chunks(hit.point, dir.clone().multiplyScalar(0.6), 9);
-    }
     if (result.severed || result.killed) this.slam?.cancel();
     if (result.killed) {
       this.die(result.killedBy === 'limbs' && !wasWalking);
@@ -1450,7 +1525,8 @@ export class Humanoid {
     this.group.updateMatrixWorld(true);
     const at = this.bones[SEVER_JOINT[region]].getWorldPosition(new THREE.Vector3());
     this.ctx.gore.burst(at, dir.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, 0.3, 0)), 60);
-    this.sever(result.severed, dir);
+    // Scripted door chops use low limb launch intensity (~2.5 m/s), while a head cut still bursts.
+    this.sever(result.severed, dir, region === 'head' ? 1.15 : 0.25);
     this.slam?.cancel();
     if (result.killed) this.die(result.killedBy === 'limbs' && !wasWalking);
     return result;
@@ -1649,6 +1725,7 @@ export class Humanoid {
   update(dt: number, cameraPosition: THREE.Vector3 | null = null): void {
     this.time += dt;
     // Wounds dry and fade on game time; a frozen game does not update bodies, so pause holds them.
+    this.drench.update(dt);
     this.wounds.update(dt);
     this.wounds.setDark(this.ctx.gore?.mode === 'reduced');
     if (this.heldFor !== `${this.idlePose}|${this.state}|${String(this.heldOverride)}`) this.syncHeld();
@@ -2826,16 +2903,20 @@ export class Humanoid {
 
   // ---------------------------------------------------------------- internals: severing
 
-  private sever(region: SeverableRegion, dirWorld: THREE.Vector3): void {
+  private sever(region: SeverableRegion, dirWorld: THREE.Vector3, intensity = 0.85, sprayRoom = true): void {
     const jointName = SEVER_JOINT[region];
     const bone = this.bones[jointName];
     const gore = this.ctx.gore;
     const def = JOINTS[JOINT_INDEX[jointName]];
     const towardChild = new THREE.Vector3(0, jointName === 'head' ? 1 : -1, 0);
+    this.group.updateMatrixWorld(true);
     const world = bone.getWorldPosition(new THREE.Vector3());
+    const dirNorm = dirWorld.clone();
+    if (dirNorm.lengthSq() < 1e-8) dirNorm.set(0, 0, -1);
+    else dirNorm.normalize();
 
     if (gore.mode === 'reduced') {
-      // No detached parts: the limb goes limp and dark; dark fluid only.
+      // No detached parts or skull explosions: the limb/head goes limp and dark; dark fluid only.
       const sub = new Set(subtree(jointName));
       for (const j of sub) {
         this.animator.limp.add(JOINT_INDEX[j]);
@@ -2850,22 +2931,87 @@ export class Humanoid {
       }
       gore.spurt(bone, new THREE.Vector3(), towardChild.clone().negate(), 1.0, true);
       gore.pool(world, 0.45, true);
+      this.ctx.onSever?.({ body: this, region, point: world.clone(), dir: dirNorm.clone(), intensity });
       return;
     }
 
-    this.group.updateMatrixWorld(true);
-    const debris = this.buildDebris(jointName, (this.modelId ? this.ctx.bodyModels?.get(this.modelId)?.stumpRadius[jointName] : undefined) ?? def?.segment?.r0 ?? 0.05);
+    const baseRadius = (this.modelId ? this.ctx.bodyModels?.get(this.modelId)?.stumpRadius[jointName] : undefined) ?? def?.segment?.r0 ?? 0.05;
+
+    if (jointName === 'head') {
+      // RE2-style skull rupture (design D4): no intact head mesh; ragged jaw/neck stump + physical skull fragments + carotid geyser.
+      for (const j of subtree('head')) this.detached.add(j);
+      this.stumpsOn.add('head');
+      this.applyBoneScales();
+
+      const headInt = Math.max(1.1, Math.min(1.5, intensity));
+      const fragCount = headInt >= 1.25 ? 3 : 2;
+      const capR = Math.max(0.048, baseRadius * this.geo.scale.w);
+      const side = new THREE.Vector3().crossVectors(dirNorm, new THREE.Vector3(0, 1, 0));
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      side.normalize();
+
+      for (let f = 0; f < fragCount; f++) {
+        const rawParts = skullFragmentParts(capR, this.rng.int(0, 1e6));
+        const merged = mergeGeometries(rawParts, false);
+        for (const g of rawParts) g.dispose();
+        if (!merged) continue;
+        const fragObj = new THREE.Group();
+        fragObj.name = `debris:skull_${f}`;
+        const spreadAngle = ((f + 0.35) / fragCount) * Math.PI * 2 + this.rng.range(-0.35, 0.35);
+        fragObj.position.copy(world)
+          .addScaledVector(side, Math.cos(spreadAngle) * 0.045)
+          .add(new THREE.Vector3(0, 0.03 + 0.03 * f, Math.sin(spreadAngle) * 0.045));
+        fragObj.quaternion.setFromEuler(new THREE.Euler(this.rng.range(0, 6), this.rng.range(0, 6), this.rng.range(0, 6)));
+        const mesh = new THREE.Mesh(merged, this.materialFor('wet'));
+        mesh.castShadow = true;
+        fragObj.add(mesh);
+        fragObj.updateMatrixWorld(true);
+
+        const fragVel = dirNorm.clone()
+          .multiplyScalar(this.rng.range(1.8, 3.6) * (0.75 + 0.35 * headInt))
+          .addScaledVector(side, Math.cos(spreadAngle) * this.rng.range(1.0, 2.2))
+          .add(new THREE.Vector3(0, this.rng.range(1.6, 2.9), Math.sin(spreadAngle) * this.rng.range(0.6, 1.5)))
+          .add(this.velocity);
+        if (fragVel.length() > MAX_LIMB_LAUNCH_SPEED) fragVel.setLength(MAX_LIMB_LAUNCH_SPEED);
+        gore.addDebris(fragObj, fragVel, [new THREE.Vector3()], Math.max(0.032, capR * 0.65), () => merged.dispose());
+        gore.spurt(fragObj, new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0.45, false, undefined, { rate: 130, speed: 1.5, dripRate: 6 });
+      }
+
+      const chunkCount = Math.round(16 + 8 * THREE.MathUtils.clamp((headInt - 1.1) / 0.4, 0, 1));
+      gore.chunks(world, dirNorm.clone().multiplyScalar(0.55).add(new THREE.Vector3(0, 0.45, 0)), chunkCount, undefined, 1.35);
+      gore.burst(world, dirNorm.clone().multiplyScalar(0.65).add(new THREE.Vector3(0, 0.75, 0)), Math.round(80 + 45 * headInt), undefined, undefined, 1.35, 1.55);
+      gore.mist?.(world, 0.58 + 0.22 * headInt, dirNorm);
+      if (sprayRoom) gore.severSpray?.(world, dirNorm, 'headBurst', headInt);
+
+      const stump = this.extras.get('stump_head');
+      if (stump) gore.spurt(stump, new THREE.Vector3(), towardChild, 2.2, false, undefined, { rate: 440, speed: 3.6, dripRate: 26 });
+      gore.pool(world, 0.85);
+      this.ctx.onSever?.({ body: this, region, point: world.clone(), dir: dirNorm.clone(), intensity: headInt });
+      return;
+    }
+
+    const debris = this.buildDebris(jointName, baseRadius);
     for (const j of subtree(jointName)) this.detached.add(j);
     this.stumpsOn.add(jointName);
     this.applyBoneScales();
 
-    const velocity = dirWorld.clone().multiplyScalar(2.2).add(new THREE.Vector3(0, 1.6, 0)).add(this.velocity);
+    const tForce = THREE.MathUtils.clamp((intensity - 0.2) / 1.3, 0, 1);
+    const horizSpeed = 2.1 + 3.4 * tForce;
+    const upSpeed = 1.35 + 1.15 * tForce;
+    const velocity = dirNorm.clone().multiplyScalar(horizSpeed).add(new THREE.Vector3(0, upSpeed, 0)).add(this.velocity);
+    if (velocity.length() > MAX_LIMB_LAUNCH_SPEED) velocity.setLength(MAX_LIMB_LAUNCH_SPEED);
+
     gore.addDebris(debris.object, velocity, debris.probes, debris.radius, debris.dispose);
     const stump = this.extras.get(`stump_${jointName}`);
-    if (stump) gore.spurt(stump, new THREE.Vector3(), towardChild, 1.5);
-    gore.spurt(debris.object, new THREE.Vector3(), towardChild.clone().negate(), 0.7);
-    gore.chunks(world, dirWorld.clone().multiplyScalar(0.5), 5);
-    gore.pool(world, 0.55);
+    const spurtRate = Math.round(280 + 110 * Math.min(1.4, intensity));
+    if (stump) gore.spurt(stump, new THREE.Vector3(), towardChild, 1.65, false, undefined, { rate: spurtRate, speed: 2.9 + 0.7 * Math.min(1.4, intensity), dripRate: 18 });
+    gore.spurt(debris.object, new THREE.Vector3(), towardChild.clone().negate(), 0.85, false, undefined, { rate: 210, speed: 2.2 });
+    gore.chunks(world, dirNorm.clone().multiplyScalar(0.55), Math.round(5 + 4 * Math.min(1.4, intensity)), undefined, 1.15);
+    gore.mist?.(world, 0.44 + 0.18 * Math.min(1.4, intensity), dirNorm);
+    const limbOut = bone.getWorldDirection(new THREE.Vector3()).multiplyScalar(-0.35).addScaledVector(dirNorm, 0.65).normalize();
+    if (sprayRoom) gore.severSpray?.(world, limbOut, 'limbSever', Math.max(0.85, intensity));
+    gore.pool(world, 0.62);
+    this.ctx.onSever?.({ body: this, region, point: world.clone(), dir: dirNorm.clone(), intensity });
   }
 
   private buildDebris(rootJoint: JointName, capRadius: number): {

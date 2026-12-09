@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../core/rng.ts';
 import type { SurfaceDef } from './bodyMaterial.ts';
+import { BLOOD } from './bloodPalette.ts';
 import { clothPatch, heroColor, heroFace, heroScalpTorn, sculptHeroHead, sculptHero, tatterColor, tatterStrip } from './heroSculpt.ts';
 import { fbm3, noise3 } from './noise3.ts';
 import type { FingerBoneName, HandDetailBone, TwistBoneName } from './handPhysics.ts';
@@ -172,11 +173,11 @@ const SKIN_TONES = ['#f0c6a6', '#e3b08e', '#cf9471', '#b07650', '#8f5c3d', '#6a4
 const HAIR = ['#17120e', '#2c1f15', '#4a3020', '#6f5236', '#121212', '#5d5b57', '#a07a4c'];
 const FLESH = new THREE.Color('#5a1c22');
 const FLESH_DARK = new THREE.Color('#240a10');
-const FLESH_RAW = new THREE.Color('#7a2a2e');
+const FLESH_RAW = BLOOD.MEAT;
 const PUS = new THREE.Color('#8a8a4a');
 const BONE = new THREE.Color('#d6cbb2');
 const BONE_OLD = new THREE.Color('#b8a98a');
-const CUT = new THREE.Color('#3d0709');
+const CUT = BLOOD.DEEP;
 const MOUTH = new THREE.Color('#2a0709');
 const TONGUE = new THREE.Color('#4e1418');
 
@@ -1249,6 +1250,83 @@ export function woundCap(radius: number, dirY: 1 | -1, seed: number): THREE.Buff
   return parts;
 }
 
+/**
+ * Ragged RE2-style lower-jaw and cervical neck cavity remnant (`stump_head`, design D4): wider splayed torn-flesh collar,
+ * exposed cervical column/trachea stub, jagged broken jaw/cranial-base bone shards, and hanging strips of raw tissue.
+ */
+export function headBurstStump(radius: number, seed: number): THREE.BufferGeometry[] {
+  const rng = new Rng(`head-stump:${seed}`);
+  const r = Math.max(0.052, radius * 1.28);
+  const collar = clean(new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.58));
+  collar.scale(1.05, 0.48, 1.12);
+  displace(collar, r * 0.26, 31, seed);
+  paint(collar, (p, out) => {
+    const radial = Math.min(1, Math.hypot(p.x, p.z) / r);
+    const pit = THREE.MathUtils.smoothstep(radial, 0.15, 0.75);
+    out.copy(CUT).lerp(FLESH_RAW, 0.35 + 0.65 * noise3(p.x * 95, p.y * 95, p.z * 95, seed)).multiplyScalar(0.32 + 0.68 * pit);
+    return 0;
+  });
+
+  // Exposed cervical vertebra + windpipe stub protruding upward.
+  const spine = clean(new THREE.CylinderGeometry(r * 0.21, r * 0.27, r * 0.95, 6, 1));
+  spine.translate(0, r * 0.42, -r * 0.08);
+  paint(spine, solid(BONE));
+
+  const parts: THREE.BufferGeometry[] = [collar, spine];
+
+  // Ring of jagged broken jaw and skull-base bone shards around the rim.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + rng.range(-0.22, 0.22);
+    const shardH = r * rng.range(0.55, 0.98);
+    const shard = clean(new THREE.ConeGeometry(r * rng.range(0.14, 0.22), shardH, 4));
+    shard.rotateX(rng.range(-0.42, 0.48));
+    shard.rotateZ(rng.range(-0.42, 0.42));
+    const dist = r * rng.range(0.58, 0.84);
+    shard.translate(Math.cos(a) * dist, r * 0.38 + shardH * 0.28, Math.sin(a) * dist);
+    parts.push(paint(shard, solid(i % 2 === 0 ? BONE : BONE_OLD)));
+  }
+
+  // Hanging torn flesh/skin flaps around the ruptured neck.
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + rng.range(0, 0.8);
+    const len = r * rng.range(0.95, 1.75);
+    const strand = taperedCapsule({ y0: 0, y1: -len, r0: r * 0.12, r1: r * 0.045, sx: 1.25, sz: 0.8 }, 4, 2, 1);
+    strand.rotateZ(Math.cos(a) * rng.range(0.2, 0.45));
+    strand.rotateX(Math.sin(a) * rng.range(0.2, 0.45));
+    strand.translate(Math.cos(a) * r * 0.76, r * 0.12, Math.sin(a) * r * 0.76);
+    parts.push(
+      paint(strand, (p, out) => {
+        out.copy(FLESH_RAW).lerp(CUT, 0.5 + 0.5 * noise3(p.x * 120, p.y * 120, p.z * 120, seed + 17 + k));
+        return 0;
+      }),
+    );
+  }
+  return parts;
+}
+
+/**
+ * Physical skull-and-flesh fragment parts spawned when a head bursts in full gore mode (design D4): a curved jagged
+ * cranial bone shard backed by raw wet tissue.
+ */
+export function skullFragmentParts(radius: number, seed: number): THREE.BufferGeometry[] {
+  const rng = new Rng(`skull-frag:${seed}`);
+  const r = Math.max(0.032, radius * 0.78);
+  const shell = clean(new THREE.SphereGeometry(r, 7, 5, 0, Math.PI * 1.15, 0, Math.PI * 0.62));
+  shell.scale(1.1, 0.65, 0.95);
+  displace(shell, r * 0.22, 29, seed);
+  paint(shell, solid(rng.chance(0.5) ? BONE : BONE_OLD));
+
+  const meat = clean(new THREE.IcosahedronGeometry(r * 0.62, 1));
+  meat.scale(1, 0.62, 0.9);
+  meat.translate(0, -r * 0.12, 0);
+  displace(meat, r * 0.18, 37, seed + 3);
+  paint(meat, (p, out) => {
+    out.copy(FLESH_RAW).lerp(CUT, 0.5 + 0.5 * noise3(p.x * 110, p.y * 110, p.z * 110, seed + 5));
+    return 0;
+  });
+  return [shell, meat];
+}
+
 function buildStumps(ctx: Ctx, extra: ExtraBoneDef[], offsets: Partial<Record<JointName, Vec3T>>): void {
   const built = buildStumpParts(ctx.seed, ctx.w, offsets, (name) => (name === 'head' ? 0.05 : (jointDef(name).segment?.r0 ?? 0.05)) * ctx.w);
   extra.push(...built.extra);
@@ -1279,7 +1357,8 @@ export function buildStumpParts(
       kind: 'stump',
     });
     const dir: 1 | -1 = name === 'head' ? 1 : -1;
-    for (const g of woundCap(radius(name), dir, seed + name.length)) parts.push({ bone, layer: 'wet', geometry: g });
+    const stumpGeos = name === 'head' ? headBurstStump(radius(name), seed + name.length) : woundCap(radius(name), dir, seed + name.length);
+    for (const g of stumpGeos) parts.push({ bone, layer: 'wet', geometry: g });
   }
   return { extra, parts };
 }

@@ -77,21 +77,24 @@ backend** (`src/actors/debrisBackend.ts`):
   hands it to the gore system with `setDebrisBackend`. Pieces already in the air keep the model they started with.
 
 A physics piece is a capsule from its first probe to its last, using the piece's radius (a ball for one probe, such
-as a head). CCD is on, so a shotgun-speed limb can't pass through a wall. Its first four contacts with anything other
-than another piece are reported, each placed by a raycast along its path, and leave marks where it actually struck
-(change `gore-wall-spray`):
+as a physical skull-and-flesh fragment from a burst head, since full-gore decapitations burst the cranium into multiple
+fragments instead of detaching an intact head). CCD is on, so a shotgun-speed limb (up to 6.5 m/s) can't pass through
+a wall. Its first four contacts with anything other than another piece are reported, each placed by a raycast along its
+path, and leave marks where it actually struck (changes `gore-wall-spray`, `visceral-gore-overhaul`):
 
 - a puddle and a spatter on the floor or prop top it lands on, at any speed, once per piece;
 - a spatter on a wall it strikes at 1 m/s or faster, once per piece, stood in front of the wall's relief.
 
 A piece that comes to rest without having marked a floor or top (a contact the engine never reported, or the floor
 model) leaves its puddle where it lies. The floor model reports its first floor contact too. The marks are
-photographic blood decals (`src/actors/bloodDecals.ts`): one instanced mesh over an atlas of
-`public/assets/textures/blood/`, a 48-decal ring shared with wall spray from player shots and kept apart from the
-glass marks, so a fight never erases the blood from a scripted kill. The landing thud still plays once, for the
-first contact. Marks respect the gore clip planes. Pieces sleep when the engine says they're at rest, and at 6 s they're made
-static whatever their state: they cost nothing after that, and new pieces still land on them. A restart drops
-the bodies and leaves the pieces lying where they were.
+photographic blood decals (`src/actors/bloodDecals.ts`): one instanced mesh over a 4 × 3 atlas of
+`public/assets/textures/blood/` (spatters, puddles, downward wall drips and smears), a 256-decal ring shared with
+multi-surface spray from player shots, limb severs and head explosions across walls, floors and ceilings, and kept
+apart from the glass marks, so a fight never erases the blood from a scripted kill. Airborne arterial droplets also
+stop on solid walls and stamp bounded droplet marks into the 160-slot drop-mark ring instead of passing through walls.
+The landing thud still plays once, for the first contact. Marks respect the gore clip planes. Pieces sleep when the
+engine says they're at rest, and at 6 s they're made static whatever their state: they cost nothing after that, and
+new pieces still land on them. A restart drops the bodies and leaves the pieces lying where they were.
 
 | Value | Setting | Where |
 | --- | --- | --- |
@@ -101,7 +104,7 @@ the bodies and leaves the pieces lying where they were.
 | Level friction | concrete 0.8, metal 0.45, grate 0.95, rubber 1, water 0.2, glass 0.25 | `SURFACE_FRICTION` in `world.ts` |
 | Smallest wall strike that leaves a spatter | 1 m/s (landings mark at any speed) | `WALL_MARK_SPEED` in `gore.ts` |
 | Contacts reported per piece | 4 | `MAX_IMPACT_REPORTS` in `debris.ts` |
-| Blood decals made in play | 48, oldest replaced | `MAX_BLOOD_DECALS` in `bloodDecals.ts` |
+| Blood decals made in play | 256, oldest replaced | `MAX_BLOOD_DECALS` in `bloodDecals.ts` |
 
 Rapier averages the two colliders' friction, so a limb grips concrete, skids on bare metal and slides on glass.
 

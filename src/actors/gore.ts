@@ -4,8 +4,28 @@ import { CRACK_VARIANTS, createCrackMaterial } from '../render/glassCrack.ts';
 import { clearOfBand, clipCoord, sameClip, type ClearBand, type GoreClip } from './goreClip.ts';
 import { floorDebris, type DebrisBackend, type DebrisImpact, type DebrisPiece } from './debrisBackend.ts';
 import { ManualCaster, RigidCaster, shadowCasters } from '../render/shadowCasters.ts';
-import { BloodDecals, WALL_DECAL_STANDOFF, type SprayTarget } from './bloodDecals.ts';
-import { SPRAY_REACH } from './shots.ts';
+import {
+  BloodDecals,
+  clampToFace,
+  HEAD_BURST_SPRAY_CAP,
+  LIMB_SPRAY_CAP,
+  WALL_BOX_HEIGHT,
+  WALL_DECAL_STANDOFF,
+  DRY_END,
+  DRY_START,
+  sprayCapForIntensity,
+  type SprayTarget,
+} from './bloodDecals.ts';
+import type { Aabb, ColliderQuery } from './motor.ts';
+import { BLOOD, BLOOD_GLSL, REDUCED } from './bloodPalette.ts';
+import {
+  entryNormal,
+  HEAD_BURST_SPRAY_REACH,
+  LIMB_SPRAY_REACH,
+  projectBloodSpray,
+  rayWorldHit,
+  SPRAY_REACH_MAX,
+} from './shots.ts';
 
 /**
  * Severing effects (ADR-0006): rigid debris, fluid spurts and floor pools. One instance per
@@ -21,6 +41,11 @@ export const MAX_POOLS = 28;
 /** Blood clouds under standing water at once, and how long one takes to spread and fade (s). */
 export const MAX_CLOUDS = 12;
 export const CLOUD_LIFE = 20;
+/** Lit airborne blood mist clouds at once, recycling the oldest first, dissipating within 2 s (design D5). */
+export const MAX_MIST = 16;
+export const MIST_MAX_LIFE = 1.65;
+const MIST_FULL = BLOOD.MIST;
+const MIST_REDUCED = REDUCED.MIST;
 
 /** Soft round falloff with a few lobes, so a cloud is not a perfect disc. Built once. */
 let cloudTex: THREE.Texture | null | undefined;
@@ -53,8 +78,8 @@ const DROP_MARK_EVERY = 3;
 /** Droplet sizes (m, across) and how far a fast one stretches along its path. */
 export const DROP_SIZE = { min: 0.009, max: 0.028, stretch: 5.5 } as const;
 /** Blood from deep venous dark red to dark crimson (infection-kills "Blood reads as liquid"). */
-const DROP_DARK = new THREE.Color(0x360404);
-const DROP_BRIGHT = new THREE.Color(0x680908);
+const DROP_DARK = BLOOD.DEEP;
+const DROP_BRIGHT = BLOOD.FRESH;
 const GRAVITY = 9.8;
 const FADE_TIME = 0.6;
 const MAX_CLIPS = 16;
@@ -229,9 +254,84 @@ function dropletMesh(pos: Float32Array, vel: Float32Array, col: Float32Array, si
   return mesh;
 }
 
+/** 3-plane crossed volume with radial outward normals so a blood mist puff lights smoothly in 3D from every view angle. */
+function buildMistGeometry(): THREE.BufferGeometry {
+  const angles = [
+    new THREE.Euler(0, 0, 0),
+    new THREE.Euler(0, Math.PI / 3, 0),
+    new THREE.Euler(0.95, -Math.PI / 3, 0),
+  ];
+  const positions = new Float32Array(angles.length * 4 * 3);
+  const normals = new Float32Array(angles.length * 4 * 3);
+  const uvs = new Float32Array(angles.length * 4 * 2);
+  const indices: number[] = [];
+  const corners = [
+    [-0.5, -0.5, 0, 0, 0],
+    [0.5, -0.5, 0, 1, 0],
+    [0.5, 0.5, 0, 1, 1],
+    [-0.5, 0.5, 0, 0, 1],
+  ] as const;
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  angles.forEach((e, p) => {
+    q.setFromEuler(e);
+    const base = p * 4;
+    corners.forEach(([cx, cy, cz, u, uvY], ci) => {
+      v.set(cx, cy, cz).applyQuaternion(q);
+      n.copy(v).add(new THREE.Vector3(0, 0.2, 0)).normalize();
+      const idx = (base + ci) * 3;
+      positions[idx] = v.x;
+      positions[idx + 1] = v.y;
+      positions[idx + 2] = v.z;
+      normals[idx] = n.x;
+      normals[idx + 1] = n.y;
+      normals[idx + 2] = n.z;
+      const ui = (base + ci) * 2;
+      uvs[ui] = u;
+      uvs[ui + 1] = uvY;
+    });
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+export function patchMistShader(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float aMistAlpha;\nvarying float vMistAlpha;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMistAlpha = aMistAlpha;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vMistAlpha;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vMistAlpha;');
+}
+
+/**
+ * A drop mark dries like a decal (design D11): from its instance colour to the palette's dried brown over the gore clock,
+ * and from glossy to matte. A mark with no red in it (reduced gore) stays the grey it was.
+ */
+export function patchDropMarkShader(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float aBirth;\nuniform float uGoreTime;\nvarying float vDry;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvDry = smoothstep(${DRY_START.toFixed(1)}, ${DRY_END.toFixed(1)}, uGoreTime - aBirth);`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vDry;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+float dropDry = vDry * step(0.0005, diffuseColor.r - diffuseColor.g);
+diffuseColor.rgb = mix(diffuseColor.rgb, ${BLOOD_GLSL.DRIED}, dropDry);`,
+    )
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, dropDry);');
+}
+
 /** The mark a landed drop leaves: a small, irregular splat lit like the pools (instance colour carries Full or Reduced). */
-function dropMarkMaterial(): THREE.MeshStandardMaterial {
-  return onFloorUnderMist(new THREE.MeshStandardMaterial({
+function dropMarkMaterial(time: THREE.IUniform<number>): THREE.MeshStandardMaterial {
+  const mat = onFloorUnderMist(new THREE.MeshStandardMaterial({
     color: 0xffffff,
     alphaMap: typeof document !== 'undefined' ? poolTexture() : null,
     transparent: true,
@@ -243,6 +343,12 @@ function dropMarkMaterial(): THREE.MeshStandardMaterial {
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   }));
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms['uGoreTime'] = time;
+    patchDropMarkShader(shader);
+  };
+  mat.customProgramCacheKey = () => 'gore-drop-mark-v2';
+  return mat;
 }
 
 /**
@@ -326,6 +432,7 @@ export class GoreSystem {
   private dropLanding = 0;
   // Where drops landed: one instanced mesh, its own ring.
   private readonly dropMarks: THREE.InstancedMesh;
+  private readonly dropBirth: THREE.InstancedBufferAttribute;
   private dropMarkCursor = 0;
   private dropMarkCount = 0;
   /** Per-particle index into `clips` (-1 none), set by `burst` with a clip. */
@@ -337,6 +444,13 @@ export class GoreSystem {
   private readonly chunkMesh: THREE.InstancedMesh;
   private readonly chunkSlots: Array<{ pos: THREE.Vector3; vel: THREE.Vector3; rot: THREE.Quaternion; spin: THREE.Vector3; scale: number; live: boolean; resting: boolean; clip: number }> = [];
   private chunkCursor = 0;
+
+  // Lit blood mist: one InstancedMesh (one draw call), ring buffer of MAX_MIST slots (design D5).
+  private readonly mistMesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly mistAlpha: THREE.InstancedBufferAttribute;
+  private readonly mistSlots: Array<{ pos: THREE.Vector3; vel: THREE.Vector3; rot: THREE.Quaternion; radius: number; age: number; life: number; dark: boolean; live: boolean; id: number }> = [];
+  private mistCursor = 0;
+  private mistSeq = 0;
 
   constructor(rng: Rng, floorY: (x: number, z: number) => number = () => 0) {
     this.rng = rng;
@@ -352,7 +466,14 @@ export class GoreSystem {
     this.pSize = new Float32Array(MAX_PARTICLES);
     this.drops = dropletMesh(this.pPos, this.pVel, this.pCol, this.pSize);
     this.group.add(this.drops);
-    this.dropMarks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), dropMarkMaterial(), MAX_DROP_MARKS);
+    // Photographic blood decals (gore-wall-spray D1): their own rng, so they never shift the rest of gore's stream.
+    this.decals = new BloodDecals(new Rng('gore-blood-decals'));
+    // Every mark and decal dries on the decals' clock, which runs on `update(dt)` only.
+    const markGeo = new THREE.PlaneGeometry(1, 1);
+    this.dropBirth = new THREE.InstancedBufferAttribute(new Float32Array(MAX_DROP_MARKS), 1);
+    this.dropBirth.setUsage(THREE.DynamicDrawUsage);
+    markGeo.setAttribute('aBirth', this.dropBirth);
+    this.dropMarks = new THREE.InstancedMesh(markGeo, dropMarkMaterial(this.decals.time), MAX_DROP_MARKS);
     this.dropMarks.name = 'gore-drop-marks';
     this.dropMarks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.dropMarks.frustumCulled = false;
@@ -385,18 +506,44 @@ export class GoreSystem {
       this.chunkMesh.setMatrixAt(i, zero);
       // Dark muscle, pale fat, the odd bone fragment.
       const r = rng.next();
-      col.set(r < 0.65 ? 0x4a0a0e : r < 0.88 ? 0x7a3a34 : 0xcfc3a8).multiplyScalar(0.8 + 0.4 * rng.next());
+      (r < 0.65 ? col.copy(BLOOD.DEEP) : col.set(r < 0.88 ? 0x7a3a34 : 0xcfc3a8)).multiplyScalar(0.8 + 0.4 * rng.next());
       this.chunkMesh.setColorAt(i, col);
       this.chunkSlots.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Quaternion(), spin: new THREE.Vector3(), scale: 1, live: false, resting: false, clip: -1 });
     }
     this.group.add(this.chunkMesh);
     this.unregisterCaster = shadowCasters.add(this.shadowCaster);
-    // Photographic blood decals (gore-wall-spray D1): their own rng, so they never shift the rest of gore's stream.
-    this.decals = new BloodDecals(new Rng('gore-blood-decals'));
     this.group.add(this.decals.mesh);
 
+    const mistGeo = buildMistGeometry();
+    this.mistAlpha = new THREE.InstancedBufferAttribute(new Float32Array(MAX_MIST), 1);
+    this.mistAlpha.setUsage(THREE.DynamicDrawUsage);
+    mistGeo.setAttribute('aMistAlpha', this.mistAlpha);
+    const mistMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: cloudTexture(),
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.92,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    });
+    mistMat.name = 'gore-blood-mist';
+    mistMat.onBeforeCompile = patchMistShader;
+    mistMat.customProgramCacheKey = () => 'gore-blood-mist';
+    this.mistMesh = new THREE.InstancedMesh(mistGeo, mistMat, MAX_MIST);
+    this.mistMesh.name = 'gore-blood-mist';
+    this.mistMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mistMesh.frustumCulled = false;
+    this.mistMesh.renderOrder = 3;
+    for (let i = 0; i < MAX_MIST; i++) {
+      this.mistMesh.setMatrixAt(i, zero);
+      this.mistMesh.setColorAt(i, MIST_FULL);
+      this.mistSlots.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Quaternion(), radius: 0.5, age: 0, life: 1, dark: false, live: false, id: 0 });
+    }
+    this.group.add(this.mistMesh);
+
     const tex = poolTexture();
-    const pool = (color: number): THREE.MeshStandardMaterial =>
+    const pool = (color: THREE.ColorRepresentation): THREE.MeshStandardMaterial =>
       onFloorUnderMist(
         new THREE.MeshStandardMaterial({
           color,
@@ -410,7 +557,7 @@ export class GoreSystem {
           polygonOffsetUnits: -3,
         }),
       );
-    this.poolMats = { full: pool(0x2a0305), reduced: pool(0x070606) };
+    this.poolMats = { full: pool(BLOOD.DEEP), reduced: pool(REDUCED.POOL) };
     // Pre-create gore canvas/data textures on construction so the first hit/crack never stalls gameplay.
     if (typeof document !== 'undefined') this.prewarm();
   }
@@ -430,8 +577,9 @@ export class GoreSystem {
       if (m.alphaMap) textures.add(m.alphaMap);
       if (m.normalMap) textures.add(m.normalMap);
     }
-    // The blood decal atlas is uploaded with the level's textures (gore-wall-spray D3).
+    // The blood decal atlas and mist cloud texture are uploaded with the level's textures.
     textures.add(this.decals.atlas);
+    if (this.mistMesh.material.map) textures.add(this.mistMesh.material.map);
     return [...textures];
   }
 
@@ -457,14 +605,23 @@ export class GoreSystem {
     if (!this.cloudMats) {
       const tex = cloudTexture();
       // Lit, so the plume shows where the flashlight or a lamp falls on it and stays dark elsewhere, as blood in murky water does.
-      const mk = (color: number): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, map: tex, transparent: true, depthWrite: false, opacity: 0.8, roughness: 1, metalness: 0 });
-      this.cloudMats = { full: mk(0x8a0c0a), reduced: mk(0x1a1a1a) };
+      const mk = (color: THREE.ColorRepresentation): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, map: tex, transparent: true, depthWrite: false, opacity: 0.8, roughness: 1, metalness: 0 });
+      this.cloudMats = { full: mk(BLOOD.MIST), reduced: mk(REDUCED.CLOUD) };
     }
     return this.cloudMats;
   }
 
   get activeDebris(): number {
     return this.debris.length;
+  }
+
+  /** Snapshot of live severed pieces' names, world positions and launch velocities (tests). */
+  debrisInfo(): Array<{ name: string; position: THREE.Vector3; velocity: THREE.Vector3 }> {
+    return this.debris.map((d) => ({
+      name: d.object.name,
+      position: d.object.position.clone(),
+      velocity: d.velocity.clone(),
+    }));
   }
 
   /** Name of the backend new pieces go to ('floor' or 'physics'). */
@@ -480,8 +637,15 @@ export class GoreSystem {
     this.debrisBackend = backend ?? this.floorBackend;
   }
 
-  /** Photographic blood decals made in play: landing marks and wall spray, one ring (gore-wall-spray D1, D2). */
+  /** Photographic blood decals made in play: landing marks, multi-surface gunshot spray and sever bursts (D2, D3). */
   private readonly decals: BloodDecals;
+  /** Optional level colliders for sever/head-burst multi-ray sprays and wall-colliding droplets (D3, D5). */
+  private colliderWorld: ColliderQuery | null = null;
+
+  /** Connect level colliders so limb/head severs and airborne droplets find surrounding walls, floors and ceilings. */
+  setColliderWorld(world: ColliderQuery | null): void {
+    this.colliderWorld = world;
+  }
 
   /**
    * Where a piece strikes something (severed-debris "Marks follow the real landing point", gore-wall-spray D10): on a
@@ -542,12 +706,52 @@ export class GoreSystem {
   }
 
   /**
-   * Blood sprayed from a player's shot onto the wall faces behind the bodies it hit (`ShotReport.sprays`, spec
-   * blood-decals): at most `WALL_SPRAY_PER_SHOT` decals, red-free in reduced gore. Returns how many were placed.
+   * Blood sprayed from a player's shot onto eligible wall, floor and ceiling surfaces behind struck bodies
+   * (`ShotReport.sprays`, spec blood-decals): at most `sprayCapForIntensity` decals (14, up to 44 for a heavy blast), red-free in reduced gore.
    */
-  wallSpray(targets: readonly SprayTarget[]): number {
+  wallSpray(targets: readonly SprayTarget[], reach = SPRAY_REACH_MAX, cap?: number): number {
     if (targets.length === 0) return 0;
-    return this.decals.spray(targets, this.mode === 'reduced', SPRAY_REACH);
+    cap ??= sprayCapForIntensity(targets.reduce((m, t) => Math.max(m, t.intensity ?? 0.55), 0));
+    const dryTargets: SprayTarget[] = [];
+    const dark = this.mode === 'reduced';
+    for (const t of targets) {
+      if (t.normal.y > 0.5 && this.waterLevelAt) {
+        const level = this.waterLevelAt(t.point.x, t.point.z);
+        if (level !== null && t.point.y < level - 0.02) {
+          this.pool(t.point, 0.35 + 0.25 * (t.intensity ?? 0.6), dark, t.point.y);
+          continue;
+        }
+      }
+      dryTargets.push(t);
+    }
+    if (dryTargets.length === 0) return 0;
+    return this.decals.spray(dryTargets, dark, reach, cap);
+  }
+
+  /**
+   * Cast a multi-ray blood splatter cone (`limbSever`, up to 4 m, cap 12) or wide burst (`headBurst`, up to 5 m, cap 16)
+   * onto nearby walls, floors and ceilings in full gore mode (spec blood-decals, design D3).
+   */
+  severSpray(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    mode: 'limbSever' | 'headBurst',
+    intensity = mode === 'headBurst' ? 1.2 : 0.9,
+    world: ColliderQuery | null = this.colliderWorld,
+  ): number {
+    if (this.mode === 'reduced' || !world) return 0;
+    const targets = projectBloodSpray({
+      origin,
+      dir,
+      intensity,
+      mode,
+      world,
+      floorY: this.floorY,
+      random: () => this.rng.next(),
+    });
+    const reach = mode === 'headBurst' ? HEAD_BURST_SPRAY_REACH : LIMB_SPRAY_REACH;
+    const cap = mode === 'headBurst' ? HEAD_BURST_SPRAY_CAP : LIMB_SPRAY_CAP;
+    return this.wallSpray(targets, reach, cap);
   }
 
   get activePools(): number {
@@ -571,7 +775,7 @@ export class GoreSystem {
     if (this.glassMats) return this.glassMats;
     const blob = poolTexture();
     const runs = streakTexture();
-    const mat = (color: number, alphaMap: THREE.Texture, opacity: number, roughness: number): THREE.MeshStandardMaterial =>
+    const mat = (color: THREE.ColorRepresentation, alphaMap: THREE.Texture, opacity: number, roughness: number): THREE.MeshStandardMaterial =>
       new THREE.MeshStandardMaterial({
         color,
         alphaMap,
@@ -588,8 +792,8 @@ export class GoreSystem {
     this.glassMats = {
       // A sweaty, greasy palm smear: pale and faint, not blood.
       print: mat(0xd8dcd6, blob, 0.2, 0.6),
-      splat: mat(0x5a0508, blob, 0.92, 0.15),
-      streak: mat(0x4a0407, runs, 0.95, 0.12),
+      splat: mat(BLOOD.FRESH, blob, 0.92, 0.15),
+      streak: mat(BLOOD.DEEP, runs, 0.95, 0.12),
       reduced: mat(0x0a0808, blob, 0.85, 0.3),
       reducedStreak: mat(0x0a0808, runs, 0.85, 0.3),
       crack: mat(0xeef3f5, blob, 0.9, 0.05),
@@ -709,11 +913,22 @@ export class GoreSystem {
   }
 
   /** Spurt from `point` along `dir` (both local to `anchor`) for `duration` seconds. */
-  spurt(anchor: THREE.Object3D, point: THREE.Vector3, dir: THREE.Vector3, duration = 1.5, dark = this.mode === 'reduced', clip?: GoreClip): void {
+  spurt(
+    anchor: THREE.Object3D,
+    point: THREE.Vector3,
+    dir: THREE.Vector3,
+    duration = 1.5,
+    dark = this.mode === 'reduced',
+    clip?: GoreClip,
+    opts?: { rate?: number; speed?: number; dripRate?: number },
+  ): void {
     const ci = this.clipIndex(clip);
-    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration, age: 0, rate: 260, speed: 2.8, dark, clip: ci });
+    const rate = opts?.rate ?? 290;
+    const speed = opts?.speed ?? 3.1;
+    const dripRate = opts?.dripRate ?? 16;
+    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration, age: 0, rate, speed, dark, clip: ci });
     // Then it keeps dripping for a while.
-    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration: duration * 4, age: 0, rate: 14, speed: 0.15, dark, clip: ci });
+    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration: duration * 4, age: 0, rate: dripRate, speed: 0.16, dark, clip: ci });
   }
 
   /**
@@ -741,7 +956,7 @@ export class GoreSystem {
   }
 
   /** Throw torn meat and bone fragments (Full gore only). `clip` keeps them on one side of a plane. */
-  chunks(at: THREE.Vector3, dir: THREE.Vector3, count: number, clip?: GoreClip): void {
+  chunks(at: THREE.Vector3, dir: THREE.Vector3, count: number, clip?: GoreClip, speedScale = 1): void {
     if (this.mode === 'reduced') return;
     for (let n = 0; n < count; n++) {
       const c = this.chunkSlots[this.chunkCursor];
@@ -751,10 +966,10 @@ export class GoreSystem {
       c.resting = false;
       c.clip = this.clipIndex(clip);
       c.pos.copy(at);
-      c.vel.copy(dir).multiplyScalar(this.rng.range(1, 3.2));
-      c.vel.x += this.rng.range(-1.3, 1.3);
-      c.vel.y += this.rng.range(0.6, 2.6);
-      c.vel.z += this.rng.range(-1.3, 1.3);
+      c.vel.copy(dir).multiplyScalar(this.rng.range(1, 3.2) * speedScale);
+      c.vel.x += this.rng.range(-1.3, 1.3) * speedScale;
+      c.vel.y += this.rng.range(0.6, 2.6) * Math.max(1, speedScale * 0.85);
+      c.vel.z += this.rng.range(-1.3, 1.3) * speedScale;
       c.rot.setFromEuler(new THREE.Euler(this.rng.range(0, 6), this.rng.range(0, 6), this.rng.range(0, 6)));
       c.spin.set(this.rng.range(-14, 14), this.rng.range(-14, 14), this.rng.range(-14, 14));
       c.scale = this.rng.range(0.5, 1.5);
@@ -762,11 +977,32 @@ export class GoreSystem {
     }
   }
 
-  /** Short arterial wound spurt from a gunshot impact on `anchor`, capped so rapid fire never floods emitters. */
-  woundSpurt(anchor: THREE.Object3D, point: THREE.Vector3, dir: THREE.Vector3, duration = 0.24, dark = this.mode === 'reduced'): void {
-    const activeWounds = this.emitters.filter((e) => !e.steady && e.duration <= 0.35).length;
-    if (activeWounds >= 6) return;
-    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration, age: 0, rate: 170, speed: 3.1, dark, clip: -1 });
+  /** Live meat/bone chunks currently placed (tests). */
+  get liveChunkCount(): number {
+    let n = 0;
+    for (const c of this.chunkSlots) if (c.live) n++;
+    return n;
+  }
+
+  /** Active emitter rates and speeds (tests). */
+  get activeEmitters(): ReadonlyArray<Pick<Emitter, 'duration' | 'rate' | 'speed' | 'steady'>> {
+    return this.emitters;
+  }
+
+  /** Short arterial wound spurt from a gunshot impact on `anchor`, scaled by shot intensity and capped. */
+  woundSpurt(
+    anchor: THREE.Object3D,
+    point: THREE.Vector3,
+    dir: THREE.Vector3,
+    duration = 0.24,
+    dark = this.mode === 'reduced',
+    opts?: { rate?: number; speed?: number },
+  ): void {
+    const activeWounds = this.emitters.filter((e) => !e.steady && e.duration <= 0.55).length;
+    if (activeWounds >= 10) return;
+    const rate = opts?.rate ?? 170;
+    const speed = opts?.speed ?? 3.1;
+    this.emitters.push({ anchor, point: point.clone(), dir: dir.clone().normalize(), duration, age: 0, rate, speed, dark, clip: -1 });
   }
 
   /**
@@ -784,6 +1020,92 @@ export class GoreSystem {
       d.y += this.rng.range(-0.3, 1.2) * spread;
       d.z += this.rng.range(-0.9, 0.9) * spread;
       this.emit(at, d, dark, ci);
+    }
+  }
+
+  /**
+   * Emit an expanding lit blood mist cloud at `at` (heavy impacts, limb severs, head explosions; spec combat-gore,
+   * design D5). Stays within `MAX_MIST`, recycles the oldest slot first, and dissipates within `MIST_MAX_LIFE` (< 2 s).
+   */
+  mist(at: THREE.Vector3, radius = 0.55, dir?: THREE.Vector3, dark = this.mode === 'reduced'): number {
+    const slot = this.mistCursor;
+    this.mistCursor = (this.mistCursor + 1) % MAX_MIST;
+    const m = this.mistSlots[slot]!;
+    m.live = true;
+    m.id = ++this.mistSeq;
+    m.pos.copy(at);
+    if (dir && dir.lengthSq() > 1e-8) {
+      m.vel.copy(dir).normalize().multiplyScalar(this.rng.range(0.35, 0.75));
+      m.vel.y += this.rng.range(0.08, 0.28);
+    } else {
+      m.vel.set(this.rng.range(-0.18, 0.18), this.rng.range(0.1, 0.28), this.rng.range(-0.18, 0.18));
+    }
+    m.rot.setFromEuler(new THREE.Euler(this.rng.range(-0.3, 0.3), this.rng.range(0, Math.PI * 2), this.rng.range(-0.3, 0.3)));
+    m.radius = Math.max(0.2, radius);
+    m.age = 0;
+    m.life = this.rng.range(1.15, MIST_MAX_LIFE);
+    m.dark = dark;
+    this.mistMesh.setColorAt(slot, dark ? MIST_REDUCED : MIST_FULL);
+    if (this.mistMesh.instanceColor) this.mistMesh.instanceColor.needsUpdate = true;
+    this.writeMistSlot(slot);
+    return slot;
+  }
+
+  /** Active live blood mist clouds (at most `MAX_MIST`). */
+  get activeMistCount(): number {
+    let n = 0;
+    for (const m of this.mistSlots) if (m.live) n++;
+    return n;
+  }
+
+  /** Live mist slot details for rule verification tests. */
+  mistInfo(): Array<{ id: number; pos: THREE.Vector3; dark: boolean; color: THREE.Color; alpha: number }> {
+    const out: Array<{ id: number; pos: THREE.Vector3; dark: boolean; color: THREE.Color; alpha: number }> = [];
+    this.mistSlots.forEach((m, i) => {
+      if (!m.live) return;
+      const color = new THREE.Color();
+      this.mistMesh.getColorAt(i, color);
+      out.push({ id: m.id, pos: m.pos.clone(), dark: m.dark, color, alpha: this.mistAlpha.getX(i) });
+    });
+    return out;
+  }
+
+  private writeMistSlot(i: number): void {
+    const m = this.mistSlots[i]!;
+    if (!m.live) {
+      this.mistMesh.setMatrixAt(i, this.mistZero);
+      this.mistAlpha.setX(i, 0);
+    } else {
+      const k = Math.min(1, m.age / m.life);
+      const scale = m.radius * (0.28 + 1.05 * (1 - (1 - k) ** 2.6));
+      const fadeIn = Math.min(1, (m.age + 0.012) / 0.05);
+      const peak = m.dark ? 0.62 : 0.76;
+      this.mistAlpha.setX(i, peak * fadeIn * (1 - k) ** 1.65);
+      this.cm.compose(m.pos, m.rot, this.cs.setScalar(scale));
+      this.mistMesh.setMatrixAt(i, this.cm);
+    }
+    this.mistMesh.instanceMatrix.needsUpdate = true;
+    this.mistAlpha.needsUpdate = true;
+  }
+
+  private readonly mistZero = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  private updateMist(dt: number): void {
+    for (let i = 0; i < MAX_MIST; i++) {
+      const m = this.mistSlots[i]!;
+      if (!m.live) continue;
+      m.age += dt;
+      if (m.age >= m.life) {
+        m.live = false;
+        this.writeMistSlot(i);
+        continue;
+      }
+      m.vel.multiplyScalar(Math.max(0, 1 - dt * 2.4));
+      m.vel.y -= 0.25 * dt;
+      m.pos.addScaledVector(m.vel, dt);
+      const minY = this.floorY(m.pos.x, m.pos.z) + m.radius * 0.22;
+      if (m.pos.y < minY) m.pos.y = minY;
+      this.writeMistSlot(i);
     }
   }
 
@@ -848,6 +1170,7 @@ export class GoreSystem {
     this.updateEmitters(dt);
     this.updateParticles(dt);
     this.updateChunks(dt);
+    this.updateMist(dt);
     this.decals.update(dt);
     for (const m of this.glassMarks) {
       if (m.age >= m.run) continue;
@@ -905,6 +1228,14 @@ export class GoreSystem {
       this.chunkMesh.setMatrixAt(i, zero);
     });
     this.chunkMesh.instanceMatrix.needsUpdate = true;
+    this.mistSlots.forEach((m, i) => {
+      m.live = false;
+      this.mistMesh.setMatrixAt(i, zero);
+      this.mistAlpha.setX(i, 0);
+    });
+    this.mistMesh.instanceMatrix.needsUpdate = true;
+    this.mistAlpha.needsUpdate = true;
+    this.mistCursor = 0;
   }
 
   private readonly cm = new THREE.Matrix4();
@@ -1047,9 +1378,10 @@ export class GoreSystem {
     this.pVel[k + 2] = vel.z;
     const shade = this.rng.next();
     if (dark) {
-      this.pCol[k] = 0.05 + 0.03 * shade;
-      this.pCol[k + 1] = 0.04 + 0.02 * shade;
-      this.pCol[k + 2] = 0.04 + 0.02 * shade;
+      const g = 0.045 + 0.025 * shade;
+      this.pCol[k] = g;
+      this.pCol[k + 1] = g;
+      this.pCol[k + 2] = g;
     } else {
       this.tmpColor.copy(DROP_DARK).lerp(DROP_BRIGHT, shade);
       this.pCol[k] = this.tmpColor.r;
@@ -1107,6 +1439,31 @@ export class GoreSystem {
         }
       }
       const fy = this.floorY(x, z) + 0.006;
+      if (this.colliderWorld) {
+        const px = this.pPos[k] ?? x;
+        const py = this.pPos[k + 1] ?? y;
+        const pz = this.pPos[k + 2] ?? z;
+        const dx = x - px;
+        const dy = y - py;
+        const dz = z - pz;
+        const horiz2 = dx * dx + dz * dz;
+        if (horiz2 > 1e-9) {
+          const stepLen = Math.sqrt(horiz2 + dy * dy);
+          this.stepOrig.set(px, py, pz);
+          this.stepDir.set(dx / stepLen, dy / stepLen, dz / stepLen);
+          const solid = rayWorldHit(this.colliderWorld, this.stepOrig, this.stepDir, stepLen);
+          if (solid && solid.distance <= stepLen) {
+            this.stepHit.copy(this.stepOrig).addScaledVector(this.stepDir, solid.distance);
+            entryNormal(solid.box, this.stepHit, this.stepDir, this.stepNormal);
+            const b = solid.box as Aabb & { tag?: string; acoustic?: string };
+            const isSolidWall = Math.abs(this.stepNormal.y) < 0.5 && (solid.box.max[1] - solid.box.min[1] >= WALL_BOX_HEIGHT || Boolean(b.acoustic));
+            if (isSolidWall && this.stepHit.y >= this.floorY(this.stepHit.x, this.stepHit.z)) {
+              this.landWallDrop(i, this.stepHit, this.stepNormal, solid.box);
+              continue;
+            }
+          }
+        }
+      }
       if (y < fy) {
         // A drop hitting the floor (or a prop top) splats there and is gone.
         this.landDrop(i, x, fy, z, null);
@@ -1121,6 +1478,39 @@ export class GoreSystem {
       const g = this.drops.geometry;
       for (const name of ['iPos', 'iVel', 'iColor', 'iSize']) (g.getAttribute(name) as THREE.InstancedBufferAttribute).needsUpdate = true;
     }
+  }
+
+  private readonly stepOrig = new THREE.Vector3();
+  private readonly stepDir = new THREE.Vector3();
+  private readonly stepHit = new THREE.Vector3();
+  private readonly stepNormal = new THREE.Vector3();
+
+  /** Retire drop `i` on a solid level wall face, stamping 1 in `DROP_MARK_EVERY` oriented marks (skipping doors). */
+  private landWallDrop(i: number, hit: THREE.Vector3, normal: THREE.Vector3, box: Aabb): void {
+    const k = i * 3;
+    const size = this.pSize[i] ?? DROP_SIZE.min;
+    this.pLife[i] = 0;
+    this.pPos[k + 1] = -999;
+    this.pSize[i] = 0;
+    const b = box as Aabb & { tag?: string; acoustic?: string };
+    if (b.tag?.startsWith('door:')) return;
+    if (++this.dropLanding % DROP_MARK_EVERY !== 0) return;
+    const s = clampToFace(hit, normal, box, size * this.rng.range(1.8, 3.6), this.tmp);
+    if (s < 0.004) return;
+    const standoff = b.acoustic ? 0.004 : WALL_DECAL_STANDOFF;
+    this.tmp.addScaledVector(normal, standoff);
+    this.dropQ.setFromUnitVectors(this.zAxis, normal).multiply(this.dropSpin.setFromAxisAngle(this.zAxis, this.rng.range(0, Math.PI * 2)));
+    this.dropMark.compose(this.tmp, this.dropQ, this.dropScale.set(s, s * this.rng.range(0.85, 1.45), 1));
+    const slot = this.dropMarkCursor;
+    this.dropMarkCursor = (this.dropMarkCursor + 1) % MAX_DROP_MARKS;
+    this.dropMarkCount = Math.min(MAX_DROP_MARKS, this.dropMarkCount + 1);
+    this.dropMarks.setMatrixAt(slot, this.dropMark);
+    this.dropBirth.setX(slot, this.decals.time.value);
+    this.dropBirth.needsUpdate = true;
+    this.tmpColor.setRGB(this.pCol[k] ?? 0.3, this.pCol[k + 1] ?? 0, this.pCol[k + 2] ?? 0);
+    this.dropMarks.setColorAt(slot, this.tmpColor);
+    this.dropMarks.instanceMatrix.needsUpdate = true;
+    if (this.dropMarks.instanceColor) this.dropMarks.instanceColor.needsUpdate = true;
   }
 
   /** Retire drop `i` where it landed at (x, y, z), leaving a mark there for one in `DROP_MARK_EVERY` (on `clip`'s plane, else the floor). */
@@ -1154,6 +1544,8 @@ export class GoreSystem {
     this.dropMarkCursor = (this.dropMarkCursor + 1) % MAX_DROP_MARKS;
     this.dropMarkCount = Math.min(MAX_DROP_MARKS, this.dropMarkCount + 1);
     this.dropMarks.setMatrixAt(slot, m);
+    this.dropBirth.setX(slot, this.decals.time.value);
+    this.dropBirth.needsUpdate = true;
     this.tmpColor.setRGB(this.pCol[k] ?? 0.3, this.pCol[k + 1] ?? 0, this.pCol[k + 2] ?? 0);
     this.dropMarks.setColorAt(slot, this.tmpColor);
     this.dropMarks.instanceMatrix.needsUpdate = true;
@@ -1193,6 +1585,8 @@ export class GoreSystem {
     dm.dispose();
     this.chunkMesh.geometry.dispose();
     (this.chunkMesh.material as THREE.Material).dispose();
+    this.mistMesh.geometry.dispose();
+    this.mistMesh.material.dispose();
     this.glassPlane.dispose();
     this.streakPlane.dispose();
     this.decals.dispose();

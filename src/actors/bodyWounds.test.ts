@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
-import { BodyWounds, createWoundUniforms, snapToSurface, WOUND_SLOTS, worldToBindMatrix, type WoundPlacement } from './bodyWounds.ts';
+import { BodyDrench, BodyWounds, createWoundUniforms, snapToSurface, WOUND_SLOTS, worldToBindMatrix, type WoundPlacement } from './bodyWounds.ts';
 import { GoreSystem } from './gore.ts';
 import { Humanoid, type HumanoidContext } from './humanoid.ts';
 import { PoseLibrary } from './poses.ts';
@@ -169,4 +169,27 @@ test('reduced gore sets the dark flag; clearing heals every slot', () => {
   wounds.clear();
   assert.equal(wounds.count, 0);
   assert.ok(u.uWoundNormal.value.every((n) => n.w === 0));
+});
+
+test('body drench reuses two uniform slots, dries on play time and clears', () => {
+  const u = createWoundUniforms();
+  const first = u.uDrenchDir.value[0];
+  const before = new THREE.Texture();
+  const drench = new BodyDrench(u);
+  const splash = { dir: new THREE.Vector3(0, 0, 1), height: 1.2, spread: 0.55, strength: 0.8 };
+  assert.equal(drench.add(splash), 0);
+  assert.equal(drench.add(splash), 1);
+  assert.equal(drench.add(splash), 0);
+  assert.equal(first, u.uDrenchDir.value[0]);
+  assert.equal(new THREE.Texture().id, before.id + 1);
+  drench.update(0);
+  assert.equal(drench.maxWetness(), 1);
+  drench.update(25);
+  assert.equal(drench.maxWetness(), 0);
+  assert.ok(drench.maxStrength() > 0);
+  drench.update(76);
+  assert.equal(drench.count, 0);
+  drench.add(splash);
+  drench.clear();
+  assert.equal(drench.count, 0);
 });

@@ -54,6 +54,7 @@ import { AudioSampleStreamer } from './audioSampleStreamer.ts';
 import { ProgramWatch, programWarning } from '../render/programWatch.ts';
 import { createMaterialsAsync, disposeMaterials, textureSizeFor, type Materials } from '../render/materials.ts';
 import { collectTextures } from '../render/textures.ts';
+import { VisorBlood } from '../render/visorBlood.ts';
 import { HitMarks } from '../render/hitMarks.ts';
 import { createPost, loadHitMarkAtlas, setHitMarks, type Post } from '../render/post.ts';
 import type { RoomCaptures } from '../render/roomCaptures.ts';
@@ -132,6 +133,7 @@ import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { Player, PLAYER_TUNING } from '../actors/player.ts';
 import { WeaponAccuracy } from '../actors/accuracy.ts';
+import { HitStop } from '../game/hitStop.ts';
 import { createGameHost } from '../script/gameHost.ts';
 import { loadSequences } from '../script/load.ts';
 import { SequenceManager } from '../script/runtime.ts';
@@ -1294,6 +1296,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     if (launch.debug.enabled) (globalThis as { __post?: unknown }).__post = post;
     // The claw marks a hit leaves on the view (player-hit-feedback); until the atlas is in, a hit leaves none.
     const hitMarks = new HitMarks();
+    const visorBlood = new VisorBlood();
     const marked = post;
     void loadHitMarkAtlas(import.meta.env.BASE_URL).then(
       (atlas) => {
@@ -1403,6 +1406,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
 
     gore = new GoreSystem(new Rng('game-gore'), level ? (x, z) => level!.floorAt(x, z) : undefined);
+    if (level) gore.setColliderWorld(level.collision);
     const waterFx = level && level.water.all().length ? new WaterDisturbances(level.water) : null;
     if (waterFx && level) {
       for (const r of level.source.rooms) for (const e of r.water?.emitters ?? []) waterFx.addEmitter({ kind: e.kind, x: e.at[0], z: e.at[1], rate: e.rate, radius: e.radius, strength: e.strength });
@@ -1985,8 +1989,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // Stage 4 (0.75..0.85): Build squad, enemies, batched cast NPCs, viewmodel.
     loading.setProgress(0.75, 'Deploying crew and squad…');
     await yieldFrame();
+    const actorContext = { poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders, onFootstep: onCharacterFootstep, ...waterDepthCtx };
     squad = new Squad({
-      ctx: { poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders, onFootstep: onCharacterFootstep, ...waterDepthCtx },
+      ctx: actorContext,
       nav: world.navGraph(),
       player,
       difficulty: () => game.preset,
@@ -2010,9 +2015,27 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
 
     const accuracy = new WeaponAccuracy();
+    // A player shot that bursts a living head holds the game nearly still for 40 ms of real time (visceral-gore-overhaul D13).
+    const hitStop = new HitStop({
+      clock: () => loop?.clock ?? null,
+      state: () => ({
+        playing: game.mode === 'playing' && !game.flying,
+        paused: sceneFreeze.frozen,
+        dead: !player.alive,
+        reducedGore: actorContext.gore.mode === 'reduced',
+      }),
+    });
+    events.on('player:died', () => hitStop.cancel());
+    events.on('game:restarted', () => {
+      hitStop.cancel();
+      hitStop.reset();
+    });
+    events.on('game:mode', ({ mode }) => {
+      if (mode !== 'playing') hitStop.cancel();
+    });
     enemies = setupEnemies({
       events,
-      ctx: { poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders, onFootstep: onCharacterFootstep, ...waterDepthCtx },
+      ctx: actorContext,
       world,
       player,
       camera,
@@ -2022,6 +2045,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       spawns: levelSpawns,
       squad,
       accuracy,
+      hitStop,
       search: location.search,
     });
     scene.add(enemies.director.group);
@@ -2030,7 +2054,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const npcFeet = new THREE.Vector3();
     const npcHead = new THREE.Vector3();
     npcs = new NpcDirector({
-      ctx: { poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders, onFootstep: onCharacterFootstep, ...waterDepthCtx },
+      ctx: actorContext,
       nav: world.navGraph(),
       colliders: world.playerWorld.colliders,
       squad,
@@ -2096,6 +2120,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     });
     // Let the player's gunshots spurt blood and flinch the scripted R10 door-pry creature (with arms locked to the door).
+    enemies.director.laidBodies = () => npcs?.laidBodies() ?? [];
     enemies.director.setCosmeticTargets(() => {
       if (!level || level.currentRoomId() !== 'R10' || (level.doorOpenness('D_R09_R10') ?? 0) <= 0.08) return [];
       const elite = npcs?.actor('r09_flood_shambler', false);
@@ -2727,11 +2752,22 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       hitMarks.add(hit, camera.aspect);
     });
     // Death, a restart or load, and leaving to the title clear the marks at once; a pause only stops their clock.
-    events.on('player:died', () => hitMarks.clear());
-    events.on('game:restarted', () => hitMarks.clear());
+    const burstPoint = new THREE.Vector3();
+    events.on('gore:burst', (hit) => {
+      if (game.mode !== 'playing' || !player.alive) return;
+      const strength = visorBlood.splash(camera, burstPoint.set(hit.x, hit.y, hit.z), hit.intensity, camera.aspect, hit.kind !== 'shot');
+      if (strength > 0) viewmodel?.splashBlood(strength, gore?.mode === 'reduced');
+    });
+    const clearMarks = (): void => {
+      hitMarks.clear();
+      visorBlood.clear();
+      viewmodel?.clearBlood();
+    };
+    events.on('player:died', clearMarks);
+    events.on('game:restarted', clearMarks);
     events.on('game:mode', ({ mode }) => {
       if (mode === 'title') {
-        hitMarks.clear();
+        clearMarks();
         // The squad's wounds, carriage and any hold on them (squad-hit-reactions D11).
         squad?.clearHurt();
       }
@@ -3601,6 +3637,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         debug?.beginFrame();
         perf?.frame(frameDt);
         renderScale.frame(frameDt, game.mode === 'playing' && !sceneFreeze.frozen);
+        hitStop.tick(frameDt);
         // The scene gets no time while frozen; menus and the HUD keep the real frame time.
         const sceneDt = sceneFreeze.time(frameDt);
         if (game.mode === 'playing') cameraFeeds!.update(sceneDt, simTime);
@@ -3736,6 +3773,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         pauseLook = stepPauseLook(pauseLook, { target: game.mode === 'paused' ? 1 : 0, dt: frameDt, reducedMotion, reducedFlashing });
         applyPauseLook();
         hurtAudio.update(showHurt && player.vitals.low);
+        visorBlood.update(sceneDt);
+        post!.grade.uVisorBlood.value = visorBlood.slots;
+        post!.grade.uVisorDark.value = Number(gore?.mode === 'reduced');
         hitMarks.update(sceneDt);
         setHitMarks(post!.grade, showHurt ? hitMarks : null);
         // The performance overlay's shadow switch keeps every map as it is (performance-overlay spec).

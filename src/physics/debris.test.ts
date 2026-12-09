@@ -302,3 +302,53 @@ test('releasing a piece after the world was destroyed calls nothing on the freed
   assert.doesNotThrow(() => backend.release(piece));
   assert.equal(destroyed, 0);
 });
+
+test('burst skull fragments and max-intensity severed limbs stay inside a closed room and leave photographic blood marks', async () => {
+  const { Humanoid } = await import('../actors/humanoid.ts');
+  const { ctx: baseEnemyCtx } = await import('../ai/enemyTestKit.ts');
+  const { poses } = baseEnemyCtx();
+
+  const closed = new CollisionWorld();
+  closed.add({ min: [-3, -0.2, -3], max: [3, 0, 3] }, 'floor', 'concrete');
+  closed.add({ min: [-3, 2.8, -3], max: [3, 3.0, 3] }, 'ceiling', 'concrete');
+  closed.add({ min: [1.0, 0, -3], max: [1.25, 3, 3] }, 'wall');
+  closed.add({ min: [-3, 0, -3], max: [-2.75, 3, 3] }, 'wall');
+  closed.add({ min: [-3, 0, 2.75], max: [3, 3, 3] }, 'wall');
+  closed.add({ min: [-3, 0, -3], max: [3, 3, -2.75] }, 'wall');
+
+  const { world, gore } = await setup(closed);
+  gore.setColliderWorld(closed);
+  const body = new Humanoid({ role: 'enemy', outfit: 'crew', infection: 2, seed: '19' }, { poses, gore });
+  body.update(0.05);
+
+  // Blast off an arm toward the x = 1.0 wall at maximum shotgun intensity (1.5), then burst the head toward the same wall.
+  const towardWall = new THREE.Vector3(1, 0.1, 0).normalize();
+  body.applyHit({ humanoid: body, joint: 'upperArm_L', region: 'upperArm_L', distance: 1.1, point: new THREE.Vector3(0, 1.35, 0) }, 50, towardWall, 50, 1.5);
+  body.applyHit({ humanoid: body, joint: 'head', region: 'head', distance: 1.1, point: new THREE.Vector3(0, 1.65, 0) }, 50, towardWall, 50, 1.5);
+
+  const tracked = gore.group.children.filter((c) => c.name.startsWith('debris:'));
+  assert.ok(tracked.length >= 3, 'arm plus multiple physical skull fragments');
+  assert.equal(tracked.some((c) => c.name === 'debris:head'), false);
+
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let minY = Infinity;
+  run(world, gore, 3.5, () => {
+    for (const piece of tracked) {
+      piece.updateMatrixWorld(true);
+      const p = piece.position;
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+      minY = Math.min(minY, p.y);
+    }
+  });
+
+  assert.ok(maxX < 1.02, `no piece tunneled past the x = 1 wall (maxX = ${maxX.toFixed(3)})`);
+  assert.ok(maxY < 2.82, `no piece tunneled past the y = 2.8 ceiling (maxY = ${maxY.toFixed(3)})`);
+  assert.ok(minY > -0.02, `no piece fell through the y = 0 floor (minY = ${minY.toFixed(3)})`);
+  assert.ok(gore.bloodDecals.list().some((d) => d.kind === 'puddle'), 'resting skull fragments and limb stamped landing puddles');
+
+  body.dispose();
+  gore.dispose();
+  world.destroy();
+});

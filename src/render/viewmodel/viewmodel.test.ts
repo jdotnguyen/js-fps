@@ -533,3 +533,24 @@ test("armsShown: the viewmodel's arms are shown with the gun out or a held prop,
   r.step(0.1);
   assert.equal(r.vm.armsShown, false, 'the viewmodel hidden');
 });
+
+test('only the held weapon is coated, its wetness holds on pause and both rigs clear', () => {
+  const r = rig();
+  r.step(1);
+  const blood = r.models.pistol.blood;
+  assert.equal(blood.uVmBlood.value, 0);
+  r.vm.splashBlood(0.8, true);
+  assert.equal(blood.uVmDark.value, 1);
+  assert.equal(blood.uVmBlood.value, 0.8);
+  assert.equal(r.models.shotgun.blood.uVmBlood.value, 0);
+  r.vm.update(0);
+  assert.equal(blood.uVmWet.value, 1);
+  r.step(7);
+  assert.equal(blood.uVmWet.value, 0);
+  assert.ok(blood.uVmBlood.value > 0);
+  r.step(7.1);
+  assert.equal(blood.uVmBlood.value, 0);
+  r.vm.splashBlood(1, false);
+  r.vm.clearBlood();
+  assert.equal(blood.uVmBlood.value, 0);
+});
