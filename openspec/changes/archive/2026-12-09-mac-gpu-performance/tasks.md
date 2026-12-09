@@ -34,5 +34,5 @@
 
 ## Workflow follow-up
 
-- Ask a Mac tester to run `?perf` in the conservatory and send the overlay's readings; decide pass merging from them.
-- Archive the change after the Mac numbers are in.
+- Tested and signed off by the developer on 2026-12-09; archived. Merging post-processing passes stays open: decide it
+  from a Mac tester's `?perf` readings in the conservatory, as a new change.
