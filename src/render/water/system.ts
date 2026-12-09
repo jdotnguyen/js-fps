@@ -52,6 +52,27 @@ export function mirrorCamera(camera: THREE.PerspectiveCamera, h: number, out: TH
   return true;
 }
 
+const viewFrustum = new THREE.Frustum();
+const viewMatrix = new THREE.Matrix4();
+const surfaceBox = new THREE.Box3();
+/** Ripples and waves lift a surface a little above its mesh; its box is padded by this much (m). */
+const SURFACE_PAD = 0.25;
+
+/**
+ * The surfaces at least partly inside the camera's view (standing-water spec "No reflection render without water in
+ * view"; mac-gpu-performance D7). Uses each mesh's world bounding box, padded for ripples.
+ */
+export function surfacesInView<T extends { mesh: THREE.Object3D }>(surfaces: readonly T[], camera: THREE.Camera): T[] {
+  viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  viewFrustum.setFromProjectionMatrix(viewMatrix);
+  return surfaces.filter((s) => {
+    surfaceBox.setFromObject(s.mesh);
+    if (surfaceBox.isEmpty()) return false;
+    surfaceBox.expandByScalar(SURFACE_PAD);
+    return viewFrustum.intersectsBox(surfaceBox);
+  });
+}
+
 export class WaterSystem {
   private readonly sims: Array<{ room: string; sim: RippleSim }> = [];
   private readonly level: Level;
@@ -109,9 +130,15 @@ export class WaterSystem {
     }
   }
 
-  /** One mirror render for the visible water nearest the camera's height (all of a level's water shares a level). */
+  /**
+   * One mirror render for the visible water nearest the camera's height (all of a level's water shares a level). Only
+   * surfaces in a drawn room and inside the camera's view count: with none, nothing is rendered.
+   */
   private reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
-    const visible = this.surfaces.filter((s) => this.level.roomVisible(s.body.room));
+    const visible = surfacesInView(
+      this.surfaces.filter((s) => this.level.roomVisible(s.body.room)),
+      camera,
+    );
     for (const s of this.surfaces) if (!visible.includes(s)) s.uniforms.uReflOn.value = 0;
     if (this.reflectionOff) for (const v of visible) v.uniforms.uReflOn.value = 0;
     if (this.scale === 0 || visible.length === 0 || this.reflectionOff) return;

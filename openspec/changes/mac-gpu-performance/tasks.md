@@ -19,13 +19,13 @@
 
 ## 4. Cheaper passes on dense displays
 
-- [ ] 4.1 Set n8ao `halfRes` from the pixel ratio in `post.setSize` (D6); verify in `post.test.ts` that the ratio 1.5 bound switches it
-- [ ] 4.2 Add `surfacesInView` and skip the mirror render with no surface in view (D7), plus the overlay's reflection switch; verify with a unit test in `src/render/water/system.test.ts`
-- [ ] 4.3 Patch scatter foliage materials with the near-camera dissolve (D8) and add the overlay's foliage switch; verify the patch is applied once per material and keyed in its program cache in `foliageScatter.test.ts`, and visually in 6.1
+- [x] 4.1 Set n8ao `halfRes` from the pixel ratio in `post.setSize` (D6); verify in `post.test.ts` that the ratio 1.5 bound switches it
+- [x] 4.2 Add `surfacesInView` and skip the mirror render with no surface in view (D7), plus the overlay's reflection switch; verify with a unit test in `src/render/water/system.test.ts`
+- [x] 4.3 Patch scatter foliage materials with the near-camera dissolve (D8) and add the overlay's foliage switch; verify the patch is applied once per material and keyed in its program cache in `foliageScatter.test.ts`, and visually in 6.1
 
 ## 5. Docs
 
-- [ ] 5.1 Add a "Measuring performance" section to `docs/PLAYTEST.md`: what `?perf` shows, the keys, and what to send back; verify the section matches the overlay's key list
+- [x] 5.1 Add a "Measuring performance" section to `docs/PLAYTEST.md`: what `?perf` shows, the keys, and what to send back; verify the section matches the overlay's key list
 
 ## 6. Integration check
 

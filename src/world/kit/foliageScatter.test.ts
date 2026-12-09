@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { readLevel } from '../../data/levels/readLevel.ts';
 import { Rng } from '../../core/rng.ts';
 import {
+  applyNearDissolve,
   disposeScatter,
+  NEAR_DISSOLVE,
+  scatterMaterial,
   FOLIAGE_SCATTER_PIECES,
   modelBytes,
   SCATTER_BUDGET,
@@ -211,4 +214,32 @@ test('without models the plants draw as stand-ins with the same colliders', () =
   assert.deepEqual(without.colliders, withModels.colliders);
   disposeScatter(withModels.object);
   disposeScatter(without.object);
+});
+
+// mac-gpu-performance D8: cut-out leaves dissolve near the camera in their own copy; trunks stay shared and opaque.
+test('scatter cut-out materials are own copies that dissolve near the camera; opaque ones are untouched', () => {
+  const copies = new Map<THREE.Material, THREE.Material>();
+  const blended = new THREE.MeshStandardMaterial({ name: 'leaf', transparent: true });
+  const cutout = new THREE.MeshStandardMaterial({ name: 'fern', alphaTest: 0.5 });
+  const bark = new THREE.MeshStandardMaterial({ name: 'bark' });
+  const leaf = scatterMaterial(blended, copies);
+  assert.notEqual(leaf, blended);
+  assert.deepEqual([leaf.transparent, leaf.alphaTest, leaf.depthWrite], [false, 0.3, true]);
+  assert.equal(scatterMaterial(blended, copies), leaf, 'one copy per source material');
+  const fern = scatterMaterial(cutout, copies);
+  assert.notEqual(fern, cutout, 'a shared cut-out material is copied, not patched in place');
+  assert.equal(fern.alphaTest, 0.5);
+  assert.equal(scatterMaterial(bark, copies), bark);
+  assert.equal(bark.userData['nearDissolve'], undefined);
+  for (const m of [leaf, fern]) {
+    assert.equal(m.userData['nearDissolve'], true);
+    assert.match(m.customProgramCacheKey(), /near-dissolve/);
+    const shader = { fragmentShader: 'void main() {\n#include <clipping_planes_fragment>\n#include <map_fragment>\n}', vertexShader: '', uniforms: {} };
+    m.onBeforeCompile(shader as never, {} as never);
+    assert.ok(shader.fragmentShader.indexOf('discard') < shader.fragmentShader.indexOf('#include <map_fragment>'), 'discard before texturing');
+    assert.ok(shader.fragmentShader.includes(NEAR_DISSOLVE.end.toFixed(3)) && shader.fragmentShader.includes(NEAR_DISSOLVE.start.toFixed(3)));
+  }
+  const key = leaf.customProgramCacheKey();
+  applyNearDissolve(leaf);
+  assert.equal(leaf.customProgramCacheKey(), key, 'applying twice changes nothing');
 });

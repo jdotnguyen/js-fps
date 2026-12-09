@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { HitMarks } from './hitMarks.ts';
-import { AoSplit, applyPostTier, createGradeEffect, routeToScreen, setHitMarks, skipsAo, type PostSwitch, type PostTierTargets } from './post.ts';
+import { aoHalfRes, AoSplit, applyPostTier, createGradeEffect, routeToScreen, setHitMarks, skipsAo, type PostSwitch, type PostTierTargets } from './post.ts';
 
 const mesh = (mat: THREE.MeshStandardMaterialParameters, userData: Record<string, unknown> = {}): THREE.Mesh => {
   const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(mat));
@@ -187,4 +187,11 @@ test('routeToScreen: the last enabled pass of the tail draws to the screen, shar
   const sharp = { enabled: true, renderToScreen: false };
   applyPostTier({ ...t, sharpen: sharp }, 'low');
   assert.deepEqual([t.main.renderToScreen, sharp.renderToScreen], [false, true], 'a tier switch keeps sharpening last');
+});
+
+test('ambient occlusion goes half resolution from a render pixel ratio of 1.5', () => {
+  assert.equal(aoHalfRes(1.25), false);
+  assert.equal(aoHalfRes(1.49), false);
+  assert.equal(aoHalfRes(1.5), true);
+  assert.equal(aoHalfRes(2), true);
 });

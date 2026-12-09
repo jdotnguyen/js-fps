@@ -317,6 +317,28 @@ When a line appears:
 - **A material the warm-up did not see.** One or a few names: it has no mesh in the scene at load, or its model arrives late. Add it to the session's warm set, or load it before the loading screen ends.
 - **A new render path.** A pass that draws into the screen instead of a render target, or a new shadow, capture or post program: warm it through `compileForPlay` or by drawing it during the warm frames.
 
+## Measuring performance (openspec `mac-gpu-performance`)
+Add `?perf` to any URL, in a production build too, to show the performance overlay at top right. `?debug` shows it as well. Use `?perf&slot=scratch` so your saves are untouched. It shows:
+- frame rate, the 1% low (the slowest 1% of frames over about 10 s) and the mean frame time;
+- quality, frame-rate cap, drawing size in pixels, the render pixel ratio and the display's;
+- render scale: dynamic resolution's share of the tier's pixel ratio, or the pinned value;
+- GPU ms per post pass and for the water, shadow atlas, room capture and camera feeds, where the browser offers GPU timer queries. Otherwise it reads "GPU timings: not available in this browser". Safari and Chrome on macOS often don't offer them.
+
+Keys (hold Alt, or Option on a Mac). Each switch lasts until reload and is never saved:
+
+| Key | Switch |
+|---|---|
+| Alt+1 | ambient occlusion (High only) |
+| Alt+2 | volumetric fog |
+| Alt+3 | bloom |
+| Alt+4 | anti-aliasing |
+| Alt+5 | water reflection |
+| Alt+6 | scattered foliage |
+| Alt+7 | shadow-map redraws (maps freeze as they are) |
+| Alt+8 | render scale: auto, 100%, 75%, 50% |
+
+What to send back: the machine and browser, the quality, and the overlay's top lines standing in the heaviest spot (the conservatory dome, a flooded room). Then switch one thing off at a time and send the frame rate with each switched off, and the frame rate at Alt+8 100% and 50%. A big gain from 50% scale means the GPU is limited by pixels. A big gain from one switch points to that pass.
+
 ## Session load timings
 The session logs one line when a load finishes: `[session] ready in N ms (total ... | stage ms | ...)`. A stage marked `(prepared)` took its inputs from the title preload (openspec `preload-during-title`).
 

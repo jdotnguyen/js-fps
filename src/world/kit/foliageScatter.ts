@@ -442,6 +442,59 @@ export function thinCards(src: THREE.BufferGeometry, keep: number, seed: number)
 const matches = (m: THREE.Material, keys: readonly string[]): boolean => keys.some((k) => m.name.toLowerCase().includes(k));
 
 /** One kind's plants from its model: up to `variants` of them, the most detailed first. */
+/** Leaves dissolve between these distances from the camera (m), and are not drawn nearer (conservatory spec). */
+export const NEAR_DISSOLVE = Object.freeze({ start: 0.8, end: 0.3 });
+
+/**
+ * Dissolve a lit, alpha-tested material's fragments near the camera with interleaved-gradient noise between
+ * `NEAR_DISSOLVE.start` and `.end`, and discard nearer (conservatory spec "Foliage within reach of the camera dissolves";
+ * mac-gpu-performance D8). The discard sits before texturing and lighting, so a dissolved leaf costs almost nothing.
+ * The shadow pass draws with its own depth material, so shadows stay whole. Applying it twice does nothing.
+ */
+export function applyNearDissolve(m: THREE.Material): void {
+  if (m.userData['nearDissolve'] === true) return;
+  const lit = m as Partial<Record<'isMeshStandardMaterial' | 'isMeshLambertMaterial' | 'isMeshPhongMaterial', boolean>>;
+  if (!lit.isMeshStandardMaterial && !lit.isMeshLambertMaterial && !lit.isMeshPhongMaterial) return;
+  m.userData['nearDissolve'] = true;
+  const prevCompile = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prevCompile.call(m, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+	{
+		float nearDissolveNoise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+		if ( -vViewPosition.z < mix( ${NEAR_DISSOLVE.end.toFixed(3)}, ${NEAR_DISSOLVE.start.toFixed(3)}, nearDissolveNoise ) ) discard;
+	}`,
+    );
+  };
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${prevKey()}|near-dissolve`;
+  m.needsUpdate = true;
+}
+
+/**
+ * The material a scatter draws a plant part with. Blended leaves (the trees') draw alpha-tested here: instances are
+ * never sorted, and the cut-out casts dappled shadow. Every cut-out material is the scatter's own copy, dissolving near
+ * the camera; opaque materials (trunks) stay shared and untouched, since a discard would cost them early depth rejection.
+ */
+export function scatterMaterial(m: THREE.Material, copies: Map<THREE.Material, THREE.Material>): THREE.Material {
+  if (!m.transparent && !(m.alphaTest > 0)) return m;
+  let c = copies.get(m);
+  if (!c) {
+    c = m.clone();
+    c.name = `${m.name}:scatter`;
+    if (m.transparent) {
+      c.transparent = false;
+      c.depthWrite = true;
+      c.alphaTest = 0.3;
+    }
+    applyNearDissolve(c);
+    copies.set(m, c);
+  }
+  return c;
+}
+
 function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.Material) => THREE.Material): Plant[] {
   const groups = splitPlants(template)
     .sort((a, b) => b.triangles - a.triangles)
@@ -497,21 +550,8 @@ const foliageScatterPiece: PieceDef = {
     const g = new THREE.Group();
     g.name = `foliage_scatter:${spec.layer}`;
     g.userData.dynamic = true;
-    // Blended leaves (the trees') draw alpha-tested here: instances are never sorted, and the cut-out casts dappled shadow.
     const solidCopies = new Map<THREE.Material, THREE.Material>();
-    const solid = (m: THREE.Material): THREE.Material => {
-      if (!m.transparent) return m;
-      let c = solidCopies.get(m);
-      if (!c) {
-        c = m.clone();
-        c.name = `${m.name}:scatter`;
-        c.transparent = false;
-        c.depthWrite = true;
-        c.alphaTest = 0.3;
-        solidCopies.set(m, c);
-      }
-      return c;
-    };
+    const solid = (m: THREE.Material): THREE.Material => scatterMaterial(m, solidCopies);
 
     // Per kind and plant: who draws it, near and far.
     interface Slot { near: Batch; far: Batch | null; list: ScatterPlacement[] }

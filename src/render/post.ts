@@ -537,6 +537,7 @@ export function createPost(
       grade.uAdaptOn.value = on ? 1 : 0;
     },
     setSize(width, height, pixelRatio) {
+      ao.configuration.halfRes = aoHalfRes(pixelRatio);
       composer.setSize(width, height);
       grade.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     },
@@ -590,6 +591,14 @@ export function createPost(
   grade.uResolution.value.copy(size);
   post.setQuality(quality);
   return post;
+}
+
+/**
+ * Ambient occlusion at half resolution (depth-aware upsampling) from a render pixel ratio of 1.5 (post-processing spec;
+ * mac-gpu-performance D6): at a ratio of 2 that is still as many AO texels as a 1x display.
+ */
+export function aoHalfRes(pixelRatio: number): boolean {
+  return pixelRatio >= 1.5;
 }
 
 /** The last enabled pass of the chain's tail draws to the screen; the others draw to the composer's buffers. */

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { WATER_REFLECTION_SCALE, mirrorCamera } from './system.ts';
+import { WATER_REFLECTION_SCALE, mirrorCamera, surfacesInView } from './system.ts';
 
 // standing-water spec (overhaul-flooded-tunnel D4): the planar reflection's mirror camera.
 
@@ -50,4 +50,26 @@ test('a point on the surface maps into the reflection texture', () => {
 test('Low has no mirror pass; Medium renders it smaller than High', () => {
   assert.equal(WATER_REFLECTION_SCALE.low, 0);
   assert.ok(WATER_REFLECTION_SCALE.medium < WATER_REFLECTION_SCALE.high);
+});
+
+test('only water inside the camera\'s view counts for the reflection (standing-water spec)', () => {
+  const plane = (x: number, z: number): { mesh: THREE.Mesh } => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2));
+    mesh.position.set(x, 0, z);
+    mesh.updateMatrixWorld();
+    return { mesh };
+  };
+  const ahead = plane(0, -6);
+  const behind = plane(0, 6);
+  const cam = new THREE.PerspectiveCamera(75, 16 / 9, 0.05, 100);
+  cam.position.set(0, 1.6, 0);
+  cam.lookAt(0, 1.2, -6);
+  cam.updateMatrixWorld();
+  assert.deepEqual(surfacesInView([ahead, behind], cam), [ahead]);
+  cam.lookAt(0, 20, -1); // looking up at the ceiling
+  cam.updateMatrixWorld();
+  assert.deepEqual(surfacesInView([ahead, behind], cam), [], 'no water in view: no reflection render');
+  cam.lookAt(0, 1.2, 6); // turning back
+  cam.updateMatrixWorld();
+  assert.deepEqual(surfacesInView([ahead, behind], cam), [behind]);
 });
