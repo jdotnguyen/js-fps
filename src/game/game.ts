@@ -39,6 +39,11 @@ declare module '../core/events.ts' {
     'game:mode': { mode: GameMode; from?: GameMode };
     'game:saveStation': Record<string, never>;
     'game:restarted': { checkpoint: string | null };
+    /**
+     * A set piece reached one of the level's checkpoints in code (as a sequence's `checkpoint` step does): the game takes
+     * it once, saving the player where the level authored it.
+     */
+    'checkpoint:reached': { id: string; label?: string };
     /** The map overlay opened (ADR-0024): the game is paused, the pause menu stays hidden. */
     'game:map': Record<string, never>;
     /** Retro CRT terminal puzzle opened (terminal-puzzle spec): paused, pause menu hidden, mouse free. */
@@ -122,6 +127,12 @@ export class Game {
       if (!locked && !this.d.input.controllerActive && this.mode === 'playing') this.pause();
     });
     deps.events.on('player:died', () => this.gameOver());
+    // A set piece's checkpoint (the Conservatory blast, the relay gallery): taken once, never by a dead player, and saved
+    // at the level's authored spot for it, so a restart lands there whatever the player was doing when it fired.
+    deps.events.on('checkpoint:reached', ({ id, label }) => {
+      if (this.mode === 'title' || this.flags[`cp:${id}`] || !this.d.player.alive) return;
+      this.reachCheckpoint(id, label ?? id, this.d.world.checkpointSpot?.(id) ?? undefined);
+    });
   }
 
   get preset() {
@@ -468,13 +479,18 @@ export class Game {
     this.cancelDeathRestart = null;
   }
 
-  /** Take a checkpoint: flag it, heal, autosave. Also called by sequences (ADR-0009). */
-  reachCheckpoint(id: string, label: string): void {
+  /**
+   * Take a checkpoint: flag it, heal, autosave. Also called by sequences (ADR-0009). With `spot` (an eye position and
+   * yaw), the save puts the player there rather than where he stands.
+   */
+  reachCheckpoint(id: string, label: string, spot?: { position: THREE.Vector3; yaw: number }): void {
     this.flags[`cp:${id}`] = true;
     this.checkpoint = id;
     this.location = label;
     this.d.player.vitals.checkpoint();
-    this.d.saves.write(this.snapshot('auto'));
+    const save = this.snapshot('auto');
+    if (spot) save.player = { ...save.player, position: spot.position.toArray(), yaw: spot.yaw, pitch: 0 };
+    this.d.saves.write(save);
     this.d.toasts.show('Checkpoint', label);
   }
 

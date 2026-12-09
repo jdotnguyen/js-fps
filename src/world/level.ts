@@ -3102,6 +3102,12 @@ export class Level implements World, CaptureHost {
     return out;
   }
 
+  /** Eye position and yaw (radians) of the authored checkpoint `id`, scripted ones included; null for an unknown id. */
+  checkpointSpot(id: string): { position: THREE.Vector3; yaw: number } | null {
+    const cp = this.source.checkpoints.find((c) => c.id === id);
+    return cp ? { position: new THREE.Vector3(cp.pos[0], cp.pos[1] + EYE_HEIGHT, cp.pos[2]), yaw: deg(cp.yaw) } : null;
+  }
+
   /** A named anchor from the level data (`anchor:<id>` in sequences). Yaw in radians. Copies. */
   anchor(id: string): { pos: THREE.Vector3; yaw: number } | null {
     const a = this.anchors.get(id);

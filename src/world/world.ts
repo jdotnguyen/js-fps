@@ -28,6 +28,11 @@ export interface World {
   /** Colliders and footstep surfaces for the player motor (ADR-0004). */
   playerWorld: PlayerWorld;
   checkpoints: WorldCheckpoint[];
+  /**
+   * Eye position and yaw where an authored checkpoint (scripted ones included) puts the player, for a save taken when
+   * code reaches it (`checkpoint:reached`); null for an unknown id. Worlds without authored checkpoints omit it.
+   */
+  checkpointSpot?(id: string): { position: THREE.Vector3; yaw: number } | null;
   /** Location label for saves before any checkpoint. */
   defaultLocation: string;
   /** Shared AI navigation (ADR-0007), built on first use. */

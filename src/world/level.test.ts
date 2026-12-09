@@ -79,6 +79,26 @@ test('Level.dispose and KitRegistry.dispose release geometries, pools, cached GL
   assert.equal(glbMatDisposed, 1, 'cached GLB material disposed');
 });
 
+test('checkpointSpot gives an authored checkpoint, scripted ones included, as an eye position and yaw; not a room-entry one to reach', () => {
+  const materials = createMaterials(8, 4);
+  const registry = new KitRegistry({ glb: {} });
+  const data = minimalLevel();
+  data.checkpoints = [
+    { id: 'cp_room', room: 'R01', pos: [0, 0, 0], yaw: 0 },
+    { id: 'cp_code', room: 'R01', pos: [1, 2, -3], yaw: 90, scripted: true },
+  ];
+  const level = new Level(data, { materials, registry, events: new EventBus(), scene: new THREE.Scene() });
+  const spot = level.checkpointSpot('cp_code')!;
+  assert.deepEqual(spot.position.toArray(), [1, 2 + 1.7, -3]);
+  assert.ok(Math.abs(spot.yaw - Math.PI / 2) < 1e-9);
+  assert.equal(level.checkpointSpot('cp_missing'), null);
+  assert.deepEqual(level.checkpoints.map((c) => c.id), ['cp_room'], 'a scripted checkpoint is reached by code only');
+  level.dispose();
+  registry.dispose();
+  disposeMaterials(materials);
+  disposeMergeCaches();
+});
+
 test('Level.buildAsync reports monotonic progress and matches synchronous Level output', async () => {
   const eventsSync = new EventBus();
   const eventsAsync = new EventBus();

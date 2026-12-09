@@ -28,7 +28,8 @@ import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { wireStairwellChase } from './stairwellWiring.ts';
-import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
+import { wireConservatory, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
+import { wireStairwellCheckpoints, stairwellJumpCheckpoint } from './stairwellCheckpoints.ts';
 import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { applyQuality, createRenderer } from '../render/renderer.ts';
@@ -1774,8 +1775,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
       // The encounter unlocks `D_C01_B01` by `door:unlock` (no door lists it as `unlockOn`): without this the blast never opened it.
       cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
-      // A death restart or a load puts the Conservatory as its checkpoint had it (ep03-conservatory-overhaul D13).
-      cleanups.push(events.on('game:restarted', ({ checkpoint }) => events.emit('conservatory:restore' as never, conservatoryRestoreForCheckpoint(checkpoint) as never)));
+      // The level's checkpoints save when reached, and a death restart or a load puts the stairwell chase, the Conservatory
+      // and the relay as the checkpoint had them (ep03-conservatory-overhaul D13).
+      cleanups.push(wireStairwellCheckpoints({ events, rearmTrigger: (id) => void level!.rearmTrigger(id) }));
 
       let conservatoryDeathOverlay: HTMLElement | null = null;
       let releaseConservatoryDead: (() => void) | null = null;
@@ -3275,6 +3277,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               if (jump === 'stairwell_top') events.emit('stairwell:restore' as never, { state: 'collapsed' } as never);
               if (jump && CONSERVATORY_JUMP_RESTORES[jump]) events.emit('conservatory:restore' as never, CONSERVATORY_JUMP_RESTORES[jump] as never);
               if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });
+              // A jump on Episode 3's stairwell level counts its checkpoint as reached, so a death restarts there.
+              const jumpCheckpoint = level!.source.id === 'stairwell' ? stairwellJumpCheckpoint(jump) : null;
+              if (jumpCheckpoint) events.emit('checkpoint:reached', jumpCheckpoint);
               if (jump === 'r13d') {
                 level!.setDoor('D_R13d_R11', 'open');
                 level!.setDoor('D_R13d_R15a', 'closed');
