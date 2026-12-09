@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { HitMarks } from './hitMarks.ts';
-import { AoSplit, applyPostTier, createGradeEffect, setHitMarks, skipsAo, type PostSwitch, type PostTierTargets } from './post.ts';
+import { AoSplit, applyPostTier, createGradeEffect, routeToScreen, setHitMarks, skipsAo, type PostSwitch, type PostTierTargets } from './post.ts';
 
 const mesh = (mat: THREE.MeshStandardMaterialParameters, userData: Record<string, unknown> = {}): THREE.Mesh => {
   const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(mat));
@@ -167,4 +167,24 @@ test('applyPostTier: the overlay switches turn passes off on top of the tier, an
   applyPostTier(t, 'medium', off);
   assert.equal(t.lists, lists, 'bloom staying off does not rebuild the merged pass');
   assert.equal(t.fog.at(-1), 'off', 'a tier switch keeps the overlay switches');
+});
+
+test('routeToScreen: the last enabled pass of the tail draws to the screen, sharpen included', () => {
+  const main = { renderToScreen: false };
+  const smaa = { enabled: true, renderToScreen: false };
+  const sharpen = { enabled: false, renderToScreen: false };
+  routeToScreen([main, smaa, sharpen]);
+  assert.deepEqual([main.renderToScreen, smaa.renderToScreen, sharpen.renderToScreen], [false, true, false]);
+  sharpen.enabled = true;
+  routeToScreen([main, smaa, sharpen]);
+  assert.deepEqual([main.renderToScreen, smaa.renderToScreen, sharpen.renderToScreen], [false, false, true]);
+  smaa.enabled = false;
+  sharpen.enabled = false;
+  routeToScreen([main, smaa, sharpen]);
+  assert.deepEqual([main.renderToScreen, smaa.renderToScreen, sharpen.renderToScreen], [true, false, false]);
+
+  const t = tierTargets();
+  const sharp = { enabled: true, renderToScreen: false };
+  applyPostTier({ ...t, sharpen: sharp }, 'low');
+  assert.deepEqual([t.main.renderToScreen, sharp.renderToScreen], [false, true], 'a tier switch keeps sharpening last');
 });

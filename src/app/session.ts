@@ -32,7 +32,8 @@ import { wireConservatory, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiri
 import { wireStairwellCheckpoints, stairwellJumpCheckpoint } from './stairwellCheckpoints.ts';
 import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
-import { applyQuality, createRenderer } from '../render/renderer.ts';
+import { createRenderer, tierPixelRatio } from '../render/renderer.ts';
+import { frameTargetMs, RenderScale } from '../render/dynamicResolution.ts';
 import { compileForPlay, warmShadowPass } from '../render/warm.ts';
 import { WarmBodies } from '../actors/warmBodies.ts';
 import { BodyModelRange } from './bodyModelRange.ts';
@@ -3031,13 +3032,21 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
     };
 
+    // Dynamic resolution (render-quality spec): the tier's pixel ratio times a scale the frame times decide.
+    const renderScale = new RenderScale({
+      renderer,
+      post,
+      tierRatio: () => tierPixelRatio(settings.get().quality, devicePixelRatio),
+      enabled: () => settings.get().dynamicResolution,
+      targetMs: () => frameTargetMs(settings.get().frameRateCap),
+      size: () => ({ width: innerWidth, height: innerHeight }),
+    });
     const applySettings = (): void => {
       if (disposed || !renderer || !post || !world) return;
       const s = settings.get();
       camera.fov = s.fov;
       camera.updateProjectionMatrix();
-      applyQuality(renderer, s.quality);
-      post.setSize(innerWidth, innerHeight, renderer.getPixelRatio());
+      renderScale.apply();
       post.setQuality(s.quality);
       waterSystem?.setQuality(s.quality);
       const tier = activeTier(s.quality);
@@ -3061,7 +3070,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           quality: () => settings.get().quality,
           frameCap: () => settings.get().frameRateCap,
           water: waterSystem,
-          scale: null,
+          scale: renderScale,
           timed: [
             { label: 'water', target: waterSystem, method: 'update' },
             { label: 'shadow atlas', target: world, method: 'renderShadows' },
@@ -3465,7 +3474,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
-      post.setSize(innerWidth, innerHeight, renderer.getPixelRatio());
+      renderScale.apply();
     };
     addEventListener('resize', onResize);
     cleanups.push(() => removeEventListener('resize', onResize));
@@ -3557,6 +3566,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       render: (_alpha, frameDt) => {
         debug?.beginFrame();
         perf?.frame(frameDt);
+        renderScale.frame(frameDt, game.mode === 'playing' && !sceneFreeze.frozen);
         // The scene gets no time while frozen; menus and the HUD keep the real frame time.
         const sceneDt = sceneFreeze.time(frameDt);
         if (game.mode === 'playing') cameraFeeds!.update(sceneDt, simTime);

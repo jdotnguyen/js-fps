@@ -21,6 +21,7 @@ import { WeaponFocusPass } from './weaponFocus.ts';
 import type { WeaponId } from './viewmodel/rig.ts';
 import { createAdaptUniforms, EyeAdaptationPass, type AdaptUniforms } from './eyeAdaptation.ts';
 import { VolumetricFogPass, type VolumetricFogQuality } from './volumetricFog.ts';
+import { SharpenEffect } from './sharpen.ts';
 
 /** Final grade (ADR-0002): eye adaptation, chromatic aberration, lift/gain, vignette, film grain, damage tint, claw marks, paused look. */
 export interface GradeUniforms extends AdaptUniforms {
@@ -429,6 +430,8 @@ export interface Post {
   volumetricFog: VolumetricFogPass;
   bloom: BloomEffect;
   smaa: EffectPass;
+  /** Sharpening while the scene renders below the tier's pixel ratio (render-quality spec); off at full scale. */
+  sharpen: EffectPass;
   grade: GradeUniforms;
   /** Eye adaptation's measurement (room-light-response D6). */
   adaptation: EyeAdaptationPass;
@@ -436,6 +439,8 @@ export interface Post {
   setEyeAdaptation(on: boolean): void;
   setSize(width: number, height: number, pixelRatio: number): void;
   setQuality(quality: Settings['quality']): void;
+  /** Sharpen the final image by `strength` (0 turns the pass off; dynamic resolution sets it). */
+  setSharpen(strength: number): void;
   /** Passes switched off for the session by the performance overlay; a tier switch keeps them off. */
   setOff(off: ReadonlySet<PostSwitch>): void;
   /** Every pass of the chain with a readable name, for the performance overlay's GPU timings. */
@@ -495,10 +500,15 @@ export function createPost(
   if (weaponFocus) composer.addPass(weaponFocus);
   composer.addPass(main);
   composer.addPass(smaa);
+  // Last, and only while dynamic resolution renders below the tier's ratio (mac-gpu-performance D5).
+  const sharpenEffect = new SharpenEffect();
+  const sharpen = new EffectPass(camera, sharpenEffect);
+  sharpen.enabled = false;
+  composer.addPass(sharpen);
 
   let currentQuality = quality;
   let off: ReadonlySet<PostSwitch> = NONE_OFF;
-  const tierTargets = (): PostTierTargets => ({ ao, volumetricFog, smaa, main, effects: { bloom, grade: gradeEffect, toneMapping } });
+  const tierTargets = (): PostTierTargets => ({ ao, volumetricFog, smaa, sharpen, main, effects: { bloom, grade: gradeEffect, toneMapping } });
   const labelled: Array<{ pass: Pass; label: string }> = [
     { pass: aoScene, label: 'scene + shadows' },
     { pass: ao, label: 'ambient occlusion' },
@@ -510,6 +520,7 @@ export function createPost(
     ...(weaponFocus ? [{ pass: weaponFocus as Pass, label: 'aim focus' }] : []),
     { pass: main, label: 'bloom + grade' },
     { pass: smaa, label: 'anti-aliasing' },
+    { pass: sharpen, label: 'sharpen' },
   ];
 
   const post: Post = {
@@ -518,6 +529,7 @@ export function createPost(
     volumetricFog,
     bloom,
     smaa,
+    sharpen,
     grade,
     adaptation,
     setEyeAdaptation(on) {
@@ -531,6 +543,11 @@ export function createPost(
     setQuality(q) {
       currentQuality = q;
       applyPostTier(tierTargets(), q, off);
+    },
+    setSharpen(strength) {
+      sharpenEffect.strength = strength;
+      sharpen.enabled = strength > 0;
+      routeToScreen([main, smaa, sharpen]);
     },
     setOff(next) {
       off = new Set(next);
@@ -575,11 +592,24 @@ export function createPost(
   return post;
 }
 
+/** The last enabled pass of the chain's tail draws to the screen; the others draw to the composer's buffers. */
+export function routeToScreen(tail: ReadonlyArray<{ enabled?: boolean; renderToScreen: boolean }>): void {
+  let last = -1;
+  tail.forEach((p, i) => {
+    if (p.enabled !== false) last = i;
+  });
+  tail.forEach((p, i) => {
+    p.renderToScreen = i === last;
+  });
+}
+
 /** What a tier switch touches: the AO pass, volumetric fog, the SMAA pass and the merged pass's effect list. */
 export interface PostTierTargets {
   ao: { enabled: boolean };
   volumetricFog?: { setQuality(q: VolumetricFogQuality): void };
   smaa: { enabled: boolean; renderToScreen: boolean };
+  /** The sharpen pass, last in the chain when enabled. */
+  sharpen?: { enabled: boolean; renderToScreen: boolean };
   main: { renderToScreen: boolean; bloomOn: boolean | null; setEffectList(effects: Effect[]): void };
   effects: { bloom: Effect; grade: Effect; toneMapping: Effect };
 }
@@ -595,8 +625,7 @@ export function applyPostTier(t: PostTierTargets, quality: Settings['quality'], 
   t.ao.enabled = tier.gtao && !off.has('ao');
   t.volumetricFog?.setQuality(off.has('fog') ? 'off' : tier.volumetricFog);
   t.smaa.enabled = tier.smaa && !off.has('smaa');
-  t.smaa.renderToScreen = true;
-  t.main.renderToScreen = !t.smaa.enabled;
+  routeToScreen(t.sharpen ? [t.main, t.smaa, t.sharpen] : [t.main, t.smaa]);
   if (t.main.bloomOn !== bloomOn) {
     const { bloom, grade, toneMapping } = t.effects;
     t.main.setEffectList(bloomOn ? [bloom, grade, toneMapping] : [grade, toneMapping]);

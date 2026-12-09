@@ -255,6 +255,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
     settingsPage('Graphics', 'Quality and picture.', () => [
       quality(),
       frameRateCap(),
+      toggle('Dynamic resolution', 'dynamicResolution', 'Renders the scene slightly softer in heavy moments to hold the frame rate.'),
       toggle('Film grain', 'filmGrain'),
       toggle('Eye adaptation', 'eyeAdaptation', 'Exposure adjusts slowly when you move between dark and bright rooms.'),
     ]);

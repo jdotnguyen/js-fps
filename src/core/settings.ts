@@ -39,6 +39,8 @@ export interface Settings {
   quality: 'low' | 'medium' | 'high';
   /** Frames a second at most (60 or 30), or 0 for the display's own rate. */
   frameRateCap: FrameRateCap;
+  /** The scene renders below the tier's pixel ratio while frames miss their target (render-quality spec). */
+  dynamicResolution: boolean;
   subtitles: boolean;
   reducedFlashing: boolean;
   reducedMotion: boolean;
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   fov: 80,
   quality: 'medium',
   frameRateCap: 60,
+  dynamicResolution: true,
   subtitles: true,
   reducedFlashing: false,
   reducedMotion: false,

@@ -13,9 +13,9 @@
 
 ## 3. Dynamic resolution and sharpening
 
-- [ ] 3.1 Add `ResolutionGovernor` and the floor/step helpers in `src/render/dynamicResolution.ts` (D4) with tests for: step down on misses, two steps on heavy misses, step up after headroom, back-off doubling after a failed probe, hitches over 100 ms ignored, inactive frames ignored, never below the floor or above 1, at most one change per 0.5 s, and the floors for High at DPR 2 (1.2) and Medium at DPR 2 (1.0)
-- [ ] 3.2 Add the sharpen effect (`src/render/sharpen.ts`), the sharpen pass, `setSharpen` and `routeToScreen` in `post.ts`, and make `applyPostTier` route through it; extend `post.test.ts` for routing with sharpen on/off and SMAA on/off
-- [ ] 3.3 Add `RenderScale` (applies tier ratio × scale, post size, sharpen) and use it in `session.ts` `applySettings`, `onResize` and the render tick; add the `dynamicResolution` setting and its Graphics toggle; verify typecheck and `settings.test.ts`
+- [x] 3.1 Add `ResolutionGovernor` and the floor/step helpers in `src/render/dynamicResolution.ts` (D4) with tests for: step down on misses, two steps on heavy misses, step up after headroom, back-off doubling after a failed probe, hitches over 100 ms ignored, inactive frames ignored, never below the floor or above 1, at most one change per 0.5 s, and the floors for High at DPR 2 (1.2) and Medium at DPR 2 (1.0)
+- [x] 3.2 Add the sharpen effect (`src/render/sharpen.ts`), the sharpen pass, `setSharpen` and `routeToScreen` in `post.ts`, and make `applyPostTier` route through it; extend `post.test.ts` for routing with sharpen on/off and SMAA on/off
+- [x] 3.3 Add `RenderScale` (applies tier ratio × scale, post size, sharpen) and use it in `session.ts` `applySettings`, `onResize` and the render tick; add the `dynamicResolution` setting and its Graphics toggle; verify typecheck and `settings.test.ts`
 
 ## 4. Cheaper passes on dense displays
 
