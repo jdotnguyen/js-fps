@@ -1,0 +1,71 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Playable 8-deck open-grate switchback stairwell
+Episode 3's playable Main Stairwell SHALL mount the canonical `12 m x 12 m`, 8-deck open metal-grate switchback tower with walkable collision across all 16 flights, always-closed `LIFT 01` doors on every deck, a `7 m x 9 m` open vertical shaft, Deck 1's sealed concourse pressure bulkhead, warning beacon, and surveillance terminal, and a signed Deck 9 exit bulkhead (`y = 32 m`). Step rise SHALL stay within `0.35 m` and vertical headroom SHALL stay at least `2.0 m`.
+
+#### Scenario: Seamless climb across all 8 decks
+- **WHEN** the player walks and sprints from Deck 1 (`y = 0 m`) up all 16 open-grate flights to Deck 9 (`y = 32 m`) in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** the player climbs continuously without snagging on step ledges, clipping overhead structures, or falling through open railings, while seeing straight down through the metal grating into the lower decks
+
+#### Scenario: Lift 01 stays permanently sealed
+- **WHEN** the player approaches `LIFT 01` on Deck 1 or any upper deck landing in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** its brushed-steel double doors remain tightly closed and non-enterable
+
+#### Scenario: Cutscene props persist into Deck 1 play
+- **WHEN** gameplay begins on Deck 1 in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** the player faces into the Deck 1 lobby with an active HUD climb objective, and the sealed concourse bulkhead door, overhead red warning beacon, and wall surveillance terminal are present on the west wall
+
+### Requirement: Per-deck angled down-and-across dynamic lighting
+Each of the 8 stairwell decks SHALL be lit by its own switchable circuit of baffled, angled down-and-across dynamic spotlights with tight distance falloff and dark room ambient so lit decks cast crisp open-grate shadows on High while de-energized decks plunge into pure flashlight-only pitch blackness, leaving only a tiny non-illuminating red fault LED on dead riser boxes.
+
+#### Scenario: Lower decks plunge into darkness when cut
+- **WHEN** a stairwell deck circuit loses power during the climb in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** that deck drops to pure flashlight-only pitch blackness with zero washout from other decks, leaving only a tiny non-illuminating red fault LED visible on the destroyed riser box
+
+### Requirement: Rapier power-appliance destruction triggers floor-by-floor blackout
+Odd-numbered stairwell riser columns overhanging the `7 m x 9 m` shaft SHALL mount separable trunk riser boxes alongside loose landing maintenance props. When the chasing Stalker strikes a riser box, its separable parts SHALL launch over the inner shaft edge as loose rigid bodies with metallic impact audio (or deterministic trajectories when `?physics=off`), knocking out power to the upstream decks above it so the flights ahead of the player go pitch black.
+
+#### Scenario: Stalker smashes a deck transformer during the chase
+- **WHEN** the Stalker strikes an inner-column riser box during the chase with physics enabled in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** sparks burst from the column, detached metal doors and coils hurl into the open vertical shaft with metallic impacts without blocking player or NPC movement, loose landing props scatter on contact, and the upstream deck circuits above that riser go pitch black
+
+#### Scenario: Physics-off parity
+- **WHEN** the stairwell chase runs with `/?level=stairwell&debug&slot=scratch&nosplash&physics=off`
+- **THEN** smashed riser parts still detach visually along deterministic tracks down the shaft, upstream deck circuits shut off identically, and the chase completes without errors
+
+### Requirement: Vertical stairwell chase and Deck 8 open-grate collapse
+Play SHALL hand off from the opening cinematic with the player inhabiting Dr. Tomas Okafor, zero duplicate Okafor NPC in the scene, and August Giles sprinting ahead up the stairs. After the Stalker breaches Deck 1 below, it SHALL pursue continuously up all 8 decks without a mid-climb teleport skip until Okafor clears onto Deck 9, where a brief camera turn SHALL frame `Flight 8B` shearing beneath the Stalker and domino-collapsing `Flights 7B`, `6B`, and `5B` in sequential spark bursts before vanishing into pitch darkness.
+
+#### Scenario: Single Okafor cast and Giles leading the climb
+- **WHEN** Episode 3 starts in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** no AI medic clone of Okafor is visible anywhere in the level, and Giles immediately sprints ahead of Okafor up the switchback flights toward Deck 9 with his light sweeping the grating above
+
+#### Scenario: Chase climax collapses the top flight
+- **WHEN** Okafor steps onto the Deck 9 landing ahead of the pursuing Stalker in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** the view briefly frames the outer stair column as `Flight 8B` shears loose in sparks beneath the Stalker and crashes successively through `Flight 7B`, `Flight 6B`, and `Flight 5B` with spark flashes before dropping into pitch darkness, and reloading `cp_stairwell_top` preserves the four collapsed flights and dark shaft
+
+#### Scenario: Reduced flashing compliance during blackout cascade
+- **WHEN** `reducedFlashing` is enabled during the stairwell blackout cascade
+- **THEN** each killed deck's lights ramp smoothly off without rapid strobing, never exceeding 3 brightness changes per second
+
+## ADDED Requirements
+
+### Requirement: Station PBR material parity and zero coplanar z-fighting
+All structural walls, floors, ceilings, beams, railings, signs, and grates in the Main Stairwell SHALL use the station's PBR material library and maintain non-coplanar surface separation (`>= 4 mm`) with exterior hull generation suppressed so shining the shadow-casting flashlight produces zero flickering or z-fighting.
+
+#### Scenario: Flashlight sweep across stairwell walls and Deck 1 floor
+- **WHEN** the player shines the flashlight across Deck 1's walls, floor, corners, and landings while moving in `/?level=stairwell&debug&slot=scratch&nosplash`
+- **THEN** surfaces render with normal-mapped PBR materials matching the rest of the station and exhibit zero coplanar polygon clipping, exterior hull bleed, or shadow-acne flicker
+
+### Requirement: Pre-warmed Stalker locomotion, voice-bark surge, and lethal catch
+The Stalker model and its materials SHALL be pre-warmed during level loading so breaching causes zero mid-play shader compilation warnings. During the climb, the Stalker SHALL plant limbs along the true stair slope, surge faster with an alert shriek when Giles or Okafor shouts a chase bark, and lethally catch the player with a checkpoint restart if the player stalls rather than passing harmlessly by or collapsing the top stairs early.
+
+#### Scenario: Zero mid-play shader compilation on Stalker breach
+- **WHEN** `/?level=stairwell&debug&slot=scratch&nosplash` runs from Deck 1 into the Stalker breach
+- **THEN** the console logs zero `[shaders] compiled during play` warnings
+
+#### Scenario: Stalling on the stairs triggers a lethal catch instead of a softlock
+- **WHEN** the player stops climbing during the active stairwell chase and allows the Stalker to close within catch reach
+- **THEN** the Stalker catches the player, presents the Episode 3 death and checkpoint-restart screen, and never runs past the player or collapses `Flight 8B` while the player is below Deck 9
