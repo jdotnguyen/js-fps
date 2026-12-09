@@ -82,7 +82,16 @@ export interface PathOptions {
    * Scripted runs whose timing is fixed (a kill's approach) use it.
    */
   snapFacing?: boolean;
+  /**
+   * Climb with the path (ep03-stairwell-overhaul D5, a stairwell chase): the root rides the path's own height instead of
+   * the floor it started on, and each foot lands at its landing spot on `floorAt` (the real treads), or, given `true`,
+   * on the path's height there.
+   */
+  followFloor?: boolean | FloorAt;
 }
+
+/** The floor height (m) under `x, z` nearest `nearY` (a step's tread), or null where there is none. */
+export type FloorAt = (x: number, z: number, nearY: number) => number | null;
 
 /** Options for `HybridGait.search`. */
 export interface SearchOptions {
@@ -397,6 +406,9 @@ export class HybridGait {
   private moveSpec: LocoSpec | null = null;
   private pathYaw: number[] | null = null;
   private pathY: number[] | null = null;
+  /** The current path climbs with its points' heights (`PathOptions.followFloor`). */
+  private followHeight = false;
+  private floorAt: FloorAt | null = null;
   private readonly held = new Map<LimbSide, HeldContact>();
   /** Weight of each hand's IK while a move holds or releases it. */
   private readonly handW: Record<'arm.L' | 'arm.R', number> = { 'arm.L': 0, 'arm.R': 0 };
@@ -592,6 +604,20 @@ export class HybridGait {
 
   get inFlight(): boolean {
     return this._inFlight;
+  }
+
+  /** How far along its current path it has come (m). */
+  get pathDistance(): number {
+    return this.s;
+  }
+
+  /**
+   * Change the speed of the walk, bound or charge in progress (m/s, 2-7) without starting its path over: a chase that
+   * keeps pace with its prey. The stride eases to it as to any new speed.
+   */
+  setPathSpeed(speed: number): void {
+    if (this._mode !== 'prowl' && this._mode !== 'bound' && this._mode !== 'charge') return;
+    this.targetSpeed = THREE.MathUtils.clamp(speed, 2, 7);
   }
 
   get bankAngle(): number {
@@ -1263,6 +1289,7 @@ export class HybridGait {
     const strideRoll = isBound ? 0 : Math.sin(this.phase * Math.PI * 2) * (isCharge ? 1.5 : this.params.prowlRollDeg) * D2R;
     const boundPitch = isBound ? Math.sin(this.phase * Math.PI * 2) * 0.08 : isCharge ? Math.sin(this.phase * Math.PI * 4) * 0.03 : 0;
 
+    if (this.followHeight) this.ground = pos.y;
     this.root.position.set(pos.x, this.ground + bob, pos.z);
     this.root.rotation.set(boundPitch, this.yaw, this._bankAngle + strideRoll, 'YXZ');
     this.root.updateMatrixWorld(true);
@@ -1290,7 +1317,8 @@ export class HybridGait {
           l.inStance = true;
           l.swinging = false;
           l.planted.copy(l.landAt);
-          l.planted.y = this.ground + (l.kind === 'hand' ? this.params.boundHandLocal[1] : 0);
+          // Climbing, it lands where it reached for (on the tread); on the flat, on the floor it runs on.
+          if (!this.followHeight) l.planted.y = this.ground + (l.kind === 'hand' ? this.params.boundHandLocal[1] : 0);
           this.onTouchdown?.(side, l.planted.clone(), l.kind);
         }
         this.rig.setLimbTarget(side, l.planted);
@@ -1355,6 +1383,8 @@ export class HybridGait {
     this.lengths = [];
     this.pathYaw = [];
     this.pathY = [];
+    this.followHeight = false;
+    this.floorAt = null;
     let acc = 0;
     for (let i = 0; i < n; i++) {
       const t = (this.moveEnd * i) / (n - 1);
@@ -1910,8 +1940,10 @@ export class HybridGait {
     }
     const q = new THREE.Quaternion().setFromAxisAngle(UP, y);
     const out = l.home.clone().applyQuaternion(q).add(p);
-    // A move's floor follows its marks' heights; other modes walk on the floor they started on.
-    out.y = (this.pathY ? p.y : this.ground) + (l.kind === 'hand' ? l.home.y : 0);
+    // A move's floor follows its marks' heights, a climbing path its own (on the real treads when it knows them); other
+    // modes walk on the floor they started on.
+    const floor = this.followHeight ? (this.floorAt?.(out.x, out.z, p.y) ?? p.y) : this.pathY ? p.y : this.ground;
+    out.y = floor + (l.kind === 'hand' ? l.home.y : 0);
     return out;
   }
 
@@ -1956,6 +1988,8 @@ export class HybridGait {
     if (points.length < 2) return false;
     this.pathYaw = null;
     this.pathY = null;
+    this.followHeight = Boolean(options.followFloor);
+    this.floorAt = typeof options.followFloor === 'function' ? options.followFloor : null;
     this.path = points.map((p) => p.clone());
     this.lengths = [0];
     let acc = 0;

@@ -13,7 +13,6 @@ import { conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
 /** The level's checkpoints in story order; `null` (no checkpoint yet) comes before all of them. */
 export const STAIRWELL_LEVEL_CHECKPOINTS = [
   'cp_stairwell_start',
-  'cp_stairwell_climb',
   'cp_stairwell_top',
   'cp_conservatory_entry',
   'cp_conservatory_clear',
@@ -23,10 +22,16 @@ export const STAIRWELL_LEVEL_CHECKPOINTS = [
   'cp_relay_post_flood',
 ] as const;
 
+/**
+ * A checkpoint the level no longer has (ep03-stairwell-overhaul D3): the mid-climb skip to Deck 4 is gone with the skip, so
+ * a save taken there restarts at the foot of the stairwell, as a fresh climb.
+ */
+export const LEGACY_STAIRWELL_CHECKPOINTS: Readonly<Record<string, string>> = { cp_stairwell_climb: 'cp_stairwell_start' };
+
 /** The level's one-shot triggers, each with the last checkpoint taken before the player can reach it. */
 const TRIGGERS_AFTER: ReadonlyArray<readonly [trigger: string, after: string]> = [
   ['T_stair_deck2_reached', 'cp_stairwell_start'],
-  ['T_stair_deck9_reached', 'cp_stairwell_climb'],
+  ['T_stair_deck9_reached', 'cp_stairwell_start'],
   // The entry checkpoint stands inside its own trigger: armed again, the breather starts over (calm music, Giles's line).
   ['T_cons_entry', 'cp_conservatory_entry'],
   ['T_cons_clearing', 'cp_conservatory_entry'],
@@ -40,12 +45,9 @@ function storyIndex(checkpoint: string | null | undefined): number {
   return checkpoint ? (STAIRWELL_LEVEL_CHECKPOINTS as readonly string[]).indexOf(checkpoint) : -1;
 }
 
-/** The stairwell chase a checkpoint restores: the Deck 1 hold before the skip, the chase from Deck 4, then collapsed. */
+/** The stairwell chase a checkpoint restores: the Deck 1 hold until Flight 8B has fallen, then collapsed. */
 export function stairwellRestoreForCheckpoint(checkpoint: string | null | undefined): StairwellRestorePayload {
-  const at = storyIndex(checkpoint);
-  if (at >= storyIndex('cp_stairwell_top')) return { state: 'collapsed' };
-  if (at >= storyIndex('cp_stairwell_climb')) return { state: 'chase' };
-  return { state: 'deck1_hold' };
+  return storyIndex(checkpoint) >= storyIndex('cp_stairwell_top') ? { state: 'collapsed' } : { state: 'deck1_hold' };
 }
 
 /**
@@ -67,7 +69,7 @@ export function triggersAheadOf(checkpoint: string | null | undefined): string[]
 
 /** The save label (toast and save slot location) of each checkpoint this wiring or a debug jump reaches. */
 const LABELS: Readonly<Record<string, string>> = {
-  cp_stairwell_climb: 'Main Stairwell',
+  cp_stairwell_start: 'Main Stairwell',
   cp_stairwell_top: 'Main Stairwell · Deck 9',
   cp_conservatory_entry: 'The Conservatory',
   cp_conservatory_clear: 'The Conservatory',
@@ -81,7 +83,8 @@ const LABELS: Readonly<Record<string, string>> = {
  * the bottom of the stairwell. The lift-climb and stealth jumps land mid-scene; their checkpoint is the dome's entry.
  */
 const JUMP_CHECKPOINTS: Readonly<Record<string, string>> = {
-  stairwell_climb: 'cp_stairwell_climb',
+  // A jump into the chase restarts a death at the foot: the climb has no checkpoint of its own (D3).
+  stairwell_climb: 'cp_stairwell_start',
   stairwell_top: 'cp_stairwell_top',
   conservatory: 'cp_conservatory_entry',
   conservatory_lift: 'cp_conservatory_entry',
@@ -102,6 +105,8 @@ export interface StairwellCheckpointDeps {
   events: EventBus;
   /** Arm a one-shot level trigger again (`Level.rearmTrigger`). */
   rearmTrigger: (id: string) => void;
+  /** Put the player at an authored checkpoint (a save at a checkpoint the level no longer has restarts at its stand-in). */
+  placeAtCheckpoint?: (id: string) => void;
 }
 
 /**
@@ -109,7 +114,7 @@ export interface StairwellCheckpointDeps {
  * dome's entry trigger; on a restart or load, restore every set piece of the level to the checkpoint's state.
  */
 export function wireStairwellCheckpoints(deps: StairwellCheckpointDeps): () => void {
-  const { events, rearmTrigger } = deps;
+  const { events, rearmTrigger, placeAtCheckpoint } = deps;
   const unsubs = [
     events.on('stairwell:state', ({ state, silent }) => {
       if (state === 'collapsed' && !silent) events.emit('checkpoint:reached', { id: 'cp_stairwell_top', label: LABELS['cp_stairwell_top']! });
@@ -118,6 +123,8 @@ export function wireStairwellCheckpoints(deps: StairwellCheckpointDeps): () => v
       events.emit('checkpoint:reached', { id: 'cp_conservatory_entry', label: LABELS['cp_conservatory_entry']! });
     }),
     events.on('game:restarted', ({ checkpoint }) => {
+      const standIn = checkpoint ? LEGACY_STAIRWELL_CHECKPOINTS[checkpoint] : undefined;
+      if (standIn) placeAtCheckpoint?.(standIn);
       for (const id of triggersAheadOf(checkpoint)) rearmTrigger(id);
       events.emit('stairwell:restore', stairwellRestoreForCheckpoint(checkpoint));
       events.emit('conservatory:restore', conservatoryRestoreForCheckpoint(checkpoint));

@@ -323,7 +323,8 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
     ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
-    ['stairwell_climb', 'cp_stairwell_climb', {}],
+    // Mid-chase on Deck 4, the Stalker at the foot of Deck 3 (ep03-stairwell-overhaul D3).
+    ['stairwell_climb', 'anchor:stair_d4_chase', {}],
     ['stairwell_top', 'cp_stairwell_top', {}],
     ['conservatory', 'cp_conservatory_entry', {}],
     // The lift climb starts at once (ep03-conservatory-overhaul D8), and the stealth is just after the walk-past: both at Giles's bench.
@@ -1749,16 +1750,24 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
     if (level && level.source.id === 'stairwell') {
       let releaseCollapseFrame: (() => void) | null = null;
+      // The death screen is built below with the Conservatory's wiring; the chase's catch reaches it through here.
+      const stalkerDeath: { show: (message: string, face?: THREE.Vector3) => void } = { show: () => {} };
       const offStairwell = wireStairwellChase({
         events,
         audio,
         isPlaying: () => game.mode === 'playing',
         reducedFlashing: () => settings.get().reducedFlashing,
         sayLine: (lineId) => void speech?.say(lineId),
-        onMidClimbSkip: (to, checkpoint) => {
-          player.placeAtEye(new THREE.Vector3(to.x, to.y + PLAYER_TUNING.eyeHeight, to.z), Math.PI);
-          events.emit('checkpoint:reached' as never, { id: checkpoint, label: 'Main Stairwell' } as never);
+        // The Stalker reached Okafor (ep03-stairwell-overhaul D5): the view whips round onto it, then the death screen.
+        onCaught: (at) => {
+          stalkerDeath.show('The blind Stalker ran you down in the Main Stairwell.', new THREE.Vector3(at.x, at.y, at.z));
         },
+        // Giles runs the climb a deck or so ahead, his light on, and holds the Deck 9 door (D2).
+        lead: {
+          set: (on) => void npcs?.setLead('giles', on),
+          move: (m) => npcs?.leadMove('giles', m.track, m.speed, m.watch, m.instant),
+        },
+        openExit: () => level!.setDoor('D_S01_S02', 'open'),
         // The Flight 8B collapse shot (ep03-conservatory-overhaul D12): a short lock with the view eased onto the flight.
         onCollapseFrame: (target) => {
           if (!target) {
@@ -1771,7 +1780,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: true },
             'stairwell_collapse',
           );
-          player.lookAt(new THREE.Vector3(target.x, target.y, target.z), { duration: 0.35, weight: 1 });
+          // With reduced motion the turn is slow and gentle, never a whip.
+          const reduced = settings.get().reducedMotion;
+          player.lookAt(new THREE.Vector3(target.x, target.y, target.z), { duration: reduced ? 0.9 : 0.35, weight: reduced ? 0.6 : 1 });
         },
       });
       cleanups.push(offStairwell);
@@ -1783,57 +1794,72 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
       // The level's checkpoints save when reached, and a death restart or a load puts the stairwell chase, the Conservatory
       // and the relay as the checkpoint had them (ep03-conservatory-overhaul D13).
-      cleanups.push(wireStairwellCheckpoints({ events, rearmTrigger: (id) => void level!.rearmTrigger(id) }));
+      cleanups.push(
+        wireStairwellCheckpoints({
+          events,
+          rearmTrigger: (id) => void level!.rearmTrigger(id),
+          placeAtCheckpoint: (id) => {
+            const spot = level!.checkpointSpot(id);
+            if (spot) player.placeAtEye(spot.position, spot.yaw);
+          },
+        }),
+      );
 
-      let conservatoryDeathOverlay: HTMLElement | null = null;
-      let releaseConservatoryDead: (() => void) | null = null;
+      let stalkerDeathOverlay: HTMLElement | null = null;
+      let releaseStalkerDead: (() => void) | null = null;
       let releaseConservatoryCutscene: (() => void) | null = null;
 
-      const hideConservatoryDeath = (): void => {
-        if (conservatoryDeathOverlay) {
-          conservatoryDeathOverlay.remove();
-          conservatoryDeathOverlay = null;
+      const hideStalkerDeath = (): void => {
+        if (stalkerDeathOverlay) {
+          stalkerDeathOverlay.remove();
+          stalkerDeathOverlay = null;
         }
-        if (releaseConservatoryDead) {
-          releaseConservatoryDead();
-          releaseConservatoryDead = null;
+        if (releaseStalkerDead) {
+          releaseStalkerDead();
+          releaseStalkerDead = null;
         }
       };
 
-      const showConservatoryDeath = (): void => {
-        hideConservatoryDeath();
-        releaseConservatoryDead = player.control.push(
+      /** Episode 3's death screen for a Stalker catch, in the stairwell or the dome: `message` says where; `face` turns the view onto it first. */
+      const showStalkerDeath = (message: string, face?: THREE.Vector3): void => {
+        hideStalkerDeath();
+        releaseStalkerDead = player.control.push(
           { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: false },
-          'conservatory_dead',
+          'stalker_dead',
         );
+        if (face) player.lookAt(face, { duration: settings.get().reducedMotion ? 0.6 : 0.18, weight: 1 });
         document.exitPointerLock?.();
         hud.setFade(0.88, 0.45);
         const overlay = document.createElement('div');
-        overlay.id = 'conservatory-death-overlay';
+        overlay.id = 'stalker-death-overlay';
         overlay.style.cssText =
           'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(4,9,13,0.82);backdrop-filter:blur(4px);font-family:"Segoe UI",system-ui,sans-serif;color:#eef6fa;';
         overlay.innerHTML = `
           <div style="letter-spacing:0.28em;font-size:13px;color:#ff4c3b;text-transform:uppercase;">BIOMONITOR FLATLINE</div>
           <div style="font-size:38px;font-weight:700;letter-spacing:0.12em;">SIGNAL LOST</div>
-          <div style="font-size:14px;color:#9eb5c2;margin-bottom:10px;">The blind Stalker tracked your sound in the Conservatory.</div>
+          <div data-role="message" style="font-size:14px;color:#9eb5c2;margin-bottom:10px;"></div>
           <div style="display:flex;gap:14px;">
             <button data-action="restart" style="padding:12px 24px;background:#1e3a46;border:1px solid #42e4f0;color:#eef8fc;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Restart from Checkpoint</button>
             <button data-action="title" style="padding:12px 22px;background:rgba(20,30,38,0.85);border:1px solid #5c7582;color:#c2d4de;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Return to Title</button>
           </div>
         `;
+        overlay.querySelector('[data-role="message"]')!.textContent = message;
         overlay.querySelector('[data-action="restart"]')?.addEventListener('click', () => {
-          hideConservatoryDeath();
+          hideStalkerDeath();
           game.restartFromCheckpoint();
           input?.requestLock();
         });
         overlay.querySelector('[data-action="title"]')?.addEventListener('click', () => {
-          hideConservatoryDeath();
+          hideStalkerDeath();
           hud.setFade(0, 0.25);
           game.showTitle();
         });
         document.body.appendChild(overlay);
-        conservatoryDeathOverlay = overlay;
+        stalkerDeathOverlay = overlay;
       };
+      stalkerDeath.show = showStalkerDeath;
+      // A restart, a load or the title takes the screen away.
+      cleanups.push(events.on('game:restarted', () => hideStalkerDeath()), events.on('level:reset' as never, (() => hideStalkerDeath()) as never), hideStalkerDeath);
 
       const offConservatory = wireConservatory({
         events,
@@ -1858,9 +1884,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             releaseConservatoryCutscene = null;
           }
         },
-        onCaught: () => showConservatoryDeath(),
+        onCaught: () => showStalkerDeath('The blind Stalker tracked your sound in the Conservatory.'),
         onReset: () => {
-          hideConservatoryDeath();
+          hideStalkerDeath();
           if (releaseConservatoryCutscene) {
             releaseConservatoryCutscene();
             releaseConservatoryCutscene = null;
@@ -1969,6 +1995,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       gameOver: () => player.damage(1e6),
     });
     scene.add(squad.group);
+    // Where the player is Okafor (Episode 3), the AI Okafor is left out of the level (ep03-stairwell-overhaul D2).
+    if (level?.source.acts?.some((a) => a.body === 'okafor')) squad.bench('medic');
     motionScene.flags = () => game.flags;
     const SQUAD_PROFILE: Record<string, string> = { engineer: 'giles', medic: 'okafor' };
     events.on('sequence:started', ({ id }) => motionScene.startSequence(id));
@@ -2115,7 +2143,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     level?.setActors(function* () {
       for (const e of enemies!.director.list) if (e.alive && e.state !== 'dormant' && e.state !== 'playDead') yield e.position;
       if (!solo) {
-        for (const m of squad!.mates) yield m.position;
+        for (const m of squad!.active) yield m.position;
       }
       for (const id of npcs!.ids()) {
         if (npcs!.isSquad(id)) continue;
@@ -3313,7 +3341,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               }
               player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
               if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
-              if (jump === 'stairwell_climb') events.emit('stairwell:restore' as never, { state: 'chase', brokenDeck: 3 } as never);
+              if (jump === 'stairwell_climb') events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 3 });
               if (jump === 'stairwell_top') events.emit('stairwell:restore' as never, { state: 'collapsed' } as never);
               if (jump && CONSERVATORY_JUMP_RESTORES[jump]) events.emit('conservatory:restore' as never, CONSERVATORY_JUMP_RESTORES[jump] as never);
               if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });

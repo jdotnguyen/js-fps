@@ -144,3 +144,47 @@ test('with clear headroom every gait moves exactly as it does without a headroom
     assert.deepEqual(await run(true, mode), await run(false, mode), `${mode} unchanged`);
   }
 });
+
+// ep03-stairwell-overhaul D5: the stairwell Stalker charges up real flights, its feet on the treads, never gliding flat.
+const RISE = 0.2;
+const TREAD = 0.48;
+/** A flight of 10 steps climbing +Z from z = 0, y = 0; flat floor before it and a landing at 2 m after it. */
+const treadAt = (_x: number, z: number): number => (z <= 0 ? 0 : z >= 10 * TREAD ? 10 * RISE : (Math.floor(z / TREAD) + 1) * RISE);
+
+test('a charge with followFloor climbs a flight: the root rides the slope and every foot lands on a tread', async () => {
+  const s = await makeStalker();
+  const touch: THREE.Vector3[] = [];
+  s.onFootfall = (_side, _kind, at) => touch.push(at.clone());
+  s.gait.placeAt(new THREE.Vector3(0, 0, -2), 0);
+  s.update(0);
+  const path = [new THREE.Vector3(0, 0, -2), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2, 4.8), new THREE.Vector3(0, 2, 7)];
+  s.gait.charge(path, 4.5, { followFloor: (x, z) => treadAt(x, z) });
+  let topY = 0;
+  for (let i = 0; i < 60 * 6 && s.gait.active; i++) {
+    s.update(1 / 60);
+    topY = Math.max(topY, s.root.position.y);
+    if (s.gait.pathDistance > 2.5 && s.gait.pathDistance < 6.5) {
+      // On the flight the root is near the slope's height there, never left on the floor it started on.
+      const slopeY = THREE.MathUtils.clamp(((s.root.position.z - 0) / 4.8) * 2, 0, 2);
+      assert.ok(Math.abs(s.root.position.y - slopeY) < 0.4, `root ${s.root.position.y.toFixed(2)} m against the slope ${slopeY.toFixed(2)} m`);
+    }
+  }
+  assert.ok(topY >= 1.9, `it climbed to the landing (${topY.toFixed(2)} m)`);
+  const onFlight = touch.filter((p) => p.z > 0.1 && p.z < 10 * TREAD - 0.1);
+  assert.ok(onFlight.length >= 3, `it stepped on the flight (${onFlight.length} footfalls)`);
+  for (const p of onFlight) assert.ok(Math.abs(p.y - treadAt(p.x, p.z)) < 1e-6, `a foot at z ${p.z.toFixed(2)} landed at ${p.y.toFixed(2)} m, the tread is at ${treadAt(p.x, p.z).toFixed(2)} m`);
+});
+
+test('setPathSpeed changes a running charge\'s pace without starting its path over', async () => {
+  const s = await makeStalker();
+  s.gait.placeAt(new THREE.Vector3(0, 0, 0), 0);
+  s.update(0);
+  s.gait.charge([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 40)], 3.5, { snapFacing: true });
+  for (let i = 0; i < 90; i++) s.update(1 / 60);
+  const at = s.gait.pathDistance;
+  assert.ok(at > 2, 'under way');
+  s.gait.setPathSpeed(6.5);
+  for (let i = 0; i < 90; i++) s.update(1 / 60);
+  assert.ok(s.gait.pathDistance > at, 'the same path, further along');
+  assert.ok(s.gait.speed > 5.5, `faster (${s.gait.speed.toFixed(2)} m/s)`);
+});

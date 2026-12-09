@@ -5,7 +5,7 @@
   "playerStart": {
     "room": "S01",
     "pos": [-0.85, 0, -0.45],
-    "yaw": 180
+    "yaw": 52
   },
   "squadStart": {
     "engineer": [-2.35, 0, -1.35]
@@ -39,14 +39,7 @@
       "scripted": true,
       "room": "S01",
       "pos": [-0.85, 0, -0.45],
-      "yaw": 180
-    },
-    {
-      "id": "cp_stairwell_climb",
-      "scripted": true,
-      "room": "S01",
-      "pos": [2.2, 12.0, -4.3],
-      "yaw": 180
+      "yaw": 52
     },
     {
       "id": "cp_stairwell_top",

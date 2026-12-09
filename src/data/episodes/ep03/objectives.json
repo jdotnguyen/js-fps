@@ -1,0 +1,10 @@
+{
+  "obj_stairwell_climb": {
+    "title": "Main Stairwell: Climb to the Conservatory",
+    "required": true,
+    "area": "stairwell",
+    "target": "door:D_S01_S02",
+    "startOn": { "event": "stairwell:state", "match": { "state": "deck1_hold" } },
+    "completeOn": { "event": "stairwell:deck9_reached" }
+  }
+}

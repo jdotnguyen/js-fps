@@ -123,7 +123,9 @@ test('every checkpoint, trigger and jump the wiring names is in the stairwell le
 
 test('maps each checkpoint to the chase and relay it restores, and to the triggers still ahead of it', () => {
   assert.deepEqual(stairwellRestoreForCheckpoint(null), { state: 'deck1_hold' });
-  assert.deepEqual(stairwellRestoreForCheckpoint('cp_stairwell_climb'), { state: 'chase' });
+  // A save at the old mid-climb checkpoint restarts the climb (ep03-stairwell-overhaul D3).
+  assert.deepEqual(stairwellRestoreForCheckpoint('cp_stairwell_climb'), { state: 'deck1_hold' });
+  assert.ok(triggersAheadOf('cp_stairwell_climb').includes('T_stair_deck2_reached'));
   for (const cp of ['cp_stairwell_top', 'cp_conservatory_entry', 'cp_conservatory_clear', 'cp_relay_post_flood']) {
     assert.deepEqual(stairwellRestoreForCheckpoint(cp), { state: 'collapsed' }, cp);
   }
@@ -157,22 +159,14 @@ test('a set piece checkpoint saves once, at its authored spot, and never for a d
   h.dispose();
 });
 
-test('the mid-climb skip and the Flight 8B fall save cp_stairwell_climb and cp_stairwell_top; a restart at the top keeps the flight down', () => {
+test('the climb takes no checkpoint and the Flight 8B fall saves cp_stairwell_top; a restart at the top keeps the flight down', () => {
   const h = setup();
-  // The session's onMidClimbSkip places Okafor on Deck 4 and sends the skip's checkpoint: stand in for it.
-  h.events.on('stairwell:mid_climb_skip', ({ to, checkpoint }) => {
-    h.feet.set(to.x, to.y, to.z);
-    h.events.emit('checkpoint:reached', { id: checkpoint, label: 'Main Stairwell' });
-  });
+  // The bulkhead gives as the player starts up the first flight; the chase runs to the fall with the player on Deck 9.
   h.events.emit('stairwell:deck2_reached', {});
-  assert.equal(h.game.checkpoint, 'cp_stairwell_climb');
-  assert.equal(h.saves.read(0, 'auto').data!.checkpoint, 'cp_stairwell_climb');
-
-  for (let i = 0; i < 900 && h.chaseStates.at(-1) !== 'collapsed'; i++) {
-    const y = Math.min(32, 12 + i * 0.14);
-    if (i === 150) h.events.emit('stairwell:deck9_reached', {});
-    h.chase.update?.(0.05, { x: 4, y, z: -4.2 });
-  }
+  assert.equal(h.chaseStates.at(-1), 'chase');
+  assert.equal(h.game.checkpoint, null, 'the climb has no checkpoint of its own');
+  h.events.emit('stairwell:deck9_reached', {});
+  for (let i = 0; i < 900 && h.chaseStates.at(-1) !== 'collapsed'; i++) h.chase.update?.(0.05, { x: 4, y: 32, z: -4.5 });
   assert.equal(h.chaseStates.at(-1), 'collapsed');
   assert.equal(h.game.checkpoint, 'cp_stairwell_top', 'the fall saves the top');
 
@@ -184,6 +178,20 @@ test('the mid-climb skip and the Flight 8B fall save cp_stairwell_climb and cp_s
   assert.equal(h.chaseStates.at(-1), 'collapsed');
   assert.equal(h.game.checkpoint, 'cp_stairwell_top');
   assert.ok(h.rearmed.includes('T_cons_entry') && !h.rearmed.includes('T_stair_deck9_reached'));
+  h.dispose();
+});
+
+test('caught on the stairs, a restart puts the climb back at the foot with every trigger armed', () => {
+  const h = setup();
+  const caught: number[] = [];
+  h.events.on('stairwell:caught', (e) => caught.push(e.at.y));
+  h.events.emit('stairwell:deck2_reached', {});
+  for (let i = 0; i < 400 && !caught.length; i++) h.chase.update?.(0.05, { x: 2.2, y: 0, z: -2 });
+  assert.equal(caught.length, 1, 'standing still on the first flight, the Stalker reaches him');
+  h.chaseStates.length = 0;
+  h.game.restartFromCheckpoint();
+  assert.equal(h.chaseStates.at(-1), 'deck1_hold');
+  assert.ok(h.rearmed.includes('T_stair_deck2_reached') && h.rearmed.includes('T_stair_deck9_reached'));
   h.dispose();
 });
 
@@ -244,4 +252,18 @@ test('after the blast, a death restarts at cp_conservatory_clear with the encoun
   assert.equal(h.consStates.at(-1), 'cleared');
   assert.ok(near(h.feet.clone().setY(h.feet.y + EYE), spotOf('cp_relay_gallery')!.position));
   h.dispose();
+});
+
+test('a save at the removed mid-climb checkpoint restarts at the foot of the stairwell, the climb from the start', () => {
+  const events = new EventBus();
+  const placed: string[] = [];
+  const restores: string[] = [];
+  const off = wireStairwellCheckpoints({ events, rearmTrigger: () => {}, placeAtCheckpoint: (id) => placed.push(id) });
+  events.on('stairwell:restore', (e) => restores.push(e.state));
+  events.emit('game:restarted', { checkpoint: 'cp_stairwell_climb' } as never);
+  assert.deepEqual(placed, ['cp_stairwell_start']);
+  assert.deepEqual(restores, ['deck1_hold']);
+  events.emit('game:restarted', { checkpoint: 'cp_stairwell_top' } as never);
+  assert.deepEqual(placed, ['cp_stairwell_start'], 'a checkpoint the level has stays where the save put him');
+  off();
 });

@@ -3,11 +3,11 @@ import test from 'node:test';
 import { EventBus } from '../core/events.ts';
 import { COLLAPSE_RING_CUTOFF, wireStairwellChase, type StairwellAudioTarget } from './stairwellWiring.ts';
 
-test('wireStairwellChase routes shaft echo audio, barks, mid-climb skips, and cleans up on dispose', () => {
+test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and the exit, and cleans up on dispose', () => {
   const events = new EventBus();
   const played: Array<{ name: string; delay?: number }> = [];
   const barks: string[] = [];
-  const skips: string[] = [];
+  const acted: string[] = [];
   let reducedSeen = false;
 
   const audio: StairwellAudioTarget = {
@@ -27,7 +27,9 @@ test('wireStairwellChase routes shaft echo audio, barks, mid-climb skips, and cl
     isPlaying: () => true,
     reducedFlashing: () => true,
     sayLine: (id) => barks.push(id),
-    onMidClimbSkip: (_to, cp) => skips.push(cp),
+    onCaught: (at) => acted.push(`caught ${at.y}`),
+    lead: { set: (on) => acted.push(`lead ${on}`), move: (m) => acted.push(`move ${m.track.length}`) },
+    openExit: () => acted.push('exit'),
   });
 
   assert.equal(reducedSeen, true);
@@ -39,8 +41,11 @@ test('wireStairwellChase routes shaft echo audio, barks, mid-climb skips, and cl
   events.emit('stairwell:bark', { deck: 4, id: 'chase_giles_01' });
   assert.deepEqual(barks, ['chase_giles_01']);
 
-  events.emit('stairwell:mid_climb_skip', { to: { x: 2.2, y: 12, z: -4.3 }, checkpoint: 'cp_stairwell_climb' });
-  assert.deepEqual(skips, ['cp_stairwell_climb']);
+  events.emit('stairwell:giles_lead', { on: true });
+  events.emit('stairwell:giles_move', { track: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }], speed: 5.4, watch: null });
+  events.emit('stairwell:exit_open', {});
+  events.emit('stairwell:caught', { at: { x: 2.2, y: 13.6, z: -4.3 } });
+  assert.deepEqual(acted, ['lead true', 'move 2', 'exit', 'caught 13.6']);
 
   dispose();
   played.length = 0;

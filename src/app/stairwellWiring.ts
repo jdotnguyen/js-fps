@@ -3,14 +3,14 @@ import type { P3 } from '../ai/nav.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
+import type { StairwellGilesMove } from '../world/setpieces/stairwellChase.ts';
 
 /**
- * Runtime session wiring for Episode 3's Main Stairwell vertical chase (`stairwellChase`,
- * openspec ep03-stairwell-chase Task 4.2).
+ * Runtime session wiring for Episode 3's Main Stairwell chase (`stairwellChase`, openspec ep03-stairwell-overhaul).
  *
- * Plays positional reverberant shaft audio (pounding metal grates, electrical breaker pops,
- * echoing Stalker roars with a vertical shaft slapback copy), triggers panicked Giles/Okafor
- * dialogue barks, and executes the Beat 2 -> Beat 3 mid-climb skip to `cp_stairwell_climb`.
+ * Plays positional reverberant shaft audio (pounding metal grates, electrical breaker pops, echoing Stalker roars with a
+ * vertical shaft slapback copy), plays the panicked Giles/Okafor barks, and hands the session what it acts on: Giles's
+ * lead run, the Deck 9 door, the collapse shot and the catch.
  */
 
 export interface StairwellAudioTarget {
@@ -40,8 +40,15 @@ export interface StairwellWiringDeps {
   reducedFlashing: () => boolean;
   /** Play a dialogue line id from `stairwell_chase.json` (with subtitles). */
   sayLine?: (lineId: string) => void;
-  /** Teleport player & save checkpoint on the Beat 2 -> Beat 3 mid-climb skip. */
-  onMidClimbSkip?: (to: P3, checkpoint: string) => void;
+  /** The Stalker caught the player (D5): turn the view onto `at` (its head) and show the death screen. */
+  onCaught?: (at: P3) => void;
+  /** Giles's scripted lead run (D2): on or off, and each run up the stairs. */
+  lead?: {
+    set(on: boolean): void;
+    move(move: StairwellGilesMove): void;
+  };
+  /** Open the Deck 9 door (`D_S01_S02`) for Giles to hold. */
+  openExit?: () => void;
   /**
    * The Flight 8B collapse shot (ep03-conservatory-overhaul D12): `target` given, lock movement and look and turn the view
    * onto it; null, hand the view back.
@@ -57,7 +64,7 @@ const SHAFT_ECHO_DELAY = 0.22;
 const SHAFT_ECHO_GAIN = 0.38;
 
 export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
-  const { events, audio, isPlaying, reducedFlashing, sayLine, onMidClimbSkip, onCollapseFrame } = deps;
+  const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, onCollapseFrame } = deps;
 
   events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
 
@@ -104,9 +111,15 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       if (!isPlaying()) return;
       audio.muffle?.(seconds, COLLAPSE_RING_CUTOFF);
     }),
-    events.on('stairwell:mid_climb_skip', ({ to, checkpoint }) => {
-      events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
-      onMidClimbSkip?.(to, checkpoint);
+    events.on('stairwell:caught', ({ at }) => {
+      if (isPlaying()) onCaught?.(at);
+    }),
+    events.on('stairwell:giles_lead', ({ on }) => lead?.set(on)),
+    events.on('stairwell:giles_move', (move) => lead?.move(move)),
+    events.on('stairwell:exit_open', () => openExit?.()),
+    // The setting may have changed since the level loaded: the chase reads it again as it starts.
+    events.on('stairwell:state', ({ state }) => {
+      if (state === 'chase') events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
     }),
   ];
 
