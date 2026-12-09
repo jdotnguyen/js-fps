@@ -243,3 +243,24 @@ test('scatter cut-out materials are own copies that dissolve near the camera; op
   applyNearDissolve(leaf);
   assert.equal(leaf.customProgramCacheKey(), key, 'applying twice changes nothing');
 });
+
+// Regression: the dissolve once tested `-vViewPosition.z`, which is negative for everything in front of the camera
+// (three.js sets vViewPosition = -mvPosition), so every leaf fragment was discarded and the dome rendered leafless.
+test('the near dissolve discards only fragments within arm\'s reach, never distant leaves', () => {
+  const leaf = scatterMaterial(new THREE.MeshStandardMaterial({ name: 'leaf', alphaTest: 0.5 }), new Map());
+  const shader = { fragmentShader: 'void main() {\n#include <clipping_planes_fragment>\n}', vertexShader: '', uniforms: {} };
+  leaf.onBeforeCompile(shader as never, {} as never);
+  const cond = /if \( (.+?) < mix\( ([\d.]+), ([\d.]+), nearDissolveNoise \) \) discard;/.exec(shader.fragmentShader);
+  assert.ok(cond, 'the dissolve test is in the shader');
+  const [, lhs, a, b] = cond;
+  // Evaluate the GLSL condition for a fragment `ahead` metres in front of the camera (vViewPosition.z = +ahead).
+  const discards = (ahead: number, noise: number): boolean => {
+    const left = Function('vViewPosition', `return ${lhs};`)({ z: ahead }) as number;
+    return left < Number(a) + (Number(b) - Number(a)) * noise;
+  };
+  for (const noise of [0, 0.5, 0.999]) {
+    assert.equal(discards(10, noise), false, `a leaf 10 m away stays (noise ${noise})`);
+    assert.equal(discards(NEAR_DISSOLVE.start + 0.5, noise), false, `a leaf just past the dissolve band stays (noise ${noise})`);
+    assert.equal(discards(0.05, noise), true, `a leaf touching the lens dissolves (noise ${noise})`);
+  }
+});

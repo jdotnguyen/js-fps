@@ -464,7 +464,7 @@ export function applyNearDissolve(m: THREE.Material): void {
       `#include <clipping_planes_fragment>
 	{
 		float nearDissolveNoise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-		if ( -vViewPosition.z < mix( ${NEAR_DISSOLVE.end.toFixed(3)}, ${NEAR_DISSOLVE.start.toFixed(3)}, nearDissolveNoise ) ) discard;
+		if ( vViewPosition.z < mix( ${NEAR_DISSOLVE.end.toFixed(3)}, ${NEAR_DISSOLVE.start.toFixed(3)}, nearDissolveNoise ) ) discard;
 	}`,
     );
   };
