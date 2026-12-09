@@ -246,6 +246,8 @@ export class SquadMate {
   scripted = false;
   /** Held in place on a moving train (transit ride): no follow, give-way, catch-up or regroup; only Jay's body can shove them. */
   rideLocked = false;
+  /** Left out of the level (`Squad.bench`): hidden, parked far below it, never updated, placed or moved. */
+  benched = false;
   /** Pre-allocated weapon-mounted dynamic flashlight (zero scene light count change). */
   flashlightOn = false;
   /**
@@ -1634,6 +1636,9 @@ export interface SquadDeps {
   gameOver?: () => void;
 }
 
+/** Where a benched mate is parked: far below any level, so no query near the play space ever finds him. */
+const BENCH_SPOT: P3 = { x: 0, y: -500, z: 0 };
+
 const STANDARD: SquadDifficulty = { squadDamage: 1.0, squadAccuracy: 0.5, medicDownedTime: 10, squadDamageTaken: 0.85 };
 
 export class Squad {
@@ -1685,6 +1690,26 @@ export class Squad {
 
   mate(id: SquadId): SquadMate {
     return this.mates.find((m) => m.id === id)!;
+  }
+
+  /**
+   * Leave a squadmate out of the level for good (ep03-stairwell-overhaul D2: where the player is Okafor, the AI Okafor
+   * must not walk beside him). The mate stays in `mates` so every lookup holds, but his body is hidden and parked far
+   * below the level, out of reach of any query, and the squad never updates, places or moves him again. His weapon
+   * light stays in the scene, dark (a hidden mate's light is off), so the scene's light count never changes.
+   */
+  bench(id: SquadId): void {
+    const m = this.mate(id);
+    m.benched = true;
+    m.flashlightOn = false;
+    m.place(BENCH_SPOT, 0);
+    m.body.group.visible = false;
+    m.updateWeaponFlashlight();
+  }
+
+  /** The mates taking part in the level: all but a benched one. */
+  get active(): SquadMate[] {
+    return this.mates.filter((m) => !m.benched);
   }
 
   setEnemies(source: SquadEnemySource | null): void {
@@ -1895,7 +1920,7 @@ export class Squad {
     this.readPlayer();
     this.trail.length = 0;
     for (const m of this.mates) {
-      if (m.scripted || m.rideLocked) continue; // a sequence (or the train ride) has placed them
+      if (m.scripted || m.rideLocked || m.benched) continue; // a sequence (or the train ride) has placed them
       const spot = this.spawnSpot(m);
       m.place(spot, this.player.yaw);
     }
@@ -1924,7 +1949,7 @@ export class Squad {
     this.readPlayer();
     const moved: SquadId[] = [];
     for (const m of this.mates) {
-      if (m.downed || m.rideLocked) continue;
+      if (m.downed || m.rideLocked || m.benched) continue;
       if (m.position.distanceTo(this.playerFeet) <= distance || this.canSee(m.position)) continue;
       m.place(this.spawnSpot(m), this.player.yaw);
       moved.push(m.id);
@@ -1940,7 +1965,7 @@ export class Squad {
     this.readPlayer();
     const moved: SquadId[] = [];
     for (const m of this.mates) {
-      if (m.rideLocked || inside(m.position)) continue;
+      if (m.rideLocked || m.benched || inside(m.position)) continue;
       const spot = this.spawnSpot(m);
       m.place(spot, this.player.yaw);
       moved.push(m.id);
@@ -1963,7 +1988,7 @@ export class Squad {
     const moved: SquadId[] = [];
     const unseen = (p: P3): boolean => force || !this.canSee(tmpA.set(p.x, p.y, p.z));
     for (const m of this.mates) {
-      if (m.downed || m.rideLocked || (!force && (inside(m.position) || this.canSee(m.position)))) continue;
+      if (m.downed || m.rideLocked || m.benched || (!force && (inside(m.position) || this.canSee(m.position)))) continue;
       let spot: P3 | null = null;
       if (entry && inside(entry) && unseen(entry) && this.standable(entry)) {
         const off = m.id === 'engineer' ? -0.45 : 0.45;
@@ -1997,7 +2022,9 @@ export class Squad {
       if (d < 1.2 || d > 8 || Math.abs(n.y - p.y) > 0.5) continue;
       const behind = -(dx * this.forward.x + dz * this.forward.z) / d;
       const score = Math.abs(d - b) - behind * 2 + (this.mates.some((o) => o !== m && o.position.distanceTo(tmpA.set(n.x, n.y, n.z)) < 1) ? 5 : 0);
-      if (score < bestScore && this.nav.direct(p, n, 0.25)) {
+      // Floor still there: the nav graph is built once, and a level can lose floor its nodes stand on (the stairwell's
+      // fallen Flight 8B, ep03-stairwell-overhaul).
+      if (score < bestScore && this.nav.direct(p, n, 0.25) && this.standable(n)) {
         bestScore = score;
         best = n;
       }
@@ -2038,6 +2065,11 @@ export class Squad {
       if (this.trail.length > SQUAD_TUNING.trailLength) this.trail.shift();
     }
     for (const m of this.mates) {
+      if (m.benched) {
+        // Something may have shown him (a scene naming him); he stays out.
+        m.body.group.visible = false;
+        continue;
+      }
       m.upkeepArms(dt, this);
       m.update(dt, this, this.player, cameraPos);
       m.updateScriptedAim(dt);

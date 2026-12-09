@@ -162,6 +162,9 @@ export const LISTEN_RANGE = 4.5;
 const LISTEN_LINGER = 1.2;
 /** A walker outweighs a standing body, so the standing one yields. */
 const WALKER_MASS = 4;
+/** A lead run's pickup (m/s²) and cornering (rad/s): a runner's, not a walker's (ep03-stairwell-overhaul D2). */
+const LEAD_ACCEL = 7;
+const LEAD_TURN_RATE = 9;
 
 const SQUAD_NAMES: Readonly<Record<string, SquadId>> = { giles: 'engineer', engineer: 'engineer', okafor: 'medic', medic: 'medic' };
 
@@ -177,6 +180,8 @@ export class NpcDirector {
   private readonly held = new Set<SquadId>();
   /** Held squadmates who stay put after the scene ends (`npcFollow { stay: true }`, ADR-0023 rounds). */
   private readonly parked = new Set<SquadId>();
+  /** Squadmates on a scripted lead run (`setLead`). */
+  private readonly leading = new Set<SquadId>();
   private readonly levelSpawns = new Map<string, NpcSpawn>();
   private readonly spawned = new Set<string>();
   /** Limbs a scene's laid-down body comes without (`spawn` step `missingLimbs`, enemy-encounters), by NPC id. */
@@ -497,6 +502,53 @@ export class NpcDirector {
     const look = new THREE.Vector3(watch.x, watch.y + 1.4, watch.z);
     a.lookAt(() => look);
     void a.moveTo(to, { speed, yaw: Math.atan2(-(watch.x - to.x), -(watch.z - to.z)), instant });
+  }
+
+  /**
+   * A squadmate's scripted `lead` run (ep03-stairwell-overhaul D2, set by the stairwell chase): held and parked like
+   * `shadow` mode, upright, his weapon light on, running the routes `leadMove` gives him ahead of the player. Off drops
+   * his light and hands him back to his AI. True when the mode changed.
+   */
+  setLead(id: string, on: boolean): boolean {
+    const m = this.mateOf(id);
+    const a = this.actor(id, false);
+    if (!m || !a) return false;
+    if (on) {
+      if (this.leading.has(m.id)) return false;
+      this.leading.add(m.id);
+      this.hold(id);
+      this.parked.add(m.id);
+      a.followTarget(null);
+      a.body.crouchWalk = false;
+      m.setFlashlight(true);
+      return true;
+    }
+    if (!this.leading.delete(m.id)) return false;
+    m.setFlashlight(false);
+    this.release(id);
+    return true;
+  }
+
+  /**
+   * In `lead` mode: run him along `track` (its points in order, no nav planning: a stair spine the nav graph does not
+   * cover) at `speed`, his light and gaze on `watch` when given; `instant` puts him at its end at once (a restore).
+   */
+  leadMove(id: string, track: readonly P3[], speed: number, watch: P3 | null, instant = false): void {
+    const m = this.mateOf(id);
+    const a = this.actor(id, false);
+    const to = track[track.length - 1];
+    if (!m || !a || !to || !this.leading.has(m.id)) return;
+    if (watch) {
+      const look = new THREE.Vector3(watch.x, watch.y + 1.4, watch.z);
+      a.lookAt(() => look);
+    } else a.lookAt(null);
+    const yaw = watch ? Math.atan2(-(watch.x - to.x), -(watch.z - to.z)) : undefined;
+    if (instant) {
+      void a.moveTo(to, { instant: true, ...(yaw !== undefined ? { yaw } : {}) });
+      return;
+    }
+    // A runner's pickup and cornering, so he keeps his lead round every hairpin.
+    void a.moveTo(to, { speed, accel: LEAD_ACCEL, turnRate: LEAD_TURN_RATE, track: track.map((p) => ({ x: p.x, y: p.y, z: p.z })), ...(yaw !== undefined ? { yaw } : {}) });
   }
 
   /**

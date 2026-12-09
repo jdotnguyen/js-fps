@@ -7,6 +7,7 @@ import type { GoreSystem } from '../actors/gore.ts';
 import { PoseLibrary } from '../actors/poses.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { DEMO_COLLIDERS, demoRoomPlayerWorld } from '../world/demoRoomColliders.ts';
+import type { BoxColliders } from '../actors/motor.ts';
 import { gridNodes, NavGraph } from './nav.ts';
 import { shotPoints, Squad, SQUAD_TUNING, type SquadEnemy, type SquadEnemySource, type SquadMate, type SquadPlayer } from './squad.ts';
 import { COMBAT, TASKS } from './squadBrain.ts';
@@ -127,6 +128,21 @@ test('a big jump (restart) brings the squad along', () => {
   player.body.z = -7;
   squad.update(1 / 60, null);
   for (const m of squad.mates) assert.ok(Math.hypot(m.position.x, m.position.z + 7) < 6, `${m.id} placed near Jay`);
+});
+
+test('a placement never stands a squadmate where the floor has gone since the nav graph was built', () => {
+  const { squad, player, colliders } = setup();
+  // The corridor floor behind Jay falls away (as the stairwell's Flight 8B does): the nav nodes there stay.
+  const boxes = (colliders as BoxColliders).boxes; // DEMO_COLLIDERS itself: put it back after
+  const floor = boxes[0]!;
+  boxes[0] = { min: [-3.4, -0.3, -10.4], max: [3.4, 0, 1.5] };
+  try {
+    player.body.z = 0;
+    squad.update(1 / 60, null);
+    for (const m of squad.active) assert.ok(m.position.z <= 1.5, `${m.id} placed at z ${m.position.z.toFixed(2)}, past the edge of the floor`);
+  } finally {
+    boxes[0] = floor;
+  }
 });
 
 // ------------------------------------------------------------------ ADR-0011 steps 3-7
@@ -991,4 +1007,26 @@ test('Okafor still revives a downed Jay in the middle of a fight', () => {
   for (; t < 15 && player.downed; t += 1 / 60) squad.update(1 / 60, null);
   assert.equal(player.revived, 1, `revived (${t.toFixed(1)} s)`);
   assert.ok(events.some((e) => e.name === 'squad:revived'));
+});
+
+// ep03-stairwell-overhaul D2: where the player is Okafor, the AI Okafor must never appear beside him.
+test('a benched squadmate stays hidden and out of the level: no update, placement, regroup or catch-up moves him', () => {
+  const { squad, player } = spread(-8, 8);
+  squad.mate('medic').flashlightOn = true;
+  squad.bench('medic');
+  const medic = squad.mate('medic');
+  const parked = medic.position.clone();
+  assert.ok(parked.y < -100, 'parked far below the level');
+  assert.deepEqual(squad.active.map((m) => m.id), ['engineer']);
+
+  medic.body.group.visible = true; // a scene naming him shows him
+  squad.requestPlacement();
+  for (let i = 0; i < 30; i++) squad.update(1 / 30, null);
+  for (const moved of [squad.regroup(0), squad.placeIn(() => false), squad.catchUpIn(() => false, { x: player.body.x, y: 0, z: player.body.z }, true)]) {
+    assert.ok(!moved.includes('medic'), 'the benched mate is never moved');
+  }
+  assert.ok(medic.position.distanceTo(parked) < 1e-6, 'never moved');
+  assert.equal(medic.body.group.visible, false, 'hidden again by the next update');
+  assert.equal(medic.weaponLight.intensity, 0, 'his light is dark');
+  assert.ok(squad.group.children.includes(medic.weaponLight), 'and still in the scene, so the light count never changes');
 });
