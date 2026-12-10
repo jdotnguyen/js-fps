@@ -6,9 +6,9 @@ import { planSpeech } from './speechActing.ts';
 import type { Emote } from '../data/types/dialogue.ts';
 import type { LoudnessEnvelope } from '../audio/loudness.ts';
 import { bodyGeometryFromModel } from './bodyModel.ts';
-import { bladeCreatureProfile, type BodyModelLibrary } from './bodyModelLibrary.ts';
+import { bladeCreatureProfile, bodyModelDef, type BodyModelLibrary } from './bodyModelLibrary.ts';
 import { buildBodyGeometry, skullFragmentParts, triangleCount, woundCap, type BodyGeometry, type ExtraBone, type ExtraBoneDef, type Look, type Outfit, type PartGeometry } from './bodyGeometry.ts';
-import { createBodyMaterials, DRY, MAX_BONES, MAX_BULGES, type BodyMaterials } from './bodyMaterial.ts';
+import { createBodyMaterials, DRY, MAX_BONES, MAX_BULGES, type BodyMaterials, WHITE_EYE } from './bodyMaterial.ts';
 import { BodyDrench, BodyWounds, snapToSurface, worldToBindMatrix, type WoundKind } from './bodyWounds.ts';
 import { stepWetHeight, wetLine } from './wetness.ts';
 import { rayCapsule } from './capsule.ts';
@@ -37,6 +37,7 @@ import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP, ARM_AIM_EASE, MUZZLE_FLASH_TIME, pi
 import { settleUprightTurn, Spring1D, stepUprightTurn, type UprightTurnState } from './springs.ts';
 import { CRAWL_TURN, DRAG_TURN, newTurnState, settleTurn, stepTurn, type TurnState } from './turning.ts';
 import { JOINT_INDEX, JOINTS, SEVER_JOINT, subtree, type JointName, type Region, type SeverableRegion, type Side, type Vec3T } from './skeleton.ts';
+import { BladeArmLayer } from './blade/armLayer.ts';
 import { bladeLayerFor, type BladeLayer } from './blade/layer.ts';
 import { BladeMotion, legGeometry, type BladeHuntStyle } from './blade/motion.ts';
 
@@ -256,6 +257,8 @@ export class Humanoid {
   readonly modelId: string | null;
   /** The blade creature's layer (jaw, belly arms), or null for every other body (openspec rig-necromorph). */
   readonly blade: BladeLayer | null;
+  /** The blade arm of a person part turned into the creature, or null for every other body (openspec ep04-priya-blade-arm D5). */
+  readonly bladeArm: BladeArmLayer | null;
   readonly bones: Readonly<Record<JointName, THREE.Bone>>;
 
   state: LifeState;
@@ -393,7 +396,7 @@ export class Humanoid {
     this.buildCapsules();
     this.animator = new Animator(this.jointBones(), ctx.poses, this.idlePose, this.rng.fork('anim'), ctx.mocap);
     // A creature body's own layer (rig-necromorph): its jaw and belly arms, driven over the animated joints.
-    const rig = spec.model ? ctx.bodyModels?.table?.[spec.model]?.rig : undefined;
+    const rig = bodyModelDef(ctx.bodyModels, spec.model)?.rig;
     if (rig === 'blade') {
       const profile = bladeCreatureProfile();
       this.animator.creature = new BladeMotion(spec.seed, legGeometry(this.geo.jointOffsets as Record<JointName, Vec3T>, profile.ankleHeight), this.geo.scale.y);
@@ -403,7 +406,9 @@ export class Humanoid {
     }
     this.blade = rig === 'blade' ? bladeLayerFor(bladeCreatureProfile(), this.geo.creatureBones, (n) => (this.bones as Record<string, THREE.Bone>)[n] ?? this.extras.get(n as ExtraBone), spec.seed) : null;
     if (this.blade) bladeBodies.add(this);
-    this.motionGender = (spec.model ? ctx.bodyModels?.table?.[spec.model]?.gender : undefined) ?? spec.gender ?? 'm';
+    const armDef = model?.bladeTips?.L ? ctx.bodyModels?.turned?.[this.modelId ?? '']?.arm : undefined;
+    this.bladeArm = armDef ? new BladeArmLayer(this.bones, ctx.poses, armDef) : null;
+    this.motionGender = bodyModelDef(ctx.bodyModels, spec.model)?.gender ?? spec.gender ?? 'm';
     this.motionFormal = spec.role === 'npc' && (spec.outfit === 'medic' || spec.seed === 'director-hale');
     this.hasVariants = Boolean(spec.profile && (ctx.motionProfiles ?? sharedMotionProfiles()).profiles[spec.profile]?.variants);
     // A character whose pack was released (its last body went, as on a restart) waits for it quietly; see holdMocapPack.
@@ -972,10 +977,9 @@ export class Humanoid {
       const base = (this.eyeBase ??= new Map()).get(mat) ?? { map: mat.map, color: mat.color.clone(), roughness: mat.roughness };
       this.eyeBase.set(mat, base);
       mat.map = on ? null : base.map;
-      if (on) mat.color.setRGB(0.5, 0.52, 0.48);
+      if (on) mat.color.setRGB(...WHITE_EYE.color);
       else mat.color.copy(base.color);
-      // Dull and rough: a dead eye has no wet glint, and a glossy one blazes white in the flashlight.
-      mat.roughness = on ? 0.85 : base.roughness;
+      mat.roughness = on ? WHITE_EYE.roughness : base.roughness;
       mat.needsUpdate = true;
     }
     return found;
@@ -1567,6 +1571,10 @@ export class Humanoid {
 
   /** Swipe animation for a crowd attack (ADR-0007): the arm on `side` lashes forward and the chest follows. */
   strike(side: Side, strength = 0.8): void {
+    if (side === 'L' && this.bladeArm) {
+      this.bladeArm.slash();
+      return;
+    }
     this.animator.creature?.triggerSlash(side);
     this.strikeDir.set(0, 0.2, -1);
     // An authored attack gesture, not a hit reaction: the scripted jolt it was tuned on.
@@ -1786,6 +1794,7 @@ export class Humanoid {
       this.bladeLast.set(this.group.position.x, this.group.position.z, this.heading);
     }
     this.animator.update(dt);
+    this.bladeArm?.apply(dt, { heading: this.heading, speed: this.speed, footfall: this.animator.footfall, up: uprightAlive });
     const cameraDist = cameraPosition ? this.group.position.distanceTo(cameraPosition) : null;
     if (cameraDist !== null) {
       this.near = cameraDist < LOD_DISTANCE;
@@ -1837,7 +1846,7 @@ export class Humanoid {
       ...(this.geo.torsoHulls ? { torsoHulls: this.geo.torsoHulls } : {}),
       colliders: this.ctx.colliders ?? null,
       scaleY: this.geo.scale.y,
-      attachedL: this.limbAttached('L', true) && !this.animator.limp.has(JOINT_INDEX.hand_L),
+      attachedL: !this.bladeArm && this.limbAttached('L', true) && !this.animator.limp.has(JOINT_INDEX.hand_L),
       attachedR: this.limbAttached('R', true) && !this.animator.limp.has(JOINT_INDEX.hand_R),
       skipL: ikTargetL !== null,
       skipR: ikTargetR !== null,
@@ -1861,7 +1870,7 @@ export class Humanoid {
       speechWeight: this.animator.speechWeight,
       speechPulse: this.animator.speechPulse,
       speechPrimarySide: this.animator.speechPrimarySide,
-      limpL: !this.limbAttached('L', true) || this.animator.limp.has(JOINT_INDEX.hand_L),
+      limpL: this.bladeArm !== null || !this.limbAttached('L', true) || this.animator.limp.has(JOINT_INDEX.hand_L),
       limpR: !this.limbAttached('R', true) || this.animator.limp.has(JOINT_INDEX.hand_R),
       ikTargetL,
       ikTargetR,
@@ -1876,6 +1885,7 @@ export class Humanoid {
       heldRadiusR: this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
       heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : this.carriedWrapR ? heldGripFor(this.geo.handBones, this.carriedWrapR) : null,
     });
+    this.bladeArm?.keep();
     this.keepHandsOffFloor(dt);
     this.updateLatchReach(dt);
     this.levelHeldMug(dt);
@@ -3040,7 +3050,11 @@ export class Humanoid {
       }
       if (!include) continue;
       m.multiplyMatrices(inv, this.boneOf(owner).matrixWorld);
-      push(materialKey(part), part.geometry.clone().applyMatrix4(m));
+      const g = part.geometry.clone().applyMatrix4(m);
+      // A severed piece is rigid; skinned and unskinned pieces of one layer only merge without these.
+      g.deleteAttribute('skinIndex');
+      g.deleteAttribute('skinWeight');
+      push(materialKey(part), g);
     }
     // Cut face on the severed end, facing back toward the body.
     const dirY: 1 | -1 = rootJoint === 'head' ? -1 : 1;
@@ -3094,6 +3108,7 @@ export class Humanoid {
     const elongHand = 1 + 0.45 * smooth(1.8, 3, inf);
     const elongArm = 1 + 0.12 * smooth(2, 3, inf);
     for (const s of ['L', 'R'] as const) {
+      if (s === 'L' && this.bladeArm) continue; // the creature's arm is its full length already
       this.bones[`hand_${s}`].scale.set(1, elongHand, 1);
       this.bones[`foreArm_${s}`].scale.set(1, elongArm, 1);
     }

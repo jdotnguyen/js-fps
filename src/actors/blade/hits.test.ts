@@ -21,7 +21,7 @@ function skinPoints(h: Humanoid): THREE.Vector3[] {
 
 /** A point on a blade, `f` of the way from the wrist to the tip, in world space. */
 async function bladePoint(h: Humanoid, side: 'L' | 'R', f: number): Promise<THREE.Vector3> {
-  const tip = (await necromorphModel()).bladeTips![side];
+  const tip = (await necromorphModel()).bladeTips![side]!;
   h.group.updateMatrixWorld(true);
   return h.group.getObjectByName(`hand_${side}`)!.localToWorld(new THREE.Vector3(...tip).multiplyScalar(f));
 }

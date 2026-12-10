@@ -5,6 +5,9 @@ import { disposeTexture } from '../render/materials.ts';
 import { prepareBodyModelSteps, type PrepareOptions, type PrepareSlices, type PreparedBodyModel } from './bodyModel.ts';
 import bladeCreatureJson from '../data/creatures/blade/creature.json' with { type: 'json' };
 import { loadBladeCreature, type BladeCreatureProfile } from '../data/types/bladeCreature.ts';
+import { turnedBodies } from '../data/turnedBodies.ts';
+import type { TurnedBodyTable } from '../data/types/turnedBody.ts';
+import { graftBody } from './graftBody.ts';
 
 /**
  * Imported body models (ADR-0026, `data/bodyModelFiles.ts`), shared by every body that uses them. Resident models load with
@@ -60,6 +63,11 @@ export function streamedModelIds(table: Readonly<BodyModelTable>): string[] {
     .map(([id]) => id);
 }
 
+/** A model's table entry; for a joined body (data/turnedBodies.ts) its base's. */
+export function bodyModelDef(lib: Pick<BodyModelLibrary, 'table'> & { turned?: Readonly<TurnedBodyTable> } | undefined, id: string | undefined): BodyModelDef | undefined {
+  return id === undefined ? undefined : lib?.table?.[lib.turned?.[id]?.base ?? id];
+}
+
 let blade: BladeCreatureProfile | null = null;
 /** The blade creature's profile (data/creatures/blade/creature.json), validated once. */
 export function bladeCreatureProfile(): BladeCreatureProfile {
@@ -100,6 +108,8 @@ export interface BodyModelLibraryOptions {
   prepareSteps?: (root: THREE.Object3D, opts: PrepareOptions, slices: PrepareSlices) => Generator<void, PreparedBodyModel, void>;
   /** Milliseconds, for the prepare time the log reports (default `performance.now`). */
   now?: () => number;
+  /** Bodies joined from two of the table's models (default data/turnedBodies.ts). */
+  turned?: TurnedBodyTable;
   info?: (message: string) => void;
   warn?: (message: string, err?: unknown) => void;
 }
@@ -129,6 +139,11 @@ export class BodyModelLibrary {
   sliceMs = Infinity;
   private readonly loaded = new Map<string, PreparedBodyModel>();
   private readonly failed = new Set<string>();
+  /** Bodies joined from two models (ep04-priya-blade-arm D4), by their own id. */
+  readonly turned: Readonly<TurnedBodyTable>;
+  private readonly joined = new Map<string, PreparedBodyModel>();
+  /** Joined bodies already reported to be missing a source. */
+  private readonly warnedTurned = new Set<string>();
   private readonly pending = new Map<string, Pending>();
   private readonly opts: BodyModelLibraryOptions;
   private loader: Promise<BodyModelLoader> | null = null;
@@ -137,6 +152,7 @@ export class BodyModelLibrary {
   constructor(table: Readonly<BodyModelTable>, opts: BodyModelLibraryOptions = {}) {
     this.table = table;
     this.opts = opts;
+    this.turned = opts.turned ?? turnedBodies;
   }
 
   /**
@@ -156,6 +172,13 @@ export class BodyModelLibrary {
 
   /** Where model `id` is now. An id the table does not have is `failed`. */
   state(id: string): BodyModelState {
+    const t = this.turned[id];
+    if (t) {
+      // Without its donor the body is the base's, so only the base can fail it.
+      const base = this.state(t.base);
+      const donor = this.state(t.donor);
+      return base !== 'ready' || donor === 'failed' ? base : donor;
+    }
     if (this.loaded.has(id)) return 'ready';
     if (this.failed.has(id) || !this.table[id]) return 'failed';
     return this.pending.has(id) ? 'loading' : 'absent';
@@ -163,6 +186,8 @@ export class BodyModelLibrary {
 
   /** Fetch and prepare model `id` unless it is ready, loading or failed. Resolves when it is ready or has failed; never rejects. */
   ensure(id: string): Promise<void> {
+    const t = this.turned[id];
+    if (t) return this.ensureJoined(id, t);
     const pending = this.pending.get(id);
     if (pending) return pending.promise;
     const def = this.table[id];
@@ -175,8 +200,22 @@ export class BodyModelLibrary {
     return job.promise;
   }
 
+  /** A joined body is put together with the load too: its blood takes a few hundred ms to paint, too long for a spawn. */
+  private async ensureJoined(id: string, t: TurnedBodyTable[string]): Promise<void> {
+    await Promise.all([this.ensure(t.base), this.ensure(t.donor)]);
+    await this.yieldTo?.();
+    if (this.joined.has(id) || !this.loaded.has(t.base) || !this.loaded.has(t.donor)) return;
+    try {
+      this.join(id, t);
+    } catch {
+      // `get` throws the same error where the body is asked for.
+    }
+  }
+
   /** Free model `id`'s geometry and textures, or drop its load in flight. Bodies using it must be gone first. */
   release(id: string): void {
+    // A joined body shares its sources' pieces and textures: it goes with either, and frees only the textures made for it.
+    for (const [own, t] of Object.entries(this.turned)) if (own === id || t.base === id || t.donor === id) this.unjoin(own);
     const job = this.pending.get(id);
     if (job) {
       job.cancelled = true;
@@ -186,6 +225,11 @@ export class BodyModelLibrary {
     if (!model) return;
     this.loaded.delete(id);
     disposeModel(model);
+  }
+
+  private unjoin(id: string): void {
+    for (const s of Object.values(this.joined.get(id)?.surfaces ?? {})) if (s.map?.userData['joined']) s.map.dispose();
+    this.joined.delete(id);
   }
 
   private async fetchAndPrepare(id: string, def: BodyModelDef, job: Pending): Promise<void> {
@@ -257,7 +301,27 @@ export class BodyModelLibrary {
 
   /** A ready model, or undefined (a procedural body). */
   get(id: string): PreparedBodyModel | undefined {
-    return this.loaded.get(id);
+    return this.turned[id] ? this.join(id, this.turned[id]) : this.loaded.get(id);
+  }
+
+  /** The joined body `id`, made once; the base's own body (or nothing), with one warning, when a source failed. */
+  private join(id: string, t: TurnedBodyTable[string]): PreparedBodyModel | undefined {
+    const known = this.joined.get(id);
+    if (known) return known;
+    const base = this.loaded.get(t.base);
+    const donor = this.loaded.get(t.donor);
+    if (base && donor) {
+      const body = graftBody(base, donor, t);
+      this.joined.set(id, body);
+      return body;
+    }
+    const missing = [t.base, t.donor].filter((m) => this.state(m) === 'failed');
+    if (missing.length === 0) return undefined; // still loading
+    if (!this.warnedTurned.has(id)) {
+      this.warnedTurned.add(id);
+      (this.opts.warn ?? console.warn)(`[body-models] ${id}: ${missing.join(' and ')} not loaded, using ${base ? `"${t.base}" unchanged` : 'a procedural body'}`);
+    }
+    return base;
   }
 
   /** A ready model for a spawn of `variant`, chosen by each model's share, or null for a procedural body. */
@@ -275,6 +339,7 @@ export class BodyModelLibrary {
     this.pending.clear();
     for (const model of this.loaded.values()) disposeModel(model);
     this.loaded.clear();
+    for (const id of [...this.joined.keys()]) this.unjoin(id);
   }
 }
 

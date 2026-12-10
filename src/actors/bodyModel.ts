@@ -33,8 +33,8 @@ export interface PreparedBodyModel {
   creatureBones: CreatureBoneDef[];
   /** Hit capsules fitted to the drawn body, replacing the reference ones (creatures only), in joint rest space. */
   capsules?: Partial<Record<JointName, CapsuleDef>>;
-  /** Each blade's tip in its hand joint's rest space, at the reference height (creatures with blades only). */
-  bladeTips?: Record<Side, Vec3T>;
+  /** Each blade's tip in its hand joint's rest space, at the reference height (bodies with blades only, per side). */
+  bladeTips?: Partial<Record<Side, Vec3T>>;
   /** Mesh-fitted elliptical torso hulls (pelvis, spine, chest) measured directly from the GLB vertices. */
   torsoHulls: TorsoHullDef[];
   /** Wound-cap radius per severable joint, measured from the mesh. */
@@ -45,6 +45,8 @@ export interface PreparedBodyModel {
   triangles: number;
   /** Model bones that mapped to nothing and were folded into their parent (for the log). */
   unmapped: string[];
+  /** Torn flesh over the join of a grafted limb (graftSeam.ts), with its own skin weights; on joined bodies only. */
+  flesh?: PartGeometry[];
 }
 
 export interface PrepareOptions {
@@ -1548,8 +1550,8 @@ export function bodyGeometryFromModel(model: PreparedBodyModel, height: number, 
   const parts: PartGeometry[] = model.parts.map((p) => {
     const g = p.geometry.clone();
     const n = g.getAttribute('position').count;
-    const white = new Float32Array(n * 3).fill(1);
-    g.setAttribute('color', new THREE.BufferAttribute(white, 3));
+    // A piece may bring its own tint over its texture (a bloodstained cuff, graftSeam.ts).
+    if (!g.getAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
     g.setAttribute('aSkin', new THREE.BufferAttribute(new Float32Array(n).fill(model.surfaceSick[p.surface] ?? 0), 1));
     g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(n), 1));
     g.setAttribute('aRot', new THREE.BufferAttribute(new Float32Array(n), 1));
@@ -1565,7 +1567,7 @@ export function bodyGeometryFromModel(model: PreparedBodyModel, height: number, 
   const creatureExtra: ExtraBoneDef[] = (model.creatureBones ?? []).map((b) => ({ name: b.name, parent: b.parent, offset: b.offset, kind: b.kind }));
   const stumps = buildStumpParts(seed, 1, model.jointOffsets, (j) => model.stumpRadius[j] ?? 0.05);
   return {
-    parts: [...parts, ...stumps.parts],
+    parts: [...parts, ...(model.flesh ?? []).map((p) => ({ ...p, geometry: p.geometry.clone() })), ...stumps.parts],
     extraBones: [...detailExtra, ...creatureExtra, ...stumps.extra],
     scale: { y: height / REFERENCE_HEIGHT, w: 1 },
     jointOffsets: model.jointOffsets,

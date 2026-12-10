@@ -368,7 +368,216 @@
      0
     ]
    }
+  },
+  "priya_blade_stance": {
+   "joints": {
+    "spine": [
+     0,
+     0,
+     4
+    ],
+    "chest": [
+     -2,
+     4,
+     5
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     8
+    ],
+    "upperArm_L": [
+     -8,
+     0,
+     -30
+    ],
+    "foreArm_L": [
+     42,
+     0,
+     0
+    ],
+    "hand_L": [
+     -12,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     0,
+     0,
+     9
+    ]
+   }
+  },
+  "priya_blade_windup": {
+   "joints": {
+    "spine": [
+     4,
+     14,
+     -4
+    ],
+    "chest": [
+     6,
+     12,
+     -4
+    ],
+    "neck": [
+     0,
+     -10,
+     0
+    ],
+    "head": [
+     -4,
+     -12,
+     0
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     -10
+    ],
+    "upperArm_L": [
+     24,
+     0,
+     -118
+    ],
+    "foreArm_L": [
+     80,
+     0,
+     0
+    ],
+    "hand_L": [
+     10,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     -6,
+     0,
+     24
+    ],
+    "foreArm_R": [
+     38,
+     0,
+     0
+    ]
+   }
+  },
+  "priya_blade_strike": {
+   "joints": {
+    "spine": [
+     -16,
+     -10,
+     0
+    ],
+    "chest": [
+     -8,
+     -8,
+     0
+    ],
+    "neck": [
+     8,
+     6,
+     0
+    ],
+    "head": [
+     6,
+     8,
+     0
+    ],
+    "upperArm_L": [
+     86,
+     0,
+     -12
+    ],
+    "foreArm_L": [
+     18,
+     0,
+     0
+    ],
+    "hand_L": [
+     -14,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     -24,
+     0,
+     18
+    ],
+    "foreArm_R": [
+     34,
+     0,
+     0
+    ]
+   }
+  },
+  "priya_blade_recover": {
+   "joints": {
+    "spine": [
+     -12,
+     -14,
+     2
+    ],
+    "chest": [
+     -6,
+     -10,
+     2
+    ],
+    "neck": [
+     6,
+     8,
+     0
+    ],
+    "head": [
+     4,
+     8,
+     0
+    ],
+    "upperArm_L": [
+     46,
+     0,
+     4
+    ],
+    "foreArm_L": [
+     30,
+     0,
+     0
+    ],
+    "hand_L": [
+     -14,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     -14,
+     0,
+     16
+    ],
+    "foreArm_R": [
+     30,
+     0,
+     0
+    ]
+   }
   }
  },
- "sequences": {}
+ "sequences": {
+  "priya_blade_slash": [
+   {
+    "pose": "priya_blade_windup",
+    "blend": 0.42,
+    "hold": 0.16
+   },
+   {
+    "pose": "priya_blade_strike",
+    "blend": 0.16,
+    "hold": 0.08
+   },
+   {
+    "pose": "priya_blade_recover",
+    "blend": 0.22,
+    "hold": 0.04
+   }
+  ]
+ }
 }

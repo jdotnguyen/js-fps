@@ -243,7 +243,7 @@ function displace(g: THREE.BufferGeometry, amp: number, freq: number, seed: numb
  * Write colour/aSkin/aGlow/aRot. With `blotch`, seeded patches are added to aRot so the bloom
  * eats through cloth and skin in irregular holes.
  */
-function paint(g: THREE.BufferGeometry, painter: Painter, blotch: number | null = null): THREE.BufferGeometry {
+export function paint(g: THREE.BufferGeometry, painter: Painter, blotch: number | null = null): THREE.BufferGeometry {
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const skin = new Float32Array(pos.count);

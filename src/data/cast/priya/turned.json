@@ -1,0 +1,12 @@
+{
+  "priya_arm": {
+    "base": "priya",
+    "donor": "necromorph",
+    "joints": ["upperArm_L", "foreArm_L", "hand_L"],
+    "sleeve": { "line": 0.1, "jag": 0.035, "seed": 417 },
+    "arm": { "stance": "priya_blade_stance", "slash": "priya_blade_slash" },
+    "whiteEye": "L",
+    "fingers": { "side": "R", "length": 2.6, "tip": 0.5 },
+    "wounds": { "stabs": [{ "x": 0.035, "y": 1.235, "tilt": 18 }, { "x": -0.045, "y": 1.275, "tilt": -12 }], "seed": 88 }
+  }
+}

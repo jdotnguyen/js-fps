@@ -35,6 +35,9 @@ export interface BodyUniforms extends WoundUniforms {
   uWoundAtlas: THREE.IUniform<THREE.Texture>;
 }
 
+/** An imported body's dead, clouded eyeball (linear): dull and rough, since a glossy one blazes white in the flashlight. */
+export const WHITE_EYE = { color: [0.5, 0.52, 0.48], roughness: 0.85 } as const;
+
 /** A textured material for imported body models (one per model material). Textures are shared between bodies. */
 export interface SurfaceDef {
   map: THREE.Texture | null;
