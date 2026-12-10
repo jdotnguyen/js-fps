@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { Aabb } from '../../actors/motor.ts';
 import { segmentHit, type Navigator, type P3 } from '../../ai/nav.ts';
 import type { Surface } from '../../actors/player.ts';
 import type { SoundName } from '../../audio/sounds.ts';
@@ -23,7 +22,7 @@ import type { SetPiece, SetPieceActors, SetPieceInstance, SetPieceLevel } from '
  *   joined him (`conservatory:sanctuary` beats). The climb starts after that talk (or after `SANCTUARY.fallback`).
  * - `lift_climb`: the Stalker climbs the hung `LIFT 01` shaft (`conservatory/liftClimb.ts`, D8). The lobby's deck
  *   indicator lights deck by deck with a bang and a cable twang from the shaft, Giles hails on his radio between decks 3
- *   and 5 and gets static back from it, and after Deck 9 the lobby doors are forced open from inside.
+ *   and 5 and gets static back from it, and after Deck 9 the lift's doors in the dome wall are forced open from inside.
  * - `reveal_cutscene`: the walk-past (D9). The Stalker walks out of the lobby, down its ramp and along the lobby path to
  *   pause in full light at `cons_walkpast_pause`, a couple of metres from Okafor at the bench; the sequence
  *   `conservatory_walkpast` frames it, freezes Giles and plays a burst of static from his radio, which the Stalker snaps
@@ -98,7 +97,7 @@ declare module '../../core/events.ts' {
     'conservatory:lift_deck': { deck: number };
     /** The breather's calm music loop: start it, or fade it out (at the first bang). */
     'conservatory:calm_music': { on: boolean };
-    /** The lift doors in the lobby: forced open over `seconds`, or shut (`open: false`); `instant` for a restore. */
+    /** The lift doors in the dome wall: forced open, or shut (`open: false`); `instant` for a restore. The dome unblocks them. */
     'conservatory:lift_doors': { open: boolean; instant?: boolean };
     'conservatory:walkpast_beat': { beat: WalkpastBeat };
     /**
@@ -120,8 +119,6 @@ declare module '../../core/events.ts' {
 }
 
 const ROOM = 'C01_conservatory';
-/** The room the tower (and `LIFT 01`'s rear doors) belongs to. */
-const TOWER_ROOM = 'S01';
 /** The dome piece's origin (`C01_conservatory.json`): walkway level, the forest floor 1.2 m below. */
 const DOME_CENTER: readonly [number, number, number] = [4.0, 32.0, -40.0];
 const domeWorld = (p: readonly [number, number, number]): P3 => ({ x: p[0] + DOME_CENTER[0], y: p[1] + DOME_CENTER[1], z: p[2] + DOME_CENTER[2] });
@@ -133,38 +130,34 @@ const VALVE_WORLD = domeWorld(DOME_IRRIGATION_VALVE.pos);
 const CONSOLE_FRONT: P3 = { x: CONSOLE_WORLD.x - 1.8, y: CONSOLE_WORLD.y, z: CONSOLE_WORLD.z };
 const TANK_FRONT: P3 = { x: TANK_WORLD.x + 1.8, y: TANK_WORLD.y, z: TANK_WORLD.z };
 
-/**
- * `LIFT 01`'s rear doors on Deck 9 (built by `stairwellTower.ts`, ep03-conservatory-overhaul D8): the group and leaves
- * it names, and where their collider sits (`LIFT_REAR_DOOR_X` -2.85, 1.2 m wide, 2.4 m tall, on the north wall's face).
- */
-const LIFT_DOORS_GROUP = 'lift01_rear_doors';
-const LIFT_DOOR_BOX = { minX: -3.45, maxX: -2.25, minY: 32.0, maxY: 34.4, minZ: -6.4, maxZ: -5.95 } as const;
+/** `LIFT 01`'s doors in the dome wall (built, with their colliders, by the kit's `conservatory_dome`; D15) and its leaves. */
+const LIFT_DOORS_GROUP = 'lift01_doors';
 /** How far each leaf is forced aside (m). */
-const LIFT_DOOR_PRY = 0.5;
+const LIFT_DOOR_PRY = 0.75;
 /** The shaft behind the doors, where the bangs come from: x, z, and each deck's floor height (deck 1 at 0, 4 m apart). */
 const SHAFT = { x: -2.4, z: -5.0, deckHeight: 4.0, bangAbove: 1.6 } as const;
 
 /** The walk-past's route out of the lift (anchors when the level has them, else these). */
 const WALKPAST_ROUTE_FALLBACK: Readonly<Record<string, P3>> = {
-  lift_lobby_doors: { x: -2.85, y: 32.0, z: -7.0 },
-  lift_lobby_mid: { x: -4.0, y: 32.0, z: -8.2 },
+  lift_lobby_doors: { x: -4.0, y: 32.0, z: -8.6 },
+  lift_lobby_mid: { x: -4.0, y: 32.0, z: -9.6 },
   lift_lobby_exit: { x: -4.0, y: 32.0, z: -12.4 },
   lift_lobby_ramp_foot: { x: -4.0, y: 30.8, z: -18.6 },
   cons_bench: { x: 1.94, y: 30.8, z: -35.46 },
   cons_bench_player: { x: 1.06, y: 30.8, z: -35.66 },
 };
-/** `C00_lift_lobby`'s floor (world x -6..-2, z -10..-6), with the doors' threshold. */
-const LOBBY_BOX = { minX: -6, maxX: -2, minZ: -10.6, maxZ: -5.3 } as const;
+/** `C00_lift_lobby`, the head of the lift's shaft (world x -6..-2, z -10..-6), with the doors' threshold in the dome wall. */
+const LOBBY_BOX = { minX: -6, maxX: -2, minZ: -11.6, maxZ: -6.0 } as const;
 /**
- * The lobby's landing on the walkway and its stepped ramp down to the forest (world x -5.2..-2.8): the authored legs
+ * The landing outside the lift's doors and its stepped ramp down to the forest (world x -5.2..-2.8): the authored legs
  * through it are walked as they are, since a straight line down the steps never passes the clearance check.
  */
 const LOBBY_RAMP_BOX = { minX: -5.4, maxX: -2.6, minZ: -19.0, maxZ: -10.0 } as const;
 /** Where the Stalker pauses beside the bench (its head; it stands on the floor below), and the fallback without it. */
 const WALKPAST_PAUSE_ANCHOR = 'cons_walkpast_pause';
 const WALKPAST_PAUSE_FALLBACK: P3 = { x: 0.3, y: 33.0, z: -33.2 };
-/** Where the Stalker starts the shaft, just behind the doors. */
-const SHAFT_TOP: P3 = { x: -2.85, y: 32.0, z: -5.4 };
+/** Where the Stalker comes up into the shaft's head: over the torn hatch, in the dark behind the doors. */
+const SHAFT_TOP: P3 = { x: -4.0, y: 32.0, z: -7.2 };
 /** Where the Stalker stands once the walk-past has handed off (and after a restore to `stealth`). */
 const STEALTH_START_FALLBACK: P3 = { x: -11.0, y: 30.8, z: -36.0 };
 
@@ -410,39 +403,19 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       };
 
       // ---------------------------------------------------------------- the lift doors (D8)
-      let doors: { group: THREE.Object3D; left: THREE.Object3D | null; right: THREE.Object3D | null; restL: number; restR: number } | null | undefined;
-      let doorCollider: { enabled: boolean } | null | undefined;
+      let doors: { left: THREE.Object3D | null; right: THREE.Object3D | null; restL: number; restR: number } | null | undefined;
       let doorOpen = 0;
       let doorTarget = 0;
       let doorRate = 0;
       let doorsWarned = false;
       const findDoors = (): void => {
         if (doors !== undefined) return;
-        const group = level.roomGroup(TOWER_ROOM)?.getObjectByName(LIFT_DOORS_GROUP) ?? room.parent?.getObjectByName(LIFT_DOORS_GROUP) ?? null;
-        if (!group) {
-          doors = null;
-        } else {
-          const left = group.getObjectByName(`lift01_rear_door_l`) ?? null;
-          const right = group.getObjectByName(`lift01_rear_door_r`) ?? null;
-          doors = { group, left, right, restL: left?.position.x ?? 0, restR: right?.position.x ?? 0 };
-        }
-        // The doors' collider has no handle of its own: find the box the tower put in the doorway.
-        const found: Aabb[] = [];
-        level.colliders?.query(LIFT_DOOR_BOX.minX, LIFT_DOOR_BOX.minZ, LIFT_DOOR_BOX.maxX, LIFT_DOOR_BOX.maxZ, found);
-        const box = found.find(
-          (b) =>
-            'enabled' in b &&
-            b.min[1] >= LIFT_DOOR_BOX.minY - 0.05 &&
-            b.max[1] <= LIFT_DOOR_BOX.maxY + 0.05 &&
-            b.min[0] >= LIFT_DOOR_BOX.minX - 0.05 &&
-            b.max[0] <= LIFT_DOOR_BOX.maxX + 0.05 &&
-            b.min[2] >= LIFT_DOOR_BOX.minZ - 0.05 &&
-            b.max[2] <= LIFT_DOOR_BOX.maxZ + 0.05,
-        ) as unknown as { enabled: boolean } | undefined;
-        doorCollider = box ?? null;
-        if ((!doors || !doorCollider) && !doorsWarned) {
+        const left = room.getObjectByName('lift01_door_l') ?? null;
+        const right = room.getObjectByName('lift01_door_r') ?? null;
+        doors = left || right ? { left, right, restL: left?.position.x ?? 0, restR: right?.position.x ?? 0 } : null;
+        if (!doors && !doorsWarned) {
           doorsWarned = true;
-          console.warn(`[conservatory] LIFT 01 rear doors: ${doors ? '' : `no "${LIFT_DOORS_GROUP}" group`}${!doors && !doorCollider ? ', ' : ''}${doorCollider ? '' : 'no doorway collider'}; the pry-open plays without them`);
+          console.warn(`[conservatory] LIFT 01: no "${LIFT_DOORS_GROUP}" in the dome; the pry-open plays without them`);
         }
       };
       const applyDoors = (): void => {
@@ -456,7 +429,6 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       const setDoors = (open: boolean, seconds: number): void => {
         findDoors();
         doorTarget = open ? 1 : 0;
-        if (doorCollider) doorCollider.enabled = !open;
         if (seconds <= 0) {
           doorOpen = doorTarget;
           doorRate = 0;
@@ -675,7 +647,7 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
             emitSound('conservatoryRadioStatic', 'radio', 0.8);
             return;
           case 'pry':
-            emitSound('conservatoryLiftPry', { x: SHAFT_TOP.x, y: SHAFT_TOP.y + 1.2, z: SHAFT_TOP.z - 1.0 }, 1.0, 1, 8);
+            emitSound('conservatoryLiftPry', { x: SHAFT_TOP.x, y: SHAFT_TOP.y + 1.2, z: LOBBY_BOX.minZ - 0.4 }, 1.0, 1, 8);
             setDoors(true, (opts.climb ?? LIFT_CLIMB).pryOpen);
             return;
           case 'open':

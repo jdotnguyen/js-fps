@@ -60,6 +60,14 @@ Browser checks use your own `npm run playtest:serve` copy with `?level=stairwell
 - [x] 8.2 Run `npm run typecheck` and the touched test files, then `npm test`. Verify: all pass.
 - [x] 8.3 Take after-screenshots at the 1.1 poses and compare them side by side with the baseline. Verify: the comparison images are in the scratch folder for the pull request. `[skill: threejs-qa-release]`
 
+## 9. Second playtest round (D15)
+
+- [x] 9.1 Make the water black and free of flakes, light a rock shelf outside, and build the solid waist panels and band. Verify: unit test that the shelf stays out of every room; browser check from the walkway on `?jump=conservatory`.
+- [x] 9.2 Move `LIFT 01`'s doors into the dome wall, shut, with a dark shaft head behind, and point the encounter at them. Verify: unit test that the bay is closed until `conservatory:lift_doors`; browser check on `?jump=conservatory_lift`.
+- [x] 9.3 Re-plant the trees by their trunk and root spread, clear of paths, ramps, pads, rail and glass. Verify: unit test of each tree's reach; browser check of the west, north-west, south-east and north walks.
+- [x] 9.4 Put the four benches on the paved circle and the machinery on raised pads with spurs, with the cylinders racked. Verify: unit test that a pad is a step; browser check.
+- [x] 9.5 Add the six nature speakers. Verify: unit test that they follow the calm music; browser check in the breather, stealth and cleared states.
+
 ## Workflow follow-up
 
 - Archive `ep03-conservatory-overhaul` once it has been played through and reviewed.

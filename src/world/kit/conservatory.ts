@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
+import { createSeabed, vnoise } from '../../render/fx/seabed.ts';
+import { liftShaftHeadPiece, natureSpeakerPiece } from './conservatoryDressing.ts';
 import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
 import { lathe } from './shapes.ts';
 import { PieceBuilder, numParam, strParam, type BoxSpec, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
@@ -15,8 +17,11 @@ import { PieceBuilder, numParam, strParam, type BoxSpec, type PieceDef, type Sur
  * - the forest floor 1.2 m below (soil, with stone paths and a clearing), reached by five stepped ramps (south entry,
  *   lift lobby, console, tank, north exit). The walkway is higher than a jump reaches, so the ramps are the way back up;
  * - a handrail that looks 1 m tall but collides only as a low kerb a standing jump clears (D4);
- * - a glass ring: a 4.5 m knee wall of glass panes and ribs with three doorways, under a glass cap to the crown at 28 m;
- * - 8 `ocean-zone` markers around the ring (fish), and 10 `exterior-lamp` floodlights outside it with built beams.
+ * - machinery standing on raised concrete pads, each joined to the east-west path by a stone spur (D15);
+ * - a glass ring: a 4.5 m knee wall of clear panes over solid waist panels, with a solid band where it meets the glass cap
+ *   (crown at 28 m). The bays beside the doorways are solid, and `LIFT 01`'s closed doors fill the lobby's bay (D15);
+ * - outside it, a rock shelf a few metres below the deck, lit by 10 `exterior-lamp` floodlights with built beams, and 8
+ *   `ocean-zone` markers around the ring (fish).
  *
  * Colliders are axis-aligned boxes, so the round parts are rasterized into strips that never leave their annulus
  * (`annulusBoxes`): nothing but a doorway extends outside the 30 m circle.
@@ -28,6 +33,20 @@ export const WALKWAY_Y = 0;
 export const FOREST_FLOOR_Y = -1.2;
 export const DOME_HEIGHT = 28;
 export const KNEE_WALL_HEIGHT = 4.5;
+/** The knee wall is solid below this height and glass above it, up to the band across its join with the cap. */
+export const WAIST_PANEL_HEIGHT = 1.0;
+const BAND_HEIGHT = 0.7;
+/** Knee-wall bays (degrees) built solid up to the band: the wall the lift and the stairwell door stand in. */
+const SOLID_BAYS: readonly number[] = [337.5, 352.5, 7.5];
+/**
+ * The rock shelf outside the glass: its level from the deck at the dome's foot (m), how far it climbs to its ridge some
+ * 12 m out (so it shows over the waist panels from the walkway, not only with your face to the glass), and the ring of
+ * radii it covers.
+ */
+export const SHELF_Y = -3.6;
+const SHELF_RISE = 3.0;
+const SHELF_INNER = 27;
+const SHELF_OUTER = 71;
 /** Glass wall collider band: radius WALL_INNER_RADIUS..DOME_RADIUS. */
 export const WALL_INNER_RADIUS = 29.55;
 const WALL_COLLIDER_HEIGHT = 5;
@@ -67,15 +86,15 @@ export const ADDITIVE_FOG_FRAGMENT = /* glsl */ `
 /** The dome glass's Fresnel reflection of the lit forest (linear colour), added after the lit colour, and its opacity. */
 export const GLASS_SHEEN_FRAGMENT = /* glsl */ `
 #include <opaque_fragment>
-float glassFresnel = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 5.0);
-gl_FragColor.rgb += vec3(0.55, 0.46, 0.33) * glassFresnel;
-gl_FragColor.a = clamp(gl_FragColor.a + 0.6 * glassFresnel, 0.0, 1.0);`;
+float glassFresnel = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 5.0);
+gl_FragColor.rgb += vec3(0.11, 0.095, 0.07) * glassFresnel;
+gl_FragColor.a = clamp(gl_FragColor.a + 0.35 * glassFresnel, 0.0, 1.0);`;
 
 export interface ConservatoryColliderSpec {
   readonly min: Vec3;
   readonly max: Vec3;
   readonly surface: SurfaceMaterial;
-  /** `conservatory:<kind>[...]`; kinds: floor, path, walkway, wall, kerb, ramp, doorway, console, o2_tank, valve. */
+  /** `conservatory:<kind>[...]`; kinds: floor, path, walkway, wall, kerb, ramp, doorway, pad, console, o2_tank, valve. */
   readonly tag: string;
 }
 
@@ -101,7 +120,7 @@ export const DOME_DOORWAYS: readonly DomeDoorway[] = [
   { id: 'south', angle: 0, gap: { minX: -1.6, maxX: 1.6, minZ: 27, maxZ: 31 }, landing: { minX: -2, maxX: 2, minZ: 28, maxZ: 30 } },
   // D_C01_B01 (world x 2..6 at z -70).
   { id: 'north', angle: 180, gap: { minX: -1.6, maxX: 1.6, minZ: -31, maxZ: -27 }, landing: { minX: -2, maxX: 2, minZ: -30, maxZ: -28 } },
-  // C00_lift_lobby's open arch (world x -6..-2 at z -10), inside the lobby's side walls.
+  // C00_lift_lobby (world x -6..-2 at z -10), the head of LIFT 01's shaft: the lift's closed doors stand in this bay.
   { id: 'lobby', angle: 345, gap: { minX: -9.75, maxX: -6.25, minZ: 27, maxZ: 31 }, landing: { minX: -10, maxX: -6, minZ: 27.5, maxZ: 30 } },
 ];
 
@@ -120,10 +139,35 @@ export const DOME_RAMPS: readonly DomeRamp[] = [
   { id: 'north', top: [0, -26], dir: [0, 1] },
 ];
 
-/** The machinery on the forest floor (piece space, feet on the soil), and the way each faces (yaw, radians, 0 = -Z). */
-export const DOME_CONSOLE: { pos: Vec3; yaw: number } = { pos: [20.4, FOREST_FLOOR_Y, -3.8], yaw: Math.PI / 2 };
-export const DOME_O2_MANIFOLD: { pos: Vec3; yaw: number } = { pos: [-20.4, FOREST_FLOOR_Y, -3.8], yaw: -Math.PI / 2 };
-export const DOME_IRRIGATION_VALVE: { pos: Vec3; yaw: number } = { pos: [6.6, FOREST_FLOOR_Y, -3.0], yaw: -Math.PI / 2 };
+/**
+ * `LIFT 01`'s doors in the dome wall (D15): flush with the lobby's bay and centred on its ramp and path, so they face
+ * straight down the walk to the clearing. `x` is their middle (piece space). The encounter slides the two leaves
+ * (`lift01_door_l` / `_r` in the group `lift01_doors`) apart along the group's own X.
+ */
+export const LIFT_DOORS = { x: -8, width: 2.0, height: 2.5, angle: 345 } as const;
+
+/** How high a machinery pad stands above the soil: a step, not a climb. */
+export const PAD_HEIGHT = 0.15;
+const PAD_Y = FOREST_FLOOR_Y + PAD_HEIGHT;
+/** The machinery (piece space, feet on its pad), and the way each faces (yaw, radians, 0 = -Z). */
+export const DOME_CONSOLE: { pos: Vec3; yaw: number } = { pos: [20.4, PAD_Y, -3.8], yaw: Math.PI / 2 };
+export const DOME_O2_MANIFOLD: { pos: Vec3; yaw: number } = { pos: [-20.4, PAD_Y, -3.8], yaw: -Math.PI / 2 };
+export const DOME_IRRIGATION_VALVE: { pos: Vec3; yaw: number } = { pos: [6.6, PAD_Y, -3.0], yaw: -Math.PI / 2 };
+
+/** A machinery pad's footprint (piece space) and the x where its stone spur joins it. */
+export interface DomePad extends Rect {
+  readonly id: 'console' | 'tank' | 'valve';
+  readonly spur: number;
+}
+
+/** The raised concrete pads the machinery stands on, each with room to work it (D15). */
+export const DOME_PADS: readonly DomePad[] = [
+  { id: 'console', minX: 17.4, maxX: 22.3, minZ: -7.5, maxZ: -2.2, spur: 18.8 },
+  { id: 'tank', minX: -22.3, maxX: -17.0, minZ: -7.4, maxZ: -2.2, spur: -18.4 },
+  { id: 'valve', minX: 5.1, maxX: 7.7, minZ: -4.1, maxZ: -2.0, spur: 6.2 },
+];
+/** The strapped rack for loose gas cylinders on the tank's pad: the first cylinder's place and the pitch to the next. */
+export const CYLINDER_RACK = { x: -20.9, z: -6.45, pitch: 0.5, count: 3 } as const;
 
 interface Rect {
   minX: number;
@@ -219,7 +263,11 @@ export const DOME_PATHS: ReadonlyArray<{ from: readonly [number, number]; to: re
   { from: [0, 22.8], to: [0, -22.8], width: 2.2 },
   { from: [22.8, 0], to: [-22.8, 0], width: 2.0 },
   { from: [-8, 21.5], to: [-3.2, 4.4], width: 1.6 },
+  // Spurs from the east-west path to the machinery pads.
+  ...DOME_PADS.map((p) => ({ from: [p.spur, -1.0] as const, to: [p.spur, p.maxZ] as const, width: 1.4 })),
 ];
+
+const onPad = (x: number, z: number, margin = 0): boolean => DOME_PADS.some((p) => x > p.minX - margin && x < p.maxX + margin && z > p.minZ - margin && z < p.maxZ + margin);
 
 const onPath = (x: number, z: number): boolean => Math.hypot(x, z) <= CLEARING_RADIUS || DOME_PATHS.some((p) => segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) <= p.width / 2);
 
@@ -268,7 +316,33 @@ function machineryBoxes(): ConservatoryColliderSpec[] {
   ];
 }
 
-/** Every collider of the dome (piece space). Pure, for tests. */
+/** The wall line of the lobby's bay: its angle, its middle, and how its depth changes along x (it stands 15 degrees off). */
+const LIFT_BAY = (() => {
+  const a = (LIFT_DOORS.angle * Math.PI) / 180;
+  const r = (DOME_RADIUS - 0.08) * Math.cos(Math.PI / DOME_SEGMENTS);
+  return { a, x: Math.sin(a) * r, z: Math.cos(a) * r, slope: -Math.tan(a) };
+})();
+
+/** Stepped boxes along the lobby's bay from x0 to x1, so the collider follows the slanted wall. */
+function bayBoxes(x0: number, x1: number, y0: number, y1: number): Box[] {
+  const n = Math.max(1, Math.ceil((x1 - x0) / 0.35));
+  return Array.from({ length: n }, (_, i) => {
+    const a = x0 + ((x1 - x0) * i) / n;
+    const b = x0 + ((x1 - x0) * (i + 1)) / n;
+    const z = LIFT_BAY.z + ((a + b) / 2 - LIFT_BAY.x) * LIFT_BAY.slope;
+    return { min: [a, y0, z - 0.2], max: [b, y1, z + 0.3] };
+  });
+}
+
+const LIFT_DOOR_L = LIFT_DOORS.x - LIFT_DOORS.width / 2;
+const LIFT_DOOR_R = LIFT_DOORS.x + LIFT_DOORS.width / 2;
+
+/** `LIFT 01`'s closed doors' colliders: the piece turns them off while the doors stand forced open. */
+export function liftDoorCollision(): Box[] {
+  return bayBoxes(LIFT_DOOR_L, LIFT_DOOR_R, WALKWAY_Y, WALKWAY_Y + LIFT_DOORS.height);
+}
+
+/** Every collider of the dome but the lift's doors (piece space). Pure, for tests. */
 export function conservatoryDomeCollision(): ConservatoryColliderSpec[] {
   const out: ConservatoryColliderSpec[] = [];
   const push = (boxes: Box[], surface: SurfaceMaterial, tag: string): void => {
@@ -288,8 +362,14 @@ export function conservatoryDomeCollision(): ConservatoryColliderSpec[] {
   push(annulusBoxes(WALL_INNER_RADIUS, DOME_RADIUS, 0.5, WALKWAY_Y, WALL_COLLIDER_HEIGHT, DOME_DOORWAYS.map((d) => d.gap)), 'metal', 'conservatory:wall');
   // Handrail kerb along the walkway's inner edge, open at each ramp.
   push(annulusBoxes(WALKWAY_INNER_RADIUS, KERB_OUTER_RADIUS, 0.4, WALKWAY_Y, WALKWAY_Y + KERB_HEIGHT, DOME_RAMPS.map(rampGap)), 'metal', 'conservatory:kerb');
-  // Ramps down to the forest.
+  // The lobby's bay is wall on both sides of the lift doors, and over them.
+  push([...bayBoxes(-9.75, LIFT_DOOR_L, WALKWAY_Y, WALL_COLLIDER_HEIGHT), ...bayBoxes(LIFT_DOOR_R, -6.25, WALKWAY_Y, WALL_COLLIDER_HEIGHT)], 'metal', 'conservatory:doorway_lobby_wall');
+  push(bayBoxes(LIFT_DOOR_L, LIFT_DOOR_R, WALKWAY_Y + LIFT_DOORS.height, WALL_COLLIDER_HEIGHT), 'metal', 'conservatory:doorway_lobby_lintel');
+  // Ramps down to the forest, the machinery's pads and the cylinder rack on the tank's.
   for (const r of DOME_RAMPS) push(rampBoxes(r), 'grate', `conservatory:ramp_${r.id}`);
+  for (const p of DOME_PADS) out.push({ min: [p.minX, FOREST_FLOOR_Y, p.minZ], max: [p.maxX, PAD_Y, p.maxZ], surface: 'concrete', tag: `conservatory:pad_${p.id}` });
+  const rack = CYLINDER_RACK;
+  out.push({ min: [rack.x - 0.32, PAD_Y, rack.z - 0.32], max: [rack.x + rack.pitch * (rack.count - 1) + 0.32, PAD_Y + 1.0, rack.z + 0.3], surface: 'metal', tag: 'conservatory:cylinder_rack' });
   out.push(...machineryBoxes());
   return out;
 }
@@ -315,8 +395,8 @@ export function conservatoryDomeWaypoints(): ConservatoryWaypoint[] {
     { id: 'forest_east', ring: 'forest', pos: [12, f, 0] },
     { id: 'forest_west', ring: 'forest', pos: [-12, f, 0] },
     { id: 'forest_north', ring: 'forest', pos: [0, f, -12] },
-    { id: 'console_front', ring: 'forest', pos: [DOME_CONSOLE.pos[0] - 1.6, f, DOME_CONSOLE.pos[2]] },
-    { id: 'tank_lure', ring: 'forest', pos: [DOME_O2_MANIFOLD.pos[0] + 1.8, f, DOME_O2_MANIFOLD.pos[2]] },
+    { id: 'console_front', ring: 'forest', pos: [DOME_CONSOLE.pos[0] - 1.6, PAD_Y, DOME_CONSOLE.pos[2]] },
+    { id: 'tank_lure', ring: 'forest', pos: [DOME_O2_MANIFOLD.pos[0] + 1.8, PAD_Y, DOME_O2_MANIFOLD.pos[2]] },
   ];
 }
 
@@ -330,13 +410,13 @@ export function conservatoryDomeNavPoints(): Vec3[] {
     const a = (deg * Math.PI) / 180;
     out.push([Math.sin(a) * 28, WALKWAY_Y, Math.cos(a) * 28]);
   }
-  for (const d of DOME_DOORWAYS) out.push([(d.landing.minX + d.landing.maxX) / 2, WALKWAY_Y, (d.landing.minZ + d.landing.maxZ) / 2]);
+  for (const d of DOME_DOORWAYS) if (d.id !== 'lobby') out.push([(d.landing.minX + d.landing.maxX) / 2, WALKWAY_Y, (d.landing.minZ + d.landing.maxZ) / 2]);
   const machines = machineryBoxes();
   for (let x = -24; x <= 24; x += 3) {
     for (let z = -24; z <= 24; z += 3) {
       if (Math.hypot(x, z) > WALKWAY_INNER_RADIUS - 1.0) continue;
       if (machines.some((m) => x > m.min[0] - 0.8 && x < m.max[0] + 0.8 && z > m.min[2] - 0.8 && z < m.max[2] + 0.8)) continue;
-      out.push([x, FOREST_FLOOR_Y + (onPath(x, z) ? 0.01 : 0), z]);
+      out.push([x, onPad(x, z) ? PAD_Y : FOREST_FLOOR_Y + (onPath(x, z) ? 0.01 : 0), z]);
     }
   }
   for (const r of DOME_RAMPS) {
@@ -440,6 +520,54 @@ function makeFlagstoneTexture(): THREE.Texture {
       }
     }
   }, [164, 154, 136]);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** A blast mark's alpha: solid in the middle, ragged and fading to nothing at the rim. */
+function makeScorchAlpha(): THREE.Texture {
+  const tex = canvasTex(256, 256, (ctx) => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 256, 256);
+    const blot = (x: number, y: number, r: number, a: number): void => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.62, `rgba(255,255,255,${a * 0.85})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    blot(128, 128, 112, 1);
+    for (let i = 0; i < 26; i++) {
+      const a = hash(i + 17) * Math.PI * 2;
+      const d = 34 + hash(i + 117) * 44;
+      blot(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 14 + hash(i + 217) * 28, 0.45);
+    }
+  }, [255, 255, 255]);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+/** Poured concrete for the machinery pads: cold grey with stains and pits. One tile is 3 m. */
+function makePadTexture(): THREE.Texture {
+  const tex = canvasTex(256, 256, (ctx) => {
+    ctx.fillStyle = '#7d7c76';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 160; i++) {
+      const x = hash(i + 11) * 256;
+      const y = hash(i + 211) * 256;
+      const r = 8 + hash(i + 411) * 34;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, hash(i + 611) < 0.55 ? 'rgba(52,50,45,0.16)' : 'rgba(168,166,156,0.14)');
+      g.addColorStop(1, 'rgba(125,124,118,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = hash(i + 811) < 0.6 ? 'rgba(48,46,42,0.4)' : 'rgba(190,188,178,0.35)';
+      ctx.fillRect(hash(i + 1011) * 256, hash(i + 2011) * 256, 1 + hash(i + 3011) * 2, 1);
+    }
+  }, [125, 124, 118]);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
@@ -593,21 +721,24 @@ const conservatoryDomePiece: PieceDef = {
     const stoneMat = new THREE.MeshStandardMaterial({ name: 'cons_stone', map: makeFlagstoneTexture(), roughness: 0.82, metalness: 0.02 });
     const glassMat = new THREE.MeshStandardMaterial({
       name: 'cons_glass',
-      color: 0x5f8c96,
+      // Near-black and almost clear: the pane adds no colour of its own, so the water beyond stays black (D15).
+      color: 0x0a0d0e,
       roughness: 0.06,
-      metalness: 0.15,
+      metalness: 0,
       transparent: true,
-      opacity: 0.1,
+      opacity: 0.08,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const frostMat = new THREE.MeshStandardMaterial({ name: 'cons_frost', color: 0xd8ece8, roughness: 0.7, metalness: 0, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    const panelMat = new THREE.MeshStandardMaterial({ name: 'cons_panel', color: 0x59655f, roughness: 0.58, metalness: 0.35 });
+    // The band is darker than the waist panels: the dome's lamps hang beside it and burn a pale one out.
+    const bandMat = new THREE.MeshStandardMaterial({ name: 'cons_band', color: 0x272d2b, roughness: 0.75, metalness: 0.2 });
+    const padMat = new THREE.MeshStandardMaterial({ name: 'cons_pad', map: makePadTexture(), roughness: 0.9, metalness: 0 });
     // The glass draws before the volumetric mist, so a whiteout veils the panes as it veils the sea behind them (5.4).
     glassMat.userData['beforeFog'] = true;
-    frostMat.userData['beforeFog'] = true;
     // Glass against the sea (playtest bug 5): the room has no reflection probe, so the panes add a Fresnel reflection of
-    // the warm forest themselves. Seen face-on they stay clear to the sea; at a slant, round the ring and up into the
-    // crown, they catch a warm sheen and read as glass.
+    // the warm forest themselves. Seen face-on they stay clear to the sea; only at a slant do they catch a warm
+    // sheen and read as glass. It is faint: a strong one turned the black water teal-grey (D15).
     glassMat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', GLASS_SHEEN_FRAGMENT);
     };
@@ -637,10 +768,51 @@ const conservatoryDomePiece: PieceDef = {
       const yaw = Math.atan2(p.to[0] - p.from[0], p.to[1] - p.from[1]);
       const plane = planarUv(new THREE.PlaneGeometry(p.width, len), 2);
       mb.add(plane, stoneMat, at((p.from[0] + p.to[0]) / 2, FOREST_FLOOR_Y + 0.01, (p.from[1] + p.to[1]) / 2, -Math.PI / 2, yaw));
-      // Kerb stones along both edges.
+      // Kerb stones along both edges, broken where another path, the clearing or a pad meets this one.
       for (const s of [-1, 1]) {
-        const kerb = new THREE.BoxGeometry(0.16, 0.08, len);
-        mb.add(kerb, stoneMat, at((p.from[0] + p.to[0]) / 2 + Math.cos(yaw) * s * (p.width / 2 + 0.08), FOREST_FLOOR_Y + 0.03, (p.from[1] + p.to[1]) / 2 - Math.sin(yaw) * s * (p.width / 2 + 0.08), 0, yaw));
+        const off = s * (p.width / 2 + 0.08);
+        const point = (u: number): [number, number] => [p.from[0] + Math.sin(yaw) * u + Math.cos(yaw) * off, p.from[1] + Math.cos(yaw) * u - Math.sin(yaw) * off];
+        const step = 0.2;
+        let start: number | null = null;
+        for (let i = 0; i <= Math.ceil(len / step); i++) {
+          const u = Math.min(len, i * step);
+          const [x, z] = point(u);
+          const open = u < len && !onPath(x, z) && !onPad(x, z, 0.05);
+          if (open && start === null) start = u;
+          if (!open && start !== null && u - start < 0.5) start = null;
+          if (!open && start !== null) {
+            const [kx, kz] = point((start + u) / 2);
+            mb.add(new THREE.BoxGeometry(0.16, 0.08, u - start), stoneMat, at(kx, FOREST_FLOOR_Y + 0.03, kz, 0, yaw));
+            start = null;
+          }
+        }
+      }
+    }
+    // The machinery pads: a poured slab in a steel angle frame, with a hazard line round its top edge.
+    for (const p of DOME_PADS) {
+      const w = p.maxX - p.minX;
+      const d = p.maxZ - p.minZ;
+      const cx = (p.minX + p.maxX) / 2;
+      const cz = (p.minZ + p.maxZ) / 2;
+      mb.add(planarUv(new THREE.PlaneGeometry(w - 0.1, d - 0.1), 3), padMat, at(cx, PAD_Y, cz, -Math.PI / 2));
+      for (const s of [-1, 1]) {
+        mb.add(new THREE.BoxGeometry(w, PAD_HEIGHT + 0.01, 0.06), darkSteel, at(cx, FOREST_FLOOR_Y + (PAD_HEIGHT + 0.01) / 2, cz + s * (d / 2 - 0.03)));
+        mb.add(new THREE.BoxGeometry(0.06, PAD_HEIGHT + 0.01, d), darkSteel, at(cx + s * (w / 2 - 0.03), FOREST_FLOOR_Y + (PAD_HEIGHT + 0.01) / 2, cz));
+        mb.add(new THREE.PlaneGeometry(w - 0.34, 0.07), safety, at(cx, PAD_Y + 0.006, cz + s * (d / 2 - 0.2), -Math.PI / 2));
+        mb.add(new THREE.PlaneGeometry(0.07, d - 0.47), safety, at(cx + s * (w / 2 - 0.2), PAD_Y + 0.006, cz, -Math.PI / 2));
+      }
+    }
+    {
+      // The gas cylinder rack: a tray, a back frame and two straps across the cylinders standing in it.
+      const k = CYLINDER_RACK;
+      const w = k.pitch * (k.count - 1) + 0.6;
+      const cx = k.x + (k.pitch * (k.count - 1)) / 2;
+      mb.add(rounded(w, 0.05, 0.56, 0.015), darkSteel, at(cx, PAD_Y + 0.025, k.z));
+      for (const s of [-1, 1]) mb.add(rounded(0.06, 1.0, 0.06, 0.012), paintSteel, at(cx + s * (w / 2 - 0.03), PAD_Y + 0.5, k.z - 0.25));
+      for (const y of [0.32, 0.6, 0.97]) mb.add(rounded(w, 0.05, 0.04, 0.012), paintSteel, at(cx, PAD_Y + y, k.z - 0.25));
+      for (const y of [0.32, 0.6]) {
+        mb.add(new THREE.BoxGeometry(w, 0.045, 0.012), safety, at(cx, PAD_Y + y, k.z + 0.215));
+        for (const s of [-1, 1]) mb.add(new THREE.BoxGeometry(0.012, 0.045, 0.47), safety, at(cx + (s * w) / 2, PAD_Y + y, k.z - 0.02));
       }
     }
 
@@ -693,33 +865,47 @@ const conservatoryDomePiece: PieceDef = {
       }
     }
 
-    // 4. Glass ring: knee wall of panes and ribs (open at the doorways), frosted lowest metre, cap to the crown.
+    // 4. Glass ring: solid waist panels, clear panes over them, ribs, and a solid band where the wall meets the cap.
     const segDeg = 360 / DOME_SEGMENTS;
-    const doorAngles = DOME_DOORWAYS.map((d) => d.angle);
-    const isDoor = (deg: number): boolean => doorAngles.some((a) => Math.abs((((deg - a) % 360) + 540) % 360 - 180) < segDeg / 2 - 0.01);
+    const near = (deg: number, a: number): boolean => Math.abs((((deg - a) % 360) + 540) % 360 - 180) < segDeg / 2 - 0.01;
+    const isDoor = (deg: number): boolean => DOME_DOORWAYS.some((d) => near(deg, d.angle));
     const chord = 2 * DOME_RADIUS * Math.sin((segDeg * DEG) / 2);
+    const bandLow = KNEE_WALL_HEIGHT - BAND_HEIGHT / 2 + 0.05;
+    const bandHigh = bandLow + BAND_HEIGHT;
+    // A solid panel of a bay (its own frame: +X along the wall, +Z out), u0..u1 wide and y0..y1 high, with a raised field.
+    const panel = (bay: THREE.Matrix4, u0: number, u1: number, y0: number, y1: number): void => {
+      const w = u1 - u0;
+      const h = y1 - y0;
+      mb.add(new THREE.BoxGeometry(w, h, 0.12), panelMat, bay.clone().multiply(at((u0 + u1) / 2, (y0 + y1) / 2, 0)));
+      if (w > 0.6 && h > 0.5) mb.add(rounded(w - 0.5, h - 0.36, 0.04, 0.015), panelMat, bay.clone().multiply(at((u0 + u1) / 2, (y0 + y1) / 2 + 0.03, -0.065)));
+    };
     for (let i = 0; i < DOME_SEGMENTS; i++) {
       const deg = i * segDeg;
       const a = deg * DEG;
       const r = DOME_RADIUS - 0.08;
       const cx = Math.sin(a) * r * Math.cos((segDeg * DEG) / 2);
       const cz = Math.cos(a) * r * Math.cos((segDeg * DEG) / 2);
+      // The band: a plate between two dark flanges, all the way round.
+      mb.add(new THREE.BoxGeometry(chord + 0.02, BAND_HEIGHT, 0.2), bandMat, at(cx, (bandLow + bandHigh) / 2, cz, 0, a));
+      for (const y of [bandLow, bandHigh]) mb.add(new THREE.BoxGeometry(chord + 0.04, 0.09, 0.3), ribSteel, at(cx, y, cz, 0, a));
       if (isDoor(deg)) {
-        // Lintel over the doorway between the door frame (4 m) and the cap.
-        mb.add(new THREE.BoxGeometry(chord, KNEE_WALL_HEIGHT - 4.0, 0.3), ribSteel, at(cx, 4.0 + (KNEE_WALL_HEIGHT - 4.0) / 2, cz, 0, a));
+        // Lintel over the doorway between the door frame (4 m) and the band.
+        mb.add(new THREE.BoxGeometry(chord, bandLow - 3.9, 0.3), ribSteel, at(cx, (3.9 + bandLow) / 2, cz, 0, a));
         continue;
       }
-      mb.add(new THREE.PlaneGeometry(chord, KNEE_WALL_HEIGHT - 1.0), glassMat, at(cx, 1.0 + (KNEE_WALL_HEIGHT - 1.0) / 2, cz, 0, a));
-      mb.add(new THREE.PlaneGeometry(chord, 1.0), frostMat, at(cx, 0.5, cz, 0, a));
-      mb.add(new THREE.BoxGeometry(chord, 0.12, 0.2), ribSteel, at(cx, 1.0, cz, 0, a));
+      const bay = at(cx, 0, cz, 0, a);
+      panel(bay, -chord / 2, chord / 2, 0, WAIST_PANEL_HEIGHT);
+      if (SOLID_BAYS.some((s) => near(deg, s))) panel(bay, -chord / 2, chord / 2, WAIST_PANEL_HEIGHT, bandLow);
+      else mb.add(new THREE.PlaneGeometry(chord, bandLow - WAIST_PANEL_HEIGHT), glassMat, at(cx, (WAIST_PANEL_HEIGHT + bandLow) / 2, cz, 0, a));
+      mb.add(new THREE.BoxGeometry(chord, 0.12, 0.2), ribSteel, at(cx, WAIST_PANEL_HEIGHT, cz, 0, a));
+      mb.add(new THREE.BoxGeometry(chord, 0.14, 0.16), ribSteel, at(cx, 0.07, cz, 0, a));
     }
     for (let i = 0; i < DOME_SEGMENTS; i++) {
       const a = (i + 0.5) * segDeg * DEG;
       const x = Math.sin(a) * (DOME_RADIUS - 0.05);
       const z = Math.cos(a) * (DOME_RADIUS - 0.05);
-      mb.add(rounded(0.16, KNEE_WALL_HEIGHT, 0.26, 0.03), ribSteel, at(x, KNEE_WALL_HEIGHT / 2, z, 0, a));
+      mb.add(rounded(0.16, KNEE_WALL_HEIGHT, 0.34, 0.03), ribSteel, at(x, KNEE_WALL_HEIGHT / 2, z, 0, a));
     }
-    mb.add(new THREE.TorusGeometry(DOME_RADIUS - 0.05, 0.12, 6, 192), ribSteel, at(0, KNEE_WALL_HEIGHT, 0, Math.PI / 2));
     // Cap: an elliptical profile from the knee wall to the crown, open at a 2.4 m oculus.
     const capPts: Array<[number, number]> = [];
     const capSteps = 22;
@@ -747,14 +933,51 @@ const conservatoryDomePiece: PieceDef = {
     }
     mb.add(new THREE.TorusGeometry(2.4, 0.22, 8, 48), ribSteel, at(0, capY(tMax), 0, Math.PI / 2));
 
-    // Lobby arch portal: posts and a header plate around the open segment, inside the glass.
+    // The lobby's bay: wall on both sides of LIFT 01's doors and over them, and the doors, shut (D15). All of it belongs to
+    // the bay's slanted frame: +X along the wall, +Z out of the dome.
     {
-      const lobby = DOME_DOORWAYS.find((d) => d.id === 'lobby')!;
-      for (const x of [lobby.gap.minX, lobby.gap.maxX]) {
-        const z = Math.sqrt(DOME_RADIUS * DOME_RADIUS - x * x) - 0.2;
-        mb.add(rounded(0.3, 4.0, 0.4, 0.04), ribSteel, at(x + (x < -8 ? -0.05 : 0.05), 2.0, Math.min(z, 29.6)));
+      const bay = at(LIFT_BAY.x, 0, LIFT_BAY.z, 0, LIFT_BAY.a);
+      const inBay = (x: number, y: number, z: number): THREE.Matrix4 => bay.clone().multiply(at(x, y, z));
+      const mid = (LIFT_DOORS.x - LIFT_BAY.x) / Math.cos(LIFT_BAY.a);
+      const half = LIFT_DOORS.width / 2;
+      const top = LIFT_DOORS.height;
+      panel(bay, -chord / 2, mid - half, 0, 4.0);
+      panel(bay, mid + half, chord / 2, 0, 4.0);
+      panel(bay, mid - half, mid + half, top, 4.0);
+      // Frame: jambs and a header proud of the wall, a hazard sill and a plate naming the lift.
+      for (const s of [-1, 1]) mb.add(rounded(0.2, top + 0.2, 0.42, 0.03), ribSteel, inBay(mid + s * (half + 0.1), (top + 0.2) / 2, -0.02));
+      mb.add(rounded(LIFT_DOORS.width + 0.4, 0.2, 0.42, 0.03), ribSteel, inBay(mid, top + 0.1, -0.02));
+      mb.add(new THREE.BoxGeometry(LIFT_DOORS.width, 0.025, 0.4), safety, inBay(mid, 0.0125, 0));
+      const plate = new THREE.MeshStandardMaterial({ name: 'cons_lift_plate', map: makeLabelTexture('LIFT 01', 'OUT OF SERVICE', '#c9cfc4', '#1d2326'), roughness: 0.6 });
+      mb.add(new THREE.PlaneGeometry(1.2, 0.45), plate, inBay(mid, top + 0.72, -0.1).multiply(at(0, 0, 0, 0, Math.PI)));
+      // Behind the wall the shaft head's cell starts at z 30: the wedge between them is closed, so no sea shows past the doors.
+      for (const [x0, x1, z0] of [[-10.05, -9.7, 28.4], [-6.3, -5.95, 29.35]] as const) mb.add(new THREE.BoxGeometry(x1 - x0, 4.2, 30.2 - z0), darkSteel, at((x0 + x1) / 2, 2.1, (z0 + 30.2) / 2));
+      mb.add(new THREE.BoxGeometry(chord, 0.1, 2.5), darkSteel, inBay(0, 3.95, 1.33));
+      mb.add(new THREE.BoxGeometry(4.0, 0.1, 1.75), darkSteel, at(-8, -0.052, 29.2));
+
+      const doors = new THREE.Group();
+      doors.name = 'lift01_doors';
+      doors.applyMatrix4(inBay(mid, 0, 0.13));
+      const leafMat = new THREE.MeshStandardMaterial({ name: 'cons_lift_leaf', color: 0x6d7674, roughness: 0.42, metalness: 0.7 });
+      for (const s of [-1, 1]) {
+        const leaf = new THREE.Group();
+        leaf.name = s < 0 ? 'lift01_door_l' : 'lift01_door_r';
+        leaf.position.x = (s * half) / 2;
+        const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): void => {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          leaf.add(mesh);
+        };
+        add(new THREE.BoxGeometry(half - 0.008, top - 0.02, 0.06), leafMat, 0, top / 2, 0);
+        // Two pressed ribs, a kick plate and a rubber meeting edge.
+        for (const x of [-0.2, 0.2]) add(rounded(0.1, top - 0.8, 0.025, 0.01), leafMat, x, top / 2 + 0.15, -0.035);
+        add(new THREE.BoxGeometry(half - 0.1, 0.28, 0.012), ribSteel, 0, 0.2, -0.034);
+        add(new THREE.BoxGeometry(0.03, top - 0.02, 0.075), darkSteel, (-s * (half - 0.03)) / 2, top / 2, 0);
+        doors.add(leaf);
       }
-      mb.add(rounded(lobby.gap.maxX - lobby.gap.minX + 0.6, 0.5, 0.4, 0.04), ribSteel, at((lobby.gap.minX + lobby.gap.maxX) / 2, 3.95, 28.95));
+      g.add(doors);
     }
 
     // 5. The grow-light sun (light slot 0, D3), the ring fills (slots 1-8) and the mist sprinkler ring.
@@ -807,18 +1030,20 @@ const conservatoryDomePiece: PieceDef = {
     buildIrrigationValve(mb, darkSteel, paintSteel, safety);
     g.add(tank.scorch, consoleScreen.screen, consoleScreen.lamps);
 
-    // 7. Floodlights outside the glass: housings, beams and `exterior-lamp` markers (nearest 8 light the sea).
-    const beamMat = createExteriorBeamMaterial(1, 0.08);
+    // 7. Floodlights outside the glass: housings, beams and `exterior-lamp` markers (nearest 8 light the sea), aimed down
+    // at the shelf as the station's own are (D15). No snow in the beams: this close, its flecks read as big flakes.
+    const beamMat = createExteriorBeamMaterial(1, 0.06, 0);
     const lensMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xbfe9ff, emissiveIntensity: 3, roughness: 0.3 });
     const beams: THREE.BufferGeometry[] = [];
-    const LAMP_COUNT = 10;
-    const LAMP_TILT = 0.5;
-    const LAMP_OUTER = 0.3;
-    const BEAM_LENGTH = 18;
-    for (let i = 0; i < LAMP_COUNT; i++) {
-      const a = (18 + i * 36) * DEG;
+    const LAMP_TILT = 0.76;
+    const LAMP_OUTER = 0.52;
+    const BEAM_LENGTH = 12;
+    // Evenly round the ring, but for the stairwell and the lift behind the south wall.
+    const LAMP_ANGLES = [24, 58, 92, 126, 160, 200, 234, 268, 302, 331];
+    for (const deg of LAMP_ANGLES) {
+      const a = deg * DEG;
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-      const pos = new THREE.Vector3(out.x * (DOME_RADIUS + 1.0), 6.5 + (i % 2) * 2.5, out.z * (DOME_RADIUS + 1.0));
+      const pos = new THREE.Vector3(out.x * (DOME_RADIUS + 1.0), 5.7, out.z * (DOME_RADIUS + 1.0));
       const dir = out.clone().multiplyScalar(Math.cos(LAMP_TILT)).add(new THREE.Vector3(0, -Math.sin(LAMP_TILT), 0)).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
       const housing = new THREE.BoxGeometry(0.5, 0.36, 0.42).translate(0, 0, -0.2);
@@ -835,7 +1060,7 @@ const conservatoryDomePiece: PieceDef = {
       const marker = new THREE.Object3D();
       marker.name = 'exterior-lamp';
       marker.position.copy(pos);
-      marker.userData['exteriorLamp'] = { dir: [dir.x, dir.y, dir.z], color: 0xbfe9ff, intensity: 60, range: 26, inner: 0.1, outer: LAMP_OUTER };
+      marker.userData['exteriorLamp'] = { dir: [dir.x, dir.y, dir.z], color: 0xe9f2ea, intensity: 30, range: 27, inner: 0.26, outer: LAMP_OUTER };
       g.add(marker);
     }
     const beamGeo = beams.length > 1 ? mergeBeams(beams) : beams[0]!;
@@ -844,11 +1069,12 @@ const conservatoryDomePiece: PieceDef = {
     beamMesh.renderOrder = 2;
     beamMesh.userData['skipGtao'] = true;
     g.add(beamMesh);
+    g.add(buildShelf());
 
     const built = mb.build('conservatory_dome');
     built.traverse((o) => {
-      if (o instanceof THREE.Mesh && (o.material === glassMat || o.material === frostMat || o.material === railGlow || o.material === lensMat)) o.castShadow = false;
-      if (o instanceof THREE.Mesh && (o.material === glassMat || o.material === frostMat)) o.renderOrder = 3;
+      if (o instanceof THREE.Mesh && (o.material === glassMat || o.material === railGlow || o.material === lensMat)) o.castShadow = false;
+      if (o instanceof THREE.Mesh && o.material === glassMat) o.renderOrder = 3;
     });
     g.add(built);
     g.traverse((o) => {
@@ -861,7 +1087,7 @@ const conservatoryDomePiece: PieceDef = {
       const a = (22.5 + i * 45) * DEG;
       const zone = new THREE.Object3D();
       zone.name = 'ocean-zone';
-      zone.userData['oceanZone'] = { width: 22, depth: 18, flicker: false };
+      zone.userData['oceanZone'] = { width: 22, depth: 18, flicker: false, floodlights: false };
       zone.position.set(Math.sin(a) * (DOME_RADIUS + 0.3), 6, Math.cos(a) * (DOME_RADIUS + 0.3));
       zone.rotation.y = a + Math.PI;
       b.dynamic(zone);
@@ -870,6 +1096,12 @@ const conservatoryDomePiece: PieceDef = {
     // Colliders and nav points.
     for (const c of conservatoryDomeCollision()) b.solid(c.min[0], c.min[1], c.min[2], c.max[0], c.max[1], c.max[2], c.surface);
     for (const n of conservatoryDomeNavPoints()) b.nav(n[0], n[1], n[2]);
+    // The lift's doors block their doorway until they are forced (the encounter slides the leaves).
+    const doorSolids = liftDoorCollision().map((c) => b.solid(c.min[0], c.min[1], c.min[2], c.max[0], c.max[1], c.max[2], 'metal'));
+    b.on('conservatory:lift_doors', (payload) => {
+      const open = (payload as { open?: boolean } | undefined)?.open === true;
+      for (const s of doorSolids) s.setEnabled(!open);
+    });
 
     // Console state and the [E] hotspots.
     let mistActive = false;
@@ -948,6 +1180,46 @@ const conservatoryDomePiece: PieceDef = {
   },
 };
 
+/**
+ * The rock shelf the dome stands on (D15): the station's sea floor is 36 m below this deck, past any lamp, so the ground
+ * the floodlights show here is the dome's own. It lies a few metres below the deck at the dome's foot, climbs to a broken
+ * ridge where the lamps reach, and falls away into the dark before it ends. To the north it drops off a cliff, so the Skybridge still crosses open
+ * water.
+ */
+export function shelfHeight(x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  const smooth = (a: number, b: number, v: number): number => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const broad = vnoise(x * 0.09 + 40, z * 0.09 + 40, 31) - 0.5;
+  const mid = vnoise(x * 0.23, z * 0.23, 37) - 0.5;
+  const fine = vnoise(x * 0.8, z * 0.8, 41) - 0.5;
+  const cliff = smooth(33, 43, -z) * (1 - smooth(16, 30, Math.abs(x)));
+  return SHELF_Y + SHELF_RISE * smooth(31, 41, r) + (broad * 2.6 + mid * 0.9) * smooth(30, 36, r) + fine * 0.16 - 12 * smooth(44, 72, r) - 24 * cliff;
+}
+
+function buildShelf(): THREE.Group {
+  // All but the dome's own footprint, and the stairwell tower, vestibule and lift shaft behind its south wall.
+  const keep = (x: number, z: number): boolean => {
+    const r = Math.hypot(x, z);
+    return r > SHELF_INNER && r < SHELF_OUTER && !(x > -11.5 && x < 3.5 && z > 28);
+  };
+  const shelf = createSeabed({ minX: -SHELF_OUTER, maxX: SHELF_OUTER, minZ: -SHELF_OUTER, maxZ: SHELF_OUTER, distance: () => 0, step: 1.25, height: shelfHeight, keep });
+  shelf.group.name = 'conservatory_dome:shelf';
+  const COUNT = 70;
+  const rocks: Array<{ x: number; z: number; yaw: number; scale: number; sink: number }> = [];
+  for (let i = 0; i < COUNT; i++) {
+    const a = ((i + hash(i + 71) * 0.8) / COUNT) * Math.PI * 2;
+    const r = 35 + hash(i + 171) ** 1.3 * 18;
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    if (keep(x, z) && keep(x - 3, z) && keep(x + 3, z)) rocks.push({ x, z, yaw: hash(i + 271) * Math.PI * 2, scale: 0.5 + hash(i + 371) * 0.9, sink: 0.5 });
+  }
+  shelf.addRocks(rocks);
+  return shelf.group;
+}
+
 function mergeBeams(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   // Beams carry the extra `aAlong` attribute, so they merge apart from the MergeBuilder (which keeps only pos/normal/uv).
   const merged = new THREE.BufferGeometry();
@@ -979,7 +1251,7 @@ function onMachine(m: { pos: Vec3; yaw: number }, x: number, y: number, z: numbe
  * The O2 / heater manifold (task 3.5): three upright cylinders in a strapped rack, domed caps and valve heads, a header
  * pipe with handwheels and gauges, a vent stack and a stencilled warning plate. Its scorch disc shows after the blast.
  */
-function buildO2Manifold(mb: MergeBuilder, rib: THREE.Material, dark: THREE.Material, paint: THREE.Material): { scorch: THREE.Mesh } {
+function buildO2Manifold(mb: MergeBuilder, rib: THREE.Material, dark: THREE.Material, paint: THREE.Material): { scorch: THREE.Object3D } {
   const m = DOME_O2_MANIFOLD;
   const tankPaint = new THREE.MeshStandardMaterial({ name: 'cons_o2_paint', color: 0x2f6e4a, roughness: 0.42, metalness: 0.35 });
   const brass = new THREE.MeshStandardMaterial({ name: 'cons_brass', color: 0xb08a3e, roughness: 0.35, metalness: 0.85 });
@@ -1010,8 +1282,14 @@ function buildO2Manifold(mb: MergeBuilder, rib: THREE.Material, dark: THREE.Mate
   // Vent stack.
   mb.add(cylinderBetween(new THREE.Vector3(-1.15, 0.2, 0.3), new THREE.Vector3(-1.15, 3.1, 0.3), 0.07, 10), paint, onMachine(m, 0, 0, 0));
   mb.add(new THREE.ConeGeometry(0.14, 0.18, 10), dark, onMachine(m, -1.15, 3.2, 0.3));
-  const scorch = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), new THREE.MeshStandardMaterial({ color: 0x100d0b, roughness: 0.96, metalness: 0.05, transparent: true, opacity: 0.85, depthWrite: false }));
-  scorch.applyMatrix4(onMachine(m, 0, 0.03, -0.8, -Math.PI / 2));
+  // The scorch: a disc on the pad in front of it and a wider one on the soil round the pad.
+  const burnt = new THREE.MeshStandardMaterial({ alphaMap: makeScorchAlpha(), color: 0x100d0b, roughness: 0.96, metalness: 0.05, transparent: true, opacity: 0.85, depthWrite: false });
+  const scorch = new THREE.Group();
+  const padDisc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 32), burnt);
+  padDisc.applyMatrix4(onMachine(m, 0, 0.012, -1.0, -Math.PI / 2));
+  const soilDisc = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), burnt);
+  soilDisc.applyMatrix4(onMachine(m, 0, 0.02 - PAD_HEIGHT, -0.8, -Math.PI / 2));
+  scorch.add(padDisc, soilDisc);
   scorch.visible = false;
   scorch.name = 'conservatory_o2_scorch';
   return { scorch };
@@ -1360,4 +1638,4 @@ const pressureLockPiece: PieceDef = {
 /** A floor-tile-sized void: no mesh and no collider (the dome builds its own floor and ceiling inside its circle). */
 const voidTile: PieceDef = { id: 'conservatory_void', family: 'structure', footprint: [1, 1], generate: () => new PieceBuilder().build() };
 
-export const CONSERVATORY_PROPS: readonly PieceDef[] = [conservatoryDomePiece, liftDeckIndicatorPiece, pressureLockPiece, voidTile];
+export const CONSERVATORY_PROPS: readonly PieceDef[] = [conservatoryDomePiece, liftDeckIndicatorPiece, pressureLockPiece, natureSpeakerPiece, liftShaftHeadPiece, voidTile];

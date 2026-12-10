@@ -35,15 +35,6 @@ export const FLIGHT_A_CENTER_X = 2.2; // Inner flight (X: +1.1..+3.3), climbs So
 export const FLIGHT_B_CENTER_X = 4.8; // Outer flight (X: +3.7..+5.9), climbs North (y+2 -> y+4)
 export const LIFT_CENTER_X = -2.0; // Closed LIFT 01 shaft centered on North wall (Z = -6)
 export const LIFT_WALL_Z = -5.92;
-/**
- * LIFT 01's rear doors on Deck 9, opening north into the Conservatory lift lobby (ep03-conservatory-overhaul D8). They
- * sit off the shaft's centre line, inside the lobby's single cell (world x -6..-2), so the opening is narrower than the
- * front doors; the front doors on the shaft side stay sealed. Built with `exitOpeningDeck9` unless `liftRearDeck9` is
- * false.
- */
-export const LIFT_REAR_DOOR_X = -2.85;
-export const LIFT_REAR_DOOR_WIDTH = 1.2;
-export const LIFT_REAR_DOOR_HEIGHT = 2.4;
 export const INNER_COLUMN_X = 1.02; // Central steel column overhanging the 7m x 9m open vertical shaft
 
 /** The four stacked outer Flight B spans that shear in the Deck 9 domino collapse (top-down order). */
@@ -168,8 +159,6 @@ export interface StairwellTowerOptions {
   createLights?: boolean;
   /** Leave cell [1, 8, -1] (X: 2..6, Y: 32..36, Z: -6) clear on the North wall for `D_S01_S02` (default false). */
   exitOpeningDeck9?: boolean;
-  /** With `exitOpeningDeck9`, carve LIFT 01's rear doorway on Deck 9 and hang its closed doors (default true). */
-  liftRearDeck9?: boolean;
   /** Build Deck 1 floor plane inside the tower (true for standalone cinematic/tests, false when RoomLayout owns y=0). */
   includeFloor?: boolean;
   /** Build y=36 ceiling plane inside the tower (true for standalone cinematic/tests, false when RoomLayout owns y=36). */
@@ -506,7 +495,7 @@ function buildPowerAppliance(
  * Step rise is `STEP_RISE = 0.20 m` (<= 0.35 m player stepHeight), Deck 9 North leaves clear headroom
  * for `D_S01_S02`, and `Flights 8B..5B` carry `flightBDeck` tags (`flight8B: true` on 8B) for domino collapse.
  */
-export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean; liftRearDeck9?: boolean } = {}): StairwellColliderSpec[] {
+export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } = {}): StairwellColliderSpec[] {
   const out: StairwellColliderSpec[] = [];
   const halfW = TOWER_WIDTH / 2;
   const halfD = TOWER_DEPTH / 2;
@@ -517,17 +506,7 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean; l
     const topY = DECK_COUNT * DECK_HEIGHT; // 32.0
     // Leave cell [1, 8, -1]'s doorway (X: 3.0..5.0, Y: 32.0..34.5) clear for `D_S01_S02`
     out.push({ min: [-halfW, 0, -halfD - 0.3], max: [halfW, topY, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_low' });
-    if (options.liftRearDeck9 ?? true) {
-      // Split again around LIFT 01's rear doorway; the closed doors fill it with their own collider.
-      const r0 = LIFT_REAR_DOOR_X - LIFT_REAR_DOOR_WIDTH / 2;
-      const r1 = LIFT_REAR_DOOR_X + LIFT_REAR_DOOR_WIDTH / 2;
-      out.push({ min: [-halfW, topY, -halfD - 0.3], max: [r0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_ll' });
-      out.push({ min: [r1, topY, -halfD - 0.3], max: [3.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_l' });
-      out.push({ min: [r0, topY + LIFT_REAR_DOOR_HEIGHT, -halfD - 0.3], max: [r1, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_lift_lintel' });
-      out.push({ min: [r0, topY, -halfD - 0.36], max: [r1, topY + LIFT_REAR_DOOR_HEIGHT, -halfD], surface: 'metal', tag: 'stairwell:lift_rear_doors' });
-    } else {
-      out.push({ min: [-halfW, topY, -halfD - 0.3], max: [3.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_l' });
-    }
+    out.push({ min: [-halfW, topY, -halfD - 0.3], max: [3.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_l' });
     out.push({ min: [5.0, topY, -halfD - 0.3], max: [halfW, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_top_r' });
     out.push({ min: [3.0, topY + 2.5, -halfD - 0.3], max: [5.0, TOWER_CEILING_Y, -halfD], surface: 'concrete', tag: 'stairwell:wall_n_lintel' });
   } else {
@@ -729,40 +708,12 @@ export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
 }
 
 /** Build the canonical 8-deck, 12m x 12m open-grate switchback Main Stairwell tower. */
-/**
- * LIFT 01's closed rear doors on Deck 9, seen from the Conservatory lift lobby (north face of the North wall): a steel
- * frame, two brushed leaves (`lift01_rear_door_l` / `_r`, which slide apart along X when pried) and a hazard sill.
- * Uses the tower's materials only, so the tower's dispose frees its geometry.
- */
-function buildLiftRearDoors(baseY: number, frame: THREE.Material, leaf: THREE.Material, hazard: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  g.name = 'lift01_rear_doors';
-  const z = -TOWER_DEPTH / 2 - 0.14;
-  const w = LIFT_REAR_DOOR_WIDTH;
-  const h = LIFT_REAR_DOOR_HEIGHT;
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, zz: number, name?: string): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, y, zz);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    if (name) mesh.name = name;
-    g.add(mesh);
-    return mesh;
-  };
-  for (const s of [-1, 1]) add(slab(0.14, h + 0.14, 0.12, 1), frame, LIFT_REAR_DOOR_X + s * (w / 2 + 0.07), baseY + (h + 0.14) / 2, z - 0.06);
-  add(slab(w + 0.28, 0.14, 0.12, 1), frame, LIFT_REAR_DOOR_X, baseY + h + 0.07, z - 0.06);
-  add(slab(w + 0.28, 0.03, 0.2, 1), hazard, LIFT_REAR_DOOR_X, baseY + 0.015, z - 0.1);
-  for (const s of [-1, 1]) add(slab(w / 2 - 0.01, h - 0.02, 0.06, 1), leaf, LIFT_REAR_DOOR_X + (s * w) / 4, baseY + h / 2, z - 0.03, s < 0 ? 'lift01_rear_door_l' : 'lift01_rear_door_r');
-  return g;
-}
-
 export function buildStairwellTower(options: StairwellTowerOptions = {}): StairwellTower {
   const m = options.materials;
   const shadowDeckSet = new Set(options.shadowDecks ?? [1, 2, 3]);
   const includeLobbyHeroLight = options.includeLobbyHeroLight ?? true;
   const createLights = options.createLights ?? true;
   const exitOpeningDeck9 = options.exitOpeningDeck9 ?? false;
-  const liftRearDeck9 = exitOpeningDeck9 && (options.liftRearDeck9 ?? true);
   const includeFloor = options.includeFloor ?? true;
   const includeCeiling = options.includeCeiling ?? true;
   const includeDeck1Bulkhead = options.includeDeck1Bulkhead ?? false;
@@ -890,18 +841,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   for (let course = 0; course < DECK_COUNT + 1; course++) {
     const cy = course * DECK_HEIGHT;
     // North wall (inner face at Z = -6.00; on Deck 9 course===8 with exitOpeningDeck9, leave X: 2..6 open for D_S01_S02!)
-    if (exitOpeningDeck9 && course === DECK_COUNT && liftRearDeck9) {
-      // X: -6 .. +2 around LIFT 01's rear doorway (r0..r1, 0..2.4 m); the upper band runs on over it.
-      const r0 = LIFT_REAR_DOOR_X - LIFT_REAR_DOOR_WIDTH / 2;
-      const r1 = LIFT_REAR_DOOR_X + LIFT_REAR_DOOR_WIDTH / 2;
-      addBandedWallCourse(r0 + halfW, cy, (r0 - halfW) / 2, -halfD - 0.07, 0, 0, 1);
-      addBandedWallCourse(2.0 - r1, cy, (r1 + 2.0) / 2, -halfD - 0.07, 0, 0, 1);
-      const lintel = new THREE.Mesh(slab(LIFT_REAR_DOOR_WIDTH, 4.0 - LIFT_REAR_DOOR_HEIGHT, 0.14, 1), wallUpperMat);
-      lintel.position.set(LIFT_REAR_DOOR_X, cy + LIFT_REAR_DOOR_HEIGHT + (4.0 - LIFT_REAR_DOOR_HEIGHT) / 2, -halfD - 0.07);
-      lintel.receiveShadow = true;
-      root.add(lintel);
-      root.add(buildLiftRearDoors(cy, darkSteel, brushedSteel, hazardMat));
-    } else if (exitOpeningDeck9 && course === DECK_COUNT) {
+    if (exitOpeningDeck9 && course === DECK_COUNT) {
       addBandedWallCourse(8.0, cy, -2.0, -halfD - 0.07, 0, 0, 1); // X: -6 .. +2 (cell [1, 8, -1] is X: +2 .. +6)
     } else {
       addBandedWallCourse(TOWER_WIDTH, cy, 0, -halfD - 0.07, 0, 0, 1);

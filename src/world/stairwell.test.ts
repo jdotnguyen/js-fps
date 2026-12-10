@@ -91,8 +91,9 @@ test('the rooms around the dome adjoin without gaps or overlaps, and the relay s
   assert.ok(!level.rooms.some((r) => roomContains(r, [buoy.pos.x, buoy.pos.y, buoy.pos.z])), 'the buoy rises outside the station');
 });
 
-// ep03-conservatory-overhaul D8 (task 3.4): the lift lobby reaches the dome walkway, and the walkway the forest floor.
-test('the lift lobby is nav-reachable to the dome walkway and down a ramp to the clearing', async () => {
+// ep03-conservatory-overhaul D8, D15: the walkway outside the lift reaches the rest of the dome and the forest floor,
+// while the lift's shut doors keep the shaft behind them out of reach.
+test('the walkway outside the lift is nav-reachable to the dome and down a ramp to the clearing', async () => {
   const g = globalThis as { document?: unknown; Path2D?: unknown };
   const prevDoc = g.document;
   const prevPath = g.Path2D;
@@ -120,14 +121,16 @@ test('the lift lobby is nav-reachable to the dome walkway and down a ramp to the
       assert.ok(a, `anchor ${id}`);
       return { x: a.pos.x, y: a.pos.y, z: a.pos.z };
     };
-    const from = p('lift_lobby_mid');
-    assert.equal(built.roomAt(new THREE.Vector3(from.x, from.y + 0.5, from.z))?.data.id, 'C00_lift_lobby');
-    for (const to of ['lift_lobby_exit', 'cons_entry', 'cons_exit', 'cons_clearing', 'cons_bench']) {
+    const shaft = p('lift_lobby_mid');
+    assert.equal(built.roomAt(new THREE.Vector3(shaft.x, shaft.y + 0.5, shaft.z))?.data.id, 'C00_lift_lobby');
+    const from = p('lift_lobby_exit');
+    assert.ok(!nav.direct(from, shaft, 0.3), 'the lift doors are shut');
+    for (const to of ['cons_entry', 'cons_exit', 'cons_clearing', 'cons_bench']) {
       const path = nav.findPath(from, p(to), { radius: 0.3 });
-      assert.ok(path && path.length >= 1, `lift lobby -> ${to} reachable on the navmesh`);
+      assert.ok(path && path.length >= 1, `lift doors -> ${to} reachable on the navmesh`);
     }
-    // The exterior hull leaves the ways through open: the lobby's arch and the lift's rear doors behind it, seen from the
-    // dome's walkway, and the airlock's north end onto the Skybridge (both join rooms that are outside the hull).
+    // The exterior hull leaves the ways through open: the lift's doorway into the shaft head, and the airlock's north end
+    // onto the Skybridge (both join rooms that are outside the hull).
     built.group.updateMatrixWorld(true);
     const hull = built.group.getObjectByName('station-hull')!;
     const plates = (a: [number, number, number], b: [number, number, number]): number => {
@@ -135,7 +138,7 @@ test('the lift lobby is nav-reachable to the dome walkway and down a ramp to the
       const dir = new THREE.Vector3(...b).sub(from);
       return new THREE.Raycaster(from, dir.clone().normalize(), 0, dir.length()).intersectObject(hull, true).length;
     };
-    assert.equal(plates([-4, 33.6, -14], [-2.85, 33.4, -5.5]), 0, 'no hull plate between the dome and the lift doors');
+    assert.equal(plates([-4, 33.6, -14], [-4, 33.4, -7]), 0, 'no hull plate between the dome and the shaft head');
     assert.equal(plates([4, 33.6, -71], [4, 33.6, -78]), 0, 'no hull plate between the airlock and the Skybridge');
     // The walkway is at deck level and the forest floor 1.2 m below it.
     assert.equal(built.roomAt(new THREE.Vector3(4, 30.8 + 0.5, -40))?.data.id, 'C01_conservatory', 'the sunken forest floor is in the dome');

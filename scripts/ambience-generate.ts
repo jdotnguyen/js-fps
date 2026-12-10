@@ -2735,6 +2735,43 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     mono: true,
     loopCrossfade: 0.5,
   },
+  // The dome's nature speakers (D15): recorded birdsong and woodland played through small PA boxes until the first bang.
+  {
+    id: 'consSpeakerBirdsA',
+    file: 'emitter-cons-speaker-birds-1.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 22,
+    promptInfluence: 0.5,
+    prompt:
+      'seamless loop of gentle woodland songbirds on a calm spring morning, a few different small birds chirping and whistling one after another with quiet pauses between phrases, close and clear nature field recording, no wind, no water, no insects, no music, no voices, no traffic',
+    mono: true,
+    loopCrossfade: 1,
+  },
+  {
+    id: 'consSpeakerBirdsB',
+    file: 'emitter-cons-speaker-birds-2.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 22,
+    promptInfluence: 0.5,
+    prompt:
+      'seamless loop of a single blackbird singing a slow melodic fluted song in a quiet garden, answered now and then by a distant warbler, long pauses, close and clear nature field recording, no wind, no water, no music, no voices, no traffic',
+    mono: true,
+    loopCrossfade: 1,
+  },
+  {
+    id: 'consSpeakerWoodland',
+    file: 'emitter-cons-speaker-woodland.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 22,
+    promptInfluence: 0.45,
+    prompt:
+      'seamless loop of a soft woodland background, a light breeze moving through leaves and a small brook trickling over stones, very gentle and even, calm nature field recording, no birds, no footsteps, no music, no voices, no thunder, constant texture',
+    mono: true,
+    loopCrossfade: 1,
+  },
   // ---- Episode 3's Main Stairwell, the Deck 1 bulkhead countdown (openspec ep03-stairwell-overhaul D7): src/audio/sounds/stairwell.ts ----
   {
     id: 'stairBulkheadHit1',

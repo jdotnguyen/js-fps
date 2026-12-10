@@ -1,10 +1,10 @@
 {
   "id": "C00_lift_lobby",
-  "name": "Conservatory Lift Lobby",
+  "name": "LIFT 01 Shaft Head",
   "area": "conservatory",
   "palette": "dock",
   "height": 4.0,
-  "visibleFrom": ["C01_conservatory", "S01"],
+  "visibleFrom": ["C01_conservatory"],
   "atmosphere": {
     "fog": "#0d1a16",
     "fogDensity": 0.012,
@@ -16,19 +16,18 @@
   "layout": {
     "cells": [[-1, -2]],
     "deck": 8,
-    "open": ["-1,-2,n", "-1,-2,s"],
+    "open": ["-1,-2,n"],
     "floor": "floor_tiles",
     "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "fixtures": [[-1, -2]]
+    "fixtures": []
   },
-  "lights": [
-    { "id": "cons_lobby_l0", "slot": 0, "pattern": "steady", "color": "#ffe2b0", "intensity": 90, "range": 11, "shadow": true, "backupScale": 1, "ownColor": true }
+  "props": [
+    { "kit": "lift_shaft_head", "pos": [-4.0, 32.0, -8.0], "rot": 0 }
   ],
-  "props": [],
   "anchors": [
-    { "id": "lift_lobby_doors", "pos": [-2.85, 32.0, -7.0], "yaw": 0 },
-    { "id": "lift_lobby_mid", "pos": [-4.0, 32.0, -8.2], "yaw": 0 }
+    { "id": "lift_lobby_doors", "pos": [-4.0, 32.0, -8.6], "yaw": 0 },
+    { "id": "lift_lobby_mid", "pos": [-4.0, 32.0, -9.6], "yaw": 0 }
   ]
 }

@@ -111,7 +111,7 @@ function hash2(x: number, z: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function vnoise(x: number, z: number, seed: number): number {
+export function vnoise(x: number, z: number, seed: number): number {
   const ix = Math.floor(x);
   const iz = Math.floor(z);
   let fx = x - ix;
@@ -147,14 +147,18 @@ export interface SeabedOptions {
   /** Grid spacing (m). */
   step?: number;
   seed?: number;
+  /** A ground of its own shape (the Conservatory's shelf) instead of the station's sea floor. */
+  height?: (x: number, z: number) => number;
+  /** Leave out the quads whose centre this refuses (the hole under a dome, the cells a room stands in). */
+  keep?: (x: number, z: number) => boolean;
 }
 
 export interface Seabed {
   group: THREE.Group;
   /** Ground height at a world (x, z) inside the covered area. */
   heightAt(x: number, z: number): number;
-  /** Rock placements (x, z, yaw, scale); added as instances once the model is loaded. */
-  addRocks(placements: ReadonlyArray<{ x: number; z: number; yaw: number; scale: number }>): void;
+  /** Rock placements (x, z, yaw, scale, and how deep it sits as a share of its scale, 0.15 unless given); added as instances once the model is loaded. */
+  addRocks(placements: ReadonlyArray<{ x: number; z: number; yaw: number; scale: number; sink?: number }>): void;
 }
 
 /** One heightfield over the given area. Builds at once, with or without the GLB. */
@@ -173,7 +177,7 @@ export function createSeabed(o: SeabedOptions): Seabed {
       const k = j * (nx + 1) + i;
       const x = o.minX + i * step;
       const z = o.minZ + j * step;
-      const y = seabedHeight(x, z, o.distance(x, z), seed);
+      const y = o.height ? o.height(x, z) : seabedHeight(x, z, o.distance(x, z), seed);
       heights[k] = y;
       pos.set([x, y, z], k * 3);
       uv.set([x / TEXTURE_TILE, z / TEXTURE_TILE], k * 2);
@@ -182,6 +186,7 @@ export function createSeabed(o: SeabedOptions): Seabed {
   const index: number[] = [];
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
+      if (o.keep && !o.keep(o.minX + (i + 0.5) * step, o.minZ + (j + 0.5) * step)) continue;
       const a = j * (nx + 1) + i;
       const b = a + 1;
       const c = a + nx + 1;
@@ -216,7 +221,7 @@ export function createSeabed(o: SeabedOptions): Seabed {
     return h(i, j) * (1 - u) * (1 - v) + h(i + 1, j) * u * (1 - v) + h(i, j + 1) * (1 - u) * v + h(i + 1, j + 1) * u * v;
   };
 
-  const rockPlacements: Array<{ x: number; z: number; yaw: number; scale: number }> = [];
+  const rockPlacements: Array<{ x: number; z: number; yaw: number; scale: number; sink?: number }> = [];
   const buildRocks = (): void => {
     if (!source || !rockPlacements.length) return;
     const src = source;
@@ -232,7 +237,7 @@ export function createSeabed(o: SeabedOptions): Seabed {
       const k = n % src.rocks.length;
       buckets[k]!.push(
         new THREE.Matrix4().compose(
-          new THREE.Vector3(p.x, heightAt(p.x, p.z) - 0.15 * p.scale, p.z),
+          new THREE.Vector3(p.x, heightAt(p.x, p.z) - (p.sink ?? 0.15) * p.scale, p.z),
           new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw),
           new THREE.Vector3(p.scale, p.scale, p.scale),
         ),

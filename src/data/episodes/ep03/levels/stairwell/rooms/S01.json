@@ -5,7 +5,7 @@
   "palette": "dock",
   "hull": false,
   "height": 36.0,
-  "visibleFrom": ["S02_vestibule", "C00_lift_lobby"],
+  "visibleFrom": ["S02_vestibule"],
   "atmosphere": {
     "fog": "#020406",
     "fogDensity": 0.032,

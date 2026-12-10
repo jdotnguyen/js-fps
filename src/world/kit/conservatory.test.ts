@@ -1,16 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
+import { Rng } from '../../core/rng.ts';
+import type { Materials } from '../../render/materials.ts';
 import { DEFAULT_MOTOR, jumpApex } from '../../actors/motor.ts';
 import { CollisionWorld } from '../collision.ts';
 import {
   annulusBoxes,
+  CONSERVATORY_PROPS,
   conservatoryDomeCollision,
   conservatoryDomeWaypoints,
   DOME_DOORWAYS,
   DOME_LIGHT_SLOTS,
+  DOME_PADS,
   DOME_RADIUS,
   FOREST_FLOOR_Y,
   KERB_HEIGHT,
+  LIFT_DOORS,
+  liftDoorCollision,
+  PAD_HEIGHT,
+  WALKWAY_INNER_RADIUS,
   WALKWAY_Y,
 } from './conservatory.ts';
 import { readLevel } from '../../data/levels/readLevel.ts';
@@ -102,4 +111,66 @@ test('the dome lights fit every fill pool and only the sun is shadowed', () => {
   assert.ok(lights.length <= RENDER_TIERS.low.fillLights, `${lights.length} pooled lights, Low pool ${RENDER_TIERS.low.fillLights}`);
   assert.deepEqual(lights.filter((l) => l.shadow).map((l) => l.id), ['cons_sun']);
   assert.ok(lights.filter((l) => (l.priority ?? 0) > 0).every((l) => l.shadow));
+});
+
+// D15: the machinery stands on raised pads a player walks onto without a jump.
+test('every machinery pad is a step up from the soil and inside the forest', () => {
+  assert.ok(PAD_HEIGHT < DEFAULT_MOTOR.stepHeight, 'a pad is no more than a step');
+  for (const p of DOME_PADS) for (const x of [p.minX, p.maxX]) for (const z of [p.minZ, p.maxZ]) assert.ok(Math.hypot(x, z) < 25.7, `pad ${p.id} runs under the walkway`);
+});
+
+const piece = (id: string) => CONSERVATORY_PROPS.find((p) => p.id === id)!.generate({}, new Rng('t'), {} as Materials);
+
+// D15: LIFT 01's doors are shut in the dome wall until the Stalker forces them: closed, nobody passes the lobby's bay;
+// forced, the doorway is open.
+test('the lift doors close the lobby bay until they are forced open', () => {
+  const closed = [...conservatoryDomeCollision(), ...liftDoorCollision()];
+  const blocked = (boxes: ReadonlyArray<{ min: readonly number[]; max: readonly number[] }>, x: number): boolean =>
+    boxes.some((b) => b.min[0]! <= x && b.max[0]! >= x && b.max[2]! > 28 && b.min[2]! < 30 && b.min[1]! < 1.5 && b.max[1]! > 1.5);
+  for (let x = -9.9; x <= -6.1; x += 0.05) assert.ok(blocked(closed, x), `a gap beside the lift doors at x ${x.toFixed(2)}`);
+  for (let x = LIFT_DOORS.x - 0.9; x <= LIFT_DOORS.x + 0.9; x += 0.05) assert.ok(!blocked(conservatoryDomeCollision(), x), `the doorway is walled at x ${x.toFixed(2)}`);
+
+  const dome = piece('conservatory_dome');
+  const doors = dome.colliders.slice(conservatoryDomeCollision().length);
+  assert.equal(doors.length, liftDoorCollision().length);
+  const enabled = (): boolean[] => doors.map((b) => b.enabled !== false);
+  const emit = (open: boolean): void => {
+    for (const l of dome.listeners ?? []) if (l.event === 'conservatory:lift_doors') l.fn({ open });
+  };
+  assert.ok(enabled().every(Boolean), 'the doors start shut');
+  emit(true);
+  assert.ok(enabled().every((e) => !e), 'forced open, they let the Stalker through');
+  emit(false);
+  assert.ok(enabled().every(Boolean), 'a reset shuts them');
+  for (const name of ['lift01_door_l', 'lift01_door_r']) assert.ok(dome.object.getObjectByName(name), `the encounter slides ${name}`);
+});
+
+// D15: the rock shelf the floodlights show stays outside the dome, and out of the stairwell, vestibule and lift shaft
+// that stand behind its south wall (piece space: world x -6..6, z -10..6).
+test('the shelf outside never shows inside a room', () => {
+  const ground = piece('conservatory_dome').object.getObjectByName('seabed-ground') as THREE.Mesh;
+  const pos = ground.geometry.getAttribute('position');
+  const index = ground.geometry.index!;
+  assert.ok(index.count > 3000, 'the shelf is built');
+  for (let i = 0; i < index.count; i++) {
+    const v = index.getX(i);
+    const x = pos.getX(v);
+    const z = pos.getZ(v);
+    assert.ok(Math.hypot(x, z) > WALKWAY_INNER_RADIUS, 'the shelf runs under the forest');
+    assert.ok(!(x > -10 && x < 2 && z > 30), `the shelf runs into the stairwell at (${x}, ${z})`);
+  }
+});
+
+// D15: the birds are a tape: the speakers play with the breather's music and stop with it.
+test('the nature speakers play only while the calm music does', () => {
+  const speaker = piece('nature_speaker');
+  const loop = speaker.soundLoops![0]!;
+  const music = (on: boolean): void => {
+    for (const l of speaker.listeners ?? []) if (l.event === 'conservatory:calm_music') l.fn({ on });
+  };
+  assert.equal(loop.active!(), false, 'silent before the player enters');
+  music(true);
+  assert.equal(loop.active!(), true);
+  music(false);
+  assert.equal(loop.active!(), false, 'the first bang silences them');
 });

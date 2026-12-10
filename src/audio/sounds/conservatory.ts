@@ -24,6 +24,11 @@ export const samples = {
   conservatoryRadioStatic: 'assets/audio/ambience/oneshot-cons-radio-static.mp3',
   /** Warm humid air hissing through the dome door's seals, a mono loop for the `S02_vestibule` emitter. */
   conservatoryWarmAirHiss: 'assets/audio/ambience/emitter-cons-warm-air-hiss.mp3',
+  /** The dome's nature speakers (`nature_speaker`, D15): two birdsong tracks and a woodland bed, mono loops cut off at the first bang. */
+  conservatorySpeakerBirdsA: 'assets/audio/ambience/emitter-cons-speaker-birds-1.mp3',
+  conservatorySpeakerBirdsB: 'assets/audio/ambience/emitter-cons-speaker-birds-2.mp3',
+  // Raised after generation to sit under the birds: volume=13dB,alimiter=limit=-4dB:attack=5:release=80:level=false
+  conservatorySpeakerWoodland: 'assets/audio/ambience/emitter-cons-speaker-woodland.mp3',
   /** The breather's calm music, a 61 s stereo loop (ElevenLabs music, tail crossfaded into its head); fades out at the first bang. */
   conservatoryCalmMusic: 'assets/audio/music/conservatory-calm-loop.mp3',
 };

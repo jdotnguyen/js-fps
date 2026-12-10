@@ -6,7 +6,8 @@
 Episode 3's Conservatory (`C01_conservatory`) SHALL connect north of `S02_vestibule` at Deck 9 (`y = 32 m`) as one
 circular ocean-glass dome 60 m across (floor radius 30 m), lit brightly and warmly by one large overhead grow light. A
 raised perimeter walkway with handrails SHALL ring the room, and a dense forest of trees and undergrowth with walkable
-gaps and several benches SHALL fill the floor inside it.
+gaps SHALL fill the floor inside it. Its wall SHALL be solid below the waist and in a band where it meets the glass cap,
+and clear glass elsewhere. Benches SHALL stand on the paved circle at its centre, facing the middle.
 
 #### Scenario: Stepping from the stairwell vestibule into the bright forest dome
 - **WHEN** the player opens `D_S02_C01` and walks from `S02_vestibule` into `C01_conservatory`
@@ -18,7 +19,15 @@ gaps and several benches SHALL fill the floor inside it.
 
 #### Scenario: The sea shows through the glass
 - **WHEN** the player looks out through the dome glass from the walkway
-- **THEN** the dark sea is visible beyond it, with exterior floodlight beams picking out moving fish (browser check: `?jump=conservatory`)
+- **THEN** the water is black, floodlight beams without drifting flakes light a rock shelf that fades into the dark, and no edge of the ground shows (browser check: `?jump=conservatory`)
+
+#### Scenario: The trees keep off the ways through
+- **WHEN** the forest is planted
+- **THEN** no tree's roots reach a path, ramp or machinery pad, no low limb passes the walkway's rail, and no crown passes the glass
+
+#### Scenario: Machinery stands on a floor of its own
+- **WHEN** the player walks up to the console, the O2 tank or the irrigation valve
+- **THEN** each stands on a raised pad joined to a path, low enough to step onto
 
 #### Scenario: Walking room between the trees
 - **WHEN** the forest is built
@@ -83,6 +92,22 @@ open from inside.
 #### Scenario: The radio call sounds from Giles's radio
 - **WHEN** Giles hails the others during the climb
 - **THEN** his call and the static reply play from his radio's position in the room, not in the player's ear
+
+### Requirement: The lift stands shut until it is forced
+`LIFT 01`'s doors SHALL stand shut in the dome wall, in line with the ramp and path before them, until the Stalker forces
+them. The shaft behind them SHALL be dark.
+
+#### Scenario: The lift is shut before the climb
+- **WHEN** the player walks up to the lift during the breather
+- **THEN** its doors are closed and block the way, and neither the sea nor a lit room shows past them
+
+### Requirement: Nature speakers play until the first bang
+PA speakers around the dome SHALL play recorded birdsong and a soft woodland background from where they stand during the
+breather, and SHALL fall silent at the first bang from the lift shaft.
+
+#### Scenario: The first bang silences the birds
+- **WHEN** the lift climb starts
+- **THEN** every nature speaker stops and its pilot lamp goes out, and none plays during `stealth` or after the blast
 
 ### Requirement: Giles splits off and shadows the Stalker during stealth
 During `stealth`, Giles SHALL move on his own, crouched. He SHALL keep between 8 m and 14 m from the Stalker, use cover

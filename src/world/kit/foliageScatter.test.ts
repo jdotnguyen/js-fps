@@ -3,8 +3,10 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { readLevel } from '../../data/levels/readLevel.ts';
 import { Rng } from '../../core/rng.ts';
+import { DOME_RADIUS, WALKWAY_INNER_RADIUS } from './conservatory.ts';
 import {
   applyNearDissolve,
+  clearance,
   disposeScatter,
   NEAR_DISSOLVE,
   scatterMaterial,
@@ -17,8 +19,8 @@ import {
   scatterSpec,
   scatterTrunks,
   thinCards,
+  treeReach,
   TRUNK_GAP,
-  trunkHalf,
   zoneDistance,
   type ScatterSpec,
 } from './foliageScatter.ts';
@@ -57,7 +59,7 @@ test('placements are deterministic from the seed', () => {
 
 // D5: room to walk between trees: every pair of trunk colliders keeps at least TRUNK_GAP between them.
 test('trunk colliders keep a walkable gap between them', () => {
-  const synthetic: ScatterSpec = { layer: 'canopy', seed: 4, count: 200, rMin: 0, rMax: 30, spacing: 0.1, zones: [], fixed: [] };
+  const synthetic: ScatterSpec = { layer: 'canopy', seed: 4, count: 200, rMin: 0, rMax: 30, spacing: 0.1, zones: [], fixed: [], rail: Infinity, rim: Infinity };
   for (const spec of [canopy.spec, synthetic]) {
     const trunks = scatterTrunks(spec, scatterPlacements(spec));
     assert.ok(trunks.length > 20, `${trunks.length} trunks`);
@@ -75,12 +77,27 @@ test('every plant keeps out of its exclusion zones and inside its ring', () => {
   for (const { spec } of specs) {
     const layer = SCATTER_LAYERS[spec.layer];
     for (const pl of scatterPlacements(spec)) {
-      const clear = layer.solid ? trunkHalf(layer, pl) * Math.SQRT2 : layer.kinds[pl.kind]!.radius * pl.scale * 0.6;
+      const clear = clearance(layer, pl);
       if (!pl.fixed) assert.ok(Math.hypot(pl.x, pl.z) + clear <= spec.rMax + 1e-9, `${spec.layer} plant past rMax`);
       for (const z of spec.zones) {
-        assert.ok(zoneDistance(z, pl.x, pl.z) >= clear - 1e-9, `${spec.layer} plant at (${pl.x.toFixed(2)}, ${pl.z.toFixed(2)}) in zone ${JSON.stringify(z)}`);
+        assert.ok(zoneDistance(z, pl.x, pl.z) >= clearance(layer, pl, z) - 1e-9, `${spec.layer} plant at (${pl.x.toFixed(2)}, ${pl.z.toFixed(2)}) in zone ${JSON.stringify(z)}`);
       }
     }
+  }
+});
+
+// D15: the trees that stood in the walkway, and the roots over the paths. Every tree, hand-placed ones too, keeps its
+// root flare off the paths, ramps and pads, its low limbs inside the rail and its crown inside the glass.
+test('no tree reaches onto a path, over the walkway rail or through the glass', () => {
+  const layer = SCATTER_LAYERS.canopy;
+  assert.ok(canopy.spec.zones.some((z) => z.clear), 'the dome marks its paths, ramps and pads clear');
+  assert.ok(canopy.spec.rail <= WALKWAY_INNER_RADIUS && canopy.spec.rim < DOME_RADIUS, 'the forest is bounded by the rail and the glass');
+  for (const pl of scatterPlacements(canopy.spec)) {
+    const at = `${layer.kinds[pl.kind]!.id} at (${pl.x.toFixed(2)}, ${pl.z.toFixed(2)})`;
+    for (const z of canopy.spec.zones) if (z.clear) assert.ok(zoneDistance(z, pl.x, pl.z) >= layer.kinds[pl.kind]!.trunk!.roots * pl.scale - 1e-9, `${at} roots reach ${JSON.stringify(z)}`);
+    const reach = treeReach(layer, pl);
+    assert.ok(reach.limbs <= canopy.spec.rail, `${at} limbs reach ${reach.limbs.toFixed(2)} m, past the rail`);
+    assert.ok(reach.crown <= canopy.spec.rim, `${at} crown reaches ${reach.crown.toFixed(2)} m, into the glass`);
   }
 });
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
-import { CLEARING_RADIUS, DOME_CONSOLE, DOME_IRRIGATION_VALVE, DOME_O2_MANIFOLD, DOME_PATHS, DOME_RAMPS, RAMP_RUN, RAMP_WIDTH } from './conservatory.ts';
+import { CLEARING_RADIUS, DOME_PADS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, RAMP_WIDTH } from './conservatory.ts';
 import { IMPORTED_PROPS } from './importedProps.ts';
 import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } from './types.ts';
 
@@ -15,7 +15,9 @@ import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } fro
  *
  * Zones (`exclude`, piece space, metres, `;`-separated): `c x z r` a circle, `r x0 z0 x1 z1` a rectangle, `s ax az bx bz
  * h` a segment `h` either side (a path). `dome: true` adds the Conservatory dome's own (its paths, clearing, ramps and
- * machinery). A plant must keep its footprint (a canopy tree: its trunk collider) out of every zone.
+ * machinery pads). A plant must keep its footprint (a canopy tree: its trunk collider) out of every zone; the dome's own
+ * zones are `clear`, which a canopy tree's whole root flare keeps out of too. `rail` and `rim` keep a canopy tree's low
+ * limbs and its crown inside a circle (the walkway's rail, the glass).
  *
  * Fixed plants (`fixed`, `;`-separated): `kind x z rot scale`, `rot` in degrees.
  *
@@ -37,8 +39,13 @@ export interface ScatterKind {
   scale: readonly [number, number];
   /** Footprint radius at scale 1 (m): spacing and zone clearance for plants that do not collide. */
   radius: number;
-  /** Canopy: half-width of the trunk collider at scale 1 (m), and its height at scale 1. */
-  trunk?: { half: number; height: number };
+  /**
+   * Canopy: the trunk at scale 1 (m), measured from the model. `half` and `height` size its collider; `foot` is where
+   * the trunk stands from the centre of the model's box (these crowns lean metres off their trunks); `sink` buries the
+   * model's flat skirt of beach sand; `roots` is how far the trunk's flare reaches at the ground and `limbs` how far its
+   * limbs do below head height on the walkway; `crown` is the radius of the crown about the box's centre.
+   */
+  trunk?: { half: number; height: number; foot: readonly [number, number]; sink: number; roots: number; limbs: number; crown: number };
   /** At most this many of the model's separate plants are used (the most detailed first). */
   variants: number;
   /** The most triangles one of its plants has (from the model), for the budget. */
@@ -72,9 +79,8 @@ const TREE_LOD = { drop: ['branches'], thin: ['leaves'], keep: 0.4 } as const;
 export const SCATTER_LAYERS: Readonly<Record<ScatterLayerId, ScatterLayer>> = {
   canopy: {
     kinds: [
-      { id: 'island_tree_01', weight: 1, scale: [1.9, 2.5], radius: 3, trunk: { half: 0.3, height: 1.8 }, variants: 1, variantTris: 5379, lod: TREE_LOD },
-      { id: 'island_tree_02', weight: 1, scale: [1.9, 2.5], radius: 3.4, trunk: { half: 0.3, height: 1.8 }, variants: 1, variantTris: 5913, lod: TREE_LOD },
-      { id: 'island_tree_03', weight: 1, scale: [1.8, 2.4], radius: 3.8, trunk: { half: 0.32, height: 1.8 }, variants: 1, variantTris: 5935, lod: TREE_LOD },
+      { id: 'island_tree_01', weight: 1, scale: [1.5, 2.4], radius: 3, trunk: { half: 0.34, height: 1.8, foot: [-0.12, -0.22], sink: 0.1, roots: 0.7, limbs: 1.5, crown: 3.1 }, variants: 1, variantTris: 5379, lod: TREE_LOD },
+      { id: 'island_tree_02', weight: 1, scale: [1.5, 2.4], radius: 3.4, trunk: { half: 0.42, height: 1.8, foot: [0, -1.62], sink: 0.12, roots: 0.8, limbs: 1.5, crown: 3.4 }, variants: 1, variantTris: 5913, lod: TREE_LOD },
     ],
     spacing: 1.6,
     solid: true,
@@ -114,10 +120,12 @@ export const SCATTER_LAYERS: Readonly<Record<ScatterLayerId, ScatterLayer>> = {
  */
 export const SCATTER_BUDGET = { triangles: 900_000, bytes: 36_000_000 } as const;
 
-export type ScatterZone =
+/** `clear`: ground that must stay bare (a path, a ramp, a machine's pad), so a tree's root flare keeps out of it too. */
+export type ScatterZone = { clear?: boolean } & (
   | { kind: 'circle'; x: number; z: number; r: number }
   | { kind: 'rect'; minX: number; minZ: number; maxX: number; maxZ: number }
-  | { kind: 'segment'; ax: number; az: number; bx: number; bz: number; h: number };
+  | { kind: 'segment'; ax: number; az: number; bx: number; bz: number; h: number }
+);
 
 export interface ScatterSpec {
   layer: ScatterLayerId;
@@ -127,6 +135,9 @@ export interface ScatterSpec {
   rMax: number;
   /** Overrides the layer's spacing. */
   spacing: number;
+  /** Canopy: limbs below head height stay inside this radius (the walkway's rail), and crowns inside this one (the glass). */
+  rail: number;
+  rim: number;
   zones: ScatterZone[];
   fixed: Array<{ kind: number; x: number; z: number; rot: number; scale: number }>;
 }
@@ -173,22 +184,20 @@ export function parseZones(spec: string): ScatterZone[] {
 
 /**
  * The Conservatory dome's own zones (piece space of a scatter placed at the dome centre): its stone paths and clearing,
- * the ramps with room at their feet, and the machinery with room to work it.
+ * the ramps with room at their feet, and the machinery's pads with room to work it.
  */
 export function domeZones(): ScatterZone[] {
-  const out: ScatterZone[] = [{ kind: 'circle', x: 0, z: 0, r: CLEARING_RADIUS + 0.4 }];
-  for (const p of DOME_PATHS) out.push({ kind: 'segment', ax: p.from[0], az: p.from[1], bx: p.to[0], bz: p.to[1], h: p.width / 2 + 0.3 });
+  const out: ScatterZone[] = [{ clear: true, kind: 'circle', x: 0, z: 0, r: CLEARING_RADIUS + 0.2 }];
+  for (const p of DOME_PATHS) out.push({ clear: true, kind: 'segment', ax: p.from[0], az: p.from[1], bx: p.to[0], bz: p.to[1], h: p.width / 2 + 0.2 });
   for (const r of DOME_RAMPS) {
     const [dx, dz] = r.dir;
-    const run = RAMP_RUN + 2.2;
-    const half = RAMP_WIDTH / 2 + 0.8;
+    const run = RAMP_RUN + 1.6;
+    const half = RAMP_WIDTH / 2 + 0.5;
     const ex = r.top[0] + dx * run;
     const ez = r.top[1] + dz * run;
-    out.push({ kind: 'rect', minX: Math.min(r.top[0], ex) - (dx === 0 ? half : 0), maxX: Math.max(r.top[0], ex) + (dx === 0 ? half : 0), minZ: Math.min(r.top[1], ez) - (dz === 0 ? half : 0), maxZ: Math.max(r.top[1], ez) + (dz === 0 ? half : 0) });
+    out.push({ clear: true, kind: 'rect', minX: Math.min(r.top[0], ex) - (dx === 0 ? half : 0), maxX: Math.max(r.top[0], ex) + (dx === 0 ? half : 0), minZ: Math.min(r.top[1], ez) - (dz === 0 ? half : 0), maxZ: Math.max(r.top[1], ez) + (dz === 0 ? half : 0) });
   }
-  out.push({ kind: 'circle', x: DOME_CONSOLE.pos[0], z: DOME_CONSOLE.pos[2], r: 3.0 });
-  out.push({ kind: 'circle', x: DOME_O2_MANIFOLD.pos[0], z: DOME_O2_MANIFOLD.pos[2], r: 3.6 });
-  out.push({ kind: 'circle', x: DOME_IRRIGATION_VALVE.pos[0], z: DOME_IRRIGATION_VALVE.pos[2], r: 1.8 });
+  for (const p of DOME_PADS) out.push({ clear: true, kind: 'rect', minX: p.minX - 0.4, minZ: p.minZ - 0.4, maxX: p.maxX + 0.4, maxZ: p.maxZ + 0.4 });
   return out;
 }
 
@@ -215,6 +224,8 @@ export function scatterSpec(p: PieceParams): ScatterSpec {
     rMin: numParam(p, 'rMin', 0),
     rMax: numParam(p, 'rMax', 20),
     spacing: numParam(p, 'spacing', SCATTER_LAYERS[layer].spacing),
+    rail: numParam(p, 'rail', Infinity),
+    rim: numParam(p, 'rim', Infinity),
     zones,
     fixed,
   };
@@ -229,9 +240,21 @@ export function trunkHalf(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind'
   return layer.solid && t ? t.half * pl.scale : 0;
 }
 
-/** How far a plant's footprint must stay from a zone (canopy: the trunk collider's half-diagonal). */
-function clearance(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale'>): number {
-  return layer.solid ? trunkHalf(layer, pl) * Math.SQRT2 : layer.kinds[pl.kind]!.radius * pl.scale * 0.6;
+/** How far a plant's footprint must stay from a zone (canopy: the trunk collider's half-diagonal, or its root flare). */
+export function clearance(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale'>, zone?: ScatterZone): number {
+  if (!layer.solid) return layer.kinds[pl.kind]!.radius * pl.scale * 0.6;
+  const collider = trunkHalf(layer, pl) * Math.SQRT2;
+  return zone?.clear ? Math.max(collider, (layer.kinds[pl.kind]!.trunk?.roots ?? 0) * pl.scale) : collider;
+}
+
+/** How far from the scatter's centre a canopy tree reaches: its limbs below head height, and its crown (0 without a trunk). */
+export function treeReach(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale' | 'x' | 'z' | 'rot'>): { limbs: number; crown: number } {
+  const t = layer.kinds[pl.kind]!.trunk;
+  if (!layer.solid || !t) return { limbs: 0, crown: 0 };
+  // The crown's centre from the trunk's foot, turned by the plant's yaw (as Object3D.rotation.y).
+  const cx = pl.x + (-t.foot[0] * Math.cos(pl.rot) - t.foot[1] * Math.sin(pl.rot)) * pl.scale;
+  const cz = pl.z + (t.foot[0] * Math.sin(pl.rot) - t.foot[1] * Math.cos(pl.rot)) * pl.scale;
+  return { limbs: Math.hypot(pl.x, pl.z) + t.limbs * pl.scale, crown: Math.hypot(cx, cz) + t.crown * pl.scale };
 }
 
 /** True when two plants are far enough apart: the layer's spacing, and for trunks the walkable gap between colliders. */
@@ -254,12 +277,12 @@ export function scatterPlacements(spec: ScatterSpec): ScatterPlacement[] {
   const cell = Math.max(1, spec.spacing * 2);
   const grid = new Map<string, ScatterPlacement[]>();
   const key = (x: number, z: number): string => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
-  const reach = Math.ceil((spec.spacing * 3 + 3 + TRUNK_GAP) / cell);
+  const cells = Math.ceil((spec.spacing * 3 + 3 + TRUNK_GAP) / cell);
   const fits = (pl: ScatterPlacement): boolean => {
     const cx = Math.floor(pl.x / cell);
     const cz = Math.floor(pl.z / cell);
-    for (let i = -reach; i <= reach; i++) {
-      for (let j = -reach; j <= reach; j++) {
+    for (let i = -cells; i <= cells; i++) {
+      for (let j = -cells; j <= cells; j++) {
         for (const o of grid.get(`${cx + i},${cz + j}`) ?? []) if (!apart(layer, spec.spacing, pl, o)) return false;
       }
     }
@@ -289,7 +312,9 @@ export function scatterPlacements(spec: ScatterSpec): ScatterPlacement[] {
     const pl: ScatterPlacement = { kind, x: Math.sin(a) * r, z: Math.cos(a) * r, rot, scale, pick: 0, fixed: false };
     const c = clearance(layer, pl);
     if (r - c < spec.rMin || r + c > spec.rMax) continue;
-    if (spec.zones.some((zn) => zoneDistance(zn, pl.x, pl.z) < c)) continue;
+    if (spec.zones.some((zn) => zoneDistance(zn, pl.x, pl.z) < clearance(layer, pl, zn))) continue;
+    const reach = treeReach(layer, pl);
+    if (reach.limbs > spec.rail || reach.crown > spec.rim) continue;
     if (!fits(pl)) continue;
     pl.pick = pickOf(out.length);
     add(pl);
@@ -500,7 +525,8 @@ function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.
     .sort((a, b) => b.triangles - a.triangles)
     .slice(0, Math.max(1, kind.variants));
   return groups.map((grp, gi) => {
-    const centre = new THREE.Vector3((grp.box.min.x + grp.box.max.x) / 2, grp.box.min.y, (grp.box.min.z + grp.box.max.z) / 2);
+    // Feet at the origin: the middle of the plant's box, or for a tree its trunk (with the sand skirt under the soil).
+    const centre = new THREE.Vector3((grp.box.min.x + grp.box.max.x) / 2 + (kind.trunk?.foot[0] ?? 0), grp.box.min.y + (kind.trunk?.sink ?? 0), (grp.box.min.z + grp.box.max.z) / 2 + (kind.trunk?.foot[1] ?? 0));
     const toFeet = new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z);
     const parts: Part[] = grp.meshes.map(({ mesh, rel }) => ({ geometry: mesh.geometry, material: solid(mesh.material as THREE.Material), offset: toFeet.clone().multiply(rel) }));
     const far: Part[] = [];

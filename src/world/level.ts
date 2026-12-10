@@ -1445,10 +1445,11 @@ export class Level implements World, CaptureHost {
     const oceanZones: OceanZone[] = [];
     room.group.updateMatrixWorld(true);
     for (const child of room.group.children) {
-      const meta = child.userData['oceanZone'] as { width: number; depth: number; flicker?: boolean } | undefined;
+      const meta = child.userData['oceanZone'] as { width: number; depth: number; flicker?: boolean; floodlights?: boolean } | undefined;
       if (!meta) continue;
       oceanMarkers.push(child);
-      this.exteriorWindows.push({ room: r.id, matrix: child.matrixWorld.clone(), width: meta.width, flicker: meta.flicker === true });
+      // `floodlights: false`: a piece that lights its own water (the Conservatory dome) wants the fish, not the hull's lamps.
+      if (meta.floodlights !== false) this.exteriorWindows.push({ room: r.id, matrix: child.matrixWorld.clone(), width: meta.width, flicker: meta.flicker === true });
       this.exteriorRooms.add(r.id);
       oceanZones.push({ matrix: child.matrixWorld.clone(), width: meta.width, depth: meta.depth });
     }

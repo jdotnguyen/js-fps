@@ -238,6 +238,8 @@ colliders, and the placements are deterministic from the seed.
 - **Alternative.** Particle-only mist: does not hide anything at 4 m and costs fill rate.
 
 ### D8: The lift climb and the lift lobby
+- **Changed by D15.** The lobby is now the closed, dark head of the shaft, and the doors stand in the dome wall; the
+  tower keeps a plain wall on Deck 9. The timeline below still holds.
 - **Lobby.** A new one-cell room `C00_lift_lobby` sits in the free strip north of the tower (cell x -1, z -2). It joins
   the back of `LIFT 01` to the dome's south walkway, so the Stalker comes out close to the way the player came in.
 - **Tower changes.** `stairwellTower.ts` gets rear lift doors on Deck 9 facing the lobby. Their front doors on the shaft
@@ -294,6 +296,27 @@ Giles's line. A new jump `stairwell_top` restores `collapsed` and lands at `cp_s
   no light and stays dormant until `fire:ignite`, including after `level:reset`.
 - **Restore.** The session emits `conservatory:restore` for the Conservatory checkpoints and the jumps `conservatory`,
   `conservatory_lift`, `conservatory_stealth` and `conservatory_clear`, as it already does for `stairwell` and `relay`.
+
+### D15: Second look at the dome: black water, a closed lift, clear paths
+From the user's playtest of the rebuilt dome.
+- **Water.** The teal came from the panes' tint and sheen, so the glass is now near-black and almost clear. The flakes
+  were marine snow drawn on floodlight beams: the dome's fish zones also counted as station windows, so each got the
+  hull's snowy lamps. A zone can now say `floodlights: false`, and the dome's own beams carry no snow.
+- **Ground outside.** The station's sea floor is 36 m below this deck, beyond any lamp. The dome gets its own rock shelf:
+  about 3.6 m below the deck at the glass, climbing 3 m to a ridge some 12 m out so it shows over the waist panels from
+  the walkway, then falling into the dark. It drops away to the north, so the Skybridge still crosses open water.
+- **Wall.** Solid panels to 1.0 m, glass above, and a solid band where the knee wall meets the cap. The bays beside the
+  doorways are solid to the band.
+- **Lift.** The tower's rear doors stood off the lobby's centre behind an open arch, so the room and the sea showed past
+  them. The doors now stand in the dome wall, shut, centred on their ramp and path, with a near-black shaft head behind.
+  The dome owns their colliders and opens them on `conservatory:lift_doors`.
+- **Trees.** Plants were centred on their crowns, up to 4 m from their trunks. They are now centred on the trunk foot,
+  with the sand skirt sunk. Roots keep off paths, ramps and pads, low limbs stay inside the rail (`rail`) and crowns
+  inside the glass (`rim`). `island_tree_03`, a mangrove on a 14 m2 sand slab, is no longer planted.
+- **Machinery.** The console, tank and valve stand on raised concrete pads (0.15 m, a step) in a steel frame, each with a
+  stone spur to the path. Loose cylinders stand strapped in a rack.
+- **Benches.** Four, on the paved circle, facing its middle.
+- **Birdsong.** Six PA speakers play recorded birds and woodland while the calm music plays. They die with the first bang.
 
 ## Risks / Trade-offs
 
