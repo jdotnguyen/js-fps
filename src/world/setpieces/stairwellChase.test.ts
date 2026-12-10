@@ -519,3 +519,27 @@ test('every sound the chase plays is one it lists, and its music stops on a catc
   for (const s of sounds) assert.ok((STAIRWELL_CHASE_SOUNDS as readonly string[]).includes(s), `${s} is listed`);
   inst.dispose();
 });
+
+test('a debug jump off Deck 1 mid-hold lets Giles go, stops the alarm and makes the door whole; a breach always sends him', () => {
+  const { level, events } = fakeLevel(true);
+  const lead: boolean[] = [];
+  const alarm: boolean[] = [];
+  const integrity: number[] = [];
+  events.on('stairwell:giles_lead', (e) => lead.push(e.on));
+  events.on('stairwell:alarm', (e) => alarm.push(e.on));
+  events.on('stairwell:door_integrity', (e) => integrity.push(e.integrity));
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  // The jump's level runs a moment with the player at the foot, then lands in the dome.
+  for (let i = 0; i < 8; i++) inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
+  assert.deepEqual(lead, [true]);
+  assert.deepEqual(alarm, [true]);
+  inst.update?.(0.05, { x: 4, y: 32, z: -12.2 });
+  assert.deepEqual(lead, [true, false], 'Giles is let go');
+  assert.deepEqual(alarm, [true, false], 'the alarm stops');
+  assert.equal(integrity.at(-1), DOOR_START_INTEGRITY);
+  for (let i = 0; i < 300; i++) inst.update?.(0.05, { x: 4, y: 32, z: -12.2 });
+  assert.deepEqual(lead, [true, false], 'and stays let go');
+  events.emit('stairwell:deck2_reached', {});
+  assert.equal(lead.at(-1), true, 'a breach sends him up');
+  inst.dispose();
+});

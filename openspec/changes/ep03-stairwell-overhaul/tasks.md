@@ -36,3 +36,11 @@
 - [x] 6.6 Make and wire the chase cue (from its head on the breach, louder as the Stalker closes, cut when Flight 8B shears) and the Deck 9 drone; credit nothing generated, pass `npm run audio:audit`
 - [ ] 6.7 Browser pass of the whole climb, `stairwell_climb` and `stairwell_top`, with `?physics=off` and reduced flashing and motion; update `docs/PLAYTEST.md`
 
+## 7. Third Playtest: Step Weight, Cue Level, Yelled Barks & Cross-Session Findings (D8)
+
+- [x] 7.1 Layer Freight Storage's bound concrete thump under each of the Stalker's footfalls in the chase, steps without shaft echo
+- [x] 7.2 Raise the chase cue to 2.6-3.8 and the drone to 2.2, and measure the music bus against the effects bus in the browser
+- [x] 7.3 Retake the five chase barks as full-voice yelling, one line a request, three takes each (two, and three of `chase_giles_01`: the quota ran out); ship the strongest, keep the rest in `previews/vo-batches/ep03-stairwell-overhaul/barks/`, record them in `docs/voice-casting-standard.md`
+- [x] 7.4 Mark the deck lamp slots `fill` so they light on Low, with a test that every coned stairwell lamp may fill
+- [x] 7.5 End a hold the player has left two decks up without a breach (Giles let go, alarm off, door whole), a breach always sending Giles, with a test
+- [x] 7.6 Spell the climb's objective "Main Stairwell: Climb to The Conservatory" (`placeNames.test.ts`)

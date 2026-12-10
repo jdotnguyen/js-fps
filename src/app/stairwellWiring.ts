@@ -74,10 +74,12 @@ const ALARM_AT = { x: -5.4, y: 3.3, z: -1.6 } as const;
 const ALARM_GAIN = 0.55;
 /**
  * The chase cue (D7): its gain with the Stalker far behind and on the player's heels, its fade in, and how fast it rides
- * between them. The drone after the fall, its gain and fade in; and the fade out of either when it stops.
+ * between them. The drone after the fall, its gain and fade in; and the fade out of either when it stops. The music bus
+ * sits at 0.3 (`BUS_BASE_LEVELS`) and the adaptive scores play at level 4.5-5 over it: these sit with them, above the
+ * chase's booms and roars, not 20 dB under them as first set.
  */
-export const CHASE_MUSIC = { low: 0.32, high: 0.62, fadeIn: 0.4, ride: 0.6 } as const;
-export const AFTERMATH_MUSIC = { gain: 0.34, fadeIn: 2.5 } as const;
+export const CHASE_MUSIC = { low: 2.6, high: 3.8, fadeIn: 0.4, ride: 0.6 } as const;
+export const AFTERMATH_MUSIC = { gain: 2.2, fadeIn: 2.5 } as const;
 const MUSIC_FADE_OUT = 2.0;
 
 /** Cutoff (Hz) of the ringing near-silence after the Flight 8B fall: dull enough to read as ears ringing, speech stays clear. */
@@ -150,7 +152,9 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
         occlude: false,
       });
       // Add a band-limited vertical shaft echo copy for roars and heavy metallic impacts
-      if (pos && (isStalker || cue.sound === 'concourseMetalTear' || cue.sound === 'floodDoorSlam' || cue.sound === 'stairwellBulkheadHit' || cue.sound === 'stairwellBreachBoom')) {
+      // A step is heard clean: delayed, low-passed copies would smear each thud (as in Freight Storage).
+      const isStep = cue.sound.startsWith('stalkerStep');
+      if (pos && !isStep && (isStalker || cue.sound === 'concourseMetalTear' || cue.sound === 'floodDoorSlam' || cue.sound === 'stairwellBulkheadHit' || cue.sound === 'stairwellBreachBoom')) {
         audio.play(cue.sound, {
           bus: 'sfx',
           position: new THREE.Vector3(pos.x * 0.5, pos.y + 6.0, pos.z * 0.5),

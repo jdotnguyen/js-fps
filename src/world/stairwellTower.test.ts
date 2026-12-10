@@ -9,6 +9,7 @@ import { createMaterials, disposeMaterials } from '../render/materials.ts';
 import { CollisionWorld } from './collision.ts';
 import { loadLevel } from './level.ts';
 import { KitRegistry } from './registry.ts';
+import { Rng } from '../core/rng.ts';
 import {
   CLEAR_HEADROOM,
   COLLAPSIBLE_FLIGHT_B_DECKS,
@@ -187,6 +188,11 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
       assert.equal(level.setLight(`stair_d${d}_a`, 'off'), true, `stair_d${d}_a missing in built level`);
       assert.equal(level.setLight(`stair_d${d}_a`, 'steady'), true);
     }
+    // Every lamp lights on every tier: a coned slot with no shadow spot (all of them on Low) lights only if it may fill.
+    const towerOut = registry.create('stairwell_tower', {}, new Rng(1), mats);
+    const coned = towerOut.lightSlots.filter((l) => l.cone !== undefined);
+    assert.ok(coned.length >= DECK_COUNT * 3, 'the deck lamps are coned');
+    for (const l of coned) assert.equal(l.fill, true, `the lamp at ${l.pos.join(', ')} may light as a fill`);
     // The collapsible flights and the riser boxes' parts are lifted out of the tower to latch: each is put back in the scene
     // (ep03-stairwell-overhaul D7, the flights once missing). The level's group is what the session adds to the scene.
     for (const cd of COLLAPSIBLE_FLIGHT_B_DECKS) {

@@ -1,6 +1,6 @@
 {
   "obj_stairwell_climb": {
-    "title": "Main Stairwell: Climb to the Conservatory",
+    "title": "Main Stairwell: Climb to The Conservatory",
     "required": true,
     "area": "stairwell",
     "target": "door:D_S01_S02",

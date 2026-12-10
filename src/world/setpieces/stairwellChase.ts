@@ -49,6 +49,7 @@ export const STAIRWELL_CHASE_SOUNDS = [
   'stalkerCatchRoar',
   'stalkerHandSlamMetal',
   'stalkerStepGrate',
+  'stalkerStepBoundConcrete',
   'stalkerAlertShriek',
   'stalkerHitMetalRack',
   'stairwellBulkheadHit',
@@ -156,6 +157,11 @@ const DEBRIS_SPOTS: readonly P3[] = [
 export const ALARM_LIGHT_IDS = ['stair_alarm_a', 'stair_alarm_b'] as const;
 /** The Stalker's carried light (D7): dim, short and shadowless, at its chest, so it reads in the decks it has darkened. */
 export const STALKER_GLOW = { color: 0xa9bccc, intensity: 7, distance: 4.5, height: 1.25 } as const;
+/**
+ * The weight under each of the Stalker's footfalls (D7): Freight Storage's bound concrete thump, a little lower, under the
+ * grate's rattle (gain, rate).
+ */
+export const STEP_THUMP = { gain: 0.95, rate: 0.86 } as const;
 /** Seconds between the chase cue's intensity updates. */
 const MUSIC_INTENSITY_INTERVAL = 0.25;
 /** The Stalker stands roaring in the broken doorway this long before it charges: the player's moment to run. */
@@ -580,6 +586,13 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         level.events.emit('stairwell:sound', { sound, ...(at ? { at: { x: at.x, y: at.y, z: at.z } } : {}), gain, rate, reverb: 0.72, ...(delay > 0 ? { delay } : {}) });
       };
 
+      /** One footfall: the grate's rattle over a deep thump of its weight. */
+      const stepSound = (at: P3): void => {
+        const odd = stride++ % 2;
+        emitSound('stalkerStepGrate', at, 0.65, 1.03 + odd * 0.07);
+        emitSound('stalkerStepBoundConcrete', at, STEP_THUMP.gain, STEP_THUMP.rate + odd * 0.04);
+      };
+
       const setAlarm = (on: boolean): void => {
         if (alarmOn === on) return;
         alarmOn = on;
@@ -807,6 +820,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         level.events.emit('stairwell:music', { cue: 'chase' });
         musicTimer = 0;
         // Giles goes as soon as the door does.
+        setGilesLead(true);
         gilesThink = 0;
       };
 
@@ -1002,7 +1016,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         stalker = loaded;
         stalker.onFootfall = (_side, kind, at) => {
           if (state !== 'chase' || !stalker?.root.visible) return;
-          emitSound(kind === 'hand' ? 'stalkerHandSlamMetal' : 'stalkerStepGrate', at, 0.7, 1 + (stride++ % 2) * 0.06);
+          if (kind === 'hand') return emitSound('stalkerHandSlamMetal', at, 0.7, 1 + (stride++ % 2) * 0.06);
+          stepSound(at);
         };
         stalker.onBlow = () => {
           if (striking && !striking.smashed) {
@@ -1045,9 +1060,23 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
 
       const onDeck1 = (feet: Readonly<P3> | null): boolean => feet !== null && feet.y < DECK_HEIGHT - 0.5;
 
+      /**
+       * A hold the player has left without breaking the door: only a debug jump does that (the climb breaks it on Deck 2),
+       * after its level ran a moment with the player on Deck 1. Giles is let go, the alarm stops and the door is whole.
+       */
+      const abandonHold = (): void => {
+        if (!gilesLeading && !alarmOn && holdClock === 0) return;
+        setGilesLead(false);
+        setAlarm(false);
+        holdClock = 0;
+        hits = 0;
+        level.events.emit('stairwell:door_integrity', { integrity: DOOR_START_INTEGRITY });
+      };
+
       const stepHold = (dt: number, playerFeet: Readonly<P3> | null): void => {
         // Only with the player on Deck 1: a reset or a jump to a later place (the Conservatory, the Skybridge) leaves this
         // state behind, and must neither slam nor take Giles there.
+        if (playerFeet && playerFeet.y >= 2 * DECK_HEIGHT) abandonHold();
         if (!onDeck1(playerFeet)) return;
         if (!gilesLeading) {
           // The climb begins: its objective goes up at once (D2), and Giles waits by the lift for the door to give.
@@ -1117,7 +1146,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         if (!stalker && stepTimer <= 0) {
           // No body to step: its footfalls on the grates by the clock.
           stepTimer = Math.max(0.2, 0.34 - (speed - 3.8) * 0.03);
-          emitSound('stalkerStepGrate', stalkerPos, 0.65, 1.05 + (stride++ % 2) * 0.08);
+          stepSound(stalkerPos);
         }
         roarTimer -= dt;
         if (roarTimer <= 0) {

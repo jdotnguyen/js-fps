@@ -139,9 +139,11 @@ const stairwellTowerPiece: PieceDef = {
     for (const slot of stairwellTowerLightSlots()) {
       const deckSpec = tower.decks.find((d) => d.deck === slot.deck);
       const emissive = deckSpec?.emissiveMaterials[0];
+      // `fill`: a lamp with no shadow spot (every one on Low, the far ones above it) still lights as a fill.
       b.light(slot.pos, 'wall', 0, undefined, {
         aim: slot.aim,
         cone: slot.cone,
+        fill: true,
         ...(emissive ? { emissive } : {}),
       });
     }

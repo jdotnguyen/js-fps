@@ -154,6 +154,7 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'stalkerCatchRoar',
   'stalkerHandSlamMetal',
   'stalkerStepGrate',
+  'stalkerStepBoundConcrete',
   'stalkerAlertShriek',
   'stalkerHitMetalRack',
   'stairwellBulkheadHit',

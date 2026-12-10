@@ -101,6 +101,25 @@ and a Stalker lost in the dark. Decided with the user the same day:
   aftermath and fades. Both are new Episode 3 tracks. A loop started with an `offset` starts there, not at a random
   point.
 
+### D8: Third playtest: weight under its steps, a cue that is heard, yelled barks, and the other session's findings
+The second round's play (2026-12-09) and the Conservatory session's final check. Decided with the user the same day:
+- **Its steps thump.** Each of the Stalker's footfalls is the grate's rattle over Freight Storage's bound concrete thump,
+  a little lower, so its weight carries up the shaft. Steps are heard clean, with no shaft echo copies (as in Freight
+  Storage, where copies smeared each thud).
+- **The cue was 20 dB too quiet.** The music bus sits at 0.3 and the adaptive scores play at level 4.5-5 over it; the
+  chase cue was set at 0.32-0.62 and was lost under the booms, roars and alarm. It rides 2.6-3.8, the drone 2.2.
+- **The chase barks are yelled.** The five Giles and Okafor barks were one batch read as scared and light. Each is
+  retaken one line a request on their cast model (`gemini-2.5-flash-preview-tts`, never changed for a character),
+  directed as full-voice yelling up and down the shaft, three takes each, the loudest clean take shipped and the rest
+  kept for the user to choose from.
+- **Every deck lamp may fill.** The deck lamps are coned wall lamps, and a coned slot that holds no shadow spot takes no
+  fill light unless it is marked `fill`: on Low (no shadow spots) the decks, and the fall's spark-tinted Deck 8 lamps,
+  lit nothing. They are marked `fill`, like the dome's sun.
+- **A jump never strands Giles.** A debug jump to a later place runs the level a moment with the player at the foot,
+  which began the hold: Giles's lead run and the alarm. A hold whose player is two decks up without a breach (only a
+  jump does that) ends: Giles is let go, the alarm stops and the door is whole again. A breach always sends him.
+- The climb's objective spells the dome's map name, "The Conservatory".
+
 ## Risks / Trade-offs
 
 - **[Risk] 4 collapsing Rapier flight bodies (`8B..5B`) + 12 riser parts + 8 loose props could spike Rapier step time if all stay awake simultaneously.** -> Mitigation: Earlier riser parts (`D1, D3, D5`) fall to Deck 1 and sleep seconds before Deck 9 is reached; `8B..5B` use single simplified box colliders (`2.1 m x 0.16 m x 4.8 m`, `loose: true`), keeping simultaneous active bodies under 10 and well inside the `1.5 ms` step budget.
