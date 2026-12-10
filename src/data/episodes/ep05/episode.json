@@ -1,0 +1,9 @@
+{
+  "id": "ep05",
+  "number": 5,
+  "title": "South Line",
+  "status": "comingSoon",
+  "art": "assets/episodes/ep05/card.webp",
+  "coldOpen": true,
+  "artShot": { "level": "research_wing", "jump": "wing_service", "at": [ 87.4, 1, 48.2 ], "look": [ 89.75, 1, 44.4 ] }
+}

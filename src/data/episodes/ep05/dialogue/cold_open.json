@@ -1,0 +1,17 @@
+{
+  "chapter": "cold_open_ep05",
+  "lines": [
+    { "id": "cold_kessler_01", "speaker": "kessler_survey", "text": "Topside, Kessler. That knocking under the floor? We knocked back. Three times.",
+      "emote": "neutral", "direction": "cheerful and curious, a young surveyor delighted by a strange discovery, giving a routine report on a radio; clear, brisk, a grin in the voice", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_kessler_01.mp3", "minDuration": 4, "choices": [] },
+    { "id": "cold_kessler_topside_01", "speaker": "topside", "text": "And?",
+      "emote": "neutral", "direction": "one quiet word, unhurried, interested and faintly amused, close to the microphone", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_kessler_topside_01.mp3", "minDuration": 0.6, "choices": [] },
+    { "id": "cold_kessler_02", "speaker": "kessler_survey", "text": "It knocked four.",
+      "emote": "neutral", "direction": "pleased and a little thrown, a half laugh of wonder, three slow words", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_kessler_02.mp3", "minDuration": 1.5, "choices": [] },
+    { "id": "cold_kessler_03", "speaker": "kessler_survey", "text": "Now it's on the hydrophone. It's... that's my voice.",
+      "emote": "dread", "direction": "the smile going out of his voice as he listens, slowing down, quiet, uneasy and disbelieving on the last words", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_kessler_03.mp3", "minDuration": 3.5, "choices": [] },
+    { "id": "cold_kessler_topside_02", "speaker": "topside", "text": "Keep it talking.",
+      "emote": "neutral", "direction": "quiet, even and pleased, close to the microphone, never raising his voice", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_kessler_topside_02.mp3", "minDuration": 1.2, "choices": [] },
+    { "id": "cold_kessler_04", "speaker": "kessler_survey", "text": "It just said my na—",
+      "emote": "alarmed", "direction": "hushed and stunned, then cut off in the middle of the word", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_kessler_04.mp3", "minDuration": 1.5, "choices": [] }
+  ]
+}

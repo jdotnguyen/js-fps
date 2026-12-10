@@ -1,0 +1,19 @@
+{
+  "chapter": "cold_open_ep06",
+  "lines": [
+    { "id": "cold_home_okafor_01", "speaker": "medic", "text": "Harbour Control, this is Halcyon. Dr. Tomas Okafor. Requesting permission to dock.",
+      "emote": "neutral", "direction": "warm, calm and unhurried, a trauma surgeon's reassuring radio manner, entirely at ease", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_okafor_01.mp3", "minDuration": 4, "choices": [] },
+    { "id": "cold_home_harbour_01", "speaker": "harbour_control", "text": "Copy, Halcyon. How many aboard?",
+      "emote": "question", "direction": "friendly, half awake on the night watch, routine radio manner", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_harbour_01.mp3", "minDuration": 2, "choices": [] },
+    { "id": "cold_home_okafor_02", "speaker": "medic", "text": "Four. All healthy.",
+      "emote": "neutral", "direction": "the same warmth and calm, easy and reassuring, two short statements", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_okafor_02.mp3", "minDuration": 1.5, "choices": [] },
+    { "id": "cold_home_heins_01", "speaker": "chief", "text": "Three. There's three of us. Tomas closed the hatch behind us. From the outside.",
+      "emote": "whisper", "direction": "a close, hushed whisper, afraid and exhausted but holding together, every word clear, a woman breaking in on the open channel", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_heins_01.mp3", "minDuration": 4, "choices": [] },
+    { "id": "cold_home_harbour_02", "speaker": "harbour_control", "text": "Halcyon, you're breaking up. Say again?",
+      "emote": "question", "direction": "friendly and a little puzzled, a bad connection on the night watch, nothing wrong yet", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_harbour_02.mp3", "minDuration": 2.5, "choices": [] },
+    { "id": "cold_home_heins_02", "speaker": "chief", "text": "Don't let us dock.",
+      "emote": "urgent", "direction": "slow, very clear, pleading, one word at a time with a small breath of space between each, never rushed, close to the microphone", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_heins_02.mp3", "minDuration": 2, "choices": [] },
+    { "id": "cold_home_harbour_03", "speaker": "harbour_control", "text": "Copy, Halcyon. Berth two. Welcome home.",
+      "emote": "relieved", "direction": "kind and friendly, a warm welcome at the end of a long night watch", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_home_harbour_03.mp3", "minDuration": 2.5, "choices": [] }
+  ]
+}

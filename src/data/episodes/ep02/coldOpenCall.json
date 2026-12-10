@@ -6,7 +6,8 @@
     {
       "at": 0,
       "end": 4.131,
-      "text": "Diver One, Control. That's the last core. Bring it up when you're ready."
+      "text": "Diver One, Control. That's the last core. Bring it up when you're ready.",
+      "caller": "Dive Control"
     },
     {
       "at": 4.131,
@@ -17,7 +18,8 @@
     {
       "at": 4.506,
       "end": 7.979,
-      "text": "Copy, Control. Core four's up. Bagging it."
+      "text": "Copy, Control. Core four's up. Bagging it.",
+      "caller": "Diver"
     },
     {
       "at": 7.979,
@@ -28,12 +30,14 @@
     {
       "at": 8.329,
       "end": 12.77,
-      "text": "Hold on. It's warm. Through the glove, it's... warm."
+      "text": "Hold on. It's warm. Through the glove, it's... warm.",
+      "caller": "Diver"
     },
     {
       "at": 12.77,
       "end": 14.08,
-      "text": "Control, are you getting my temp?"
+      "text": "Control, are you getting my temp?",
+      "caller": "Diver"
     },
     {
       "at": 14.08,
@@ -44,7 +48,8 @@
     {
       "at": 15.58,
       "end": 18.204,
-      "text": "Something's on the wall. Bring the lights ov—"
+      "text": "Something's on the wall. Bring the lights ov—",
+      "caller": "Diver"
     }
   ]
 }

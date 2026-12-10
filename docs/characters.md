@@ -394,7 +394,7 @@ stay true, but the post-credits scene no longer shows them.*
   | 1 | The Halcyon's crew | -3 | THREE DAYS LATER |
   | 2 | TAG's dive team on the trench wall | -17 | SEVENTEEN DAYS LATER |
   | 3 | Meridian | months before | FOUR MONTHS LATER |
-  | 4 | Anvil | a year+ before | ONE YEAR LATER |
+  | 4 | Anvil | two years before (YR 2) | TWO YEARS LATER (amended 2026-12-09, see the last amendment) |
   | 5 | Kessler Deep, the first station | years before | SIX YEARS LATER |
 
 - **The trench dive** [Decided]: the expedition's last day is day -17. Core four comes up warm in a diver's hands, then
@@ -536,3 +536,33 @@ radio call at the train"). The decisions below are Proposed: the wording is for 
   as the train's rail bus comes up. Heins's "Then we stop waiting" closes the call.
 - **Open**: whether Giles and Okafor reach the surface, what the relay does when un-held, and whether Heins's
   "not the last one breathing" (said before the call) needs rewording now that two more survivors answer.
+
+## Amendment (2026-12-09, episode-radio-intros: the cold open calls of Episodes 4 to 6)
+
+- **The ladder** [Decided]: it replaces the table in the 2026-12-02 amendment. Episode 4's call is **two years** before
+  its start, not one, because Anvil's specimen reached Thalassa in the ledger's YR 2 (one year would be YR 3).
+
+  | Episode | Call | Card |
+  |---|---|---|
+  | 1 | The Halcyon's crew, from the supply sub | THREE DAYS LATER |
+  | 2 | TAG's dive team on the trench wall | SEVENTEEN DAYS LATER |
+  | 3 | Meridian | FOUR MONTHS LATER |
+  | 4 | Anvil, Crew Quarters (`Upper Deck`): whispers; it listens; TAG asks for a louder transmission | TWO YEARS LATER |
+  | 5 | Kessler Deep, the survey boat (`South Line`): three knocks back; it speaks in Kessler's voice | SIX YEARS LATER |
+  | 6 | The *Halcyon* to her home port (`Halcyon`), a day before Episode 6 | ONE DAY EARLIER |
+
+- **The forward call** [Decided]: the ladder runs out of earlier stations, so Episode 6's call goes forward. It is the only
+  one allowed a negative gap, and only as the last episode's. Each call teaches one thing: Anvil that it listens, Kessler
+  that it talks, the *Halcyon* that it talks as someone you love. None says what it is.
+- **The log after Episode 1's call** [Decided]: Episode 1's aftermath line reads `CONTACT RESUMED 03:19 · ALL WELL ·
+  ARRIVAL RESCHEDULED`. The sub's call is answered as if nothing was wrong; the *Halcyon* is the one that docks.
+- **The home port** [Decided]: a public harbour on the mainland, the *Halcyon*'s home port, in a city never named. It is
+  not Tokyo (TAG's headquarters). The night operator knows nothing and says "Welcome home". Episode 6's log reads
+  `HALCYON: DOCKED 03:41 · MET BY: N. COUSINEAU · ABOARD: 4`: Nick is named only in the log.
+- **Dates** [Decided]: day 0 is 14 March. Episode 1's call is 11 March 03:12; contact resumes at 03:19 and the sub comes
+  down on the new date with Ruiz and Sung. Episode 6's call is 16 March 03:12 and the episode starts early on the 15th.
+  The date is not shown: a player should assume an older call until the card.
+- **Names** [Decided]: everything the creature says is captioned "Halcyon", Episode 1's caller, never as Okafor or Heins.
+  Three are aboard and it says four, as Kessler knocked three times and it knocked four.
+- **Story commitments** [Decided]: Jay, Heins and Giles survive until the harbour; Okafor seals the *Halcyon*'s hatch from
+  the station side; whatever is in her hull survives Episode 6; Nick Cousineau meets her at the berth.

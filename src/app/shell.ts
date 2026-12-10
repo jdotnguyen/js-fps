@@ -32,6 +32,8 @@ import { SessionCoordinator } from './coordinator.ts';
 import { createCreditsRun } from './creditsRun.ts';
 import { createCreditsScene, type CreditsSceneMakers } from './creditsScenes.ts';
 import { runColdOpen } from './coldOpenRun.ts';
+import type { ColdOpenRun } from './coordinator.ts';
+import type { EpisodeManifest } from '../data/types/episode.ts';
 import { keyLabel } from '../ui/hud/playerHud.ts';
 import '../ui/styles/coldOpen.css';
 import { coldOpenFor } from './coldOpens.ts';
@@ -275,6 +277,49 @@ export async function bootApp(): Promise<void> {
         });
       },
     });
+    /**
+     * A Coming soon entry's radio call, with no session (cold-open spec, openspec episode-radio-intros D7): the menu breaks
+     * up and is suspended, the call plays over black, and `done` (the entry's screen, the menu back) runs under the overlay
+     * as it fades. One call at a time: a request meanwhile is ignored.
+     */
+    let callRun: ColdOpenRun | null = null;
+    const playCall = (episode: EpisodeManifest, done: () => void): void => {
+      if (callRun) return;
+      const spec = coldOpenFor(episode.id);
+      if (!spec) return done();
+      const clips = import('./coldOpenClips.ts').then(({ loadColdOpenClips }) => loadColdOpenClips((url) => menuAudio.decodeUrl(url), import.meta.env.BASE_URL, spec.clip));
+      const run = (callRun = runColdOpen({
+        spec,
+        parent: document.body,
+        menuRoot,
+        hideMenu: () => menu.suspend(),
+        hideBackdrop: () => backdrop.stop(),
+        menuAudio,
+        menuMusic,
+        settings: () => settings.get(),
+        skipKeys: keymap.skipCutscene,
+        skipLabel: keyLabel(keymap.skipCutscene[0] ?? 'Space'),
+        gamepad,
+        clips,
+      }));
+      void run.ended.then(async () => {
+        backdrop.start();
+        done();
+        await run.fadeOut();
+        run.stop();
+        callRun = null;
+      });
+    };
+    // While one plays, the menu takes no key (the signal loss still shows it for a moment).
+    menuRoot.addEventListener(
+      'keydown',
+      (e) => {
+        if (!callRun) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      { capture: true },
+    );
     const menu = createMenus(menuRoot, {
       game: {
         get slot() {
@@ -312,6 +357,7 @@ export async function bootApp(): Promise<void> {
       showCredits: (episode) => void creditsRun.show(episode ? { episode } : {}),
       episodes: EPISODES,
       profile,
+      playCall,
     });
 
     /**

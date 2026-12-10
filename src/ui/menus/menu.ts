@@ -53,6 +53,10 @@ export class Menu {
   /** Set while the panel is closing: undoes the closing state. */
   private stopLeave: (() => void) | null = null;
   private readonly padNavigation = new GamepadNavigation();
+  /** Set between `suspend` and `resume`: the stack is kept, nothing is drawn, and no input reaches the menu. */
+  private suspended = false;
+  /** Which focusable item had focus at `suspend`, and how deep the stack was, so `resume` can give it back. */
+  private suspendedFocus: { index: number; depth: number } | null = null;
 
   constructor(root: HTMLElement, opts: MenuOptions = {}) {
     this.root = root;
@@ -67,6 +71,7 @@ export class Menu {
       }
     });
     root.addEventListener('keydown', (e) => {
+      if (this.suspended) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         // The menu's alone, as on the map and terminal: reaching the game's own Esc, the press that resumes would pause
@@ -91,10 +96,11 @@ export class Menu {
 
   /** A screen is open. False as soon as a close starts, while the panel is still animating out. */
   get visible(): boolean {
-    return !this.root.hidden && this.stack.length > 0;
+    return !this.root.hidden && this.stack.length > 0 && !this.suspended;
   }
 
   controller(frame: GamepadFrame): void {
+    if (this.suspended) return;
     if (gamepadUsed(frame)) this.root.classList.add('controller-focus');
     if (frame.pressed.has('B')) {
       this.back();
@@ -135,6 +141,8 @@ export class Menu {
   show(screen: Screen, { entrance }: { entrance?: Entrance } = {}): void {
     // A show during a close is a new opening: toggling `hidden` lets whatever watches for one (the open sound) see it.
     if (this.endLeave()) this.root.hidden = true;
+    this.suspended = false;
+    this.suspendedFocus = null;
     this.lastEntrance = entrance ?? null;
     this.stack = [screen];
     this.render(this.lastEntrance);
@@ -194,10 +202,38 @@ export class Menu {
     };
   }
 
+  /**
+   * Take the menu off the screen without closing it (a radio call played over it, episode-radio-intros D7): the stack is
+   * kept, the overlay is emptied, and until `resume` the menu is not `visible` and takes no key or gamepad input. Screens
+   * pushed or popped meanwhile change the stack only. Does nothing when the menu is closed or already suspended.
+   */
+  suspend(): void {
+    if (this.suspended || !this.visible) return;
+    const items = this.focusables();
+    this.suspendedFocus = { index: items.indexOf(document.activeElement as HTMLElement), depth: this.stack.length };
+    this.stopEntrance?.();
+    this.suspended = true;
+    this.panel = null;
+    this.root.hidden = true;
+    this.root.replaceChildren();
+  }
+
+  /** Draw the top of the kept stack again, with focus where it was if that screen is still on top. Does nothing unless suspended. */
+  resume(): void {
+    if (!this.suspended) return;
+    this.suspended = false;
+    const at = this.suspendedFocus;
+    this.suspendedFocus = null;
+    this.render();
+    if (at && at.index >= 0 && at.depth === this.stack.length) this.focusables()[at.index]?.focus();
+  }
+
   /** Empty the overlay and hide it. */
   private clear(): void {
     this.stopEntrance?.();
     this.endLeave();
+    this.suspended = false;
+    this.suspendedFocus = null;
     this.stack = [];
     this.panel = null;
     this.root.hidden = true;
@@ -218,6 +254,7 @@ export class Menu {
   }
 
   private render(entrance: Entrance | null = null): void {
+    if (this.suspended) return;
     const screen = this.stack[this.stack.length - 1];
     if (!screen) return this.hide();
     this.stopEntrance?.();
@@ -284,8 +321,12 @@ export class Menu {
     };
   }
 
+  private focusables(): HTMLElement[] {
+    return [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]), input, select')];
+  }
+
   private moveFocus(dir: number): void {
-    const items = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]), input, select')];
+    const items = this.focusables();
     if (items.length === 0) return;
     const i = items.indexOf(document.activeElement as HTMLElement);
     const next = items[(i + dir + items.length) % items.length];

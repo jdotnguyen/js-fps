@@ -1,0 +1,81 @@
+{
+  "source": "scripts/cold-open-bake.ts",
+  "clip": "coldOpenCallEp05",
+  "duration": 21.007,
+  "cues": [
+    {
+      "at": 0,
+      "end": 5.586,
+      "text": "Topside, Kessler. That knocking under the floor? We knocked back. Three times."
+    },
+    {
+      "at": 5.586,
+      "end": 6.836,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 6.836,
+      "end": 7.422,
+      "text": "And?",
+      "caller": "Topside"
+    },
+    {
+      "at": 7.422,
+      "end": 7.672,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 7.672,
+      "end": 9.084,
+      "text": "It knocked four."
+    },
+    {
+      "at": 9.084,
+      "end": 9.334,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 9.334,
+      "end": 13.541,
+      "text": "Now it's on the hydrophone. It's... that's my voice."
+    },
+    {
+      "at": 13.541,
+      "end": 14.291,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 14.291,
+      "end": 16.774,
+      "text": "[ his own voice, from deep water ]",
+      "caption": true
+    },
+    {
+      "at": 16.774,
+      "end": 19.274,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 19.274,
+      "end": 20.031,
+      "text": "Keep it talking.",
+      "caller": "Topside"
+    },
+    {
+      "at": 20.031,
+      "end": 20.281,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 20.281,
+      "end": 21.007,
+      "text": "It just said my na—"
+    }
+  ]
+}

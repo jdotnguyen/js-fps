@@ -92,7 +92,7 @@ g['addEventListener'] ??= () => undefined;
 g['removeEventListener'] ??= () => undefined;
 
 const { Menu } = await import('./menu.ts');
-const { creditsListScreen, episodeListScreen, resumeChoice, titleCreditsChoice } = await import('./episodeScreens.ts');
+const { comingSoonWithCall, creditsListScreen, episodeListScreen, resumeChoice, titleCreditsChoice } = await import('./episodeScreens.ts');
 
 const EP1: EpisodeManifest = {
   id: 'ep01',
@@ -108,13 +108,13 @@ const EP1: EpisodeManifest = {
 const SOON: EpisodeManifest = { id: 'ep02', number: 2, title: 'Coming soon', status: 'comingSoon', art: 'assets/episodes/ep02/card.webp' };
 const EP2_OUT: EpisodeManifest = { ...EP1, id: 'ep02', number: 2, title: 'Second', art: 'assets/episodes/ep02/card.webp' };
 
-function rig(episodes: EpisodeManifest[], completed: string[] = []) {
+function rig(episodes: EpisodeManifest[], completed: string[] = [], playCall?: (e: EpisodeManifest, done: () => void) => void) {
   const root = new El('div');
   root.hidden = true;
   const menu = new Menu(root as unknown as HTMLElement);
   const chosen: string[] = [];
   const profile = { isCompleted: (id: string) => completed.includes(id) };
-  menu.show(episodeListScreen({ episodes, profile, choose: (e) => chosen.push(e.id) }));
+  menu.show(episodeListScreen({ episodes, profile, choose: (e) => chosen.push(e.id), playCall }));
   const panel = (): El => root.children[0]!;
   const cards = (): El[] => panel().querySelectorAll('.episode-card');
   return { root, menu, chosen, panel, cards, profile };
@@ -180,7 +180,93 @@ test("Credits on the title: Episode 1's directly with one or no episode finished
   const played: string[] = [];
   menu.show(creditsListScreen([EP1, EP2_OUT], (id) => played.push(id)));
   const buttons = root.children[0]!.querySelectorAll('button');
-  assert.deepEqual(buttons.map((b) => b.textContent), ['EPISODE 1: Thalassa Deep', 'EPISODE 2: Second', 'Back']);
+  assert.deepEqual(buttons.map((b) => b.textContent), ['EPISODE 1: Thalassa Deep', 'EPISODE 2: Second']);
   buttons[1]!.emit('click');
   assert.deepEqual(played, ['ep02']);
+});
+
+const WITH_CALL: EpisodeManifest = { ...SOON, coldOpen: true };
+
+/** A rig whose calls take the menu off the screen, as the shell's player does, and are held until the test lets them end. */
+function callRig(episodes: EpisodeManifest[]) {
+  const played: string[] = [];
+  const ends: Array<() => void> = [];
+  const held: { menu?: InstanceType<typeof Menu> } = {};
+  const r = rig(episodes, [], (e, done) => (held.menu?.suspend(), played.push(e.id), ends.push(done)));
+  held.menu = r.menu;
+  const buttons = (): string[] => r.panel().querySelectorAll('button').map((b) => b.textContent);
+  return { ...r, played, ends, buttons, endCall: () => ends.pop()!() };
+}
+
+test('a Coming soon entry with a call plays it first, takes the menu off the screen, then shows its screen with Replay transmission and Back', () => {
+  const r = callRig([EP1, WITH_CALL]);
+  r.cards()[1]!.emit('click');
+  assert.deepEqual(r.played, ['ep02']);
+  assert.deepEqual(r.chosen, [], 'no game starts');
+  assert.equal(r.menu.visible, false, 'the call has the screen');
+  r.endCall();
+  assert.equal(r.menu.visible, true);
+  assert.equal(r.panel().querySelector('h1')!.textContent, 'EPISODE 2');
+  assert.equal(r.panel().querySelector('.episode-soon-label')!.textContent, 'Coming soon');
+  assert.deepEqual(r.buttons(), ['Replay transmission', 'Back']);
+  r.panel().querySelectorAll('button')[1]!.emit('click');
+  assert.equal(r.panel().querySelector('h1')!.textContent, 'New game', 'Back leads to the list');
+});
+
+test('Replay transmission plays the call again and ends on the same screen, not a second one', () => {
+  const r = callRig([EP1, WITH_CALL]);
+  r.cards()[1]!.emit('click');
+  r.endCall();
+  for (let i = 0; i < 2; i++) {
+    r.panel().querySelectorAll('button')[0]!.emit('click');
+    assert.equal(r.menu.visible, false);
+    r.endCall();
+    assert.deepEqual(r.buttons(), ['Replay transmission', 'Back']);
+  }
+  assert.deepEqual(r.played, ['ep02', 'ep02', 'ep02']);
+  r.panel().querySelectorAll('button')[1]!.emit('click');
+  assert.equal(r.panel().querySelector('h1')!.textContent, 'New game', 'one Back is enough');
+});
+
+test('a Coming soon entry with no call opens its screen at once with no button to play one', () => {
+  const r = callRig([EP1, SOON]);
+  r.cards()[1]!.emit('click');
+  assert.deepEqual(r.played, []);
+  assert.equal(r.menu.visible, true);
+  assert.deepEqual(r.buttons(), ['Back']);
+});
+
+test('without a way to play calls, even an episode that has one opens its screen at once', () => {
+  const r = rig([EP1, WITH_CALL]);
+  r.cards()[1]!.emit('click');
+  assert.equal(r.panel().querySelector('h1')!.textContent, 'EPISODE 2');
+  assert.deepEqual(r.panel().querySelectorAll('button').map((b) => b.textContent), ['Back']);
+});
+
+test('reached from Continue, the screen does not play by itself and offers Play transmission, then Replay once heard', () => {
+  const played: string[] = [];
+  const ends: Array<() => void> = [];
+  const root = new El('div');
+  root.hidden = true;
+  const menu = new Menu(root as unknown as HTMLElement);
+  const deps = { playCall: (e: EpisodeManifest, done: () => void) => (menu.suspend(), played.push(e.id), ends.push(done), undefined) };
+  menu.show({ title: 'Title', build: () => [] });
+  menu.push(comingSoonWithCall(WITH_CALL, menu, deps));
+  const labels = (): string[] => root.children[0]!.querySelectorAll('button').map((b) => b.textContent);
+  assert.deepEqual(played, [], 'nothing plays by itself');
+  assert.deepEqual(labels(), ['Play transmission', 'Back']);
+  root.children[0]!.querySelectorAll('button')[0]!.emit('click');
+  assert.deepEqual(played, ['ep02']);
+  ends.pop()!();
+  assert.deepEqual(labels(), ['Replay transmission', 'Back']);
+  root.children[0]!.querySelectorAll('button')[1]!.emit('click');
+  assert.equal(root.children[0]!.querySelector('h1')!.textContent, 'Title', 'back to the menu under it');
+});
+
+test('a second press while a call is playing does nothing', () => {
+  const r = callRig([EP1, WITH_CALL]);
+  const card = r.cards()[1]!;
+  card.emit('click');
+  card.emit('click');
+  assert.deepEqual(r.played, ['ep02'], 'the menu is off the screen and not visible');
 });

@@ -1,0 +1,94 @@
+{
+  "source": "scripts/cold-open-bake.ts",
+  "clip": "coldOpenCallEp06",
+  "duration": 35.264,
+  "cues": [
+    {
+      "at": 0,
+      "end": 5.976,
+      "text": "Harbour Control, this is Halcyon. Dr. Tomas Okafor. Requesting permission to dock."
+    },
+    {
+      "at": 5.976,
+      "end": 6.976,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 6.976,
+      "end": 8.941,
+      "text": "Copy, Halcyon. How many aboard?",
+      "caller": "Harbour"
+    },
+    {
+      "at": 8.941,
+      "end": 9.941,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 9.941,
+      "end": 11.361,
+      "text": "Four. All healthy."
+    },
+    {
+      "at": 11.361,
+      "end": 12.486,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 12.486,
+      "end": 18.593,
+      "text": "Three. There's three of us. Tomas closed the hatch behind us. From the outside.",
+      "caller": "Heins"
+    },
+    {
+      "at": 18.593,
+      "end": 21.842,
+      "text": "[ four knocks on the hull ]",
+      "caption": true
+    },
+    {
+      "at": 21.842,
+      "end": 24.733,
+      "text": "Halcyon, you're breaking up. Say again?",
+      "caller": "Harbour"
+    },
+    {
+      "at": 24.733,
+      "end": 25.732,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 25.732,
+      "end": 28.781,
+      "text": "Don't let us dock.",
+      "caller": "Heins"
+    },
+    {
+      "at": 28.781,
+      "end": 29.781,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 29.781,
+      "end": 31.932,
+      "text": "Let us dock."
+    },
+    {
+      "at": 31.932,
+      "end": 33.058,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 33.058,
+      "end": 35.264,
+      "text": "Copy, Halcyon. Berth two. Welcome home.",
+      "caller": "Harbour"
+    }
+  ]
+}

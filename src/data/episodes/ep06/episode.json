@@ -1,0 +1,9 @@
+{
+  "id": "ep06",
+  "number": 6,
+  "title": "Halcyon",
+  "status": "comingSoon",
+  "art": "assets/episodes/ep06/card.webp",
+  "coldOpen": true,
+  "artShot": { "level": "slice01", "at": [ 3.6, 1.5, -1.7 ], "look": [ 2.5, 0.7, -8.6 ], "settle": 24 }
+}

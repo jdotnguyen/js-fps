@@ -249,3 +249,60 @@ test('Esc is the menu’s own: it goes back or resumes, never reaches the game, 
   assert.equal(resumed, 1);
   assert.equal(stopped, 3, 'every press stays in the menu, repeats too');
 });
+
+const pad = (pressed: string[], down: string[] = []) =>
+  ({ connected: true, down: new Set(down), pressed: new Set(pressed), move: { x: 0, y: 0 }, look: { x: 0, y: 0 } }) as unknown as Parameters<InstanceType<typeof Menu>['controller']>[0];
+
+test('a suspended menu is not visible, draws nothing and takes no key or gamepad input, and resume gives the same screen back', (t) => {
+  const { root, menu, pause, sub, clicks, heading, panel } = make(t);
+  let backs = 0;
+  menu.show({ ...pause, onBack: () => backs++ });
+  menu.push(sub);
+  const buttons = () => panel().querySelectorAll('button');
+  (buttons()[0] as unknown as El).focus();
+  menu.suspend();
+  assert.equal(menu.visible, false);
+  assert.equal(root.hidden, true);
+  assert.equal(root.children.length, 0);
+  root.emit('keydown', { key: 'Escape', repeat: false, stopPropagation: () => undefined });
+  menu.controller(pad(['B']));
+  menu.controller(pad(['A']));
+  assert.deepEqual(clicks, [], 'the gamepad pressed nothing');
+  assert.equal(backs, 0);
+  menu.resume();
+  assert.equal(menu.visible, true);
+  assert.equal(heading().textContent, 'Settings', 'the screen that was on top');
+  assert.equal(doc.activeElement, buttons()[0], 'focus is where it was');
+  menu.back();
+  assert.equal(heading().textContent, 'Save station', 'the stack under it was kept');
+});
+
+test('screens pushed while suspended are drawn only on resume, with the first item focused', (t) => {
+  const { root, menu, pause, sub, heading, panel } = make(t);
+  menu.show(pause);
+  menu.suspend();
+  menu.push(sub);
+  assert.equal(root.children.length, 0, 'not drawn while suspended');
+  menu.resume();
+  assert.equal(heading().textContent, 'Settings');
+  assert.equal(doc.activeElement, panel().querySelector('button'));
+});
+
+test('suspend does nothing on a closed menu, resume does nothing unless suspended, and hide and show end a suspension', (t) => {
+  const { root, menu, pause } = make(t);
+  menu.suspend();
+  menu.resume();
+  assert.equal(menu.visible, false);
+  assert.equal(root.hidden, true);
+  menu.show(pause);
+  menu.resume();
+  assert.equal(menu.visible, true);
+  menu.suspend();
+  menu.hide();
+  menu.resume();
+  assert.equal(menu.visible, false, 'a hidden menu stays hidden');
+  menu.show(pause);
+  menu.suspend();
+  menu.show(pause);
+  assert.equal(menu.visible, true, 'a new show is not suspended');
+});

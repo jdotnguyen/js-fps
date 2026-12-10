@@ -28,8 +28,12 @@ const shape = {
   teaser: optional(str),
   /** Card art, a path under `public/` (made by `scripts/capture-episode-art.mjs`). */
   art: str,
-  /** Where the art is captured from (`scripts/capture-episode-art.mjs`): an optional debug jump, then the camera at `at` looking at `look`. */
-  artShot: optional(obj({ level: optional(str), jump: optional(str), at: tuple3(num), look: tuple3(num) })),
+  /**
+   * Where the art is captured from (`scripts/capture-episode-art.mjs`): an optional debug jump, then the camera at `at` looking at
+   * `look`. `settle`: seconds to wait after the session starts before the shot (the script's default when absent), for a subject
+   * that arrives late (the Halcyon docking, Episode 6).
+   */
+  artShot: optional(obj({ level: optional(str), jump: optional(str), at: tuple3(num), look: tuple3(num), settle: optional(numRange(0, 120)) })),
   /** The starting level. Playable episodes only. */
   level: optional(str),
   /**

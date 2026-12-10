@@ -25,6 +25,8 @@ export interface SubtitleCue {
   gap: boolean;
   /** Non-speech sound caption (e.g. `[ roar, screaming ]`), shown without the caller's radio name prefix. */
   caption: boolean;
+  /** Who says it ("Halcyon" shows as "Halcyon [radio]: "): the cue's own name or the episode's. Empty for a dropout or a caption. */
+  caller: string;
 }
 
 export interface ColdOpenTimeline {
@@ -65,7 +67,14 @@ export function buildTimeline(spec: ColdOpenSpec, opts: { subtitles: boolean } =
     { id: 'later', text: spec.later, at: laterAt, out: laterOut, fade: FADE },
   ];
   const subtitles = opts.subtitles
-    ? call.cues.map((c) => ({ at: round(CALL_AT + c.at), end: round(CALL_AT + c.end), text: c.text, gap: !!c.gap, caption: !!c.caption }))
+    ? call.cues.map((c) => ({
+        at: round(CALL_AT + c.at),
+        end: round(CALL_AT + c.end),
+        text: c.text,
+        gap: !!c.gap,
+        caption: !!c.caption,
+        caller: c.gap || c.caption ? '' : (c.caller ?? spec.caller),
+      }))
     : [];
   return { staticFrom: 0, staticTo: cutAt, callAt: CALL_AT, cutAt, texts, subtitles, total: round(laterOut + FADE) };
 }

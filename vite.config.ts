@@ -6,6 +6,23 @@ import { defineConfig, type Plugin } from 'vite';
 const VIRTUAL_VO_FILES = 'virtual:vo-files';
 const RESOLVED_VO_FILES = `\0${VIRTUAL_VO_FILES}`;
 
+/**
+ * Leaves `artShot` out of the production build's episode manifests. Only `scripts/capture-episode-art.mjs` reads it, from the
+ * files on disk, and every manifest is bundled into the entry chunk, which has a hard budget (startup-bundle spec).
+ */
+function stripArtShotPlugin(): Plugin {
+  return {
+    name: 'thalassa-strip-art-shot',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/\/data\/episodes\/[^/]+\/episode\.json$/.test(id.replace(/\\/g, '/'))) return null;
+      const { artShot: _artShot, ...manifest } = JSON.parse(code) as Record<string, unknown>;
+      return JSON.stringify(manifest);
+    },
+  };
+}
+
 /** Dev/debug manifest of every MP3 in public/assets/vo/ and public/assets/audio/zombies/ for voices.html. */
 function voManifestPlugin(): Plugin {
   const readMp3s = (relDir: string): string[] => {
@@ -96,7 +113,7 @@ export default defineConfig(({ mode }) => ({
     // Also inherited by Vite preview. Chromium enforces this even if the test never installs a page stub.
     server: { headers: { 'Content-Security-Policy': 'sandbox allow-scripts allow-same-origin' } },
   }),
-  plugins: [chunkBudgets(CHUNK_LIMITS), voManifestPlugin()],
+  plugins: [chunkBudgets(CHUNK_LIMITS), stripArtShotPlugin(), voManifestPlugin()],
   optimizeDeps: {
     // Recast's `./wasm` build finds its `.wasm` with `new URL(..., import.meta.url)`; pre-bundling would move the script
     // away from the file (Vite docs: optimizeDeps.exclude), so the dev server serves it from the package as is.

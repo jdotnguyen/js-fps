@@ -1,0 +1,58 @@
+{
+  "source": "scripts/cold-open-bake.ts",
+  "clip": "coldOpenCallEp04",
+  "duration": 20.935,
+  "cues": [
+    {
+      "at": 0,
+      "end": 5.359,
+      "text": "This is Anvil. Keep your voice down. It can't see us. It listens."
+    },
+    {
+      "at": 5.359,
+      "end": 5.659,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 5.659,
+      "end": 9.962,
+      "text": "Anvil, your signal is faint. A louder transmission is requested.",
+      "caller": "TAG"
+    },
+    {
+      "at": 9.962,
+      "end": 10.262,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 10.262,
+      "end": 15.811,
+      "text": "Turn your radio down. There's nineteen of us in here. Nobody's made a sound in two days."
+    },
+    {
+      "at": 15.811,
+      "end": 17.111,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 17.111,
+      "end": 18.088,
+      "text": "...It stopped walking."
+    },
+    {
+      "at": 18.088,
+      "end": 18.338,
+      "text": "",
+      "gap": true
+    },
+    {
+      "at": 18.338,
+      "end": 20.935,
+      "text": "Anvil. A louder transmission is—",
+      "caller": "TAG"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 /**
  * Bakes Topside's masked voice (openspec post-credits-two-weeks-before D8): reads the plain takes in
  * `scripts/vo-plain/` (voCast.ts `takeDir`), pitches and masks them, writes the shipped clips to `public/assets/vo/`
- * and points their lines in `src/data/episodes/ep01/dialogue/topside_call.json` at them. A clip ships only if it still says its
+ * and points each line, in whichever episode's dialogue file it is (Episode 1's Topside call, Episode 5's cold open), at its clip. A clip ships only if it still says its
  * line after processing (scripts/lib/voCompare.ts); without the speech model nothing ships. Rerun after any retake.
  *
  *   node --experimental-strip-types scripts/topside-voice-bake.ts
@@ -17,10 +17,12 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { clipDir } from './lib/voCast.ts';
 import { compareWords } from './lib/voCompare.ts';
 import { describeHeld } from './lib/voGate.ts';
 import { readLines } from './lib/voLines.ts';
+import { chapterFiles } from '../src/data/contentFolders.ts';
 import { setLineAudio } from './lib/voManifest.ts';
 import { sttSetup } from './lib/voStt.ts';
 import { maskGraph, PITCH } from './lib/topsideMask.ts';
@@ -28,7 +30,16 @@ import { maskGraph, PITCH } from './lib/topsideMask.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 const SHIPPED = join(ROOT, 'public/assets/vo');
 const STAGING = join(ROOT, 'previews/vo-staging/topside-bake');
-const CHAPTER = join(ROOT, 'src/data/episodes/ep01/dialogue/topside_call.json');
+
+/** The dialogue file each line is in, so a line in any episode is wired in its own file (episode-radio-intros D6). */
+function chapterOf(): Map<string, string> {
+  const byLine = new Map<string, string>();
+  for (const f of chapterFiles()) {
+    const path = fileURLToPath(f.url);
+    for (const l of (JSON.parse(readFileSync(path, 'utf8')) as { lines: Array<{ id: string }> }).lines) byLine.set(l.id, path);
+  }
+  return byLine;
+}
 
 function bake(take: string, out: string, pitch: number): void {
   const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', take], { encoding: 'utf8' }).trim());
@@ -51,6 +62,7 @@ const audition = outDir !== SHIPPED;
 const only = flag('--only')?.split(',').filter(Boolean);
 
 const lines = [...readLines().values()].filter((l) => l.speaker === 'topside');
+const chapters = chapterOf();
 const unknown = only?.filter((id) => !lines.some((l) => l.id === id)) ?? [];
 if (unknown.length > 0) throw new Error(`[topside] not a Topside line: ${unknown.join(', ')}`);
 
@@ -81,7 +93,8 @@ for (const line of lines.filter((l) => !only || only.includes(l.id))) {
   if (audition) copyFileSync(staged, out);
   else if (reasons.length === 0) {
     renameSync(staged, out);
-    writeFileSync(CHAPTER, setLineAudio(readFileSync(CHAPTER, 'utf8'), line.id, `assets/vo/${line.id}.mp3`));
+    const chapter = chapters.get(line.id)!;
+    writeFileSync(chapter, setLineAudio(readFileSync(chapter, 'utf8'), line.id, `assets/vo/${line.id}.mp3`));
   }
   console.log(`  ${reasons.length > 0 ? '✗' : '✓'} ${line.id}${heard === undefined ? '  UNCHECKED' : ''}`);
 }

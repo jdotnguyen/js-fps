@@ -10,6 +10,12 @@ export const samples = {
   coldOpenCallEp02: 'assets/audio/ambience/cold-open-call-ep02.mp3',
   // Episode 3's call, Station Meridian's held emergency channel: `scripts/cold-open-bake.ts ep03` from `cold_meridian_*` + breach SFX.
   coldOpenCallEp03: 'assets/audio/ambience/cold-open-call-ep03.mp3',
+  // Episode 4's call, a crew member of Station Anvil whispering: `scripts/cold-open-bake.ts ep04` from the `cold_anvil_*` takes.
+  coldOpenCallEp04: 'assets/audio/ambience/cold-open-call-ep04.mp3',
+  // Episode 5's call, a surveyor on Kessler Deep: `scripts/cold-open-bake.ts ep05` from the `cold_kessler_*` takes.
+  coldOpenCallEp05: 'assets/audio/ambience/cold-open-call-ep05.mp3',
+  // Episode 6's call, the Halcyon asking her home port for a berth: `scripts/cold-open-bake.ts ep06` from the `cold_home_*` takes + hull knocks.
+  coldOpenCallEp06: 'assets/audio/ambience/cold-open-call-ep06.mp3',
   // `npm run ambience:generate -- --id coldOpenStatic` (and coldOpenSquelch): the open channel, and the call cutting out.
   coldOpenStatic: 'assets/audio/ambience/bed-radio-static.mp3',
   coldOpenSquelch: 'assets/audio/ambience/oneshot-radio-squelch.mp3',

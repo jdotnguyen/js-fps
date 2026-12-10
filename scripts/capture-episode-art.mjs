@@ -101,7 +101,7 @@ async function capture(browser, base, e, tmp) {
     if (!(await page.evaluate(() => Boolean(globalThis.__scene)))) throw new Error(`[episode-art] ${e.id}: the session never started`);
     await page.waitForTimeout(1500);
     await page.evaluate(({ at, look }) => void (globalThis.__view = { at, look }), { at: shot.at, look: shot.look });
-    await page.waitForTimeout(SETTLE * 1000);
+    await page.waitForTimeout((shot.settle ?? SETTLE) * 1000);
     const png = join(tmp, `${e.id}.png`);
     await page.locator('#game').screenshot({ path: png });
     const out = join(ROOT, 'public', e.art);

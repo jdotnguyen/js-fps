@@ -1,0 +1,15 @@
+{
+  "chapter": "cold_open_ep04",
+  "lines": [
+    { "id": "cold_anvil_01", "speaker": "anvil_caller", "text": "This is Anvil. Keep your voice down. It can't see us. It listens.",
+      "emote": "whisper", "direction": "a whisper, barely above breath, controlled and frightened, every word placed carefully so it carries no further than the radio; slow", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_anvil_01.mp3", "minDuration": 3, "choices": [] },
+    { "id": "cold_anvil_02", "speaker": "meridian_recovery", "text": "Anvil, your signal is faint. A louder transmission is requested.",
+      "emote": "neutral", "direction": "calm, flat, procedural corporate radio operator, completely detached and unhurried", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_anvil_02.mp3", "minDuration": 3, "choices": [] },
+    { "id": "cold_anvil_03", "speaker": "anvil_caller", "text": "Turn your radio down. There's nineteen of us in here. Nobody's made a sound in two days.",
+      "emote": "whisper", "direction": "an urgent whisper, tight and pleading, hushed but clear, the fear held down hard; no raised voice at all", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_anvil_03.mp3", "minDuration": 4.5, "choices": [] },
+    { "id": "cold_anvil_04", "speaker": "anvil_caller", "text": "...It stopped walking.",
+      "emote": "dread", "direction": "barely voiced, a breath of a whisper after a long silence, three slow words, listening", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_anvil_04.mp3", "minDuration": 1.5, "choices": [] },
+    { "id": "cold_anvil_05", "speaker": "meridian_recovery", "text": "Anvil. A louder transmission is—",
+      "emote": "neutral", "direction": "the same calm flat procedural operator, but at the very top of her voice, shouted loud like a public address loudspeaker, with no emotion at all; cut off mid-sentence", "channel": "radio", "priority": "story", "audio": "assets/vo/cold_anvil_05.mp3", "minDuration": 2.5, "choices": [] }
+  ]
+}

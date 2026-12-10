@@ -79,6 +79,18 @@
     "name": "Recovery Vessel", "kind": "voice", "f0": 198, "formants": 1.12, "tempo": 1.05, "attack": 1,
     "breath": 0.14, "rasp": 0.02, "drive": 0.22, "detune": 0, "brightness": 5200, "channel": "radio"
   },
+  "anvil_caller": {
+    "name": "Anvil", "kind": "voice", "f0": 205, "formants": 1.15, "tempo": 0.9, "attack": 1,
+    "breath": 0.3, "rasp": 0.03, "drive": 0.2, "detune": 0, "brightness": 5200, "channel": "radio"
+  },
+  "kessler_survey": {
+    "name": "Kessler", "kind": "voice", "f0": 130, "formants": 1.0, "tempo": 1.1, "attack": 1,
+    "breath": 0.2, "rasp": 0.03, "drive": 0.22, "detune": 0, "brightness": 5200, "channel": "radio"
+  },
+  "harbour_control": {
+    "name": "Harbour", "kind": "voice", "f0": 112, "formants": 0.95, "tempo": 0.95, "attack": 1,
+    "breath": 0.15, "rasp": 0.04, "drive": 0.2, "detune": 0, "brightness": 5200, "channel": "radio"
+  },
   "radio_dock": {
     "name": "Docking Ring", "kind": "voice", "f0": 118, "formants": 0.95, "tempo": 1.2, "attack": 1,
     "breath": 0.3, "rasp": 0.04, "drive": 0.25, "detune": 0, "brightness": 5200, "channel": "radio"

@@ -5,7 +5,7 @@ import { formatPlayTime, type SaveData, type SaveEntry, type SaveStore, type Slo
 import { button, h } from '../dom.ts';
 import { Menu, type Screen } from './menu.ts';
 import { createTitleWordmark } from './titleWordmark.ts';
-import { comingSoonScreen, creditsListScreen, episodeListScreen, resumeChoice, titleCreditsChoice, type EpisodeRecord } from './episodeScreens.ts';
+import { comingSoonWithCall, creditsListScreen, episodeListScreen, resumeChoice, titleCreditsChoice, type CallDeps, type EpisodeRecord } from './episodeScreens.ts';
 import type { EpisodeManifest } from '../../data/types/episode.ts';
 
 /** Narrow game surface the menus need (satisfied by `Game` and by `AppShell`'s lazy proxy). */
@@ -38,6 +38,8 @@ export interface MenuDeps {
   /** Every episode, in number order (add-episode-select D1), and the player's record of them (D4). */
   episodes: readonly EpisodeManifest[];
   profile: EpisodeRecord;
+  /** Plays a Coming soon episode's radio call with no game (see `CallDeps`); absent, the entries show their screen only. */
+  playCall?: CallDeps['playCall'];
 }
 
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
@@ -123,7 +125,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
   const resumeSave = (s: SaveData): void => {
     const c = resumeChoice(s, deps.episodes);
     if (c.kind === 'continue') game.continueEpisode(s);
-    else if (c.kind === 'comingSoon') menu.push(comingSoonScreen(c.episode));
+    else if (c.kind === 'comingSoon') menu.push(comingSoonWithCall(c.episode, menu, deps));
     else game.load(s);
   };
 
@@ -310,7 +312,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
         }),
       build: (m) => [
         latest ? button('Continue', () => resumeSave(latest), { autofocus: true }, h('small', { text: describe(latest) })) : null,
-        button('New game', () => m.push(episodeListScreen({ episodes: deps.episodes, profile: deps.profile, choose: (e, menu) => menu.push(newGameScreen(e)) })), {
+        button('New game', () => m.push(episodeListScreen({ episodes: deps.episodes, profile: deps.profile, playCall: deps.playCall, choose: (e, menu) => menu.push(newGameScreen(e)) })), {
           autofocus: !latest,
         }),
         button('Load game', () => m.push(loadScreen()), { disabled: !any }),

@@ -91,14 +91,15 @@ g['GainNode'] = FakeGain;
 
 const { ColdOpen } = await import('./coldOpen.ts');
 const { readColdOpen } = await import('../data/readColdOpen.ts');
+import type { ColdOpenSpec } from '../data/types/coldOpen.ts';
 
-function make(opts: { audio?: boolean; reducedMotion?: boolean; reducedFlashing?: boolean; subtitles?: boolean } = {}) {
+function make(opts: { audio?: boolean; reducedMotion?: boolean; reducedFlashing?: boolean; subtitles?: boolean; spec?: ColdOpenSpec } = {}) {
   started.length = 0;
   const parent = node('body');
   const ends: string[] = [];
   const clip = (name: string) => ({ name }) as unknown as AudioBuffer;
   const co = new ColdOpen(parent as unknown as HTMLElement, {
-    spec: readColdOpen('ep01')!,
+    spec: opts.spec ?? readColdOpen('ep01')!,
     audio:
       opts.audio === false
         ? null
@@ -134,4 +135,41 @@ test('a full hold of the skip key ends the cold open; a released hold does not',
   a.co.stepSkip(1, true);
   assert.deepEqual(a.ends, ['skipped'], 'once');
   a.co.dispose();
+});
+
+/** What each subtitle shows before its text: the name set on it, and what kind of cue it is. */
+function subtitleNames(root: Node): Array<[string, string]> {
+  return all(root)
+    .filter((n) => n.className.split(' ').includes('cold-open-sub'))
+    .map((n) => [n.className.includes('gap') ? 'gap' : n.className.includes('caption') ? 'caption' : 'speech', /--caller:\"([^\"]*)\"/.exec(n.attrs['style'] ?? '')?.[1] ?? '']);
+}
+
+const withCues = (cues: ColdOpenSpec['call']['cues']): ColdOpenSpec => ({ ...readColdOpen('ep01')!, caller: 'Meridian', call: { duration: 8, cues } });
+
+test('each line is captioned with its own speaker, or the episode\'s caller when it names none', () => {
+  const { co, root } = make({
+    spec: withCues([
+      { at: 0, end: 2, text: 'One.' },
+      { at: 2, end: 4, text: 'Two.', caller: 'TAG' },
+      { at: 4, end: 6, text: 'Three.' },
+    ]),
+  });
+  assert.deepEqual(subtitleNames(root), [
+    ['speech', 'Meridian [radio]: '],
+    ['speech', 'TAG [radio]: '],
+    ['speech', 'Meridian [radio]: '],
+  ]);
+  co.dispose();
+});
+
+test('a dropout or a sound caption carries no name, even in a call that names a speaker', () => {
+  const { co, root } = make({
+    spec: withCues([
+      { at: 0, end: 2, text: 'One.', caller: 'TAG' },
+      { at: 2, end: 3, text: '', gap: true, caller: 'TAG' },
+      { at: 3, end: 5, text: '[ four knocks ]', caption: true },
+    ]),
+  });
+  assert.deepEqual(subtitleNames(root), [['speech', 'TAG [radio]: '], ['gap', ''], ['caption', '']]);
+  co.dispose();
 });

@@ -66,6 +66,9 @@ Every speaker ID in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue
 | `dive_control` | **Dive Control** | `Dive Control` | **`Laomedeia`** | `gemini-3.8-flash-tts` | — (cast 2026-12-03, openspec `ep02-sub-descent-cinematic`) | 30s female surface controller on the TAG survey vessel; brisk, calm, clipped, a little strained. Episode 2 cold open only; radio only. Shares Laomedeia with the procurement clerk (`crew_exec_4`), overheard only. |
 | `meridian_comms` | **Meridian Comms** | `Meridian` | **`Algieba`** | `gemini-3.8-flash-tts` | — (cast 2026-12-05, openspec `ep03-opening-and-cold-open`) | 30s male comms officer aboard TAG Station Meridian on an emergency channel four months before Thalassa; frayed and desperate, tipping into fury and sudden terror. Episode 3 cold open only; radio only. Shares Algieba with Ep 1's `radio_dock` and `crew_botanist_1`. |
 | `meridian_recovery` | **TAG Recovery Vessel** | `Recovery Vessel` | **`Achernar`** | `gemini-3.8-flash-tts` | — (cast 2026-12-05, openspec `ep03-opening-and-cold-open`) | 40s female TAG recovery-vessel operator on Meridian's approach channel; calm, flat, detached passive-voice corporate procedure. Episode 3 cold open only; radio only. Shares Achernar with Ep 1's overheard `crew_board_2`. |
+| `anvil_caller` | **Anvil crew member** | `Anvil` | **`Autonoe`** | `gemini-3.8-flash-tts` | — (cast 2026-12-09, openspec `episode-radio-intros`) | 40s female crew member of Station Anvil whispering from a crew quarters that has kept silent for two days. Episode 4 cold open only; radio only. Shares Autonoe with the Commons bar woman (`crew_bar_1`), overheard only. |
+| `kessler_survey` | **Kessler surveyor** | `Kessler` | **`Puck`** | `gemini-3.8-flash-tts` | — (cast 2026-12-09, openspec `episode-radio-intros`) | 20s male seabed surveyor on Kessler Deep, cheerful until the hydrophone answers. Episode 5 cold open only; radio only. Shares Puck with the botanist (`crew_botanist`), who is never on radio. |
+| `harbour_control` | **Harbour Control** | `Harbour` | **`Schedar`** | `gemini-3.8-flash-tts` | — (cast 2026-12-09, openspec `episode-radio-intros`) | 50s male night-watch operator at the Halcyon's home port; friendly, half awake, knows nothing. Episode 6 cold open only; radio only. Shares Schedar with `diver_b`, `crew_chat_5` and `crew_board_4`; the baked radio chain and his place in a call between Heins and the creature set him apart. |
 | `crew_exec_1` | **Admin Office analyst** | `Crew` *(unauthored)* | **`Zubenelgenubi`** | `gemini-3.8-flash-tts` | 0 | 30s male TAG operations analyst in `R14b`; cautious office gossip. Overheard only. |
 | `crew_exec_3` | **Admin Office coordinator** | `Crew` *(unauthored)* | **`Callirrhoe`** | `gemini-3.8-flash-tts` | 0 | 30s female TAG compliance coordinator in `R14b`; dry, observant. Overheard only. |
 | `crew_exec_2` | **Admin Desk manager** | `Crew` *(unauthored)* | **`Sadachbia`** | `gemini-3.8-flash-tts` | 0 | 40s male logistics manager on a hushed desk call in `R14b`. Overheard only. |
@@ -144,6 +147,18 @@ Reaction batches live in `scripts/lib/voReactionBatches.ts`. Each names a speake
   `loudnorm=I=-17:TP=-1.5:LRA=9`, mono 24 kHz 64 kbps. It ends on the clipped "d—" with no fade; the cold open plays the
   squelch and stops the static on that instant. 13.7 s as baked on 2026-11-28 (the "Marsh" fragment was dropped to
   bring it near the 10-12 s target). Rerun the script after any retake; the spans in it are measured on the current takes.
+- **More radio-bake pieces (Episodes 4-6, openspec `episode-radio-intros` D5)**: a fragment may carry a `caller` (the name its
+  subtitle shows when it is not the episode's, written into its cue), a `gainDb` (a `volume` after the radio chain and before the final `loudnorm`: the chain's compressor and soft clip
+  flatten a gain put ahead of it, as a +9 dB blast gave only +3 LU on 2026-12-09, so it is used to set the quiet lines under
+  the loud ones; check it by ear), and `water`
+  (`lowpass=f=1500,aecho=0.8:0.8:45|95:0.5|0.3,tremolo=f=0.8:d=0.2` ahead of the chain: a voice from deep water). An `sfx` piece
+  mixes sound files at set times over a fixed length, through the radio chain, with a bracketed caption and none of a breach's
+  stutter (Episode 6's four knocks). A replay is a fragment of the same take as an earlier one. `--cues` rewrites only
+  `coldOpenCall.json` and leaves the shipped clip alone, failing if the pieces make a clip more than 20 ms off its length (used to add
+  names to Episodes 2 and 3 without re-encoding them); `--out <dir>` bakes an audition into `<dir>` and touches no shipped file.
+  A fragment's `caption` shows bracketed text in place of a name (a stage direction such as `[ his own voice, from deep water ]`). A bake's
+  `linear: true` replaces the final `loudnorm` with one fixed gain (measured to -17 LUFS, then `alimiter` at 0.78), because `loudnorm`
+  re-levels a whole call and would undo a deliberate loud blast (Episode 4's, about +8 LU over its whispers).
 - **Masked clips (Topside, openspec `post-credits-two-weeks-before`, `post-credits-topside-call`)**: a speaker with a `takeDir` in `voCast.ts`
   keeps the plain takes that pass the word check there (`scripts/vo-plain/`, tracked in git, one request per line), and
   `scripts/topside-voice-bake.ts` makes the shipped clips from them and wires their dialogue lines. Chain:

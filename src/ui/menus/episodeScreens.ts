@@ -10,7 +10,18 @@ export interface EpisodeRecord {
   isCompleted(id: string): boolean;
 }
 
-export interface EpisodeMenuDeps {
+/** Playing an episode's radio call from its Coming soon entry (episode-select spec; openspec episode-radio-intros D7). */
+export interface CallDeps {
+  /**
+   * Play `episode`'s call with no game, then call `done` once, when it has ended or been skipped. The menu breaks up in
+   * signal loss first, so the player suspends it (`Menu.suspend`) itself, when the picture goes; `done` pushes the episode's
+   * screen and resumes it. A request while a call is playing is ignored, and then `done` is never called. Absent: no Coming
+   * soon entry plays a call.
+   */
+  playCall?: ((episode: EpisodeManifest, done: () => void) => void) | undefined;
+}
+
+export interface EpisodeMenuDeps extends CallDeps {
   episodes: readonly EpisodeManifest[];
   profile: EpisodeRecord;
   /** A playable episode was chosen. Go on to the slot choice. */
@@ -62,7 +73,7 @@ function card(e: EpisodeManifest, d: EpisodeMenuDeps, menu: Menu, autofocus: boo
     .filter(Boolean)
     .join('. ');
   const onClick = (): void => {
-    if (comingSoon) menu.push(comingSoonScreen(e));
+    if (comingSoon) chooseComingSoon(e, menu, d);
     else d.choose(e, menu);
   };
   return button('', onClick, {
@@ -132,8 +143,17 @@ export function nextEpisodeScreen(e: EpisodeManifest, onContinue: () => void): S
   };
 }
 
-/** A Coming soon episode, chosen: its art under static, "Coming soon", its teaser if written, and Back. Starts nothing. */
-export function comingSoonScreen(e: EpisodeManifest): Screen {
+/** The button on a Coming soon screen that plays the episode's call. `label` is read at each draw. */
+export interface CallButton {
+  readonly label: string;
+  play(): void;
+}
+
+/**
+ * A Coming soon episode: its art under static, "Coming soon", its teaser if written, the button that plays its call when it
+ * has one, and Back. Starts nothing.
+ */
+export function comingSoonScreen(e: EpisodeManifest, call?: CallButton): Screen {
   return {
     title: episodeLabel(e),
     variant: 'episode-soon',
@@ -141,6 +161,43 @@ export function comingSoonScreen(e: EpisodeManifest): Screen {
       art(e, true),
       h('p', { class: 'episode-soon-label', text: 'Coming soon' }),
       e.teaser ? h('p', { class: 'menu-text episode-teaser', text: e.teaser }) : null,
+      call ? button(call.label, call.play, { autofocus: true }) : null,
     ],
   };
+}
+
+/**
+ * The Coming soon screen of `e` with its button when it has a call and `d` can play one. `played`: the call has just been
+ * heard, so the button reads Replay transmission; otherwise (reached from Continue or Load) Play transmission.
+ */
+export function comingSoonWithCall(e: EpisodeManifest, menu: Menu, d: CallDeps, played = false): Screen {
+  if (!d.playCall || !e.coldOpen) return comingSoonScreen(e);
+  let heard = played;
+  return comingSoonScreen(e, {
+    get label() {
+      return heard ? 'Replay transmission' : 'Play transmission';
+    },
+    play: () => {
+      heard = true;
+      playCallThenShow(e, menu, d, true);
+    },
+  });
+}
+
+/**
+ * A Coming soon entry chosen from the list: its call plays first when it has one, then its screen shows; with no call (or
+ * none playable here) its screen opens at once.
+ */
+export function chooseComingSoon(e: EpisodeManifest, menu: Menu, d: CallDeps): void {
+  if (d.playCall && e.coldOpen) playCallThenShow(e, menu, d, false);
+  else menu.push(comingSoonScreen(e));
+}
+
+/** Play the call; when it is done push the episode's screen unless it is already the one drawn, and resume the menu. */
+function playCallThenShow(e: EpisodeManifest, menu: Menu, d: CallDeps, onScreen: boolean): void {
+  if (!d.playCall || !menu.visible) return;
+  d.playCall(e, () => {
+    if (!onScreen) menu.push(comingSoonWithCall(e, menu, d, true));
+    menu.resume();
+  });
 }

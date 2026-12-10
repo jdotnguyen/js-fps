@@ -1,0 +1,9 @@
+{
+  "id": "ep04",
+  "number": 4,
+  "title": "Upper Deck",
+  "status": "comingSoon",
+  "art": "assets/episodes/ep04/card.webp",
+  "coldOpen": true,
+  "artShot": { "level": "slice01", "jump": "r15a", "at": [ 51, 1.55, 35.6 ], "look": [ 52, 1.4, 30 ] }
+}

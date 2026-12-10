@@ -79,7 +79,7 @@ export class ColdOpen {
     // Every node is in the DOM from the start; each fades on its own CSS delay (D2).
     const texts = this.timeline.texts.map((t) => fading('p', `cold-open-text cold-open-${t.id}`, t.at, t.out, t.fade, t.text));
     const subs = this.timeline.subtitles.map((s) =>
-      fading('p', `cold-open-sub${s.gap ? ' gap' : s.caption ? ' caption' : ''}`, s.at, s.end, 0.08, s.gap ? '[ static ]' : s.text),
+      fading('p', `cold-open-sub${s.gap ? ' gap' : s.caption ? ' caption' : ''}`, s.at, s.end, 0.08, s.gap ? '[ static ]' : s.text, s.caller ? `--caller:${JSON.stringify(`${s.caller} [radio]: `)}` : ''),
     );
     const noise = h('div', { class: 'cold-open-noise', style: `--cut:${this.timeline.cutAt}s` }, h('div', { class: 'cold-open-noise-tile' }));
     this.root = h(
@@ -87,7 +87,7 @@ export class ColdOpen {
       { class: cls, role: 'region', 'aria-label': 'Opening' },
       noise,
       h('div', { class: 'cold-open-lines' }, ...texts),
-      h('div', { class: 'cold-open-subs', 'aria-live': 'polite', style: `--caller:${JSON.stringify(`${opts.spec.caller} [radio]: `)}` }, ...subs),
+      h('div', { class: 'cold-open-subs', 'aria-live': 'polite' }, ...subs),
     );
     this.skipUi = new CutsceneUi(this.root);
     parent.append(this.root);
@@ -259,10 +259,11 @@ export class ColdOpen {
 
 /**
  * A text node that fades by CSS alone (coldOpen.css): the outer element fades in over `fade` from `at`, the inner one
- * out over `fade` from `out`. Two elements, so each animation's fill holds its own end before it starts.
+ * out over `fade` from `out`. Two elements, so each animation's fill holds its own end before it starts. `extraStyle` is
+ * more custom properties for the outer element (a subtitle's `--caller`, which the inner one inherits).
  */
-function fading(tag: 'p', cls: string, at: number, out: number, fade: number, text: string): HTMLElement {
-  return h(tag, { class: `${cls} co-in`, style: `--at:${at}s;--fade:${fade}s` }, h('span', { class: 'co-out', style: `--out:${out}s;--fade:${fade}s`, text }));
+function fading(tag: 'p', cls: string, at: number, out: number, fade: number, text: string, extraStyle = ''): HTMLElement {
+  return h(tag, { class: `${cls} co-in`, style: `--at:${at}s;--fade:${fade}s${extraStyle ? `;${extraStyle}` : ''}` }, h('span', { class: 'co-out', style: `--out:${out}s;--fade:${fade}s`, text }));
 }
 
 export { FADE };
