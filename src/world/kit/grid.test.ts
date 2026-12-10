@@ -238,3 +238,18 @@ test('a sanity screen keeps the glass hole but is not a window for views or cull
   assert.deepEqual(columns.map((c) => [c.x, c.z]).sort(), [[0, 0], [8, 0]]);
   for (const mesh of group.children) assert.equal(((mesh as THREE.Mesh).material as THREE.Material).userData['exterior'], true, 'hull plating uses exterior lighting');
 });
+
+test("a layout's open side into a room outside the hull stays open, with plating still above and below it", () => {
+  const builder = new HullBuilder();
+  builder.addPiece('lobby', [0, 1, 0], 'floor', 0, 4, []);
+  builder.addOpenSides({ deck: 1, open: ['0,0,n'] });
+  const { group, windows } = builder.build([], fakeMaterials());
+  group.updateMatrixWorld(true);
+  const hits = (from: [number, number, number], dir: [number, number, number]): number =>
+    new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...dir), 0, 4).intersectObject(group).length;
+  for (const x of [-1.8, 0, 1.8]) for (const y of [4.1, 5.7, 7.8]) assert.equal(hits([x, y, -4], [0, 0, 1]), 0, `open at ${x},${y}`);
+  assert.ok(hits([0, 3.5, -4], [0, 0, 1]) > 0, 'plated below the floor');
+  assert.ok(hits([0, 8.1, -4], [0, 0, 1]) > 0, 'plated above the ceiling');
+  assert.ok(hits([4, 5.7, 0], [-1, 0, 0]) > 0, 'its walled sides keep their plates');
+  assert.equal(windows.length, 0, 'not a window');
+});

@@ -28,7 +28,9 @@ import type { SetPiece, SetPieceActors, SetPieceInstance, SetPieceLevel } from '
  *   pause in full light at `cons_walkpast_pause`, a couple of metres from Okafor at the bench; the sequence
  *   `conservatory_walkpast` frames it, freezes Giles and plays a burst of static from his radio, which the Stalker snaps
  *   toward and stalks past on the side away from Okafor. The piece owns the creature's motion and timing and tells the
- *   sequence where it is through `conservatory:walkpast_beat`; `gone` waits until it has really walked past.
+ *   sequence where it is through `conservatory:walkpast_beat`; `gone` waits until it has really walked past. Which side it
+ *   goes by on depends on where Giles's radio is, so from the pause to `gone` the piece also says where to look
+ *   (`conservatory:walkpast_frame`): the view stays on the creature whichever way it goes.
  * - `stealth`: blind Stalker patrols the wooded pathways; it hears `player:footstep` by floor and gait
  *   (`conservatory/hearing.ts`, ep03-conservatory-overhaul D6); 15 s mist sprinklers mask footsteps (all but a close
  *   sprint) & bulkhead pressurization and white the dome out (`conservatory/mist.ts`, D7); loud noise in quiet windows
@@ -99,6 +101,11 @@ declare module '../../core/events.ts' {
     /** The lift doors in the lobby: forced open over `seconds`, or shut (`open: false`); `instant` for a restore. */
     'conservatory:lift_doors': { open: boolean; instant?: boolean };
     'conservatory:walkpast_beat': { beat: WalkpastBeat };
+    /**
+     * The walk-past's shot: hold the view on `target` (the Stalker's head), eased over `ease` s. Sent every frame from
+     * its pause to `gone`, then once with `active: false`; also on a reset or a restore cutting it short.
+     */
+    'conservatory:walkpast_frame': { active: false } | { active: true; target: P3; ease: number };
     /** The walk-past sequence played the static burst from Giles's radio (the wiring answers with `radio_heard`). */
     'conservatory:walkpast_static': Record<string, never>;
     /** Where the static burst sounded: Giles's radio. The Stalker snaps toward it. */
@@ -206,6 +213,11 @@ export const WALKPAST = {
   beyond: 6.0,
   /** Seconds from `gone` to `stealth` (Giles's line follows). */
   settle: 1.0,
+  /** The shot of it (`walkpast_frame`): the height it looks at above its feet (m), and the view's ease onto it at the pause
+   * and while it walks past (s): the second short enough to keep up with it going by a couple of metres off. */
+  frameHeight: 1.95,
+  framePauseEase: 1.1,
+  framePastEase: 0.35,
   /** Longest the whole walk-past may take before it hands off regardless (s). */
   limit: 40,
 } as const;
@@ -346,6 +358,8 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       /** Metres walked since the static: `gone` waits for the walk past to have happened (bug: it once came at once). */
       let pastWalked = 0;
       let pastPlanned = 0;
+      /** The shot holds the view on the Stalker (from its pause to `gone`). */
+      let framing = false;
       const lastPlayer = new THREE.Vector3(4, 30.8, -36);
       let havePlayer = false;
 
@@ -755,7 +769,20 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         pastPlanned = routeLength(stalkerPos, walkRoute);
       };
 
+      /** Keep the walk-past's shot on the Stalker where it stands now. */
+      const frameStalker = (ease: number): void => {
+        framing = true;
+        level.events.emit('conservatory:walkpast_frame', { active: true, target: { x: stalkerPos.x, y: stalkerPos.y + WALKPAST.frameHeight, z: stalkerPos.z }, ease });
+      };
+
+      const endFrame = (): void => {
+        if (!framing) return;
+        framing = false;
+        level.events.emit('conservatory:walkpast_frame', { active: false });
+      };
+
       const endWalkpast = (): void => {
+        endFrame();
         level.events.emit('conservatory:cutscene', { active: false });
         level.events.emit('conservatory:walkpast_beat', { beat: 'done' });
         level.events.emit('conservatory:bark', { id: 'cons_giles_02' });
@@ -792,6 +819,7 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         talkedClock = -1;
         climbClock = 0;
         climbCursor = 0;
+        endFrame();
         walkPhase = 'emerge';
         walkRoute = [];
         lurePoint = null;
@@ -886,7 +914,8 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           enterState('tank_blast');
           emitSound('conservatoryO2Purge', TANK_WORLD, 0.95);
           alertStalkerTo(tankFront, 5.0);
-          level.events.emit('conservatory:bark', { id: 'cons_okafor_02' });
+          // "Purging the tank now" is only worth saying before it blows: queued behind Giles, it is dropped after the blast.
+          level.events.emit('conservatory:bark', { id: 'cons_okafor_02', valid: () => state === 'tank_blast' });
         }),
         level.events.on('conservatory:restore', (p) => restore(p)),
         level.events.on('level:reset', () => reset()),
@@ -977,7 +1006,9 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         if (walkClock > WALKPAST.limit && walkPhase !== 'settle') {
           walkPhase = 'settle';
           phaseClock = 0;
+          endFrame();
         }
+        if (walkPhase === 'pause' || walkPhase === 'lure') frameStalker(WALKPAST.framePauseEase);
         switch (walkPhase) {
           case 'emerge':
             if (followRoute(WALKPAST.stalkSpeed, dt)) {
@@ -1010,11 +1041,13 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
             const was = { x: stalkerPos.x, z: stalkerPos.z };
             const done = followRoute(WALKPAST.pastSpeed, dt);
             pastWalked += Math.hypot(stalkerPos.x - was.x, stalkerPos.z - was.z);
+            frameStalker(WALKPAST.framePastEase);
             if (done && stalker) stalker.rig.update(dt);
             // `gone` only once it has walked past: far enough, for long enough, and to the end of its way.
             if (done && pastWalked >= Math.min(WALKPAST.minPastDistance, pastPlanned * 0.9) && phaseClock >= WALKPAST.minPastSeconds) {
               walkPhase = 'settle';
               phaseClock = 0;
+              endFrame(); // the sequence turns the view to Giles on `gone`
               level.events.emit('conservatory:walkpast_beat', { beat: 'gone' });
             }
             return;

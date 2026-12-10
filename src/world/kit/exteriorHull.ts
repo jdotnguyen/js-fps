@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DoorData } from '../../data/types/level.ts';
+import type { RoomLayout } from '../../data/types/layout.ts';
 import type { Materials } from '../../render/materials.ts';
 import { exteriorize } from '../../render/fx/exteriorLight.ts';
 import { at } from './geom.ts';
@@ -14,6 +15,8 @@ const WINDOW = { width: CELL - 0.14, sill: WINDOW_SILL, head: WINDOW_HEAD, windo
 const SCREEN = { ...WINDOW, window: false };
 const DOOR = { width: DOOR_W, sill: 0, head: DOOR_H, window: false };
 type Opening = typeof WINDOW;
+/** `x,z,side` of a layout's `open` edges as a wall rotation (`edgeDir`). */
+const SIDE_ROT: Readonly<Record<string, number>> = { n: 0, w: 90, s: 180, e: 270 };
 
 interface HullCell {
   grid: GridCell;
@@ -92,6 +95,22 @@ export class HullBuilder {
         const yaw = Math.round(Math.atan2(-socket.dir[0], -socket.dir[2]) / (Math.PI / 2)) * 90;
         cell.openings.set((rot + yaw + 360) % 360, { width: CORRIDOR_W, sill: 0, head: CORRIDOR_H, window: false });
       }
+    }
+  }
+
+  /**
+   * A layout's `open` sides have no wall, so the hull leaves them open too. It matters only where the next room is
+   * `hull: false` (a glass dome or tunnel): its cells are not in the hull, so the side would count as facing the sea and
+   * be plated across the way through. Call once the room's pieces are in.
+   */
+  addOpenSides(layout: Pick<RoomLayout, 'open' | 'deck'>): void {
+    for (const side of layout.open ?? []) {
+      const [x, z, dir] = side.split(',');
+      const cell = this.cells.get([x, layout.deck ?? 0, z].join(','));
+      const rot = SIDE_ROT[dir ?? ''];
+      if (!cell || rot === undefined || cell.openings.has(rot)) continue;
+      // To the ceiling, and a little below the floor so the sill strip never lies level with the floor beyond.
+      cell.openings.set(rot, { width: CELL - 0.14, sill: -0.03, head: cell.top - 0.18 - cell.floor, window: false });
     }
   }
 

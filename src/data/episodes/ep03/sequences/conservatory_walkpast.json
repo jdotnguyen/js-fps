@@ -8,11 +8,9 @@
       { "do": "npcAnim", "npc": "giles", "anim": "crouchWork", "hold": 30 },
       { "do": "playerLookAt", "target": "anchor:lift_lobby_ramp_foot", "duration": 0.9 },
       { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "pause" }, "timeout": 30 },
-      { "do": "playerLookAt", "target": "anchor:cons_walkpast_pause", "duration": 1.1 },
       { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "lure" }, "timeout": 8 },
       { "do": "sfx", "id": "conservatoryRadioStatic", "at": "npc:giles", "through": "handset", "gain": 0.9 },
       { "do": "emit", "event": "conservatory:walkpast_static" },
-      { "do": "playerLookAt", "target": "anchor:cons_walkpast_past", "duration": 2.6 },
       { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "gone" }, "timeout": 25 },
       { "do": "playerLookAt", "target": "npc:giles", "duration": 0.9 },
       { "do": "waitFor", "event": "conservatory:walkpast_beat", "match": { "beat": "done" }, "timeout": 6 }

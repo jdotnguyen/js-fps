@@ -51,6 +51,11 @@ export interface ConservatoryWiringDeps {
   radioAt?: () => THREE.Vector3 | null;
   /** Lock or unlock player movement during the bright-light walk-past cutscene. */
   onCutsceneChange?: (active: boolean) => void;
+  /**
+   * The walk-past's shot: hold the view on `target`, eased over `ease` s (called every frame as the Stalker walks), or
+   * let go of it (null). Only between the encounter's pause and `gone`, inside its cutscene lock.
+   */
+  onWalkpastFrame?: (target: { x: number; y: number; z: number } | null, ease: number) => void;
   /** Handle one-hit kill when the blind Stalker catches the player in quiet stealth. */
   onCaught?: () => void;
   /** Clean up any death overlay on checkpoint restart or level reset. */
@@ -75,12 +80,19 @@ const DOME_MIST_POS = new THREE.Vector3(4.0, 37.5, -40.0);
 const CALM_MUSIC = { gain: 0.55, fadeIn: 3.0, fadeOut: 2.5 } as const;
 
 export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
-  const { events, audio, isPlaying, sayLine, radioAt, onCutsceneChange, onCaught, onReset, onToast, shadow } = deps;
+  const { events, audio, isPlaying, sayLine, radioAt, onCutsceneChange, onWalkpastFrame, onCaught, onReset, onToast, shadow } = deps;
 
   let mistLoop: ConservatoryLoopHandle | null = null;
   let calmMusic: ConservatoryLoopHandle | null = null;
   let cutsceneActive = false;
   let shadowing = false;
+  let framing = false;
+
+  const releaseFrame = (): void => {
+    if (!framing) return;
+    framing = false;
+    onWalkpastFrame?.(null, 0);
+  };
 
   /** Into or out of Giles's shadow mode; out only lets go of him when the mode had him (never a scene's hold). */
   const setShadow = (on: boolean): void => {
@@ -112,6 +124,7 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
   const setCutscene = (active: boolean): void => {
     if (cutsceneActive === active) return;
     cutsceneActive = active;
+    if (!active) releaseFrame();
     onCutsceneChange?.(active);
   };
 
@@ -194,6 +207,14 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
       }
     }),
     events.on('conservatory:cutscene', ({ active }) => setCutscene(active)),
+    events.on('conservatory:walkpast_frame', (f) => {
+      if (!f.active) {
+        releaseFrame();
+      } else if (cutsceneActive && isPlaying()) {
+        framing = true;
+        onWalkpastFrame?.(f.target, f.ease);
+      }
+    }),
     events.on('conservatory:state', ({ state, silent }) => {
       if (!silent && state === 'cleared') {
         onToast?.('Conservatory cleared', 'Skybridge bulkhead unlocked');

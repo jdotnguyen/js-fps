@@ -308,7 +308,9 @@ describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', 
     const { level } = { level: { id: 'stairwell', materials: {} as Materials, events, roomGroup: (id: string) => (id === 'C01_conservatory' ? new THREE.Group() : null) } as SetPieceLevel };
     const inst = createConservatoryEncounter({ loadModel: async () => null, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
     const locks: boolean[] = [];
-    const dispose = wireConservatory({ events, audio: fakeAudio([]).audio, isPlaying: () => true, radioAt: () => new THREE.Vector3(2.5, 32, -38), onCutsceneChange: (a) => locks.push(a) });
+    let frame: string | null = null;
+    let frames = 0;
+    const dispose = wireConservatory({ events, audio: fakeAudio([]).audio, isPlaying: () => true, radioAt: () => new THREE.Vector3(2.5, 32, -38), onCutsceneChange: (a) => locks.push(a), onWalkpastFrame: (t) => (frame = t ? (frames++, 'held') : null) });
     const player = { x: 1, y: 30.8, z: -35.7 };
     const step = (n: number) => {
       for (let i = 0; i < n; i++) {
@@ -341,11 +343,16 @@ describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', 
     }
     assert.equal(seq.isRunning('conservatory_walkpast'), false);
     assert.equal(control.state.move, 'free', 'control is handed back after the walk-past');
+    assert.ok(frames > 60, 'the shot followed the Stalker');
+    assert.equal(frame, null, 'and let go of the view');
     assert.equal(locks.at(-1), false);
 
     // A death restart mid-walk-past: the checkpoint's restore (session) and the sequence's cancel free everything.
     await toWalkpast();
+    for (let i = 0; i < 400 && frame === null; i++) step(1);
+    assert.equal(frame, 'held', 'mid-shot');
     events.emit('game:restarted', { checkpoint: 'cp_conservatory_entry' });
+    assert.equal(frame, null, 'the shot is released at once');
     events.emit('conservatory:restore', conservatoryRestoreForCheckpoint('cp_conservatory_entry'));
     assert.equal(seq.isRunning('conservatory_walkpast'), false);
     assert.equal(control.state.move, 'free');

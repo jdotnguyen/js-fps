@@ -1890,6 +1890,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             releaseConservatoryCutscene = null;
           }
         },
+        // The walk-past's shot stays on the Stalker as it goes by (the framing slows itself with reduced motion).
+        onWalkpastFrame: (target, ease) => {
+          player.frameView(target ? new THREE.Vector3(target.x, target.y, target.z) : null, { duration: ease, give: 0 });
+        },
         onCaught: () => showStalkerDeath('The blind Stalker tracked your sound in the Conservatory.'),
         onReset: () => {
           hideStalkerDeath();

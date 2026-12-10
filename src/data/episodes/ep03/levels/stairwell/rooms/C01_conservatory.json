@@ -154,7 +154,6 @@
     { "id": "lift_lobby_exit", "pos": [-4, 32, -12.4], "yaw": 0 },
     { "id": "lift_lobby_ramp_foot", "pos": [-4, 30.8, -18.6], "yaw": 0 },
     { "id": "cons_walkpast_pause", "pos": [0.3, 33.0, -33.2], "yaw": 0 },
-    { "id": "cons_walkpast_past", "pos": [4.4, 32.7, -35.4], "yaw": 0 },
     { "id": "stalker_patrol_01", "pos": [28.25, 32, -26] },
     { "id": "stalker_patrol_02", "pos": [28.25, 32, -54] },
     { "id": "stalker_patrol_03", "pos": [-20.25, 32, -54] },

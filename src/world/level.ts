@@ -1195,6 +1195,7 @@ export class Level implements World, CaptureHost {
         }
       }
     }
+    if (r.hull !== false && r.layout) hull.addOpenSides(r.layout);
     if (r.water) {
       const cells = [...cellKeys].map((k) => {
         const [cx, , cz] = k.split(',').map(Number) as [number, number, number];

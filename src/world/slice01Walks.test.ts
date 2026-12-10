@@ -41,9 +41,9 @@ test('slice01 walks: every authored curve clears the walls at body radius (doors
 });
 
 test('slice01 walks: sequences only use walks that exist', () => {
-  // Episode 2's scenes walk the walks of its own level, research_wing.
-  const wing = readLevel('research_wing') as { rooms: Array<{ walks?: Array<{ id: string }> }> };
-  const known = new Set([...level.walkIds(), ...wing.rooms.flatMap((r) => (r.walks ?? []).map((w) => w.id))]);
+  // Episodes 2 and 3's scenes walk the walks of their own levels, research_wing and stairwell.
+  const others = ['research_wing', 'stairwell'].map((id) => readLevel(id) as { rooms: Array<{ walks?: Array<{ id: string }> }> });
+  const known = new Set([...level.walkIds(), ...others.flatMap((l) => l.rooms.flatMap((r) => (r.walks ?? []).map((w) => w.id)))]);
   let used = 0;
   for (const [file, seq] of sequences) {
     for (const s of steps(seq)) {

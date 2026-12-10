@@ -489,3 +489,76 @@ test('with Okafor at the bench the Stalker pauses at the authored spot, a couple
   assert.ok(d >= 2 && d <= 3.2, `close to Okafor (${d.toFixed(2)} m)`);
   inst.dispose();
 });
+
+// Final-check bug: with Giles on Okafor's west side the Stalker went by on the west while the view turned east, up to 178
+// degrees off it. The shot must follow it whichever side the radio sends it past.
+test('the walk-past shot stays on the Stalker from the static to gone, whichever side it passes, and lets go on gone, a reset and a restore', async () => {
+  const player = { x: 1.06, y: 30.8, z: -35.2 };
+  const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+  const sides: number[] = [];
+  for (const radioX of [player.x - 0.4, player.x + 0.9]) {
+    const { level, events } = fakeLevel(true);
+    const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+    const beats: string[] = [];
+    let shot: { target: { x: number; z: number }; ease: number } | null = null;
+    events.on('conservatory:walkpast_beat', (e) => {
+      beats.push(e.beat);
+      if (e.beat === 'gone') assert.equal(shot, null, 'the shot lets go before the sequence turns to Giles');
+    });
+    events.on('conservatory:walkpast_frame', (f) => (shot = f.active ? f : null));
+    const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
+    const to = (p: { x: number; z: number }): number => Math.atan2(p.x - player.x, p.z - player.z);
+    const toLure = async (): Promise<void> => {
+      beats.length = 0;
+      events.emit('conservatory:restore', { state: 'lift_climb' });
+      await new Promise((r) => setTimeout(r, 0));
+      for (let i = 0; i < 4000 && !beats.includes('lure'); i++) inst.update?.(1 / 60, player);
+      assert.ok(shot, 'the shot is on it from the pause');
+      events.emit('conservatory:radio_heard', { x: radioX, y: 31.5, z: player.z });
+    };
+    await toLure();
+    // The player's own easing onto a framed target (`Player.lookFramed`), with reduced motion's slower turn.
+    let yaw = to(stalker.root.position);
+    let turned = 0;
+    for (let i = 0; i < 4000 && !beats.includes('gone'); i++) {
+      inst.update?.(1 / 60, player);
+      const s = shot as { target: { x: number; z: number }; ease: number } | null;
+      if (!s) break;
+      assert.ok(Math.hypot(s.target.x - stalker.root.position.x, s.target.z - stalker.root.position.z) < 0.01, 'the target is where the Stalker is');
+      const turn = wrap(to(s.target) - yaw) * (1 - Math.exp(-5 / 60 / (s.ease * 1.6)));
+      yaw += turn;
+      turned += turn;
+      const off = Math.abs(wrap(to(stalker.root.position) - yaw)) * (180 / Math.PI);
+      assert.ok(off <= 35, `${off.toFixed(0)} degrees off the view axis`);
+    }
+    assert.ok(beats.includes('gone'));
+    sides.push(Math.sign(turned));
+
+    // Cut short mid-pass: the camera is let go.
+    await toLure();
+    for (let i = 0; i < 30; i++) inst.update?.(1 / 60, player);
+    assert.ok(shot);
+    events.emit('level:reset', {});
+    assert.equal(shot, null, 'a reset lets go');
+    await toLure();
+    events.emit('conservatory:restore', { state: 'breather' });
+    assert.equal(shot, null, 'a restore lets go');
+    inst.dispose();
+  }
+  assert.notEqual(sides[0], sides[1], 'both sides were passed');
+});
+
+test("Okafor's purge line is dropped once the tank has blown", () => {
+  const { level, events } = fakeLevel(true);
+  let valid: (() => boolean) | undefined;
+  events.on('conservatory:bark', (b) => {
+    if (b.id === 'cons_okafor_02') valid = b.valid;
+  });
+  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  events.emit('conservatory:restore', { state: 'stealth', pressurized: true });
+  events.emit('conservatory:ignite_tank', {});
+  assert.equal(valid?.(), true, 'said while the tank purges');
+  for (let i = 0; i < Math.ceil((TANK_LURE_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 4, y: 32, z: -34 });
+  assert.equal(valid?.(), false, 'too late after the blast');
+  inst.dispose();
+});

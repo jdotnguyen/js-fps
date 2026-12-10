@@ -257,6 +257,9 @@ colliders, and the placements are deterministic from the seed.
   cutscene lock.
 - **The set piece.** It still owns the Stalker's motion and timing, and starts and joins the sequence through events.
   This keeps the authored framing in data and the creature logic in code.
+- **The moving shot (added after the final check).** From the pause until the Stalker is past, the set piece sends its
+  head position every frame (`conservatory:walkpast_frame`) and the camera eases after it. A fixed `playerLookAt` point
+  lost it, because the side it passes on depends on where Giles's radio is.
 - **Static burst.** A positional handheld sound on Giles, following the diegetic-comms rule.
 - **Alternative.** All in code: today's movement lock without camera work, which is the problem.
 
