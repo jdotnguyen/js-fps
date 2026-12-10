@@ -1,26 +1,24 @@
 # Spec Delta
 
-## MODIFIED Requirements
-
-### Requirement: Vertical stairwell chase and Deck 8 open-grate collapse
-Play SHALL hand off from `main_stairwell` with the player as Dr. Tomas Okafor and August Giles as AI squadmate. After a
-Deck 1–2 false-relief door hold and a mid-climb skip to Deck 4 (`cp_stairwell_climb`), the Stalker SHALL breach below
-and chase them up the grating with a `BodyPusher` capsule until its lunge onto Flight 8B collapses the grate span and
-plunges it back into the dark shaft.
-
-#### Scenario: Chase climax collapses the top flight
-- **WHEN** Okafor and Giles sprint onto the Deck 9 landing ahead of the Stalker
-- **THEN** the Stalker lunges onto Flight 8B, the grated flight shears away beneath it, the Stalker drops into the pitch-black shaft below, and reloading a post-collapse checkpoint preserves the collapsed flight and dark lower decks
-
-#### Scenario: Reduced flashing compliance during blackout cascade
-- **WHEN** `reducedFlashing` is enabled during the floor-by-floor blackout
-- **THEN** each killed deck's lights ramp smoothly off without rapid strobing (never exceeding 3 brightness changes per second)
-
-#### Scenario: The player sees the collapse
-- **WHEN** Flight 8B shears loose
-- **THEN** the player's view is turned toward the flight for the fall and handed back afterwards, the falling span and the Stalker are lit by sparks against the dark shaft, and a moment of near-silence follows before Giles speaks (browser check: `?jump=stairwell_climb`, climbing to Deck 9)
-
 ## ADDED Requirements
+
+### Requirement: The player sees Flight 8B fall
+When Flight 8B shears loose, play SHALL turn the player's view onto the flight for the fall and hand control back
+afterwards, whether the player stops on the Deck 9 landing or keeps sprinting. The falling span and the Stalker SHALL be
+lit by sparks against the dark shaft on every quality tier, and a moment of near-silence SHALL follow before Giles
+speaks.
+
+#### Scenario: Stopping on the landing
+- **WHEN** the player reaches Deck 9 and stops on the landing as Flight 8B shears
+- **THEN** the view turns onto the flight, the spark-lit span and the Stalker are seen to fall, control returns, and near-silence follows before Giles speaks
+
+#### Scenario: Sprinting on
+- **WHEN** the player is still sprinting when they reach Deck 9
+- **THEN** the span is seen to fall from the landing, not through the vestibule doorway
+
+#### Scenario: Reduced flashing
+- **WHEN** Flight 8B falls with `reducedFlashing` on
+- **THEN** the same shot plays with the light ramping smoothly and no strobing
 
 ### Requirement: The top of the stairwell has its own jump
 A debug jump `stairwell_top` SHALL land the player on the Deck 9 landing in the post-collapse state, with Flight 8B

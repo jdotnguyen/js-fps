@@ -58,7 +58,8 @@ to land before the episode leaves `comingSoon`.
   walk-past framing; Giles's split-up stealth behaviour; footstep loudness by surface; blinding mist; nav-bound Stalker
   movement.
 - `stairwell-chase`: the Flight 8B collapse is framed for the player on Deck 9, and the top of the stairwell has a jump.
-  The missing Purpose gets written.
+  The missing Purpose gets written. This delta only adds requirements, because `ep03-stairwell-overhaul` rewrites the
+  chase's own requirements; the two can be archived in either order.
 - `skybridge-relay`: the Conservatory-to-Relay path keeps its continuity with the dome 32 m longer, and `B01_entry` is
   the warm-to-cold airlock.
 
