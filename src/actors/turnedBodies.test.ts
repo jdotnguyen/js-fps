@@ -181,6 +181,51 @@ test('without the creature the second stage is her normal body too, and only one
   assert.match(warns[0]!, /necromorph/);
 });
 
+// --- three stages (openspec ep04-priya-head task 5.4)
+
+/** All three stages joined, each with a shirt of its own, the first with painted legs the others wear too. */
+async function threeStages(): Promise<{ lib: BodyModelLibrary; freed: string[] }> {
+  const { lib } = await library();
+  const { freed, mark } = paintedTextures();
+  await lib.ensure('priya_arm');
+  mark(lib.get('priya_arm')!, SHIRT, 'arm shirt');
+  mark(lib.get('priya_arm')!, LEGS, 'arm legs');
+  await lib.ensure('priya_chest');
+  mark(lib.get('priya_chest')!, SHIRT, 'chest shirt');
+  await lib.ensure('priya_head');
+  const head = lib.get('priya_head')!;
+  assert.equal(head.surfaces[LEGS], lib.get('priya_arm')!.surfaces[LEGS], 'the third stage wears the first one\'s legs, not a copy');
+  mark(head, SHIRT, 'head shirt');
+  return { lib, freed };
+}
+
+test('freeing the third stage leaves the second its textures', async () => {
+  const { lib, freed } = await threeStages();
+  const chest = lib.get('priya_chest');
+  lib.release('priya_head');
+  assert.deepEqual(freed, ['head shirt']);
+  assert.equal(lib.get('priya_chest'), chest);
+});
+
+test('freeing the first stage, a source or the whole library takes all three, and frees nothing twice', async () => {
+  for (const free of [(l: BodyModelLibrary) => l.release('priya_arm'), (l: BodyModelLibrary) => l.release('necromorph'), (l: BodyModelLibrary) => l.release('priya'), (l: BodyModelLibrary) => l.dispose()]) {
+    const { lib, freed } = await threeStages();
+    free(lib);
+    assert.deepEqual(freed.sort(), ['arm legs', 'arm shirt', 'chest shirt', 'head shirt'], String(free));
+  }
+});
+
+test('without the creature the third stage is her normal body too, and only one warning is given', async () => {
+  const { lib, warns } = await library(['necromorph']);
+  await lib.ensure('priya_head');
+  warns.length = 0; // the load's own report
+  assert.equal(lib.state('priya_head'), 'ready');
+  assert.equal(lib.get('priya_head'), lib.get('priya'));
+  lib.get('priya_head');
+  assert.equal(warns.length, 1);
+  assert.match(warns[0]!, /necromorph/);
+});
+
 test('a stage with an unknown base, built on itself or adding nothing fails loading, naming it', () => {
   const load = (chest: object, arm: object = {}): unknown => loadTurnedBodies({ priya_arm: { ...priyaTurned.priya_arm, ...arm }, priya_chest: { ...priyaTurned.priya_chest, ...chest } }, bodyModelsJson, 'turned.json');
   assert.doesNotThrow(() => load({}));

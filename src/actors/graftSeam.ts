@@ -153,6 +153,30 @@ export const mixInto = (out: Weights, w: Weights, k: number): void => {
   for (const [j, x] of w) out.set(j, (out.get(j) ?? 0) + x * k);
 };
 
+/** A creature's extra bone that bends with one of the shared joints: it takes `fraction` of that joint's turn, from its parent's. */
+export interface Segment {
+  joint: JointName;
+  parent: JointName;
+  fraction: number;
+}
+
+/** What a donor's extra bone is, by skin slot; null for a shared joint, and for a limb's bone. */
+export type SegmentOf = (slot: number) => Segment | null;
+
+/** Skin weights on the shared joints alone: a segment bone's share is split between its joint and the one above it (openspec ep04-priya-head D2). */
+export function foldSegments(w: Weights, segmentOf: SegmentOf): Weights {
+  const out: Weights = new Map();
+  const add = (j: number, x: number): void => void out.set(j, (out.get(j) ?? 0) + x);
+  for (const [j, x] of w) {
+    const s = segmentOf(j);
+    if (s) {
+      add(JOINT_INDEX[s.parent], x * (1 - s.fraction));
+      add(JOINT_INDEX[s.joint], x * s.fraction);
+    } else add(j, x);
+  }
+  return out;
+}
+
 /** The torn line's height at `angle` round the limb: a ragged edge with a few longer tongues. */
 export function tearHeight(s: SleeveDef, angle: number): number {
   const x = Math.cos(angle);

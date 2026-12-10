@@ -457,6 +457,55 @@
     ]
    }
   },
+  "priya_head_stance": {
+   "joints": {
+    "spine": [
+     -17,
+     -9,
+     8
+    ],
+    "chest": [
+     -18,
+     -9,
+     9
+    ],
+    "neck": [
+     24,
+     6,
+     -5
+    ],
+    "head": [
+     12,
+     6,
+     -6
+    ],
+    "shoulder_L": [
+     0,
+     0,
+     8
+    ],
+    "upperArm_L": [
+     22,
+     24,
+     -44
+    ],
+    "foreArm_L": [
+     42,
+     0,
+     0
+    ],
+    "hand_L": [
+     -12,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     18,
+     0,
+     5
+    ]
+   }
+  },
   "priya_blade_windup": {
    "joints": {
     "spine": [

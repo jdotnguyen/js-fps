@@ -8,7 +8,7 @@ import type { LoudnessEnvelope } from '../audio/loudness.ts';
 import { bodyGeometryFromModel } from './bodyModel.ts';
 import { bladeCreatureProfile, bodyModelDef, type BodyModelLibrary } from './bodyModelLibrary.ts';
 import { buildBodyGeometry, skullFragmentParts, triangleCount, woundCap, type BodyGeometry, type ExtraBone, type ExtraBoneDef, type Look, type Outfit, type PartGeometry } from './bodyGeometry.ts';
-import { createBodyMaterials, DRY, MAX_BONES, MAX_BULGES, type BodyMaterials, WHITE_EYE } from './bodyMaterial.ts';
+import { createBodyMaterials, DRY, isEyeSurface, MAX_BONES, MAX_BULGES, type BodyMaterials, WHITE_EYE } from './bodyMaterial.ts';
 import { BodyDrench, BodyWounds, snapToSurface, worldToBindMatrix, type WoundKind } from './bodyWounds.ts';
 import { stepWetHeight, wetLine } from './wetness.ts';
 import { rayCapsule } from './capsule.ts';
@@ -973,7 +973,7 @@ export class Humanoid {
     if (!this.modelId) return true;
     let found = false;
     for (const [key, mat] of Object.entries(this.materials.surfaces)) {
-      if (!/eye/i.test(key) || /lash|brow|lid/i.test(key)) continue;
+      if (!isEyeSurface(key)) continue;
       found = true;
       const base = (this.eyeBase ??= new Map()).get(mat) ?? { map: mat.map, color: mat.color.clone(), roughness: mat.roughness };
       this.eyeBase.set(mat, base);
@@ -989,9 +989,37 @@ export class Humanoid {
   /** Whether `setWhiteEyes(true)` is in force. */
   private whiteEyesOn = false;
 
-  /** Whether `mat` is one of this body's eyeball surfaces while its eyes are white (a blood coat must leave it clean). */
+  /** Whether `mat` is one of this body's eyeball surfaces while its eyes are white or clouding (a blood coat must leave it clean). */
   isWhiteEye(mat: THREE.MeshStandardMaterial): boolean {
-    return this.whiteEyesOn && (this.eyeBase?.has(mat) ?? false);
+    if (this.whiteEyesOn && this.eyeBase?.has(mat)) return true;
+    return this.clouding.some((c) => this.materials.surfaces[c.key] === mat);
+  }
+
+  /** Eyes clouding over, or clouded: how far each is, and how long it takes (s). */
+  private clouding: Array<{ key: string; t: number; seconds: number }> = [];
+
+  /**
+   * One eye of an imported body turns from its own colour to the clouded white of the infected while she is watched (openspec
+   * ep04-priya-head D6), over `seconds`, or at once with 0 (a scene skipped or restored). It changes a uniform, so nothing
+   * compiles. False when the body has no such eye. A new body has its own eyes again.
+   */
+  cloudEye(side: Side, seconds = 0): boolean {
+    const keys = Object.keys(this.materials.surfaces).filter((key) => isEyeSurface(key, side));
+    for (const key of keys) {
+      const now = this.clouding.find((c) => c.key === key);
+      // Already on its way: it only finishes sooner.
+      if (now) now.seconds = Math.min(now.seconds, seconds <= 0 ? 0 : now.t + seconds);
+      else this.clouding.push({ key, t: 0, seconds });
+    }
+    this.updateClouding(0);
+    return keys.length > 0;
+  }
+
+  private updateClouding(dt: number): void {
+    for (const c of this.clouding) {
+      c.t = Math.min(c.t + dt, c.seconds);
+      this.materials.cloud[c.key]!.value = c.seconds <= 0 ? 1 : THREE.MathUtils.smoothstep(c.t, 0, c.seconds);
+    }
   }
 
   /** The eyeball surfaces' own look before `setWhiteEyes`, to put back. */
@@ -1754,6 +1782,7 @@ export class Humanoid {
     }
     this.updateSceneMotion(dt);
     this.updateWetness(dt);
+    if (this.clouding.length > 0) this.updateClouding(dt);
     this.updateInfection(dt);
     this.updateKinematics(dt);
     this.chooseAnimation();
@@ -2765,14 +2794,16 @@ export class Humanoid {
   private buildCapsules(): void {
     const w = this.geo.scale.w;
     const mat = new THREE.LineBasicMaterial({ color: 0x4fd6d0, transparent: true, opacity: 0.7, depthTest: false });
-    for (const j of JOINTS) {
-      const cap = this.geo.capsules?.[j.name] ?? j.capsule;
-      if (!cap || !j.region) continue;
-      const bone = this.bones[j.name];
+    const own = JOINTS.map((j) => ({ joint: j.name, cap: this.geo.capsules?.[j.name] ?? j.capsule }));
+    const extra = (this.geo.extraCapsules ?? []).map((cap) => ({ joint: cap.joint, cap }));
+    for (const { joint, cap } of [...own, ...extra]) {
+      const region = JOINTS[JOINT_INDEX[joint]]!.region;
+      if (!cap || !region) continue;
+      const bone = this.bones[joint];
       const a = new THREE.Vector3(...cap.a);
       const b = new THREE.Vector3(...cap.b);
       const r = cap.r * w;
-      this.capsules.push({ joint: j.name, bone, region: j.region, a, b, r });
+      this.capsules.push({ joint, bone, region, a, b, r });
       // Debug draw (ADR-0006 step 2).
       const len = a.distanceTo(b);
       const wire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.CapsuleGeometry(r, len, 2, 8)), mat);

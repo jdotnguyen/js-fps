@@ -15,8 +15,8 @@ import type { JointName } from '../skeleton.ts';
 import { necromorphModel, stepBody } from './bladeTestKit.ts';
 
 /**
- * openspec ep04-priya-blade-arm tasks 3.1 and 3.3, and ep04-priya-torn-chest tasks 4.1 and 4.2: the blade arm of both of Priya's
- * stages stays out of the floor, is hit where it is drawn and comes off whole.
+ * openspec ep04-priya-blade-arm tasks 3.1 and 3.3, ep04-priya-torn-chest tasks 4.1 and 4.2, and ep04-priya-head tasks 5.1 and
+ * 5.3: the blade arm of each of Priya's stages stays out of the floor, is hit where it is drawn and comes off whole.
  */
 
 // Her own walk: node cannot load the pack the way the game does (see mocapPhysics.test.ts).
@@ -25,12 +25,13 @@ sharedMocapLibrary().retainPack('priya');
 
 const TABLE = validateBodyModelTable(bodyModelsJson, 'data/bodyModelFiles.ts');
 
-const STAGES = ['priya_arm', 'priya_chest'] as const;
+const STAGES = ['priya_arm', 'priya_chest', 'priya_head'] as const;
 
 async function turnedPriya(stage: (typeof STAGES)[number] = 'priya_arm'): Promise<Humanoid> {
   const creature = await necromorphModel();
-  let model = graftBody(await loadMainCast('priya'), creature, turnedBodies['priya_arm']!);
-  if (stage === 'priya_chest') model = graftBody(model, creature, turnedBodies['priya_chest']!);
+  // Each is made from the one before it.
+  let model = await loadMainCast('priya');
+  for (const s of STAGES.slice(0, STAGES.indexOf(stage) + 1)) model = graftBody(model, creature, turnedBodies[s]!);
   const bodyModels = { table: TABLE, turned: turnedBodies, get: (id: string) => (id === stage ? model : undefined), pick: () => null } as unknown as BodyModelLibrary;
   return new Humanoid({ ...castSpec('priya', 'test-priya-arm'), role: 'npc', pose: 'idle', model: stage }, { ...enemyCtx(), bodyModels });
 }

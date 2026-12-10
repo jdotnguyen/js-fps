@@ -38,6 +38,11 @@ export interface BodyUniforms extends WoundUniforms {
 /** An imported body's dead, clouded eyeball (linear): dull and rough, since a glossy one blazes white in the flashlight. */
 export const WHITE_EYE = { color: [0.5, 0.52, 0.48], roughness: 0.85 } as const;
 
+/** Whether an imported surface is an eyeball, of either side or of one (`eyeball_l`, `Std_Eye_R`), and not its lashes, brow or lid. */
+export function isEyeSurface(key: string, side?: 'L' | 'R'): boolean {
+  return (side ? new RegExp(`eye.*_${side}$`, 'i') : /eye/i).test(key) && !/lash|brow|lid/i.test(key);
+}
+
 /** A textured material for imported body models (one per model material). Textures are shared between bodies. */
 export interface SurfaceDef {
   map: THREE.Texture | null;
@@ -55,6 +60,8 @@ export interface BodyMaterials {
   wet: THREE.MeshStandardMaterial;
   /** Imported-model surfaces by key (empty for procedural bodies). */
   surfaces: Record<string, THREE.MeshStandardMaterial>;
+  /** How far each imported surface has clouded over to `WHITE_EYE` (0..1): an eye turning while it is watched (openspec ep04-priya-head D6). */
+  cloud: Record<string, THREE.IUniform<number>>;
   uniforms: BodyUniforms;
 }
 
@@ -309,8 +316,20 @@ const FRAG_EMISSIVE = /* glsl */ `
 totalEmissiveRadiance += vec3(0.22, 0.85, 0.62) * vGlow * uGlow * (1.0 - vDark);
 `;
 
-function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key: string): void {
+// An imported surface clouding over (Humanoid.cloudEye): its own colour and gloss give way to the white eye's, before anything
+// else touches them, so at 1 it is drawn exactly as an eye made white from the start.
+const glsl = (x: number): string => x.toFixed(4);
+const FRAG_CLOUD = /* glsl */ `
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${WHITE_EYE.color.map(glsl).join(', ')}), uCloud);
+`;
+const FRAG_CLOUD_ROUGH = /* glsl */ `
+roughnessFactor = mix(roughnessFactor, ${glsl(WHITE_EYE.roughness)}, uCloud);
+`;
+
+/** `cloud` is on every imported surface, not only eyes, so they all still share one program and none compiles in a scene. */
+function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key: string, cloud?: THREE.IUniform<number>): void {
   material.onBeforeCompile = (shader) => {
+    if (cloud) shader.uniforms.uCloud = cloud;
     shader.uniforms.uInfect = uniforms.uInfect;
     shader.uniforms.uGlow = uniforms.uGlow;
     shader.uniforms.uWhiteEyes = uniforms.uWhiteEyes;
@@ -333,9 +352,9 @@ function hook(material: THREE.MeshStandardMaterial, uniforms: BodyUniforms, key:
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_WET}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOR}\n${FRAG_WOUND}\n${FRAG_WET}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+      .replace('#include <common>', `#include <common>\n${cloud ? 'uniform float uCloud;\n' : ''}${FRAG_PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${cloud ? FRAG_CLOUD : ''}${FRAG_COLOR}\n${FRAG_WOUND}\n${FRAG_WET}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${cloud ? FRAG_CLOUD_ROUGH : ''}${FRAG_ROUGH}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_EMISSIVE}`);
   };
   // Same source for every humanoid, so they share one compiled program per variant.
@@ -393,6 +412,7 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
   hook(body, uniforms, 'tag-humanoid-body-v7');
   hook(wet, uniforms, 'tag-humanoid-wet-v7');
   const surfaces: Record<string, THREE.MeshStandardMaterial> = {};
+  const cloud: Record<string, THREE.IUniform<number>> = {};
   for (const [key, def] of Object.entries(surfaceDefs)) {
     // Vertex colours stay on (white on imported pieces) so the infection shader reads the same inputs.
     const m = new THREE.MeshStandardMaterial({
@@ -406,8 +426,8 @@ export function createBodyMaterials(surfaceDefs: Readonly<Record<string, Surface
       side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
     m.name = `humanoid-surface:${key}`;
-    hook(m, uniforms, 'tag-humanoid-surface-v5');
+    hook(m, uniforms, 'tag-humanoid-surface-v6', (cloud[key] = { value: 0 }));
     surfaces[key] = m;
   }
-  return { body, wet, surfaces, uniforms };
+  return { body, wet, surfaces, cloud, uniforms };
 }

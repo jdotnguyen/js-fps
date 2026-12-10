@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareBodyModel } from './bodyModel.ts';
-import { loadWithoutTextures, makeLib } from './castModelTestKit.ts';
+import { WHITE_EYE } from './bodyMaterial.ts';
+import { loadMainCast, loadWithoutTextures, makeLib } from './castModelTestKit.ts';
 import { Humanoid } from './humanoid.ts';
 import { ctx } from '../ai/enemyTestKit.ts';
 import { bloodPicks, stainsSurface, type BloodAmount } from './bodyBlood.ts';
@@ -78,4 +79,58 @@ test('bodyBlood: no coat, on any body, picks a round drop texture', () => {
     assert.ok(seen.size >= (amount === 'heavy' ? 14 : 10), `${amount} coats use the whole table (${seen.size} textures)`);
     assert.ok(![...seen].some((t) => t.startsWith('pool_')) === (amount === 'light'), 'only a heavy coat has fabric soaks');
   }
+});
+
+// ---------------------------------------------------------------- an eye that clouds while it is watched (openspec ep04-priya-head D6)
+
+test('cloudEye: one eye passes to the white of a whitened one in the time given, on this body only', async () => {
+  const lib = makeLib({ priya: await loadMainCast('priya') });
+  const make = (seed: string): Humanoid => new Humanoid({ seed, outfit: 'crew', role: 'npc', model: 'priya' }, { ...ctx(), bodyModels: lib });
+  const [body, other] = [make('a'), make('b')];
+  const clouds = (b: Humanoid): Record<string, number> => Object.fromEntries(Object.entries((b as unknown as { materials: { cloud: Record<string, { value: number }> } }).materials.cloud).map(([k, u]) => [k, u.value]));
+  const right = body.surfaceMaterials().find((m) => /:Std_Eye_R$/.test(m.name))!;
+  const versions = body.surfaceMaterials().map((m) => `${m.version} ${m.customProgramCacheKey()}`);
+  assert.equal(body.isWhiteEye(right), false);
+  assert.equal(body.cloudEye('R', 1.5), true);
+  let last = 0;
+  for (let i = 0; i < 90; i++) {
+    body.update(1 / 60);
+    other.update(1 / 60);
+    const now = clouds(body)['Std_Eye_R']!;
+    assert.ok(now >= last && now - last < 0.03, `it goes smoothly (${last} to ${now})`);
+    last = now;
+  }
+  body.update(1 / 60);
+  assert.deepEqual(Object.entries(clouds(body)).filter(([, v]) => v !== 0), [['Std_Eye_R', 1]], 'all of that eye, and nothing else');
+  assert.ok(Object.values(clouds(other)).every((v) => v === 0), 'nor any other body');
+  // A blood coat, put on now or while it clouds, leaves it clean.
+  assert.equal(stainsSurface(right, 'heavy', body.isWhiteEye(right)), false);
+  assert.deepEqual(body.surfaceMaterials().map((m) => `${m.version} ${m.customProgramCacheKey()}`), versions, 'and nothing has to compile');
+  // At once, as when a scene is skipped.
+  other.cloudEye('R', 2);
+  other.cloudEye('R');
+  assert.equal(clouds(other)['Std_Eye_R'], 1);
+  body.dispose();
+  other.dispose();
+});
+
+test('cloudEye: at its end the shader draws the colour and roughness of an eye made white', async () => {
+  const lib = makeLib({ priya: await loadMainCast('priya') });
+  const body = new Humanoid({ seed: 'a', outfit: 'crew', role: 'npc', model: 'priya' }, { ...ctx(), bodyModels: lib });
+  const eye = body.surfaceMaterials().find((m) => /:Std_Eye_R$/.test(m.name))!;
+  const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>' };
+  eye.onBeforeCompile(shader as never, null as never);
+  const [color, rough] = [/diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(([^)]+)\), uCloud\)/, /roughnessFactor = mix\(roughnessFactor, ([\d.]+), uCloud\)/].map((re) => re.exec(shader.fragmentShader)![1]!.split(',').map(Number));
+  assert.deepEqual(color, [...WHITE_EYE.color]);
+  assert.deepEqual(rough, [WHITE_EYE.roughness]);
+  body.cloudEye('R');
+  assert.equal(shader.uniforms['uCloud']!.value, 1, 'the uniform it was given is the one that moves');
+  body.dispose();
+});
+
+test('cloudEye: a body without that eye says so', async () => {
+  const lib = makeLib({ office1: await crew('office_1') });
+  const body = new Humanoid({ seed: 'o', outfit: 'crew', role: 'enemy', model: 'office1' }, { ...ctx(), bodyModels: lib });
+  assert.equal(body.cloudEye('R', 1), false);
+  body.dispose();
 });

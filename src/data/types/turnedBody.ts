@@ -26,8 +26,8 @@ const shape = {
   joints: arr(jointName),
   /** The base's sleeve, torn off over the join: the tear's mean distance below the joint and how far it strays (m), seeded. */
   sleeve: optional(obj({ line: numRange(0.03, 0.2), jag: numRange(0, 0.08), seed: num })),
-  /** The donor's left arm moves as a blade (actors/blade/armLayer.ts): the pose it hangs in and its slash, a pose sequence. */
-  arm: optional(obj({ stance: str, slash: str })),
+  /** The donor's left arm moves as a blade (actors/blade/armLayer.ts): the pose it hangs in, its slash, a pose sequence, and how far a jaw of the donor's hangs and gapes (degrees). */
+  arm: optional(obj({ stance: str, slash: str, jaw: optional(obj({ hang: numRange(0, 45), gape: numRange(0, 60) })) })),
   /** The eye turned the clouded white of the infected. */
   whiteEye: optional(side),
   /** One hand's fingers, `length` times as long and thinned to `tip` of their width at the ends (actors/longFingers.ts). */
@@ -40,7 +40,24 @@ const shape = {
    * edge strays (m), seeded, and how far the ribs are moved to fit in it (m).
    */
   opening: optional(obj({ angle: numRange(0, 120), y: num, wide: numRange(0.02, 0.2), high: numRange(0.02, 0.2), fall: num, jag: numRange(0, 0.05), seed: num, ribs: vec3 })),
+  /**
+   * The donor's neck, skull, jaw and hump under the base's own hair (actors/headSwap.ts); `joints` are then neck, head and jaw.
+   * `keep` names the base's surfaces that stay there; `shift` moves the donor's pieces (m); `hump` is the farthest to her right
+   * the hump is used (m, x), and how much of its height over a level (m, y) is left; `tear` is the patch torn from the back of her shirt: its middle (degrees round from her front toward
+   * her left, and up, from inside her upper trunk), half its width and height (m), its lean (degrees), how far its edge strays (m),
+   * seeded; `hair` is the size of her hair beside her own, how far it moves on the skull (m) and its tip forward (degrees).
+   */
+  head: optional(obj({
+    keep: arr(str),
+    shift: vec3,
+    hump: obj({ right: numRange(-0.1, 0.1), over: num, press: numRange(0, 1) }),
+    tear: obj({ turn: numRange(100, 260), up: numRange(-30, 80), lean: num, wide: numRange(0.02, 0.2), high: numRange(0.02, 0.2), jag: numRange(0, 0.05), seed: num }),
+    hair: obj({ size: numRange(0.5, 1.5), move: vec3, tip: numRange(-45, 45) }),
+  })),
 };
+
+/** What a `head` replaces. */
+const HEAD: readonly JointName[] = ['neck', 'head', 'jaw'];
 
 export type TurnedBody = Infer<typeof shape>;
 export type TurnedBodyTable = Record<string, TurnedBody>;
@@ -65,6 +82,9 @@ export function loadTurnedBodies(raw: unknown, models: Readonly<Record<string, u
       below.push(at);
     }
     if (body.joints.length === 0 && !body.opening) throw new ValidationError(`${source} > ${id}`, 'adds nothing to its base: names no joint and no opening');
+    if (body.head && (body.joints.length !== HEAD.length || HEAD.some((j) => !body.joints.includes(j)))) {
+      throw new ValidationError(`${source} > ${id} > joints`, `a body with a "head" takes exactly ${HEAD.join(', ')}`);
+    }
     for (const j of JOINTS) {
       if (j.parent && body.joints.includes(j.parent) && !body.joints.includes(j.name)) {
         throw new ValidationError(`${source} > ${id} > joints`, `"${j.parent}" is taken without "${j.name}" below it`);

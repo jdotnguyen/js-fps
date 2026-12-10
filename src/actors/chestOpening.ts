@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { paint, taperedCapsule, type PartGeometry } from './bodyGeometry.ts';
 import { BLOOD } from './bloodPalette.ts';
 import type { ModelPart } from './bodyModel.ts';
-import { clip, mixInto, Piece, weightsOf, writeWeights, type Weights } from './graftSeam.ts';
+import { clip, foldSegments, mixInto, Piece, weightsOf, writeWeights, type SegmentOf, type Weights } from './graftSeam.ts';
 import { fbm3, noise3 } from './noise3.ts';
 import type { SurfaceDef } from './bodyMaterial.ts';
 import { runCover, stainSurfaces, type Trickle } from './stabWounds.ts';
@@ -54,6 +54,23 @@ export const AROUND = 112;
 
 const smooth = THREE.MathUtils.smoothstep;
 
+/** The size of a torn hole and how ragged it is: see `OpeningDef`. */
+export interface RaggedDef {
+  wide: number;
+  high: number;
+  jag: number;
+  seed: number;
+}
+
+/** A torn line round a hole at `phi`, as a share of the plain ellipse: ragged, with a few longer rips. */
+export function raggedLine({ jag, seed, wide, high }: RaggedDef, phi: number): number {
+  const x = Math.cos(phi);
+  const z = Math.sin(phi);
+  const ragged = fbm3(x * 4.3, 0.5, z * 4.3, seed, 4);
+  const rip = Math.max(0, noise3(x * 3.4, 7.5, z * 3.4, seed + 5)) ** 2;
+  return 1 + (jag / Math.sqrt(wide * high)) * THREE.MathUtils.clamp(ragged * 1.3 + rip * 1.5 - 0.2, -1, 1);
+}
+
 /** Where the opening is. */
 export class Tear {
   readonly def: OpeningDef;
@@ -62,14 +79,8 @@ export class Tear {
     this.def = def;
   }
 
-  /** The torn line at `phi` round the opening, as a share of the plain ellipse: ragged, with a few longer rips. */
   private line(phi: number): number {
-    const { jag, seed, wide, high } = this.def;
-    const x = Math.cos(phi);
-    const z = Math.sin(phi);
-    const ragged = fbm3(x * 4.3, 0.5, z * 4.3, seed, 4);
-    const rip = Math.max(0, noise3(x * 3.4, 7.5, z * 3.4, seed + 5)) ** 2;
-    return 1 + (jag / Math.sqrt(wide * high)) * THREE.MathUtils.clamp(ragged * 1.3 + rip * 1.5 - 0.2, -1, 1);
+    return raggedLine(this.def, phi);
   }
 
   /** Metres inside the torn line (negative outside it), measured along the body from the opening's middle. */
@@ -171,24 +182,17 @@ class Cloth {
 }
 
 /** Skin weights for something that moves with the trunk alone: ribs must not swing with the arm. */
-function trunkOnly(w: Weights, segment: (slot: number) => JointName | null = () => null): Weights {
+export function trunkOnly(w: Weights, segmentOf: SegmentOf = () => null): Weights {
   const spine = JOINT_INDEX['spine'];
   const chest = JOINT_INDEX['chest'];
   const out: Weights = new Map();
   const add = (j: number, x: number): void => void out.set(j, (out.get(j) ?? 0) + x);
-  for (const [j, x] of w) {
-    if (j === spine || j === JOINT_INDEX['pelvis']) add(spine, x);
-    else if (segment(j) === 'chest') {
-      // A chest segment carries half of the chest's bend.
-      add(spine, x / 2);
-      add(chest, x / 2);
-    } else add(chest, x);
-  }
+  for (const [j, x] of foldSegments(w, segmentOf)) add(j === spine || j === JOINT_INDEX['pelvis'] ? spine : chest, x);
   return out;
 }
 
 /** The piece with every edge `split` asks for halved, again and again; edges are judged alone, so neighbouring pieces still meet. */
-function refine(piece: Piece, split: (a: THREE.Vector3, b: THREE.Vector3) => boolean, origin: Vec3T): Piece {
+export function refine(piece: Piece, split: (a: THREE.Vector3, b: THREE.Vector3) => boolean, origin: Vec3T): Piece {
   const g = piece.geometry;
   const names = Object.keys(g.attributes).filter((n) => n !== 'skinIndex' && n !== 'skinWeight');
   const data = names.map((n) => {
@@ -256,8 +260,7 @@ export interface OpeningInput {
   donor: {
     parts: readonly ModelPart[];
     at: Readonly<Record<JointName, Vec3T>>;
-    /** Which joint's bend an extra bone of the donor's shares, by skin slot; null for a limb's bone. */
-    segmentOf: (slot: number) => JointName | null;
+    segmentOf: SegmentOf;
   };
 }
 
@@ -346,6 +349,24 @@ function ribs(input: OpeningInput, tear: Tear, cloth: Cloth, middle: { angle: nu
   return out;
 }
 
+/** Raw torn flesh: a shape in body space, painted and skinned, as a piece of `bone`, which rests at `o`. */
+export function fleshPart(bone: JointName, o: Vec3T, g: THREE.BufferGeometry, seed: number, weightAt: (v: number) => Weights): PartGeometry {
+  paint(g, (q, out) => {
+    const n = noise3(q.x * 95, q.y * 95, q.z * 95, seed + 41);
+    out.copy(BLOOD.DEEP).lerp(BLOOD.MEAT, 0.6 + 0.6 * n).multiplyScalar(1.1 + 0.5 * n);
+    // Streaks of fat and sinew in it, as in the ribs' own texture.
+    out.lerp(SINEW, 0.55 * smooth(fbm3(q.x * 40, q.y * 95, q.z * 40, seed + 42, 3), 0.12, 0.5));
+    return 0;
+  });
+  const count = g.getAttribute('position').count;
+  const si = new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4);
+  const sw = new THREE.Float32BufferAttribute(new Float32Array(count * 4), 4);
+  for (let v = 0; v < count; v++) writeWeights(si, sw, v, weightAt(v));
+  g.setAttribute('skinIndex', si);
+  g.setAttribute('skinWeight', sw);
+  return { bone, layer: 'wet', geometry: g.translate(-o[0], -o[1], -o[2]) };
+}
+
 /** The rim and the lining in one sheet, from under the cloth's edge to the bottom of the hole, and strips hanging from the rim. */
 function torn(at: OpeningInput['at'], tear: Tear, cloth: Cloth, middle: { angle: number; y: number }): PartGeometry[] {
   const seed = tear.def.seed;
@@ -399,23 +420,7 @@ function torn(at: OpeningInput['at'], tear: Tear, cloth: Cloth, middle: { angle:
   sheet.setIndex(index);
   sheet.computeVertexNormals();
 
-  const o = at.chest;
-  const finish = (g: THREE.BufferGeometry, weightAt: (v: number) => Weights): PartGeometry => {
-    paint(g, (q, out) => {
-      const n = noise3(q.x * 95, q.y * 95, q.z * 95, seed + 41);
-      out.copy(BLOOD.DEEP).lerp(BLOOD.MEAT, 0.6 + 0.6 * n).multiplyScalar(1.1 + 0.5 * n);
-      // Streaks of fat and sinew in it, as in the ribs' own texture.
-      out.lerp(SINEW, 0.55 * smooth(fbm3(q.x * 40, q.y * 95, q.z * 40, seed + 42, 3), 0.12, 0.5));
-      return 0;
-    });
-    const count = g.getAttribute('position').count;
-    const si = new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4);
-    const sw = new THREE.Float32BufferAttribute(new Float32Array(count * 4), 4);
-    for (let v = 0; v < count; v++) writeWeights(si, sw, v, weightAt(v));
-    g.setAttribute('skinIndex', si);
-    g.setAttribute('skinWeight', sw);
-    return { bone: 'chest', layer: 'wet', geometry: g.translate(-o[0], -o[1], -o[2]) };
-  };
+  const finish = (g: THREE.BufferGeometry, weightAt: (v: number) => Weights): PartGeometry => fleshPart('chest', at.chest, g, seed, weightAt);
   const out = [finish(sheet, (v) => weights[v]!)];
   // Strips of tissue from the upper edge, down over the hole.
   for (let i = 0; i < 4; i++) {

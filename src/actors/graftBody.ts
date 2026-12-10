@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { ModelPart, PreparedBodyModel } from './bodyModel.ts';
-import { WHITE_EYE } from './bodyMaterial.ts';
+import { isEyeSurface, WHITE_EYE } from './bodyMaterial.ts';
 import { bleed, openChest, type OpeningDef } from './chestOpening.ts';
-import { coverSeam, type SleeveDef } from './graftSeam.ts';
+import { coverSeam, foldSegments, weightsOf, writeWeights, type SegmentOf, type SleeveDef } from './graftSeam.ts';
+import { bleedHead, swapHead, type HeadDef } from './headSwap.ts';
 import { stretchFingers, type LongFingers } from './longFingers.ts';
 import { stabBody, type StabsDef } from './stabWounds.ts';
 import { JOINT_INDEX, JOINTS, type CapsuleDef, type JointName, type Side, type Vec3T } from './skeleton.ts';
@@ -28,6 +29,8 @@ export interface BodyGraft {
   wounds?: StabsDef;
   /** The shirt torn open over the left chest, with the donor's ribs inside (ep04-priya-torn-chest D3). */
   opening?: OpeningDef;
+  /** The donor's neck, skull, jaw and hump under her own hair (ep04-priya-head D2); the taken joints are those three. */
+  head?: HeadDef;
 }
 
 export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, graft: BodyGraft): PreparedBodyModel {
@@ -48,10 +51,10 @@ export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, gra
     }
     return key;
   };
-  for (const p of donor.parts) {
+  const segmentOf = segmentsOf(donor);
+  for (const p of graft.head ? [] : donor.parts) {
     if (!taken.has(p.joint)) continue;
-    checkBones(p);
-    parts.push({ joint: p.joint, surface: donorKey(p.surface), geometry: p.geometry });
+    parts.push({ joint: p.joint, surface: donorKey(p.surface), geometry: onSharedBones(p, segmentOf) });
   }
 
   // The joint the graft hangs from keeps the base's place; below it the donor's bones are as long as the donor's skin.
@@ -103,7 +106,6 @@ export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, gra
     flesh = [...(flesh ?? []), ...stabbed.flesh];
   }
   if (graft.opening) {
-    const slots = JOINTS.length + donor.handBones.length;
     const at = restPositions(jointOffsets);
     Object.assign(surfaces, bleed(pieces, surfaces, at, graft.opening));
     const opened = openChest({
@@ -112,18 +114,38 @@ export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, gra
       donor: {
         parts: donor.parts,
         at: restPositions(donor.jointOffsets),
-        segmentOf: (slot) => {
-          const bone = donor.creatureBones[slot - slots];
-          return bone?.kind === 'segment' ? bone.joint : null;
-        },
+        segmentOf,
       },
     }, graft.opening);
     pieces = [...opened.parts, ...opened.ribs.map((p) => ({ ...p, surface: donorKey(p.surface) }))];
     flesh = [...(flesh ?? []), ...opened.flesh];
   }
+  let humps = base.extraCapsules;
+  if (graft.head) {
+    const at = restPositions(base.jointOffsets);
+    const theirs = donor.parts.map((p) => (taken.has(p.joint) ? { ...p, geometry: onSharedBones(p, segmentOf) } : p));
+    const swap = swapHead({ parts: base.parts, at, taken, donor: { parts: theirs, at: restPositions(donor.jointOffsets), ...(donor.capsules ? { capsules: donor.capsules } : {}) } }, graft.head);
+    Object.assign(surfaces, bleedHead(base.parts, surfaces, at, graft.head));
+    pieces = [...swap.parts, ...swap.grafts.map((p) => ({ ...p, surface: donorKey(p.surface) }))];
+    flesh = [...(flesh ?? []), ...swap.flesh];
+    Object.assign(capsules, swap.capsules);
+    humps = [...(humps ?? []), ...swap.extra.map((cap) => ({ joint: 'chest' as const, ...cap }))];
+    for (const [j, p] of Object.entries(swap.at) as Array<[JointName, Vec3T]>) {
+      const parent = JOINTS[JOINT_INDEX[j]]!.parent!;
+      const from = swap.at[parent] ?? at[parent];
+      jointOffsets[j] = [p[0] - from[0], p[1] - from[1], p[2] - from[2]];
+    }
+    // Nothing of her face is left: its materials go with it.
+    const used = new Set(pieces.map((p) => p.surface));
+    for (const key of Object.keys(surfaces)) {
+      if (used.has(key)) continue;
+      delete surfaces[key];
+      delete surfaceSick[key];
+    }
+  }
   if (graft.whiteEye) {
     for (const [key, s] of Object.entries(surfaces)) {
-      if (!new RegExp(`eye.*_${graft.whiteEye}$`, 'i').test(key) || /lash|brow|lid/i.test(key)) continue;
+      if (!isEyeSurface(key, graft.whiteEye)) continue;
       surfaces[key] = { ...s, map: null, color: new THREE.Color(...WHITE_EYE.color), roughness: WHITE_EYE.roughness };
     }
   }
@@ -139,6 +161,7 @@ export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, gra
     stumpRadius,
     ...(Object.keys(capsules).length > 0 ? { capsules } : {}),
     ...(Object.keys(bladeTips).length > 0 ? { bladeTips } : {}),
+    ...(humps ? { extraCapsules: humps } : {}),
     triangles: [...pieces, ...(flesh ?? [])].reduce((n, p) => n + (p.geometry.getIndex()?.count ?? 0) / 3, 0),
   };
 }
@@ -154,13 +177,37 @@ function restPositions(offsets: Record<JointName, Vec3T>): Record<JointName, Vec
   return at;
 }
 
-/** A donor piece may only follow the shared joints: its detail bones (fingers, belly arms) are not in the base's skeleton. */
-function checkBones(p: ModelPart): void {
-  const si = p.geometry.getAttribute('skinIndex');
-  const sw = p.geometry.getAttribute('skinWeight');
-  for (let v = 0; v < si.count; v++) {
-    for (let k = 0; k < 4; k++) {
-      if (sw.getComponent(v, k) > 0 && si.getComponent(v, k) >= JOINTS.length) throw new Error(`body graft: the donor's ${p.joint} piece follows a detail bone (slot ${si.getComponent(v, k)}) the joined body does not have`);
+/** The donor's segment bones by skin slot. */
+function segmentsOf(donor: PreparedBodyModel): SegmentOf {
+  const first = JOINTS.length + donor.handBones.length;
+  return (slot) => {
+    const bone = donor.creatureBones[slot - first];
+    return bone?.kind === 'segment' ? bone : null;
+  };
+}
+
+/**
+ * A donor piece's geometry following the shared joints alone, which are all the two bodies have in common: segment bones are
+ * folded onto them (in a copy), and a piece on any other detail bone (fingers, belly arms) is refused.
+ */
+function onSharedBones(p: ModelPart, segmentOf: SegmentOf): THREE.BufferGeometry {
+  const from = p.geometry;
+  let folded: THREE.BufferGeometry | null = null;
+  for (let v = 0; v < from.getAttribute('position').count; v++) {
+    const own = weightsOf(from, v);
+    let extra = false;
+    for (const j of own.keys()) {
+      if (j < JOINTS.length) continue;
+      if (!segmentOf(j)) throw new Error(`body graft: the donor's ${p.joint} piece follows a detail bone (slot ${j}) the joined body does not have`);
+      extra = true;
     }
+    if (!extra) continue;
+    if (!folded) {
+      folded = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(from.attributes)) folded.setAttribute(name, name === 'skinIndex' || name === 'skinWeight' ? a.clone() : a);
+      folded.setIndex(from.getIndex());
+    }
+    writeWeights(folded.getAttribute('skinIndex'), folded.getAttribute('skinWeight'), v, foldSegments(own, segmentOf));
   }
+  return folded ?? from;
 }

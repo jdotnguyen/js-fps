@@ -138,6 +138,8 @@ export interface BodyGeometry {
   creatureBones?: readonly CreatureBoneDef[];
   /** Hit capsules replacing the reference skeleton's, per joint (rig-necromorph: fitted to a creature's drawn body). */
   capsules?: Partial<Record<JointName, CapsuleDef>>;
+  /** Hit capsules besides each joint's own. */
+  extraCapsules?: ReadonlyArray<CapsuleDef & { joint: JointName }>;
   /** Optional mesh-fitted torso hulls for accurate hand/forearm self-collision on imported models. */
   torsoHulls?: readonly TorsoHullDef[];
 }

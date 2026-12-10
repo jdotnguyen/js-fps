@@ -83,7 +83,7 @@ Only the `bladeHunter` enemy variant (`src/data/enemies.json`), used only by the
 
 ## Priya's turned bodies
 
-In Episode 4 the creature grows out of Priya. Her first stage (openspec ep04-priya-blade-arm) is her own body with the creature's left upper arm, forearm and blade. Her second (openspec ep04-priya-torn-chest) has her left chest torn open as well, with the creature's ribs inside. No scene uses either yet.
+In Episode 4 the creature grows out of Priya. Her first stage (openspec ep04-priya-blade-arm) is her own body with the creature's left upper arm, forearm and blade. Her second (openspec ep04-priya-torn-chest) has her left chest torn open as well, with the creature's ribs inside. Her third (openspec ep04-priya-head) has its neck, skull and jaw too, under her own hair, and its hump through the back of her shirt. No scene uses any of them yet.
 
 **The first stage** is the model id `priya_arm`, asked for like any other (`{ ...castSpec('priya'), model: 'priya_arm' }`). `src/data/cast/priya/turned.json` says what it is made of:
 
@@ -105,11 +105,22 @@ The blood and the holes are painted into copies of the shirt's, skirt's, legs' a
 
 It costs about 0.18 s and 11 MB more than the first stage (its own copies of the shirt's and skirt's textures) and 6,900 triangles. A scene that changes her mid-fight must `ensure('priya_chest')` before the fight; that loads both. Releasing the first stage releases the second with it.
 
+**The third stage** is the model id `priya_head`, built on the second in the same way. It adds:
+
+- `joints`: `neck`, `head` and `jaw` from the creature (a body with a `head` block takes exactly these three). None of her face, eyes or teeth is left.
+- `head`: `keep` (her own surfaces that stay on the skull, her hair and scalp), `shift` (where the creature's head goes), `hump` (how far over her spine it may reach, and how far it is pressed down), `tear` (the hole in the back of her shirt) and `hair` (its size and place on the skull). `src/actors/headSwap.ts` does the work: flesh grown over the gaps between collar, neck and hump (`surfaceNets.ts`), so nothing shows through at any angle of her head or arm.
+- `arm`: its own stance, `priya_head_stance`, the first stage's slash, and `jaw` (how far it hangs, and how far it gapes as the blade falls).
+- Hit shapes fitted to what is drawn: skull and neck are her head, the hump is her torso.
+
+It costs about 0.25 s more to join and one more 1024 px texture (the shirt), and has 2,300 fewer triangles than the second. The blood in her hair is in the vertex colours, not in a texture. `ensure('priya_head')` loads all three stages, and releasing an earlier one releases it.
+
+**Her right eye** stays brown on the first two stages. `Humanoid.cloudEye('R', seconds)` turns it white while she is watched, and at once with 0 (a scene skipped or restored). The review page plays it over 1.5 s. A new body has its own eyes again, so call it after a swap, not before.
+
 **Motion**: everything but the arm is Priya's own. `src/actors/blade/armLayer.ts` poses the left arm after the animator and again after the hand solvers, with a lag on turns and steps and a lean under the weight. `Humanoid.strike('L')` plays the slash. The stance pose's `spine`, `chest`, `neck` and `head` angles are that lean, added to her own motion (the second stage's neck lifts her face out of its hunch), and its `upperArm_R` angle holds the long fingers clear of her skirt. Keep every pose inside the arm envelope above.
 
 **Hits**: forearm and blade shots take the arm off at the elbow, upper-arm shots at the shoulder, as on every body.
 
-**Review page**: with your own dev server running, open `/sandbox/priya-turned.html`. She stands between her normal body and the creature. `?stage=chest` shows the second stage and `?stage=both` the two side by side (the default is `arm`); the panel switches between them too. `?light=dim` starts under a dim lamp and the player's flashlight, `?view=shoulder` or `?view=chest` at a close camera, `?hits` with the hit shapes, `?speed=0.25` in slow motion. The panel walks, turns and slashes her, holds the arm at its limits, and shoots it off. `window.priyaTurned` has the same controls, `snap(frames)` for a picture and `sheet(opts)` for a contact sheet.
+**Review page**: with your own dev server running, open `/sandbox/priya-turned.html`. She stands between her normal body and the creature. `?stage=chest` shows the second stage and `?stage=head` the third, `?stage=both` the first two side by side and `?stage=all` all three (the default is `arm`); the panel switches between them too. `?light=dim` starts under a dim lamp and the player's flashlight, `?view=shoulder`, `?view=chest` or `?view=head` at a close camera, `?hits` with the hit shapes, `?speed=0.25` in slow motion. The panel walks, turns and slashes her, holds the arm at its limits, clouds her right eye, and shoots off the arm or the head. `window.priyaTurned` has the same controls, `snap(frames)` for a picture and `sheet(opts)` for a contact sheet.
 
 ## Tests
 
@@ -120,5 +131,7 @@ It costs about 0.18 s and 11 MB more than the first stage (its own copies of the
 - `src/actors/blade/motion.test.ts`: the hunting style and the vent landing.
 - `src/ai/hunt.test.ts`: the hunter's approach, lunge, flinch, toughness, landing and shrieks; `src/ai/enemySim.test.ts`: the R06 hunter fight on each difficulty (`HUNTER_FIGHTS=print`).
 - `src/actors/graftBody.test.ts`, `src/actors/turnedBodies.test.ts`, `src/actors/longFingers.test.ts`, `src/actors/blade/armLayer.test.ts`: Priya's joined bodies, their data, loading and freeing, her long fingers, and her blade arm (the floor, hits, the slash, losing it).
+- `src/actors/headSwap.test.ts`, `src/actors/surfaceNets.test.ts`: the third stage's head, neck and hump (nothing showing through at the limits, hits, the head coming off whole).
+- `src/actors/whiteEyes.test.ts`: the white eyes, and one eye clouding over.
 - `src/actors/chestOpening.test.ts`: the second stage's opening (what it must stay clear of, nothing showing through it at the arm's limits, no stretched cloth, hits).
 - `src/actors/blade/fightBaseline.test.ts`: the R06 and R11 fights simulated at fixed seeds. `fightBaseline.json` holds the figures from before the creature's hit shapes changed; `BLADE_FIGHTS=print` prints the current ones.

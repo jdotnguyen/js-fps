@@ -33,6 +33,8 @@ export interface PreparedBodyModel {
   creatureBones: CreatureBoneDef[];
   /** Hit capsules fitted to the drawn body, replacing the reference ones (creatures only), in joint rest space. */
   capsules?: Partial<Record<JointName, CapsuleDef>>;
+  /** Hit capsules besides each joint's own, in the joint's rest space (the hump on a joined body, headSwap.ts). */
+  extraCapsules?: ReadonlyArray<CapsuleDef & { joint: JointName }>;
   /** Each blade's tip in its hand joint's rest space, at the reference height (bodies with blades only, per side). */
   bladeTips?: Partial<Record<Side, Vec3T>>;
   /** Mesh-fitted elliptical torso hulls (pelvis, spine, chest) measured directly from the GLB vertices. */
@@ -1576,6 +1578,7 @@ export function bodyGeometryFromModel(model: PreparedBodyModel, height: number, 
     ...(model.handBones.length > 0 ? { handBones: model.handBones } : {}),
     ...(model.creatureBones?.length ? { creatureBones: model.creatureBones } : {}),
     ...(model.capsules ? { capsules: model.capsules } : {}),
+    ...(model.extraCapsules ? { extraCapsules: model.extraCapsules } : {}),
     ...(model.torsoHulls.length > 0 ? { torsoHulls: model.torsoHulls } : {}),
   };
 }

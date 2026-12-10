@@ -15,6 +15,8 @@ export interface BladeArmDef {
   stance: string;
   /** The slash: a pose sequence for the whole upper body. */
   slash: string;
+  /** The jaw of a body whose head is the creature's (openspec ep04-priya-head D7): how far it hangs, and how far it opens in a slash (degrees). */
+  jaw?: { hang: number; gape: number };
 }
 
 /** What the body did this frame. */
@@ -46,6 +48,9 @@ const SPEED_SWING = 14;
 const MAX_SWING = 18;
 const MAX_LIFT = 10;
 
+/** How open the jaw is as each pose of a slash is reached (0 = hanging, 1 = wide): it is widest as the blade falls. */
+const GAPE = [0.35, 1, 0.5] as const;
+
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export class BladeArmLayer {
@@ -65,6 +70,8 @@ export class BladeArmLayer {
   private readonly upperFrom = UPPER.map(() => new THREE.Quaternion());
   private readonly upper = UPPER.map(() => new THREE.Quaternion());
   private readonly out = ARM.map(() => new THREE.Quaternion());
+  /** 0 = the jaw hangs, 1 = it gapes. */
+  private gape = 0;
   private held: CompiledPose | null = null;
   // A long, heavy arm: slow to follow and slow to settle.
   private readonly swing = new Spring1D({ f: 1.15, z: 0.42 });
@@ -145,6 +152,12 @@ export class BladeArmLayer {
       q.slerpQuaternions(this.bones[j].quaternion, q.clone(), w);
     });
     this.keep();
+    const jaw = this.def.jaw;
+    if (!jaw) return;
+    // Quick to open, slower to fall shut. Over the body's own: her voice still moves it. Negative X opens it.
+    const want = this.slashStep < 0 ? 0 : (GAPE[this.slashStep] ?? 0);
+    this.gape += (want - this.gape) * (1 - Math.exp(-dt * (want > this.gape ? 16 : 7)));
+    this.bones.jaw.quaternion.multiply(this.turn(-THREE.MathUtils.lerp(jaw.hang, jaw.gape, this.gape) * w, 0, 0));
   }
 
   /** Put the arm back as `apply` left it, after the solvers for human hands. */
