@@ -49,3 +49,10 @@
 
 - [x] 8.1 Build the riser boxes 1.25x larger with a caged amber lens, each with its own amber light slot in `S01.json` driving the lens, and a test that the slots exist in the built level
 - [x] 8.2 Fault one box at a time from the breach, the next one up on each smash (alarm pattern, a positional fault loop, a shriek on the lunge), none after a reset, a collapse or an abandoned hold; tests for the order and the loop's wiring
+
+## 9. Fifth Playtest: The Door Heard Going and the Top Tidied (D10)
+
+- [x] 9.1 Give the breach's sounds a 6 m reference distance, and tear the bulkhead's leaf off: generated rip and slam, the leaf thrown across Deck 1 to strike Flight 1A and topple flat (animated, so physics off matches), at rest on a restore, back in its frame on a reset; tests for the range and the leaf's resting place
+- [x] 9.2 Rail Deck 9's open south edge to Flight 8B's head with a collider, remove the Deck 9 root cluster, and move the vestibule console off the wall rib; a test for the rail
+- [x] 9.3 Make the pressure lock's condensation a fine dull film (`condensation` param) and its warm light a bare follow light at waist height, in the vestibule and the Skybridge airlock, keeping the warm glow under the dome door
+- [x] 9.4 Count the countdown's four PA lines in `src/dialogue/library.test.ts`

@@ -143,8 +143,19 @@ export interface Deck1BulkheadHandle {
   /** The terminal's status screen (the cutscene hides it under its live camera feed). */
   readonly monitor: THREE.Mesh;
   readonly setStatus: (integrityPct: number, breached: boolean) => void;
-  readonly setBreached: (breached: boolean) => void;
+  /** `breached`: torn off. `flight`, seconds since the breach, flies the leaf across Deck 1 (D10); omitted, it lies at rest. */
+  readonly setBreached: (breached: boolean, flight?: number) => void;
 }
+
+/**
+ * The bulkhead's leaf torn off at the breach (ep03-stairwell-overhaul D10): it flies east across Deck 1 for `DOOR_FLIGHT_S`,
+ * slams into the side of Flight 1A at `DOOR_IMPACT` (where its slam is heard), and drops flat to rest by `DOOR_SETTLE_S`.
+ */
+export const DOOR_FLIGHT_S = 0.42;
+/** Deck 9's south edge rail runs from the bridge to the centre rail beside Flight 8B's head (D10). */
+export const TOP_RAIL_TO_X = FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2;
+export const DOOR_SETTLE_S = 1.1;
+export const DOOR_IMPACT = { x: 0.7, y: 1.3, z: -1.4 } as const;
 
 export interface StairwellTowerOptions {
   /** Shared Thalassa PBR materials (`m.grating`, `m.cleanSlate`, `m.boltPanel`, `m.steelBrushed`, etc.). */
@@ -590,6 +601,9 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean; l
     out.push({ min: [-3.6, topY - SLAB_THICKNESS, -5.9], max: [1.1, topY, -3.4], surface: 'grate', tag: `stairwell:d${d + 1}_bridge` });
     out.push({ min: [-3.6, topY, -5.9], max: [-3.6 + railT, topY + railH, -3.4], surface: 'metal', tag: `stairwell:d${d + 1}_bridge_rail_w` });
     out.push({ min: [-3.6, topY, -3.4 - railT], max: [1.1, topY + railH, -3.4], surface: 'metal', tag: `stairwell:d${d + 1}_bridge_rail_s` });
+    if (d === DECK_COUNT) {
+      out.push({ min: [1.1, topY, FLIGHT_Z_NORTH - railT], max: [TOP_RAIL_TO_X, topY + railH, FLIGHT_Z_NORTH], surface: 'metal', tag: 'stairwell:d9_main_rail_s' });
+    }
   }
 
   return out;
@@ -1159,11 +1173,28 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           monTex.needsUpdate = true;
         }
       },
-      setBreached(breached) {
+      setBreached(breached, flight) {
         if (breached) {
-          // Visibly buckled & wrenched inward on its top/south hinge where the Stalker forced entry
-          doorLeaf.position.set(0.32, -0.03, 0.38);
-          doorLeaf.rotation.set(0.06, -0.44, -0.09);
+          // Torn off and thrown across Deck 1 (D10). The door group is unrotated, so its local offsets are world ones.
+          const ox = doorGroup.position.x;
+          const oz = doorGroup.position.z;
+          const t = flight ?? DOOR_SETTLE_S;
+          const hitX = DOOR_IMPACT.x - 0.12 - ox;
+          const hitZ = DOOR_IMPACT.z - oz;
+          if (t < DOOR_FLIGHT_S) {
+            // In the air: out of the frame, a low arc, yawing and tumbling as it goes.
+            const k = t / DOOR_FLIGHT_S;
+            doorLeaf.position.set(0.09 + (hitX - 0.09) * k, Math.sin(k * Math.PI) * 0.45 + 0.05 * k, hitZ * k);
+            doorLeaf.rotation.set(0.35 * k, 0.5 * k, -0.25 * k);
+          } else {
+            // Off Flight 1A's side, its foot stays by the flight and it topples back west, slapping down flat on the deck
+            // (the leaf stands from its foot, so a quarter turn about Z lays it out west of it), rocking still.
+            const k = Math.min(1, (t - DOOR_FLIGHT_S) / (DOOR_SETTLE_S - DOOR_FLIGHT_S));
+            const fall = Math.min(1, k * 1.6) ** 2;
+            const rock = k > 0.62 ? (1 - k) * Math.sin((k - 0.62) * 40) * 0.05 : 0;
+            doorLeaf.position.set(hitX - 0.15, 0.05 + 0.05 * fall, hitZ + 0.2 * fall);
+            doorLeaf.rotation.set(0.35 * (1 - fall), 0.5 + 0.3 * fall, -0.25 + (Math.PI / 2 + 0.25) * fall - rock);
+          }
         } else {
           doorLeaf.position.set(0.09, 0, 0);
           doorLeaf.rotation.set(0, 0, 0);
@@ -1220,7 +1251,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     zMin: number,
     zMax: number,
     y: number,
-    rails: { north?: boolean; south?: boolean; west?: boolean; east?: boolean },
+    rails: { north?: boolean; south?: boolean; west?: boolean; east?: boolean; southToX?: number },
   ): void => {
     const w = xMax - xMin;
     const d = zMax - zMin;
@@ -1266,7 +1297,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     };
     if (rails.west) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMin + 0.06), new THREE.Vector3(xMin + 0.06, 0, zMax - 0.06));
     if (rails.east) addEdgeRail(new THREE.Vector3(xMax - 0.06, 0, zMin + 0.06), new THREE.Vector3(xMax - 0.06, 0, zMax - 0.06));
-    if (rails.south) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMax - 0.06), new THREE.Vector3(xMax - 0.06, 0, zMax - 0.06));
+    if (rails.south) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMax - 0.06), new THREE.Vector3((rails.southToX ?? xMax) - 0.06, 0, zMax - 0.06));
     if (rails.north) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMin + 0.06), new THREE.Vector3(xMax - 0.06, 0, zMin + 0.06));
   };
 
@@ -1433,7 +1464,8 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     }
 
     // --- Upper North Main Deck Landing (y = topY = Deck d+1) + Open-Grate Lift Access Bridge ---
-    addLandingFrameAndGrate(1.1, 5.9, -5.9, FLIGHT_Z_NORTH, topY, {});
+    // Deck 9 is the top: no Flight A climbs on from its south edge, so that edge is railed to the centre rail (D10).
+    addLandingFrameAndGrate(1.1, 5.9, -5.9, FLIGHT_Z_NORTH, topY, d === DECK_COUNT ? { south: true, southToX: TOP_RAIL_TO_X } : {});
     addLandingFrameAndGrate(-3.6, 1.1, -5.9, -3.4, topY, { west: true, south: true });
 
     // --- Inner-Column Trunk Riser Appliance (`X = INNER_COLUMN_X`, overhanging the 7m x 9m open shaft!) ---

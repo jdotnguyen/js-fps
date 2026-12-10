@@ -15,6 +15,10 @@ import {
   COLLAPSIBLE_FLIGHT_B_DECKS,
   DECK_COUNT,
   DECK_HEIGHT,
+  DOOR_SETTLE_S,
+  FLIGHT_A_CENTER_X,
+  FLIGHT_WIDTH,
+  FLIGHT_Z_NORTH,
   HALF_DECK_HEIGHT,
   RISER_DECKS,
   STEP_RISE,
@@ -223,5 +227,39 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
     else g.document = prevDoc;
     if (!hadPath2D) delete g.Path2D;
     else g.Path2D = prevPath2D;
+  }
+});
+
+test("Deck 9's open south edge is railed from the bridge to Flight 8B's head, and stays clear for Flight 8B", () => {
+  const top = DECK_COUNT * DECK_HEIGHT;
+  const rail = stairwellTowerCollision().find((c) => c.tag === 'stairwell:d9_main_rail_s');
+  assert.ok(rail, 'a rail collider on Deck 9');
+  assert.ok(rail.min[0] <= 1.1 && rail.max[0] >= FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2, 'it spans the whole edge above Flight 8A');
+  assert.ok(rail.max[2] <= FLIGHT_Z_NORTH + 1e-6 && rail.min[1] <= top && rail.max[1] >= top + 1, 'at the edge, waist high');
+  assert.ok(rail.max[0] <= 3.7, "it stops short of Flight 8B's head (x >= 3.7), the way up");
+});
+
+test('the torn-off bulkhead leaf flies, then rests flat on Deck 1 clear of Flight 1A, and a reset stands it back up', () => {
+  const sharedMats = createMaterials(8, 4);
+  const tower = buildStairwellTower({ materials: sharedMats, includeDeck1Bulkhead: true, includeFloor: false, includeCeiling: false });
+  try {
+    const door = tower.deck1Bulkhead!;
+    const leaf = door.doorLeaf.children[0]!;
+    const box = () => { tower.root.updateMatrixWorld(true); return new THREE.Box3().setFromObject(leaf); };
+    const shut = box();
+    door.setBreached(true, 0.2);
+    assert.ok(box().getCenter(new THREE.Vector3()).x > shut.getCenter(new THREE.Vector3()).x + 1, 'in the air, it is well out of its frame');
+    door.setBreached(true, DOOR_SETTLE_S);
+    const rest = box();
+    assert.ok(rest.max.y - rest.min.y < 0.3, `it lies flat (${(rest.max.y - rest.min.y).toFixed(2)} m tall)`);
+    assert.ok(rest.min.y > -0.05, 'on the deck, not through it');
+    assert.ok(rest.max.x < FLIGHT_A_CENTER_X - FLIGHT_WIDTH / 2, `west of Flight 1A (to x ${rest.max.x.toFixed(2)})`);
+    assert.ok(rest.min.x > -5.9, 'inside the tower');
+    door.setBreached(false);
+    const back = box();
+    assert.ok(back.min.distanceTo(shut.min) < 1e-6 && back.max.distanceTo(shut.max) < 1e-6, 'a reset puts it back in its frame');
+  } finally {
+    tower.dispose();
+    disposeMaterials(sharedMats);
   }
 });

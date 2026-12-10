@@ -78,8 +78,7 @@
     { "kit": "electrical_box", "pos": [0.55, 12.0, -3.85], "rot": 0, "dynamic": { "mass": 4.0, "loose": true, "sound": "metal" } },
     { "kit": "gas_cylinder", "pos": [1.42, 18.0, 3.82], "rot": 0, "dynamic": { "mass": 5.5, "loose": true, "sound": "metal" } },
     { "kit": "power_box", "pos": [0.55, 20.0, -3.85], "rot": 0, "dynamic": { "mass": 4.5, "loose": true, "sound": "metal" } },
-    { "kit": "electrical_box", "pos": [1.45, 26.0, 3.82], "rot": 90, "dynamic": { "mass": 4.0, "loose": true, "sound": "metal" } },
-    { "kit": "root_cluster_01", "pos": [1.85, 32.0, -5.55], "rot": 0, "params": { "solid": false } }
+    { "kit": "electrical_box", "pos": [1.45, 26.0, 3.82], "rot": 90, "dynamic": { "mass": 4.0, "loose": true, "sound": "metal" } }
   ],
   "anchors": [
     { "id": "stair_d1_start", "pos": [-0.85, 0, -0.45], "yaw": 52 },

@@ -24,10 +24,10 @@
   },
   "lights": [
     { "id": "stair_vestibule_l0", "slot": 0, "pattern": "steady", "color": "#b8ece0", "intensity": 20, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "stair_vestibule_door_glow", "slot": "wall", "pattern": "steady", "color": "#ffcf8a", "intensity": 5, "range": 3.5, "shadow": false, "backupScale": 1, "ownColor": true }
+    { "id": "stair_vestibule_door_glow", "slot": "wall", "pattern": "steady", "color": "#ffcf8a", "intensity": 2.5, "range": 3.5, "shadow": false, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "console", "pos": [5.4, 32.0, -8.0], "rot": 90, "params": { "screen": "status" } },
+    { "kit": "console", "pos": [5.4, 32.0, -7.0], "rot": 90, "params": { "screen": "status" } },
     { "kit": "pressure_lock_dressing", "pos": [4.0, 32.0, -9.72], "rot": 0, "params": { "door": "D_S02_C01", "warm": "#ffcf8a", "cold": "#7fe0c8", "seed": 7 } },
     { "kit": "ambient_loop", "pos": [4.0, 32.0, -9.5], "rot": 0, "params": { "sound": "conservatoryWarmAirHiss", "gain": 0.35, "range": 7, "y": 1.2 } }
   ],

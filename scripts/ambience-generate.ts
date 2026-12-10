@@ -2793,6 +2793,36 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     mono: true,
   },
   {
+    // The Deck 1 bulkhead's leaf wrenched off its hinges at the breach (ep03-stairwell-overhaul D10), at the door.
+    id: 'stairDoorRip',
+    file: 'oneshot-stair-door-rip.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.5,
+    promptInfluence: 0.75,
+    prompt:
+      'a massive thick steel blast door violently ripped off its hinges in one wrench, bolts snapping like gunshots, a screaming metal shear and groan, sudden and close, heavy and metallic, no explosion, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 2.5, fadeOut: 0.5 },
+    bassBoostDb: 4,
+    compress: true,
+    mono: true,
+  },
+  {
+    // The torn-off leaf slamming into the far side of Deck 1 and clattering down (D10), where it lands.
+    id: 'stairDoorSlam',
+    file: 'oneshot-stair-door-slam.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3,
+    promptInfluence: 0.75,
+    prompt:
+      'a huge heavy steel door slab thrown through the air smashing into a steel wall with a deafening deep metallic clang, then crashing down onto a concrete floor, bouncing and clattering to rest with ringing metal reverberation, no voice, no music',
+    trim: { startThresholdDb: -36, maxSeconds: 3, fadeOut: 0.8 },
+    bassBoostDb: 5,
+    compress: true,
+    mono: true,
+  },
+  {
     id: 'stairDebrisCrumble1',
     file: 'oneshot-stair-debris-crumble-1.mp3',
     category: 'oneshot',

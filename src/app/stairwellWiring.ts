@@ -69,6 +69,12 @@ export interface StairwellWiringDeps {
   rumble?: (amount: number, seconds: number) => void;
 }
 
+/**
+ * How near the breach's sounds are heard at full level (m): the breach comes as the player reaches Deck 2, several metres
+ * above the bulkhead, and at the engine's default (1.2 m) the boom, the tear and the door were all but gone by then (D10).
+ */
+export const BREACH_REF_DISTANCE = 6;
+const BREACH_SOUNDS: ReadonlySet<string> = new Set(['stairwellBreachBoom', 'concourseMetalTear', 'stairwellDoorRip', 'stairwellDoorSlam']);
 /** The faulting riser box's alarm (D9): its gain and how near it is heard at full level (m). */
 export const BREAKER_FAULT = { gain: 0.85, refDistance: 3 } as const;
 /** Deck 1's alarm speaker, over the bulkhead, and its loop's gain. */
@@ -168,12 +174,13 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
         ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
         ...(cue.delay ? { delay: cue.delay } : {}),
         ...(pos && isStalker ? { refDistance: STALKER_REF_DISTANCE } : {}),
+        ...(pos && BREACH_SOUNDS.has(cue.sound) ? { refDistance: BREACH_REF_DISTANCE } : {}),
         occlude: false,
       });
       // Add a band-limited vertical shaft echo copy for roars and heavy metallic impacts
       // A step is heard clean: delayed, low-passed copies would smear each thud (as in Freight Storage).
       const isStep = cue.sound.startsWith('stalkerStep');
-      if (pos && !isStep && (isStalker || cue.sound === 'concourseMetalTear' || cue.sound === 'floodDoorSlam' || cue.sound === 'stairwellBulkheadHit' || cue.sound === 'stairwellBreachBoom')) {
+      if (pos && !isStep && (isStalker || BREACH_SOUNDS.has(cue.sound) || cue.sound === 'floodDoorSlam' || cue.sound === 'stairwellBulkheadHit' || cue.sound === 'stairwellBreachBoom')) {
         audio.play(cue.sound, {
           bus: 'sfx',
           position: new THREE.Vector3(pos.x * 0.5, pos.y + 6.0, pos.z * 0.5),

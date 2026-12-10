@@ -10,6 +10,10 @@ export const samples = {
   ],
   /** The bulkhead torn off its hinges: the biggest boom of the hold. */
   stairwellBreachBoom: 'assets/audio/ambience/oneshot-stair-breach-boom.mp3',
+  /** The bulkhead's leaf wrenched off its hinges at the breach (D10), at the door. */
+  stairwellDoorRip: 'assets/audio/ambience/oneshot-stair-door-rip.mp3',
+  /** The torn-off leaf slamming into Flight 1A's side and clattering down (D10), where it lands. */
+  stairwellDoorSlam: 'assets/audio/ambience/oneshot-stair-door-slam.mp3',
   /** Concrete and grit crumbling down the wall around the bulkhead after a hit; two variants. */
   stairwellDebrisCrumble: [
     'assets/audio/ambience/oneshot-stair-debris-crumble-1.mp3',

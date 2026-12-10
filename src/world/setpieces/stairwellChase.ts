@@ -4,6 +4,8 @@ import type { SoundName } from '../../audio/sounds.ts';
 import { trackAsset } from '../../core/pendingAssets.ts';
 import type { Stalker } from '../../render/fx/stalker.ts';
 import {
+  DOOR_FLIGHT_S,
+  DOOR_IMPACT,
   DECK_COUNT,
   DECK_HEIGHT,
   FLIGHT_B_CENTER_X,
@@ -54,6 +56,8 @@ export const STAIRWELL_CHASE_SOUNDS = [
   'stalkerHitMetalRack',
   'stairwellBulkheadHit',
   'stairwellBreachBoom',
+  'stairwellDoorRip',
+  'stairwellDoorSlam',
   'stairwellDebrisCrumble',
   'floodDoorSlam',
 ] as const satisfies readonly SoundName[];
@@ -840,6 +844,9 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           // The biggest boom of the hold, the door tearing away, the roar (D7).
           emitSound('stairwellBreachBoom', BULKHEAD, 1.0);
           emitSound('concourseMetalTear', BULKHEAD, 0.9, 1, 0.12);
+          // The leaf wrenched off, then slamming into Flight 1A across the deck as it lands there (D10).
+          emitSound('stairwellDoorRip', BULKHEAD, 1.0);
+          emitSound('stairwellDoorSlam', DOOR_IMPACT, 1.0, 1, DOOR_FLIGHT_S);
           emitSound('stalkerCatchRoar', { x: BREACH_POINT.x, y: 1.6, z: BREACH_POINT.z }, 0.95, 1, 0.45);
           level.events.emit('fx:debris', { x: BULKHEAD.x + 0.3, y: 1.6, z: BULKHEAD.z, dx: 1, dy: 0.25, dz: 0, count: 90, speed: 5, embers: false });
           shakeDebris(16);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EventBus } from '../core/events.ts';
-import { COLLAPSE_RING_CUTOFF, wireStairwellChase, type StairwellAudioTarget } from './stairwellWiring.ts';
+import { BREACH_REF_DISTANCE, COLLAPSE_RING_CUTOFF, wireStairwellChase, type StairwellAudioTarget } from './stairwellWiring.ts';
 
 test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and the exit, and cleans up on dispose', () => {
   const events = new EventBus();
@@ -175,4 +175,25 @@ test('the faulting riser box sounds where it is, one at a time, waits for play, 
   assert.equal(live().length, 1, 'it sounds with the first tick in play');
   dispose();
   assert.equal(live().length, 0, 'dispose stops it');
+});
+
+test("the breach's boom, tear and door carry up the shaft (they come as the player reaches Deck 2); a step keeps its own range", () => {
+  const events = new EventBus();
+  const plays: Array<{ name: string; ref?: number; delay?: number }> = [];
+  const audio: StairwellAudioTarget = {
+    hasSound: () => true,
+    play(name, opts) {
+      plays.push({ name, ...(opts?.refDistance !== undefined ? { ref: opts.refDistance } : {}), ...(opts?.delay ? { delay: opts.delay } : {}) });
+    },
+  };
+  const dispose = wireStairwellChase({ events, audio, isPlaying: () => true, reducedFlashing: () => false });
+  for (const sound of ['stairwellBreachBoom', 'concourseMetalTear', 'stairwellDoorRip', 'stairwellDoorSlam'] as const) {
+    plays.length = 0;
+    events.emit('stairwell:sound', { sound, at: { x: -5.9, y: 1.4, z: -1.6 }, gain: 1 });
+    assert.ok(plays[0]!.ref !== undefined && plays[0]!.ref >= BREACH_REF_DISTANCE, `${sound} is heard from Deck 2`);
+  }
+  plays.length = 0;
+  events.emit('stairwell:sound', { sound: 'stairwellBulkheadHit', at: { x: -5.9, y: 1.4, z: -1.6 }, gain: 1 });
+  assert.equal(plays[0]!.ref, undefined, 'the hold\'s hits, heard on Deck 1, keep the default');
+  dispose();
 });

@@ -1205,25 +1205,27 @@ const liftDeckIndicatorPiece: PieceDef = {
 
 /** Beads of condensation running down a pane (transparent), for doors and frames. */
 function makeCondensationTexture(seed: number): THREE.Texture {
-  const tex = canvasTex(256, 256, (ctx) => {
-    ctx.clearRect(0, 0, 256, 256);
-    const fog = ctx.createLinearGradient(0, 0, 0, 256);
+  // Drawn at 512 px over the 3 m sheet, so each bead is under 1 cm.
+  const tex = canvasTex(512, 512, (ctx) => {
+    ctx.clearRect(0, 0, 512, 512);
+    const fog = ctx.createLinearGradient(0, 0, 0, 512);
     fog.addColorStop(0, 'rgba(230,240,240,0.05)');
     fog.addColorStop(1, 'rgba(230,240,240,0.22)');
     ctx.fillStyle = fog;
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 260; i++) {
-      const x = hash(i + seed) * 256;
-      const y = hash(i + seed + 400) * 256;
-      const r = 1 + hash(i + seed + 800) * 3;
-      ctx.fillStyle = 'rgba(240,250,250,0.55)';
+    ctx.fillRect(0, 0, 512, 512);
+    // Fine beads, under 1 cm across: bigger ones read as discs hanging in the air (D10 of ep03-stairwell-overhaul).
+    for (let i = 0; i < 900; i++) {
+      const x = hash(i + seed) * 512;
+      const y = hash(i + seed + 400) * 512;
+      const r = 0.6 + hash(i + seed + 800) * 1.0;
+      ctx.fillStyle = 'rgba(240,250,250,0.4)';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
       if (hash(i + seed + 1200) < 0.12) {
         // A run: the bead slid down and left a clear trail.
         ctx.fillStyle = 'rgba(240,250,250,0.35)';
-        ctx.fillRect(x - r * 0.4, y, r * 0.8, 20 + hash(i + seed + 1600) * 60);
+        ctx.fillRect(x - r * 0.4, y, r * 0.8, 10 + hash(i + seed + 1600) * 30);
       }
     }
   }, [230, 240, 240]);
@@ -1235,7 +1237,8 @@ function makeCondensationTexture(seed: number): THREE.Texture {
  * light under the door (an emissive strip and the glow spilled across the floor), a pressure gauge and a status lamp.
  * Placed at the floor centre of the door's edge, facing the door (-Z toward it). Params: `warm` (hex, default the
  * art brief's #ffcf8a), `cold` (hex) for the side lamp, `glow` (0..2, strength), `width` (m, default 2.2), `door`
- * (the door's id: while it stands open the bar, spill and condensation fade, since the seal is broken). It offers one
+ * (the door's id: while it stands open the bar, spill and condensation fade, since the seal is broken), `condensation`
+ * (0..1, default 0.5: how much the film on the door shows). It offers one
  * `wall` light slot low in front of the door for the room's warm under-door light.
  */
 const pressureLockPiece: PieceDef = {
@@ -1250,6 +1253,8 @@ const pressureLockPiece: PieceDef = {
     const cold = new THREE.Color(strParam(p, 'cold', '#8fd0ea'));
     const glow = numParam(p, 'glow', 1);
     const width = numParam(p, 'width', 2.2);
+    // How much the condensation film shows (0..1).
+    const condensation = Math.min(1, Math.max(0, numParam(p, 'condensation', 0.5)));
     // The warm bar under the door and its spill on the floor.
     const bar = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.05), new THREE.MeshBasicMaterial({ color: warm.clone().multiplyScalar(1.6 * glow), toneMapped: false }));
     bar.position.set(0, 0.03, -0.02);
@@ -1271,7 +1276,8 @@ const pressureLockPiece: PieceDef = {
     // Condensation sheet on the door leaves and frame (just proud of the door face).
     const cond = new THREE.Mesh(
       new THREE.PlaneGeometry(width + 0.8, 2.6),
-      new THREE.MeshStandardMaterial({ map: makeCondensationTexture(numParam(p, 'seed', 7)), transparent: true, depthWrite: false, roughness: 0.1, metalness: 0 }),
+      // A dull film: grey and rough, so the warm light under the door no longer flares off every bead.
+      new THREE.MeshStandardMaterial({ map: makeCondensationTexture(numParam(p, 'seed', 7)), color: 0x7c878b, transparent: true, opacity: condensation, depthWrite: false, roughness: 0.6, metalness: 0 }),
     );
     cond.position.set(0, 1.3, 0.035);
     // Gauge and status lamp beside the door.
@@ -1311,7 +1317,13 @@ const pressureLockPiece: PieceDef = {
     const lampCage = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8, 1, true), housing);
     lampCage.position.copy(lamp.position);
     g.add(bar, spill, cond, gaugeBody, gaugeFace, lamp, lampCage);
-    b.light([0, 0.25, 0.35], 'wall', 0, undefined, { aim: [0, -0.2, 1] });
+    // The warm under-door light has no fixture to show: it follows a bare marker, which hides the slot's glow plate
+    // (drawn on its own, it flared as a bright blob at the door's foot).
+    const warmAt = new THREE.Object3D();
+    // Waist high and out from the door, so it washes the door and floor warm without a hot spot glaring off the floor.
+    warmAt.position.set(0, 0.9, 0.8);
+    g.add(warmAt);
+    b.light([0, 0.9, 0.8], 'wall', 0, undefined, { aim: [0, -0.2, 1], follow: warmAt });
     // A slow pulse in the warm bar, as if the seals breathe; it fades while the door stands open.
     const barMat = bar.material as THREE.MeshBasicMaterial;
     const spillMat = spill.material as THREE.MeshBasicMaterial;
@@ -1334,7 +1346,7 @@ const pressureLockPiece: PieceDef = {
       seal += (sealed - seal) * Math.min(1, dt * 3);
       barMat.color.copy(base).multiplyScalar((0.85 + 0.15 * Math.sin(t * 1.3)) * seal);
       spillMat.color.copy(spillBase).multiplyScalar(seal);
-      condMat.opacity = seal;
+      condMat.opacity = seal * condensation;
       cond.visible = seal > 0.02;
     });
     g.traverse((o) => {

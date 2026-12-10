@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import {
   COLLAPSIBLE_FLIGHT_B_DECKS,
   DECK_HEIGHT,
+  DOOR_FLIGHT_S,
+  DOOR_IMPACT,
+  DOOR_SETTLE_S,
   FLIGHT_B_CENTER_X,
   FLIGHT_Z_NORTH,
   FLIGHT_Z_SOUTH,
@@ -315,6 +318,8 @@ const stairwellTowerPiece: PieceDef = {
     };
 
     let dominoActive = false;
+    // Seconds since the bulkhead's leaf was torn off while it flies and settles (D10); -1 when it is not moving.
+    let doorFlight = -1;
     let dominoElapsed = 0;
     let reducedFlashing = false;
 
@@ -396,6 +401,7 @@ const stairwellTowerPiece: PieceDef = {
         app.faultLedMaterial.emissiveIntensity = 0;
       }
       tower.deck1Bulkhead?.setBreached(false);
+      doorFlight = -1;
       dominoActive = false;
       dominoElapsed = 0;
       for (const rec of flightRecords) {
@@ -424,7 +430,9 @@ const stairwellTowerPiece: PieceDef = {
     b.on('stairwell:breach', (payload) => {
       const p = payload as StairwellBreachPayload | undefined;
       const instant = Boolean(p?.instant);
-      tower.deck1Bulkhead?.setBreached(true);
+      // Torn off: thrown across Deck 1 in play (D10), already lying there on a restore.
+      doorFlight = instant ? -1 : 0;
+      tower.deck1Bulkhead?.setBreached(true, instant ? undefined : 0);
       if (!instant) {
         b.sparkAt([-5.62, 1.35, -1.6], true);
       }
@@ -445,6 +453,19 @@ const stairwellTowerPiece: PieceDef = {
     const spinEuler = new THREE.Euler();
     b.tick((t, dt) => {
       const step = Math.min(dt, 0.05);
+
+      // The bulkhead's leaf in the air, then toppling to rest (D10); sparks where it strikes Flight 1A.
+      if (doorFlight >= 0) {
+        const was = doorFlight;
+        doorFlight += step;
+        if (was < DOOR_FLIGHT_S && doorFlight >= DOOR_FLIGHT_S) b.sparkAt([DOOR_IMPACT.x, DOOR_IMPACT.y, DOOR_IMPACT.z], true);
+        if (doorFlight >= DOOR_SETTLE_S) {
+          tower.deck1Bulkhead?.setBreached(true);
+          doorFlight = -1;
+        } else {
+          tower.deck1Bulkhead?.setBreached(true, doorFlight);
+        }
+      }
 
       // Pulse Deck 1 red warning beacon dome (steady under reducedFlashing)
       if (tower.deck1Bulkhead) {
