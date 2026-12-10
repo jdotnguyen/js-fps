@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ModelPart, PreparedBodyModel } from './bodyModel.ts';
 import { WHITE_EYE } from './bodyMaterial.ts';
+import { bleed, openChest, type OpeningDef } from './chestOpening.ts';
 import { coverSeam, type SleeveDef } from './graftSeam.ts';
 import { stretchFingers, type LongFingers } from './longFingers.ts';
 import { stabBody, type StabsDef } from './stabWounds.ts';
@@ -11,11 +12,11 @@ import { JOINT_INDEX, JOINTS, type CapsuleDef, type JointName, type Side, type V
  * base but the taken joints', and those joints' from the donor. Both bodies are cut into pieces in their joints' rest space at
  * the same reference height, so a piece only has to hang from the other body's joint. The result is an ordinary prepared body:
  * severing, wounds, hit shapes and materials work on it unchanged. The inputs are shared by other bodies and never written to;
- * pieces that do not change are shared with them too.
+ * pieces that do not change are shared with them too. The base may be a joined body itself (openspec ep04-priya-torn-chest, D2).
  */
 
 export interface BodyGraft {
-  /** The joints whose pieces come from the donor; a taken joint's children are taken with it. */
+  /** The joints whose pieces come from the donor; a taken joint's children are taken with it. May be none. */
   joints: readonly JointName[];
   /** Tear the base's sleeve over the join and cover it with flesh (design D3); without it the two are only put together. */
   sleeve?: SleeveDef;
@@ -25,6 +26,8 @@ export interface BodyGraft {
   fingers?: LongFingers;
   /** Stab wounds through the trunk, and the blood from them (D8). */
   wounds?: StabsDef;
+  /** The shirt torn open over the left chest, with the donor's ribs inside (ep04-priya-torn-chest D3). */
+  opening?: OpeningDef;
 }
 
 export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, graft: BodyGraft): PreparedBodyModel {
@@ -33,18 +36,22 @@ export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, gra
   const surfaces = { ...base.surfaces };
   const surfaceSick = { ...base.surfaceSick };
   const keys = new Map<string, string>();
+  /** The joined body's key for one of the donor's surfaces; a base joined from the same donor has it already. */
+  const donorKey = (surface: string): string => {
+    let key = keys.get(surface);
+    if (key === undefined) {
+      key = surface;
+      for (let k = 2; key in base.surfaces && base.surfaces[key] !== donor.surfaces[surface]; k++) key = `${surface}_${k}`;
+      keys.set(surface, key);
+      surfaces[key] = donor.surfaces[surface]!;
+      surfaceSick[key] = donor.surfaceSick[surface] ?? 0;
+    }
+    return key;
+  };
   for (const p of donor.parts) {
     if (!taken.has(p.joint)) continue;
     checkBones(p);
-    let key = keys.get(p.surface);
-    if (key === undefined) {
-      key = p.surface;
-      for (let k = 2; key in base.surfaces; k++) key = `${p.surface}_${k}`;
-      keys.set(p.surface, key);
-      surfaces[key] = donor.surfaces[p.surface]!;
-      surfaceSick[key] = donor.surfaceSick[p.surface] ?? 0;
-    }
-    parts.push({ joint: p.joint, surface: key, geometry: p.geometry });
+    parts.push({ joint: p.joint, surface: donorKey(p.surface), geometry: p.geometry });
   }
 
   // The joint the graft hangs from keeps the base's place; below it the donor's bones are as long as the donor's skin.
@@ -94,6 +101,25 @@ export function graftBody(base: PreparedBodyModel, donor: PreparedBodyModel, gra
     const stabbed = stabBody(pieces.filter((p) => own.has(p.surface)), surfaces, restPositions(jointOffsets), graft.wounds);
     Object.assign(surfaces, stabbed.surfaces);
     flesh = [...(flesh ?? []), ...stabbed.flesh];
+  }
+  if (graft.opening) {
+    const slots = JOINTS.length + donor.handBones.length;
+    const at = restPositions(jointOffsets);
+    Object.assign(surfaces, bleed(pieces, surfaces, at, graft.opening));
+    const opened = openChest({
+      parts: pieces,
+      at,
+      donor: {
+        parts: donor.parts,
+        at: restPositions(donor.jointOffsets),
+        segmentOf: (slot) => {
+          const bone = donor.creatureBones[slot - slots];
+          return bone?.kind === 'segment' ? bone.joint : null;
+        },
+      },
+    }, graft.opening);
+    pieces = [...opened.parts, ...opened.ribs.map((p) => ({ ...p, surface: donorKey(p.surface) }))];
+    flesh = [...(flesh ?? []), ...opened.flesh];
   }
   if (graft.whiteEye) {
     for (const [key, s] of Object.entries(surfaces)) {

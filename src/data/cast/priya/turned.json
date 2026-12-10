@@ -8,5 +8,12 @@
     "whiteEye": "L",
     "fingers": { "side": "R", "length": 2.6, "tip": 0.5 },
     "wounds": { "stabs": [{ "x": 0.035, "y": 1.235, "tilt": 18 }, { "x": -0.045, "y": 1.275, "tilt": -12 }], "seed": 88 }
+  },
+  "priya_chest": {
+    "base": "priya_arm",
+    "donor": "necromorph",
+    "joints": [],
+    "arm": { "stance": "priya_chest_stance", "slash": "priya_blade_slash" },
+    "opening": { "angle": 62, "y": 1.326, "wide": 0.1, "high": 0.084, "fall": 0.42, "jag": 0.017, "seed": 936, "ribs": [-0.035, -0.04, -0.045] }
   }
 }

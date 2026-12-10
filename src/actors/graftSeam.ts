@@ -341,18 +341,21 @@ function stain(piece: Piece, def: SleeveDef, hem: Hem, angleAt: (p: THREE.Vector
   piece.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 
-/** The part of a piece where `keep` is positive, its edge cut through the triangles on the line; in the root joint's space. */
-function clip(piece: Piece, keep: (p: THREE.Vector3) => number): THREE.BufferGeometry | null {
+/** The part of a piece where `keep` is positive, its edge cut through the triangles on the line; in the space `piece` reads in. */
+export function clip(piece: Piece, keep: (p: THREE.Vector3) => number): THREE.BufferGeometry | null {
   const g = piece.geometry;
   const uv = g.getAttribute('uv');
   const nor = g.getAttribute('normal');
+  const color = g.getAttribute('color');
   const pos: number[] = [];
   const normal: number[] = [];
   const tex: number[] = [];
   const si: number[] = [];
   const sw: number[] = [];
-  const push = (p: THREE.Vector3, n: THREE.Vector3, u: number, t: number, w: Weights): number => {
+  const col: number[] = [];
+  const push = (p: THREE.Vector3, n: THREE.Vector3, u: number, t: number, w: Weights, a: number, b = a, k = 0): number => {
     const v = pos.length / 3;
+    if (color) for (let c = 0; c < 3; c++) col.push(THREE.MathUtils.lerp(color.getComponent(a, c), color.getComponent(b, c), k));
     pos.push(p.x, p.y, p.z);
     normal.push(n.x, n.y, n.z);
     tex.push(u, t);
@@ -370,7 +373,7 @@ function clip(piece: Piece, keep: (p: THREE.Vector3) => number): THREE.BufferGeo
   const kept = new Map<number, number>();
   const whole = (v: number): number => {
     let i = kept.get(v);
-    if (i === undefined) kept.set(v, (i = push(at[v]!, nAt(v), uv.getX(v), uv.getY(v), weightsOf(g, v))));
+    if (i === undefined) kept.set(v, (i = push(at[v]!, nAt(v), uv.getX(v), uv.getY(v), weightsOf(g, v), v)));
     return i;
   };
   const cuts = new Map<string, number>();
@@ -383,7 +386,7 @@ function clip(piece: Piece, keep: (p: THREE.Vector3) => number): THREE.BufferGeo
       const w: Weights = new Map();
       mixInto(w, weightsOf(g, a), 1 - t);
       mixInto(w, weightsOf(g, b), t);
-      i = push(at[a]!.clone().lerp(at[b]!, t), nAt(a).lerp(nAt(b), t).normalize(), THREE.MathUtils.lerp(uv.getX(a), uv.getX(b), t), THREE.MathUtils.lerp(uv.getY(a), uv.getY(b), t), w);
+      i = push(at[a]!.clone().lerp(at[b]!, t), nAt(a).lerp(nAt(b), t).normalize(), THREE.MathUtils.lerp(uv.getX(a), uv.getX(b), t), THREE.MathUtils.lerp(uv.getY(a), uv.getY(b), t), w, a, b, t);
       cuts.set(id, i);
     }
     return i;
@@ -408,6 +411,7 @@ function clip(piece: Piece, keep: (p: THREE.Vector3) => number): THREE.BufferGeo
   out.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
   out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  if (color) out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   out.setIndex(index);
   return out;
 }

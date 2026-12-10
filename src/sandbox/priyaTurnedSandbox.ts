@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { posesJson } from '../data/poseFiles.ts';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
+import { turnedBodies } from '../data/turnedBodies.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { BodyModelLibrary, validateBodyModelTable } from '../actors/bodyModelLibrary.ts';
 import { castSpec } from '../actors/castLooks.ts';
@@ -17,12 +18,13 @@ import { Flashlight } from '../render/flashlight.ts';
 import { CollisionWorld } from '../world/collision.ts';
 
 /**
- * The review page for Priya's turned body (openspec ep04-priya-blade-arm, design D6): /sandbox/priya-turned.html, dev server
- * only. She stands between her normal self and the blade creature, close up or whole, under a neutral light or under the dim
- * lamp and the player's flashlight she will be met by.
- *   ?light=dim   ?view=shoulder   ?hits   ?speed=0.25
- *   window.priyaTurned: move(v) / turn(side) / slash() / hold(pose) / sever() / fresh() / light(name) / view(name) / shoulder(angle, up, dist) / circle(on) / hits(on) /
- *   pause(on) / step(frames) / speed(x) / snap(frames) / sheet(opts)
+ * The review page for Priya's turned bodies (openspec ep04-priya-blade-arm, design D6; ep04-priya-torn-chest, D8):
+ * /sandbox/priya-turned.html, dev server only. Either stage, or both side by side, stands between her normal self and the blade
+ * creature, close up or whole, under a neutral light or under the dim lamp and the player's flashlight she will be met by.
+ *   ?stage=arm|chest|both   ?light=dim   ?view=shoulder|chest   ?hits   ?speed=0.25
+ *   window.priyaTurned: stage(name) / move(v) / turn(side) / slash() / hold(pose) / sever() / fresh() / light(name) / view(name) / shoulder(angle, up, dist) /
+ *   chest(angle, up, dist) / circle(on) / hits(on) / pause(on) / step(frames) / speed(x) / snap(frames) / sheet(opts)
+ * With both stages up, they move, turn and slash together; the cameras and `sever` follow the second.
  */
 
 const FLOOR = 0x2a2f36;
@@ -36,6 +38,13 @@ const HOLDS: Record<string, string | null> = {
 };
 const LIGHTS = ['neutral', 'dim'] as const;
 type LightName = (typeof LIGHTS)[number];
+/** What each choice of stage puts on the page: the body the cameras follow, the one beside it, and where everyone stands (x, m). */
+const STAGES = {
+  arm: { model: 'priya_arm', beside: null, x: 0, normal: -1.5, creature: 1.7 },
+  chest: { model: 'priya_chest', beside: null, x: 0, normal: -1.5, creature: 1.7 },
+  both: { model: 'priya_chest', beside: { model: 'priya_arm', x: -0.75 }, x: 0.65, normal: -2.1, creature: 2.4 },
+} as const;
+type StageName = keyof typeof STAGES;
 
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
@@ -101,11 +110,20 @@ async function boot(): Promise<void> {
     scene.add(h.group);
     return h;
   };
-  const makeTurned = (): Humanoid => make('priya', 'sandbox-priya-turned', 'priya_arm', 0);
+  const wanted = params.get('stage') ?? 'arm';
+  let stage: StageName = wanted in STAGES ? (wanted as StageName) : 'arm';
+  const makeTurned = (): Humanoid => make('priya', 'sandbox-priya-turned', STAGES[stage].model, STAGES[stage].x);
+  const makeBeside = (): Humanoid | null => {
+    const b = STAGES[stage].beside;
+    return b && make('priya', 'sandbox-priya-turned', b.model, b.x);
+  };
   let turned = makeTurned();
-  const figures = (): Array<[string, Humanoid]> => [['Priya', normal], ['turned (priya_arm)', turned], ['blade creature', creature]];
-  const normal = make('priya', 'sandbox-priya', 'priya', -1.5);
-  const creature = make('lab_creature', 'sandbox-creature', 'necromorph', 1.7);
+  let beside = makeBeside();
+  /** Her turned bodies on the page, the one the cameras follow first. */
+  const stages = (): Humanoid[] => (beside ? [turned, beside] : [turned]);
+  const figures = (): Array<[string, Humanoid]> => [['Priya', normal], ...stages().map((h): [string, Humanoid] => [`turned (${h.modelId})`, h]), ['blade creature', creature]];
+  const normal = make('priya', 'sandbox-priya', 'priya', STAGES[stage].normal);
+  const creature = make('lab_creature', 'sandbox-creature', 'necromorph', STAGES[stage].creature);
 
   // --- state
   let paused = false;
@@ -155,10 +173,23 @@ async function boot(): Promise<void> {
   const joint = new THREE.Vector3();
   const last3 = new THREE.Vector3();
   const aimShoulder = (): THREE.Vector3 => turned.jointWorld('upperArm_L', joint);
-  /** The close camera: `angle` degrees round her left shoulder from her front, `up` degrees above it, `dist` m away. */
-  const shoulder = (angle = 60, up = 10, dist = 0.6): void => {
+  const offsets = bodyModels.get('priya')!.jointOffsets;
+  const chestRest = ([0, 1, 2] as const).map((k) => (['root', 'pelvis', 'spine', 'chest'] as const).reduce((sum, j) => sum + offsets[j][k], 0)) as [number, number, number];
+  /** The middle of the opening, on either stage: where it is at rest, carried by her chest. */
+  const aimChest = (): THREE.Vector3 => {
+    const o = turnedBodies['priya_chest']!.opening!;
+    const a = THREE.MathUtils.degToRad(o.angle);
+    const [x, y, z] = chestRest;
+    return turned.group.getObjectByName('chest')!.localToWorld(joint.set(-Math.sin(a) * 0.13 - x, o.y - y, -Math.cos(a) * 0.13 - z));
+  };
+  let aim = aimShoulder;
+  /** The close cameras: `angle` degrees round their point from her front, `up` degrees above it, `dist` m away. */
+  const shoulder = (angle = 60, up = 10, dist = 0.6): void => close(aimShoulder, angle, up, dist);
+  const chest = (angle = 45, up = 5, dist = 0.6): void => close(aimChest, angle, up, dist);
+  const close = (point: () => THREE.Vector3, angle: number, up: number, dist: number): void => {
     follow = true;
-    const at = aimShoulder();
+    aim = point;
+    const at = aim();
     last3.copy(at);
     // From her front (the way she faces), turning toward her left.
     const a = turned.heading + THREE.MathUtils.degToRad(angle);
@@ -169,6 +200,7 @@ async function boot(): Promise<void> {
   };
   const view = (name: string): void => {
     if (name === 'shoulder') return shoulder();
+    if (name === 'chest') return chest();
     const v = VIEWS[name] ?? VIEWS['front']!;
     follow = false;
     camera.position.set(v[0], v[1], v[2]);
@@ -195,13 +227,23 @@ async function boot(): Promise<void> {
     b.classList.toggle('on', on);
     return b;
   };
-  el('h3', { textContent: 'Priya, turned: the left arm' });
+  el('h3', { textContent: 'Priya, turned' });
   el('div', { textContent: 'drag to orbit · wheel to zoom · right-drag to pan' });
+  el('h3', { textContent: 'Stage' });
+  const stageButtons = new Map<StageName, HTMLButtonElement>();
+  const setStage = (name: StageName): void => {
+    stage = name;
+    fresh();
+  };
+  for (const [name, label] of [['arm', '1: the arm'], ['chest', '2: the chest'], ['both', 'both']] as const) stageButtons.set(name, button(label, () => setStage(name)));
+  const markStage = (): void => stageButtons.forEach((b, name) => b.classList.toggle('on', name === stage));
+  markStage();
   el('h3', { textContent: 'Light' });
   for (const name of LIGHTS) button(name === 'dim' ? 'dim lamp + flashlight' : name, () => setLight(name));
   el('h3', { textContent: 'View' });
   for (const name of Object.keys(VIEWS)) button(name, () => view(name));
   button('shoulder', () => view('shoulder'));
+  button('chest', () => view('chest'));
   toggle('circle', false, (on) => (circling = on));
   el('h3', { textContent: 'Move' });
   const move = (v: number): void => {
@@ -233,19 +275,31 @@ async function boot(): Promise<void> {
     }
     return struck;
   };
+  /** New bodies for the stage chosen, facing as the last did. */
   const fresh = (): void => {
-    const old = turned;
+    const old = stages();
     turned = makeTurned();
-    turned.setHeading(old.heading);
-    scene.remove(old.group);
-    old.dispose();
-    turned.showHitboxes(hits);
+    beside = makeBeside();
+    for (const h of stages()) {
+      h.setHeading(old[0]!.heading);
+      h.showHitboxes(hits);
+    }
+    for (const h of old) {
+      scene.remove(h.group);
+      h.dispose();
+    }
+    normal.group.position.x = STAGES[stage].normal;
+    creature.group.position.x = STAGES[stage].creature;
+    markStage();
   };
+  const slash = (): void => stages().forEach((h) => h.strike('L'));
+  /** Hold the blade arm in a pose by name (`priya_blade_windup`, `sandbox_reach_side`...), or null for the stance. */
+  const hold = (pose: string | null): void => stages().forEach((h) => h.bladeArm?.hold(pose));
   el('h3', { textContent: 'Blade arm' });
-  button('slash', () => turned.strike('L'));
+  button('slash', () => slash());
   button('shoot it off', () => sever());
   button('new body', () => fresh());
-  for (const [label, pose] of Object.entries(HOLDS)) button(label, () => turned.bladeArm?.hold(pose));
+  for (const [label, pose] of Object.entries(HOLDS)) button(label, () => hold(pose));
   el('h3', { textContent: 'Time' });
   toggle('pause', false, (on) => (paused = on));
   button('step', () => (stepFrames += 1));
@@ -285,7 +339,7 @@ async function boot(): Promise<void> {
     for (const [, h] of figures()) h.update(dt, camera.position);
     gore.update(dt);
     if (follow) {
-      const at = aimShoulder();
+      const at = aim();
       camera.position.add(at).sub(last3);
       orbit.target.copy(at);
       last3.copy(at);
@@ -334,14 +388,18 @@ async function boot(): Promise<void> {
     scene,
     move,
     turn,
-    slash: () => turned.strike('L'),
+    get beside() {
+      return beside;
+    },
+    stage: setStage,
+    slash,
     sever,
     fresh,
-    /** Hold the blade arm in a pose by name (`priya_blade_windup`, `sandbox_reach_side`...), or null for the stance. */
-    hold: (pose: string | null) => turned.bladeArm?.hold(pose),
+    hold,
     light: setLight,
     view,
     shoulder,
+    chest,
     circle: (on = true) => (circling = on),
     hits: showHits,
     pause: (on = true) => (paused = on),
@@ -367,7 +425,7 @@ async function boot(): Promise<void> {
       const [w, h] = opts.size ?? [1600, 1000];
       const tw = Math.floor(w / cols);
       const th = Math.floor(h / Math.ceil(tiles / cols));
-      normal.group.visible = creature.group.visible = false;
+      for (const [, h] of figures()) h.group.visible = h === turned;
       const cam = new THREE.PerspectiveCamera(32, tw / th, 0.05, 80);
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false);
@@ -389,7 +447,7 @@ async function boot(): Promise<void> {
       const url = canvas.toDataURL('image/jpeg', 0.9);
       renderer.setScissorTest(false);
       renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-      normal.group.visible = creature.group.visible = true;
+      for (const [, h] of figures()) h.group.visible = true;
       resize();
       return url;
     },

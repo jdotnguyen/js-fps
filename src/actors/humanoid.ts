@@ -24,6 +24,7 @@ import { computeShotIntensity } from './shots.ts';
 import { solveTwoBone } from './ik.ts';
 import { clipRootSpeed, type MocapLibrary } from './mocap.ts';
 import type { TouchPart } from '../data/types/kills.ts';
+import { turnedChain } from '../data/types/turnedBody.ts';
 import { resolveProfile, sharedMotionProfiles, type Gender, type MotionProfileFile } from './motionProfiles.ts';
 import { motionScene } from './motionScene.ts';
 import { hasMocapPack, loadMocapPacks } from './mocapPacks.ts';
@@ -406,7 +407,7 @@ export class Humanoid {
     }
     this.blade = rig === 'blade' ? bladeLayerFor(bladeCreatureProfile(), this.geo.creatureBones, (n) => (this.bones as Record<string, THREE.Bone>)[n] ?? this.extras.get(n as ExtraBone), spec.seed) : null;
     if (this.blade) bladeBodies.add(this);
-    const armDef = model?.bladeTips?.L ? ctx.bodyModels?.turned?.[this.modelId ?? '']?.arm : undefined;
+    const armDef = model?.bladeTips?.L ? turnedChain(ctx.bodyModels?.turned, this.modelId ?? undefined).find((t) => t.arm)?.arm : undefined;
     this.bladeArm = armDef ? new BladeArmLayer(this.bones, ctx.poses, armDef) : null;
     this.motionGender = bodyModelDef(ctx.bodyModels, spec.model)?.gender ?? spec.gender ?? 'm';
     this.motionFormal = spec.role === 'npc' && (spec.outfit === 'medic' || spec.seed === 'director-hale');

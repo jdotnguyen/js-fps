@@ -14,7 +14,10 @@ import { sharedMocapLibrary } from '../mocap.ts';
 import type { JointName } from '../skeleton.ts';
 import { necromorphModel, stepBody } from './bladeTestKit.ts';
 
-/** openspec ep04-priya-blade-arm tasks 3.1 and 3.3: Priya's blade arm stays out of the floor, is hit where it is drawn and comes off whole. */
+/**
+ * openspec ep04-priya-blade-arm tasks 3.1 and 3.3, and ep04-priya-torn-chest tasks 4.1 and 4.2: the blade arm of both of Priya's
+ * stages stays out of the floor, is hit where it is drawn and comes off whole.
+ */
 
 // Her own walk: node cannot load the pack the way the game does (see mocapPhysics.test.ts).
 sharedMocapLibrary().addPack('priya', priyaPack as unknown as Parameters<ReturnType<typeof sharedMocapLibrary>['addPack']>[1]);
@@ -22,11 +25,14 @@ sharedMocapLibrary().retainPack('priya');
 
 const TABLE = validateBodyModelTable(bodyModelsJson, 'data/bodyModelFiles.ts');
 
-async function turnedPriya(): Promise<Humanoid> {
-  const def = turnedBodies['priya_arm']!;
-  const model = graftBody(await loadMainCast('priya'), await necromorphModel(), def);
-  const bodyModels = { table: TABLE, turned: turnedBodies, get: (id: string) => (id === 'priya_arm' ? model : undefined), pick: () => null } as unknown as BodyModelLibrary;
-  return new Humanoid({ ...castSpec('priya', 'test-priya-arm'), role: 'npc', pose: 'idle', model: 'priya_arm' }, { ...enemyCtx(), bodyModels });
+const STAGES = ['priya_arm', 'priya_chest'] as const;
+
+async function turnedPriya(stage: (typeof STAGES)[number] = 'priya_arm'): Promise<Humanoid> {
+  const creature = await necromorphModel();
+  let model = graftBody(await loadMainCast('priya'), creature, turnedBodies['priya_arm']!);
+  if (stage === 'priya_chest') model = graftBody(model, creature, turnedBodies['priya_chest']!);
+  const bodyModels = { table: TABLE, turned: turnedBodies, get: (id: string) => (id === stage ? model : undefined), pick: () => null } as unknown as BodyModelLibrary;
+  return new Humanoid({ ...castSpec('priya', 'test-priya-arm'), role: 'npc', pose: 'idle', model: stage }, { ...enemyCtx(), bodyModels });
 }
 
 /** Shoot at a world point from 2 m in front of it, a little to her left (she faces -Z). */
@@ -41,13 +47,15 @@ const between = (h: Humanoid, a: JointName, b: JointName, f: number): THREE.Vect
   return h.jointWorld(a, new THREE.Vector3()).lerp(h.jointWorld(b, new THREE.Vector3()), f);
 };
 
-for (const speed of [0, 0.8, 1.6]) {
-  test(`the blade's tip stays out of the floor at ${speed} m/s`, async () => {
-    const h = await turnedPriya();
-    let low = Infinity;
-    stepBody(h, 240, { speed, near: true, each: () => (low = Math.min(low, h.bladePoint('L', 1).y)) });
-    assert.ok(low > -0.02, `the tip went ${(-low * 100).toFixed(1)} cm under the floor`);
-  });
+for (const stage of STAGES) {
+  for (const speed of [0, 0.8, 1.6]) {
+    test(`${stage}: the blade's tip stays out of the floor at ${speed} m/s`, async () => {
+      const h = await turnedPriya(stage);
+      let low = Infinity;
+      stepBody(h, 240, { speed, near: true, each: () => (low = Math.min(low, h.bladePoint('L', 1).y)) });
+      assert.ok(low > -0.02, `the tip went ${(-low * 100).toFixed(1)} cm under the floor`);
+    });
+  }
 }
 
 test('a shot through the middle of the drawn forearm, or along the blade, hits her left arm', async () => {
@@ -80,8 +88,8 @@ test('a slash is played once and gives her back to her stance', async () => {
   assert.ok(h.bladePoint('L', 1).y < h.jointWorld('pelvis', new THREE.Vector3()).y, 'and hangs again after');
 });
 
-test('shot enough in the upper arm, the whole arm comes off in one piece and she goes on without it', async () => {
-  const h = await turnedPriya();
+for (const stage of STAGES) test(`${stage}: shot enough in the upper arm, the whole arm comes off in one piece and she goes on without it`, async () => {
+  const h = await turnedPriya(stage);
   stepBody(h, 60, { near: true });
   for (let i = 0; i < 60 && h.limbAttached('L', true); i++) {
     const { hit, dir } = shootAt(h, between(h, 'upperArm_L', 'foreArm_L', 0.6));

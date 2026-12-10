@@ -56,8 +56,8 @@ const roundOf = (x: number, z: number): number => Math.atan2(x, Math.abs(z)) * R
 
 // ---------------------------------------------------------------- the blood, as a function of place
 
-interface Run {
-  face: Face;
+/** A line of blood running down: where round the body, from and to what height (m), how wide, and its own wander. */
+export interface Trickle {
   round: number;
   top: number;
   end: number;
@@ -65,8 +65,12 @@ interface Run {
   phase: number;
 }
 
+interface Run extends Trickle {
+  face: Face;
+}
+
 /** One run's cover at `s` round and height `y`: a wandering line, uneven in width, ending in a drop. */
-function runCover(r: Run, s: number, y: number, seed: number): number {
+export function runCover(r: Trickle, s: number, y: number, seed: number): number {
   if (y > r.top || y < r.end - 0.01 || Math.abs(s - r.round) > 0.04) return 0;
   const path = r.round + 0.011 * noise3(y * 7, r.phase, 0, seed);
   const drop = 1 + 0.7 * (1 - smooth(Math.abs(y - r.end - 0.006), 0, 0.012));
@@ -181,8 +185,14 @@ export interface PaintedBlood {
   stained: number;
 }
 
+/** How thick the blood lies at a place on the body (0..1), and how far a hole is torn there (0..1). */
+export interface BloodCover {
+  cover(p: THREE.Vector3): number;
+  hole?(p: THREE.Vector3): number;
+}
+
 /** Paint one surface's blood over its UV layout. */
-export function paintBlood(pieces: readonly Piece[], blood: StabBlood, legs: boolean, size = PAINT): PaintedBlood {
+export function paintBlood(pieces: readonly Piece[], blood: BloodCover, size = PAINT): PaintedBlood {
   const out = new Uint8ClampedArray(size * size * 4);
   const holes = new Uint8ClampedArray(size * size * 4);
   /** 2 = a triangle covers the texel, 1 = its margin does (so no seam shows at a UV island's edge). */
@@ -225,7 +235,7 @@ export function paintBlood(pieces: readonly Piece[], blood: StabBlood, legs: boo
           if (done[at] === 0) covered++;
           done[at] = level;
           p.set(0, 0, 0).addScaledVector(P[0], b0).addScaledVector(P[1], b1).addScaledVector(P[2], b2);
-          const k = legs ? blood.leg(p) : blood.cloth(p);
+          const k = blood.cover(p);
           if (k > 0.02) {
             stained++;
             // Uneven in the cloth: thick where it pooled, thin enough elsewhere for the weave to show.
@@ -233,7 +243,7 @@ export function paintBlood(pieces: readonly Piece[], blood: StabBlood, legs: boo
             for (let c = 0; c < 3; c++) out[at * 4 + c] = THREE.MathUtils.lerp(THIN[c]!, THICK[c]!, thick);
             out[at * 4 + 3] = (205 + 40 * thick) * Math.min(1, k * 1.15);
           }
-          if (legs) continue;
+          if (!blood.hole) continue;
           const h = blood.hole(p);
           if (h > 0) torn = true;
           holes[at * 4 + 3] = 255 * h;
@@ -244,7 +254,10 @@ export function paintBlood(pieces: readonly Piece[], blood: StabBlood, legs: boo
   return { blood: out, holes: torn ? holes : null, stained: covered > 0 ? stained / covered : 0 };
 }
 
-/** A copy of the surface with the blood on it and the holes cut through (browsers only). */
+/**
+ * A copy of the surface with the blood on it and the holes cut through (browsers only). A surface stained for an earlier stage
+ * keeps its own blood under the new, and its holes.
+ */
 function stainedSurface(def: SurfaceDef, painted: PaintedBlood): SurfaceDef {
   const image = def.map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
   const layer = (data: Uint8ClampedArray): HTMLCanvasElement => {
@@ -257,9 +270,13 @@ function stainedSurface(def: SurfaceDef, painted: PaintedBlood): SurfaceDef {
   canvas.width = image?.width ?? PLAIN;
   canvas.height = image?.height ?? PLAIN;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, canvas.width, canvas.height);
+  const again = def.map?.userData['joined'] === true;
+  if (!again) {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+  }
   if (image) g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (again) g.globalCompositeOperation = 'source-atop';
   g.drawImage(layer(painted.blood), 0, 0, canvas.width, canvas.height);
   if (painted.holes) {
     g.globalCompositeOperation = 'destination-out';
@@ -276,6 +293,17 @@ function stainedSurface(def: SurfaceDef, painted: PaintedBlood): SurfaceDef {
   // This copy belongs to the joined body alone, which frees it (bodyModelLibrary.ts).
   map.userData['joined'] = true;
   return { ...def, map, alphaTest: painted.holes ? 0.5 : def.alphaTest };
+}
+
+/** The surfaces `blood` reaches, painted: each to lay over the body's own. Nothing outside a browser, where there is no canvas. */
+export function stainSurfaces(pieces: ReadonlyMap<string, readonly Piece[]>, surfaces: Readonly<Record<string, SurfaceDef>>, blood: (pieces: readonly Piece[]) => BloodCover): Record<string, SurfaceDef> {
+  const changed: Record<string, SurfaceDef> = {};
+  if (typeof document === 'undefined') return changed;
+  for (const [key, list] of pieces) {
+    const painted = paintBlood(list, blood(list));
+    if (painted.stained >= LEAST || painted.holes) changed[key] = stainedSurface(surfaces[key]!, painted);
+  }
+  return changed;
 }
 
 // ---------------------------------------------------------------- the wounds themselves
@@ -380,13 +408,8 @@ export function stabBody(parts: readonly ModelPart[], surfaces: Readonly<Record<
   };
   const blood = new StabBlood(def, surface, legs);
 
-  const changed: Record<string, SurfaceDef> = {};
-  if (typeof document !== 'undefined') {
-    for (const [key, list] of pieces) {
-      const painted = paintBlood(list, blood, !list.some((p) => TRUNK.includes(p.part.joint)));
-      if (painted.stained >= LEAST || painted.holes) changed[key] = stainedSurface(surfaces[key]!, painted);
-    }
-  }
+  const changed = stainSurfaces(pieces, surfaces, (list) =>
+    list.some((p) => TRUNK.includes(p.part.joint)) ? { cover: (p) => blood.cloth(p), hole: (p) => blood.hole(p) } : { cover: (p) => blood.leg(p) });
 
   const near: Array<{ p: THREE.Vector3; w: Weights }> = [];
   for (const p of trunk) {

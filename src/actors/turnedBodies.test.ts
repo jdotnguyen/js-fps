@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 import priyaTurned from '../data/cast/priya/turned.json' with { type: 'json' };
-import { loadTurnedBodies } from '../data/types/turnedBody.ts';
+import { loadTurnedBodies, turnedChain } from '../data/types/turnedBody.ts';
 import type { PreparedBodyModel } from './bodyModel.ts';
 import { bodyModelDef, BodyModelLibrary, validateBodyModelTable } from './bodyModelLibrary.ts';
 import { necromorphModel } from './blade/bladeTestKit.ts';
@@ -103,4 +103,89 @@ test('a turned-body file that names an unknown joint or model fails loading, nam
   assert.throws(() => load({ joints: ['upperArm_L', 'foreArm_L'] }), /"foreArm_L" is taken without "hand_L"/);
   assert.throws(() => load({ whiteEye: 'left' }), /priya_arm > whiteEye: expected "L" or "R"/);
   assert.throws(() => loadTurnedBodies({ priya: priyaTurned.priya_arm }, bodyModelsJson, 'turned.json'), /"priya" is already a body model/);
+});
+
+// --- a stage built on a stage (openspec ep04-priya-torn-chest tasks 1.2 and 1.3, design D2)
+
+/** Stand-ins for the textures a browser paints: `mark` puts one on a surface, and `freed` lists each as it is disposed. */
+function paintedTextures(): { freed: string[]; mark: (body: PreparedBodyModel, surface: string, name: string) => void } {
+  const freed: string[] = [];
+  return {
+    freed,
+    mark: (body, surface, name) => {
+      const t = new THREE.Texture();
+      t.userData['joined'] = true;
+      t.addEventListener('dispose', () => freed.push(name));
+      body.surfaces[surface] = { ...body.surfaces[surface]!, map: t };
+    },
+  };
+}
+
+const [SHIRT, LEGS] = ['Rolled_sleeves_shirt', 'Std_Skin_Leg'] as const;
+
+/** Both stages joined, the first with a painted shirt and legs, the second with a shirt of its own. */
+async function bothStages(): Promise<{ lib: BodyModelLibrary; freed: string[] }> {
+  const { lib } = await library();
+  const { freed, mark } = paintedTextures();
+  await lib.ensure('priya_arm');
+  const arm = lib.get('priya_arm')!;
+  mark(arm, SHIRT, 'arm shirt');
+  mark(arm, LEGS, 'arm legs');
+  await lib.ensure('priya_chest');
+  const chest = lib.get('priya_chest')!;
+  assert.equal(chest.surfaces[LEGS], arm.surfaces[LEGS], 'the second stage wears the first one\'s legs, not a copy');
+  mark(chest, SHIRT, 'chest shirt');
+  return { lib, freed };
+}
+
+test('priya_chest is built on priya_arm, and moves and fights as the body it all started from', async () => {
+  const { lib, warns } = await library();
+  assert.equal(lib.state('priya_chest'), 'absent');
+  await lib.ensure('priya_chest');
+  assert.equal(lib.state('priya_chest'), 'ready');
+  const chest = lib.get('priya_chest')!;
+  const arm = lib.get('priya_arm')!;
+  assert.equal(lib.get('priya_chest'), chest, 'made once');
+  assert.notEqual(chest, arm);
+  assert.equal(chest.bladeTips?.L, arm.bladeTips?.L);
+  assert.equal(chest.handBones, arm.handBones, 'the same long fingers');
+  assert.equal(bodyModelDef(lib, 'priya_chest'), TABLE['priya']);
+  assert.ok(turnedChain(lib.turned, 'priya_chest').find((t) => t.arm)?.arm, 'it has a blade arm to move');
+  assert.deepEqual(warns, []);
+});
+
+test('freeing the second stage leaves the first its textures', async () => {
+  const { lib, freed } = await bothStages();
+  const arm = lib.get('priya_arm');
+  lib.release('priya_chest');
+  assert.deepEqual(freed, ['chest shirt']);
+  assert.equal(lib.get('priya_arm'), arm);
+});
+
+test('freeing the first stage, a source or the whole library takes the second with it, and frees nothing twice', async () => {
+  for (const free of [(l: BodyModelLibrary) => l.release('priya_arm'), (l: BodyModelLibrary) => l.release('necromorph'), (l: BodyModelLibrary) => l.release('priya'), (l: BodyModelLibrary) => l.dispose()]) {
+    const { lib, freed } = await bothStages();
+    free(lib);
+    assert.deepEqual(freed.sort(), ['arm legs', 'arm shirt', 'chest shirt'], String(free));
+  }
+});
+
+test('without the creature the second stage is her normal body too, and only one warning is given', async () => {
+  const { lib, warns } = await library(['necromorph']);
+  await lib.ensure('priya_chest');
+  warns.length = 0; // the load's own report
+  assert.equal(lib.state('priya_chest'), 'ready');
+  assert.equal(lib.get('priya_chest'), lib.get('priya'));
+  lib.get('priya_chest');
+  assert.equal(warns.length, 1);
+  assert.match(warns[0]!, /necromorph/);
+});
+
+test('a stage with an unknown base, built on itself or adding nothing fails loading, naming it', () => {
+  const load = (chest: object, arm: object = {}): unknown => loadTurnedBodies({ priya_arm: { ...priyaTurned.priya_arm, ...arm }, priya_chest: { ...priyaTurned.priya_chest, ...chest } }, bodyModelsJson, 'turned.json');
+  assert.doesNotThrow(() => load({}));
+  assert.throws(() => load({ base: 'priya_leg' }), /priya_chest > base: unknown body model "priya_leg"/);
+  assert.throws(() => load({ donor: 'priya_arm' }), /priya_chest > donor: unknown body model "priya_arm"/);
+  assert.throws(() => load({}, { base: 'priya_chest' }), /priya_arm > base: is built on itself: priya_arm > priya_chest > priya_arm/);
+  assert.throws(() => load({ opening: undefined }), /priya_chest: adds nothing to its base/);
 });

@@ -11,7 +11,7 @@ import { Spring1D } from '../springs.ts';
  */
 
 export interface BladeArmDef {
-  /** The pose the arm hangs in; its spine, chest and right upper arm entries are added to the body's own motion. */
+  /** The pose the arm hangs in; its spine, chest, neck, head and right upper arm entries are added to the body's own motion. */
   stance: string;
   /** The slash: a pose sequence for the whole upper body. */
   slash: string;
@@ -29,8 +29,8 @@ export interface BladeArmInput {
 }
 
 const ARM = ['shoulder_L', 'upperArm_L', 'foreArm_L', 'hand_L'] as const satisfies readonly JointName[];
-/** The joints whose stance angles are added to the body's own motion: the lean, and the free arm held out to balance. */
-const LEAN = ['spine', 'chest', 'upperArm_R'] as const satisfies readonly JointName[];
+/** The joints whose stance angles are added to the body's own motion: the lean, the head held up out of it, and the free arm held out to balance. */
+const LEAN = ['spine', 'chest', 'neck', 'head', 'upperArm_R'] as const satisfies readonly JointName[];
 /** What the slash takes over besides the arm. */
 const UPPER = ['spine', 'chest', 'neck', 'head', 'shoulder_R', 'upperArm_R', 'foreArm_R', 'hand_R'] as const satisfies readonly JointName[];
 

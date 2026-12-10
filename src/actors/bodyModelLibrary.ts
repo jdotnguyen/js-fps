@@ -6,7 +6,7 @@ import { prepareBodyModelSteps, type PrepareOptions, type PrepareSlices, type Pr
 import bladeCreatureJson from '../data/creatures/blade/creature.json' with { type: 'json' };
 import { loadBladeCreature, type BladeCreatureProfile } from '../data/types/bladeCreature.ts';
 import { turnedBodies } from '../data/turnedBodies.ts';
-import type { TurnedBodyTable } from '../data/types/turnedBody.ts';
+import { turnedChain, type TurnedBodyTable } from '../data/types/turnedBody.ts';
 import { graftBody } from './graftBody.ts';
 
 /**
@@ -63,9 +63,9 @@ export function streamedModelIds(table: Readonly<BodyModelTable>): string[] {
     .map(([id]) => id);
 }
 
-/** A model's table entry; for a joined body (data/turnedBodies.ts) its base's. */
+/** A model's table entry; for a joined body (data/turnedBodies.ts) that of the model it all started from. */
 export function bodyModelDef(lib: Pick<BodyModelLibrary, 'table'> & { turned?: Readonly<TurnedBodyTable> } | undefined, id: string | undefined): BodyModelDef | undefined {
-  return id === undefined ? undefined : lib?.table?.[lib.turned?.[id]?.base ?? id];
+  return id === undefined ? undefined : lib?.table?.[turnedChain(lib.turned, id).at(-1)?.base ?? id];
 }
 
 let blade: BladeCreatureProfile | null = null;
@@ -204,7 +204,7 @@ export class BodyModelLibrary {
   private async ensureJoined(id: string, t: TurnedBodyTable[string]): Promise<void> {
     await Promise.all([this.ensure(t.base), this.ensure(t.donor)]);
     await this.yieldTo?.();
-    if (this.joined.has(id) || !this.loaded.has(t.base) || !this.loaded.has(t.donor)) return;
+    if (this.joined.has(id) || this.state(t.base) !== 'ready' || !this.loaded.has(t.donor)) return;
     try {
       this.join(id, t);
     } catch {
@@ -227,8 +227,14 @@ export class BodyModelLibrary {
     disposeModel(model);
   }
 
+  /** Free a joined body, after those built on it: the textures made for it, but not those it has from a joined base. */
   private unjoin(id: string): void {
-    for (const s of Object.values(this.joined.get(id)?.surfaces ?? {})) if (s.map?.userData['joined']) s.map.dispose();
+    for (const [own, t] of Object.entries(this.turned)) if (t.base === id) this.unjoin(own);
+    const body = this.joined.get(id);
+    if (!body) return;
+    const base = this.joined.get(this.turned[id]!.base);
+    const shared = new Set(Object.values(base?.surfaces ?? {}).map((s) => s.map));
+    for (const map of new Set(Object.values(body.surfaces).map((s) => s.map))) if (map?.userData['joined'] && !shared.has(map)) map.dispose();
     this.joined.delete(id);
   }
 
@@ -308,7 +314,7 @@ export class BodyModelLibrary {
   private join(id: string, t: TurnedBodyTable[string]): PreparedBodyModel | undefined {
     const known = this.joined.get(id);
     if (known) return known;
-    const base = this.loaded.get(t.base);
+    const base = this.get(t.base);
     const donor = this.loaded.get(t.donor);
     if (base && donor) {
       const body = graftBody(base, donor, t);
@@ -317,7 +323,10 @@ export class BodyModelLibrary {
     }
     const missing = [t.base, t.donor].filter((m) => this.state(m) === 'failed');
     if (missing.length === 0) return undefined; // still loading
-    if (!this.warnedTurned.has(id)) {
+    // What a joined base is missing, it has reported itself.
+    const below = turnedChain(this.turned, t.base);
+    const reported = missing.every((m) => m in this.turned || below.some((b) => b.donor === m));
+    if (!reported && !this.warnedTurned.has(id)) {
       this.warnedTurned.add(id);
       (this.opts.warn ?? console.warn)(`[body-models] ${id}: ${missing.join(' and ')} not loaded, using ${base ? `"${t.base}" unchanged` : 'a procedural body'}`);
     }
@@ -337,9 +346,9 @@ export class BodyModelLibrary {
   dispose(): void {
     for (const job of this.pending.values()) job.cancelled = true;
     this.pending.clear();
+    for (const id of [...this.joined.keys()]) this.unjoin(id);
     for (const model of this.loaded.values()) disposeModel(model);
     this.loaded.clear();
-    for (const id of [...this.joined.keys()]) this.unjoin(id);
   }
 }
 
