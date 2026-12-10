@@ -89,3 +89,28 @@ While the player is on Deck 1 before the breach, the bulkhead SHALL start at 80%
 - **WHEN** the player looks down the shaft at the Stalker climbing through decks whose power it has cut
 - **THEN** its body is dimly lit and readable, and its light was in the scene from load so no shader compiles in play
 
+
+### Requirement: The bulkhead door is torn off at the breach
+At the breach the bulkhead's leaf SHALL be torn off and thrown across Deck 1 to strike Flight 1A and fall flat, with a rip and a slam heard from Deck 2, where the player is when it breaks. A checkpoint restart SHALL stand it back in its frame.
+
+#### Scenario: The door goes
+- **WHEN** the player reaches Deck 2 before the countdown ends, or the countdown runs out
+- **THEN** the door is heard ripping off and slamming down across Deck 1, and lies flat on the deck clear of the stairs (checked in the `stairwell_climb` playtest jump)
+
+### Requirement: One riser box faults at a time
+From the breach exactly one riser box SHALL fault at a time, from Deck 1 upward: its amber warning light pulsing and its fault alarm sounding at the box, the one the Stalker goes for next. Smashing it SHALL put out its light and alarm and fault the next box up. A reset, a collapse or an abandoned hold SHALL leave none faulting.
+
+#### Scenario: One box at a time
+- **WHEN** the Stalker climbs from the breach
+- **THEN** the Deck 1 box alarms until it is smashed, then the Deck 3, Deck 5 and Deck 7 boxes in turn, never two at once
+
+#### Scenario: Nothing faults after a reset
+- **WHEN** the level resets or a restore lands past the collapse
+- **THEN** no box's light or alarm is on
+
+### Requirement: Deck 9's open edge is railed
+Deck 9's south edge over the shaft SHALL carry a rail with a collider from the bridge to the centre rail, leaving Flight 8B's head open.
+
+#### Scenario: The top landing
+- **WHEN** the player walks along Deck 9's south edge after the collapse
+- **THEN** the rail stops them falling into the shaft, and Flight 8B's sheared head stays open

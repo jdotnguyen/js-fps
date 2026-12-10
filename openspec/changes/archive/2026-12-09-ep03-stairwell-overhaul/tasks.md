@@ -4,7 +4,7 @@
 
 - [x] 1.1 Update `src/world/stairwellTower.ts` and `src/world/kit/stairwell.ts` to accept Thalassa's `Materials` (`m.grating`, `m.cleanSlate`, `m.boltPanel`, `m.steelBrushed`, `m.steelDark`, `m.concretePainted`, `m.hazardClean`, `#2fd3ff` signage), baffle wall sconces, enforce `>= 4 mm` surface separation across grates/beams/nosings/doorway `D_S01_S02`, and verify in `/?level=stairwell&debug&slot=scratch&nosplash` and `sandbox/main-stairwell.html` with the flashlight sweeping walls and Deck 1 floor with zero z-fighting or flicker
 - [x] 1.2 Add Deck 1's Armored Concourse Bulkhead Door, overhead red warning beacon, and CCTV integrity terminal plus 3-zone vertical shaft dressing (`Decks 1–3` sub-hull and hung `LIFT 01` cables, `Decks 4–6` risers, `Decks 7–9` upper-dome feeder pipes and corroded `Flight 8B` gussets) and update `S01.json` (`"hull": false`, no duplicate floor/ceiling, `door_sign` at `D_S01_S02`), verifying visual continuity from `main_stairwell` into `/?level=stairwell&debug&slot=scratch&nosplash`
-- [ ] 1.3 Update `src/world/stairwellTower.test.ts` to guard collision step-height (`<= 0.35 m`), headroom (`>= 2.0 m`), non-overlapping Deck 9 doorway clearance, and disposal (`npm test -- src/world/stairwellTower.test.ts`)
+- [x] 1.3 Update `src/world/stairwellTower.test.ts` to guard collision step-height (`<= 0.35 m`), headroom (`>= 2.0 m`), non-overlapping Deck 9 doorway clearance, and disposal (`npm test -- src/world/stairwellTower.test.ts`)
 
 ## 2. Single-Okafor Cast, Spawn Alignment & Scripted Lead-Runner Giles
 
@@ -32,9 +32,9 @@
 - [x] 6.2 Load the stairwell tower's footsteps (its grate treads are procedural, its plate landings recorded) and every sound the chase plays (`audioSamplePlan.ts`), with a test that the `S01` plan holds `footPlate` and each chase sound; verify the player's, Giles's and the Stalker's steps are heard on the stairs
 - [x] 6.3 Generate the bulkhead hit, breach boom, debris crumble and alarm loop (`scripts/ambience-generate.ts`, `src/audio/sounds/stairwell.ts`), and the PA's `chase_pa_60`, `_40`, `_20` and `_breach` lines, per `docs/audio-assets.md` and `docs/voice-casting-standard.md`
 - [x] 6.4 Rework the Deck 1 hold: 80% falling 20% a hit every 3 s to the breach, each hit a boom, crumbling debris and a rumble (none with reduced motion), the breach the biggest; red alarm lights, the alarm loop and the PA on Deck 1 until the Deck 1 riser goes; tests for the countdown, the early breach and reset
-- [ ] 6.5 Give the Stalker its dim shadowless light from load, dark while parked; verify it reads below the player on High, Medium and Low with no shader compiled in play
+- [x] 6.5 Give the Stalker its dim shadowless light from load, dark while parked; verify it reads below the player on High, Medium and Low with no shader compiled in play
 - [x] 6.6 Make and wire the chase cue (from its head on the breach, louder as the Stalker closes, cut when Flight 8B shears) and the Deck 9 drone; credit nothing generated, pass `npm run audio:audit`
-- [ ] 6.7 Browser pass of the whole climb, `stairwell_climb` and `stairwell_top`, with `?physics=off` and reduced flashing and motion; update `docs/PLAYTEST.md`
+- [x] 6.7 Browser pass of the whole climb, `stairwell_climb` and `stairwell_top`, with `?physics=off` and reduced flashing and motion; update `docs/PLAYTEST.md`
 
 ## 7. Third Playtest: Step Weight, Cue Level, Yelled Barks & Cross-Session Findings (D8)
 
