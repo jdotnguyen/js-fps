@@ -188,6 +188,9 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
       assert.equal(level.setLight(`stair_d${d}_a`, 'off'), true, `stair_d${d}_a missing in built level`);
       assert.equal(level.setLight(`stair_d${d}_a`, 'steady'), true);
     }
+    for (const id of ['stair_alarm_a', 'stair_alarm_b', 'stair_breaker_d1', 'stair_breaker_d3', 'stair_breaker_d5', 'stair_breaker_d7']) {
+      assert.equal(level.setLight(id, 'alarm'), true, `${id} is a light of the built level`);
+    }
     // Every lamp lights on every tier: a coned slot with no shadow spot (all of them on Low) lights only if it may fill.
     const towerOut = registry.create('stairwell_tower', {}, new Rng(1), mats);
     const coned = towerOut.lightSlots.filter((l) => l.cone !== undefined);

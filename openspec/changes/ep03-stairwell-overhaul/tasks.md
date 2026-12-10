@@ -44,3 +44,8 @@
 - [x] 7.4 Mark the deck lamp slots `fill` so they light on Low, with a test that every coned stairwell lamp may fill
 - [x] 7.5 End a hold the player has left two decks up without a breach (Giles let go, alarm off, door whole), a breach always sending Giles, with a test
 - [x] 7.6 Spell the climb's objective "Main Stairwell: Climb to The Conservatory" (`placeNames.test.ts`)
+
+## 8. Fourth Playtest: Visible Faulting Boxes (D9)
+
+- [x] 8.1 Build the riser boxes 1.25x larger with a caged amber lens, each with its own amber light slot in `S01.json` driving the lens, and a test that the slots exist in the built level
+- [x] 8.2 Fault one box at a time from the breach, the next one up on each smash (alarm pattern, a positional fault loop, a shriek on the lunge), none after a reset, a collapse or an abandoned hold; tests for the order and the loop's wiring

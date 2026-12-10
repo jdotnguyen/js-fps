@@ -69,6 +69,8 @@ export interface StairwellWiringDeps {
   rumble?: (amount: number, seconds: number) => void;
 }
 
+/** The faulting riser box's alarm (D9): its gain and how near it is heard at full level (m). */
+export const BREAKER_FAULT = { gain: 0.85, refDistance: 3 } as const;
 /** Deck 1's alarm speaker, over the bulkhead, and its loop's gain. */
 const ALARM_AT = { x: -5.4, y: 3.3, z: -1.6 } as const;
 const ALARM_GAIN = 0.55;
@@ -92,6 +94,9 @@ const SHAFT_ECHO_GAIN = 0.38;
 export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
   const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, onCollapseFrame, rumble } = deps;
   let alarm: StairwellLoop | null = null;
+  // The faulting riser box's alarm loop, and where the chase last said the fault is (started in play).
+  let breaker: StairwellLoop | null = null;
+  let breakerAt: P3 | null = null;
   let music: { cue: Exclude<StairwellMusicCue, 'stop'>; loop: StairwellLoop } | null = null;
   let intensity = 0.5;
   // The cue the chase last asked for: one asked for out of play (a jump's restore) starts with the chase's first tick.
@@ -113,6 +118,20 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
     const target = cue === 'chase' ? CHASE_MUSIC.low + (CHASE_MUSIC.high - CHASE_MUSIC.low) * intensity : AFTERMATH_MUSIC.gain;
     loop.setGain(target, (cue === 'chase' ? CHASE_MUSIC.fadeIn : AFTERMATH_MUSIC.fadeIn) / 3);
     music = { cue, loop };
+  };
+  const setBreaker = (at: P3 | null): void => {
+    breaker?.stop(0.05);
+    breaker = null;
+    breakerAt = at;
+    if (!at || !isPlaying() || !audio.loop || !audio.hasSound('stairwellBreakerFault')) return;
+    breaker = audio.loop('stairwellBreakerFault', {
+      bus: 'sfx',
+      position: new THREE.Vector3(at.x, at.y, at.z),
+      gain: BREAKER_FAULT.gain,
+      reverb: 0.55,
+      refDistance: BREAKER_FAULT.refDistance,
+      occlude: false,
+    });
   };
   const setAlarm = (on: boolean): void => {
     if (!on) {
@@ -176,6 +195,7 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       if (isPlaying()) sayLine?.(id);
     }),
     events.on('stairwell:alarm', ({ on }) => setAlarm(on)),
+    events.on('stairwell:breaker', ({ deck, at }) => setBreaker(deck !== null && at ? at : null)),
     events.on('stairwell:rumble', ({ amount, seconds }) => {
       if (isPlaying()) rumble?.(amount, seconds);
     }),
@@ -183,6 +203,8 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
     events.on('stairwell:music_intensity', ({ value }) => {
       intensity = Math.min(1, Math.max(0, value));
       if (wanted === 'chase' && !music) playMusic('chase', false);
+      // A fault set out of play (a jump's restore) sounds with the chase's first tick.
+      if (breakerAt && !breaker) setBreaker(breakerAt);
       if (music?.cue === 'chase') music.loop.setGain(CHASE_MUSIC.low + (CHASE_MUSIC.high - CHASE_MUSIC.low) * intensity, CHASE_MUSIC.ride / 3);
     }),
     events.on('stairwell:collapse_frame', ({ active, target }) => {
@@ -208,6 +230,7 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
   return () => {
     for (const off of unsubs) off();
     setAlarm(false);
+    setBreaker(null);
     stopMusic(true);
   };
 }

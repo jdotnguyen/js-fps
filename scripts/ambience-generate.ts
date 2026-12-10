@@ -2828,6 +2828,19 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     loopCrossfade: 0.4,
     mono: true,
   },
+  {
+    // A riser box faulting as the power reroutes to it (ep03-stairwell-overhaul D9): what the blind Stalker hunts.
+    id: 'stairBreakerFault',
+    file: 'emitter-stair-breaker-fault.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 6,
+    promptInfluence: 0.65,
+    prompt:
+      'seamless loop of an overloaded electrical breaker box faulting: a loud pulsing high-pitched fault buzzer beeping in a fast steady rhythm over a harsh crackling electrical arc and an angry 50 Hz transformer buzz, close and metallic, constant, no voice, no music',
+    loopCrossfade: 0.3,
+    mono: true,
+  },
 ];
 
 function loadApiKey(): string {

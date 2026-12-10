@@ -74,7 +74,17 @@ export interface PowerApplianceMount {
   readonly liveLedMaterial: THREE.MeshStandardMaterial;
   /** Tiny non-illuminating red fault LED material (lights dimly when smashed so dead boxes dot the dark abyss). */
   readonly faultLedMaterial: THREE.MeshStandardMaterial;
+  /**
+   * Its own amber warning lens on top (ep03-stairwell-overhaul D9): driven by the box's light slot, it pulses while the box
+   * faults and the Stalker is drawn to it, and dies with it.
+   */
+  readonly beaconMaterial: THREE.MeshStandardMaterial;
+  /** Where its warning light sits, inside the box (tower space): its light reaches round it, its fixture stays hidden. */
+  readonly lightPosition: readonly [number, number, number];
 }
+
+/** The riser boxes are built this much larger than their parts' sizes below, so they read across the shaft (D9). */
+export const RISER_BOX_SCALE = 1.25;
 
 export interface StairwellColliderSpec {
   readonly min: Vec3;
@@ -382,10 +392,30 @@ function buildPowerAppliance(
   hazard: THREE.Material,
   liveLedMat: THREE.MeshStandardMaterial,
   faultLedMat: THREE.MeshStandardMaterial,
+  beaconMat: THREE.MeshStandardMaterial,
 ): { group: THREE.Group; separableParts: THREE.Object3D[] } {
   const g = new THREE.Group();
   g.name = `power_${kind}`;
   const separableParts: THREE.Object3D[] = [];
+
+  // A caged amber warning lens on a bracket above the box (D9): it stays on the column when the box is torn away.
+  const beacon = new THREE.Group();
+  beacon.name = 'appliance_beacon';
+  beacon.position.set(0, 0.62, 0.13);
+  const bracket = new THREE.Mesh(slab(0.2, 0.05, 0.2, 1), darkSteel);
+  bracket.position.set(0, -0.02, -0.04);
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.15, 12), beaconMat);
+  lens.position.set(0, 0.08, 0);
+  beacon.add(bracket, lens);
+  for (const [cx, cz] of [[-0.09, -0.09], [0.09, -0.09], [-0.09, 0.09], [0.09, 0.09]] as const) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.18, 0.014), darkSteel);
+    bar.position.set(cx, 0.09, cz);
+    beacon.add(bar);
+  }
+  const cap = new THREE.Mesh(slab(0.2, 0.025, 0.2, 1), darkSteel);
+  cap.position.set(0, 0.18, 0);
+  beacon.add(cap);
+  g.add(beacon);
 
   // Permanent scorched steel wall-mount chassis + tiny red fault LED (stays on column after smash!)
   const backplate = new THREE.Mesh(slab(0.68, 0.96, 0.08, 1), darkSteel);
@@ -1430,9 +1460,15 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       const appPos: [number, number, number] = [INNER_COLUMN_X - 0.11, baseY + 1.28, FLIGHT_Z_NORTH];
       // yaw = -PI/2 turns local +Z into world -X, straight out over the open shaft.
       const appYaw = -Math.PI / 2;
-      const builtApp = buildPowerAppliance(appKind, darkSteel, brushedSteel, hazardMat, liveLedMat, faultLedMat);
+      const beaconMat = ownMat(
+        new THREE.MeshStandardMaterial({ color: 0x5a3200, emissive: 0xff9a1f, emissiveIntensity: 0, roughness: 0.25 }),
+      );
+      const builtApp = buildPowerAppliance(appKind, darkSteel, brushedSteel, hazardMat, liveLedMat, faultLedMat, beaconMat);
       builtApp.group.position.fromArray(appPos);
       builtApp.group.rotation.y = appYaw;
+      builtApp.group.scale.setScalar(RISER_BOX_SCALE);
+      // Local +Z is world -X here: the light sits inside the housing, out over the shaft from the backplate.
+      const lightPosition: [number, number, number] = [appPos[0] - 0.2 * RISER_BOX_SCALE, appPos[1], appPos[2]];
       root.add(builtApp.group);
       appliances.push({
         deck: d,
@@ -1443,6 +1479,8 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
         separableParts: builtApp.separableParts,
         liveLedMaterial: liveLedMat,
         faultLedMaterial: faultLedMat,
+        beaconMaterial: beaconMat,
+        lightPosition,
       });
     }
 

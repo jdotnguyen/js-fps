@@ -151,6 +151,11 @@ const stairwellTowerPiece: PieceDef = {
     // Deck 1's alarm lights, after the deck slots (S01.json's two alarm lights claim them; ep03-stairwell-overhaul D7).
     // Plain fills, no cone: a coned slot without a shadow spot never takes a fill light.
     for (const slot of stairwellAlarmLightSlots()) b.light(slot.pos, 'wall', 0);
+    // Each riser box's amber warning light, Decks 1, 3, 5 and 7 in order (S01.json's `stair_breaker_d*` claim them; D9):
+    // inside the box, so its fixture plate is hidden, with the box's lens pulsing with it.
+    for (const app of tower.appliances) {
+      b.light([...app.lightPosition] as Vec3, 'wall', 0, undefined, { emissive: app.beaconMaterial });
+    }
 
     // 4. Latched Rapier trunk-riser sub-parts on the inner shaft column (mass-scaled N·s impulses into the 7m x 9m void!)
     tower.root.updateMatrixWorld(true);
@@ -166,9 +171,12 @@ const stairwellTowerPiece: PieceDef = {
         const restQuat = new THREE.Quaternion();
         part.getWorldPosition(restPos);
         part.getWorldQuaternion(restQuat);
+        // The box is built larger than its parts (RISER_BOX_SCALE): a part lifted out keeps that size.
+        const restScale = part.getWorldScale(new THREE.Vector3());
         part.removeFromParent();
         part.position.copy(restPos);
         part.quaternion.copy(restQuat);
+        part.scale.copy(restScale);
 
         const localBox = new THREE.Box3().setFromObject(part);
         const size = new THREE.Vector3();

@@ -144,3 +144,35 @@ test("Deck 1's alarm, the PA, the rumble and the chase's music start and stop wi
   dispose();
   assert.equal(loops.filter((l) => !l.stopped).length, 0, 'dispose stops every loop');
 });
+
+test('the faulting riser box sounds where it is, one at a time, waits for play, and stops on none and on dispose', () => {
+  const events = new EventBus();
+  let playing = true;
+  const loops: Array<{ name: string; x?: number; stopped: boolean }> = [];
+  const audio: StairwellAudioTarget = {
+    hasSound: () => true,
+    play() {},
+    loop(name, opts) {
+      const l = { name, ...(opts?.position ? { x: opts.position.y } : {}), stopped: false };
+      loops.push(l);
+      return { setGain() {}, stop: () => void (l.stopped = true) };
+    },
+  };
+  const live = () => loops.filter((l) => l.name === 'stairwellBreakerFault' && !l.stopped);
+  const dispose = wireStairwellChase({ events, audio, isPlaying: () => playing, reducedFlashing: () => false });
+  events.emit('stairwell:breaker', { deck: 1, at: { x: 0.6, y: 1.2, z: -3.4 } });
+  assert.equal(live().length, 1);
+  events.emit('stairwell:breaker', { deck: 3, at: { x: 0.6, y: 9.2, z: -3.4 } });
+  assert.equal(live().length, 1, 'one at a time');
+  assert.equal(live()[0]!.x, 9.2, 'at the new box');
+  events.emit('stairwell:breaker', { deck: null });
+  assert.equal(live().length, 0);
+  playing = false;
+  events.emit('stairwell:breaker', { deck: 5, at: { x: 0.6, y: 17.2, z: -3.4 } });
+  assert.equal(live().length, 0, 'nothing out of play');
+  playing = true;
+  events.emit('stairwell:music_intensity', { value: 0.5 });
+  assert.equal(live().length, 1, 'it sounds with the first tick in play');
+  dispose();
+  assert.equal(live().length, 0, 'dispose stops it');
+});

@@ -10,6 +10,7 @@ import type { Stalker } from '../../render/fx/stalker.ts';
 import { DECK_COUNT, DECK_HEIGHT, RISER_DECKS } from '../stairwellTower.ts';
 import {
   ALARM_LIGHT_IDS,
+  BREAKER_LIGHT_IDS,
   BREACH_AFTER,
   BREACH_ROAR,
   BULKHEAD_HIT_INTERVAL,
@@ -541,5 +542,31 @@ test('a debug jump off Deck 1 mid-hold lets Giles go, stops the alarm and makes 
   assert.deepEqual(lead, [true, false], 'and stays let go');
   events.emit('stairwell:deck2_reached', {});
   assert.equal(lead.at(-1), true, 'a breach sends him up');
+  inst.dispose();
+});
+
+test('one riser box faults at a time from the breach, the next one up taking over as each is smashed, and none after a reset', () => {
+  const { level, events, lightState } = fakeLevel(true);
+  const faults: Array<number | null> = [];
+  events.on('stairwell:breaker', (e) => faults.push(e.deck));
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const lit = () => RISER_DECKS.filter((r) => lightState.get(BREAKER_LIGHT_IDS[r])?.pattern === 'alarm');
+  inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
+  assert.deepEqual(lit(), [], 'quiet through the hold');
+  events.emit('stairwell:deck2_reached', {});
+  assert.deepEqual(faults, [1], 'the Deck 1 box faults at the breach');
+  assert.deepEqual(lit(), [1]);
+  // Run ahead of it: the Stalker smashes the boxes one by one.
+  for (let i = 0; i < 2000 && faults.length < 4; i++) inst.update?.(0.05, { x: 4.8, y: 30, z: -4.3 });
+  assert.deepEqual(faults.slice(0, 4), [1, 3, 5, 7], 'then 3, 5 and 7, in turn');
+  assert.ok(lit().length <= 1, 'never two at once');
+  events.emit('level:reset', {});
+  assert.equal(faults.at(-1), null);
+  assert.deepEqual(lit(), [], 'a reset puts them all out');
+  events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 5 });
+  assert.equal(faults.at(-1), 5, 'a restored chase faults the first box it has not smashed');
+  events.emit('stairwell:restore', { state: 'collapsed' });
+  assert.equal(faults.at(-1), null);
+  assert.deepEqual(lit(), []);
   inst.dispose();
 });

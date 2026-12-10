@@ -109,6 +109,11 @@ declare module '../../core/events.ts' {
     /** A ground shake through the player's view (D7): `amount` radians for `seconds`; the session drops it with reduced motion. */
     'stairwell:rumble': { amount: number; seconds: number };
     'stairwell:music': { cue: StairwellMusicCue; cut?: boolean };
+    /**
+     * The riser box faulting now (D9): its deck and where it is, its alarm sounding there, or `deck: null` for none. One at
+     * a time, from the breach: smashed, its power reroutes to the next box up, the one the Stalker goes for next.
+     */
+    'stairwell:breaker': { deck: RiserDeck | null; at?: P3 };
     /** How close the Stalker is, 0 (far) to 1 (on the player), a few times a second in the chase: the cue rides with it. */
     'stairwell:music_intensity': { value: number };
   }
@@ -155,6 +160,13 @@ const DEBRIS_SPOTS: readonly P3[] = [
 ];
 /** Deck 1's red alarm lights (`S01.json`, D7): on through the hold, out with Deck 1's power. */
 export const ALARM_LIGHT_IDS = ['stair_alarm_a', 'stair_alarm_b'] as const;
+/** Each riser box's amber warning light (`S01.json`, D9): running `alarm` while it is the box faulting, else off. */
+export const BREAKER_LIGHT_IDS: Readonly<Record<RiserDeck, string>> = {
+  1: 'stair_breaker_d1',
+  3: 'stair_breaker_d3',
+  5: 'stair_breaker_d5',
+  7: 'stair_breaker_d7',
+};
 /** The Stalker's carried light (D7): dim, short and shadowless, at its chest, so it reads in the decks it has darkened. */
 export const STALKER_GLOW = { color: 0xa9bccc, intensity: 7, distance: 4.5, height: 1.25 } as const;
 /**
@@ -522,6 +534,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       let holdClock = 0;
       let hits = 0;
       let alarmOn = false;
+      // The riser box faulting now, the one the Stalker goes for (D9).
+      let armed: RiserDeck | null = null;
       let musicTimer = 0;
 
       // The Stalker: how far along its way it is, the leg it is running, the riser it is striking.
@@ -599,6 +613,17 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         for (const id of ALARM_LIGHT_IDS) level.setLight?.(id, on ? 'alarm' : 'off', undefined, on ? 1 : 0);
         level.events.emit('stairwell:alarm', { on });
       };
+
+      /** Fault the box `riser` (null: none), the box faulting before it going quiet. */
+      const armBreaker = (riser: RiserDeck | null): void => {
+        if (armed === riser) return;
+        if (armed) level.setLight?.(BREAKER_LIGHT_IDS[armed], 'off', undefined, 0);
+        armed = riser;
+        if (riser) level.setLight?.(BREAKER_LIGHT_IDS[riser], 'alarm', undefined, 1);
+        const at = riser ? riserStrike(riser).target : null;
+        level.events.emit('stairwell:breaker', at && riser ? { deck: riser, at: { x: at.x, y: at.y, z: at.z } } : { deck: null });
+      };
+      const nextRiser = (): RiserDeck | null => RISER_DECKS.find((r) => !smashedRisers.has(r)) ?? null;
 
       /** Debris shaken off the wall around the bulkhead: chunks falling out and down, and their crumble after the boom. */
       const shakeDebris = (count: number): void => {
@@ -700,6 +725,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         if (smashedRisers.has(riser)) return;
         smashedRisers.add(riser);
         level.events.emit('stairwell:appliance_smash', { deck: riser, instant });
+        // Its power reroutes to the next box up: that one faults now, and draws the Stalker on.
+        if (armed === riser) armBreaker(state === 'chase' ? nextRiser() : null);
         for (const deck of RISER_CIRCUITS[riser]) killDeck(deck, instant);
         if (instant) return;
         const { target } = riserStrike(riser);
@@ -726,8 +753,10 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
 
       const beginStrike = (riser: RiserDeck): void => {
         striking = { riser, clock: 0, smashed: false };
-        if (!stalker) return;
         const { target } = riserStrike(riser);
+        // It shrieks at the noise as it lunges.
+        emitSound('stalkerAlertShriek', { x: target.x, y: target.y + 0.3, z: target.z }, 0.9);
+        if (!stalker) return;
         if (riser === 1 || riser === 5) stalker.gait.shoulderCharge(target, { speed: 4.5 });
         else stalker.gait.flail(target);
       };
@@ -819,6 +848,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         }
         level.events.emit('stairwell:music', { cue: 'chase' });
         musicTimer = 0;
+        armBreaker(nextRiser());
         // Giles goes as soon as the door does.
         setGilesLead(true);
         gilesThink = 0;
@@ -830,6 +860,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         striking = null;
         level.events.emit('stairwell:collapse_8b', { instant });
         enterState('collapsed', instant);
+        armBreaker(null);
         // The chase cue cuts dead as the flight shears; the drone holds Deck 9 after (D7).
         level.events.emit('stairwell:music', instant ? { cue: 'stop', cut: true } : { cue: 'aftermath', cut: true });
         if (instant) {
@@ -937,6 +968,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         holdClock = 0;
         hits = 0;
         setAlarm(false);
+        armBreaker(null);
         level.events.emit('stairwell:music', { cue: 'stop', cut: true });
         striking = null;
         surge = 0;

@@ -15,6 +15,8 @@ export const samples = {
     'assets/audio/ambience/oneshot-stair-debris-crumble-1.mp3',
     'assets/audio/ambience/oneshot-stair-debris-crumble-2.mp3',
   ],
+  /** A riser box faulting as the power reroutes to it (D9): a pulsing fault buzzer over arcing, a mono loop at the box. */
+  stairwellBreakerFault: 'assets/audio/ambience/emitter-stair-breaker-fault.mp3',
   /** Deck 1's alarm, a mono loop from its speaker over the bulkhead until the Stalker cuts Deck 1's power. */
   stairwellAlarm: 'assets/audio/ambience/emitter-stair-alarm.mp3',
   /**
