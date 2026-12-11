@@ -322,8 +322,10 @@ export class Humanoid {
   private readonly hitboxes: THREE.Object3D[] = [];
   private infectionLevel: number;
   private transformAnim: { from: number; t: number; dur: number } | null = null;
+  /** The infection easing to a stage on its own, with no convulsion (`rampInfection`). */
+  private infectionRamp: { from: number; to: number; t: number; dur: number } | null = null;
   /** A scripted kill in progress (infection-kills spec): convulsion eases toward `target` at `rate` per second. */
-  private kill: { target: number; rate: number; screamJaw: boolean } | null = null;
+  private kill: { target: number; rate: number; screamJaw: boolean; calm: boolean } | null = null;
   /** A kill route carries the body: feet plant and step (setKillFeet). */
   private killFeet = false;
   /** Parts put on world points by a kill's `touch` events, with their weights. */
@@ -640,11 +642,23 @@ export class Humanoid {
 
   setInfection(stage: number): void {
     this.transformAnim = null;
+    this.infectionRamp = null;
     this.infectionLevel = THREE.MathUtils.clamp(stage, 0, 3);
+  }
+
+  /**
+   * Ease the infection from where it is to `stage` over `seconds` (a kill's `infect` with `s`, ep01-priya-slow-rise D4).
+   * Unlike `startTransformation` nothing convulses: only the stage moves.
+   */
+  rampInfection(stage: number, seconds: number): void {
+    if (seconds <= 0) return this.setInfection(stage);
+    this.transformAnim = null;
+    this.infectionRamp = { from: this.infectionLevel, to: THREE.MathUtils.clamp(stage, 0, 3), t: 0, dur: seconds };
   }
 
   /** Scripted transformation 0 -> 3 (ADR-0006 set pieces): growths, skin, elongation, convulsions. */
   startTransformation(duration = 6): void {
+    this.infectionRamp = null;
     this.transformAnim = { from: this.infectionLevel, t: 0, dur: duration };
   }
 
@@ -657,7 +671,7 @@ export class Humanoid {
   /** Hand the body to a scripted kill: no mocap, foot IK, hand contact or idle life fight the authored beats. */
   beginKill(): void {
     this.transformAnim = null;
-    this.kill = { target: 0, rate: 2, screamJaw: false };
+    this.kill = { target: 0, rate: 2, screamJaw: false, calm: false };
   }
 
   get killing(): boolean {
@@ -667,6 +681,11 @@ export class Humanoid {
   /** This kill's victim screams with the recording: her jaw follows its loudness (kill style `screamJaw`, D11). */
   setKillScreamJaw(on: boolean): void {
     if (this.kill) this.kill.screamJaw = on;
+  }
+
+  /** This kill keeps its victim's infected body calm: crooked and slack, with nothing random in it (kill style `calm`). */
+  setKillCalm(on: boolean): void {
+    if (this.kill) this.kill.calm = on;
   }
 
   /**
@@ -1790,7 +1809,9 @@ export class Humanoid {
     const lying = Humanoid.LYING_POSE.test(this.idlePose) || this.carried !== null;
     this.animator.setWound(this.locomotion.limpSide, this.locomotion.limp);
     this.animator.infect = this.infectionLevel / 3;
-    this.animator.twitchy = moving && (this.spec.role === 'enemy' || this.infectionLevel >= 1);
+    // A calm kill's body takes its crooked posture from `infect` alone, so nothing switches over at stage 1.
+    this.animator.calm = this.kill?.calm === true;
+    this.animator.twitchy = moving && !this.animator.calm && (this.spec.role === 'enemy' || this.infectionLevel >= 1);
     this.animator.idleLife = this.state === 'alive' && this.spec.role === 'npc' && !this.locomotion.blind && !lying && !this.kill && !this.blade ? 1 : 0;
     const uprightAlive = this.state === 'alive' && this.locomotion.mode === 'walk' && !lying && this.spec.role !== 'corpse';
     // An infected crawler plays the captured crawl, its lost leg trailing (infected-floor-mocap D4).
@@ -1896,6 +1917,7 @@ export class Humanoid {
       accelLat: this.animator.accelLat,
       infect: this.infectionLevel / 3,
       twitchy: this.animator.twitchy,
+      still: this.animator.calm,
       speechEmote: this.animator.speechEmote,
       speechWeight: this.animator.speechWeight,
       speechPulse: this.animator.speechPulse,
@@ -2845,6 +2867,12 @@ export class Humanoid {
         this.transformAnim = null;
         this.animator.convulse = 0;
       }
+    }
+    const ramp = this.infectionRamp;
+    if (ramp) {
+      ramp.t = Math.min(ramp.dur, ramp.t + dt);
+      this.infectionLevel = ramp.from + (ramp.to - ramp.from) * smooth(0, 1, ramp.t / ramp.dur);
+      if (ramp.t >= ramp.dur) this.infectionRamp = null;
     }
     if (this.kill) {
       const c = this.animator.convulse;

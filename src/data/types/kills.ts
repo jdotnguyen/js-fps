@@ -171,7 +171,12 @@ const eventShape = {
   kind: optional(str),
   count: optional(numRange(1, 400)),
   size: optional(numRange(0.02, 6)),
-  /** `gore spurt`/`drip`: seconds; `glass streak`: seconds to run down; `tip`: seconds the prop takes to go over; `throw`/`toss`: seconds in the air. */
+  /**
+   * `gore spurt`/`drip`: seconds; `glass streak`: seconds to run down; `tip`: seconds the prop takes to go over;
+   * `throw`/`toss`: seconds in the air; `infect`: seconds the stage takes to come on (none: at once);
+   * `face`: seconds her body takes to turn to its mark, eased, her head left to the beat's `gaze` (none: she turns at once
+   * and looks at it).
+   */
   s: optional(numRange(0, 30)),
   /** `glass print`: which palm. */
   hand: optional(oneOf(['L', 'R'] as const)),
@@ -233,7 +238,7 @@ const eventShape = {
    * instead of at the point itself, so a hand sweeps over a bench top. (On `glass` the part always slides along the pane.)
    */
   slide: optional(bool),
-  /** `infect`: the bloom's stage on the victim's body (0..3). */
+  /** `infect`: the bloom's stage on the victim's body (0..3), reached over `s` seconds (ep01-priya-slow-rise D4). */
   stage: optional(numRange(0, 3)),
   /**
    * `haulTo`/`slam`/`throw`/`drag`, and `face` (turn to it, e.g. a camera): a named mark from the kill step's `marks`.
@@ -474,6 +479,12 @@ const styleShape = {
    * poses hold her mouth open as usual.
    */
   screamJaw: optional(bool),
+  /**
+   * The victim's infected body stays calm for this kill (ep01-priya-slow-rise D4): the crooked posture and slack jaw come
+   * on with the infection, but nothing random moves her (no head snaps, spasms, jaw chatter or restless hands). The calm
+   * ends with the kill.
+   */
+  calm: optional(bool),
   beats: arr(obj(beatShape)),
 };
 

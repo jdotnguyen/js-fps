@@ -229,6 +229,8 @@ interface ActiveKill {
   speedWarned: Set<string>;
   /** A `look` glance (D6): seconds left before her head goes back to the beat's gaze (or ahead). */
   glance: { left: number } | null;
+  /** A timed `face`: her heading easing from `from` by `by` rad, `t` of its `s` seconds in (ep01-priya-slow-rise D5). */
+  turning: { from: number; by: number; t: number; s: number } | null;
   /** The current beat's resting gaze (D6), or null to look ahead. */
   gaze: (() => THREE.Vector3 | null) | null;
   glass: Glass | null;
@@ -358,6 +360,7 @@ export class KillDirector {
     if (style.kind === 'converted' && !body.alive) body.reviveAfterKill(style.beats[0]!.poses[0]!);
     body.beginKill();
     if (style.screamJaw) body.setKillScreamJaw(true);
+    if (style.calm) body.setKillCalm(true);
     if (attacker) {
       // The attacker is held for the whole kill: scripted, no ambient life, nothing else moves it.
       this.w.hold(attackerId);
@@ -414,6 +417,7 @@ export class KillDirector {
       touches: [],
       speedWarned: new Set(),
       glance: null,
+      turning: null,
       gaze: null,
     };
     k.run = new KillRun(style, cues, {
@@ -488,6 +492,7 @@ export class KillDirector {
         this.updateRoute(k, dt);
         if (k.touches.length > 0) this.updateTouches(k, dt);
       }
+      if (k.turning) this.updateTurn(k, dt);
       if (k.glance) {
         k.glance.left -= dt;
         if (k.glance.left <= 0 || k.run.over) {
@@ -775,6 +780,14 @@ export class KillDirector {
     const d = Math.atan2(Math.sin(want - h), Math.cos(want - h));
     const turn = ROUTE.turn * dt;
     a.body.turnHeading(h + THREE.MathUtils.clamp(d, -turn, turn));
+  }
+
+  /** A timed `face`: her whole body comes round, eased out of and into rest like a pose blend, so the two can run together. */
+  private updateTurn(k: ActiveKill, dt: number): void {
+    const r = k.turning!;
+    r.t = Math.min(r.s, r.t + dt);
+    k.actor.body.turnHeading(r.from + r.by * THREE.MathUtils.smoothstep(r.t / r.s, 0, 1));
+    if (r.t >= r.s || k.run.over) k.turning = null;
   }
 
   private startRoute(k: ActiveKill, beat: KillBeat | null): void {
@@ -1619,13 +1632,19 @@ export class KillDirector {
         const p = k.actor.position;
         const yaw = at ? Math.atan2(-(at.x - p.x), -(at.z - p.z)) : k.glass?.yaw;
         if (yaw === undefined) return;
+        if (e.s && !k.instant) {
+          const h = body.heading;
+          k.turning = { from: h, by: Math.atan2(Math.sin(yaw - h), Math.cos(yaw - h)), t: 0, s: e.s };
+          return;
+        }
         k.actor.turnTo(yaw);
         if (k.instant || !at) body.setHeading(yaw);
         if (at) k.actor.lookAt(() => at);
         return;
       }
       case 'infect':
-        body.setInfection(e.stage ?? 3);
+        if (e.s && !k.instant) body.rampInfection(e.stage ?? 3, e.s);
+        else body.setInfection(e.stage ?? 3);
         return;
       case 'pin': {
         const a = k.attacker;

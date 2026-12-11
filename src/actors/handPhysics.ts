@@ -196,6 +196,8 @@ export interface HandPhysicsInput {
   /** 0..1 infection level (normalized). */
   infect: number;
   twitchy: boolean;
+  /** Nothing moves the fingers but their pose: no infected twitching or idle fidgets (a calm kill, ep01-priya-slow-rise D4). */
+  still?: boolean;
   /** Active speech acting state from Animator. */
   speechEmote: Emote | null;
   speechWeight: number;
@@ -880,6 +882,8 @@ export class HandPhysicsSolver {
           const wave = 0.5 - 0.5 * Math.cos(this.time * 1.6 + sideSeed);
           c = THREE.MathUtils.lerp(0.06, 0.86, wave) + fi * 0.03;
           sp *= 1.4 - wave;
+        } else if (input.still) {
+          // Held in its shape.
         } else if (shapeId === 'claw' && input.alive) {
           const twitch = Math.sin(this.time * (5.2 + fi * 1.3) + sideSeed + fi * 2.1);
           c += twitch * 0.16 * Math.max(0.35, input.infect);

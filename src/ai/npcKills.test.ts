@@ -14,6 +14,8 @@ import type { BodyModelLibrary } from '../actors/bodyModelLibrary.ts';
 import { creatureLib, necromorphModel } from '../actors/blade/bladeTestKit.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import vossPack from '../data/cast/voss/mocap.json' with { type: 'json' };
+import priyaPack from '../data/cast/priya/mocap.json' with { type: 'json' };
+import climaxJson from '../data/episodes/ep01/sequences/action_climax.json' with { type: 'json' };
 import { sharedMocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
 import { ANKLE_CLEARANCE, OVERSTRETCH_RELEASE_S } from '../actors/footIk.ts';
 import type { FootstepEvent } from '../actors/humanoid.ts';
@@ -711,13 +713,13 @@ test('infection-kills "The body stays on her side": once the throw lands, no joi
  * A kill made only of the given beats, played on one victim (Voss, or `look`) standing at the origin facing -Z, with room
  * anchors at `anchors`. Her footsteps, the warnings and her joints are recorded; `fps` sets the frame rate.
  */
-function motionSetup(opts: { beats: unknown[]; anchors?: Record<string, Spot>; look?: string; bodyModels?: BodyModelLibrary; fps?: number }) {
+function motionSetup(opts: { beats: unknown[]; style?: Record<string, unknown>; anchors?: Record<string, Spot>; look?: string; bodyModels?: BodyModelLibrary; fps?: number }) {
   const fps = opts.fps ?? 60;
   const anchors = opts.anchors ?? {};
   const warnings: string[] = [];
   const steps: Array<FootstepEvent & { at: number }> = [];
   let now = 0;
-  const kills = validate(validateKillTable, { motion: { kind: 'grownInside', beats: opts.beats } }, 'kills');
+  const kills = validate(validateKillTable, { motion: { kind: 'grownInside', ...opts.style, beats: opts.beats } }, 'kills');
   const npcs = new NpcDirector({
     ctx: {
       poses: new PoseLibrary(loadPoseFile(posesJson)),
@@ -748,15 +750,17 @@ function motionSetup(opts: { beats: unknown[]; anchors?: Record<string, Spot>; l
       each?.();
     }
   };
-  const start = (instant = false): void => void npcs.command('kill', { npc: 'victim', kind: 'motion', ...(instant ? { instant: true } : {}) });
+  const start = (instant = false, marks?: Record<string, string>): void => void npcs.command('kill', { npc: 'victim', kind: 'motion', ...(instant ? { instant: true } : {}), ...(marks ? { marks } : {}) });
   const run = (): ReturnType<typeof npcs.kills.running> => npcs.kills.running('victim');
   const hips = (): THREE.Vector3 => actor.body.jointWorld('pelvis', new THREE.Vector3());
   return { npcs, actor, warnings, steps, step, start, run, hips, anchors, time: () => now };
 }
 
-// Voss's own clips (her pack is loaded with her body in the game; Node adds it here and holds it for the file).
-sharedMocapLibrary().addPack('voss', vossPack as unknown as RawMocapFile);
-sharedMocapLibrary().retainPack('voss');
+// Voss's and Priya's own clips (a pack is loaded with its body in the game; Node adds them here and holds them for the file).
+for (const [id, pack] of [['voss', vossPack], ['priya', priyaPack]] as const) {
+  sharedMocapLibrary().addPack(id, pack as unknown as RawMocapFile);
+  sharedMocapLibrary().retainPack(id);
+}
 
 /** Her walk take, laid end to end over `seconds` (a looping base clip is §3's; here each cycle is its own piece). */
 function walkPieces(seconds: number, from = 0): Array<{ at: number; clip: string; blend: number }> {
@@ -1176,4 +1180,145 @@ test('priya-backstab-at-glass D5 "The smear": a palm dragged on the glass as it 
   const lastAt = g.emitted.find((e) => e.name === 'kill:pulled')!.at;
   assert.ok(g.goreCalls.length > 0 && prints.length < 40, 'it stops after its time');
   assert.ok(lastAt > 0);
+});
+
+// ------------------------------------------------------------------ an infection that comes on, calmly (ep01-priya-slow-rise D4)
+
+/** One held pose for `s` seconds with the infection brought to stage 3 at `t`, over `over` s or (none) at once. */
+const infected = (s: number, t: number, over?: number): unknown => ({ id: 'turn', poses: ['slumpedStand'], convulse: 0, until: 'time', s, max: s, events: [{ t, do: 'infect', stage: 3, ...(over ? { s: over } : {}) }] });
+
+test('infection-kills "Over time": an infection with a time rises without a jump and reaches its stage after it', () => {
+  const g = motionSetup({ beats: [infected(5, 0.5, 3)] });
+  g.start();
+  let last = 0;
+  let most = 0;
+  const follow = (): void => {
+    const now = g.actor.body.infection;
+    assert.ok(now >= last - 1e-9, 'it never falls back');
+    most = Math.max(most, now - last);
+    last = now;
+  };
+  g.step(0.4, follow);
+  assert.equal(last, 0, 'nothing before its time');
+  g.step(1.6, follow);
+  assert.ok(last > 1.2 && last < 1.8, `half way through it is at ${last.toFixed(2)}`);
+  g.step(1.6, follow);
+  assert.equal(last, 3);
+  assert.ok(most < 0.04, `it rose by ${most.toFixed(3)} in one frame`);
+});
+
+test('infection-kills: an infection with no time applies at once', () => {
+  const g = motionSetup({ beats: [infected(5, 0.5)] });
+  g.start();
+  g.step(0.4);
+  assert.equal(g.actor.body.infection, 0);
+  g.step(0.2);
+  assert.equal(g.actor.body.infection, 3);
+});
+
+test('infection-kills "Skipped partway": a kill skipped while the infection is coming on leaves it at its stage', () => {
+  const g = motionSetup({ beats: [infected(5, 0.5, 3)] });
+  g.start();
+  g.step(1.5);
+  assert.ok(g.actor.body.infection > 0 && g.actor.body.infection < 3);
+  g.start(true);
+  assert.equal(g.actor.body.infection, 3);
+  g.step(1);
+  assert.equal(g.actor.body.infection, 3, 'and nothing eases it any further');
+});
+
+/** The furthest any bone of her body (fingers too) gets from where it is now, over the next `s` seconds. */
+function bodyTravel(g: ReturnType<typeof motionSetup>, s: number): number {
+  const bones: THREE.Object3D[] = [];
+  g.actor.body.group.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.push(o);
+  });
+  const at = (b: THREE.Object3D): THREE.Vector3 => b.getWorldPosition(new THREE.Vector3());
+  g.actor.body.group.updateMatrixWorld(true);
+  const from = bones.map(at);
+  let most = 0;
+  g.step(s, () => bones.forEach((b, i) => (most = Math.max(most, at(b).distanceTo(from[i]!)))));
+  return most;
+}
+
+test('infection-kills "Calm while the kill plays", "Others unchanged": a calm body at stage 3 holds still and crooked; without it she jerks; the calm ends with the kill', async () => {
+  const bodyModels = makeLib({ priya: await loadMainCast('priya') });
+  const run = (calm: boolean): ReturnType<typeof motionSetup> => {
+    const g = motionSetup({ beats: [infected(6, 0, 1)], style: calm ? { calm: true } : {}, look: 'priya', bodyModels });
+    g.start();
+    return g;
+  };
+  const calm = run(true);
+  calm.step(0.02);
+  const head = calm.actor.body.jointWorld('head', new THREE.Vector3());
+  calm.step(1.98);
+  assert.equal(calm.actor.body.infection, 3);
+  assert.ok(calm.actor.body.jointWorld('head', new THREE.Vector3()).distanceTo(head) > 0.005, 'the crooked posture shows');
+  const still = bodyTravel(calm, 3);
+  assert.ok(still < 0.001, `a calm body moved ${(still * 1000).toFixed(1)} mm`);
+  const wild = run(false);
+  wild.step(2);
+  const jerks = bodyTravel(wild, 3);
+  assert.ok(jerks > 0.03, `an infected body without it only moved ${(jerks * 1000).toFixed(1)} mm`);
+  calm.step(1.5);
+  assert.equal(calm.run(), null, 'the kill is over');
+  assert.ok(bodyTravel(calm, 3) > 0.03, 'and she moves as any infected body does');
+});
+
+// ------------------------------------------------------------------ Episode 1's stinger: her body gets up (ep01-priya-slow-rise)
+
+const RISE = killsJson.convertedRise;
+
+test('infection-kills "Clear of the window", slice-stinger "Only her head turns": on her own body no joint goes nearer the pane than in the slump or through the floor, and her feet and hips stay put while she turns to the lens', async () => {
+  const bodyModels = makeLib({ priya: await loadMainCast('priya') });
+  // CAM 04 and her half-turn mark as in R08, moved and turned so she sits at the origin facing -Z with the pane behind her (+Z).
+  const anchors = (readLevel('slice01') as { rooms: Array<{ anchors?: Array<{ id: string; pos: number[] }> }> }).rooms.flatMap((r) => r.anchors ?? []);
+  const rest = anchors.find((a) => a.id === 'priya_rest')!.pos;
+  const spot = (id: string): Spot => {
+    const p = anchors.find((a) => a.id === id)!.pos;
+    return { x: rest[0]! - p[0]!, y: p[1]!, z: rest[2]! - p[2]! };
+  };
+  const lens = spot('cam04_pos');
+  const g = motionSetup({ beats: RISE.beats, style: { kind: RISE.kind, calm: RISE.calm }, anchors: { camera: lens, half: spot('priya_half_turn') }, look: 'priya', bodyModels });
+  g.actor.body.killDie('corpseSlumped', 0.01);
+  g.start(false, { camera: 'anchor:camera', half: 'anchor:half' });
+  const at = (n: JointName): THREE.Vector3 => g.actor.body.jointWorld(n, new THREE.Vector3());
+  g.step(1);
+  const slump = Math.max(...JOINT_NAMES.map((n) => at(n).z));
+  const planted: JointName[] = ['pelvis', 'foot_L', 'foot_R'];
+  let stood: THREE.Vector3[] | null = null;
+  let slid = 0;
+  let off = Infinity;
+  g.step(RISE.beats.reduce((s, b) => s + b.s, 0), () => {
+    const beat = g.run()?.beatId;
+    if (!beat) return;
+    for (const n of JOINT_NAMES) {
+      const p = at(n);
+      assert.ok(p.z < slump + 0.005, `${n} ${((p.z - slump) * 1000).toFixed(0)} mm nearer the pane than the slump, in "${beat}"`);
+      assert.ok(p.y > -0.001, `${n} ${(p.y * 1000).toFixed(0)} mm below the floor, in "${beat}"`);
+    }
+    if (beat !== 'face') return;
+    stood ??= planted.map(at);
+    planted.forEach((n, i) => (slid = Math.max(slid, at(n).distanceTo(stood![i]!))));
+    const head = g.actor.body.bones.head;
+    const look = new THREE.Vector3(0, 0, -1).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+    off = look.angleTo(new THREE.Vector3(lens.x, lens.y, lens.z).sub(at('head')));
+  });
+  assert.ok(stood, 'she reached the turn');
+  assert.ok(slid < 0.02, `her feet or hips moved ${(slid * 1000).toFixed(0)} mm while her head turned`);
+  assert.ok(off < THREE.MathUtils.degToRad(15), `her face ends ${THREE.MathUtils.radToDeg(off).toFixed(0)} degrees off the lens`);
+  assert.deepEqual(g.warnings, []);
+});
+
+test('slice-stinger "The static waits for her": she turns to the lens before the feed gives up waiting, and the static comes while the kill still holds her', () => {
+  const seq = climaxJson.find((s) => s.id === 'stinger_priya')!;
+  const cut = (seq.steps as Array<{ parallel?: Array<{ steps?: Array<{ do: string; event?: string; timeout?: number; s?: number; state?: string }> }> }>).flatMap((s) => s.parallel ?? []).find((s) => s.steps)!.steps!;
+  const [wait, delay, feed] = cut;
+  assert.equal(wait!.event, 'kill:face');
+  assert.equal(feed!.state, 'static');
+  const face = RISE.beats.findIndex((b) => b.id === 'face');
+  const starts = RISE.beats.slice(0, face).reduce((s, b) => s + b.max, 0);
+  assert.ok(starts < wait!.timeout! - 2, `she turns at ${starts} s; the feed waits ${wait!.timeout} s`);
+  // A calm body starts to twitch again when its kill ends, so that has to be behind the static.
+  assert.ok(delay!.s! < RISE.beats[face]!.s, `the static comes ${delay!.s} s into a ${RISE.beats[face]!.s} s stare`);
 });

@@ -304,6 +304,11 @@ export class Animator {
   infect = 0;
   /** Infected movement layer on (enemies; not scripted npcs until they turn). */
   twitchy = false;
+  /**
+   * Infected but calm (a kill style's `calm`, ep01-priya-slow-rise D4): the crooked posture and slack jaw follow `infect`
+   * from 0 up, held still. The body turns `twitchy` off with it.
+   */
+  calm = false;
   /** How far the body moved in the last frame, in its own frame (m; x right, z back) and turned (rad, + left); set by the body. */
   readonly moved = { x: 0, z: 0, yaw: 0 };
   /** A creature body's own motion (the blade creature, rig-necromorph), or null for every human body. */
@@ -547,7 +552,8 @@ export class Animator {
       // moves back by as much so nothing jumps: it gets up from where it lay, and stands where the clip ends.
       const shift = this.hipsOnRoot(this.current, this.clipShift).sub(this.hipsOnRoot(pose, this.hipsB));
       shift.y = 0;
-      this.current.rootPos.sub(shift);
+      // The hips are measured on the skeleton, which the root bone scales to her height; its own position is not scaled.
+      this.current.rootPos.addScaledVector(shift, -(this.bones[0]?.scale.y ?? 1));
     }
     this.oneShot = { clip, u: u0, pose, inPlace, rate: 0, onDone: null };
     this.startBlend(pose, blend);
@@ -2310,6 +2316,7 @@ export class Animator {
    */
   private updateInfected(dt: number): void {
     const t = this.time;
+    const calm = this.calm && !this.creature;
     if (this.creature) {
       // A creature keeps the infected jaw and spasms; its posture, head and lunges are its own (BladeMotion, its poses).
       const inf = this.twitchy ? this.infect : 0;
@@ -2328,14 +2335,17 @@ export class Animator {
       }
       return;
     }
-    const inf = this.twitchy ? this.infect : 0;
+    const inf = this.twitchy || calm ? this.infect : 0;
     this.chargeCur += (this.charge - this.chargeCur) * Math.min(1, dt * 6);
     const c = this.chargeCur;
     const k = this.skew;
 
     // Jaw: closed on the living; slack and chattering on the infected; wide on a lunge.
-    const chatter = inf * (0.5 + 0.5 * Math.sin(t * 0.9 + this.noiseSeed)) * 9 * Math.sin(t * 38 + this.noiseSeed);
-    this.add('jaw', -(inf * (10 + 14 * (0.5 + 0.5 * this.n(t * 0.6, 30))) + chatter + c * 38), 0, this.n(t, 31) * 4 * inf);
+    if (calm) this.add('jaw', -(inf * 17 + c * 38), 0, 0);
+    else {
+      const chatter = inf * (0.5 + 0.5 * Math.sin(t * 0.9 + this.noiseSeed)) * 9 * Math.sin(t * 38 + this.noiseSeed);
+      this.add('jaw', -(inf * (10 + 14 * (0.5 + 0.5 * this.n(t * 0.6, 30))) + chatter + c * 38), 0, this.n(t, 31) * 4 * inf);
+    }
 
     if (inf > 0) {
       // Head lolled and wrong; one shoulder hiked up; one limb bent the wrong way.
@@ -2347,6 +2357,8 @@ export class Animator {
       const b = k.brokenAngle;
       const bi = Math.min(1, inf * 1.4 - 0.2);
       if (bi > 0) this.add(k.broken, b[0] * bi, b[1] * bi, b[2] * bi);
+    }
+    if (inf > 0 && !calm) {
       // Fingers and hands never still.
       for (const s of ['L', 'R'] as const) {
         this.add(`hand_${s}`, 18 * inf * this.n(t * 4.3, s === 'L' ? 32 : 33), 0, 12 * inf * this.n(t * 3.7, s === 'L' ? 34 : 35));

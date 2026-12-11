@@ -30,7 +30,7 @@ node scripts/bake-mocap.mjs --check
 | Kneel, crouch | `Fixing_Kneeling`, `Crouch_Idle_Loop` | `22_03`/`23_03` kneel and comfort, `69_70`+ squat and pick up | - | - | - |
 | Drink | - | `13_07`-`13_09`, `14_04`/`14_05`/`14_37` drink soda, `22_13`/`23_13`, `62_12` | - | - | - |
 | Work, actions | `Interact`, `PickUp_Table`, pistol set | `14_13` mop, `62_11` cleaning up, `79_*`/`80_*` phone, headphones, scared, cold (`79_68`, Voss's hunched wait), cleaning window | bow, bye, guide | wave and raise hands (both, left, right) | - |
-| Get up from the floor | - | `77_16`/`77_17` lying face-down, getting up (`77_17` is `priya_rise`: face-down 1.6 s, hands and knees, kneel, stand bowed by 6.0 s), `77_18` from lying on the side (titled "on back"; 0.2–1.0 s the chest faces sideways), `140_08` from lying on the back (truly supine 0.2–1.5 s: knees up, feet flat, hands lifting by 1.5 s). The infected crowd's rises (openspec infected-floor-mocap) are `infected_rise_prone` (`77_16` 1.0–4.0 s, 3.0 s), `infected_rise_supine` (`140_08` 1.3–5.4 s, 4.1 s) and `infected_rise_side` (`77_18` 1.0–4.8 s, 3.8 s), each played at a seeded pace so it stands in 2.4–3.0 s | - | - | - |
+| Get up from the floor | - | `77_16`/`77_17` lying face-down, getting up (`77_17` is `priya_rise`: face-down 1.6 s, hands and knees, kneel, stand bowed by 6.0 s), `77_18` from lying on the side (titled "on back"; 0.2–1.0 s the chest faces sideways), `140_08` from lying on the back (truly supine 0.2–1.5 s: knees up, feet flat, hands lifting by 1.5 s). The infected crowd's rises (openspec infected-floor-mocap) are `infected_rise_prone` (`77_16` 1.0–4.0 s, 3.0 s), `infected_rise_supine` (`140_08` 1.3–5.4 s, 4.1 s) and `infected_rise_side` (`77_18` 1.0–4.8 s, 3.8 s), each played at a seeded pace so it stands in 2.4–3.0 s. Priya's rise in Episode 1's last scene is `priya_rise_seated` (`140_08` 2.8–5.4 s, from the sit the take passes through), played in pieces with dead stops | - | - | - |
 | Crawl | - | `111_03` (12.7 s; kneels down by 2.5 s, crawls 3–9.5 s at 0.15–0.4 m/s, backs up from 10 s) and `133_01`/`133_02` "Walk Crawl" (drop to all fours 3–3.5 s, crawl to 8 s at 0.4–1.0 m/s, stand). All three are hands and knees: knees and hands on the floor, hips about 0.6 m up. **No CMU take is a belly crawl.** `freight_sci_a_crawl` is `133_02` 3.5–8.0 s (baked speed 0.44 m/s). The infected crowd's crawl is `infected_crawl`, one loop of `133_02` (5.54–7.17 s, 1.63 s, 0.674 m a loop) | - | - | - |
 | Creep, back away | - | `77_29` creeping walk (forward 2–5.5 s at 0.7 m/s, hips lowered), `77_30` (1.3 m/s, upright), `77_31` silent walk (forward and back; `crouch_walk`, Giles hiding in the Conservatory, is its cycle at 1.42–2.58 s), `77_32` a crouched backward creep (1.5–15 s at 0.95 m/s), `77_34` creep and pause (still 4–5 s and 8.5–9 s), `17_03`/`17_04` walk stealthily (direction changes every 1–3 s); backward walks `69_34`–`69_41` (steady 0.65–0.8 m/s, turning between runs), `76_09` (8.5–11 s at 0.53 m/s), `76_11` (1–3.5 s at 1.1 m/s); `22_12` stumbles into someone (0.5–2.5 s) | - | - | - |
 
@@ -103,7 +103,7 @@ The core library loads at start and must stay within 2 MB. Every other named cha
 | freight_sci_a | 2 | 51.3 KB |
 | hale | 5 | 148.4 KB |
 | heins | 4 | 56.2 KB |
-| priya | 9 | 203.6 KB |
+| priya | 10 | 229.5 KB |
 | ruiz | 4 | 95.3 KB |
 | sung | 4 | 67.8 KB |
 | voss | 10 | 350.8 KB |

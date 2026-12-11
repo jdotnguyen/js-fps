@@ -28,6 +28,7 @@ import { pathToFileURL } from 'node:url';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SCENE = join(ROOT, 'src/data/episodes/ep01/cinematic/topside_call.json');
+const SEQUENCES = join(ROOT, 'src/data/episodes/ep01/sequences/action_climax.json');
 const OUT = join(ROOT, 'public/assets/cinematic');
 const W = 640;
 const H = 360;
@@ -36,8 +37,8 @@ const FPS = 24;
 const RISE_SEEN = 1.6;
 /** Kept after the cut to static. */
 const AFTER_STATIC = 1;
-/** The stinger waits this long after `kill:face` before it cuts to static (data/episodes/ep01/sequences/action_climax.json). */
-const FACE_TO_STATIC = 1.2;
+/** How long the stinger waits after `kill:face` before it cuts to static, read from its own steps. */
+const FACE_TO_STATIC = faceToStatic();
 const MAX_BYTES = 1024 * 1024;
 
 const args = process.argv.slice(2);
@@ -46,6 +47,16 @@ const flag = (name) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const dryRun = args.includes('--dry-run');
+
+function faceToStatic() {
+  const stinger = JSON.parse(readFileSync(SEQUENCES, 'utf8')).find((s) => s.id === 'stinger_priya');
+  const branches = (stinger?.steps ?? []).flatMap((s) => s.parallel ?? []);
+  const steps = branches.map((b) => b.steps ?? []).find((list) => list.some((s) => s.event === 'kill:face')) ?? [];
+  const after = steps.slice(steps.findIndex((s) => s.event === 'kill:face') + 1);
+  const cut = after.findIndex((s) => s.do === 'cameraFeed' && s.state === 'static');
+  if (cut < 0) throw new Error('[cam04] stinger_priya has no cut to static after kill:face');
+  return after.slice(0, cut).reduce((sum, s) => sum + (s.do === 'wait' ? s.s : 0), 0);
+}
 
 async function loadPlaywright() {
   const where = process.env.PLAYWRIGHT_CORE;

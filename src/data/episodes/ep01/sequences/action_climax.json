@@ -2076,7 +2076,7 @@
     "state": "live",
     "fullscreen": true,
     "label": "CAM 04  MEDBAY",
-    "fov": 70,
+    "fov": 46,
     "fps": 30,
     "size": {
      "w": 960,
@@ -2096,7 +2096,8 @@
       "npc": "priya",
       "kind": "convertedRise",
       "marks": {
-       "camera": "anchor:cam04_pos"
+       "camera": "anchor:cam04_pos",
+       "half": "anchor:priya_half_turn"
       },
       "wait": true
      },
@@ -2107,11 +2108,11 @@
        {
         "do": "waitFor",
         "event": "kill:face",
-        "timeout": 20
+        "timeout": 30
        },
        {
         "do": "wait",
-        "s": 1.2
+        "s": 2.5
        },
        {
         "do": "cameraFeed",
