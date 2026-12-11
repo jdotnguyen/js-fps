@@ -88,3 +88,38 @@ test('rifle: every part sits on its bones at rest, a rifle and two hands the siz
     assert.ok(b.intersectsBox(body.clone().expandByScalar(3)), `${name} reaches the rifle`);
   }
 });
+
+/** Set every node a clip keys to its value at the clip's last frame (the game holds Take's last frame as its rest pose). */
+function holdLastFrame(doc: Document, clip: string): void {
+  const anim = doc.getRoot().listAnimations().find((a) => a.getName().replace(/^.*\|/, '') === clip);
+  assert.ok(anim, `clip ${clip}`);
+  for (const ch of anim.listChannels()) {
+    const out = ch.getSampler()!.getOutput()!;
+    const v = out.getElement(out.getCount() - 1, new Array<number>(out.getElementSize()).fill(0));
+    const node = ch.getTargetNode()!;
+    const path = ch.getTargetPath();
+    if (path === 'translation') node.setTranslation(v as [number, number, number]);
+    else if (path === 'rotation') node.setRotation(v as [number, number, number, number]);
+    else if (path === 'scale') node.setScale(v as [number, number, number]);
+  }
+}
+
+// Regression: the download's top node scales the skeleton 19 times smaller than the parts; posed by a clip, each part then swung
+// far off its bone (the sleeve stretched across the view, the gun out to the side), though the unposed check above still passed.
+test('rifle: posed by its clips, the skeleton is the pistol\'s size and the gloves stay on the hands', async () => {
+  const doc = await load();
+  holdLastFrame(doc, 'Take');
+  const node = (name: string) => {
+    const n = doc.getRoot().listNodes().find((x) => x.getName().replace(/_\d+$/, '') === name);
+    assert.ok(n, `bone ${name}`);
+    return new THREE.Vector3(...n.getWorldTranslation());
+  };
+  assert.ok(Math.abs(node('camera').y - 34) < 0.1, `camera bone at y = ${node('camera').y.toFixed(2)}, the pistol's is at 34`);
+  const glove = restBounds(doc, meshNamed(doc, 'hardknuckle_glove_hardknuckle_0'));
+  for (const hand of ['hand_L.L', 'hand_L.R']) {
+    const at = node(hand);
+    assert.ok(glove.distanceToPoint(at) < 1, `${hand} at ${at.toArray().map((x) => x.toFixed(1))} is in a glove`);
+  }
+  const body = restBounds(doc, meshNamed(doc, 'Circle.001_low_Material_0'));
+  assert.ok(body.distanceToPoint(node('Base')) < 3, 'the gun is on its bone');
+});

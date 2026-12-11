@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import * as THREE from 'three';
-import { dropNode, gltfIo, loadFbx, prune, rebuildPart, jointKey, toWebp } from './lib/justRig.mjs';
+import { dropNode, gltfIo, loadFbx, prune, rebuildPart, jointKey, toWebp, UNIT } from './lib/justRig.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -45,6 +45,13 @@ async function build(glbPath, fbxPath, outDir) {
   const report = [];
 
   for (const node of root.listNodes()) if (BONES[node.getName()]) node.setName(BONES[node.getName()]);
+  // Unlike the pistol's, this download's top node is scaled by 0.0523, which puts the skeleton 19 times smaller than the parts
+  // rebuilt at UNIT: every bone's turn then swings its part far off its bone (the sleeve stretched across the view, the gun out to
+  // the side). Unscaled, the camera bone is at y = 34 like the pistol's and the gloves are the same size.
+  for (const top of root.listScenes()[0].listChildren()) top.setScale([1, 1, 1]);
+  const camera = root.listNodes().find((n) => jointKey(n.getName()) === 'camera');
+  const eyeY = camera ? camera.getWorldTranslation()[1] : NaN;
+  if (Math.abs(eyeY - 3400 * UNIT) > 0.1) throw new Error(`camera bone at y = ${eyeY}, expected ${3400 * UNIT}`);
   const skin = root.listSkins()[0];
   const joints = skin.listJoints();
   const jointIndexByName = new Map(joints.map((j, i) => [jointKey(j.getName()), i]));

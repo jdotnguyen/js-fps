@@ -35,11 +35,6 @@ export interface WeaponModelSpec {
    * the shotgun's support thumb, which in the authored hold rises into the line through the ghost ring and hides the post.
    */
   aimTuck?: { bone: string; axis: [number, number, number]; deg: number };
-  /**
-   * Materials hidden once the weapon is this far into aim (0 to 1): the rifle's arms, authored for a low hold with the eye
-   * far to the left of the gun, fill half the view at the sights (ep04-scar-rifle D9).
-   */
-  aimHides?: { materials: string[]; from: number };
 }
 
 /** Metres per model unit: a gloved hand is 8 units (0.19 m), the Benelli 47 (1.12 m), the Colt 11 (0.26 m). */
@@ -63,9 +58,8 @@ export const WEAPON_MODELS: Record<WeaponId, WeaponModelSpec> = {
   // Measured on the skinned `Rest` frame (ep04-scar-rifle D9): the rear peep's aperture on the drum, the front post's tip in its
   // ring (level with the aperture), the bore's end. The reference point is on the bore's line above the trigger.
   rifle: {
-    url: 'assets/models/weapons/rifle.glb', scale: MODEL_SCALE, ref: [-15.9, 27.3, 11.6], bone: 'Base', muzzle: [-16.25, 26.4, 24.4],
-    rearSight: [-15.9, 29.3, 2.6], frontSight: [-15.95, 29.3, 16.7],
-    aimHides: { materials: ['glove_hardknuckle', 'sleeve_st6_generalist'], from: 0.7 },
+    url: 'assets/models/weapons/rifle.glb', scale: MODEL_SCALE, ref: [-1.694, 31.757, 15.479], bone: 'Base', muzzle: [-2.044, 30.857, 28.279],
+    rearSight: [-1.694, 33.757, 6.479], frontSight: [-1.744, 33.757, 20.579],
   },
 };
 
@@ -158,7 +152,6 @@ export class GlbWeapon {
   aim = 0;
   private still = false;
   private readonly tuck: { bone: THREE.Object3D; axis: THREE.Vector3; rad: number } | null = null;
-  private readonly hides: { meshes: THREE.Object3D[]; from: number } | null = null;
   /** The aim tuck applied at the last update, taken off again before the mixer runs. */
   private readonly tuckApplied = new THREE.Quaternion();
   private readonly tuckUndo = new THREE.Quaternion();
@@ -237,15 +230,6 @@ export class GlbWeapon {
     if (spec.aimTuck) {
       const bone = this.model.getObjectByName(spec.aimTuck.bone);
       if (bone) this.tuck = { bone, axis: new THREE.Vector3(...spec.aimTuck.axis).normalize(), rad: THREE.MathUtils.degToRad(spec.aimTuck.deg) };
-    }
-    if (spec.aimHides) {
-      const names = spec.aimHides.materials;
-      const meshes: THREE.Object3D[] = [];
-      this.model.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if ((o as THREE.Mesh).isMesh && m && names.includes(m.name)) meshes.push(o);
-      });
-      this.hides = { meshes, from: spec.aimHides.from };
     }
     this.bone = this.model.getObjectByName(spec.bone) ?? this.model;
     this.playRest(0);
@@ -338,7 +322,6 @@ export class GlbWeapon {
       this.tuckApplied.setFromAxisAngle(tuck.axis, tuck.rad * THREE.MathUtils.clamp(this.aim, 0, 1));
       tuck.bone.quaternion.multiply(this.tuckApplied);
     }
-    if (this.hides) for (const m of this.hides.meshes) m.visible = this.aim < this.hides.from;
   }
 }
 

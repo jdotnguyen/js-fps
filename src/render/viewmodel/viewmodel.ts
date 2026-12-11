@@ -210,8 +210,8 @@ export const SPECS: Readonly<Record<WeaponId, Spec>> = {
     },
   },
   // The SCAR (ep04-scar-rifle D3, D9): automatic, 600 rounds a minute. Its Idle clip is one frame, so the procedural breathing is
-  // on. The authored hold has the eye far to the left of the gun; the hip pose brings it in low and right, the arm across the
-  // bottom. At aim the sights are on the view axis with the aperture 0.104 m from the eye (the arms hide, WEAPON_MODELS aimHides).
+  // on. The hip pose is framed like the shotgun's: the rear sight 4 cm right of and below the eye, 0.12 m out, both hands on the
+  // gun. At aim the sights are on the view axis with the aperture 0.104 m from the eye.
   rifle: {
     feel: { swayPos: -1, swayRot: 1.1, weight: 0.4, idle: 1, bob: 1.2, strafe: 0.5, twist: 1.2, soft: true },
     auto: true,
@@ -224,10 +224,10 @@ export const SPECS: Readonly<Record<WeaponId, Spec>> = {
     kick: 0.9,
     flash: { time: 0.04, scale: 1.1, light: 9 },
     poses: {
-      hip: { p: [0.16, -0.21, -0.31], r: [0.05, 0.1, 0.1] },
+      hip: { p: [0.04, -0.088, -0.336], r: [0, 0, 0] },
       aim: { p: [-0.0008, -0.048, -0.32], r: [0, 0.0035, 0] },
-      sprint: { p: [0.2, -0.25, -0.28], r: [-0.35, 0.5, -0.1] },
-      lowered: { p: [0.16, -0.5, -0.3], r: [-0.9, 0.3, 0] },
+      sprint: { p: [-0.02, -0.15, -0.28], r: [-0.25, 0.55, -0.25] },
+      lowered: { p: [0.05, -0.46, -0.37], r: [-0.9, 0.3, 0] },
     },
   },
 };
