@@ -2890,7 +2890,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const p = a.body.jointWorld('chest', out);
         return { x: p.x, y: p.y, z: p.z };
       };
-      events.on('squad:scripted_fire' as never, ((p: { ids?: string | string[]; target?: string | [number, number, number]; bursts?: number; interval?: number; boost?: number; gain?: number; positional?: boolean }) => {
+      events.on('squad:scripted_fire' as never, ((p: { ids?: string | string[]; target?: string | [number, number, number]; bursts?: number; interval?: number; boost?: number; gain?: number; positional?: boolean; unlimited?: boolean }) => {
         if (p?.bursts === 0) {
           const ids = parseSquadIds(p.ids);
           squad!.scriptedFire({ bursts: 0, ...(ids !== undefined ? { ids } : {}) });
@@ -2916,6 +2916,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             ...(p.boost !== undefined ? { boost: p.boost } : {}),
             ...(p.gain !== undefined ? { gain: p.gain } : {}),
             ...(p.positional === true ? { positional: true } : {}),
+            ...(p.unlimited === true ? { unlimited: true } : {}),
           });
         }
       }) as never);

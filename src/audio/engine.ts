@@ -79,6 +79,10 @@ export interface LoopHandle {
   stop(fadeSeconds?: number): void;
 }
 
+/** What a sound with nothing to play returns: every call does nothing. */
+const noop = (): void => {};
+const SILENT_HANDLE: LoopHandle = { setGain: noop, setPosition: noop, stop: noop };
+
 interface ReverbNode {
   conv: ConvolverNode;
   out: GainNode;
@@ -380,21 +384,24 @@ export class AudioEngine {
   /** Render sound specs at the context's sample rate (defaults to all). Returns ms taken. */
   renderSounds(names?: Iterable<keyof typeof SOUND_SPECS>): number {
     const t0 = performance.now();
-    const sr = this.ctx.sampleRate;
     const listNames = names ? [...names] : (Object.keys(SOUND_SPECS) as Array<keyof typeof SOUND_SPECS>);
-    for (const name of listNames) {
-      if (this.buffers.has(name)) continue;
-      const spec = SOUND_SPECS[name];
-      const list: AudioBuffer[] = [];
-      for (let v = 0; v < spec.variants; v++) {
-        const data = spec.make(sr, new Rng(`${name}:${v}`));
-        const buffer = this.ctx.createBuffer(1, data.length, sr);
-        buffer.copyToChannel(data, 0);
-        list.push(buffer);
-      }
-      this.buffers.set(name, list);
-    }
+    for (const name of listNames) this.renderSpec(name);
     return performance.now() - t0;
+  }
+
+  /** Render one procedural sound, unless it already has something to play. */
+  private renderSpec(name: keyof typeof SOUND_SPECS): void {
+    if (this.hasSound(name)) return;
+    const sr = this.ctx.sampleRate;
+    const spec = SOUND_SPECS[name];
+    const list: AudioBuffer[] = [];
+    for (let v = 0; v < spec.variants; v++) {
+      const data = spec.make(sr, new Rng(`${name}:${v}`));
+      const buffer = this.ctx.createBuffer(1, data.length, sr);
+      buffer.copyToChannel(data, 0);
+      list.push(buffer);
+    }
+    this.buffers.set(name, list);
   }
 
   /** Render procedural sound specs in small batches, yielding a frame between batches so loading UI stays smooth. */
@@ -403,9 +410,8 @@ export class AudioEngine {
     opts: { batchSize?: number; onProgress?: (done: number, total: number) => void } = {},
   ): Promise<number> {
     const t0 = performance.now();
-    const sr = this.ctx.sampleRate;
     const batchSize = Math.max(1, opts.batchSize ?? 4);
-    const todo = (names ? [...names] : (Object.keys(SOUND_SPECS) as Array<keyof typeof SOUND_SPECS>)).filter((n) => !this.buffers.has(n));
+    const todo = (names ? [...names] : (Object.keys(SOUND_SPECS) as Array<keyof typeof SOUND_SPECS>)).filter((n) => !this.hasSound(n));
     const total = todo.length;
     if (total === 0) {
       opts.onProgress?.(1, 1);
@@ -415,17 +421,7 @@ export class AudioEngine {
     for (const name of todo) {
       // Samples decode in parallel with this render (session stage 1): a recording that landed since `todo`
       // was built must win, never be overwritten by its procedural fallback.
-      if (!this.buffers.has(name)) {
-        const spec = SOUND_SPECS[name];
-        const list: AudioBuffer[] = [];
-        for (let v = 0; v < spec.variants; v++) {
-          const data = spec.make(sr, new Rng(`${name}:${v}`));
-          const buffer = this.ctx.createBuffer(1, data.length, sr);
-          buffer.copyToChannel(data, 0);
-          list.push(buffer);
-        }
-        this.buffers.set(name, list);
-      }
+      this.renderSpec(name);
       done++;
       opts.onProgress?.(done, total);
       if (done % batchSize === 0 && done < total) await yieldFrame();
@@ -805,7 +801,9 @@ export class AudioEngine {
     }
     // Decided once, at start (design D5): a sound already playing keeps its treatment.
     const opts = occludeVoice(voiceOpts.through === 'wall' ? throughWall(voiceOpts, this.listenerPos) : voiceOpts, this.listenerPos, this.occluder);
-    const { source, gain, output } = this.voice(name, opts, false);
+    const voice = this.voice(name, opts, false);
+    if (!voice) return SILENT_HANDLE;
+    const { source, gain, output } = voice;
     let stopped = false;
     const finishStop = (): void => {
       if (stopped) return;
@@ -908,7 +906,9 @@ export class AudioEngine {
   }
 
   loop(name: SoundName, opts: VoiceOptions = {}): LoopHandle {
-    const { source, gain, output, panner } = this.voice(name, opts, true);
+    const voice = this.voice(name, opts, true);
+    if (!voice) return SILENT_HANDLE;
+    const { source, gain, output, panner } = voice;
     const buffer = source.buffer;
     // From a random point, so two of a bed never phase; from `offset` when given (a music cue starts at its head).
     source.start(0, buffer ? (opts.offset !== undefined ? Math.min(Math.max(0, opts.offset), buffer.duration) : this.rng.next() * buffer.duration) : 0);
@@ -945,9 +945,20 @@ export class AudioEngine {
     };
   }
 
-  private voice(name: SoundName, opts: VoiceOptions, loop: boolean): { source: AudioBufferSourceNode; gain: GainNode; output: AudioNode; panner: PannerNode | null } {
+  /**
+   * The nodes of one voice, or null when `name` has nothing loaded to play. That is silence and one warning, never a throw
+   * (spec audio-assets): a throw inside a frame ends the game loop, and the picture freezes for good.
+   */
+  private voice(name: SoundName, opts: VoiceOptions, loop: boolean): { source: AudioBufferSourceNode; gain: GainNode; output: AudioNode; panner: PannerNode | null } | null {
     const list = this.buffers.get(name);
-    if (!list || list.length === 0) throw new Error(`Sound "${name}" was not rendered`);
+    if (!list?.length) {
+      // An empty list marks it as warned about, until a load fills it.
+      if (!list) {
+        this.buffers.set(name, []);
+        console.warn(`[audio] "${name}" played before it loaded`);
+      }
+      return null;
+    }
     const buffer = list[(opts.variant ?? this.rng.int(0, list.length - 1)) % list.length]!;
     const source = new AudioBufferSourceNode(this.ctx, { buffer, loop, playbackRate: opts.rate ?? 1 });
     let node: AudioNode = source;

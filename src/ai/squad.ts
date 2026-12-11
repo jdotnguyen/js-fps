@@ -257,7 +257,7 @@ export class SquadMate {
    */
   readonly weaponLight: THREE.SpotLight;
   readonly weaponLightTarget: THREE.Object3D;
-  private scriptedBurst: { target: THREE.Vector3; remaining: number; interval: number; t: number; boost: number; gain: number; positional: boolean } | null = null;
+  private scriptedBurst: { target: THREE.Vector3; remaining: number; interval: number; t: number; boost: number; gain: number; positional: boolean; unlimited: boolean } | null = null;
   private scriptedAimGet: (() => P3 | null) | null = null;
   hp: number = REVIVE.maxHp;
   /** Seconds left lying down. */
@@ -554,9 +554,15 @@ export class SquadMate {
 
   /**
    * Queue timed scripted pistol bursts toward a world point (e.g. R10 flood charge, R16 surveillance finale). They come from his
-   * magazine, no sooner than his own fire interval (D3). Unarmed, he only turns to watch the point (D1).
+   * magazine, no sooner than his own fire interval (D3), unless the volley is `unlimited`: then the scene's interval is the
+   * rate, no round is taken and he never reloads (a reload under way is done). Unarmed, he only turns to watch the point (D1).
    */
-  startScriptedFire(target: P3, bursts: number, interval: number, boost: number, delay: number, gain = 1, positional = false): void {
+  startScriptedFire(target: P3, bursts: number, interval: number, boost: number, delay: number, gain = 1, positional = false, unlimited = false): void {
+    if (unlimited && this.reloading) {
+      this.ammo = COMBAT.magazine;
+      this.reloadT = 0;
+      this.reloadPose = null;
+    }
     const aim = this.aimPoint.set(target.x, target.y, target.z);
     this.body.lookTarget = aim;
     this.aimAt(aim);
@@ -566,7 +572,7 @@ export class SquadMate {
     // Snap to the target only when standing: setHeading stops the body, and a mate backing away (npcMoveTo `face`) already faces it.
     if (Math.hypot(dx, dz) > 0.05 && this.body.speed < 0.05) this.body.setHeading(Math.atan2(-dx, -dz));
     if (!this.armed) return;
-    this.scriptedBurst = { target: aim.clone(), remaining: Math.max(0, Math.round(bursts)), interval: Math.max(COMBAT.fireInterval, interval), t: Math.max(0, delay), boost, gain, positional };
+    this.scriptedBurst = { target: aim.clone(), remaining: Math.max(0, Math.round(bursts)), interval: unlimited ? interval : Math.max(COMBAT.fireInterval, interval), t: Math.max(0, delay), boost, gain, positional, unlimited };
   }
 
   /** End any scripted bursts now, leaving the aim and the light where they are. A reload already running finishes. */
@@ -577,6 +583,7 @@ export class SquadMate {
   /**
    * Advance any active scripted pistol bursts (runs even while `scripted` is true). Each shot waits on the volley's own
    * interval and on his fire clock, takes a round, and an empty magazine starts a reload the rest of the volley waits out (D3).
+   * An `unlimited` volley leaves the magazine alone and keeps the scene's interval, jittered as his own.
    */
   updateScriptedFire(dt: number, squad: Squad): void {
     const b = this.scriptedBurst;
@@ -589,17 +596,17 @@ export class SquadMate {
     this.aimAt(this.aimPoint);
     b.t = Math.max(0, b.t - dt);
     if (b.t > 0 || this.fireT > 0 || this.reloadT > 0) return;
-    if (this.ammo <= 0) {
+    if (this.ammo <= 0 && !b.unlimited) {
       this.startReload(squad);
       return;
     }
-    b.t = b.interval;
+    b.t = b.unlimited ? 0 : b.interval;
     b.remaining--;
-    this.ammo--;
-    this.fireT = COMBAT.fireInterval * (0.85 + this.rng.next() * 0.3);
+    if (!b.unlimited) this.ammo--;
+    this.fireT = (b.unlimited ? b.interval : COMBAT.fireInterval) * (0.85 + this.rng.next() * 0.3);
     const gun = shotPoints(this);
     squad.emit('squad:fired', { id: this.id, enemy: 'scripted', hit: false, killed: false, boost: b.boost, ...(b.gain !== 1 ? { gain: b.gain } : {}), ...(b.positional ? { positional: true } : {}), ...gun });
-    if (this.ammo <= 0) this.startReload(squad);
+    if (this.ammo <= 0 && !b.unlimited) this.startReload(squad);
   }
 
   get downed(): boolean {
@@ -2099,9 +2106,10 @@ export class Squad {
 
   /**
    * Fire timed scripted pistol bursts toward a world point with boosted CCTV-readable muzzle flashes. `bursts: 0` stops any
-   * volley in progress and leaves the mates aiming where they are (openspec juggernaut-walk-and-roar D7).
+   * volley in progress and leaves the mates aiming where they are (openspec juggernaut-walk-and-roar D7). `unlimited`: fired at
+   * the scene's own interval, with no rounds taken and no reload (the R16 finale on the surveillance feeds).
    */
-  scriptedFire(opts: { ids?: readonly string[]; target?: P3; bursts?: number; interval?: number; boost?: number; gain?: number; positional?: boolean }): void {
+  scriptedFire(opts: { ids?: readonly string[]; target?: P3; bursts?: number; interval?: number; boost?: number; gain?: number; positional?: boolean; unlimited?: boolean }): void {
     const targets = opts.ids?.length ? opts.ids : ['engineer', 'medic'];
     if (opts.bursts === 0 || !opts.target) {
       for (const raw of targets) {
@@ -2120,7 +2128,7 @@ export class Squad {
       if (!sid) continue;
       const m = this.mate(sid);
       // Only an armed mate fires; one named here unarmed turns to watch the point instead (D1).
-      m.startScriptedFire(target, bursts, interval, boost, idx * (interval * 0.45), opts.gain ?? 1, opts.positional === true);
+      m.startScriptedFire(target, bursts, interval, boost, idx * (interval * 0.45), opts.gain ?? 1, opts.positional === true, opts.unlimited === true);
       if (m.armed) idx++;
     }
   }

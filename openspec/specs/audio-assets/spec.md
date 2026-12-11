@@ -28,11 +28,15 @@ A sound with a procedural fallback SHALL be playable from the first frame. When 
 - **THEN** the procedural room tone plays, and switches to the recorded bed once it is ready without a gap
 
 ### Requirement: Failed or missing files degrade safely
-If a recorded file is missing or fails to decode, the sound SHALL keep using its procedural fallback, or stay silent if it has none, and SHALL log one warning. The game SHALL keep running.
+If a recorded file is missing or fails to decode, the sound SHALL keep using its procedural fallback, or stay silent if it has none, and SHALL log one warning. The game SHALL keep running. The same SHALL hold for a sound asked for before its file has loaded.
 
 #### Scenario: Missing door clip
 - **WHEN** a door clip returns 404
 - **THEN** one warning is logged, the door makes its fallback sound or none, and play continues
+
+#### Scenario: A sound played before it is loaded
+- **WHEN** a system plays a sound that has no fallback and was never prepared
+- **THEN** one warning names it, nothing is heard, and the game carries on
 
 ### Requirement: Variants
 A sound name MAY map to several recorded files. Each play SHALL pick one of them so that repeated sounds are not identical.
@@ -95,6 +99,10 @@ The session SHALL prepare recordings for immediately available actions, audible 
 #### Scenario: Nearby encounters and backtracking
 - **WHEN** the player approaches an encounter, reverses direction, or triggers a remote scene
 - **THEN** immediate actions and their valid variations remain playable and the upcoming cues are prepared for the reachable path or active scene
+
+#### Scenario: A scripted squad volley with no enemies
+- **WHEN** the player continues from the Arrival Terminal checkpoint, whose rooms spawn no enemy
+- **THEN** the squad's gunshot is ready before the finale's first volley
 
 ### Requirement: Requests for one recording share decode work
 Within one audio engine and gameplay buffer lifetime, concurrent and subsequent requests for the same resolved URL SHALL share one successful fetch and decode. Each sound SHALL retain its variant ordering and playback settings.

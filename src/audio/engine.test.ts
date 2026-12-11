@@ -34,6 +34,18 @@ test('the damage muffle dulls the world and leaves speech clear (audio-mix: Dama
   assert.equal(reaches(node(engine.reverbIn), out), false, 'the room reverb is muffled');
 });
 
+test('a sound with nothing loaded is silent with one warning, never a throw that would end the game loop', (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const engine = new AudioEngine();
+  for (const handle of [engine.play('squadPistolShot', { bus: 'sfx' }), engine.loop('squadPistolShot', { bus: 'sfx' })]) {
+    handle.setGain(0.5);
+    handle.setPosition?.(1, 2, 3);
+    handle.stop(0.2);
+  }
+  const about = warn.mock.calls.filter((c) => String(c.arguments[0]).includes('squadPistolShot'));
+  assert.equal(about.length, 1);
+});
+
 // --- World sound occlusion (in-world-audio: World sound occlusion) ---
 
 const SOUND: SoundName = 'metalKnock';

@@ -1757,10 +1757,11 @@
     "payload": {
      "ids": "giles",
      "target": "anchor:r16_fire_target",
-     "bursts": 7,
-     "interval": 0.65,
+     "bursts": 14,
+     "interval": 0.35,
      "boost": 5.5,
-     "gain": 0.6
+     "gain": 0.6,
+     "unlimited": true
     }
    },
    {
@@ -1844,10 +1845,11 @@
     "payload": {
      "ids": "giles",
      "target": "anchor:r16_monster_face_aim",
-     "bursts": 6,
-     "interval": 0.65,
+     "bursts": 12,
+     "interval": 0.35,
      "boost": 5.5,
-     "gain": 0.6
+     "gain": 0.6,
+     "unlimited": true
     }
    },
    {
@@ -1876,10 +1878,11 @@
     "payload": {
      "ids": "giles",
      "target": "anchor:r16_monster_face_aim",
-     "bursts": 6,
-     "interval": 0.65,
+     "bursts": 11,
+     "interval": 0.35,
      "boost": 5.5,
-     "gain": 0.4
+     "gain": 0.4,
+     "unlimited": true
     }
    },
    {

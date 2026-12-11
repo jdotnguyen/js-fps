@@ -124,6 +124,21 @@ test('Episode 1 (slice01) resolves docking intro, security glass kill cues, comb
   }
 });
 
+test('a scene with a scripted squad volley prepares the squad gunshot where no enemy spawns (Continue at the R16 arrival)', () => {
+  const s1 = readLevel('slice01') as LevelData;
+  const plan = new AudioSamplePlan({ level: s1, sequences, kills, roomFoley, hasSquad: true });
+  const flags = { drop_started: true, drop_done: true, contact_done: true, valve_done: true, station_power: 'backup', transit_ride_done: true };
+  // The restore scene starts the finale by its `transit:arrived_r16`.
+  assert.ok(plan.resolve({ room: 'R16a', flags }).immediate.includes('squadPistolShot'));
+
+  const firing = sequences.filter((s) => JSON.stringify(s.steps).includes('"squad:scripted_fire"'));
+  assert.ok(firing.length > 0);
+  for (const s of firing) {
+    const res = plan.resolve({ room: 'R16a', flags: { ...flags, r16_finale_done: true }, runningScenes: [s.id] });
+    assert.ok(res.immediate.includes('squadPistolShot'), s.id);
+  }
+});
+
 test('remote chained scene dependencies are included when an active scene emits their trigger event', () => {
   const rw = readLevel('research_wing') as LevelData;
   const syntheticSequences: SequenceDef[] = [

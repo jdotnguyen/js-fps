@@ -50,7 +50,7 @@ A shot of Giles's that misses SHALL fly past the target and strike the surface b
 - **THEN** sparks show on the wall near the infected, and the infected takes no damage
 
 ### Requirement: Giles fires at a steady human rate
-Giles SHALL fire no more often than once every 0.7 s on average, varied by up to 15% shot to shot. He SHALL keep this rate in autonomous combat and in scripted bursts.
+Giles SHALL fire no more often than once every 0.7 s on average, varied by up to 15% shot to shot. He SHALL keep this rate in autonomous combat and in scripted bursts, except an unlimited volley (see "Scripted volleys use Giles's magazine").
 
 #### Scenario: Sustained fire
 - **WHEN** Giles fires a full magazine of 7 shots at a target in view
@@ -109,6 +109,12 @@ Each reload SHALL start Giles's "Reloading!" callout. The general bark spacing, 
 
 ### Requirement: Scripted volleys use Giles's magazine
 Scripted bursts SHALL draw rounds from the magazine Giles uses in autonomous combat. When it empties mid-volley he SHALL reload as described above, then fire the volley's remaining shots, unless the scene stops the volley first. No scripted shot SHALL come sooner than his normal fire interval allows, whatever interval the scene asks for.
+
+A volley the scene marks `unlimited` SHALL instead fire at the scene's own interval, varied by up to 15% shot to shot, take no rounds from his magazine and never start a reload, so no reload motion, sound or callout plays. A reload already running when it starts SHALL end at once. The R16 finale's volleys, seen on the surveillance feeds, SHALL be unlimited and fire about every 0.35 s, twice his normal rate.
+
+#### Scenario: The R16 finale on the surveillance feeds
+- **WHEN** Giles opens fire on CAM 09 and keeps firing on CAM 10
+- **THEN** he fires about every 0.35 s without reloading or calling a reload, until the feed cuts to black
 
 #### Scenario: A long volley
 - **WHEN** a scene asks Giles for a 7-shot volley with 3 rounds in his magazine

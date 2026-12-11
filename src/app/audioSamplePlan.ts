@@ -425,6 +425,8 @@ interface SequenceAudioEntry {
   readonly emittedEvents: ReadonlySet<string>;
   readonly setFlags: ReadonlySet<string>;
   readonly spawnGroups: ReadonlySet<string>;
+  /** The scene has the squad fire (`squad:scripted_fire`), with or without an enemy there. */
+  readonly squadFires: boolean;
   readonly rooms: ReadonlySet<string>;
   readonly isRestore: boolean;
 }
@@ -527,6 +529,8 @@ export interface AudioPlanDeps {
 }
 
 const JUGGERNAUT_ANCHOR = 'r16a_juggernaut_reveal';
+/** A scene's scripted volley: its shots, and any reload, need the squad's gun sounds in rooms that spawn no enemy. */
+const SQUAD_FIRE_EVENT = 'squad:scripted_fire';
 
 export class AudioSamplePlan {
   readonly graph: AudioRoomGraph;
@@ -662,7 +666,7 @@ export class AudioSamplePlan {
         for (const r of triggerRooms.get(trig.event) ?? []) rooms.add(r);
       }
 
-      const entry: SequenceAudioEntry = { def, samples, emittedEvents, setFlags, spawnGroups, rooms, isRestore };
+      const entry: SequenceAudioEntry = { def, samples, emittedEvents, setFlags, spawnGroups, squadFires: emittedEvents.has(SQUAD_FIRE_EVENT), rooms, isRestore };
       this.sequencesById.set(def.id, entry);
       if (isRestore) this.restoreSequences.push(entry);
       if (trig) {
@@ -826,6 +830,7 @@ export class AudioSamplePlan {
       const groups = new Set<string>();
       walkStepsForAudio(entry.def.steps, this.kills, samples, emitted, setFlags, groups, flags);
       for (const s of samples) out.add(s);
+      if (this.hasSquad && emitted.has(SQUAD_FIRE_EVENT)) addAllGameplay(out, SQUAD_COMBAT_SAMPLES);
       if (groups.size > 0) {
         addAllGameplay(out, COMBAT_SAMPLES);
         if (this.hasSquad) addAllGameplay(out, SQUAD_COMBAT_SAMPLES);
@@ -836,6 +841,7 @@ export class AudioSamplePlan {
       return;
     }
     for (const s of entry.samples) out.add(s);
+    if (this.hasSquad && entry.squadFires) addAllGameplay(out, SQUAD_COMBAT_SAMPLES);
     if (entry.spawnGroups.size > 0) {
       addAllGameplay(out, COMBAT_SAMPLES);
       if (this.hasSquad) addAllGameplay(out, SQUAD_COMBAT_SAMPLES);

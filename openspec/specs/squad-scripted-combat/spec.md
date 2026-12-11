@@ -33,7 +33,7 @@ Scripted aiming (`squad:aim` / `setScriptedAim`) SHALL keep a squadmate's gaze a
 - **THEN** both the squadmate's aim, weapon spotlight, and remaining burst shots track the new target immediately
 
 ### Requirement: Boosted scripted pistol bursts
-Scripted firing (`squad:scripted_fire` / `scriptedFire`) SHALL fire timed pistol bursts toward a target point even while `scripted` is true, emitting `squad:fired` with configurable burst count, interval, and muzzle-flash intensity boost so shots remain clearly readable on dark CCTV feeds. Only an armed squadmate (Giles) SHALL fire. An unarmed squadmate named in the step SHALL fire nothing. The bursts SHALL use the armed squadmate's magazine and fire interval (squad-sidearm).
+Scripted firing (`squad:scripted_fire` / `scriptedFire`) SHALL fire timed pistol bursts toward a target point even while `scripted` is true, emitting `squad:fired` with configurable burst count, interval, and muzzle-flash intensity boost so shots remain clearly readable on dark CCTV feeds. Only an armed squadmate (Giles) SHALL fire. An unarmed squadmate named in the step SHALL fire nothing. The bursts SHALL use the armed squadmate's magazine and fire interval, unless the volley is marked `unlimited` (squad-sidearm).
 
 #### Scenario: Scripted burst emits boosted muzzle flashes
 - **WHEN** `squad:scripted_fire` triggers for `giles` with an elevated `boost`

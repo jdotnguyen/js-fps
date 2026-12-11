@@ -858,6 +858,24 @@ test('a volley faster than his rate: shots come no closer together than his fire
   for (let i = 1; i < at.length; i++) assert.ok(at[i]! - at[i - 1]! >= COMBAT.fireInterval - 1 / 60, `gap ${(at[i]! - at[i - 1]!).toFixed(2)} s`);
 });
 
+test('an unlimited volley: every shot at the scene\'s own interval, no round taken and no reload, even begun mid-reload', () => {
+  const { squad, events, giles } = heldGiles(1);
+  giles.startReload(squad);
+  run(squad, 0.5);
+  const before = named(events, 'squad:reloading').length;
+  const at: number[] = [];
+  squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 20, interval: 0.35, unlimited: true });
+  run(squad, 8, (t) => {
+    if (firedOf(events).length > at.length) at.push(t);
+  });
+  assert.equal(at.length, 20, 'far past one magazine');
+  assert.ok(at[0]! < 0.1, 'the running reload does not hold him up');
+  const mean = (at.at(-1)! - at[0]!) / (at.length - 1);
+  assert.ok(Math.abs(mean - 0.35) < 0.04, `a shot every ${mean.toFixed(2)} s`);
+  assert.equal(named(events, 'squad:reloading').length, before, 'no reload, so no callout');
+  assert.equal(giles.ammo, COMBAT.magazine, 'his magazine is untouched');
+});
+
 test('stopping a volley mid-reload: the reload finishes and none of the volley\'s other shots fire', () => {
   const { squad, events, giles } = heldGiles(2);
   squad.scriptedFire({ ids: ['giles'], target: TARGET, bursts: 6, interval: 0.7 });
