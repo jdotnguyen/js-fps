@@ -26,7 +26,6 @@
     "creatures:generate": "node --experimental-strip-types scripts/creatures-generate.ts",
     "gore:generate": "node --experimental-strip-types scripts/gore-generate.ts",
     "casings:generate": "node --experimental-strip-types scripts/casings-generate.ts",
-    "weapons:generate": "node --experimental-strip-types scripts/weapons-generate.ts",
     "impacts:generate": "node --experimental-strip-types scripts/impacts-generate.ts",
     "pickups:generate": "node --experimental-strip-types scripts/pickups-generate.ts",
     "chem:generate": "node --experimental-strip-types scripts/chem-generate.ts",

@@ -179,9 +179,9 @@ export const samples = {
   shotgunShot: 'assets/audio/weapons/shotgun-shot.mp3', // second blast from dragon-studio cinematic-shotgun-with-reload-467480.mp3 (CREDITS.md)
   shotgunPump: 'assets/audio/weapons/shotgun-pump-fit.mp3', // stretched x1.1 to match the old PostFire clip (scripts/fit-weapon-audio.mjs); the new Shoot racks quicker, see swap-viewmodels-to-just-models
   shotgunShell: 'assets/audio/weapons/shotgun-shell.mp3',
-  // The SCAR (ep04-scar-rifle D8): ElevenLabs generations by scripts/weapons-generate.ts. Four shots, each cut to 0.6 s, so a
-  // 10-a-second burst overlaps without cutting itself off; the reload's magazine out, magazine in and charging handle.
-  rifleShot: [1, 2, 3, 4].map((n) => `assets/audio/weapons/rifle-shot-${n}.mp3`),
+  // The SCAR (ep04-scar-rifle D8): cut by scripts/build-rifle-audio.mjs from two freesound_community downloads on Pixabay (CREDITS.md): one
+  // Garand shot, 0.6 s so a 10-a-second burst overlaps, its pitch varied per shot at play time; the reload's magazine out, magazine in and charging handle from an M4 reload.
+  rifleShot: 'assets/audio/weapons/rifle-shot.mp3',
   rifleMagOut: 'assets/audio/weapons/rifle-mag-out.mp3',
   rifleMagIn: 'assets/audio/weapons/rifle-mag-in.mp3',
   rifleCharge: 'assets/audio/weapons/rifle-charge.mp3',
