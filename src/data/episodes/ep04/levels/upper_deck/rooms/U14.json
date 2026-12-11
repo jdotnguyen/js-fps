@@ -1,0 +1,41 @@
+{
+  "id": "U14",
+  "name": "Plant Room",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 5.0,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0b1210",
+    "fogDensity": 0.018,
+    "ambient": "gallery",
+    "reverb": "hall",
+    "ambience": "hull_hum",
+    "capture": [44, 6.5, -20]
+  },
+  "layout": {
+    "cells": [[10, -6], [11, -6], [12, -6], [10, -5], [11, -5], [12, -5], [10, -4], [11, -4], [12, -4]],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
+    "ceiling": "ceiling_pipes",
+    "fixtures": [[10, -6], [12, -4]]
+  },
+  "lights": [
+    { "id": "ud_u14_a", "slot": 0, "pattern": "steady", "color": "#f2e3c8", "intensity": 10, "range": 12, "shadow": true },
+    { "id": "ud_u14_b", "slot": 1, "pattern": "steady", "color": "#f2e3c8", "intensity": 8, "range": 12, "shadow": true }
+  ],
+  "props": [
+    { "kit": "pump_unit", "pos": [41.6, 4, -23.4], "rot": 0 },
+    { "kit": "pump_unit", "pos": [46.6, 4, -16.8], "rot": 180 },
+    { "kit": "power_generator", "pos": [46.8, 4, -23.2], "rot": 90 },
+    { "kit": "fertigation_tank", "pos": [44, 4, -20], "rot": 0 },
+    { "kit": "crate_stack", "pos": [41.4, 4, -17.2], "rot": 0 },
+    { "kit": "pipe_run", "pos": [44, 4, -25.4], "params": { "length": 11, "height": 4.2, "paint": "teal", "hung": true } },
+    { "kit": "pipe_run", "pos": [44, 4, -14.6], "params": { "length": 11, "height": 4.2, "paint": "dark", "hung": true } }
+  ],
+  "anchors": [
+    { "id": "ud_plant_centre", "pos": [44, 4, -20], "yaw": 0 }
+  ]
+}

@@ -1,13 +1,14 @@
-import { ValidationError, arr, num, numRange, obj, optional, str, type Infer, type Validator } from '../core/validate.ts';
+import { ValidationError, arr, num, numRange, obj, oneOf, optional, str, type Infer, type Validator } from '../core/validate.ts';
 import { REGIONS, type Region } from '../actors/skeleton.ts';
 
 /**
  * Enemy variants (ADR-0007 `data/enemies.json`). Numbers are [Assumed] first guesses; HP is scaled by
  * the difficulty preset's `enemyHp` and lurch intervals by `enemyLurchInterval` (ADR-0008) at spawn.
  * `bladeHunter` is the R06 creature's hunt (openspec blade-creature-aggression): only it has `hunt` and `body` blocks.
+ * `priyaArm` is turned Priya in her Episode 4 arm fight (ep04-priya-arm-fight D2): sturdy, the blade only.
  */
 
-export const ENEMY_VARIANT_IDS = ['shambler', 'hero', 'playDead', 'rusher', 'bladeHunter'] as const;
+export const ENEMY_VARIANT_IDS = ['shambler', 'hero', 'playDead', 'rusher', 'bladeHunter', 'priyaArm'] as const;
 export type EnemyVariantId = (typeof ENEMY_VARIANT_IDS)[number];
 
 const pair: Validator<[number, number]> = (v, p) => {
@@ -92,6 +93,8 @@ const variantShape = {
     biteDamage: numRange(0, 500),
     grabChance: numRange(0, 1),
     grabDps: numRange(0, 100),
+    /** Strike with this side's arm only (turned Priya's blade is her left); default: either free hand. */
+    side: optional(oneOf(['L', 'R'] as const)),
   }),
   stagger: numRange(0, 5),
   alertDelay: pair,
@@ -121,4 +124,4 @@ const variant: Validator<EnemyVariant> = (v, p) => {
 };
 
 export const validateEnemyTable: Validator<EnemyTable> = (v, p) =>
-  obj({ shambler: variant, hero: variant, playDead: variant, rusher: variant, bladeHunter: variant })(v, p);
+  obj({ shambler: variant, hero: variant, playDead: variant, rusher: variant, bladeHunter: variant, priyaArm: variant })(v, p);

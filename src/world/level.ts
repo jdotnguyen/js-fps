@@ -61,7 +61,7 @@ import { addMurkTo } from '../render/water/murk.ts';
 import { FloatingJunk } from '../render/water/junk.ts';
 import { applySteadyLights, CAPTURE_LAYER, steadyPatternValue, type CaptureHost } from '../render/roomCaptures.ts';
 import { BOUNCE_SHARE, lerpSh, normaliseProbe } from '../render/roomLightProbe.ts';
-import { SET_PIECES, type SetPieceActors, type SetPieceBodyModels, type SetPieceInstance, type SetPieceLevel, type SetPiecePhysics } from './setpieces/index.ts';
+import { SET_PIECES, type SetPieceActors, type SetPieceBodyModels, type SetPieceEnemies, type SetPieceInstance, type SetPieceLevel, type SetPiecePhysics } from './setpieces/index.ts';
 import type { SetPieceRagdolls } from './setpieces/types.ts';
 import type { LatchedPhysicsOps } from '../physics/interaction.ts';
 import { tipPose, type TipPlan } from '../ai/killTip.ts';
@@ -1620,6 +1620,7 @@ export class Level implements World, CaptureHost {
       setAmbient: (room, preset) => this.setAmbient(room, preset),
       seen: (centre, radius) => this.seenByPlayer(centre, radius),
       lightAt: (p) => this.lightAt(p),
+      setDoor: (id, state) => this.setDoor(id, state),
     };
     for (const piece of SET_PIECES) {
       const instance = piece.attach(handle);
@@ -1650,6 +1651,11 @@ export class Level implements World, CaptureHost {
 
   setSetPieceActors(actors: SetPieceActors | null): void {
     for (const piece of this.setPieces) piece.setActors?.(actors);
+  }
+
+  /** Hand the set pieces the enemies they may run themselves (null: none); see `SetPieceEnemies`. */
+  setSetPieceEnemies(enemies: SetPieceEnemies | null): void {
+    for (const piece of this.setPieces) piece.setEnemies?.(enemies);
   }
 
   /** Place a piece: dynamic parts join the room group, static meshes wait for merging. */

@@ -1,0 +1,24 @@
+{
+  "id": "upper_deck",
+  "name": "Upper Deck",
+  "seed": 4101,
+  "playerStart": {
+    "room": "U13",
+    "pos": [32.6, 4, -20],
+    "yaw": -90
+  },
+  "areas": {
+    "upper_deck": "Upper Deck"
+  },
+  "rooms": ["U13", "U14", "U09"],
+  "pickups": [
+    { "id": "S_ud_rifle", "room": "U13", "kind": "weapon_rifle", "pos": [33.2, 4, -21.3] },
+    { "id": "S_ud_rifle_ammo_start", "room": "U13", "kind": "ammo_rifle", "pos": [31.4, 4, -21.3] },
+    { "id": "S_ud_medkit_nw", "room": "U13", "kind": "medkit", "pos": [35, 4, -29] },
+    { "id": "S_ud_rifle_ammo_se", "room": "U13", "kind": "ammo_rifle", "pos": [53, 4, -11.2] },
+    { "id": "S_ud_rifle_ammo_plant", "room": "U14", "kind": "ammo_rifle", "pos": [41.2, 4, -15.4] }
+  ],
+  "checkpoints": [
+    { "id": "cp_ud_armfight", "room": "U13", "pos": [32.6, 4, -20], "yaw": -90 }
+  ]
+}

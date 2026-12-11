@@ -68,6 +68,8 @@ export interface SetPieceLevel {
   seen?(centre: P3, radius: number): boolean;
   /** How lit a point is by the level's live lights and the flashlight, 0 in the dark (optional for minimal test handles). */
   lightAt?(p: P3): number;
+  /** Close, open or lock one door (`Level.setDoor`), as a script does (optional for minimal test handles). */
+  setDoor?(id: string, state: 'open' | 'closed' | 'locked'): boolean;
   /** Asset base URL (defaults to `/`). */
   readonly baseUrl?: string;
 }
@@ -93,13 +95,36 @@ export interface SetPiecePusher {
  * The people a set piece may watch once the session has built them (ep03-conservatory-overhaul D10: the Conservatory
  * keeps Giles near its Stalker). Read-only; a piece moves people only through events the session answers.
  */
+/**
+ * Enemies a set piece runs itself (ep04-priya-arm-fight D4: Priya in her arm fight). Answered by the session's enemy
+ * director, so the enemy is an ordinary one: shot, struck and drawn like any other.
+ */
+export interface SetPieceEnemies {
+  /** Spawn one enemy of `variant` standing at `at`, facing `yaw` (radians), not yet hunting. Null for an unknown variant. */
+  spawn(variant: string, at: P3, yaw: number, opts?: { look?: string; model?: string; id?: string }): SetPieceEnemy | null;
+}
+
+/** One enemy a set piece spawned. */
+export interface SetPieceEnemy {
+  readonly id: string;
+  readonly alive: boolean;
+  feet(): P3;
+  head(): P3;
+  /** Winding up or striking. */
+  attacking(): boolean;
+  /** Along the navmesh to `goal` at `speed` m/s, then turn to `face`, without hunting (`Enemy.setErrand`); null ends it. */
+  errand(goal: P3 | null, speed?: number, face?: P3): void;
+  /** Hunt the player now, rushing in at `charge` m/s first. */
+  hunt(charge?: number): void;
+  /** Take it out of the scene. */
+  remove(): void;
+}
+
 export interface SetPieceActors {
   /** Where a named NPC or squadmate (`giles`) stands, or null when there is none. */
   feet(id: string): P3 | null;
 }
 
-/** A set piece wired into one built level. */
-export interface SetPieceInstance {
 /**
  * Ragdolls a set piece may make, once the physics world has loaded with the `ragdoll` switch on
  * (ep03-conservatory-blackout D18). Without them a set piece poses its bodies itself.
@@ -120,10 +145,14 @@ export interface SetPieceRagdoll {
   dispose(): void;
 }
 
+/** A set piece wired into one built level. */
+export interface SetPieceInstance {
   /** The physics world is ready (or gone: null); see `SetPiecePhysics`. */
   setPhysics?(physics: SetPiecePhysics | null): void;
   /** The session's people are built (or gone: null); see `SetPieceActors`. */
   setActors?(actors: SetPieceActors | null): void;
+  /** The session's enemy director is ready (or gone: null); see `SetPieceEnemies`. */
+  setEnemies?(enemies: SetPieceEnemies | null): void;
   /** Ragdolls are available (or gone: null); see `SetPieceRagdolls`. */
   setRagdolls?(ragdolls: SetPieceRagdolls | null): void;
   /** Called once imported body models finish loading, so set pieces can swap in real creature geometry. */

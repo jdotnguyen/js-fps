@@ -213,6 +213,11 @@ export class Enemy {
   grabDamage = 0;
   /** Free-form debug text: why the last decision was made. */
   note = '';
+  /**
+   * A set piece's errand (ep04-priya-arm-fight D3): follow the navmesh to `goal` at `speed` m/s, then turn to `face`,
+   * without chasing or striking. A stagger still plays. Set it with `setErrand`.
+   */
+  errand: { goal: THREE.Vector3; speed: number; face?: P3 } | null = null;
   /** The R06 hunter's hunt (blade-creature-aggression), or null for every other variant. */
   readonly hunt: HuntState | null;
 
@@ -346,6 +351,15 @@ export class Enemy {
   }
 
   // ---------------------------------------------------------------- control
+
+  /** Send this enemy on an errand, or end it (null). An errand ends a wind-up before its blow lands, and wakes a dormant enemy (so doors open for it). */
+  setErrand(errand: { goal: THREE.Vector3; speed: number; face?: P3 } | null): void {
+    this.errand = errand;
+    if (errand && (this.state === 'windup' || this.state === 'recover' || this.state === 'alerted' || this.state === 'dormant')) {
+      this.body.windupSide = null;
+      this.setState('chase');
+    }
+  }
 
   setState(s: EnemyState, duration = 0): void {
     // The opening charge lasts through the groan and the chase only: an attack, stagger, grab or lost target ends it.
@@ -482,7 +496,19 @@ export class Enemy {
     const reachDist = loc.mode !== 'walk' && haveTarget ? Math.hypot(toX - this.headOff.x, toZ - this.headOff.z) : dist;
     if (this.state !== 'windup' && this.state !== 'latch') body.latchReach = null;
 
-    switch (this.state) {
+    const errand = this.errand && this.state !== 'stagger' && this.state !== 'playDead' && this.state !== 'waking' ? this.errand : null;
+    if (errand) {
+      this.goal.copy(errand.goal);
+      if (Math.hypot(errand.goal.x - this.motor.x, errand.goal.z - this.motor.z) > 0.35) {
+        desired = this.follow(dt, host);
+        body.speedScale = errand.speed / ENEMY_WALK_SPEED;
+        body.run = errand.speed > 2;
+      } else if (errand.face) {
+        desired = this.desired.set(errand.face.x - this.motor.x, 0, errand.face.z - this.motor.z);
+        maxSpeed = 0;
+        turnRate = 3;
+      }
+    } else switch (this.state) {
       case 'playDead':
         break;
       case 'waking':
@@ -586,7 +612,7 @@ export class Enemy {
           break;
         }
         if (recent && reachDist <= reach && this.sameLevel() && this.canStartAttack(toX, toZ)) {
-          this.strikeSide = loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L';
+          this.strikeSide = this.tuning.attack.side ?? (loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L');
           this.latchWindup = false;
           this.setState('windup', this.tuning.attack.windup);
           break;
@@ -1130,7 +1156,7 @@ export class Enemy {
     // In reach: a hard stop into the windup (the existing attack, its windup at least 0.45 s).
     if (recent && dist <= this.reach() && sameLevel && this.canStartAttack(toX, toZ)) {
       this.setState('windup', this.tuning.attack.windup);
-      this.strikeSide = loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L';
+      this.strikeSide = this.tuning.attack.side ?? (loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L');
       H.setPhase('stalk');
       return { desired: null };
     }

@@ -251,6 +251,23 @@ export class EnemyDirector implements EnemyHost {
     return true;
   }
 
+  /** Take one enemy out of the scene (a set piece's, ep04-priya-arm-fight D4), freeing whoever it holds. False if it is not here. */
+  despawn(e: Enemy): boolean {
+    const i = this.list.indexOf(e);
+    if (i < 0) return false;
+    if (e.holding !== null) {
+      const t = e.target;
+      if (e.state === 'grab') t?.releaseGrab?.();
+      if (e.state === 'latch') t?.releaseLatch?.('cleared');
+      if (t) this.setHolder(t.id, null);
+      if (e.state === 'grab') this.onGrabEnd(e, 'cleared');
+      else this.onLatchEnd(e, 'cleared');
+    } else if (this.grabber === e) this.onGrabEnd(e, 'cleared');
+    e.dispose();
+    this.list.splice(i, 1);
+    return true;
+  }
+
   /** Spawn one enemy now (debug, scripts). Feet position. */
   spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop'; id?: string; model?: string | null; look?: string; hp?: number; blood?: BloodAmount; whiteEyes?: boolean; missingLimbs?: readonly SeverableRegion[]; alert?: boolean; charge?: number } = {}): Enemy {
     const table = this.d.table;
@@ -277,7 +294,7 @@ export class EnemyDirector implements EnemyHost {
     if (opts.look !== undefined) {
       // A cast look: that character's body (seed, model, height, build, outfit), e.g. the creature out of Voss.
       const look = castSpec(opts.look, id);
-      Object.assign(spec, look, { role: 'enemy', baseHp: spec.baseHp, infection: opts.infection ?? 0 });
+      Object.assign(spec, look, { role: 'enemy', baseHp: spec.baseHp, infection: opts.infection ?? 0, ...(opts.model ? { model: opts.model } : {}) });
     }
     const start = opts.start ?? (variant === 'playDead' ? 'playDead' : 'stand');
     if (start === 'emerge') {

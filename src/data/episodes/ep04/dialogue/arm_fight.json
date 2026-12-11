@@ -1,0 +1,13 @@
+{
+  "chapter": "arm_fight_ep04",
+  "lines": [
+    { "id": "armfight_priya_01", "speaker": "nurse", "text": "No. I hid. I just hid.",
+      "emote": "neutral", "direction": "Episode 1's take, reused: shaky and tearful, trying to be brave for him", "channel": "local", "priority": "story", "audio": "assets/vo/sec_priya_14.mp3", "minDuration": 2.6, "choices": [] },
+    { "id": "armfight_priya_02", "speaker": "nurse", "text": "...Tomas? Can you hear me?",
+      "emote": "question", "direction": "Episode 1's take, reused: small and shaky, close to a microphone", "channel": "local", "priority": "story", "audio": "assets/vo/sec_priya_13.mp3", "minDuration": 2.3, "choices": [] },
+    { "id": "armfight_priya_03", "speaker": "nurse", "text": "I made you a coffee. Before.",
+      "emote": "neutral", "direction": "Episode 1's take of sec_priya_19, cut before its last sentence: small and wistful, holding herself together", "channel": "local", "priority": "story", "audio": "assets/vo/armfight_priya_03.mp3", "minDuration": 2.8, "choices": [] },
+    { "id": "armfight_priya_04", "speaker": "nurse", "text": "It'll be cold.",
+      "emote": "neutral", "direction": "Episode 1's take, reused: almost a laugh, tearful", "channel": "local", "priority": "story", "audio": "assets/vo/sec_priya_20.mp3", "minDuration": 1.6, "choices": [] }
+  ]
+}

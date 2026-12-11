@@ -398,3 +398,16 @@ What is left to see: a few short stalls from single room-geometry builds and sin
 ## Character sandbox smoke check
 
 After motion, pose, rig or body-model changes run `npm run smoke:sandboxes` (see `docs/cast-motion-sandbox.md`). It checks that the character sandboxes load and show every cast member without errors; how the motion looks is still a playtest or sandbox judgement.
+
+## Priya's arm fight, grey test (openspec `ep04-priya-arm-fight`)
+
+`/?level=upper_deck&debug&slot=scratch&rifle` opens Episode 4's Upper Deck in plain kit: the service corridors (`U13`), the Plant Room (`U14`) and the Washroom stub (`U09`). Jay starts alone in the west stub with the rifle; rounds and a medkit lie in the corridors. She waits behind the locked Washroom door until he steps into the Plant Room, then the three Plant Room doors shut and she comes round to one he is not looking at. 200 damage drives her off; a blow that lands also sends her off without counting. She circles the ring for 8 to 15 s and comes back through another door. The third drive-off sends her out by the Washroom, which locks, and the test ends (flag `ep04_armfight_done`). Her blade arm and head cannot be shot off here.
+
+Measured on 2026-12-11 with a scripted run (headless, d3d11): from her door opening to the first blow 2.8 to 4.1 s; circles of 8 to 13 s; three drive-offs completed in about 85 s; her four lines each played once, 12 s or more apart; a death restart puts her back in the Washroom with every line to say again. To judge by hand:
+
+- Ammo: 90 rifle rounds (30 loaded, 60 carried) and three 15-round boxes on Standard. The scripted run, which fires wildly, ran dry after about 520 damage; check whether a person needs the pistol and shotgun to finish, and whether that is wanted.
+- One blow per visit: she leaves as soon as she lands one, so on Standard (three blows kill) a player who cannot deal 200 damage in a visit loses on the third. Judge whether that feels fair.
+- She comes back through the north and east doors more than the west in the scripted runs, where Jay stood south of the tank; try other spots.
+- The tank in the middle blocks a straight walk east from the west door, as cover is meant to.
+- Going down in this solo level shows "Wait for the medic" with no medic, as in Episode 2's freight storage; bleeding out ends in the restart. That is the game's solo rule, not this test's.
+- Her lines play from her head, out of sight and 8 m or more away: listen that they read as coming from round the ring.

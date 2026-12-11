@@ -1,0 +1,28 @@
+{
+  "id": "U09",
+  "name": "Washroom",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0a1012",
+    "fogDensity": 0.02,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [40, 5.6, -6]
+  },
+  "layout": {
+    "cells": [[10, -2], [10, -1]],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
+    "ceiling": "ceiling_pipes",
+    "fixtures": []
+  },
+  "anchors": [
+    { "id": "ud_priya_wait", "pos": [40, 4, -5.2], "yaw": 0 }
+  ]
+}

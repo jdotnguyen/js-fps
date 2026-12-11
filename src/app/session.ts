@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ENEMY_VARIANT_IDS, type EnemyVariantId } from '../ai/enemyData.ts';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Keymap } from '../data/types/keymap.ts';
 import type { DifficultyId, DifficultyTable } from '../data/types/difficulty.ts';
@@ -1567,11 +1568,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           knock: (from, travel, reach, strength, done, style) => void physicsProps?.knock(from, travel, reach, strength, done, style),
         });
       }
+      // A creature's death falls as a ragdoll (ep03-conservatory-blackout D18); without the switch the set piece poses it.
+      if (physics.switches.ragdoll) {
+        const ragdollWorld = physicsWorld;
+        level?.setRagdolls({ creature: (rig, root, spec, start) => new CreatureRagdoll(ragdollWorld, rig, root, spec, start) });
+      }
     }
     // Freight storage (ep02-research-wing D5): its encounter runs wherever the level has the hall. A level with the hall is
     // Episode 2's research wing, where Josh walks alone: the squad stays out of the whole level.
     const freightOn = level?.source.rooms.some((r) => r.id === 'freight_hall') ?? false;
-    const solo = freightOn;
+    // Episode 4's Upper Deck (ep04-priya-arm-fight D1): Jay is alone there too.
+    const solo = freightOn || (level?.source.rooms.some((r) => r.id === 'U14') ?? false);
     /** A restart: the cast back where the level has it, and the squad beside the player. */
     const resetCast = (): void => {
       npcs?.reset();
@@ -1585,11 +1592,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     let freightCam: { at: THREE.Vector3; lookAt: THREE.Vector3; shake: number; fov: number | null } | null = null;
     /** A freight cutscene has zoomed the camera (`fov`): it eases back to the player's setting once the scene lets go. */
     let freightFovOn = false;
-      // A creature's death falls as a ragdoll (ep03-conservatory-blackout D18); without the switch the set piece poses it.
-      if (physics.switches.ragdoll) {
-        const ragdollWorld = physicsWorld;
-        level?.setRagdolls({ creature: (rig, root, spec, start) => new CreatureRagdoll(ragdollWorld, rig, root, spec, start) });
-      }
     let releaseFreightCam: (() => void) | null = null;
     let freightDeathOverlay: HTMLElement | null = null;
     let stalkerPurrLoop: ReturnType<AudioEngine['loop']> | null = null;
@@ -2169,6 +2171,43 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const p = npcs?.actor(id, false)?.position;
         return p ? { x: p.x, y: p.y, z: p.z } : null;
       },
+    });
+    // Enemies a set piece runs itself: turned Priya in her Episode 4 arm fight (ep04-priya-arm-fight D4).
+    level?.setSetPieceEnemies({
+      spawn: (variant, at, yaw, opts = {}) => {
+        if (!enemies || !(ENEMY_VARIANT_IDS as readonly string[]).includes(variant)) return null;
+        // Her joined body first: nothing until it is ready (the set piece asks again next frame).
+        const model = opts.model;
+        if (model && bodyModels && bodyModels.state(model) !== 'ready' && bodyModels.state(model) !== 'failed') {
+          if (bodyModels.state(model) === 'absent') void bodyModels.ensure(model);
+          return null;
+        }
+        const dir = enemies.director;
+        const e = dir.spawn(variant as EnemyVariantId, at, yaw, opts);
+        const head = new THREE.Vector3();
+        return {
+          id: e.id,
+          get alive() {
+            return e.alive && dir.list.includes(e);
+          },
+          feet: () => ({ x: e.position.x, y: e.position.y, z: e.position.z }),
+          head: () => {
+            e.headPos(head);
+            return { x: head.x, y: head.y, z: head.z };
+          },
+          attacking: () => e.state === 'windup',
+          errand: (goal, speed = 1.4, face) => e.setErrand(goal ? { goal: new THREE.Vector3(goal.x, goal.y, goal.z), speed, ...(face ? { face } : {}) } : null),
+          hunt: (charge) => {
+            if (charge) e.chargeOnSpawn(charge);
+            e.sense({ x: player.body.x, y: player.body.y, z: player.body.z }, 'sound', 'player', dir);
+          },
+          remove: () => void dir.despawn(e),
+        };
+      },
+    });
+    events.on('armfight:say', ({ id, at }) => void speech?.say(id, { at }));
+    events.on('armfight:done', () => {
+      game.flags['ep04_armfight_done'] = true;
     });
     // Let the player's gunshots spurt blood and flinch the scripted R10 door-pry creature (with arms locked to the door).
     enemies.director.laidBodies = () => npcs?.laidBodies() ?? [];

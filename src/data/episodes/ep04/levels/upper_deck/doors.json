@@ -1,0 +1,8 @@
+{
+  "doors": [
+    { "id": "D_U13_U14_W", "kit": "pressure_slide", "between": ["U13", "U14"], "cell": [10, 1, -5], "rot": 90, "state": "closed" },
+    { "id": "D_U13_U14_E", "kit": "pressure_slide", "between": ["U13", "U14"], "cell": [12, 1, -5], "rot": 270, "state": "closed" },
+    { "id": "D_U13_U14_N", "kit": "pressure_slide", "between": ["U13", "U14"], "cell": [11, 1, -6], "rot": 0, "state": "closed" },
+    { "id": "D_U09_U13", "kit": "pressure_slide", "between": ["U13", "U09"], "cell": [10, 1, -3], "rot": 180, "state": "locked", "unlockBy": "script" }
+  ]
+}

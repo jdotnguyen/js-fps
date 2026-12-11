@@ -1,6 +1,7 @@
 {
   "commit": "a97d09c",
   "clips": {
+    "armfight_priya_03": [{ "clip": "sec_priya_19", "from": 0, "to": 2.78 }],
     "cover_priya_run_02": [{ "wav": "priya-door-rescue/nurse.wav", "from": 0.25, "to": 2.55 }],
     "sec_priya_18": [
       { "wav": "priya-door-rescue/nurse.wav", "from": 3.45, "to": 4.4 },

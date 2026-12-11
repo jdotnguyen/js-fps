@@ -86,15 +86,19 @@ At rest and while walking on a flat floor, the blade's tip SHALL NOT sink more t
 - **THEN** it is never more than 2 cm under the floor
 
 ### Requirement: Shots and strikes follow the arm that is drawn
-Her hit shapes SHALL cover the blade arm that is drawn, and her blade's reach SHALL be measured to the blade's drawn tip. The arm SHALL come off under the same rules as any other body's arm.
+Her hit shapes SHALL cover the blade arm that is drawn, and her blade's reach SHALL be measured to the blade's drawn tip. Outside her Episode 4 fights the arm SHALL come off under the same rules as any other body's arm. In her Episode 4 fights her arm, head and legs SHALL NOT come off, and the fight, not her health, SHALL decide when she leaves.
 
 #### Scenario: Hitting the forearm
 - **WHEN** a shot passes through the middle of the drawn left forearm
 - **THEN** it hits her left arm
 
 #### Scenario: Losing the arm
-- **WHEN** her left arm takes enough damage to come off
+- **WHEN** her left arm takes enough damage to come off, outside her Episode 4 fights
 - **THEN** the creature's arm falls as one piece, a wound cap closes her shoulder, and she keeps moving without it
+
+#### Scenario: Sturdy in her fights
+- **WHEN** Jay empties every round he carries into her arm or head during her Episode 4 arm fight
+- **THEN** nothing of her comes off and she does not die
 
 ### Requirement: A failed model does not break her
 If either source model cannot be loaded, the turned body SHALL be replaced by Priya's normal body, or by her stand-in when that is missing too, with one warning logged.

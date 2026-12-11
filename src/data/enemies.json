@@ -58,5 +58,47 @@
       "landing": { "fall": "blade_drop_fall", "sequence": "blade_vent_land" },
       "style": { "spasmInterval": [0.25, 0.8], "spasmDeg": [10, 22], "snapInterval": [0.25, 0.9], "snapScale": 1.5, "overshoot": 0.35, "hitBoost": 1.0, "hitDecay": 1.5, "bladeRaise": 0.45, "settleRate": 3.0, "hitchJolt": 8 }
     }
+  },
+  "priyaArm": {
+    "baseHp": 5000,
+    "walk": 1.2,
+    "lurch": [
+      4,
+      0.8,
+      1.5,
+      3
+    ],
+    "attack": {
+      "range": 1.9,
+      "windup": 0.58,
+      "recover": 0.6,
+      "cooldown": 1.2,
+      "damage": 35,
+      "biteDamage": 0,
+      "grabChance": 0,
+      "grabDps": 0,
+      "side": "L"
+    },
+    "stagger": 0.35,
+    "alertDelay": [
+      0.1,
+      0.2
+    ],
+    "wanderRadius": 0,
+    "body": {
+      "partHp": {
+        "head": 5,
+        "upperArm_L": 5,
+        "foreArm_L": 5,
+        "upperArm_R": 5,
+        "foreArm_R": 5,
+        "thigh_L": 5,
+        "shin_L": 5,
+        "thigh_R": 5,
+        "shin_R": 5,
+        "torso": 5
+      },
+      "poise": 60
+    }
   }
 }

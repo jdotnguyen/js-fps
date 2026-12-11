@@ -1,0 +1,43 @@
+{
+  "id": "U13",
+  "name": "Service Corridors",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0a1114",
+    "fogDensity": 0.02,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [36, 5.6, -20]
+  },
+  "layout": {
+    "cells": [[9, -7], [10, -7], [11, -7], [12, -7], [13, -7], [9, -6], [13, -6], [8, -5], [9, -5], [13, -5], [9, -4], [13, -4], [9, -3], [10, -3], [11, -3], [12, -3], [13, -3]],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_panel", "wall_plain"],
+    "ceiling": "ceiling_pipes",
+    "fixtures": [[8, -5], [11, -7], [13, -5], [11, -3]]
+  },
+  "lights": [
+    { "id": "ud_u13_west", "slot": 0, "pattern": "steady", "color": "#cfe6ee", "intensity": 7, "range": 9, "shadow": true },
+    { "id": "ud_u13_north", "slot": 1, "pattern": "flicker", "color": "#cfe6ee", "intensity": 5, "range": 9, "shadow": false },
+    { "id": "ud_u13_east", "slot": 2, "pattern": "steady", "color": "#cfe6ee", "intensity": 5, "range": 9, "shadow": false },
+    { "id": "ud_u13_south", "slot": 3, "pattern": "steady", "color": "#cfe6ee", "intensity": 5, "range": 9, "shadow": false }
+  ],
+  "props": [
+    { "kit": "pipe_run", "pos": [44, 4, -29.4], "params": { "length": 16, "height": 2.7, "paint": "dark", "hung": true } },
+    { "kit": "pipe_run", "pos": [44, 4, -10.6], "params": { "length": 16, "height": 2.7, "paint": "teal", "hung": true } },
+    { "kit": "crate_stack", "pos": [53.3, 4, -26.6], "rot": 0 },
+    { "kit": "crate_stack", "pos": [34.7, 4, -13.4], "rot": 90 }
+  ],
+  "anchors": [
+    { "id": "ud_ring_nw", "pos": [36, 4, -28], "yaw": 0 },
+    { "id": "ud_ring_ne", "pos": [52, 4, -28], "yaw": 0 },
+    { "id": "ud_ring_se", "pos": [52, 4, -12], "yaw": 0 },
+    { "id": "ud_ring_sw", "pos": [36, 4, -12], "yaw": 0 }
+  ]
+}
