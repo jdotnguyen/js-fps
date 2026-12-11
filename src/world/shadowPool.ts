@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { LightSlotKind } from './kit/types.ts';
-import type { PooledSlot } from './lightPool.ts';
+import { LIGHT_DECAY, type PooledSlot } from './lightPool.ts';
 import { pauseShadow } from '../render/shadowMapKeep.ts';
 import type { ShadowCaster } from '../render/shadowCasters.ts';
 import { cookieTexture } from '../render/cookies.ts';
@@ -29,6 +29,8 @@ export const SHADOW_HOLD = 0.5;
 export const SHADOW_FADE = 0.2;
 /** A fan pattern's turn rate (rad/s). */
 export const FAN_SPIN = 2.4;
+/** Nearest caster a shadow map sees, for a slot that sets no `optics.near` (m). */
+const SHADOW_NEAR = 0.1;
 /** How far below the fixture a shadow spot aims (m). */
 const AIM_DROP = 4;
 
@@ -516,7 +518,13 @@ export class ShadowPool {
     const cone = SHADOW_CONES[slot.kind ?? 'ceiling'];
     const l = s.light;
     l.angle = THREE.MathUtils.degToRad(slot.cone ?? cone.angle);
-    l.penumbra = cone.penumbra;
+    l.penumbra = slot.optics?.penumbra ?? cone.penumbra;
+    l.decay = slot.optics?.decay ?? LIGHT_DECAY;
+    const near = slot.optics?.near ?? SHADOW_NEAR;
+    if (l.shadow.camera.near !== near) {
+      l.shadow.camera.near = near;
+      l.shadow.camera.updateProjectionMatrix();
+    }
     l.shadow.bias = cone.bias;
     l.shadow.normalBias = cone.normalBias;
     l.shadow.radius = cone.radius;

@@ -17,7 +17,7 @@ import { MAP_DECK_H, type MapModel, type MapState, type MapStation } from '../ui
 import { MapScreen } from '../ui/mapScreen.ts';
 import { NavPulse } from '../ui/navPulse.ts';
 import { ObjectiveTracker, type Flags, type LooseBus } from '../ui/objectives.ts';
-import { buildRoomAdjacency, resolveWorldMarker, type CompassObjectiveInput, type RoomAdjacency, type WorldMarkerResult } from '../ui/wayfinding.ts';
+import { buildRoomAdjacency, guidesShown, resolveWorldMarker, type CompassObjectiveInput, type RoomAdjacency, type WorldMarkerResult } from '../ui/wayfinding.ts';
 import type { Level } from '../world/level.ts';
 import { Supplies } from './supplies.ts';
 import { HighlightOverlay, highlightCentre, type HighlightEntry, type HighlightSource } from '../render/highlightOverlay.ts';
@@ -65,6 +65,8 @@ export interface GuidanceDeps {
   objectives: ObjectiveTable;
   barkLines: readonly BarkLine[];
   speech: GuidanceSpeech | null;
+  /** Says a hint that has a way of its own to be said (Giles's, from his hiding place in the Conservatory); false: as any other. */
+  sayHint?: (id: string) => boolean;
   /** Head position of a speaker for positional voices (squadmates), or null. */
   speakerAt?: (speaker: string) => { x: number; y: number; z: number } | null;
   nav: () => Navigator | null;
@@ -83,6 +85,8 @@ export interface GuidanceDeps {
   sceneRunning?: (room: string) => boolean;
   /** A squadmate is held by a scripted scene: no hurt grunt or call for help from him (squad-hit-reactions D10). */
   mateScripted?: (id: string) => boolean;
+  /** The `objectiveMarkers` setting; absent: on. */
+  objectiveMarkers?: () => boolean;
   /** On rails (letterbox bars): hide the compass, objective list, and world markers. */
   onRails?: () => boolean;
   openMap: () => void;
@@ -196,7 +200,7 @@ export class Guidance {
     this.hints = new HintDirector({
       active: () => this.tracker.active(),
       delays: () => d.preset().hintDelay,
-      speech: { speaking, say: (id) => say(id, lineSpeaker.get(id)) },
+      speech: { speaking, say: (id) => void (d.sayHint?.(id) || say(id, lineSpeaker.get(id))) },
       blocked: () => d.mode() !== 'playing' || d.busy() || this.barks.inCombat || !d.player.alive(),
       distance: (o) => this.distanceTo(o),
       onPulse: (o) => this.firePulse(o),
@@ -330,6 +334,7 @@ export class Guidance {
     const playing = this.d.mode() === 'playing' && !this.mapOpen && !rails;
     this.hud.update(frameDt, playing);
     const active = playing ? this.tracker.active() : [];
+    const shown = guidesShown(playing, this.spotlight, this.d.objectiveMarkers?.() ?? true);
     const feet = this.d.player.feet();
     const yaw = this.d.player.yaw();
     const compassItems: CompassObjectiveInput[] = [];
@@ -339,7 +344,7 @@ export class Guidance {
       const pos = this.targetOf(o);
       if (!pos) continue;
       compassItems.push({ id: o.id, pos, required: o.required });
-      if (!this.spotlight) {
+      if (shown.markers) {
         const m = resolveWorldMarker(o.id, o.required, playerRoom, feet, this.targetRoomsOf(o, pos), pos, this.adjacency);
         if (m) {
           // The tether ends on the glowing object itself (the first still glowing), not on the anchor point above the floor.
@@ -351,9 +356,9 @@ export class Guidance {
         }
       }
     }
-    this.updateHighlights(playing && !this.spotlight, active, playerRoom);
-    this.compass.update(playing, feet, yaw, compassItems);
-    this.worldMarkers.update(playing && !this.spotlight, this.d.camera ?? null, markerItems);
+    this.updateHighlights(shown.glow, active, playerRoom);
+    this.compass.update(shown.compass, feet, yaw, compassItems);
+    this.worldMarkers.update(shown.markers, this.d.camera ?? null, markerItems);
   }
 
   /** What a `prop:` or `pickup:` highlight draws, with the room it is in; null when nothing is there to glow. */

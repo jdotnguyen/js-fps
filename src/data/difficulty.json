@@ -5,7 +5,7 @@
     "playerDamageTaken": 0.5, "enemyHp": 0.75, "enemyLurchInterval": 1.4,
     "startReserve": { "pistol": 48, "shells": 12 },
     "dropChance": { "ammo": 0.8, "health": 0.25 },
-    "medPackHeal": 50, "grabMashCount": 4, "squadDamage": 1.3, "squadAccuracy": 0.6, "squadDamageTaken": 0.7,
+    "medPackHeal": 50, "grabMashCount": 4, "squadDamage": 1.3, "squadAccuracy": 0.6, "squadDamageTaken": 0.7, "stalkerHearing": 0.6,
     "hintDelay": [20, 40], "checkpointHeal": 100,
     "bleedOutTime": 30, "reviveHp": 60, "revivesPerCheckpoint": null, "medicDownedTime": 6
   },
@@ -15,7 +15,7 @@
     "playerDamageTaken": 1.0, "enemyHp": 1.0, "enemyLurchInterval": 1.0,
     "startReserve": { "pistol": 36, "shells": 8 },
     "dropChance": { "ammo": 0.55, "health": 0.15 },
-    "medPackHeal": 40, "grabMashCount": 6, "squadDamage": 1.0, "squadAccuracy": 0.5, "squadDamageTaken": 0.85,
+    "medPackHeal": 40, "grabMashCount": 6, "squadDamage": 1.0, "squadAccuracy": 0.5, "squadDamageTaken": 0.85, "stalkerHearing": 1.0,
     "hintDelay": [45, 90], "checkpointHeal": 70,
     "bleedOutTime": 20, "reviveHp": 40, "revivesPerCheckpoint": 3, "medicDownedTime": 10
   },
@@ -25,7 +25,7 @@
     "playerDamageTaken": 1.4, "enemyHp": 1.25, "enemyLurchInterval": 0.8,
     "startReserve": { "pistol": 24, "shells": 4 },
     "dropChance": { "ammo": 0.35, "health": 0.08 },
-    "medPackHeal": 30, "grabMashCount": 9, "squadDamage": 0.8, "squadAccuracy": 0.4, "squadDamageTaken": 1.15,
+    "medPackHeal": 30, "grabMashCount": 9, "squadDamage": 0.8, "squadAccuracy": 0.4, "squadDamageTaken": 1.15, "stalkerHearing": 1.15,
     "hintDelay": [90, 180], "checkpointHeal": 50,
     "bleedOutTime": 12, "reviveHp": 25, "revivesPerCheckpoint": 1, "medicDownedTime": 15
   }

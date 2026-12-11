@@ -15,7 +15,9 @@
               { "do": "wait", "s": 0.4 },
               { "do": "say", "line": "cons_giles_walk_01" },
               { "do": "wait", "s": 2.5 },
-              { "do": "say", "line": "cons_okafor_walk_01" }
+              { "do": "say", "line": "cons_okafor_walk_01" },
+              { "do": "wait", "s": 0.8 },
+              { "do": "say", "line": "cons_giles_tank_01" }
             ]
           }
         ]

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { WHISPERS, Whispers, type WhisperInput } from './whispers.ts';
 
 // ep03-conservatory-overhaul D10, spec conservatory "Giles whispers hints": the Stalker turning toward the player close
-// by, the mist about to end, and the player on the walkway near it each draw a whisper, never more often than a minimum
+// by, its warning at a noise, and the player on the walkway near it each draw a whisper, never more often than a minimum
 // interval.
 
 const STALKER = { x: 0, y: 30.8, z: 0 };
@@ -13,7 +13,7 @@ const base = (over: Partial<WhisperInput> = {}): WhisperInput => ({
   stalkerYaw: Math.PI,
   player: { x: 0, y: 30.8, z: 8 },
   playerOnWalkway: false,
-  mistRemaining: 0,
+  warning: false,
   hunting: false,
   ...over,
 });
@@ -36,9 +36,10 @@ test('the Stalker turning to face the player within 10 m draws one "turn", not o
   assert.deepEqual(run(far, 3, (t) => base({ stalkerYaw: t < 1 ? Math.PI : 0, player: { x: 0, y: 30.8, z: 10.5 } })), []);
 });
 
-test('the mist about to end draws "mist" once as it crosses 3 s left', () => {
+test('its warning draws "still" once, at once, even inside the gap after another whisper', () => {
   const w = new Whispers();
-  assert.deepEqual(run(w, 15, (t) => base({ player: null, mistRemaining: Math.max(0, 15 - t) })), ['mist']);
+  w.said();
+  assert.deepEqual(run(w, 2.5, () => base({ warning: true, hunting: true })), ['still']);
 });
 
 test('the player on the walkway within 12 m of the Stalker draws "walkway", gated by its interval', () => {
@@ -67,9 +68,9 @@ test('"clear" follows a close call once the Stalker is well off and not hunting'
 
 // Playtest bug 10: a whisper that waited behind a story line is asked again before it is said.
 test('a whisper still holds only while what it warns of is so', () => {
-  const base: WhisperInput = { stalker: { x: 0, y: 0, z: 0 }, stalkerYaw: 0, player: { x: 0, y: 0, z: 5 }, playerOnWalkway: false, mistRemaining: 2, hunting: false };
-  assert.equal(Whispers.holds('mist', base), true);
-  assert.equal(Whispers.holds('mist', { ...base, mistRemaining: 0 }), false, "the mist's gone: no \"Mist's dying\"");
+  const base: WhisperInput = { stalker: { x: 0, y: 0, z: 0 }, stalkerYaw: 0, player: { x: 0, y: 0, z: 5 }, playerOnWalkway: false, warning: true, hunting: false };
+  assert.equal(Whispers.holds('still', base), true);
+  assert.equal(Whispers.holds('still', { ...base, warning: false }), false, 'it has gone back to its loop');
   assert.equal(Whispers.holds('turn', base), true, 'facing him at 5 m');
   assert.equal(Whispers.holds('turn', { ...base, stalkerYaw: Math.PI }), false, 'turned away');
   assert.equal(Whispers.holds('walkway', { ...base, playerOnWalkway: true }), true);

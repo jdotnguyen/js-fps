@@ -71,6 +71,9 @@ const SQUAD_BEHAVIOURS: MotionRequest[] = [
   { look: 'okafor', source: `task:${REVIVE_TASK}`, pose: 'kneel_revive' },
   { look: 'okafor', source: 'squad:downed', pose: 'squad_downed' },
   { look: 'giles', source: 'squad:downed', pose: 'squad_downed' },
+  // Hiding from the Conservatory's Stalker (ep03-conservatory-blackout D9).
+  { look: 'giles', source: 'squad:shadow', pose: 'crouchWork' },
+  { look: 'giles', source: 'squad:shadow', pose: 'crouchWalk' },
   ...squadReactions(),
 ];
 
@@ -161,7 +164,7 @@ test('cast motion coverage: every row of the D11 scene table is gathered, with s
 
 test('cast motion coverage: a landed character fails when one of its D11 scene variants is removed', () => {
   const base = sharedMotionProfiles();
-  const clips = { idle: 'idle', talk: 'idle_talk', walk: 'walk', work: 'kneel_fix', drink: 'idle', aimPistol: 'pistol_idle', stumble: 'stumble', limpL: 'limp_L', limpR: 'limp_R' };
+  const clips = { idle: 'idle', talk: 'idle_talk', walk: 'walk', work: 'kneel_fix', drink: 'idle', aimPistol: 'pistol_idle', stumble: 'stumble', limpL: 'limp_L', limpR: 'limp_R', crouchWalk: 'crouch_walk' };
   const holds = { stand: 'idle', lean_back: 'idle', crouch: 'idle', kneel: 'idle' };
   const variants = Object.fromEntries(
     SCENE_VARIANTS['giles']!.map((id) => [id, { when: { flag: id } }]),

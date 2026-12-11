@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ControlledLight } from '../render/lights.ts';
-import type { LightSlotKind } from './kit/types.ts';
+import type { FillFallback, LightOptics, LightSlotKind } from './kit/types.ts';
 import type { CookieKind } from '../render/cookies.ts';
 
 /** A claimed light slot that can borrow one of the pooled lights. */
@@ -24,12 +24,17 @@ export interface PooledSlot {
   /** Half-angle (degrees) of its shadow spot in place of its kind's cone (a siren's narrow beam). A beam never takes a fill light. */
   cone?: number;
   /** With `cone`: a wide cone that takes a fill light when it holds no shadow spot (a grow-light sun on Low). */
-  fill?: boolean;
+  fill?: boolean | FillFallback;
+  /** Its own shadow near plane, falloff and edge (kit LightSlot `optics`). */
+  optics?: LightOptics;
   /** Above 0: ranks ahead of every other opted-in light of its room for a shadow spot (level data `priority`). */
   shadowRank?: number;
   /** Scratch: score used while sorting. */
   score: number;
 }
+
+/** Falloff of a pooled light whose slot sets none: inverse square. */
+export const LIGHT_DECAY = 2;
 
 /** Sort key shared by both pools: nearest first, the current room scored 20 m closer. */
 export function slotScore(slot: PooledSlot, camera: THREE.Vector3): number {
@@ -93,7 +98,12 @@ export class LightPool {
       if (!slot) continue;
       light.position.copy(slot.position);
       light.color.copy(slot.color);
+      if (typeof slot.fill === 'object') {
+        light.color.multiplyScalar(slot.fill.share);
+        if (slot.aim) light.position.addScaledVector(slot.aim, slot.fill.ahead);
+      }
       light.distance = slot.range;
+      light.decay = slot.optics?.decay ?? LIGHT_DECAY;
       slot.item.light = light;
       this.bound.set(light, slot);
     }

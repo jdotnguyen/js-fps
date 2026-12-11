@@ -18,6 +18,8 @@ const presetShape = {
   /** Scales enemy damage to squadmates (squad-hit-reactions D11); `squadDamage` is their outgoing damage. */
   squadDamageTaken: numRange(0, 3),
   squadAccuracy: numRange(0, 1),
+  /** Scales how far a blind Stalker hears the player's steps (ep03-conservatory-blackout D6). */
+  stalkerHearing: numRange(0, 3),
   hintDelay: arr(num),
   checkpointHeal: numRange(0, 100),
   bleedOutTime: numRange(1, 300),

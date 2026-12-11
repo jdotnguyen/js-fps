@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
+import { ManualCaster, shadowCasters } from '../../render/shadowCasters.ts';
 import { CLEARING_RADIUS, DOME_PADS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, RAMP_WIDTH } from './conservatory.ts';
 import { IMPORTED_PROPS } from './importedProps.ts';
 import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } from './types.ts';
@@ -25,7 +26,10 @@ import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } fro
  * one `InstancedMesh` per material, sharing the loaded model's geometry, so instances add no geometry bytes. Each frame
  * the view decides which plants draw at full detail: canopy trees past `LOD` distance switch to a cheaper copy (thinned,
  * enlarged leaf cards and no branches), and mid and undergrowth plants past their cull distance are not drawn (they
- * shrink away over the last metres rather than pop). Only canopy trunks collide; the rest is not solid. Without the
+ * shrink away over the last metres rather than pop). Every plant drawn casts into the room's shadow lights, and the light
+ * a forest keeps from its floor is baked: each layer lays one soft dark sheet over the ground, painted from where its
+ * plants stand (`bakeGroundShade`), and its plants darken toward their roots (`applyRootShade`), on every quality tier,
+ * so plants sit in the ground where no shadow light reaches. Only canopy trunks collide; the rest is not solid. Without the
  * models (headless, or a model that failed to load) the plants draw as grey stand-in boxes with the same colliders.
  */
 
@@ -65,6 +69,10 @@ export interface ScatterLayer {
   /** Not drawn past this distance of the view (Infinity: always). */
   cull: number;
   castShadow: boolean;
+  /** Baked shade on the ground: leaf dapple under the crown and a dark pool round the foot (radii x the plant's own). */
+  shade: { crown: number; crownRadius: number; foot: number; footRadius: number; texels: number };
+  /** Plants darken toward the ground: `floor` of their colour at it, all of it `height` metres up. */
+  roots: { floor: number; height: number };
 }
 
 /** The least walkable gap between two trunk colliders (m): room to walk between trees (D5). */
@@ -87,6 +95,8 @@ export const SCATTER_LAYERS: Readonly<Record<ScatterLayerId, ScatterLayer>> = {
     lod: 26,
     cull: Infinity,
     castShadow: true,
+    shade: { crown: 0.5, crownRadius: 1, foot: 0.65, footRadius: 1.7, texels: 384 },
+    roots: { floor: 0.4, height: 1.5 },
   },
   mid: {
     kinds: [
@@ -98,7 +108,9 @@ export const SCATTER_LAYERS: Readonly<Record<ScatterLayerId, ScatterLayer>> = {
     solid: false,
     lod: Infinity,
     cull: 38,
-    castShadow: false,
+    castShadow: true,
+    shade: { crown: 0, crownRadius: 1, foot: 0.5, footRadius: 1.25, texels: 512 },
+    roots: { floor: 0.35, height: 0.7 },
   },
   undergrowth: {
     kinds: [
@@ -110,7 +122,9 @@ export const SCATTER_LAYERS: Readonly<Record<ScatterLayerId, ScatterLayer>> = {
     solid: false,
     lod: Infinity,
     cull: 24,
-    castShadow: false,
+    castShadow: true,
+    shade: { crown: 0, crownRadius: 1, foot: 0.45, footRadius: 1.05, texels: 512 },
+    roots: { floor: 0.35, height: 0.4 },
   },
 };
 
@@ -247,14 +261,20 @@ export function clearance(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind'
   return zone?.clear ? Math.max(collider, (layer.kinds[pl.kind]!.trunk?.roots ?? 0) * pl.scale) : collider;
 }
 
+/** A tree's crown centre from its trunk's foot, turned by the plant's yaw (as Object3D.rotation.y). */
+function crownCentre(t: NonNullable<ScatterKind['trunk']>, pl: Pick<ScatterPlacement, 'scale' | 'x' | 'z' | 'rot'>): { x: number; z: number } {
+  return {
+    x: pl.x + (-t.foot[0] * Math.cos(pl.rot) - t.foot[1] * Math.sin(pl.rot)) * pl.scale,
+    z: pl.z + (t.foot[0] * Math.sin(pl.rot) - t.foot[1] * Math.cos(pl.rot)) * pl.scale,
+  };
+}
+
 /** How far from the scatter's centre a canopy tree reaches: its limbs below head height, and its crown (0 without a trunk). */
 export function treeReach(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale' | 'x' | 'z' | 'rot'>): { limbs: number; crown: number } {
   const t = layer.kinds[pl.kind]!.trunk;
   if (!layer.solid || !t) return { limbs: 0, crown: 0 };
-  // The crown's centre from the trunk's foot, turned by the plant's yaw (as Object3D.rotation.y).
-  const cx = pl.x + (-t.foot[0] * Math.cos(pl.rot) - t.foot[1] * Math.sin(pl.rot)) * pl.scale;
-  const cz = pl.z + (t.foot[0] * Math.sin(pl.rot) - t.foot[1] * Math.cos(pl.rot)) * pl.scale;
-  return { limbs: Math.hypot(pl.x, pl.z) + t.limbs * pl.scale, crown: Math.hypot(cx, cz) + t.crown * pl.scale };
+  const c = crownCentre(t, pl);
+  return { limbs: Math.hypot(pl.x, pl.z) + t.limbs * pl.scale, crown: Math.hypot(c.x, c.z) + t.crown * pl.scale };
 }
 
 /** True when two plants are far enough apart: the layer's spacing, and for trunks the walkable gap between colliders. */
@@ -320,6 +340,61 @@ export function scatterPlacements(spec: ScatterSpec): ScatterPlacement[] {
     add(pl);
   }
   return out;
+}
+
+/** The ground a layer shades, painted from above: `data` is how much light it takes (0-255), row 0 at +z. */
+export interface GroundShade {
+  /** Half the side of the square it covers, round the scatter's origin (m). */
+  half: number;
+  texels: number;
+  data: Uint8Array;
+}
+
+/** Size of a patch of light between leaves in the baked shade (m). */
+const DAPPLE = 0.55;
+
+/** Paint a layer's baked shade (its `shade`) from its plants. Overlapping pools multiply, so a thicket never goes black. */
+export function bakeGroundShade(spec: Pick<ScatterSpec, 'layer' | 'rMax'>, placements: readonly ScatterPlacement[]): GroundShade {
+  const layer = SCATTER_LAYERS[spec.layer];
+  const { crown, crownRadius, foot, footRadius, texels } = layer.shade;
+  const half = spec.rMax + 1.5;
+  const cell = (half * 2) / texels;
+  const light = new Float32Array(texels * texels).fill(1);
+  // Leaf dapple: smooth noise over `DAPPLE` m cells, pushed toward patches of light and shade.
+  const rng = new Rng('foliage:dapple');
+  const side = Math.ceil((half * 2) / DAPPLE) + 2;
+  const noise = Float32Array.from({ length: side * side }, () => rng.next());
+  const dapple = (i: number, j: number): number => {
+    const u = (i * cell) / DAPPLE;
+    const v = (j * cell) / DAPPLE;
+    const a = Math.floor(u);
+    const b = Math.floor(v);
+    const fu = u - a;
+    const fv = v - b;
+    const at = (p: number, q: number): number => noise[(b + q) * side + a + p]!;
+    return THREE.MathUtils.smoothstep((at(0, 0) * (1 - fu) + at(1, 0) * fu) * (1 - fv) + (at(0, 1) * (1 - fu) + at(1, 1) * fu) * fv, 0.3, 0.7);
+  };
+  const pool = (x: number, z: number, r: number, strength: number, leaves = false): void => {
+    if (strength <= 0 || r <= 0) return;
+    const col = (v: number): number => (v + half) / cell - 0.5;
+    const row = (v: number): number => (half - v) / cell - 0.5;
+    for (let j = Math.max(0, Math.ceil(row(z + r))); j <= Math.min(texels - 1, Math.floor(row(z - r))); j++) {
+      for (let i = Math.max(0, Math.ceil(col(x - r))); i <= Math.min(texels - 1, Math.floor(col(x + r))); i++) {
+        const k = 1 - ((i - col(x)) ** 2 + (j - row(z)) ** 2) * ((cell * cell) / (r * r));
+        if (k > 0) light[j * texels + i]! *= 1 - strength * (leaves ? Math.min(1, k * 1.6) * dapple(i, j) : k * k);
+      }
+    }
+  };
+  for (const pl of placements) {
+    const kind = layer.kinds[pl.kind]!;
+    const t = kind.trunk;
+    pool(pl.x, pl.z, (t?.roots ?? kind.radius) * pl.scale * footRadius, foot);
+    if (t) {
+      const c = crownCentre(t, pl);
+      pool(c.x, c.z, t.crown * pl.scale * crownRadius, crown, true);
+    }
+  }
+  return { half, texels, data: Uint8Array.from(light, (v) => Math.round((1 - v) * 255)) };
 }
 
 /** The trunk colliders of a canopy layer (piece space; feet at y 0). */
@@ -499,12 +574,40 @@ export function applyNearDissolve(m: THREE.Material): void {
 }
 
 /**
- * The material a scatter draws a plant part with. Blended leaves (the trees') draw alpha-tested here: instances are
- * never sorted, and the cut-out casts dappled shadow. Every cut-out material is the scatter's own copy, dissolving near
- * the camera; opaque materials (trunks) stay shared and untouched, since a discard would cost them early depth rejection.
+ * Darken an instanced plant toward the ground it stands in (the scatter's y 0): `floor` of its colour there, all of it
+ * `height` metres up. Applying it twice does nothing.
  */
-export function scatterMaterial(m: THREE.Material, copies: Map<THREE.Material, THREE.Material>): THREE.Material {
-  if (!m.transparent && !(m.alphaTest > 0)) return m;
+export function applyRootShade(m: THREE.Material, roots: ScatterLayer['roots']): void {
+  if (m.userData['rootShade'] === true) return;
+  m.userData['rootShade'] = true;
+  const prevCompile = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prevCompile.call(m, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vRootHeight;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+	#ifdef USE_INSTANCING
+	vRootHeight = ( instanceMatrix * vec4( transformed, 1.0 ) ).y;
+	#else
+	vRootHeight = 1000.0;
+	#endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vRootHeight;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+	diffuseColor.rgb *= mix( ${roots.floor.toFixed(3)}, 1.0, smoothstep( 0.0, ${roots.height.toFixed(3)}, vRootHeight ) );`);
+  };
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${prevKey()}|root-shade:${roots.floor}:${roots.height}`;
+  m.needsUpdate = true;
+}
+
+/**
+ * The material a scatter draws a plant part with. Blended leaves (the trees') draw alpha-tested here: instances are
+ * never sorted, and the cut-out casts dappled shadow. Every material is the scatter's own copy, darkened toward the
+ * ground; cut-outs also dissolve near the camera, but opaque ones (trunks) do not, since a discard would cost them early
+ * depth rejection.
+ */
+export function scatterMaterial(m: THREE.Material, copies: Map<THREE.Material, THREE.Material>, roots: ScatterLayer['roots']): THREE.Material {
   let c = copies.get(m);
   if (!c) {
     c = m.clone();
@@ -514,7 +617,8 @@ export function scatterMaterial(m: THREE.Material, copies: Map<THREE.Material, T
       c.depthWrite = true;
       c.alphaTest = 0.3;
     }
-    applyNearDissolve(c);
+    if (c.alphaTest > 0) applyNearDissolve(c);
+    applyRootShade(c, roots);
     copies.set(m, c);
   }
   return c;
@@ -577,7 +681,7 @@ const foliageScatterPiece: PieceDef = {
     g.name = `foliage_scatter:${spec.layer}`;
     g.userData.dynamic = true;
     const solidCopies = new Map<THREE.Material, THREE.Material>();
-    const solid = (m: THREE.Material): THREE.Material => scatterMaterial(m, solidCopies);
+    const solid = (m: THREE.Material): THREE.Material => scatterMaterial(m, solidCopies, layer.roots);
 
     // Per kind and plant: who draws it, near and far.
     interface Slot { near: Batch; far: Batch | null; list: ScatterPlacement[] }
@@ -610,6 +714,18 @@ const foliageScatterPiece: PieceDef = {
         });
       });
     });
+
+    if (placements.length) g.add(groundShadeMesh(bakeGroundShade(spec, placements)));
+
+    // Cached shadow maps redraw when the plants drawn change: each sort swaps near and far copies and drops distant plants.
+    const caster = new ManualCaster((out) => {
+      if (!g.visible || !g.parent) return false;
+      g.getWorldPosition(out.center);
+      out.radius = spec.rMax + 8;
+      return true;
+    });
+    g.userData['shadowCaster'] = caster; // The registry holds it weakly.
+    if (layer.castShadow) shadowCasters.add(caster);
 
     // Sort plants near/far for a view point (piece space); null draws everything at full detail.
     const m = new THREE.Matrix4();
@@ -653,12 +769,38 @@ const foliageScatterPiece: PieceDef = {
       if (local.distanceToSquared(last) < RESORT_STEP * RESORT_STEP) return;
       last.copy(local);
       sort(local);
+      caster.bump();
     });
 
     b.dynamic(g);
     return b.build();
   },
 };
+
+/** Height of the shade sheet over the ground (m): above a path's kerb stones, which would stand out of it as bright lines. */
+const SHADE_LIFT = 0.08;
+
+/** A layer's baked shade as one sheet over the ground. Black under fog blends to exactly the fogged floor, darkened. */
+function groundShadeMesh(shade: GroundShade): THREE.Mesh {
+  const rg = new Uint8Array(shade.data.length * 2);
+  shade.data.forEach((v, i) => (rg[i * 2 + 1] = v)); // alphaMap reads green
+  const map = new THREE.DataTexture(rg, shade.texels, shade.texels, THREE.RGFormat);
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ name: 'foliage_ground_shade', color: 0x000000, alphaMap: map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const geo = new THREE.CircleGeometry(shade.half, 64).rotateX(-Math.PI / 2).translate(0, SHADE_LIFT, 0);
+  geo.userData['scatterOwned'] = true;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'foliage_scatter:ground_shade';
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.userData['noShadow'] = true;
+  mesh.userData['skipGtao'] = true;
+  mesh.userData.dynamic = true;
+  return mesh;
+}
 
 function setCount(im: THREE.InstancedMesh, n: number): void {
   im.count = n;
@@ -669,14 +811,19 @@ function setCount(im: THREE.InstancedMesh, n: number): void {
 }
 
 /**
- * Free what a built scatter owns (its far leaf copies, stand-in boxes and instance buffers); the shared model geometry
+ * Free what a built scatter owns (its far leaf copies, stand-in boxes, ground shade and instance buffers); the shared model geometry
  * stays with the registry. `Level.dispose` frees the same through its own sweep.
  */
 export function disposeScatter(root: THREE.Object3D): void {
   root.traverse((o) => {
-    if (!(o instanceof THREE.InstancedMesh)) return;
+    if (!(o instanceof THREE.Mesh)) return;
     if (o.geometry.userData['scatterOwned'] === true) o.geometry.dispose();
-    o.dispose();
+    if (o instanceof THREE.InstancedMesh) o.dispose();
+    else {
+      const mat = o.material as THREE.MeshBasicMaterial;
+      mat.alphaMap?.dispose();
+      mat.dispose();
+    }
   });
 }
 

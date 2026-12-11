@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { createSeabed, vnoise } from '../../render/fx/seabed.ts';
 import { liftShaftHeadPiece, natureSpeakerPiece } from './conservatoryDressing.ts';
-import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
+import { at, cylinderBetween, MergeBuilder, rounded } from './geom.ts';
 import { lathe } from './shapes.ts';
-import { PieceBuilder, numParam, strParam, type BoxSpec, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
+import { PieceBuilder, numParam, strParam, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
 
 /**
  * Episode 3 Conservatory: the 60 m ocean-glass arboretum dome (`conservatory_dome`, openspec ep03-conservatory-overhaul
@@ -17,7 +17,8 @@ import { PieceBuilder, numParam, strParam, type BoxSpec, type PieceDef, type Sur
  * - the forest floor 1.2 m below (soil, with stone paths and a clearing), reached by five stepped ramps (south entry,
  *   lift lobby, console, tank, north exit). The walkway is higher than a jump reaches, so the ramps are the way back up;
  * - a handrail that looks 1 m tall but collides only as a low kerb a standing jump clears (D4);
- * - machinery standing on raised concrete pads, each joined to the east-west path by a stone spur (D15);
+ * - raised concrete pads for the machinery, each joined to the east-west path by a stone spur (D15); the machines
+ *   themselves are pieces of their own (`conservatoryMachines.ts`), their colliders are here;
  * - a glass ring: a 4.5 m knee wall of clear panes over solid waist panels, with a solid band where it meets the glass cap
  *   (crown at 28 m). The bays beside the doorways are solid, and `LIFT 01`'s closed doors fill the lobby's bay (D15);
  * - outside it, a rock shelf a few metres below the deck, lit by 10 `exterior-lamp` floodlights with built beams, and 8
@@ -63,26 +64,52 @@ const RAMP_STEPS = 8;
 export const DOME_SEGMENTS = 48;
 /** Radius of the clearing's stone floor around the dome centre. */
 export const CLEARING_RADIUS = 5.5;
-/** The grow-light sun (D3): its disc's height above the walkway (over the canopy, under the oculus), radius and cone. */
-export const SUN_Y = 24;
+/**
+ * The grow-light sun (D3): its disc's centre (piece space), over the canopy and under the cap, and its radius. It hangs
+ * well off the dome's middle, so its light crosses the forest: trunks get a lit and a dark side, and the trees' shadows
+ * fall across the paths instead of under their own crowns.
+ */
+export const SUN_AT: Vec3 = [14, 21.5, -5];
 export const SUN_RADIUS = 1.8;
-/** Half-angle (degrees) of the sun's shadow cone: the whole forest floor out to the walkway from SUN_Y. */
-export const SUN_CONE = 52;
+/** The floor point the sun looks at, and the half-angle (degrees) of its shadow cone: the whole forest floor from there. */
+export const SUN_AIM: Vec3 = [6, FOREST_FLOOR_Y, -2];
+export const SUN_CONE = 55;
+/**
+ * The dome's shadowed lamps hang 7-25 m from what they light. Nothing stands within `near` of them, and from there the
+ * shadow bias is centimetres, so a bench or a fern shadows the floor. Their reflectors throw light across the whole
+ * floor: it falls off with plain distance, or the far side would be in gloom.
+ */
+export const SUN_OPTICS = { near: 3, decay: 1, penumbra: 0.2 } as const;
+export const SPOT_OPTICS = { near: 1.5, decay: 1 } as const;
+/** On Low the sun shines every way: from this far behind its disc (m), so it does not burn out the crowns beside it. */
+const SUN_FILL = { share: 1.5, ahead: -18 } as const;
 /** The ring fills (D3): shadowless lamps over the walkway, between the doorways, at this height. */
 export const RING_FILL_ANGLES: readonly number[] = [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 330];
 export const RING_FILL_Y = 6.4;
-/** Light slots the dome offers: the sun first, then one per ring fill. */
-export const DOME_LIGHT_SLOTS = 1 + RING_FILL_ANGLES.length;
-/** Fog for an additive material (the mist spray): it fades to nothing with distance instead of toward the fog colour. */
-export const ADDITIVE_FOG_FRAGMENT = /* glsl */ `
-#ifdef USE_FOG
-  #ifdef FOG_EXP2
-    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-  #else
-    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
-  #endif
-  gl_FragColor.rgb *= 1.0 - fogFactor;
-#endif`;
+/**
+ * The two emergency spotlights (ep03-conservatory-blackout D2), over the north and south doors, aimed down the centre
+ * path at each other: dark until the grow lights are cut. `at` is the lamp, `aim` the point of the path it looks at.
+ */
+export const DOME_SPOTS: ReadonlyArray<{ id: 'north' | 'south'; at: Vec3; aim: Vec3 }> = [
+  { id: 'north', at: [0, 6.2, -28.4], aim: [0, FOREST_FLOOR_Y, -9] },
+  { id: 'south', at: [0, 6.2, 28.4], aim: [0, FOREST_FLOOR_Y, 9] },
+];
+/** Half-angle (degrees) of an emergency spot's beam. */
+export const SPOT_CONE = 24;
+/** On Low a spot shines every way: this far out along its beam (m), over the path, and at this share of its strength. */
+const SPOT_FILL = { share: 0.16, ahead: 9 } as const;
+/**
+ * The burning tank's light (ep03-conservatory-blackout D17), out until the blast: over the tank, so the tank itself lights
+ * up, and turned down and across the forest toward the north exit, so every trunk throws its shadow away from the fire.
+ */
+export const TANK_FIRE_AT: Vec3 = [-21, 2.4, -3.8];
+export const TANK_FIRE_AIM: Vec3 = [-17, FOREST_FLOOR_Y, -6];
+export const TANK_FIRE_CONE = 68;
+const TANK_FIRE_OPTICS = { near: 0.7, decay: 1.2, penumbra: 0.35 } as const;
+/** Without a shadow light it shines every way from just ahead of the flames. */
+const TANK_FIRE_FILL = { share: 0.5, ahead: 2 } as const;
+/** Light slots the dome offers: the sun first, then one per ring fill, the two emergency spots, and the tank's fire. */
+export const DOME_LIGHT_SLOTS = 1 + RING_FILL_ANGLES.length + DOME_SPOTS.length + 1;
 /** The dome glass's Fresnel reflection of the lit forest (linear colour), added after the lit colour, and its opacity. */
 export const GLASS_SHEEN_FRAGMENT = /* glsl */ `
 #include <opaque_fragment>
@@ -94,7 +121,7 @@ export interface ConservatoryColliderSpec {
   readonly min: Vec3;
   readonly max: Vec3;
   readonly surface: SurfaceMaterial;
-  /** `conservatory:<kind>[...]`; kinds: floor, path, walkway, wall, kerb, ramp, doorway, pad, console, o2_tank, valve. */
+  /** `conservatory:<kind>[...]`; kinds: floor, path, walkway, wall, kerb, ramp, doorway, pad, console, o2_tank, valve, breaker. */
   readonly tag: string;
 }
 
@@ -153,10 +180,31 @@ const PAD_Y = FOREST_FLOOR_Y + PAD_HEIGHT;
 export const DOME_CONSOLE: { pos: Vec3; yaw: number } = { pos: [20.4, PAD_Y, -3.8], yaw: Math.PI / 2 };
 export const DOME_O2_MANIFOLD: { pos: Vec3; yaw: number } = { pos: [-20.4, PAD_Y, -3.8], yaw: -Math.PI / 2 };
 export const DOME_IRRIGATION_VALVE: { pos: Vec3; yaw: number } = { pos: [6.6, PAD_Y, -3.0], yaw: -Math.PI / 2 };
+/**
+ * The heater's breaker (ep03-conservatory-blackout D3): south of the path, so the player at it looks over its blast shield
+ * and across the path at the tank, 11 m away.
+ */
+export const DOME_BREAKER: { pos: Vec3; yaw: number } = { pos: [-16.2, PAD_Y, 5.75], yaw: Math.PI };
+/** Where the player stands to throw the breaker. */
+export const BREAKER_STAND: Vec3 = [-16.2, PAD_Y, 6.7];
+/** How high the breaker's blast shield stands above its pad: cover to the chest, with the tank in view over it. */
+export const BREAKER_COVER_HEIGHT = 1.05;
+/** The conduit from the breaker to the tank's heater (piece space); it dips under a plate where it crosses the path. */
+export const BREAKER_CONDUIT: readonly Vec3[] = [
+  [-16.5, PAD_Y + 0.14, 5.6],
+  [-17.9, PAD_Y + 0.14, 5.6],
+  [-19.6, FOREST_FLOOR_Y + 0.14, 5.0],
+  [-19.6, FOREST_FLOOR_Y + 0.14, 1.5],
+  [-19.6, FOREST_FLOOR_Y - 0.08, 1.25],
+  [-19.6, FOREST_FLOOR_Y - 0.08, -1.25],
+  [-19.6, FOREST_FLOOR_Y + 0.14, -1.5],
+  [-19.9, PAD_Y + 0.14, -2.4],
+  [-20.2, PAD_Y + 0.5, -2.75],
+];
 
-/** A machinery pad's footprint (piece space) and the x where its stone spur joins it. */
+/** A machinery pad's footprint (piece space) and the x where its stone spur from the east-west path joins it. */
 export interface DomePad extends Rect {
-  readonly id: 'console' | 'tank' | 'valve';
+  readonly id: 'console' | 'tank' | 'valve' | 'breaker';
   readonly spur: number;
 }
 
@@ -165,7 +213,17 @@ export const DOME_PADS: readonly DomePad[] = [
   { id: 'console', minX: 17.4, maxX: 22.3, minZ: -7.5, maxZ: -2.2, spur: 18.8 },
   { id: 'tank', minX: -22.3, maxX: -17.0, minZ: -7.4, maxZ: -2.2, spur: -18.4 },
   { id: 'valve', minX: 5.1, maxX: 7.7, minZ: -4.1, maxZ: -2.0, spur: 6.2 },
+  { id: 'breaker', minX: -17.4, maxX: -13.9, minZ: 4.9, maxZ: 8.0, spur: -14.6 },
 ];
+
+/** The breaker's blast shield (piece space): a plate on the tank's side and one on the west, open where the spur comes in. */
+export function breakerCoverBoxes(): Array<{ min: Vec3; max: Vec3 }> {
+  const top = PAD_Y + BREAKER_COVER_HEIGHT;
+  return [
+    { min: [-17.3, PAD_Y, 5.02], max: [-15.45, top, 5.2] },
+    { min: [-17.3, PAD_Y, 5.2], max: [-17.12, top, 7.5] },
+  ];
+}
 /** The strapped rack for loose gas cylinders on the tank's pad: the first cylinder's place and the pitch to the next. */
 export const CYLINDER_RACK = { x: -20.9, z: -6.45, pitch: 0.5, count: 3 } as const;
 
@@ -264,7 +322,7 @@ export const DOME_PATHS: ReadonlyArray<{ from: readonly [number, number]; to: re
   { from: [22.8, 0], to: [-22.8, 0], width: 2.0 },
   { from: [-8, 21.5], to: [-3.2, 4.4], width: 1.6 },
   // Spurs from the east-west path to the machinery pads.
-  ...DOME_PADS.map((p) => ({ from: [p.spur, -1.0] as const, to: [p.spur, p.maxZ] as const, width: 1.4 })),
+  ...DOME_PADS.map((p) => (p.minZ > 0 ? { from: [p.spur, 1.0] as const, to: [p.spur, p.minZ] as const, width: 1.4 } : { from: [p.spur, -1.0] as const, to: [p.spur, p.maxZ] as const, width: 1.4 })),
 ];
 
 const onPad = (x: number, z: number, margin = 0): boolean => DOME_PADS.some((p) => x > p.minX - margin && x < p.maxX + margin && z > p.minZ - margin && z < p.maxZ + margin);
@@ -313,6 +371,8 @@ function machineryBoxes(): ConservatoryColliderSpec[] {
     place(DOME_CONSOLE, 2.0, 1.25, 1.0, 'conservatory:console'),
     place(DOME_O2_MANIFOLD, 2.4, 2.5, 1.2, 'conservatory:o2_tank'),
     place(DOME_IRRIGATION_VALVE, 0.7, 1.4, 0.7, 'conservatory:valve'),
+    place(DOME_BREAKER, 0.62, 1.1, 0.46, 'conservatory:breaker'),
+    ...breakerCoverBoxes().map((c, i) => ({ min: c.min, max: c.max, surface: 'metal' as const, tag: `conservatory:breaker_cover_${i}` })),
   ];
 }
 
@@ -397,6 +457,7 @@ export function conservatoryDomeWaypoints(): ConservatoryWaypoint[] {
     { id: 'forest_north', ring: 'forest', pos: [0, f, -12] },
     { id: 'console_front', ring: 'forest', pos: [DOME_CONSOLE.pos[0] - 1.6, PAD_Y, DOME_CONSOLE.pos[2]] },
     { id: 'tank_lure', ring: 'forest', pos: [DOME_O2_MANIFOLD.pos[0] + 1.8, PAD_Y, DOME_O2_MANIFOLD.pos[2]] },
+    { id: 'breaker_stand', ring: 'forest', pos: BREAKER_STAND },
   ];
 }
 
@@ -432,7 +493,7 @@ export function conservatoryDomeNavPoints(): Vec3[] {
 
 // ------------------------------------------------------------------ textures
 
-function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, fallback: [number, number, number] = [42, 64, 42]): THREE.Texture {
+export function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, fallback: [number, number, number] = [42, 64, 42]): THREE.Texture {
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = w;
@@ -451,7 +512,7 @@ function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) =
 }
 
 /** Deterministic pseudo-random in [0, 1) for texture painting. */
-function hash(i: number): number {
+export function hash(i: number): number {
   const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
@@ -524,30 +585,6 @@ function makeFlagstoneTexture(): THREE.Texture {
   return tex;
 }
 
-/** A blast mark's alpha: solid in the middle, ragged and fading to nothing at the rim. */
-function makeScorchAlpha(): THREE.Texture {
-  const tex = canvasTex(256, 256, (ctx) => {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, 256, 256);
-    const blot = (x: number, y: number, r: number, a: number): void => {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(255,255,255,${a})`);
-      g.addColorStop(0.62, `rgba(255,255,255,${a * 0.85})`);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    };
-    blot(128, 128, 112, 1);
-    for (let i = 0; i < 26; i++) {
-      const a = hash(i + 17) * Math.PI * 2;
-      const d = 34 + hash(i + 117) * 44;
-      blot(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 14 + hash(i + 217) * 28, 0.45);
-    }
-  }, [255, 255, 255]);
-  tex.colorSpace = THREE.NoColorSpace;
-  return tex;
-}
-
 /** Poured concrete for the machinery pads: cold grey with stains and pits. One tile is 3 m. */
 function makePadTexture(): THREE.Texture {
   const tex = canvasTex(256, 256, (ctx) => {
@@ -594,28 +631,8 @@ function makeGrateTexture(): THREE.Texture {
   return tex;
 }
 
-function makeMistSprayTexture(): THREE.Texture {
-  return canvasTex(128, 256, (ctx) => {
-    ctx.clearRect(0, 0, 128, 256);
-    const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
-    vGrad.addColorStop(0, 'rgba(255,255,255,0)');
-    vGrad.addColorStop(0.18, 'rgba(220,248,255,0.55)');
-    vGrad.addColorStop(0.65, 'rgba(205,240,248,0.28)');
-    vGrad.addColorStop(1, 'rgba(195,235,245,0)');
-    ctx.fillStyle = vGrad;
-    ctx.fillRect(0, 0, 128, 256);
-    ctx.globalCompositeOperation = 'destination-in';
-    const hGrad = ctx.createLinearGradient(0, 0, 128, 0);
-    hGrad.addColorStop(0, 'rgba(255,255,255,0.25)');
-    hGrad.addColorStop(0.5, 'rgba(255,255,255,1)');
-    hGrad.addColorStop(1, 'rgba(255,255,255,0.25)');
-    ctx.fillStyle = hGrad;
-    ctx.fillRect(0, 0, 128, 256);
-  });
-}
-
 /** Painted stencil plate: dark text on a coloured field. */
-function makeLabelTexture(text: string, sub: string, field: string, ink: string): THREE.Texture {
+export function makeLabelTexture(text: string, sub: string, field: string, ink: string): THREE.Texture {
   return canvasTex(256, 96, (ctx) => {
     ctx.fillStyle = field;
     ctx.fillRect(0, 0, 256, 96);
@@ -628,29 +645,6 @@ function makeLabelTexture(text: string, sub: string, field: string, ink: string)
     ctx.fillText(text, 128, 46);
     ctx.font = 'bold 16px ui-monospace, Consolas, monospace';
     ctx.fillText(sub, 128, 76);
-  });
-}
-
-function makeConsoleScreenTexture(stateLabel: string, mistOn: boolean, pressurized: boolean, blasted: boolean): THREE.Texture {
-  return canvasTex(512, 256, (ctx) => {
-    ctx.fillStyle = '#071b16';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.strokeStyle = mistOn ? '#4ce8d0' : '#3ea870';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, 500, 244);
-    ctx.fillStyle = '#b9f5dc';
-    ctx.font = 'bold 26px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('CONSERVATORY CLIMATE & BULKHEAD', 24, 44);
-    ctx.font = 'bold 20px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillStyle = mistOn ? '#4ef2d8' : '#94b8a8';
-    ctx.fillText(`[1] MIST SPRINKLERS: ${mistOn ? 'ACTIVE (WHITE NOISE)' : 'STANDBY'}`, 24, 102);
-    ctx.fillStyle = pressurized ? '#62f088' : '#e8b650';
-    ctx.fillText(`[2] SKYBRIDGE BULKHEAD: ${pressurized ? 'PRIMED' : 'SEALED'}`, 24, 146);
-    ctx.fillStyle = blasted ? '#ff5538' : pressurized ? '#ff9d3b' : '#657a70';
-    ctx.fillText(`[3] O2 HEATER MANIFOLD: ${blasted ? 'RUPTURED' : pressurized ? 'PURGE READY' : 'LOCKED'}`, 24, 190);
-    ctx.fillStyle = '#d8eee4';
-    ctx.font = 'bold 17px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText(stateLabel, 24, 230);
   });
 }
 
@@ -718,7 +712,7 @@ const conservatoryDomePiece: PieceDef = {
     const grateTex = makeGrateTexture();
     const grateMat = new THREE.MeshStandardMaterial({ name: 'cons_grate', map: grateTex, roughness: 0.55, metalness: 0.7 });
     const soilMat = new THREE.MeshStandardMaterial({ name: 'cons_soil', map: makeSoilTexture(), roughness: 0.95, metalness: 0 });
-    const stoneMat = new THREE.MeshStandardMaterial({ name: 'cons_stone', map: makeFlagstoneTexture(), roughness: 0.82, metalness: 0.02 });
+    const stoneMat = new THREE.MeshStandardMaterial({ name: 'cons_stone', map: makeFlagstoneTexture(), color: 0xb9b3a4, roughness: 0.82, metalness: 0.02 });
     const glassMat = new THREE.MeshStandardMaterial({
       name: 'cons_glass',
       // Near-black and almost clear: the pane adds no colour of its own, so the water beyond stays black (D15).
@@ -734,8 +728,6 @@ const conservatoryDomePiece: PieceDef = {
     // The band is darker than the waist panels: the dome's lamps hang beside it and burn a pale one out.
     const bandMat = new THREE.MeshStandardMaterial({ name: 'cons_band', color: 0x272d2b, roughness: 0.75, metalness: 0.2 });
     const padMat = new THREE.MeshStandardMaterial({ name: 'cons_pad', map: makePadTexture(), roughness: 0.9, metalness: 0 });
-    // The glass draws before the volumetric mist, so a whiteout veils the panes as it veils the sea behind them (5.4).
-    glassMat.userData['beforeFog'] = true;
     // Glass against the sea (playtest bug 5): the room has no reflection probe, so the panes add a Fresnel reflection of
     // the warm forest themselves. Seen face-on they stay clear to the sea; only at a slant do they catch a warm
     // sheen and read as glass. It is faint: a strong one turned the black water teal-grey (D15).
@@ -744,22 +736,6 @@ const conservatoryDomePiece: PieceDef = {
     };
     // The sun disc: its emissive strength follows the claimed light (its data's `emissive`, D3).
     const sunMat = new THREE.MeshStandardMaterial({ name: 'cons_sun', color: 0x000000, emissive: 0xfff1d6, emissiveIntensity: 8, roughness: 1, metalness: 0 });
-    const mistConeMat = new THREE.MeshBasicMaterial({
-      color: 0xdaf4fa,
-      map: makeMistSprayTexture(),
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    // Scene fog would mix the additive spray toward the fog colour and so brighten it with distance: in the whiteout the
-    // far cones lit the canopy up as a bright band and showed the trees in front of it as silhouettes (playtest bug 4).
-    // Fogged, the spray fades out instead, like everything else beyond 3-4 m.
-    mistConeMat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', ADDITIVE_FOG_FRAGMENT);
-    };
-
     // 1. Forest floor: soil disc, stone paths and the clearing.
     mb.add(planarUv(new THREE.CircleGeometry(WALKWAY_INNER_RADIUS + 0.05, 96), 4), soilMat, at(0, FOREST_FLOOR_Y, 0, -Math.PI / 2));
     mb.add(planarUv(new THREE.CircleGeometry(CLEARING_RADIUS, 48), 2), stoneMat, at(0, FOREST_FLOOR_Y + 0.012, 0, -Math.PI / 2));
@@ -980,26 +956,29 @@ const conservatoryDomePiece: PieceDef = {
       g.add(doors);
     }
 
-    // 5. The grow-light sun (light slot 0, D3), the ring fills (slots 1-8) and the mist sprinkler ring.
-    // The sun: a 3.6 m emissive disc in a reflector hung on four struts from the oculus ring, above the canopy. Its slot
-    // is the room's shadow light (a wide downward cone that falls back to a fill light on Low); bloom sells the source.
-    const oculusY = capY(tMax);
+    // 5. The grow-light sun (light slot 0, D3), the ring fills (slots 1-8) and the emergency spots (9-10).
+    // The sun: a 3.6 m emissive disc in a reflector hung on four struts from the cap's ribs, above the canopy. Its slot
+    // is the room's shadow light (a wide cone across the floor that falls back to a fill light on Low); bloom sells the source.
+    const sunDir = new THREE.Vector3(...SUN_AIM).sub(new THREE.Vector3(...SUN_AT)).normalize();
+    const sunFrame = new THREE.Matrix4().makeTranslation(...SUN_AT).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), sunDir)));
+    const onSun = (x: number, y: number, z: number, rx = 0): THREE.Matrix4 => sunFrame.clone().multiply(at(x, y, z, rx));
     // Reflector bowl: the profile runs from the crown out and down, so its faces show from below.
-    mb.add(lathe([[0, 1.22], [0.5, 1.2], [1.1, 1.05], [SUN_RADIUS + 0.2, 0.45], [SUN_RADIUS + 0.35, -0.05]], 48), paintSteel, at(0, SUN_Y, 0));
-    mb.add(new THREE.TorusGeometry(SUN_RADIUS + 0.3, 0.09, 6, 64), paintSteel, at(0, SUN_Y - 0.02, 0, Math.PI / 2));
+    mb.add(lathe([[0, 1.22], [0.5, 1.2], [1.1, 1.05], [SUN_RADIUS + 0.2, 0.45], [SUN_RADIUS + 0.35, -0.05]], 48), paintSteel, onSun(0, 0, 0));
+    mb.add(new THREE.TorusGeometry(SUN_RADIUS + 0.3, 0.09, 6, 64), paintSteel, onSun(0, -0.02, 0, Math.PI / 2));
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const foot = new THREE.Vector3(Math.sin(a) * (SUN_RADIUS + 0.2), SUN_Y + 0.4, Math.cos(a) * (SUN_RADIUS + 0.2));
-      const head = new THREE.Vector3(Math.sin(a) * 2.3, oculusY, Math.cos(a) * 2.3);
+      const foot = new THREE.Vector3(Math.sin(a) * (SUN_RADIUS + 0.2), 0.4, Math.cos(a) * (SUN_RADIUS + 0.2)).applyMatrix4(sunFrame);
+      const head = new THREE.Vector3(SUN_AT[0] + Math.sin(a) * 2.3, 0, SUN_AT[2] + Math.cos(a) * 2.3);
+      head.y = capY(Math.acos(Math.min(1, Math.hypot(head.x, head.z) / DOME_RADIUS)));
       mb.add(cylinderBetween(foot, head, 0.05, 6), darkSteel);
     }
     sunMat.emissiveIntensity = 8;
     const sun = new THREE.Mesh(new THREE.CircleGeometry(SUN_RADIUS, 48), sunMat);
     sun.name = 'conservatory_dome:sun';
-    sun.rotation.x = Math.PI / 2; // faces down
-    sun.position.set(0, SUN_Y - 0.03, 0);
+    sun.applyMatrix4(onSun(0, -0.03, 0, Math.PI / 2)); // faces along the beam
     g.add(sun);
-    b.light([0, SUN_Y - 0.3, 0], 'ceiling', 0, undefined, { aim: [0, -1, 0], cone: SUN_CONE, emissive: sunMat, fill: true });
+    const sunLamp = new THREE.Vector3(0, -0.3, 0).applyMatrix4(sunFrame);
+    b.light([sunLamp.x, sunLamp.y, sunLamp.z], 'ceiling', 0, undefined, { aim: [sunDir.x, sunDir.y, sunDir.z], cone: SUN_CONE, emissive: sunMat, fill: SUN_FILL, optics: SUN_OPTICS });
     // Ring fills: shadowless lamps on brackets off the knee-wall ribs, over the walkway, so its edge never goes dark.
     for (const deg of RING_FILL_ANGLES) {
       const a = deg * DEG;
@@ -1011,24 +990,31 @@ const conservatoryDomePiece: PieceDef = {
       b.light([s * lampR, RING_FILL_Y, c * lampR], 'ceiling', a + Math.PI / 2);
     }
 
-    const mistR = 16;
-    const mistY = 17.5;
-    mb.add(new THREE.TorusGeometry(mistR, 0.06, 6, 96), darkSteel, at(0, mistY, 0, Math.PI / 2));
-    const mistCones: THREE.Mesh[] = [];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(4.5, 15, 12, 1, true), mistConeMat);
-      cone.position.set(Math.sin(a) * mistR, mistY - 7.5, Math.cos(a) * mistR);
-      cone.visible = false;
-      mistCones.push(cone);
-      g.add(cone);
+    // The emergency spots over the two doors: a hooded lamp on a bracket off the band, its lens lit by its slot.
+    for (const s of DOME_SPOTS) {
+      const pos = new THREE.Vector3(...s.at);
+      const dir = new THREE.Vector3(...s.aim).sub(pos).normalize();
+      const out = Math.sign(s.at[2]);
+      const facing = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir));
+      const on = (x: number, y: number, z: number, rx = 0): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(pos).multiply(facing).multiply(at(x, y, z, rx));
+      mb.add(rounded(0.5, 0.44, 0.5, 0.04), darkSteel, on(0, 0, -0.26));
+      mb.add(new THREE.CylinderGeometry(0.25, 0.19, 0.22, 20, 1, true), darkSteel, on(0, 0, 0.08, Math.PI / 2));
+      mb.add(cylinderBetween(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z + out * 0.2), new THREE.Vector3(pos.x, pos.y + 0.5, out * (DOME_RADIUS - 0.15)), 0.06, 8), darkSteel);
+      const lensSpot = new THREE.MeshStandardMaterial({ name: `cons_spot_${s.id}`, color: 0x15181a, emissive: 0xdfeaff, emissiveIntensity: 0, roughness: 0.25 });
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), lensSpot);
+      lens.name = `conservatory_dome:spot_${s.id}`;
+      lens.applyMatrix4(on(0, 0, 0.02));
+      g.add(lens);
+      b.light([pos.x + dir.x * 0.3, pos.y + dir.y * 0.3, pos.z + dir.z * 0.3], 'ceiling', 0, undefined, { aim: [dir.x, dir.y, dir.z], cone: SPOT_CONE, emissive: lensSpot, fill: SPOT_FILL, optics: SPOT_OPTICS });
     }
 
-    // 6. Machinery.
-    const tank = buildO2Manifold(mb, ribSteel, darkSteel, paintSteel);
-    const consoleScreen = buildClimateConsole(mb, darkSteel, paintSteel, safety);
-    buildIrrigationValve(mb, darkSteel, paintSteel, safety);
-    g.add(tank.scorch, consoleScreen.screen, consoleScreen.lamps);
+    // The tank's fire: no fixture, only its light.
+    const fireAt = new THREE.Object3D();
+    fireAt.name = 'conservatory_dome:tank_fire_light';
+    fireAt.position.set(...TANK_FIRE_AT);
+    g.add(fireAt);
+    const fireDir = new THREE.Vector3(...TANK_FIRE_AIM).sub(fireAt.position).normalize();
+    b.light(TANK_FIRE_AT, 'ceiling', 0, undefined, { aim: [fireDir.x, fireDir.y, fireDir.z], follow: fireAt, cone: TANK_FIRE_CONE, fill: TANK_FIRE_FILL, optics: TANK_FIRE_OPTICS });
 
     // 7. Floodlights outside the glass: housings, beams and `exterior-lamp` markers (nearest 8 light the sea), aimed down
     // at the shelf as the station's own are (D15). No snow in the beams: this close, its flecks read as big flakes.
@@ -1103,77 +1089,9 @@ const conservatoryDomePiece: PieceDef = {
       for (const s of doorSolids) s.setEnabled(!open);
     });
 
-    // Console state and the [E] hotspots.
-    let mistActive = false;
-    let pressurized = false;
-    let blasted = false;
-    const refreshScreen = (label: string): void => consoleScreen.refresh(label, mistActive, pressurized, blasted);
-
-    const c = DOME_CONSOLE.pos;
-    const consoleBox: BoxSpec = { min: [c[0] - 1.4, c[1] + 0.4, c[2] - 1.2], max: [c[0] + 0.4, c[1] + 1.9, c[2] + 1.2] };
-    b.interact({
-      id: 'conservatory_mist',
-      prompt: () => (mistActive ? 'Mist Sprinklers Active (Masking Noise)' : 'Activate Mist Sprinklers (15s Mask)'),
-      box: consoleBox,
-      enabled: () => !blasted && !mistActive,
-      use: (emit) => emit('conservatory:mist_toggle', {}),
-    });
-    b.interact({
-      id: 'conservatory_pressurize',
-      prompt: 'Pressurize Skybridge Bulkhead (Loud!)',
-      box: { min: [c[0] - 1.4, c[1] + 0.4, c[2] - 0.9], max: [c[0] + 0.4, c[1] + 1.9, c[2] + 0.9] },
-      enabled: () => !pressurized && !blasted,
-      use: (emit) => emit('conservatory:pressurize', {}),
-    });
-    const t = DOME_O2_MANIFOLD.pos;
-    b.interact({
-      id: 'conservatory_ignite',
-      prompt: 'Purge & Ignite O2 Manifold',
-      box: { min: [t[0] - 0.4, t[1] + 0.4, t[2] - 1.5], max: [t[0] + 1.6, t[1] + 2.2, t[2] + 1.5] },
-      enabled: () => pressurized && !blasted,
-      use: (emit) => emit('conservatory:ignite_tank', {}),
-    });
-
-    b.on('conservatory:mist_state', (payload) => {
-      const p = payload as { active?: boolean } | undefined;
-      mistActive = Boolean(p?.active);
-      for (const cone of mistCones) cone.visible = mistActive;
-      consoleScreen.setLamp(0, mistActive);
-      refreshScreen(mistActive ? 'MIST ACTIVE · SOUND MASKED (15S)' : 'MIST STANDBY · QUIET WINDOW');
-    });
-    b.on('conservatory:pressurized', () => {
-      pressurized = true;
-      consoleScreen.setLamp(1, true);
-      refreshScreen('BULKHEAD PRIMED · PURGE O2 TANK');
-    });
-    b.on('conservatory:tank_blast', (payload) => {
-      const p = payload as { instant?: boolean } | undefined;
-      blasted = true;
-      tank.scorch.visible = true;
-      consoleScreen.setLamp(2, true);
-      if (!p?.instant) {
-        b.sparkAt([t[0] + 0.6, t[1] + 1.4, t[2]], true);
-        b.soundAt('concourseMetalTear', [t[0] + 0.6, t[1] + 1.4, t[2]], { gain: 1.0, maxDist: 40 });
-      }
-      refreshScreen('O2 MANIFOLD RUPTURED · EXIT OPEN');
-    });
-    b.on('level:reset', () => {
-      mistActive = false;
-      pressurized = false;
-      blasted = false;
-      tank.scorch.visible = false;
-      for (const cone of mistCones) cone.visible = false;
-      mistConeMat.opacity = 0;
-      for (let i = 0; i < 3; i++) consoleScreen.setLamp(i, false);
-      refreshScreen('READY · PRESS [E] TO OPERATE');
-    });
-
     const beamTime = (beamMat.uniforms['uTime'] as { value: number } | undefined) ?? { value: 0 };
-    b.tick((time, dt) => {
+    b.tick((time) => {
       beamTime.value = time;
-      const targetOpacity = mistActive ? 0.24 + 0.05 * Math.sin(time * 6.5) : 0;
-      mistConeMat.opacity = THREE.MathUtils.lerp(mistConeMat.opacity, targetOpacity, Math.min(1, dt * 6));
-      if (!mistActive && mistConeMat.opacity < 0.01) for (const cone of mistCones) cone.visible = false;
     });
 
     return b.build();
@@ -1240,149 +1158,6 @@ function mergeBeams(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   for (const g of list) g.dispose();
   for (const g of indexed) g.dispose();
   return merged;
-}
-
-/** Piece-space matrix for a part of a machine at `m` (local x right, local -z the machine's front). */
-function onMachine(m: { pos: Vec3; yaw: number }, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Matrix4 {
-  return at(m.pos[0], m.pos[1], m.pos[2], 0, m.yaw).multiply(at(x, y, z, rx, ry, rz));
-}
-
-/**
- * The O2 / heater manifold (task 3.5): three upright cylinders in a strapped rack, domed caps and valve heads, a header
- * pipe with handwheels and gauges, a vent stack and a stencilled warning plate. Its scorch disc shows after the blast.
- */
-function buildO2Manifold(mb: MergeBuilder, rib: THREE.Material, dark: THREE.Material, paint: THREE.Material): { scorch: THREE.Object3D } {
-  const m = DOME_O2_MANIFOLD;
-  const tankPaint = new THREE.MeshStandardMaterial({ name: 'cons_o2_paint', color: 0x2f6e4a, roughness: 0.42, metalness: 0.35 });
-  const brass = new THREE.MeshStandardMaterial({ name: 'cons_brass', color: 0xb08a3e, roughness: 0.35, metalness: 0.85 });
-  const gaugeFace = new THREE.MeshStandardMaterial({ name: 'cons_gauge_face', color: 0xf0ece0, roughness: 0.4, metalness: 0 });
-  const warn = new THREE.MeshStandardMaterial({ map: makeLabelTexture('O2 · HIGH PRESSURE', 'NO NAKED FLAME', '#d8b02a', '#1a1a1a'), roughness: 0.6 });
-  // Plinth and rack.
-  mb.add(rounded(2.4, 0.18, 1.2, 0.04), dark, onMachine(m, 0, 0.09, 0));
-  for (const x of [-1.05, 1.05]) mb.add(rounded(0.1, 2.3, 0.1, 0.02), rib, onMachine(m, x, 1.24, 0.42));
-  mb.add(rounded(2.3, 0.1, 0.1, 0.02), rib, onMachine(m, 0, 2.38, 0.42));
-  const cylProfile: Array<[number, number]> = [[0, 0], [0.3, 0], [0.32, 0.06], [0.32, 1.6], [0.28, 1.78], [0.16, 1.9], [0.08, 1.94], [0, 1.95]];
-  for (const x of [-0.7, 0, 0.7]) {
-    mb.add(lathe(cylProfile, 24), tankPaint, onMachine(m, x, 0.18, 0));
-    mb.add(cylinderBetween(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.22, 0), 0.06, 10), brass, onMachine(m, x, 2.13, 0));
-    mb.add(new THREE.TorusGeometry(0.12, 0.018, 6, 16), brass, onMachine(m, x, 2.3, 0, Math.PI / 2));
-    for (const y of [0.6, 1.4]) mb.add(new THREE.TorusGeometry(0.335, 0.02, 4, 32), dark, onMachine(m, x, 0.18 + y, 0, Math.PI / 2));
-  }
-  // Header pipe across the valve heads, then down and away into the floor toward the bulkhead line.
-  mb.add(pipe([new THREE.Vector3(-0.9, 2.42, 0), new THREE.Vector3(0.9, 2.42, 0), new THREE.Vector3(1.15, 2.3, 0), new THREE.Vector3(1.2, 1.2, 0), new THREE.Vector3(1.25, 0.1, -0.2)], 0.06, 1, 10), paint, onMachine(m, 0, 0, 0));
-  for (const x of [-0.7, 0, 0.7]) mb.add(cylinderBetween(new THREE.Vector3(x, 2.15, 0), new THREE.Vector3(x, 2.42, 0), 0.035, 8), brass, onMachine(m, 0, 0, 0));
-  // Purge valve handwheel and two gauges on the front.
-  mb.add(new THREE.TorusGeometry(0.2, 0.025, 6, 24), safety(), onMachine(m, 0.95, 1.5, -0.25));
-  for (let s = 0; s < 4; s++) mb.add(new THREE.BoxGeometry(0.4, 0.02, 0.02), safety(), onMachine(m, 0.95, 1.5, -0.25, 0, 0, (s * Math.PI) / 4));
-  for (const [x, y] of [[-0.35, 2.05], [0.35, 2.05]] as const) {
-    mb.add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 20), brass, onMachine(m, x, y, -0.34, Math.PI / 2));
-    mb.add(new THREE.CircleGeometry(0.095, 20), gaugeFace, onMachine(m, x, y, -0.375, Math.PI));
-  }
-  mb.add(new THREE.PlaneGeometry(1.0, 0.38), warn, onMachine(m, 0, 0.9, -0.38, 0, Math.PI));
-  // Vent stack.
-  mb.add(cylinderBetween(new THREE.Vector3(-1.15, 0.2, 0.3), new THREE.Vector3(-1.15, 3.1, 0.3), 0.07, 10), paint, onMachine(m, 0, 0, 0));
-  mb.add(new THREE.ConeGeometry(0.14, 0.18, 10), dark, onMachine(m, -1.15, 3.2, 0.3));
-  // The scorch: a disc on the pad in front of it and a wider one on the soil round the pad.
-  const burnt = new THREE.MeshStandardMaterial({ alphaMap: makeScorchAlpha(), color: 0x100d0b, roughness: 0.96, metalness: 0.05, transparent: true, opacity: 0.85, depthWrite: false });
-  const scorch = new THREE.Group();
-  const padDisc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 32), burnt);
-  padDisc.applyMatrix4(onMachine(m, 0, 0.012, -1.0, -Math.PI / 2));
-  const soilDisc = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), burnt);
-  soilDisc.applyMatrix4(onMachine(m, 0, 0.02 - PAD_HEIGHT, -0.8, -Math.PI / 2));
-  scorch.add(padDisc, soilDisc);
-  scorch.visible = false;
-  scorch.name = 'conservatory_o2_scorch';
-  return { scorch };
-}
-
-let safetyMat: THREE.MeshStandardMaterial | null = null;
-function safety(): THREE.MeshStandardMaterial {
-  return (safetyMat ??= new THREE.MeshStandardMaterial({ name: 'cons_safety_red', color: 0xb8342a, roughness: 0.5, metalness: 0.3 }));
-}
-
-/**
- * The Climate & Bulkhead console (task 3.5): a sloped operator desk on a kicked plinth with side cheeks, a hooded
- * screen, three guarded switches with status lamps (mist, bulkhead, manifold), a toggle row, a cable conduit into the
- * soil and a pipe bundle behind.
- */
-function buildClimateConsole(
-  mb: MergeBuilder,
-  dark: THREE.Material,
-  paint: THREE.Material,
-  yellow: THREE.Material,
-): { screen: THREE.Mesh; lamps: THREE.Group; refresh(label: string, mist: boolean, pressurized: boolean, blasted: boolean): void; setLamp(i: number, on: boolean): void } {
-  const m = DOME_CONSOLE;
-  const panel = new THREE.MeshStandardMaterial({ name: 'cons_console_panel', color: 0x3c4a4c, roughness: 0.5, metalness: 0.5 });
-  const black = new THREE.MeshStandardMaterial({ name: 'cons_console_black', color: 0x0b0d0e, roughness: 0.35, metalness: 0.2 });
-  const plate = new THREE.MeshStandardMaterial({ map: makeLabelTexture('CLIMATE · BULKHEAD', 'CONSERVATORY DECK 9', '#c9cfc4', '#1d2326'), roughness: 0.5 });
-  // Plinth with kick recess, body, sloped desk and cheeks.
-  mb.add(rounded(1.9, 0.12, 0.9, 0.03), dark, onMachine(m, 0, 0.06, 0.05));
-  mb.add(rounded(1.8, 0.86, 0.72, 0.04), paint, onMachine(m, 0, 0.55, 0.1));
-  mb.add(rounded(1.84, 0.08, 0.86, 0.03), dark, onMachine(m, 0, 0.98, -0.02, -0.38));
-  for (const x of [-0.96, 0.96]) mb.add(rounded(0.08, 1.3, 0.9, 0.03), dark, onMachine(m, x, 0.68, 0.02));
-  // Upstand with the hooded screen.
-  mb.add(rounded(1.84, 0.62, 0.18, 0.03), panel, onMachine(m, 0, 1.46, 0.36));
-  mb.add(rounded(1.3, 0.08, 0.32, 0.02), dark, onMachine(m, 0, 1.8, 0.24));
-  mb.add(new THREE.PlaneGeometry(1.24, 0.6), black, onMachine(m, 0, 1.47, 0.265, 0, Math.PI));
-  mb.add(new THREE.PlaneGeometry(0.9, 0.24), plate, onMachine(m, 0, 0.72, -0.255, 0, Math.PI));
-  // Toggle row and guarded switches on the desk.
-  for (let i = 0; i < 8; i++) {
-    mb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), paint, onMachine(m, -0.7 + i * 0.07, 1.04, -0.1, -0.38));
-  }
-  for (let i = 0; i < 3; i++) {
-    const x = 0.15 + i * 0.26;
-    mb.add(new THREE.BoxGeometry(0.16, 0.05, 0.16), black, onMachine(m, x, 1.03, -0.12, -0.38));
-    mb.add(new THREE.BoxGeometry(0.18, 0.012, 0.18), yellow, onMachine(m, x, 1.09, -0.12, -0.38));
-  }
-  // Conduit into the soil and pipes behind.
-  mb.add(pipe([new THREE.Vector3(0.7, 0.4, 0.46), new THREE.Vector3(0.7, 0.1, 0.7), new THREE.Vector3(0.7, -0.2, 1.1)], 0.07, 1, 8), dark, onMachine(m, 0, 0, 0));
-  for (const x of [-0.5, -0.3]) mb.add(pipe([new THREE.Vector3(x, 1.4, 0.46), new THREE.Vector3(x, 1.4, 0.7), new THREE.Vector3(x, 0.4, 0.9), new THREE.Vector3(x, -0.2, 1.1)], 0.045, 1, 8), paint, onMachine(m, 0, 0, 0));
-
-  let screenTex = makeConsoleScreenTexture('READY · PRESS [E] TO OPERATE', false, false, false);
-  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.56), screenMat);
-  screen.applyMatrix4(onMachine(m, 0, 1.47, 0.26, 0, Math.PI));
-  screen.name = 'conservatory_console_screen';
-  const lamps = new THREE.Group();
-  lamps.name = 'conservatory_console_lamps';
-  const lampMats: THREE.MeshStandardMaterial[] = [];
-  const lampColors = [0x4ef2d8, 0x62f088, 0xff5538];
-  for (let i = 0; i < 3; i++) {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: lampColors[i]!, emissiveIntensity: 0.15, roughness: 0.3 });
-    lampMats.push(mat);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), mat);
-    lamp.applyMatrix4(onMachine(m, 0.15 + i * 0.26, 1.16, 0.0));
-    lamps.add(lamp);
-  }
-  return {
-    screen,
-    lamps,
-    refresh(label, mist, pressurized, blasted) {
-      const next = makeConsoleScreenTexture(label, mist, pressurized, blasted);
-      screenMat.map = next;
-      screenMat.needsUpdate = true;
-      screenTex.dispose();
-      screenTex = next;
-    },
-    setLamp(i, on) {
-      const mat = lampMats[i];
-      if (mat) mat.emissiveIntensity = on ? 3 : 0.15;
-    },
-  };
-}
-
-/** The irrigation valve (task 3.5): a riser out of the soil with flanges, a big handwheel, a gauge and a branch line. */
-function buildIrrigationValve(mb: MergeBuilder, dark: THREE.Material, paint: THREE.Material, yellow: THREE.Material): void {
-  const m = DOME_IRRIGATION_VALVE;
-  const blue = new THREE.MeshStandardMaterial({ name: 'cons_irrigation_blue', color: 0x2f5f8a, roughness: 0.45, metalness: 0.4 });
-  mb.add(cylinderBetween(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 1.0, 0), 0.09, 14), blue, onMachine(m, 0, 0, 0));
-  for (const y of [0.25, 0.75]) mb.add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 16), dark, onMachine(m, 0, y, 0));
-  mb.add(rounded(0.3, 0.26, 0.3, 0.05), paint, onMachine(m, 0, 0.98, 0));
-  mb.add(cylinderBetween(new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(0, 1.3, 0), 0.025, 8), dark, onMachine(m, 0, 0, 0));
-  mb.add(new THREE.TorusGeometry(0.26, 0.022, 6, 28), yellow, onMachine(m, 0, 1.3, 0, Math.PI / 2));
-  for (let s = 0; s < 3; s++) mb.add(new THREE.BoxGeometry(0.5, 0.02, 0.02), yellow, onMachine(m, 0, 1.3, 0, 0, (s * Math.PI) / 3));
-  mb.add(pipe([new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0.5, 0.5, 0), new THREE.Vector3(0.9, 0.2, 0), new THREE.Vector3(1.4, -0.1, 0)], 0.06, 1, 8), blue, onMachine(m, 0, 0, 0));
-  mb.add(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), dark, onMachine(m, 0, 0.85, -0.16, Math.PI / 2));
 }
 
 // ------------------------------------------------------------------ the lift lobby's deck indicator (D8)

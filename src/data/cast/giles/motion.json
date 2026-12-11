@@ -12,7 +12,8 @@
       "aimPistol": "giles_pistol",
       "stumble": "stumble",
       "limpL": "limp_L",
-      "limpR": "limp_R"
+      "limpR": "limp_R",
+      "crouchWalk": "crouch_walk"
     },
     "poses": {
       "idle_pistol": "giles_idle_pistol",

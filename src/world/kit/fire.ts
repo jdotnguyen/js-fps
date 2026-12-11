@@ -304,6 +304,35 @@ function tongues(n: number, w: number, d: number, h: number, rand: () => number)
   return geo;
 }
 
+/** A patch of flame that something carries (ep03-conservatory-blackout D8): the fire's own tongues, no smoke, sound or light. */
+export interface FlamePatch {
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Draw it at time `t` (s), 0 out .. 1 full. */
+  set(t: number, grow: number): void;
+}
+
+export function flamePatch(width: number, height: number, seed: string): FlamePatch {
+  const uTime = { value: 0 };
+  const uGrow = { value: 0 };
+  const mesh = new THREE.Mesh(
+    tongues(4, width, width * 0.8, height, seeded(seed)),
+    new THREE.ShaderMaterial({ uniforms: { uTime, uGrow, uOpacity: { value: 0.95 } }, vertexShader: TONGUE_VERT, fragmentShader: TONGUE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending }),
+  );
+  mesh.name = 'fire-patch';
+  mesh.renderOrder = 3;
+  mesh.visible = false;
+  mesh.userData['skipGtao'] = true;
+  mesh.userData['noShadow'] = true;
+  return {
+    mesh,
+    set(t, grow) {
+      uTime.value = t;
+      uGrow.value = grow;
+      mesh.visible = grow > 0.001;
+    },
+  };
+}
+
 /** A fire's ignition (D8): full unless `fire:ignite` has started it dark and growing. */
 export interface FireIgnition {
   /** 0 dark .. 1 full, at level time `t`. */

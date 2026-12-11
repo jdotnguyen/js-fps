@@ -641,9 +641,9 @@ export class Animator {
   // ---------------------------------------------------------------- crouched walk (ep03-conservatory-overhaul D10)
 
   /**
-   * Walk low (Giles shadowing the Conservatory's Stalker): on the move the hips drop and the knees and hips bend, the
-   * trunk leaning forward over them, on top of whatever walk runs. Standing still the body's own pose holds the crouch
-   * (`crouchWork`), so the layer fades out with the speed.
+   * Walk low (Giles hiding from the Conservatory's Stalker): the profile's captured creep (`crouchWalk` activity) replaces
+   * the walk (ep03-conservatory-blackout D9). A library without that clip drops the hips and bends the knees over whatever
+   * walk runs instead. Standing still the body's own pose holds the crouch (`crouchWork`).
    */
   crouchWalk = false;
   private crouchW = 0;
@@ -656,7 +656,7 @@ export class Animator {
     const step = dt / c.fade;
     this.crouchW = want > this.crouchW ? Math.min(want, this.crouchW + step) : Math.max(want, this.crouchW - step);
     const w = this.crouchW;
-    if (w < 1e-3) return;
+    if (w < 1e-3 || this.creepSet) return;
     for (const s of ['L', 'R'] as const) {
       this.add(`thigh_${s}`, c.hip * w, 0, 0);
       this.add(`shin_${s}`, -2 * c.hip * w, 0, 0);
@@ -677,9 +677,16 @@ export class Animator {
   carriageLimp: Side | null = null;
   private limpSet: MotionSet | null = null;
   private limpBase: MotionSet | null = null;
+  /** The motions with the captured creep for the walk while `crouchWalk` is on, or null (off, or the library has no such clip). */
+  private creepSet: MotionSet | null = null;
 
   /** The walk, jog, idle and talk clips the gait samples: the profile's, with the limp in place of the walk while limping. */
   private gaitMotions(): MotionSet {
+    const creep = this.motion.clips.crouchWalk;
+    if (!this.crouchWalk || !this.mocap.has(creep)) this.creepSet = null;
+    // Its slowest steps ease out of the crouched idle, never the upright one.
+    else if (!this.creepSet) this.creepSet = { ...this.motions, idle: this.motion.clips.crouch, walk: creep, jog: creep };
+    if (this.creepSet) return this.creepSet;
     if (!this.carriageLimp) return this.motions;
     const clip = this.motion.clips[this.carriageLimp === 'L' ? 'limpL' : 'limpR'];
     if (!this.mocap.has(clip)) return this.motions;

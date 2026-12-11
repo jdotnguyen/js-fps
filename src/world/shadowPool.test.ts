@@ -8,7 +8,7 @@ import type { Materials } from '../render/materials.ts';
 import { RENDER_TIERS } from '../render/tiers.ts';
 import { Level } from './level.ts';
 import { KitRegistry } from './registry.ts';
-import { LightPool } from './lightPool.ts';
+import { LightPool, type PooledSlot } from './lightPool.ts';
 import { SHADOW_CONES, ShadowPool } from './shadowPool.ts';
 import { labLamps } from './labWorld.ts';
 import { lightBudgetOf, type LightBudget } from './world.ts';
@@ -20,6 +20,28 @@ import { installAtlasForTests, stubAtlasRenderer } from '../render/testing/stubA
 // High adds the shadow atlas: every opted-in visible light casts shadows, with no fixed count.
 
 installAtlasForTests();
+
+test('a lamp with its own optics sets the near plane, falloff and edge, and the next lamp gets the defaults back', () => {
+  const pool = new ShadowPool(new THREE.Group(), 1);
+  const slot = (optics?: PooledSlot['optics']): PooledSlot => ({
+    item: { light: null } as unknown as PooledSlot['item'],
+    position: new THREE.Vector3(0, 20, 0),
+    color: new THREE.Color(1, 1, 1),
+    range: 60,
+    priority: 1,
+    shadow: true,
+    ...(optics ? { optics } : {}),
+    score: 0,
+  });
+  const read = (): number[] => {
+    const l = pool.lights[0]!;
+    return [l.shadow.camera.near, l.decay, l.penumbra];
+  };
+  pool.assign([slot({ near: 3, decay: 1, penumbra: 0.2 })], new THREE.Vector3(), { dt: 1 });
+  assert.deepEqual(read(), [3, 1, 0.2]);
+  pool.assign([slot()], new THREE.Vector3(), { dt: 1 });
+  assert.deepEqual(read(), [0.1, 2, SHADOW_CONES.ceiling.penumbra]);
+});
 
 const mats = new Proxy({} as Record<string, THREE.Material>, {
   get: (t, k: string) => (t[k] ??= k === 'glass' ? new THREE.MeshPhysicalMaterial({ transparent: true }) : Object.assign(new THREE.MeshStandardMaterial(), { name: k })),

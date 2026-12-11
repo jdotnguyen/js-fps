@@ -56,6 +56,27 @@
       "yaw": 0
     },
     {
+      "id": "cp_conservatory_stealth",
+      "scripted": true,
+      "room": "C01_conservatory",
+      "pos": [1.06, 30.8, -35.66],
+      "yaw": -90
+    },
+    {
+      "id": "cp_conservatory_dark",
+      "scripted": true,
+      "room": "C01_conservatory",
+      "pos": [22.6, 30.95, -43.8],
+      "yaw": 90
+    },
+    {
+      "id": "cp_conservatory_tank",
+      "scripted": true,
+      "room": "C01_conservatory",
+      "pos": [-14.6, 30.95, -43.8],
+      "yaw": 90
+    },
+    {
       "id": "cp_conservatory_clear",
       "scripted": true,
       "room": "C01_conservatory",

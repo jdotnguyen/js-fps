@@ -172,22 +172,43 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 
 /** Episode 3 Conservatory encounter sample bank, registered with `C01_conservatory`. */
 export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  // The Stalker on its own feet (ep03-conservatory-blackout D4).
   'stalkerCatchRoar',
-  'misterValve',
-  'ambHydroMisters',
-  'misterSpray',
-  'misterSputter',
+  'stalkerDistractRoar',
+  'stalkerAlertShriek',
+  'stalkerLowGrowl',
+  'stalkerCoilChitter',
+  'stalkerSnarl',
+  'stalkerArmSwing',
+  'stalkerIdlePurr',
+  'stalkerStepProwlConcrete',
+  'stalkerStepBoundConcrete',
+  'stalkerHandSlamConcrete',
+  'stalkerHandSlamMetal',
+  'stalkerStepGrate',
+  'stalkerHitMetalRack',
   'concourseMetalTear',
   // The encounter's own sounds (ep03-conservatory-overhaul 6.5), in place of the borrowed archAlarm, floodDoorSlam and powerDown.
   'conservatoryShaftBang',
   'conservatoryCableTwang',
   'conservatoryLiftPry',
   'conservatoryValveHiss',
-  'conservatoryBulkheadPressurize',
+  'conservatoryConsoleCut',
+  'conservatoryLampDie',
+  'conservatorySpotStrike',
+  'conservatoryBoxSpark',
+  'conservatoryBoxShock',
+  'conservatoryPipeBurst',
+  'conservatoryBreakerThrow',
+  'conservatoryBreakerTrip',
+  'conservatoryArc',
   'conservatoryO2Purge',
   'conservatoryTankExplosion',
   'conservatoryRadioStatic',
   'conservatoryCalmMusic',
+  'conservatoryDread',
+  'conservatoryHunt',
+  'conservatoryBlastTail',
 ];
 
 /** Episode 3 Ocean Glass Skybridge & Surface Relay climax sample bank. */

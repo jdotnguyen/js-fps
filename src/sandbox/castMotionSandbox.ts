@@ -45,6 +45,8 @@ interface Column {
   /** Squad columns: a hit reaction replayed every `REACT_EVERY` s, or a wounded carriage worn throughout. */
   reaction?: ReactionName;
   carriage?: Carriage;
+  /** Creeps low, as a squadmate in `shadow` mode does (ep03-conservatory-blackout D9). */
+  creep?: boolean;
 }
 
 const COLUMNS: Column[] = [
@@ -90,6 +92,7 @@ const SQUAD_COLUMNS: Column[] = [
   { id: 'collapse', pose: 'idle', reaction: 'collapse' },
   { id: 'limp_L', pose: 'idle', walk: true, carriage: 'limpL' },
   { id: 'limp_R', pose: 'idle', walk: true, carriage: 'limpR' },
+  { id: 'creep', pose: 'crouchWork', walk: true, creep: true },
   { id: 'guard_L', pose: 'idle', walk: true, carriage: 'guardL' },
   { id: 'guard_R', pose: 'idle', walk: true, carriage: 'guardR' },
 ];
@@ -227,8 +230,9 @@ async function boot(): Promise<void> {
       if (col.rise) h.playDead(col.rise);
       for (const region of col.lost ?? []) h.cut(region, new THREE.Vector3(1, 0, 0));
       if (col.carriage) h.setCarriage(col.carriage);
+      if (col.creep) h.crouchWalk = true;
       const prof = row.spec.profile ?? profiles.defaults[row.id === 'crew_f' ? 'f' : 'm'];
-      const asked = col.carriage === 'limpL' || col.carriage === 'limpR' ? col.carriage : col.reaction === 'stumble' ? 'stumble' : null;
+      const asked = col.carriage === 'limpL' || col.carriage === 'limpR' ? col.carriage : col.reaction === 'stumble' ? 'stumble' : col.creep ? 'crouchWalk' : null;
       const need = needFor(asked ?? (col.walk ? 'walk' : col.talk ? 'talk' : col.pose));
       const fallback = !row.infected && (!row.spec.profile || !ownCovers(profiles, prof, need, '', col.pose));
       const label = labelSprite(`${row.label} · ${col.id}`, fallback);

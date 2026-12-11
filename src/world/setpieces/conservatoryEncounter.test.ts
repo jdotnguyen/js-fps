@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { EventBus } from '../../core/events.ts';
 import type { Materials } from '../../render/materials.ts';
 import {
-  MIST_DURATION,
-  PRESSURIZE_DURATION,
-  TANK_LURE_DURATION,
+  TANK_BLAST,
   createConservatoryEncounter,
   walkpastRoute,
   WALKPAST,
   type ConservatoryState,
 } from './conservatoryEncounter.ts';
+import { HUNT } from './conservatory/hunter.ts';
+import type { DomeMachine } from './conservatory/steps.ts';
 import { LIFT_CLIMB, liftClimbCues, liftClimbLength, liftClimbProblems } from './conservatory/liftClimb.ts';
 import type { SetPieceLevel } from './types.ts';
 
@@ -35,171 +35,227 @@ test('conservatoryEncounter attaches only when C01_conservatory exists', () => {
   inst.dispose();
 });
 
-test('conservatoryEncounter runs breather, climb, walk-past, 15s mist masking, pressurization, and O2 tank blast unlock', () => {
+const BENCH = { x: 1.06, y: 30.8, z: -35.66 };
+/** On the walkway by the south door: far from every loop, and from the tank. */
+const AWAY = { x: 30, y: 32, z: -40 };
+const AT_TANK = { x: -14.6, y: 30.95, z: -43.8 };
+const AT_BREAKER = { x: -12.2, y: 30.95, z: -33.3 };
+
+/** The encounter with everything it says about the stealth recorded, and the player's hand on its machines. */
+function stealthRig() {
   const { level, events } = fakeLevel(true);
-  const states: ConservatoryState[] = [];
-  const mistEvents: boolean[] = [];
-  let pressurized = 0;
-  let fires = 0;
-  let unlocked = '';
-  let cutscenes: boolean[] = [];
-  let roars = 0;
-
-  events.on('conservatory:state', (e) => states.push(e.state));
-  events.on('conservatory:mist_state', (e) => mistEvents.push(e.active));
-  events.on('conservatory:pressurized', () => pressurized++);
-  events.on('fire:ignite', (e) => {
-    if (e.id === 'cons_tank_fire') fires++;
-  });
-  events.on('door:unlock', (e) => {
-    unlocked = e.id;
-  });
-  events.on('conservatory:cutscene', (e) => cutscenes.push(e.active));
-  events.on('conservatory:sound', (e) => {
-    if (e.sound === 'stalkerCatchRoar') roars++;
-  });
-
+  const log = { steps: [] as string[], states: [] as ConservatoryState[], checkpoints: [] as string[], barks: [] as string[], caught: 0, unlocked: [] as string[], fires: [] as string[], acts: [] as string[], done: [] as string[], dread: [] as string[], hunted: [] as boolean[] };
+  events.on('conservatory:step', (e) => log.steps.push(`${e.step}${e.silent ? ' silent' : ''}`));
+  events.on('conservatory:state', (e) => log.states.push(e.state));
+  events.on('checkpoint:reached', (e) => log.checkpoints.push(e.id));
+  events.on('conservatory:bark', (e) => log.barks.push(e.id));
+  events.on('conservatory:caught', () => log.caught++);
+  events.on('door:unlock', (e) => log.unlocked.push(e.id));
+  events.on('fire:ignite', (e) => log.fires.push(e.id));
+  events.on('conservatory:machine', (e) => log.acts.push(`${e.machine} ${e.act}`));
+  events.on('conservatory:done', (e) => log.done.push(e.machine));
+  events.on('conservatory:dread', (e) => log.dread.push(e.on ? 'on' : e.cut ? 'cut' : 'off'));
+  events.on('conservatory:hunted', (e) => log.hunted.push(e.on));
   const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  const run = (seconds: number, at: { x: number; y: number; z: number }, until?: () => boolean): void => {
+    for (let t = 0; t < seconds && !until?.(); t += 0.05) inst.update?.(0.05, at);
+  };
+  const use = (machine: DomeMachine): void => events.emit('conservatory:use', { machine });
+  return { level, events, log, inst, run, use };
+}
+
+test('conservatoryEncounter runs breather, climb, walk-past, then the three steps of the stealth to the blast', () => {
+  const { events, log, inst, run, use } = stealthRig();
+  const cutscenes: boolean[] = [];
+  events.on('conservatory:cutscene', (e) => cutscenes.push(e.active));
 
   // Clearing -> Giles at his bench -> bench talk -> lift climb -> walk-past (the piece lures itself without a sequence)
   // -> stealth
-  const bench = { x: 1.06, y: 30.8, z: -35.66 };
   const sanctuary: string[] = [];
   events.on('conservatory:sanctuary', (e) => sanctuary.push(e.beat));
   events.emit('conservatory:clearing_reached', {});
   assert.deepEqual(sanctuary, ['walk'], 'Giles sets off for his bench');
-  for (let i = 0; i < 50; i++) inst.update?.(0.1, bench);
-  assert.equal(states.at(-1), undefined, 'the sanctuary is still the breather');
+  run(5, BENCH);
+  assert.equal(log.states.at(-1), undefined, 'the sanctuary is still the breather');
   events.emit('conservatory:sanctuary', { beat: 'giles_at_bench' });
-  inst.update?.(0.1, bench);
+  inst.update?.(0.1, BENCH);
   assert.deepEqual(sanctuary, ['walk', 'giles_at_bench', 'bench'], 'Okafor is with him: the talk can start');
   events.emit('conservatory:sanctuary', { beat: 'talked' });
-  for (let i = 0; i < 2000 && states.at(-1) !== 'stealth'; i++) inst.update?.(0.1, bench);
-  assert.deepEqual(states, ['lift_climb', 'reveal_cutscene', 'stealth']);
+  run(200, BENCH, () => log.states.at(-1) === 'stealth');
+  assert.deepEqual(log.states, ['lift_climb', 'reveal_cutscene', 'stealth']);
   assert.deepEqual(cutscenes.slice(-2), [true, false]);
+  assert.deepEqual(log.steps, ['lights'], 'the stealth starts with the grow lights to cut');
+  assert.deepEqual(log.checkpoints, ['cp_conservatory_stealth']);
+  assert.equal(log.dread.at(-1), 'on');
 
-  // Activate 15s mist sprinklers then pressurize -> zero Stalker alert roars while masked!
-  roars = 0;
-  events.emit('conservatory:mist_toggle', {});
-  assert.equal(mistEvents.at(-1), true);
-  events.emit('conservatory:pressurize', {});
-  assert.equal(roars, 0, 'pressurizing during active mist must not alert the blind Stalker');
-  for (let i = 0; i < Math.ceil((PRESSURIZE_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 9.2, y: 32, z: -32.6 });
-  assert.equal(pressurized, 1);
+  // Out of order: nothing happens.
+  use('tank');
+  use('breaker');
+  use('electrical_box');
+  assert.deepEqual(log.steps, ['lights']);
+  assert.deepEqual(log.acts, []);
 
-  // Mist expires cleanly after 15 s total
-  for (let i = 0; i < Math.ceil(MIST_DURATION / 0.1); i++) inst.update?.(0.1, { x: 9.2, y: 32, z: -32.6 });
-  assert.equal(mistEvents.at(-1), false);
+  use('console');
+  assert.deepEqual(log.steps, ['lights', 'tank']);
+  assert.equal(log.checkpoints.at(-1), 'cp_conservatory_dark');
+  run(3, AWAY);
+  assert.equal(log.checkpoints.at(-1), 'cp_conservatory_dark');
+  run(0.1, AT_TANK);
+  assert.equal(log.checkpoints.at(-1), 'cp_conservatory_tank', 'reaching the tank is a checkpoint of its own');
 
-  // Trigger O2 tank purge & ignition -> detonates tank, ignites fire, unlocks D_C01_B01
-  events.emit('conservatory:ignite_tank', {});
-  assert.equal(states.at(-1), 'tank_blast');
-  for (let i = 0; i < Math.ceil((TANK_LURE_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 4, y: 32, z: -34 });
-  assert.equal(states.at(-1), 'cleared');
-  assert.equal(fires, 1);
-  assert.equal(unlocked, 'D_C01_B01');
-
+  use('tank');
+  assert.deepEqual(log.steps, ['lights', 'tank', 'breaker']);
+  // Too early: it trips, and can be thrown again.
+  run(1, AT_BREAKER);
+  use('breaker');
+  assert.deepEqual(log.acts, ['breaker tripped']);
+  assert.equal(log.barks.at(-1), 'cons_giles_wait_01');
+  assert.equal(log.states.at(-1), 'stealth');
+  run(60, AT_BREAKER);
+  assert.equal(log.caught, 0, 'the Stalker keeps at the tank');
+  assert.deepEqual(log.unlocked, [], 'and nothing blows until he throws it');
+  use('breaker');
+  assert.equal(log.states.at(-1), 'tank_blast');
+  assert.equal(log.dread.at(-1), 'cut', 'the music stops dead before the blast');
+  assert.deepEqual(log.unlocked, []);
+  run(TANK_BLAST.arc + 0.2, AT_BREAKER);
+  assert.equal(log.states.at(-1), 'cleared');
+  assert.deepEqual(log.fires, ['cons_tank_fire']);
+  assert.deepEqual(log.unlocked, ['D_C01_B01']);
+  assert.equal(log.checkpoints.at(-1), 'cp_conservatory_clear');
+  assert.deepEqual(log.done, ['breaker']);
   inst.dispose();
 });
 
-test('quiet-window pressurization alerts the blind Stalker and contact triggers one-hit kill; restore works cleanly', () => {
+test('the burned Stalker lies where it fell until the player has left the dome, and is whole again after a restart', async () => {
   const { level, events } = fakeLevel(true);
-  let alertRoars = 0;
-  let caught = 0;
-  let unlocked = '';
-  events.on('conservatory:sound', (e) => {
-    if (e.sound === 'stalkerCatchRoar') alertRoars++;
-  });
-  events.on('conservatory:caught', () => caught++);
-  events.on('door:unlock', (e) => {
-    unlocked = e.id;
-  });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), skin);
+  const root = new THREE.Group().add(mesh);
+  const stalker = { root, rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const inst = createConservatoryEncounter({ loadModel: async () => stalker as never }).attach(level)!;
+  const run = (seconds: number, at: { x: number; y: number; z: number }): void => {
+    for (let t = 0; t < seconds; t += 0.05) inst.update?.(0.05, at);
+  };
+  const IN_AIRLOCK = { x: 4, y: 32, z: -72 };
+  const ON_BRIDGE = { x: 4, y: 32, z: -76 };
+  events.emit('conservatory:restore', { state: 'stealth', step: 'tank' });
+  await new Promise((r) => setTimeout(r, 0)); // the model loads
+  events.emit('conservatory:restore', { state: 'cleared', body: true });
+  run(90, AT_BREAKER);
+  assert.equal(root.visible, true, 'it does not vanish with time');
+  assert.notEqual(mesh.material, skin, 'charred');
+  run(1, IN_AIRLOCK);
+  assert.equal(root.visible, true, 'nor while he can look back at it');
+  run(0.2, ON_BRIDGE);
+  assert.equal(root.visible, false);
+  run(1, AT_BREAKER);
+  assert.equal(root.visible, false, 'and it is not there when he comes back');
 
-  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
-  events.emit('conservatory:restore', { state: 'stealth' });
-
-  // Quiet window pressurization draws the Stalker to the console and kills on contact
-  events.emit('conservatory:pressurize', {});
-  assert.equal(alertRoars, 1, 'quiet-window machinery must alert the blind Stalker');
-  for (let i = 0; i < 100; i++) inst.update?.(0.1, { x: 22.6, y: 30.8, z: -43.8 });
-  assert.equal(caught, 1, 'Stalker reaching the player in stealth triggers one-hit kill');
-
-  // Restoring cleared checkpoint unlocks D_C01_B01 silently
+  events.emit('conservatory:restore', { state: 'cleared', body: true });
+  run(1, AT_BREAKER);
+  events.emit('conservatory:restore', { state: 'stealth', step: 'tank' });
+  assert.equal(root.visible, true);
+  assert.equal(mesh.material, skin, 'a replayed stealth has it unburned');
   events.emit('conservatory:restore', { state: 'cleared' });
-  assert.equal(unlocked, 'D_C01_B01');
-
+  run(0.2, ON_BRIDGE);
+  assert.equal(root.visible, false, 'a restore past the dome has no body');
   inst.dispose();
 });
 
-/** A handle that records the fog hooks the mist drives (ep03-conservatory-overhaul D7). */
-function fogLevel() {
-  const { level, events } = fakeLevel(true);
-  const fog: string[] = [];
-  level.setFogVolume = (room, scale, seconds = 0) => (fog.push(`volume ${room} ${scale} ${seconds}`), true);
-  level.setRoomFog = (room, density, seconds = 0, color) => (fog.push(`room ${room} ${density} ${seconds} ${color ?? 'authored'}`), true);
-  return { level, events, fog };
+test('each stealth restore resumes at its step with fresh machines; the breaker step resumes at the tank, its valve shut', () => {
+  const { events, log, inst, run, use } = stealthRig();
+  const reached: boolean[] = [];
+  let resets = 0;
+  events.on('conservatory:tank_reached', (e) => reached.push(e.silent === true));
+  events.on('conservatory:machines_reset', () => resets++);
+  events.emit('conservatory:restore', { state: 'stealth' });
+  assert.equal(log.steps.at(-1), 'lights silent', 'no step: the first');
+  events.emit('conservatory:restore', { state: 'stealth', step: 'tank' });
+  assert.equal(log.steps.at(-1), 'tank silent');
+  assert.deepEqual(reached, []);
+  use('electrical_box');
+  assert.equal(log.acts.at(-1), 'electrical_box used');
+  use('electrical_box');
+  assert.equal(log.acts.length, 1, 'once per life');
+  events.emit('conservatory:restore', { state: 'stealth', step: 'breaker' });
+  assert.equal(log.steps.at(-1), 'tank silent');
+  assert.deepEqual(reached, [true], 'he is at the tank');
+  assert.equal(resets, 3);
+  use('electrical_box');
+  assert.equal(log.acts.length, 2, 'fresh after a restart');
+  run(0.5, AT_TANK);
+  assert.deepEqual(log.checkpoints, [], 'a restore reaches no checkpoint');
+  use('breaker');
+  assert.equal(log.steps.at(-1), 'tank silent', 'the valve is shut: the breaker does nothing');
+  assert.equal(log.caught, 0);
+  events.emit('conservatory:restore', { state: 'cleared' });
+  assert.deepEqual(log.unlocked, ['D_C01_B01']);
+  assert.equal(log.dread.at(-1), 'off', 'no music left behind');
+  inst.dispose();
+});
+
+/** A step on `surface` beside the Stalker, which stands where `conservatory:stalker_at` last put it. */
+function hearingRig() {
+  const rig = stealthRig();
+  let at = { x: 0, y: 0, z: 0 };
+  rig.events.on('conservatory:stalker_at', (e) => {
+    if (e.active) at = e.at;
+  });
+  const step = (surface: 'soil' | 'grate', dist: number, gait: 'crouch' | 'walk' | 'sprint' = 'walk'): void => {
+    rig.run(0.15, AWAY);
+    rig.events.emit('player:footstep', { surface, x: at.x + dist, y: at.y - 1.5, z: at.z, sprint: gait === 'sprint', ...(gait === 'crouch' ? { crouch: true } : {}) });
+  };
+  return { ...rig, step, at: () => at };
 }
 
-// The Stalker stands here after a restore to `stealth` until it is sent somewhere.
-const STALKER = { x: -11, y: 30.8, z: -36 };
-const step = (surface: 'soil' | 'grate', dist: number, gait: 'crouch' | 'walk' | 'sprint') => ({
-  surface,
-  x: STALKER.x + dist,
-  y: STALKER.y,
-  z: STALKER.z,
-  sprint: gait === 'sprint',
-  ...(gait === 'crouch' ? { crouch: true } : {}),
-});
-
-test('stealth hearing runs on player:footstep: the walkway carries where the soil does not', () => {
-  const { level, events } = fakeLevel(true);
-  let roars = 0;
-  events.on('conservatory:sound', (e) => {
-    if (e.sound === 'stalkerCatchRoar') roars++;
-  });
-  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+test('stealth hearing runs on player:footstep: the walkway carries where the soil does not, one noise warns, a second charges', () => {
+  const { events, log, inst, step, run } = hearingRig();
+  const sounds: string[] = [];
+  events.on('conservatory:sound', (e) => sounds.push(e.sound));
   events.emit('conservatory:restore', { state: 'stealth' });
-
-  events.emit('player:footstep', step('soil', 4, 'walk'));
-  assert.equal(roars, 0, 'a soil step 4 m away is not heard');
-  events.emit('player:footstep', step('grate', 4, 'walk'));
-  assert.equal(roars, 1, 'the same step on the walkway is heard');
-  events.emit('player:footstep', step('grate', 4, 'walk'));
-  assert.equal(roars, 1, 'a hunting Stalker retargets without roaring again');
+  step('soil', 4);
+  assert.ok(!sounds.includes('stalkerLowGrowl'), 'a soil step 4 m away is not heard');
+  step('grate', 4);
+  assert.ok(sounds.includes('stalkerLowGrowl'), 'the same step on the walkway is heard: it warns');
+  run(0.1, AWAY);
+  assert.equal(log.hunted.at(-1), true, 'and the hunting music comes in');
+  assert.ok(!sounds.includes('stalkerAlertShriek'));
+  run(HUNT.warnGrace + 0.2, AWAY);
+  step('grate', 4);
+  assert.ok(sounds.includes('stalkerAlertShriek'), 'a second noise: it charges');
   inst.dispose();
 });
 
-test('the mist masks walking, still gives away a sprint within 2 m, and ramps the room fog in and out', () => {
-  const { level, events, fog } = fogLevel();
-  let roars = 0;
-  events.on('conservatory:sound', (e) => {
-    if (e.sound === 'stalkerCatchRoar') roars++;
-  });
-  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+test('the difficulty scales its hearing, and a burst irrigation valve halves it', () => {
+  const growls = (scale: number, burst: boolean, dist: number): number => {
+    const { events, inst, step, use } = hearingRig();
+    let n = 0;
+    events.on('conservatory:sound', (e) => {
+      if (e.sound === 'stalkerLowGrowl') n++;
+    });
+    events.on('conservatory:step', () => events.emit('conservatory:hearing', { scale }));
+    events.emit('conservatory:restore', { state: 'stealth', step: 'tank' });
+    if (burst) use('irrigation_valve');
+    n = 0; // what it does about the footstep, not the burst
+    step('grate', dist);
+    inst.dispose();
+    return n;
+  };
+  assert.equal(growls(1, false, 7), 1);
+  assert.equal(growls(0.6, false, 7), 0, 'Story');
+  assert.equal(growls(1, true, 7), 0, 'under the roar of the water');
+  assert.equal(growls(1, true, 3), 1, 'but not right beside it');
+});
+
+test('contact with the Stalker kills in one hit, and it takes no more after that', () => {
+  const { events, log, inst, at, run } = hearingRig();
   events.emit('conservatory:restore', { state: 'stealth' });
-  assert.deepEqual(fog.splice(0), ['volume C01_conservatory 0 0', 'room C01_conservatory null 0 authored'], 'a restore clears the mist at once');
-
-  events.emit('conservatory:mist_toggle', {});
-  assert.equal(fog.length, 2);
-  assert.match(fog[0]!, /^volume C01_conservatory 1 1\.5$/);
-  assert.match(fog[1]!, /^room C01_conservatory 0\.3 1\.5 #/);
-  fog.length = 0;
-
-  events.emit('player:footstep', step('grate', 1, 'walk'));
-  events.emit('player:footstep', step('grate', 0.8, 'crouch'));
-  assert.equal(roars, 0, 'walking and crouching are masked in the mist, even on the walkway');
-  events.emit('player:footstep', step('soil', 1.8, 'sprint'));
-  assert.equal(roars, 1, 'sprinting within 2 m in the mist is heard');
-
-  // The burst ends: the fog clears over about 3 s.
-  for (let i = 0; i < Math.ceil(MIST_DURATION / 0.1) + 1; i++) inst.update?.(0.1, { x: 40, y: 32, z: 0 });
-  assert.deepEqual(fog.splice(0), ['volume C01_conservatory 0 3', 'room C01_conservatory null 3 authored']);
-
-  // A level reset mid-burst snaps it clear.
-  events.emit('conservatory:mist_toggle', {});
-  fog.length = 0;
-  events.emit('level:reset', {});
-  assert.deepEqual(fog, ['volume C01_conservatory 0 0', 'room C01_conservatory null 0 authored']);
+  run(0.2, AWAY);
+  const beside = { x: at().x + 0.8, y: at().y - 1.5, z: at().z };
+  run(1, beside);
+  assert.equal(log.caught, 1);
+  assert.equal(log.dread.at(-1), 'off', 'death stops the music');
   inst.dispose();
 });
 
@@ -342,61 +398,55 @@ test('the walk-past route stops short of a player beside it and never walks thro
 
 // ------------------------------------------------------------------ Giles's shadow mode (ep03-conservatory-overhaul D10)
 
-test('Giles shadows the Stalker in stealth: on at its start, spots in the 8-14 m band, off on clear, reset and restore', async () => {
-  const { level, events } = fakeLevel(true);
-  // Cover spots in a ring round the forest (as the room's `cover_NN` anchors are).
-  const covers = Array.from({ length: 16 }, (_, i) => ({ x: 4 + Math.cos((i / 16) * Math.PI * 2) * 14, y: 30.8, z: -40 + Math.sin((i / 16) * Math.PI * 2) * 14 }));
+/** Giles's hiding places, as the room's anchors have them. */
+const HIDES: Record<string, { x: number; y: number; z: number }> = {
+  giles_hide_lights: { x: 19, y: 30.8, z: -47 },
+  giles_hide_lights_alt: { x: 19, y: 30.8, z: -36 },
+  giles_hide_tank: { x: -10, y: 30.8, z: -47 },
+  giles_hide_tank_alt: { x: -10, y: 30.8, z: -52 },
+  giles_hide_breaker: { x: -11, y: 30.8, z: -31 },
+  giles_hide_breaker_alt: { x: -8, y: 30.8, z: -30 },
+};
+
+test('Giles hides through the stealth: on at its start, one place per step, off on clear, reset and restore', () => {
+  const { level, events, log, inst, run, use } = stealthRig();
   const shadow: boolean[] = [];
-  const moves: Array<{ to: { x: number; z: number }; watch: { x: number; z: number } }> = [];
-  const barks: string[] = [];
-  let caught = 0;
-  let roars = 0;
+  const moves: Array<{ to: { x: number; z: number }; instant?: boolean }> = [];
+  let waves = 0;
   events.on('conservatory:shadow', (e) => shadow.push(e.active));
   events.on('conservatory:shadow_move', (e) => moves.push(e));
-  events.on('conservatory:bark', (e) => barks.push(e.id));
-  events.on('conservatory:caught', () => caught++);
-  events.on('conservatory:sound', (e) => {
-    if (e.sound === 'stalkerCatchRoar') roars++;
-  });
-  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
-  const inst = createConservatoryEncounter({ loadModel: async () => stalker as never }).attach(level)!;
+  events.on('conservatory:shadow_wave', () => waves++);
   // The level registers its anchors after it attaches its set pieces: the encounter reads them on first use.
-  level.anchor = (id) => {
-    const m = /^cover_(\d\d)$/.exec(id);
-    const c = m ? covers[Number(m[1]) - 1] : undefined;
-    return c ? { pos: new THREE.Vector3(c.x, c.y, c.z), yaw: 0 } : null;
-  };
-  let giles = { x: 1.9, y: 30.8, z: -35.5 };
+  level.anchor = (id) => (HIDES[id] ? { pos: new THREE.Vector3(HIDES[id]!.x, HIDES[id]!.y, HIDES[id]!.z), yaw: 0 } : null);
+  let giles = { x: 0, y: 0, z: 0 };
   inst.setActors?.({ feet: (id) => (id === 'giles' ? giles : null) });
 
   events.emit('conservatory:restore', { state: 'stealth' });
-  await new Promise((r) => setTimeout(r, 0)); // the model loads
-  assert.deepEqual(shadow, [true], 'a restore to stealth (the conservatory_stealth jump) enters shadow mode');
-  assert.equal(barks.at(-1), 'cons_giles_whisper_split', 'and he says he is splitting off');
-
-  // The Stalker patrols; he walks to each spot he is sent to (here: arrives at once).
-  const far = { x: 30, y: 32, z: -40 };
-  for (let i = 0; i < 600; i++) {
-    inst.update?.(0.1, far);
-    const m = moves.at(-1);
-    if (m) giles = { x: m.to.x, y: 30.8, z: m.to.z };
-  }
-  assert.ok(moves.length >= 2, `he moves as the Stalker does (${moves.length} moves)`);
-  for (const m of moves) {
-    const d = Math.hypot(m.to.x - m.watch.x, m.to.z - m.watch.z);
-    assert.ok(d >= 8 && d <= 14, `each spot is in the band from the Stalker (${d.toFixed(1)} m)`);
-  }
-
-  // Under its nose: the Stalker never hears or catches him (it listens to the player's steps, and catches the player).
-  const before = { moves: moves.length };
-  for (let i = 0; i < 100; i++) {
-    // Wherever the Stalker is now, put Giles on it.
-    giles = { x: stalker.root.position.x + 0.3, y: 30.8, z: stalker.root.position.z };
-    inst.update?.(0.05, far);
-  }
-  assert.equal(caught, 0, 'Giles is never caught');
-  assert.equal(roars, 0, 'and never alerts it');
-  assert.ok(moves.length > before.moves, 'he gets clear again');
+  assert.deepEqual(shadow, [true], 'a restore to stealth (a jump, a death) enters shadow mode');
+  assert.deepEqual(log.barks, [], 'and repeats no line');
+  run(0.05, AWAY);
+  assert.equal(moves.length, 1);
+  assert.equal(moves[0]!.instant, true, 'out of the room (where the level built him): placed');
+  assert.deepEqual({ x: moves[0]!.to.x, z: moves[0]!.to.z }, { x: 19, z: -47 });
+  giles = { ...HIDES['giles_hide_lights']! };
+  run(5, AWAY);
+  assert.equal(moves.length, 1, 'he stays put');
+  use('console');
+  run(0.2, AWAY);
+  assert.equal(moves.length, 2);
+  assert.deepEqual([moves[1]!.to.x, moves[1]!.to.z, moves[1]!.instant], [-10, -47, undefined], 'a new step: he walks to its place');
+  giles = { ...HIDES['giles_hide_tank']! };
+  run(0.1, AT_TANK);
+  use('tank');
+  run(0.2, AWAY);
+  // Either of the breaker's places: the Stalker may be standing by the first.
+  const spot = [HIDES['giles_hide_breaker']!, HIDES['giles_hide_breaker_alt']!].find((p) => p.x === moves.at(-1)!.to.x);
+  assert.ok(spot);
+  assert.equal(waves, 0);
+  giles = { ...spot };
+  run(1, AWAY);
+  assert.ok(waves >= 1, 'at the breaker he waves Okafor in');
+  assert.equal(log.caught, 0);
 
   events.emit('conservatory:restore', { state: 'cleared' });
   assert.equal(shadow.at(-1), false, 'the blast restore (cleared) ends it');
@@ -410,35 +460,13 @@ test('Giles shadows the Stalker in stealth: on at its start, spots in the 8-14 m
   inst.dispose();
 });
 
-test('the tank blast ends shadow mode', () => {
-  const { level, events } = fakeLevel(true);
-  const shadow: boolean[] = [];
-  events.on('conservatory:shadow', (e) => shadow.push(e.active));
-  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
-  events.emit('conservatory:restore', { state: 'stealth', pressurized: true });
-  events.emit('conservatory:ignite_tank', {});
-  for (let i = 0; i < Math.ceil((TANK_LURE_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 30, y: 32, z: -40 });
-  assert.deepEqual(shadow, [true, false]);
-  inst.dispose();
-});
-
-test('a restore that left Giles out of the dome puts him on his first spot at once; in it he walks', () => {
-  const { level, events } = fakeLevel(true);
-  level.anchor = (id) => (id === 'cover_01' ? { pos: new THREE.Vector3(1, 30.8, -40), yaw: 0 } : id === 'cover_02' ? { pos: new THREE.Vector3(-1, 30.8, -30), yaw: 0 } : null);
-  const moves: Array<{ instant?: boolean }> = [];
-  events.on('conservatory:shadow_move', (e) => moves.push(e));
-  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
-  let giles = { x: 0, y: 0, z: 0 };
-  inst.setActors?.({ feet: () => giles });
+test('the Stalker never hears or catches Giles', () => {
+  const { events, log, inst, at, run } = hearingRig();
   events.emit('conservatory:restore', { state: 'stealth' });
-  inst.update?.(0.1, { x: 1.06, y: 30.8, z: -35.66 });
-  assert.equal(moves.length, 1);
-  assert.equal(moves[0]!.instant, true, 'out of the room (where the level built him): placed');
-  events.emit('conservatory:restore', { state: 'stealth' });
-  giles = { x: 2, y: 30.8, z: -36 };
-  inst.update?.(0.1, { x: 1.06, y: 30.8, z: -35.66 });
-  assert.equal(moves.length, 2);
-  assert.equal(moves[1]!.instant, undefined, 'in the dome: he walks');
+  inst.setActors?.({ feet: () => ({ x: at().x + 0.3, y: at().y - 1.5, z: at().z }) });
+  run(20, AWAY);
+  assert.equal(log.caught, 0);
+  assert.deepEqual(log.hunted, []);
   inst.dispose();
 });
 
@@ -548,17 +576,18 @@ test('the walk-past shot stays on the Stalker from the static to gone, whichever
   assert.notEqual(sides[0], sides[1], 'both sides were passed');
 });
 
-test("Okafor's purge line is dropped once the tank has blown", () => {
-  const { level, events } = fakeLevel(true);
-  let valid: (() => boolean) | undefined;
-  events.on('conservatory:bark', (b) => {
-    if (b.id === 'cons_okafor_02') valid = b.valid;
-  });
-  const inst = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
-  events.emit('conservatory:restore', { state: 'stealth', pressurized: true });
-  events.emit('conservatory:ignite_tank', {});
-  assert.equal(valid?.(), true, 'said while the tank purges');
-  for (let i = 0; i < Math.ceil((TANK_LURE_DURATION + 0.5) / 0.1); i++) inst.update?.(0.1, { x: 4, y: 32, z: -34 });
-  assert.equal(valid?.(), false, 'too late after the blast');
+test("the breaker's lines are dropped once they no longer fit", () => {
+  const { events, inst, run, use } = stealthRig();
+  const valid = new Map<string, (() => boolean) | undefined>();
+  events.on('conservatory:bark', (b) => valid.set(b.id, b.valid));
+  events.emit('conservatory:restore', { state: 'stealth', step: 'tank', tankReached: true });
+  use('tank');
+  assert.equal(valid.get('cons_okafor_02')?.(), true, 'said while the Stalker is on its way');
+  run(60, AT_BREAKER);
+  assert.equal(valid.get('cons_okafor_02')?.(), false, 'it is at the tank');
+  assert.equal(valid.get('cons_giles_breaker')?.(), true);
+  use('breaker');
+  run(2, AT_BREAKER);
+  assert.equal(valid.get('cons_giles_breaker')?.(), false, 'too late after the blast');
   inst.dispose();
 });

@@ -74,6 +74,25 @@ export interface SpotSlot {
   seat?: number;
 }
 
+/** A beam that has no shadow spot, as a fill light: `ahead` metres out along its aim (negative: behind the lamp), at `share` of its strength. */
+export interface FillFallback {
+  readonly share: number;
+  readonly ahead: number;
+}
+
+/** How a lamp's light behaves in place of its kind's defaults, which suit a fixture on a 3 m ceiling. */
+export interface LightOptics {
+  /**
+   * Nearest caster its shadow map sees (m). The shadow bias is a fixed step of map depth, which grows with distance
+   * squared over this: for a lamp 25 m up at the default 0.1 m it spans 4.5 m, so nothing near the floor casts.
+   */
+  readonly near?: number;
+  /** How its light falls off with distance (2: inverse square). Lower for a lamp with a reflector that throws far. */
+  readonly decay?: number;
+  /** Share of the cone that is soft edge, 0..1. */
+  readonly penumbra?: number;
+}
+
 export interface LightSlot {
   pos: Vec3;
   kind: LightSlotKind;
@@ -100,9 +119,12 @@ export interface LightSlot {
   cone?: number;
   /**
    * With `cone`: a wide cone (a grow-light sun) that still takes a fill light when it holds no shadow spot (Low, or a
-   * full shadow pool), instead of glowing alone as a narrow beam does.
+   * full shadow pool), instead of glowing alone as a narrow beam does. `FillFallback` hangs it out along its aim at
+   * a share of its strength: a spot's strength thrown every way would burn out the wall it is fixed to.
    */
-  fill?: boolean;
+  fill?: boolean | FillFallback;
+  /** A lamp far from what it lights: its own shadow near plane, falloff and edge. */
+  optics?: LightOptics;
 }
 
 /** Pendulum swing about the X axis through `pivot` (piece space): `amp` radians, `period` seconds. */
@@ -463,7 +485,8 @@ export class PieceBuilder {
       emissive?: THREE.MeshStandardMaterial;
       gate?: { on: boolean };
       cone?: number;
-      fill?: boolean;
+      fill?: boolean | FillFallback;
+      optics?: LightOptics;
     },
   ): void {
     this.lightSlots.push({
@@ -478,7 +501,8 @@ export class PieceBuilder {
       ...(opts?.emissive ? { emissive: opts.emissive } : {}),
       ...(opts?.gate ? { gate: opts.gate } : {}),
       ...(opts?.cone !== undefined ? { cone: opts.cone } : {}),
-      ...(opts?.fill ? { fill: true } : {}),
+      ...(opts?.fill ? { fill: opts.fill } : {}),
+      ...(opts?.optics ? { optics: opts.optics } : {}),
     });
   }
 

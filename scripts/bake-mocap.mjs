@@ -21,6 +21,7 @@ import { DEFAULT_MANIFEST, ROOT, loadManifest, missingSources, sourceFile } from
 import { BONE_MAPS, bakeBvh, guessBoneMap, loadBvh } from './lib/bvhBake.mjs';
 import { clearanceProblems, fixClearance } from './lib/clipChecks.mjs';
 import { makeAdditive } from './lib/additive.mjs';
+import { crouchClip } from './lib/crouchClip.mjs';
 import { LEG_JOINTS, groundClip, mirrorClip, rotateJoints } from './lib/rotateJoints.mjs';
 import { groundOnContacts, keepTipsOnFloor, smoothEnds } from './lib/floorContacts.mjs';
 import { PACK_TABLE_PATH, packPath, packTable } from './lib/mocapPackFiles.mjs';
@@ -865,7 +866,8 @@ for (const spec of MANIFEST.clips) {
   const baked = bakeBvh(text, map, spec);
   const { info } = baked;
   // A floor take (a get-up, a crawl) rests on its hips, knees, hands or back: ground it frame by frame on whatever is lowest.
-  const clip = spec.ground === 'contacts' ? smoothEnds(keepTipsOnFloor(groundOnContacts(baked.clip))) : baked.clip;
+  let clip = spec.ground === 'contacts' ? smoothEnds(keepTipsOnFloor(groundOnContacts(baked.clip))) : baked.clip;
+  if (spec.crouch) clip = crouchClip(clip, spec.crouch);
   // Source proportions differ from the shared skeleton's: keep hands out of the torso and feet out of the other leg.
   const fixedFrames = fixClearance(clip);
   const left = clearanceProblems(clip);

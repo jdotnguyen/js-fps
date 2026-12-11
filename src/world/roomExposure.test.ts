@@ -37,14 +37,15 @@ const run = (level: Level, eye: THREE.Vector3, seconds: number): void => {
 const hemi = (level: Level): THREE.HemisphereLight => level.group.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
 const keyFill = (level: Level): THREE.DirectionalLight => level.group.children.find((o) => o instanceof THREE.DirectionalLight) as THREE.DirectionalLight;
 
-test('every preset but the conservatory keeps the station neutral exposure and the backup ambient', () => {
+test('every preset but the two of the conservatory keeps the station neutral exposure and the backup ambient', () => {
   for (const id of AMBIENT_PRESETS) {
-    if (id === 'conservatory') continue;
+    if (id === 'conservatory' || id === 'conservatory_dark') continue;
     assert.equal(ambientExposure(AMBIENT[id]), 1, `${id}: exposure`);
     assert.notEqual(AMBIENT[id].ownCircuit, true, `${id}: on the station circuit`);
   }
   assert.ok(ambientExposure(AMBIENT.conservatory) > 1, 'the dome reads brighter than the neutral');
-  assert.equal(AMBIENT.conservatory.ownCircuit, true);
+  assert.ok(ambientExposure(AMBIENT.conservatory_dark) < 1, 'and with its lights cut, darker: eye adaptation must not lift it back up');
+  for (const id of ['conservatory', 'conservatory_dark'] as const) assert.equal(AMBIENT[id].ownCircuit, true);
   roomExposure.value = 1;
   assert.equal(roomAdaptKey(), ADAPT_KEY, 'the key is unchanged at exposure 1');
 });

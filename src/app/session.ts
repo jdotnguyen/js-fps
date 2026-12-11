@@ -29,7 +29,7 @@ import type { SoundName } from '../audio/sounds.ts';
 import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { wireStairwellChase } from './stairwellWiring.ts';
 import { wireConservatory, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
-import { wireStairwellCheckpoints, stairwellJumpCheckpoint } from './stairwellCheckpoints.ts';
+import { wireStairwellCheckpoints, stairwellJumpCheckpoint, stairwellRestoreForCheckpoint } from './stairwellCheckpoints.ts';
 import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { createRenderer, tierPixelRatio } from '../render/renderer.ts';
@@ -329,9 +329,12 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['stairwell_climb', 'anchor:stair_d4_chase', {}],
     ['stairwell_top', 'cp_stairwell_top', {}],
     ['conservatory', 'cp_conservatory_entry', {}],
-    // The lift climb starts at once (ep03-conservatory-overhaul D8), and the stealth is just after the walk-past: both at Giles's bench.
+    // The lift climb starts at once (ep03-conservatory-overhaul D8), at Giles's bench.
     ['conservatory_lift', 'anchor:cons_bench_player', {}],
-    ['conservatory_stealth', 'anchor:cons_bench_player', {}],
+    // The stealth at the start of each step (ep03-conservatory-blackout D14): at the bench, at the console with the dome dark, at the tank.
+    ['conservatory_stealth', 'cp_conservatory_stealth', {}],
+    ['conservatory_dark', 'cp_conservatory_dark', {}],
+    ['conservatory_tank', 'cp_conservatory_tank', {}],
     ['conservatory_clear', 'cp_conservatory_clear', {}],
     ['skybridge', 'cp_skybridge_entry', {}],
     ['relay_climax', 'cp_relay_gallery', {}],
@@ -571,6 +574,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   // An episode's opening cinematic (opening-cinematic spec): played from `start`, over the held session, on its own renderer.
   const openingId = openingCinematicFor(intent, (id) => EPISODES.find((e) => e.id === id) ?? null, DEFAULT_EPISODE);
   let opening: OpeningRun | null = null;
+  /** The Conservatory's own way of saying Giles's hints; unset on a level without it. */
+  let sayConservatoryHint: ((id: string) => boolean) | null = null;
   let held = intent.kind === 'newGame' && (intent.held === true || openingId !== null);
   if (held) audio.setHeld(true);
   /** A prepared item when the title made one (title-preload spec), otherwise the session's own load. Shared items ignore the key. */
@@ -1553,6 +1558,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // Episode 2's research wing, where Josh walks alone: the squad stays out of the whole level.
     const freightOn = level?.source.rooms.some((r) => r.id === 'freight_hall') ?? false;
     const solo = freightOn;
+    /** A restart: the cast back where the level has it, and the squad beside the player. */
+    const resetCast = (): void => {
+      npcs?.reset();
+      if (!solo) squad?.requestPlacement();
+    };
     /** Hide the mates' bodies, never the squad's group: a hidden body keeps its weapon light in the scene, dark,
      *  so the count of scene lights, and with it every lit material's program, stays as the loading screen built it. */
     const hideMates = (): void => {
@@ -1799,7 +1809,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // The encounter unlocks `D_C01_B01` by `door:unlock` (no door lists it as `unlockOn`): without this the blast never opened it.
       cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
       // The level's checkpoints save when reached, and a death restart or a load puts the stairwell chase, the Conservatory
-      // and the relay as the checkpoint had them (ep03-conservatory-overhaul D13).
+      // and the relay as the checkpoint had them (ep03-conservatory-overhaul D13). The cast is put back first: a restore may
+      // give Giles a scripted mode of his own, which the cast's reset would end (ep03-conservatory-blackout D9).
+      cleanups.push(events.on('game:restarted', resetCast));
       cleanups.push(
         wireStairwellCheckpoints({
           events,
@@ -1867,11 +1879,23 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // A restart, a load or the title takes the screen away.
       cleanups.push(events.on('game:restarted', () => hideStalkerDeath()), events.on('level:reset' as never, (() => hideStalkerDeath()) as never), hideStalkerDeath);
 
+      // Giles's lines in the dome come from where he is (ep03-conservatory-blackout D9, D10), however far that is, as loud
+      // as from a few steps off; Okafor's are the player's own.
+      const sayFromGiles = (lineId: string, opts?: SayOptions) => {
+        if (!dialogue.hasLine(lineId) || dialogue.line(lineId).speaker !== 'engineer') return speech?.say(lineId, opts);
+        events.emit('voice:project', { npc: 'giles', at: 5, clear: true });
+        return speech?.say(lineId, { ...opts, at: () => npcs?.head('giles') ?? null });
+      };
+      sayConservatoryHint = (id) => {
+        if (!id.startsWith('cons_hint_')) return false;
+        sayFromGiles(id);
+        return true;
+      };
       const offConservatory = wireConservatory({
         events,
         audio,
         isPlaying: () => game.mode === 'playing',
-        sayLine: (lineId, opts) => speech?.say(lineId, opts)?.done,
+        sayLine: (lineId, opts) => sayFromGiles(lineId, opts)?.done,
         // Giles's handheld on his chest (as a sequence's `say from npc:` places it): radio sound plays only from there.
         radioAt: () => {
           const head = npcs?.head('giles');
@@ -1903,10 +1927,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           }
         },
         onToast: (title, detail) => toasts?.show(title, detail),
-        // Giles's stealth shadow mode (ep03-conservatory-overhaul D10): held crouched, walking low between cover spots.
+        hearingScale: () => game.preset.stalkerHearing,
+        // Giles's stealth shadow mode (ep03-conservatory-overhaul D10): held crouched, walking low between hiding places.
         shadow: {
           set: (on) => void npcs?.setShadow('giles', on),
           move: (to, watch, speed, instant) => npcs?.shadowMove('giles', to, watch, speed, instant),
+          wave: (watch) => npcs?.shadowWave('giles', watch),
         },
       });
       cleanups.push(offConservatory);
@@ -2182,10 +2208,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (a) yield a.position;
       }
     });
-    events.on('game:restarted', () => {
-      npcs!.reset();
-      if (!solo) squad!.requestPlacement();
-    });
+    if (level?.source.id !== 'stairwell') events.on('game:restarted', resetCast);
 
     // The level's act in force (first-person-body spec; openspec ep02-josh-arrival D1): null in a level with no acts.
     const actNow = () => currentAct(level?.source.acts, game.flags);
@@ -2538,6 +2561,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
     guidance = new Guidance({
       events,
+      objectiveMarkers: () => settings.get().objectiveMarkers,
       input,
       ui: uiRoot,
       scene,
@@ -2559,6 +2583,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       sceneRunning: (room) => sequences?.runningIn(room) ?? false,
       mateScripted: (id) => (id === 'engineer' || id === 'medic') && (squad?.mate(id).scripted ?? false),
       speech: { speaking: () => speech!.speaking(), say, stop: (id) => speech!.stop(id) },
+      sayHint: (id) => sayConservatoryHint?.(id) ?? false,
       speakerAt: (sp) => {
         if (sp === 'engineer' || sp === 'medic') {
           const p = squad!.mate(sp).position;
@@ -3385,11 +3410,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
               if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
               if (jump === 'stairwell_climb') events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 3 });
-              if (jump === 'stairwell_top') events.emit('stairwell:restore' as never, { state: 'collapsed' } as never);
+              // A jump on Episode 3's stairwell level counts its checkpoint as reached, so a death restarts there. Past the
+              // stairs the chase is over: left running, it would end later on and take Giles out of his hiding.
+              const jumpCheckpoint = level!.source.id === 'stairwell' ? stairwellJumpCheckpoint(jump) : null;
+              if (jumpCheckpoint && jump !== 'stairwell_climb') events.emit('stairwell:restore', stairwellRestoreForCheckpoint(jumpCheckpoint.id));
               if (jump && CONSERVATORY_JUMP_RESTORES[jump]) events.emit('conservatory:restore' as never, CONSERVATORY_JUMP_RESTORES[jump] as never);
               if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });
-              // A jump on Episode 3's stairwell level counts its checkpoint as reached, so a death restarts there.
-              const jumpCheckpoint = level!.source.id === 'stairwell' ? stairwellJumpCheckpoint(jump) : null;
               if (jumpCheckpoint) events.emit('checkpoint:reached', jumpCheckpoint);
               if (jump === 'r13d') {
                 level!.setDoor('D_R13d_R11', 'open');

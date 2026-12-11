@@ -45,6 +45,8 @@ const objectiveShape = {
   hints: optional(arr(tier)),
   startOn: optional(obj(eventMatchShape)),
   completeOn: optional(obj(eventMatchShape)),
+  /** Takes an objective still active off the list without a word: an optional one whose moment has passed. */
+  dropOn: optional(obj(eventMatchShape)),
 };
 export type ObjectiveDef = Infer<typeof objectiveShape> & { id: string };
 export type ObjectiveTable = Record<string, ObjectiveDef>;

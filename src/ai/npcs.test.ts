@@ -762,3 +762,24 @@ test('shadow mode: held and parked crouched, walks low to a spot facing what he 
   assert.equal(giles.scripted, false, 'back to his AI');
   assert.equal(a.body.crouchWalk, false);
 });
+
+// ep03-conservatory-blackout task 1.4: the stairwell chase was still leading him when the Conservatory hid him, and its end
+// seconds later stood him up again.
+test('shadow mode takes a leading squadmate over: the lead run ending later leaves him hidden, and a reset ends both', () => {
+  const { npcs, squad } = setup({ squad: true, running: () => false });
+  const giles = squad!.mate('engineer');
+  const a = npcs.actor('giles')!;
+  assert.equal(npcs.setLead('giles', true), true);
+  npcs.setShadow('giles', true);
+  assert.equal(npcs.setLead('giles', false), false, 'nothing left to end');
+  assert.equal(giles.scripted, true);
+  assert.equal(a.body.crouchWalk, true);
+  assert.equal(a.basePose, 'crouchWork');
+
+  npcs.reset();
+  assert.equal(giles.scripted, false);
+  assert.equal(a.body.crouchWalk, false);
+  npcs.setLead('giles', true);
+  npcs.reset();
+  assert.equal(npcs.setLead('giles', true), true, 'a lead run can start again after a reset');
+});

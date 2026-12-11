@@ -64,6 +64,8 @@ export interface Settings {
   hudScale: number;
   /** The panels dim when nothing is happening. */
   calmHud: boolean;
+  /** Draw objective markers in the world, with their arrows at the screen's edge (hud-wayfinding spec). */
+  objectiveMarkers: boolean;
   /** Physics feature switches; a `?physics=` URL flag overrides them for one session (`physics/switches.ts`). */
   physics: PhysicsSwitches;
 }
@@ -90,6 +92,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   hudOpacity: 0.85,
   hudScale: 1,
   calmHud: true,
+  objectiveMarkers: true,
   physics: PHYSICS_DEFAULT,
 });
 

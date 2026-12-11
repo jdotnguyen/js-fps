@@ -15,7 +15,7 @@
       "cell": [1, 8, -2],
       "rot": 0,
       "state": "closed",
-      "params": { "frameHeight": 4.0 }
+      "params": { "frameHeight": 4.0, "split": true }
     },
     {
       "id": "D_C01_B01",
@@ -25,7 +25,7 @@
       "rot": 0,
       "state": "locked",
       "unlockBy": "script",
-      "params": { "frameHeight": 4.0 }
+      "params": { "frameHeight": 4.0, "split": true }
     },
     {
       "id": "D_B01_H01",

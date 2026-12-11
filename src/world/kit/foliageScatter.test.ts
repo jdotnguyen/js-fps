@@ -6,6 +6,8 @@ import { Rng } from '../../core/rng.ts';
 import { DOME_RADIUS, WALKWAY_INNER_RADIUS } from './conservatory.ts';
 import {
   applyNearDissolve,
+  applyRootShade,
+  bakeGroundShade,
   clearance,
   disposeScatter,
   NEAR_DISSOLVE,
@@ -22,6 +24,7 @@ import {
   treeReach,
   TRUNK_GAP,
   zoneDistance,
+  type ScatterPlacement,
   type ScatterSpec,
 } from './foliageScatter.ts';
 import type { Materials } from '../../render/materials.ts';
@@ -122,7 +125,7 @@ test('the forest is dense and stays within the scatter budget', () => {
 });
 
 // Room data: the authored anchors stay usable among the trunks (ep03-conservatory-overhaul 4.3).
-test('the dome anchors stand clear of trunks, and every cover spot has a trunk to hide behind', () => {
+test('the dome anchors stand clear of trunks', () => {
   const at = canopy.prop.pos;
   const trunks = scatterTrunks(canopy.spec, scatterPlacements(canopy.spec)).map((t) => ({
     min: [t.min[0] + at[0], t.min[1] + at[1], t.min[2] + at[2]],
@@ -132,10 +135,6 @@ test('the dome anchors stand clear of trunks, and every cover spot has a trunk t
   const box = (p: readonly number[]): { min: number[]; max: number[] } => ({ min: [p[0]! - body, 0, p[2]! - body], max: [p[0]! + body, 0, p[2]! + body] });
   for (const a of dome.anchors ?? []) {
     for (const t of trunks) assert.ok(gap(box(a.pos), t) > 0.05, `anchor ${a.id} is inside a trunk`);
-  }
-  for (const a of (dome.anchors ?? []).filter((x) => x.id.startsWith('cover_'))) {
-    const near = Math.min(...trunks.map((t) => gap(box(a.pos), t)));
-    assert.ok(near <= 1.5, `${a.id}: nearest trunk ${near.toFixed(2)} m away`);
   }
   // One clear sightline from the entry, through the clearing, to the north exit: no trunk or shrub on the axis.
   const axisX = 4;
@@ -234,20 +233,23 @@ test('without models the plants draw as stand-ins with the same colliders', () =
 });
 
 // mac-gpu-performance D8: cut-out leaves dissolve near the camera in their own copy; trunks stay shared and opaque.
-test('scatter cut-out materials are own copies that dissolve near the camera; opaque ones are untouched', () => {
+test('scatter materials are own copies: cut-outs dissolve near the camera, opaque ones never discard', () => {
+  const roots = SCATTER_LAYERS.mid.roots;
   const copies = new Map<THREE.Material, THREE.Material>();
   const blended = new THREE.MeshStandardMaterial({ name: 'leaf', transparent: true });
   const cutout = new THREE.MeshStandardMaterial({ name: 'fern', alphaTest: 0.5 });
   const bark = new THREE.MeshStandardMaterial({ name: 'bark' });
-  const leaf = scatterMaterial(blended, copies);
+  const leaf = scatterMaterial(blended, copies, roots);
   assert.notEqual(leaf, blended);
   assert.deepEqual([leaf.transparent, leaf.alphaTest, leaf.depthWrite], [false, 0.3, true]);
-  assert.equal(scatterMaterial(blended, copies), leaf, 'one copy per source material');
-  const fern = scatterMaterial(cutout, copies);
+  assert.equal(scatterMaterial(blended, copies, roots), leaf, 'one copy per source material');
+  const fern = scatterMaterial(cutout, copies, roots);
   assert.notEqual(fern, cutout, 'a shared cut-out material is copied, not patched in place');
   assert.equal(fern.alphaTest, 0.5);
-  assert.equal(scatterMaterial(bark, copies), bark);
-  assert.equal(bark.userData['nearDissolve'], undefined);
+  const trunk = scatterMaterial(bark, copies, roots);
+  assert.notEqual(trunk, bark, 'the shared bark is not darkened for every other room');
+  assert.equal(bark.userData['rootShade'], undefined);
+  assert.equal(trunk.userData['nearDissolve'], undefined);
   for (const m of [leaf, fern]) {
     assert.equal(m.userData['nearDissolve'], true);
     assert.match(m.customProgramCacheKey(), /near-dissolve/);
@@ -261,10 +263,33 @@ test('scatter cut-out materials are own copies that dissolve near the camera; op
   assert.equal(leaf.customProgramCacheKey(), key, 'applying twice changes nothing');
 });
 
+// The root shade patches three's own chunks by name, so an upgrade that renames one would drop it without a word.
+test('the root shade finds its place in the lit shader', () => {
+  const m = new THREE.MeshStandardMaterial();
+  applyRootShade(m, { floor: 0.4, height: 0.5 });
+  const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms: {} };
+  m.onBeforeCompile(shader as never, {} as never);
+  assert.ok(shader.vertexShader.indexOf('vRootHeight = ( instanceMatrix') > shader.vertexShader.indexOf('#include <begin_vertex>'));
+  assert.match(shader.fragmentShader, /diffuseColor\.rgb \*= mix\( 0\.400/);
+});
+
+test('the baked ground shade is darkest at a plant\'s foot, keeps some light in a thicket and leaves bare ground alone', () => {
+  const at = (x: number, z: number): ScatterPlacement => ({ kind: 0, x, z, rot: 0, scale: 1, pick: 0, fixed: true });
+  const shade = bakeGroundShade({ layer: 'undergrowth', rMax: 10 }, [at(4, 6), ...Array.from({ length: 12 }, () => at(-5, -5))]);
+  const read = (x: number, z: number): number => {
+    const cell = (shade.half * 2) / shade.texels;
+    return shade.data[Math.floor((shade.half - z) / cell) * shade.texels + Math.floor((x + shade.half) / cell)]!;
+  };
+  assert.ok(read(4, 6) > 100, 'dark at the foot');
+  assert.ok(read(4.6, 6) < read(4, 6), 'softer away from it');
+  assert.equal(read(4, -6), 0, 'mirrored ground is bare: the sheet is not laid the wrong way round');
+  assert.equal(read(0, 0), 0);
+});
+
 // Regression: the dissolve once tested `-vViewPosition.z`, which is negative for everything in front of the camera
 // (three.js sets vViewPosition = -mvPosition), so every leaf fragment was discarded and the dome rendered leafless.
 test('the near dissolve discards only fragments within arm\'s reach, never distant leaves', () => {
-  const leaf = scatterMaterial(new THREE.MeshStandardMaterial({ name: 'leaf', alphaTest: 0.5 }), new Map());
+  const leaf = scatterMaterial(new THREE.MeshStandardMaterial({ name: 'leaf', alphaTest: 0.5 }), new Map(), SCATTER_LAYERS.canopy.roots);
   const shader = { fragmentShader: 'void main() {\n#include <clipping_planes_fragment>\n}', vertexShader: '', uniforms: {} };
   leaf.onBeforeCompile(shader as never, {} as never);
   const cond = /if \( (.+?) < mix\( ([\d.]+), ([\d.]+), nearDissolveNoise \) \) discard;/.exec(shader.fragmentShader);

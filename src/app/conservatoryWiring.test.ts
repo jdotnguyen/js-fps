@@ -7,6 +7,7 @@ import type { Materials } from '../render/materials.ts';
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
 import { createConservatoryEncounter } from '../world/setpieces/conservatoryEncounter.ts';
 import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES, type ConservatoryAudioTarget, type ConservatoryLoopHandle } from './conservatoryWiring.ts';
+import { wireStairwellCheckpoints } from './stairwellCheckpoints.ts';
 // Register conservatory:* event typings
 import '../world/setpieces/conservatoryEncounter.ts';
 import { readFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ function fakeAudio(available: readonly SoundName[]) {
   const set = new Set<SoundName>(available);
   const plays: SoundName[] = [];
   const opts: Array<Parameters<ConservatoryAudioTarget['play']>[1]> = [];
-  const loops: Array<{ sound: SoundName; stopped: boolean; bus?: string }> = [];
+  const loops: Array<{ sound: SoundName; stopped: boolean; bus?: string; gain: number }> = [];
   const audio: ConservatoryAudioTarget = {
     hasSound: (name) => set.has(name),
     play: (name, o) => {
@@ -28,11 +29,14 @@ function fakeAudio(available: readonly SoundName[]) {
       opts.push(o);
     },
     loop: (name, o): ConservatoryLoopHandle => {
-      const rec = { sound: name, stopped: false, ...(o?.bus ? { bus: o.bus } : {}) };
+      const rec = { sound: name, stopped: false, gain: o?.gain ?? 1, ...(o?.bus ? { bus: o.bus } : {}) };
       loops.push(rec);
       return {
         stop() {
           rec.stopped = true;
+        },
+        setGain(g) {
+          rec.gain = g;
         },
       };
     },
@@ -41,9 +45,9 @@ function fakeAudio(available: readonly SoundName[]) {
 }
 
 describe('wireConservatory (ep03-conservatory Task 4.2)', () => {
-  it('routes positional audio, mist sprinkler loop start/stop, cutscene lock, caught handler, and cleans up on dispose', () => {
+  it('routes positional audio, cutscene lock, caught handler, and cleans up on dispose', () => {
     const events = new EventBus();
-    const { audio, plays, loops } = fakeAudio(['stalkerCatchRoar', 'misterValve', 'ambHydroMisters', 'misterSputter']);
+    const { audio, plays } = fakeAudio(['stalkerCatchRoar']);
     const lines: string[] = [];
     const cutscenes: boolean[] = [];
     const toasts: string[] = [];
@@ -84,22 +88,7 @@ describe('wireConservatory (ep03-conservatory Task 4.2)', () => {
     events.emit('conservatory:cutscene', { active: false });
     assert.deepEqual(cutscenes, [true, false]);
 
-    // Mist sprinkler loop starts on active=true and stops cleanly with sputter on active=false
-    events.emit('conservatory:mist_state', { active: true, remaining: 15 });
-    assert.equal(loops.length, 1);
-    assert.equal(loops[0]!.sound, 'ambHydroMisters');
-    assert.equal(loops[0]!.stopped, false);
-    assert.ok(plays.includes('misterValve'));
-    assert.equal(toasts.length, 1);
-
-    events.emit('conservatory:mist_state', { active: false, remaining: 0 });
-    assert.equal(loops[0]!.stopped, true);
-    assert.ok(plays.includes('misterSputter'));
-
-    // Caught stops mist and triggers handler
-    events.emit('conservatory:mist_state', { active: true, remaining: 15 });
     events.emit('conservatory:caught', {});
-    assert.equal(loops[1]!.stopped, true);
     assert.equal(caughtCount, 1);
 
     // Cleared toast
@@ -125,12 +114,15 @@ describe('Conservatory restores (ep03-conservatory-overhaul 2.2)', () => {
     assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_entry'), { state: 'breather' });
     assert.deepEqual(conservatoryRestoreForCheckpoint('cp_stairwell_top'), { state: 'breather' });
     assert.deepEqual(conservatoryRestoreForCheckpoint(null), { state: 'breather' });
-    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_clear'), { state: 'cleared' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_stealth'), { state: 'stealth', step: 'lights' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_dark'), { state: 'stealth', step: 'tank' });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_tank'), { state: 'stealth', step: 'tank', tankReached: true });
+    assert.deepEqual(conservatoryRestoreForCheckpoint('cp_conservatory_clear'), { state: 'cleared', body: true });
     assert.deepEqual(conservatoryRestoreForCheckpoint('cp_skybridge_entry'), { state: 'cleared' });
   });
 
   it('every Conservatory jump has a restore', () => {
-    for (const k of ['conservatory', 'conservatory_lift', 'conservatory_stealth', 'conservatory_clear']) assert.ok(CONSERVATORY_JUMP_RESTORES[k], k);
+    for (const k of ['conservatory', 'conservatory_lift', 'conservatory_stealth', 'conservatory_dark', 'conservatory_tank', 'conservatory_clear']) assert.ok(CONSERVATORY_JUMP_RESTORES[k], k);
   });
 
   it('the entry restore leaves the encounter in breather with the Stalker hidden, the door locked and the fire out; the clear restore clears it and unlocks', () => {
@@ -201,21 +193,101 @@ describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', 
     dispose();
   });
 
+  // ep03-conservatory-blackout D12, spec "No music is left behind".
+  it('runs the dread and the silent hunt together, brings the hunt in and out, and leaves neither running after death, a reset, the breaker or a clear', () => {
+    const events = new EventBus();
+    const { audio, plays, loops } = fakeAudio(['conservatoryDread', 'conservatoryHunt', 'conservatoryBlastTail', 'stalkerIdlePurr']);
+    let playing = false;
+    const dispose = wireConservatory({ events, audio, isPlaying: () => playing });
+    const music = () => loops.filter((l) => l.bus === 'music' && !l.stopped).map((l) => l.sound);
+    const tick = () => events.emit('conservatory:stalker_at', { active: true, at: { x: 0, y: 32, z: -40 } });
+
+    events.emit('conservatory:dread', { on: true });
+    assert.deepEqual(music(), [], 'out of play (a jump, a load): not yet');
+    playing = true;
+    tick();
+    tick();
+    assert.deepEqual(music(), ['conservatoryDread', 'conservatoryHunt'], 'one of each with the first tick in play');
+    const hunt = () => loops.filter((l) => l.sound === 'conservatoryHunt').at(-1)!;
+    assert.equal(hunt().gain, 0);
+    events.emit('conservatory:hunted', { on: true });
+    assert.ok(hunt().gain > 0);
+    events.emit('conservatory:hunted', { on: false });
+    assert.equal(hunt().gain, 0);
+
+    const ends: Array<[string, () => void]> = [
+      ['a death', () => events.emit('conservatory:dread', { on: false })],
+      ['a reset', () => events.emit('level:reset', {})],
+      ['the breaker', () => events.emit('conservatory:dread', { on: false, cut: true })],
+    ];
+    for (const [what, end] of ends) {
+      end();
+      tick();
+      assert.deepEqual(music(), [], `${what} stops both`);
+      events.emit('conservatory:dread', { on: true });
+      assert.equal(music().length, 2, `one of each after ${what}`);
+    }
+    events.emit('conservatory:dread', { on: false, cut: true });
+    events.emit('conservatory:tank_blast', { instant: true });
+    assert.ok(!plays.includes('conservatoryBlastTail'), 'a restore past the blast is silent');
+    events.emit('conservatory:tank_blast', {});
+    assert.ok(plays.includes('conservatoryBlastTail'));
+    dispose();
+    assert.ok(loops.every((l) => l.stopped));
+  });
+
+  it('a death restart into the stealth leaves its music playing and Giles in the shadows', () => {
+    const events = new EventBus();
+    const { audio, loops } = fakeAudio(['conservatoryDread', 'conservatoryHunt']);
+    // As the session has them: the checkpoints first, and the encounter resuming inside their restore.
+    const offCheckpoints = wireStairwellCheckpoints({ events, rearmTrigger: () => {} });
+    events.on('conservatory:restore', ({ state }) => {
+      events.emit('conservatory:shadow', { active: false });
+      events.emit('conservatory:dread', { on: false });
+      if (state !== 'stealth') return;
+      events.emit('conservatory:dread', { on: true });
+      events.emit('conservatory:shadow', { active: true });
+    });
+    let held = false;
+    const dispose = wireConservatory({ events, audio, isPlaying: () => true, shadow: { set: (on) => void (held = on), move: () => {} } });
+    const music = () => loops.filter((l) => !l.stopped).map((l) => l.sound);
+    for (let deaths = 0; deaths < 2; deaths++) {
+      events.emit('game:restarted', { checkpoint: 'cp_conservatory_dark' });
+      assert.deepEqual(music(), ['conservatoryDread', 'conservatoryHunt']);
+      assert.equal(held, true);
+    }
+    events.emit('game:restarted', { checkpoint: 'cp_conservatory_entry' });
+    assert.deepEqual(music(), []);
+    assert.equal(held, false);
+    dispose();
+    offCheckpoints();
+  });
+
+  it("answers each step with the difficulty's hearing scale", () => {
+    const events = new EventBus();
+    const scales: number[] = [];
+    events.on('conservatory:hearing', (e) => scales.push(e.scale));
+    const dispose = wireConservatory({ events, audio: fakeAudio([]).audio, isPlaying: () => true, hearingScale: () => 0.6 });
+    events.emit('conservatory:step', { step: 'lights' });
+    assert.deepEqual(scales, [0.6]);
+    dispose();
+  });
+
   // Playtest bug 10: a hint carries its condition to the speech manager, which asks it again before saying it late.
   it("hands a hint's condition to the line, so a stale one can be dropped", () => {
     const events = new EventBus();
     const { audio } = fakeAudio([]);
     const said: Array<{ id: string; valid: boolean | null }> = [];
     const dispose = wireConservatory({ events, audio, isPlaying: () => true, sayLine: (id, opts) => void said.push({ id, valid: opts?.stillValid ? opts.stillValid() : null }) });
-    let mist = true;
-    events.emit('conservatory:bark', { id: 'cons_giles_whisper_mist', valid: () => mist });
+    let warning = true;
+    events.emit('conservatory:bark', { id: 'cons_giles_whisper_still', valid: () => warning });
     events.emit('conservatory:bark', { id: 'cons_giles_02' });
-    mist = false;
-    events.emit('conservatory:bark', { id: 'cons_giles_whisper_mist', valid: () => mist });
+    warning = false;
+    events.emit('conservatory:bark', { id: 'cons_giles_whisper_still', valid: () => warning });
     assert.deepEqual(said, [
-      { id: 'cons_giles_whisper_mist', valid: true },
+      { id: 'cons_giles_whisper_still', valid: true },
       { id: 'cons_giles_02', valid: null },
-      { id: 'cons_giles_whisper_mist', valid: false },
+      { id: 'cons_giles_whisper_still', valid: false },
     ]);
     dispose();
   });
@@ -257,7 +329,7 @@ describe('the lift climb and the walk-past (ep03-conservatory-overhaul D8-D9)', 
     const walk = async () => {
       events.emit('conservatory:entered', {});
       await step(50, entry);
-      assert.deepEqual(said.slice(-4), ['cons_giles_01', 'cons_okafor_01', 'cons_giles_walk_01', 'cons_okafor_walk_01'], 'the welcome, then the lines on the way');
+      assert.deepEqual(said.slice(-5), ['cons_giles_01', 'cons_okafor_01', 'cons_giles_walk_01', 'cons_okafor_walk_01', 'cons_giles_tank_01'], 'the welcome, then the lines on the way');
       assert.deepEqual(moves.at(-1)?.to, 'anchor:cons_bench');
       assert.equal(moves.at(-1)?.via, 'giles_to_bench', 'Giles leads along the walkway and down the lobby path');
     };

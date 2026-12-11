@@ -2,6 +2,9 @@ import type { EventBus } from '../core/events.ts';
 import type { RelayRestorePayload } from '../world/setpieces/relayClimax.ts';
 import type { StairwellRestorePayload } from '../world/setpieces/stairwellChase.ts';
 import { conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
+import { storyIndex } from './stairwellOrder.ts';
+
+export { STAIRWELL_LEVEL_CHECKPOINTS } from './stairwellOrder.ts';
 
 /**
  * Episode 3's `stairwell` level checkpoints (ep03-conservatory-overhaul, bug 1 of the integration playtest): which ones
@@ -9,18 +12,6 @@ import { conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
  * it (`Game`); a restart or load sends `game:restarted`, and this puts the stairwell chase, the Conservatory and the relay
  * as that checkpoint had them, and arms again the one-shot triggers that lie ahead of it on a death restart's live level.
  */
-
-/** The level's checkpoints in story order; `null` (no checkpoint yet) comes before all of them. */
-export const STAIRWELL_LEVEL_CHECKPOINTS = [
-  'cp_stairwell_start',
-  'cp_stairwell_top',
-  'cp_conservatory_entry',
-  'cp_conservatory_clear',
-  'cp_skybridge_airlock',
-  'cp_skybridge_entry',
-  'cp_relay_gallery',
-  'cp_relay_post_flood',
-] as const;
 
 /**
  * A checkpoint the level no longer has (ep03-stairwell-overhaul D3): the mid-climb skip to Deck 4 is gone with the skip, so
@@ -39,11 +30,6 @@ const TRIGGERS_AFTER: ReadonlyArray<readonly [trigger: string, after: string]> =
   ['T_skybridge_enter', 'cp_skybridge_airlock'],
   ['T_relay_enter', 'cp_skybridge_entry'],
 ];
-
-/** Where `checkpoint` falls in the story: -1 before any (none, or one this level does not have). */
-function storyIndex(checkpoint: string | null | undefined): number {
-  return checkpoint ? (STAIRWELL_LEVEL_CHECKPOINTS as readonly string[]).indexOf(checkpoint) : -1;
-}
 
 /** The stairwell chase a checkpoint restores: the Deck 1 hold until Flight 8B has fallen, then collapsed. */
 export function stairwellRestoreForCheckpoint(checkpoint: string | null | undefined): StairwellRestorePayload {
@@ -72,6 +58,9 @@ const LABELS: Readonly<Record<string, string>> = {
   cp_stairwell_start: 'Main Stairwell',
   cp_stairwell_top: 'Main Stairwell · Deck 9',
   cp_conservatory_entry: 'The Conservatory',
+  cp_conservatory_stealth: 'The Conservatory · Hunted',
+  cp_conservatory_dark: 'The Conservatory · Blackout',
+  cp_conservatory_tank: 'The Conservatory · Oxygen Tank',
   cp_conservatory_clear: 'The Conservatory',
   cp_skybridge_entry: 'Ocean Glass Skybridge',
   cp_relay_gallery: 'Surface Relay Gallery',
@@ -80,7 +69,8 @@ const LABELS: Readonly<Record<string, string>> = {
 
 /**
  * The checkpoint a debug jump on this level counts as reached (`?jump=`), so a death after it restarts there and not at
- * the bottom of the stairwell. The lift-climb and stealth jumps land mid-scene; their checkpoint is the dome's entry.
+ * the bottom of the stairwell. The lift-climb jump lands mid-scene; its checkpoint is the dome's entry. The stealth's
+ * jumps are its own checkpoints (ep03-conservatory-blackout D14).
  */
 const JUMP_CHECKPOINTS: Readonly<Record<string, string>> = {
   // A jump into the chase restarts a death at the foot: the climb has no checkpoint of its own (D3).
@@ -88,7 +78,9 @@ const JUMP_CHECKPOINTS: Readonly<Record<string, string>> = {
   stairwell_top: 'cp_stairwell_top',
   conservatory: 'cp_conservatory_entry',
   conservatory_lift: 'cp_conservatory_entry',
-  conservatory_stealth: 'cp_conservatory_entry',
+  conservatory_stealth: 'cp_conservatory_stealth',
+  conservatory_dark: 'cp_conservatory_dark',
+  conservatory_tank: 'cp_conservatory_tank',
   conservatory_clear: 'cp_conservatory_clear',
   skybridge: 'cp_skybridge_entry',
   relay_climax: 'cp_relay_gallery',

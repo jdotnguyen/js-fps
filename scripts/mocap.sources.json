@@ -95,6 +95,7 @@
     { "id": "stumble", "source": "cmu", "take": "104_13", "loop": false, "loco": false, "start": 0.8, "end": 1.3 },
     { "id": "limp_L", "source": "cmu", "take": "142_12", "loop": true, "loco": true },
     { "id": "limp_R", "source": "cmu", "take": "142_12", "loop": true, "loco": true, "from": "limp_L", "mirror": true },
+    { "id": "crouch_walk", "source": "cmu", "take": "77_31", "loop": true, "loco": true, "within": [0.85, 2.6], "crouch": { "drop": 0.28, "lean": 26, "back": 0.08 } },
     { "id": "priya_idle", "source": "cmu", "take": "22_13", "loop": true, "loco": false, "start": 5.01, "end": 7.51, "seamBlend": 12, "pack": "priya" },
     { "id": "priya_talk", "source": "cmu", "take": "19_08", "loop": true, "loco": false, "start": 13, "end": 17.2, "seamBlend": 12, "pack": "priya" },
     { "id": "priya_walk", "source": "bandai-2", "take": "dataset-2_walk_feminine_014", "loop": true, "loco": true, "pack": "priya" },

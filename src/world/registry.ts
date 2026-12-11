@@ -21,6 +21,7 @@ import { LAB_WING_PROPS } from './kit/labWing.ts';
 import { TRANSIT_PROPS, TRANSIT_STRUCTURE } from './kit/transit.ts';
 import { FREIGHT_PROPS } from './kit/freight.ts';
 import { CONSERVATORY_PROPS } from './kit/conservatory.ts';
+import { CONSERVATORY_MACHINES } from './kit/conservatoryMachines.ts';
 import { FOLIAGE_SCATTER_PIECES } from './kit/foliageScatter.ts';
 import { SKYBRIDGE_PROPS } from './kit/skybridge.ts';
 import { SIGNAGE_PROPS } from './kit/signage.ts';
@@ -61,7 +62,7 @@ export interface KitManifest {
 export const validateKitManifest: Validator<KitManifest> = obj({ glb: record(str) });
 
 /** Every built-in kit piece (procedural generators and imported-prop stand-ins). */
-export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...STAIRWELL_PROPS, ...CONSERVATORY_PROPS, ...FOLIAGE_SCATTER_PIECES, ...SKYBRIDGE_PROPS, ...IMPORTED_PROP_PIECES];
+export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...STAIRWELL_PROPS, ...CONSERVATORY_PROPS, ...CONSERVATORY_MACHINES, ...FOLIAGE_SCATTER_PIECES, ...SKYBRIDGE_PROPS, ...IMPORTED_PROP_PIECES];
 
 export class KitRegistry {
   private readonly defs = new Map<string, PieceDef>();

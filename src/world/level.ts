@@ -33,7 +33,7 @@ import { HullBuilder, type ExteriorHull } from './kit/exteriorHull.ts';
 import { AoMergeBuilder, MergeWorkerPool, applyWorldMeterUvs, withVertexColors, type AoFn } from './kit/merge.ts';
 import { colliderAo } from './kit/colliderAo.ts';
 import { snapModelToSocket, type SnapOptions } from './kit/modelSnap.ts';
-import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type FogEmitterSlot, type SwingJolt, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
+import { CELL, CORRIDOR_H, DECK_H, ROOM_H, WALL_MOUNTED_PROPS, joltSwing, swingAngle, transformBox, type BoxSpec, type FillFallback, type FogEmitterSlot, type SwingJolt, type LightOptics, type LightSlotKind, type PieceInteraction, type PieceOutput, type PieceParams, type Socket, type SocketKind } from './kit/types.ts';
 import { LightPool, type PooledSlot } from './lightPool.ts';
 import { ShadowPool, type ShadowAtlasBudget } from './shadowPool.ts';
 import { FogVolumeState, type FogLightInput, type VolumetricFogQuality } from '../render/volumetricFog.ts';
@@ -179,8 +179,21 @@ export const AMBIENT: Record<AmbientPreset, AmbientLook> = {
   // The dome's grow lights and climate plant run on their own circuit, so the station's backup power (Episode 3 starts
   // on it) leaves this ambient as it is; its own exposure keeps eye adaptation from pulling the sanctuary back down
   // to the station's neutral grey (playtest bug 5).
-  conservatory: { sky: 0xffefd0, ground: 0x8a8752, intensity: 3.4, keyColor: 0xffe4b8, keyIntensity: 2.6, exposure: 2.6, ownCircuit: true },
+  conservatory: { sky: 0xffefd0, ground: 0x8a8752, intensity: 1.7, keyColor: 0xffe4b8, keyIntensity: 0, exposure: 3.9, ownCircuit: true },
+  // The same dome with its grow lights cut (ep03-conservatory-blackout D2): cool and dim, only enough to leave the trees
+  // standing against the sea. Its low exposure keeps eye adaptation from lifting the dark back up to grey.
+  conservatory_dark: { sky: 0x6a93ad, ground: 0x0a1517, intensity: 1.2, keyColor: 0x7aa0ba, keyIntensity: 1.6, exposure: 0.95, ownCircuit: true },
 };
+/** Write a preset into a room's live ambient; the frame eases the scene toward it. */
+function applyAmbient(to: RoomRuntime['ambient'], preset: AmbientLook): void {
+  to.sky.setHex(preset.sky);
+  to.ground.setHex(preset.ground);
+  to.intensity = preset.intensity;
+  to.keyColor.setHex(preset.keyColor);
+  to.keyIntensity = preset.keyIntensity;
+  to.exposure = ambientExposure(preset);
+  to.ownCircuit = preset.ownCircuit === true;
+}
 /** Ambient under backup power (station-power spec): darker than `emergency`, with no red. */
 export const BACKUP_AMBIENT = { sky: 0x3a3630, ground: 0x040404, intensity: 0.06, keyColor: 0x4a443c, keyIntensity: 0.08 };
 /** The backup look (render-lighting spec "Backup lights"): dim warm white, shorter reach. */
@@ -435,7 +448,9 @@ interface RawSlot {
   /** Half-angle (degrees) of the slot's shadow spot, in place of its kind's cone (a siren's narrow beam). */
   cone?: number;
   /** With `cone`: may still take a fill light when it holds no shadow spot (kit LightSlot `fill`). */
-  fill?: boolean;
+  fill?: boolean | FillFallback;
+  /** Its own shadow near plane, falloff and edge (kit LightSlot `optics`). */
+  optics?: LightOptics;
 }
 
 /** Placement matrix for a grid cell and a rotation in degrees. */
@@ -605,6 +620,8 @@ export class Level implements World, CaptureHost {
   private readonly fogLightsScratch: FogLightInput[] = [];
   /** Runtime `FogExp2` overrides in flight (`setRoomFog`), keyed by room id; dropped once each settles. */
   private readonly roomFogTweens = new Map<string, RoomFogTween>();
+  /** Rooms lit by another preset than their authored one (`setAmbient`). */
+  private readonly ambientOverrides = new Map<string, AmbientPreset>();
   /** Low-quality stand-ins for smoke volumes (ep02-lobby-fire-redo D5), drawn only while the volumetric pass is off. */
   private readonly smokeLayers: Array<{ layers: SmokeLayers; room: RoomRuntime }> = [];
   private smokeStandIn = false;
@@ -787,6 +804,7 @@ export class Level implements World, CaptureHost {
       }),
       this.deps.events.on('level:reset', () => {
         this.resetRoomFog();
+        for (const id of [...this.ambientOverrides.keys()]) this.setAmbient(id, null);
         for (const piece of this.setPieces) piece.reset?.();
         for (const d of this.dynamicProps.values()) if (d.latched) d.released = false;
         this.propTweens.clear();
@@ -1389,7 +1407,8 @@ export class Level implements World, CaptureHost {
         ...(light.backupScale !== undefined ? { backupScale: light.backupScale, backup: true } : {}),
         ...(initialAim ? { aim: initialAim } : {}),
         ...(slot.cone !== undefined ? { cone: slot.cone } : {}),
-        ...(slot.fill ? { fill: true } : {}),
+        ...(slot.fill ? { fill: slot.fill } : {}),
+        ...(slot.optics ? { optics: slot.optics } : {}),
         ...(light.priority ? { shadowRank: light.priority } : {}),
         score: 0,
       });
@@ -1597,6 +1616,7 @@ export class Level implements World, CaptureHost {
       },
       setFogVolume: (room, scale, seconds = 0) => this.setFogVolume(room, scale, seconds),
       setRoomFog: (room, density, seconds = 0, color) => this.setRoomFog(room, density, seconds, color),
+      setAmbient: (room, preset) => this.setAmbient(room, preset),
       seen: (centre, radius) => this.seenByPlayer(centre, radius),
       lightAt: (p) => this.lightAt(p),
     };
@@ -1732,7 +1752,7 @@ export class Level implements World, CaptureHost {
       const aimFrom = s.aimFrom ? { aimFrom: s.aimFrom } : {};
       const emissive = s.emissive ? { emissive: s.emissive } : {};
       const gate = s.gate ? { gate: s.gate } : {};
-      const cone = s.cone !== undefined ? { cone: s.cone, ...(s.fill ? { fill: true } : {}) } : {};
+      const cone = { ...(s.cone !== undefined ? { cone: s.cone, ...(s.fill ? { fill: s.fill } : {}) } : {}), ...(s.optics ? { optics: s.optics } : {}) };
       slots.push(
         s.swing
           ? { pos, kind: s.kind, ry: s.ry + ry, ...owner, ...aim, ...follow, ...followAim, ...aimFrom, ...emissive, ...gate, ...cone, swing: { ...s.swing, pivot: new THREE.Vector3(...s.swing.pivot).applyMatrix4(matrix) } }
@@ -3403,6 +3423,29 @@ export class Level implements World, CaptureHost {
     return room ? { density: room.fogDensity, color: room.fog.getHex() } : null;
   }
 
+  /**
+   * Light a room by another ambient preset while it lasts (ep03-conservatory-blackout D2: the dome with its grow lights
+   * cut); null puts back its authored one. The scene eases to it as on a change of room, at once on the next first frame.
+   * A level reset puts every room back. False for an unknown room.
+   */
+  setAmbient(roomId: string, preset: AmbientPreset | null): boolean {
+    const room = this.roomById.get(roomId);
+    if (!room) return false;
+    if (preset === null ? !this.ambientOverrides.has(roomId) : this.ambientOverrides.get(roomId) === preset) return true;
+    if (preset === null) this.ambientOverrides.delete(roomId);
+    else this.ambientOverrides.set(roomId, preset);
+    applyAmbient(room.ambient, AMBIENT[preset ?? room.data.atmosphere?.ambient ?? 'normal']);
+    this.bumpLighting(roomId);
+    return true;
+  }
+
+  /** The preset a room is lit by now (tests and debug); null for an unknown room. */
+  roomAmbient(roomId: string): { preset: AmbientPreset; intensity: number; exposure: number } | null {
+    const room = this.roomById.get(roomId);
+    if (!room) return null;
+    return { preset: this.ambientOverrides.get(roomId) ?? room.data.atmosphere?.ambient ?? 'normal', intensity: room.ambient.intensity, exposure: room.ambient.exposure };
+  }
+
   /** Every room's `FogExp2` back to its authored atmosphere, at once. */
   private resetRoomFog(): void {
     this.roomFogTweens.clear();
@@ -3668,7 +3711,7 @@ export class Level implements World, CaptureHost {
     else this.shadowPool.suspend();
     // A beam (a slot with its own narrow cone, a siren's sweep) only ever lights as a spot: as a fill point light it
     // would wash the whole room, so without a spot it keeps just its glowing lens. A wide cone marked `fill` (a sun) may.
-    for (const s of slots) if (!this.shadowPool.holds(s) && (s.cone === undefined || s.fill === true)) fill.push(s);
+    for (const s of slots) if (!this.shadowPool.holds(s) && (s.cone === undefined || s.fill)) fill.push(s);
     this.pool.assign(fill, eye);
   }
 

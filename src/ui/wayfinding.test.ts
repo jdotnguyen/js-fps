@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { MapDoor } from './mapModel.ts';
-import { buildRoomAdjacency, computeCompass, relativeBearing, resolveWorldMarker } from './wayfinding.ts';
+import { buildRoomAdjacency, computeCompass, guidesShown, relativeBearing, resolveWorldMarker } from './wayfinding.ts';
 
 function door(id: string, a: string, b: string, x: number, z: number, deck = 0): MapDoor {
   return { id, rooms: [a, b], deck, gap: { a: [x, z], b: [x, z] }, center: [x, z], gate: null, state: 'closed' };
@@ -104,4 +104,10 @@ test('door markers carry no point; target markers carry the unlifted point', () 
   assert.equal(d!.point, undefined);
   const t = resolveWorldMarker('o', true, 'B', { x: 0, y: 0, z: 0 }, ['B'], { x: 9, y: 0, z: 9 }, adj);
   assert.deepEqual(t!.point, { x: 9, y: 0, z: 9 });
+});
+
+test('turning the objective markers off takes the markers and their arrows only (ep03-conservatory-blackout D11)', () => {
+  assert.deepEqual(guidesShown(true, false, true), { compass: true, glow: true, markers: true });
+  assert.deepEqual(guidesShown(true, false, false), { compass: true, glow: true, markers: false });
+  assert.deepEqual(guidesShown(false, false, true), { compass: false, glow: false, markers: false }, 'nothing shows on a pause');
 });

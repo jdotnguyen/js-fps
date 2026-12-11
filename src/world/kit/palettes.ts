@@ -221,6 +221,23 @@ export const AREA_PALETTES: Record<string, AreaPalette> = {
     doorPanel: 'steelDark',
     doorGlassBar: 'steelBrushed',
   },
+  // Episode 3's Conservatory (ep03-conservatory-blackout D13): the dock's surfaces, with its doors finished clean, in light
+  // panels and brushed metal, the one tended place on the station. Its two doors are `split`: the far sides keep their own.
+  conservatory: {
+    wallMain: 'cleanSlate',
+    wallAlt: 'boltPanel',
+    ceiling: 'steelDark',
+    trim: 'steelBrushed',
+    floor: 'concretePainted',
+    floorAlt: 'diamond',
+    hazard: 'hazardClean',
+    doorSurround: 'cleanWall',
+    doorPanel: 'cleanSlate',
+    doorGlassBar: 'steelBrushed',
+    pipeAccent: 'cleanTeal',
+    pipeMain: 'steelDark',
+    metal: 'steelBrushed',
+  },
   // TAG's research wing (ep02-research-wing D9): sterile white throughout, walls, ceilings, trim, floors and doors alike.
   // Hazard striping keeps its colour: it marks the moon pool's edge.
   research: {

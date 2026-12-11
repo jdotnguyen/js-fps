@@ -92,26 +92,50 @@ export const ENDING_HOLD_DURATION = 10.5;
 export const BOOTH_DRY_WATER_Y = 31.85;
 export const BOOTH_FLOODED_WATER_Y = 35.8;
 
-/** Apply a charred, soot-blackened material overlay with faint ember crevices onto the Stalker mesh. */
-export function applyCharredStalkerLook(root: THREE.Object3D): void {
+const EMBER_GLOW = 0.35;
+
+/**
+ * Apply a charred, soot-blackened material overlay with faint ember crevices onto the Stalker mesh; `keep` is the share
+ * of its own colour left. `embers` scales their glow (1 as applied, 0 cold); `undo` gives it its own materials back and
+ * frees the charred ones.
+ */
+export function applyCharredStalkerLook(root: THREE.Object3D, keep = 0.14): { embers(k: number): void; undo(): void } {
+  const undo: (() => void)[] = [];
+  const glowing: THREE.MeshStandardMaterial[] = [];
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
+    const own = o.material as THREE.Material | THREE.Material[];
     const remap = (m: THREE.Material): THREE.Material => {
       const std = m as THREE.MeshStandardMaterial;
       if (!std || typeof std.clone !== 'function') return m;
       const charred = std.clone();
-      if (charred.color) charred.color.multiplyScalar(0.14);
+      if (charred.color) charred.color.multiplyScalar(keep);
       if ('roughness' in charred) charred.roughness = 0.86;
       if ('metalness' in charred) charred.metalness = 0.08;
       if (charred.emissive) {
         charred.emissive.setHex(0x3a1206);
-        charred.emissiveIntensity = 0.35;
+        charred.emissiveIntensity = EMBER_GLOW;
+        glowing.push(charred);
       }
       charred.name = `${m.name || 'stalker'}:charred`;
       return charred;
     };
     o.material = Array.isArray(o.material) ? o.material.map(remap) : remap(o.material);
+    const burnt = [o.material].flat() as THREE.Material[];
+    undo.push(() => {
+      o.material = own;
+      const kept = [own].flat();
+      for (const m of burnt) if (!kept.includes(m)) m.dispose();
+    });
   });
+  return {
+    embers(k) {
+      for (const m of glowing) m.emissiveIntensity = EMBER_GLOW * k;
+    },
+    undo() {
+      for (const f of undo.splice(0)) f();
+    },
+  };
 }
 
 function createHaleFallbackMesh(): THREE.Group {

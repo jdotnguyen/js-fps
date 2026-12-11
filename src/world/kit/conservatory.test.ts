@@ -5,15 +5,21 @@ import { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { DEFAULT_MOTOR, jumpApex } from '../../actors/motor.ts';
 import { CollisionWorld } from '../collision.ts';
+import { SHADOW_CONES } from '../shadowPool.ts';
 import {
   annulusBoxes,
+  BREAKER_COVER_HEIGHT,
+  BREAKER_STAND,
   CONSERVATORY_PROPS,
   conservatoryDomeCollision,
   conservatoryDomeWaypoints,
+  DOME_BREAKER,
   DOME_DOORWAYS,
   DOME_LIGHT_SLOTS,
+  DOME_O2_MANIFOLD,
   DOME_PADS,
   DOME_RADIUS,
+  DOME_SPOTS,
   FOREST_FLOOR_Y,
   KERB_HEIGHT,
   LIFT_DOORS,
@@ -104,13 +110,53 @@ test('the handrail kerb is under a standing jump and the walkway is beyond one',
 
 // ep03-conservatory-overhaul D3: the grow-light sun and its ring fills are pooled lights; all of them fit the smallest
 // fill pool (Low) together, the dome builds a slot for each, and only the sun asks for a shadow.
-test('the dome lights fit every fill pool and only the sun is shadowed', () => {
+test('the dome lights fit every fill pool, and the sun, the emergency spots and the tank fire are shadowed', () => {
   const room = (readLevel('stairwell') as LevelData).rooms.find((r) => r.id === 'C01_conservatory')!;
   const lights = room.lights ?? [];
   assert.equal(lights.length, DOME_LIGHT_SLOTS, 'one light per dome slot');
   assert.ok(lights.length <= RENDER_TIERS.low.fillLights, `${lights.length} pooled lights, Low pool ${RENDER_TIERS.low.fillLights}`);
-  assert.deepEqual(lights.filter((l) => l.shadow).map((l) => l.id), ['cons_sun']);
+  assert.deepEqual(lights.filter((l) => l.shadow).map((l) => l.id), ['cons_sun', 'cons_spot_north', 'cons_spot_south', 'cons_tank_glow']);
+  // ep03-conservatory-blackout D2, D17: the spots and the fire start out, and take the two native shadow lights only once the
+  // sun is off; the fire comes before a spot.
+  assert.deepEqual(lights.filter((l) => l.pattern === 'off').map((l) => l.id), ['cons_spot_north', 'cons_spot_south', 'cons_tank_glow']);
   assert.ok(lights.filter((l) => (l.priority ?? 0) > 0).every((l) => l.shadow));
+});
+
+// The shadow bias is a fixed step of map depth, so from a lamp this high it once hid every caster within 4.5 m of the floor:
+// benches, plants and people had no shadow.
+test('from the shadowed lamps of the dome, a bench-high caster still shadows the floor', () => {
+  const out = CONSERVATORY_PROPS.find((p) => p.id === 'conservatory_dome')!.generate({}, new Rng('t'), {} as Materials);
+  const lamps = out.lightSlots.filter((s) => s.cone !== undefined);
+  assert.equal(lamps.length, 1 + DOME_SPOTS.length + 1);
+  for (const lamp of lamps) {
+    const near = lamp.optics?.near ?? 0.1;
+    // Depth at distance d is 1 - near / d (far plane far away), so the bias spans d^2 * bias / near.
+    const d = Math.hypot(lamp.pos[1] - FOREST_FLOOR_Y, 20);
+    const gap = (d * d * Math.abs(SHADOW_CONES[lamp.kind].bias)) / near;
+    assert.ok(gap < 0.35, `${gap.toFixed(2)} m of shadow lost over the floor`);
+  }
+});
+
+// ep03-conservatory-blackout D3: the breaker is far enough from the tank to be safe, with the tank in view over its shield.
+test('the breaker stands 10-16 m from the tank, behind cover to the chest, with the tank in view over it', () => {
+  const [x, y, z] = BREAKER_STAND;
+  const tank = DOME_O2_MANIFOLD.pos;
+  for (const p of [BREAKER_STAND, DOME_BREAKER.pos]) {
+    const d = Math.hypot(p[0] - tank[0], p[2] - tank[2]);
+    assert.ok(d >= 10 && d <= 16, `${d.toFixed(1)} m from the tank`);
+  }
+  const solids = [...conservatoryDomeCollision()].filter((c) => !c.tag.startsWith('conservatory:o2_tank'));
+  const crosses = (from: number, to: number): boolean => {
+    for (let i = 1; i < 400; i++) {
+      const t = i / 400;
+      const p = [x + (tank[0] + 1.2 - x) * t, y + from + (to - from) * t, z + (tank[2] - z) * t];
+      if (solids.some((c) => [0, 1, 2].every((a) => p[a]! > c.min[a]! && p[a]! < c.max[a]!))) return true;
+    }
+    return false;
+  };
+  assert.equal(crosses(1.6, 1.4), false, 'the tank is in view over the shield');
+  assert.equal(crosses(0.7, 0.7), true, 'the shield covers him below the waist');
+  assert.ok(BREAKER_COVER_HEIGHT < 1.3);
 });
 
 // D15: the machinery stands on raised pads a player walks onto without a jump.

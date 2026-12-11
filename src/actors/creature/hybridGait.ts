@@ -303,6 +303,10 @@ const TURN_BOUND = 4.5;
 const AIM_MIN = 0.15;
 const MISALIGNED_SPEED = 0.12;
 const PIVOT_STEP = 0.35;
+/** A full limp through the hurt right leg's stance: how far the body drops (m), tips forward and rolls onto it (rad). */
+const LIMP_DROP = 0.09;
+const LIMP_PITCH = 0.1;
+const LIMP_ROLL = 0.13;
 /** Search legs: shortest and longest leg (m) inside the circle. */
 const SEARCH_LEG: [number, number] = [0.7, 2.2];
 
@@ -328,6 +332,11 @@ export class HybridGait {
   onBlow: ((kind: BlowKind, point: THREE.Vector3) => void) | null = null;
   /** Called mid-arc on each claw swing of a move, with the claw's world position and the swing's direction (D5). */
   onSwing: ((arm: SwingArm, claw: THREE.Vector3, dir: THREE.Vector3) => void) | null = null;
+  /**
+   * A hurt right leg, 0 (sound) to 1 (ep03-conservatory-blackout D7): the body drops and tips onto it each time it carries
+   * the weight of a walk or a charge. Its speed is the caller's to cut.
+   */
+  limp = 0;
   /** Plays the sequences a move's marks name (the creature's `SequencePlayer`). */
   acts: SequencePlayer | null = null;
 
@@ -1287,11 +1296,14 @@ export class HybridGait {
         ? this.chargeBob(this.phase, duty)
         : -0.11 + Math.abs(Math.sin(this.phase * Math.PI * 2)) * this.params.prowlBob;
     const strideRoll = isBound ? 0 : Math.sin(this.phase * Math.PI * 2) * (isCharge ? 1.5 : this.params.prowlRollDeg) * D2R;
+    // Limping: down and over through the hurt leg's stance, up again off it.
+    const lameP = this.limp > 0 && !isBound ? (this.phase - spec.offsets['leg.R']! + 1) % 1 : 1;
+    const lame = lameP < duty ? this.limp * Math.sin((Math.PI * lameP) / duty) : 0;
     const boundPitch = isBound ? Math.sin(this.phase * Math.PI * 2) * 0.08 : isCharge ? Math.sin(this.phase * Math.PI * 4) * 0.03 : 0;
 
     if (this.followHeight) this.ground = pos.y;
-    this.root.position.set(pos.x, this.ground + bob, pos.z);
-    this.root.rotation.set(boundPitch, this.yaw, this._bankAngle + strideRoll, 'YXZ');
+    this.root.position.set(pos.x, this.ground + bob - lame * LIMP_DROP, pos.z);
+    this.root.rotation.set(boundPitch + lame * LIMP_PITCH, this.yaw, this._bankAngle + strideRoll + lame * LIMP_ROLL, 'YXZ');
     this.root.updateMatrixWorld(true);
 
     if (isBound) {

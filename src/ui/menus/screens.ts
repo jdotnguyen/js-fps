@@ -275,6 +275,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
       range('HUD opacity', 'hudOpacity', ...SETTING_RANGES.hudOpacity, 0.05, pct),
       range('HUD scale', 'hudScale', ...SETTING_RANGES.hudScale, 0.05, pct),
       toggle('Calm HUD', 'calmHud', 'The panels dim when nothing is happening.'),
+      toggle('Objective markers', 'objectiveMarkers', 'Off: the list, compass and glow stay.'),
     ]);
 
   const accessibilityPage = (): Screen =>
@@ -294,7 +295,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
       button('Controls', () => m.push(controlsPage()), { autofocus: true }, h('small', { text: 'Mouse sensitivity, look inversion, field of view' })),
       button('Graphics', () => m.push(graphicsPage()), {}, h('small', { text: 'Quality, frame rate, film grain, eye adaptation' })),
       button('Audio', () => m.push(audioPage()), {}, h('small', { text: 'Master, music, effects and voice volume' })),
-      button('HUD', () => m.push(hudPage()), {}, h('small', { text: 'Opacity, scale, calm HUD' })),
+      button('HUD', () => m.push(hudPage()), {}, h('small', { text: 'Opacity, scale, calm HUD, markers' })),
       button('Accessibility', () => m.push(accessibilityPage()), {}, h('small', { text: 'Subtitles, reduced flashing and motion, skipping, tutorials' })),
     ],
   });

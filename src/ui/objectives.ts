@@ -68,6 +68,10 @@ export class ObjectiveTracker {
         const m = d.completeOn;
         this.offs.push(bus.on(m.event, (p) => eventMatches(m, p) && this.complete(d.id)));
       }
+      if (d.dropOn) {
+        const m = d.dropOn;
+        this.offs.push(bus.on(m.event, (p) => void (eventMatches(m, p) && this.drop(d.id))));
+      }
     }
   }
 
@@ -93,6 +97,13 @@ export class ObjectiveTracker {
     if (this.state(id) === 'done') return false;
     this.flags()[`obj:${id}`] = 'done';
     this.bus.emit('objective:done', { id });
+    return true;
+  }
+
+  /** Take an active objective off the list, unfinished and unannounced. */
+  drop(id: string): boolean {
+    if (this.state(id) !== 'active') return false;
+    delete this.flags()[`obj:${id}`];
     return true;
   }
 

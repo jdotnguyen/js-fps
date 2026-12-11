@@ -145,6 +145,8 @@ interface WaitingBody extends BodyArgs {
 /** Names a sequence may use for the squad. */
 /** Largest push per pass on a pair with the player (he is immovable, so the other body clears him quickly). */
 const PLAYER_MAX_PUSH = 0.06;
+/** Seconds a squadmate in `shadow` mode beckons for (`shadowWave`). */
+const WAVE_SECONDS = 2.2;
 /** Poses of a body lying down: not a standing obstacle for Jay. */
 const LYING_POSE = /^(corpse|squad_downed|squad_getUp|writhing|crawl|dragging|getUp)/;
 /** The held-out poses an `npcOffer` leaves an NPC in: the mug, or an open hand (ep02-josh-arrival D6). */
@@ -437,6 +439,9 @@ export class NpcDirector {
     return id in SQUAD_NAMES;
   }
 
+  /** The beckoning hand of a squadmate in `shadow` mode (`shadowWave`). */
+  private wave: { actor: NpcActor; watch: THREE.Vector3; t: number; hand: THREE.Vector3 } | null = null;
+
   private mateOf(id: string): SquadMate | null {
     const sid = SQUAD_NAMES[id];
     return sid && this.deps.squad ? this.deps.squad.mate(sid) : null;
@@ -480,6 +485,8 @@ export class NpcDirector {
     const a = this.actor(id, false);
     if (!m || !a) return false;
     if (on) {
+      // Out of a `lead` run: its end must not hand him back to his AI from here on (ep03-conservatory-blackout D9).
+      if (this.leading.delete(m.id)) m.setFlashlight(false);
       this.hold(id);
       this.parked.add(m.id);
       a.followTarget(null);
@@ -488,6 +495,7 @@ export class NpcDirector {
       return true;
     }
     a.body.crouchWalk = false;
+    this.endWave();
     if (!this.held.has(m.id)) {
       a.resetPose(this.deps.squad?.restPose() ?? 'idle');
       return true;
@@ -506,6 +514,40 @@ export class NpcDirector {
     const look = new THREE.Vector3(watch.x, watch.y + 1.4, watch.z);
     a.lookAt(() => look);
     void a.moveTo(to, { speed, yaw: Math.atan2(-(watch.x - to.x), -(watch.z - to.z)), instant });
+  }
+
+  /** In `shadow` mode: beckon toward `watch` with his free hand, from where he crouches (ep03-conservatory-blackout D9). */
+  shadowWave(id: string, watch: P3): void {
+    const a = this.actor(id, false);
+    if (!a || !a.body.crouchWalk) return;
+    this.endWave();
+    this.wave = { actor: a, watch: new THREE.Vector3(watch.x, watch.y, watch.z), t: 0, hand: new THREE.Vector3() };
+  }
+
+  private endWave(): void {
+    if (!this.wave) return;
+    this.wave.actor.body.handTargets.L = null;
+    this.wave.actor.body.handTargetWeights.L = 1;
+    this.wave = null;
+  }
+
+  /** The hand comes up beside his head and draws in twice, then goes back to where the pose has it. */
+  private updateWave(dt: number): void {
+    const w = this.wave;
+    if (!w) return;
+    w.t += dt;
+    if (w.t >= WAVE_SECONDS || !w.actor.body.crouchWalk || !w.actor.body.alive) return this.endWave();
+    const head = w.actor.body.jointWorld('head', w.hand);
+    const dx = w.watch.x - head.x;
+    const dz = w.watch.z - head.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const fx = dx / len;
+    const fz = dz / len;
+    // Out toward the player and back in, on his left side (the right of the way he faces is (-fz, fx)).
+    const out = 0.34 + 0.13 * Math.cos((w.t / WAVE_SECONDS) * Math.PI * 4);
+    head.set(head.x + fx * out + fz * 0.26, head.y + 0.02, head.z + fz * out - fx * 0.26);
+    w.actor.body.handTargets.L = head;
+    w.actor.body.handTargetWeights.L = Math.min(1, w.t / 0.35, (WAVE_SECONDS - w.t) / 0.4);
   }
 
   /**
@@ -1002,6 +1044,14 @@ export class NpcDirector {
     for (const d of this.dynamicChats.values()) d.group.reset();
     this.dynamicChats.clear();
     this.ambientLife?.reset();
+    // Scripted `lead` and `shadow` modes end with the rest: whoever wants one again after this asks for it.
+    this.endWave();
+    for (const id of this.leading) this.mateOf(id === 'engineer' ? 'giles' : 'okafor')?.setFlashlight(false);
+    this.leading.clear();
+    for (const id of this.held) {
+      const m = this.mateOf(id === 'engineer' ? 'giles' : 'okafor');
+      if (m) m.body.crouchWalk = false;
+    }
     this.releaseAll();
   }
 
@@ -1532,6 +1582,7 @@ export class NpcDirector {
     this.ambientLife?.update(dt, { eye: camera, forward: cameraForward });
     this.dockGuard.update(dt);
     this.kills.update(dt);
+    this.updateWave(dt);
     const seen = new Set<NpcActor>();
     for (const [id, a] of this.actors) {
       if (seen.has(a)) continue;

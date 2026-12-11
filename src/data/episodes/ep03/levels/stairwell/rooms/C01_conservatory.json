@@ -2,7 +2,7 @@
   "id": "C01_conservatory",
   "name": "The Conservatory",
   "area": "conservatory",
-  "palette": "hydro",
+  "palette": "conservatory",
   "height": 30.0,
   "floorY": -1.2,
   "hull": false,
@@ -14,17 +14,6 @@
     "reverb": "large_hall",
     "ambience": "hydro_grow",
     "capture": [4.0, 34.0, -40.0]
-  },
-  "fogVolume": {
-    "min": [-26.0, 30.8, -70.0],
-    "max": [34.0, 61.0, -10.0],
-    "density": 1.4,
-    "heightFalloff": 0.1,
-    "profile": "smoke",
-    "bank": 10.0,
-    "haze": 1.0,
-    "startScale": 0,
-    "color": "#e8f2ee"
   },
   "layout": {
     "cells": [
@@ -60,18 +49,27 @@
     "fixtures": []
   },
   "lights": [
-    { "id": "cons_sun", "slot": 0, "pattern": "steady", "color": "#fff1d6", "intensity": 500, "range": 40, "shadow": true, "priority": 1, "emissive": 8, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_1", "slot": 1, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_2", "slot": 2, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_3", "slot": 3, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_4", "slot": 4, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_5", "slot": 5, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_6", "slot": 6, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_7", "slot": 7, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
-    { "id": "cons_ring_8", "slot": 8, "pattern": "steady", "color": "#ffe2b8", "intensity": 320, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true }
+    { "id": "cons_sun", "slot": 0, "pattern": "steady", "color": "#fff1d6", "intensity": 220, "range": 90, "shadow": true, "priority": 1, "emissive": 8, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_1", "slot": 1, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_2", "slot": 2, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_3", "slot": 3, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_4", "slot": 4, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_5", "slot": 5, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_6", "slot": 6, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_7", "slot": 7, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_ring_8", "slot": 8, "pattern": "steady", "color": "#ffe2b8", "intensity": 80, "range": 22, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_spot_north", "slot": 9, "pattern": "off", "color": "#dfe9ff", "intensity": 70, "range": 70, "shadow": true, "emissive": 8, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_spot_south", "slot": 10, "pattern": "off", "color": "#dfe9ff", "intensity": 70, "range": 70, "shadow": true, "emissive": 8, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_tank_glow", "slot": 11, "pattern": "off", "color": "#ff8a3c", "intensity": 110, "range": 45, "shadow": true, "priority": 1, "emissive": 1, "shaft": 0, "backupScale": 1, "ownColor": true }
   ],
   "props": [
     { "kit": "conservatory_dome", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_console_desk", "kit": "conservatory_console", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_o2_tank", "kit": "conservatory_o2_tank", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_o2_valve", "kit": "conservatory_o2_valve", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_breaker_switch", "kit": "conservatory_breaker", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_irrigation_valve", "kit": "conservatory_irrigation", "pos": [4, 32, -40], "rot": 0 },
+    { "kit": "conservatory_overload", "pos": [25.2, 30.95, -46.4], "rot": 90 },
     { "kit": "lift_deck_indicator", "pos": [-4.1, 36.6, -11.75], "rot": -15 },
     { "kit": "lift_deck_indicator", "pos": [1.8, 30.8, -30.5], "rot": 8, "params": { "post": 2.8, "scale": 0.6 } },
 
@@ -81,15 +79,15 @@
       "rot": 0,
       "params": {
         "layer": "canopy",
-        "seed": 11,
+        "seed": 15,
         "count": 55,
         "rMin": 0,
         "rMax": 24.6,
         "rail": 25.8,
         "rim": 28.2,
         "dome": true,
-        "exclude": "s 0 26 0 -26 3.0; s -18.7 -12.1 -10.1 -19.9 0.6; c 2 15.5 0.8; c -2 -15 0.8; c 15.5 1.9 0.8; c -13.5 1.9 0.8; c -3.9 12.6 0.8; c -6.2 3.4 0.8; c -15.4 5.4 2.0; c 13.4 -7.8 2.6; c 9 12.4 1.0; c -12.6 -10.4 1.2; c -9.2 11.6 1.0; c 0 0 1.0; c -2.06 4.54 1.0; c -2.94 4.34 1.0; c 18.6 -3.8 1.0; c -18.6 -3.8 1.0; c 5.6 -3 1.0; c -8 21.4 1.0; c 9 8 1.0; c 14 -14 1.0; c -14 -14 1.0; c -15 4 1.0; c 0 -15 1.0; c 6 18 1.0; c -18 -8 1.0; c 16 -8 1.0; c 1.72 10.86 0.6; c 7.72 15.15 0.6; c 7.78 7.78 0.6; c 15.15 7.72 0.6; c 10.86 1.72 0.6; c 16.79 -2.66 0.6; c 9.8 -4.99 0.6; c 12.02 -12.02 0.6; c 4.99 -9.8 0.6; c 2.66 -16.79 0.6; c -1.72 -10.86 0.6; c -7.72 -15.15 0.6; c -7.78 -7.78 0.6; c -15.15 -7.72 0.6; c -10.86 -1.72 0.6; c -16.79 2.66 0.6; c -9.8 4.99 0.6; c -12.02 12.02 0.6; c -4.99 9.8 0.6; c -2.66 16.79 0.6",
-        "fixed": "island_tree_01 4.05 11.76 0 2.05; island_tree_02 8.72 17.11 122 2.35; island_tree_01 10.04 10.04 94 2.35; island_tree_02 17.11 8.72 156 2.35; island_tree_01 12.57 3.1 188 2.35; island_tree_02 15.7 -4.9 235 1.6; island_tree_01 11.64 -3.79 282 2.35; island_tree_02 11.45 -14.15 329 2.35; island_tree_01 5.99 -11.76 16 2.35; island_tree_02 4.2 -18.5 63 1.9; island_tree_01 -3.9 -9.1 110 1.75; island_tree_02 -8.72 -17.11 292 2.35; island_tree_01 -9.34 -9.34 204 2.35; island_tree_02 -16.35 -9.57 296 2.05; island_tree_01 -12.57 -3.1 298 2.35; island_tree_02 -18.96 3 0 2.2; island_tree_01 -11.76 5.99 32 2.35; island_tree_02 -13.58 13.58 79 2.35; island_tree_01 -7.19 9.92 126 1.9; island_tree_02 -4.2 18.5 173 1.9"
+        "exclude": "s 0 26 0 -26 3.0; s -18.7 -12.1 -10.1 -19.9 0.6; c 2 15.5 0.8; c -2 -15 0.8; c 15.5 1.9 0.8; c -13.5 1.9 0.8; c -3.9 12.6 0.8; c -6.2 3.4 0.8; c -20.6 9.4 2.0; c 13.4 -7.8 2.6; c 9 12.4 1.0; c -12.6 -10.4 1.2; c -9.2 11.6 1.0; c 0 0 1.0; c -2.06 4.54 1.0; c -2.94 4.34 1.0; c 18.6 -3.8 1.0; c -18.6 -3.8 1.0; c 5.6 -3 1.0; c -8 21.4 1.0; c 4.5 -6.5 0.8; c 0 -13 0.8; c -10 -12 0.8; c -14 0 0.8; c -10 13 0.8; c 0 12 0.8; c 6 1.5 0.8; c 0 -12 0.8; c 10 -11 0.8; c 12.5 0 0.8; c 9 7 0.8; c 0 10 0.8; c -7 0 0.8; c 15.2 -6.9 0.6; c 14.9 4.2 0.6; c -13.6 -6.6 0.6; c -13.4 -11.2 0.6; c -15.4 8.7 0.6; c -12.4 9.6 0.6; s -17.4 5.6 -19.6 5 0.4; s -19.6 5 -19.6 -2.2 0.4; s -16.2 6.7 -18.6 -2.2 1.0",
+        "fixed": "island_tree_01 4.05 11.76 0 2.05; island_tree_02 8.72 17.11 122 2.35; island_tree_01 10.04 10.04 94 2.35; island_tree_02 17.11 8.72 156 2.35; island_tree_01 12.57 3.1 188 2.35; island_tree_02 15.7 -4.9 235 1.6; island_tree_01 11.64 -3.79 282 2.35; island_tree_02 11.45 -14.15 329 2.35; island_tree_01 5.99 -11.76 16 2.35; island_tree_02 4.2 -18.5 63 1.9; island_tree_01 -3.9 -9.1 110 1.75; island_tree_02 -8.72 -17.11 292 2.35; island_tree_01 -9.34 -9.34 204 2.35; island_tree_02 -16.35 -9.57 296 2.05; island_tree_01 -12.57 -3.1 298 2.35; island_tree_02 -21.6 5.6 60 1.8; island_tree_01 -11.76 5.99 32 2.35; island_tree_02 -13.58 13.58 79 2.35; island_tree_01 -7.19 9.92 126 1.9; island_tree_02 -4.2 18.5 173 1.9"
       }
     },
     {
@@ -103,7 +101,7 @@
         "rMin": 0,
         "rMax": 24.4,
         "dome": true,
-        "exclude": "s 0 26 0 -26 2.4; s -18.7 -12.1 -10.1 -19.9 0.6; c 2 15.5 0.6; c -2 -15 0.6; c 15.5 1.9 0.6; c -13.5 1.9 0.6; c -3.9 12.6 0.6; c -6.2 3.4 0.6; c -15.4 5.4 2.4; c 13.4 -7.8 3.0; c 9 12.4 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3; c 0 0 0.8; c -2.06 4.54 0.8; c -2.94 4.34 0.8; c 18.6 -3.8 0.8; c -18.6 -3.8 0.8; c 5.6 -3 0.8; c -8 21.4 0.8; c 9 8 0.8; c 14 -14 0.8; c -14 -14 0.8; c -15 4 0.8; c 0 -15 0.8; c 6 18 0.8; c -18 -8 0.8; c 16 -8 0.8"
+        "exclude": "s 0 26 0 -26 2.4; s -18.7 -12.1 -10.1 -19.9 0.6; c 2 15.5 0.6; c -2 -15 0.6; c 15.5 1.9 0.6; c -13.5 1.9 0.6; c -3.9 12.6 0.6; c -6.2 3.4 0.6; c -20.6 9.4 2.4; c 13.4 -7.8 3.0; c 9 12.4 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3; c 0 0 0.8; c -2.06 4.54 0.8; c -2.94 4.34 0.8; c 18.6 -3.8 0.8; c -18.6 -3.8 0.8; c 5.6 -3 0.8; c -8 21.4 0.8; c 4.5 -6.5 0.8; c 0 -13 0.8; c -10 -12 0.8; c -14 0 0.8; c -10 13 0.8; c 0 12 0.8; c 6 1.5 0.8; c 0 -12 0.8; c 10 -11 0.8; c 12.5 0 0.8; c 9 7 0.8; c 0 10 0.8; c -7 0 0.8; c 15.2 -6.9 0.6; c 14.9 4.2 0.6; c -13.6 -6.6 0.6; c -13.4 -11.2 0.6; c -15.4 8.7 0.6; c -12.4 9.6 0.6; s -17.4 5.6 -19.6 5 0.4; s -19.6 5 -19.6 -2.2 0.4; s -16.2 6.7 -18.6 -2.2 0.5"
       }
     },
     {
@@ -117,7 +115,7 @@
         "rMin": 0,
         "rMax": 24.4,
         "dome": true,
-        "exclude": "c 2 15.5 0.4; c -2 -15 0.4; c 15.5 1.9 0.4; c -13.5 1.9 0.4; c -3.9 12.6 0.4; c -6.2 3.4 0.4; c -15.4 5.4 2.4; c 13.4 -7.8 3.0; c 9 12.4 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3"
+        "exclude": "c 2 15.5 0.4; c -2 -15 0.4; c 15.5 1.9 0.4; c -13.5 1.9 0.4; c -3.9 12.6 0.4; c -6.2 3.4 0.4; c -20.6 9.4 2.4; c 13.4 -7.8 3.0; c 9 12.4 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3; s -17.4 5.6 -19.6 5 0.35; s -19.6 5 -19.6 -2.2 0.35"
       }
     },
 
@@ -126,7 +124,7 @@
     { "kit": "shrub_04", "pos": [19.9, 30.8, -55.9], "rot": 135, "params": { "solid": false } },
     { "kit": "shrub_04", "pos": [-15.5, 30.8, -28.75], "rot": 300, "params": { "solid": false } },
     { "kit": "dead_tree_trunk", "pos": [-10.4, 30.8, -56], "rot": 222, "params": { "solid": false } },
-    { "kit": "rock_moss_set_01", "pos": [-11.4, 30.8, -34.6], "rot": 20, "params": { "solid": false } },
+    { "kit": "rock_moss_set_01", "pos": [-16.6, 30.8, -30.6], "rot": 20, "params": { "solid": false } },
     { "kit": "rock_moss_set_02", "pos": [17.4, 30.8, -47.8], "rot": 160, "params": { "solid": false } },
     { "kit": "root_cluster_01", "pos": [-5.2, 30.8, -28.4], "rot": 45, "params": { "solid": false } },
     { "kit": "tree_stump_01", "pos": [13, 30.8, -27.6], "rot": 80, "params": { "solid": false } },
@@ -137,7 +135,7 @@
     { "kit": "park_bench", "pos": [7.25, 30.8, -43.25], "rot": 315 },
     { "kit": "park_bench", "pos": [0.75, 30.8, -43.25], "rot": 45 },
 
-    { "kit": "electrical_box_02", "pos": [25.2, 30.95, -46.4], "rot": 90 },
+    { "id": "cons_electrical_box", "kit": "electrical_box_02", "pos": [25.2, 30.95, -46.4], "rot": 90 },
     { "kit": "gas_cylinder", "pos": [-16.9, 31.0, -46.45], "rot": 0, "params": { "solid": false } },
     { "kit": "gas_cylinder", "pos": [-16.4, 31.0, -46.45], "rot": 40, "params": { "solid": false } },
     { "kit": "gas_cylinder", "pos": [-15.9, 31.0, -46.45], "rot": 115, "params": { "solid": false } },
@@ -162,38 +160,33 @@
     { "id": "lift_lobby_exit", "pos": [-4, 32, -12.4], "yaw": 0 },
     { "id": "lift_lobby_ramp_foot", "pos": [-4, 30.8, -18.6], "yaw": 0 },
     { "id": "cons_walkpast_pause", "pos": [0.3, 33.0, -33.2], "yaw": 0 },
-    { "id": "stalker_patrol_01", "pos": [28.25, 32, -26] },
-    { "id": "stalker_patrol_02", "pos": [28.25, 32, -54] },
-    { "id": "stalker_patrol_03", "pos": [-20.25, 32, -54] },
-    { "id": "stalker_patrol_04", "pos": [-20.25, 32, -26] },
-    { "id": "stalker_patrol_05", "pos": [13, 30.8, -32] },
-    { "id": "stalker_patrol_06", "pos": [18, 30.8, -54] },
-    { "id": "stalker_patrol_07", "pos": [-10, 30.8, -54] },
-    { "id": "stalker_patrol_08", "pos": [-11, 30.8, -36] },
-    { "id": "stalker_patrol_09", "pos": [4, 30.8, -55] },
-    { "id": "stalker_patrol_10", "pos": [10, 30.8, -22] },
-    { "id": "stalker_patrol_11", "pos": [-14, 30.8, -48] },
-    { "id": "stalker_patrol_12", "pos": [20, 30.8, -48] },
-    { "id": "cover_01", "pos": [5.72, 30.8, -29.14] },
-    { "id": "cover_02", "pos": [11.72, 30.8, -24.85] },
-    { "id": "cover_03", "pos": [11.95, 30.8, -32.05] },
-    { "id": "cover_04", "pos": [19.15, 30.8, -32.28] },
-    { "id": "cover_05", "pos": [14.86, 30.8, -38.28] },
-    { "id": "cover_06", "pos": [20.79, 30.8, -42.66] },
-    { "id": "cover_07", "pos": [13.8, 30.8, -44.99] },
-    { "id": "cover_08", "pos": [16.02, 30.8, -52.02] },
-    { "id": "cover_09", "pos": [8.99, 30.8, -49.8] },
-    { "id": "cover_10", "pos": [6.66, 30.8, -56.79] },
-    { "id": "cover_11", "pos": [2.28, 30.8, -50.86] },
-    { "id": "cover_12", "pos": [-3.72, 30.8, -55.15] },
-    { "id": "cover_13", "pos": [-3.78, 30.8, -47.78] },
-    { "id": "cover_14", "pos": [-11.15, 30.8, -47.72] },
-    { "id": "cover_15", "pos": [-6.86, 30.8, -41.72] },
-    { "id": "cover_16", "pos": [-12.79, 30.8, -37.34] },
-    { "id": "cover_17", "pos": [-5.8, 30.8, -35.01] },
-    { "id": "cover_18", "pos": [-8.02, 30.8, -27.98] },
-    { "id": "cover_19", "pos": [-0.99, 30.8, -30.2] },
-    { "id": "cover_20", "pos": [1.34, 30.8, -23.21] }
+    { "id": "cons_breaker", "pos": [-12.2, 30.95, -33.3], "yaw": 22 },
+    { "id": "cons_box", "pos": [23.8, 30.95, -45.6], "yaw": -90 },
+    { "id": "cons_mark_console", "pos": [24, 32.6, -43.8] },
+    { "id": "cons_mark_tank", "pos": [-15.8, 32.5, -43.1] },
+    { "id": "cons_mark_breaker", "pos": [-12.25, 32.5, -34.2] },
+    { "id": "cons_mark_box", "pos": [24.8, 32.7, -46.4] },
+    { "id": "cons_mark_valve", "pos": [10.6, 32.5, -43] },
+    { "id": "stalker_burn_end", "pos": [1.7, 30.8, -57.4] },
+    { "id": "stalker_lights_1", "pos": [4, 30.8, -53] },
+    { "id": "stalker_lights_2", "pos": [-6, 30.8, -52] },
+    { "id": "stalker_lights_3", "pos": [-10, 30.8, -40] },
+    { "id": "stalker_lights_4", "pos": [-6, 30.8, -27] },
+    { "id": "stalker_lights_5", "pos": [4, 30.8, -28] },
+    { "id": "stalker_lights_6", "pos": [10, 30.8, -38.5] },
+    { "id": "stalker_lights_7", "pos": [8.5, 30.8, -46.5] },
+    { "id": "stalker_tank_1", "pos": [4, 30.8, -52] },
+    { "id": "stalker_tank_2", "pos": [14, 30.8, -51] },
+    { "id": "stalker_tank_3", "pos": [16.5, 30.8, -40] },
+    { "id": "stalker_tank_4", "pos": [13, 30.8, -33] },
+    { "id": "stalker_tank_5", "pos": [4, 30.8, -30] },
+    { "id": "stalker_tank_6", "pos": [-3, 30.8, -40] },
+    { "id": "giles_hide_lights", "pos": [19.2, 30.8, -46.9] },
+    { "id": "giles_hide_lights_alt", "pos": [18.9, 30.8, -35.8] },
+    { "id": "giles_hide_tank", "pos": [-9.6, 30.8, -46.6] },
+    { "id": "giles_hide_tank_alt", "pos": [-9.4, 30.8, -51.2] },
+    { "id": "giles_hide_breaker", "pos": [-11.4, 30.8, -31.3] },
+    { "id": "giles_hide_breaker_alt", "pos": [-8.4, 30.8, -30.4] }
   ],
   "walks": [
     {

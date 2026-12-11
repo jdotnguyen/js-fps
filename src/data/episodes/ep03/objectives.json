@@ -4,7 +4,172 @@
     "required": true,
     "area": "stairwell",
     "target": "door:D_S01_S02",
-    "startOn": { "event": "stairwell:state", "match": { "state": "deck1_hold" } },
-    "completeOn": { "event": "stairwell:deck9_reached" }
+    "startOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "deck1_hold"
+      }
+    },
+    "completeOn": {
+      "event": "stairwell:deck9_reached"
+    },
+    "dropOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "collapsed"
+      }
+    }
+  },
+  "obj_cons_lights": {
+    "title": "The Conservatory: Cut the grow lights",
+    "required": true,
+    "area": "conservatory",
+    "target": "anchor:cons_mark_console",
+    "highlight": "prop:cons_console_desk",
+    "hints": [
+      [
+        "cons_hint_lights_1"
+      ],
+      [
+        "cons_hint_lights_2"
+      ]
+    ],
+    "startOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "lights"
+      }
+    },
+    "completeOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "tank"
+      }
+    }
+  },
+  "obj_cons_tank_reach": {
+    "title": "The Conservatory: Reach the oxygen tank",
+    "required": true,
+    "area": "conservatory",
+    "target": "anchor:cons_mark_tank",
+    "highlight": "prop:cons_o2_tank",
+    "hints": [
+      [
+        "cons_hint_tank_1"
+      ],
+      [
+        "cons_hint_tank_2"
+      ]
+    ],
+    "startOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "tank"
+      }
+    },
+    "completeOn": {
+      "event": "conservatory:tank_reached"
+    }
+  },
+  "obj_cons_valve": {
+    "title": "The Conservatory: Open the tank valve",
+    "required": true,
+    "area": "conservatory",
+    "target": "anchor:cons_mark_tank",
+    "highlight": "prop:cons_o2_valve",
+    "hints": [
+      [
+        "cons_hint_valve_1"
+      ],
+      [
+        "cons_hint_valve_2"
+      ]
+    ],
+    "startOn": {
+      "event": "conservatory:tank_reached"
+    },
+    "completeOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "breaker"
+      }
+    }
+  },
+  "obj_cons_breaker": {
+    "title": "The Conservatory: Throw the breaker",
+    "required": true,
+    "area": "conservatory",
+    "target": "anchor:cons_mark_breaker",
+    "highlight": "prop:cons_breaker_switch",
+    "hints": [
+      [
+        "cons_hint_breaker_1"
+      ],
+      [
+        "cons_hint_breaker_2"
+      ]
+    ],
+    "startOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "breaker"
+      }
+    },
+    "completeOn": {
+      "event": "conservatory:done",
+      "match": {
+        "machine": "breaker"
+      }
+    }
+  },
+  "opt_cons_box": {
+    "title": "Overload the electrical box to stun the Stalker",
+    "required": false,
+    "area": "conservatory",
+    "target": "anchor:cons_mark_box",
+    "highlight": "prop:cons_electrical_box",
+    "startOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "tank"
+      }
+    },
+    "completeOn": {
+      "event": "conservatory:done",
+      "match": {
+        "machine": "electrical_box"
+      }
+    },
+    "dropOn": {
+      "event": "conservatory:state",
+      "match": {
+        "state": "cleared"
+      }
+    }
+  },
+  "opt_cons_irrigation": {
+    "title": "Burst the irrigation valve to cover your noise",
+    "required": false,
+    "area": "conservatory",
+    "target": "anchor:cons_mark_valve",
+    "highlight": "prop:cons_irrigation_valve",
+    "startOn": {
+      "event": "conservatory:step",
+      "match": {
+        "step": "tank"
+      }
+    },
+    "completeOn": {
+      "event": "conservatory:done",
+      "match": {
+        "machine": "irrigation_valve"
+      }
+    },
+    "dropOn": {
+      "event": "conservatory:state",
+      "match": {
+        "state": "cleared"
+      }
+    }
   }
 }

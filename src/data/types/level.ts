@@ -49,7 +49,7 @@ const xz = (v: unknown, p: string): [number, number] => {
 /** Things that float on standing water (standing-water spec, overhaul-flooded-tunnel). */
 export const WATER_JUNK_KINDS = ['paper', 'hardhat', 'glove', 'cup', 'sheen'] as const;
 
-export const AMBIENT_PRESETS = ['normal', 'emergency', 'flooded', 'dark', 'dock', 'commons', 'admin', 'hydro', 'gallery', 'conservatory'] as const;
+export const AMBIENT_PRESETS = ['normal', 'emergency', 'flooded', 'dark', 'dock', 'commons', 'admin', 'hydro', 'gallery', 'conservatory', 'conservatory_dark'] as const;
 export type AmbientPreset = (typeof AMBIENT_PRESETS)[number];
 
 /**
@@ -153,7 +153,7 @@ const lightShape = {
   pattern: oneOf(LIGHT_PATTERNS),
   color: optional(color),
   intensity: optional(numRange(0, 500)),
-  range: optional(numRange(1, 40)),
+  range: optional(numRange(1, 100)),
   /** Volumetric shaft intensity for ceiling lights (0 disables the shaft mesh). */
   shaft: optional(numRange(0, 0.3)),
   /** Fixture diffuser emissive intensity override. */

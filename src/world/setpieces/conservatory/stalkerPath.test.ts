@@ -153,9 +153,12 @@ test("the encounter's Stalker hunts a noise behind a trunk and patrols the dome 
       if (pair) break;
     }
     assert.ok(pair, 'a trunk between the Stalker and a noise');
-    events.emit('player:footstep', { surface: 'grate', x: pair.to.x, y: pair.to.y, z: pair.to.z, sprint: true });
+    const sprint = (): void => events.emit('player:footstep', { surface: 'grate', x: pair.to.x, y: pair.to.y, z: pair.to.z, sprint: true });
+    sprint();
     let nearest = Infinity;
     for (let i = 0; i < 160; i++) {
+      // One noise only brings it near (ep03-conservatory-blackout D6); a second makes it charge the place.
+      if (i === 30) sprint();
       inst.update?.(0.05, player);
       sample();
       nearest = Math.min(nearest, Math.hypot(stalker.root.position.x - pair.to.x, stalker.root.position.z - pair.to.z));

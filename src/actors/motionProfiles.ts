@@ -12,7 +12,7 @@ import type { MocapLibrary, MotionSet } from './mocap.ts';
  */
 
 /** Things a character can be asked to do (the "slots"). Add to this list when a level or sequence needs a new one. */
-export const ACTIVITIES = ['idle', 'talk', 'walk', 'jog', 'turnL', 'turnR', 'kneel', 'crouch', 'aimPistol', 'wave', 'point', 'drink', 'work', 'stumble', 'limpL', 'limpR'] as const;
+export const ACTIVITIES = ['idle', 'talk', 'walk', 'jog', 'turnL', 'turnR', 'kneel', 'crouch', 'aimPistol', 'wave', 'point', 'drink', 'work', 'stumble', 'limpL', 'limpR', 'crouchWalk'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
 /** Authored-pose families that share one idle-life hold (`lean_back_glance` is in `lean_back`). */
@@ -65,6 +65,8 @@ export const NEUTRAL_CLIPS: Readonly<Record<Activity, string>> = {
   stumble: 'stumble',
   limpL: 'limp_L',
   limpR: 'limp_R',
+  // ep03-conservatory-blackout D9: the creep of a squadmate in `shadow` mode.
+  crouchWalk: 'crouch_walk',
 };
 
 /** When a scene variant applies: every condition given must hold. */

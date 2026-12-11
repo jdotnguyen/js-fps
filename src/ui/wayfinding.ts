@@ -35,6 +35,14 @@ export interface CompassObjectiveMark {
   distance: number;
 }
 
+/**
+ * Which guides are drawn. The `objectiveMarkers` setting takes away the markers in the world and their arrows only: the list,
+ * the compass and the glow stay, so the player is never left with nothing (ep03-conservatory-blackout D11).
+ */
+export function guidesShown(playing: boolean, spotlight: boolean, objectiveMarkers: boolean): { compass: boolean; glow: boolean; markers: boolean } {
+  return { compass: playing, glow: playing && !spotlight, markers: playing && !spotlight && objectiveMarkers };
+}
+
 /** Half-FOV spanned by the top compass strip (~100 deg each side). */
 export const COMPASS_HALF_FOV = (100 * Math.PI) / 180;
 

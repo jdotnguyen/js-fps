@@ -188,7 +188,7 @@ export function loadBvh(text) {
 }
 
 /**
- * Bake a take. `spec`: { id, loop, loco, start?, end? (seconds), seamBlend?, cycles? (loco: gait cycles to keep, default 1),
+ * Bake a take. `spec`: { id, loop, loco, start?, end? (seconds), seamBlend?, cycles? (loco: gait cycles to keep, default 1), within? (loco: the part of the take to find them in, [from, to] s),
  * mirror? }. Returns { clip, info } where `clip` is a RawMocapClip.
  */
 export function bakeBvh(text, map, spec) {
@@ -391,10 +391,12 @@ export function bakeBvh(text, map, spec) {
     const meanSpeed = (s, e) => samples[e].hips.clone().sub(samples[s].hips).setY(0).length() / ((e - s) / SAMPLE_FPS);
     let best = { cost: Infinity, s: 0, e: samples.length - 1 };
     const margin = Math.round(0.3 * SAMPLE_FPS);
-    for (let s = margin; s < samples.length - margin; s++) {
+    // `within`: only look in this part of the take (s), for one that also walks backward or turns.
+    const [from, to] = spec.within ? spec.within.map((t) => Math.round(t * SAMPLE_FPS)) : [margin, samples.length];
+    for (let s = Math.max(margin, from); s < samples.length - margin; s++) {
       for (let len = Math.round(0.8 * cycles * SAMPLE_FPS); len <= Math.round(1.6 * cycles * SAMPLE_FPS); len++) {
         const e = s + len;
-        if (e >= samples.length - 2) break;
+        if (e >= samples.length - 2 || e > to) break;
         const c = dist(samples[s], samples[e]) + 0.5 * dist(samples[s + 1], samples[e + 1]) + 0.002 * Math.abs(len - 1.15 * cycles * SAMPLE_FPS) + 0.4 * Math.abs(meanSpeed(s, e) - median) / Math.max(0.2, median);
         if (c < best.cost) best = { cost: c, s, e };
       }

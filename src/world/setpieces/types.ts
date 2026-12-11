@@ -4,6 +4,7 @@ import type { ColliderQuery } from '../../actors/motor.ts';
 import type { KillAttacker } from '../../ai/killAttacker.ts';
 import type { Navigator, P3 } from '../../ai/nav.ts';
 import type { EventBus } from '../../core/events.ts';
+import type { AmbientPreset } from '../../data/types/level.ts';
 import type { LightPattern } from '../../render/lights.ts';
 import type { Materials } from '../../render/materials.ts';
 
@@ -51,6 +52,11 @@ export interface SetPieceLevel {
    * (optional for minimal test handles).
    */
   setRoomFog?(room: string, density: number | null, seconds?: number, color?: string | null): boolean;
+  /**
+   * Light a room by another ambient preset (`Level.setAmbient`), eased as on a change of room; null puts back the room's
+   * authored one, as a level reset does (optional for minimal test handles).
+   */
+  setAmbient?(room: string, preset: AmbientPreset | null): boolean;
   /** Stamp a ripple disturbance on a room's standing water (optional for minimal test handles). */
   disturbWater?(room: string, x: number, z: number, radius: number, strength: number): void;
   /**

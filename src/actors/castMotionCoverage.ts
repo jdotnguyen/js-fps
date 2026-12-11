@@ -33,10 +33,11 @@ const POSE_ACTIVITY: Readonly<Record<string, Activity>> = {
   stumble: 'stumble',
   limpL: 'limpL',
   limpR: 'limpR',
+  crouchWalk: 'crouchWalk',
 };
 
 /** Requests that name an activity rather than an authored pose: moves, lines, and the squad's stumble and limps. */
-const ACTIVITY_ONLY: ReadonlySet<string> = new Set(['walk', 'talk', 'stumble', 'limpL', 'limpR']);
+const ACTIVITY_ONLY: ReadonlySet<string> = new Set(['walk', 'talk', 'stumble', 'limpL', 'limpR', 'crouchWalk']);
 
 export function needFor(pose: string): MotionNeed {
   const activity = POSE_ACTIVITY[pose];

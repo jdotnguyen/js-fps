@@ -5,6 +5,7 @@ import { EventBus } from '../core/events.ts';
 import type { LevelData } from '../data/types/level.ts';
 import type { Materials } from '../render/materials.ts';
 import { Level } from './level.ts';
+import { LightPool, type PooledSlot } from './lightPool.ts';
 import { KitRegistry } from './registry.ts';
 import { Rng } from '../core/rng.ts';
 import { SLICE_PROPS } from './kit/slice.ts';
@@ -181,4 +182,26 @@ test('a siren with no shadow spot free keeps just its glowing lens: a beam never
   assert.ok(ceiling.light.light instanceof THREE.PointLight, 'the ceiling light still takes a fill light');
   assert.equal(siren.light.light, null);
   assert.equal(siren.light.level, 1, 'its lens glows');
+});
+
+test('a wide beam without a shadow spot shines as a fill light where and as strongly as it says (ep03-conservatory-blackout D2)', () => {
+  const pool = new LightPool(new THREE.Group(), 2);
+  const slot = (fill: PooledSlot['fill']): PooledSlot => ({
+    item: { name: 's', base: 10, emissives: [], emissiveBase: 0, pattern: 'steady', seed: 0, light: null } as unknown as PooledSlot['item'],
+    position: new THREE.Vector3(),
+    color: new THREE.Color(1, 1, 1),
+    range: 10,
+    priority: 0,
+    cone: 24,
+    aim: new THREE.Vector3(0, 0, -1),
+    ...(fill ? { fill } : {}),
+    score: 0,
+  });
+  const whole = slot(true);
+  const part = slot({ share: 0.25, ahead: 6 });
+  pool.assign([whole, part], new THREE.Vector3());
+  assert.equal(whole.item.light!.color.r, 1);
+  assert.equal(part.item.light!.color.r, 0.25);
+  assert.deepEqual((part.item.light as THREE.PointLight).position.toArray(), [0, 0, -6]);
+  assert.equal(part.color.r, 1, 'the slot keeps its own colour');
 });
