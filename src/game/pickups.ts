@@ -9,12 +9,13 @@ import type { SupplyKind } from '../data/types/level.ts';
  * Amounts at Standard [Assumed]: a pistol box is 12 rounds (one magazine), a shell box 4
  * shells, a medkit heals `medPackHeal`. Other presets scale ammo by their `startReserve`
  * against Standard's (Story 48/36 pistol, Survival 24/36), so scarcity follows the same
- * numbers the player starts with. Enemy drops give half a placed box, rounded up.
+ * numbers the player starts with. Enemy drops give half a placed box, rounded up. A rifle box is 15 rounds, half a
+ * magazine, scaled by `startReserve.rifle` (ep04-scar-rifle D5).
  */
 
-export const BASE_AMOUNT: Readonly<Record<SupplyKind, number>> = { ammo_pistol: 12, ammo_shotgun: 4, medkit: 40, weapon_shotgun: 0 };
+export const BASE_AMOUNT: Readonly<Record<SupplyKind, number>> = { ammo_pistol: 12, ammo_shotgun: 4, medkit: 40, weapon_shotgun: 0, ammo_rifle: 15, weapon_rifle: 0 };
 /** Weapon pickups (ADR-0005): the weapon a `weapon_*` kind gives. */
-export const WEAPON_PICKUP: Readonly<Partial<Record<SupplyKind, AmmoWeapon>>> = { weapon_shotgun: 'shotgun' };
+export const WEAPON_PICKUP: Readonly<Partial<Record<SupplyKind, AmmoWeapon>>> = { weapon_shotgun: 'shotgun', weapon_rifle: 'rifle' };
 /** A weapon on a rack or shelf: reachable from a little further away and higher up than a box on the floor. */
 export function inWeaponReach(feet: { x: number; y: number; z: number }, at: readonly [number, number, number]): boolean {
   return Math.hypot(feet.x - at[0], feet.z - at[2]) <= 1.5 && Math.abs(feet.y - at[1]) <= 1.8;
@@ -23,8 +24,11 @@ export const DROP_FRACTION = 0.5;
 /** Pickup radius (ADR-0005: interact-free within 1 m). */
 export const PICKUP_RADIUS = 1;
 
-export type AmmoWeapon = 'pistol' | 'shotgun';
-export const WEAPON_OF: Readonly<Record<'ammo_pistol' | 'ammo_shotgun', AmmoWeapon>> = { ammo_pistol: 'pistol', ammo_shotgun: 'shotgun' };
+export type AmmoWeapon = 'pistol' | 'shotgun' | 'rifle';
+export type AmmoKind = 'ammo_pistol' | 'ammo_shotgun' | 'ammo_rifle';
+export const WEAPON_OF: Readonly<Record<AmmoKind, AmmoWeapon>> = { ammo_pistol: 'pistol', ammo_shotgun: 'shotgun', ammo_rifle: 'rifle' };
+/** The ammo box of each weapon. */
+export const AMMO_OF: Readonly<Record<AmmoWeapon, AmmoKind>> = { pistol: 'ammo_pistol', shotgun: 'ammo_shotgun', rifle: 'ammo_rifle' };
 
 /** Amount a supply gives at `preset`; `base` is the level's Standard amount (default per kind). */
 export function supplyAmount(kind: SupplyKind, preset: DifficultyPreset, table: Pick<DifficultyTable, 'standard'>, base?: number): number {
@@ -34,7 +38,8 @@ export function supplyAmount(kind: SupplyKind, preset: DifficultyPreset, table: 
     return Math.max(1, Math.round((base * preset.medPackHeal) / Math.max(1, std.medPackHeal)));
   }
   const b = base ?? BASE_AMOUNT[kind];
-  const ratio = kind === 'ammo_pistol' ? preset.startReserve.pistol / Math.max(1, std.startReserve.pistol) : preset.startReserve.shells / Math.max(1, std.startReserve.shells);
+  const reserve = (p: DifficultyPreset): number => (kind === 'ammo_pistol' ? p.startReserve.pistol : kind === 'ammo_rifle' ? p.startReserve.rifle : p.startReserve.shells);
+  const ratio = reserve(preset) / Math.max(1, reserve(std));
   return Math.max(1, Math.round(b * ratio));
 }
 
@@ -63,7 +68,7 @@ export function rollDrop(preset: DifficultyPreset, table: Pick<DifficultyTable, 
   const [weapon, a] = owned[0]!;
   const ammo = Math.min(1, preset.dropChance.ammo * (a.reserve < a.mag ? 1.5 : 1));
   if (random() >= ammo) return null;
-  const kind: SupplyKind = weapon === 'pistol' ? 'ammo_pistol' : 'ammo_shotgun';
+  const kind: SupplyKind = AMMO_OF[weapon];
   return { kind, amount: Math.max(1, Math.ceil(supplyAmount(kind, preset, table) * DROP_FRACTION)) };
 }
 

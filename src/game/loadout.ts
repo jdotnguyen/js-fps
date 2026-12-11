@@ -4,7 +4,7 @@
  */
 import type { AmmoWeapon } from './pickups.ts';
 
-export const AMMO_WEAPONS: readonly AmmoWeapon[] = ['pistol', 'shotgun'];
+export const AMMO_WEAPONS: readonly AmmoWeapon[] = ['pistol', 'shotgun', 'rifle'];
 
 export interface AmmoCount {
   /** Rounds in the magazine. */
@@ -22,6 +22,7 @@ export interface Loadout {
 export const STOCK_AMMO: Readonly<Record<AmmoWeapon, AmmoCount>> = {
   pistol: { mag: 12, reserve: 36 },
   shotgun: { mag: 6, reserve: 18 },
+  rifle: { mag: 30, reserve: 60 },
 };
 
 /** The weapons a save's flags say are held (`weapon:<w>`), with the pistol, which is always carried. */

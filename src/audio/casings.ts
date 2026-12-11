@@ -140,7 +140,7 @@ export function resolveCasingLanding(ej: CasingEjection, world: CasingWorld, see
 }
 
 /**
- * Jay's guns eject (in-world-audio: Spent casings land after the gun ejects them): brass on every pistol shot, and a
+ * Jay's guns eject (in-world-audio: Spent casings land after the gun ejects them): brass on every pistol and rifle shot, and a
  * hull when the shotgun's bolt cycles after a shot (its `eject` cue), so an eject with nothing fired drops nothing. A dry
  * fire or a shell inserted during a reload ejects nothing. Calls `eject` only, and emits nothing on the bus, so a casing never reaches
  * infected hearing. Returns the unsubscribe.
@@ -149,7 +149,7 @@ export function ejectOnWeaponEvents(events: EventBus, eject: (kind: CasingKind) 
   let spentHull = false;
   const offs = [
     events.on('weapon:fired', ({ weapon }) => {
-      if (weapon === 'pistol') eject('brass');
+      if (weapon === 'pistol' || weapon === 'rifle') eject('brass');
       else spentHull = true;
     }),
     events.on('weapon:cue', ({ cue }) => {

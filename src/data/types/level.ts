@@ -91,7 +91,7 @@ const vec2: Validator<[number, number]> = (v, p) => {
 
 /** Supply pickups (ADR-0005 step 6, ADR-0008). Key items use `item` instead. */
 /** `weapon_*` are weapon pickups (ADR-0005: the shotgun on the R07a armory rack), collected the same way. */
-export const SUPPLY_KINDS = ['ammo_pistol', 'ammo_shotgun', 'medkit', 'weapon_shotgun'] as const;
+export const SUPPLY_KINDS = ['ammo_pistol', 'ammo_shotgun', 'medkit', 'weapon_shotgun', 'ammo_rifle', 'weapon_rifle'] as const;
 export type SupplyKind = (typeof SUPPLY_KINDS)[number];
 
 const box: Validator<[[number, number, number], [number, number, number]]> = (v, p) => {

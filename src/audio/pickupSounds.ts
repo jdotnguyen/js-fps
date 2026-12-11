@@ -5,12 +5,15 @@ import type { SupplyKind } from '../data/types/level.ts';
 import type { AudioEngine } from './engine.ts';
 import type { SoundName } from './sounds.ts';
 
-/** `null`: no pickup sound. Taking the shotgun is heard as its draw. */
+/** `null`: no pickup sound. Taking the shotgun or the rifle is heard as its draw. */
 export const PICKUP_SOUNDS: Readonly<Record<SupplyKind, SoundName | null>> = {
   ammo_pistol: 'pickupPistolAmmo',
   ammo_shotgun: 'pickupShells',
   medkit: 'pickupMedkit',
   weapon_shotgun: null,
+  // A box of rifle rounds sounds like the pistol's: loose rounds in cardboard (ep04-scar-rifle).
+  ammo_rifle: 'pickupPistolAmmo',
+  weapon_rifle: null,
 };
 
 export const PICKUP_GAIN = 1;

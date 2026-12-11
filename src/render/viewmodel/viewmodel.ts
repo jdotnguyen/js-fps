@@ -8,8 +8,9 @@ import { PISTOL_RELOAD } from '../../game/pistolTiming.ts';
 import { disposeTexture } from '../materials.ts';
 import { makeStationRadio } from '../../world/kit/stationRadio.ts';
 import { buildPowerCellMesh } from '../../world/kit/transitPuzzles.ts';
-import type { ClipName, GlbWeapon, PlayOptions } from './glbWeapons.ts';
-import type { WeaponId } from './rig.ts';
+import { flashingState } from '../flashing.ts';
+import type { ClipName, GlbWeapon, PlayOptions, WeaponModels } from './glbWeapons.ts';
+import { WEAPON_IDS, type WeaponId } from './rig.ts';
 
 export type HeldPropKind = 'power_cell' | 'station_radio';
 
@@ -33,7 +34,7 @@ declare module '../../core/events.ts' {
     /** The impact was on armoured glass: chipped, never through (medbay-attack "Shooting the glass"). */
     'weapon:glass': { weapon: WeaponId; x: number; y: number; z: number };
     'weapon:dryFire': { weapon: WeaponId };
-    /** `duration` (s) and `empty` are set for the pistol, whose reload is a fixed-length animation. */
+    /** `duration` (s) and `empty` are set for the magazine weapons (pistol, rifle), whose reload is a fixed-length animation. */
     'weapon:reloadStart': { weapon: WeaponId; duration?: number; empty?: boolean };
     'weapon:reloaded': { weapon: WeaponId; loaded: number; reserve: number };
     /** A shotgun shell goes into the tube (once per shell during a reload). */
@@ -44,8 +45,11 @@ declare module '../../core/events.ts' {
   }
 }
 
-/** Sound moments, each emitted at a fixed point of a GLB clip (seconds into it, see CUES). `eject`: the shotgun's spent hull leaves the port. */
-export type WeaponCue = 'magOut' | 'magIn' | 'slide' | 'eject';
+/**
+ * Sound moments, each emitted at a fixed point of a GLB clip (seconds into it, see CUES). `eject`: the shotgun's spent hull
+ * leaves the port. `charge`: the rifle's charging handle, pulled and let go at the end of a reload from empty.
+ */
+export type WeaponCue = 'magOut' | 'magIn' | 'slide' | 'eject' | 'charge';
 
 /**
  * First-person weapon viewmodels (ADR-0005): the animated pistol and shotgun GLBs (skinned arms + gun,
@@ -100,6 +104,22 @@ export const CUES = {
     /** Where ReloadFull goes on once the gun is full (or the reserve is out): the hand on the bolt, which drops at 6.16 s. */
     fullEnd: 6.0,
   },
+  // The SCAR (ep04-scar-rifle D4), read off its Reload clip: one clip for both reloads.
+  rifle: {
+    /** The magazine leaves the well. */
+    magOut: 0.95,
+    /** The fresh magazine seats at 1.95 s; the sample's click is 0.1 s in. */
+    magIn: 1.85,
+    /** The support hand pulls the charging handle and lets it go (empty reloads only). */
+    charge: 3.45,
+    /**
+     * A part-full reload leaves out the charging handle: at `skipFrom` (the hand back from the magazine) it cross-fades over
+     * `skipFade` to `skipTo` (the hand back from the handle) and plays on to the end.
+     */
+    skipFrom: 2.6,
+    skipTo: 4.0,
+    skipFade: 0.15,
+  },
 } as const;
 
 type V3 = [number, number, number];
@@ -133,6 +153,12 @@ interface Feel {
 }
 interface Spec {
   feel: Feel;
+  /** Fires for as long as the trigger is held, every `interval` (the rifle). The others fire once per press. */
+  auto?: boolean;
+  /** Automatic fire: each of the first six shots of a burst kicks the view this much more than the last (share of `kick`). */
+  climb?: number;
+  /** Muzzle flash: how long it shows (s), its size and its light. */
+  flash: { time: number; scale: number; light: number };
   mag: number;
   startReserve: number;
   interval: number;
@@ -142,7 +168,7 @@ interface Spec {
   poses: PoseSet;
 }
 
-const SPECS: Record<WeaponId, Spec> = {
+export const SPECS: Readonly<Record<WeaponId, Spec>> = {
   // Pose positions place the model's reference point (glbWeapons.ts: the grip) in camera space, metres; rotations pivot about it.
   // The hip pose is the authored framing seen from a forward eye (design D2); aim puts the sights (WEAPON_MODELS rearSight and
   // frontSight) on the view axis, pitched and turned to the sight line with the rear sight about 0.104 m from the eye, and
@@ -157,6 +183,7 @@ const SPECS: Record<WeaponId, Spec> = {
     recoilZ: 1.6,
     recoilRx: 24,
     kick: 1.4,
+    flash: { time: 0.055, scale: 0.7, light: 6 },
     poses: {
       hip: { p: [0.012, -0.095, -0.126], r: [0, 0, 0] },
       aim: { p: [0.003, -0.0609, -0.1273], r: [0.0207, 0.0056, 0] },
@@ -174,11 +201,33 @@ const SPECS: Record<WeaponId, Spec> = {
     recoilZ: 2.1,
     recoilRx: 38,
     kick: 3.6,
+    flash: { time: 0.085, scale: 1.5, light: 14 },
     poses: {
       hip: { p: [0.0528, -0.096, -0.06], r: [0, 0, 0] },
       aim: { p: [0.0012, -0.0557, -0.0551], r: [-0.0153, -0.0004, 0] },
       sprint: { p: [0.104, -0.12, -0.095], r: [-0.3, 0.55, -0.2] },
       lowered: { p: [0.063, -0.47, -0.095], r: [-0.9, 0.3, 0] },
+    },
+  },
+  // The SCAR (ep04-scar-rifle D3, D9): automatic, 600 rounds a minute. Its Idle clip is one frame, so the procedural breathing is
+  // on. The authored hold has the eye far to the left of the gun; the hip pose brings it in low and right, the arm across the
+  // bottom. At aim the sights are on the view axis with the aperture 0.104 m from the eye (the arms hide, WEAPON_MODELS aimHides).
+  rifle: {
+    feel: { swayPos: -1, swayRot: 1.1, weight: 0.4, idle: 1, bob: 1.2, strafe: 0.5, twist: 1.2, soft: true },
+    auto: true,
+    climb: 0.12,
+    mag: 30,
+    startReserve: 60,
+    interval: 0.1,
+    recoilZ: 0.9,
+    recoilRx: 14,
+    kick: 0.9,
+    flash: { time: 0.04, scale: 1.1, light: 9 },
+    poses: {
+      hip: { p: [0.16, -0.21, -0.31], r: [0.05, 0.1, 0.1] },
+      aim: { p: [-0.0008, -0.048, -0.32], r: [0, 0.0035, 0] },
+      sprint: { p: [0.2, -0.25, -0.28], r: [-0.35, 0.5, -0.1] },
+      lowered: { p: [0.16, -0.5, -0.3], r: [-0.9, 0.3, 0] },
     },
   },
 };
@@ -229,8 +278,8 @@ export interface ViewmodelDeps {
   input: Input;
   player: Player;
   events: EventBus;
-  /** The loaded GLB weapon rigs (loadWeaponModels in glbWeapons.ts). */
-  models: Record<WeaponId, GlbWeapon>;
+  /** The loaded GLB weapon rigs (loadWeaponModels in glbWeapons.ts); the rifle only where it can be held. */
+  models: WeaponModels;
   /** Weapons can be used right now (playing, alive, control allows). */
   enabled: () => boolean;
   /** The viewmodel should be drawn at all (hidden on the title screen and in fly mode). */
@@ -276,6 +325,8 @@ class Spring {
 type Phase = 'idle' | 'lowering' | 'raising';
 type Reload =
   | { kind: 'pistol'; t: number; total: number; empty: boolean }
+  /** The rifle's Reload clip; a part-full one jumps past the charging handle at `jumpAt` (CUES.rifle). */
+  | { kind: 'rifle'; t: number; total: number; empty: boolean; jumpAt: number }
   /** `next`: the clip's next shell cue; `last`: no more shells, this clip ends the reload. */
   | { kind: 'shotgun'; clip: ShotgunReloadClip; t: number; next: number; last: boolean }
   | null;
@@ -289,7 +340,7 @@ interface PendingCue {
 export class Viewmodel {
   readonly group = new THREE.Group();
   private readonly d: ViewmodelDeps;
-  private readonly rigs: Record<WeaponId, GlbWeapon>;
+  private readonly rigs: WeaponModels;
   private readonly ammo: Record<WeaponId, { loaded: number; reserve: number }>;
   private current: WeaponId = 'pistol';
   private pending: WeaponId | null = null;
@@ -308,6 +359,10 @@ export class Viewmodel {
   private prevR = false;
   private prev1 = false;
   private prev2 = false;
+  private prev3 = false;
+  /** Shots in the current burst (automatic fire), and how long the trigger has been let go. */
+  private burst = 0;
+  private triggerOff = 0;
   private lastYaw = 0;
   private lastPitch = 0;
   private bobPhase = 0;
@@ -362,6 +417,7 @@ export class Viewmodel {
     this.ammo = {
       pistol: { loaded: SPECS.pistol.mag, reserve: SPECS.pistol.startReserve },
       shotgun: { loaded: SPECS.shotgun.mag, reserve: SPECS.shotgun.startReserve },
+      rifle: { loaded: SPECS.rifle.mag, reserve: SPECS.rifle.startReserve },
     };
     this.group.name = 'viewmodel';
     // Each footfall thumps the heavy layer: a small dip, alternating side to side.
@@ -373,8 +429,9 @@ export class Viewmodel {
       this.wX.kick(0.07 * w * this.stepSide);
     });
     this.group.frustumCulled = false;
-    for (const id of ['pistol', 'shotgun'] as const) {
+    for (const id of WEAPON_IDS) {
       const rig = this.rigs[id];
+      if (!rig) continue;
       rig.root.visible = id === this.current;
       this.group.add(rig.root);
     }
@@ -495,7 +552,7 @@ export class Viewmodel {
   get aimFocus(): Readonly<AimFocus> {
     const f = this.focus;
     f.weapon = this.current;
-    f.amount = !this.group.visible || !this.rigs[this.current].root.visible
+    f.amount = !this.group.visible || !this.rigOf(this.current).root.visible
       ? 0
       : ease(this.aimBlend) * (1 - this.lowerAmount()) * this.switchShown() * ease(this.onSights);
     return f;
@@ -507,7 +564,7 @@ export class Viewmodel {
    */
   private switchDrop(): number {
     const t = THREE.MathUtils.clamp(this.phaseT, 0, 1);
-    const rig = this.rigs[this.current];
+    const rig = this.rigOf(this.current);
     if (this.phase === 'lowering' && !rig.has('Hide')) return ease(t);
     if (this.phase === 'raising' && !rig.has('Take')) return 1 - ease(t);
     return 0;
@@ -526,7 +583,7 @@ export class Viewmodel {
    * meanwhile and draws them otherwise (first-person-body spec, player-body-in-game D5). As of the last `update`.
    */
   get armsShown(): boolean {
-    return this.group.visible && (this.rigs[this.current].root.visible || (this.heldGroup.visible && HELD_POSES[this.heldShown].hidesArms));
+    return this.group.visible && (this.rigOf(this.current).root.visible || (this.heldGroup.visible && HELD_POSES[this.heldShown].hidesArms));
   }
 
   /** Currently carried camera-space prop (`power_cell`, `station_radio`) or `null` when carrying a weapon. */
@@ -558,9 +615,32 @@ export class Viewmodel {
     return this.reload !== null;
   }
 
-  /** Is this weapon carried? (switching skips the others) */
+  /** Is this weapon carried? (switching skips the others) A weapon whose model is not loaded never is (ep04-scar-rifle D2). */
   owns(id: WeaponId): boolean {
-    return id === 'pistol' || (this.d.owns?.(id) ?? true);
+    return id === 'pistol' || (this.rigs[id] !== undefined && (this.d.owns?.(id) ?? true));
+  }
+
+  /** The rig of a weapon; the pistol's for one not loaded, which `owns` keeps from ever being current. */
+  private rigOf(id: WeaponId): GlbWeapon {
+    return this.rigs[id] ?? this.rigs.pistol;
+  }
+
+  /** The loaded rigs. */
+  private loadedRigs(): GlbWeapon[] {
+    return WEAPON_IDS.flatMap((id) => {
+      const rig = this.rigs[id];
+      return rig ? [rig] : [];
+    });
+  }
+
+  /** The next carried weapon after the current one in `ids` (wrapping), or null. */
+  private nextOwned(ids: readonly WeaponId[], step = 1): WeaponId | null {
+    const from = Math.max(-1, ids.indexOf(this.current));
+    for (let k = 1; k <= ids.length; k++) {
+      const id = ids[(((from + k * step) % ids.length) + ids.length) % ids.length]!;
+      if (id !== this.current && this.owns(id)) return id;
+    }
+    return null;
   }
 
   /** Switch to a weapon now (picked up, or a restart took the current one away). */
@@ -602,17 +682,15 @@ export class Viewmodel {
   // ---- per frame -----------------------------------------------------------------------
 
   splashBlood(strength: number, dark: boolean): void {
-    if (this.group.visible && this.gunOut && !this.heldKind && this.d.enabled()) this.rigs[this.current].splash(strength, dark);
+    if (this.group.visible && this.gunOut && !this.heldKind && this.d.enabled()) this.rigOf(this.current).splash(strength, dark);
   }
 
   clearBlood(): void {
-    this.rigs.pistol.ageBlood(14);
-    this.rigs.shotgun.ageBlood(14);
+    for (const rig of this.loadedRigs()) rig.ageBlood(14);
   }
 
   update(frameDt: number): void {
-    this.rigs.pistol.ageBlood(frameDt);
-    this.rigs.shotgun.ageBlood(frameDt);
+    for (const rig of this.loadedRigs()) rig.ageBlood(frameDt);
     const dt = Math.min(frameDt, 1 / 20);
     const { camera, player, input } = this.d;
     this.group.visible = this.d.visible();
@@ -629,7 +707,7 @@ export class Viewmodel {
     const armed = this.d.armed?.() ?? true;
     if (armed !== this.gunOut) {
       this.gunOut = armed;
-      this.rigs[this.current].root.visible = armed;
+      this.rigOf(this.current).root.visible = armed;
       if (armed && this.phase === 'idle') {
         this.startDraw(this.current);
         drew = true;
@@ -646,28 +724,45 @@ export class Viewmodel {
     this.heldBlend = approach(this.heldBlend, this.heldKind ? 1 : 0, dt / 0.32);
     this.aimBlend = player.aimBlend;
     this.sprintBlend = approach(this.sprintBlend, player.sprinting ? 1 : 0, dt / 0.18);
-    this.cooldown = Math.max(0, this.cooldown - dt);
+    // May dip one frame below zero, so held automatic fire keeps its rate between frames (tryFire carries the remainder).
+    this.cooldown = Math.max(-0.05, this.cooldown - dt);
 
     const fireDown = input.isDown('fire') && (input.locked || input.controllerActive);
     const rDown = input.isDown('reload');
     const d1 = input.isDown('weapon1');
     const d2 = input.isDown('weapon2');
+    const d3 = input.isDown('weapon3');
     if (active && this.holster < 0.4) {
       const wheel = input.consumeWheel();
       if ((d1 && !this.prev1) || (input.controllerActive && input.controllerWasPressed('weapon1'))) this.requestSwitch('pistol');
-      if ((d2 && !this.prev2) || (input.controllerActive && input.controllerWasPressed('weapon2'))) this.requestSwitch('shotgun');
-      if (wheel !== 0) this.requestSwitch(this.current === 'pistol' ? 'shotgun' : 'pistol');
+      if (d2 && !this.prev2) this.requestSwitch('shotgun');
+      if (d3 && !this.prev3) this.requestSwitch('rifle');
+      // D-pad Right goes through the long guns carried, in turn (ep04-scar-rifle D6).
+      if (input.controllerActive && input.controllerWasPressed('weapon2')) {
+        const next = this.nextOwned(['shotgun', 'rifle']);
+        if (next) this.requestSwitch(next);
+      }
+      if (wheel !== 0) {
+        const next = this.nextOwned(WEAPON_IDS, wheel > 0 ? 1 : -1);
+        if (next) this.requestSwitch(next);
+      }
     }
     // A restart to before the armory takes the shotgun back out of Jay's hands.
     if (!this.owns(this.current) && this.pending === null) this.requestSwitch('pistol');
+    // A burst ends once the trigger has been let go a moment (automatic fire's climb starts again).
+    this.triggerOff = fireDown ? 0 : this.triggerOff + dt;
+    if (this.triggerOff > 0.25) this.burst = 0;
     if (active && this.holster < 0.4) {
       if ((rDown && !this.prevR) || (input.controllerActive && input.controllerWasPressed('reload'))) this.startReload();
-      if ((fireDown && !this.prevFire) || (input.controllerActive && input.controllerWasPressed('fire'))) this.tryFire();
+      const pressed = (fireDown && !this.prevFire) || (input.controllerActive && input.controllerWasPressed('fire'));
+      if (pressed) this.tryFire(true);
+      else if (fireDown && SPECS[this.current].auto) this.tryFire(false);
     }
     this.prevFire = fireDown;
     this.prevR = rDown;
     this.prev1 = d1;
     this.prev2 = d2;
+    this.prev3 = d3;
 
     this.updateSwitch(dt);
     this.updateReload(dt);
@@ -675,7 +770,7 @@ export class Viewmodel {
     const offSights = r?.kind === 'shotgun' && !(r.last && r.t > this.rigs.shotgun.duration(r.clip) - ON_SIGHTS_TIME);
     this.onSights = approach(this.onSights, offSights ? 0 : 1, dt / ON_SIGHTS_TIME);
     this.updateTimeline();
-    const rig = this.rigs[this.current];
+    const rig = this.rigOf(this.current);
     rig.setStill(this.d.reducedMotion());
     rig.aim = ease(this.aimBlend) * ease(this.onSights);
     rig.update(dt);
@@ -719,7 +814,7 @@ export class Viewmodel {
 
   /** Play a one-shot clip on the current weapon; afterwards it settles back to the rest pose. */
   private playOnce(clip: ClipName, opts: PlayOptions & { thenRest?: boolean } = {}): number {
-    const rig = this.rigs[this.current];
+    const rig = this.rigOf(this.current);
     rig.play(clip, opts);
     const len = rig.duration(clip) / (opts.speed ?? 1);
     this.restAt = opts.thenRest === false ? Infinity : this.time + len;
@@ -727,7 +822,7 @@ export class Viewmodel {
   }
 
   private updateTimeline(): void {
-    const rig = this.rigs[this.current];
+    const rig = this.rigOf(this.current);
     for (let i = this.cues.length - 1; i >= 0; i--) {
       const c = this.cues[i]!;
       if (this.time < c.at) continue;
@@ -766,11 +861,11 @@ export class Viewmodel {
 
   /** Seconds a switch takes to lower or raise a weapon: its Hide or Take clip, or the procedural drop. */
   private hideLen(id: WeaponId): number {
-    return this.rigs[id].has('Hide') ? this.rigs[id].duration('Hide') : HIDE_TIME;
+    return this.rigOf(id).has('Hide') ? this.rigOf(id).duration('Hide') : HIDE_TIME;
   }
 
   private drawLen(id: WeaponId): number {
-    return this.rigs[id].has('Take') ? this.rigs[id].duration('Take') : DRAW_TIME;
+    return this.rigOf(id).has('Take') ? this.rigOf(id).duration('Take') : DRAW_TIME;
   }
 
   /**
@@ -780,7 +875,7 @@ export class Viewmodel {
   private startDraw(id: WeaponId): void {
     this.cancelReload();
     this.clearTimeline();
-    const rig = this.rigs[id];
+    const rig = this.rigOf(id);
     const len = this.drawLen(id);
     if (rig.has('Take')) {
       rig.play('Take', { fade: 0 });
@@ -798,10 +893,10 @@ export class Viewmodel {
       this.phaseT += dt / this.hideLen(this.current);
       if (this.phaseT >= 1) {
         if (this.pending) {
-          this.rigs[this.current].root.visible = false;
+          this.rigOf(this.current).root.visible = false;
           this.current = this.pending;
           this.pending = null;
-          this.rigs[this.current].root.visible = true;
+          this.rigOf(this.current).root.visible = true;
           this.startDraw(this.current);
           this.d.events.emit('weapon:equipped', { weapon: this.current });
           this.phaseT = 0;
@@ -829,17 +924,19 @@ export class Viewmodel {
     return this.phase === 'idle' && this.sprintBlend < 0.35 && this.holster < 0.2 && this.time >= this.busyUntil;
   }
 
-  private tryFire(): void {
+  /** `fresh`: a new press of the trigger, not automatic fire going on (only a fresh press dry fires). */
+  private tryFire(fresh = true): void {
     if (!this.canAct() || this.cooldown > 0) return;
     const id = this.current;
     const st = this.ammo[id];
-    const rig = this.rigs[id];
+    const rig = this.rigOf(id);
     if (this.reload) {
       // Shotgun reloads are interruptible by firing (ADR-0005): drop out of the reload and shoot.
       if (this.reload.kind === 'shotgun' && st.loaded > 0) this.endReload();
       else return;
     }
     if (st.loaded <= 0) {
+      if (!fresh) return;
       this.cooldown = 0.25;
       this.dryTrigger = 0.12;
       this.recZ.kick(0.05);
@@ -848,7 +945,7 @@ export class Viewmodel {
     }
     const spec = SPECS[id];
     st.loaded--;
-    this.cooldown = spec.interval;
+    this.cooldown = spec.auto && !fresh ? Math.max(0, this.cooldown + spec.interval) : spec.interval;
     this.dryTrigger = 0.1;
     this.clearTimeline();
     // The shotgun's last shell: the bolt locks back and the hand checks the empty gun, which stays open until the reload.
@@ -861,15 +958,18 @@ export class Viewmodel {
     this.recZ.kick(spec.recoilZ * aimDamp);
     this.recRx.kick(spec.recoilRx * aimDamp);
     this.recRy.kick((Math.random() - 0.5) * spec.recoilRx * 0.5);
-    this.d.player.addKick(spec.kick * (this.d.reducedMotion() ? 0.3 : 1));
+    // Automatic fire climbs: each of a burst's first shots kicks the view a little more (ep04-scar-rifle D3).
+    const climb = 1 + (spec.climb ?? 0) * Math.min(this.burst, 6);
+    this.burst++;
+    this.d.player.addKick(spec.kick * climb * (this.d.reducedMotion() ? 0.3 : 1));
     if (spec.feel.twist > 0 && !this.d.reducedMotion()) {
       this.recRz.kick((Math.random() - 0.5) * spec.feel.twist);
       this.wY.kick(-0.6 * spec.feel.weight);
       this.wX.kick((Math.random() - 0.5) * 0.5 * spec.feel.weight);
     }
-    this.flashT = id === 'pistol' ? 0.055 : 0.085;
+    this.flashT = spec.flash.time;
     this.flash.rotation.z = Math.random() * Math.PI;
-    this.flash.scale.setScalar(id === 'pistol' ? 0.7 : 1.5);
+    this.flash.scale.setScalar(spec.flash.scale);
     this.d.events.emit('weapon:fired', { weapon: id });
   }
 
@@ -881,7 +981,7 @@ export class Viewmodel {
     const st = this.ammo[id];
     const spec = SPECS[id];
     if (st.loaded >= spec.mag || st.reserve <= 0) return;
-    const rig = this.rigs[id];
+    const rig = this.rigOf(id);
     this.clearTimeline();
     if (id === 'pistol') {
       // One reload for a part-full and an empty magazine, at its authored speed.
@@ -892,6 +992,18 @@ export class Viewmodel {
       this.schedule(CUES.pistol.magIn, 'pistol', 'magIn');
       this.schedule(CUES.pistol.slide, 'pistol', 'slide');
       this.d.events.emit('weapon:reloadStart', { weapon: id, duration: this.reload.total, empty });
+    } else if (id === 'rifle') {
+      // The whole clip from empty, ending on the charging handle; part-full, the clip without the handle (ep04-scar-rifle D4).
+      const empty = st.loaded === 0;
+      const c = CUES.rifle;
+      const len = rig.duration('Reload');
+      const total = empty ? len : c.skipFrom + (len - c.skipTo);
+      this.reload = { kind: 'rifle', t: 0, total, empty, jumpAt: empty ? Infinity : c.skipFrom };
+      rig.play('Reload', { fade: 0.08 });
+      this.schedule(c.magOut, 'rifle', 'magOut');
+      this.schedule(c.magIn, 'rifle', 'magIn');
+      if (empty) this.schedule(c.charge, 'rifle', 'charge');
+      this.d.events.emit('weapon:reloadStart', { weapon: id, duration: total, empty });
     } else {
       // From empty (bolt locked back) the full reload; otherwise one shell at a time, ReloadOne and ReloadOne2 by turns.
       if (st.loaded === 0 && rig.has('ReloadFull')) this.startShotgunClip('ReloadFull', 0.1);
@@ -930,21 +1042,28 @@ export class Viewmodel {
     if (!r) return;
     r.t += dt;
     if (r.kind === 'pistol') {
-      if (r.t >= r.total) this.finishPistolReload();
+      if (r.t >= r.total) this.finishMagReload('pistol');
+    } else if (r.kind === 'rifle') {
+      if (r.t >= r.jumpAt) {
+        r.jumpAt = Infinity;
+        this.rigOf('rifle').play('Reload', { fade: CUES.rifle.skipFade, from: CUES.rifle.skipTo + (r.t - CUES.rifle.skipFrom) });
+      }
+      if (r.t >= r.total) this.finishMagReload('rifle');
     } else {
       this.updateShotgunReload(r);
     }
   }
 
-  private finishPistolReload(): void {
-    const st = this.ammo.pistol;
-    const spec = SPECS.pistol;
+  /** A magazine reload ends: the rounds go in, up to a full magazine and no more than the reserve holds. */
+  private finishMagReload(id: 'pistol' | 'rifle'): void {
+    const st = this.ammo[id];
+    const spec = SPECS[id];
     const take = Math.min(spec.mag - st.loaded, st.reserve);
     st.loaded += take;
     st.reserve -= take;
     this.reload = null;
-    this.rigs.pistol.playRest(0.1);
-    this.d.events.emit('weapon:reloaded', { weapon: 'pistol', loaded: st.loaded, reserve: st.reserve });
+    this.rigOf(id).playRest(0.1);
+    this.d.events.emit('weapon:reloaded', { weapon: id, loaded: st.loaded, reserve: st.reserve });
   }
 
   /**
@@ -1007,7 +1126,7 @@ export class Viewmodel {
     const { player } = this.d;
     const reduced = this.d.reducedMotion();
     this.dryTrigger = Math.max(0, this.dryTrigger - dt);
-    const rig = this.rigs[this.current];
+    const rig = this.rigOf(this.current);
     const poses = SPECS[this.current].poses;
     const feel = SPECS[this.current].feel;
     let aimE = ease(this.aimBlend);
@@ -1105,13 +1224,15 @@ export class Viewmodel {
       this.flashT -= dt;
       this.flash.visible = this.flashT > 0;
       // The muzzle follows the recoil animation; the flash itself stays camera-aligned (forward = -Z).
-      const rig = this.rigs[this.current];
+      const rig = this.rigOf(this.current);
       rig.root.updateWorldMatrix(true, true);
       rig.muzzle.getWorldPosition(this.tmp);
       this.group.worldToLocal(this.tmp);
       this.flash.position.copy(this.tmp);
       this.flashLight.position.copy(this.tmp);
-      this.flashLight.intensity = this.flashT > 0 ? (this.current === 'pistol' ? 6 : 14) : 0;
+      // Reduced flashing keeps the flash but drops the rifle's light, which would strobe the room at 10 a second.
+      const light = this.current === 'rifle' && flashingState.reduced ? 0 : SPECS[this.current].flash.light;
+      this.flashLight.intensity = this.flashT > 0 ? light : 0;
     } else {
       this.flash.visible = false;
       this.flashLight.intensity = 0;

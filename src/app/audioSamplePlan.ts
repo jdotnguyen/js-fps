@@ -31,6 +31,7 @@ export function isGameplaySample(name: string): name is SampleName {
 export const FLASHLIGHT_SAMPLES: readonly SampleName[] = ['flashlightOn', 'flashlightOff'];
 export const PISTOL_SAMPLES: readonly SampleName[] = ['pistolShot', 'pistolReloadOut', 'pistolReloadIn', 'pistolReloadSlide', 'dryFire'];
 export const SHOTGUN_SAMPLES: readonly SampleName[] = ['shotgunShot', 'shotgunPump', 'shotgunShell'];
+export const RIFLE_SAMPLES: readonly SampleName[] = ['rifleShot', 'rifleMagOut', 'rifleMagIn', 'rifleCharge'];
 export const WATER_SPLASH_SAMPLES: readonly SampleName[] = [
   'footWadeShallow',
   'footWadeDeep',
@@ -526,6 +527,8 @@ export interface AudioPlanState {
   doorStates?: ReadonlyMap<string, string>;
   /** Explicit shotgun ownership override (in addition to `flags['weapon:shotgun']`). */
   ownsShotgun?: boolean;
+  /** The rifle is carried (ep04-scar-rifle). */
+  ownsRifle?: boolean;
   /** True when `?enemies=` spawned enemies outside room spawn tables. */
   hasDebugEnemies?: boolean;
 }
@@ -720,6 +723,7 @@ export class AudioSamplePlan {
     if (armed) {
       addAllGameplay(immediate, PISTOL_SAMPLES);
       if (ownsShotgun) addAllGameplay(immediate, SHOTGUN_SAMPLES);
+      if (state.ownsRifle || flags['weapon:rifle'] === true) addAllGameplay(immediate, RIFLE_SAMPLES);
     }
     if (state.hasDebugEnemies) {
       addAllGameplay(immediate, COMBAT_SAMPLES);
@@ -965,6 +969,7 @@ export class AudioSamplePlan {
         const sound = PICKUP_SOUNDS[pickup.kind];
         if (sound) addIfGameplay(out, sound);
         if (pickup.kind === 'weapon_shotgun') addAllGameplay(out, SHOTGUN_SAMPLES);
+        if (pickup.kind === 'weapon_rifle') addAllGameplay(out, RIFLE_SAMPLES);
       }
     }
 

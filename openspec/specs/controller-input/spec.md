@@ -49,7 +49,7 @@ Thalassa SHALL provide dedicated Xbox gameplay actions. Actions that use held in
 | D-pad Up | Toggle flashlight |
 | D-pad Down | Navigation pulse |
 | D-pad Left | Equip weapon slot 1 |
-| D-pad Right | Equip weapon slot 2 |
+| D-pad Right | Equip the next long gun carried (shotgun, then rifle) |
 | View | Open map |
 | Menu | Pause |
 
@@ -61,6 +61,11 @@ Thalassa SHALL provide dedicated Xbox gameplay actions. Actions that use held in
 #### Scenario: Sprint ends
 - **WHEN** the player toggles sprint on and then stops moving or an existing gameplay restriction ends the sprint
 - **THEN** the controller sprint toggle clears and a fresh click is required to sprint again
+
+#### Scenario: Switching long guns
+- **WHEN** Jay carries the pistol, the shotgun and the rifle, holds the pistol, and the player presses D-pad Right twice
+- **THEN** the first press equips the shotgun and the second the rifle
+- **AND** with only the shotgun carried, D-pad Right equips the shotgun as before
 
 ### Requirement: Controller play and pause work without a captured mouse
 

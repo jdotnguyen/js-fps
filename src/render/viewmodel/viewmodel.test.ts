@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import type { Player } from '../../actors/player.ts';
 import { EventBus } from '../../core/events.ts';
 import type { Input } from '../../core/input.ts';
-import { GlbWeapon } from './glbWeapons.ts';
-import { CUES, Viewmodel, type WeaponCue } from './viewmodel.ts';
-import type { WeaponId } from './rig.ts';
+import { GlbWeapon, WEAPON_MODELS, type WeaponModels } from './glbWeapons.ts';
+import { CUES, SPECS, Viewmodel, type WeaponCue } from './viewmodel.ts';
+import { WEAPON_IDS, type WeaponId } from './rig.ts';
 
 /**
  * The weapon viewmodels' behaviour (swap-viewmodels-to-just-models, benelli-viewmodel, spec `weapon-viewmodels`): the pistol's
@@ -31,24 +31,45 @@ function weapon(id: WeaponId, clips: Record<string, number>): GlbWeapon {
 interface Rig {
   player: Player;
   vm: Viewmodel;
-  models: Record<WeaponId, GlbWeapon>;
+  models: Required<WeaponModels>;
   events: EventBus;
   /** Seconds simulated since the rig was built. */
   now(): number;
   step(seconds: number): void;
   /** Press and release a key over two frames. */
-  press(action: 'fire' | 'reload' | 'weapon1' | 'weapon2'): void;
+  press(action: 'fire' | 'reload' | 'weapon1' | 'weapon2' | 'weapon3'): void;
+  /** Hold a key down (or let it go). */
+  hold(action: 'fire', down: boolean): void;
+  /** Wheel notches for the next frame. */
+  wheel(n: number): void;
+  /** A controller button pressed for one frame. */
+  pad(action: 'weapon2'): void;
   log: { t: number; what: string }[];
 }
 
-function rig(reducedMotion = false, show: { armed: boolean; visible: boolean } = { armed: true, visible: true }): Rig {
+function rig(reducedMotion = false, show: { armed: boolean; visible: boolean } = { armed: true, visible: true }, owns?: (id: WeaponId) => boolean): Rig {
   const events = new EventBus();
   const down = new Set<string>();
-  const input = { locked: true, isDown: (a: string) => down.has(a), consumeWheel: () => 0 } as unknown as Input;
+  let wheel = 0;
+  const padPressed = new Set<string>();
+  const input = {
+    locked: true,
+    get controllerActive() {
+      return padPressed.size > 0;
+    },
+    controllerWasPressed: (a: string) => padPressed.has(a),
+    isDown: (a: string) => down.has(a),
+    consumeWheel: () => {
+      const n = wheel;
+      wheel = 0;
+      return n;
+    },
+  } as unknown as Input;
   const player = { yaw: 0, pitch: 0, velocity: new THREE.Vector2(), sprinting: false, aimBlend: 0, addKick() {} } as unknown as Player;
-  const models: Record<WeaponId, GlbWeapon> = {
+  const models: Required<WeaponModels> = {
     pistol: weapon('pistol', { Take: 0.33, Shoot: 0.33, Reload: 3.67, Hide: 0.47 }),
     shotgun: weapon('shotgun', { Idle: 2.98, Shoot: 0.65, ShootLast: 2.15, ReloadOne: 1.65, ReloadOne2: 1.87, ReloadOneLoop: 0.802, ReloadOne2Loop: 0.926, ReloadFull: 7.07 }),
+    rifle: weapon('rifle', { Take: 0.833, Hide: 0.833, Shoot: 0.417, Reload: 4.583 }),
   };
   const vm = new Viewmodel({
     scene: new THREE.Scene(),
@@ -61,6 +82,7 @@ function rig(reducedMotion = false, show: { armed: boolean; visible: boolean } =
     visible: () => show.visible,
     armed: () => show.armed,
     reducedMotion: () => reducedMotion,
+    ...(owns ? { owns } : {}),
   });
   let t = 0;
   const log: Rig['log'] = [];
@@ -87,6 +109,18 @@ function rig(reducedMotion = false, show: { armed: boolean; visible: boolean } =
       step(DT);
       down.delete(action);
       step(DT);
+    },
+    hold(action, on) {
+      if (on) down.add(action);
+      else down.delete(action);
+    },
+    wheel(n) {
+      wheel = n;
+    },
+    pad(action) {
+      padPressed.add(action);
+      step(DT);
+      padPressed.clear();
     },
     log,
   };
@@ -553,4 +587,142 @@ test('only the held weapon is coated, its wetness holds on pause and both rigs c
   r.vm.splashBlood(1, false);
   r.vm.clearBlood();
   assert.equal(blood.uVmBlood.value, 0);
+});
+
+// ---- the rifle (ep04-scar-rifle) ---------------------------------------------------------------------------------------
+
+/** A rig holding the rifle, drawn and at rest. */
+function rifleRig(owns?: (id: WeaponId) => boolean): Rig {
+  const r = rig(false, { armed: true, visible: true }, owns);
+  r.press('weapon3');
+  r.step(2.5);
+  r.log.length = 0;
+  return r;
+}
+
+test('rifle: holding the trigger fires every 0.1 s and stops when it is let go; the pistol still fires once a press', () => {
+  const r = rifleRig();
+  assert.equal(r.vm.weapon, 'rifle');
+  r.hold('fire', true);
+  r.step(1);
+  r.hold('fire', false);
+  r.step(0.5);
+  const shots = times(r, 'fired rifle');
+  assert.ok(shots.length >= 10 && shots.length <= 11, `${shots.length} shots in 1 s`);
+  for (let i = 1; i < shots.length; i++) assert.ok(shots[i]! - shots[i - 1]! > 0.09, `shots ${i - 1} and ${i} are ${(shots[i]! - shots[i - 1]!).toFixed(3)} s apart`);
+  assert.equal(r.vm.ammoOf('rifle').loaded, 30 - shots.length);
+
+  const p = rig();
+  p.hold('fire', true);
+  p.step(1);
+  p.hold('fire', false);
+  assert.equal(times(p, 'fired pistol').length, 1, 'the pistol is not automatic');
+});
+
+test('rifle: holding the trigger on an empty magazine dry fires once, not every 0.1 s', () => {
+  const r = rifleRig();
+  r.vm.setAmmo('rifle', 0, 60);
+  let dry = 0;
+  r.events.on('weapon:dryFire', () => dry++);
+  r.hold('fire', true);
+  r.step(1);
+  r.hold('fire', false);
+  assert.equal(dry, 1);
+  assert.equal(times(r, 'fired rifle').length, 0);
+});
+
+test('rifle: from empty the whole clip, with the charging handle; part-full shorter and without it; both fill to 30', () => {
+  const r = rifleRig();
+  r.vm.setAmmo('rifle', 0, 60);
+  r.press('reload');
+  r.step(5);
+  assert.deepEqual(r.log.filter((e) => e.what.startsWith('cue') || e.what.startsWith('reload')).map((e) => e.what),
+    ['reloadStart rifle', 'cue magOut', 'cue magIn', 'cue charge', 'reloaded rifle']);
+  const empty = times(r, 'reloaded rifle')[0]! - times(r, 'reloadStart rifle')[0]!;
+  assert.ok(Math.abs(empty - 4.583) < 0.05, `empty reload ${empty.toFixed(2)} s`);
+  assert.deepEqual(r.vm.ammoOf('rifle'), { loaded: 30, reserve: 30 });
+
+  r.log.length = 0;
+  r.vm.setAmmo('rifle', 12, 30);
+  r.press('reload');
+  r.step(5);
+  assert.deepEqual(r.log.filter((e) => e.what.startsWith('cue')).map((e) => e.what), ['cue magOut', 'cue magIn']);
+  const part = times(r, 'reloaded rifle')[0]! - times(r, 'reloadStart rifle')[0]!;
+  assert.ok(Math.abs(part - (2.6 + 4.583 - 4.0)) < 0.05, `part-full reload ${part.toFixed(2)} s`);
+  assert.deepEqual(r.vm.ammoOf('rifle'), { loaded: 30, reserve: 12 });
+});
+
+test('rifle: no shot during a reload, and switching away cancels it without adding rounds', () => {
+  const r = rifleRig();
+  r.vm.setAmmo('rifle', 5, 60);
+  r.press('reload');
+  r.step(0.5);
+  r.press('fire');
+  assert.equal(times(r, 'fired rifle').length, 0);
+  r.press('weapon1');
+  r.step(5);
+  assert.deepEqual(r.vm.ammoOf('rifle'), { loaded: 5, reserve: 60 });
+  assert.equal(times(r, 'reloaded rifle').length, 0);
+});
+
+test('rifle: key 3 equips it only when carried, and the wheel cycles through the weapons carried', () => {
+  const noRifle = rig(false, { armed: true, visible: true }, (id) => id !== 'rifle');
+  noRifle.press('weapon3');
+  noRifle.step(2);
+  assert.equal(noRifle.vm.weapon, 'pistol', 'not carried: nothing happens');
+
+  const r = rig();
+  const order: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    r.wheel(1);
+    r.step(2.5);
+    order.push(r.vm.weapon);
+  }
+  assert.deepEqual(order, ['shotgun', 'rifle', 'pistol']);
+  r.wheel(-1);
+  r.step(2.5);
+  assert.equal(r.vm.weapon, 'rifle', 'and back the other way');
+
+  const skip = rig(false, { armed: true, visible: true }, (id) => id !== 'shotgun');
+  skip.wheel(1);
+  skip.step(2.5);
+  assert.equal(skip.vm.weapon, 'rifle', 'the wheel skips the shotgun when it is not carried');
+});
+
+test('rifle: without its model the rifle is never carried', () => {
+  const r = rig();
+  const vm = new Viewmodel({
+    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), input: { locked: true, isDown: () => false, consumeWheel: () => 0 } as unknown as Input,
+    player: r.player, events: new EventBus(), models: { pistol: r.models.pistol, shotgun: r.models.shotgun },
+    enabled: () => true, visible: () => true, reducedMotion: () => false,
+  });
+  assert.equal(vm.owns('rifle'), false);
+  assert.equal(vm.owns('shotgun'), true);
+});
+
+test('aimed, every weapon puts its rear and front sight on the crosshair (within 0.1°), the rear sight nearer', () => {
+  for (const id of WEAPON_IDS) {
+    const m = WEAPON_MODELS[id];
+    const aim = SPECS[id].poses.aim;
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(aim.r[0], aim.r[1], aim.r[2], 'YXZ'));
+    // The model is turned to face -Z (glbWeapons.ts), so its x and z flip about the reference point.
+    const at = (v: readonly [number, number, number]) =>
+      new THREE.Vector3(-(v[0] - m.ref[0]), v[1] - m.ref[1], -(v[2] - m.ref[2])).multiplyScalar(m.scale).applyQuaternion(turn).add(new THREE.Vector3(...aim.p));
+    const off = (p: THREE.Vector3) => THREE.MathUtils.radToDeg(Math.hypot(p.x, p.y) / -p.z);
+    const rear = at(m.rearSight);
+    const front = at(m.frontSight);
+    assert.ok(rear.z < 0 && front.z < rear.z, `${id}: rear ${rear.z.toFixed(3)}, front ${front.z.toFixed(3)}`);
+    assert.ok(off(rear) < 0.1 && off(front) < 0.1, `${id}: rear ${off(rear).toFixed(3)}°, front ${off(front).toFixed(3)}°`);
+  }
+});
+
+test('rifle: D-pad Right goes through the long guns carried, shotgun then rifle then shotgun', () => {
+  const r = rig();
+  const order: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    r.pad('weapon2');
+    r.step(2.5);
+    order.push(r.vm.weapon);
+  }
+  assert.deepEqual(order, ['shotgun', 'rifle', 'shotgun']);
 });

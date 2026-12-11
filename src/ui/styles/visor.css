@@ -156,6 +156,10 @@ body:has(#loading-screen:not([hidden])) .visor-root { display: none; }
 .visor-pip { width: 0.5em; height: 1.375em; overflow: visible; fill: rgb(207 232 240 / 0.05); stroke: rgb(207 232 240 / 0.45); stroke-width: 1; }
 .visor-ammo.shotgun .visor-pips { gap: 0.625em; }
 .visor-ammo.shotgun .visor-pip { width: 0.875em; height: 1.875em; }
+/* The rifle's 30 rounds on the pistol row's width (ep04-scar-rifle D10). */
+.visor-ammo.rifle .visor-pips { gap: 0.08em; }
+.visor-ammo.rifle .visor-pip { width: 0.25em; height: 1.1em; }
+.visor-ammo.rifle .visor-silhouette { width: 9.5em; height: 2.1em; }
 .visor-pip.full { fill: #d9f4fb; stroke: #effcff; filter: drop-shadow(0 0 2px rgb(150 215 240 / 0.8)); }
 
 .visor-counts { align-self: stretch; display: flex; justify-content: flex-end; align-items: baseline; gap: 0.625em; }

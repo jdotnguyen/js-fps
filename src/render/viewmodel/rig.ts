@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
-export type WeaponId = 'pistol' | 'shotgun';
+export type WeaponId = 'pistol' | 'shotgun' | 'rifle';
+
+/** Every weapon, in slot order (keys 1-3, the wheel's cycle). */
+export const WEAPON_IDS: readonly WeaponId[] = ['pistol', 'shotgun', 'rifle'];
 
 /** Where a hand sits in weapon space (metres, radians XYZ). */
 export interface Placement {

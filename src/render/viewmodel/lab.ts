@@ -42,7 +42,7 @@ export async function runLab(renderer: THREE.WebGLRenderer): Promise<void> {
 
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 20);
   const t0 = performance.now();
-  const weapons = await loadWeaponModels();
+  const weapons = await loadWeaponModels({ rifle: true });
   console.info(`[vmlab] loaded weapon GLBs in ${(performance.now() - t0).toFixed(0)} ms`);
 
   let active: GlbWeapon | null = null;
@@ -53,7 +53,7 @@ export async function runLab(renderer: THREE.WebGLRenderer): Promise<void> {
     },
     show(id) {
       if (active) scene.remove(active.root);
-      active = weapons[id];
+      active = weapons[id] ?? weapons.pistol;
       scene.add(active.root);
       lab.weapon = active;
       return active;

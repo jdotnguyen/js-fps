@@ -510,7 +510,7 @@ export class EnemyDirector implements EnemyHost {
    * shotgun blast of 3+ pellets knocks a body back, and the shot is heard 25 m away.
    */
   playerShot(
-    weapon: 'pistol' | 'shotgun',
+    weapon: 'pistol' | 'shotgun' | 'rifle',
     origin: THREE.Vector3,
     view: THREE.Vector3,
     aimBlend: number,

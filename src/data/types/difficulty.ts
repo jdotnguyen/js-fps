@@ -10,7 +10,7 @@ const presetShape = {
   playerDamageTaken: numRange(0, 5),
   enemyHp: numRange(0.1, 5),
   enemyLurchInterval: numRange(0.1, 5),
-  startReserve: obj({ pistol: numRange(0, 999), shells: numRange(0, 999) }),
+  startReserve: obj({ pistol: numRange(0, 999), shells: numRange(0, 999), rifle: numRange(0, 999) }),
   dropChance: obj({ ammo: numRange(0, 1), health: numRange(0, 1) }),
   medPackHeal: numRange(0, 100),
   grabMashCount: numRange(1, 50),

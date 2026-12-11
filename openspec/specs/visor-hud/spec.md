@@ -94,11 +94,15 @@ While the player is downed, the biomonitor SHALL replace its health bar with the
 - **THEN** the biomonitor returns to the health bar and fills up to the revive health
 
 ### Requirement: Weapon panel shows rounds as pips
-The weapon panel SHALL show the held weapon's name, a line-art silhouette, the loaded and reserve counts, and one pip per magazine slot: 12 for the pistol, 6 shell icons for the shotgun. Filled pips SHALL equal the loaded rounds. At a quarter of the magazine or less the count SHALL take a warning colour, and at zero the danger colour.
+The weapon panel SHALL show the held weapon's name, a line-art silhouette, the loaded and reserve counts, and one pip per magazine slot: 12 for the pistol, 6 shell icons for the shotgun and 30 narrow rounds for the rifle, all on one row. Filled pips SHALL equal the loaded rounds. At a quarter of the magazine or less the count SHALL take a warning colour, and at zero the danger colour.
 
 #### Scenario: Pistol after three shots
 - **WHEN** the pistol has fired 3 of a full 12
 - **THEN** 9 pips are filled, 3 are empty, and the panel reads `9` over the reserve
+
+#### Scenario: Rifle after a burst
+- **WHEN** the rifle has fired 8 of a full 30
+- **THEN** 22 pips are filled, 8 are empty, the row fits inside the panel, and the panel reads `22` over the reserve
 
 ### Requirement: Firing and dry fire
 Each shot SHALL blink its pip out. A dry fire SHALL flash the empty pip row in the danger colour and show `EMPTY` with the reload key.

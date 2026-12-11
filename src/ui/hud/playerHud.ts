@@ -3,6 +3,7 @@ import type { SceneTimers } from '../../core/sceneTimers.ts';
 import type { Interactions } from '../../actors/interaction.ts';
 import type { AccessHint, HintPart } from '../../world/access.ts';
 import { VisorHud, type VisorWiring } from './visor/visorHud.ts';
+import { keyLabel } from './keyLabel.ts';
 
 /** What the ammo readout shows: the held weapon's magazine and spare rounds. */
 export interface AmmoReadout {
@@ -165,9 +166,4 @@ function hintNode(part: HintPart): Node {
   return strong;
 }
 
-/** "KeyE" -> "E", "Mouse0" -> "LMB". */
-export function keyLabel(code: string): string {
-  if (code.startsWith('Key')) return code.slice(3);
-  if (code.startsWith('Digit')) return code.slice(5);
-  return { Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Space: 'Space' }[code] ?? code;
-}
+export { keyLabel };

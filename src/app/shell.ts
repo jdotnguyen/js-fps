@@ -34,7 +34,7 @@ import { createCreditsScene, type CreditsSceneMakers } from './creditsScenes.ts'
 import { runColdOpen } from './coldOpenRun.ts';
 import type { ColdOpenRun } from './coordinator.ts';
 import type { EpisodeManifest } from '../data/types/episode.ts';
-import { keyLabel } from '../ui/hud/playerHud.ts';
+import { keyLabel } from '../ui/hud/keyLabel.ts';
 import '../ui/styles/coldOpen.css';
 import { coldOpenFor } from './coldOpens.ts';
 import type { PreparedColdOpenClips } from './coldOpenClips.ts';

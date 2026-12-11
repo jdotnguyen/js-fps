@@ -7,21 +7,21 @@ Defines how the first-person pistol and shotgun look and play: whose models they
 ## Requirements
 
 ### Requirement: The weapon models are credited and commercially usable
-The first-person pistol SHALL be "AnimatedPistol" by JUST (sketchfab.com/teenjust500) and the first-person shotgun "FPS Benelli M4 Animations" by Cransh (sketchfab.com/ccransh), both used under CC BY 4.0. Both SHALL be credited in the game's credits with author, link and licence. The game SHALL NOT ship a first-person weapon model under a non-commercial licence.
+The first-person pistol SHALL be "AnimatedPistol" by JUST (sketchfab.com/teenjust500), the first-person shotgun "FPS Benelli M4 Animations" by Cransh (sketchfab.com/ccransh), and the first-person rifle "SCAR" by JUST, all used under CC BY 4.0. Each SHALL be credited in the game's credits with author, link and licence. The game SHALL NOT ship a first-person weapon model under a non-commercial licence.
 
 #### Scenario: Credits list both models
 - **WHEN** the player opens the credits
-- **THEN** the pistol is listed with "JUST" and the shotgun with "Cransh", each with the model page and "CC BY 4.0"
+- **THEN** the pistol and the rifle are listed with "JUST" and the shotgun with "Cransh", each with the model page and "CC BY 4.0"
 
 #### Scenario: No non-commercial weapon models
 - **WHEN** the shipped weapon assets are checked against `CREDITS.md`
 - **THEN** none of the first-person weapon models is listed as CC BY-NC
 
 ### Requirement: Both weapons share one pair of hands
-The pistol and the shotgun SHALL show the same sleeves and gloves, so switching weapons never changes what the hands look like.
+The pistol, the shotgun and the rifle SHALL show the same sleeves and gloves, so switching weapons never changes what the hands look like.
 
 #### Scenario: Switching weapons
-- **WHEN** the player switches from the pistol to the shotgun
+- **WHEN** the player switches between any two of the pistol, the shotgun and the rifle
 - **THEN** the arm that comes up has the same sleeve and glove as the one that went down
 
 ### Requirement: No hand or forearm floats in view
@@ -225,3 +225,36 @@ Aiming down the shotgun sights SHALL soften the nearby hands, receiver and ghost
 #### Scenario: Reload while aimed
 - **WHEN** the player reloads the shotgun while holding aim
 - **THEN** softness follows the visible aim pose and fades as the weapon leaves the sight line
+
+### Requirement: The rifle fires automatically
+While fire is held, the rifle SHALL fire a round every 0.1 s until the magazine is empty, the trigger is released, or the player starts to reload, sprint or switch weapons. Its magazine SHALL hold 30 rounds. The view SHALL climb further with each of the first shots of a burst than with a single shot, and settle once the trigger is released. Holding fire on an empty magazine SHALL dry fire once, not every 0.1 s.
+
+#### Scenario: Holding the trigger
+- **WHEN** the rifle has 30 rounds and fire is held for 1 s
+- **THEN** 10 rounds are fired, 0.1 s apart, and 20 remain
+
+#### Scenario: Empty magazine
+- **WHEN** fire is held on an empty magazine for 1 s
+- **THEN** one dry fire is heard and no shot is fired
+
+#### Scenario: Recoil climb (browser check)
+- **WHEN** the player holds fire for a burst of 10 in `?level=kit_test&debug&slot=scratch` with the rifle
+- **THEN** the view climbs through the burst, the gun kicks with every shot, a flash shows at the muzzle for each round, and the view settles after the release
+
+### Requirement: The rifle reloads by its magazine
+A rifle reload SHALL follow the reload clip: from an empty magazine the whole clip, ending with the charging handle; from a part-full magazine the same clip without the charging handle. The rounds SHALL go in when the reload ends, up to 30 and no more than the reserve holds. The magazine leaving, the magazine seating and the charging handle SHALL each be heard at the point of the clip where they happen.
+
+#### Scenario: Empty reload
+- **WHEN** the rifle is reloaded from empty with 60 in reserve
+- **THEN** the reload takes the clip's full length, the charging handle is heard, and the rifle ends with 30 loaded and 30 in reserve
+
+#### Scenario: Part-full reload
+- **WHEN** the rifle is reloaded with 12 loaded
+- **THEN** the reload is shorter than from empty, no charging handle is heard, and the rifle ends with 30 loaded
+
+### Requirement: The rifle is loaded only where it can be held
+The rifle's model SHALL be loaded only in a session whose level, act loadouts, save or episode start can give Jay the rifle. Without its model, the rifle SHALL NOT be selectable.
+
+#### Scenario: An Episode 1 session
+- **WHEN** an Episode 1 level loads with no rifle in its pickups, acts or loadout
+- **THEN** the rifle's model is not fetched, and pressing 3 does nothing

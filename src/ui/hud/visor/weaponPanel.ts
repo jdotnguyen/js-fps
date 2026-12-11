@@ -110,6 +110,7 @@ export class WeaponPanel {
     const v = this.view;
     const id = name as WeaponId;
     v.root.classList.toggle('shotgun', id === 'shotgun');
+    v.root.classList.toggle('rifle', id === 'rifle');
     v.name.textContent = name.toUpperCase();
     v.picture.setAttribute('viewBox', SILHOUETTES[id]?.viewBox ?? '0 0 1 1');
     v.silhouette.setAttribute('d', SILHOUETTES[id]?.d ?? '');

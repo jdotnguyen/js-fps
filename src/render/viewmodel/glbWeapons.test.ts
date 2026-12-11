@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { skipsAo } from '../post.ts';
-import { GlbWeapon, type WeaponModelSpec } from './glbWeapons.ts';
+import { GlbWeapon, weaponModelIds, type WeaponModelSpec } from './glbWeapons.ts';
 
 /**
  * `GlbWeapon` with hand-made clips: the rest pose held from `Take`'s last frame (the new models have no idle clip), the
@@ -129,4 +129,9 @@ test('aimed, the Idle loop is calmed by mixing in the held rest frame, and a cli
   aimed.play('ReloadFull', { fade: 0 });
   aimed.update(3.5);
   assert.ok(Math.abs(bonePos(aimed).z - 3.5) < 1e-6, `the next clip alone drives the bone (${bonePos(aimed).z})`);
+});
+
+test('without the rifle asked for, only the pistol and shotgun models are loaded (ep04-scar-rifle D2)', () => {
+  assert.deepEqual(weaponModelIds(), ['pistol', 'shotgun']);
+  assert.deepEqual(weaponModelIds({ rifle: true }), ['pistol', 'shotgun', 'rifle']);
 });

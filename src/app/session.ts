@@ -147,7 +147,7 @@ import { motionScene } from '../actors/motionScene.ts';
 import { Toasts } from '../ui/toast.ts';
 import { TutorialPrompts } from '../ui/tutorialPrompts.ts';
 import { TutorialProfile } from '../ui/tutorials.ts';
-import { loadWeaponModels } from '../render/viewmodel/glbWeapons.ts';
+import { loadRifleModel, loadWeaponModels, rifleInReach } from '../render/viewmodel/glbWeapons.ts';
 import { Viewmodel } from '../render/viewmodel/viewmodel.ts';
 import { PLAYER_EYE_NOD, PlayerBody } from '../actors/playerBody.ts';
 import { CAST } from '../actors/castLooks.ts';
@@ -1089,6 +1089,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         })
       : Promise.resolve();
     const [, [bodyLibrary, , weaponModels], physicsFactory] = await Promise.all([navPromise, castAssetsPromise, physicsPromise, juggernautPromise, pacersPromise]);
+    // The rifle's model only where it can be held (ep04-scar-rifle D2): its pickup or rounds in the level, a loadout carrying it,
+    // or `?debug&rifle`.
+    const carriedWeapons: readonly string[] =
+      intent.kind === 'load' || intent.kind === 'nextEpisode'
+        ? intent.save.loadout.weapons
+        : intent.kind === 'newGame'
+          ? (episodeManifest(intent.episode ?? DEFAULT_EPISODE).startLoadout?.weapons ?? [])
+          : [];
+    if (level && rifleInReach(level.source.pickups ?? [], carriedWeapons, launch.debug.enabled && new URLSearchParams(location.search).has('rifle'))) {
+      weaponModels.rifle = await loadRifleModel(weaponModels.pistol);
+    }
     bodyModels = bodyLibrary;
     level?.setBodyModels(bodyModels);
     const sequenceDefs = loadSequences();
@@ -1132,6 +1143,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           runningScenes: sequences?.running().map((r) => r.id) ?? [],
           doorStates: liveDoorStates(),
           ownsShotgun: viewmodel ? viewmodel.owns('shotgun') : entryAudioState.ownsShotgun === true,
+          ownsRifle: viewmodel?.owns('rifle') === true,
           hasDebugEnemies,
         }),
       });
@@ -1296,6 +1308,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     post = createPost(renderer, scene, camera, settings.get().quality, {
       pistol: weaponModels.pistol.model,
       shotgun: weaponModels.shotgun.model,
+      ...(weaponModels.rifle ? { rifle: weaponModels.rifle.model } : {}),
     });
     if (level) post.volumetricFog.setVolumes(level.fogVolumes());
     if (launch.debug.enabled) (globalThis as { __post?: unknown }).__post = post;
@@ -2226,7 +2239,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // Before the drop's first duct bang the pistol is not in view at all (the flashlight is); it is drawn when it comes up.
       armed: sidearmUp,
       reducedMotion: () => settings.get().reducedMotion,
-      owns: (id) => id === 'pistol' || !(level?.source.pickups ?? []).some((p) => p.kind === 'weapon_shotgun') || game.flags['weapon:shotgun'] === true,
+      owns: (id) => id === 'pistol' || !(level?.source.pickups ?? []).some((p) => p.kind === `weapon_${id}`) || game.flags[`weapon:${id}`] === true,
     });
     // The player's body under the camera (first-person-body spec, player-body-in-game D1-D6): the act's named look, or
     // the episode's, driven in the render step. Its eye nods over it. The act can change in play (a sequence sets its
@@ -2616,6 +2629,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       ammo: () => ({
         pistol: { ...viewmodel!.ammoOf('pistol'), mag: viewmodel!.magSize('pistol') },
         ...(viewmodel!.owns('shotgun') ? { shotgun: { ...viewmodel!.ammoOf('shotgun'), mag: viewmodel!.magSize('shotgun') } } : {}),
+        ...(viewmodel!.owns('rifle') ? { rifle: { ...viewmodel!.ammoOf('rifle'), mag: viewmodel!.magSize('rifle') } } : {}),
       }),
       addAmmo: (w, n) => viewmodel!.addReserve(w, n),
       propModel: (id) => registry?.model(id) ?? null,
@@ -2823,13 +2837,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
 
     events.on('weapon:dryFire', ({ weapon }) => audio.play('dryFire', { bus: 'sfx', gain: 0.8, rate: weapon === 'shotgun' ? 0.88 : 1 }));
-    events.on('weapon:cue', ({ cue }) => {
+    events.on('weapon:cue', ({ weapon, cue }) => {
+      const rifle = weapon === 'rifle';
       switch (cue) {
         case 'magOut':
-          audio.play('pistolReloadOut', { bus: 'sfx', gain: 0.7, reverb: 0.2 });
+          audio.play(rifle ? 'rifleMagOut' : 'pistolReloadOut', { bus: 'sfx', gain: 0.7, reverb: 0.2 });
           break;
         case 'magIn':
-          audio.play('pistolReloadIn', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
+          audio.play(rifle ? 'rifleMagIn' : 'pistolReloadIn', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
+          break;
+        case 'charge':
+          audio.play('rifleCharge', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
           break;
         case 'slide':
           audio.play('pistolReloadSlide', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
@@ -2856,6 +2874,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       }
       const rate = 0.97 + Math.random() * 0.06;
       if (weapon === 'pistol') audio.play('pistolShot', { bus: 'sfx', gain: 0.6, reverb: 0.35, rate });
+      else if (weapon === 'rifle') audio.play('rifleShot', { bus: 'sfx', gain: 0.7, reverb: 0.3, rate });
       else audio.play('shotgunShot', { bus: 'sfx', gain: 0.9, reverb: 0.4, rate });
     });
 
@@ -4033,6 +4052,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // models' skins build separate mask programs, which would otherwise compile on the first aimed frame.
     post.render(0, { weapon: 'pistol', amount: 1 });
     post.render(0, { weapon: 'shotgun', amount: 1 });
+    if (viewmodel.owns('rifle')) post.render(0, { weapon: 'rifle', amount: 1 });
     // Dynamic resolution's sharpen pass, and anti-aliasing drawing into a buffer for it (mac-gpu-performance D5): both
     // programs build here, not on the first frame the scale drops.
     post.setSharpen(0.3);

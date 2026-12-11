@@ -3,7 +3,7 @@ import type { EventBus, EventName } from '../core/events.ts';
 import type { DifficultyPreset, DifficultyTable } from '../data/types/difficulty.ts';
 import type { PickupData, SupplyKind } from '../data/types/level.ts';
 import { fixtureMaterial, type Materials } from '../render/materials.ts';
-import { inReach, inWeaponReach, rollDrop, supplyAmount, takenFlag, WEAPON_OF, WEAPON_PICKUP, type AmmoWeapon } from './pickups.ts';
+import { inReach, inWeaponReach, rollDrop, supplyAmount, takenFlag, WEAPON_OF, WEAPON_PICKUP, type AmmoKind, type AmmoWeapon } from './pickups.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {
@@ -57,7 +57,7 @@ const MAX_DROPS = 12;
  * The kit prop each weapon pickup shows: the same model as the guns hung beside it (R07a's rack Benellis), stood on
  * end with its middle at the pickup point, so it reads as one more gun on the rack.
  */
-const WEAPON_MODEL: Readonly<Record<AmmoWeapon, string | null>> = { pistol: null, shotgun: 'benelli_m4' };
+const WEAPON_MODEL: Readonly<Record<AmmoWeapon, string | null>> = { pistol: null, shotgun: 'benelli_m4', rifle: null };
 
 /**
  * Ammo boxes and medkits in the world (ADR-0005 step 6, ADR-0008): placed by level data or
@@ -153,7 +153,7 @@ export class Supplies {
     if (l.kind === 'medkit') {
       if (!this.d.heal(amount)) return false;
     } else {
-      const weapon = WEAPON_OF[l.kind as 'ammo_pistol' | 'ammo_shotgun'];
+      const weapon = WEAPON_OF[l.kind as AmmoKind];
       if (!this.d.ammo()[weapon]) return false; // not owned yet: leave it
       this.d.addAmmo(weapon, amount);
     }

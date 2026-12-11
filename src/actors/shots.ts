@@ -27,9 +27,11 @@ export interface WeaponHitSpec {
   staggerPellets: number;
 }
 
-export const WEAPON_HITS: Record<'pistol' | 'shotgun', WeaponHitSpec> = {
+export const WEAPON_HITS: Record<'pistol' | 'shotgun' | 'rifle', WeaponHitSpec> = {
   pistol: { damage: 18, coreDamage: 18, pellets: 1, hip: 0.02, aim: 0.004, range: 60, falloff: null, staggerPellets: Infinity },
   shotgun: { damage: 9, coreDamage: 20, pellets: 8, hip: 0.075, aim: 0.055, range: 40, falloff: { from: 6, to: 12, min: 0.5 }, staggerPellets: 3 },
+  // The SCAR (ep04-scar-rifle D5): one 5.56 round, a little more than a pistol's, never a stagger on its own.
+  rifle: { damage: 20, coreDamage: 20, pellets: 1, hip: 0.03, aim: 0.006, range: 60, falloff: null, staggerPellets: Infinity },
 };
 
 /** What the shots hit: the enemy director implements this. */

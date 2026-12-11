@@ -164,6 +164,12 @@ test('the weapon panel and its underlay hide while no weapon is held', (t) => {
   assert.equal(v.text('visor-title', v.gun), 'SHOTGUN');
   assert.equal(v.gun.all('visor-pip').length, 6);
   assert.equal(v.filled(), 3);
+  v.hold({ name: 'rifle', loaded: 21, reserve: 45, mag: 30 });
+  v.frame();
+  assert.equal(v.text('visor-title', v.gun), 'RIFLE');
+  assert.equal(v.gun.all('visor-pip').length, 30, 'a pip a round, 30 for the rifle');
+  assert.equal(v.filled(), 21);
+  assert.ok(v.gun.classList.contains('rifle') && !v.gun.classList.contains('shotgun'));
 });
 
 test('the numbers always match the player and the weapon, events or none', (t) => {

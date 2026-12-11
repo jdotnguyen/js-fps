@@ -222,7 +222,10 @@ export class Guidance {
       ...(d.propModel ? { propModel: d.propModel } : {}),
     });
     d.events.on('pickup:taken', (p) => {
-      const what = p.kind === 'weapon_shotgun' ? 'Breacher shotgun · press 2' : p.kind === 'medkit' ? `Medkit · +${p.amount} health` : `+${p.amount} ${p.kind === 'ammo_pistol' ? 'pistol rounds' : 'shells'}`;
+      const what = p.kind === 'weapon_shotgun' ? 'Breacher shotgun · press 2'
+        : p.kind === 'weapon_rifle' ? 'SCAR rifle · press 3'
+        : p.kind === 'medkit' ? `Medkit · +${p.amount} health`
+        : `+${p.amount} ${p.kind === 'ammo_pistol' ? 'pistol rounds' : p.kind === 'ammo_rifle' ? 'rifle rounds' : 'shells'}`;
       d.toasts.show('Picked up', what);
     });
 

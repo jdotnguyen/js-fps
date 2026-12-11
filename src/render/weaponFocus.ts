@@ -39,6 +39,8 @@ export interface FocusProfile {
 export const FOCUS_PROFILES: Record<WeaponId, FocusProfile> = {
   pistol: { blurFull: 8, blurZero: 15, nearRadius: 1, spread: 0 },
   shotgun: { blurFull: 9, blurZero: 28, nearRadius: 1.6, spread: 0.012 },
+  // The SCAR (ep04-scar-rifle D9), set by eye: soft through the rear drum, sharp from the handguard to the front post.
+  rifle: { blurFull: 4, blurZero: 14, nearRadius: 1.4, spread: 0.01 },
 };
 
 /**

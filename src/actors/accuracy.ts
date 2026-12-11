@@ -50,6 +50,19 @@ export const ACCURACY_PROFILES: Record<WeaponId, AccuracyProfile> = {
     bloomDecayRate: 0.05,
     shotFocusLoss: 1,
   },
+  // Automatic (ep04-scar-rifle D3): small bloom per shot that piles up over a held burst, so short bursts stay tight.
+  rifle: {
+    hipSpread: 0.03,
+    adsSpread: 0.012,
+    focusSpread: 0.004,
+    focusTime: 0.7,
+    bloomPerShotHip: 0.012,
+    bloomPerShotAds: 0.007,
+    bloomMax: 0.09,
+    bloomDelay: 0.08,
+    bloomDecayRate: 0.12,
+    shotFocusLoss: 0.35,
+  },
 };
 
 /** Tuning constants for movement and camera-turn focus disturbance. */

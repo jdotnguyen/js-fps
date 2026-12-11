@@ -29,6 +29,17 @@ export const SILHOUETTES: Record<WeaponId, { viewBox: string; d: string }> = {
     // Stock.
     'M137 15L150 17L174 18L177 39L167 41L146 29L137 27',
   ].join('') },
+  // The SCAR (ep04-scar-rifle D10): flash hider and barrel, railed handguard with the front sight, receiver with the rear sight,
+  // a curved magazine, the pistol grip and an extended stock.
+  rifle: { viewBox: '2 5 178 39', d: [
+    'M4 17H30V21H4ZM30 18H52V20H30',
+    'M52 14H100V24H52ZM56 14V12H98V14M58 12V7H62V12',
+    'M100 12H138V26H100ZM126 12V8H131V12M104 16H118V20H104Z',
+    'M106 26L103 42H113L117 26',
+    'M116 26C116 31 119 32 123 32',
+    'M126 26L123 40H130L134 26',
+    'M138 14L176 15L178 33H168L158 26H138',
+  ].join('') },
 };
 
 /** One round in the pistol's pip row (8 x 22). */

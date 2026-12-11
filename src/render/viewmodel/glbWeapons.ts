@@ -5,7 +5,8 @@ import type { WeaponId } from './rig.ts';
 /**
  * First-person weapon viewmodels loaded from the animated GLBs in public/assets/models/weapons/
  * (skinned arms + gun, one clip per action): "AnimatedPistol" by JUST, rebuilt by `node scripts/fix-just-weapons-glb.mjs`,
- * and "FPS Benelli M4 Animations" by Cransh, rebuilt by `node scripts/build-benelli-viewmodel.mjs`, both CC BY 4.0. In both
+ * "FPS Benelli M4 Animations" by Cransh, rebuilt by `node scripts/build-benelli-viewmodel.mjs`, and "SCAR" by JUST, rebuilt by
+ * `node scripts/build-scar-viewmodel.mjs` (ep04-scar-rifle), all CC BY 4.0. In all three
  * Sketchfab downloads the gun meshes are out of step with their skin; the scripts take the gun from the author's FBX. Both
  * use the same sleeve and glove on a rig of the same scale. The models face +Z with Y up and are authored about 0.024 m per
  * unit (a hand is 8 units long); `GlbWeapon.model` is scaled to metres and turned half a circle so the gun points down -Z
@@ -34,6 +35,11 @@ export interface WeaponModelSpec {
    * the shotgun's support thumb, which in the authored hold rises into the line through the ghost ring and hides the post.
    */
   aimTuck?: { bone: string; axis: [number, number, number]; deg: number };
+  /**
+   * Materials hidden once the weapon is this far into aim (0 to 1): the rifle's arms, authored for a low hold with the eye
+   * far to the left of the gun, fill half the view at the sights (ep04-scar-rifle D9).
+   */
+  aimHides?: { materials: string[]; from: number };
 }
 
 /** Metres per model unit: a gloved hand is 8 units (0.19 m), the Benelli 47 (1.12 m), the Colt 11 (0.26 m). */
@@ -53,6 +59,13 @@ export const WEAPON_MODELS: Record<WeaponId, WeaponModelSpec> = {
     rearSight: [-0.95, 32.95, 9.0], frontSight: [-0.96, 33.37, 36.47],
     // Bent 20 degrees the thumb's two outer joints clear the sight line by 2 degrees (none of the glove within 1.5 before).
     aimTuck: { bone: 'thumb_1_L_06', axis: [1, 0, 0], deg: -20 },
+  },
+  // Measured on the skinned `Rest` frame (ep04-scar-rifle D9): the rear peep's aperture on the drum, the front post's tip in its
+  // ring (level with the aperture), the bore's end. The reference point is on the bore's line above the trigger.
+  rifle: {
+    url: 'assets/models/weapons/rifle.glb', scale: MODEL_SCALE, ref: [-15.9, 27.3, 11.6], bone: 'Base', muzzle: [-16.25, 26.4, 24.4],
+    rearSight: [-15.9, 29.3, 2.6], frontSight: [-15.95, 29.3, 16.7],
+    aimHides: { materials: ['glove_hardknuckle', 'sleeve_st6_generalist'], from: 0.7 },
   },
 };
 
@@ -145,6 +158,7 @@ export class GlbWeapon {
   aim = 0;
   private still = false;
   private readonly tuck: { bone: THREE.Object3D; axis: THREE.Vector3; rad: number } | null = null;
+  private readonly hides: { meshes: THREE.Object3D[]; from: number } | null = null;
   /** The aim tuck applied at the last update, taken off again before the mixer runs. */
   private readonly tuckApplied = new THREE.Quaternion();
   private readonly tuckUndo = new THREE.Quaternion();
@@ -223,6 +237,15 @@ export class GlbWeapon {
     if (spec.aimTuck) {
       const bone = this.model.getObjectByName(spec.aimTuck.bone);
       if (bone) this.tuck = { bone, axis: new THREE.Vector3(...spec.aimTuck.axis).normalize(), rad: THREE.MathUtils.degToRad(spec.aimTuck.deg) };
+    }
+    if (spec.aimHides) {
+      const names = spec.aimHides.materials;
+      const meshes: THREE.Object3D[] = [];
+      this.model.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if ((o as THREE.Mesh).isMesh && m && names.includes(m.name)) meshes.push(o);
+      });
+      this.hides = { meshes, from: spec.aimHides.from };
     }
     this.bone = this.model.getObjectByName(spec.bone) ?? this.model;
     this.playRest(0);
@@ -315,16 +338,20 @@ export class GlbWeapon {
       this.tuckApplied.setFromAxisAngle(tuck.axis, tuck.rad * THREE.MathUtils.clamp(this.aim, 0, 1));
       tuck.bone.quaternion.multiply(this.tuckApplied);
     }
+    if (this.hides) for (const m of this.hides.meshes) m.visible = this.aim < this.hides.from;
   }
 }
 
-/** The two models carry the same pair of gloves, so the shotgun uses the pistol's glove textures. */
-function shareGloveTextures(from: GlbWeapon, to: GlbWeapon): void {
+/** The loaded viewmodels: the pistol and shotgun always, the rifle only where it can be held (ep04-scar-rifle D2). */
+export type WeaponModels = Record<'pistol' | 'shotgun', GlbWeapon> & { rifle?: GlbWeapon };
+
+/** The models carry the same pair of gloves (and JUST's two the same sleeves), so the others use the pistol's textures. */
+function shareTextures(from: GlbWeapon, to: GlbWeapon, material = 'glove_hardknuckle'): void {
   const gloveOf = (w: GlbWeapon): THREE.MeshStandardMaterial | null => {
     let found: THREE.MeshStandardMaterial | null = null;
     w.model.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (m?.name === 'glove_hardknuckle') found = m;
+      if (m?.name === material) found = m;
     });
     return found;
   };
@@ -341,16 +368,45 @@ function shareGloveTextures(from: GlbWeapon, to: GlbWeapon): void {
   b.needsUpdate = true;
 }
 
-/** Load both weapon models (the GLTF loader is split out of the main bundle). */
-export async function loadWeaponModels(): Promise<Record<WeaponId, GlbWeapon>> {
+/** The models to load: the pistol and shotgun, and the rifle when asked. */
+export function weaponModelIds(opts: { rifle?: boolean } = {}): WeaponId[] {
+  return opts.rifle ? ['pistol', 'shotgun', 'rifle'] : ['pistol', 'shotgun'];
+}
+
+/** Load the weapon models (the GLTF loader is split out of the main bundle): the rifle only when asked (ep04-scar-rifle D2). */
+export async function loadWeaponModels(opts: { rifle?: boolean } = {}): Promise<WeaponModels> {
   const { createGltfLoader } = await import('../gltf.ts');
   const loader = await createGltfLoader();
-  const ids = Object.keys(WEAPON_MODELS) as WeaponId[];
+  const ids = weaponModelIds(opts);
   const gltfs = await Promise.all(ids.map((id) => loader.loadAsync(WEAPON_MODELS[id].url)));
   const out = {} as Record<WeaponId, GlbWeapon>;
   ids.forEach((id, i) => {
     out[id] = new GlbWeapon(id, gltfs[i]!, WEAPON_MODELS[id]);
   });
-  shareGloveTextures(out.pistol, out.shotgun);
+  shareTextures(out.pistol, out.shotgun);
+  if (out.rifle) shareArms(out.pistol, out.rifle);
   return out;
+}
+
+/** JUST's rifle wears the pistol's gloves and sleeves: use its textures. */
+function shareArms(pistol: GlbWeapon, rifle: GlbWeapon): void {
+  shareTextures(pistol, rifle);
+  shareTextures(pistol, rifle, 'sleeve_st6_generalist');
+}
+
+/**
+ * The rifle can be in Jay's hands in this session (ep04-scar-rifle D2): the level has its pickup or its rounds, the weapons
+ * carried in (a save, an episode's start) include it, or a debug launch asks for it. Only then is its model loaded (here, out of the startup bundle).
+ */
+export function rifleInReach(pickups: readonly { kind?: string | undefined }[], carried: readonly string[], debug = false): boolean {
+  return debug || carried.includes('rifle') || pickups.some((p) => p.kind === 'weapon_rifle' || p.kind === 'ammo_rifle');
+}
+
+/** Load the rifle alone, beside the models already loaded (a session that finds it can hold one, ep04-scar-rifle D2). */
+export async function loadRifleModel(pistol: GlbWeapon): Promise<GlbWeapon> {
+  const { createGltfLoader } = await import('../gltf.ts');
+  const gltf = await (await createGltfLoader()).loadAsync(WEAPON_MODELS.rifle.url);
+  const rifle = new GlbWeapon('rifle', gltf, WEAPON_MODELS.rifle);
+  shareArms(pistol, rifle);
+  return rifle;
 }

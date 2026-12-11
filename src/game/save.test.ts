@@ -151,3 +151,8 @@ test('a v3 save without the shotgun carries only the pistol', () => {
   const out = parseSave(JSON.stringify({ ...rest, version: 3, chapter: 'slice01' }), 'x');
   assert.deepEqual(out.loadout, { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 36 } } });
 });
+
+test('a save carrying the rifle reads back with it and its rounds (ep04-scar-rifle)', () => {
+  const s = sample({ loadout: { weapons: ['pistol', 'shotgun', 'rifle'], ammo: { pistol: { mag: 12, reserve: 36 }, shotgun: { mag: 6, reserve: 18 }, rifle: { mag: 17, reserve: 45 } } } });
+  assert.deepEqual(parseSave(JSON.stringify(s), 'test').loadout, s.loadout);
+});
