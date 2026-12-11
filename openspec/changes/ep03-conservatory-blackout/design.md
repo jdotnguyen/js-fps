@@ -248,6 +248,10 @@ have no body.
 Before it goes down, the gait lets go of its feet and stride (`StalkerMover.letGo`). Left planted, they bent the lying pose
 and the body hovered.
 
+How it lies is D18. It first used `haul_reach_up`, the lift-shaft climb's reach, which raises only the left arm and kept
+the standing crouch's bent knees, so the body landed lopsided with its feet in the air. A hand-made `dead_prone` pose
+tipped forward came next, but it fell stiff and hovered over the floor.
+
 ### D17: The power stays off
 
 The grow lights used to come back with the blast. They stay off instead, so the burning Stalker is the brightest thing in
@@ -261,6 +265,24 @@ spots for a shadow light: on Medium, which has two, the farther spot goes withou
 every frame. The light the Stalker carries burns brighter and reaches 18 m.
 
 Twelve is also Low's whole fill pool, so the dome has no room for a thirteenth light.
+
+### D18: It falls as a ragdoll
+
+Out of its run the Stalker goes down as a Rapier ragdoll (`CreatureRagdoll`, `STALKER_RAGDOLL`, `stalkerFall`): fourteen
+bodies over its rig, fitted to its hunched mesh, with ball joints limited about its own axes and the rig's own elbow and
+knee hinges, folding less far than the rig lets them. It keeps the run's speed, pitched forward. A fall left to itself
+ended on its side or back as often as on its face, so two helpers shape it: its shoulders hold the arms raised past the
+head until it has landed (2.5 s), so it lies reaching for the way it ran, and its hips are turned face down along the run
+for the first 0.8 s. Then it is limp. Tuned headless on the stairwell's own forest floor over runs of 4-15 m: face down,
+both hands level with its head or ahead of it, only claw tips and toes dipping a few centimetres into the floor. Its light
+follows its hips and the flames its bones. Once it lies still (every body asleep, or 5 s) its bodies go and the pose
+stays.
+
+It uses the `ragdoll` switch, now on by default (`PHYSICS_REVISION` 2: revision 1 saves take the new default for it
+alone). With the switch off, before the engine has loaded, and when `cp_conservatory_clear` restores the body, it lies
+in the pose a ragdoll fall came to rest in, recorded headless (`dead_sprawl`, written by `stalkerRagdoll.test.ts` with
+`STALKER_RAGDOLL_RECORD=1`), its root turned and moved as that fall left it. That fall runs on a flat floor, which matches
+the stones where it lies. Without the ragdoll the recorded rest eases in over the fall's 1.3 s.
 
 ## Risks / Trade-offs
 

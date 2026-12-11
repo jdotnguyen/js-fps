@@ -31,10 +31,10 @@ test('bus volumes keep valid values and drop out-of-range ones', () => {
   assert.equal(s.voiceVolume, 1);
 });
 
-test('debris and interaction default on, and stored switches merge field by field (adopt-physics-engine D9)', () => {
-  assert.deepEqual(DEFAULT_SETTINGS.physics, { debris: true, ragdoll: false, powered: false, interact: true });
+test('debris, interaction and ragdolls default on, and stored switches merge field by field (adopt-physics-engine D9)', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.physics, { debris: true, ragdoll: true, powered: false, interact: true });
   const s = mergeSettings({ physicsRevision: PHYSICS_REVISION, physics: { debris: false, ragdoll: 'yes', cloth: true } });
-  assert.deepEqual(s.physics, { debris: false, ragdoll: false, powered: false, interact: true });
+  assert.deepEqual(s.physics, { debris: false, ragdoll: true, powered: false, interact: true });
   assert.ok(!('cloth' in s.physics));
   assert.deepEqual(mergeSettings({ physicsRevision: PHYSICS_REVISION, physics: 'on' }).physics, DEFAULT_SETTINGS.physics);
   assert.notEqual(mergeSettings(null).physics, DEFAULT_SETTINGS.physics, 'a fresh object, never the frozen default');
@@ -46,8 +46,13 @@ test('a save written while physics defaulted off loads with the new defaults', (
   assert.equal(old.fov, 90);
 });
 
+test('a revision 1 save keeps its switches but takes the ragdoll default, which did nothing then (ep03-conservatory-blackout D18)', () => {
+  const old = mergeSettings({ physicsRevision: 1, physics: { debris: false, ragdoll: false, powered: false, interact: false } });
+  assert.deepEqual(old.physics, { debris: false, ragdoll: true, powered: false, interact: false });
+});
+
 test('physics switches survive a save round trip, including switched off', () => {
-  const physics = { debris: false, ragdoll: true, powered: false, interact: false };
+  const physics = { debris: false, ragdoll: false, powered: false, interact: false };
   const saved = JSON.parse(JSON.stringify({ ...DEFAULT_SETTINGS, physics, physicsRevision: PHYSICS_REVISION }));
   assert.deepEqual(mergeSettings(saved).physics, physics);
 });

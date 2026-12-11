@@ -109,6 +109,7 @@ import { anyPhysics, resolvePhysicsSwitches } from '../physics/switches.ts';
 import { PhysicsWorld } from '../physics/world.ts';
 import { physicsDebris, type PhysicsDebrisBackend } from '../physics/debris.ts';
 import { BodyPusher, PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
+import { CreatureRagdoll } from '../physics/creatureRagdoll.ts';
 import type { FreightThrows } from '../world/setpieces/freight/freightThrows.ts';
 import type {} from '../world/setpieces/freightStorage.ts';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
@@ -1584,6 +1585,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     let freightCam: { at: THREE.Vector3; lookAt: THREE.Vector3; shake: number; fov: number | null } | null = null;
     /** A freight cutscene has zoomed the camera (`fov`): it eases back to the player's setting once the scene lets go. */
     let freightFovOn = false;
+      // A creature's death falls as a ragdoll (ep03-conservatory-blackout D18); without the switch the set piece poses it.
+      if (physics.switches.ragdoll) {
+        const ragdollWorld = physicsWorld;
+        level?.setRagdolls({ creature: (rig, root, spec, start) => new CreatureRagdoll(ragdollWorld, rig, root, spec, start) });
+      }
     let releaseFreightCam: (() => void) | null = null;
     let freightDeathOverlay: HTMLElement | null = null;
     let stalkerPurrLoop: ReturnType<AudioEngine['loop']> | null = null;

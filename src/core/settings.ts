@@ -13,13 +13,17 @@ export const PHYSICS_FEATURES = ['debris', 'ragdoll', 'powered', 'interact'] as 
 export type PhysicsFeature = (typeof PHYSICS_FEATURES)[number];
 export type PhysicsSwitches = Readonly<Record<PhysicsFeature, boolean>>;
 export const PHYSICS_OFF: PhysicsSwitches = Object.freeze({ debris: false, ragdoll: false, powered: false, interact: false });
-/** What a player starts with: severed debris and physical interaction. The ragdoll features are not built yet. */
-export const PHYSICS_DEFAULT: PhysicsSwitches = Object.freeze({ debris: true, ragdoll: false, powered: false, interact: true });
+/**
+ * What a player starts with: severed debris, physical interaction and ragdolls (the Conservatory Stalker's death,
+ * ep03-conservatory-blackout D18). Powered ragdolls are not built.
+ */
+export const PHYSICS_DEFAULT: PhysicsSwitches = Object.freeze({ debris: true, ragdoll: true, powered: false, interact: true });
 /**
  * Saved beside the settings, and bumped when a physics default changes: a save records every switch, so without this
- * one written under the old default would keep the feature off.
+ * one written under the old default would keep the feature off. Revision 1 saves keep every switch but `ragdoll`, which
+ * did nothing then and so takes the default.
  */
-export const PHYSICS_REVISION = 1;
+export const PHYSICS_REVISION = 2;
 /**
  * Saved beside the settings. A save without it was written when the skip hold was twice as long (default 3 s, range
  * 1.5-6 s), so its skip hold time is halved once on load (intro-sequence spec).
@@ -129,7 +133,15 @@ export function mergeSettings(stored: unknown): Settings {
     if (range && ((v as number) < range[0] || (v as number) > range[1])) continue;
     (out as unknown as Record<string, unknown>)[key] = v;
   }
-  out.physics = mergePhysicsSwitches(src['physicsRevision'] === PHYSICS_REVISION ? src['physics'] : undefined);
+  const revision = src['physicsRevision'];
+  const savedSwitches = src['physics'];
+  out.physics = mergePhysicsSwitches(
+    revision === PHYSICS_REVISION
+      ? savedSwitches
+      : revision === 1 && typeof savedSwitches === 'object' && savedSwitches !== null
+        ? { ...savedSwitches, ragdoll: PHYSICS_DEFAULT.ragdoll }
+        : undefined,
+  );
   return out;
 }
 

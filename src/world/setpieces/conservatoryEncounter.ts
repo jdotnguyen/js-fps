@@ -3,6 +3,7 @@ import type { Navigator, P3 } from '../../ai/nav.ts';
 import type { Surface } from '../../actors/player.ts';
 import type { SoundName } from '../../audio/sounds.ts';
 import { STALKER_ALERT_SOUND, STALKER_STEP_GAIN, stalkerCueSound, stalkerTouchdownSound } from '../../audio/stalkerAudio.ts';
+import { STALKER_RAGDOLL, stalkerFall } from '../../actors/creature/stalkerRagdoll.ts';
 import { flashingState } from '../../render/flashing.ts';
 import { loadStalker, type Stalker } from '../../render/fx/stalker.ts';
 import { DOME_BREAKER, DOME_CONSOLE, DOME_IRRIGATION_VALVE, DOME_O2_MANIFOLD, DOME_PADS, DOME_RADIUS, conservatoryDomeWaypoints } from '../kit/conservatory.ts';
@@ -20,7 +21,7 @@ import { STALKER_NAV, planStalkerRoute, routeLength, routeThrough, stalkerFloor 
 import { StealthSteps, type DomeMachine, type StealthStep } from './conservatory/steps.ts';
 import { WHISPER_LINES, Whispers, type WhisperInput } from './conservatory/whispers.ts';
 import { applyCharredStalkerLook } from './relayClimax.ts';
-import type { SetPiece, SetPieceActors, SetPieceInstance, SetPieceLevel } from './types.ts';
+import type { SetPiece, SetPieceActors, SetPieceInstance, SetPieceLevel, SetPieceRagdoll, SetPieceRagdolls } from './types.ts';
 
 /**
  * Episode 3 Conservatory encounter set piece (`conservatoryEncounter`, openspec ep03-conservatory D3,
@@ -274,8 +275,13 @@ export const TANK_BLAST = {
   /** Its skin has charred this long after the blast (s), inside the flames, to this share of its own colour. */
   charAt: 0.35,
   charKeep: 0.08,
-  /** How it lies: face down along the way it ran, arms flung ahead. Turns in radians; `lift` sets it on the floor (m). */
-  lie: { pose: 'haul_reach_up', blend: 0.6, pitch: 1.4, roll: 0.12, lift: 0.1, settle: 2.5 },
+  /**
+   * It goes down as a ragdoll (D18, `stalkerFall`). Without one (physics off, or not loaded yet) and after a restore it
+   * lies as a recorded ragdoll fall came to rest: `pose` (written by `stalkerRagdoll.test.ts` with STALKER_RAGDOLL_RECORD=1)
+   * and its root turned from the way it ran (`yaw`, `pitch`, `roll`, radians, 'YXZ') and moved from where it went down
+   * (`side` to its right, `ahead`, `lift`, m), turned and moved in over `fallSeconds` and held still after `settle` s.
+   */
+  lie: { pose: 'dead_sprawl', blend: 0.6, yaw: 2.658, pitch: 1.059, roll: 2.066, side: -0.872, ahead: 1.29, lift: 0.537, settle: 2.5 },
   /** Longest it may run before it goes down where it is (s). */
   limit: 12,
   /**
@@ -284,6 +290,11 @@ export const TANK_BLAST = {
    */
   leave: DOME_RADIUS + 5,
 } as const;
+
+/** The recorded fall's turn from the way it ran (`TANK_BLAST.lie`), eased in from none. */
+const LIE_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(TANK_BLAST.lie.pitch, TANK_BLAST.lie.yaw, TANK_BLAST.lie.roll, 'YXZ'));
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const _turn = new THREE.Quaternion();
 
 export interface ConservatoryEncounterOptions {
   loadModel?: (baseUrl?: string) => Promise<Stalker | null>;
@@ -447,6 +458,14 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
       let downClock = -1;
       /** It already lay there when the game was restored: no run, no fall. */
       let lain = false;
+      /** Ragdolls, once physics is in with them on (D18); its fall while it lasts; where and which way it went down. */
+      let ragdolls: SetPieceRagdolls | null = null;
+      let fall: SetPieceRagdoll | null = null;
+      /** It went down as a ragdoll, which left it lying as it fell. */
+      let ragdolled = false;
+      const fallAt = new THREE.Vector3();
+      const downAt = new THREE.Vector3();
+      let downYaw = LIE_YAW;
       /** Its charred skin, once burnt. */
       let char: ReturnType<typeof applyCharredStalkerLook> | null = null;
 
@@ -759,12 +778,33 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         burnClock = -1;
         downClock = -1;
         lain = false;
+        fall?.dispose();
+        fall = null;
+        ragdolled = false;
         char?.undo();
         char = null;
+        stalker?.rig.clearLayers();
         if (stalker) stalker.root.visible = false;
         flames.out();
         placeGlow(false);
         purr(false);
+      };
+
+      /** Out of its run it goes down where it is: as a ragdoll when it can (D18), or into the recorded fall's rest. */
+      const goDown = (): void => {
+        mover.letGo();
+        downAt.copy(stalkerPos);
+        downYaw = mover.yaw;
+        if (!stalker) return;
+        if (ragdolls) {
+          const rig = stalker.rig;
+          rig.setPose(null, 0);
+          rig.clearLayers();
+          rig.clearAdjustments();
+          rig.setLookTarget(null);
+          fall = ragdolls.creature(rig, stalker.root, STALKER_RAGDOLL, stalkerFall(downYaw));
+          ragdolled = true;
+        } else stalker.rig.setPose(TANK_BLAST.lie.pose, TANK_BLAST.lie.blend);
       };
 
       /** `body`: an instant blast's Stalker lies where it fell, its fire long out. */
@@ -819,25 +859,47 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
           mover.update(dt);
           if (mover.done || burnClock >= TANK_BLAST.limit) {
             downClock = 0;
-            mover.letGo();
-            stalker?.rig.setPose(TANK_BLAST.lie.pose, TANK_BLAST.lie.blend);
+            goDown();
             emitSound('stalkerCatchRoar', head(), 0.7, 0.7);
             purr(false);
           }
+        } else if (fall) {
+          // It falls as a ragdoll; its light follows its hips, and once it lies still its bodies go and the pose stays.
+          if (!fall.sync(dt)) {
+            fall.dispose();
+            fall = null;
+          } else {
+            room.worldToLocal(fall.rootPosition(fallAt));
+            stalkerPos.x = fallAt.x;
+            stalkerPos.z = fallAt.z;
+            if (fall.settled) {
+              fall.dispose();
+              fall = null;
+            }
+          }
+          downClock += dt;
         } else {
-          // It pitches onto its face out of the run, settles, and nothing moves it after that.
+          // Without a ragdoll it eases into the recorded fall's rest, and nothing moves it after that.
           const lie = TANK_BLAST.lie;
-          if (stalker && downClock < lie.settle) {
+          if (stalker && !ragdolled && downClock < lie.settle) {
             if (lain && downClock === 0) {
               // Restored, and its model is in.
               mover.letGo();
               stalker.rig.setPose(lie.pose, 0);
+              downAt.copy(stalkerPos);
+              downYaw = mover.yaw;
             }
             stalker.rig.update(dt);
             const k = lain ? 1 : Math.min(1, downClock / TANK_BLAST.fallSeconds);
             const e = k * k;
-            stalker.root.rotation.set(e * lie.pitch, mover.yaw, e * lie.roll, 'YXZ');
-            stalker.root.position.y = stalkerPos.y + e * lie.lift;
+            stalker.root.quaternion.setFromAxisAngle(Y_AXIS, downYaw).multiply(_turn.identity().slerp(LIE_TURN, e));
+            const c = Math.cos(downYaw);
+            const s = Math.sin(downYaw);
+            stalker.root.position.set(
+              downAt.x + e * (lie.side * c + lie.ahead * s),
+              downAt.y + e * lie.lift,
+              downAt.z + e * (lie.ahead * c - lie.side * s),
+            );
           }
           if (stalker || !lain) downClock += dt;
         }
@@ -1266,12 +1328,21 @@ export function createConservatoryEncounter(opts: ConservatoryEncounterOptions =
         setActors(a) {
           actors = a;
         },
+        setRagdolls(r) {
+          ragdolls = r;
+          if (r) return;
+          // Its bodies went with the world; it lies as it was.
+          fall?.dispose();
+          fall = null;
+        },
         dispose() {
           if (disposed) return;
           disposed = true;
           for (const off of unsubs) off();
           unsubs.length = 0;
           glow.removeFromParent();
+          fall?.dispose();
+          fall = null;
           mover.bind(null);
           char?.undo();
           stalker?.dispose();

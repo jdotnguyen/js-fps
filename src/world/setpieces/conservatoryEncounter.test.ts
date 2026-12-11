@@ -132,8 +132,12 @@ test('the burned Stalker lies where it fell until the player has left the dome, 
   const skin = new THREE.MeshStandardMaterial({ color: 0xffffff });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), skin);
   const root = new THREE.Group().add(mesh);
-  const stalker = { root, rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const poses: (string | null)[] = [];
+  const stalker = { root, rig: { setPose(p: string | null) { poses.push(p); }, resetSprings() {}, update() {}, clearLayers() {} }, dispose() {} };
   const inst = createConservatoryEncounter({ loadModel: async () => stalker as never }).attach(level)!;
+  // A restored body lies as the recorded fall came to rest (D18), ragdolls or not.
+  let ragdolls = 0;
+  inst.setRagdolls?.({ creature: () => { ragdolls++; return null as never; } });
   const run = (seconds: number, at: { x: number; y: number; z: number }): void => {
     for (let t = 0; t < seconds; t += 0.05) inst.update?.(0.05, at);
   };
@@ -144,6 +148,8 @@ test('the burned Stalker lies where it fell until the player has left the dome, 
   events.emit('conservatory:restore', { state: 'cleared', body: true });
   run(90, AT_BREAKER);
   assert.equal(root.visible, true, 'it does not vanish with time');
+  assert.equal(poses.at(-1), TANK_BLAST.lie.pose);
+  assert.equal(ragdolls, 0);
   assert.notEqual(mesh.material, skin, 'charred');
   run(1, IN_AIRLOCK);
   assert.equal(root.visible, true, 'nor while he can look back at it');
@@ -323,7 +329,7 @@ test('the walk-past pauses beside the player, turns to the static from the radio
   events.on('conservatory:bark', (e) => barks.push(e.id));
   let caught = 0;
   events.on('conservatory:caught', () => caught++);
-  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {}, clearLayers() {} }, dispose() {} };
   const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
   const player = { x: 1, y: 30.8, z: -35.7 };
   events.emit('conservatory:restore', { state: 'lift_climb' });
@@ -477,7 +483,7 @@ test('the walk-past says gone only after the Stalker has walked past, even when 
   // A nav that never has a route and never a clear line: the worst case for the walk-past's planning.
   level.navGraph = () => ({ findPath: () => null, direct: () => false }) as never;
   const beats: Array<{ beat: string; t: number; x: number; z: number }> = [];
-  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {}, clearLayers() {} }, dispose() {} };
   let t = 0;
   events.on('conservatory:walkpast_beat', (e) => beats.push({ beat: e.beat, t, x: stalker.root.position.x, z: stalker.root.position.z }));
   const inst = createConservatoryEncounter({ loadModel: async () => stalker as never, climb: { ...LIFT_CLIMB, decks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], lines: [], radioStatic: [] } }).attach(level)!;
@@ -500,7 +506,7 @@ test('with Okafor at the bench the Stalker pauses at the authored spot, a couple
   const { level, events } = fakeLevel(true);
   const pause = { x: 0.3, y: 33.0, z: -33.2 };
   level.anchor = (id) => (id === 'cons_walkpast_pause' ? { pos: new THREE.Vector3(pause.x, pause.y, pause.z), yaw: 0 } : null);
-  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+  const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {}, clearLayers() {} }, dispose() {} };
   let pausedAt: { x: number; z: number } | null = null;
   events.on('conservatory:walkpast_beat', (e) => {
     if (e.beat === 'pause') pausedAt = { x: stalker.root.position.x, z: stalker.root.position.z };
@@ -526,7 +532,7 @@ test('the walk-past shot stays on the Stalker from the static to gone, whichever
   const sides: number[] = [];
   for (const radioX of [player.x - 0.4, player.x + 0.9]) {
     const { level, events } = fakeLevel(true);
-    const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {} }, dispose() {} };
+    const stalker = { root: new THREE.Group(), rig: { setPose() {}, resetSprings() {}, update() {}, clearLayers() {} }, dispose() {} };
     const beats: string[] = [];
     let shot: { target: { x: number; z: number }; ease: number } | null = null;
     events.on('conservatory:walkpast_beat', (e) => {

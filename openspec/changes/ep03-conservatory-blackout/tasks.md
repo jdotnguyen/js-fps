@@ -62,6 +62,8 @@ private copy (`npm run playtest:serve`, stopped when done).
 - [x] 9.1 Give the dome real shadows and depth on every tier (D15). Verify: screenshots on High, Medium and Low, lit and dark; 60 fps held; a test that a bench-high caster shadows the floor
 - [x] 9.2 Leave the burned Stalker's body until the player has left the dome (D16). Verify: the fall and the body in play; a test for staying, leaving and restarting
 - [x] 9.3 Keep the dome dark after the blast, lit by the burning tank (D17). Verify: the blast and the way out on High, Medium and Low, and with `reducedFlashing` on; no frame dropped in the blast; the dome still dark from `conservatory_clear` and `skybridge`, and lit from `conservatory_stealth`
+- [x] 9.4 Lay the burned Stalker face down with both arms stretched ahead (D16, `dead_prone`). Verify: the pose in the creature sandbox; the fall and the body in play from `conservatory_tank` and `conservatory_clear`, resting on the floor the same way in both; every Stalker pose inside its joint limits (test)
+- [x] 9.5 Let the burned Stalker fall as a Rapier ragdoll, face down with its arms ahead, and lie in a recorded fall's rest without one (D18; `ragdoll` on by default, revision 1 saves migrated). Verify: the fall from `conservatory_tank` on High and Low, flat on the floor; `?physics=off` and `conservatory_clear` lying the recorded way; tests that it comes to rest on a floor, frees every body, survives a world reset, and that a restore lays down the recorded pose
 
 ## Workflow follow-up
 

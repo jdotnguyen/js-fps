@@ -1,10 +1,10 @@
 # Physics
 
-Rigid-body physics for severed limbs and pushable things. The plan is the
+Rigid-body physics for severed limbs, pushable things and one creature's death fall. The plan is the
 `adopt-physics-engine` OpenSpec change (specs [`physics-world`](../openspec/specs/physics-world/spec.md), [`severed-debris`](../openspec/specs/severed-debris/spec.md) and [`physical-interaction`](../openspec/specs/physical-interaction/spec.md)), delivered in blocks that each
 ship behind their own switch. The behaviour is specified in its `physics-world`, `severed-debris` and
-`physical-interaction` specs. Ragdolls are not planned: the parked `add-physics-ragdolls` change was removed and
-is in git history.
+`physical-interaction` specs. Ragdolls for every death are not planned: the parked `add-physics-ragdolls` change was
+removed and is in git history. One scene uses a creature ragdoll: see Creature ragdolls (`ragdoll`) below.
 
 ## Engine
 
@@ -30,11 +30,12 @@ details the adapter handles:
 
 ## Switches
 
-Each feature has its own switch, stored in the settings: `debris`, `ragdoll`, `powered`, `interact`. `debris` and
-`interact` are on by default (`PHYSICS_DEFAULT`); `ragdoll` and `powered` are off and do nothing until ragdolls are
-built. They were switched on by the author without the planned playtest, step-time and memory measurements, so measure
-before relying on the budgets below. A settings save records `PHYSICS_REVISION`; switches saved without it (while
-everything defaulted off) are ignored. A URL flag overrides the switches for one session:
+Each feature has its own switch, stored in the settings: `debris`, `ragdoll`, `powered`, `interact`. `debris`,
+`interact` and `ragdoll` are on by default (`PHYSICS_DEFAULT`); `powered` is off and does nothing. They were switched on
+by the author without the planned playtest, step-time and memory measurements, so measure before relying on the budgets
+below. A settings save records `PHYSICS_REVISION` (now 2). Switches saved without it (while everything defaulted off)
+are ignored; those saved at revision 1, when `ragdoll` did nothing, keep every switch but `ragdoll`, which takes the
+default. A URL flag overrides the switches for one session:
 
 | URL | Effect |
 | --- | --- |
@@ -220,6 +221,35 @@ are thrown so by the hide scene's juggernaut beat (`src/world/spineThrow.test.ts
 and off). A box sliding on the floor with `PROP_FRICTION` goes about 8 m at 12 m/s, so aim a long throw at where it
 should stop.
 
+## Creature ragdolls (`ragdoll`)
+
+`CreatureRagdoll` (`src/physics/creatureRagdoll.ts`) turns a `CreatureRig` limp: a few dynamic bodies over its bones,
+each one or more capsules or balls, joined by ball joints limited about the creature's own axes at rest or by the rig's
+own hinges (elbows, knees). It starts from the pose and velocity the creature has, and each frame `sync` puts the root
+where the root body is and each other bone where its body is, as a layer over no pose, so `rig.update` still runs its
+clamps, twist helpers and springs. Bones without a body (neck, collarbones, hands, fingers, toes) keep their rest pose
+inside the body they belong to. The whole body shares one no-collide group (14), so overlapping parts never push each
+other apart. Two helpers shape a fall without scripting it: `reach` drives chosen joints toward angles for the first
+seconds, then lets go, and `steer` turns chosen bodies toward a way of lying for the first moments. A ragdoll has
+settled when every body sleeps or `maxSeconds` have passed; its owner then disposes of it and the pose stays. It keeps
+the world's generation (Handle lifetime above), so a restart or teardown in any order is safe: `sync` then returns false.
+
+A set piece gets ragdolls through `SetPieceInstance.setRagdolls`, which the session calls once the engine has loaded with
+`ragdoll` on, apart from `interact`. The one user is the Conservatory's burning Stalker (ep03-conservatory-blackout D18;
+its shapes, limits and fall in `src/actors/creature/stalkerRagdoll.ts`). Without the switch, before the engine has loaded,
+and on a restore, it lies in the pose a recorded fall came to rest in: `stalkerRagdoll.test.ts` with
+`STALKER_RAGDOLL_RECORD=1` writes it (`dead_sprawl`) into the Stalker's poses and prints the root's turn and offset for
+`TANK_BLAST.lie`. Record again after changing its shapes, limits or fall.
+
+| Value | Setting | Where |
+| --- | --- | --- |
+| Stalker bodies | 14 (hips, two spine, head, two each per arm, three per leg) | `STALKER_RAGDOLL` |
+| Density / friction | 1000 kg/m³ / 0.8 | `STALKER_RAGDOLL` |
+| Damping (linear / angular) | 0.1 / 0.8 | `STALKER_RAGDOLL` |
+| Longest fall | 5 s, then its bodies go | `maxSeconds` |
+| Arms held raised ahead | 2.5 s | `stalkerFall` |
+| Hips steered face down | 0.8 s | `stalkerFall` |
+
 ## Debug view
 
 With `?debug`, the lil-gui panel has a **Physics** folder: tick **show colliders** to draw them over the scene.
@@ -245,3 +275,5 @@ bench (6 ragdolls and 24 limbs), **X** clears. It uses the procedural body only.
 
 `src/physics/*.test.ts` run Rapier headlessly in Node: the adapter, the trial ragdoll cases, switches, loading,
 the collider mirror (walls, doors, a door closing on a body), the fixed step, and leak-free restarts.
+`src/actors/creature/stalkerRagdoll.test.ts` drops the Stalker's ragdoll out of a run onto a floor and checks it comes
+to rest on it, frees every body, and survives a world reset.

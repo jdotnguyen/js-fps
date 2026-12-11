@@ -63,7 +63,7 @@ around it, with shadows where the quality tier has shadow lights.
 
 #### Scenario: The body lies there, then does not
 - **WHEN** the player stays in the dome after the blast, however long
-- **THEN** the charred Stalker lies beside the centre path
+- **THEN** the charred Stalker lies by the centre path, fallen limp as a ragdoll face down with its arms reaching ahead, resting on the floor; without physics, or restored from `cp_conservatory_clear`, it lies the way a recorded ragdoll fall came to rest (browser check: `?jump=conservatory_tank` with and without `&physics=off`, and `?jump=conservatory_clear`)
 - **WHEN** the player goes through the airlock onto the Skybridge and comes back
 - **THEN** it is gone
 

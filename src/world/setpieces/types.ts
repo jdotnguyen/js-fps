@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { PreparedBodyModel } from '../../actors/bodyModel.ts';
+import type { CreatureRig } from '../../actors/creature/rig.ts';
 import type { ColliderQuery } from '../../actors/motor.ts';
 import type { KillAttacker } from '../../ai/killAttacker.ts';
 import type { Navigator, P3 } from '../../ai/nav.ts';
@@ -7,6 +8,7 @@ import type { EventBus } from '../../core/events.ts';
 import type { AmbientPreset } from '../../data/types/level.ts';
 import type { LightPattern } from '../../render/lights.ts';
 import type { Materials } from '../../render/materials.ts';
+import type { CreatureRagdollSpec, RagdollStart } from '../../physics/creatureRagdoll.ts';
 
 /** Narrow read-only view of loaded body models for set pieces that reuse creature limbs. */
 export interface SetPieceBodyModels {
@@ -98,10 +100,32 @@ export interface SetPieceActors {
 
 /** A set piece wired into one built level. */
 export interface SetPieceInstance {
+/**
+ * Ragdolls a set piece may make, once the physics world has loaded with the `ragdoll` switch on
+ * (ep03-conservatory-blackout D18). Without them a set piece poses its bodies itself.
+ */
+export interface SetPieceRagdolls {
+  /** A ragdoll of a creature's rig and root, falling from the pose it has now (see `CreatureRagdoll`). */
+  creature(rig: CreatureRig, root: THREE.Object3D, spec: CreatureRagdollSpec, start: RagdollStart): SetPieceRagdoll;
+}
+
+/** A ragdoll a set piece owns: sync it each frame until it has settled, then dispose of it (the pose stays). */
+export interface SetPieceRagdoll {
+  /** Put the body where the ragdoll is; false once its bodies are gone (the physics world was reset or destroyed). */
+  sync(dt: number): boolean;
+  /** It lies still, or has fallen for as long as it may. */
+  readonly settled: boolean;
+  /** Where its root body is now (world). */
+  rootPosition(out?: THREE.Vector3): THREE.Vector3;
+  dispose(): void;
+}
+
   /** The physics world is ready (or gone: null); see `SetPiecePhysics`. */
   setPhysics?(physics: SetPiecePhysics | null): void;
   /** The session's people are built (or gone: null); see `SetPieceActors`. */
   setActors?(actors: SetPieceActors | null): void;
+  /** Ragdolls are available (or gone: null); see `SetPieceRagdolls`. */
+  setRagdolls?(ragdolls: SetPieceRagdolls | null): void;
   /** Called once imported body models finish loading, so set pieces can swap in real creature geometry. */
   setBodyModels?(models: SetPieceBodyModels): void;
   /** Creature bodies this piece lends the kill system as attackers (`NpcDirector.registerAttacker`), by kill id. */
