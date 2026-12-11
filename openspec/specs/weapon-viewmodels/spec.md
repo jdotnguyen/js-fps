@@ -258,3 +258,14 @@ The rifle's model SHALL be loaded only in a session whose level, act loadouts, s
 #### Scenario: An Episode 1 session
 - **WHEN** an Episode 1 level loads with no rifle in its pickups, acts or loadout
 - **THEN** the rifle's model is not fetched, and pressing 3 does nothing
+
+### Requirement: The rifle is held like the other weapons
+At the hip the rifle SHALL sit right of centre below the crosshair, framed like the shotgun, with both gloved hands on it. Its arms SHALL be the same size as the pistol's and shotgun's, and SHALL stay on the gun through every clip, with no sleeve stretched across the view. Aimed, its gloves and sleeves SHALL stay in view.
+
+#### Scenario: Handling the rifle
+- **WHEN** the player draws the rifle at `?level=upper_deck&debug&slot=scratch&rifle`, then fires a burst, aims and reloads
+- **THEN** both hands stay on the gun throughout, no sleeve stretches across the view, and the gloves stay visible at the sights
+
+#### Scenario: The posed rig
+- **WHEN** the rifle's model is posed at the last frame of its Take clip
+- **THEN** its camera bone is at the pistol's height and both hand bones lie inside the gloves
