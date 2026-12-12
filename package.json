@@ -29,6 +29,7 @@
     "impacts:generate": "node --experimental-strip-types scripts/impacts-generate.ts",
     "pickups:generate": "node --experimental-strip-types scripts/pickups-generate.ts",
     "chem:generate": "node --experimental-strip-types scripts/chem-generate.ts",
+    "examine:generate": "node --experimental-strip-types scripts/examine-generate.ts",
     "smoke:sandboxes": "node scripts/sandbox-smoke.mjs"
   },
   "dependencies": {

@@ -26,6 +26,7 @@ import * as squad from './squad.ts';
 import * as wing from './wing.ts';
 import * as conservatory from './conservatory.ts';
 import * as stairwell from './stairwell.ts';
+import * as examine from './examine.ts';
 
 export type { SoundSpec } from '../synth.ts';
 export { ZOMBIE_SPLASH_VARIANT } from './creatures.ts';
@@ -76,6 +77,7 @@ export const SAMPLE_URLS = {
   ...wing.samples,
   ...conservatory.samples,
   ...stairwell.samples,
+  ...examine.samples,
 };
 
 /**
