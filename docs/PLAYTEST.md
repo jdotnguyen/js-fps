@@ -4,6 +4,18 @@ Nothing here has been seen in a browser. Automated checks only prove the sequenc
 `world/slice01.test.ts`). Start with `npm run dev`, then use the dev URL (usually `http://localhost:5173/`).
 For automated tests, run `npm run playtest:serve` and use the URL it prints. It blocks native pointer lock in the browser to protect the shared cursor (`AGENTS.md`, Shared Machine).
 
+## Title gallery check
+
+Open `/?slot=scratch&nosplash` on a private playtest copy with the browser cache disabled. Check the Network panel
+for `concept-art/` requests. Expect none at the title and only covers when opening **Concept Art**.
+Check the spoiler notice, then open Surface Relay, South Line and Halcyon. Compare each picture and caption with
+the episode's `conceptArt.json`. Check that Giles wears navy and Okafor matches the doctor model in the lift lobby.
+
+At 1280×720 and a narrow viewport, check the longest captions and both Halcyon endings. Click the arrows, wrap
+with Left and Right, enlarge a picture with Enter or controller A, change pictures, then press Escape or B.
+Check that the caption matches the enlarged picture and Back focuses the same collection. Block a cover and a
+full image in turn. The collection should still open and the next working picture should still display.
+
 ## Episode 2 from the main menu
 
 Open the game at the title menu. For an isolated test profile, add `?slot=scratch` to the private playtest URL.

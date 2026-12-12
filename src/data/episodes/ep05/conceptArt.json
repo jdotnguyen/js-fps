@@ -1,0 +1,38 @@
+[
+  {
+    "title": "The Descent",
+    "image": "assets/episodes/ep05/concept-art/the-descent.png",
+    "alt": "Through the window of Car B, green pressure habitats and a floodlit excavation tower sit beneath Thalassa's enormous support pylons.",
+    "caption": "The little yellow survey sub beside the tower gives away the scale of the station below."
+  },
+  {
+    "title": "Kessler Deep Station",
+    "image": "assets/episodes/ep05/concept-art/arrival-platform.png",
+    "alt": "Packed bags and a red jacket wait on an empty platform beneath the Kessler Deep sign. Car B stands with its doors open.",
+    "caption": "Thirty-eight people packed for the morning train. Nobody boarded."
+  },
+  {
+    "title": "Frank’s Birthday",
+    "image": "assets/episodes/ep05/concept-art/franks-birthday.png",
+    "alt": "A handmade birthday banner hangs over a ruined cake and an overturned chair in the empty mess hall. A television shows static.",
+    "caption": "Six years later, the mess hall is still decorated for Frank Delaney’s fortieth."
+  },
+  {
+    "title": "The Shepherd — First Sight",
+    "image": "assets/episodes/ep05/concept-art/shepherd-first-sight.png",
+    "alt": "A pale six-limbed animal floats outside the observation window. Blue veins show through overlapping ivory plates.",
+    "caption": "Beyond the glass, the Shepherd unfolds one limb at a time."
+  },
+  {
+    "title": "The Shepherd — In the Passage",
+    "image": "assets/episodes/ep05/concept-art/shepherd-in-the-passage.png",
+    "alt": "The Shepherd crouches in shallow water, brushing the sleeve of a discarded yellow jacket with fine filaments.",
+    "caption": "In the passage, its legs have to carry its weight. The tips of the filaments barely disturb the water."
+  },
+  {
+    "title": "The Manual Release",
+    "image": "assets/episodes/ep05/concept-art/the-manual-release.png",
+    "alt": "In the mechanical plant, B-47 bows its head to the Shepherd’s filaments. Below are the service passage and the gauges and lever at Docking Control.",
+    "caption": "The Shepherd reaches out. For a few seconds, the Juggernaut stands perfectly still."
+  }
+]

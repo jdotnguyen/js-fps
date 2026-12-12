@@ -13,6 +13,8 @@ export interface Screen {
   ownBack?: boolean;
   /** Esc / Back on the root screen. Omit to make Esc do nothing there. */
   onBack?: () => void;
+  /** Left/right navigation within a screen, e.g. browsing pictures. */
+  onStep?: (step: -1 | 1) => void;
 }
 
 /** How a panel arrives when it opens from gameplay (pause-transitions). */
@@ -81,6 +83,12 @@ export class Menu {
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         this.moveFocus(e.key === 'ArrowDown' ? 1 : -1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const step = this.stack.at(-1)?.onStep;
+        if (step) {
+          e.preventDefault();
+          step(e.key === 'ArrowRight' ? 1 : -1);
+        }
       }
     });
     // A hidden tab plays no animation: whatever is half way is finished, so it is never seen half way on return.
@@ -111,7 +119,9 @@ export class Menu {
     if (direction === 'Up' || direction === 'Down') this.moveFocus(direction === 'Down' ? 1 : -1);
     else if (direction === 'Left' || direction === 'Right') {
       const step = direction === 'Right' ? 1 : -1;
-      if (focused instanceof HTMLInputElement && focused.type === 'range') {
+      const onStep = this.stack.at(-1)?.onStep;
+      if (onStep) onStep(step);
+      else if (focused instanceof HTMLInputElement && focused.type === 'range') {
         const value = focused.value;
         if (step > 0) focused.stepUp();
         else focused.stepDown();

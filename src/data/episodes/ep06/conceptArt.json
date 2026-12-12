@@ -1,0 +1,32 @@
+[
+  {
+    "title": "The Power Bay",
+    "image": "assets/episodes/ep06/concept-art/power-bay.png",
+    "alt": "Three figures in pale recovery suits search the cavernous Power Bay, seen through pipework.",
+    "caption": "The first glimpse of TAG Maritime Recovery, from a hiding place among the pipes."
+  },
+  {
+    "title": "Commander Ellis Shaw",
+    "image": "assets/episodes/ep06/concept-art/shaw.png",
+    "alt": "Front and rear studies of Shaw’s ivory recovery suit, with a smoked visor, orange markings and twin cylinders.",
+    "caption": "Recovery suit 01. The sealed visor hides Shaw’s face."
+  },
+  {
+    "title": "The Hatch",
+    "image": "assets/episodes/ep06/concept-art/the-hatch.png",
+    "alt": "Giles looks through the round porthole of the Halcyon. His palm meets Tomas’s hand on the other side of the glass.",
+    "caption": "Tomas and Giles say goodbye through the hatch."
+  },
+  {
+    "title": "The Shepherd Stays",
+    "image": "assets/episodes/ep06/concept-art/the-shepherd-stays.png",
+    "alt": "Tomas sits by the observation window. The Shepherd hangs in the water beside him, pale filaments touching the glass.",
+    "caption": "The Shepherd returns as Priya asks Tomas if she can stay."
+  },
+  {
+    "title": "The Empty Window",
+    "image": "assets/episodes/ep06/concept-art/empty-window.png",
+    "alt": "Tomas sits on the same bench facing dark water. A faint reflection of him remains in the glass.",
+    "caption": "Tomas hears Priya over the intercom. His reflection is all he sees."
+  }
+]

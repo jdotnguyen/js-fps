@@ -185,16 +185,12 @@ player is **Jay**, silent, with **no written backstory with anyone** in the squa
 4. TAG never uses active voice.
 5. Nobody explains the bloom fully. Voss's log comes closest.
 
-## Looks (first pass, `src/actors/squadLooks.ts`; Okafor's column updated Nov 20 for his new body, see ADR-0026)
-| | Giles | Okafor |
-|---|---|---|
-| Build | 1.82 m, lean (0.95) | 1.80 m, solid (1.04) |
-| Skin | Fair, weathered | Deep brown |
-| Hair | Dark brown, short, receding at the temples | Shaved head |
-| Face | Narrow jaw, three-day stubble, dark circles (tired) | Broad nose, clean-shaven, steady eyes |
-| Outfit | Rust-orange TAG coverall, sleeves down, hi-vis arm bands, grease stains | Light-blue scrubs under a long white lab coat |
-| Props | Multitool on the right hip, tool pouches, chest ID patch | Stethoscope round the neck (the body shows no glasses or penlight; they stay habits in the writing) |
-| Silhouette read | Orange, lean, hi-vis stripes | White coat over blue, stethoscope |
+## Looks
+
+Use the imported cast models as visual references for scenes and concept art.
+
+- [August Giles](../src/data/cast/giles/body.json) wears navy mechanic’s coveralls with reflective bands around the lower legs, a navy cap and dark work boots.
+- [Dr. Tomas Okafor](../src/data/cast/okafor/body.json) is a white man with short grey hair, a grey beard and round glasses. He wears a white lab coat over a pale blue shirt and dark tie, dark trousers and brown shoes.
 
 ## Decided
 - Okafor's platform-fire past stays as written. [Decided]

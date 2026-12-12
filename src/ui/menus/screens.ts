@@ -303,6 +303,14 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
   const titleScreen = (): Screen => {
     const latest = saves.latest();
     const any = saves.summaries().some((s) => !s.empty);
+    const art = button('Concept Art', async () => {
+      try {
+        const { conceptArtScreen } = await import('./conceptArt.ts');
+        if (art.isConnected) menu.push(conceptArtScreen(deps.episodes));
+      } catch {
+        art.textContent = 'Retry loading concept art';
+      }
+    });
     return {
       title: 'THALASSA',
       variant: 'title-screen',
@@ -318,6 +326,7 @@ export function createMenus(root: HTMLElement, deps: MenuDeps): Menu {
         }),
         button('Load game', () => m.push(loadScreen()), { disabled: !any }),
         button('Settings', () => m.push(settingsScreen())),
+        art,
         button('Credits', () => {
           const c = titleCreditsChoice(deps.episodes, deps.profile);
           if (c.kind === 'play') deps.showCredits?.(c.episode);

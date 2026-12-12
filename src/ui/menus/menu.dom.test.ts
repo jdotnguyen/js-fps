@@ -253,6 +253,22 @@ test('Esc is the menu’s own: it goes back or resumes, never reaches the game, 
 const pad = (pressed: string[], down: string[] = []) =>
   ({ connected: true, down: new Set(down), pressed: new Set(pressed), move: { x: 0, y: 0 }, look: { x: 0, y: 0 } }) as unknown as Parameters<InstanceType<typeof Menu>['controller']>[0];
 
+test('horizontal navigation only reaches the current visible screen', (t) => {
+  const { root, menu, sub, pause } = make(t);
+  const steps: number[] = [];
+  menu.show(pause);
+  menu.push({ ...sub, onStep: (step) => steps.push(step) });
+  root.emit('keydown', { key: 'ArrowRight' });
+  menu.controller(pad([], ['Left']));
+  menu.suspend();
+  root.emit('keydown', { key: 'ArrowLeft' });
+  menu.controller(pad([], ['Right']));
+  menu.resume();
+  menu.back();
+  root.emit('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(steps, [1, -1]);
+});
+
 test('a suspended menu is not visible, draws nothing and takes no key or gamepad input, and resume gives the same screen back', (t) => {
   const { root, menu, pause, sub, clicks, heading, panel } = make(t);
   let backs = 0;
