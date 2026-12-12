@@ -2851,7 +2851,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
     events.on('examine:open', ({ object, id }) => {
       if (game.mode !== 'playing' || game.flying || !player.alive) return;
-      // Its foley is in no level's sample plan until an examinable is placed (task 5.4); fetched on first use.
+      // A room with an examinable plans its foley; one opened by `?examine=` anywhere else is fetched on first use.
       if (!examineSoundsAsked) {
         examineSoundsAsked = true;
         void audio.loadSamples({ names: Object.values(EXAMINE_SOUNDS), concurrency: 2 });
@@ -3229,6 +3229,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     if (level) {
       doorAudio = new DoorAudio(audio);
       level.registerInteractions(interactions);
+      // The rooms' examinable objects (examine-objects D10): their world copies are built from the held object's builder
+      // and textures once those load.
+      if (level.hasExaminables()) {
+        const lvl = level;
+        void examineHeld.library().then((l) => {
+          if (l !== null) lvl.attachExaminables(l.lib, l.textures);
+        });
+      }
       events.on('door:move', (e) => {
         if (game.mode === 'playing') doorAudio!.onMove(e);
       });

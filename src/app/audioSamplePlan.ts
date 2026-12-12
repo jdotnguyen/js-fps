@@ -1,5 +1,6 @@
 import { AMBIENCE_PRESETS, resolveAmbience, type AmbiencePreset, type AmbiencePresetId, type StationPhase } from '../audio/ambience.ts';
 import { soundForSurface } from '../audio/footsteps.ts';
+import { EXAMINE_SOUNDS } from '../audio/examineSounds.ts';
 import { PICKUP_SOUNDS } from '../audio/pickupSounds.ts';
 import { CINEMATIC_SAMPLES, COLD_OPEN_SAMPLES, SAMPLE_URLS, type SampleName } from '../audio/sounds.ts';
 import type { KillTable } from '../data/types/kills.ts';
@@ -97,6 +98,8 @@ export const KILL_CODE_SAMPLES: readonly string[] = [
   'zombieVoice',
 ];
 export const TERMINAL_MENU_SAMPLES: readonly SampleName[] = ['terminalBoot', 'terminalSolved'];
+/** The foley of holding and working an examinable object (`audio/examineSounds.ts`), planned with a room that places one. */
+export const EXAMINE_SAMPLES: readonly SampleName[] = Object.values(EXAMINE_SOUNDS);
 export const CHEM_ENCOUNTER_SAMPLES: readonly SampleName[] = [...CHEM_SYNTH_SAMPLES, 'chemAmbience'];
 
 /** Freight Storage encounter + Stalker sample bank, registered with `freight_hall` (and `freight_entry_hall` when entered directly). */
@@ -972,6 +975,9 @@ export class AudioSamplePlan {
         if (pickup.kind === 'weapon_rifle') addAllGameplay(out, RIFLE_SAMPLES);
       }
     }
+
+    // 6b. Examinable objects in this room (examine-objects D12): the foley of holding and working one.
+    if (room.examinables?.length) addAllGameplay(out, EXAMINE_SAMPLES);
 
     // 7. Enemy spawns & combat in this room.
     const spawns = room.spawns ?? [];

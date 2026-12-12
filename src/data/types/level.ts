@@ -20,6 +20,7 @@ import { COOKIE_KINDS } from '../../render/cookies.ts';
 import { inLevelFile } from '../levels/assembleLevel.ts';
 import { cell, int, layoutValidator, params, pieceShape, rot90, type RoomLayout } from './layout.ts';
 import { CAST } from '../../actors/castLooks.ts';
+import { EXAMINE_OBJECTS } from '../examine/index.ts';
 import { actsProblem } from '../../game/playerActs.ts';
 
 /**
@@ -318,6 +319,22 @@ const spawnShape = {
   float: optional(bool),
 };
 
+/**
+ * An examinable object standing in a room (openspec examine-objects D10): the object's model, built from `data/examine/<object>.json`,
+ * centred on `pos` (world metres) and shown in its saved part states, with an "Examine" use that raises it in the hands. Degrees:
+ * `yaw` about the vertical, then `pitch` (-90 lays a flat object face up) and `roll` (about the object's front axis). `id` is
+ * unique per level; `hideFlag` hides it while that flag is set.
+ */
+const examinableShape = {
+  id,
+  object: id,
+  pos: vec3,
+  yaw: optional(num),
+  pitch: optional(num),
+  roll: optional(num),
+  hideFlag: optional(str),
+};
+
 const roomShape = {
   id,
   name: str,
@@ -404,6 +421,8 @@ const roomShape = {
   npcs: optional(arr(obj(npcShape))),
   /** Authored curve walks for scripted beats (ADR-0028). Ids are unique per level. */
   walks: optional(arr(obj(walkShape))),
+  /** Examinable objects standing in this room (examine-objects D10). Ids are unique per level. */
+  examinables: optional(arr(obj(examinableShape))),
   /** Scenery creatures pacing this room (spec scenery-creatures). Ids are unique per level. */
   pacers: optional(arr(obj(pacerShape))),
   /** Map area this room belongs to (ADR-0024), e.g. "hydroponics". Map stations reveal a whole area. */
@@ -549,6 +568,7 @@ export type MapStationData = NonNullable<LevelData['mapStations']>[number];
 export const isKeyPickup = (p: PickupData): p is KeyPickupData => p.item !== undefined;
 export type AnchorData = NonNullable<RoomData['anchors']>[number];
 export type NpcData = NonNullable<RoomData['npcs']>[number];
+export type ExaminableData = NonNullable<RoomData['examinables']>[number];
 
 export interface KitIds {
   structure: ReadonlySet<string>;
@@ -588,6 +608,8 @@ export interface LevelRefs {
   items?: ReadonlySet<string>;
   /** ui.json keys, to check sealed `text` variants. */
   uiText?: ReadonlySet<string>;
+  /** Examine object ids (data/examine/); defaults to the bundled objects. */
+  examineObjects?: ReadonlySet<string>;
 }
 
 /**
@@ -692,6 +714,17 @@ function levelCheck(kits: KitIds, refs: LevelRefs): Validator<LevelData> {
     level.rooms.forEach((r, ri) =>
       (r.npcs ?? []).forEach((n, k) => {
         if (typeof n.at === 'string' && !anchorSet.has(n.at)) throw new ValidationError(`${p} > rooms[${ri}] > npcs[${k}] > at`, `unknown anchor "${n.at}"`);
+      }),
+    );
+    unique(
+      level.rooms.flatMap((r) => (r.examinables ?? []).map((x) => x.id)),
+      `${p} > rooms`,
+      'examinable',
+    );
+    const examineIds = refs.examineObjects ?? new Set(Object.keys(EXAMINE_OBJECTS));
+    level.rooms.forEach((r, ri) =>
+      (r.examinables ?? []).forEach((x, k) => {
+        if (!examineIds.has(x.object)) throw new ValidationError(`${p} > rooms[${ri}] > examinables[${k}] > object`, `room "${r.id}" places examinable "${x.id}" with unknown object "${x.object}" (known: ${[...examineIds].join(', ')})`);
       }),
     );
     unique(

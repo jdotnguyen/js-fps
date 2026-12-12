@@ -44,6 +44,7 @@ import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '..
 import type { LightBudget } from './world.ts';
 import { flashingState } from '../render/flashing.ts';
 import type { KitRegistry } from './registry.ts';
+import { ExaminableWorld, type ExamineModelLib } from './examinables.ts';
 import type { Interactable, Interactions } from '../actors/interaction.ts';
 import type { Aabb } from '../actors/motor.ts';
 import { PLAYER_TUNING, type PlayerWorld } from '../actors/player.ts';
@@ -556,6 +557,8 @@ export class Level implements World, CaptureHost {
   private readonly gatedProps: GatedProp[] = [];
   private flagSource: (() => Readonly<Record<string, unknown>>) | null = null;
   private readonly pickups: PickupRuntime[] = [];
+  /** Examinable objects placed by rooms (examine-objects D10); null when no room places one. */
+  private examinables: ExaminableWorld | null = null;
   /** Highlighted props' kept geometry by `prop:<id>`; released with the level. */
   private readonly highlightSources = new Map<string, HighlightSource>();
   private readonly pieceInteractions: Array<{ spec: PieceInteraction; box: Aabb }> = [];
@@ -838,6 +841,10 @@ export class Level implements World, CaptureHost {
     }
     // Key items only; supply pickups (ammo, medkits) live in game/pickups.ts.
     for (const pk of data.pickups ?? []) if (isKeyPickup(pk)) this.buildPickup(pk);
+    const examinables = data.rooms.flatMap((r) => (r.examinables ?? []).map((x) => ({ room: r.id, data: x })));
+    if (examinables.length) {
+      this.examinables = new ExaminableWorld(examinables, { events: deps.events, flags: () => this.flagSource?.() as Record<string, string | number | boolean> | undefined, roomGroup: (id) => this.roomById.get(id)?.group });
+    }
     for (const r of data.rooms) for (const w of r.walks ?? []) this.walks.set(w.id, w);
     for (const r of data.rooms) for (const a of r.anchors ?? []) this.anchors.set(a.id, { pos: new THREE.Vector3(...a.pos), yaw: deg(a.yaw ?? 0), room: r.id });
     for (const r of data.rooms) {
@@ -2215,6 +2222,21 @@ export class Level implements World, CaptureHost {
     this.pickups.push({ data: pk, mesh, box: { min: [pk.pos[0] - r, pk.pos[1] - 0.05, pk.pos[2] - r], max: [pk.pos[0] + r, pk.pos[1] + 0.3, pk.pos[2] + r] } });
   }
 
+  /** Does any room place an examinable object (the session then builds their models, the sample plan loads their foley)? */
+  hasExaminables(): boolean {
+    return this.examinables !== null;
+  }
+
+  /** Build the models of the rooms' examinables (examine-objects D10); the textures stay the caller's. */
+  attachExaminables(lib: ExamineModelLib, textures?: Parameters<ExamineModelLib['buildExamineObject']>[1]): void {
+    this.examinables?.attach(lib, textures);
+  }
+
+  /** The examinables' world copies (tests, the debug hook). */
+  examinableWorld(): ExaminableWorld | null {
+    return this.examinables;
+  }
+
   /** A key pickup with a `shownWhen` flag is live only while the flag is set (no flag source: always). */
   private pickupShown(pk: KeyPickupData): boolean {
     if (pk.shownWhen === undefined || !this.flagSource) return true;
@@ -2574,6 +2596,7 @@ export class Level implements World, CaptureHost {
         }),
       );
     }
+    for (const item of this.examinables?.interactables() ?? []) offs.push(interactions.add(item));
     for (const pi of this.pieceInteractions) {
       const { spec, box } = pi;
       const emit = (event: string, payload?: unknown): void => {
@@ -3642,6 +3665,7 @@ export class Level implements World, CaptureHost {
     }
     this.bindLights(cur, eye, true, dt, frustum);
     this.updateGatedProps(frustum);
+    this.examinables?.sync();
     this.lastTime = t;
     this.lastFlashing = reducedFlashing;
     flashingState.reduced = reducedFlashing;
@@ -3812,6 +3836,9 @@ export class Level implements World, CaptureHost {
   dispose(): void {
     for (const off of this.offs) off();
     this.offs.length = 0;
+    // Before the room groups are walked: the examinables' models free themselves, and the textures they share are not ours.
+    this.examinables?.dispose();
+    this.examinables = null;
     // The exterior whiteout is shared with every exterior shader (a cutscene's sea too): clear it with the level.
     exteriorUniforms.uMistDensity.value = 0;
     roomExposure.value = 1; // shared with the post chain, like the whiteout

@@ -78,6 +78,15 @@ export class ExamineHeld implements ExamineStage {
     return this.loading;
   }
 
+  /**
+   * The builder and the textures, once loaded: the level's world copies of its examinables (D10) are built from the same
+   * ones, so the photo textures are in memory once. They stay this stage's (freed with it).
+   */
+  async library(): Promise<{ lib: typeof import('./build.ts'); textures: ExamineTextures } | null> {
+    const textures = await this.preload();
+    return this.lib !== null ? { lib: this.lib, textures } : null;
+  }
+
   /** The model held (tests, the debug hook). */
   get held(): ExamineModel | null {
     return this.model;
