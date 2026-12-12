@@ -142,6 +142,24 @@ test('each exit input ends examining; fire does not', () => {
   assert.equal(r.ctl.active, true, 'fire, RT and A keep it held');
 });
 
+test('a hit taken while examining puts the object away as a startle, keeping the part states', () => {
+  const r = rig();
+  r.ctl.open('padlock3');
+  r.stage.under = 'dial_b';
+  r.ctl.frame(0.016, still);
+  r.ctl.step(wheel(-1));
+  const turned = r.ctl.logic!.state('dial_b');
+  r.ctl.hurt();
+  assert.equal(r.ctl.active, false);
+  assert.deepEqual(r.stage.closed, [false], 'lowered, so the weapon is drawn back up, not dropped');
+  assert.ok(r.sounds.includes('lower'));
+  assert.equal(r.flags[examineFlagKey('padlock3', 'dial_b')], turned, 'the turned dial is saved');
+  r.ctl.step(press());
+  assert.equal(r.layers.length, 0, 'control comes back');
+  r.ctl.hurt();
+  assert.deepEqual(r.stage.closed, [false], 'a hit with nothing held does nothing');
+});
+
 test('jump, crouch, sprint, reload, weapon switch and shove change nothing', () => {
   const r = rig();
   r.ctl.open('padlock3');

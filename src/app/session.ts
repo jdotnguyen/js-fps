@@ -2872,6 +2872,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (level) level.examining = false;
     });
     events.on('player:died', () => examine.close({ instant: true }));
+    // A hit startles him: the object goes down and the weapon comes back up.
+    events.on('player:damaged', () => examine.hurt());
     // A restore has just set the flags, so the object in hand must not write its older state over them.
     events.on('game:restarted', () => examine.close({ instant: true, silent: true, discard: true }));
     events.on('level:reset', () => examine.close({ instant: true, silent: true, discard: true }));

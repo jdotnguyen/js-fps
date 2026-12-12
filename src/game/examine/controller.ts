@@ -285,6 +285,14 @@ export class ExamineController {
     h.onClose?.(solved);
   }
 
+  /**
+   * A hit taken while examining puts the object away as a startle (spec "Putting the object away raises the weapon"):
+   * lowered with its sound, the weapon drawn back up, the part states kept.
+   */
+  hurt(): void {
+    this.close();
+  }
+
   /** Per fixed step, before the player's: the step's presses. */
   step(input: ExamineStepInput): void {
     if (this.releaseNextStep) this.releaseControl();

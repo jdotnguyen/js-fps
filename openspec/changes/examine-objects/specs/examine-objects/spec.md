@@ -22,13 +22,18 @@ faint light of its own so it reads in a dark room while the room stays dark.
 - **THEN** the enemy keeps walking and its footsteps keep sounding while the object is held
 
 ### Requirement: Putting the object away raises the weapon
-Aim, any movement input, interact, pause, controller B and death SHALL end examining. The object SHALL go down and the
-weapon SHALL come back up through its normal draw, so the weapon is ready no later than its draw time after the input.
+Aim, any movement input, interact, pause, controller B, a hit taken and death SHALL end examining. The object SHALL go
+down and the weapon SHALL come back up through its normal draw, so the weapon is ready no later than its draw time after
+the input.
 Fire SHALL NOT end examining; it acts on the targeted part.
 
 #### Scenario: Aiming out of an examination
 - **WHEN** the player presses aim while holding the release capsule
 - **THEN** the capsule goes down and the rifle is ready to fire within its draw time
+
+#### Scenario: A hit while examining
+- **WHEN** a shambler hits the player while the padlock is held with one dial turned
+- **THEN** the padlock goes down, the weapon comes back up through its draw, and the turned dial stays as it was set
 
 #### Scenario: Death while examining
 - **WHEN** the player dies with an object held

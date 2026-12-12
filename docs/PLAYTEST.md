@@ -427,9 +427,10 @@ What to try:
   disappears, and the screen eases in a little. Mouse or the right stick turns it (a trackball about its own middle),
   the wheel or LB/RB twists what the dot is on, a click or A acts on it. Aim (right click, LT), E, B, Esc or a move puts
   it away; looking at the desk copy and pressing E picks it up again with the same state.
-- The shamblers keep coming while you hold an object and hit you as usual (holding gives no cover), so put it away
-  when one is close: aim, E or a move does it at once. Examining only makes scenes that ask "does Jay see this?"
-  (Priya's door choice, swap-unseen props, the Stalker) answer no.
+- The shamblers keep coming while you hold an object and hit you as usual (holding gives no cover). A hit puts the
+  object away and the weapon comes back up, as a startle; to be ready sooner, aim, E or a move puts it away at once.
+  Examining only makes scenes that ask "does Jay see this?" (Priya's door choice, swap-unseen props, the Stalker)
+  answer no.
 - ID holder: the stud is on the back, so turn the card over. With the back facing you the stud sits about a seventh of the
   screen's height off the dot, and the dot reaches for it: when the dot is on no part that can act, the nearest one in
   view within 15% of the screen's height takes the rim. Judge whether it is easy, and that the rim never jumps to a part
