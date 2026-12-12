@@ -14,6 +14,24 @@
 }
 #interact.holding::after { opacity: 1; }
 
+/* The verb under the crosshair while examining an object (examine-objects D4), in the interact prompt's style. */
+.examine-verb {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 1.6rem);
+  transform: translateX(-50%);
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: rgb(5 9 12 / 0.55);
+  border: 1px solid rgb(57 255 158 / 0.45);
+  color: #9dffcc;
+  pointer-events: none;
+}
+.examine-verb[hidden] { display: none; }
+#ui:has(.cine.on) .examine-verb { display: none; }
+
 /* Access hint under the interact prompt (ADR-0024). The item is bold + icon + accent, never colour alone. */
 .access-hint {
   position: absolute;
