@@ -281,6 +281,8 @@ export class Player {
   private lastFov = 0;
   /** The current magnification, easing to the framed shot's. */
   private zoom = 1;
+  /** A held focus on something in the hands (examine-objects D1), multiplied into the framed shot's zoom. */
+  focusZoom = 1;
   private time = 0;
   private readonly eye = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
@@ -411,6 +413,7 @@ export class Player {
     this.wishDir.x = this.wishDir.z = 0;
     this.aimBlend = 0;
     this.zoom = 1;
+    this.focusZoom = 1;
     this.stamina = PLAYER_TUNING.sprintMax;
     this.exhausted = false;
     this.hitSlow = this.kick = this.kickVel = this.hitFlash = 0;
@@ -1089,8 +1092,8 @@ export class Player {
     cam.rotation.set(this.pitch + this.kick * 0.06 * kickScale + jolt.pitch, this.yaw + jolt.yaw, roll + jolt.roll);
 
     const wide = this.d.settings().fov * (1 - (1 - T.aimFovScale) * smooth(this.aimBlend));
-    const zoomTo = this.framing?.zoom ?? 1;
-    this.zoom += (zoomTo - this.zoom) * (1 - Math.exp(-ZOOM_RATE * dt));
+    const zoomTo = (this.framing?.zoom ?? 1) * this.focusZoom;
+    this.zoom +=(zoomTo - this.zoom) * (1 - Math.exp(-ZOOM_RATE * dt));
     if (Math.abs(zoomTo - this.zoom) < 1e-3) this.zoom = zoomTo;
     // Magnified through the lens, so `zoom: 2` doubles the size of what is in the middle of the view.
     const fov = this.zoom === 1 ? wide : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(wide) / 2) / this.zoom));

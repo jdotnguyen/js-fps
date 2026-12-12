@@ -26,6 +26,28 @@ const HELD_POSES: Readonly<Record<HeldPropKind, { x: number; down: number; up: n
   station_radio: { x: 0.2, down: -0.6, up: -0.165, zDown: -0.4, zUp: -0.44, pitchDown: 0.15, pitchUp: -0.25, yaw: -0.35, hidesArms: false },
 };
 
+/**
+ * An examined object in the held slot (examine-objects D1): its model's root (centred on the object, with its own light),
+ * how far it reaches from its centre at rest and at most in any state (`render/examine/fit.ts`). `onLowered` runs once it
+ * is out of view and off the slot, or replaced by another.
+ */
+export interface HeldExamine {
+  root: THREE.Object3D;
+  radius: number;
+  reach: number;
+  onLowered?: () => void;
+}
+
+/**
+ * The examine pose (examine-objects D1): the object's reach at rest fills `fill` of half the view's height (about 40% of
+ * the screen tall), unless its widest reach in any state would pass `edge` of it, which sets the distance instead, so
+ * turning it or opening its parts never leaves the frame. The distance follows the live FOV, so the session's focus zoom
+ * changes the perspective, not the size. Its centre sits `drop` of the half-height below the crosshair (none: the centre
+ * ray, which targets parts, passes through the point it turns about, so any part can be turned under the dot); it rises
+ * over `raise` seconds from below the screen, pitched `pitch` toward the eye.
+ */
+const EXAMINE_POSE = { fill: 0.46, edge: 0.92, drop: 0, near: 0.14, far: 0.6, pitch: 0.6, raise: 0.3 } as const;
+
 declare module '../../core/events.ts' {
   interface EventMap {
     'weapon:fired': { weapon: WeaponId };
@@ -295,6 +317,9 @@ export interface ViewmodelDeps {
 const KNOCK = { x: 0.03, y: -0.018, z: 0.022, roll: 0.14, yaw: 0.06 };
 const KNOCK_RATE = 18;
 
+/** The hands' soft fill light (see the constructor). */
+const FILL_INTENSITY = 0.55;
+
 /** Breathing: one slow cycle every 4.2 s (the pistol has no idle clip). */
 const BREATH_RATE = (Math.PI * 2) / 4.2;
 
@@ -405,6 +430,12 @@ export class Viewmodel {
   private heldShown: HeldPropKind = 'power_cell';
   private readonly heldModels = {} as Record<HeldPropKind, THREE.Object3D>;
   private heldBlend = 0;
+  /** The examined object held (examine-objects D1), the one on screen (held or going down), and how far up it is. */
+  private examineHeld: HeldExamine | null = null;
+  private examineShown: HeldExamine | null = null;
+  private examineBlend = 0;
+  private examineBreath = 0;
+  private readonly examineGroup = new THREE.Group();
   private readonly tmp = new THREE.Vector3();
   private readonly offFootstep: () => void;
   private readonly focus: AimFocus = { weapon: 'pistol', amount: 0 };
@@ -461,7 +492,7 @@ export class Viewmodel {
     // Soft fill so hands read in dark rooms (the flashlight cone rarely reaches them). It sits about 0.45 m from the grip, behind
     // and above the camera: the new models are held ~0.13 m from the eye, and with the light as close as it used to be (10 cm
     // from the gun) inverse-square falloff blew the gloves out and exaggerated their normal maps into streaks.
-    this.fill = new THREE.PointLight(0xffe2cc, 0.55, 1.6, 2);
+    this.fill = new THREE.PointLight(0xffe2cc, FILL_INTENSITY, 1.6, 2);
     this.fill.position.set(0.05, 0.22, 0.2);
     this.group.add(this.fill);
 
@@ -503,6 +534,9 @@ export class Viewmodel {
     this.heldGroup.visible = false;
     this.heldGroup.position.set(0.08, -0.74, -0.58);
     this.group.add(this.heldGroup);
+    this.examineGroup.name = 'viewmodel_examine';
+    this.examineGroup.visible = false;
+    this.group.add(this.examineGroup);
 
     this.limitSpotNearField();
     deps.scene.add(this.group);
@@ -514,9 +548,9 @@ export class Viewmodel {
    * The flashlight is carried at the chest, a hand's width from the gun, so inverse-square falloff blows the viewmodel out.
    * Clamp spot-light distance in the viewmodel materials' shaders to a "typical wall" distance.
    */
-  private limitSpotNearField(): void {
+  private limitSpotNearField(root: THREE.Object3D = this.group): void {
     const seen = new Set<THREE.Material>();
-    this.group.traverse((o) => {
+    root.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) {
@@ -583,7 +617,7 @@ export class Viewmodel {
    * meanwhile and draws them otherwise (first-person-body spec, player-body-in-game D5). As of the last `update`.
    */
   get armsShown(): boolean {
-    return this.group.visible && (this.rigOf(this.current).root.visible || (this.heldGroup.visible && HELD_POSES[this.heldShown].hidesArms));
+    return this.group.visible && (this.rigOf(this.current).root.visible || (this.heldGroup.visible && HELD_POSES[this.heldShown].hidesArms) || this.examineGroup.visible);
   }
 
   /** Currently carried camera-space prop (`power_cell`, `station_radio`) or `null` when carrying a weapon. */
@@ -603,6 +637,65 @@ export class Viewmodel {
       this.heldBlend = kind ? 1 : 0;
       this.updateHeldProp();
     }
+  }
+
+  /** The examined object held, or null (examine-objects D1). */
+  get heldExamine(): HeldExamine | null {
+    return this.examineHeld;
+  }
+
+  /** 0 with no examined object in view, 1 once it is up in front of the eye. */
+  get examineRaised(): number {
+    return this.examineShown !== null ? this.examineBlend : 0;
+  }
+
+  /**
+   * Hold an examined object, or put it away (examine-objects D1, task 5.1): the weapon lowers and the object rises from
+   * below the screen to the centre of the view, without hands, with breath but no bob or sway; null lowers it and the
+   * weapon comes back up through its draw. A different object replaces the one on screen at once. `instant`: no motion
+   * either way and no draw (a death, a restore).
+   */
+  setHeldExamine(hold: HeldExamine | null, instant = false): void {
+    const had = this.examineHeld;
+    if (hold !== null && hold !== this.examineShown) {
+      this.dropExamine();
+      this.examineShown = hold;
+      this.prepareExamine(hold.root);
+      this.examineGroup.add(hold.root);
+    }
+    this.examineHeld = hold;
+    if (instant) {
+      this.examineBlend = hold ? 1 : 0;
+      this.updateExamine(0);
+    } else if (had !== null && hold === null && this.gunOut && this.phase === 'idle' && this.heldKind === null) {
+      // The weapon comes back through its normal draw (the pistol's Take clip) as the object goes down.
+      this.startDraw(this.current);
+    }
+  }
+
+  /** Viewmodel treatment for an examined object, as the guns': drawn after AO, never culled, no shadows, and the
+   *  flashlight's near-field clamp so the beam from the chest does not blow it out. */
+  private prepareExamine(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      o.frustumCulled = false;
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = false;
+      o.receiveShadow = false;
+      o.userData['skipGtao'] = true;
+    });
+    this.limitSpotNearField(root);
+  }
+
+  /** Take the object on screen off the slot and tell its owner. */
+  private dropExamine(): void {
+    const shown = this.examineShown;
+    if (shown === null) return;
+    this.fill.intensity = FILL_INTENSITY;
+    this.examineShown = null;
+    this.examineGroup.remove(shown.root);
+    this.examineGroup.visible = false;
+    this.examineBlend = 0;
+    shown.onLowered?.();
   }
 
   private showHeld(kind: HeldPropKind): void {
@@ -719,7 +812,7 @@ export class Viewmodel {
       if (this.phase === 'idle' && this.gunOut && !drew) this.startDraw(this.current);
     }
 
-    const active = this.d.enabled() && this.heldKind === null;
+    const active = this.d.enabled() && this.heldKind === null && this.examineHeld === null;
     this.holster = approach(this.holster, active ? 0 : 1, dt / 0.25);
     this.heldBlend = approach(this.heldBlend, this.heldKind ? 1 : 0, dt / 0.32);
     this.aimBlend = player.aimBlend;
@@ -776,7 +869,34 @@ export class Viewmodel {
     rig.update(dt);
     this.updatePose(dt);
     this.updateHeldProp();
+    this.updateExamine(dt);
     this.updateFlash(dt);
+  }
+
+  /** The examined object's pose (EXAMINE_POSE): fitted to the live FOV, centred, breathing, no bob or sway. */
+  private updateExamine(dt: number): void {
+    this.examineBlend = approach(this.examineBlend, this.examineHeld ? 1 : 0, dt / EXAMINE_POSE.raise);
+    const shown = this.examineShown;
+    if (shown === null) return;
+    if (this.examineHeld === null && this.examineBlend <= 0.001) {
+      this.dropExamine();
+      return;
+    }
+    this.examineGroup.visible = true;
+    const P = EXAMINE_POSE;
+    // The hands' fill gives way to the object's own light (D1), so the room around it stays as dark as it is.
+    this.fill.intensity = FILL_INTENSITY * (1 - ease(this.examineBlend));
+    const half = Math.tan(THREE.MathUtils.degToRad(this.d.camera.fov) / 2);
+    const dist = THREE.MathUtils.clamp(Math.max(shown.radius / P.fill, shown.reach / P.edge) / half, P.near, P.far);
+    const t = ease(this.examineBlend);
+    // Breath stays while it is held still, a quarter of it with reduced motion; its own phase, as the weapon's stops then.
+    const motion = this.d.reducedMotion() ? 0.25 : 1;
+    this.examineBreath += dt * BREATH_RATE;
+    const b = this.examineBreath;
+    const up = -P.drop * dist * half;
+    const down = -(dist * half + shown.reach * 1.2);
+    this.examineGroup.position.set(Math.sin(b * 0.7) * 0.0006 * motion, lerp(down, up, t) + Math.sin(b) * 0.0015 * motion, -dist);
+    this.examineGroup.rotation.set(lerp(P.pitch, 0, t) + Math.sin(b + 0.8) * 0.004 * motion, Math.sin(b * 0.6) * 0.002 * motion, 0);
   }
 
   private updateHeldProp(): void {
@@ -1242,6 +1362,9 @@ export class Viewmodel {
   /** Detach listeners, remove from scene, and dispose weapon/muzzle GPU resources. */
   dispose(): void {
     this.offFootstep();
+    // The examined object is its owner's to free (its photo textures are shared).
+    this.examineHeld = null;
+    this.dropExamine();
     this.group.removeFromParent();
     const geoms = new Set<THREE.BufferGeometry>();
     const mats = new Set<THREE.Material>();
