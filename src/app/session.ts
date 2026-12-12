@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ENEMY_VARIANT_IDS, type EnemyVariantId } from '../ai/enemyData.ts';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Keymap } from '../data/types/keymap.ts';
+import type { Action, Keymap } from '../data/types/keymap.ts';
 import type { DifficultyId, DifficultyTable } from '../data/types/difficulty.ts';
 import type { ItemTable } from '../data/types/items.ts';
 import type { UiText } from '../data/types/uiText.ts';
@@ -130,6 +130,11 @@ import { SignalLockScreen } from '../ui/signalTerminal.ts';
 import { DocumentScreen } from '../ui/documentScreen.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { ChemOperate } from './chemOperate.ts';
+import { ExamineController, type ExamineKey, type ExamineStepInput } from '../game/examine/controller.ts';
+import { ExamineHeld } from '../render/examine/held.ts';
+import { ExamineVerb } from '../ui/hud/examineVerb.ts';
+import { EXAMINE_SOUNDS } from '../audio/examineSounds.ts';
+import { EXAMINE_OBJECTS } from '../data/examine/index.ts';
 import { resetSpecimenScreenStates, setSpecimenScreenState } from '../world/kit/specimenScreen.ts';
 import { DomOpeningCreditsView, OpeningCredits } from '../ui/openingCredits.ts';
 import { Interactions } from '../actors/interaction.ts';
@@ -2813,6 +2818,99 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       viewmodel?.setHeldProp(item);
     });
     events.on('player:died', () => viewmodel?.setHeldProp(null, true));
+    // Examining an object in the hands (examine-objects D1-D9, task 5.3): `examine:open { object, id? }` (an examinable's
+    // use, or `?examine=` under ?debug) raises it in the viewmodel's slot; its part states live in the save flags (D7).
+    // The controller runs in the loop: `step` before the player's step, `frame` before the player's look.
+    const examineHeld = new ExamineHeld({
+      camera,
+      viewmodel: viewmodel!,
+      baseUrl: import.meta.env.BASE_URL,
+      anisotropy: maxAnisotropy,
+      look: () => ({ sensitivity: settings.get().mouseSensitivity, invertY: settings.get().invertY }),
+    });
+    const examineVerb = new ExamineVerb(uiRoot);
+    let examineSoundsAsked = false;
+    const examine = new ExamineController({
+      stage: examineHeld,
+      flags: () => game.flags,
+      difficulty: () => game.difficulty,
+      say: (line) => say(line) !== null,
+      give: (item) => {
+        inventory.give(item, 'examine');
+      },
+      sound: (s) => {
+        audio.play(EXAMINE_SOUNDS[s], { bus: 'sfx', gain: 0.8 });
+      },
+      control: player.control,
+      setVerb: (verb) => examineVerb.set(verb),
+      focus: (zoom) => {
+        player.focusZoom = zoom;
+      },
+      reducedMotion: () => settings.get().reducedMotion,
+      events,
+    });
+    events.on('examine:open', ({ object, id }) => {
+      if (game.mode !== 'playing' || game.flying || !player.alive) return;
+      // Its foley is in no level's sample plan until an examinable is placed (task 5.4); fetched on first use.
+      if (!examineSoundsAsked) {
+        examineSoundsAsked = true;
+        void audio.loadSamples({ names: Object.values(EXAMINE_SOUNDS), concurrency: 2 });
+      }
+      input?.consumeWheel();
+      examine.open(object, id !== undefined ? { id } : {});
+    });
+    // While examining he sees nothing (D8).
+    events.on('examine:opened', () => {
+      if (level) level.examining = true;
+    });
+    events.on('examine:closed', () => {
+      if (level) level.examining = false;
+    });
+    events.on('player:died', () => examine.close({ instant: true }));
+    events.on('game:restarted', () => examine.close({ instant: true, silent: true }));
+    events.on('level:reset', () => examine.close({ instant: true, silent: true }));
+    // Pause (Esc, Menu, the map) puts it away; leaving to the title drops it.
+    events.on('game:mode', ({ mode }) => {
+      if (mode !== 'playing') examine.close({ instant: mode === 'title', silent: true });
+    });
+    cleanups.push(() => {
+      examine.dispose();
+      examineHeld.dispose();
+      examineVerb.dispose();
+    });
+    /** The step's presses as examining reads them: keyboard and mouse by action, the controller's by button (D3). */
+    const examinePressed = new Set<ExamineKey>();
+    const examineStepInput = (): ExamineStepInput => {
+      const i = input!;
+      examinePressed.clear();
+      const key = (a: Action): boolean => i.wasPressed(a) && !i.controllerWasPressed(a);
+      const pad = (a: Action): boolean => i.controllerWasPressed(a);
+      const add = (on: boolean, k: ExamineKey): void => {
+        if (on) examinePressed.add(k);
+      };
+      add(key('fire') && i.locked, 'fire');
+      add(key('aim'), 'aim');
+      add(key('interact'), 'interact');
+      add(key('pause'), 'pause');
+      add(key('moveForward') || key('moveBack') || key('moveLeft') || key('moveRight'), 'move');
+      add(key('jump'), 'jump');
+      add(key('crouch'), 'crouch');
+      add(key('sprint'), 'sprint');
+      add(key('reload'), 'reload');
+      add(key('weapon1') || key('weapon2') || key('weapon3'), 'weapon');
+      add(key('shove'), 'shove');
+      add(pad('fire'), 'padRT');
+      add(pad('jump'), 'padA');
+      add(pad('crouch'), 'padB');
+      add(pad('aim'), 'padLT');
+      add(pad('shove'), 'padLB');
+      add(pad('interact'), 'padRB');
+      add(pad('pause'), 'padMenu');
+      add(pad('reload'), 'padX');
+      // A stick pushed from rest; one held since before examining does not count until it has been let go.
+      add(pad('moveForward') || pad('moveBack') || pad('moveLeft') || pad('moveRight'), 'padMove');
+      return { pressed: examinePressed, wheel: examine.active ? i.consumeWheel() : 0 };
+    };
     events.on('world:sfx', (ev) => propAudio?.onWorldSfx(ev, camera.position));
     events.on('game:restarted', () => {
       menuMusic.cue(null);
@@ -3517,6 +3615,30 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           if (mode === 'playing') for (const id of give.split(',')) inventory.give(id.trim(), 'debug');
         });
       }
+      // Examine objects under ?debug (examine-objects; rooms place them from task 5.4): `?examine=<object>` opens one once
+      // play starts, the Examine folder opens any of them or clears their saved states, and `window.__examine` drives it.
+      const examineParam = new URLSearchParams(location.search).get('examine');
+      if (examineParam) {
+        let examineOpened = false;
+        events.on('game:mode', ({ mode }) => {
+          if (mode !== 'playing' || examineOpened) return;
+          examineOpened = true;
+          setTimeout(() => events.emit('examine:open', { object: examineParam }), 800);
+        });
+      }
+      const examineFolder = gui.addFolder('Examine');
+      for (const id of Object.keys(EXAMINE_OBJECTS)) examineFolder.add({ open: () => events.emit('examine:open', { object: id }) }, 'open').name(`examine ${id}`);
+      examineFolder.add({ reset: () => {
+        for (const k of Object.keys(game.flags)) if (k.startsWith('examine')) delete game.flags[k];
+      } }, 'reset').name('reset examined states');
+      examineFolder.close();
+      (globalThis as { __examine?: unknown }).__examine = {
+        controller: examine,
+        held: examineHeld,
+        level,
+        open: (object: string) => events.emit('examine:open', { object }),
+        close: () => examine.close(),
+      };
       if (level) {
         const { LevelOverlay, OVERLAY_LAYERS } = await import('../world/levelDebug.ts');
         const overlay = new LevelOverlay(level);
@@ -3688,6 +3810,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           speech!.update(dt);
         }
         simTime += dt;
+        // Examining reads the step's presses before the player does (its control layer keeps him still meanwhile).
+        if (game.mode === 'playing' && !game.flying) examine.step(examineStepInput());
         game.update(dt);
         if (game.mode === 'playing' && !game.flying) {
           transitRide?.update(dt);
@@ -3744,6 +3868,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           scene.environment = roomCaptures.texture;
         }
         tutorials.render();
+        // The held object takes the frame's look delta before the player's look, so none reaches the camera (D3).
+        if (examine.active && game.mode === 'playing' && !game.flying) examine.frame(sceneDt, input!.consumeLook(frameDt));
         game.render(sceneDt);
         // The player's body (D9): after the look and the camera, before the viewmodel. It reads last step's velocity.
         syncPlayerBody();

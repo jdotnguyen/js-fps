@@ -3052,8 +3052,16 @@ export class Level implements World, CaptureHost {
     return { eye, frustum: this.seenFrustum, lights: this.viewLights(), blocked: (a, b) => sightBlocked(this.collision, a, b) };
   }
 
-  /** Is a body (a sphere about `centre`) seen by the player: on screen, in his line of sight and lit (D9)? */
+  /**
+   * The player is examining an object in his hands (examine-objects D8): the session sets it. Meanwhile he sees nothing,
+   * so every scene asking `seen` treats him as looking at no door and no body.
+   */
+  examining = false;
+
+  /** Is a body (a sphere about `centre`) seen by the player: on screen, in his line of sight and lit (D9)? Never while he
+   *  is examining an object (examine-objects D8). */
   seenByPlayer(centre: { x: number; y: number; z: number }, radius: number): boolean {
+    if (this.examining) return false;
     return isSeenByPlayer(this.playerView(), centre, radius);
   }
 

@@ -35,6 +35,18 @@ The examined object is a third held-prop kind, `examine`, whose model is set per
 reusing the lower-weapon, raise-prop path and the viewmodel layer. Its pose is centred and closer than the battery's
 (about 0.42 m ahead, slightly below centre) and it skips bob and sway while held still, so turning reads cleanly; breath
 stays, scaled by reduced motion. A point light parented to the object, on the viewmodel layer only, lights it.
+- *Size and focus (task 5.1):* at the game's 80° vertical FOV, 0.42 m left the capsule about a tenth of the screen tall
+  and the padlock's digits a few pixels. The distance is now fitted per object (`render/examine/fit.ts`): its farthest
+  vertex from the centre at rest fills 46% of half the view height (the object about 40% of the screen tall), unless its
+  farthest vertex over the rest and fully-out poses would then pass 92% of it (the capsule's handle slides 6 cm out, the
+  ID holder's back swings open), which sets the distance instead, so it stays whole in frame in every state and turn.
+  The flat ID holder comes out smaller for it (about a quarter of the height, its width more). The distance follows the
+  live FOV (0.2-0.3 m for the test objects), so every FOV setting gives the same size. While
+  examining the camera also eases to a 1.25x focus zoom (80° to about 68°; `Player.focusZoom`, none with reduced
+  motion): the unseen world narrows a little and the object sits farther back, with less close-up distortion. The
+  hands' fill light fades out meanwhile, and the object's light reaches only just past the object (its range cut,
+  its strength kept), so the room stays as dark as it is. three.js has no per-mesh lights; a wall within about half a
+  metre of the eye catches a trace of it.
 - *Alternative:* a full-screen overlay with its own scene and renderer (like the terminals). Rejected by the user: it
   pauses tension away.
 
@@ -77,6 +89,12 @@ Try `src/render/highlightOverlay.ts` first for the rim on the viewmodel layer; i
 rim added through `onBeforeCompile` to the targeted part's material clone. The glint is the same rim, pulsed and
 whiter, on the part `ExamineLogic.nextPart()` returns (first part on a shortest action path from the current state to an
 untaken take part). Hint period: 20 s without progress on Standard and Survival, 10 s on Story; progress resets it.
+- *Built (task 5.2):* neither path as written. `HighlightOverlay` pushes 15 mm along the normals (more than the 6 mm
+  catch), has only the wayfinding colours and always pulses; an `onBeforeCompile` rim would fight the viewmodel's
+  spot clamp for the program cache key. `render/examine/rim.ts` uses the overlay's technique on the part itself: each
+  of its meshes drawn again as a child copy with an additive fresnel material (edges only for the rim, so a face turned
+  to the eye keeps its wear readable; a pulsed white sheen for the glint). Progress is a new low in the number of
+  actions left to a take, so twisting a dial back and forth does not hold the glint off.
 
 ### D6. Textures and wear maps
 Base textures come from `public/assets/textures/` (`steelBrushed`, `paintDark`, `rubber`, `rustHeavy`, `woodPanel` and so
