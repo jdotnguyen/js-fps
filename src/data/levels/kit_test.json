@@ -103,15 +103,6 @@
      "rot": 0
     },
     {
-     "kit": "wall_panel",
-     "cell": [
-      1,
-      0,
-      3
-     ],
-     "rot": 270
-    },
-    {
      "kit": "floor",
      "cell": [
       1,
@@ -193,7 +184,13 @@
      "params": {
       "wall": true
      }
-    }
+    },
+    { "kit": "desk", "pos": [4.2, 0, 11.4], "rot": 0 }
+   ],
+   "examinables": [
+    { "id": "table_id_holder", "object": "id_holder", "pos": [3.7, 0.783, 11.4], "yaw": 12, "pitch": -90 },
+    { "id": "table_capsule", "object": "release_capsule", "pos": [4.2, 0.802, 11.4], "yaw": -20, "roll": 90 },
+    { "id": "table_padlock", "object": "padlock3", "pos": [4.7, 0.789, 11.4], "yaw": 8, "pitch": -90 }
    ],
    "lights": [
     {
@@ -518,6 +515,25 @@
      "pattern": "steady"
     }
    ]
+  },
+  {
+   "id": "R06",
+   "name": "Equipment closet",
+   "area": "prep",
+   "atmosphere": { "reverb": "small_office" },
+   "pieces": [
+    { "kit": "floor", "cell": [2, 0, 3] },
+    { "kit": "ceiling", "cell": [2, 0, 3] },
+    { "kit": "wall_panel", "cell": [2, 0, 3], "rot": 0 },
+    { "kit": "wall_panel", "cell": [2, 0, 3], "rot": 180 },
+    { "kit": "wall_panel", "cell": [2, 0, 3], "rot": 270 }
+   ],
+   "props": [
+    { "kit": "crate", "pos": [8.4, 0, 11.4], "rot": 30 }
+   ],
+   "lights": [
+    { "slot": "auto", "pattern": "steady" }
+   ]
   }
  ],
  "doors": [
@@ -577,6 +593,15 @@
    "rot": 270,
    "state": "closed",
    "access": { "sealed": true, "text": "lockdown" }
+  },
+  {
+   "id": "D5",
+   "kit": "bulkhead",
+   "between": ["R01", "R06"],
+   "cell": [1, 0, 3],
+   "rot": 270,
+   "state": "closed",
+   "access": { "requires": "ops_release" }
   }
  ],
  "vents": [

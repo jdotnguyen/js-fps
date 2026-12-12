@@ -412,3 +412,39 @@ Measured on 2026-12-11 with a scripted run (headless, d3d11): from her door open
 - The tank in the middle blocks a straight walk east from the west door, as cover is meant to.
 - Going down in this solo level shows "Wait for the medic" with no medic, as in Episode 2's freight storage; bleeding out ends in the restart. That is the game's solo rule, not this test's.
 - Her lines play from her head, out of sight and 8 m or more away: listen that they read as coming from round the ring.
+
+## Examine objects (openspec `examine-objects`)
+
+Use `?level=kit_test&debug&slot=scratch&enemies=shambler:2`. The Prep room (where you start) has a desk against its east
+side, at about x 4.2, z 11.4 (a few steps north-east of the start), with three small objects on it: an ID holder, a
+release capsule and a combination padlock. Walk up and look at one: the prompt reads "Examine ...". A door in the east
+wall beside the desk (D5) opens into an Equipment closet and needs the Door Release. The sandbox (`/sandbox/examine.html`
+on your own dev server) shows the same objects without the level.
+
+What to try:
+
+- E raises the object in your hands: the weapon lowers, the object turns toward you, the world copy on the desk
+  disappears, and the screen eases in a little. Mouse or the right stick turns it (a trackball about its own middle),
+  the wheel or LB/RB twists what the dot is on, a click or A acts on it. Aim (right click, LT), E, B, Esc or a move puts
+  it away; looking at the desk copy and pressing E picks it up again with the same state.
+- The shamblers keep coming while you hold an object and hit you as usual (holding gives no cover), so put it away
+  when one is close: aim, E or a move does it at once. Examining only makes scenes that ask "does Jay see this?"
+  (Priya's door choice, swap-unseen props, the Stalker) answer no.
+- ID holder: the stud is on the back, so turn the card over. With the back facing you the stud sits about a seventh of the
+  screen's height off the dot; judge whether it is easy to bring under the dot. The dot's tolerance (about 3% of the
+  screen's height) should help but a steep turn is still needed. Press it, open the back, take the key.
+- Capsule: turn it so the worn cap faces you and the notice line plays with its clue words in yellow ("right there"); the
+  cap then turns to its fifth notch with the wheel, the catch presses, the handle slides, the release can be taken. Taking
+  it gives the Door Release.
+- Padlock: the three dials turn with the wheel; the combination is 3, 7, 1. A wrong set does nothing; the right one opens the shackle.
+- Reading it in the dark: each object has its own faint light and a rim on the part the dot is on. Check that the part
+  you can act on is clear in the dark, with the flashlight on and off, and that the verb label (PRESS, TWIST, SLIDE,
+  TAKE) matches what the part does.
+- Glint: leave a part alone for about 20 s (10 s on Story difficulty, set in the sandbox with the Story switch) and the next
+  step glints. It should read as a hint, not a prompt.
+- Door D5: go to it before and after taking the release. Before, it shows the access hint; after, E opens it into the closet.
+- Save and restore: solve half of one object (press the ID holder's stud, or turn the capsule's cap and press its
+  catch), walk through the checkpoint in the room or call `game.reachCheckpoint` from the console, do more, then die or
+  use the debug restart. The half-solved state comes back: the desk copy shows it, and picking the object up again
+  starts from it. Solved objects are no longer offered at all.
+- With `?debug`, the Examine folder opens any object anywhere (`?examine=id_holder`) without the table.

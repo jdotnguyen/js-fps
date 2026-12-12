@@ -9,7 +9,7 @@ const kits: KitIds = {
   structure: new Set(level.rooms.flatMap((r) => r.pieces.map((p) => p.kit))),
   prop: new Set(level.rooms.flatMap((r) => (r.props ?? []).map((p) => p.kit))),
 };
-const check = (raw: unknown): LevelData => validate(levelValidator(kits, { items: new Set(['card_l2', 'vent_driver']) }), raw, 'kit_test');
+const check = (raw: unknown): LevelData => validate(levelValidator(kits, { items: new Set(['card_l2', 'vent_driver', 'ops_release']) }), raw, 'kit_test');
 
 /** kit_test with R01's capture point set to `p`. R01 holds cell [0, 0, 3]: x -2..2, z 10..14. */
 const withCapture = (p: [number, number, number]): Record<string, any> => {

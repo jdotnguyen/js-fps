@@ -62,15 +62,15 @@ test('doors leave a 2 m gap in both rooms\' outlines', () => {
   assert.equal(len(g.gap), 2);
   const model = buildMapModel(level);
   const r01 = model.rooms.find((r) => r.id === 'R01')!;
-  // R01 is 8 x 8 with one door (D1): 32 m of wall minus a 2 m gap.
-  assert.equal(perimeter(r01.edges), 30);
+  // R01 is 8 x 8 with two doors (D1, and D5 to the equipment closet): 32 m of wall minus two 2 m gaps.
+  assert.equal(perimeter(r01.edges), 28);
   const west = doorGap({ cell: [1, 0, 0], rot: 270 });
   assert.deepEqual(west.center.map((v) => Math.round(v * 1e6) / 1e6), [6, 0]);
 });
 
 test('kit_test model: rooms, gates, vents and areas', () => {
   const m = buildMapModel(level);
-  assert.deepEqual(m.rooms.map((r) => r.id), ['R01', 'R02', 'R03', 'R05', 'R04']);
+  assert.deepEqual(m.rooms.map((r) => r.id), ['R01', 'R02', 'R03', 'R05', 'R04', 'R06']);
   const d3 = m.doors.find((d) => d.id === 'D3')!;
   assert.equal(d3.gate, 'item');
   assert.equal(d3.requires, 'card_l2');
@@ -153,7 +153,7 @@ const kits: KitIds = {
   structure: new Set(level.rooms.flatMap((r) => r.pieces.map((p) => p.kit))),
   prop: new Set(level.rooms.flatMap((r) => (r.props ?? []).map((p) => p.kit))),
 };
-const check = (raw: unknown): LevelData => validate(levelValidator(kits, { items: new Set(['card_l2', 'vent_driver']) }), raw, 'kit_test');
+const check = (raw: unknown): LevelData => validate(levelValidator(kits, { items: new Set(['card_l2', 'vent_driver', 'ops_release']) }), raw, 'kit_test');
 
 test('kit_test validates with areas, a hidden room, a map station and supplies', () => {
   const lv = check(kitTest);
