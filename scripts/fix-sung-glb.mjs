@@ -1,224 +1,56 @@
-// Prepares the Sketchfab "Construction Worker In Safety Gear" GLB (restore50, CC-BY 4.0) for bodyModel.ts (ADR-0026).
-//   node scripts/fix-sung-glb.mjs <source.glb> [public/assets/models/squad/sung.glb]
-// The source is an unrigged 17 MB photogrammetry-style scan: 3 mesh chunks (~222k triangles), KHR_texture_transform on 5
-// identical UV sets, 4 1024 px PNG textures, a bent left arm, and a long rolled blueprint tube in the right hand.
-// What it does (17 MB -> ~0.7 MB):
-//   - bakes the node transforms into Y-up metres with feet at y = 0, facing +Z, and bakes KHR_texture_transform into TEXCOORD_0;
-//   - welds the 3 chunks by (position, UV), trims the protruding ends of the blueprint tube outside the right glove and caps the two openings;
-//   - decimates to TARGET_TRIS with meshoptimizer's simplifier (preserving UV seams);
-//   - builds a Mixamo-named skeleton from the J table below (measured off the scan) and computes smooth skin weights + jaw mask;
-//     bodyModel.ts then straightens the bent left arm and legs from those bones like any rigged model;
-//   - drops TANGENT, unused UV sets, metallicRoughness and emissive textures (bodyModel.ts only uses baseColor and normalMap),
-//     and re-encodes the colour (1024 px) and normal (512 px) textures as JPEG.
-// Uses ImageMagick (`magick`/`convert`) when available, falling back to Windows System.Drawing via PowerShell.
-import fs from 'node:fs';
-import path from 'node:path';
-import os from 'node:os';
-import { execFileSync } from 'node:child_process';
-import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
+// Builds Sung from restore50's Construction Worker In Safety Gear (CC BY 4.0).
+// node scripts/fix-sung-glb.mjs "construction-worker-in-safety-gear/source/Construction Worker in Safety Gear.glb" [out.glb]
+// Use the original Sketchfab download (one mesh with TRS, 222,507 triangles).
+// Requires ImageMagick. Keep the bind skeleton so bodyModel.ts straightens the raised left arm as before.
+import { bakeScan, capHoles, decimate, decodeImage, dropIslands, encodeWebp, labelArms, packBody, readGlb,
+  removeTriangles, smooth, skinScan, splitArms, vertexColors } from './lib/scan-body.mjs';
+import cast from '../src/data/cast/sung/body.json' with { type: 'json' };
 
 const [src, dst = 'public/assets/models/squad/sung.glb'] = process.argv.slice(2);
 if (!src) throw new Error('usage: node scripts/fix-sung-glb.mjs <source.glb> [out.glb]');
-const TARGET_TRIS = Number(process.env.TARGET_TRIS ?? 16000);
+const glb = readGlb(src);
+const mat = glb.j.materials[0];
+const colorPng = glb.imageBytes(mat.pbrMetallicRoughness.baseColorTexture.index);
+const normalPng = glb.imageBytes(mat.normalTexture.index);
+const texture = decodeImage(colorPng);
+const mesh = bakeScan(glb);
 
-// ------------------------------------------------------------------ read
-const d = fs.readFileSync(src);
-const jsonLen = d.readUInt32LE(12);
-const j = JSON.parse(d.subarray(20, 20 + jsonLen).toString('utf8'));
-const bin = d.subarray(20 + jsonLen + 8);
-const COMP = { 5121: [1, 'getUint8'], 5123: [2, 'getUint16'], 5125: [4, 'getUint32'], 5126: [4, 'getFloat32'] };
-const NCOMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
-const dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
-function read(ai) {
-  const a = j.accessors[ai];
-  const bv = j.bufferViews[a.bufferView];
-  const [size, fn] = COMP[a.componentType];
-  const n = NCOMP[a.type];
-  const stride = bv.byteStride ?? size * n;
-  const base = (bv.byteOffset ?? 0) + (a.byteOffset ?? 0);
-  const out = new (a.componentType === 5126 ? Float32Array : Uint32Array)(a.count * n);
-  for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) out[i * n + k] = dv[fn](base + i * stride + k * size, true);
-  return out;
-}
-
-// node world matrices (column-major)
-const mul = (a, b) => {
-  const o = new Array(16).fill(0);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-  return o;
-};
-const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-const parent = new Map();
-j.nodes.forEach((n, i) => (n.children ?? []).forEach((c) => parent.set(c, i)));
-const world = (i) => {
-  let m = j.nodes[i].matrix ?? I4;
-  for (let p = parent.get(i); p !== undefined; p = parent.get(p)) m = mul(j.nodes[p].matrix ?? I4, m);
-  return m;
-};
-
-// KHR_texture_transform on baseColorTexture (all textures share the same transform)
-const tt = j.materials[0].pbrMetallicRoughness.baseColorTexture.extensions?.KHR_texture_transform;
-const [uOff, vOff] = tt?.offset ?? [0, 0];
-const [uScale, vScale] = tt?.scale ?? [1, 1];
-
-// ------------------------------------------------------------------ weld chunks & bake transforms
-// Find minY so feet sit on y = 0.
-let minY = Infinity;
-for (const [ni, node] of j.nodes.entries()) {
-  if (node.mesh === undefined) continue;
-  const m = world(ni);
-  const pos = read(j.meshes[node.mesh].primitives[0].attributes.POSITION);
-  for (let v = 0; v < pos.length / 3; v++) {
-    const wy = m[1] * pos[v * 3] + m[5] * pos[v * 3 + 1] + m[9] * pos[v * 3 + 2] + m[13];
-    if (wy < minY) minY = wy;
-  }
-}
-
-const vertMap = new Map();
-let P = [], N = [], UV = [];
-let tris = [];
-for (const [ni, node] of j.nodes.entries()) {
-  if (node.mesh === undefined) continue;
-  const prim = j.meshes[node.mesh].primitives[0];
-  const m = world(ni);
-  const pos = read(prim.attributes.POSITION);
-  const nor = read(prim.attributes.NORMAL);
-  const uv = read(prim.attributes.TEXCOORD_0);
-  const idx = read(prim.indices);
-  const remap = new Int32Array(pos.length / 3).fill(-1);
-  const vertex = (v) => {
-    if (remap[v] >= 0) return remap[v];
-    const u = uv[v * 2] * uScale + uOff;
-    const w = uv[v * 2 + 1] * vScale + vOff;
-    const key = `${pos[v * 3]},${pos[v * 3 + 1]},${pos[v * 3 + 2]}|${u.toFixed(5)},${w.toFixed(5)}`;
-    let id = vertMap.get(key);
-    if (id === undefined) {
-      id = P.length / 3;
-      vertMap.set(key, id);
-      const [x, y, z] = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
-      P.push(
-        m[0] * x + m[4] * y + m[8] * z + m[12],
-        m[1] * x + m[5] * y + m[9] * z + m[13] - minY,
-        m[2] * x + m[6] * y + m[10] * z + m[14],
-      );
-      const [nx, ny, nz] = [nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]];
-      const wx = m[0] * nx + m[4] * ny + m[8] * nz, wy = m[1] * nx + m[5] * ny + m[9] * nz, wz = m[2] * nx + m[6] * ny + m[10] * nz;
-      const l = Math.hypot(wx, wy, wz) || 1;
-      N.push(wx / l, wy / l, wz / l);
-      UV.push(u, w);
-    }
-    remap[v] = id;
-    return id;
-  };
-  for (let t = 0; t < idx.length; t += 3) {
-    const a = vertex(idx[t]), b = vertex(idx[t + 1]), c = vertex(idx[t + 2]);
-    if (a !== b && b !== c && a !== c) tris.push(a, b, c);
-  }
-}
-vertMap.clear();
-console.log(`merged: ${P.length / 3} vertices, ${tris.length / 3} triangles`);
-
-// ------------------------------------------------------------------ trim protruding blueprint tube & cap openings
+// The hollow rolled plan passes through the right glove. Trim the protruding ends and
+// remove the detached inside wall too, or it will follow the hip as the glove moves.
 {
-  const A = [-0.3437, 0.9466, -0.3618];
-  const u = [0.2506, -0.262, 0.932];
-  const isTube = new Uint8Array(P.length / 3);
-  for (let v = 0; v < P.length / 3; v++) {
-    const dx = P[v * 3] - A[0], dy = P[v * 3 + 1] - A[1], dz = P[v * 3 + 2] - A[2];
-    const t = dx * u[0] + dy * u[1] + dz * u[2];
-    if (t >= 0.315 && t <= 0.46) continue;
-    const r = Math.hypot(dx - t * u[0], dy - t * u[1], dz - t * u[2]);
-    if (r < 0.038) isTube[v] = 1;
+  const { P } = mesh;
+  const tubeCoordinates = (i) => {
+    const x = P[i] + 0.3437, y = P[i + 1] - 0.9466, z = P[i + 2] + 0.3618;
+    const t = x * 0.2506 - y * 0.262 + z * 0.932;
+    const r = Math.hypot(x - t * 0.2506, y + t * 0.262, z - t * 0.932);
+    return { t, r };
+  };
+  const tube = new Uint8Array(P.length / 3);
+  for (let v = 0; v < tube.length; v++) {
+    const { r, t } = tubeCoordinates(v * 3);
+    if (r < 0.038 && (t < 0.315 || t > 0.46)) tube[v] = 1;
   }
-  const kept = [];
-  const cutEdges = new Set();
-  const ek = (a, b) => a * 1000000 + b;
-  for (let t = 0; t < tris.length; t += 3) {
-    const a = tris[t], b = tris[t + 1], c = tris[t + 2];
-    if (isTube[a] || isTube[b] || isTube[c]) {
-      cutEdges.add(ek(a, b)); cutEdges.add(ek(b, c)); cutEdges.add(ek(c, a));
-      continue;
-    }
-    kept.push(a, b, c);
+  const cut = removeTriangles(mesh, (a, b, c) => tube[a] || tube[b] || tube[c], 'tube');
+  dropIslands(mesh, ({ count, max }) => max[0] < -0.1 && count < 5000);
+  capHoles(mesh, cut);
+
+  // Recess the two ends of the grip into the fist. The scanned fingers curl over the
+  // opening, so keep the outline and soften the lip as it turns into the palm.
+  for (let i = 0; i < P.length; i += 3) {
+    const { r, t } = tubeCoordinates(i);
+    if (r >= 0.046 || t < 0.3 || t > 0.47) continue;
+    const inset = 0.021 * smooth(0.046, 0.012, r) * (smooth(0.37, 0.315, t) - smooth(0.40, 0.46, t));
+    P[i] += 0.2506 * inset;
+    P[i + 1] -= 0.262 * inset;
+    P[i + 2] += 0.932 * inset;
   }
-  // Only cap boundary edges that bordered a removed tube triangle.
-  const nextOf = new Map();
-  for (let t = 0; t < kept.length; t += 3) {
-    const e = [[kept[t], kept[t + 1]], [kept[t + 1], kept[t + 2]], [kept[t + 2], kept[t]]];
-    for (const [a, b] of e) {
-      if (cutEdges.has(ek(b, a))) nextOf.set(a, b);
-    }
-  }
-  const visited = new Set();
-  let caps = 0;
-  for (const start of nextOf.keys()) {
-    if (visited.has(start)) continue;
-    const loop = [];
-    let cur = start;
-    while (cur !== undefined && !visited.has(cur)) {
-      visited.add(cur);
-      loop.push(cur);
-      cur = nextOf.get(cur);
-    }
-    if (loop.length < 3 || cur !== start) continue;
-    let cx = 0, cy = 0, cz = 0;
-    for (const v of loop) { cx += P[v * 3]; cy += P[v * 3 + 1]; cz += P[v * 3 + 2]; }
-    cx /= loop.length; cy /= loop.length; cz /= loop.length;
-    // Outward normal along -u (back cut) or +u (front cut)
-    const proj = (cx - A[0]) * u[0] + (cy - A[1]) * u[1] + (cz - A[2]) * u[2];
-    const sign = proj < 0.39 ? -1 : 1;
-    const cid = P.length / 3;
-    P.push(cx, cy, cz);
-    N.push(u[0] * sign, u[1] * sign, u[2] * sign);
-    // Borrow UV from the boundary loop so the cap blends with the surrounding glove/cuff texture.
-    UV.push(UV[loop[0] * 2], UV[loop[0] * 2 + 1]);
-    for (let i = 0; i < loop.length; i++) {
-      const a = loop[i], b = loop[(i + 1) % loop.length];
-      // Boundary edge is a -> b in kept triangles, so reverse (b -> a -> cid) maintains outward winding.
-      kept.push(b, a, cid);
-    }
-    caps++;
-  }
-  // Compact unused vertices before simplification.
-  const remap = new Int32Array(P.length / 3).fill(-1);
-  const nP = [], nN = [], nUV = [];
-  for (let i = 0; i < kept.length; i++) {
-    const v = kept[i];
-    if (remap[v] < 0) {
-      remap[v] = nP.length / 3;
-      nP.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
-      nN.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
-      nUV.push(UV[v * 2], UV[v * 2 + 1]);
-    }
-    kept[i] = remap[v];
-  }
-  P = nP; N = nN; UV = nUV; tris = kept;
-  console.log(`trimmed tube (${caps} caps): ${P.length / 3} vertices, ${tris.length / 3} triangles`);
 }
 
-// ------------------------------------------------------------------ decimate
-await MeshoptSimplifier.ready;
-const pos0 = new Float32Array(P);
-const [simp, err] = MeshoptSimplifier.simplify(new Uint32Array(tris), pos0, 3, TARGET_TRIS * 3, 0.1);
-console.log(`simplified: ${simp.length / 3} triangles (error ${err.toFixed(5)})`);
-
-// Compact surviving vertices
-const used = new Int32Array(P.length / 3).fill(-1);
-const pos = [], nor = [], uv = [];
-const indices = [];
-for (let i = 0; i < simp.length; i++) {
-  const v = simp[i];
-  if (used[v] < 0) {
-    used[v] = pos.length / 3;
-    pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
-    nor.push(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
-    uv.push(UV[v * 2], UV[v * 2 + 1]);
-  }
-  indices.push(used[v]);
-}
-const count = pos.length / 3;
-console.log(`rebuilt: ${count} vertices`);
-if (count > 65535) throw new Error('too many vertices for u16 indices: ' + count);
+const body = await decimate(mesh, [
+  { name: 'right arm', test: (x, y) => x < -0.145 && y > 0.77 && y < 1.45, error: 0.0008 },
+  { name: 'face', test: (x, y, z) => y > 1.54 && y < 1.79 && Math.abs(x) < 0.14 && z > -0.22, error: 0.00048 },
+  { name: 'rest', test: () => true, error: 0.00112 },
+]);
 
 // ------------------------------------------------------------------ skeleton (metres, Y up, facing +Z; left is +X)
 // Measured off the scan (height 1.90 m including hard hat). Hips are level in Z so bodyModel's yaw is 0.
@@ -283,213 +115,160 @@ const BONES = {
   RightToeBase: ['RightFoot', 'RightToeEnd', 0.06],
   RightToeEnd: ['RightToeBase', null, 0.04],
 };
-const names = Object.keys(BONES).filter((n) => !n.endsWith('ToeEnd') && n !== 'JawEnd');
-const boneIndex = new Map(names.map((n, i) => [n, i]));
-const segment = (n) => {
-  const [, end] = BONES[n];
-  const a = J[n];
-  if (end) return [a, J[end]];
-  const p = J[BONES[n][0]];
-  const dv = [a[0] - p[0], a[1] - p[1], a[2] - p[2]];
-  const l = Math.hypot(...dv) || 1;
-  return [a, [a[0] + (dv[0] / l) * 0.07, a[1] + (dv[1] / l) * 0.07, a[2] + (dv[2] / l) * 0.07]];
-};
-const segs = names.map(segment);
-const rad = names.map((n) => BONES[n][2]);
-const distToSegment = (x, y, z, [a, b]) => {
-  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (y - a[1]) * ab[1] + (z - a[2]) * ab[2]) / (ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || 1)));
-  return Math.hypot(x - (a[0] + ab[0] * t), y - (a[1] + ab[1] * t), z - (a[2] + ab[2] * t));
-};
 
-// ------------------------------------------------------------------ skin weights
-const NB = names.length;
-const weldKey = new Map();
-const weldOf = new Int32Array(count);
-for (let v = 0; v < count; v++) {
-  const key = `${pos[v * 3].toFixed(5)},${pos[v * 3 + 1].toFixed(5)},${pos[v * 3 + 2].toFixed(5)}`;
-  let w = weldKey.get(key);
-  if (w === undefined) { w = weldKey.size; weldKey.set(key, w); }
-  weldOf[v] = w;
-}
-const nW = weldKey.size;
-const wPos = new Float32Array(nW * 3);
-for (let v = 0; v < count; v++) wPos.set(pos.slice(v * 3, v * 3 + 3), weldOf[v] * 3);
-let W = new Float32Array(nW * NB);
-const SHARP = Number(process.env.SHARP ?? 8);
-// Keep the raised left forearm/hand from pulling torso/head vertices and vice versa: torso vertices (x < 0.195 and z < 0.02)
-// get a penalty against LeftForeArm/LeftHand; left hand vertices (x > 0.19 and z > 0.02) get a penalty against torso/head.
-const leftDistal = new Set([boneIndex.get('LeftForeArm'), boneIndex.get('LeftHand'), boneIndex.get('LeftHandMiddle1')]);
-const torsoHead = new Set([boneIndex.get('Hips'), boneIndex.get('Spine'), boneIndex.get('Spine1'), boneIndex.get('Neck'), boneIndex.get('Head'), boneIndex.get('Jaw')]);
-const rightArmBones = new Set([boneIndex.get('RightArm'), boneIndex.get('RightForeArm'), boneIndex.get('RightHand'), boneIndex.get('RightHandMiddle1')]);
-for (let w = 0; w < nW; w++) {
-  const x = wPos[w * 3], y = wPos[w * 3 + 1], z = wPos[w * 3 + 2];
-  const s = segs.map((sg, b) => {
-    let score = distToSegment(x, y, z, sg) / rad[b];
-    if (x < 0.19 && z < 0.03 && leftDistal.has(b)) score += 3;
-    if (x > 0.21 && z > 0.02 && torsoHead.has(b)) score += 3;
-    // Keep right thigh/hip from grabbing right hand/forearm and vice versa
-    if (x > -0.185 && rightArmBones.has(b)) score += 2;
-    if (x < -0.21 && y < 1.15 && (b === boneIndex.get('Hips') || b === boneIndex.get('RightUpLeg'))) score += 2;
-    return score;
-  });
-  const best = Math.min(...s);
-  let sum = 0;
-  for (let b = 0; b < NB; b++) { const e = Math.exp(-(s[b] - best) * SHARP); W[w * NB + b] = e; sum += e; }
-  for (let b = 0; b < NB; b++) W[w * NB + b] /= sum;
-}
-// Laplacian smoothing over mesh edges
-const nbrs = Array.from({ length: nW }, () => new Set());
-for (let t = 0; t < indices.length; t += 3) {
-  const a = weldOf[indices[t]], b = weldOf[indices[t + 1]], c = weldOf[indices[t + 2]];
-  nbrs[a].add(b).add(c); nbrs[b].add(a).add(c); nbrs[c].add(a).add(b);
-}
-for (let it = 0; it < 4; it++) {
-  const next = new Float32Array(W.length);
-  for (let w = 0; w < nW; w++) {
-    const ns = [...nbrs[w]];
-    for (let b = 0; b < NB; b++) {
-      let s = 0;
-      for (const o of ns) s += W[o * NB + b];
-      next[w * NB + b] = ns.length ? 0.5 * W[w * NB + b] + 0.5 * (s / ns.length) : W[w * NB + b];
+// The raised left wrist passes close to the face. Keep the original separation by depth.
+const adjust = (x, y, z, bone) => {
+  if (x < 0.19 && z < 0.03 && /^Left(ForeArm|Hand)/.test(bone)) return 3;
+  if (x > 0.21 && z > 0.02 && /^(Hips|Spine1?|Neck|Head|Jaw)$/.test(bone)) return 3;
+  return 0;
+};
+const colors = vertexColors(texture, body.uv);
+// The bare forearm and vest are separated by a narrow gap below the sleeve. At
+// elbow height the two sides overlap in X, so use their opposing surface normals.
+// Above the contact, follow the edge of the orange vest against the charcoal sleeve.
+const rightArm = (x, y, z, [r, g], t) => {
+  if (x > -0.12 || y < 0.76 || y > 1.55) return 0;
+  if (y < 1.19) return x < -0.213 || (y < 0.98 && x < -0.17 && z > -0.075) ? 2 : 0;
+  if (y < 1.265) {
+    if (x < -0.215) return 2;
+    if (x > -0.175 || z < -0.189 || z > -0.065) return 0;
+    const nx = [0, 1, 2].reduce((sum, i) => sum + body.nor[body.indices[3 * t + i] * 3], 0);
+    return nx > 0 ? 2 : 0;
+  }
+  return x < -0.16 && z > -0.25 && z < 0 && r < 1.9 * g ? 2 : 0;
+};
+const labels = labelArms(body, { J, BONES, color: colors, override: rightArm });
+const arms = splitArms(body, labels, {
+  armpitY: { Left: 0, Right: 1.38 }, blend: 0.06,
+  torsoAxis: [J.Spine1[0], J.Spine1[2]], band: 0, sleeveAxis: { Right: [-0.245, -0.135] },
+});
+
+// Donor squares inside the scan's shirt, vest, arm and glove UV islands (centre and
+// extent in the original 2048 px atlas). The normal and colour maps share this layout.
+// Project across each seam in the plane of the patch so both maps retain their detail.
+function dressRepairs() {
+  const { pos, nor, uv, indices } = body;
+  const shirt = [846, 551, 50], orange = [99, 1644, 98], leather = [1330, 1450, 54], skin = [1318, 1331, 66];
+  const lower = [460, 1.081], upper = [460, 1.226];
+  const originalCount = pos.length / 3;
+  const copy = new Map();
+  const labels2 = [...arms.labelOf], pieces2 = [...arms.pieceOf];
+  for (let i = 0; i < indices.length; i += 3) {
+    const tri = indices.slice(i, i + 3);
+    const [x, y, z] = [0, 1, 2].map((j) => tri.reduce((s, v) => s + pos[v * 3 + j] / 3, 0));
+    const cap = arms.capLabel[i / 3 - arms.capStart];
+    const onArm = (cap ?? labels[i / 3]) === 2;
+    let sample;
+    if (cap !== undefined) sample = onArm ? (y > 1.31 ? shirt : skin) : orange;
+    if (onArm && y < 0.92 && y > 0.76 && (z < -0.020 || z > 0.016) &&
+        (tri.some((v) => colors[v * 3 + 2] > 0.27) ||
+          Math.hypot(x + 0.265, y - 0.865, z + 0.06) < 0.055 ||
+          Math.hypot(x + 0.23, y - 0.825, z - 0.06) < 0.044)) sample = leather;
+    if (onArm && x > -0.230 && y > 1.01 && y < 1.295 && z < -0.05 && z > -0.184 &&
+        tri.some((v) => nor[v * 3] > 0.75)) sample = skin;
+    // The vest scan picked up skin colour and shadow behind the arm. Continue
+    // both tape stripes across that area using a clean section of the same tape.
+    if (!onArm && x < -0.154 && y > 1.012 && y < 1.40 && z > -0.244 && z < -0.043) {
+      if (y > 1.255) sample = orange;
+      else if (z > -0.186 && z < -0.054) sample = y > 1.15 ? upper : lower;
+    }
+    if (onArm && x > -0.231 && y > 1.31 && y < 1.43 && z > -0.258 && z < -0.036 &&
+        tri.some((v) => colors[3 * v] > 0.5)) sample = shirt;
+    if (!sample) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = tri[k], j = v * 3;
+      const key = v + '/' + sample[0] + '/' + sample[1];
+      if (!copy.has(key)) {
+        const [u, w, size] = sample;
+        const glove = sample === leather;
+        const a = glove ? (pos[j] + 0.25) / 0.18 : (pos[j + 2] + 0.145) / 0.26;
+        const b = glove ? (0.84 - pos[j + 1]) / 0.19 : sample === skin ? (1.165 - pos[j + 1]) / 0.415 : (1.35 - pos[j + 1]) / 0.19;
+        copy.set(key, pos.length / 3);
+        pos.push(...pos.slice(j, j + 3));
+        nor.push(...nor.slice(j, j + 3));
+        if (sample === lower || sample === upper) {
+          const offset = (pos[j + 2] + 0.125) * 380;
+          const along = Math.max(-50, Math.min(71, (w - pos[j + 1]) * 1180));
+          uv.push((u + offset) / 2048, (1896 - 0.19 * offset + along) / 2048);
+        } else {
+          const clamp = (t) => Math.max(-0.48, Math.min(0.48, t));
+          uv.push((u + size * clamp(a)) / 2048, (w + size * clamp(b)) / 2048);
+        }
+        labels2.push(arms.labelOf[v]);
+        pieces2.push(arms.pieceOf[v]);
+      }
+      indices[i + k] = copy.get(key);
     }
   }
-  W = next;
-}
-// Jaw mask applied after smoothing: lower front of the face (below mouth line y = 1.625, above throat y = 1.56, in front of hinge).
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const JAW = { mouthY: 1.625, chinY: 1.565, hingeZ: J.Jaw[2], cx: J.Jaw[0] };
-const jawMask = (x, y, z) =>
-  smooth(JAW.mouthY + 0.015, JAW.mouthY - 0.01, y) * smooth(JAW.chinY - 0.03, JAW.chinY + 0.005, y) *
-  smooth(JAW.hingeZ + 0.03, JAW.hingeZ + 0.075, z) * smooth(0.085, 0.05, Math.abs(x - JAW.cx));
-const jawB = boneIndex.get('Jaw');
-for (let w = 0; w < nW; w++) {
-  const m = jawMask(wPos[w * 3], wPos[w * 3 + 1], wPos[w * 3 + 2]);
-  if (m <= 0) continue;
-  for (let b = 0; b < NB; b++) W[w * NB + b] *= 1 - m;
-  W[w * NB + jawB] += m;
-}
-// Keep top 4 bones per vertex, renormalised to u16
-const joints = new Uint8Array(count * 4);
-const weights = new Uint16Array(count * 4);
-for (let v = 0; v < count; v++) {
-  const w = weldOf[v];
-  const top = Array.from({ length: NB }, (_, b) => [b, W[w * NB + b]]).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const sum = top.reduce((s, t) => s + t[1], 0) || 1;
-  const q = top.map((t) => Math.round((t[1] / sum) * 65535));
-  q[0] += 65535 - q.reduce((s, x) => s + x, 0);
-  top.forEach((t, k) => { joints[v * 4 + k] = t[0]; weights[v * 4 + k] = q[k]; });
-}
-
-// ------------------------------------------------------------------ nodes
-const nodes = names.map((n) => {
-  const p = BONES[n][0];
-  const o = p ? J[p] : [0, 0, 0];
-  return { name: n, translation: J[n].map((x, k) => +(x - o[k]).toFixed(6)) };
-});
-names.forEach((n, i) => { const p = BONES[n][0]; if (p) (nodes[boneIndex.get(p)].children ??= []).push(i); });
-const meshNode = nodes.length;
-nodes.push({ name: 'Sung', mesh: 0, skin: 0 });
-const ibm = new Float32Array(NB * 16);
-names.forEach((n, i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[n][0], -J[n][1], -J[n][2], 1], i * 16));
-
-// ------------------------------------------------------------------ textures
-function encodeJpeg(pngBytes, maxDim, quality) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sung-'));
-  const inp = path.join(tmp, 'in.png');
-  const out = path.join(tmp, 'out.jpg');
-  fs.writeFileSync(inp, pngBytes);
-  try {
-    // Try ImageMagick first (Linux/macOS or Windows with ImageMagick installed)
-    const cmd = process.platform === 'win32' ? 'magick' : 'convert';
-    execFileSync(cmd, [inp, '-resize', `${maxDim}x${maxDim}>`, '-quality', String(quality), '-sampling-factor', quality >= 90 ? '4:4:4' : '4:2:0', '-strip', out], { stdio: 'ignore' });
-  } catch {
-    if (process.platform !== 'win32') throw new Error('ImageMagick (convert) is required to re-encode textures');
-    // Fallback to .NET System.Drawing on Windows
-    const ps = `
-Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile('${inp.replace(/'/g, "''")}')
-$w = [Math]::Min($src.Width, ${maxDim})
-$h = [Math]::Min($src.Height, ${maxDim})
-$bmp = New-Object System.Drawing.Bitmap($w, $h)
-$g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-$g.DrawImage($src, 0, 0, $w, $h)
-$g.Dispose(); $src.Dispose()
-$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
-$ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
-$ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]${quality})
-$bmp.Save('${out.replace(/'/g, "''")}', $codec, $ep)
-$bmp.Dispose()
-`;
-    execFileSync('powershell', ['-NoProfile', '-Command', ps]);
+  arms.labelOf = Int8Array.from(labels2);
+  arms.pieceOf = Int8Array.from(pieces2);
+  // Smooth the new normals across UV boundaries, keeping the two sides of the cut separate.
+  const keys = Array.from({ length: pos.length / 3 }, (_, i) => pos.slice(i * 3, i * 3 + 3).join() + '/' + arms.pieceOf[i]);
+  const ns = new Map(keys.slice(originalCount).map((key) => [key, [0, 0, 0]]));
+  const neighbours = new Map([...ns.keys()].map((key) => [key, new Set()]));
+  for (let t = 0; t < indices.length; t += 3) {
+    const tri = indices.slice(t, t + 3);
+    const edge = (v) => [0, 1, 2].map((k) => pos[v * 3 + k] - pos[tri[0] * 3 + k]);
+    const a = edge(tri[1]), b = edge(tri[2]);
+    for (const v of tri) {
+      const n = ns.get(keys[v]);
+      if (!n) continue;
+      for (const o of tri) if (ns.has(keys[o])) neighbours.get(keys[v]).add(keys[o]);
+      for (let k = 0; k < 3; k++) n[k] += a[(k + 1) % 3] * b[(k + 2) % 3] - a[(k + 2) % 3] * b[(k + 1) % 3];
+    }
   }
-  const buf = fs.readFileSync(out);
-  fs.rmSync(tmp, { recursive: true, force: true });
-  return buf;
+  // Blend normals over the new patches so the individual rim triangles do not
+  // leave radial highlights around the former tube.
+  for (let pass = 0; pass < 4; pass++) {
+    const next = new Map();
+    for (const [key, adjacent] of neighbours) {
+      const avg = [0, 0, 0];
+      for (const a of adjacent) {
+        const n = ns.get(a);
+        const length = Math.hypot(...n) || 1;
+        for (let k = 0; k < 3; k++) avg[k] += n[k] / length;
+      }
+      next.set(key, avg);
+    }
+    for (const [key, n] of next) ns.set(key, n);
+  }
+  keys.forEach((key, v) => {
+    const n = ns.get(key);
+    if (!n) return;
+    const length = Math.hypot(...n);
+    if (length > 1e-8) for (let k = 0; k < 3; k++) nor[3 * v + k] = n[k] / length;
+  });
+}
+dressRepairs();
+
+// The armpit is the only place the short sleeve touches the vest. Blend laterally across the
+// shoulder seam, leaving the raised left hand clear of the chest.
+function shoulders({ W, wPos, nW, NB, boneIndex }) {
+  for (let v = 0; v < nW; v++) {
+    const x = wPos[v * 3], y = wPos[v * 3 + 1], z = wPos[v * 3 + 2];
+    const side = x < 0 ? 'Right' : 'Left';
+    const arm = boneIndex.get(side + 'Arm'), shoulder = boneIndex.get(side + 'Shoulder');
+    const d = Math.abs(x);
+    const gain = smooth(1.30, 1.38, y) * smooth(1.59, 1.53, y) * smooth(0.04, -0.03, z);
+    const w = smooth(0.154, 0.22, d);
+    if (!gain || d < 0.105 || d > 0.28) continue;
+    const j = v * NB;
+    const delta = gain * (w * (W[j + arm] + W[j + shoulder]) - W[j + arm]);
+    W[j + arm] += delta;
+    W[j + shoulder] -= delta;
+  }
 }
 
-const getImgBytes = (imgIdx) => {
-  const bv = j.bufferViews[j.images[imgIdx].bufferView];
-  return bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
-};
-const colorIdx = j.textures[j.materials[0].pbrMetallicRoughness.baseColorTexture.index].source;
-const normalIdx = j.textures[j.materials[0].normalTexture.index].source;
-const colorTex = encodeJpeg(getImgBytes(colorIdx), 1024, 86);
-const normalTex = encodeJpeg(getImgBytes(normalIdx), 512, 90);
-console.log(`textures: color ${(colorTex.length / 1024).toFixed(0)} KB, normal ${(normalTex.length / 1024).toFixed(0)} KB`);
+const skin = skinScan({
+  ...body, J, BONES, arms, adjust, elbowBand: 0, post: shoulders,
+  jaw: { mouthY: 1.625, chinY: 1.565, hingeZ: J.Jaw[2], cx: J.Jaw[0] },
+});
 
-// ------------------------------------------------------------------ pack
-const chunks = [];
-const views = [];
-const accessors = [];
-const push = (buf, extra = {}) => {
-  const pad = (4 - (buf.length % 4)) % 4;
-  const off = chunks.reduce((s, c) => s + c.length, 0);
-  chunks.push(Buffer.concat([buf, Buffer.alloc(pad)]));
-  views.push({ buffer: 0, byteOffset: off, byteLength: buf.length, ...extra });
-  return views.length - 1;
-};
-const acc = (view, componentType, type, n, extra = {}) => { accessors.push({ bufferView: view, componentType, type, count: n, ...extra }); return accessors.length - 1; };
-const f32 = (a) => Buffer.from(new Float32Array(a).buffer);
-const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-for (let v = 0; v < count; v++) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], pos[v * 3 + k]); max[k] = Math.max(max[k], pos[v * 3 + k]); }
-const attrs = {
-  POSITION: acc(push(f32(pos), { target: 34962 }), 5126, 'VEC3', count, { min, max }),
-  NORMAL: acc(push(f32(nor), { target: 34962 }), 5126, 'VEC3', count),
-  TEXCOORD_0: acc(push(f32(uv), { target: 34962 }), 5126, 'VEC2', count),
-  JOINTS_0: acc(push(Buffer.from(joints), { target: 34962 }), 5121, 'VEC4', count),
-  WEIGHTS_0: acc(push(Buffer.from(weights.buffer), { target: 34962 }), 5123, 'VEC4', count, { normalized: true }),
-};
-const idx = acc(push(Buffer.from(Uint16Array.from(indices).buffer), { target: 34963 }), 5123, 'SCALAR', indices.length);
-const ibmAcc = acc(push(Buffer.from(ibm.buffer)), 5126, 'MAT4', NB);
-const imgViews = [push(colorTex), push(normalTex)];
-const glbJson = {
-  asset: { version: '2.0', generator: 'scripts/fix-sung-glb.mjs', extras: j.asset.extras },
-  scene: 0,
-  scenes: [{ nodes: [boneIndex.get('Hips'), meshNode] }],
-  nodes,
-  meshes: [{ name: 'Sung', primitives: [{ attributes: attrs, indices: idx, material: 0 }] }],
-  skins: [{ joints: names.map((_, i) => i), inverseBindMatrices: ibmAcc, skeleton: boneIndex.get('Hips') }],
-  materials: [{
-    name: 'worker',
-    pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.8 },
-    normalTexture: { index: 1 },
-  }],
-  textures: [{ sampler: 0, source: 0 }, { sampler: 0, source: 1 }],
-  samplers: j.samplers,
-  images: imgViews.map((bufferView) => ({ bufferView, mimeType: 'image/jpeg' })),
-  accessors,
-  bufferViews: views,
-  buffers: [{ byteLength: chunks.reduce((s, c) => s + c.length, 0) }],
-};
-let js = Buffer.from(JSON.stringify(glbJson));
-js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
-const body = Buffer.concat(chunks);
-const glb = Buffer.alloc(12 + 8 + js.length + 8 + body.length);
-glb.writeUInt32LE(0x46546c67, 0); glb.writeUInt32LE(2, 4); glb.writeUInt32LE(glb.length, 8);
-glb.writeUInt32LE(js.length, 12); glb.writeUInt32LE(0x4e4f534a, 16); js.copy(glb, 20);
-glb.writeUInt32LE(body.length, 20 + js.length); glb.writeUInt32LE(0x004e4942, 24 + js.length); body.copy(glb, 28 + js.length);
-fs.mkdirSync(path.dirname(dst), { recursive: true });
-fs.writeFileSync(dst, glb);
-console.log('wrote', dst, `${(glb.length / 1024).toFixed(0)} KB, ${indices.length / 3} triangles, ${NB} bones`);
+const { title, author, source, license } = cast.sung.credit;
+await packBody({
+  dst, body, skin, J, meshName: 'Sung', materialName: 'worker',
+  generator: 'scripts/fix-sung-glb.mjs',
+  extras: glb.j.asset.extras ?? { title, author, source, license },
+  color: encodeWebp(colorPng, 1024, 86),
+  normal: encodeWebp(normalPng, 512, 90),
+});

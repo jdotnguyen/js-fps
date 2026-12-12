@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { rigHands, splitHands } from './hand-rig.mjs';
 import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
 import { MeshoptEncoder } from 'meshoptimizer/meshopt_encoder.module.js';
@@ -60,8 +61,12 @@ export function bakeScan({ j, read }) {
   j.nodes.forEach((n, i) => (n.children ?? []).forEach((c) => parent.set(c, i)));
   const local = (n) => {
     if (n.matrix) return n.matrix;
-    if (n.translation || n.rotation || n.scale) throw new Error('bakeScan: TRS nodes are not supported (Sketchfab exports use matrices)');
-    return I4;
+    if (!n.translation && !n.rotation && !n.scale) return I4;
+    return new Matrix4().compose(
+      new Vector3(...(n.translation ?? [0, 0, 0])),
+      new Quaternion(...(n.rotation ?? [0, 0, 0, 1])),
+      new Vector3(...(n.scale ?? [1, 1, 1])),
+    ).elements;
   };
   const world = (i) => {
     let m = local(j.nodes[i]);
@@ -85,6 +90,7 @@ export function bakeScan({ j, read }) {
   const P = [], N = [], UV = [], tris = [];
   for (const [node, ni] of meshNodes) {
     const m = world(ni);
+    const nm = new Matrix3().getNormalMatrix(new Matrix4().fromArray(m)).elements;
     for (const prim of j.meshes[node.mesh].primitives) {
       const pos = read(prim.attributes.POSITION);
       const nor = read(prim.attributes.NORMAL);
@@ -103,7 +109,7 @@ export function bakeScan({ j, read }) {
           const [x, y, z] = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
           P.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13] - minY, m[2] * x + m[6] * y + m[10] * z + m[14]);
           const [nx, ny, nz] = [nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]];
-          const wx = m[0] * nx + m[4] * ny + m[8] * nz, wy = m[1] * nx + m[5] * ny + m[9] * nz, wz = m[2] * nx + m[6] * ny + m[10] * nz;
+          const wx = nm[0] * nx + nm[3] * ny + nm[6] * nz, wy = nm[1] * nx + nm[4] * ny + nm[7] * nz, wz = nm[2] * nx + nm[5] * ny + nm[8] * nz;
           const l = Math.hypot(wx, wy, wz) || 1;
           N.push(wx / l, wy / l, wz / l);
           UV.push(u, w);
@@ -441,7 +447,7 @@ function triNeighbours(indices, wid) {
 /**
  * Labels each triangle of a decimated body: 0 body, 1 left arm, 2 right arm.
  *   seed: the centroid's lowest capsule score (distance / radius + adjust) among the arm chain vs the rest of the skeleton;
- *         override(x, y, z, rgb) -> 0 | 1 | 2 | undefined forces a label (tool pouches, coat panels);
+ *         override(x, y, z, rgb, triangle) -> 0 | 1 | 2 | undefined forces a label (tool pouches, coat panels);
  *   cleanup: `passes` rounds of majority vote across edges; per side, only the arm component nearest the hand joint stays arm;
  *            body islands cut off from the main body join the arm around them.
  * Set SCAN_DEBUG=<prefix> to write <prefix>_labels.json (pos, uv, indices, labels) for previews/scan-labels.py.
@@ -459,7 +465,7 @@ export function labelArms(body, { J, BONES, color, adjust = () => 0, override, p
       const v = indices[t * 3 + k];
       for (let a = 0; a < 3; a++) { c[a] += pos[v * 3 + a] / 3; if (color) rgb[a] += color[v * 3 + a] / 3; }
     }
-    const forced = override?.(c[0], c[1], c[2], color ? rgb : undefined);
+    const forced = override?.(c[0], c[1], c[2], color ? rgb : undefined, t);
     if (forced !== undefined) { label[t] = forced; continue; }
     const best = [Infinity, Infinity, Infinity];
     for (let b = 0; b < skinned.length; b++) {
@@ -628,6 +634,8 @@ export function membraneCap(pts, rungs, { h = 0.015, iterations = 40, openFirst 
  * Cuts each arm off the torso below its armpit and closes both openings (design.md decisions 3-4).
  *   labels: per triangle (labelArms); armpitY: { Left, Right } heights in the scan frame; torsoAxis: [x, z] of the torso centre line.
  *   J: joint positions (Mixamo names); each arm's cap folds onto its bone axis (upper arm, forearm, hand), see below.
+ *   sleeveAxis: when J is omitted, a straight sleeve can instead use a curved membrane around
+ *   its own vertical axis, supplied as { Left: [x, z], Right: [x, z] } for the sides being repaired.
  *   pick(rim, centroid, { piece, side }) -> vertex index whose UV (one cloth or skin texel) the whole cap uses; default: the rim
  *   vertex nearest the centroid. bulge: cap middle pushed out by this fraction of its width (0 = flat strip).
  *   blend: height of the band under each armpit where skinScan eases from the hard arm/body mask into the shoulder blend, so the
@@ -642,7 +650,7 @@ export function membraneCap(pts, rungs, { h = 0.015, iterations = 40, openFirst 
  * Mutates body (pos, nor, uv, indices) and returns per vertex: labelOf (0 body, 1 left arm, 2 right arm) and pieceOf (the label for
  * vertices at the cut, else 0) for skinScan's `arms` option.
  */
-export function splitArms(body, labels, { armpitY, torsoAxis, J, pick, bulge = 0, blend = 0.04, band = 0.04 }) {
+export function splitArms(body, labels, { armpitY, torsoAxis, J, pick, bulge = 0, blend = 0.04, band = 0.04, sleeveAxis }) {
   const { pos, nor, uv, indices } = body;
   const nT = indices.length / 3;
   const wid = weldIds(pos);
@@ -855,7 +863,8 @@ export function splitArms(body, labels, { armpitY, torsoAxis, J, pick, bulge = 0
           else j++;
           rungs.push([i, j]);
         }
-        const cap = membraneCap(pts, rungs.map(([a, b]) => [A[a], B[b]]), { h: 0.02, openFirst: !closed, axis: torsoAxis });
+        const axis = piece === 0 ? torsoAxis : sleeveAxis?.[ARM_SIDES[side - 1]] ?? torsoAxis;
+        const cap = membraneCap(pts, rungs.map(([a, b]) => [A[a], B[b]]), { h: 0.02, openFirst: !closed, axis });
         bodyRim.push(...pts);
         const inner = cap.inner.map((p) => {
           const d = Math.min(...pts.map((r) => dist(p, r)));

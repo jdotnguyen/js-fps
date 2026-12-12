@@ -3,14 +3,15 @@
 // The source is an unrigged 26 MB scan from restore50's exporter: 4 mesh chunks (~385k triangles) fused into one shell, 5 identical UV
 // sets under a KHR_texture_transform, 4 PNG textures. A woman with long curly hair in navy coveralls and a tool belt, caught mid-stride
 // (left leg forward on its heel, right leg trailing on its toes), carrying an ~80 cm metal toolbox in her right hand.
-// What it does (26 MB -> ~0.4 MB), on top of scripts/lib/scan-body.mjs:
+//   node scripts/fix-ruiz-glb.mjs previews/sources/blue_overalls_technician.glb
+// What it does (26 MB -> ~0.8 MB), on top of scripts/lib/scan-body.mjs:
 //   - bakes the transforms (Y-up metres, feet on y = 0, facing +Z) and welds the chunks;
-//   - cuts the toolbox and its handle posts away by region + texture colour (grey metal, black handle; skin and navy cloth stay),
-//     drops the box's leftover islands and caps the slit where the lid touched her hip;
+//   - cuts out the toolbox, rebuilds the two grip ends and separates the tool pouches from the sleeves;
 //   - decimates by region (tight error on face and hands, looser on hair and cloth), skins to the Mixamo-named skeleton in J (measured off the scan) with a jaw mask;
 //     bodyModel.ts straightens the stride and the arms from those bones like any rigged model;
 //   - keeps only baseColor (1024 px) and normal (512 px) textures, as WebP; meshopt-compressed and quantized like the other bodies.
-import { readGlb, bakeScan, decodeImage, vertexColors, removeTriangles, dropIslands, capHoles, decimate, labelArms, splitArms, skinScan, packBody, encodeWebp } from './lib/scan-body.mjs';
+import { readGlb, smooth, bakeScan, decodeImage, vertexColors, removeTriangles, dropIslands, capHoles, decimate, labelArms, splitArms, skinScan, packBody, encodeWebp } from './lib/scan-body.mjs';
+import { closeGrip, dressSeams, finishSeams, liftGripShadow, paintRepairs, stitchPalm } from './lib/ruiz-grip.mjs';
 
 const [src, dst = 'public/assets/models/squad/ruiz.glb'] = process.argv.slice(2);
 if (!src) throw new Error('usage: node scripts/fix-ruiz-glb.mjs <source.glb> [out.glb]');
@@ -20,7 +21,9 @@ const mat = glb.j.materials[0];
 const colorPng = glb.imageBytes(mat.pbrMetallicRoughness.baseColorTexture.index);
 const normalPng = glb.imageBytes(mat.normalTexture.index);
 const tex = decodeImage(colorPng);
+const normal = decodeImage(normalPng);
 const mesh = bakeScan(glb);
+stitchPalm(mesh);
 
 // ------------------------------------------------------------------ toolbox
 {
@@ -31,39 +34,50 @@ const mesh = bakeScan(glb);
     const rgb = [0, 1, 2].map((i) => (col[a * 3 + i] + col[b * 3 + i] + col[c * 3 + i]) / 3);
     return { x: k[0], y: k[1], z: k[2], r: rgb[0], g: rgb[1], b: rgb[2], mean: (rgb[0] + rgb[1] + rgb[2]) / 3, spread: Math.max(...rgb) - Math.min(...rgb) };
   };
-  const skin = (t) => t.r > 0.35 && t.r > t.b + 0.12;
   const cut = removeTriangles(mesh, (a, b, c) => {
     const t = tri(a, b, c);
+    // The underside of the curled fingers is in deep shadow from the grip. Preserve it
+    // even where it is as dark as the handle. Cut across the handle only at its exits.
+    if (t.x < -0.222 && t.y > 0.775 && t.y < 0.877) {
+      const outside = Math.abs(t.z + 0.094) - 0.036;
+      return outside > 0 && (outside > 0.056 || Math.hypot(t.x + 0.286, t.y - 0.842 + 0.48 * outside) < 0.016 + 0.23 * outside);
+    }
     // The box: everything well outside her right hip below the hand, and grey metal anywhere next to it.
     if (t.x < -0.2 && t.y > 0.44 && t.y < 0.775) return true;
     if (t.x < -0.14 && t.y > 0.44 && t.y < 0.8 && t.mean > 0.3 && t.spread < 0.14) return true;
     // ...including the shadowed lid edge where it meets her hip (neutral grey; the navy cloth is bluer).
     if (t.x < -0.14 && t.y > 0.7 && t.y < 0.8 && t.mean > 0.2 && Math.abs(t.b - t.r) < 0.04 && t.spread < 0.1) return true;
-    // Handle posts below the fist and the grip's ends poking out of it (black or grey, never skin).
-    if (t.x > -0.345 && t.x < -0.225 && t.y > 0.74 && t.y < 0.875 && !skin(t) && (t.mean < 0.2 || t.spread < 0.14)) return true;
     return false;
   }, 'toolbox cut');
   dropIslands(mesh, (s) => s.max[1] < 0.86 && s.min[0] < -0.14 && s.count < 20000, 'toolbox remnants');
-  // Caps take a texel from their own rim: skin where the grip left the fist, navy cloth where the lid touched her hip.
+  liftGripShadow(mesh, tex);
+  // Collect the two grip openings before filling the slit where the lid met the hip.
+  const grip = [];
   const near = (v, c) => Math.hypot(P[v * 3] - c[0], P[v * 3 + 1] - c[1], P[v * 3 + 2] - c[2]);
-  const isSkinV = (v) => col[v * 3] > 0.35 && col[v * 3] > col[v * 3 + 2] + 0.12;
   const isNavyV = (v) => col[v * 3 + 2] > col[v * 3] && (col[v * 3] + col[v * 3 + 1] + col[v * 3 + 2]) / 3 < 0.3;
   capHoles(mesh, cut, {
     maxLoop: 0.8,
-    label: 'toolbox openings capped',
+    label: 'hip capped (grip openings reserved for reconstruction)',
     pick: (rim, c) => {
       const inHand = c[0] < -0.22 && c[1] > 0.78 && c[1] < 0.9;
-      const ok = rim.filter((v) => v < col.length / 3 && (inHand ? isSkinV(v) : isNavyV(v)));
+      if (inHand) { grip.push([rim, c]); return undefined; }
+      const ok = rim.filter((v) => v < col.length / 3 && isNavyV(v));
       return (ok.length ? ok : rim).sort((a, b) => near(a, c) - near(b, c))[0];
     },
   });
+  if (grip.length !== 2) throw new Error('Expected one opening at each end of the toolbox grip');
+  for (const [rim, c] of grip) closeGrip(mesh, rim, c);
+  console.log('reconstructed both grip openings');
 }
 
+paintRepairs(tex, normal);
 const body = await decimate(mesh, [
-  { name: 'face', test: (x, y, z) => y > 1.5 && z > -0.02 && Math.abs(x - 0.05) < 0.09, error: 0.0012 },
-  { name: 'hands', test: (x, y) => Math.abs(x) > 0.22 && y > 0.74 && y < 0.95, error: 0.0015 },
-  { name: 'boots', test: (x, y) => y < 0.14, error: 0.003 },
-  { name: 'rest', test: () => true, error: 0.005 },
+  { name: 'grip', test: (x, y) => x < -0.222 && y > 0.78 && y < 0.88, error: 0.00012 },
+  { name: 'face', test: (x, y, z) => y > 1.5 && z > -0.02 && Math.abs(x - 0.05) < 0.09, error: 0.00045 },
+  { name: 'hands', test: (x, y) => Math.abs(x) > 0.22 && y > 0.74 && y < 0.95, error: 0.0009 },
+  { name: 'sleeves', test: (x, y) => Math.abs(x) > 0.14 && y > 0.94 && y < 1.39, error: 0.0012 },
+  { name: 'boots', test: (x, y) => y < 0.14, error: 0.0018 },
+  { name: 'rest', test: () => true, error: 0.00165 },
 ]);
 
 // ------------------------------------------------------------------ skeleton (metres, Y up, facing +Z; left is +X)
@@ -153,20 +167,20 @@ const adjust = (x, y, z, b, rgb) => {
 // Her sleeves lie against the coverall sides and the tool-belt pouches from the armpit to the wrists: cut them apart below the
 // armpit and cap both sides, navy cloth on the caps (skin where a cap closes off a hand).
 const colors = vertexColors(tex, body.uv);
-// The tool-belt pouches hang against her forearms at the hips: anything there that is not navy sleeve or skin, or that sits more
-// than 7 cm off the forearm/hand axis, stays on the body (otherwise a pouch would swing out with the arm).
-const segDist = (p, a, b) => {
-  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
-  return Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t, p[2] - a[2] - ab[2] * t);
-};
-const forearmDist = (p) =>
-  Math.min(...['Left', 'Right'].flatMap((s) => [segDist(p, J[`${s}ForeArm`], J[`${s}Hand`]), segDist(p, J[`${s}Hand`], J[`${s}HandMiddle1`])]));
+// Follow the narrow contact between the sleeve and leather on each side. The left
+// pouch runs diagonally across the inner cuff, the right holds tools up to the elbow.
 const pouch = (x, y, z, rgb) => {
-  if (y < 0.84 || y > 1.12) return undefined;
-  const d = forearmDist([x, y, z]);
-  if (d > 0.07 || (d > 0.045 && rgb && !isNavy(rgb) && !isSkin(rgb))) return 0;
-  return undefined;
+  if (y < 0.74 || y > 1.38) return undefined;
+  if (x > 0) {
+    if (y < 0.88) return x > 0.22 && z < 0.035 ? 1 : 0;
+    if (y > 1.08) return x > 0.213 - (y - 1.08) * 0.081 + z * 0.055 && z > -0.124 && z < 0.053 ? 1 : 0;
+    if (x < 0.221 || z > 0.022 || (z > -0.076 && x < 0.29 && rgb[2] < rgb[0] + 0.006)) return 0;
+    return x > 0.262 + (z + 0.026) * 0.48 ? 1 : 0;
+  }
+  if (y < 0.9) return x < -0.21 ? 2 : 0;
+  if (y > 1.145) return -x > 0.164 + (z + 0.095) * 0.39 && z < -0.02 && z > -0.188 ? 2 : 0;
+  if (z > -0.084 && x > -0.226 && rgb[2] < rgb[0] + 0.004) return 0;
+  return -x > 0.227 - (y - 0.92) * 0.19 + (z + 0.10) * 0.24 && z < -0.029 && z > -0.19 ? 2 : 0;
 };
 const armLabels = labelArms(body, { J, BONES, color: colors, adjust, override: pouch });
 const texelColor = (v) => colors.subarray(v * 3, v * 3 + 3);
@@ -177,10 +191,34 @@ const pickTexel = (rim, c) => {
   const from = navy.length >= rim.length * 0.3 ? navy : skin.length ? skin : rim;
   return from.reduce((best, v) => (near(v) < near(best) ? v : best), from[0]);
 };
-// The armpit line follows the shoulder joints (12 cm under them): lower, arm and torso blend under it; higher, the shoulder blend
-// stretches when the arms rise (bodyModel.test.ts scan-body checks).
-const arms = splitArms(body, armLabels, { armpitY: { Left: 1.37, Right: 1.37 }, torsoAxis: [J.Spine1[0], J.Spine1[2]], J, pick: pickTexel, blend: 0.06 });
+// Close the sleeves with curved panels around their own axes. Folding them to the
+// centre bone would pull the cloth inward as the elbow bends.
+const arms = splitArms(body, armLabels, {
+  armpitY: { Left: 1.37, Right: 1.37 }, torsoAxis: [J.Spine1[0], J.Spine1[2]], pick: pickTexel,
+  sleeveAxis: { Left: [0.27, -0.042], Right: [-0.242, -0.108] }, blend: 0.068, band: 0, bulge: 0.06,
+});
 
+finishSeams(body, arms);
+dressSeams(body, arms, colors, tex);
+
+// Across the shoulder, the dense new rim would otherwise change weights in just a few
+// millimetres. Distribute the transition over the width of the deltoid on each side.
+function blendShoulders({ W, wPos, nW, NB, boneIndex }) {
+  for (let i = 0; i < nW; i++) {
+    const x = wPos[3 * i], y = wPos[3 * i + 1];
+    const side = x > 0 ? 'Left' : 'Right';
+    const d = Math.abs(x);
+    const gain = smooth(1.29, 1.325, y) * smooth(1.54, 1.46, y) * smooth(0.055, 0.105, d);
+    if (!gain || d < 0.08) continue;
+    const arm = boneIndex.get(side + 'Arm');
+    const shoulder = boneIndex.get(side + 'Shoulder');
+    const share = x > 0 ? smooth(0.145, 0.214, d) : smooth(0.112, 0.186, d);
+    const offset = i * NB;
+    for (let b = 0; b < NB; b++) W[offset + b] *= 1 - gain;
+    W[offset + arm] += gain * share;
+    W[offset + shoulder] += gain * (1 - share);
+  }
+}
 const skin = skinScan({
   pos: body.pos,
   nor: body.nor,
@@ -191,12 +229,12 @@ const skin = skinScan({
   color: vertexColors(tex, body.uv),
   adjust,
   arms,
+  post: blendShoulders,
   // Neck column measured off the scan: her hair wraps the neck from y 1.5 up, with a strip of throat skin in front; skin and the
   // hair next to it turn with the head, the coverall collar (navy) stays on the chest.
   neck: { collarY: 1.52, jawLineY: 1.635, axis: [0.045, -0.005], radius: 0.065, margin: 0.015, faceRadius: 0.17, include: (c) => !isNavy(c) },
   jaw: { mouthY: 1.68, chinY: 1.635, hingeZ: J.Jaw[2], cx: J.Jaw[0] },
-  // No hand rig (hands: true adds one): the scan fuses both her hands into fists, her right round the toolbox handle, and the rig
-  // shreds them even in her idle (per-character-motion design, task 5.5).
+  // Keep the original fused finger groups on the hand joints (per-character-motion design, task 5.5).
   hands: false,
 });
 
@@ -209,6 +247,6 @@ await packBody({
   body,
   skin,
   J,
-  color: encodeWebp(colorPng, 1024, 86),
-  normal: encodeWebp(normalPng, 512, 90),
+  color: encodeWebp(Buffer.concat([Buffer.from('P6\n1024 1024\n255\n'), tex.data]), 1024, 86),
+  normal: encodeWebp(Buffer.concat([Buffer.from('P6\n1024 1024\n255\n'), normal.data]), 512, 90),
 });

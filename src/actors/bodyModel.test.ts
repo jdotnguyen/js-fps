@@ -172,10 +172,35 @@ test('procedural bodies are untouched when no model is asked for', () => {
   h.dispose();
 });
 
-// August Giles' body (data/cast/giles/body.json): a model whose bones were renamed by scripts/fix-mechanic-glb.mjs.
+test('Sung: the right sleeve and coat move independently below the shoulder blend', async () => {
+  const m = prepareBodyModel(await loadWithoutTextures(new URL('../../public/assets/models/squad/sung.glb', import.meta.url)));
+  const w = worldJoints(m);
+  // Halfway down the upper arm is clear of the armpit even after straightening the scan.
+  const below = (w.upperArm_R.y + w.foreArm_R.y) / 2;
+  const arm = new Set<number>([JOINT_INDEX.upperArm_R, JOINT_INDEX.foreArm_R, JOINT_INDEX.hand_R]);
+  let sleeve = 0, bridges = 0;
+  for (const { joint, geometry } of m.parts) {
+    const pos = geometry.getAttribute('position'), si = geometry.getAttribute('skinIndex'), sw = geometry.getAttribute('skinWeight');
+    const index = geometry.getIndex()!;
+    const weights = new Float32Array(pos.count);
+    for (let v = 0; v < pos.count; v++) {
+      for (let k = 0; k < 4; k++) if (arm.has(si.getComponent(v, k))) weights[v]! += sw.getComponent(v, k);
+    }
+    for (let t = 0; t < index.count; t += 3) {
+      const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+      if (tri.some((v) => w[joint].y + pos.getY(v) >= below)) continue;
+      if (tri.every((v) => weights[v]! > 0.999)) sleeve++;
+      else if (tri.some((v) => weights[v]! > 0.001)) bridges++;
+    }
+  }
+  assert.ok(sleeve > 0, 'the sleeve must carry right-arm weight');
+  assert.equal(bridges, 0, `${bridges} triangles join right-arm and body skin below the shoulder`);
+});
+
 // Every rigged body model (data/cast/*/body.json, data/body-models.json): the rig maps onto the game joints, stands straight facing -Z with
 // its shoes pointing forward, and keeps every limb piece. `unmapped` lists the bones that map to no joint and may only be helpers.
 const RIGGED_BODIES: Array<{ name: string; url: string; unmapped: RegExp | null }> = [
+  // August Giles' body (data/cast/giles/body.json): a model whose bones were renamed by scripts/fix-mechanic-glb.mjs.
   { name: 'mechanic', url: 'squad/mechanic.glb', unmapped: /^Helper_|^Root$|^GLTF_created/ },
   { name: 'doctor', url: 'squad/doctor.glb', unmapped: /^(_rootJoint|RL_BoneRoot|HipRoot|Waist|NeckUpper|FacialBone|MouthRoot|UpperJaw|Tongue|Teeth|(Left|Right)(Breast|Eye))/ },
   { name: 'priya', url: 'squad/priya.glb', unmapped: /^(_rootJoint|BoneRoot|HipRoot|Waist|NeckUpper|FacialBone|UpperJaw|Tongue|Teeth|(Left|Right)(Breast|Eye))/ },

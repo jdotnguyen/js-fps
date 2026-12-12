@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
  */
 interface Body { pos: number[]; nor: number[]; uv: number[]; indices: number[] }
 interface ScanBodyLib {
+  bakeScan(opts: Record<string, unknown>): { P: number[]; N: number[]; UV: number[]; tris: number[] };
   splitArms(body: Body, labels: Int8Array, opts: { armpitY: { Left: number; Right: number }; torsoAxis: [number, number] }): {
     labelOf: Int8Array; pieceOf: Int8Array; armpitY: { Left: number; Right: number }; blend: number; capStart: number; capLabel: Int8Array;
   };
@@ -15,6 +16,23 @@ interface ScanBodyLib {
 }
 const LIB = new URL('../../scripts/lib/scan-body.mjs', import.meta.url).href;
 const lib = (await import(LIB)) as ScanBodyLib;
+
+test('scan-body bakeScan: child TRS and matrix exports agree under a scaled parent', () => {
+  const data = [[0, 2, 3, 1, 2, 3, 0, 3, 3], [1, 1, 0, 1, 1, 0, 1, 1, 0], [0, 0, 1, 0, 0, 1], [0, 1, 2]];
+  const bake = (transform: object) => lib.bakeScan({
+    j: {
+      nodes: [{ children: [1], scale: [2, 1, 1] }, { mesh: 0, ...transform }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3 }] }],
+      materials: [{ pbrMetallicRoughness: {} }],
+    },
+    read: (i: number) => data[i],
+  });
+  const trs = bake({ translation: [4, 5, 6], rotation: [0, 0, 1, 0], scale: [1, 3, 1] });
+  const matrix = bake({ matrix: [-1, 0, 0, 0, 0, -3, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1] });
+  assert.deepEqual(trs, matrix);
+  assert.deepEqual(trs.P, [8, 3, 9, 6, 3, 9, 8, 0, 9]);
+  assert.ok(Math.abs(trs.N[0]! + 3 / Math.sqrt(13)) < 1e-6, 'inverse transpose for normals');
+});
 
 const STEP = 0.05;
 const ARMPIT = 1.4;
