@@ -22,6 +22,8 @@ export const DOOR_W = 2;
 export const DOOR_H = 2.4;
 export const WINDOW_SILL = 0.9;
 export const WINDOW_HEAD = 2.4;
+/** A tall window (`wall_window_tall`, ep03-relay-finale-polish D4) runs from the usual sill to this far below the ceiling. */
+export const TALL_WINDOW_TOP_GAP = 0.4;
 export const MOONPOOL_WIDTH = 2.4;
 /** Depth of the launch trunk below the deck, down to the outer hatch (rebuild-dive-bay). */
 export const TRUNK_DEPTH = 3.0;

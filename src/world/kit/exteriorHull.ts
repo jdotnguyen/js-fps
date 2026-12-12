@@ -6,7 +6,7 @@ import { exteriorize } from '../../render/fx/exteriorLight.ts';
 import { at } from './geom.ts';
 import { edgeDir, sharedEdgeKey, type GridCell } from './grid.ts';
 import { AoMergeBuilder } from './merge.ts';
-import { CELL, CORRIDOR_H, CORRIDOR_W, DECK_H, DOOR_H, DOOR_W, MOONPOOL_WIDTH, TRUNK_DEPTH, WINDOW_HEAD, WINDOW_SILL, type Socket } from './types.ts';
+import { CELL, CORRIDOR_H, CORRIDOR_W, DECK_H, DOOR_H, DOOR_W, MOONPOOL_WIDTH, TALL_WINDOW_TOP_GAP, TRUNK_DEPTH, WINDOW_HEAD, WINDOW_SILL, type Socket } from './types.ts';
 
 const HALF = CELL / 2;
 const SKIN = 0.06;
@@ -84,6 +84,7 @@ export class HullBuilder {
     cell.top = Math.max(cell.top, floor + height + 0.18);
     if (kit === 'floor_moonpool') cell.pool = true;
     if (kit === 'wall_window') cell.openings.set(rot, WINDOW);
+    if (kit === 'wall_window_tall') cell.openings.set(rot, { ...WINDOW, head: height - TALL_WINDOW_TOP_GAP });
     if (kit === 'wall_sanity_screen') cell.openings.set(rot, SCREEN);
     if (kit === 'wall_glass_partition') cell.openings.set(rot, { width: 3.9, sill: 0.35, head: 2.54, window: true });
     if (kit === 'door_frame') cell.openings.set(rot, DOOR);

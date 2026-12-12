@@ -7,7 +7,9 @@ import kitManifestJson from '../data/kit-manifest.json' with { type: 'json' };
 import { readLevel } from '../data/levels/readLevel.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { levelValidator, roomContains } from '../data/types/level.ts';
-import { RELAY_STAGING } from './setpieces/relayClimax.ts';
+import type { P3 } from '../ai/nav.ts';
+import { BUOY_POS, HALE_GLASS_WALK, HALE_PATH, HALE_STAND, OCEAN_WINDOW_POS, RELAY_STAGING, STALKER_PATH, VENT_POS } from './setpieces/relayClimax.ts';
+import { WINDOW_HEAD, WINDOW_SILL } from './kit/types.ts';
 import { KitRegistry, validateKitManifest } from './registry.ts';
 
 const kitManifest = validate(validateKitManifest, kitManifestJson, 'data/kit-manifest.json');
@@ -147,4 +149,65 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
     g.document = prevDoc;
     g.Path2D = prevPath;
   }
+});
+
+// ep03-relay-finale-polish 1.2: the relay is staged on the moved rooms. Hale, the Stalker and Giles walk only inside the
+// rooms they belong to, the strike and the spray start at the booth's ocean pane, and the buoy rises from its cradle out
+// in the sea beyond the gallery's tall launch window.
+test('the relay actors stay in their rooms, the breach starts at the ocean pane and the buoy beyond the launch window', () => {
+  const byId = new Map(level.rooms.map((r) => [r.id, r]));
+  const booth = byId.get('H02_hale_booth')!;
+  const gallery = byId.get('H01_relay_gallery')!;
+  const anchor = (room: typeof booth, id: string): P3 => {
+    const a = room.anchors?.find((x) => x.id === id);
+    assert.ok(a, `anchor ${id} in ${room.id}`);
+    return { x: a.pos[0], y: a.pos[1], z: a.pos[2] };
+  };
+  const walk = (room: typeof booth, path: readonly P3[], what: string): void => {
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!;
+      const b = path[i]!;
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25));
+      for (let k = 0; k <= n; k++) {
+        const p: [number, number, number] = [a.x + ((b.x - a.x) * k) / n, a.y + 0.9, a.z + ((b.z - a.z) * k) / n];
+        assert.ok(roomContains(room, p), `${what} leaves ${room.id} at ${p.map((v) => v.toFixed(2)).join(', ')}`);
+      }
+    }
+  };
+  // Hale's marks are the booth anchors the session moves him between, and the set piece's path names the same points.
+  const haleMarks = ['hale_booth_stand', 'hale_booth_glass', 'hale_booth_swept'].map((id) => anchor(booth, id));
+  HALE_PATH.forEach((p, i) => assert.ok(Math.hypot(p.x - haleMarks[i]!.x, p.z - haleMarks[i]!.z) < 0.01, `Hale mark ${i} matches its anchor`));
+  assert.ok(booth.npcs?.some((n) => n.id === 'hale' && n.look === 'hale' && n.at === 'hale_booth_stand'), 'Hale stands at his intercom on his cast body');
+  // His run to the glass goes round the desk's east end, by the booth's walk.
+  const run = booth.walks?.find((w) => w.id === HALE_GLASS_WALK);
+  assert.ok(run, `the booth has Hale's walk ${HALE_GLASS_WALK}`);
+  const runPts = run.points.map((p) => (typeof p === 'string' ? anchor(booth, p) : { x: p[0], y: p[1], z: p[2] }));
+  assert.ok(Math.hypot(runPts[0]!.x - HALE_STAND.x, runPts[0]!.z - HALE_STAND.z) < 0.01 && Math.hypot(runPts.at(-1)!.x - HALE_PATH[1]!.x, runPts.at(-1)!.z - HALE_PATH[1]!.z) < 0.01, 'from his intercom to the glass');
+  walk(booth, [...runPts, HALE_PATH[2]!], 'Hale');
+  walk(booth, STALKER_PATH, 'the Stalker');
+  walk(gallery, ['relay_entry', 'relay_giles_spot', 'relay_giles_console', 'relay_giles_cctv'].map((id) => anchor(gallery, id)), 'Giles');
+
+  // The strike and the spray start at the window behind Hale: the north pane of booth cell (3, -27), on its glass.
+  const piece = (room: typeof booth, kit: string, x: number, z: number, rot: number): boolean =>
+    room.pieces.some((p) => p.kit === kit && (p.rot ?? 0) === rot && (p.cells ?? (p.cell ? [p.cell] : [])).some((c) => c[0] === x && c[2] === z));
+  assert.ok(piece(booth, 'wall_window', 3, -27, 0), 'the booth has its ocean pane north of cell 3,-27');
+  assert.ok(OCEAN_WINDOW_POS.x > 10 && OCEAN_WINDOW_POS.x < 14 && Math.abs(OCEAN_WINDOW_POS.z + 110) < 0.6, 'strike and spray start at that pane');
+  assert.ok(OCEAN_WINDOW_POS.y - 32 > WINDOW_SILL && OCEAN_WINDOW_POS.y - 32 < WINDOW_HEAD, 'at the height of its glass');
+  const cracks = booth.props?.find((p) => p.params?.['id'] === 'h02_ocean_window');
+  assert.ok(cracks && Math.abs(cracks.pos[0] - OCEAN_WINDOW_POS.x) < 1 && Math.abs(cracks.pos[2] - OCEAN_WINDOW_POS.z) < 0.5, 'its cracks are on that pane');
+  // From the gallery door the pane is behind Hale, and the vent he turns to is above it.
+  const door = anchor(gallery, 'relay_entry');
+  const toHale = Math.atan2(HALE_STAND.x - door.x, -(HALE_STAND.z - door.z));
+  const toPane = Math.atan2(OCEAN_WINDOW_POS.x - door.x, -(OCEAN_WINDOW_POS.z - door.z));
+  assert.ok(Math.abs(toHale - toPane) < 0.12, 'the failing pane lies behind Hale seen from the door');
+  assert.ok(toHale < (45 * Math.PI) / 180, 'Hale is within the arrival view');
+  const vent = booth.props?.find((p) => p.kit === 'relay_booth_vent');
+  assert.ok(vent && Math.hypot(vent.pos[0] - VENT_POS.x, vent.pos[2] - VENT_POS.z) < 0.3 && vent.pos[2] < -109.5, 'the vent is on the north wall where the Stalker comes from');
+
+  // The buoy's cradle: out in the sea north of the gallery, framed by its tall launch window.
+  assert.ok(piece(gallery, 'wall_window_tall', 1, -27, 0), 'the gallery has its tall launch window north of cell 1,-27');
+  const rig = gallery.props?.find((p) => p.kit === 'relay_buoy_rig');
+  assert.ok(rig, 'the buoy rig is in the gallery data');
+  assert.ok(Math.hypot(rig.pos[0] - BUOY_POS.x, rig.pos[2] - BUOY_POS.z) < 0.01, 'the buoy rises from its cradle');
+  assert.ok(BUOY_POS.z < -110.5 && BUOY_POS.x > 2 && BUOY_POS.x < 6, 'beyond the launch window, on the ocean side');
 });

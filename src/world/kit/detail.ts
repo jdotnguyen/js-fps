@@ -185,6 +185,8 @@ export interface WallOptions {
   cables?: boolean;
   /** Area palette (kit/palettes.ts); omitted = dark panels and steel trim. */
   pal?: ResolvedPalette;
+  /** Window head height (m); default `WINDOW_HEAD`. A tall window's runs nearly to the ceiling. */
+  head?: number;
 }
 
 /** Back slab, skirting and trim common to every wall style. */
@@ -309,7 +311,7 @@ export function windowWall(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o: 
   const L = o.length;
   const h = o.height;
   const sill = WINDOW_SILL;
-  const head = WINDOW_HEAD;
+  const head = o.head ?? WINDOW_HEAD;
   const trim = o.pal?.trim ?? m.steel;
   pb.add(slab(L, sill + 0.1, 0.12), m.black, inFrame(f, 0, sill / 2 - 0.05, -0.06));
   pb.add(slab(L, h - head + 0.1, 0.12), m.black, inFrame(f, 0, (h + head) / 2 + 0.05, -0.06));

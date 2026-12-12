@@ -175,6 +175,7 @@ import { Guidance } from '../game/guidance.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
 import { actBodies, actFlashlight, currentAct } from '../game/playerActs.ts';
 import { loadDialogueLibrary } from '../dialogue/load.ts';
+import { subtitleDuration } from '../dialogue/library.ts';
 import { SpeechManager, type Hearing, type SayOptions } from '../dialogue/speech.ts';
 import { projectionGain } from '../dialogue/projection.ts';
 import type { DialogueLine } from '../data/types/dialogue.ts';
@@ -1968,6 +1969,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         audio,
         isPlaying: () => game.mode === 'playing',
         sayLine: (lineId) => speech?.say(lineId)?.done,
+        // A line nobody can say holds the scene as long as its subtitle (ep03-relay-finale-polish D2).
+        lineSeconds: (lineId) => (dialogue.hasLine(lineId) ? subtitleDuration(dialogue.line(lineId).text, dialogue.line(lineId).minDuration) : 0),
+        npc: (action, step) => npcs?.command(action, step),
+        hasNpc: (id) => npcs?.has(id) ?? false,
         onShake: (intensity, duration) => {
           events.emit('camera:shake', { amount: intensity, seconds: duration });
         },

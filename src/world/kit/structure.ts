@@ -6,7 +6,7 @@ import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { bolts, ceilingHousing, inFrame, panelWall, pipeRun, plainWall, wallFrame, windowWall } from './detail.ts';
 import { resolvePalette, type ResolvedPalette } from './palettes.ts';
-import { CORRIDOR_H, CORRIDOR_W, ROOM_H, WALL_INSET, WALL_T, PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
+import { CORRIDOR_H, CORRIDOR_W, ROOM_H, TALL_WINDOW_TOP_GAP, WALL_INSET, WALL_T, PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
 /**
  * Structural kit (ADR-0003): corridors, room tiles, door frames, stairs, catwalks.
@@ -333,7 +333,7 @@ function ceilingTile(p: PieceParams, rng: Rng, m: Materials, withPipes: boolean)
   return pb.build();
 }
 
-type WallStyle = 'plain' | 'panel' | 'window' | 'screen' | 'glass' | 'vent';
+type WallStyle = 'plain' | 'panel' | 'window' | 'tall' | 'screen' | 'glass' | 'vent';
 
 function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): PieceOutput {
   const pb = new PieceBuilder();
@@ -345,6 +345,8 @@ function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): Pie
   else if (style === 'panel') panelWall(pb, m, rng, f, { ...o, cables: boolParam(p, 'cables', false) });
   else if (style === 'window') {
     windowWall(pb, m, f, { ...o, flicker: boolParam(p, 'flicker', false) });
+  } else if (style === 'tall') {
+    windowWall(pb, m, f, { ...o, head: h - TALL_WINDOW_TOP_GAP, flicker: boolParam(p, 'flicker', false) });
   } else if (style === 'screen') {
     windowWall(pb, m, f, o, 'screen');
   } else {
@@ -699,6 +701,7 @@ export const STRUCTURE_PIECES: PieceDef[] = [
   tile('wall_plain', (p, rng, m) => wallTile(p, rng, m, 'plain')),
   tile('wall_panel', (p, rng, m) => wallTile(p, rng, m, 'panel')),
   tile('wall_window', (p, rng, m) => wallTile(p, rng, m, 'window')),
+  tile('wall_window_tall', (p, rng, m) => wallTile(p, rng, m, 'tall')),
   tile('wall_sanity_screen', (p, rng, m) => wallTile(p, rng, m, 'screen')),
   tile('wall_glass_partition', (p, rng, m) => wallTile(p, rng, m, 'glass')),
   tile('wall_vent', (p, rng, m) => wallTile(p, rng, m, 'vent')),

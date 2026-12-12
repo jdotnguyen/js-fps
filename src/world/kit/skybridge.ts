@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PieceBuilder, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
+import { RELAY_STATION_PROPS } from './relayStation.ts';
 
 /**
  * Episode 3 Ocean Glass Skybridge & Surface Relay kit pieces (openspec ep03-skybridge-and-relay D1):
  * - `skybridge_tube`: 24 m arched 270-degree ocean-glass skybridge spanning B01_skybridge (`4m x 24m`, height `4.4m`).
- * - `relay_booth_partition`: 12 m reinforced observation-glass divider separating H01_relay_gallery and H02_hale_booth.
+ * - `relay_booth_partition`: 12 m laminated observation-glass divider separating H01_relay_gallery and H02_hale_booth, with
+ *   depth gauges on its booth face and the local interlock switch and lamp on its gallery face.
  * - `relay_signal_console`: Surface Relay oscilloscope console gated by Hale's booth flood interlock.
  * - `relay_buoy_rig`: exterior abyssal distress buoy launch cradle & ascending blinking beacon outside H01's north glass.
  */
@@ -273,6 +276,9 @@ const skybridgeTubePiece: PieceDef = {
   },
 };
 
+/** Where the partition's local interlock (switch and lamp) sits on its gallery face, piece space (ep03-relay-finale-polish D3). */
+export const PARTITION_INTERLOCK_Z = 2.1;
+
 const relayBoothPartitionPiece: PieceDef = {
   id: 'relay_booth_partition',
   family: 'prop',
@@ -284,45 +290,70 @@ const relayBoothPartitionPiece: PieceDef = {
 
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x222d34, roughness: 0.56, metalness: 0.72 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3e505c, roughness: 0.44, metalness: 0.78 });
+    const boltMat = new THREE.MeshStandardMaterial({ color: 0x6b7a82, roughness: 0.38, metalness: 0.88 });
+    const markMat = new THREE.MeshStandardMaterial({ color: 0xd8dcd2, roughness: 0.6, emissive: 0x303830, emissiveIntensity: 0.4 });
+    // Laminated pressure glass: two thin leaves with a faint green edge between them, each nearly clear, so Hale's face
+    // and the waterline read through it from the gallery.
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x8cc2d4,
-      roughness: 0.08,
+      color: 0x9ccad6,
+      roughness: 0.06,
       metalness: 0.1,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.09,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const statusMat = new THREE.MeshStandardMaterial({
-      color: 0xff6b52,
-      emissive: 0xff3b24,
-      emissiveIntensity: 2.2,
-      roughness: 0.25,
-    });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xff6b52, emissive: 0xff3b24, emissiveIntensity: 2.4, roughness: 0.25 });
 
     const spanZ = 12.0;
     const height = 5.0;
-    // Lower knee wall & upper transom header
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.96, spanZ), steelMat);
-    sill.position.set(0, 0.48, 0);
-    const header = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.25, spanZ), steelMat);
-    header.position.set(0, height - 0.625, 0);
-    const statusBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, spanZ - 0.8), statusMat);
-    statusBar.position.set(0, 3.74, 0);
-    g.add(sill, header, statusBar);
-
-    // 4 heavy vertical pressure mullions framing three wide observation bays
-    for (const mz of [-5.88, -2.0, 2.0, 5.88]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.26, height, 0.22), trimMat);
-      mullion.position.set(0, height / 2, mz);
-      g.add(mullion);
+    const sillH = 0.96;
+    // Lower knee wall with its bolted cap, and the upper transom header
+    b.add(new THREE.BoxGeometry(0.24, sillH, spanZ), steelMat, new THREE.Matrix4().makeTranslation(0, sillH / 2, 0));
+    b.add(new THREE.BoxGeometry(0.4, 0.08, spanZ), trimMat, new THREE.Matrix4().makeTranslation(0, sillH + 0.04, 0));
+    b.add(new THREE.BoxGeometry(0.28, 1.25, spanZ), steelMat, new THREE.Matrix4().makeTranslation(0, height - 0.625, 0));
+    b.add(new THREE.BoxGeometry(0.4, 0.1, spanZ), trimMat, new THREE.Matrix4().makeTranslation(0, height - 1.25 - 0.05, 0));
+    for (let z = -spanZ / 2 + 0.25; z < spanZ / 2; z += 0.5) {
+      for (const x of [-0.16, 0.16]) b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 8), boltMat, new THREE.Matrix4().makeTranslation(x, sillH + 0.095, z));
     }
 
-    // Intact reinforced observation glass wall
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(spanZ - 0.2, 2.8), glassMat);
-    pane.position.set(0, 2.36, 0);
-    pane.rotation.y = Math.PI / 2;
-    g.add(pane);
+    // 4 heavy vertical pressure mullions framing three wide observation bays, each with a depth gauge on its booth face
+    for (const mz of [-5.88, -2.0, 2.0, 5.88]) {
+      b.add(new THREE.BoxGeometry(0.26, height, 0.22), trimMat, new THREE.Matrix4().makeTranslation(0, height / 2, mz));
+      if (Math.abs(mz) > 5) continue;
+      for (let i = 0; i <= 11; i++) {
+        const y = sillH + 0.1 + i * 0.25;
+        const long = i % 4 === 0;
+        b.add(new THREE.BoxGeometry(0.012, long ? 0.03 : 0.018, long ? 0.2 : 0.11), markMat, new THREE.Matrix4().makeTranslation(0.136, y, mz + (long ? 0 : -0.045)));
+      }
+    }
+
+    const paneH = height - 1.25 - sillH;
+    for (const x of [-0.035, 0.035]) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(spanZ - 0.2, paneH), glassMat);
+      pane.position.set(x, sillH + paneH / 2, 0);
+      pane.rotation.y = Math.PI / 2;
+      pane.renderOrder = 3;
+      g.add(pane);
+    }
+
+    // Local interlock on the gallery face: a switch box with its release lever and the lamp above it.
+    b.add(new THREE.BoxGeometry(0.12, 0.42, 0.3), steelMat, new THREE.Matrix4().makeTranslation(-0.19, 1.3, PARTITION_INTERLOCK_Z));
+    b.add(new THREE.BoxGeometry(0.02, 0.5, 0.36), trimMat, new THREE.Matrix4().makeTranslation(-0.13, 1.3, PARTITION_INTERLOCK_Z));
+    const cageAt = new THREE.Matrix4().compose(new THREE.Vector3(-0.27, 1.62, PARTITION_INTERLOCK_Z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 1));
+    b.add(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8, 1, true), boltMat, cageAt);
+    const lever = new THREE.Group();
+    lever.position.set(-0.26, 1.42, PARTITION_INTERLOCK_Z);
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.03), boltMat);
+    stick.position.set(0, -0.1, 0);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.14), new THREE.MeshStandardMaterial({ color: 0xa3241b, roughness: 0.5 }));
+    grip.position.set(0, -0.2, 0);
+    lever.add(stick, grip);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 14), lampMat);
+    lamp.rotation.z = Math.PI / 2;
+    lamp.position.set(-0.27, 1.62, PARTITION_INTERLOCK_Z);
+    lamp.userData['noShadow'] = true;
+    g.add(lever, lamp);
 
     g.traverse((o) => {
       o.userData.dynamic = true;
@@ -332,15 +363,25 @@ const relayBoothPartitionPiece: PieceDef = {
     // Full solid barrier sealing H02_hale_booth off from H01_relay_gallery
     b.solid(-0.18, 0, -spanZ / 2, 0.18, height, spanZ / 2, 'metal');
 
-    b.on('relay:interlock_state', (payload) => {
-      const p = payload as { unlocked?: boolean } | undefined;
-      const unlocked = Boolean(p?.unlocked);
-      statusMat.color.setHex(unlocked ? 0x5cf5c8 : 0xff6b52);
-      statusMat.emissive.setHex(unlocked ? 0x2ad9a6 : 0xff3b24);
-    });
-    b.on('level:reset', () => {
-      statusMat.color.setHex(0xff6b52);
-      statusMat.emissive.setHex(0xff3b24);
+    let released = false;
+    let leverAngle = 0;
+    const setReleased = (on: boolean, instant: boolean): void => {
+      released = on;
+      lampMat.color.setHex(on ? 0x5cf5c8 : 0xff6b52);
+      lampMat.emissive.setHex(on ? 0x2ad9a6 : 0xff3b24);
+      if (instant) {
+        leverAngle = on ? -1.2 : 0;
+        lever.rotation.z = leverAngle;
+      }
+    };
+    b.on('relay:interlock_state', (payload) => setReleased(Boolean((payload as { unlocked?: boolean } | undefined)?.unlocked), false));
+    b.on('level:reset', () => setReleased(false, true));
+    b.tick((_t, dt) => {
+      // The lever drops as the interlock releases.
+      const target = released ? -1.2 : 0;
+      if (leverAngle === target) return;
+      leverAngle = target < leverAngle ? Math.max(target, leverAngle - dt * 4) : Math.min(target, leverAngle + dt * 4);
+      lever.rotation.z = leverAngle;
     });
 
     return b.build();
@@ -414,6 +455,9 @@ const relaySignalConsolePiece: PieceDef = {
   },
 };
 
+/** Seconds the buoy takes to climb out of sight above the relay (`relay_buoy_rig`). */
+export const BUOY_ASCENT_S = 14;
+
 const relayBuoyRigPiece: PieceDef = {
   id: 'relay_buoy_rig',
   family: 'prop',
@@ -424,28 +468,60 @@ const relayBuoyRigPiece: PieceDef = {
     root.name = 'relay_buoy_rig_root';
 
     const cradleMat = new THREE.MeshStandardMaterial({ color: 0x26343c, roughness: 0.62, metalness: 0.68 });
-    const buoyBodyMat = new THREE.MeshStandardMaterial({ color: 0xc86428, roughness: 0.44, metalness: 0.42 });
+    const clampMat = new THREE.MeshStandardMaterial({ color: 0x9a8a3a, roughness: 0.55, metalness: 0.6 });
+    const buoyBodyMat = new THREE.MeshStandardMaterial({ color: 0xd8641c, roughness: 0.42, metalness: 0.35, emissive: 0x3a1204, emissiveIntensity: 0.4 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5, metalness: 0.2 });
     const beaconMat = new THREE.MeshStandardMaterial({
       color: 0xffd2a8,
       emissive: 0xff4c24,
       emissiveIntensity: 3.2,
       roughness: 0.2,
     });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, emissive: 0xcfe8ff, emissiveIntensity: 2.6, roughness: 0.3 });
 
-    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 1.1, 14), cradleMat);
-    cradle.position.set(0, 0.55, 0);
-    root.add(cradle);
+    // Cradle: a squat base ring on a plinth, with three clamp arms holding the buoy until it releases.
+    // The plinth, cradle and lamp mast never move: merged with the room, so only the buoy and clamps cost draw calls.
+    b.add(new THREE.CylinderGeometry(1.15, 1.3, 0.4, 16), cradleMat, new THREE.Matrix4().makeTranslation(0, 0.2, 0));
+    b.add(new THREE.CylinderGeometry(0.7, 0.85, 1.1, 14), cradleMat, new THREE.Matrix4().makeTranslation(0, 0.95, 0));
+    const clamps: THREE.Group[] = [];
+    for (let i = 0; i < 3; i++) {
+      const pivot = new THREE.Group();
+      const a = (i / 3) * Math.PI * 2;
+      pivot.position.set(Math.sin(a) * 0.62, 1.5, Math.cos(a) * 0.62);
+      pivot.rotation.y = a;
+      const arm = new THREE.BoxGeometry(0.12, 1.1, 0.1).translate(0, 0.5, -0.12);
+      const jaw = new THREE.BoxGeometry(0.16, 0.14, 0.24).translate(0, 1.02, -0.2);
+      pivot.add(new THREE.Mesh(mergeGeometries([arm, jaw], false)!, clampMat));
+      arm.dispose();
+      jaw.dispose();
+      root.add(pivot);
+      clamps.push(pivot);
+    }
 
     const buoy = new THREE.Group();
     buoy.name = 'relay_distress_buoy';
-    buoy.position.set(0, 1.4, 0);
+    buoy.position.set(0, 1.9, 0);
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.7, 16), buoyBodyMat);
+    for (const y of [-0.45, 0.35]) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 16), bandMat);
+      band.position.y = y;
+      buoy.add(band);
+    }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.55, 16), cradleMat);
     nose.position.set(0, 1.12, 0);
     const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), beaconMat);
     strobe.position.set(0, 1.5, 0);
+    strobe.userData['noShadow'] = true;
     buoy.add(hull, nose, strobe);
     root.add(buoy);
+
+    // Service lamp on a short mast beside the cradle, its head turned onto the buoy.
+    b.add(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 8), cradleMat, new THREE.Matrix4().makeTranslation(1.4, 1.3, 0.6));
+    const headAt = new THREE.Matrix4().compose(new THREE.Vector3(1.35, 2.6, 0.55), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, -0.9, 0)), new THREE.Vector3(1, 1, 1));
+    b.add(new THREE.BoxGeometry(0.34, 0.22, 0.2), cradleMat, headAt);
+    const lensAt = new THREE.Matrix4().compose(new THREE.Vector3(1.26, 2.58, 0.47), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, -0.9 + Math.PI, 0)), new THREE.Vector3(1, 1, 1));
+    b.add(new THREE.PlaneGeometry(0.26, 0.15), lampMat, lensAt);
+    b.light([1.2, 2.55, 0.45], 'wall', 0, undefined, { aim: [-0.8, -0.35, -0.45], emissive: lampMat, cone: 0.7 });
 
     root.traverse((o) => {
       o.userData.dynamic = true;
@@ -454,25 +530,35 @@ const relayBuoyRigPiece: PieceDef = {
 
     let launched = false;
     let launchAge = 0;
+    const openClamps = (k: number): void => {
+      for (const c of clamps) c.rotation.x = -0.9 * k;
+    };
 
     b.on('relay:buoy_launch', (payload) => {
       const p = payload as { instant?: boolean } | undefined;
       launched = true;
-      launchAge = p?.instant ? 14.0 : 0;
-      if (p?.instant) buoy.position.y = 32.0;
+      launchAge = p?.instant ? BUOY_ASCENT_S : 0;
+      if (p?.instant) {
+        buoy.position.y = 32.0;
+        openClamps(1);
+      }
     });
     b.on('level:reset', () => {
       launched = false;
       launchAge = 0;
-      buoy.position.set(0, 1.4, 0);
+      buoy.position.set(0, 1.9, 0);
+      openClamps(0);
       beaconMat.emissiveIntensity = 1.2;
     });
 
     b.tick((t, dt) => {
       if (launched) {
         launchAge += dt;
-        const progress = Math.min(1, launchAge / 14.0);
-        buoy.position.y = 1.4 + progress * progress * 34.0;
+        // The clamps swing back first; the buoy lifts once they clear, slowly, then climbs away into the dark.
+        openClamps(Math.min(1, launchAge / 0.8));
+        const lift = Math.max(0, launchAge - 0.9);
+        const progress = Math.min(1, lift / (BUOY_ASCENT_S - 0.9));
+        buoy.position.y = 1.9 + progress * progress * 34.0 + Math.min(lift, 1) * 0.3;
         buoy.position.x = Math.sin(launchAge * 1.4) * 0.45 * progress;
         const pulse = Math.sin(t * 9.5) > 0.15 ? 4.8 : 0.45;
         beaconMat.emissiveIntensity = pulse;
@@ -490,4 +576,5 @@ export const SKYBRIDGE_PROPS: readonly PieceDef[] = [
   relayBoothPartitionPiece,
   relaySignalConsolePiece,
   relayBuoyRigPiece,
+  ...RELAY_STATION_PROPS,
 ];

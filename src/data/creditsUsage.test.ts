@@ -60,7 +60,6 @@ const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
   ep03: [
     ...EVERY_SESSION,
     { file: 'assets/models/infected/rusher.glb', reason: 'Episode 3 set pieces (stairwellChase, conservatoryEncounter, relayClimax) load the Stalker directly via loadStalker' },
-    { file: 'assets/models/squad/hale.glb', reason: 'relayClimax stages Director Hale inside H02_hale_booth from loaded cast body models' },
   ],
 };
 
