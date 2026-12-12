@@ -8,6 +8,7 @@ import { PISTOL_RELOAD } from '../../game/pistolTiming.ts';
 import { disposeTexture } from '../materials.ts';
 import { makeStationRadio } from '../../world/kit/stationRadio.ts';
 import { buildPowerCellMesh } from '../../world/kit/transitPuzzles.ts';
+import { EXAMINE_POSE, examineSlotPose } from '../examine/pose.ts';
 import { flashingState } from '../flashing.ts';
 import type { ClipName, GlbWeapon, PlayOptions, WeaponModels } from './glbWeapons.ts';
 import { WEAPON_IDS, type WeaponId } from './rig.ts';
@@ -37,16 +38,6 @@ export interface HeldExamine {
   reach: number;
   onLowered?: () => void;
 }
-
-/**
- * The examine pose (examine-objects D1): the object's reach at rest fills `fill` of half the view's height (about 40% of
- * the screen tall), unless its widest reach in any state would pass `edge` of it, which sets the distance instead, so
- * turning it or opening its parts never leaves the frame. The distance follows the live FOV, so the session's focus zoom
- * changes the perspective, not the size. Its centre sits `drop` of the half-height below the crosshair (none: the centre
- * ray, which targets parts, passes through the point it turns about, so any part can be turned under the dot); it rises
- * over `raise` seconds from below the screen, pitched `pitch` toward the eye.
- */
-const EXAMINE_POSE = { fill: 0.46, edge: 0.92, drop: 0, near: 0.14, far: 0.6, pitch: 0.6, raise: 0.3 } as const;
 
 declare module '../../core/events.ts' {
   interface EventMap {
@@ -883,20 +874,14 @@ export class Viewmodel {
       return;
     }
     this.examineGroup.visible = true;
-    const P = EXAMINE_POSE;
     // The hands' fill gives way to the object's own light (D1), so the room around it stays as dark as it is.
     this.fill.intensity = FILL_INTENSITY * (1 - ease(this.examineBlend));
-    const half = Math.tan(THREE.MathUtils.degToRad(this.d.camera.fov) / 2);
-    const dist = THREE.MathUtils.clamp(Math.max(shown.radius / P.fill, shown.reach / P.edge) / half, P.near, P.far);
-    const t = ease(this.examineBlend);
     // Breath stays while it is held still, a quarter of it with reduced motion; its own phase, as the weapon's stops then.
     const motion = this.d.reducedMotion() ? 0.25 : 1;
     this.examineBreath += dt * BREATH_RATE;
-    const b = this.examineBreath;
-    const up = -P.drop * dist * half;
-    const down = -(dist * half + shown.reach * 1.2);
-    this.examineGroup.position.set(Math.sin(b * 0.7) * 0.0006 * motion, lerp(down, up, t) + Math.sin(b) * 0.0015 * motion, -dist);
-    this.examineGroup.rotation.set(lerp(P.pitch, 0, t) + Math.sin(b + 0.8) * 0.004 * motion, Math.sin(b * 0.6) * 0.002 * motion, 0);
+    const pose = examineSlotPose(shown, this.d.camera.fov, this.examineBlend, this.examineBreath, motion);
+    this.examineGroup.position.set(pose.x, pose.y, pose.z);
+    this.examineGroup.rotation.set(pose.pitch, pose.yaw, 0);
   }
 
   private updateHeldProp(): void {

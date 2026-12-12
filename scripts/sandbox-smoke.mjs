@@ -1,7 +1,7 @@
 /**
- * Smoke check for the character sandboxes (lean-test-suite D5): opens the cast motion, actors, poses, blade creature and
- * creature rig sandboxes one after another in a headless browser and fails when one throws, logs a console error, fails
- * to fetch an asset, or does not report ready in time. The cast motion sandbox must also show every row of its cast with
+ * Smoke check for the character sandboxes (lean-test-suite D5): opens the cast motion, actors, poses, blade creature,
+ * creature rig and examine objects sandboxes one after another in a headless browser and fails when one throws, logs a
+ * console error, fails to fetch an asset, or does not report ready in time. The cast motion sandbox must also show every row of its cast with
  * a body. It judges loading, never looks or motion: those are judged by eye in the sandbox (docs/cast-motion-sandbox.md).
  *
  *   npm run smoke:sandboxes                 start a private dev server, check, stop it
@@ -28,6 +28,7 @@ const SANDBOXES = [
   { name: 'poses', hook: 'bench' },
   { name: 'blade-creature', hook: 'blade' },
   { name: 'creature-rig', hook: 'creatureRig' },
+  { name: 'examine', hook: 'examine' },
 ];
 
 const args = process.argv.slice(2);

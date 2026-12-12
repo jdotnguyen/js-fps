@@ -6,22 +6,25 @@
     <title>Examine objects (examine-objects)</title>
     <style>
       html,body{margin:0;height:100%;overflow:hidden;background:#000;font:12px/1.4 ui-monospace,Consolas,monospace;color:#cfd6dc}
-      #game{width:100%;height:100%;display:block;cursor:grab}
-      #panel{position:fixed;left:8px;top:8px;background:#0b0d10d0;padding:8px 10px;border-radius:4px;max-height:92vh;overflow:auto;min-width:220px}
+      #game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+      #ui{position:fixed;inset:0;pointer-events:none}
+      #panel{position:fixed;left:8px;top:8px;background:#0b0d10d0;padding:8px 10px;border-radius:4px;max-height:92vh;overflow:auto;width:230px;z-index:5}
       #panel button{font:inherit;color:#cfd6dc;background:#1c2229;border:1px solid #33404c;border-radius:3px;padding:2px 7px;margin:1px;cursor:pointer}
       #panel button.on{background:#2c4a62;border-color:#5b8fb5}
-      #panel button:disabled{opacity:0.4;cursor:default}
       #panel h3{margin:8px 0 4px;font-size:12px;color:#9fd3ff}
-      #panel .row{display:flex;align-items:center;gap:4px;margin:2px 0}
-      #panel .state{color:#8a96a0;margin-left:auto}
-      #info{position:fixed;right:8px;bottom:8px;background:#0b0d10d0;padding:6px 8px;border-radius:4px;color:#8a96a0}
-      #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#e8eef2;opacity:0.7;pointer-events:none}
+      #panel .help{margin:8px 0 0;color:#8a96a0;font-size:11px}
+      #info{position:fixed;right:8px;bottom:8px;background:#0b0d10d0;padding:6px 8px;border-radius:4px;color:#8a96a0;z-index:5;max-width:60vw}
+      #toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);background:#0b0d10d0;border:1px solid #39ff9e66;padding:6px 14px;border-radius:3px;color:#9dffcc;z-index:5}
+      #toast[hidden]{display:none}
+      #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#e8eef2;opacity:0.7;pointer-events:none;z-index:4}
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="dot"></div>
+    <div id="ui"></div>
     <div id="panel"></div>
+    <div id="toast" hidden></div>
     <div id="info"></div>
     <script type="module" src="/src/sandbox/examineSandbox.ts"></script>
   </body>
