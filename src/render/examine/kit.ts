@@ -14,7 +14,7 @@ import { PHOTO_SLOTS, type PhotoSlotKey } from '../tex/manifest.ts';
 import type { PhotoTextures } from '../textures.ts';
 
 /** The photo slots the examine objects draw from. */
-export const EXAMINE_TEXTURE_SLOTS = ['steelBrushed', 'paintDark', 'rubber'] as const satisfies readonly PhotoSlotKey[];
+export const EXAMINE_TEXTURE_SLOTS = ['steelBrushed', 'steelScratched', 'aluminiumScratched', 'paintDark', 'rubber'] as const satisfies readonly PhotoSlotKey[];
 export type ExamineTextureSlot = (typeof EXAMINE_TEXTURE_SLOTS)[number];
 /** Loaded photo textures by slot; a missing slot draws a flat fallback. Owned by the caller, never disposed by a model. */
 export type ExamineTextures = Partial<Record<ExamineTextureSlot, PhotoTextures>>;

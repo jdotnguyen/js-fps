@@ -105,7 +105,7 @@ export function buildReleaseCapsule(kit: ExamineKit, root: THREE.Group, def: Exa
   paintKey(kit, atlas, reg.keyFront, reg.keyPlain);
 
   const paint = kit.material({ atlas, normal: 'paintDark', normalScale: 0.2 });
-  const steel = kit.material({ atlas, normal: 'steelBrushed', normalScale: 0.35 });
+  const steel = kit.material({ atlas, normal: 'steelScratched', normalScale: 0.9 });
 
   // Body, collar and the catch's boss.
   root.add(kit.mesh(latheBack(bodyProfile, { segments: 72, region: reg.body }), paint, 'capsule_body'));
@@ -187,7 +187,7 @@ export function buildReleaseCapsule(kit: ExamineKit, root: THREE.Group, def: Exa
   drive.rotateX(-Math.PI / 2);
   drive.translate(0, 0.0015, 0);
   keyNode.add(kit.mesh(grip, kit.material({ atlas, normal: 'rubber', normalScale: 0.3 }), 'release_grip'));
-  keyNode.add(kit.mesh(drive, kit.material({ atlas, normal: 'steelBrushed', normalScale: 0.2 }), 'release_drive'));
+  keyNode.add(kit.mesh(drive, kit.material({ atlas, normal: 'steelScratched', normalScale: 0.6 }), 'release_drive'));
   handleNode.add(keyNode);
   parts.release = { node: keyNode };
 
@@ -210,8 +210,8 @@ function paintBody(kit: ExamineKit, atlas: Atlas, f: Region, profile: readonly P
   const mmS = f.w / (circ * 1000);
 
   // Bare steel under everything, then paint in a scratch canvas, then holes rubbed through the paint.
-  kit.coat(c, f, 'steelBrushed', circ, len, STEEL, 0.7);
-  kit.drawPhoto(r, 'steelBrushed', 'orm', f, circ, len, rm(0.3, 1));
+  kit.coat(c, f, 'steelScratched', circ, len, STEEL, 0.7);
+  kit.drawPhoto(r, 'steelScratched', 'orm', f, circ, len, rm(0.3, 1));
   const paint = kit.scratch(f.w, f.h);
   const p = paint.ctx;
   const local = { x: 0, y: 0, w: f.w, h: f.h };
@@ -387,8 +387,8 @@ function paintCap(kit: ExamineKit, atlas: Atlas, side: Region, top: Region, prof
 }
 
 function paintSteel(kit: ExamineKit, atlas: Atlas, f: Region, mw: number, mh: number, rough: number): void {
-  kit.coat(atlas.c, f, 'steelBrushed', mw, mh, STEEL, 0.7);
-  kit.drawPhoto(atlas.r, 'steelBrushed', 'orm', f, mw, mh, rm(rough, 1));
+  kit.coat(atlas.c, f, 'steelScratched', mw, mh, STEEL, 0.7);
+  kit.drawPhoto(atlas.r, 'steelScratched', 'orm', f, mw, mh, rm(rough, 1));
   atlas.r.fillStyle = rm(rough, 1, 0.5);
   atlas.r.fillRect(f.x, f.y, f.w, f.h);
   scratches(atlas.c, f, kit.rng, 12, 'rgba(235,238,240,0.6)', f.w * 0.1);

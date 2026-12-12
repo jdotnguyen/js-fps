@@ -91,7 +91,7 @@ export function buildPadlock3(kit: ExamineKit, root: THREE.Group, def: ExamineOb
   const axle = lathe([[AXLE_R, CHEEK_X], [AXLE_R, -CHEEK_X]], { segments: 20, region: reg.shackle });
   axle.rotateZ(-Math.PI / 2);
   axle.translate(0, WHEEL_Y, 0);
-  root.add(kit.mesh(axle, kit.material({ atlas, normal: 'steelBrushed', normalScale: 0.2 }), 'padlock_axle'));
+  root.add(kit.mesh(axle, kit.material({ atlas, normal: 'steelScratched', normalScale: 0.6 }), 'padlock_axle'));
 
   // Wheels: a lathe about +y turned onto +x; a twist turns the node about +x through the axle.
   const parts: ObjectRig['parts'] = {};
@@ -116,7 +116,7 @@ export function buildPadlock3(kit: ExamineKit, root: THREE.Group, def: ExamineOb
     .line(new THREE.Vector3(-LEG_X, LONG_LEG_BOTTOM, 0), new THREE.Vector3(-LEG_X, LEG_TOP, 0))
     .arc(new THREE.Vector3(0, LEG_TOP, 0), LEG_X, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), Math.PI, 0)
     .line(new THREE.Vector3(LEG_X, LEG_TOP, 0), new THREE.Vector3(LEG_X, SHORT_LEG_BOTTOM, 0));
-  const shackleMat = kit.material({ atlas, normal: 'steelBrushed', normalScale: 0.2 });
+  const shackleMat = kit.material({ atlas, normal: 'steelScratched', normalScale: 0.6 });
   const shackle = new THREE.Group();
   shackle.add(kit.mesh(tube(path, 96, ROD, 18, reg.shackle), shackleMat, 'padlock_shackle'));
   const end = lathe([[ROD, 0], [ROD * 0.93, -0.0012], [ROD * 0.62, -0.0026], [0, -0.0031]], { segments: 18, region: reg.shackle, mode: 'bottom' });
@@ -342,9 +342,8 @@ function paintWheel(kit: ExamineKit, atlas: Atlas, f: Region, t0: number, t1: nu
 
 function paintShackle(kit: ExamineKit, atlas: Atlas, f: Region): void {
   const { c, r } = atlas;
-  kit.coat(c, f, 'steelBrushed', SHACKLE_LEN, 0.022, '#b4babe', 0.6);
-  r.fillStyle = rm(0.24, 1);
-  r.fillRect(f.x, f.y, f.w, f.h);
+  kit.coat(c, f, 'steelScratched', SHACKLE_LEN, 0.022, '#b4babe', 0.85);
+  kit.drawPhoto(r, 'steelScratched', 'orm', f, SHACKLE_LEN, 0.022, rm(0.24, 1));
   scratches(c, f, kit.rng, 30, 'rgba(240,244,248,0.8)', f.h * 0.5, 0);
   // The bow's top, worn bright where it hangs in a hasp.
   const bow = (LEG_TOP - LONG_LEG_BOTTOM + (Math.PI * LEG_X) / 2) / SHACKLE_LEN;

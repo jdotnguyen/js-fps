@@ -131,13 +131,13 @@ export function buildIdHolder(kit: ExamineKit, root: THREE.Group, def: ExamineOb
   const capProfile: ProfilePoint[] = [[0, studTravel + 0.0003], [STUD_R * 0.55, studTravel + 0.0001], [STUD_R * 0.85, studTravel * 0.7], [STUD_R, studTravel * 0.25], [STUD_R, studTravel * 0.25], [STUD_R, -0.0008]];
   const cap = lathe(capProfile, { segments: 32, region: reg.stud });
   cap.rotateX(-Math.PI / 2);
-  stud.add(kit.mesh(cap, kit.material({ atlas, normal: 'steelBrushed', normalScale: 0.15 }), 'stud_cap'));
+  stud.add(kit.mesh(cap, kit.material({ atlas, normal: 'aluminiumScratched', normalScale: 0.15 }), 'stud_cap'));
   back.add(stud);
   parts.stud = { node: stud };
   const washer = lathe([[STUD_R + 0.0002, 0.0003], [STUD_R + 0.0016, 0.0002], [STUD_R + 0.0019, 0]], { segments: 32, region: reg.stud });
   washer.rotateX(-Math.PI / 2);
   washer.translate(stud.position.x, stud.position.y, stud.position.z);
-  back.add(kit.mesh(washer, kit.material({ atlas, normal: 'steelBrushed', normalScale: 0.15 }), 'stud_washer'));
+  back.add(kit.mesh(washer, kit.material({ atlas, normal: 'aluminiumScratched', normalScale: 0.15 }), 'stud_washer'));
 
   // Key: lies in the pocket on the tray; comes out of the open back toward the eye.
   const key = new THREE.Group();

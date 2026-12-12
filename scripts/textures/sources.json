@@ -253,6 +253,26 @@
       "arm": null,
       "size": 1024
     },
+    "steelScratched": {
+      "set": "Metal038",
+      "color": "Metal038_2K-JPG/Metal038_2K-JPG_Color.jpg",
+      "normal": "Metal038_2K-JPG/Metal038_2K-JPG_NormalGL.jpg",
+      "ao": null,
+      "roughness": "Metal038_2K-JPG/Metal038_2K-JPG_Roughness.jpg",
+      "metalness": "Metal038_2K-JPG/Metal038_2K-JPG_Metalness.jpg",
+      "arm": null,
+      "size": 1024
+    },
+    "aluminiumScratched": {
+      "set": "Metal050C",
+      "color": "Metal050C_2K-JPG/Metal050C_2K-JPG_Color.jpg",
+      "normal": "Metal050C_2K-JPG/Metal050C_2K-JPG_NormalGL.jpg",
+      "ao": null,
+      "roughness": "Metal050C_2K-JPG/Metal050C_2K-JPG_Roughness.jpg",
+      "metalness": "Metal050C_2K-JPG/Metal050C_2K-JPG_Metalness.jpg",
+      "arm": null,
+      "size": 1024
+    },
     "deckCorrugated": {
       "set": "CorrugatedSteel005",
       "color": "CorrugatedSteel005_2K-JPG/CorrugatedSteel005_2K-JPG_Color.jpg",

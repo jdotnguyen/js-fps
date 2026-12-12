@@ -71,6 +71,8 @@ const RAW = {
   servicePaint: slot(2, 0x999ea0, 'paintDark'),
   grating: slot(1, 0xb0b5b8, 'grating'),
   steelBrushed: slot(1.5, 0x9aa2a8, 'steel', { roughnessScale: 0.9 }),
+  steelScratched: slot(1.5, 0x9aa2a8, 'steel', { roughnessScale: 0.9 }),
+  aluminiumScratched: slot(1.5, 0xa4a8aa, 'steel', { roughnessScale: 0.9 }),
   deckCorrugated: slot(2, 0x585e64, 'paintDark', { normalScale: 1.3 }),
   acousticCeiling: slot(0.65, 0xa8aca8, 'paintBone'),
   vinylPanel: slot(1.5, 0xa29d90, 'paintBone', { roughnessScale: 0.95, normalScale: 0.6 }),
