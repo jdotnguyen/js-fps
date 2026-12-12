@@ -3,6 +3,7 @@ import type { Settings } from '../core/settings.ts';
 import type { CinematicCard, CinematicShots } from '../data/types/cinematic.ts';
 import type { DialogueLine, Emote } from '../data/types/dialogue.ts';
 import { subtitleDuration } from '../dialogue/library.ts';
+import { clueSpans } from '../ui/hud/subtitles.ts';
 import { createPicture, type Picture, type PictureSurface } from './picture.ts';
 import type { SceneAudioOutput, SceneSound } from './sceneAudio.ts';
 import { castAt, lineCues, type ActorView, type CameraSample, type SampleOptions, type SceneEnds, type ShotsSample } from './timeline.ts';
@@ -140,7 +141,9 @@ function createOverlay(parent: HTMLElement, card: CinematicCard | undefined): Ov
       const row = el('p', 'subtitle');
       // A voice nobody can make out has no name (opening-cinematic spec, "Subtitles follow the setting").
       if (line.name) row.append(el('span', 'subtitle-name', `${line.name}: `));
-      row.append(el('span', '', line.text));
+      const words = el('span', '');
+      words.append(...clueSpans(line.text));
+      row.append(words);
       subtitles.replaceChildren(row);
     },
   };
