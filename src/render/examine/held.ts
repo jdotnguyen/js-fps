@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import type { ExamineStage, ExamineStageView } from '../../game/examine/controller.ts';
+import { pickWithTolerance } from '../../game/examine/pick.ts';
 import type { HeldExamine } from '../viewmodel/viewmodel.ts';
 import type { ExamineModel, ExamineTextures } from './build.ts';
 import { examineFit } from './fit.ts';
@@ -39,7 +40,7 @@ const _q = new THREE.Quaternion();
 const _n = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
-const CENTRE = new THREE.Vector2(0, 0);
+const _ndc = new THREE.Vector2();
 
 export class ExamineHeld implements ExamineStage {
   private readonly d: ExamineHeldDeps;
@@ -181,16 +182,21 @@ export class ExamineHeld implements ExamineStage {
     model.animate(view, dt);
   }
 
-  pick(): string | null {
+  pick(actable?: (part: string) => boolean): string | null {
     const model = this.model;
     if (model === null || this.pickable.length === 0) return null;
     model.group.updateWorldMatrix(true, true);
-    this.ray.setFromCamera(CENTRE, this.d.camera);
     this.ray.near = 0;
     this.ray.far = 2;
     const shown = this.pickable.filter((m) => shownFrom(m, model.group));
-    const hit = this.ray.intersectObjects(shown, false)[0];
-    return hit !== undefined ? model.partOf(hit.object) : null;
+    const cast = (x: number, y: number): string | null => {
+      this.ray.setFromCamera(_ndc.set(x, y), this.d.camera);
+      const hit = this.ray.intersectObjects(shown, false)[0];
+      return hit !== undefined ? model.partOf(hit.object) : null;
+    };
+    // Exactly under the centre, else the nearest part that can act within a small screen distance of it (game/examine/pick.ts).
+    if (actable === undefined) return cast(0, 0);
+    return pickWithTolerance({ cast, actable, aspect: this.d.camera.aspect });
   }
 
   facing(part: string): boolean {

@@ -22,6 +22,8 @@ import { examineFlagKey, saidFlagKey, type ExamineFlags } from './logic.ts';
 /** A stage with no renderer: the test says which part is under the dot and which notice faces face the camera. */
 class FakeStage implements ExamineStage {
   under: string | null = null;
+  /** Parts within the screen tolerance of the dot (`game/examine/pick.ts`), nearest first. */
+  near: string[] = [];
   facingParts = new Set<string>();
   up = 1;
   opened: string | null = null;
@@ -43,8 +45,9 @@ class FakeStage implements ExamineStage {
     this.turned.y += dy;
   }
   update(): void {}
-  pick(): string | null {
-    return this.under;
+  pick(actable?: (part: string) => boolean): string | null {
+    if (actable === undefined || (this.under !== null && actable(this.under))) return this.under;
+    return this.near.find(actable) ?? this.under;
   }
   facing(part: string): boolean {
     return this.facingParts.has(part);
@@ -170,6 +173,19 @@ test('the look turns the object, the dot targets an actable part with its verb, 
   r.ctl.step(press('fire'));
   assert.equal(r.ctl.logic!.state('dial_b'), (start + 1) % 10, 'fire turns one notch forward');
   assert.deepEqual(r.sounds.filter((s) => s === 'tick').length, 3);
+});
+
+test('a part near the dot that can act is targeted when the dot is on none that can (the pick tolerance)', () => {
+  const r = rig();
+  r.ctl.open('padlock3');
+  r.stage.under = null;
+  r.stage.near = ['shackle', 'dial_c'];
+  r.ctl.frame(0.016, still);
+  assert.equal(r.ctl.targeted, 'dial_c', 'the shackle cannot act yet, so the dial beside it is the target');
+  assert.equal(r.verb(), 'Twist');
+  r.stage.under = 'dial_a';
+  r.ctl.frame(0.016, still);
+  assert.equal(r.ctl.targeted, 'dial_a', 'a part that can act under the dot wins over a near one');
 });
 
 test('a part that cannot act yet gets no rim or verb, and trying it clunks without changing anything', () => {

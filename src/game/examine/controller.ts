@@ -124,8 +124,11 @@ export interface ExamineStage {
   turn(dx: number, dy: number): void;
   /** Per rendered frame: ease the turn and the parts toward the view. */
   update(dt: number, view: ExamineStageView): void;
-  /** The part under the screen centre (the nearest surface hit; null for the body or nothing). */
-  pick(): string | null;
+  /**
+   * The part under the screen centre (the nearest surface hit; null for the body or nothing). With `actable`, a part that
+   * can act within a small screen distance of the centre counts when none does at the centre (`pick.ts`).
+   */
+  pick(actable?: (part: string) => boolean): string | null;
   /** The notice part's face is turned to the camera within its cone. */
   facing(part: string): boolean;
   /** The rim on `target` and the glint on `glint` (null: none). */
@@ -307,7 +310,7 @@ export class ExamineController {
     stage.turn(look.x, look.y);
     stage.update(dt, h.logic);
     const up = stage.raised() >= RAISED;
-    this.hovered = up && h.putAway === null ? stage.pick() : null;
+    this.hovered = up && h.putAway === null ? stage.pick((part) => h.logic.canAct(part)) : null;
     this.target = this.hovered !== null && h.logic.canAct(this.hovered) ? this.hovered : null;
 
     if (h.putAway !== null) {
