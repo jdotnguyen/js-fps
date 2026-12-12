@@ -7,5 +7,7 @@
   "track_maint_pass": { "name": "Track Maintenance Pass", "kind": "tool" },
   "tag_case": { "name": "Sealed TAG Case", "kind": "tool" },
   "station_radio": { "name": "Station Radio", "kind": "tool" },
-  "batch47": { "name": "Batch 47", "kind": "tool" }
+  "batch47": { "name": "Batch 47", "kind": "tool" },
+  "locker_key": { "name": "Locker Key", "kind": "tool" },
+  "ops_release": { "name": "Door Release", "kind": "tool" }
 }

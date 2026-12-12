@@ -1,0 +1,7 @@
+{
+  "chapter": "examine_test",
+  "lines": [
+    {"id": "exam_test_capsule_cap", "speaker": "player", "text": "Thumb's worn the paint off *right there*. Always turned this way.", "emote": "neutral", "channel": "local", "priority": "hint", "audio": null, "minDuration": 2.8, "choices": []},
+    {"id": "exam_test_padlock_digits", "speaker": "player", "text": "Paint's rubbed off the *three*, the *seven*... and the *one*.", "emote": "neutral", "channel": "local", "priority": "hint", "audio": null, "minDuration": 2.8, "choices": []}
+  ]
+}

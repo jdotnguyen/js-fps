@@ -1,0 +1,16 @@
+{
+  "id": "release_capsule",
+  "name": "Release Capsule",
+  "parts": [
+    { "id": "cap_wear", "kind": "notice", "line": "exam_test_capsule_cap", "cone": 30, "face": [0, 1, 0] },
+    { "id": "cap", "kind": "twist", "axis": [0, 1, 0], "notches": 8, "start": 2 },
+    { "id": "catch", "kind": "press", "axis": [0, 0, -1], "travel": 0.006, "latch": true, "requires": [{ "part": "cap", "state": 5 }] },
+    { "id": "handle", "kind": "slide", "axis": [0, 0, 1], "travel": 0.06, "requires": [{ "part": "catch", "state": 1 }] },
+    {
+      "id": "release", "kind": "take", "axis": [0, 0, 1], "travel": 0.04,
+      "requires": [{ "part": "handle", "state": 1 }],
+      "hiddenUntil": [{ "part": "handle", "state": 1 }],
+      "result": { "item": "ops_release" }
+    }
+  ]
+}
