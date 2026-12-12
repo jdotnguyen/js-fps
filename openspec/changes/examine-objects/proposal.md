@@ -47,6 +47,7 @@ is a later change.
 ### Modified Capabilities
 
 - `voice-playback`: subtitles show words a line marks as a clue in bold clue yellow.
+- `sandbox-smoke`: the smoke check also opens the examine objects sandbox.
 
 ## Impact
 
