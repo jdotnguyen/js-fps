@@ -30,6 +30,7 @@ add an entry there, then generate it:
 | Supply pickups: pistol rounds, shotgun shells, medkit | `npm run pickups:generate -- --id <id>` | `public/assets/audio/pickups/` |
 | The flashlight's on and off switch clicks (`flashlightOn`, `flashlightOff`; the synthesized `click` stays as the fallback until they load, and for doors and sequences). Same script, own output folder | `npm run pickups:generate -- --id flashlightOn1` | `public/assets/audio/player/` |
 | Episode 2 3D chemical synthesizer foley and lab bay ambience | `npm run chem:generate -- --id <id>` | `public/assets/audio/chem/` |
+| Examine-object foley, close and dry in Jay's hands: raise, lower, press, latch, ratchet tick (three takes), slide, hinge, take, clunk. Ids for the controller are in `src/audio/examineSounds.ts` | `npm run examine:generate -- --id <id>` | `public/assets/audio/examine/` |
 | Infected-kill body sounds (bone crunches, tearing, the burst, blood on glass, drips, the creature), and the player's own hit impacts and low-health heartbeat, and a squadmate's stomp, shove and ankle-latch scrabble | `npm run gore:generate -- --id <id>` | `public/assets/audio/gore/` |
 | Spent-casing landings (brass and shotgun hulls, per floor surface). Its manifest mixes CC0 cuts, whose raw downloads live in `../audio-src/casings/`, with ElevenLabs prompts | `npm run casings:generate -- --id <id>` | `public/assets/audio/weapons/casings/` |
 | Physics impacts (loose props hitting things, severed pieces landing), all cut from CC0 recordings whose raw downloads live in `../audio-src/physics/` | `npm run impacts:generate -- --id <id>` | `public/assets/audio/physics/` |
@@ -63,6 +64,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `creatures.ts` | Creature voices, gaits and movement, including the vent escape |
 | `docks.ts` | The dock checkpoint, the dive bay launch hall and the supply sub |
 | `doors.ts` | Door motion and access feedback |
+| `examine.ts` | Examine-object foley (examine-objects): played non-positional, close, in Jay's hands |
 | `flood.ts` | Standing water, the flooded tunnel and pump room, the valve cutscene |
 | `footsteps.ts` | Boot steps and wading |
 | `impacts.ts` | Loose props and severed pieces hitting things |
