@@ -8,8 +8,9 @@ For automated tests, run `npm run playtest:serve` and use the URL it prints. It 
 
 Open `/?slot=scratch&nosplash` on a private playtest copy with the browser cache disabled. Check the Network panel
 for `concept-art/` requests. Expect none at the title and only covers when opening **Concept Art**.
-Check the spoiler notice, then open Surface Relay, South Line and Halcyon. Compare each picture and caption with
+Check the spoiler notice, then open each collection in episode order. Compare each picture and caption with
 the episode's `conceptArt.json`. Check that Giles wears navy and Okafor matches the doctor model in the lift lobby.
+Upper Deck should show the Laundry cover and four images, from Off Duty through Station Operations.
 
 At 1280×720 and a narrow viewport, check the longest captions and both Halcyon endings. Click the arrows, wrap
 with Left and Right, enlarge a picture with Enter or controller A, change pictures, then press Escape or B.
