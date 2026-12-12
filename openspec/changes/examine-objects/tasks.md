@@ -11,7 +11,7 @@ when its checks pass (shared-index procedure: stage the working copy minus other
 
 ## 2. Clue words in subtitles (Sonnet, medium)
 
-- [ ] 2.1 Parse `*...*` pairs into bold clue-yellow spans in `src/ui/hud/subtitles.ts` (D11), unpaired asterisks shown as written. Verify: a unit test of the parser (pairs, none, unpaired, several) and the DOM test showing no asterisks and a styled span
+- [x] 2.1 Parse `*...*` pairs into bold clue-yellow spans in `src/ui/hud/subtitles.ts` (D11), unpaired asterisks shown as written. Verify: a unit test of the parser (pairs, none, unpaired, several) and the DOM test showing no asterisks and a styled span
 
 ## 3. Models and wear (Opus, high)
 
