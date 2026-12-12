@@ -146,3 +146,4 @@
 #ui:has(.cine.on) .subtitles { bottom: calc(11vh + 1rem); }
 .subtitle { margin: 0; padding: 0.35rem 0.8rem; font-size: 1rem; line-height: 1.35; text-align: center; background: rgb(0 0 0 / 0.62); }
 .subtitle-name { font-weight: 700; }
+.subtitle-clue { font-weight: 700; color: #ffe94d; }
