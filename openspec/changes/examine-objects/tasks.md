@@ -36,8 +36,8 @@ when its checks pass (shared-index procedure: stage the working copy minus other
 
 ## 7. Integration (Opus, medium)
 
-- [ ] 7.1 Run `npm run typecheck`, the touched tests, `npm test` and `npm run build`. Verify: nothing fails that did not fail before
-- [ ] 7.2 Play the whole flow in `kit_test` and the sandbox with screenshots for the user: the dark room, the rim and verb, a notice subtitle with clue words, the glint. Verify: the screenshots shown to the user
+- [x] 7.1 Run `npm run typecheck`, the touched tests, `npm test` and `npm run build`. Verify: nothing fails that did not fail before
+- [x] 7.2 Play the whole flow in `kit_test` and the sandbox with screenshots for the user: the dark room, the rim and verb, a notice subtitle with clue words, the glint. Verify: the screenshots shown to the user
 
 ## Workflow follow-up
 
