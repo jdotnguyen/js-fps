@@ -20,7 +20,7 @@ when its checks pass (shared-index procedure: stage the working copy minus other
 
 ## 4. Sounds (Sonnet, medium)
 
-- [ ] 4.1 Add `src/audio/sounds/examine.ts` and list it in `index.ts`: raise, lower, press, latch, ratchet tick, slide, hinge pop, take, dull clunk, made and credited by `docs/audio-assets.md` (D12). Verify: the audio-asset and credits tests, and each sound heard in the sandbox
+- [x] 4.1 Add `src/audio/sounds/examine.ts` and list it in `index.ts`: raise, lower, press, latch, ratchet tick, slide, hinge pop, take, dull clunk, made and credited by `docs/audio-assets.md` (D12). Verify: the audio-asset and credits tests, and each sound heard in the sandbox
 
 ## 5. Holding, input, targeting and the world (Opus, high)
 
