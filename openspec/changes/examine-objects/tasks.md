@@ -15,8 +15,8 @@ when its checks pass (shared-index procedure: stage the working copy minus other
 
 ## 3. Models and wear (Opus, high)
 
-- [ ] 3.1 Add `src/render/examine/build.ts` (object id to `Group`, one named child per part at rest, a shared animator easing part states to motion from the def, its own point light on the viewmodel layer, `dispose`) (D1, D2). Verify: a test that a built object has one child per part and that dispose frees every geometry, material, texture and canvas
-- [ ] 3.2 Build the three objects in `src/render/examine/objects/` with the game's textures and per-object wear canvases at most 512 px whose marks sit on the solution (D6, D13). Verify: in group 5's sandbox, each object turned under both backgrounds; the padlock's worn digits plain to see. If `steelBrushed` reads too clean, stop and offer the user one or two CC0 worn-metal links before downloading
+- [x] 3.1 Add `src/render/examine/build.ts` (object id to `Group`, one named child per part at rest, a shared animator easing part states to motion from the def, its own point light on the viewmodel layer, `dispose`) (D1, D2). Verify: a test that a built object has one child per part and that dispose frees every geometry, material, texture and canvas
+- [x] 3.2 Build the three objects in `src/render/examine/objects/` with the game's textures and per-object wear canvases at most 512 px whose marks sit on the solution (D6, D13). Verify: in group 5's sandbox, each object turned under both backgrounds; the padlock's worn digits plain to see. If `steelBrushed` reads too clean, stop and offer the user one or two CC0 worn-metal links before downloading
 
 ## 4. Sounds (Sonnet, medium)
 
