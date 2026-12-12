@@ -5,9 +5,9 @@ when its checks pass (shared-index procedure: stage the working copy minus other
 
 ## 1. Object data and logic (Sonnet, high)
 
-- [ ] 1.1 Add `src/data/types/examine.ts` (part kinds, motion, `requires`, `hiddenUntil`, results, notice line and cone) and its validator, which rejects requirement cycles, unknown part ids and twist states out of range, naming the object and parts (D2). Verify: `src/data/types/examine.test.ts` with a cyclic object, an unknown part and a bad state
-- [ ] 1.2 Add `src/game/examine/logic.ts`: state from flags and back (D7), `canAct`, `act`, `visible`, `solved`, `nextPart` (shortest action path to an untaken take part, D5) and a reachability check. Verify: `logic.test.ts`: acting on a blocked part changes nothing, a wrong combination leaves dials as set, states round-trip through flags, and `nextPart` is on a shortest path
-- [ ] 1.3 Write the three object definitions in `src/data/examine/` (`id_holder`, `release_capsule`, `padlock3`, D13) with `index.ts`, add `locker_key` and `ops_release` to `src/data/items.json`, and the test notice lines (clue words marked) to a test dialogue file in `src/data/dialogue/`. Verify: a test that every take part of every listed object is reachable from its start state and every notice line id and result item exists
+- [x] 1.1 Add `src/data/types/examine.ts` (part kinds, motion, `requires`, `hiddenUntil`, results, notice line and cone) and its validator, which rejects requirement cycles, unknown part ids and twist states out of range, naming the object and parts (D2). Verify: `src/data/types/examine.test.ts` with a cyclic object, an unknown part and a bad state
+- [x] 1.2 Add `src/game/examine/logic.ts`: state from flags and back (D7), `canAct`, `act`, `visible`, `solved`, `nextPart` (shortest action path to an untaken take part, D5) and a reachability check. Verify: `logic.test.ts`: acting on a blocked part changes nothing, a wrong combination leaves dials as set, states round-trip through flags, and `nextPart` is on a shortest path
+- [x] 1.3 Write the three object definitions in `src/data/examine/` (`id_holder`, `release_capsule`, `padlock3`, D13) with `index.ts`, add `locker_key` and `ops_release` to `src/data/items.json`, and the test notice lines (clue words marked) to a test dialogue file in `src/data/dialogue/`. Verify: a test that every take part of every listed object is reachable from its start state and every notice line id and result item exists
 
 ## 2. Clue words in subtitles (Sonnet, medium)
 
