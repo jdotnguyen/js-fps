@@ -164,6 +164,8 @@ export interface ExamineCloseOptions {
   instant?: boolean;
   /** No put-away sound (a pause). */
   silent?: boolean;
+  /** Leave the saved part flags as they are (a restore has just set them; the object in hand is out of date). */
+  discard?: boolean;
 }
 
 interface Held {
@@ -270,7 +272,7 @@ export class ExamineController {
     if (h === null) return;
     this.held = null;
     this.hovered = this.target = null;
-    this.saveFlags(h.logic);
+    if (opts.discard !== true) this.saveFlags(h.logic);
     this.d.stage.highlight(null, null);
     this.d.stage.close(opts.instant === true);
     this.d.setVerb(null);

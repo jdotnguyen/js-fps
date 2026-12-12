@@ -308,6 +308,24 @@ test('the padlock shackle sets its flag; part states come back from the flags on
   assert.equal(r.flags['examine_padlock3_open'], true);
 });
 
+test('a restore drops the object without writing its older part states over the restored flags', () => {
+  const r = rig();
+  r.ctl.open('padlock3');
+  const key = examineFlagKey('padlock3', 'dial_a');
+  r.ctl.logic!.act('dial_a', 1);
+  const live = r.ctl.logic!.state('dial_a');
+  const restored = (live + 3) % 10;
+  r.flags[key] = restored; // the restore sets what the checkpoint had
+  r.ctl.close({ instant: true, silent: true, discard: true });
+  assert.equal(r.flags[key], restored);
+  // A plain close (put away, death) still saves what is in hand.
+  r.ctl.open('padlock3');
+  assert.equal(r.ctl.logic!.state('dial_a'), restored);
+  r.ctl.logic!.act('dial_a', 1);
+  r.ctl.close({ instant: true });
+  assert.equal(r.flags[key], (restored + 1) % 10);
+});
+
 test('a death drops the object at once and frees control', () => {
   const r = rig();
   r.ctl.open('padlock3');

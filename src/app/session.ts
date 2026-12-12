@@ -2872,8 +2872,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (level) level.examining = false;
     });
     events.on('player:died', () => examine.close({ instant: true }));
-    events.on('game:restarted', () => examine.close({ instant: true, silent: true }));
-    events.on('level:reset', () => examine.close({ instant: true, silent: true }));
+    // A restore has just set the flags, so the object in hand must not write its older state over them.
+    events.on('game:restarted', () => examine.close({ instant: true, silent: true, discard: true }));
+    events.on('level:reset', () => examine.close({ instant: true, silent: true, discard: true }));
     // Pause (Esc, Menu, the map) puts it away; leaving to the title drops it.
     events.on('game:mode', ({ mode }) => {
       if (mode !== 'playing') examine.close({ instant: mode === 'title', silent: true });
