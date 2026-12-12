@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import type { ExamineStage, ExamineStageView } from '../../game/examine/controller.ts';
-import { pickWithTolerance } from '../../game/examine/pick.ts';
+import { pickNearest, type PickHit, type PickPoint } from '../../game/examine/pick.ts';
 import type { HeldExamine } from '../viewmodel/viewmodel.ts';
 import type { ExamineModel, ExamineTextures } from './build.ts';
 import { examineFit } from './fit.ts';
@@ -41,6 +41,15 @@ const _n = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const _ndc = new THREE.Vector2();
+const _p = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _w = new THREE.Vector3();
+/** Where on a mesh's bounds the magnetism samples (D4): its centre and six points part way out along its own axes. */
+const SAMPLE_INSET = 0.35;
+const SAMPLES: ReadonlyArray<readonly [number, number, number]> = [
+  [0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
+];
 
 export class ExamineHeld implements ExamineStage {
   private readonly d: ExamineHeldDeps;
@@ -189,14 +198,36 @@ export class ExamineHeld implements ExamineStage {
     this.ray.near = 0;
     this.ray.far = 2;
     const shown = this.pickable.filter((m) => shownFrom(m, model.group));
-    const cast = (x: number, y: number): string | null => {
+    const cast = (x: number, y: number): PickHit | null => {
       this.ray.setFromCamera(_ndc.set(x, y), this.d.camera);
       const hit = this.ray.intersectObjects(shown, false)[0];
-      return hit !== undefined ? model.partOf(hit.object) : null;
+      if (hit === undefined) return null;
+      const part = model.partOf(hit.object);
+      if (part === null) return null;
+      // The struck face's normal in world space against the ray: a face turned to the eye (D4).
+      const facing = hit.face == null || _w.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).dot(this.ray.ray.direction) < 0;
+      return { part, facing };
     };
-    // Exactly under the centre, else the nearest part that can act within a small screen distance of it (game/examine/pick.ts).
-    if (actable === undefined) return cast(0, 0);
-    return pickWithTolerance({ cast, actable, aspect: this.d.camera.aspect });
+    if (actable === undefined) return cast(0, 0)?.part ?? null;
+    // Under the centre, else the nearest actable part in view within the reach (game/examine/pick.ts).
+    const camera = this.d.camera;
+    const points = function* (): Generator<PickPoint> {
+      for (const mesh of shown) {
+        const part = model.partOf(mesh);
+        if (part === null || !actable(part)) continue;
+        const geo = mesh.geometry;
+        if (geo.boundingBox === null) geo.computeBoundingBox();
+        const box = geo.boundingBox as THREE.Box3;
+        box.getCenter(_c);
+        box.getSize(_h).multiplyScalar(0.5 * SAMPLE_INSET);
+        for (const [sx, sy, sz] of SAMPLES) {
+          _p.set(_c.x + sx * _h.x, _c.y + sy * _h.y, _c.z + sz * _h.z).applyMatrix4(mesh.matrixWorld).project(camera);
+          if (_p.z < -1 || _p.z > 1) continue;
+          yield { part, x: _p.x, y: _p.y };
+        }
+      }
+    };
+    return pickNearest({ cast, points: points(), actable, aspect: camera.aspect });
   }
 
   facing(part: string): boolean {

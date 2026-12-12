@@ -125,8 +125,8 @@ export interface ExamineStage {
   /** Per rendered frame: ease the turn and the parts toward the view. */
   update(dt: number, view: ExamineStageView): void;
   /**
-   * The part under the screen centre (the nearest surface hit; null for the body or nothing). With `actable`, a part that
-   * can act within a small screen distance of the centre counts when none does at the centre (`pick.ts`).
+   * The part under the screen centre (the nearest surface hit; null for the body or nothing). With `actable`, when none
+   * at the centre can act, the nearest actable part in view within `PICK_REACH` of it counts (`pick.ts`, D4).
    */
   pick(actable?: (part: string) => boolean): string | null;
   /** The notice part's face is turned to the camera within its cone. */

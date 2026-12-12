@@ -83,6 +83,10 @@ Each frame a ray from the camera centre hits the held object's part meshes (only
 The hit part gets the rim and the verb label (a small HUD element under the crosshair). A twist part may name a
 combination: a part with `requires` on several twist states (the padlock shackle requires dial A = 3, B = 7, C = 1) is a
 take or press that acts only when all are met; acting when unmet plays a dull clunk and changes nothing (no failure).
+- *Magnetism (task 7 playtest):* the object turns about its own centre, so an off-centre part (the ID holder's back stud,
+  about 14% of the screen's height off the dot with the back toward the camera) needed a steep turn; when the centre ray
+  hits no part that can act, the actable part showing the camera an unoccluded, eye-facing surface whose projected point
+  is nearest the screen centre, within 15% of the screen's height, is targeted (`game/examine/pick.ts`).
 
 ### D5. Rim and glint
 Try `src/render/highlightOverlay.ts` first for the rim on the viewmodel layer; if it cannot draw there, use a fresnel

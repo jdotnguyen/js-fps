@@ -431,8 +431,9 @@ What to try:
   when one is close: aim, E or a move does it at once. Examining only makes scenes that ask "does Jay see this?"
   (Priya's door choice, swap-unseen props, the Stalker) answer no.
 - ID holder: the stud is on the back, so turn the card over. With the back facing you the stud sits about a seventh of the
-  screen's height off the dot; judge whether it is easy to bring under the dot. The dot's tolerance (about 3% of the
-  screen's height) should help but a steep turn is still needed. Press it, open the back, take the key.
+  screen's height off the dot, and the dot reaches for it: when the dot is on no part that can act, the nearest one in
+  view within 15% of the screen's height takes the rim. Judge whether it is easy, and that the rim never jumps to a part
+  you did not mean. Press it, open the back, take the key.
 - Capsule: turn it so the worn cap faces you and the notice line plays with its clue words in yellow ("right there"); the
   cap then turns to its fifth notch with the wheel, the catch presses, the handle slides, the release can be taken. Taking
   it gives the Door Release.

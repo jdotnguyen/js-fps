@@ -44,11 +44,17 @@ right-stick look SHALL turn the object instead of the camera.
 
 ### Requirement: The screen-centre dot targets a part
 The part whose surface lies under the screen centre SHALL be the targeted part, the same for mouse and controller. Only a
-part that can act now SHALL be targeted. It SHALL show a rim light and a one-word verb: Press, Twist, Slide, Open or Take.
+part that can act now SHALL be targeted. When the part under the centre cannot act, the part that can act, shows the
+camera an unoccluded surface facing the eye, and lies nearest the screen centre within 15% of the screen's height SHALL
+be targeted. It SHALL show a rim light and a one-word verb: Press, Twist, Slide, Open or Take.
 
 #### Scenario: Turning a button under the dot
 - **WHEN** the player turns the ID holder until its back stud sits under the screen centre
 - **THEN** the stud shows a rim light and the word "Press"
+
+#### Scenario: An off-centre part near the dot
+- **WHEN** the ID holder's back faces the camera with its stud about 14% of the screen's height from the centre
+- **THEN** the stud shows a rim light and the word "Press" without the holder being turned further
 
 #### Scenario: A part that cannot act yet
 - **WHEN** the dial-gated slide of the release capsule is under the dot while the cap is not yet aligned
