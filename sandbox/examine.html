@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Examine objects (examine-objects)</title>
+    <style>
+      html,body{margin:0;height:100%;overflow:hidden;background:#000;font:12px/1.4 ui-monospace,Consolas,monospace;color:#cfd6dc}
+      #game{width:100%;height:100%;display:block;cursor:grab}
+      #panel{position:fixed;left:8px;top:8px;background:#0b0d10d0;padding:8px 10px;border-radius:4px;max-height:92vh;overflow:auto;min-width:220px}
+      #panel button{font:inherit;color:#cfd6dc;background:#1c2229;border:1px solid #33404c;border-radius:3px;padding:2px 7px;margin:1px;cursor:pointer}
+      #panel button.on{background:#2c4a62;border-color:#5b8fb5}
+      #panel button:disabled{opacity:0.4;cursor:default}
+      #panel h3{margin:8px 0 4px;font-size:12px;color:#9fd3ff}
+      #panel .row{display:flex;align-items:center;gap:4px;margin:2px 0}
+      #panel .state{color:#8a96a0;margin-left:auto}
+      #info{position:fixed;right:8px;bottom:8px;background:#0b0d10d0;padding:6px 8px;border-radius:4px;color:#8a96a0}
+      #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#e8eef2;opacity:0.7;pointer-events:none}
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="dot"></div>
+    <div id="panel"></div>
+    <div id="info"></div>
+    <script type="module" src="/src/sandbox/examineSandbox.ts"></script>
+  </body>
+</html>

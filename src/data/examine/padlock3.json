@@ -2,7 +2,7 @@
   "id": "padlock3",
   "name": "Padlock",
   "parts": [
-    { "id": "digits_wear", "kind": "notice", "line": "exam_test_padlock_digits", "cone": 35, "face": [0, 0, 1] },
+    { "id": "digits_wear", "kind": "notice", "line": "exam_test_padlock_digits", "cone": 35, "face": [0, 0, -1] },
     { "id": "dial_a", "kind": "twist", "axis": [1, 0, 0], "notches": 10, "start": 8 },
     { "id": "dial_b", "kind": "twist", "axis": [1, 0, 0], "notches": 10, "start": 2 },
     { "id": "dial_c", "kind": "twist", "axis": [1, 0, 0], "notches": 10, "start": 5 },

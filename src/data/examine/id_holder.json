@@ -2,10 +2,10 @@
   "id": "id_holder",
   "name": "ID Holder",
   "parts": [
-    { "id": "stud", "kind": "press", "axis": [0, 0, 1], "travel": 0.004, "latch": true },
+    { "id": "stud", "kind": "press", "axis": [0, 0, 1], "travel": 0.002, "latch": true },
     { "id": "back", "kind": "hinge", "axis": [0, 1, 0], "angle": 110, "requires": [{ "part": "stud", "state": 1 }] },
     {
-      "id": "key", "kind": "take", "axis": [0, 1, 0], "travel": 0.03,
+      "id": "key", "kind": "take", "axis": [0, 0, -1], "travel": 0.03,
       "requires": [{ "part": "back", "state": 1 }],
       "hiddenUntil": [{ "part": "back", "state": 1 }],
       "result": { "item": "locker_key" }
