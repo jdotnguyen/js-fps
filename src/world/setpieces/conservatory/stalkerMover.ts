@@ -124,9 +124,22 @@ export class StalkerMover {
   warn(at: Readonly<P3>): void {
     const to = new THREE.Vector3(at.x, at.y + 1, at.z);
     this.gait?.snap(to);
+    this.turnLow(at, to);
+  }
+
+  /**
+   * Turn to `at` on its feet and drop into the low coil with its head toward `at` itself, not above it: the listening
+   * stoop at the filter gap (ep03-rootworks-to-relay D3). It holds there until the next order.
+   */
+  stoop(at: Readonly<P3>): void {
+    this.turnLow(at, new THREE.Vector3(at.x, at.y, at.z));
+  }
+
+  /** A short step toward `at` (the gait pivots on its feet), then the coil, looking at `look`. */
+  private turnLow(at: Readonly<P3>, look: THREE.Vector3): void {
     const d = flat(this.pos, at) || 1;
     const aim = { x: this.pos.x + ((at.x - this.pos.x) / d) * PIVOT, y: this.pos.y, z: this.pos.z + ((at.z - this.pos.z) / d) * PIVOT };
-    this.start({ kind: 'path', points: this.path([aim]), speed: 0.7, run: false, snapFacing: false, then: to });
+    this.start({ kind: 'path', points: this.path([aim]), speed: 0.7, run: false, snapFacing: false, then: look });
   }
 
   /** Drop low toward `at` at once, from any motion, and hold. */

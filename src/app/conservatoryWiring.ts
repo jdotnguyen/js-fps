@@ -2,19 +2,9 @@ import * as THREE from 'three';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_PURR_GAIN, STALKER_PURR_SOUND, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
-import { SHADOW_SPEED, type ConservatoryRestorePayload } from '../world/setpieces/conservatoryEncounter.ts';
+import type { P3 } from '../ai/nav.ts';
+import type { GalleryPhase, RadioDisplay, ConservatoryRestorePayload } from '../world/setpieces/conservatoryEncounter.ts';
 import { reached } from './stairwellOrder.ts';
-
-/**
- * Runtime session wiring for Episode 3's Conservatory encounter (`conservatoryEncounter`,
- * openspec ep03-conservatory Task 4.2, ep03-conservatory-overhaul D8-D9).
- *
- * Routes positional dome audio (and Giles's radio static, from his handheld), runs the breather's calm music until the
- * first bang from the lift shaft, plays the stealth's two music layers (ep03-conservatory-blackout D12) and the Stalker's
- * purr where it is, tells the encounter how far it hears on this difficulty, locks player movement during the walk-past, says the encounter's lines (a stale hint is dropped, not said late), tells the encounter where the
- * walk-past's static sounded, holds and moves Giles in his stealth `shadow` mode (ep03-conservatory-overhaul D10; his whispers are barks, said at his
- * position as local lines), and triggers the death/checkpoint-restart handler on contact.
- */
 
 export interface ConservatoryLoopHandle {
   stop(fadeSec?: number): void;
@@ -68,42 +58,32 @@ export interface ConservatoryWiringDeps {
   onReset?: () => void;
   /** Show a subtle HUD toast on encounter clear. */
   onToast?: (title: string, detail: string) => void;
-  /**
-   * Giles's `shadow` mode (ep03-conservatory-overhaul D10): hold him crouched (`set(true)`), walk him low to a spot facing
-   * the Stalker (`move`), hand him back to his AI (`set(false)`). Only the encounter's events drive it.
-   */
-  shadow?: ConservatoryShadowTarget;
+  onGallery?: (phase: GalleryPhase, at: P3, watch: P3) => void;
+  onRadio?: (bars: RadioDisplay) => void;
   /** The difficulty's scale of how far the Stalker hears (`stalkerHearing`). */
   hearingScale?: () => number;
 }
 
-export interface ConservatoryShadowTarget {
-  set(on: boolean): void;
-  move(to: { x: number; y: number; z: number }, watch: { x: number; y: number; z: number }, speed: number, instant: boolean): void;
-  /** Beckon Okafor over, facing `watch` (the `breaker` step). */
-  wave?(watch: { x: number; y: number; z: number }): void;
-}
-
 /** The breather's calm loop: its level, and how long it takes to fade at the first bang (s). */
 const CALM_MUSIC = { gain: 0.55, fadeIn: 3.0, fadeOut: 2.5 } as const;
-/**
- * The stealth's music (ep03-conservatory-blackout D12). Both loops run from the same moment, the hunt silent, so it can come
- * in on the beat at any time: in while the Stalker warns, charges or has the tank, out once it is back on its loop. The
- * breaker cuts both dead; the tail follows the blast. The gains sit with the stairwell's cues on the quiet music bus.
- */
-export const STEALTH_MUSIC = { dread: 1.9, hunt: 3.0, fadeIn: 2.5, huntIn: 0.5, huntOut: 3.5, fadeOut: 1.2, cut: 0.04, tail: 2.2, tailDelay: 1.6 } as const;
-
 export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
-  const { events, audio, isPlaying, sayLine, radioAt, onCutsceneChange, onWalkpastFrame, onCaught, onReset, onToast, shadow, hearingScale } = deps;
+  const { events, audio, isPlaying, sayLine, radioAt, onCutsceneChange, onWalkpastFrame, onCaught, onReset, onToast, onGallery, onRadio, hearingScale } = deps;
 
   let calmMusic: ConservatoryLoopHandle | null = null;
-  // The stealth's layers; one asked for out of play (a jump's restore) starts with the Stalker's first tick in play.
-  let dreadWanted = false;
-  let huntWanted = false;
-  let dread: { base: ConservatoryLoopHandle; hunt: ConservatoryLoopHandle | null } | null = null;
+  let motor: ConservatoryLoopHandle | null = null;
+  let motorAt: P3 | null = null;
+  const startMotor = (): void => {
+    if (motor || !motorAt || !isPlaying() || !audio.hasSound('pumpRoom')) return;
+    motor = audio.loop('pumpRoom', { bus: 'sfx', position: new THREE.Vector3(motorAt.x, motorAt.y, motorAt.z), gain: 1.2, refDistance: 9, occlude: false });
+  };
+  const stopMotor = (fade: number): void => {
+    motorAt = null;
+    motor?.stop(fade);
+    motor = null;
+  };
   let purr: ConservatoryLoopHandle | null = null;
   let cutsceneActive = false;
-  let shadowing = false;
+
   let framing = false;
 
   const releaseFrame = (): void => {
@@ -112,32 +92,6 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
     onWalkpastFrame?.(null, 0);
   };
 
-  /** Into or out of Giles's shadow mode; out only lets go of him when the mode had him (never a scene's hold). */
-  const setShadow = (on: boolean): void => {
-    if (shadowing === on) return;
-    shadowing = on;
-    shadow?.set(on);
-  };
-
-  const startDread = (): void => {
-    if (dread || !dreadWanted || !isPlaying() || !audio.hasSound('conservatoryDread')) return;
-    const base = audio.loop('conservatoryDread', { bus: 'music', gain: 0, offset: 0 });
-    const hunt = audio.hasSound('conservatoryHunt') ? audio.loop('conservatoryHunt', { bus: 'music', gain: 0, offset: 0 }) : null;
-    base.setGain?.(STEALTH_MUSIC.dread, STEALTH_MUSIC.fadeIn / 3);
-    dread = { base, hunt };
-    if (huntWanted) setHunted(true);
-  };
-  const stopDread = (fade: number): void => {
-    dreadWanted = false;
-    huntWanted = false;
-    dread?.base.stop(fade);
-    dread?.hunt?.stop(fade);
-    dread = null;
-  };
-  const setHunted = (on: boolean): void => {
-    huntWanted = on;
-    dread?.hunt?.setGain?.(on ? STEALTH_MUSIC.hunt : 0, (on ? STEALTH_MUSIC.huntIn : STEALTH_MUSIC.huntOut) / 3);
-  };
   const stopPurr = (): void => {
     purr?.stop(0.3);
     purr = null;
@@ -155,12 +109,14 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
     onCutsceneChange?.(active);
   };
 
+  let holdingRadio = false;
   const resetLocalState = (): void => {
-    stopDread(0.3);
+    stopMotor(0.1);
     stopPurr();
     stopCalmMusic(0.3);
     setCutscene(false);
-    setShadow(false);
+    if (holdingRadio) onRadio?.(null);
+    holdingRadio = false;
     onReset?.();
   };
 
@@ -201,20 +157,24 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
       const at = radioAt?.();
       if (at) events.emit('conservatory:radio_heard', { x: at.x, y: at.y, z: at.z });
     }),
-    events.on('conservatory:dread', ({ on, cut }) => {
-      if (!on) return stopDread(cut ? STEALTH_MUSIC.cut : STEALTH_MUSIC.fadeOut);
-      dreadWanted = true;
-      startDread();
+    events.on('conservatory:pump', ({ running, at, instant }) => {
+      if (!running) return stopMotor(instant ? 0 : 1.8);
+      motorAt = at;
+      startMotor();
     }),
-    events.on('conservatory:hunted', ({ on }) => setHunted(on)),
+    events.on('conservatory:gallery', ({ phase, at, watch }) => onGallery?.(phase, at, watch)),
+    events.on('conservatory:radio', ({ bars }) => {
+      holdingRadio = bars !== null;
+      onRadio?.(bars);
+    }),
     events.on('conservatory:tank_blast', ({ instant }) => {
       if (instant || !isPlaying() || !audio.hasSound('conservatoryBlastTail')) return;
-      audio.play('conservatoryBlastTail', { bus: 'music', gain: STEALTH_MUSIC.tail, delay: STEALTH_MUSIC.tailDelay });
+      audio.play('conservatoryBlastTail', { bus: 'music', gain: 1.25 });
     }),
     // The purr the Stalker carries: with eyes shut, its place can be followed (D4).
     events.on('conservatory:stalker_at', (s) => {
       if (!s.active || !isPlaying()) return stopPurr();
-      startDread();
+      startMotor();
       if (purr) purr.setPosition?.(s.at.x, s.at.y, s.at.z);
       else if (audio.hasSound(STALKER_PURR_SOUND)) {
         purr = audio.loop(STALKER_PURR_SOUND, { bus: 'sfx', position: new THREE.Vector3(s.at.x, s.at.y, s.at.z), gain: STALKER_PURR_GAIN, reverb: 0.6, occlude: false, refDistance: STALKER_REF_DISTANCE });
@@ -234,24 +194,19 @@ export function wireConservatory(deps: ConservatoryWiringDeps): () => void {
     }),
     events.on('conservatory:state', ({ state, silent }) => {
       if (!silent && state === 'cleared') {
-        onToast?.('Conservatory cleared', 'Skybridge bulkhead unlocked');
+        onToast?.('Rootworks', 'Take the escape stairs');
       }
-    }),
-    events.on('conservatory:shadow', ({ active }) => setShadow(active)),
-    events.on('conservatory:shadow_move', ({ to, watch, instant }) => {
-      if (shadowing) shadow?.move(to, watch, SHADOW_SPEED, instant === true);
-    }),
-    events.on('conservatory:shadow_wave', ({ watch }) => {
-      if (shadowing) shadow?.wave?.(watch);
     }),
     events.on('conservatory:caught', () => {
       stopPurr();
       setCutscene(false);
+      stopMotor(0);
       onCaught?.();
     }),
     // Not the music or Giles: the checkpoint's own `conservatory:restore` has already put those back by now, for the step it
     // resumes, and this would stop them again.
     events.on('game:restarted', () => {
+      // A checkpoint listener can already have rebuilt the pump loop here.
       stopPurr();
       setCutscene(false);
       onReset?.();
@@ -283,6 +238,8 @@ export function conservatoryRestoreForCheckpoint(checkpoint: string | null | und
 const STEALTH_CHECKPOINTS: Readonly<Record<string, ConservatoryRestorePayload>> = {
   cp_conservatory_stealth: { state: 'stealth', step: 'lights' },
   cp_conservatory_dark: { state: 'stealth', step: 'tank' },
+  cp_rootworks: { state: 'stealth', step: 'tank', route: 'basin' },
+  cp_rootworks_filter: { state: 'stealth', step: 'tank', route: 'filter' },
   cp_conservatory_tank: { state: 'stealth', step: 'tank', tankReached: true },
 };
 
@@ -298,6 +255,8 @@ export const CONSERVATORY_JUMP_RESTORES: Readonly<Record<string, ConservatoryRes
   conservatory_lift: { state: 'lift_climb' },
   conservatory_stealth: { state: 'stealth', step: 'lights' },
   conservatory_dark: { state: 'stealth', step: 'tank' },
+  rootworks: { state: 'stealth', step: 'tank', route: 'basin' },
+  rootworks_filter: { state: 'stealth', step: 'tank', route: 'filter' },
   conservatory_tank: { state: 'stealth', step: 'tank', tankReached: true },
   conservatory_clear: { state: 'cleared', body: true },
 };

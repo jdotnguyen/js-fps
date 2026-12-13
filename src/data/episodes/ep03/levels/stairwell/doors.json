@@ -6,7 +6,9 @@
       "between": ["S01", "S02_vestibule"],
       "cell": [1, 8, -1],
       "rot": 0,
-      "state": "closed"
+      "state": "locked",
+      "unlockBy": "script",
+      "params": { "frameHeight": 4.0, "travelTime": 1.1 }
     },
     {
       "id": "D_S02_C01",
@@ -14,8 +16,9 @@
       "between": ["S02_vestibule", "C01_conservatory"],
       "cell": [1, 8, -2],
       "rot": 0,
-      "state": "closed",
-      "params": { "frameHeight": 4.0, "split": true }
+      "state": "locked",
+      "unlockBy": "script",
+      "params": { "frameHeight": 4.0, "split": true, "porthole": "twin", "travelTime": 3.35 }
     },
     {
       "id": "D_C01_B01",
@@ -28,12 +31,60 @@
       "params": { "frameHeight": 4.0, "split": true }
     },
     {
+      "id": "D_B01E_E01",
+      "kit": "pressure_slide",
+      "between": ["B01_entry", "E01_signals_hall"],
+      "cell": [1, 8, -18],
+      "rot": 90,
+      "state": "closed",
+      "params": { "frameHeight": 4.0 }
+    },
+    {
+      "id": "D_E01_E02",
+      "kit": "pressure_slide",
+      "between": ["E01_signals_hall", "E02_signals_exchange"],
+      "cell": [0, 8, -18],
+      "rot": 90,
+      "state": "closed",
+      "params": { "frameHeight": 3.6 }
+    },
+    {
+      "id": "D_E02_E03",
+      "kit": "pressure_slide",
+      "between": ["E02_signals_exchange", "E03_front_office"],
+      "cell": [0, 8, -19],
+      "rot": 90,
+      "state": "closed",
+      "params": { "frameHeight": 3.6 }
+    },
+    {
+      "id": "D_E02_E04",
+      "kit": "pressure_slide",
+      "between": ["E02_signals_exchange", "E04_waiting_room"],
+      "cell": [-1, 8, -18],
+      "rot": 90,
+      "state": "locked",
+      "unlockBy": "script",
+      "params": { "frameHeight": 3.6 }
+    },
+    {
+      "id": "D_B01E_B01",
+      "kit": "pressure_slide",
+      "between": ["E03_front_office", "B01_skybridge"],
+      "cell": [1, 8, -19],
+      "rot": 0,
+      "state": "locked",
+      "unlockBy": "script",
+      "params": { "frameHeight": 3.6, "split": true }
+    },
+    {
       "id": "D_B01_H01",
       "kit": "pressure_slide",
       "between": ["B01_skybridge", "H01_relay_gallery"],
       "cell": [1, 8, -24],
       "rot": 0,
-      "state": "closed"
+      "state": "locked",
+      "unlockBy": "script"
     }
   ]
 }

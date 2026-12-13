@@ -29,15 +29,16 @@
     "fixtures": [[3, -26], [4, -26]]
   },
   "lights": [
-    { "id": "hale_booth_l0", "slot": 0, "pattern": "steady", "color": "#ffd8a6", "intensity": 36, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "hale_booth_l1", "slot": 1, "pattern": "steady", "color": "#a8d2ea", "intensity": 26, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "hale_booth_lamp", "slot": "wall", "pattern": "steady", "color": "#ffd2a0", "intensity": 16, "range": 5, "shadow": false, "backupScale": 1, "ownColor": true }
+    { "id": "hale_booth_l0", "slot": 0, "pattern": "steady", "color": "#ffd8a6", "intensity": 18, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "hale_booth_l1", "slot": 1, "pattern": "steady", "color": "#a8d2ea", "intensity": 19, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "hale_booth_lamp", "slot": "wall", "pattern": "steady", "color": "#ffd2a0", "intensity": 5, "range": 5, "shadow": false, "backupScale": 1, "ownColor": true }
   ],
   "props": [
+    { "kit": "relay_ocean_pane", "pos": [12, 32, -109.77], "rot": 0 },
     { "kit": "relay_intercom_station", "pos": [11.1, 32, -108.48], "rot": 142 },
     { "kit": "relay_booth_vent", "pos": [15.8, 35.6, -109.78], "rot": 0 },
-    { "kit": "glass_cracks", "pos": [12, 32, -109.9], "rot": 180, "params": { "id": "h02_ocean_window", "seed": 31, "width": 3.9, "height": 2.3, "y": 1.5 } },
-    { "kit": "glass_cracks", "pos": [16, 32, -109.9], "rot": 180, "params": { "id": "h02_ocean_window_e", "seed": 37, "width": 3.9, "height": 2.3, "y": 1.5 } }
+    { "kit": "glass_cracks", "pos": [12, 32, -109.785], "rot": 180, "params": { "id": "h02_ocean_window", "seed": 31, "width": 3.72, "height": 1.39, "y": 1.65 } },
+    { "kit": "glass_cracks", "pos": [16, 32, -109.785], "rot": 180, "params": { "id": "h02_ocean_window_e", "seed": 37, "width": 3.72, "height": 1.39, "y": 1.65 } }
   ],
   "npcs": [
     { "id": "hale", "look": "hale", "at": "hale_booth_stand", "pose": "hale_intercom" }

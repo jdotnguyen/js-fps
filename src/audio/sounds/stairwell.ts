@@ -1,28 +1,31 @@
 /** Episode 3's Main Stairwell: the Deck 1 bulkhead countdown, the alarm and the chase's music (openspec ep03-stairwell-overhaul D7). Part of the sound registry (./index.ts). */
 
+// Short, since every area's paths are in the startup bundle, which has a hard budget (startup-bundle spec).
+const ambience = (name: string): string => `assets/audio/ambience/${name}.mp3`;
+
 export const samples = {
   // ElevenLabs (scripts/ambience-generate.ts, `stair*` entries). Recorded only, no procedural fallback.
   /** The Stalker throwing itself against Deck 1's armoured bulkhead: a deep boom through the walls, one per hit; three variants. */
   stairwellBulkheadHit: [
-    'assets/audio/ambience/oneshot-stair-bulkhead-hit-1.mp3',
-    'assets/audio/ambience/oneshot-stair-bulkhead-hit-2.mp3',
-    'assets/audio/ambience/oneshot-stair-bulkhead-hit-3.mp3',
+    ambience('oneshot-stair-bulkhead-hit-1'),
+    ambience('oneshot-stair-bulkhead-hit-2'),
+    ambience('oneshot-stair-bulkhead-hit-3'),
   ],
   /** The bulkhead torn off its hinges: the biggest boom of the hold. */
-  stairwellBreachBoom: 'assets/audio/ambience/oneshot-stair-breach-boom.mp3',
+  stairwellBreachBoom: ambience('oneshot-stair-breach-boom'),
   /** The bulkhead's leaf wrenched off its hinges at the breach (D10), at the door. */
-  stairwellDoorRip: 'assets/audio/ambience/oneshot-stair-door-rip.mp3',
+  stairwellDoorRip: ambience('oneshot-stair-door-rip'),
   /** The torn-off leaf slamming into Flight 1A's side and clattering down (D10), where it lands. */
-  stairwellDoorSlam: 'assets/audio/ambience/oneshot-stair-door-slam.mp3',
+  stairwellDoorSlam: ambience('oneshot-stair-door-slam'),
   /** Concrete and grit crumbling down the wall around the bulkhead after a hit; two variants. */
   stairwellDebrisCrumble: [
-    'assets/audio/ambience/oneshot-stair-debris-crumble-1.mp3',
-    'assets/audio/ambience/oneshot-stair-debris-crumble-2.mp3',
+    ambience('oneshot-stair-debris-crumble-1'),
+    ambience('oneshot-stair-debris-crumble-2'),
   ],
   /** A riser box faulting as the power reroutes to it (D9): a pulsing fault buzzer over arcing, a mono loop at the box. */
-  stairwellBreakerFault: 'assets/audio/ambience/emitter-stair-breaker-fault.mp3',
+  stairwellBreakerFault: ambience('emitter-stair-breaker-fault'),
   /** Deck 1's alarm, a mono loop from its speaker over the bulkhead until the Stalker cuts Deck 1's power. */
-  stairwellAlarm: 'assets/audio/ambience/emitter-stair-alarm.mp3',
+  stairwellAlarm: ambience('emitter-stair-alarm'),
   /**
    * The chase cue: a 63 s stereo loop, from its head on the breach. ElevenLabs music (`POST /v1/music`, 64 s,
    * `force_instrumental`), its last second crossfaded into its head: "relentless dark sci-fi horror chase cue for a frantic

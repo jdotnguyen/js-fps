@@ -1,0 +1,472 @@
+{
+ "poses": {
+  "sig_op_0": {
+   "extends": "sit_chair",
+   "joints": {
+    "spine": [
+     4,
+     0,
+     0
+    ],
+    "chest": [
+     2,
+     0,
+     0
+    ],
+    "neck": [
+     -30,
+     0,
+     0
+    ],
+    "head": [
+     -30,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     -4,
+     0,
+     -10
+    ],
+    "foreArm_L": [
+     8,
+     0,
+     0
+    ],
+    "hand_L": [
+     0,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     -4,
+     0,
+     10
+    ],
+    "foreArm_R": [
+     8,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "sig_op_1": {
+   "extends": "sig_op_0",
+   "joints": {
+    "neck": [
+     -22,
+     0,
+     16
+    ],
+    "head": [
+     -14,
+     10,
+     24
+    ]
+   }
+  },
+  "sig_op_4": {
+   "extends": "sig_op_0",
+   "joints": {
+    "spine": [
+     -8,
+     0,
+     0
+    ],
+    "chest": [
+     -4,
+     0,
+     0
+    ],
+    "neck": [
+     8,
+     0,
+     4
+    ],
+    "head": [
+     10,
+     0,
+     8
+    ]
+   }
+  },
+  "sig_op_rise_0": {
+   "extends": "sit_chair",
+   "pelvis": [
+    0,
+    -0.33,
+    -0.06
+   ],
+   "joints": {
+    "spine": [
+     -36,
+     6,
+     6
+    ],
+    "chest": [
+     -18,
+     -6,
+     0
+    ],
+    "neck": [
+     16,
+     0,
+     0
+    ],
+    "head": [
+     24,
+     0,
+     14
+    ],
+    "upperArm_L": [
+     30,
+     0,
+     -14
+    ],
+    "foreArm_L": [
+     20,
+     0,
+     0
+    ],
+    "hand_L": [
+     0,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     18,
+     0,
+     18
+    ],
+    "foreArm_R": [
+     26,
+     0,
+     0
+    ],
+    "hand_R": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "sig_op_rise_1": {
+   "pelvis": [
+    0,
+    -0.17,
+    -0.22
+   ],
+   "joints": {
+    "spine": [
+     -34,
+     -8,
+     -6
+    ],
+    "chest": [
+     -12,
+     8,
+     4
+    ],
+    "neck": [
+     10,
+     0,
+     0
+    ],
+    "head": [
+     18,
+     0,
+     -16
+    ],
+    "thigh_L": [
+     52,
+     0,
+     -5
+    ],
+    "shin_L": [
+     -58,
+     0,
+     0
+    ],
+    "thigh_R": [
+     38,
+     0,
+     6
+    ],
+    "shin_R": [
+     -46,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     44,
+     0,
+     -16
+    ],
+    "foreArm_L": [
+     26,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     20,
+     0,
+     18
+    ],
+    "foreArm_R": [
+     30,
+     0,
+     0
+    ]
+   }
+  },
+  "sit_mina_hurt": {
+   "extends": "sit_chair",
+   "joints": {
+    "spine": [
+     -12,
+     0,
+     8
+    ],
+    "chest": [
+     -6,
+     0,
+     4
+    ],
+    "neck": [
+     2,
+     0,
+     -6
+    ],
+    "head": [
+     -2,
+     0,
+     -4
+    ],
+    "upperArm_R": [
+     -6,
+     0,
+     10
+    ],
+    "foreArm_R": [
+     74,
+     46,
+     0
+    ],
+    "hand_R": [
+     6,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     16,
+     0,
+     4
+    ],
+    "foreArm_L": [
+     70,
+     -66,
+     0
+    ],
+    "hand_L": [
+     6,
+     0,
+     0
+    ]
+   }
+  },
+  "sit_mina_still": {
+   "extends": "sit_mina_hurt",
+   "joints": {
+    "spine": [
+     2,
+     0,
+     4
+    ],
+    "chest": [
+     2,
+     0,
+     2
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "head": [
+     -8,
+     0,
+     0
+    ]
+   }
+  },
+  "sit_mina_write": {
+   "extends": "sit_mina_still",
+   "joints": {
+    "spine": [
+     -6,
+     0,
+     4
+    ],
+    "chest": [
+     -4,
+     0,
+     2
+    ],
+    "neck": [
+     -8,
+     0,
+     0
+    ],
+    "head": [
+     -20,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     22,
+     0,
+     8
+    ],
+    "foreArm_L": [
+     84,
+     -70,
+     0
+    ],
+    "hand_L": [
+     -6,
+     0,
+     0
+    ],
+    "upperArm_R": [
+     20,
+     0,
+     -10
+    ],
+    "foreArm_R": [
+     80,
+     58,
+     0
+    ],
+    "hand_R": [
+     12,
+     0,
+     0
+    ]
+   }
+  },
+  "sit_elias_tired": {
+   "extends": "sit_chair",
+   "joints": {
+    "spine": [
+     6,
+     0,
+     -3
+    ],
+    "chest": [
+     4,
+     0,
+     0
+    ],
+    "neck": [
+     6,
+     0,
+     0
+    ],
+    "head": [
+     4,
+     0,
+     6
+    ],
+    "thigh_L": [
+     72,
+     0,
+     -10
+    ],
+    "thigh_R": [
+     68,
+     0,
+     12
+    ],
+    "shin_L": [
+     -56,
+     0,
+     0
+    ],
+    "shin_R": [
+     -44,
+     0,
+     0
+    ],
+    "upperArm_L": [
+     8,
+     0,
+     -4
+    ],
+    "foreArm_L": [
+     42,
+     -40,
+     0
+    ],
+    "upperArm_R": [
+     8,
+     0,
+     4
+    ],
+    "foreArm_R": [
+     42,
+     40,
+     0
+    ]
+   }
+  },
+  "sit_elias_wave": {
+   "extends": "sit_elias_tired",
+   "joints": {
+    "upperArm_R": [
+     52,
+     0,
+     10
+    ],
+    "foreArm_R": [
+     64,
+     20,
+     0
+    ],
+    "hand_R": [
+     -18,
+     0,
+     0
+    ],
+    "head": [
+     2,
+     10,
+     8
+    ]
+   }
+  }
+ },
+ "sequences": {
+  "sig_op_rise": [
+   {
+    "pose": "sig_op_rise_0",
+    "blend": 0.7,
+    "hold": 0.25
+   },
+   {
+    "pose": "sig_op_rise_1",
+    "blend": 0.6,
+    "hold": 0.1
+   },
+   {
+    "pose": "shamble",
+    "blend": 0.6,
+    "hold": 0
+   }
+  ]
+ }
+}

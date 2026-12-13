@@ -15,7 +15,7 @@ import { CREW_PREFIX } from '../data/types/dialogue.ts';
  */
 const SPEAKER_NPC: Readonly<Record<string, string>> = {
   engineer: 'giles', medic: 'okafor', nurse: 'priya', chief: 'heins', crew_lab: 'researcher_b', director: 'hale', crew_maint: 'maint_1', crew_botanist: 'botanist_2',
-  crew_freight_sci: 'freight_sci_a',
+  crew_freight_sci: 'freight_sci_a', mina: 'mina', elias: 'elias',
 };
 
 /** Speakers voiced by whichever of several NPCs is nearest when the line starts (the hydroponics botanists). */

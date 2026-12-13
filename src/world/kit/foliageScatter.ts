@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
 import { ManualCaster, shadowCasters } from '../../render/shadowCasters.ts';
-import { CLEARING_RADIUS, DOME_PADS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, RAMP_WIDTH } from './conservatory.ts';
+import { CLEARING_RADIUS, DOME_PADS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, rampWidth } from './conservatory.ts';
+import { gardenWalk } from './conservatoryGarden.ts';
 import { IMPORTED_PROPS } from './importedProps.ts';
 import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } from './types.ts';
 
@@ -202,11 +203,15 @@ export function parseZones(spec: string): ScatterZone[] {
  */
 export function domeZones(): ScatterZone[] {
   const out: ScatterZone[] = [{ clear: true, kind: 'circle', x: 0, z: 0, r: CLEARING_RADIUS + 0.2 }];
+  for (let i = 1; i < gardenWalk.length; i++) {
+    const a = gardenWalk[i - 1]!, b = gardenWalk[i]!;
+    out.push({ clear: true, kind: 'segment', ax: a.x, az: a.z, bx: b.x, bz: b.z, h: Math.max(a.half, b.half) + 0.2 });
+  }
   for (const p of DOME_PATHS) out.push({ clear: true, kind: 'segment', ax: p.from[0], az: p.from[1], bx: p.to[0], bz: p.to[1], h: p.width / 2 + 0.2 });
   for (const r of DOME_RAMPS) {
     const [dx, dz] = r.dir;
     const run = RAMP_RUN + 1.6;
-    const half = RAMP_WIDTH / 2 + 0.5;
+    const half = rampWidth(r) / 2 + 0.5;
     const ex = r.top[0] + dx * run;
     const ez = r.top[1] + dz * run;
     out.push({ clear: true, kind: 'rect', minX: Math.min(r.top[0], ex) - (dx === 0 ? half : 0), maxX: Math.max(r.top[0], ex) + (dx === 0 ? half : 0), minZ: Math.min(r.top[1], ez) - (dz === 0 ? half : 0), maxZ: Math.max(r.top[1], ez) + (dz === 0 ? half : 0) });
@@ -484,7 +489,7 @@ function splitPlants(template: THREE.Object3D): Array<{ meshes: Array<{ mesh: TH
  * A far copy of leaf cards: about `keep` of the cards (connected pieces of the mesh), each enlarged about its centre so
  * the crown keeps its cover. Normals and UVs are shared with the source; only positions and the index are new.
  */
-export function thinCards(src: THREE.BufferGeometry, keep: number, seed: number): THREE.BufferGeometry {
+export function thinCards(src: THREE.BufferGeometry, keep: number, seed: number, leafScale = 1): THREE.BufferGeometry {
   const pos = src.getAttribute('position') as THREE.BufferAttribute;
   const n = pos.count;
   const index = src.index ? Array.from(src.index.array as ArrayLike<number>) : Array.from({ length: n }, (_, i) => i);
@@ -515,7 +520,7 @@ export function thinCards(src: THREE.BufferGeometry, keep: number, seed: number)
   }
   const kept = new Set<number>();
   for (const r of sum.keys()) if (new Rng(`thin:${seed}:${r}`).next() < keep) kept.add(r);
-  const grow = Math.min(1.7, 1 / Math.sqrt(Math.max(0.05, keep)));
+  const grow = leafScale * Math.min(1.7, 1 / Math.sqrt(Math.max(0.05, keep)));
   const out = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const r = find(i);
@@ -624,7 +629,7 @@ export function scatterMaterial(m: THREE.Material, copies: Map<THREE.Material, T
   return c;
 }
 
-function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.Material) => THREE.Material): Plant[] {
+function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.Material) => THREE.Material, leafScale: number): Plant[] {
   const groups = splitPlants(template)
     .sort((a, b) => b.triangles - a.triangles)
     .slice(0, Math.max(1, kind.variants));
@@ -637,7 +642,12 @@ function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.
     if (kind.lod) {
       for (const p of parts) {
         if (matches(p.material, kind.lod.drop)) continue;
-        far.push(matches(p.material, kind.lod.thin) ? { ...p, geometry: thinCards(p.geometry, kind.lod.keep, gi + 1) } : p);
+        if (matches(p.material, kind.lod.thin)) {
+          // Thicken the actual leaf blades around their centres, preserving the trunk,
+          // the branch structure and the same projected coverage across the LOD seam.
+          far.push({ ...p, geometry: thinCards(p.geometry, kind.lod.keep, gi + 1, leafScale) });
+          if (leafScale !== 1) p.geometry = thinCards(p.geometry, 1, gi + 1, leafScale);
+        } else far.push(p);
       }
     }
     return { parts, far, triangles: grp.triangles };
@@ -681,7 +691,20 @@ const foliageScatterPiece: PieceDef = {
     g.name = `foliage_scatter:${spec.layer}`;
     g.userData.dynamic = true;
     const solidCopies = new Map<THREE.Material, THREE.Material>();
-    const solid = (m: THREE.Material): THREE.Material => scatterMaterial(m, solidCopies, layer.roots);
+    const solid = (m: THREE.Material): THREE.Material => {
+      const plant = scatterMaterial(m, solidCopies, layer.roots);
+      if (params['dome'] === true && plant instanceof THREE.MeshStandardMaterial && plant.alphaTest > 0) {
+        // The undersides of the canopy receive filtered light. Tame the glitter
+        // of hundreds of normal-mapped leaves under the hard horticulture lamps.
+        plant.color.setRGB(1.12, 1.68, 1.12);
+        plant.roughness = 0.91;
+        plant.metalness = 0;
+        plant.normalScale.setScalar(0.42);
+        plant.roughnessMap = null;
+        if (layer.solid) plant.alphaTest = 0.22;
+      }
+      return plant;
+    };
 
     // Per kind and plant: who draws it, near and far.
     interface Slot { near: Batch; far: Batch | null; list: ScatterPlacement[] }
@@ -702,7 +725,7 @@ const foliageScatterPiece: PieceDef = {
         slots.push({ near: batch([{ geometry: geo, material: standIn, offset: new THREE.Matrix4() }], mine.length, layer.castShadow, `${g.name}:${kind.id}:stand-in`, g), far: null, list: mine });
         return;
       }
-      const plants = plantsOf(kind, template, solid);
+      const plants = plantsOf(kind, template, solid, params['dome'] === true ? 1.76 : 1);
       plants.forEach((plant, pi) => {
         if (plant.triangles > kind.variantTris) console.warn(`[foliage] ${kind.id} plant ${pi} has ${plant.triangles} triangles, over its budgeted ${kind.variantTris}`);
         const list = mine.filter((p) => p.pick % plants.length === pi);

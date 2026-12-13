@@ -17,10 +17,16 @@
       "            | D_B01_H01",
       "   +--------+--------+",
       "   | B01 SKYBRIDGE   |  <-- YOU ARE HERE",
-      "   | 24M GLASS SPAN  |      38.4 MPa LOAD",
+      "   | 20M GLASS SPAN  |      38.4 MPa LOAD",
       "   +--------+--------+",
+      "            | D_B01E_B01",
+      "   [ E03 FRONT OFFICE ]",
+      "            |",
+      "   [ E02 EXCHANGE ]---[ E04 WAITING ROOM ]",
+      "            | E01 HALL",
+      "   [ B01 REUNION AIRLOCK ]",
       "            | D_C01_B01",
-      "   [ C01 CONSERVATORY DOME ]",
+      "   [ C01 CONSERVATORY / R01 ROOTWORKS ]",
       "            | (STAIRWELL S01 COLLAPSED)"
     ]
   },
@@ -35,8 +41,13 @@
       "06:04 · TOKYO HQ    · ADMINISTRATIVE HOLD ENGAGED",
       "                      CARRIER LATENCY: 1.9 s",
       "09:21 · STATION OPS · DISTRESS PACKET #01 QUEUED",
+      "09:24 · HYDROPONICS · DISTRESS PACKET #02 QUEUED",
+      "09:27 · DIVE BAY    · DISTRESS PACKET #03 QUEUED",
       "09:29 · MEDBAY      · DISTRESS PACKET #04 QUEUED",
+      "09:33 · GALLEY      · DISTRESS PACKET #05 QUEUED",
+      "09:38 · TRANSIT     · DISTRESS PACKET #06 QUEUED",
       "09:42 · DIRECTOR    · H02 BOOTH SEALED (LOCAL LOCK)",
+      "09:43 · DIR. OFFICE · DISTRESS PACKET #07 QUEUED",
       "09:44 · DIRECTOR    · CALL TO TOKYO HQ — COMPLETED",
       "                      NOTE: HALCYON DEPARTURE DENIED",
       "09:47 · RELAY BUS   · 7 PACKETS HELD PENDING RELEASE",
@@ -60,6 +71,24 @@
       "MARGIN NOTE (INITIALED D.H.):",
       "  'Keep Tomas busy with crew physicals. Tokyo wants",
       "   Lab B lean until Batch 47 clears trials.'"
+    ]
+  },
+  "ep03_waiting_signin": {
+    "title": "DIRECTOR'S OFFICE · APPOINTMENTS",
+    "kind": "form",
+    "lines": [
+      "14 MAR · PLEASE SIGN IN AND WAIT TO BE CALLED",
+      "",
+      "TIME  · NAME         · RE:",
+      "09:26 · P. HOLM      · HYDROPONICS. OPS NOT ANSWERING",
+      "09:28 · L. FERREIRA  · SEATS ON HALCYON (2 + CHILD)",
+      "09:31 · J. OYELARAN  · SEAT ON HALCYON",
+      "09:33 · M. DUVAL     · MY HUSBAND IS IN MEDBAY",
+      "09:36 · T. BRANDT    · HALCYON",
+      "09:39 · K. ABARA     · HALCYON",
+      "",
+      "THE DIRECTOR IS ON A CALL. HE WILL SEE",
+      "EVERYONE IN TURN. THANK YOU FOR WAITING. M.C."
     ]
   }
 }

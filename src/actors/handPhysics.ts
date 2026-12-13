@@ -399,7 +399,8 @@ export function chooseHandShape(
     return side === 'R' ? 'cup' : 'relaxed';
   }
   if (poseName === 'clipboard') return side === 'L' ? 'pinch' : 'relaxed';
-  if (poseName === 'point') return side === 'R' ? 'point' : 'relaxed';
+  if (poseName === 'gallery_point_L') return side === 'L' ? 'point' : 'relaxed';
+  if (poseName === 'point' || poseName === 'gallery_point_R' || poseName === 'gallery_hush') return side === 'R' ? 'point' : 'relaxed';
   if (poseName === 'kneel_revive' || poseName === 'crouchWork') return 'pinch';
   if (poseName === 'slamWindup' || poseName === 'slamImpact' || poseName === 'hulk') return 'fist';
 

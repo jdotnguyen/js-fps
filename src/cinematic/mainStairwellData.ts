@@ -1,4 +1,4 @@
-import { arr, bool, num, numRange, obj, oneOf, optional, record, str, vec3, ValidationError, type Infer, type Validator } from '../core/validate.ts';
+import { arr, num, numRange, obj, oneOf, optional, record, str, vec3, ValidationError, type Infer, type Validator } from '../core/validate.ts';
 import {
   checkShots,
   CUT_CLEAR,
@@ -12,8 +12,7 @@ import {
 /**
  * Validator and schema for Episode 3's opening cinematic (`data/episodes/ep03/cinematic/main_stairwell.json`,
  * openspec ep03-opening-and-cold-open D4, main-stairwell-scene spec). Shares the shot/focus/camera checks with
- * `src/data/types/cinematic.ts` (`checkShots`), while owning Main Stairwell's own cues (radio overlap, rumble,
- * terminal motion alert + integrity drop, live Stalker CCTV feed, pressure-door impacts, and PA chime).
+ * `src/data/types/cinematic.ts` (`checkShots`), while owning Main Stairwell's radio, panel and stand cues.
  */
 
 const seconds = numRange(0, 600);
@@ -61,17 +60,12 @@ const shotShape = {
 const soundsShape = {
   ambience: str,
   deep: str,
+  lift: str,
   groan: str,
   drip: str,
-  rumble: str,
   static: str,
-  chirp: str,
-  stinger: str,
-  slam: str,
-  heavySlam: str,
-  roar: str,
-  paChime: str,
-  beacon: str,
+  panel: str,
+  power: str,
 };
 
 const mainStairwellShape = {
@@ -84,34 +78,10 @@ const mainStairwellShape = {
     degradeFrom: seconds,
     offAt: seconds,
   }),
-  rumble: obj({
-    at: seconds,
-    duration: positive,
-    amplitude: numRange(0, 0.1),
-  }),
-  terminal: obj({
-    alertAt: seconds,
-    integrityDropAt: seconds,
-    integrityAfter: numRange(0, 100),
-  }),
-  stalkerFeed: obj({
-    start: seconds,
-    end: seconds,
-    from: vec3,
-    to: vec3,
-    camera: obj({
-      from: vec3,
-      lookAt: vec3,
-      fov: numRange(15, 110),
-      label: str,
-    }),
-  }),
-  impacts: arr(obj({ at: seconds, strength: numRange(0.1, 2), roar: bool })),
-  pa: obj({
-    chimeAt: seconds,
-    line: str,
-  }),
-  stingerAt: seconds,
+  panelAt: seconds,
+  powerAt: seconds,
+  standAt: seconds,
+  handoff: obj(actorMarkShape),
   sounds: obj(soundsShape),
   shots: arr(obj(shotShape)),
   cut: positive,
@@ -120,9 +90,9 @@ const mainStairwellShape = {
 
 export type MainStairwellScene = Infer<typeof mainStairwellShape>;
 
-export const MAIN_STAIRWELL_LENGTH = { min: 48, max: 58 } as const;
+export const MAIN_STAIRWELL_LENGTH = { min: 30, max: 35 } as const;
 export const STAIRWELL_CAST = ['giles', 'okafor'] as const;
-export const STAIRWELL_MARKS = ['gilesHead', 'okaforHead', 'radio', 'lift', 'stairsUp', 'door', 'terminal', 'beacon'] as const;
+export const STAIRWELL_MARKS = ['gilesHead', 'okaforHead', 'radio', 'panel', 'stairsUp', 'terminal'] as const;
 
 const rawScene = obj(mainStairwellShape);
 
@@ -141,14 +111,16 @@ export function validateMainStairwell(names: CinematicNames): Validator<MainStai
     for (const id of s.radio.lines) {
       if (!names.lines.has(id)) throw new ValidationError(`${p} > radio > lines`, `unknown line "${id}"`);
     }
-    if (!names.lines.has(s.pa.line)) throw new ValidationError(`${p} > pa > line`, `unknown line "${s.pa.line}"`);
     if (s.radio.offAt <= s.radio.degradeFrom) throw new ValidationError(`${p} > radio > offAt`, 'must be after degradeFrom');
-    if (s.stalkerFeed.end <= s.stalkerFeed.start) throw new ValidationError(`${p} > stalkerFeed > end`, 'must be after start');
-    if (s.terminal.integrityDropAt <= s.terminal.alertAt) throw new ValidationError(`${p} > terminal > integrityDropAt`, 'must be after alertAt');
-    if (s.impacts.length < 2) throw new ValidationError(`${p} > impacts`, 'needs at least two pressure-door impacts');
-    for (let i = 1; i < s.impacts.length; i++) {
-      if (s.impacts[i]!.at <= s.impacts[i - 1]!.at) throw new ValidationError(`${p} > impacts[${i}] > at`, 'impacts must be in rising time order');
+    if (!(s.panelAt < s.radio.offAt && s.radio.offAt < s.powerAt && s.powerAt < s.standAt && s.standAt < s.cut)) {
+      throw new ValidationError(p, 'expected panel, radio dropout, desk power and stand before cut in that order');
     }
+    const cues = s.shots.flatMap((shot) => shot.lines);
+    for (const id of s.radio.lines) {
+      if (!cues.some((cue) => cue.id === id)) throw new ValidationError(`${p} > radio > lines`, `uncued radio line "${id}"`);
+    }
+    const rise = s.shots.find((shot) => shot.cast.okafor?.pose === 'okafor_step_rise');
+    if (rise?.start !== s.standAt) throw new ValidationError(`${p} > standAt`, 'must match the start of the rise pose');
     const picture = s.cut - (s.shots[0]?.start ?? 0);
     if (picture < MAIN_STAIRWELL_LENGTH.min || picture > MAIN_STAIRWELL_LENGTH.max) {
       throw new ValidationError(`${p} > cut`, `picture length ${picture.toFixed(2)} s outside ${MAIN_STAIRWELL_LENGTH.min}-${MAIN_STAIRWELL_LENGTH.max} s`);

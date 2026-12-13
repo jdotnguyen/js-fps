@@ -1,0 +1,12 @@
+[
+  {
+    "id": "stairwell_opening",
+    "once": true,
+    "trigger": { "event": "stairwell:state", "match": { "state": "inspect", "silent": false } },
+    "steps": [
+      { "do": "checkpoint", "id": "cp_stairwell_start", "label": "Main Stairwell" },
+      { "do": "wait", "s": 0.8 },
+      { "do": "episodeCard" }
+    ]
+  }
+]

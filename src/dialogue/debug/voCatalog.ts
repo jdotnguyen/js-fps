@@ -41,6 +41,8 @@ export const CHARACTER_META: Readonly<Record<string, CharacterMeta>> = {
   crew_botanist: { displayName: 'Wen (Botanist)', role: 'Hydroponics', castNote: 'Puck · 3.1-flash' },
   crew_ruiz: { displayName: 'Ines Ruiz', role: 'Comms Technician', castNote: 'Aoede · 3.1-flash' },
   crew_assistant: { displayName: "Hale's Assistant", role: 'Administration', castNote: 'Despina · 3.8-flash' },
+  mina: { displayName: 'Mina Castell', role: "Hale's Assistant (Episode 3)", castNote: 'Despina · 3.8-flash' },
+  elias: { displayName: 'Elias', role: 'Operations Analyst (Episode 3)', castNote: 'Zubenelgenubi · 3.8-flash' },
   crew_mess: { displayName: 'Mess Crew', role: 'Off-Shift Crew', castNote: 'Fenrir · 3.8-flash' },
   crew_maint: { displayName: 'Maintenance Tech', role: 'Dive Bay Maintenance', castNote: 'Iapetus · 3.8-flash' },
   radio_ops: { displayName: 'Station Ops', role: 'Blackout Radio', castNote: 'Zephyr · 3.8-flash' },
@@ -121,6 +123,8 @@ export function inferSpeakerForVoFile(url: string): string {
   const rules: ReadonlyArray<readonly [RegExp, string]> = [
     [/(^|_)giles(_|$)/, 'engineer'],
     [/(^|_)okafor(_|$)/, 'medic'],
+    [/(^|_)mina(_|$)/, 'mina'],
+    [/(^|_)josh(_|$)/, 'josh'],
     [/(^|_)jay(_|$)/, 'player'],
     [/(^|_)priya(_|$)/, 'nurse'],
     [/(^|_)heins(_|$)/, 'chief'],

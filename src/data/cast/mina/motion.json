@@ -1,0 +1,14 @@
+{
+  "mina": {
+    "gender": "f",
+    "inherits": "crew_f",
+    "clips": {},
+    "style": {
+      "tempo": 0.95,
+      "fidgetRate": 0.6,
+      "posture": -0.1,
+      "asymmetry": 0.25,
+      "talkArms": 0.4
+    }
+  }
+}

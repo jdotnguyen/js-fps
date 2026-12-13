@@ -257,7 +257,7 @@ export async function bootApp(): Promise<void> {
       defaultLevel: autoIsStation && autoLevel ? autoLevel : DEFAULT_LEVEL,
       quality: () => settings.get().quality,
       probe: () => probeGpuLimits(),
-      worldAllowed: !launch.checker && autoIsStation,
+      worldAllowed: !launch.checker && !launch.reducedGore && autoIsStation,
       current: () => coordinator.currentPreload,
       loaders: (preload, limits) => {
         const skipColdOpen = pendingAutoLoad;

@@ -10,6 +10,8 @@ import { CollisionWorld } from './collision.ts';
 import { loadLevel } from './level.ts';
 import { KitRegistry } from './registry.ts';
 import { Rng } from '../core/rng.ts';
+import { deckLightIds } from './setpieces/stairwellChase.ts';
+import { RELEASE_VIEW, SHEAR_AT } from './deckNineFall.ts';
 import {
   CLEAR_HEADROOM,
   COLLAPSIBLE_FLIGHT_B_DECKS,
@@ -106,6 +108,8 @@ test('stairwell tower exports valid ShadowAtlas light slot contracts for every d
     assert.ok(s.range > 0 && s.cone > 0 && s.cone < 90, `invalid spot range/cone on ${s.id}`);
   }
   assert.equal(decksCovered.size, DECK_COUNT);
+  const switched = Array.from({ length: DECK_COUNT }, (_, i) => deckLightIds(i + 1)).flat();
+  assert.deepEqual(slots.map((s) => s.id), switched, 'power restoration must address every lamp in slot order');
 });
 
 test('stairwell tower mounts inner-column risers with red fault LEDs, 4-tier collapsible groups, and preserves shared Materials on dispose', () => {
@@ -144,6 +148,14 @@ test('stairwell tower mounts inner-column risers with red fault LEDs, 4-tier col
     tower.setDeckPower(1, 1);
     assert.ok(tower.decks[0]!.lights.every((l, i) => l.intensity === tower.decks[0]!.baseIntensities[i]));
     assert.equal(tower.appliances[0]!.faultLedMaterial.emissiveIntensity, 0);
+    // Multiple lenses use a single material per deck, which must never span two circuits.
+    for (const deck of tower.decks.slice(1)) {
+      tower.setDeckPower(deck.deck, 0);
+      for (const other of tower.decks) {
+        assert.equal(other.emissiveMaterials[0]!.emissiveIntensity === 0, deck.deck === other.deck);
+      }
+      tower.setDeckPower(deck.deck, 1);
+    }
   } finally {
     tower.dispose();
     disposeMaterials(sharedMats);
@@ -174,6 +186,9 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
   }
   const registry = new KitRegistry({ glb: {} });
   const data = validate(levelValidator(registry.ids()), readLevel('stairwell'), 'episodes/ep03/levels/stairwell');
+  const room = data.rooms.find((r) => r.id === 'S01')!;
+  const ids = stairwellTowerLightSlots().map((s) => s.id);
+  assert.deepEqual(room.lights?.slice(0, ids.length).map((l) => l.id), ids, 'lamp data must match the kit slot order');
   const cpIds = new Set(data.checkpoints.map((c) => c.id));
   assert.ok(cpIds.has('cp_stairwell_start') && cpIds.has('cp_stairwell_top'));
 
@@ -195,11 +210,64 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
     for (const id of ['stair_alarm_a', 'stair_alarm_b', 'stair_breaker_d1', 'stair_breaker_d3', 'stair_breaker_d5', 'stair_breaker_d7']) {
       assert.equal(level.setLight(id, 'alarm'), true, `${id} is a light of the built level`);
     }
+    const gate = level.group.getObjectByName('stair_access_gate')!;
+    const blocked = () => level.collision.find(2.1, gate.position.z - 0.05, 2.3, gate.position.z + 0.05).some((c) => c.enabled && c.minY < 1 && c.maxY > 1);
+    for (const state of ['inspect', 'assist', 'secured', 'chase', 'collapsed', 'inspect'] as const) {
+      events.emit('stairwell:state', { state });
+      assert.equal(gate.visible, state === 'inspect' || state === 'assist');
+      assert.equal(blocked(), gate.visible, state);
+    }
+    events.emit('stairwell:state', { state: 'secured' });
+    // Follow the actual lobby floor with a capsule. Include the old south wall seam,
+    // both work stands and the route back to the first step with the gate retracted.
+    const lobby = data.rooms.find((r) => r.id === 'S01')!;
+    for (const id of ['stair_panel', 'stair_desk', 'stair_lock_left', 'stair_lock_right', 'stair_waiting']) {
+      const mark = lobby.anchors?.find((a) => a.id === id);
+      assert.ok(mark, id);
+      const [x,,z] = mark.pos;
+      const path = [[-1.6, 0], [-1.6, z], [x, z]];
+      for (let i = 1; i < path.length; i++) {
+        const [ax, az] = path[i - 1] as [number, number];
+        const [bx, bz] = path[i] as [number, number];
+        const hits = level.collision.find(Math.min(ax, bx) - 0.35, Math.min(az, bz) - 0.35,
+          Math.max(ax, bx) + 0.35, Math.max(az, bz) + 0.35);
+        assert.ok(hits.some((c) => c.maxY === 0 && c.minX <= bx && bx <= c.maxX && c.minZ <= bz && bz <= c.maxZ), id);
+        assert.deepEqual(hits.filter((c) => c.enabled && c.minY < 2 && c.maxY > 0.35).map((c) => c.tag), [], id);
+      }
+    }
     // Every lamp lights on every tier: a coned slot with no shadow spot (all of them on Low) lights only if it may fill.
     const towerOut = registry.create('stairwell_tower', {}, new Rng(1), mats);
     const coned = towerOut.lightSlots.filter((l) => l.cone !== undefined);
     assert.ok(coned.length >= DECK_COUNT * 3, 'the deck lamps are coned');
     for (const l of coned) assert.equal(l.fill, true, `the lamp at ${l.pos.join(', ')} may light as a fill`);
+    // The handrail left after the shear belongs to the landing. Its final transform must match a silent restore.
+    const rail = towerOut.object.getObjectByName('deck9_torn_handrail')!;
+    const before = rail.quaternion.clone();
+    const send = (event: string, payload = {}) => {
+      for (const l of towerOut.listeners ?? []) if (l.event === event) l.fn(payload);
+    };
+    const flights = towerOut.latchedProps!.filter((f) => f.id.startsWith('stair_flight_'));
+    assert.equal(flights.length, 4);
+    const order: string[] = [];
+    send('stairwell:collapse_8b');
+    for (let t = 0; t < RELEASE_VIEW + 1; t += 0.05) {
+      towerOut.tick!(t, 0.05);
+      for (const f of flights) {
+        if (f.object.rotation.x !== 0 && !order.includes(f.id)) order.push(f.id);
+      }
+    }
+    assert.deepEqual(order, COLLAPSIBLE_FLIGHT_B_DECKS.map((d) => 'stair_flight_' + d + 'b'));
+    assert.ok(flights.every((f) => !f.object.visible));
+    const after = rail.quaternion.clone();
+    assert.ok(before.angleTo(after) > 0);
+    send('level:reset');
+    assert.ok(flights.every((f) => f.object.visible));
+    assert.ok(before.angleTo(rail.quaternion) < 1e-5);
+    send('stairwell:collapse_8b');
+    for (let t = 0; t < SHEAR_AT[7]; t += 0.05) towerOut.tick!(t, 0.05);
+    send('stairwell:collapse_8b', { instant: true });
+    assert.ok(flights.every((f) => !f.object.visible), 'silent restore also parks in-flight spans');
+    assert.ok(after.angleTo(rail.quaternion) < 1e-5);
     // The collapsible flights and the riser boxes' parts are lifted out of the tower to latch: each is put back in the scene
     // (ep03-stairwell-overhaul D7, the flights once missing). The level's group is what the session adds to the scene.
     for (const cd of COLLAPSIBLE_FLIGHT_B_DECKS) {

@@ -2,11 +2,129 @@ import * as THREE from 'three';
 import type { SampleName } from '../../audio/sounds.ts';
 import { at, cylinderBetween, MergeBuilder, rounded } from './geom.ts';
 import { PieceBuilder, numParam, strParam, type PieceDef } from './types.ts';
+import { drapeJacket } from './sanctuaryJacket.ts';
+import { IMPORTED_PROPS, standInSize } from './importedProps.ts';
+import type { Rng } from '../../core/rng.ts';
 
 /**
  * Pieces that dress Episode 3's Conservatory beside the dome itself (openspec ep03-conservatory-overhaul D15): the PA
  * speakers playing recorded birdsong over the planted forest, and the dark head of `LIFT 01`'s shaft behind its doors.
  */
+
+/** One sheet of varnished hardwood. Each board uses a different lengthwise cut rather than the
+ * world-space projection of timber panels, which would run across the slats when the bench turns. */
+function benchWood(rng: Rng): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ name: 'park_varnish', color: 0xc78042, roughness: 0.34 });
+  if (typeof document === 'undefined') return mat;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const c = canvas.getContext('2d');
+  if (!c) return mat;
+  c.fillStyle = '#c98449';
+  c.fillRect(0, 0, 1024, 256);
+  const knots = [[218, 56], [770, 142], [390, 211]] as const;
+  for (let i = -10; i < 515; i++) {
+    const y = i / 2;
+    c.strokeStyle = rng.range(0, 1) > 0.55 ? 'rgba(90,35,12,0.24)' : 'rgba(255,198,118,0.28)';
+    c.lineWidth = rng.range(0.3, 1.9);
+    c.beginPath();
+    for (let x = 0; x <= 1024; x += 4) {
+      let dy = 3 * Math.sin(x / 81 + y * 0.09) + Math.sin(x / 28 + y * 0.34);
+      for (const [kx, ky] of knots) {
+        const dist = ((x - kx) / 47) ** 2 + ((y - ky) / 14) ** 2;
+        dy += 7 * Math.sign(y - ky) * Math.exp(-dist);
+      }
+      c.lineTo(x, y + dy + rng.range(-0.5, 0.5));
+    }
+    c.stroke();
+  }
+  for (const [x, y] of knots) {
+    for (let i = 0; i < 5; i++) {
+      c.strokeStyle = 'rgba(92,39,10,0.46)';
+      c.lineWidth = 1.25;
+      c.beginPath();
+      c.ellipse(x, y, 3 + i * 4, 1 + i * 1.1, 0.04, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+  for (let i = 0; i < 1870; i++) {
+    c.fillStyle = i % 3 ? 'rgba(60,21,9,0.24)' : 'rgba(255,240,200,0.48)';
+    c.fillRect(rng.range(0, 1024), rng.range(0, 256), rng.range(0.3, 6), rng.range(0.2, 1.1));
+  }
+  mat.color.set(0xffffff);
+  mat.map = new THREE.CanvasTexture(canvas);
+  mat.map.colorSpace = THREE.SRGBColorSpace;
+  mat.map.anisotropy = 4;
+  return mat;
+}
+
+/** The clearing's two foreground seats. +Z faces the path. Same stand-in envelope as park_bench,
+ * including under the jacket, so changing the finish does not change walk-past clearance. */
+export const sanctuaryBenchPiece: PieceDef = {
+  id: 'sanctuary_bench',
+  family: 'prop',
+  footprint: [0, 0],
+  generate(params, rng) {
+    const b = new PieceBuilder();
+    const iron = new THREE.MeshStandardMaterial({ color: 0x293637, metalness: 0.56, roughness: 0.38 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xc08850, metalness: 0.68, roughness: 0.36 });
+    iron.userData.flat = brass.userData.flat = true;
+    const wood = benchWood(rng);
+    const arm = 0.787;
+    const [width, height, depth] = standInSize(IMPORTED_PROPS['park_bench']!.size);
+    const FACE = Math.PI / 2;
+    const board = (width: number, row: number, y: number, z: number, tilt: number) => {
+      const g = rounded(1.866, width, 0.034, 0.009, 1);
+      const pos = g.getAttribute('position');
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < pos.count; i++) {
+        const u = 0.5 + pos.getX(i) * (row % 2 ? 0.52 : -0.52);
+        const v = 0.12 + ((row * 0.189) % 0.757) + (pos.getY(i) + 0.38 * pos.getZ(i)) * 2;
+        uv.setXY(i, u, v);
+      }
+      const mounting = at(0, y, z, tilt);
+      b.add(g, wood, mounting);
+      for (const x of [-arm, arm]) {
+        const screw = new THREE.CylinderGeometry(0.008, 0.011, 0.005, 8).rotateX(FACE);
+        b.add(screw, brass, mounting.clone().multiply(at(x, 0, 0.018)));
+      }
+    };
+    for (let i = 0; i < 6; i++) {
+      const edge = (i - 2.5) / 2.5;
+      board(0.072, i, 0.419 + 0.015 * edge * edge, 0.067 + 0.084 * (2.5 - i), -FACE + edge * 0.104);
+    }
+    for (let i = 0; i < 4; i++) board(0.076, 6 + i, 0.534 + 0.092 * i, -0.173 - 0.026 * i, -0.27);
+
+    // Curved castings with bolted foot pads and a rounded return below the hand rest.
+    for (const sign of [-1, 1]) {
+      const x = arm * sign;
+      const rail = (r: number, ...points: [number, number][]) => {
+        const path = new THREE.CatmullRomCurve3(points.map(([y, z]) => new THREE.Vector3(x, y, z)));
+        b.add(new THREE.TubeGeometry(path, points.length * 3, r, 8, false), iron);
+      };
+      rail(0.029, [0.023, -0.254], [0.253, -0.15], [0.37, -0.143], [0.435, -0.201], [0.832, -0.301]);
+      rail(0.03, [0.029, 0.267], [0.249, 0.132], [0.345, 0.178], [0.384, 0.281]);
+      rail(0.025, [0.387, -0.162], [0.377, 0.04], [0.388, 0.264]);
+      rail(0.016, [0.288, -0.145], [0.33, -0.05], [0.321, 0.084], [0.275, 0.149]);
+      rail(0.024, [0.788, -0.29], [0.702, -0.189], [0.695, 0.11], [0.671, 0.226],
+        [0.602, 0.268], [0.508, 0.216], [0.44, 0.242], [0.38, 0.277]);
+      b.add(rounded(0.077, 0.026, 0.337, 0.012, 1), iron, at(x, 0.707, -0.012, 0.022));
+      for (const z of [-0.243, 0.253]) {
+        b.add(rounded(0.092, 0.035, 0.153, 0.01, 1), iron, at(x, 0.0175, z));
+        for (const dz of [-0.053, 0.053]) b.add(new THREE.CylinderGeometry(0.01, 0.011, 0.01, 6), brass, at(x, 0.038, z + dz));
+      }
+      for (const [y, z] of [[0.598, 0.264], [0.374, 0.198], [0.388, -0.165]] as const) {
+        b.add(new THREE.CylinderGeometry(0.037, 0.037, 0.073, 12), iron, at(x, y, z, 0, 0, FACE));
+        b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.081, 8), brass, at(x, y, z, 0, 0, FACE));
+      }
+    }
+    b.add(new THREE.CylinderGeometry(0.025, 0.025, arm * 2, 10), iron, at(0, 0.289, -0.151, 0, 0, FACE));
+    if (params['jacket'] === true) drapeJacket(b, arm);
+    b.solid(-width / 2, 0, -depth / 2, width / 2, height, depth / 2, 'metal');
+    return b.build();
+  },
+};
 
 /**
  * A PA speaker on a post, playing a nature recording from where it stands (the forest is planted, the birds are a tape).

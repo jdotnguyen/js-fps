@@ -28,17 +28,11 @@ export function createRelayBuoyScene(opts: RelayBuoySceneOptions): CreditsScene 
   let stageEl: HTMLElement | null = null;
   let rafId: number | null = null;
   let disposed = false;
+  let fading = false;
 
-  const stopAudio = (): void => {
-    if (source) {
-      try {
-        source.stop();
-      } catch {
-        // already stopped
-      }
-      source.disconnect();
-      source = null;
-    }
+  const disconnectAudio = (): void => {
+    source?.disconnect();
+    source = null;
     gainNode?.disconnect();
     gainNode = null;
     filterNode?.disconnect();
@@ -70,9 +64,9 @@ export function createRelayBuoyScene(opts: RelayBuoySceneOptions): CreditsScene 
   };
 
   const startCarry = (fadeIn: number): void => {
-    if (disposed || source) return;
+    if (disposed || fading || source) return;
     const run = (): void => {
-      if (disposed || source || !buffer) return;
+      if (disposed || fading || source || !buffer) return;
       const ctx = opts.audio.ctx;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
@@ -101,20 +95,18 @@ export function createRelayBuoyScene(opts: RelayBuoySceneOptions): CreditsScene 
   };
 
   const fadeOutCarry = (seconds: number): void => {
-    if (!gainNode) return;
+    if (fading) return;
+    fading = true;
+    if (!gainNode || !source) return;
     const ctx = opts.audio.ctx;
     const now = ctx.currentTime;
+    const end = now + Math.max(0.05, seconds);
     gainNode.gain.cancelScheduledValues(now);
     gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
-    gainNode.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.05, seconds));
-    const oldSrc = source;
-    if (oldSrc) {
-      try {
-        oldSrc.stop(now + Math.max(0.05, seconds) + 0.05);
-      } catch {
-        // already scheduled
-      }
-    }
+    gainNode.gain.linearRampToValueAtTime(0.0001, end);
+    // CreditsRun disposes the picture immediately. Let the ocean finish fading under the menu.
+    source.onended = disconnectAudio;
+    source.stop(end);
   };
 
   const prelude = (signal: AbortSignal): Promise<void> =>
@@ -224,7 +216,11 @@ export function createRelayBuoyScene(opts: RelayBuoySceneOptions): CreditsScene 
     dispose() {
       disposed = true;
       cleanupVisual();
-      stopAudio();
+      buffer = null;
+      if (!fading) {
+        source?.stop();
+        disconnectAudio();
+      }
     },
   };
 }

@@ -28,8 +28,8 @@ export const DOME_LIGHTS = {
   fire: 0.6,
   fireSettle: 1.8,
   /** The air in the dark: the lit dome's pale haze would glow against the sea. */
-  darkFog: '#0a1418',
-  darkFogDensity: 0.011,
+  darkFog: '#0b1d26',
+  darkFogDensity: 0.014,
 } as const;
 
 interface Cue {

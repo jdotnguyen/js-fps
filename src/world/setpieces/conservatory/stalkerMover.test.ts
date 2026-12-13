@@ -2,8 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { loadWithoutTextures } from '../../../actors/castModelTestKit.ts';
-import { readLevel } from '../../../data/levels/readLevel.ts';
-import type { LevelData } from '../../../data/types/level.ts';
 import { Stalker } from '../../../render/fx/stalker.ts';
 import { HUNT } from './hunter.ts';
 import { STALKER_LOOPS } from './loops.ts';
@@ -13,16 +11,11 @@ import { StalkerMover } from './stalkerMover.ts';
 // the root under a pose, and the planted foot skidded for 98% of the way.
 
 const MODEL = new URL('../../../../public/assets/models/infected/rusher.glb', import.meta.url);
-const ROOM = (readLevel('stairwell') as LevelData).rooms.find((r) => r.id === 'C01_conservatory')!;
 const DT = 1 / 60;
 
-// `breaker` walks the tank's loop.
 for (const step of ['lights', 'tank'] as const) {
   test(`walking its ${step} loop, the Stalker's planted feet slide under 10% of the distance`, async () => {
-    const points = STALKER_LOOPS[step].map((p) => {
-      const a = ROOM.anchors!.find((x) => x.id === p.anchor)!;
-      return new THREE.Vector3(a.pos[0], 0, a.pos[2]);
-    });
+    const points = STALKER_LOOPS[step].map(({ pos }) => new THREE.Vector3(pos.x, 0, pos.z));
     const s = new Stalker(await loadWithoutTextures(MODEL));
     const mover = new StalkerMover(() => 0);
     mover.bind(s);

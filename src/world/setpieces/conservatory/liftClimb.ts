@@ -1,8 +1,9 @@
 /**
- * The Stalker's climb up the hung `LIFT 01` shaft to the Conservatory (ep03-conservatory-overhaul D8), as data: the
- * deck times, the lines and the radio static around them, and the pry-open at the top. The encounter plays the cue list
- * this builds; nothing here knows about the scene, so the rules (decks in order, gaps that never grow, the hail between
- * decks 3 and 5, the doors only after Deck 9) are checked by `liftClimbProblems` in a unit test.
+ * The Stalker's climb up the hung `LIFT 01` shaft to the Conservatory (ep03-conservatory-overhaul D8, retimed by
+ * ep03-rootworks-to-relay D2), as data: the deck times, Giles's calls and the radio static around them, and the pry-open
+ * at the top. The encounter plays the cue list this builds; nothing here knows about the scene, so the rules (decks in
+ * order, gaps that never grow, the whole hail and its dead air before Deck 9, the doors only after it) are checked by
+ * `liftClimbProblems` in a unit test.
  */
 
 export interface LiftClimbTimeline {
@@ -20,23 +21,23 @@ export interface LiftClimbTimeline {
   readonly pryOpen: number;
 }
 
+/** How long one dead-air burst sounds (`conservatoryRadioStatic`), seconds. */
+export const RADIO_STATIC_SECONDS = 1.6;
+
 /**
- * The climb. Gaps shrink from 8 s to 1.2 s. Giles hails just after Deck 3: his call (6.2 s), the static back (1.6 s),
- * his second try (4.8 s), all done before Deck 5. Okafor sees the indicator after Deck 5 and Giles's realisation
- * (11.2 s) runs on to the pry, so it lands as the doors give.
+ * The climb, about 20 s. The first bang follows the bench talk and the gaps shrink from 3.6 s to 0.8 s. Giles calls
+ * (6.2 s), gets static back, tries again (4.85 s), and the second burst of dead air ends before Deck 9. Nobody explains.
  */
 export const LIFT_CLIMB: LiftClimbTimeline = {
-  decks: [2.0, 10.0, 17.5, 25.0, 32.25, 37.25, 40.75, 42.95, 44.15],
+  decks: [0.6, 4.2, 7.4, 10.2, 12.6, 14.5, 16.0, 17.1, 17.9],
   lines: [
-    { at: 18.3, line: 'cons_giles_hail_01', length: 6.2 },
-    { at: 26.7, line: 'cons_giles_hail_02', length: 4.85 },
-    { at: 33.1, line: 'cons_okafor_lift_01', length: 2.2 },
-    { at: 35.6, line: 'cons_giles_lift_01', length: 11.2 },
+    { at: 2.0, line: 'cons_giles_hail_01', length: 6.2 },
+    { at: 10.4, line: 'cons_giles_hail_02', length: 4.85 },
   ],
-  radioStatic: [24.8],
+  radioStatic: [8.5, 15.6],
   cableAfter: 0.7,
-  pryAfter: 1.6,
-  pryOpen: 1.8,
+  pryAfter: 1.0,
+  pryOpen: 1.4,
 };
 
 export type LiftClimbCue =
@@ -81,13 +82,21 @@ export function liftClimbProblems(t: LiftClimbTimeline = LIFT_CLIMB): string[] {
     }
   }
   if (t.pryAfter <= 0 || t.pryOpen <= 0) out.push('the doors must be forced after Deck 9, and take time to part');
-  const deck3 = t.decks[2] ?? 0;
-  const deck5 = t.decks[4] ?? 0;
+  const first = t.decks[0] ?? 0;
+  const top = t.decks.at(-1) ?? 0;
   const hail = t.lines.filter((l) => l.line.startsWith('cons_giles_hail_'));
   if (hail.length === 0) out.push('no radio hail');
-  for (const l of hail) {
-    if (l.at <= deck3 || l.at + l.length > deck5) out.push(`${l.line} is not between decks 3 and 5`);
-  }
-  for (const at of t.radioStatic) if (at <= deck3 || at >= deck5) out.push(`radio static at ${at} s is not between decks 3 and 5`);
+  // Everything out of the radio is heard whole: after the climb begins, one thing at a time, done by the Deck 9 bang.
+  const heard = [
+    ...t.lines.map((l) => ({ name: l.line, at: l.at, end: l.at + l.length })),
+    ...t.radioStatic.map((at) => ({ name: `radio static at ${at} s`, at, end: at + RADIO_STATIC_SECONDS })),
+  ].sort((a, b) => a.at - b.at);
+  heard.forEach((h, i) => {
+    if (h.at <= first || h.end > top) out.push(`${h.name} is not between Deck 1 and Deck 9`);
+    const prev = heard[i - 1];
+    if (prev && h.at < prev.end - 1e-9) out.push(`${h.name} overlaps ${prev.name}`);
+  });
+  const lastHail = Math.max(...hail.map((l) => l.at + l.length));
+  if (hail.length > 0 && !t.radioStatic.some((at) => at >= lastHail)) out.push('the last call goes unanswered: no static after it');
   return out;
 }

@@ -5,14 +5,23 @@
  */
 export const STAIRWELL_LEVEL_CHECKPOINTS = [
   'cp_stairwell_start',
+  'cp_stairwell_secured',
   'cp_stairwell_top',
   'cp_conservatory_entry',
   'cp_conservatory_stealth',
   'cp_conservatory_dark',
+  'cp_rootworks',
+  'cp_rootworks_filter',
   'cp_conservatory_tank',
   'cp_conservatory_clear',
   'cp_skybridge_airlock',
+  'cp_signals_entry',
+  'cp_signals_patient',
+  'cp_signals_friend',
+  'cp_signals_breakers',
+  'cp_signals_powered',
   'cp_skybridge_entry',
+  'cp_relay_door',
   'cp_relay_gallery',
   'cp_relay_post_flood',
 ] as const;

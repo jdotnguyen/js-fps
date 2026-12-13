@@ -58,6 +58,8 @@ export const STORY_NPCS: ReadonlySet<string> = new Set([
   'dock_guard', // dock-checkpoint: holds his post at the arch
   'hartley', // research-wing: the two analysts stay at their own desks
   'petrakis',
+  'mina', // Signals wing (ep03-left-outside): hurt in her chair, and Elias in his
+  'elias',
 ]);
 
 /** Poses of someone actively working at a terminal/station: don't wander away from the desk. */

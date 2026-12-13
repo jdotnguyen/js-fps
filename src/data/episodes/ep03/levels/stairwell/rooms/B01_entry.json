@@ -4,7 +4,7 @@
   "area": "skybridge",
   "palette": "dock",
   "height": 4.0,
-  "visibleFrom": ["C01_conservatory", "B01_skybridge"],
+  "visibleFrom": ["C01_conservatory", "E01_signals_hall"],
   "atmosphere": {
     "fog": "#081218",
     "fogDensity": 0.012,
@@ -16,7 +16,6 @@
   "layout": {
     "cells": [[1, -18]],
     "deck": 8,
-    "open": ["1,-18,n"],
     "floor": "floor_tiles",
     "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
@@ -32,7 +31,9 @@
     { "kit": "ambient_loop", "pos": [4.0, 32.0, -70.5], "rot": 0, "params": { "sound": "conservatoryWarmAirHiss", "gain": 0.22, "range": 4.5, "y": 1.2 } }
   ],
   "anchors": [
-    { "id": "skybridge_airlock_start", "pos": [4.0, 32.0, -72.0], "yaw": 0 }
+    { "id": "skybridge_airlock_start", "pos": [4.0, 32.0, -72.0], "yaw": 0 },
+    { "id": "signals_air_giles", "pos": [5.1, 32.0, -71.2], "yaw": 60 },
+    { "id": "signals_air_mina", "pos": [5.1, 32.0, -72.9], "yaw": 70 }
   ],
   "triggers": [
     {

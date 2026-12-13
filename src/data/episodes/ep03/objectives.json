@@ -1,13 +1,85 @@
 {
+  "obj_stairwell_desk": {
+    "title": "Check the lift car for passengers",
+    "required": true,
+    "area": "stairwell",
+    "target": "anchor:stair_desk",
+    "startOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "inspect"
+      }
+    },
+    "completeOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "car_confirmed"
+      }
+    },
+    "dropOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "collapsed"
+      }
+    }
+  },
+  "obj_stairwell_alert": {
+    "title": "Check CAM 02 at the surveillance desk",
+    "required": true,
+    "area": "stairwell",
+    "target": "anchor:stair_desk",
+    "startOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "motion_alert"
+      }
+    },
+    "completeOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "assist"
+      }
+    },
+    "dropOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "collapsed"
+      }
+    }
+  },
+  "obj_stairwell_handle": {
+    "title": "Help Giles secure the right wheel",
+    "required": true,
+    "area": "stairwell",
+    "target": "anchor:stair_lock_right",
+    "startOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "assist"
+      }
+    },
+    "completeOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "secured"
+      }
+    },
+    "dropOn": {
+      "event": "stairwell:state",
+      "match": {
+        "state": "collapsed"
+      }
+    }
+  },
   "obj_stairwell_climb": {
-    "title": "Main Stairwell: Climb to The Conservatory",
+    "title": "Climb to The Conservatory",
     "required": true,
     "area": "stairwell",
     "target": "door:D_S01_S02",
     "startOn": {
       "event": "stairwell:state",
       "match": {
-        "state": "deck1_hold"
+        "state": "secured"
       }
     },
     "completeOn": {
@@ -20,156 +92,266 @@
       }
     }
   },
-  "obj_cons_lights": {
-    "title": "The Conservatory: Cut the grow lights",
+  "obj_stair_equalise": {
+    "title": "Equalise pressure at the amber button",
     "required": true,
-    "area": "conservatory",
-    "target": "anchor:cons_mark_console",
-    "highlight": "prop:cons_console_desk",
-    "hints": [
-      [
-        "cons_hint_lights_1"
-      ],
-      [
-        "cons_hint_lights_2"
-      ]
-    ],
-    "startOn": {
-      "event": "conservatory:step",
-      "match": {
-        "step": "lights"
-      }
-    },
-    "completeOn": {
-      "event": "conservatory:step",
-      "match": {
-        "step": "tank"
-      }
-    }
+    "startOn": { "event": "pressure_lock:ready" },
+    "completeOn": { "event": "pressure_lock:pressed" }
+  },
+  "obj_cons_lights": {
+    "title": "Cut the grow lights in the nursery",
+    "required": true, "area": "conservatory",
+    "target": "anchor:cons_mark_console", "highlight": "prop:cons_console_desk",
+    "startOn": { "event": "conservatory:step", "match": { "step": "lights" } },
+    "completeOn": { "event": "conservatory:step", "match": { "step": "tank" } }
+  },
+  "obj_cons_descent": {
+    "title": "Take the service stairs under the garden",
+    "required": true, "area": "conservatory", "target": "anchor:cons_descent",
+    "startOn": { "event": "conservatory:route", "match": { "stage": "descent" } },
+    "completeOn": { "event": "conservatory:route", "match": { "stage": "basin" } }
+  },
+  "obj_cons_filter": {
+    "title": "Cross the pump basin to filtration",
+    "required": true, "area": "conservatory", "target": "anchor:cons_filter",
+    "startOn": { "event": "conservatory:route", "match": { "stage": "basin" } },
+    "completeOn": { "event": "conservatory:route", "match": { "stage": "filter" } }
   },
   "obj_cons_tank_reach": {
-    "title": "The Conservatory: Reach the oxygen tank",
-    "required": true,
-    "area": "conservatory",
-    "target": "anchor:cons_mark_tank",
-    "highlight": "prop:cons_o2_tank",
-    "hints": [
-      [
-        "cons_hint_tank_1"
-      ],
-      [
-        "cons_hint_tank_2"
-      ]
-    ],
-    "startOn": {
-      "event": "conservatory:step",
-      "match": {
-        "step": "tank"
-      }
-    },
-    "completeOn": {
-      "event": "conservatory:tank_reached"
-    }
+    "title": "Get through the filters to the oxygen vessel",
+    "required": true, "area": "conservatory",
+    "target": "anchor:cons_mark_tank", "highlight": "prop:cons_o2_tank",
+    "startOn": { "event": "conservatory:route", "match": { "stage": "filter" } },
+    "completeOn": { "event": "conservatory:tank_reached" }
   },
   "obj_cons_valve": {
-    "title": "The Conservatory: Open the tank valve",
-    "required": true,
-    "area": "conservatory",
-    "target": "anchor:cons_mark_tank",
-    "highlight": "prop:cons_o2_valve",
-    "hints": [
-      [
-        "cons_hint_valve_1"
-      ],
-      [
-        "cons_hint_valve_2"
-      ]
-    ],
-    "startOn": {
-      "event": "conservatory:tank_reached"
-    },
-    "completeOn": {
-      "event": "conservatory:step",
-      "match": {
-        "step": "breaker"
-      }
-    }
+    "title": "Open the oxygen valve",
+    "required": true, "area": "conservatory",
+    "target": "anchor:cons_mark_tank", "highlight": "prop:cons_o2_valve",
+    "startOn": { "event": "conservatory:tank_reached" },
+    "completeOn": { "event": "conservatory:step", "match": { "step": "breaker" } }
   },
   "obj_cons_breaker": {
-    "title": "The Conservatory: Throw the breaker",
+    "title": "Throw the breaker when it strikes the vessel",
+    "required": true, "area": "conservatory",
+    "target": "anchor:cons_mark_breaker", "highlight": "prop:cons_breaker_switch",
+    "startOn": { "event": "conservatory:step", "match": { "step": "breaker" } },
+    "completeOn": { "event": "conservatory:done", "match": { "machine": "breaker" } }
+  },
+  "obj_cons_escape": {
+    "title": "Climb to the airlock",
+    "required": true, "area": "conservatory", "target": "door:D_C01_B01",
+    "startOn": { "event": "conservatory:escape" },
+    "completeOn": { "event": "conservatory:reunited" }
+  },
+  "obj_sig_wing": {
+    "title": "Go through Signals to the Skybridge",
     "required": true,
-    "area": "conservatory",
-    "target": "anchor:cons_mark_breaker",
-    "highlight": "prop:cons_breaker_switch",
+    "area": "signals",
+    "target": "door:D_B01E_E01",
+    "startOn": {
+      "event": "signals:way",
+      "match": {
+        "shown": true
+      }
+    },
+    "completeOn": {
+      "event": "signals:entered"
+    },
+    "dropOn": {
+      "event": "signals:way",
+      "match": {
+        "shown": false
+      }
+    }
+  },
+  "obj_sig_board": {
+    "title": "Signals Exchange: Patch through the held calls",
+    "required": true,
+    "area": "signals",
+    "target": "anchor:signals_board_spot",
     "hints": [
       [
-        "cons_hint_breaker_1"
-      ],
-      [
-        "cons_hint_breaker_2"
+        "sig_hint_board"
       ]
     ],
     "startOn": {
-      "event": "conservatory:step",
+      "event": "signals:step",
       "match": {
-        "step": "breaker"
+        "step": "calls"
       }
     },
     "completeOn": {
-      "event": "conservatory:done",
+      "event": "signals:patched",
       "match": {
-        "machine": "breaker"
+        "count": 6
       }
     }
   },
-  "opt_cons_box": {
-    "title": "Overload the electrical box to stun the Stalker",
-    "required": false,
-    "area": "conservatory",
-    "target": "anchor:cons_mark_box",
-    "highlight": "prop:cons_electrical_box",
+  "obj_sig_line7": {
+    "title": "Signals Exchange: Patch through line 07",
+    "required": true,
+    "area": "signals",
+    "target": "anchor:signals_board_spot",
+    "hints": [
+      [
+        "sig_hint_board"
+      ]
+    ],
     "startOn": {
-      "event": "conservatory:step",
+      "event": "signals:patched",
       "match": {
-        "step": "tank"
+        "count": 6
       }
     },
     "completeOn": {
-      "event": "conservatory:done",
+      "event": "signals:step",
       "match": {
-        "machine": "electrical_box"
-      }
-    },
-    "dropOn": {
-      "event": "conservatory:state",
-      "match": {
-        "state": "cleared"
+        "step": "knocking"
       }
     }
   },
-  "opt_cons_irrigation": {
-    "title": "Burst the irrigation valve to cover your noise",
+  "opt_sig_pistol": {
+    "title": "Take the dead guard's pistol",
     "required": false,
-    "area": "conservatory",
-    "target": "anchor:cons_mark_valve",
-    "highlight": "prop:cons_irrigation_valve",
+    "area": "signals",
+    "target": "anchor:signals_pistol",
+    "highlight": "prop:signals_pistol",
     "startOn": {
-      "event": "conservatory:step",
+      "event": "signals:pistol",
       "match": {
-        "step": "tank"
+        "offered": true
       }
     },
     "completeOn": {
-      "event": "conservatory:done",
+      "event": "signals:use",
       "match": {
-        "machine": "irrigation_valve"
+        "what": "pistol"
       }
     },
     "dropOn": {
-      "event": "conservatory:state",
+      "event": "signals:pistol",
       "match": {
-        "state": "cleared"
+        "offered": false
       }
+    }
+  },
+  "obj_sig_knock": {
+    "title": "Signals Exchange: Find who is knocking",
+    "required": true,
+    "area": "signals",
+    "target": "door:D_E02_E04",
+    "hints": [
+      [
+        "sig_hint_door"
+      ]
+    ],
+    "startOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "knocking"
+      }
+    },
+    "completeOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "patient"
+      }
+    }
+  },
+  "obj_sig_mina": {
+    "title": "Waiting Room: Treat Mina",
+    "required": true,
+    "area": "signals",
+    "target": "anchor:signals_mina_seat",
+    "hints": [
+      [
+        "sig_hint_mina"
+      ]
+    ],
+    "startOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "patient"
+      }
+    },
+    "completeOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "friend"
+      }
+    }
+  },
+  "obj_sig_elias": {
+    "title": "Waiting Room: Stop Elias",
+    "required": true,
+    "area": "signals",
+    "target": "anchor:signals_elias_up",
+    "startOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "friend"
+      }
+    },
+    "completeOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "aftermath"
+      }
+    }
+  },
+  "obj_sig_breaker_hall": {
+    "title": "Engage the bridge transfer by the waiting room door",
+    "required": true,
+    "area": "signals",
+    "target": "anchor:signals_breaker_hall",
+    "highlight": "prop:signals_breaker_hall",
+    "startOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "breakers"
+      }
+    },
+    "completeOn": {
+      "event": "signals:breaker",
+      "match": {
+        "id": "hall",
+        "thrown": true
+      }
+    }
+  },
+  "obj_sig_dark_cross": {
+    "title": "Get through the front office to the bridge door",
+    "required": true,
+    "area": "signals",
+    "target": "door:D_B01E_B01",
+    "startOn": {
+      "event": "signals:breaker",
+      "match": {
+        "id": "hall",
+        "thrown": true
+      }
+    },
+    "completeOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "powered"
+      }
+    }
+  },
+  "obj_sig_cross": {
+    "title": "Cross to the Surface Relay",
+    "required": true,
+    "area": "skybridge",
+    "target": "door:D_B01_H01",
+    "startOn": {
+      "event": "signals:step",
+      "match": {
+        "step": "powered"
+      }
+    },
+    "completeOn": {
+      "event": "signals:crossed"
     }
   }
 }

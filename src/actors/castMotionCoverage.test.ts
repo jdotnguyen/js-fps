@@ -71,9 +71,10 @@ const SQUAD_BEHAVIOURS: MotionRequest[] = [
   { look: 'okafor', source: `task:${REVIVE_TASK}`, pose: 'kneel_revive' },
   { look: 'okafor', source: 'squad:downed', pose: 'squad_downed' },
   { look: 'giles', source: 'squad:downed', pose: 'squad_downed' },
-  // Hiding from the Conservatory's Stalker (ep03-conservatory-blackout D9).
-  { look: 'giles', source: 'squad:shadow', pose: 'crouchWork' },
-  { look: 'giles', source: 'squad:shadow', pose: 'crouchWalk' },
+  // Behind the gallery glass (`NpcDirector.setGallery`, ep03-rootworks-to-relay).
+  { look: 'giles', source: 'squad:gallery', pose: 'gallery_hush' },
+  { look: 'giles', source: 'squad:gallery', pose: 'gallery_point_L' },
+  { look: 'giles', source: 'squad:gallery', pose: 'gallery_point_R' },
   ...squadReactions(),
 ];
 
@@ -190,6 +191,8 @@ test('cast motion coverage: the slice asks something of every named character', 
     if (look === 'freight_sci_a') continue;
     // Episode 2's office analysts: research_wing's W4 seats them, not the slice.
     if (look === 'hartley' || look === 'petrakis') continue;
+    // Episode 3's Mina and Elias: the stairwell's waiting room seats them, not the slice.
+    if (look === 'mina' || look === 'elias') continue;
     assert.ok(asked.has(look), `${look} is asked to do something`);
   }
   const giles = requests().filter((r) => r.look === 'giles').map((r) => r.pose);

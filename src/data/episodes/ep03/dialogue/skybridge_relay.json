@@ -74,6 +74,18 @@
       "choices": []
     },
     {
+      "id": "relay_mina_paused",
+      "speaker": "mina",
+      "text": "I'm sorry, Director. All clearances are paused.",
+      "emote": "neutral",
+      "direction": "Quiet, even, perfectly polite front-desk voice through the glass to the man who shut her out; no anger and no tremor, the courtesy held exactly as she was trained",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_mina_paused.mp3",
+      "minDuration": 3.4,
+      "choices": []
+    },
+    {
       "id": "relay_giles_02",
       "speaker": "engineer",
       "text": "Flood interlock held... God, the whole booth went under. Look—pressure loss dropped Hale's lockout on the relay console. Cut Tokyo's carrier, Tomas.",
@@ -107,6 +119,30 @@
       "priority": "story",
       "audio": "assets/vo/relay_giles_03.mp3",
       "minDuration": 8.4,
+      "choices": []
+    },
+    {
+      "id": "relay_okafor_notebook",
+      "speaker": "medic",
+      "text": "Here. Write down every name you can remember. First names will do.",
+      "emote": "neutral",
+      "direction": "Quiet and practical, handing over his small notebook; a plain instruction, not a kindness he would admit to",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_okafor_notebook.mp3",
+      "minDuration": 4.2,
+      "choices": []
+    },
+    {
+      "id": "relay_mina_names",
+      "speaker": "mina",
+      "text": "Of course, Doctor. I kept the director's diary. I know all their names.",
+      "emote": "neutral",
+      "direction": "Soft, polite, steadying herself with a task she knows how to do; a small breath before the last sentence",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/relay_mina_names.mp3",
+      "minDuration": 4.4,
       "choices": []
     }
   ]

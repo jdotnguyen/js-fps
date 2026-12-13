@@ -11,6 +11,7 @@ import { buildPowerCellMesh } from '../../world/kit/transitPuzzles.ts';
 import { EXAMINE_POSE, examineSlotPose } from '../examine/pose.ts';
 import { flashingState } from '../flashing.ts';
 import type { ClipName, GlbWeapon, PlayOptions, WeaponModels } from './glbWeapons.ts';
+import { makeRadioDisplay, type RadioDisplay } from './radioDisplay.ts';
 import { WEAPON_IDS, type WeaponId } from './rig.ts';
 
 export type HeldPropKind = 'power_cell' | 'station_radio';
@@ -371,6 +372,7 @@ export class Viewmodel {
   private heldShown: HeldPropKind = 'power_cell';
   private readonly heldModels = {} as Record<HeldPropKind, THREE.Object3D>;
   private heldBlend = 0;
+  private readonly radioDisplay: RadioDisplay;
   /** The examined object held (examine-objects D1), the one on screen (held or going down), and how far up it is. */
   private examineHeld: HeldExamine | null = null;
   private examineShown: HeldExamine | null = null;
@@ -470,6 +472,8 @@ export class Viewmodel {
       }
     });
     radio.visible = false;
+    this.radioDisplay = makeRadioDisplay();
+    radio.add(this.radioDisplay.root);
     this.heldGroup.add(radio);
     this.heldModels.station_radio = radio;
     this.heldGroup.visible = false;
@@ -564,8 +568,18 @@ export class Viewmodel {
     if (kind) this.showHeld(kind);
     if (instant) {
       this.heldBlend = kind ? 1 : 0;
+      // A death or a restore stows it at once: a half-turned-down radio does not carry over.
+      if (!kind) this.radioDisplay.set(null);
       this.updateHeldProp();
     }
+  }
+
+  /**
+   * The volume readout on the held station radio (ep03-rootworks-to-relay D2): 0 to 5 bars, 0 a blank screen; null
+   * restores the radio's own lit screen. It holds while the prop rises and lowers; stowing at once clears it.
+   */
+  setRadioVolume(bars: number | null): void {
+    this.radioDisplay.set(bars);
   }
 
   /** The examined object held, or null (examine-objects D1). */
@@ -827,7 +841,10 @@ export class Viewmodel {
     const bobX = Math.cos(this.bobPhase) * 0.008 * this.bobAmp * motion;
     const bobY = Math.abs(Math.sin(this.bobPhase)) * 0.011 * this.bobAmp * motion;
     const breath = Math.sin(this.breathPhase) * 0.004 * motion;
-    const p = HELD_POSES[this.heldShown];
+    // Only the volume shot comes close enough to count the bars at 720p.
+    const p = this.heldShown === 'station_radio' && this.radioDisplay.root.visible
+      ? { x: 0.078, down: -0.5, up: -0.112, zDown: -0.34, zUp: -0.226, pitchDown: 0.1, pitchUp: -0.24, yaw: -0.27 }
+      : HELD_POSES[this.heldShown];
     const y = lerp(p.down, p.up, t) + bobY + breath;
     const x = p.x + bobX + this.swayX.x * 0.012 * motion;
     const z = lerp(p.zDown, p.zUp, t);

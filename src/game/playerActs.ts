@@ -3,7 +3,10 @@
  * D1). A level may list acts: the first is in force by default, each later one while its story flag is set (the last
  * set one wins). An act names the player's body (a named cast look, over the episode's) and whether the player is armed.
  * The act is read from the flags, so a sequence switches it with `setFlag`, and saves, restarts and jumps bring it back.
+ * An act may also name a `loadout`: its own weapons and rounds, with what the player carries set aside (`actLoadout.ts`).
  */
+
+import type { Loadout } from './loadout.ts';
 
 export interface PlayerAct {
   id: string;
@@ -15,6 +18,13 @@ export interface PlayerAct {
   armed?: boolean | undefined;
   /** False: no flashlight for the whole act, off and unswitchable (ep02-audit-fixes D6). Default true. */
   flashlight?: boolean | undefined;
+  /** The act's own weapons and rounds, in place of what the player carries (openspec ep03-left-outside D7). */
+  loadout?: Loadout | undefined;
+}
+
+/** When an act puts the player in Okafor's body, there must be no second medic on the squad. */
+export function benchPlayerDouble(acts: readonly PlayerAct[] | undefined, squad: { bench(id: 'medic'): void }): void {
+  if (acts?.some((a) => a.body === 'okafor')) squad.bench('medic');
 }
 
 /** The act in force: the last act whose flag is set, else the first. Null for a level with no acts. */

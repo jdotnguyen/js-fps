@@ -1,11 +1,13 @@
 import crew from './motion-crew.json' with { type: 'json' };
 import bram from './cast/bram/motion.json' with { type: 'json' };
 import dockGuard from './cast/dock_guard/motion.json' with { type: 'json' };
+import elias from './cast/elias/motion.json' with { type: 'json' };
 import freightSciA from './cast/freight_sci_a/motion.json' with { type: 'json' };
 import giles from './cast/giles/motion.json' with { type: 'json' };
 import hale from './cast/hale/motion.json' with { type: 'json' };
 import heins from './cast/heins/motion.json' with { type: 'json' };
 import josh from './cast/josh/motion.json' with { type: 'json' };
+import mina from './cast/mina/motion.json' with { type: 'json' };
 import okafor from './cast/okafor/motion.json' with { type: 'json' };
 import priya from './cast/priya/motion.json' with { type: 'json' };
 import ruiz from './cast/ruiz/motion.json' with { type: 'json' };
@@ -22,11 +24,13 @@ export const MOTION_FILES = [
   ['data/motion-crew.json', crew.profiles],
   ['data/cast/bram/motion.json', bram],
   ['data/cast/dock_guard/motion.json', dockGuard],
+  ['data/cast/elias/motion.json', elias],
   ['data/cast/freight_sci_a/motion.json', freightSciA],
   ['data/cast/giles/motion.json', giles],
   ['data/cast/hale/motion.json', hale],
   ['data/cast/heins/motion.json', heins],
   ['data/cast/josh/motion.json', josh],
+  ['data/cast/mina/motion.json', mina],
   ['data/cast/okafor/motion.json', okafor],
   ['data/cast/priya/motion.json', priya],
   ['data/cast/ruiz/motion.json', ruiz],

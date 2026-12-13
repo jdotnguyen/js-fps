@@ -1,12 +1,10 @@
-// The Conservatory's objectives against the encounter that drives them (openspec ep03-conservatory-blackout D10): every id
-// they name exists, one required task is active at a time through the whole stealth and from every checkpoint, and the
-// optional ones go quietly once the tank has blown.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EventBus, type EventName } from '../core/events.ts';
 import { validate } from '../core/validate.ts';
 import dialogue from '../data/episodes/ep03/dialogue/conservatory.json' with { type: 'json' };
+import wing from '../data/episodes/ep03/dialogue/signals_wing.json' with { type: 'json' };
 import objectives from '../data/episodes/ep03/objectives.json' with { type: 'json' };
 import { highlightHits, targetRoom } from '../data/highlights.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
@@ -17,7 +15,7 @@ import { createConservatoryEncounter } from '../world/setpieces/conservatoryEnco
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
 
 const LEVEL = readLevel('stairwell') as LevelData;
-const defs = validate(objectivesValidator(new Set(dialogue.lines.map((l) => l.id))), objectives, 'data/episodes/ep03/objectives.json');
+const defs = validate(objectivesValidator(new Set([...dialogue.lines, ...wing.lines].map((l) => l.id))), objectives, 'data/episodes/ep03/objectives.json');
 const dome = Object.values(defs).filter((o) => /^(obj|opt)_cons_/.test(o.id));
 
 function rig() {
@@ -42,54 +40,46 @@ function rig() {
   return { events, flags, tracker, required, optional, stand, dispose: () => inst.dispose() };
 }
 
-test('every dome objective has a target and a glow in the dome, and the required ones two hints of Giles\'s', () => {
-  assert.equal(dome.filter((o) => o.required).length, 4);
-  assert.equal(dome.filter((o) => !o.required).length, 2);
+test('the solo route uses resolvable markers without timed dialogue or optional controls', () => {
   for (const o of dome) {
-    assert.equal(targetRoom(LEVEL, o.target!), 'C01_conservatory', `${o.id}: ${o.target}`);
-    assert.deepEqual(highlightHits(LEVEL, o.highlight!).map((h) => h.room), ['C01_conservatory'], `${o.id}: ${o.highlight}`);
-    if (!o.required) continue;
-    const hints = (o.hints ?? []).flat();
-    assert.equal(hints.length, 2, o.id);
-    for (const id of hints) {
-      const line = dialogue.lines.find((l) => l.id === id)!;
-      assert.equal(line.speaker, 'engineer');
-      // The session says these from where he hides, by this prefix.
-      assert.ok(id.startsWith('cons_hint_'), id);
-    }
+    assert.ok(o.required);
+    assert.ok(targetRoom(LEVEL, o.target!), o.id);
+    if (o.highlight) assert.ok(highlightHits(LEVEL, o.highlight).length, o.id);
+    assert.deepEqual(o.hints ?? [], []);
   }
 });
 
-test('one required objective at a time from the first step to the blast; the optional ones close without a word', () => {
+test('one objective from the first live step through the airlock', () => {
   const r = rig();
-  const announced: string[] = [];
-  r.events.on('objective:done', (e) => announced.push(e.id));
   r.events.emit('conservatory:restore', { state: 'stealth' });
   assert.deepEqual(r.required(), ['obj_cons_lights']);
-  assert.deepEqual(r.optional(), []);
   r.events.emit('conservatory:use', { machine: 'console' });
+  assert.deepEqual(r.required(), ['obj_cons_descent']);
+  r.stand('cons_basin');
+  assert.deepEqual(r.required(), ['obj_cons_filter']);
+  r.stand('cons_filter');
   assert.deepEqual(r.required(), ['obj_cons_tank_reach']);
-  assert.deepEqual(r.optional(), ['opt_cons_box', 'opt_cons_irrigation']);
   r.stand('cons_tank');
   assert.deepEqual(r.required(), ['obj_cons_valve']);
-  r.events.emit('conservatory:use', { machine: 'irrigation_valve' });
-  assert.deepEqual(r.optional(), ['opt_cons_box']);
   r.events.emit('conservatory:use', { machine: 'tank' });
   assert.deepEqual(r.required(), ['obj_cons_breaker']);
   r.stand('cons_breaker', 60);
   r.events.emit('conservatory:use', { machine: 'breaker' });
-  assert.deepEqual(r.required(), []);
   r.stand('cons_breaker', 3);
+  assert.deepEqual(r.required(), ['obj_cons_escape']);
+  r.events.emit('conservatory:airlock_entered', {});
+  assert.deepEqual(r.required(), []);
   assert.deepEqual(r.optional(), []);
-  assert.equal(r.tracker.state('opt_cons_box'), null, 'dropped, not done');
-  assert.ok(!announced.includes('opt_cons_box'));
   r.dispose();
 });
 
 test('every stealth checkpoint resumes with its step\'s one objective, from a fresh jump and after a death', () => {
   const cases = [
     [{ state: 'stealth', step: 'lights' }, 'obj_cons_lights'],
-    [{ state: 'stealth', step: 'tank' }, 'obj_cons_tank_reach'],
+    [{ state: 'stealth', step: 'tank' }, 'obj_cons_descent'],
+    [{ state: 'stealth', step: 'tank', route: 'basin' }, 'obj_cons_filter'],
+    [{ state: 'stealth', step: 'tank', route: 'filter' }, 'obj_cons_tank_reach'],
+    [{ state: 'cleared', body: true }, 'obj_cons_escape'],
     [{ state: 'stealth', step: 'tank', tankReached: true }, 'obj_cons_valve'],
   ] as const;
   for (const [payload, want] of cases) {

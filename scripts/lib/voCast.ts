@@ -120,6 +120,20 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: 'Director Hale administrative assistant; quiet, tense, anxious around corporate secrets.',
   },
+  // Mina Castell and Elias, of Hale's front office (openspec ep03-left-outside D10): the Episode 1 extras `crew_assistant`
+  // and `crew_exec_1` given names, so they keep those speakers' voices and models.
+  mina: {
+    label: 'Mina',
+    voice: 'Despina',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'Mina Castell, 30s, Director Hale\'s assistant; unfailingly polite, quiet and precise, front-desk manners held up by habit while she is badly hurt.',
+  },
+  elias: {
+    label: 'Elias',
+    voice: 'Zubenelgenubi',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'Elias, 30s male TAG operations analyst; dry, warm and low-key, joking to keep a hurt friend company, more tired than he lets on.',
+  },
   crew_mess: {
     label: 'Crew',
     voice: 'Fenrir',

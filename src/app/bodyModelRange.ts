@@ -36,12 +36,12 @@ export function levelNpcModels(level: RangeLevel): Array<{ id: string; room: str
 }
 
 /**
- * A spawn point's body model, resolved the way `EnemyDirector.spawn` resolves it: its `look`'s model, else its own
- * `model` (null: a procedural or randomly picked body, nothing to stream).
+ * A spawn point's body model, resolved the way `EnemyDirector.spawn` resolves it: its own `model`, else its `look`'s
+ * (null: a procedural or randomly picked body, nothing to stream).
  */
 export function spawnPointModel(spawn: { id: string; model?: string | undefined; look?: string | undefined }): string | null {
-  if (spawn.look !== undefined) return castSpec(spawn.look, spawn.id).model ?? spawn.model ?? null;
-  return spawn.model ?? null;
+  if (spawn.model !== undefined) return spawn.model;
+  return spawn.look !== undefined ? castSpec(spawn.look, spawn.id).model ?? null : null;
 }
 
 /** Room id -> the streamed models its NPCs and its enemy spawn points use. Rooms with none are left out. */

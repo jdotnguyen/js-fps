@@ -1,5 +1,32 @@
 {
  "poses": {
+  "gallery_hush": {
+   "joints": {
+    "head": [-4, 0, 0],
+    "upperArm_R": [44, 30, -15],
+    "foreArm_R": [140, 0, -20],
+    "upperArm_L": [4, 0, -6],
+    "foreArm_L": [14, 0, 0]
+   }
+  },
+  "gallery_point_L": {
+   "joints": {
+    "spine": [-2, 6, 0],
+    "upperArm_L": [24, 0, -68],
+    "foreArm_L": [8, 0, 0],
+    "upperArm_R": [4, 0, 6],
+    "foreArm_R": [14, 0, 0]
+   }
+  },
+  "gallery_point_R": {
+   "joints": {
+    "spine": [-2, -6, 0],
+    "upperArm_R": [24, 0, 68],
+    "foreArm_R": [8, 0, 0],
+    "upperArm_L": [4, 0, -6],
+    "foreArm_L": [14, 0, 0]
+   }
+  },
   "giles_panic_brace": {
    "pelvis": [
     0,

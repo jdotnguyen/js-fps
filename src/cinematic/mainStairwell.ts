@@ -1,8 +1,7 @@
 /**
  * Episode 3's opening cinematic, Main Stairwell (openspec ep03-opening-and-cold-open; specs opening-cinematic and
  * main-stairwell-scene), on the shared cutscene player (`player.ts`). Overlaps the tail of Episode 2's R16a radio call
- * from Giles and Okafor's stairwell perspective, reveals the Vault A Stalker on the wall surveillance terminal, and
- * launches into play as the PA announces 80% bulkhead integrity.
+ * from Giles and Okafor's stairwell perspective and hands the investigation to the player.
  */
 import type * as THREE from 'three';
 import { MocapLibrary, type RawMocapFile } from '../actors/mocap.ts';
@@ -29,7 +28,7 @@ import {
   type MainStairwellSample,
   type MainStairwellSchedule,
 } from './mainStairwellTimeline.ts';
-import type { createPicture, Picture } from './picture.ts';
+import type { createPicture } from './picture.ts';
 import { CinematicPlayer, type CutView, type SceneData, type SceneWindow } from './player.ts';
 import type { SceneAudioOutput, SceneSound } from './sceneAudio.ts';
 import type { SampleOptions } from './timeline.ts';
@@ -87,17 +86,12 @@ export function mainStairwellFiles(scene: MainStairwellScene, data: SceneData): 
   return {
     ambience: one(sounds.ambience),
     deep: one(sounds.deep),
+    lift: one(sounds.lift),
     groan: sampleUrls(sounds.groan),
     drip: sampleUrls(sounds.drip),
-    rumble: one(sounds.rumble),
     static: one(sounds.static),
-    chirp: one(sounds.chirp),
-    stinger: one(sounds.stinger),
-    slam: sampleUrls(sounds.slam),
-    heavySlam: one(sounds.heavySlam),
-    roar: sampleUrls(sounds.roar),
-    paChime: one(sounds.paChime),
-    beacon: one(sounds.beacon),
+    panel: one(sounds.panel),
+    power: one(sounds.power),
     lines: new Map(mainStairwellSchedule(scene).lines.map(({ id }) => [id, audioUrls(data.lines.get(id)!.audio)[0]!])),
   };
 }
@@ -158,10 +152,6 @@ export class MainStairwell extends CinematicPlayer<MainStairwellAssets, MainStai
 
   protected makeStage(assets: MainStairwellAssets): MainStairwellStage {
     return new MainStairwellStage(assets, this.cfg);
-  }
-
-  protected override prepareStage(stage: MainStairwellStage, renderer: Picture['renderer']): void {
-    stage.bindFeedRenderer(renderer as THREE.WebGLRenderer);
   }
 
   protected sample(t: number, options: SampleOptions): MainStairwellSample {

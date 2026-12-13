@@ -422,6 +422,22 @@ test('npcMoveTo settle: whenUnseen places the NPC straight into a seated pose, a
   assert.notEqual(nurse.basePose, 'sit_chair');
 });
 
+test('a marked solid seat allows the last step into the chair, without snapping across the room', async () => {
+  const { npcs } = setup();
+  await npcs.command('spawn', { npc: 'nurse', kind: 'lab', at: [0, 0, 2] });
+  const actor = npcs.actor('nurse')!;
+  const sit = async (z: number, reach: number) => {
+    const move = npcs.command('npcMoveTo', { npc: 'nurse', to: [0, 0, z], settle: 'sit_chair', settleReach: reach });
+    actor.stopMove();
+    await move;
+  };
+  await sit(5, 4);
+  assert.notEqual(actor.basePose, 'sit_chair');
+  await sit(2.7, 0.85);
+  assert.equal(actor.basePose, 'sit_chair');
+  assert.ok(Math.abs(actor.position.z - 2.7) < 0.01);
+});
+
 test('spawn and despawn by script', async () => {
   const { npcs } = setup();
   await npcs.command('spawn', { npc: 'lab_researcher_01', kind: 'lab', at: [0, 0, -2] });
@@ -734,52 +750,52 @@ test('spawn can lay down a body: a dead, posed corpse, replaced by a second spaw
   assert.equal(npcs.actor('nurse')!.body.alive, true, 'a plain spawn still stands');
 });
 
-// ep03-conservatory-overhaul D10: Giles's scripted shadow mode holds him out of the follow AI, crouched, walks him low to
-// each spot facing the Stalker, and hands him back to his AI when it ends, with no sequence running.
-test('shadow mode: held and parked crouched, walks low to a spot facing what he watches, released when it ends', () => {
+// ep03-rootworks-to-relay: Giles is apart behind the gallery glass until the reunion. Nothing that gathers the squad may
+// bring him back, and a restore or reset has to leave him in a known state.
+test('gallery: he reaches the pane, stays apart through regroups, scene ends and follow orders, and rejoins at the reunion', () => {
   const { npcs, squad } = setup({ squad: true, running: () => false });
   const giles = squad!.mate('engineer');
   const a = npcs.actor('giles')!;
+  const at = { x: 0, y: 0, z: -4 };
+  const watch = { x: 0, y: 0, z: -9 };
+  const step = (seconds: number): void => {
+    for (let i = 0; i < seconds * 60; i++) {
+      squad!.update(1 / 60, null);
+      npcs.update(1 / 60, null);
+    }
+  };
+  const fromPane = (): number => Math.hypot(a.position.x - at.x, a.position.z - at.z);
   a.place({ x: 0, y: 0, z: 2 }, 0);
-  assert.equal(npcs.setShadow('giles', true), true);
-  assert.equal(giles.scripted, true, 'held out of the follow AI');
-  assert.equal(npcs.isParked('engineer'), true, 'kept between scenes');
-  assert.equal(a.body.crouchWalk, true);
-  assert.equal(a.basePose, 'crouchWork', 'crouched where he stops');
-
-  npcs.shadowMove('giles', { x: 0, y: 0, z: -4 }, { x: 0, y: 0, z: -9 }, 1.5);
-  let crouched = 0;
-  for (let i = 0; i < 600; i++) {
-    squad!.update(1 / 60, null);
-    npcs.update(1 / 60, null);
-    crouched = Math.max(crouched, a.body.crouchWalkWeight);
-  }
-  assert.ok(Math.hypot(a.position.x, a.position.z + 4) < 0.6, `he reaches the spot (${a.position.x.toFixed(2)},${a.position.z.toFixed(2)})`);
-  assert.ok(crouched > 0.5, 'walking low on the way');
-  assert.equal(giles.scripted, true, 'still held with no sequence running');
-
-  assert.equal(npcs.setShadow('giles', false), true);
-  assert.equal(giles.scripted, false, 'back to his AI');
-  assert.equal(a.body.crouchWalk, false);
-});
-
-// ep03-conservatory-blackout task 1.4: the stairwell chase was still leading him when the Conservatory hid him, and its end
-// seconds later stood him up again.
-test('shadow mode takes a leading squadmate over: the lead run ending later leaves him hidden, and a reset ends both', () => {
-  const { npcs, squad } = setup({ squad: true, running: () => false });
-  const giles = squad!.mate('engineer');
-  const a = npcs.actor('giles')!;
   assert.equal(npcs.setLead('giles', true), true);
-  npcs.setShadow('giles', true);
-  assert.equal(npcs.setLead('giles', false), false, 'nothing left to end');
+  assert.equal(npcs.setGallery('giles', 'run', at, watch), true);
+  assert.equal(npcs.setLead('giles', false), false, 'the gallery takes a lead run over');
+  step(4);
+  assert.ok(fromPane() < 0.6, `he reaches the pane (${a.position.x.toFixed(2)},${a.position.z.toFixed(2)})`);
+
+  npcs.setGallery('giles', 'quiet', at, watch);
+  step(4);
+  assert.ok(fromPane() < 0.05, 'exactly at the pane');
+  assert.equal(a.body.idlePose, 'idle', 'the gesture ends');
+
+  npcs.regroup(0);
+  npcs.placeSquadIn(() => false);
+  npcs.catchUpSquadIn(() => true, null, true);
+  npcs.releaseAll();
+  npcs.endScene(['giles']);
+  void npcs.command('npcFollow', { npc: 'giles', target: 'player' });
+  step(4);
+  assert.ok(fromPane() < 0.05, 'still apart');
   assert.equal(giles.scripted, true);
-  assert.equal(a.body.crouchWalk, true);
-  assert.equal(a.basePose, 'crouchWork');
 
   npcs.reset();
-  assert.equal(giles.scripted, false);
-  assert.equal(a.body.crouchWalk, false);
-  npcs.setLead('giles', true);
-  npcs.reset();
-  assert.equal(npcs.setLead('giles', true), true, 'a lead run can start again after a reset');
+  assert.equal(giles.scripted, false, 'a reset gives him back');
+  assert.equal(giles.isolated, false);
+  npcs.setGallery('giles', 'hold', at, watch);
+  assert.ok(fromPane() < 0.05, 'a restore puts him straight at the pane');
+
+  const reunion = { x: 1, y: 0, z: 4 };
+  npcs.setGallery('giles', 'rejoin', reunion, watch);
+  assert.ok(Math.hypot(a.position.x - reunion.x, a.position.z - reunion.z) < 0.05);
+  assert.equal(giles.scripted, false, 'back to his AI');
+  assert.equal(giles.isolated, false);
 });

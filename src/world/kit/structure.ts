@@ -356,8 +356,9 @@ function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): Pie
   } else {
     if (boolParam(p, 'ward', false)) galleryGlassFrame(pb, m, f, h, 'ward', boolParam(p, 'callPanel', false));
     else if (boolParam(p, 'observation', false)) galleryGlassFrame(pb, m, f, h, 'gallery', boolParam(p, 'plaque', false));
-    else partitionFrame(pb, m, f, h, pal);
-    glassPane(pb, m, f, boolParam(p, 'oneWay', false));
+    else partitionFrame(pb, m, f, h, pal, boolParam(p, 'antiGlare', false));
+    const pane = boolParam(p, 'antiGlare', false) ? m.antiGlareGlass : m.glass;
+    glassPane(pb, pane, f, boolParam(p, 'oneWay', false));
   }
   if (style === 'vent') wallVent(pb, m, inFrame(f, 0.9, 0.55, 0.0), pal.trim);
   if (style === 'plain' || style === 'panel' || style === 'vent') {
@@ -384,21 +385,24 @@ function mirrorGlass(): THREE.MeshStandardMaterial {
   return mirror;
 }
 
-function partitionFrame(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: number, pal: ResolvedPalette): void {
+function partitionFrame(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: number, pal: ResolvedPalette, slim: boolean): void {
   const trim = pal.trim;
   const wall = pal.wallMain === m.woodPanel ? pal.wallMain : pal.doorSurround;
   pb.add(rounded(4, 0.35, 0.2, 0.02), wall, inFrame(f, 0, 0.175, -0.1));
   pb.add(rounded(4, 0.12, 0.2, 0.02), trim, inFrame(f, 0, 2.6, -0.1));
   if (h > 2.7) pb.add(slab(4, h - 2.66, 0.2), wall, inFrame(f, 0, (h + 2.66) / 2, -0.1));
-  for (const x of [-1.95, -0.65, 0.65, 1.95]) pb.add(rounded(0.1, 2.3, 0.22, 0.02), trim, inFrame(f, x, 1.45, -0.1));
+  for (const x of [-1.95, -0.65, 0.65, 1.95]) {
+    const bar = slim && Math.abs(x) < 1 ? rounded(0.025, 2.3, 0.03, 0.005) : rounded(0.1, 2.3, 0.22, 0.02);
+    pb.add(bar, trim, inFrame(f, x, 1.45, -0.1));
+  }
 }
 
 /**
  * Glass partition. `oneWay` (wall_glass_partition param): from this piece's own room the pane is a mirror, and from the
  * room behind it plain glass; the neighbour builds its own pane on the edge, which stays clear.
  */
-function glassPane(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, oneWay: boolean): void {
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.25), m.glass);
+function glassPane(pb: PieceBuilder, material: THREE.MeshPhysicalMaterial, f: THREE.Matrix4, oneWay: boolean): void {
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.25), material);
   glass.applyMatrix4(inFrame(f, 0, 1.475, -0.1));
   glass.renderOrder = 3;
   pb.dynamic(glass);
@@ -469,6 +473,13 @@ export interface DoorFrameMaterials {
 }
 
 /**
+ * The door frame's header (its lintel) in frame space: `halfWidth` either side of the opening's centre, from `bottom` to
+ * `top` above the floor, standing `depth` out from the wall's centre on each face. A sign hung over a door below `top`
+ * must stand in front of it (station-signage spec, "No sign is hidden"; `signLettering.test.ts`).
+ */
+export const DOOR_HEADER = { halfWidth: 1.32, bottom: 2.4, top: 2.76, depth: 0.3 } as const;
+
+/**
  * Door frame on the cell's -Z edge (straddling it by WALL_T on both sides), with a
  * 2 m x 2.4 m opening. `width` fills the rest of the edge, `height` the space above.
  * Door leaves are added by world/kit/doors.ts.
@@ -518,10 +529,11 @@ export function doorFrame(pb: PieceBuilder, m: Materials, width: number, h: numb
       bolts(pb, m, at(s * 1.16, 0, z + fz * 0.31, 0, fz > 0 ? 0 : PI, 0), [-0.1, 0.1], [0.25, 2.25], 0, trimOf(fz));
     }
   }
+  const { halfWidth: hw, bottom: hb, top: ht, depth: hd } = DOOR_HEADER;
   if (splitTrim) {
-    for (const fz of [-1, 1]) pb.add(rounded(2.64, 0.36, 0.3, 0.03), trimOf(fz), at(0, 2.58, z + fz * 0.15));
+    for (const fz of [-1, 1]) pb.add(rounded(hw * 2, ht - hb, hd, 0.03), trimOf(fz), at(0, (ht + hb) / 2, z + (fz * hd) / 2));
   } else {
-    pb.add(rounded(2.64, 0.36, 0.6, 0.03), trim, at(0, 2.58, z));
+    pb.add(rounded(hw * 2, ht - hb, hd * 2, 0.03), trim, at(0, (ht + hb) / 2, z));
   }
   pb.add(rounded(2.0, 0.04, 0.56, 0.01), trim, at(0, 0, z));
   for (const fz of [-1, 1]) pb.add(slab(1.9, 0.16, 0.02), fz > 0 ? paintFront : paintBack, at(0, 2.58, z + fz * 0.305));

@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { Document, NodeIO, type Material, type Node as GNode, type Texture } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, type PBRSpecularGlossiness } from '@gltf-transform/extensions';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import type { Maps } from './config.ts';
@@ -45,6 +45,14 @@ export async function readGltf(path: string): Promise<SourceDoc> {
   const doc = await gltfIO().read(path);
   const maps = new Map<Material, MapSet>();
   for (const m of doc.getRoot().listMaterials()) {
+    // Spec-gloss (older Sketchfab exports, e.g. the office phone): the colour lives in the extension, which the texture
+    // step drops. Read it as a dielectric of its diffuse, roughness 1 - glossiness, before the maps are gathered.
+    const sg = m.getExtension<PBRSpecularGlossiness>('KHR_materials_pbrSpecularGlossiness');
+    if (sg) {
+      m.setBaseColorFactor(sg.getDiffuseFactor()).setBaseColorTexture(sg.getDiffuseTexture() ?? m.getBaseColorTexture());
+      m.setMetallicFactor(0).setRoughnessFactor(1 - sg.getGlossinessFactor()).setMetallicRoughnessTexture(null);
+      m.setExtension('KHR_materials_pbrSpecularGlossiness', null);
+    }
     const mr = m.getMetallicRoughnessTexture();
     const occ = m.getOcclusionTexture();
     maps.set(m, {
@@ -98,6 +106,16 @@ function parseFbx(path: string): THREE.Group {
     proto.load = load;
     console.warn = warn;
   }
+}
+
+/** FBXLoader keeps the bottom-left UV origin. glTF samples the same images from the top left. */
+export function fbxTexcoords(uv: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
+  const coords = new Float32Array(uv.count * 2);
+  for (let i = 0; i < uv.count; i++) {
+    coords[2 * i] = uv.getX(i);
+    coords[2 * i + 1] = 1 - uv.getY(i);
+  }
+  return coords;
 }
 
 export async function readFbx(path: string, given?: Maps): Promise<SourceDoc> {
@@ -160,7 +178,7 @@ export async function readFbx(path: string, given?: Maps): Promise<SourceDoc> {
         const nor = g.getAttribute('normal');
         const uv = g.getAttribute('uv');
         const normal = nor ? accessor(Float32Array.from(nor.array as ArrayLike<number>), 'VEC3') : null;
-        const texcoord = uv ? accessor(Float32Array.from(uv.array as ArrayLike<number>), 'VEC2') : null;
+        const texcoord = uv ? accessor(fbxTexcoords(uv), 'VEC2') : null;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         const groups = g.groups.length ? g.groups : [{ start: 0, count: g.index ? g.index.count : pos.count, materialIndex: 0 }];
         for (const grp of groups) {

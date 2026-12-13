@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { createSeabed, vnoise } from '../../render/fx/seabed.ts';
 import { liftShaftHeadPiece, natureSpeakerPiece } from './conservatoryDressing.ts';
+import { dressGardenPath, gardenSection } from './conservatoryGarden.ts';
+import { buildCrown, GROW_BANK, liftFaultBeacon } from './conservatoryCrown.ts';
+import { buildDomeLight, setGlassReflections } from './conservatoryLight.ts';
+import { crownShoal } from './conservatoryShoal.ts';
 import { at, cylinderBetween, MergeBuilder, rounded } from './geom.ts';
+import { BREAKER_AT, BREAKER_SHIELD, CONSOLE_AT, CONSOLE_PAD, ESCAPE_HOUSE, FLIGHTS, FOREST_KEEPOUTS, GALLERY_ARC, LOWER_Y, VESSEL, VESTIBULE_ARC } from './rootworksLayout.ts';
 import { lathe } from './shapes.ts';
 import { PieceBuilder, numParam, strParam, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
 
@@ -48,6 +53,11 @@ export const SHELF_Y = -3.6;
 const SHELF_RISE = 3.0;
 const SHELF_INNER = 27;
 const SHELF_OUTER = 71;
+/**
+ * The largest boulder of the seabed model (`ocean_floor_scene.glb`) at scale 1, as `seabed.ts` re-centres it: the radius
+ * of the circle its footprint fits in, and its height from its lowest point (m). Measured from the GLB on 2026-12-11.
+ */
+export const SHELF_ROCK = { radius: 4.15, height: 4.29 } as const;
 /** Glass wall collider band: radius WALL_INNER_RADIUS..DOME_RADIUS. */
 export const WALL_INNER_RADIUS = 29.55;
 const WALL_COLLIDER_HEIGHT = 5;
@@ -59,6 +69,7 @@ export const RAIL_HEIGHT = 1.0;
 /** How far a ramp runs inward from the walkway's inner edge, and its width. */
 export const RAMP_RUN = 3.2;
 export const RAMP_WIDTH = 2.4;
+export const rampWidth = (r: DomeRamp): number => r.id === 'south' ? 4.8 : RAMP_WIDTH;
 const RAMP_STEPS = 8;
 /** Kept for the existing encounter: the old ring count of glass segments. */
 export const DOME_SEGMENTS = 48;
@@ -69,10 +80,10 @@ export const CLEARING_RADIUS = 5.5;
  * well off the dome's middle, so its light crosses the forest: trunks get a lit and a dark side, and the trees' shadows
  * fall across the paths instead of under their own crowns.
  */
-export const SUN_AT: Vec3 = [14, 21.5, -5];
+export const SUN_AT: Vec3 = [-10.5, 21.5, 8.5];
 export const SUN_RADIUS = 1.8;
 /** The floor point the sun looks at, and the half-angle (degrees) of its shadow cone: the whole forest floor from there. */
-export const SUN_AIM: Vec3 = [6, FOREST_FLOOR_Y, -2];
+export const SUN_AIM: Vec3 = [-2, FOREST_FLOOR_Y, 2];
 export const SUN_CONE = 55;
 /**
  * The dome's shadowed lamps hang 7-25 m from what they light. Nothing stands within `near` of them, and from there the
@@ -83,8 +94,10 @@ export const SUN_OPTICS = { near: 3, decay: 1, penumbra: 0.2 } as const;
 export const SPOT_OPTICS = { near: 1.5, decay: 1 } as const;
 /** On Low the sun shines every way: from this far behind its disc (m), so it does not burn out the crowns beside it. */
 const SUN_FILL = { share: 1.5, ahead: -18 } as const;
-/** The ring fills (D3): shadowless lamps over the walkway, between the doorways, at this height. */
-export const RING_FILL_ANGLES: readonly number[] = [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 330];
+/** The ring fills (D3): each bay supplies a shadowless lamp. The southern one
+ * feeds the gantry over the entrance path instead of a wall bracket. */
+const GANTRY_BAY = 330;
+export const RING_FILL_ANGLES: readonly number[] = [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, GANTRY_BAY];
 export const RING_FILL_Y = 6.4;
 /**
  * The two emergency spotlights (ep03-conservatory-blackout D2), over the north and south doors, aimed down the centre
@@ -99,23 +112,11 @@ export const SPOT_CONE = 24;
 /** On Low a spot shines every way: this far out along its beam (m), over the path, and at this share of its strength. */
 const SPOT_FILL = { share: 0.16, ahead: 9 } as const;
 /**
- * The burning tank's light (ep03-conservatory-blackout D17), out until the blast: over the tank, so the tank itself lights
- * up, and turned down and across the forest toward the north exit, so every trunk throws its shadow away from the fire.
+ * Light slots the dome offers: the sun first, then one per ring fill and the two emergency spots. The burning vessel's
+ * light is the Rootworks' now (`rootworks.ts`, ep03-rootworks-to-relay).
  */
-export const TANK_FIRE_AT: Vec3 = [-21, 2.4, -3.8];
-export const TANK_FIRE_AIM: Vec3 = [-17, FOREST_FLOOR_Y, -6];
-export const TANK_FIRE_CONE = 68;
-const TANK_FIRE_OPTICS = { near: 0.7, decay: 1.2, penumbra: 0.35 } as const;
-/** Without a shadow light it shines every way from just ahead of the flames. */
-const TANK_FIRE_FILL = { share: 0.5, ahead: 2 } as const;
-/** Light slots the dome offers: the sun first, then one per ring fill, the two emergency spots, and the tank's fire. */
-export const DOME_LIGHT_SLOTS = 1 + RING_FILL_ANGLES.length + DOME_SPOTS.length + 1;
-/** The dome glass's Fresnel reflection of the lit forest (linear colour), added after the lit colour, and its opacity. */
-export const GLASS_SHEEN_FRAGMENT = /* glsl */ `
-#include <opaque_fragment>
-float glassFresnel = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 5.0);
-gl_FragColor.rgb += vec3(0.11, 0.095, 0.07) * glassFresnel;
-gl_FragColor.a = clamp(gl_FragColor.a + 0.35 * glassFresnel, 0.0, 1.0);`;
+export const DOME_LIGHT_SLOTS = 1 + RING_FILL_ANGLES.length + DOME_SPOTS.length;
+export { GLASS_SHEEN_FRAGMENT } from './conservatoryLight.ts';
 
 export interface ConservatoryColliderSpec {
   readonly min: Vec3;
@@ -158,13 +159,20 @@ export interface DomeRamp {
   readonly dir: readonly [number, number];
 }
 
+/**
+ * The north ramp is gone (ep03-rootworks-to-relay D1): the north door's landing is the escape stairs' head, walled off
+ * the garden, and the east ramp climbs to the shutter of Giles's service gallery (`rootworks.ts`).
+ */
 export const DOME_RAMPS: readonly DomeRamp[] = [
   { id: 'south', top: [0, 26], dir: [0, -1] },
   { id: 'lobby', top: [-8, Math.sqrt(26 * 26 - 64)], dir: [0, -1] },
   { id: 'east', top: [26, 0], dir: [-1, 0] },
   { id: 'west', top: [-26, 0], dir: [1, 0] },
-  { id: 'north', top: [0, -26], dir: [0, 1] },
 ];
+/** Where the escape stairs come up through the rail line onto the walkway: no kerb and no rail across it. */
+export const ESCAPE_MOUTH = { minX: ESCAPE_HOUSE.minX - 0.1, maxX: ESCAPE_HOUSE.maxX + 0.1, minZ: -27.0, maxZ: -25.0 } as const;
+/** The holes through the forest floor (piece space): the three flights' (`rootworksLayout.ts`). */
+export const FOREST_HOLES = FLIGHTS.map((f) => f.hole);
 
 /**
  * `LIFT 01`'s doors in the dome wall (D15): flush with the lobby's bay and centred on its ramp and path, so they face
@@ -176,56 +184,43 @@ export const LIFT_DOORS = { x: -8, width: 2.0, height: 2.5, angle: 345 } as cons
 /** How high a machinery pad stands above the soil: a step, not a climb. */
 export const PAD_HEIGHT = 0.15;
 const PAD_Y = FOREST_FLOOR_Y + PAD_HEIGHT;
-/** The machinery (piece space, feet on its pad), and the way each faces (yaw, radians, 0 = -Z). */
-export const DOME_CONSOLE: { pos: Vec3; yaw: number } = { pos: [20.4, PAD_Y, -3.8], yaw: Math.PI / 2 };
-export const DOME_O2_MANIFOLD: { pos: Vec3; yaw: number } = { pos: [-20.4, PAD_Y, -3.8], yaw: -Math.PI / 2 };
-export const DOME_IRRIGATION_VALVE: { pos: Vec3; yaw: number } = { pos: [6.6, PAD_Y, -3.0], yaw: -Math.PI / 2 };
 /**
- * The heater's breaker (ep03-conservatory-blackout D3): south of the path, so the player at it looks over its blast shield
- * and across the path at the tank, 11 m away.
+ * The machinery (piece space, feet on its floor), and the way each faces (yaw, radians, 0 = -Z). Since
+ * ep03-rootworks-to-relay D1 only the grow-light console stands in the garden, at the nursery's far end; the oxygen
+ * vessel and the breaker stand one deck down in the Rootworks (`rootworksLayout.ts`), the vessel's front to the south
+ * and the breaker's to the east, its operator behind the shield with the vessel in view across the room.
  */
-export const DOME_BREAKER: { pos: Vec3; yaw: number } = { pos: [-16.2, PAD_Y, 5.75], yaw: Math.PI };
+export const DOME_CONSOLE: { pos: Vec3; yaw: number } = { pos: [...CONSOLE_AT], yaw: Math.PI / 2 };
+export const DOME_O2_MANIFOLD: { pos: Vec3; yaw: number } = { pos: [VESSEL.x, LOWER_Y, VESSEL.z], yaw: Math.PI };
+export const DOME_BREAKER: { pos: Vec3; yaw: number } = { pos: [...BREAKER_AT], yaw: -Math.PI / 2 };
 /** Where the player stands to throw the breaker. */
-export const BREAKER_STAND: Vec3 = [-16.2, PAD_Y, 6.7];
-/** How high the breaker's blast shield stands above its pad: cover to the chest, with the tank in view over it. */
-export const BREAKER_COVER_HEIGHT = 1.05;
-/** The conduit from the breaker to the tank's heater (piece space); it dips under a plate where it crosses the path. */
+export const BREAKER_STAND: Vec3 = [BREAKER_AT[0] + 0.85, LOWER_Y, BREAKER_AT[2]];
+/** How high the breaker's blast shield stands above its floor: cover to the chest, with the vessel in view over it. */
+export const BREAKER_COVER_HEIGHT = BREAKER_SHIELD.max[1] - BREAKER_SHIELD.min[1];
+/** The conduit from the breaker to the vessel's heater (piece space), on saddles across the oxygen room's floor. */
 export const BREAKER_CONDUIT: readonly Vec3[] = [
-  [-16.5, PAD_Y + 0.14, 5.6],
-  [-17.9, PAD_Y + 0.14, 5.6],
-  [-19.6, FOREST_FLOOR_Y + 0.14, 5.0],
-  [-19.6, FOREST_FLOOR_Y + 0.14, 1.5],
-  [-19.6, FOREST_FLOOR_Y - 0.08, 1.25],
-  [-19.6, FOREST_FLOOR_Y - 0.08, -1.25],
-  [-19.6, FOREST_FLOOR_Y + 0.14, -1.5],
-  [-19.9, PAD_Y + 0.14, -2.4],
-  [-20.2, PAD_Y + 0.5, -2.75],
+  [BREAKER_AT[0] - 0.05, LOWER_Y + 0.5, BREAKER_AT[2] - 0.3],
+  [BREAKER_AT[0] - 0.3, LOWER_Y + 0.12, BREAKER_AT[2] - 0.6],
+  [BREAKER_AT[0] - 1.0, LOWER_Y + 0.12, -16.9],
+  [1.8, LOWER_Y + 0.12, -16.9],
+  [-1.8, LOWER_Y + 0.12, -16.9],
+  [VESSEL.x + VESSEL.length / 2 + 0.5, LOWER_Y + 0.12, -16.0],
+  [VESSEL.x + VESSEL.length / 2 + 0.1, LOWER_Y + 0.6, VESSEL.z - 0.6],
 ];
 
-/** A machinery pad's footprint (piece space) and the x where its stone spur from the east-west path joins it. */
+/** A machinery pad's footprint (piece space); `spur`, where one has it, the x of its stone spur from the east-west path. */
 export interface DomePad extends Rect {
   readonly id: 'console' | 'tank' | 'valve' | 'breaker';
-  readonly spur: number;
+  readonly spur?: number;
 }
 
-/** The raised concrete pads the machinery stands on, each with room to work it (D15). */
-export const DOME_PADS: readonly DomePad[] = [
-  { id: 'console', minX: 17.4, maxX: 22.3, minZ: -7.5, maxZ: -2.2, spur: 18.8 },
-  { id: 'tank', minX: -22.3, maxX: -17.0, minZ: -7.4, maxZ: -2.2, spur: -18.4 },
-  { id: 'valve', minX: 5.1, maxX: 7.7, minZ: -4.1, maxZ: -2.0, spur: 6.2 },
-  { id: 'breaker', minX: -17.4, maxX: -13.9, minZ: 4.9, maxZ: 8.0, spur: -14.6 },
-];
+/** The raised concrete pads the machinery stands on in the garden (D15): the console's, in the nursery. */
+export const DOME_PADS: readonly DomePad[] = [{ id: 'console', ...CONSOLE_PAD }];
 
-/** The breaker's blast shield (piece space): a plate on the tank's side and one on the west, open where the spur comes in. */
+/** The breaker's blast shield (piece space): one plate on the vessel's side, open at both ends. */
 export function breakerCoverBoxes(): Array<{ min: Vec3; max: Vec3 }> {
-  const top = PAD_Y + BREAKER_COVER_HEIGHT;
-  return [
-    { min: [-17.3, PAD_Y, 5.02], max: [-15.45, top, 5.2] },
-    { min: [-17.3, PAD_Y, 5.2], max: [-17.12, top, 7.5] },
-  ];
+  return [{ min: [...BREAKER_SHIELD.min], max: [...BREAKER_SHIELD.max] }];
 }
-/** The strapped rack for loose gas cylinders on the tank's pad: the first cylinder's place and the pitch to the next. */
-export const CYLINDER_RACK = { x: -20.9, z: -6.45, pitch: 0.5, count: 3 } as const;
 
 interface Rect {
   minX: number;
@@ -318,16 +313,26 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
 
 /** The stone paths across the forest floor, as centre lines (piece space) and a width. */
 export const DOME_PATHS: ReadonlyArray<{ from: readonly [number, number]; to: readonly [number, number]; width: number }> = [
-  { from: [0, 22.8], to: [0, -22.8], width: 2.2 },
+  // The centre path north stops at the escape stairs' sealed house (the old way north).
+  { from: [0, 5.2], to: [0, ESCAPE_HOUSE.maxZ + 0.3], width: 2.2 },
   { from: [22.8, 0], to: [-22.8, 0], width: 2.0 },
   { from: [-8, 21.5], to: [-3.2, 4.4], width: 1.6 },
-  // Spurs from the east-west path to the machinery pads.
-  ...DOME_PADS.map((p) => (p.minZ > 0 ? { from: [p.spur, 1.0] as const, to: [p.spur, p.minZ] as const, width: 1.4 } : { from: [p.spur, -1.0] as const, to: [p.spur, p.maxZ] as const, width: 1.4 })),
+  // Spurs from the east-west path to the machinery pads that have one.
+  ...DOME_PADS.flatMap((p) => (p.spur === undefined ? [] : [p.minZ > 0 ? { from: [p.spur, 1.0] as const, to: [p.spur, p.minZ] as const, width: 1.4 } : { from: [p.spur, -1.0] as const, to: [p.spur, p.maxZ] as const, width: 1.4 }])),
 ];
+
+/** Inside a hole through the forest floor (piece space). */
+const inHole = (x: number, z: number): boolean => FOREST_HOLES.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ);
 
 const onPad = (x: number, z: number, margin = 0): boolean => DOME_PADS.some((p) => x > p.minX - margin && x < p.maxX + margin && z > p.minZ - margin && z < p.maxZ + margin);
 
-const onPath = (x: number, z: number): boolean => Math.hypot(x, z) <= CLEARING_RADIUS || DOME_PATHS.some((p) => segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) <= p.width / 2);
+const onGardenWalk = (x: number, z: number): boolean => {
+  if (z < 5.2 || z > 22.8) return false;
+  const section = gardenSection(z);
+  return Math.abs(x - section.x) <= section.half;
+};
+
+const onPath = (x: number, z: number): boolean => Math.hypot(x, z) <= CLEARING_RADIUS || onGardenWalk(x, z) || DOME_PATHS.some((p) => segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) <= p.width / 2);
 
 /** A ramp's step boxes and its kerb gap (piece space). */
 function rampFrame(r: DomeRamp): { toPiece: (lx: number, lz: number) => [number, number]; foot: [number, number] } {
@@ -344,8 +349,8 @@ function rampBoxes(r: DomeRamp): Box[] {
   const tread = RAMP_RUN / RAMP_STEPS;
   // Step i rises to WALKWAY_Y - rise * (i + 1) and runs from just under the walkway (u = -0.3) to u = tread * (i + 1).
   for (let i = 0; i < RAMP_STEPS - 1; i++) {
-    const [ax, az] = toPiece(-0.3, -RAMP_WIDTH / 2);
-    const [bx, bz] = toPiece(tread * (i + 1), RAMP_WIDTH / 2);
+    const [ax, az] = toPiece(-0.3, -rampWidth(r) / 2);
+    const [bx, bz] = toPiece(tread * (i + 1), rampWidth(r) / 2);
     out.push({ min: [Math.min(ax, bx), FOREST_FLOOR_Y, Math.min(az, bz)], max: [Math.max(ax, bx), WALKWAY_Y - rise * (i + 1), Math.max(az, bz)] });
   }
   return out;
@@ -353,8 +358,8 @@ function rampBoxes(r: DomeRamp): Box[] {
 
 function rampGap(r: DomeRamp): Rect {
   const { toPiece } = rampFrame(r);
-  const [ax, az] = toPiece(-0.6, -RAMP_WIDTH / 2 - 0.1);
-  const [bx, bz] = toPiece(0.6, RAMP_WIDTH / 2 + 0.1);
+  const [ax, az] = toPiece(-0.6, -rampWidth(r) / 2 - 0.1);
+  const [bx, bz] = toPiece(0.6, rampWidth(r) / 2 + 0.1);
   return { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) };
 }
 
@@ -369,8 +374,8 @@ function machineryBoxes(): ConservatoryColliderSpec[] {
   };
   return [
     place(DOME_CONSOLE, 2.0, 1.25, 1.0, 'conservatory:console'),
-    place(DOME_O2_MANIFOLD, 2.4, 2.5, 1.2, 'conservatory:o2_tank'),
-    place(DOME_IRRIGATION_VALVE, 0.7, 1.4, 0.7, 'conservatory:valve'),
+    // The horizontal vessel on its saddles, its axis east-west (front to the south).
+    place(DOME_O2_MANIFOLD, VESSEL.length + 0.4, VESSEL.axisY - LOWER_Y + VESSEL.r + 0.05, VESSEL.r * 2 + 0.3, 'conservatory:o2_tank'),
     place(DOME_BREAKER, 0.62, 1.1, 0.46, 'conservatory:breaker'),
     ...breakerCoverBoxes().map((c, i) => ({ min: c.min, max: c.max, surface: 'metal' as const, tag: `conservatory:breaker_cover_${i}` })),
   ];
@@ -409,8 +414,9 @@ export function conservatoryDomeCollision(): ConservatoryColliderSpec[] {
     boxes.forEach((b, i) => out.push({ min: b.min, max: b.max, surface, tag: `${tag}_${i}` }));
   };
   // Forest floor: soil over the whole disc (the walkway block sits on it beyond 26 m), stone paths and clearing 1 cm proud.
-  push(annulusBoxes(0, DOME_RADIUS, 1.0, FOREST_FLOOR_Y - 0.4, FOREST_FLOOR_Y), 'soil', 'conservatory:floor');
-  push(rasterBoxes({ minX: -24, maxX: 24, minZ: -24, maxZ: 24 }, 0.5, FOREST_FLOOR_Y - 0.1, FOREST_FLOOR_Y + 0.01, (x, z) => Math.hypot(x, z) < WALKWAY_INNER_RADIUS - 2.8 && onPath(x, z)), 'concrete', 'conservatory:path');
+  // The three flights down to the Rootworks go through it (ep03-rootworks-to-relay D1).
+  push(annulusBoxes(0, DOME_RADIUS, 1.0, FOREST_FLOOR_Y - 0.4, FOREST_FLOOR_Y, FOREST_HOLES), 'soil', 'conservatory:floor');
+  push(rasterBoxes({ minX: -24, maxX: 24, minZ: -24, maxZ: 24 }, 0.5, FOREST_FLOOR_Y - 0.1, FOREST_FLOOR_Y + 0.01, (x, z) => Math.hypot(x, z) < WALKWAY_INNER_RADIUS - 2.8 && onPath(x, z) && !inHole(x, z)), 'concrete', 'conservatory:path');
   // Walkway: a solid grate block from the forest floor to deck level, its inner face just under the retaining wall.
   push(annulusBoxes(25.7, DOME_RADIUS, 0.4, FOREST_FLOOR_Y, WALKWAY_Y), 'grate', 'conservatory:walkway');
   // Doorway landings at deck level (the only floor past the circle).
@@ -420,16 +426,15 @@ export function conservatoryDomeCollision(): ConservatoryColliderSpec[] {
   out.push({ min: [-6.25, WALKWAY_Y, 28.9], max: [-6, WALL_COLLIDER_HEIGHT, 30], surface: 'metal', tag: 'conservatory:doorway_lobby_jamb_e' });
   // Glass wall ring.
   push(annulusBoxes(WALL_INNER_RADIUS, DOME_RADIUS, 0.5, WALKWAY_Y, WALL_COLLIDER_HEIGHT, DOME_DOORWAYS.map((d) => d.gap)), 'metal', 'conservatory:wall');
-  // Handrail kerb along the walkway's inner edge, open at each ramp.
-  push(annulusBoxes(WALKWAY_INNER_RADIUS, KERB_OUTER_RADIUS, 0.4, WALKWAY_Y, WALKWAY_Y + KERB_HEIGHT, DOME_RAMPS.map(rampGap)), 'metal', 'conservatory:kerb');
+  // Handrail kerb along the walkway's inner edge, open at each ramp and at the escape stairs' mouth.
+  push(annulusBoxes(WALKWAY_INNER_RADIUS, KERB_OUTER_RADIUS, 0.4, WALKWAY_Y, WALKWAY_Y + KERB_HEIGHT, [...DOME_RAMPS.map(rampGap), ESCAPE_MOUTH]), 'metal', 'conservatory:kerb');
   // The lobby's bay is wall on both sides of the lift doors, and over them.
   push([...bayBoxes(-9.75, LIFT_DOOR_L, WALKWAY_Y, WALL_COLLIDER_HEIGHT), ...bayBoxes(LIFT_DOOR_R, -6.25, WALKWAY_Y, WALL_COLLIDER_HEIGHT)], 'metal', 'conservatory:doorway_lobby_wall');
   push(bayBoxes(LIFT_DOOR_L, LIFT_DOOR_R, WALKWAY_Y + LIFT_DOORS.height, WALL_COLLIDER_HEIGHT), 'metal', 'conservatory:doorway_lobby_lintel');
-  // Ramps down to the forest, the machinery's pads and the cylinder rack on the tank's.
+  // Ramps down to the forest and the console's pad. The machinery's boxes stay the dome's, though the vessel, the
+  // breaker and its shield stand one deck down in the Rootworks (the lower piece has no boxes of its own for them).
   for (const r of DOME_RAMPS) push(rampBoxes(r), 'grate', `conservatory:ramp_${r.id}`);
   for (const p of DOME_PADS) out.push({ min: [p.minX, FOREST_FLOOR_Y, p.minZ], max: [p.maxX, PAD_Y, p.maxZ], surface: 'concrete', tag: `conservatory:pad_${p.id}` });
-  const rack = CYLINDER_RACK;
-  out.push({ min: [rack.x - 0.32, PAD_Y, rack.z - 0.32], max: [rack.x + rack.pitch * (rack.count - 1) + 0.32, PAD_Y + 1.0, rack.z + 0.3], surface: 'metal', tag: 'conservatory:cylinder_rack' });
   out.push(...machineryBoxes());
   return out;
 }
@@ -455,9 +460,7 @@ export function conservatoryDomeWaypoints(): ConservatoryWaypoint[] {
     { id: 'forest_east', ring: 'forest', pos: [12, f, 0] },
     { id: 'forest_west', ring: 'forest', pos: [-12, f, 0] },
     { id: 'forest_north', ring: 'forest', pos: [0, f, -12] },
-    { id: 'console_front', ring: 'forest', pos: [DOME_CONSOLE.pos[0] - 1.6, PAD_Y, DOME_CONSOLE.pos[2]] },
-    { id: 'tank_lure', ring: 'forest', pos: [DOME_O2_MANIFOLD.pos[0] + 1.8, PAD_Y, DOME_O2_MANIFOLD.pos[2]] },
-    { id: 'breaker_stand', ring: 'forest', pos: BREAKER_STAND },
+    { id: 'console_front', ring: 'forest', pos: [DOME_CONSOLE.pos[0] - 1.5, f, DOME_CONSOLE.pos[2]] },
   ];
 }
 
@@ -477,6 +480,8 @@ export function conservatoryDomeNavPoints(): Vec3[] {
     for (let z = -24; z <= 24; z += 3) {
       if (Math.hypot(x, z) > WALKWAY_INNER_RADIUS - 1.0) continue;
       if (machines.some((m) => x > m.min[0] - 0.8 && x < m.max[0] + 0.8 && z > m.min[2] - 0.8 && z < m.max[2] + 0.8)) continue;
+      // The nursery, the holes, the escape house and the root collar have their own points (`rootworks.ts`).
+      if (FOREST_KEEPOUTS.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ)) continue;
       out.push([x, onPad(x, z) ? PAD_Y : FOREST_FLOOR_Y + (onPath(x, z) ? 0.01 : 0), z]);
     }
   }
@@ -558,18 +563,20 @@ function makeSoilTexture(): THREE.Texture {
 /** Warm grey stone flags with dark joints and wear (art brief: stone-flag paths get edges and joints). One tile is 2 m. */
 function makeFlagstoneTexture(): THREE.Texture {
   const tex = canvasTex(512, 512, (ctx) => {
-    ctx.fillStyle = '#4a443a';
+    ctx.fillStyle = '#211f1e';
     ctx.fillRect(0, 0, 512, 512);
-    const rows = 4;
+    const rows = 7;
     let seed = 0;
     for (let r = 0; r < rows; r++) {
       const y0 = (r * 512) / rows;
       let x = -hash(r + 40) * 90;
       while (x < 512) {
-        const w = 90 + hash(seed++) * 110;
-        const shade = 150 + Math.floor(hash(seed++) * 30);
+        const w = 170 + hash(seed++) * 145;
+        const shade = 104 + Math.floor(hash(seed++) * 31);
         ctx.fillStyle = `rgb(${shade + 14},${shade + 6},${shade - 12})`;
-        ctx.fillRect(x + 4, y0 + 4, w - 8, 512 / rows - 8);
+        ctx.fillRect(x + 1, y0 + 1, w - 2, 512 / rows - 2);
+        ctx.fillStyle = 'rgba(235,225,208,0.25)';
+        ctx.fillRect(x + 2, y0 + 1, w - 4, 1);
         for (let k = 0; k < 18; k++) {
           ctx.fillStyle = hash(seed++) < 0.5 ? 'rgba(80,72,60,0.18)' : 'rgba(210,200,180,0.12)';
           ctx.fillRect(x + 4 + hash(seed++) * (w - 12), y0 + 4 + hash(seed++) * (512 / rows - 12), 3 + hash(seed++) * 10, 2 + hash(seed++) * 6);
@@ -580,7 +587,13 @@ function makeFlagstoneTexture(): THREE.Texture {
         x += w;
       }
     }
-  }, [164, 154, 136]);
+    // Small quartz inclusions break up the reflection of each lamp across the damp slabs.
+    for (let n = 0; n < 18000; n++) {
+      ctx.fillStyle = hash(n) < 0.48 ? 'rgba(10,15,18,0.18)' : 'rgba(230,225,208,0.2)';
+      ctx.fillRect(hash(2 * n + 1) * 512, hash(2 * n + 2) * 512, 1 + 3 * hash(n + 77), 1);
+    }
+  }, [114, 108, 96]);
+  tex.anisotropy = 4;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
@@ -669,19 +682,31 @@ function arcTube(r: number, y: number, a0: number, a1: number, radius: number, r
 
 const DEG = Math.PI / 180;
 
-/** Ring angles (radians) where the rail stops for a ramp mouth. */
+/**
+ * Ring angles (radians) where the rail stops: each ramp mouth, and the whole run of the Rootworks' partition (the service
+ * gallery and the north vestibule, `rootworks.ts`), which stands in the rail's place and has the escape stairs' mouth.
+ */
 function rampAngles(): Array<{ a: number; half: number }> {
-  return DOME_RAMPS.map((r) => ({ a: Math.atan2(r.top[0], r.top[1]), half: (RAMP_WIDTH / 2 + 0.15) / WALKWAY_INNER_RADIUS }));
+  const ramps = DOME_RAMPS.map((r) => ({ a: Math.atan2(r.top[0], r.top[1]), half: (rampWidth(r) / 2 + 0.15) / WALKWAY_INNER_RADIUS }));
+  const from = GALLERY_ARC.from * DEG;
+  const to = VESTIBULE_ARC.to * DEG;
+  return [...ramps, { a: (from + to) / 2, half: (to - from) / 2 }];
 }
 
-/** The rail's arcs between ramp mouths: [a0, a1] pairs in radians, increasing. */
+/** The rail's arcs between the gaps: [a0, a1] pairs in radians, increasing. Overlapping gaps merge. */
 function railArcs(): Array<[number, number]> {
-  const gaps = rampAngles()
+  const sorted = rampAngles()
     .map(({ a, half }) => {
       const c = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       return [c - half, c + half] as [number, number];
     })
     .sort((p, q) => p[0] - q[0]);
+  const gaps: Array<[number, number]> = [];
+  for (const g of sorted) {
+    const last = gaps.at(-1);
+    if (last && g[0] <= last[1]) last[1] = Math.max(last[1], g[1]);
+    else gaps.push([g[0], g[1]]);
+  }
   const arcs: Array<[number, number]> = [];
   for (let i = 0; i < gaps.length; i++) {
     const end = gaps[i]![1];
@@ -708,11 +733,17 @@ const conservatoryDomePiece: PieceDef = {
     const ribSteel = new THREE.MeshStandardMaterial({ name: 'cons_rib_steel', color: 0x2c3438, roughness: 0.45, metalness: 0.7 });
     const darkSteel = new THREE.MeshStandardMaterial({ name: 'cons_dark_steel', color: 0x1d2326, roughness: 0.6, metalness: 0.6 });
     const safety = new THREE.MeshStandardMaterial({ name: 'cons_safety', color: 0xd8b02a, roughness: 0.55, metalness: 0.2 });
-    const railGlow = new THREE.MeshStandardMaterial({ name: 'cons_rail_glow', color: 0x111111, emissive: 0xffd9a0, emissiveIntensity: 1.4, roughness: 0.4 });
+    const railGlow = new THREE.MeshStandardMaterial({ name: 'cons_rail_glow', color: 0x111111, emissive: 0xffb860, emissiveIntensity: 0.32, roughness: 0.4 });
     const grateTex = makeGrateTexture();
     const grateMat = new THREE.MeshStandardMaterial({ name: 'cons_grate', map: grateTex, roughness: 0.55, metalness: 0.7 });
     const soilMat = new THREE.MeshStandardMaterial({ name: 'cons_soil', map: makeSoilTexture(), roughness: 0.95, metalness: 0 });
-    const stoneMat = new THREE.MeshStandardMaterial({ name: 'cons_stone', map: makeFlagstoneTexture(), color: 0xb9b3a4, roughness: 0.82, metalness: 0.02 });
+    // Break up the reflection of the emergency spots at crouching eye height.
+    // A smooth wet plane turns the entire south approach into a white streak.
+    const flags = makeFlagstoneTexture();
+    const stoneMat = new THREE.MeshStandardMaterial({
+      name: 'cons_stone', map: flags, bumpMap: flags, bumpScale: 0.032,
+      color: 0xc2bcb1, roughness: 0.74, metalness: 0,
+    });
     const glassMat = new THREE.MeshStandardMaterial({
       name: 'cons_glass',
       // Near-black and almost clear: the pane adds no colour of its own, so the water beyond stays black (D15).
@@ -728,16 +759,26 @@ const conservatoryDomePiece: PieceDef = {
     // The band is darker than the waist panels: the dome's lamps hang beside it and burn a pale one out.
     const bandMat = new THREE.MeshStandardMaterial({ name: 'cons_band', color: 0x272d2b, roughness: 0.75, metalness: 0.2 });
     const padMat = new THREE.MeshStandardMaterial({ name: 'cons_pad', map: makePadTexture(), roughness: 0.9, metalness: 0 });
-    // Glass against the sea (playtest bug 5): the room has no reflection probe, so the panes add a Fresnel reflection of
-    // the warm forest themselves. Seen face-on they stay clear to the sea; only at a slant do they catch a warm
-    // sheen and read as glass. It is faint: a strong one turned the black water teal-grey (D15).
-    glassMat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', GLASS_SHEEN_FRAGMENT);
-    };
     // The sun disc: its emissive strength follows the claimed light (its data's `emissive`, D3).
-    const sunMat = new THREE.MeshStandardMaterial({ name: 'cons_sun', color: 0x000000, emissive: 0xfff1d6, emissiveIntensity: 8, roughness: 1, metalness: 0 });
+    const sunMat = new THREE.MeshStandardMaterial({ name: 'cons_sun', color: 0x000000, emissive: 0x573511, emissiveIntensity: 8, roughness: 1, metalness: 0 });
     // 1. Forest floor: soil disc, stone paths and the clearing.
-    mb.add(planarUv(new THREE.CircleGeometry(WALKWAY_INNER_RADIUS + 0.05, 96), 4), soilMat, at(0, FOREST_FLOOR_Y, 0, -Math.PI / 2));
+    {
+      // The soil, with the three flights' holes cut through it (shape y is -z once laid flat).
+      const soil = new THREE.Shape();
+      soil.absarc(0, 0, WALKWAY_INNER_RADIUS + 0.05, 0, Math.PI * 2, false);
+      for (const h of FOREST_HOLES) {
+        // Kept inside the disc's edge (the escape stairs' hole runs under the retaining wall), so the outline stays simple.
+        const minZ = Math.max(h.minZ, -(WALKWAY_INNER_RADIUS - 0.2));
+        const hole = new THREE.Path();
+        hole.moveTo(h.minX, -minZ);
+        hole.lineTo(h.minX, -h.maxZ);
+        hole.lineTo(h.maxX, -h.maxZ);
+        hole.lineTo(h.maxX, -minZ);
+        hole.closePath();
+        soil.holes.push(hole);
+      }
+      mb.add(planarUv(new THREE.ShapeGeometry(soil, 96), 4), soilMat, at(0, FOREST_FLOOR_Y, 0, -Math.PI / 2));
+    }
     mb.add(planarUv(new THREE.CircleGeometry(CLEARING_RADIUS, 48), 2), stoneMat, at(0, FOREST_FLOOR_Y + 0.012, 0, -Math.PI / 2));
     for (const p of DOME_PATHS) {
       const len = Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]);
@@ -778,19 +819,6 @@ const conservatoryDomePiece: PieceDef = {
         mb.add(new THREE.PlaneGeometry(0.07, d - 0.47), safety, at(cx + s * (w / 2 - 0.2), PAD_Y + 0.006, cz, -Math.PI / 2));
       }
     }
-    {
-      // The gas cylinder rack: a tray, a back frame and two straps across the cylinders standing in it.
-      const k = CYLINDER_RACK;
-      const w = k.pitch * (k.count - 1) + 0.6;
-      const cx = k.x + (k.pitch * (k.count - 1)) / 2;
-      mb.add(rounded(w, 0.05, 0.56, 0.015), darkSteel, at(cx, PAD_Y + 0.025, k.z));
-      for (const s of [-1, 1]) mb.add(rounded(0.06, 1.0, 0.06, 0.012), paintSteel, at(cx + s * (w / 2 - 0.03), PAD_Y + 0.5, k.z - 0.25));
-      for (const y of [0.32, 0.6, 0.97]) mb.add(rounded(w, 0.05, 0.04, 0.012), paintSteel, at(cx, PAD_Y + y, k.z - 0.25));
-      for (const y of [0.32, 0.6]) {
-        mb.add(new THREE.BoxGeometry(w, 0.045, 0.012), safety, at(cx, PAD_Y + y, k.z + 0.215));
-        for (const s of [-1, 1]) mb.add(new THREE.BoxGeometry(0.012, 0.045, 0.47), safety, at(cx + (s * w) / 2, PAD_Y + y, k.z - 0.02));
-      }
-    }
 
     // 2. Walkway: grate deck, painted retaining wall with an edge beam, yellow toe kick, dark sub-deck under the grate.
     mb.add(planarUv(new THREE.RingGeometry(WALKWAY_INNER_RADIUS, DOME_RADIUS - 0.05, 128, 1), 1), grateMat, at(0, WALKWAY_Y + 0.002, 0, -Math.PI / 2));
@@ -820,7 +848,7 @@ const conservatoryDomePiece: PieceDef = {
       const len = Math.hypot(RAMP_RUN, drop);
       const tilt = Math.atan2(drop, RAMP_RUN);
       const [mx, mz] = toPiece(RAMP_RUN / 2, 0);
-      const slab = planarUv(new THREE.PlaneGeometry(RAMP_WIDTH, len), 1);
+      const slab = planarUv(new THREE.PlaneGeometry(rampWidth(r), len), 1);
       // The plane lies on local X (across) and Y (along); laid flat it runs along -Z, then tilts down toward the foot.
       const m = new THREE.Matrix4().compose(
         new THREE.Vector3(mx, (WALKWAY_Y + FOREST_FLOOR_Y) / 2 + 0.03, mz),
@@ -829,12 +857,12 @@ const conservatoryDomePiece: PieceDef = {
       );
       mb.add(slab, grateMat, m);
       for (const s of [-1, 1]) {
-        const [tx, tz] = toPiece(-0.1, s * (RAMP_WIDTH / 2 + 0.05));
-        const [fx, fz] = toPiece(RAMP_RUN, s * (RAMP_WIDTH / 2 + 0.05));
+        const [tx, tz] = toPiece(-0.1, s * (rampWidth(r) / 2 + 0.05));
+        const [fx, fz] = toPiece(RAMP_RUN, s * (rampWidth(r) / 2 + 0.05));
         mb.add(cylinderBetween(new THREE.Vector3(tx, WALKWAY_Y - 0.08, tz), new THREE.Vector3(fx, FOREST_FLOOR_Y + 0.02, fz), 0.08, 6), paintSteel);
         mb.add(cylinderBetween(new THREE.Vector3(tx, WALKWAY_Y + RAIL_HEIGHT, tz), new THREE.Vector3(fx, FOREST_FLOOR_Y + RAIL_HEIGHT, fz), 0.035, 8), paintSteel);
         for (const u of [0, RAMP_RUN / 2, RAMP_RUN]) {
-          const [px, pz] = toPiece(u, s * (RAMP_WIDTH / 2 + 0.05));
+          const [px, pz] = toPiece(u, s * (rampWidth(r) / 2 + 0.05));
           const y = WALKWAY_Y - (drop * u) / RAMP_RUN;
           mb.add(cylinderBetween(new THREE.Vector3(px, y, pz), new THREE.Vector3(px, y + RAIL_HEIGHT, pz), 0.03, 8), paintSteel);
         }
@@ -882,7 +910,7 @@ const conservatoryDomePiece: PieceDef = {
       const z = Math.cos(a) * (DOME_RADIUS - 0.05);
       mb.add(rounded(0.16, KNEE_WALL_HEIGHT, 0.34, 0.03), ribSteel, at(x, KNEE_WALL_HEIGHT / 2, z, 0, a));
     }
-    // Cap: an elliptical profile from the knee wall to the crown, open at a 2.4 m oculus.
+    // Elliptical cap and inspection window in the central hub.
     const capPts: Array<[number, number]> = [];
     const capSteps = 22;
     const tMax = Math.acos(2.4 / DOME_RADIUS);
@@ -892,22 +920,9 @@ const conservatoryDomePiece: PieceDef = {
     }
     const capY = (t: number): number => KNEE_WALL_HEIGHT + (DOME_HEIGHT - KNEE_WALL_HEIGHT) * Math.sin(t);
     mb.add(lathe(capPts, 96), glassMat);
-    const ribCount = 24;
-    for (let i = 0; i < ribCount; i++) {
-      const th = ((i + 0.5) / ribCount) * Math.PI * 2;
-      const pts: THREE.Vector3[] = [];
-      for (let k = 0; k <= 14; k++) {
-        const t = (k / 14) * tMax;
-        const r = DOME_RADIUS * Math.cos(t) - 0.02;
-        pts.push(new THREE.Vector3(Math.sin(th) * r, capY(t), Math.cos(th) * r));
-      }
-      mb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.14, 6, false), ribSteel);
-    }
-    for (const t of [0.35, 0.7, 1.05, 1.32]) {
-      const r = DOME_RADIUS * Math.cos(t) - 0.02;
-      mb.add(new THREE.TorusGeometry(r, 0.1, 6, Math.max(48, Math.round(r * 5))), ribSteel, at(0, capY(t), 0, Math.PI / 2));
-    }
-    mb.add(new THREE.TorusGeometry(2.4, 0.22, 8, 48), ribSteel, at(0, capY(tMax), 0, Math.PI / 2));
+    mb.add(new THREE.CircleGeometry(2.4, 48), glassMat, at(0, capY(tMax), 0, Math.PI / 2));
+    const crown = buildCrown({ radius: DOME_RADIUS, height: DOME_HEIGHT, knee: KNEE_WALL_HEIGHT, aperture: 2.4, sun: sunMat });
+    g.add(crown.root);
 
     // The lobby's bay: wall on both sides of LIFT 01's doors and over them, and the doors, shut (D15). All of it belongs to
     // the bay's slanted frame: +X along the wall, +Z out of the dome.
@@ -926,6 +941,7 @@ const conservatoryDomePiece: PieceDef = {
       mb.add(new THREE.BoxGeometry(LIFT_DOORS.width, 0.025, 0.4), safety, inBay(mid, 0.0125, 0));
       const plate = new THREE.MeshStandardMaterial({ name: 'cons_lift_plate', map: makeLabelTexture('LIFT 01', 'OUT OF SERVICE', '#c9cfc4', '#1d2326'), roughness: 0.6 });
       mb.add(new THREE.PlaneGeometry(1.2, 0.45), plate, inBay(mid, top + 0.72, -0.1).multiply(at(0, 0, 0, 0, Math.PI)));
+      g.add(liftFaultBeacon(mb, inBay(mid - half - 0.43, 2.35, 0), ribSteel, darkSteel));
       // Behind the wall the shaft head's cell starts at z 30: the wedge between them is closed, so no sea shows past the doors.
       for (const [x0, x1, z0] of [[-10.05, -9.7, 28.4], [-6.3, -5.95, 29.35]] as const) mb.add(new THREE.BoxGeometry(x1 - x0, 4.2, 30.2 - z0), darkSteel, at((x0 + x1) / 2, 2.1, (z0 + 30.2) / 2));
       mb.add(new THREE.BoxGeometry(chord, 0.1, 2.5), darkSteel, inBay(0, 3.95, 1.33));
@@ -965,6 +981,14 @@ const conservatoryDomePiece: PieceDef = {
     // Reflector bowl: the profile runs from the crown out and down, so its faces show from below.
     mb.add(lathe([[0, 1.22], [0.5, 1.2], [1.1, 1.05], [SUN_RADIUS + 0.2, 0.45], [SUN_RADIUS + 0.35, -0.05]], 48), paintSteel, onSun(0, 0, 0));
     mb.add(new THREE.TorusGeometry(SUN_RADIUS + 0.3, 0.09, 6, 64), paintSteel, onSun(0, -0.02, 0, Math.PI / 2));
+    // A segmented, guarded lens reads from the floor as well as from directly beneath.
+    for (const r of [0.57, 1.26, SUN_RADIUS]) {
+      mb.add(new THREE.TorusGeometry(r, 0.045, 5, 32), darkSteel, onSun(0, -0.095, 0, Math.PI / 2));
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 6;
+      mb.add(new THREE.BoxGeometry(0.052, 0.065, SUN_RADIUS * 2 + 0.56), darkSteel, onSun(0, -0.105, 0).multiply(at(0, 0, 0, 0, a)));
+    }
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       const foot = new THREE.Vector3(Math.sin(a) * (SUN_RADIUS + 0.2), 0.4, Math.cos(a) * (SUN_RADIUS + 0.2)).applyMatrix4(sunFrame);
@@ -978,19 +1002,35 @@ const conservatoryDomePiece: PieceDef = {
     sun.applyMatrix4(onSun(0, -0.03, 0, Math.PI / 2)); // faces along the beam
     g.add(sun);
     const sunLamp = new THREE.Vector3(0, -0.3, 0).applyMatrix4(sunFrame);
-    b.light([sunLamp.x, sunLamp.y, sunLamp.z], 'ceiling', 0, undefined, { aim: [sunDir.x, sunDir.y, sunDir.z], cone: SUN_CONE, emissive: sunMat, fill: SUN_FILL, optics: SUN_OPTICS });
+    b.light([sunLamp.x, sunLamp.y, sunLamp.z], 'ceiling', 0, undefined, { embedded: true, aim: [sunDir.x, sunDir.y, sunDir.z], cone: SUN_CONE, emissive: sunMat, fill: SUN_FILL, optics: SUN_OPTICS });
     // Ring fills: shadowless lamps on brackets off the knee-wall ribs, over the walkway, so its edge never goes dark.
     for (const deg of RING_FILL_ANGLES) {
+      if (deg === GANTRY_BAY) {
+        const [x, y, z] = GROW_BANK;
+        // Move the shared fill into the beam so it lights the foliage rather than
+        // reflecting back off the cage a few centimetres from the pooled point.
+        b.light([x + 1.1, y - 1.2, z - 0.64], 'ceiling', 0, undefined, { embedded: true, emissive: crown.lamp });
+        continue;
+      }
       const a = deg * DEG;
       const s = Math.sin(a);
       const c = Math.cos(a);
       const lampR = DOME_RADIUS - 2.4;
       mb.add(cylinderBetween(new THREE.Vector3(s * (DOME_RADIUS - 0.1), KNEE_WALL_HEIGHT, c * (DOME_RADIUS - 0.1)), new THREE.Vector3(s * lampR, RING_FILL_Y + 0.12, c * lampR), 0.05, 6), darkSteel);
-      mb.add(rounded(1.5, 0.12, 0.42, 0.03), darkSteel, at(s * lampR, RING_FILL_Y + 0.08, c * lampR, 0, a + Math.PI / 2));
+      const bracket = at(s * lampR, RING_FILL_Y, c * lampR, 0, a + Math.PI / 2);
+      mb.add(rounded(1.5, 0.12, 0.42, 0.03), darkSteel, bracket.clone().multiply(at(0, 0.08, 0)));
+      for (const side of [-1, 1]) {
+        mb.add(new THREE.BoxGeometry(1.38, 0.1, 0.04), ribSteel, bracket.clone().multiply(at(0, 0, side * 0.17)));
+        mb.add(new THREE.BoxGeometry(0.11, 0.18, 0.44), safety, bracket.clone().multiply(at(0.65 * side, 0.04, 0)));
+      }
+      for (let i = -2; i <= 2; i++) {
+        mb.add(new THREE.BoxGeometry(0.026, 0.035, 0.36), darkSteel, bracket.clone().multiply(at(i * 0.22, -0.037, 0)));
+      }
       b.light([s * lampR, RING_FILL_Y, c * lampR], 'ceiling', a + Math.PI / 2);
     }
 
     // The emergency spots over the two doors: a hooded lamp on a bracket off the band, its lens lit by its slot.
+    const emergency: THREE.MeshStandardMaterial[] = [];
     for (const s of DOME_SPOTS) {
       const pos = new THREE.Vector3(...s.at);
       const dir = new THREE.Vector3(...s.aim).sub(pos).normalize();
@@ -1005,16 +1045,9 @@ const conservatoryDomePiece: PieceDef = {
       lens.name = `conservatory_dome:spot_${s.id}`;
       lens.applyMatrix4(on(0, 0, 0.02));
       g.add(lens);
-      b.light([pos.x + dir.x * 0.3, pos.y + dir.y * 0.3, pos.z + dir.z * 0.3], 'ceiling', 0, undefined, { aim: [dir.x, dir.y, dir.z], cone: SPOT_CONE, emissive: lensSpot, fill: SPOT_FILL, optics: SPOT_OPTICS });
+      emergency.push(lensSpot);
+      b.light([pos.x + dir.x * 0.3, pos.y + dir.y * 0.3, pos.z + dir.z * 0.3], 'ceiling', 0, undefined, { embedded: true, aim: [dir.x, dir.y, dir.z], cone: SPOT_CONE, emissive: lensSpot, fill: SPOT_FILL, optics: SPOT_OPTICS });
     }
-
-    // The tank's fire: no fixture, only its light.
-    const fireAt = new THREE.Object3D();
-    fireAt.name = 'conservatory_dome:tank_fire_light';
-    fireAt.position.set(...TANK_FIRE_AT);
-    g.add(fireAt);
-    const fireDir = new THREE.Vector3(...TANK_FIRE_AIM).sub(fireAt.position).normalize();
-    b.light(TANK_FIRE_AT, 'ceiling', 0, undefined, { aim: [fireDir.x, fireDir.y, fireDir.z], follow: fireAt, cone: TANK_FIRE_CONE, fill: TANK_FIRE_FILL, optics: TANK_FIRE_OPTICS });
 
     // 7. Floodlights outside the glass: housings, beams and `exterior-lamp` markers (nearest 8 light the sea), aimed down
     // at the shelf as the station's own are (D15). No snow in the beams: this close, its flecks read as big flakes.
@@ -1055,8 +1088,18 @@ const conservatoryDomePiece: PieceDef = {
     beamMesh.renderOrder = 2;
     beamMesh.userData['skipGtao'] = true;
     g.add(beamMesh);
+    const overhead = buildDomeLight({
+      sun: { from: sunLamp, to: new THREE.Vector3(...SUN_AIM) },
+      spots: DOME_SPOTS.map(s => ({ from: new THREE.Vector3(...s.at), to: new THREE.Vector3(...s.aim) })),
+      ocean: crown.beams,
+      circuits: [sunMat, crown.lamp, emergency[0]!, emergency[1]!],
+    });
+    setGlassReflections(glassMat, overhead.power);
+    const shoal = crownShoal(DOME_RADIUS, DOME_HEIGHT, KNEE_WALL_HEIGHT);
+    g.add(overhead.beams, overhead.motes, shoal.fish);
     g.add(buildShelf());
 
+    dressGardenPath(mb, FOREST_FLOOR_Y, stoneMat, darkSteel, paintSteel, canvasTex);
     const built = mb.build('conservatory_dome');
     built.traverse((o) => {
       if (o instanceof THREE.Mesh && (o.material === glassMat || o.material === railGlow || o.material === lensMat)) o.castShadow = false;
@@ -1092,6 +1135,10 @@ const conservatoryDomePiece: PieceDef = {
     const beamTime = (beamMat.uniforms['uTime'] as { value: number } | undefined) ?? { value: 0 };
     b.tick((time) => {
       beamTime.value = time;
+      crown.update();
+      overhead.update(time);
+      shoal.update(time);
+      railGlow.emissiveIntensity = 0.04 * sunMat.emissiveIntensity;
     });
 
     return b.build();
@@ -1114,17 +1161,45 @@ export function shelfHeight(x: number, z: number): number {
   const mid = vnoise(x * 0.23, z * 0.23, 37) - 0.5;
   const fine = vnoise(x * 0.8, z * 0.8, 41) - 0.5;
   const cliff = smooth(33, 43, -z) * (1 - smooth(16, 30, Math.abs(x)));
-  return SHELF_Y + SHELF_RISE * smooth(31, 41, r) + (broad * 2.6 + mid * 0.9) * smooth(30, 36, r) + fine * 0.16 - 12 * smooth(44, 72, r) - 24 * cliff;
+  const ground = SHELF_Y + SHELF_RISE * smooth(31, 41, r) + (broad * 2.6 + mid * 0.9) * smooth(30, 36, r) + fine * 0.16 - 12 * smooth(44, 72, r) - 24 * cliff;
+  // Under and beside the rooms round the dome the shelf sinks below their floors, then rises back to its own height.
+  let cap = Infinity;
+  for (const room of SHELF_ROOMS) {
+    const d = Math.hypot(Math.max(room.minX - x, 0, x - room.maxX), Math.max(room.minZ - z, 0, z - room.maxZ));
+    cap = Math.min(cap, room.floor - SHELF_ROOM_CLEAR + Math.max(0, d - 1) * 0.8);
+  }
+  return Math.min(ground, cap);
 }
 
-function buildShelf(): THREE.Group {
-  // All but the dome's own footprint, and the stairwell tower, vestibule and lift shaft behind its south wall.
-  const keep = (x: number, z: number): boolean => {
-    const r = Math.hypot(x, z);
-    return r > SHELF_INNER && r < SHELF_OUTER && !(x > -11.5 && x < 3.5 && z > 28);
-  };
-  const shelf = createSeabed({ minX: -SHELF_OUTER, maxX: SHELF_OUTER, minZ: -SHELF_OUTER, maxZ: SHELF_OUTER, distance: () => 0, step: 1.25, height: shelfHeight, keep });
-  shelf.group.name = 'conservatory_dome:shelf';
+/**
+ * The rooms round the dome that stand over its shelf (ep03-left-outside D14), in piece space (the level's x and z less
+ * the dome's [4, -40], floors less its deck 8): the Signals wing (E01-E04), the Skybridge with its entry, and the relay
+ * (H01, H02). The shelf stays SHELF_ROOM_CLEAR under their floors and no boulder stands in them; a level test
+ * (conservatory.test.ts) checks every room of the level against the shelf as built, so a new room here fails it.
+ */
+const SHELF_ROOMS: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number; floor: number }> = [
+  { minX: -6, maxX: -2, minZ: -34, maxZ: -30, floor: 0 }, // E01_signals_hall
+  { minX: -18, maxX: -6, minZ: -42, maxZ: -30, floor: 0 }, // E02_signals_exchange
+  { minX: -6, maxX: 2, minZ: -38, maxZ: -34, floor: 0 }, // E03_front_office (ep03-rootworks-to-relay: before the bridge)
+  { minX: -18, maxX: -10, minZ: -38, maxZ: -30, floor: 0 }, // E04_waiting_room (south of the board aisle)
+  { minX: -2, maxX: 2, minZ: -58, maxZ: -30, floor: 0 }, // B01_entry, E03's bridge door, B01_skybridge
+  { minX: -6, maxX: 14, minZ: -70, maxZ: -58, floor: 0 }, // H01_relay_gallery, H02_hale_booth
+];
+const SHELF_ROOM_CLEAR = 0.6;
+
+// All but the dome's own footprint, and the stairwell tower, vestibule and lift shaft behind its south wall.
+function shelfKeep(x: number, z: number): boolean {
+  const r = Math.hypot(x, z);
+  return r > SHELF_INNER && r < SHELF_OUTER && !(x > -11.5 && x < 3.5 && z > 28);
+}
+
+/** Whether a boulder of this reach (m) at (x, z), its top at `top`, would show in one of the rooms round the dome (0.5 m to spare). */
+function rockInRoom(x: number, z: number, reach: number, top: number): boolean {
+  return SHELF_ROOMS.some((room) => top > room.floor - SHELF_ROOM_CLEAR && Math.hypot(Math.max(room.minX - x, 0, x - room.maxX), Math.max(room.minZ - z, 0, z - room.maxZ)) < reach + 0.5);
+}
+
+/** The boulders on the shelf (piece space): each stands at the shelf's height, sunk by `sink` of its scale. */
+export function shelfRocks(): Array<{ x: number; z: number; yaw: number; scale: number; sink: number }> {
   const COUNT = 70;
   const rocks: Array<{ x: number; z: number; yaw: number; scale: number; sink: number }> = [];
   for (let i = 0; i < COUNT; i++) {
@@ -1132,9 +1207,17 @@ function buildShelf(): THREE.Group {
     const r = 35 + hash(i + 171) ** 1.3 * 18;
     const x = Math.sin(a) * r;
     const z = Math.cos(a) * r;
-    if (keep(x, z) && keep(x - 3, z) && keep(x + 3, z)) rocks.push({ x, z, yaw: hash(i + 271) * Math.PI * 2, scale: 0.5 + hash(i + 371) * 0.9, sink: 0.5 });
+    const scale = 0.5 + hash(i + 371) * 0.9;
+    if (rockInRoom(x, z, SHELF_ROCK.radius * scale, shelfHeight(x, z) + (SHELF_ROCK.height - 0.5) * scale)) continue;
+    if (shelfKeep(x, z) && shelfKeep(x - 3, z) && shelfKeep(x + 3, z)) rocks.push({ x, z, yaw: hash(i + 271) * Math.PI * 2, scale, sink: 0.5 });
   }
-  shelf.addRocks(rocks);
+  return rocks;
+}
+
+function buildShelf(): THREE.Group {
+  const shelf = createSeabed({ minX: -SHELF_OUTER, maxX: SHELF_OUTER, minZ: -SHELF_OUTER, maxZ: SHELF_OUTER, distance: () => 0, step: 1.25, height: shelfHeight, keep: shelfKeep });
+  shelf.group.name = 'conservatory_dome:shelf';
+  shelf.addRocks(shelfRocks());
   return shelf.group;
 }
 

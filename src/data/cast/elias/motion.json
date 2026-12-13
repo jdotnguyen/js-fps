@@ -1,0 +1,14 @@
+{
+  "elias": {
+    "gender": "m",
+    "inherits": "crew_m",
+    "clips": {},
+    "style": {
+      "tempo": 0.8,
+      "fidgetRate": 0.3,
+      "posture": 0.3,
+      "headPitch": 3,
+      "talkArms": 0.3
+    }
+  }
+}

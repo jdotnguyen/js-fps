@@ -6,6 +6,8 @@ import type { Materials } from '../../render/materials.ts';
 import { DEFAULT_MOTOR, jumpApex } from '../../actors/motor.ts';
 import { CollisionWorld } from '../collision.ts';
 import { SHADOW_CONES } from '../shadowPool.ts';
+import { gardenWalk } from './conservatoryGarden.ts';
+import { crownShoal } from './conservatoryShoal.ts';
 import {
   annulusBoxes,
   BREAKER_COVER_HEIGHT,
@@ -15,6 +17,7 @@ import {
   conservatoryDomeWaypoints,
   DOME_BREAKER,
   DOME_DOORWAYS,
+  DOME_HEIGHT,
   DOME_LIGHT_SLOTS,
   DOME_O2_MANIFOLD,
   DOME_PADS,
@@ -22,9 +25,13 @@ import {
   DOME_SPOTS,
   FOREST_FLOOR_Y,
   KERB_HEIGHT,
+  KNEE_WALL_HEIGHT,
   LIFT_DOORS,
   liftDoorCollision,
   PAD_HEIGHT,
+  SHELF_ROCK,
+  shelfHeight,
+  shelfRocks,
   WALKWAY_INNER_RADIUS,
   WALKWAY_Y,
 } from './conservatory.ts';
@@ -94,6 +101,25 @@ test('annulus boxes never leave their annulus', () => {
   }
 });
 
+test('the curved walk and ramp mouth keep their hard footfall surface and clear the kerb', () => {
+  const collision = conservatoryDomeCollision();
+  const covers = (tag: string, x: number, z: number) => collision.some((c) => c.tag.startsWith(tag)
+    && c.min[0] <= x && c.max[0] >= x && c.min[2] <= z && c.max[2] >= z);
+  // Stay one raster cell inside the edge. A straight collider under curved paving
+  // would give soil footsteps and lower hearing distances on the outside bends.
+  for (const { x, half, z } of gardenWalk) {
+    for (const side of [-1, 0, 1]) {
+      assert.ok(covers('conservatory:path_', x + side * (half - 0.5), z), `stone missing at z=${z}`);
+    }
+  }
+  const mouth = gardenWalk.at(-1)!;
+  for (let x = mouth.x - mouth.half + 0.3; x <= mouth.x + mouth.half - 0.3; x += 0.2) {
+    // The final tread is the floor itself. Sample the raised run just above it.
+    assert.ok(covers('conservatory:ramp_south_', x, mouth.z + 0.5));
+    assert.ok(!covers('conservatory:kerb_', x, WALKWAY_INNER_RADIUS));
+  }
+});
+
 // D4: the handrail looks 1 m tall but collides as a kerb a standing jump clears; the walkway is too high to jump back to.
 test('the handrail kerb is under a standing jump and the walkway is beyond one', () => {
   const apex = jumpApex(DEFAULT_MOTOR.jumpSpeed, DEFAULT_MOTOR.gravity);
@@ -110,15 +136,15 @@ test('the handrail kerb is under a standing jump and the walkway is beyond one',
 
 // ep03-conservatory-overhaul D3: the grow-light sun and its ring fills are pooled lights; all of them fit the smallest
 // fill pool (Low) together, the dome builds a slot for each, and only the sun asks for a shadow.
-test('the dome lights fit every fill pool, and the sun, the emergency spots and the tank fire are shadowed', () => {
+test('the dome lights fit every fill pool, and the sun and the emergency spots are shadowed', () => {
   const room = (readLevel('stairwell') as LevelData).rooms.find((r) => r.id === 'C01_conservatory')!;
   const lights = room.lights ?? [];
   assert.equal(lights.length, DOME_LIGHT_SLOTS, 'one light per dome slot');
   assert.ok(lights.length <= RENDER_TIERS.low.fillLights, `${lights.length} pooled lights, Low pool ${RENDER_TIERS.low.fillLights}`);
-  assert.deepEqual(lights.filter((l) => l.shadow).map((l) => l.id), ['cons_sun', 'cons_spot_north', 'cons_spot_south', 'cons_tank_glow']);
-  // ep03-conservatory-blackout D2, D17: the spots and the fire start out, and take the two native shadow lights only once the
-  // sun is off; the fire comes before a spot.
-  assert.deepEqual(lights.filter((l) => l.pattern === 'off').map((l) => l.id), ['cons_spot_north', 'cons_spot_south', 'cons_tank_glow']);
+  assert.deepEqual(lights.filter((l) => l.shadow).map((l) => l.id), ['cons_sun', 'cons_spot_north', 'cons_spot_south']);
+  // ep03-conservatory-blackout D2: the spots start out, and take the two native shadow lights only once the sun is off.
+  // The burning vessel's light (cons_tank_glow) is the Rootworks' since ep03-rootworks-to-relay.
+  assert.deepEqual(lights.filter((l) => l.pattern === 'off').map((l) => l.id), ['cons_spot_north', 'cons_spot_south']);
   assert.ok(lights.filter((l) => (l.priority ?? 0) > 0).every((l) => l.shadow));
 });
 
@@ -127,7 +153,7 @@ test('the dome lights fit every fill pool, and the sun, the emergency spots and 
 test('from the shadowed lamps of the dome, a bench-high caster still shadows the floor', () => {
   const out = CONSERVATORY_PROPS.find((p) => p.id === 'conservatory_dome')!.generate({}, new Rng('t'), {} as Materials);
   const lamps = out.lightSlots.filter((s) => s.cone !== undefined);
-  assert.equal(lamps.length, 1 + DOME_SPOTS.length + 1);
+  assert.equal(lamps.length, 1 + DOME_SPOTS.length);
   for (const lamp of lamps) {
     const near = lamp.optics?.near ?? 0.1;
     // Depth at distance d is 1 - near / d (far plane far away), so the bias spans d^2 * bias / near.
@@ -159,13 +185,51 @@ test('the breaker stands 10-16 m from the tank, behind cover to the chest, with 
   assert.ok(BREAKER_COVER_HEIGHT < 1.3);
 });
 
-// D15: the machinery stands on raised pads a player walks onto without a jump.
+// D15: the machinery in the garden (the console) stands on a raised pad a player walks onto without a jump.
 test('every machinery pad is a step up from the soil and inside the forest', () => {
   assert.ok(PAD_HEIGHT < DEFAULT_MOTOR.stepHeight, 'a pad is no more than a step');
   for (const p of DOME_PADS) for (const x of [p.minX, p.maxX]) for (const z of [p.minZ, p.maxZ]) assert.ok(Math.hypot(x, z) < 25.7, `pad ${p.id} runs under the walkway`);
 });
 
 const piece = (id: string) => CONSERVATORY_PROPS.find((p) => p.id === id)!.generate({}, new Rng('t'), {} as Materials);
+
+test('overhead fish stay outside the dome and inside their culling sphere throughout a turn', () => {
+  const { fish, update } = crownShoal(DOME_RADIUS, DOME_HEIGHT, KNEE_WALL_HEIGHT);
+  const pose = new THREE.Matrix4();
+  const body = new THREE.Box3();
+  fish.geometry.computeBoundingBox();
+  for (let t = 0; t < 155; t += 0.5) {
+    update(t);
+    for (let i = 0; i < fish.count; i++) {
+      fish.getMatrixAt(i, pose);
+      // Include the lateral sweep of the tail in the vertex shader.
+      body.copy(fish.geometry.boundingBox!).expandByVector(new THREE.Vector3(0, 0, 0.22)).applyMatrix4(pose);
+      assert.ok(body.min.y > DOME_HEIGHT, 'the whole fish clears the highest point of the glass');
+      assert.ok(fish.boundingSphere!.containsPoint(body.min) && fish.boundingSphere!.containsPoint(body.max));
+    }
+  }
+});
+
+test('the mist and particles follow the claimed lamp circuits through a blackout and a restore', () => {
+  const dome = piece('conservatory_dome');
+  const room = (readLevel('stairwell') as LevelData).rooms.find((r) => r.id === 'C01_conservatory')!;
+  const lamps = ['cons_sun', 'cons_ring_8', 'cons_spot_north', 'cons_spot_south'].map(id => {
+    const data = room.lights!.find(l => l.id === id)!;
+    assert.equal(typeof data.slot, 'number');
+    const slot = dome.lightSlots[Number(data.slot)]!;
+    assert.ok(slot.emissive && slot.embedded, id);
+    return { lens: slot.emissive, intensity: data.emissive! };
+  });
+  const mist = dome.object.getObjectByName('conservatory_dome:mist') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  const motes = dome.object.getObjectByName('conservatory_dome:motes') as THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  const power = mist.material.uniforms.uPower!.value as THREE.Vector4;
+  assert.equal(motes.material.uniforms.uPower!.value, power);
+  for (const pattern of [[1, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0], [0, 0, 1, 1], [1, 1, 0, 0]]) {
+    lamps.forEach(({ lens, intensity }, i) => { lens.emissiveIntensity = intensity * pattern[i]!; });
+    dome.tick!(0, 0);
+    assert.deepEqual(power.toArray().map(Boolean), pattern.map(Boolean));
+  }
+});
 
 // D15: LIFT 01's doors are shut in the dome wall until the Stalker forces them: closed, nobody passes the lobby's bay;
 // forced, the doorway is open.
@@ -205,6 +269,62 @@ test('the shelf outside never shows inside a room', () => {
     assert.ok(Math.hypot(x, z) > WALKWAY_INNER_RADIUS, 'the shelf runs under the forest');
     assert.ok(!(x > -10 && x < 2 && z > 30), `the shelf runs into the stairwell at (${x}, ${z})`);
   }
+});
+
+// ep03-left-outside D14: the shelf and its boulders pass under the rooms built round the dome (the Signals wing, the
+// Skybridge, the relay) only below their floors, so no rock shows through a floor. The dome's own room counts as the
+// circle inside the glass: its cells are the square round it, and the shelf outside the glass is not in the room.
+test('the shelf and every boulder stay below the floor of every room they pass under', () => {
+  const level = readLevel('stairwell') as LevelData;
+  const domeRoom = level.rooms.find((r) => (r.props ?? []).some((p) => p.kit === 'conservatory_dome'))!;
+  const domeProp = (domeRoom.props ?? []).find((p) => p.kit === 'conservatory_dome')!;
+  const [ox, oy, oz] = domeProp.pos;
+  const yaw = ((domeProp.rot ?? 0) * Math.PI) / 180;
+  const toWorld = (x: number, z: number): [number, number] => [ox + x * Math.cos(yaw) + z * Math.sin(yaw), oz - x * Math.sin(yaw) + z * Math.cos(yaw)];
+  const CLEAR = 0.3; // under the floor slab
+  const cells = level.rooms.flatMap((room) => {
+    const layout = (room as { layout?: { cells?: Array<[number, number]>; deck?: number } }).layout;
+    const floor = (layout?.deck ?? 0) * 4 + (room.floorY ?? 0);
+    return (layout?.cells ?? []).map(([cx, cz]) => ({ room, floor, minX: cx * 4 - 2, maxX: cx * 4 + 2, minZ: cz * 4 - 2, maxZ: cz * 4 + 2 }));
+  });
+  assert.ok(cells.some((c) => c.room.id === 'E03_front_office'), 'the wing is read');
+  const inDome = (x: number, z: number): boolean => Math.hypot(x - ox, z - oz) < DOME_RADIUS;
+  const bad: string[] = [];
+
+  const ground = piece('conservatory_dome').object.getObjectByName('seabed-ground') as THREE.Mesh;
+  const pos = ground.geometry.getAttribute('position');
+  const index = ground.geometry.index!;
+  for (let t = 0; t < index.count; t += 3) {
+    const pts = [0, 1, 2].map((k) => {
+      const v = index.getX(t + k);
+      const [x, z] = toWorld(pos.getX(v), pos.getZ(v));
+      return { x, y: oy + pos.getY(v), z };
+    });
+    const minX = Math.min(...pts.map((p) => p.x));
+    const maxX = Math.max(...pts.map((p) => p.x));
+    const minZ = Math.min(...pts.map((p) => p.z));
+    const maxZ = Math.max(...pts.map((p) => p.z));
+    const top = Math.max(...pts.map((p) => p.y));
+    for (const c of cells) {
+      if (maxX <= c.minX || minX >= c.maxX || maxZ <= c.minZ || minZ >= c.maxZ) continue;
+      if (c.room === domeRoom && !pts.some((p) => inDome(p.x, p.z))) continue;
+      if (top > c.floor - CLEAR) bad.push(`shelf ${(top - c.floor).toFixed(2)} m from ${c.room.id}'s floor at (${pts[0]!.x.toFixed(1)}, ${pts[0]!.z.toFixed(1)})`);
+    }
+  }
+
+  for (const rock of shelfRocks()) {
+    const [x, z] = toWorld(rock.x, rock.z);
+    const reach = SHELF_ROCK.radius * rock.scale;
+    const top = oy + shelfHeight(rock.x, rock.z) + (SHELF_ROCK.height - rock.sink) * rock.scale;
+    for (const c of cells) {
+      const dx = Math.max(c.minX - x, 0, x - c.maxX);
+      const dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+      if (Math.hypot(dx, dz) >= reach) continue;
+      if (c.room === domeRoom && Math.hypot(x - ox, z - oz) - reach >= DOME_RADIUS) continue;
+      if (top > c.floor - CLEAR) bad.push(`boulder at (${x.toFixed(1)}, ${z.toFixed(1)}) ${(top - c.floor).toFixed(2)} m from ${c.room.id}'s floor`);
+    }
+  }
+  assert.deepEqual([...new Set(bad)], []);
 });
 
 // D15: the birds are a tape: the speakers play with the breather's music and stop with it.

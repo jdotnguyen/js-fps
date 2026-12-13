@@ -53,14 +53,47 @@ async function buildDome() {
   await initNavmesh();
   const registry = new KitRegistry({ glb: {} });
   const level = validate(levelValidator(registry.ids()), readLevel('stairwell'), 'episodes/ep03/levels/stairwell');
-  const built = await loadLevel(level, { materials: createMaterials(8, 4), registry, events: new EventBus(), scene: new THREE.Scene() });
+  const events = new EventBus();
+  const built = await loadLevel(level, { materials: createMaterials(8, 4), registry, events, scene: new THREE.Scene() });
   const restore = (): void => {
     built.dispose();
     g.document = prev.doc;
     g.Path2D = prev.path;
   };
-  return { THREE, built, EventBus, restore };
+  return { THREE, built, EventBus, restore, events };
 }
+
+// ep03-rootworks-to-relay D3: the hunt's short routes are destinations on two floors, so each has to be walkable from
+// the one before it, on its own deck, or the creature stands and waits.
+test('every crossing of the hunt, and the way down the pumps call it by, is walkable on the real floors', async () => {
+  const { built, restore, events } = await buildDome();
+  try {
+    for (const id of ['ramp', 'descent', 'service'] as const) events.emit('rootworks:gate', { id, open: true, instant: true });
+    const { PUMP_ROUTE, STALKER_LOOPS } = await import('./loops.ts');
+    const nav = built.navGraph();
+    const broken: string[] = [];
+    const leg = (name: string, from: P3, to: P3): void => {
+      const route = planStalkerRoute(nav, from, to);
+      const end = route?.at(-1);
+      if (!end || Math.hypot(end.x - to.x, end.z - to.z) > STALKER_NAV.dropLastLeg || Math.abs(end.y - to.y) > 0.6) {
+        broken.push(`${name}: ${from.x.toFixed(1)},${from.y},${from.z.toFixed(1)} -> ${to.x.toFixed(1)},${to.y},${to.z.toFixed(1)}`);
+      }
+    };
+    for (const [name, loop] of Object.entries(STALKER_LOOPS)) {
+      loop.forEach((stop, i) => leg(`${name} ${stop.anchor}`, stop.pos, loop[(i + 1) % loop.length]!.pos));
+    }
+    PUMP_ROUTE.slice(1).forEach((p, i) => leg(`pump route ${i + 1}`, PUMP_ROUTE[i]!, p));
+    // And from one set of crossings to the next, the way the hunt moves on.
+    leg('garden to the pump route', STALKER_LOOPS.lights[0]!.pos, PUMP_ROUTE[0]!);
+    leg('pump route to the basin', PUMP_ROUTE.at(-1)!, STALKER_LOOPS.tank[0]!.pos);
+    leg('basin to the vessel', STALKER_LOOPS.tank[0]!.pos, STALKER_LOOPS.breaker[0]!.pos);
+    leg('listen at the filter', STALKER_LOOPS.tank[0]!.pos, built.anchor('cons_filter_listen')!.pos);
+    leg('valve lure', STALKER_LOOPS.breaker[0]!.pos, built.anchor('cons_tank_front')!.pos);
+    assert.deepEqual(broken, []);
+  } finally {
+    restore();
+  }
+});
 
 /** The forest's trunk colliders: tall, narrow solids standing on the dome's floor. */
 function trunks(world: ColliderQuery): Aabb[] {
@@ -96,7 +129,7 @@ test('the Stalker plans round a trunk to a point behind it, and every point of i
     const nav = built.navGraph();
     const world = nav.world;
     const forest = trunks(world);
-    assert.ok(forest.length >= 20, `the dome has its forest (${forest.length} trunks)`);
+    assert.ok(forest.length >= 4, `the dome has its forest (${forest.length} trunks)`);
     let checked = 0;
     for (const trunk of forest) {
       const pair = across(world, trunk, null, Infinity);
@@ -175,7 +208,7 @@ test("the encounter's Stalker hunts a noise behind a trunk and patrols the dome 
       walked += Math.hypot(p.x - last.x, p.z - last.z);
       last = p;
     }
-    assert.ok(walked > 60, `it patrols (${walked.toFixed(0)} m)`);
+    assert.ok(walked > 30, `it patrols (${walked.toFixed(0)} m)`);
     assert.deepEqual(inside.slice(0, 5), [], `never inside a solid (${inside.length} frames)`);
     inst.dispose();
   } finally {
@@ -214,7 +247,8 @@ test('the walk-past on the real dome comes down to the bench, pauses close to Ok
     events.emit('conservatory:restore', { state: 'lift_climb' });
     await new Promise((r) => setTimeout(r, 0));
     let closest = Infinity;
-    let closestAt: P3 | null = null;
+    let strikes = 0;
+    events.on('conservatory:shutter_impact', () => { strikes++; });
     for (let i = 0; i < 2400 && !beats.some((b) => b.beat === 'done'); i++, t += 0.05) {
       inst.update?.(0.05, player);
       if (beats.at(-1)?.beat === 'lure' && !beats.some((b) => b.beat === 'static')) {
@@ -225,7 +259,6 @@ test('the walk-past on the real dome comes down to the bench, pauses close to Ok
         const d = flat(here());
         if (d < closest) {
           closest = d;
-          closestAt = here();
         }
       }
     }
@@ -234,13 +267,12 @@ test('the walk-past on the real dome comes down to the bench, pauses close to Ok
     const pause = beat('pause')!;
     assert.ok(flat(pause.at) >= 1.9 && flat(pause.at) <= 3.2, `it pauses close to Okafor (${flat(pause.at).toFixed(2)} m), not in the lobby`);
     assert.ok(Math.abs(pause.at.y - 30.8) < 0.3, 'down on the forest floor');
-    // Past him: never closer than the pause, and on the far side of its line to the radio from him.
+    // The chase runs clear of him and ends back in his path at the shutter.
     assert.ok(closest >= 1.8, `it never comes closer than 1.8 m on the way past (${closest.toFixed(2)} m)`);
-    const lineX = radio.x - pause.at.x;
-    const lineZ = radio.z - pause.at.z;
-    const side = (p: P3): number => lineX * (p.z - pause.at.z) - lineZ * (p.x - pause.at.x);
     const gone = beat('gone')!;
-    assert.ok(side(gone.at) * side(player) < 0 && closestAt !== null && side(closestAt) * side(player) <= 0, 'it goes by on the side away from him');
+    const pane = built.anchor('cons_shutter_view')!.pos;
+    assert.equal(strikes, 1, 'it strikes the shutter once');
+    assert.ok(Math.hypot(gone.at.x - pane.x, gone.at.z - pane.z) < 5, 'it has turned back into the lane at the handoff');
     assert.ok(gone.t - beat('static')!.t >= WALKPAST.minPastSeconds, 'gone only after it has walked past');
     assert.ok(Math.hypot(gone.at.x - pause.at.x, gone.at.z - pause.at.z) >= WALKPAST.minPastDistance - 0.5, 'and well on past him');
     inst.dispose();

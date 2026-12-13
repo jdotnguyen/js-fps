@@ -101,6 +101,8 @@ export interface GuidanceDeps {
   };
   ammo: () => Partial<Record<AmmoWeapon, { loaded: number; reserve: number; mag: number }>>;
   addAmmo: (w: AmmoWeapon, n: number) => void;
+  /** False: what dies drops no rounds (default: it may). */
+  dropsAmmo?: () => boolean;
   /** Weapon pickups (ADR-0005 shotgun): false if already carried. */
   giveWeapon?: (w: AmmoWeapon) => boolean;
   /** A copy of a loaded kit prop's model (the gun a weapon pickup shows), or null. */
@@ -218,6 +220,7 @@ export class Guidance {
       heal: d.player.heal,
       ammo: d.ammo,
       addAmmo: d.addAmmo,
+      ...(d.dropsAmmo ? { dropsAmmo: d.dropsAmmo } : {}),
       ...(d.giveWeapon ? { giveWeapon: d.giveWeapon } : {}),
       ...(d.propModel ? { propModel: d.propModel } : {}),
     });

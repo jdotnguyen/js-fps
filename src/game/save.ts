@@ -1,7 +1,8 @@
 import type { KeyValueStore } from '../core/storage.ts';
-import { arr, bool, nullable, num, numRange, obj, oneOf, record, scalar, str, validate, vec3, type Infer } from '../core/validate.ts';
+import { arr, bool, nullable, num, numRange, obj, oneOf, optional, record, scalar, str, validate, vec3, type Infer } from '../core/validate.ts';
 import { DIFFICULTY_IDS } from '../data/types/difficulty.ts';
-import { AMMO_WEAPONS, stockLoadout, weaponsFromFlags } from './loadout.ts';
+import { stockLoadout, weaponsFromFlags } from './loadout.ts';
+import { loadoutShape } from './loadoutShape.ts';
 
 /** Save system (ADR-0016): 3 slots, each with its latest autosave and last manual save. */
 export const SAVE_VERSION = 4;
@@ -28,7 +29,9 @@ const saveShape = {
   /** Map knowledge per level id (ADR-0024): rooms walked and areas revealed. Added in v3. */
   map: record(obj({ seen: arr(str), revealed: arr(str) })),
   /** Weapons held and ammo in each magazine and in reserve (episode-progression spec). Added in v4. */
-  loadout: obj({ weapons: arr(oneOf(AMMO_WEAPONS)), ammo: record(obj({ mag: numRange(0, 999), reserve: numRange(0, 9999) })) }),
+  loadout: obj(loadoutShape),
+  /** Saved inside an act with weapons of its own (`actLoadout.ts`): what is held there, while `loadout` is what is carried. */
+  actLoadout: optional(obj({ act: str, loadout: obj(loadoutShape) })),
   /** Set only on an end-of-episode autosave: the episode that follows (add-episode-select D5). Added in v4. */
   next: nullable(str),
 };

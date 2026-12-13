@@ -4,7 +4,7 @@ import type { Surface } from '../../../actors/player.ts';
 import difficultyJson from '../../../data/difficulty.json' with { type: 'json' };
 import { validateDifficultyTable, type DifficultyId } from '../../../data/types/difficulty.ts';
 import { validate } from '../../../core/validate.ts';
-import { HEARING_RADII, hearingRadius, hearsFootstep, type HearingGait } from './hearing.ts';
+import { HEARING_RADII, carriesTo, hearingRadius, hearsFootstep, type HearingGait } from './hearing.ts';
 
 // conservatory spec "Footstep loudness depends on the floor surface" and "The Stalker's hearing follows the difficulty".
 // Only the orderings are the rule; the radii themselves are tuned in the browser.
@@ -37,6 +37,14 @@ test('the same step carries least on Story and farthest on Survival', () => {
   }
 });
 
+test('no gait on the forest floor is silent, on any difficulty, and a crouch is heard only close by', () => {
+  const table = validate(validateDifficultyTable, difficultyJson, 'difficulty.json');
+  for (const id of ['story', 'standard', 'survival'] as const) {
+    for (const g of GAITS) assert.ok(hearingRadius('soil', g, table[id].stalkerHearing) > 0, `${id}: soil ${g}`);
+  }
+  assert.ok(hearingRadius('soil', 'crouch') <= 2, 'a crouch on soil carries no more than 2 m on Standard');
+});
+
 test('a step is heard inside the scaled radius only, and a landing counts as a sprint', () => {
   const stalker = { x: 0, y: 0, z: 0 };
   const walk = { surface: 'grate' as const, x: 6, y: 0, z: 0, sprint: false };
@@ -44,4 +52,14 @@ test('a step is heard inside the scaled radius only, and a landing counts as a s
   assert.equal(hearsFootstep(walk, stalker, 0.5), false, 'covered by a louder noise');
   assert.equal(hearsFootstep({ ...walk, surface: 'soil' }, stalker), false);
   assert.equal(hearsFootstep({ ...walk, surface: 'soil', landing: true }, stalker), true);
+});
+
+test('a disturbance travels round partitions and never crosses an intervening slab', () => {
+  const ear = { x: 0, y: 27, z: 0 };
+  const step = { x: 2, y: 27, z: 0 };
+  const opening = { direct: () => false, findPath: () => [{ x: 1, y: 27, z: 3 }, step] };
+  assert.equal(carriesTo(step, ear, 3, opening), false);
+  assert.equal(carriesTo(step, ear, 7, opening), true);
+  assert.equal(carriesTo(step, ear, 20, { ...opening, findPath: () => [ear] }), false);
+  assert.equal(carriesTo({ ...step, y: 30.8 }, ear, 20), false);
 });

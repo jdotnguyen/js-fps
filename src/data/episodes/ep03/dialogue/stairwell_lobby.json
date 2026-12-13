@@ -1,0 +1,77 @@
+{
+  "chapter": "stairwell_lobby",
+  "lines": [
+    {
+      "id": "stair_lobby_light",
+      "speaker": "medic",
+      "text": "August, can you get a light on in there?",
+      "emote": "question",
+      "direction": "quiet, concentrating on the monitor, concerned about passengers in a dark lift",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stair_lobby_light.mp3",
+      "minDuration": 2.3,
+      "choices": []
+    },
+    {
+      "id": "stair_lobby_empty",
+      "speaker": "medic",
+      "text": "It's just a bag. Car's empty.",
+      "emote": "neutral",
+      "direction": "a breath of relief after mistaking movement for a trapped passenger",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stair_lobby_empty.mp3",
+      "minDuration": 2.1,
+      "choices": []
+    },
+    {
+      "id": "stair_lobby_car_fault",
+      "speaker": "engineer",
+      "text": "Picture's gone. No weight on the car. It's empty.",
+      "emote": "neutral",
+      "direction": "reading the load gauge to reassure his friend",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stair_lobby_car_fault.mp3",
+      "minDuration": 3.4,
+      "choices": []
+    },
+    {
+      "id": "stair_lobby_alarm_fault",
+      "speaker": "engineer",
+      "text": "Lost the picture. Something's coming straight for the door!",
+      "emote": "urgent",
+      "direction": "alarm rising as he looks from the sensor to the door",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stair_lobby_alarm_fault.mp3",
+      "minDuration": 3.3,
+      "choices": []
+    },
+    {
+      "id": "stair_lobby_wheel",
+      "speaker": "engineer",
+      "text": "Power lock's gone! Tomas, take the right wheel!",
+      "emote": "urgent",
+      "direction": "shout to a colleague across the room after a brutal impact",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stair_lobby_wheel.mp3",
+      "minDuration": 3.2,
+      "choices": []
+    },
+    {
+      "id": "stair_lobby_hold",
+      "speaker": "engineer",
+      "text": "It's holding. Come on, Doc.",
+      "emote": "neutral",
+      "direction": "breathless, allowing himself a little relief. Quiet invitation to follow",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stair_lobby_hold.mp3",
+      "minDuration": 2.4,
+      "choices": []
+    }
+  ]
+}

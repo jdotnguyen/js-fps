@@ -271,6 +271,8 @@ export interface PieceInteraction {
   box: BoxSpec;
   /** Optional hold duration in seconds; omit for tap. */
   hold?: number;
+  /** Hold progress that is kept when the hold is broken (`Interactable.kept`); the piece owns it, to show and to clear. */
+  kept?: { held: number };
   /** Dynamic gate; when false the interact prompt stays hidden and `use` cannot fire. */
   enabled?: () => boolean;
   /** Invoked when the player presses interact (`E`). Receives an event emitter bound to the session EventBus. */

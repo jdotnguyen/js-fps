@@ -105,12 +105,25 @@ async function boot(): Promise<void> {
     readout.textContent = `${previewCamera.label}  |  decks: ${lit}`;
   };
 
+  const reloadAt = (t: number, autoplay: boolean): void => {
+    stopPlayback();
+    const next = new URLSearchParams(params);
+    for (const key of ['shot', 'at', 'view', 'kill', 'autoplay']) next.delete(key);
+    next.set('t', String(t));
+    if (autoplay) next.set('autoplay', '1');
+    location.search = next.toString();
+  };
+
   const api = {
     ready: true,
     shots,
     seek(t: number): void {
       previewCamera = null;
-      if (t < shown) throw new Error(`main stairwell sandbox: times must rise (${t} after ${shown}); reload to go back`);
+      // Rebuild the actor springs, speech and event cursor on backwards jumps.
+      if (t < shown) {
+        reloadAt(t, false);
+        return;
+      }
       shown = t;
       inner.draw(t);
       const shot = [...shots].reverse().find((s) => s.start <= t);
@@ -263,6 +276,8 @@ async function boot(): Promise<void> {
     else next.delete('flashing');
     location.search = next.toString();
   };
+  document.querySelector('#restartFilm')!.addEventListener('click', () => reloadAt(0, true));
+  document.querySelector('#handoff')!.addEventListener('click', () => reloadAt(shots.at(-1)!.start, false));
   picker.addEventListener('change', go);
   into.addEventListener('change', go);
   motion.addEventListener('change', go);

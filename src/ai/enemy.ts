@@ -221,6 +221,11 @@ export class Enemy {
    * without chasing or striking. A stagger still plays. Set it with `setErrand`.
    */
   errand: { goal: THREE.Vector3; speed: number; face?: P3 } | null = null;
+  /**
+   * Held still by a set piece (`EnemyDirector.holdGroup`; ep03-left-outside D8, the risen standing in the dark): no idle
+   * groan, and nobody's target, until it is let go.
+   */
+  still = false;
   /** The R06 hunter's hunt (blade-creature-aggression), or null for every other variant. */
   readonly hunt: HuntState | null;
 

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Episode 3 // Wound stitching sandbox</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #dce6ea; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; user-select: none; }
+      #bar { position: fixed; left: 16px; top: 14px; z-index: 20; display: flex; gap: 6px; font-size: 11px; }
+      #bar button { font: inherit; color: #c7d7df; background: rgb(22 32 39 / 0.85); border: 1px solid rgb(146 172 186 / 0.3); border-radius: 3px; padding: 4px 8px; cursor: pointer; }
+      #bar button[aria-pressed='true'] { border-color: #f0b14b; color: #ffe3ad; }
+      #caption { position: fixed; left: 50%; top: 3.2rem; transform: translateX(-50%); z-index: 20; max-width: 46rem; padding: 0.35rem 0.8rem; background: rgb(0 0 0 / 0.7); font-size: 15px; text-align: center; }
+      #caption:empty { display: none; }
+      #state { position: fixed; right: 16px; top: 14px; z-index: 20; font-size: 11px; color: #7d929c; text-align: right; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <button id="gore" type="button" aria-pressed="false">Reduced gore</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="skip" type="button">Skip</button>
+    </div>
+    <div id="state"></div>
+    <div id="caption"></div>
+    <script type="module" src="/src/sandbox/woundStitchingSandbox.ts"></script>
+  </body>
+</html>

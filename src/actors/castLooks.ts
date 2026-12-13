@@ -203,6 +203,26 @@ const NAMED: Record<string, CastLook> = {
     },
   },
   /**
+   * Mina Castell, Hale's assistant, and Elias, the operations analyst (openspec ep03-left-outside D10): Episode 1's front
+   * desk `assistant` and admin hall `exec_1`, named. They keep those two's seeds and bodies, so they are the same people.
+   */
+  mina: {
+    seed: 'crew:assistant',
+    profile: 'mina',
+    model: 'assistant',
+    outfit: 'crew',
+    gender: 'f',
+    look: { outfitColors: { suit: '#3a3d44', over: '#8b8f96' } },
+  },
+  elias: {
+    seed: 'crew:exec_1',
+    profile: 'elias',
+    model: 'botanist2',
+    outfit: 'crew',
+    gender: 'm',
+    look: { outfitColors: { suit: '#2a2c31', over: '#3b3e46', coat: true, boots: '#101012' } },
+  },
+  /**
    * Neil Ashby, the Freight Storage scientist the Stalker drags off by the ankle (Episode 2; stalker-motion-and-kills D10): he
    * crawls, and is dragged face down (ep02-freight-storage design 11). A cast look on the rigged "scientist" crew body, so his clips (data/cast/freight_sci_a)
    * play on him alone. `outfit`/`look` below (a lab coat) only apply if it fails to load.

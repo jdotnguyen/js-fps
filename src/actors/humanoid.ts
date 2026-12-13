@@ -33,7 +33,8 @@ import { footprintOf } from './separation.ts';
 import { heldGripFor, type HeldGrip, type SolvedItem } from './heldGrip.ts';
 import { ManualCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import { contactBodies, type ContactSample } from '../render/contactShadows.ts';
-import { gripFrameFor, HELD_GRIP_RADIUS, heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
+import { bandageGeometry, bandageMaterial } from './bandage.ts';
+import { gripFrameFor, HELD_GRIP_RADIUS,heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
 import { isCarryPose, PistolSupport } from './pistolSupport.ts';
 import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP, ARM_AIM_EASE, MUZZLE_FLASH_TIME, pistolParts, SLIDE_CYCLE, slideOffset, type HeldPistolParts } from './squadPistol.ts';
 import { settleUprightTurn, Spring1D, stepUprightTurn, type UprightTurnState } from './springs.ts';
@@ -596,6 +597,43 @@ export class Humanoid {
     }
     this.handProps[side] = object;
     if (object) this.bones[side === 'R' ? 'hand_R' : 'hand_L'].add(object);
+  }
+
+  /** The dressing on the right upper arm (actors/bandage.ts), and whether this body had no sleeve to fit one to. */
+  private bandage: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null;
+  private bandageFailed = false;
+
+  /** Put the gauze round the right upper arm, or take it off (freeing it). Safe to call every step. */
+  setBandage(on: boolean): void {
+    if (on === (this.bandage !== null)) return;
+    if (this.bandage) {
+      this.bandage.removeFromParent();
+      this.bandage.geometry.dispose();
+      this.bandage.material.map?.dispose();
+      this.bandage.material.dispose();
+      this.bandage = null;
+      return;
+    }
+    const body = this.meshes[0];
+    const joint = this.boneIndex.get('upperArm_R');
+    const shoulder = this.bindJoint.get('upperArm_R');
+    const elbow = this.bindJoint.get('foreArm_R');
+    const chest = this.bindJoint.get('chest');
+    if (this.bodyDisposed || this.bandageFailed || !body || joint === undefined || !shoulder || !elbow || !chest) return;
+    const outward = new THREE.Vector3(Math.sign(shoulder.x - chest.x) || 1, 0, 0);
+    const geometry = bandageGeometry(this.meshes.map((m) => m.geometry), joint, shoulder, elbow, outward);
+    if (!geometry) {
+      this.bandageFailed = true;
+      return;
+    }
+    const mesh = new THREE.SkinnedMesh(geometry, bandageMaterial(this.ctx.gore.mode !== 'reduced'));
+    mesh.name = `${this.group.name}:bandage`;
+    mesh.receiveShadow = true;
+    mesh.boundingSphere = body.boundingSphere!.clone();
+    mesh.layers.mask = body.layers.mask;
+    mesh.bind(body.skeleton, body.bindMatrix);
+    this.group.add(mesh);
+    this.bandage = mesh;
   }
 
   /** What `setCarried` put in that hand. */
@@ -2667,6 +2705,7 @@ export class Humanoid {
 
   /** Everything `dispose` frees except the materials, which are handed back still alive. */
   releaseAllButMaterials(): THREE.MeshStandardMaterial[] {
+    this.setBandage(false);
     this.bodyDisposed = true;
     bladeBodies.delete(this);
     this.unregisterCaster();

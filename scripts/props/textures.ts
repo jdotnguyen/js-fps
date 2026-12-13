@@ -129,8 +129,10 @@ export function processTextures(
         material.setMetallicRoughnessTexture(null);
         material.setOcclusionTexture(null);
       }
-      // Other texture slots (emissive, extension maps) are not part of the kit contract.
+      // Other texture slots (emissive, extension maps) are not part of the kit contract. The emissive factor goes with
+      // its map: left behind without it, a factor of 1 lights the whole material white (a recorder's reels, a cooler).
       material.setEmissiveTexture(null);
+      material.setEmissiveFactor([0, 0, 0]);
     }
     if (count) doc.createExtension(EXTTextureWebP).setRequired(true);
     for (const ext of doc.getRoot().listExtensionsUsed()) {

@@ -15,13 +15,19 @@ import type { SetPiece, SetPieceInstance, SetPieceLevel } from './types.ts';
  *   it has been said (ep03-relay-finale-polish D2).
  * - `stalker_breach`: once Okafor's Halcyon line is finished, Hale's panic line starts, the vent above the north ocean
  *   window bursts, the charred Stalker drops behind Hale and strikes the window through `hairline` -> `cracked` ->
- *   `critical`. The pane holds until Hale's line has been said.
+ *   `critical`. The pane holds until Hale's line has been said, and then until Mina has answered him from the gallery
+ *   (ep03-left-outside D10): he turns to her at the glass as she does.
  * - `flooding`: the ocean pane bursts, spray and rising standing water fill the sealed booth and trip the flood
  *   interlock, unlocking the Relay Console.
  * - `relay_ready`: post-flood stillness; the player operates `relay_signal_console` (Signal Lock).
  * - `buoy_launched` -> `complete`: `signal:completed` releases the buoy from its cradle; the closing exchange is said line
- *   after line, Giles takes up the camera watch, the surface static plays out and `relay:finished` hands off to the
- *   ambient credits.
+ *   after line, Giles takes up the camera watch, Okafor gives Mina his notebook and she takes the chair beside Giles,
+ *   the surface static plays out and `relay:finished` hands off to the ambient credits once she is sitting (or has had
+ *   long enough to).
+ *
+ * Mina (ep03-left-outside D10) follows the scene through `relay:mina` beats the session turns into NPC commands: she comes
+ * into the gallery behind Okafor and stands where Hale can see her, answers him, crosses to Okafor as the buoy rises and
+ * takes the chair at the cameras. Her seat is answered with `relay:mina_seated` and a token, as lines are.
  *
  * Hale is a level NPC on his cast rig (H02's `npcs`), acted through `relay:hale` beats the session turns into NPC
  * commands. Lines are asked for with `relay:bark` and a token; the session answers `relay:line_done` with the same token
@@ -50,10 +56,25 @@ export type HaleBeat =
   | 'vent'
   /** At the partition glass, reaching toward Okafor. */
   | 'appeal'
+  /** Still at the glass, his eyes on Mina as she answers him (ep03-left-outside D10). */
+  | 'mina'
   /** Driven back by the flood. */
   | 'swept'
   /** Under the water: gone from the scene. */
   | 'gone';
+
+/** What Mina is doing in the relay (ep03-left-outside D10), for the session to act on her body. */
+export type MinaBeat =
+  /** In the gallery, a few steps from the partition, where Hale can see her. */
+  | 'gallery'
+  /** Turned to Hale at the glass as she answers him. */
+  | 'answer'
+  /** Across to Okafor as the buoy rises. */
+  | 'to_okafor'
+  /** Okafor's notebook in her hand. */
+  | 'notebook'
+  /** In the chair beside Giles at the cameras, writing in the notebook. */
+  | 'cameras';
 
 export interface RelaySoundCue {
   sound: SoundName;
@@ -84,6 +105,10 @@ declare module '../../core/events.ts' {
     'relay:hale': { beat: HaleBeat; instant?: boolean };
     /** Giles goes to the console bench (`console`) or takes the camera watch (`cameras`). */
     'relay:giles': { beat: 'console' | 'cameras'; instant?: boolean };
+    /** Mina's beat; `cameras` with a `token` is answered by `relay:mina_seated` once she is sitting. */
+    'relay:mina': { beat: MinaBeat; instant?: boolean; token?: number };
+    /** Mina asked to sit with `token` is in her chair (or will not get there). */
+    'relay:mina_seated': { token: number };
     /** The vent grille above the booth's ocean window is blown out (`open`) or in place. */
     'relay:vent': { open: boolean; instant?: boolean };
     /** Hale's departure display: the Halcyon's berth on hold, or its departure denied. */
@@ -115,6 +140,16 @@ const CHARRED_WINDOW: P3 = { x: 12.9, y: 32.0, z: -109.05 };
 export const OCEAN_WINDOW_POS: P3 = { x: 12.4, y: 33.4, z: -109.6 };
 /** The buoy's cradle outside the gallery's north launch window. */
 export const BUOY_POS: P3 = { x: 3.0, y: 33.5, z: -113.5 };
+/**
+ * Mina's mark in the gallery (H01's `relay_mina_glass`; ep03-rootworks-to-relay D5, plate 08): at the dry talkback on the
+ * partition sill (`relay_gallery_intercom`), across the glass from where Hale comes to beg, a little north of him so the
+ * gallery door sees her face and his hand side by side, the failing ocean pane between them.
+ */
+export const MINA_GLASS: P3 = { x: 9.35, y: 32.0, z: -105.75 };
+/** Mina's chair at the cameras, beside Giles's (H01's `relay_mina_cctv`). */
+export const MINA_CCTV: P3 = { x: -0.4, y: 32.0, z: -105.1 };
+/** Her head's height above the floor, where Hale looks as she answers. */
+export const MINA_EYE = 1.55;
 
 /**
  * The climax's staging points and the room each must lie in (ep03-conservatory-overhaul D1: they moved 32 m north
@@ -132,6 +167,8 @@ export const RELAY_STAGING: readonly { id: string; room: string | null; pos: P3 
   { id: 'charred_window', room: BOOTH_ROOM, pos: CHARRED_WINDOW },
   { id: 'skybridge_groan', room: 'B01_skybridge', pos: { x: 4.0, y: 34.0, z: -86.0 } },
   { id: 'interlock_release', room: GALLERY_ROOM, pos: { x: 9.6, y: 33.2, z: -101.9 } },
+  { id: 'mina_glass', room: GALLERY_ROOM, pos: MINA_GLASS },
+  { id: 'mina_cctv', room: GALLERY_ROOM, pos: MINA_CCTV },
   { id: 'buoy', room: null, pos: BUOY_POS },
 ];
 
@@ -146,8 +183,13 @@ export const HALE_PATH: readonly P3[] = [HALE_STAND, HALE_GLASS, HALE_SWEPT];
 export const CONFRONTATION_LINES = ['relay_hale_01', 'relay_okafor_01', 'relay_hale_02', 'relay_okafor_02'] as const;
 /** Hale's panic, said as the Stalker comes: the pane holds until it is finished. */
 export const PANIC_LINE = 'relay_hale_03';
-/** The closing exchange after the buoy leaves its cradle. */
-export const ENDING_LINES = ['relay_okafor_03', 'relay_giles_03'] as const;
+/** Mina's answer to his begging (ep03-left-outside D10): the pane holds until it is finished too. */
+export const MINA_LINE = 'relay_mina_paused';
+/**
+ * The closing exchange after the buoy leaves its cradle: Okafor and Giles, then Okafor's notebook to Mina and her answer
+ * (ep03-left-outside D10).
+ */
+export const ENDING_LINES = ['relay_okafor_03', 'relay_giles_03', 'relay_okafor_notebook', 'relay_mina_names'] as const;
 
 /** Seconds after entering the gallery before Hale speaks. */
 export const CONFRONTATION_LEAD = 0.4;
@@ -166,6 +208,10 @@ export const FLOOD_DURATION = 4.2;
 export const ENDING_LEAD = 1.4;
 /** Surface static after the last closing line, before the credits. */
 export const ENDING_STATIC_HOLD = 3.0;
+/** The move completes when the sit blend starts. Leave a moment for her to settle and write. */
+const NOTEBOOK_HOLD = 2.4;
+/** The credits wait for Mina to sit at the cameras no longer than this after the static starts, wherever she is. */
+export const MINA_SEAT_LIMIT = 12;
 export const BOOTH_DRY_WATER_Y = 31.85;
 export const BOOTH_FLOODED_WATER_Y = 35.8;
 
@@ -265,7 +311,14 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
       let breachStage = 0;
       let breachBeat = 0;
       let panicSaid = false;
+      /** Seconds from Hale's panic being said to Mina answering; null until it is said. */
+      let minaDelay: number | null = null;
+      let minaAsked = false;
+      let minaSaid = false;
       let staticAt: number | null = null;
+      /** The token Mina's seat at the cameras is waited on with, and whether she is sitting. */
+      let seatToken: number | null = null;
+      let seatedAt: number | null = null;
       let waterDisturbTimer = 0;
 
       let tokens = 0;
@@ -336,6 +389,10 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
 
       const hale = (beat: HaleBeat, instant = false): void => {
         level.events.emit('relay:hale', { beat, ...(instant ? { instant } : {}) });
+      };
+
+      const mina = (beat: MinaBeat, instant = false, token?: number): void => {
+        level.events.emit('relay:mina', { beat, ...(instant ? { instant } : {}), ...(token !== undefined ? { token } : {}) });
       };
 
       /** Ask for a line the scene waits on. */
@@ -412,7 +469,12 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
         breachStage = 0;
         breachBeat = 0;
         panicSaid = false;
+        minaDelay = null;
+        minaAsked = false;
+        minaSaid = false;
         staticAt = null;
+        seatToken = null;
+        seatedAt = null;
         waterDisturbTimer = 0;
         // Whatever line was waited on is forgotten: its late answer carries a token nobody waits for.
         pending = null;
@@ -443,6 +505,8 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
         lineIndex = 0;
         lineDelay = CONFRONTATION_LEAD;
         hale('intercom', silent);
+        // Mina comes in behind Okafor and stands where Hale can see her; restored, she is already there.
+        mina('gallery', silent);
         enterState('hale_confrontation', silent);
       };
 
@@ -461,6 +525,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
           setBoothFloodedInstant();
           level.events.emit('relay:console_state', { status: 'ready' });
           level.events.emit('relay:giles', { beat: 'console', instant: true });
+          mina('gallery', true);
           enterState('relay_ready', true);
           return;
         }
@@ -468,6 +533,8 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
         level.events.emit('relay:console_state', { status: 'flushed' });
         level.events.emit('relay:buoy_launch', { instant: true });
         level.events.emit('relay:giles', { beat: 'cameras', instant: true });
+        mina('notebook', true);
+        mina('cameras', true);
         enterState(p.state, true);
       };
 
@@ -476,7 +543,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
           if (state !== 'skybridge') return;
           emitSound('hullGroan', { x: 4.0, y: 34.0, z: -86.0 }, 0.78, 0.86);
           level.events.emit('relay:shake', { intensity: 0.018, duration: 1.1 });
-          level.events.emit('relay:bark', { id: 'relay_giles_01' });
+          // The welder exchange now starts on these first steps across the glass.
           level.events.emit('checkpoint:reached' as never, { id: 'cp_skybridge_entry', label: 'Ocean Glass Skybridge' } as never);
         }),
         level.events.on('relay:gallery_entered', () => {
@@ -488,12 +555,17 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
           if (!pending || pending.token !== token || pending.id !== id || pending.doneAt !== null) return;
           pending.doneAt = pending.t + Math.max(0, after ?? 0);
         }),
+        level.events.on('relay:mina_seated', ({ token }) => {
+          if (seatToken !== null && token === seatToken && seatedAt === null) seatedAt = stateTimer;
+        }),
         level.events.on('signal:completed', (payload) => {
           if (payload.lockId !== 'relay_tokyo_hold' || state !== 'relay_ready') return;
           lineIndex = 0;
           lineDelay = ENDING_LEAD;
           pending = null;
           staticAt = null;
+          seatToken = null;
+          seatedAt = null;
           level.events.emit('relay:console_state', { status: 'flushed' });
           level.events.emit('relay:buoy_launch', { instant: false });
           emitSound('archPass', BUOY_POS, 0.9, 0.82);
@@ -556,13 +628,18 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
         else if (id === 'relay_okafor_02') {
           level.events.emit('relay:departure', { denied: true });
           hale('denial');
-        } else if (id === 'relay_giles_03') level.events.emit('relay:giles', { beat: 'cameras' });
+        } else if (id === 'relay_okafor_03') mina('to_okafor');
+        else if (id === 'relay_giles_03') level.events.emit('relay:giles', { beat: 'cameras' });
+        else if (id === 'relay_okafor_notebook') mina('notebook');
       };
 
       const startBreach = (): void => {
         breachStage = 0;
         breachBeat = 0;
         panicSaid = false;
+        minaDelay = null;
+        minaAsked = false;
+        minaSaid = false;
         stalkerPos.set(STALKER_ENTRY.x, STALKER_ENTRY.y, STALKER_ENTRY.z);
         stalkerDrop = 2.4;
         stalkerYaw = -Math.PI / 2;
@@ -619,6 +696,20 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
               panicSaid = true;
               pending = null;
             }
+            // He has begged for the booth to be opened and has come to the glass: Mina answers him, and he looks at her
+            // while she does. (His move to the glass turns his eyes to Okafor, so she never answers before it.)
+            if (panicSaid && !minaAsked && breachBeat >= 2) {
+              minaDelay = (minaDelay ?? LINE_GAP) - dt;
+              if (minaDelay <= 0) {
+                minaAsked = true;
+                hale('mina');
+                mina('answer');
+                sayAndWait(MINA_LINE);
+              }
+            } else if (minaAsked && !minaSaid && lineSaid()) {
+              minaSaid = true;
+              pending = null;
+            }
             if (breachBeat === 0 && stateTimer >= VENT_BURST_AT) {
               breachBeat = 1;
               level.events.emit('relay:vent', { open: true });
@@ -657,7 +748,7 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
               emitSound('hullGroan', OCEAN_WINDOW_POS, 1.0, 1.2);
               level.setLight?.('hale_booth_l1', 'failing', '#c8e6f6', 0.8);
               level.events.emit('relay:shake', { intensity: 0.055, duration: 0.65 });
-            } else if (breachStage === 3 && stateTimer >= BREACH_MIN_DURATION && panicSaid) {
+            } else if (breachStage === 3 && stateTimer >= BREACH_MIN_DURATION && minaSaid) {
               burstPane();
             }
             return;
@@ -719,10 +810,16 @@ export function createRelayClimax(opts: RelayClimaxOptions = {}): SetPiece {
               if (runLines(ENDING_LINES, dt)) {
                 staticAt = stateTimer;
                 emitSound('conservatoryRadioStatic', BUOY_POS, 0.5, 0.9);
+                // Mina takes the chair beside Giles with the notebook; the credits find her there.
+                seatToken = ++tokens;
+                seatedAt = null;
+                mina('cameras', false, seatToken);
               }
               return;
             }
-            if (stateTimer - staticAt >= ENDING_STATIC_HOLD) {
+            const held = stateTimer - staticAt;
+            const writing = seatedAt !== null && stateTimer - seatedAt >= NOTEBOOK_HOLD;
+            if (held >= ENDING_STATIC_HOLD && (writing || held >= MINA_SEAT_LIMIT)) {
               enterState('complete');
               level.events.emit('relay:finished', {});
             }

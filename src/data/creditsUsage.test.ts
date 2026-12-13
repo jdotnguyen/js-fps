@@ -103,16 +103,14 @@ const NOT_SHOWN: Readonly<Record<string, readonly CodeLoad[]>> = {
       'assets/models/infected/necromorph_crowd.glb',
       'assets/models/infected/gamechar.glb',
       'assets/models/infected/necromorph_slasher.glb',
-    ].map((file) => ({ file, reason: 'a resident infected body (residentModelIds); Episode 3 spawns only the Stalker' })),
+    ].map((file) => ({ file, reason: "a resident infected body (residentModelIds); Episode 3's risen are the Signals staff in their own bodies" })),
     ...[
       'assets/models/squad/priya.glb',
       'assets/models/squad/sung.glb',
       'assets/models/squad/ruiz.glb',
       'assets/models/squad/bram.glb',
     ].map((file) => ({ file, reason: 'a resident cast body (residentModelIds); Episode 3 never places this character' })),
-    { file: 'assets/models/weapons/pistol.glb', reason: "Jay's first-person pistol: Episode 3 plays unarmed as Dr. Okafor" },
-    { file: 'assets/models/weapons/shotgun.glb', reason: "Jay's first-person shotgun: Episode 3 plays unarmed as Dr. Okafor" },
-    { file: 'assets/models/weapons/squad_pistol.glb', reason: 'Squad sidearm: Episode 3 is unarmed survival stealth with no gunplay' },
+    { file: 'assets/models/weapons/shotgun.glb', reason: "Jay's first-person shotgun: Episode 3 gives Dr. Okafor a pistol and nothing else" },
     { file: 'assets/models/vehicles/kilo_submarine.glb', reason: 'Supply submarine preloaded every session; Episode 3 takes place entirely on the upper decks' },
   ],
 };
@@ -220,7 +218,8 @@ function resolveLoads(ep: EpisodeSources, t: Tables): { files: Map<string, strin
       for (const p of room.pieces ?? []) kit(p.kit, `${at} piece`);
       for (const p of room.props ?? []) kit(p.kit, `${at} prop`);
       for (const s of room.spawns ?? []) {
-        if (s.look) {
+        if (s.model && t.bodies[s.model]) body(s.model, `${at} spawn ${s.id}`);
+        else if (s.look) {
           const model = castSpec(s.look, s.id).model;
           if (model) body(model, `${at} spawn ${s.id} look "${s.look}"`);
         }

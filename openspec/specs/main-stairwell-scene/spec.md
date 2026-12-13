@@ -4,27 +4,35 @@
 
 Defines Episode 3's opening 3D cutscene (`main_stairwell`): August Giles and Dr. Tomas Okafor on the Main Stairwell
 lower landing during the tail end of Episode 2's `R16a` radio call, bridging the parallel timeline into their climb
-toward the Surface Relay as the Vault A Stalker reaches their sealed stairwell door.
+toward the Surface Relay. Giles asks for a passenger check. The player then discovers the threat at the desk.
 
 ## Requirements
 
 ### Requirement: It is Episode 3's opening cinematic
-Episode 3's manifest SHALL name Main Stairwell (`main_stairwell`) as its opening cinematic (`opening-cinematic`). It
-SHALL play after Episode 3's cold open on New Game and last about 50–55 s from its first picture to the cut to black.
+
+Episode 3's manifest SHALL name `main_stairwell` as its opening cinematic. On a playable New Game it SHALL follow Meridian's cold open, run about 30–35 seconds from first picture to cut, and fade into the lift investigation under the shared opening-cinematic rules.
 
 #### Scenario: Episode 3 new game
-- **WHEN** a new game of Episode 3 starts from the episode list and its cold open ends
-- **THEN** Main Stairwell plays, then the game fades into play
+- **WHEN** Episode 3's cold open ends on New Game
+- **THEN** Main Stairwell plays and hands control to Okafor in the quiet lobby with the surveillance desk ready
 
 ### Requirement: Setting and staging on the stairwell landing
-Every main-camera shot SHALL stay on the Deck 1 lobby (`12 m x 12 m`) of the canonical 8-deck open-grate switchback
-tower (`src/world/stairwellTower.ts`). The lobby SHALL show always-closed `LIFT 01` doors beneath
-`MAIN STAIRWELL · DECK 1`, rising open-grate stairs beside a 32 m shaft, angled down-and-across dynamic lights, a
-sealed pressure door with red beacon, and a wall surveillance terminal, with Giles and Okafor in their cast bodies.
+
+The film SHALL stay in the expanded Deck 1 industrial lobby shared with play. Angled lighting SHALL establish the signed, closed LIFT 01, its service panel, surveillance desk, sealed pressure door with inactive beacon and the tall open-grate stairwell. Giles and Okafor SHALL appear in their cast bodies and work with the objects around them.
+
+The establishing view SHALL use The Lift Lobby as its reference for the weathered lift surround, deck numeral, warm service panel, overhead utilities, damp floor and contrasting yellow-railed flights.
+
+#### Scenario: Opening composition
+- **WHEN** the establishing shot frames Giles at the lift and Okafor on the stair
+- **THEN** both performances SHALL be visible together without a column, cabinet or lamp obscuring either face, and the cut to play SHALL preserve their surroundings
+
+#### Scenario: Reviewing the shared lobby
+- **WHEN** comparing the wide shot with the first-person view from the landing
+- **THEN** both show the same industrial finishes and light sources, with distinct lift, desk and stair silhouettes
 
 #### Scenario: Opening frame establishes the landing
-- **WHEN** the cinematic fades in from black
-- **THEN** Giles and Okafor are in the Deck 1 lobby with the always-closed `LIFT 01` doors, the 8-deck open metal-grate switchback stairs, the sealed pressure door, and the wall surveillance terminal readable in the environment
+- **WHEN** the opening plays in `sandbox/main-stairwell.html`
+- **THEN** Giles works at the open lift panel while a seated Okafor finishes the call, and the shots establish the desk, door and climb in relation to the two men
 
 ### Requirement: Context overlap with Episode 2's platform call
 The scene SHALL open by overlapping the last three lines of Episode 2's `R16a` call, reusing their existing plain VO
@@ -36,70 +44,46 @@ animation before switching off and pocketing the radio.
 - **WHEN** the opening overlap plays
 - **THEN** Jay and Heins sound filtered through Okafor's handheld radio, Okafor speaks live on stage with jaw movement, and the radio drops to static after Heins's line
 
-### Requirement: Giles leads the climb and they misread the rumble
-Once the radio drops, Giles SHALL lay out the six-deck climb past the dead lift up through the upper dome to the surface
-relay, and Okafor SHALL resolve to climb rather than wait on TAG. A low rumble and subtle shake SHALL then roll through
-the stairwell, which Giles dismisses as the concourse creature behind hull steel and Okafor counters with Lab B. Neither
-SHALL mention Hale as alive at the relay or name the bloom.
-
-#### Scenario: Misdirection before the reveal
-- **WHEN** the low rumble and subtle shake play
-- **THEN** Giles dismisses the threat as the creature back in the concourse behind four inches of steel, dust sifts from above, and Okafor replies that four inches was not enough in Lab B
-
-### Requirement: Motion-alert chirp and live Stalker CCTV reveal
-Immediately after Okafor's Lab B line, the wall terminal SHALL chirp with a red motion alert, drawing both characters'
-eyes. The scene SHALL cut to a sharp close-up of the terminal's live CCTV monitor showing the real 3D Vault A Stalker
-charging down the approach corridor toward the camera, paired with a dread stinger, and Giles SHALL realize it is not
-the concourse creature.
-
-#### Scenario: Surveillance reveal on the monitor
-- **WHEN** the terminal chirps and the camera cuts to the monitor
-- **THEN** the screen glow shifts to red alert, the live CCTV feed clearly shows the lean Vault A Stalker charging toward the stairwell door, and Giles states it is not the big one
-
-### Requirement: Pressure-door slam, PA integrity warning, and launch into play
-Right after Giles's line, a heavy metallic slam SHALL jolt the pressure door with dust, a muffled Stalker roar, and the
-overhead red beacon. The Station PA SHALL then calmly announce 80% stairwell bulkhead integrity in passive voice while
-the terminal displays 80%. A second slam SHALL land as Giles orders Okafor up the stairs, followed by a hard cut to
-black whose sound tail finishes within 4 s before fading into play.
-
-#### Scenario: Door slam and percentage countdown setup
-- **WHEN** the Stalker hits the sealed pressure door
-- **THEN** the impact jolts the landing, the overhead beacon activates, the Station PA calmly announces 80% bulkhead integrity, a second slam lands, Giles orders Okafor up the stairs, and the scene cuts hard to black
-
 ### Requirement: Filmic framing and depth of field
-The scene SHALL cut among distinct framings without repeating a framing across a cut or cutting within 0.6 s before a
-spoken line starts. Character shots SHALL use shallow depth of field keeping the speaker sharp, while the surveillance
-monitor close-up SHALL keep the screen sharp and legible.
+
+The film SHALL use distinct framings across cuts, avoid cutting in the 0.6 seconds before a spoken line starts and keep speaking faces and the subject of close work sharp with selective focus. The final composition SHALL orient the player to the desk.
 
 #### Scenario: Distinct framings and monitor clarity
-- **WHEN** the scene cuts from a character shot to the surveillance terminal close-up
-- **THEN** the framing changes cleanly without cutting just before a line, and the terminal feed and status readout are sharp
+- **WHEN** reviewing the panel work and final shot in `sandbox/main-stairwell.html`
+- **THEN** the hands, faces and newly lit desk are readable as attention passes between them, with no shot revealing the creature
 
 ### Requirement: Reduced motion and reduced flashing
-With reduced motion on, camera slides, pans, and impact jolts SHALL be suppressed while holding each shot's final
-framing and keeping actor animation, focus, and lighting cues active. With reduced flashing on, the overhead beacon and
-lift light SHALL hold steady without strobing or rapid flicker.
+
+With reduced motion, each shot SHALL hold its final framing while focus, performances and lighting cues continue. With reduced flashing the lift fault light and monitor SHALL change steadily without strobing.
 
 #### Scenario: Reduced motion and reduced flashing
-- **WHEN** reduced motion and reduced flashing are enabled
-- **THEN** camera slides, pans, and impact jolts do not move the camera, and no beacon or lift light flickers or strobes
+- **WHEN** both settings are enabled in `sandbox/main-stairwell.html`
+- **THEN** the camera stays fixed within shots, the lift light and desk remain comfortable to view, and both actors finish their actions
 
 ### Requirement: Sound mix and subtitles
-Stairwell ambience (hull pressure groans, subtle drips, faint lift hum) SHALL run underneath the scene so no beat falls
-dead before the final cut. Dialogue SHALL remain intelligible over ambience, impacts, and stingers at default volumes.
-With subtitles on, every spoken line SHALL show its speaker's subtitle name, and radio lines from Jay and Heins SHALL be
-distinguishable as radio traffic.
+
+Hull pressure, drips and faint lift hum SHALL carry the film through the radio dropout. Speech SHALL remain clear over tools and ambience at default volumes. Subtitles SHALL identify each speaker and distinguish radio traffic from speech in the room.
 
 #### Scenario: Dialogue intelligibility
-- **WHEN** the scene plays at default audio volumes with subtitles on
-- **THEN** every line from Jay, Okafor, Heins, Giles, and Station PA is clearly audible and subtitled in sync with its audio
+- **WHEN** the film plays in `sandbox/main-stairwell.html` with subtitles and default volumes
+- **THEN** Jay and Heins are clearly heard and captioned over radio, Giles and Okafor sound local, and the panel work leaves their words intelligible
 
 ### Requirement: Standalone sandbox review page
-A standalone sandbox page (`sandbox/main-stairwell.html`) SHALL play Main Stairwell on its own, from the start or from
-any chosen shot, with controls for shot scrubbing, reduced motion, reduced flashing, an 8-deck look-up preview, a Deck 5
-look-down preview, and a floor-by-floor deck lighting blackout demo (`D1 -> D8`), without requiring a save slot or a
-playable Episode 3 level.
+
+`sandbox/main-stairwell.html` SHALL support playback from the start or any remaining shot, scrubbing, reduced motion and flashing, the eight-deck look-up, Deck 5 look-down and D1 through D8 blackout previews without a save slot or playable episode.
 
 #### Scenario: Reviewing shots in the sandbox
-- **WHEN** a developer opens `sandbox/main-stairwell.html`, selects the surveillance monitor shot, and plays from there
-- **THEN** the cinematic plays from that shot with its live Stalker CCTV feed, audio, and subtitles
+- **WHEN** a reviewer seeks directly to the desk handoff and then replays the film
+- **THEN** each shot has the correct radio, panel, monitor, actors, sound and subtitles for its time and the tower previews still work
+
+### Requirement: The film ends on a request to check for passengers
+
+Giles SHALL bring the monitor online while the lift remains stuck between Decks 2 and 3. Okafor SHALL ask whether anyone is inside, get to his feet and turn towards the desk at Giles's request. The film SHALL end before the motion alert, Stalker reveal, impact or emergency instructions. Neither man SHALL name the bloom or establish Hale's whereabouts.
+
+#### Scenario: The last shot gives the player a job
+- **WHEN** the radio fades out in `sandbox/main-stairwell.html`
+- **THEN** the men turn their attention to the car, the desk wakes and the film cuts to black with the door intact and no countdown
+
+#### Scenario: The opening can be skipped
+- **WHEN** the player finishes or skips the cinematic, or its assets fail to load
+- **THEN** the playable lobby starts at the same investigation objective with Giles at the lift and the powered desk available, with no threat beat consumed

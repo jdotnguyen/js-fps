@@ -562,3 +562,24 @@ radio call at the train"). The decisions below are Proposed: the wording is for 
   Three are aboard and it says four, as Kessler knocked three times and it knocked four.
 - **Story commitments** [Decided]: Jay, Heins and Giles survive until the harbour; Okafor seals the *Halcyon*'s hatch from
   the station side; whatever is in her hull survives Episode 6; Nick Cousineau meets her at the berth.
+
+## Amendment (2026-12-10, ep03-left-outside: Mina Castell and Elias)
+
+- **Who they are** [Decided]: Episode 1's unnamed assistant (`crew_assistant`) and Admin Office analyst (`crew_exec_1`)
+  are the same two people, named here for the first time. Episode 1 keeps its "Crew" subtitles.
+- **Mina Castell** [Decided]: Hale's assistant, 30s, two Ls. She hides behind office politeness and drops it by stages:
+  she greets Okafor in a waiting room full of dead as if he had an appointment. Hale walked his nine staff to the bridge,
+  asked them to wait and shut the door on them; it caught her in the side. She says nothing about him that is unkind. She
+  shuts a drawer or squares a stack of papers as she passes. No hints and no combat lines: those are Giles's. From Elias's
+  death to the bridge she does not speak.
+- **Elias** [Decided]: her friend from the front office, dry and warm. He says he is "just tired" and sends Okafor to her
+  first. He dies in his chair behind Okafor while Mina is being stitched, and gets up. Giles finishes it if Okafor cannot.
+- **The welder** [Decided]: Okafor's story outside Hale's door. After a fire on an oil platform he left a young welder
+  with no mark on him until last; he was bleeding inside and died on the deck, ten feet away. Told here and nowhere
+  earlier, because it would give Elias away.
+- **Giles at the lock** [Decided]: he talks to it as he would to his daughter Mara. He never says he is afraid, and Okafor
+  never says he cares.
+- **The thing in the duct** [Open]: something heavy crosses over the bridge towards the relay while they talk. Giles says
+  "Hull's settling." Nobody says what it was.
+- **Still to come**: Mina in Hale's scene and in the ending, on the version of the relay that `ep03-relay-finale-polish`
+  makes.

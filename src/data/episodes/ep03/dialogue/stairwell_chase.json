@@ -2,6 +2,30 @@
   "chapter": "stairwell_chase",
   "lines": [
     {
+      "id": "climb_giles_01",
+      "speaker": "engineer",
+      "text": "When we get up there, I'm putting in for a desk job.",
+      "emote": "neutral",
+      "direction": "Walking upstairs alongside a colleague, quietly catching your breath, with a hint of dry humour on desk job.",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/climb_giles_01.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "climb_okafor_01",
+      "speaker": "medic",
+      "text": "Take the stairs to Personnel.",
+      "emote": "neutral",
+      "direction": "An understated deadpan reply to a friend's joke, slightly out of breath as you both climb.",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/climb_okafor_01.mp3",
+      "minDuration": 2,
+      "choices": []
+    },
+    {
       "id": "chase_giles_01",
       "speaker": "engineer",
       "text": "It's through the door! It just took out the lower breakers—climb, Tomas!",
@@ -107,6 +131,42 @@
       "priority": "story",
       "audio": "assets/vo/chase_pa_breach.mp3",
       "minDuration": 3.3,
+      "choices": []
+    },
+    {
+      "id": "stairwell_giles_02",
+      "speaker": "engineer",
+      "text": "Relax, Doc. Big bastard's still tearing up the concourse. Four inches of hull steel between it and us.",
+      "emote": "neutral",
+      "direction": "waving off a distant rumble with dry, weathered nervous humour; gravelly and reassuring",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_giles_02.mp3",
+      "minDuration": 4.4,
+      "choices": []
+    },
+    {
+      "id": "stairwell_okafor_02",
+      "speaker": "medic",
+      "text": "Four inches wasn't enough in Lab B.",
+      "emote": "dread",
+      "direction": "flat, quiet, dry reality check; calm voice dropping low",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_okafor_02.mp3",
+      "minDuration": 2.2,
+      "choices": []
+    },
+    {
+      "id": "stairwell_giles_03",
+      "speaker": "engineer",
+      "text": "Wait. That's not the big one.",
+      "emote": "dread",
+      "direction": "sudden stillness, eyes locked on a surveillance monitor; voice dropping flat and fast as the humour drains out",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/stairwell_giles_03.mp3",
+      "minDuration": 1.8,
       "choices": []
     }
   ]

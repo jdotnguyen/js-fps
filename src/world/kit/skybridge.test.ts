@@ -29,6 +29,45 @@ test('skybridge_tube collision clears a player capsule along every spine waypoin
   }
 });
 
+test('the vault clears the bridge deck across the full walking width', () => {
+  const reg = new KitRegistry({ glb: {} });
+  const tube = reg.create('skybridge_tube', {}, new Rng(1), mats);
+  const glass = tube.object.getObjectByName('skybridge:bridge_glass');
+  assert.ok(glass);
+  glass.updateWorldMatrix(true, false);
+  for (const x of [-1.5, 0, 1.5]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 0, 0), new THREE.Vector3(0, 1, 0));
+    const hit = ray.intersectObject(glass)[0];
+    assert.ok(hit && hit.distance > 2.4, `glass vault clears a standing player at x=${x}`);
+  }
+});
+
+test('the impact is local to the failing pane and clears on a breach, restore or reset', () => {
+  const reg = new KitRegistry({ glb: {} });
+  const pane = reg.create('relay_ocean_pane', {}, new Rng(1), mats);
+  const star = pane.object.getObjectByName('relay:impact');
+  assert.ok(star && !star.visible);
+  const send = (state: string, id = 'h02_ocean_window'): void => {
+    for (const l of pane.listeners ?? []) if (l.event === 'glass:set') l.fn({ state, id });
+  };
+  send('critical', 'h02_ocean_window_e');
+  assert.ok(!star.visible);
+  let radius = 0;
+  for (const state of ['hairline', 'cracked', 'critical']) {
+    send(state);
+    assert.ok(star.visible && star.scale.x > radius);
+    radius = star.scale.x;
+  }
+  send('breached');
+  assert.ok(!star.visible);
+  send('cracked');
+  send('intact');
+  assert.ok(!star.visible);
+  send('critical');
+  for (const l of pane.listeners ?? []) if (l.event === 'level:reset') l.fn(undefined);
+  assert.ok(!star.visible);
+});
+
 test('all skybridge & relay kit pieces register cleanly and enforce console lock gating + buoy launch reset', () => {
   const reg = new KitRegistry({ glb: {} });
   for (const def of SKYBRIDGE_PROPS) {

@@ -29,6 +29,8 @@ export interface SuppliesDeps {
   /** Ammo per owned weapon (missing = not owned). */
   ammo: () => Partial<Record<AmmoWeapon, { reserve: number; mag: number }>>;
   addAmmo: (weapon: AmmoWeapon, n: number) => void;
+  /** False: what dies drops no rounds (default: it may). */
+  dropsAmmo?: () => boolean;
   /** Weapon pickups: hand Jay the weapon; false if he already has it (then it is left). */
   giveWeapon?: (weapon: AmmoWeapon) => boolean;
   /** A copy of a loaded kit prop's model, or null while it is not loaded: a weapon pickup shows the gun it gives (WEAPON_MODEL). */
@@ -165,7 +167,7 @@ export class Supplies {
   private onEnemyDeath(p: unknown): void {
     const at = positionOf(p);
     if (!at) return;
-    const drop = rollDrop(this.d.preset(), this.d.difficulties, { hp: this.d.hp(), ammo: this.d.ammo() }, this.random);
+    const drop = rollDrop(this.d.preset(), this.d.difficulties, { hp: this.d.hp(), ammo: this.d.dropsAmmo?.() === false ? {} : this.d.ammo() }, this.random);
     if (drop) this.drop(drop.kind, drop.amount, [at[0], at[1], at[2]]);
   }
 

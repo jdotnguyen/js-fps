@@ -10,5 +10,89 @@
     "image": "assets/episodes/ep03/concept-art/cam-02.png",
     "alt": "Okafor’s hand rests on the console. A hunched figure emerges on the concourse feed beside the pressure door’s yellow locking wheel.",
     "caption": "The corridor on the monitor ends at the door beside him."
+  },
+  {
+    "title": "Deck Four",
+    "image": "assets/episodes/ep03/concept-art/descent.png",
+    "alt": "Giles looks down from a yellow rail. The Stalker climbs into the light beneath him.",
+    "caption": "The first lock gives way four decks below them."
+  },
+  {
+    "title": "The Last Railing",
+    "image": "assets/episodes/ep03/concept-art/deck-9-collapse.png",
+    "alt": "The Stalker hangs by one hand from a buckling yellow rail as sparks and pieces of the steel stairs fall into the shaft below Deck 9.",
+    "caption": "The last flight gives way. For a moment, the railing holds."
+  },
+  {
+    "title": "After the Fall",
+    "image": "assets/episodes/ep03/concept-art/deck-9-aftermath.png",
+    "alt": "Giles bends over the broken edge of the landing and shines his flashlight down the shaft. An amber lamp lights the Conservatory door behind him.",
+    "caption": "Giles waits for the sound of something hitting bottom."
+  },
+  {
+    "title": "The Pressure Lock",
+    "image": "assets/episodes/ep03/concept-art/conservatory-pressure-lock.png",
+    "alt": "An amber EQUALISE button glows in the foreground. Giles looks back from the gauges beside two steel doors with misted windows.",
+    "caption": "Giles has the gauges. He gives Tomas the nod to equalise the pressure."
+  },
+  {
+    "title": "Welcome to the Conservatory",
+    "image": "assets/episodes/ep03/concept-art/conservatory-reveal.png",
+    "alt": "The open doors frame a sunlit forest path leading to an empty bench. Fish swim above the glass dome.",
+    "caption": "A leaf blows across the threshold. Through a gap in the trees, Tomas can see the ocean overhead."
+  },
+  {
+    "title": "A Garden in the Deep",
+    "image": "assets/episodes/ep03/concept-art/conservatory-deep-ocean.png",
+    "alt": "Amber grow lamps light a path to an empty bench. Beyond the glass roof, fish drift through narrow beams in the black water.",
+    "caption": "Giles picked the one bench on the station where you can sit in the sun and still see the deep."
+  },
+  {
+    "title": "A Place to Sit",
+    "image": "assets/episodes/ep03/concept-art/sanctuary.png",
+    "alt": "A blue jacket lies across a slatted bench under a tree. Warm light catches the wet stones.",
+    "caption": "Someone left their jacket here. For a minute it feels like they might come back for it."
+  },
+  {
+    "title": "Lights Out",
+    "image": "assets/episodes/ep03/concept-art/blackout.png",
+    "alt": "The same path lies in deep blue shadow. A red light over the lift reflects on the wet path.",
+    "caption": "When the grow lamps go out, the ocean is the only sky left."
+  },
+  {
+    "title": "Listening",
+    "image": "assets/episodes/ep03/concept-art/hunt.png",
+    "alt": "A long-limbed figure stoops on the path beside the lift.",
+    "caption": "A footstep on stone carries a long way under the glass."
+  },
+  {
+    "title": "Seven Held Calls",
+    "image": "assets/episodes/ep03/concept-art/exchange.png",
+    "alt": "Seven amber rings glow above the cables of a switchboard. The operator sits motionless at a desk.",
+    "caption": "Every light on this board is somebody still waiting for an answer."
+  },
+  {
+    "title": "Outside the Director’s Office",
+    "image": "assets/episodes/ep03/concept-art/waiting.png",
+    "alt": "Mina holds her injured arm. Elias sits opposite her beneath the striped light from the blinds.",
+    "caption": "The travel posters promise a week in the sun. Mina just wants the door to open."
+  },
+  {
+    "title": "Ocean Glass",
+    "image": "assets/episodes/ep03/concept-art/bridge.png",
+    "alt": "Illuminated steel hoops enclose the walkway between two distant towers in the deep.",
+    "caption": "For the length of the bridge they can see how far the station reaches."
+  },
+  {
+    "title": "The Override",
+    "image": "assets/episodes/ep03/concept-art/hale.png",
+    "alt": "Director Hale leans over his desk in a glass booth. A fracture spreads across the ocean window behind him.",
+    "caption": "There are two sheets of glass between Tomas and the ocean. Hale has one."
+  },
+  {
+    "title": "Surface Relay",
+    "image": "assets/episodes/ep03/concept-art/transmit.png",
+    "alt": "An orange buoy rises through a column of bubbles above the green trace on the console.",
+    "caption": "Seven calls leave the station together."
   }
 ]

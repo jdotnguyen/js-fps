@@ -1,0 +1,80 @@
+{
+  "id": "R01_rootworks",
+  "name": "The Rootworks",
+  "area": "conservatory",
+  "palette": "conservatory",
+  "height": 2.4,
+  "floorY": -0.5,
+  "hull": false,
+  "visibleFrom": ["C01_conservatory"],
+  "atmosphere": {
+    "fog": "#0e1a1b",
+    "fogDensity": 0.028,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [10.0, 29.0, -44.0]
+  },
+  "layout": {
+    "cells": [
+      [1, -15],
+      [-2, -14], [-1, -14], [0, -14], [1, -14], [2, -14], [3, -14], [4, -14],
+      [-1, -13], [0, -13], [1, -13], [2, -13], [3, -13], [4, -13],
+      [0, -12], [1, -12], [2, -12], [3, -12], [4, -12], [5, -12],
+      [0, -11], [1, -11], [2, -11], [3, -11], [4, -11], [5, -11],
+      [0, -10], [1, -10], [2, -10], [3, -10], [4, -10], [5, -10],
+      [0, -9], [1, -9], [2, -9], [3, -9], [4, -9], [5, -9],
+      [0, -8], [1, -8], [2, -8], [3, -8], [4, -8], [5, -8],
+      [3, -7], [4, -7], [5, -7]
+    ],
+    "deck": 7,
+    "open": [
+      "1,-15,n", "1,-15,w", "1,-15,e",
+      "-2,-14,n", "-2,-14,s", "-2,-14,w", "-1,-14,n", "0,-14,n", "2,-14,n", "3,-14,n", "4,-14,n", "4,-14,e",
+      "-1,-13,w", "-1,-13,s", "4,-13,e",
+      "0,-12,w", "5,-12,n", "5,-12,e",
+      "0,-11,w", "5,-11,e", "0,-10,w", "5,-10,e", "0,-9,w", "5,-9,e",
+      "0,-8,w", "0,-8,s", "1,-8,s", "2,-8,s", "5,-8,e",
+      "3,-7,w", "3,-7,s", "4,-7,s", "5,-7,e", "5,-7,s"
+    ],
+    "floor": "conservatory_void",
+    "ceiling": "conservatory_void",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "rw_descent", "slot": 0, "pattern": "steady", "color": "#ffc98a", "intensity": 10, "range": 7, "shadow": false, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_collar", "slot": 1, "pattern": "steady", "color": "#ffda9a", "intensity": 24, "range": 9, "shadow": false, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_filter_spill", "slot": 12, "pattern": "steady", "color": "#83c4cf", "intensity": 5, "range": 5, "shadow": false, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_valve_spill", "slot": 13, "pattern": "steady", "color": "#ffb98a", "intensity": 8, "range": 5, "shadow": false, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_pumps", "slot": 2, "pattern": "steady", "color": "#d4e8ff", "intensity": 12, "range": 8, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_trench", "slot": 3, "pattern": "steady", "color": "#ffc98a", "intensity": 8, "range": 6, "shadow": false, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_work_lamp", "slot": 4, "pattern": "steady", "color": "#ffd49a", "intensity": 16, "range": 9, "shadow": true, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_survey", "slot": 5, "pattern": "steady", "color": "#8fb8ff", "intensity": 16, "range": 12, "shadow": true, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_beacon", "slot": 6, "pattern": "steady", "color": "#ff2a14", "intensity": 9, "range": 8, "shadow": false, "emissive": 4, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_service", "slot": 7, "pattern": "steady", "color": "#ffc98a", "intensity": 7, "range": 6, "shadow": false, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_escape", "slot": 8, "pattern": "steady", "color": "#ffc98a", "intensity": 7, "range": 6, "shadow": false, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "cons_tank_glow", "slot": 9, "pattern": "off", "color": "#ff8a3c", "intensity": 60, "range": 20, "shadow": true, "priority": 1, "emissive": 1, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_apron", "slot": 10, "pattern": "steady", "color": "#d4e8ff", "intensity": 12, "range": 8, "shadow": false, "emissive": 2.5, "shaft": 0, "backupScale": 1, "ownColor": true },
+    { "id": "rw_apron_wall", "slot": 11, "pattern": "steady", "color": "#ffc98a", "intensity": 7, "range": 6, "shadow": false, "emissive": 3, "shaft": 0, "backupScale": 1, "ownColor": true }
+  ],
+  "props": [
+    { "id": "rootworks_lower", "kit": "rootworks_lower", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_o2_tank", "kit": "conservatory_o2_tank", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_o2_valve", "kit": "conservatory_o2_valve", "pos": [4, 32, -40], "rot": 0 },
+    { "id": "cons_breaker_switch", "kit": "conservatory_breaker", "pos": [4, 32, -40], "rot": 0 },
+    { "kit": "fire", "pos": [-1, 27.65, -52.2], "rot": 0, "params": { "id": "cons_tank_fire", "lit": false, "width": 2.4, "depth": 2.0 } }
+  ],
+  "anchors": [
+    { "id": "cons_basin", "pos": [10.5, 27.5, -37.8], "yaw": 0 },
+    { "id": "cons_filter", "pos": [10.7, 27.5, -47.0], "yaw": 0 },
+    { "id": "cons_filter_listen", "pos": [10.7, 27.5, -51.6], "yaw": 180 },
+    { "id": "cons_tank", "pos": [0.9, 27.5, -51.9], "yaw": 0 },
+    { "id": "cons_tank_front", "pos": [-1, 27.5, -51.7], "yaw": 0 },
+    { "id": "cons_breaker", "pos": [14.9, 27.5, -54.6], "yaw": 90 },
+    { "id": "cons_escape", "pos": [4, 27.5, -56.4], "yaw": 0 },
+    { "id": "stalker_burn_end", "pos": [-4.7, 27.5, -53.6] },
+    { "id": "rootworks_ramp_foot", "pos": [0, 27.5, -57], "yaw": -90 },
+    { "id": "cons_mark_tank", "pos": [-0.4, 29.6, -52.9] },
+    { "id": "cons_mark_breaker", "pos": [14, 29.3, -54.6] }
+  ]
+}

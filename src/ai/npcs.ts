@@ -145,8 +145,12 @@ interface WaitingBody extends BodyArgs {
 /** Names a sequence may use for the squad. */
 /** Largest push per pass on a pair with the player (he is immovable, so the other body clears him quickly). */
 const PLAYER_MAX_PUSH = 0.06;
-/** Seconds a squadmate in `shadow` mode beckons for (`shadowWave`). */
-const WAVE_SECONDS = 2.2;
+/** Seconds a squadmate takes over the `run` phase of `setGallery`, and the speeds (m/s) that keep it believable. */
+const GALLERY_RUN_SECONDS = 1.8;
+const GALLERY_RUN_SPEED = [1.5, 4.5] as const;
+/** Seconds the `quiet` gesture holds: the hush, then the point. */
+const GALLERY_HUSH_SECONDS = 1.1;
+const GALLERY_POINT_SECONDS = 1.3;
 /** Poses of a body lying down: not a standing obstacle for Jay. */
 const LYING_POSE = /^(corpse|squad_downed|squad_getUp|writhing|crawl|dragging|getUp)/;
 /** The held-out poses an `npcOffer` leaves an NPC in: the mug, or an open hand (ep02-josh-arrival D6). */
@@ -439,8 +443,8 @@ export class NpcDirector {
     return id in SQUAD_NAMES;
   }
 
-  /** The beckoning hand of a squadmate in `shadow` mode (`shadowWave`). */
-  private wave: { actor: NpcActor; watch: THREE.Vector3; t: number; hand: THREE.Vector3 } | null = null;
+  /** Bumped by each `setGallery` phase and by a reset, so a gesture still running does not carry on into the next. */
+  private galleryGen = 0;
 
   private mateOf(id: string): SquadMate | null {
     const sid = SQUAD_NAMES[id];
@@ -457,7 +461,8 @@ export class NpcDirector {
 
   private release(id: string): void {
     const m = this.mateOf(id);
-    if (!m || !this.held.has(m.id)) return;
+    // Apart in the gallery, only `setGallery(.., 'rejoin')` or a reset gives him back.
+    if (!m || m.isolated || !this.held.has(m.id)) return;
     this.held.delete(m.id);
     this.parked.delete(m.id);
     m.scripted = false;
@@ -476,83 +481,77 @@ export class NpcDirector {
   }
 
   /**
-   * A squadmate's scripted `shadow` mode (ep03-conservatory-overhaul D10, set by the Conservatory encounter): held and
-   * parked like `npcFollow { stay }`, crouched where he stops and walking low between spots (`shadowMove`), out of the
-   * follow AI's way. Off drops the crouch and hands him back to his AI. True when the mode changed.
+   * A squadmate apart from the squad behind the gallery glass (ep03-rootworks-to-relay, driven by the Conservatory
+   * encounter). `run`: a quick upright run to `at`. `quiet`: at `at` facing `watch`, a hand asks for silence and then
+   * points to the stairs (`stairs` only picks which arm). `hold`: stands there, for as long as it lasts and after a
+   * restore. `rejoin`: put at `at` facing `watch` and handed back to his AI. Between `run` and `rejoin` no scene's end,
+   * regroup or follow order takes him back. `at` and `watch` are floor points. False when there is no such squadmate.
    */
-  setShadow(id: string, on: boolean): boolean {
+  setGallery(id: string, phase: 'run' | 'quiet' | 'hold' | 'rejoin', at: P3, watch: P3, stairs?: P3): boolean {
     const m = this.mateOf(id);
     const a = this.actor(id, false);
     if (!m || !a) return false;
-    if (on) {
-      // Out of a `lead` run: its end must not hand him back to his AI from here on (ep03-conservatory-blackout D9).
-      if (this.leading.delete(m.id)) m.setFlashlight(false);
+    const yaw = Math.atan2(-(watch.x - at.x), -(watch.z - at.z));
+    const arrived = m.isolated && Math.hypot(a.position.x - at.x, a.position.y - at.y, a.position.z - at.z) < 0.05;
+    // A `hold` where he already stands leaves a gesture still running to finish.
+    if (phase === 'hold' && arrived) return true;
+    const gen = ++this.galleryGen;
+    if (this.leading.delete(m.id)) m.setFlashlight(false);
+    if (phase === 'rejoin') {
+      m.isolated = false;
+      a.resetPose('idle');
+      a.stopMove();
+      m.place(at, yaw);
+      a.place(at, yaw);
       this.hold(id);
-      this.parked.add(m.id);
-      a.followTarget(null);
-      a.resetPose('crouchWork');
-      a.body.crouchWalk = true;
+      this.release(id);
       return true;
     }
-    a.body.crouchWalk = false;
-    this.endWave();
-    if (!this.held.has(m.id)) {
-      a.resetPose(this.deps.squad?.restPose() ?? 'idle');
+    m.isolated = true;
+    this.hold(id);
+    this.parked.add(m.id);
+    a.followTarget(null);
+    a.resetPose('idle');
+    const eyes = new THREE.Vector3(watch.x, watch.y + 1.5, watch.z);
+    if (phase === 'run') {
+      a.lookAt(null);
+      const path = this.deps.nav?.findPath(a.position, at, { radius: 0.25 }) ?? null;
+      let length = 0;
+      let prev: P3 = a.position;
+      for (const p of path?.length ? path : [at]) {
+        length += Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z);
+        prev = p;
+      }
+      const speed = THREE.MathUtils.clamp(length / GALLERY_RUN_SECONDS, ...GALLERY_RUN_SPEED);
+      void a.moveTo(at, { speed, accel: LEAD_ACCEL, turnRate: LEAD_TURN_RATE, yaw });
       return true;
     }
-    this.release(id);
+    a.stopMove();
+    a.place(at, yaw);
+    a.lookAt(() => eyes);
+    if (phase === 'hold') return true;
+    // Facing `watch`, his left is (-fz, fx) reversed: a positive cross puts the stairs on that side.
+    const left = !!stairs && (watch.x - at.x) * (stairs.z - at.z) - (watch.z - at.z) * (stairs.x - at.x) < 0;
+    const has = (p: string): boolean => this.deps.ctx.poses.has(p);
+    void a.playAnim('gallery_hush', { has, hold: GALLERY_HUSH_SECONDS });
+    this.timers.push({
+      left: GALLERY_HUSH_SECONDS,
+      fn: () => {
+        if (gen === this.galleryGen) void a.playAnim(left ? 'gallery_point_L' : 'gallery_point_R', { has });
+      },
+    });
+    this.timers.push({
+      left: GALLERY_HUSH_SECONDS + GALLERY_POINT_SECONDS,
+      fn: () => {
+        if (gen === this.galleryGen) a.resetPose('idle');
+      },
+    });
     return true;
   }
 
   /**
-   * In `shadow` mode: walk him low to `to` (nav routed) and turn to face `watch` there, watching it on the way; `instant`
-   * puts him there at once (a restore that left him out of the room).
-   */
-  shadowMove(id: string, to: P3, watch: P3, speed: number, instant = false): void {
-    const a = this.actor(id, false);
-    if (!a || !a.body.crouchWalk) return;
-    const look = new THREE.Vector3(watch.x, watch.y + 1.4, watch.z);
-    a.lookAt(() => look);
-    void a.moveTo(to, { speed, yaw: Math.atan2(-(watch.x - to.x), -(watch.z - to.z)), instant });
-  }
-
-  /** In `shadow` mode: beckon toward `watch` with his free hand, from where he crouches (ep03-conservatory-blackout D9). */
-  shadowWave(id: string, watch: P3): void {
-    const a = this.actor(id, false);
-    if (!a || !a.body.crouchWalk) return;
-    this.endWave();
-    this.wave = { actor: a, watch: new THREE.Vector3(watch.x, watch.y, watch.z), t: 0, hand: new THREE.Vector3() };
-  }
-
-  private endWave(): void {
-    if (!this.wave) return;
-    this.wave.actor.body.handTargets.L = null;
-    this.wave.actor.body.handTargetWeights.L = 1;
-    this.wave = null;
-  }
-
-  /** The hand comes up beside his head and draws in twice, then goes back to where the pose has it. */
-  private updateWave(dt: number): void {
-    const w = this.wave;
-    if (!w) return;
-    w.t += dt;
-    if (w.t >= WAVE_SECONDS || !w.actor.body.crouchWalk || !w.actor.body.alive) return this.endWave();
-    const head = w.actor.body.jointWorld('head', w.hand);
-    const dx = w.watch.x - head.x;
-    const dz = w.watch.z - head.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const fx = dx / len;
-    const fz = dz / len;
-    // Out toward the player and back in, on his left side (the right of the way he faces is (-fz, fx)).
-    const out = 0.34 + 0.13 * Math.cos((w.t / WAVE_SECONDS) * Math.PI * 4);
-    head.set(head.x + fx * out + fz * 0.26, head.y + 0.02, head.z + fz * out - fx * 0.26);
-    w.actor.body.handTargets.L = head;
-    w.actor.body.handTargetWeights.L = Math.min(1, w.t / 0.35, (WAVE_SECONDS - w.t) / 0.4);
-  }
-
-  /**
    * A squadmate's scripted `lead` run (ep03-stairwell-overhaul D2, set by the stairwell chase): held and parked like
-   * `shadow` mode, upright, his weapon light on, running the routes `leadMove` gives him ahead of the player. Off drops
+   * `npcFollow { stay }`, upright, his weapon light on, running the routes `leadMove` gives him ahead of the player. Off drops
    * his light and hands him back to his AI. True when the mode changed.
    */
   setLead(id: string, on: boolean): boolean {
@@ -560,12 +559,11 @@ export class NpcDirector {
     const a = this.actor(id, false);
     if (!m || !a) return false;
     if (on) {
-      if (this.leading.has(m.id)) return false;
+      if (this.leading.has(m.id) || m.isolated) return false;
       this.leading.add(m.id);
       this.hold(id);
       this.parked.add(m.id);
       a.followTarget(null);
-      a.body.crouchWalk = false;
       m.setFlashlight(true);
       return true;
     }
@@ -1044,14 +1042,11 @@ export class NpcDirector {
     for (const d of this.dynamicChats.values()) d.group.reset();
     this.dynamicChats.clear();
     this.ambientLife?.reset();
-    // Scripted `lead` and `shadow` modes end with the rest: whoever wants one again after this asks for it.
-    this.endWave();
+    // Scripted `lead` and gallery modes end with the rest: whoever wants one again after this asks for it.
+    this.galleryGen++;
     for (const id of this.leading) this.mateOf(id === 'engineer' ? 'giles' : 'okafor')?.setFlashlight(false);
     this.leading.clear();
-    for (const id of this.held) {
-      const m = this.mateOf(id === 'engineer' ? 'giles' : 'okafor');
-      if (m) m.body.crouchWalk = false;
-    }
+    for (const m of this.deps.squad?.mates ?? []) m.isolated = false;
     this.releaseAll();
   }
 
@@ -1232,7 +1227,9 @@ export class NpcDirector {
         // A walk cut short by a later command also resolves: only settle if the body actually got there.
         return moved.then(() => {
           const now = this.actor(npc)?.position;
-          if (now && Math.hypot(now.x - at.pos.x, now.z - at.pos.z) < 0.6) this.settle(npc, at.pos, at.yaw, settle, instant ? 0.01 : 0.75);
+          // A solid chair can stop the walk just beyond the usual threshold. Only opt in for a marked seat.
+          const reach = typeof step['settleReach'] === 'number' ? Math.min(step['settleReach'], 0.9) : 0.6;
+          if (now && Math.hypot(now.x - at.pos.x, now.z - at.pos.z) < reach) this.settle(npc, at.pos, at.yaw, settle, instant ? 0.01 : 0.75);
         });
       }
       case 'npcDrag': {
@@ -1582,7 +1579,6 @@ export class NpcDirector {
     this.ambientLife?.update(dt, { eye: camera, forward: cameraForward });
     this.dockGuard.update(dt);
     this.kills.update(dt);
-    this.updateWave(dt);
     const seen = new Set<NpcActor>();
     for (const [id, a] of this.actors) {
       if (seen.has(a)) continue;

@@ -29,6 +29,8 @@ export interface VoiceSource {
   readonly hero: boolean;
   readonly state: string;
   readonly motor: { readonly x: number; readonly y: number; readonly z: number };
+  /** Held still by a set piece: silent until let go. */
+  readonly still?: boolean;
 }
 
 export interface ZombieVoiceOptions {
@@ -110,7 +112,7 @@ export class ZombieVoices {
     if (this.clock < this.nextIdleAt) return;
     const near: Array<{ e: VoiceSource; d: number }> = [];
     for (const e of enemies) {
-      if (SILENT.has(e.state)) continue;
+      if (SILENT.has(e.state) || e.still) continue;
       const d = Math.hypot(e.motor.x - listener.x, e.motor.y - listener.y, e.motor.z - listener.z);
       if (d <= this.idleRange) near.push({ e, d });
     }

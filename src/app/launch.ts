@@ -20,6 +20,8 @@ export interface LaunchPlan {
   perf: boolean;
   debug: DebugFlags;
   checker: boolean;
+  /** `?gore=reduced`: reduced gore for the session (there is no stored setting yet); the world builds without its blood decals. */
+  reducedGore: boolean;
   bodyModels: string | null;
   /** Non-null when dev/sandbox URL params request bypassing the title menu straight into session loading. */
   autoLoad: AutoLoadPlan | null;
@@ -46,6 +48,7 @@ export function parseLaunchPlan(search: string): LaunchPlan {
     perf: params.has('perf') || debug.enabled,
     debug,
     checker: params.has('checker'),
+    reducedGore: params.get('gore') === 'reduced',
     bodyModels: params.get('bodyModels'),
     autoLoad: shouldAutoLoad ? { levelParam, jump, seq, enemies, give } : null,
   };

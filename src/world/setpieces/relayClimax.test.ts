@@ -5,6 +5,7 @@ import { EventBus } from '../../core/events.ts';
 import type { Materials } from '../../render/materials.ts';
 import type { SetPieceLevel } from './types.ts';
 import {
+  APPEAL_AT,
   BOOTH_DRY_WATER_Y,
   BOOTH_FLOODED_WATER_Y,
   BREACH_MIN_DURATION,
@@ -14,8 +15,11 @@ import {
   ENDING_STATIC_HOLD,
   FLOOD_DURATION,
   LINE_TIMEOUT,
+  MINA_LINE,
+  MINA_SEAT_LIMIT,
   PANIC_LINE,
   type HaleBeat,
+  type MinaBeat,
   type RelayClimaxState,
 } from './relayClimax.ts';
 
@@ -29,6 +33,7 @@ function makeLevel() {
   const states: RelayClimaxState[] = [];
   const barks: Array<{ id: string; token?: number }> = [];
   const hale: HaleBeat[] = [];
+  const mina: Array<{ beat: MinaBeat; instant?: boolean; token?: number }> = [];
   let finished = 0;
   let buoyLaunches = 0;
 
@@ -39,6 +44,7 @@ function makeLevel() {
   events.on('relay:finished', () => finished++);
   events.on('relay:bark', (p) => barks.push(p));
   events.on('relay:hale', (p) => hale.push(p.beat));
+  events.on('relay:mina', (p) => mina.push(p));
 
   const level: SetPieceLevel = {
     id: 'stairwell',
@@ -64,7 +70,14 @@ function makeLevel() {
     events.emit('relay:line_done', { id, token, ...(after !== undefined ? { after } : {}) });
   };
 
-  return { level, events, gallery, booth, waterCalls, glassEvents, consoleStates, states, barks, hale, lastAsked, say, getFinished: () => finished, getBuoyLaunches: () => buoyLaunches };
+  /** Mina is in her chair, as the session answers once her walk to it is over. */
+  const sit = (): void => {
+    const token = [...mina].reverse().find((m) => m.beat === 'cameras' && m.token !== undefined)?.token;
+    assert.ok(token !== undefined, 'Mina was asked to sit');
+    events.emit('relay:mina_seated', { token });
+  };
+
+  return { level, events, gallery, booth, waterCalls, glassEvents, consoleStates, states, barks, hale, mina, lastAsked, say, sit, getFinished: () => finished, getBuoyLaunches: () => buoyLaunches };
 }
 
 type Ctx = ReturnType<typeof makeLevel>;
@@ -105,6 +118,9 @@ test('relayClimax gates the Relay Console until the booth floods, then completes
   assert.equal(ctx.states.at(-1), 'stalker_breach');
   assert.equal(ctx.lastAsked().id, PANIC_LINE);
   ctx.say();
+  advance(inst, APPEAL_AT + 0.5);
+  assert.equal(ctx.lastAsked().id, MINA_LINE, 'Mina answers his begging');
+  ctx.say();
 
   advance(inst, BREACH_MIN_DURATION + 0.1);
   assert.equal(ctx.states.at(-1), 'flooding');
@@ -112,7 +128,14 @@ test('relayClimax gates the Relay Console until the booth floods, then completes
     assert.ok(ctx.glassEvents.some((g) => g.id === 'h02_ocean_window' && g.state === s), `ocean window reaches ${s}`);
   }
   assert.ok(ctx.waterCalls.some((w) => w.room === 'H02_hale_booth' && w.level === BOOTH_FLOODED_WATER_Y && (w.seconds ?? 0) > 0), 'booth water rises smoothly');
-  assert.deepEqual(ctx.hale.slice(-4), ['denial', 'vent', 'appeal', 'swept'], 'Hale reads the denial, turns to the vent, begs at the glass, is swept');
+  // ep03-rootworks-to-relay 5.3: only the booth's exterior ocean glass fails; the partition stays whole and the gallery dry.
+  assert.ok(ctx.glassEvents.every((g) => g.id.startsWith('h02_ocean_window')), `only the ocean pane cracks: ${ctx.glassEvents.map((g) => g.id).join(', ')}`);
+  assert.ok(ctx.waterCalls.every((w) => w.room === 'H02_hale_booth'), 'no water in the gallery');
+  assert.deepEqual(
+    ctx.hale.slice(-5),
+    ['denial', 'vent', 'appeal', 'mina', 'swept'],
+    'Hale reads the denial, turns to the vent, begs at the glass, looks at Mina as she answers, is swept',
+  );
 
   advance(inst, FLOOD_DURATION + 0.1);
   assert.equal(ctx.states.at(-1), 'relay_ready');
@@ -130,6 +153,8 @@ test('relayClimax gates the Relay Console until the booth floods, then completes
     assert.equal(ctx.states.at(-1), 'buoy_launched', `the credits wait for ${id}`);
     ctx.say();
   }
+  advance(inst, 0.5);
+  ctx.sit();
   advance(inst, ENDING_STATIC_HOLD + 0.5);
   assert.equal(ctx.states.at(-1), 'complete');
   assert.equal(ctx.getFinished(), 1);
@@ -179,9 +204,124 @@ test('the Stalker comes only after Okafor finishes the Halcyon line, and the pan
   assert.equal(ctx.states.at(-1), 'stalker_breach');
   assert.equal(ctx.glassEvents.filter((g) => g.id === 'h02_ocean_window').at(-1)?.state, 'critical');
   ctx.say();
+  advance(inst, 0.5);
+  assert.equal(ctx.lastAsked().id, MINA_LINE);
+  ctx.say();
   advance(inst, 0.1);
   assert.equal(ctx.states.at(-1), 'flooding');
   inst.dispose();
+});
+
+// ep03-left-outside D10, spec skybridge-relay "Mina answers Hale": her line is heard in full, and Hale has seen her, before
+// the flood takes him.
+test("Mina answers Hale's begging in full before the pane goes, with his eyes on her", () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  ctx.events.emit('relay:gallery_entered', {});
+  assert.deepEqual(ctx.mina.at(-1), { beat: 'gallery' }, 'she walks into the gallery with the scene');
+  sayExchange(ctx, inst);
+  assert.equal(ctx.lastAsked().id, PANIC_LINE);
+  assert.equal(ctx.hale.includes('mina'), false, 'he has not turned to her before he begs');
+  // His panic is said at once (no voice): she still waits until he has come to the glass.
+  ctx.say();
+  advance(inst, 0.5);
+  assert.equal(ctx.lastAsked().id, PANIC_LINE, 'not before he is at the glass');
+  advance(inst, APPEAL_AT);
+  assert.equal(ctx.lastAsked().id, MINA_LINE);
+  assert.deepEqual(ctx.hale.slice(-2), ['appeal', 'mina'], 'at the glass, Hale looks at her as she answers');
+  assert.equal(ctx.mina.at(-1)?.beat, 'answer');
+
+  // Her voice is slow, or long: the pane holds at critical however long she takes.
+  advance(inst, BREACH_MIN_DURATION + 15);
+  assert.equal(ctx.states.at(-1), 'stalker_breach');
+  assert.equal(ctx.glassEvents.filter((g) => g.id === 'h02_ocean_window').at(-1)?.state, 'critical');
+
+  // With no voice, the subtitle's time is held to the end too.
+  ctx.say(2.5);
+  advance(inst, 2.3);
+  assert.equal(ctx.states.at(-1), 'stalker_breach', 'not before her subtitle has had its time');
+  advance(inst, 0.4);
+  assert.equal(ctx.states.at(-1), 'flooding');
+  assert.equal(ctx.hale.at(-1), 'swept');
+  inst.dispose();
+});
+
+test('a line of Mina nobody answers holds the pane no longer than the timeout', () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  ctx.events.emit('relay:gallery_entered', {});
+  sayExchange(ctx, inst);
+  ctx.say();
+  advance(inst, APPEAL_AT + 0.5);
+  assert.equal(ctx.lastAsked().id, MINA_LINE);
+  advance(inst, LINE_TIMEOUT + 0.5);
+  assert.equal(ctx.states.at(-1), 'flooding');
+  inst.dispose();
+});
+
+test('a restore puts Mina where its checkpoint has her: by the glass, or at the cameras with the notebook', () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  ctx.events.emit('relay:restore', { state: 'hale_confrontation' });
+  assert.deepEqual(ctx.mina.at(-1), { beat: 'gallery', instant: true });
+  ctx.events.emit('relay:restore', { state: 'relay_ready' });
+  assert.deepEqual(ctx.mina.at(-1), { beat: 'gallery', instant: true });
+  ctx.mina.length = 0;
+  ctx.events.emit('relay:restore', { state: 'complete' });
+  assert.deepEqual(ctx.mina, [{ beat: 'notebook', instant: true }, { beat: 'cameras', instant: true }]);
+  ctx.mina.length = 0;
+  ctx.events.emit('relay:restore', { state: 'skybridge' });
+  assert.deepEqual(ctx.mina, [], 'on the bridge she is the Signals wing\'s');
+  inst.dispose();
+});
+
+// ep03-left-outside D10, spec skybridge-relay "Mina stays in the Relay Dome": Okafor hands her his notebook and she is at the
+// cameras when the credits begin; she never keeps them from beginning.
+test('the ending hands Mina the notebook and waits for her in her chair, but not forever', () => {
+  const run = (seat: 'sits' | 'stale' | 'never'): { ctx: Ctx; inst: ReturnType<typeof attach> } => {
+    const ctx = makeLevel();
+    const inst = attach(ctx);
+    ctx.events.emit('relay:restore', { state: 'relay_ready' });
+    ctx.mina.length = 0;
+    ctx.events.emit('signal:completed', { id: 'relay_signal_console', lockId: 'relay_tokyo_hold' });
+    for (const id of ENDING_LINES) {
+      advance(inst, 2);
+      assert.equal(ctx.lastAsked().id, id);
+      if (id === 'relay_okafor_03') assert.equal(ctx.mina.at(-1)?.beat, 'to_okafor', 'she crosses to Okafor as the buoy rises');
+      if (id === 'relay_okafor_notebook') assert.equal(ctx.mina.at(-1)?.beat, 'notebook', 'the notebook is hers as he says it');
+      ctx.say();
+    }
+    advance(inst, 0.5);
+    const asked = ctx.mina.at(-1)!;
+    assert.equal(asked.beat, 'cameras');
+    assert.equal(typeof asked.token, 'number', 'her seat is waited on');
+    if (seat === 'sits') ctx.sit();
+    if (seat === 'stale') ctx.events.emit('relay:mina_seated', { token: asked.token! + 100 });
+    return { ctx, inst };
+  };
+
+  const sat = run('sits');
+  advance(sat.inst, ENDING_STATIC_HOLD + 0.2);
+  assert.equal(sat.ctx.getFinished(), 1, 'the credits begin once she is sitting and the static has played');
+  sat.inst.dispose();
+
+  const late = run('never');
+  advance(late.inst, ENDING_STATIC_HOLD + 1);
+  late.ctx.sit();
+  advance(late.inst, 0.4);
+  assert.equal(late.ctx.getFinished(), 0, 'arriving after the static still leaves time to sit down');
+  advance(late.inst, ENDING_STATIC_HOLD);
+  assert.equal(late.ctx.getFinished(), 1);
+  late.inst.dispose();
+
+  for (const seat of ['stale', 'never'] as const) {
+    const r = run(seat);
+    advance(r.inst, ENDING_STATIC_HOLD + 1);
+    assert.equal(r.ctx.getFinished(), 0, `${seat}: the credits wait for her`);
+    advance(r.inst, MINA_SEAT_LIMIT);
+    assert.equal(r.ctx.getFinished(), 1, `${seat}: but no longer than the limit`);
+    r.inst.dispose();
+  }
 });
 
 test('with no voice, each line holds the scene for its subtitle time', () => {

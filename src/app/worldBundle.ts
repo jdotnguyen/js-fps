@@ -111,6 +111,8 @@ export interface StationWorldOptions {
   itemTable: ItemTable;
   uiText: UiText;
   debugChecker?: boolean;
+  /** Reduced gore: the level's blood decals are not built (level-kit spec). */
+  reducedGore?: boolean;
   lightBudget: LightBudget;
   /** Every episode's objective table, for the props a highlight names. Defaults to the bundled tables (a Vite glob); Node tests pass their own. */
   loadObjectiveTables?: () => Promise<Iterable<HighlightRefTable>>;
@@ -146,6 +148,7 @@ export async function buildStationWorld(o: StationWorldOptions): Promise<Station
         inventory: o.inventory,
         uiText: o.uiText,
         ...(o.debugChecker === undefined ? {} : { debugChecker: o.debugChecker }),
+        ...(o.reducedGore ? { reducedGore: true } : {}),
         lightBudget: o.lightBudget,
         highlights: highlightPropRefs(objectiveTables),
       },

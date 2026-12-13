@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { P3 } from '../ai/nav.ts';
+import type { Humanoid } from '../actors/humanoid.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
@@ -10,7 +11,7 @@ import type { StairwellGilesMove, StairwellMusicCue } from '../world/setpieces/s
  *
  * Plays positional reverberant shaft audio (pounding metal grates, electrical breaker pops, echoing Stalker roars with a
  * vertical shaft slapback copy), plays the panicked Giles/Okafor barks, and hands the session what it acts on: Giles's
- * lead run, the Deck 9 door, the collapse shot and the catch. Sounds Deck 1's alarm, the PA's countdown, the bulkhead's
+ * lead run, the Deck 9 door, the collapse shot and the catch. Sounds Deck 1's alarm, the bulkhead's
  * rumble through the view, and the chase's music (ep03-stairwell-overhaul D7).
  */
 
@@ -51,12 +52,17 @@ export interface StairwellWiringDeps {
   reducedFlashing: () => boolean;
   /** Play a dialogue line id from `stairwell_chase.json` (with subtitles). */
   sayLine?: (lineId: string) => void;
+  /** Cancel an active or queued stairwell line, including its subtitle. */
+  stopLine?: (lineId: string) => void;
   /** The Stalker caught the player (D5): turn the view onto `at` (its head) and show the death screen. */
   onCaught?: (at: P3) => void;
   /** Giles's scripted lead run (D2): on or off, and each run up the stairs. */
   lead?: {
     set(on: boolean): void;
     move(move: StairwellGilesMove): void;
+    body?(): Pick<Humanoid, 'aimTarget' | 'setPose' | 'handTargets' | 'handTargetWeights'> | undefined;
+    /** Reassert the rail contacts after squad AI releases its task rig, before the director animates him. */
+    hold?(pose: (() => void) | null): void;
   };
   /** Open the Deck 9 door (`D_S01_S02`) for Giles to hold. */
   openExit?: () => void;
@@ -70,11 +76,12 @@ export interface StairwellWiringDeps {
 }
 
 /**
- * How near the breach's sounds are heard at full level (m): the breach comes as the player reaches Deck 2, several metres
- * above the bulkhead, and at the engine's default (1.2 m) the boom, the tear and the door were all but gone by then (D10).
+ * Both locks and the tear must carry from the west wall to the opposite corner of the Deck 4 landing.
  */
-export const BREACH_REF_DISTANCE = 6;
-const BREACH_SOUNDS: ReadonlySet<string> = new Set(['stairwellBreachBoom', 'concourseMetalTear', 'stairwellDoorRip', 'stairwellDoorSlam']);
+export const BREACH_REF_DISTANCE = 18;
+const BREACH_SOUNDS: ReadonlySet<string> = new Set([
+  'signalsHaleLock', 'batteryLeverLock', 'stairwellBreachBoom', 'concourseMetalTear', 'stairwellDoorRip', 'stairwellDoorSlam',
+]);
 /** The faulting riser box's alarm (D9): its gain and how near it is heard at full level (m). */
 export const BREAKER_FAULT = { gain: 0.85, refDistance: 3 } as const;
 /** Deck 1's alarm speaker, over the bulkhead, and its loop's gain. */
@@ -97,6 +104,20 @@ export const COLLAPSE_RING_CUTOFF = 380;
 const SHAFT_ECHO_DELAY = 0.22;
 const SHAFT_ECHO_GAIN = 0.38;
 
+/** Register before the objective tracker. Restore its saved flags without announcing old objectives. */
+export function wireStairwellObjectives(events: EventBus, flags: () => Record<string, unknown>): () => void {
+  return events.on('stairwell:state', ({ state, silent }) => {
+    if (!silent || (state !== 'inspect' && state !== 'secured' && state !== 'chase' && state !== 'collapsed')) return;
+    const saved = flags();
+    for (const step of ['desk', 'alert', 'handle', 'climb']) {
+      const key = 'obj:obj_stairwell_' + step;
+      if (state === 'inspect') delete saved[key];
+      else saved[key] = step === 'climb' && state !== 'collapsed' ? 'active' : 'done';
+    }
+    if (state === 'inspect') saved['obj:obj_stairwell_desk'] = 'active';
+  });
+}
+
 export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
   const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, onCollapseFrame, rumble } = deps;
   let alarm: StairwellLoop | null = null;
@@ -107,6 +128,38 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
   let intensity = 0.5;
   // The cue the chase last asked for: one asked for out of play (a jump's restore) starts with the chase's first tick.
   let wanted: StairwellMusicCue = 'stop';
+  // Giles's existing chest light tracks aimTarget. Plant both palms across the intact landing rail.
+  const brace = { R: new THREE.Vector3(2.78, 33.068, -3.26), L: new THREE.Vector3(3.26, 33.068, -3.26) };
+  const beam = new THREE.Vector3(4.64, 29.76, -1.8);
+  let checking = false;
+  const maintainBrace = (): void => {
+    const body = lead?.body?.();
+    if (!checking || !body) return;
+    body.aimTarget = beam;
+    for (const side of ['L', 'R'] as const) {
+      body.handTargets[side] = brace[side];
+      body.handTargetWeights[side] = 1;
+    }
+  };
+  const checkDrop = (active: boolean): void => {
+    if (active === checking) return;
+    checking = active;
+    lead?.hold?.(active ? maintainBrace : null);
+    const body = lead?.body?.();
+    if (!body) return;
+    if (active) {
+      body.setPose('lean_counter', 0.48);
+      maintainBrace();
+    } else {
+      if (body.aimTarget === beam) body.aimTarget = null;
+      for (const side of ['L', 'R'] as const) {
+        if (body.handTargets[side] !== brace[side]) continue;
+        body.handTargets[side] = null;
+        body.handTargetWeights[side] = 1;
+      }
+      body.setPose('idle', 0.4);
+    }
+  };
 
   const stopMusic = (cut: boolean): void => {
     music?.loop.stop(cut ? 0.05 : MUSIC_FADE_OUT);
@@ -198,9 +251,7 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       if (!isPlaying()) return;
       sayLine?.(id);
     }),
-    events.on('stairwell:pa', ({ id }) => {
-      if (isPlaying()) sayLine?.(id);
-    }),
+    events.on('stairwell:interrupt', ({ id }) => deps.stopLine?.(id)),
     events.on('stairwell:alarm', ({ on }) => setAlarm(on)),
     events.on('stairwell:breaker', ({ deck, at }) => setBreaker(deck !== null && at ? at : null)),
     events.on('stairwell:rumble', ({ amount, seconds }) => {
@@ -226,16 +277,18 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       if (isPlaying()) onCaught?.(at);
     }),
     events.on('stairwell:giles_lead', ({ on }) => lead?.set(on)),
+    events.on('stairwell:check_drop', ({ active }) => checkDrop(active)),
     events.on('stairwell:giles_move', (move) => lead?.move(move)),
     events.on('stairwell:exit_open', () => openExit?.()),
     // The setting may have changed since the level loaded: the chase reads it again as it starts.
     events.on('stairwell:state', ({ state }) => {
-      if (state === 'chase') events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
+      if (state === 'assist' || state === 'chase') events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
     }),
   ];
 
   return () => {
     for (const off of unsubs) off();
+    checkDrop(false);
     setAlarm(false);
     setBreaker(null);
     stopMusic(true);

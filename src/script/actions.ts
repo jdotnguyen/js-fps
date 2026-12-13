@@ -425,10 +425,15 @@ export const ACTIONS: Record<string, ActionDef> = {
     ctx.host.placePlayer(at, s.yaw, s.pitch);
   }),
 
-  /** Switch Jay's flashlight on or off whatever the controls allow (the valve cutscene lights the hall for the charge). */
-  playerFlashlight: act({ on: bool }, (s, ctx) => {
+  /**
+   * Switch Jay's flashlight on or off whatever the controls allow (the valve cutscene lights the hall for the charge).
+   * `silent`: without its switch's click (a beam that dies, or a scene that plays its own sounds). `stutter`: seconds the
+   * beam cuts in and out before it holds, a bulb struck back to life (ep03-left-outside D8 revised).
+   */
+  playerFlashlight: act({ on: bool, silent: optional(bool), stutter: optional(numRange(0, 10)) }, (s, ctx) => {
     if (!ctx.host.setFlashlight) return ctx.missing('playerFlashlight');
-    ctx.host.setFlashlight(s.on);
+    const opts = { ...(s.silent ? { silent: true } : {}), ...(s.stutter ? { stutter: s.stutter } : {}) };
+    ctx.host.setFlashlight(s.on, Object.keys(opts).length > 0 ? opts : undefined);
   }),
 
   playerControl: act(control, (s, ctx) => {
@@ -1178,7 +1183,7 @@ const SKIPS: Record<string, SkipFn> = {
   propThrow: (s, ctx) => void ctx.host.throwProp?.(s['id'] as string, { instant: true }),
   timeScale: NOOP,
   // A skipped scene leaves the light as the scene set it.
-  playerFlashlight: (s, ctx) => void ctx.host.setFlashlight?.(s['on'] as boolean),
+  playerFlashlight: (s, ctx) => void ctx.host.setFlashlight?.(s['on'] as boolean, s['silent'] === true ? { silent: true } : undefined),
   sfx: NOOP,
   gore: NOOP,
   waitGroup: NOOP,

@@ -8,6 +8,8 @@ import { EventBus } from '../core/events.ts';
 import { validateOverheard } from '../data/types/overheard.ts';
 import { memoryStore } from '../core/storage.ts';
 import { SceneTimers } from '../core/sceneTimers.ts';
+import { ActLoadout, type HeldWeapons } from './actLoadout.ts';
+import { currentAct, type PlayerAct } from './playerActs.ts';
 import { Game, type GameDeps } from './game.ts';
 import { SAVE_VERSION, SaveStore, type SaveData } from './save.ts';
 
@@ -274,6 +276,31 @@ test('the end-of-episode autosave records the finished episode, the next one and
   assert.deepEqual(end.loadout.ammo['pistol'], { mag: 3, reserve: 11 });
 });
 
+test('an act with its own pistol: a save and the end-of-episode autosave carry what was carried, and a restart gives the rounds back', () => {
+  const s = withLoadout();
+  const acts: PlayerAct[] = [{ id: 'okafor', armed: false }, { id: 'okafor_armed', flag: 'signals_pistol', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 0 } } } }];
+  const port = (s.deps as unknown as { loadout: HeldWeapons }).loadout;
+  (s.deps as unknown as { loadout: unknown }).loadout = new ActLoadout(port, () => currentAct(acts, s.game.flags));
+  s.game.newGame(0, 'standard', 'ep03');
+  s.held.pistol = { mag: 7, reserve: 24 };
+  s.game.flags['signals_pistol'] = true;
+  s.game.reachCheckpoint('cp_a', 'A');
+  assert.deepEqual(s.held.pistol, { mag: 12, reserve: 0 });
+  const saved = s.saves.read(0, 'auto').data!;
+  assert.deepEqual(saved.loadout.ammo['pistol'], { mag: 7, reserve: 24 });
+  assert.deepEqual(saved.actLoadout, { act: 'okafor_armed', loadout: { weapons: ['pistol'], ammo: { pistol: { mag: 12, reserve: 0 } } } });
+  s.held.pistol = { mag: 1, reserve: 0 };
+  s.events.emit('player:died', {} as never);
+  for (let i = 0; i < 300; i++) s.timers.update(1 / 60);
+  assert.deepEqual(s.held.pistol, { mag: 12, reserve: 0 }, 'the rounds held at the checkpoint');
+  s.held.pistol = { mag: 0, reserve: 0 };
+  s.game.load(saved);
+  assert.deepEqual(s.held.pistol, { mag: 12, reserve: 0 });
+  s.held.pistol = { mag: 0, reserve: 0 };
+  s.game.writeEpisodeEnd('ep04');
+  assert.deepEqual(s.saves.read(0, 'auto').data!.loadout.ammo['pistol'], { mag: 7, reserve: 24 });
+});
+
 test('continuing into the next episode keeps the slot, difficulty, loadout, health and items, and starts with no story flags', () => {
   const { game, held, applied, deps } = withLoadout();
   const restored: string[][] = [];
@@ -299,4 +326,16 @@ test('continuing into the next episode keeps the slot, difficulty, loadout, heal
   assert.deepEqual(restored.at(-1), ['card_l2']);
   assert.equal(game.mode, 'playing');
   assert.throws(() => game.startNextEpisode({ ...end, next: null }), /no next episode/);
+});
+
+test('a death prompt can release the cursor without also opening the pause menu', () => {
+  const { game, deps, events } = setup();
+  game.load(sample());
+  let open = true;
+  deps.ownsPointer = () => open;
+  events.emit('input:pointerLock', { locked: false });
+  assert.equal(game.mode, 'playing');
+  open = false;
+  events.emit('input:pointerLock', { locked: false });
+  assert.equal(game.mode, 'paused');
 });

@@ -7,6 +7,7 @@ import killFamily from './poses/kill.json' with { type: 'json' };
 import leanFamily from './poses/lean.json' with { type: 'json' };
 import maulFamily from './poses/maul.json' with { type: 'json' };
 import pryFamily from './poses/pry.json' with { type: 'json' };
+import signalsFamily from './poses/signals.json' with { type: 'json' };
 import sitFamily from './poses/sit.json' with { type: 'json' };
 import squadFamily from './poses/squad.json' with { type: 'json' };
 import workFamily from './poses/work.json' with { type: 'json' };
@@ -14,8 +15,8 @@ import bram from './cast/bram/poses.json' with { type: 'json' };
 import dockGuard from './cast/dock_guard/poses.json' with { type: 'json' };
 import freightSciA from './cast/freight_sci_a/poses.json' with { type: 'json' };
 import giles from './cast/giles/poses.json' with { type: 'json' };
-import josh from './cast/josh/poses.json' with { type: 'json' };
 import hale from './cast/hale/poses.json' with { type: 'json' };
+import josh from './cast/josh/poses.json' with { type: 'json' };
 import okafor from './cast/okafor/poses.json' with { type: 'json' };
 import priya from './cast/priya/poses.json' with { type: 'json' };
 import ruiz from './cast/ruiz/poses.json' with { type: 'json' };
@@ -38,6 +39,7 @@ export const POSE_FILES = [
   ['data/poses/lean.json', leanFamily],
   ['data/poses/maul.json', maulFamily],
   ['data/poses/pry.json', pryFamily],
+  ['data/poses/signals.json', signalsFamily],
   ['data/poses/sit.json', sitFamily],
   ['data/poses/squad.json', squadFamily],
   ['data/poses/work.json', workFamily],
@@ -45,9 +47,9 @@ export const POSE_FILES = [
   ['data/cast/dock_guard/poses.json', dockGuard],
   ['data/cast/freight_sci_a/poses.json', freightSciA],
   ['data/cast/giles/poses.json', giles],
+  ['data/cast/hale/poses.json', hale],
   ['data/cast/josh/poses.json', josh],
   ['data/cast/okafor/poses.json', okafor],
-  ['data/cast/hale/poses.json', hale],
   ['data/cast/priya/poses.json', priya],
   ['data/cast/ruiz/poses.json', ruiz],
   ['data/cast/topside/poses.json', topside],

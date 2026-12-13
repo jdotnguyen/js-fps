@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { EventBus } from '../core/events.ts';
-import { haleCommands, RELAY_LINE_FALLBACK_S, wireRelayClimax } from './relayClimaxWiring.ts';
+import { chapterFiles, contentFile } from '../data/contentFolders.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import { posesJson } from '../data/poseFiles.ts';
+import { DialogueLibrary } from '../dialogue/library.ts';
+import { ENDING_LINES, MINA_CCTV, MINA_EYE, MINA_GLASS, MINA_LINE } from '../world/setpieces/relayClimax.ts';
+import { haleCommands, minaCommands, MINA_WRITE_POSE, NOTEBOOK_ITEM, RELAY_LINE_FALLBACK_S, wireRelayClimax } from './relayClimaxWiring.ts';
 
 test('wireRelayClimax routes sounds, dialogue, shakes, prepares credits on relay_ready, and completes once', () => {
   const events = new EventBus();
@@ -128,4 +134,119 @@ test("Hale's beats become NPC commands, and he is put back at his intercom after
   assert.ok(cmds.some(([a, s]) => a === 'npcAnim' && s['anim'] === 'hale_intercom'));
   assert.deepEqual(haleCommands('gone', false), [['despawn', { npc: 'hale' }]]);
   off();
+});
+
+// ep03-left-outside D10: Mina in the relay.
+test("Mina's beats become her NPC commands, Hale looks at her, and the notebook goes into her hand", async () => {
+  const events = new EventBus();
+  const cmds: Array<[string, Record<string, unknown>]> = [];
+  const carried: Array<[string, string, boolean]> = [];
+  const off = wireRelayClimax({
+    events,
+    audio: quietAudio,
+    isPlaying: () => true,
+    npc: (a, s) => void cmds.push([a, { ...s }]),
+    hasNpc: () => true,
+    carry: (npc, item, held) => void carried.push([npc, item, held]),
+  });
+
+  events.emit('relay:mina', { beat: 'gallery' });
+  await flush();
+  assert.ok(cmds.some(([a, s]) => a === 'npcMoveTo' && s['npc'] === 'mina' && s['to'] === 'anchor:relay_mina_glass' && s['instant'] === undefined), 'she walks to her mark');
+  assert.deepEqual(carried.at(-1), ['mina', NOTEBOOK_ITEM, false], 'not holding the notebook yet');
+
+  events.emit('relay:hale', { beat: 'mina' });
+  await flush();
+  assert.deepEqual(cmds.at(-1), ['npcLookAt', { npc: 'hale', target: [MINA_GLASS.x, MINA_GLASS.y + MINA_EYE, MINA_GLASS.z] }], 'Hale looks at her face');
+
+  cmds.length = 0;
+  events.emit('relay:mina', { beat: 'notebook' });
+  await flush();
+  assert.deepEqual(carried.at(-1), ['mina', NOTEBOOK_ITEM, true]);
+  assert.deepEqual(cmds, [], 'the notebook is no command');
+
+  events.emit('relay:state', { state: 'skybridge', silent: true });
+  assert.deepEqual(carried.at(-1), ['mina', NOTEBOOK_ITEM, false], 'back on the bridge it is Okafor\'s again');
+  off();
+
+  assert.deepEqual(minaCommands('cameras', true), [['npcMoveTo', { npc: 'mina', to: 'anchor:relay_mina_cctv', settle: MINA_WRITE_POSE, settleReach: 0.85, speed: 1.2, instant: true }]]);
+  assert.equal(minaCommands('to_okafor', false)[0]?.[1]['to'], 'player');
+});
+
+test('the relay keeps Giles under scene control between sequences for both walks', () => {
+  const events = new EventBus();
+  const calls: string[] = [];
+  const off = wireRelayClimax({
+    events, audio: quietAudio, isPlaying: () => true,
+    npc: (action, step) => { calls.push(action === 'npcFollow' && step['stay'] ? 'stay' : action); },
+  });
+  events.emit('relay:giles', { beat: 'console' });
+  events.emit('relay:giles', { beat: 'cameras' });
+  assert.deepEqual(calls, ['stay', 'npcMoveTo', 'stay', 'npcMoveTo']);
+  off();
+});
+
+test("Mina's seat is answered with its token once she is in the chair, at once without her, and never after teardown", async () => {
+  const events = new EventBus();
+  const seated: number[] = [];
+  events.on('relay:mina_seated', ({ token }) => seated.push(token));
+  let arrive!: () => void;
+  const cmds: string[] = [];
+  let here = true;
+  const off = wireRelayClimax({
+    events,
+    audio: quietAudio,
+    isPlaying: () => true,
+    npc: (a, s) => {
+      cmds.push(`${a}:${String(s['target'] ?? s['to'] ?? '')}`);
+      return a === 'npcMoveTo' ? new Promise<void>((r) => (arrive = r)) : undefined;
+    },
+    hasNpc: () => here,
+  });
+
+  events.emit('relay:mina', { beat: 'cameras', token: 5 });
+  await flush();
+  assert.deepEqual(seated, [], 'not while she is still walking');
+  arrive();
+  await flush();
+  await flush();
+  assert.deepEqual(seated, [5]);
+  assert.deepEqual(cmds, ['npcMoveTo:anchor:relay_mina_cctv', 'npcLookAt:none'], 'sat, her eyes go down to the notebook');
+
+  here = false;
+  events.emit('relay:mina', { beat: 'cameras', token: 6 });
+  assert.deepEqual(seated, [5, 6], 'nobody to sit: the credits do not wait');
+
+  here = true;
+  events.emit('relay:mina', { beat: 'cameras', token: 7 });
+  await flush();
+  off();
+  arrive();
+  await flush();
+  await flush();
+  assert.deepEqual(seated, [5, 6]);
+});
+
+test("Mina's marks, pose and lines exist where the relay expects them", () => {
+  const level = readLevel('stairwell') as {
+    rooms: Array<{ id: string; anchors?: Array<{ id: string; pos: [number, number, number] }>; props?: Array<{ kit: string; pos: [number, number, number] }> }>;
+  };
+  const gallery = level.rooms.find((r) => r.id === 'H01_relay_gallery')!;
+  for (const [id, at] of [['relay_mina_glass', MINA_GLASS], ['relay_mina_cctv', MINA_CCTV]] as const) {
+    const a = gallery.anchors?.find((x) => x.id === id);
+    assert.ok(a, `H01 anchor ${id}`);
+    assert.deepEqual(a.pos, [at.x, at.y, at.z], `${id} is where the set piece stages her`);
+  }
+  // Spec skybridge-relay "Mina answers Hale": she answers at the dry gallery intercom, within reach of her mark.
+  const talkback = gallery.props?.find((p) => p.kit === 'relay_gallery_intercom');
+  assert.ok(talkback && Math.hypot(talkback.pos[0] - MINA_GLASS.x, talkback.pos[2] - MINA_GLASS.z) < 0.7, 'the gallery intercom stands at her mark');
+  assert.ok(MINA_WRITE_POSE in posesJson.poses, `pose ${MINA_WRITE_POSE}`);
+
+  const chapters = Object.fromEntries(chapterFiles().map((f) => [`data/${f.key}`, JSON.parse(readFileSync(f.url, 'utf8')) as unknown]));
+  const library = new DialogueLibrary(JSON.parse(readFileSync(contentFile('dialogue', 'speakers.json'), 'utf8')), chapters);
+  const speakers: Record<string, string> = { [MINA_LINE]: 'mina', relay_okafor_notebook: 'medic', relay_mina_names: 'mina' };
+  for (const id of [MINA_LINE, ...ENDING_LINES]) assert.ok(library.hasLine(id), `line ${id}`);
+  for (const [id, speaker] of Object.entries(speakers)) assert.equal(library.line(id).speaker, speaker, id);
+  for (const id of [MINA_LINE, 'relay_mina_names']) assert.equal(library.line(id).audio, `assets/vo/${id}.mp3`, `${id} is wired as a voiced line`);
+  assert.equal(library.line(MINA_LINE).text, "I'm sorry, Director. All clearances are paused.", 'her answer, word for word (spec skybridge-relay)');
 });

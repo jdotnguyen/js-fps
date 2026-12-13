@@ -153,6 +153,14 @@ export const FREIGHT_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 
 /** Episode 3 Main Stairwell vertical chase sample bank, registered with `S01`. */
 export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  'airlockHiss',
+  'intercomClick',
+  'intercomStatic',
+  'signalsPowerUp',
+  'hullGroan',
+  'valveTurn',
+  'batteryLeverLock',
+  'signalsHaleLock',
   // Every sound the chase plays (`STAIRWELL_CHASE_SOUNDS`; a test checks they are all here), and the kit's riser smash.
   'concourseMetalTear',
   'stalkerCatchRoar',
@@ -174,7 +182,35 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'powerDown',
 ];
 
-/** Episode 3 Conservatory encounter sample bank, registered with `C01_conservatory`. */
+/** Episode 3 Signals wing sample bank (openspec ep03-left-outside), registered with its rooms and the Skybridge. */
+export const SIGNALS_WING_SAMPLES: readonly SampleName[] = [
+  'signalsKnock',
+  'signalsPatchIn',
+  'signalsPatchOut',
+  'signalsDeadButton',
+  'signalsPowerUp',
+  'signalsChairCreak',
+  // Elias behind the stitching (D6): played from his chair, skipped by `hasSound` unless loaded here.
+  'signalsEliasCough',
+  'signalsEliasBreath1',
+  'signalsEliasBreath2',
+  'signalsEliasBreath3',
+  'signalsEliasExhale',
+  'signalsDuctDrag',
+  'signalsHaleLock',
+  'signalsDrawer',
+  'signalsPapers',
+  // The hall breaker's surge and the flashlight scene after it (D8 revised).
+  'signalsTorchSmack',
+  'signalsTorchRattle',
+  'signalsTorchBuzz',
+  'powerDown',
+  'signalsStitchTick',
+  'signalsStitchPull',
+  'conservatoryBreakerThrow',
+];
+
+/** Episode 3 Conservatory encounter sample bank, shared by the garden and Rootworks. */
 export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   // The Stalker on its own feet (ep03-conservatory-blackout D4).
   'stalkerCatchRoar',
@@ -200,9 +236,10 @@ export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'conservatoryConsoleCut',
   'conservatoryLampDie',
   'conservatorySpotStrike',
-  'conservatoryBoxSpark',
-  'conservatoryBoxShock',
+  'pumpRoom',
   'conservatoryPipeBurst',
+  'metalKnock',
+  'intercomClick',
   'conservatoryBreakerThrow',
   'conservatoryBreakerTrip',
   'conservatoryArc',
@@ -210,8 +247,6 @@ export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'conservatoryTankExplosion',
   'conservatoryRadioStatic',
   'conservatoryCalmMusic',
-  'conservatoryDread',
-  'conservatoryHunt',
   'conservatoryBlastTail',
 ];
 
@@ -315,6 +350,12 @@ function roomSurfaces(room: RoomData): Set<SurfaceMaterial> {
     else if (p.kit === 'floor_carpet') surfaces.add('rubber');
     // The dome's forest floor is a `soil` collider (ep03-conservatory-overhaul D6).
     else if (p.kit === 'conservatory_dome') surfaces.add('soil');
+    else if (p.kit === 'rootworks_upper') surfaces.add('grate');
+    else if (p.kit === 'rootworks_lower') {
+      surfaces.add('grate');
+      surfaces.add('concrete');
+      surfaces.add('water');
+    }
     // The Main Stairwell's treads and landings are open grate on steel frames (ep03-stairwell-overhaul D7).
     else if (p.kit === 'stairwell_tower') {
       surfaces.add('grate');
@@ -992,10 +1033,11 @@ export class AudioSamplePlan {
     // `D_W2_freight` keeps it out of W2 until unlocked or entered directly.
     if (roomId === 'freight_hall') addAllGameplay(out, FREIGHT_ENCOUNTER_SAMPLES);
     if (roomId === 'S01') addAllGameplay(out, STAIRWELL_ENCOUNTER_SAMPLES);
-    if (roomId === 'C01_conservatory') addAllGameplay(out, CONSERVATORY_ENCOUNTER_SAMPLES);
+    if (roomId === 'C01_conservatory' || roomId === 'R01_rootworks') addAllGameplay(out, CONSERVATORY_ENCOUNTER_SAMPLES);
     if (roomId === 'B01_skybridge' || roomId === 'H01_relay_gallery' || roomId === 'H02_hale_booth') {
       addAllGameplay(out, RELAY_ENCOUNTER_SAMPLES);
     }
+    if (/^E0\d_/.test(roomId) || roomId === 'B01_skybridge') addAllGameplay(out, SIGNALS_WING_SAMPLES);
     if (this.juggernautRooms.has(roomId)) addAllGameplay(out, ['juggernautStep', 'juggernautKnuckle']);
     if (roomId === 'R15a' || roomId === 'R16a') addIfGameplay(out, 'trainTunnelCruise');
     // Room intercoms declared on `room.intercoms` (if any) or props.

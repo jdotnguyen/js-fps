@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Player } from '../../actors/player.ts';
 import { EventBus } from '../../core/events.ts';
 import type { Input } from '../../core/input.ts';
+import { makeStationRadio } from '../../world/kit/stationRadio.ts';
 import { GlbWeapon, WEAPON_MODELS, type WeaponModels } from './glbWeapons.ts';
 import { CUES, SPECS, Viewmodel, type WeaponCue } from './viewmodel.ts';
 import { WEAPON_IDS, type WeaponId } from './rig.ts';
@@ -413,6 +414,60 @@ test('setHeldProp("power_cell") suppresses fire while held, and restores it on c
   r.step(0.45);
   r.press('fire');
   assert.equal(times(r, 'fired pistol').length, 1, 'weapon can fire again after inserting cell');
+});
+
+// ep03-rootworks-to-relay D2: Okafor turns his handheld down to nothing before lowering it.
+test('the radio volume display counts down to a blank screen, holds while lowering, and clears on an instant stow', () => {
+  const r = rig();
+  const radio = r.vm.group.getObjectByName('viewmodel_station_radio')!;
+  const display = radio.getObjectByName('radio_volume')!;
+  const lit = (): number => display.children.filter((c) => c.name.startsWith('radio_volume_bar_') && c.visible).length;
+  assert.equal(display.visible, false, "the radio's own screen by default");
+
+  r.vm.setHeldProp('station_radio');
+  r.vm.setRadioVolume(5);
+  r.step(0.45);
+  assert.equal(display.visible, true);
+  for (const n of [5, 4, 3, 2, 1, 0]) {
+    r.vm.setRadioVolume(n);
+    assert.equal(lit(), n);
+  }
+  r.vm.setHeldProp(null);
+  r.step(0.1);
+  assert.equal(display.visible, true, 'the blank screen goes down with the radio');
+  assert.equal(lit(), 0);
+
+  r.vm.setRadioVolume(null);
+  assert.equal(display.visible, false);
+  r.vm.setHeldProp('station_radio');
+  r.vm.setRadioVolume(1);
+  r.vm.setHeldProp(null, true);
+  assert.equal(display.visible, false, 'a death or restore leaves no readout behind');
+  assert.equal(r.vm.group.getObjectByName('viewmodel_held_prop')!.visible, false);
+});
+
+test('the radio display leaves the shared radio materials alone, and dispose frees its own', () => {
+  const materials = (root: THREE.Object3D): THREE.Material[] => {
+    const out: THREE.Material[] = [];
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) out.push(o.material as THREE.Material);
+    });
+    return out;
+  };
+  const world = materials(makeStationRadio());
+  const before = world.map((m) => (m as THREE.MeshStandardMaterial).emissiveIntensity);
+  const r = rig();
+  r.vm.setRadioVolume(0);
+  const own = new Set(materials(r.vm.group.getObjectByName('viewmodel_station_radio')!));
+  assert.ok(world.every((m) => !own.has(m)), 'the viewmodel radio shares no material with a world radio');
+  assert.deepEqual(world.map((m) => (m as THREE.MeshStandardMaterial).emissiveIntensity), before);
+  let freed = 0;
+  let sharedFreed = 0;
+  for (const m of own) m.addEventListener('dispose', () => freed++);
+  for (const m of new Set(world)) m.addEventListener('dispose', () => sharedFreed++);
+  r.vm.dispose();
+  assert.equal(freed, own.size);
+  assert.equal(sharedFreed, 0);
 });
 
 // research-wing spec: Josh holds the station radio up through Voss's first call.

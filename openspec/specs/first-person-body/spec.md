@@ -185,7 +185,7 @@ Opening the game with `?body=off` SHALL play with no body and no eye nod, as bef
 - **THEN** no body is drawn and the camera stays at the eye height it has looking level
 
 ### Requirement: A level's acts name the player
-A level SHALL be able to list acts, each naming the player's body (a named cast look) and whether the player is armed. The first act SHALL be in force by default; each later act SHALL name a story flag and be in force while that flag is set, the last such act winning. The act in force SHALL be read from the flags as they change, so setting the flag in a sequence switches the body and the arms at once, and a save, checkpoint, restart or debug jump brings back the act its flags name. A level without acts SHALL play exactly as before. Every act's body model SHALL be loaded before play starts. A level naming an unknown look, two acts with no flag, or a later act with no flag SHALL fail validation.
+Each act SHALL name a cast look and armed state. The first act is the default. Every later act SHALL require a flag, and the last active flag wins. Changes to flags SHALL apply immediately, including on load, restart, checkpoint restore or debug jump. All act bodies SHALL load before play. Unknown looks and missing flags on later acts SHALL fail validation. Levels without acts SHALL retain their previous behaviour.
 
 #### Scenario: The act switches
 - **WHEN** a sequence sets the flag of the level's second act
@@ -228,3 +228,24 @@ lower the weapon while it is up.
 #### Scenario: The station radio
 - **WHEN** Josh takes the station radio from Hale on the dock
 - **THEN** the radio rises into the lower right of the view, without a hand, and sinks out of view once Voss's first call ends
+
+### Requirement: An act can carry its own loadout
+An armed act SHALL be able to name its own weapons and ammunition. While it is in force the player SHALL use only those,
+and the loadout carried from before SHALL be set aside unchanged. When the act ends, the carried loadout SHALL be back.
+Ammunition used in such an act SHALL NOT reach another act or episode. An act that names no loadout SHALL behave as before.
+
+#### Scenario: Okafor takes a pistol
+- **WHEN** a player who carries 30 pistol rounds and a shotgun enters an act with its own loadout of one magazine
+- **THEN** they hold the pistol with that magazine, no reserve and no shotgun
+
+#### Scenario: The act ends
+- **WHEN** that act ends with the pistol empty and the episode is finished
+- **THEN** the end-of-episode autosave holds the 30 rounds and the shotgun
+
+#### Scenario: Saving inside the act
+- **WHEN** the player saves with four rounds left in the act's pistol and loads that save
+- **THEN** the pistol has four rounds, and the carried loadout is still set aside unchanged
+
+#### Scenario: An unknown weapon
+- **WHEN** a level's act names a weapon the game does not have
+- **THEN** loading the level fails validation, naming the act's field

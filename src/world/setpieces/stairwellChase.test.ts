@@ -11,14 +11,9 @@ import { DECK_COUNT, DECK_HEIGHT, RISER_DECKS } from '../stairwellTower.ts';
 import {
   ALARM_LIGHT_IDS,
   BREAKER_LIGHT_IDS,
-  BREACH_AFTER,
   BREACH_ROAR,
-  BULKHEAD_HIT_INTERVAL,
-  PA_BREACH,
-  PA_READINGS,
   STAIRWELL_CHASE_SOUNDS,
   CATCH_DISTANCE,
-  DOOR_START_INTEGRITY,
   GILES_DOOR,
   GILES_SPEED,
   RISER_CIRCUITS,
@@ -38,7 +33,7 @@ import {
   deckLightIds,
   type StairwellChaseState,
 } from './stairwellChase.ts';
-import type { SetPieceLevel, SetPiecePhysics } from './types.ts';
+import type { SetPieceInstance, SetPieceLevel, SetPiecePhysics } from './types.ts';
 
 function fakeLevel(hasS01 = true) {
   const events = new EventBus();
@@ -71,7 +66,6 @@ test('stairwellChase attaches only when S01 exists', () => {
 function climber(events: EventBus, speed: number) {
   const spine = gilesLeadPath();
   let s = 0;
-  let deck2 = false;
   let deck9 = false;
   const feet = new THREE.Vector3(-0.85, 0, -0.45);
   return {
@@ -80,10 +74,6 @@ function climber(events: EventBus, speed: number) {
       s = Math.min(spine.total, s + speed * dt);
       spine.sample(s, feet);
       if (s >= spine.total) feet.set(4, 32, -4.5);
-      if (!deck2 && feet.y >= 1.4) {
-        deck2 = true;
-        events.emit('stairwell:deck2_reached', {});
-      }
       if (!deck9 && s >= spine.total) {
         deck9 = true;
         events.emit('stairwell:deck9_reached', {});
@@ -124,17 +114,21 @@ test('a climb at a run: the bulkhead breaks, the risers go one by one with their
     let collapsed = 0;
     let caught = 0;
     events.on('stairwell:state', (e) => states.push(e.state));
-    events.on('stairwell:appliance_smash', (e) => smashed.push(e.deck));
+    events.on('stairwell:appliance_smash', (e) => {
+      assert.equal(e.instant, false, 'every box actually struck, including after reaching the top');
+      smashed.push(e.deck);
+    });
     events.on('stairwell:collapse_8b', () => collapsed++);
     events.on('stairwell:caught', () => caught++);
     const { physics, counts } = mockPhysics();
     const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
     if (withPhysics) inst.setPhysics?.(physics);
-    const player = climber(events, 4.6);
+    const player = climber(events, PLAYER_TUNING.sprintSpeed);
+    secureDoor(events);
     for (let i = 0; i < 1600 && !collapsed; i++) inst.update?.(0.05, player.step(0.05));
     assert.equal(caught, 0, 'a running player is never caught');
     assert.equal(collapsed, 1, `Flight 8B falls (physics=${withPhysics})`);
-    assert.deepEqual(states, ['deck1_hold', 'chase', 'collapsed']);
+    assert.deepEqual(states.slice(-2), ['chase', 'collapsed']);
     assert.deepEqual(smashed, [1, 3, 5, 7], 'each riser once, bottom up');
     for (let i = 0; i < 100; i++) inst.update?.(0.05, player.feet); // past the fall's sparks
     for (let d = 1; d <= DECK_COUNT; d++) for (const id of deckLightIds(d)) assert.equal(lightState.get(id)?.pattern, 'off', `${id} dark`);
@@ -147,48 +141,150 @@ test('a climb at a run: the bulkhead breaks, the risers go one by one with their
   }
 });
 
-test('the bulkhead counts down 80-60-40-20 under the alarm, each hit read by the PA, and gives on the fifth, or as he starts up the first flight', () => {
-  const { level, events, lightState } = fakeLevel(true);
-  const integrity: number[] = [];
-  const breaches: boolean[] = [];
-  const pa: string[] = [];
-  const alarm: boolean[] = [];
-  const rumbles: number[] = [];
-  const music: string[] = [];
-  events.on('stairwell:door_integrity', (e) => integrity.push(e.integrity));
-  events.on('stairwell:breach', (e) => breaches.push(Boolean(e.instant)));
-  events.on('stairwell:pa', (e) => pa.push(e.id));
-  events.on('stairwell:alarm', (e) => alarm.push(e.on));
-  events.on('stairwell:rumble', (e) => rumbles.push(e.amount));
-  events.on('stairwell:music', (e) => music.push(e.cue));
-  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
-  const deck1 = { x: -0.85, y: 0, z: -0.45 };
-  inst.update?.(0.05, deck1);
-  assert.deepEqual(alarm, [true], 'the alarm sounds as the hold begins');
-  for (const id of ALARM_LIGHT_IDS) assert.equal(lightState.get(id)?.pattern, 'alarm', `${id} runs red`);
-  for (let t = 0.05; t < BREACH_AFTER - 0.1; t += 0.05) inst.update?.(0.05, deck1);
-  assert.equal(BREACH_AFTER, 4 * BULKHEAD_HIT_INTERVAL);
-  assert.deepEqual(breaches, [], 'not yet');
-  assert.deepEqual(integrity, [DOOR_START_INTEGRITY, 60, 40, 20]);
-  assert.deepEqual(pa, [PA_READINGS[60], PA_READINGS[40], PA_READINGS[20]]);
-  assert.equal(rumbles.length, 3, 'each hit shakes the view');
-  for (let i = 0; i < 4; i++) inst.update?.(0.05, deck1);
-  assert.deepEqual(breaches, [false]);
-  assert.equal(integrity.at(-1), 0);
-  assert.equal(pa.at(-1), PA_BREACH);
-  assert.equal(rumbles.length as number, 4, 'the breach shakes too');
-  assert.ok(rumbles[3]! > rumbles[0]!, 'harder than a hit');
-  assert.deepEqual(music, ['chase'], 'the chase cue starts at the breach');
-  // The alarm runs on Deck 1's power: out with the Deck 1 riser.
-  for (let i = 0; i < 200 && alarm.length < 2; i++) inst.update?.(0.05, { x: 3.5, y: 5, z: 4 });
-  assert.deepEqual(alarm, [true, false], 'the Deck 1 riser smash silences it');
-  for (const id of ALARM_LIGHT_IDS) assert.equal(lightState.get(id)?.pattern, 'off');
+function secureDoor(events: EventBus): void {
+  events.emit('stairwell:camera', { channel: 1 });
+  for (const action of ['light', 'confirm', 'alert'] as const) events.emit('stairwell:action', { action });
+  events.emit('stairwell:camera', { channel: 2 });
+  for (const action of ['impact', 'left_latched', 'right_latched'] as const) events.emit('stairwell:action', { action });
+}
 
-  events.emit('level:reset', {});
-  breaches.length = 0;
-  inst.update?.(0.05, deck1);
-  events.emit('stairwell:deck2_reached', {});
-  assert.deepEqual(breaches, [false], 'the first flight breaks it at once');
+const deck4 = { x: 4.8, y: 12, z: -4.3 };
+
+function startPursuit(events: EventBus, inst: SetPieceInstance): void {
+  let breached = false;
+  const off = events.on('stairwell:breach', () => (breached = true));
+  secureDoor(events);
+  for (let i = 0; i < 100 && !breached; i++) inst.update?.(0.05, deck4);
+  off();
+  assert.ok(breached);
+}
+
+test('only an inspected car, witnessed approach and two distinct latches can advance the lobby', () => {
+  const { level, events, lightState } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const states: StairwellChaseState[] = [];
+  const alarm: boolean[] = [];
+  events.on('stairwell:state', (p) => states.push(p.state));
+  events.on('stairwell:alarm', (p) => alarm.push(p.on));
+  for (let i = 0; i < 3600; i++) inst.update?.(0.1, { x: 2.2, y: i % 2 ? 0 : 0.4, z: -3 });
+  events.emit('stairwell:camera', { channel: 2 });
+  for (const action of ['alert', 'impact', 'light'] as const) events.emit('stairwell:action', { action });
+  assert.deepEqual(states, ['inspect']);
+  assert.deepEqual(alarm, []);
+  events.emit('stairwell:camera', { channel: 1 });
+  events.emit('stairwell:camera', { channel: null });
+  events.emit('stairwell:action', { action: 'light' });
+  events.emit('stairwell:action', { action: 'confirm' });
+  assert.equal(states.at(-1), 'car_lit');
+  events.emit('stairwell:camera', { channel: 1 });
+  events.emit('stairwell:action', { action: 'confirm' });
+  events.emit('stairwell:camera', { channel: 2 });
+  events.emit('stairwell:action', { action: 'alert' });
+  events.emit('stairwell:camera', { channel: 4 });
+  events.emit('stairwell:action', { action: 'impact' });
+  assert.equal(states.at(-1), 'approach');
+  events.emit('stairwell:camera', { channel: 2 });
+  for (const action of ['impact', 'impact', 'right_latched', 'right_latched'] as const) events.emit('stairwell:action', { action });
+  assert.equal(states.at(-1), 'assist');
+  for (const id of ALARM_LIGHT_IDS) assert.equal(lightState.get(id)?.pattern, 'alarm');
+  events.emit('stairwell:action', { action: 'left_latched' });
+  for (let i = 0; i < 3600; i++) inst.update?.(0.1, { x: 2.2, y: 4, z: -3 });
+  assert.deepEqual(states, ['inspect', 'car_lit', 'car_confirmed', 'motion_alert', 'approach', 'assist', 'secured']);
+  assert.deepEqual(alarm, [true, false]);
+  events.emit('stairwell:restore', { state: 'inspect' });
+  events.emit('stairwell:action', { action: 'light' });
+  assert.equal(states.at(-1), 'inspect');
+  inst.dispose();
+});
+
+test('only the north Deck 4 landing starts two failures, even if the player pauses, reverses or crosses again', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const cues: string[] = [];
+  const barks: string[] = [];
+  events.on('stairwell:lock_failed', ({ side }) => cues.push(side));
+  events.on('stairwell:sound', ({ sound }) => {
+    if (sound === 'signalsHaleLock' || sound === 'batteryLeverLock') cues.push(sound);
+  });
+  events.on('stairwell:breach', () => cues.push('breach'));
+  events.on('stairwell:music', ({ cue }) => { if (cue === 'chase') cues.push('score'); });
+  events.on('stairwell:breaker', ({ deck }) => { if (deck === 1) cues.push('fault'); });
+  events.on('stairwell:bark', ({ id }) => barks.push(id));
+  events.on('stairwell:interrupt', ({ id }) => barks.push('stop ' + id));
+  inst.update?.(0.05, deck4);
+  secureDoor(events);
+  for (const feet of [{ ...deck4, y: 4 }, { ...deck4, y: 8 }, { ...deck4, y: 11.8 }, { ...deck4, z: 2.5 }]) {
+    for (let i = 0; i < 200; i++) inst.update?.(0.05, feet);
+  }
+  assert.deepEqual(barks, ['climb_giles_01', 'climb_okafor_01']);
+  assert.deepEqual(cues, []);
+  inst.update?.(0.05, deck4);
+  for (let i = 0; i < 200; i++) inst.update?.(0, deck4);
+  assert.deepEqual(cues, ['right', 'signalsHaleLock']);
+  assert.deepEqual(barks.slice(2), ['stop climb_okafor_01', 'stop climb_giles_01']);
+  for (let i = 0; i < 60; i++) inst.update?.(0.05, { ...deck4, y: 8 });
+  inst.update?.(0.05, deck4);
+  assert.deepEqual(cues, ['right', 'signalsHaleLock', 'left', 'batteryLeverLock', 'breach', 'score', 'fault']);
+  inst.dispose();
+});
+
+test('secured restore cancels an unfinished failure, returns Giles to the stairs and permits one fresh breach', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const locks: string[] = [];
+  const moves: StairwellGilesMove[] = [];
+  let restored = false;
+  let breaches = 0;
+  events.on('stairwell:giles_move', (m) => moves.push(m));
+  events.on('stairwell:state', ({ silent, state }) => (restored = state === 'secured' && !!silent));
+  events.on('stairwell:lock_failed', ({ side }) => locks.push(side));
+  events.on('stairwell:breach', () => breaches++);
+  secureDoor(events);
+  inst.update?.(0.05, deck4);
+  events.emit('stairwell:restore', { state: 'secured' });
+  assert.ok(restored);
+  assert.ok(moves.at(-1)?.instant);
+  assert.equal(moves.at(-1)?.track.at(-1)?.y, 0);
+  for (let i = 0; i < 120; i++) inst.update?.(0.05, { ...deck4, y: 0 });
+  assert.deepEqual(locks, ['right']);
+  assert.equal(breaches, 0);
+  for (let i = 0; i < 120; i++) inst.update?.(0.05, deck4);
+  assert.deepEqual(locks, ['right', 'right', 'left']);
+  assert.equal(breaches, 1);
+  inst.dispose();
+});
+
+test('sprinting away interrupts the quiet exchange without queuing the reply or starting a pursuit', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const lines: string[] = [];
+  events.on('stairwell:bark', ({ id }) => lines.push(id));
+  events.on('stairwell:interrupt', ({ id }) => lines.push('stop ' + id));
+  events.on('stairwell:breach', () => assert.fail('premature breach'));
+  secureDoor(events);
+  const spine = gilesLeadPath();
+  const start = spine.distanceAtHeight(4);
+  for (let i = 0; i < 100; i++) inst.update?.(0.05, spine.sample(start + i * PLAYER_TUNING.sprintSpeed * 0.05));
+  assert.deepEqual(lines, ['climb_giles_01', 'stop climb_giles_01']);
+  inst.dispose();
+});
+
+test('a delayed Giles must also clear the final flight, without losing the collapse or catching a safe player', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const top = { x: 4.8, y: 32, z: -4.3 };
+  let giles = { ...top, y: 28 };
+  let collapsed = 0;
+  inst.setActors?.({ feet: () => giles });
+  events.on('stairwell:collapse_8b', () => collapsed++);
+  events.on('stairwell:caught', () => assert.fail('caught above the failing span'));
+  events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 8 });
+  events.emit('stairwell:deck9_reached', {});
+  for (let i = 0; i < 400; i++) inst.update?.(0.05, top);
+  assert.equal(collapsed, 0);
+  giles = top;
+  inst.update?.(0.05, top);
+  assert.equal(collapsed, 1);
   inst.dispose();
 });
 
@@ -199,7 +295,7 @@ test('Flight 8B never falls before the player reaches Deck 9: one waiting at the
   events.on('stairwell:collapse_8b', () => collapsed++);
   events.on('stairwell:state', (e) => states.push(e.state));
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
-  events.emit('stairwell:deck2_reached', {});
+  startPursuit(events, inst);
   for (let i = 0; i < 2400 && states.at(-1) === 'chase'; i++) inst.update?.(0.05, { x: 4.8, y: 32, z: -4.3 });
   assert.equal(collapsed, 0);
   assert.equal(states.at(-1), 'caught');
@@ -214,7 +310,7 @@ test('a player who stops is caught within reach, and the chase then holds still'
   events.on('stairwell:state', (e) => states.push(e.state));
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
   const feet = { x: 2.2, y: 4, z: -4.3 }; // Deck 2's landing
-  events.emit('stairwell:deck2_reached', {});
+  startPursuit(events, inst);
   for (let i = 0; i < 1200 && !caught.length; i++) inst.update?.(0.05, feet);
   assert.equal(caught.length, 1);
   assert.equal(states.at(-1), 'caught');
@@ -236,7 +332,7 @@ test('a shout makes it shriek and come on faster for a moment', () => {
       if (e.deck === 3 && at < 0) at = clock;
     });
     const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
-    events.emit('stairwell:deck2_reached', {});
+    startPursuit(events, inst);
     for (let i = 0; i < 400 && at < 0; i++) {
       clock += 0.05;
       if (shout && i === 80) events.emit('stairwell:bark', { deck: 2, id: 'chase_okafor_01' });
@@ -265,11 +361,15 @@ test('the chase pace rises with the gap and is never slower close behind than a 
   assert.ok(stalkerChaseSpeed(4) < PLAYER_TUNING.sprintSpeed, 'a sprinting player gains on it');
 });
 
-test('Giles is sent 3.5-6.5 m above the climbing player, never back down, one loop at a time, and ends holding the Deck 9 door', () => {
+test('Giles leads one loop at a time, checks the drop and clears the pressure lock before the player can enter', () => {
   const { level, events } = fakeLevel(true);
   const leads: boolean[] = [];
   const moves: StairwellGilesMove[] = [];
   let exits = 0;
+  const recovery: string[] = [];
+  events.on('stairwell:check_drop', ({ active }) => recovery.push(active ? 'lean' : 'clear'));
+  events.on('stairwell:collapse_8b', () => recovery.push('collapse'));
+  events.on('stairwell:exit_open', () => recovery.push('open'));
   events.on('stairwell:giles_lead', (e) => leads.push(e.on));
   events.on('stairwell:giles_move', (m) => moves.push(m));
   events.on('stairwell:exit_open', () => exits++);
@@ -279,12 +379,13 @@ test('Giles is sent 3.5-6.5 m above the climbing player, never back down, one lo
   const player = climber(events, 4.6);
   inst.update?.(0.05, player.feet);
   assert.deepEqual(leads, [true], 'his lead run starts with the player on Deck 1');
-  assert.deepEqual(states, ['deck1_hold'], 'and the climb announces itself (its objective starts on it)');
+  assert.deepEqual(states, ['inspect']);
   assert.equal(moves[0]?.instant, true);
   let lastY = -1;
   let latest: P3 | null = null;
   let breachedAt = -1;
   events.on('stairwell:breach', () => (breachedAt = 0));
+  secureDoor(events);
   for (let i = 0; i < 1600 && exits === 0; i++) {
     const feet = player.step(0.05);
     const before = moves.length;
@@ -292,7 +393,8 @@ test('Giles is sent 3.5-6.5 m above the climbing player, never back down, one lo
     if (breachedAt >= 0) breachedAt += 0.05;
     for (const m of moves.slice(before)) {
       const end = m.track.at(-1)!;
-      assert.ok(m.speed >= GILES_SPEED);
+      if (states.at(-1) === 'chase') assert.ok(m.speed >= GILES_SPEED);
+      else assert.ok(m.speed <= PLAYER_TUNING.walkSpeed);
       assert.ok(end.y >= lastY, 'never sent back down');
       lastY = end.y;
       latest = end;
@@ -305,8 +407,10 @@ test('Giles is sent 3.5-6.5 m above the climbing player, never back down, one lo
       assert.ok(latest.y - feet.y >= 3.5, `his target only ${(latest.y - feet.y).toFixed(2)} m above the player`);
     }
   }
-  assert.equal(exits, 1, 'the Deck 9 door opened for him');
-  assert.deepEqual(moves.at(-1)!.track.at(-1), GILES_DOOR, 'into the doorway');
+  assert.equal(exits, 1);
+  assert.deepEqual(recovery, ['collapse', 'lean', 'clear', 'open']);
+  assert.deepEqual(moves.at(-1)!.track.at(-1), GILES_DOOR);
+  assert.ok(GILES_DOOR.x < 3.1 || GILES_DOOR.x > 4.9, 'clear of the exit');
   inst.dispose();
 });
 
@@ -327,7 +431,7 @@ test('reducedFlashing blackout ramps monotonically within 3 brightness changes p
   events.on('stairwell:appliance_smash', () => {
     if (smashedAt < 0) smashedAt = lightCalls.length;
   });
-  events.emit('stairwell:deck2_reached', {});
+  startPursuit(events, inst);
   for (let i = 0; i < 200; i++) inst.update?.(0.05, { x: 4.8, y: 20, z: -4.3 });
   assert.ok(smashedAt >= 0, 'riser 1 was smashed');
   const d1Changes = lightCalls.slice(smashedAt).filter((c) => c.id === 'stair_d1_a');
@@ -361,29 +465,31 @@ test('checkpoint restore and reset put back the risers, their dark decks and the
   for (let d = 1; d <= DECK_COUNT; d++) assert.equal(lightState.get(`stair_d${d}_a`)?.pattern, 'off');
 
   // A fresh climb: every deck lit again, the hold back.
-  events.emit('stairwell:restore', { state: 'deck1_hold' });
-  assert.equal(states.at(-1), 'deck1_hold');
+  events.emit('stairwell:restore', { state: 'inspect' });
+  assert.equal(states.at(-1), 'inspect');
   for (let d = 1; d <= DECK_COUNT; d++) assert.equal(lightState.get(`stair_d${d}_a`)?.pattern, 'steady');
   inst.dispose();
 });
 
-test('the Stalker loads with the level, is drawn once by the warm-up, waits hidden under the floor and comes out at the breach', async () => {
+test('the warmed Stalker pauses off CAM 02 and returns to the bulkhead only at the breach', async () => {
   const { level, events } = fakeLevel(true);
   const root = new THREE.Group();
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
   root.add(mesh);
   let placed: THREE.Vector3 | null = null;
+  let charges = 0;
+  let time = 0;
   const fake = {
     root,
     gait: {
       placeAt: (p: THREE.Vector3) => void (placed = p.clone()),
       stop() {},
-      charge() {},
+      charge() { charges++; },
       setPathSpeed() {},
       pathDistance: 0,
       active: true,
     },
-    update() {},
+    update(dt: number) { time += dt; },
     dispose() {},
   } as unknown as Stalker;
   const inst = createStairwellChase({ loadModel: async () => fake }).attach(level)!;
@@ -394,8 +500,25 @@ test('the Stalker loads with the level, is drawn once by the warm-up, waits hidd
   assert.equal(root.visible, true, 'shown until the warm-up has drawn it once, or its shaders would compile in play');
   mesh.onAfterRender(null as never, null as never, null as never, null as never, null as never, null as never);
   inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
-  assert.equal(root.visible, false, 'then hidden in play until the breach');
-  events.emit('stairwell:deck2_reached', {});
+  assert.equal(root.visible, false);
+  events.emit('stairwell:camera', { channel: 1 });
+  for (const action of ['light', 'confirm', 'alert'] as const) events.emit('stairwell:action', { action });
+  events.emit('stairwell:camera', { channel: 2 });
+  inst.update?.(0.05, deck4);
+  assert.equal(root.visible, true);
+  const elapsed = time;
+  events.emit('stairwell:camera', { channel: null });
+  for (let i = 0; i < 200; i++) inst.update?.(0.05, deck4);
+  assert.equal(root.visible, false);
+  assert.equal(time, elapsed, 'frozen off camera');
+  events.emit('stairwell:camera', { channel: 2 });
+  inst.update?.(0.05, deck4);
+  assert.ok(time > elapsed);
+  assert.equal(charges, 1, 'resumes the same run');
+  events.emit('stairwell:action', { action: 'impact' });
+  assert.equal(root.visible, false);
+  for (const action of ['left_latched', 'right_latched'] as const) events.emit('stairwell:action', { action });
+  for (let i = 0; i < 100 && !root.visible; i++) inst.update?.(0.05, deck4);
   assert.equal(root.visible, true);
   assert.ok(placed!.y > -0.01 && placed!.x < -4, 'at the bulkhead');
   inst.dispose();
@@ -429,12 +552,13 @@ test('the Flight 8B collapse frames the view, rings, and only then lets Giles sp
   assert.equal(barks.filter((b) => b.id === 'chase_giles_03').length, 0, 'Giles waits for the ring');
   for (const id of ['stair_d8_a', 'stair_d8_b']) assert.equal(lightState.get(id)?.pattern, 'fire', `${id} spark-lit`);
 
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < (COLLAPSE_RING_DELAY + COLLAPSE_RING_SECONDS + 1) / step; i++) {
     clock += step;
     inst.update?.(step, { x: 4.0, y: 32, z: -4.2 });
   }
-  assert.equal(frames.length, 2, 'the view is handed back');
-  assert.equal(frames[1]?.active, false);
+  assert.ok(frames.some((f) => f.target && f.target.y < COLLAPSE_LOOK_TARGET.y), 'the view follows the drop');
+  assert.equal(frames.filter((f) => !f.active).length, 1, 'the view is handed back once');
+  assert.equal(frames.at(-1)?.active, false);
   assert.equal(rings.length, 1);
   const giles = barks.filter((b) => b.id === 'chase_giles_03');
   assert.equal(giles.length, 1);
@@ -469,9 +593,7 @@ test('a reset or restore mid-collapse hands the view back, and a restored collap
   inst.dispose();
 });
 
-// Playtest bug 9 (ep03-conservatory-overhaul): every Conservatory and Skybridge jump played the Deck 1 door slams at the
-// stairwell's foot, since the reset left the piece in `deck1_hold`. They belong to a player on Deck 1 only.
-test('the Deck 1 door hits play only with the player on Deck 1, never after a jump up to the dome', () => {
+test('a jump to the dome and a return to the lobby cannot start the door hits', () => {
   const { level, events } = fakeLevel(true);
   const sounds: string[] = [];
   events.on('stairwell:sound', (e) => sounds.push(e.sound));
@@ -480,7 +602,7 @@ test('the Deck 1 door hits play only with the player on Deck 1, never after a ju
   for (let i = 0; i < 200; i++) inst.update?.(0.05, { x: 4, y: 32, z: -12.2 });
   assert.equal(sounds.join(), '', 'nothing slams with the player in the Conservatory');
   for (let i = 0; i < 200; i++) inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
-  assert.ok(sounds.includes('stairwellBulkheadHit') && sounds.includes('stairwellDebrisCrumble'), 'on Deck 1 the door is struck');
+  assert.deepEqual(sounds, []);
   inst.dispose();
 });
 
@@ -492,6 +614,8 @@ test('after the breach it roars in the doorway before it charges: a player who n
   events.on('stairwell:breach', () => (breachAt = clock));
   events.on('stairwell:caught', () => (caughtAt = clock));
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  clock = 0.05;
+  startPursuit(events, inst);
   for (let i = 0; i < 400 && caughtAt < 0; i++) {
     clock += 0.05;
     inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
@@ -508,7 +632,7 @@ test('every sound the chase plays is one it lists, and its music stops on a catc
   events.on('stairwell:sound', (e) => sounds.add(e.sound));
   events.on('stairwell:music', (e) => music.push(e.cue));
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
-  // Stand at the foot: the hold, the breach, then caught.
+  startPursuit(events, inst);
   for (let i = 0; i < 600; i++) inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
   assert.equal(music.at(-1), 'stop', 'a catch stops the cue');
   events.emit('level:reset', {});
@@ -521,27 +645,22 @@ test('every sound the chase plays is one it lists, and its music stops on a catc
   inst.dispose();
 });
 
-test('a debug jump off Deck 1 mid-hold lets Giles go, stops the alarm and makes the door whole; a breach always sends him', () => {
+test('a jump off Deck 1 releases Giles without an alarm', () => {
   const { level, events } = fakeLevel(true);
   const lead: boolean[] = [];
   const alarm: boolean[] = [];
-  const integrity: number[] = [];
   events.on('stairwell:giles_lead', (e) => lead.push(e.on));
   events.on('stairwell:alarm', (e) => alarm.push(e.on));
-  events.on('stairwell:door_integrity', (e) => integrity.push(e.integrity));
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
   // The jump's level runs a moment with the player at the foot, then lands in the dome.
   for (let i = 0; i < 8; i++) inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
   assert.deepEqual(lead, [true]);
-  assert.deepEqual(alarm, [true]);
+  assert.deepEqual(alarm, []);
   inst.update?.(0.05, { x: 4, y: 32, z: -12.2 });
   assert.deepEqual(lead, [true, false], 'Giles is let go');
-  assert.deepEqual(alarm, [true, false], 'the alarm stops');
-  assert.equal(integrity.at(-1), DOOR_START_INTEGRITY);
+  assert.deepEqual(alarm, []);
   for (let i = 0; i < 300; i++) inst.update?.(0.05, { x: 4, y: 32, z: -12.2 });
   assert.deepEqual(lead, [true, false], 'and stays let go');
-  events.emit('stairwell:deck2_reached', {});
-  assert.equal(lead.at(-1), true, 'a breach sends him up');
   inst.dispose();
 });
 
@@ -553,7 +672,7 @@ test('one riser box faults at a time from the breach, the next one up taking ove
   const lit = () => RISER_DECKS.filter((r) => lightState.get(BREAKER_LIGHT_IDS[r])?.pattern === 'alarm');
   inst.update?.(0.05, { x: -0.85, y: 0, z: -0.45 });
   assert.deepEqual(lit(), [], 'quiet through the hold');
-  events.emit('stairwell:deck2_reached', {});
+  startPursuit(events, inst);
   assert.deepEqual(faults, [1], 'the Deck 1 box faults at the breach');
   assert.deepEqual(lit(), [1]);
   // Run ahead of it: the Stalker smashes the boxes one by one.

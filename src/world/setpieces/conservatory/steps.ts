@@ -7,8 +7,8 @@
 export const STEALTH_STEPS = ['lights', 'tank', 'breaker'] as const;
 export type StealthStep = (typeof STEALTH_STEPS)[number];
 
-/** A machine the player can work. The two optional ones (D7) help in the dark but no step needs them. */
-export type DomeMachine = 'console' | 'tank' | 'breaker' | 'electrical_box' | 'irrigation_valve';
+/** A machine the player can work. */
+export type DomeMachine = 'console' | 'tank' | 'breaker';
 
 /** The one machine each step needs: the only one of the three that works and shows a light (spec "one task at a time"). */
 export const STEP_MACHINE: Readonly<Record<StealthStep, DomeMachine>> = { lights: 'console', tank: 'tank', breaker: 'breaker' };
@@ -21,7 +21,6 @@ export class StealthSteps {
   private current: StealthStep | null = null;
   private atTank = false;
   private blown = false;
-  private readonly used = new Set<DomeMachine>();
 
   get step(): StealthStep | null {
     return this.current;
@@ -47,7 +46,6 @@ export class StealthSteps {
     this.current = step;
     this.atTank = step === 'breaker' || (step === 'tank' && tankReached);
     this.blown = false;
-    this.used.clear();
   }
 
   /** Out of the stealth. */
@@ -55,13 +53,11 @@ export class StealthSteps {
     this.current = null;
     this.atTank = false;
     this.blown = false;
-    this.used.clear();
   }
 
   /** Does this machine answer the player now? */
   works(machine: DomeMachine): boolean {
     if (this.current === null || this.blown) return false;
-    if (machine === 'electrical_box' || machine === 'irrigation_valve') return this.dark && !this.used.has(machine);
     return STEP_MACHINE[this.current] === machine;
   }
 
@@ -81,7 +77,7 @@ export class StealthSteps {
 
   /** The tank's valve. True when it opens and the `breaker` step starts. */
   openValve(): boolean {
-    if (!this.works('tank')) return false;
+    if (!this.atTank || !this.works('tank')) return false;
     this.atTank = true;
     this.current = 'breaker';
     return true;
@@ -93,12 +89,5 @@ export class StealthSteps {
     if (!stalkerAtTank) return 'tripped';
     this.blown = true;
     return 'blast';
-  }
-
-  /** An optional machine, once per life (D7). True when it goes off. */
-  useOptional(machine: 'electrical_box' | 'irrigation_valve'): boolean {
-    if (!this.works(machine)) return false;
-    this.used.add(machine);
-    return true;
   }
 }

@@ -29,10 +29,14 @@ import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
-import { wireStairwellChase } from './stairwellWiring.ts';
-import { wireConservatory, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
-import { wireStairwellCheckpoints, stairwellJumpCheckpoint, stairwellRestoreForCheckpoint } from './stairwellCheckpoints.ts';
+import { wireStairwellChase, wireStairwellObjectives } from './stairwellWiring.ts';
+import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
+import { signalsRestoreForCheckpoint, wireStairwellCheckpoints, stairwellJumpCheckpoint, stairwellRestoreForCheckpoint } from './stairwellCheckpoints.ts';
+import { reached } from './stairwellOrder.ts';
 import { wireRelayClimax } from './relayClimaxWiring.ts';
+import { setHandedItem } from '../ai/carriedProps.ts';
+import { wireSignalsWing, type SignalsWiring } from './signalsWiring.ts';
+import { WoundScene } from './woundScene.ts';
 import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
 import { createRenderer, tierPixelRatio } from '../render/renderer.ts';
 import { frameTargetMs, RenderScale } from '../render/dynamicResolution.ts';
@@ -166,7 +170,7 @@ import { REVIVE_TASK } from '../ai/squadBrain.ts';
 import { NpcDirector } from '../ai/npcs.ts';
 import { cameraForwardXZ } from '../ai/ambientLife.ts';
 import { npcCandidatesForSpeaker, npcIdForSpeaker, wireListenLook, wireSpeechActing } from '../ai/speakerBodies.ts';
-import { wireSquadToEnemies } from '../ai/squadEnemies.ts';
+import { squadEnemySource, wireSquadToEnemies } from '../ai/squadEnemies.ts';
 import { setupEnemies, spawnPointsOf } from '../ai/enemyGame.ts';
 import type { SpawnPointData } from '../ai/spawner.ts';
 import { GoreSystem } from '../actors/gore.ts';
@@ -194,6 +198,7 @@ import { COOK_BREW_TUNING, CookBrew } from '../ai/cookBrew.ts';
 import overheardJson from '../data/episodes/ep01/overheard.json';
 import creditsJson from '../data/episodes/ep01/credits.json';
 import { validateCredits } from '../data/types/credits.ts';
+import { ActLoadout } from '../game/actLoadout.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
 import { EPISODES, episode as episodeManifest, episodeAfter, episodeForLevel } from './episodes.ts';
 import { OpeningRun, openingCinematicFor } from './openingCinematic.ts';
@@ -335,7 +340,8 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
     ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
     ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
-    // Mid-chase on Deck 4, the Stalker at the foot of Deck 3 (ep03-stairwell-overhaul D3).
+    ['stairwell_secured', 'cp_stairwell_secured', {}],
+    // Both jumps restart at the secured foot. This one goes straight into the Deck 4 pursuit.
     ['stairwell_climb', 'anchor:stair_d4_chase', {}],
     ['stairwell_top', 'cp_stairwell_top', {}],
     ['conservatory', 'cp_conservatory_entry', {}],
@@ -344,9 +350,17 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     // The stealth at the start of each step (ep03-conservatory-blackout D14): at the bench, at the console with the dome dark, at the tank.
     ['conservatory_stealth', 'cp_conservatory_stealth', {}],
     ['conservatory_dark', 'cp_conservatory_dark', {}],
+    ['rootworks', 'cp_rootworks', {}],
+    ['rootworks_filter', 'cp_rootworks_filter', {}],
     ['conservatory_tank', 'cp_conservatory_tank', {}],
     ['conservatory_clear', 'cp_conservatory_clear', {}],
-    ['skybridge', 'cp_skybridge_entry', {}],
+    // The Signals wing at each of its checkpoints (ep03-left-outside D12); from the patient on Okafor has the guard's pistol.
+    ['signals', 'cp_signals_entry', {}],
+    ['signals_patient', 'cp_signals_patient', { signals_pistol: true }],
+    ['signals_friend', 'cp_signals_friend', {}],
+    ['signals_breakers', 'cp_signals_breakers', {}],
+    ['skybridge', 'cp_skybridge_entry', { signals_pistol_down: true }],
+    ['relay_door', 'cp_relay_door', {}],
     ['relay_climax', 'cp_relay_gallery', {}],
     ['relay_post_flood', 'cp_relay_post_flood', {}],
 ];
@@ -595,8 +609,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   // An episode's opening cinematic (opening-cinematic spec): played from `start`, over the held session, on its own renderer.
   const openingId = openingCinematicFor(intent, (id) => EPISODES.find((e) => e.id === id) ?? null, DEFAULT_EPISODE);
   let opening: OpeningRun | null = null;
-  /** The Conservatory's own way of saying Giles's hints; unset on a level without it. */
-  let sayConservatoryHint: ((id: string) => boolean) | null = null;
+  /** The Signals wing and its stitching screen, on the one level that has them. */
+  let signals: SignalsWiring | null = null;
+  let woundScene: WoundScene | null = null;
   let held = intent.kind === 'newGame' && (intent.held === true || openingId !== null);
   if (held) audio.setHeld(true);
   /** A prepared item when the title made one (title-preload spec), otherwise the session's own load. Shared items ignore the key. */
@@ -626,7 +641,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         ? (intent.save.next ?? DEFAULT_EPISODE)
         : intent.kind === 'load'
           ? intent.save.episode
-          : DEFAULT_EPISODE;
+          : (levelId ? episodeForLevel(levelId)?.id : undefined) ?? DEFAULT_EPISODE;
   // A level's acts may name another body, act by act (first-person-body spec; openspec ep02-josh-arrival D1, D2).
   const bodyOff = new URLSearchParams(location.search).get('body') === 'off';
   const episodeBodyId = bodyOff ? undefined : EPISODES.find((e) => e.id === sessionEpisode)?.playerBody;
@@ -635,7 +650,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   // (title-preload design D9); a miss, a mismatch or a failure gives null and the normal load runs.
   const probe = cachedGpuLimits();
   let bundle: WorldBundle | null = null;
-  if (preload && levelId && probe && !launch.checker) {
+  if (preload && levelId && probe && !launch.checker && !launch.reducedGore) {
     // (The UV checker debug material is applied at build time, so a checker load always builds its own world.)
     const key = { levelId, quality: settings.get().quality, gpu: gpuKey(probe) };
     if (preload.available(ITEMS.world, key)) loading.setProgress(0.02, 'Finishing the station…');
@@ -1033,6 +1048,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           itemTable,
           uiText,
           debugChecker: launch.checker,
+          reducedGore: launch.reducedGore,
           lightBudget: lightBudgetOf(activeTier(settings.get().quality)),
           sliceMs: SESSION_SLICE_MS,
           onProgress: (f, label) => {
@@ -1127,7 +1143,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const validatedKills = validate(validateKillTable, killsJson, 'data/kills.json');
     const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
     const validatedOverheard = validate(validateOverheard, overheardJson, 'data/episodes/ep01/overheard.json');
-    const entryJump = launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null;
+    // Continue starts a new session on the same URL. A previous stairwell jump
+    // must not reposition the player after the saved checkpoint has restored.
+    const restoringStairwell = intent.kind === 'load' && intent.save.level === 'stairwell';
+    const entryJump = launch.debug.enabled && !restoringStairwell ? new URLSearchParams(location.search).get('jump') : null;
     const savedVisit = intent.kind === 'load' ? intent.save.flags.ud_visit : null;
     const upperJump = entryJump ?? (launch.autoLoad && new URLSearchParams(location.search).has('rifle') ? 'ud_armfight' : null);
     const visit = sessions.upper?.upperVisit(level?.source.id ?? '', launch.debug.enabled, typeof savedVisit === 'string' ? savedVisit : upperJump);
@@ -1392,7 +1411,27 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       hasIntro: () => level?.anchor('post_front') != null,
     });
 
-    const game = new Game({
+    // The weapons in hand. An act with weapons of its own sets what is carried aside (ep03-left-outside D7).
+    const actLoadout = new ActLoadout(
+      {
+        capture: () => {
+          const vm = viewmodel;
+          const weapons = weaponsFromFlags(game.flags);
+          if (!vm) return stockLoadout(weapons);
+          return { weapons, ammo: Object.fromEntries(weapons.map((w) => [w, { mag: vm.ammoOf(w).loaded, reserve: vm.ammoOf(w).reserve }])) };
+        },
+        apply: (l) => {
+          for (const w of l.weapons) {
+            const a = l.ammo[w];
+            if (a) viewmodel?.setAmmo(w, a.mag, a.reserve);
+          }
+        },
+      },
+      () => currentAct(level?.source.acts, game.flags),
+    );
+    let stalkerDeathOverlay: HTMLElement | null = null;
+    const game: Game = new Game({
+      ownsPointer: () => stalkerDeathOverlay !== null,
       events,
       settings,
       saves,
@@ -1413,21 +1452,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       inventory,
       map: mapState,
       // Weapons and ammo for saves and episode handoffs (add-episode-select D5). The viewmodel is made further down.
+      loadout: actLoadout,
       recoverEye: (save) => (level && save.level === level.source.id ? recoveredSaveEye(level, save) : null),
-      loadout: {
-        capture: () => {
-          const vm = viewmodel;
-          const weapons = weaponsFromFlags(game.flags);
-          if (!vm) return stockLoadout(weapons);
-          return { weapons, ammo: Object.fromEntries(weapons.map((w) => [w, { mag: vm.ammoOf(w).loaded, reserve: vm.ammoOf(w).reserve }])) };
-        },
-        apply: (l) => {
-          for (const w of l.weapons) {
-            const a = l.ammo[w];
-            if (a) viewmodel?.setAmmo(w, a.mag, a.reserve);
-          }
-        },
-      },
     });
     currentPreset = () => game.preset;
     // All endings record progress before the roll can be skipped or the session torn down.
@@ -1474,6 +1500,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     });
 
     gore = new GoreSystem(new Rng('game-gore'), level ? (x, z) => level!.floorAt(x, z) : undefined);
+    if (launch.reducedGore) gore.mode = 'reduced';
     if (level) gore.setColliderWorld(level.collision);
     const waterFx = level && level.water.all().length ? new WaterDisturbances(level.water) : null;
     if (waterFx && level) {
@@ -1637,6 +1664,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const hideMates = (): void => {
       for (const m of squad?.mates ?? []) m.body.group.visible = false;
     };
+    // A short reverse angle through the gallery pane keeps the silent sign
+    // readable from anywhere in the clearing. The player's feet stay put.
+    let galleryInsert: THREE.Vector3 | null = null;
     let freightCam: { at: THREE.Vector3; lookAt: THREE.Vector3; shake: number; fov: number | null } | null = null;
     /** A freight cutscene has zoomed the camera (`fov`): it eases back to the player's setting once the scene lets go. */
     let freightFovOn = false;
@@ -1668,7 +1698,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: false },
           'freight_dead',
         );
-        document.exitPointerLock?.();
         hud.setFade(0.88, 0.45);
         const overlay = document.createElement('div');
         overlay.id = 'freight-death-overlay';
@@ -1831,8 +1860,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         freightThrows?.dispose();
       });
     }
+    let releaseCollapseFrame: (() => void) | null = null;
+    let maintainStairwellBrace: (() => void) | null = null;
     if (level && level.source.id === 'stairwell') {
-      let releaseCollapseFrame: (() => void) | null = null;
       // The death screen is built below with the Conservatory's wiring; the chase's catch reaches it through here.
       const stalkerDeath: { show: (message: string, face?: THREE.Vector3) => void } = { show: () => {} };
       const offStairwell = wireStairwellChase({
@@ -1841,14 +1871,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         isPlaying: () => game.mode === 'playing',
         reducedFlashing: () => settings.get().reducedFlashing,
         sayLine: (lineId) => void speech?.say(lineId),
+        stopLine: (lineId) => speech?.stop(lineId),
         // The Stalker reached Okafor (ep03-stairwell-overhaul D5): the view whips round onto it, then the death screen.
         onCaught: (at) => {
-          stalkerDeath.show('The blind Stalker ran you down in the Main Stairwell.', new THREE.Vector3(at.x, at.y, at.z));
+          stalkerDeath.show('The Stalker ran you down in the Main Stairwell.', new THREE.Vector3(at.x, at.y, at.z));
         },
-        // Giles runs the climb a deck or so ahead, his light on, and holds the Deck 9 door (D2).
+        // Giles leads the climb, then leans over the broken flight before stepping clear of the pressure lock.
         lead: {
           set: (on) => void npcs?.setLead('giles', on),
           move: (m) => npcs?.leadMove('giles', m.track, m.speed, m.watch, m.instant),
+          body: () => npcs?.actor('giles', false)?.body,
+          hold: (pose) => { maintainStairwellBrace = pose; },
         },
         openExit: () => level!.setDoor('D_S01_S02', 'open'),
         // The bulkhead's hits through the floor (D7): the player's own shake, none with reduced motion.
@@ -1856,9 +1889,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         // The Flight 8B collapse shot (ep03-conservatory-overhaul D12): a short lock with the view eased onto the flight.
         onCollapseFrame: (target) => {
           if (!target) {
+            if (releaseCollapseFrame) player.cancelWalk();
             releaseCollapseFrame?.();
             releaseCollapseFrame = null;
             return;
+          }
+          // A runner can be against the door. Take a step to the safe lip so the landing doesn't hide the drop.
+          if (!releaseCollapseFrame && (!settings.get().reducedMotion || player.body.z < -3.6 || player.body.x < 3.7)) {
+            void player.walkTo(new THREE.Vector3(4.36, 32, -3.39), settings.get().reducedMotion ? 1.4 : 1.8);
           }
           // Sent again as the span falls: one lock, the view eased onto each new target.
           releaseCollapseFrame ??= player.control.push(
@@ -1875,7 +1913,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         releaseCollapseFrame?.();
         releaseCollapseFrame = null;
       });
-      // The encounter unlocks `D_C01_B01` by `door:unlock` (no door lists it as `unlockOn`): without this the blast never opened it.
+      // Giles releases the reunion door on the third knock.
       cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
       // The level's checkpoints save when reached, and a death restart or a load puts the stairwell chase, the Conservatory
       // and the relay as the checkpoint had them (ep03-conservatory-overhaul D13). The cast is put back first: a restore may
@@ -1884,6 +1922,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       cleanups.push(
         wireStairwellCheckpoints({
           events,
+          flags: () => game.flags,
           rearmTrigger: (id) => void level!.rearmTrigger(id),
           placeAtCheckpoint: (id) => {
             const spot = level!.checkpointSpot(id);
@@ -1892,7 +1931,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }),
       );
 
-      let stalkerDeathOverlay: HTMLElement | null = null;
       let releaseStalkerDead: (() => void) | null = null;
       let releaseConservatoryCutscene: (() => void) | null = null;
 
@@ -1943,6 +1981,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         });
         document.body.appendChild(overlay);
         stalkerDeathOverlay = overlay;
+        document.exitPointerLock?.();
       };
       stalkerDeath.show = showStalkerDeath;
       // A restart, a load or the title takes the screen away.
@@ -1955,11 +1994,19 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         events.emit('voice:project', { npc: 'giles', at: 5, clear: true });
         return speech?.say(lineId, { ...opts, at: () => npcs?.head('giles') ?? null });
       };
-      sayConservatoryHint = (id) => {
-        if (!id.startsWith('cons_hint_')) return false;
-        sayFromGiles(id);
-        return true;
-      };
+      let rushing = false;
+      cleanups.push(events.on('conservatory:rush', ({ at, instant }) => {
+        if (!instant) {
+          rushing = true;
+          void player.walkTo(new THREE.Vector3(at.x, at.y, at.z), 4.9);
+          return;
+        }
+        player.cancelWalk();
+        rushing = false;
+        // Only a skip or a blocked walk needs a correction at the cut.
+        if (Math.hypot(player.body.x - at.x, player.body.z - at.z) > 0.65)
+          player.placeAtEye(new THREE.Vector3(at.x, at.y + PLAYER_TUNING.eyeHeight, at.z), -Math.PI / 2);
+      }));
       const offConservatory = wireConservatory({
         events,
         audio,
@@ -1979,6 +2026,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               );
             }
           } else if (releaseConservatoryCutscene) {
+            if (rushing) player.cancelWalk();
+            rushing = false;
+            input?.discardMovement();
             releaseConservatoryCutscene();
             releaseConservatoryCutscene = null;
           }
@@ -1997,11 +2047,18 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         },
         onToast: (title, detail) => toasts?.show(title, detail),
         hearingScale: () => game.preset.stalkerHearing,
-        // Giles's stealth shadow mode (ep03-conservatory-overhaul D10): held crouched, walking low between hiding places.
-        shadow: {
-          set: (on) => void npcs?.setShadow('giles', on),
-          move: (to, watch, speed, instant) => npcs?.shadowMove('giles', to, watch, speed, instant),
-          wave: (watch) => npcs?.shadowWave('giles', watch),
+        onGallery: (phase, at, watch) => {
+          galleryInsert = phase === 'quiet' ? new THREE.Vector3(at.x, at.y + 1.46, at.z) : null;
+          npcs?.setGallery('giles', phase, at, galleryInsert ? { x: at.x - 2.8, y: at.y, z: at.z } : watch, level?.anchor('cons_descent')?.pos);
+        },
+        onRadio: (bars) => {
+          galleryInsert = null;
+          if (bars === 'lower') viewmodel?.setHeldProp(null);
+          else if (bars === null) viewmodel?.setHeldProp(null, true);
+          else {
+            viewmodel?.setRadioVolume(bars);
+            if (bars === 5) viewmodel?.setHeldProp('station_radio');
+          }
         },
       });
       cleanups.push(offConservatory);
@@ -2015,21 +2072,100 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         lineSeconds: (lineId) => (dialogue.hasLine(lineId) ? subtitleDuration(dialogue.line(lineId).text, dialogue.line(lineId).minDuration) : 0),
         npc: (action, step) => npcs?.command(action, step),
         hasNpc: (id) => npcs?.has(id) ?? false,
+        // Okafor's notebook in Mina's hand (ep03-left-outside D10).
+        carry: (id, item, held) => {
+          const body = npcs?.actor(id, false)?.body;
+          if (body) setHandedItem(body, item, held);
+        },
         onShake: (intensity, duration) => {
           events.emit('camera:shake', { amount: intensity, seconds: duration });
         },
         onToast: (title, detail) => toasts?.show(title, detail),
-        prepareCredits: () => shell.credits?.prepare('ep03'),
+        prepareCredits: () => gameHost.prepareCredits?.(),
         onEpisodeComplete: () => {
-          const id = game.episode;
-          const next = episodeAfter(id);
-          shell.profile?.complete(id, next?.id ?? null);
-          game.writeEpisodeEnd(next?.id ?? null);
-          shell.credits?.startCarry(id, 1.2);
-          void shell.showCredits({ instant: true, fromSlice: true, episode: id });
+          // The game host saves before the roll and releases the session once the credits cover it.
+          gameHost.leadOut?.(1.2);
+          gameHost.endEpisode?.({ instant: true });
         },
       });
       cleanups.push(offRelay);
+
+      // The Signals wing (ep03-left-outside D1): its voices, people, risen staff, doors and Okafor's pistol.
+      signals = wireSignalsWing({
+        events,
+        audio,
+        isPlaying: () => game.mode === 'playing',
+        flags: () => game.flags,
+        say: (id, opts) => (dialogue.hasLine(id) && dialogue.line(id).speaker === 'engineer' && !opts?.at ? speech?.say(id, { ...opts, at: () => npcs?.head('giles') ?? null }) : speech?.say(id, opts)),
+        stopLine: (id) => void speech?.stop(id),
+        setDoor: (id, state) => void level!.setDoor(id, state),
+        anchor: (id) => level!.anchor(id),
+        npc: {
+          command: (action, step) => npcs?.command(action, step) ?? Promise.resolve(),
+          has: (id) => npcs?.has(id) ?? false,
+          head: (id) => npcs?.head(id) ?? null,
+          body: (id) => {
+            const a = npcs?.actor(id, false);
+            return a ? { pos: a.position, yaw: a.body.heading } : null;
+          },
+          bandage: (id, on) => npcs?.actor(id, false)?.body.setBandage(on),
+        },
+        enemies: {
+          spawnGroup: (g, from) => enemies?.director.spawnGroup(g, from) ?? false,
+          despawnGroup: (g) => enemies?.director.despawnGroup(g) ?? false,
+          hold: (g, face, charge) => void enemies?.director.holdGroup(g, face, charge),
+          list: () => enemies?.director.list ?? [],
+          finish: (id, from) => void (enemies && squadEnemySource(enemies.director).shoot(id, 'torso', 1e4, from)),
+        },
+        giles: {
+          post: (p) => squad?.setPost('engineer', p),
+          position: () => squad!.mate('engineer').position,
+          fireAt: (target, bursts) => squad?.scriptedFire({ ids: ['engineer'], target, bursts, interval: 0.24, boost: 1.4, positional: true }),
+          light: (on) => squad?.setFlashlight(['engineer'], on),
+          beam: () => {
+            const m = squad?.mate('engineer');
+            if (!m || m.weaponLight.intensity <= 0) return null;
+            const o = m.weaponLight.position;
+            const dir = m.weaponLightTarget.position.clone().sub(o).normalize();
+            return { origin: { x: o.x, y: o.y, z: o.z }, dir: { x: dir.x, y: dir.y, z: dir.z } };
+          },
+        },
+        player: {
+          feet: () => player.body,
+          health: () => player.vitals.hp / 100,
+          place: (id) => {
+            const a = level!.anchor(id);
+            if (a) player.placeAtEye(new THREE.Vector3(a.pos.x, a.pos.y + PLAYER_TUNING.eyeHeight, a.pos.z), a.yaw);
+          },
+          lookAt: (at, seconds) => player.lookAt(new THREE.Vector3(at.x, at.y, at.z), { duration: settings.get().reducedMotion ? seconds * 1.6 : seconds, weight: 1 }),
+          beam: () => {
+            if (!flashlight.on || flashlight.stutterScale < 0.5) return null;
+            const o = player.eyePosition();
+            const dir = player.viewDirection();
+            return { origin: { x: o.x, y: o.y, z: o.z }, dir: { x: dir.x, y: dir.y, z: dir.z } };
+          },
+        },
+        rounds: () => {
+          const a = viewmodel?.ammoOf('pistol');
+          return a ? a.loaded + a.reserve : 0;
+        },
+        onScreen: (at, radius) => level!.playerView()?.frustum.intersectsSphere(new THREE.Sphere(new THREE.Vector3(at.x, at.y, at.z), radius)) ?? false,
+        blocked: (a, b) => enemies?.director.blocked(a, b) ?? false,
+        room: () => level?.currentRoomId() ?? null,
+        startSequence: (id) => void sequences?.start(id),
+        toast: (title, detail) => toasts?.show(title, detail),
+      });
+      cleanups.push(() => signals?.dispose());
+      woundScene = new WoundScene({
+        events,
+        parent: document.getElementById('ui') ?? document.body,
+        input: input!,
+        control: player.control,
+        reducedGore: () => gore?.mode === 'reduced',
+        reducedMotion: () => settings.get().reducedMotion,
+        usingController: () => input?.controllerActive ?? false,
+      });
+      cleanups.push(() => woundScene?.dispose());
     }
     // The level's bio-synthesizers, played in a 3D close-up (chem-synthesizer spec; openspec ep02-synth-lab D3-D4).
     const chemOperate = level
@@ -2047,6 +2183,114 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       : null;
     if (chemOperate) {
       cleanups.push(() => chemOperate.dispose());
+    }
+    // Episode 3's Deck 1 camera desk (ep03-main-stairwell-refinement D4): four channels on the desk's own screen.
+    const stairwellDesk =
+      level && level.source.id === 'stairwell' && cameraFeeds
+        ? new (await import('./stairwellDesk.ts')).StairwellDesk({
+            events,
+            root: level.group,
+            feeds: cameraFeeds,
+            player,
+            onKey: () => audio.play('intercomClick', { gain: 0.35 }),
+            reducedMotion: () => settings.get().reducedMotion,
+            playing: () => game.mode === 'playing' && !game.flying && !tutorials.blocking,
+            keys: globalThis,
+          })
+        : null;
+    const pressureLock = level?.source.id === 'stairwell'
+      ? new (await import('./pressureLock.ts')).PressureLock({
+          events, level,
+          flags: () => game.flags,
+          operator: () => playerBody?.humanoid,
+          light: (on) => squad?.setFlashlight(['engineer'], on),
+          giles: () => npcs?.actor('giles', false) ?? null,
+          toast: (title, detail) => toasts?.show(title, detail),
+          press: () => {
+            const release = player.control.push({ move: 'locked', look: 'clamped', weapons: false, interact: false }, 'pressure_lock');
+            void player.walkTo(new THREE.Vector3(3.42, 32, -7.34), 2.65);
+            player.frameView(new THREE.Vector3(2.72, 33.17, -7.41), { duration: 0.47, give: 10 });
+            return () => {
+              player.cancelWalk();
+              player.frameView(null);
+              release();
+            };
+          },
+        })
+      : null;
+    if (pressureLock) {
+      // A manual save can put Okafor inside a leaf which the Deck 9 restore is about to shut.
+      const offLanding = events.on('game:restarted', ({ checkpoint }) => {
+        if (checkpoint !== 'cp_stairwell_top' || player.body.z > -5.6) return;
+        const spot = level?.checkpointSpot(checkpoint);
+        if (spot) player.placeAtEye(spot.position, spot.yaw);
+      });
+      cleanups.push(offLanding, () => pressureLock.dispose());
+    }
+    let stairwellEncounter: import('./stairwellEncounter.ts').StairwellEncounter | undefined;
+    if (stairwellDesk && level) {
+      const { DESK_FEED_ID } = await import('./stairwellDesk.ts');
+      stairwellEncounter = new (await import('./stairwellEncounter.ts')).StairwellEncounter({
+        events,
+        root: level.group,
+        liftCar: stairwellDesk.liftCar,
+        operator: () => playerBody?.humanoid,
+        hasPicture: () => {
+          const feed = cameraFeeds?.get(DESK_FEED_ID);
+          return !!feed && feed.state === 'live' && feed.hasFrame && feed.meshes.length > 0;
+        },
+        losePicture: () => cameraFeeds?.apply(DESK_FEED_ID, { state: 'static', label: 'SIGNAL LOST', fullscreen: false, from: null, lookAt: null }),
+        say: (id) => {
+          if (!dialogue.hasLine(id)) return;
+          if (dialogue.line(id).speaker === 'engineer') {
+            events.emit('voice:project', { npc: 'giles', at: 5, clear: true });
+            void speech?.say(id, { at: () => npcs?.head('giles') ?? null });
+          } else void speech?.say(id);
+        },
+        toast: (title, detail) => toasts?.show(title, detail),
+        light: (on) => squad?.setFlashlight(['engineer'], on),
+        giles: () => npcs?.actor('giles', false) ?? undefined,
+        onSeated: () => hud.setOperatePrompt(null),
+        faceDoor: () => {
+          if (!settings.get().reducedMotion) player.lookAt(new THREE.Vector3(-5.7, 1.35, -1.6), { duration: 0.72, weight: 0.95 });
+        },
+        beginPull: () => {
+          const release = player.control.push({ move: 'locked', look: 'clamped', weapons: false, interact: false }, 'stairwell_lock');
+          void player.walkTo(new THREE.Vector3(-5.05, 0, -2.64), 2.7);
+          player.frameView(new THREE.Vector3(-5.57, 1.15, -2.64), { duration: 0.44, give: 12 });
+          hud.setOperatePrompt(input?.controllerActive ? '[B]  Cancel' : '[Backspace]  Cancel');
+          return () => {
+            player.cancelWalk();
+            player.frameView(null);
+            hud.setOperatePrompt(null);
+            release();
+          };
+        },
+      });
+      const offWheel = interactions.add(stairwellEncounter.interactable());
+      const cancelPull = (e: KeyboardEvent): void => {
+        if (e.code === 'Backspace' && !e.repeat && game.mode === 'playing' && !tutorials.blocking) stairwellEncounter?.cancel();
+      };
+      window.addEventListener('keydown', cancelPull);
+      const offDesk = interactions.add(stairwellDesk.interactable());
+      const offPrompt = events.on('stairwell:camera', ({ channel }) => {
+        el<HTMLElement>('#interact').classList.toggle('camera-desk', channel !== null);
+        const controls = input?.controllerActive ? 'D-pad  Switch    [B]  Back' : '[A/D] or wheel  Switch    [E]  Back';
+        hud.setOperatePrompt(channel === null ? null : `CAM 0${channel}    ${controls}`);
+      });
+      const wheel = (e: WheelEvent): void => {
+        if (stairwellDesk.active && game.mode === 'playing' && e.deltaY) stairwellDesk.cycle(e.deltaY > 0 ? 1 : -1);
+      };
+      window.addEventListener('wheel', wheel);
+      cleanups.push(() => {
+        window.removeEventListener('keydown', cancelPull);
+        offWheel();
+        stairwellEncounter?.dispose();
+        offDesk();
+        stairwellDesk.dispose();
+        offPrompt();
+        window.removeEventListener('wheel', wheel);
+      });
     }
     const stepPhysics = (dt: number): void => {
       freightThrows?.update(dt, player.alive && player.control.state.interact && (input!.locked || input!.controllerActive) && input!.wasPressed('fire'), input!.isDown('fire'));
@@ -2218,6 +2462,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     for (const a of level?.killAttackers() ?? []) npcs.registerAttacker(a.id, a.get);
     // Where people stand, for set pieces that watch them (the Conservatory keeps Giles near its Stalker, D10).
     level?.setSetPieceActors({
+      playerFeet: () => player.body,
       feet: (id) => {
         if (npcs?.isSquad(id)) return npcs.squadFeet(id === 'engineer' ? 'giles' : id === 'medic' ? 'okafor' : (id as 'giles' | 'okafor'));
         const p = npcs?.actor(id, false)?.position;
@@ -2338,7 +2583,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // Before the drop's first duct bang the pistol is not in view at all (the flashlight is); it is drawn when it comes up.
       armed: sidearmUp,
       reducedMotion: () => settings.get().reducedMotion,
-      owns: (id) => id === 'pistol' || !(level?.source.pickups ?? []).some((p) => p.kind === `weapon_${id}`) || game.flags[`weapon:${id}`] === true,
+      owns: (id) => actNow()?.loadout ? actNow()!.loadout!.weapons.includes(id) : id === 'pistol' || !(level?.source.pickups ?? []).some((p) => p.kind === `weapon_${id}`) || game.flags[`weapon:${id}`] === true,
     });
     // The player's body under the camera (first-person-body spec, player-body-in-game D1-D6): the act's named look, or
     // the episode's, driven in the render step. Its eye nods over it. The act can change in play (a sequence sets its
@@ -2671,6 +2916,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     for (const [path, raw] of Object.entries(episodeObjectiveFiles)) {
       Object.assign(mergedObjectives, validate(objectivesValidator(dialogueLineIds), raw, path.replace('../', '')));
     }
+    if (level?.source.id === 'stairwell') cleanups.push(wireStairwellObjectives(events, () => game.flags));
     guidance = new Guidance({
       events,
       objectiveMarkers: () => settings.get().objectiveMarkers,
@@ -2695,7 +2941,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       sceneRunning: (room) => sequences?.runningIn(room) ?? false,
       mateScripted: (id) => (id === 'engineer' || id === 'medic') && (squad?.mate(id).scripted ?? false),
       speech: { speaking: () => speech!.speaking(), say, stop: (id) => speech!.stop(id) },
-      sayHint: (id) => sayConservatoryHint?.(id) ?? false,
+      // The Signals wing's hints are Giles talking beside the player, not on a radio.
+      sayHint: (id) => (signals && id.startsWith('sig_hint_') ? (speech?.say(id, { at: () => npcs?.head('giles') ?? null, stillValid: () => guidance?.tracker.active().some((o) => (o.hints ?? []).some((t) => t.includes(id))) ?? true }), true) : false),
       speakerAt: (sp) => {
         if (sp === 'engineer' || sp === 'medic') {
           const p = squad!.mate(sp).position;
@@ -2730,6 +2977,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         ...(viewmodel!.owns('shotgun') ? { shotgun: { ...viewmodel!.ammoOf('shotgun'), mag: viewmodel!.magSize('shotgun') } } : {}),
         ...(viewmodel!.owns('rifle') ? { rifle: { ...viewmodel!.ammoOf('rifle'), mag: viewmodel!.magSize('rifle') } } : {}),
       }),
+      // An act with its own weapons has only the rounds it names (ep03-left-outside D7).
+      dropsAmmo: () => !actLoadout.active,
       addAmmo: (w, n) => viewmodel!.addReserve(w, n),
       propModel: (id) => registry?.model(id) ?? null,
       giveWeapon: (w) => {
@@ -3665,11 +3914,15 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
               if (jump === 'stairwell_climb') events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 3 });
               // A jump on Episode 3's stairwell level counts its checkpoint as reached, so a death restarts there. Past the
-              // stairs the chase is over: left running, it would end later on and take Giles out of his hiding.
+              // stairs the chase is over: left running, it would end later on and pull Giles out of the service gallery.
               const jumpCheckpoint = level!.source.id === 'stairwell' ? stairwellJumpCheckpoint(jump) : null;
               if (jumpCheckpoint && jump !== 'stairwell_climb') events.emit('stairwell:restore', stairwellRestoreForCheckpoint(jumpCheckpoint.id));
+              if (jumpCheckpoint) pressureLock?.restore(jumpCheckpoint.id);
               if (jump && CONSERVATORY_JUMP_RESTORES[jump]) events.emit('conservatory:restore' as never, CONSERVATORY_JUMP_RESTORES[jump] as never);
               if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });
+              // Past the dome: its scene is over, and the Signals wing is as that checkpoint has it.
+              if (jumpCheckpoint && reached(jumpCheckpoint.id, 'cp_signals_entry')) events.emit('conservatory:restore', conservatoryRestoreForCheckpoint(jumpCheckpoint.id));
+              if (jumpCheckpoint) events.emit('signals:restore', signalsRestoreForCheckpoint(jumpCheckpoint.id));
               if (jumpCheckpoint) events.emit('checkpoint:reached', jumpCheckpoint);
               if (jump === 'r13d') {
                 level!.setDoor('D_R13d_R11', 'open');
@@ -3775,7 +4028,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     const updatePrompt = (): void => {
       if (disposed || !input) return;
-      prompt.textContent = 'Click to continue · WASD move · Shift sprint · RMB aim · F flashlight · E use · V shove · Esc pause';
+      prompt.textContent = actFlashlight(level?.source.acts, game.flags)
+        ? 'Click to continue · WASD move · Shift sprint · RMB aim · F flashlight · E use · V shove · Esc pause'
+        : 'Click to continue · WASD move · Shift sprint · E use · Esc pause';
       prompt.hidden = !(game.mode === 'playing' && !input.locked && !input.controllerActive);
     };
     events.on('input:pointerLock', updatePrompt);
@@ -3789,7 +4044,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // When pointer lock has not been acquired yet (e.g. immediately after async loading or during the intro),
     // pressing Escape must still open the pause menu.
     const onEscapePause = (e: KeyboardEvent): void => {
-      if (e.code === 'Escape' && !e.repeat && !held && game.mode === 'playing' && !input?.locked && !guidance?.mapOpen && !tutorials.blocking) {
+      if (e.code === 'Escape' && !e.repeat && !held && !stalkerDeathOverlay && game.mode === 'playing' && !input?.locked && !guidance?.mapOpen && !tutorials.blocking) {
         e.preventDefault();
         game.pause();
       }
@@ -3810,6 +4065,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         events.on('game:mode', transition),
         events.on('chem:opened', transition),
         events.on('chem:closed', transition),
+        events.on('stairwell:camera', ({ channel }) => { if (channel === null) transition(); }),
         events.on('sequence:ended', () => { if (wasSkippable && !sequences?.skippable) transition(); }),
         pad.onFrame((frame) => {
           if (input?.locked && gamepadUsed(frame)) document.exitPointerLock?.();
@@ -3845,6 +4101,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             chemOperate.controller(frame);
             return;
           }
+          if (!tutorials.blocking && frame.pressed.has('B') && stairwellEncounter?.cancel()) return;
+          if (stairwellDesk?.active && !tutorials.blocking && stairwellDesk.controller(frame)) return;
           const skippable = sequences?.skippable ?? false;
           if (wasSkippable !== skippable && frame.down.has('A') && !frame.pressed.has('A')) {
             pad.quarantine();
@@ -3919,9 +4177,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           stepPhysics(dt);
           sequences?.update(dt);
           enemies!.update(dt);
+          signals?.update(dt);
+          woundScene?.update(dt);
           juggernaut?.update(dt);
           pacers?.update(dt, camera.position, camera);
           if (!solo) squad!.update(dt, camera.position);
+          stairwellEncounter?.update(dt);
+          pressureLock?.update(dt, player.body);
+          maintainStairwellBrace?.();
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
           // After the director: it moves and animates held mates, and hides the ones out of range.
           if (solo) hideMates();
@@ -3973,8 +4236,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         // The held object takes the frame's look delta before the player's look, so none reaches the camera (D3).
         if (examine.active && game.mode === 'playing' && !game.flying) examine.frame(sceneDt, input!.consumeLook(frameDt));
         game.render(sceneDt);
+        woundScene?.render();
         // The player's body (D9): after the look and the camera, before the viewmodel. It reads last step's velocity.
         syncPlayerBody();
+        actLoadout.sync();
         if (playerBody) {
           // D6: hidden while downed or dead and outside play; whole (head included) in the fly camera.
           // A frozen scene (sceneDt 0) leaves it as it is, once it has been put at the feet.
@@ -3991,7 +4256,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             // The body has no crouch: it is hidden from the moment he crouches until his eye is back at full height,
             // so the lowered eye never sits inside it.
             // The bio-synthesizer's close-up takes the camera away from the eye: no body there (ep02-synth-lab D4).
-            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !(chemOperate?.active ?? false),
+            // During the framed fall Okafor leans over the edge. His coat would cover the shaft.
+            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !releaseCollapseFrame && !(chemOperate?.active ?? false),
           });
         }
         if (freightCam && !game.flying) {
@@ -4025,6 +4291,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             freightFovOn = false;
           }
           camera.updateProjectionMatrix();
+        }
+        if (galleryInsert && !game.flying) {
+          camera.position.copy(galleryInsert);
+          camera.position.x -= 2.64;
+          camera.position.z -= 0.24;
+          camera.lookAt(galleryInsert.x, galleryInsert.y, galleryInsert.z + 0.43);
         }
         if (!game.flying) chemOperate?.update(frameDt);
         // Optional screenshot view pinning (`window.__view`).
@@ -4388,6 +4660,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     const release = (): void => {
       if (!held || disposed) return;
+      // The film holds the game loop, so mouse movement can accumulate
+      // during playback. Start at the authored heading on both skip and finish.
+      if (opening) input?.consumeLook();
       held = false;
       sceneFreeze.sync();
       loop!.start();

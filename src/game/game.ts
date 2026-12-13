@@ -16,12 +16,17 @@ import type { PlayerHud } from '../ui/hud/playerHud.ts';
 import type { World } from '../world/world.ts';
 import type { Inventory } from './inventory.ts';
 import { SAVE_VERSION, type SaveData, type SaveKind, type SaveStore } from './save.ts';
+import type { SavedActLoadout } from './actLoadout.ts';
 import { stockLoadout, weaponsFromFlags, type EpisodeStart, type Loadout } from './loadout.ts';
 
 /** The weapons and ammo the player holds, read from and put back into the session (add-episode-select D5). */
 export interface LoadoutPort {
   capture(): Loadout;
   apply(loadout: Loadout): void;
+  /** Weapons of the act in force, when it has its own (`actLoadout.ts`); `capture` stays what the player carries. */
+  captureAct?(): SavedActLoadout | null;
+  /** After a restore put the flags back: the act's weapons as saved. */
+  restoreAct?(saved: SavedActLoadout | null): void;
 }
 
 /** Map knowledge the save carries (ADR-0024, `ui/mapModel.ts` MapState). */
@@ -63,6 +68,8 @@ export interface GameDeps {
   saves: SaveStore;
   difficulties: DifficultyTable;
   input: Input;
+  /** A modal that intentionally released the cursor already owns the player's input. */
+  ownsPointer?: () => boolean;
   camera: THREE.PerspectiveCamera;
   player: Player;
   interactions: Interactions;
@@ -126,7 +133,7 @@ export class Game {
     this.d = deps;
     deps.events.on('input:pointerLock', ({ locked }) => {
       // Esc or alt-tab while playing releases the mouse: that is "pause".
-      if (!locked && !this.d.input.controllerActive && this.mode === 'playing') this.pause();
+      if (!locked && !this.d.ownsPointer?.() && !this.d.input.controllerActive && this.mode === 'playing') this.pause();
     });
     deps.events.on('player:died', () => this.gameOver());
     // A set piece's checkpoint (the Conservatory blast, the relay gallery): taken once, never by a dead player, and saved
@@ -238,6 +245,8 @@ export class Game {
     this.d.flashlight.on = save.player.flashlightOn;
     // A save loaded from the menus brings its weapons and ammo back; a death restart keeps what is held (D11).
     if (opts.fromTitle) this.applyLoadout(save.loadout);
+    // An act's own weapons come back as the save had them, on a restart too (ep03-left-outside D7).
+    this.d.loadout?.restoreAct?.(save.actLoadout ?? null);
     this.enterPlaying();
     if (opts.toast) this.d.toasts.show(opts.toast, this.location || 'Section 07');
     this.d.hud.setFade(0, 0.9);
@@ -246,6 +255,7 @@ export class Game {
 
   snapshot(kind: SaveKind): SaveData {
     const { player } = this.d;
+    const actLoadout = this.d.loadout?.captureAct?.() ?? null;
     return {
       version: SAVE_VERSION,
       kind,
@@ -268,6 +278,7 @@ export class Game {
       items: this.d.inventory.list(),
       map: this.d.map ? { ...this.mapSaves, [this.d.world.id]: this.d.map.save() } : { ...this.mapSaves },
       loadout: this.captureLoadout(),
+      ...(actLoadout ? { actLoadout } : {}),
       next: null,
     };
   }

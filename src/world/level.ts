@@ -136,6 +136,8 @@ export interface LevelDeps {
   uiText?: UiText;
   /** Apply a uniform 1 m UV debug checkerboard to all procedural structural room geometry. */
   debugChecker?: boolean;
+  /** Reduced gore: a `blood_decal` prop builds nothing (level-kit spec). Fixed when the level builds; a running level keeps its decals. */
+  reducedGore?: boolean;
   /** Light pool sizes for the active quality tier (render-lighting spec). Default: 8 fill lights, no shadow lights. */
   lightBudget?: LightBudget;
   /** Moving shadow casters the shadow pool watches (shadow-rich-rooms D4). Default: the shared set. */
@@ -813,6 +815,10 @@ export class Level implements World, CaptureHost {
   }
 
   private finalizeBuild(data: LevelData, deps: LevelDeps, ao: AoFn): void {
+    // Walks and anchors before the set pieces: one may look its anchors up as it attaches (the Signals wing's chair and
+    // waiting-room door; without them its operator never turned and stood up into his desk, off the floor).
+    for (const r of data.rooms) for (const w of r.walks ?? []) this.walks.set(w.id, w);
+    for (const r of data.rooms) for (const a of r.anchors ?? []) this.anchors.set(a.id, { pos: new THREE.Vector3(...a.pos), yaw: deg(a.yaw ?? 0), room: r.id });
     this.attachSetPieces();
     this.offs.push(
       this.deps.events.on('door:rattle', ({ id, s }) => {
@@ -857,8 +863,6 @@ export class Level implements World, CaptureHost {
     if (examinables.length) {
       this.examinables = new ExaminableWorld(examinables, { events: deps.events, flags: () => this.flagSource?.() as Record<string, string | number | boolean> | undefined, roomGroup: (id) => this.roomById.get(id)?.group });
     }
-    for (const r of data.rooms) for (const w of r.walks ?? []) this.walks.set(w.id, w);
-    for (const r of data.rooms) for (const a of r.anchors ?? []) this.anchors.set(a.id, { pos: new THREE.Vector3(...a.pos), yaw: deg(a.yaw ?? 0), room: r.id });
     for (const r of data.rooms) {
       for (const n of r.npcs ?? []) {
         const a = typeof n.at === 'string' ? this.anchors.get(n.at) : null;
@@ -1263,7 +1267,7 @@ export class Level implements World, CaptureHost {
         this.paSpeakers.push({ id: prop.params.id, room: r.id, position: grillePosition(matrix),
           ...(typeof adjacentRoom === 'string' ? { adjacentRoom } : {}) });
       }
-      const params: PieceParams = { ceiling: height - prop.pos[1], ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(prop.params ?? {}) };
+      const params: PieceParams = { ceiling: height - prop.pos[1], ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(prop.params ?? {}), ...(this.deps.reducedGore && prop.kit === 'blood_decal' ? { reducedGore: true } : {}) };
       // A door sign reads the far room's wing and name from the level data, so a rename needs no other edit (D5).
       if (prop.kit === 'door_sign') Object.assign(params, resolveDoorSign(this.source, r.id, prop.params?.['door']));
       const buildProp = (): PieceOutput => registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
@@ -1650,6 +1654,7 @@ export class Level implements World, CaptureHost {
       setRoomFog: (room, density, seconds = 0, color) => this.setRoomFog(room, density, seconds, color),
       setAmbient: (room, preset) => this.setAmbient(room, preset),
       seen: (centre, radius) => this.seenByPlayer(centre, radius),
+      onScreen: (centre, radius) => this.playerView()?.frustum.intersectsSphere(new THREE.Sphere(new THREE.Vector3(centre.x, centre.y, centre.z), radius)) ?? false,
       lightAt: (p) => this.lightAt(p),
       setDoor: (id, state) => this.setDoor(id, state),
     };
@@ -2633,6 +2638,7 @@ export class Level implements World, CaptureHost {
         },
         box,
         ...(spec.hold !== undefined ? { hold: spec.hold } : {}),
+        ...(spec.kept ? { kept: spec.kept } : {}),
         ...(spec.enabled ? { enabled: spec.enabled } : {}),
         use: () => spec.use(emit),
       };

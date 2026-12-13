@@ -79,7 +79,24 @@ export class Input {
     if (!this.locked && !this.controllerActive) requestNativePointerLock(this.target);
   }
 
+  private waitForNeutral = false;
+
+  /** A key or stick held during the shot must not cause the first audible step. */
+  discardMovement(): void {
+    for (const action of ['moveForward', 'moveBack', 'moveLeft', 'moveRight', 'sprint', 'jump'] as const) {
+      for (const code of this.keymap[action]) this.release(code);
+      this.pressed.delete(action);
+      this.padPressed.delete(action);
+    }
+    this.clearControllerSprint();
+    this.waitForNeutral = this.pad.move.x !== 0 || this.pad.move.y !== 0;
+  }
+
   setGamepad(frame: GamepadFrame, cutscene = false): void {
+    if (this.waitForNeutral) {
+      if (!frame.connected || (!frame.move.x && !frame.move.y)) this.waitForNeutral = false;
+      else frame = { ...frame, move: { x: 0, y: 0 } };
+    }
     const previous = this.pad;
     const wasSprinting = this.sprintToggled;
     const oldCutscene = this.padCutscene;

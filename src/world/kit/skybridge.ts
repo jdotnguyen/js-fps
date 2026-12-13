@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PieceBuilder, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
+import { numParam, PieceBuilder, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
+import { at, cylinderBetween, rounded } from './geom.ts';
+import { buildPressureTube } from './skybridgeTube.ts';
+import { buildBridgeOcean } from './skybridgeOcean.ts';
 import { RELAY_STATION_PROPS } from './relayStation.ts';
 
 /**
  * Episode 3 Ocean Glass Skybridge & Surface Relay kit pieces (openspec ep03-skybridge-and-relay D1):
- * - `skybridge_tube`: 24 m arched 270-degree ocean-glass skybridge spanning B01_skybridge (`4m x 24m`, height `4.4m`).
+ * - `skybridge_tube`: arched 270-degree ocean-glass skybridge spanning B01_skybridge (24 m unless `length`; Episode 03
+ *   uses 20 m, its south cell being the front office, height `4.4m`).
  * - `relay_booth_partition`: 12 m laminated observation-glass divider separating H01_relay_gallery and H02_hale_booth, with
  *   depth gauges on its booth face and the local interlock switch and lamp on its gallery face.
  * - `relay_signal_console`: Surface Relay oscilloscope console gated by Hale's booth flood interlock.
@@ -28,11 +32,14 @@ export interface SkybridgeWaypoint {
   readonly pos: Vec3;
 }
 
-/** Pure walkable deck & side glass-curb collision boxes for `skybridge_tube` (piece space, z in [-12, 12]). */
-export function skybridgeTubeCollision(): SkybridgeColliderSpec[] {
-  const halfL = SKYBRIDGE_LENGTH / 2;
+/**
+ * Pure walkable deck & side glass-curb collision boxes for `skybridge_tube` (piece space, z in [-length/2, length/2]).
+ * Episode 03's bridge is 20 m since the front office took its first cell (ep03-rootworks-to-relay D5).
+ */
+export function skybridgeTubeCollision(length = SKYBRIDGE_LENGTH): SkybridgeColliderSpec[] {
+  const halfL = length / 2;
   return [
-    // Continuous floor deck across the 24 m span
+    // Continuous floor deck across the span
     { min: [-2.0, -0.25, -halfL], max: [2.0, 0, halfL], surface: 'grate', tag: 'skybridge:floor' },
     // West and East glazed hull walls (leaving 3.2 m clear walkable interior width)
     { min: [-2.1, 0, -halfL], max: [-1.62, SKYBRIDGE_HEIGHT, halfL], surface: 'metal', tag: 'skybridge:wall_w' },
@@ -43,13 +50,15 @@ export function skybridgeTubeCollision(): SkybridgeColliderSpec[] {
 }
 
 /** Walkable navigation spine down the centre of `skybridge_tube` (piece space). */
-export function skybridgeTubeWaypoints(): SkybridgeWaypoint[] {
+export function skybridgeTubeWaypoints(length = SKYBRIDGE_LENGTH): SkybridgeWaypoint[] {
+  const end = length / 2 - 1.2;
+  const mid = end / 2;
   return [
-    { id: 'bridge_south', pos: [0, 0, 10.8] },
-    { id: 'bridge_s_mid', pos: [0, 0, 5.5] },
+    { id: 'bridge_south', pos: [0, 0, end] },
+    { id: 'bridge_s_mid', pos: [0, 0, mid] },
     { id: 'bridge_center', pos: [-0.25, 0, 0] },
-    { id: 'bridge_n_mid', pos: [0, 0, -5.5] },
-    { id: 'bridge_north', pos: [0, 0, -10.8] },
+    { id: 'bridge_n_mid', pos: [0, 0, -mid] },
+    { id: 'bridge_north', pos: [0, 0, -end] },
   ];
 }
 
@@ -73,37 +82,44 @@ function makeCanvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2
 
 function makeRelayConsoleTexture(status: 'locked' | 'ready' | 'flushed'): THREE.Texture {
   return makeCanvasTex(512, 256, (ctx) => {
-    ctx.fillStyle = '#061216';
+    const border = status === 'locked' ? '#ff985d' : status === 'ready' ? '#ffcd72' : '#a1ffc5';
+    const green = '#7dff85';
+    const glow = ctx.createRadialGradient(256, 156, 20, 256, 156, 258);
+    glow.addColorStop(0, '#123e26');
+    glow.addColorStop(1, '#06110d');
+    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 512, 256);
-    const border = status === 'locked' ? '#d9483b' : status === 'ready' ? '#f0b84a' : '#3ee6b8';
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, 500, 244);
+    ctx.fillStyle = '#bbfbd4';
+    ctx.font = 'bold 22px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('SURFACE DISTRESS RELAY // DECK 9', 22, 31);
+    ctx.font = 'bold 18px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillStyle = green;
+    ctx.fillText(`TOKYO CARRIER HOLD: ${status === 'flushed' ? 'SEVERED' : 'ACTIVE (1.9s)'}`, 22, 60);
+    ctx.fillStyle = border;
+    ctx.fillText(`QUEUED DISTRESS CALLS: ${status === 'flushed' ? '0 / 7 (TRANSMITTED)' : '7 HELD'}`, 22, 83);
 
-    ctx.fillStyle = '#d4eef7';
-    ctx.font = 'bold 24px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('SURFACE DISTRESS RELAY // DECK 9', 22, 42);
-
-    ctx.font = 'bold 19px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillStyle = status === 'flushed' ? '#4ef2c4' : '#f0b84a';
-    ctx.fillText(`TOKYO CARRIER HOLD: ${status === 'flushed' ? 'SEVERED' : 'ACTIVE (1.9s)'}`, 22, 92);
-    ctx.fillStyle = status === 'flushed' ? '#4ef2c4' : '#e88b5a';
-    ctx.fillText(`QUEUED DISTRESS CALLS: ${status === 'flushed' ? '0 / 7 (TRANSMITTED)' : '7 HELD'}`, 22, 132);
-
-    // Mini oscilloscope waveform preview
-    ctx.strokeStyle = status === 'flushed' ? '#4ef2c4' : status === 'ready' ? '#62e0ff' : '#d9483b';
-    ctx.lineWidth = 3;
+    ctx.fillStyle = '#327d4c';
+    for (let i = 0; i <= 24; i++) ctx.fillRect(16 + i * 20, 97, 1, 121);
+    for (let i = 0; i <= 6; i++) ctx.fillRect(16, 97 + i * 20, 481, 1);
+    ctx.strokeStyle = green;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    for (let x = 22; x <= 490; x += 6) {
-      const t = (x - 22) / 468;
-      const amp = status === 'locked' ? 6 : status === 'ready' ? 16 : 20;
-      const freq = status === 'flushed' ? 3.5 : 7.0;
-      const y = 180 + Math.sin(t * Math.PI * 2 * freq) * amp;
-      if (x === 22) ctx.moveTo(x, y);
+    for (let x = 16; x <= 496; x++) {
+      const t = (x - 16) / 480;
+      const amp = status === 'locked' ? 28 : status === 'ready' ? 41 : 32;
+      const cycle = t * Math.PI * 2;
+      const noise = 0.22 * Math.sin(cycle * 52) + 0.1 * Math.sin(cycle * 106);
+      const peak = Math.sin(cycle * 7) * (0.4 + 0.7 * Math.pow(Math.cos(cycle * 14), 6));
+      const y = 157 + amp * (status === 'flushed' ? Math.sin(cycle * 4) : peak + noise);
+      if (x === 16) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
+    ctx.shadowColor = '#36fa52';
+    ctx.shadowBlur = 9;
     ctx.stroke();
-
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#03130929';
+    for (let y = 98; y <= 217; y += 3) ctx.fillRect(16, y, 481, 1);
     ctx.fillStyle = border;
     ctx.font = 'bold 17px ui-monospace, Menlo, Consolas, monospace';
     const footer =
@@ -112,7 +128,7 @@ function makeRelayConsoleTexture(status: 'locked' | 'ready' | 'flushed'): THREE.
         : status === 'ready'
           ? 'FLOOD INTERLOCK TRIPPED · PRESS [E] TO TUNE'
           : 'BUOY DEPLOYED · SURFACE CHANNEL OPEN';
-    ctx.fillText(footer, 22, 232);
+    ctx.fillText(footer, 22, 244);
   });
 }
 
@@ -142,93 +158,20 @@ const skybridgeTubePiece: PieceDef = {
   id: 'skybridge_tube',
   family: 'prop',
   footprint: [0, 0],
-  generate() {
+  generate(p) {
     const b = new PieceBuilder();
     const g = new THREE.Group();
     g.name = 'skybridge_tube_root';
+    const length = numParam(p, 'length', SKYBRIDGE_LENGTH);
+    if (length < 12 || length % 4 !== 0) throw new Error(`skybridge_tube: length is a whole number of 4 m cells from 12 m, not ${length}`);
+    const lampAt = length / 2 - 4;
 
     const steelDark = new THREE.MeshStandardMaterial({ color: 0x1e2930, roughness: 0.6, metalness: 0.7 });
-    const steelRib = new THREE.MeshStandardMaterial({ color: 0x384a56, roughness: 0.46, metalness: 0.78 });
-    const grateMat = new THREE.MeshStandardMaterial({ color: 0x2a343b, roughness: 0.56, metalness: 0.62 });
-    const guideStripMat = new THREE.MeshStandardMaterial({
-      color: 0xffc876,
-      emissive: 0xffa642,
-      emissiveIntensity: 1.9,
-      roughness: 0.25,
-    });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x5c9db4,
-      roughness: 0.12,
-      metalness: 0.12,
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
+    const sea = buildBridgeOcean();
+    g.add(buildPressureTube(length), sea.root);
+    b.tick(t => sea.update(t));
 
-    // 1. Grated deck plates, side curbs, and glowing amber guide rails along the 24 m span
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.14, SKYBRIDGE_LENGTH), grateMat);
-    deck.position.set(0, -0.05, 0);
-    deck.receiveShadow = true;
-    g.add(deck);
-
-    for (const sx of [-1, 1]) {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.72, SKYBRIDGE_LENGTH), steelDark);
-      curb.position.set(sx * 1.82, 0.36, 0);
-      curb.castShadow = true;
-      curb.receiveShadow = true;
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, SKYBRIDGE_LENGTH - 0.6), steelRib);
-      rail.position.set(sx * 1.56, 1.02, 0);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, SKYBRIDGE_LENGTH - 0.8), guideStripMat);
-      strip.position.set(sx * 1.58, 0.16, 0);
-      g.add(curb, rail, strip);
-    }
-
-    // 2. 7 heavy arched steel pressure-hull ribs every 4 m + overhead longitudinal spine
-    const archRadius = 1.92;
-    const archCenterY = 2.35;
-    for (let z = -12; z <= 12; z += 4) {
-      const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14;
-        const a = Math.PI - u * Math.PI; // -X to +X over the top
-        const rx = Math.cos(a) * archRadius;
-        const ry = archCenterY + Math.sin(a) * (SKYBRIDGE_HEIGHT - archCenterY - 0.12);
-        pts.push(new THREE.Vector3(rx, ry, z));
-      }
-      const ribCurve = new THREE.CatmullRomCurve3(pts);
-      const arch = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 20, 0.11, 8, false), steelRib);
-      arch.castShadow = true;
-      g.add(arch);
-
-      for (const sx of [-1, 1]) {
-        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, archCenterY, 0.24), steelRib);
-        pillar.position.set(sx * archRadius, archCenterY / 2, z);
-        pillar.castShadow = true;
-        g.add(pillar);
-      }
-    }
-
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, SKYBRIDGE_LENGTH), steelDark);
-    spine.position.set(0, SKYBRIDGE_HEIGHT - 0.14, 0);
-    g.add(spine);
-
-    // 3. 270-degree translucent ocean-glass shell (side panes + curved arched glass vault)
-    for (const sx of [-1, 1]) {
-      const sidePane = new THREE.Mesh(new THREE.PlaneGeometry(SKYBRIDGE_LENGTH, archCenterY - 0.7), glassMat);
-      sidePane.position.set(sx * 1.88, 0.7 + (archCenterY - 0.7) / 2, 0);
-      sidePane.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-      g.add(sidePane);
-    }
-    const vaultGlass = new THREE.Mesh(
-      new THREE.CylinderGeometry(archRadius + 0.04, archRadius + 0.04, SKYBRIDGE_LENGTH, 20, 1, true, -Math.PI / 2, Math.PI),
-      glassMat,
-    );
-    vaultGlass.rotation.x = Math.PI / 2;
-    vaultGlass.position.set(0, archCenterY, 0);
-    g.add(vaultGlass);
-
-    // 4. Mid-bridge hull telemetry pedestal on the East curb (paired with `ep03_skybridge_map` document screen)
+    // Mid-bridge hull telemetry pedestal on the East curb (paired with `ep03_skybridge_map` document screen)
     const ped = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.08, 0.96), steelDark);
     ped.position.set(1.36, 0.54, 0);
     ped.castShadow = true;
@@ -241,8 +184,8 @@ const skybridgeTubePiece: PieceDef = {
     g.add(ped, mapScreen);
 
     // Overhead light slots along the spine beam
-    for (const lz of [-8, 0, 8]) {
-      b.light([0, SKYBRIDGE_HEIGHT - 0.35, lz], 'ceiling', 0, undefined, { aim: [0, -1, 0], cone: 65 });
+    for (const lz of [-lampAt, 0, lampAt]) {
+      b.light([0, 3.48, lz], 'ceiling', 0, undefined, { aim: [0, -1, 0], cone: 65, embedded: true });
     }
 
     g.traverse((o) => {
@@ -255,7 +198,7 @@ const skybridgeTubePiece: PieceDef = {
       { x: 2.35, yaw: -Math.PI / 2 },
       { x: -2.35, yaw: Math.PI / 2 },
     ]) {
-      for (const z of [-8, 0, 8]) {
+      for (const z of [-lampAt, 0, lampAt]) {
         const zone = new THREE.Object3D();
         zone.name = 'ocean-zone';
         zone.userData['oceanZone'] = { width: 7.5, depth: 12, flicker: false };
@@ -265,10 +208,10 @@ const skybridgeTubePiece: PieceDef = {
       }
     }
 
-    for (const c of skybridgeTubeCollision()) {
+    for (const c of skybridgeTubeCollision(length)) {
       b.solid(c.min[0], c.min[1], c.min[2], c.max[0], c.max[1], c.max[2], c.surface);
     }
-    for (const wp of skybridgeTubeWaypoints()) {
+    for (const wp of skybridgeTubeWaypoints(length)) {
       b.nav(wp.pos[0], wp.pos[1], wp.pos[2]);
     }
 
@@ -305,6 +248,7 @@ const relayBoothPartitionPiece: PieceDef = {
     });
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xff6b52, emissive: 0xff3b24, emissiveIntensity: 2.4, roughness: 0.25 });
 
+    const rail = new THREE.MeshStandardMaterial({ color: 0xa07438, roughness: 0.43, metalness: 0.62 });
     const spanZ = 12.0;
     const height = 5.0;
     const sillH = 0.96;
@@ -315,6 +259,18 @@ const relayBoothPartitionPiece: PieceDef = {
     b.add(new THREE.BoxGeometry(0.4, 0.1, spanZ), trimMat, new THREE.Matrix4().makeTranslation(0, height - 1.25 - 0.05, 0));
     for (let z = -spanZ / 2 + 0.25; z < spanZ / 2; z += 0.5) {
       for (const x of [-0.16, 0.16]) b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 8), boltMat, new THREE.Matrix4().makeTranslation(x, sillH + 0.095, z));
+    }
+
+    // Scuffed handrail on the dry side, with two returns around the interlock.
+    for (const [start, stop] of [[-5.83, 1.69], [2.51, 5.83]] as const) {
+      b.add(new THREE.CylinderGeometry(0.027, 0.027, stop - start, 12), rail, at(-0.172, 0.79, (start + stop) / 2, Math.PI / 2));
+      for (const z of [start, (start + stop) / 2, stop]) {
+        b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.085, 8), rail, at(-0.145, 0.79, z, 0, 0, Math.PI / 2));
+      }
+    }
+    for (const z of [-4, 0, 4]) {
+      b.add(rounded(0.041, 0.364, 0.86, 0.019, 1), trimMat, at(-0.126, 0.367, z));
+      for (let i = 0; i < 7; i++) b.add(new THREE.BoxGeometry(0.038, 0.021, 0.73), steelMat, at(-0.144, 0.244 + i * 0.04, z, 0, 0, 0.38));
     }
 
     // 4 heavy vertical pressure mullions framing three wide observation bays, each with a depth gauge on its booth face
@@ -407,12 +363,59 @@ const relaySignalConsolePiece: PieceDef = {
     base.position.set(0, 0.525, 0);
     base.castShadow = true;
     base.receiveShadow = true;
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.72, 0.46), trimMat);
-    hood.position.set(0, 1.38, -0.1);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.62), screenMat);
-    screen.position.set(0, 1.38, 0.14);
-    screen.rotation.x = -0.18;
-    g.add(base, hood, screen);
+    const panel = new THREE.MeshStandardMaterial({ color: 0x737562, metalness: 0.49, roughness: 0.51 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x131718, roughness: 0.71 });
+    const keys = new THREE.MeshStandardMaterial({ color: 0xa56831, emissive: 0xffa338, emissiveIntensity: 0.97 });
+    const front = at(0, 1.396, 0.173, -0.18);
+    const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, twist = 0): void => {
+      b.add(geo, mat, front.clone().multiply(at(x, y, z, 0, 0, twist)));
+    };
+    part(rounded(1.54, 0.736, 0.44, 0.036), panel, 0, 0, -0.22);
+    part(rounded(1.012, 0.58, 0.083, 0.041), chassisMat, -0.195, 0.046, 0.021);
+    part(rounded(0.964, 0.532, 0.027, 0.013), rubber, -0.195, 0.046, 0.059);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.924, 0.487), screenMat);
+    screen.applyMatrix4(front.clone().multiply(at(-0.195, 0.046, 0.075)));
+    g.add(base, screen);
+
+    const meterFace = new THREE.MeshBasicMaterial({ map: makeCanvasTex(192, 144, ctx => {
+      ctx.fillStyle = '#e7ae6c';
+      ctx.fillRect(0, 0, 192, 144);
+      ctx.translate(96, 125);
+      ctx.fillStyle = '#30231e';
+      for (let i = -12; i <= 12; i++) {
+        ctx.save();
+        ctx.rotate(i * 0.071);
+        ctx.fillStyle = i > 7 ? '#b42c16' : '#30231e';
+        ctx.fillRect(-1.5, -109, 3, i % 3 ? 8 : 16);
+        ctx.restore();
+      }
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('dB', -12, -61);
+    }) });
+    for (const [x, y, angle] of [[0.42, 0.234, -0.38], [0.622, 0.234, 0.12], [0.42, 0.023, 0.43]] as const) {
+      part(rounded(0.189, 0.184, 0.079, 0.011, 1), rubber, x, y, 0.019);
+      part(new THREE.PlaneGeometry(0.154, 0.115), meterFace, x, y + 0.012, 0.06);
+      part(new THREE.BoxGeometry(0.003, 0.067, 0.002), rubber, x - Math.sin(angle) * 0.034, y - 0.002, 0.062, angle);
+      part(new THREE.BoxGeometry(0.046, 0.014, 0.01), trimMat, x, y - 0.066, 0.057);
+    }
+    const knob = (x: number, y: number, r: number): void => {
+      part(new THREE.CylinderGeometry(r + 0.009, r + 0.009, 0.018, 20).rotateX(Math.PI / 2), trimMat, x, y, 0.008);
+      part(new THREE.CylinderGeometry(r, r, 0.06, 12).rotateX(Math.PI / 2), rubber, x, y, 0.04);
+      const angle = Math.sin(x * 37) * 1.5;
+      part(new THREE.BoxGeometry(0.005, r * 0.65, 0.003), panel, x - Math.sin(angle) * r * 0.57, y + Math.cos(angle) * r * 0.57, 0.071, angle);
+    };
+    knob(0.619, 0.019, 0.059);
+    for (let i = 0; i < 4; i++) knob(0.374 + i * 0.099, -0.151, 0.033);
+    for (let i = 0; i < 6; i++) knob(0.08 + i * 0.116, -0.285, 0.026);
+    for (let i = 0; i < 9; i++) {
+      const x = -0.636 + 0.073 * i;
+      part(new THREE.BoxGeometry(0.063, 0.058, 0.036), rubber, x, -0.298, 0.016);
+      part(new THREE.BoxGeometry(0.047, 0.036, 0.028), i % 4 ? keys : trimMat, x, -0.298, 0.036);
+    }
+    for (const x of [-0.733, 0.733]) {
+      for (let i = 0; i < 5; i++) part(new THREE.CylinderGeometry(0.011, 0.011, 0.015, 6).rotateX(Math.PI / 2), trimMat, x, -0.29 + i * 0.15, 0.004);
+      for (let i = 0; i < 9; i++) b.add(new THREE.BoxGeometry(0.36, 0.019, 0.018), trimMat, at(x * 0.67, 0.47 + i * 0.044, 0.384));
+    }
 
     g.traverse((o) => {
       o.userData.dynamic = true;
@@ -469,8 +472,8 @@ const relayBuoyRigPiece: PieceDef = {
 
     const cradleMat = new THREE.MeshStandardMaterial({ color: 0x26343c, roughness: 0.62, metalness: 0.68 });
     const clampMat = new THREE.MeshStandardMaterial({ color: 0x9a8a3a, roughness: 0.55, metalness: 0.6 });
-    const buoyBodyMat = new THREE.MeshStandardMaterial({ color: 0xd8641c, roughness: 0.42, metalness: 0.35, emissive: 0x3a1204, emissiveIntensity: 0.4 });
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5, metalness: 0.2 });
+    const buoyBodyMat = new THREE.MeshStandardMaterial({ color: 0xd8641c, roughness: 0.42, metalness: 0.35, emissive: 0xd54c10, emissiveIntensity: 0.39 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5, metalness: 0.2, emissive: 0x718696, emissiveIntensity: 0.44 });
     const beaconMat = new THREE.MeshStandardMaterial({
       color: 0xffd2a8,
       emissive: 0xff4c24,
@@ -479,6 +482,56 @@ const relayBuoyRigPiece: PieceDef = {
     });
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, emissive: 0xcfe8ff, emissiveIntensity: 2.6, roughness: 0.3 });
 
+    // The launch well runs vertically past the window. Keep the quadrant
+    // facing the console free of upright members along the buoy's flight path.
+    const blue = new THREE.MeshStandardMaterial({
+      color: 0x2f5169, roughness: 0.58, metalness: 0.56, emissive: 0x143a55, emissiveIntensity: 0.8,
+    });
+    const edge = new THREE.MeshBasicMaterial({ color: 0x50b8ed });
+    const radius = 1.69;
+    for (const y of [-3.1, 0.4, 5.38, 8.9, 12.4]) {
+      b.add(new THREE.TorusGeometry(radius, 0.109, 8, 40), blue, at(0, y, 0, Math.PI / 2));
+      b.add(new THREE.TorusGeometry(radius, 0.034, 6, 40), cradleMat, at(0, y - 0.14, 0, Math.PI / 2));
+      b.add(new THREE.TorusGeometry(radius - 0.065, 0.015, 5, 40), edge, at(0, y + 0.083, 0, Math.PI / 2));
+    }
+    for (let i = 0; i < 10; i++) {
+      if (i === 0 || i === 1 || i === 2) continue;
+      const a = i * Math.PI / 5;
+      const x = Math.sin(a) * radius;
+      const z = Math.cos(a) * radius;
+      b.add(new THREE.BoxGeometry(0.143, 18, 0.141), blue, at(x, 4.6, z, 0, a));
+      b.add(new THREE.BoxGeometry(0.069, 18, 0.178), cradleMat, at(x, 4.6, z, 0, a));
+      for (const y of [0.46, 5.4, 8.9]) {
+        b.add(new THREE.BoxGeometry(0.25, 0.385, 0.26), blue, at(x, y, z, 0, a));
+        b.add(new THREE.BoxGeometry(0.26, 0.048, 0.28), clampMat, at(x, y, z, 0, a));
+      }
+      if (i > 6) continue;
+      b.add(cylinderBetween(new THREE.Vector3(x, 0.4, z),
+        new THREE.Vector3(Math.sin(a + Math.PI / 5) * radius, 5.38, Math.cos(a + Math.PI / 5) * radius), 0.056), blue);
+    }
+    for (let i = 0; i < 25; i++) {
+      b.add(new THREE.BoxGeometry(0.48, 0.036, 0.063), blue, at(-1.41, i * 0.33, -0.81, 0, Math.PI / 3));
+    }
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.06, 2.06, 16, 36, 1, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec3 vLocal;
+        void main() { vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }
+      `,
+      fragmentShader: `
+        varying vec3 vLocal;
+        void main() {
+          float x = vLocal.x + .103 * vLocal.y;
+          float streak = .6 + .14 * sin(x * 5.) + .085 * sin(x * 13.) + .032 * sin(x * 33.);
+          float top = smoothstep(-6., 3.5, vLocal.y) * (1. - smoothstep(4., 8., vLocal.y));
+          gl_FragColor = vec4(vec3(.006,.18,.41), top * streak);
+        }
+      `,
+    }));
+    shaft.position.y = 3.5;
+    shaft.userData.noShadow = true;
+    shaft.renderOrder = 1;
+    root.add(shaft);
     // Cradle: a squat base ring on a plinth, with three clamp arms holding the buoy until it releases.
     // The plinth, cradle and lamp mast never move: merged with the room, so only the buoy and clamps cost draw calls.
     b.add(new THREE.CylinderGeometry(1.15, 1.3, 0.4, 16), cradleMat, new THREE.Matrix4().makeTranslation(0, 0.2, 0));
@@ -503,11 +556,20 @@ const relayBuoyRigPiece: PieceDef = {
     buoy.position.set(0, 1.9, 0);
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.7, 16), buoyBodyMat);
     for (const y of [-0.45, 0.35]) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 16), bandMat);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(y < 0 ? 0.414 : 0.391, y < 0 ? 0.418 : 0.395, 0.1, 16), bandMat);
       band.position.y = y;
       buoy.add(band);
     }
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.55, 16), cradleMat);
+    const hoops = [-0.57, 0.51, 0.82].map(y =>
+      new THREE.TorusGeometry(0.394 - y * 0.035, 0.026, 6, 16).rotateX(Math.PI / 2).translate(0, y, 0));
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      hoops.push(new THREE.TorusGeometry(0.17, 0.018, 5, 8, Math.PI / 2)
+        .scale(1, 2, 1).translate(0.2, 0.83, 0).rotateY(a));
+    }
+    buoy.add(new THREE.Mesh(mergeGeometries(hoops, false)!, blue));
+    for (const part of hoops) part.dispose();
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.36, 0.55, 16), buoyBodyMat);
     nose.position.set(0, 1.12, 0);
     const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), beaconMat);
     strobe.position.set(0, 1.5, 0);
@@ -521,7 +583,7 @@ const relayBuoyRigPiece: PieceDef = {
     b.add(new THREE.BoxGeometry(0.34, 0.22, 0.2), cradleMat, headAt);
     const lensAt = new THREE.Matrix4().compose(new THREE.Vector3(1.26, 2.58, 0.47), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, -0.9 + Math.PI, 0)), new THREE.Vector3(1, 1, 1));
     b.add(new THREE.PlaneGeometry(0.26, 0.15), lampMat, lensAt);
-    b.light([1.2, 2.55, 0.45], 'wall', 0, undefined, { aim: [-0.8, -0.35, -0.45], emissive: lampMat, cone: 0.7 });
+    b.light([1.2, 2.55, 0.45], 'wall', 0, undefined, { aim: [-0.8, -0.35, -0.45], emissive: lampMat, cone: 40, embedded: true });
 
     root.traverse((o) => {
       o.userData.dynamic = true;

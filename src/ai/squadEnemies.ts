@@ -9,7 +9,7 @@ import type { SquadAim } from './squadBrain.ts';
 
 /**
  * Connects the squad (ADR-0011) to the enemy AI (ADR-0007):
- * - the squad sees `director.list` as `SquadEnemy`s and shoots through `director.applyHit`
+ * - the squad sees `director.list` (less any a set piece holds still) as `SquadEnemy`s and shoots through `director.applyHit`
  *   (gore, severing and `enemy:hit` with `by` = the squad id, like the player's shots);
  * - enemy hits on a squadmate go to `squad.damageMate`, a downed mate is not a target, and the
  *   ADR-0011 weights replace the default 0.6 (medic 0.7, 1.0 while reviving; working Giles 0.9);
@@ -63,7 +63,9 @@ export function squadEnemySource(director: EnemyDirector, shooter: () => string 
   return {
     list() {
       cache.length = 0;
-      for (const e of director.list) if (e.alive) cache.push(view(e));
+      // One a set piece holds still (the risen standing in the dark Signals Exchange, ep03-left-outside D8) hunts nobody:
+      // nobody's target until it is let go.
+      for (const e of director.list) if (e.alive && !e.still) cache.push(view(e));
       if (views.size > director.list.length * 2 + 16) {
         views.clear();
         cache = [];

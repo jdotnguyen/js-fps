@@ -1,0 +1,161 @@
+{
+  "chapter": "hale_door",
+  "lines": [
+    {
+      "id": "door_giles_01",
+      "speaker": "engineer",
+      "text": "Hale's own lock. Give me a minute. Might be two.",
+      "emote": "neutral",
+      "direction": "Kneeling at a panel, concentrating, talking to the lock as much as to them",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_giles_01.mp3",
+      "minDuration": 3.6,
+      "choices": []
+    },
+    {
+      "id": "door_giles_02",
+      "speaker": "engineer",
+      "text": "She'd have bled out in that chair, Tomas. You did right by her.",
+      "emote": "neutral",
+      "direction": "Quiet, gruff, not looking up from his work",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_giles_02.mp3",
+      "minDuration": 3.5,
+      "choices": []
+    },
+    {
+      "id": "door_okafor_01",
+      "speaker": "medic",
+      "text": "There was a fire once. An oil platform. Eleven hurt, and four seats on the helicopter.",
+      "emote": "neutral",
+      "direction": "Quiet, even, beginning something he has never told",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_okafor_01.mp3",
+      "minDuration": 7.8,
+      "choices": []
+    },
+    {
+      "id": "door_okafor_02",
+      "speaker": "medic",
+      "text": "One of them was a welder. Young. Not a mark on him. He told me to see to the others first. So I did.",
+      "emote": "neutral",
+      "direction": "Slow, level, each sentence set down carefully",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_okafor_02.mp3",
+      "minDuration": 9.1,
+      "choices": []
+    },
+    {
+      "id": "door_okafor_03",
+      "speaker": "medic",
+      "text": "He was bleeding inside. He died on the deck, ten feet behind me. I never heard a thing.",
+      "emote": "dread",
+      "direction": "Very quiet, flat, the memory worn smooth",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_okafor_03.mp3",
+      "minDuration": 8,
+      "choices": []
+    },
+    {
+      "id": "door_giles_03",
+      "speaker": "engineer",
+      "text": "You couldn't have known.",
+      "emote": "neutral",
+      "direction": "Soft, stopping work for a moment",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_giles_03.mp3",
+      "minDuration": 0.9,
+      "choices": []
+    },
+    {
+      "id": "door_okafor_04",
+      "speaker": "medic",
+      "text": "No. That's what the report said.",
+      "emote": "neutral",
+      "direction": "Dry, quiet, closing the subject",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_okafor_04.mp3",
+      "minDuration": 3,
+      "choices": []
+    },
+    {
+      "id": "door_giles_04",
+      "speaker": "engineer",
+      "text": "Hull's settling.",
+      "emote": "whisper",
+      "direction": "Hushed, unconvincing, staring at the ceiling",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_giles_04.mp3",
+      "minDuration": 1.3,
+      "choices": []
+    },
+    {
+      "id": "door_okafor_05",
+      "speaker": "medic",
+      "text": "Keep working, August.",
+      "emote": "whisper",
+      "direction": "Hushed, level, eyes on the ceiling",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_okafor_05.mp3",
+      "minDuration": 1.4,
+      "choices": []
+    },
+    {
+      "id": "door_mina_01",
+      "speaker": "mina",
+      "text": "He isn't a cruel man. He remembers birthdays.",
+      "emote": "neutral",
+      "direction": "Small polite voice, the first words in a long time",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_mina_01.mp3",
+      "minDuration": 4,
+      "choices": []
+    },
+    {
+      "id": "door_mina_02",
+      "speaker": "mina",
+      "text": "He looked straight at me when it closed. He said he was sorry. I told him that was quite all right.",
+      "emote": "neutral",
+      "direction": "Quiet wonder at herself, the politeness finally cracking",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_mina_02.mp3",
+      "minDuration": 7.6,
+      "choices": []
+    },
+    {
+      "id": "door_giles_05",
+      "speaker": "engineer",
+      "text": "Come on, sweetheart. I've got a nine-year-old who'll want to know what I fixed today.",
+      "emote": "neutral",
+      "direction": "Murmured warmly to a stubborn lock, half a smile",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_giles_05.mp3",
+      "minDuration": 3.8,
+      "choices": []
+    },
+    {
+      "id": "door_giles_open",
+      "speaker": "engineer",
+      "text": "That's got it. Stay behind me.",
+      "emote": "neutral",
+      "direction": "Low, relief and then caution",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/door_giles_open.mp3",
+      "minDuration": 1.8,
+      "choices": []
+    }
+  ]
+}

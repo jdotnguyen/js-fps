@@ -66,6 +66,8 @@ export interface SetPieceLevel {
    * light or his flashlight (ep02-freight-followups D9)? False before the first frame (optional for minimal test handles).
    */
   seen?(centre: P3, radius: number): boolean;
+  /** Is a body (a sphere about `centre`) anywhere in the camera's view, lit or not, walls ignored (optional for minimal test handles)? */
+  onScreen?(centre: P3, radius: number): boolean;
   /** How lit a point is by the level's live lights and the flashlight, 0 in the dark (optional for minimal test handles). */
   lightAt?(p: P3): number;
   /** Close, open or lock one door (`Level.setDoor`), as a script does (optional for minimal test handles). */
@@ -121,6 +123,8 @@ export interface SetPieceEnemy {
 }
 
 export interface SetPieceActors {
+  /** The motor position, unaffected by eye height, head bob or a scripted camera. */
+  playerFeet?(): Readonly<P3>;
   /** Where a named NPC or squadmate (`giles`) stands, or null when there is none. */
   feet(id: string): P3 | null;
 }

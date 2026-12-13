@@ -6,9 +6,7 @@ import { SceneAudioGraph, type SceneAudioOutput, type SceneSound } from './scene
  * Main Stairwell sound graph (openspec ep03-opening-and-cold-open D4, main-stairwell-scene spec):
  * - Live stairwell bus (dry + metallic stairwell reverb) for Giles & Okafor on stage.
  * - Handheld radio bus (350-3000 Hz bandpass + soft-clip) for Jay & Heins, with static crackle fading in as Heins drops out.
- * - Station PA bus (hallway band-limit + stairwell echo) for `stairwell_pa_01` preceded by the PA chime.
- * - Continuous stairwell/deep-sea ambience bed, occasional groans & drips, deep rumble, motion-alert chirp, Stalker dread
- *   stinger, two heavy pressure-door impacts, muffled Stalker roar through steel, and subtle red-beacon alarm tail.
+ * - Hull ambience, water and the two local relay sounds.
  */
 
 const BED_FADE_IN = 0.8;
@@ -27,7 +25,6 @@ export function startMainStairwellAudio(
 
   const voiceBus = g.bus(output.volumes.voice);
   const sfxBus = g.bus(output.volumes.sfx);
-  const musicBus = g.bus(output.volumes.music);
 
   // Live stairwell reverb send for Giles & Okafor
   const stairwellDry = g.keep(new GainNode(ctx, { gain: 0.96 }));
@@ -43,14 +40,6 @@ export function startMainStairwellAudio(
   const radioGain = g.keep(new GainNode(ctx, { gain: 0.82 }));
   radioGain.connect(voiceBus);
   const radioIn = g.phoneLine(radioGain);
-
-  // Station PA bus (slightly brighter, wider reverb tail for overhead speaker)
-  const paHp = g.keep(new BiquadFilterNode(ctx, { type: 'highpass', frequency: 340, Q: 0.7 }));
-  const paLp = g.keep(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 4200, Q: 0.7 }));
-  const paGain = g.keep(new GainNode(ctx, { gain: 0.9 }));
-  paHp.connect(paLp).connect(paGain);
-  paGain.connect(voiceBus);
-  paGain.connect(stairwellIr);
 
   const startAt = (src: AudioBufferSourceNode, buffer: AudioBuffer, sceneTime: number): boolean => {
     const dt = sceneTime - from;
@@ -72,7 +61,6 @@ export function startMainStairwellAudio(
     if (!buffer) continue;
     const src = g.source(buffer, false);
     if (plan.radioLines.has(cue.id)) src.connect(radioIn);
-    else if (cue.id === plan.paLine) src.connect(paHp);
     else src.connect(liveVoice);
     startAt(src, buffer, cue.at);
   }
@@ -88,12 +76,13 @@ export function startMainStairwellAudio(
     env.gain.setValueAtTime(level, t0 + cutDt);
     env.gain.linearRampToValueAtTime(0, t0 + cutDt + BED_FADE_OUT);
     src.connect(env).connect(sfxBus);
-    src.start(t0);
+    src.start(t0, from % buffer.duration);
     src.stop(t0 + cutDt + BED_FADE_OUT + 0.05);
     return src;
   };
   const tailBed = scheduleBed(clips.ambience, 0.24);
   scheduleBed(clips.deep, 0.2);
+  scheduleBed(clips.lift, 0.075);
 
   // Subtle stairwell pressure groans and water drips
   const oneShot = (buffer: AudioBuffer, at: number, gain: number, dest: AudioNode = sfxBus): AudioBufferSourceNode | null => {
@@ -107,63 +96,22 @@ export function startMainStairwellAudio(
     oneShot(clips.groan[clips.groan.length - 1]!, 22.5, 0.24);
   }
   if (clips.drip.length > 0) {
-    for (const [idx, at] of [7.8, 15.4, 25.1, 35.6].entries()) {
+    for (const [idx, at] of [7.8, 15.4, 25.1].entries()) {
       oneShot(clips.drip[idx % clips.drip.length]!, at, 0.16);
     }
   }
 
   // Handheld radio static crackle as Heins degrades and drops off
-  oneShot(clips.static, plan.radioDegradeFrom, 0.34, voiceBus);
+  if (from < plan.radioOffAt) {
+    const off = t0 + plan.radioOffAt - from;
+    const fade = t0 + Math.max(0, plan.radioDegradeFrom - from);
+    radioGain.gain.setValueAtTime(0.82, fade);
+    radioGain.gain.linearRampToValueAtTime(0, off);
+    oneShot(clips.static, plan.radioDegradeFrom, 0.34, voiceBus)?.stop(off);
+  } else radioGain.gain.value = 0;
 
-  // Deep rumble under the grates (t = 30.8)
-  if (from < plan.rumbleAt + plan.rumbleDuration + 0.4) {
-    const rumbleSrc = g.source(clips.rumble, false);
-    const rumbleLp = g.keep(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 240, Q: 0.7 }));
-    const rumbleGain = g.keep(new GainNode(ctx, { gain: 0.55 }));
-    rumbleSrc.connect(rumbleLp).connect(rumbleGain).connect(sfxBus);
-    if (startAt(rumbleSrc, clips.rumble, plan.rumbleAt)) {
-      rumbleSrc.stop(t0 + Math.max(0.05, plan.rumbleAt + plan.rumbleDuration + 0.4 - from));
-    }
-  }
-
-  // Sharp terminal motion-alert chirp (t = 41.1)
-  oneShot(clips.chirp, plan.alertAt, 0.55);
-
-  // Stalker dread musical stinger on the CCTV reveal (t = 41.6)
-  oneShot(clips.stinger, plan.stingerAt, 0.52, musicBus);
-
-  // Pressure-door slams + muffled Stalker roar through steel
-  const muffledRoarLp = g.keep(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 620, Q: 0.9 }));
-  const muffledRoarGain = g.keep(new GainNode(ctx, { gain: 0.65 }));
-  muffledRoarLp.connect(muffledRoarGain).connect(sfxBus);
-
-  plan.impacts.forEach((hit, i) => {
-    const slamBuf = clips.slam[i % clips.slam.length];
-    if (slamBuf) oneShot(slamBuf, hit.at, 0.78 * hit.strength);
-    oneShot(clips.heavySlam, hit.at + 0.02, 0.68 * hit.strength);
-    if (hit.roar && clips.roar.length > 0) {
-      oneShot(clips.roar[0]!, hit.at + 0.14, 0.72 * hit.strength, muffledRoarLp);
-    }
-  });
-
-  // PA chime + low warning beacon tone from first impact through the black tail
-  oneShot(clips.paChime, plan.paChimeAt, 0.48, voiceBus);
-  const firstHit = plan.impacts[0]!.at;
-  if (from < plan.end) {
-    const beaconSrc = g.source(clips.beacon, true);
-    const beaconEnv = g.keep(new GainNode(ctx, { gain: 0 }));
-    const startDt = Math.max(0, firstHit - from);
-    const cutDt = Math.max(startDt, plan.cut - from);
-    const endDt = Math.max(cutDt + 0.05, plan.end - from);
-    beaconEnv.gain.setValueAtTime(from > firstHit ? 0.14 : 0, t0 + startDt);
-    if (from <= firstHit) beaconEnv.gain.linearRampToValueAtTime(0.14, t0 + startDt + 0.25);
-    beaconEnv.gain.setValueAtTime(0.14, t0 + cutDt);
-    beaconEnv.gain.linearRampToValueAtTime(0, t0 + Math.max(cutDt, endDt - 0.05));
-    beaconSrc.connect(beaconEnv).connect(sfxBus);
-    beaconSrc.start(t0 + startDt);
-    beaconSrc.stop(t0 + endDt);
-  }
-
+  oneShot(clips.panel, plan.panelAt, 0.46);
+  oneShot(clips.power, plan.powerAt, 0.54);
   g.tail(tailBed);
   return g;
 }

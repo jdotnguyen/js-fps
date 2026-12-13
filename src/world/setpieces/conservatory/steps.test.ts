@@ -49,16 +49,15 @@ test('a breaker thrown before the Stalker is at the tank trips, and can be throw
   assert.equal(s.throwBreaker(true), null, 'only once for good');
 });
 
-test('the optional machines work in the dark, once each until a restart, and no step waits for them', () => {
+test('a valve can only be opened after arrival and is shut again on a vessel restart', () => {
   const s = new StealthSteps();
-  s.begin('lights');
-  assert.equal(s.useOptional('electrical_box'), false, 'not while the dome is lit');
-  s.cutLights();
-  assert.equal(s.useOptional('electrical_box'), true);
-  assert.equal(s.useOptional('electrical_box'), false);
-  assert.equal(s.useOptional('irrigation_valve'), true);
+  s.begin('tank');
+  assert.equal(s.openValve(), false);
+  assert.equal(s.reachTank(), true);
+  assert.equal(s.openValve(), true);
+  assert.equal(s.openValve(), false);
   s.begin('tank', true);
-  assert.equal(s.tankReached, true, 'a restart at the tank is already there, its valve shut');
+  assert.equal(s.tankReached, true);
   assert.equal(s.works('tank'), true);
-  assert.equal(s.useOptional('electrical_box'), true, 'a restart resets them');
+  assert.equal(s.throwBreaker(true), null);
 });

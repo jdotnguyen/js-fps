@@ -4,15 +4,28 @@
   "seed": 3101,
   "playerStart": {
     "room": "S01",
-    "pos": [-0.85, 0, -0.45],
-    "yaw": 52
+    "pos": [0.25, 0, -3.89],
+    "yaw": 71
   },
   "squadStart": {
-    "engineer": [-2.35, 0, -1.35]
+    "engineer": [-0.3, 0, -5.15]
   },
   "acts": [
     {
       "id": "okafor",
+      "body": "okafor",
+      "armed": false
+    },
+    {
+      "id": "okafor_armed",
+      "flag": "signals_pistol",
+      "body": "okafor",
+      "armed": true,
+      "loadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 0 } } }
+    },
+    {
+      "id": "okafor_disarmed",
+      "flag": "signals_pistol_down",
       "body": "okafor",
       "armed": false
     }
@@ -20,6 +33,7 @@
   "areas": {
     "stairwell": "Main Stairwell",
     "conservatory": "The Conservatory",
+    "signals": "Signals Exchange",
     "skybridge": "Ocean Glass Skybridge",
     "relay": "Surface Relay Dome"
   },
@@ -28,7 +42,12 @@
     "S02_vestibule",
     "C00_lift_lobby",
     "C01_conservatory",
+    "R01_rootworks",
     "B01_entry",
+    "E01_signals_hall",
+    "E02_signals_exchange",
+    "E03_front_office",
+    "E04_waiting_room",
     "B01_skybridge",
     "H01_relay_gallery",
     "H02_hale_booth"
@@ -38,8 +57,15 @@
       "id": "cp_stairwell_start",
       "scripted": true,
       "room": "S01",
-      "pos": [-0.85, 0, -0.45],
-      "yaw": 52
+      "pos": [0.25, 0, -3.89],
+      "yaw": 71
+    },
+    {
+      "id": "cp_stairwell_secured",
+      "scripted": true,
+      "room": "S01",
+      "pos": [1.25, 0, -4.96],
+      "yaw": -152
     },
     {
       "id": "cp_stairwell_top",
@@ -59,41 +85,98 @@
       "id": "cp_conservatory_stealth",
       "scripted": true,
       "room": "C01_conservatory",
-      "pos": [1.06, 30.8, -35.66],
-      "yaw": -90
+      "pos": [26.2, 30.8, -41.6],
+      "yaw": 118
     },
     {
       "id": "cp_conservatory_dark",
       "scripted": true,
       "room": "C01_conservatory",
-      "pos": [22.6, 30.95, -43.8],
+      "pos": [21.2, 30.8, -30.2],
       "yaw": 90
+    },
+    {
+      "id": "cp_rootworks",
+      "scripted": true,
+      "room": "R01_rootworks",
+      "pos": [10.5, 27.5, -37.8],
+      "yaw": 0
+    },
+    {
+      "id": "cp_rootworks_filter",
+      "scripted": true,
+      "room": "R01_rootworks",
+      "pos": [10.7, 27.5, -47.0],
+      "yaw": 0
     },
     {
       "id": "cp_conservatory_tank",
       "scripted": true,
-      "room": "C01_conservatory",
-      "pos": [-14.6, 30.95, -43.8],
-      "yaw": 90
+      "room": "R01_rootworks",
+      "pos": [0.9, 27.5, -51.9],
+      "yaw": 0
     },
     {
       "id": "cp_conservatory_clear",
       "scripted": true,
-      "room": "C01_conservatory",
-      "pos": [4.0, 32.0, -67.5],
+      "room": "R01_rootworks",
+      "pos": [4, 27.5, -56.4],
       "yaw": 0
     },
     {
       "id": "cp_skybridge_airlock",
+      "scripted": true,
       "room": "B01_entry",
       "pos": [4.0, 32.0, -72.0],
+      "yaw": 0
+    },
+    {
+      "id": "cp_signals_entry",
+      "scripted": true,
+      "room": "E01_signals_hall",
+      "pos": [1.1, 32, -72],
+      "yaw": 90
+    },
+    {
+      "id": "cp_signals_patient",
+      "scripted": true,
+      "room": "E04_waiting_room",
+      "pos": [-7.6, 32, -72.6],
+      "yaw": 70
+    },
+    {
+      "id": "cp_signals_friend",
+      "scripted": true,
+      "room": "E04_waiting_room",
+      "pos": [-12.1, 32, -74.6],
+      "yaw": -120
+    },
+    {
+      "id": "cp_signals_breakers",
+      "scripted": true,
+      "room": "E02_signals_exchange",
+      "pos": [-3.8, 32, -73.4],
+      "yaw": 90
+    },
+    {
+      "id": "cp_signals_powered",
+      "scripted": true,
+      "room": "E03_front_office",
+      "pos": [3.6, 32, -76.4],
       "yaw": 0
     },
     {
       "id": "cp_skybridge_entry",
       "scripted": true,
       "room": "B01_skybridge",
-      "pos": [4.0, 32.0, -75.2],
+      "pos": [4.0, 32.0, -79.2],
+      "yaw": 0
+    },
+    {
+      "id": "cp_relay_door",
+      "scripted": true,
+      "room": "B01_skybridge",
+      "pos": [4, 32, -95.6],
       "yaw": 0
     },
     {

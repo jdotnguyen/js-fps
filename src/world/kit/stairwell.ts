@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHEAR_AT, RELEASE_VIEW } from '../deckNineFall.ts';
 import {
   COLLAPSIBLE_FLIGHT_B_DECKS,
   DECK_HEIGHT,
@@ -38,10 +39,6 @@ export interface StairwellCollapsePayload {
 
 export interface StairwellBreachPayload {
   instant?: boolean;
-}
-
-export interface StairwellIntegrityPayload {
-  integrity: number;
 }
 
 interface LatchedPartRecord {
@@ -99,12 +96,7 @@ const FLIGHT_PARK_AFTER = 2.4;
 const FLIGHT_SWALLOW_Y = 15;
 
 /** Schedule (seconds after `stairwell:collapse_8b`) at which each stacked outer Flight B shears loose. */
-export const DOMINO_SHEAR_SCHEDULE: Readonly<Record<CollapsibleFlightDeck, number>> = {
-  8: 0.0,
-  7: 0.44,
-  6: 0.84,
-  5: 1.2,
-};
+export const DOMINO_SHEAR_SCHEDULE = SHEAR_AT;
 
 const stairwellTowerPiece: PieceDef = {
   id: 'stairwell_tower',
@@ -123,7 +115,37 @@ const stairwellTowerPiece: PieceDef = {
     tower.root.traverse((o) => {
       o.userData.dynamic = true;
     });
+    // The camera desk's screen (ep03-main-stairwell-refinement D4): the session's desk finds it by this tag.
+    if (tower.deck1Bulkhead) tower.deck1Bulkhead.monitor.userData.stairDeskMonitor = true;
     b.dynamic(tower.root);
+
+    // Keep the maintenance rail and its collision together. The chase and all later jumps pass freely.
+    const gate = tower.deck1Bulkhead!.gate;
+    const barrier = b.solid(1.15, 0.6, -2.11, 3.25, 1.63, -2.01, 'metal');
+    const closeGate = (closed: boolean): void => {
+      gate.visible = closed;
+      barrier.setEnabled(closed);
+    };
+    const { doorLeaf, handles } = tower.deck1Bulkhead!;
+    const flags = handles.map((h) => tower.root.getObjectByName(h.name + '_flag')!);
+    const turn = (index: number, fraction: number): void => {
+      handles[index]!.rotation.x = (index === 0 ? 1 : -1) * Math.PI * 0.5 * fraction;
+      flags[index]!.visible = fraction >= 1;
+    };
+    let recoil = 0;
+    let throwDistance = 0;
+    let warning = false;
+    const quietLobby = (): void => {
+      recoil = 0;
+      turn(0, 0);
+      turn(1, 0);
+      doorLeaf.position.x = 0.09;
+      closeGate(true);
+      warning = false;
+      tower.deck1Bulkhead!.beaconDomeMaterial.emissiveIntensity = 0;
+      tower.deck1Bulkhead!.setDeskPower(true);
+    };
+    quietLobby();
 
     // 1. Walkable collision across all 16 open-grate flights, landings, closed lift & walls (Flights 8B..5B toggleable!)
     const flightBSolids = new Map<CollapsibleFlightDeck, SolidRef[]>();
@@ -134,6 +156,12 @@ const stairwellTowerPiece: PieceDef = {
     }
 
     // 2. Stair-accurate navigation spine nodes for Giles and the Stalker across all 8 decks
+    for (const z of [1.75, 4.5, 7.5]) b.nav(-1.6, 0, z);
+    b.nav(-4.52, 0, -4.5);
+    b.nav(-4.45, 0, 2.3);
+    b.nav(-4.95, 0, -0.52);
+    b.nav(-4.95, 0, -2.68);
+    b.nav(-0.3, 0, -5.15);
     for (const wp of stairwellTowerWaypoints()) {
       b.nav(wp.pos[0], wp.pos[1], wp.pos[2]);
     }
@@ -144,6 +172,7 @@ const stairwellTowerPiece: PieceDef = {
       const emissive = deckSpec?.emissiveMaterials[0];
       // `fill`: a lamp with no shadow spot (every one on Low, the far ones above it) still lights as a fill.
       b.light(slot.pos, 'wall', 0, undefined, {
+        embedded: slot.deck > 1, // The descent lamps have their own caged glass. Omit the default luminous plate.
         aim: slot.aim,
         cone: slot.cone,
         fill: true,
@@ -359,9 +388,7 @@ const stairwellTowerPiece: PieceDef = {
       rec.sparkElapsed = 0.001;
       rec.sparkMat.opacity = reducedFlashing ? 0.55 : 1.0;
 
-      if (rec.deck === 8) {
-        b.soundAt('concourseMetalTear', [FLIGHT_B_CENTER_X, topY - 0.8, FLIGHT_Z_NORTH + 1.8], { gain: 1.0, maxDist: 38 });
-      } else {
+      if (rec.deck !== 8) {
         b.soundAt('stalkerHandSlamMetal', [FLIGHT_B_CENTER_X, topY - 1.0, 0.0], {
           gain: Math.max(0.55, 0.95 - (8 - rec.deck) * 0.1),
           maxDist: 38,
@@ -375,16 +402,15 @@ const stairwellTowerPiece: PieceDef = {
     };
 
     const collapseCascade = (instant = false): void => {
-      if (dominoActive) return;
+      if (dominoActive && !instant) return;
       dominoActive = true;
-      dominoElapsed = 0;
+      dominoElapsed = instant ? RELEASE_VIEW : 0;
+      tower.deckNine.setElapsed(dominoElapsed);
       if (instant) {
-        for (const rec of flightRecords) shearFlight(rec, true);
-        return;
-      }
-      // Shear Flight 8B immediately at t = 0; Flights 7B, 6B, 5B shear sequentially as 8B crashes down through them!
-      for (const rec of flightRecords) {
-        if (rec.triggerAt <= 0) shearFlight(rec, false);
+        for (const rec of flightRecords) {
+          if (rec.sheared) parkFlight(rec, false);
+          else shearFlight(rec, true);
+        }
       }
     };
 
@@ -401,9 +427,11 @@ const stairwellTowerPiece: PieceDef = {
         app.faultLedMaterial.emissiveIntensity = 0;
       }
       tower.deck1Bulkhead?.setBreached(false);
+      quietLobby();
       doorFlight = -1;
       dominoActive = false;
       dominoElapsed = 0;
+      tower.deckNine.setElapsed(0);
       for (const rec of flightRecords) {
         rec.sheared = false;
         rec.sinceShear = -1;
@@ -428,20 +456,37 @@ const stairwellTowerPiece: PieceDef = {
       collapseCascade(Boolean(p?.instant));
     });
     b.on('stairwell:breach', (payload) => {
+      recoil = 0;
       const p = payload as StairwellBreachPayload | undefined;
       const instant = Boolean(p?.instant);
       // Torn off: thrown across Deck 1 in play (D10), already lying there on a restore.
       doorFlight = instant ? -1 : 0;
       tower.deck1Bulkhead?.setBreached(true, instant ? undefined : 0);
+      tower.deck1Bulkhead?.setDeskPower(false);
       if (!instant) {
         b.sparkAt([-5.62, 1.35, -1.6], true);
       }
     });
-    b.on('stairwell:door_integrity', (payload) => {
-      const p = payload as StairwellIntegrityPayload | undefined;
-      if (p && typeof p.integrity === 'number') {
-        tower.deck1Bulkhead?.setStatus(p.integrity, p.integrity <= 0);
+    b.on('stairwell:wheel', (payload) => {
+      const { side, fraction } = payload as { side: string; fraction: number };
+      turn(side === 'left' ? 0 : 1, fraction);
+    });
+    b.on('stairwell:lock_failed', (payload) => {
+      turn((payload as { side: string }).side === 'left' ? 0 : 1, 0);
+    });
+    b.on('stairwell:blow', (payload) => {
+      recoil = 0.45;
+      throwDistance = (payload as { resisted: boolean }).resisted ? 0.018 : 0.085;
+    });
+    b.on('stairwell:state', (payload) => {
+      const { state, silent } = payload as { state: string; silent?: boolean };
+      if (silent || state === 'secured') {
+        turn(0, state === 'secured' ? 1 : 0);
+        turn(1, state === 'secured' ? 1 : 0);
       }
+      if (state === 'inspect') quietLobby();
+      else closeGate(!['secured', 'chase', 'caught', 'collapsed'].includes(state));
+      warning = state === 'assist';
     });
     b.on('stairwell:reduced_flashing', (payload) => {
       const p = payload as { enabled?: boolean } | undefined;
@@ -453,6 +498,11 @@ const stairwellTowerPiece: PieceDef = {
     const spinEuler = new THREE.Euler();
     b.tick((t, dt) => {
       const step = Math.min(dt, 0.05);
+      if (recoil > 0) {
+        recoil = Math.max(0, recoil - step);
+        const t = 0.45 - recoil;
+        doorLeaf.position.x = 0.09 + throwDistance * Math.sin(t * 38) * (recoil / 0.45) ** 3;
+      }
 
       // The bulkhead's leaf in the air, then toppling to rest (D10); sparks where it strikes Flight 1A.
       if (doorFlight >= 0) {
@@ -469,7 +519,7 @@ const stairwellTowerPiece: PieceDef = {
 
       // Pulse Deck 1 red warning beacon dome (steady under reducedFlashing)
       if (tower.deck1Bulkhead) {
-        tower.deck1Bulkhead.beaconDomeMaterial.emissiveIntensity = reducedFlashing
+        tower.deck1Bulkhead.beaconDomeMaterial.emissiveIntensity = !warning ? 0 : reducedFlashing
           ? 1.8
           : 0.7 + 2.1 * (0.5 + 0.5 * Math.sin(t * 5.2));
       }
@@ -502,8 +552,10 @@ const stairwellTowerPiece: PieceDef = {
       }
 
       // Advance 4-tier domino stair collapse (`8B -> 7B -> 6B -> 5B`), spark flashes, and pitch-black vanish
-      if (dominoActive) {
-        dominoElapsed += step;
+      if (dominoActive && dominoElapsed < RELEASE_VIEW) {
+        // Match the set piece's simulation clock even on frames longer than the debris integration step.
+        dominoElapsed += Math.min(Math.max(dt, 0), 0.1);
+        tower.deckNine.setElapsed(dominoElapsed);
         for (const rec of flightRecords) {
           if (!rec.sheared && dominoElapsed >= rec.triggerAt) {
             shearFlight(rec, false);

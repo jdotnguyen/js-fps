@@ -73,3 +73,9 @@ test('a door `blood` param needs a glass_slide door and a flag name', () => {
   assert.throws(() => check(withBlood('glass_slide', '')), /params > blood/);
   assert.throws(() => check(withBlood('glass_slide', true)), /params > blood/);
 });
+
+test('an act’s own loadout: known weapons only (ep03-left-outside D7)', () => {
+  const withLoadout = (weapon: string): unknown => ({ ...structuredClone(kitTest), acts: [{ id: 'armed', loadout: { weapons: [weapon], ammo: { pistol: { mag: 12, reserve: 0 } } } }] });
+  assert.deepEqual(check(withLoadout('pistol')).acts?.[0]?.loadout?.weapons, ['pistol']);
+  assert.throws(() => check(withLoadout('railgun')), /loadout.*weapons/);
+});

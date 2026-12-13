@@ -27,6 +27,7 @@ import {
   type SquadEnemy,
   type SquadEnemySource,
   type SquadId,
+  type SquadPost,
   type TaskDevice,
   type TaskEvents,
 } from './squadBrain.ts';
@@ -246,6 +247,8 @@ export class SquadMate {
   scripted = false;
   /** Held in place on a moving train (transit ride): no follow, give-way, catch-up or regroup; only Jay's body can shove them. */
   rideLocked = false;
+  /** Scripted apart from the squad (`NpcDirector.setGallery`): no regroup, placing or catch-up until rejoined. */
+  isolated = false;
   /** Left out of the level (`Squad.bench`): hidden, parked far below it, never updated, placed or moved. */
   benched = false;
   /** Pre-allocated weapon-mounted dynamic flashlight (zero scene light count change). */
@@ -842,6 +845,9 @@ export class SquadMate {
     }
   }
 
+  /** Where he is posted instead of following the player (`Squad.setPost`); null: he follows. */
+  post: SquadPost | null = null;
+
   /** The revive job last published as a squad task (null: none). */
   private publishedRevive: ReviveJob | null = null;
 
@@ -1338,6 +1344,14 @@ export class SquadMate {
 
   /** Choose a target (formation slot, trail point or aim-cone sidestep). */
   think(squad: Squad, player: SquadPlayer): void {
+    if (this.post) {
+      const at = this.post.at;
+      this.target.set(at.x, at.y, at.z);
+      this.mode = Math.hypot(at.x - this.position.x, at.z - this.position.z) < 0.5 ? 'idle' : 'slot';
+      this.following = this.mode !== 'idle';
+      if (this.mode === 'idle') this.target.copy(this.position);
+      return;
+    }
     const nav = squad.nav;
     const p = squad.playerFeet;
     const fwd = squad.forward;
@@ -1760,7 +1774,7 @@ export class Squad {
   /** The best target for this mate, or null (role preferences, ADR-0011). */
   combatTarget(m: SquadMate): SquadEnemy | null {
     const list = this.enemyList();
-    if (!list.length) return null;
+    if (!list.length || m.post?.holdFire) return null;
     const eng = this.mate('engineer');
     return pickTarget(list, {
       me: m.position,
@@ -1770,6 +1784,7 @@ export class Squad {
       engineer: eng.position,
       engineerWorking: eng.working,
       current: m.targetId,
+      guard: m.post?.guard ?? null,
       canSee: (e) => this.nav.direct({ x: m.position.x, y: m.position.y, z: m.position.z }, e.position, 0),
     });
   }
@@ -1850,7 +1865,10 @@ export class Squad {
 
   /** Heal marks and carriage and drop every hold on both mates (D11): load, restore, restart, title. */
   clearHurt(): void {
-    for (const m of this.mates) m.clearHurt();
+    for (const m of this.mates) {
+      m.clearHurt();
+      m.post = null;
+    }
   }
 
   /**
@@ -1956,7 +1974,7 @@ export class Squad {
     this.readPlayer();
     const moved: SquadId[] = [];
     for (const m of this.mates) {
-      if (m.downed || m.rideLocked || m.benched) continue;
+      if (m.downed || m.rideLocked || m.benched || m.isolated) continue;
       if (m.position.distanceTo(this.playerFeet) <= distance || this.canSee(m.position)) continue;
       m.place(this.spawnSpot(m), this.player.yaw);
       moved.push(m.id);
@@ -1972,7 +1990,7 @@ export class Squad {
     this.readPlayer();
     const moved: SquadId[] = [];
     for (const m of this.mates) {
-      if (m.rideLocked || m.benched || inside(m.position)) continue;
+      if (m.rideLocked || m.benched || m.isolated || inside(m.position)) continue;
       const spot = this.spawnSpot(m);
       m.place(spot, this.player.yaw);
       moved.push(m.id);
@@ -1995,7 +2013,7 @@ export class Squad {
     const moved: SquadId[] = [];
     const unseen = (p: P3): boolean => force || !this.canSee(tmpA.set(p.x, p.y, p.z));
     for (const m of this.mates) {
-      if (m.downed || m.rideLocked || m.benched || (!force && (inside(m.position) || this.canSee(m.position)))) continue;
+      if (m.downed || m.rideLocked || m.benched || m.isolated || (!force && (inside(m.position) || this.canSee(m.position)))) continue;
       let spot: P3 | null = null;
       if (entry && inside(entry) && unseen(entry) && this.standable(entry)) {
         const off = m.id === 'engineer' ? -0.45 : 0.45;
@@ -2086,6 +2104,11 @@ export class Squad {
     this.syncWeaponLights();
   }
 
+  /** Post a mate somewhere in place of following the player, guarding a place, or give him back (null). */
+  setPost(id: SquadId, post: SquadPost | null): void {
+    this.mate(id).post = post;
+  }
+
   /** Aim named squadmates' pistols and weapon flashlights at a live world target (or null to clear). */
   setAim(ids: readonly string[] | undefined, get: (() => P3 | null) | null): void {
     const targets = ids?.length ? ids : ['engineer', 'medic'];
@@ -2135,7 +2158,7 @@ export class Squad {
 
   /** Far away and out of sight: reappear on Jay's trail behind him (ADR-0011). */
   private catchUp(m: SquadMate): void {
-    if (m.scripted || m.rideLocked || m.downed || m.behaviour === 'task' || m.behaviour === 'revive') return;
+    if (m.post || m.scripted || m.rideLocked || m.downed || m.behaviour === 'task' || m.behaviour === 'revive') return;
     const d = m.position.distanceTo(this.playerFeet);
     if (d < SQUAD_TUNING.teleportDistance || this.canSee(m.position)) return;
     for (const back of [5, 7, 9, 4]) {

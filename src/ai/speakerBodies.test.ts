@@ -54,8 +54,8 @@ test('every local line has a body to speak from (in an episode level or spawned 
   const { readFileSync } = await import('node:fs');
   const { DISEMBODIED } = await import('./speakerBodies.ts');
   const json = (rel: string): unknown => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
-  // Episode 2's guards stand in its own level, research_wing.
-  const levels = ['slice01', 'research_wing'].map((id) => readLevel(id) as { rooms: Array<{ npcs?: Array<{ id: string }> }> });
+  // Episode 2's guards stand in its own level, research_wing; Episode 3's Mina and Elias in the stairwell's Signals wing.
+  const levels = ['slice01', 'research_wing', 'stairwell'].map((id) => readLevel(id) as { rooms: Array<{ npcs?: Array<{ id: string }> }> });
   const npcIds = new Set(levels.flatMap((level) => level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => n.id))));
   // A scene may spawn the body that speaks (the Freight Storage scientist, spawned for his kill).
   const spawned = (v: unknown): void => {

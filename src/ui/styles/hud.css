@@ -2,6 +2,7 @@
 
 /* Hold-to-use progress: a bar along the bottom edge of the interact prompt. */
 #interact { overflow: hidden; }
+#interact.camera-desk { top: 92%; text-align: center; }
 #interact::after {
   content: '';
   position: absolute;

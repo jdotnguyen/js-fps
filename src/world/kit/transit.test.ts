@@ -536,6 +536,18 @@ test('blood_decal shares cached materials with zero colliders, and fallen_body i
   assert.ok(box.min.y >= -0.02 && box.max.y <= 0.35, `fallen body lies low on the floor (y ${box.min.y}..${box.max.y})`);
 });
 
+test('blood_decal builds nothing with reduced gore on, single mark or cluster, floor or wall', () => {
+  const m = stubMaterials();
+  const bloodDef = TRANSIT_PROPS.find((d) => d.id === 'blood_decal')!;
+  for (const params of [{ surface: 'floor' }, { surface: 'floor', count: 40 }, { surface: 'wall', count: 12 }]) {
+    const full = bloodDef.generate({ ...params, seed: 'rg' }, new Rng('rg'), m);
+    assert.ok(full.object.children.length > 0, 'full gore builds its marks');
+    const reduced = bloodDef.generate({ ...params, seed: 'rg', reducedGore: true }, new Rng('rg'), m);
+    assert.equal(reduced.object.children.length, 0, 'reduced gore builds no mesh');
+    assert.equal(reduced.colliders.length, 0);
+  }
+});
+
 test('R16b concourse dressing pieces (truss, monument sign, bench, stanchion, luggage) have valid bounds and collision', () => {
   const m = stubMaterials();
   const boxOf = (o: THREE.Object3D): THREE.Box3 => new THREE.Box3().setFromObject(o);

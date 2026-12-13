@@ -87,3 +87,13 @@ test('a glTF metal-rough map is split into G and B, and its occlusion into R', {
   const p = probe(dir, m.getMetallicRoughnessTexture()!.getImage()!);
   assert.ok(Math.abs(p.r - 90) <= 3 && Math.abs(p.g - 160) <= 3 && Math.abs(p.b - 30) <= 3, JSON.stringify(p));
 });
+
+test('an emissive factor goes with its dropped map: no material is left lit white', { skip }, () => {
+  const doc = new Document();
+  const glow = doc.createTexture('e').setImage(png(tempDir(), 'e.png', 'white')).setMimeType('image/png');
+  const maps = material(doc, {});
+  const m = [...maps.keys()][0]!.setEmissiveTexture(glow).setEmissiveFactor([1, 1, 1]);
+  processTextures(doc, maps, 0.5, undefined, bin);
+  assert.equal(m.getEmissiveTexture(), null);
+  assert.deepEqual(m.getEmissiveFactor(), [0, 0, 0]);
+});

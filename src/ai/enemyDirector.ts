@@ -193,9 +193,10 @@ export class EnemyDirector implements EnemyHost {
 
   /**
    * Sequence action `spawnGroup` (ADR-0009). False if unknown or already triggered. `from`: the group's enemies start
-   * there instead of at their points (an NPC released as an enemy, e.g. the creature behind the Lab B glass).
+   * there instead of at their points (an NPC released as an enemy, e.g. the creature behind the Lab B glass). With `hold`
+   * they come up standing, whatever their points say, and are held there turned to it (`holdGroup`).
    */
-  spawnGroup(group: string, from?: { pos: P3; yaw?: number | undefined }): boolean {
+  spawnGroup(group: string, from?: { pos: P3; yaw?: number | undefined; hold?: P3 | undefined }): boolean {
     const ok = this.spawner.trigger(group);
     if (ok && from) this.groupFrom.set(group, from);
     return ok;
@@ -226,6 +227,28 @@ export class EnemyDirector implements EnemyHost {
     if (!this.hasGroup(group)) return false;
     for (const e of this.list) {
       if (e.group === group && e.state !== 'dead') this.alertToPlayer(e);
+    }
+    return true;
+  }
+
+  /**
+   * A set piece's hold on a spawn group (ep03-left-outside D8 revised: the risen standing in the dark). With `face`, each
+   * living member stands where it is, turned to `face`, hunting and striking nobody (`Enemy.setErrand`); with null a hold
+   * ends and they hunt the player at once, rushing in at `charge` m/s first (`Enemy.chargeOnSpawn`). False for an unknown group.
+   */
+  holdGroup(group: string, face: P3 | null, charge = 0): boolean {
+    if (!this.hasGroup(group)) return false;
+    for (const e of this.list) {
+      if (e.group !== group || !e.alive) continue;
+      if (face) {
+        e.setErrand({ goal: e.errand?.goal ?? e.position.clone(), speed: 1, face: { x: face.x, y: face.y, z: face.z } });
+        e.still = true;
+      } else if (e.still) {
+        e.still = false;
+        e.setErrand(null);
+        if (charge > 0) e.chargeOnSpawn(charge);
+        this.alertToPlayer(e);
+      }
     }
     return true;
   }
@@ -381,7 +404,7 @@ export class EnemyDirector implements EnemyHost {
   /** Seconds each spawn-group enemy has been unable to walk to any target. */
   private readonly unreachableT = new Map<Enemy, number>();
   /** Groups released from somewhere else than their points (`spawnGroup ... from`). */
-  private readonly groupFrom = new Map<string, { pos: P3; yaw?: number | undefined }>();
+  private readonly groupFrom = new Map<string, { pos: P3; yaw?: number | undefined; hold?: P3 | undefined }>();
 
   /** Can this enemy walk to any living target? Its feet must be on the walkable floor (not on a slab above it). */
   private reachable(e: Enemy): boolean {
@@ -703,14 +726,16 @@ export class EnemyDirector implements EnemyHost {
     const a = r.index * 2.4;
     let pos = { x: p.pos[0] + Math.sin(a) * off, y: p.pos[1], z: p.pos[2] + Math.cos(a) * off };
     let yaw = ((p.yaw ?? 0) * Math.PI) / 180;
-    const start = r.variant === 'playDead' ? 'playDead' : p.start === 'drop' ? 'drop' : p.kind === 'vent' || p.kind === 'ceiling' ? 'emerge' : 'stand';
-    const opts: Parameters<EnemyDirector['spawn']>[3] = { group: r.group, start, id: r.index === 0 ? p.id : `${p.id}.${r.index}` };
     const from = r.group ? this.groupFrom.get(r.group) : undefined;
+    const start = from?.hold ? 'stand' : r.variant === 'playDead' ? 'playDead' : p.start === 'drop' ? 'drop' : p.start === 'rise' ? 'rise' : p.kind === 'vent' || p.kind === 'ceiling' ? 'emerge' : 'stand';
+    const opts: Parameters<EnemyDirector['spawn']>[3] = { group: r.group, start, id: r.index === 0 ? p.id : `${p.id}.${r.index}` };
     if (from) {
       pos = { x: from.pos.x + Math.sin(a) * off, y: from.pos.y, z: from.pos.z + Math.cos(a) * off };
       if (from.yaw !== undefined) yaw = from.yaw;
     }
     if (p.look !== undefined) opts.look = p.look;
+    if (p.pose !== undefined) opts.pose = p.pose;
+    if (p.rise !== undefined) opts.rise = p.rise;
     if (p.outfit !== undefined) opts.outfit = p.outfit;
     if (p.infection !== undefined) opts.infection = p.infection;
     if (p.model !== undefined) opts.model = p.model;
@@ -721,6 +746,11 @@ export class EnemyDirector implements EnemyHost {
     if (p.alert !== undefined) opts.alert = p.alert;
     if (p.charge !== undefined) opts.charge = p.charge;
     const e = this.spawn(r.variant, pos, yaw, opts);
+    if (from?.hold) {
+      e.setErrand({ goal: new THREE.Vector3(pos.x, pos.y, pos.z), speed: 1, face: { x: from.hold.x, y: from.hold.y, z: from.hold.z } });
+      e.still = true;
+      return;
+    }
     // Door and vent spawns arrive hunting; floor and corpse spawns wait to notice someone.
     if (p.kind === 'door' && e.state === 'dormant') {
       const pl = this.targets.find((t) => t.kind === 'player');

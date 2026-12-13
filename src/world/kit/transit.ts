@@ -2235,6 +2235,8 @@ export function withWallDecalLookup<T>(lookup: WallDecalLookup | null, build: ()
 
 function bloodDecalProp(p: PieceParams): PieceOutput {
   const pb = new PieceBuilder();
+  // Reduced gore (level-kit spec): the placement stays, with nothing to draw.
+  if (boolParam(p, 'reducedGore', false)) return pb.build();
   const surface = strParam(p, 'surface', 'floor') === 'wall' ? 'wall' : 'floor';
   const variant = strParam(p, 'variant', surface === 'wall' ? 'leak' : 'pool');
   const explicitTex = strParam(p, 'tex', '');

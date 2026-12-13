@@ -244,3 +244,40 @@ test('the Main Stairwell loads its footsteps and every sound its chase plays', (
   assert.ok(all.has('footPlate'), 'the landings ring as plate');
   for (const sound of ['stairwellBulkheadHit', 'stairwellAlarm', 'stalkerStepGrate']) assert.ok(all.has(sound), `${sound} is ready in S01`);
 });
+
+test('the Signals wing loads every recording its wiring plays, so Elias is heard behind the stitching', () => {
+  // signalsWiring.ts names its sounds as quoted strings (`sound(...)`, STITCH_CUES); a recording named there must load in
+  // the wing's rooms, or `hasSound` is false and it is silently skipped (openspec ep03-left-outside D6).
+  const source = readFileSync(new URL('./signalsWiring.ts', import.meta.url), 'utf8');
+  const named = new Set<string>();
+  for (const line of source.split('\n')) {
+    if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
+    for (const m of line.matchAll(/'([A-Za-z0-9_]+)'/g)) named.add(m[1]!);
+  }
+  const recorded = [...named].filter(isGameplaySample);
+  assert.ok(recorded.includes('signalsEliasExhale'), 'the scan finds the stitching sounds');
+  const level = readLevel('stairwell') as LevelData;
+  const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: true });
+  for (const room of ['E02_signals_exchange', 'E04_waiting_room']) {
+    const at = plan.resolve({ room, flags: {} });
+    const all = new Set<string>([...at.immediate, ...at.upcoming]);
+    assert.deepEqual(recorded.filter((name) => !all.has(name)), [], `ready in ${room}: add these to SIGNALS_WING_SAMPLES`);
+  }
+});
+
+test('the Conservatory loads every recording its encounter and wiring name, down to the Rootworks', () => {
+  const named = new Set<string>();
+  for (const file of ['./conservatoryWiring.ts', '../world/setpieces/conservatoryEncounter.ts']) {
+    for (const line of readFileSync(new URL(file, import.meta.url), 'utf8').split('\n')) {
+      if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
+      for (const m of line.matchAll(/'([A-Za-z0-9_]+)'/g)) named.add(m[1]!);
+    }
+  }
+  const recorded = [...named].filter(isGameplaySample);
+  assert.ok(recorded.includes('pumpRoom') && recorded.includes('conservatoryRadioStatic'), 'the scan finds the pumps and the radio');
+  const level = readLevel('stairwell') as LevelData;
+  const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: false });
+  const at = plan.resolve({ room: 'C01_conservatory', flags: {} });
+  const all = new Set<string>([...at.immediate, ...at.upcoming]);
+  assert.deepEqual(recorded.filter((name) => !all.has(name)), [], 'add these to CONSERVATORY_ENCOUNTER_SAMPLES');
+});

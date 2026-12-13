@@ -21,6 +21,7 @@ import { inLevelFile } from '../levels/assembleLevel.ts';
 import { cell, int, layoutValidator, params, pieceShape, rot90, type RoomLayout } from './layout.ts';
 import { CAST } from '../../actors/castLooks.ts';
 import { EXAMINE_OBJECTS } from '../examine/index.ts';
+import { loadoutShape } from '../../game/loadoutShape.ts';
 import { actsProblem } from '../../game/playerActs.ts';
 
 /**
@@ -64,7 +65,7 @@ export const SPAWN_KINDS = ['vent', 'floor', 'ceiling', 'door', 'corpse'] as con
 /** Enemy variants a spawn point can make (ADR-0007, `data/enemies.json`). */
 export const SPAWN_VARIANTS = ['shambler', 'hero', 'playDead', 'rusher', 'bladeHunter'] as const;
 /** How a spawn point's enemies arrive when not the kind's default (enemy-encounters): `drop` falls from the point. */
-export const SPAWN_STARTS = ['drop'] as const;
+export const SPAWN_STARTS = ['drop', 'rise'] as const;
 export const SPAWN_OUTFITS = ['security', 'engineer', 'medic', 'lab', 'crew'] as const;
 /** How much blood a spawn point's enemies wear (enemy-encounters): a moderate spatter, or a corpse's drenching. */
 export const SPAWN_BLOOD = ['light', 'heavy'] as const;
@@ -302,8 +303,16 @@ const spawnShape = {
   look: optional(id),
   /** Health in place of the variant's base health, before the difficulty multiplier (enemy-encounters). */
   hp: optional(numRange(1, 5000)),
-  /** `drop`: appear at the point and fall to the floor below, landing hard, instead of emerging on the floor. */
+  /**
+   * `drop`: appear at the point and fall to the floor below, landing hard, instead of emerging on the floor. `rise`: lie
+   * at the point in `pose` and get up at once, so a corpse of the same body can be swapped for it unseen (openspec
+   * ep03-left-outside D4, D8).
+   */
   start: optional(oneOf(SPAWN_STARTS)),
+  /** With `start: "rise"`: the pose it lies or sits in (default face down). */
+  pose: optional(str),
+  /** With `start: "rise"`: the pose sequence it gets up with, in place of the captured rise for how it lies. */
+  rise: optional(str),
   on: optional(str),
   /** Seeded photographic blood on the body (enemy-encounters): `light` a moderate spatter, `heavy` a corpse's. */
   blood: optional(oneOf(SPAWN_BLOOD)),
@@ -531,9 +540,10 @@ const levelShape = {
   /**
    * Who the player is, act by act (first-person-body spec; openspec ep02-josh-arrival D1): the first act by default, a
    * later one while its `flag` is set. `body` is a named cast look over the episode's; `armed: false` keeps the gun away.
-   * `flashlight: false`: no flashlight for the whole act (ep02-audit-fixes D6).
+   * `flashlight: false`: no flashlight for the whole act (ep02-audit-fixes D6). `loadout`: the act's own weapons and rounds,
+   * with what the player carries set aside meanwhile (ep03-left-outside D7).
    */
-  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool), flashlight: optional(bool) }))),
+  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool), flashlight: optional(bool), loadout: optional(obj(loadoutShape)) }))),
 };
 
 export type LevelData = Infer<typeof levelShape>;

@@ -1,0 +1,127 @@
+/* The stitching scene (wound-stitching spec): black round one lit wound, under the subtitles and the pause menu. */
+.stitch-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: #000;
+  pointer-events: none;
+}
+
+.stitch-screen[hidden] {
+  display: none;
+}
+
+.stitch-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The panel low on the screen (D16): the step, what to do now, and the breath bar while a stitch waits. The game's visor look. */
+.stitch-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.35rem;
+  width: min(36rem, 92vw);
+  padding: 0.7rem 1.1rem 0.8rem;
+  background: rgb(5 9 12 / 0.78);
+  border: 1px solid rgb(207 232 240 / 0.3);
+  color: var(--visor, #cfe8f0);
+  font-family: var(--mono, ui-monospace, 'Cascadia Mono', Consolas, monospace);
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+
+.stitch-panel[hidden] {
+  display: none;
+}
+
+.stitch-panel-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f0b14b;
+}
+
+.stitch-panel-text {
+  font-size: clamp(0.92rem, 1.7vh, 1.12rem);
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+}
+
+/* The bar's row is only there while a stitch waits to be pulled. The panel sits on its bottom edge, so when the row opens the
+   panel grows upward and the words slide up with it, and when it closes they slide back: no empty strip in between. */
+.stitch-breath {
+  display: grid;
+  grid-template-columns: 1fr 6.5rem;
+  align-items: center;
+  gap: 0.8rem;
+  max-height: 1.6rem;
+  margin-top: 0.1rem;
+  overflow: hidden;
+  transition: max-height 0.22s ease, margin-top 0.22s ease, opacity 0.18s ease;
+}
+
+.stitch-breath[data-on='false'] {
+  max-height: 0;
+  margin-top: -0.35rem;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stitch-breath {
+    transition: none;
+  }
+}
+
+.stitch-breath-track {
+  height: 0.7rem;
+  overflow: hidden;
+  background: rgb(207 232 240 / 0.1);
+  border: 1px solid rgb(207 232 240 / 0.35);
+}
+
+.stitch-breath-fill {
+  height: 100%;
+  transform-origin: left center;
+  background: #7b8a91;
+}
+
+.stitch-breath-label {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  color: #9aa8ae;
+}
+
+.stitch-breath[data-state='out'] .stitch-breath-fill {
+  background: #62e58a;
+  box-shadow: 0 0 10px rgb(98 229 138 / 0.7);
+}
+
+.stitch-breath[data-state='out'] .stitch-breath-label {
+  color: #7bf0a0;
+}
+
+/* The panel is low on the screen and the marks the hand goes to run down to just above it, so while it is up the subtitles go to
+   the top of the picture, where no mark is, and cover neither. */
+#ui:has(.stitch-panel:not([hidden])):not(:has(.cine.on)) .subtitles {
+  top: 4%;
+  bottom: auto;
+}
+
+/* Cutscene bars (11vh) are up while she is stitched: the panel sits clear of the bottom bar and the subtitles clear of the top one. */
+#ui:has(.cine.on) .stitch-panel {
+  bottom: calc(11vh + 0.8rem);
+}
+
+#ui:has(.stitch-panel:not([hidden])):has(.cine.on) .subtitles {
+  top: calc(11vh + 0.8rem);
+  bottom: auto;
+}

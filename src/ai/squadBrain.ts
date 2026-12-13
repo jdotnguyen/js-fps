@@ -113,7 +113,20 @@ export interface TargetContext {
   current: string | null;
   /** Line of sight from this mate to an enemy. */
   canSee(e: SquadEnemy): boolean;
+  /** A place this mate guards (`SquadPost`): whoever comes within `radius` of it goes first, before any threat to the player. */
+  guard?: { at: P3; radius: number } | null;
 }
+
+/** A mate's post: he stands at `at` instead of following the player, and guards a place (ep03-left-outside D8). */
+export interface SquadPost {
+  at: P3;
+  /** He keeps his gun down here, whatever he sees. */
+  holdFire?: boolean;
+  guard?: { at: P3; radius: number };
+}
+
+/** What being at the guarded place adds to a target's score: more than every other threat together. */
+const GUARD_SCORE = 20;
 
 const dist = (a: P3, b: P3): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -136,6 +149,7 @@ export function scoreTarget(e: SquadEnemy, c: TargetContext): number {
     const toEng = dist(e.position, c.engineer);
     if (toEng < 5) s += 1.4 * (1 - toEng / 5) + 0.3;
   }
+  if (c.guard && dist(e.position, c.guard.at) <= c.guard.radius) s += GUARD_SCORE - dist(e.position, c.guard.at);
   if (e.id === c.current) s += COMBAT.stickiness;
   return s;
 }

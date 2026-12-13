@@ -30,8 +30,10 @@ export interface SpawnPointData {
   look?: string | undefined;
   /** Health in place of the variant's base health (before difficulty). */
   hp?: number | undefined;
-  /** `drop`: fall from the point to the floor below. */
-  start?: 'drop' | undefined;
+  /** `drop`: fall from the point to the floor below. `rise`: lie there in `pose` and get up at once (with the sequence `rise`, if given). */
+  start?: 'drop' | 'rise' | undefined;
+  pose?: string | undefined;
+  rise?: string | undefined;
   on?: string | undefined;
   /** Blood on the body (enemy-encounters): a moderate spatter or a corpse's drenching. */
   blood?: 'light' | 'heavy' | undefined;

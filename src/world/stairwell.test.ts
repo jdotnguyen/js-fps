@@ -44,8 +44,10 @@ test('every document prop in stairwell resolves to a unique document id across a
   for (const room of level.rooms) {
     for (const prop of room.props ?? []) {
       if (prop.kit !== 'document') continue;
+      // No `doc`: unreadable paper dressing (the Signals wing's call log and magazines), as in documents.test.ts.
+      if (prop.params?.['doc'] === undefined) continue;
       docPropCount++;
-      const id = String(prop.params?.['doc'] ?? '');
+      const id = String(prop.params['doc']);
       assert.ok(docs[id], `${room.id} document prop references missing doc "${id}"`);
     }
   }
@@ -69,15 +71,16 @@ test('the rooms around the dome adjoin without gaps or overlaps, and the relay s
   const has = (room: string, x: number, z: number): boolean => cellsOf.get(room)!.has(`${x},8,${z}`);
   // Doors: the door's cell is in one room and the cell across its side in the other.
   const STEP: Record<number, [number, number]> = { 0: [0, -1], 90: [-1, 0], 180: [0, 1], 270: [1, 0] };
-  for (const id of ['D_S02_C01', 'D_C01_B01', 'D_B01_H01']) {
+  for (const id of ['D_S02_C01', 'D_C01_B01', 'D_B01E_B01', 'D_B01E_E01', 'D_E01_E02', 'D_E02_E03', 'D_E02_E04', 'D_B01_H01']) {
     const d = level.doors.find((x) => x.id === id)!;
     const [x, , z] = d.cell;
     const [sx, sz] = STEP[d.rot]!;
     const sides = [owner.get(`${x},8,${z}`), owner.get(`${x + sx},8,${z + sz}`)];
     assert.deepEqual(new Set(sides), new Set(d.between), `${id} joins ${sides.join(' and ')}`);
   }
-  // Open seams: the airlock into the bridge, the gallery into the booth, the lift lobby into the dome.
-  assert.ok(has('B01_entry', 1, -18) && has('B01_skybridge', 1, -19), 'the airlock meets the Skybridge');
+  // The Signals front office meets the bridge at a door (ep03-rootworks-to-relay: the bridge is reached through Signals,
+  // not from the airlock). Open seams: the gallery into the booth, the lift lobby into the dome.
+  assert.ok(has('E03_front_office', 1, -19) && has('B01_skybridge', 1, -20), 'the front office meets the Skybridge');
   assert.ok(has('H01_relay_gallery', 2, -26) && has('H02_hale_booth', 3, -26), 'the gallery meets the booth');
   assert.ok(has('C00_lift_lobby', -1, -2) && has('C01_conservatory', -1, -3), 'the lift lobby meets the dome');
   // The dome is 15 x 15 cells centred on cell (1, -10), world (4, 32, -40).
@@ -91,6 +94,24 @@ test('the rooms around the dome adjoin without gaps or overlaps, and the relay s
   }
   const buoy = RELAY_STAGING.find((s) => s.id === 'buoy')!;
   assert.ok(!level.rooms.some((r) => roomContains(r, [buoy.pos.x, buoy.pos.y, buoy.pos.z])), 'the buoy rises outside the station');
+});
+
+// openspec ep03-left-outside D2: the Signals wing stands west of the airlock without moving what was there, and leaves the
+// water beside the bridge open.
+test('the Signals wing moves no room and builds nothing beside the bridge', () => {
+  const cells = (id: string): Array<readonly number[]> => level.rooms.find((r) => r.id === id)!.pieces.flatMap((p) => p.cells ?? (p.cell ? [p.cell] : []));
+  const span = (id: string): string => {
+    const xs = cells(id).map((c) => c[0]!);
+    const zs = cells(id).map((c) => c[2]!);
+    return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)].join(' ');
+  };
+  assert.equal(span('B01_entry'), '1 1 -18 -18');
+  assert.equal(span('B01_skybridge'), '1 1 -24 -20');
+  assert.equal(span('H01_relay_gallery'), '0 2 -27 -25');
+  for (const r of level.rooms) {
+    for (const [x, , z] of cells(r.id)) assert.ok(!(x === 0 && z! <= -20 && z! >= -24), `${r.id} stands in the water beside the bridge`);
+  }
+  for (const id of ['D_B01E_B01', 'D_B01_H01', 'D_E02_E04']) assert.equal(level.doors.find((d) => d.id === id)!.state, 'locked', id);
 });
 
 // ep03-conservatory-overhaul D8, D15: the walkway outside the lift reaches the rest of the dome and the forest floor,
@@ -127,12 +148,30 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
     assert.equal(built.roomAt(new THREE.Vector3(shaft.x, shaft.y + 0.5, shaft.z))?.data.id, 'C00_lift_lobby');
     const from = p('lift_lobby_exit');
     assert.ok(!nav.direct(from, shaft, 0.3), 'the lift doors are shut');
-    for (const to of ['cons_entry', 'cons_exit', 'cons_clearing', 'cons_bench']) {
+    for (const to of ['cons_entry', 'cons_shutter_view', 'cons_clearing', 'cons_bench']) {
       const path = nav.findPath(from, p(to), { radius: 0.3 });
       assert.ok(path && path.length >= 1, `lift doors -> ${to} reachable on the navmesh`);
     }
-    // The exterior hull leaves the ways through open: the lift's doorway into the shaft head, and the airlock's north end
-    // onto the Skybridge (both join rooms that are outside the hull).
+    assert.equal(nav.findPath(from, p('cons_exit'), { radius: 0.3 }), null, 'the vestibule cannot bypass the Rootworks');
+    // openspec ep03-left-outside, ep03-rootworks-to-relay: a 0.4 m wide walker gets from the airlock to everything there
+    // is to do in the wing (the board, Mina, the one local transfer), through the front office to the bridge, and back.
+    const airlock = p('skybridge_airlock_start');
+    const tasks: Array<[string, { x: number; y: number; z: number }]> = [
+      ['the board', p('signals_board_spot')],
+      ['Mina', p('signals_treat_spot')],
+      ['the local transfer', p('signals_breaker_hall')],
+      ['the front office exit', p('signals_giles_bridge_door')],
+      ['the Skybridge', p('skybridge_start')],
+    ];
+    for (const [what, at] of tasks) {
+      for (const [a, b] of [[airlock, at], [at, airlock]] as const) {
+        const path = nav.findPath(a, b, { radius: 0.2 });
+        const end = path?.at(-1);
+        assert.ok(end && Math.hypot(end.x - b.x, end.z - b.z) < 0.5, `airlock <-> ${what}`);
+      }
+    }
+    // The exterior hull leaves the ways through open: the lift's doorway into the shaft head, and the front office's north
+    // door onto the Skybridge (both join rooms that are outside the hull).
     built.group.updateMatrixWorld(true);
     const hull = built.group.getObjectByName('station-hull')!;
     const plates = (a: [number, number, number], b: [number, number, number]): number => {
@@ -141,7 +180,7 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
       return new THREE.Raycaster(from, dir.clone().normalize(), 0, dir.length()).intersectObject(hull, true).length;
     };
     assert.equal(plates([-4, 33.6, -14], [-4, 33.4, -7]), 0, 'no hull plate between the dome and the shaft head');
-    assert.equal(plates([4, 33.6, -71], [4, 33.6, -78]), 0, 'no hull plate between the airlock and the Skybridge');
+    assert.equal(plates([4, 33.6, -76], [4, 33.6, -81]), 0, 'no hull plate between the front office and the Skybridge');
     // The walkway is at deck level and the forest floor 1.2 m below it.
     assert.equal(built.roomAt(new THREE.Vector3(4, 30.8 + 0.5, -40))?.data.id, 'C01_conservatory', 'the sunken forest floor is in the dome');
   } finally {

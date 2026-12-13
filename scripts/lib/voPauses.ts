@@ -99,6 +99,13 @@ export const TIGHT_LINES: Readonly<Record<string, number>> = {
   cons_giles_hail_02: BEAT_CAP,
   cons_giles_lift_01: PAUSE_CAP,
   cons_giles_airlock_01: BEAT_CAP,
+  // The held calls on the Signals board (openspec ep03-left-outside D3): each plays in under 8 s.
+  sig_call_01: 0.28,
+  sig_call_02: 0.4,
+  sig_call_03: PAUSE_CAP,
+  sig_call_05: 0.35,
+  sig_call_06: 0.12,
+  sig_call_07: PAUSE_CAP,
 };
 
 /** A half-open sample range [start, end) to keep. */

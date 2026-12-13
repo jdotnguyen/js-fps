@@ -110,3 +110,13 @@ test('the medic-down rule and enemy target weights', () => {
   assert.equal(enemyWeight('engineer', { reviving: false, working: true, downed: false }), 0.9);
   assert.equal(enemyWeight('engineer', { reviving: false, working: false, downed: false }), 0.6);
 });
+
+test('a guarded place: whoever is at it goes first, before a nearer threat to Jay (ep03-left-outside D8)', () => {
+  const atJay = enemy('atJay', 0.5, 1.5, { grabbing: 'player' });
+  const atDoor = enemy('atDoor', -9, -3);
+  const guard = { at: P(-10, -3), radius: 2.5 };
+  assert.equal(pickTarget([atJay, atDoor], ctx())?.id, 'atJay', 'no post: Jay first');
+  assert.equal(pickTarget([atJay, atDoor], ctx({ guard }))?.id, 'atDoor');
+  assert.equal(pickTarget([atJay, enemy('passing', -6, -3)], ctx({ guard }))?.id, 'atJay', 'not at the door yet');
+  assert.equal(pickTarget([atJay, atDoor], ctx({ guard, canSee: (e) => e.id !== 'atDoor' }))?.id, 'atJay', 'he cannot shoot what he cannot see');
+});

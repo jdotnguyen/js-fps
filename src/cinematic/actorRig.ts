@@ -80,17 +80,17 @@ export class ActorRig {
   }
 
   /** The actor as a shot has it: its pose, switched with no blend, and its look; both settle before the cut is seen. */
-  cut(view: ActorView, camera: THREE.Vector3): void {
+  cut(view: ActorView, camera: THREE.Vector3, blend = 0): void {
     const posed = view.pose !== this.pose;
     if (posed) {
       this.pose = view.pose;
-      this.body.setPose(view.pose, 0);
+      this.body.setPose(view.pose, blend);
       this.placeHandsFor(view.pose);
     }
     const look = this.lookPoint(view);
     const looked = !this.body.lookTarget || !look.equals(this.body.lookTarget);
     this.body.lookTarget = look;
-    if (posed || looked) for (let i = 0; i < SETTLE_STEPS; i++) this.step(STEP, camera);
+    if (!blend && (posed || looked)) for (let i = 0; i < SETTLE_STEPS; i++) this.step(STEP, camera);
   }
 
   /**
@@ -154,6 +154,23 @@ export class ActorRig {
       const vec = (v: readonly number[] | undefined): THREE.Vector3 | null => (v ? new THREE.Vector3().fromArray(v) : null);
       this.hands[side] = place ? { at: vec(place.at)!, pole: vec(place.pole)!, aim: vec(place.aim), palm: vec(place.palm)?.normalize() ?? DOWN } : null;
     }
+  }
+
+  /** Slide an authored wrist contact in world space, keeping its elbow pole and palm. */
+  moveHand(side: 'L' | 'R', x: number, y: number, z: number): void {
+    const hand = this.hands[side];
+    if (!hand) return;
+    if (hand.aim) hand.aim.sub(hand.at);
+    hand.at.set(x, y, z);
+    if (hand.aim) hand.aim.add(hand.at);
+  }
+
+  /** Change a placed hand's orientation in world space without disturbing its elbow pole. */
+  orientHand(side: 'L' | 'R', fingers: THREE.Vector3, palm: THREE.Vector3): void {
+    const hand = this.hands[side];
+    if (!hand?.aim) return;
+    hand.aim.copy(hand.at).add(fingers);
+    hand.palm.copy(palm);
   }
 
   private placeHands(): void {

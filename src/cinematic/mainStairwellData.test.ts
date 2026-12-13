@@ -23,7 +23,9 @@ test('main_stairwell.json satisfies cast, sound, line, audio-file, and tail-boun
   const scene = validate(validateMainStairwell(names), sceneJson, 'data/episodes/ep03/cinematic/main_stairwell.json');
   assert.ok(scene.blackSeconds <= 4, 'audio tail over black stays within 4 s');
   // Every spoken line in the chapter is cued once and has an audio file on disk.
-  const cued = new Set(scene.shots.flatMap((s) => s.lines.map((l) => l.id)));
+  const ids = scene.shots.flatMap((s) => s.lines.map((l) => l.id));
+  const cued = new Set(ids);
+  assert.equal(ids.length, cued.size, 'no duplicate line cues');
   for (const line of chapter.lines) {
     assert.ok(cued.has(line.id), `line ${line.id} is cued`);
     for (const url of audioUrls(line.audio)) {
@@ -38,8 +40,12 @@ test('validator rejects a cut within 0.6 s of a spoken line and unknown sound na
   badCut.shots[1]!.lines[0]!.at = 0.2;
   assert.throws(() => check(badCut, 'scene'), /within 0\.6 s of the cut/);
 
+  const badRise = structuredClone(sceneJson);
+  badRise.standAt = (sceneJson.standAt + sceneJson.cut) / 2;
+  assert.throws(() => check(badRise, 'scene'), /rise pose/);
+
   const badSound = structuredClone(sceneJson);
-  badSound.sounds.slam = 'notARealSound';
+  badSound.sounds.panel = 'notARealSound';
   assert.throws(() => check(badSound, 'scene'), /unknown sound "notARealSound"/);
 });
 

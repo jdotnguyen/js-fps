@@ -1,6 +1,6 @@
 {
   "id": "S02_vestibule",
-  "name": "Conservatory Access Vestibule",
+  "name": "Conservatory Pressure Lock",
   "area": "conservatory",
   "palette": "dock",
   "height": 4.0,
@@ -16,20 +16,21 @@
   "layout": {
     "cells": [[1, -2]],
     "deck": 8,
-    "floor": "floor_tiles",
-    "floorMaterial": "concretePainted",
-    "walls": ["wall_panel", "wall_plain"],
+    "floor": "floor_grate",
+    "wallMaterial": "paintBone",
+    "walls": ["wall_plain"],
     "ceiling": "ceiling_pipes",
     "fixtures": [[1, -2]]
   },
   "lights": [
-    { "id": "stair_vestibule_l0", "slot": 0, "pattern": "steady", "color": "#b8ece0", "intensity": 20, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "stair_vestibule_door_glow", "slot": "wall", "pattern": "steady", "color": "#ffcf8a", "intensity": 2.5, "range": 3.5, "shadow": false, "backupScale": 1, "ownColor": true }
+    { "id": "stair_vestibule_l0", "slot": 0, "pattern": "steady", "color": "#cdebf0", "intensity": 28, "range": 7, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "stair_vestibule_door_glow", "slot": "wall", "pattern": "steady", "color": "#ffc177", "intensity": 2.4, "range": 3.6, "shadow": false, "backupScale": 1, "ownColor": true },
+    { "id": "stair_vestibule_button", "slot": "wall", "pattern": "steady", "color": "#ffbb75", "intensity": 1.4, "range": 2.1, "shadow": false, "backupScale": 1, "ownColor": true },
+    { "id": "stair_vestibule_bench", "slot": "wall", "pattern": "steady", "color": "#ffcb91", "intensity": 3.4, "range": 2.45, "shadow": false, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "console", "pos": [5.4, 32.0, -7.0], "rot": 90, "params": { "screen": "status" } },
-    { "kit": "pressure_lock_dressing", "pos": [4.0, 32.0, -9.72], "rot": 0, "params": { "door": "D_S02_C01", "warm": "#ffcf8a", "cold": "#7fe0c8", "seed": 7 } },
-    { "kit": "ambient_loop", "pos": [4.0, 32.0, -9.5], "rot": 0, "params": { "sound": "conservatoryWarmAirHiss", "gain": 0.35, "range": 7, "y": 1.2 } }
+    { "kit": "conservatory_pressure_lock", "pos": [4.0, 32.0, -8.0], "rot": 0 },
+    { "kit": "ambient_loop", "pos": [4.0, 32.0, -9.5], "rot": 0, "params": { "sound": "conservatoryWarmAirHiss", "gain": 0.24, "range": 7, "y": 1.2 } }
   ],
   "anchors": [
     { "id": "stair_conservatory_entry", "pos": [4.0, 32.0, -8.0], "yaw": 0 }

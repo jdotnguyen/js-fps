@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { at, cylinderBetween, rounded } from './geom.ts';
+import { lathe } from './shapes.ts';
+import { relayOceanPane } from './relayOceanPane.ts';
 import { PieceBuilder, type PieceDef } from './types.ts';
 
 /**
@@ -149,7 +152,7 @@ const relayIntercomStationPiece: PieceDef = {
     let tex = departureTexture(state);
     const screenMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), screenMat);
-    screen.position.set(0.02, H + 0.16, -0.12);
+    screen.position.set(0.02, H + 0.172, -0.122);
     screen.rotation.x = -0.55;
     b.add(new THREE.BoxGeometry(0.52, 0.29, 0.06), black, new THREE.Matrix4().compose(new THREE.Vector3(0.02, H + 0.155, -0.15), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0, 0)), new THREE.Vector3(1, 1, 1)));
     b.dynamic(screen);
@@ -162,19 +165,45 @@ const relayIntercomStationPiece: PieceDef = {
     repeater.rotation.y = Math.PI;
     housing.add(repeater);
     b.dynamic(housing);
-    // Shielded work lamp at the back corner, its hood turned toward the user's face.
-    b.add(new THREE.CylinderGeometry(0.06, 0.08, 0.03, 12), black, new THREE.Matrix4().makeTranslation(0.5, H + 0.015, -0.22));
-    const arm = new THREE.CatmullRomCurve3([new THREE.Vector3(0.5, H, -0.22), new THREE.Vector3(0.52, H + 0.38, -0.24), new THREE.Vector3(0.42, H + 0.55, -0.12)]);
-    b.add(new THREE.TubeGeometry(arm, 10, 0.012, 6, false), black);
-    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xffc98a, emissiveIntensity: 3.2 });
-    const hoodAt = new THREE.Matrix4().compose(new THREE.Vector3(0.4, H + 0.55, -0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(-2.2, 0, 0.35)), new THREE.Vector3(1, 1, 1));
-    b.add(new THREE.ConeGeometry(0.09, 0.14, 12, 1, true), black, hoodAt);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), bulbMat);
-    bulb.position.set(0.39, H + 0.52, -0.07);
-    bulb.userData['noShadow'] = true;
-    b.dynamic(bulb);
-    // The lamp's light shapes his face from below and in front: the room's `wall` slot (`hale_booth_lamp`).
-    b.light([0.39, H + 0.5, -0.05], 'wall', 0, undefined, { aim: [-0.35, 0.22, 0.62], emissive: bulbMat, cone: 0.95 });
+    // The low work lamp is on the side facing the partition. Two brass links
+    // carry the shade clear of the override lever and of Hale's hand.
+    const brass = new THREE.MeshStandardMaterial({
+      color: 0xae7939, metalness: 0.66, roughness: 0.29, side: THREE.DoubleSide,
+    });
+    const lampBase = lathe([[0.096, 0], [0.096, 0.022], [0.081, 0.034], [0.068, 0.036],
+      [0.036, 0.059], [0.022, 0.095], [0.03, 0.107], [0.017, 0.116]], 20);
+    b.add(lampBase, brass, at(0.545, H, -0.222));
+    const joints = [new THREE.Vector3(0.545, H + 0.11, -0.222), new THREE.Vector3(0.575, H + 0.43, -0.237),
+      new THREE.Vector3(0.39, H + 0.55, -0.096)];
+    for (const [i, p] of joints.entries()) {
+      const next = joints[i + 1];
+      if (next) {
+        b.add(cylinderBetween(p, next, 0.013), brass);
+        b.add(cylinderBetween(p, next, 0.006).translate(-0.023, 0, 0), black);
+      }
+      b.add(new THREE.CylinderGeometry(0.029, 0.029, 0.042, 10), brass, at(p.x, p.y, p.z, 0, 0, Math.PI / 2));
+      b.add(new THREE.CylinderGeometry(0.009, 0.009, 0.052, 6), steel, at(p.x, p.y, p.z, 0, 0, Math.PI / 2));
+    }
+    const hood = lathe([[0.158, -0.008], [0.16, 0.004], [0.154, 0.011], [0.151, 0.044],
+      [0.139, 0.069], [0.113, 0.086], [0.049, 0.099], [0.044, 0.13], [0.001, 0.132]], 28);
+    const shadeAt = at(0.36, H + 0.422, -0.05, -0.36, 0, 0.2);
+    b.add(hood, brass, shadeAt);
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0x5a4d33, emissive: 0xffbe72, emissiveIntensity: 1.65 });
+    const bulb = b.dynamic(new THREE.Mesh(new THREE.SphereGeometry(0.151, 20, 10).scale(1, 0.169, 1), bulbMat));
+    bulb.applyMatrix4(shadeAt);
+    bulb.userData.noShadow = true;
+    b.light([0.334, H + 0.389, 0.036], 'wall', 0, undefined, {
+      aim: [-0.3, 0.28, 0.6], emissive: bulbMat, cone: 57, embedded: true,
+    });
+    // Personal effects on the dry side of the work surface.
+    const enamel = new THREE.MeshStandardMaterial({ color: 0xc4bfa7, roughness: 0.43 });
+    b.add(lathe([[0.05, 0], [0.053, 0.11], [0.048, 0.112], [0.046, 0.012], [0, 0.012]], 18), enamel, at(-0.596, H, 0.04));
+    b.add(new THREE.TorusGeometry(0.029, 0.008, 6, 14), enamel, at(-0.649, H + 0.058, 0.04));
+    b.add(new THREE.CylinderGeometry(0.046, 0.046, 0.005, 16), black, at(-0.596, H + 0.079, 0.04));
+    for (let i = 0; i < 5; i++) {
+      b.add(rounded(0.305, 0.006, 0.204, 0.003, 1), enamel, at(0.013, H + 0.003 + i * 0.006, 0.15, 0, Math.sin(i * 5) * 0.112));
+    }
+    b.add(new THREE.CylinderGeometry(0.005, 0.005, 0.139, 8), brass, at(0.085, H + 0.036, 0.147, Math.PI / 2, -0.33));
     // A headset hung off the desk's left side: the water climbs past it.
     const turn = (x: number, y: number, z: number, ex: number, ey: number): THREE.Matrix4 =>
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(ex, ey, 0)), new THREE.Vector3(1, 1, 1));
@@ -195,6 +224,67 @@ const relayIntercomStationPiece: PieceDef = {
     };
     b.on('relay:departure', (p) => setDeparture((p as { denied?: boolean } | undefined)?.denied ? 'denied' : 'hold'));
     b.on('level:reset', () => setDeparture('hold'));
+    return b.build();
+  },
+};
+
+/** The gallery talkback's top, flush with the partition sill's cap (piece space, m above the floor). */
+export const GALLERY_INTERCOM_TOP = 1.04;
+
+/**
+ * `relay_gallery_intercom` (ep03-rootworks-to-relay D5, plate 08): the dry side's talkback, bolted to the partition's knee
+ * wall under the glass, where Mina answers Hale. A sloped steel box on two brackets over the handrail, a round speaker
+ * grille, a push-to-talk button with its lamp, and a gooseneck microphone rising to her chin. Its back (piece -z) is the
+ * knee wall's gallery face; its user side +z. No solid: the partition's own stops anyone short of it.
+ */
+const relayGalleryIntercomPiece: PieceDef = {
+  id: 'relay_gallery_intercom',
+  family: 'prop',
+  footprint: [0, 0],
+  generate() {
+    const b = new PieceBuilder();
+    const body = new THREE.MeshStandardMaterial({ color: 0x2b3439, roughness: 0.5, metalness: 0.7 });
+    const face = new THREE.MeshStandardMaterial({ color: 0x4b565b, roughness: 0.42, metalness: 0.62 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a969c, roughness: 0.32, metalness: 0.9 });
+    const black = new THREE.MeshStandardMaterial({ color: 0x0b0d0f, roughness: 0.75, metalness: 0.2 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xa3241b, roughness: 0.5, metalness: 0.3 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0x6a5a2a, emissive: 0xffb04a, emissiveIntensity: 1.4, roughness: 0.3 });
+    const top = GALLERY_INTERCOM_TOP;
+    const W = 0.34;
+    const D = 0.24;
+    // Back plate on the knee wall, then the box, its top sloping down toward the user.
+    b.add(new THREE.BoxGeometry(W + 0.04, 0.26, 0.015), body, at(0, top - 0.13, 0.008));
+    b.add(new THREE.BoxGeometry(W, 0.12, D), body, at(0, top - 0.1, D / 2));
+    const slope = at(0, top - 0.025, D / 2, 0.22, 0, 0);
+    b.add(new THREE.BoxGeometry(W, 0.03, D + 0.02), face, slope);
+    // On the sloped face: the round speaker grille on the right, the talk button and its lamp on the left.
+    const onFace = (x: number, z: number): THREE.Matrix4 => slope.clone().multiply(at(x, 0.017, z));
+    b.add(new THREE.CylinderGeometry(0.062, 0.062, 0.006, 24), black, onFace(0.07, -0.01));
+    for (const dz of [-0.04, -0.02, 0, 0.02, 0.04]) {
+      const w = 2 * Math.sqrt(0.062 ** 2 - dz ** 2) - 0.012;
+      b.add(new THREE.BoxGeometry(w, 0.004, 0.006), steel, slope.clone().multiply(at(0.07, 0.021, -0.01 + dz)));
+    }
+    b.add(new THREE.BoxGeometry(0.06, 0.018, 0.045), red, onFace(-0.09, 0.05));
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.01, 12), lampMat);
+    lamp.applyMatrix4(onFace(-0.09, -0.03));
+    lamp.userData['noShadow'] = true;
+    b.dynamic(lamp);
+    // Brackets down to the wall under the handrail.
+    for (const x of [-W / 2 + 0.03, W / 2 - 0.03]) {
+      b.add(cylinderBetween(new THREE.Vector3(x, top - 0.16, D - 0.02), new THREE.Vector3(x, top - 0.36, 0.01), 0.008), steel);
+    }
+    // Gooseneck from the back left corner, up and over toward whoever speaks into it.
+    const neck = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.12, top - 0.02, 0.04),
+      new THREE.Vector3(-0.12, top + 0.16, 0.04),
+      new THREE.Vector3(-0.11, top + 0.3, 0.1),
+      new THREE.Vector3(-0.1, top + 0.34, 0.18),
+    ]);
+    b.add(new THREE.TubeGeometry(neck, 14, 0.009, 6, false), steel);
+    b.add(new THREE.CylinderGeometry(0.018, 0.022, 0.04, 10), body, at(-0.12, top, 0.04));
+    const head = at(-0.098, top + 0.335, 0.2, 1.25, 0, 0);
+    b.add(new THREE.CylinderGeometry(0.026, 0.02, 0.07, 12), black, head);
+    b.add(new THREE.SphereGeometry(0.03, 12, 8), steel, head.clone().multiply(at(0, 0.04, 0)));
     return b.build();
   },
 };
@@ -261,4 +351,4 @@ const relayBoothVentPiece: PieceDef = {
   },
 };
 
-export const RELAY_STATION_PROPS: readonly PieceDef[] = [relayGalleryRibsPiece, relayIntercomStationPiece, relayBoothVentPiece];
+export const RELAY_STATION_PROPS: readonly PieceDef[] = [relayGalleryRibsPiece, relayIntercomStationPiece, relayGalleryIntercomPiece, relayBoothVentPiece, relayOceanPane];

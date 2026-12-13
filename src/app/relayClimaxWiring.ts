@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
-import { HALE_GLASS_WALK, VENT_POS, type HaleBeat } from '../world/setpieces/relayClimax.ts';
+import { HALE_GLASS, HALE_GLASS_WALK, HALE_STAND, MINA_EYE, MINA_GLASS, VENT_POS, type HaleBeat, type MinaBeat } from '../world/setpieces/relayClimax.ts';
 
 /**
  * Runtime session wiring for Episode 3's Skybridge & Surface Relay climax (`relayClimax`,
@@ -12,7 +12,8 @@ import { HALE_GLASS_WALK, VENT_POS, type HaleBeat } from '../world/setpieces/rel
  * HUD toasts, credits pre-preparation, and Episode 3's ambient-only credits handoff on `relay:finished`.
  * A line the scene waits on (`relay:bark` with a token) is answered with `relay:line_done` once it has been said; with
  * no voice to say it (no speech, the game not playing, a line dropped) the answer carries how long its subtitle holds,
- * so the scene keeps the same pace. Hale's beats become commands on his NPC, Giles's moves become his.
+ * so the scene keeps the same pace. Hale's beats become commands on his NPC, Giles's moves become his, and Mina's hers
+ * (ep03-left-outside D10), with Okafor's notebook put in her hand.
  */
 
 export interface RelayAudioTarget {
@@ -46,6 +47,8 @@ export interface RelayClimaxWiringDeps {
   npc?: (action: string, step: Readonly<Record<string, unknown>>) => Promise<void> | void;
   /** Whether an NPC is in the scene (Hale is gone after the flood until a reset or restore brings him back). */
   hasNpc?: (id: string) => boolean;
+  /** Put an item in an NPC's hand as handed to them (`ai/carriedProps.ts`), or take it back out (`held` false). */
+  carry?: (npc: string, item: string, held: boolean) => void;
   onShake?: (intensity: number, duration: number) => void;
   onToast?: (title: string, detail: string) => void;
   /** Pre-prepare Episode 3's ambient-only credits scene once the Relay Console unlocks. */
@@ -58,8 +61,45 @@ export interface RelayClimaxWiringDeps {
 export const RELAY_LINE_FALLBACK_S = 4;
 /** The CCTV wall Giles watches at the end, and the tile that follows Jay and Katie. */
 export const RELAY_CCTV_ID = 'relay_cctv';
+/** Okafor's notebook (ep03-left-outside D10): the item he hands Mina, which she writes the names in. */
+export const NOTEBOOK_ITEM = 'notebook';
+/** Mina's pose in the chair at the cameras, head down over the notebook. */
+export const MINA_WRITE_POSE = 'sit_mina_write';
+/** How far short of Okafor she stops when she crosses to him. */
+const MINA_TO_OKAFOR_M = 1.1;
 
 const VENT: [number, number, number] = [VENT_POS.x, VENT_POS.y, VENT_POS.z];
+/** Hale's head at his intercom and at the glass, where Mina looks; hers at her mark, where he looks. */
+const HEAD_Y = 1.6;
+const HALE_AT_INTERCOM: [number, number, number] = [HALE_STAND.x, HALE_STAND.y + HEAD_Y, HALE_STAND.z];
+const HALE_AT_GLASS: [number, number, number] = [HALE_GLASS.x, HALE_GLASS.y + HEAD_Y, HALE_GLASS.z];
+const MINA_AT_GLASS: [number, number, number] = [MINA_GLASS.x, MINA_GLASS.y + MINA_EYE, MINA_GLASS.z];
+
+/**
+ * The NPC commands for one of Mina's beats (ep03-left-outside D10), but for the notebook, which is no command, and her
+ * seat at the cameras, which is waited on. Her marks are H01's anchors `relay_mina_glass` and `relay_mina_cctv`.
+ */
+export function minaCommands(beat: MinaBeat, instant: boolean): Array<[string, Record<string, unknown>]> {
+  const i = instant ? { instant: true } : {};
+  switch (beat) {
+    case 'gallery':
+      return [
+        ['npcMoveTo', { npc: 'mina', to: 'anchor:relay_mina_glass', speed: 1.2, ...i }],
+        ['npcLookAt', { npc: 'mina', target: HALE_AT_INTERCOM }],
+      ];
+    case 'answer':
+      return [['npcLookAt', { npc: 'mina', target: HALE_AT_GLASS }]];
+    case 'to_okafor':
+      return [
+        ['npcMoveTo', { npc: 'mina', to: 'player', chase: MINA_TO_OKAFOR_M, speed: 1.1, ...i }],
+        ['npcLookAt', { npc: 'mina', target: 'player' }],
+      ];
+    case 'cameras':
+      return [['npcMoveTo', { npc: 'mina', to: 'anchor:relay_mina_cctv', settle: MINA_WRITE_POSE, settleReach: 0.85, speed: 1.2, ...i }]];
+    case 'notebook':
+      return [];
+  }
+}
 
 /**
  * The NPC commands for one of Hale's beats (D2). His marks are H02's anchors `hale_booth_stand` (the intercom),
@@ -91,6 +131,8 @@ export function haleCommands(beat: HaleBeat, instant: boolean): Array<[string, R
         ['npcLookAt', { npc: 'hale', target: 'player' }],
         ['npcMoveTo', { npc: 'hale', to: 'anchor:hale_booth_glass', via: HALE_GLASS_WALK, speed: 2.6, accel: 9, settle: 'hale_hand_glass', ...i }],
       ];
+    case 'mina':
+      return [['npcLookAt', { npc: 'hale', target: MINA_AT_GLASS }]];
     case 'swept':
       return [['npcMoveTo', { npc: 'hale', to: 'anchor:hale_booth_swept', speed: 1.1, pose: 'panic_brace', face: 'anchor:hale_booth_glass', ...i }]];
     case 'gone':
@@ -99,7 +141,7 @@ export function haleCommands(beat: HaleBeat, instant: boolean): Array<[string, R
 }
 
 export function wireRelayClimax(deps: RelayClimaxWiringDeps): () => void {
-  const { events, audio, isPlaying, sayLine, lineSeconds, npc, hasNpc, onShake, onToast, prepareCredits, onEpisodeComplete } = deps;
+  const { events, audio, isPlaying, sayLine, lineSeconds, npc, hasNpc, carry, onShake, onToast, prepareCredits, onEpisodeComplete } = deps;
   let completed = false;
   let live = true;
 
@@ -163,19 +205,51 @@ export function wireRelayClimax(deps: RelayClimaxWiringDeps): () => void {
       run(here || beat !== 'intercom' ? cmds : [['spawn', { npc: 'hale', kind: 'hale', at: 'anchor:hale_booth_stand' }], ...cmds]);
     }),
     events.on('relay:giles', ({ beat, instant }) => {
+      // This set piece runs outside the sequence player. Keep the squad AI from cancelling his walk next frame.
+      void npc?.('npcFollow', { npc: 'giles', stay: true });
       const i = instant ? { instant: true } : {};
       if (beat === 'console') {
         run([['npcMoveTo', { npc: 'giles', to: 'anchor:relay_giles_console', settle: 'idle', face: 'anchor:relay_glass_view', speed: 1.4, ...i }]]);
       } else {
-        run([['npcMoveTo', { npc: 'giles', to: 'anchor:relay_giles_cctv', settle: 'sit_chair', speed: 1.3, ...i }]]);
+        run([['npcMoveTo', { npc: 'giles', to: 'anchor:relay_giles_cctv', settle: 'sit_chair', settleReach: 0.85, speed: 1.3, ...i }]]);
         events.emit('camera:feed', { id: RELAY_CCTV_ID, state: 'live' });
       }
+    }),
+    events.on('relay:mina', ({ beat, instant, token }) => {
+      const here = hasNpc?.('mina') ?? true;
+      const seat = (): void => {
+        if (live && token !== undefined) events.emit('relay:mina_seated', { token });
+      };
+      // Back in the gallery from a restore: whatever she was handed after it is not hers yet.
+      if (beat === 'gallery') carry?.('mina', NOTEBOOK_ITEM, false);
+      if (beat === 'notebook') {
+        if (here) carry?.('mina', NOTEBOOK_ITEM, true);
+        return;
+      }
+      if (!npc || !here) {
+        // Nobody to sit: the credits do not wait for her.
+        seat();
+        return;
+      }
+      const cmds = minaCommands(beat, instant === true);
+      if (beat !== 'cameras') {
+        run(cmds);
+        return;
+      }
+      // She sits, then her eyes go down to the notebook; the scene hears once she is in the chair.
+      let chain: Promise<void> = Promise.resolve();
+      for (const [action, step] of cmds) chain = chain.then(() => npc(action, step) ?? undefined);
+      void chain
+        .then(() => npc('npcLookAt', { npc: 'mina', target: 'none' }))
+        .then(seat, seat);
     }),
     events.on('relay:shake', ({ intensity, duration }) => {
       if (!isPlaying()) return;
       onShake?.(intensity, duration);
     }),
     events.on('relay:state', ({ state, silent }) => {
+      // Back on the bridge (a load from before the relay): the notebook is Okafor's again.
+      if (state === 'skybridge') carry?.('mina', NOTEBOOK_ITEM, false);
       if (state === 'relay_ready') {
         prepareCredits?.();
         if (!silent) onToast?.('Flood interlock tripped', 'Surface Relay Console unlocked');
@@ -191,6 +265,7 @@ export function wireRelayClimax(deps: RelayClimaxWiringDeps): () => void {
     }),
     events.on('level:reset' as never, () => {
       completed = false;
+      carry?.('mina', NOTEBOOK_ITEM, false);
       events.emit('camera:feed', { id: RELAY_CCTV_ID, state: 'static' });
     }),
   ];

@@ -73,10 +73,37 @@ function carriedRadio(handBones: readonly HandDetailBone[] | undefined, side: Ha
   return object;
 }
 
+/** Okafor's pocket notebook (ep03-left-outside D10): width, length and thickness, m. */
+export const NOTEBOOK = { w: 0.1, l: 0.145, t: 0.014 };
+
+let notebookMats: THREE.Material[] | null = null;
+/** Shared: `setCarried` frees a carried item's geometry, never its materials. Box faces +x, -x, +y, -y, +z, -z. */
+function notebookMaterials(): THREE.Material[] {
+  if (!notebookMats) {
+    const pages = new THREE.MeshStandardMaterial({ color: 0xe6dfcc, roughness: 0.9, metalness: 0 });
+    const cover = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.75, metalness: 0.02 });
+    notebookMats = [pages, cover, cover, cover, pages, pages];
+  }
+  return notebookMats;
+}
+
+/** The notebook lying in the open hand: back cover on the palm, spine to the thumb side, its length along the fingers. */
+function carriedNotebook(handBones: readonly HandDetailBone[] | undefined, side: Hand): THREE.Object3D {
+  const half = NOTEBOOK.t / 2;
+  const grip = gripFrameFor(handBones, half, side) ?? canonicalGrip(half, side);
+  const { palm, fingers } = axes(grip, side);
+  const object = new THREE.Mesh(new THREE.BoxGeometry(NOTEBOOK.w, NOTEBOOK.t, NOTEBOOK.l), notebookMaterials());
+  object.name = 'carried_notebook';
+  // Its front cover (+Y) faces out of the palm and its length (+Z) runs to the fingertips; its middle sits on the grip.
+  place(object, grip, palm, fingers, new THREE.Vector3(0, 0, 0));
+  return object;
+}
+
 /** Each item's model, and the hand it is held in when it is handed over rather than held out (the case: the left). */
 const CARRIED: Readonly<Record<string, { make: (handBones: readonly HandDetailBone[] | undefined, side: Hand) => THREE.Object3D; received: Hand; wrap?: SolvedItem }>> = {
   tag_case: { make: carriedCase, received: 'L' },
   station_radio: { make: carriedRadio, received: 'R', wrap: 'mug' },
+  notebook: { make: carriedNotebook, received: 'L' },
 };
 
 /** The solved finger wrap a right hand closes round this item with (heldGrip.ts), if any. */
@@ -92,4 +119,31 @@ export function carriedHand(item: string, received: boolean): Hand {
 /** A fresh object for `item` placed in that hand of a body with these finger bones (null: no model for the item). */
 export function makeCarriedProp(item: string, handBones: readonly HandDetailBone[] | undefined, side: Hand = 'R'): THREE.Object3D | null {
   return CARRIED[item]?.make(handBones, side) ?? null;
+}
+
+/** What `setHandedItem` needs of a body (`Humanoid`). */
+export interface CarryingBody {
+  readonly handBones: readonly HandDetailBone[] | undefined;
+  setCarried(object: THREE.Object3D | null, side?: Hand, wrap?: SolvedItem | null): void;
+  carrying(side?: Hand): THREE.Object3D | null;
+}
+
+/**
+ * Outside an `npcOffer`: put `item` in the hand it is received in, as if it had just been handed over, or (`held` false)
+ * take it back out of that hand. Either is a no-op when the hand already is that way, and taking it out leaves anything
+ * else in the hand alone.
+ */
+export function setHandedItem(body: CarryingBody, item: string, held: boolean): void {
+  const side = carriedHand(item, true);
+  const now = body.carrying(side);
+  const has = now?.userData['item'] === item;
+  if (!held) {
+    if (has) body.setCarried(null, side);
+    return;
+  }
+  if (has) return;
+  const object = makeCarriedProp(item, body.handBones, side);
+  if (!object) return;
+  object.userData['item'] = item;
+  body.setCarried(object, side, side === 'R' ? carriedWrap(item) : null);
 }

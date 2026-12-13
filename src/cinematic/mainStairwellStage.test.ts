@@ -36,30 +36,33 @@ function fakeAssets(): MainStairwellAssets {
   return {
     bodies,
     mocap: new MocapLibrary(mocapCore as unknown as RawMocapFile),
-    stalker: null,
     clips: {} as MainStairwellAssets['clips'],
     dispose: () => bodies.dispose(),
   };
 }
 
-test('MainStairwellStage builds the landing, CCTV feed, radio prop, and disposes cleanly', () => {
+test('direct seeks restore the radio and desk and release the handheld even after it is hidden', () => {
   const assets = fakeAssets();
   const stage = new MainStairwellStage(assets, scene);
-  assert.ok(stage.scene.getObjectByName('feed:stairwell_cam'), 'terminal monitor screen is named for CameraFeeds');
-  assert.ok(stage.feeds.get('stairwell_cam'), 'CCTV feed is registered');
-
-  const s0 = sampleMainStairwell(scene, 2.0, { reducedMotion: false, reducedFlashing: false, lineSeconds: () => 2.5 });
-  stage.frame(s0, 2.0);
-  assert.equal(stage.radioProp.visible, true);
-
-  const sImpact = sampleMainStairwell(scene, 44.5, { reducedMotion: false, reducedFlashing: false, lineSeconds: () => 2.5 });
-  stage.frame(sImpact, 44.5);
+  let freed = 0;
+  const radio = stage.radioProp.children[0] as THREE.Mesh;
+  radio.geometry.addEventListener('dispose', () => freed++);
+  const frame = (t: number) => {
+    const s = sampleMainStairwell(scene, t, { reducedMotion: false, reducedFlashing: false, lineSeconds: () => 2.5 });
+    stage.frame(s, t);
+    stage.update(1 / 30);
+  };
+  const screen = stage.tower.deck1Bulkhead!.monitor.material as THREE.MeshBasicMaterial;
+  frame(scene.cut - 0.1);
   assert.equal(stage.radioProp.visible, false);
-
-  stage.update(1 / 30);
+  assert.equal(screen.color.getHex(), 0xffffff);
+  frame(0);
+  assert.equal(stage.radioProp.visible, true);
+  assert.notEqual(screen.color.getHex(), 0xffffff);
+  frame(scene.cut - 0.1);
   stage.dispose();
   assert.equal(stage.scene.children.length, 0);
-  // Safe to call dispose twice.
   stage.dispose();
+  assert.equal(freed, 1);
   assets.dispose();
 });

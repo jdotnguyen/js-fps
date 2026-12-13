@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { flashingState } from '../../render/flashing.ts';
-import { BREAKER_CONDUIT, breakerCoverBoxes, canvasTex, DOME_BREAKER, DOME_CONSOLE, DOME_IRRIGATION_VALVE, DOME_O2_MANIFOLD, hash, makeLabelTexture, PAD_HEIGHT } from './conservatory.ts';
+import { BREAKER_CONDUIT, breakerCoverBoxes, canvasTex, DOME_BREAKER, DOME_CONSOLE, DOME_O2_MANIFOLD, hash, makeLabelTexture } from './conservatory.ts';
 import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
-import { lathe } from './shapes.ts';
+import { LOWER_Y, VESSEL } from './rootworksLayout.ts';
 import { PieceBuilder, type PieceDef, type Vec3 } from './types.ts';
 
 /**
  * The Conservatory's machinery (openspec ep03-conservatory-overhaul task 3.5, ep03-conservatory-blackout D3, D7): the
  * climate console with its one button, the oxygen tank with its red lamp and sign, the tank's valve, the breaker behind
- * its blast shield with the conduit to the tank, the irrigation valve and the electrical box's overload handle.
+ * its blast shield with the conduit to the tank.
  *
  * Each is its own piece, placed at the dome's origin, so an objective can glow the one machine it names. Their colliders
- * and pads belong to `conservatory_dome`. A machine sends what the player does with it as `conservatory:use`; the
+ * and pads belong to the garden and Rootworks layouts. A machine sends what the player does with it as `conservatory:use`; the
  * encounter answers with `conservatory:step` (which machine works now), `conservatory:machine` (what one is doing) and
  * `conservatory:tank_blast`. Only the machine of the current step shows a lit screen or lamp, but for the tank, whose
  * warning lamp and sign are lit from the start.
@@ -45,13 +45,12 @@ interface MachineView {
   /** The step the stealth is in, or null outside it. */
   step: string | null;
   blasted: boolean;
-  /** This machine has been used since the last reset (the two optional ones). */
-  used: boolean;
+
 }
 
 /** Follow the encounter: the returned view holds what the machine shows, `refresh` redraws it after each change. */
 function follow(b: PieceBuilder, refresh: (silent: boolean) => void): MachineView {
-  const view: MachineView = { step: null, blasted: false, used: false };
+  const view: MachineView = { step: null, blasted: false };
   b.on('conservatory:step', (payload) => {
     const p = payload as { step?: string; silent?: boolean } | undefined;
     view.step = p?.step ?? null;
@@ -70,7 +69,6 @@ function follow(b: PieceBuilder, refresh: (silent: boolean) => void): MachineVie
   const clear = (): void => {
     view.step = null;
     view.blasted = false;
-    view.used = false;
     refresh(true);
   };
   b.on('conservatory:machines_reset', clear);
@@ -275,10 +273,21 @@ const consolePiece: PieceDef = {
 // ------------------------------------------------------------------ the oxygen tank
 
 /**
- * The O2 / heater manifold: three upright cylinders in a strapped rack, domed caps and valve heads, a header pipe with
- * gauges, a vent stack, and over it a red lamp and a lit HIGH PRESSURE sign, the only red lights in the dark dome. They
- * burn until the blast, which leaves its scorch on the pad and the soil.
+ * The oxygen vessel (ep03-rootworks-to-relay, plate 06): a horizontal green pressure vessel on two steel saddles in the
+ * Rootworks' oxygen room, banded, with dished heads, a manway, a gauge and a stencilled front, its purge valve on the
+ * east end of the front. Off its east end hang the red beacon and the lit HIGH PRESSURE sign, the only red lights below
+ * the garden, read from the breaker across the room. They burn until the blast, which leaves its scorch on the floor
+ * and the wall behind.
+ *
+ * Local frame: x along the vessel's axis, -z its front (to the south with the vessel's yaw), y up from the floor.
  */
+const VESSEL_AXIS_H = VESSEL.axisY - LOWER_Y;
+const VESSEL_HALF = VESSEL.length / 2;
+/** The beacon and sign hang this far off the vessel's east end (local x is negative to the east with yaw pi). */
+const VESSEL_BEACON_X = -(VESSEL_HALF + 0.35);
+/** The sign box's middle over the floor: its foot stays over a standing head. */
+const VESSEL_SIGN_H = VESSEL_AXIS_H + 0.75;
+
 const tankPiece: PieceDef = {
   id: 'conservatory_o2_tank',
   family: 'prop',
@@ -287,61 +296,83 @@ const tankPiece: PieceDef = {
     const b = new PieceBuilder();
     const m = DOME_O2_MANIFOLD;
     const mb = new MergeBuilder();
-    const { paint, rib, dark } = paints();
+    const { paint, rib, dark, yellow } = paints();
     const tankPaint = new THREE.MeshStandardMaterial({ name: 'cons_o2_paint', color: 0x2f6e4a, roughness: 0.42, metalness: 0.35 });
     const brass = new THREE.MeshStandardMaterial({ name: 'cons_brass', color: 0xb08a3e, roughness: 0.35, metalness: 0.85 });
     const gaugeFace = new THREE.MeshStandardMaterial({ name: 'cons_gauge_face', color: 0xf0ece0, roughness: 0.4, metalness: 0 });
     const warn = new THREE.MeshStandardMaterial({ map: makeLabelTexture('O2 · HIGH PRESSURE', 'NO NAKED FLAME', '#d8b02a', '#1a1a1a'), roughness: 0.6 });
-    // Plinth and rack.
-    mb.add(rounded(2.4, 0.18, 1.2, 0.04), dark, onMachine(m, 0, 0.09, 0));
-    for (const x of [-1.05, 1.05]) mb.add(rounded(0.1, 2.3, 0.1, 0.02), rib, onMachine(m, x, 1.24, 0.42));
-    mb.add(rounded(2.3, 0.1, 0.1, 0.02), rib, onMachine(m, 0, 2.38, 0.42));
-    const cylProfile: Array<[number, number]> = [[0, 0], [0.3, 0], [0.32, 0.06], [0.32, 1.6], [0.28, 1.78], [0.16, 1.9], [0.08, 1.94], [0, 1.95]];
-    for (const x of [-0.7, 0, 0.7]) {
-      mb.add(lathe(cylProfile, 24), tankPaint, onMachine(m, x, 0.18, 0));
-      mb.add(cylinderBetween(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.22, 0), 0.06, 10), brass, onMachine(m, x, 2.13, 0));
-      mb.add(new THREE.TorusGeometry(0.12, 0.018, 6, 16), brass, onMachine(m, x, 2.3, 0, Math.PI / 2));
-      for (const y of [0.6, 1.4]) mb.add(new THREE.TorusGeometry(0.335, 0.02, 4, 32), dark, onMachine(m, x, 0.18 + y, 0, Math.PI / 2));
+    const stencil = new THREE.MeshStandardMaterial({ map: makeLabelTexture('OXYGEN', 'RESERVE VESSEL 2 · 200 BAR', '#2f6e4a', '#f0ece0'), roughness: 0.55 });
+    const R = VESSEL.r;
+    const H = VESSEL_AXIS_H;
+    const alongX = Math.PI / 2;
+    // Shell and dished heads (half spheres squashed along the axis).
+    mb.add(new THREE.CylinderGeometry(R, R, VESSEL.length - 0.4, 40, 1, true), tankPaint, onMachine(m, 0, H, 0, 0, 0, alongX));
+    for (const s of [-1, 1]) {
+      const head = new THREE.SphereGeometry(R, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+      head.scale(1, 0.38 / R, 1);
+      mb.add(head, tankPaint, onMachine(m, s * (VESSEL_HALF - 0.2), H, 0, 0, 0, -s * alongX));
+      // A girth weld where the head meets the shell, and a drain boss under it.
+      mb.add(new THREE.TorusGeometry(R + 0.005, 0.014, 4, 48), dark, onMachine(m, s * (VESSEL_HALF - 0.2), H, 0, 0, alongX));
     }
-    // Header pipe across the valve heads, then down and away into the floor toward the bulkhead line.
-    mb.add(pipe([new THREE.Vector3(-0.9, 2.42, 0), new THREE.Vector3(0.9, 2.42, 0), new THREE.Vector3(1.15, 2.3, 0), new THREE.Vector3(1.2, 1.2, 0), new THREE.Vector3(1.25, 0.1, -0.2)], 0.06, 1, 10), paint, onMachine(m, 0, 0, 0));
-    for (const x of [-0.7, 0, 0.7]) mb.add(cylinderBetween(new THREE.Vector3(x, 2.15, 0), new THREE.Vector3(x, 2.42, 0), 0.035, 8), brass, onMachine(m, 0, 0, 0));
-    for (const [x, y] of [[-0.35, 2.05], [0.35, 2.05]] as const) {
-      mb.add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 20), brass, onMachine(m, x, y, -0.34, Math.PI / 2));
-      mb.add(new THREE.CircleGeometry(0.095, 20), gaugeFace, onMachine(m, x, y, -0.375, 0, Math.PI));
+    // Bands, and the two saddles with their wear plates and anchor bolts.
+    for (const x of [-1.55, -0.5, 0.5, 1.55]) mb.add(new THREE.TorusGeometry(R + 0.02, 0.03, 6, 48), dark, onMachine(m, x, H, 0, 0, alongX));
+    for (const x of [-1.25, 1.25]) {
+      mb.add(rounded(0.3, H - 0.45, R * 1.7, 0.03), rib, onMachine(m, x, (H - 0.45) / 2, 0));
+      mb.add(rounded(0.5, 0.08, R * 2.1, 0.02), dark, onMachine(m, x, 0.04, 0));
+      // The saddle's curved top plate round the lower part of the shell.
+      mb.add(new THREE.CylinderGeometry(R + 0.04, R + 0.04, 0.34, 40, 1, true, Math.PI * 1.1, Math.PI * 0.8), rib, onMachine(m, x, H, 0, 0, 0, alongX));
+      for (const z of [-0.9, 0.9]) mb.add(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 6), brass, onMachine(m, x + 0.15, 0.11, z));
     }
-    mb.add(new THREE.PlaneGeometry(1.0, 0.38), warn, onMachine(m, -0.2, 0.9, -0.38, 0, Math.PI));
-    // Vent stack, and the mast with the lamp and the sign box over the rack.
-    mb.add(cylinderBetween(new THREE.Vector3(-1.15, 0.2, 0.3), new THREE.Vector3(-1.15, 3.1, 0.3), 0.07, 10), paint, onMachine(m, 0, 0, 0));
-    mb.add(new THREE.ConeGeometry(0.14, 0.18, 10), dark, onMachine(m, -1.15, 3.2, 0.3));
-    for (const x of [-0.6, 0.6]) mb.add(rounded(0.07, 0.6, 0.07, 0.015), rib, onMachine(m, x, 2.68, 0.42));
-    mb.add(rounded(1.5, 0.6, 0.36, 0.03), dark, onMachine(m, 0, 3.22, 0.36));
-    mb.add(cylinderBetween(new THREE.Vector3(0, 3.5, 0.36), new THREE.Vector3(0, 3.62, 0.36), 0.09, 12), dark, onMachine(m, 0, 0, 0));
+    // Manway on the top (flat, under the beams) and a relief valve beside it.
+    mb.add(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 28), tankPaint, onMachine(m, 0.9, H + R - 0.03, 0));
+    mb.add(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 28), dark, onMachine(m, 0.9, H + R + 0.03, 0));
+    for (let i = 0; i < 12; i++) mb.add(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 6), brass, onMachine(m, 0.9 + Math.cos((i / 12) * Math.PI * 2) * 0.3, H + R + 0.06, Math.sin((i / 12) * Math.PI * 2) * 0.3));
+    mb.add(cylinderBetween(new THREE.Vector3(-0.4, H + R - 0.05, -0.3), new THREE.Vector3(-0.4, H + R + 0.02, -0.55), 0.05, 10), brass, onMachine(m, 0, 0, 0));
+    // The gauge on a riser from the shell's front, and the stencil and warning plate.
+    mb.add(cylinderBetween(new THREE.Vector3(0.7, H + 0.4, -R + 0.1), new THREE.Vector3(0.7, H + 0.62, -R - 0.12), 0.025, 8), brass, onMachine(m, 0, 0, 0));
+    mb.add(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 24), brass, onMachine(m, 0.7, H + 0.62, -R - 0.17, Math.PI / 2));
+    mb.add(new THREE.CircleGeometry(0.11, 24), gaugeFace, onMachine(m, 0.7, H + 0.62, -R - 0.21, 0, Math.PI));
+    mb.add(new THREE.PlaneGeometry(1.6, 0.6), stencil, onMachine(m, 0.2, H, -R - 0.012, 0, Math.PI));
+    mb.add(new THREE.PlaneGeometry(1.0, 0.38), warn, onMachine(m, 1.3, H - 0.55, -Math.sqrt(R * R - 0.3) - 0.03, 0.5, Math.PI));
+    // Hazard tape round the west head's band, and the heater's flange and junction box on the east head (the conduit's end).
+    mb.add(new THREE.TorusGeometry(R + 0.03, 0.035, 4, 48), yellow, onMachine(m, 1.55, H, 0, 0, alongX));
+    mb.add(rounded(0.3, 0.42, 0.42, 0.04), dark, onMachine(m, -VESSEL_HALF - 0.08, 0.7, 0.55));
+    mb.add(cylinderBetween(new THREE.Vector3(-VESSEL_HALF + 0.1, 0.9, 0.55), new THREE.Vector3(-VESSEL_HALF - 0.08, 0.9, 0.55), 0.09, 12), paint, onMachine(m, 0, 0, 0));
+    // The outlet main: up from the west head and along under the slab toward the pumps.
+    mb.add(pipe([new THREE.Vector3(VESSEL_HALF - 0.1, H + 0.5, 0.3), new THREE.Vector3(VESSEL_HALF + 0.3, H + 0.62, 0.3), new THREE.Vector3(VESSEL_HALF + 0.45, H + 1.0, 0.3)], 0.07, 1, 10), paint, onMachine(m, 0, 0, 0));
+    // The beacon's sign box hangs off the east end on a drop rod from the slab, its faces to the breaker and the room.
+    mb.add(cylinderBetween(new THREE.Vector3(VESSEL_BEACON_X, H + R + 0.5, 0), new THREE.Vector3(VESSEL_BEACON_X, H + 1.2, 0), 0.03, 8), dark, onMachine(m, 0, 0, 0));
+    mb.add(cylinderBetween(new THREE.Vector3(VESSEL_BEACON_X, H + 1.05, 0), new THREE.Vector3(VESSEL_BEACON_X, H + 0.97, 0), 0.03, 8), dark, onMachine(m, 0, 0, 0));
+    mb.add(rounded(0.26, 0.44, 1.16, 0.03), dark, onMachine(m, VESSEL_BEACON_X, VESSEL_SIGN_H, 0));
     b.dynamic(mb.build('conservatory_o2_tank'));
 
-    // The sign's lit faces, front and back. The front leans round toward the breaker so it reads from there too.
+    // The sign's lit faces: one to the east (the breaker) and one to the west.
     const signMat = new THREE.MeshBasicMaterial({ name: 'cons_o2_sign', map: makeDangerSignTexture() });
     const signs = new THREE.Group();
     signs.name = 'conservatory_o2_sign';
-    for (const matrix of [onMachine(m, 0, 3.22, 0.175, 0, Math.PI), onMachine(m, 0, 3.22, 0.545)]) {
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.525), signMat);
-      plane.applyMatrix4(matrix);
+    for (const s of [-1, 1]) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.07, 0.4), signMat);
+      plane.applyMatrix4(onMachine(m, VESSEL_BEACON_X + s * 0.135, VESSEL_SIGN_H, 0, 0, (s * Math.PI) / 2));
       signs.add(plane);
     }
     b.dynamic(signs);
+    // The beacon over the sign box, under its cage.
     const lampMat = lampMaterial('cons_o2_lamp', 0xff2a14);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), lampMat);
-    lamp.applyMatrix4(onMachine(m, 0, 3.7, 0.36));
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), lampMat);
+    lamp.applyMatrix4(onMachine(m, VESSEL_BEACON_X, H + 1.1, 0));
     lamp.name = 'conservatory_o2_lamp';
     b.dynamic(lamp);
+    const cage = new MergeBuilder();
+    for (let i = 0; i < 4; i++) cage.add(new THREE.TorusGeometry(0.125, 0.008, 4, 16, Math.PI), dark, onMachine(m, VESSEL_BEACON_X, H + 1.07, 0, 0, (i * Math.PI) / 4));
+    b.dynamic(cage.build('conservatory_o2_lamp_cage'));
 
-    // The scorch: a disc on the pad in front of it and a wider one on the soil round the pad.
+    // The scorch: a disc on the floor in front of it and a wide one on the floor round it.
     const burnt = new THREE.MeshStandardMaterial({ alphaMap: makeScorchAlpha(), color: 0x100d0b, roughness: 0.96, metalness: 0.05, transparent: true, opacity: 0.85, depthWrite: false });
     const scorch = new THREE.Group();
-    const padDisc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 32), burnt);
-    padDisc.applyMatrix4(onMachine(m, 0, 0.012, -1.0, -Math.PI / 2));
-    const soilDisc = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), burnt);
-    soilDisc.applyMatrix4(onMachine(m, 0, 0.02 - PAD_HEIGHT, -0.8, -Math.PI / 2));
+    const padDisc = new THREE.Mesh(new THREE.CircleGeometry(2.0, 32), burnt);
+    padDisc.applyMatrix4(onMachine(m, 0, 0.012, -R - 1.0, -Math.PI / 2));
+    const soilDisc = new THREE.Mesh(new THREE.CircleGeometry(3.4, 40), burnt);
+    soilDisc.applyMatrix4(onMachine(m, 0, 0.008, -R - 0.4, -Math.PI / 2));
     scorch.add(padDisc, soilDisc);
     scorch.visible = false;
     scorch.name = 'conservatory_o2_scorch';
@@ -352,7 +383,7 @@ const tankPiece: PieceDef = {
       scorch.visible = view.blasted;
       signMat.color.setScalar(view.blasted ? 0.02 : 1.5);
       if (view.blasted && !wasScorched && !silent) {
-        const p = machinePoint(m, 0, 1.4, -0.6);
+        const p = machinePoint(m, -1.6, 0.9, -R - 0.3);
         b.sparkAt(p, true);
         b.soundAt('concourseMetalTear', p, { gain: 1.0, maxDist: 40 });
       }
@@ -376,10 +407,14 @@ const tankValvePiece: PieceDef = {
     const m = DOME_O2_MANIFOLD;
     const { dark } = paints();
     const red = safetyRed();
-    const WHEEL: Vec3 = [0.95, 1.3, -0.5];
+    // On the vessel's front near its east end, the side the player comes from (local x is negative to the east).
+    const WHEEL: Vec3 = [-1.6, 1.0, -VESSEL.r - 0.25];
     const mb = new MergeBuilder();
-    mb.add(cylinderBetween(new THREE.Vector3(0.95, 1.3, -0.05), new THREE.Vector3(...WHEEL), 0.045, 10), dark, onMachine(m, 0, 0, 0));
-    mb.add(rounded(0.2, 0.26, 0.22, 0.04), dark, onMachine(m, 0.95, 1.3, -0.2));
+    mb.add(cylinderBetween(new THREE.Vector3(WHEEL[0], WHEEL[1], -VESSEL.r + 0.1), new THREE.Vector3(...WHEEL), 0.045, 10), dark, onMachine(m, 0, 0, 0));
+    mb.add(rounded(0.2, 0.26, 0.22, 0.04), dark, onMachine(m, WHEEL[0], WHEEL[1], -VESSEL.r - 0.08));
+    // The purge line down from the valve body to its port, with a tag.
+    mb.add(pipe([new THREE.Vector3(WHEEL[0], WHEEL[1] - 0.13, -VESSEL.r - 0.08), new THREE.Vector3(WHEEL[0], WHEEL[1] - 0.3, -VESSEL.r - 0.1), new THREE.Vector3(WHEEL[0], WHEEL[1] - 0.34, -VESSEL.r - 0.2)], 0.04, 1, 8), dark, onMachine(m, 0, 0, 0));
+    mb.add(new THREE.BoxGeometry(0.12, 0.07, 0.005), red, onMachine(m, WHEEL[0] + 0.2, WHEEL[1] - 0.2, -VESSEL.r - 0.2, 0, 0, 0.2));
     b.dynamic(mb.build('conservatory_o2_valve_body'));
     const spin = new THREE.Group();
     spin.name = 'conservatory_o2_wheel';
@@ -393,11 +428,11 @@ const tankValvePiece: PieceDef = {
     b.dynamic(spin);
     const pilotMat = lampMaterial('cons_o2_pilot', 0xffb43c);
     const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), pilotMat);
-    pilot.applyMatrix4(onMachine(m, 0.95, 1.68, -0.28));
+    pilot.applyMatrix4(onMachine(m, WHEEL[0], WHEEL[1] + 0.4, -VESSEL.r - 0.07));
     b.dynamic(pilot);
-    // The purge port under the wheel blows forward over the pad, at the Stalker's face.
+    // The purge port under the wheel blows forward across the floor, at the Stalker's face.
     const jet = makeJet(0.75, 3.4, 'conservatory_o2_jet');
-    jet.mesh.applyMatrix4(onMachine(m, 0.95, 1.12, -0.3, -Math.PI / 2 - 0.1, 0.12));
+    jet.mesh.applyMatrix4(onMachine(m, WHEEL[0], WHEEL[1] - 0.34, -VESSEL.r - 0.25, -Math.PI / 2 + 0.05, 0.12));
     b.dynamic(jet.mesh);
 
     let openFor = -1;
@@ -421,11 +456,13 @@ const tankValvePiece: PieceDef = {
       jet.map.offset.y = (-t * 3.1) % 1;
       jet.mesh.scale.setScalar(0.55 + 0.45 * k);
     });
-    const p = machinePoint(m, ...WHEEL);
+    // From the shell out to arm's reach in front of the wheel, whichever way the vessel faces.
+    const qa = machinePoint(m, WHEEL[0] - 0.55, WHEEL[1] - 0.6, WHEEL[2] + 0.4);
+    const qb = machinePoint(m, WHEEL[0] + 0.55, WHEEL[1] + 0.6, WHEEL[2] - 0.9);
     b.interact({
       id: 'conservatory_o2_valve',
       prompt: 'Open the tank valve',
-      box: { min: [p[0] - 0.5, p[1] - 0.6, p[2] - 0.9], max: [p[0] + 0.6, p[1] + 0.6, p[2] + 0.5] },
+      box: { min: [Math.min(qa[0], qb[0]), Math.min(qa[1], qb[1]), Math.min(qa[2], qb[2])], max: [Math.max(qa[0], qb[0]), Math.max(qa[1], qb[1]), Math.max(qa[2], qb[2])] },
       enabled: () => view.step === 'tank',
       use: (emit) => emit('conservatory:use', { machine: 'tank' }),
     });
@@ -567,13 +604,17 @@ const breakerPiece: PieceDef = {
       for (const a of arcs) a.visible = false;
     };
     const view = follow(b, (silent) => {
-      lampMat.emissiveIntensity = view.step === 'breaker' && !view.blasted ? 3.2 : 0;
+      lampMat.emissiveIntensity = 0;
       target = view.blasted ? DOWN : UP;
       springIn = 0;
       if (silent) {
         setAngle(target);
         stopArc();
       }
+    });
+    b.on('conservatory:breaker_ready', (payload) => {
+      const { ready } = payload as { ready: boolean };
+      lampMat.emissiveIntensity = ready && view.step === 'breaker' && !view.blasted ? 3.2 : 0;
     });
     onMachineAct(b, 'breaker', (act) => {
       target = DOWN;
@@ -607,11 +648,13 @@ const breakerPiece: PieceDef = {
       }
       if (front > STRETCHES + TAIL) stopArc();
     });
-    const p = m.pos;
+    // Over the switch and out toward the operator's side, whichever way the breaker faces.
+    const qa = machinePoint(m, -0.45, 0.6, 0.3);
+    const qb = machinePoint(m, 0.45, 1.6, -0.5);
     b.interact({
       id: 'conservatory_breaker',
       prompt: 'Throw the breaker',
-      box: { min: [p[0] - 0.45, p[1] + 0.6, p[2] - 0.3], max: [p[0] + 0.45, p[1] + 1.6, p[2] + 0.5] },
+      box: { min: [Math.min(qa[0], qb[0]), Math.min(qa[1], qb[1]), Math.min(qa[2], qb[2])], max: [Math.max(qa[0], qb[0]), Math.max(qa[1], qb[1]), Math.max(qa[2], qb[2])] },
       enabled: () => view.step === 'breaker' && !view.blasted && arcClock < 0 && springIn <= 0,
       use: (emit) => emit('conservatory:use', { machine: 'breaker' }),
     });
@@ -619,124 +662,4 @@ const breakerPiece: PieceDef = {
   },
 };
 
-// ------------------------------------------------------------------ the optional machines (D7)
-
-/** The irrigation valve: a riser out of the soil with flanges, a big handwheel, a gauge and a branch line that bursts. */
-const irrigationPiece: PieceDef = {
-  id: 'conservatory_irrigation',
-  family: 'prop',
-  footprint: [0, 0],
-  generate() {
-    const b = new PieceBuilder();
-    const m = DOME_IRRIGATION_VALVE;
-    const mb = new MergeBuilder();
-    const { paint, dark, yellow } = paints();
-    const blue = new THREE.MeshStandardMaterial({ name: 'cons_irrigation_blue', color: 0x2f5f8a, roughness: 0.45, metalness: 0.4 });
-    mb.add(cylinderBetween(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 1.0, 0), 0.09, 14), blue, onMachine(m, 0, 0, 0));
-    for (const y of [0.25, 0.75]) mb.add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 16), dark, onMachine(m, 0, y, 0));
-    mb.add(rounded(0.3, 0.26, 0.3, 0.05), paint, onMachine(m, 0, 0.98, 0));
-    mb.add(cylinderBetween(new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(0, 1.3, 0), 0.025, 8), dark, onMachine(m, 0, 0, 0));
-    mb.add(new THREE.TorusGeometry(0.26, 0.022, 6, 28), yellow, onMachine(m, 0, 1.3, 0, Math.PI / 2));
-    for (let s = 0; s < 3; s++) mb.add(new THREE.BoxGeometry(0.5, 0.02, 0.02), yellow, onMachine(m, 0, 1.3, 0, 0, (s * Math.PI) / 3));
-    mb.add(pipe([new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(0.5, 0.5, 0), new THREE.Vector3(0.9, 0.2, 0), new THREE.Vector3(1.4, -0.1, 0)], 0.06, 1, 8), blue, onMachine(m, 0, 0, 0));
-    mb.add(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), dark, onMachine(m, 0, 0.85, -0.16, Math.PI / 2));
-    b.dynamic(mb.build('conservatory_irrigation'));
-    // Two low fans of water across the bed: they wet the soil and stay under eye level, so the view stays clear (D7).
-    const jets = [makeJet(0.5, 2.1, 'conservatory_water_a'), makeJet(0.34, 1.7, 'conservatory_water_b')];
-    jets[0]!.mesh.applyMatrix4(onMachine(m, 0.5, 0.52, 0, 0.35, 0, -1.2));
-    jets[1]!.mesh.applyMatrix4(onMachine(m, 0.05, 0.75, 0, -1.25, 0, -0.3));
-    for (const j of jets) b.dynamic(j.mesh);
-    const wetMat = new THREE.MeshStandardMaterial({ name: 'cons_wet_soil', color: 0x0c0a07, roughness: 0.12, metalness: 0, transparent: true, opacity: 0, depthWrite: false });
-    const wet = new THREE.Mesh(new THREE.CircleGeometry(2.1, 32), wetMat);
-    wet.applyMatrix4(onMachine(m, 1.1, 0.014 - PAD_HEIGHT, 0, -Math.PI / 2));
-    wet.visible = false;
-    b.dynamic(wet);
-
-    let running = false;
-    let flow = 0;
-    const view = follow(b, (silent) => {
-      if (view.blasted || silent) running = false;
-      if (!silent) return;
-      flow = 0;
-      wetMat.opacity = 0;
-      wet.visible = false;
-      for (const j of jets) j.mesh.visible = false;
-    });
-    onMachineAct(b, 'irrigation_valve', (act) => {
-      view.used = true;
-      running = act === 'used';
-    });
-    b.tick((t, dt) => {
-      if (!running && flow <= 0) return;
-      flow = Math.max(0, Math.min(1, flow + (running ? dt * 2.5 : -dt * 0.7)));
-      for (const j of jets) {
-        j.mesh.visible = flow > 0;
-        j.material.opacity = 0.42 * flow;
-        j.map.offset.y = (-t * 2.2) % 1;
-      }
-      if (running) wetMat.opacity = Math.min(0.75, wetMat.opacity + dt * 0.12);
-      wet.visible = wetMat.opacity > 0;
-    });
-    const p = m.pos;
-    b.interact({
-      id: 'conservatory_irrigation',
-      prompt: 'Burst the irrigation valve',
-      box: { min: [p[0] - 0.5, p[1] + 0.6, p[2] - 0.5], max: [p[0] + 0.5, p[1] + 1.6, p[2] + 0.5] },
-      enabled: () => (view.step === 'tank' || view.step === 'breaker') && !view.used && !view.blasted,
-      use: (emit) => emit('conservatory:use', { machine: 'irrigation_valve' }),
-    });
-    return b.build();
-  },
-};
-
-/**
- * The overload handle on the electrical box (D7), placed at the box with its rotation: the box itself is an imported
- * prop. One pull arms it; it sparks until the Stalker has been shocked, then it is burnt out.
- */
-const overloadPiece: PieceDef = {
-  id: 'conservatory_overload',
-  family: 'prop',
-  footprint: [0, 0],
-  generate() {
-    const b = new PieceBuilder();
-    const mb = new MergeBuilder();
-    const { dark, yellow } = paints();
-    mb.add(rounded(0.2, 0.28, 0.06, 0.012), dark, at(0, 1.25, -0.34));
-    mb.add(rounded(0.23, 0.31, 0.03, 0.01), yellow, at(0, 1.25, -0.32));
-    b.dynamic(mb.build('conservatory_overload'));
-    const lever = new THREE.Group();
-    lever.position.set(0, 1.25, -0.38);
-    const grip = new THREE.Mesh(rounded(0.05, 0.22, 0.04, 0.01), safetyRed());
-    grip.position.y = 0.1;
-    lever.add(grip);
-    b.dynamic(lever);
-    let sparking = false;
-    let nextSpark = 0;
-    const set = (down: boolean): void => void (lever.rotation.z = down ? Math.PI * 0.82 : 0);
-    const view = follow(b, (silent) => {
-      if (silent || view.blasted) sparking = false;
-      if (!view.used) set(false);
-    });
-    onMachineAct(b, 'electrical_box', (act) => {
-      view.used = true;
-      set(true);
-      sparking = act === 'used';
-      if (act === 'shock') for (let i = 0; i < 3; i++) b.sparkAt([(i - 1) * 0.25, 0.9 + i * 0.3, -0.5], true);
-    });
-    b.tick((t) => {
-      if (!sparking || t < nextSpark) return;
-      nextSpark = t + (flashingState.reduced ? 0.5 : 0.16 + 0.22 * hash(Math.floor(t * 10)));
-      b.sparkAt([(hash(t) - 0.5) * 0.5, 0.8 + hash(t + 5) * 0.8, -0.42], false);
-    });
-    b.interact({
-      id: 'conservatory_overload',
-      prompt: 'Overload the electrical box',
-      box: { min: [-0.5, 0.6, -0.9], max: [0.5, 1.8, 0.1] },
-      enabled: () => (view.step === 'tank' || view.step === 'breaker') && !view.used && !view.blasted,
-      use: (emit) => emit('conservatory:use', { machine: 'electrical_box' }),
-    });
-    return b.build();
-  },
-};
-
-export const CONSERVATORY_MACHINES: readonly PieceDef[] = [consolePiece, tankPiece, tankValvePiece, breakerPiece, irrigationPiece, overloadPiece];
+export const CONSERVATORY_MACHINES: readonly PieceDef[] = [consolePiece, tankPiece, tankValvePiece, breakerPiece];

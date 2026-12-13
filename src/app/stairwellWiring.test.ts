@@ -1,7 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
-import { BREACH_REF_DISTANCE, COLLAPSE_RING_CUTOFF, wireStairwellChase, type StairwellAudioTarget } from './stairwellWiring.ts';
+import { validate } from '../core/validate.ts';
+import objectives from '../data/episodes/ep03/objectives.json' with { type: 'json' };
+import { objectivesValidator } from '../data/types/objectives.ts';
+import { ObjectiveTracker, type Flags, type LooseBus } from '../ui/objectives.ts';
+import { BREACH_REF_DISTANCE, COLLAPSE_RING_CUTOFF, wireStairwellObjectives, wireStairwellChase, type StairwellAudioTarget } from './stairwellWiring.ts';
+
+test('lobby guidance follows the action and restores one target without replaying announcements', () => {
+  const events = new EventBus();
+  const flags: Flags = { 'obj:obj_stairwell_climb': 'active' };
+  const off = wireStairwellObjectives(events, () => flags);
+  const tracker = new ObjectiveTracker(validate(objectivesValidator(), objectives, 'ep03'), () => flags, events as unknown as LooseBus);
+  const active = () => tracker.active().map((o) => o.target);
+  const messages: string[] = [];
+  events.on('objective:set', (e) => messages.push(e.id));
+  events.emit('stairwell:state', { state: 'inspect', silent: true });
+  assert.deepEqual(active(), ['anchor:stair_desk']);
+  assert.deepEqual(messages, []);
+  for (const state of ['car_confirmed', 'motion_alert', 'approach'] as const) events.emit('stairwell:state', { state });
+  assert.deepEqual(active(), ['anchor:stair_desk']);
+  events.emit('stairwell:state', { state: 'assist' });
+  assert.deepEqual(active(), ['anchor:stair_lock_right']);
+  events.emit('stairwell:state', { state: 'secured' });
+  assert.deepEqual(active(), ['door:D_S01_S02']);
+  messages.length = 0;
+  for (const state of ['inspect', 'secured', 'chase', 'collapsed'] as const) {
+    events.emit('stairwell:state', { state, silent: true });
+    assert.deepEqual(active(), state === 'inspect' ? ['anchor:stair_desk'] : state === 'collapsed' ? [] : ['door:D_S01_S02']);
+  }
+  assert.deepEqual(messages, []);
+  tracker.dispose();
+  off();
+});
 
 test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and the exit, and cleans up on dispose', () => {
   const events = new EventBus();
@@ -27,6 +59,7 @@ test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and th
     isPlaying: () => true,
     reducedFlashing: () => true,
     sayLine: (id) => barks.push(id),
+    stopLine: (id) => barks.push('stop ' + id),
     onCaught: (at) => acted.push(`caught ${at.y}`),
     lead: { set: (on) => acted.push(`lead ${on}`), move: (m) => acted.push(`move ${m.track.length}`) },
     openExit: () => acted.push('exit'),
@@ -39,7 +72,8 @@ test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and th
   assert.ok((played[1]?.delay ?? 0) > 0);
 
   events.emit('stairwell:bark', { deck: 4, id: 'chase_giles_01' });
-  assert.deepEqual(barks, ['chase_giles_01']);
+  events.emit('stairwell:interrupt', { id: 'chase_giles_01' });
+  assert.deepEqual(barks, ['chase_giles_01', 'stop chase_giles_01']);
 
   events.emit('stairwell:giles_lead', { on: true });
   events.emit('stairwell:giles_move', { track: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }], speed: 5.4, watch: null });
@@ -51,6 +85,41 @@ test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and th
   played.length = 0;
   events.emit('stairwell:sound', { sound: 'stalkerCatchRoar', at: { x: 2.2, y: 12, z: 0 } });
   assert.equal(played.length, 0, 'dispose must unsubscribe all stairwell listeners');
+});
+
+test('Giles keeps both rail contacts through squad updates and drops the lean even when a hand was cleared', () => {
+  const events = new EventBus();
+  const poses: string[] = [];
+  const step: { pose: (() => void) | null } = { pose: null };
+  const body = {
+    handTargets: { L: null as THREE.Vector3 | null, R: null as THREE.Vector3 | null },
+    handTargetWeights: { L: 1, R: 1 },
+    aimTarget: null as THREE.Vector3 | null,
+    setPose(pose: string) { poses.push(pose); },
+  };
+  const dispose = wireStairwellChase({
+    events, audio: { hasSound: () => false, play() {} }, isPlaying: () => true, reducedFlashing: () => true,
+    lead: { set() {}, move() {}, body: () => body, hold: (pose) => { step.pose = pose; } },
+  });
+  events.emit('stairwell:check_drop', { active: true });
+  assert.ok(body.handTargets.R);
+  body.handTargets.L = body.handTargets.R = null; // SquadMate.clearTaskRig()
+  step.pose?.();
+  assert.ok(body.handTargets.L && body.handTargets.R);
+  assert.ok(body.aimTarget && body.aimTarget.y < 32);
+  body.handTargets.R = null;
+  events.emit('stairwell:check_drop', { active: false });
+  assert.equal(step.pose, null);
+  assert.equal(poses.at(-1), 'idle');
+  assert.equal(body.handTargets.L, null);
+  assert.equal(body.handTargets.R, null);
+  assert.equal(body.aimTarget, null);
+  events.emit('stairwell:check_drop', { active: true });
+  const other = new THREE.Vector3();
+  body.handTargets.R = other;
+  dispose();
+  assert.equal(body.handTargets.R, other);
+  assert.equal(body.aimTarget, null);
 });
 
 test('the collapse shot locks and releases through onCollapseFrame, and the ring muffles everything but speech', () => {
@@ -85,11 +154,10 @@ test('the collapse shot locks and releases through onCollapseFrame, and the ring
   dispose();
 });
 
-test("Deck 1's alarm, the PA, the rumble and the chase's music start and stop with the chase, and none outlives dispose", () => {
+test("Deck 1's alarm, the rumble and the chase's music start and stop with the chase, and none outlives dispose", () => {
   const events = new EventBus();
   let playing = true;
   const loops: Array<{ name: string; offset?: number; gains: number[]; stopped: boolean }> = [];
-  const said: string[] = [];
   const shakes: number[] = [];
   const audio: StairwellAudioTarget = {
     hasSound: () => true,
@@ -106,16 +174,13 @@ test("Deck 1's alarm, the PA, the rumble and the chase's music start and stop wi
     audio,
     isPlaying: () => playing,
     reducedFlashing: () => false,
-    sayLine: (id) => said.push(id),
     rumble: (amount) => shakes.push(amount),
   });
 
   events.emit('stairwell:alarm', { on: true });
   events.emit('stairwell:alarm', { on: true });
   assert.equal(live('stairwellAlarm').length, 1, 'one alarm loop');
-  events.emit('stairwell:pa', { id: 'chase_pa_60' });
   events.emit('stairwell:rumble', { amount: 0.01, seconds: 0.4 });
-  assert.deepEqual(said, ['chase_pa_60']);
   assert.deepEqual(shakes, [0.01]);
   events.emit('stairwell:alarm', { on: false });
   assert.equal(live('stairwellAlarm').length, 0, 'the alarm stops with Deck 1');
@@ -177,7 +242,7 @@ test('the faulting riser box sounds where it is, one at a time, waits for play, 
   assert.equal(live().length, 0, 'dispose stops it');
 });
 
-test("the breach's boom, tear and door carry up the shaft (they come as the player reaches Deck 2); a step keeps its own range", () => {
+test("both locks and the door carry up the shaft to Deck 4, while the first blows stay local", () => {
   const events = new EventBus();
   const plays: Array<{ name: string; ref?: number; delay?: number }> = [];
   const audio: StairwellAudioTarget = {
@@ -187,10 +252,11 @@ test("the breach's boom, tear and door carry up the shaft (they come as the play
     },
   };
   const dispose = wireStairwellChase({ events, audio, isPlaying: () => true, reducedFlashing: () => false });
-  for (const sound of ['stairwellBreachBoom', 'concourseMetalTear', 'stairwellDoorRip', 'stairwellDoorSlam'] as const) {
+  assert.ok(BREACH_REF_DISTANCE >= Math.hypot(10.7, 12.2, 2.7), 'full volume at the Deck 4 trigger');
+  for (const sound of ['signalsHaleLock', 'batteryLeverLock', 'stairwellBreachBoom', 'concourseMetalTear', 'stairwellDoorRip', 'stairwellDoorSlam'] as const) {
     plays.length = 0;
     events.emit('stairwell:sound', { sound, at: { x: -5.9, y: 1.4, z: -1.6 }, gain: 1 });
-    assert.ok(plays[0]!.ref !== undefined && plays[0]!.ref >= BREACH_REF_DISTANCE, `${sound} is heard from Deck 2`);
+    assert.ok(plays[0]!.ref !== undefined && plays[0]!.ref >= BREACH_REF_DISTANCE, `${sound} is heard from Deck 4`);
   }
   plays.length = 0;
   events.emit('stairwell:sound', { sound: 'stairwellBulkheadHit', at: { x: -5.9, y: 1.4, z: -1.6 }, gain: 1 });

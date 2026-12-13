@@ -13,6 +13,11 @@ export interface Interactable {
   box: Aabb;
   /** Seconds to hold. Omit for a tap. Infinity lets a shared mechanism own the progress and latch. */
   hold?: number | undefined;
+  /**
+   * Keeps the hold's progress when it is broken (openspec ep03-left-outside D8): the seconds held so far, shared with whoever
+   * made the item. The next press goes on from there; using it clears it. Without it a broken hold starts over.
+   */
+  kept?: { held: number } | undefined;
   enabled?: () => boolean;
   use: () => void;
 }
@@ -69,18 +74,21 @@ export class Interactions {
     } else {
       if (pressed) {
         this.holding = item.id;
-        this.held = 0;
+        this.held = item.kept?.held ?? 0;
       }
       if (this.holding === item.id && down) {
         this.held += dt;
+        if (item.kept) item.kept.held = this.held;
         progress = Math.min(1, this.held / item.hold);
         if (this.held >= item.hold) {
           used = item;
           this.holding = null;
           progress = 0;
+          if (item.kept) item.kept.held = 0;
         }
       } else {
         this.holding = null;
+        if (item.kept) progress = Math.min(1, item.kept.held / item.hold);
       }
     }
     this.focus = { target: item, distance, progress };

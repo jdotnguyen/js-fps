@@ -71,6 +71,8 @@ describe('voCatalog', () => {
     assert.equal(inferSpeakerForVoFile('assets/vo/react_giles_cry_01.mp3'), 'engineer');
     assert.equal(inferSpeakerForVoFile('assets/vo/stinger_priya_04.mp3'), 'nurse');
     assert.equal(inferSpeakerForVoFile('assets/vo/react_voss_panic_02.mp3'), 'crew_lab');
+    assert.equal(inferSpeakerForVoFile('assets/vo/relay_mina_names.mp3'), 'mina');
+    assert.equal(inferSpeakerForVoFile('assets/vo/wing_josh_split.mp3'), 'josh');
     assert.equal(inferSpeakerForVoFile('assets/vo/unknown_clip.mp3'), 'unassigned');
   });
 
