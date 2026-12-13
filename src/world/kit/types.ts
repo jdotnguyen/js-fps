@@ -22,6 +22,8 @@ export const DOOR_W = 2;
 export const DOOR_H = 2.4;
 export const WINDOW_SILL = 0.9;
 export const WINDOW_HEAD = 2.4;
+/** Arrivals pressure bay. Its seawater plating and inner frame must leave the same opening. */
+export const DOCK_WINDOW = { width: 3.64, sill: 0.7, head: 2.62 } as const;
 /** A tall window (`wall_window_tall`, ep03-relay-finale-polish D4) runs from the usual sill to this far below the ceiling. */
 export const TALL_WINDOW_TOP_GAP = 0.4;
 export const MOONPOOL_WIDTH = 2.4;
@@ -98,6 +100,8 @@ export interface LightOptics {
 export interface LightSlot {
   pos: Vec3;
   kind: LightSlotKind;
+  /** The model supplies its own luminous tubes or lens. Omit the generic plate. */
+  embedded?: boolean;
   /** Yaw of the fixture (radians), so the glowing diffuser lines up with its housing. */
   ry: number;
   /** A fixture swinging on a pendulum (flooded-tunnel spec: a tube hanging loose): its glow and light follow the swing. */
@@ -480,6 +484,7 @@ export class PieceBuilder {
     ry = 0,
     swing?: SlotSwing,
     opts?: {
+      embedded?: boolean;
       aim?: Vec3;
       follow?: THREE.Object3D;
       followAim?: boolean;
@@ -495,6 +500,7 @@ export class PieceBuilder {
       pos,
       kind,
       ry,
+      ...(opts?.embedded ? { embedded: true } : {}),
       ...(swing ? { swing } : {}),
       ...(opts?.aim ? { aim: opts.aim } : {}),
       ...(opts?.follow ? { follow: opts.follow } : {}),

@@ -251,10 +251,17 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
    * Voss's culture column: an amber-lit vessel on a skid with the bloom inside, a stainless head with ports and a
    * coolant jacket loop leaving toward +Z (where the coolant line meets it). About 1.2 x 2.7 x 1.2 m.
    */
-  culture_column(_p, rng, _m, pb) {
+  culture_column(p, rng, m, pb) {
     pb.add(rounded(1.2, 0.22, 1.2, 0.03), P.darkSteel(), at(0, 0.11, 0));
     pb.add(new THREE.CylinderGeometry(0.5, 0.52, 0.18, 24), P.steel(), at(0, 0.31, 0));
-    pb.add(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 24, 1, true), lamp('medium', 0xd9852c, 1.1), at(0, 1.35, 0));
+    const medium = new THREE.CylinderGeometry(0.42, 0.42, 1.9, 24, 1, true);
+    if (boolParam(p, 'smoked', false)) {
+      pb.dynamic(new THREE.Mesh(medium, glass('smoked-amber', 0xb38852, 0.48))).position.y = 1.35;
+      for (const y of [0.52, 2.19]) pb.add(new THREE.CylinderGeometry(0.476, 0.476, 0.048, 28), m.steelBrushed, at(0, y, 0));
+      for (const s of [-1, 1]) pb.add(new THREE.CylinderGeometry(0.022, 0.022, 1.9, 8), P.steel(), at(s * 0.47, 1.35, 0));
+    } else {
+      pb.add(medium, lamp('medium', 0xd9852c, 1.1), at(0, 1.35, 0));
+    }
     // The bloom inside: clustered dark lobes rising from the base.
     for (let i = 0; i < 14; i++) {
       const r = rng.range(0.06, 0.16);

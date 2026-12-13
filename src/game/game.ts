@@ -86,6 +86,8 @@ export interface GameDeps {
   map?: MapPersistence | null | undefined;
   /** Weapons and ammo, saved in `loadout`; absent in sessions without a viewmodel. */
   loadout?: LoadoutPort | null | undefined;
+  /** A save's eye moved off space a rebuilt level removed (ep01-commons-rebuild 4.1), or null to keep it as saved. */
+  recoverEye?: ((save: SaveData) => { position: readonly number[]; yaw: number; pitch: number } | null) | undefined;
 }
 
 /** The episode a playthrough is in when nothing says otherwise. */
@@ -231,7 +233,8 @@ export class Game {
     this.d.map?.restore(save.map[this.d.world.id] ?? null);
     const { player } = this.d;
     player.reset(save.player.health);
-    player.placeAtEye(new THREE.Vector3().fromArray(save.player.position), save.player.yaw, save.player.pitch);
+    const eye = this.d.recoverEye?.(save) ?? save.player;
+    player.placeAtEye(new THREE.Vector3().fromArray(eye.position), eye.yaw, eye.pitch);
     this.d.flashlight.on = save.player.flashlightOn;
     // A save loaded from the menus brings its weapons and ammo back; a death restart keeps what is held (D11).
     if (opts.fromTitle) this.applyLoadout(save.loadout);

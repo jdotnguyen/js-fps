@@ -19,35 +19,31 @@
         -1
       ]
     ],
-    "ceilingMaterial": "boltPanel",
+    "ceiling": "ceiling_dock",
+    "floor": "floor_dock",
     "walls": [
-      "wall_plain"
-    ],
-    "wallOverride": {
-      "0,-1,w": "wall_vent"
-    }
+      "wall_dock"
+    ]
   },
   "props": [
     {
-      "kit": "locker",
+      "kit": "arrival_passage",
       "pos": [
         0,
         0,
-        -5.5
-      ],
-      "rot": 180,
-      "params": {
-        "count": 2,
-        "label": "EVA"
-      }
+        -4
+      ]
     }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#ffe9c8",
-      "intensity": 7,
+      "color": "#ffce92",
+      "intensity": 5,
+      "drop": 0.49,
+      "shaft": 0.012,
+      "emissive": 0.8,
       "shadow": true
     }
   ],

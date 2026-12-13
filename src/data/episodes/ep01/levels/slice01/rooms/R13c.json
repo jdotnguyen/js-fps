@@ -166,7 +166,8 @@
       "params": {
         "id": "pa_workshop"
       }
-    }
+    },
+    { "kit": "rov_service_rail", "pos": [14.3, 0, 35.5], "rot": 270 }
   ],
   "lights": [
     {

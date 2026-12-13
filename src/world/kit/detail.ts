@@ -174,6 +174,7 @@ export function wallDecalLookup(tiles: readonly DecalWallTile[], propMatrix: THR
 
 export interface WallOptions {
   length: number;
+  breakfast?: boolean;
   /** Real windows: the first floodlight of this run of glass flickers now and then (exterior-ocean spec). */
   flicker?: boolean;
   height: number;
@@ -324,19 +325,23 @@ export function windowWall(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o: 
     const x = -L / 2 + 0.07 + ((L - 0.14) * i) / (mullions - 1);
     pb.add(rounded(0.14, head - sill, 0.24, 0.03), trim, inFrame(f, x, (head + sill) / 2, 0.02));
   }
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(L, head - sill), view === 'ocean' ? oceanGlass() : m.glass);
-  glass.applyMatrix4(inFrame(f, 0, (head + sill) / 2, -0.04));
-  glass.renderOrder = 3;
-  pb.dynamic(glass);
-
-  if (view === 'screen') {
-    sanityScreen(pb, m, f, { length: L, sill, head, mullions }, inFrame);
-    return;
+  if (view === 'ocean') oceanPane(pb, f, L, sill, head, o.flicker === true);
+  else {
+    const glass = pb.dynamic(new THREE.Mesh(new THREE.PlaneGeometry(L, head - sill), m.glass));
+    glass.applyMatrix4(inFrame(f, 0, (head + sill) / 2, -0.04));
+    glass.renderOrder = 3;
+    sanityScreen(pb, m, f, { length: L, sill, head, mullions, breakfast: o.breakfast === true }, inFrame);
   }
+}
+
+export function oceanPane(pb: PieceBuilder, f: THREE.Matrix4, width: number, sill: number, head: number, flicker: boolean, recess = 0.04): void {
+  const glass = pb.dynamic(new THREE.Mesh(new THREE.PlaneGeometry(width, head - sill), oceanGlass()));
+  glass.applyMatrix4(inFrame(f, 0, (head + sill) / 2, -recess));
+  glass.renderOrder = 3;
   // Marker consumed by Level.buildRoom: ocean life per room, floodlights and rocks station-wide.
   const zone = new THREE.Object3D();
   zone.name = 'ocean-zone';
-  zone.userData['oceanZone'] = { width: L, depth: 9, flicker: o.flicker === true };
+  zone.userData['oceanZone'] = { width, depth: 9, flicker };
   zone.applyMatrix4(inFrame(f, 0, (head + sill) / 2, 0));
   pb.dynamic(zone);
 }

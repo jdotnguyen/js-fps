@@ -14,6 +14,7 @@
     "R16b"
   ],
   "layout": {
+    "floor": "floor_ep01_terminal",
     "cells": [
       [
         20,
@@ -195,7 +196,7 @@
       }
     },
     {
-      "kit": "transit_train_shell",
+      "kit": "ep01_coach",
       "pos": [
         88,
         -0.6,
@@ -213,7 +214,7 @@
       }
     },
     {
-      "kit": "transit_tunnel_shroud",
+      "kit": "ep01_approach",
       "pos": [
         88,
         -0.6,
@@ -852,14 +853,17 @@
         "height": 2,
         "y": 1.25
       }
-    }
+    },
+    { "kit": "ep01_platform", "pos": [84, -0.6, 36], "params": { "arrival": true } },
+    { "kit": "luggage_cluster", "pos": [84.75, -0.6, 32], "rot": 4, "params": { "tipped": true } }
   ],
   "lights": [
+    { "slot": 21, "pattern": "steady", "color": "#ffd297", "emissive": 1.33, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
     {
       "slot": 0,
       "id": "r16a_light_nw",
       "pattern": "steady",
-      "color": "#dce6f2",
+      "color": "#a4dce5",
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
@@ -870,7 +874,7 @@
       "slot": 2,
       "id": "r16a_light_ne",
       "pattern": "steady",
-      "color": "#cfe0f0",
+      "color": "#78d6e2",
       "intensity": 12,
       "range": 16,
       "shaft": 0,
@@ -882,7 +886,7 @@
       "slot": 4,
       "id": "r16a_light_mid",
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffdbab",
       "intensity": 17,
       "range": 20,
       "shadow": true,
@@ -894,7 +898,7 @@
       "slot": 7,
       "id": "r16a_light_se",
       "pattern": "steady",
-      "color": "#e8d8c2",
+      "color": "#f8b372",
       "intensity": 13,
       "range": 17,
       "shadow": true,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Rng } from '../../core/rng.ts';
 import { trackAnisotropy } from '../../render/anisotropy.ts';
-import { layoutWord } from '../../render/logo.ts';
+import { drawTagMark, layoutWord } from '../../render/logo.ts';
 import { THALASSA_CYAN, type Materials } from '../../render/materials.ts';
 import { SIGN_GLYPHS } from '../../render/signLetters.ts';
 import { at } from './geom.ts';
@@ -121,6 +121,41 @@ function drawLines(ctx: CanvasRenderingContext2D, layout: SignLayout, pxPerM: nu
 
 /** Canvas pixels per metre of a `freight_sign`. */
 const FREIGHT_PX_PER_M = 480;
+
+/** Reserve the left bay for the station mark. Scale both axes by the same cap height. */
+export function departmentLayout(label: string, span: number, height: number): SignLayout {
+  const gap = 22;
+  const width = span - height * 1.7;
+  const cap = Math.min(height * 0.47, (width * 0.88) / signTextWidth(label, 1, gap));
+  return { width, lines: [{ text: label, cap, y: height / 2, gap, sub: false }] };
+}
+
+export function departmentFace(label: string, finish: string, span: number, height: number) {
+  const key = JSON.stringify(['department', label, finish, span, height]);
+  const cached = signMatCache.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  const ppm = Math.min(380, 2048 / span);
+  canvas.width = Math.round(span * ppm);
+  canvas.height = Math.round(height * ppm);
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const ink = '#fff1cd';
+    ctx.fillStyle = finish;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const h = canvas.height;
+    ctx.fillStyle = ink;
+    ctx.fillRect(1.67 * h, 0.15 * h, 0.012 * h, 0.7 * h);
+    ctx.save();
+    ctx.translate(0.64 * h, 0);
+    drawLines(ctx, { width: height, lines: [{ text: 'TAG', cap: height * 0.26, y: height / 2, gap: 9, sub: false }] }, ppm, ink, ink);
+    ctx.restore();
+    drawTagMark(ctx, h * 0.39, h / 2, h * 0.24, { ink, accent: ink });
+    ctx.translate(1.7 * h, 0);
+    drawLines(ctx, departmentLayout(label, span, height), ppm, ink, ink);
+  }
+  return signMaterial(key, canvas, 0.24);
+}
 
 /** The `freight_sign` face: slate panel, accent stripe, white title and accent sub-line. `cyan` is the official cyan. */
 export function cleanSignMaterial(title: string, sub: string, accent: string, layout: SignLayout, height: number): THREE.MeshStandardMaterial {

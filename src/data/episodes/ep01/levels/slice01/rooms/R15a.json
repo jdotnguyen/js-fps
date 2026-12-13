@@ -10,6 +10,7 @@
     "ambience": "transit_boarding"
   },
   "layout": {
+    "floor": "floor_ep01_terminal",
     "cells": [
       [
         11,
@@ -132,7 +133,7 @@
       }
     },
     {
-      "kit": "transit_train_shell",
+      "kit": "ep01_coach",
       "pos": [
         48,
         0,
@@ -149,7 +150,7 @@
       }
     },
     {
-      "kit": "transit_tunnel_shroud",
+      "kit": "ep01_approach",
       "pos": [
         48,
         0,
@@ -247,14 +248,14 @@
     {
       "kit": "transit_depart_board",
       "pos": [
-        44.3,
+        43.85,
         0,
         35.6
       ],
       "params": {
-        "width": 2.4,
-        "height": 1.1,
-        "y": 3.15
+        "width": 2.28,
+        "height": 0.86,
+        "y": 2.94
       }
     },
     {
@@ -335,13 +336,16 @@
       "params": {
         "width": 2.2
       }
-    }
+    },
+    { "kit": "ep01_platform", "pos": [44, 0, 38] },
+    { "kit": "ep01_access", "pos": [52, 0, 30.32], "rot": 180, "params": { "entry": true } }
   ],
   "lights": [
+    { "slot": 22, "pattern": "steady", "color": "#ffd297", "emissive": 1.55, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffcd8e",
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
@@ -351,7 +355,7 @@
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#91eafc",
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
@@ -361,7 +365,7 @@
     {
       "slot": 4,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#afe2e7",
       "intensity": 16,
       "range": 20,
       "backupScale": 1,
@@ -372,7 +376,7 @@
     {
       "slot": 7,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffd199",
       "intensity": 16,
       "range": 20,
       "backupScale": 1,
@@ -383,7 +387,7 @@
     {
       "slot": 9,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffbe75",
       "intensity": 14,
       "range": 18,
       "backupScale": 1,
@@ -393,7 +397,7 @@
     {
       "slot": 11,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#8de6f5",
       "intensity": 14,
       "range": 18,
       "backupScale": 1,

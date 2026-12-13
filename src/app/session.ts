@@ -147,6 +147,7 @@ import { SequenceManager } from '../script/runtime.ts';
 import { PlayerHud, keyLabel } from '../ui/hud/playerHud.ts';
 import { CrosshairHud } from '../ui/hud/crosshairHud.ts';
 import type { SaveData, SaveStore } from '../game/save.ts';
+import { recoverOldCommonsEye, type RecoveredEye } from '../game/commonsRecovery.ts';
 import { clearSharedMocapLibrary, loadSharedMocapLibrary } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { sharedMotionProfiles } from '../actors/motionProfiles.ts';
@@ -465,6 +466,17 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
 /** The anchor a freight or wing jump lands at, or null for any other jump. */
 const anchorJump = (jump: string): string | null => FREIGHT_JUMPS[jump]?.anchor ?? WING_JUMPS[jump] ?? STORY_JUMPS[jump]?.anchor ?? null;
 
+/** Where an old save left in space a level rebuild removed lands instead, or null to keep it (ep01-commons-rebuild 4.1). */
+function recoveredSaveEye(level: Level, save: SaveData): RecoveredEye | null {
+  const at = new THREE.Vector3();
+  return recoverOldCommonsEye(save, {
+    roomAt: (x, y, z) => level.roomAt(at.set(x, y - PLAYER_TUNING.eyeHeight + 0.5, z))?.data.id ?? null,
+    solids: level.collision.forPlayer,
+    anchor: (id) => level.anchor(id),
+    eyeHeight: PLAYER_TUNING.eyeHeight,
+  });
+}
+
 /**
  * The room a session starts in (body-model-streaming "A session loads only what is near its start", openspec
  * stream-cast-body-models D8): a loaded save's position, a debug jump's landing, or the level's player start.
@@ -473,7 +485,7 @@ function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | nu
   const at = new THREE.Vector3();
   const roomOf = (x: number, y: number, z: number): string | null => level.roomAt(at.set(x, y + 0.5, z))?.data.id ?? null;
   if (intent.kind === 'load') {
-    const [x, y, z] = intent.save.player.position;
+    const [x, y, z] = recoveredSaveEye(level, intent.save)?.position ?? intent.save.player.position;
     return roomOf(x, y, z) ?? level.source.playerStart.room;
   }
   if (jump) {
@@ -1380,6 +1392,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       inventory,
       map: mapState,
       // Weapons and ammo for saves and episode handoffs (add-episode-select D5). The viewmodel is made further down.
+      recoverEye: (save) => (level && save.level === level.source.id ? recoveredSaveEye(level, save) : null),
       loadout: {
         capture: () => {
           const vm = viewmodel;

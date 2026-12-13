@@ -245,6 +245,15 @@
     ]
   },
   "props": [
+    { "kit": "sump_rib", "pos": [10.15, -1.2, 44], "rot": 90 },
+    { "kit": "sump_rib", "pos": [13.77, -1.2, 44], "rot": 90 },
+    { "kit": "sump_rib", "pos": [18.35, -1.2, 48], "rot": 90 },
+    { "kit": "sump_rib", "pos": [21.96, -1.2, 48], "rot": 90 },
+    { "kit": "sump_rib", "pos": [25.72, -1.2, 48], "rot": 90 },
+    { "kit": "sump_wall", "pos": [12, -1.2, 42.33], "rot": 180, "params": { "length": 11.38, "staff": 0.82 } },
+    { "kit": "sump_wall", "pos": [10.11, -1.2, 45.67], "params": { "length": 7.55, "staff": 2.02 } },
+    { "kit": "sump_wall", "pos": [22, -1.2, 46.33], "rot": 180, "params": { "length": 7.42, "staff": -1.77 } },
+    { "kit": "sump_wall", "pos": [20.1, -1.2, 49.67], "params": { "length": 11.55, "staff": 2.93 } },
     {
       "kit": "hanging_tube",
       "pos": [
@@ -537,7 +546,11 @@
       "slot": 0,
       "pattern": "failing",
       "color": "#9fe8ff",
-      "intensity": 6,
+      "intensity": 19,
+      "ownColor": true,
+      "backupScale": 0.53,
+      "emissive": 1.84,
+      "shaft": 0.029,
       "shadow": true
     },
     {
@@ -545,20 +558,29 @@
       "pattern": "failing",
       "color": "#9fe8ff",
       "intensity": 4,
+      "ownColor": true,
+      "backupScale": 0.42,
       "pool": false
     },
     {
       "slot": 2,
       "pattern": "failing",
-      "color": "#9fe8ff",
-      "intensity": 5,
+      "color": "#8feade",
+      "intensity": 26,
+      "ownColor": true,
+      "backupScale": 0.65,
+      "emissive": 2.25,
+      "shaft": 0.056,
       "shadow": true
     },
     {
       "slot": 3,
       "pattern": "failing",
       "color": "#bfefff",
-      "intensity": 6,
+      "intensity": 23,
+      "ownColor": true,
+      "backupScale": 0.63,
+      "emissive": 1.95,
       "sparks": true,
       "id": "r09_charge_light",
       "shadow": true
@@ -568,20 +590,29 @@
       "pattern": "failing",
       "color": "#9fe8ff",
       "intensity": 4,
+      "ownColor": true,
+      "backupScale": 0.42,
       "pool": false
     },
     {
       "slot": 5,
       "pattern": "failing",
-      "color": "#9fe8ff",
-      "intensity": 5,
+      "color": "#95f7ee",
+      "intensity": 24,
+      "ownColor": true,
+      "backupScale": 0.64,
+      "emissive": 1.97,
+      "shaft": 0.052,
       "shadow": true
     },
     {
       "slot": 6,
       "pattern": "failing",
       "color": "#9fe8ff",
-      "intensity": 5,
+      "intensity": 16,
+      "ownColor": true,
+      "backupScale": 0.58,
+      "emissive": 1.83,
       "shadow": true
     },
     {
@@ -589,13 +620,18 @@
       "pattern": "failing",
       "color": "#9fe8ff",
       "intensity": 4,
+      "ownColor": true,
+      "backupScale": 0.37,
       "pool": false
     },
     {
       "slot": 8,
       "pattern": "failing",
       "color": "#cfefff",
-      "intensity": 5,
+      "intensity": 17,
+      "ownColor": true,
+      "backupScale": 0.48,
+      "emissive": 1.91,
       "shadow": true
     },
     {
@@ -605,6 +641,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_1",
+      "drop": 0.29,
+      "backupScale": 0.78,
       "ownColor": true,
       "shadow": true
     },
@@ -615,6 +653,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_2",
+      "drop": 0.29,
+      "backupScale": 0.62,
       "ownColor": true,
       "shadow": true
     },
@@ -625,6 +665,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_3",
+      "drop": 0.29,
+      "backupScale": 0.86,
       "ownColor": true,
       "shadow": true
     },
@@ -635,6 +677,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_4",
+      "drop": 0.29,
+      "backupScale": 0.84,
       "ownColor": true,
       "shadow": true
     },
@@ -645,6 +689,8 @@
       "intensity": 12,
       "range": 13,
       "id": "r09_beacon_5",
+      "drop": 0.29,
+      "backupScale": 0.58,
       "ownColor": true,
       "shadow": true
     }

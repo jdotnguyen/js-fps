@@ -47,7 +47,8 @@
       "params": {
         "fixed": true
       }
-    }
+    },
+    { "kit": "tag_recorder", "pos": [36, 0, 2.34], "rot": 180 }
   ],
   "lights": [
     {

@@ -155,7 +155,8 @@
       "params": {
         "id": "pa_sample_store"
       }
-    }
+    },
+    { "kit": "sample_cooling_unit", "pos": [14.26, 0, 40], "rot": 270 }
   ],
   "lights": [
     {

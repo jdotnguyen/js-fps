@@ -10,6 +10,7 @@
     "ambience": "transit_dispatch"
   },
   "layout": {
+    "floor": "floor_ep01_terminal",
     "cells": [
       [
         16,
@@ -25,11 +26,15 @@
       ]
     ]
   },
+  "props": [
+    { "kit": "ep01_dispatch", "pos": [68, 0, 49.61] }
+  ],
   "lights": [
+    { "slot": 3, "pattern": "steady", "color": "#ffb056", "intensity": 1.15, "range": 2.8, "emissive": 1.69, "drop": 0.03, "shaft": 0, "shadow": true, "ownColor": true },
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#dce6f2",
+      "color": "#84d7ea",
       "intensity": 12,
       "range": 14,
       "backupScale": 1,
@@ -39,7 +44,7 @@
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#dce6f2",
+      "color": "#ffc27b",
       "intensity": 12,
       "range": 14,
       "backupScale": 1,

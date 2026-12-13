@@ -431,6 +431,7 @@ export function sunkenPlacementProblems(data: LevelData, world: { query(minX: nu
 interface RawSlot {
   pos: THREE.Vector3;
   kind: LightSlotKind;
+  embedded?: boolean;
   ry: number;
   swing?: { pivot: THREE.Vector3; amp: number; period: number; jolt?: SwingJolt };
   /** Id of the movable prop this fixture belongs to (a train car's cabin lights): it follows the prop and never gets a static dead fixture. */
@@ -1351,7 +1352,7 @@ export class Level implements World, CaptureHost {
       mesh.rotation.y = slot.ry;
       room.group.add(mesh);
       // A moving prop's or live-tracked light keeps its pooled light but not the flat diffuser plate.
-      if (slot.owner || slot.follow) mesh.visible = false;
+      if (slot.owner || slot.follow || slot.embedded) mesh.visible = false;
       const followers: THREE.Object3D[] = slot.owner ? [mesh] : [];
       if (slot.swing) {
         // A swinging fixture: its glow rides a pivot and its pooled light follows (flooded-tunnel spec).
@@ -1454,7 +1455,7 @@ export class Level implements World, CaptureHost {
     }
     rawSlots.forEach((s, i) => {
       this.debug.slots.push({ pos: s.pos.clone(), kind: s.kind, claimed: claimed.has(i) });
-      if (!claimed.has(i) && !s.owner && !s.follow) {
+      if (!claimed.has(i) && !s.owner && !s.follow && !s.embedded) {
         // A dead fixture: dark diffuser, merged with the room. (A moving prop's own unclaimed fixture stays out: it would be left behind.)
         const dead = glowGeometry(s.kind);
         room.merger.add(dead, this.deps.materials.black, at(s.pos.x, s.pos.y, s.pos.z, 0, s.ry, 0));
@@ -1764,7 +1765,7 @@ export class Level implements World, CaptureHost {
     }
     for (const s of out.lightSlots) {
       const pos = new THREE.Vector3(...s.pos).applyMatrix4(matrix);
-      const owner = movableObj ? { owner: movableObj.id } : {};
+      const owner = { ...(movableObj ? { owner: movableObj.id } : {}), ...(s.embedded ? { embedded: true } : {}) };
       const aim = s.aim ? { aim: new THREE.Vector3(...s.aim).transformDirection(matrix).normalize() } : {};
       const follow = s.follow ? { follow: s.follow } : {};
       const followAim = s.followAim ? { followAim: true } : {};

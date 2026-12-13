@@ -135,7 +135,12 @@
       "params": {
         "id": "pa_director"
       }
-    }
+    },
+    { "kit": "tag_ceiling_raft", "pos": [52, 0, 4] },
+    { "kit": "tag_ceiling_raft", "pos": [52, 0, 8] },
+    { "kit": "tag_terminal_trim", "pos": [52.4, 0, 6.2], "rot": 270, "params": { "width": 2.2 } },
+    { "kit": "tag_window_cove", "pos": [52, 0, 2.35], "rot": 180 },
+    { "kit": "tag_window_cove", "pos": [53.65, 0, 4], "rot": 90 }
   ],
   "lights": [
     {

@@ -23,7 +23,7 @@
   },
   "props": [
     {
-      "kit": "med_bed",
+      "kit": "theatre_table",
       "pos": [
         8,
         0,
@@ -31,7 +31,7 @@
       ]
     },
     {
-      "kit": "storage_shelf",
+      "kit": "theatre_cabinet",
       "pos": [
         7.3,
         0,
@@ -46,10 +46,26 @@
   "lights": [
     {
       "slot": 0,
-      "pattern": "dying",
-      "color": "#eef8ff",
-      "intensity": 7.5,
-      "range": 9,
+      "pattern": "steady",
+      "color": "#9ee7e4",
+      "intensity": 42,
+      "range": 12,
+      "shaft": 0.019,
+      "emissive": 2.9,
+      "backup": true,
+      "ownColor": true,
+      "shadow": true
+    },
+    {
+      "slot": "pendant",
+      "pattern": "steady",
+      "color": "#ffdfaa",
+      "intensity": 10,
+      "range": 6,
+      "emissive": 2.4,
+      "drop": 0,
+      "backup": true,
+      "ownColor": true,
       "shadow": true
     }
   ],

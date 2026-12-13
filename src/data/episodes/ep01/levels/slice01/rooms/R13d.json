@@ -3,8 +3,8 @@
   "name": "Maintenance Corridor",
   "area": "transit",
   "atmosphere": {
-    "fog": "#020405",
-    "fogDensity": 0.05,
+    "fog": "#110c07",
+    "fogDensity": 0.031,
     "ambient": "dark",
     "reverb": "metal_corridor",
     "ambience": "hull_groan"
@@ -102,13 +102,14 @@
         "width": 1.75,
         "height": 0.48
       }
-    }
+    },
+    { "kit": "service_crossmembers", "pos": [36, 0, 32], "rot": 90 }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffc27d",
       "intensity": 9,
       "range": 12,
       "backup": true,
@@ -119,7 +120,7 @@
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffb567",
       "intensity": 9,
       "range": 12,
       "backup": true,
@@ -130,7 +131,7 @@
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#dce8f4",
+      "color": "#ffca89",
       "intensity": 9,
       "range": 12,
       "shadow": true

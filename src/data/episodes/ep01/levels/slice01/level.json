@@ -183,12 +183,12 @@
     {
       "id": "commons_map",
       "pos": [
-        14.31,
+        18.85,
         0,
-        24
+        14.31
       ],
       "reveals": "commons",
-      "rot": 90,
+      "rot": 0,
       "room": "R02"
     },
     {

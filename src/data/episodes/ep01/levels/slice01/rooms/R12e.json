@@ -96,13 +96,14 @@
       "params": {
         "id": "pa_hydro_store"
       }
-    }
+    },
+    { "kit": "grow_berth", "pos": [41.7, 0, 27.4], "rot": 90 }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#ffe2b8",
+      "color": "#ffcd89",
       "intensity": 9,
       "range": 9,
       "shaft": 0.02,

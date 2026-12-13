@@ -16,10 +16,10 @@
     ],
     "max": [
       5.75,
-      0.62,
+      0.38,
       53.65
     ],
-    "density": 1.05,
+    "density": 0.12,
     "heightFalloff": 1.45,
     "ambient": 0.022
   },
@@ -54,6 +54,7 @@
       ]
     ],
     "floor": "floor_tiles",
+    "ceiling": "ceiling_ward",
     "walls": [
       "wall_tiles"
     ],
@@ -72,6 +73,7 @@
       ],
       "params": {
         "id": "r08_cart",
+        "wardTrim": true,
         "instruments": false
       },
       "dynamic": {
@@ -386,6 +388,7 @@
       ],
       "params": {
         "id": "r08_cart2",
+        "wardTrim": true,
         "instruments": false
       },
       "dynamic": {
@@ -509,6 +512,18 @@
         0,
         48.6
       ],
+      "rot": 90,
+      "params": {
+        "ward": true
+      }
+    },
+    {
+      "kit": "ward_track",
+      "pos": [
+        -4.7,
+        0,
+        48.6
+      ],
       "rot": 90
     },
     {
@@ -530,28 +545,30 @@
         0,
         51.6
       ],
-      "rot": 90
-    },
-    {
-      "kit": "chair",
-      "pos": [
-        -4.4,
-        0,
-        52.65
-      ],
       "rot": 90,
       "params": {
-        "fixed": true
+        "ward": true
       }
     },
     {
-      "kit": "cardigan",
+      "kit": "ward_track",
       "pos": [
-        -4.4,
+        -4.7,
         0,
-        52.65
+        51.6
       ],
-      "rot": 90
+      "rot": 90,
+      "params": {
+        "draw": 0.62
+      }
+    },
+    {
+      "kit": "ward_chart_desk",
+      "pos": [
+        -1.55,
+        0,
+        49.65
+      ]
     },
     {
       "kit": "storage_shelf",
@@ -573,18 +590,27 @@
       ]
     },
     {
-      "kit": "lab_bench",
+      "kit": "ward_worktop",
       "pos": [
         -1.45,
         0,
         53.35
-      ],
+      ]
+    },
+    {
+      "kit": "door_sign",
+      "pos": [5.65, 0, 52],
+      "rot": 90,
       "params": {
-        "width": 2.4
+        "door": "D_R08_R08b",
+        "height": 0.5,
+        "y": 2.81,
+        "style": "light"
       }
     },
     {
       "kit": "bio_wash_station",
+      "params": { "ward": true },
       "pos": [
         0.35,
         0,
@@ -2947,6 +2973,8 @@
       "slot": 0,
       "pattern": "steady",
       "color": "#eef8ff",
+      "emissive": 0.68,
+      "shaft": 0,
       "intensity": 6,
       "range": 10,
       "shadow": true,
@@ -2961,8 +2989,8 @@
       "intensity": 11,
       "range": 11,
       "shadow": true,
-      "shaft": 0.035,
-      "emissive": 2.8,
+      "shaft": 0,
+      "emissive": 0.82,
       "backupScale": 1,
       "ownColor": true
     },
@@ -2973,7 +3001,8 @@
       "color": "#eef8ff",
       "intensity": 8,
       "range": 10,
-      "emissive": 1.8,
+      "emissive": 0.68,
+      "shaft": 0,
       "backupScale": 1,
       "ownColor": true,
       "shadow": true
@@ -2985,7 +3014,7 @@
       "color": "#eef8ff",
       "intensity": 10,
       "range": 8,
-      "emissive": 2.2,
+      "emissive": 0.7,
       "shaft": 0,
       "backupScale": 1,
       "ownColor": true,
@@ -2997,7 +3026,7 @@
       "pattern": "steady",
       "color": "#eef8ff",
       "pool": false,
-      "emissive": 1.4,
+      "emissive": 0.64,
       "shaft": 0,
       "backupScale": 1,
       "ownColor": true
@@ -3008,7 +3037,7 @@
       "pattern": "steady",
       "color": "#eef8ff",
       "pool": false,
-      "emissive": 1.2,
+      "emissive": 0.62,
       "shaft": 0,
       "backupScale": 1,
       "ownColor": true
@@ -3022,7 +3051,7 @@
       "range": 12,
       "shadow": true,
       "sparks": true,
-      "emissive": 3.0,
+      "emissive": 0.94,
       "backupScale": 1,
       "ownColor": true
     },
@@ -3034,7 +3063,7 @@
       "pool": false,
       "shadow": false,
       "sparks": true,
-      "emissive": 2.6,
+      "emissive": 1.18,
       "backupScale": 1,
       "ownColor": true
     },

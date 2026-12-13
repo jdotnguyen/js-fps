@@ -56,13 +56,8 @@
       ]
     ],
     "floor": "floor_tiles",
-    "walls": [
-      "wall_tiles",
-      "wall_panel"
-    ],
-    "wallOverride": {
-      "1,7,w": "wall_plain"
-    },
+    "ceiling": "ceiling_labb",
+    "walls": ["wall_labb"],
     "open": [
       "1,6,n",
       "2,6,n",
@@ -116,28 +111,23 @@
       }
     },
     {
-      "kit": "lab_bench",
+      "kit": "gallery_lab_bench",
       "pos": [
         5.5,
         0,
         26.8
       ],
-      "rot": 90,
-      "params": {
-        "width": 3,
-        "clutter": 0
-      }
+      "rot": 90
     },
     {
-      "kit": "lab_bench",
+      "kit": "gallery_lab_bench",
       "pos": [
         12.2,
         0,
         29.4
       ],
       "params": {
-        "width": 3,
-        "clutter": 0
+        "storage": true
       }
     },
     {
@@ -851,6 +841,7 @@
     },
     {
       "kit": "culture_column",
+      "params": { "smoked": true },
       "pos": [
         9.5,
         0,
@@ -858,12 +849,16 @@
       ]
     },
     {
-      "kit": "gurney",
+      "kit": "gallery_microscopy",
       "pos": [
         8.6,
         0,
         25.2
-      ],
+      ]
+    },
+    {
+      "kit": "gallery_sample_archive",
+      "pos": [13.75, 0, 25.55],
       "rot": 90
     },
     {
@@ -992,6 +987,14 @@
       }
     },
     {
+      "kit": "gallery_specimens",
+      "pos": [
+        4.25,
+        0,
+        24.25
+      ]
+    },
+    {
       "kit": "bloom_growth_c",
       "pos": [
         9.3,
@@ -1069,7 +1072,7 @@
       "slot": 0,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 6,
+      "intensity": 11,
       "shadow": true
     },
     {
@@ -1077,7 +1080,7 @@
       "slot": 1,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 4.5,
+      "intensity": 9,
       "shadow": true
     },
     {
@@ -1085,7 +1088,7 @@
       "slot": 2,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 6,
+      "intensity": 11,
       "shadow": true
     },
     {
@@ -1093,7 +1096,7 @@
       "slot": 3,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 4.5,
+      "intensity": 12,
       "shadow": true
     },
     {
@@ -1101,7 +1104,7 @@
       "slot": 4,
       "pattern": "flicker",
       "color": "#e8f4ff",
-      "intensity": 7,
+      "intensity": 16,
       "shadow": true
     },
     {
@@ -1109,7 +1112,7 @@
       "slot": 5,
       "pattern": "steady",
       "color": "#e8f4ff",
-      "intensity": 4.5,
+      "intensity": 13,
       "shadow": true
     }
   ],

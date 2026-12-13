@@ -121,6 +121,24 @@ In the demo corridor (`?level=demo&slot=scratch&physics=off`), walking from z = 
 - The lower-left cards sit above the subtitles, never on them. Check at 16:9 (1920x1080) and 21:9 (2560x1080) with a two-line subtitle up.
 - Skip the intro while a card shows: it is gone at once and no later card shows.
 
+**Docking Ring and arrivals** (Episode 1, `ep01-station-art-overhaul`)
+
+Use a private playtest build with `/?level=slice01&debug&slot=scratch&nosplash` for the opening after the cold open. Leave off the jump parameter. For matched captures use Medium, 1280 × 720, 80° vertical FOV and the 60 fps cap. In the debug overlay press Alt+8 once to pin the render scale at 100%.
+
+- **Watch from the booth.** Let the approach play. Look for two moving bow lights in dark water, then a yellow hull stripe below warm wheelhouse windows. The sub stops sliding before the collar reaches the port. Look left as the inner door opens for Ruiz and Sung, closes and cycles again for Okafor and Giles. Check the lit ribs, shut outer hatch from the lane, four unobstructed faces and four green scans. The depth display and ARRIVALS lettering should remain distinct from the ceiling lights. Turn back towards the booth to check the rails, staff gate, reflected light on the deck, logbook, radio and CCTV.
+- **Skip on approach.** Start a fresh scratch run. Hold Space while the hull is moving. After the skip Jay should have control in the Commons. Return to the booth and check the same stationary hull, closed collar and shut arrivals door. Reload the Commons checkpoint (`cp_intro`) in the same scratch session and check that the ship stays alongside without the approach or PA replaying.
+
+**The Window Seat** (Episode 1 Commons, `ep01-commons-rebuild`)
+
+Continue the unskipped dock run above with `/?level=slice01&debug&slot=scratch&nosplash`. Match the dock capture settings. For a second pass, skip the opening to check the same room from the kitchen checkpoint. Coordinates below are (x, z) in metres.
+
+- **Arrival.** Follow the painted turn past the caged lamps on the Docking Ring Walk. Check the ocean windows and the Commons arrow from (15, 0) facing east. Watch the pan beneath the baffles, then check Bram, the squad and the pass. Take Priya’s cup with E. On a second run leave it for six seconds. Check she can leave and control returns in both cases.
+- **Serving line.** At the kitchen checkpoint check Pour coffee from (26.47, 11.95), Listen facing the radio from (27.29, 14.56), Read notice from (20.7, 15.72) and Download map from (18.85, 15.72). Use the map station. Check the seating and talk at the bar, wall and round tables, then the lounge from both ends. Listen for clinks at the tables, scrapes at seats and kitchen sounds at the pass.
+- **Windows.** From (26.85, 13.22) look towards (24, 24.8). Wait for passing crew to clear. Look for the pass on the left, tables in the middle and booth on the right. Walk via (24, 16) to (24, 22.8). Turn towards the vacant booth from (22.25, 23.72). Check the Dive Bay sign, slatted light on seats and floor, and skyline parallax while sidestepping.
+- **Return.** Look across to the planted lounge and Hydroponics. Turn back towards the galley at (24, 22.5) and check the Docking Ring sign. Follow the aisle to (24, 16), then walk towards (19.3, 16). Check that the Observation Gallery sign is readable between the lamps and the aisle stays open while crew cross it.
+
+- **Return visits.** After the first round check the television, Bram and the researcher crossing near (24, 12.2). Try the Gallery seal with `&jump=drop`. In isolated scratch sessions load pre-rebuild saves before and after the rounds. A missing floor should recover at (25.6, 13.4), a position against the new return should settle clear, and a valid aisle position should stay unchanged. Check feet, inventory, map reveal, checkpoint and progression after saving again.
+
 **Walking into the Commons** (New game with `?slot=scratch`)
 - As Jay comes through the door the view leaves the route, swings to the left side of the room, pans right across the tables without stopping, then turns back left to Bram, who greets as it lands (about 5 s). It never carries on round to the right past the pan's right end, whether Jay has reached `kitchen_stand` or is still near the door. No line turns the view before that.
 - The kitchen radio fades out between 20 and 25 m: still there across the Commons (faint in the far corners), gone from the med deck, for example at the R07 to R09 door.
@@ -146,6 +164,14 @@ In the demo corridor (`?level=demo&slot=scratch&physics=off`), walking from z = 
 - Stand between Bram and the machine: after about 12 s Bram gives up with no sound and goes home once you step aside.
 - Load the autosave made as the intro ends: kitchen sounds and brews still happen.
 - Load a checkpoint mid-brew (die, or load from the menu): silence, and Bram is at the station. Get a rounds change or the drop mid-brew: the sound stops at once and Bram does not walk back to the machine.
+
+**The Blinds Are Up** (Episode 1 Gallery and Lab B, `ep01-station-art-overhaul`)
+
+Use the same private build, scratch profile and camera settings as the dock comparison. Coordinates below are (x, z) in metres.
+
+- **First visit.** Start New Game without a jump. You can skip the dock opening. Walk from the kitchen through (24, 16) to the Observation Gallery. Pause just inside at (12.5, 16), then walk past x 11.8 to start the briefing. Look across the closed blinds towards Heins, back at Hale on the screen and along the east wall to the reading lamp and seascape. Check that the briefing group has clear space between the chairs and the door-to-door route.
+- **Return.** On a fresh `/?level=slice01&debug&slot=scratch&nosplash&jump=drop` run, approach the same door. Look diagonally from (13.4, 16.1) towards the back of Lab B. Check the raised blinds, pale coat and arm at the bench. Move to (7.1, 19.55) for the centre pane. Watch the cart tip, Voss reach the glass and the floor change. Check that the reading light goes out and returns with the alarm.
+- **Side views.** Repeat the jump for either angle so the run has not already finished. From (5.2, 20.4) look past the three specimen vessels. From (10.8, 20.1) check the microscope and storage. Look back from the window towards the Commons and check the lounge seating, rug edges, lamp and signs. The metal strip along the window should sound different from the carpet.
 
 **The drop opening** (gallery-drop spec; `jump=drop` starts Jay in the Commons after the rounds, but skips the rounds, so no marker shows there)
 - After the third round the objective "Return to the observation gallery" shows its marker in the gallery, and the Lab B blinds are already up. Walk back through the Commons: no breathing of Voss plays while the objective is active, anywhere (`drop_approach` only sets her hunched pose). Stand in the open doorway: nothing starts and she stays silent. Step into the gallery: the drop starts at once, with no bars, no walk and no view turn, and the marker goes. Try with Giles and Okafor close behind and again left far back in the Commons: they come in without ever popping into view, walk to the middle of the gallery near you, and the door seals only once all three are inside. Load a save from after the rounds: still silent until you walk in.
@@ -205,6 +231,14 @@ In the demo corridor (`?level=demo&slot=scratch&physics=off`), walking from z = 
 - One source (trim-lab-wing-encounters): the vent grate under the ruptured duct (`r06_vent`, spawn `r06_duct`). From the hold point (`r06_hold`, north of the pump skid) you should see Giles at the panel and the grate without turning more than about 75°. The trench and the east vent are dressing. Load `cp_cover_done`: the grate lies on the floor.
 - The status board over the bulkhead reads COMPARTMENT 3 LOCKDOWN in red and turns green when the bulkhead opens; after a death it should be red again.
 - Giles on the line: the coolant line comes down the wall into the power box he works on (`r06_panel`, south wall left of the bulkhead). Check he faces the box, and that the dropped pipe and the DANGER sign don't hide his hands.
+
+**Security and Medical Bay art review** (Episode 01, *I’ll Drink It Cold*)
+
+- Start from the private Episode 01 scratch URL with `&jump=r07`. Use Medium at 1280 × 720, 80° vertical FOV and full resolution for matched captures. The coordinates below are (x, z) in metres at eye height 1.56 m.
+- Start at (0.5, 42.8) facing the ward. Approach (−0.3, 44.55) and follow the lower rim of the glass in both directions. Look across from (−5, 45.12) toward Surgery, then from (1.15, 45.12) toward the two beds. Check the curved corners, curtain folds, bed wheels and reflected ceiling panels. The moving lamp can briefly wash over the sign above Surgery. The doorway and the route from it must stay visible.
+- Turn back at (−0.4, 44.97). Check the dark approach, warm desk light, cooler locker bay and open route between them. At (−2.6, 41.1) read the lockdown notice, look over the CCTV bank and find the intercom grille beside it.
+- Follow Priya and Okafor from the sealed door to the west pane. When they settle, look from (−2.78, 45.17) toward (−3.34, 47.62) for the cup and cardigan to the left of the bed. Step back to (−2.95, 44.23) and face (−4.82, 47.23) to see both people on opposite sides of the glass. The scene keeps Priya against the wall and Surgery on the side wall, unlike the painting.
+- Repeat on a fresh `&jump=r08_attack`. Check the latch, entrance and movement past the trolley. Follow the action back to the west pane, then check the centre and both ends as the fixtures fail. Distinguish the existing stains from the new marks at the glass and the trail after the attack. Check that the cyan task strips remain readable in the dark.
 
 **R06 run and R07 medical bay** (`jump=r06`, `jump=r07`; change `overhaul-priya-r08-death`, design D22-D31)
 - Stepping into the security office after the R06 fight starts a cutscene. The bars come in, you can't move, and the squad is behind you. The view follows Priya as she bolts from behind the last-stand desk (Okafor: "Hey- hey! It's us!", no name), sobs as she stumbles, and runs through the glass door into the medical bay. The door opens as she reaches it and seals right behind her, then control comes back and she goes to the beds. You take 3-4 running steps after her, and that's all. Stepping in while the squad is still talking after the fight cuts them off and starts the cutscene at once. The vitals monitor beep is heard only faintly through the glass, and the intercom doesn't carry it. No numb-hand beat any more: Giles is not infected (D22).

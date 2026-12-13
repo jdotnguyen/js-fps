@@ -10,6 +10,7 @@ import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { lathe, slab } from './shapes.ts';
 import { bolts, cableTray, inFrame, pipeRun } from './detail.ts';
 import { resolvePalette } from './palettes.ts';
+import { wardBed } from './wardBeds.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams, newJolt, swingAngle } from './types.ts';
 
 /**
@@ -215,18 +216,24 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     pb.solidC(0, 1.45, 0, 1.24, 2.9, 1.24, 'metal');
   },
 
-  med_bed(p, _rng, m, pb) {
+  med_bed(p, rng, m, pb) {
     const pal = resolvePalette(p, m);
     const clean = pal.doorPanel !== m.paintDark;
-    pb.add(rounded(0.9, 0.55, 2.0, 0.04), clean ? m.cleanWall : m.paintBone, at(0, 0.275, 0));
-    pb.add(rounded(0.82, 0.12, 1.3, 0.05), m.rubber, at(0, 0.61, 0.32));
-    pb.add(rounded(0.82, 0.12, 0.75, 0.05), m.rubber, at(0, 0.82, -0.6, -0.5, 0, 0));
-    pb.add(cylinderBetween(V(0.55, 0, -0.9), V(0.55, 1.7, -0.9), 0.03), clean ? m.steelBrushed : m.steel);
-    pb.add(cylinderBetween(V(0.55, 1.7, -0.9), V(0.25, 1.75, -0.9), 0.025), clean ? m.steelBrushed : m.steel);
+    const ward = boolParam(p, 'ward', false);
+    if (ward) {
+      wardBed(pb, m, rng);
+    } else {
+      pb.add(rounded(0.9, 0.55, 2.0, 0.04), clean ? m.cleanWall : m.paintBone, at(0, 0.275, 0));
+      pb.add(rounded(0.82, 0.12, 1.3, 0.05), m.rubber, at(0, 0.61, 0.32));
+      pb.add(rounded(0.82, 0.12, 0.75, 0.05), m.rubber, at(0, 0.82, -0.6, -0.5, 0, 0));
+      pb.add(cylinderBetween(V(0.55, 0, -0.9), V(0.55, 1.7, -0.9), 0.03), clean ? m.steelBrushed : m.steel);
+      pb.add(cylinderBetween(V(0.55, 1.7, -0.9), V(0.25, 1.75, -0.9), 0.025), clean ? m.steelBrushed : m.steel);
+    }
     const screen = new CanvasScreen(256, 160, drawVitals, 1.4, 10);
     const mon = new THREE.Group();
-    mon.position.set(0.2, 1.62, -0.92);
-    mon.rotation.y = PI * 0.85;
+    if (ward) mon.position.set(-0.23, 1.56, -0.78);
+    else mon.position.set(0.2, 1.62, -0.92);
+    mon.rotation.y = PI * (ward ? 0.17 : 0.85);
     mon.add(new THREE.Mesh(rounded(0.42, 0.28, 0.06, 0.015), clean ? pal.doorPanel : m.paintDark));
     const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.22), screen.material);
     disp.position.z = 0.032;

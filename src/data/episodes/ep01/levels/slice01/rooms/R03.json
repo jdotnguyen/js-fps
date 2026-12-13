@@ -40,7 +40,9 @@
         5
       ]
     ],
-    "floor": "floor_carpet",
+    "floor": "floor_gallery",
+    "ceiling": "ceiling_gallery",
+    "walls": ["wall_gallery"],
     "floorParams": {
       "1,5": {
         "bareEdge": "s",
@@ -58,20 +60,27 @@
     "wallOverride": {
       "1,5,s": "wall_glass_partition",
       "2,5,s": "wall_glass_partition",
-      "3,5,s": "wall_glass_partition",
-      "2,4,n": "wall_plain"
+      "3,5,s": "wall_glass_partition"
     },
     "wallParams": {
       "1,5,s": {
+        "observation": true,
         "acoustic": "sealed"
       },
       "2,5,s": {
+        "observation": true,
+        "plaque": true,
         "acoustic": "sealed"
       },
       "3,5,s": {
+        "observation": true,
         "acoustic": "sealed"
       }
-    }
+    },
+    "extraPieces": [
+      { "kit": "commons_portal", "cell": [1, 0, 4], "rot": 90 },
+      { "kit": "commons_portal", "cell": [3, 0, 4], "rot": 270 }
+    ]
   },
   "props": [
     {
@@ -173,16 +182,13 @@
       }
     },
     {
-      "kit": "chair",
+      "kit": "gallery_armchair",
       "pos": [
         3.9,
         0,
         19.75
       ],
-      "rot": 180,
-      "params": {
-        "fixed": true
-      }
+      "rot": 180
     },
     {
       "kit": "notice_board",
@@ -209,40 +215,21 @@
       }
     },
     {
-      "kit": "sofa",
+      "kit": "gallery_sofa",
       "pos": [
         12,
         0,
         18.7
       ],
-      "rot": 180,
-      "params": {
-        "width": 2
-      }
+      "rot": 180
     },
     {
-      "kit": "coffee_table",
+      "kit": "gallery_table",
       "pos": [
         12,
         0,
         19.9
-      ],
-      "params": {
-        "width": 1.2,
-        "depth": 0.6
-      }
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [
-        13.35,
-        0,
-        21.3
-      ],
-      "params": {
-        "kind": "tall",
-        "pot": "white"
-      }
+      ]
     },
     {
       "kit": "pendant_light",
@@ -252,24 +239,35 @@
         20.35
       ],
       "params": {
-        "drop": 1.55,
+        "ceiling": 3.6,
+        "shade": "brass",
+        "drop": 0.98,
         "slots": true
       }
     },
     {
       "kit": "pendant_light",
       "pos": [
-        12,
+        11.55,
         0,
-        19.9
+        19.5
       ],
       "params": {
-        "drop": 1.55,
-        "count": 2,
-        "spacing": 0.9,
+        "ceiling": 3.6,
+        "shade": "brass",
+        "drop": 0.98,
         "slots": true,
         "sway": true
       }
+    },
+    {
+      "kit": "gallery_sideboard",
+      "pos": [
+        13.375,
+        0,
+        20
+      ],
+      "rot": 90
     },
     {
       "kit": "pa_speaker",
@@ -302,48 +300,48 @@
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#eef1f4",
-      "intensity": 3,
+      "color": "#ffe1bb",
+      "intensity": 5,
       "range": 6,
       "shadow": true
     },
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#eef1f4",
-      "intensity": 3,
+      "color": "#ffe1bb",
+      "intensity": 5,
       "range": 6,
       "shadow": true
     },
     {
       "slot": 3,
       "pattern": "steady",
-      "color": "#eef1f4",
-      "intensity": 3,
+      "color": "#ffd6a4",
+      "intensity": 4,
       "range": 6,
       "shadow": true
     },
     {
       "slot": 5,
       "pattern": "steady",
-      "color": "#eef1f4",
-      "intensity": 3,
+      "color": "#ffd6a4",
+      "intensity": 4,
       "range": 6,
       "shadow": true
     },
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#eef1f4",
-      "intensity": 5,
+      "color": "#ffdfb8",
+      "intensity": 7,
       "range": 8,
       "shadow": true
     },
     {
       "slot": 4,
       "pattern": "steady",
-      "color": "#eef1f4",
-      "intensity": 5,
+      "color": "#ffe3c0",
+      "intensity": 6,
       "range": 8,
       "shadow": true,
       "cookie": "grille"
@@ -352,7 +350,7 @@
       "slot": 6,
       "pattern": "steady",
       "color": "#ffcf99",
-      "intensity": 20,
+      "intensity": 7,
       "range": 6,
       "shadow": true
     },
@@ -360,16 +358,17 @@
       "slot": 7,
       "pattern": "steady",
       "color": "#ffcf99",
-      "intensity": 20,
+      "intensity": 9,
       "range": 6,
       "shadow": true
     },
     {
       "slot": 8,
       "pattern": "steady",
-      "color": "#ffcf99",
-      "intensity": 20,
-      "range": 6,
+      "color": "#ffb968",
+      "intensity": 1.6,
+      "drop": 0.035,
+      "range": 2.1,
       "shadow": true
     }
   ],

@@ -57,7 +57,7 @@
   },
   "props": [
     {
-      "kit": "transit_train_shell",
+      "kit": "ep01_coach",
       "pos": [
         128,
         0,
@@ -74,7 +74,7 @@
       }
     },
     {
-      "kit": "transit_sea_tunnel_rig",
+      "kit": "ep01_crossing",
       "pos": [
         128,
         0,

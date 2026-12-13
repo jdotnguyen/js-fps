@@ -9,7 +9,14 @@
     "reverb": "metal_corridor",
     "ambience": "transit_boarding"
   },
+  "props": [
+    { "kit": "ep01_access", "pos": [52, 0, 26.4], "rot": 180 }
+  ],
+  "lights": [
+    { "slot": 0, "pattern": "steady", "color": "#ffd399", "intensity": 13, "range": 9, "shadow": true, "ownColor": true }
+  ],
   "layout": {
+    "floor": "floor_ep01_terminal",
     "cells": [
       [
         13,

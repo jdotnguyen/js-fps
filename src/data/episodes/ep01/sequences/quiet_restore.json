@@ -69,6 +69,10 @@
     "flag": "introSeen",
     "then": [
      {
+      "do": "emit",
+      "event": "intro:sub_docked"
+     },
+     {
       "do": "npcTask",
       "npc": "dock_guard",
       "task": "return_to_desk",

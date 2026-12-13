@@ -11,9 +11,9 @@ const mats = new Proxy({}, {
   get: (_t, k: string) => (cache[k] ??= k === 'glass' ? new THREE.MeshPhysicalMaterial({ transparent: true }) : new THREE.MeshStandardMaterial()),
 }) as Materials;
 
-const build = (view: 'ocean' | 'screen'): THREE.Object3D => {
+const build = (view: 'ocean' | 'screen', breakfast = false): THREE.Object3D => {
   const pb = new PieceBuilder();
-  windowWall(pb, mats, wallFrame(0, 0, 0), { length: 4, height: 3.2 }, view);
+  windowWall(pb, mats, wallFrame(0, 0, 0), { length: 4, height: 3.2, breakfast }, view);
   return pb.object;
 };
 
@@ -37,6 +37,24 @@ test('a sanity screen wall has a screen per bay, blinds, a dark back and no ocea
   let slats = 0;
   root.traverse((o) => void (o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'screen-blind' && slats++));
   assert.ok(slats >= 30, `blind slats (found ${slats})`);
+});
+
+test('opting into the breakfast skyline leaves matching standard screen bays unchanged', () => {
+  const material = (root: THREE.Object3D): THREE.ShaderMaterial => {
+    assert.equal(named(root, 'ocean-zone').length, 0);
+    const found: THREE.ShaderMaterial[] = [];
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material.name === 'sanity-screen') found.push(o.material);
+    });
+    assert.ok(found[0]);
+    return found[0];
+  };
+  const standard = material(build('screen'));
+  const morning = material(build('screen', true));
+  assert.notEqual(standard, morning);
+  assert.equal(morning.defines.BREAKFAST, 1);
+  assert.equal(standard.defines.BREAKFAST, undefined);
+  assert.equal(material(build('screen')).defines.BREAKFAST, undefined);
 });
 
 test('a real window wall builds nothing outside the glass, only the ocean marker', () => {

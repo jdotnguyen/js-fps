@@ -1,0 +1,80 @@
+[
+  {
+    "title": "First Light",
+    "image": "assets/episodes/ep01/concept-art/docking-ring.png",
+    "alt": "Two lamps on the bow of a dark submarine pick out drifting particles beyond the checkpoint windows. A guard watches from the rail.",
+    "caption": "An early study of the Halcyon’s approach. At 3,840 metres, this is as close as the dock gets to sunrise."
+  },
+  {
+    "title": "Arrivals",
+    "image": "assets/episodes/ep01/concept-art/arrivals.png",
+    "alt": "Two crew members step through a warm, round hatch beside the windows. The Halcyon lies alongside the station, bow to the right.",
+    "caption": "In the revised berth, a short passage connects the Halcyon to the airlock. Jay can see the passengers and their ride from the same desk."
+  },
+  {
+    "title": "The Window Seat",
+    "image": "assets/episodes/ep01/concept-art/commons.png",
+    "alt": "The breakfast crowd fills the Commons. Light from a simulated city skyline falls across an empty green booth for two.",
+    "caption": "Jay asks Priya to save him a seat at lunch. “Window seat. Don’t be late.”"
+  },
+  {
+    "title": "The Blinds Are Up",
+    "image": "assets/episodes/ep01/concept-art/observation-gallery.png",
+    "alt": "A brass lamp lights the empty gallery. Through the glass, Dr. Voss clutches her arm beside a toppled stool in Lab B.",
+    "caption": "When Jay gets back from his rounds, he can see all the way into Lab B."
+  },
+  {
+    "title": "I’ll Drink It Cold",
+    "image": "assets/episodes/ep01/concept-art/medical-bay.png",
+    "alt": "Priya sits on the edge of a bed beyond the security window. Her green cardigan hangs on a chair beside a full cup of coffee.",
+    "caption": "Priya made coffee for Tomas before the lockdown. It’s still on the counter."
+  },
+  {
+    "title": "Docking Ring Walk",
+    "image": "assets/episodes/ep01/concept-art/transfer.webp",
+    "alt": "Warm lamps and a painted yellow line lead from the ocean windows around the bend to the Commons.",
+    "caption": "The crew gets one last look into the trench before breakfast."
+  },
+  {
+    "title": "Hydroponics",
+    "image": "assets/episodes/ep01/concept-art/hydroponics.webp",
+    "alt": "The grow hall, wash vestibule, seed lab, nutrient tanks and storeroom berth.",
+    "caption": "A shift under artificial sunlight starts with a wash and ends between the seed trays."
+  },
+  {
+    "title": "Dive Bay",
+    "image": "assets/episodes/ep01/concept-art/dive-bay.webp",
+    "alt": "The launch hall, wet vestibule, ROV workshop, maintenance corridor and sample store.",
+    "caption": "An early study of the launch well. The finished station keeps the trunk sealed."
+  },
+  {
+    "title": "TAG",
+    "image": "assets/episodes/ep01/concept-art/tag.webp",
+    "alt": "A boardroom, reception desk, open office, private office and security booth.",
+    "caption": "The best view on the station belongs to the people who sign the cheques."
+  },
+  {
+    "title": "Behind the Pressure Door",
+    "image": "assets/episodes/ep01/concept-art/emergency.webp",
+    "alt": "Lab shower, pressure hall, supply shelves and an empty operating theatre.",
+    "caption": "The emergency route traces the steps of an interrupted shift."
+  },
+  {
+    "title": "The Lower Works",
+    "image": "assets/episodes/ep01/concept-art/engineering.webp",
+    "alt": "Flooded tunnel, sump pumps and a turbine crane.",
+    "caption": "The water rises past the tunnel markings. Beyond the sump, two pumps and a turbine crane wait for power."
+  },
+  {
+    "title": "The Crossing",
+    "image": "assets/episodes/ep01/concept-art/departure.webp",
+    "alt": "Platform A, the pressure tunnel and the sealed upper deck passage.",
+    "caption": "The last stretch of the line runs outside the station."
+  },
+  {
+    "title": "The Terminal",
+    "image": "assets/episodes/ep01/concept-art/arrival.webp",
+    "alt": "The arrival platform, brass sunburst clock and dispatch office.",
+    "caption": "At the far end of the line, the clock is still keeping time."
+  }
+]

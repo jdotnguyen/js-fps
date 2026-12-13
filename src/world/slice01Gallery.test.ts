@@ -35,6 +35,15 @@ test('the black tint is a true blackout (the Lab B escape): no ambient, no glow;
     assert.ok(level.tintRoomLights(id, 'black'));
     assert.equal(room(id).ambient.intensity, 0, `${id} ambient`);
     for (const l of level.roomLights(id)) for (const e of l.light.emissives) assert.equal(e.emissive.getHex(), 0, `${id} ${l.kind} glow`);
+    // The controller can be dark while a static clone of its diffuser still glows.
+    const visible = new Set<THREE.Material>();
+    level.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) visible.add(o.material);
+    });
+    for (const l of level.roomLights(id)) {
+      if (l.kind !== 'ceiling') continue;
+      assert.ok(l.light.emissives.some((e) => visible.has(e)), `${id} ceiling controller drives the rendered panel`);
+    }
     assert.ok(level.tintRoomLights(id, 'emergency'));
     assert.equal(room(id).ambient.intensity, AMBIENT.emergency.intensity, `${id} back to the red`);
     assert.ok(level.tintRoomLights(id, 'none'));
@@ -75,16 +84,14 @@ const r03Slots = (): Array<{ kind: string; claimed: boolean; x: number }> =>
 test('R03 light slots: six ceilings, then the west lamp and the east pair; every fixture is claimed (no dead diffusers)', () => {
   const slots = r03Slots();
   assert.deepEqual(slots.map((s) => s.kind), ['ceiling', 'ceiling', 'ceiling', 'ceiling', 'ceiling', 'ceiling', 'pendant', 'pendant', 'pendant']);
-  assert.deepEqual(slots.slice(6).map((s) => s.x), [3.9, 11.55, 12.45], 'lamp over the console, pair over the coffee table');
+  assert.ok(slots[6]!.x < 5.4 && slots.slice(7).every((s) => s.x > 10.6), 'lamps stay on their own side of the briefing stage');
   assert.ok(slots.every((s) => s.claimed), 'no dead fixture in the gallery');
-  // Lamps elsewhere (commons, admin) keep their static bulbs: apart from the gallery's, the only pendant slots in slice01
-  // are the Armory's rack light over the shotgun rack and R08's two under-shelf cyan light strips (security-medbay).
-  const elsewhere = level.debug.slots.filter((s) => s.kind === 'pendant' && !(s.pos.x > 2 && s.pos.x < 14 && s.pos.z > 14 && s.pos.z < 22));
-  assert.deepEqual(
-    elsewhere.map((s) => [Math.round(s.pos.x * 100) / 100, Math.round(s.pos.z * 100) / 100]),
-    [[8.8, 40], [-1.45, 53.39], [2, 53.39]],
-  );
-  assert.ok(elsewhere.every((s) => s.claimed), 'every non-gallery pendant slot is claimed');
+});
+
+test('every pendant socket in the station has an authored light', () => {
+  // The rounds and emergency wings use this socket for work lights as well as hanging lamps.
+  const unused = level.debug.slots.filter((s) => s.kind === 'pendant' && !s.claimed);
+  assert.deepEqual(unused.map((s) => s.pos.toArray()), [], 'unclaimed pendant sockets');
 });
 
 // render-lighting spec (fidelity-first-rendering): every R03 fixture is a real light. On Low the 12 fill lights go to

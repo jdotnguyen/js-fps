@@ -236,7 +236,16 @@
       "params": {
         "id": "pa_office"
       }
-    }
+    },
+    { "kit": "tag_ceiling_raft", "pos": [40, 0, 4] },
+    { "kit": "tag_ceiling_raft", "pos": [48, 0, 4] },
+    { "kit": "tag_ceiling_raft", "pos": [44, 0, 8] },
+    { "kit": "tag_terminal_trim", "pos": [40.6, 0, 3.2], "rot": 180 },
+    { "kit": "tag_terminal_trim", "pos": [46.8, 0, 3.2], "rot": 180 },
+    { "kit": "tag_terminal_trim", "pos": [41.6, 0, 7.4], "rot": 180 },
+    { "kit": "tag_terminal_trim", "pos": [45.6, 0, 7.4], "rot": 180 },
+    { "kit": "hanging_plant", "pos": [39.15, 0, 5.67], "params": { "drop": 0.62, "pot": "dark" } },
+    { "kit": "hanging_plant", "pos": [48.85, 0, 5.65], "params": { "drop": 0.63, "pot": "dark" } }
   ],
   "lights": [
     {
@@ -262,7 +271,7 @@
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#ffebd0",
+      "color": "#ffce92",
       "intensity": 14,
       "range": 13,
       "shaft": 0.01,

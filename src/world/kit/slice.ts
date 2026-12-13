@@ -23,6 +23,12 @@ import { AoMergeBuilder } from './merge.ts';
 import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
 import { addDockSub } from './dockSub.ts';
+import { amberPendant } from './commonsHall.ts';
+import { breakfastFinish, diningGroup, loungeSeat, readingShelf, windowBooth } from './commonsBreakfast.ts';
+import { finishWardCart } from './wardCart.ts';
+import { breakfastPass, galleyCounter } from './commonsGalley.ts';
+import { addArrivalPassage, addPassengerBerth } from './halcyon.ts';
+import { arrivalsBooth, arrivalsConsole, arrivalsFrame, arrivalsRail, arrivalsTrays, detectorCase } from './arrivalsBooth.ts';
 import { bloodTextureMaterial } from './transit.ts';
 import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, numParam, strParam, swingAngle, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams, type SoundLoopSlot } from './types.ts';
 
@@ -614,6 +620,7 @@ const GEN: Record<string, Gen> = {
 
   kitchen_counter(p, rng, m, pb) {
     const w = numParam(p, 'width', 4);
+    if (boolParam(p, 'breakfast', false)) return galleyCounter(pb, m, w);
     const d = 0.64;
     const h = 0.92;
     pb.add(slab(w, h - 0.12, d - 0.06), MAT.plastic(), at(0, (h - 0.12) / 2 + 0.1, 0.03));
@@ -683,6 +690,10 @@ const GEN: Record<string, Gen> = {
 
   // ---------------------------------------------------------------- the supply sub (intro-sequence spec)
 
+  arrival_passage(_p, _rng, m, pb) {
+    addArrivalPassage(pb, m);
+  },
+
   supply_sub(p, _rng, m, pb) {
     // Origin is the docked centre of the hull, outside the dock window. Long axis on X.
     const group = new THREE.Group();
@@ -693,6 +704,8 @@ const GEN: Record<string, Gen> = {
     const L = kilo ? SUB_LENGTH : 9;
     const berthX = boolParam(p, 'alignBow', false) ? -L / 2 : 0;
     const R = kilo ? SUB_RADIUS : 1.35;
+    const portX = p['passengerPortX'];
+    const passenger = typeof portX === 'number';
     const sailTop = kilo ? SUB_SAIL_TOP : R + 1.25;
     const K = kilo ? SUB_SCALE : 1; // lights and beams scale with the hull
     // A bigger hull stays the same distance from the window by moving out by the extra radius.
@@ -718,22 +731,22 @@ const GEN: Record<string, Gen> = {
       group.add(mb.build('supply_sub:hull', null));
     }
     // Lights: headlamps, beams, running lights. Beams tilt down far enough to reach the seabed below R01.
-    const LAMP_TILT = 0.36;
+    const LAMP_TILT = passenger ? 0.28 : 0.36;
     const LAMP_OUTER = 0.25;
     const BEAM_LENGTH = 11.5 * K;
     const lamp = fixtureMaterial(0xfff1d0, 7);
     const red = fixtureMaterial(0xff2a1a, 3.5);
     const green = fixtureMaterial(0x2aff7a, 3.5);
-    const beamMat = createExteriorBeamMaterial(1, 0.28);
+    const beamMat = createExteriorBeamMaterial(1, passenger ? 0.21 : 0.28);
     // Both headlamps in one mesh and both beams in another (draw calls).
     const heads: THREE.BufferGeometry[] = [];
     const beams: THREE.BufferGeometry[] = [];
     // Lamps sit on the bow flanks: slightly back on the tapered GLB bow, spaced so both twin beams read cleanly.
-    const lampX = kilo ? L / 2 - 2.1 * K : L / 2 - 0.9;
-    const lampY = kilo ? 0.15 * K : -0.35;
-    const lampZ = kilo ? 0.68 * K : 0.75;
+    const lampX = kilo ? L / 2 - (passenger ? 0.92 : 2.1) * K : L / 2 - 0.9;
+    const lampY = kilo || passenger ? 0.15 * K : -0.35;
+    const lampZ = passenger ? 0.94 : kilo ? 0.68 * K : 0.75;
     for (const s of [-1, 1]) {
-      const tilt = LAMP_TILT + s * 0.05;
+      const tilt = LAMP_TILT + s * (passenger ? 0.095 : 0.05);
       const yaw = s * 0.08;
       const dir = new THREE.Vector3(Math.cos(tilt) * Math.cos(yaw), -Math.sin(tilt), Math.cos(tilt) * Math.sin(yaw)).normalize();
       heads.push(new THREE.SphereGeometry(0.13 * K, 12, 8).translate(lampX, lampY, s * lampZ));
@@ -766,14 +779,21 @@ const GEN: Record<string, Gen> = {
     // Everything scales with the hull (K); the arms stand a fixed 0.5 m off its centreline radius so
     // their scaled-up heads still land on the flanks, and the whole cradle follows the hull's standoff.
     const off = R + 0.5;
+    // The passenger berth grips below the waterline stripe, clear of the cabin and socket.
+    const armHeight = (passenger ? 1.86 : 2.9) * K;
     for (const s of [-1, 1]) {
       for (const x of [-2, 2]) {
         const arm = new THREE.Group();
         arm.position.set(x * K, -2.2 * K, -standoff + s * off);
         arm.userData['side'] = s;
         const amb = new AoMergeBuilder();
-        amb.add(rounded(0.34 * K, 2.9 * K, 0.34 * K, 0.04 * K), m.steel, at(0, 1.45 * K, 0));
-        amb.add(rounded(0.7 * K, 0.3 * K, 0.4 * K, 0.05 * K), m.hazardClean, at(0, 2.9 * K, -s * 0.4 * K));
+        amb.add(rounded(0.34 * K, armHeight, 0.34 * K, 0.04 * K), m.steel, at(0, armHeight / 2, 0));
+        amb.add(rounded(0.7 * K, 0.3 * K, 0.4 * K, 0.05 * K), m.hazardClean, at(0, armHeight, -s * 0.4 * K));
+        if (passenger) {
+          amb.add(cylinderBetween(V(0, armHeight, 0), V(0, armHeight, -s * 0.42 * K), 0.12 * K, 12), m.steelBrushed);
+          amb.add(cylinderBetween(V(-0.2, armHeight, 0), V(0.2, armHeight, 0), 0.175, 16), m.hazardClean);
+          amb.add(cylinderBetween(V(-0.215, armHeight, 0), V(0.215, armHeight, 0), 0.11, 12), m.steelDark);
+        }
         amb.add(cylinderBetween(V(-0.25 * K, 0, 0), V(0.25 * K, 0, 0), 0.2 * K, 12), m.steel);
         arm.add(amb.build('supply_sub:arm', null));
         arms.push(arm);
@@ -788,6 +808,16 @@ const GEN: Record<string, Gen> = {
     pb.add(slab(0.5 * K, 0.3 * K, boomLen), m.paintDark, at(berthX - 0.1 * K, -2.45 * K, nearZ + boomLen / 2));
     const root = new THREE.Group();
     root.position.x = berthX;
+    const setCollar = passenger ? addPassengerBerth(m, root, group, portX, R, L) : null;
+    if (passenger) {
+      // A broad inspection light above the first pane catches the roof and stripe.
+      // The window floodlights are aimed more steeply, at the seabed.
+      const wash = new THREE.Object3D();
+      wash.name = 'exterior-lamp';
+      wash.position.set(1.35, 2.42, 6.35);
+      wash.userData['exteriorLamp'] = { dir: [0.18, -0.33, -0.927], color: 0xa4d6ff, intensity: 7, range: 16, inner: 0.67, outer: 1.17 };
+      root.add(wash);
+    }
     exteriorize(group); // the hull is lit by lamps and fogged like the rest of the exterior
     root.add(group, ...arms);
     pb.dynamic(root);
@@ -795,22 +825,25 @@ const GEN: Record<string, Gen> = {
     // Animation: away (hidden) -> rising from the dark -> docked with the clamps closed.
     const docked = strParam(p, 'state', 'away') === 'docked';
     const dur = numParam(p, 'dockTime', 14);
-    let now = 0;
+    let now: number | null = null;
     let start: number | null = null;
+    let progress = docked ? 1 : 0;
     let mode: 'away' | 'docking' | 'docked' | 'leaving' = docked ? 'docked' : 'away';
     const place = (k: number): void => {
       // k: 0 far out along the dock axis -> 1 docked. The hull slides in on X only (clear of the
       // truss poles and the open clamps), arrives with 2 s to spare, then the clamps close and it settles.
-      const t = Math.min(1, Math.max(0, k)) * dur;
+      progress = THREE.MathUtils.clamp(k, 0, 1);
+      const t = progress * dur;
       const a = Math.min(1, t / Math.max(0.1, dur - 2));
       const e = 1 - Math.pow(1 - a, 3);
       const clamp = Math.min(1, Math.max(0, (t - (dur - 2)) / 2));
+      setCollar?.(clamp);
       group.position.set(-(26 + (L - 9) / 2) * (1 - e), -0.1 * (1 - e) - 0.07 * Math.sin(clamp * PI), -standoff);
       group.rotation.z = 0.02 * (1 - e);
       for (const a2 of arms) a2.rotation.x = (a2.userData['side'] as number) * (1 - clamp) * 0.9;
       group.visible = k > 0.001;
     };
-    place(docked ? 1 : 0);
+    place(progress);
     pb.tick((t) => {
       now = t;
       beamMat.uniforms['uTime']!.value = t;
@@ -825,25 +858,26 @@ const GEN: Record<string, Gen> = {
       }
     });
     pb.on('intro:sub_dock', () => {
-      if (mode === 'docked') return;
+      if (mode === 'docked' || mode === 'docking') return;
       mode = 'docking';
-      start = now || null;
+      start = now === null ? null : now - progress * dur;
     });
-    pb.on('intro:sub_docked', () => {
+    const snapDocked = (): void => {
       mode = 'docked';
+      start = null;
       place(1);
-    });
-    // A skipped intro ends with the sub docked.
+    };
+    pb.on('intro:sub_docked', snapDocked);
+    // A skip can precede the first approach cue. Cancellation is not a skip.
     pb.on('sequence:ended', (e) => {
-      if ((e as { id?: string } | undefined)?.id === 'intro_shift_change' && mode !== 'away') {
-        mode = 'docked';
-        place(1);
-      }
+      const end = e as { id?: string; skipped?: boolean; cancelled?: boolean } | undefined;
+      if (end?.id !== 'intro_shift_change' || end.cancelled) return;
+      if (mode === 'docking' || (mode === 'away' && passenger && end.skipped)) snapDocked();
     });
     pb.on('sub:leave', () => {
-      if (mode === 'away') return;
+      if (mode === 'away' || mode === 'leaving') return;
       mode = 'leaving';
-      start = now || null;
+      start = now === null ? null : now - (1 - progress) * dur;
     });
   },
 
@@ -1441,7 +1475,7 @@ const GEN: Record<string, Gen> = {
   },
 
   /** Stainless wall-mounted hand-wash sink, soap/towel dispensers & biosecurity protocol sign (back on +Z, front faces -Z). */
-  bio_wash_station(_p, _rng, m, pb) {
+  bio_wash_station(p, _rng, m, pb) {
     const w = 0.85;
     const d = 0.46;
     const h = 0.88;
@@ -1457,7 +1491,8 @@ const GEN: Record<string, Gen> = {
     pb.add(rounded(0.28, 0.34, 0.13, 0.015), m.steelBrushed, at(0.24, h + 0.52, d / 2 - 0.08));
     pb.add(slab(0.2, 0.04, 0.02), MAT.paper(), at(0.24, h + 0.34, d / 2 - 0.08));
     // Biosecurity protocol sign above the sink.
-    const sign = screenPlane(bioSignMat(), 0.72, 0.42, 0, 1.72, d / 2 - 0.02);
+    const ward = boolParam(p, 'ward', false);
+    const sign = screenPlane(ward ? wardSignMat() : bioSignMat(), 0.72, 0.42, 0, ward ? 1.88 : 1.72, d / 2 - 0.02);
     pb.dynamic(sign);
     pb.solid(-w / 2, 0, -d / 2, w / 2, h + 0.02, d / 2, 'metal');
   },
@@ -2365,7 +2400,8 @@ const GEN: Record<string, Gen> = {
     const papers = Math.round(numParam(p, 'papers', 3));
     const pmats = [MAT.paper(), MAT.paperBlue(), MAT.paper()];
     for (let i = 0; i < papers; i++) pb.add(slab(0.21, 0.003 + i * 0.002, 0.297), pmats[i % 3]!, at(rng.range(-w / 2 + 0.25, w / 2 - 0.25), 0.777 + i * 0.003, rng.range(-0.25, 0.05), 0, rng.range(-0.5, 0.5), 0));
-    if (rng.chance(0.6)) mugAt(pb, rng.pick([MAT.ceramic(), MAT.ceramicTeal(), MAT.ceramicRed()]), w / 2 - 0.2, 0.775, -0.2, rng.range(0, 6));
+    if (boolParam(p, 'arrivals', false)) arrivalsConsole(pb, m);
+    else if (rng.chance(0.6)) mugAt(pb, rng.pick([MAT.ceramic(), MAT.ceramicTeal(), MAT.ceramicRed()]), w / 2 - 0.2, 0.775, -0.2, rng.range(0, 6));
     if (exec) {
       pb.add(lathe([[0, 0], [0.08, 0], [0.02, 0.02], [0.012, 0.4], [0, 0.4]], 12), metal, at(-w / 2 + 0.2, 0.775, 0.2));
       pb.add(new THREE.ConeGeometry(0.12, 0.14, 14, 1, true), MAT.woodDark(), at(-w / 2 + 0.2, 1.2, 0.2));
@@ -2376,6 +2412,7 @@ const GEN: Record<string, Gen> = {
 
   sofa(p, _rng, _m, pb) {
     const w = numParam(p, 'width', 2);
+    if (boolParam(p, 'breakfast', false)) return loungeSeat(pb, _m, w);
     const mat = strParam(p, 'tone', 'cool') === 'warm' ? MAT.fabricWarm() : MAT.fabric();
     pb.add(rounded(w, 0.4, 0.85, 0.06), mat, at(0, 0.2, 0));
     pb.add(rounded(w, 0.5, 0.2, 0.06), mat, at(0, 0.6, 0.33));
@@ -2415,7 +2452,8 @@ const GEN: Record<string, Gen> = {
     const w = numParam(p, 'width', 1.4);
     const d = numParam(p, 'depth', 0.7);
     const h = 0.44;
-    pb.add(rounded(w, 0.05, d, 0.015), MAT.woodLight(), at(0, h - 0.025, 0));
+    const top = boolParam(p, 'breakfast', false) ? breakfastFinish(m).timber : MAT.woodLight();
+    pb.add(rounded(w, 0.05, d, 0.015), top, at(0, h - 0.025, 0));
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         pb.add(cylinderBetween(V(sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08)), V(sx * (w / 2 - 0.08), h - 0.05, sz * (d / 2 - 0.08)), 0.022, 8), m.steel);
@@ -2503,6 +2541,10 @@ const GEN: Record<string, Gen> = {
 
   // ---------------------------------------------------------------- dock checkpoint (dock-checkpoint spec)
 
+  arrivals_booth(_p, _rng, m, pb) {
+    arrivalsBooth(pb, m);
+  },
+
   /**
    * Walk-through metal detector arch. The clear opening (`opening`, default 1.0 m) runs across local X;
    * people walk through along Z. The header's light bar idles dim amber; `detector:scan`
@@ -2512,28 +2554,33 @@ const GEN: Record<string, Gen> = {
     const id = strParam(p, 'id', 'arch');
     const open = Math.max(0.9, numParam(p, 'opening', 1.0));
     const h = 2.2;
-    const pw = 0.16;
-    const d = 0.55;
+    const arrivals = boolParam(p, 'arrivals', false);
+    const pw = arrivals ? 0.125 : 0.16;
+    const d = arrivals ? 0.17 : 0.55;
     const px = open / 2 + pw / 2;
     for (const s of [-1, 1]) {
+      pb.solid(s * px - pw / 2, 0, -d / 2, s * px + pw / 2, h, d / 2, 'metal');
+      if (arrivals) continue;
       pb.add(rounded(pw, h, d, 0.03), m.steelBrushed, at(s * px, h / 2, 0));
       pb.add(rounded(pw + 0.03, 0.1, d + 0.05, 0.02), m.steelDark, at(s * px, 0.05, 0));
       // Sensor strip down each inner face.
       pb.add(slab(0.01, h - 0.5, 0.05), m.steelDark, at(s * (open / 2 + 0.003), h / 2 + 0.05, 0));
-      pb.solid(s * px - pw / 2, 0, -d / 2, s * px + pw / 2, h, d / 2, 'metal');
     }
     const hw = open + pw * 2;
-    pb.add(rounded(hw, 0.24, d, 0.03), m.steelDark, at(0, h + 0.12, 0));
-    pb.add(slab(hw - 0.08, 0.03, d + 0.01), m.steelBrushed, at(0, h + 0.012, 0));
-    pb.solid(-hw / 2, h, -d / 2, hw / 2, h + 0.24, d / 2, 'metal');
-    // Small status panel on the station-side face (+Z face is the exit side).
-    pb.add(rounded(0.22, 0.14, 0.03, 0.01), m.steelDark, at(px, 1.45, d / 2 + 0.01));
-    pb.add(slab(0.16, 0.08, 0.005), glow('detector-panel', 0x4fd6d0, 1.2), at(px, 1.45, d / 2 + 0.027));
+    if (arrivals) detectorCase(pb, m, h, pw, d, px);
+    else {
+      pb.add(rounded(hw, 0.24, d, 0.03), m.steelDark, at(0, h + 0.12, 0));
+      pb.add(slab(hw - 0.08, 0.03, d + 0.01), m.steelBrushed, at(0, h + 0.012, 0));
+      // Small status panel on the station-side face (+Z face is the exit side).
+      pb.add(rounded(0.22, 0.14, 0.03, 0.01), m.steelDark, at(px, 1.45, d / 2 + 0.01));
+      pb.add(slab(0.16, 0.08, 0.005), glow('detector-panel', 0x4fd6d0, 1.2), at(px, 1.45, d / 2 + 0.027));
+    }
+    pb.solid(-hw / 2, h, -d / 2, hw / 2, h + (arrivals ? 0.18 : 0.24), d / 2, 'metal');
 
     const bar = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: DETECTOR_IDLE, emissiveIntensity: 0.5, roughness: 0.4 });
     bar.name = 'detector-bar';
-    const barMesh = new THREE.Mesh(new THREE.BoxGeometry(open * 0.8, 0.05, d + 0.02), bar);
-    barMesh.position.set(0, h + 0.13, 0);
+    const barMesh = new THREE.Mesh(new THREE.BoxGeometry(open * (arrivals ? 0.42 : 0.8), 0.05, d + 0.02), bar);
+    barMesh.position.set(0, h + (arrivals ? 0.09 : 0.13), 0);
     barMesh.name = `detector:${id}`;
     pb.dynamic(barMesh);
     let state: 'idle' | 'pass' | 'alarm' = 'idle';
@@ -2565,6 +2612,7 @@ const GEN: Record<string, Gen> = {
   /** Waist-high barrier rail along local X (`length`, default 1.5 m; `height`, default 1.0 m), posts about every metre. */
   rail(p, _rng, m, pb) {
     const len = numParam(p, 'length', 1.5);
+    if (boolParam(p, 'arrivals', false)) return arrivalsRail(pb, m, len, false);
     const h = Math.min(1.2, numParam(p, 'height', 1.0));
     const posts = Math.max(2, Math.ceil(len / 1.0) + 1);
     for (let i = 0; i < posts; i++) {
@@ -2581,6 +2629,7 @@ const GEN: Record<string, Gen> = {
   /** A closed staff gate across local X (`width`, default 1.2 m). Decoration only: it never opens (design.md Â§4). */
   staff_gate(p, _rng, m, pb) {
     const w = numParam(p, 'width', 1.2);
+    if (boolParam(p, 'arrivals', false)) return arrivalsRail(pb, m, w, true);
     const h = 1.0;
     for (const s of [-1, 1]) {
       pb.add(rounded(0.09, h + 0.05, 0.09, 0.02), m.steelDark, at(s * (w / 2 - 0.045), (h + 0.05) / 2, 0));
@@ -2599,6 +2648,7 @@ const GEN: Record<string, Gen> = {
 
   /** Inspection tray table on the arrivals side of the detector, with a few grey trays. */
   tray_table(_p, rng, m, pb) {
+    if (boolParam(_p, 'arrivals', false)) return arrivalsTrays(pb, m);
     const w = 0.9;
     const d = 0.5;
     const h = 0.82;
@@ -2637,6 +2687,7 @@ const GEN: Record<string, Gen> = {
     const y0 = numParam(p, 'y', 1.25);
     const W = tw * 3 + gap * 4;
     const H = th * 2 + gap * 3;
+    if (boolParam(p, 'arrivals', false)) arrivalsFrame(pb, m, W, H, y0);
     pb.add(rounded(W, H, 0.1, 0.02), m.steelDark, at(0, y0 + H / 2, -0.05));
     pb.add(slab(W - 0.1, 0.02, 0.06), m.steelBrushed, at(0, y0 + 0.02, -0.11));
     const tile = (i: number): [number, number] => [-W / 2 + gap + tw / 2 + (i % 3) * (tw + gap), y0 + H - gap - th / 2 - Math.floor(i / 3) * (th + gap)];
@@ -2830,6 +2881,9 @@ const GEN: Record<string, Gen> = {
 
   dining_table(p, rng, m, pb) {
     const w = numParam(p, 'width', 1.8);
+    if (boolParam(p, 'breakfast', false)) {
+      return diningGroup(pb, m, rng, w, numParam(p, 'seats', 6), numParam(p, 'mugs', 1), mugAt, boolParam(p, 'round', false));
+    }
     const d = 0.9;
     pb.add(rounded(w, 0.05, d, 0.015), MAT.woodLight(), at(0, 0.74, 0));
     for (const x of [-w / 2 + 0.25, w / 2 - 0.25]) {
@@ -2943,6 +2997,7 @@ const GEN: Record<string, Gen> = {
       pb.add(lathe([[0, 0], [0.12, 0], [0.14, 0.06], [0, 0.06]], 14), m.steel, at(w / 4, 0.29, 0));
     }
     // Collision: the tray (its top face exactly at `top`), the lips, the shelf (top face at `shelf`) and the posts.
+    if (boolParam(p, 'wardTrim', false)) finishWardCart(pb, m, w, d, top, shelf);
     const lip = INSTRUMENT_CART.lip;
     pb.solid(-w / 2, top - 0.025, -d / 2, w / 2, top, d / 2, 'metal');
     pb.solid(-w / 2, top, -d / 2, w / 2, top + lip, -d / 2 + 0.016, 'metal');
@@ -2958,6 +3013,11 @@ const GEN: Record<string, Gen> = {
   /** Hot food line: steel body, teal fascia, recessed hot wells with food, sloped sneeze guard, heat lamps, tray slide on the customer (-Z) side. */
   servery(p, rng, m, pb) {
     const w = numParam(p, 'width', 3.6);
+    if (boolParam(p, 'breakfast', false)) {
+      breakfastPass(pb, m, rng, w, numParam(p, 'pans', 5));
+      steamPlume(pb, rng, { x: 0.45, y: 1.01, width: w - 1.18, depth: 0.36, height: 0.48, count: 38, opacity: 0.16, size: 0.16 });
+      return;
+    }
     const d = 0.78;
     const h = 0.9;
     pb.add(slab(w, h - 0.1, d - 0.08), m.steel, at(0, (h - 0.1) / 2 + 0.1, 0.02));
@@ -3422,6 +3482,10 @@ const GEN: Record<string, Gen> = {
     const y = ceil - drop;
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * gap;
+      if (p['shade'] === 'amber' && !slotted && !swayAmp) {
+        amberPendant(pb, m, x, y, ceil);
+        continue;
+      }
       if (swayAmp > 0) {
         // The mount stays on the ceiling; cable, cap, shade (and a static bulb) hang from a pivot at its foot.
         const top = ceil - 0.04;
@@ -3459,20 +3523,27 @@ const GEN: Record<string, Gen> = {
     }
   },
 
+  commons_booth(_p, _rng, m, pb) {
+    windowBooth(pb, m, mugAt);
+  },
+
   /** High bar ledge with stools on the -Z side; the back can sit against a wall or a planter. */
   bar_counter(p, rng, m, pb) {
     const w = numParam(p, 'width', 3);
     const d = 0.44;
     const h = 1.06;
-    pb.add(rounded(w, 0.05, d, 0.012), MAT.woodLight(), at(0, h - 0.025, 0));
+    const breakfast = boolParam(p, 'breakfast', false) ? breakfastFinish(m) : null;
+    pb.add(rounded(w, 0.05, d, 0.012), breakfast?.timber ?? MAT.woodLight(), at(0, h - 0.025, 0));
     pb.add(slab(w - 0.04, h - 0.05, 0.04), MAT.tealGloss(), at(0, (h - 0.05) / 2, d / 2 - 0.06));
     for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) pb.add(slab(0.05, h - 0.05, d - 0.06), m.steel, at(x, (h - 0.05) / 2, 0.02));
     pb.add(cylinderBetween(V(-w / 2 + 0.1, 0.24, -0.02), V(w / 2 - 0.1, 0.24, -0.02), 0.022, 10), m.steel);
     const stools = Math.max(1, Math.round(numParam(p, 'stools', Math.floor(w / 0.72))));
     for (let i = 0; i < stools; i++) {
-      const x = -w / 2 + (w / stools) * (i + 0.5) + rng.range(-0.04, 0.04);
-      const z = -d / 2 - 0.3 + rng.range(-0.04, 0.04);
-      pb.add(new THREE.CylinderGeometry(0.19, 0.18, 0.07, 16), MAT.fabricWarm(), at(x, 0.76, z));
+      // Move the spare end stool to the other end so the two occupied spots retain their IDs.
+      const x = breakfast ? w / 2 - 0.55 - 0.68 * ((stools - 2 - i + stools) % stools)
+        : -w / 2 + (w / stools) * (i + 0.5) + rng.range(-0.04, 0.04);
+      const z = -d / 2 - 0.3 + (breakfast ? 0 : rng.range(-0.04, 0.04));
+      pb.add(new THREE.CylinderGeometry(0.19, 0.18, 0.07, 16), breakfast?.olive ?? MAT.fabricWarm(), at(x, 0.76, z));
       pb.add(cylinderBetween(V(x, 0.02, z), V(x, 0.73, z), 0.025, 8), m.steel);
       pb.add(new THREE.TorusGeometry(0.16, 0.012, 6, 18), m.steel, at(x, 0.3, z, PI / 2, 0, 0));
       pb.add(new THREE.CylinderGeometry(0.2, 0.22, 0.025, 16), m.steel, at(x, 0.012, z));
@@ -3519,6 +3590,8 @@ const GEN: Record<string, Gen> = {
   /** Long planter trough (room divider): dark wood box, steel rim, mixed greens. */
   planter(p, rng, m, pb) {
     const w = numParam(p, 'width', 2.4);
+    const library = boolParam(p, 'library', false);
+    if (library) readingShelf(pb, m, w / 2 + 0.76, rng.fork('shelf'));
     const d = 0.5;
     const h = numParam(p, 'height', 0.7);
     pb.add(rounded(w, h, d, 0.02), MAT.woodDark(), at(0, h / 2, 0));
@@ -3529,6 +3602,13 @@ const GEN: Record<string, Gen> = {
     const n = Math.max(2, Math.round(w / 0.45));
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + (w / n) * (i + 0.5) + rng.range(-0.05, 0.05);
+      if (library) {
+        // Keep the lounge sightline open between the taller ends of the trough.
+        const height = i === 0 || i === n - 1 ? 0.75 : rng.range(0.35, 0.56);
+        rosette(pb, rng, greens, x, h, 0, 12, height, 0.12, 0.62);
+        rosette(pb, rng, greens, x, h, -0.05, 9, 0.36, 0.095, 1.18);
+        continue;
+      }
       const k = (i + Math.floor(rng.range(0, 3))) % 3;
       if (k === 0) rosette(pb, rng, greens, x, h, rng.range(-0.08, 0.08), 12, 0.5, 0.11, 1.0);
       else if (k === 1) clump(pb, rng, greens, x, h + 0.14, 0, 0.22, 4);
@@ -3552,6 +3632,24 @@ function stencilMat(text: string): THREE.MeshStandardMaterial {
     stencilCache.set(text, mat);
   }
   return mat;
+}
+
+let wardSign: THREE.MeshStandardMaterial | undefined;
+function wardSignMat(): THREE.MeshStandardMaterial {
+  return wardSign ??= paintedDecal((ctx, w, h) => {
+    ctx.fillStyle = '#f1efe3';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#dca133';
+    ctx.fillRect(0, 0, 32, h);
+    ctx.fillStyle = '#152c30';
+    ctx.font = '700 58px Arial, sans-serif';
+    ctx.fillText('MEDICAL BAY', 54, 78);
+    ctx.font = '700 108px Arial, sans-serif';
+    ctx.fillText('R08', 50, 190);
+    ctx.fillStyle = '#17564d';
+    ctx.font = '700 44px Arial, sans-serif';
+    ctx.fillText('←   SURGERY', 51, 267);
+  }, 512, 300, 'ward-directory', false);
 }
 
 let bioSignMatCache: THREE.MeshStandardMaterial | null = null;

@@ -259,14 +259,24 @@
         "id": "pa_grow",
         "serves": "R12a"
       }
-    }
+    },
+    { "kit": "grow_bridge", "pos": [44, 0, 20] },
+    { "kit": "irrigation_cabinet", "pos": [44, 0, 14.31], "rot": 180 },
+    { "kit": "grow_trellis", "pos": [41.2, 0, 17.6], "params": { "tomatoes": true } },
+    { "kit": "grow_trellis", "pos": [46.8, 0, 17.6], "params": { "tomatoes": true } },
+    { "kit": "grow_trellis", "pos": [41.2, 0, 22.4] },
+    { "kit": "grow_trellis", "pos": [46.8, 0, 22.4] },
+    { "kit": "floor_wear", "pos": [41.2, 0, 18.33], "params": { "kind": "puddle", "width": 2.6, "depth": 0.85 } },
+    { "kit": "floor_wear", "pos": [46.8, 0, 18.36], "params": { "kind": "puddle", "width": 1.8, "depth": 0.7 } },
+    { "kit": "floor_wear", "pos": [41.2, 0, 21.65], "params": { "kind": "puddle", "width": 1.95, "depth": 0.68 } },
+    { "kit": "floor_wear", "pos": [46.8, 0, 21.63], "params": { "kind": "puddle", "width": 2.7, "depth": 0.87 } }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#f0f7f2",
-      "intensity": 13,
+      "color": "#ffbb6a",
+      "intensity": 19,
       "range": 12,
       "shaft": 0.03,
       "shadow": true
@@ -274,8 +284,8 @@
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#edf5ff",
-      "intensity": 12,
+      "color": "#ffbd84",
+      "intensity": 18,
       "range": 12,
       "shaft": 0.025,
       "shadow": true
@@ -283,8 +293,8 @@
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#edf5ff",
-      "intensity": 12,
+      "color": "#ffcf87",
+      "intensity": 18,
       "range": 12,
       "shaft": 0.025,
       "shadow": true
@@ -292,12 +302,14 @@
     {
       "slot": 3,
       "pattern": "steady",
-      "color": "#f2f8f4",
-      "intensity": 13,
+      "color": "#ffc378",
+      "intensity": 18,
       "range": 12,
       "shaft": 0.03,
       "shadow": true
-    }
+    },
+    { "slot": "pendant", "pattern": "steady", "color": "#ff438f", "intensity": 9, "range": 6, "shadow": true },
+    { "slot": "pendant", "pattern": "steady", "color": "#ff4092", "intensity": 9, "range": 6, "shadow": true }
   ],
   "triggers": [
     {

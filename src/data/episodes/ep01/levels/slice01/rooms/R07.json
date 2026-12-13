@@ -38,13 +38,25 @@
         11
       ]
     ],
+    "floor": "floor_security",
+    "ceiling": "ceiling_security",
+    "walls": ["wall_security"],
+    "wallParams": {
+      "-1,11,s": { "ward": true },
+      "0,11,s": { "ward": true, "callPanel": true }
+    },
     "wallOverride": {
       "-1,11,s": "wall_glass_partition",
-      "0,11,s": "wall_glass_partition",
-      "-1,10,w": "wall_plain"
+      "0,11,s": "wall_glass_partition"
     }
   },
   "props": [
+    { "kit": "security_portal", "pos": [0, 0, 38.25], "rot": 180, "params": { "speaker": true } },
+    { "kit": "security_portal", "pos": [5.75, 0, 40], "rot": 90 },
+    { "kit": "security_portal", "pos": [5.75, 0, 44], "rot": 90 },
+    { "kit": "security_portal", "pos": [4, 0, 45.75] },
+    { "kit": "security_dispatch", "pos": [-3.6, 0, 38.7], "rot": 180 },
+    { "kit": "security_files", "pos": [-5.75, 0, 42.6], "rot": 270 },
     {
       "kit": "glass_cracks",
       "pos": [
@@ -230,10 +242,13 @@
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#e6f0ff",
-      "intensity": 8,
-      "range": 10,
-      "shadow": true
+      "color": "#ffdfaa",
+      "backup": true,
+      "emissive": 1.25,
+      "shaft": 0,
+      "intensity": 20,
+      "range": 11,
+      "shadow": false
     },
     {
       "slot": 1,
@@ -247,7 +262,11 @@
       "slot": 2,
       "pattern": "steady",
       "color": "#e6f0ff",
-      "intensity": 8,
+      "backup": true,
+      "ownColor": true,
+      "emissive": 0.86,
+      "shaft": 0,
+      "intensity": 11,
       "range": 10,
       "shadow": true
     },

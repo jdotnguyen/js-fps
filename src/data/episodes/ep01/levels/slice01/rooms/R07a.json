@@ -110,7 +110,7 @@
       }
     },
     {
-      "kit": "storage_shelf",
+      "kit": "supply_cubbies",
       "pos": [
         7.9,
         0,
@@ -140,16 +140,16 @@
       "slot": 0,
       "pattern": "steady",
       "color": "#f4f8ff",
-      "intensity": 12,
+      "intensity": 21,
       "range": 10,
       "shaft": 0.03,
-      "emissive": 2.8,
+      "emissive": 1.9,
       "shadow": true
     },
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#fff4e0",
+      "color": "#ffd8a4",
       "intensity": 9,
       "range": 7,
       "emissive": 3,

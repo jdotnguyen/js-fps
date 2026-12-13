@@ -42,6 +42,9 @@
     }
   },
   "props": [
+    { "kit": "pressure_head", "pos": [-2, 0, 37.57] },
+    { "kit": "pressure_receiver", "pos": [1.16, 0, 34.54], "rot": 90 },
+    { "kit": "pressure_receiver", "pos": [-5.13, 0, 35.41], "rot": 270 },
     {
       "kit": "pump_skid",
       "pos": [
@@ -305,22 +308,31 @@
     {
       "slot": 0,
       "pattern": "alarm",
-      "color": "#ff2a1c",
-      "intensity": 7,
+      "color": "#ff4730",
+      "intensity": 18,
+      "ownColor": true,
+      "backupScale": 0.52,
       "shadow": true
     },
     {
       "slot": 3,
       "pattern": "alarm",
-      "color": "#ff2a1c",
-      "intensity": 6,
+      "color": "#ff3724",
+      "intensity": 19,
+      "ownColor": true,
+      "backupScale": 0.62,
       "shadow": true
     },
     {
       "slot": 4,
       "pattern": "steady",
-      "color": "#eef2f4",
-      "intensity": 9,
+      "color": "#cfe8ef",
+      "intensity": 28,
+      "range": 11,
+      "emissive": 1.9,
+      "shaft": 0.033,
+      "ownColor": true,
+      "backupScale": 0.57,
       "shadow": true
     },
     {
@@ -342,13 +354,37 @@
       "pool": false
     },
     {
-      "slot": "emergency",
-      "pattern": "off",
+      "slot": "pendant",
+      "pattern": "steady",
+      "color": "#ffcf91",
+      "intensity": 5.6,
+      "range": 5.2,
+      "emissive": 1.64,
+      "drop": 0.06,
+      "ownColor": true,
+      "backupScale": 0.64,
       "shadow": true
     },
     {
       "slot": "emergency",
       "pattern": "off",
+      "color": "#ff3922",
+      "intensity": 18,
+      "range": 10,
+      "drop": 0.24,
+      "ownColor": true,
+      "backupScale": 0.56,
+      "shadow": true
+    },
+    {
+      "slot": "emergency",
+      "pattern": "off",
+      "color": "#ff8a60",
+      "intensity": 16,
+      "range": 10,
+      "drop": 0.24,
+      "ownColor": true,
+      "backupScale": 0.48,
       "shadow": true
     }
   ],

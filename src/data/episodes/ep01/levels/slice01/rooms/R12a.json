@@ -83,13 +83,14 @@
         "width": 1.6,
         "depth": 1.2
       }
-    }
+    },
+    { "kit": "rounds_wash_hood", "pos": [36, 0, 18.3], "rot": 180 }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#f0f7f4",
+      "color": "#ffeac8",
       "intensity": 11,
       "range": 10,
       "shaft": 0.02,

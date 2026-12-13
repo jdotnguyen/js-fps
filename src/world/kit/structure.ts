@@ -6,6 +6,8 @@ import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { bolts, ceilingHousing, inFrame, panelWall, pipeRun, plainWall, wallFrame, windowWall } from './detail.ts';
 import { resolvePalette, type ResolvedPalette } from './palettes.ts';
+import { commonsCeiling, commonsFloor, commonsScreenTrim, commonsWall } from './commonsHall.ts';
+import { galleryGlassFrame } from './galleryGlass.ts';
 import { CORRIDOR_H, CORRIDOR_W, ROOM_H, TALL_WINDOW_TOP_GAP, WALL_INSET, WALL_T, PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
 /**
@@ -272,7 +274,7 @@ function corridorDef(id: string, open: Side[], trench: boolean, window: boolean)
 
 // ------------------------------------------------------------------ room tiles
 
-const height = (p: PieceParams): number => numParam(p, 'height', ROOM_H);
+export const height = (p: PieceParams): number => numParam(p, 'height', ROOM_H);
 
 function floorTile(p: PieceParams, rng: Rng, m: Materials, grate: boolean): PieceOutput {
   const pb = new PieceBuilder();
@@ -348,9 +350,14 @@ function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): Pie
   } else if (style === 'tall') {
     windowWall(pb, m, f, { ...o, head: h - TALL_WINDOW_TOP_GAP, flicker: boolParam(p, 'flicker', false) });
   } else if (style === 'screen') {
-    windowWall(pb, m, f, o, 'screen');
+    const breakfast = boolParam(p, 'breakfast', false);
+    windowWall(pb, m, f, { ...o, breakfast }, 'screen');
+    if (breakfast) commonsScreenTrim(pb, m, h);
   } else {
-    glassPartition(pb, m, f, h, pal, boolParam(p, 'oneWay', false));
+    if (boolParam(p, 'ward', false)) galleryGlassFrame(pb, m, f, h, 'ward', boolParam(p, 'callPanel', false));
+    else if (boolParam(p, 'observation', false)) galleryGlassFrame(pb, m, f, h, 'gallery', boolParam(p, 'plaque', false));
+    else partitionFrame(pb, m, f, h, pal);
+    glassPane(pb, m, f, boolParam(p, 'oneWay', false));
   }
   if (style === 'vent') wallVent(pb, m, inFrame(f, 0.9, 0.55, 0.0), pal.trim);
   if (style === 'plain' || style === 'panel' || style === 'vent') {
@@ -377,17 +384,20 @@ function mirrorGlass(): THREE.MeshStandardMaterial {
   return mirror;
 }
 
-/**
- * Glass partition. `oneWay` (wall_glass_partition param): from this piece's own room the pane is a mirror, and from the
- * room behind it plain glass; the neighbour builds its own pane on the edge, which stays clear.
- */
-function glassPartition(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: number, pal?: ResolvedPalette, oneWay = false): void {
-  const trim = pal?.trim ?? m.steel;
-  const wall = pal ? (pal.wallMain === m.woodPanel ? pal.wallMain : pal.doorSurround) : m.paintDark;
+function partitionFrame(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: number, pal: ResolvedPalette): void {
+  const trim = pal.trim;
+  const wall = pal.wallMain === m.woodPanel ? pal.wallMain : pal.doorSurround;
   pb.add(rounded(4, 0.35, 0.2, 0.02), wall, inFrame(f, 0, 0.175, -0.1));
   pb.add(rounded(4, 0.12, 0.2, 0.02), trim, inFrame(f, 0, 2.6, -0.1));
   if (h > 2.7) pb.add(slab(4, h - 2.66, 0.2), wall, inFrame(f, 0, (h + 2.66) / 2, -0.1));
   for (const x of [-1.95, -0.65, 0.65, 1.95]) pb.add(rounded(0.1, 2.3, 0.22, 0.02), trim, inFrame(f, x, 1.45, -0.1));
+}
+
+/**
+ * Glass partition. `oneWay` (wall_glass_partition param): from this piece's own room the pane is a mirror, and from the
+ * room behind it plain glass; the neighbour builds its own pane on the edge, which stays clear.
+ */
+function glassPane(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, oneWay: boolean): void {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.25), m.glass);
   glass.applyMatrix4(inFrame(f, 0, 1.475, -0.1));
   glass.renderOrder = 3;
@@ -684,7 +694,7 @@ function catwalk(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
 
 // ------------------------------------------------------------------ definitions
 
-function tile(id: string, gen: (p: PieceParams, rng: Rng, m: Materials) => PieceOutput): PieceDef {
+export function tile(id: string, gen: (p: PieceParams, rng: Rng, m: Materials) => PieceOutput): PieceDef {
   return { id, family: 'structure', footprint: [1, 1], generate: gen };
 }
 
@@ -695,6 +705,10 @@ export const STRUCTURE_PIECES: PieceDef[] = [
   corridorDef('corridor_t', ['n', 's', 'e'], false, false),
   corridorDef('corridor_end', ['n'], false, false),
   tile('floor', (p, rng, m) => floorTile(p, rng, m, false)),
+  tile('floor_commons', (_p, _rng, m) => commonsFloor(m)),
+  tile('ceiling_commons', (p, _rng, m) => commonsCeiling(p, m, height(p))),
+  tile('wall_commons', (p, _rng, m) => commonsWall(m, height(p), false)),
+  tile('commons_portal', (p, _rng, m) => commonsWall(m, height(p), true)),
   tile('floor_grate', (p, rng, m) => floorTile(p, rng, m, true)),
   tile('ceiling', (p, rng, m) => ceilingTile(p, rng, m, false)),
   tile('ceiling_pipes', (p, rng, m) => ceilingTile(p, rng, m, true)),

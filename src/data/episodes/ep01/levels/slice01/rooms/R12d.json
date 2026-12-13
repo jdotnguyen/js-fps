@@ -117,13 +117,14 @@
       "params": {
         "id": "pa_nutrients"
       }
-    }
+    },
+    { "kit": "nutrient_header", "pos": [44.7, 0, 28.9] }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#eef6f4",
+      "color": "#ffe5b8",
       "intensity": 10,
       "range": 10,
       "shaft": 0.02,

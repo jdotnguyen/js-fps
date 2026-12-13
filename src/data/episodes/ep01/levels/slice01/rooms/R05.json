@@ -42,6 +42,9 @@
     }
   },
   "props": [
+    { "kit": "decon_hoop", "pos": [-5.15, 0, 14.85], "rot": 180 },
+    { "kit": "decon_locker_surround", "pos": [-5.74, 0, 21.2], "rot": 270 },
+    { "kit": "decon_trunk", "pos": [-2.85, 0, 20] },
     {
       "kit": "emergency_shower",
       "pos": [
@@ -227,22 +230,25 @@
     {
       "slot": 0,
       "pattern": "alarm",
-      "color": "#ff2a1c",
-      "intensity": 6,
+      "color": "#ff5434",
+      "intensity": 16,
+      "emissive": 1.65,
       "shadow": true
     },
     {
       "slot": 3,
       "pattern": "steady",
-      "color": "#eef2f4",
-      "intensity": 8,
+      "color": "#d6f5ff",
+      "intensity": 18,
+      "emissive": 1.42,
+      "shaft": 0.027,
       "shadow": true
     },
     {
       "slot": 4,
       "pattern": "alarm",
       "color": "#ff2a1c",
-      "intensity": 6,
+      "intensity": 14,
       "shadow": true
     },
     {
@@ -262,6 +268,18 @@
       "pattern": "alarm",
       "color": "#ff2a1c",
       "pool": false
+    },
+    {
+      "slot": "pendant",
+      "pattern": "steady",
+      "color": "#ffd492",
+      "intensity": 3.2,
+      "range": 4.2,
+      "emissive": 1.2,
+      "drop": 0.045,
+      "ownColor": true,
+      "backupScale": 0.48,
+      "shadow": true
     },
     {
       "slot": "emergency",

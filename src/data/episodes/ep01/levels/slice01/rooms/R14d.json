@@ -200,13 +200,18 @@
       "params": {
         "id": "pa_boardroom"
       }
-    }
+    },
+    { "kit": "tag_ceiling_raft", "pos": [44, 0, -2], "params": { "board": true } },
+    { "kit": "tag_brass_mark", "pos": [49.68, 0, -1.72], "rot": 90 },
+    { "kit": "tag_window_cove", "pos": [40, 0, -5.65], "rot": 180 },
+    { "kit": "tag_window_cove", "pos": [44, 0, -5.65], "rot": 180 },
+    { "kit": "tag_window_cove", "pos": [48, 0, -5.65], "rot": 180 }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#ffebd0",
+      "color": "#ffdfb4",
       "intensity": 13,
       "range": 13,
       "shaft": 0.01,
@@ -216,7 +221,7 @@
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#ffe4be",
+      "color": "#ffc380",
       "intensity": 13,
       "range": 13,
       "shaft": 0.01,

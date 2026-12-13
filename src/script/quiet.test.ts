@@ -309,12 +309,14 @@ test('the cameraFeed action: validates, fills the host call, warns without a hos
 test('quiet_restore on a load: radio, commons changes and the drop aftermath come back from the flags; a fresh game does nothing', async () => {
   const fresh = makeGame(['quiet_restore']);
   fresh.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  assert.equal(count(fresh, 'event intro:sub_docked'), 0, 'a new game plays the approach');
   assert.equal(fresh.log.filter((e) => e.startsWith('radio') || e.startsWith('npc') || e.startsWith('light') || e.startsWith('glass')).length, 0);
   const g = makeGame(['quiet_restore']);
   Object.assign(g.host.flags, { introSeen: true, radio_place: 'commons', commons_changed_1: true, commons_changed_2: true, rounds_done: true, drop_started: true, drop_done: true });
   g.host.events.emit('game:mode', { mode: 'title' });
   assert.equal(g.log.filter((e) => e.startsWith('radio')).length, 0, 'only on playing');
   g.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  assert.equal(count(g, 'event intro:sub_docked'), 1, 'loading after shift change reconnects the berth');
   assert.equal(count(g, 'radio tag_fm_01'), 1);
   assert.ok(g.log.includes('npc npcTask dock_guard return_to_desk instant'), 'post-intro restore seats the dock guard at his desk');
   assert.equal(count(g, 'event screen:set'), 1);

@@ -47,14 +47,23 @@
         1
       ]
     ],
-    "ceiling": "ceiling_pipes",
+    "ceiling": "ceiling_dock",
+    "floor": "floor_dock",
+    "floorParams": {
+      "2,0": { "lane": true }
+    },
+    "walls": ["wall_dock"],
+    "extraPieces": [
+      { "kit": "dock_portal", "cell": [0, 0, 0] }
+    ],
     "wallOverride": {
-      "1,0,n": "wall_window",
-      "2,0,n": "wall_window",
-      "3,0,n": "wall_window"
+      "1,0,n": "wall_window_dock",
+      "2,0,n": "wall_window_dock",
+      "3,0,n": "wall_window_dock"
     },
     "wallParams": {
       "1,0,n": {
+        "depthDisplay": true,
         "flicker": true
       },
       "2,0,n": {
@@ -77,7 +86,7 @@
         0
       ],
       [
-        3,
+        2,
         0
       ],
       [
@@ -94,52 +103,23 @@
     {
       "kit": "supply_sub",
       "pos": [
-        2.5,
-        0.4,
+        3.55,
+        1.42,
         -9
       ],
       "params": {
         "state": "away",
+        "passengerPortX": -3.55,
         "dockTime": 10
       }
     },
     {
-      "kit": "half_wall",
-      "pos": [
-        5.9,
-        0,
-        1.8
-      ],
-      "params": {
-        "width": 3,
-        "height": 1.08,
-        "material": "cleanTeal"
-      }
-    },
-    {
-      "kit": "half_wall",
+      "kit": "arrivals_booth",
       "pos": [
         4.5,
         0,
-        3.78
-      ],
-      "rot": 90,
-      "params": {
-        "width": 4.15,
-        "height": 1.08,
-        "material": "cleanTeal"
-      }
-    },
-    {
-      "kit": "mug",
-      "pos": [
-        6.75,
-        1.08,
-        1.86
-      ],
-      "params": {
-        "color": "teal"
-      }
+        1.8
+      ]
     },
     {
       "kit": "office_desk",
@@ -152,7 +132,8 @@
         "width": 1.8,
         "monitor": false,
         "keyboards": 2,
-        "papers": 2,
+        "papers": 0,
+        "arrivals": true,
         "top": "panel"
       }
     },
@@ -165,6 +146,7 @@
       ],
       "params": {
         "id": "dock_post",
+        "arrivals": true,
         "camera": "CAM 02  DOCK AIRLOCK",
         "width": 1.84
       }
@@ -205,6 +187,7 @@
       "rot": 90,
       "params": {
         "id": "dock_arch",
+        "arrivals": true,
         "opening": 1.2
       }
     },
@@ -217,7 +200,8 @@
       ],
       "rot": 90,
       "params": {
-        "length": 0.3
+        "length": 0.34,
+        "arrivals": true
       }
     },
     {
@@ -229,7 +213,8 @@
       ],
       "rot": 90,
       "params": {
-        "width": 1.2
+        "width": 1.2,
+        "arrivals": true
       }
     },
     {
@@ -241,7 +226,8 @@
       ],
       "rot": 90,
       "params": {
-        "length": 0.76
+        "length": 0.76,
+        "arrivals": true
       }
     },
     {
@@ -251,7 +237,8 @@
         0,
         0.12
       ],
-      "rot": 90
+      "rot": 90,
+      "params": { "arrivals": true }
     },
     {
       "kit": "tag_poster",
@@ -371,52 +358,56 @@
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#cfe8ff",
-      "intensity": 13,
+      "color": "#ffd9a0",
+      "intensity": 7,
       "range": 12,
-      "shaft": 0.045,
-      "emissive": 2.6,
+      "drop": 0.49,
+      "shaft": 0.01,
+      "emissive": 1.1,
       "shadow": true
     },
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#d8eeff",
-      "intensity": 12,
+      "color": "#ffdfb6",
+      "intensity": 8,
       "range": 12,
-      "shaft": 0.04,
-      "emissive": 2.6,
+      "drop": 0.48,
+      "shaft": 0.008,
+      "emissive": 1.2,
       "shadow": true
     },
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#cfe8ff",
-      "intensity": 13,
+      "color": "#fff0d4",
+      "intensity": 7,
       "range": 12,
-      "shaft": 0.04,
-      "emissive": 2.6,
+      "drop": 0.48,
+      "shaft": 0.008,
+      "emissive": 0.95,
       "shadow": true
     },
     {
       "slot": 3,
       "pattern": "steady",
-      "color": "#ffddb3",
-      "intensity": 15,
+      "color": "#ffc878",
+      "intensity": 9,
       "range": 12,
       "drop": 0.45,
-      "shaft": 0.025,
-      "emissive": 2.8,
+      "shaft": 0.012,
+      "emissive": 1.2,
       "shadow": true
     },
     {
       "slot": 4,
       "pattern": "steady",
-      "color": "#ffe8cc",
-      "intensity": 13,
+      "color": "#ffdfb0",
+      "intensity": 12,
       "range": 12,
-      "shaft": 0.02,
-      "emissive": 2.5,
+      "drop": 0.47,
+      "shaft": 0.01,
+      "emissive": 1.25,
       "shadow": true
     }
   ],
@@ -585,8 +576,8 @@
     {
       "id": "sub_dock",
       "pos": [
-        2.5,
-        0.4,
+        3.55,
+        1.42,
         -9
       ]
     }

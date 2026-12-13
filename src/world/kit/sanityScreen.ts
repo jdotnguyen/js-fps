@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Materials } from '../../render/materials.ts';
 import { NOISE_GLSL } from '../../render/fx/glsl.ts';
+import { BREAKFAST_SKY } from './commonsDaylight.ts';
 import { slab } from './shapes.ts';
 import type { PieceBuilder } from './types.ts';
 
@@ -47,6 +48,9 @@ const SCREEN_FRAG = /* glsl */ `
     return vec2(dot(p, vRight), (p.y - uSillY) / uHeight);
   }
 
+  #ifdef BREAKFAST
+  ${BREAKFAST_SKY}
+  #else
   // A row of buildings: returns (inside, window light).
   vec2 skyline(vec2 q, float width, float hMin, float hMax, float seed) {
     float id = floor(q.x / width);
@@ -60,8 +64,12 @@ const SCREEN_FRAG = /* glsl */ `
     win *= step(q.y, h - 0.02);
     return vec2(inside, win);
   }
+  #endif
 
   void main() {
+    #ifdef BREAKFAST
+    vec3 col = breakfastSky();
+    #else
     vec2 far = layer(0.6);
     vec2 mid = layer(0.3);
     vec2 near = layer(0.12);
@@ -81,6 +89,7 @@ const SCREEN_FRAG = /* glsl */ `
     b = skyline(near, 0.55, 0.22, 0.9, 3.0);
     col = mix(col, mix(vec3(0.30, 0.34, 0.40), vec3(0.62, 0.72, 0.84), b.y * 0.8), b.x);
 
+    #endif
     // It is a screen: a pixel grid when seen up close, a slow scan band, darker edges.
     vec2 px = vUv * vec2(1280.0, 1080.0);
     float closeUp = 1.0 - smoothstep(0.35, 0.9, max(fwidth(px.x), fwidth(px.y)));
@@ -121,10 +130,11 @@ function cached<T extends THREE.Material>(key: string, make: () => T): T {
   return m;
 }
 
-function screenMaterial(sill: number, height: number): THREE.ShaderMaterial {
-  return cached(`screen:${sill}:${height}`, () => new THREE.ShaderMaterial({
+function screenMaterial(sill: number, height: number, breakfast: boolean): THREE.ShaderMaterial {
+  return cached(`screen:${sill}:${height}:${breakfast}`, () => new THREE.ShaderMaterial({
     name: 'sanity-screen',
-    uniforms: { uTime: screenTime, uBrightness: { value: 1.1 }, uSillY: { value: sill }, uHeight: { value: height } },
+    defines: breakfast ? { BREAKFAST: 1 } : {},
+    uniforms: { uTime: screenTime, uBrightness: { value: breakfast ? 1.36 : 1.1 }, uSillY: { value: sill }, uHeight: { value: height } },
     vertexShader: SCREEN_VERT,
     fragmentShader: SCREEN_FRAG,
     fog: false,
@@ -132,6 +142,7 @@ function screenMaterial(sill: number, height: number): THREE.ShaderMaterial {
 }
 
 export interface SanityScreenOptions {
+  breakfast?: boolean;
   length: number;
   sill: number;
   head: number;
@@ -152,9 +163,10 @@ export function sanityScreen(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o
   const yc = (o.head + o.sill) / 2;
   const pitch = (o.length - MULLION_W) / (o.mullions - 1);
   const bayW = pitch - MULLION_W + 0.04;
-  const screenMat = screenMaterial(o.sill, h);
-  const blindMat = cached('screen:blind', () => {
-    const b = new THREE.MeshStandardMaterial({ color: 0xe2ded4, roughness: 0.6, metalness: 0 });
+  const breakfast = o.breakfast === true;
+  const screenMat = screenMaterial(o.sill, h, breakfast);
+  const blindMat = cached(breakfast ? 'screen:honey' : 'screen:blind', () => {
+    const b = new THREE.MeshStandardMaterial({ color: breakfast ? 0x9b724b : 0xe2ded4, roughness: 0.6, metalness: 0 });
     b.name = 'screen-blind';
     b.userData['flat'] = true;
     return b;
@@ -170,7 +182,7 @@ export function sanityScreen(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o
     polygonOffsetFactor: -2,
     fog: false,
   }));
-  const slats = Math.floor(h / SLAT_PITCH);
+  const slats = breakfast ? 8 : Math.floor(h / SLAT_PITCH);
   for (let i = 0; i < o.mullions - 1; i++) {
     const x = -o.length / 2 + MULLION_W / 2 + pitch * (i + 0.5);
     // Static: merged per room with the other screens, so screens add no draw calls per bay.
@@ -178,10 +190,20 @@ export function sanityScreen(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o
     // Dark back towards the glass, so nothing outside sees into the room or the screen.
     pb.add(new THREE.PlaneGeometry(bayW, h), m.black, inFrame(f, x, yc, -0.025, 0, Math.PI, 0));
     for (let k = 0; k < slats; k++) {
-      pb.add(slab(bayW - 0.02, 0.004, 0.055), blindMat, inFrame(f, x, o.sill + (k + 0.5) * (h / slats), 0.045, SLAT_TILT, 0, 0));
+      const y = breakfast ? o.head - (k + 1) * 0.084 : o.sill + (k + 0.5) * (h / slats);
+      pb.add(slab(bayW - 0.02, breakfast ? 0.009 : 0.004, breakfast ? 0.075 : 0.055), blindMat, inFrame(f, x, y, 0.045, SLAT_TILT, 0, 0));
     }
     pb.add(slab(bayW, 0.05, 0.08), blindMat, inFrame(f, x, o.head - 0.03, 0.05)); // head rail
-    pb.add(new THREE.PlaneGeometry(bayW, 1.5), stripeMat, inFrame(f, x, 0.004, 0.2 + 0.75, -Math.PI / 2, 0, 0));
+    if (breakfast) {
+      // Light is projected on the deck and upholstery by MorningSurface.
+      const bottom = o.head - slats * 0.084;
+      pb.add(slab(bayW, 0.027, 0.065), blindMat, inFrame(f, x, bottom - 0.022, 0.048));
+      for (const side of [-1, 1]) {
+        pb.add(slab(0.016, o.head - bottom, 0.012), m.steelDark, inFrame(f, x + side * bayW * 0.33, (bottom + o.head) / 2, 0.081));
+      }
+    } else {
+      pb.add(new THREE.PlaneGeometry(bayW, 1.5), stripeMat, inFrame(f, x, 0.004, 0.2 + 0.75, -Math.PI / 2, 0, 0));
+    }
   }
   pb.tick((t) => {
     screenTime.value = t;

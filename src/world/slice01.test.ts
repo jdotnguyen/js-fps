@@ -187,7 +187,9 @@ test('slice01 critical path: nav-reachable and walkable through the real doors',
   const doors = (level as unknown as { doors: DoorPeek[] }).doors;
   const nav = level.navGraph();
   const EYE = 1.7;
-  const body: MotorState = { x: 6, y: 0, z: 2.6, vy: 0, grounded: true };
+  // Start at Jay's authored post. The old hard-coded point is inside the watch desk.
+  const { x, y, z } = level.spawn.position;
+  const body: MotorState = { x, y, z, vy: 0, grounded: true };
   const eye = new THREE.Vector3();
   let t = 0;
   const tick = (dt: number): void => {
@@ -479,7 +481,7 @@ test('admin hub (R14a-R14e) props stay inside room bounds, do not overlap, and s
   assert.equal(exteriors.length, 1, 'one exterior for the whole station');
   for (const r of data.rooms) if (r.pieces.some((p) => p.kit === 'wall_sanity_screen')) screenRooms.add(r.id);
   assert.deepEqual([...screenRooms].sort(), ['R02', 'R12c', 'R14c', 'R14d']);
-  const realRooms = new Set(data.rooms.filter((r) => r.pieces.some((p) => p.kit === 'wall_window')).map((r) => r.id));
+  const realRooms = new Set(data.rooms.filter((r) => r.pieces.some((p) => p.kit.startsWith('wall_window'))).map((r) => r.id));
   assert.deepEqual([...realRooms].sort(), ['R01', 'R01w', 'R12b', 'R15a', 'R16a']);
   assert.ok(screens >= 4 && screens <= 8, `screens merge into about one mesh per screened room (found ${screens})`);
   const lamps = level.floodlights();
@@ -488,7 +490,8 @@ test('admin hub (R14a-R14e) props stay inside room bounds, do not overlap, and s
   assert.equal(lamps.filter((l) => l.flicker).length, 1, 'one Docking Ring lamp flickers');
   assert.ok(lamps.find((l) => l.flicker)!.room === 'R01');
   let subLamps = 0;
-  level.group.traverse((o) => void (o.name === 'exterior-lamp' && subLamps++));
+  // Station inspection lighting stays fixed while both headlamps travel with the hull.
+  level.group.getObjectByName('supply_sub')!.traverse((o) => void (o.name === 'exterior-lamp' && subLamps++));
   assert.equal(subLamps, 2, "the sub's two headlamps light the exterior");
   // The exterior draws only while a room with real windows is visible.
   const centre = (id: string): THREE.Vector3 => {

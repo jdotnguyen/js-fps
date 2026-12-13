@@ -388,3 +388,86 @@ Once Okafor has called the squad to the kitchen, the intro SHALL give Jay free m
 #### Scenario: Skip during the free walk
 - **WHEN** the intro is skipped while Jay is walking to the Commons on his own
 - **THEN** the end state matches watching the intro through
+
+### Requirement: Breakfast throughout the Commons
+
+The Commons SHALL carry the morning atmosphere of The Window Seat from the kitchen to the lounge. A steel serving line, occupied groups of wood tables, upholstered seating and a planted rest area SHALL share a continuous interior of framed skyline displays, overhead acoustic panels, warm pendants and a light speckled floor.
+
+#### Scenario: Cross the breakfast hall
+
+- **WHEN** watching the Episode 1 New Game entrance pan and walking from the serving counter to the window seats and back toward the gallery in the browser
+- **THEN** the kitchen reads as a working food service area with hot trays, stacked dishes and a coffee station
+- **AND** simulated sun through the slats reaches across the seats and floor, with distinct pools of light over the tables
+- **AND** the occupied dining area, softer lounge corner and vacant booth can be distinguished from both ends of the room while the signed exits stay visible
+
+### Requirement: Passenger transfer follows docking
+
+The transfer collar SHALL stay clear of the moving Halcyon, seal against the aligned hull before the first arrivals door cycle and remain attached through both groups of passengers. Skipping or restoring the docked scene SHALL produce the same connected berth as watching the approach.
+
+#### Scenario: Shift change plays through
+
+- **WHEN** watching the uninterrupted Episode 1 New Game dock sequence in the browser
+- **THEN** the moving bow lights and the outline of the hull are visible against dark water
+- **AND** the collar extends only after the hull aligns and seats before Ruiz steps through
+- **AND** it stays seated for Okafor and Giles
+
+#### Scenario: Skip during the approach
+
+- **WHEN** the intro is skipped while the Halcyon is approaching or the docked end state is restored
+- **THEN** the sub and transfer collar reach their connected end state without replaying the approach or opening the airlock again
+
+### Requirement: The promised window seat
+
+The Commons SHALL have a recognisable empty booth for two against a simulated morning skyline during breakfast. It SHALL stay available as the place Priya refers to while the surrounding crew use their usual seats.
+
+#### Scenario: Look for the seat after coffee
+
+- **WHEN** playing Episode 1 New Game through the kitchen exchange and looking around R02 on foot
+- **THEN** the lit skyline and raised blinds draw the eye to a vacant booth among occupied tables
+- **AND** Jay can approach it and continue to the gallery without crossing furniture or displacing crew
+
+### Requirement: Commons dining aisle
+
+The Episode 01 Commons SHALL frame the central walk with closely spaced breakfast groups on both sides. Each seated diner SHALL align with a chair at their table under the corresponding pendant. The crew SHALL remain free to get up and circulate during breakfast. The aisle SHALL keep all five door approaches and the window booth accessible without climbing furniture.
+
+#### Scenario: Breakfast from the kitchen
+
+- **WHEN** playing the unskipped slice01 opening in the browser with scratch saves through Priya's coffee offer
+- **THEN** the dining groups frame the walk behind Priya, the crew reach their marks and Jay can take the cup and move freely
+
+#### Scenario: Walk the occupied room
+
+- **WHEN** following The Window Seat browser check in docs/PLAYTEST.md after breakfast and visiting the five door approaches
+- **THEN** Jay can walk the centre aisle, reach the booth and return toward the Gallery around occupied chairs without moving a table or changing a door state
+
+### Requirement: A compact breakfast room on Jay’s route
+
+The Episode 01 Commons SHALL open onto a low dining room framed by a staffed serving hatch, round tables for two and four, and a furnished lounge corner. From the normal walk after coffee, Jay SHALL be able to see the serving edge, a group of diners and the empty window booth together. The opening and return visits SHALL retain the existing five connections and story states.
+
+#### Scenario: Breakfast comes into view
+
+- **WHEN** playing the unskipped Episode 01 opening in the browser with scratch saves and following the squad into the Commons
+- **THEN** the pan crosses occupied tables under warm pendants and turns back to Bram at the kitchen opening
+- **AND** the serving frame leaves the squad’s handoffs and Priya’s offer visible from Jay’s position
+
+#### Scenario: Follow the morning light
+
+- **WHEN** performing The Window Seat browser walk after taking coffee at the normal player field of view
+- **THEN** a view on the route includes the serving edge in the foreground, diners within conversation distance and the vacant booth against the simulated skyline
+- **AND** slatted light reaches the booth and floor, the lounge reads as a place to sit and Jay can continue to the Observation Gallery
+
+#### Scenario: Return through the same station
+
+- **WHEN** checking the Commons in the browser after an intro skip, a checkpoint reload, the first round and the drop jump
+- **THEN** Jay and the crew are clear of the new walls and furniture, the kitchen and lounge reflect the current story state and the five door approaches remain reachable
+- **AND** routes and interactions obey their existing availability, including the Gallery seal
+
+### Requirement: Walk from arrivals to breakfast
+
+The Docking Ring walkway SHALL carry the checkpoint’s pressure windows and enamel finish through the bend to the Commons. The player SHALL be able to follow the painted turn and illuminated direction sign at walking height.
+
+#### Scenario: Follow the squad
+
+- **WHEN** starting Thalassa Deep from New Game in a scratch browser session and following Giles and Okafor
+- **THEN** the route shows deep water through the pressure windows, warm guarded lights on the inner wall and a continuous turn toward breakfast
+- **AND** the squad reach the galley and the entrance pan plays

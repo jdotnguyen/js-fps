@@ -137,7 +137,8 @@
         "width": 1.4,
         "depth": 0.5
       }
-    }
+    },
+    { "kit": "rounds_wash_hood", "pos": [25.68, 0, 28], "rot": 90, "params": { "wet": true } }
   ],
   "lights": [
     {

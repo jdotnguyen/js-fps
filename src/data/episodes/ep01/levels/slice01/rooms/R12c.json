@@ -65,7 +65,7 @@
         0,
         19.5
       ],
-      "rot": 270,
+      "rot": 90,
       "params": {
         "width": 2.6
       }
@@ -99,13 +99,15 @@
       "params": {
         "id": "pa_seed"
       }
-    }
+    },
+    { "kit": "seed_inventory", "pos": [53.7, 0, 19.5], "rot": 90 },
+    { "kit": "rounds_wash_hood", "pos": [52, 0, 14.31], "rot": 180, "params": { "width": 1.94 } }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#f4faf6",
+      "color": "#fff0ce",
       "intensity": 11,
       "range": 10,
       "shaft": 0.02,

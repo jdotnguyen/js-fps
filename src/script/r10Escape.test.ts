@@ -74,7 +74,13 @@ function makeHost() {
       return at;
     },
     warn: (m) => void log.push(`warn ${m}`),
-    pushControl: (over, owner) => control.push(over, owner),
+    pushControl: (over, owner) => {
+      const release = control.push(over, owner);
+      return () => {
+        release();
+        log.push('control released');
+      };
+    },
     lookAt: () => undefined,
     clampLook: () => undefined,
     frame: () => undefined,
@@ -92,6 +98,7 @@ function makeHost() {
     pryDoor: () => true,
     npc: (action, step) => {
       const who = String(step['npc']);
+      if (action === 'npcAnim') log.push(`pose ${who} ${String(step['anim'])}`);
       log.push(`npc ${action} ${who}${action === 'npcMoveTo' ? ` ${String(step['to'])}${step['whenUnseen'] ? ' whenUnseen' : ''}` : ''}${action === 'spawn' ? ` ${String(step['at'])}` : ''}`);
       return Promise.resolve();
     },
@@ -129,6 +136,18 @@ test('the ambush despawns the elite out of sight, turns the voice off first, and
   // The trail starts at once as its own sequence, and the ambush itself did not wait for it.
   assert.equal(m.isRunning('r10_vent_escape'), true);
   assert.ok(log.indexOf('event r10:elite_vented') > despawn);
+});
+
+test('Okafor drops his ambush stance before Jay can open the power bay', async () => {
+  const { host, log, clock } = makeHost();
+  const m = new SequenceManager(host, tunnel);
+  m.start('r10_ambush');
+  await run(m, clock, ['r10_ambush'], 60);
+  // Clearing the target alone leaves the watch pose in place. Overlapping scenes skip the director's automatic release.
+  const clear = log.lastIndexOf('event squad:aim');
+  const rest = log.lastIndexOf('pose okafor idle');
+  const release = log.indexOf('control released', clear);
+  assert.ok(clear >= 0 && rest > clear && rest < release, 'reset after tracking ends and before control returns');
 });
 
 test('the voice is on during the pry and off again when the ambush ends, also when it is skipped or stopped', async () => {

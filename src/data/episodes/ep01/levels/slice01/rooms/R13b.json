@@ -297,46 +297,49 @@
         "id": "pa_moon_pool",
         "serves": "R13a"
       }
-    }
+    },
+    { "kit": "launch_bulkhead", "pos": [24, 0, 41.68] },
+    { "kit": "launch_runway", "pos": [24, 0, 36] },
+    { "kit": "rov_service_rail", "pos": [18.31, 0, 36], "rot": 270 }
   ],
   "lights": [
     {
       "slot": 0,
       "pattern": "steady",
-      "color": "#eef4f6",
-      "intensity": 13,
+      "color": "#ffecd8",
+      "intensity": 15,
       "shaft": 0.01,
       "shadow": true
     },
     {
       "slot": 2,
       "pattern": "steady",
-      "color": "#eef4f6",
-      "intensity": 13,
+      "color": "#ffecd8",
+      "intensity": 15,
       "shaft": 0.01,
       "shadow": true
     },
     {
       "slot": 4,
       "pattern": "steady",
-      "color": "#eef4f6",
-      "intensity": 14,
+      "color": "#fff3de",
+      "intensity": 12,
       "shaft": 0.01,
       "shadow": true
     },
     {
       "slot": 6,
       "pattern": "steady",
-      "color": "#eef4f6",
-      "intensity": 13,
+      "color": "#ffe9d2",
+      "intensity": 16,
       "shaft": 0.01,
       "shadow": true
     },
     {
       "slot": 8,
       "pattern": "steady",
-      "color": "#eef4f6",
-      "intensity": 13,
+      "color": "#ffe9d2",
+      "intensity": 16,
       "shaft": 0.01,
       "shadow": true
     },
@@ -344,10 +347,12 @@
       "slot": "wall",
       "pattern": "steady",
       "color": "#58c8e0",
-      "intensity": 7,
+      "intensity": 10,
       "range": 9,
       "shadow": true
-    }
+    },
+    { "slot": "pendant", "pattern": "steady", "color": "#ffae4f", "intensity": 7, "range": 5, "shadow": true },
+    { "slot": "pendant", "pattern": "steady", "color": "#ffae4f", "intensity": 7, "range": 5, "shadow": true }
   ],
   "anchors": [
     {
