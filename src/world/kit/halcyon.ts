@@ -15,22 +15,26 @@ const amber = fixtureMaterial(0xffbd73, 0.78);
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const disc = (r: number, d: number) => new THREE.CylinderGeometry(r, r, d, 32).rotateX(PI / 2);
 
+export const HALCYON_PLATING = 0.05;
+
 export function addPassengerBerth(
   m: Materials,
   root: THREE.Group,
   hull: THREE.Group,
-  portX: number,
+  berthPortX: number,
   radius: number,
   length: number,
+  scale: number,
 ): (clamp: number) => void {
   const b = new AoMergeBuilder();
   const half = length / 2;
+  const portX = berthPortX / scale;
   hull.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.emissive.getHex() === 0) o.material = navy;
   });
   // Both hull variants are framed on their centreline. Their parent supplies
   // the standoff, leaving the bare near flank at z=1.35 in berth space.
-  const R = radius + 0.05;
+  const R = radius + HALCYON_PLATING;
   const plating = m.hullPlate.clone();
   plating.color.setHex(0x638397);
   plating.metalness = 0.38;
@@ -84,17 +88,20 @@ export function addPassengerBerth(
     b.add(new THREE.TorusGeometry(0.165, 0.024, 8, 24), plating, at(half - 0.92, 0.15, s * 0.94, 0, PI / 2));
   }
   hull.add(b.build('halcyon-plating', null));
+  // The lock is human sized. Its socket clears the stripe regardless of hull scale.
   const socket = new AoMergeBuilder();
-  socket.add(disc(0.96, 0.18), yellow, at(0, 0, radius + 0.07));
-  socket.add(disc(0.87, 0.84), black, at(0, 0, radius - 0.36));
+  const rim = (HALCYON_PLATING + 0.02) * scale;
+  socket.add(disc(0.96, 0.18), yellow, at(0, 0, radius * scale + rim));
+  socket.add(disc(0.87, 0.84), black, at(0, 0, radius * scale + rim - 0.43));
   const port = socket.build('passenger-port', null);
+  port.scale.setScalar(1 / scale);
   port.position.x = portX;
   hull.add(port);
   // Guide struts extend from the outside edge of the lock alongside the
   // central passage. They are visible from the booth past the outer wall.
   const c = new AoMergeBuilder();
   const wallZ = 3,
-    lengthZ = wallZ - (1.35 + 0.16);
+    lengthZ = wallZ - (1.35 + rim + 0.09);
   c.add(disc(0.85, lengthZ), black, at(0, 0, lengthZ / 2));
   for (let i = 0; i < 9; i++) c.add(disc(0.93, 0.086), i < 2 ? yellow : m.steelBrushed, at(0, 0, 0.043 + (i * (lengthZ - 0.086)) / 8));
   for (const s of [-1, 1]) {
@@ -103,7 +110,7 @@ export function addPassengerBerth(
     c.add(disc(0.17, 0.55), yellow, at(1.84, s * 0.48, lengthZ - 0.275));
   }
   const sleeve = c.build('passenger-collar', null);
-  sleeve.position.x = portX;
+  sleeve.position.x = berthPortX;
   exteriorize(sleeve);
   root.add(sleeve);
   return (clamp) => {

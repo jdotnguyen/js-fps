@@ -22,7 +22,7 @@ Starting a new game on a level that has the intro SHALL play `intro_shift_change
 - **THEN** play starts directly with the player in control
 
 ### Requirement: Opening on the dock
-The intro SHALL fade in from black on the Docking Ring with the main theme playing and a caption naming the station, "Docking Ring" and the 06:40 shift change. The view SHALL be framed on the dock window while the supply sub Halcyon docks and clamps on at dock-fit proportions visible inside the window frame. While it docks, the dark ocean SHALL stay near-black, the hull SHALL catch a subtle hint of light from the dock floodlights alongside its running lights, and the sub's two bow spotlights SHALL project visible beams through the water that light moving pools on the seabed below it, the player's first look at the ocean. The sub's approach and docking clamp sounds SHALL play as muffled underwater recordings heard through the station hull. Both SHALL be loaded before play starts and SHALL be clearly audible, including on speakers that reproduce little sub-bass. The main theme SHALL dip shortly before the clamps close and stay dipped until it stops. The clamp sound SHALL start as the clamp arms begin to close, with its heaviest lock landing as they meet. A PA chime and line SHALL announce the docking after that lock and before the airlock opens. The main theme SHALL stop before the first arrival speaks.
+The intro SHALL fade in from black on the Docking Ring with the main theme playing and a caption naming the station, "Docking Ring" and the 06:40 shift change. The view SHALL be framed on the dock window while the supply sub Halcyon docks at three times its original size, with both station-facing clamps visible against the hull. While it docks, the dark ocean SHALL stay near-black, the hull SHALL catch a subtle hint of light from the dock floodlights alongside its running lights, and the sub's two bow spotlights SHALL project visible beams through the water that light moving pools on the seabed below it, the player's first look at the ocean. The sub's approach and docking clamp sounds SHALL play as muffled underwater recordings heard through the station hull. Both SHALL be loaded before play starts and SHALL be clearly audible, including on speakers that reproduce little sub-bass. The main theme SHALL dip shortly before the clamps close and stay dipped until it stops. The clamp sound SHALL start as the clamp arms begin to close, with its heaviest lock landing as they meet. A PA chime and line SHALL announce the docking after that lock and before the airlock opens. The main theme SHALL stop before the first arrival speaks.
 
 #### Scenario: Sub docks
 - **WHEN** the intro starts
@@ -30,7 +30,7 @@ The intro SHALL fade in from black on the Docking Ring with the main theme playi
 
 #### Scenario: Submarine reads subtly in the dark ocean
 - **WHEN** the player watches the Halcyon glide into its berth outside the Docking Ring window
-- **THEN** the ocean and unlit seabed remain near-black, while a subtle hint of the hull's silhouette and sheen plus its sail running lights read through the glass
+- **THEN** the ocean and unlit seabed remain near-black as the bow passes the glass and the striped flank fills the windows
 
 #### Scenario: Headlamps light the seabed
 - **WHEN** the sub slides in to dock
@@ -82,7 +82,7 @@ Ruiz and Sung SHALL come off the sub together. Ruiz goes first and Sung queues b
 - **THEN** the arch shows a pass and she walks on without a wand scan
 
 ### Requirement: Squad arrival through the checkpoint
-After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through one at a time. Okafor SHALL greet Jay while he is still walking in from the airlock, and Jay answers before Okafor reaches the counter. Giles SHALL NOT speak on the walk in. Each then stops at the counter in front of Jay, then walks through the arch. Both SHALL pass the arch cleanly, with no alarm and no banter about it. Both SHALL then wait on the station side near the booth's open side. Okafor SHALL turn to face Giles for his call to go to the kitchen, because he is saying it to Giles about Jay.
+After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through one at a time. Okafor SHALL greet Jay while he is still walking in from the airlock, and Jay answers before Okafor reaches the counter. Giles SHALL NOT speak on the walk in. Each then stops at the counter in front of Jay, then walks through the arch. Both SHALL pass the arch cleanly, with no alarm and no banter about it. Okafor SHALL wait near the booth's open side. Giles SHALL turn to Jay at the arch and invite him to the kitchen as soon as the guard clears him.
 
 #### Scenario: One at a time
 - **WHEN** Okafor and Giles arrive
@@ -100,13 +100,13 @@ After the crew, the airlock SHALL cycle and Okafor and Giles SHALL come through 
 - **WHEN** the guard has greeted Okafor at the arch
 - **THEN** Giles walks into the arch without any banter with Jay first
 
-#### Scenario: Giles sets off the arch
+#### Scenario: Giles clears the arch
 - **WHEN** Giles walks through the arch
-- **THEN** the arch shows a pass with the pass sound, no alarm sounds, no one speaks about it, and Giles walks on to the station side
+- **THEN** the arch shows a pass with the pass sound, no alarm sounds and no one speaks about the scan
 
-#### Scenario: Banter on the station side
-- **WHEN** both squadmates have passed the arch
-- **THEN** the only talk left on the station side is Okafor's call to go to the kitchen, said turned toward Giles
+#### Scenario: Kitchen invitation at the arch
+- **WHEN** Giles gets the pass signal
+- **THEN** he turns to Jay at the arch and immediately asks “We’re heading to the kitchen, Jay. Wanna tag along?”
 
 ### Requirement: Speaker shots at the post and in the kitchen
 While Jay stands at his post, and in the Commons once the entrance pan has landed on Bram, the view SHALL ease to each speaker who has a body as their line starts, taking about 0.6–1.0 s. When Jay speaks to someone named as the line's addressee, the view SHALL ease to that person instead. Jay's other lines and speakers without a body SHALL keep the current shot. Two exchanges are exceptions. While Sung talks with Jay at the counter, the view SHALL track Sung, and other speakers' lines SHALL NOT turn it. During the squad's walk in from the airlock to the counter, the view SHALL track Okafor in the same way. The speaker shot SHALL resume after each exception ends.
@@ -363,15 +363,15 @@ From a new game until the Lab B drop, Jay's pistol SHALL be out of view entirely
 - **THEN** no pistol is in view, and a jump to any later stage starts armed
 
 ### Requirement: Jay walks to the Commons himself
-Once Okafor has called the squad to the kitchen, the intro SHALL give Jay free movement and free look, with no weapons, no flashlight and no interact, and no letterbox bars. Giles and Okafor SHALL walk ahead to the kitchen counter and talk on the way. When Jay walks into the Commons, the intro SHALL take control back, run the Commons pan and walk him to `kitchen_stand`. The intro SHALL stay skippable throughout.
+After Giles invites Jay along, the intro SHALL give Jay free movement and free look, with no weapons, no flashlight and no interact, and no letterbox bars. Giles and Okafor SHALL walk ahead to the kitchen counter as Jay and Giles talk. When Jay walks into the Commons, the intro SHALL take control back, run the Commons pan and walk him to `kitchen_stand`. The intro SHALL stay skippable throughout.
 
 #### Scenario: Free on the way
-- **WHEN** Okafor's kitchen line ends and the squad sets off
+- **WHEN** Giles's invitation ends and the squad sets off
 - **THEN** Jay can walk and look freely, no letterbox bars show, and he cannot draw a weapon, switch on the flashlight or use anything
 
 #### Scenario: The squad talks as they walk ahead
 - **WHEN** Jay follows the squad toward the Commons
-- **THEN** Giles's eggs banter with Jay and his ring-three pump line play as Giles and Okafor walk to the counter
+- **THEN** Jay accepts the invitation and Giles mentions the ring-three pump as they walk
 
 #### Scenario: Entering the Commons
 - **WHEN** Jay walks into the Commons

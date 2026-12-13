@@ -46,6 +46,14 @@ The seabed SHALL extend under and around the station beyond the visible distance
 - **WHEN** the player looks at seabed outside every lamp's pool
 - **THEN** it is near-black, visible only as a faint shape
 
+### Requirement: Rock clearance along the docking approach
+The seabed SHALL keep rocks below the Halcyon's full approach and berth. Rocks that project into the route SHALL shrink in place, preserving the surrounding seabed and rock placements.
+
+#### Scenario: The enlarged Halcyon passes over the seabed
+- **WHEN** the Halcyon approaches the Docking Ring and settles into the clamps
+- **THEN** the hull stays clear of the rocks, including those with a rotated edge extending into its path
+- **AND** rocks outside the clearance volume keep their original size and position
+
 ### Requirement: Floodlights at real windows
 Every run of real windows SHALL have at least one hull-mounted floodlight, about one per 7 m of glass. Each SHALL light a soft-edged pool on the seabed, show a faint beam in the water with specks drifting in it, and cast no shadows.
 

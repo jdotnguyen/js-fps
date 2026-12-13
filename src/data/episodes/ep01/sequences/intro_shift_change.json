@@ -669,12 +669,6 @@
       "at": "anchor:arch"
     },
     {
-      "do": "npcMoveTo",
-      "npc": "giles",
-      "to": "anchor:post_giles",
-      "wait": true
-    },
-    {
       "do": "npcAnim",
       "npc": "dock_guard",
       "anim": "idle_wand"
@@ -686,13 +680,13 @@
     },
     {
       "do": "npcLookAt",
-      "npc": "okafor",
-      "target": "npc:giles",
+      "npc": "giles",
+      "target": "player",
       "turn": true
     },
     {
       "do": "say",
-      "line": "intro_okafor_03"
+      "line": "intro_giles_04"
     },
     {
       "do": "npcMoveTo",
@@ -746,15 +740,11 @@
                   "steps": [
                     {
                       "do": "say",
-                      "line": "intro_giles_04"
+                      "line": "intro_jay_coffee"
                     },
                     {
-                      "do": "say",
-                      "line": "intro_jay_05"
-                    },
-                    {
-                      "do": "say",
-                      "line": "intro_giles_05"
+                      "do": "wait",
+                      "s": 1.5
                     },
                     {
                       "do": "say",

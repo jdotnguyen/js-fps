@@ -39,6 +39,30 @@ test('all transit structural greybox pieces are registered and produce meshes wi
   }
 });
 
+test('station finishes cannot override the train, and cabin power is local to each car', () => {
+  const m = stubMaterials();
+  const def = TRANSIT_PROPS.find(d => d.id === 'transit_train_shell')!;
+  const cars = [
+    def.generate({ area: 'transit', id: 'moving' }, new Rng(1), m),
+    def.generate({ area: 'industrial', material: 'paintTeal', carId: 'parked' }, new Rng(1), m),
+  ];
+  const lamps = cars.map(out => out.lightSlots[0]!.emissive!);
+  const finishes = cars.map((out, i) => {
+    const names = new Set<string>();
+    out.object.traverse(node => {
+      if (node instanceof THREE.Mesh) names.add(node.material.name);
+    });
+    assert.ok(names.has('cleanSlate') && !names.has('paintTeal'));
+    const trim = out.object.getObjectsByProperty('name', 'line-01-livery');
+    assert.equal(trim.length, 1);
+    assert.ok(trim[0]!.children.some(c => c instanceof THREE.Mesh && c.material === lamps[i]));
+    return [...names].sort();
+  });
+  assert.deepEqual(finishes[0], finishes[1]);
+  lamps[0]!.emissive.set(0);
+  assert.ok(lamps[1]!.emissive.getHex());
+});
+
 test('transit_train_shell has walkable interior floor, open boarding doorway, and nav nodes', () => {
   const m = stubMaterials();
   const def = TRANSIT_PROPS.find((d) => d.id === 'transit_train_shell')!;

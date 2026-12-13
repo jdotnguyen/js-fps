@@ -95,7 +95,7 @@ test('slice01 builds headlessly; every anchor the draft sequences use exists; NP
     for (const n of names) assert.ok(level.anchor(n), `${file}: anchor:${n}`);
   }
   for (const n of ['dock_door', 'dock_window', 'post_front', 'abyss_window_walk', 'window_jay', 'window_giles', 'window_okafor', 'kitchen_door', 'kitchen_stand', 'counter', 'counter_giles', 'counter_okafor', 'priya_enter', 'priya_offer', 'priya_walkout', 'priya_offstage']) assert.ok(level.anchor(n), `intro-sequence anchor ${n}`);
-  for (const n of ['walkby_stop', 'walkby_queue', 'arch', 'arch_scan', 'arch_exit', 'guard_post', 'post_okafor', 'post_giles']) assert.ok(level.anchor(n), `dock-checkpoint anchor ${n}`);
+  for (const n of ['walkby_stop', 'walkby_queue', 'arch', 'arch_scan', 'arch_exit', 'guard_post', 'post_okafor']) assert.ok(level.anchor(n), `dock-checkpoint anchor ${n}`);
   const npcs = new Map(level.npcSpawns().map((n) => [n.id, n]));
   for (const id of ['giles', 'okafor', 'priya', 'cook', 'ruiz', 'sung', 'heins', 'hale']) assert.ok(npcs.has(id), `npc ${id}`);
   // The dock and walk mount on different walls. Compare the sound origin to the actual grille mesh.

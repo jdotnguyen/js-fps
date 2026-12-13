@@ -548,6 +548,7 @@ export class Level implements World, CaptureHost {
   /** Everything outside the station, built once (openspec change overhaul-exterior-ocean). */
   private exterior!: Exterior;
   private readonly exteriorWindows: ExteriorWindow[] = [];
+  private readonly rockClearance: THREE.Box3[] = [];
   /** Rooms with real windows: the exterior draws only while one of them is visible. */
   private readonly exteriorRooms = new Set<string>();
   /** Ocean life waiting for every room's cells: it is kept out of the other rooms (exterior-ocean), built in `buildExteriorAndDoors`. */
@@ -752,6 +753,7 @@ export class Level implements World, CaptureHost {
     this.exterior = buildExterior({
       columns: this.hull.columns,
       windows: this.exteriorWindows,
+      rockClearance: this.rockClearance,
       steel: deps.materials.paintDark,
       rng: rng.fork('exterior'),
       // Beams stop short of other rooms, as the ocean life does (`buildOceanLife`).
@@ -1491,6 +1493,8 @@ export class Level implements World, CaptureHost {
     const oceanZones: OceanZone[] = [];
     room.group.updateMatrixWorld(true);
     for (const child of room.group.children) {
+      const clearance = child.userData['rockClearance'];
+      if (clearance instanceof THREE.Box3) this.rockClearance.push(clearance.clone().applyMatrix4(child.matrixWorld));
       const meta = child.userData['oceanZone'] as { width: number; depth: number; flicker?: boolean; floodlights?: boolean } | undefined;
       if (!meta) continue;
       oceanMarkers.push(child);

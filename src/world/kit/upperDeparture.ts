@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { at, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
-import { TRAIN_RIDE_HEIGHT } from './transitCommon.ts';
 import { PieceBuilder, type PieceDef } from './types.ts';
 import { canvasTexture, glow, std } from './upperIndustryShared.ts';
 
@@ -16,7 +15,6 @@ function finishes() {
     brass: std(0xc18e57, 0.31, 0.65),
     iron: std(0x263033, 0.51, 0.58),
     amber: glow(0xffb768, 1.65),
-    hide: std(0x542e20, 0.46),
   };
 }
 
@@ -38,59 +36,6 @@ function plate(b: PieceBuilder, text: string, w: number, h: number, matrix: THRE
   });
   const face = std(0xffffff, 0.39, 0.12, { map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.38 });
   b.dynamic(new THREE.Mesh(new THREE.PlaneGeometry(w, h), face)).applyMatrix4(matrix);
-}
-
-/** North end at -Z. This stationary shell opens on -X, with the leaf pocket north of the opening. */
-function coach(b: PieceBuilder, m: Finish) {
-  const { teal, ivory, brass, ochre, iron, amber, hide } = m;
-  const lift = TRAIN_RIDE_HEIGHT;
-  for (const s of [-1, 1]) {
-    // Keep both the sliding pocket and the boarding gap free. The central span on the east side is glazed.
-    const spans = s < 0 ? [[-2.79, 3.38], [2.79, 3.38]] as const : [[0, 8.96]] as const;
-    for (const [z, length] of spans) {
-      for (const [y, h, mat] of [[0.52, 0.85, teal], [0.968, 0.062, ochre], [1.034, 0.072, ivory],
-        [1.088, 0.047, brass], [2.292, 0.069, brass], [2.52, 0.4, ivory], [2.756, 0.065, teal]] as const) {
-        const proud = mat === brass || mat === ochre;
-        b.add(slab(proud ? 0.078 : 0.051, h, length), mat, at(s * 1.537, lift + y, z));
-      }
-      // Upholstery overlays the shared bench backs and seats, inside their collision footprint.
-      b.add(rounded(0.14, 0.49, length - 0.62, 0.05, 1), hide, at(s * 1.267, lift + 0.786, z));
-      b.add(rounded(0.38, 0.078, length - 0.62, 0.026, 1), hide, at(s * 1.159, lift + 0.504, z));
-      b.add(slab(0.072, 0.04, length - 0.62), brass, at(s * 1.256, lift + 1.034, z));
-    }
-    b.add(rounded(0.19, 0.166, 8.98, 0.062, 1), ivory, at(s * 1.453, lift + 2.812, 0));
-    b.add(slab(0.076, 0.04, 8.9), brass, at(s * 1.535, lift + 2.719, 0));
-    b.add(slab(0.055, 0.06, 8.7), brass, at(s * 1.07, lift + 2.52, 0));
-    for (const z of [-3.57, -1.72, 0, 1.72, 3.57]) {
-      if (s < 0 && z === 0) continue;
-      const x = s * 0.972;
-      b.add(new THREE.CylinderGeometry(0.03, 0.046, 0.41, 10), brass, at(x, lift + 2.52, z));
-      b.add(new THREE.CylinderGeometry(0.129, 0.193, 0.089, 16), brass, at(x, lift + 2.296, z));
-      b.add(new THREE.CylinderGeometry(0.154, 0.192, 0.125, 20), amber, at(x, lift + 2.194, z));
-      b.add(new THREE.TorusGeometry(0.19, 0.014, 6, 20), brass, at(x, lift + 2.128, z, halfPi));
-    }
-    const z = s * 1.147;
-    b.add(rounded(0.271, 2.332, 0.173, 0.032), ivory, at(-1.425, lift + 1.24, z));
-    b.add(slab(0.026, 2.27, 0.029), brass, at(-1.284, lift + 1.24, s * 1.08));
-    b.add(new THREE.CylinderGeometry(0.023, 0.023, 0.806, 12), brass, at(-1.176, lift + 1.354, z));
-    for (const y of [0.958, 1.75]) {
-      b.add(new THREE.CylinderGeometry(0.028, 0.028, 0.13, 10), brass, at(-1.233, lift + y, z, 0, 0, halfPi));
-    }
-    b.add(rounded(0.32, 0.19, 0.094, 0.031), brass, at(s * 1.048, lift + 0.558, -4.575));
-    b.add(rounded(0.23, 0.108, 0.049, 0.018), amber, at(s * 1.048, lift + 0.558, -4.632));
-  }
-  b.add(rounded(0.274, 0.24, 2.44, 0.046), ivory, at(-1.425, lift + 2.47, 0));
-  plate(b, 'CAR B', 0.47, 0.153, at(-1.281, lift + 2.456, 0, 0, halfPi), true);
-  // The radio bulkhead faces the crossing. Fluted vents fill the solid end between the brass window posts.
-  b.add(rounded(3.086, 2.74, 0.124, 0.053), ivory, at(0, lift + 1.476, -4.493));
-  b.add(slab(3.064, 0.875, 0.052), teal, at(0, lift + 0.55, -4.55));
-  b.add(slab(3.057, 0.067, 0.045), ochre, at(0, lift + 1.009, -4.567));
-  b.add(rounded(2.615, 1.209, 0.079, 0.036), brass, at(0, lift + 1.709, -4.559));
-  b.add(rounded(2.517, 1.107, 0.054, 0.025), iron, at(0, lift + 1.709, -4.601));
-  for (let i = -5; i <= 5; i++) {
-    b.add(slab(2.432, 0.029, 0.067), teal, at(0, lift + 1.709 + i * 0.093, -4.634, 0.35));
-  }
-  plate(b, 'B', 0.476, 0.51, at(0, lift + 0.556, -4.59, 0, Math.PI), true);
 }
 
 function clock(b: PieceBuilder, m: Finish) {
@@ -227,7 +172,6 @@ const departure: PieceDef = {
   generate() {
     const b = new PieceBuilder();
     const m = finishes();
-    coach(b, m);
     platform(b, m);
     access(b, m);
     return b.build();

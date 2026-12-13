@@ -7949,5 +7949,35 @@
     ],
     "at": "2026-12-13T18:26:19.173Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "intro_giles_04"
+    ],
+    "at": "2026-12-13T20:46:15.703Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "intro_jay_coffee"
+    ],
+    "at": "2026-12-13T20:47:45.458Z",
+    "source": "generated"
   }
 ]

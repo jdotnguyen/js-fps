@@ -9,7 +9,7 @@ import { paintedDecal, stencilDecal } from '../../render/decals.ts';
 import { drawTagBanner, drawTagLockup, drawTagMark } from '../../render/logo.ts';
 import { NOISE_GLSL } from '../../render/fx/glsl.ts';
 import { createShaft } from '../../render/fx/shafts.ts';
-import { SUB_RADIUS, SUB_SAIL_TOP, SUB_LENGTH, SUB_SCALE, createSubModel } from '../../render/fx/subModel.ts';
+import { SUB_RADIUS, SUB_SAIL_TOP, SUB_LENGTH, createSubModel } from '../../render/fx/subModel.ts';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { exteriorize } from '../../render/fx/exteriorLight.ts';
 import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
@@ -27,7 +27,7 @@ import { amberPendant } from './commonsHall.ts';
 import { breakfastFinish, diningGroup, loungeSeat, readingShelf, windowBooth } from './commonsBreakfast.ts';
 import { finishWardCart } from './wardCart.ts';
 import { breakfastPass, galleyCounter } from './commonsGalley.ts';
-import { addArrivalPassage, addPassengerBerth } from './halcyon.ts';
+import { addArrivalPassage, addPassengerBerth, HALCYON_PLATING } from './halcyon.ts';
 import { arrivalsBooth, arrivalsConsole, arrivalsFrame, arrivalsRail, arrivalsTrays, detectorCase } from './arrivalsBooth.ts';
 import { bloodTextureMaterial } from './transit.ts';
 import { MOONPOOL_WIDTH, PieceBuilder, TRUNK_DEPTH, WALL_T, boolParam, newJolt, numParam, strParam, swingAngle, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams, type SoundLoopSlot } from './types.ts';
@@ -702,14 +702,16 @@ const GEN: Record<string, Gen> = {
     // The GLB hull when preloaded (main.ts), else the original procedural one.
     const kilo = createSubModel();
     const L = kilo ? SUB_LENGTH : 9;
-    const berthX = boolParam(p, 'alignBow', false) ? -L / 2 : 0;
+    const scale = numParam(p, 'hullScale', 1);
+    group.scale.setScalar(scale);
+    const berthX = boolParam(p, 'alignBow', false) ? -L * scale / 2 : 0;
     const R = kilo ? SUB_RADIUS : 1.35;
     const portX = p['passengerPortX'];
     const passenger = typeof portX === 'number';
     const sailTop = kilo ? SUB_SAIL_TOP : R + 1.25;
-    const K = kilo ? SUB_SCALE : 1; // lights and beams scale with the hull
-    // A bigger hull stays the same distance from the window by moving out by the extra radius.
-    const standoff = kilo ? R - 1.35 : 0;
+    // The station-facing flank stays on the same datum for either hull.
+    const radius = R * scale;
+    const standoff = radius - 1.35;
     if (kilo) group.add(kilo);
     else {
       const hull = lathe([[0, -L / 2], [0.55, -L / 2 + 0.1], [1.05, -L / 2 + 0.6], [R, -L / 2 + 1.6], [R, L / 2 - 1.8], [1.1, L / 2 - 0.7], [0.6, L / 2 - 0.1], [0, L / 2]], 28);
@@ -733,7 +735,7 @@ const GEN: Record<string, Gen> = {
     // Lights: headlamps, beams, running lights. Beams tilt down far enough to reach the seabed below R01.
     const LAMP_TILT = passenger ? 0.28 : 0.36;
     const LAMP_OUTER = 0.25;
-    const BEAM_LENGTH = 11.5 * K;
+    const BEAM_LENGTH = 11.5;
     const lamp = fixtureMaterial(0xfff1d0, 7);
     const red = fixtureMaterial(0xff2a1a, 3.5);
     const green = fixtureMaterial(0x2aff7a, 3.5);
@@ -742,14 +744,14 @@ const GEN: Record<string, Gen> = {
     const heads: THREE.BufferGeometry[] = [];
     const beams: THREE.BufferGeometry[] = [];
     // Lamps sit on the bow flanks: slightly back on the tapered GLB bow, spaced so both twin beams read cleanly.
-    const lampX = kilo ? L / 2 - (passenger ? 0.92 : 2.1) * K : L / 2 - 0.9;
-    const lampY = kilo || passenger ? 0.15 * K : -0.35;
-    const lampZ = passenger ? 0.94 : kilo ? 0.68 * K : 0.75;
+    const lampX = kilo ? L / 2 - (passenger ? 0.92 : 2.1) : L / 2 - 0.9;
+    const lampY = kilo || passenger ? 0.15 : -0.35;
+    const lampZ = passenger ? 0.94 : kilo ? 0.68 : 0.75;
     for (const s of [-1, 1]) {
       const tilt = LAMP_TILT + s * (passenger ? 0.095 : 0.05);
       const yaw = s * 0.08;
       const dir = new THREE.Vector3(Math.cos(tilt) * Math.cos(yaw), -Math.sin(tilt), Math.cos(tilt) * Math.sin(yaw)).normalize();
-      heads.push(new THREE.SphereGeometry(0.13 * K, 12, 8).translate(lampX, lampY, s * lampZ));
+      heads.push(new THREE.SphereGeometry(0.13, 12, 8).translate(lampX, lampY, s * lampZ));
       const b = createBeamConeGeometry(Math.tan(LAMP_OUTER * 0.85) * BEAM_LENGTH, BEAM_LENGTH, 20, 4);
       b.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir));
       b.translate(lampX, lampY, s * lampZ);
@@ -766,50 +768,65 @@ const GEN: Record<string, Gen> = {
     beamMesh.renderOrder = 2;
     beamMesh.userData['skipGtao'] = true;
     group.add(new THREE.Mesh(mergeGeometries(heads, false) ?? heads[0]!, lamp), beamMesh);
-    const port = new THREE.Mesh(new THREE.SphereGeometry(0.08 * K, 8, 6), red);
-    port.position.set(0.4, sailTop, -0.4 * K);
-    const star = new THREE.Mesh(new THREE.SphereGeometry(0.08 * K, 8, 6), green);
-    star.position.set(0.4, sailTop, 0.4 * K);
+    const port = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), red);
+    port.position.set(0.4, sailTop, -0.4);
+    const star = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), green);
+    star.position.set(0.4, sailTop, 0.4);
     group.add(port, star);
     // Station docking cradle (visible through the dock window): four clamp arms hinge up from
     // plinth rails below the hull and swing in to grip its flanks; an umbilical boom ties the
     // cradle back to the station. Open, the arms lean outward so the hull slides in along X
     // between them without touching anything (the window truss poles stand 4+ m nearer the glass).
     const arms: THREE.Group[] = [];
-    // Everything scales with the hull (K); the arms stand a fixed 0.5 m off its centreline radius so
-    // their scaled-up heads still land on the flanks, and the whole cradle follows the hull's standoff.
-    const off = R + 0.5;
-    // The passenger berth grips below the waterline stripe, clear of the cabin and socket.
-    const armHeight = (passenger ? 1.86 : 2.9) * K;
+    // Seat the inner faces of the pads against the circular plating just below the stripe.
+    // The hinge spacing belongs to the dock. Keep both near arms in the window, clear of the collar.
+    const skinRadius = radius + (passenger ? HALCYON_PLATING * scale : 0);
+    const headY = passenger ? -0.29 * skinRadius : 0.7;
+    const pivotY = -radius - 0.85;
+    const armHeight = headY - pivotY;
+    const padScale = passenger ? 1.5 : 1;
+    const off = Math.sqrt(skinRadius ** 2 - headY ** 2) + 0.6 * padScale - 0.02;
+    const centreX = passenger && scale > 1 ? 1.5 : 0;
+    const spread = 2;
+    const railY = pivotY - 0.25;
     for (const s of [-1, 1]) {
-      for (const x of [-2, 2]) {
+      const z = -standoff + s * off;
+      for (const x of [centreX - spread, centreX + spread]) {
         const arm = new THREE.Group();
-        arm.position.set(x * K, -2.2 * K, -standoff + s * off);
+        arm.position.set(x, pivotY, z);
         arm.userData['side'] = s;
         const amb = new AoMergeBuilder();
-        amb.add(rounded(0.34 * K, armHeight, 0.34 * K, 0.04 * K), m.steel, at(0, armHeight / 2, 0));
-        amb.add(rounded(0.7 * K, 0.3 * K, 0.4 * K, 0.05 * K), m.hazardClean, at(0, armHeight, -s * 0.4 * K));
+        amb.add(rounded(0.34, armHeight, 0.34, 0.04), m.steel, at(0, armHeight / 2, 0));
+        amb.add(rounded(0.7 * padScale, 0.3 * padScale, 0.4 * padScale, 0.05), m.hazardClean, at(0, armHeight, -s * 0.4 * padScale));
         if (passenger) {
-          amb.add(cylinderBetween(V(0, armHeight, 0), V(0, armHeight, -s * 0.42 * K), 0.12 * K, 12), m.steelBrushed);
+          amb.add(cylinderBetween(V(0, armHeight, 0), V(0, armHeight, -s * 0.42 * padScale), 0.12, 12), m.steelBrushed);
           amb.add(cylinderBetween(V(-0.2, armHeight, 0), V(0.2, armHeight, 0), 0.175, 16), m.hazardClean);
           amb.add(cylinderBetween(V(-0.215, armHeight, 0), V(0.215, armHeight, 0), 0.11, 12), m.steelDark);
         }
-        amb.add(cylinderBetween(V(-0.25 * K, 0, 0), V(0.25 * K, 0, 0), 0.2 * K, 12), m.steel);
+        amb.add(cylinderBetween(V(-0.25, 0, 0), V(0.25, 0, 0), 0.2, 12), m.steel);
         arm.add(amb.build('supply_sub:arm', null));
         arms.push(arm);
-        pb.add(rounded(0.6 * K, 1.4 * K, 0.6 * K, 0.04 * K), m.paintDark, at(berthX + x * K, -3.0 * K, -standoff + s * off)); // pylon under the hinge
+        pb.add(rounded(0.6, 1.4, 0.6, 0.04), m.paintDark, at(berthX + x, pivotY - 0.8, z));
       }
-      pb.add(rounded(5.2 * K, 0.3 * K, 0.6 * K, 0.04 * K), m.paintDark, at(berthX, -2.45 * K, -standoff + s * off)); // plinth rail
+      pb.add(rounded(2 * spread + 1.2, 0.3, 0.6, 0.04), m.paintDark, at(berthX + centreX, railY, z));
     }
-    pb.add(slab(0.5 * K, 0.3 * K, 2 * off), m.paintDark, at(berthX - 0.1 * K, -2.45 * K, -standoff)); // cross beam under the hull
-    // Umbilical boom from the station-side arm to the station wall (5.15 m from the piece origin).
+    pb.add(slab(0.5, 0.3, 2 * off), m.paintDark, at(berthX + centreX, railY, -standoff));
+    // Umbilical boom from the station-side rail to the station wall.
     const nearZ = -standoff + off;
     const boomLen = Math.max(0.5, 5.15 - nearZ);
-    pb.add(slab(0.5 * K, 0.3 * K, boomLen), m.paintDark, at(berthX - 0.1 * K, -2.45 * K, nearZ + boomLen / 2));
+    pb.add(slab(0.5, 0.3, boomLen), m.paintDark, at(berthX + centreX, railY, nearZ + boomLen / 2));
     const root = new THREE.Group();
     root.position.x = berthX;
-    const setCollar = passenger ? addPassengerBerth(m, root, group, portX, R, L) : null;
+    const approach = 26 + (L * scale - 9) / 2;
+    const setCollar = passenger ? addPassengerBerth(m, root, group, portX, R, L, scale) : null;
     if (passenger) {
+      // Keep rocks below the cradle along the entire approach, including the tail at its lowest pitch.
+      const halfLength = L * scale / 2;
+      const halfWidth = Math.max(off, 1.4 * radius);
+      root.userData['rockClearance'] = new THREE.Box3(
+        V(-approach - halfLength, railY - 0.4, -standoff - halfWidth),
+        V(halfLength, 0, -standoff + halfWidth),
+      );
       // A broad inspection light above the first pane catches the roof and stripe.
       // The window floodlights are aimed more steeply, at the seabed.
       const wash = new THREE.Object3D();
@@ -835,12 +852,12 @@ const GEN: Record<string, Gen> = {
       progress = THREE.MathUtils.clamp(k, 0, 1);
       const t = progress * dur;
       const a = Math.min(1, t / Math.max(0.1, dur - 2));
-      const e = 1 - Math.pow(1 - a, 3);
+      const e = 1 - Math.pow(1 - a, scale > 1 ? 2 : 3);
       const clamp = Math.min(1, Math.max(0, (t - (dur - 2)) / 2));
       setCollar?.(clamp);
-      group.position.set(-(26 + (L - 9) / 2) * (1 - e), -0.1 * (1 - e) - 0.07 * Math.sin(clamp * PI), -standoff);
+      group.position.set(-approach * (1 - e), -0.1 * (1 - e) - 0.07 * Math.sin(clamp * PI), -standoff);
       group.rotation.z = 0.02 * (1 - e);
-      for (const a2 of arms) a2.rotation.x = (a2.userData['side'] as number) * (1 - clamp) * 0.9;
+      for (const a2 of arms) a2.rotation.x = (a2.userData['side'] as number) * (1 - clamp) * (passenger ? 0.55 : 0.9);
       group.visible = k > 0.001;
     };
     place(progress);

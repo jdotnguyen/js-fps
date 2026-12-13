@@ -147,6 +147,8 @@ export interface SeabedOptions {
   /** Grid spacing (m). */
   step?: number;
   seed?: number;
+  /** Volumes that must stay clear above the seabed, such as an occupied berth. */
+  rockClearance?: readonly THREE.Box3[];
   /** A ground of its own shape (the Conservatory's shelf) instead of the station's sea floor. */
   height?: (x: number, z: number) => number;
   /** Leave out the quads whose centre this refuses (the hole under a dome, the cells a room stands in). */
@@ -235,13 +237,20 @@ export function createSeabed(o: SeabedOptions): Seabed {
     const buckets = src.rocks.map(() => [] as THREE.Matrix4[]);
     rockPlacements.forEach((p, n) => {
       const k = n % src.rocks.length;
-      buckets[k]!.push(
-        new THREE.Matrix4().compose(
-          new THREE.Vector3(p.x, heightAt(p.x, p.z) - (p.sink ?? 0.15) * p.scale, p.z),
-          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw),
-          new THREE.Vector3(p.scale, p.scale, p.scale),
-        ),
+      const groundY = heightAt(p.x, p.z);
+      const sink = p.sink ?? 0.15;
+      const matrix = new THREE.Matrix4().compose(
+        new THREE.Vector3(p.x, groundY - sink * p.scale, p.z),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw),
+        new THREE.Vector3().setScalar(p.scale),
       );
+      if (o.rockClearance?.length) {
+        const scale = fitRockScale(src.rocks[k]!.boundingBox!, matrix, groundY, o.rockClearance);
+        if (scale <= 0) return;
+        matrix.scale(new THREE.Vector3().setScalar(scale));
+        matrix.setPosition(p.x, groundY - sink * p.scale * scale, p.z);
+      }
+      buckets[k]!.push(matrix);
     });
     buckets.forEach((list, k) => {
       if (!list.length) return;
@@ -267,4 +276,17 @@ export function createSeabed(o: SeabedOptions): Seabed {
       else waiting.push(buildRocks);
     },
   };
+}
+
+/** Check the rotated footprint, including rocks centred just outside the route. Scale about the seabed. */
+export function fitRockScale(local: THREE.Box3, matrix: THREE.Matrix4, groundY: number, clearances: readonly THREE.Box3[]): number {
+  const bounds = local.clone().applyMatrix4(matrix);
+  let factor = 1;
+  for (const box of clearances) {
+    if (!bounds.intersectsBox(box)) continue;
+    if (box.min.y <= groundY) return 0;
+    // Preserve the variation in rock heights instead of levelling every peak at the clearance limit.
+    factor = Math.min(factor, 0.35, (box.min.y - groundY) / (bounds.max.y - groundY));
+  }
+  return factor;
 }

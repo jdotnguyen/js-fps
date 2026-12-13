@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { EventBus } from '../core/events.ts';
 import { DialogueLibrary } from '../dialogue/library.ts';
 import { SpeechManager, type VoicePlayer } from '../dialogue/speech.ts';
-import type { SequenceHost } from './host.ts';
+import { createGameHost, type GameHostDeps } from './gameHost.ts';
 import { SequenceManager } from './runtime.ts';
 import { validateSequences } from './schema.ts';
-import type { Flags, SequenceDef } from './types.ts';
+import type { SequenceDef } from './types.ts';
 
 const speakers: unknown = JSON.parse(readFileSync(new URL('../data/dialogue/speakers.json', import.meta.url), 'utf8'));
 const L = (id: string): Record<string, unknown> => ({
@@ -19,7 +19,7 @@ const L = (id: string): Record<string, unknown> => ({
 });
 const library = new DialogueLibrary(speakers, { 't.json': { chapter: 't', lines: [L('line_a'), L('line_b'), L('line_c')] } });
 
-function setup(stopLines: string[]) {
+function setup(stopLines: string[], withSpeech = true) {
   const bus = new EventBus();
   const log: string[] = [];
   const player: VoicePlayer = { play: () => ({ stop: () => undefined }) };
@@ -27,13 +27,11 @@ function setup(stopLines: string[]) {
   bus.on('speech:ended', (e) => log.push(`end ${e.id} ${e.reason}`));
   bus.on('speech:dropped', (e) => log.push(`drop ${e.id}`));
   const sm = new SpeechManager(bus, library, player);
-  const host: SequenceHost = {
-    events: { on: () => () => undefined, emit: () => undefined },
-    flags: {} as Flags,
-    resolve: () => ({ x: 0, y: 0, z: 0 }),
-    warn: (m) => log.push(`warn ${m}`),
-    stopLine: (line) => sm.stop(line),
-  };
+  const host = createGameHost({
+    events: bus,
+    game: { flags: {} },
+    speech: withSpeech ? sm : null,
+  } as unknown as GameHostDeps);
   const [seq] = validateSequences({
     's.json': { id: 's', steps: stopLines.map((line) => ({ do: 'stopLine', line })) },
   }) as [SequenceDef];
@@ -69,7 +67,7 @@ test('stopLine does nothing for an unknown or a finished line', () => {
 });
 
 test('stopLine without a host hook is harmless', () => {
-  const { run, log } = setup([]);
+  const { run, log } = setup(['line_a'], false);
   run();
   assert.deepEqual(log, []);
 });

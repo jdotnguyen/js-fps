@@ -25,7 +25,7 @@
   "props": [
     { "kit": "track_bed", "pos": [48,0,38], "params": { "length": 15.4 } },
     { "kit": "transit_train_shell", "pos": [48,0,38], "rot": 180,
-      "params": { "carId": "ud_car_b", "material": "paintTeal", "length": 9, "width": 3, "height": 2.9, "doorSide": "right" } },
+      "params": { "carId": "ud_car_b", "carLabel": "CAR B" } },
     { "kit": "ud_departure_trim", "pos": [48,0,38] },
     { "kit": "transit_boarding_step", "pos": [46.5,0,38], "params": { "width": 2.2 } },
     { "kit": "platform_railing", "pos": [45.75,0,34.15], "params": { "length": 4.1 } },

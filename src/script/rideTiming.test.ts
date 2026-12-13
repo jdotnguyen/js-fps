@@ -91,6 +91,15 @@ async function ride(longer: Record<string, number> = {}) {
   return { marks, at, finale: sequences.isRunning('r16_arrival_finale') };
 }
 
+test('the power-loss announcement plays alone between the interrupted call and arrival', async () => {
+  const r = await ride();
+  const cutoff = r.at('finished r15a_heins_04');
+  const arrival = r.at('transit:stage:arrival');
+  const afterCall = r.marks.filter(m => m.t > cutoff && m.t < arrival);
+  assert.deepEqual(afterCall.filter(m => m.name.startsWith('say ')).map(m => m.name), ['say r16_pa_01']);
+  assert.ok(r.at('finished r16_pa_01') <= arrival);
+});
+
 test('an announcement that runs past the arrival never makes the script miss it', async () => {
   const r = await ride({ r16_pa_01: 8 });
   assert.ok(r.at('finished r16_pa_01') > r.at('transit:stage:arrival'), 'the line really is late');

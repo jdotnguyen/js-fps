@@ -213,19 +213,14 @@
       "rot": 180,
       "params": {
         "id": "r16a_train",
-        "material": "paintTeal",
         "length": 9,
         "width": 3,
         "height": 2.9,
         "doorSide": "right",
         "carId": "r16a_train",
+        "carLabel": "CAR B",
         "auxLights": true
       }
-    },
-    {
-      "kit": "ep02_car_b_fairing",
-      "pos": [88, -0.6, 35],
-      "rot": 180
     },
     {
       "kit": "transit_tunnel_shroud",

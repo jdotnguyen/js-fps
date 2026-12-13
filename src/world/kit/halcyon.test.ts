@@ -5,7 +5,7 @@ import { SLICE_PROPS } from './slice.ts';
 import { Rng } from '../../core/rng.ts';
 
 // supply_sub docking-state invariants. Headless, no level, no document stub.
-const PARAMS = { passengerPortX: -3.55, dockTime: 10 } as const;
+const PARAMS = { passengerPortX: -3.55, dockTime: 10, hullScale: 3 } as const;
 const DONE = PARAMS.dockTime * 1.5; // long enough for any transition to finish
 const SKIP = { id: 'intro_shift_change', skipped: true, cancelled: false };
 
@@ -27,6 +27,8 @@ function sub(params: Record<string, unknown> = {}) {
   };
   let now = 0;
   return {
+    hull: get('halcyon-plating'),
+    arms: root.getObjectsByProperty('name', 'supply_sub:arm'),
     port: get('passenger-port'),
     collar: get('passenger-collar'),
     emit(event: string, payload?: unknown): void {
@@ -67,8 +69,27 @@ function assertMeets(s: Sub): void {
   assert.ok(s.shown(s.port), 'docked hull is visible');
   assert.ok(Math.abs(p.max.z - c.min.z) < 0.02, `port +z face (${p.max.z}) meets collar -z face (${c.min.z})`);
   const m = p.getCenter(new THREE.Vector3());
+  assert.ok(Math.abs(m.x - PARAMS.passengerPortX) < 1e-5, 'the port stays on the station axis');
   assert.ok(c.min.x <= m.x && m.x <= c.max.x && c.min.y <= m.y && m.y <= c.max.y, 'collar sits over the port');
 }
+
+test('supply_sub: the pads on both sides close against the plated hull', () => {
+  const s = sub({ state: 'docked' });
+  assert.equal(s.arms.length, 4);
+  for (const arm of s.arms) {
+    const box = s.bounds(arm);
+    const side = Number(arm.parent!.userData.side);
+    const origin = box.getCenter(new THREE.Vector3());
+    origin.y = box.max.y - 0.22;
+    origin.z += side * 2;
+    const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, 0, -side));
+    const hit = ray.intersectObject(s.hull, true)[0];
+    assert.ok(hit, 'clamp faces the hull');
+    const pad = side > 0 ? box.min.z : box.max.z;
+    const overlap = (hit.point.z - pad) * side;
+    assert.ok(overlap >= 0 && overlap < 0.08, `pad overlap ${overlap} m`);
+  }
+});
 
 /** Runs a transition; whenever the hull moves along X the collar must be at its retracted bounds. */
 function assertRetractedWhileMoving(s: Sub, retracted: THREE.Box3): void {

@@ -826,7 +826,7 @@ test('r11: powering the dock mid-line cuts the battery line before the next one,
   assert.ok(!g.log.includes('npc npcAnim giles point'), 'Giles does not point');
   assert.equal(count(g, 'stopLine r11_giles_phase2_battery'), 0, 'not cut before the dock is powered');
   g.host.events.emit('dock:powered' as never, { id: 'r11_battery_dock' } as never);
-  await until(g, () => said(g, 'r11_giles_05') >= 1, 10);
+  await until(g, () => said(g, 'r11_giles_05') >= 1, 0.1);
   const stop = at(g, 'stopLine r11_giles_phase2_battery');
   assert.ok(stop > at(g, 'event dock:powered') && stop < at(g, 'say r11_giles_05'), 'the line is cut after the dock powers and before "Phase two"');
 });

@@ -262,6 +262,7 @@ function housingGeometry(lamp: Floodlight): { body: THREE.BufferGeometry; lens: 
 export interface ExteriorOptions {
   columns: readonly ExteriorColumn[];
   windows: readonly ExteriorWindow[];
+  rockClearance?: readonly THREE.Box3[];
   /** Painted steel for the legs and lamp housings. */
   steel: THREE.Material;
   rng: Rng;
@@ -284,7 +285,7 @@ export function buildExterior(o: ExteriorOptions): Exterior {
   const minZ = Math.min(...cols.map((c) => c.z)) - HALF - MARGIN;
   const maxZ = Math.max(...cols.map((c) => c.z)) + HALF + MARGIN;
   const distance = footprintDistance(cols);
-  const seabed = createSeabed({ minX, maxX, minZ, maxZ, distance, seed: 7 });
+  const seabed = createSeabed({ minX, maxX, minZ, maxZ, distance, seed: 7, rockClearance: o.rockClearance ?? [] });
   group.add(seabed.group);
 
   // Rocks: a few in front of every real window, more scattered around the station.

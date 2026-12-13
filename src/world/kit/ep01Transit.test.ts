@@ -7,20 +7,21 @@ import { Rng } from '../../core/rng.ts';
 import { readLevel } from '../../data/levels/readLevel.ts';
 import type { LevelData } from '../../data/types/level.ts';
 import type { Materials } from '../../render/materials.ts';
+import { TRANSIT_PROPS } from './transit.ts';
 import { EP01_TRANSIT_PROPS } from './ep01Transit.ts';
 import { withVertexColors } from './merge.ts';
 import type { PieceParams } from './types.ts';
 
 const materials = new Proxy({} as Record<string, THREE.MeshStandardMaterial>, {
-  get: (m, k: string) => (m[k] ??= new THREE.MeshStandardMaterial()),
+  get: (m, k: string) => (m[k] ??= new THREE.MeshStandardMaterial({ name: k })),
 }) as unknown as Materials;
 
 function make(id: string, params: PieceParams = {}) {
-  return EP01_TRANSIT_PROPS.find(def => def.id === id)!.generate({ area: 'transit', ...params }, new Rng(1), materials);
+  return [...EP01_TRANSIT_PROPS, ...TRANSIT_PROPS].find(def => def.id === id)!.generate({ area: 'transit', ...params }, new Rng(1), materials);
 }
 
 test('the trim travels with the car and the tunnel, including a scroll reset', () => {
-  const coach = make('ep01_coach', { id: 'test_car', length: 9 });
+  const coach = make('transit_train_shell', { id: 'test_car', length: 9 });
   const car = coach.object.getObjectByName('prop:test_car');
   assert.ok(car?.userData.dynamic);
   assert.ok(car?.getObjectByName('line-01-livery'));
@@ -70,9 +71,23 @@ test('terminal lenses, screens and wet surfaces obey blackout and restore after 
 
 const rooms = (readLevel('slice01') as LevelData).rooms.filter(r => /^R1[56]/.test(r.id));
 
+test('the three Episode 1 coaches keep worn station finishes off both sides of the car', () => {
+  for (const id of ['R15a', 'R15b', 'R16a']) {
+    const car = rooms.find(r => r.id === id)?.props?.find(p => p.kit === 'transit_train_shell');
+    assert.ok(car, id);
+    const out = make(car.kit, car.params);
+    out.object.traverse(child => {
+      if (!(child instanceof THREE.Mesh)) return;
+      for (const mat of Array.isArray(child.material) ? child.material : [child.material]) {
+        assert.doesNotMatch(mat.name, /rust|paintTeal|paintDark|paintBone/i, id + ' ' + mat.name);
+      }
+    });
+  }
+});
+
 test('each ride stage leaves the sliding door clear and powers the pendants from a cabin slot', () => {
   for (const room of rooms) {
-    const car = room.props?.find(p => p.kit === 'ep01_coach');
+    const car = room.props?.find(p => p.kit === 'transit_train_shell');
     if (!car) continue;
     const out = make(car.kit, car.params);
     const lamp = out.lightSlots[0]?.emissive;
@@ -177,7 +192,7 @@ test('arrival cabin and directional light cues still reach their fixtures after 
     assert.ok(fixture, id);
     if (!id) assert.equal(fixture.kit, 'ep01_platform');
     else if (id.includes('train_')) {
-      assert.equal(fixture.kit, 'ep01_coach', id);
+      assert.equal(fixture.kit, 'transit_train_shell', id);
       assert.equal(fixture.kind, id.includes('cabin') ? 'ceiling' : 'wall', id);
     } else if (id.includes('beacon')) assert.equal(fixture.kind, 'emergency', id);
     else assert.match(fixture.kit, /^ceiling/, id);

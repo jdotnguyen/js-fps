@@ -109,6 +109,7 @@
       ],
       "params": {
         "state": "away",
+        "hullScale": 3,
         "passengerPortX": -3.55,
         "dockTime": 10
       }
@@ -556,15 +557,6 @@
       "yaw": 138.24
     },
     {
-      "id": "post_giles",
-      "pos": [
-        9.6,
-        0,
-        3.4
-      ],
-      "yaw": 108.76
-    },
-    {
       "id": "walk_mid",
       "pos": [
         14,
@@ -609,9 +601,19 @@
       "points": [
         "guard_post",
         [
-          8.6,
+          9.25,
           0,
-          2.05
+          2.22
+        ],
+        [
+          8.5,
+          0,
+          2.14
+        ],
+        [
+          8.08,
+          0,
+          2.19
         ],
         [
           7.75,
@@ -747,7 +749,13 @@
     {
       "id": "intro_giles_counter",
       "points": [
-        "post_giles",
+        "arch_scan",
+        [
+          9,
+          0,
+          0.35
+        ],
+        "arch_exit",
         [
           14.5,
           0,

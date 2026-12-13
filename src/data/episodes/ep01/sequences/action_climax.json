@@ -264,10 +264,6 @@
     "anim": "typing"
    },
    {
-    "do": "wait",
-    "s": 0.85
-   },
-   {
     "parallel": [
      {
       "do": "say",
@@ -1086,17 +1082,7 @@
        },
        {
         "do": "say",
-        "line": "r16_pa_01",
-        "wait": false
-       },
-       {
-        "do": "wait",
-        "s": 4.8
-       },
-       {
-        "do": "say",
-        "line": "r15a_giles_04",
-        "overlap": true
+        "line": "r16_pa_01"
        }
       ]
      },

@@ -196,7 +196,7 @@
       }
     },
     {
-      "kit": "ep01_coach",
+      "kit": "transit_train_shell",
       "pos": [
         88,
         -0.6,
@@ -210,6 +210,7 @@
         "height": 2.9,
         "doorSide": "right",
         "carId": "r16a_train",
+        "carLabel": "CAR B",
         "auxLights": true
       }
     },

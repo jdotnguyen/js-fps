@@ -5,7 +5,7 @@ import { at, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
 import { PieceBuilder, boolParam, type PieceDef, type PieceParams } from './types.ts';
-import { approach, bronze, coach, ink, ivory, ochre, teal, tunnel } from './ep01TransitRail.ts';
+import { approach, bronze, ink, ivory, ochre, teal, tunnel } from './ep01TransitRail.ts';
 import { dispatch } from './ep01TransitDispatch.ts';
 import { stationAssembly, wireStation } from './ep01TransitArt.ts';
 import { fittings, panelling, sign } from './ep02/arrivals-art/fittings.ts';
@@ -206,6 +206,6 @@ const terminalClock: Draw = (pb) => {
 };
 
 export const EP01_TRANSIT_PROPS: PieceDef[] = [
-  deck, coach, tunnel, approach, fitting('ep01_platform', platform), fitting('ep01_access', access),
+  deck, tunnel, approach, fitting('ep01_platform', platform), fitting('ep01_access', access),
   fitting('ep01_vault', hall), fitting('ep01_sunburst', terminalClock), dispatch,
 ];

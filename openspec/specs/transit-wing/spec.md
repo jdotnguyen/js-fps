@@ -148,15 +148,20 @@ Under station `backup` power prior to energization, `R11`'s overhead bay light b
 - **THEN** the armored shutter leaves retract to reveal the dark sea-tunnel bore, the shutter collider is disabled for unobstructed train passage, and the rail aspect signals shift to green/clear, returning to sealed on level reset
 
 ### Requirement: Finished clean transit train interior and animated boarding door
-Train Car A (`R15a`) and Train Car B (`R16a`) SHALL feature a finished clean transit cabin interior using the `transit` palette with no rusty or dirty textures, including bench seating, overhead grab rails, interior cabin lighting, status strips, wide end windshields, an animated right-side boarding door, a comms/radio terminal centred on the solid rear bulkhead (for incoming radio communication to Heins), and an interior transit infographic / info sign mounted on the solid windowless door-pocket wall at the north-west end of Train Car B.
+Episodes 1, 2 and 4 SHALL use the same train component with clean exterior enamel independent of the station finish. Train Car A (`R15a`) and Train Car B (`R16a`) SHALL feature a finished clean transit cabin interior using the `transit` palette with no rusty or dirty textures, including bench seating, overhead grab rails, interior cabin lighting, status strips, wide end windshields, an animated right-side boarding door, a comms/radio terminal centred on the solid rear bulkhead (for incoming radio communication to Heins), and an interior transit infographic / info sign mounted on the solid windowless door-pocket wall at the north-west end of Train Car B.
 
 #### Scenario: Inspecting the boarded train cabin interior
 - **WHEN** Jay boards Train Car A in `R15a` or stands inside Train Car B in `R16a`
 - **THEN** he sees clean slate/steel cabin walls, non-slip metal flooring, commuter bench seating, overhead grab rails, lit cabin status strips, and clear side and end windows with no rusty or dirty textures, a comms/radio terminal centred on the solid rear bulkhead, and a transit infographic / info sign on the windowless door-pocket wall that does not overlap the doorway, door-leaf travel, or any window glass
 
-#### Scenario: Cabin finishes across episodes
-- **WHEN** the player inspects the shared coach from inside at `jump=transit_ride` or on a return visit to Platform B
-- **THEN** the exterior rust stops outside the passenger compartment and each pendant has a smooth luminous dome with no grille underneath
+#### Scenario: Clean walls throughout the Episode 1 ride
+- **WHEN** the player sees the train at departure, in the tunnel or at the arrival dock
+- **THEN** the outer panels, door pocket and rear bulkhead are free of corrosion, including under the arrival lights
+
+#### Scenario: Shared coach across episodes
+- **WHEN** an episode places `transit_train_shell`, including the Episode 1 ride, Episode 2 Platform B and Episode 4 Departure
+- **THEN** the car carries its own clean interior, exterior enamel, windscreen and smooth pendant domes from the first frame, independent of station weathering
+- **AND** the room can control the doors, cabin lights and movement without attaching separate trim
 
 #### Scenario: Boarding door seals for departure and opens on arrival
 - **WHEN** the departure ride begins, and later Train Car B comes to rest at the `R16a` platform
@@ -413,7 +418,7 @@ During the `R11` power-up sequence, Giles SHALL throw the Phase 1 breaker with a
 
 #### Scenario: The cell goes in mid-line
 - **WHEN** Jay inserts the fresh cell while Giles's dead-battery line is still playing
-- **THEN** that line stops at once, with its subtitle, and "Phase two. Rail bus taking load." plays next without waiting for the rest of it
+- **THEN** that line and its subtitle stop at once and "Phase two. Rail bus taking load." starts immediately
 
 #### Scenario: Proceeding from energized Power Bay into Maintenance Corridor
 - **WHEN** Phase 2 completes and Phase 3 automatically finishes energizing Bank 3
@@ -588,12 +593,12 @@ Every line scripted for the Stage 3 glide SHALL play while the train is arriving
 - **WHEN** a Stage 2 line is still playing as the glide begins
 - **THEN** the finale still starts as soon as that line and the arrival lines are done, with no timeout-length silence
 
-### Requirement: Giles answers the lost call during the announcement
-When Heins's transmission cuts off, Giles SHALL say `r15a_giles_04` over `r16_pa_01`, starting just after the announcement has said the traction power is lost, and SHALL say it only once.
+### Requirement: The train loses power during Heins's call
+When Heins's transmission cuts off, the emergency lights and `r16_pa_01` SHALL establish the power loss. Giles SHALL NOT offer another explanation.
 
 #### Scenario: Reacting to the cut-off
-- **WHEN** `r16_pa_01` reaches the pause after "traction power has been lost"
-- **THEN** Giles says they have lost her while the announcement carries on, and the line is not repeated at the arrival
+- **WHEN** the train switches to emergency power
+- **THEN** the announcement plays without anyone speaking over it, followed by Okafor's warning on arrival
 
 ### Requirement: Okafor's order cuts to the surveillance feed
 After `r16_okafor_01` the cabin SHALL fade to black with `r16Cut` and go straight to fullscreen `CAM 09`: no line, flicker of `R16b`, magnified shot or moving body comes between them. `R16b` SHALL stay dark from the reveal to the feed, and the Juggernaut MUST NOT appear before `CAM 10`.

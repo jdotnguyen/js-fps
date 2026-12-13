@@ -27,11 +27,6 @@ float a=grain(q*2.43), b=grain(q*19.7), grit=grain(q*184.);
 float trail=grain(q*vec2(43.,12.4)+a*1.47);
 float rust=smoothstep(1.53,1.85,a*.67+b*.52+trail*.63+grit*.39);
 float leaf=mix(.83,1.19,b*.52+grit*.48)*(.72+.51*a)*(.84+.27*trail);
-#ifdef COACH_FINISH
-  float exposed=step(1.45,abs(vCoachX));
-  rust*=exposed;
-  leaf=mix(.96+.08*grit,leaf,exposed);
-#endif
 vec3 coat=leaf*mix(vec3(1.),vec3(.23,.14,.09),rust);
 vec3 toEye=normalize(cameraPosition-p);
 float grazing=pow(1.-abs(dot(toEye,n)),3.);
@@ -139,11 +134,6 @@ export class StationMetal extends THREE.MeshStandardMaterial {
       '#include <project_vertex>', '#include <project_vertex>\nvTerminal=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader = grain + (floor ? glint : '') + shader.fragmentShader.replace(
       '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{\n' + (floor ? deck : lacquer) + '\n}\n');
-    if (this.defines?.COACH_FINISH) {
-      shader.vertexShader = 'varying float vCoachX;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\nvCoachX=position.x;');
-      shader.fragmentShader = 'varying float vCoachX;\n' + shader.fragmentShader;
-    }
   }
 }
 

@@ -167,16 +167,15 @@ test('checkpoint moves keep a body width clear of the guard and the squadmate al
     ['okafor', 'walkby_stop', 'arch_scan', undefined, ['guard_post']],
     ['okafor', 'arch_scan', 'post_okafor', undefined, ['guard_post']],
     ['giles', 'walkby_stop', 'arch_scan', undefined, ['guard_post', 'post_okafor']],
-    ['giles', 'arch_scan', 'post_giles', undefined, ['guard_post', 'post_okafor']],
-    ['okafor', 'post_okafor', 'counter_okafor', 'intro_okafor_counter', ['guard_post']],
-    ['giles', 'post_giles', 'counter_giles', 'intro_giles_counter', ['guard_post']],
+    ['okafor', 'post_okafor', 'counter_okafor', 'intro_okafor_counter', ['guard_post', 'arch_scan']],
+    ['giles', 'arch_scan', 'counter_giles', 'intro_giles_counter', ['guard_post', 'post_okafor']],
     ['jay', 'post_front', 'kitchen_stand', 'intro_jay_kitchen', ['guard_post']],
   ];
   const bad: string[] = [];
   const gap = (a: string, b: string): number => Math.hypot(P(a).x - P(b).x, P(a).z - P(b).z);
   // Someone at arch_scan is scanned face to face, a body width from the guard; the two waits are apart.
   if (gap('arch_scan', 'guard_post') < CLEAR) bad.push(`arch_scan is ${gap('arch_scan', 'guard_post').toFixed(2)} m from the guard`);
-  if (gap('post_okafor', 'post_giles') < CLEAR + 0.3) bad.push(`the waits are ${gap('post_okafor', 'post_giles').toFixed(2)} m apart`);
+  if (gap('post_okafor', 'arch_scan') < CLEAR + 0.3) bad.push(`the waits are ${gap('post_okafor', 'arch_scan').toFixed(2)} m apart`);
   for (const [who, from, to, via, standing] of moves) {
     for (const s of standing) {
       const d = closest(from, to, P(s), via);
@@ -208,7 +207,7 @@ test('guard return staging: route clears counter, Jay and waiting squad; chair a
   // Every point along the route stays clear of the front counter collider (x <= 7.4, z <= 1.93), Jay's booth exit and the waiting squad.
   assert.ok(distTo(7.4, 1.93) >= 0.42, `route clears front counter east corner (${distTo(7.4, 1.93).toFixed(2)} m)`);
   assert.ok(distTo(P('post_okafor').x, P('post_okafor').z) >= 0.72, `route clears post_okafor (${distTo(P('post_okafor').x, P('post_okafor').z).toFixed(2)} m)`);
-  assert.ok(distTo(P('post_giles').x, P('post_giles').z) >= CLEAR, `route clears post_giles (${distTo(P('post_giles').x, P('post_giles').z).toFixed(2)} m)`);
+  assert.ok(distTo(P('arch_scan').x, P('arch_scan').z) >= CLEAR, `route clears arch_scan (${distTo(P('arch_scan').x, P('arch_scan').z).toFixed(2)} m)`);
   // Along the approach before reaching the desk, keep clear of Jay's exit lane.
   assert.ok(distTo(7.85, 3.5) >= 0.85, `route clears Jay's booth exit waypoint (${distTo(7.85, 3.5).toFixed(2)} m)`);
 

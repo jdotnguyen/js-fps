@@ -4514,7 +4514,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       showCredits: shell.showCredits,
       credits: shell.credits,
       finishEpisode,
-      speech: { say, stopAll: () => speech!.stopAll(), stopChannels: (match, letFinish) => speech!.stopChannels(match, letFinish), onlySpeakers: (who) => speech!.onlySpeakers(who) },
+      speech: {
+        say,
+        stop: (id) => speech!.stop(id),
+        stopAll: () => speech!.stopAll(),
+        stopChannels: (match, letFinish) => speech!.stopChannels(match, letFinish),
+        onlySpeakers: (who) => speech!.onlySpeakers(who),
+      },
       anchors: room ? { door: room.anchors.door, window: room.anchors.window, vent: room.anchors.vent, console: room.anchors.console, abyss: room.anchors.abyss } : undefined,
       setTimeScale: (scale) => {
         loop!.clock.scale = scale;

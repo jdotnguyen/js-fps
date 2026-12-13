@@ -9,25 +9,20 @@ import { at } from '../../geom.ts';
 import { withVertexColors } from '../../merge.ts';
 import { transformBox, type Vec3 } from '../../types.ts';
 import { pieces } from './campaign.ts';
+import { TRANSIT_PROPS } from '../../transit.ts';
 import { TRAIN_RIDE_HEIGHT } from '../../transitCommon.ts';
 
 test('the platform coach fittings follow Car B and leave the door opening clear', () => {
   const room = (readLevel('research_wing') as LevelData).rooms.find(r => r.id === 'R16a')!;
   const shell = room.props!.find(p => p.params?.['carId'] === 'r16a_train')!;
-  const trim = room.props!.find(p => p.kit === 'ep02_car_b_fairing')!;
-  assert.deepEqual(trim.pos, shell.pos);
-  assert.equal(trim.rot, shell.rot);
-  const out = pieces.find(def => def.id === trim.kit)!.generate({}, new Rng(3), {} as Materials);
-  const group = out.object.children.find(c => c.userData.dynamic)!;
-  const world = new THREE.Group(), car = new THREE.Group();
-  car.userData.propId = shell.params!['carId'];
+  const materials = new Proxy({} as Materials, { get: () => new THREE.MeshStandardMaterial() });
+  const out = TRANSIT_PROPS.find(def => def.id === shell.kit)!.generate(shell.params!, new Rng(3), materials);
+  const car = out.object.getObjectByName('prop:r16a_train')!;
+  const group = out.object.getObjectByName('line-01-livery')!;
   car.position.set(...shell.pos);
   car.rotation.y = THREE.MathUtils.degToRad(shell.rot!);
-  world.add(car, group);
-  out.tick!(0, 0);
   assert.equal(group.parent, car);
   car.position.z -= 2;
-  out.tick!(0.1, 0.1);
   const mounted = group.getWorldPosition(new THREE.Vector3());
   assert.ok(mounted.distanceTo(car.position.clone().add(new THREE.Vector3(0, TRAIN_RIDE_HEIGHT, 0))) < 1e-5);
   for (const child of group.children) {
@@ -55,9 +50,7 @@ test('the terminal stays dark through Josh restore until the track switchboard c
     for (const [event, payload, lit] of [
       ['wing:no_light', {}, false],
       ['wing:jay_state', {}, false],
-      ['switchboard:state', { id: 'w12_track_terminal', state: 'ready' }, def.id !== 'ep02_car_b_fairing'],
-      ['transit:train_aux_lights', { carId: 'r16a_train', on: true }, true],
-      ['transit:train_aux_lights', { carId: 'r16a_train', on: false }, true],
+      ['switchboard:state', { id: 'w12_track_terminal', state: 'ready' }, true],
       ['wing:no_light', {}, false],
       ['switchboard:state', { id: 'w12_track_terminal', state: 'solved' }, true],
       ['wing:no_light', {}, false],

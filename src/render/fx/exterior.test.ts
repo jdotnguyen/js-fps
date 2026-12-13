@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
+import { fitRockScale } from './seabed.ts';
 import { buildExterior, createBeamConeGeometry, createExteriorBeamMaterial, lampCount, windowRuns, type ExteriorColumn, type ExteriorWindow } from './exterior.ts';
 
 /** A window tile on a north wall (outward -Z) centred at x, glass centre height 1.65. */
@@ -10,6 +11,19 @@ const north = (room: string, x: number, flicker = false): ExteriorWindow => ({
   matrix: new THREE.Matrix4().makeTranslation(x, 1.65, -1.79),
   width: 4,
   flicker,
+});
+
+test('rocks clear a vessel route even when only a rotated edge overlaps it', () => {
+  const route = new THREE.Box3(new THREE.Vector3(-8, -3, -1), new THREE.Vector3(8, 1, 1));
+  const rock = new THREE.Box3(new THREE.Vector3(-3, 0, -0.5), new THREE.Vector3(3, 5, 0.5));
+  const ground = -4;
+  const pose = new THREE.Matrix4().makeTranslation(0, ground - 0.2, 3);
+  assert.equal(fitRockScale(rock, pose, ground, [route]), 1, 'outside the route');
+  pose.multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2));
+  const scale = fitRockScale(rock, pose, ground, [route]);
+  assert.ok(scale > 0 && ground + (rock.max.y - 0.2) * scale <= route.min.y);
+  pose.setPosition(0, ground - 0.2, 0).scale(new THREE.Vector3().setScalar(0.1));
+  assert.equal(fitRockScale(rock, pose, ground, [route]), 1, 'already below the route');
 });
 
 test('lamp count follows the glass: 1 per ~7 m, at least one', () => {

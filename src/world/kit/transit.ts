@@ -10,6 +10,7 @@ import { CanvasScreen, SCREEN_FONT } from '../../render/screens.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import type { WallDecalLookup } from './detail.ts';
 import { resolvePalette } from './palettes.ts';
+import { trainCarTrim, trainWindowPosts } from './trainCar.ts';
 import { slab } from './shapes.ts';
 import {
   BOARDING_STEP_RISE,
@@ -77,9 +78,9 @@ function applyStatusStrip(mat: THREE.MeshStandardMaterial, state: PowerBayState,
 
 function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
-  const pal = resolvePalette(p, m);
+  const pal = resolvePalette({ area: 'transit' }, m);
   const w = numParam(p, 'width', 3.0);
-  const len = numParam(p, 'length', 10.0);
+  const len = numParam(p, 'length', 9);
   const h = numParam(p, 'height', 2.9);
   const doorSide = strParam(p, 'doorSide', 'right');
   const id = strParam(p, 'id', '');
@@ -184,7 +185,11 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   ceilingStripMat.name = 'cabin-ceiling-led';
   addMesh(slab(0.28, 0.024, len - 0.9), ceilingStripMat, at(0, h - roofT - 0.014, 0));
   addMesh(slab(0.38, 0.018, len - 0.8), trimMat, at(0, h - roofT - 0.006, 0));
-  pb.light([0, h - roofT - 0.16 + lift, -hl * 0.38], 'ceiling', 0);
+  const trim = trainCarTrim(len, doorSign, ceilingStripMat, strParam(p, 'carLabel', ''));
+  trim.scale.x *= w / 3;
+  trim.scale.y = h / 2.9;
+  addDynamic(trim);
+  pb.light([0, h - roofT - 0.16 + lift, -hl * 0.38], 'ceiling', 0, undefined, { emissive: ceilingStripMat });
   pb.light([0, h - roofT - 0.16 + lift, hl * 0.38], 'ceiling', 0);
 
   // Optional downward exterior auxiliary lights on the boarding (+X) eave (claimed by R16a to illuminate platform blood pools).
@@ -260,9 +265,7 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     addMesh(slab(wallT + 0.03, 0.06, span), trimMat, at(xc, headY, zc));
     addMesh(slab(0.02, 0.035, span - 0.04), pal.pipeAccent, at(s * (hw - wallT - 0.01), headY + 0.08, zc));
     const winH = headY - sillY - 0.06;
-    const posts = Math.max(2, Math.round(span / 1.9) + 1);
-    for (let i = 0; i < posts; i++) {
-      const zp = z0 + (span * i) / (posts - 1);
+    for (const zp of trainWindowPosts(z0, z1)) {
       addMesh(slab(wallT + 0.02, winH, 0.1), trimMat, at(xc, (sillY + headY) / 2, zp));
     }
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(span - 0.08, winH), m.glass);
