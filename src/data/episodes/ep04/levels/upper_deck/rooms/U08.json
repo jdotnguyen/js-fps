@@ -1,0 +1,51 @@
+{
+  "id": "U08",
+  "name": "Bunk Room B",
+  "area": "upper_deck",
+  "palette": "labs",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0d0f0c",
+    "fogDensity": 0.012,
+    "ambient": "admin",
+    "reverb": "small_office",
+    "ambience": "hull_hum",
+    "capture": [34, 5.6, -6]
+  },
+  "layout": {
+    "cells": [[8, -2], [9, -2], [8, -1], [9, -1]],
+    "deck": 1,
+    "floor": "floor",
+    "walls": ["wall_plain"],
+    "ceiling": "ceiling",
+    "fixtures": [[9, -2], [8, -1]]
+  },
+  "lights": [
+    { "id": "ud_u08_far", "slot": 0, "pattern": "steady", "color": "#e0e7ea", "intensity": 6.4, "range": 7, "emissive": 0.82, "shadow": true },
+    { "id": "ud_u08_near", "slot": 1, "pattern": "steady", "color": "#dce8ed", "intensity": 6.6, "range": 8, "shadow": true, "emissive": 0.9 },
+    { "id": "ud_priya_lamp", "slot": 2, "pattern": "steady", "color": "#ffb05a", "intensity": 2.1, "range": 4.5, "drop": 0.01, "shadow": true, "emissive": 1.5 },
+    { "id": "ud_u08_reading", "slot": 3, "pattern": "steady", "color": "#ffbb72", "intensity": 1.45, "range": 3.8, "drop": 0, "shadow": true, "emissive": 1.7 }
+  ],
+  "props": [
+    { "kit": "ud_cabin_lining", "pos": [34, 4, -6], "params": { "entry": -2, "label": "U08" } },
+    { "kit": "ud_checker_floor", "pos": [34, 4, -6], "params": { "w": 7.5, "d": 7.5, "daylight": true } },
+    { "kit": "ud_locker_bank", "pos": [30.42, 4, -3.45], "rot": 270, "params": { "count": 3, "ajar": 0 } },
+    { "kit": "ud_berth_stack", "pos": [30.42, 4, -5.4], "rot": 270, "params": { "lower": "made", "upper": "rumpled", "head": -1, "endPanel": 1, "lowerOpen": 0, "upperOpen": 0.35 } },
+    { "kit": "ud_berth_stack", "pos": [32.3, 4, -9.58], "rot": 180, "params": { "lower": "rumpled", "upper": "made", "head": 1, "lowerOpen": 0.2, "upperOpen": 0 } },
+    { "kit": "ud_berth_stack", "pos": [37.58, 4, -4.1], "rot": 90, "params": { "lower": "priya", "upper": "made", "head": 1, "gather": -1, "lowerOpen": 1, "upperOpen": 0, "nameplate": true, "shelf": false, "lamp": "priya_lamp", "lampOn": false } },
+    { "kit": "ud_berth_stack", "pos": [34.75, 4, -9.58], "rot": 180, "params": { "lower": "rumpled", "upper": "made", "head": -1, "lowerOpen": 0.72, "upperOpen": 0, "lamp": "static", "lampOn": true } },
+    { "kit": "ud_locker_bank", "pos": [37.58, 4, -5.75], "rot": 90, "params": { "count": 2, "width": 0.52, "depth": 0.78 } },
+    { "kit": "ud_berth_stack", "pos": [37.58, 4, -7.4], "rot": 90, "params": { "lower": "rumpled", "upper": "empty", "head": 1, "lowerOpen": 0.1 } },
+    { "kit": "ud_bench", "pos": [33.42, 4, -6.57], "rot": 90, "params": { "length": 1.4 } },
+    { "kit": "ud_intercom", "pos": [37.64, 4, -2.78], "rot": 90 }
+  ],
+  "examinables": [
+    { "id": "ud_medbay", "object": "ud_photo", "pos": [37.551, 5.012, -4.044], "yaw": -90, "roll": 4 }
+  ],
+  "anchors": [
+    { "id": "u08_katie_door", "pos": [32.9, 4, -2.9], "yaw": 0 },
+    { "id": "u08_priya_berth", "pos": [37.11, 4.57, -4.1], "yaw": 0 },
+    { "id": "u08_priya_look", "pos": [35.9, 4, -4.3], "yaw": 270 }
+  ]
+}

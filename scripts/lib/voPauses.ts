@@ -20,6 +20,8 @@ export const TAIL = 0.18;
  * (lines 5, 10, 14, 17, 19 and 22 of decision 29) get `BEAT_CAP`.
  */
 export const TIGHT_LINES: Readonly<Record<string, number>> = {
+  ud_hunt_last: BEAT_CAP,
+  ud_book_pages: PAUSE_CAP,
   // Two colleagues talking across a working lab, then a short radio handoff.
   wing_josh_neil_hello: 0.3,
   wing_josh_batch: 0.35,

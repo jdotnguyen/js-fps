@@ -269,7 +269,7 @@ export class EnemyDirector implements EnemyHost {
   }
 
   /** Spawn one enemy now (debug, scripts). Feet position. */
-  spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop'; id?: string; model?: string | null; look?: string; hp?: number; blood?: BloodAmount; whiteEyes?: boolean; missingLimbs?: readonly SeverableRegion[]; alert?: boolean; charge?: number } = {}): Enemy {
+  spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop' | 'rise'; pose?: string; rise?: string; id?: string; model?: string | null; look?: string; hp?: number; blood?: BloodAmount; whiteEyes?: boolean; missingLimbs?: readonly SeverableRegion[]; alert?: boolean; charge?: number } = {}): Enemy {
     const table = this.d.table;
     const tuning = table[variant];
     const id = opts.id ?? `${variant}-${++this.counter}`;
@@ -309,7 +309,7 @@ export class EnemyDirector implements EnemyHost {
       const floor = floorBelow({ x: pos.x, y: pos.y, z: pos.z, vy: 0, grounded: true }, this.d.colliders);
       dropTo = Number.isFinite(floor) ? floor : pos.y;
     }
-    const e = new Enemy({ id, variant, tuning, group: opts.group ?? null, pos, yaw, spec, start, ...(dropTo !== undefined ? { dropTo } : {}) }, this.d.ctx, rng, (this.list.length * 0.037) % 0.2);
+    const e = new Enemy({ id, variant, tuning, group: opts.group ?? null, pos, yaw, spec, start, ...(dropTo !== undefined ? { dropTo } : {}), ...(opts.pose !== undefined ? { pose: opts.pose } : {}), ...(opts.rise !== undefined ? { rise: opts.rise } : {}) }, this.d.ctx, rng, (this.list.length * 0.037) % 0.2);
     this.list.push(e);
     this.group.add(e.body.group);
     // A risen crewman's dressing (enemy-encounters): limbs it came without, its blood, dead white eyes; its opening charge.
@@ -319,7 +319,7 @@ export class EnemyDirector implements EnemyHost {
     if (opts.charge) e.chargeOnSpawn(opts.charge);
     // Already hunting: as a door spawn, it hears the player at once (the usual groan, then the chase).
     if (opts.alert && e.state === 'dormant') this.alertToPlayer(e);
-    if (start === 'emerge' || start === 'drop') {
+    if (start === 'emerge' || start === 'drop' || start === 'rise') {
       // Out of a vent or through the ceiling: it comes out already hunting the player.
       const p = this.targets.find((t) => t.kind === 'player');
       if (p) {

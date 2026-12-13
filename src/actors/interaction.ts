@@ -11,7 +11,7 @@ export interface Interactable {
   prompt: string;
   /** World-space box the ray is tested against. */
   box: Aabb;
-  /** Seconds to hold; omit (or a getter returning undefined) for a tap. */
+  /** Seconds to hold. Omit for a tap. Infinity lets a shared mechanism own the progress and latch. */
   hold?: number | undefined;
   enabled?: () => boolean;
   use: () => void;
@@ -32,6 +32,10 @@ export class Interactions {
   private readonly items = new Map<string, Interactable>();
   private holding: string | null = null;
   private held = 0;
+
+  isHolding(id: string): boolean {
+    return this.holding === id && this.focus?.target.id === id;
+  }
 
   add(item: Interactable): () => void {
     this.items.set(item.id, item);

@@ -47,10 +47,15 @@ export { levelFileIds };
 
 /** Build any level, shared or in an episode, headlessly. */
 export function loadLevel(id: string, extraDeps: { highlights?: ReadonlySet<string> } = {}): { level: HeadlessLevel; events: InstanceType<typeof EventBus>; doors: DoorHandle[] } {
+  return buildHeadlessLevel(id, readLevel(id), extraDeps);
+}
+
+/** Run isolated fixture data through the same validators and builder as campaign levels. */
+export function buildHeadlessLevel(id: string, source: unknown, extraDeps: { highlights?: ReadonlySet<string> } = {}): { level: HeadlessLevel; events: InstanceType<typeof EventBus>; doors: DoorHandle[] } {
   const items = validate(validateItemTable, json('items.json'), 'data/items.json');
   const ui = validate(validateUiText, json('dialogue/ui.json'), 'data/dialogue/ui.json');
   const registry = new KitRegistry({ glb: {} });
-  const data = validate(levelValidator(registry.ids(), { items: new Set(Object.keys(items)), uiText: new Set(Object.keys(ui)) }), readLevel(id), id);
+  const data = validate(levelValidator(registry.ids(), { items: new Set(Object.keys(items)), uiText: new Set(Object.keys(ui)) }), source, id);
   const mats = new Proxy({} as Record<string | symbol, THREE.Material>, {
     get: (t, k) => (t[k] ??= k === 'glass' ? new THREE.MeshPhysicalMaterial({ transparent: true }) : new THREE.MeshStandardMaterial()),
   });

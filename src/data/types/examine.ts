@@ -74,6 +74,8 @@ const objectShape = {
   id: str,
   /** Shown to the player. */
   name: str,
+  /** A keepsake can be rotated and put back indefinitely. It has no puzzle or reward. */
+  keepsake: optional(bool),
   parts: arr(obj(partShape)),
 };
 export type ExamineObjectDef = Infer<typeof objectShape>;
@@ -131,6 +133,10 @@ export const validateExamineObject: Validator<ExamineObjectDef> = (v, p) => {
   const def = validateShape(v, p);
   const who = `object "${def.id}"`;
   if (!ID.test(def.id)) throw new ValidationError(`${p} > id`, `${who}: ids are lower_snake_case, got "${def.id}"`);
+  if (def.keepsake) {
+    if (def.parts.length) throw new ValidationError(`${p} > parts`, `${who} keepsakes cannot have puzzle parts`);
+    return def;
+  }
   if (def.parts.length === 0) throw new ValidationError(`${p} > parts`, `${who} has no parts`);
 
   const byId = new Map<string, ExaminePart>();

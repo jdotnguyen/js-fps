@@ -232,7 +232,7 @@ export class ExamineLogic {
 
   /** Every take part is taken: the object has nothing left to give and goes down by itself. */
   solved(): boolean {
-    return this.rules.takes.every((i) => this.st[i] === 1);
+    return !this.def.keepsake && this.rules.takes.every((i) => this.st[i] === 1);
   }
 
   /** A notice part's line was said (D9). */

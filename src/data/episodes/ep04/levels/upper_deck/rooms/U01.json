@@ -1,0 +1,20 @@
+{
+  "id": "U01", "name": "Upper Deck Access", "area": "upper_deck", "palette": "transit", "height": 5,
+  "visibleFrom": ["U02"],
+  "atmosphere": {
+    "fog": "#060a0e", "fogDensity": 0.014, "ambient": "dock", "reverb": "metal_corridor",
+    "ambience": "transit_boarding", "capture": [52,1.6,28]
+  },
+  "layout": {
+    "cells": [[13,7]], "open": ["13,7,n"], "floor": "floor_grate", "ceiling": "ceiling_pipes",
+    "walls": ["wall_plain"], "wallMaterial": "cleanSlate"
+  },
+  "props": [
+    { "kit": "ud_access_hatch", "pos": [52,0,28] }
+  ],
+  "lights": [
+    { "id": "ud_access", "slot": 0, "pattern": "steady", "color": "#93cafa", "intensity": 10, "range": 7, "shadow": true },
+    { "id": "ud_pump_gauges", "slot": "wall", "pattern": "steady", "color": "#87caff", "intensity": 2.1, "range": 3, "shadow": true },
+    { "id": "ud_hatch", "slot": "wall", "pattern": "steady", "color": "#ffc27c", "intensity": 5, "range": 4, "shadow": true }
+  ]
+}

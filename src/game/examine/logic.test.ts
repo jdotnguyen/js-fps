@@ -20,6 +20,11 @@ describe('every listed object', () => {
   it('is solved by following nextAction until it is taken', () => {
     for (const def of Object.values(EXAMINE_OBJECTS)) {
       const logic = new ExamineLogic(def);
+      if (def.keepsake) {
+        assert.equal(logic.nextPart(), null);
+        assert.equal(ExamineLogic.fromFlags(def, logic.toFlags()).solved(), false);
+        continue;
+      }
       let steps = 0;
       while (!logic.solved()) {
         const next = logic.nextAction();
@@ -159,6 +164,11 @@ describe('nextPart and solvePath', () => {
   it('lies on a shortest path: each step shortens the path by one', () => {
     for (const def of Object.values(EXAMINE_OBJECTS)) {
       const logic = new ExamineLogic(def);
+      if (def.keepsake) {
+        assert.equal(logic.solvePath(), null);
+        assert.equal(logic.nextPart(), null);
+        continue;
+      }
       // Scatter the state by a few acts that are not on the solving path, then walk it.
       for (const part of def.parts) if (part.kind === 'twist') logic.act(part.id, -1);
       let guard = 0;

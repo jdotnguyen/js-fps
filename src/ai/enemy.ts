@@ -128,10 +128,13 @@ export interface EnemyInit {
   spec: HumanoidSpec;
   /**
    * Spawn style: lie as a corpse until disturbed, come out of a vent / ceiling (prone, then up), or drop from the
-   * spawn point to the floor at `dropTo` (world y) and get up from the landing.
+   * spawn point to the floor at `dropTo` (world y) and get up from the landing; or lie in `pose` and get up at once.
    */
-  start?: 'stand' | 'playDead' | 'emerge' | 'drop';
+  start?: 'stand' | 'playDead' | 'emerge' | 'drop' | 'rise';
   dropTo?: number;
+  pose?: string;
+  /** With `start: 'rise'`: the pose sequence it gets up with (default: the captured rise for how it lies). */
+  rise?: string;
 }
 
 /** Fall acceleration for a dropping enemy (m/s²). */
@@ -293,6 +296,10 @@ export class Enemy {
     } else if (start === 'emerge') {
       this.body.playDead('corpseProne');
       this.body.getUp();
+      this.setState('waking');
+    } else if (start === 'rise') {
+      this.body.playDead(init.pose ?? 'corpseProne');
+      this.body.getUp(init.rise);
       this.setState('waking');
     } else if (start === 'drop') {
       // Out of the vent belly first: falls flat, hits the deck, then gets up from the landing. The hunter falls with its legs

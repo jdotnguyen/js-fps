@@ -1,0 +1,11 @@
+[
+  {
+    "id": "ud_opening",
+    "once": true,
+    "trigger": { "event": "upper:stage", "match": { "stage": "muster" } },
+    "steps": [
+      { "do": "wait", "s": 0.45 },
+      { "do": "episodeCard" }
+    ]
+  }
+]

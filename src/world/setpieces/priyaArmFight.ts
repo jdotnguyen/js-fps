@@ -14,6 +14,7 @@ import type { SetPiece, SetPieceEnemies, SetPieceEnemy, SetPieceInstance, SetPie
 
 declare module '../../core/events.ts' {
   interface EventMap {
+    'upper:visit': { active: boolean };
     /** Play one of Priya's lines from her (the session's speech answers; `at` is her head, read every frame). */
     'armfight:say': { id: string; at: () => P3 | null };
     /** She has gone through the Washroom door for good. */
@@ -88,6 +89,7 @@ export interface ArmFightOptions {
 
 /** The fight itself, apart from how it is attached (tests drive it with a fake level and enemy). */
 export class ArmFight implements SetPieceInstance {
+  private visiting = false;
   phase: FightPhase = 'wait';
   driveOffs = 0;
   /** Damage since she last came in. */
@@ -114,6 +116,10 @@ export class ArmFight implements SetPieceInstance {
     this.level = level;
     this.random = opts.random ?? Math.random;
     this.offs.push(
+      level.events.on('upper:visit', ({ active }) => {
+        if (active && !this.visiting) this.reset();
+        this.visiting = active;
+      }),
       level.events.on('enemy:hit', (h) => {
         if (this.priya && h.id === this.priya.id && (this.phase === 'hunt' || this.phase === 'doorway')) this.taken += h.amount;
       }),
@@ -136,7 +142,7 @@ export class ArmFight implements SetPieceInstance {
   }
 
   update(dt: number, playerFeet?: Readonly<P3>): void {
-    if (this.phase === 'gone') return;
+    if (this.visiting || this.phase === 'gone') return;
     this.t += dt;
     if (playerFeet) this.player = { x: playerFeet.x, y: playerFeet.y, z: playerFeet.z };
     // Gone from under the fight (the enemies cleared for a restart): start again.

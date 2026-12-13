@@ -198,6 +198,17 @@ export async function bootApp(): Promise<void> {
           reducedMotion: sceneReducedMotion,
         });
       },
+      surface_packets: async () => {
+        const [{ createSurfacePackets }, overlay] = await Promise.all([import('../cinematic/surfacePackets.ts'), loadCredits()]);
+        return createSurfacePackets({
+          parent: overlay.root,
+          ctx: menuAudio.ctx,
+          voice: menuAudio.buses.voice,
+          ambience: menuAudio.buses.ambience,
+          baseUrl: import.meta.env.BASE_URL,
+          reducedMotion: sceneReducedMotion,
+        });
+      },
       // Episode 3's ambient-only credits (end-credits spec, ep03-skybridge-and-relay D5): pure deep-sea ambience, zero music.
       relay_buoy: async () => {
         const [{ createRelayBuoyScene }, overlay] = await Promise.all([import('../cinematic/relayBuoyScene.ts'), loadCredits()]);

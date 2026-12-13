@@ -1,0 +1,37 @@
+{
+  "id": "U04",
+  "name": "Security Hall",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#101619", "fogDensity": 0.018, "ambient": "gallery", "reverb": "corridor",
+    "ambience": "hull_hum", "capture": [56,5.6,5]
+  },
+  "layout": {
+    "cells": [[14,1],[14,2],[14,3]],
+    "deck": 1,
+    "floor": "floor_ud_office",
+    "walls": ["wall_ud_office"],
+    "ceiling": "ceiling_ud_office", "fixtures": [[14,1],[14,3]],
+    "ceilingParams": { "14,3": { "tint": "#ffb766" } }
+  },
+  "lights": [
+    { "id": "ud_security_exit", "slot": 0, "pattern": "steady", "color": "#b3e1ff", "intensity": 10, "range": 8, "shaft": 0.014, "shadow": true },
+    { "id": "ud_security_end", "slot": 1, "pattern": "failing", "color": "#ffb766", "intensity": 12, "range": 9, "shaft": 0.014, "shadow": false }
+  ],
+  "props": [
+    { "kit": "door_sign", "pos": [54.38,4,8], "rot": 270, "params": { "door": "D_U04_U05", "style": "light", "y": 2.82, "height": 0.46 } },
+    { "kit": "door_sign", "pos": [56,4,2.38], "rot": 180, "params": { "door": "D_U04_U06", "style": "light", "y": 2.82, "height": 0.46 } },
+    { "kit": "ud_office_surround", "pos": [54,4,8], "rot": 90, "params": { "number": "05" } },
+    { "kit": "ud_office_surround", "pos": [56,4,2], "params": { "number": "06" } },
+    { "kit": "ud_office_surround", "pos": [58,4,12], "rot": 270, "params": { "reverse": true } },
+    { "kit": "ud_office_services", "pos": [57.07,4,8], "params": { "hall": true } },
+    { "kit": "pipe_run", "pos": [57.48,4,8], "rot": 90, "params": { "length": 11, "height": 2.7, "paint": "teal", "hung": true } },
+    { "kit": "crate_stack", "pos": [54.76,4,12.9], "rot": 90 }
+  ],
+  "anchors": [
+    { "id": "ud_security_depart", "pos": [56,4,11], "yaw": 180 }
+  ]
+}

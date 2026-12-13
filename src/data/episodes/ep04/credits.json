@@ -1,0 +1,50 @@
+{
+  "headline": [
+    { "eyebrow": "DIRECTED & CREATED BY", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "STORY, DESIGN & PROGRAMMING", "title": "JUSTIN NGUYEN" },
+    { "eyebrow": "ENGINE & RENDERING", "title": "JUSTIN NGUYEN", "subtitle": "JUST-IN-TIME 3D ENGINE // J00K80" },
+    { "eyebrow": "SOUND DESIGN", "title": "JUSTIN NGUYEN", "subtitle": "UPPER DECK  //  DISTRESS CHANNEL" }
+  ],
+  "sections": [
+    {
+      "title": "Likeness",
+      "entries": [
+        { "role": "Security Chief Katie Heins", "name": "Katie Heins" }
+      ]
+    },
+    {
+      "title": "3D Models",
+      "models": [
+        { "asset": "zombie monster slasher necromorph", "author": "wojciechmiedziocha", "licence": "CC BY 4.0", "usedAs": "Common Infected" },
+        { "asset": "Zombie (Game character)", "author": "barnusmodels", "licence": "CC BY 4.0", "usedAs": "Common Infected" },
+        { "asset": "Necromorph Slasher Varient 1 Rig", "author": "NO.DONT.EAT.ME.CASEOH", "licence": "CC BY 4.0", "usedAs": "Hero Infected" },
+        { "asset": "BS-V1 Cyborg", "author": "Blue Spirit", "licence": "CC BY 4.0", "usedAs": "Katie Heins' Body" },
+        { "asset": "elegant woman", "author": "adri8restuz", "licence": "CC BY 4.0", "usedAs": "Priya Anand's Body" },
+        { "asset": "Security Guard - Rigged 3D Model", "author": "Q.SARDOR", "licence": "CC BY 4.0", "usedAs": "Security Crew" },
+        { "asset": "AnimatedPistol", "author": "JUST", "licence": "CC BY 4.0", "usedAs": "Jay's Pistol" },
+        { "asset": "Heckler & Koch USP Pistol", "author": "Urpo", "licence": "CC BY 4.0", "usedAs": "Squad Sidearm" },
+        { "asset": "Ocean floor scene", "author": "teacherap123", "licence": "CC BY 4.0", "usedAs": "Sea Floor" },
+        { "asset": "Free CC0 Industrial 3D Models", "author": "3dmodelscc0", "licence": "CC0", "usedAs": "Industrial Props" },
+        { "asset": "SCAR", "author": "JUST", "licence": "CC BY 4.0", "usedAs": "Jay’s Rifle" }
+      ]
+    },
+    {
+      "title": "Motion Capture",
+      "entries": [
+        { "role": "Universal Animation Library", "name": "Quaternius (CC0)" },
+        { "role": "Motion Capture Database", "name": "Carnegie Mellon University Graphics Lab" },
+        { "role": "Research Motion Dataset 1 & 2", "name": "Bandai Namco Research Inc. (CC BY-NC 4.0)" },
+        { "role": "Zombie Walk Animation", "name": "LostBoyz2078 (CC BY-NC 4.0)" }
+      ]
+    },
+    {
+      "title": "Textures & Surface Materials",
+      "entries": [
+        { "role": "PaintedMetal, DiamondPlate, Rubber & Tiles", "name": "ambientCG (CC0)" },
+        { "role": "Concrete Wall & Brushed Concrete", "name": "Poly Haven (CC0)" },
+        { "role": "Industrial Metal Surfaces", "name": "TextureCan (CC0)" }
+      ]
+    }
+  ],
+  "postCredits": "surface_packets"
+}

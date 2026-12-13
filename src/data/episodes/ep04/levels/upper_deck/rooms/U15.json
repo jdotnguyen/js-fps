@@ -1,0 +1,37 @@
+{
+  "id": "U15",
+  "name": "Operations Lock",
+  "area": "upper_deck",
+  "palette": "control",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0d1114",
+    "fogDensity": 0.015,
+    "ambient": "admin",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [56, 5.6, -12]
+  },
+  "layout": {
+    "cells": [[14, -3]],
+    "deck": 1,
+    "floor": "floor_ud_works",
+    "floorMaterial": "rubber",
+    "walls": ["wall_ud_works"],
+    "ceiling": "ceiling",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "ud_u15_ceiling", "slot": "ceiling", "pattern": "steady", "color": "#ffbf7d", "intensity": 7, "emissive": 1.4, "range": 5.5, "shadow": true, "shaft": 0 },
+    { "id": "ud_u15_lamp", "slot": "wall", "pattern": "steady", "color": "#ffb56a", "intensity": 4, "range": 5, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_transfer_lock", "pos": [56, 4, -12], "rot": 270 },
+    { "kit": "laundry_cage_lamp", "pos": [54.82, 4, -10.27], "rot": 180, "params": { "y": 2.26, "color": "#ffbe77" } }
+  ],
+  "anchors": [
+    { "id": "ud_transfer_view", "pos": [55.55, 4, -12], "yaw": -90 },
+    { "id": "ud_lock_centre", "pos": [56, 4, -12], "yaw": -90 }
+  ]
+}

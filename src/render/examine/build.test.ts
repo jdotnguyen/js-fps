@@ -70,7 +70,7 @@ for (const [id, def] of Object.entries(EXAMINE_OBJECTS)) {
     model.snap(logic);
     const rest = new Map([...model.parts].map(([pid, node]) => [pid, { pos: node.position.clone(), quat: node.quaternion.clone() }]));
     for (const step of logic.solvePath() ?? []) logic.act(step.part, step.dir);
-    assert.ok(logic.solved());
+    assert.equal(logic.solved(), !def.keepsake);
     for (let k = 0; k < 120; k++) model.animate(logic, 1 / 60);
     for (const part of def.parts) {
       if (part.kind === 'notice') continue;

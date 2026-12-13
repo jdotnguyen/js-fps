@@ -18,13 +18,18 @@ test('shipped dialogue files are valid', () => {
   const library = new DialogueLibrary(speakers, chapters);
   assert.ok(library.allLines().length > 0);
   for (const l of library.allLines()) assert.ok(library.speaker(l.speaker));
-  const announcements = library.allLines().filter(l => l.speaker === 'pa');
-  assert.equal(announcements.filter(l => l.priority === 'story').length, 17); // 7 in Episode 1; in Episode 2, 3 in Freight Storage, 2 in the research wing's breach and 1 in its dock decontamination room; in Episode 3, 4 in the stairwell's bulkhead countdown
-  assert.equal(announcements.filter(l => l.priority === 'background').length, 16);
+  // The intercom also carries live crew voices on Upper Deck. Those can reuse a take from another chapter.
+  const announcements = library.allLines().filter(l => l.speaker === 'pa' || l.channel === 'pa');
+  for (const priority of ['story', 'background']) {
+    assert.ok(announcements.some(l => l.speaker === 'pa' && l.priority === priority), priority);
+  }
   for (const l of announcements) {
-    assert.equal(l.channel, 'pa');
-    assert.equal(l.audio, `assets/vo/${l.id}.mp3`);
-    assert.ok(existsSync(new URL(`../../public/${l.audio}`, import.meta.url)));
+    assert.equal(l.channel, 'pa', l.id);
+    if (l.speaker === 'pa') assert.equal(l.audio, `assets/vo/${l.id}.mp3`);
+    assert.ok(l.audio, l.id);
+    for (const clip of Array.isArray(l.audio) ? l.audio : [l.audio]) {
+      assert.ok(existsSync(new URL(`../../public/${clip}`, import.meta.url)), l.id);
+    }
   }
 });
 

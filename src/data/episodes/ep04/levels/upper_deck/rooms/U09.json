@@ -2,14 +2,14 @@
   "id": "U09",
   "name": "Washroom",
   "area": "upper_deck",
-  "palette": "dock",
+  "palette": "medbay",
   "height": 3.2,
   "visibleFrom": [],
   "atmosphere": {
     "fog": "#0a1012",
-    "fogDensity": 0.02,
-    "ambient": "gallery",
-    "reverb": "corridor",
+    "fogDensity": 0.013,
+    "ambient": "admin",
+    "reverb": "small_office",
     "ambience": "hull_hum",
     "capture": [40, 5.6, -6]
   },
@@ -17,12 +17,28 @@
     "cells": [[10, -2], [10, -1]],
     "deck": 1,
     "floor": "floor_tiles",
-    "floorMaterial": "concretePainted",
-    "walls": ["wall_panel", "wall_plain"],
+    "floorMaterial": "tileWashroom",
+    "walls": ["wall_tiles"],
     "ceiling": "ceiling_pipes",
-    "fixtures": []
+    "fixtures": [[10, -1]]
   },
+  "lights": [
+    { "id": "ud_u09_ceiling", "slot": 0, "pattern": "steady", "color": "#e1e9e7", "intensity": 6.1, "range": 7, "emissive": 1.2, "shadow": true },
+    { "id": "ud_u09_vanity", "slot": 1, "pattern": "steady", "color": "#e3edff", "intensity": 3.8, "range": 5, "emissive": 0.9, "shadow": true },
+    { "id": "ud_u09_service", "slot": 2, "pattern": "steady", "color": "#ffaf54", "intensity": 8.3, "range": 6, "drop": 0, "priority": 1, "shadow": true, "emissive": 1.6 }
+  ],
+  "props": [
+    { "kit": "ud_checker_floor", "pos": [40, 4, -6], "params": { "w": 3.5, "d": 7.5, "tile": 0.25, "wet": true } },
+    { "kit": "ud_shower_stall", "pos": [41.63, 4, -4.95], "rot": 90, "params": { "width": 1.3, "fixture": "washroom_shower", "open": 0, "gather": -1 } },
+    { "kit": "ud_shower_stall", "pos": [41.63, 4, -6.35], "rot": 90, "params": { "width": 1.3, "open": 0.75, "gather": -1, "wet": false } },
+    { "kit": "ud_wash_basins", "pos": [38.38, 4, -4.6], "rot": 270, "params": { "count": 2, "length": 1.9 } },
+    { "kit": "ud_cabin_lining", "pos": [40, 4, -6], "params": { "w": 3.5, "wet": true, "label": "U09" } },
+    { "kit": "ud_bench", "pos": [38.58, 4, -7.42], "rot": 270, "params": { "length": 1.4, "towel": true } },
+    { "kit": "ud_laundry_hamper", "pos": [41.315, 4, -8.42] }
+  ],
   "anchors": [
-    { "id": "ud_priya_wait", "pos": [40, 4, -5.2], "yaw": 0 }
+    { "id": "ud_priya_wait", "pos": [40, 4, -5.2], "yaw": 0 },
+    { "id": "u09_katie_entrance", "pos": [39.4, 4, -2.8], "yaw": 180 },
+    { "id": "u09_shower_inside", "pos": [41.28, 4, -4.95], "yaw": 90 }
   ]
 }

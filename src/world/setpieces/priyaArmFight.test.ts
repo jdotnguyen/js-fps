@@ -11,6 +11,20 @@ import type { SetPieceEnemy, SetPieceLevel } from './types.ts';
 const DT = 1 / 30;
 const WINDUP = 0.58;
 
+test('room visits suppress the prototype even across a restart and release it for a normal session', () => {
+  const r = rig();
+  r.events.emit('upper:visit', { active: true });
+  r.run(4);
+  r.events.emit('game:restarted', { checkpoint: null });
+  r.run(6);
+  assert.equal(r.fight.enemy, null);
+  assert.deepEqual(r.said, []);
+  r.events.emit('upper:visit', { active: false });
+  r.run(3);
+  assert.ok(r.fight.enemy);
+  assert.equal(r.said.length, 1);
+});
+
 class FakePriya implements SetPieceEnemy {
   readonly id = 'armfight_priya';
   alive = true;

@@ -1,0 +1,27 @@
+{
+  "id": "U02", "name": "Access Stair", "area": "upper_deck", "palette": "dock", "height": 7.6,
+  "visibleFrom": ["U01"],
+  "atmosphere": {
+    "fog": "#0b1720", "fogDensity": 0.02, "ambient": "dock", "reverb": "metal_corridor",
+    "ambience": "hull_hum", "capture": [58,3.6,24]
+  },
+  "layout": {
+    "cells": [[13,6],[14,6],[15,6],[16,6]], "open": ["13,6,s"],
+    "walls": ["wall_plain"], "wallMaterial": "cleanWall", "ceilingMaterial": "cleanWall", "fixtures": [[16,6]],
+    "extraPieces": [
+      { "kit": "ud_access_stair", "cell": [14,0,6] },
+      { "kit": "floor_landing", "cell": [16,0,6], "params": { "rise": 4, "depth": 4, "width": 4 } }
+    ]
+  },
+  "props": [
+    { "kit": "ud_stair_soffit", "pos": [52,0,25.89] },
+    { "kit": "ud_coat_hooks", "pos": [52,0,24] },
+    { "kit": "door_sign", "pos": [64,4,22.35], "rot": 180, "params": { "door": "D_U02_U03", "y": 2.93, "height": 0.48 } }
+  ],
+  "lights": [
+    { "id": "ud_landing", "slot": 0, "pattern": "steady", "color": "#d2ebf2", "intensity": 7, "range": 7, "shadow": true },
+    { "id": "ud_climb", "slot": "wall", "pattern": "steady", "color": "#ffc16e", "intensity": 9, "range": 6, "shadow": true, "cookie": "grille" },
+    { "id": "ud_climb_mid", "slot": "wall", "pattern": "steady", "color": "#ffbf7f", "intensity": 8, "range": 6, "shadow": true },
+    { "id": "ud_climb_low", "slot": "wall", "pattern": "steady", "color": "#ffd496", "intensity": 8, "range": 6, "shadow": true }
+  ]
+}

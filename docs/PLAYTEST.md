@@ -447,7 +447,38 @@ What is left to see: a few short stalls from single room-geometry builds and sin
 
 After motion, pose, rig or body-model changes run `npm run smoke:sandboxes` (see `docs/cast-motion-sandbox.md`). It checks that the character sandboxes load and show every cast member without errors; how the motion looks is still a playtest or sandbox judgement.
 
+## Episode 4 campaign
+
+For a full menu test run `npm run playtest:serve` and open the printed URL with `?slot=scratch&nosplash`.
+Choose New Game → Upper Deck, an empty slot and Standard. Let the Anvil call end. Check the stair turn,
+the watch in Muster Hall, the safe and lockers in Security, then head north with Katie. The Commons
+window and the two-person door lead to Laundry. Only after the full exchange should the intercom guide Jay.
+Check the Plant Room, the north breaker after the call, Operations Lock and the card reader at the duty desk.
+Katie should rejoin through Muster. Follow the railway, call the lift and let the counter reach 02.
+Check the answer, end save, credits, packet scene and return to the title. Continue should point to Episode 5.
+
+## Episode 4 review starts
+
+Run `npm run playtest:serve -- ep04`. Append `&jump=` and one name below to the printed scratch URL. For each art visit, compare the view at the usual field of view with Concept Art → Upper Deck. Repeat off axis, on Low and High. Check that no fight starts or calls out while you stand still. Restart and check the pose again.
+
+| Jump | Route and checks |
+| --- | --- |
+| `ud_bunks` | Walk through the north doorway opposite Katie’s cabin. Turn left before the bench to see Jay’s lamp, snapshots, book and the edge of the blanket. Look back from the bench and walk out along both jambs. Check the curtains and the TV’s blue reflection with post effects on and off. |
+| `ud_window` | Watch the occupied booth through the pane. After the lights dip, walk to each end of the landing and back. The booth stays empty and the lower stair stays closed. In Episode 1 check the high recess by the GALLEY board and clock, the breakfast route and empty booth. |
+| `ud_laundry` | Sweep the flashlight down the length of the right aisle, then across the feet behind the transverse rail. Move closer and sweep again. Check the cuffs, clearance under the hems, dryer bank and locked east exit. |
+| `ud_operations` | Look east through the console arcs. Check Priya against the board from the centre aisle and from the lock in the northwest. Strafe past the side galleries. The railings, blinds and shelves should move against one another and the entire diagram should stay legible. Walk behind the consoles on both tiers to the south and southeast exits, then back toward the lock. |
+| `ud_quarters` | Leave Security Hall with Katie. Go west. Try the passage first or take the south stair opposite Bunk B. Descend on the left and approach the window. Return to the corridor, survive the encounter and work the paired handles. Both routes should work with no searches. |
+| `ud_quarters_return` | Start at the glass with the lamp lit and Jay’s curtain open. Return to check the changing locker, service door and berth without a marker. Check the Washroom approach and retreat and listen for silence from Priya. |
+| `ud_release` | Occupy Katie’s chosen side. Hold Interact (E or RB) on a handle, let go and retry. Check both hands, spring return and bolt travel. Walk through, stop at the far threshold, back out and cross fully. The second door drops with Katie behind it. Allow the complete exchange to finish. Restart and load on each side. |
+| `ud_start`, `ud_security` | Start in Car B or after Muster. Follow Katie across Departure and through the Level 3 door. Check her position and the updated objective on both sides after restarting. |
+| `ud_plant`, `ud_ring`, `ud_lock` | Enter the pursuit from the service passage, the retreat or Operations Lock. Follow the green reader while the call plays. Check the new checkpoint by restarting before continuing. |
+| `ud_rail`, `ud_lift` | Start beside the train line or on the landing. Only Katie accompanies Jay. Check the call panel, intercom and countdown. |
+
+For the optional route, visit Katie’s cabin on the south side first. Check the notes and model, then the book, game and photo in Bunk A. Rotate each object, inspect the back and put it down. Open and close the drawer while hurt, take the supplies and check again. Test the occupied curtain twice. Lead a pursuer toward the lounge, silence the TV and inspect the doubles photograph. Return to the hall, investigate the shower and look for Priya’s photo in Bunk B. Listen for the two complete Conservatory transmissions, local comments only once when Katie is close, and no early intercom help. Check that the changes on the return respect lamps already off and supplies already taken.
+
 ## Priya's arm fight, grey test (openspec `ep04-priya-arm-fight`)
+
+For the baseline, omit the jump and add `&rifle`. Check the west start, the supplies, all three Plant Room doors and the first line. Restart in the west stub. There should be one Priya and no Katie, window framing or residential objectives.
 
 `/?level=upper_deck&debug&slot=scratch&rifle` opens Episode 4's Upper Deck in plain kit: the service corridors (`U13`), the Plant Room (`U14`) and the Washroom stub (`U09`). Jay starts alone in the west stub with the rifle; rounds and a medkit lie in the corridors. She waits behind the locked Washroom door until he steps into the Plant Room, then the three Plant Room doors shut and she comes round to one he is not looking at. 200 damage drives her off; a blow that lands also sends her off without counting. She circles the ring for 8 to 15 s and comes back through another door. The third drive-off sends her out by the Washroom, which locks, and the test ends (flag `ep04_armfight_done`). Her blade arm and head cannot be shot off here.
 

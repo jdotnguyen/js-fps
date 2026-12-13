@@ -6,9 +6,9 @@
   "height": 5.0,
   "visibleFrom": [],
   "atmosphere": {
-    "fog": "#0b1210",
-    "fogDensity": 0.018,
-    "ambient": "gallery",
+    "fog": "#14252f",
+    "fogDensity": 0.028,
+    "ambient": "dock",
     "reverb": "hall",
     "ambience": "hull_hum",
     "capture": [44, 6.5, -20]
@@ -16,26 +16,45 @@
   "layout": {
     "cells": [[10, -6], [11, -6], [12, -6], [10, -5], [11, -5], [12, -5], [10, -4], [11, -4], [12, -4]],
     "deck": 1,
-    "floor": "floor_tiles",
+    "floor": "floor_ud_works",
     "floorMaterial": "concretePainted",
-    "walls": ["wall_panel", "wall_plain"],
-    "ceiling": "ceiling_pipes",
-    "fixtures": [[10, -6], [12, -4]]
+    "floorOverride": { "10,-5": "floor_ud_crossover", "12,-5": "floor_ud_crossover" },
+    "floorParams": { "10,-5": { "cloth": true } },
+    "walls": ["wall_ud_works"],
+    "ceiling": "ceiling",
+    "fixtures": [[11, -6], [10, -5], [12, -5], [11, -4]]
   },
   "lights": [
-    { "id": "ud_u14_a", "slot": 0, "pattern": "steady", "color": "#f2e3c8", "intensity": 10, "range": 12, "shadow": true },
-    { "id": "ud_u14_b", "slot": 1, "pattern": "steady", "color": "#f2e3c8", "intensity": 8, "range": 12, "shadow": true }
+    { "id": "ud_u14_a", "slot": 1, "pattern": "steady", "color": "#a4d4ff", "intensity": 17, "range": 12, "shadow": true, "shaft": 0.145 },
+    { "id": "ud_u14_b", "slot": 2, "pattern": "steady", "color": "#98c5ed", "intensity": 15, "range": 11, "shadow": true, "shaft": 0.12 },
+    { "id": "ud_u14_exit", "slot": 0, "pattern": "steady", "color": "#ffbe77", "intensity": 10, "range": 9, "shadow": true },
+    { "id": "ud_u14_gallery", "slot": 3, "pattern": "steady", "color": "#92c8f8", "intensity": 15, "range": 11, "shadow": true, "shaft": 0.13 },
+    { "id": "ud_u14_fan", "slot": "wall", "pattern": "steady", "color": "#ff9951", "intensity": 8, "range": 8, "shadow": true, "cookie": "fan" },
+    { "id": "ud_u14_gate", "slot": "wall", "pattern": "steady", "color": "#ff953d", "intensity": 4, "emissive": 1.3, "range": 6, "shadow": true },
+    { "id": "ud_u14_sump", "slot": "wall", "pattern": "steady", "color": "#ff8c38", "intensity": 5, "emissive": 1.4, "range": 6, "shadow": true },
+    { "id": "ud_u14_pump", "slot": "wall", "pattern": "steady", "color": "#ff9c49", "intensity": 4, "emissive": 1.3, "range": 6, "shadow": true }
   ],
   "props": [
-    { "kit": "pump_unit", "pos": [41.6, 4, -23.4], "rot": 0 },
-    { "kit": "pump_unit", "pos": [46.6, 4, -16.8], "rot": 180 },
-    { "kit": "power_generator", "pos": [46.8, 4, -23.2], "rot": 90 },
-    { "kit": "fertigation_tank", "pos": [44, 4, -20], "rot": 0 },
-    { "kit": "crate_stack", "pos": [41.4, 4, -17.2], "rot": 0 },
-    { "kit": "pipe_run", "pos": [44, 4, -25.4], "params": { "length": 11, "height": 4.2, "paint": "teal", "hung": true } },
-    { "kit": "pipe_run", "pos": [44, 4, -14.6], "params": { "length": 11, "height": 4.2, "paint": "dark", "hung": true } }
+    { "kit": "ud_plant_extractor", "pos": [44, 4, -14.32], "rot": 180 },
+    { "kit": "ud_separator", "pos": [41.25, 4, -22.65], "params": { "left": true } },
+    { "kit": "ud_separator", "pos": [46.5, 4, -23.15] },
+    { "kit": "ud_separator", "pos": [46.75, 4, -17.15], "rot": 270 },
+    { "kit": "ud_travelling_hoist", "pos": [44, 4, -20] },
+    { "kit": "ud_hoist_post", "pos": [39.5, 4, -18.58], "rot": 270 },
+    { "kit": "ud_service_arrow", "pos": [44, 4, -23.75], "params": { "label": "NORTH" } },
+    { "kit": "pa_speaker", "pos": [38.36, 4, -23.5], "rot": 270, "params": { "y": 2.2 } },
+    { "kit": "service_panel", "pos": [38.36, 4, -24.5], "rot": 270, "params": { "warped": false } },
+    { "kit": "service_panel", "pos": [49.64, 4, -16], "rot": 90 },
+    { "kit": "pressure_gauge", "pos": [49.64, 4, -17], "rot": 90, "params": { "y": 1.8 } },
+    { "kit": "laundry_wet_floor", "pos": [43, 4, -19.5], "rot": 90, "params": { "length": 5, "spread": 1.25, "puddles": 5 } },
+    { "kit": "ud_lane", "pos": [45.45, 4, -20], "params": { "length": 3.6 } },
+    { "kit": "ud_lane", "pos": [42.6, 4, -19.25], "params": { "length": 3.25 } },
+    { "kit": "pipe_run", "pos": [44, 4, -25.42], "params": { "length": 11, "height": 3.68, "paint": "teal", "hung": true, "ceiling": 5 } },
+    { "kit": "pipe_run", "pos": [38.67, 4, -20], "rot": 90, "params": { "length": 10.5, "height": 3.96, "paint": "dark", "hung": true, "ceiling": 5 } },
+    { "kit": "pipe_run", "pos": [49.34, 4, -20], "rot": 90, "params": { "length": 10.5, "height": 3.73, "paint": "dark", "hung": true, "ceiling": 5 } }
   ],
   "anchors": [
+    { "id": "ud_machinery_view", "pos": [38.62, 4, -19.8], "yaw": -83 },
     { "id": "ud_plant_centre", "pos": [44, 4, -20], "yaw": 0 }
   ]
 }

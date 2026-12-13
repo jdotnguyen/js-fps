@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { validate } from '../core/validate.ts';
 import ep01Json from '../data/episodes/ep01/credits.json' with { type: 'json' };
 import ep02Json from '../data/episodes/ep02/credits.json' with { type: 'json' };
 import ep03Json from '../data/episodes/ep03/credits.json' with { type: 'json' };
+import receiver from '../data/episodes/ep04/cinematic/surface_packets.json' with { type: 'json' };
 import { validateCredits } from '../data/types/credits.ts';
 import type { CreditsScene } from './creditsRun.ts';
 import { createCreditsScene, type CreditsSceneMakers } from './creditsScenes.ts';
@@ -14,7 +16,10 @@ function makers(built: string[]): CreditsSceneMakers {
     built.push(id);
     return { prepare: async () => undefined, dispose: () => undefined };
   };
-  return { topside_call: fake('topside_call'), security_room: fake('security_room'), relay_buoy: fake('relay_buoy') };
+  return {
+    topside_call: fake('topside_call'), security_room: fake('security_room'), relay_buoy: fake('relay_buoy'),
+    surface_packets: fake('surface_packets'),
+  };
 }
 
 const gone = (): Promise<void> => Promise.resolve();
@@ -39,6 +44,15 @@ test("Episode 3's credits build its own ambient-only relay_buoy scene (end-credi
   const scene = await createCreditsScene(makers(built), postCredits(ep03Json, 'ep03/credits.json')!, gone);
   assert.ok(scene);
   assert.deepEqual(built, ['relay_buoy']);
+});
+
+test('the surface receiver can play every take named by the recovered packets', () => {
+  for (const packet of receiver.packets) {
+    assert.equal(Boolean(packet.tail), Boolean(packet.second), 'each follow-up has both a recording and a transcript');
+    for (const take of [packet.audio, packet.tail]) {
+      if (take) assert.ok(existsSync(new URL(`../../public/assets/vo/${take}.mp3`, import.meta.url)), take);
+    }
+  }
 });
 
 test('an id the shell does not know means no scene, and nothing is loaded', async (t) => {

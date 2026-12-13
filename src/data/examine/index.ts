@@ -1,10 +1,24 @@
 import { validateExamineObject, type ExamineObjectDef } from '../types/examine.ts';
 import idHolder from './id_holder.json' with { type: 'json' };
+import paperback from './ud_book.json' with { type: 'json' };
+import handheld from './ud_handheld.json' with { type: 'json' };
+import worklist from './ud_note.json' with { type: 'json' };
+import halcyon from './ud_ship.json' with { type: 'json' };
+import medbay from './ud_photo.json' with { type: 'json' };
+import doubles from './ud_pool.json' with { type: 'json' };
+import home from './ud_home.json' with { type: 'json' };
 import padlock3 from './padlock3.json' with { type: 'json' };
 import releaseCapsule from './release_capsule.json' with { type: 'json' };
 
 /** Every examinable object definition, one file each (change `examine-objects`). Add a new file here. */
 export const EXAMINE_FILES = [
+  ['data/examine/ud_book.json', paperback],
+  ['data/examine/ud_handheld.json', handheld],
+  ['data/examine/ud_note.json', worklist],
+  ['data/examine/ud_ship.json', halcyon],
+  ['data/examine/ud_photo.json', medbay],
+  ['data/examine/ud_pool.json', doubles],
+  ['data/examine/ud_home.json', home],
   ['data/examine/id_holder.json', idHolder],
   ['data/examine/padlock3.json', padlock3],
   ['data/examine/release_capsule.json', releaseCapsule],

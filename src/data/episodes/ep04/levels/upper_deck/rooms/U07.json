@@ -1,0 +1,54 @@
+{
+  "id": "U07",
+  "name": "Bunk Room A",
+  "area": "upper_deck",
+  "palette": "labs",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0e0f0b",
+    "fogDensity": 0.01,
+    "ambient": "admin",
+    "reverb": "small_office",
+    "ambience": "hull_hum",
+    "capture": [46, 5.6, -6]
+  },
+  "layout": {
+    "cells": [[11, -2], [12, -2], [11, -1], [12, -1]],
+    "deck": 1,
+    "floor": "floor",
+    "walls": ["wall_plain"],
+    "ceiling": "ceiling",
+    "fixtures": [[12, -2], [11, -1]]
+  },
+  "lights": [
+    { "id": "ud_u07_far", "slot": 0, "pattern": "flicker", "color": "#d3dbd6", "intensity": 4.4, "range": 7, "emissive": 0.95, "shadow": true },
+    { "id": "ud_u07_near", "slot": 1, "pattern": "steady", "color": "#e8dcc0", "intensity": 2.35, "range": 6, "emissive": 0.72, "shadow": true },
+    { "id": "ud_jay_lamp", "slot": 2, "pattern": "steady", "color": "#ffa34c", "drop": 0.015, "intensity": 1.8, "range": 4, "shadow": true, "priority": 1, "emissive": 1.2 },
+    { "id": "ud_u07_tv", "slot": 3, "pattern": "steady", "color": "#7ea6dc", "intensity": 11, "range": 8, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_cabin_lining", "pos": [46, 4, -6], "params": { "entry": 2, "label": "U07" } },
+    { "kit": "ud_checker_floor", "pos": [46, 4, -6], "params": { "w": 7.5, "d": 7.5 } },
+    { "kit": "ud_berth_stack", "pos": [42.42, 4, -3.5], "rot": 270, "params": { "lower": "jay", "upper": "rumpled", "head": -1, "gather": 1, "lowerCurtain": "jay_curtain", "lowerOpen": 1, "lamp": "jay_lamp", "lampOn": true, "shelf": true } },
+    { "kit": "ud_locker_bank", "pos": [42.42, 4, -5.4], "rot": 270, "params": { "count": 3, "fixture": "bunk_a_locker", "fixtureIndex": 1 } },
+    { "kit": "ud_berth_stack", "pos": [42.42, 4, -7.35], "rot": 270, "params": { "lower": "made", "upper": "rumpled", "head": -1, "lowerOpen": 0.55, "upperOpen": 0, "boots": true } },
+    { "kit": "ud_berth_stack", "pos": [44.3, 4, -9.58], "rot": 180, "params": { "lower": "rumpled", "upper": "made", "head": -1, "drawer": "supply_drawer", "lowerOpen": 0, "upperOpen": 0.2 } },
+    { "kit": "ud_berth_stack", "pos": [46.75, 4, -9.58], "rot": 180, "params": { "lower": "infected", "upper": "rumpled", "head": 1, "gather": 1, "lowerCurtain": "infected_curtain", "lowerOpen": 0.3, "upperOpen": 0.15, "torn": true } },
+    { "kit": "ud_berth_stack", "pos": [49.58, 4, -7.6], "rot": 90, "params": { "lower": "rumpled", "upper": "stripped", "head": 1, "lowerOpen": 0, "upperOpen": 0.7, "boots": true } },
+    { "kit": "ud_bench", "pos": [45.25, 4, -6.25], "rot": 90, "params": { "length": 1.5 } },
+    { "kit": "ud_crt_tv", "pos": [49.64, 4, -4.4], "rot": 90, "params": { "fixture": "bunk_a_tv", "on": true, "bracket": true, "y": 1.95 } },
+    { "kit": "ud_intercom", "pos": [49.64, 4, -3.2], "rot": 90 }
+  ],
+  "examinables": [
+    { "id": "ud_paperback", "object": "ud_book", "pos": [42.98, 4.583, -3.34], "pitch": -90, "yaw": 72, "hideFlag": "ud_jay_closed" },
+    { "id": "ud_game", "object": "ud_handheld", "pos": [42.495, 4.884, -3.93], "pitch": -90, "yaw": 90, "hideFlag": "ud_jay_closed" },
+    { "id": "ud_dock", "object": "ud_home", "pos": [42.451, 5.045, -3.672], "yaw": 90, "roll": -3, "hideFlag": "ud_jay_closed" }
+  ],
+  "anchors": [
+    { "id": "u07_infected_berth", "pos": [46.75, 4.57, -9.11], "yaw": 90 },
+    { "id": "u07_infected_rise", "pos": [46.75, 4, -8], "yaw": 180 },
+    { "id": "u07_katie_locker", "pos": [43.7, 4, -5.3], "yaw": 90 },
+    { "id": "u07_jay_berth", "pos": [43.7, 4, -3.4], "yaw": 90 }
+  ]
+}

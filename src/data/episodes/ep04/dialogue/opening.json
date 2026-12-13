@@ -1,0 +1,14 @@
+{
+  "chapter": "opening_ep04",
+  "lines": [
+    { "id": "ud_access", "speaker": "chief", "text": "Through Muster, then left. Danny keeps the spare in the office safe.", "emote": "neutral", "direction": "Matter of fact, already heading upstairs", "channel": "local", "priority": "story", "audio": "assets/vo/ud_access.mp3", "minDuration": 4, "choices": [] },
+    { "id": "ud_watch", "speaker": "chief", "text": "That's my whole watch.", "emote": "dread", "direction": "Almost to herself as she counts the bodies", "channel": "local", "priority": "story", "audio": "assets/vo/ud_watch.mp3", "minDuration": 2.3, "choices": [] },
+    { "id": "ud_up", "speaker": "player", "text": "Katie. Behind you!", "emote": "dread", "direction": "Warn her as the first guard rises", "channel": "local", "priority": "story", "audio": "assets/vo/ud_up.mp3", "minDuration": 1.6, "choices": [] },
+    { "id": "ud_watch_clear", "speaker": "chief", "text": "I told them to wait for me here.", "emote": "dread", "direction": "Breathing hard, forcing herself to look", "channel": "local", "priority": "story", "audio": "assets/vo/ud_watch_clear.mp3", "minDuration": 3.1, "choices": [] },
+    { "id": "ud_danny", "speaker": "chief", "text": "Danny? Jay, check the safe. I'll cover you.", "emote": "dread", "direction": "Uncertain about his name, firmly on the next words", "channel": "local", "priority": "story", "audio": "assets/vo/ud_danny.mp3", "minDuration": 3.2, "choices": [] },
+    {"id":"ud_empty","speaker":"player","text":"Katie. The safe’s open.","emote":"neutral","direction":"Just found blood on the palm reader.","channel":"local","priority":"story","audio":"assets/vo/ud_empty.mp3","minDuration":1.8,"choices":[]},
+    {"id":"ud_hand","speaker":"chief","text":"Where’s his other hand?","emote":"dread","direction":"Quietly appalled, looking down at Danny.","channel":"local","priority":"story","audio":"assets/vo/ud_hand.mp3","minDuration":1.8,"choices":[]},
+    { "id": "ud_steel", "speaker": "chief", "text": "Two rifles in the lockers. Get them out.", "emote": "neutral", "direction": "Clipped, working to steady herself", "channel": "local", "priority": "story", "audio": "assets/vo/ud_steel.mp3", "minDuration": 2.8, "choices": [] },
+    { "id": "ud_trace", "speaker": "chief", "text": "That card opens everything. Whoever took it went through Quarters.", "emote": "neutral", "direction": "Quiet and certain, heading to the hall", "channel": "local", "priority": "story", "audio": "assets/vo/ud_trace.mp3", "minDuration": 4.1, "choices": [] }
+  ]
+}

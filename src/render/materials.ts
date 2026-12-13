@@ -53,6 +53,7 @@ export interface Materials extends Record<PhotoSlotKey, THREE.MeshStandardMateri
   /** The decontamination rooms' epoxy floor. */
   deconFloor: THREE.MeshStandardMaterial;
   glass: THREE.MeshPhysicalMaterial;
+  antiGlareGlass: THREE.MeshPhysicalMaterial;
   black: THREE.MeshStandardMaterial;
   cable: THREE.MeshStandardMaterial;
   glowCyan: THREE.MeshStandardMaterial;
@@ -130,6 +131,11 @@ function buildMaterialsFromSets(sets: Record<TextureKey, TexSet>, anisotropy: nu
       envMapIntensity: 2,
       depthWrite: false,
       side: THREE.DoubleSide,
+    }),
+    antiGlareGlass: new THREE.MeshPhysicalMaterial({
+      color: 0x9fbac2, roughness: 0.34, metalness: 0, transparent: true,
+      opacity: 0.032, clearcoat: 0.12, clearcoatRoughness: 0.05,
+      envMapIntensity: 0.54, depthWrite: false, side: THREE.DoubleSide,
     }),
     black: new THREE.MeshStandardMaterial({ color: 0x030405, roughness: 0.9, metalness: 0 }),
     cable: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.55, metalness: 0 }),

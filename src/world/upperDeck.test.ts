@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { validate } from '../core/validate.ts';
+import { EventBus } from '../core/events.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import { levelValidator } from '../data/types/level.ts';
+import { EXAMINE_OBJECTS } from '../data/examine/index.ts';
+import { initNavmesh } from '../ai/navmesh.ts';
+import { KitRegistry } from './registry.ts';
+import { CELL, DECK_H, DOOR_W } from './kit/types.ts';
+import { residentialFixtures } from './kit/upperResidentialParts.ts';
+import { searchMarks } from '../app/upperDeck.ts';
+import { visits } from '../game/upperDeck.ts';
+
+test('Upper Deck visits have independent entrances, connected walk marks and isolated service and Commons rooms', async () => {
+  const g = globalThis as { document?: unknown; Path2D?: unknown };
+  const noop = () => undefined;
+  const grad = () => ({ addColorStop: noop, setTransform: noop });
+  const ctx = new Proxy(
+    {
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: grad,
+      createRadialGradient: grad,
+      createPattern: grad,
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }),
+    },
+    { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : noop) },
+  );
+  g.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ctx, style: {} }) };
+  g.Path2D ??= function Path2D() {
+    return new Proxy({}, { get: () => noop });
+  };
+  const { createMaterials } = await import('../render/materials.ts');
+  const { loadLevel } = await import('./level.ts');
+  const registry = new KitRegistry({ glb: {} });
+  const level = validate(levelValidator(registry.ids()), readLevel('upper_deck'), 'upper_deck');
+  // ud_start boards Car B. cp_ud_start is the later checkpoint inside Access.
+  for (const [visit, room] of Object.entries(visits)) {
+    const id = visit === 'ud_start' ? 'cp_ud_departure' : 'cp_' + visit;
+    const checkpoint = level.checkpoints?.find((c) => c.id === id);
+    if (checkpoint) assert.equal(checkpoint.room, room, id);
+  }
+  const ids = new Set<string>();
+  for (const room of level.rooms)
+    for (const item of room.examinables ?? []) {
+      assert.ok(EXAMINE_OBJECTS[item.object], item.object);
+      assert.ok(!ids.has(item.id), item.id);
+      ids.add(item.id);
+    }
+  assert.ok(level.doors.every((d) => !d.between.includes('U10C')));
+  for (const d of level.doors) {
+    if (d.between.includes('U13') && !d.between.includes('U14')) assert.equal(d.state, 'locked', d.id);
+  }
+  await initNavmesh();
+  const built = await loadLevel(level, { materials: createMaterials(8, 4), registry, events: new EventBus(), scene: new THREE.Scene() });
+  try {
+    const nav = built.navGraph();
+    const at = (id: string) => {
+      const a = built.anchor(id);
+      assert.ok(a, id);
+      return a.pos;
+    };
+    for (const id of ['ud_window_priya', 'ud_operations_priya', 'ud_laundry_priya', 'u07_infected_rise']) at(id);
+    const fixtureIds = new Set<string>();
+    for (const r of level.rooms) {
+      for (const f of residentialFixtures(built.roomGroup(r.id)!)) {
+        assert.ok(!fixtureIds.has(f.id), f.id);
+        fixtureIds.add(f.id);
+      }
+    }
+    for (const id of ['jay_curtain', 'jay_lamp', 'hall_locker', 'infected_curtain', 'supply_drawer']) assert.ok(fixtureIds.has(id), id);
+    for (const id of [
+      'D_UR15a_U01',
+      'D_U02_U03',
+      'D_U03_U04',
+      'D_U04_U05',
+      'D_U04_U06',
+      'D_U06_U07',
+      'D_U06_U08',
+      'D_U06_U09',
+      'D_U06_U19',
+      'D_U06_U20',
+      'D_U06_U10',
+      'D_U06_U11',
+      'D_U11_U12',
+      'D_U12_U13',
+      'D_U13_U14_W',
+      'D_U13_U14_N',
+      'D_U13_U15',
+      'D_U15_U16',
+      'D_U16_U03',
+      'D_U16_U17',
+      'D_U17_U18',
+    ]) {
+      assert.ok(built.setDoor(id, 'open'), id);
+      built.pryDoor(id, 1, 0);
+    }
+    const origin = at('ud_bunks_view');
+    // A centreline path alone can miss a berth clipping one side of the open doorway.
+    const entry = level.doors.find((d) => d.id === 'D_U06_U07')!;
+    const x = entry.cell[0] * CELL;
+    const y = entry.cell[1] * DECK_H;
+    const z = entry.cell[2] * CELL - CELL / 2;
+    const half = DOOR_W / 2 - 0.1;
+    const approach = built.collision.find(x - half, z - 1.2, x + half, z + 0.4, [], true);
+    assert.deepEqual(approach.filter((c) => c.maxY > y + 0.1 && c.minY < y + 1.85), [], 'bunk entrance clearance');
+    const routes = [...searchMarks.values(), 'ud_security_depart', 'ud_laundry_view', 'ud_window_view', 'ud_priya_wait'];
+    for (const id of routes) assert.ok(nav.findPath(origin, at(id), { radius: 0.36 })?.length, 'unreachable ' + id);
+    for (const x of [18.65, 21.28]) assert.ok(nav.findPath(origin, { x, y: 4, z: -0.96 }, { radius: 0.36 })?.length, 'handle ' + x);
+    assert.ok(nav.findPath({ x: 56, y: 4, z: -12 }, at('ud_operations_view'), { radius: 0.36 })?.length, 'operations');
+    // A nav path to the exits can go around the upper terrace. Also check
+    // the uninterrupted, level route between the chairs and the first riser.
+    const radius = 0.36;
+    for (let degree = -90; degree <= 90; degree++) {
+      const angle = degree * Math.PI / 180;
+      const px = 74 - Math.cos(angle) * 6.84;
+      const pz = -4 + Math.sin(angle) * 6.84;
+      const near = built.collision.find(px - radius, pz - radius, px + radius, pz + radius, [], true);
+      for (const c of near) {
+        if (c.maxY <= 4.1 || c.minY >= 5.85) continue;
+        const dx = Math.max(c.minX - px, 0, px - c.maxX);
+        const dz = Math.max(c.minZ - pz, 0, pz - c.maxZ);
+        assert.ok(Math.hypot(dx, dz) >= radius, `Operations aisle blocked at ${degree} degrees by ${c.tag}`);
+      }
+    }
+    for (const [x, z] of [[68, 4.7], [76.6, 4]] as const) {
+      assert.ok(nav.findPath(at('ud_operations_view'), { x, y: 4, z }, { radius: 0.36 })?.length, 'operations exit ' + x);
+    }
+    assert.ok(nav.findPath(at('ud_laundry_view'), { x: 28.7, y: 4, z: -20 }, { radius: 0.36 })?.length, 'laundry exit');
+    // Verify the actual route with the shortcut through Muster Hall sealed until the reunion.
+    built.setDoor('D_U16_U03', 'locked');
+    built.pryDoor('D_U16_U03', 0, 0);
+    let from = new THREE.Vector3(...level.playerStart.pos);
+    for (const id of ['start', 'security', 'crew', 'return', 'release', 'passage', 'laundry', 'plant', 'ring', 'lock', 'rail', 'lift']) {
+      const cp = built.checkpointSpot('cp_ud_' + id);
+      assert.ok(cp, id);
+      const to = cp.position.clone();
+      to.y -= 1.7;
+      assert.ok(nav.findPath(from, to, { radius })?.length, 'checkpoint route to ' + id);
+      from = to;
+    }
+    assert.ok(nav.findPath(from, at('ud_lift_katie'), { radius })?.length, 'lift approach');
+  } finally {
+    built.dispose();
+  }
+});

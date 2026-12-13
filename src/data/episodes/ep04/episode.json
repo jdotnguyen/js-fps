@@ -2,8 +2,12 @@
   "id": "ep04",
   "number": 4,
   "title": "Upper Deck",
-  "status": "comingSoon",
+  "status": "playable",
+  "description": "Jay and Katie climb to the crew deck in search of a way back to Arrival.",
+  "level": "upper_deck",
+  "card": { "title": "EPISODE 4", "sub": "UPPER DECK", "s": 4 },
+  "startLoadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 36 } }, "health": 100, "items": [] },
   "art": "assets/episodes/ep04/card.webp",
   "coldOpen": true,
-  "artShot": { "level": "slice01", "jump": "r15a", "at": [ 51, 1.55, 35.6 ], "look": [ 52, 1.4, 30 ] }
+  "artShot": { "level": "upper_deck", "jump": "ud_operations", "at": [64.6, 6.18, -4], "look": [74, 6.54, -4] }
 }

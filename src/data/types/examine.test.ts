@@ -93,7 +93,14 @@ describe('validateExamineObject', () => {
 
 describe('the listed examine objects', () => {
   it('lists the three test objects, each id its file name', () => {
-    assert.deepEqual(Object.keys(EXAMINE_OBJECTS).sort(), ['id_holder', 'padlock3', 'release_capsule']);
+    for (const id of ['id_holder', 'padlock3', 'release_capsule']) assert.equal(EXAMINE_OBJECTS[id]?.id, id);
+  });
+
+  it('allows only reward-free objects to opt out of the puzzle rules', () => {
+    const keepsake = { ...object([]), keepsake: true };
+    assert.equal(validateExamineObject(keepsake, 'test').keepsake, true);
+    fails({ ...keepsake, parts: [take('key')] }, 'keepsakes');
+    fails(object([]), 'no parts');
   });
 
   it('every notice line is a dialogue line and every result item is an item', () => {

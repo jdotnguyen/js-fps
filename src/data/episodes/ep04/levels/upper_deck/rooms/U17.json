@@ -1,0 +1,48 @@
+{
+  "id": "U17",
+  "name": "Rail Walkway",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "hull": false,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#192837", "fogDensity": 0.014, "ambient": "hydro", "reverb": "corridor",
+    "ambience": "hull_hum", "capture": [80, 5.6, 32]
+  },
+  "layout": {
+    "cells": [[20,1],[20,2],[20,3],[20,4],[20,5],[20,6],[20,7],[20,8],[20,9],[20,10]],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "rubber",
+    "walls": ["wall_plain"],
+    "wallMaterial": "cleanWall",
+    "wallOverride": {
+      "20,1,e": "wall_rail_window", "20,2,e": "wall_rail_window",
+      "20,3,e": "wall_rail_window", "20,4,e": "wall_rail_window",
+      "20,5,e": "wall_rail_window", "20,6,e": "wall_rail_window",
+      "20,7,e": "wall_rail_window", "20,8,e": "wall_rail_window",
+      "20,9,e": "wall_rail_window", "20,10,e": "wall_rail_window"
+    },
+    "ceiling": "ceiling",
+    "ceilingMaterial": "cleanWall",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "ud_rail_entry", "slot": "wall", "pattern": "steady", "color": "#ffe3ba", "intensity": 9, "range": 8, "shadow": true },
+    { "id": "ud_rail_first", "slot": "wall", "pattern": "steady", "color": "#ffcf92", "intensity": 9, "range": 9, "shadow": true },
+    { "id": "ud_rail_service", "slot": "wall", "pattern": "steady", "color": "#ffe4c1", "intensity": 8, "range": 9, "shadow": true },
+    { "id": "ud_rail_far", "slot": "wall", "pattern": "steady", "color": "#ffd299", "intensity": 9, "range": 9, "shadow": true },
+    { "id": "ud_rail_home", "slot": "wall", "pattern": "steady", "color": "#ffcf92", "intensity": 10, "range": 9, "shadow": true },
+    { "id": "ud_rail_exit", "slot": "wall", "pattern": "steady", "color": "#ffe1b8", "intensity": 8, "range": 8, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_rail_tunnel", "pos": [80, 4, 22] },
+    { "kit": "pa_speaker", "pos": [78.32, 4, 8], "rot": 270, "params": { "id": "ud_rail_pa_1" } },
+    { "kit": "pa_speaker", "pos": [78.32, 4, 16], "rot": 270, "params": { "id": "ud_rail_pa_2" } },
+    { "kit": "pa_speaker", "pos": [78.32, 4, 24], "rot": 270, "params": { "id": "ud_rail_pa_3" } },
+    { "kit": "pa_speaker", "pos": [78.32, 4, 32], "rot": 270, "params": { "id": "ud_rail_pa_4" } },
+    { "kit": "pa_speaker", "pos": [78.32, 4, 40], "rot": 270, "params": { "id": "ud_rail_pa_5" } },
+    { "kit": "door_sign", "pos": [80, 4, 41.71], "params": { "door": "D_U17_U18", "style": "light", "height": 0.52, "y": 2.82 } }
+  ]
+}

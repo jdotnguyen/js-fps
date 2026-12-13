@@ -57,6 +57,13 @@ const EVERY_SESSION: readonly CodeLoad[] = [
 const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
   ep01: [...EVERY_SESSION],
   ep02: [...EVERY_SESSION],
+  ep04: [
+    ...EVERY_SESSION,
+    { file: 'assets/models/weapons/rifle.glb', reason: 'Upper Deck gives Jay the rifle at the Security lockers' },
+    { file: 'assets/models/crew/guard_1.glb', reason: 'upperOpening spawns the fallen security detail and Novak' },
+    { file: 'assets/models/squad/heins.glb', reason: 'Upper Deck sections spawn Katie as Jay’s companion' },
+    { file: 'assets/models/squad/priya.glb', reason: 'upperDeck spawns Priya at her Commons window seat' },
+  ],
   ep03: [
     ...EVERY_SESSION,
     { file: 'assets/models/infected/rusher.glb', reason: 'Episode 3 set pieces (stairwellChase, conservatoryEncounter, relayClimax) load the Stalker directly via loadStalker' },
@@ -69,6 +76,13 @@ const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
  * LOADED_IN_CODE); if a room, scene or cinematic of the episode places it, the check fails and the entry has to go.
  */
 const NOT_SHOWN: Readonly<Record<string, readonly CodeLoad[]>> = {
+  ep04: [
+    ...['mechanic', 'doctor', 'sung', 'ruiz', 'bram'].map((id) => ({
+      file: `assets/models/squad/${id}.glb`, reason: 'Resident body absent from the Upper Deck and its voice-only calls',
+    })),
+    { file: 'assets/models/weapons/shotgun.glb', reason: 'No shotgun pickup or stock shotgun on the Upper Deck' },
+    { file: 'assets/models/vehicles/kilo_submarine.glb', reason: 'Supply submarine preloaded every session and absent from the Upper Deck' },
+  ],
   ep02: [
     ...[
       'assets/models/infected/necromorph_crowd.glb',
@@ -114,6 +128,7 @@ const CINEMATIC_LOADS: Readonly<Record<string, { bodies: readonly string[]; file
   sub_descent: { bodies: SUB_DESCENT_BODIES, files: [] },
   security_room: { bodies: SECURITY_ROOM_BODIES, files: [] },
   main_stairwell: { bodies: MAIN_STAIRWELL_BODIES, files: [] },
+  surface_packets: { bodies: [], files: [] },
 };
 
 /** The data every resolver reads; the fixtures swap parts of it. */

@@ -1,0 +1,43 @@
+{
+  "id": "U10",
+  "name": "Commons Stair",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "floorY": -2,
+  "visibleFrom": ["U10C"],
+  "atmosphere": {
+    "fog": "#0b0e10",
+    "fogDensity": 0.006,
+    "ambient": "commons",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [32, 3.8, 7.6]
+  },
+  "layout": {
+    "cells": [[8, 1], [8, 2]],
+    "deck": 1,
+    "floor": "floor",
+    "floorOverride": { "8,1": "upper_commons_stair" },
+    "walls": ["wall_plain"],
+    "wallMaterial": "cleanWall",
+    "floorParams": { "8,2": { "material": "diamond" } },
+    "wallOverride": { "8,2,s": "wall_landing_window" },
+    "ceiling": "ceiling_pipes"
+  },
+  "props": [
+    { "kit": "upper_landing_trim", "pos": [32, 2, 8] }
+  ],
+  "lights": [
+    { "id": "ud_u10_stair", "slot": 0, "pattern": "flicker", "color": "#d8e2e6", "intensity": 7, "range": 8, "drop": 0.3, "shaft": 0.01, "emissive": 1.6, "shadow": true },
+    { "id": "ud_u10_landing", "slot": 1, "pattern": "steady", "color": "#dbe7ea", "intensity": 12, "range": 8, "drop": 1.05, "shaft": 0, "emissive": 1.1, "shadow": true },
+    { "id": "ud_u10_well", "slot": "emergency", "pattern": "steady", "color": "#ff3a1e", "intensity": 4, "range": 3.5, "emissive": 2, "shadow": true },
+    { "id": "ud_u10_cage", "slot": "wall", "pattern": "steady", "color": "#ffefd4", "intensity": 2, "range": 3.4, "emissive": 0.85, "shadow": true },
+    { "id": "ud_u10_glass", "slot": "wall", "pattern": "steady", "color": "#ffab55", "intensity": 5.2, "range": 3.6, "drop": 0, "shadow": true }
+  ],
+  "anchors": [
+    { "id": "ud_u10_top", "pos": [32, 4, 2.75], "yaw": 180 },
+    { "id": "ud_u10_landing", "pos": [31.3, 2, 7.4], "yaw": 180 },
+    { "id": "ud_window_view", "pos": [32.5, 2, 9.25], "yaw": 146 }
+  ]
+}

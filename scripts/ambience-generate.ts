@@ -3018,6 +3018,43 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     loopCrossfade: 0.3,
     mono: true,
   },
+  {
+    id: 'signalsDeadButton',
+    file: 'oneshot-signals-dead-button.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 0.6,
+    promptInfluence: 0.65,
+    prompt:
+      'a single old brass push button pressed and released: two small dry mechanical clicks and nothing else, very close, no beep, no voice, no music',
+    trim: { startThresholdDb: -38, maxSeconds: 0.6, fadeOut: 0.15 },
+    mono: true,
+  },
+  {
+    id: 'signalsPowerUp',
+    file: 'oneshot-signals-power-up.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 6,
+    promptInfluence: 0.65,
+    prompt:
+      'electric power returning to a steel deck: three heavy relays clunking in one after another, transformers humming up, ventilation fans spinning up in ducts, settling to a low steady hum, large metal interior, no voice, no music',
+    trim: { startThresholdDb: -38, maxSeconds: 6, fadeOut: 1.5 },
+    mono: true,
+  },
+  {
+    id: 'signalsHaleLock',
+    file: 'oneshot-signals-hale-lock.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 3,
+    promptInfluence: 0.65,
+    prompt:
+      'a heavy electronic blast door lock being defeated: a motor whirring briefly, three thick steel bolts withdrawing one after another with deep clunks, then a long hiss of air, close, no voice, no music',
+    trim: { startThresholdDb: -38, maxSeconds: 3, fadeOut: 0.6 },
+    bassBoostDb: 3,
+    mono: true,
+  },
 ];
 
 function loadApiKey(): string {

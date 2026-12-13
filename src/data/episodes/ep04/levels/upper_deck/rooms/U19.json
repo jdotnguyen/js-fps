@@ -1,0 +1,55 @@
+{
+  "id": "U19",
+  "name": "Recreation Lounge",
+  "area": "upper_deck",
+  "palette": "admin",
+  "height": 3.2,
+  "visibleFrom": ["U06"],
+  "atmosphere": {
+    "fog": "#120e0a",
+    "fogDensity": 0.016,
+    "ambient": "commons",
+    "reverb": "small_office",
+    "ambience": "hull_hum",
+    "capture": [40, 5.6, 19]
+  },
+  "layout": {
+    "cells": [[9, 4], [10, 4], [11, 4], [9, 5], [10, 5], [11, 5]],
+    "deck": 1,
+    "floor": "floor_carpet",
+    "walls": ["wall_wood"],
+    "open": ["10,4,n", "11,4,n"],
+    "ceiling": "ceiling",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "ud_lounge_pool", "slot": 0, "pattern": "steady", "color": "#ffdda2", "intensity": 8.5, "range": 6, "shadow": true, "priority": 1, "drop": 0, "emissive": 1.5 },
+    { "id": "ud_lounge_beach", "slot": 1, "pattern": "steady", "color": "#ffcf9e", "intensity": 3, "range": 6, "shadow": true },
+    { "id": "ud_lounge_tv", "slot": 2, "pattern": "steady", "color": "#86a8d8", "intensity": 1.6, "range": 4, "shadow": true },
+    { "id": "ud_lounge_lamp", "slot": 3, "pattern": "steady", "color": "#ffbe78", "intensity": 5, "range": 6, "shadow": true, "emissive": 3 },
+    { "id": "ud_lounge_galley", "slot": 4, "pattern": "steady", "color": "#ffdb9b", "intensity": 5, "range": 5, "shadow": true },
+    { "id": "ud_lounge_dome", "slot": 5, "pattern": "steady", "color": "#ffe0b8", "intensity": 23, "range": 11, "shadow": true, "shaft": 0 }
+  ],
+  "props": [
+    { "kit": "ud_pool_table", "pos": [41.35, 4, 17.35] },
+    { "kit": "ud_billiard_lamp", "pos": [41.35, 4, 17.35], "params": { "ceiling": 3.2, "drop": 2.15 } },
+    { "kit": "ud_lounge_sofa", "pos": [34.82, 4, 19.68], "rot": 270, "params": { "width": 2.25 } },
+    { "kit": "ud_lounge_sofa", "pos": [37.12, 4, 21.22], "params": { "width": 1.6 } },
+    { "kit": "ud_beach_screen", "pos": [45.68, 4, 19.8], "rot": 90, "params": { "width": 2.3, "height": 1.35, "y": 1.55 } },
+    { "kit": "ud_arcade_cabinet", "pos": [45.65, 4, 14.9], "rot": 90 },
+    { "kit": "ud_dart_corner", "pos": [45.68, 4, 16.75], "rot": 90, "params": { "scores": -1 } },
+    { "kit": "ud_tape_shelf", "pos": [34.34, 4, 16.75], "rot": 270, "params": { "length": 1.95, "tv": "lounge_tv", "on": true } },
+    { "kit": "ud_floor_lamp", "pos": [34.87, 4, 18.12], "params": { "fixture": "lounge_lamp", "on": true } },
+    { "kit": "ud_kitchenette", "pos": [42.5, 4, 21.65] },
+    { "kit": "ud_lounge_corner", "pos": [36.6, 4, 19.05] }
+  ],
+  "examinables": [
+    { "id": "ud_doubles", "object": "ud_pool", "pos": [34.36, 5.55, 16.1], "yaw": 90 }
+  ],
+  "anchors": [
+    { "id": "u19_katie_look", "pos": [37.5, 4, 15.8], "yaw": 90 },
+    { "id": "u19_sofa", "pos": [34.82, 4, 19.68], "yaw": 270 },
+    { "id": "u19_threshold", "pos": [36, 4, 14.7], "yaw": 180 },
+    { "id": "u19_lounge_view", "pos": [44.42, 4, 19.92], "yaw": 75 }
+  ]
+}

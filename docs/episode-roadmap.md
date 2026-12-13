@@ -59,7 +59,7 @@ All 18 `"audio": null` lines across the entire codebase live in Episode 2 (0 mis
 | **Ep 1** | *Halcyon* supply sub (`"It's in the hull"`) | `THREE DAYS LATER` | Core #2 aboard *Halcyon*; outbreak morning |
 | **Ep 2** | TAG Trench Wall dive team (Core `C-04` warm) | `SEVENTEEN DAYS LATER` | Josh Burrill's arrival & Research Wing breach |
 | **Ep 3** | **Meridian** (Station #3 — `B-47` Juggernaut origin; everyone died, nobody got up) | `FOUR MONTHS LATER` | TAG's relay hold & recovery-over-rescue pattern |
-| **Ep 4** | **Anvil** (Station #2 — Vault A blind acoustic Stalker origin) | `ONE YEAR LATER` | Parallel Jay & Heins return to upper decks |
+| **Ep 4** | **Anvil** (Station #2 — Vault A blind acoustic Stalker origin; the call is from its Crew Quarters, "Upper Deck") | `TWO YEARS LATER` | Parallel Jay & Heins return to upper decks |
 | **Ep 5** | **Kessler Deep** (Station #1 — tissue archive only) | `SIX YEARS LATER` | Deep sector / south rail / endgame |
 
 ### Episode 2 — Jay's Dock Terminal and Encounters `[Decided]`
@@ -124,14 +124,48 @@ All 18 `"audio": null` lines across the entire codebase live in Episode 2 (0 mis
   - **Director Hale's tone:** Dying unrepentant vs. cracking with too-late remorse before the breach.
   - **Reunion mechanism (end of Ep 4 / start of Ep 5):** How Jay & Heins unlock a way to bring Giles & Okafor back down (e.g., Hale's emergency/Director lift or upper bulkhead override) once Episode 4 wraps.
 
-### Episode 4 — Parallel Timeline: Jay & Katie Heins (`Path 1`: North to `R15a` -> New Security Room -> `R15c`)
+### Episode 4 — Parallel Timeline: Jay & Katie Heins on the Upper Deck
 
-- **Cold Open `[Proposed]`:** Anvil (`ONE YEAR LATER`).
-- **Route `[Decided]`:** Resumes right where Episode 2 ended — Jay and Heins ride Car B **back north to `R15a` (Departure Boarding Bay)** and head into the **new Security Room** teased in Episode 2's ending (Heins has called the guard, Novak, from Car B with no answer: Episode 2's ending) to retrieve the **full-access (`Level 3`) card** needed to unlock `D_R15a_R15c` (**Upper Deck Access**, planted behind the catwalk in Episode 1) and the rest of the compound.
-- **Upper Deck `[Decided 2026-12-05]`:** the formal name of the area behind `D_R15a_R15c`, where the Security Room is. Episode 2's Security Room card reads SECURITY ROOM / UPPER DECK; Episode 4 uses the same name for the area.
-- **Key Story Beats `[Decided]`:**
-  - **Priya encounter.** Jay can gun down the freshly risen Kerrigan and workers in Episode 2. Priya has been risen much longer and puts up a tougher fight in Episode 4. The encounter pays off Episode 1's `CAM 04` stinger and Episode 2's Security Room cutaway as Okafor watches live from the Relay Dome.
-  - **Nick Cousineau / Surface Thread:** Pays off Josh's dying phone texts from Episode 2's sub descent (`"I looked into that TAG company... DO NOT GO"`) and Episode 3's un-held distress calls, giving the player a window into what is happening topside.
+*Route updated 2026-12-13. See the [map](ep04-map.md) and [approved paintings](concepts/ep04/upper-deck/README.md).*
+
+- **Cold Open `[Decided]`:** Anvil, "Upper Deck" (`TWO YEARS LATER`, the ledger's YR 2): a whispered call from its Crew Quarters; whatever listens stops walking, and TAG asks for "a louder transmission".
+- **Opening** — Car B docks at Departure. Play starts inside the car. Follow Katie down the steps, across the Episode 4 copy of `R15a` and through the Level 3 door. The earlier episode keeps its own door shut.
+- **The card `[Decided]`:** Heins opens `D_R15a_R15c` herself, since she came down that way in Episode 1. The spare in the Security Room's safe is a **higher, full-access card**, not the Level 3 card for that door. (The earlier plan was circular: the card for the door was behind the door.) `[Proposed]` It also opens the south blast gate in Episode 5.
+- **Everyone is a zombie except Priya `[Decided]`:** everyone found up here is a plain risen attacker. Only Priya reasons. An idea of the risen keeping to their old work routines was considered and dropped.
+- **Priya’s transformation** — Her left arm changes first. After the ambush in Crew Quarters she retreats to the service level. Her chest tears open in the Plant Room. At Station Operations her remaining brown eye clouds white before the final change. The three bodies can also be reviewed in `/sandbox/priya-turned.html`.
+- **She loses her mind as she changes `[Decided]`:** a cunning hunter while only the arm has changed (closes doors, backs off when hurt, comes from another side), less steady once the chest opens, pure rage when the head goes.
+- **Her brown eye goes last `[Decided]`:** her left eye is white from the first encounter and her right stays brown, the last human thing about her, through the arm and chest stages. At the start of the last encounter, still with her own face and looking at Jay, the brown eye clouds to the same white (not black: white is the infected's sign and shows in the dark). Then her head tears open into the creature's.
+- **She has the card `[Decided]`:** in Episode 2's credits she walks in after Heins radios that they are coming for the card in the safe. She took it, using Novak's hand on the palm lock, and waits for them.
+- **The first sight of her `[Decided 2026-12-10]`:** in Crew Quarters Jay looks through the window into the Commons and Priya is sitting in the window seat, in her normal body, her left side turned away. The player is held still, the lights dip, and she is gone. It answers Episode 1: "Save me a seat at lunch?" / "Window seat. Don't be late." Jay saw her die, so he knows it cannot be her.
+  - Nothing is heard from her between this and her first attack: no intercom line. The next time she is seen, she has the arm.
+  - Okafor's warning about her comes after the arm and before the chest opens. At the first sighting he is still in the Conservatory and cannot call. She is no longer seen on the Security Room's monitor.
+- **Priya’s voice** — After the ambush, fragments of her earlier conversation with Tomas carry through the coveralls and corridors. The calls come from places where she is absent. She never answers a new question. Her final form is silent.
+
+**Playable timeline**
+
+| # | Place | What happens | Priya | Same moment in Episode 3 |
+| --- | --- | --- | --- | --- |
+| 1 | Departure and Muster | Katie opens Access and leads Jay upstairs. Her team rises. | | The lights dip as the stairwell loses power. |
+| 2 | Security Room | The safe is open, the card and Novak's hand are gone. Novak rises, and Heins has to shoot him. Both take a SCAR from the lockers. | | |
+| 3 | Crew Quarters | Giles’s unanswered hail carries across the court. The paperback and model ship can prompt private conversations. Jay checks the stair, then tells Katie what he saw. | Silent at the window seat. She attacks on the way back and retreats through the Washroom. | Giles calls from the Conservatory. |
+| 4 | Bulkheads | Jay and Katie pull the two releases together. The hull shudders as Jay enters Laundry. The second door drops. Katie finishes telling him she’ll try Muster and heads back alone. | | Hale’s booth floods |
+| 5 | Laundry | Hanging coveralls. Only after the relay handoff can Okafor reach Jay on the Laundry intercom and guide him by camera. | Her voice, from the wrong direction | The distress calls are out. From here Episode 4 runs past Episode 3’s end |
+| 6 | Plant and service ring | Jay follows the shortcut Priya opens with the stolen card. Mina’s call continues during the pursuit and can finish inside the lock. | Her chest tears open. She doubles back and tries to intercept Jay. | |
+| 7 | Station Operations | The last fight with her, and Jay takes the card. | She still has her face; her brown eye turns white, then the head goes. Final form: arm, chest and head | |
+| 8 | Rail Walkway and Lift 01 | Restoring power sends the car back to Deck 9. Katie rejoins Jay via Muster. They talk about the window seat before Giles fixes the contact. The pair can keep walking. Both passengers check in during the descent. TAG answers at Deck 2. | | |
+
+- **Okafor and Priya** — Okafor first reaches Jay over the Laundry intercom. In Operations he tries to reach Priya one last time. After her eye changes, all he has left for Jay is “Jay. I’m sorry.”
+- **The lift `[Decided 2026-12-10]`:** the reunion is by `LIFT 01`, the shaft the Stalker climbed in Episode 3. A lift does not move while a landing door is open, and the Stalker forced the dome's doors apart, so someone has to hold the door contact by hand in the dome's lift lobby, and whoever holds it cannot ride. Okafor offers at once. Giles jams the contact with his taped multitool (`[Proposed]` "Not today, Doc.") and both ride down; the multitool stays up there. Giles and Okafor can walk back to the dome over the Skybridge, since only Hale's booth flooded. **Getting there:** from Station Operations Jay and Heins walk to the lift along the Rail Walkway, a way on foot beside the train line toward Arrival, locked until he has the full-access card. It ends at the lift's Deck 2 doors and does not reach `R16a`, which is kept for Episode 5.
+- **Rooms** — The [Upper Deck map](ep04-map.md) records the current 22 spaces, including the Commons behind the glass.
+- **Guns `[Decided 2026-12-11]`:** Jay and Heins each take a SCAR rifle from the Security Room (beat 2), so both have one before they meet Priya, and her health and the fights are set for it. They come out of the steel lockers already in Episode 2's Security Room set, after Novak is down; ammunition is scarce. Heins still needs two-handed poses (squadmates have only pistol poses).
+  - **Jay's hands:** "SCAR" by **JUST** (sketchfab.com/teenjust500, who also made the pistol), CC BY 4.0: `Downloads/scar.glb` and `Downloads/scar/` (FBX and textures). Take the arms from the FBX: in the glTF the gun is right but the glove and sleeve meshes are about 1,000 times too big for the skeleton (the pistol had the same fault the other way round, `scripts/fix-just-weapons-glb.mjs`). Clips: Take and Hide 0.83 s, Idle (a still pose), Shoot 0.42 s, Reload 4.58 s, Walk and Run 2.83 s. No aiming clip.
+  - **Lockers and Heins's hands:** "SCAR L" by **DelthorGames** (sketchfab.com/DelthorGames), CC BY 4.0: `Downloads/scar_l.glb`, 28k triangles in 58 parts sharing one material, to be merged into one mesh and scaled to about 0.9 m. It is the same gun as in Jay's hands, so credit DelthorGames for both.
+- **Ending `[Proposed]`:** help answers, with the recovery crew's words from Episode 3's cold open: "This vessel is not fitted for evacuation. Clearance is requested for lower-bay recovery." The calls Okafor freed have brought TAG.
+- **Credits `[Proposed]`:** **Nick Cousineau** plays the seven distress calls one by one. Packet 04 was sent from Medbay at 09:29 (`ep03_hale_override_log`), so it can be Priya, alive. In Episode 3 Okafor patches it through without listening (`ep03-left-outside`), so this is the first time anyone hears it. Call 07 is Mina's. This is also where the surface thread begins: it pays off his texts to Josh in Episode 2.
+- **Mina dies on the radio `[Decided]`:** heard by Jay and never seen here. She is at `R16a`, waiting for Car B, and still calls him "Officer", as in Episode 1. "I can hear it. The train's coming." It is the Juggernaut, coming up the rail tunnel. Then the roar, and the line goes dead. [Episode 5 plays the same exchange from Mina's side](ep05-story.md#2-mina--arrival).
+  - **Radio:** `R16a` cannot reach the Upper Deck by itself (Episode 1: "Too much rock between us and the upper hull"). Okafor patches her through from the Relay Dome, as he patched the calls in Episode 3.
+  - **When `[Proposed]`:** between beats 6 and 7. Okafor goes quiet afterwards, and Jay loses his guide for a stretch while Priya hunts him.
+- **Expensive parts to plan for:** Heins as an armed squadmate (the squad code knows only Giles and Okafor, and only Giles is armed), Priya's AI, and a playable Security Room that matches Episode 2's cutscene set.
 
 ### Episode 5 / 6 — Deep Sector (`Path 2`: South Past `W12`) & Endgame
 

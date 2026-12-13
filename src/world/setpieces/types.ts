@@ -101,7 +101,7 @@ export interface SetPiecePusher {
  */
 export interface SetPieceEnemies {
   /** Spawn one enemy of `variant` standing at `at`, facing `yaw` (radians), not yet hunting. Null for an unknown variant. */
-  spawn(variant: string, at: P3, yaw: number, opts?: { look?: string; model?: string; id?: string }): SetPieceEnemy | null;
+  spawn(variant: string, at: P3, yaw: number, opts?: Parameters<import('../../ai/enemyDirector.ts').EnemyDirector['spawn']>[3]): SetPieceEnemy | null;
 }
 
 /** One enemy a set piece spawned. */

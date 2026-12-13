@@ -1,0 +1,45 @@
+{
+  "id": "U18",
+  "name": "Lift 01 Landing",
+  "area": "upper_deck",
+  "palette": "control",
+  "height": 4,
+  "hull": false,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#192837", "fogDensity": 0.014, "ambient": "gallery", "reverb": "corridor",
+    "ambience": "hull_hum", "capture": [82, 5.6, 45]
+  },
+  "layout": {
+    "cells": [[20,11],[20,12],[21,11],[21,12]],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_plain"],
+    "wallMaterial": "cleanWall",
+    "wallOverride": {
+      "21,11,e": "wall_rail_window", "21,12,e": "wall_rail_window",
+      "21,11,n": "wall_rail_window", "21,12,s": "wall_rail_window"
+    },
+    "wallParams": { "21,12,s": { "jamb": 1.6 } },
+    "ceiling": "ceiling",
+    "ceilingMaterial": "cleanWall",
+    "fixtures": []
+  },
+  "lights": [
+    { "id": "ud_lift_wash", "slot": "wall", "pattern": "steady", "color": "#ffcf90", "intensity": 4, "range": 5, "shadow": true },
+    { "id": "ud_lift_bench", "slot": "wall", "pattern": "steady", "color": "#ffbf83", "intensity": 6, "range": 5, "shadow": true },
+    { "id": "ud_lift_landing", "slot": "pendant", "pattern": "steady", "color": "#ffe1b8", "intensity": 11, "range": 9, "shadow": true },
+    { "id": "ud_lift_glass", "slot": "pendant", "pattern": "steady", "color": "#ffe4c8", "intensity": 12, "range": 9, "shadow": true },
+    { "id": "ud_lift_entry", "slot": "pendant", "pattern": "steady", "color": "#f3eee0", "intensity": 10, "range": 8, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_lift_face", "pos": [81.6, 4, 49.55] }
+  ],
+  "anchors": [
+    { "id": "ud_lift_panel", "pos": [83, 5.32, 49.226], "yaw": 0 },
+    { "id": "ud_lift_katie", "pos": [84.23, 4, 47.96], "yaw": 123 },
+    { "id": "ud_lift_jay", "pos": [82.12, 4, 45.8], "yaw": 180 },
+    { "id": "ud_lift_focus", "pos": [81.6, 5.92, 49.28] }
+  ]
+}

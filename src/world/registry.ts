@@ -5,7 +5,7 @@ import { TimeSlicer } from '../core/timeSlice.ts';
 import { obj, record, str, type Validator } from '../core/validate.ts';
 import type { KitIds } from '../data/types/level.ts';
 import { disposeTexture, type Materials } from '../render/materials.ts';
-import { pieces } from './episodes/ep01.ts';
+import { pieces } from '#episode-world';
 import { FIELD_ART_PIECES } from './kit/ep02/fieldArt.ts';
 import { COMMONS_WINDOW } from './kit/commonsWindow.ts';
 import { PROP_PIECES } from './kit/props.ts';

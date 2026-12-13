@@ -1,0 +1,15 @@
+{
+  "operator": "NICK COUSINEAU",
+  "source": "THALASSA     /     14 MAR",
+  "packets": [
+    { "time": "09:21", "station": "STATION OPS", "audio": "sig_call_01", "transcript": "Station Ops to surface, priority one. Containment failure in Lab B. Requesting emergency evacuation. Please acknowledge. Please acknowledge." },
+    { "time": "09:24", "station": "HYDROPONICS", "audio": "sig_call_02", "transcript": "This is Hydroponics. We've locked the grow hall. There's something moving in the rows. Please don't call back. It hears the phone." },
+    { "time": "09:27", "station": "DIVE BAY", "audio": "sig_call_03", "transcript": "Dive Bay. We've got six suits and a working lock. If anybody can get down here, we'll take you out through the water." },
+    { "time": "09:29", "station": "MEDBAY   /   P. ANAND", "audio": "sec_priya_15", "transcript": "It's in the surgery. It's been in there since the lights went.", "tail": "sec_priya_16", "second": "It's been... moving things." },
+    { "time": "09:33", "station": "GALLEY", "audio": "sig_call_05", "transcript": "Galley. I've got eleven people in here and the soup's gone cold. Would somebody please tell us what's happening?" },
+    { "time": "09:38", "station": "TRANSIT", "audio": "sig_call_06", "transcript": "Transit platform. I've got thirty people here and no train. Stay behind the line. Behind the line! Get back from the—" },
+    { "time": "09:43", "station": "DIRECTOR’S OFFICE", "audio": "sig_call_07", "transcript": "Director, it's me. I'm right outside. You can open the door.", "tail": "sig_call_07_elias", "second": "Tell him we're being very quiet. Model employees." }
+  ],
+  "reply": "Josh, I got all seven. I’m sending them to shore.",
+  "delivery": "UNDELIVERED"
+}
