@@ -5,12 +5,14 @@ import { stockLoadout, weaponsFromFlags } from './loadout.ts';
 import { loadoutShape } from './loadoutShape.ts';
 
 /** Save system (ADR-0016): 3 slots, each with its latest autosave and last manual save. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SLOT_COUNT = 3;
 export const SAVE_KINDS = ['auto', 'manual'] as const;
 export type SaveKind = (typeof SAVE_KINDS)[number];
 
 const saveShape = {
+  /** Old position to check against the visit's new collision on load. */
+  stationAnchor: optional(str),
   version: num,
   kind: oneOf(SAVE_KINDS),
   slot: numRange(0, SLOT_COUNT - 1),
@@ -55,7 +57,20 @@ export const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record
     const flags = (typeof old['flags'] === 'object' && old['flags'] !== null ? old['flags'] : {}) as Record<string, unknown>;
     return { ...rest, episode: 'ep01', loadout: stockLoadout(weaponsFromFlags(flags)), next: null };
   },
+  4: migrateStationPosition,
 };
+
+/** Convert v4 world-space eyes once. */
+function migrateStationPosition(old: Record<string, unknown>): Record<string, unknown> {
+  const player = old.player as SaveData['player'] | undefined;
+  if (!Array.isArray(player?.position) || player.position.length !== 3 || !player.position.every(Number.isFinite)) return old;
+  const [x, y, z] = player.position;
+  const moved = (stationAnchor: string, position: number[]) => ({ ...old, stationAnchor, player: { ...player, position } });
+  if (old.level === 'slice01' && x >= 62 && x < 74 && z > 46 && z < 50) {
+    return moved('r16_dispatch', x >= 69.4 ? [68, y, 48] : player.position);
+  }
+  return old;
+}
 
 export class SaveError extends Error {
   constructor(message: string) {

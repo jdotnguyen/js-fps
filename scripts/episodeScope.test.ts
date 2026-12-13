@@ -21,6 +21,27 @@ test('a focused run selects exactly its own world before following imports', () 
   }
 });
 
+test('the two Arrival scopes resolve the same station pieces without importing the other episode', async () => {
+  const { SHARED_PIECES } = await import('../src/world/kit/shared.ts');
+  const { readLevel } = await import('../src/data/levels/readLevel.ts');
+  const first = await import('../src/world/episodes/ep01.ts');
+  const second = await import('../src/world/episodes/ep02.ts');
+  const source = readFileSync(new URL('../src/app/levelFiles.ts', import.meta.url), 'utf8');
+  for (const [episode, name, own, other] of [
+    ['ep01', 'slice01', first, second], ['ep02', 'research_wing', second, first],
+  ] as const) {
+    const scoped = scopeLevelGlob(source, episode);
+    assert.ok(!scoped.includes('episodes/' + (episode === 'ep01' ? 'ep02' : 'ep01') + '/'));
+    const kit = new Set([...SHARED_PIECES, ...own.pieces].map(p => p.id));
+    assert.ok(other.pieces.every(p => !kit.has(p.id)));
+    const scenes = new Set(own.scenes.map(s => s.id));
+    assert.ok(other.scenes.every(s => !scenes.has(s.id)));
+    const level = readLevel(name) as import('../src/data/types/level.ts').LevelData;
+    const dock = level.rooms.find(r => r.location === 'thalassa/arrival-track-dock')!;
+    for (const p of [...dock.pieces, ...dock.props ?? []]) assert.ok(kit.has(p.kit), episode + ' ' + p.kit);
+  }
+});
+
 test('a typo or absent test list cannot silently start a full run', () => {
   assert.throws(() => episodeCondition('ep99999'), /Unknown episode/);
   assert.throws(() => testArgs(['ep04'], 4), /explicit test files/);

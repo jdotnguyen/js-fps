@@ -185,7 +185,8 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   ceilingStripMat.name = 'cabin-ceiling-led';
   addMesh(slab(0.28, 0.024, len - 0.9), ceilingStripMat, at(0, h - roofT - 0.014, 0));
   addMesh(slab(0.38, 0.018, len - 0.8), trimMat, at(0, h - roofT - 0.006, 0));
-  const trim = trainCarTrim(len, doorSign, ceilingStripMat, strParam(p, 'carLabel', ''));
+  const through = p['through'] === true;
+  const trim = trainCarTrim(len, doorSign, ceilingStripMat, strParam(p, 'carLabel', ''), through);
   trim.scale.x *= w / 3;
   trim.scale.y = h / 2.9;
   addDynamic(trim);
@@ -391,7 +392,17 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const beams: THREE.Mesh[] = [];
   let pool: THREE.Mesh | null = null;
 
-  {
+  if (through) {
+    // Walk-through connections to the pressure doors in the two staged cabin visits.
+    for (const end of [-1, 1]) {
+      const z = end * (hl - wallT / 2);
+      addMesh(slab(w, 0.32, wallT), trimMat, at(0, h - 0.23, z));
+      for (const side of [-1, 1]) {
+        addMesh(slab(hw - 1, h - 0.4, wallT), bodyMat, at(side * (hw + 1) / 2, h / 2 - 0.12, z));
+        solid(Math.min(side, side * hw), floorH, z - wallT / 2, Math.max(side, side * hw), h - roofT, z + wallT / 2);
+      }
+    }
+  } else {
     const zc = -(hl - wallT / 2);
     addMesh(slab(w, sillY - floorH, wallT), bodyMat, at(0, (sillY + floorH) / 2, zc));
     addMesh(slab(w, h - roofT - headY, wallT), darkMat, at(0, (h - roofT + headY) / 2, zc));
@@ -505,7 +516,7 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   });
 
   // Rear (+Z) solid clean bulkhead wall (no rear window).
-  {
+  if (!through) {
     const zc = hl - wallT / 2;
     addMesh(slab(w - wallT * 2, h - roofT - floorH, wallT), bodyMat, at(0, (h - roofT + floorH) / 2, zc));
     addMesh(slab(w - wallT * 2, 0.06, wallT + 0.02), trimMat, at(0, sillY, zc));
@@ -672,7 +683,9 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   {
     const underside = lift - 0.04;
     const wheelR = 0.11;
-    const wheelY = RAIL_TOP + wheelR;
+    // Walk-through stages lower the entire coach to meet a level platform.
+    const railTop = RAIL_TOP + lift - TRAIN_RIDE_HEIGHT;
+    const wheelY = railTop + wheelR;
     const wheelMat = flatPaint('bogie-wheel', 0x59636c, 0.4, 0.85);
     const frameMat = flatPaint('bogie-frame', 0x1d262d, 0.55, 0.45);
     for (const sx of [-1, 1]) {
@@ -704,7 +717,7 @@ function trainShell(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
       poolMaterial('train-underglow', 0x38e8d8, 0.4, true),
     );
     underGlow.name = 'train_underglow';
-    underGlow.position.set(0, RAIL_TOP + 0.012, 0);
+    underGlow.position.set(0, railTop + 0.012, 0);
     underGlow.frustumCulled = false;
     underGlow.renderOrder = 2;
     addDynamicLow(underGlow);

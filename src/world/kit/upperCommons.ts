@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
-import { commonsFinish, commonsFloor, commonsWall } from './commonsHall.ts';
+import { commonsFinish, commonsWall } from './commonsHall.ts';
 import { breakfastFinish } from './commonsBreakfast.ts';
 import { landingWindowWall } from './commonsWindow.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
@@ -666,15 +666,16 @@ function sunShafts(p: PieceParams, rng: Rng): PieceOutput {
 const structure = (id: string, generate: PieceDef['generate']): PieceDef => ({ id, family: 'structure', footprint: [1, 1], generate });
 const prop = (id: string, generate: PieceDef['generate']): PieceDef => ({ id, family: 'prop', footprint: [0, 0], generate });
 
+export const sharedPendant = prop('commons_pendant_lamp', (p, _rng, m) => pendantLamp(p, m));
+export const sealedCommonsDoor = structure('wall_commons_sealed_door', (p, rng, m) => sealedDoorWall(p, rng, m));
+
 /** Episode 4's side of the Commons Stair. Both episodes use wall_commons_window from the shared kit. */
 export const UPPER_COMMONS_PIECES: readonly PieceDef[] = [
   structure('wall_landing_window', (p, _rng, m) => landingWindowWall(p, m)),
-  structure('wall_commons_sealed_door', (p, rng, m) => sealedDoorWall(p, rng, m)),
   structure('upper_commons_stair', (p, rng, m) => commonsStair(p, rng, m)),
-  structure('floor_upper_cafe', (_p, _rng, m) => commonsFloor(m, true)),
   prop('upper_landing_trim', (_p, _rng, m) => landingTrim(m)),
   prop('upper_closed_pass', (_p, _rng, m) => closedPass(m)),
-  prop('commons_pendant_lamp', (p, _rng, m) => pendantLamp(p, m)),
+
   prop('commons_chair_tipped', (_p, _rng, m) => tippedChair(m)),
   prop('commons_sun_shafts', (p, rng) => sunShafts(p, rng)),
 ];

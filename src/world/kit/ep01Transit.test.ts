@@ -8,7 +8,8 @@ import { readLevel } from '../../data/levels/readLevel.ts';
 import type { LevelData } from '../../data/types/level.ts';
 import type { Materials } from '../../render/materials.ts';
 import { TRANSIT_PROPS } from './transit.ts';
-import { EP01_TRANSIT_PROPS } from './ep01Transit.ts';
+import { STATION_PROPS } from './ep01Transit.ts';
+import { tunnel } from './ep01TransitRail.ts';
 import { withVertexColors } from './merge.ts';
 import type { PieceParams } from './types.ts';
 
@@ -17,8 +18,19 @@ const materials = new Proxy({} as Record<string, THREE.MeshStandardMaterial>, {
 }) as unknown as Materials;
 
 function make(id: string, params: PieceParams = {}) {
-  return [...EP01_TRANSIT_PROPS, ...TRANSIT_PROPS].find(def => def.id === id)!.generate({ area: 'transit', ...params }, new Rng(1), materials);
+  return [tunnel, ...STATION_PROPS, ...TRANSIT_PROPS].find(def => def.id === id)!.generate({ area: 'transit', ...params }, new Rng(1), materials);
 }
+
+test('the staged through coach keeps wheels and track glow below the passenger floor', () => {
+  const coach = make('transit_train_shell', { id: 'stage', through: true, rideHeight: -0.08 });
+  const glow = coach.object.getObjectByName('train_underglow')!;
+  assert.ok(glow.getWorldPosition(new THREE.Vector3()).y < 0);
+  coach.object.traverse(child => {
+    if (child instanceof THREE.Mesh && child.material.name === 'bogie-wheel') {
+      assert.ok(new THREE.Box3().setFromObject(child).max.y < 0);
+    }
+  });
+});
 
 test('the trim travels with the car and the tunnel, including a scroll reset', () => {
   const coach = make('transit_train_shell', { id: 'test_car', length: 9 });
@@ -167,25 +179,35 @@ test('the full roar clears the concourse piers and ticket windows throughout the
   creature.dispose();
 });
 
-test('arrival cabin and directional light cues still reach their fixtures after a kit change', async () => {
+for (const level of ['slice01', 'research_wing']) test(level + ' arrival controls address their own fixtures', async () => {
+  const { FixtureSources } = await import('../stationDetail.ts');
+  const sources = new FixtureSources();
   await import('../headlessSlice.ts');
   const { KitRegistry } = await import('../registry.ts');
   const registry = new KitRegistry({ glb: {} });
   const rng = new Rng(3);
-  const room = rooms.find(r => r.id === 'R16a')!;
-  const fittings = room.pieces.flatMap(p => (p.cells ?? (p.cell ? [p.cell] : [])).flatMap(() =>
-    registry.create(p.kit, p.params ?? {}, rng, materials).lightSlots.map(s => ({ kit: p.kit, kind: s.kind, z: 0 }))));
+  const room = (readLevel(level) as LevelData).rooms.find(r => r.id === 'R16a')!;
+  const fittings: Array<{ kit: string; kind: string; z: number }> = [];
+  for (const p of room.pieces) for (const [x, , z] of p.cells ?? (p.cell ? [p.cell] : [])) {
+    const start = fittings.length;
+    for (const s of registry.create(p.kit, p.params ?? {}, rng, materials).lightSlots) {
+      fittings.push({ kit: p.kit, kind: s.kind, z: 4 * z });
+    }
+    sources.add(p.kit + '@' + x + ',' + z + '/' + (p.rot ?? 0), start, fittings.length);
+  }
   for (const p of room.props ?? []) {
+    const start = fittings.length;
     const turn = THREE.MathUtils.degToRad(p.rot ?? 0);
     for (const slot of registry.create(p.kit, p.params ?? {}, rng, materials).lightSlots) {
       const z = p.pos[2] + slot.pos[2] * Math.cos(turn) - slot.pos[0] * Math.sin(turn);
       fittings.push({ kit: p.kit, kind: slot.kind, z });
     }
+    sources.add(p.member!, start, fittings.length);
   }
   const claimed = new Set<number>();
-  for (const { id, slot } of room.lights ?? []) {
-    assert.equal(typeof slot, 'number');
-    const index = Number(slot);
+  for (const { id, mount } of room.lights ?? []) {
+    assert.ok(mount);
+    const index = sources.resolve(mount, fittings, claimed);
     assert.ok(!claimed.has(index), id);
     claimed.add(index);
     const fixture = fittings[index];

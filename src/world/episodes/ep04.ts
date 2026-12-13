@@ -1,7 +1,6 @@
 import { storyVisit, upperVisit } from '../../game/upperDeck.ts';
 import { UPPER_COMMONS_PIECES } from '../kit/upperCommons.ts';
 import { UPPER_OPENING_PIECES } from '../kit/upperOpening.ts';
-import { UPPER_DEPARTURE_PIECES } from '../kit/upperDeparture.ts';
 import { UPPER_OFFICE_PIECES } from '../kit/upperOffice.ts';
 import { UPPER_COURT_PIECES } from '../kit/upperCourt.ts';
 import { UPPER_WORKS_PIECES } from '../kit/upperWorks.ts';
@@ -12,7 +11,7 @@ import { UPPER_RESIDENTIAL_PIECES } from '../kit/upperResidential.ts';
 import { priyaArmFight } from '../setpieces/priyaArmFight.ts';
 
 export const pieces = [
-  ...UPPER_DEPARTURE_PIECES, ...UPPER_OPENING_PIECES, ...UPPER_OFFICE_PIECES,
+  ...UPPER_OPENING_PIECES, ...UPPER_OFFICE_PIECES,
   ...UPPER_COURT_PIECES, ...UPPER_RESIDENTIAL_PIECES, ...UPPER_COMMONS_PIECES,
   ...UPPER_INDUSTRY_PIECES, ...UPPER_HUNT_PIECES, ...UPPER_WORKS_PIECES, ...UPPER_ENDING_PIECES,
 ];

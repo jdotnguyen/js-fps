@@ -15,71 +15,38 @@
     "extraPieces": [
       {
         "kit": "ceiling",
-        "cell": [
-          32,
-          0,
-          8
-        ]
+        "cell": [32, 0, 8]
       },
       {
         "kit": "ceiling",
-        "cell": [
-          32,
-          0,
-          9
-        ]
+        "cell": [32, 0, 9]
       },
       {
         "kit": "ceiling",
-        "cell": [
-          32,
-          0,
-          10
-        ]
+        "cell": [32, 0, 10]
       },
       {
         "kit": "ceiling",
-        "cell": [
-          32,
-          0,
-          11
-        ]
+        "cell": [32, 0, 11]
       },
       {
         "kit": "ceiling",
-        "cell": [
-          32,
-          0,
-          12
-        ]
+        "cell": [32, 0, 12]
       }
     ]
   },
   "props": [
     {
-      "kit": "transit_train_shell",
-      "pos": [
-        128,
-        0,
-        40
-      ],
+      "prefab": "train-car",
+      "key": "coach",
+      "pos": [128, 0, 40],
       "rot": 180,
-      "params": {
-        "id": "r15b_train",
-        "length": 9,
-        "width": 3,
-        "height": 2.9,
-        "doorSide": "right",
-        "carId": "r15b_train"
-      }
+      "control": "r15b_train",
+      "car": "A"
     },
     {
       "kit": "ep01_crossing",
-      "pos": [
-        128,
-        0,
-        40
-      ],
+      "pos": [128, 0, 40],
       "params": {
         "autoScroll": true,
         "speed": 20
@@ -108,34 +75,6 @@
       "ownColor": true,
       "shaft": 0,
       "shadow": true
-    },
-    {
-      "slot": 5,
-      "id": "r15b_train_cabin_a",
-      "pattern": "steady",
-      "color": "#ffb974",
-      "intensity": 3.6,
-      "range": 7.5,
-      "drop": 0.08,
-      "shadow": true,
-      "emissive": 0.35,
-      "shaft": 0,
-      "backupScale": 0.85,
-      "ownColor": true
-    },
-    {
-      "slot": 6,
-      "id": "r15b_train_cabin_b",
-      "pattern": "steady",
-      "color": "#ffb974",
-      "intensity": 3.6,
-      "range": 7.5,
-      "drop": 0.08,
-      "shadow": true,
-      "emissive": 0.35,
-      "shaft": 0,
-      "backupScale": 0.85,
-      "ownColor": true
     },
     {
       "slot": 7,
@@ -193,11 +132,7 @@
   "anchors": [
     {
       "id": "r15b_train_inside",
-      "pos": [
-        128,
-        0.48,
-        40
-      ],
+      "pos": [128, 0.48, 40],
       "yaw": 180
     }
   ]

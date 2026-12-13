@@ -26,6 +26,52 @@ function minimalLevel(): LevelData {
   };
 }
 
+test('repeated station fittings retain flicker but isolate blackout, controls and disposal', async () => {
+  const materials = createMaterials(8, 4);
+  const registry = new KitRegistry({ glb: {} });
+  function instance(id: string, x: number) {
+    const data = minimalLevel();
+    data.seed = id;
+    const room = data.rooms[0]!;
+    room.location = 'test/station';
+    room.props = [
+      { kit: 'ep01_dispatch', member: 'desk', pos: [x, 0, 0], visualKey: 'station:desk' },
+      { kit: 'breakaway_light', member: 'bar', pos: [x, 0, 0], params: { id } },
+    ];
+    room.lights = [
+      { id, slot: 'ceiling', pattern: 'steady', visualKey: 'station:lamp', mount: { source: 'desk', emitter: 0, kind: 'ceiling' } },
+      { slot: 'wall', pattern: 'steady', visualKey: 'station:bar', mount: { source: 'bar', emitter: 0, kind: 'wall' } },
+    ];
+    if (x) { room.props.reverse(); room.lights.reverse(); }
+    return { data, deps: { materials, registry, events: new EventBus(), scene: new THREE.Scene() } };
+  }
+  const first = instance('first', 0), second = instance('return', 4);
+  const a = new Level(first.data, first.deps);
+  const b = await loadLevel(second.data, second.deps);
+  try {
+    const lamp = (level: Level) => level.roomLights('R01').find(s => s.kind === 'ceiling')!;
+    const left = lamp(a), right = lamp(b);
+    assert.equal(left.light.seed, right.light.seed);
+    assert.ok(Math.abs(right.position.x - left.position.x - 4) < 1e-5);
+    const bulb = right.light.emissives.at(-1)!;
+    const lit = bulb.emissive.getHex();
+    assert.ok(lit);
+    a.tintRoomLights('R01', 'black');
+    assert.equal(left.light.emissives.at(-1)!.emissive.getHex(), 0);
+    assert.equal(bulb.emissive.getHex(), lit);
+    a.dispose();
+    assert.ok(b.tintRoomLights('R01', 'black'));
+    assert.equal(bulb.emissive.getHex(), 0);
+    assert.ok(b.tintRoomLights('R01', 'none'));
+    assert.equal(bulb.emissive.getHex(), lit);
+  } finally {
+    b.dispose();
+    registry.dispose();
+    disposeMaterials(materials);
+    disposeMergeCaches();
+  }
+});
+
 test('Level.dispose and KitRegistry.dispose release geometries, pools, cached GLBs and listeners', async () => {
   const events = new EventBus();
   const scene = new THREE.Scene();

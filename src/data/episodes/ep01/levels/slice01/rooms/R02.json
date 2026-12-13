@@ -1,287 +1,122 @@
 {
   "id": "R02",
-  "name": "Commons",
+  "location": "thalassa/commons",
   "area": "commons",
-  "height": 3.2,
-  "atmosphere": {
-    "fog": "#121312",
-    "fogDensity": 0.012,
-    "ambient": "commons",
-    "reverb": "metal_hall",
-    "ambience": "commons_murmur"
-  },
-  "layout": {
-    "cells": [
-      [
-        6,
-        3
-      ],
-      [
-        7,
-        3
-      ],
-      [
-        8,
-        3
-      ],
-      [
-        4,
-        4
-      ],
-      [
-        5,
-        4
-      ],
-      [
-        6,
-        4
-      ],
-      [
-        7,
-        4
-      ],
-      [
-        8,
-        4
-      ],
-      [
-        5,
-        5
-      ],
-      [
-        6,
-        5
-      ],
-      [
-        7,
-        5
-      ],
-      [
-        8,
-        5
-      ],
-      [
-        5,
-        6
-      ],
-      [
-        6,
-        6
-      ],
-      [
-        7,
-        6
-      ],
-      [
-        8,
-        6
-      ]
-    ],
-    "floor": "floor_cafe",
-    "walls": ["wall_commons"],
-    "ceiling": "ceiling_commons",
-    "extraPieces": [
-      { "kit": "commons_portal", "cell": [6, 0, 3] },
-      { "kit": "commons_portal", "cell": [4, 0, 4], "rot": 90 },
-      { "kit": "commons_portal", "cell": [8, 0, 5], "rot": 270 },
-      { "kit": "commons_portal", "cell": [6, 0, 6], "rot": 180 },
-      { "kit": "commons_portal", "cell": [8, 0, 3], "rot": 270 }
-    ],
-    "wallOverride": {
-      "5,6,s": "wall_sanity_screen",
-      "7,6,s": "wall_sanity_screen",
-      "8,6,s": "wall_sanity_screen",
-      "8,3,n": "wall_commons_window"
-    },
-    "wallParams": {
-      "5,6,s": { "breakfast": true },
-      "7,6,s": { "breakfast": true },
-      "8,6,s": { "breakfast": true },
-      "8,3,n": { "backed": true }
-    },
-    "ceilingParams": {
-      "6,3": { "quiet": true },
-      "7,3": { "quiet": true },
-      "8,3": { "quiet": true },
-      "4,4": { "quiet": true },
-      "5,4": { "x": 0.6, "z": 0.65 },
-      "7,4": { "x": -0.65, "z": 0.55, "quiet": true },
-      "6,5": { "quiet": true },
-      "5,5": { "x": 0.9, "z": -0.5, "quiet": true },
-      "6,4": { "quiet": true },
-      "8,4": { "quiet": true },
-      "8,5": { "quiet": true },
-      "7,6": { "quiet": true },
-      "5,6": { "x": 1.15, "z": -0.32, "quiet": true },
-      "6,6": { "quiet": true },
-      "8,6": { "quiet": true }
-    },
-    "fixtures": [
-      [
-        6,
-        3
-      ],
-      [
-        7,
-        3
-      ],
-      [
-        8,
-        3
-      ],
-      [
-        5,
-        4
-      ],
-      [
-        7,
-        4
-      ],
-      [
-        5,
-        5
-      ],
-      [
-        5,
-        6
-      ],
-      [
-        7,
-        6
-      ]
-    ]
-  },
-  "props": [
+  "anchors": [
     {
-      "kit": "kitchen_counter",
-      "pos": [
-        29.2,
-        0,
-        10.59
-      ],
-      "rot": 180,
-      "params": {
-        "width": 6.4,
-        "breakfast": true,
-        "sink": true
-      }
+      "id": "kitchen_door",
+      "pos": [24, 1.2, 10]
     },
     {
-      "kit": "coffee_machine",
-      "pos": [
-        26.8,
-        0.92,
-        10.57
-      ],
-      "rot": 180
+      "id": "counter",
+      "pos": [29.2, 0.95, 10.59]
     },
     {
-      "kit": "tray",
-      "pos": [
-        29,
-        0.92,
-        10.64
-      ],
-      "rot": 180,
-      "params": {
-        "mugs": 3
-      }
+      "id": "coffee_machine",
+      "pos": [26.8, 1.2, 10.59]
     },
     {
-      "kit": "radio",
-      "pos": [
-        28.48,
-        0.92,
-        14.62
-      ],
-      "rot": 90
+      "id": "radio",
+      "pos": [28.48, 1.05, 14.62]
     },
     {
-      "kit": "mug",
-      "pos": [
-        27.6,
-        0.92,
-        10.47
-      ],
-      "params": {
-        "color": "teal"
-      }
+      "id": "cook_stand",
+      "pos": [30.6, 0, 11.7],
+      "yaw": 0
     },
     {
-      "kit": "servery", "pos": [30.3, 0, 13.7], "rot": 180,
-      "params": { "width": 3.8, "breakfast": true, "pans": 5 }
+      "id": "counter_okafor",
+      "pos": [27.65, 0, 11.27],
+      "yaw": 200
     },
-    { "kit": "galley_hatch", "pos": [30.3, 0, 13.7] },
-    { "kit": "menu_board", "pos": [29.2, 0, 10.31], "rot": 180, "params": { "width": 3.6, "height": 0.68, "y": 2.74, "title": "GALLEY" } },
-    { "kit": "wall_clock", "pos": [32.9, 0, 10.31], "rot": 180, "params": { "y": 2.68 } },
-    { "kit": "notice_board", "pos": [20.7, 0, 14.31], "rot": 180, "params": { "text": "QUARANTINE NOTICE", "detail": "LAB B - ROUTINE" } },
-    { "kit": "bin_station", "pos": [16.45, 0, 17.45], "params": { "count": 2 } },
-    { "kit": "tag_poster", "pos": [22.31, 0, 12.6], "rot": 270, "params": { "slogan": "DEEPER. FURTHER. TOGETHER." } },
-    { "kit": "tag_poster", "pos": [33.69, 0, 16], "rot": 90, "params": { "slogan": "SAFETY IS A SHIFT, NOT A DAY." } },
-    { "kit": "dining_table", "pos": [21.45, 0, 19.55], "params": { "width": 1.32, "breakfast": true, "round": true, "seats": 4, "mugs": 2 } },
-    { "kit": "pendant_light", "pos": [21.45, 0, 19.55], "params": { "ceiling": 3.2, "drop": 1.03, "shade": "amber" } },
-    { "kit": "dining_table", "pos": [21.1, 0, 22.15], "params": { "width": 1, "breakfast": true, "round": true, "seats": 2, "mugs": 2 } },
-    { "kit": "pendant_light", "pos": [21.1, 0, 22.15], "params": { "ceiling": 3.2, "drop": 0.97, "shade": "amber" } },
-    { "kit": "dining_table", "pos": [26.6, 0, 16.95], "params": { "width": 1.05, "breakfast": true, "round": true, "seats": 2, "mugs": 1 } },
-    { "kit": "pendant_light", "pos": [26.6, 0, 16.95], "params": { "ceiling": 3.2, "drop": 1.05, "shade": "amber" } },
-    { "kit": "dining_table", "pos": [27.05, 0, 19.55], "params": { "width": 1.32, "breakfast": true, "round": true, "seats": 4, "mugs": 2 } },
-    { "kit": "pendant_light", "pos": [27.05, 0, 19.55], "params": { "ceiling": 3.2, "drop": 0.93, "shade": "amber" } },
-    { "kit": "dining_table", "pos": [30.55, 0, 16.8], "params": { "width": 1.28, "breakfast": true, "round": true, "seats": 4, "mugs": 2 } },
-    { "kit": "pendant_light", "pos": [30.55, 0, 16.8], "params": { "ceiling": 3.2, "drop": 1.02, "shade": "amber" } },
-    { "kit": "vending_machine", "pos": [16.55, 0, 14.67], "rot": 180 },
-    { "kit": "bar_counter", "pos": [18.62, 0, 19.95], "rot": 270, "params": { "width": 2.6, "breakfast": true, "stools": 3, "mugs": 2 } },
-    { "kit": "pendant_light", "pos": [18.88, 0, 19.95], "rot": 270, "params": { "ceiling": 3.2, "drop": 1.02, "count": 2, "spacing": 1.25, "shade": "amber" } },
-    { "kit": "planter", "pos": [29.05, 0, 21.65], "params": { "width": 4.4, "height": 0.53, "library": true } },
-    { "kit": "rug", "pos": [29.6, 0, 23.75], "params": { "width": 5.2, "depth": 3.2, "tone": "warm" } },
-    { "kit": "sofa", "pos": [29.6, 0, 22.6], "rot": 180, "params": { "width": 2.6, "breakfast": true } },
-    { "kit": "coffee_table", "pos": [29.6, 0, 23.9], "params": { "width": 1.4, "breakfast": true, "depth": 0.7 } },
-    { "kit": "mug", "pos": [29.3, 0.44, 23.8], "params": { "color": "red" } },
-    { "kit": "commons_reading_lamp", "pos": [30, 0.44, 23.9] },
-    { "kit": "sofa", "pos": [27.5, 0, 24.1], "rot": 225, "params": { "breakfast": true, "width": 1 } },
-    { "kit": "sofa", "pos": [31.7, 0, 24.1], "rot": 135, "params": { "breakfast": true, "width": 1 } },
-    { "kit": "wall_screen", "pos": [33.69, 0, 23.6], "rot": 90, "params": { "id": "commons_tv", "width": 2.2, "channel": "commons", "state": "on" } },
-    { "kit": "commons_booth", "pos": [20.45, 0, 24.825] },
-    { "kit": "pendant_light", "pos": [20.45, 0, 24.825], "params": { "ceiling": 3.2, "drop": 1.14, "shade": "amber" } },
-    { "kit": "potted_plant", "pos": [18.76, 0, 25.1], "params": { "kind": "palm", "pot": "white" } },
-    { "kit": "potted_plant", "pos": [33.2, 0, 25.2], "params": { "kind": "fern", "pot": "white" } },
-    { "kit": "hanging_plant", "pos": [26.6, 0, 24.9], "params": { "ceiling": 3.2, "drop": 0.8 } },
-    { "kit": "hanging_plant", "pos": [32.9, 0, 22.4], "params": { "ceiling": 3.2, "drop": 0.7 } },
-    { "kit": "map_station", "pos": [18.85, 0, 14.31], "rot": 180, "params": { "area": "COMMONS" } },
-    { "kit": "pa_speaker", "pos": [29, 0, 10.26], "rot": 180, "params": { "id": "pa_commons" } },
-    { "kit": "emergency_beacon", "pos": [18.3, 2.8, 22], "rot": 90, "params": { "wall": true } },
-    { "kit": "commons_pinboard", "pos": [18.31, 0, 21.52], "rot": 270 },
-    { "kit": "hanging_plant", "pos": [18.76, 0, 23.26], "params": { "ceiling": 3.2, "drop": 0.71 } },
-    { "kit": "door_sign", "pos": [24, 0, 10.39], "rot": 180, "params": { "door": "D_R01_R02", "style": "light", "y": 2.88, "height": 0.45 } },
-    { "kit": "door_sign", "pos": [14.39, 0, 16], "rot": 270, "params": { "door": "D_R02_R03", "style": "light", "y": 2.88, "height": 0.45 } },
-    { "kit": "door_sign", "pos": [33.61, 0, 20], "rot": 90, "params": { "door": "D_R02_R12a", "style": "light", "y": 2.88, "height": 0.45 } },
-    { "kit": "door_sign", "pos": [24, 0, 25.61], "params": { "door": "D_R02_R13a", "style": "light", "y": 2.88, "height": 0.45 } },
-    { "kit": "door_sign", "pos": [33.61, 0, 12], "rot": 90, "params": { "door": "D_R02_R14a", "style": "light", "y": 2.88, "height": 0.45 } }
-  ],
-  "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#fff0da", "intensity": 11, "range": 12, "drop": 0.35, "emissive": 1.8, "shadow": true },
-    { "slot": 1, "pattern": "steady", "color": "#fff4e4", "intensity": 12, "range": 12, "drop": 0.38, "emissive": 1.9, "shadow": true },
-    { "slot": 2, "pattern": "steady", "color": "#ffe4bd", "intensity": 10, "range": 12, "drop": 0.42, "emissive": 1.6, "shadow": true },
-    { "slot": 3, "pattern": "steady", "color": "#ffdfb2", "intensity": 12, "range": 11, "drop": 0.68, "emissive": 1.65, "shadow": true },
-    { "slot": 4, "pattern": "steady", "color": "#ffdaa4", "intensity": 11, "range": 11, "drop": 0.72, "emissive": 1.65, "shadow": true },
-    { "slot": 5, "pattern": "steady", "color": "#ffdaa4", "intensity": 11, "range": 11, "drop": 0.94, "emissive": 1.5, "shadow": true },
-    { "slot": 6, "pattern": "steady", "color": "#ffdfb4", "intensity": 14, "range": 12, "drop": 0.85, "emissive": 1.5, "shadow": true },
-    { "slot": 7, "pattern": "steady", "color": "#ffcca0", "intensity": 14, "range": 13, "drop": 0.8, "emissive": 1.5, "shadow": true },
-    { "slot": "emergency", "pattern": "off", "shadow": true }
+    {
+      "id": "counter_giles",
+      "pos": [28.65, 0, 11.27],
+      "yaw": 160
+    },
+    {
+      "id": "cook_coffee",
+      "pos": [26.75, 0, 11.32],
+      "yaw": 0
+    },
+    {
+      "id": "cook_turn_okafor",
+      "pos": [26.75, 0, 11.32],
+      "yaw": 270
+    },
+    {
+      "id": "cook_serve_giles",
+      "pos": [29.3, 0, 11.85],
+      "yaw": 48.26
+    },
+    {
+      "id": "kitchen_stand",
+      "pos": [25.6, 0, 13.4],
+      "yaw": 308.37
+    },
+    {
+      "id": "intro_pan_left",
+      "pos": [30.6, 1.2, 18.2]
+    },
+    {
+      "id": "intro_pan_right",
+      "pos": [18.8, 1.2, 19.85]
+    },
+    {
+      "id": "priya_enter",
+      "pos": [24, 0, 24.6],
+      "yaw": 0
+    },
+    {
+      "id": "priya_stand",
+      "pos": [27.4, 0, 13.6],
+      "yaw": 83.66
+    },
+    {
+      "id": "priya_offer",
+      "pos": [26.5, 0, 13],
+      "yaw": 113.96
+    },
+    {
+      "id": "priya_chair",
+      "pos": [26.1, 0, 18.6],
+      "yaw": 0
+    },
+    {
+      "id": "gallery_door",
+      "pos": [14, 1.2, 16]
+    },
+    {
+      "id": "cp_intro",
+      "pos": [25.6, 0, 13.4],
+      "yaw": 308.37
+    },
+    {
+      "id": "commons_tv",
+      "pos": [33.6, 1.75, 23.6]
+    },
+    {
+      "id": "dawdle_call",
+      "pos": [16.2, 0, 15.75],
+      "yaw": 270
+    },
+    {
+      "id": "crew_ruiz_commons",
+      "pos": [20.1, 0, 17.25],
+      "yaw": 253.3
+    },
+    {
+      "id": "crew_sung_commons",
+      "pos": [21.65, 0, 17.55],
+      "yaw": 73.3
+    }
   ],
   "triggers": [
     {
       "id": "trig_commons_enter",
       "box": [
-        [
-          22.3,
-          0,
-          10.3
-        ],
-        [
-          25.7,
-          2.6,
-          13.7
-        ]
+        [22.3, 0, 10.3],
+        [25.7, 2.6, 13.7]
       ],
       "on": "enter",
       "emit": "trigger:commons_enter",
@@ -290,16 +125,8 @@
     {
       "id": "trig_commons_to_gallery",
       "box": [
-        [
-          14.3,
-          0,
-          14.3
-        ],
-        [
-          17.7,
-          2.6,
-          17.7
-        ]
+        [14.3, 0, 14.3],
+        [17.7, 2.6, 17.7]
       ],
       "on": "enter",
       "emit": "trigger:commons_to_gallery",
@@ -308,16 +135,8 @@
     {
       "id": "trig_commons_radio",
       "box": [
-        [
-          28.08,
-          0.78,
-          14.32
-        ],
-        [
-          28.81,
-          1.42,
-          14.97
-        ]
+        [28.08, 0.78, 14.32],
+        [28.81, 1.42, 14.97]
       ],
       "on": "use",
       "emit": "commons:radio",
@@ -327,16 +146,8 @@
     {
       "id": "trig_commons_coffee",
       "box": [
-        [
-          26.3,
-          0,
-          9.69
-        ],
-        [
-          27.3,
-          1.6,
-          10.69
-        ]
+        [26.3, 0, 9.69],
+        [27.3, 1.6, 10.69]
       ],
       "on": "use",
       "emit": "commons:coffee",
@@ -346,16 +157,8 @@
     {
       "id": "trig_commons_notice",
       "box": [
-        [
-          19.9,
-          0,
-          14.1
-        ],
-        [
-          21.5,
-          2.2,
-          15.4
-        ]
+        [19.9, 0, 14.1],
+        [21.5, 2.2, 15.4]
       ],
       "on": "use",
       "emit": "commons:notice",
@@ -363,364 +166,221 @@
       "prompt": "Read notice"
     }
   ],
-  "anchors": [
-    {
-      "id": "kitchen_door",
-      "pos": [
-        24,
-        1.2,
-        10
-      ]
-    },
-    {
-      "id": "counter",
-      "pos": [
-        29.2,
-        0.95,
-        10.59
-      ]
-    },
-    {
-      "id": "coffee_machine",
-      "pos": [
-        26.8,
-        1.2,
-        10.59
-      ]
-    },
-    {
-      "id": "radio",
-      "pos": [
-        28.48,
-        1.05,
-        14.62
-      ]
-    },
-    {
-      "id": "cook_stand",
-      "pos": [
-        30.6,
-        0,
-        11.7
-      ],
-      "yaw": 0
-    },
-    {
-      "id": "counter_okafor",
-      "pos": [
-        27.65,
-        0,
-        11.27
-      ],
-      "yaw": 200
-    },
-    {
-      "id": "counter_giles",
-      "pos": [
-        28.65,
-        0,
-        11.27
-      ],
-      "yaw": 160
-    },
-    {
-      "id": "cook_coffee",
-      "pos": [
-        26.75,
-        0,
-        11.32
-      ],
-      "yaw": 0
-    },
-    {
-      "id": "cook_turn_okafor",
-      "pos": [
-        26.75,
-        0,
-        11.32
-      ],
-      "yaw": 270
-    },
-    {
-      "id": "cook_serve_giles",
-      "pos": [
-        29.3,
-        0,
-        11.85
-      ],
-      "yaw": 48.26
-    },
-    {
-      "id": "kitchen_stand",
-      "pos": [
-        25.6,
-        0,
-        13.4
-      ],
-      "yaw": 308.37
-    },
-    {
-      "id": "intro_pan_left",
-      "pos": [
-        30.6,
-        1.2,
-        18.2
-      ]
-    },
-    {
-      "id": "intro_pan_right",
-      "pos": [
-        18.8,
-        1.2,
-        19.85
-      ]
-    },
-    {
-      "id": "priya_enter",
-      "pos": [
-        24,
-        0,
-        24.6
-      ],
-      "yaw": 0
-    },
-    {
-      "id": "priya_stand",
-      "pos": [
-        27.4,
-        0,
-        13.6
-      ],
-      "yaw": 83.66
-    },
-    {
-      "id": "priya_offer",
-      "pos": [
-        26.5,
-        0,
-        13
-      ],
-      "yaw": 113.96
-    },
-    {
-      "id": "priya_chair",
-      "pos": [
-        26.1,
-        0,
-        18.6
-      ],
-      "yaw": 0
-    },
-    {
-      "id": "gallery_door",
-      "pos": [
-        14,
-        1.2,
-        16
-      ]
-    },
-    {
-      "id": "cp_intro",
-      "pos": [
-        25.6,
-        0,
-        13.4
-      ],
-      "yaw": 308.37
-    },
-    {
-      "id": "commons_tv",
-      "pos": [
-        33.6,
-        1.75,
-        23.6
-      ]
-    },
-    {
-      "id": "dawdle_call",
-      "pos": [
-        16.2,
-        0,
-        15.75
-      ],
-      "yaw": 270
-    },
-    {
-      "id": "crew_ruiz_commons",
-      "pos": [
-        20.1,
-        0,
-        17.25
-      ],
-      "yaw": 253.3
-    },
-    {
-      "id": "crew_sung_commons",
-      "pos": [
-        21.65,
-        0,
-        17.55
-      ],
-      "yaw": 73.3
-    }
-  ],
-  "npcs": [
-    {
-      "id": "cook",
-      "look": "cook",
-      "at": "cook_stand",
-      "pose": "idle"
-    },
-    {
-      "id": "crew_2",
-      "look": "lab",
-      "at": [
-        19.14,
-        0,
-        20.02
-      ],
-      "spot": "sit_stool",
-      "chat": "commons_bar",
-      "model": "botanist3"
-    },
-    {
-      "id": "bar_1",
-      "look": "crew",
-      "at": [
-        19.14,
-        0,
-        20.7
-      ],
-      "spot": "sit_stool",
-      "chat": "commons_bar",
-      "model": "office2"
-    },
-    {
-      "id": "crew_3",
-      "look": "maintenance",
-      "at": [
-        29.9,
-        0,
-        22.6
-      ],
-      "spot": "sit_sofa",
-      "model": "office1"
-    },
-    {
-      "id": "diner_1",
-      "look": "crew",
-      "at": [
-        20.45,
-        0,
-        19.55
-      ],
-      "spot": "sit_chair",
-      "chat": "commons_t17",
-      "model": "botanist2"
-    },
-    {
-      "id": "diner_3",
-      "look": "crew",
-      "at": [
-        21.45,
-        0,
-        20.55
-      ],
-      "spot": "sit_chair",
-      "chat": "commons_t17",
-      "model": "assistant"
-    },
-    {
-      "id": "diner_7",
-      "look": "crew",
-      "at": [
-        22.45,
-        0,
-        19.55
-      ],
-      "spot": "sit_chair",
-      "chat": "commons_t17",
-      "model": "office1"
-    },
-    {
-      "id": "diner_6",
-      "look": "crew",
-      "at": [
-        26.05,
-        0,
-        19.55
-      ],
-      "spot": "sit_chair",
-      "chat": "commons_t19",
-      "model": "botanist3"
-    },
-    {
-      "id": "diner_2",
-      "look": "lab",
-      "at": [
-        28.05,
-        0,
-        19.55
-      ],
-      "spot": "sit_chair",
-      "chat": "commons_t19",
-      "model": "office3"
-    },
-    {
-      "id": "tea_1",
-      "look": "lab",
-      "at": [
-        30.55,
-        0,
-        17.78
-      ],
-      "spot": "sit_chair",
-      "model": "botanist1"
-    },
-    {
-      "id": "wall_1",
-      "look": "crew",
-      "at": [
-        18.7,
-        0,
-        22.9
-      ],
-      "spot": "lean_wall",
-      "yaw": 270,
-      "chat": "commons_wall",
-      "model": "office3"
-    },
-    {
-      "id": "chat_5",
-      "look": "engineer",
-      "at": [
-        19.55,
-        0,
-        23.05
-      ],
-      "yaw": 90,
-      "chat": "commons_wall",
-      "model": "botanist1",
-      "pose": "idle"
-    }
-  ],
   "walks": [
     {
       "id": "cook_to_giles",
       "points": [
         "cook_turn_okafor",
-        [
-          27.45,
-          0,
-          11.98
-        ],
-        [
-          28.65,
-          0,
-          12.02
-        ],
+        [27.45, 0, 11.98],
+        [28.65, 0, 12.02],
         "cook_serve_giles"
       ]
     }
-  ]
+  ],
+  "add": {
+    "reason": "Breakfast shift and active passage signage",
+    "props": [
+      {
+        "key": "galley_hatch_1",
+        "kit": "galley_hatch",
+        "pos": [30.3, 0, 13.7]
+      },
+      {
+        "key": "commons_reading_lamp_2",
+        "kit": "commons_reading_lamp",
+        "pos": [30, 0.44, 23.9]
+      },
+      {
+        "key": "wall_screen_3",
+        "kit": "wall_screen",
+        "pos": [33.69, 0, 23.6],
+        "rot": 90,
+        "params": {
+          "id": "commons_tv",
+          "width": 2.2,
+          "channel": "commons",
+          "state": "on"
+        }
+      },
+      {
+        "key": "map_station_4",
+        "kit": "map_station",
+        "pos": [18.85, 0, 14.31],
+        "rot": 180,
+        "params": {
+          "area": "COMMONS"
+        }
+      },
+      {
+        "key": "pa_speaker_5",
+        "kit": "pa_speaker",
+        "pos": [29, 0, 10.26],
+        "rot": 180,
+        "params": {
+          "id": "pa_commons"
+        }
+      },
+      {
+        "key": "commons_pinboard_6",
+        "kit": "commons_pinboard",
+        "pos": [18.31, 0, 21.52],
+        "rot": 270
+      },
+      {
+        "key": "door_sign_7",
+        "kit": "door_sign",
+        "pos": [24, 0, 10.39],
+        "rot": 180,
+        "params": {
+          "door": "D_R01_R02",
+          "style": "light",
+          "y": 2.88,
+          "height": 0.45
+        }
+      },
+      {
+        "key": "door_sign_8",
+        "kit": "door_sign",
+        "pos": [14.39, 0, 16],
+        "rot": 270,
+        "params": {
+          "door": "D_R02_R03",
+          "style": "light",
+          "y": 2.88,
+          "height": 0.45
+        }
+      },
+      {
+        "key": "door_sign_9",
+        "kit": "door_sign",
+        "pos": [33.61, 0, 20],
+        "rot": 90,
+        "params": {
+          "door": "D_R02_R12a",
+          "style": "light",
+          "y": 2.88,
+          "height": 0.45
+        }
+      },
+      {
+        "key": "door_sign_10",
+        "kit": "door_sign",
+        "pos": [24, 0, 25.61],
+        "params": {
+          "door": "D_R02_R13a",
+          "style": "light",
+          "y": 2.88,
+          "height": 0.45
+        }
+      },
+      {
+        "key": "door_sign_11",
+        "kit": "door_sign",
+        "pos": [33.61, 0, 12],
+        "rot": 90,
+        "params": {
+          "door": "D_R02_R14a",
+          "style": "light",
+          "y": 2.88,
+          "height": 0.45
+        }
+      }
+    ],
+    "npcs": [
+      {
+        "id": "cook",
+        "look": "cook",
+        "at": "cook_stand",
+        "pose": "idle"
+      },
+      {
+        "id": "crew_2",
+        "look": "lab",
+        "at": [19.14, 0, 20.02],
+        "spot": "sit_stool",
+        "chat": "commons_bar",
+        "model": "botanist3"
+      },
+      {
+        "id": "bar_1",
+        "look": "crew",
+        "at": [19.14, 0, 20.7],
+        "spot": "sit_stool",
+        "chat": "commons_bar",
+        "model": "office2"
+      },
+      {
+        "id": "crew_3",
+        "look": "maintenance",
+        "at": [29.9, 0, 22.6],
+        "spot": "sit_sofa",
+        "model": "office1"
+      },
+      {
+        "id": "diner_1",
+        "look": "crew",
+        "at": [20.45, 0, 19.55],
+        "spot": "sit_chair",
+        "chat": "commons_t17",
+        "model": "botanist2"
+      },
+      {
+        "id": "diner_3",
+        "look": "crew",
+        "at": [21.45, 0, 20.55],
+        "spot": "sit_chair",
+        "chat": "commons_t17",
+        "model": "assistant"
+      },
+      {
+        "id": "diner_7",
+        "look": "crew",
+        "at": [22.45, 0, 19.55],
+        "spot": "sit_chair",
+        "chat": "commons_t17",
+        "model": "office1"
+      },
+      {
+        "id": "diner_6",
+        "look": "crew",
+        "at": [26.05, 0, 19.55],
+        "spot": "sit_chair",
+        "chat": "commons_t19",
+        "model": "botanist3"
+      },
+      {
+        "id": "diner_2",
+        "look": "lab",
+        "at": [28.05, 0, 19.55],
+        "spot": "sit_chair",
+        "chat": "commons_t19",
+        "model": "office3"
+      },
+      {
+        "id": "tea_1",
+        "look": "lab",
+        "at": [30.55, 0, 17.78],
+        "spot": "sit_chair",
+        "model": "botanist1"
+      },
+      {
+        "id": "wall_1",
+        "look": "crew",
+        "at": [18.7, 0, 22.9],
+        "spot": "lean_wall",
+        "yaw": 270,
+        "chat": "commons_wall",
+        "model": "office3"
+      },
+      {
+        "id": "chat_5",
+        "look": "engineer",
+        "at": [19.55, 0, 23.05],
+        "yaw": 90,
+        "chat": "commons_wall",
+        "model": "botanist1",
+        "pose": "idle"
+      }
+    ]
+  }
 }

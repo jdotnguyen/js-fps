@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { memoryStore } from '../core/storage.ts';
+import { recoverStationEye } from './commonsRecovery.ts';
 import { validate } from '../core/validate.ts';
 import { validateDifficultyTable } from '../data/types/difficulty.ts';
 import { formatPlayTime, parseSave, SAVE_VERSION, SaveStore, type SaveData } from './save.ts';
@@ -25,6 +26,25 @@ function sample(over: Partial<SaveData> = {}): SaveData {
     ...over,
   };
 }
+
+test('old Dispatch saves land inside the smaller office and retain progression on reload', () => {
+  const original = sample({ level: 'slice01', version: 4, items: ['station_radio'] });
+  const load = (x: number) => parseSave(JSON.stringify({
+    ...original, player: { ...original.player, position: [x, 1.62, 48] },
+  }), 'old');
+  const shifted = load(72);
+  assert.equal(shifted.stationAnchor, 'r16_dispatch');
+  assert.deepEqual(shifted.player.position, [68, 1.62, 48]);
+  assert.deepEqual(shifted.items, original.items);
+  assert.deepEqual(shifted.flags, original.flags);
+  assert.deepEqual(parseSave(JSON.stringify(shifted), 'again'), shifted);
+  assert.equal(load(76).stationAnchor, undefined);
+  const recovered = recoverStationEye(shifted, {
+    roomAt: () => 'R16c', eyeHeight: 1.62, anchor: () => ({ pos: { x: 67, y: 0, z: 48 }, yaw: 1 }),
+    solids: { query: () => [{ min: [67.5, 0, 47], max: [68.5, 2, 49] }] },
+  });
+  assert.deepEqual(recovered?.position, [67, 1.62, 48]);
+});
 
 test('write then read round-trips', () => {
   const s = new SaveStore(memoryStore());
@@ -137,7 +157,7 @@ test('v3 saves migrate to v4 as Episode 1 saves, with the weapons their flags ho
   const { episode: _e, loadout: _l, next: _n, ...rest } = sample({ flags: { 'cp:cp_start': true, 'weapon:shotgun': true } });
   const v3 = { ...rest, version: 3, chapter: 'slice01' };
   const out = parseSave(JSON.stringify(v3), 'x');
-  assert.equal(out.version, 4);
+  assert.equal(out.version, SAVE_VERSION);
   assert.equal(out.episode, 'ep01');
   assert.equal(out.next, null);
   assert.equal('chapter' in out, false);

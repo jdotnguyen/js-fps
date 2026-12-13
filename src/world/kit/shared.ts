@@ -1,3 +1,8 @@
+import { STATION_PROPS } from './ep01Transit.ts';
+import { commonsFloor } from './commonsHall.ts';
+import { tile } from './structure.ts';
+import { sealedCommonsDoor, sharedPendant } from './upperCommons.ts';
+import { accessHatch } from './upperOpening.ts';
 import { COMMONS_WINDOW } from './commonsWindow.ts';
 import { PROP_PIECES } from './props.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
@@ -14,6 +19,8 @@ import type { PieceDef } from './types.ts';
 
 /** Pieces available in every episode and in the shared test levels. */
 export const SHARED_PIECES: readonly PieceDef[] = [
+  ...STATION_PROPS, accessHatch, sharedPendant, sealedCommonsDoor,
+  tile('floor_cafe', (_p, _rng, m) => commonsFloor(m, true)),
   ...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, COMMONS_WINDOW,
   ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...DOCUMENT_PIECES, ...FIRE_PIECES,
   ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...SIGNAGE_PROPS, ...IMPORTED_PROP_PIECES,

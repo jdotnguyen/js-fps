@@ -10,7 +10,7 @@ export interface RangeLevel {
   rooms: ReadonlyArray<{
     id: string;
     visibleFrom?: readonly string[] | undefined;
-    npcs?: ReadonlyArray<{ id: string; look: string; model?: string | undefined }> | undefined;
+    npcs?: ReadonlyArray<{ id: string; look: string; model?: string | undefined; visualKey?: string | undefined }> | undefined;
     /** Enemy spawn points, active or not: the body each uses is the room's (body-model-streaming). */
     spawns?: ReadonlyArray<{ id: string; model?: string | undefined; look?: string | undefined }> | undefined;
   }>;
@@ -32,7 +32,9 @@ export function npcModel(look: string, npcId: string, model?: string): string | 
 
 /** Each level NPC's id, authored room and body model. */
 export function levelNpcModels(level: RangeLevel): Array<{ id: string; room: string; model: string | null }> {
-  return level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => ({ id: n.id, room: r.id, model: npcModel(n.look, n.id, n.model) })));
+  return level.rooms.flatMap((r) => (r.npcs ?? []).map((n) => ({
+    id: n.id, room: r.id, model: npcModel(n.look, n.visualKey ?? n.id, n.model),
+  })));
 }
 
 /**

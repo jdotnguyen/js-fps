@@ -78,7 +78,7 @@ function dial(b: PieceBuilder, f: Trim, frame: THREE.Matrix4, r: number, hour: n
 }
 
 /** U01, looking north. The real arrival door occupies the opposite wall. */
-const accessHatch: PieceDef = {
+export const accessHatch: PieceDef = {
   id: 'ud_access_hatch', family: 'prop', footprint: [0, 0],
   generate(_p, _rng, m) {
     const b = new PieceBuilder();
@@ -713,4 +713,4 @@ const soffit: PieceDef = {
   },
 };
 
-export const UPPER_OPENING_PIECES = [accessHatch, hooks, climb, atrium, issue, waiting, safe, soffit];
+export const UPPER_OPENING_PIECES = [hooks, climb, atrium, issue, waiting, safe, soffit];

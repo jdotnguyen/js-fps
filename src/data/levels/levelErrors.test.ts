@@ -30,6 +30,16 @@ function failure(edit: (p: LevelParts) => void): string {
   assert.fail('expected the level to be refused');
 }
 
+test('after a removal a prefab error still identifies both files and the original field', () => {
+  const message = failure(p => {
+    p.rooms.R16b = { id: 'R16b', location: 'station/hall', changes: [{ target: 'box', state: 'missing', reason: 'Moved' }] };
+    p.getDefinition = file => file.startsWith('locations/')
+      ? { name: 'Hall', layout: { cells: [[0, -1]], walls: ['wall_plain'] }, props: [{ key: 'box', kit: 'crate', pos: [0, 0, -4] }, { key: 'work', prefab: 'desk', pos: [0, 0, -4] }] }
+      : { props: [{ key: 'bad', kit: 'crat', pos: [0, 0, 0] }] };
+  });
+  assert.match(message, /prefabs\/desk.json > props\[0\] > kit.*R16b.json.*unknown prop/);
+});
+
 test('the unspoiled parts validate', () => {
   validate(levelValidator(kits), assembleLevel(parts()), 'deck');
 });

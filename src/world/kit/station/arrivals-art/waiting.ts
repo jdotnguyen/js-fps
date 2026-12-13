@@ -6,7 +6,7 @@ import { dampFloor } from './patina.ts';
 
 // The foot of the wide stair is a three-bay arcade with a central walk-through.
 // It leaves the same path up to Heins and a direct view of the timetable.
-export const waiting = prop('ep02_platform_bays', (pb, m) => {
+export const waitingFor = (lift: boolean) => prop('ep02_platform_bays', (pb, m) => {
   const { box, cage, brass, bronze, iron, enamel, ivory, yellow, hide } = fittings(pb, m);
   box(dampFloor(), -0.98, 0.0004, 0, 6.34, 0.004, 11.64);
   box(iron, 0.074, 4.86, 0, 11.68, 0.13, 11.71);
@@ -61,7 +61,11 @@ export const waiting = prop('ep02_platform_bays', (pb, m) => {
     pb.solid(-3.429, 0, z - 0.971, -2.719, 0.95, z + 0.971, 'metal');
 
     // Closed return at the rail end. Keep the southern maintenance door clear.
-    if (s < 0) {
+    if (s < 0 && lift) {
+      box(ivory, -3.42, 2.36, -5.53, 4.36, 4.45, 0.16);
+      box(iron, -1.18, 1.5, -5.45, 0.12, 3, 0.17);
+      box(ivory, 0, 3.8, -5.53, 2.54, 1.58, 0.16);
+    } else if (s < 0) {
       const tx = -1.921, len = 7.57;
       box(enamel, tx, 0.747, -5.532, len, 1.49, 0.16);
       box(yellow, tx, 1.504, -5.505, len, 0.083, 0.159);

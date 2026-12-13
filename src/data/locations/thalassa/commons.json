@@ -1,0 +1,779 @@
+{
+  "name": "Commons",
+  "area": "commons",
+  "height": 4,
+  "atmosphere": {
+    "fog": "#121312",
+    "fogDensity": 0.012,
+    "ambient": "commons",
+    "reverb": "metal_hall",
+    "ambience": "commons_murmur"
+  },
+  "extensions": [
+    {
+      "key": "openPortals",
+      "pieces": [
+        { "kit": "commons_portal", "cell": [6, 0, 3] },
+        { "kit": "commons_portal", "cell": [4, 0, 4], "rot": 90 },
+        { "kit": "commons_portal", "cell": [8, 0, 5], "rot": 270 },
+        { "kit": "commons_portal", "cell": [6, 0, 6], "rot": 180 },
+        { "kit": "commons_portal", "cell": [8, 0, 3], "rot": 270 }
+      ]
+    }
+  ],
+  "layout": {
+    "cells": [
+      [6, 3],
+      [7, 3],
+      [8, 3],
+      [4, 4],
+      [5, 4],
+      [6, 4],
+      [7, 4],
+      [8, 4],
+      [5, 5],
+      [6, 5],
+      [7, 5],
+      [8, 5],
+      [5, 6],
+      [6, 6],
+      [7, 6],
+      [8, 6]
+    ],
+    "floor": "floor_cafe",
+    "walls": [
+      "wall_commons"
+    ],
+    "ceiling": "ceiling_commons",
+    "wallOverride": {
+      "5,6,s": "wall_sanity_screen",
+      "7,6,s": "wall_sanity_screen",
+      "8,6,s": "wall_sanity_screen",
+      "8,3,n": "wall_commons_window",
+      "6,3,n": "wall_commons_sealed_door",
+      "4,4,w": "wall_commons_sealed_door",
+      "8,5,e": "wall_commons_sealed_door",
+      "6,6,s": "wall_commons_sealed_door",
+      "8,3,e": "wall_commons_sealed_door"
+    },
+    "wallParams": {
+      "5,6,s": {
+        "breakfast": true
+      },
+      "7,6,s": {
+        "breakfast": true
+      },
+      "8,6,s": {
+        "breakfast": true
+      },
+      "8,3,n": {
+        "backed": true
+      },
+      "6,3,n": {
+        "title": "Docking Ring",
+        "sub": "Docking Ring Walk",
+        "style": "light"
+      },
+      "4,4,w": {
+        "title": "Observation Gallery",
+        "style": "light"
+      },
+      "8,5,e": {
+        "title": "Hydroponics",
+        "sub": "Hydroponics Vestibule",
+        "style": "light"
+      },
+      "6,6,s": {
+        "title": "Dive Bay",
+        "sub": "Wet Vestibule",
+        "style": "light"
+      },
+      "8,3,e": {
+        "title": "TAG Admin",
+        "sub": "TAG Reception",
+        "style": "dark",
+        "signY": 3.08,
+        "glass": true
+      }
+    },
+    "ceilingParams": {
+      "6,3": {
+        "quiet": true
+      },
+      "7,3": {
+        "quiet": true
+      },
+      "8,3": {
+        "quiet": true
+      },
+      "4,4": {
+        "quiet": true
+      },
+      "5,4": {
+        "x": 0.6,
+        "z": 0.65
+      },
+      "7,4": {
+        "x": -0.65,
+        "z": 0.55,
+        "quiet": true
+      },
+      "6,5": {
+        "quiet": true
+      },
+      "5,5": {
+        "x": 0.9,
+        "z": -0.5,
+        "quiet": true
+      },
+      "6,4": {
+        "quiet": true
+      },
+      "8,4": {
+        "quiet": true
+      },
+      "8,5": {
+        "quiet": true
+      },
+      "7,6": {
+        "quiet": true
+      },
+      "5,6": {
+        "x": 1.15,
+        "z": -0.32,
+        "quiet": true
+      },
+      "6,6": {
+        "quiet": true
+      },
+      "8,6": {
+        "quiet": true
+      }
+    },
+    "fixtures": [
+      [6, 3],
+      [7, 3],
+      [8, 3],
+      [5, 4],
+      [7, 4],
+      [5, 5],
+      [5, 6],
+      [7, 6]
+    ]
+  },
+  "boundaries": [
+    {
+      "key": "landing",
+      "kind": "window",
+      "edge": "8,3,n"
+    }
+  ],
+  "props": [
+    {
+      "key": "kitchen_counter_1",
+      "kit": "kitchen_counter",
+      "pos": [29.2, 0, 10.59],
+      "rot": 180,
+      "params": {
+        "width": 6.4,
+        "breakfast": true,
+        "sink": true
+      }
+    },
+    {
+      "key": "coffee_machine_2",
+      "kit": "coffee_machine",
+      "pos": [26.8, 0.92, 10.57],
+      "rot": 180
+    },
+    {
+      "key": "tray_3",
+      "kit": "tray",
+      "pos": [29, 0.92, 10.64],
+      "rot": 180,
+      "params": {
+        "mugs": 3
+      }
+    },
+    {
+      "key": "radio_4",
+      "kit": "radio",
+      "pos": [28.48, 0.92, 14.62],
+      "rot": 90
+    },
+    {
+      "key": "mug_5",
+      "kit": "mug",
+      "pos": [27.6, 0.92, 10.47],
+      "params": {
+        "color": "teal"
+      }
+    },
+    {
+      "key": "servery_6",
+      "kit": "servery",
+      "pos": [30.3, 0, 13.7],
+      "rot": 180,
+      "params": {
+        "width": 3.8,
+        "breakfast": true,
+        "pans": 5
+      }
+    },
+    {
+      "key": "menu_board_7",
+      "kit": "menu_board",
+      "pos": [29.2, 0, 10.31],
+      "rot": 180,
+      "params": {
+        "width": 3.6,
+        "height": 0.68,
+        "y": 2.74,
+        "title": "GALLEY"
+      }
+    },
+    {
+      "key": "wall_clock_8",
+      "kit": "wall_clock",
+      "pos": [32.9, 0, 10.31],
+      "rot": 180,
+      "params": {
+        "y": 2.68
+      }
+    },
+    {
+      "key": "notice_board_9",
+      "kit": "notice_board",
+      "pos": [20.7, 0, 14.31],
+      "rot": 180,
+      "params": {
+        "text": "QUARANTINE NOTICE",
+        "detail": "LAB B - ROUTINE"
+      }
+    },
+    {
+      "key": "bin_station_10",
+      "kit": "bin_station",
+      "pos": [16.45, 0, 17.45],
+      "params": {
+        "count": 2
+      }
+    },
+    {
+      "key": "tag_poster_11",
+      "kit": "tag_poster",
+      "pos": [22.31, 0, 12.6],
+      "rot": 270,
+      "params": {
+        "slogan": "DEEPER. FURTHER. TOGETHER."
+      }
+    },
+    {
+      "key": "tag_poster_12",
+      "kit": "tag_poster",
+      "pos": [33.69, 0, 16],
+      "rot": 90,
+      "params": {
+        "slogan": "SAFETY IS A SHIFT, NOT A DAY."
+      }
+    },
+    {
+      "key": "dining_table_13",
+      "kit": "dining_table",
+      "pos": [21.45, 0, 19.55],
+      "params": {
+        "width": 1.32,
+        "breakfast": true,
+        "round": true,
+        "seats": 4,
+        "mugs": 2
+      }
+    },
+    {
+      "key": "commons_pendant_lamp_14",
+      "kit": "commons_pendant_lamp",
+      "pos": [21.45, 0, 19.55],
+      "params": {
+        "drop": 1.83
+      }
+    },
+    {
+      "key": "dining_table_15",
+      "kit": "dining_table",
+      "pos": [21.1, 0, 22.15],
+      "params": {
+        "width": 1,
+        "breakfast": true,
+        "round": true,
+        "seats": 2,
+        "mugs": 2
+      }
+    },
+    {
+      "key": "commons_pendant_lamp_16",
+      "kit": "commons_pendant_lamp",
+      "pos": [21.1, 0, 22.15],
+      "params": {
+        "drop": 1.77
+      }
+    },
+    {
+      "key": "dining_table_17",
+      "kit": "dining_table",
+      "pos": [26.6, 0, 16.95],
+      "params": {
+        "width": 1.05,
+        "breakfast": true,
+        "round": true,
+        "seats": 2,
+        "mugs": 1
+      }
+    },
+    {
+      "key": "commons_pendant_lamp_18",
+      "kit": "commons_pendant_lamp",
+      "pos": [26.6, 0, 16.95],
+      "params": {
+        "drop": 0.79
+      }
+    },
+    {
+      "key": "dining_table_19",
+      "kit": "dining_table",
+      "pos": [27.05, 0, 19.55],
+      "params": {
+        "width": 1.32,
+        "breakfast": true,
+        "round": true,
+        "seats": 4,
+        "mugs": 2
+      }
+    },
+    {
+      "key": "commons_pendant_lamp_20",
+      "kit": "commons_pendant_lamp",
+      "pos": [27.05, 0, 19.55],
+      "params": {
+        "drop": 1.73
+      }
+    },
+    {
+      "key": "dining_table_21",
+      "kit": "dining_table",
+      "pos": [30.55, 0, 16.8],
+      "params": {
+        "width": 1.28,
+        "breakfast": true,
+        "round": true,
+        "seats": 4,
+        "mugs": 2
+      }
+    },
+    {
+      "key": "commons_pendant_lamp_22",
+      "kit": "commons_pendant_lamp",
+      "pos": [30.55, 0, 16.8],
+      "params": {
+        "drop": 1.82
+      }
+    },
+    {
+      "key": "vending_machine_23",
+      "kit": "vending_machine",
+      "pos": [16.55, 0, 14.67],
+      "rot": 180
+    },
+    {
+      "key": "bar_counter_24",
+      "kit": "bar_counter",
+      "pos": [18.62, 0, 19.95],
+      "rot": 270,
+      "params": {
+        "width": 2.6,
+        "breakfast": true,
+        "stools": 3,
+        "mugs": 2
+      }
+    },
+    {
+      "key": "commons_pendant_lamp_25",
+      "kit": "commons_pendant_lamp",
+      "pos": [18.88, 0, 19.95],
+      "rot": 270,
+      "params": {
+        "drop": 1.82,
+        "count": 2,
+        "spacing": 1.25
+      }
+    },
+    {
+      "key": "planter_26",
+      "kit": "planter",
+      "pos": [29.05, 0, 21.65],
+      "params": {
+        "width": 4.4,
+        "height": 0.53,
+        "library": true
+      }
+    },
+    {
+      "key": "rug_27",
+      "kit": "rug",
+      "pos": [29.6, 0, 23.75],
+      "params": {
+        "width": 5.2,
+        "depth": 3.2,
+        "tone": "warm"
+      }
+    },
+    {
+      "key": "sofa_28",
+      "kit": "sofa",
+      "pos": [29.6, 0, 22.6],
+      "rot": 180,
+      "params": {
+        "width": 2.6,
+        "breakfast": true
+      }
+    },
+    {
+      "key": "coffee_table_29",
+      "kit": "coffee_table",
+      "pos": [29.6, 0, 23.9],
+      "params": {
+        "width": 1.4,
+        "breakfast": true,
+        "depth": 0.7
+      }
+    },
+    {
+      "key": "mug_30",
+      "kit": "mug",
+      "pos": [29.3, 0.44, 23.8],
+      "params": {
+        "color": "red"
+      }
+    },
+    {
+      "key": "sofa_31",
+      "kit": "sofa",
+      "pos": [27.5, 0, 24.1],
+      "rot": 225,
+      "params": {
+        "breakfast": true,
+        "width": 1
+      }
+    },
+    {
+      "key": "sofa_32",
+      "kit": "sofa",
+      "pos": [31.7, 0, 24.1],
+      "rot": 135,
+      "params": {
+        "breakfast": true,
+        "width": 1
+      }
+    },
+    {
+      "key": "commons_booth_33",
+      "kit": "commons_booth",
+      "pos": [20.45, 0, 24.825]
+    },
+    {
+      "key": "commons_pendant_lamp_34",
+      "kit": "commons_pendant_lamp",
+      "pos": [20.45, 0, 24.825],
+      "params": {
+        "drop": 1.94
+      }
+    },
+    {
+      "key": "potted_plant_35",
+      "kit": "potted_plant",
+      "pos": [18.76, 0, 25.1],
+      "params": {
+        "kind": "palm",
+        "pot": "white"
+      }
+    },
+    {
+      "key": "potted_plant_36",
+      "kit": "potted_plant",
+      "pos": [33.2, 0, 25.2],
+      "params": {
+        "kind": "fern",
+        "pot": "white"
+      }
+    },
+    {
+      "key": "hanging_plant_37",
+      "kit": "hanging_plant",
+      "pos": [26.6, 0, 24.9],
+      "params": {
+        "ceiling": 3.2,
+        "drop": 0.8
+      }
+    },
+    {
+      "key": "hanging_plant_38",
+      "kit": "hanging_plant",
+      "pos": [32.9, 0, 22.4],
+      "params": {
+        "ceiling": 3.2,
+        "drop": 0.7
+      }
+    },
+    {
+      "key": "emergency_beacon_39",
+      "kit": "emergency_beacon",
+      "pos": [18.3, 2.8, 22],
+      "rot": 90,
+      "params": {
+        "wall": true
+      }
+    },
+    {
+      "key": "hanging_plant_40",
+      "kit": "hanging_plant",
+      "pos": [18.76, 0, 23.26],
+      "params": {
+        "ceiling": 3.2,
+        "drop": 0.71
+      }
+    }
+  ],
+  "lights": [
+    {
+      "key": "ud_commons_c63",
+      "pattern": "steady",
+      "color": "#fff0da",
+      "intensity": 11,
+      "range": 12,
+      "drop": 0.35,
+      "emissive": 1.8,
+      "shadow": true,
+      "id": "ud_commons_c63",
+      "mount": {
+        "source": "ceiling_commons@6,3/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_c73",
+      "pattern": "steady",
+      "color": "#fff4e4",
+      "intensity": 12,
+      "range": 12,
+      "drop": 0.38,
+      "emissive": 1.9,
+      "shadow": true,
+      "id": "ud_commons_c73",
+      "mount": {
+        "source": "ceiling_commons@7,3/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_c83",
+      "pattern": "steady",
+      "color": "#ffe4bd",
+      "intensity": 10,
+      "range": 12,
+      "drop": 0.42,
+      "emissive": 1.6,
+      "shadow": true,
+      "id": "ud_commons_c83",
+      "mount": {
+        "source": "ceiling_commons@8,3/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_c54",
+      "pattern": "steady",
+      "color": "#ffdfb2",
+      "intensity": 12,
+      "range": 11,
+      "drop": 0.68,
+      "emissive": 1.65,
+      "shadow": true,
+      "id": "ud_commons_c54",
+      "mount": {
+        "source": "ceiling_commons@5,4/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_c74",
+      "pattern": "steady",
+      "color": "#ffdaa4",
+      "intensity": 11,
+      "range": 11,
+      "drop": 0.72,
+      "emissive": 1.65,
+      "shadow": true,
+      "id": "ud_commons_c74",
+      "mount": {
+        "source": "ceiling_commons@7,4/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_c55",
+      "pattern": "steady",
+      "color": "#ffdaa4",
+      "intensity": 11,
+      "range": 11,
+      "drop": 0.94,
+      "emissive": 1.5,
+      "shadow": true,
+      "id": "ud_commons_c55",
+      "mount": {
+        "source": "ceiling_commons@5,5/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_booth",
+      "pattern": "steady",
+      "color": "#ffdfb4",
+      "intensity": 14,
+      "range": 12,
+      "drop": 0.85,
+      "emissive": 1.5,
+      "shadow": true,
+      "id": "ud_commons_booth",
+      "mount": {
+        "source": "ceiling_commons@5,6/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_c76",
+      "pattern": "steady",
+      "color": "#ffcca0",
+      "intensity": 14,
+      "range": 13,
+      "drop": 0.8,
+      "emissive": 1.5,
+      "shadow": true,
+      "id": "ud_commons_c76",
+      "mount": {
+        "source": "ceiling_commons@7,6/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_commons_beacon",
+      "pattern": "off",
+      "shadow": true,
+      "id": "ud_commons_beacon",
+      "mount": {
+        "source": "emergency_beacon_39",
+        "emitter": 0,
+        "kind": "emergency"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_t1",
+      "id": "ud_commons_pendant_t1",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_14",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_t2",
+      "id": "ud_commons_pendant_t2",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_16",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_t3",
+      "id": "ud_commons_pendant_t3",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_18",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_t4",
+      "id": "ud_commons_pendant_t4",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_20",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_t5",
+      "id": "ud_commons_pendant_t5",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_22",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_bar1",
+      "id": "ud_commons_pendant_bar1",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_25",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_bar2",
+      "id": "ud_commons_pendant_bar2",
+      "pattern": "steady",
+      "pool": false,
+      "mount": {
+        "source": "commons_pendant_lamp_25",
+        "emitter": 1,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "ud_commons_pendant_booth",
+      "id": "ud_commons_pendant_booth",
+      "pattern": "steady",
+      "color": "#ffb066",
+      "intensity": 3.5,
+      "range": 4.5,
+      "emissive": 1.2,
+      "shadow": true,
+      "pool": true,
+      "mount": {
+        "source": "commons_pendant_lamp_34",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    }
+  ]
+}

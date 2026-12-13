@@ -83,9 +83,14 @@ test('body model range: a room\'s enemy spawn models are the room\'s (the W13 wo
     const near = r.modelsNear(room);
     for (const m of workers) assert.ok(near.has(m), `${m} is in range from ${room}`);
   }
-  // Far from W13 they are not (botanist2 also dresses W4's crew, so only the other two are checked).
-  for (const m of ['botanist1', 'botanist3']) {
-    for (const room of ['W2', 'W8', 'W0']) assert.ok(!r.modelsNear(room).has(m), `${m} is out of range from ${room}`);
+  // Isolate W13's contribution. The same models also dress the shared terminal and other rooms.
+  const workersOnly = new BodyModelRange({
+    doors: wing.doors,
+    rooms: wing.rooms.map(({ id, visibleFrom, spawns }) => ({ id, visibleFrom, spawns: id === 'W13' ? spawns : [] })),
+  }, [], streamed);
+  for (const m of workers) {
+    assert.ok(workersOnly.modelsNear('W12').has(m));
+    for (const room of ['W2', 'W8', 'W0']) assert.ok(!workersOnly.modelsNear(room).has(m), `${m} is out of range from ${room}`);
   }
 });
 

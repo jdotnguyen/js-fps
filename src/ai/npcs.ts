@@ -37,6 +37,7 @@ import type { KillAttacker } from './killAttacker.ts';
 
 /** A level-placed NPC (the level agent's `Level.npcSpawns()` contract). */
 export interface NpcSpawn {
+  visualKey?: string;
   id: string;
   look: string;
   pos: THREE.Vector3 | Vec3Like;
@@ -419,7 +420,7 @@ export class NpcDirector {
 
   /** Make a level NPC's body, or leave it waiting while its streamed model is not ready (D4). */
   private createOrWait(id: string, look: string, at: Vec3Like, yaw: number, pose: string | undefined, transformable: boolean, model?: string, dead = false, blood = false): NpcActor | null {
-    const bodyModel = model ?? castSpec(look, id).model;
+    const bodyModel = model ?? castSpec(look, this.levelSpawns.get(id)?.visualKey ?? id).model;
     if (!bodyModel || !this.deps.bodyReady || this.deps.bodyReady(bodyModel)) return this.create(id, look, at, yaw, pose, transformable, model, dead, blood);
     this.remove(id);
     this.waiting.set(id, { look, transformable, model, dead, blood, bodyModel, pos: { x: at.x, y: at.y, z: at.z }, yaw, pose, infection: 0, queued: [] });
@@ -1058,14 +1059,15 @@ export class NpcDirector {
   private create(id: string, look: string, at: Vec3Like, yaw: number, pose: string | undefined, transformable: boolean, model?: string, dead = false, blood = false): NpcActor {
     this.remove(id);
     this.waiting.delete(id);
-    const spec = { ...castSpec(look, id, (m) => this.warnOnce(m)), ...(model ? { model } : {}) };
+    const appearance = this.levelSpawns.get(id)?.visualKey ?? id;
+    const spec = { ...castSpec(look, appearance, (m) => this.warnOnce(m)), ...(model ? { model } : {}) };
     let idle = pose ?? spec.pose ?? 'idle';
     if (!this.deps.ctx.poses.has(idle)) {
       this.warnOnce(`npc "${id}": unknown pose "${idle}", using idle`);
       idle = 'idle';
     }
     const body = new Humanoid({ ...spec, role: dead ? 'corpse' : 'npc', pose: idle, ...(transformable ? { transformable: true } : {}) }, this.deps.ctx);
-    if (blood) stainBody(body, id, 'heavy');
+    if (blood) stainBody(body, appearance, 'heavy');
     const missing = this.missingLimbs.get(id);
     if (missing) body.preSever(missing);
     const a = new NpcActor(id, body);
@@ -1076,6 +1078,9 @@ export class NpcDirector {
     const lv = this.levelSpawns.get(id);
     if (lv?.post && !dead) a.post = { x: lv.pos.x, z: lv.pos.z, yaw: lv.yaw, pose: lv.pose && this.deps.ctx.poses.has(lv.pose) ? lv.pose : 'idle' };
     a.place(at, yaw);
+    // Streaming can finish between simulation ticks, including during a camera cut.
+    // Pose the body before its first draw, even if it is outside the AI update radius.
+    if (dead) body.update(0);
     this.actors.set(id, a);
     this.bodyArgs.set(id, { look, transformable, model, dead, blood });
     this.group.add(body.group);

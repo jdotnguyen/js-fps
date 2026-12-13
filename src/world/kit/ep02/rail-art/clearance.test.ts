@@ -71,6 +71,21 @@ test('the prep entrance, walk-in store, and jammed keeper gate have capsule clea
   walk(108.6, 52, 104, 52);
 });
 
+test('the platform dead end cannot cover the playable track or block the Keeper approach', () => {
+  const dock = room('R16a'), tunnel = room('W12');
+  const clear = clearance([room('W10'), tunnel, room('W13'), dock], true);
+  for (let x = 91; x >= 88; x -= 0.05) clear(new THREE.Vector3(x, x > 89 ? 0 : -0.6, 48), 'Keeper approach');
+  for (let z = 48; z >= 44; z -= 0.05) clear(new THREE.Vector3(88, -0.6, z), 'Track Override');
+  const start = Math.min(...tunnel.layout!.cells.map(c => c[1] * CELL - CELL / 2));
+  for (const p of dock.props ?? []) {
+    if (p.kit === 'track_bed') assert.ok(p.pos[2] + Number(p.params?.length) / 2 <= start, 'apron overlaps tunnel floor');
+    if (p.kit === 'transit_dark_bore') assert.ok(p.pos[2] + Number(p.params?.length) <= start, 'fog covers terminal');
+  }
+  for (const p of dock.pieces) {
+    if (p.kit === 'ceiling' && p.cell) assert.ok(p.cell[2] * CELL < start, 'doubled tunnel ceiling');
+  }
+});
+
 test('the whole north edge of the sunken track has a full-height barrier', () => {
   const track = room('W12');
   const [cx, cz] = track.layout!.cells.reduce((a, b) => a[1] < b[1] ? a : b);

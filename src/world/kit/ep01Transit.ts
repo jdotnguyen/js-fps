@@ -5,14 +5,14 @@ import { at, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
 import { PieceBuilder, boolParam, type PieceDef, type PieceParams } from './types.ts';
-import { approach, bronze, ink, ivory, ochre, teal, tunnel } from './ep01TransitRail.ts';
+import { approach, bronze, ink, ivory, ochre, teal } from './ep01TransitRail.ts';
 import { dispatch } from './ep01TransitDispatch.ts';
 import { stationAssembly, wireStation } from './ep01TransitArt.ts';
-import { fittings, panelling, sign } from './ep02/arrivals-art/fittings.ts';
-import { arcade, board, pier } from './ep02/arrivals-art/hall.ts';
-import { exchange, kiosk, luggage, southArcade } from './ep02/arrivals-art/exchange.ts';
-import { platform as canopy } from './ep02/arrivals-art/platform.ts';
-import { waiting } from './ep02/arrivals-art/waiting.ts';
+import { fittings, panelling, sign } from './station/arrivals-art/fittings.ts';
+import { arcade, board, pier } from './station/arrivals-art/hall.ts';
+import { exchange, kiosk, luggage, southArcade } from './station/arrivals-art/exchange.ts';
+import { platform as canopy } from './station/arrivals-art/platform.ts';
+import { waitingFor } from './station/arrivals-art/waiting.ts';
 
 type Draw = (pb: PieceBuilder, m: Materials, p: PieceParams, rng: Rng) => void;
 function fitting(id: string, draw: Draw): PieceDef {
@@ -77,25 +77,27 @@ const platform: Draw = (pb, materials, p, rng) => {
   const arrival = boolParam(p, 'arrival', false);
   if (arrival) {
     mount(canopy);
-    mount(waiting);
+    mount(waitingFor(boolParam(p, 'privateLift', false)));
     for (const s of [-1, 1]) {
       mount(sign('dock', 'PLATFORM B', 2.56, 0.93), -3.43, 2.4, s * 3.86, -Math.PI / 2);
     }
     mount(luggage, -2.43, 0, 4.73, THREE.MathUtils.degToRad(254));
     mount(luggage, -2.49, 0, -4.57, THREE.MathUtils.degToRad(288));
 
-    // The maintenance entrance is still sealed on the first visit.
-    box(iron, 0, 1.516, 5.502, 2.47, 3.032, 0.13);
-    box(trim, 0, 1.546, 5.423, 2.21, 2.955, 0.072, 0.035);
-    box(m.steelDark, 0, 1.513, 5.373, 2.06, 2.854, 0.061, 0.028);
-    for (const s of [-1, 1]) {
-      box(iron, 0, 1.47 + s * 0.91, 5.326, 1.96, 0.102, 0.05);
-      box(brass, s * 0.93, 1.47, 5.314, 0.044, 2.66, 0.039);
+    if (!boolParam(p, 'maintenance', false)) {
+      // The maintenance entrance is still sealed on the first visit.
+      box(iron, 0, 1.516, 5.502, 2.47, 3.032, 0.13);
+      box(trim, 0, 1.546, 5.423, 2.21, 2.955, 0.072, 0.035);
+      box(m.steelDark, 0, 1.513, 5.373, 2.06, 2.854, 0.061, 0.028);
+      for (const s of [-1, 1]) {
+        box(iron, 0, 1.47 + s * 0.91, 5.326, 1.96, 0.102, 0.05);
+        box(brass, s * 0.93, 1.47, 5.314, 0.044, 2.66, 0.039);
+      }
+      for (const y of [0.66, 1.82, 2.49]) box(trim, -1.04, y, 5.308, 0.26, 0.124, 0.142);
+      pb.add(new THREE.TorusGeometry(0.23, 0.021, 6, 28), trim, at(0.42, 1.54, 5.197));
+      for (let i = 0; i < 3; i++) pb.add(slab(0.46, 0.021, 0.024), trim, at(0.42, 1.54, 5.197, 0, 0, i * Math.PI / 3));
+      box(brass, 0.42, 1.54, 5.26, 0.074, 0.074, 0.17);
     }
-    for (const y of [0.66, 1.82, 2.49]) box(trim, -1.04, y, 5.308, 0.26, 0.124, 0.142);
-    pb.add(new THREE.TorusGeometry(0.23, 0.021, 6, 28), trim, at(0.42, 1.54, 5.197));
-    for (let i = 0; i < 3; i++) pb.add(slab(0.46, 0.021, 0.024), trim, at(0.42, 1.54, 5.197, 0, 0, i * Math.PI / 3));
-    box(brass, 0.42, 1.54, 5.26, 0.074, 0.074, 0.17);
   } else {
     // Narrower departure bay. Leave the catwalk and the console clear.
     mount(sign('departure', 'PLATFORM A', 2.56, 0.93), -1.675, 2.19, 1.27, -Math.PI / 2);
@@ -205,7 +207,7 @@ const terminalClock: Draw = (pb) => {
   }
 };
 
-export const EP01_TRANSIT_PROPS: PieceDef[] = [
-  deck, tunnel, approach, fitting('ep01_platform', platform), fitting('ep01_access', access),
+export const STATION_PROPS: PieceDef[] = [
+  deck, approach, fitting('ep01_platform', platform), fitting('ep01_access', access),
   fitting('ep01_vault', hall), fitting('ep01_sunburst', terminalClock), dispatch,
 ];

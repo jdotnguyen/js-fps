@@ -1,10 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { assembleLevel } from './assembleLevel.ts';
+import { catalogue } from './resolveLocation.ts';
 import type { LevelData } from '../types/level.ts';
 import { levelFileIds, readLevel, readLevelParts } from './readLevel.ts';
 
+test('each lazy level imports exactly the definitions read from disk, in either reader', () => {
+  for (const [episode, id] of Object.entries({
+    ep01: 'slice01', ep02: 'research_wing', ep04: 'upper_deck',
+  })) {
+    const parts = readLevelParts(id);
+    const entry = new URL('../episodes/' + episode + '/levels/' + id + '/' + id + '.level.ts', import.meta.url);
+    const files = [...readFileSync(entry, 'utf8').matchAll(/'(\.\.\/\.\.\/\.\.\/\.\.\/((?:locations|prefabs)\/[\w/-]+\.json))'/g)];
+    const imports = catalogue(Object.fromEntries(files.map(([, path, file]) => [path!, parts.getDefinition!(file!)])));
+    const used = new Set<string>();
+    const browser = assembleLevel({ ...parts, getDefinition(file) { used.add(file); return imports(file); } });
+    assert.deepEqual(browser, readLevel(id), id);
+    assert.deepEqual([...used].sort(), files.map(m => m[2]).sort(), id);
+  }
+});
+
+test('recurring rooms keep their identity through changes of episode, name and grid origin', () => {
+  const visits = (id: string) => (readLevel(id) as LevelData).rooms.filter(r => r.location);
+  const first = visits('slice01');
+  const original = (id: string) => first.find(r => r.id === id)!.location!;
+  for (const [level, pairs] of Object.entries({
+    research_wing: { R16a: 'R16a', R16b: 'R16b', R16c: 'R16c' },
+    upper_deck: { UR15a: 'R15a', U01: 'R15c', U10C: 'R02' },
+  })) {
+    const rooms = visits(level);
+    for (const [id, source] of Object.entries(pairs)) assert.equal(rooms.find(r => r.id === id)!.location, original(source));
+  }
+});
+
 test('a level is found whether it is one file or a folder', () => {
-  assert.deepStrictEqual(levelFileIds(), ['kit_test', 'research_wing', 'slice01', 'stairwell', 'upper_deck']);
+  const ids = levelFileIds();
+  assert.deepStrictEqual(ids, ['kit_test', 'research_wing', 'slice01', 'stairwell', 'upper_deck']);
+  for (const id of ids) assert.equal((readLevel(id) as LevelData).id, id);
 });
 
 test("slice01 assembles every room file, in the level's order, with its doors and level lists", () => {

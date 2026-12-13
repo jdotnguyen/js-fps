@@ -9,7 +9,7 @@ export function trainWindowPosts(start: number, end: number): number[] {
 }
 
 /** Shared interior and exterior in car coordinates. The station never supplies the paint. */
-export function trainCarTrim(len: number, doorSign: number, amber: THREE.MeshStandardMaterial, labelText: string) {
+export function trainCarTrim(len: number, doorSign: number, amber: THREE.MeshStandardMaterial, labelText: string, through = false) {
   const end = len / 2;
   const edge = end - 0.01;
   function paint(color: number, roughness = 0.46, metalness = 0.31) {
@@ -119,22 +119,24 @@ export function trainCarTrim(len: number, doorSign: number, amber: THREE.MeshSta
     }
     for (const dy of [-0.048, -0.095, -0.141]) trim(brass, 1.56, y + dy, z, 0.013, 0.012, 0.306);
   }
-  // Windscreen surround and stripes on both ends.
-  for (const s of [-1, 1]) {
-    parts.add(rounded(0.265, 1.246, 0.035, 0.012, 1), ivory, at(s * 1.34, 1.66, -end + 0.17));
-    parts.add(slab(0.037, 1.246, 0.045), bronze, at(s * 1.19, 1.66, -end + 0.17));
-    parts.add(slab(3, 0.5, 0.016), enamel, at(0, 0.35, s * (end + 0.009)));
-    parts.add(slab(3, 0.09, 0.016), yellow, at(0, 0.815, s * (end + 0.009)));
-  }
-  parts.add(slab(3 - 0.31, 0.65, 0.018), enamel, at(0, 0.43, -end + 0.153));
-  parts.add(slab(3 - 0.31, 0.09, 0.018), yellow, at(0, 0.815, -end + 0.153));
-  parts.add(rounded(3 - 0.34, 0.142, 0.086, 0.02, 1), ivory, at(0, 0.95, -end + 0.17));
+  if (!through) {
+    // Windscreen surround and stripes on both ends.
+    for (const s of [-1, 1]) {
+      parts.add(rounded(0.265, 1.246, 0.035, 0.012, 1), ivory, at(s * 1.34, 1.66, -end + 0.17));
+      parts.add(slab(0.037, 1.246, 0.045), bronze, at(s * 1.19, 1.66, -end + 0.17));
+      parts.add(slab(3, 0.5, 0.016), enamel, at(0, 0.35, s * (end + 0.009)));
+      parts.add(slab(3, 0.09, 0.016), yellow, at(0, 0.815, s * (end + 0.009)));
+    }
+    parts.add(slab(3 - 0.31, 0.65, 0.018), enamel, at(0, 0.43, -end + 0.153));
+    parts.add(slab(3 - 0.31, 0.09, 0.018), yellow, at(0, 0.815, -end + 0.153));
+    parts.add(rounded(3 - 0.34, 0.142, 0.086, 0.02, 1), ivory, at(0, 0.95, -end + 0.17));
 
-  // The radio bulkhead has an external louvred grille.
-  trim(brass, 0, 1.709, end + 0.04, 2.615, 1.209, 0.079, 0.036);
-  trim(iron, 0, 1.709, end + 0.082, 2.517, 1.107, 0.054, 0.025);
-  for (let i = -5; i <= 5; i++) {
-    parts.add(slab(2.432, 0.029, 0.067), enamel, at(0, 1.709 + i * 0.093, end + 0.115, -0.35));
+    // The radio bulkhead has an external louvred grille.
+    trim(brass, 0, 1.709, end + 0.04, 2.615, 1.209, 0.079, 0.036);
+    trim(iron, 0, 1.709, end + 0.082, 2.517, 1.107, 0.054, 0.025);
+    for (let i = -5; i <= 5; i++) {
+      parts.add(slab(2.432, 0.029, 0.067), enamel, at(0, 1.709 + i * 0.093, end + 0.115, -0.35));
+    }
   }
   const group = parts.build('line-01-livery');
   group.scale.x = doorSign;

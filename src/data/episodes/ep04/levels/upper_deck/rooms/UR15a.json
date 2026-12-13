@@ -1,59 +1,51 @@
 {
   "id": "UR15a",
-  "name": "Departure Boarding Bay",
+  "location": "thalassa/departure-boarding-bay",
   "area": "upper_deck",
-  "palette": "transit",
-  "isolatedOcean": true,
-  "height": 5,
-  "atmosphere": {
-    "fog": "#060a0e", "fogDensity": 0.014, "reverb": "metal_hall", "ambience": "transit_boarding",
-    "ambient": "dock", "capture": [44.3, 1.6, 36.9]
-  },
-  "layout": {
-    "floor": "floor_ud_departure",
-    "cells": [[11,8],[12,8],[13,8],[11,9],[12,9],[13,9],[11,10],[12,10],[13,10],[11,11],[12,11],[13,11]],
-    "ceiling": "ceiling_pipes",
-    "wallOverride": {
-      "11,8,w": "wall_plain", "11,9,w": "wall_plain", "11,10,w": "wall_plain", "11,11,w": "wall_plain",
-      "13,8,e": "wall_window", "13,9,e": "wall_window", "13,10,e": "wall_window", "13,11,e": "wall_window"
-    },
-    "open": ["12,11,s"],
-    "extraPieces": [
-      { "kit": "transit_blast_gate", "cell": [12,0,11], "rot": 180, "params": { "gateId": "ud_departure_south", "height": 5 } }
-    ]
-  },
-  "props": [
-    { "kit": "track_bed", "pos": [48,0,38], "params": { "length": 15.4 } },
-    { "kit": "transit_train_shell", "pos": [48,0,38], "rot": 180,
-      "params": { "carId": "ud_car_b", "carLabel": "CAR B" } },
-    { "kit": "ud_departure_trim", "pos": [48,0,38] },
-    { "kit": "transit_boarding_step", "pos": [46.5,0,38], "params": { "width": 2.2 } },
-    { "kit": "platform_railing", "pos": [45.75,0,34.15], "params": { "length": 4.1 } },
-    { "kit": "platform_railing", "pos": [45.75,0,42.6], "params": { "length": 5.6 } },
-    { "kit": "transit_catwalk", "pos": [48,0,31.15], "params": { "length": 4.2, "width": 1.7, "rails": "s" } },
-    { "kit": "door_sign", "pos": [52,0,30.28], "rot": 180, "params": { "door": "D_UR15a_U01" } },
-    { "kit": "upper_faux_door", "pos": [42.26,0,32], "rot": 90, "params": { "label": "MAINTENANCE" } },
-    { "kit": "console", "pos": [42.75,0,41.8], "rot": 270 },
-    { "kit": "electrical_box_02", "pos": [42.3,0,44.4], "rot": 270 },
-    { "kit": "pipe_run", "pos": [44,0,38], "params": { "length": 14, "height": 4.55, "ceiling": 5, "hung": true, "paint": "teal" } }
-  ],
-  "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#ffd599", "intensity": 13, "range": 15, "ownColor": true, "shadow": true },
-    { "slot": 2, "pattern": "steady", "color": "#97e0f4", "intensity": 14, "range": 17, "ownColor": true, "shadow": true },
-    { "slot": 4, "pattern": "steady", "color": "#afe2e7", "intensity": 14, "range": 18, "ownColor": true, "shaft": 0 },
-    { "slot": 7, "pattern": "steady", "color": "#ffd199", "intensity": 13, "range": 16, "ownColor": true, "shaft": 0 },
-    { "slot": 9, "pattern": "steady", "color": "#ffbe75", "intensity": 10, "range": 13, "ownColor": true },
-    { "slot": 11, "pattern": "steady", "color": "#8de6f5", "intensity": 12, "range": 16, "ownColor": true },
-    { "slot": 12, "pattern": "steady", "color": "#ffb974", "intensity": 3.6, "range": 7.5, "drop": 0.08, "shadow": true, "emissive": 0.35, "shaft": 0, "backupScale": 0.85, "ownColor": true },
-    { "slot": 13, "pattern": "steady", "color": "#ffb974", "intensity": 3.6, "range": 7.5, "drop": 0.08, "shadow": true, "emissive": 0.35, "shaft": 0, "backupScale": 0.85, "ownColor": true },
-    { "slot": 14, "pattern": "steady", "color": "#ffc687", "intensity": 3.4, "range": 7, "ownColor": true, "shaft": 0 },
-    { "slot": 15, "pattern": "steady", "color": "#ffc687", "intensity": 3.4, "range": 7, "ownColor": true, "shaft": 0 },
-    { "slot": 16, "pattern": "steady", "color": "#ffdb9e", "intensity": 6, "range": 8, "ownColor": true, "shadow": true, "shaft": 0 }
-  ],
   "anchors": [
-    { "id": "ud_departure_katie", "pos": [47.31,0.48,37.82], "yaw": 90 },
-    { "id": "ud_departure_platform", "pos": [44.43,0,38] },
-    { "id": "ud_departure_crossing", "pos": [44.43,0,31.13] },
-    { "id": "ud_departure_reader", "pos": [50.78,0,30.93], "yaw": 0 }
-  ]
+    {
+      "id": "ud_departure_katie",
+      "pos": [47.31, 0.48, 37.82],
+      "yaw": 90
+    },
+    {
+      "id": "ud_departure_platform",
+      "pos": [44.43, 0, 38]
+    },
+    {
+      "id": "ud_departure_crossing",
+      "pos": [44.43, 0, 31.13]
+    },
+    {
+      "id": "ud_departure_reader",
+      "pos": [50.78, 0, 30.93],
+      "yaw": 0
+    }
+  ],
+  "bind": {
+    "coach_body": "ud_car_b",
+    "r15a_south": "ud_departure_south",
+    "door_sign_9": "D_UR15a_U01"
+  },
+  "changes": [
+    {
+      "target": "coach",
+      "state": "carB",
+      "reason": "Katie returns in Car B"
+    }
+  ],
+  "add": {
+    "reason": "Maintenance is sealed",
+    "props": [
+      {
+        "key": "upper_faux_door_1",
+        "kit": "upper_faux_door",
+        "pos": [42.26, 0, 32],
+        "rot": 90,
+        "params": {
+          "label": "MAINTENANCE"
+        }
+      }
+    ]
+  }
 }

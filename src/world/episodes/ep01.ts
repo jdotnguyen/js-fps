@@ -3,8 +3,8 @@ import { dockWalk } from '../kit/dockWalk.ts';
 import { crewBoard, galleyHatch, readingLamp } from '../kit/galleyHatch.ts';
 import { EP01_DEEP_PROPS } from '../kit/ep01Deep.ts';
 import { EP01_ROUNDS_PROPS } from '../kit/ep01Rounds.ts';
-import { EP01_TRANSIT_PROPS } from '../kit/ep01Transit.ts';
-import { commonsFloor } from '../kit/commonsHall.ts';
+import { tunnel } from '../kit/ep01TransitRail.ts';
+
 import { GALLERY_LAB_PROPS } from '../kit/galleryLab.ts';
 import { GALLERY_LOUNGE_PROPS } from '../kit/galleryLounge.ts';
 import { galleryFloor, observationCeiling, observationWall } from '../kit/galleryShell.ts';
@@ -16,14 +16,13 @@ import { labBFloor } from '../setpieces/labBFloor.ts';
 import { r06CeilingClaw } from '../setpieces/r06CeilingClaw.ts';
 
 export const pieces = [
+  tunnel,
   dockWalk,
-  tile('floor_cafe', (_p, _rng, m) => commonsFloor(m, true)),
   galleyHatch,
   readingLamp,
   crewBoard,
   ...EP01_DEEP_PROPS,
   ...EP01_ROUNDS_PROPS,
-  ...EP01_TRANSIT_PROPS,
   tile('floor_dock', (p, _rng, m) => dockDeck(p, m)),
   tile('ceiling_dock', (p, _rng, m) => dockCeiling(p, m, height(p))),
   tile('wall_dock', (p, _rng, m) => dockWall(p, m, height(p), false)),

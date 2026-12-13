@@ -2,7 +2,6 @@ import { CHEM_SYNTH_PIECES } from '../kit/chemSynth.ts';
 import { CORRIDOR_PIECES } from '../kit/corridor.ts';
 import { DECON_SPRAY_PIECES } from '../kit/deconSpray.ts';
 import { pieces as berthPieces } from '../kit/ep02/arrival-art/campaign.ts';
-import { pieces as stationPieces } from '../kit/ep02/arrivals-art/campaign.ts';
 import { pieces as containmentPieces } from '../kit/ep02/containment-art/campaign.ts';
 import { pieces as deconPieces } from '../kit/ep02/decon/campaign.ts';
 import { FIELD_ART_PIECES } from '../kit/ep02/fieldArt.ts';
@@ -23,7 +22,7 @@ export const pieces = [
   ...CHEM_SYNTH_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES,
   ...SPECIMEN_SCREEN_PIECES, ...FREIGHT_PROPS, ...CORRIDOR_PIECES,
   ...berthPieces, ...deconPieces, ...spinePieces, ...synthesisPieces, ...officePieces,
-  ...freightPieces, ...servicePieces, ...containmentPieces, ...railPieces, ...stationPieces,
+  ...freightPieces, ...servicePieces, ...containmentPieces, ...railPieces,
   ...FIELD_ART_PIECES,
 ];
 export const scenes = [freightStorage, synthesisHide, spineDebris];

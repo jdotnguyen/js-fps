@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { DebrisBackend } from '../actors/debrisBackend.ts';
 import type { EventBus, EventName } from '../core/events.ts';
-import { Rng } from '../core/rng.ts';
+import { hashString, Rng } from '../core/rng.ts';
+import { detailStream, FixtureSources } from './stationDetail.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { TimeSlicer, runSteps, runStepsSliced } from '../core/timeSlice.ts';
 import { isKeyPickup, type SpotKind, type AmbientPreset, type DoorData, type DoorKit, type DoorState, type KeyPickupData, type LevelData, type PropSound, type RoomData, type TriggerData, type UnlockSource, type VentData } from '../data/types/level.ts';
@@ -385,6 +386,7 @@ export interface LevelNpc {
   model?: string;
   /** Optional explicit list of room ids this NPC may roam between for work spots. */
   roam?: readonly string[];
+  visualKey?: string;
   /** Static fallen corpse (zero AI/collision, frozen in dead pose). */
   dead?: boolean;
   /** Composite dark-crimson blood splatters onto the body's materials. */
@@ -897,6 +899,7 @@ export class Level implements World, CaptureHost {
           ...(n.chat ? { chat: n.chat } : {}),
           ...(n.model ? { model: n.model } : {}),
           ...(n.roam?.length ? { roam: n.roam } : {}),
+          ...(n.visualKey ? { visualKey: n.visualKey } : {}),
           ...(n.dead ? { dead: true } : {}),
           ...(n.blood ? { blood: true } : {}),
           ...(n.talk ? { talk: { prompt: n.talk.prompt, event: n.talk.event } } : {}),
@@ -1205,6 +1208,7 @@ export class Level implements World, CaptureHost {
 
     const cellKeys = new Set<string>();
     const rawSlots: RawSlot[] = [];
+    const fixtures = new FixtureSources();
     // The room's plain and panelled wall tiles: a wall decal stands in front of the relief of the tile it lies on.
     const decalTiles: DecalWallTile[] = [];
     for (const piece of r.pieces) {
@@ -1222,7 +1226,11 @@ export class Level implements World, CaptureHost {
         // ceiling stays at `height` and walls reach down to the floor without a seam at deck level.
         const matrix = floorY !== 0 ? new THREE.Matrix4().makeTranslation(0, floorY, 0).multiply(cellMatrix(cell, rot)) : cellMatrix(cell, rot);
         const params: PieceParams = { height: height - floorY, ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(piece.params ?? {}) };
-        const out = registry.create(piece.kit, params, rng.fork(`${r.id}:${piece.kit}:${cell.join(',')}`), m);
+        const xz = [cell[0] - (r.translation?.[0] ?? 0) / CELL, cell[2] - (r.translation?.[2] ?? 0) / CELL];
+        const tile = piece.kit + '@' + xz.join(',') + '/' + rot;
+        const stream = detailStream(rng, `${r.id}:${piece.kit}:${cell.join(',')}`, r.location && r.location + ':' + tile);
+        const out = registry.create(piece.kit, params, stream, m);
+        if (r.location) fixtures.add(tile, rawSlots.length, rawSlots.length + out.lightSlots.length);
         const hullHeight = (piece.kit.startsWith('wall_') || piece.kit.startsWith('ceiling')) && typeof params.height === 'number' ? params.height : height - floorY;
         if (piece.kit.startsWith('wall_') && piece.kit !== 'wall_glass_partition') {
           decalTiles.push({ toLocal: matrix.clone().invert(), style: piece.kit === 'wall_plain' || piece.kit === 'wall_vent' ? 'plain' : 'panel', height: hullHeight });
@@ -1276,7 +1284,7 @@ export class Level implements World, CaptureHost {
       const params: PieceParams = { ceiling: height - prop.pos[1], ...((r.palette ?? r.area) !== undefined ? { area: r.palette ?? r.area } : {}), ...(prop.params ?? {}), ...(this.deps.reducedGore && prop.kit === 'blood_decal' ? { reducedGore: true } : {}) };
       // A door sign reads the far room's wing and name from the level data, so a rename needs no other edit (D5).
       if (prop.kit === 'door_sign') Object.assign(params, resolveDoorSign(this.source, r.id, prop.params?.['door']));
-      const buildProp = (): PieceOutput => registry.create(prop.kit, params, rng.fork(`${r.id}:${prop.kit}:${prop.pos.join(',')}`), m);
+      const buildProp = (): PieceOutput => registry.create(prop.kit, params, detailStream(rng, `${r.id}:${prop.kit}:${prop.pos.join(',')}`, prop.visualKey), m);
       const out = prop.kit === 'blood_decal' && params['surface'] === 'wall' ? withWallDecalLookup(wallDecalLookup(decalTiles, matrix), buildProp) : buildProp();
       // Burnt (level-kit "A charred prop", ep02-lobby-fire-redo D9): remapped before the room merges it.
       if (prop.charred) charPiece(out, this.charredMaterials);
@@ -1328,6 +1336,7 @@ export class Level implements World, CaptureHost {
       const gated = prop.shownWhen !== undefined || prop.hiddenWhen !== undefined ? this.gateProp(r.id, prop, out) : null;
       const staticBefore = room.staticMeshes.length;
       const usesBefore = this.pieceInteractions.length;
+      if (prop.member) fixtures.add(prop.member, rawSlots.length, rawSlots.length + out.lightSlots.length);
       const added = this.integrate(room, out, matrix, ry, rawSlots);
       if (gated) {
         this.finishGatedProp(gated, added);
@@ -1351,7 +1360,8 @@ export class Level implements World, CaptureHost {
     const swingRefs: Array<{ ref: null | { position: THREE.Vector3 } }> = [];
     for (const [li, light] of (r.lights ?? []).entries()) {
       let idx = -1;
-      if (typeof light.slot === 'number') idx = light.slot < rawSlots.length && !claimed.has(light.slot) ? light.slot : -1;
+      if (light.mount) idx = fixtures.resolve(light.mount, rawSlots, claimed);
+      else if (typeof light.slot === 'number') idx = light.slot < rawSlots.length && !claimed.has(light.slot) ? light.slot : -1;
       else {
         const kind = light.slot;
         idx = rawSlots.findIndex((s, i) => !claimed.has(i) && (kind === 'auto' || s.kind === kind));
@@ -1414,7 +1424,7 @@ export class Level implements World, CaptureHost {
         light: null,
         base: light.intensity ?? def.intensity,
         pattern: light.pattern,
-        seed: 17 + index * 101 + idx * 31,
+        seed: light.visualKey ? hashString(light.visualKey) : 17 + index * 101 + idx * 31,
         emissives,
         emissiveBase,
         shafts,

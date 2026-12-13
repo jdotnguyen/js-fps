@@ -107,6 +107,8 @@ const box: Validator<[[number, number, number], [number, number, number]]> = (v,
 const slot: Validator<number | (typeof SLOT_KINDS)[number]> = (v, p) => (typeof v === 'number' ? int(v, p) : oneOf(SLOT_KINDS)(v, p));
 
 const propShape = {
+  member: optional(str),
+  visualKey: optional(str),
   /** Optional name, unique per level, so an objective's `highlight: "prop:<id>"' can make it glow (ep01-wayfinding-signs D1). */
   id: optional(id),
   kit: str,
@@ -149,6 +151,8 @@ const propShape = {
 };
 
 const lightShape = {
+  visualKey: optional(str),
+  mount: optional(obj({ source: str, emitter: int, kind: oneOf(SLOT_KINDS) })),
   /** Name for the `light` sequence step, which switches this light alone (render-lighting spec). Unique per level. */
   id: optional(id),
   slot,
@@ -247,6 +251,7 @@ const pacerShape = {
 };
 
 const npcShape = {
+  visualKey: optional(str),
   id,
   /** Look id (outfit/seed) for the humanoid builder, e.g. "giles", "botanist_2". */
   look: id,
@@ -349,7 +354,9 @@ const examinableShape = {
   hideFlag: optional(str),
 };
 
-const roomShape = {
+export const roomShape = {
+  location: optional(str),
+  translation: optional(vec3),
   id,
   name: str,
   height: optional(numRange(2, 40)),

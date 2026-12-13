@@ -48,6 +48,26 @@ async function setup() {
   return { npcs, ready };
 }
 
+test('a delayed station body has the same appearance as the immediate visit and a separate actor', async () => {
+  const { npcs, ready } = await setup();
+  npcs.buildWaiting('office3');
+  const body = {
+    look: 'crew', model: 'office3', pose: 'corpseReaching', dead: true, blood: true, visualKey: 'dock:crew',
+    pos: { x: 0, y: 0, z: 0 }, yaw: 0,
+  };
+  npcs.spawnFromLevel([{ ...body, id: 'first' }]);
+  assert.equal(npcs.actor('first', false), null);
+  assert.ok(npcs.buildWaiting('office3'));
+  ready.add('office3');
+  await npcs.spawnFromLevelAsync([{ ...body, id: 'return', pos: { x: 12, y: 0, z: 0 } }]);
+  const a = npcs.actor('first')!, b = npcs.actor('return')!;
+  assert.notEqual(a.body, b.body);
+  assert.deepEqual(a.body.spec, b.body.spec);
+  for (const id of ['first', 'return']) assert.ok(npcs.head(id)!.y < 0.6, id + ' lies down before the first tick');
+  assert.notEqual(a.position.x, b.position.x);
+  npcs.dispose();
+});
+
 test('streamed bodies: an NPC whose model is not ready has no body until it is', async () => {
   const { npcs, ready } = await setup();
   assert.equal(npcs.actor('voss', false), null, 'no body yet');

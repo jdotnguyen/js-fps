@@ -39,11 +39,21 @@ Any GLB replacing a kit piece must sit on the `4 m` pivot (`y = 0` floor, `x, z 
 
 | File in `src/data/episodes/ep01/levels/slice01/` | Holds |
 | --- | --- |
-| `rooms/<id>.json` | One room: its `layout` (what its floors, walls and ceilings are built from), `height`, props, lights, atmosphere, water, NPCs, anchors, walks, spawns and triggers. |
+| `rooms/<id>.json` | A unique room with its layout and contents, or a visit to a shared location. |
 | `doors.json` | `doors` and `vents`, which span two rooms. |
 | `level.json` | Id, seed, player and squad starts, `rooms` (every room id, in level order), pickups, map stations and checkpoints. |
 
 A new room needs its file and its id in `level.json`. No script writes these files. A single-file level (`kit_test.json`) stores `pieces` and also loads.
+
+### Returning to a location
+
+On second use, move the common room into `src/data/locations/<station>/<place>.json`. A minimal visit is `{"id":"R16b","location":"thalassa/arrival-concourse"}`. Include the location and its prefab dependencies in each consuming lazy level entry. Keep triggers, live actors, walks and visibility in the visit. Use `bind` for script ids, `changes` for named operations with a story reason and `add` for story-specific members with a reason. An optional `offset` translates the shared data by [x,z] grid cells. Local additions and visit anchors are already in level metres. Declare connected boundaries and keep the other visits sealed.
+
+Use `connectedPieces` on a boundary for structure such as the stairs to a raised threshold. A prop can list boundary keys in `connections` to receive their connected states as boolean parameters. Group structural extensions and props when they must disappear together. For example, `closedTrack` includes the end of the rails, its ceiling, the opaque bore and its collision. Episode 2 removes the group because the playable override tunnel owns that space. Test the approach from both sides, including any collision that projects into a neighbour.
+
+Give each shared light a `mount` such as `{"source":"ceiling@20,8/0","emitter":0,"kind":"ceiling"}`. A tile source uses its kit, original grid coordinates and rotation. A prop source uses its member key. Emitters count from zero within the source. Legacy standalone lights still take `slot`. A local `ambience` change needs a sound and story reason, for example when a crowd has left.
+
+A reusable assembly lives in `src/data/prefabs/<key>.json`. A placement in props such as `{"prefab":"table","key":"work","pos":[1,0,0],"rot":90}` rotates the assembly and its anchors about local Y before translating them in metres. Prefabs contain leaf props, lights and anchors. Each member needs a stable key or id. Do not nest assemblies. See `src/data/levels/locations.test.ts` for worked examples.
 
 ### A room's shell: `layout`
 

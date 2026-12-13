@@ -1,0 +1,100 @@
+{
+  "name": "Arrival Dispatch",
+  "area": "transit",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.014,
+    "reverb": "small_office",
+    "ambience": "transit_dispatch"
+  },
+  "layout": {
+    "wallMaterial": "paintBone",
+    "walls": [
+      "wall_plain"
+    ],
+    "cells": [
+      [16, 12],
+      [17, 12]
+    ]
+  },
+  "boundaries": [
+    {
+      "key": "decon",
+      "kind": "door",
+      "edge": "17,12,e"
+    },
+    {
+      "key": "southLine",
+      "edge": "17,12,s",
+      "kind": "door"
+    }
+  ],
+  "props": [
+    {
+      "key": "ep01_dispatch_1",
+      "kit": "ep01_dispatch",
+      "pos": [66, 0, 48],
+      "connections": ["southLine"]
+    }
+  ],
+  "lights": [
+    {
+      "key": "r16c_west",
+      "id": "r16c_west",
+      "pattern": "steady",
+      "color": "#84d7ea",
+      "intensity": 12,
+      "backup": true,
+      "shaft": 0,
+      "emissive": 0.5,
+      "range": 14,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@16,12/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "r16c_east",
+      "id": "r16c_east",
+      "pattern": "steady",
+      "color": "#ffc27b",
+      "intensity": 12,
+      "backup": true,
+      "priority": 1,
+      "shaft": 0,
+      "emissive": 0.5,
+      "range": 14,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@17,12/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "pattern": "steady",
+      "color": "#ffb056",
+      "intensity": 1.15,
+      "range": 2.8,
+      "emissive": 1.69,
+      "drop": 0.03,
+      "shaft": 0,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "ep01_dispatch_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ]
+}

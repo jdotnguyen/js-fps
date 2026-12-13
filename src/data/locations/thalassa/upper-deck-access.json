@@ -1,0 +1,83 @@
+{
+  "name": "Upper Deck Access",
+  "area": "upper_deck",
+  "palette": "transit",
+  "height": 5,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.014,
+    "ambient": "dock",
+    "reverb": "metal_corridor",
+    "ambience": "transit_boarding",
+    "capture": [52, 1.6, 28]
+  },
+  "layout": {
+    "cells": [
+      [13, 7]
+    ],
+    "floor": "floor_grate",
+    "ceiling": "ceiling_pipes",
+    "walls": [
+      "wall_plain"
+    ],
+    "wallMaterial": "cleanSlate"
+  },
+  "boundaries": [
+    {
+      "key": "stairs",
+      "kind": "seam",
+      "edge": "13,7,n"
+    }
+  ],
+  "props": [
+    {
+      "key": "ud_access_hatch_1",
+      "kit": "ud_access_hatch",
+      "pos": [52, 0, 28]
+    }
+  ],
+  "lights": [
+    {
+      "key": "ud_access",
+      "id": "ud_access",
+      "pattern": "steady",
+      "color": "#93cafa",
+      "intensity": 10,
+      "range": 7,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@13,7/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "ud_pump_gauges",
+      "id": "ud_pump_gauges",
+      "pattern": "steady",
+      "color": "#87caff",
+      "intensity": 2.1,
+      "range": 3,
+      "shadow": true,
+      "mount": {
+        "source": "ud_access_hatch_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "ud_hatch",
+      "id": "ud_hatch",
+      "pattern": "steady",
+      "color": "#ffc27c",
+      "intensity": 5,
+      "range": 4,
+      "shadow": true,
+      "mount": {
+        "source": "ud_access_hatch_1",
+        "emitter": 1,
+        "kind": "wall"
+      }
+    }
+  ]
+}

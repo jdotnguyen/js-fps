@@ -1,0 +1,52 @@
+{
+  "props": [
+    {
+      "key": "body",
+      "kit": "transit_train_shell",
+      "pos": [0, 0, 0],
+      "params": {
+        "length": 9,
+        "width": 3,
+        "height": 2.9
+      }
+    }
+  ],
+  "lights": [
+    {
+      "key": "cabin_a",
+      "pattern": "steady",
+      "color": "#ffb974",
+      "intensity": 3.6,
+      "range": 7.5,
+      "drop": 0.08,
+      "shadow": true,
+      "emissive": 0.35,
+      "shaft": 0,
+      "backupScale": 0.85,
+      "ownColor": true,
+      "mount": {
+        "source": "body",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "cabin_b",
+      "pattern": "steady",
+      "color": "#ffb974",
+      "intensity": 3.6,
+      "range": 7.5,
+      "drop": 0.08,
+      "shadow": true,
+      "emissive": 0.35,
+      "shaft": 0,
+      "backupScale": 0.85,
+      "ownColor": true,
+      "mount": {
+        "source": "body",
+        "emitter": 1,
+        "kind": "ceiling"
+      }
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 > How textures, trim, decals and props are placed on `js-fps` rooms.
 > Companion to [modular-grid-standard.md](modular-grid-standard.md) (geometry and scale).
 > Status column: **live** = enforced in code today, **rule** = follow by hand until tooling exists.
-> A `slice01` room is dressed in its own file, `src/data/episodes/ep01/levels/slice01/rooms/<id>.json`
+> Follow a visit's `location` to `src/data/locations/<station>/<place>.json` for permanent dressing. Keep a unique room in its episode file.
+> Give each fitting a stable key. Bind lights by mount source, zero-based emitter and kind. Keep common bodies with their marks and use named groups to remove them together. Add later damage only to that visit.
 > ([where a level is authored](modular-grid-standard.md#where-a-level-is-authored)).
 
 ## 1. UV contract

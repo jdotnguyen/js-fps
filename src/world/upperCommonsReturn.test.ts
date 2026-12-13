@@ -10,7 +10,7 @@ import type { Materials } from '../render/materials.ts';
 import { windowBooth } from './kit/commonsBreakfast.ts';
 import { COMMONS_WINDOW } from './kit/commonsWindow.ts';
 import { CELL, DECK_H, DOOR_H, PieceBuilder, WALL_T, type PieceParams, type Vec3 } from './kit/types.ts';
-import { UPPER_COMMONS_PIECES } from './kit/upperCommons.ts';
+import { sharedPendant, UPPER_COMMONS_PIECES } from './kit/upperCommons.ts';
 import { UPPER_INDUSTRY_PIECES } from './kit/upperIndustry.ts';
 
 const plain = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
@@ -50,7 +50,7 @@ test('the seated figure and opposite place are visible through both window frame
 
   // Build only the two reveals and the fittings over the sightline. A centre-line check against
   // the nominal aperture misses obstructions at the far edge of the deep recess.
-  const parts = [COMMONS_WINDOW, ...UPPER_COMMONS_PIECES];
+  const parts = [COMMONS_WINDOW, sharedPendant, ...UPPER_COMMONS_PIECES];
   const scene = new THREE.Group();
   const place = (kit: string, pos: Vec3, rot = 0, params: PieceParams = {}) => {
     const def = parts.find((p) => p.id === kit);

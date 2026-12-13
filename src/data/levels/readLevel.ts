@@ -33,7 +33,12 @@ export function readLevelParts(id: string): LevelParts {
       .filter((f) => f.endsWith('.json'))
       .map((f) => `${dir}${f}`),
   );
-  return levelPartsFromFiles(Object.fromEntries(files.map((f) => [f, parse(new URL(f, folder))])));
+  const parts = levelPartsFromFiles(Object.fromEntries(files.map((f) => [f, parse(new URL(f, folder))])));
+  parts.getDefinition = file => {
+    const url = new URL('../' + file, import.meta.url);
+    return existsSync(url) ? parse(url) : undefined;
+  };
+  return parts;
 }
 
 /** A level's data as the game loads it, unvalidated: its `<id>.json`, or its folder's parts put together. */

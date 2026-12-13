@@ -142,7 +142,13 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: Math.max(CHUNK_LIMITS.chunk, ...Object.values(CHUNK_LIMITS.named)) + 1,
     rollupOptions: {
       output: {
+        onlyExplicitManualChunks: true,
         manualChunks(id) {
+          // The campaign registry loads behind the session screen. Keep the research
+          // wing kit separate and leave shared station art available in every scope.
+          if (/\/src\/world\/kit\/ep02\/(arrival-art|containment-art|decon|rail-art|service)\//.test(id)) {
+            return 'research-kit';
+          }
           if (id.includes('node_modules/three/build/')) {
             return 'three';
           }

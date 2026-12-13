@@ -109,7 +109,10 @@ test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry'
   }
 });
 
-test('Episode 1 holds no wing or freight room or door, and its R16c is as it was: three cells, one door to the concourse', () => {
+test('Dispatch has the same footprint in both acts and only the concourse door in Episode 1', () => {
+  const dispatch = episode1.rooms.find(r => r.id === 'R16c')!;
+  assert.deepEqual(cellsOf(dispatch), cellsOf(room('R16c')));
+  assert.deepEqual(episode1.doors.filter(d => d.between.includes(dispatch.id)).map(d => d.id), ['D_R16b_R16c']);
   const ids = new Set(wingIds);
   assert.deepEqual(episode1.rooms.filter((r) => ids.has(r.id)).map((r) => r.id), []);
   assert.deepEqual(episode1.doors.filter((d) => d.between.some((r) => ids.has(r))).map((d) => d.id), []);

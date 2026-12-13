@@ -152,7 +152,7 @@ import { SequenceManager } from '../script/runtime.ts';
 import { PlayerHud, keyLabel } from '../ui/hud/playerHud.ts';
 import { CrosshairHud } from '../ui/hud/crosshairHud.ts';
 import type { SaveData, SaveStore } from '../game/save.ts';
-import { recoverOldCommonsEye, type RecoveredEye } from '../game/commonsRecovery.ts';
+import { recoverOldCommonsEye, recoverStationEye, type RecoveredEye } from '../game/commonsRecovery.ts';
 import { recoverObservationEye } from '../game/wingRecovery.ts';
 import { clearSharedMocapLibrary, loadSharedMocapLibrary } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
@@ -492,7 +492,7 @@ function recoveredSaveEye(level: Level, save: SaveData): RecoveredEye | null {
     anchor: (id: string) => level.anchor(id),
     eyeHeight: PLAYER_TUNING.eyeHeight,
   };
-  return recoverObservationEye(save, roomAt, PLAYER_TUNING.eyeHeight) ?? recoverOldCommonsEye(save, query);
+  return recoverStationEye(save, query) ?? recoverObservationEye(save, roomAt, PLAYER_TUNING.eyeHeight) ?? recoverOldCommonsEye(save, query);
 }
 
 /**

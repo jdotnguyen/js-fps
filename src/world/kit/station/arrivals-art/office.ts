@@ -6,7 +6,7 @@ import { dampFloor } from './patina.ts';
 
 // A service hatch to the relay enclosure at the blind end of the room.
 // The real release to decon is at the opposite end. Keep the drag path clear.
-export const office = prop('ep02_signal_office', (pb, m) => {
+export const officeFor = (passage: boolean) => prop('ep02_signal_office', (pb, m) => {
   const { box, cage, bronze, brass, iron, ivory, enamel, yellow, hide, tube } = fittings(pb, m);
   box(dampFloor(), 0, 0.0004, 0, 7.574, 0.004, 3.592);
   box(iron, 0, 3.469, 0, 7.565, 0.123, 3.641);
@@ -49,11 +49,14 @@ export const office = prop('ep02_signal_office', (pb, m) => {
   // One continuous course behind both the console and Josh. The two faces
   // sit 2 mm proud of wall_plain's plate (z=49.71), within the native
   // 4 mm decal standoff. Blood and the reduced-gore setting stay native.
-  box(ivory, 0, 2.413, 1.737, 7.46, 2.024, 0.058);
-  box(enamel, 0, 0.693, 1.737, 7.46, 1.365, 0.058);
-  box(yellow, 0, 1.387, 1.737, 7.46, 0.051, 0.06);
-  box(bronze, 0, 0.074, 1.68, 7.46, 0.134, 0.071);
+  const width = passage ? 4.4 : 7.46;
+  const centreX = width / 2 - 3.73;
+  box(ivory, centreX, 2.413, 1.737, width, 2.024, 0.058);
+  box(enamel, centreX, 0.693, 1.737, width, 1.365, 0.058);
+  box(yellow, centreX, 1.387, 1.737, width, 0.051, 0.06);
+  box(bronze, centreX, 0.074, 1.68, width, 0.134, 0.071);
   for (const x of [-3.39, -1.78, -0.127, 1.511, 3.621]) {
+    if (passage && x > 0) continue;
     box(bronze, x, 2.399, 1.707, 0.017, 1.962, 0.011);
     box(brass, x, 0.754, 1.707, 0.021, 1.21, 0.011);
     for (let i = 0; i < 12; i++) {

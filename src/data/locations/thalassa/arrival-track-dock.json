@@ -1,0 +1,726 @@
+{
+  "name": "Arrival Track Dock",
+  "area": "transit",
+  "height": 5,
+  "floorY": -0.6,
+  "atmosphere": {
+    "fog": "#060a0e",
+    "fogDensity": 0.014,
+    "reverb": "metal_hall",
+    "ambience": "transit_dock"
+  },
+  "layout": {
+    "floor": "floor_ep01_terminal",
+    "cells": [
+      [20, 8],
+      [21, 8],
+      [22, 8],
+      [20, 9],
+      [21, 9],
+      [22, 9],
+      [20, 10],
+      [21, 10],
+      [22, 10]
+    ],
+    "ceiling": "ceiling",
+    "walls": [
+      "wall_plain"
+    ],
+    "open": [
+      "22,8,n",
+      "22,10,s"
+    ],
+    "wallOverride": {
+      "22,8,e": "wall_window",
+      "22,9,e": "wall_window",
+      "22,10,e": "wall_window"
+    },
+    "extraPieces": [
+      {
+        "kit": "transit_blast_gate",
+        "cell": [22, 0, 8],
+        "params": {
+          "gateId": "r16a_north",
+          "height": 5
+        }
+      },
+      {
+        "kit": "stairs",
+        "cell": [20, 0, 8],
+        "rot": 90,
+        "params": {
+          "rise": 0.6,
+          "run": 1.8,
+          "steps": 3,
+          "width": 3.98,
+          "offset": -1.1,
+          "rails": "none"
+        }
+      },
+      {
+        "kit": "stairs",
+        "cell": [20, 0, 9],
+        "rot": 90,
+        "params": {
+          "rise": 0.6,
+          "run": 1.8,
+          "steps": 3,
+          "width": 3.98,
+          "offset": -1.1,
+          "rails": "none"
+        }
+      },
+      {
+        "kit": "stairs",
+        "cell": [20, 0, 10],
+        "rot": 90,
+        "params": {
+          "rise": 0.6,
+          "run": 1.8,
+          "steps": 3,
+          "width": 3.98,
+          "offset": -1.1,
+          "rails": "none"
+        }
+      }
+    ]
+  },
+  "npcs": [
+    {
+      "id": "r16a_corpse_north",
+      "look": "office",
+      "model": "office1",
+      "at": [82.3, -0.6, 32.9],
+      "yaw": 95,
+      "pose": "corpseReaching",
+      "dead": true,
+      "blood": true
+    },
+    {
+      "id": "r16a_corpse_south",
+      "look": "lab",
+      "model": "botanist3",
+      "at": [82.2, -0.6, 38.6],
+      "yaw": 80,
+      "pose": "corpseTwisted",
+      "dead": true,
+      "blood": true
+    }
+  ],
+  "boundaries": [
+    {
+      "key": "maintenance",
+      "kind": "door",
+      "edge": "21,10,s",
+      "connectedPieces": [
+        { "kit": "stairs", "cell": [21, 0, 10], "rot": 180, "params": { "rise": 0.6, "run": 1.4, "steps": 3, "width": 2.2, "offset": -1.3, "rails": "none" } }
+      ]
+    },
+    {
+      "key": "hall8",
+      "kind": "seam",
+      "edge": "20,8,w"
+    },
+    {
+      "key": "hall9",
+      "kind": "seam",
+      "edge": "20,9,w"
+    },
+    {
+      "key": "hall10",
+      "kind": "seam",
+      "edge": "20,10,w"
+    },
+    {
+      "key": "privateLift",
+      "edge": "21,8,n",
+      "kind": "door",
+      "connectedPieces": [
+        { "kit": "stairs", "cell": [21, 0, 8], "params": { "rise": 0.6, "run": 1.4, "steps": 3, "width": 2.2, "offset": -1.3, "rails": "none" } }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "key": "track_bed_1",
+      "kit": "track_bed",
+      "pos": [88, -0.6, 36.15],
+      "params": {
+        "length": 11.7
+      }
+    },
+    {
+      "key": "southRails",
+      "group": "closedTrack",
+      "kit": "track_bed",
+      "pos": [88, -0.6, 45],
+      "params": { "length": 6 }
+    },
+    {
+      "prefab": "train-car",
+      "key": "coach",
+      "pos": [88, -0.6, 35],
+      "rot": 180,
+      "control": "r16a_train",
+      "car": "B",
+      "aux": "enabled"
+    },
+    {
+      "key": "ep01_approach_3",
+      "kit": "ep01_approach",
+      "pos": [88, -0.6, 20.8],
+      "params": {
+        "length": 18,
+        "fog": "north"
+      }
+    },
+    {
+      "key": "transit_boarding_step_4",
+      "kit": "transit_boarding_step",
+      "pos": [86.5, -0.6, 35],
+      "params": {
+        "width": 2.2
+      }
+    },
+    {
+      "key": "platform_railing_5",
+      "kit": "platform_railing",
+      "pos": [85.75, -0.6, 31.725],
+      "params": {
+        "length": 2.95
+      }
+    },
+    {
+      "key": "platform_railing_6",
+      "kit": "platform_railing",
+      "pos": [85.75, -0.6, 39.275],
+      "params": {
+        "length": 4.95
+      }
+    },
+    {
+      "key": "transit_dark_bore_7",
+      "group": "closedTrack",
+      "kit": "transit_dark_bore",
+      "pos": [88, -0.6, 42],
+      "params": {
+        "width": 3.4,
+        "height": 3.4,
+        "length": 6,
+        "wallHeight": 5
+      }
+    },
+    {
+      "key": "transit_sign_8",
+      "kit": "transit_sign",
+      "pos": [80.61, -0.6, 36],
+      "rot": 270,
+      "params": {
+        "title": "ARRIVAL CONCOURSE",
+        "sub": "CHECK-IN · DISPATCH",
+        "y": 3.94,
+        "width": 2.12,
+        "height": 0.48
+      }
+    },
+    {
+      "key": "transit_rotating_beacon_9",
+      "kit": "transit_rotating_beacon",
+      "pos": [82, 2.6, 30.69],
+      "rot": 180,
+      "params": {
+        "phase": 0,
+        "beamLength": 3.4,
+        "light": true
+      }
+    },
+    {
+      "key": "transit_rotating_beacon_10",
+      "kit": "transit_rotating_beacon",
+      "pos": [82, 2.6, 41.31],
+      "rot": 0,
+      "params": {
+        "phase": 1.57,
+        "beamLength": 3.4,
+        "light": true
+      }
+    },
+    {
+      "key": "blood_decal_11",
+      "kit": "blood_decal",
+      "pos": [84.6, -0.6, 35.2],
+      "rot": 22,
+      "params": {
+        "surface": "floor",
+        "tex": "pool_01",
+        "width": 2.6,
+        "height": 2.3
+      }
+    },
+    {
+      "key": "blood_decal_12",
+      "kit": "blood_decal",
+      "pos": [83.2, -0.6, 34.3],
+      "rot": 78,
+      "params": {
+        "surface": "floor",
+        "tex": "spatter_01",
+        "width": 2.4,
+        "height": 2.4
+      }
+    },
+    {
+      "key": "blood_decal_13",
+      "kit": "blood_decal",
+      "pos": [81.9, -0.6, 35.5],
+      "rot": 115,
+      "params": {
+        "surface": "floor",
+        "tex": "smear_01",
+        "width": 2.5,
+        "height": 2.2
+      }
+    },
+    {
+      "key": "blood_decal_14",
+      "kit": "blood_decal",
+      "pos": [83.7, -0.6, 37.3],
+      "rot": -35,
+      "params": {
+        "surface": "floor",
+        "tex": "spatter_02",
+        "width": 2.8,
+        "height": 2.6
+      }
+    },
+    {
+      "key": "blood_decal_15",
+      "kit": "blood_decal",
+      "pos": [81.8, -0.6, 32.7],
+      "rot": 140,
+      "params": {
+        "surface": "floor",
+        "tex": "pool_02",
+        "width": 2.5,
+        "height": 2.2
+      }
+    },
+    {
+      "key": "blood_decal_16",
+      "kit": "blood_decal",
+      "pos": [80.6, -0.6, 36.4],
+      "rot": 65,
+      "params": {
+        "surface": "floor",
+        "tex": "spatter_03",
+        "width": 2.4,
+        "height": 2.4
+      }
+    },
+    {
+      "key": "blood_decal_17",
+      "kit": "blood_decal",
+      "pos": [84.8, -0.6, 33.1],
+      "rot": -15,
+      "params": {
+        "surface": "floor",
+        "tex": "smear_02",
+        "width": 2,
+        "height": 2.4
+      }
+    },
+    {
+      "key": "blood_decal_18",
+      "kit": "blood_decal",
+      "pos": [81.1, -0.6, 38.8],
+      "rot": 195,
+      "params": {
+        "surface": "floor",
+        "tex": "pool_03",
+        "width": 2.4,
+        "height": 2.1
+      }
+    },
+    {
+      "key": "blood_decal_19",
+      "kit": "blood_decal",
+      "pos": [83.1, -0.6, 31.9],
+      "rot": 48,
+      "params": {
+        "surface": "floor",
+        "tex": "drop_01",
+        "width": 2.1,
+        "height": 2.1
+      }
+    },
+    {
+      "key": "blood_decal_20",
+      "kit": "blood_decal",
+      "pos": [82.6, -0.6, 39.5],
+      "rot": -72,
+      "params": {
+        "surface": "floor",
+        "tex": "drop_02",
+        "width": 2.2,
+        "height": 2.2
+      }
+    },
+    {
+      "key": "blood_decal_21",
+      "kit": "blood_decal",
+      "pos": [85.1, -0.6, 36.9],
+      "rot": 12,
+      "params": {
+        "surface": "floor",
+        "tex": "drop_03",
+        "width": 1.9,
+        "height": 1.9
+      }
+    },
+    {
+      "key": "blood_decal_22",
+      "kit": "blood_decal",
+      "pos": [82.4, -0.6, 30.61],
+      "rot": 180,
+      "params": {
+        "surface": "wall",
+        "tex": "leak_01",
+        "width": 2.2,
+        "height": 2.2,
+        "y": 1.35
+      }
+    },
+    {
+      "key": "blood_decal_23",
+      "kit": "blood_decal",
+      "pos": [80.8, -0.6, 30.61],
+      "rot": 180,
+      "params": {
+        "surface": "wall",
+        "tex": "spatter_04",
+        "width": 2,
+        "height": 1.8,
+        "y": 1.2
+      }
+    },
+    {
+      "key": "blood_decal_24",
+      "kit": "blood_decal",
+      "pos": [83.2, -0.6, 41.39],
+      "rot": 0,
+      "params": {
+        "surface": "wall",
+        "tex": "leak_02",
+        "width": 2.4,
+        "height": 2.2,
+        "y": 1.35
+      }
+    },
+    {
+      "key": "blood_decal_25",
+      "kit": "blood_decal",
+      "pos": [80.9, -0.6, 41.39],
+      "rot": 0,
+      "params": {
+        "surface": "wall",
+        "tex": "spatter_05",
+        "width": 2.1,
+        "height": 1.9,
+        "y": 1.25
+      }
+    },
+    {
+      "key": "blood_decal_26",
+      "kit": "blood_decal",
+      "pos": [82.3, -0.6, 32.9],
+      "rot": 18,
+      "params": {
+        "surface": "floor",
+        "tex": "pool_05",
+        "width": 2.8,
+        "height": 2.5
+      }
+    },
+    {
+      "key": "blood_decal_27",
+      "kit": "blood_decal",
+      "pos": [82.2, -0.6, 38.6],
+      "rot": 110,
+      "params": {
+        "surface": "floor",
+        "tex": "pool_04",
+        "width": 2.9,
+        "height": 2.6
+      }
+    },
+    {
+      "key": "blood_decal_28",
+      "kit": "blood_decal",
+      "pos": [80.4, -0.6, 34.6],
+      "rot": 35,
+      "params": {
+        "surface": "floor",
+        "tex": "pool_03",
+        "width": 2.7,
+        "height": 2.4
+      }
+    },
+    {
+      "key": "blood_decal_29",
+      "kit": "blood_decal",
+      "pos": [84.9, -0.6, 38.1],
+      "rot": -60,
+      "params": {
+        "surface": "floor",
+        "tex": "spatter_04",
+        "width": 2.6,
+        "height": 2.4
+      }
+    },
+    {
+      "key": "blood_decal_30",
+      "kit": "blood_decal",
+      "pos": [80.8, -0.6, 31.5],
+      "rot": 92,
+      "params": {
+        "surface": "floor",
+        "tex": "smear_03",
+        "width": 2.4,
+        "height": 2.4
+      }
+    },
+    {
+      "key": "blood_decal_31",
+      "kit": "blood_decal",
+      "pos": [84.3, -0.6, 35.9],
+      "rot": 152,
+      "params": {
+        "surface": "floor",
+        "tex": "spatter_05",
+        "width": 2.9,
+        "height": 2.6
+      }
+    },
+    {
+      "key": "blood_decal_32",
+      "kit": "blood_decal",
+      "pos": [84.2, -0.6, 30.61],
+      "rot": 180,
+      "params": {
+        "surface": "wall",
+        "tex": "leak_03",
+        "width": 2.3,
+        "height": 2.2,
+        "y": 1.35
+      }
+    },
+    {
+      "key": "blood_decal_33",
+      "kit": "blood_decal",
+      "pos": [84.7, -0.6, 41.39],
+      "rot": 0,
+      "params": {
+        "surface": "wall",
+        "tex": "spatter_01",
+        "width": 2.4,
+        "height": 2,
+        "y": 1.25
+      }
+    },
+    {
+      "key": "ep01_platform_34",
+      "kit": "ep01_platform",
+      "pos": [84, -0.6, 36],
+      "params": {
+        "arrival": true
+      },
+      "connections": ["maintenance", "privateLift"]
+    }
+  ],
+  "lights": [
+    {
+      "key": "fixture_1",
+      "pattern": "steady",
+      "color": "#ffd297",
+      "emissive": 1.33,
+      "shaft": 0,
+      "pool": false,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "ep01_platform_34",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "r16a_light_nw",
+      "id": "r16a_light_nw",
+      "pattern": "steady",
+      "color": "#a4dce5",
+      "intensity": 14,
+      "range": 18,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@20,8/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "r16a_light_ne",
+      "id": "r16a_light_ne",
+      "pattern": "steady",
+      "color": "#78d6e2",
+      "intensity": 12,
+      "range": 16,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@22,8/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "r16a_light_mid",
+      "id": "r16a_light_mid",
+      "pattern": "steady",
+      "color": "#ffdbab",
+      "intensity": 17,
+      "range": 20,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "shaft": 0,
+      "mount": {
+        "source": "ceiling@21,9/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "r16a_light_se",
+      "id": "r16a_light_se",
+      "pattern": "steady",
+      "color": "#f8b372",
+      "intensity": 13,
+      "range": 17,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "ceiling@21,10/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "r16a_train_aux_n",
+      "id": "r16a_train_aux_n",
+      "pattern": "off",
+      "color": "#dce8f6",
+      "intensity": 16,
+      "range": 9,
+      "shadow": true,
+      "ownColor": true,
+      "backupScale": 1,
+      "shaft": 0,
+      "mount": {
+        "source": "coach_body",
+        "emitter": 3,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "r16a_train_aux_s",
+      "id": "r16a_train_aux_s",
+      "pattern": "off",
+      "color": "#dce8f6",
+      "intensity": 16,
+      "range": 9,
+      "shadow": true,
+      "ownColor": true,
+      "backupScale": 1,
+      "shaft": 0,
+      "mount": {
+        "source": "coach_body",
+        "emitter": 2,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "r16a_beacon_n",
+      "id": "r16a_beacon_n",
+      "pattern": "off",
+      "color": "#ff2218",
+      "intensity": 10,
+      "range": 14,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true,
+      "mount": {
+        "source": "transit_rotating_beacon_9",
+        "emitter": 0,
+        "kind": "emergency"
+      }
+    },
+    {
+      "key": "r16a_beacon_s",
+      "id": "r16a_beacon_s",
+      "pattern": "off",
+      "color": "#ff2218",
+      "intensity": 10,
+      "range": 14,
+      "backupScale": 1,
+      "ownColor": true,
+      "shadow": true,
+      "mount": {
+        "source": "transit_rotating_beacon_10",
+        "emitter": 0,
+        "kind": "emergency"
+      }
+    }
+  ],
+  "extensions": [
+    {
+      "key": "tunnelCeilings",
+      "pieces": [
+        {
+          "kit": "ceiling",
+          "cell": [22, 0, 4]
+        },
+        {
+          "kit": "ceiling",
+          "cell": [22, 0, 5]
+        },
+        {
+          "kit": "ceiling",
+          "cell": [22, 0, 6]
+        },
+        {
+          "kit": "ceiling",
+          "cell": [22, 0, 7]
+        }
+      ]
+    },
+    {
+      "key": "southCeilings",
+      "group": "closedTrack",
+      "pieces": [
+        {
+          "kit": "ceiling",
+          "cell": [22, 0, 11]
+        },
+        {
+          "kit": "ceiling",
+          "cell": [22, 0, 12]
+        }
+      ]
+    }
+  ]
+}

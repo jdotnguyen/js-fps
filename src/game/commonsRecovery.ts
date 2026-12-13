@@ -38,6 +38,21 @@ export interface RecoveredEye {
   pitch: number;
 }
 
+/** A translated visit can have new furniture or a smaller footprint. Preserve the saved view. */
+export function recoverStationEye(save: {
+  stationAnchor?: string; player: { position: readonly number[]; yaw: number; pitch: number };
+}, q: CommonsRecoveryQuery): RecoveredEye | null {
+  if (!save.stationAnchor) return null;
+  const anchor = q.anchor?.(save.stationAnchor);
+  if (!anchor) return null;
+  const [x, y, z] = save.player.position as [number, number, number];
+  const pos = anchor.pos;
+  const eye = pos.y + q.eyeHeight;
+  const room = q.roomAt(x, y, z);
+  if (room && room === q.roomAt(pos.x, eye, pos.z) && !(q.solids && insideSolid(q.solids, x, y, z))) return null;
+  return { position: [pos.x, eye, pos.z], yaw: save.player.yaw, pitch: save.player.pitch };
+}
+
 /** True when a solid of the player's collision holds the point (x, z) at body height under the eye. */
 function insideSolid(solids: ColliderQuery, x: number, eyeY: number, z: number): boolean {
   const found: Aabb[] = solids.query(x, z, x, z, []);
