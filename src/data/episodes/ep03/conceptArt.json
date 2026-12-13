@@ -54,6 +54,18 @@
     "caption": "Someone left their jacket here. For a minute it feels like they might come back for it."
   },
   {
+    "title": "The Shutter",
+    "image": "assets/episodes/ep03/concept-art/quiet.webp",
+    "alt": "Giles holds a finger to his lips behind a small window. A yellow stair climbs into the foliage on the other side of the shutter.",
+    "caption": "The last thing Tomas sees before they split up is Giles asking him to be quiet."
+  },
+  {
+    "title": "Radio Silence",
+    "image": "assets/episodes/ep03/concept-art/signal-loss.webp",
+    "alt": "In three views of the same sunlit garden, the green bars on a handheld radio fall from full strength to nothing.",
+    "caption": "The grow lamps are still burning when the last bar disappears."
+  },
+  {
     "title": "Lights Out",
     "image": "assets/episodes/ep03/concept-art/blackout.png",
     "alt": "The same path lies in deep blue shadow. A red light over the lift reflects on the wet path.",
@@ -66,10 +78,40 @@
     "caption": "A footstep on stone carries a long way under the glass."
   },
   {
+    "title": "The Descent",
+    "image": "assets/episodes/ep03/concept-art/rootworks.webp",
+    "alt": "Golden light spills down a grated stair from the trees above. Thick roots spill over a doorway into a blue service tunnel.",
+    "caption": "Halfway down the stairs, Tomas can still see the bench."
+  },
+  {
+    "title": "The Rootworks",
+    "image": "assets/episodes/ep03/concept-art/root-island.webp",
+    "alt": "An enormous tangle of roots hangs in a flooded chamber. Amber light falls on a narrow walkway around its edge.",
+    "caption": "Below the garden, the roots of a single tree fill a room."
+  },
+  {
+    "title": "When the Pumps Stop",
+    "image": "assets/episodes/ep03/concept-art/under-the-pipes.webp",
+    "alt": "Seen from floor level beneath a pipe, the Stalker reaches a long claw towards a shallow pool of water.",
+    "caption": "When the machinery falls silent, Tomas can hear every step in the water."
+  },
+  {
+    "title": "The Oxygen Room",
+    "image": "assets/episodes/ep03/concept-art/oxygen.webp",
+    "alt": "A red lamp shines over a green pressure vessel. A bright shaft of white light cuts across the wet floor beside it.",
+    "caption": "The valve is in the light. The doorway next to it is dark."
+  },
+  {
     "title": "Seven Held Calls",
     "image": "assets/episodes/ep03/concept-art/exchange.png",
     "alt": "Seven amber rings glow above the cables of a switchboard. The operator sits motionless at a desk.",
     "caption": "Every light on this board is somebody still waiting for an answer."
+  },
+  {
+    "title": "The Seventh Line",
+    "image": "assets/episodes/ep03/concept-art/signals-window.webp",
+    "alt": "A headset lies on an open ledger beneath a switchboard. Through the office window, a woman with a bandaged arm holds a finger to her lips.",
+    "caption": "From the operator’s chair Tomas can see Mina trying to get his attention."
   },
   {
     "title": "Outside the Director’s Office",
@@ -84,6 +126,12 @@
     "caption": "For the length of the bridge they can see how far the station reaches."
   },
   {
+    "title": "All Clearances Are Paused",
+    "image": "assets/episodes/ep03/concept-art/through-glass.webp",
+    "alt": "A woman in a bloodstained shirt faces a grey-haired man through a glass partition. He raises one hand beside a microphone.",
+    "caption": "A study of Mina and Hale at the relay booth. At arm’s length they still need the intercom."
+  },
+  {
     "title": "The Override",
     "image": "assets/episodes/ep03/concept-art/hale.png",
     "alt": "Director Hale leans over his desk in a glass booth. A fracture spreads across the ocean window behind him.",
@@ -94,5 +142,11 @@
     "image": "assets/episodes/ep03/concept-art/transmit.png",
     "alt": "An orange buoy rises through a column of bubbles above the green trace on the console.",
     "caption": "Seven calls leave the station together."
+  },
+  {
+    "title": "The Conservatory to the Relay",
+    "image": "assets/episodes/ep03/concept-art/route-study.webp",
+    "alt": "A cutaway traces two coloured routes through a garden dome and the machinery underneath, joining at Signals and crossing a glass bridge.",
+    "caption": "A route study for Tomas and Giles. Follow the yellow line under the trees and the blue one above them."
   }
 ]
