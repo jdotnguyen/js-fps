@@ -116,6 +116,9 @@ interface HandShape {
   readonly sympathy: number;
 }
 
+// The thumb needs the wider opposition range used by held grips to clear the other hand.
+const SUPPORT_HAND: HandShape = { curl: [0.22, 0.61, 0.63, 0.65, 0.65], splay: [1.65, -0.07, -0.02, 0.05, 0.13], sympathy: 0.25 };
+
 const SHAPES: Readonly<Record<HandShapeId, HandShape>> = {
   // Natural anatomical resting cascade: index loosest -> pinky curled most, thumb softly opposed.
   relaxed: { curl: [0.22, 0.24, 0.34, 0.44, 0.54], splay: [0.12, 0.05, 0, -0.05, -0.10], sympathy: 1.0 },
@@ -225,6 +228,8 @@ export interface HandPhysicsInput {
   heldRadiusR?: number | null;
   /** The solved wrap of a mug in the right hand (heldGrip.ts, upright-mug-grip D5), or null: each phalanx bends to it and never past. */
   heldGripR?: Readonly<HeldGrip> | null;
+  /** Giles's left fingers follow the other hand during two-hand contact. */
+  supportLeft?: boolean;
 }
 
 /** Splay targets [thumb..pinky] of a hand shape (the held-grip solve uses the cup's). */
@@ -843,12 +848,18 @@ export class HandPhysicsSolver {
         input.alive,
         limp,
       );
+      const supporting = side === 'L' && input.supportLeft;
       const shape = SHAPES[shapeId];
       const teno = input.alive && !limp ? tenodesisDelta(st.wristExtension, wristExtVel) : 0;
       const sideSeed = this.seedPhase + (side === 'L' ? 0 : 3.7);
       const p = this.personality;
 
       for (let fi = 0; fi < 5; fi++) {
+        if (supporting) {
+          st.targetCurl[fi] = SUPPORT_HAND.curl[fi]!;
+          st.targetSplay[fi] = SUPPORT_HAND.splay[fi]!;
+          continue;
+        }
         let c = shape.curl[fi]!;
         let sp = shape.splay[fi]!;
 
@@ -914,7 +925,7 @@ export class HandPhysicsSolver {
       }
 
       // Sympathetic tendon coupling across adjacent fingers.
-      applySympatheticCoupling(st.targetCurl, shape.sympathy, st.coupledCurl);
+      applySympatheticCoupling(st.targetCurl, supporting ? SUPPORT_HAND.sympathy : shape.sympathy, st.coupledCurl);
 
       // Step staggered MCP -> PIP -> DIP springs and write bone quaternions.
       for (let fi = 0; fi < 5; fi++) {

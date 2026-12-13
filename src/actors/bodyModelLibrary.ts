@@ -28,6 +28,8 @@ const modelShape = {
   sickTint: optional(numRange(0, 1)),
   /** Preserve individual finger and forearm-twist bones for biomechanical hand physics (main cast). */
   handRig: optional(bool),
+  /** Rest-length correction for the index chains of an unpainted hand scan. */
+  indexLengthScale: optional(numRange(0.5, 1.5)),
   /** Blend the skin weights across seams that tear in floor poses (infected crowd bodies, infected-floor-mocap D6). */
   smoothSeams: optional(bool),
   /** A creature profile the body is prepared and driven with (`blade`: data/creatures/blade/creature.json, openspec rig-necromorph). */
@@ -80,6 +82,7 @@ export function prepareOptionsFor(def: BodyModelDef): PrepareOptions {
   const out: PrepareOptions = {};
   if (def.sickTint !== undefined) out.sickTint = def.sickTint;
   if (def.handRig) out.detailHands = true;
+  if (def.indexLengthScale !== undefined) out.indexLengthScale = def.indexLengthScale;
   if (def.smoothSeams) out.smoothSeams = true;
   if (def.dropMaterials?.length) out.dropMaterials = def.dropMaterials;
   if (def.rig === 'blade') {

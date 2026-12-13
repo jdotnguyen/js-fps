@@ -56,6 +56,8 @@ export interface PrepareOptions {
   sickTint?: number;
   /** Preserve individual finger and forearm-twist bones for biomechanical hand physics. Default false. */
   detailHands?: boolean;
+  /** Scale the two offsets after the index knuckle together with their skin at bind time. */
+  indexLengthScale?: number;
   /** A creature's extra bones (openspec rig-necromorph, design D3). */
   creature?: CreatureRigOptions;
   /**
@@ -1283,9 +1285,30 @@ export function* prepareBodyModelSteps(root: THREE.Object3D, opts: PrepareOption
         }
         for (const [node, share] of next) node.share = share;
       }
+      // Keep the original scan for the nearest-segment search above. Translate the skin
+      // by the same weighted joint shifts as the fitted rig, preserving fingertip width.
+      const shifts = new Map<number, THREE.Vector3>();
+      const scale = opts.indexLengthScale ?? 1;
+      if (scale !== 1) {
+        for (const seg of segs) {
+          if (seg.finger !== 'index' || seg.phalanx === 1) continue;
+          const bone = bySlot.get(seg.slot)!;
+          shifts.set(seg.slot, seg.a.clone().sub(seg.knuckle).multiplyScalar(scale - 1));
+          bone.offset = new THREE.Vector3(...bone.offset).multiplyScalar(scale).toArray();
+        }
+      }
       for (const node of nodes.values()) {
         if (due()) yield* pause();
         if (!node.free) continue;
+        // The unpainted scan (Giles) has webbing between the index and middle fingers.
+        // Smoothing alone lets the curled middle finger pull the extended index into a thin
+        // kink. Keep the web soft, then give the index back its own strip towards the tip.
+        const index = node.share.get('index') ?? 0;
+        const restore = shifts.size ? 0.7 * THREE.MathUtils.smoothstep(index, 0.25, 0.72) : 0;
+        if (restore > 0) {
+          for (const [owner, share] of node.share) node.share.set(owner, share * (1 - restore));
+          node.share.set('index', index * (1 - restore) + restore);
+        }
         const mix = new Map<number, number>();
         for (const [o, k] of node.share) {
           // A finger with no segment in reach of this vertex lends the hand's profile.
@@ -1295,7 +1318,14 @@ export function* prepareBodyModelSteps(root: THREE.Object3D, opts: PrepareOption
         const kept = [...mix.entries()].filter(([, w]) => w > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 4);
         const total = kept.reduce((acc, [, w]) => acc + w, 0);
         if (total <= 0) continue;
-        for (const v of node.verts) v.joints = kept.map(([slot, w]) => [slot, w / total] as [number, number]);
+        for (const v of node.verts) {
+          v.joints = kept.map(([slot, w]) => [slot, w / total] as [number, number]);
+          if (!shifts.size) continue;
+          for (const [slot, weight] of v.joints) {
+            const shift = shifts.get(slot);
+            if (shift) v.p.addScaledVector(shift, weight);
+          }
+        }
       }
     }
   }

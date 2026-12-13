@@ -33,7 +33,8 @@ import { footprintOf } from './separation.ts';
 import { heldGripFor, type HeldGrip, type SolvedItem } from './heldGrip.ts';
 import { ManualCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import { contactBodies, type ContactSample } from '../render/contactShadows.ts';
-import { HELD_GRIP_RADIUS, heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
+import { gripFrameFor, HELD_GRIP_RADIUS, heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
+import { isCarryPose, PistolSupport } from './pistolSupport.ts';
 import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP, ARM_AIM_EASE, MUZZLE_FLASH_TIME, pistolParts, SLIDE_CYCLE, slideOffset, type HeldPistolParts } from './squadPistol.ts';
 import { settleUprightTurn, Spring1D, stepUprightTurn, type UprightTurnState } from './springs.ts';
 import { CRAWL_TURN, DRAG_TURN, newTurnState, settleTurn, stepTurn, type TurnState } from './turning.ts';
@@ -315,6 +316,7 @@ export class Humanoid {
   private readonly extras = new Map<ExtraBone, THREE.Bone>();
   private readonly animator: Animator;
   private readonly handPhysics: HandPhysicsSolver;
+  private readonly pistolSupport: PistolSupport | null;
   private readonly limbContact = new LimbContactSolver();
   private readonly capsules: CapsuleBinding[] = [];
   private readonly detached = new Set<JointName>();
@@ -426,6 +428,8 @@ export class Humanoid {
     // Hold the character's clip pack while this body exists (released in dispose).
     if (spec.profile && hasMocapPack(spec.profile)) this.holdMocapPack(spec.profile);
     this.handPhysics = new HandPhysicsSolver(spec.seed, this.geo.handBones ?? [], this.extras, this.animator.motion.hands);
+    const palm = spec.profile === 'giles' ? gripFrameFor(this.geo.handBones, 0, 'L') : null;
+    this.pistolSupport = palm ? new PistolSupport(palm) : null;
     this.applyBoneScales();
     this.group.updateMatrixWorld(true);
     this.prevWorldPos.copy(this.group.position);
@@ -1236,6 +1240,7 @@ export class Humanoid {
     this.footIk.reset();
     this.limbContact.reset();
     this.handPhysics.reset();
+    this.pistolSupport?.reset();
     this.resetFootsteps();
     this.group.rotation.y = h;
   }
@@ -1890,6 +1895,9 @@ export class Humanoid {
       // The blade creature's 1.1 m forearms and blades are posed clear of its body; the human contact solve would push them
       // off its torso hulls and flatten every raised pose (rig-necromorph design, risks).
       !this.blade;
+    const supportBlocked = !!(ikTargetL || ikTargetR || this.reacting || this.latchReach || this.latchW > 0 || this.kill || this.floorFix || this.transformAnim);
+    const supportAvailable = !!this.pistolSupport && uprightAlive && !this.armUnavailable('L') && !this.armUnavailable('R');
+    const supportLeft = supportAvailable && !supportBlocked && !!this.pistol && isCarryPose(this.poseName);
     this.limbContact.solve({
       group: this.group,
       bones: this.bones,
@@ -1899,13 +1907,14 @@ export class Humanoid {
       scaleY: this.geo.scale.y,
       attachedL: !this.bladeArm && this.limbAttached('L', true) && !this.animator.limp.has(JOINT_INDEX.hand_L),
       attachedR: this.limbAttached('R', true) && !this.animator.limp.has(JOINT_INDEX.hand_R),
-      skipL: ikTargetL !== null,
+      skipL: ikTargetL !== null || supportLeft,
       skipR: ikTargetR !== null,
       enabled: handContactEligible,
       dt,
       keepElbows: this.animator.armsPlaced,
     });
     this.handPhysics.update({
+      supportLeft,
       group: this.group,
       bones: this.bones,
       dt,
@@ -1942,8 +1951,25 @@ export class Humanoid {
     this.updateLatchReach(dt);
     this.levelHeldMug(dt);
     this.aimHeldPistol(dt);
+    this.pistolSupport?.update({
+      profile: this.spec.profile,
+      pose: this.animator.poseName,
+      available: supportAvailable,
+      blocked: supportBlocked,
+      grip: this.pistol?.grip ?? null,
+      dt,
+      upper: this.bones.upperArm_L,
+      fore: this.bones.foreArm_L,
+      hand: this.bones.hand_L,
+    });
     this.updateSlide(dt);
     this.updateFootsteps(dt);
+  }
+
+  private armUnavailable(side: Side): boolean {
+    const limp = this.animator.limp;
+    return !this.limbAttached(side, true) || limp.has(JOINT_INDEX[`hand_${side}`]) ||
+      limp.has(JOINT_INDEX[`foreArm_${side}`]) || limp.has(JOINT_INDEX[`upperArm_${side}`]);
   }
 
   /** Where a held pistol points (world; squad-sidearms D3): the target's aim point, or null to leave the clip's arm alone. */
@@ -1986,7 +2012,7 @@ export class Humanoid {
     this.aimSwingAngle = 0;
     this.armSwingAngle = 0;
     const parts = this.pistol;
-    const limpR = !this.limbAttached('R', true) || this.animator.limp.has(JOINT_INDEX.hand_R) || this.animator.limp.has(JOINT_INDEX.foreArm_R) || this.animator.limp.has(JOINT_INDEX.upperArm_R);
+    const limpR = this.armUnavailable('R');
     const target = this.aimTarget;
     if (!parts || !target || this.state !== 'alive' || limpR) {
       this.aimWeight = 0;
@@ -2916,8 +2942,8 @@ export class Humanoid {
     if (loc.mode === 'crawl') pose = 'crawl';
     else if (loc.mode === 'drag') pose = 'dragging';
     else if (loc.blind) pose = 'blindFlail';
-    // The aim pose and Giles's reload (squad-gun-discipline D4) keep their arms on the move; the legs still walk.
-    else if (this.spec.role === 'npc' && this.idlePose !== 'aim_pistol' && !this.idlePose.startsWith('reload_pistol') && this.speed > (this.idlePose === 'idle' ? 0.05 : 0.35)) pose = 'walk';
+    // The drawn poses and reload keep the arm overlay while the legs walk.
+    else if (this.spec.role === 'npc' && heldItemFor(this.idlePose) !== 'pistol' && this.speed > (this.idlePose === 'idle' ? 0.05 : 0.35)) pose = 'walk';
     else if (this.spec.role === 'enemy') pose = this.spec.pose ?? 'shamble';
     if (this.carried) pose = this.carried;
     if (this.kill) pose = this.idlePose; // a kill stagger keeps its authored upper body; the legs still step

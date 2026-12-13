@@ -142,6 +142,10 @@ const MOCAP_LOCO_POSES = new Set<string>(['idle', 'walk']);
 
 type StandingOverlayKind = 'arms' | 'head' | 'idle';
 
+function pistolOverlay(name: string): boolean {
+  return name === 'giles_idle_pistol' || name.startsWith('reload_pistol_');
+}
+
 const STANDING_ARMS_OVERLAY: ReadonlySet<string> = new Set([
   'offer_mug',
   // An open hand held out, asking for something or holding out what has no model (ep02-josh-arrival D6).
@@ -878,6 +882,13 @@ export class Animator {
       this.blendDur = 0;
       return;
     }
+    // Giles switches between a captured upper body and authored arms over locomotion.
+    // Cross-fade those two results directly, without exposing the walk's arm swing.
+    if ((this.to.name === 'aim_pistol' && pistolOverlay(name)) || (name === 'aim_pistol' && pistolOverlay(this.to.name))) {
+      this.fadeFromCurrent(blend);
+      this.overlayW = name === 'aim_pistol' ? 0 : 1;
+      copyPose(target, this.current);
+    }
     this.startBlend(target, blend);
   }
 
@@ -1065,7 +1076,8 @@ export class Animator {
     if (this.fadeT > 0) {
       this.fadeT = Math.max(0, this.fadeT - dt);
       const k = 1 - this.fadeT / this.fadeLen;
-      blendPose(this.fadeFrom, this.finalPose, k * k * (3 - 2 * k), this.finalPose);
+      // In-place slerp must write to its first input. Three copies it over the output before reading the second.
+      blendPose(this.finalPose, this.fadeFrom, 1 - k * k * (3 - 2 * k), this.finalPose);
     }
     if (this.layerTo) this.applyLayer(dt);
     this.applyGuard(dt);
@@ -1875,9 +1887,7 @@ export class Animator {
   setMotion(motion: ResolvedMotion, blend = 0): void {
     if (blend > 0 && this.motion) {
       // Cross-fade from the pose as it is now, so switching clips (a scene variant starting or ending) never pops.
-      copyPose(this.finalPose, this.fadeFrom);
-      this.fadeT = blend;
-      this.fadeLen = blend;
+      this.fadeFromCurrent(blend);
     }
     this.motion = motion;
     this.motions = locomotionSet(motion);
@@ -1887,6 +1897,12 @@ export class Animator {
     const vary = motion.isDefault ? 1 : 0;
     this.tempo = motion.style.tempo * (1 + vary * 0.08 * Math.sin(this.noiseSeed * 12.9898 + 1.3));
     this.posture = motion.style.posture + vary * 0.15 * Math.sin(this.noiseSeed * 78.233 + 0.7);
+  }
+
+  private fadeFromCurrent(blend: number): void {
+    copyPose(this.finalPose, this.fadeFrom);
+    this.fadeT = blend;
+    this.fadeLen = blend;
   }
 
   private readonly fadeFrom = emptyPose('fade');

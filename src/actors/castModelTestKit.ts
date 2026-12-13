@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type * as THREE from 'three';
 import { prepareBodyModel, type PreparedBodyModel } from './bodyModel.ts';
-import type { BodyModelLibrary } from './bodyModelLibrary.ts';
+import { prepareOptionsFor, validateBodyModelTable, type BodyModelLibrary } from './bodyModelLibrary.ts';
+import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 
 /**
  * Test helpers: load the main cast's GLBs headless (textures stripped, since Node has no image decoder) and prepare them with
@@ -51,8 +52,7 @@ export async function loadWithoutTextures(url: URL): Promise<THREE.Group> {
 
 export type MainCastModel = 'mechanic' | 'doctor' | 'priya' | 'hale' | 'office_3' | 'bram' | 'heins' | 'ruiz' | 'sung';
 
-/** Models prepared without the detail hand rig (no handRig in the body model). */
-const NO_HAND_RIG: ReadonlySet<MainCastModel> = new Set(['ruiz', 'sung']);
+const models = validateBodyModelTable(bodyModelsJson, 'data/bodyModelFiles.ts');
 
 const modelCache = new Map<string, PreparedBodyModel>();
 
@@ -60,8 +60,9 @@ const modelCache = new Map<string, PreparedBodyModel>();
 export async function loadMainCast(id: MainCastModel): Promise<PreparedBodyModel> {
   let m = modelCache.get(id);
   if (!m) {
-    const url = new URL(`../../public/assets/models/${id.startsWith('office') ? 'crew' : 'squad'}/${id}.glb`, import.meta.url);
-    m = prepareBodyModel(await loadWithoutTextures(url), { detailHands: !NO_HAND_RIG.has(id) });
+    const def = models[id === 'office_3' ? 'office3' : id]!;
+    const url = new URL(`../../public/${def.url}`, import.meta.url);
+    m = prepareBodyModel(await loadWithoutTextures(url), prepareOptionsFor(def));
     modelCache.set(id, m);
   }
   return m;

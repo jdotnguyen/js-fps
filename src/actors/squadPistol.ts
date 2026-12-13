@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * The squad sidearm (squad-sidearms): an H&K USP held in Giles's and Okafor's right hand while they aim. The model is
+ * The squad sidearm (squad-sidearms) follows Giles's right hand through drawn idle, aim and reload. The model is
  * `public/assets/models/weapons/squad_pistol.glb`, written by `scripts/import-squad-pistol.mjs` (design D1): barrel along -Z,
  * up +Y, right +X, the origin at the grip marker, with `slide` and `frame` meshes and `muzzle`, `ejectPort` and `grip` markers.
  *
@@ -24,13 +24,13 @@ export const PISTOL_MARKERS = {
 export const PISTOL_GRIP_HALF_WIDTH = 0.0175;
 
 /**
- * The gun's solid shape in the grip marker's frame (+Y up the grip axis, -Z forward, +X the right-hand side), as rounded boxes:
- * the grip below (magazine base included), the frame and slide above it (the trigger guard included; tall, since the slide rises
- * toward the muzzle in this tilted frame), measured from the model's vertices.
+ * Rounded boxes measured on the mesh. The grip uses marker space. The upper contour and the narrower
+ * loop below it use model space so the empty wedge under the tilted mesh stays empty.
  */
 export const PISTOL_SHAPE = {
   grip: { centre: new THREE.Vector3(0, -0.015, -0.0035), half: new THREE.Vector3(0.013, 0.043, 0.0285), round: 0.008 },
-  upper: { centre: new THREE.Vector3(0, 0.0805, -0.057), half: new THREE.Vector3(0.016, 0.0545, 0.113), round: 0.004 },
+  upper: { centre: new THREE.Vector3(0, 0.070, -0.055), half: new THREE.Vector3(0.013, 0.022, 0.099), round: 0.003 },
+  loop: { centre: new THREE.Vector3(0, 0.032, -0.060), half: new THREE.Vector3(0.009, 0.017, 0.031), round: 0.004 },
   /** The trigger guard's loop, in front of the grip's top: the palm stays out of it. */
   triggerGuard: new THREE.Box3(new THREE.Vector3(-0.014, 0.02, -0.085), new THREE.Vector3(0.014, 0.045, -0.028)),
 } as const;
@@ -52,9 +52,12 @@ export function roundBoxDistance(p: THREE.Vector3, box: { centre: THREE.Vector3;
   return outside + Math.min(Math.max(qx, qy, qz), 0) - box.round;
 }
 
+const modelPoint = new THREE.Vector3();
+
 /** Signed distance (m) from a grip-frame point to the gun's solid (negative inside). */
 export function pistolDistance(p: THREE.Vector3): number {
-  return Math.min(roundBoxDistance(p, PISTOL_SHAPE.grip), roundBoxDistance(p, PISTOL_SHAPE.upper));
+  modelPoint.copy(p).applyQuaternion(PISTOL_MARKERS.gripRotation);
+  return Math.min(roundBoxDistance(p, PISTOL_SHAPE.grip), roundBoxDistance(modelPoint, PISTOL_SHAPE.upper), roundBoxDistance(modelPoint, PISTOL_SHAPE.loop));
 }
 
 // ------------------------------------------------------------------ slide kick (design D4)

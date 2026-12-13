@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FINGER_MAX_CURL, FINGER_NAMES, MAX_SPLAY, shapeSplay, THUMB_MAX_CURL, THUMB_MAX_SPLAY, type FingerBoneDef, type FingerName, type HandDetailBone } from './handPhysics.ts';
 import { gripFrameFor, mugRotation, MUG_SHAPE, pistolGripFrameFor, pistolRotation, wandGripFrameFor, wandRotation, WAND_SHAPE, type GripFrame } from './heldProps.ts';
-import { pistolDistance } from './squadPistol.ts';
+import { PISTOL_SHAPE, pistolDistance } from './squadPistol.ts';
 
 /** Items whose wrap is solved against their shape: mug, pistol, and scanning wand. */
 export type SolvedItem = 'mug' | 'pistol' | 'wand';
@@ -258,6 +258,26 @@ function wrapFinger(chain: Phalanx[], splay: number, inv: THREE.Matrix4, maxes: 
   return [angles[0]!, angles[1]!, angles[2]!];
 }
 
+/** A straight finger can clear the entire proxy while pointing into empty space.
+ * Unwind the rig's resting curl, then fit the whole index along the visible side once per rig. */
+function fitPistolIndex(chain: Phalanx[], inv: THREE.Matrix4, clearance: Clearance) {
+  const angles: [number, number, number] = [0, -Math.min(0.25, chain[1]!.def.restCurl), 0];
+  let best: { angles: [number, number, number]; splay: number; score: number } | undefined;
+  for (let sp = 0; sp <= 0.72; sp += 0.025) {
+    for (let bend = -0.25; bend <= STRAIGHT_INDEX[0] + 1e-6; bend += 0.01) {
+      angles[0] = bend;
+      const pts = chainPoints(chain, angles, sp);
+      if (chainClearance(pts, 0, inv, clearance) < -0.0001) continue;
+      const tip = pts[3]!.applyMatrix4(inv);
+      // Reject fits that curl under the contour instead of resting alongside it.
+      if (tip.x < PISTOL_SHAPE.upper.half.x + PISTOL_SHAPE.upper.round + WRAP_FINGER_HALF) continue;
+      const score = clearance(tip) + clearance(pts[2]!.applyMatrix4(inv)) + clearance(pts[1]!.applyMatrix4(inv));
+      if (!best || score < best.score) best = { angles: [...angles], splay: sp, score };
+    }
+  }
+  return best;
+}
+
 /** Angle (radians, about the mug's axis) of a mug-local point, measured in the mug's XZ plane. */
 const aroundAxis = (p: THREE.Vector3): number => Math.atan2(p.z, p.x);
 
@@ -290,8 +310,10 @@ export function solveHeldGrip(handBones: readonly HandDetailBone[] | undefined, 
     for (let fi = 1; fi < 5; fi++) {
       const f = FINGER_NAMES[fi]!;
       const sp = (cupSplay[fi] ?? 0) * MAX_SPLAY;
-      contact[f] = wrapFinger(chains.get(f)!, sp, inv, shape.maxCurl?.[f] ?? FINGER_MAX_CURL, clearance, shape.minCurl);
-      splay[f] = sp;
+      const chain = chains.get(f)!;
+      const fit = f === 'index' && shape === HELD_SHAPES.pistol ? fitPistolIndex(chain, inv, clearance) : null;
+      contact[f] = fit?.angles ?? wrapFinger(chain, sp, inv, shape.maxCurl?.[f] ?? FINGER_MAX_CURL, clearance, shape.minCurl);
+      splay[f] = fit?.splay ?? sp;
       if (f === 'middle') {
         const pts = chainPoints(chains.get(f)!, contact[f], sp);
         fingerSide = sideOf(pts[pts.length - 1]!.clone().applyMatrix4(inv)) || 1;

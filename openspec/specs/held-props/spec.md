@@ -85,24 +85,41 @@ A held mug's handle SHALL point out of the hand through the opening between the 
 - **WHEN** a character holds a mug in any mug pose
 - **THEN** the handle is on the side of the mug away from the palm and is not covered by the fingers
 
-### Requirement: A squad mate's pistol shows only while aiming
-Giles SHALL hold a pistol in the right hand while in the aim pose (`aim_pistol`), and SHALL show no pistol in any other pose. During his reload he SHALL keep the pistol in hand. The pistol SHALL appear once the blend into the aim pose is at least half done, and disappear once the blend out of it is at least half done. It SHALL never show at the same time as a mug or the scanning wand. Okafor is unarmed (squad-sidearm) and SHALL never show a pistol in game.
+### Requirement: Giles keeps the prop visible across drawn poses
+Giles SHALL show the pistol in his right hand during drawn idle, aim and reload, including blends between them. It SHALL appear or disappear at the midpoint of a blend into or out of this set. It SHALL never appear together with a mug or scanning wand. Okafor SHALL remain unarmed in game.
 
 #### Scenario: Raising the gun
-- **WHEN** Giles goes from idle into the aim pose because an infected appears
-- **THEN** the pistol is in his right hand by the time the aim pose is reached
+- **WHEN** Giles blends from empty-handed idle to aim
+- **THEN** the prop appears at the midpoint and remains visible through the rest of the blend
+
+#### Scenario: Lowered carry and reload
+- **WHEN** Giles moves from aim through reload and returns to drawn idle
+- **THEN** the same prop remains visible in his right hand throughout
 
 #### Scenario: Back to work
-- **WHEN** combat ends and Giles blends from the aim pose back to idle
-- **THEN** the pistol is gone from his hand by the end of the blend
+- **WHEN** Giles leaves a drawn pose for empty-handed idle or panel work
+- **THEN** the prop disappears at the blend midpoint
 
 #### Scenario: Coffee in hand
-- **WHEN** Giles is in a mug pose
-- **THEN** he holds the mug and no pistol
+- **WHEN** Giles changes from a drawn pose to a mug or wand pose
+- **THEN** the two props are never visible together
 
 #### Scenario: Okafor in a fight
-- **WHEN** Okafor stands braced while Giles fires at an infected
+- **WHEN** Okafor stands braced while Giles engages an infected
 - **THEN** Okafor's hands hold no pistol
+
+### Requirement: Giles's right fingers follow the visible prop
+In lowered and raised two-handed poses, Giles's extended right index finger SHALL follow the visible contour of the prop without a conspicuous gap or clipping. It SHALL retain its natural thickness and length as the other fingers curl. The remaining fingers SHALL retain their existing wrap and the palm SHALL stay seated as his arms move.
+
+#### Scenario: Close-up of lowered carry
+- **WHEN** the reviewer looks down at Giles's hands and then from either side in Episode 1 at `jump=r06` before the panel approach
+- **THEN** the extended finger follows the prop silhouette without hanging below it and no finger emerges through the mesh
+- **AND** the index has a continuous outline from knuckle to fingertip, with no sharp kink or stretched web between the fingers
+
+#### Scenario: Raised pose in motion
+- **WHEN** the reviewer steps through Giles's aim loop in `/sandbox/cast-motion.html` with hand detail enabled
+- **THEN** the index stays aligned as the wrist moves and the other fingers stay wrapped without visible sliding
+- **AND** the middle finger's curl does not pull the index finger into a thin or elongated shape
 
 ### Requirement: The pistol sits in each mate's own grip
 The held pistol's grip SHALL sit in the palm of the body holding it, with the fingers wrapped round the grip, wherever that rig's palm and knuckles are. It SHALL fit both bodies without per-character tuning. No finger SHALL pass more than 3 mm into the grip. The trigger guard SHALL stay clear of the palm.

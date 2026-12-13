@@ -7,6 +7,7 @@
     "resident": true,
     "sickTint": 0.3,
     "handRig": true,
+    "indexLengthScale": 0.82,
     "credit": {
       "title": "Mechanic 1",
       "author": "SidewalkNZ",
