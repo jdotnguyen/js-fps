@@ -112,10 +112,10 @@ import { slamKick } from './slamKick.ts';
 import { EARSHOT_LEVEL, throughWallVoice, voiceAudibility, wallOccluder } from '../audio/occlusion.ts';
 import { loadPhysics } from '../physics/load.ts';
 import { anyPhysics, resolvePhysicsSwitches } from '../physics/switches.ts';
+import { CreatureRagdoll } from '../physics/creatureRagdoll.ts';
 import { PhysicsWorld } from '../physics/world.ts';
 import { physicsDebris, type PhysicsDebrisBackend } from '../physics/debris.ts';
 import { BodyPusher, PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
-import { CreatureRagdoll } from '../physics/creatureRagdoll.ts';
 import type { FreightThrows } from '../world/setpieces/freight/freightThrows.ts';
 import type {} from '../world/setpieces/freightStorage.ts';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
@@ -3495,6 +3495,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         audio.loadSamples({ names: ['coldOpenStatic', 'metalKnock', 'floodDoorSlam', 'squadPistolShot', 'signalsPowerUp', 'signalsHaleLock', 'signalsDeadButton'], concurrency: 2 }),
       ]);
     }
+    // A direct Freight start can hit the shutter before idle decoding reaches Josh.
+    if (freightOn && launch.debug.enabled && new URLSearchParams(location.search).get('jump')?.startsWith('freight_')) {
+      await voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('freight_') || l.id.startsWith('pa_freight_')), 3);
+    }
     if (loadedCreature) {
       scene.add(loadedCreature.root);
       // Its footfalls and knuckle thuds (openspec juggernaut-walk-and-roar D6, D8), heard through the CCTV feed like its roars.
@@ -3864,6 +3868,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               hud.setFade(0, 0.4);
               Object.assign(game.flags, base);
               delete game.flags['freight_blackout'];
+              delete game.flags['freight_sweep'];
               delete game.flags['freight_hoist_parked'];
               delete game.flags['freight_grille_open'];
               delete game.flags['freight_escaped'];
@@ -3888,7 +3893,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                 }
               } else {
                 for (const f of WING_ARRIVAL_FLAGS) game.flags[f] = true;
-              delete game.flags['freight_sweep'];
                 if (freight) Object.assign(game.flags, freight.flags);
                 else for (const id of WING_DOORS) level!.setDoor(id, 'open');
               }
@@ -4292,6 +4296,24 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             shown: game.mode !== 'title' && player.alive && player.atFullHeight && !coverView && !releaseCollapseFrame && !(chemOperate?.active ?? false),
           });
         }
+        if (coverView && !game.flying) {
+          // Ease from the actual point and stance where Josh found cover.
+          const { at, look, entry } = coverView;
+          player.body.x = THREE.MathUtils.lerp(coverStart.x, at.x, entry);
+          player.body.z = THREE.MathUtils.lerp(coverStart.z, at.z, entry);
+          const eyeY = THREE.MathUtils.lerp(coverStart.y, at.y, entry);
+          const dx = look.x - player.body.x, dz = look.z - player.body.z;
+          const blend = 1 - Math.exp(-5 * entry * sceneDt);
+          const turn = Math.atan2(-dx, -dz) - player.yaw;
+          const maxTurn = 1.4 * sceneDt;
+          player.yaw += THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * blend, -maxTurn, maxTurn);
+          player.pitch += (Math.atan2(look.y - eyeY, Math.hypot(dx, dz)) - player.pitch) * blend;
+          const bob = settings.get().reducedMotion ? null : coverView;
+          const sway = bob?.sway ?? 0;
+          camera.position.set(player.body.x + Math.cos(player.yaw) * sway,
+            eyeY + (bob?.rise ?? 0), player.body.z - Math.sin(player.yaw) * sway);
+          camera.rotation.set(player.pitch, player.yaw, bob?.roll ?? 0);
+        }
         if (freightCam && !game.flying) {
           const dx = freightCam.lookAt.x - freightCam.at.x;
           const dy = freightCam.lookAt.y - freightCam.at.y;
@@ -4317,24 +4339,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (fovWant !== settings.get().fov) freightFovOn = true;
         if (freightFovOn) {
           const k = Math.min(1, 1 - Math.exp(-2.2 * Math.max(sceneDt, 1 / 60)));
-        if (coverView && !game.flying) {
-          // Ease from the actual point and stance where Josh found cover.
-          const { at, look, entry } = coverView;
-          player.body.x = THREE.MathUtils.lerp(coverStart.x, at.x, entry);
-          player.body.z = THREE.MathUtils.lerp(coverStart.z, at.z, entry);
-          const eyeY = THREE.MathUtils.lerp(coverStart.y, at.y, entry);
-          const dx = look.x - player.body.x, dz = look.z - player.body.z;
-          const blend = 1 - Math.exp(-5 * entry * sceneDt);
-          const turn = Math.atan2(-dx, -dz) - player.yaw;
-          const maxTurn = 1.4 * sceneDt;
-          player.yaw += THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * blend, -maxTurn, maxTurn);
-          player.pitch += (Math.atan2(look.y - eyeY, Math.hypot(dx, dz)) - player.pitch) * blend;
-          const bob = settings.get().reducedMotion ? null : coverView;
-          const sway = bob?.sway ?? 0;
-          camera.position.set(player.body.x + Math.cos(player.yaw) * sway,
-            eyeY + (bob?.rise ?? 0), player.body.z - Math.sin(player.yaw) * sway);
-          camera.rotation.set(player.pitch, player.yaw, bob?.roll ?? 0);
-        }
           camera.fov += (fovWant - camera.fov) * k;
           if (fovWant === settings.get().fov && Math.abs(camera.fov - fovWant) < 0.05) {
             camera.fov = fovWant;

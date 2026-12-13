@@ -153,12 +153,12 @@ export interface SetPieceRagdoll {
 export interface SetPieceInstance {
   /** The physics world is ready (or gone: null); see `SetPiecePhysics`. */
   setPhysics?(physics: SetPiecePhysics | null): void;
+  /** Ragdolls are available (or gone: null); see `SetPieceRagdolls`. */
+  setRagdolls?(ragdolls: SetPieceRagdolls | null): void;
   /** The session's people are built (or gone: null); see `SetPieceActors`. */
   setActors?(actors: SetPieceActors | null): void;
   /** The session's enemy director is ready (or gone: null); see `SetPieceEnemies`. */
   setEnemies?(enemies: SetPieceEnemies | null): void;
-  /** Ragdolls are available (or gone: null); see `SetPieceRagdolls`. */
-  setRagdolls?(ragdolls: SetPieceRagdolls | null): void;
   /** Called once imported body models finish loading, so set pieces can swap in real creature geometry. */
   setBodyModels?(models: SetPieceBodyModels): void;
   /** Creature bodies this piece lends the kill system as attackers (`NpcDirector.registerAttacker`), by kill id. */

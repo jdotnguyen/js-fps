@@ -335,3 +335,60 @@ test('breakaway_light: `hang` lowers the fixture on chains, and a bloodied break
   disposeMaterials(materials);
   disposeMergeCaches();
 });
+
+test('ocean life outside a window never swims or drifts into another room built in front of it (exterior-ocean)', () => {
+  const events = new EventBus();
+  const scene = new THREE.Scene();
+  const materials = createMaterials(8, 4);
+  const registry = new KitRegistry({ glb: {} });
+  const data = minimalLevel();
+  // 12 m of glass facing north (-Z), and a second room 4 m out from its middle cell, inside the water's 8.5 m reach.
+  data.rooms[0]!.pieces = [0, 1, 2].map((x) => ({ kit: 'wall_window', cell: [x, 0, 0] as [number, number, number], rot: 0 }));
+  data.rooms.push({ id: 'R02', name: 'Neighbour', pieces: [{ kit: 'corridor_straight', cell: [1, 0, -2], rot: 0 }] });
+  const level = new Level(data, { materials, registry, events, scene });
+  const keepOut = level.debug.rooms.find((r) => r.id === 'R02')!.cells;
+  assert.ok(keepOut.length > 0);
+  const life = level.group.getObjectByName('room:R01')!.getObjectByName('ocean-life')!;
+  const fish = life.getObjectByName('ocean-fish') as THREE.InstancedMesh;
+  const specks = life.getObjectByName('ocean-bubbles-plankton') as THREE.Points;
+  const inside = (p: THREE.Vector3): boolean => keepOut.some((b) => b.containsPoint(p));
+
+  // Every fish along its whole patrol (the shader's track: `span` along X, `ampY` up and down, 0.18 in Z, nose to tail).
+  const track = fish.geometry.getAttribute('aTrack');
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  let outside = 0;
+  assert.ok(fish.count > 0, 'some fish are left outside the glass');
+  for (let i = 0; i < fish.count; i++) {
+    fish.getMatrixAt(i, m);
+    const span = track.getX(i);
+    const amp = track.getW(i);
+    for (let s = -1; s <= 1; s += 0.05) {
+      for (const [dx, dy, dz] of [[0.16, 0, 0], [-0.27, 0, 0], [0, amp + 0.09, 0], [0, -amp - 0.07, 0], [0, 0, 0.18], [0, 0, -0.18]] as const) {
+        p.set(s * span + dx, dy, dz).applyMatrix4(m);
+        assert.ok(!inside(p), `fish ${i} swims into R02 at ${p.toArray().map((v) => v.toFixed(2)).join(', ')}`);
+      }
+    }
+    p.set(0, 0, 0).applyMatrix4(m);
+    if (p.z < -2) outside++;
+  }
+  assert.equal(outside, fish.count, 'the fish are on the water side of the glass');
+
+  // Every speck at the ends of its drift (bubbles rise half their span either way; plankton sway up to 0.45 m).
+  const pos = specks.geometry.getAttribute('position');
+  const motion = specks.geometry.getAttribute('aMotion');
+  assert.ok(pos.count > 0, 'some specks are left');
+  for (let i = 0; i < pos.count; i++) {
+    const bubble = motion.getW(i) > 0.5;
+    const reach = bubble ? [0.07, motion.getY(i) / 2, 0.07] : [0.45, 0.25, 0.2];
+    for (const sx of [-1, 0, 1]) for (const sy of [-1, 0, 1]) for (const sz of [-1, 0, 1]) {
+      p.set(pos.getX(i) + sx * reach[0]!, pos.getY(i) + sy * reach[1]!, pos.getZ(i) + sz * reach[2]!);
+      assert.ok(!inside(p), `speck ${i} drifts into R02`);
+    }
+  }
+
+  level.dispose();
+  registry.dispose();
+  disposeMaterials(materials);
+  disposeMergeCaches();
+});

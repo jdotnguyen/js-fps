@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { defineConfig, type Plugin } from 'vite';
+import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
+import { episodeCondition, scopeLevelGlob } from './scripts/episodeScope.ts';
 
 const VIRTUAL_VO_FILES = 'virtual:vo-files';
 const RESOLVED_VO_FILES = `\0${VIRTUAL_VO_FILES}`;
@@ -108,12 +109,26 @@ function chunkBudgets(limits: typeof CHUNK_LIMITS): Plugin {
   };
 }
 
+function scopedPlaytest(mode: string): Plugin | undefined {
+  if (!mode.startsWith('playtest-')) return;
+  const episode = mode.slice('playtest-'.length);
+  const condition = episodeCondition(episode);
+  return {
+    name: 'thalassa-playtest-levels',
+    enforce: 'pre',
+    config: () => ({ resolve: { conditions: [condition, ...defaultClientConditions] } }),
+    transform(source, id) {
+      if (id.endsWith('/src/app/levelFiles.ts')) return scopeLevelGlob(source, episode);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  ...(mode === 'playtest' && {
+  ...(mode.startsWith('playtest') && {
     // Also inherited by Vite preview. Chromium enforces this even if the test never installs a page stub.
     server: { headers: { 'Content-Security-Policy': 'sandbox allow-scripts allow-same-origin' } },
   }),
-  plugins: [chunkBudgets(CHUNK_LIMITS), stripArtShotPlugin(), voManifestPlugin()],
+  plugins: [scopedPlaytest(mode), chunkBudgets(CHUNK_LIMITS), stripArtShotPlugin(), voManifestPlugin()],
   optimizeDeps: {
     // Recast's `./wasm` build finds its `.wasm` with `new URL(..., import.meta.url)`; pre-bundling would move the script
     // away from the file (Vite docs: optimizeDeps.exclude), so the dev server serves it from the package as is.
@@ -130,6 +145,10 @@ export default defineConfig(({ mode }) => ({
         manualChunks(id) {
           if (id.includes('node_modules/three/build/')) {
             return 'three';
+          }
+          // Keep the ambient occlusion shaders cacheable across episode and session changes.
+          if (id.includes('node_modules/n8ao/')) {
+            return 'n8ao';
           }
           // The physics engine (adopt-physics-engine D10): its own chunk, fetched only when a physics feature is on.
           if (id.includes('node_modules/@dimforge/')) {

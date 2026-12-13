@@ -5,6 +5,10 @@
   "type": "module",
   "imports": {
     "#episode-world": {
+      "thalassa-ep01": "./src/world/episodes/ep01.ts",
+      "thalassa-ep02": "./src/world/episodes/ep02.ts",
+      "thalassa-ep03": "./src/world/episodes/ep03.ts",
+      "thalassa-ep04": "./src/world/episodes/ep04.ts",
       "default": "./src/world/episodes/all.ts"
     }
   },

@@ -13,7 +13,7 @@ Players can browse concept art by episode from the title menu, including work fo
 #### Scenario: Browsing on a fresh profile
 - **WHEN** the player opens Concept Art in the title gallery check in `docs/PLAYTEST.md`
 - **THEN** the spoiler notice and available collections appear, including Coming soon episodes
-- **AND** selecting a collection opens its first image without a radio call, slot choice or change to progress
+- **AND** selecting a collection opens its thumbnail grid without a radio call, slot choice or change to progress
 
 ### Requirement: Episode-owned catalogues
 
@@ -29,17 +29,27 @@ Each participating episode SHALL supply an ordered `conceptArt.json` alongside i
 
 ### Requirement: Pictures load on demand
 
-The title SHALL defer the gallery and its catalogues until Concept Art is chosen. Opening the list SHALL fetch only covers for previews. Full images SHALL load as they are viewed. A failed cover or image SHALL leave navigation usable.
+The title SHALL defer the gallery and its catalogues until Concept Art is chosen. Opening the list SHALL fetch only covers. Each episode grid SHALL use smaller WebP previews in `concept-art/thumbs/` with the same filename stem as the original. Full images SHALL load as they are viewed. A failed cover, preview or image SHALL leave navigation usable.
 
 #### Scenario: Opening the collection list
 - **WHEN** the title gallery check starts with an empty browser cache and the player opens Concept Art
-- **THEN** no gallery pictures load before selection and no full image loads until the player opens a collection
+- **THEN** no gallery pictures load before selection and no full image loads until the player opens an individual picture
 
 #### Scenario: Missing artwork
 - **WHEN** a cover fails to load
 - **THEN** the collection remains selectable by its text
+- **WHEN** a preview fails to load
+- **THEN** the tile still opens the picture by title
 - **WHEN** an individual image fails to load
 - **THEN** the viewer reports that the image is unavailable and the player can move to another image or go back
+
+### Requirement: Choose an individual picture
+
+Each collection SHALL show a responsive grid of titled thumbnails in catalogue order. Players SHALL be able to select a picture directly by pointer, keyboard or controller.
+
+#### Scenario: Choosing a picture
+- **WHEN** the player activates a thumbnail
+- **THEN** the captioned viewer opens that picture at its position in the collection
 
 ### Requirement: Browse and enlarge artwork
 
@@ -53,4 +63,4 @@ The viewer SHALL fit the whole image without cropping, show its title, caption a
 #### Scenario: Returning from an enlarged picture
 - **WHEN** the player changes pictures while enlarged and activates the image again or presses Escape or controller B
 - **THEN** the captioned viewer shows the current picture
-- **AND** backing out again focuses the collection that was open, and Back from the collection list returns to the title
+- **AND** backing out again focuses that picture in the grid, Back from the grid focuses its collection, and Back from the collection list returns to the title

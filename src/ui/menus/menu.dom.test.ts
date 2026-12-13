@@ -6,6 +6,7 @@ type Listener = (e: unknown) => void;
 
 class El {
   tag: string;
+  offsetTop = 0;
   className = '';
   hidden = false;
   inert = false;
@@ -252,6 +253,25 @@ test('Esc is the menu’s own: it goes back or resumes, never reaches the game, 
 
 const pad = (pressed: string[], down: string[] = []) =>
   ({ connected: true, down: new Set(down), pressed: new Set(pressed), move: { x: 0, y: 0 }, look: { x: 0, y: 0 } }) as unknown as Parameters<InstanceType<typeof Menu>['controller']>[0];
+
+test('a grid follows the current columns, including a short last row and Back', (t) => {
+  const { root, menu, pause, panel } = make(t);
+  menu.show(pause);
+  menu.push({ ...pause, gridNavigation: true });
+  const items = panel().querySelectorAll('button');
+  items[2]!.offsetTop = 100;
+  root.emit('keydown', { key: 'ArrowRight' });
+  assert.equal(doc.activeElement, items[1]);
+  menu.controller(pad([], ['Down']));
+  assert.equal(doc.activeElement, items[2]);
+  root.emit('keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement, items[3]);
+  root.emit('keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement, items[0]);
+  items[1]!.offsetTop = 50;
+  root.emit('keydown', { key: 'ArrowDown' });
+  assert.equal(doc.activeElement, items[1]);
+});
 
 test('horizontal navigation only reaches the current visible screen', (t) => {
   const { root, menu, sub, pause } = make(t);

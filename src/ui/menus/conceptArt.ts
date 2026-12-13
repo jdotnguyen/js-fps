@@ -1,4 +1,5 @@
 import type { EpisodeManifest } from '../../data/types/episode.ts';
+import { artThumbnail } from '../../data/conceptArt.ts';
 import { button, h } from '../dom.ts';
 import { episodeLabel } from './episodeScreens.ts';
 import type { Screen } from './menu.ts';
@@ -19,6 +20,7 @@ export function conceptArtScreen(episodes: readonly EpisodeManifest[]): Screen {
   return {
     title: 'Concept Art',
     variant: 'art-collections',
+    gridNavigation: true,
     subtitle: 'Some images reveal story events and alternate endings.',
     build: (menu) => episodes.map((episode) => {
       const works = catalogues[`../../data/episodes/${episode.id}/conceptArt.json`];
@@ -29,7 +31,7 @@ export function conceptArtScreen(episodes: readonly EpisodeManifest[]): Screen {
         '',
         () => {
           selected = episode.id;
-          menu.push(viewer(episode, works));
+          menu.push(collection(episode, works));
         },
         { class: 'menu-btn art-collection', autofocus: episode.id === selected },
         image,
@@ -41,11 +43,11 @@ export function conceptArtScreen(episodes: readonly EpisodeManifest[]): Screen {
   };
 }
 
-function viewer(episode: EpisodeManifest, works: Artwork[]): Screen {
+function collection(episode: EpisodeManifest, works: Artwork[]): Screen {
+  // The grid and both viewer sizes share a position, including after stepping while enlarged.
   let index = 0;
   const title = `${episodeLabel(episode)} · ${episode.title}`;
-  // Both views share the current picture. Back from the enlarged view restores the caption for that picture.
-  const screen = (expanded: boolean): Screen => {
+  const viewer = (expanded: boolean): Screen => {
     const stage = h('span', { class: 'art-stage' });
     const name = h('span', { class: 'art-name' });
     const caption = h('span', { class: 'art-caption' });
@@ -75,7 +77,7 @@ function viewer(episode: EpisodeManifest, works: Artwork[]): Screen {
         draw(0);
         const picture = button(
           '',
-          () => expanded ? menu.back() : menu.push(screen(true)),
+          () => expanded ? menu.back() : menu.push(viewer(true)),
           { class: 'art-picture', autofocus: true, 'aria-label': expanded ? 'Show captions' : 'Enlarge artwork', 'aria-describedby': 'art-image art-details' },
           stage,
         );
@@ -86,7 +88,7 @@ function viewer(episode: EpisodeManifest, works: Artwork[]): Screen {
           count,
           button('→', () => draw(1), { class: 'menu-btn', 'aria-label': 'Next image' }));
         return [
-          button('Back', () => menu.back(), { class: 'menu-btn small menu-back' }),
+          button('Gallery', () => menu.back(), { class: 'menu-btn small menu-back' }),
           picture,
           details,
           controls,
@@ -94,5 +96,30 @@ function viewer(episode: EpisodeManifest, works: Artwork[]): Screen {
       },
     };
   };
-  return screen(false);
+  return {
+    title,
+    variant: 'art-gallery',
+    gridNavigation: true,
+    build(menu) {
+      const tiles = works.map((work, i) => {
+        const image = h('img', { alt: '', decoding: 'async', loading: 'lazy' });
+        const preview = h('span', { class: 'art-preview' }, image);
+        image.addEventListener('error', () => { preview.textContent = 'Preview unavailable'; });
+        image.src = `/${artThumbnail(work.image)}`;
+        return button(
+          '',
+          () => {
+            index = i;
+            menu.push(viewer(false));
+          },
+          { class: 'menu-btn art-tile', autofocus: i === index },
+          preview,
+          h('span', { class: 'art-tile-title' },
+            h('span', { class: 'art-label', text: String(i + 1).padStart(2, '0') }),
+            work.title),
+        );
+      });
+      return [h('div', { class: 'art-tiles' }, ...tiles)];
+    },
+  };
 }

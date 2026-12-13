@@ -10,6 +10,12 @@ Check `openspec/specs/` (OpenSpec) before changing architectural decisions; it i
 
 Edit the file that owns what you are working on, so agents on different work stay out of each other's way.
 
+**Concept art.** Whenever you generate new Thalassa concept art, add it to the title menu’s Concept Art gallery in the same task, including art made during exploration or for upcoming episodes. Don’t wait for a separate request.
+
+- Save each full-size image in `public/assets/episodes/<episode>/concept-art/` and a smaller WebP preview in `thumbs/` with the same filename stem. Add `cover.webp` when starting a collection.
+- Add each piece to `src/data/episodes/<episode>/conceptArt.json` in viewing order with a `title`, `caption`, descriptive `alt` text and a unique `image` path starting with `assets/episodes/`. When revising an existing piece, update its image, preview and entry together.
+- Run `npm test -- src/data/conceptArt.test.ts` and check the new tiles and full-size images using the title gallery check in `docs/PLAYTEST.md`.
+
 | Work | Where |
 | --- | --- |
 | An episode: everything only it uses (its levels, scene sequences, dialogue, post-credits scene, objectives, readable documents (`documents.json`), overheard talk, cold open call, credits) and its manifest (number, title, status, the New Game card's description and art, starting level, cold open, title card, stock loadout) | `src/data/episodes/<episode>/` (Episode 1 is `ep01`), with `episode.json`; the New Game list is built from the manifests alone. Its card art is `public/assets/episodes/<episode>/card.webp`, captured from the game by `node scripts/capture-episode-art.mjs` at the manifest's `artShot`. Content more than one episode uses stays in the shared folders below; when a second episode starts using an episode's file, move it there. Levels are the exception: an episode's levels never move or become shared, even when a later episode plays in the same station. The later episode builds its own level in its own folder, copying any room it needs, and the earlier episode's level stays as it is, keeping its door to the new place shut as a dead end (spec `content-layout`) |
@@ -18,7 +24,7 @@ Edit the file that owns what you are working on, so agents on different work sta
 | The level: room list and order, player and squad starts, pickups, map stations, checkpoints | `src/data/episodes/<episode>/levels/<level>/level.json` |
 | A scene sequence, or a dialogue file | `src/data/episodes/<episode>/sequences/<scene>.json`, `src/data/episodes/<episode>/dialogue/<chapter>.json`. Test sequences, speakers and UI text are shared: `src/data/sequences/`, `src/data/dialogue/` |
 | An episode's credits: headline cards, the credit roll, its post-credits scene. Third-party assets are also recorded in `CREDITS.md` (a test checks the two agree) | `src/data/episodes/<episode>/credits.json` |
-| Code that belongs to one scene of a level (the Lab B floor breaking), not a mechanism any room can use | `src/world/setpieces/<name>.ts`, listed in `index.ts` there. `src/world/level.ts` names no room or scene (a test checks) |
+| Episode-specific kit pieces and set pieces | Register them in `src/world/episodes/epNN.ts`. Keep scene entry points in `src/world/setpieces/<name>.ts` and helpers in subfolders. Put kit definitions needed by multiple episodes in `src/world/kit/shared.ts`. Keep episode imports out of shared kit files, `registry.ts` and `level.ts`. For a new episode add its world entry to `src/world/episodes/all.ts` and the `#episode-world` conditions in `package.json`. |
 | A post-credits scene: its staging, shots, camera and focus keys, lines and cues | `src/data/episodes/<episode>/cinematic/<scene>.json`; its module (renderer, stage, timeline, audio) in `src/cinematic/` |
 | A named character: body model, own poses, motion profile, motion-capture pack (written by `scripts/bake-mocap.mjs`) | `src/data/cast/<name>/`: `body.json`, `poses.json`, `motion.json`, `mocap.json`, each where the character has one |
 | A creature: profile and poses (`docs/blade-creature.md`, `docs/creature-rig.md`) | `src/data/creatures/<id>/`: `creature.json`, `poses.json` |
@@ -41,14 +47,15 @@ Use Node.js 22.6 or later for the test runner.
 - `npm test` runs the colocated unit tests, at most 4 files at a time (`TEST_CONCURRENCY` changes that). `npm test -- <file>` runs only the files given.
 - `npm run build` type-checks and bundles the game into `dist/`.
 - `npm run preview` serves the production build locally.
-- `npm run playtest:serve` builds and serves a private copy for browser testing (see Shared Machine).
+- `npm run playtest:serve -- ep04` builds a private copy for one episode. Use `npm run playtest:serve` for the full campaign.
 
 ## Shared Machine
 
 Several agents often work in this repository on one PC at the same time, and on 2026-11-20 they filled its RAM. Node.js alone reached about 25 GB. Keep your footprint small:
 
 - Browser-test your own copy of the game, never a shared dev server, which reloads every page whenever any agent saves a file. Ports 5173 and 4300 are the player's.
-- Run `npm run playtest:serve` in the background and wait for the URL it prints (ports 4180-4183). It serves a production build of the current tree, where `?debug`, `?slot=scratch` and `?memprobe` work. A failed build may be another agent's half-saved file, so retry.
+- For single-episode work, run `npm run playtest:serve -- ep04` (substitute your episode) in the background and wait for the scratch URL it prints (ports 4180-4183). Append `&jump=ud_operations` or another jump. Run focused tests with `npm test -- ep04 src/game/upperDeck.test.ts`. These commands select only that episode's registered pieces and scenes plus shared ones. The scoped build includes only its level folders and shared fixtures. Shared code, manifests and other common data can still affect every build.
+- Use the unscoped `npm run playtest:serve` for title, cross-episode and campaign checks. Plain `npm test`, `npm run typecheck` and `npm run build` keep checking the whole project.
 - That copy is frozen: after changing source or assets, stop it and run it again.
 - Stop your own server when done with `npm run playtest:serve -- stop <port>`; it also stops itself after 30 minutes. With all four slots busy it waits for one. Don't start another kind of server to get around the wait.
 - The build leaves out the sandbox pages (`sandbox/*.html`, `voices.html`) and can't serve `/src/...` imports. Only for those, run your own dev server (`npx vite --mode playtest --port 5200`, use the URL it prints), keep it from reloading your page (in an init script, stub `WebSocket` connections whose protocol includes `vite`), and stop it when done.

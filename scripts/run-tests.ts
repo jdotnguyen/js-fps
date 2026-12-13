@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { episodeCondition } from './episodeScope.ts';
 
 export const DEFAULT_TEST_CONCURRENCY = 4;
 export const DEFAULT_TEST_GLOBS: readonly string[] = ['src/**/*.test.ts', 'scripts/**/*.test.ts'];
@@ -28,7 +29,11 @@ export const TEST_SETUP = new URL('./test-setup.ts', import.meta.url).href;
 
 /** Arguments for `node`: run the given files (or the whole suite) with the concurrency cap, after the test preload. */
 export function testArgs(files: readonly string[], concurrency: number): string[] {
-  return ['--experimental-strip-types', `--import=${TEST_SETUP}`, '--test', `--test-concurrency=${concurrency}`, ...(files.length > 0 ? files : DEFAULT_TEST_GLOBS)];
+  const scoped = files[0] && /^ep\d+$/i.test(files[0]);
+  const condition = scoped ? ['--conditions=' + episodeCondition(files[0]!)] : [];
+  const targets = scoped ? files.slice(1) : files;
+  if (scoped && !targets.length) throw new Error('An episode test run needs explicit test files. Use npm test for the full suite.');
+  return [...condition, '--experimental-strip-types', `--import=${TEST_SETUP}`, '--test', `--test-concurrency=${concurrency}`, ...(targets.length > 0 ? targets : DEFAULT_TEST_GLOBS)];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

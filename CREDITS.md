@@ -4,6 +4,10 @@ Third-party assets in this project, with their licences. Add one entry per asset
 
 The Concept Art gallery uses renders of SidewalkNZ’s Mechanic 1 and BrushDip’s Doctor as character references for AI-generated illustrations of Giles and Okafor in Episodes 3 and 6. Their model credits and licences follow below.
 
+## Episode 6 character study
+
+The standalone Shaw V2 preview uses parts of [JUMPSUIT Low Poly](https://sketchfab.com/3d-models/jumpsuit-low-poly-ddbd830d325b40ceb3829149de146d63) by DanlyVostok and [Firefighter](https://sketchfab.com/3d-models/firefighter-free-download-042691a0afb8497798bc50174f633e68) by Jakob Scheidt, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The study adapts the jumpsuit, gloves, boots and rig, fits selected belt, pouch and breathing equipment parts, and changes textures and markings. The game does not load this preview.
+
 ## 3D models
 
 | Asset | Author | Source | Licence | Used as |
@@ -94,6 +98,8 @@ All CC0 (public domain, no credit required) except where marked; listed so the s
 | Rubber001 | [ambientCG](https://ambientcg.com) | CC0 | rubber |
 | Tiles132B, 133B, 133D, 136B | [ambientCG](https://ambientcg.com) | CC0 | tileWashroom, labTile, tileBroken, tileWall |
 | MetalPlates001, MetalPlates014, Metal009 | [ambientCG](https://ambientcg.com) | CC0 | boltPanel, hullPlate, steelBrushed |
+| Metal038 | [ambientCG](https://ambientcg.com/view?id=Metal038) | CC0 | steelScratched (held examine objects) |
+| Metal050C | [ambientCG](https://ambientcg.com/view?id=Metal050C) | CC0 | aluminiumScratched (held examine objects) |
 | CorrugatedSteel005, SheetMetal002, OfficeCeiling006 | [ambientCG](https://ambientcg.com) | CC0 | deckCorrugated, acousticCeiling, officeCeiling |
 | Leather018, Wood027, Carpet012 | [ambientCG](https://ambientcg.com) | CC0 | vinylPanel, woodPanel, carpet |
 | Concrete Wall 008, Brushed Concrete 2, Painted Concrete 02 | [Poly Haven](https://polyhaven.com) | CC0 | concrete, concreteFloor, concretePainted |
@@ -101,8 +107,6 @@ All CC0 (public domain, no credit required) except where marked; listed so the s
 | Biomasse (`mat_biomass` maps from "PBR material Biomasse" by Bessarabian Femboy, @vjuhandkx) | [Sketchfab](https://sketchfab.com/3d-models/pbr-material-biomasse-a3503d87b5b04649855b4e4d47761a2b) | **CC BY 4.0** (credit required; listed with the models above) | bloom |
 | Blood category (`BloodFabric01/04/07/10/13`, `BloodSpatter01–04/06`, `BloodFabricSpatter01/03/05/06`, `BloodLeak01–03`, `BloodDrop01/15/35`) | [Texture Ninja](https://texture.ninja/textures/Blood/11) | CC0 | `public/assets/textures/blood/*.webp` (dark-crimson graded WebP decals used by `blood_decal`); `smear_01`, `smear_03` and `spatter_01/03/04/05` also give the wet detail of the player's claw marks (`public/assets/textures/fx/hit-marks.webp`, cuts drawn by `scripts/hit-marks-build.ts`) |
 
-| Metal038 | [ambientCG](https://ambientcg.com/view?id=Metal038) | CC0 | steelScratched (held examine objects) |
-| Metal050C | [ambientCG](https://ambientcg.com/view?id=Metal050C) | CC0 | aluminiumScratched (held examine objects) |
 ## Audio
 
 | Asset | Author | Source | Licence | Used as |

@@ -8,14 +8,15 @@ For automated tests, run `npm run playtest:serve` and use the URL it prints. It 
 
 Open `/?slot=scratch&nosplash` on a private playtest copy with the browser cache disabled. Check the Network panel
 for `concept-art/` requests. Expect none at the title and only covers when opening **Concept Art**.
-Check the spoiler notice, then open each collection in episode order. Compare each picture and caption with
-the episode's `conceptArt.json`. Check that Giles wears navy and Okafor matches the doctor model in the lift lobby.
-Upper Deck should show the Laundry cover and four images, from Off Duty through Station Operations.
+Check the spoiler notice, then open each collection in episode order. The grid should request only `thumbs/`
+previews. Click a picture partway down the grid and check its title, position and caption against the episode's
+`conceptArt.json`. Check the Rootworks sequence and the Upper Deck route from Car B to Lift 01.
 
 At 1280×720 and a narrow viewport, check the longest captions and both Halcyon endings. Click the arrows, wrap
 with Left and Right, enlarge a picture with Enter or controller A, change pictures, then press Escape or B.
-Check that the caption matches the enlarged picture and Back focuses the same collection. Block a cover and a
-full image in turn. The collection should still open and the next working picture should still display.
+Check that the caption matches the enlarged picture and Gallery focuses its thumbnail. Move across and between
+rows with the keyboard and controller. Back should focus the same collection. Block a cover, a thumbnail and a
+full image in turn. The collection and tile should still open and the next working picture should still display.
 
 ## Episode 2 from the main menu
 

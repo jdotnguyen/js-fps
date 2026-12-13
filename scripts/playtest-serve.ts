@@ -4,6 +4,7 @@
  * and serves that instead (AGENTS.md "Shared Machine").
  *
  *   npm run playtest:serve                  build, serve on a free slot, print the URL, stop after 30 minutes
+ *   npm run playtest:serve -- ep04         only Upper Deck and the shared kit
  *   npm run playtest:serve -- stop 4180     stop the server on that port and free its slot
  *   PLAYTEST_MINUTES=60 npm run playtest:serve      a longer lifetime (PowerShell: $env:PLAYTEST_MINUTES=60)
  *
@@ -21,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { PreviewServer } from 'vite';
+import { playtestLevel } from './episodeScope.ts';
 
 export const PLAYTEST_PORTS: readonly number[] = [4180, 4181, 4182, 4183];
 export const LOCK_OFFSET = 10;
@@ -90,9 +92,10 @@ async function waitForSlot(minutes: number): Promise<Slot> {
   }
 }
 
-async function serve(): Promise<void> {
+async function serve(episode?: string): Promise<void> {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   process.chdir(root);
+  const level = episode && playtestLevel(episode);
   const minutes = playtestMinutes(process.env);
   const { port, lock } = await waitForSlot(minutes);
   // The slot owns this folder, so a copy left by a killed server is overwritten by the next one.
@@ -135,7 +138,8 @@ async function serve(): Promise<void> {
   console.log(`[playtest] building for port ${port} (stop with: npm run playtest:serve -- stop ${port})`);
   // A separate process, so the build's memory (about 1 GB) goes back to the system while the server stays up.
   const vite = join(dirname(createRequire(import.meta.url).resolve('vite/package.json')), 'bin', 'vite.js');
-  build = spawn(process.execPath, [vite, 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+  const mode = episode ? ['--mode', 'playtest-' + episode] : [];
+  build = spawn(process.execPath, [vite, 'build', ...mode, '--outDir', outDir, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
   const status = await new Promise<number>((done) => build?.once('exit', (code) => done(code ?? 1)));
   if (cleanup) return;
   if (status !== 0) {
@@ -145,7 +149,8 @@ async function serve(): Promise<void> {
 
   const { preview } = await import('vite');
   server = await preview({ root, mode: 'playtest', build: { outDir }, preview: { host: HOST, port, strictPort: true } });
-  console.log(`[playtest] serving http://${HOST}:${port}/ for ${minutes} minutes`);
+  const query = level ? `?level=${encodeURIComponent(level)}&debug&slot=scratch&nosplash` : '';
+  console.log(`[playtest] serving http://${HOST}:${port}/${query} for ${minutes} minutes`);
 }
 
 function stop(port: number): Promise<number> {
@@ -170,13 +175,13 @@ function stop(port: number): Promise<number> {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const [command, argument] = process.argv.slice(2);
-  if (command === undefined) {
+  if (command === undefined || (/^ep\d+$/.test(command) && argument === undefined)) {
     // A throw exits the process, which also frees the slot.
-    await serve();
+    await serve(command);
   } else if (command === 'stop' && PLAYTEST_PORTS.includes(Number(argument))) {
     process.exitCode = await stop(Number(argument));
   } else {
-    console.error(`usage: npm run playtest:serve [-- stop <${PLAYTEST_PORTS.join('|')}>]`);
+    console.error(`usage: npm run playtest:serve [-- epNN | -- stop <${PLAYTEST_PORTS.join('|')}>]`);
     process.exitCode = 1;
   }
 }

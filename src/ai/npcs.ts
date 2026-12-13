@@ -1182,7 +1182,8 @@ export class NpcDirector {
         const missing = Array.isArray(step['missingLimbs']) ? (step['missingLimbs'] as SeverableRegion[]) : [];
         if (missing.length > 0) this.missingLimbs.set(npc, missing);
         else this.missingLimbs.delete(npc);
-        this.createOrWait(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, pose, !dead, undefined, dead, step['blood'] === true);
+        const model = typeof step['model'] === 'string' ? step['model'] : undefined;
+        this.createOrWait(npc, String(step['kind'] ?? npc), at.pos, at.yaw ?? 0, pose, !dead, model, dead, step['blood'] === true);
         this.spawned.add(npc);
         return Promise.resolve();
       }

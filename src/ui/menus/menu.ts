@@ -15,6 +15,8 @@ export interface Screen {
   onBack?: () => void;
   /** Left/right navigation within a screen, e.g. browsing pictures. */
   onStep?: (step: -1 | 1) => void;
+  /** A responsive grid of buttons followed by the menu's Back button. */
+  gridNavigation?: boolean;
 }
 
 /** How a panel arrives when it opens from gameplay (pause-transitions). */
@@ -84,10 +86,12 @@ export class Menu {
         e.preventDefault();
         this.moveFocus(e.key === 'ArrowDown' ? 1 : -1);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const step = this.stack.at(-1)?.onStep;
-        if (step) {
+        const screen = this.stack.at(-1);
+        if (screen?.onStep || screen?.gridNavigation) {
           e.preventDefault();
-          step(e.key === 'ArrowRight' ? 1 : -1);
+          const step = e.key === 'ArrowRight' ? 1 : -1;
+          if (screen.onStep) screen.onStep(step);
+          else this.moveFocus(step, true);
         }
       }
     });
@@ -135,7 +139,7 @@ export class Menu {
           focused.selectedIndex = next;
           focused.dispatchEvent(new Event('change', { bubbles: true }));
         }
-      } else this.moveFocus(step);
+      } else this.moveFocus(step, true);
     }
     if (frame.pressed.has('A') && !direction) {
       const active = document.activeElement;
@@ -335,10 +339,20 @@ export class Menu {
     return [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]), input, select')];
   }
 
-  private moveFocus(dir: number): void {
+  private moveFocus(dir: number, horizontal = false): void {
     const items = this.focusables();
     if (items.length === 0) return;
     const i = items.indexOf(document.activeElement as HTMLElement);
+    if (!horizontal && this.stack.at(-1)?.gridNavigation && i >= 0 && i < items.length - 1) {
+      // Measure the current row width after any resize. The final button is outside the grid.
+      const back = items.length - 1;
+      let columns = 1;
+      while (columns < back && items[columns]!.offsetTop === items[0]!.offsetTop) columns++;
+      const row = Math.floor(i / columns) + dir;
+      const target = row < 0 || row * columns >= back ? back : Math.min(i + dir * columns, back - 1);
+      items[target]!.focus();
+      return;
+    }
     const next = items[(i + dir + items.length) % items.length];
     next?.focus();
   }

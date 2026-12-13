@@ -17,6 +17,8 @@ player is **Jay**, silent, with **no written backstory with anyone** in the squa
 
 ## August Giles, engineer
 
+Giles is American. Keep his dialogue in conversational American English. He gets drier when he's scared.
+
 ### Life before Thalassa
 - Born and raised in a shipyard town; his father fitted ballast systems on cargo hulls. Giles
   learned pumps before he learned algebra and still thinks of every system as plumbing.
@@ -545,7 +547,7 @@ radio call at the train"). The decisions below are Proposed: the wording is for 
   | 3 | Meridian | FOUR MONTHS LATER |
   | 4 | Anvil, Crew Quarters (`Upper Deck`): whispers; it listens; TAG asks for a louder transmission | TWO YEARS LATER |
   | 5 | Kessler Deep, the survey boat (`South Line`): three knocks back; it speaks in Kessler's voice | SIX YEARS LATER |
-  | 6 | The *Halcyon* to her home port (`Halcyon`), a day before Episode 6 | ONE DAY EARLIER |
+  | 6 | The *Halcyon* to her home port (`Halcyon`), a day after Episode 6 begins | ONE DAY EARLIER |
 
 - **The forward call** [Decided]: the ladder runs out of earlier stations, so Episode 6's call goes forward. It is the only
   one allowed a negative gap, and only as the last episode's. Each call teaches one thing: Anvil that it listens, Kessler

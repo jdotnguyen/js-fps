@@ -1682,12 +1682,12 @@ export class Level implements World, CaptureHost {
     for (const piece of this.setPieces) piece.setPhysics?.(physics);
   }
 
-  /** Hand the set pieces the session's people once they are built (null: none); see `SetPieceActors`. */
   /** Hand the set pieces ragdolls, once physics has loaded with the `ragdoll` switch on (null: none); see `SetPieceRagdolls`. */
   setRagdolls(ragdolls: SetPieceRagdolls | null): void {
     for (const piece of this.setPieces) piece.setRagdolls?.(ragdolls);
   }
 
+  /** Hand the set pieces the session's people once they are built (null: none); see `SetPieceActors`. */
   setSetPieceActors(actors: SetPieceActors | null): void {
     for (const piece of this.setPieces) piece.setActors?.(actors);
   }

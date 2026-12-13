@@ -1,9 +1,117 @@
 [
   {
+    "title": "Back to Departure",
+    "image": "assets/episodes/ep04/concept-art/car-b.webp",
+    "alt": "A woman in navy steps onto Platform A through the open doors of a train.",
+    "caption": "Car B brings Jay and Katie back to the platform they left behind."
+  },
+  {
+    "title": "Upper Deck Access",
+    "image": "assets/episodes/ep04/concept-art/access.webp",
+    "alt": "Katie stands at a green double door beside the rounded nose of Car B. The track runs past sloping windows.",
+    "caption": "This time they have the clearance to open the door at the end of the platform."
+  },
+  {
+    "title": "Inside the Lock",
+    "image": "assets/episodes/ep04/concept-art/vestibule.webp",
+    "alt": "A yellow coat hangs above a wooden bench at the foot of a stair. Blue pipes run past the open hatch.",
+    "caption": "The first sign of the crew deck is a dry place to sit and take your boots off."
+  },
+  {
+    "title": "Up to Deck Two",
+    "image": "assets/episodes/ep04/concept-art/access-stair.webp",
+    "alt": "Amber light shines through wired glass along a narrow flight of stairs with wooden handrails.",
+    "caption": "The handrails are warm wood all the way up to Muster."
+  },
+  {
+    "title": "Muster",
+    "image": "assets/episodes/ep04/concept-art/muster.webp",
+    "alt": "A long roster board hangs over a double-height hall. Orange life jackets sit in a lit rack by the benches.",
+    "caption": "From the top of the stairs, the whole watch can see the board."
+  },
+  {
+    "title": "Security Hall",
+    "image": "assets/episodes/ep04/concept-art/security-hall.webp",
+    "alt": "A strip of red light spills from an open security office into an empty green and white corridor.",
+    "caption": "Jay is about to walk into the picture on the security feed."
+  },
+  {
+    "title": "The Empty Safe",
+    "image": "assets/episodes/ep04/concept-art/security-office.webp",
+    "alt": "A trail of blood curves past a bank of green monitors towards a wall safe labelled Full Access.",
+    "caption": "The monitors are still running. The card is gone."
+  },
+  {
+    "title": "Residential Court",
+    "image": "assets/episodes/ep04/concept-art/court.webp",
+    "alt": "A luminous ceiling spans two storeys of cabins around a sunken seating area and a tall indoor tree.",
+    "caption": "Everyone going home after a shift passes through this room."
+  },
+  {
+    "title": "Last Game",
+    "image": "assets/episodes/ep04/concept-art/lounge.webp",
+    "alt": "Green lamps hang over a pool table in a wood-panelled lounge. A small television glows beside a bookcase.",
+    "caption": "From the pool table you can see who’s coming down the stairs."
+  },
+  {
+    "title": "Crew Gallery",
+    "image": "assets/episodes/ep04/concept-art/crew-gallery.webp",
+    "alt": "A tiled balcony runs past numbered cabin doors above the lounge windows and the seating below.",
+    "caption": "A few steps from the stair, the gallery is just wide enough for two people to pass."
+  },
+  {
     "title": "Off Duty",
     "image": "assets/episodes/ep04/concept-art/off-duty.png",
     "alt": "A reading lamp lights family photos and a book on an unmade bunk. Across the room, a small television shows static.",
     "caption": "A curtain, a shelf and a reading light. For months at a time, this was someone’s room."
+  },
+  {
+    "title": "Jay’s Berth",
+    "image": "assets/episodes/ep04/concept-art/jay.webp",
+    "alt": "An open paperback lies in a pool of warm light on rumpled blankets. Slippers sit by the lockers.",
+    "caption": "“You’ve been on that page since we left port.”"
+  },
+  {
+    "title": "Priya’s Berth",
+    "image": "assets/episodes/ep04/concept-art/priya.webp",
+    "alt": "A small photograph is pinned over a lower bunk. A striped blanket catches the light from the court.",
+    "caption": "From her pillow Priya can see straight out to the gallery."
+  },
+  {
+    "title": "Snapshots",
+    "image": "assets/episodes/ep04/concept-art/snapshots.webp",
+    "alt": "Two crew members pose in the medical bay. In a second photo, four friends lean over a pool table.",
+    "caption": "Two keepsakes from a better shift, one for the bunk and one for the lounge."
+  },
+  {
+    "title": "Katie’s Cabin",
+    "image": "assets/episodes/ep04/concept-art/katie.webp",
+    "alt": "A model submarine sits under a desk lamp beside a drawing. The narrow bed opposite is neatly made.",
+    "caption": "Katie works on the Halcyon at four in the morning when she can’t sleep."
+  },
+  {
+    "title": "Home",
+    "image": "assets/episodes/ep04/concept-art/home.webp",
+    "alt": "A black and white dog sits on a wooden dock beside a rowboat. The setting sun colours the water pink.",
+    "caption": "A view of the water from the other side of the surface."
+  },
+  {
+    "title": "Washroom",
+    "image": "assets/episodes/ep04/concept-art/washroom.webp",
+    "alt": "A line of porcelain sinks faces green shower curtains across a checkerboard floor.",
+    "caption": "On the way back Jay will have to watch this door."
+  },
+  {
+    "title": "Half a Flight Down",
+    "image": "assets/episodes/ep04/concept-art/commons-stair.webp",
+    "alt": "An accordion gate blocks the stairs beside a small window glowing with warm light.",
+    "caption": "The stair to Commons is closed. Jay can still see through the window."
+  },
+  {
+    "title": "The Overlook",
+    "image": "assets/episodes/ep04/concept-art/overlook.webp",
+    "alt": "Seen from above, a woman sits at the only occupied table in a dining room lit by an orange skyline.",
+    "caption": "A wider study of the sightline from the stair, across the empty tables to the window seat."
   },
   {
     "title": "Don’t Be Late",
@@ -12,15 +120,75 @@
     "caption": "That morning, Jay asked Priya to save him a seat at lunch. She did."
   },
   {
+    "title": "Both Handles",
+    "image": "assets/episodes/ep04/concept-art/passage.webp",
+    "alt": "Two yellow handles flank an open steel hatch. A dark passage stretches away towards Laundry.",
+    "caption": "It takes both of them to release the door. Only Jay gets through."
+  },
+  {
+    "title": "Night Shift",
+    "image": "assets/episodes/ep04/concept-art/coveralls.webp",
+    "alt": "Rows of dark coveralls hang from a curved rail opposite a bank of steel dryers.",
+    "caption": "At first glance every uniform on the line looks empty."
+  },
+  {
     "title": "One of Those Isn’t a Uniform",
     "image": "assets/episodes/ep04/concept-art/laundry.png",
     "alt": "A flashlight catches rows of navy coveralls hanging beside industrial dryers. Beneath one pair of cuffs, white shoes touch the wet floor.",
     "caption": "From the Relay Dome, Okafor can see down the rows. Jay has to walk between them."
   },
   {
+    "title": "Linen Stores",
+    "image": "assets/episodes/ep04/concept-art/linen.webp",
+    "alt": "Clean towels fill wire trolleys beside a table with a black sewing machine. A bright doorway leads into Service Works.",
+    "caption": "The last of the warm light falls across a stack of folded sheets."
+  },
+  {
+    "title": "Service Junction",
+    "image": "assets/episodes/ep04/concept-art/junction.webp",
+    "alt": "A green stripe curves around a glazed corner. Pipes line the left corridor and an amber lamp lights the right.",
+    "caption": "Through the windows Jay can check the next turn before he takes it."
+  },
+  {
+    "title": "The Separators",
+    "image": "assets/episodes/ep04/concept-art/machinery.webp",
+    "alt": "A blue-lit machinery hall opens around a huge water separator. A yellow crane spans the walkways overhead.",
+    "caption": "The upper walk gives Jay a view across the plant floor."
+  },
+  {
+    "title": "Operations Lock",
+    "image": "assets/episodes/ep04/concept-art/operations-lock.webp",
+    "alt": "A pair of gauges and a wall phone flank a hatch overlooking a blue map of the station.",
+    "caption": "One more pressure door between the noise of the plant and the duty desk."
+  },
+  {
+    "title": "The Operations Floor",
+    "image": "assets/episodes/ep04/concept-art/operations-floor.webp",
+    "alt": "Curved banks of consoles face a long blue diagram of Thalassa under a circular ceiling light.",
+    "caption": "An empty-room study of the theatre where the crew can track the whole station."
+  },
+  {
     "title": "Station Operations",
     "image": "assets/episodes/ep04/concept-art/station-operations.png",
     "alt": "Priya stands behind a desk surrounded by curved banks of empty consoles. A glowing diagram of Thalassa spans the wall behind her.",
     "caption": "The whole station fits on the wall behind the duty desk. From the doorway, Jay can see only Priya."
+  },
+  {
+    "title": "Above the Duty Desk",
+    "image": "assets/episodes/ep04/concept-art/observation-offices.webp",
+    "alt": "A lamp, a telephone and a coffee cup sit at an office window high above the consoles.",
+    "caption": "From the observation offices every screen on the floor is in view."
+  },
+  {
+    "title": "Rail Walkway",
+    "image": "assets/episodes/ep04/concept-art/rail-walkway.webp",
+    "alt": "A long enclosed walkway runs level with a pair of tracks in a vast steel train shed.",
+    "caption": "For a while Jay and Katie can follow the line back towards Arrival on foot."
+  },
+  {
+    "title": "Lift 01",
+    "image": "assets/episodes/ep04/concept-art/lift.webp",
+    "alt": "Closed silver lift doors stand between a window overlooking the tracks and a wooden bench on Deck 2.",
+    "caption": "The indicator above the doors is the last thing to watch before the descent."
   }
 ]
