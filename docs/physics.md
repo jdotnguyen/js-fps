@@ -108,6 +108,7 @@ new pieces still land on them. A restart drops the bodies and leaves the pieces 
 | Blood decals made in play | 256, oldest replaced | `MAX_BLOOD_DECALS` in `bloodDecals.ts` |
 
 Rapier averages the two colliders' friction, so a limb grips concrete, skids on bare metal and slides on glass.
+The satin `corridor_deck` has a topcoat friction of 0.45. The collider's optional `friction` overrides the substrate's grip while retaining its footstep sound. Glass still takes precedence.
 
 ## Physical interaction (`interact`)
 

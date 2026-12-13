@@ -18,26 +18,33 @@
   "lights": [
     {
       "slot": 0,
-      "pattern": "failing",
-      "color": "#9fc6d4",
-      "intensity": 3,
-      "range": 7,
+      "pattern": "steady",
+      "color": "#ffcc98",
+      "intensity": 23,
+      "shaft": 0,
+      "emissive": 0.77,
+      "backup": true,
+      "range": 9,
       "shadow": true,
-      "backupScale": 0.6,
+      "backupScale": 0.85,
       "ownColor": true,
       "id": "w12_light_north"
     },
     {
       "slot": 1,
       "pattern": "steady",
-      "color": "#9fc6d4",
-      "intensity": 3.5,
-      "range": 7,
+      "color": "#ffe0b6",
+      "intensity": 15,
+      "shaft": 0,
+      "emissive": 0.84,
+      "backup": true,
+      "range": 9,
       "shadow": true,
       "backupScale": 0.6,
       "ownColor": true,
       "id": "w12_light_south"
-    }
+    },
+    { "id": "w12_landing", "slot": "wall", "pattern": "steady", "color": "#ffb866", "intensity": 4.7, "range": 5, "backup": true, "backupScale": 0.8, "emissive": 0.86, "ownColor": true, "shadow": true }
   ],
   "layout": {
     "cells": [
@@ -50,9 +57,12 @@
         12
       ]
     ],
-    "ceiling": "ceiling_pipes",
+    "ceiling": "ceiling",
+    "fixtures": [],
+    "floor": "floor_rail_resin",
+    "floorMaterial": "concreteFloor",
     "walls": [
-      "wall_plain"
+      "wall_rail_hull"
     ],
     "open": [
       "22,11,n",
@@ -90,24 +100,24 @@
           "steps": 3,
           "width": 2.2,
           "offset": -1.55,
-          "rails": "none"
+          "rails": "both"
         }
       }
     ]
   },
   "props": [
-    {
-      "kit": "track_bed",
-      "pos": [
-        88,
-        -0.6,
-        45.975
-      ],
-      "params": {
-        "width": 2.2,
-        "length": 7.95
-      }
-    },
+    { "kit": "rail_gate_frame", "pos": [88, -0.6, 42] },
+    { "kit": "rail_overhead", "pos": [88, 2.94, 46], "params": { "length": 7.45 } },
+    { "kit": "rail_step_edges", "pos": [88, -0.6, 44], "rot": 90 },
+    { "kit": "rail_bore_collar", "pos": [88, -0.6, 45.61] },
+    { "kit": "rail_bore_collar", "pos": [88, -0.6, 49.43] },
+    { "kit": "rail_cast_portal", "pos": [86.23, 0, 44], "rot": 270 },
+    { "kit": "rail_door_panels", "pos": [86, 0, 44], "rot": 270, "params": { "label": "MAINTENANCE", "id": "D_tunnel_maint" } },
+    { "kit": "rail_cast_portal", "pos": [89.77, 0, 48], "rot": 90 },
+    { "kit": "rail_enamel_sign", "pos": [86.415, 2.71, 44], "rot": 270, "params": { "label": "TRACK MAINTENANCE", "width": 1.48, "height": 0.21 } },
+    { "kit": "rail_cage", "pos": [86.36, 2.386, 43.31], "rot": 270 },
+    { "kit": "rail_override", "pos": [89.74, -0.6, 44.5], "rot": 90 },
+    { "kit": "rail_enamel_sign", "pos": [89.62, 1.489, 44.5], "rot": 90, "params": { "label": "TRACK OVERRIDE", "width": 0.99, "height": 0.206 } },
     {
       "kit": "transit_dark_bore",
       "pos": [
@@ -123,22 +133,9 @@
       }
     },
     {
-      "kit": "track_grille",
-      "pos": [
-        88,
-        -0.6,
-        42
-      ],
-      "rot": 180,
-      "params": {
-        "width": 4,
-        "height": 5.6
-      }
-    },
-    {
       "kit": "wall_terminal",
       "pos": [
-        89.75,
+        89.52,
         0.3,
         44.5
       ],
@@ -149,23 +146,7 @@
         "label": "TRACK OVERRIDE"
       }
     },
-    {
-      "kit": "transit_sign",
-      "pos": [
-        89.74,
-        -0.6,
-        45.6
-      ],
-      "rot": 90,
-      "params": {
-        "title": "SUB-STATION R16-S",
-        "sub": "TRACTION SECTOR B · OVERRIDE",
-        "y": 2.6,
-        "accent": "#e0a82e",
-        "width": 1.4,
-        "height": 0.45
-      }
-    },
+    { "kit": "rail_enamel_sign", "pos": [89.69, 2.188, 43.04], "rot": 90, "params": { "label": "R16-S    /    B", "width": 0.85, "height": 0.195 } },
     {
       "kit": "transit_sign",
       "pos": [
@@ -197,16 +178,16 @@
     {
       "id": "wing_tunnel_jump",
       "pos": [
-        88.9,
+        88.05,
         -0.6,
-        47.6
+        46.46
       ],
       "yaw": 0
     },
     {
       "id": "jay_tunnel_jump",
       "pos": [
-        88.85,
+        88.65,
         -0.6,
         44.5
       ],

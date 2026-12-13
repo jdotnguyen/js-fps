@@ -86,10 +86,10 @@ function routeToBox(min: THREE.Vector2, max: THREE.Vector2): number {
 test('the lobby is a screening point: desk, screens and sign north, gates and detector on the route, the waiting area south-west', () => {
   const intact = props.filter((p) => p.hiddenWhen === 'act_jay' && p.kit !== 'fire');
   const kits = new Set(intact.map((p) => p.kit));
-  for (const k of ['console_bank', 'freight_sign', 'cctv_wall', 'staff_gate', 'metal_detector', 'sofa', 'concourse_bench', 'potted_plant', 'coffee_table', 'bin_station', 'notice_board', 'vending_machine']) {
+  for (const k of ['arrival_desk_fittings', 'arrival_crt_station', 'freight_sign', 'cctv_wall', 'staff_gate', 'metal_detector', 'sofa', 'concourse_bench', 'potted_plant', 'coffee_table', 'bin_station', 'notice_board', 'arrival_drinks']) {
     assert.ok(kits.has(k), `the lobby has a ${k}`);
   }
-  for (const k of ['console_bank', 'freight_sign', 'cctv_wall']) {
+  for (const k of ['arrival_desk_fittings', 'arrival_crt_station', 'freight_sign', 'cctv_wall']) {
     const p = intact.find((x) => x.kit === k)!;
     assert.ok(p.pos[2] < 47.5, `${k} on the north wall`);
   }
@@ -116,7 +116,7 @@ test('the route from the decontamination door through the detector to the fire d
   }
 });
 
-const FUEL = new Set(['console_bank', 'sofa', 'concourse_bench', 'bin_station', 'coffee_table']);
+const FUEL = new Set(['arrival_desk_fittings', 'sofa', 'concourse_bench', 'bin_station', 'coffee_table']);
 
 test('every burning fire stands on a fuel prop, and the fire starts at the desk', () => {
   const burning = props.filter((p) => p.kit === 'fire' && p.params?.['flames'] !== false);
@@ -128,7 +128,7 @@ test('every burning fire stands on a fuel prop, and the fire starts at the desk'
     assert.equal(typeof f.params?.['id'], 'string', 'named for fire:ignite');
   }
   const desk = burning.find((f) => f.params?.['id'] === 'lobby_fire_desk')!;
-  assert.equal(props.find((p) => p.kit === 'console_bank' && Math.abs(p.pos[0] - desk.pos[0]) < 0.4)!.kit, 'console_bank');
+  assert.ok(props.some((p) => p.kit === 'arrival_desk_fittings' && Math.abs(p.pos[0] - desk.pos[0]) < 0.4));
   const core = W1.anchors!.find((a) => a.id === 'wing_fire_core')!;
   assert.ok(Math.hypot(core.pos[0] - desk.pos[0], core.pos[2] - desk.pos[2]) < 1, 'the ignition sound comes from the desk');
   // Smoke builds from nothing at the fire (startScale 0), banked from the ceiling.

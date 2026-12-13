@@ -11,14 +11,22 @@ import { readLevel } from '../data/levels/readLevel.ts';
 type Cell = [number, number, number];
 type Piece = { kit: string; cell?: Cell; cells?: Cell[]; rot?: number };
 const cellsOf = (p: Piece): Cell[] => p.cells ?? (p.cell ? [p.cell] : []);
-type Room = { id: string; pieces: Piece[]; visibleFrom?: string[] };
+type Room = { id: string; pieces: Piece[]; layout?: { cells: [number, number][] }; visibleFrom?: string[] };
 
 const SIDE: Record<string, string> = { '0,-1': 'n', '1,0': 'e', '0,1': 's', '-1,0': 'w' };
 
 /** One message per glass partition edge whose two rooms do not each list the other in `visibleFrom`. */
 export function glassVisibilityGaps(rooms: readonly Room[]): string[] {
   const owner = new Map<string, string>();
-  for (const r of rooms) for (const p of r.pieces) if (p.kit.startsWith('floor')) for (const [x, , z] of cellsOf(p)) owner.set(`${x},${z}`, r.id);
+  for (const r of rooms) {
+    // A shell can use any floor kit, including corridor_deck. Only legacy
+    // fixtures without an authored layout need to infer cells from pieces.
+    if (r.layout) {
+      for (const [x, z] of r.layout.cells) owner.set(`${x},${z}`, r.id);
+    } else {
+      for (const p of r.pieces) if (p.kit.startsWith('floor')) for (const [x, , z] of cellsOf(p)) owner.set(`${x},${z}`, r.id);
+    }
+  }
   const byId = new Map(rooms.map((r) => [r.id, r]));
   const gaps: string[] = [];
   for (const r of rooms) {
@@ -52,13 +60,14 @@ for (const id of levelFileIds()) {
 test('one-way glass is reported with both rooms and the edge', () => {
   const rooms: Room[] = [
     { id: 'A', pieces: [{ kit: 'floor', cells: [[0, 0, 0]] }, { kit: 'wall_glass_partition', cells: [[0, 0, 0]], rot: 180 }] },
-    { id: 'B', pieces: [{ kit: 'floor', cells: [[0, 0, 1]] }], visibleFrom: ['A'] },
+    { id: 'B', layout: { cells: [[0, 1]] }, pieces: [{ kit: 'corridor_deck', cells: [[0, 0, 1]] }], visibleFrom: ['A'] },
   ];
   const gaps = glassVisibilityGaps(rooms);
   assert.equal(gaps.length, 1);
   assert.match(gaps[0]!, /A <-> B at 0,0,s/);
   rooms[0]!.visibleFrom = ['B'];
   assert.deepEqual(glassVisibilityGaps(rooms), []);
+  assert.deepEqual(glassVisibilityGaps([rooms[0]!]), ['A glass at 0,0,s has no room behind it']);
 });
 
 test('slice01: glass partitions, multi-hop portal sightlines, and frustum culling', async () => {

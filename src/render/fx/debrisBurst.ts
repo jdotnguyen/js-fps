@@ -32,7 +32,8 @@ uniform float uScale;
 attribute vec3 aStart;
 attribute vec3 aVel;
 attribute vec4 aInfo; // birth, life, size, rest height
-attribute vec2 aKind; // ember (0/1), shade
+attribute vec2 aKind; // spall (-1), char (0) or ember (1), shade
+varying vec2 vSpin;
 varying float vAlpha;
 varying float vHeat;
 varying vec2 vKind;
@@ -50,17 +51,30 @@ void main() {
   vAlpha = dead ? 0.0 : clamp((aInfo.y - t) / ${DEBRIS_FADE.toFixed(2)}, 0.0, 1.0);
   vHeat = aKind.x > 0.5 ? clamp(1.0 - t / 1.6, 0.0, 1.0) : 0.0;
   vKind = aKind;
+  // Airborne chips tumble, then hold their landing angle on the ground.
+  float angle = aKind.y * 31.0 + tm * (aVel.x * 5.0 + aVel.z * 3.0);
+  vSpin = vec2(cos(angle), sin(angle));
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  if (aKind.x < -0.5) vAlpha *= smoothstep(0.18, 0.55, -mv.z);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = dead ? 0.0 : aInfo.z * uScale / max(-mv.z, 0.05);
 }`;
 
 const FRAG = /* glsl */ `
+varying vec2 vSpin;
 varying float vAlpha;
 varying float vHeat;
 varying vec2 vKind;
 void main() {
   if (vAlpha <= 0.0) discard;
+  if (vKind.x < -0.5) {
+    vec2 p = mat2(vSpin, vec2(-vSpin.y, vSpin.x)) * (gl_PointCoord - 0.5);
+    p.y *= 1.15 + fract(vKind.y * 17.0) * 1.45;
+    if (abs(p.x) > 0.39 || abs(p.y + p.x * 0.28) > 0.32 || p.x - p.y > 0.43 || p.y - p.x > 0.54) discard;
+    float facet = p.y < p.x * 0.38 - 0.12 ? 1.7 : (p.x > 0.2 ? 0.42 : 1.0);
+    gl_FragColor = vec4(vec3(0.18, 0.15, 0.12) * (0.28 + vKind.y) * facet, vAlpha);
+    return;
+  }
   vec2 c = abs(gl_PointCoord - 0.5);
   // A rough chunk: a square with one corner cut by its shade, an ember a round dot.
   if (vKind.x > 0.5) { if (dot(c, c) > 0.2) discard; }
@@ -134,7 +148,7 @@ export class DebrisBurst {
       this.start.set([at.x + (this.random() - 0.5) * 0.6, at.y + (this.random() - 0.5) * 0.6, at.z], k * 3);
       this.vel.set([v.x, v.y, v.z], k * 3);
       this.info.set([this.time, life, size, rest], k * 4);
-      this.kind.set([ember ? 1 : 0, this.random()], k * 2);
+      this.kind.set([embers ? (ember ? 1 : 0) : -1, this.random()], k * 2);
     }
     const g = this.points.geometry;
     for (const name of ['aStart', 'aVel', 'aInfo', 'aKind']) (g.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;

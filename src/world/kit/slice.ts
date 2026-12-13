@@ -12,7 +12,7 @@ import { createShaft } from '../../render/fx/shafts.ts';
 import { SUB_RADIUS, SUB_SAIL_TOP, SUB_LENGTH, SUB_SCALE, createSubModel } from '../../render/fx/subModel.ts';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { exteriorize } from '../../render/fx/exteriorLight.ts';
-import { at, cylinderBetween, pipe, rounded } from './geom.ts';
+import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
 import { RADIO } from './stationRadio.ts';
 import { PA_GRILLE_Y, PA_GRILLE_Z } from '../paSpeakers.ts';
 import { lathe, slab } from './shapes.ts';
@@ -2476,10 +2476,14 @@ const GEN: Record<string, Gen> = {
     const seed = Math.round(numParam(p, 'seed', 1));
     const rng = p['seed'] !== undefined ? new Rng(seed) : rng0;
     const spill = new Rng(seed + 7919);
+    // A shelf swapped as a unit skips the static room merge. Keep each state
+    // to one draw per finish, including the books that spill onto the floor.
+    const batch = boolParam(p, 'batch', false) ? new MergeBuilder() : null;
+    const parts = batch ?? pb;
     // Shelf space -> piece space. Standing: as is. Fallen: x flips, up becomes -Z, the back panel lies on the floor.
     const base = fallen ? new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0)).setPosition(0, d / 2, d / 2) : new THREE.Matrix4();
     const put = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rz = 0): void => {
-      pb.add(g, mat, base.clone().multiply(at(x, y, z, 0, 0, rz)));
+      parts.add(g, mat, base.clone().multiply(at(x, y, z, 0, 0, rz)));
     };
     for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) put(slab(0.04, h, d), MAT.woodDark(), x, h / 2, 0);
     put(slab(w, h, 0.02), MAT.woodDark(), 0, h / 2, d / 2 - 0.01);
@@ -2502,12 +2506,13 @@ const GEN: Record<string, Gen> = {
             const sx = spill.range(-w / 2 - 0.9, w / 2 + 0.9);
             const sz = spill.range(d / 2 - h - 0.95, d / 2 - h * 0.3);
             const inside = sz > d / 2 - h - 0.1 && Math.abs(sx) < w / 2 + 0.1;
-            if (!inside) pb.add(slab(bh, bw, bd), MAT.book(color), at(sx, bw / 2 + 0.002, sz, 0, spill.range(0, PI), 0));
+            if (!inside) parts.add(slab(bh, bw, bd), MAT.book(color), at(sx, bw / 2 + 0.002, sz, 0, spill.range(0, PI), 0));
           }
         }
         x += bw + 0.004;
       }
     }
+    if (batch) pb.object.add(batch.build('bookshelf'));
     if (fallen) pb.solid(-w / 2, 0, d / 2 - h, w / 2, 0.4, d / 2, 'metal');
     else pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'metal');
   },

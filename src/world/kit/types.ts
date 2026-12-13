@@ -39,6 +39,8 @@ export type Vec3 = [number, number, number];
 export interface BoxSpec {
   min: Vec3;
   max: Vec3;
+  /** Optional topcoat friction independent of the footstep sound. */
+  friction?: number;
   /** Marks a see-through partition and how hard it muffles sound (collision.ts `ColliderAcoustic`). */
   acoustic?: ColliderAcoustic;
   /** Initial enabled state for the collider (default true). */
@@ -321,8 +323,18 @@ export interface PieceOutput {
   interactions?: PieceInteraction[];
 }
 
-/** Props hung on a wall (back on their local z = 0): they must not overlap any wall piece's `keepouts`. */
-export const WALL_MOUNTED_PROPS: readonly string[] = ['pa_speaker', 'wall_screen', 'tag_poster', 'notice_board', 'wall_clock', 'menu_board', 'cctv_wall', 'whiteboard', 'shadow_board', 'eyewash_station', 'room_sign', 'pressure_gauge', 'service_panel', 'directory_sign', 'bulkhead_wheel', 'pressure_manifold', 'status_board', 'tag_stencil', 'door_sign', 'transit_sign', 'ep02_field_plate', 'ep02_trench_survey'];
+/**
+ * Corridor relief that stands proud of the walls (ep02-research-spine-refinement D2): a rib's legs and shoulders, panel
+ * trim and window surrounds. Wall clearance checks their mesh bounds against wall keep-outs like any wall-mounted prop,
+ * and checks every other wall-mounted prop against them. Flat lane paint is not relief.
+ */
+export const PROJECTING_RELIEF_PROPS: readonly string[] = ['corridor_rib', 'corridor_trim', 'corridor_surround'];
+
+/**
+ * Props hung on a wall (back on their local z = 0), suspended fascias and projecting relief: their mesh bounds must not
+ * overlap any wall piece's `keepouts`.
+ */
+export const WALL_MOUNTED_PROPS: readonly string[] = ['pa_speaker', 'wall_screen', 'tag_poster', 'notice_board', 'wall_clock', 'menu_board', 'cctv_wall', 'whiteboard', 'shadow_board', 'eyewash_station', 'room_sign', 'pressure_gauge', 'service_panel', 'directory_sign', 'bulkhead_wheel', 'pressure_manifold', 'status_board', 'tag_stencil', 'door_sign', 'transit_sign', 'corridor_fascia', 'corridor_fixture', 'corridor_plate', 'ep02_field_plate', 'ep02_trench_survey', ...PROJECTING_RELIEF_PROPS];
 
 export type PieceParams = Record<string, string | number | boolean>;
 
@@ -586,6 +598,7 @@ export function transformBox(box: BoxSpec, matrix: THREE.Matrix4): BoxSpec {
   return {
     min: [r(b.min.x), r(b.min.y), r(b.min.z)],
     max: [r(b.max.x), r(b.max.y), r(b.max.z)],
+    ...(box.friction !== undefined ? { friction: box.friction } : {}),
     ...(box.acoustic ? { acoustic: box.acoustic } : {}),
     ...(box.playerOnly ? { playerOnly: true } : {}),
   };

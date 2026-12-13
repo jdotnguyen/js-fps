@@ -390,6 +390,8 @@ export interface LevelNpc {
   blood?: boolean;
   /** An [E] prompt on the body that emits `event` (the room's `talk`). */
   talk?: { prompt: string; event: string };
+  /** Its spot and pose are a post it returns to (the room's `post`). */
+  post?: boolean;
   room: string;
 }
 
@@ -895,6 +897,7 @@ export class Level implements World, CaptureHost {
           ...(n.dead ? { dead: true } : {}),
           ...(n.blood ? { blood: true } : {}),
           ...(n.talk ? { talk: { prompt: n.talk.prompt, event: n.talk.event } } : {}),
+          ...(n.post ? { post: true } : {}),
           room: r.id,
         });
       }
@@ -2152,7 +2155,7 @@ export class Level implements World, CaptureHost {
       this.deps.materials,
       { ...(frontArea !== undefined ? { front: frontArea } : {}), ...(backArea !== undefined ? { back: backArea } : {}) },
       {
-        porthole: d.params?.['porthole'] === true,
+        porthole: d.params?.['porthole'] === 'twin' ? 'twin' : d.params?.['porthole'] === true,
         window: d.params?.['window'] === 'wire',
         split: d.params?.['split'] === true,
         holding: () => (ref ? this.holding(ref) : false),

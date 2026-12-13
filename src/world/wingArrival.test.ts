@@ -95,6 +95,8 @@ test("Hale's walks go through the middle of each decontamination door, and he cy
   // A door's line and centre: cell (x, z) spans 4x +- 2; rot 180 is its south side.
   const doorLine = (id: string): { x: number; z: number } => {
     const d = level.doors.find((x) => x.id === id)!;
+    assert.equal(d.kit, 'pressure_slide', id);
+    assert.equal(d.params?.['split'], true, id);
     assert.equal(d.rot, 180, id);
     return { x: d.cell[0] * 4, z: d.cell[2] * 4 + 2 };
   };
@@ -108,9 +110,19 @@ test("Hale's walks go through the middle of each decontamination door, and he cy
   const [hx, hz] = anchor('wing_hale_decon');
   assert.ok(hz > spine.z && hz < dock.z, 'inside W9');
   for (const d of [dock, spine]) assert.ok(Math.hypot(hx - d.x, hz - d.z) > 1.8, 'clear of the doors');
-  // The spine sees into the room; the room sees only a mirror.
-  assert.equal(room('W9').layout!.wallParams!['22,22,n']!['oneWay'], true);
-  assert.equal(room('W2').layout!.wallParams!['22,21,s']!['oneWay'], undefined);
+  // The north pressure door now occupies the former mirror bay. The solid
+  // panel beside it keeps Hale out of sight once the door closes behind him.
+  const chamber = room('W9').layout!;
+  assert.equal(chamber.wallOverride?.['21,22,n'], 'wall_plain');
+  assert.equal(chamber.wallOverride?.['22,22,n'], undefined);
+  assert.equal(room('W2').layout!.wallOverride?.['22,21,s'], undefined);
+  // The two sealed panes still give the rinse chamber a view onto the dock.
+  for (const [id, edge] of [['W9', '22,22,s'], ['W8', '22,23,n']] as const) {
+    const layout = room(id).layout!;
+    assert.equal(layout.wallOverride?.[edge], 'wall_glass_partition');
+    assert.equal(layout.wallParams?.[edge]?.acoustic, 'sealed');
+    assert.ok(!layout.wallParams?.[edge]?.['oneWay']);
+  }
 });
 
 /** A headless host: flags, items, doors and the order things happen in. */

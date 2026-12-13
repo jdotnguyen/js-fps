@@ -20,6 +20,7 @@ export interface MirrorSource {
     readonly enabled: boolean;
     /** Footstep surface (`ColliderSurface`); picks the friction pieces slide with. */
     readonly surface?: string | null;
+    readonly friction?: number;
     /** 'glass' or 'sealed' for panes. */
     readonly acoustic?: string;
     /** Stops the player only (an invisible wall NPCs and props pass); never mirrored (ep02-breach-hide-polish D1). */
@@ -53,8 +54,9 @@ export const SURFACE_FRICTION: Readonly<Record<string, number>> = { concrete: 0.
 export const GLASS_FRICTION = 0.25;
 const DEFAULT_FRICTION = 0.8;
 
-export function frictionOf(c: { surface?: string | null; acoustic?: string }): number {
+export function frictionOf(c: { surface?: string | null; acoustic?: string; friction?: number }): number {
   if (c.acoustic === 'glass' || c.acoustic === 'sealed') return GLASS_FRICTION;
+  if (c.friction !== undefined) return c.friction;
   return (c.surface ? SURFACE_FRICTION[c.surface] : undefined) ?? DEFAULT_FRICTION;
 }
 const EPS = 1e-4;

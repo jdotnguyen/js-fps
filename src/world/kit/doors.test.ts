@@ -38,6 +38,18 @@ test('a porthole door shows the room beyond when shut, and a plain one does not'
   assert.equal(build(true).seeThrough, false, 'a porthole is not a glass door: sound is blocked as by any door');
 });
 
+test('paired observation ports admit sight through both leaves and keep the pressure seal', () => {
+  const door = buildDoor('pressure_slide', 4, () => 'locked', new Rng(1), mats, undefined, { porthole: 'twin', split: true });
+  assert.ok(door.porthole);
+  assert.equal(door.seeThrough, false);
+  for (const x of [-0.5, 0.5]) {
+    const hits = hitsAtPorthole(door.leaves, x);
+    assert.ok(hits.length && hits.every(h => h.object.name === 'door-porthole-glass'));
+  }
+  door.setOpen(1);
+  for (const x of [-0.5, 0.5]) assert.equal(hitsAtPorthole(door.leaves, x).length, 0);
+});
+
 test('the porthole is a real hole with glass in it, seen through from both sides', () => {
   const door = build(true);
   door.setOpen(0);

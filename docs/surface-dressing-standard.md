@@ -126,3 +126,29 @@ A room that changes after a story beat is dressed twice, and a flag picks one. P
 | Fallen bookshelf | Place one `bookshelf` standing (`hiddenWhen`) and one with `"fallen": true` (`shownWhen`) at the same spot, both with the same `seed` so they are the same shelf. The fallen one lies on its back reaching about 2 m out from the wall, books spilled within 1 m, and blocks only as a 0.4 m solid. Keep the way to doors and bodies a metre clear of it. Add unreadable `papers` / `sheet` props round it with the same flag. |
 | Bloodied glass door | Give a `glass_slide` door in `doors.json` `"params": { "blood": "<flag>", "bloodSeed": 11, "swapUnseen": true }`. The smears sit on each leaf and slide away with it. Spatter the frame and threshold with `blood_decal` props that carry the same flag: on the jambs and the wall beside the frame, never centred on the doorway, where a decal hangs in the air once the leaves slide away. A `blood` param on any other door kit fails loading. The research offices' door (Episode 2) keeps clean glass and uses only the spatter. |
 | Spilled folders | `document` props with `"look": "folder"`, a different `rot` each, among the spill. |
+
+## 10. Corridor pieces
+
+The pivot is the floor under the centre of each run. Dimensions are in metres. Wall fittings sit with their backs at local Z = 0 and face −Z. Use `rot: 90` to face west and `rot: 270` to face east. Mount them on the outermost relief and leave the door socket, screen faces and any cart path clear.
+
+| Kit | Placement and controls |
+| --- | --- |
+| `corridor_rib` | Spans X. `span` is the outside width (8 by default), `height` the top (4.5), `depth` the channel depth (0.22). Reserve another 0.02 on each face for bolts. The two solid legs take 0.22 each. Leave at least 3 m clear between legs on the main route. Allow for the diagonal shoulders in the upper metre. |
+| `corridor_trim` | The strip runs along X for `length` (3.4), centred at `y` (1). The painted `band` is 0.22 tall. Allow 0.057 projection. |
+| `corridor_surround` | Set `width` (3.86), `sill` (0.87) and `top` (2.6) to match the opening. Leave 0.19 beyond the back and above the opening. Set `grille: false` for a plain apron. The original wall owns the glass, collision and sound. |
+| `corridor_fascia` | Double-sided along X. Set `label`, `span` (5.8, minimum 2), centre `y` (3.33) and `ceiling` (4.5). The bottom edge is 0.36 below centre. Keep it above door heads. Allow 0.43 above centre for the hanger feet. Shorten long names if the capitals become hard to read. |
+| `corridor_lane` | Runs along Z for `length` (4), `width` 0.11, `color` in CSS and `wear` from 0 to 1. Place at deck Y. Paint sits 0.004 above it, below the 0.008 blood layer. |
+| `corridor_deck` | Use as the layout floor. Each 4 × 4 cell uses the chosen floor material's maps and footsteps with a local satin finish. |
+| `corridor_fixture` | The cage centres at `y` (2.2), projects 0.28 and supplies one `wall` slot. Bind it in room lights. With `kind: "ceiling"` and `height` matching the ceiling, it frames an existing diffuser and supplies no slot. |
+| `corridor_plate` | Marine study, 1.09 × 1.46, centre `y` (1.72). Leave 0.09 in front. Pair with `service_panel` for maintenance access. |
+
+Use a CSS colour for `finish` on the rib, trim, surround or fascia. On a surround, `reveal` adds depth in front of the glass and a solid base below the sill. Include that depth in the clearance above. A reveal of at least 0.32 supports `light: true`, adding a `ceiling` slot under its header. Claim existing numbered slots first.
+
+A narrow bay running east–west can omit the fascia and use these two independent pieces.
+
+```json
+[
+  { "kit": "corridor_rib", "pos": [0, 0, 0], "rot": 90, "params": { "span": 3.5, "height": 3.6 } },
+  { "kit": "corridor_trim", "pos": [2, 0, 1.75], "params": { "length": 3, "finish": "#496f79" } }
+]
+```

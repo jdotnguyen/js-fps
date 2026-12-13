@@ -10,7 +10,7 @@
   "atmosphere": {
     "fog": "#0a1216",
     "fogDensity": 0.006,
-    "ambient": "dock",
+    "ambient": "admin",
     "reverb": "small_office"
   },
   "layout": {
@@ -20,34 +20,49 @@
       [25, 19],
       [23, 20],
       [24, 20],
-      [25, 20]
+      [25, 20],
+      [23, 21]
     ],
-    "floor": "floor_tiles",
+    "floor": "floor_synthesis",
     "floorMaterial": "concretePainted",
-    "walls": [
-      "wall_panel",
-      "wall_plain"
-    ],
+    "walls": ["wall_synthesis"],
+    "ceiling": "ceiling_synthesis",
+    "ceilingParams": {
+      "23,19": { "bank": 1, "x": 0.41, "z": 0.21 },
+      "24,19": { "bank": 1, "x": -1.12, "z": -0.69, "locker": true },
+      "25,19": { "bank": 1, "x": -0.11, "z": -0.03, "extraction": true },
+      "23,20": { "bank": 1, "x": -0.28, "z": -0.01 },
+      "24,20": { "bank": 1, "x": 0.59, "z": 0.08 },
+      "25,20": { "bank": 1, "x": -0.39, "z": -1.33 },
+      "23,21": { "bank": -1, "x": 0.13, "z": 0.03 }
+    },
     "wallOverride": {
-      "23,20,w": "wall_glass_partition"
+      "23,20,w": "wall_glass_partition",
+      "23,21,w": "wall_glass_partition"
     },
     "wallParams": {
-      "23,20,w": {
-        "acoustic": "sealed"
-      }
-    },
-    "fixtures": [
-      [23, 19],
-      [25, 20],
-      [24, 20]
-    ]
+      "23,20,w": { "acoustic": "sealed", "antiGlare": true },
+      "23,21,w": { "acoustic": "sealed", "antiGlare": true }
+    }
   },
   "lights": [
-    { "id": "lab_l_bench", "slot": 0, "pattern": "steady", "color": "#d6e6ee", "intensity": 14, "range": 11, "shadow": true, "backupScale": 0.6, "ownColor": true },
-    { "id": "lab_l_synth", "slot": 1, "pattern": "steady", "color": "#ffd9ac", "intensity": 12, "range": 11, "shadow": true, "backupScale": 0.6, "ownColor": true },
-    { "id": "lab_l_mid", "slot": 2, "pattern": "steady", "color": "#d6e6ee", "intensity": 11, "range": 10, "shadow": true, "backupScale": 0.6, "ownColor": true }
+    { "id": "lab_l_bench", "slot": 1, "pattern": "steady", "color": "#ffe6cb", "intensity": 12, "range": 7, "shadow": true, "shaft": 0, "emissive": 0.96, "backupScale": 0.6, "ownColor": true },
+    { "id": "lab_l_synth", "slot": 6, "pattern": "steady", "color": "#ffe2c1", "intensity": 12, "range": 7, "shadow": true, "shaft": 0, "emissive": 0.96, "backupScale": 0.6, "ownColor": true },
+    { "id": "lab_l_mid", "slot": 3, "pattern": "steady", "color": "#ffe8ce", "intensity": 6.4, "range": 5.4, "shadow": false, "shaft": 0, "emissive": 0.96, "backupScale": 0.6, "ownColor": true },
+    { "id": "lab_l_locker", "slot": 2, "pattern": "steady", "color": "#ffdfba", "intensity": 12, "range": 6.6, "shadow": true, "shaft": 0, "emissive": 0.96 },
+    { "slot": 0, "pattern": "steady", "color": "#ffe2c2", "intensity": 5.6, "range": 5, "shadow": false, "shaft": 0, "emissive": 0.96 },
+    { "slot": 4, "pattern": "steady", "color": "#ffead0", "intensity": 10, "range": 7, "shadow": true, "shaft": 0, "emissive": 0.96 },
+    { "slot": 5, "pattern": "steady", "color": "#ffe5c4", "intensity": 6, "range": 5.8, "shadow": false, "shaft": 0, "emissive": 0.96 },
+    { "slot": 7, "pattern": "steady", "color": "#ffe6cc", "intensity": 10, "range": 6, "shadow": true, "shaft": 0, "emissive": 0.96 },
+    { "id": "lab_task", "slot": "pendant", "pattern": "steady", "color": "#ffbd76", "intensity": 0.22, "range": 2, "shadow": true, "drop": 0.02, "emissive": 1.3 },
+    { "id": "lab_hood", "slot": "pendant", "pattern": "steady", "color": "#ffcd8e", "intensity": 1.31, "range": 1.7, "shadow": false, "drop": 0.01, "emissive": 1.21 },
+    { "id": "lab_reactor", "slot": "pendant", "pattern": "steady", "color": "#ffdaaa", "intensity": 0.73, "range": 1.48, "shadow": true, "drop": 0.015, "emissive": 1.21 },
+    { "slot": "pendant", "pattern": "steady", "color": "#ffd09a", "intensity": 0.79, "range": 1.85, "shadow": true, "drop": 0, "emissive": 1.12 },
+    { "slot": "pendant", "pattern": "steady", "color": "#ffd09a", "intensity": 0.79, "range": 1.85, "shadow": true, "drop": 0, "emissive": 1.12 },
+    { "slot": "pendant", "pattern": "steady", "color": "#ffd09a", "intensity": 0.79, "range": 1.85, "shadow": true, "drop": 0, "emissive": 1.12 }
   ],
   "anchors": [
+    { "id": "wing_tank_cover", "pos": [93.55, 0, 79.35], "yaw": -45 },
     {
       "id": "wing_lab_jump",
       "pos": [92, 0, 76],
@@ -55,7 +70,7 @@
     },
     {
       "id": "w3_scientist",
-      "pos": [94.86, 0, 75.55],
+      "pos": [94.5, 0, 75.655],
       "yaw": 0
     },
     { "id": "josh_lab_jump", "pos": [91.1, 0, 76], "yaw": -90 },
@@ -65,208 +80,50 @@
     { "id": "bs03_target", "pos": [100.9, 1.3, 78] },
     { "id": "josh_batch47_jump", "pos": [91.3, 0, 76], "yaw": 90 },
     { "id": "josh_breach_jump", "pos": [91.4, 0, 76.4], "yaw": -90 },
-    { "id": "w3_duct", "pos": [96, 3.5, 76.6] }
+    { "id": "w3_duct", "pos": [96, 3.5, 76.2] }
   ],
   "props": [
-    {
-      "kit": "chem_synthesizer",
-      "pos": [101.25, 0, 78],
-      "rot": 90,
-      "params": {
-        "id": "bs03",
-        "variant": 0,
-        "readyFlag": "wing_lab_met",
-        "doneFlag": "wing_batch47_done"
-      }
-    },
-    {
-      "kit": "radio",
-      "pos": [101.35, 0.92, 77.25],
-      "rot": 75
-    },
-    {
-      "kit": "mug",
-      "pos": [100.95, 0.92, 78.8],
-      "params": {
-        "color": "teal"
-      }
-    },
-    {
-      "kit": "chair",
-      "pos": [99.9, 0, 79.3],
-      "rot": 255
-    },
-    {
-      "kit": "sample_cart",
-      "pos": [100.95, 0, 80.95],
-      "rot": 90
-    },
-    {
-      "kit": "notice_board",
-      "pos": [101.69, 0, 75.6],
-      "rot": 90,
-      "params": {
-        "text": "BATCH 47",
-        "detail": "CALIBRATE BEFORE EVERY RUN"
-      }
-    },
-    {
-      "kit": "ambient_loop",
-      "pos": [100.5, 0, 78],
-      "params": {
-        "sound": "chemAmbience",
-        "y": 1.2,
-        "gain": 0.25,
-        "range": 8
-      }
-    },
-    {
-      "kit": "lab_bench",
-      "pos": [94.86, 0, 74.61],
-      "rot": 180,
-      "params": {
-        "width": 2.6,
-        "clutter": 0
-      }
-    },
-    {
-      "kit": "lab_item",
-      "pos": [95.91, 0.925, 74.81],
-      "params": {
-        "type": "flask",
-        "liquid": "teal",
-        "fixed": true
-      }
-    },
-    {
-      "kit": "lab_item",
-      "pos": [95.61, 0.925, 74.76],
-      "params": {
-        "type": "flask",
-        "liquid": "amber",
-        "fixed": true
-      }
-    },
-    {
-      "kit": "lab_item",
-      "pos": [95.21, 0.925, 74.86],
-      "params": {
-        "type": "beaker",
-        "liquid": "teal",
-        "fixed": true
-      }
-    },
-    {
-      "kit": "lab_item",
-      "pos": [94.76, 0.925, 74.71],
-      "params": {
-        "type": "rack",
-        "liquid": "amber",
-        "fixed": true
-      }
-    },
-    {
-      "kit": "lab_item",
-      "pos": [94.21, 0.925, 74.76],
-      "params": {
-        "type": "scope",
-        "fixed": true
-      }
-    },
-    {
-      "kit": "lab_item",
-      "pos": [93.81, 0.925, 74.86],
-      "rot": 20,
-      "params": {
-        "type": "bottle",
-        "liquid": "amber",
-        "fixed": true
-      }
-    },
-    {
-      "kit": "incubator_stack",
-      "pos": [91.3, 0, 74.25],
-      "rot": 180
-    },
-    {
-      "kit": "console",
-      "pos": [92.62, 0, 74.6],
-      "rot": 180,
-      "params": {
-        "screen": "log"
-      }
-    },
-    {
-      "kit": "wall_clock",
-      "pos": [96, 0, 74.31],
-      "rot": 180,
-      "params": {
-        "y": 2.75
-      }
-    },
-    {
-      "kit": "biosafety_cabinet",
-      "pos": [97.2, 0, 74.25],
-      "rot": 180
-    },
-    {
-      "kit": "freezer_ultra",
-      "pos": [99.05, 0, 74.25],
-      "rot": 180
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [101.3, 0, 74.75],
-      "params": {
-        "kind": "fern",
-        "pot": "white"
-      }
-    },
-    {
-      "kit": "lab_cabinet",
-      "pos": [92.9, 0, 81.48]
-    },
-    {
-      "kit": "bio_wash_station",
-      "pos": [95.2, 0, 81.55]
-    },
-    {
-      "kit": "storage_shelf",
-      "pos": [97.9, 0, 81.6],
-      "params": {
-        "width": 1.6
-      }
-    },
-    {
-      "kit": "tag_poster",
-      "pos": [100.95, 0, 81.69],
-      "params": {
-        "slogan": "CLEAN HANDS. CLEAN DATA."
-      }
-    },
-    {
-      "kit": "ceiling_vent",
-      "pos": [96, 0, 76.6],
-      "params": {
-        "id": "w3_vent",
-        "ceiling": 3.6,
-        "size": 0.8
-      }
-    },
-    {
-      "kit": "coolant_line",
-      "pos": [0, 0, 0],
-      "params": {
-        "path": "91.2,3.1,74.4;101.6,3.1,74.4;101.6,3.1,77.2",
-        "valves": "2",
-        "sight": "1",
-        "collars": "4"
-      }
-    },
+    { "kit": "synthesis_culture_tank", "pos": [95, 0, 78.3] },
+    { "kit": "synthesis_duct", "pos": [96, 0, 76.2] },
+    { "kit": "ceiling_vent", "pos": [96, 0, 76.2], "rot": 180, "params": { "id": "w3_vent", "ceiling": 3.08, "size": 1.16 } },
     { "kit": "door_sign", "pos": [90.36, 0, 76], "rot": 270, "params": { "door": "D_W2_W3", "style": "light", "y": 2.8, "height": 0.48 } },
-    { "kit": "lab_item", "pos": [95.41, 0.925, 74.41], "rot": 172, "params": { "type": "tray", "fixed": true } },
-    { "kit": "lab_item", "pos": [94.06, 0.925, 74.41], "params": { "type": "vial", "liquid": "amber", "fixed": true } },
-    { "kit": "mug", "pos": [93.7, 0.925, 74.41], "params": { "color": "white" } }
+    { "kit": "synthesis_reveal", "pos": [90, 0, 80], "rot": -90 },
+    { "kit": "synthesis_reveal", "pos": [90, 0, 84], "rot": -90 },
+    { "kit": "synthesis_chart", "pos": [94.32, 0, 74.263], "rot": 180, "params": { "mounted": true } },
+    { "kit": "synthesis_island", "pos": [94.5, 0, 74.705], "rot": 180, "params": { "wallDesk": true } },
+    { "kit": "lab_item", "pos": [93.61, 0.92, 74.855], "params": { "type": "rack", "liquid": "teal", "fixed": true } },
+    { "kit": "lab_item", "pos": [93.59, 0.92, 74.505], "params": { "type": "flask", "liquid": "amber", "fixed": true } },
+    { "kit": "lab_item", "pos": [93.96, 0.92, 74.635], "params": { "type": "beaker", "liquid": "teal", "fixed": true } },
+    { "kit": "lab_item", "pos": [95.42, 0.92, 74.705], "rot": 180, "params": { "type": "scope", "fixed": true } },
+    { "kit": "synthesis_record_desk", "pos": [96.08, 0, 74.7], "rot": 180 },
+    { "kit": "synthesis_stool", "pos": [96.08, 0, 75.15], "rot": 3 },
+    { "kit": "synthesis_freezer", "pos": [97.035, 0, 74.7], "rot": 180 },
+    { "kit": "synthesis_hood", "pos": [99.05, 0, 74.668], "rot": 180, "params": { "stock": true } },
+    { "kit": "synthesis_basin", "pos": [100.61, 0, 74.621], "rot": 180 },
+    { "kit": "synthesis_chart", "pos": [100.61, 0, 74.263], "rot": 180, "params": { "sink": true, "mounted": true } },
+    { "kit": "wall_clock", "pos": [100.61, 0, 74.279], "rot": 180, "params": { "y": 2.56, "hour": 10, "minute": 8 } },
+    { "kit": "synthesis_alcove", "pos": [101.25, 0, 78], "rot": 90, "params": { "housing": true } },
+    { "kit": "chem_synthesizer", "pos": [101.25, 0, 78], "rot": 90, "params": { "id": "bs03", "bench": false, "variant": 0, "readyFlag": "wing_lab_met", "doneFlag": "wing_batch47_done" } },
+    { "kit": "radio", "pos": [101, 0.92, 77.16], "rot": 75 },
+    { "kit": "ambient_loop", "pos": [100.5, 0, 78], "params": { "sound": "chemAmbience", "y": 1.2, "gain": 0.25, "range": 8 } },
+    { "kit": "synthesis_counter", "pos": [91.805, 0, 74.625], "rot": 180, "params": { "shelf": true, "length": 2.98 } },
+    { "kit": "notice_board", "pos": [101.69, 0, 75.92], "rot": 90, "params": { "text": "BATCH 47", "detail": "CALIBRATE BEFORE EVERY RUN" } },
+    { "kit": "synthesis_counter", "pos": [96.46, 0, 81.23], "params": { "desk": true, "shelf": true, "length": 4.36 } },
+    { "kit": "lab_item", "pos": [97.55, 0.92, 80.94], "params": { "type": "scope", "fixed": true } },
+    { "kit": "synthesis_stool", "pos": [96.46, 0, 80.29], "rot": 180 },
+    { "kit": "console", "pos": [99.51, 0, 81.38], "params": { "screen": "log" } },
+    { "kit": "tag_poster", "pos": [101.69, 0, 80.44], "rot": 90, "params": { "slogan": "CLEAN HANDS. CLEAN DATA." } },
+    { "kit": "sample_cart", "pos": [101.14, 0, 80.66], "rot": 90 },
+    { "kit": "synthesis_counter", "pos": [90.76, 0, 80.09], "rot": 270, "params": { "length": 3.62, "plant": true, "stand": true } },
+    { "kit": "synthesis_counter", "pos": [90.76, 0, 83.5], "rot": 270, "params": { "length": 3.17, "plant": true } },
+    { "kit": "office_basket", "pos": [91.13, 2.22, 84.14], "params": { "scale": 1.08, "drop": 1.38 } },
+    { "kit": "lab_item", "pos": [90.69, 0.92, 82.63], "rot": 282, "params": { "type": "scope", "fixed": true } },
+    { "kit": "synthesis_counter", "pos": [93.28, 0, 83.73], "rot": 90, "params": { "length": 2.94, "shelf": true } },
+    { "kit": "synthesis_stool", "pos": [91.69, 0, 83.14], "rot": 89 },
+    { "kit": "synthesis_basin", "pos": [92.03, 0, 85.31] },
+    { "kit": "synthesis_chart", "pos": [92.07, 0, 85.734], "params": { "mounted": true } },
+    { "kit": "synthesis_drain", "pos": [99.65, 0, 78] },
+    { "kit": "synthesis_drain", "pos": [92.31, 0, 83.42] }
   ],
   "npcs": [
     {

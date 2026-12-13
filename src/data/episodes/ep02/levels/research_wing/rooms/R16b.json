@@ -12,7 +12,21 @@
   "visibleFrom": [
     "R16a"
   ],
+  "anchors": [
+    { "id": "r16b_threshold_view", "pos": [68, 0.86, 43.2] }
+  ],
+  "npcs": [
+    { "id": "wing_arrival_dispatch", "look": "assistant", "model": "office2", "at": [68.17, 0, 43.86], "yaw": 15, "pose": "corpseReaching", "dead": true, "blood": true },
+    { "id": "wing_arrival_pier", "look": "assistant", "model": "office3", "at": [67.56, 0, 42.29], "yaw": 85, "pose": "corpseTwisted", "dead": true, "blood": true },
+    { "id": "wing_arrival_south", "look": "lab", "model": "botanist3", "at": [69.81, 0, 43.19], "yaw": 216, "pose": "corpseProne", "dead": true, "blood": true },
+    { "id": "wing_arrival_east", "look": "assistant", "model": "office2", "at": [74.2, 0, 38.2], "yaw": 75, "pose": "corpseTwisted", "dead": true, "blood": true },
+    { "id": "wing_arrival_bay", "look": "botanist", "model": "botanist2", "at": [73.6, 0, 33.4], "yaw": 265, "pose": "corpseProne", "dead": true, "blood": true },
+    { "id": "wing_arrival_mid", "look": "exec", "model": "office1", "at": [71.2, 0, 35.8], "yaw": -30, "pose": "corpseTwisted", "dead": true, "blood": true },
+    { "id": "wing_arrival_north", "look": "botanist", "model": "botanist1", "at": [69.5, 0, 33.7], "yaw": -95, "pose": "corpseReaching", "dead": true, "blood": true },
+    { "id": "wing_arrival_west", "look": "lab", "model": "botanist2", "at": [65.6, 0, 35.9], "yaw": 45, "pose": "corpseReaching", "dead": true, "blood": true }
+  ],
   "layout": {
+    "wallMaterial": "paintBone",
     "cells": [
       [
         19,
@@ -181,6 +195,20 @@
     ]
   },
   "props": [
+    { "kit": "ep02_terminal_arcade", "pos": [66, 0, 36] },
+    { "kit": "ep02_exchange", "pos": [66, 0, 36] },
+    { "kit": "ep02_south_arcade", "pos": [68, 0, 44] },
+    { "kit": "blood_decal", "pos": [67.51, 0, 42.34], "rot": 26, "params": { "surface": "floor", "tex": "pool_04", "width": 1.8, "height": 1.27 } },
+    { "kit": "blood_decal", "pos": [68.82, 0, 44.65], "rot": -31, "params": { "surface": "floor", "tex": "spatter_01", "width": 1.54, "height": 1.21 } },
+    { "kit": "blood_decal", "pos": [68.49, 0, 41.56], "rot": 180, "params": { "surface": "wall", "tex": "leak_03", "width": 1.21, "height": 1.73, "y": 1.13 } },
+    { "kit": "ep02_terminal_board", "pos": [68.5, 0.48, 36], "rot": 270 },
+    { "kit": "ep02_station_wainscot", "pos": [64, 0, 26.26], "rot": 180 },
+    { "kit": "ep02_station_wainscot", "pos": [68, 0, 26.26], "rot": 180 },
+    { "kit": "ep02_station_wainscot", "pos": [72, 0, 26.26], "rot": 180 },
+    { "kit": "ep02_station_wainscot", "pos": [76, 0, 26.26], "rot": 180 },
+    { "kit": "ep02_station_wainscot", "pos": [64, 0, 45.74] },
+    { "kit": "ep02_station_wainscot", "pos": [72, 0, 45.74] },
+    { "kit": "ep02_station_wainscot", "pos": [76, 0, 45.74] },
     {
       "kit": "seam_header",
       "pos": [
@@ -197,7 +225,7 @@
       "rot": 270
     },
     {
-      "kit": "concourse_pillar",
+      "kit": "ep02_terminal_pier",
       "pos": [
         73.5,
         0,
@@ -210,7 +238,7 @@
       "rot": 270
     },
     {
-      "kit": "concourse_pillar",
+      "kit": "ep02_terminal_pier",
       "pos": [
         73.5,
         0,
@@ -223,7 +251,7 @@
       "rot": 270
     },
     {
-      "kit": "concourse_pillar",
+      "kit": "ep02_terminal_pier",
       "pos": [
         68.5,
         0,
@@ -236,7 +264,7 @@
       "rot": 270
     },
     {
-      "kit": "concourse_pillar",
+      "kit": "ep02_terminal_pier",
       "pos": [
         68.5,
         0,
@@ -249,7 +277,7 @@
       "rot": 270
     },
     {
-      "kit": "concourse_pillar",
+      "kit": "ep02_terminal_pier",
       "pos": [
         63.5,
         0,
@@ -262,7 +290,7 @@
       "rot": 270
     },
     {
-      "kit": "concourse_pillar",
+      "kit": "ep02_terminal_pier",
       "pos": [
         63.5,
         0,
@@ -274,64 +302,13 @@
       },
       "rot": 270
     },
-    {
-      "kit": "checkin_booth",
-      "pos": [
-        60.5,
-        0,
-        27.45
-      ],
-      "rot": 180,
-      "params": {
-        "width": 3.6,
-        "depth": 2.2,
-        "height": 3.2,
-        "label": "CHECK-IN 01 // ARRIVALS"
-      }
-    },
-    {
-      "kit": "checkin_booth",
-      "pos": [
-        60.5,
-        0,
-        44.55
-      ],
-      "params": {
-        "width": 3.6,
-        "depth": 2.2,
-        "height": 3.2,
-        "label": "CHECK-IN 02 // CUSTOMS"
-      }
-    },
-    {
-      "kit": "checkin_booth",
-      "pos": [
-        56.5,
-        0,
-        27.45
-      ],
-      "rot": 180,
-      "params": {
-        "width": 3.6,
-        "depth": 2.2,
-        "height": 3.2,
-        "label": "CHECK-IN 03 // CREW CLEARANCE"
-      }
-    },
-    {
-      "kit": "checkin_booth",
-      "pos": [
-        56.5,
-        0,
-        44.55
-      ],
-      "params": {
-        "width": 3.6,
-        "depth": 2.2,
-        "height": 3.2,
-        "label": "CHECK-IN 04 // CARGO MANIFEST"
-      }
-    },
+    { "kit": "ep02_ticket_window", "pos": [71, 0, 31.2], "rot": 180 },
+    { "kit": "ep02_ticket_window", "pos": [71, 0, 40.8] },
+    { "kit": "ep02_ticket_window", "pos": [66, 0, 31.2], "rot": 180 },
+    { "kit": "ep02_ticket_window", "pos": [66, 0, 40.8] },
+    { "kit": "ep02_steamer_cases", "pos": [73.4, 0, 39.48], "rot": 23 },
+    { "kit": "ep02_steamer_cases", "pos": [72.1, 0, 32.31], "rot": 158 },
+    { "kit": "ep02_steamer_cases", "pos": [65.2, 0, 39.75], "rot": -14 },
     {
       "kit": "blood_decal",
       "pos": [
@@ -343,8 +320,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_02",
-        "width": 3,
-        "height": 2.7
+        "width": 1.25,
+        "height": 0.82
       }
     },
     {
@@ -358,8 +335,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_01",
-        "width": 3.1,
-        "height": 2.8
+        "width": 0.72,
+        "height": 0.66
       }
     },
     {
@@ -373,8 +350,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_03",
-        "width": 2.9,
-        "height": 2.6
+        "width": 0.83,
+        "height": 0.74
       }
     },
     {
@@ -388,8 +365,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_02",
-        "width": 3.2,
-        "height": 2.9
+        "width": 0.87,
+        "height": 0.52
       }
     },
     {
@@ -403,8 +380,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_03",
-        "width": 2.7,
-        "height": 2.5
+        "width": 1.24,
+        "height": 0.95
       }
     },
     {
@@ -418,8 +395,8 @@
       "params": {
         "surface": "floor",
         "tex": "smear_01",
-        "width": 2.6,
-        "height": 2.8
+        "width": 0.42,
+        "height": 0.81
       }
     },
     {
@@ -433,8 +410,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_01",
-        "width": 3,
-        "height": 2.8
+        "width": 1.17,
+        "height": 0.92
       }
     },
     {
@@ -480,8 +457,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_04",
-        "width": 2.8,
-        "height": 2.5
+        "width": 0.91,
+        "height": 0.77
       }
     },
     {
@@ -495,8 +472,8 @@
       "params": {
         "surface": "floor",
         "tex": "smear_03",
-        "width": 2.2,
-        "height": 2.8
+        "width": 0.42,
+        "height": 1.34
       }
     },
     {
@@ -510,8 +487,8 @@
       "params": {
         "surface": "floor",
         "tex": "smear_04",
-        "width": 2.5,
-        "height": 3
+        "width": 0.25,
+        "height": 0.61
       }
     },
     {
@@ -525,8 +502,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_04",
-        "width": 2.8,
-        "height": 2.5
+        "width": 1.24,
+        "height": 1.12
       }
     },
     {
@@ -540,8 +517,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_05",
-        "width": 2.9,
-        "height": 2.6
+        "width": 0.49,
+        "height": 0.43
       }
     },
     {
@@ -555,8 +532,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_05",
-        "width": 2.6,
-        "height": 2.4
+        "width": 0.9,
+        "height": 0.67
       }
     },
     {
@@ -570,8 +547,8 @@
       "params": {
         "surface": "floor",
         "tex": "drop_02",
-        "width": 2.2,
-        "height": 2.2
+        "width": 0.87,
+        "height": 0.91
       }
     },
     {
@@ -639,83 +616,16 @@
       }
     },
     {
-      "kit": "concourse_truss",
-      "pos": [
-        73.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_truss",
-      "pos": [
-        68.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_truss",
-      "pos": [
-        63.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_truss",
-      "pos": [
-        58.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_monument_sign",
-      "pos": [
-        54.25,
-        0,
-        36
-      ],
-      "rot": 270,
-      "params": {
-        "width": 8.6,
-        "height": 2.1,
-        "y": 5.1,
-        "title": "THALASSA TRANSIT TERMINAL",
-        "sub": "ARRIVAL CONCOURSE  //  SECTOR 01  //  CUSTOMS & DISPATCH"
-      }
+      "kit": "ep02_terminal_name",
+      "pos": [54.54, 4.84, 36],
+      "rot": 270
     },
     {
       "kit": "transit_sign",
       "pos": [
         68,
         0,
-        45.74
+        45.45
       ],
       "rot": 0,
       "params": {
@@ -731,7 +641,7 @@
       "pos": [
         68,
         0,
-        26.26
+        26.45
       ],
       "rot": 180,
       "params": {
@@ -813,11 +723,11 @@
     {
       "kit": "concourse_bench",
       "pos": [
-        55.1,
+        57.44,
         0,
-        32
+        27.14
       ],
-      "rot": 270,
+      "rot": 180,
       "params": {
         "width": 2.4
       }
@@ -825,11 +735,11 @@
     {
       "kit": "concourse_bench",
       "pos": [
-        55.1,
+        57.44,
         0,
-        40
+        44.86
       ],
-      "rot": 270,
+      "rot": 0,
       "params": {
         "width": 2.4
       }
@@ -931,8 +841,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_01",
-        "width": 3.1,
-        "height": 2.8,
+        "width": 0.38,
+        "height": 0.29,
         "seed": "r16b_c_p1"
       }
     },
@@ -947,8 +857,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_01",
-        "width": 2.8,
-        "height": 2.6,
+        "width": 0.75,
+        "height": 0.68,
         "seed": "r16b_c_s1"
       }
     },
@@ -963,8 +873,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_02",
-        "width": 2.9,
-        "height": 2.5,
+        "width": 0.7,
+        "height": 0.46,
         "seed": "r16b_c_p2"
       }
     },
@@ -979,8 +889,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_02",
-        "width": 3,
-        "height": 2.7,
+        "width": 0.67,
+        "height": 0.51,
         "seed": "r16b_c_s2"
       }
     },
@@ -995,8 +905,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_03",
-        "width": 2.8,
-        "height": 2.6,
+        "width": 1.42,
+        "height": 1.09,
         "seed": "r16b_body2_p3"
       }
     },
@@ -1011,8 +921,8 @@
       "params": {
         "surface": "floor",
         "tex": "smear_01",
-        "width": 2,
-        "height": 3.2,
+        "width": 0.5,
+        "height": 1.8,
         "seed": "r16b_c_sm1"
       }
     },
@@ -1027,8 +937,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_04",
-        "width": 2.7,
-        "height": 2.4,
+        "width": 0.84,
+        "height": 0.59,
         "seed": "r16b_c_p4"
       }
     },
@@ -1043,8 +953,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_03",
-        "width": 2.9,
-        "height": 2.5,
+        "width": 1.32,
+        "height": 1.1,
         "seed": "r16b_c_s3"
       }
     },
@@ -1059,8 +969,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_05",
-        "width": 2.9,
-        "height": 2.6,
+        "width": 1.39,
+        "height": 0.93,
         "seed": "r16b_body3_p5"
       }
     },
@@ -1075,8 +985,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_04",
-        "width": 2.7,
-        "height": 2.4,
+        "width": 1.27,
+        "height": 0.93,
         "seed": "r16b_w_s4"
       }
     },
@@ -1091,8 +1001,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_05",
-        "width": 2.6,
-        "height": 2.3,
+        "width": 0.76,
+        "height": 0.51,
         "seed": "r16b_w_s5"
       }
     },
@@ -1554,8 +1464,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_01",
-        "width": 2.6,
-        "height": 2.4,
+        "width": 0.65,
+        "height": 0.66,
         "seed": "r16b_x_f1"
       }
     },
@@ -1570,8 +1480,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_03",
-        "width": 2.7,
-        "height": 2.4,
+        "width": 0.51,
+        "height": 0.44,
         "seed": "r16b_x_f2"
       }
     },
@@ -1586,8 +1496,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_04",
-        "width": 2.9,
-        "height": 2.5,
+        "width": 0.84,
+        "height": 0.49,
         "seed": "r16b_x_f3"
       }
     },
@@ -1602,8 +1512,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_02",
-        "width": 2.8,
-        "height": 2.5,
+        "width": 1.21,
+        "height": 1.18,
         "seed": "r16b_x_f4"
       }
     },
@@ -1618,8 +1528,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_05",
-        "width": 3,
-        "height": 2.7,
+        "width": 0.49,
+        "height": 0.24,
         "seed": "r16b_x_f5"
       }
     },
@@ -1634,8 +1544,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_05",
-        "width": 2.8,
-        "height": 2.6,
+        "width": 0.67,
+        "height": 0.68,
         "seed": "r16b_x_f6"
       }
     },
@@ -1650,8 +1560,8 @@
       "params": {
         "surface": "floor",
         "tex": "drop_01",
-        "width": 2.3,
-        "height": 2.2,
+        "width": 0.59,
+        "height": 0.67,
         "seed": "r16b_x_f7"
       }
     },
@@ -1666,8 +1576,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_01",
-        "width": 3.2,
-        "height": 2.8,
+        "width": 1.18,
+        "height": 0.91,
         "seed": "r16b_x_f8"
       }
     },
@@ -1682,8 +1592,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_03",
-        "width": 2.9,
-        "height": 2.6,
+        "width": 0.63,
+        "height": 0.71,
         "seed": "r16b_x_f9"
       }
     },
@@ -1698,8 +1608,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_01",
-        "width": 2.8,
-        "height": 2.5,
+        "width": 0.98,
+        "height": 0.58,
         "seed": "r16b_x_f10"
       }
     },
@@ -1714,8 +1624,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_02",
-        "width": 2.8,
-        "height": 2.5,
+        "width": 0.69,
+        "height": 0.58,
         "seed": "r16b_x_f11"
       }
     },
@@ -1730,8 +1640,8 @@
       "params": {
         "surface": "floor",
         "tex": "smear_02",
-        "width": 2,
-        "height": 3.1,
+        "width": 0.41,
+        "height": 1.26,
         "seed": "r16b_x_f12"
       }
     },
@@ -1746,8 +1656,8 @@
       "params": {
         "surface": "floor",
         "tex": "spatter_04",
-        "width": 2.7,
-        "height": 2.5,
+        "width": 0.66,
+        "height": 0.53,
         "seed": "r16b_x_f13"
       }
     },
@@ -1762,8 +1672,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_03",
-        "width": 3,
-        "height": 2.6,
+        "width": 0.71,
+        "height": 0.86,
         "seed": "r16b_x_f14"
       }
     },
@@ -1778,8 +1688,8 @@
       "params": {
         "surface": "floor",
         "tex": "drop_02",
-        "width": 2.2,
-        "height": 2.1,
+        "width": 0.62,
+        "height": 0.67,
         "seed": "r16b_x_f15"
       }
     },
@@ -1794,8 +1704,8 @@
       "params": {
         "surface": "floor",
         "tex": "pool_04",
-        "width": 2.6,
-        "height": 2.3,
+        "width": 0.46,
+        "height": 0.55,
         "seed": "r16b_x_f16"
       }
     },
@@ -2328,9 +2238,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.66,
+        "height": 0.51,
+        "count": 19,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_0"
@@ -2346,9 +2256,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.36,
+        "height": 0.23,
+        "count": 17,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_1"
@@ -2364,9 +2274,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.76,
+        "height": 0.81,
+        "count": 22,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_2"
@@ -2382,9 +2292,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.52,
+        "height": 0.71,
+        "count": 14,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_3"
@@ -2400,9 +2310,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.32,
+        "height": 0.21,
+        "count": 12,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_4"
@@ -2418,9 +2328,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.86,
+        "height": 0.93,
+        "count": 25,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_5"
@@ -2436,9 +2346,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.64,
+        "height": 0.71,
+        "count": 20,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_6"
@@ -2454,9 +2364,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.57,
+        "height": 0.38,
+        "count": 17,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_7"
@@ -2472,9 +2382,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.98,
+        "height": 0.83,
+        "count": 19,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_8"
@@ -2490,9 +2400,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.66,
+        "height": 0.51,
+        "count": 12,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_9"
@@ -2508,9 +2418,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.51,
+        "height": 0.38,
+        "count": 14,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_10"
@@ -2526,9 +2436,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.46,
+        "height": 0.33,
+        "count": 17,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_11"
@@ -2544,9 +2454,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.43,
+        "height": 0.37,
+        "count": 18,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_12"
@@ -2562,9 +2472,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.34,
+        "height": 0.28,
+        "count": 15,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_13"
@@ -2580,9 +2490,9 @@
       "rot": 0,
       "params": {
         "surface": "floor",
-        "width": 2.6,
-        "height": 2.5,
-        "count": 60,
+        "width": 0.76,
+        "height": 0.51,
+        "count": 23,
         "spreadW": 4.8,
         "spreadH": 5.6,
         "seed": "r16b_cf_14"
@@ -2981,7 +2891,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_35"
@@ -3000,7 +2910,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_36"
@@ -3019,7 +2929,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 2,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_37"
@@ -3038,7 +2948,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_38"
@@ -3057,7 +2967,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 2,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_39"
@@ -3076,7 +2986,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_40"
@@ -3095,7 +3005,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_41"
@@ -3114,7 +3024,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 2,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_42"
@@ -3133,7 +3043,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_43"
@@ -3152,7 +3062,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 5,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_44"
@@ -3171,7 +3081,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_45"
@@ -3190,7 +3100,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_46"
@@ -3209,7 +3119,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 5,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_47"
@@ -3228,7 +3138,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_48"
@@ -3247,7 +3157,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_49"
@@ -3266,7 +3176,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 2,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_50"
@@ -3285,7 +3195,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_51"
@@ -3304,7 +3214,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_52"
@@ -3323,7 +3233,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 2,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_53"
@@ -3342,7 +3252,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_54"
@@ -3361,7 +3271,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 5,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_55"
@@ -3380,7 +3290,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 4,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_56"
@@ -3399,7 +3309,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 2,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_57"
@@ -3418,7 +3328,7 @@
         "width": 1.25,
         "height": 1.7,
         "y": 3.9,
-        "count": 28,
+        "count": 3,
         "spreadW": 0.45,
         "spreadH": 5.8,
         "seed": "r16b_cp_58"
@@ -3427,9 +3337,9 @@
     {
       "kit": "blood_decal",
       "pos": [
-        60.5,
+        71,
         0,
-        28.57
+        31.801
       ],
       "rot": 180,
       "params": {
@@ -3446,9 +3356,9 @@
     {
       "kit": "blood_decal",
       "pos": [
-        60.5,
+        71,
         0,
-        43.43
+        40.199
       ],
       "rot": 0,
       "params": {
@@ -3465,9 +3375,9 @@
     {
       "kit": "blood_decal",
       "pos": [
-        56.5,
+        66,
         0,
-        28.57
+        31.801
       ],
       "rot": 180,
       "params": {
@@ -3484,9 +3394,9 @@
     {
       "kit": "blood_decal",
       "pos": [
-        56.5,
+        66,
         0,
-        43.43
+        40.199
       ],
       "rot": 0,
       "params": {
@@ -3506,8 +3416,11 @@
       "slot": 2,
       "id": "r16b_light_e1",
       "pattern": "flicker",
-      "color": "#dce6f2",
+      "color": "#bbebef",
       "intensity": 24,
+      "backup": true,
+      "emissive": 0.4,
+      "shaft": 0,
       "range": 26,
       "backupScale": 1,
       "ownColor": true,
@@ -3517,8 +3430,11 @@
       "slot": 7,
       "id": "r16b_light_e2",
       "pattern": "failing",
-      "color": "#dce6f2",
+      "color": "#badbe6",
       "intensity": 24,
+      "backup": true,
+      "emissive": 0.45,
+      "shaft": 0,
       "range": 26,
       "backupScale": 1,
       "ownColor": true,
@@ -3528,8 +3444,11 @@
       "slot": 12,
       "id": "r16b_light_m1",
       "pattern": "flicker",
-      "color": "#dce6f2",
+      "color": "#92d3df",
       "intensity": 24,
+      "backup": true,
+      "emissive": 0.45,
+      "shaft": 0,
       "range": 26,
       "backupScale": 1,
       "ownColor": true,
@@ -3539,9 +3458,12 @@
       "slot": 17,
       "id": "r16b_light_m2",
       "pattern": "flicker",
-      "color": "#dce6f2",
+      "color": "#ffdfa7",
       "intensity": 24,
       "range": 26,
+      "backup": true,
+      "emissive": 0.56,
+      "shaft": 0,
       "backupScale": 1,
       "ownColor": true,
       "shadow": true
@@ -3550,8 +3472,11 @@
       "slot": 22,
       "id": "r16b_light_w1",
       "pattern": "failing",
-      "color": "#dce6f2",
+      "color": "#c6f2f0",
       "intensity": 24,
+      "backup": true,
+      "shaft": 0,
+      "emissive": 0.41,
       "range": 26,
       "backupScale": 1,
       "ownColor": true,
@@ -3561,8 +3486,11 @@
       "slot": 27,
       "id": "r16b_light_w2",
       "pattern": "flicker",
-      "color": "#dce6f2",
+      "color": "#ffcb8f",
       "intensity": 24,
+      "backup": true,
+      "shaft": 0,
+      "emissive": 0.41,
       "range": 26,
       "backupScale": 1,
       "ownColor": true,

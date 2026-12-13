@@ -143,9 +143,14 @@ test('the north stair is 1.2 m wide: the Stalker fits between its wall-side rail
     const colliders = level.playerWorld.colliders as CollisionWorld;
     const WALL = 29.75;
     // The stair runs z 3.98-7.38; across it, from the wall toward the hall, the first thing met is its wall-side rail.
-    for (const z of [4.2, 5.6, 7.1]) {
-      const hit = colliders.raycast(WALL - 0.05, 1.0, z, -1, 0, 0, 4);
+    for (const z of [4.2, 5.6, 6.9]) {
+      const top = 0.96 + MEZZANINE.deckY * (z - 3.98) / 3.4;
+      const hit = colliders.raycast(WALL - 0.05, top - 0.1, z, -1, 0, 0, 4);
       assert.ok(hit, `the stair's rail is there at z ${z}`);
+      for (const dx of [-1, 1]) {
+        assert.ok(colliders.raycast(27.15, top - 0.1, z, dx, 0, 0, 1), 'the rail still stops a low throw');
+        assert.equal(colliders.raycast(27.15, top + 0.18, z, dx, 0, 0, 1), null, 'open air above either rail');
+      }
       const gap = hit.distance + 0.05;
       assert.ok(gap >= 1.85 && gap <= 1.95, `gap from the wall-side rail to the wall at z ${z}: ${gap.toFixed(2)} m`);
       const low = colliders.raycast(WALL - 0.05, 0.25, z, -1, 0, 0, 4);
@@ -349,8 +354,8 @@ test('the cabin: shutters down until restore power, glass in the window, no inte
     // The glass stops anything walking or reaching through the window.
     assert.ok(colliders.raycast(26.2, 4.0, 11.2, -1, 0, 0, 1.2) !== null, 'the window is glazed');
     // The catwalk: walkable from the north landing along the cabin's face, unrailed so nothing blocks jumping off its edge.
-    const body: MotorState = { x: 26.0, y: 2.2, z: 7.7, vy: 0, grounded: true };
-    for (let i = 0; i < 50; i++) moveBody(body, -1.5 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
+    const body: MotorState = { x: 27.15, y: 2.2, z: 7.5, vy: 0, grounded: true };
+    for (let i = 0; i < 96; i++) moveBody(body, -1.5 / 60, 0, 1 / 60, DEFAULT_MOTOR, colliders);
     assert.ok(body.x < 25.3 && Math.abs(body.y - 2.2) < 0.06, `off the landing onto the catwalk (${body.x.toFixed(2)}, ${body.y.toFixed(2)})`);
     for (let i = 0; i < 120; i++) moveBody(body, 0, 2.4 / 60, 1 / 60, DEFAULT_MOTOR, colliders);
     assert.ok(body.z > 12.0 && Math.abs(body.y - 2.2) < 0.06, `along the cabin's face (z ${body.z.toFixed(2)})`);

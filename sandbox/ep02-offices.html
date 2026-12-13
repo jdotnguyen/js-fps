@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Research Offices · Thalassa 02</title>
+  <style>
+    body { margin:0; overflow:hidden; background:#11191a; color:#fff4d6; font:14px system-ui }
+    canvas, img { position:absolute; inset:0; width:100%; height:100%; touch-action:none }
+    img { object-fit:contain; pointer-events:none; clip-path:inset(0 100% 0 0) }
+    aside, output { position:absolute; left:50%; transform:translateX(-50%); text-align:center }
+    aside { bottom:3vh; width:max-content; max-width:94%; background:#0a1a1dee; padding:10px; border:1px solid #5b6962 }
+    output { top:52%; background:#0a1a1dcc; padding:6px }
+    button, select { background:#213536; color:inherit; border:1px solid #53635e; padding:6px; cursor:pointer }
+    button[aria-pressed=true] { color:#132123; background:#f2c485 }
+    input { width:90px; vertical-align:middle; accent-color:#f2c485 }
+    small { display:block; margin-top:8px }
+    dialog { color:#27271c; background:#eee1bd; width:min(74vw,620px); max-height:75vh; padding:2em; white-space:pre-line; font:16px/1.45 monospace }
+    dialog::backdrop { background:#101617b8 }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <img alt="Approved office painting">
+  <output>Loading Research Offices…</output>
+  <aside hidden>
+    <select aria-label="View">
+      <option>1 · Desk pair</option><option>2 · Observation</option><option>3 · Entry</option><option>4 · Reverse</option>
+      <option>5 · Files</option><option>6 · Tokyo</option><option>7 · Approach</option>
+    </select>
+    <button id="breach">B · Breach</button>
+    <button id="jay">J · Jay</button>
+    <button id="motion">Motion</button>
+    <button id="grid">1 m grid</button>
+    <label>Concept <input type="range" min="0" max="100" value="0"></label>
+    <small>W4 &nbsp; / &nbsp; Drag to look · WASD walk · E read · 1–7 reset view · H hide controls</small>
+  </aside>
+  <dialog></dialog>
+  <script type="module" src="../src/sandbox/ep02/offices/viewer.ts"></script>
+</body>
+</html>

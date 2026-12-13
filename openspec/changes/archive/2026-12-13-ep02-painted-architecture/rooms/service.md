@@ -1,0 +1,56 @@
+# W6 · Service corridor · Painted architecture
+
+## Director reconstruction · 13 December 2026
+
+**Implementation and private visual review complete.** The frames and route below under the earlier pass document the previous geometry. This pass keeps all three shared door sockets, the W1 seal, W6's three cells, the gameplay camera, lights outside W6 and the campaign route. No edits to W2, shared doors, campaign scripts or neighbouring rooms.
+
+- The [painting](../../../../docs/concepts/ep02/service-corridor.png) carries a full equipment bank up to the amber end wall. The [previous turn](../../../../previews/ep02-rebuild/service/polish/painting.png) showed a large black interruption at the left frame, exposed ends on the glass side and neither the caged beacon nor the main meter pair in the same view. The new W6 casing carries the bank into a stepped fire-window surround with two ventilated cabinets, a sloping sill, angled corners, four breakers, a copper drip edge and overhead returns. Preserve the required fire sightline opposite Comms.
+- Moved the live caged east lamp from Z 57.48 to 54.91. Added an auxiliary instrument pair, selector, control lamps, conduit clamps and the curled inspection tag at the turn. Moved the worn resin's reflected pools toward the turn, interrupted them with tray shadows, lifted the dark iron and enamel and lit the north header around the amber lantern. The cold sill and jambs follow the door and lose power on backup.
+- Closed the west wall step with an angled return. Added an inset access hatch, rib shoes, threshold tracks and pipe drops into the deck at Freight. The three W6-facing linings follow the pressure leaves independently, with reinforced bars at Freight, louvers at Comms and amber-lit grips at W0. The return plaque now reads “PORT TRANSFER” for the Port Transfer Vestibule. No new interaction or underlying door behavior.
+- [23 focused checks passed](../../../../previews/ep02-director/service/focused.log) across `src/world/kit/ep02/service/campaign.test.ts`, `src/sandbox/ep02/service/clearance.test.ts` and `src/world/wingDeath.test.ts`. These include nine sightline rays across the new opening, the central 2.4 m bore, unobstructed west entry, independent tracks on reversal and restore, the Comms lighting cut, and the existing scripted checkpoint sequence through Jay.
+- [Director comparison](../../../../previews/ep02-director/service/index.html) · Use [turn.png](../../../../previews/ep02-director/service/campaign/turn.png) for **Service / W6** against the painting. [gallery.png](../../../../previews/ep02-director/service/campaign/gallery.png) uses the old gallery camera after opening Comms. [normal-turn.png](../../../../previews/ep02-director/service/campaign/normal-turn.png) shows the same turn without the sirens. [Lobby](../../../../previews/ep02-director/service/campaign/lobby.png) shows the flames through the casing.
+- Private scoped build on port 4182, pointer lock stubbed, scratch, High, 1280 × 720. Walked Josh from the jump across the service trigger and to Z 52.35. The checkpoint saved, Freight and W0 stayed locked and W7 opened. Used pinned player-height views for the connections and the normal `wing_service` jump for W0 open. [Camera and state log](../../../../previews/ep02-director/service/campaign/run.json) records no page errors. No full story replay this round. Browser closed and server stopped.
+- The close-up exposed a partly obscured status display at an oblique angle. Recessed the jamb at display height and narrowed the Comms liner after the capture. The [eight kit and clearance checks](../../../../previews/ep02-director/service/trim.log) passed including 18 new rays across both screen orientations. The photos precede this small cutout. 24 distinct focused tests passed in total. W7 reads darker than the painted office from the corridor, and the required W1 glass interrupts the bank. The real beacon can flare briefly when it sweeps across metal.
+
+## Earlier pass
+
+## Scope
+
+Rebuild the three W6 shell cells and their fittings in the Episode 02 service kit. Gallery row **W6 / Service** pairs [the approved painting](../../../../docs/concepts/ep02/service-corridor.png) with [the previous campaign](../../../../previews/ep02-overhaul/06-service/live-red.png). Keep the shared pressure doors at (72,50), (70,52) and (72,62), the single W1 fire pane and all story data outside W6 unchanged.
+
+## Acceptance
+
+- A player approaching from Freight sees a steel-lined passage with return flanges, coved ribs, open overhead services, individual fluorescent housings, copper runs and an asymmetric ventilated cable tray. Avoid repeating damage across the three cells. A single worn stripe bends into Sector Comms.
+- The ruby alarm moves across the east bank. Preserve readable enamel, controls and an amber end light between pulses. The cold Comms threshold fades on backup. Avoid broad red bloom.
+- Keep the central 2.4 m lane, sliding leaf clearances, metallic deck, service trigger and acoustic profile. Josh can walk to 72,52 and enter Comms at 69,52. The call releases W0 and leaves Freight locked. No new interaction, cast, audio or scripting.
+- Validate with a private Episode 02 scratch run, uncluttered player-height images from the gallery camera, the angle at the turn and the reverse. Retain contrasting normal and alarm frames in [the capture folder](../../../../previews/ep02-rebuild/service/).
+
+## Implementation
+
+W6 now specifies `floor_service_resin`, `wall_service_cast` and `ceiling_service_web` instead of the three generic shell kits. Height increased from 3.2 to 3.4 m inside the existing 3.6 m portal frames. Added web frames with angled braces, a service plenum, suspended twin tubes, a perforated metal cable ladder, separate return pipes and conduit takeoffs. The resin deck and two-tone enamel use seeded, unwrapped surfaces. The original service panel gave way to paired local switch boxes and conduit. The new north facings travel with the existing pressure slider. Door state events still drive the act transition. W6 registers the three shell kits through its existing `pieces` export.
+
+The previous Opus-built meter bank supplies the carcasses and printed dials. Its seven fronts now share a moving slit of ruby light gated by the existing siren event and reduced-flashing setting. Cropped directional lighting and warm tube glass replace the whole-fixture glow. The existing service and Comms checkpoints, the sealed fire window, the oil stain, rail call and all actor positions remain.
+
+Worn resin uses a 12 m continuous UV run. The warm lantern and ruby streaks on the floor use two states of the same baked material, sampled with the pits in its coating. Live spots still light the ceiling, conduits and controls and throw moving shadows. The new facings use the shared slide's start progress, direction and duration and resolve immediately on restore. No extra door collision or physical bodies. All changes live in the W6 room data and its private kit.
+
+## Checks
+
+**PASS service** · 13 December 2026. Ran the unmodified `scripts/playtest-ep02.mjs 4180 service` against the final private Episode 02 build. [Keyboard walkthrough log](../../../../previews/ep02-rebuild/service/service-path.log) records `cp_wing_service` at 25 s, `wing_comms_call` at 26 s, `cp_wing_comms` at 125 s, then W0 to R16c and `wing_josh_death` at 128 s. Reached `act_jay` at 134 s and `cp_wing_jay` at 174 s. No placement fallback, browser errors or route failures in the driver. All private browsers and servers closed and the capture lock released.
+
+The headless builder supplies a draw-only canvas mock. Texture generation now checks for pixel buffers before painting. The private Episode 02 suite built the wing and passed all seven cases in the [vestibule, service and clearance run](../../../../previews/ep02-rebuild/service/service-test.log). The [five isolated kit and clearance checks](../../../../previews/ep02-rebuild/service/kit.log) then passed again with an added alarm silence/reset case. Eight distinct checks passed between those runs.
+
+Used the private `npm.cmd run playtest:serve -- ep02` scratch URL, a stubbed pointer lock and headless Chrome. Captures use the actual campaign with HTML hidden at 1280 × 720, High, 80° vertical FOV, 1.70 m eye. Camera pins are only for comparisons. The walk checks use the movement keys. See the [checkpoint log](../../../../previews/ep02-rebuild/service/final/run.json).
+
+- During the checkpoint pass, the first forward input timed out during startup. Placed Josh inside the trigger at 72,59. Restoring `cp_wing_service` gave 72,59 with W0 and Freight locked and W7 closed.
+- Walked north to 72,52.12. Comms opened on approach. Walked left to 69.76,52.12 and waited for the rail call and Heins's departure. `wing_comms_done` opened W0 and saved `cp_wing_comms`. The restored state kept Freight locked and W0 open. Facing west, backed out, crossed W0 at 72.16,48.22 and walked into dark R16c at 68.00,48.22.
+- The second comparison exposed stretched stripes at the end of the gear bank and an overly coarse grain following the sweeping light. Folded the paint coordinates around the returns, kept normal-light wear stationary and moved the single stencil clear of a joint.
+
+## Visual limits
+
+Gameplay keeps the approach-operated Comms door and sightline through W1's fire glass. The painting shows an already open office and more cabinets in place of the pane. At the matched landing the passage reads longer than the painting. The painted floor response is local baked bounce, with a separate live threshold spill. No changes requested to neighbour openings, registration, shared postprocessing, actors, sequence data, sound, saves or controls. The hub owns full menu-to-end verification.
+
+## Gallery mapping
+
+The only gallery row is **W6 / Service**. Keep its concept and pair it with [polish/gallery.png](../../../../previews/ep02-rebuild/service/polish/gallery.png) at X 72, Z 60 with zero yaw and pitch. [Comparison page](../../../../previews/ep02-rebuild/service/index.html) includes the [approach with Comms open](../../../../previews/ep02-rebuild/service/polish/long.png) and [the turn](../../../../previews/ep02-rebuild/service/polish/painting.png). The retake confirms the casing stripes are gone with the sirens both on and off. [Release](../../../../previews/ep02-rebuild/service/final/release.png), [W0](../../../../previews/ep02-rebuild/service/final/decon.png) and [R16c](../../../../previews/ep02-rebuild/service/final/dark.png) show the unlocked route. These checkpoint images precede the last cabinet and stencil touch-up.
+
+The [timed retake](../../../../previews/ep02-rebuild/service/polish/run.json) measured 16.67 ms mean under both conditions over 10.6 seconds each at the 60 fps cap. Alarm had 857 median calls, 59.52 fps 1% low. Normal had 883 median calls, 59.47 fps 1% low. Values include the visible adjacent rooms and shadow passes. The capture helper again sent the first walk before checking the loading screen and used the placement fallback. Updated the helper to await game time and loading readiness. The separate unmodified campaign driver waited for readiness and walked directly from the jump to the service checkpoint and Comms.

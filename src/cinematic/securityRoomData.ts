@@ -1,8 +1,8 @@
 /**
  * The Security Room's staging (openspec ep02-ending-and-credits D1, D8): the office and the hallway set the monitor
  * watches, both built from the level kit's cells and pieces, the dressing, the lights, the feed camera and the shot
- * camera, Priya's marks, and the timings of the prelude and the mid-roll shot. The cell layout is the level format, so
- * Episode 4 can copy the office into a real room.
+ * camera, Priya's marks, and the timings of the prelude and the mid-roll shot. The two connected rooms use the
+ * station's cell layout with the dispatch kit from R07.
  */
 import { arr, bool, num, numRange, obj, optional, str, tuple3, ValidationError, validate, type Infer, type Validator } from '../core/validate.ts';
 import sceneJson from '../data/episodes/ep02/cinematic/security_room.json' with { type: 'json' };
@@ -12,10 +12,12 @@ import { validateChapter, validateSpeakers, type DialogueLine, type VoiceProfile
 import { layoutValidator, params } from '../data/types/layout.ts';
 import { PHOTO_SLOT_KEYS, type PhotoSlotKey } from '../render/tex/manifest.ts';
 import { AREA_PALETTES } from '../world/kit/palettes.ts';
-import { CELL, WALL_T } from '../world/kit/types.ts';
+import { CELL, DOOR_W, WALL_T } from '../world/kit/types.ts';
 
 export const SECURITY_ROOM_FILE = 'data/episodes/ep02/cinematic/security_room.json';
 export const SECURITY_ROOM_HAILS_FILE = 'data/episodes/ep02/dialogue/security_room.json';
+/** U04's west pressure slide in stage metres (Upper Deck minus [48, 4, 8]). */
+export const OFFICE_DOOR = { x: 1.5 * CELL, z: 0, halfWidth: DOOR_W / 2 } as const;
 
 /** The prelude's length with its blackout, s. */
 export const PRELUDE_SECONDS = { min: 7, max: 30 } as const;
@@ -83,7 +85,8 @@ export type SecurityRoomShot = Infer<typeof shotShape>;
 const sceneShape = {
   rooms: arr(obj({ id: str, palette, height: numRange(2.4, 6), layout: layoutValidator })),
   dressing: arr(obj({ kit: str, pos: tuple3(), rot: optional(num), params: optional(params) })),
-  lights: obj({ emergency: light, monitors: light, ambient: numRange(0, 1), hall: arr(light) }),
+  lights: obj({ desk: obj({ pos: tuple3(), aim: tuple3(), color, candela: numRange(0, 100) }),
+    monitors: light, ambient: numRange(0, 1), hall: arr(light) }),
   /** The camera the office monitor shows, in the hallway set. */
   feed: obj({ monitor: str, label: str, from: tuple3(), lookAt: tuple3(), fov: numRange(20, 110) }),
   /** The mid-roll's locked-off wide shot from a high corner. */
@@ -193,8 +196,16 @@ export const validateSecurityRoom: Validator<SecurityRoomData> = (v, p) => {
   if (!hall) throw new ValidationError(`${p} > feed > from`, 'the feed camera is not inside a room');
   for (const end of ['from', 'to'] as const) {
     if (roomAt(d, d.prelude.priya[end]) !== hall) throw new ValidationError(`${p} > prelude > priya > ${end}`, `the prelude walk must stay in the hallway the feed watches ("${hall.id}")`);
-    const room = roomAt(d, d.midRoll.priya[end]);
-    if (!room || room === hall) throw new ValidationError(`${p} > midRoll > priya > ${end}`, 'the mid-roll walk must stay in the office, out of the feed');
+  }
+  // The two cameras now share a single hall. The entrance begins on its side
+  // of the slide and has to pass through the jambs before Priya turns.
+  const { from, to } = d.midRoll.priya;
+  const office = roomAt(d, to);
+  const u = (OFFICE_DOOR.x - from[0]) / (to[0] - from[0]);
+  const crossing = from[2] + u * (to[2] - from[2]);
+  if (roomAt(d, from) !== hall || !office || office === hall || !(u > 0 && u < 1)
+    || Math.abs(crossing - OFFICE_DOOR.z) > OFFICE_DOOR.halfWidth - 0.3) {
+    throw new ValidationError(`${p} > midRoll > priya`, 'the mid-roll walk must cross the pressure door from the hall into the office');
   }
   if (!roomAt(d, d.camera.from) || roomAt(d, d.camera.from) === hall) throw new ValidationError(`${p} > camera > from`, 'the shot camera must be in the office');
   const card = d.prelude.card;

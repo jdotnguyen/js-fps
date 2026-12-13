@@ -104,6 +104,34 @@ export const CHEM_ENCOUNTER_SAMPLES: readonly SampleName[] = [...CHEM_SYNTH_SAMP
 
 /** Freight Storage encounter + Stalker sample bank, registered with `freight_hall` (and `freight_entry_hall` when entered directly). */
 export const FREIGHT_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  'freightGlassIn',
+  'freightGlassOut',
+  'freightTaste',
+  'freightThroat',
+  'freightListen',
+  'freightCoil',
+  'freightWithdraw',
+  'freightLanding',
+  'freightLift',
+  'freightDescent',
+  'freightLock',
+  'freightBars',
+  'freightCable',
+  'freightLoad',
+  'freightClamp',
+  'freightBuckle',
+  'freightSettle',
+  'freightShelf',
+  'freightShift',
+  'freightDrop',
+  'freightStrain',
+  'freightHousing',
+  'freightVent',
+  'freightBin',
+  'freightStatic',
+  'freightJoshSteady',
+  'freightJoshRun',
+  'freightJoshRelief',
   'freightHallBed',
   'freightFanLoop',
   'freightHoistMotor',
@@ -169,6 +197,7 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'stalkerStepBoundConcrete',
   'stalkerAlertShriek',
   'stalkerHitMetalRack',
+  'freightJumpScareStinger',
   'stairwellBulkheadHit',
   'stairwellBreachBoom',
   'stairwellDoorRip',
@@ -548,7 +577,15 @@ function walkStepsForAudio(
       const ev = step['event'];
       emittedEvents.add(ev);
       if (ev === 'door:rattle') addIfGameplay(samples, 'doorRattle');
-      else if (ev === 'freight:restore' || ev === 'freight:sync') addAllGameplay(samples, FREIGHT_ENCOUNTER_SAMPLES);
+      else if (ev === 'wing:take_cover') {
+        // The lab uses Josh's reactions and the creature before Freight unlocks.
+        addAllGameplay(samples, [
+          'freightJoshRun', 'freightJoshSteady', 'freightJoshRelief', 'footConcrete',
+          'ductBang', 'ductScrape', 'ventCoverBurst', 'intercomStatic', 'stalkerSnarl', 'stalkerSniff',
+          'stalkerStepProwlConcrete', 'stalkerStepBoundConcrete', 'stalkerHandSlamConcrete',
+          'stalkerHandSlamMetal', 'stalkerScrapeMetal',
+        ]);
+      } else if (ev === 'freight:restore' || ev === 'freight:sync') addAllGameplay(samples, FREIGHT_ENCOUNTER_SAMPLES);
       else if (ev === 'transit:start_ride') addIfGameplay(samples, 'trainTunnelCruise');
       else if (ev === 'transit:juggernaut_reveal' || ev === 'transit:juggernaut_act') {
         addAllGameplay(samples, ['juggernautStep', 'juggernautKnuckle']);

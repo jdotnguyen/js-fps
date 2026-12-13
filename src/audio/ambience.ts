@@ -533,6 +533,11 @@ export const AMBIENCE_PRESETS = {
       { sound: 'relayClick', fallback: 'consoleBeep', every: [14, 28], gain: 0.2, placement: 'near', reverb: 0.25, rateRange: [0.94, 1.06] },
     ],
   },
+  freight_essential: {
+    beds: [{ sample: 'freightHallBed', fallback: 'roomTone', gain: 0.19 }],
+    breathing: { depth: 0.04, periodA: 19, periodB: 33 },
+    oneshots: [],
+  },
   freight_dark: {
     beds: [
       { sample: 'freightHallBed', fallback: 'roomTone', gain: 0.32 },

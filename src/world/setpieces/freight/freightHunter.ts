@@ -1,4 +1,4 @@
-import { Vector3, type Object3D } from 'three';
+import { MeshBasicMaterial, Vector3, type Mesh, type Object3D } from 'three';
 import type { MoveMark, StalkerCue } from '../../../actors/creature/hybridGait.ts';
 import { ImpactReporter, type CreatureImpact } from '../../../actors/creature/impactReport.ts';
 import { StalkerAttacker } from '../../../actors/creature/stalkerAttacker.ts';
@@ -7,9 +7,15 @@ import type { Navigator, P3 } from '../../../ai/nav.ts';
 import { PERCEPTION } from '../../../ai/perception.ts';
 import { ManualCaster, shadowCasters } from '../../../render/shadowCasters.ts';
 import type { Stalker } from '../../../render/fx/stalker.ts';
+import { applyFreightBreath } from './freightBreath.ts';
 
-export type FreightNoise = 'tote' | 'grille' | 'hopper' | 'throw' | 'footstep' | 'sprint' | 'gunshot';
-type HuntState = 'waiting' | 'orient' | 'investigate' | 'search' | 'prowl' | 'caught' | 'knock' | 'gate_charge';
+/** What it can hear: `lamp` is the stair lamp's crash (ep02-freight-sound-and-escape D3), ranked with the player's steps. */
+export type FreightNoise = 'tote' | 'grille' | 'hopper' | 'throw' | 'lamp' | 'footstep' | 'sprint' | 'gunshot';
+/**
+ * `listen`: after an empty search it stands still and listens (ep02-freight-sound-and-escape D3), hearing walking steps
+ * farther than usual, then withdraws to dispatch.
+ */
+export type HuntState = 'waiting' | 'orient' | 'investigate' | 'search' | 'listen' | 'prowl' | 'caught' | 'knock' | 'gate_charge';
 
 /**
  * A scripted charge into an object (ep02-freight-storage design 14): run the nav path to `approach` (in front of the
@@ -17,6 +23,8 @@ type HuntState = 'waiting' | 'orient' | 'investigate' | 'search' | 'prowl' | 'ca
  * landed within `limit` seconds (the object then stays put); either way `then` runs after, once the hunt can resume.
  */
 export interface KnockOrder {
+  /** Prefer the open aisle if a static nav route doubles back under the mezzanine. */
+  via?: readonly P3[];
   approach: P3;
   face: P3;
   limit: number;
@@ -76,13 +84,41 @@ interface HunterOptions {
 const range: Record<FreightNoise, number> = {
   // Local blind-Stalker hearing tuned for the 32x24 m freight hall (design D3).
   footstep: 7.5, sprint: 18, gunshot: 45,
-  tote: 40, grille: 52, hopper: 52, throw: 40,
+  tote: 40, grille: 52, hopper: 52, throw: 40, lamp: 40,
 };
+/**
+ * Which of two noises wins (ep02-freight-sound-and-escape D3): a thrown thing or the reject bin outranks the player's
+ * steps, the opening grille and the scripted stair lamp, which rank together, so the newer of them wins. A noise below
+ * what it is after (orienting to, running to or searching round) is ignored.
+ */
+const PRIORITY: Record<FreightNoise, number> = { footstep: 0, sprint: 0, grille: 0, lamp: 0, tote: 1, gunshot: 1, throw: 2, hopper: 2 };
+/** A running step this close (m) is heard over a lure: the player is right beside it. */
+const LURE_BREAK = 3;
+/**
+ * A noise heard while it cannot turn (a rack charge, a lunge, held out of sight) is kept, the strongest and newest, and
+ * reconsidered once it can; older than this (s) it is forgotten (D3).
+ */
+const HOLD_TTL: Record<FreightNoise, number> = { footstep: 1.5, sprint: 2, grille: 6, lamp: 6, tote: 6, gunshot: 4, throw: 6, hopper: 6 };
+/** A kept noise is still acted on this many times its hearing range away: it heard it when it was nearer. */
+const HOLD_REACH = 2;
+/** Another impact of the same kind this soon (s) and this near (m) is the same object bouncing: one noise (D3). */
+export const BOUNCE_TIME = 0.8;
+const BOUNCE_DIST = 3;
+/** The listening pause after an empty search (s), and how much farther a walking step carries meanwhile. */
+export const LISTEN_TIME = 2.6;
+export const LISTEN_HEARING = 1.4;
+/** Back at dispatch after a withdrawal, it sniff-searches there this long (s), then patrols on. */
+const DISPATCH_SEARCH = 5;
+/** A loud noise this close (m from its root) in a clear line is lunged at, claw first, instead of run to (D3). */
+const LUNGE_REACH = 3.2;
+/** How long (s) it searches round a noise it ran to, by kind (the rest: 6 s). */
+const SEARCH_TIME: Partial<Record<FreightNoise, number>> = { throw: 10, hopper: 10, lamp: 2.2 };
 /** Sniff-search circle around a heard noise, and the least search time worth starting one for (s). */
 const SEARCH_RADIUS = 2.5;
 const SEARCH_MIN_TIME = 0.5;
-/** Investigations longer than this (m) are run at full height (`charge`); shorter ones are a low scramble (`bound`). */
-const CHARGE_MIN_PATH = 4;
+/** Estimate one short stretch ahead of a sustained sprint, only along open floor. */
+const SPRINT_LEAD_SECONDS = 0.7;
+const SPRINT_LEAD_LIMIT = 3.5;
 /** The body as the seen test sees it (D9): a sphere about its chest, wide enough for its head and claws. */
 const SEEN_LIFT = 1.1;
 const SEEN_RADIUS = 1.25;
@@ -216,6 +252,9 @@ const HEADROOM_CELL = 0.25;
 function approach(nav: Navigator, from: P3, target: P3, colliders?: ColliderQuery): Vector3[] | null {
   const start = vector(from);
   const goal = vector(target).setY(start.y);
+  // A lifted load can leave a straight aisle clear even though the original
+  // navmesh still prefers a long detour under the low stair.
+  if (colliders && bodyFits(nav, start, goal, colliders)) return [start, goal];
   const tryPoint = (p: P3) => {
     const steps = nav.findPath(start, p, { radius: NAV_RADIUS });
     if (!steps?.length) return null;
@@ -249,7 +288,13 @@ function approach(nav: Navigator, from: P3, target: P3, colliders?: ColliderQuer
 
 const loadModel = async (baseUrl: string) => (await import('../../../render/fx/stalker.ts')).loadStalker(baseUrl);
 
-/** A hearing-only controller with per-frame `CollisionWorld` anti-clipping and enraged throw roars. */
+/**
+ * A hearing-only controller with per-frame `CollisionWorld` anti-clipping and enraged throw roars. The hunt by sound
+ * (ep02-freight-sound-and-escape D3): it orients to a noise, runs to it (or lunges, when it is right there), sweeps and
+ * sniff-searches round it, then stands still and listens (`listen`), and withdraws to search round dispatch while the
+ * grille is open. A thrown thing or the bin outranks steps, the grille and the stair lamp; what it hears while committed
+ * is kept and reconsidered when it can turn; bounces are one noise; a reset forgets everything.
+ */
 export class FreightHunter {
   readonly ready: Promise<void>;
   private model: Stalker | null = null;
@@ -269,12 +314,20 @@ export class FreightHunter {
   private focusAt: Vector3 | null = null;
   /** True once the post-sweep search around `focusAt` has started (stalker-motion-and-kills D1). */
   private searching = false;
+  /** The strongest recent noise heard while it could not turn, to reconsider once it can (D3). */
+  private held: { kind: FreightNoise; at: P3; t: number } | null = null;
+  /** The last noise it took (or kept), to tell a bounce from a new noise. */
+  private lastHeard: { kind: FreightNoise; at: P3; t: number } | null = null;
+  /** Its prowl is a withdrawal to dispatch after a listening pause: it searches there on arrival. */
+  private withdrawingTo = false;
+  /** It is lunging at a noise (claw first): committed until the lunge is done. */
+  private lunging = false;
   private path: Vector3[] = [];
   private patrolToHome = false;
   private contactTime = 0;
   /** A kill held the body last frame (D8): when it lets go, the hunt starts again from a prowl. */
   private wasHeld = false;
-  /** The scene is moving it by hand (design 16: the cabin reveal, the stair lunge): no hunt, no push-out, at any height. */
+  /** The cabin reveal moves it by hand. Hunting and push-out resume when it lands. */
   private scripted = false;
   private killAdapter: StalkerAttacker | null = null;
   /** The charge into a rack under way (design 14), its stage, and the time it has left to land. */
@@ -320,6 +373,7 @@ export class FreightHunter {
       model.onBlow = (kind, at) => {
         if (kind === 'impact' || kind === 'flail') this.knockImpact(at);
       };
+      model.gait.clearancePose = 'deck_prowl';
       if (options.colliders) model.gait.headroom = (x, z) => this.headroomAt(x, z);
       this.reset(this.open);
       if (wasDormant) this.setDormant(true);
@@ -350,9 +404,45 @@ export class FreightHunter {
   get crouching(): boolean { return this.model?.gait.crouching ?? false; }
   get position(): Readonly<P3> { return this.model?.root.position ?? (this.open ? this.options.grille : this.options.home); }
   get isActive(): boolean { return !this.dormant && !this.dead && this.phase !== 'waiting'; }
+  /** The kind of noise it is going for, searching or listening after (null while it prowls, patrols or knocks). */
+  get focusKind(): FreightNoise | null { return this.focus; }
+  /** It is withdrawing to dispatch after a listening pause (the receding steps of D3). */
+  get withdrawing(): boolean { return this.withdrawingTo && this.phase === 'prowl'; }
+  /** A noise kept for when it can turn (tests, and the scene's diagnostics). */
+  get heldNoise(): Readonly<{ kind: FreightNoise; at: P3 }> | null { return this.held; }
 
-  /** Hide and silence the Stalker during Acts 1 & 2 (safe arrival & safe dark flashlight search). */
+  /** Forget every noise it has heard: kept, buffered or being followed up (a reset, a kill, a catch, rest). */
+  private forgetNoises(): void {
+    this.held = null;
+    this.lastHeard = null;
+    this.pending = null;
+    this.withdrawingTo = false;
+    this.lunging = false;
+    this.roarIn = -1;
+  }
+
+  // During Neil's crawl the rack can be seen through at oblique angles. Keep the
+  // real animated shadow, but do not let its face show through a shelf opening.
+  private readonly shadowOnly = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  private readonly visibleMaterials = new Map<Mesh, Mesh['material']>();
+  hideBehindRack(): void {
+    this.model?.root.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh || this.visibleMaterials.has(mesh)) return;
+      this.visibleMaterials.set(mesh, mesh.material);
+      mesh.material = this.shadowOnly;
+    });
+  }
+
+  private restoreMaterials(): void {
+    if (this.model) applyFreightBreath(this.model, -1);
+    for (const [mesh, material] of this.visibleMaterials) mesh.material = material;
+    this.visibleMaterials.clear();
+  }
+
+  /** Hide and silence the Stalker during the two safe acts. */
   setDormant(on: boolean): void {
+    this.restoreMaterials();
     const was = this.dormant;
     this.dormant = on;
     this.restPending = false;
@@ -364,7 +454,7 @@ export class FreightHunter {
     if (on) {
       this.knockOrder = null;
       this.pendingPlace = null;
-      this.pending = null;
+      this.forgetNoises();
       this.path = [];
       this.phase = 'waiting';
       this.focus = null;
@@ -382,7 +472,7 @@ export class FreightHunter {
     this.dormant = false;
     this.pendingPlace = null;
     this.hiddenUntilUnseen = false;
-    this.pending = null;
+    this.forgetNoises();
     this.knockOrder = null;
     this.phase = 'waiting';
     this.focus = null;
@@ -451,6 +541,7 @@ export class FreightHunter {
     this.dormant = false;
     this.pendingPlace = null;
     this.hiddenUntilUnseen = false;
+    this.forgetNoises();
     this.phase = 'caught';
     if (!this.model) return;
     const pAt = { ...at };
@@ -515,6 +606,7 @@ export class FreightHunter {
    * walks there instead, or, with no way there, waits until neither is seen and then is put there.
    */
   reset(openGrille = false, live = false): void {
+    this.restoreMaterials();
     const model = this.model;
     const target = openGrille ? this.options.grille : this.options.home;
     if (live && model && model.root.visible && !this.dormant && !this.dead && (this.seenAt(this.position) || this.seenAt(target))) {
@@ -551,7 +643,7 @@ export class FreightHunter {
   private resetState(openGrille: boolean): void {
     this.headroomCache.clear();
     this.pendingPlace = null;
-    this.roarIn = -1;
+    this.forgetNoises();
     this.lastShriek = -Infinity;
     this.scripted = false;
     this.open = openGrille;
@@ -580,48 +672,150 @@ export class FreightHunter {
     this.prowl();
   }
 
+  /**
+   * A noise at `at`. True when it turns to it now (or, before its model loads, will). While it cannot turn (a rack charge,
+   * a lunge, held out of sight) the strongest recent noise is kept for when it can, and this returns false (D3). A bounce
+   * of an impact it already has is the same noise: true, and nothing changes.
+   */
   hear(kind: FreightNoise, at: P3): boolean {
-    if (this.dead || this.dormant || this.scripted || this.hiddenUntilUnseen || this.phase === 'caught' || this.phase === 'knock' || this.phase === 'gate_charge' || this.model?.busy) return false;
+    return this.perceive(kind, at, false);
+  }
+
+  private perceive(kind: FreightNoise, at: P3, recalled: boolean): boolean {
+    if (this.dead || this.dormant || this.scripted || this.phase === 'caught' || this.phase === 'gate_charge' || this.model?.busy) return false;
     const playerStep = kind === 'footstep' || kind === 'sprint';
     if (kind === 'footstep' && this.phase === 'waiting') return false;
-    if (playerStep && (this.focus === 'throw' || this.focus === 'hopper' || this.focus === 'tote')) return false;
-    if (flatDistance(this.position, at) > range[kind]) return false;
+    const hearing = range[kind] * (recalled ? HOLD_REACH : playerStep && this.phase === 'listen' ? LISTEN_HEARING : 1);
+    if (flatDistance(this.position, at) > hearing) return false;
+    if (!recalled && this.isBounce(kind, at)) return true;
     if (!this.model) {
-      if (!playerStep || !this.pending) this.pending = { kind, at: { ...at } };
+      if (!this.pending || PRIORITY[kind] >= PRIORITY[this.pending.kind]) this.pending = { kind, at: { ...at } };
       return true;
     }
-    const movingAfterSteps = playerStep && (this.focus === 'footstep' || this.focus === 'sprint') && this.phase === 'investigate';
+    // Committed: keep it for when it can turn.
+    if (this.phase === 'knock' || this.hiddenUntilUnseen || (this.lunging && this.model.gait.active)) {
+      this.hold(kind, at);
+      return false;
+    }
+    if (!this.outranks(kind, at)) return false;
+    const following = (this.focus === 'footstep' || this.focus === 'sprint') && playerStep;
+    const movingAfterSteps = following && this.phase === 'investigate';
     const nav = this.options.nav();
     const from = vector(this.position).setY(this.options.home.y);
-    const path = approach(nav, from, at, this.options.colliders);
+    let path = approach(nav, from, at, this.options.colliders);
     if (!path) return false;
-    const length = path.reduce((d, p, i) => d + (i ? flatDistance(path[i - 1]!, p) : 0), 0);
-    if (length > range[kind] * PERCEPTION.pathSlack && !nav.direct(from, { ...at, y: from.y }, 0)) return false;
+    const length = path.reduce((d, p, i, legs) => d + (i ? flatDistance(legs[i - 1]!, p) : 0), 0);
+    if (length > hearing * PERCEPTION.pathSlack && !nav.direct(from, { ...at, y: from.y }, 0)) return false;
+    const last = this.lastHeard;
+    if (kind === 'sprint' && following && !recalled && last?.kind === 'sprint') {
+      const dt = this.clock - last.t;
+      const step = vector(at).sub(last.at).setY(0);
+      const travel = step.length();
+      // It knows the cadence and direction of two heard steps, never the live player position.
+      // Stop at a corner if its body cannot follow the extrapolated leg.
+      if (dt > 0 && dt <= 0.55 && travel > 0.35 && travel <= 7 * dt) {
+        const floor = vector(at).setY(from.y);
+        const lead = Math.min(SPRINT_LEAD_LIMIT, SPRINT_LEAD_SECONDS * travel / dt);
+        const ahead = floor.clone().addScaledVector(step, lead / travel);
+        if (bodyFits(nav, floor, ahead, this.options.colliders)) {
+          const intercept = approach(nav, from, ahead, this.options.colliders);
+          if (intercept && flatDistance(intercept[intercept.length - 1]!, ahead) < 0.1) path = intercept;
+        }
+      }
+    }
+    this.lastHeard = { kind, at: { x: at.x, y: at.y, z: at.z }, t: this.clock };
+    // A new step can change its aim without restarting the turn.
+    if (following && this.phase === 'orient') {
+      this.path = path;
+      this.focusAt = vector(at);
+      this.focus = kind;
+      this.model.rig.setLookTarget(vector(at));
+      return true;
+    }
     this.path = path;
     this.focus = kind;
     this.focusAt = vector(at);
     this.searching = false;
+    this.withdrawingTo = false;
+    this.lunging = false;
     if (kind === 'grille') this.open = true;
     // Thrown distractions piss it off into a loud echoing roar just after its shriek, before it charges.
     if (kind === 'throw') this.roarIn = THROW_ROAR_DELAY;
-    if (movingAfterSteps) this.depart();
-    else {
+    // Each new charge resets the stride. Keep the current stride on nearby
+    // updates to the same chase, then take the freshest path at the next turn.
+    if (movingAfterSteps && this.model.gait.active && this.model.gait.pathDistance < 2) {
+      this.model.gait.setPathSpeed(kind === 'sprint' ? 5.6 : 4.5);
+    } else if (movingAfterSteps) this.depart();
+    else if (this.canLunge(kind, from, at)) {
+      // Right there, in a clear line: claw first onto it, then the search (D3, the stair lamp's "short lunge").
+      this.shriek();
+      this.phase = 'investigate';
+      this.lunging = true;
+      this.path = [from, vector(at).setY(from.y)];
+      this.model.acts.stop();
+      this.model.gait.lunge(new Vector3(at.x, Math.max(this.options.home.y + 0.3, at.y), at.z));
+    } else {
       this.phase = 'orient';
-      if (this.clock - this.lastShriek >= ALERT_SHRIEK_GAP) {
-        this.lastShriek = this.clock;
-        this.options.onAlertShriek?.(this.position);
-      }
-      // Long enough for the slower coil to settle before it sets off (stalker-weight-and-clearance D4: about ×1.6).
+      this.shriek();
       this.timer = kind === 'tote' ? 1.1 : kind === 'hopper' || kind === 'throw' ? 0.85 : 0.6;
       this.model.acts.stop();
-      this.model.gait.coil(vector(at));
+      this.model.gait.listenAt(vector(at));
+      this.options.onCue?.('coil', { ...from, y: from.y + 1.6 });
     }
     return true;
   }
 
+  /** It shrieks as it locks on, at most every `ALERT_SHRIEK_GAP` s (D9). */
+  private shriek(): void {
+    if (this.clock - this.lastShriek < ALERT_SHRIEK_GAP) return;
+    this.lastShriek = this.clock;
+    this.options.onAlertShriek?.(this.position);
+  }
+
+  /** Is a noise the same impact as the last it took, bouncing (D3)? Player steps never are. */
+  private isBounce(kind: FreightNoise, at: P3): boolean {
+    const last = this.lastHeard;
+    if (!last || kind === 'footstep' || kind === 'sprint' || last.kind !== kind) return false;
+    return this.clock - last.t < BOUNCE_TIME && flatDistance(last.at, at) < BOUNCE_DIST;
+  }
+
+  /**
+   * Does a new noise take it off what it is after? Only while it orients, runs to or searches round a noise does anything
+   * outrank it: an equal or stronger noise does (D3), and a running step right beside it always does. Once the search is
+   * over, listening, it takes anything it hears: the lure has run out.
+   */
+  private outranks(kind: FreightNoise, at: P3): boolean {
+    const focus = this.focus;
+    const following = this.phase === 'orient' || this.phase === 'investigate' || this.phase === 'search';
+    if (!focus || !following || PRIORITY[kind] >= PRIORITY[focus]) return true;
+    return kind === 'sprint' && flatDistance(this.position, at) <= LURE_BREAK;
+  }
+
+  /** Keep a noise heard while committed: a stronger kept one that is still fresh stays; otherwise the newer wins. */
+  private hold(kind: FreightNoise, at: P3): void {
+    const held = this.held;
+    this.lastHeard = { kind, at: { x: at.x, y: at.y, z: at.z }, t: this.clock };
+    if (held && this.clock - held.t <= HOLD_TTL[held.kind] && PRIORITY[held.kind] > PRIORITY[kind]) return;
+    this.held = { kind, at: { x: at.x, y: at.y, z: at.z }, t: this.clock };
+  }
+
+  /** It can turn again: act on the kept noise, unless it has gone stale (D3). */
+  private recall(): void {
+    const held = this.held;
+    this.held = null;
+    if (held && this.clock - held.t <= HOLD_TTL[held.kind]) this.perceive(held.kind, held.at, true);
+  }
+
+  /** A loud object noise (not the player or the grille) close enough to lunge at, in a clear line, with headroom to rear. */
+  private canLunge(kind: FreightNoise, from: Vector3, at: P3): boolean {
+    if (kind === 'footstep' || kind === 'sprint' || kind === 'gunshot' || kind === 'grille' || !this.model || this.model.gait.crouching) return false;
+    if (flatDistance(from, at) > LUNGE_REACH) return false;
+    return this.options.nav().direct(from, { x: at.x, y: from.y, z: at.z }, 0);
+  }
+
   /**
    * Charge into an object (design 14). False, with `onMiss` and `then` called at once, when it cannot start: no model yet,
-   * dormant, held by a kill, catching Jay, or no path to the approach point.
+   * dormant, held by a kill, catching Josh, or no path to the approach point.
    */
   knock(order: KnockOrder): boolean {
     const model = this.model;
@@ -633,7 +827,11 @@ export class FreightHunter {
     if (!model || this.dead || this.dormant || model.busy || this.phase === 'caught') return fail();
     const from = vector(this.position).setY(this.options.home.y);
     const goal = { ...order.approach, y: this.options.home.y };
-    const path = flatDistance(from, goal) <= KNOCK_ARRIVE ? [from] : this.knockPath(from, goal);
+    let path = flatDistance(from, goal) <= KNOCK_ARRIVE ? [from] : this.knockPath(from, goal);
+    if (order.via && (!path || path.length > 1)) {
+      const aisle = this.laneRoute(from, order.via.map(vector), vector(goal));
+      if (aisle && (!path || routeLength(aisle) < routeLength(path))) path = aisle;
+    }
     if (!path) return fail();
     this.knockOrder = order;
     this.knockTimer = order.limit;
@@ -668,7 +866,7 @@ export class FreightHunter {
   }
 
   /**
-   * Charge the closing grille (D8). False when it cannot: no model yet, dormant, held by a kill or a script, catching Jay,
+   * Charge the closing grille (D8). False when it cannot: no model yet, dormant, held by a kill or a script, catching Josh,
    * or no way to the grille. A rack knock under way gives way to it (its `onMiss` and `then` run).
    */
   chargeGate(order: GateChargeOrder): boolean {
@@ -697,6 +895,8 @@ export class FreightHunter {
       if (best) path = best.path;
     }
     if (!path) return false;
+    // After the escape nothing it heard on the way matters: it is going for the bars.
+    this.forgetNoises();
     if (this.knockOrder) this.endKnock(true);
     this.knockOrder = {
       approach: goal,
@@ -711,7 +911,6 @@ export class FreightHunter {
     this.searching = false;
     this.pending = null;
     this.pendingPlace = null;
-    this.roarIn = -1;
     this.phase = 'gate_charge';
     model.acts.stop();
     model.rig.setLookTarget(null);
@@ -800,6 +999,8 @@ export class FreightHunter {
     this.focusAt = vector(this.position);
     if (this.model && missed) this.model.gait.stop();
     order.then?.();
+    // What it heard while it charged, if still fresh and at least the equal of what `then` sent it after (D3).
+    if (this.held && this.state !== 'gate_charge' && this.state !== 'knock') this.recall();
   }
 
   private depart(): void {
@@ -808,18 +1009,57 @@ export class FreightHunter {
     this.path[0] = vector(this.position).setY(this.options.home.y);
     this.phase = 'investigate';
     this.model.rig.setLookTarget(null);
-    const length = this.path.reduce((d, p, i) => d + (i ? flatDistance(this.path[i - 1]!, p) : 0), 0);
-    if (length > CHARGE_MIN_PATH) this.model.gait.charge(this.path);
-    else this.model.gait.bound(this.path);
+    this.model.gait.charge(this.path, this.focus === 'sprint' ? 5 : 4.5);
   }
 
   /** Sweep where it arrived; `update` then searches around the noise for the rest of the search time. */
   private search(): void {
     this.phase = 'search';
     this.searching = false;
-    this.timer = this.focus === 'throw' || this.focus === 'hopper' ? 10 : 6;
-    // No rearing up under a low deck: crouched, it goes straight to its sniff-search (D3).
-    if (!this.model!.gait.crouching) this.model!.gait.sweep(this.model!.acts);
+    this.lunging = false;
+    this.timer = (this.focus && SEARCH_TIME[this.focus]) ?? 6;
+    // Inspect the fallen lamp without sweeping across the only stair exit.
+    if (this.focus !== 'lamp' && !this.model!.gait.crouching) this.model!.gait.sweep(this.model!.acts);
+  }
+
+  /**
+   * The search found nothing. After a noise it ran to, it stands still and listens (ep02-freight-sound-and-escape D3:
+   * "nearly silent, head and body subtly alive"), its `search` cue marking the pause; after the dispatch search or a
+   * knock it prowls on.
+   */
+  private endSearch(model: Stalker): void {
+    if (!this.focus || this.focus === 'grille') {
+      this.prowl();
+      return;
+    }
+    this.phase = 'listen';
+    this.searching = false;
+    this.timer = this.focus === 'lamp' ? 1.4 : LISTEN_TIME;
+    if (model.gait.active) model.gait.stop();
+    const at = model.root.position;
+    this.options.onCue?.('search', { x: at.x, y: this.options.home.y + 1.6, z: at.z });
+  }
+
+  /** Done listening: back to dispatch when the grille is open (it searches there on arrival), else on its patrol. */
+  private withdraw(): void {
+    this.patrolToHome = true;
+    // Clear the bottleneck promptly and get back across the escape route before Josh reaches dispatch.
+    this.withdrawingTo = this.prowl(this.focus === 'lamp' ? 1.75 : 0.9) && this.open;
+  }
+
+  /** Back at dispatch from a withdrawal: a sniff-search round the opening, then the patrol takes it away again. */
+  private arriveAtDispatch(): void {
+    this.withdrawingTo = false;
+    const grille = this.options.grille;
+    if (flatDistance(this.position, grille) > SEARCH_RADIUS) {
+      this.prowl();
+      return;
+    }
+    this.focus = 'grille';
+    this.focusAt = vector(grille);
+    this.phase = 'search';
+    this.searching = false;
+    this.timer = DISPATCH_SEARCH;
   }
 
   /** After the sweep: sniff-search around the noise point (only along legs the hall lets it walk), then a living stand. */
@@ -834,17 +1074,21 @@ export class FreightHunter {
     });
   }
 
-  private prowl(): void {
+  /** Prowl the next leg of its patrol (patrol point, then home or dispatch): true when it set off along a route. */
+  private prowl(speed = 0.9): boolean {
     this.focus = null;
     this.phase = 'prowl';
+    this.withdrawingTo = false;
     const next = this.patrolToHome ? (this.open ? this.options.grille : this.options.home) : this.options.patrol;
     this.patrolToHome = !this.patrolToHome;
     const path = approach(this.options.nav(), vector(this.position).setY(this.options.home.y), next, this.options.colliders);
+    this.timer = 1;
     if (path && path.length > 1) {
       this.path = path;
-      this.model!.gait.prowl(path);
+      this.model!.gait.prowl(path, speed);
+      return true;
     }
-    this.timer = 1;
+    return false;
   }
 
   /**
@@ -876,7 +1120,7 @@ export class FreightHunter {
   }
 
   /** Pass null while the player is in the entrance shelter, downed, on the mezzanine or absent. */
-  update(dt: number, playerFeet: P3 | null): void {
+  update(dt: number, playerFeet: P3 | null, breathTime = -1): void {
     const model = this.model;
     if (!model || this.dead || this.dormant || dt <= 0) return;
     this.clock += dt;
@@ -903,6 +1147,7 @@ export class FreightHunter {
     }
     this.impacts.advance(dt);
     model.update(dt);
+    if (this.scripted) applyFreightBreath(model, breathTime);
     // Its limbs move every frame it is out (even standing, it breathes and sways), so its shadow redraws with it.
     if (model.root.visible) this.caster.bump();
     if (this.scripted) {
@@ -923,8 +1168,13 @@ export class FreightHunter {
       this.searching = false;
       this.path = [];
       this.timer = 1.5;
+      // Nothing heard during a kill carries past it.
+      this.forgetNoises();
     }
     this.resolveRackCollision(model);
+    // Free to turn again (the knock's own end recalls at once): act on what it kept, if still fresh (D3). A running step
+    // kept while it waited, held out of sight, wakes it as it would have.
+    if (this.held && this.phase !== 'knock' && this.phase !== 'gate_charge' && this.phase !== 'caught' && !(this.lunging && model.gait.active)) this.recall();
     if (this.phase === 'waiting' || this.phase === 'caught') return;
     this.timer -= dt;
     if ((this.phase === 'knock' || this.phase === 'gate_charge') && this.knockOrder) {
@@ -943,13 +1193,22 @@ export class FreightHunter {
     } else if (this.phase === 'orient' && this.timer <= 0) this.depart();
     else if (this.phase === 'investigate' && !model.gait.active) this.search();
     else if (this.phase === 'search' && !this.searching && !model.gait.active && this.timer > SEARCH_MIN_TIME) this.searchAround(model);
-    // A sniff-search gives way to the prowl on time; anything else finishes first.
-    else if ((this.phase === 'search' || this.phase === 'prowl') && this.timer <= 0 && (!model.gait.active || model.gait.mode === 'search')) this.prowl();
+    // A sniff-search gives way on time (to a listening pause, or the prowl); anything else finishes first.
+    else if (this.phase === 'search' && this.timer <= 0 && (!model.gait.active || model.gait.mode === 'search')) this.endSearch(model);
+    else if (this.phase === 'listen' && this.timer <= 0) this.withdraw();
+    else if (this.phase === 'prowl' && this.timer <= 0 && !model.gait.active) {
+      if (this.withdrawingTo) this.arriveAtDispatch();
+      else this.prowl();
+    }
 
+    const gap = playerFeet ? flatDistance(this.position, playerFeet) : Infinity;
     const contact = playerFeet && Math.abs(playerFeet.y - this.options.home.y) < 1.2 &&
-      flatDistance(this.position, playerFeet) < 1.05 && this.options.nav().direct(this.position, playerFeet, 0);
+      gap < 1.05 && this.options.nav().direct(this.position, playerFeet, 0);
     this.contactTime = contact ? this.contactTime + dt : 0;
-    if (this.contactTime >= 0.4) {
+    // Runners can cross in a single stride. Keep the grace period for a brush,
+    // but don't let Josh walk through the body of a hunter charging his footsteps.
+    const pursuing = this.phase === 'investigate' && (this.focus === 'sprint' || this.focus === 'footstep');
+    if (this.contactTime >= 0.4 || (contact && pursuing && gap < STALKER_BODY_CFG.radius)) {
       this.phase = 'caught';
       model.gait.sweep(model.acts);
       this.options.onCatch();
@@ -961,7 +1220,10 @@ export class FreightHunter {
     this.unregisterCaster?.();
     this.unregisterCaster = null;
     this.killAdapter = null;
-    this.pending = null;
+    this.forgetNoises();
+    this.knockOrder = null;
+    this.restoreMaterials();
+    this.shadowOnly.dispose();
     this.model?.dispose();
     this.model = null;
   }

@@ -20,6 +20,16 @@ export interface ReactionBatch {
 
 export const REACTION_BATCHES: readonly ReactionBatch[] = [
   {
+    name: 'react_josh_freight',
+    speaker: 'josh',
+    character: 'Josh, a male scientist in his thirties, trying to stay quiet in hiding',
+    takes: [
+      { id: 'react_josh_steady', direction: 'one unsteady intake of air and a soft breath out, suppressing panic, no words', vocalization: 'Hhh… hhh…' },
+      { id: 'react_josh_run', direction: 'two short, panting breaths while hurrying, voiceless, no words', vocalization: 'Hah, hah…' },
+      { id: 'react_josh_relief', direction: 'a long trembling exhale of relief as tension leaves the body, no words', vocalization: 'Haaaaah…' },
+    ],
+  },
+  {
     name: 'react_jay_pain',
     speaker: 'player',
     character: 'Jay, 30s male security officer (grounded, steady lower-mid male voice)',

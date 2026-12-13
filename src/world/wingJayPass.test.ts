@@ -582,7 +582,7 @@ test('headless: the switchboard wakes the W13 workers behind the closed door; th
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, SWITCH, { 'obj:obj_wing_jay_switch': 'active' });
   // Before the switchboard the workers' door means nothing.
-  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open' });
   await settle(m, t, 1);
   assert.ok(!t.log.some((l) => /^alertGroup|^score labB ambush/.test(l)), 'no reveal before the switchboard');
   t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
@@ -592,6 +592,10 @@ test('headless: the switchboard wakes the W13 workers behind the closed door; th
   // The keeper's service door is held open before they come out, so they can chase into the hall (design D6d).
   assert.equal(t.log.filter((l) => l === 'door D_keeper_tunnel open').length, 1);
   order(t, 'door D_keeper_tunnel open', 'spawnGroup wing_jay_w13');
+  // A player who explored the maintenance alcove can leave its automatic slide
+  // open before using the override. Re-arm it while the workers are spawned.
+  order(t, 'door D_tunnel_maint sealed', 'checkpoint cp_wing_jay_switch');
+  order(t, 'spawnGroup wing_jay_w13', 'door D_tunnel_maint closed');
   assert.ok(!t.log.includes('door D_maint_R16a closed'), 'the platform door stays locked');
   assert.ok(!t.log.some((l) => l.startsWith('score labB ambush')), 'no music until the door opens');
   // Entering the room is no longer the cue: the door opening is, with a hit, and the workers turn on Jay (design D6e).
@@ -600,7 +604,11 @@ test('headless: the switchboard wakes the W13 workers behind the closed door; th
   await settle(m, t, 1);
   assert.ok(!t.log.some((l) => l.startsWith('score')), 'entering W13 plays nothing');
   t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
-  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'close' });
+  assert.ok(!t.log.some((l) => /^alertGroup|^score/.test(l)), 'state changes and a closing leaf stay silent');
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open', progress: 0 });
+  assert.ok(t.log.includes('score labB ambush +stab'), 'the first movement scores synchronously, before another tick');
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open' });
   await settle(m, t, 1);
   assert.equal(t.log.filter((l) => l === 'score labB ambush +stab').length, 1, 'one hit, once');
   assert.equal(t.log.filter((l) => l === 'alertGroup wing_jay_w13').length, 1, 'the group turns once');
@@ -615,7 +623,7 @@ test('headless: the switchboard wakes the W13 workers behind the closed door; th
   // A door opening now does nothing more.
   t.log.length = 0;
   t.host.flags['wing_jay_w13_revealed'] = false;
-  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open' });
   await settle(m, t, 1);
   assert.ok(!t.log.some((l) => /^alertGroup|^score/.test(l)), 'cleared workers are not alerted');
   // The platform: the reunion as before, nothing to retire.
@@ -628,23 +636,23 @@ test('headless: the switchboard wakes the W13 workers behind the closed door; th
 });
 
 test('headless: a worker opening the door from its side gives the same hit as Jay opening it', async () => {
-  // door:opened carries only the door's id, so who opens it makes no difference to the trigger.
+  // The same motion event plays the sliding sound, regardless of the opener.
   const trigger = passDefs.find((d) => d.id === 'wing_jay_w13_reveal')!.trigger as { event: string; match?: Record<string, unknown>; requires?: string; unless?: string };
-  assert.equal(trigger.event, 'door:opened');
-  assert.deepEqual(trigger.match, { id: 'D_tunnel_maint' });
+  assert.equal(trigger.event, 'door:move');
+  assert.deepEqual(trigger.match, { id: 'D_tunnel_maint', dir: 'open' });
   assert.equal(trigger.requires, 'wing_jay_switched');
   assert.equal(trigger.unless, 'wing_jay_w13_revealed', 'once only');
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, SWITCH, { wing_jay_switched: true });
-  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open' });
   await settle(m, t, 1);
   assert.ok(t.log.includes('score labB ambush +stab') && t.log.includes('alertGroup wing_jay_w13'));
   // Another door does nothing.
   const u = makeHost();
   const n = new SequenceManager(u.host, defs);
   Object.assign(u.host.flags, SWITCH, { wing_jay_switched: true });
-  u.host.events.emit('door:opened', { id: 'D_maint_R16a' });
+  u.host.events.emit('door:move', { id: 'D_maint_R16a', dir: 'open' });
   await settle(n, u, 1);
   assert.ok(!u.log.some((l) => /^alertGroup|^score/.test(l)));
 });
@@ -683,9 +691,14 @@ test('headless: running past the workers to the platform retires them and the mu
 test('headless: loads and restarts bring back pending workers only', async () => {
   const pending = await restore({ ...SWITCH, wing_jay_switched: true, 'cp:cp_wing_jay_switch': true });
   assert.equal(pending.first.filter((l) => l === 'spawnGroup wing_jay_w13').length, 1, 'a load at the switch brings the workers back');
-  // The restored group starts the ambush cue alone, with no stinger; opening the door still turns them on Jay, with no second hit.
-  assert.ok(pending.first.includes('score labB ambush'), 'the cue returns');
-  assert.ok(!pending.first.some((l) => l.includes('+stab')), 'with no stinger');
+  // The switch checkpoint is before the reveal. Legacy saves sometimes already marked the cue as played.
+  assert.ok(pending.first.includes('score labB load'), 'score held ready with silent layers');
+  assert.ok(pending.first.includes('door D_tunnel_maint closed'), 'switch checkpoint releases the slide to its proximity sensor');
+  assert.ok(!pending.first.some((l) => /^alertGroup|^score labB ambush/.test(l)), 'the closed gate is silent');
+  const live = await restore({ ...SWITCH, wing_jay_switched: true, wing_jay_w13_revealed: true });
+  assert.ok(live.first.includes('score labB ambush') && live.first.includes('alertGroup wing_jay_w13'));
+  assert.ok(!live.first.includes('door D_tunnel_maint closed'), 'a mid-fight save does not cycle the door');
+  assert.ok(!live.first.some((l) => l.includes('+stab')), 'an in-progress fight resumes without a second hit');
   for (const done of [{ wing_jay_w13_done: true }, { wing_jay_w13_done: true, wing_jay_heins: true }, { wing_jay_heins: true }]) {
     const r = await restore({ ...SWITCH, wing_jay_switched: true, ...done });
     assert.ok(!r.first.includes('spawnGroup wing_jay_w13'), `no workers with ${JSON.stringify(done)}`);
@@ -695,18 +708,19 @@ test('headless: loads and restarts bring back pending workers only', async () =>
   // A death in the fight: the checkpoint restart puts them back once the director has reset.
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
-  Object.assign(t.host.flags, SWITCH, { wing_jay_switched: true });
+  Object.assign(t.host.flags, SWITCH, { wing_jay_switched: true, wing_jay_w13_cued: true, wing_kerrigan_ambush: true });
   t.host.events.emit('game:restarted', { checkpoint: 'cp_wing_jay_switch' });
   assert.ok(!t.log.includes('spawnGroup wing_jay_w13'), 'not in the same instant as the reset');
   await settle(m, t, 1);
   assert.ok(t.log.includes('spawnGroup wing_jay_w13'));
   assert.ok(t.log.includes('door D_keeper_tunnel open'), 'the keeper door is held open again');
-  assert.ok(t.log.includes('score labB ambush') && !t.log.some((l) => l.includes('+stab')), 'the cue, no stinger');
+  assert.ok(t.log.includes('spawnGroup wing_kerrigan'), 'Kerrigan can still be alive behind Jay');
+  assert.ok(!t.log.some((l) => l.startsWith('score labB ambush')), 'neither encounter starts the music on a switch restart');
   t.log.length = 0;
-  t.host.events.emit('door:opened', { id: 'D_tunnel_maint' });
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open' });
+  assert.ok(t.log.includes('score labB ambush +stab'), 'restart waits for the actual opening, just like a fresh approach');
   await settle(m, t, 1);
   assert.ok(t.log.includes('alertGroup wing_jay_w13'), 'the door still turns them on Jay');
-  assert.ok(!t.log.some((l) => l.startsWith('score')), 'but the restart replays no stinger');
 });
 
 // research-wing "Kerrigan rises from Vault B on the return up the spine" (openspec ep02-jay-encounters D3, D5).
@@ -757,13 +771,19 @@ test('headless: walking south does nothing; the pass arms the next crossing nort
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
 });
 
-test('headless: a Kerrigan killed after the switchboard ends the cue but leaves the later checkpoint standing', async () => {
+test('headless: outrunning Kerrigan into the tunnel hands the score to the maintenance door', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
-  Object.assign(t.host.flags, SWITCH, { wing_kerrigan_ambush: true, wing_jay_switched: true });
+  Object.assign(t.host.flags, SWITCH, { wing_kerrigan_ambush: true, wing_jay_tunnel: false });
+  t.host.events.emit('room:entered', { id: 'W12' });
+  assert.ok(t.log.includes('score labB load'), 'fade the chase to silence and keep the layers ready');
+  t.host.events.emit('switchboard:completed', { id: 'w12_track_terminal', switchboardId: 'r16_track_override' });
+  await settle(m, t, 1);
+  t.host.events.emit('door:move', { id: 'D_tunnel_maint', dir: 'open' });
+  assert.ok(t.log.includes('score labB ambush +stab'));
   t.host.events.emit('group:cleared', { group: 'wing_kerrigan' });
   await settle(m, t, 1);
-  assert.ok(t.log.includes('score labB end'));
+  assert.ok(!t.log.includes('score labB end'), 'the botanists are still fighting');
   assert.ok(!t.log.includes('checkpoint cp_wing_jay_kerrigan'));
 });
 

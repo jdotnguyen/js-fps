@@ -29,9 +29,9 @@
     {
       "id": "freight_sci_help_01",
       "speaker": "crew_freight_sci",
-      "text": "Please... help... me...",
+      "text": "Josh… please…",
       "emote": "pained",
-      "direction": "already bled out; a weak, wet, failing whisper, the three words broken by short shaky breaths",
+      "direction": "An exhausted, failing whisper to his friend Josh. Two words through shaky breaths. Keep it short and intimate.",
       "channel": "local",
       "priority": "story",
       "audio": "assets/vo/freight_sci_help_01.mp3",
@@ -75,15 +75,27 @@
       "choices": []
     },
     {
-      "id": "freight_josh_release_01",
+      "id": "freight_josh_call",
       "speaker": "josh",
-      "text": "Power's on. Now the second console, to release the grille.",
+      "text": "Neil?",
       "emote": "whisper",
-      "direction": "whispered, close to the mic, steadying himself after the scare; a quiet breath, then low and practical, working out his next move, a small beat before 'to release the grille'",
+      "direction": "A low cautious call across an empty warehouse, worried, trying to keep quiet.",
       "channel": "local",
       "priority": "story",
-      "audio": "assets/vo/freight_josh_release_01.mp3",
-      "minDuration": 3.2,
+      "audio": "assets/vo/freight_josh_call.mp3",
+      "minDuration": 0.85,
+      "choices": []
+    },
+    {
+      "id": "freight_josh_recognize",
+      "speaker": "josh",
+      "text": "Neil!",
+      "emote": "whisper",
+      "direction": "His friend Neil emerges. A breath catches in his throat, then he clearly says his name Neil, pronounced NEEL, a long ee, with shocked recognition and urgency.",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/freight_josh_recognize.mp3",
+      "minDuration": 0.85,
       "choices": []
     },
     {

@@ -53,7 +53,8 @@
         10
       ]
     ],
-    "ceiling": "ceiling_pipes",
+    "ceiling": "ceiling",
+    "wallMaterial": "paintBone",
     "walls": [
       "wall_plain"
     ],
@@ -185,6 +186,12 @@
     ]
   },
   "props": [
+    { "kit": "ep02_platform_canopy", "pos": [84, -0.6, 36] },
+    { "kit": "ep02_platform_bays", "pos": [84, -0.6, 36] },
+    { "kit": "ep02_platform_name", "pos": [80.57, 1.8, 32.14], "rot": 270 },
+    { "kit": "ep02_platform_name", "pos": [80.57, 1.8, 39.86], "rot": 270 },
+    { "kit": "ep02_steamer_cases", "pos": [81.57, -0.6, 40.73], "rot": 254 },
+    { "kit": "ep02_steamer_cases", "pos": [81.51, -0.6, 31.43], "rot": 288 },
     {
       "kit": "track_bed",
       "pos": [
@@ -206,6 +213,7 @@
       "rot": 180,
       "params": {
         "id": "r16a_train",
+        "material": "paintTeal",
         "length": 9,
         "width": 3,
         "height": 2.9,
@@ -213,6 +221,11 @@
         "carId": "r16a_train",
         "auxLights": true
       }
+    },
+    {
+      "kit": "ep02_car_b_fairing",
+      "pos": [88, -0.6, 35],
+      "rot": 180
     },
     {
       "kit": "transit_tunnel_shroud",
@@ -259,205 +272,15 @@
         "length": 4.95
       }
     },
-    {
-      "kit": "rib_frame",
-      "pos": [
-        84.8,
-        -0.6,
-        30.35
-      ],
-      "params": {
-        "width": 10,
-        "height": 5
-      }
-    },
-    {
-      "kit": "rib_frame",
-      "pos": [
-        84.8,
-        -0.6,
-        41.65
-      ],
-      "params": {
-        "width": 10,
-        "height": 5
-      }
-    },
-    {
-      "kit": "pipe_run",
-      "pos": [
-        81.4,
-        -0.6,
-        36
-      ],
-      "params": {
-        "length": 11.2,
-        "height": 4.55,
-        "ceiling": 5,
-        "hung": true,
-        "paint": "teal"
-      }
-    },
-    {
-      "kit": "pipe_run",
-      "pos": [
-        89.55,
-        -0.6,
-        36
-      ],
-      "params": {
-        "length": 11.2,
-        "height": 4.35,
-        "ceiling": 5,
-        "hung": true,
-        "paint": "steel"
-      }
-    },
-    {
-      "kit": "transit_depart_board",
-      "pos": [
-        82.4,
-        -0.6,
-        35
-      ],
-      "rot": 270,
-      "params": {
-        "mode": "arrival",
-        "width": 2.4,
-        "height": 1.1,
-        "y": 3.15
-      }
-    },
-    {
-      "kit": "room_sign",
-      "pos": [
-        83.2,
-        -0.6,
-        30.08
-      ],
-      "rot": 180,
-      "params": {
-        "code": "R16A",
-        "name": "ARRIVAL TRACK DOCK",
-        "sub": "DECK 0 · TRANSIT",
-        "panel": false,
-        "width": 0.52
-      }
-    },
-    {
-      "kit": "transit_sign",
-      "pos": [
-        81.2,
-        -0.6,
-        30.08
-      ],
-      "rot": 180,
-      "params": {
-        "title": "<- ARRIVAL CONCOURSE",
-        "sub": "CHECK-IN · DISPATCH · SECTOR B",
-        "y": 2.15,
-        "accent": "#e0a82e",
-        "width": 2,
-        "height": 0.5
-      }
-    },
-    {
-      "kit": "transit_sign",
-      "pos": [
-        82.6,
-        -0.6,
-        41.92
-      ],
-      "rot": 0,
-      "params": {
-        "title": "ARRIVAL CONCOURSE ->",
-        "sub": "KEEP CLEAR OF TRACK EDGE",
-        "y": 2.15,
-        "accent": "#e0a82e",
-        "width": 2,
-        "height": 0.5
-      }
-    },
-    {
-      "kit": "console",
-      "pos": [
-        83.8,
-        -0.6,
-        30.8
-      ],
-      "rot": 180,
-      "params": {}
-    },
-    {
-      "kit": "electrical_box_02",
-      "pos": [
-        81.8,
-        -0.6,
-        30.25
-      ],
-      "rot": 180,
-      "params": {}
-    },
-    {
-      "kit": "crate",
-      "pos": [
-        84.9,
-        -0.6,
-        31.2
-      ],
-      "rot": 12,
-      "params": {
-        "size": 0.65
-      }
-    },
-    {
-      "kit": "pa_speaker",
-      "pos": [
-        84.6,
-        2.9,
-        30.12
-      ],
-      "rot": 180,
-      "params": {}
-    },
-    {
-      "kit": "locker",
-      "pos": [
-        81.6,
-        -0.6,
-        41.55
-      ],
-      "rot": 0,
-      "params": {}
-    },
-    {
-      "kit": "crate_stack",
-      "pos": [
-        80.55,
-        -0.6,
-        38.6
-      ],
-      "rot": 4,
-      "params": {}
-    },
-    {
-      "kit": "crate",
-      "pos": [
-        80.6,
-        -0.6,
-        40.4
-      ],
-      "rot": -10,
-      "params": {
-        "size": 0.55
-      }
-    },
+    { "kit": "transit_sign", "pos": [80.61, -0.6, 36], "rot": 270, "params": {
+      "title": "ARRIVAL CONCOURSE", "sub": "CHECK-IN · DISPATCH", "y": 3.94, "width": 2.12, "height": 0.48
+    } },
     {
       "kit": "transit_rotating_beacon",
       "pos": [
         82,
         2.6,
-        30.06
+        30.69
       ],
       "rot": 180,
       "params": {
@@ -471,7 +294,7 @@
       "pos": [
         82,
         2.6,
-        41.94
+        41.31
       ],
       "rot": 0,
       "params": {
@@ -648,15 +471,15 @@
     {
       "kit": "blood_decal",
       "pos": [
-        82.4,
+        81.59,
         -0.6,
-        30.06
+        30.549
       ],
       "rot": 180,
       "params": {
         "surface": "wall",
         "tex": "leak_01",
-        "width": 2.2,
+        "width": 1.36,
         "height": 2.2,
         "y": 1.35
       }
@@ -664,9 +487,9 @@
     {
       "kit": "blood_decal",
       "pos": [
-        80.8,
+        79.04,
         -0.6,
-        30.06
+        30.55
       ],
       "rot": 180,
       "params": {
@@ -680,15 +503,15 @@
     {
       "kit": "blood_decal",
       "pos": [
-        83.2,
+        81.91,
         -0.6,
-        41.94
+        41.461
       ],
       "rot": 0,
       "params": {
         "surface": "wall",
         "tex": "leak_02",
-        "width": 2.4,
+        "width": 1.36,
         "height": 2.2,
         "y": 1.35
       }
@@ -696,9 +519,9 @@
     {
       "kit": "blood_decal",
       "pos": [
-        80.9,
+        79.44,
         -0.6,
-        41.94
+        41.46
       ],
       "rot": 0,
       "params": {
@@ -802,15 +625,15 @@
     {
       "kit": "blood_decal",
       "pos": [
-        84.2,
+        85.34,
         -0.6,
-        30.06
+        30.548
       ],
       "rot": 180,
       "params": {
         "surface": "wall",
         "tex": "leak_03",
-        "width": 2.3,
+        "width": 0.89,
         "height": 2.2,
         "y": 1.35
       }
@@ -818,15 +641,15 @@
     {
       "kit": "blood_decal",
       "pos": [
-        84.7,
+        85.62,
         -0.6,
-        41.94
+        41.46
       ],
       "rot": 0,
       "params": {
         "surface": "wall",
         "tex": "spatter_01",
-        "width": 2.4,
+        "width": 0.61,
         "height": 2,
         "y": 1.25
       }
@@ -834,11 +657,16 @@
   ],
   "lights": [
     {
-      "slot": 0,
+      "slot": 3,
       "id": "r16a_light_nw",
       "pattern": "steady",
-      "color": "#dce6f2",
-      "intensity": 14,
+      "color": "#ffdda7",
+      "intensity": 12,
+      "drop": 2.47,
+      "priority": 1,
+      "backup": true,
+      "shaft": 0,
+      "emissive": 0.65,
       "range": 18,
       "backupScale": 1,
       "ownColor": true,
@@ -860,8 +688,11 @@
       "slot": 4,
       "id": "r16a_light_mid",
       "pattern": "steady",
-      "color": "#dce8f4",
-      "intensity": 17,
+      "color": "#ffdbab",
+      "intensity": 52,
+      "drop": 1.68,
+      "priority": 1,
+      "emissive": 0.43,
       "range": 20,
       "shadow": true,
       "backupScale": 1,
@@ -872,15 +703,18 @@
       "slot": 7,
       "id": "r16a_light_se",
       "pattern": "steady",
-      "color": "#e8d8c2",
-      "intensity": 13,
+      "color": "#ffdda9",
+      "intensity": 8,
+      "drop": 1.65,
+      "emissive": 0.61,
+      "shaft": 0,
       "range": 17,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true
     },
     {
-      "slot": 15,
+      "slot": 13,
       "id": "r16a_train_cabin_a",
       "pattern": "steady",
       "color": "#ffb974",
@@ -894,7 +728,7 @@
       "ownColor": true
     },
     {
-      "slot": 16,
+      "slot": 14,
       "id": "r16a_train_cabin_b",
       "pattern": "steady",
       "color": "#ffb974",
@@ -908,7 +742,7 @@
       "ownColor": true
     },
     {
-      "slot": 17,
+      "slot": 16,
       "id": "r16a_train_aux_n",
       "pattern": "off",
       "color": "#dce8f6",
@@ -920,7 +754,7 @@
       "shaft": 0
     },
     {
-      "slot": 18,
+      "slot": 15,
       "id": "r16a_train_aux_s",
       "pattern": "off",
       "color": "#dce8f6",
@@ -932,7 +766,7 @@
       "shaft": 0
     },
     {
-      "slot": 19,
+      "slot": 17,
       "id": "r16a_beacon_n",
       "pattern": "off",
       "color": "#ff2218",
@@ -943,7 +777,7 @@
       "shadow": true
     },
     {
-      "slot": 20,
+      "slot": 18,
       "id": "r16a_beacon_s",
       "pattern": "off",
       "color": "#ff2218",

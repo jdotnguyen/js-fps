@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>W2 · Vault instruments</title>
+  <style>
+    body { margin: 0; background: #15191a; color: #ffedce; font: 14px system-ui }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab }
+    canvas:active { cursor: grabbing }
+    output { position: fixed; inset: 44% 0 auto; text-align: center }
+    nav { position: fixed; inset: auto 0 0; padding: 14px; text-align: center; background: #081315db }
+    a, button { color: inherit; font: inherit; margin: 3px; padding: 5px 10px }
+    button { background: #182d2c; border: 1px solid #7b9186; cursor: pointer }
+    [aria-pressed=true] { background: #e1c48d; color: #162322 }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <output>Loading vault instruments…</output>
+  <nav>
+    <a href="research-wing.html">Shared study</a>
+    <button id="approach">1 · Approach</button>
+    <button id="west">2 · A-09</button>
+    <button id="east">3 · B-47</button>
+    <button id="both">4 · Checkpoint</button>
+    <button id="reverse">5 · Reverse</button>
+    <button id="fault" aria-pressed="false">B · B-47 fault</button>
+    WASD · Walk &nbsp; Drag · Look &nbsp; H · Hide
+  </nav>
+  <script type="module" src="../src/sandbox/ep02/spine/instruments.ts"></script>
+</body>
+</html>

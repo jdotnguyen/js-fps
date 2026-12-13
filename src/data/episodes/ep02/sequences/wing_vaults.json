@@ -58,7 +58,8 @@
         "flag": "wing_kerrigan_door_said",
         "then": [{ "do": "setFlag", "flag": "wing_kerrigan_door_said", "value": false }, { "do": "say", "line": "wing_kerrigan_door_2" }],
         "else": [{ "do": "setFlag", "flag": "wing_kerrigan_door_said" }, { "do": "say", "line": "wing_kerrigan_door_1" }]
-      }
+      },
+      { "do": "npcLookAt", "npc": "kerrigan", "target": "none" }
     ]
   },
   {
@@ -71,7 +72,8 @@
         "flag": "wing_pruitt_door_said",
         "then": [{ "do": "setFlag", "flag": "wing_pruitt_door_said", "value": false }, { "do": "say", "line": "wing_pruitt_door_2" }],
         "else": [{ "do": "setFlag", "flag": "wing_pruitt_door_said" }, { "do": "say", "line": "wing_pruitt_door_1" }]
-      }
+      },
+      { "do": "npcLookAt", "npc": "pruitt", "target": "none" }
     ]
   }
 ]

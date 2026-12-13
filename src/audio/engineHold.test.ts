@@ -164,6 +164,26 @@ test('a delayed sound starts that far ahead on the audio clock', (t) => {
   assert.deepEqual(lastSource().started, []);
 });
 
+test('a room reversal can interrupt an active reverb fade on the same audio tick', (t) => {
+  const { engine, ctx } = setup(t);
+  const corridor = ctx.nodes.find(n => n.kind === 'convolver')!;
+  const gain = ([...corridor.outputs][0] as unknown as GainNode).gain;
+  const level = gain.value;
+  ctx.currentTime = 43.776;
+  engine.setRoomReverb('metal_hall');
+  // Model the in-flight value (the fake normally jumps to the end) and
+  // Chromium refusing a curve that overlaps an earlier scheduled value.
+  gain.value = level / 2;
+  const start = t.mock.method(gain, 'setValueAtTime');
+  t.mock.method(gain, 'setValueCurveAtTime', () => { throw new Error('overlapping automation'); });
+  engine.setRoomReverb('metal_corridor');
+  assert.deepEqual(start.mock.calls[0]!.arguments, [level / 2, ctx.currentTime]);
+  assert.equal(gain.value, level);
+  ctx.currentTime += 1;
+  engine.updateListener(new THREE.PerspectiveCamera());
+  assert.equal(reaches(node(engine.reverbIn), corridor), true);
+});
+
 test('an outgoing reverb is let go on the audio clock, not on real time', (t) => {
   const { engine, ctx, hold } = setup(t);
   const camera = new THREE.PerspectiveCamera();

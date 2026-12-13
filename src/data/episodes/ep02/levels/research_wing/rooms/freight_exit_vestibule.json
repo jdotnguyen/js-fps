@@ -12,21 +12,21 @@
   "layout": {
     "cells": [[19, 16], [18, 16]],
     "open": ["18,16,w"],
-    "floor": "floor_tiles", "floorMaterial": "concretePainted",
-    "walls": ["wall_panel", "wall_plain"],
-    "wallOverride": { "19,16,e": "wall_plain" },
-    "ceiling": "ceiling_pipes",
-    "fixtures": [[19, 16], [18, 16]]
+    "floor": "floor_ep02_freight",
+    "walls": ["wall_ep02_freight"],
+    "ceiling": "ceiling_ep02_freight",
+    "fixtures": []
   },
   "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#c0ece4", "intensity": 16, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "slot": 1, "pattern": "steady", "color": "#cce6ee", "intensity": 14, "range": 10, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "slot": "wall", "pattern": "steady", "color": "#ffba73", "intensity": 7, "range": 7, "drop": 0, "emissive": 0.9, "backupScale": 1, "ownColor": true },
+    { "slot": "wall", "pattern": "steady", "color": "#ffdab2", "intensity": 9, "range": 8, "drop": 0, "emissive": 0.85, "backupScale": 1, "ownColor": true },
+    { "slot": "wall", "pattern": "steady", "color": "#ff8c2c", "intensity": 18, "range": 5, "drop": 0, "shadow": true, "emissive": 1.45, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "locker", "pos": [72.1, 0, 65.47], "rot": 0, "params": { "count": 5, "label": "BERTH-A" } },
-    { "kit": "locker", "pos": [74.95, 0, 65.47], "rot": 0, "params": { "count": 3, "label": "BERTH-B" } },
-    { "kit": "locker", "pos": [77.08, 0, 65.47], "rot": 0, "params": { "count": 2, "label": "BERTH-C" } },
-    { "kit": "console", "pos": [77.4, 0, 64], "rot": 90, "params": { "screen": "status" } },
+    { "kit": "ep02_freight_transfer", "pos": [74, 0, 64] },
+    { "kit": "locker", "pos": [72.1, 0, 65.47], "rot": 0, "params": { "count": 5, "label": "" } },
+    { "kit": "locker", "pos": [75.09, 0, 65.47], "rot": 0, "params": { "count": 3, "label": "" } },
+    { "kit": "locker", "pos": [77.08, 0, 65.47], "rot": 0, "params": { "count": 2, "label": "" } },
     { "kit": "floor_wear", "pos": [74, 0, 65.1], "params": { "kind": "prints", "width": 1.1, "depth": 1.3 } }
   ],
   "anchors": [

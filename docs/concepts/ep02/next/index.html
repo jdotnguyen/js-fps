@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thalassa · Research Wing · Environment studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1515;color:#eee6d1;font:16px system-ui,sans-serif}
+main{max-width:1510px;margin:auto;padding:clamp(18px,4vw,64px)}
+header,footer,.strip,.caption{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+small,.id,kbd{font:12px ui-monospace,Consolas,monospace;color:#e2b46a;letter-spacing:.11em}
+h1{font:normal clamp(36px,5vw,69px)/1.12 Georgia,serif;letter-spacing:-.04em;margin:13px 0 8px}
+p,footer{color:#bcc7bf;font-size:15px;line-height:1.55;margin:6px 0}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #435554;background:#172421;padding:9px 14px;border-radius:3px}
+button:hover,button:focus-visible{background:#273c37;outline:1px solid #edc688}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 22px;margin:26px 0 36px}
+.card{background:transparent;text-align:left;border:none;padding:0;overflow:hidden}
+.card:hover{background:#172421}
+img{display:block;width:100%;aspect-ratio:1672/941;object-fit:contain;background:#050908}
+.strip{padding:12px 2px 4px;font-weight:550;font-size:18px}
+footer{border-top:1px solid #39504a;padding-top:16px}
+dialog{max-width:none;max-height:none;width:100vw;height:100dvh;background:#080e0e;color:inherit;padding:0;border:0}
+dialog[open]{display:grid;grid-template-rows:auto 1fr auto}
+.controls{display:flex;align-items:center;gap:8px}
+dialog header,.caption{padding:12px 3vw}dialog img{min-height:0;height:100%;aspect-ratio:auto;cursor:zoom-in}
+dialog img:fullscreen{cursor:zoom-out}
+.caption p{max-width:85ch}strong{font-size:19px;font-weight:500}
+@media(max-width:730px){section{grid-template-columns:1fr}dialog header,.caption{padding:9px}dialog header{gap:7px}kbd{display:none}strong{font-size:16px}.caption p{font-size:14px}}
+</style>
+<main>
+<header><div><small>THALASSA &nbsp; / &nbsp; EPISODE 02 &nbsp; / &nbsp; CONCEPT ART</small>
+<h1>Beyond the Research Spine</h1>
+<p>Ten environment studies for review. Select a painting to see the full frame and story notes.</p></div>
+<button id="open">View paintings &nbsp; ↗</button></header>
+<section aria-label="Environment studies"></section>
+<footer><span>Concepts only. The game’s cast, live displays and scripted routes remain authoritative.</span><small>TAG &nbsp; / &nbsp; RESEARCH WING</small></footer>
+</main>
+<dialog aria-label="Painting viewer">
+<header><div><small id="count"></small> &nbsp; <strong id="title"></strong></div>
+<div class="controls"><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button><button id="full">Fullscreen</button><button id="close">Close</button></div></header>
+<img id="hero" alt="">
+<div class="caption"><p id="detail"></p><kbd>← → &nbsp; Browse &nbsp; · &nbsp; Esc &nbsp; Close</kbd></div>
+</dialog>
+<script>
+const rooms=[
+  [
+    "w8-berth",
+    "W8",
+    "Docking Bay",
+    "The PS-3 sits low in the moon pool. The counter under the berth sign gives Jay a destination when he comes back."
+  ],
+  [
+    "w1-security",
+    "W1",
+    "Security Lobby",
+    "The empty chair, logbook and waiting area establish a normal shift. These are the details Jay should recognise after the fire."
+  ],
+  [
+    "w5c-observation",
+    "W5c",
+    "Vault Observation",
+    "From the desk, Josh can barely make out the top of the specimen’s shoulders. Only the pendant inside the vault touches its back."
+  ],
+  [
+    "w5b-specimen",
+    "W5b",
+    "Specimen Vault",
+    "On Jay’s return, the view reverses. The specimen is gone. A starburst in the glass and marks on the floor lead the eye back to the desks."
+  ],
+  [
+    "w5a-stalker",
+    "W5a",
+    "Stalker Vault",
+    "An interior lighting study. A sliver of warm light picks out the pacing silhouette. The vault door stays opaque on Josh’s approach."
+  ],
+  [
+    "w7-comms",
+    "W7",
+    "Sector Comms",
+    "The rail diagram, corded receiver and snow on the R16 feeds identify the post through the service door."
+  ],
+  [
+    "w10-keeper",
+    "W10",
+    "Keeper’s Service Hall",
+    "A broken seal draws Jay toward the vault hatch. The colder light around the bend leads into the prep room."
+  ],
+  [
+    "w11-cold-feed",
+    "W11",
+    "Cold Feed Prep",
+    "A feeding roster, a hanging scale and a half-prepared tray give the keepers a daily routine. The numbers on the board are illustrative."
+  ],
+  [
+    "w12-south-track",
+    "W12",
+    "South Track Tunnel",
+    "Train Car B lights up on the other side of the grille. The maintenance steps remain the route to the platform."
+  ],
+  [
+    "w13-maintenance",
+    "W13",
+    "Track Maintenance",
+    "The platform comes into view from the workshop after the route opens. Keep the central path clear for the encounter."
+  ]
+];
+const el=id=>document.getElementById(id), dialog=document.querySelector("dialog");
+let current=0;
+function show(i){
+ current=(rooms.length+i)%rooms.length;
+ const [path,id,title,note]=rooms[current];
+ el('hero').src=path+'.png';
+ el('hero').alt=title;
+ el('count').textContent=String(current+1).padStart(2,'0')+' / 10';
+ el('title').textContent=id+' · '+title;
+ el('detail').textContent=note;
+ if(!dialog.open)dialog.showModal();
+}
+rooms.forEach(([path,id,name],index)=>{
+ const card=document.createElement('button');
+ card.className='card';
+ card.innerHTML='<img alt="" src="'+path+'.png"><span class="strip"><span>'+name+'</span><span class="id">'+id+' ↗</span></span>';
+ card.onclick=()=>show(index);
+ document.querySelector('section').append(card);
+});
+el('prev').onclick=()=>show(current-1);
+el('next').onclick=()=>show(current+1);
+el('open').onclick=()=>show(0);
+el('close').onclick=()=>dialog.close();
+el('hero').onclick=el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():el('hero').requestFullscreen();
+document.addEventListener('keydown',e=>{
+ if(!dialog.open)return;
+ if(e.key==='ArrowLeft')show(current-1);
+ if(e.key==='ArrowRight')show(current+1);
+});
+</script>
+</html>

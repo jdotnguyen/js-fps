@@ -586,9 +586,16 @@
                 "unlessSpawned": true
               },
               {
-                "do": "score",
-                "id": "labB",
-                "cue": "ambush"
+                "do": "if",
+                "flag": "wing_jay_tunnel",
+                "is": false,
+                "then": [
+                  {
+                    "do": "score",
+                    "id": "labB",
+                    "cue": "ambush"
+                  }
+                ]
               }
             ]
           }
@@ -673,15 +680,15 @@
         "flag": "wing_kerrigan_done"
       },
       {
-        "do": "score",
-        "id": "labB",
-        "cue": "end"
-      },
-      {
         "do": "if",
         "flag": "wing_jay_switched",
         "is": false,
         "then": [
+          {
+            "do": "score",
+            "id": "labB",
+            "cue": "end"
+          },
           {
             "do": "checkpoint",
             "id": "cp_wing_jay_kerrigan",
@@ -739,6 +746,11 @@
       {
         "do": "setFlag",
         "flag": "wing_jay_tunnel"
+      },
+      {
+        "do": "score",
+        "id": "labB",
+        "cue": "load"
       },
       {
         "do": "completeObjective",
@@ -812,9 +824,14 @@
         "id": "obj_wing_jay_train"
       },
       {
+        "do": "doorState",
+        "id": "D_tunnel_maint",
+        "state": "sealed"
+      },
+      {
         "do": "score",
         "id": "labB",
-        "load": true
+        "cue": "load"
       },
       {
         "do": "emit",
@@ -854,6 +871,23 @@
             "do": "spawnGroup",
             "group": "wing_jay_w13",
             "unlessSpawned": true
+          },
+          {
+            "do": "if",
+            "flag": "wing_jay_w13_revealed",
+            "then": [
+              {
+                "do": "alertGroup",
+                "group": "wing_jay_w13"
+              }
+            ],
+            "else": [
+              {
+                "do": "doorState",
+                "id": "D_tunnel_maint",
+                "state": "closed"
+              }
+            ]
           }
         ]
       }
@@ -888,22 +922,32 @@
     },
     "steps": [
       {
-        "do": "setFlag",
-        "flag": "wing_jay_w13_cued"
-      },
-      {
-        "do": "score",
-        "id": "labB",
-        "cue": "ambush"
+        "do": "if",
+        "flag": "wing_jay_w13_revealed",
+        "then": [
+          {
+            "do": "score",
+            "id": "labB",
+            "cue": "ambush"
+          }
+        ],
+        "else": [
+          {
+            "do": "score",
+            "id": "labB",
+            "cue": "load"
+          }
+        ]
       }
     ]
   },
   {
     "id": "wing_jay_w13_reveal",
     "trigger": {
-      "event": "door:opened",
+      "event": "door:move",
       "match": {
-        "id": "D_tunnel_maint"
+        "id": "D_tunnel_maint",
+        "dir": "open"
       },
       "requires": "wing_jay_switched",
       "unless": "wing_jay_w13_revealed"
@@ -919,17 +963,10 @@
         "is": false,
         "then": [
           {
-            "do": "if",
-            "flag": "wing_jay_w13_cued",
-            "is": false,
-            "then": [
-              {
-                "do": "score",
-                "id": "labB",
-                "cue": "ambush",
-                "stinger": "stab"
-              }
-            ]
+            "do": "score",
+            "id": "labB",
+            "cue": "ambush",
+            "stinger": "stab"
           },
           {
             "do": "alertGroup",

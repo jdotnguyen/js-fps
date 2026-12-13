@@ -262,22 +262,25 @@ export class AudioEngine {
     this.connectReverb(incoming);
 
     const now = this.ctx.currentTime;
-    const steps = 16;
-    const fadeIn = new Float32Array(steps);
-    const fadeOut = new Float32Array(steps);
-    for (let i = 0; i < steps; i++) {
-      const x = i / (steps - 1);
-      fadeIn[i] = Math.sin(x * Math.PI * 0.5) * REVERB_SPECS[next].level;
-      fadeOut[i] = Math.cos(x * Math.PI * 0.5) * REVERB_SPECS[prevPreset].level;
-    }
-    for (const [node, curve] of [[incoming, fadeIn], [prev, fadeOut]] as const) {
-      node.out.gain.cancelScheduledValues(now);
-      node.out.gain.setValueAtTime(node.out.gain.value, now);
-      node.out.gain.setValueCurveAtTime(curve, now, Math.max(seconds, 0.01));
+    // A jump or quick reversal can revisit a room mid-fade. Chromium can
+    // reject a curve overlapping an earlier automation point. Schedule
+    // interruptible ramps from the current mix, interpolating in power.
+    const duration = Math.max(seconds, 0.01);
+    for (const [node, target] of [[incoming, REVERB_SPECS[next].level], [prev, 0]] as const) {
+      const gain = node.out.gain;
+      const start = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(start, now);
+      for (let i = 1; i < 16; i++) {
+        const theta = i * Math.PI / 32;
+        const value = Math.hypot(start * Math.cos(theta), target * Math.sin(theta));
+        gain.linearRampToValueAtTime(value, now + duration * i / 16);
+      }
+      gain.linearRampToValueAtTime(target, now + duration);
     }
     // Stop feeding the old convolver once it has faded out (`updateListener`, on the audio clock).
     this.retiring = this.retiring.filter((r) => r.node !== prev && r.node !== incoming);
-    this.retiring.push({ node: prev, at: now + seconds + 0.1 });
+    this.retiring.push({ node: prev, at: now + duration + 0.1 });
   }
 
   private retireReverbs(): void {

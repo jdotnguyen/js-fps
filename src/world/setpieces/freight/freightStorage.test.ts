@@ -207,6 +207,66 @@ async function setupEncounter() {
   };
 }
 
+test('the grille cancels the entry call and waits for the denial, with a bounded fallback and clean reset', async () => {
+  const h = await setupEncounter();
+  const eye = SV(2.2, 1.62, 12);
+  const press = () => h.events.emit('trigger:freight_try_exit' as never, {} as never);
+  const interrupt = () => h.events.emit('speech:ended', { id: 'pa_freight_denied', speaker: 'pa', reason: 'interrupted' });
+  try {
+    press();
+    press();
+    h.step(3, eye);
+    assert.deepEqual(h.spokenLines.filter((id) => id === 'freight_josh_call' || id === 'pa_freight_denied'), ['pa_freight_denied']);
+    h.events.emit('freight:restore', { state: 'arrival' });
+    interrupt();
+    h.step(10, eye);
+    assert.equal(h.kills.length, 0);
+    assert.equal(h.spokenLines.filter((id) => id === 'freight_josh_call').length, 1);
+    press();
+    h.step(0.1, eye);
+    interrupt();
+    interrupt();
+    h.step(2, eye);
+    assert.equal(h.kills.length, 1);
+  } finally {
+    h.dispose();
+  }
+  const silent = await setupEncounter();
+  try {
+    silent.events.emit('trigger:freight_try_exit' as never, {} as never);
+    silent.step(11, eye);
+    assert.equal(silent.kills.length, 1);
+  } finally {
+    silent.dispose();
+  }
+});
+
+test('a load during the sweep settles parked without a second reveal or a late tick', async () => {
+  const h = await setupEncounter();
+  const booth = SV(26.8, 3.82, 11.2);
+  try {
+    h.flags['freight_blackout'] = true;
+    h.events.emit('freight:sync', {});
+    h.step(0.1, booth);
+    h.events.emit('trigger:freight_park' as never, {} as never);
+    for (let i = 0; i < 125 && !h.hoistPoses.includes('reveal_sweep'); i++) h.step(0.1, booth);
+    assert.equal(h.hoistPoses.at(-1), 'reveal_sweep');
+    assert.equal(h.flags['freight_sweep'], true);
+    assert.ok(!h.flags['freight_hoist_parked']);
+    h.events.emit('freight:sync', {});
+    h.step(0.1, booth);
+    assert.equal(h.controls.at(-1)?.grille, 'ready');
+    assert.equal(h.flags['freight_hoist_parked'], true);
+    assert.equal(h.tracker.state('obj_freight_release'), 'active');
+    h.sounds.length = 0;
+    h.step(6, booth);
+    assert.equal(h.startles(), 1);
+    assert.equal(h.sounds.length, 0);
+  } finally {
+    h.dispose();
+  }
+});
+
 test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential power and the cabin reveal -> grille release -> the stair lamp falls (no Stalker, no knockdowns) -> calm exit', async () => {
   const h = await setupEncounter();
   try {
@@ -224,13 +284,16 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     // Act 1 (design 11): the locked grille, the PA denial, then Neil Ashby's ankle drag, a Stalker kill, then blackout.
     h.sounds.length = 0;
     h.events.emit('trigger:freight_try_exit' as never, {} as never);
-    h.step(0.2, exitTryEye);
+    h.step(0.85, exitTryEye);
     assert.ok(h.spokenLines.includes('pa_freight_denied'), 'Station PA denial line fired');
-    // A crash in the hall comes first, a couple of seconds into the denial; only then the bars and the turn to Neil.
+    // The denial owns the room until it ends.
     assert.ok(!h.npcCalls.some((c) => c.action === 'spawn' && c.step['npc'] === 'freight_sci_a'), 'no scene yet: Josh still has control');
     assert.notEqual(h.cameraEvents.at(-1), true, 'the camera has not been taken yet');
     assert.ok(!h.sounds.some((s) => s.sound === 'freightCageSmash'), 'the crash has not happened yet');
-    h.step(2.6, exitTryEye);
+    h.step(3, exitTryEye);
+    assert.equal(h.kills.length, 0);
+    h.events.emit('speech:ended', { id: 'pa_freight_denied', speaker: 'pa', reason: 'finished' });
+    h.step(1.65, exitTryEye);
     assert.equal(h.cameraEvents.at(-1), true, 'then the control is taken (black bars) and the camera turns');
     assert.equal(h.laneCageEvents.at(-1), true, 'the lane cage is thrown aside by the crash');
     h.step(0.2, exitTryEye);
@@ -250,12 +313,13 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
 
     // The drag to the hopper and up the chute is only heard, in the dark, under the PA's report (its own chime, then the line);
     // the backup lamps flicker on only after it, and then hold.
-    h.step(3, exitTryEye);
+    h.step(5, exitTryEye);
     assert.ok(h.spokenLines.includes('pa_freight_power_down'), 'the Station PA reports the power failure');
     assert.ok(!h.backupLamp.includes('flicker'), 'the lamps are still dark while the PA talks');
     h.step(5, exitTryEye);
     assert.ok(!h.backupLamp.includes('flicker'), 'still dark while the PA talks');
-    h.step(2.6, exitTryEye);
+    h.events.emit('speech:ended', { id: 'pa_freight_power_down', speaker: 'pa', reason: 'finished' });
+    h.step(1, exitTryEye);
     assert.ok(h.backupLamp.includes('flicker'), 'the backup lamps flicker on after the PA');
     assert.notEqual(h.backupLamp.at(-1), 'steady', 'they are still flickering a moment after');
     h.step(2, exitTryEye);
@@ -305,10 +369,10 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
       h.sounds.slice(afterHit).every((s) => s.sound !== 'freightRevealHit' && s.sound !== 'freightJumpScareStinger'),
       'no more hits under the stare',
     );
-    h.step(0.6, boothEye);
+    for (let i = 0; i < 60 && !h.hoistPoses.length; i++) h.step(0.05, boothEye);
     assert.deepEqual(h.hoistPoses, ['reveal_sweep'], 'then the hoist motor starts across the hall');
     assert.equal(h.cameraEvents.at(-1), true, 'still held as its head snaps to the hoist');
-    h.step(1.2, boothEye);
+    h.step(1.55, boothEye);
     assert.equal(h.cameraEvents.at(-1), false, 'Josh moves again as it drops out of sight');
     for (let i = 0; i < 4; i++) {
       await Promise.resolve();
@@ -322,9 +386,13 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     const josh = h.spokenLines.indexOf('freight_josh_unseen_01');
     assert.ok(!h.spokenLines.includes('pa_freight_partial'), 'no PA line after the reveal');
     assert.ok(h.spokenLines.indexOf('freight_josh_startle_01') >= 0 && josh > h.spokenLines.indexOf('freight_josh_startle_01'), 'after the startle, Josh says he was unseen');
-    assert.equal(h.flags['freight_hoist_parked'], true);
+    assert.ok(!h.flags['freight_hoist_parked']);
+    assert.equal(h.controls.at(-1)?.grille, 'locked');
+    h.events.emit('trigger:freight_release' as never, {} as never);
+    assert.equal(h.interlockDenials(), 2);
     assert.notEqual(h.controls.at(-1)?.hoist, 'parked', 'the hoist is still sweeping');
     h.step(4.0, boothEye);
+    assert.equal(h.flags['freight_hoist_parked'], true);
     assert.equal(h.hoistPoses.at(-1), 'parked', 'the hoist parks when its sweep is done');
     assert.equal(h.controls.at(-1)?.hoist, 'parked', 'and the grille interlock clears');
     assert.ok(!h.npcCalls.some((c) => c.step['npc'] === 'freight_sci_b'), 'nobody else dies');
@@ -335,21 +403,22 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
     h.rackKnocks.length = 0;
     h.events.emit('trigger:freight_release' as never, {} as never);
     h.step(2.0, boothEye);
-    assert.ok(h.sounds.some((s) => s.sound === 'freightGrilleRaise'));
+    assert.ok(h.sounds.some((s) => s.sound === 'freightLift'));
     assert.ok(!h.rackKnocks.some((r) => r.knocked), 'no rack falls while the Stalker is away from it');
     assert.ok(!h.sounds.some((s) => s.sound === 'freightRackCollapse'), 'no collapse without the Stalker');
     assert.equal(grilleBlocked(), false, 'open grille collider is passable');
     assert.ok(h.checkpoints.includes('cp_freight_open'));
     assert.equal(h.powerEvents.at(-1), false, 'the hall stays dark through Act 4');
 
-    // Down the north stair (design 16): the stair lamp's chain snaps and it crashes to the floor; with no Stalker to
-    // charge, rack_b stays up, and Josh still says his line.
+    // Down the north stair (ep02-freight-sound-and-escape D3): the stair lamp's chain snaps and it crashes to the floor.
+    // This harness has no Stalker model, so nothing answers the crash: rack_b stays up, no stinger plays, and Josh does
+    // not say it went for the noise.
     h.sounds.length = 0;
     h.rackKnocks.length = 0;
     const stairEye = SV(27.4, 3.4, 6.8);
     h.events.emit('trigger:freight_north_ambush' as never, {} as never);
     h.events.emit('trigger:freight_north_ambush' as never, {} as never); // duplicate ignored
-    h.step(0.2, stairEye);
+    h.step(0.5, stairEye);
     assert.deepEqual(h.hopperLamp.filter((l) => l.fall), [{ lamp: 'stair_n', fall: true }], 'the stair lamp falls, once');
     assert.ok(!h.sounds.some((s) => s.sound === 'freightLampCrash'), 'it is still falling');
     h.step(1.0, stairEye);
@@ -365,7 +434,8 @@ test('full 4-act flow: PA denial -> ankle-drag kill up the chute -> essential po
       h.step(0.05, stairEye);
     }
     assert.equal(h.rackKnocks.filter((r) => r.knocked).length, 0, 'rack_b stays standing');
-    assert.ok(h.spokenLines.includes('freight_josh_noise_01'), 'Josh: "It went for the noise."');
+    assert.ok(!h.spokenLines.includes('freight_josh_noise_01'), 'no hunter investigated the lamp');
+    assert.ok(!h.sounds.some((s) => s.sound === 'freightJumpScareStinger'), 'no stinger over the crash');
 
     // Act 4: Exiting past the gate completes the objective once and rolls the gate shut behind Josh.
     h.sounds.length = 0;
@@ -593,7 +663,7 @@ test('real Stalker: anti-clipping capsule push-out, LMB throw enrages into loud 
   }
 });
 
-test('rack knockdowns: the Stalker charges into rack_a and flails rack_b over south, each falling on the blow, the stinger on the lunge (design 14)', async () => {
+test('one rack collapse on the blow, then the stair lamp: the Stalker comes for the crash from where it is, searches, listens and walks off, rack_b stays up, and a restore re-arms the lamp (ep02-freight-sound-and-escape D3)', async () => {
   const levelEvents = new EventBus();
   const level = new Level(levelData, { materials: fakeMaterials(), registry, events: levelEvents, scene: new THREE.Scene(), inventory: null, uiText: ui });
   levelEvents.emit('freight:lane_cage' as never, { smashed: true, instant: true } as never);
@@ -671,54 +741,58 @@ test('rack knockdowns: the Stalker charges into rack_a and flails rack_b over so
     assert.ok(a.t - released > 0.8, 'not on a timer: it takes the run to get there');
     assert.ok(Math.abs(a.at.x - 9.8) < 3.6 && a.at.z > 15.8 && a.at.z < 18.2, `the Stalker is at rack_a's face when it falls (at ${a.at.x.toFixed(2)}, ${a.at.z.toFixed(2)})`);
     assert.ok(realSounds.some((s) => s.sound === 'freightRackCollapse'), 'collapse crash');
-    assert.equal(stingers.length, 0, 'no stinger for Knockdown #1');
+    assert.equal(stingers.length, 0, 'no stinger for the knockdown');
     tick(4, mezz);
 
-    // Knockdown #2 (design 16): going down the north stair, the stair lamp crashes to the floor; the Stalker lunges out
-    // of the dark onto the crash (the stinger), finds nothing, and bolts into rack_b, which falls.
+    // The north stair (D3): the lamp crashes to the floor and the Stalker comes for it from wherever it is, never moved
+    // in a frame. It searches, listens and walks off, and only then does Josh say it went for the noise.
     const stairFeet = S(27.4, 1.8, 6.6);
-    const triggered = clock;
+    const lineAt: number[] = [];
+    let falls = 0;
+    realEvents.on('freight:stair_lunge_done', () => lineAt.push(clock));
+    realEvents.on('freight:hopper_lamp', (l) => { if (l.fall) falls++; });
     realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
-    realEvents.emit('trigger:freight_north_ambush' as never, {} as never); // fires once per run
-    assert.equal(stingers.length, 0, 'entering the trigger alone plays no stinger');
-    let lungeAt: { x: number; z: number } | null = null;
-    tick(2.0, stairFeet, () => {
-      if (stingers.length === 0) return false;
-      lungeAt = H(stalkerAt());
-      return true;
+    realEvents.emit('trigger:freight_north_ambush' as never, {} as never); // once per attempt
+    let crashAt = -1;
+    let jump = 0;
+    let closest = Infinity;
+    let nearRail = -Infinity;
+    let prev = H(stalkerAt());
+    tick(40, stairFeet, () => {
+      if (crashAt < 0 && realSounds.some((s) => s.sound === 'freightLampCrash')) crashAt = clock;
+      const p = H(stalkerAt());
+      jump = Math.max(jump, Math.hypot(p.x - prev.x, p.z - prev.z));
+      prev = p;
+      const d = Math.hypot(p.x - 25.4, p.z - 5.0);
+      closest = Math.min(closest, d);
+      if (d < 4) nearRail = Math.max(nearRail, p.x);
+      return lineAt.length > 0;
     });
-    assert.ok(realSounds.some((s) => s.sound === 'freightLampCrash'), 'the lamp crashed first');
-    assert.equal(stingers.length, 1, 'the stinger plays on the lunge');
-    tick(0.6, stairFeet);
-    const reached = H(stalkerAt());
-    assert.ok(Math.hypot(reached.x - 25.4, reached.z - 5.0) < 2.0, `it lands on the crash, below him (at ${reached.x.toFixed(2)}, ${reached.z.toFixed(2)})`);
-    assert.ok(lungeAt !== null && Math.hypot((lungeAt as { x: number }).x - 25.4, (lungeAt as { z: number }).z - 5.0) > 1.5, 'out of the dark, from beyond the lamp\'s pool');
-    // The crash lies a metre clear of the stair's hall-side rail (x 26.43-26.54): its body lands short of the rail, never over it.
-    assert.ok(reached.x < 26.43 - 0.72, `its body stays clear of the stair's rail (x ${reached.x.toFixed(2)})`);
-    tick(10, stairFeet, () => knocks.length > 1);
-    assert.equal(knocks.length, 2, 'rack_b went over');
-    const b = { ...knocks[1]!, at: H(knocks[1]!.at) };
-    assert.equal(b.id, 'rack_b');
-    assert.ok(b.t - triggered > 2, 'it goes for the rack after the lunge');
-    // Flailed from the north lane (z 3.4-6.4) at the rack's north face (z 6.4), near its west end (stalker-weight-and-clearance D5).
-    assert.ok(Math.abs(b.at.x - 22.6) < 1.5 && b.at.z > 4.0 && b.at.z < 6.4, `the Stalker is in the north lane at rack_b's face when it falls (at ${b.at.x.toFixed(2)}, ${b.at.z.toFixed(2)})`);
-    assert.ok(realSounds.some((s) => s.sound === 'stalkerArmSwing' && H(s.at!).z < 6.4), 'its claw swings are heard');
-    assert.equal(stingers.length, 1, 'one stinger, on the lunge, none on the blow');
+    assert.equal(falls, 1, 'the lamp falls once');
+    assert.ok(crashAt >= 0, 'the lamp crashed');
+    assert.equal(stingers.length, 0, 'no stinger buries the listening pause');
+    assert.ok(jump < 0.6, `it ran there: never moved ${jump.toFixed(2)} m in a frame`);
+    assert.ok(closest < 2.6, `it came to the crash (${closest.toFixed(2)} m off)`);
+    // The crash lies a metre clear of the stair's hall-side rail (x 26.43-26.54): its body stays short of the rail.
+    assert.ok(nearRail < 26.43 - 0.72 + 0.05, `its body stays clear of the stair's rail (x ${nearRail.toFixed(2)})`);
+    assert.equal(lineAt.length, 1, "Josh's line, once it has searched the crash and moved off");
+    assert.ok(lineAt[0]! - crashAt > 3, 'not over the crash, nor over its listening pause');
+    assert.equal(knocks.length, 1, 'rack_b never falls');
     settleLevel();
-    assert.ok(lyingAt(21.2, 10.5) && lyingAt(21.2, 12.4), 'rack_b lies south across the centre aisle');
-    assert.ok(!lyingAt(21.2, 5.0), 'away from the Stalker: the north lane stays clear');
+    assert.ok(!lyingAt(21.2, 10.5) && lyingAt(21.2, 7.2), 'rack_b stands');
+    assert.ok(!realSounds.some((s) => s.sound === 'freightRackCollapse' && H(s.at!).x > 15), 'and makes no collapse');
 
-    // A restore stands both racks back up, and on the next run down the stair rack_b goes over south again (D6).
+    // A restore stands rack_a back up and re-arms the lamp: it falls once more on the new attempt.
     realEvents.emit('freight:restore', { state: 'grille_open' });
     tick(0.2, mezz);
     settleLevel();
-    assert.equal(knocks.length, 2);
-    assert.ok(!lyingAt(21.2, 10.5) && lyingAt(21.2, 7.2), 'rack_b stands again');
+    assert.equal(knocks.length, 1);
+    assert.ok(!lyingAt(21.2, 10.5) && lyingAt(21.2, 7.2), 'rack_b still stands');
     realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
-    tick(14, stairFeet, () => knocks.length > 2);
-    assert.equal(knocks.length, 3, 'rack_b went over again');
-    settleLevel();
-    assert.ok(lyingAt(21.2, 10.5) && !lyingAt(21.2, 5.0), "south again");
+    realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
+    tick(3, stairFeet);
+    assert.equal(falls, 2, 'once per attempt');
+    assert.equal(knocks.length, 1);
   } finally {
     piece.dispose();
     level.dispose();
@@ -799,7 +873,7 @@ test('Cutscene 2, the cabin reveal (design 16): the Stalker stands on the catwal
     assert.ok(drift < 0.1, `it stands still (moved ${drift.toFixed(2)} m)`);
     assert.equal(camera.at(-1), true, 'Josh is still held');
     // The hoist, the snap, the vault: down over the rail into the hall, and Josh moves again.
-    tick(3.0);
+    tick(5);
     assert.equal(camera.at(-1), false, 'controls back');
     assert.ok(root().position.y < 0.1, `down on the hall floor (y ${root().position.y.toFixed(2)})`);
     assert.ok(H(root().position).x < 24.3, `west of the catwalk rail (x ${H(root().position).x.toFixed(2)})`);
@@ -919,10 +993,9 @@ async function playKnockdowns(physicsOn: boolean) {
     watched = [];
     const reachedNoise = Math.hypot(stalker().x - noise.x, stalker().z - noise.z);
     const shoved = spilled.filter((id) => pos(id).distanceTo(before.get(id)!) > 0.3).length;
+    // Down the stair: the lamp falls while it searches the throw, which holds it (D3); nothing else falls.
     realEvents.emit('trigger:freight_north_ambush' as never, {} as never);
-    tick(14, S(27.4, 1.8, 6.6), () => knocks.length > 1);
-    const flailAt = clock;
-    tick(2, S(27.4, 1.8, 6.6));
+    tick(16, S(27.4, 1.8, 6.6));
     // Thrown: off its place along the rack (riding the rack over, without physics, keeps it).
     const moved = (rack: string): number => cargo(rack).filter((id) => Math.abs(pos(id).x - start.get(id)!.x) > 0.05).length;
     const movedA = moved('rack_a');
@@ -934,7 +1007,7 @@ async function playKnockdowns(physicsOn: boolean) {
     piece.dispose();
     pieceGone = true;
     const liveAfterDispose = livePushers;
-    return { knocks, path, swings, pushers, nearestCargo, shoved, flailAt, reachedNoise, liveBeforeRestore, liveAfterRestore, liveAfterDispose, movedA, movedB };
+    return { knocks, path, swings, pushers, nearestCargo, shoved, reachedNoise, liveBeforeRestore, liveAfterRestore, liveAfterDispose, movedA, movedB };
   } finally {
     if (!pieceGone) piece.dispose();
     world?.destroy();
@@ -942,14 +1015,14 @@ async function playKnockdowns(physicsOn: boolean) {
   }
 }
 
-test('with physical interaction the Stalker shoves the spilled cargo out of its body and flails rack_b\'s cargo along its swings, on the same path and timing as without (stalker-weight-and-clearance D7)', async () => {
+test('with physical interaction the Stalker shoves the spilled cargo out of its body, on the same path and timing as without, and only rack_a ever falls (stalker-weight-and-clearance D7, ep02-freight-sound-and-escape D3)', async () => {
   const on = await playKnockdowns(true);
   const off = await playKnockdowns(false);
-  // Off: nothing physical exists, and both racks still go over on the blow.
-  assert.deepEqual(off.knocks.map((k) => k.id), ['rack_a', 'rack_b']);
+  // Off: nothing physical exists, and rack_a still goes over on the blow; rack_b never does.
+  assert.deepEqual(off.knocks.map((k) => k.id), ['rack_a']);
   assert.equal(off.movedA + off.movedB, 0, 'with physics off nothing is thrown');
-  // On: the same knocks at the same moments, on the same path to the step.
-  assert.deepEqual(on.knocks, off.knocks, 'the knockdowns play the same');
+  // On: the same knock at the same moment, on the same path to the step.
+  assert.deepEqual(on.knocks, off.knocks, 'the knockdown plays the same');
   assert.equal(on.path.length, off.path.length);
   const drift = Math.max(...on.path.map((p, i) => Math.hypot(p.x - off.path[i]!.x, p.z - off.path[i]!.z)));
   assert.ok(drift < 1e-6, `what it shoves never moves it (drift ${drift})`);
@@ -961,11 +1034,6 @@ test('with physical interaction the Stalker shoves the spilled cargo out of its 
   assert.equal(on.liveAfterRestore, 0, 'a checkpoint restore removes it');
   assert.equal(on.liveAfterDispose, 0, 'and so does disposing the scene');
   assert.equal(off.pushers, 0);
-  // The flail: three swings each knock what is near the claw, and rack_b's cargo leaves its shelves.
-  const flail = on.swings.filter((s) => s.t >= on.knocks[1]!.t - 1.2);
-  assert.ok(flail.length >= 3, `a knock per swing (${flail.length})`);
-  assert.ok(flail.some((f) => f.hits > 0), 'a swing throws what it meets');
-  assert.ok(on.movedB >= 4, `rack_b's cargo is thrown (${on.movedB} of 10)`);
 });
 
 test('objectives name each step, and the spine door locks and the inner door jams open at the blackout (ep02-freight-followups D1, D3)', async () => {
@@ -1010,6 +1078,9 @@ test('objectives name each step, and the spine door locks and the inner door jam
     live.step(0.1);
     assert.equal(live.doorStates['D_W2_freight'], 'locked');
     assert.equal(live.doorStates['D_freight_entry'], 'jammed');
+    assert.deepEqual(active(), []);
+    live.events.emit('freight:backup', {});
+    live.step(0.1);
     assert.deepEqual(active(), ['obj_freight_power']);
     live.events.emit('freight:state', { state: 'power_restored', silent: false });
     live.step(0.1);
@@ -1158,6 +1229,7 @@ async function realHunt(seen?: (centre: { x: number; y: number; z: number }, rad
   };
   return {
     level, events, sounds, slams, poses, body, tick, clearance, caught: () => caught, now: () => clock,
+    piece, bodies: () => stageGroup.children.length,
     dispose() {
       piece.dispose();
       level.dispose();
@@ -1182,7 +1254,8 @@ test('the escape: the Stalker charges the closing grille, slams its bars once, t
     assert.equal(h.slams.length, 1, 'it slams the bars');
     const at = h.body().position;
     assert.ok(at.x > 63.5 && at.x < 66.9 && Math.abs(at.z - 64) < 1.6, `at the grille's hall face (at ${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
-    assert.ok(h.sounds.some((s) => s.sound === 'freightCageSmash'), 'a heavy metal impact');
+    assert.ok(h.sounds.some((s) => s.sound === 'freightBars'), 'a heavy metal impact');
+    h.tick(0.5, vestibule);
     assert.ok(h.sounds.some((s) => s.sound === 'stalkerAlertShriek'), 'and its shriek');
     h.poses.length = 0;
     h.tick(8, vestibule);
@@ -1274,6 +1347,180 @@ test("the seen test: a lit Stalker behind the closed grille is seen from the ves
     camera.lookAt(60, 1.4, 64);
     camera.updateMatrixWorld();
     assert.equal(h.level.seenByPlayer({ x: 63.6, y: 1.1, z: 71.1 }, 1.25), false, 'nor round the corner on the flank');
+  } finally {
+    h.dispose();
+  }
+});
+
+// openspec ep02-freight-sound-and-escape tasks 5.1-5.3 and 6.3 (D3): the hunt by sound in the real hall.
+const MEZZ_FEET = S(26.8, 2.2, 11.2);
+const STAIR_FEET = S(27.4, 1.8, 6.6);
+const THROW_AT = S(16.5, 0.2, 11.2);
+
+test('a lure the Stalker is searching survives the stair lamp: it stays on the throw, and Josh says nothing about the crash', async () => {
+  const h = await realHunt();
+  const lines: number[] = [];
+  h.events.on('freight:stair_lunge_done', () => lines.push(h.now()));
+  try {
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.tick(1, MEZZ_FEET);
+    h.events.emit('freight:throwImpact', { id: 'freight_throw_can_a', material: 'metal', ...THROW_AT, speed: 10 });
+    // It runs to the can (about 14 m) and searches it for 10 s.
+    h.tick(6, MEZZ_FEET);
+    h.events.emit('trigger:freight_north_ambush' as never, {} as never);
+    let farthest = 0;
+    h.tick(6, STAIR_FEET, () => {
+      const p = h.body().position;
+      farthest = Math.max(farthest, Math.hypot(p.x - THROW_AT.x, p.z - THROW_AT.z));
+    });
+    assert.ok(h.sounds.some((s) => s.sound === 'freightLampCrash'), 'the lamp crashed');
+    assert.ok(farthest < 3.4, `it kept searching the throw (${farthest.toFixed(2)} m from it at most)`);
+    h.tick(20, MEZZ_FEET);
+    assert.deepEqual(lines, [], 'no "It went for the noise" for a crash it never went for');
+    assert.equal(h.caught(), 0);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('nothing shelters Josh on the floor: a crouched step by dispatch goes unheard, a walking one is heard, and a sprint for the gate is chased', async () => {
+  const h = await realHunt();
+  const shrieks = (): number => h.sounds.filter((s) => s.sound === 'stalkerAlertShriek').length;
+  try {
+    // 5.9 m from the grille target, inside a walk's 7.5 m.
+    const near = S(8.5, 0, 12);
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.sounds.length = 0;
+    h.events.emit('player:footstep' as never, { ...near, sprint: false, crouch: true } as never);
+    h.tick(1, MEZZ_FEET);
+    assert.equal(shrieks(), 0, 'a crouched step is not heard');
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.sounds.length = 0;
+    h.events.emit('player:footstep' as never, { ...near, sprint: false } as never);
+    h.tick(1, MEZZ_FEET);
+    assert.equal(shrieks(), 1, 'the same step walking is');
+
+    // The old campaign route: off the stair and flat out down the centre aisle for the gate (5 m/s, a step each 0.3 s).
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.tick(0.5, MEZZ_FEET);
+    h.sounds.length = 0;
+    const from = 23;
+    const to = 1.5;
+    const run = (from - to) / 5;
+    let nearest = Infinity;
+    for (let t = 0; t < run && h.caught() === 0; t += 0.3) {
+      const f = S(from + ((to - from) * t) / run, 0, 11.2);
+      h.events.emit('player:footstep' as never, { ...f, sprint: true } as never);
+      h.tick(0.3, f, () => {
+        const p = h.body().position;
+        nearest = Math.min(nearest, Math.hypot(p.x - f.x, p.z - f.z));
+        return h.caught() > 0;
+      });
+    }
+    assert.ok(shrieks() >= 1, 'his running steps are heard');
+    assert.ok(h.caught() > 0 || nearest < 2.5, `it comes for him (nearest ${nearest.toFixed(2)} m, ${h.caught()} catches)`);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('a retry restores a fair hunt: repeated catches, a load during a lure, the stair lamp once per attempt, and an escaped save at rest', async () => {
+  const h = await realHunt();
+  const falls: number[] = [];
+  const lines: number[] = [];
+  h.events.on('freight:hopper_lamp', (l) => { if (l.fall) falls.push(h.now()); });
+  h.events.on('freight:stair_lunge_done', () => lines.push(h.now()));
+  const grille = h.level.anchor('freight_grille_target')?.pos ?? { x: 65.4, y: 0, z: 64 };
+  try {
+    // Caught, retried from the open checkpoint, caught again: one Stalker, one catch each time.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      h.events.emit('freight:restore', { state: 'grille_open' });
+      h.tick(0.5, MEZZ_FEET);
+      assert.equal(h.bodies(), 1, 'one Stalker');
+      const before = h.caught();
+      const near = S(3.1, 0, 12.0);
+      h.events.emit('player:footstep' as never, { ...near, sprint: true } as never);
+      h.tick(4, near, () => h.caught() > before);
+      assert.equal(h.caught(), before + 1, `caught on attempt ${attempt}`);
+      h.tick(2, near);
+      assert.equal(h.caught(), before + 1, 'once');
+    }
+
+    // A load while a throw is drawing it, before even its roar: the old lure is gone, and it searches dispatch.
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.tick(0.5, MEZZ_FEET);
+    h.events.emit('freight:throwImpact', { id: 'freight_throw_can_a', material: 'metal', ...THROW_AT, speed: 10 });
+    h.tick(0.1, MEZZ_FEET);
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.sounds.length = 0;
+    let farthest = 0;
+    h.tick(4, MEZZ_FEET, () => {
+      const p = h.body().position;
+      farthest = Math.max(farthest, Math.hypot(p.x - grille.x, p.z - grille.z));
+    });
+    assert.ok(!h.sounds.some((s) => s.sound === 'stalkerDistractRoar'), "the old throw's roar never comes");
+    assert.ok(!h.sounds.some((s) => s.sound === 'stalkerAlertShriek' || s.sound === 'stalkerCatchRoar'), 'no stale reaction');
+    assert.ok(farthest < 3.4, `it searches round dispatch, not the old throw (${farthest.toFixed(2)} m out)`);
+    assert.equal(h.bodies(), 1);
+
+    // The stair lamp falls once per attempt; a load after its crash forgets it, and Josh never comments on it.
+    h.events.emit('trigger:freight_north_ambush' as never, {} as never);
+    h.events.emit('trigger:freight_north_ambush' as never, {} as never);
+    h.tick(1.5, MEZZ_FEET);
+    assert.equal(falls.length, 1, 'once on this attempt');
+    assert.ok(h.sounds.some((s) => s.sound === 'freightLampCrash'));
+    h.events.emit('freight:restore', { state: 'grille_open' });
+    h.tick(25, MEZZ_FEET);
+    assert.deepEqual(lines, [], 'no line from an attempt the load ended');
+    h.events.emit('trigger:freight_north_ambush' as never, {} as never);
+    h.tick(1.5, MEZZ_FEET);
+    assert.equal(falls.length, 2, 'and the new attempt has its own fall');
+
+    // An escaped save: at rest, deaf to throws and steps, silent and unseen.
+    h.events.emit('freight:restore', { state: 'escaped' });
+    h.tick(0.5, { x: 74, y: 0, z: 64 });
+    h.sounds.length = 0;
+    h.events.emit('freight:throwImpact', { id: 'freight_throw_can_a', material: 'metal', ...THROW_AT, speed: 10 });
+    h.events.emit('player:footstep' as never, { x: 66, y: 0, z: 64, sprint: true } as never);
+    h.tick(3, { x: 74, y: 0, z: 64 });
+    assert.ok(!h.sounds.some((s) => s.sound.startsWith('stalker')), 'nothing of it is heard');
+    assert.equal(h.body().visible, false);
+    assert.equal(h.bodies(), 1);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('a rack charge that cannot land leaves rack_a standing and the aisle before it open, and the hunt goes on', async () => {
+  const h = await realHunt();
+  const knocks: string[] = [];
+  h.events.on('freight:rack_knock', (k) => { if (k.knocked) knocks.push(k.id); });
+  const solidAt = (x: number, z: number): boolean => {
+    const p = S(x, 0, z);
+    return h.level.playerWorld.colliders.query(p.x - 0.01, p.z - 0.01, p.x + 0.01, p.z + 0.01, []).some((b) => b.max[1] > 0.3 && b.min[1] < 1.5);
+  };
+  try {
+    h.events.emit('freight:restore', { state: 'power_restored' });
+    h.tick(1, MEZZ_FEET);
+    // Held where it is (a kill owns the body) as the grille opens: the charge cannot start, so it is a miss.
+    const attacker = h.piece.killAttackers!()[0]!.get()!;
+    attacker.body.beginKill();
+    h.events.emit('trigger:freight_release' as never, {} as never);
+    h.tick(3, MEZZ_FEET);
+    attacker.body.endKill();
+    const from = { ...h.body().position };
+    let moved = 0;
+    h.tick(6, MEZZ_FEET, () => {
+      const p = h.body().position;
+      moved = Math.max(moved, Math.hypot(p.x - from.x, p.z - from.z));
+    });
+    assert.deepEqual(knocks, [], 'no blow, no fall');
+    assert.ok(!h.sounds.some((s) => s.sound === 'freightRackCollapse'), 'no collapse');
+    assert.ok(solidAt(9.8, 15.0), 'rack_a stands');
+    // It hinges north (hall -z): fallen, it would lie across here.
+    assert.ok(!solidAt(9.8, 13.2), 'the aisle it would fall across is open');
+    assert.ok(moved > 0.5, `and the hunt goes on (moved ${moved.toFixed(2)} m)`);
+    assert.equal(h.caught(), 0);
   } finally {
     h.dispose();
   }

@@ -277,6 +277,11 @@ const npcShape = {
    * sequence on the event answers, such as a guard turning Josh away). It goes with the NPC when it is despawned.
    */
   talk: optional(obj({ prompt: str, event: str })),
+  /**
+   * `at` and `pose` are its post and stance (a guard at a vault door): it stands up to walk away for a scene and takes the
+   * stance again once it is back and still there (ep02-research-spine-refinement D4). Ambient life leaves it at its post.
+   */
+  post: optional(bool),
 };
 
 /**

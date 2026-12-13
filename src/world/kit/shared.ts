@@ -1,0 +1,20 @@
+import { COMMONS_WINDOW } from './commonsWindow.ts';
+import { PROP_PIECES } from './props.ts';
+import { STRUCTURE_PIECES } from './structure.ts';
+import { TUNNEL_PIECES } from './tunnel.ts';
+import { DOCUMENT_PIECES } from './documents.ts';
+import { FIRE_PIECES } from './fire.ts';
+import { SLICE_PROPS, SLICE_STRUCTURE } from './slice.ts';
+import { DIVE_BAY_PROPS } from './diveBay.ts';
+import { IMPORTED_PROP_PIECES } from './importedProps.ts';
+import { LAB_WING_PROPS } from './labWing.ts';
+import { TRANSIT_PROPS, TRANSIT_STRUCTURE } from './transit.ts';
+import { SIGNAGE_PROPS } from './signage.ts';
+import type { PieceDef } from './types.ts';
+
+/** Pieces available in every episode and in the shared test levels. */
+export const SHARED_PIECES: readonly PieceDef[] = [
+  ...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, COMMONS_WINDOW,
+  ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...DOCUMENT_PIECES, ...FIRE_PIECES,
+  ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...SIGNAGE_PROPS, ...IMPORTED_PROP_PIECES,
+];

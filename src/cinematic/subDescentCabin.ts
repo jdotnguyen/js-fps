@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CABIN_HULL as HULL, CABIN_PORTHOLES as PORTHOLES, CABIN_VIEWPORT as VIEWPORT } from '../render/fx/personnelSub.ts';
-import { canvasTexture, hullNormal, hullPaint, instrumentPanel, padding, sidePanel, tagDecal, TEXTURE_MAX, TEXTURE_SMALL, tiled, treadPlate } from './subDescentTextures.ts';
+import { rolledSteel, sheetUV } from './ep02Enamel.ts';
+import { bowMark, canvasTexture, DIALS, hullNormal, hullPaint, instrumentPanel, padding, soundPowered, tagDecal, TEXTURE_MAX, TEXTURE_SMALL, tiled, treadPlate } from './subDescentTextures.ts';
 import { badgeTexture, CARD, DETAILS, detailRegion, detailTextures, FOLDER, folderTexture, HALF_SHEET, MANIFEST, type Paper, PAPERS, paperTexture, SHEET } from './subDescentPapers.ts';
 
 /**
@@ -102,7 +103,7 @@ export const CABIN_LIGHT = {
   spill: { colour: 0x8fb8ff, candela: 0.7, angle: 0.9, penumbra: 1, at: [-1.72, 1.34, 0], aim: [0.4, 1.25, 0] },
   /** Over the gap between the seat and the bench: the aisle's light, and a rim on the back of his head. */
   overhead: { colour: 0xffc98a, candela: 2, at: [0.35, 1.95, -0.15] },
-  panelGlow: { colour: 0xff9a40, candela: 0.35, at: [-1.55, 1.04, 0] },
+  panelGlow: { colour: 0xffca83, candela: 0.21, at: [-1.38, 1.22, -0.09] },
   /** The lamp over the table, no shadows: a dim, warm pool on the fanned papers, dark round it. */
   table: { colour: 0xffc98e, candela: 2.4, angle: 0.62, penumbra: 0.85, at: [1.0, 1.58, 1.0], aim: [1.0, 0.72, 0.72] },
   /** A small fitting on the hull over the seat, no shadows: the dim pool the case lies in. */
@@ -339,6 +340,8 @@ export interface CabinLights {
   key: THREE.SpotLight;
   spill: THREE.SpotLight;
   overhead: THREE.PointLight;
+  crown: THREE.PointLight;
+  bounce: THREE.SpotLight;
   panelGlow: THREE.PointLight;
   reading: THREE.SpotLight;
   table: THREE.SpotLight;
@@ -370,28 +373,22 @@ export class CabinSet {
     });
     const ribPaint = this.standard({ color: 0x6e7378, map: paint.map, roughness: 0.5, metalness: 0.6 });
     const deck = this.standard({ map: tiled(this.texture(TEXTURE_SMALL, TEXTURE_SMALL, treadPlate, 'sub-deck'), 3, 1), roughness: 0.6, metalness: 0.65 });
-    const pad = this.standard({ map: tiled(this.texture(TEXTURE_SMALL, TEXTURE_SMALL, padding, 'sub-padding'), 3, 1), roughness: 0.82, metalness: 0 });
+    const pad = this.standard({ map: this.texture(TEXTURE_SMALL, TEXTURE_SMALL, padding, 'sub-padding'), roughness: 0.48, metalness: 0 });
     const gunmetal = this.standard({ color: 0x3b3f44, roughness: 0.42, metalness: 0.7 });
     const rail = this.standard({ color: 0x9aa1a6, roughness: 0.28, metalness: 0.85 });
     const cable = this.standard({ color: 0x1d1f22, roughness: 0.6, metalness: 0 });
     const cableRed = this.standard({ color: 0x6e1b16, roughness: 0.55, metalness: 0 });
+    const panelWidth = CONSOLE.half * 2 - 0.08;
+    const panelHeight = Math.hypot(CONSOLE.front - HULL.from, CONSOLE.topBack - CONSOLE.topFront) - 0.05;
     const panelFace = this.standard({
-      map: this.texture(TEXTURE_MAX, TEXTURE_SMALL, instrumentPanel(false), 'sub-panel'),
-      emissiveMap: this.texture(TEXTURE_MAX, TEXTURE_SMALL, instrumentPanel(true), 'sub-panel'),
+      map: this.texture(TEXTURE_MAX, TEXTURE_SMALL, instrumentPanel(false, panelWidth, panelHeight), 'sub-panel'),
+      emissiveMap: this.texture(TEXTURE_MAX, TEXTURE_SMALL, instrumentPanel(true, panelWidth, panelHeight), 'sub-panel'),
       emissive: 0xffffff,
-      emissiveIntensity: 1.4,
-      roughness: 0.35,
-      metalness: 0.2,
+      emissiveIntensity: 0.82,
+      roughness: 0.65,
+      metalness: 0.12,
     });
-    const sideFace = this.standard({
-      map: this.texture(TEXTURE_SMALL, TEXTURE_SMALL, sidePanel(false), 'sub-side'),
-      emissiveMap: this.texture(TEXTURE_SMALL, TEXTURE_SMALL, sidePanel(true), 'sub-side'),
-      emissive: 0xffffff,
-      emissiveIntensity: 1.1,
-      roughness: 0.35,
-      metalness: 0.2,
-    });
-    this.emissive.push({ material: panelFace, base: 1.4 }, { material: sideFace, base: 1.1 });
+    this.emissive.push({ material: panelFace, base: 0.82 });
     // Rough enough that the cabin's lamps are not mirrored in it as points of light outside.
     const glass = this.standard({ color: 0x9fb4c4, roughness: 0.4, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false });
     const viewportGlass = this.standard({ color: 0x9fb4c4, roughness: 0.4, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false });
@@ -419,7 +416,12 @@ export class CabinSet {
     this.mesh(floor, deck, 'deck', false, true);
     // The bow bulkhead's rim runs 15 cm past the hull, out of sight: the docking light's highest rays skim the ceiling, and
     // through a rim flush with the hull they leaked past its shadow onto the aft bulkhead's top, a crescent over his head.
-    this.mesh(bulkheadGeometry(HULL.from, 1, true, 0.15), paint, 'bow-bulkhead', true, true);
+    const bow = rolledSteel('ps3-pressure-shell', '#736659');
+    this.materials.push(bow);
+    this.textures.push(bow.map!);
+    const bulkhead = bulkheadGeometry(HULL.from, 1, true, 0.15);
+    sheetUV(bulkhead, 2.7, new THREE.Vector3(HULL.from, HULL.axisY, 0));
+    this.mesh(bulkhead, bow, 'bow-bulkhead', true, true);
     this.mesh(bulkheadGeometry(HULL.to, -1), paint, 'aft-bulkhead', true, true);
 
     // ---------------------------------------------------------------- the viewport (D6)
@@ -431,17 +433,63 @@ export class CabinSet {
     frameShape.holes.push(inner);
     const frameGeometry = new THREE.ExtrudeGeometry(frameShape, { depth: VIEWPORT.depth, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 10 });
     frameGeometry.rotateY(Math.PI / 2).translate(HULL.from, 0, 0);
-    this.mesh(frameGeometry, gunmetal, 'viewport-frame', true, true);
+    sheetUV(frameGeometry, 1.52, new THREE.Vector3(-1.7, VIEWPORT.y, 0));
+    this.mesh(frameGeometry, bow, 'viewport-frame', true, true);
+    const bronze = this.standard({ color: 0x866347, roughness: 0.48, metalness: 0.46 });
+    const enamel = rolledSteel('chipped-grips', '#cf9328', 512);
+    this.materials.push(enamel);
+    this.textures.push(enamel.map!);
+    const fittingX = HULL.from + VIEWPORT.depth + 0.012;
+    const rim = (inset: number): THREE.Path => {
+      const path = new THREE.Path();
+      roundedRect(path, 0, VIEWPORT.y, VIEWPORT.width + inset * 2, VIEWPORT.height + inset * 2, VIEWPORT.radius + inset);
+      return path;
+    };
+    const gasket = (inset: number, radius: number): THREE.BufferGeometry => {
+      const points = rim(inset).getPoints(12).map((p) => new THREE.Vector3(fittingX, p.y, -p.x));
+      points.pop(); // The closed spline supplies the last span.
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 128, radius, 6, true);
+    };
+    this.mesh(gasket(0.007, 0.009), cable, 'viewport-seal', false, true);
     const bolts: THREE.BufferGeometry[] = [];
-    const boltRing = { w: VIEWPORT.width / 2 + VIEWPORT.frame / 2, h: VIEWPORT.height / 2 + VIEWPORT.frame / 2 };
-    for (let b = 0; b < 20; b++) {
-      const a = (b / 20) * Math.PI * 2;
-      const z = Math.max(-1, Math.min(1, Math.cos(a) * 1.35)) * boltRing.w;
-      const y = VIEWPORT.y + Math.max(-1, Math.min(1, Math.sin(a) * 1.35)) * boltRing.h;
-      bolts.push(new THREE.CylinderGeometry(0.011, 0.011, 0.018, 6).rotateZ(Math.PI / 2).translate(HULL.from + VIEWPORT.depth + 0.012, y, z));
+    const brass = [gasket(0.021, 0.003), gasket(0.081, 0.003)];
+    // Follow the radiused corners at equal distances, including the long upper flange.
+    for (const p of rim(0.055).getSpacedPoints(34).slice(1)) {
+      bolts.push(new THREE.CylinderGeometry(0.011, 0.012, 0.013, 6).rotateZ(Math.PI / 2).translate(fittingX + 0.009, p.y, -p.x));
+      brass.push(new THREE.CylinderGeometry(0.017, 0.017, 0.005, 12).rotateZ(Math.PI / 2).translate(fittingX + 0.002, p.y, -p.x));
     }
-    this.mesh(mergeGeometries(bolts)!, rail, 'viewport-bolts', false, true);
-    bolts.forEach((g) => g.dispose());
+    const handles: THREE.BufferGeometry[] = [];
+    for (const side of [-1, 1]) {
+      const z = 0.743 * side;
+      const grip = new THREE.CatmullRomCurve3([
+        [0, -0.19], [0.15, -0.19], [0.205, -0.165], [0.21, -0.12],
+        [0.21, 0.12], [0.205, 0.165], [0.15, 0.19], [0, 0.19],
+      ].map(([x, y]) => new THREE.Vector3(HULL.from + x!, VIEWPORT.y + y!, z)));
+      handles.push(new THREE.TubeGeometry(grip, 24, 0.019, 10));
+      for (const y of [VIEWPORT.y - 0.19, VIEWPORT.y + 0.19]) {
+        handles.push(new THREE.CylinderGeometry(0.043, 0.048, 0.022, 16).rotateZ(-Math.PI / 2).translate(HULL.from + 0.011, y, z));
+        for (const dy of [-0.03, 0.03]) bolts.push(new THREE.CylinderGeometry(0.006, 0.006, 0.009, 6).rotateZ(Math.PI / 2).translate(HULL.from + 0.025, y + dy, z));
+      }
+      // Feed from the crown down past each handhold, then elbow into the side box.
+      for (const a of [0.018, 0.08]) {
+        const bend = new THREE.CatmullRomCurve3([
+          [-1.76, 2.03, 0.18], [-1.76, 1.86, 0.53], [-1.76, 1.56, 0.85],
+          [-1.76, 1.34, 0.94], [-1.73, 1.31, 1.0], [-1.46, 1.31, 1.035],
+        ].map(([x, y, offset]) => new THREE.Vector3(x!, y! + a, offset! * side)));
+        brass.push(new THREE.TubeGeometry(bend, 28, 0.014, 8));
+        for (const t of [0.22, 0.5, 0.7, 0.87]) {
+          const position = bend.getPointAt(t);
+          const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), bend.getTangentAt(t));
+          bolts.push(new THREE.CylinderGeometry(0.02, 0.02, 0.024, 8).applyQuaternion(rotation).translate(...position.toArray()));
+        }
+      }
+    }
+    for (const grip of handles) sheetUV(grip, 1.6, new THREE.Vector3(-1.65, VIEWPORT.y, 0));
+    this.batch(handles, enamel, 'bow-handholds');
+    this.batch(brass, bronze, 'pressure-rings');
+    this.batch(bolts, rail, 'viewport-bolts');
+    const plate = decal(bowMark, 512, 96, 'ps3-bow');
+    this.mesh(new THREE.PlaneGeometry(0.55, 0.103).rotateY(Math.PI / 2).translate(HULL.from + 0.003, 1.804, 0), plate, 'vessel-number', false, true);
     const paneShape = new THREE.Shape();
     roundedRect(paneShape, 0, VIEWPORT.y, VIEWPORT.width, VIEWPORT.height, VIEWPORT.radius);
     const pane = this.mesh(new THREE.ShapeGeometry(paneShape, 10).rotateY(Math.PI / 2).translate(HULL.from - 0.04, 0, 0), viewportGlass, 'viewport-glass', false, false);
@@ -457,30 +505,168 @@ export class CabinSet {
     const consoleBody = new THREE.ExtrudeGeometry(profile, { depth: CONSOLE.half * 2, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1 }).translate(0, 0, -CONSOLE.half);
     this.mesh(consoleBody, gunmetal, 'console', true, true);
     this.mesh(new THREE.BoxGeometry(0.18, CONSOLE.underside, 1.0).translate(HULL.from + 0.09, CONSOLE.underside / 2, 0), gunmetal, 'console-pedestal', true, true);
-    const slopeLength = Math.hypot(CONSOLE.front - HULL.from, CONSOLE.topBack - CONSOLE.topFront);
-    const face = this.mesh(
-      new THREE.PlaneGeometry(CONSOLE.half * 2 - 0.08, slopeLength - 0.05)
-        .rotateX(-Math.PI / 2)
-        .rotateY(Math.PI / 2)
-        .rotateZ(-CONSOLE_SLOPE)
-        .translate((CONSOLE.front + HULL.from) / 2, (CONSOLE.topFront + CONSOLE.topBack) / 2 + PANEL_PROUD, 0),
-      panelFace,
-      'panel-face',
-      false,
-      true,
-    );
-    face.renderOrder = 1;
-    // Side clusters on the hull either side of the bow.
-    for (const a of [0.35, Math.PI - 0.35]) {
-      const at = hullPoint(-1.3, a, 0.07);
-      const side = this.mesh(new RoundedBoxGeometry(0.42, 0.3, 0.06, 2, 0.01), gunmetal, 'side-panel', true, true);
-      side.position.copy(at);
-      side.lookAt(-1.3, HULL.axisY, 0);
-      const sideFaceMesh = this.mesh(new THREE.PlaneGeometry(0.38, 0.26), sideFace, 'side-face', false, true);
-      sideFaceMesh.position.copy(at);
-      sideFaceMesh.lookAt(-1.3, HULL.axisY, 0);
-      sideFaceMesh.translateZ(0.031);
+    // A separate wedge carries the gauges. The port tray below Josh's hand stays level
+    // with the phone. Keep the original enamel in panel space so the dials still register.
+    const hinge = -panelHeight / 2;
+    const split = 0.003;
+    const tilt = 0.42;
+    const onConsole = (g: THREE.BufferGeometry): THREE.BufferGeometry =>
+      g.rotateX(-Math.PI / 2).rotateY(Math.PI / 2).rotateZ(-CONSOLE_SLOPE)
+        .translate((CONSOLE.front + HULL.from) / 2, (CONSOLE.topFront + CONSOLE.topBack) / 2 + PANEL_PROUD, 0);
+    const onPanel = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+      g.computeBoundingBox();
+      if (g.boundingBox!.getCenter(new THREE.Vector3()).x > split) {
+        g.translate(0, -hinge, 0).rotateX(tilt).translate(0, hinge, 0);
+      }
+      return onConsole(g);
+    };
+    const wing = panelWidth / 2;
+    const rack = 0.218;
+    const wedge = new THREE.Shape();
+    wedge.moveTo(hinge, -0.01);
+    wedge.lineTo(hinge + rack * Math.cos(tilt), -0.01);
+    wedge.lineTo(hinge + rack * Math.cos(tilt), rack * Math.sin(tilt) - 0.002);
+    wedge.lineTo(hinge, -0.002);
+    wedge.closePath();
+    const hood = new THREE.ExtrudeGeometry(wedge, { depth: wing - split + 0.012, bevelEnabled: false })
+      .rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(split - 0.006, 0, 0);
+    this.mesh(onConsole(hood), gunmetal, 'gauge-hood', true, true);
+    const wingFace = (from: number, to: number, depth: number): THREE.BufferGeometry => {
+      const g = new THREE.PlaneGeometry(to - from, depth).translate((from + to) / 2, hinge + depth / 2, 0);
+      const p = g.getAttribute('position');
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / panelWidth + 0.5, p.getY(i) / panelHeight + 0.5);
+      return onPanel(g);
+    };
+    this.batch([wingFace(-wing, split, panelHeight), wingFace(split, wing, rack)], panelFace, 'panel-face');
+    // Place the raised bezels and toggle boots in the same local plane as the enamel markings.
+    const rims: THREE.BufferGeometry[] = [];
+    const switches: THREE.BufferGeometry[] = [];
+    const lenses: THREE.BufferGeometry[] = [];
+    const pointers: THREE.BufferGeometry[] = [];
+    const bulbs: THREE.BufferGeometry[] = [];
+    for (const x of [split + 0.004, 0.184, 0.348, 0.53, 0.575]) {
+      switches.push(new THREE.BoxGeometry(0.006, rack, 0.01).translate(x, hinge + rack * 0.5, 0));
     }
+    for (const [x, y, r, , reading] of DIALS) {
+      // The dial markings lie below a real spindle, needle and shallow glass crown.
+      const needle = new THREE.BoxGeometry(0.0025, r * 1.03, 0.001)
+        .translate(0, r * 0.355, 0.002).rotateZ(-(reading - 0.5) * 4.7);
+      pointers.push(needle.translate(x, -y, 0));
+      rims.push(new THREE.CylinderGeometry(0.005, 0.006, 0.005, 14).rotateX(Math.PI / 2).translate(x, -y, 0.004));
+      switches.push(new THREE.TorusGeometry(r - 0.005, 0.002, 5, 30).translate(x, -y, 0.006));
+      lenses.push(new THREE.SphereGeometry(r - 0.004, 28, 6, 0, Math.PI * 2, 0, Math.PI / 2)
+        .scale(1, 0.058, 1).rotateX(Math.PI / 2).translate(x, -y, 0.007));
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI * (0.25 + 0.5 * i);
+        rims.push(new THREE.CylinderGeometry(0.003, 0.004, 0.004, 6).rotateX(Math.PI / 2)
+          .translate(x + Math.cos(a) * (r + 0.012), -y + Math.sin(a) * (r + 0.012), 0.002));
+      }
+      rims.push(new THREE.TorusGeometry(r, 0.005, 6, 32).translate(x, -y, 0.005));
+      switches.push(new THREE.CylinderGeometry(r + 0.002, r + 0.009, 0.008, 32, 1, true).rotateX(Math.PI / 2).translate(x, -y, 0.004));
+    }
+    for (const x of [-0.182, -0.015, 0.187, 0.35, 0.52, 0.565]) {
+      for (const y of [0.015, -0.158]) rims.push(new THREE.CylinderGeometry(0.004, 0.005, 0.003, 6).rotateX(Math.PI / 2).translate(x, y, 0.002));
+    }
+    for (const x of [-0.171, 0.044, 0.09, 0.136, 0.228, 0.267, 0.306, 0.39, 0.435, 0.48]) {
+      rims.push(new THREE.TorusGeometry(0.013, 0.003, 5, 14).translate(x, -0.148, 0.005));
+      if (x < 0.2) bulbs.push(new THREE.SphereGeometry(0.012, 12, 6).translate(x, -0.148, 0.005));
+      else {
+        switches.push(new THREE.CylinderGeometry(0.009, 0.012, 0.018, 8).rotateX(Math.PI / 2).translate(x, -0.148, 0.009));
+        rims.push(new THREE.CylinderGeometry(0.004, 0.002, 0.024, 6).rotateX(x === 0.267 ? 2 : 1.1).translate(x, -0.148, 0.024));
+      }
+    }
+    for (const g of [...rims, ...switches, ...bulbs, ...lenses, ...pointers]) onPanel(g);
+    this.batch(lenses, viewportGlass, 'gauge-lenses');
+    const pointer = this.standard({ color: 0xec9a42, roughness: 0.5, emissive: 0xff922b, emissiveIntensity: 0.6 });
+    this.emissive.push({ material: pointer, base: 0.6 });
+    this.batch(pointers, pointer, 'gauge-needles');
+    const telltale = this.standard({ color: 0x9b1307, emissive: 0xff320a, emissiveIntensity: 0.94, roughness: 0.38 });
+    this.emissive.push({ material: telltale, base: 0.94 });
+    this.batch(rims, bronze, 'instrument-rims');
+    this.batch(switches, cable, 'instrument-boots');
+    this.batch(bulbs.slice(0, 2), telltale, 'red-telltales');
+    this.batch(bulbs.slice(2), lampGlow, 'amber-telltales');
+    // Side clusters on the hull either side of the bow.
+    // Forward pressure bay. Clamped conduits follow the curvature of the two
+    // C-section ribs and turn down through glands on the port and starboard boxes.
+    const channels: THREE.BufferGeometry[] = [];
+    const intercom = this.standard({ map: this.texture(256, 56, soundPowered, 'intercom-label'), roughness: 0.6 });
+    const services: THREE.BufferGeometry[] = [];
+    const fixings: THREE.BufferGeometry[] = [];
+    const iron: THREE.BufferGeometry[] = [];
+    for (const x of [-1.71, -1.26]) {
+      const arch = (inset: number, radius: number) =>
+        new THREE.TubeGeometry(new ArcCurve(x, inset, -0.34, Math.PI + 0.34), 64, radius, 4);
+      channels.push(arch(0.06, 0.065), arch(0.117, 0.054));
+      for (const dx of [-0.034, 0.034]) iron.push(arch(0.142, 0.009).translate(dx, 0, 0));
+      for (let i = -6; i <= 6; i++) {
+        const a = Math.PI / 2 + i * 0.28;
+        const p = hullPoint(x, a, 0.17);
+        fixings.push(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 6).rotateX(Math.PI / 2 - a).translate(...p.toArray()));
+      }
+    }
+    for (const a of [0.09, 0.69, 0.95, 1.28, Math.PI - 0.09, Math.PI - 0.69, Math.PI - 0.95, Math.PI - 1.28]) {
+      const rotation = Math.PI / 2 - a;
+      const point = hullPoint(-1.4, a, 0.105);
+      channels.push(new THREE.BoxGeometry(0.79, 0.076, 0.073).rotateX(rotation).translate(...point.toArray()));
+      iron.push(new THREE.BoxGeometry(0.8, 0.018, 0.09).rotateX(rotation).translate(...hullPoint(-1.4, a, 0.145).toArray()));
+    }
+    for (const sign of [1, -1]) {
+      const y = 1.312;
+      const z = sign * 0.93;
+      const box = new RoundedBoxGeometry(0.192, 0.283, 0.221, 2, 0.019).translate(-1.466, y, z);
+      sheetUV(box, 2.5, new THREE.Vector3(-1.46, 1.2, 0));
+      this.mesh(box, bow, 'intercom', true, true);
+      channels.push(new THREE.BoxGeometry(0.018, 0.261, 0.194).translate(-1.365, y, z));
+      this.mesh(new THREE.PlaneGeometry(0.098, 0.0214).rotateY(Math.PI / 2)
+        .translate(-1.354, y - 0.107, z), intercom, 'intercom-label', false, true);
+      for (const dy of [-0.109, 0.109]) for (const dz of [-0.076, 0.076]) {
+        fixings.push(new THREE.CylinderGeometry(0.007, 0.009, 0.007, 6).rotateZ(-Math.PI / 2).translate(-1.353, y + dy, z + dz));
+      }
+      if (sign === 1) {
+        services.push(new THREE.TorusGeometry(0.068, 0.006, 6, 28).rotateY(Math.PI / 2).translate(-1.351, y, z));
+        iron.push(new THREE.CylinderGeometry(0.067, 0.067, 0.01, 28).rotateZ(Math.PI / 2).translate(-1.354, y, z));
+        for (let j = -6; j <= 6; j++) {
+          const l = 2 * Math.sqrt(0.066 ** 2 - (j * 0.01) ** 2);
+          fixings.push(new THREE.BoxGeometry(0.007, 0.003, l).translate(-1.348, y + j * 0.01, z));
+        }
+      } else {
+        for (let j = -3; j <= 3; j++) {
+          iron.push(new THREE.BoxGeometry(0.01, 0.013, 0.115).translate(-1.355, y + j * 0.024, z));
+          fixings.push(new THREE.BoxGeometry(0.012, 0.004, 0.118).rotateZ(-0.42).translate(-1.35, y + j * 0.024 + 0.007, z));
+        }
+      }
+      for (const dx of [-0.035, 0.035]) {
+        const x = -1.466 + dx;
+        const duct = new THREE.CatmullRomCurve3([
+          [-1.03, 0.72, 1.075], [x + 0.09, 0.72, 1.068], [x, 0.821, 1.04], [x, 1.02, 0.99],
+          [x, 1.17, 0.93], [x, 1.448, 0.93], [x, 1.57, 0.892], [x, 1.854, 0.646],
+          [x, 2.025, 0.354], [x, 2.058, 0.087],
+        ].map(([u, v, w]) => new THREE.Vector3(u!, v!, w! * sign)));
+        services.push(new THREE.TubeGeometry(duct, 42, 0.019, 8));
+        for (const t of [0.1, 0.255, 0.595, 0.77, 0.9]) {
+          const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), duct.getTangentAt(t));
+          fixings.push(new THREE.CylinderGeometry(0.026, 0.026, 0.035, 10).applyQuaternion(rot).translate(...duct.getPointAt(t).toArray()));
+        }
+        for (const at of [1.157, 1.467]) fixings.push(new THREE.CylinderGeometry(0.03, 0.03, 0.042, 6).translate(x, at, z));
+      }
+    }
+    const lampX = -1.493;
+    channels.push(new THREE.CylinderGeometry(0.106, 0.15, 0.131, 28).translate(lampX, 2.069, 0));
+    this.mesh(new THREE.SphereGeometry(0.1, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)
+      .translate(lampX, 2.006, 0), lampGlow, 'bow-lamp', false, false);
+    for (const [r, y] of [[0.146, 2.006], [0.102, 1.953], [0.06, 1.91]] as const) {
+      services.push(new THREE.TorusGeometry(r, 0.005, 6, 28).rotateX(Math.PI / 2).translate(lampX, y, 0));
+    }
+    for (let i = 0; i < 4; i++) {
+      iron.push(new THREE.TorusGeometry(0.111, 0.004, 6, 16, Math.PI).rotateX(Math.PI).rotateY(i * Math.PI / 4).translate(lampX, 2.004, 0));
+    }
+    for (const g of channels) sheetUV(g, 2.4, new THREE.Vector3(-1.35, 1.05, 0));
+    this.batch(channels, bow, 'pressure-ribs');
+    this.batch(services, bronze, 'conduit');
+    this.batch(fixings, rail, 'clamps');
+    this.batch(iron, cable, 'intercom-grilles');
 
     // ---------------------------------------------------------------- the front seat (D6)
     const seatDepth = FRONT_SEAT.back - FRONT_SEAT.front;
@@ -595,10 +781,6 @@ export class CabinSet {
       for (let x = HULL.from + 0.05; x <= HULL.to - 0.05; x += 0.15) points.push(hullPoint(x, a, sag(x) + i * 0.012));
       (i === 2 ? reds : runs).push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, i === 2 ? 0.012 : 0.016, 5, false));
     });
-    // Conduits down the bow bulkhead beside the viewport, into the console.
-    for (const z of [-0.82, -0.76, 0.8]) {
-      runs.push(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(HULL.from + 0.03, 1.7, z), new THREE.Vector3(HULL.from + 0.03, 0.75, z)), 6, 0.018, 5, false));
-    }
     this.mesh(mergeGeometries(runs)!, cable, 'cables', true, true);
     this.mesh(mergeGeometries(reds)!, cableRed, 'cable-red', true, true);
     runs.forEach((g) => g.dispose());
@@ -660,6 +842,9 @@ export class CabinSet {
       this.lightBase.set(p, candela);
       return p;
     };
+    const crown = point(0xffd59f, 0.65, [-1.23, 1.83, 0], 1.94);
+    const bounce = spot({ colour: 0xffe1b7, candela: 1.09, angle: 1.49, penumbra: 0.26 },
+      [-1.03, 1.43, 0], [-1.73, 1.39, 0], false, 2.21);
     const key = spot(L.key, L.key.at, L.key.aim, true, 6);
     const spill = spot(L.spill, L.spill.at, L.spill.aim, false, 6);
     const overhead = point(L.overhead.colour, L.overhead.candela, L.overhead.at, 4);
@@ -670,7 +855,7 @@ export class CabinSet {
     const docking = spot(L.docking, DOCKING_TRAVEL.from, DOCKING_TRAVEL.aimFrom, true, 0);
     docking.intensity = 0;
     this.rig.add(new THREE.HemisphereLight(L.hemisphere.sky, L.hemisphere.ground, L.hemisphere.intensity));
-    return { key, spill, overhead, panelGlow, reading, table, docking };
+    return { key, spill, overhead, crown, bounce, panelGlow, reading, table, docking };
   }
 
   /**
@@ -681,7 +866,7 @@ export class CabinSet {
    */
   setPower(level: number, front = 1): void {
     for (const light of [this.lights.overhead, this.lights.reading, this.lights.table]) light.intensity = this.lightBase.get(light)! * level;
-    for (const light of [this.lights.key, this.lights.panelGlow]) light.intensity = this.lightBase.get(light)! * level * front;
+    for (const light of [this.lights.key, this.lights.crown, this.lights.bounce, this.lights.panelGlow]) light.intensity = this.lightBase.get(light)! * level * front;
     this.lights.spill.intensity = this.lightBase.get(this.lights.spill)! * front;
     for (const e of this.emissive) e.material.emissiveIntensity = e.base * (0.15 + 0.85 * level);
   }
@@ -816,6 +1001,11 @@ export class CabinSet {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  private batch(parts: THREE.BufferGeometry[], material: THREE.Material, name: string): void {
+    this.mesh(mergeGeometries(parts)!, material, name, false, true);
+    for (const g of parts) g.dispose();
+  }
 
   /** A mesh that belongs to a part of the set other than its root (its geometry still freed with the set). */
   private part(geometry: THREE.BufferGeometry, material: THREE.Material, name: string): THREE.Mesh {

@@ -11,6 +11,38 @@
     "mean": -15.3,
     "peak": -1.6
   },
+  "freight-coil.mp3": {
+    "mean": -23.5,
+    "peak": -4.4
+  },
+  "freight-glass-in.mp3": {
+    "mean": -21.3,
+    "peak": -4.4
+  },
+  "freight-glass-out.mp3": {
+    "mean": -19.7,
+    "peak": -4.5
+  },
+  "freight-landing.mp3": {
+    "mean": -18.4,
+    "peak": -4.4
+  },
+  "freight-listen.mp3": {
+    "mean": -16.3,
+    "peak": -4.5
+  },
+  "freight-taste.mp3": {
+    "mean": -19.6,
+    "peak": -4.6
+  },
+  "freight-throat.mp3": {
+    "mean": -21,
+    "peak": -4.4
+  },
+  "freight-withdraw.mp3": {
+    "mean": -17.4,
+    "peak": -4.5
+  },
   "stalker-alert-shriek-1.mp3": {
     "mean": -11,
     "peak": -1

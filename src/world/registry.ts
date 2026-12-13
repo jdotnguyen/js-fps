@@ -1,29 +1,12 @@
 import * as THREE from 'three';
+import { pieces } from '#episode-world';
 import type { Rng } from '../core/rng.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { TimeSlicer } from '../core/timeSlice.ts';
 import { obj, record, str, type Validator } from '../core/validate.ts';
 import type { KitIds } from '../data/types/level.ts';
 import { disposeTexture, type Materials } from '../render/materials.ts';
-import { pieces } from '#episode-world';
-import { FIELD_ART_PIECES } from './kit/ep02/fieldArt.ts';
-import { COMMONS_WINDOW } from './kit/commonsWindow.ts';
-import { PROP_PIECES } from './kit/props.ts';
-import { STRUCTURE_PIECES } from './kit/structure.ts';
-import { TUNNEL_PIECES } from './kit/tunnel.ts';
-import { CHEM_SYNTH_PIECES } from './kit/chemSynth.ts';
-import { DOCUMENT_PIECES } from './kit/documents.ts';
-import { FIRE_PIECES } from './kit/fire.ts';
-import { TAG_CASE_PIECES } from './kit/tagCase.ts';
-import { DECON_SPRAY_PIECES } from './kit/deconSpray.ts';
-import { SPECIMEN_SCREEN_PIECES } from './kit/specimenScreen.ts';
-import { SLICE_PROPS, SLICE_STRUCTURE } from './kit/slice.ts';
-import { DIVE_BAY_PROPS } from './kit/diveBay.ts';
-import { IMPORTED_PROP_PIECES } from './kit/importedProps.ts';
-import { LAB_WING_PROPS } from './kit/labWing.ts';
-import { TRANSIT_PROPS, TRANSIT_STRUCTURE } from './kit/transit.ts';
-import { FREIGHT_PROPS } from './kit/freight.ts';
-import { SIGNAGE_PROPS } from './kit/signage.ts';
+import { SHARED_PIECES } from './kit/shared.ts';
 import { applyPlacementFx } from './kit/placementFx.ts';
 import {
   LIGHT_SLOT_KINDS,
@@ -60,7 +43,7 @@ export interface KitManifest {
 export const validateKitManifest: Validator<KitManifest> = obj({ glb: record(str) });
 
 /** Every built-in kit piece (procedural generators and imported-prop stand-ins). */
-export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, COMMONS_WINDOW, ...pieces, ...FIELD_ART_PIECES, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...IMPORTED_PROP_PIECES];
+export const KIT_PIECES: readonly PieceDef[] = [...SHARED_PIECES, ...pieces];
 
 export class KitRegistry {
   private readonly defs = new Map<string, PieceDef>();

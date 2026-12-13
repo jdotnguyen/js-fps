@@ -13,12 +13,14 @@
           { "do": "setFlag", "flag": "wing_service" },
           { "do": "emit", "event": "wing:route_state", "payload": {} },
           { "do": "power", "state": "mains" },
-          { "do": "sfx", "id": "lockdownAlarm", "gain": 1.1 },
           { "do": "completeObjective", "id": "obj_freight_escape" },
           { "do": "setObjective", "id": "obj_wing_comms" },
           { "do": "checkpoint", "id": "cp_wing_service", "label": "Research Wing · Service Corridor" },
-          { "do": "wait", "s": 1.5 },
-          { "do": "say", "line": "wing_josh_service" }
+          { "do": "wait", "s": 0.75 },
+          { "do": "sfx", "id": "lockdownAlarm", "gain": 0.55 },
+          { "do": "wait", "s": 0.75 },
+          { "do": "say", "line": "wing_josh_service", "wait": true },
+          { "do": "emit", "event": "wing:recovered" }
         ]
       }
     ]
@@ -81,6 +83,10 @@
     "steps": [
       { "do": "playerControl", "move": "locked", "look": "free", "weapons": false, "interact": false },
       { "do": "npcLookAt", "npc": "heins", "target": "player", "turn": true },
+      {
+        "do": "if", "flag": "running:wing_service_enter",
+        "then": [{ "do": "waitFor", "event": "wing:recovered", "timeout": 7 }]
+      },
       { "do": "say", "line": "wing_heins_halt" },
       { "do": "say", "line": "wing_josh_who" },
       { "do": "wait", "s": 0.4 },
@@ -212,6 +218,9 @@
       { "do": "sfx", "id": "doorUnlocked", "at": "door:D_R16b_R16c", "gain": 1.4 },
       { "do": "wait", "s": 0.3 },
       { "tag": "open", "do": "doorState", "id": "D_R16b_R16c", "state": "open" },
+      { "do": "lightState", "room": "R16b", "pattern": "steady", "tint": "none" },
+      { "do": "emit", "event": "wing:arrivals_open", "payload": {} },
+      { "do": "playerLookAt", "target": "anchor:r16b_threshold_view", "duration": 0.55 },
       { "do": "wait", "s": 0.7 },
       { "do": "say", "line": "wing_josh_relief" },
       { "tag": "growl", "do": "sfx", "id": "stalkerLowGrowl", "at": "anchor:r16c_jugg_near", "gain": 2.4 },
@@ -309,6 +318,17 @@
     ]
   },
   {
+    "id": "wing_platform_fill",
+    "trigger": {
+      "event": "switchboard:completed",
+      "match": { "switchboardId": "r16_track_override" },
+      "requires": "act_jay"
+    },
+    "steps": [
+      { "do": "light", "id": "r16a_light_se", "pattern": "steady", "tint": "none", "power": 1 }
+    ]
+  },
+  {
     "id": "wing_jay_state",
     "trigger": {
       "event": "wing:jay_state",
@@ -320,13 +340,17 @@
       { "do": "power", "state": "backup" },
       { "do": "spawn", "npc": "josh_body", "kind": "josh", "at": "anchor:josh_death", "pose": "corpseSlumped", "dead": true, "blood": true },
       { "do": "lightState", "room": "R16c", "pattern": "steady", "tint": "none" },
-      { "do": "light", "id": "r16c_east", "pattern": "steady", "tint": "#8796a6" },
-      { "do": "light", "id": "r16c_west", "pattern": "dying", "tint": "#9fb4c8" },
+      { "do": "light", "id": "r16c_east", "pattern": "steady", "tint": "none", "power": 1 },
+      { "do": "light", "id": "r16c_west", "pattern": "steady", "tint": "none", "power": 1 },
       { "do": "lightState", "room": "W0", "pattern": "steady", "tint": "none" },
       { "do": "lightState", "room": "W6", "pattern": "alarm", "tint": "#ff3a2a" },
       { "do": "lightState", "room": "W0", "pattern": "alarm", "tint": "#ff3a2a" },
-      { "do": "lightState", "room": "R16b", "pattern": "off", "tint": "black" },
-      { "do": "lightState", "room": "R16a", "pattern": "off", "tint": "black" },
+      { "do": "lightState", "room": "R16b", "pattern": "steady", "tint": "none" },
+      { "do": "lightState", "room": "R16a", "pattern": "off", "tint": "none" },
+      { "do": "light", "id": "r16a_light_nw", "pattern": "steady", "tint": "none", "power": 1 },
+      { "do": "if", "flag": "wing_jay_switched", "then": [
+        { "do": "light", "id": "r16a_light_se", "pattern": "steady", "tint": "none", "power": 1 }
+      ] },
       { "do": "light", "id": "w7_l_west", "pattern": "steady", "tint": "#ff2a1e" },
       { "do": "light", "id": "w7_l_east", "pattern": "steady", "tint": "#ff2a1e" },
       { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },

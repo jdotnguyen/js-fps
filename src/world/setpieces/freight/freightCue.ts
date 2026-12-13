@@ -2,8 +2,17 @@
  * How a Freight Storage sound cue is played (openspec ep02-freight-followups D4, D6): the direct sound at its place and its
  * echo copies off the hall's own walls. Pure, so a test can check where every copy lands; `app/session.ts` turns each play
  * into an `audio.play` call.
+ *
+ * ep02-freight-sound-and-escape D4: the direct sound and its copies are one take (`variant`), each cue carries its own
+ * distance (`refDistance`), and steps and intimate breathing never get slapback copies.
  */
-import { STATION_WIDE_SOUNDS } from '../../../audio/sounds.ts';
+import { STATION_WIDE_SOUNDS, type SoundName } from '../../../audio/sounds.ts';
+import { STALKER_REF_DISTANCE } from '../../../audio/stalkerAudio.ts';
+
+/** Leave the PA to the scripted denial and power failure, including while Josh is free to move. */
+export function freightOwnsPa(room: string | null | undefined): boolean {
+  return room === 'freight_entry_hall' || room === 'freight_hall' || room === 'freight_exit_vestibule';
+}
 
 export interface CuePoint {
   x: number;
@@ -33,6 +42,10 @@ export interface CuePlay {
   occlude?: boolean;
   /** Multiplies the cue's rate. */
   rateScale?: number;
+  /** With `at`: full level out to this distance (m), then falling off. Left out, the engine's default (1.2 m). */
+  refDistance?: number;
+  /** The take to play. Every play of one cue carries the same one, so an echo is a copy of the hit it follows. */
+  variant?: number;
 }
 
 export interface CueInput {
@@ -45,6 +58,55 @@ export interface CueInput {
   hall?: HallBounds;
   /** Where the player hears from. With the hall known, the Stalker fades out as they get away from it (`stalkerReach`). */
   listener?: CuePoint;
+  /**
+   * This cue's distance (m): full level out to it, then falling off. Overrides the sound's entry in
+   * `FREIGHT_REF_DISTANCES` and the Stalker's `STALKER_REF_DISTANCE`. Use it where one sound name serves two jobs (the
+   * reveal's body landing shares `stalkerHandSlamConcrete` with the gait's hand touchdowns).
+   */
+  refDistance?: number;
+  /** The take every play of this cue uses (the session picks one per cue). Left out, the engine picks one per play. */
+  variant?: number;
+}
+
+/**
+ * Freight machinery and impacts that must carry across the hall from where they are made, as distances (m) out to which
+ * each plays at full level (ep02-freight-sound-and-escape D4). Anything not listed keeps the engine's 1.2 m, and the
+ * Stalker its `STALKER_REF_DISTANCE`. These are starting points from the isolated source measurements (the grille raise
+ * about -22 LUFS, the hoist lurch about -17 LUFS). Tune them at the listener positions in D6, at `freight_booth` and
+ * `freight_cover`, and lower the cue's own gain if one is too loud close up. A sound's direct play and its echo copies
+ * share the distance.
+ */
+export const FREIGHT_REF_DISTANCES: Partial<Record<SoundName, number>> = {
+  // Quiet at the source and thin in the low end; it has to reach the booth and the mezzanine.
+  freightGrilleRaise: 8,
+  // Loud at the source; it has to be located from the cabin before the Stalker's roar answers it.
+  freightHoistLurch: 6,
+  freightRackCollapse: 5,
+  // The hopper and its reject bin: the chute lure, heard from cover at dispatch.
+  freightHopperScrape: 5,
+  freightBinCrash: 5,
+};
+
+/**
+ * The distance a cue plays at: its own, else its sound's, else the Stalker's. A value that is not a positive finite
+ * number is ignored, since a panner throws on it and a throw inside a frame stops the game loop.
+ */
+export function cueRefDistance(cue: Pick<CueInput, 'sound' | 'refDistance'>): number | undefined {
+  const valid = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v > 0;
+  if (valid(cue.refDistance)) return cue.refDistance;
+  const listed = FREIGHT_REF_DISTANCES[cue.sound as SoundName];
+  if (valid(listed)) return listed;
+  return cue.sound.startsWith('stalker') ? STALKER_REF_DISTANCE : undefined;
+}
+
+/**
+ * Sounds heard dry in the hall, as one clean play with no echo copies, whatever the cue asks: the Stalker's steps
+ * (ep02-stalker-sharp-steps D3), and close breathing, sniffs and purrs (ep02-freight-sound-and-escape D4). They keep
+ * the room's reverb. Hand slams, landings, roars, calls and impacts keep their copies.
+ */
+export function isDryCue(sound: string): boolean {
+  if (sound.startsWith('stalkerStep')) return true;
+  return sound.startsWith('stalker') && /Breath|Sniff|Purr|Inhale|Exhale|IdleBed/.test(sound);
 }
 
 /**
@@ -93,20 +155,34 @@ export function freightCuePlays(cue: CueInput): CuePlay[] {
   const away = placed ? outsideHall(cue.listener!, cue.hall!) > 0 : false;
   // A step is heard clean in the hall: the copies are delayed, low-passed and detuned, and would smear each thud (ep02-stalker-sharp-steps D3).
   const step = cue.sound.startsWith('stalkerStep');
-  const wantsEcho = !away && !step && (cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound)));
+  const dry = isDryCue(cue.sound);
+  const wantsEcho = !away && !dry && (cue.echo ?? (stalker || ECHO_SOUNDS.has(cue.sound)));
   const reach = placed ? stalkerReach(cue.listener!, cue.hall!) : 1;
   if (reach <= 0) return [];
   const gain = (cue.gain ?? 1) * reach;
   const occlude = away ? true : cue.occlude;
-  const direct: CuePlay = { gain, reverb: cue.reverb ?? (wantsEcho || (step && !away) ? 0.86 : 0.42), ...(cue.at ? { at: cue.at } : {}), ...(occlude !== undefined ? { occlude } : {}) };
-  // A station-wide sound is heard at the player, so it has no walls to echo off.
-  if (!wantsEcho || !cue.at || !cue.hall || STATION_WIDE_SOUNDS.has(cue.sound)) return [direct];
+  // A station-wide sound plays at the player, so it has no distance or walls.
+  const stationWide = STATION_WIDE_SOUNDS.has(cue.sound);
+  const refDistance = cue.at && !stationWide ? cueRefDistance(cue) : undefined;
+  // Every play of the cue is the same take at the same distance.
+  const shared: Pick<CuePlay, 'refDistance' | 'variant'> = {
+    ...(refDistance !== undefined ? { refDistance } : {}),
+    ...(cue.variant !== undefined ? { variant: cue.variant } : {}),
+  };
+  const direct: CuePlay = {
+    gain,
+    reverb: cue.reverb ?? (wantsEcho || (step && !away) ? 0.86 : 0.42),
+    ...(cue.at ? { at: cue.at } : {}),
+    ...(occlude !== undefined ? { occlude } : {}),
+    ...shared,
+  };
+  if (!wantsEcho || !cue.at || !cue.hall || stationWide) return [direct];
   const { at, hall } = cue;
   const wallX = nearestWall(at.x, hall.x0, hall.x1);
   const wallZ = nearestWall(at.z, hall.z0, hall.z1);
   return [
     direct,
-    { at: { x: wallX, y: Math.max(2.2, at.y + 1.5), z: at.z }, gain: gain * 0.44, reverb: 0.94, cutoff: 2400, delay: 0.115, occlude: false, rateScale: 0.985 },
-    { at: { x: at.x, y: Math.max(2.6, at.y + 2.0), z: wallZ }, gain: gain * 0.28, reverb: 0.98, cutoff: 1650, delay: 0.235, occlude: false, rateScale: 0.97 },
+    { at: { x: wallX, y: Math.max(2.2, at.y + 1.5), z: at.z }, gain: gain * 0.44, reverb: 0.94, cutoff: 2400, delay: 0.115, occlude: false, rateScale: 0.985, ...shared },
+    { at: { x: at.x, y: Math.max(2.6, at.y + 2.0), z: wallZ }, gain: gain * 0.28, reverb: 0.98, cutoff: 1650, delay: 0.235, occlude: false, rateScale: 0.97, ...shared },
   ];
 }

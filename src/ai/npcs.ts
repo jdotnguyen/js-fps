@@ -60,6 +60,11 @@ export interface NpcSpawn {
   blood?: boolean | undefined;
   /** An [E] prompt on the body that emits `event` while the NPC stands alive and still (the room's `talk`). */
   talk?: { prompt: string; event: string } | undefined;
+  /**
+   * Its spot and `pose` are a post and stance (ep02-research-spine-refinement D4): it stands up to walk away and takes the
+   * stance again once back and still there. Ambient life never walks it off.
+   */
+  post?: boolean | undefined;
 }
 
 export interface ResolvedTarget {
@@ -949,7 +954,7 @@ export class NpcDirector {
   enableAmbientLife(spots: readonly AmbientSpot[]): void {
     const agents: AmbientAgent[] = [];
     for (const s of this.levelSpawns.values()) {
-      if (s.dead || !s.room || !isAmbientEligible(s.id, s.pose, s.roam)) continue;
+      if (s.dead || s.post || !s.room || !isAmbientEligible(s.id, s.pose, s.roam)) continue;
       const id = s.id;
       agents.push({
         id,
@@ -1067,6 +1072,9 @@ export class NpcDirector {
     if (dead) {
       a.ambient = false;
     }
+    // A level NPC's post (D4): its level spot, facing and stance, wherever this body is put now.
+    const lv = this.levelSpawns.get(id);
+    if (lv?.post && !dead) a.post = { x: lv.pos.x, z: lv.pos.z, yaw: lv.yaw, pose: lv.pose && this.deps.ctx.poses.has(lv.pose) ? lv.pose : 'idle' };
     a.place(at, yaw);
     this.actors.set(id, a);
     this.bodyArgs.set(id, { look, transformable, model, dead, blood });

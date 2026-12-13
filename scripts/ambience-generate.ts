@@ -52,6 +52,108 @@ export interface AmbienceAssetSpec {
 }
 
 export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
+  {
+    id: 'freightLift', file: 'oneshot-freight-lift.mp3', category: 'oneshot', loop: false,
+    duration: 1.7, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
+    trim: { startThresholdDb: -38, maxSeconds: 1.7, fadeOut: 0.12 },
+    prompt: 'massive industrial roller gate starting to lift, heavy geared electric motor biting into motion, taut steel chain rattling with a rising low motor growl, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightDescent', file: 'oneshot-freight-descent.mp3', category: 'oneshot', loop: false,
+    duration: 1.66, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
+    trim: { startThresholdDb: -38, maxSeconds: 1.66, fadeOut: 0.12 },
+    prompt: 'heavy steel rolling gate coming down fast, descending motor whine and heavy steel bars chattering down metal tracks, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightLock', file: 'oneshot-freight-lock.mp3', category: 'oneshot', loop: false,
+    duration: 0.78, promptInfluence: 0.65, mono: true, bassBoostDb: 5,
+    trim: { startThresholdDb: -38, maxSeconds: 0.78, fadeOut: 0.12 },
+    prompt: 'thick steel security bolts snapping home at once, deep double clunk and short mechanical ring, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightBars', file: 'oneshot-freight-bars.mp3', category: 'oneshot', loop: false,
+    duration: 2.4, promptInfluence: 0.65, mono: true, bassBoostDb: 7,
+    trim: { startThresholdDb: -38, maxSeconds: 2.4, fadeOut: 0.12 },
+    prompt: 'violent single body impact against thick reinforced prison bars, massive low boom with a metallic bending twang, bars flex and ring out rattling to a stop, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightCable', file: 'oneshot-freight-cable.mp3', category: 'oneshot', loop: false,
+    duration: 2.7, promptInfluence: 0.65, mono: true, bassBoostDb: 3,
+    trim: { startThresholdDb: -38, maxSeconds: 2.7, fadeOut: 0.12 },
+    prompt: 'taut steel crane cable strain, twisting strands creaking under extreme tension and groaning briefly, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightLoad', file: 'oneshot-freight-load.mp3', category: 'oneshot', loop: false,
+    duration: 1.95, promptInfluence: 0.65, mono: true, bassBoostDb: 5,
+    trim: { startThresholdDb: -38, maxSeconds: 1.95, fadeOut: 0.12 },
+    prompt: 'large suspended empty steel cargo container resonating, rounded deep hollow metal drum hum and a loose panel shudder, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightClamp', file: 'oneshot-freight-clamp.mp3', category: 'oneshot', loop: false,
+    duration: 0.83, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
+    trim: { startThresholdDb: -38, maxSeconds: 0.83, fadeOut: 0.12 },
+    prompt: 'industrial crane giant steel docking clamp slamming shut, two-part clank with a bass thunk, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightBuckle', file: 'oneshot-freight-buckle.mp3', category: 'oneshot', loop: false,
+    duration: 1.23, promptInfluence: 0.65, mono: true, bassBoostDb: 5,
+    trim: { startThresholdDb: -38, maxSeconds: 1.23, fadeOut: 0.12 },
+    prompt: 'tall steel shelving twisting and buckling under stress, tearing metal groan ending in fast sharp snaps, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightSettle', file: 'oneshot-freight-settle.mp3', category: 'oneshot', loop: false,
+    duration: 2.4, promptInfluence: 0.65, mono: true, bassBoostDb: 2,
+    trim: { startThresholdDb: -38, maxSeconds: 2.4, fadeOut: 0.12 },
+    prompt: 'loose small metal freight parts bouncing across concrete, short rolling clatter gradually settling to silence, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightShelf', file: 'oneshot-freight-shelf.mp3', category: 'oneshot', loop: false,
+    duration: 0.92, promptInfluence: 0.65, mono: true, bassBoostDb: 3,
+    trim: { startThresholdDb: -38, maxSeconds: 0.92, fadeOut: 0.12 },
+    prompt: 'loose metal canisters on a thin steel shelf lightly vibrating against one another after a tremor, brief delicate rattle, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightShift', file: 'oneshot-freight-shift.mp3', category: 'oneshot', loop: false,
+    duration: 2.5, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
+    trim: { startThresholdDb: -38, maxSeconds: 2.5, fadeOut: 0.12 },
+    prompt: 'a heavy steel beam shifting under pressure in the hull of a deep underwater station, long low metallic groan ending with a muted deep bump, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightDrop', file: 'oneshot-freight-drop.mp3', category: 'oneshot', loop: false,
+    duration: 1.45, promptInfluence: 0.65, mono: true, bassBoostDb: 3,
+    trim: { startThresholdDb: -38, maxSeconds: 1.45, fadeOut: 0.12 },
+    prompt: 'single metal tool falling from a workbench onto concrete with two small bounces then silence, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightStrain', file: 'oneshot-freight-strain.mp3', category: 'oneshot', loop: false,
+    duration: 0.8, promptInfluence: 0.65, mono: true, bassBoostDb: 3,
+    trim: { startThresholdDb: -38, maxSeconds: 0.8, fadeOut: 0.12 },
+    prompt: 'single short heavy lamp suspension chain stretching under tension, stressed links click and squeak, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightHousing', file: 'oneshot-freight-housing.mp3', category: 'oneshot', loop: false,
+    duration: 1.4, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
+    trim: { startThresholdDb: -38, maxSeconds: 1.4, fadeOut: 0.12 },
+    prompt: 'heavy steel work lamp smashing onto concrete, sharp deep hollow metal impact with brief glass tinkle, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightVent', file: 'oneshot-freight-vent.mp3', category: 'oneshot', loop: false,
+    duration: 0.76, promptInfluence: 0.65, mono: true, bassBoostDb: 3,
+    trim: { startThresholdDb: -38, maxSeconds: 0.76, fadeOut: 0.12 },
+    prompt: 'pneumatic dump valve snapping open, clunk and short sharp expulsion of compressed air, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightBin', file: 'oneshot-freight-bin.mp3', category: 'oneshot', loop: false,
+    duration: 1.7, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
+    trim: { startThresholdDb: -38, maxSeconds: 1.7, fadeOut: 0.12 },
+    prompt: 'heavy empty industrial steel container falling into a hollow metal hopper, one huge blunt metallic boom with rattling panels dying away, dry close recording, no reverb, no voices, no music',
+  },
+  {
+    id: 'freightStatic', file: 'oneshot-freight-static.mp3', category: 'oneshot', loop: false,
+    duration: 0.95, promptInfluence: 0.65, mono: true, bassBoostDb: 0,
+    trim: { startThresholdDb: -38, maxSeconds: 0.95, fadeOut: 0.12 },
+    prompt: 'a quiet empty handheld radio squelch opening, short uneven band limited static crackle then cuts out, dry close recording, no reverb, no voices, no music',
+  },
   // ---- The cold open (openspec intro-cold-open): an open radio channel on black, and the call's cut-off ----
   {
     id: 'coldOpenStatic',

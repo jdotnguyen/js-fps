@@ -36,9 +36,9 @@ export const LOOP = SEGMENTS.count * SEGMENTS.length;
 /** The trench wall: this far to the sub's left (+z), near enough to be seen through the viewport, and its height. */
 export const WALL = { side: 5.5, height: 44 } as const;
 /** Marine snow: points in a box that wraps about the sub, `along` metres each way down the descent and `across` to the sides. */
-const SNOW = { count: 9000, along: 34, across: 12 } as const;
+const SNOW = { count: 39000, along: 34, across: 12 } as const;
 
-const LAMP = { colour: 0xfff1d0, intensity: 34, range: 16, inner: THREE.MathUtils.degToRad(13), outer: THREE.MathUtils.degToRad(24) } as const;
+const LAMP = { colour: 0x88ceff, intensity: 42, range: 16, inner: THREE.MathUtils.degToRad(13), outer: THREE.MathUtils.degToRad(24) } as const;
 
 interface LampSpec {
   at: readonly [number, number, number];
@@ -47,11 +47,11 @@ interface LampSpec {
   range?: number;
   outer?: number;
 }
-/** The sub's bow lamps (cabin coordinates): one over the viewport, two under it, and one on its left flank toward the wall. */
+/** The outer pair sweep in across the bow. The centre lamp picks out the deeper trench. */
 export const BOW_LAMPS: readonly LampSpec[] = [
-  { at: [-2.05, 2.0, 0], aim: [-16, -2.5, 0.5], intensity: LAMP.intensity },
-  { at: [-2.0, 0.15, 0.9], aim: [-14, -4.5, 4.5], intensity: LAMP.intensity },
-  { at: [-2.0, 0.15, -0.9], aim: [-14, -4.5, -4.5], intensity: LAMP.intensity },
+  { at: [-2.05, 2.0, 0], aim: [-11, -8, 0.5], intensity: 18 },
+  { at: [-2.05, 0.93, 0.72], aim: [-14, 1.35, 0.25], intensity: LAMP.intensity, outer: 0.26 },
+  { at: [-2.05, 0.93, -0.72], aim: [-14, 1.35, -0.25], intensity: LAMP.intensity, outer: 0.26 },
   // Dimmer than the bow's: the shape's flank passes about a metre from it, under a porthole the camera looks out through.
   { at: [-1.2, 0.5, 1.35], aim: [-8, -3, 9], intensity: 10, range: 14, outer: THREE.MathUtils.degToRad(20) },
 ];
@@ -266,7 +266,7 @@ export class DescentOcean {
     this.group.add(this.dome);
 
     this.lamps = BOW_LAMPS.map((spec) => lampFrom(spec));
-    for (const lamp of this.lamps) this.addBeam(lamp, this.group, 0.09);
+    for (const lamp of this.lamps) this.addBeam(lamp, this.group, lamp.intensity === LAMP.intensity ? 0.165 : 0.018);
 
     const rock = this.standard({ color: 0x3b352f, roughness: 0.95, metalness: 0, flatShading: true });
     this.rock = applyExterior(rock);
@@ -673,10 +673,18 @@ export class DescentOcean {
 
   private addBeam(lamp: ExteriorLamp, parent: THREE.Object3D, body: number): void {
     const material = createExteriorBeamMaterial(1, body, 0);
+    if (parent === this.group) {
+      // Filter the station's warm additive beam through the blue of the bow lights.
+      material.blending = THREE.CustomBlending;
+      material.blendSrc = THREE.ConstantColorFactor;
+      material.blendDst = THREE.OneFactor;
+      material.blendColor.copy(lamp.color);
+      material.blendAlpha = 1;
+    }
     this.beams.push(material);
     this.materials.push(material);
     const length = lamp.range * 0.85;
-    const g = createBeamConeGeometry(Math.tan(lamp.outer * 0.9) * length, length);
+    const g = createBeamConeGeometry(Math.tan(lamp.outer * 0.9) * length, length, 48);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), lamp.direction));
     g.translate(lamp.position.x, lamp.position.y, lamp.position.z);
     const mesh = new THREE.Mesh(this.geometry(g), material);
@@ -791,7 +799,7 @@ export class DescentOcean {
         void main() {
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
-          vec3 lit = extLamps(vWorld, vec3(0.0)) * 0.05 + vec3(0.004, 0.01, 0.012);
+          vec3 lit = extLamps(vWorld, vec3(0.0)) * 0.065 + vec3(0.019, 0.04, 0.053);
           lit *= 1.0 - waterFog(length(vWorld - cameraPosition));
           gl_FragColor = vec4(lit * smoothstep(0.5, 0.15, d), 1.0);
         }`,

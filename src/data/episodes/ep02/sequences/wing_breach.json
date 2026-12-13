@@ -44,28 +44,28 @@
       { "do": "wait", "s": 1.5 },
       { "do": "despawn", "npc": "pruitt" },
       { "do": "npcLookAt", "npc": "kerrigan", "target": "player" },
-      { "do": "wait", "s": 7 },
+      { "do": "wait", "s": 0.8 },
+      { "tag": "radio_stance", "do": "npcAnim", "npc": "kerrigan", "anim": "idle" },
       { "tag": "radio", "do": "say", "line": "wing_pruitt_hatch", "from": "npc:kerrigan" },
       { "do": "say", "line": "wing_kerrigan_cut" },
       { "do": "say", "line": "wing_pruitt_empty", "from": "npc:kerrigan" },
+      { "do": "say", "line": "wing_kerrigan_cycle" },
+      { "do": "say", "line": "wing_pruitt_release", "from": "npc:kerrigan" },
+      { "do": "wait", "s": 0.55 },
       { "do": "sfx", "id": "r16MonsterRoar", "at": "npc:kerrigan", "gain": 0.45, "through": "handset" },
       { "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:wing_w5b_door", "gain": 1.4 },
-      {
-        "tag": "alarm",
-        "parallel": [
-          {
-            "do": "loop", "count": 1,
-            "steps": [
-              { "do": "waitFor", "event": "speech:started", "match": { "id": "wing_pruitt_scream" }, "timeout": 3 },
-              { "do": "wait", "s": 3.3 },
-              { "do": "sfx", "id": "juggernautStep", "at": "npc:kerrigan", "gain": 1.6, "through": "handset" },
-              { "do": "sfx", "id": "juggernautStep", "at": "anchor:wing_w5b_door", "gain": 3.2 },
-              { "do": "cameraShake", "amount": 0.3, "s": 0.7, "at": "anchor:wing_w5b_door", "within": 12 }
-            ]
-          },
-          { "do": "say", "line": "wing_pruitt_scream", "from": "npc:kerrigan" }
-        ]
-      },
+      { "tag": "theo_slam", "do": "sfx", "id": "juggernautStep", "at": "npc:kerrigan", "gain": 1.6, "through": "handset" },
+      { "do": "sfx", "id": "stairwellBreachBoom", "at": "anchor:wing_w5b_door", "gain": 7 },
+      { "do": "sfx", "id": "stairwellBulkheadHit", "at": "anchor:wing_w5b_door", "gain": 4.5 },
+      { "do": "sfx", "id": "juggernautStep", "at": "anchor:wing_w5b_door", "gain": 3.2 },
+      { "do": "cameraShake", "amount": 0.65, "s": 1.5, "at": "anchor:wing_w5b_door", "within": 20 },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 89.2, "y": 2.87, "z": 60.6, "dx": -0.25, "dy": -1, "dz": 0.1, "count": 70, "speed": 1.6, "embers": false } },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 87.3, "y": 2.87, "z": 62.8, "dx": 0.15, "dy": -1, "dz": 0.2, "count": 55, "speed": 1.3, "embers": false } },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 88.6, "y": 2.87, "z": 66.2, "dx": 0, "dy": -1, "dz": -0.2, "count": 45, "speed": 1.2, "embers": false } },
+      { "do": "emit", "event": "light:sparks", "payload": { "x": 89.0, "y": 2.96, "z": 61.6, "strong": true } },
+      { "do": "sfx", "id": "stairwellDebrisCrumble", "at": "anchor:vault_desk", "gain": 2.8 },
+      { "do": "wait", "s": 0.8 },
+      { "tag": "call_stance", "do": "npcAnim", "npc": "kerrigan", "anim": "idle" },
       { "do": "say", "line": "wing_kerrigan_theo_call" },
       { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
       { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
@@ -88,7 +88,7 @@
             "steps": [
               { "do": "npcAnim", "npc": "petrakis", "anim": "panic_brace" },
               { "do": "wait", "s": 0.8 },
-              { "do": "npcMoveTo", "npc": "petrakis", "to": "anchor:petrakis_cover", "speed": 2.6, "settle": "cowerDesk_1" }
+              { "do": "npcMoveTo", "npc": "petrakis", "to": "anchor:petrakis_readings", "speed": 2.6, "settle": "typing", "face": "anchor:w4_desks" }
             ]
           },
           {
@@ -97,7 +97,7 @@
               { "do": "wait", "s": 0.4 },
               { "do": "npcAnim", "npc": "hartley", "anim": "panic_brace" },
               { "do": "wait", "s": 0.8 },
-              { "do": "npcMoveTo", "npc": "hartley", "to": "anchor:hartley_cover", "speed": 2.6, "settle": "cowerDesk_0" }
+              { "do": "npcMoveTo", "npc": "hartley", "to": "anchor:hartley_release", "speed": 2.9, "face": "door:D_W2_W4" }
             ]
           }
         ]
@@ -109,6 +109,14 @@
       { "do": "completeObjective", "id": "obj_wing_vault_wait" },
       { "do": "setObjective", "id": "obj_wing_hide" },
       { "do": "checkpoint", "id": "cp_wing_breach", "label": "Research Wing · Containment Breach" },
+      { "do": "emit", "event": "wing:kerrigan_leaves" }
+    ]
+  },
+  {
+    "id": "wing_kerrigan_leaves",
+    "trigger": { "event": "wing:kerrigan_leaves" },
+    "once": true,
+    "steps": [
       { "do": "setFlag", "flag": "wing_guards_east", "value": false },
       { "tag": "kerrigan_goes", "do": "doorState", "id": "D_W2_W5c", "state": "open" },
       { "do": "setFlag", "flag": "wing_keeper_open" },
@@ -121,6 +129,18 @@
       { "do": "doorState", "id": "D_W2_W5c", "state": "closed" },
       { "do": "wait", "s": 1.5 },
       { "do": "despawn", "npc": "kerrigan" }
+    ]
+  },
+  {
+    "id": "wing_office_alarm",
+    "trigger": { "event": "wing:office_alarm", "requires": "obj:obj_wing_hide", "unless": "wing_hid" },
+    "once": true,
+    "steps": [
+      { "do": "npcLookAt", "npc": "hartley", "target": "player", "turn": true },
+      { "do": "say", "line": "wing_hartley_lock", "through": "wall" },
+      { "do": "emit", "event": "door:rattle", "payload": { "id": "D_W2_W4", "s": 0.55 } },
+      { "do": "say", "line": "wing_petrakis_both", "through": "wall" },
+      { "do": "say", "line": "wing_hartley_lab", "through": "wall" }
     ]
   },
   {
@@ -139,25 +159,31 @@
       { "do": "despawn", "npc": "freight_sci_a" },
       { "do": "completeObjective", "id": "obj_wing_hide" },
       { "do": "setObjective", "id": "obj_wing_stay" },
-      { "do": "wait", "s": 3.5 },
+      { "do": "wait", "s": 0.6 },
       { "tag": "stalker", "do": "lightState", "room": "W2", "pattern": "dying", "tint": "#ff3a2a" },
       { "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_w5a_door", "gain": 1.6 },
       { "do": "doorState", "id": "D_W2_W5a", "state": "jammed" },
       { "do": "doorPry", "id": "D_W2_W5a", "open": 0.32, "s": 0.35 },
       { "do": "wait", "s": 0.8 },
       { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:wing_w5a_door", "gain": 1.4 },
-      { "do": "wait", "s": 3.2 },
+      { "do": "wait", "s": 1.35 },
       { "tag": "door", "do": "emit", "event": "door:rattle", "payload": { "id": "D_W2_W3", "s": 1.3 } },
       { "do": "wait", "s": 0.9 },
       { "do": "sfx", "id": "stalkerSniff", "at": "anchor:wing_lab_door", "gain": 1.1 },
-      { "do": "wait", "s": 2.2 },
+      { "do": "lightState", "room": "W3", "pattern": "off", "tint": "none" },
+      { "do": "emit", "event": "wing:take_cover" },
+      { "do": "waitFor", "event": "wing:covered" },
+      { "do": "completeObjective", "id": "obj_wing_stay" },
       { "tag": "office", "do": "sfx", "id": "ductBang", "at": "anchor:w3_duct", "gain": 1.5 },
-      { "do": "wait", "s": 0.7 },
-      { "do": "sfx", "id": "ductScrape", "at": "anchor:w3_duct", "gain": 1.4 },
-      { "do": "wait", "s": 1.8 },
+      { "do": "wait", "s": 2 },
+      { "do": "ventState", "id": "w3_vent", "state": "open" },
+      { "do": "waitFor", "event": "wing:clear", "timeout": 29 },
       { "do": "sfx", "id": "ductBang", "at": "anchor:w4_vent", "gain": 1.4 },
-      { "do": "wait", "s": 0.9 },
+      { "do": "lightState", "room": "W3", "pattern": "alarm", "tint": "#ff3a2a" },
       { "tag": "kill", "do": "say", "line": "wing_petrakis_vent", "through": "wall" },
+      { "do": "say", "line": "wing_hartley_owen", "through": "wall" },
+      { "do": "say", "line": "wing_petrakis_above", "through": "wall" },
+      { "do": "wait", "s": 0.5 },
       { "do": "sfx", "id": "ventCoverBurst", "at": "anchor:w4_vent", "gain": 1.8, "through": "wall" },
       { "do": "ventState", "id": "w4_vent", "state": "open" },
       {
@@ -202,7 +228,7 @@
               { "do": "wait", "s": 1.6 },
               { "do": "sfx", "id": "stalkerBodyCrunch", "at": "anchor:w4_desks", "gain": 20, "through": "wall" },
               { "do": "wait", "s": 0.35 },
-              { "do": "say", "line": "wing_petrakis_cut", "through": "wall" }
+              { "tag": "shriek", "do": "sfx", "id": "stalkerAlertShriek", "at": "anchor:w4_desks", "gain": 4.5, "through": "wall" }
             ]
           }
         ]
@@ -215,49 +241,59 @@
       { "do": "lightState", "room": "W4", "pattern": "flicker", "tint": "none" },
       { "do": "wait", "s": 1.6 },
       { "do": "sfx", "id": "stalkerSnarl", "at": "anchor:w4_desks", "gain": 1.2, "through": "wall" },
-      { "do": "wait", "s": 2.2 },
+      { "do": "wait", "s": 0.65 },
       { "do": "sfx", "id": "ductScrape", "at": "anchor:w4_vent", "gain": 1.2, "through": "wall" },
-      { "do": "wait", "s": 2.6 },
+      { "do": "wait", "s": 1.6 },
       { "tag": "neil", "do": "say", "line": "wing_neil_radio_hurt" },
       { "do": "say", "line": "wing_josh_radio_neil" },
       { "do": "say", "line": "wing_neil_radio_freight" },
+      { "do": "say", "line": "wing_josh_promise" },
       { "do": "wait", "s": 0.5 },
       { "do": "sfx", "id": "stalkerLowGrowl", "at": "anchor:wing_freight_door", "gain": 1.2 },
-      { "do": "wait", "s": 2.5 },
+      { "do": "wait", "s": 0.9 },
       { "tag": "kerrigan", "do": "say", "line": "wing_kerrigan_radio_gone" },
       { "do": "sfx", "id": "r16MonsterRoar", "gain": 0.9 },
       { "do": "sfx", "id": "intercomStatic", "gain": 1.5 },
-      { "do": "wait", "s": 2.5 },
+      { "do": "wait", "s": 0.8 },
       { "tag": "juggernaut", "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_w5b_door", "gain": 2.2 },
       { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
       { "do": "doorPry", "id": "D_W2_W5b", "open": 0.55, "s": 0.3 },
       { "do": "cameraShake", "amount": 0.25, "s": 0.6 },
       { "do": "sfx", "id": "r16MonsterRoarBlackout", "at": "anchor:wing_w5b_door", "gain": 1.6 },
       { "do": "wait", "s": 0.9 },
-      { "tag": "carts", "do": "sfx", "id": "r16MonsterRoarBlackout", "gain": 4.8 },
-      { "do": "cameraShake", "amount": 0.22, "s": 0.9 },
+      { "tag": "collapse", "do": "sfx", "id": "r16MonsterRoarBlackout", "gain": 4.8 },
+      { "do": "sfx", "id": "freightHullCreak", "at": [88.4, 2.98, 81.5], "gain": 3.2 },
+      { "do": "cameraShake", "amount": 0.3, "s": 1.6 },
       { "do": "wait", "s": 0.5 },
-      { "do": "sfx", "id": "cartRattle", "at": "anchor:spine_cart_a", "gain": 1.4 },
-      { "do": "propThrow", "id": "spine_cart_a", "from": [81.37, 0.5, 62.61], "strength": 12, "tumble": "roll", "s": 1.3 },
-      { "do": "wait", "s": 0.55 },
-      { "do": "sfx", "id": "propCartCrash", "at": "anchor:wing_cart_impact", "gain": 4.2 },
-      { "do": "propThrow", "id": "spine_transfer_cart", "from": [81.9, 0.5, 74.55], "strength": 1.8, "tumble": "tip", "s": 1 },
-      { "do": "propThrow", "id": "spine_case_a", "from": [81.9, 0.9, 74.25], "strength": 3, "tumble": "tip", "s": 0.7 },
-      { "do": "propThrow", "id": "spine_case_b", "from": [81.95, 0.9, 74.38], "strength": 7.5, "tumble": "tip", "s": 0.9 },
+      { "tag": "collapse_south", "do": "sfx", "id": "freightRackCollapse", "at": [88.2, 2.98, 81.5], "gain": 4.6 },
+      { "do": "sfx", "id": "stairwellDebrisCrumble", "at": [88.6, 2.98, 82.5], "gain": 3 },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 87.2, "y": 2.87, "z": 81.5, "dx": 0.55, "dy": -0.8, "dz": 0.1, "count": 110, "speed": 3.2, "embers": false } },
+      { "do": "emit", "event": "light:sparks", "payload": { "x": 88.6, "y": 2.96, "z": 80.4, "strong": true } },
+      { "do": "setFlag", "flag": "wing_spine_wrecked" },
+      { "do": "cameraShake", "amount": 0.4, "s": 0.8 },
       { "do": "wait", "s": 0.45 },
-      { "do": "sfx", "id": "propThud", "at": "anchor:wing_case_impact", "gain": 2.4 },
-      { "do": "wait", "s": 0.4 },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 88.8, "y": 2.87, "z": 77.6, "dx": -0.2, "dy": -1, "dz": 0.25, "count": 60, "speed": 1.6, "embers": false } },
+      { "do": "sfx", "id": "stairwellDebrisCrumble", "at": [88.8, 2.98, 77.6], "gain": 2.6 },
+      { "do": "wait", "s": 0.5 },
+      { "tag": "collapse_mid", "do": "sfx", "id": "concourseMetalTear", "at": [88, 2.98, 71.5], "gain": 3.2 },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 87.6, "y": 2.87, "z": 71.5, "dx": 0, "dy": -1, "dz": -0.35, "count": 70, "speed": 2, "embers": false } },
+      { "do": "cameraShake", "amount": 0.25, "s": 0.6 },
+      { "do": "wait", "s": 0.45 },
       { "do": "sfx", "id": "juggernautStep", "at": "anchor:jugg_step_1", "gain": 1.6 },
       { "do": "sfx", "id": "freightBodyDrag", "at": "anchor:jugg_step_1", "gain": 1.4 },
-      { "do": "wait", "s": 0.8 },
-      { "do": "sfx", "id": "cartRattle", "at": "anchor:spine_cart_b", "gain": 1.2 },
-      { "do": "propThrow", "id": "spine_cart_b", "from": [81.9, 0.5, 63.0], "strength": 2.2, "tumble": "tip", "s": 1 },
-      { "do": "wait", "s": 0.35 },
-      { "do": "sfx", "id": "propCartCrash", "at": "anchor:spine_cart_b", "gain": 3.4 },
-      { "do": "wait", "s": 0.45 },
+      { "do": "wait", "s": 0.7 },
+      { "tag": "collapse_vaults", "do": "sfx", "id": "stairwellDoorSlam", "at": [88.8, 2.98, 64.5], "gain": 3.4 },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 88.8, "y": 2.87, "z": 64.5, "dx": -0.15, "dy": -1, "dz": -0.2, "count": 60, "speed": 1.8, "embers": false } },
+      { "do": "emit", "event": "light:sparks", "payload": { "x": 89.2, "y": 2.96, "z": 63.2, "strong": true } },
+      { "do": "wait", "s": 0.9 },
       { "do": "sfx", "id": "juggernautStep", "at": "anchor:jugg_step_2", "gain": 1.6 },
       { "do": "sfx", "id": "freightBodyDrag", "at": "anchor:jugg_step_2", "gain": 1.4 },
-      { "do": "wait", "s": 1.6 },
+      { "do": "wait", "s": 0.5 },
+      { "tag": "collapse_north", "do": "sfx", "id": "freightRackCollapse", "at": [88, 2.98, 55.5], "gain": 3.8 },
+      { "do": "sfx", "id": "stairwellDebrisCrumble", "at": [88, 2.98, 53.5], "gain": 2.4 },
+      { "do": "emit", "event": "fx:debris", "payload": { "x": 88, "y": 2.87, "z": 55.5, "dx": 0, "dy": -0.8, "dz": -0.6, "count": 80, "speed": 2.6, "embers": false } },
+      { "do": "cameraShake", "amount": 0.18, "s": 0.7 },
+      { "do": "wait", "s": 1.1 },
       { "do": "sfx", "id": "freightCageSmash", "at": "anchor:wing_lobby_door", "gain": 1.8 },
       { "do": "doorState", "id": "D_W1_W2", "state": "open" },
       { "do": "sfx", "id": "wingLobbyDeskSmash", "at": "anchor:wing_fire_core", "gain": 1.8 },
@@ -265,11 +301,10 @@
       { "do": "wait", "s": 1.4 },
       { "do": "sfx", "id": "r16MonsterRoar", "at": "anchor:guard_lobby", "gain": 1.2 },
       { "do": "setFlag", "flag": "wing_trails" },
-      { "do": "wait", "s": 3 },
-      { "tag": "override", "do": "say", "line": "wing_heins_override" },
-      { "do": "wait", "s": 0.5 },
+      { "do": "wait", "s": 1.4 },
+      { "tag": "override", "do": "say", "line": "wing_heins_override", "wait": false },
+      { "do": "wait", "s": 1.1 },
       { "do": "lightState", "room": "W2", "pattern": "alarm", "tint": "#ff3a2a" },
-      { "do": "completeObjective", "id": "obj_wing_stay" },
       { "do": "doorState", "id": "D_W2_W3", "state": "closed" },
       { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W2_W3" },
       { "do": "setObjective", "id": "obj_wing_trail" },
@@ -301,13 +336,13 @@
       { "do": "wait", "s": 0.6 },
       { "do": "doorState", "id": "D_W1_W2", "state": "sealed" },
       { "do": "wait", "s": 1.6 },
-      { "do": "say", "line": "wing_pa_fire", "fixture": "pa_wing_spine" },
-      { "do": "say", "line": "wing_josh_fire" },
       { "do": "completeObjective", "id": "obj_wing_trail" },
       { "do": "doorState", "id": "D_W2_freight", "state": "closed" },
       { "do": "sfx", "id": "doorUnlocked", "at": "door:D_W2_freight" },
       { "do": "setObjective", "id": "obj_wing_freight" },
-      { "do": "checkpoint", "id": "cp_wing_fire", "label": "Research Wing · Lobby Fire" }
+      { "do": "checkpoint", "id": "cp_wing_fire", "label": "Research Wing · Lobby Fire" },
+      { "do": "say", "line": "wing_josh_fire" },
+      { "do": "say", "line": "wing_pa_fire", "fixture": "pa_wing_spine", "wait": false }
     ]
   },
   {
@@ -319,6 +354,7 @@
     },
     "steps": [
       { "do": "emit", "event": "wing:sirens", "payload": { "on": true } },
+      { "do": "emit", "event": "wing:hide_reset" },
       { "do": "emit", "event": "screen:state", "payload": { "id": "w2_jugg_tele", "state": "fault" } },
       { "do": "despawn", "npc": "kerrigan" },
       { "do": "despawn", "npc": "pruitt" },
@@ -338,8 +374,8 @@
           { "do": "lightState", "room": "W4", "pattern": "flicker", "tint": "none" }
         ],
         "else": [
-          { "do": "npcMoveTo", "npc": "petrakis", "to": "anchor:petrakis_cover", "settle": "cowerDesk_1", "instant": true },
-          { "do": "npcMoveTo", "npc": "hartley", "to": "anchor:hartley_cover", "settle": "cowerDesk_0", "instant": true }
+          { "do": "npcMoveTo", "npc": "petrakis", "to": "anchor:petrakis_readings", "settle": "typing", "face": "anchor:w4_desks", "instant": true },
+          { "do": "npcMoveTo", "npc": "hartley", "to": "anchor:hartley_release", "face": "door:D_W2_W4", "instant": true }
         ]
       },
       {
@@ -352,15 +388,13 @@
       {
         "do": "if", "flag": "wing_trails",
         "then": [
-          { "do": "propThrow", "id": "spine_cart_a", "instant": true },
-          { "do": "propThrow", "id": "spine_cart_b", "instant": true },
-          { "do": "propThrow", "id": "spine_transfer_cart", "instant": true },
-          { "do": "propThrow", "id": "spine_case_a", "instant": true },
-          { "do": "propThrow", "id": "spine_case_b", "instant": true },
+          { "do": "ventState", "id": "w3_vent", "state": "open", "instant": true },
+          { "do": "setFlag", "flag": "wing_spine_wrecked" },
           { "do": "doorState", "id": "D_W2_W5b", "state": "jammed" },
           { "do": "doorPry", "id": "D_W2_W5b", "open": 0.55, "s": 0 },
           { "do": "if", "flag": "wing_fire", "is": false, "then": [{ "do": "doorState", "id": "D_W1_W2", "state": "open" }, { "do": "lightState", "room": "W1", "pattern": "flicker", "tint": "none" }] }
-        ]
+        ],
+        "else": [{ "do": "setFlag", "flag": "wing_spine_wrecked", "value": false }]
       },
       {
         "do": "if", "flag": "wing_fire",

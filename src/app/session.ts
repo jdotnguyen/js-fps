@@ -37,7 +37,7 @@ import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { setHandedItem } from '../ai/carriedProps.ts';
 import { wireSignalsWing, type SignalsWiring } from './signalsWiring.ts';
 import { WoundScene } from './woundScene.ts';
-import { freightCuePlays } from '../world/setpieces/freight/freightCue.ts';
+import { freightCuePlays, freightOwnsPa } from '../world/setpieces/freight/freightCue.ts';
 import { createRenderer, tierPixelRatio } from '../render/renderer.ts';
 import { frameTargetMs, RenderScale } from '../render/dynamicResolution.ts';
 import { GpuTimer, type TimerGl } from '../render/gpuTimer.ts';
@@ -409,7 +409,7 @@ const WING_DOORS = [
  */
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_trails', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_spine_wrecked', 'wing_trails', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
   // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the spine entered (the archive search starts, ep02-w4-story-archives D7),
   // the directive read, the dock reached; then the optional archive search done, which no jump's `upTo` reaches.
   'wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock',
@@ -1651,6 +1651,31 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
     // Freight storage (ep02-research-wing D5): its encounter runs wherever the level has the hall. A level with the hall is
     // Episode 2's research wing, where Josh walks alone: the squad stays out of the whole level.
+    let coverView: import('../world/setpieces/synthesisHide.ts').HideView | null = null;
+    const coverStart = new THREE.Vector3();
+    let releaseCover: (() => void) | null = null;
+    if (level?.source.id === 'research_wing') {
+      let breath: ReturnType<AudioEngine['play']> | null = null;
+      const endCover = () => {
+        breath?.stop(0.03);
+        breath = null;
+        releaseCover?.();
+        releaseCover = null;
+        coverView = null;
+      };
+      cleanups.push(events.on('wing:hide_breath', ({ sound, ...opts }) => {
+        if (!coverView || game.mode !== 'playing') return;
+        breath?.stop(0.03);
+        breath = audio.play(sound, { ...opts, bus: 'voice', reverb: 0.025 });
+      }), events.on('wing:hide_view', (view) => {
+        if (!view) return endCover();
+        if (!coverView) player.eyePosition(coverStart);
+        releaseCover ??= player.control.push(
+          { move: 'locked', look: 'locked', interact: false, weapons: false, flashlight: false }, 'synthesis_cover',
+        );
+        coverView = view;
+      }), endCover);
+    }
     const freightOn = level?.source.rooms.some((r) => r.id === 'freight_hall') ?? false;
     // Episode 4's Upper Deck (ep04-priya-arm-fight D1): Jay is alone there too.
     const solo = freightOn || (level?.source.rooms.some((r) => r.id === 'U14') ?? false);
@@ -1731,29 +1756,37 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         stalkerPurrLoop = null;
       };
 
+      // Bound retained handles even during an indefinitely long hunt. The oldest transients have ended.
+      const freightVoices: ReturnType<AudioEngine['play']>[] = [];
+      const cancelFreight = (): void => {
+        stopIdleLoop();
+        for (const voice of freightVoices.splice(0)) voice.stop(0.04);
+      };
       const offFreight = [
+        events.on('freight:cancel', cancelFreight),
         events.on('freight:sound', (cue) => {
           if (game.mode !== 'playing' || !audio.hasSound(cue.sound)) return;
-          if (cue.sound === 'freightJumpScareStinger') {
-            audio.play(cue.sound, { bus: 'sfx', gain: cue.gain ?? 1.9, reverb: 0.35 });
-            return;
-          }
-          // The Stalker carries across the hall (stalker-weight-and-clearance D9).
-          const ref = cue.sound.startsWith('stalker') ? { refDistance: STALKER_REF_DISTANCE } : {};
           // The direct sound, then its echo copies off the hall's own walls (ep02-freight-followups D6). A cue with no place
-          // (a station-wide sound) plays at the player.
-          for (const p of freightCuePlays({ ...cue, listener: camera.position })) {
-            audio.play(cue.sound, {
-              bus: 'sfx',
+          // (a station-wide sound) plays at the player. One take for the hit and its copies, and each cue's own distance:
+          // machinery from `FREIGHT_REF_DISTANCES`, the Stalker's `STALKER_REF_DISTANCE`, or the cue's `refDistance`
+          // (ep02-freight-sound-and-escape D4).
+          const takes = audio.variantCount(cue.sound);
+          const variant = takes > 1 ? Math.floor(Math.random() * takes) : undefined;
+          for (const p of freightCuePlays({ ...cue, listener: camera.position, ...(variant !== undefined ? { variant } : {}) })) {
+            if (freightVoices.length >= 96) freightVoices.shift();
+            freightVoices.push(audio.play(cue.sound, {
+              bus: cue.sound.startsWith('freightJosh') ? 'voice' : 'sfx',
               ...(p.at ? { position: new THREE.Vector3(p.at.x, p.at.y, p.at.z) } : {}),
               reverb: p.reverb,
               gain: p.gain,
               ...(p.cutoff !== undefined ? { cutoff: p.cutoff } : {}),
               ...(p.delay !== undefined ? { delay: p.delay } : {}),
-              ...(p.at ? ref : {}),
+              ...(p.refDistance !== undefined ? { refDistance: p.refDistance } : {}),
+              ...(p.variant !== undefined ? { variant: p.variant } : {}),
               ...(cue.rate !== undefined ? { rate: cue.rate * (p.rateScale ?? 1) } : {}),
+              ...(cue.duration !== undefined ? { duration: cue.duration } : {}),
               ...(p.occlude !== undefined ? { occlude: p.occlude } : cue.occlude !== undefined ? { occlude: cue.occlude } : {}),
-            });
+            }));
           }
         }),
         events.on('freight:power', ({ on }) => {
@@ -1762,8 +1795,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         events.on('freight:ambience', ({ preset }) => {
           ambience?.setOverride(preset);
         }),
-        events.on('freight:stalker_pose', ({ active, at }) => {
-          if (!active || game.mode !== 'playing') {
+        events.on('freight:stalker_pose', ({ active, at, quiet }) => {
+          if (!active || quiet || game.mode !== 'playing') {
             if (stalkerPurrLoop) stopIdleLoop();
             return;
           }
@@ -1772,7 +1805,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             stalkerPurrLoop = audio.loop('stalkerIdlePurr', {
               bus: 'sfx',
               position: new THREE.Vector3(at.x, at.y + 1.25, at.z),
-              gain: STALKER_PURR_GAIN,
+              gain: STALKER_PURR_GAIN * 0.5,
               reverb: 0.88,
               occlude: false,
               refDistance: STALKER_REF_DISTANCE,
@@ -1826,9 +1859,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }),
         // The shutters are up on the Stalker a metre away: his view jolts back, his aim stays (freight-reveal-startle D3).
         events.on('freight:startle', () => player.startle()),
-        events.on('freight:state', ({ state, silent }) => {
-          if (!silent && state === 'escaped') toasts?.show('Freight Storage cleared', 'Port Transfer corridor ahead');
-        }),
         events.on('freight:catch_finish', () => {
           stopIdleLoop();
           if (releaseFreightCam) {
@@ -1850,7 +1880,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       ];
       cleanups.push(() => {
         hideDeathOverlay();
-        stopIdleLoop();
+        cancelFreight();
         if (releaseFreightCam) {
           releaseFreightCam();
           releaseFreightCam = null;
@@ -2853,7 +2883,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         ready: (id) => voicePlayer!.hasRecorded(dialogue.line(id)),
         phase: currentStationPhase,
         introOver: commonsOpen,
-        freeControl,
+        // Pause the background director and cut off a notice already playing. Scripted PA lines use say() directly.
+        freeControl: () => freeControl() && !(freightOn && freightOwnsPa(level?.currentRoomId())),
         inCombat: () => guidance?.barks.inCombat ?? false,
         playerRoom: () => level?.roomAt(camera.position)?.data.id ?? null,
         sceneRunning: (room) => sequences?.runningIn(room) ?? false,
@@ -3857,6 +3888,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                 }
               } else {
                 for (const f of WING_ARRIVAL_FLAGS) game.flags[f] = true;
+              delete game.flags['freight_sweep'];
                 if (freight) Object.assign(game.flags, freight.flags);
                 else for (const id of WING_DOORS) level!.setDoor(id, 'open');
               }
@@ -4257,7 +4289,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             // so the lowered eye never sits inside it.
             // The bio-synthesizer's close-up takes the camera away from the eye: no body there (ep02-synth-lab D4).
             // During the framed fall Okafor leans over the edge. His coat would cover the shaft.
-            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !releaseCollapseFrame && !(chemOperate?.active ?? false),
+            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !coverView && !releaseCollapseFrame && !(chemOperate?.active ?? false),
           });
         }
         if (freightCam && !game.flying) {
@@ -4285,6 +4317,24 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (fovWant !== settings.get().fov) freightFovOn = true;
         if (freightFovOn) {
           const k = Math.min(1, 1 - Math.exp(-2.2 * Math.max(sceneDt, 1 / 60)));
+        if (coverView && !game.flying) {
+          // Ease from the actual point and stance where Josh found cover.
+          const { at, look, entry } = coverView;
+          player.body.x = THREE.MathUtils.lerp(coverStart.x, at.x, entry);
+          player.body.z = THREE.MathUtils.lerp(coverStart.z, at.z, entry);
+          const eyeY = THREE.MathUtils.lerp(coverStart.y, at.y, entry);
+          const dx = look.x - player.body.x, dz = look.z - player.body.z;
+          const blend = 1 - Math.exp(-5 * entry * sceneDt);
+          const turn = Math.atan2(-dx, -dz) - player.yaw;
+          const maxTurn = 1.4 * sceneDt;
+          player.yaw += THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * blend, -maxTurn, maxTurn);
+          player.pitch += (Math.atan2(look.y - eyeY, Math.hypot(dx, dz)) - player.pitch) * blend;
+          const bob = settings.get().reducedMotion ? null : coverView;
+          const sway = bob?.sway ?? 0;
+          camera.position.set(player.body.x + Math.cos(player.yaw) * sway,
+            eyeY + (bob?.rise ?? 0), player.body.z - Math.sin(player.yaw) * sway);
+          camera.rotation.set(player.pitch, player.yaw, bob?.roll ?? 0);
+        }
           camera.fov += (fovWant - camera.fov) * k;
           if (fovWant === settings.get().fov && Math.abs(camera.fov - fovWant) < 0.05) {
             camera.fov = fovWant;

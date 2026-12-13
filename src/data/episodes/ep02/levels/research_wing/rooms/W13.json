@@ -14,9 +14,12 @@
   "lights": [
     {
       "slot": 0,
-      "pattern": "off",
-      "color": "#bcd2dc",
-      "intensity": 3,
+      "pattern": "steady",
+      "color": "#ffcb91",
+      "intensity": 15,
+      "backup": true,
+      "shaft": 0,
+      "emissive": 0.74,
       "range": 6,
       "shadow": true,
       "backupScale": 0.6,
@@ -26,8 +29,11 @@
     {
       "slot": 1,
       "pattern": "failing",
-      "color": "#bcd2dc",
-      "intensity": 4,
+      "color": "#ffca95",
+      "intensity": 9.4,
+      "backup": true,
+      "shaft": 0,
+      "emissive": 0.58,
       "range": 6,
       "shadow": true,
       "backupScale": 0.6,
@@ -36,15 +42,20 @@
     },
     {
       "slot": 2,
-      "pattern": "dying",
-      "color": "#bcd2dc",
-      "intensity": 2.5,
-      "range": 5,
+      "pattern": "steady",
+      "color": "#ffd6ac",
+      "intensity": 10.5,
+      "shaft": 0,
+      "emissive": 0.65,
+      "backup": true,
+      "range": 6,
       "shadow": true,
-      "backupScale": 0.6,
+      "backupScale": 0.8,
       "ownColor": true,
       "id": "w13_light_south"
-    }
+    },
+    { "id": "w13_platform_lamp", "slot": "wall", "pattern": "steady", "color": "#ffb367", "intensity": 3.12, "range": 5.4, "emissive": 0.91, "backup": true, "backupScale": 0.92, "ownColor": true, "shadow": true },
+    { "id": "w13_anglepoise", "slot": "wall", "pattern": "steady", "color": "#ffbe74", "intensity": 0.39, "range": 1.9, "emissive": 0.83, "drop": 0, "backup": true, "backupScale": 0.91, "ownColor": true, "shadow": true }
   ],
   "layout": {
     "cells": [
@@ -61,15 +72,33 @@
         12
       ]
     ],
-    "walls": [
-      "wall_plain"
-    ]
+    "floor": "floor_rail_resin",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_rail_hull"],
+    "fixtures": []
   },
   "props": [
+    { "kit": "rail_tubes", "pos": [80.86, 3.04, 44.19], "rot": 90 },
+    { "kit": "rail_tubes", "pos": [82.57, 3.03, 43.75], "rot": 90 },
+    { "kit": "rail_tubes", "pos": [83.91, 3.04, 48.47] },
+    { "kit": "rail_cast_portal", "pos": [84, 0, 42.255], "rot": 180 },
+    { "kit": "rail_door_panels", "pos": [84, 0, 42], "rot": 180, "params": { "label": "R16  /  B", "id": "D_maint_R16a" } },
+    { "kit": "rail_cast_portal", "pos": [85.752, 0, 44], "rot": 90 },
+    { "kit": "rail_enamel_sign", "pos": [84, 2.678, 42.403], "rot": 180, "params": { "label": "PLATFORM", "width": 1.023, "height": 0.201 } },
+    { "kit": "rail_cage", "pos": [84, 3.036, 42.32], "rot": 180 },
+    { "kit": "rail_switchgear", "pos": [82.58, 0, 47.26], "rot": 270 },
+    { "kit": "rail_repair_bench", "pos": [85.31, 0, 47.64], "rot": 90 },
+    { "kit": "rail_overhead", "pos": [84, 3.28, 46], "params": { "side": -1 } },
+    { "kit": "rail_overhead", "pos": [80.2, 3.28, 44], "rot": 90, "params": { "length": 3.96 } },
+    { "kit": "corridor_lane", "pos": [83.57, 0, 47.28], "params": { "run": "relay", "length": 4.72, "wear": 0.94 } },
+    { "kit": "corridor_lane", "pos": [83.57, 0, 44.205], "params": { "run": "crew", "length": 1.43, "wear": 0.65 } },
+    { "kit": "corridor_lane", "pos": [84.815, 0, 44.35], "rot": 90, "params": { "run": "steps", "length": 2.38, "wear": 0.86 } },
+    { "kit": "corridor_lane", "pos": [83.755, 0, 43.322], "rot": 135, "params": { "run": "turn", "length": 0.43, "wear": 0.76 } },
+    { "kit": "corridor_lane", "pos": [83.94, 0, 42.55], "params": { "run": "platform", "length": 1.2, "wear": 0.95 } },
     {
       "kit": "switchgear_bank",
       "pos": [
-        78.55,
+        78.72,
         0,
         44
       ],
@@ -78,31 +107,11 @@
         "ceiling": 3.6
       }
     },
-    {
-      "kit": "workbench",
-      "pos": [
-        83.9,
-        0,
-        49.95
-      ],
-      "params": {
-        "width": 2.4
-      },
-      "rot": 0
-    },
-    {
-      "kit": "sign_danger",
-      "pos": [
-        80,
-        0,
-        42.26
-      ],
-      "rot": 180
-    },
+    { "kit": "rail_stores", "pos": [81.04, 0, 42.72], "rot": 180 },
     {
       "kit": "room_sign",
       "pos": [
-        81.4,
+        81.04,
         0,
         42.26
       ],
@@ -111,53 +120,51 @@
         "code": "R16S-M",
         "name": "TRACK MAINTENANCE",
         "sub": "AUTHORISED STAFF ONLY",
-        "y": 2.1
+        "y": 2.65
       }
     },
     {
       "kit": "cable_tray",
       "pos": [
-        82,
+        80.4,
         0,
-        43
+        43.44
       ],
       "params": {
-        "length": 7.4
+        "length": 3.4,
+        "ceiling": 3.6,
+        "drop": 0.65
       }
     },
     {
       "kit": "storage_shelf",
       "pos": [
-        85.47,
+        79.79,
         0,
-        48.7
+        45.41
       ],
-      "rot": 90,
+      "rot": 0,
       "params": {
-        "width": 1.6
+        "width": 1.2
       }
     },
     {
-      "kit": "crate_stack",
-      "pos": [
-        85.2,
-        0,
-        46.5
-      ],
-      "rot": 270
+      "kit": "rail_breaker",
+      "pos": [82.48, 0, 42.32],
+      "rot": 180
     },
     {
       "kit": "cable_drum",
       "pos": [
-        82.7,
+        81.93,
         0,
-        47.4
+        45.25
       ]
     },
     {
       "kit": "locker",
       "pos": [
-        81,
+        81.11,
         0,
         45.68
       ],
@@ -172,11 +179,11 @@
     {
       "id": "wing_maint_jump",
       "pos": [
-        84.8,
+        84.22,
         0,
-        44.6
+        49.39
       ],
-      "yaw": 0
+      "yaw": 11
     },
     {
       "id": "jay_r16a_jump",

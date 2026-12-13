@@ -10,19 +10,22 @@
   },
   "layout": {
     "cells": [[20, 18], [19, 18], [18, 18]],
-    "floor": "floor_tiles", "floorMaterial": "concretePainted",
-    "walls": ["wall_panel", "wall_plain"],
-    "ceiling": "ceiling_pipes",
-    "fixtures": [[20, 18], [18, 18]]
+    "floor": "floor_ep02_freight",
+    "walls": ["wall_ep02_freight"],
+    "ceiling": "ceiling_ep02_freight",
+    "fixtures": []
   },
   "lights": [
-    { "slot": 0, "pattern": "steady", "color": "#cde8f0", "intensity": 15, "range": 9, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "slot": 1, "pattern": "steady", "color": "#ffc98e", "intensity": 13, "range": 9, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "slot": "wall", "pattern": "steady", "color": "#ffdaac", "intensity": 8, "range": 7, "drop": 0, "emissive": 0.93, "backupScale": 1, "ownColor": true },
+    { "slot": "wall", "pattern": "steady", "color": "#ffcb8b", "intensity": 42, "range": 7, "drop": 0, "shadow": true, "emissive": 0.95, "backupScale": 1, "ownColor": true },
+    { "slot": "wall", "pattern": "steady", "color": "#ffd4a0", "intensity": 32, "range": 7, "drop": 0, "emissive": 0.95, "backupScale": 1, "ownColor": true },
+    { "slot": "wall", "pattern": "steady", "color": "#eddabb", "intensity": 24, "range": 7, "drop": 0, "emissive": 0.95, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "locker", "pos": [75.4, 0, 73.62], "rot": 0, "params": { "count": 3, "label": "PORT-04" } },
-    { "kit": "freight_pallet_stack", "pos": [75.4, 0, 70.9], "rot": 180 },
-    { "kit": "floor_wear", "pos": [75.3, 0, 71.12], "rot": 8, "params": { "kind": "oil", "width": 1.8, "depth": 1.05 } },
+    { "kit": "ep02_freight_transfer", "pos": [76, 0, 72], "params": { "entry": true } },
+    { "kit": "ep02_freight_consignment", "pos": [74.33, 0, 73.29], "params": { "tall": true } },
+    { "kit": "ep02_freight_consignment", "pos": [76.12, 0, 73.29], "rot": -2 },
+    { "kit": "floor_wear", "pos": [75.3, 0, 72.88], "rot": 8, "params": { "kind": "oil", "width": 1.8, "depth": 1.05 } },
     { "kit": "floor_wear", "pos": [78.3, 0, 72.7], "rot": 80, "params": { "kind": "prints", "width": 0.75, "depth": 1.65 } },
     { "kit": "blood_decal", "pos": [79.6, 0, 72.2], "rot": 180, "params": { "variant": "drop", "width": 0.32, "height": 0.32, "count": 6, "spreadW": 2.8, "spreadH": 0.35, "seed": "wing_neil_4" }, "shownWhen": "wing_trails", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [76.6, 0, 72.3], "rot": 180, "params": { "variant": "smear", "width": 0.55, "height": 0.35, "count": 3, "spreadW": 2.4, "spreadH": 0.25, "yawJitter": 10, "seed": "wing_neil_5" }, "shownWhen": "wing_trails", "swapUnseen": true },

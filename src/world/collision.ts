@@ -28,6 +28,8 @@ export interface Collider extends Aabb {
   /** Free-form owner label, e.g. "static", "door:D_R01_R02". */
   tag: string;
   surface: ColliderSurface | null;
+  /** A surface coating may change grip without changing the footstep sound. */
+  friction?: number;
   /** Set on a glass partition. */
   acoustic?: ColliderAcoustic;
   /**
@@ -38,6 +40,7 @@ export interface Collider extends Aabb {
 }
 
 export interface BoxLike {
+  friction?: number;
   min: readonly [number, number, number];
   max: readonly [number, number, number];
   acoustic?: ColliderAcoustic;
@@ -84,6 +87,7 @@ export class CollisionWorld implements ColliderQuery {
       enabled: true,
       tag,
       surface,
+      ...(box.friction !== undefined ? { friction: box.friction } : {}),
       ...(box.acoustic ? { acoustic: box.acoustic } : {}),
       ...(box.playerOnly ? { playerOnly: true as const } : {}),
     };

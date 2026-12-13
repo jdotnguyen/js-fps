@@ -111,6 +111,23 @@ and `src/audio/stationScope.test.ts` fails when a sequence or a set piece cue gi
 one has no `at` and no echo copies. Echo copies of a freight cue are placed from the hall's own walls
 (`world/setpieces/freight/freightCue.ts`).
 
+**Room reverb.** A room picks its reverb with `atmosphere.reverb` in its JSON. The presets are in `src/audio/reverb.ts`:
+`metal_corridor` (the fallback for any unknown or missing name, `large_hall` included), `metal_hall`, `small_office`,
+`flooded` and `freight_hall`. `freight_hall` is Episode 2's Freight Storage only (ep02-freight-sound-and-escape D4). It
+is the metal hall made bigger and darker, 3.5 s, with a short predelay, widely spaced early reflections and a low-mid
+body (`resonance`, a band of the tail added back at 170 Hz). Don't opt another room into it. A room that needs a new
+space gets its own preset. A new preset's impulse response may be no longer than `flooded`'s (`reverb.test.ts` checks
+it), since the engine keeps every convolver it builds and runs two during a room crossfade. Check a new sound through
+the room's reverb before keeping it.
+
+**Freight cue distances and takes.** A freight cue (`freight:sound`) plays its direct sound and, for large impacts and
+calls, two echo copies off the hall's walls. All of these plays use one take, chosen once per cue. Steps, sniffs, purrs
+and breaths (`isDryCue`) are always one clean play with no echo copies. Each cue's distance (full level out to it, then
+falling off) is the cue's own `refDistance`, else its sound's entry in `FREIGHT_REF_DISTANCES`, else 4.5 m for the
+Stalker, else the engine's 1.2 m. The direct play and its copies share it. Tune a distance at the listener positions in
+`docs/PLAYTEST.md`, not from file loudness. Where one sound serves two jobs (the reveal's landing and the gait's hand
+touchdown are both `stalkerHandSlamConcrete`), give the cue its own `refDistance` instead of listing the sound.
+
 **Radio tracks.** A track the station's radios play is listed in `RADIO_TRACKS` (`src/audio/radio.ts`), not in an
 area file, and every radio plays it through the one cheap-radio chain (`buildRadioChain`). The in-world radio is
 diegetic: it sits at its place in the room, on the `ambience` bus, so the ambience volume sets its level. The office

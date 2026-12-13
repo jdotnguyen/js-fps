@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import sceneJson from '../data/episodes/ep02/cinematic/security_room.json' with { type: 'json' };
 import { validate } from '../core/validate.ts';
 import { paletteFor } from '../world/kit/palettes.ts';
+import { SECURITY_OFFICE_PROPS } from '../world/kit/securityOffice.ts';
 import { PHOTO_SLOT_KEYS } from '../render/tex/manifest.ts';
 import { buildShell } from '../world/shell.ts';
 import { KitRegistry } from '../world/registry.ts';
@@ -20,19 +21,22 @@ const rejects = (edit: (d: any) => void, message: RegExp): void => {
 test('the office and the hallway are built from registered kit pieces, in a palette whose finishes it loads', () => {
   const d = loadSecurityRoom();
   const { structure, prop } = new KitRegistry({ glb: {} }).ids();
+  const known = (id: string) => structure.has(id) || prop.has(id) || SECURITY_OFFICE_PROPS.some((k) => k.id === id);
   for (const room of d.rooms) {
-    for (const piece of buildShell(room.layout, new Set())) assert.ok(structure.has(piece.kit) || prop.has(piece.kit), `${room.id}: kit "${piece.kit}"`);
+    for (const piece of buildShell(room.layout, new Set())) assert.ok(known(piece.kit), `${room.id}: kit "${piece.kit}"`);
     const pal = paletteFor(room.palette);
     for (const key of [pal.wallMain, pal.wallAlt, pal.ceiling, pal.floor, pal.trim, pal.doorSurround, pal.doorPanel]) {
       if (key && (PHOTO_SLOT_KEYS as readonly string[]).includes(key)) assert.ok((d.photoSlots as readonly string[]).includes(key), `${room.id}: finish "${key}" loads its photo textures`);
     }
   }
-  for (const piece of d.dressing) assert.ok(prop.has(piece.kit) || structure.has(piece.kit), `dressing kit "${piece.kit}"`);
+  for (const piece of d.dressing) assert.ok(known(piece.kit), `dressing kit "${piece.kit}"`);
 });
 
 test('the loader rejects staging the shots could not play', () => {
   rejects((d) => (d.prelude.priya.to = [4, 0, 0]), /prelude walk must stay in the hallway/);
-  rejects((d) => (d.midRoll.priya.from = [40, 0, 2]), /mid-roll walk must stay in the office/);
+  rejects((d) => (d.midRoll.priya.from = [3, 0, 0]), /mid-roll walk must cross the pressure door/);
+  rejects((d) => (d.midRoll.priya.from = [6.5, 0, 1.6]), /mid-roll walk must cross the pressure door/);
+  rejects((d) => (d.midRoll.priya.to = [8, 0, 0]), /mid-roll walk must cross the pressure door/);
   rejects((d) => (d.midRoll.lookAt = 1), /before she stops/);
   rejects((d) => (d.midRoll.turnAt = d.midRoll.lookAt - 0.1), /shoulders turn after her head/);
   rejects((d) => (d.midRoll.hold = 9), /keep it 4-12 s/);
@@ -43,7 +47,7 @@ test('the loader rejects staging the shots could not play', () => {
   rejects((d) => (d.prelude.shots = []), /needs a shot/);
   rejects((d) => (d.prelude.shots.at(-1).keys = d.prelude.shots[0].keys), /exactly one of "keys" or "screen"/);
   rejects((d) => (d.prelude.shots[0].keys[1].at = 0), /key times must rise/);
-  rejects((d) => (d.prelude.shots[0].keys[0].from = [40, 1, 2]), /lens must be in the office/);
+  rejects((d) => (d.prelude.shots[0].keys[0].from = [8, 1, 2]), /lens must be in the office/);
 });
 
 // ep02-security-room-hails D2: Heins's calls over the desk radio.

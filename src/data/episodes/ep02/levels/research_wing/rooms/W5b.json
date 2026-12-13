@@ -5,10 +5,12 @@
   "palette": "vault",
   "height": 8.0,
   "visibleFrom": ["W5c"],
-  "atmosphere": { "fog": "#070b0e", "fogDensity": 0.035, "reverb": "metal_hall", "lampsOnly": true },
+  "atmosphere": { "fog": "#13151a", "fogDensity": 0.021, "reverb": "metal_hall", "lampsOnly": true },
   "layout": {
     "cells": [[23, 14], [24, 14], [25, 14], [23, 15], [24, 15], [25, 15], [23, 16], [24, 16], [25, 16]],
-    "walls": ["wall_plain"],
+    "walls": ["wall_pen_cast"],
+    "floor": "vault_screed",
+    "fixtures": [],
     "open": ["23,14,n", "24,14,n"],
     "extraPieces": [
       { "kit": "wall_plain", "cell": [23, 1, 14], "rot": 90, "params": { "height": 4 } },
@@ -17,17 +19,28 @@
     ]
   },
   "lights": [
-    { "id": "w5b_light", "slot": "pendant", "pattern": "steady", "color": "#ffb070", "intensity": 6, "range": 3.4, "shadow": true, "backupScale": 1, "ownColor": true }
+    { "id": "w5b_light", "slot": "pendant", "pattern": "steady", "color": "#ffdbac", "intensity": 29, "range": 6.7, "shadow": true, "priority": 0.92, "drop": 0, "shaft": 0, "emissive": 1.15, "backupScale": 1, "ownColor": true },
+    { "id": "w5b_reflected", "slot": "wall", "pattern": "steady", "color": "#ffe3c2", "intensity": 7.3, "range": 7.6, "drop": 0, "shadow": true, "shaft": 0, "emissive": 0, "backupScale": 1, "ownColor": true },
+    { "id": "w5b_scatter", "slot": "wall", "pattern": "steady", "color": "#ffe8cd", "intensity": 10.2, "range": 8.3, "drop": 0, "shadow": true, "shaft": 0, "emissive": 0, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "pendant_light", "pos": [97.1, 0, 58.3], "params": { "ceiling": 8, "drop": 3.25, "slots": true, "shade": "brass" } },
-    { "kit": "glass_cracks", "pos": [92, 0, 53.84], "rot": 0, "params": { "id": "w5b_glass", "seed": 7 } },
-    { "kit": "tamper_seal", "pos": [101.16, 0, 53.69], "rot": 0, "params": { "seal": "cut", "width": 0.3, "y": 1.4 } }
+    { "kit": "vault_bell", "pos": [94.12, 0, 59.58], "params": { "roof": 8, "y": 4.66 } },
+    { "kit": "containment_circuit", "pos": [96, 0, 60], "params": { "size": 10.9 } },
+    { "kit": "containment_services", "pos": [93, 0, 60], "rot": 90, "params": { "length": 11.5, "height": 8 } },
+    { "kit": "containment_services", "pos": [99, 0, 60], "rot": 90, "params": { "length": 11.5, "height": 8 } },
+    { "kit": "containment_rib", "pos": [96, 0, 58], "params": { "height": 8, "span": 11.5 } },
+    { "kit": "containment_rib", "pos": [96, 0, 62], "params": { "height": 8, "span": 11.5 } },
+    { "kit": "vault_coaming", "pos": [91.12, 0, 60], "rot": 90, "params": { "reveal": 0.14, "sign": "B-47" } },
+    { "kit": "vault_b_head", "pos": [94, 0, 54.419], "rot": 180 },
+    { "kit": "vault_reveal", "pos": [92, 0, 54.031], "rot": 180 },
+    { "kit": "vault_reveal", "pos": [96, 0, 54.031], "rot": 180 },
+    { "kit": "glass_cracks", "pos": [92, 0, 53.84], "rot": 0, "params": { "id": "w5b_glass", "seed": 7, "y": 1.66, "width": 0.45, "height": 0.39 } },
+    { "kit": "vault_crazing", "pos": [92, 1.66, 53.859], "params": { "id": "w5b_glass" } }
   ],
   "anchors": [
     { "id": "kerrigan_body", "pos": [90.7, 0, 63.2], "yaw": 270 },
     { "id": "wing_w5b_jump", "pos": [96, 0, 60], "yaw": 90 },
-    { "id": "w5b_rest", "pos": [97.5, 0, 59.0], "yaw": 205 }
+    { "id": "w5b_rest", "pos": [94.54, 0, 61.58], "yaw": 194 }
   ],
   "spawns": [
     {

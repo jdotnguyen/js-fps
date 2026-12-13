@@ -69,6 +69,46 @@ const DRY_VOCAL =
   'single isolated creature sound, dry close-mic horror sound design, no human words, no speech, no music, no room echo';
 
 export const CREATURE_AUDIO_MANIFEST: readonly CreatureAudioSpec[] = [
+  {
+    id: 'freight-glass-in', sound: 'freightGlassIn', file: 'freight-glass-in.mp3',
+    duration: 1.55, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 1.55, bassBoostDb: 4,
+    prompt: `one long nasal inhalation from a huge reptilian predator inches from the microphone, chest filling, air rushing into wide nostrils and deep fluttering throat resonance building, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-glass-out', sound: 'freightGlassOut', file: 'freight-glass-out.mp3',
+    duration: 1.25, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 1.25, bassBoostDb: 4,
+    prompt: `one deep forceful exhale through the nostrils of a giant reptilian predator, hot textured gust of air with a vibrating chesty purr falling in pitch, breath only, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-taste', sound: 'freightTaste', file: 'freight-taste.mp3',
+    duration: 0.74, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 0.74, bassBoostDb: 2,
+    prompt: `two distinct short curious sniffs, a giant reptile sampling the air with its nostrils, sharp inhale twice in rapid succession, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-throat', sound: 'freightThroat', file: 'freight-throat.mp3',
+    duration: 1.8, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 1.8, bassBoostDb: 3,
+    prompt: `deep resonant dinosaur throat softly fluttering like a tiger purr, restrained low rattling animal chest vibration, breath only, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-listen', sound: 'freightListen', file: 'freight-listen.mp3',
+    duration: 1.2, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 1.2, bassBoostDb: 3,
+    prompt: `huge animal cautiously smelling the air with a quiet breathy rumbling puff through flared nostrils, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-coil', sound: 'freightCoil', file: 'freight-coil.mp3',
+    duration: 0.62, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 0.62, bassBoostDb: 3,
+    prompt: `sudden aggressive nasal intake of a powerful giant reptile preparing to leap, guttural sharp inward gasp, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-withdraw', sound: 'freightWithdraw', file: 'freight-withdraw.mp3',
+    duration: 1.5, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 1.5, bassBoostDb: 4,
+    prompt: `one low deep airy exhalation of a sleeping grizzly bear breathing out heavily through nostrils, only breath and a faint bass rumble, no howl, ${DRY_VOCAL}`,
+  },
+  {
+    id: 'freight-landing', sound: 'freightLanding', file: 'freight-landing.mp3',
+    duration: 1.3, promptInfluence: 0.65, loop: false, targetDb: -4, trim: true, maxTrimSeconds: 1.3, bassBoostDb: 6,
+    prompt: `single huge fleshy animal landing heavily on concrete, massive deep body thud, brief gritty skid and pads slapping the floor immediately after the impact, ${DRY_HIT}`,
+  },
   // 1. Prowl footsteps on metal deck (plate) — creeping bare pad + delicate claw click
   ...[
     'a stealthy bare fleshy monster foot stepping quietly onto a cold painted steel deck plate, soft damp skin pad followed by a faint sharp keratin claw tick on metal',

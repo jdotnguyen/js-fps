@@ -42,13 +42,16 @@ function setup(load = makeModel, { colliders = false, boxes = [RACK], seen, ligh
   let catches = 0;
   const shrieks: number[] = [];
   const roars: number[] = [];
-  const hunter = new FreightHunter({
+  /** Every cue, with the hunt's state as it fired. */
+  const cues: Array<{ cue: string; state: string; t: number }> = [];
+  const hunter: FreightHunter = new FreightHunter({
     scene, nav: () => nav, home: point(0, 0), patrol: point(0, 4), grille: point(10, 0), baseUrl: '/',
     ...(colliders ? { colliders: world } : {}),
     ...(seen ? { seen } : {}),
     ...(lightAt ? { lightAt } : {}),
     onImpact: (hit) => impacts.push({ ...hit, t: clock }),
     onAlertShriek: () => shrieks.push(clock), onDistractRoar: () => roars.push(clock),
+    onCue: (cue) => cues.push({ cue, state: hunter.state, t: clock }),
     onCatch: () => { catches++; }, onStep: (at, kind) => { if (kind === 'foot') steps.push(new Vector3().copy(at)); },
   }, load);
   function tick(seconds: number, player: P3 | null = null) {
@@ -57,7 +60,7 @@ function setup(load = makeModel, { colliders = false, boxes = [RACK], seen, ligh
       hunter.update(1 / 30, player);
     }
   }
-  return { hunter, world, nav, scene, tick, steps, impacts, shrieks, roars, now: () => clock, catches: () => catches };
+  return { hunter, world, nav, scene, tick, steps, impacts, shrieks, roars, cues, now: () => clock, catches: () => catches };
 }
 
 test('every leg the Stalker plans keeps its 0.72 m body clear of the racks, and it never sets out through a gap narrower than its body', async () => {
@@ -128,7 +131,10 @@ test('a falling tote draws the blind Stalker around a rack, a remote bin redirec
   assert.ok(dist(h.hunter.position, point(10, 9)) < 0.1);
   h.tick(7);
   assert.equal(h.hunter.state, 'search', 'a listener who hesitates still has a walking window');
+  // The empty search ends in a listening pause, then it moves on (ep02-freight-sound-and-escape D3).
   h.tick(4);
+  assert.ok(['listen', 'prowl'].includes(h.hunter.state), h.hunter.state);
+  h.tick(3);
   assert.equal(h.hunter.state, 'prowl');
   h.hunter.dispose();
   assert.equal(h.scene.children.length, 0);
@@ -176,7 +182,10 @@ test('after its sweep the Stalker sniff-searches around the noise and is never m
   let longest = 0;
   let searched = 0;
   let farthest = 0;
-  for (let i = 0; i < 30 * 20 && h.hunter.state === 'search'; i++) {
+  // Through the search and the listening pause after it (ep02-freight-sound-and-escape D3: still, but alive).
+  let listened = false;
+  for (let i = 0; i < 30 * 20 && (h.hunter.state === 'search' || h.hunter.state === 'listen'); i++) {
+    listened ||= String(h.hunter.state) === 'listen';
     h.hunter.update(1 / 30, null);
     if (model.gait.mode === 'search') searched += 1 / 30;
     farthest = Math.max(farthest, dist(h.hunter.position, noise));
@@ -190,8 +199,9 @@ test('after its sweep the Stalker sniff-searches around the noise and is never m
       longest = Math.max(longest, run);
     }
   }
-  assert.equal(h.hunter.state, 'prowl', 'the search ends in a prowl');
-  assert.ok(longest <= 1.2, `motionless for ${longest.toFixed(2)} s during its search`);
+  assert.ok(listened, 'the search ends in a listening pause');
+  assert.equal(h.hunter.state, 'prowl', 'and then a prowl');
+  assert.ok(longest <= 1.2, `motionless for ${longest.toFixed(2)} s during its search and listening`);
   assert.ok(farthest <= 2.5 + 0.72, `stayed by the noise (${farthest.toFixed(2)} m)`);
   h.hunter.dispose();
 });
@@ -301,7 +311,12 @@ test('a knock charges to the object and reports the hit on the shoulder impact; 
     onHit: (at) => hits.push(at), onMiss: () => { misses++; }, then: () => { thens++; },
   }), true);
   assert.equal(h.hunter.state, 'knock');
-  assert.equal(h.hunter.hear('throw', point(10, 3)), false, 'a knock under way ignores other noises');
+  // ep02-freight-sound-and-escape D3: a charge under way does not turn, but keeps what it hears, the strongest first.
+  h.tick(1);
+  assert.equal(h.hunter.state, 'knock');
+  assert.equal(h.hunter.hear('throw', point(10, 3)), false, 'a knock under way does not turn to other noises');
+  assert.equal(h.hunter.hear('sprint', point(0, -3)), false);
+  assert.equal(h.hunter.heldNoise?.kind, 'throw', 'it keeps the throw over the weaker running step');
   for (let i = 0; i < 8 * 30 && thens === 0; i++) h.tick(1 / 30);
   assert.equal(hits.length, 1, 'the shoulder landed once');
   assert.equal(misses, 0);
@@ -309,6 +324,10 @@ test('a knock charges to the object and reports the hit on the shoulder impact; 
   assert.ok(dist(hits[0]!, point(4, 0)) < 1.0, `hit on the rack face (at ${hits[0]!.x.toFixed(2)}, ${hits[0]!.z.toFixed(2)})`);
   assert.ok(h.hunter.position.x < 4 - 0.6, 'the body never passes into the rack');
   assert.notEqual(h.hunter.state, 'knock');
+  assert.equal(h.hunter.state, 'orient', 'once the knock is done it turns to the throw it kept');
+  assert.equal(h.hunter.focusKind, 'throw');
+  assert.ok(dist(h.hunter.route.at(-1)!, point(10, 3)) < 1.0, 'and goes for it');
+  assert.equal(h.hunter.heldNoise, null);
 
   // Too far for the time it is given: no hit, the miss is reported, and the hunt resumes.
   h.hunter.reset(true);
@@ -581,5 +600,233 @@ test('a rest ordered while it charges waits for the slam, even unseen; a reset c
   assert.equal(h.hunter.isActive, false);
   h.hunter.reset(true);
   assert.equal(h.hunter.resting, false);
+  h.hunter.dispose();
+});
+
+// openspec ep02-freight-sound-and-escape task 5.3 (D3): competing sounds, kept and stale sounds, bounces, the listening
+// pause and the withdrawal to dispatch, running steps, a reachable lunge, and a noise it cannot reach.
+
+test('a thrown thing outranks steps, the grille and the stair lamp; a newer throw replaces it; a sprint right beside it breaks the lure', async () => {
+  const h = setup();
+  await h.hunter.ready;
+  h.hunter.reset(true);
+  h.tick(0.2);
+  assert.equal(h.hunter.focusKind, 'grille', 'searching round dispatch');
+  assert.equal(h.hunter.hear('throw', point(3, 3)), true);
+  assert.equal(h.hunter.state, 'orient');
+  assert.equal(h.hunter.focusKind, 'throw');
+  h.tick(0.1);
+  assert.equal(h.hunter.hear('lamp', point(7, -3)), false, 'the stair lamp does not take it off a lure');
+  assert.equal(h.hunter.hear('grille', point(10, 0)), false, 'nor the grille');
+  assert.equal(h.hunter.hear('footstep', point(8, 0)), false, 'nor walking steps');
+  assert.equal(h.hunter.hear('sprint', point(7, 3)), false, 'nor running steps away from it');
+  assert.equal(h.hunter.focusKind, 'throw');
+  h.tick(1);
+  assert.equal(h.hunter.hear('throw', point(-1, -3)), true, 'a second lure, later, wins');
+  assert.ok(dist(h.hunter.route.at(-1)!, point(-1, -3)) < 1.0);
+  const at = h.hunter.position;
+  assert.equal(h.hunter.hear('sprint', { x: at.x + 2, y: 0, z: at.z }), true, 'a sprint 2 m off is heard over it');
+  assert.equal(h.hunter.focusKind, 'sprint');
+  h.hunter.dispose();
+});
+
+test('a bounce of the impact it has is the same noise: no new route, shriek or roar', async () => {
+  const h = setup();
+  await h.hunter.ready;
+  h.hunter.wakeToProwl();
+  h.tick(0.3);
+  assert.equal(h.hunter.hear('throw', point(10, 0)), true);
+  const end = { ...h.hunter.route.at(-1)! };
+  const legs = h.hunter.route.length;
+  h.tick(0.2);
+  assert.equal(h.hunter.hear('throw', point(10.6, 0.4)), true, 'heard, as the same noise');
+  assert.equal(h.hunter.route.length, legs);
+  assert.ok(dist(h.hunter.route.at(-1)!, end) < 1e-6, 'its route is unchanged');
+  h.tick(2);
+  assert.equal(h.shrieks.length, 1, 'one shriek');
+  assert.equal(h.roars.length, 1, 'one roar for one throw');
+  h.hunter.dispose();
+});
+
+test('a running step kept while it is held out of sight wakes it once shown, unless the step has gone stale', async () => {
+  for (const [wait, expected] of [[0.5, 'orient'], [3, 'waiting']] as const) {
+    let watching = true;
+    let release!: (m: Stalker) => void;
+    const model = await makeModel();
+    const h = setup(() => new Promise<Stalker>((resolve) => { release = resolve; }), { seen: () => watching });
+    release(model);
+    await h.hunter.ready;
+    assert.equal(model.root.visible, false, 'loaded in view: hidden');
+    assert.equal(h.hunter.hear('sprint', point(4, 3)), false, 'kept, not acted on, while hidden');
+    assert.equal(h.hunter.heldNoise?.kind, 'sprint');
+    h.tick(wait);
+    watching = false;
+    h.tick(1 / 30);
+    assert.equal(model.root.visible, true);
+    assert.equal(h.hunter.state, expected, `kept ${wait} s`);
+    assert.equal(h.hunter.heldNoise, null, 'and the kept step is gone either way');
+    h.hunter.dispose();
+  }
+});
+
+test('a crash right beside it is lunged at claw first, then searched; a throw heard during the lunge is taken when it lands', async () => {
+  const model = await makeModel();
+  const h = setup(async () => model, { boxes: [] });
+  await h.hunter.ready;
+  h.hunter.reset(true);
+  h.tick(0.1);
+  const crash = point(12, 0);
+  assert.ok(dist(h.hunter.position, crash) < 3, 'the crash is within a lunge');
+  assert.equal(h.hunter.hear('lamp', crash), true);
+  assert.equal(h.hunter.state, 'investigate', 'no coil: straight at it');
+  assert.equal(model.gait.mode, 'move', 'a lunge');
+  for (let i = 0; i < 30 * 3 && h.hunter.state === 'investigate'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.state, 'search');
+  assert.equal(h.hunter.focusKind, 'lamp');
+  assert.ok(dist(h.hunter.position, crash) < 1.8, `it lunged onto it (${dist(h.hunter.position, crash).toFixed(2)} m off)`);
+
+  h.hunter.reset(true);
+  h.tick(0.1);
+  assert.equal(h.hunter.hear('lamp', crash), true);
+  h.tick(1 / 30);
+  assert.equal(h.hunter.hear('throw', point(0, 3)), false, 'mid-lunge it cannot turn');
+  assert.equal(h.hunter.heldNoise?.kind, 'throw');
+  for (let i = 0; i < 30 * 3 && h.hunter.state === 'investigate'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.focusKind, 'throw', 'it lands, and turns to the throw it heard');
+  assert.equal(h.hunter.state, 'orient');
+  h.hunter.dispose();
+});
+
+test('an empty search ends in a still listening pause, marked by its search cue, that carries walking steps farther; then it withdraws to search round dispatch and patrols on', async () => {
+  const h = setup(makeModel, { boxes: [] });
+  await h.hunter.ready;
+  h.hunter.reset(true);
+  h.tick(0.1);
+  const lure = point(0, 3);
+  assert.equal(h.hunter.hear('throw', lure), true);
+  for (let i = 0; i < 30 * 25 && h.hunter.state !== 'listen'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.state, 'listen');
+  assert.equal(h.hunter.focusKind, 'throw', 'listening after the lure');
+  const marker = h.cues.filter((c) => c.cue === 'search' && c.state === 'listen');
+  assert.equal(marker.length, 1, 'one search cue marks the pause');
+  const still = { ...h.hunter.position };
+  // Beyond even its listening reach (7.5 x 1.4 = 10.5 m): nothing.
+  assert.equal(h.hunter.hear('footstep', { x: still.x, y: 0, z: still.z + 11 }), false);
+  h.tick(1.5);
+  assert.equal(h.hunter.state, 'listen');
+  assert.ok(dist(h.hunter.position, still) < 0.1, 'it stands still while it listens');
+
+  // Nothing more: it withdraws to dispatch, searches round the opening, then patrols away from it.
+  for (let i = 0; i < 30 * 3 && h.hunter.state === 'listen'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.state, 'prowl');
+  assert.equal(h.hunter.withdrawing, true);
+  assert.ok(dist(h.hunter.route.at(-1)!, point(10, 0)) < 1.0, 'back toward dispatch');
+  assert.ok(dist(h.hunter.position, point(10, 0)) > 5, 'from where it listened');
+  // A prowl is slow (0.9 m/s): about 10 m back.
+  for (let i = 0; i < 30 * 25 && h.hunter.state === 'prowl'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.state, 'search', 'it searches round dispatch on arrival');
+  assert.equal(h.hunter.focusKind, 'grille');
+  assert.ok(dist(h.hunter.position, point(10, 0)) < 2.5 + 0.1);
+  for (let i = 0; i < 30 * 10 && h.hunter.state === 'search'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.state, 'prowl', 'then patrols on: never parked in the opening');
+  assert.equal(h.hunter.withdrawing, false);
+  assert.ok(dist(h.hunter.route.at(-1)!, point(0, 4)) < 1.0, 'toward its patrol point');
+  // Prowling, a walking step 9 m off is out of earshot...
+  const p = h.hunter.position;
+  assert.equal(h.hunter.hear('footstep', { x: p.x + 9, y: 0, z: p.z }), false, 'a walk carries 7.5 m');
+
+  // ...but the same step while it listens is heard.
+  assert.equal(h.hunter.hear('throw', lure), true);
+  for (let i = 0; i < 30 * 25 && h.hunter.state !== 'listen'; i++) h.tick(1 / 30);
+  assert.equal(h.hunter.state, 'listen');
+  const q = h.hunter.position;
+  assert.equal(h.hunter.hear('footstep', { x: q.x, y: 0, z: q.z + 9 }), true, 'listening, it hears a walk 9 m off');
+  assert.equal(h.hunter.focusKind, 'footstep');
+  assert.equal(h.hunter.state, 'orient');
+  h.hunter.dispose();
+});
+
+test('two heard running steps lead the charge along clear floor, never through a rack or after silence', async () => {
+  const model = await makeModel();
+  const h = setup(async () => model, { colliders: true });
+  await h.hunter.ready;
+  try {
+    for (const z of [3.5, 0]) {
+      h.hunter.reset();
+      assert.ok(h.hunter.hear('sprint', point(1, z)));
+      h.tick(0.3);
+      assert.ok(h.hunter.hear('sprint', point(2.5, z)));
+      const goal = h.hunter.route.at(-1)!;
+      if (z === 0) assert.equal(goal.x, 2.5, 'solid shelving blocks the lead');
+      else assert.ok(goal.x > 2.5 && goal.x < 7, 'bounded interception');
+      h.tick(0.7, point(-5, -5));
+      assert.equal(h.hunter.route.at(-1)!.x, goal.x, 'a silent player is not tracked');
+    }
+  } finally {
+    h.hunter.dispose();
+  }
+});
+
+test('crossing the body of a charging hunter registers even in one stride, a passing brush does not', async () => {
+  const h = setup(makeModel, { boxes: [] });
+  await h.hunter.ready;
+  try {
+    h.hunter.reset(true);
+    assert.ok(h.hunter.hear('sprint', point(2, 0)));
+    h.tick(1);
+    assert.equal(h.hunter.state, 'investigate');
+    const at = h.hunter.position;
+    h.tick(1 / 30, point(at.x, at.z + 0.95));
+    assert.equal(h.catches(), 0);
+    h.tick(1 / 30, point(at.x, at.z));
+    assert.equal(h.catches(), 1);
+  } finally {
+    h.hunter.dispose();
+  }
+});
+
+test('running steps redirect the turn without holding it in place: it sets off and closes on the runner', async () => {
+  const h = setup();
+  await h.hunter.ready;
+  h.hunter.reset(true);
+  h.tick(0.1);
+  // A runner along z = 3 toward the grille side at 5 m/s, a step every 0.3 s.
+  let firstHeard = -1;
+  let setOff = -1;
+  let nearest = Infinity;
+  for (let i = 0; i < 12 && h.catches() === 0; i++) {
+    const step = point(-1 + 1.5 * i, 3);
+    if (h.hunter.hear('sprint', step) && firstHeard < 0) firstHeard = h.now();
+    for (let k = 1; k <= 9; k++) {
+      const feet = point(-1 + 1.5 * (i + k / 9), 3);
+      h.tick(1 / 30, feet);
+      if (setOff < 0 && h.hunter.state === 'investigate') setOff = h.now();
+      nearest = Math.min(nearest, dist(h.hunter.position, feet));
+    }
+  }
+  assert.ok(firstHeard >= 0, 'it hears the run');
+  assert.ok(setOff >= 0 && setOff - firstHeard < 1.0, `it sets off after ${(setOff - firstHeard).toFixed(2)} s`);
+  assert.ok(h.catches() === 1 || nearest < 2, `it closes on him (nearest ${nearest.toFixed(2)} m, ${h.catches()} catches)`);
+  h.hunter.dispose();
+});
+
+test('a noise it cannot reach changes nothing: it keeps the lure it has', async () => {
+  // A closed pen at x 22-28, z -3..3: a can landing inside it has no way in.
+  const pen: Box[] = [
+    { min: [22, 0, -3], max: [22.2, 2.4, 3] },
+    { min: [27.8, 0, -3], max: [28, 2.4, 3] },
+    { min: [22, 0, 2.8], max: [28, 2.4, 3] },
+    { min: [22, 0, -3], max: [28, 2.4, -2.8] },
+  ];
+  const h = setup(makeModel, { colliders: true, boxes: [RACK, ...pen] });
+  await h.hunter.ready;
+  h.hunter.reset(true);
+  h.tick(0.1);
+  assert.equal(h.hunter.hear('throw', point(-1, 3)), true);
+  const target = { ...h.hunter.route.at(-1)! };
+  h.tick(1);
+  assert.equal(h.hunter.hear('throw', point(25, 0)), false, 'sealed in: no route to it');
+  assert.equal(h.hunter.focusKind, 'throw');
+  assert.ok(dist(h.hunter.route.at(-1)!, target) < 1e-6, 'still on its way to the first');
   h.hunter.dispose();
 });

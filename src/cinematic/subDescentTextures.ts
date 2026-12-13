@@ -176,130 +176,129 @@ export const treadPlate: Draw = (g, w, h, rng) => {
   blotches(g, w, h, rng, 10, 160, '#7a7e80', 0.15);
 };
 
-/** Grey padded vinyl: quilted squares, creased and darker where people sit. */
+/** Olive vinyl rolls, with cracked piping and a polished crown. */
 export const padding: Draw = (g, w, h, rng) => {
-  g.fillStyle = '#4a4e52';
-  g.fillRect(0, 0, w, h);
-  const cell = w / 6;
-  for (let y = 0; y < h; y += cell) {
-    for (let x = 0; x < w; x += cell) {
-      const grad = g.createRadialGradient(x + cell / 2, y + cell / 2, cell * 0.1, x + cell / 2, y + cell / 2, cell * 0.75);
-      grad.addColorStop(0, '#5a5f63');
-      grad.addColorStop(1, '#33373a');
-      g.fillStyle = grad;
-      g.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-    }
+  for (let i = 0; i < 5; i++) {
+    const x = w * i / 5;
+    const gradient = g.createLinearGradient(x, 0, x + w / 5, 0);
+    gradient.addColorStop(0, '#1e1e13');
+    gradient.addColorStop(0.04, '#676343');
+    gradient.addColorStop(0.09, '#42432a');
+    gradient.addColorStop(0.55, '#605f42');
+    gradient.addColorStop(1, '#292919');
+    g.fillStyle = gradient;
+    g.fillRect(x, 0, w / 5 + 1, h);
+    g.fillStyle = '#bfa5727a';
+    for (let y = 0; y < h; y += 8) g.fillRect(x + 4, y, 1, 4);
   }
-  blotches(g, w, h, rng, 12, 80, '#202326', 0.35);
+  blotches(g, w, h, rng, 40, 90, '#201e13', 0.4);
+  for (let i = 0; i < 5500; i++) {
+    g.fillStyle = rng.next() < 0.1 ? '#dcc99366' : '#15130940';
+    g.fillRect(rng.range(0, w), rng.range(0, h), rng.range(0.4, 3), 0.9);
+  }
 };
 
 const font = (px: number, weight = 600): string => `${weight} ${px}px "Consolas", "DejaVu Sans Mono", monospace`;
 
-/**
- * The instrument panel's face (emissive): amber depth and heading readouts, a sonar sweep, rows of indicator lamps in red,
- * amber and green, and dark bezels. `lit` draws only what glows, for the emissive map; otherwise the panel's own colours.
- */
-export const instrumentPanel = (lit: boolean): Draw => (g, w, h, rng) => {
-  g.fillStyle = lit ? '#000' : '#2a2d30';
+/** Console coordinates in metres, measured across and down the sloped face from its centre.
+ * Leave the port half clear for the clipboard and phone. The brass rings use these same centres. */
+export const DIALS = [
+  [-0.499, 0.024, 0.042, 'TEMP', 0.46],
+  [-0.499, 0.122, 0.042, 'OIL', 0.67],
+  [0.086, 0.049, 0.076, 'DEPTH  M', 0.74],
+  [0.267, 0.046, 0.066, 'PRESS', 0.58],
+  [0.431, 0.046, 0.066, 'BATT', 0.81],
+] as const;
+
+export const instrumentPanel = (lit: boolean, width: number, height: number): Draw => (g, w, h, rng) => {
+  g.fillStyle = lit ? '#000' : '#31433d';
   g.fillRect(0, 0, w, h);
-  const amber = '#ffae3c';
-  const screen = (x: number, y: number, sw: number, sh: number, body: () => void): void => {
-    g.fillStyle = lit ? '#1a0c00' : '#0c0d0e';
-    g.fillRect(x, y, sw, sh);
-    if (!lit) {
-      g.strokeStyle = '#55595d';
-      g.lineWidth = 4;
-      g.strokeRect(x - 3, y - 3, sw + 6, sh + 6);
+  if (!lit) {
+    blotches(g, w, h, rng, 75, 120, '#17150c', 0.38);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = rng.next() < 0.5 ? '#ccc3ae38' : '#0e0d0b44';
+      g.fillRect(rng.range(0, w), rng.range(0, h), rng.range(0.5, 3), 1.4);
     }
+  }
+  g.translate(w / 2, h / 2);
+  g.scale(w / width, h / height);
+  if (!lit) {
+    for (const x of [-0.215, -0.018, 0.187, 0.35, 0.52]) {
+      g.fillStyle = '#101710';
+      g.fillRect(x, -height / 2, 0.003, height);
+      g.fillStyle = '#998465';
+      g.fillRect(x + 0.003, -height / 2, 0.001, height);
+    }
+  }
+  for (const [x, y, r, label, reading] of DIALS) {
     g.save();
+    g.translate(x, y);
+    g.scale(r / 100, r / 100);
+    const face = g.createLinearGradient(0, -100, 0, 100);
+    face.addColorStop(0, lit ? '#271603' : '#413b2b');
+    face.addColorStop(1, lit ? '#080402' : '#0b0b09');
+    g.fillStyle = face;
     g.beginPath();
-    g.rect(x, y, sw, sh);
-    g.clip();
-    body();
-    g.restore();
-  };
-  // Depth readout.
-  screen(w * 0.04, h * 0.08, w * 0.3, h * 0.36, () => {
-    g.fillStyle = amber;
-    g.textBaseline = 'top';
-    g.font = font(h * 0.05);
-    g.fillText('DEPTH M', w * 0.06, h * 0.1);
-    g.font = font(h * 0.14, 700);
-    g.fillText('3712', w * 0.06, h * 0.17);
-    g.font = font(h * 0.045);
-    g.fillText('RATE -0.8', w * 0.06, h * 0.34);
-  });
-  // Sonar sweep.
-  screen(w * 0.38, h * 0.08, w * 0.26, h * 0.36, () => {
-    const cx = w * 0.51;
-    const cy = h * 0.26;
-    g.strokeStyle = '#3cd88a';
-    g.globalAlpha = 0.7;
-    for (const r of [0.05, 0.1, 0.15]) {
-      g.beginPath();
-      g.arc(cx, cy, w * r, 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    const sweep = g.createLinearGradient(cx, cy, cx + w * 0.15, cy - h * 0.1);
-    sweep.addColorStop(0, 'rgba(60,216,138,0.8)');
-    sweep.addColorStop(1, 'rgba(60,216,138,0)');
-    g.fillStyle = sweep;
-    g.beginPath();
-    g.moveTo(cx, cy);
-    g.arc(cx, cy, w * 0.15, -0.9, -0.3);
+    g.arc(0, 0, 100, 0, Math.PI * 2);
     g.fill();
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = '#7dffbe';
-      g.fillRect(cx + rng.range(-w * 0.12, w * 0.12), cy + rng.range(-h * 0.14, h * 0.14), 3, 3);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = font(14);
+    g.fillStyle = lit ? '#efac53' : '#ebcb93';
+    g.fillText(label, 0, 47);
+    const angle = (u: number): number => (u - 0.5) * 4.7;
+    for (let i = 0; i <= 50; i++) {
+      const a = angle(i / 50);
+      g.save();
+      g.rotate(a);
+      g.fillRect(-1, -91, 2, i % 5 === 0 ? 12 : 6);
+      g.restore();
+      if (i % 10 === 0) g.fillText(String(i * (label === 'DEPTH  M' ? 100 : 2)), Math.sin(a) * 63, -Math.cos(a) * 63);
     }
-  });
-  // Heading and trim.
-  screen(w * 0.68, h * 0.08, w * 0.28, h * 0.36, () => {
-    g.fillStyle = amber;
-    g.textBaseline = 'top';
-    g.font = font(h * 0.05);
-    g.fillText('HDG 214', w * 0.7, h * 0.1);
-    g.fillText('TRIM +2', w * 0.7, h * 0.18);
-    g.fillText('O2 20.6', w * 0.7, h * 0.26);
-    g.fillStyle = '#ff4a3a';
-    g.fillText('CO2 0.4', w * 0.7, h * 0.34);
-  });
-  // Rows of lamps and switches.
-  const colours = ['#ff3b2f', '#ffae3c', '#3cd88a', '#ffae3c', '#ff3b2f'];
-  for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 14; i++) {
-      const x = w * 0.06 + i * w * 0.064;
-      const y = h * (0.56 + row * 0.13);
-      const on = rng.next() > 0.35;
-      g.fillStyle = on ? colours[(i + row) % colours.length]! : lit ? '#000' : '#1b1d1f';
-      g.beginPath();
-      g.arc(x, y, h * 0.022, 0, Math.PI * 2);
-      g.fill();
-      if (!lit) {
-        g.fillStyle = '#9a9ea2';
-        g.fillRect(x - 3, y + h * 0.04, 6, h * 0.04);
-      }
-    }
+    g.rotate(angle(reading));
+    // A fine offset behind the separate needle.
+    g.fillStyle = '#120d08';
+    g.fillRect(-3.2, -87, 3.3, 103);
+    g.fillStyle = '#d5b17c';
+    g.beginPath();
+    g.arc(0, 0, 6, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
   }
 };
 
-/** A small screen of amber text, for the side panels. */
-export const sidePanel = (lit: boolean): Draw => (g, w, h, rng) => {
-  g.fillStyle = lit ? '#000' : '#26292c';
+/** Worn identification painted directly on the steel over the pressure frame. */
+export const bowMark: Draw = (g, w, h, rng) => {
+  g.fillStyle = '#193930';
+  g.strokeStyle = '#f6d79f';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.ellipse(109, 49, 99, 39, -0.13, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#f6d79f';
+  g.font = 'italic 900 55px Arial';
+  g.fillText('TAG', 52, 68);
+  g.fillRect(251, 10, 3, 76);
+  g.font = '900 78px Arial';
+  g.fillText('PS-3', 294, 76);
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 1400; i++) g.fillRect(rng.range(0, w), rng.range(0, h), rng.range(0.5, 4), rng.range(0.4, 2));
+};
+
+/** A small bakelite legend below each intercom grille. */
+export const soundPowered: Draw = (g, w, h, rng) => {
+  g.fillStyle = '#302b22';
   g.fillRect(0, 0, w, h);
-  g.fillStyle = lit ? '#140900' : '#0b0c0d';
-  g.fillRect(w * 0.08, h * 0.1, w * 0.84, h * 0.5);
-  g.fillStyle = '#ffae3c';
-  g.font = font(h * 0.08);
-  g.textBaseline = 'top';
-  ['BATT 81%', 'AUX OK', 'SCRUB 2'].forEach((line, i) => g.fillText(line, w * 0.12, h * (0.14 + i * 0.13)));
-  for (let i = 0; i < 6; i++) {
-    g.fillStyle = rng.next() > 0.5 ? '#ff3b2f' : lit ? '#000' : '#1b1d1f';
-    g.beginPath();
-    g.arc(w * (0.15 + i * 0.14), h * 0.78, h * 0.04, 0, Math.PI * 2);
-    g.fill();
-  }
+  g.strokeStyle = '#b2a085';
+  g.lineWidth = 3;
+  g.strokeRect(3, 3, w - 6, h - 6);
+  g.font = 'bold 33px Arial';
+  g.textAlign = 'center';
+  g.fillStyle = '#d0bf9a';
+  g.fillText('INTERCOM', w / 2, h * 0.74);
+  g.fillStyle = '#27130866';
+  for (let i = 0; i < 360; i++) g.fillRect(rng.range(0, w), rng.range(0, h), rng.range(1, 4), 2);
 };
 
 /** The TAG mark: a red ring and the letters, worn. `stencil` adds a line of stencilled text under it. */

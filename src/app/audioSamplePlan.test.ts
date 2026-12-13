@@ -72,6 +72,19 @@ test('direct checkpoint entry into Dock Decontamination (W9) readies spray/lock 
   assert.equal(res.upcoming.some((s) => s.startsWith('freight')), false, 'freight remains absent behind locked D_W2_freight');
 });
 
+test('the synthesis hide prepares Josh and the Stalker independently of the Freight encounter', () => {
+  const rw = readLevel('research_wing') as LevelData;
+  // Isolate the hide. The restore chain through wing_jay_state also prepares
+  // Freight and would mask a missing sample in the lab's own dependencies.
+  const hide = sequences.filter(s => s.id === 'wing_breach_hide');
+  const plan = new AudioSamplePlan({ level: rw, sequences: hide, kills, roomFoley, hasSquad: false });
+  const res = plan.resolve({ room: 'W3', flags: { wing_breach: true, wing_hid: true }, runningScenes: ['wing_breach_hide'] });
+  for (const sample of ['freightJoshRun', 'freightJoshSteady', 'freightJoshRelief', 'stalkerScrapeMetal', 'stalkerSniff'] as const) {
+    assert.ok(res.immediate.includes(sample), sample);
+  }
+  assert.ok(!res.immediate.includes('freightHallBed'));
+});
+
 test('freight encounter stays out of W2 until D_W2_freight unlocks, and loads immediately on direct freight checkpoints', () => {
   const rw = readLevel('research_wing') as LevelData;
   const plan = new AudioSamplePlan({ level: rw, sequences, kills, roomFoley, hasSquad: false });

@@ -158,6 +158,7 @@ function makeHost(watched = new Set<string>()) {
     warn: (m) => log.push(`warn ${m}`),
     pushControl: (over, owner) => control.push(over, owner),
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
+    ventState: (id, state) => void log.push(`vent ${id} ${state}`),
     pryDoor: (id, open) => (log.push(`pry ${id} ${open}`), true),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern} ${tint ?? ''}`), true),
     setPower: (state) => void log.push(`power ${state}`),
@@ -207,6 +208,22 @@ const FIRE = {
   wing_batch47_done: true, wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true, wing_hid: true, wing_trails: true, wing_fire: true,
 };
 const ESCAPED = { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true, freight_escaped: true };
+
+test('entering W7 immediately keeps the Service checkpoint and lets Josh finish before Heins speaks', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  Object.assign(t.host.flags, FIRE, ESCAPED);
+  t.host.events.emit('wing:service_in', {});
+  await settle(m, t, 0.2);
+  assert.ok(t.log.includes('checkpoint cp_wing_service'));
+  assert.ok(t.log.includes('door D_W6_freight locked'));
+  t.host.events.emit('room:entered', { id: 'W7' });
+  await settle(m, t, 0.2);
+  assert.ok(!t.log.includes('say wing_heins_halt'));
+  await settle(m, t, 3);
+  order(t, 'say wing_josh_service', 'say wing_heins_halt');
+  m.dispose();
+});
 
 test('headless: out of freight, the comms post, the door, the end and the cut to Jay, in order', async () => {
   const t = makeHost();

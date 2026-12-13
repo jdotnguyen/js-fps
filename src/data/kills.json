@@ -635,7 +635,7 @@
             "pose": "crouched_coil"
           },
           {
-            "t": 0.6,
+            "t": 1.05,
             "do": "say",
             "id": [
               "freight_sci_help_01"

@@ -437,6 +437,8 @@ export class HybridGait {
    * charge crouches under anything lower than its upright body; scripted moves, the coil and the sweep ignore it.
    */
   headroom: ((x: number, z: number) => number) | null = null;
+  /** Some hunters have a two-footed low-ceiling walk separate from their attack coil. */
+  clearancePose = CROUCH_POSE;
   private crouched = false;
   /** The current path turns at the gait's rate and slows while facing away (D4); a `snapFacing` path does neither. */
   private heavyTurn = true;
@@ -743,7 +745,7 @@ export class HybridGait {
 
   /** The pose it stands and walks in: the crouch while crouched. */
   private restPose(): string | null {
-    return this.crouched ? CROUCH_POSE : this.standPose;
+    return this.crouched ? this.clearancePose : this.standPose;
   }
 
   /** The upright pose of the travelling mode it is in. */
@@ -751,6 +753,15 @@ export class HybridGait {
     if (this._mode === 'bound') return 'bound_reach';
     if (this._mode === 'charge' && this.rig.poseNames().includes('charge_run')) return 'charge_run';
     return this.standPose;
+  }
+
+  /** Orient in the regular prowl stance, retaining the clearance of the path we stopped on. */
+  listenAt(target: THREE.Vector3): void {
+    const low = this.crouched;
+    this.stop();
+    this.crouched = low;
+    this.rig.setPose(this.restPose(), 0.2);
+    this.snap(target);
   }
 
   /** Hard brake from any motion into a low crouched coil, bracing the oversized right hand on the floor. */
@@ -1223,7 +1234,7 @@ export class HybridGait {
    * the headroom ahead allows (Infinity when nothing low is in reach).
    */
   private updateCrouch(): number {
-    if (!this.headroom || this.uprightTop <= 0 || !this.rig.poseNames().includes(CROUCH_POSE)) return Infinity;
+    if (!this.headroom || this.uprightTop <= 0 || !this.rig.poseNames().includes(this.clearancePose)) return Infinity;
     const need = this.uprightTop + CROUCH_MARGIN;
     const reach = CROUCH_AT + Math.max(0, this.targetSpeed - CROUCH_SPEED) / CROUCH_SLOW;
     let low = Infinity;
@@ -1237,7 +1248,7 @@ export class HybridGait {
     const want = low <= CROUCH_AT;
     if (want !== this.crouched) {
       this.crouched = want;
-      this.rig.setPose(want ? CROUCH_POSE : this.travelPose(), CROUCH_BLEND);
+      this.rig.setPose(want ? this.clearancePose : this.travelPose(), CROUCH_BLEND);
     }
     return want ? CROUCH_SPEED : CROUCH_SPEED + (low - CROUCH_AT) * CROUCH_SLOW;
   }
@@ -1741,7 +1752,7 @@ export class HybridGait {
       const s = PROBE_STEPS[step]!;
       if (this.crouched) {
         // Under a low deck the sniff poses would lift an arm into it: it stays crouched and sniffs with its head (D3).
-        if (this.rig.basePose.name !== CROUCH_POSE) this.rig.setPose(CROUCH_POSE, s.blend);
+        if (this.rig.basePose.name !== this.clearancePose) this.rig.setPose(this.clearancePose, s.blend);
         const side = s.pose === null ? 0 : s.pose.endsWith('_l') ? 1 : -1;
         if (side === 0) {
           this.rig.setLookTarget(null);

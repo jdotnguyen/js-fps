@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { DEFAULT_MOTOR, moveBody } from '../actors/motor.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import type { RoomData } from '../data/types/level.ts';
 import { loadLevel } from './headlessSlice.ts';
@@ -36,4 +37,25 @@ test('the W13 workers have a walking route into the Keeper\'s Service Hall once 
   for (const s of workers) {
     for (const cell of hall) assert.ok(reaches(from(s), cell), `${s.id} reaches the hall at ${cell.x}, ${cell.z}: ${JSON.stringify(endOf(level.navGraph().findPath(from(s), cell)))}`);
   }
+});
+
+test('the player can climb from the override to the platform through the released doors', () => {
+  const [x, y, z] = rooms.find(r => r.id === 'W12')!.anchors!.find(a => a.id === 'jay_tunnel_jump')!.pos;
+  const body = { x, y, z, vy: 0, grounded: true };
+  const world = level.playerWorld;
+  const eye = new THREE.Vector3();
+  // The ambush has cleared. Both leaves must still open on approach.
+  assert.equal(level.setDoor('D_maint_R16a', 'closed'), true);
+  let t = 0;
+  for (const [tx, tz] of [[84, 44], [84, 40]] as const) {
+    const distance = () => Math.hypot(tx - body.x, tz - body.z);
+    for (let i = 0; i < 300 && distance() > 0.2; i++) {
+      const k = 3.2 / 60 / distance();
+      moveBody(body, k * (tx - body.x), k * (tz - body.z), 1 / 60, DEFAULT_MOTOR, world.playerColliders ?? world.colliders);
+      eye.set(body.x, body.y + 1.65, body.z);
+      level.update(t += 1 / 60, 1 / 60, eye, false);
+    }
+    assert.ok(distance() <= 0.2, `blocked before ${tx},${tz} at ${JSON.stringify(body)}`);
+  }
+  assert.equal(level.roomAt(eye)?.data.id, 'R16a');
 });

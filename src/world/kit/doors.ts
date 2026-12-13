@@ -7,6 +7,7 @@ import type { DoorKit, DoorState } from '../../data/types/level.ts';
 import { at, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { AoMergeBuilder } from './merge.ts';
+import { observationLeaf, observationPane } from './observationDoor.ts';
 import { AREA_PALETTES, type AreaPalette } from './palettes.ts';
 import { doorFrame } from './structure.ts';
 import { bloodGlassMaterial } from './slice.ts';
@@ -149,9 +150,10 @@ function portholeLeafGeometry(cy: number, r: number): THREE.BufferGeometry {
  * `split`: each face takes its own room's palette for the frame trim and a pressure door's leaves, instead of a `metal`
  * palette painting both (the research wing's decontamination doors, white inside and dock steel outside).
  */
-export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean; window?: boolean; split?: boolean; holding?: () => boolean; bloodSeed?: number }): DoorVisual {
+export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, _rng: Rng, m: Materials, areas?: DoorAreas, opts?: { porthole?: boolean | 'twin'; window?: boolean; split?: boolean; holding?: () => boolean; bloodSeed?: number }): DoorVisual {
   const windowed = kit === 'bulkhead' && opts?.window === true;
-  const porthole = (kit === 'pressure_slide' && opts?.porthole === true) || windowed;
+  const twin = kit === 'pressure_slide' && opts?.porthole === 'twin';
+  const porthole = twin || (kit === 'pressure_slide' && opts?.porthole === true) || windowed;
   const pb = new PieceBuilder();
   const frontPal: AreaPalette | undefined = areas?.front ? AREA_PALETTES[areas.front] : undefined;
   const backPal: AreaPalette | undefined = areas?.back ? AREA_PALETTES[areas.back] : undefined;
@@ -236,7 +238,8 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
     const glass = kit === 'glass_slide';
     for (const s of [-1, 1]) {
       const leaf = mergedLeaf((mb) => {
-        if (glass) {
+        if (twin) observationLeaf(mb, s, m, sideLeaf(backPal));
+        else if (glass) {
           mb.add(rounded(1.02, 0.12, 0.1, 0.02), steel, at(0, 1.14, 0));
           mb.add(rounded(1.02, 0.18, 0.1, 0.02), steel, at(0, -1.11, 0));
           mb.add(rounded(0.08, 2.4, 0.1, 0.02), steel, at(-0.47, 0, 0));
@@ -295,7 +298,8 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
           blood.push(smear);
         }
       }
-      if (porthole && s > 0) {
+      if (twin) leaf.add(observationPane(m));
+      else if (porthole && s > 0) {
         const pane = new THREE.Mesh(new THREE.CircleGeometry(PORTHOLE.r + 0.02, 32), m.glass);
         pane.name = 'door-porthole-glass';
         pane.position.set(0, PORTHOLE.y - 1.2, 0);

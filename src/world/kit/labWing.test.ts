@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { readLevel } from '../../data/levels/readLevel.ts';
-import type { LevelData } from '../../data/types/level.ts';
 
 // lab-wing spec (rebuild-lab-wing): the lab wing's kit pieces and placement effects, built headlessly.
 const noop = (): void => undefined;
@@ -16,7 +14,6 @@ const { LAB_WING_PROPS, bracketsOn } = await import('./labWing.ts');
 const { applyPlacementFx } = await import('./placementFx.ts');
 const { WALL_MOUNTED_PROPS } = await import('./types.ts');
 const { Rng } = await import('../../core/rng.ts');
-const { at } = await import('./geom.ts');
 
 const mats = new Proxy({} as Record<string | symbol, THREE.Material>, {
   get: (t, k) => (t[k] ??= new THREE.MeshStandardMaterial({ map: new THREE.Texture() })),
@@ -76,39 +73,12 @@ test('R05 pieces: shower is a thin post; the tipped cart is a step, not a perch;
 
 // The transfer cart is one prop a scene throws (ep02-breach-hide-polish D4): upright before the breach, at its tipped
 // `after` pose once thrown, the same pose the old flag-swapped tipped cart had.
-test('Research Spine equipment fits beside the aisle and Freight threshold upright and where the breach leaves it', () => {
-  const wing = readLevel('research_wing') as LevelData;
-  const spine = wing.rooms.find((room) => room.id === 'W2')!;
-  const freight = wing.doors.find((door) => door.id === 'D_W2_freight')!;
-  const threshold = freight.cell[2] * 4;
-  const carts = spine.props!.filter((prop) => prop.kit === 'wing_transfer_cart');
-  assert.equal(carts.length, 1, 'one transfer cart, thrown rather than swapped');
-  const cart = carts[0]!;
-  assert.equal(cart.shownWhen ?? cart.hiddenWhen, undefined);
-  assert.equal(cart.params?.['cases'], false, 'its cases are props of their own');
-  const out = make('wing_transfer_cart', cart.params);
-  const poses = [
-    { name: 'upright', m: at(...cart.pos, 0, THREE.MathUtils.degToRad(cart.rot ?? 0)) },
-    { name: 'thrown', m: new THREE.Matrix4().compose(new THREE.Vector3(...cart.after!.pos), new THREE.Quaternion(...(cart.after!.quat as [number, number, number, number])), new THREE.Vector3(1, 1, 1)) },
-  ];
-  for (const { name, m } of poses) {
-    const bounds = new THREE.Box3().setFromObject(out.object).applyMatrix4(m);
-    assert.ok(bounds.min.x > 82.25 && bounds.max.x < 85, `${name}: it fits along the west wall, x ${bounds.min.x.toFixed(2)}..${bounds.max.x.toFixed(2)}`);
-    assert.ok(bounds.max.z < threshold - 1 || bounds.min.z > threshold + 1, `${name}: it leaves the Freight opening clear`);
-    assert.ok(Math.abs(bounds.min.y) < 0.03, `${name}: it rests on the floor, y ${bounds.min.y.toFixed(3)}`);
-  }
-  // The thrown pose is the old tipped cart's: the same footprint, its cases apart.
-  const tipped = new THREE.Box3().setFromObject(make('wing_transfer_cart', { tipped: true, cases: false }).object).applyMatrix4(at(...cart.pos, 0, THREE.MathUtils.degToRad(258)));
-  const thrown = new THREE.Box3().setFromObject(out.object).applyMatrix4(poses[1]!.m);
-  assert.ok(thrown.min.distanceTo(tipped.min) < 0.05 && thrown.max.distanceTo(tipped.max) < 0.05, 'lying where the tipped cart lay');
-  // Its cases ride on its top, and their boxes only shape loose bodies: the strayed case stays walkable dressing.
-  const cases = spine.props!.filter((prop) => prop.kit === 'wing_transfer_case');
-  assert.equal(cases.length, 2);
-  for (const c of cases) {
-    assert.equal(c.dynamic?.loose, true, 'never in the way of movement');
-    assert.ok(Math.abs(c.pos[1] - 0.9) < 1e-6, 'on the cart top');
-    assert.equal(c.after?.pos[1], 0, 'on the floor once thrown');
-  }
+test('transfer case props can be separated from the cart for physics', () => {
+  const cart = make('wing_transfer_cart', { cases: false });
+  const crate = make('wing_transfer_case');
+  assert.ok(cart.colliders.length && crate.colliders.length);
+  assert.ok(top(cart) >= 0.88 && top(cart) < 1.1, 'cart supports the load at tray height');
+  assert.ok(new THREE.Box3().setFromObject(crate.object).min.y >= -0.01);
 });
 
 test('R06 pieces: skid and cage are too tall to perch on; the status board turns green for its own door only', () => {

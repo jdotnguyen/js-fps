@@ -59,3 +59,27 @@ test('one seed builds the same shelf whatever rng is passed, standing or fallen'
     assert.notDeepEqual(a, fingerprint(shelf({ fallen, seed: 12 }, 1).object), 'another seed, another shelf');
   }
 });
+
+test('batching a swappable shelf preserves its geometry and collision in both states', () => {
+  for (const fallen of [false, true]) {
+    const params = { fallen, seed: 11 };
+    const original = shelf(params);
+    const merged = shelf({ ...params, batch: true });
+    assert.deepEqual(merged.colliders, original.colliders);
+    const bounds = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
+    const a = bounds(original.object);
+    const b = bounds(merged.object);
+    assert.ok(a.min.distanceTo(b.min) < 1e-5 && a.max.distanceTo(b.max) < 1e-5);
+    const geometryByMaterial = (root: THREE.Object3D, unique: boolean) => {
+      const counts = new Map<THREE.Material, number>();
+      root.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return;
+        if (unique) assert.ok(!counts.has(o.material), 'one draw per material');
+        const count = (o.geometry.index ?? o.geometry.getAttribute('position')).count;
+        counts.set(o.material, count + (counts.get(o.material) ?? 0));
+      });
+      return counts;
+    };
+    assert.deepEqual(geometryByMaterial(merged.object, true), geometryByMaterial(original.object, false));
+  }
+});

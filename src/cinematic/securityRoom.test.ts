@@ -7,6 +7,8 @@ import * as THREE from 'three';
 // ep02-security-room-hails D2-D5, D9-D13: Heins's calls (in the shots and over the roll), the door, the card and the beat.
 // Headless: stub 2D canvases (the monitor's screen); the body is Priya's real model without textures.
 const noop = (): void => undefined;
+// The station kit draws labels with the canvas path API.
+(globalThis as { Path2D?: unknown }).Path2D ??= class { moveTo = noop; lineTo = noop; closePath = noop; };
 const ctx2d = new Proxy({} as Record<string | symbol, unknown>, {
   get: (t, k) => (k in t ? t[k] : k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern' ? () => ({ addColorStop: noop }) : k === 'measureText' ? () => ({ width: 10 }) : k === 'getImageData' || k === 'createImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : noop),
   set: (t, k, v) => ((t[k] = v), true),
@@ -170,6 +172,7 @@ function rig(opts: RigOptions = {}) {
     bokeh: [] as number[],
     /** The feed of each frame drawn as a camera feed over the whole view instead. */
     overlays: [] as string[],
+    feedActors: [] as Array<{ id: string; visible: boolean }>,
     /** Frames played with the canvas hidden (a blackout). */
     hiddenFrames: 0,
     /** Shots drawn while the card was up. */
@@ -244,18 +247,20 @@ function rig(opts: RigOptions = {}) {
       createStage: (d, assets, draw) => {
         const stage = new SecurityRoomStage(d, assets, draw);
         trackTree(stage.scene, 'stage');
-        const feed = stage.feeds.get(d.feed.monitor)!;
-        track(feed.raw as never, 'feed raw');
-        track(feed.output as never, 'feed output');
-        const cctv = stage.feeds.get(CCTV_FEED);
-        if (cctv) {
-          track(cctv.raw as never, 'cctv raw');
-          track(cctv.output as never, 'cctv output');
+        for (const id of stage.feeds.ids()) {
+          const feed = stage.feeds.get(id)!;
+          if (!feed.fullscreen) assert.ok(feed.meshes.length > 0, `${id} binds to its monitor`);
+          track(feed.raw as never, `${id} raw`);
+          track(feed.output as never, `${id} output`);
+          track(feed.screen as never, `${id} screen material`);
         }
         return (seen.stage = stage);
       },
       createView: () => ({
-        draw: { scene: noop, look: noop },
+        draw: {
+          scene: (feed) => { seen.feedActors.push({ id: feed.id, visible: seen.stage!.priya.group.visible }); },
+          look: noop,
+        },
         compile: async () => undefined,
         render: (focus) => {
           seen.firstRenderTrack ??= seen.radio?.trackTime() ?? null;
@@ -394,15 +399,30 @@ test('ready: the prelude shows its card on black, cuts in on its first frame, pl
   const frames = await r.playOut(prelude);
   assertOnTheBeat(r, frames);
   assert.deepEqual(r.seen.overlays, [], 'the prelude is the film\'s lens, never the office camera');
+  assert.ok(r.seen.feedActors.some(({ id, visible }) => id === data.feed.monitor && visible));
+  r.seen.feedActors.length = 0;
   const preludeHidden = r.seen.hiddenFrames;
+  const slide = r.seen.stage!.scene.getObjectByName('door:D_U04_U05')!;
+  const entryBlocked = () => {
+    slide.updateMatrixWorld(true);
+    const from = new THREE.Vector3(...data.midRoll.priya.from);
+    const to = new THREE.Vector3(...data.midRoll.priya.to);
+    const ray = new THREE.Raycaster(from.clone().setY(1.2), to.clone().sub(from).normalize(), 0, from.distanceTo(to));
+    return ray.intersectObject(slide).length > 0;
+  };
+  assert.ok(entryBlocked(), 'the pressure slide is shut before the offscreen door sound');
   assert.equal(r.canvas.hidden, true, 'a hard cut out');
   assert.ok(r.room.midRoll, 'the snap-cut is offered');
   assert.equal(r.room.midRoll!.at, data.midRoll.at);
   const mid = r.room.midRoll!.play(ac.signal);
   assert.equal(r.canvas.hidden, false);
   await r.playOut(mid);
+  assert.ok(!entryBlocked(), 'the entrance shown in the snap-cut clears Priya’s path');
   assert.equal(r.seen.hiddenFrames, preludeHidden, 'the mid-roll has no blackout');
   assert.ok(r.seen.overlays.length > 0 && r.seen.overlays.every((id) => id === CCTV_FEED), 'the snap-cut is seen through the office camera');
+  assert.ok(r.seen.feedActors.some(({ id }) => id === data.feed.monitor), 'the desk feed keeps playing');
+  assert.ok(r.seen.feedActors.every(({ id, visible }) => visible === (id === CCTV_FEED)),
+    'the office camera sees Priya while the connected hallway monitors stay empty');
   assert.equal(r.seen.radio!.state, 'playing', 'the radio carried on through both shots');
   assert.ok(r.seen.live.size > 100, `${r.seen.live.size} things loaded and built`);
   r.room.carry.fadeOut(3);

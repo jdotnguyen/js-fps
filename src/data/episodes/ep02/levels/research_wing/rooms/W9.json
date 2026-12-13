@@ -29,17 +29,15 @@
       "wall_panel",
       "wall_plain"
     ],
+    "floor": "floor_wing_wash",
+    "fixtures": [],
     "floorMaterial": "deconFloor",
     "wallOverride": {
       "21,22,w": "wall_plain",
-      "22,22,n": "wall_glass_partition",
+      "21,22,n": "wall_plain",
       "22,22,s": "wall_glass_partition"
     },
     "wallParams": {
-      "22,22,n": {
-        "acoustic": "sealed",
-        "oneWay": true
-      },
       "22,22,s": {
         "acoustic": "sealed"
       }
@@ -47,35 +45,39 @@
   },
   "lights": [
     {
-      "slot": 0,
+      "slot": "ceiling",
       "pattern": "steady",
-      "color": "#ffd9ac",
-      "intensity": 13,
+      "color": "#ffeed7",
+      "intensity": 28,
+      "drop": 0.18,
+      "emissive": 1.5,
+      "shaft": 0.017,
       "range": 9,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true
     },
     {
-      "slot": 1,
+      "slot": "ceiling",
       "pattern": "steady",
-      "color": "#cfe4f0",
-      "intensity": 14,
+      "color": "#ffe6bf",
+      "intensity": 26,
+      "drop": 0.18,
+      "emissive": 1.35,
+      "shaft": 0.018,
       "range": 9,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true
-    }
+    },
+    { "slot": "wall", "pattern": "steady", "color": "#ffb452", "intensity": 3.6, "range": 2.6, "drop": 0, "emissive": 1.25, "ownColor": true },
+    { "slot": "wall", "pattern": "steady", "color": "#fff2d8", "intensity": 4.2, "range": 3.3, "drop": 0, "emissive": 1.15, "ownColor": true }
   ],
   "props": [
-    { "kit": "decon_spray_bar", "pos": [86, 0, 87.3], "params": { "id": "wing_dock_decon", "length": 7.4, "ceiling": 4 } },
-    { "kit": "decon_spray_bar", "pos": [86, 0, 88.7], "params": { "id": "wing_dock_decon", "length": 7.4, "ceiling": 4 } },
-    { "kit": "floor_drain", "pos": [84, 0, 88], "params": { "size": 0.7 } },
-    { "kit": "floor_drain", "pos": [88, 0, 88], "params": { "size": 0.7 } },
-    { "kit": "freight_sign", "pos": [82.38, 0, 88], "rot": 270, "params": { "title": "DOCK DECONTAMINATION", "sub": "BERTH W-1", "width": 2.65, "height": 0.55, "y": 2.55 } },
-    { "kit": "service_panel", "pos": [82.38, 0, 88], "rot": 270, "params": { "warped": false } },
-    { "kit": "floor_wear", "pos": [84.35, 0, 87.85], "params": { "kind": "puddle", "width": 1.8, "depth": 1.1 } },
-    { "kit": "floor_wear", "pos": [87.65, 0, 88.15], "params": { "kind": "puddle", "width": 1.8, "depth": 1.1 } },
+    { "kit": "wing_dock_bar", "pos": [86, 0, 87.22], "params": { "id": "wing_dock_decon", "length": 6.3, "ceiling": 3.4 } },
+    { "kit": "wing_dock_bar", "pos": [86, 0, 88.78], "params": { "id": "wing_dock_decon", "length": 6.3, "ceiling": 3.4 } },
+    { "kit": "wing_wash_fittings", "pos": [86, 0, 88] },
+    { "kit": "door_sign", "pos": [88, 0, 86.464], "rot": 180, "params": { "door": "D_W2_W9", "style": "light", "width": 3, "height": 0.5, "y": 2.96 } },
     { "kit": "pa_speaker", "pos": [82.31, 3.2, 88], "rot": 270, "params": { "id": "pa_wing_decon" } }
   ],
   "anchors": [
@@ -92,7 +94,7 @@
     { "id": "jay_dock_jump", "pos": [86, 0, 87.8], "yaw": 180 }
   ],
   "walks": [
-    { "id": "hale_spine", "points": ["wing_hale_decon", [84, 0, 87.2], [84, 0, 84.6], [85.2, 0, 82.4], "wing_hale_exit"], "speed": 1.7 }
+    { "id": "hale_spine", "points": ["wing_hale_decon", [87.2, 0, 87.95], [88, 0, 87.3], [88, 0, 84.6], "wing_hale_exit"], "speed": 1.7 }
   ],
   "triggers": [
     { "id": "wing_dock_decon", "box": [[82.3, 0, 87.0], [89.7, 2.5, 89.0]], "on": "enter", "once": false, "emit": "wing:dock_decon" }

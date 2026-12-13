@@ -175,6 +175,30 @@ const BLOCKED_GIVE_UP = 8;
 /** Longest a give-way sidestep or return walk may take before it is dropped (s). */
 const GIVE_WAY_TIMEOUT = 6;
 
+/**
+ * A level NPC's post (ep02-research-spine-refinement D4): the spot and facing it keeps, and the stance it rests in there
+ * (Kerrigan upright with folded arms, Pruitt leaning on the wall). It stands up to walk away and takes the stance again
+ * once it is back and still there with nothing scripted driving it.
+ */
+export interface NpcPost {
+  x: number;
+  z: number;
+  /** Radians, as `setHeading`. */
+  yaw: number;
+  pose: string;
+}
+
+/** A standing stance resumes this close to the post (m): where a scripted walk back ends. */
+export const POST_REACH = 0.4;
+/** A leaning or seated stance resumes only this close, and facing the post within POST_FACING: its back meets the wall. */
+export const POST_SNAP = 0.15;
+export const POST_FACING = 0.12;
+/** Seconds still at the post before the stance comes back, so a guard who just walked up stands a moment first. */
+export const POST_SETTLE = 0.8;
+
+/** Ambient gestures that turn the head: skipped while a post NPC's gaze is held by a script or a spoken line. */
+const HEAD_GESTURE = /glance|look_down|look_up|head_tilt/;
+
 /** Where a body stands before it gave way to Jay, to come back to. */
 interface Home {
   x: number;
@@ -212,6 +236,10 @@ export class NpcActor {
    * person they answer. Below a script's own look, above everything ambient. Set and cleared by the NPC director.
    */
   talkLook: (() => THREE.Vector3 | null) | null = null;
+  /** Its post and stance (a room NPC's `post`), or null for everyone else. */
+  post: NpcPost | null = null;
+  /** Seconds standing still at the post in plain `idle`, toward POST_SETTLE. */
+  private postStill = 0;
   private move: MoveCmd | null = null;
   private tow: Tow | null = null;
   /** The current move set `body.carried` (cleared when it ends). */
@@ -332,7 +360,11 @@ export class NpcActor {
     this.pendingPlaced = null;
     this.follow = null;
     this.body.stopPerformance();
-    if (PLACED_POSE.test(this.basePose)) {
+    // A post stance is left for the walk (folded arms do not swing), unless a restore puts it straight back on its post.
+    const post = this.post;
+    const atPost = post !== null && this.basePose === post.pose;
+    const keepsPost = atPost && opts.instant === true && Math.hypot(at.x - post.x, at.z - post.z) <= POST_SNAP;
+    if (!keepsPost && (atPost || PLACED_POSE.test(this.basePose))) {
       // Sitting or leaning (ADR-0029): stand up before walking off.
       this.gesture = null;
       this.basePose = 'idle';
@@ -760,6 +792,7 @@ export class NpcActor {
 
     // Head: script look wins, then Jay up close, then the conversation (ADR-0029), then ambient notice of Jay.
     const dead = this.body.state !== 'alive' || this.body.spec.role === 'corpse';
+    if (!dead) this.keepPost(dt);
     const scripted = dead ? null : (this.lookGet?.() ?? null);
     const talk = !dead && !scripted && !this.tow ? (this.talkLook?.() ?? null) : null;
     if (dead) this.body.lookTarget = null;
@@ -771,7 +804,8 @@ export class NpcActor {
       else this.body.lookTarget = this.notices(env) ? env.playerHead : null;
     } else this.body.lookTarget = null;
 
-    if (!dead && this.ambient && !this.busy && !this.offering) this.ambientGesture(dt);
+    // A post NPC's held gaze (a scripted look, a spoken line) wins over its idle head gestures (D4).
+    if (!dead && this.ambient && !this.busy && !this.offering) this.ambientGesture(dt, this.post !== null && (scripted !== null || talk !== null));
 
     // A body in a scripted kill never sleeps: it may be on a camera feed far from Jay (the stinger's surgery feed).
     if (camD < NPC_TUNING.sleepDistance || !env.camera || this.body.killing) this.body.update(dt, env.camera);
@@ -944,10 +978,41 @@ export class NpcActor {
     return (dx * f.x + dz * f.z) / d > -0.2; // not behind them
   }
 
-  private ambientGesture(dt: number): void {
+  /**
+   * Take the post stance again (D4): standing in plain `idle`, alive, still and undriven (no move, gesture, give-way, turn or
+   * offer) at the post for POST_SETTLE s. A leaning or seated stance also needs the body square to the post, so its back
+   * meets the wall. Anything else keeps the body standing where it is.
+   */
+  private keepPost(dt: number): void {
+    const p = this.post;
+    if (!p) return;
+    const free = this.basePose === 'idle' && p.pose !== 'idle' && !this.busy && !this.body.speaking && !this.talkLook
+      && !this.clipAnim && this.wayPhase === null && this.offering === null
+      && this.faceYaw === null && this.pendingPlaced === null && !this.gripped && this.body.carried === null && !this.body.killing && this.body.speed < 0.05;
+    if (!free) {
+      this.postStill = 0;
+      return;
+    }
+    const placed = PLACED_POSE.test(p.pose);
+    const off = Math.hypot(this.motor.x - p.x, this.motor.z - p.z);
+    const turn = Math.abs(Math.atan2(Math.sin(p.yaw - this.body.heading), Math.cos(p.yaw - this.body.heading)));
+    if (off > (placed ? POST_SNAP : POST_REACH) || (placed && turn > POST_FACING)) {
+      this.postStill = 0;
+      return;
+    }
+    this.postStill += dt;
+    if (this.postStill < POST_SETTLE) return;
+    this.postStill = 0;
+    // Blend in place. A rest must never teleport an actor back onto the mark.
+    this.gesture = null;
+    this.basePose = p.pose;
+    this.body.setPose(p.pose, 0.6);
+  }
+
+  private ambientGesture(dt: number, gazeHeld = false): void {
     if (this.gesture) {
       this.gesture.left -= dt;
-      if (this.gesture.left <= 0) {
+      if (this.gesture.left <= 0 || (gazeHeld && HEAD_GESTURE.test(this.gesture.pose))) {
         this.gesture = null;
         this.body.setPose(this.basePose, 0.6);
       }
@@ -956,7 +1021,8 @@ export class NpcActor {
     this.gestureT -= dt;
     if (this.gestureT > 0) return;
     this.gestureT = this.rng.range(NPC_TUNING.gestureEvery[0], NPC_TUNING.gestureEvery[1]);
-    const options = AMBIENT_GESTURES[this.basePose];
+    const all = AMBIENT_GESTURES[this.basePose];
+    const options = gazeHeld ? all?.filter((o) => !HEAD_GESTURE.test(o)) : all;
     if (!options?.length) return;
     const fresh = options.filter((o) => o !== this.lastGesture);
     const pose = this.rng.pick(fresh.length ? fresh : options);

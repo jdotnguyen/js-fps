@@ -30,19 +30,19 @@
     "target": "room:W3"
   },
   "obj_wing_stay": {
-    "title": "Synthesis Lab: stay out of sight",
+    "title": "Hide behind the glowing specimen tank",
     "required": true,
     "area": "research",
-    "target": "room:W3"
+    "target": "anchor:wing_tank_cover"
   },
   "obj_wing_trail": {
-    "title": "Security Lobby: get out north through the lobby",
+    "title": "Pull the Freight release by Security",
     "required": true,
     "area": "research",
-    "target": "anchor:wing_trail_north"
+    "target": "anchor:wing_freight_release"
   },
   "obj_wing_freight": {
-    "title": "Freight Storage: find another way out",
+    "title": "Find Neil in Freight Storage",
     "required": true,
     "area": "research",
     "target": "door:D_W2_freight",
@@ -84,7 +84,7 @@
     "target": "anchor:freight_release_console"
   },
   "obj_freight_escape": {
-    "title": "Divert the Stalker and escape through the gate",
+    "title": "Freight Storage: escape through the gate",
     "required": true,
     "area": "research",
     "target": "anchor:freight_exit"
@@ -122,7 +122,7 @@
     "target": "anchor:jay_tunnel_jump"
   },
   "obj_wing_jay_train": {
-    "title": "Track Maintenance: climb onto the platform to the lit train",
+    "title": "Clear Track Maintenance to unlock the train platform",
     "required": true,
     "area": "transit",
     "target": "door:D_maint_R16a"

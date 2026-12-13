@@ -8,8 +8,8 @@ import { contentFiles } from '../data/contentFolders.ts';
 import type { DoorData, LevelData, RoomData } from '../data/types/level.ts';
 import { createMaterials, disposeMaterials } from '../render/materials.ts';
 import { SUB_VOLUME } from '../render/fx/personnelSub.ts';
-import { addDockSub } from './kit/dockSub.ts';
-import { PieceBuilder } from './kit/types.ts';
+import { Rng } from '../core/rng.ts';
+import { pieces as berthPieces } from './kit/ep02/arrival-art/campaign.ts';
 
 // research-wing spec (openspec ep02-research-wing D1-D3, D6): the wing's rooms are Episode 2's own level, `research_wing`,
 // on the cells the design's grid gives them; they join each other, its copy of R16c and freight as the table says, and
@@ -46,6 +46,7 @@ const WINDOWS: Array<[owner: string, edge: string, other: string, open: string]>
   ['W5c', '24,13,s', 'W5b', '24,14,n'],
   ['W4', '23,18,w', 'W2', '22,18,e'],
   ['W3', '23,20,w', 'W2', '22,20,e'],
+  ['W3', '23,21,w', 'W2', '22,21,e'],
   ['W1', '19,13,w', 'W6', '18,13,e'],
 ];
 
@@ -58,6 +59,7 @@ test('each wing room has a sealed glass window onto a neighbour, which opens tha
     assert.equal(open, `${Number(x) + dx},${Number(z) + dz},${back}`, `${at}: the neighbour's edge faces it`);
     assert.equal(room(owner).layout?.wallOverride?.[edge], 'wall_glass_partition', at);
     assert.equal(room(owner).layout?.wallParams?.[edge]?.acoustic, 'sealed', at);
+    assert.ok(cellsOf(room(owner)).includes(`${x},${z}`), `${at} needs a cell to carry its glass`);
     assert.ok(cellsOf(room(other)).includes(open.split(',').slice(0, 2).join(',')), `${open} is ${other}'s`);
     assert.ok(room(other).layout?.open?.includes(open), `${other} opens ${open}`);
     assert.ok(room(owner).visibleFrom?.includes(other) && room(other).visibleFrom?.includes(owner), `${owner} and ${other} see each other`);
@@ -81,12 +83,13 @@ test("both vault doors are locked and R16c's door to the concourse stays shut, o
 
 test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry', () => {
   const berth = room('W8');
-  const sub = berth.props?.find((p) => p.kit === 'dock_sub');
+  const sub = berth.props?.find((p) => p.kit === 'arrival_ps3');
   assert.ok(sub);
+  const definition = berthPieces.find(p => p.id === sub.kit);
+  assert.ok(definition);
   const materials = createMaterials(32, 1);
-  const piece = new PieceBuilder();
+  const piece = definition.generate(sub.params ?? {}, new Rng(1), materials);
   try {
-    addDockSub(materials, piece);
     piece.object.position.set(...sub.pos);
     piece.object.rotation.y = THREE.MathUtils.degToRad(sub.rot ?? 0);
     const bounds = new THREE.Box3().setFromObject(piece.object);

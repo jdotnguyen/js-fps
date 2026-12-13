@@ -9,11 +9,14 @@ import { at, cylinderBetween, rounded } from './geom.ts';
 import { post, slab } from './shapes.ts';
 import { bloodTextureMaterial } from './transit.ts';
 import { freightSign } from './signage.ts';
+import { movingFrame, looseCargo, stock } from './ep02/freight/rackwork.ts';
+import { chuteConsole } from './ep02/freight/dispatch.ts';
+import { MOTES, PUFF, StalkerTremor, dustGroup, impactFelt, type PoseSample } from './ep02/freight/tremor.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type LatchedPhysicsHandle, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
 /**
  * Episode 2 Port Wing Freight Storage kit pieces (openspec ep02-freight-storage).
- * Clean TAG Industries industrial aesthetic (zero rusty/dirty textures):
+ * The research wing fits painted receiving bays to the same moving frames and cargo.
  * - 4.8 m tall × 7.0 m long clean racks
  * - Giant rotating ceiling exhaust fan on a down-rod, its real blades casting the shadow of a warm ceiling spot
  * - Elevated +2.2 m two-stair Mezzanine Motor Control Booth
@@ -95,6 +98,66 @@ export interface FreightPowerPayload {
 export interface FreightShuttersPayload {
   open: boolean;
   instant?: boolean;
+}
+
+/**
+ * The cabin reveal's one clock (ep02-freight-sound-and-escape D2): `time` is seconds since the shutters were fully up,
+ * sent each frame of the hold (0..`FREIGHT_BREATH.hold`); -1 cancels (a skip, a reset, a restore) and clears what it drew.
+ * The rig (`applyFreightBreath`) and the pane's condensation both read it, so they agree with each other and with the
+ * sound, and play the same with the sound muted or missing.
+ */
+export interface FreightBreathPayload {
+  time: number;
+}
+
+/**
+ * Something heavy shifts overhead in the dark (D1's single overhead shift): the suspended Lane 3 load sways on its
+ * slings and sheds dust off its top. `strength` 0..1 (default 1). Optional: nothing else sends it.
+ */
+export interface FreightOverheadShiftPayload {
+  strength?: number;
+}
+
+/** The hold's beats (s from the shutters fully up), as design D2's table times them. */
+export const FREIGHT_BREATH = {
+  /** Shutter stop and Josh's startle settle: the creature is still. */
+  settle: 0.3,
+  /** Slow nasal intake to here: chest and shoulders rise. */
+  inhaleEnd: 1.2,
+  /** Low chest and throat vibration under the held air, to here. */
+  throatEnd: 2.0,
+  /** Two short sniffs, each starting here. */
+  sniffs: [2.12, 2.42] as readonly number[],
+  /** The sniffs and head tilt are over by here. */
+  sniffEnd: 2.7,
+  /** Heavy exhale to here: shoulders sink, condensation blooms on the pane. */
+  exhaleEnd: 3.7,
+  /** Listening silence to the end of the hold. */
+  hold: 4,
+  /** The performance hands back to the gait over this long (s) after the hold. */
+  release: 0.25,
+} as const;
+
+/** The condensation's bloom on the pane, 0..1 opacity and 0..1 spread, at reveal `time` (it outlasts the hold, then evaporates). */
+export const CONDENSATION = {
+  /** It forms from this time (just into the exhale) to `full`, holds to the exhale's end, then evaporates by `gone`. */
+  from: 2.78,
+  full: 3.45,
+  gone: 6.4,
+} as const;
+
+export function freightCondensation(time: number): { opacity: number; spread: number } {
+  const { from, full, gone } = CONDENSATION;
+  if (!(time >= from) || time >= gone) return { opacity: 0, spread: 0 };
+  if (time < full) {
+    const k = smoothstep((time - from) / (full - from));
+    return { opacity: k, spread: 0.45 + 0.55 * k };
+  }
+  if (time <= FREIGHT_BREATH.exhaleEnd) return { opacity: 1, spread: 1 };
+  // Evaporating: it thins from the edges in, fastest at first.
+  const k = (time - FREIGHT_BREATH.exhaleEnd) / (gone - FREIGHT_BREATH.exhaleEnd);
+  const left = (1 - k) * (1 - k);
+  return { opacity: left, spread: 0.62 + 0.38 * (1 - k) };
 }
 
 /**
@@ -186,6 +249,15 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const colW = 0.12;
   const bays = Math.max(2, Math.round(len / 2.3));
 
+  // Keep the lane barrier under the first pallet but open a sightline above it.
+  if (!knockId && p.receiving === true) {
+    pb.solid(-3.5, 0, -0.8, -1.14, 1.45, 0.8, 'metal');
+    pb.solid(-1.14, 0, -0.8, 3.5, 4.8, 0.8, 'metal');
+    const out = pb.build();
+    stock(out, p);
+    return out;
+  }
+
   if (!knockId) {
     // Static spotless rack (merged for low draw calls).
     for (let i = 0; i <= bays; i++) {
@@ -261,39 +333,44 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   pivot.add(frame);
   rackRoot.add(pivot);
 
-  const addMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): void => {
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, y, z);
-    frame.add(mesh);
-  };
-
-  for (let i = 0; i <= bays; i++) {
-    const x = -halfX + 0.08 + ((len - 0.16) * i) / bays;
-    for (const z of [-halfZ + 0.08, halfZ - 0.08]) {
-      addMesh(slab(colW, height, colW), m.paintDark, x, height / 2, z);
-    }
-  }
-  for (const sign of [-1, 1]) {
-    const x = sign * (halfX - 0.08);
-    addMesh(slab(0.14, 1.15, depth - 0.06), m.hazardClean, sign * (halfX - 0.03), 0.58, 0);
-    for (const sy of [1.38, 2.6, 3.82, height - 0.06]) {
-      addMesh(slab(0.06, 0.08, depth - 0.14), m.steelBrushed, x, sy, 0);
-    }
-  }
   const shelfYs = [0.16, 1.38, 2.6, 3.82];
   const bayW = (len - 0.24) / bays;
-  for (const sy of shelfYs) {
-    for (const z of [-halfZ + 0.08, halfZ - 0.08]) {
-      addMesh(slab(len - 0.04, 0.11, 0.07), m.hazardClean, 0, sy, z);
+  const painted = p.painted === true;
+  if (painted) {
+    movingFrame(frame, knockId);
+  } else {
+    const addMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): void => {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      frame.add(mesh);
+    };
+
+    for (let i = 0; i <= bays; i++) {
+      const x = -halfX + 0.08 + ((len - 0.16) * i) / bays;
+      for (const z of [-halfZ + 0.08, halfZ - 0.08]) {
+        addMesh(slab(colW, height, colW), m.paintDark, x, height / 2, z);
+      }
     }
-    addMesh(slab(len - 0.18, 0.04, depth - 0.2), m.steelDark, 0, sy + 0.05, 0);
-  }
-  // Bottom tier static pallet cargo (stays bolted to frame).
-  for (let bi = 0; bi < bays; bi++) {
-    const cx = -halfX + 0.12 + bayW * (bi + 0.5);
-    addMesh(slab(bayW - 0.24, 0.08, depth - 0.24), m.cleanSlate, cx, 0.27, 0);
-    addMesh(rounded(0.86, 0.72, 0.88, 0.03), m.cleanTeal, cx - 0.4, 0.67, 0);
-    addMesh(rounded(0.76, 0.64, 0.82, 0.03), m.cleanWall, cx + 0.44, 0.63, 0);
+    for (const sign of [-1, 1]) {
+      const x = sign * (halfX - 0.08);
+      addMesh(slab(0.14, 1.15, depth - 0.06), m.hazardClean, sign * (halfX - 0.03), 0.58, 0);
+      for (const sy of [1.38, 2.6, 3.82, height - 0.06]) {
+        addMesh(slab(0.06, 0.08, depth - 0.14), m.steelBrushed, x, sy, 0);
+      }
+    }
+    for (const sy of shelfYs) {
+      for (const z of [-halfZ + 0.08, halfZ - 0.08]) {
+        addMesh(slab(len - 0.04, 0.11, 0.07), m.hazardClean, 0, sy, z);
+      }
+      addMesh(slab(len - 0.18, 0.04, depth - 0.2), m.steelDark, 0, sy + 0.05, 0);
+    }
+    // Bottom tier static pallet cargo (stays bolted to frame).
+    for (let bi = 0; bi < bays; bi++) {
+      const cx = -halfX + 0.12 + bayW * (bi + 0.5);
+      addMesh(slab(bayW - 0.24, 0.08, depth - 0.24), m.cleanSlate, cx, 0.27, 0);
+      addMesh(rounded(0.86, 0.72, 0.88, 0.03), m.cleanTeal, cx - 0.4, 0.67, 0);
+      addMesh(rounded(0.76, 0.64, 0.82, 0.03), m.cleanWall, cx + 0.44, 0.63, 0);
+    }
   }
   pb.dynamic(rackRoot);
 
@@ -324,14 +401,18 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     const item = new THREE.Group();
     item.name = `prop:${knockId}_cargo_${spillIdx}`;
     item.userData['propId'] = `${knockId}_cargo_${spillIdx}`;
-    if (isDrum) {
-      const cyl = new THREE.Mesh(post(w * 0.5, h, 12), rng.chance(0.5) ? m.cleanTeal : m.steelBrushed);
+    // This colour draw precedes the seeded offsets and release impulses.
+    const alternate = rng.chance(0.5);
+    if (painted) {
+      looseCargo(item, spillIdx, w, h, d, isDrum, alternate);
+    } else if (isDrum) {
+      const cyl = new THREE.Mesh(post(w * 0.5, h, 12), alternate ? m.cleanTeal : m.steelBrushed);
       cyl.position.y = -h / 2;
       const ring = new THREE.Mesh(post(w * 0.515, 0.08, 12), m.hazardClean);
       ring.position.y = -0.04;
       item.add(cyl, ring);
     } else {
-      const box = new THREE.Mesh(rounded(w, h, d, 0.03), rng.chance(0.5) ? m.cleanWall : m.cleanTeal);
+      const box = new THREE.Mesh(rounded(w, h, d, 0.03), alternate ? m.cleanWall : m.cleanTeal);
       const strap = new THREE.Mesh(slab(w + 0.02, 0.07, d + 0.02), m.hazardClean);
       item.add(box, strap);
     }
@@ -367,6 +448,37 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   // How far over it ends (rad): the north one leans on its neighbour; the south one lies on the floor.
   const fallenAngle = fallSign < 0 ? Math.PI * 0.485 : Math.PI * 0.497;
   fallenCol.setEnabled(false);
+
+  // Dust shed off its shelves as it goes over and thrown up along its length where it lands (D5). Outside the hinge, so
+  // it stays where it was thrown; seeded from the id, never from the piece's draws (its cargo's impulses depend on those).
+  let dustSeed = 7;
+  for (const ch of knockId) dustSeed = (Math.imul(dustSeed, 31) + ch.charCodeAt(0)) >>> 0;
+  const dust = dustGroup(`freight-rack-dust:${knockId}`, 160, dustSeed);
+  pb.dynamic(dust.group);
+  /** -1 none; 0 falling, shelves not shed yet; 1 shed; 2 landed. */
+  let dustStage = -1;
+  let dustClock = 0;
+  const hingePoint = (x: number, y: number, out: THREE.Vector3): THREE.Vector3 => {
+    // A point of the upright frame (x along it, y up, on its centre line) where the hinge has turned it now.
+    const c = Math.cos(pivot.rotation.x);
+    const s = Math.sin(pivot.rotation.x);
+    const z = -fallSign * halfZ;
+    return out.set(x, y * c - z * s, fallSign * halfZ + y * s + z * c);
+  };
+  const dustAt = new THREE.Vector3();
+  const shedDust = (): void => {
+    for (const y of [2.6, 3.82, height - 0.1]) {
+      hingePoint(0, y, dustAt);
+      dust.pool.emit(dustClock, { at: dustAt, spread: { x: halfX * 0.92, y: 0.08, z: 0.35 }, count: 22, vel: { x: 0, y: -0.15, z: fallSign * 0.7 }, jitter: 0.35, ...MOTES });
+    }
+  };
+  const landingDust = (): void => {
+    hingePoint(0, height * 0.9, dustAt);
+    dustAt.y = Math.max(0.15, dustAt.y);
+    dust.pool.emit(dustClock, { at: dustAt, spread: { x: halfX, y: 0.1, z: 0.45 }, count: 16, vel: { x: 0, y: 0.35, z: fallSign * 0.55 }, jitter: 0.45, ...PUFF, life: [1.8, 3.0] });
+    hingePoint(0, height * 0.5, dustAt);
+    dust.pool.emit(dustClock, { at: dustAt, spread: { x: halfX * 0.95, y: 0.25, z: 0.6 }, count: 60, vel: { x: 0, y: 0.5, z: 0 }, jitter: 0.6, ...MOTES });
+  };
 
   const FALL_DURATION = 0.68;
   let knocked = false;
@@ -414,6 +526,11 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   };
 
   const applyKnock = (want: boolean, instant = false): void => {
+    if (want && !knocked && !instant && progress < 1) dustStage = 0;
+    if (!want || instant) {
+      dustStage = -1;
+      dust.pool.clear();
+    }
     knocked = want;
     if (!want) {
       progress = 0;
@@ -451,10 +568,20 @@ function freightRack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     applyKnock(rec.knocked, rec.instant === true);
   });
   pb.on('level:reset', () => applyKnock(false, true));
-  pb.tick((_t, dt) => {
+  pb.tick((t, dt) => {
+    dustClock = t;
+    dust.pool.update(t);
     if (!knocked || progress >= 1) return;
     progress = Math.min(1, progress + dt / FALL_DURATION);
     syncRack();
+    if (dustStage === 0 && progress >= 0.12) {
+      dustStage = 1;
+      shedDust();
+    }
+    if (dustStage === 1 && progress >= 1) {
+      dustStage = 2;
+      landingDust();
+    }
   });
 
   syncRack();
@@ -742,6 +869,12 @@ function freightGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   // A see-through partition (its bars and slats): it muffles sound lightly and never blocks the view (ep02-freight-followups D9).
   const blocker = pb.solid(-0.18, 0, -1.38, 0.18, 3.05, 1.38, 'metal', 'glass');
 
+  // Dust shaken out of the roller housing and the threshold when something hits the bars (D5): appended after the shutter
+  // and the lamp, which the research wing's refit finds by their places among the piece's children.
+  const dust = dustGroup('freight-grille-dust', 112, 0x67a1);
+  pb.dynamic(dust.group);
+  let clock = 0;
+
   const OPEN_Y = 2.76;
   const RAISE_DURATION = 1.65;
   let targetOpen = false;
@@ -780,12 +913,20 @@ function freightGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     slam = Math.max(0, Math.min(1, typeof rec?.strength === 'number' ? rec.strength : 1));
     slamTime = 0;
     syncVisual();
+    if (slam <= 0) return;
+    // Out of the housing over the opening, thrown back with the bars, and a low puff off the threshold.
+    dust.pool.emit(clock, { at: { x: 0.05, y: 3.12, z: 0 }, spread: { x: 0.2, y: 0.08, z: 1.3 }, count: Math.round(64 * slam), vel: { x: -0.3, y: 0, z: 0 }, jitter: 0.35, ...MOTES });
+    dust.pool.emit(clock, { at: { x: 0.05, y: 3.02, z: 0 }, spread: { x: 0.15, y: 0.06, z: 1.1 }, count: Math.round(6 * slam), vel: { x: -0.15, y: -0.05, z: 0 }, jitter: 0.12, ...PUFF });
+    dust.pool.emit(clock, { at: { x: 0.12, y: 0.14, z: 0 }, spread: { x: 0.25, y: 0.05, z: 1.2 }, count: Math.round(5 * slam), vel: { x: 0.25, y: 0.12, z: 0 }, jitter: 0.15, ...PUFF });
   });
   pb.on('level:reset', () => {
     slam = 0;
+    dust.pool.clear();
     apply(false, true);
   });
-  pb.tick((_t, dt) => {
+  pb.tick((t, dt) => {
+    clock = t;
+    dust.pool.update(t);
     if (slam > 0) {
       slamTime += dt;
       if (slamTime >= SLAM_DECAY) slam = 0;
@@ -800,6 +941,63 @@ function freightGrille(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
 
   syncVisual();
   return pb.build();
+}
+
+let condensationTex: THREE.Texture | null = null;
+/** A breath's fog on glass, as an alpha map: a soft patch wider than tall, ragged at its rim, beaded with fine droplets. */
+function condensationTexture(): THREE.Texture {
+  if (condensationTex) return condensationTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 128, 128);
+    let seed = 11;
+    const rnd = (): number => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 9; i++) {
+      const x = 64 + (rnd() - 0.5) * 34;
+      const y = 62 + (rnd() - 0.5) * 20;
+      const r = 20 + rnd() * 24;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255,255,255,${(0.3 + rnd() * 0.2).toFixed(2)})`);
+      g.addColorStop(0.6, 'rgba(255,255,255,0.1)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    for (let i = 0; i < 140; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = Math.sqrt(rnd()) * 42;
+      ctx.fillStyle = `rgba(255,255,255,${(0.22 + rnd() * 0.4).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(64 + Math.cos(a) * d * 1.2, 62 + Math.sin(a) * d * 0.8, 0.6 + rnd() * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  condensationTex = new THREE.CanvasTexture(canvas);
+  return condensationTex;
+}
+
+/**
+ * Fog on the pane: pale, rough, and faintly self-lit, since from inside the cabin (no light of its own) it is seen by the
+ * light it scatters from outside. Its opacity is the bloom's; one per cabin.
+ */
+function condensationMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xc9d1d4,
+    emissive: 0x262c2f,
+    roughness: 1,
+    metalness: 0,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    alphaMap: condensationTexture(),
+  });
+  mat.name = 'freight-cabin-condensation';
+  return mat;
 }
 
 /** Elevated +2.2 m clean two-stair Mezzanine Motor Control Booth (placed at [26, 0, 10]). */
@@ -851,16 +1049,35 @@ function freightMezzanine(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput
   // Side stringer beams & safety handrails along both sides of the stair.
   const zTop = -3.82;
   const zBot = -(3.82 + STEPS * TREAD);
+  // Leave room to turn from the cabin onto the catwalk. The old gap between
+  // jamb and rail was 0.66 m, narrower than Josh's 0.70 m diameter.
+  const railStart = zTop - TREAD;
+  const railEnd = zBot;
+  const railTop = (z: number) => 0.96 + DECK_Y * (z - zBot) / (zTop - zBot);
   for (const rx of [STAIR_X0 - 0.04, STAIR_X1 + 0.04]) {
     pb.add(cylinderBetween(V(rx, DECK_Y - 0.1, zTop), V(rx, 0.05, zBot), 0.055), m.cleanSlate);
-    pb.add(cylinderBetween(V(rx, DECK_Y + 0.96, zTop), V(rx, 0.96, zBot), 0.03), m.steelBrushed);
-    for (const f of [0.05, 0.35, 0.68, 0.98]) {
-      pb.add(post(0.026, 0.96, 8), m.steelBrushed, at(rx, DECK_Y * (1 - f), zTop + (zBot - zTop) * f));
+    pb.add(cylinderBetween(V(rx, railTop(railStart), railStart), V(rx, railTop(railEnd), railEnd), 0.03), m.steelBrushed);
+    for (const f of [0, 0.32, 0.65, 0.98]) {
+      const z = railStart + (railEnd - railStart) * f;
+      pb.add(post(0.026, 1.06, 8), m.steelBrushed, at(rx, railTop(z) - 1.06, z));
+    }
+    // Both the motor and thrown objects see the slope. Half-tread sections
+    // bound the error at the top of the tube to about 5 cm.
+    const sections = 2 * (STEPS - 1);
+    for (let i = 0; i < sections; i++) {
+      const high = railStart - i * TREAD / 2;
+      const low = high - TREAD / 2;
+      pb.solid(rx - 0.045, Math.max(0, railTop(low) - 1.13), low,
+        rx + 0.045, railTop((low + high) / 2) + 0.03, high, 'metal');
     }
   }
-  // Thin outer handrail collider so player stays neatly on the stair treads.
-  pb.solid(STAIR_X0 - 0.12, 0.4, zBot, STAIR_X0 - 0.01, DECK_Y + 1.0, zTop, 'metal');
-  pb.solid(STAIR_X1 + 0.01, 0.4, zBot, STAIR_X1 + 0.12, DECK_Y + 1.0, zTop, 'metal');
+  // Continue the landing to the open side of the first tread. Its painted
+  // edge shows the turn past the window and keeps the step down visible.
+  const apronWidth = STAIR_X0 - MEZZANINE.catwalk.x0;
+  const apronX = STAIR_X0 - apronWidth / 2;
+  pb.add(slab(apronWidth, 0.12, TREAD), m.steelDark, at(apronX, DECK_Y - 0.06, zTop - TREAD / 2));
+  pb.add(slab(apronWidth, 0.025, 0.065), m.hazardClean, at(apronX, DECK_Y, railStart + 0.035));
+  pb.solid(MEZZANINE.catwalk.x0, DECK_Y - 0.12, railStart, STAIR_X0, DECK_Y, zTop, 'grate');
 
   // 3. The catwalk along the cabin's west face, off the north landing: an unrailed grating deck level with the Mezzanine's,
   // knee braces down to the deck's columns, and three floodlights along its outer edge angled diagonally down into the hall.
@@ -1020,6 +1237,95 @@ function freightMezzanine(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput
     const step = dt / MEZZANINE.shutterRoll;
     shutterOpen = shutterTarget > shutterOpen ? Math.min(shutterTarget, shutterOpen + step) : Math.max(shutterTarget, shutterOpen - step);
     placeShutter();
+  });
+
+  // The Stalker's breath on the glass (ep02-freight-sound-and-escape D2): as it exhales, a faint patch of condensation
+  // blooms on the hall face of the pane below its snout, outlasts the hold and evaporates. It forms where the creature
+  // stands (`freight:stalker_pose`) and stays where it formed. Clear of the shutters' travel and of the creature itself.
+  const breathGroup = new THREE.Group();
+  breathGroup.name = 'freight-cabin-breath';
+  const bloomMat = condensationMaterial();
+  const bloom = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.62), bloomMat);
+  bloom.name = 'freight-cabin-condensation';
+  bloom.rotation.y = -Math.PI / 2;
+  bloom.position.set(-0.4 - 0.013, (sill + winHead) / 2, 0);
+  bloom.visible = false;
+  bloom.renderOrder = 1;
+  bloom.userData['noShadow'] = true;
+  breathGroup.add(bloom);
+  pb.dynamic(breathGroup);
+  let breathT = -1;
+  let breathFed = false;
+  let bloomPlaced = false;
+  let stalkerKnown = false;
+  const stalkerAt = new THREE.Vector3();
+  const bloomLocal = new THREE.Vector3();
+  const clearBreath = (): void => {
+    breathT = -1;
+    breathFed = false;
+    bloomPlaced = false;
+    bloom.visible = false;
+    bloomMat.opacity = 0;
+  };
+  const placeBloom = (): void => {
+    // Its exhale lands on the glass a little below the snout, which stands about 1.9 m over its feet.
+    let z = 0;
+    let y = DECK_Y + 1.9;
+    if (stalkerKnown) {
+      breathGroup.updateWorldMatrix(true, false);
+      breathGroup.worldToLocal(bloomLocal.copy(stalkerAt));
+      z = bloomLocal.z;
+      y = bloomLocal.y + 1.9;
+    }
+    bloom.position.z = Math.max(-halfZ + 0.45, Math.min(halfZ - 0.45, z));
+    bloom.position.y = Math.max(sill + 0.32, Math.min(winHead - 0.3, y));
+    bloomPlaced = true;
+  };
+  const showBloom = (t: number): void => {
+    const c = freightCondensation(t);
+    if (c.opacity <= 0.002) {
+      bloom.visible = false;
+      return;
+    }
+    if (!bloomPlaced) placeBloom();
+    bloom.visible = true;
+    bloomMat.opacity = 0.34 * c.opacity;
+    bloom.scale.set(c.spread, 0.75 + 0.25 * c.spread, 1);
+  };
+  pb.on('freight:breath', (payload) => {
+    const t = (payload as Partial<FreightBreathPayload> | null)?.time;
+    if (typeof t !== 'number' || !Number.isFinite(t)) return;
+    if (t < 0) {
+      clearBreath();
+      return;
+    }
+    // A repeat start runs the clock back: the new breath forms where the creature now stands.
+    if (t < breathT - 0.5) bloomPlaced = false;
+    breathT = t;
+    breathFed = true;
+    showBloom(t);
+  });
+  pb.on('freight:stalker_pose', (payload) => {
+    const rec = payload as Partial<PoseSample> | null;
+    if (!rec?.active || !rec.at) return;
+    stalkerAt.set(rec.at.x, rec.at.y, rec.at.z);
+    stalkerKnown = true;
+  });
+  pb.on('level:reset', () => {
+    clearBreath();
+    stalkerKnown = false;
+  });
+  pb.tick((_t, dt) => {
+    if (breathT < 0) return;
+    if (breathFed) {
+      breathFed = false;
+      return;
+    }
+    // The clock stops at the end of the hold: from the exhale on, the bloom evaporates on its own time.
+    if (breathT < FREIGHT_BREATH.exhaleEnd) return;
+    breathT += dt;
+    if (breathT >= CONDENSATION.gone) clearBreath();
+    else showBloom(breathT);
   });
   // Clean glowing TAG exterior header & under-deck strips so the elevated Mezzanine reads across the warehouse;
   // inside the cabin, only the control consoles themselves glow.
@@ -1353,7 +1659,8 @@ function freightChuteSwitch(_p: PieceParams, _rng: Rng, m: Materials): PieceOutp
   const switchBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 12), ledMat);
   switchBtn.rotation.x = Math.PI / 2;
   switchBtn.position.set(0, 1.18, -0.25);
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.04), ledMat);
+  chuteConsole(pb, ledMat);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.186, 0.04, 0.04), ledMat);
   strip.position.set(0, 1.58, -0.24);
   pb.dynamic(switchBtn);
   pb.dynamic(strip);
@@ -2135,13 +2442,50 @@ function freightHopperLamp(p: PieceParams, _rng: Rng, m: Materials): PieceOutput
     }
     pivot.rotation.x = theta;
   });
+  // It answers the Stalker's weight (ep02-freight-sound-and-escape D3, D5): a landing or a hard stop nearby sets it
+  // swinging away from the blow, and heavy steps close by nudge it in time with their fall. Lying fallen, it stays put.
+  const tremor = new StalkerTremor();
+  const lampAt = new THREE.Vector3();
+  let lampAtKnown = false;
+  let stepPhase = 0;
+  let stepSide = 1;
+  pb.on('freight:stalker_pose', (payload) => tremor.push(payload as PoseSample));
+  const feelTremor = (hit: ReturnType<StalkerTremor['step']>, dt: number): void => {
+    if (!hit && !tremor.active) return;
+    if (!lampAtKnown) {
+      lampAt.copy(placed());
+      pivot.parent?.localToWorld(lampAt);
+      lampAt.y -= drop * 0.5;
+      lampAtKnown = true;
+    }
+    if (hit) {
+      const f = impactFelt(hit.strength, Math.hypot(hit.x - lampAt.x, hit.y - lampAt.y, hit.z - lampAt.z));
+      if (f > 0.02) {
+        omega += (Math.sign(lampAt.z - hit.z) || 1) * 0.5 * f;
+        live = true;
+      }
+    }
+    const p = tremor.position;
+    const shake = tremor.shakeAtDistance(Math.hypot(p.x - lampAt.x, (p.y - lampAt.y) * 0.5, p.z - lampAt.z));
+    if (shake <= 0.02) return;
+    // About one heavy footfall a second at a prowl, two at a run.
+    stepPhase += dt * (0.9 + 1.1 * tremor.gait);
+    if (stepPhase < 1) return;
+    stepPhase -= 1;
+    stepSide = -stepSide;
+    omega += stepSide * 0.07 * shake;
+    live = true;
+  };
   pb.on('level:reset', () => {
     theta = 0;
     omega = 0;
     live = false;
+    tremor.reset();
+    stepPhase = 0;
     hang();
   });
   pb.tick((_t, dt) => {
+    const hit = tremor.step(dt);
     if (falling) {
       const h = Math.min(dt, 0.1);
       fallV += g * h;
@@ -2150,6 +2494,7 @@ function freightHopperLamp(p: PieceParams, _rng: Rng, m: Materials): PieceOutput
       if (pivot.position.y <= land) lie();
       return;
     }
+    if (!fallen) feelTremor(hit, dt);
     if (!live) return;
     let left = Math.min(dt, 0.1);
     while (left > 1e-6) {
@@ -2545,12 +2890,39 @@ function freightHoistContainer(_p: PieceParams, _rng: Rng, m: Materials): PieceO
 
   let lifted = false;
   let progress = 0;
+  // The overhead shift (`freight:overhead_shift`, D1): the load swings a little on its slings about their top and sheds
+  // dust off its roof. Cosmetic: the blocker stays where the load hangs.
+  const dust = dustGroup('freight-hoist-load-dust', 96, 0x4c0a);
+  pb.dynamic(dust.group);
+  const SLING_TOP = 6.95;
+  const SWAY_W = Math.sqrt(9.81 / 4.3);
+  const SWAY_DAMP = 0.45;
+  let swayX = 0;
+  let swayXV = 0;
+  let swayZ = 0;
+  let swayZV = 0;
+  let clock = 0;
 
   const sync = (): void => {
     const k = smoothstep(progress);
-    load.position.set(k * 2.4, k * 3.55, 0);
+    const y = k * 3.55;
+    // Turn about the slings' top, not the load's base: tip it, then slide it so that top stays put.
+    const arm = Math.max(0.5, SLING_TOP - y);
+    load.rotation.set(swayX, 0, swayZ);
+    load.position.set(k * 2.4 + arm * Math.sin(swayZ), y + arm * (2 - Math.cos(swayX) - Math.cos(swayZ)), -arm * Math.sin(swayX));
     blocker.setEnabled(!(lifted && progress >= 0.55));
   };
+  pb.on('freight:overhead_shift', (payload) => {
+    const raw = (payload as Partial<FreightOverheadShiftPayload> | null)?.strength;
+    const s = Math.max(0, Math.min(1, typeof raw === 'number' ? raw : 1));
+    if (s <= 0) return;
+    swayZV += 0.02 * s;
+    swayXV -= 0.008 * s;
+    const top = smoothstep(progress) * 3.55 + 0.18 + h + 0.08;
+    const x = smoothstep(progress) * 2.4;
+    dust.pool.emit(clock, { at: { x, y: top, z: 0 }, spread: { x: w * 0.42, y: 0.04, z: d * 0.46 }, count: Math.round(70 * s), vel: { x: 0.12, y: 0, z: 0 }, jitter: 0.3, ...MOTES, life: [3.2, 5.2] });
+    dust.pool.emit(clock, { at: { x, y: top, z: 0 }, spread: { x: w * 0.4, y: 0.03, z: d * 0.4 }, count: Math.round(5 * s), jitter: 0.1, ...PUFF });
+  });
 
   pb.on('freight:hoist', (payload) => {
     if (!payload || typeof payload !== 'object') return;
@@ -2565,13 +2937,29 @@ function freightHoistContainer(_p: PieceParams, _rng: Rng, m: Materials): PieceO
   pb.on('level:reset', () => {
     lifted = false;
     progress = 0;
+    swayX = swayXV = swayZ = swayZV = 0;
+    dust.pool.clear();
     sync();
   });
-  pb.tick((_t, dt) => {
+  pb.tick((t, dt) => {
+    clock = t;
+    dust.pool.update(t);
+    let moved = false;
+    if (swayX !== 0 || swayXV !== 0 || swayZ !== 0 || swayZV !== 0) {
+      const h = Math.min(dt, 0.1);
+      swayXV += (-SWAY_W * SWAY_W * swayX - SWAY_DAMP * swayXV) * h;
+      swayZV += (-SWAY_W * SWAY_W * swayZ - SWAY_DAMP * swayZV) * h;
+      swayX += swayXV * h;
+      swayZ += swayZV * h;
+      if (Math.abs(swayX) + Math.abs(swayZ) < 2e-5 && Math.abs(swayXV) + Math.abs(swayZV) < 2e-5) swayX = swayXV = swayZ = swayZV = 0;
+      moved = true;
+    }
     const goal = lifted ? 1 : 0;
-    if (Math.abs(progress - goal) < 1e-4) return;
-    progress = goal > progress ? Math.min(1, progress + dt / 2.6) : Math.max(0, progress - dt / 2.6);
-    sync();
+    if (Math.abs(progress - goal) >= 1e-4) {
+      progress = goal > progress ? Math.min(1, progress + dt / 2.6) : Math.max(0, progress - dt / 2.6);
+      moved = true;
+    }
+    if (moved) sync();
   });
 
   sync();

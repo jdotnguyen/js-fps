@@ -2,11 +2,6 @@
   {
     "id": "freight_storage_enter",
     "once": true,
-    "room": [
-      "freight_entry_hall",
-      "freight_hall",
-      "freight_exit_vestibule"
-    ],
     "trigger": { "event": "room:entered", "match": { "id": "freight_entry_hall" } },
     "steps": [
       {
@@ -30,6 +25,14 @@
     ],
     "trigger": { "event": "freight:sync" },
     "steps": [
+      {
+        "do": "if",
+        "flag": "freight_sweep",
+        "then": [
+          { "do": "setFlag", "flag": "freight_hoist_parked", "value": true },
+          { "do": "setFlag", "flag": "freight_sweep", "value": false }
+        ]
+      },
       {
         "do": "if",
         "flag": "freight_escaped",
@@ -96,10 +99,20 @@
     ]
   },
   {
+    "id": "freight_storage_call",
+    "room": "freight_hall",
+    "trigger": { "event": "freight:call" },
+    "steps": [
+      { "do": "say", "line": "freight_josh_call", "wait": false }
+    ]
+  },
+  {
     "id": "freight_storage_pa_denied",
     "room": "freight_hall",
     "trigger": { "event": "freight:pa_denied" },
     "steps": [
+      { "do": "stopLine", "line": "freight_josh_call" },
+      { "do": "wait", "s": 0.53 },
       { "do": "say", "line": "pa_freight_denied", "wait": false, "fixture": "pa_freight_hall" }
     ]
   },
@@ -108,10 +121,22 @@
     "room": "freight_hall",
     "trigger": { "event": "freight:cutscene1" },
     "steps": [
+      { "do": "stopLine", "line": "pa_freight_denied" },
       { "do": "spawn", "npc": "freight_sci_a", "kind": "freight_sci_a", "at": "anchor:freight_c1_sci_start" },
+      { "do": "wait", "s": 0.75 },
+      { "do": "say", "line": "freight_josh_recognize", "wait": false },
       { "do": "kill", "npc": "freight_sci_a", "kind": "freightAnkleDrag", "attacker": "stalker", "marks": { "out": "anchor:freight_c1_out", "grab": "anchor:freight_c1_grab", "yank": "anchor:freight_c1_yank" }, "wait": true },
       { "do": "despawn", "npc": "freight_sci_a" },
       { "do": "emit", "event": "freight:cutscene1_done" }
+    ]
+  },
+  {
+    "id": "freight_storage_reveal",
+    "room": "freight_hall",
+    "trigger": { "event": "freight:cutscene2" },
+    "steps": [
+      { "do": "setFlag", "flag": "freight_sweep", "value": true },
+      { "do": "stopLine", "line": "pa_freight_power_down" }
     ]
   },
   {
@@ -127,11 +152,9 @@
     "room": "freight_hall",
     "trigger": { "event": "freight:cutscene2_done" },
     "steps": [
-      { "do": "wait", "s": 0.3 },
+      { "do": "wait", "s": 0.68 },
       { "do": "say", "line": "freight_josh_unseen_01", "wait": true },
-      { "do": "emit", "event": "tutorial:hint", "payload": { "action": "crouch" } },
-      { "do": "wait", "s": 0.4 },
-      { "do": "say", "line": "freight_josh_release_01", "wait": true }
+      { "do": "emit", "event": "tutorial:hint", "payload": { "action": "crouch" } }
     ]
   },
   {
@@ -166,11 +189,18 @@
       },
       { "do": "setFlag", "flag": "freight_blackout", "value": true },
       { "do": "completeObjective", "id": "obj_freight_gate" },
-      { "do": "setObjective", "id": "obj_freight_power" },
       { "do": "doorState", "id": "D_W2_freight", "state": "locked" },
       { "do": "doorState", "id": "D_freight_entry", "state": "jammed" },
       { "do": "doorPry", "id": "D_freight_entry", "open": 0.8, "s": 0 },
       { "do": "checkpoint", "id": "cp_freight_dark", "label": "Freight Storage · Blackout" }
+    ]
+  },
+  {
+    "id": "freight_storage_backup",
+    "room": "freight_hall",
+    "trigger": { "event": "freight:backup" },
+    "steps": [
+      { "do": "setObjective", "id": "obj_freight_power" }
     ]
   },
   {
@@ -179,6 +209,7 @@
     "trigger": { "event": "freight:state", "match": { "state": "power_restored", "silent": false } },
     "steps": [
       { "do": "setFlag", "flag": "freight_blackout", "value": true },
+      { "do": "setFlag", "flag": "freight_sweep", "value": false },
       { "do": "setFlag", "flag": "freight_hoist_parked", "value": true },
       { "do": "completeObjective", "id": "obj_freight_power" },
       { "do": "setObjective", "id": "obj_freight_release" }

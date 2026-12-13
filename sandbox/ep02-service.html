@@ -1,0 +1,43 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thalassa · W6 Service Corridor</title>
+  <style>
+    body { margin:0; background:#080e10; color:#f2eee3; font:14px system-ui,sans-serif; overflow:hidden }
+    canvas, img { position:fixed; inset:0; width:100%; height:100%; touch-action:none }
+    img { pointer-events:none; object-fit:contain; clip-path:inset(0 100% 0 0) }
+    aside,output { position:fixed; bottom:14px; left:14px; padding:12px 16px; background:#071419ea; border-left:3px solid #d5a74b; max-width:calc(100vw - 62px) }
+    section { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+    b { letter-spacing:.12em; font-size:12px; margin-right:7px; color:#efce8a }
+    select,button { font:inherit; color:inherit; padding:6px; border:1px solid #476068; background:#15282e; border-radius:3px; cursor:pointer }
+    button[aria-pressed=true] { background:#296359 }
+    input { vertical-align:middle; accent-color:#ebc780; width:100px }
+    small { display:block; margin-top:8px; color:#b5c9ce }
+    span { font-variant-numeric:tabular-nums; margin-left:12px }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <img alt="Approved service corridor painting" src="/assets/episodes/ep02/concept-art/service-corridor.png">
+  <output>Loading Service Corridor…</output>
+  <aside hidden>
+    <section>
+      <b>W6 / SERVICE</b>
+      <select id="view" aria-label="Camera"></select>
+      <select id="phase" aria-label="Story preview">
+        <option value="normal">Normal · Wing jump</option>
+        <option value="service" selected>Alarm · Josh</option>
+        <option value="release">After call · Josh</option>
+        <option value="jay">Return · Jay</option>
+      </select>
+      <button id="pause">Hold sweep</button><button id="grid">1 m grid</button>
+      <label>Painting <input type="range" value="0" aria-label="Painting comparison"></label>
+    </section>
+    <small>WASD walk · Drag to look · 1–9 view · B normal / alarm · Space hold sweep · G grid · H hide<span></span></small>
+  </aside>
+  <script type="module" src="/src/sandbox/ep02/service/main.ts"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
+import { NPC_ANIMS } from '../ai/npcActor.ts';
 import { SAMPLE_URLS } from '../audio/sounds/index.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import type { LevelData } from '../data/types/level.ts';
@@ -79,17 +80,15 @@ test('the trails, the fire and the scorch are props shown by the story\'s flags,
   }
 });
 
-test('the lobby trigger spans the spine north of the vault doors\' middle, 4.5 m or more from the lobby door', () => {
-  const trig = (room('W2').triggers ?? []).find((t) => t.id === 'wing_lobby_approach')!;
-  assert.equal(trig.emit, 'wing:lobby_approach');
-  assert.ok(trig.box[0][0] <= 82.35 && trig.box[1][0] >= 89.65, 'wall to wall');
-  assert.ok(trig.box[0][2] - 52 >= 3.5, 'well south of the door');
+test('the release objective and jumps resolve to their own side of the lobby door', () => {
+  const release = anchorList.find((a) => 'anchor:' + a.id === objectives['obj_wing_trail'].target)!;
+  assert.equal(release.room, 'W2');
   for (const [id, r] of [['josh_breach_jump', 'W3'], ['josh_trails_jump', 'W2'], ['guard_lobby', 'W1'], ['wing_fire_core', 'W1']] as const) {
     const a = anchorList.find((x) => x.id === id)!;
     assert.equal(a.room, r, id);
   }
   const jump = anchorList.find((x) => x.id === 'josh_trails_jump')!;
-  assert.ok(jump.pos[2] > trig.box[1][2], 'the trails jump lands south of the trigger');
+  assert.ok(jump.pos[2] > release.pos[2], 'the trails jump lands south of the release');
   assert.ok(String(objectives['obj_wing_freight'].target) === 'door:D_W2_freight');
   assert.equal(objectives['obj_wing_freight'].completeOn.match.id, 'freight_entry_hall');
 });
@@ -155,9 +154,14 @@ const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, second
 
 const says = (t: ReturnType<typeof makeHost>): string[] => t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
 
+/** An `fx:debris` burst as a scene emits it. */
+type Debris = { x: number; y: number; z: number; dx: number; dy: number; dz: number; count?: number; speed?: number; embers?: boolean };
+
 test('headless: the alarm, the hiding and the fire, in order, each ending at its checkpoint', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
+  const debris: Debris[] = [];
+  t.host.events.on('fx:debris', (p) => void debris.push(p as Debris));
   Object.assign(t.host.flags, { wing_batch47_done: true, wing_vaults_stopped: true });
   t.host.flags['obj:obj_wing_vault_wait'] = 'active';
   t.host.events.emit('wing:vaults_waiting', {});
@@ -171,7 +175,7 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   await settle(m, t, 40);
   assert.ok(!m.isRunning('wing_breach_alarm'));
   assert.deepEqual(says(t), [
-    'wing_pruitt_readings', 'wing_kerrigan_check', 'wing_pruitt_hatch', 'wing_kerrigan_cut', 'wing_pruitt_empty', 'wing_pruitt_scream',
+    'wing_pruitt_readings', 'wing_kerrigan_check', 'wing_pruitt_hatch', 'wing_kerrigan_cut', 'wing_pruitt_empty', 'wing_kerrigan_cycle', 'wing_pruitt_release',
     'wing_kerrigan_theo_call', 'wing_pa_breach', 'wing_josh_what', 'wing_kerrigan_lab',
   ]);
   // Each guard goes east through the vault observation room to the keeper's hatch, which locks behind him, and is gone
@@ -200,8 +204,31 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('checkpoint cp_wing_breach', 'npc despawn kerrigan');
   assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'npc despawn kerrigan');
   assert.equal(t.control.state.move, 'free');
+  // Theo dies on the radio: after his request the juggernaut slams the vault in the spine itself and the ceiling sheds round
+  // the vault, before Kerrigan calls after him. The spine still stands.
+  order('say wing_pruitt_release', 'sfx stairwellBreachBoom');
+  order('sfx stairwellBreachBoom', 'say wing_kerrigan_theo_call');
+  const vault = anchorList.find((a) => a.id === 'vault_desk')!;
+  const alarmDebris = debris.splice(0);
+  assert.ok(alarmDebris.length >= 2, 'debris falls at the slam');
+  for (const d of alarmDebris) {
+    assert.ok(d.dy < 0 && d.embers === false, 'crumbling down from the ceiling');
+    assert.ok(Math.hypot(d.x - vault.pos[0], d.z - vault.pos[2]) < 6, `around the vault (${d.x}, ${d.z})`);
+  }
+  assert.equal(t.host.flags['wing_spine_wrecked'], undefined, 'the spine stands through the alarm');
 
-  // Into the synthesis lab.
+  // Into the synthesis lab. Note whether the spine is down when the juggernaut breaks out and when it reaches the lobby.
+  const wreckedAt: Record<string, unknown> = {};
+  const setDoor = t.host.setDoor!;
+  t.host.setDoor = (id, state) => {
+    if (id === 'D_W1_W2' && state === 'open') wreckedAt['lobby'] = t.host.flags['wing_spine_wrecked'];
+    return setDoor(id, state);
+  };
+  const pryDoor = t.host.pryDoor!;
+  t.host.pryDoor = (id, open, s) => {
+    if (id === 'D_W2_W5b') wreckedAt['pry'] = t.host.flags['wing_spine_wrecked'];
+    return pryDoor(id, open, s);
+  };
   t.log.length = 0;
   t.host.events.emit('room:entered', { id: 'W4' });
   assert.ok(!m.isRunning('wing_breach_hide'), 'only the lab');
@@ -215,15 +242,22 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   assert.equal(t.control.state.move, 'free', 'he hides of his own accord');
   await settle(m, t, 2);
   assert.equal(t.host.flags['wing_trails'], undefined, 'no trails while it is still out there');
+  await settle(m, t, 10);
+  assert.ok(t.log.includes('emit wing:take_cover'));
+  assert.equal(t.host.flags['wing_office_dead'], undefined);
+  t.host.events.emit('wing:covered', {});
+  await settle(m, t, 4);
+  assert.equal(t.host.flags['obj:obj_wing_stay'], 'done');
+  assert.equal(t.host.flags['wing_office_dead'], undefined);
+  t.host.events.emit('wing:clear', {});
   await settle(m, t, 60);
   assert.ok(!m.isRunning('wing_breach_hide'));
   assert.deepEqual(says(t), [
-    'wing_petrakis_vent', 'wing_hartley_scream', 'wing_petrakis_scream', 'wing_petrakis_cut',
-    'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_kerrigan_radio_gone', 'wing_heins_override',
+    'wing_petrakis_vent', 'wing_hartley_owen', 'wing_petrakis_above', 'wing_hartley_scream', 'wing_petrakis_scream',
+    'wing_neil_radio_hurt', 'wing_josh_radio_neil', 'wing_neil_radio_freight', 'wing_josh_promise', 'wing_kerrigan_radio_gone', 'wing_heins_override',
   ]);
-  // Heins opens the lab over the radio, then it unlocks (ep02-audit-audio-vo D3); the throw is the juggernaut's louder roar.
+  // Heins opens the lab over the radio, then it unlocks (ep02-audit-audio-vo D3).
   order('say wing_heins_override', 'door D_W2_W3 closed');
-  order('sfx r16MonsterRoarBlackout', 'throw spine_cart_a');
   order('pry D_W2_W5a 0.32', 'say wing_petrakis_vent');
   order('door D_W2_W3 locked', 'sfx freightCageSmash');
   order('sfx freightCageSmash', 'sfx ductBang');
@@ -231,18 +265,26 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('pry D_W2_W5a 0.32', 'emit door:rattle');
   order('emit door:rattle', 'sfx stalkerSniff');
   order('sfx stalkerSniff', 'sfx ductBang');
-  // The carts go as the juggernaut comes out, up the spine and in view of the lab door (ep02-breach-hide-polish D4).
-  order('pry D_W2_W5b 0.55', 'throw spine_cart_a');
-  order('throw spine_cart_a', 'sfx propCartCrash');
-  order('sfx propCartCrash', 'sfx propThud');
-  order('throw spine_transfer_cart', 'sfx propThud');
-  order('throw spine_cart_b', 'door D_W1_W2 open');
-  for (const id of ['spine_cart_a', 'spine_cart_b', 'spine_transfer_cart', 'spine_case_a', 'spine_case_b']) {
-    assert.equal(t.log.filter((l) => l === `throw ${id}`).length, 1, id);
-  }
-  // The stalker goes through the ducts over the lab and drops into the offices: the analysts die unseen, next door.
+  // As the juggernaut breaks out the spine fails behind it, one collapse after another: first in front of the lab window,
+  // then north past the vaults to the lobby. Nothing is thrown; the fallen pieces show from the first collapse.
+  assert.ok(!t.log.some((l) => l.startsWith('throw ') || l.startsWith('place ')), 'no props thrown');
+  order('pry D_W2_W5b 0.55', 'sfx freightRackCollapse');
+  order('sfx freightRackCollapse', 'door D_W1_W2 open');
+  assert.equal(wreckedAt['pry'], undefined, 'the spine stands as the juggernaut breaks out');
+  assert.equal(wreckedAt['lobby'], true, 'and is down before the lobby door goes');
+  assert.equal(t.host.flags['wing_spine_wrecked'], true);
+  const hideDebris = debris.splice(0);
+  assert.ok(hideDebris.length >= 4, 'collapse after collapse');
+  assert.ok(hideDebris[0]!.z >= 76, `it starts in the south, in view of the lab (z ${hideDebris[0]!.z})`);
+  for (let i = 1; i < hideDebris.length; i++) assert.ok(hideDebris[i]!.z < hideDebris[i - 1]!.z, `each further north (${hideDebris[i]!.z})`);
+  assert.ok(hideDebris.at(-1)!.z <= 58, `and ends by the lobby (z ${hideDebris.at(-1)!.z})`);
+  assert.ok(hideDebris.every((d) => d.dy < 0 && d.embers === false), 'falling structure, no embers');
+  // The stalker goes through the ducts over the lab and drops into the offices: the analysts die unseen, next door, and
+  // its shriek ends it as the last cry fades.
   order('sfx ductBang', 'say wing_petrakis_vent');
-  order('say wing_petrakis_cut', 'npc despawn hartley');
+  order('say wing_petrakis_scream', 'sfx stalkerAlertShriek');
+  order('sfx stalkerAlertShriek', 'npc despawn hartley');
+  order('say wing_petrakis_scream', 'npc despawn hartley');
   order('npc despawn petrakis', 'npc spawn petrakis_body');
   assert.ok(t.log.includes('npc spawn hartley_body'));
   assert.equal(t.host.flags['wing_office_dead'], true);
@@ -265,7 +307,7 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   await settle(m, t, 15);
   assert.ok(!m.isRunning('wing_lobby_fire'));
   assert.equal(t.host.flags['wing_fire'], true);
-  assert.deepEqual(says(t), ['wing_pa_fire', 'wing_josh_fire']);
+  assert.deepEqual(says(t), ['wing_josh_fire', 'wing_pa_fire']);
   order('sfx wingFireIgnite', 'door D_W1_W2 sealed');
   order('door D_W1_W2 sealed', 'say wing_pa_fire');
   assert.ok(t.log.includes('light W1 fire #ff7a2a'));
@@ -279,7 +321,7 @@ test('headless: the alarm, the hiding and the fire, in order, each ending at its
   order('sfx wingFireIgnite', 'fog W1 1 20');
   order('emit fire:ignite', 'fog W1 1 20');
   assert.equal(t.host.flags['obj:obj_wing_freight'], 'active');
-  assert.equal(t.log.filter((l) => !l.startsWith('emit ')).at(-1), 'checkpoint cp_wing_fire');
+  order('checkpoint cp_wing_fire', 'say wing_pa_fire');
   assert.equal(t.control.state.move, 'free');
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.filter((l) => l.startsWith('warn')).join('\n'));
 });
@@ -335,36 +377,116 @@ test('headless: a load at each checkpoint puts the wing back as it was', async (
   assert.ok(!c.includes('emit fire:ignite'), 'a load shows the fires at full, with no ignition');
   const jay = await restore({ ...breach, wing_hid: true, wing_trails: true, wing_fire: true, wing_josh_dead: true, act_jay: true });
   assert.ok(jay.includes('light W1 failing #6a4a36'), 'burnt out for Jay');
-  // The thrown carts and cases lie at rest, silently, from the trails on, into Jay's act (ep02-breach-hide-polish D4).
-  const spine = ['spine_cart_a', 'spine_cart_b', 'spine_transfer_cart', 'spine_case_a', 'spine_case_b'];
-  for (const loaded of [b, c, jay]) for (const id of spine) assert.ok(loaded.includes(`place ${id}`), `${id} laid out`);
-  for (const loaded of [b, c, jay]) assert.ok(!loaded.some((l) => l.startsWith('throw ') || l.startsWith('sfx ')), 'nothing thrown or heard on a load');
-  assert.ok(!a.some((l) => l.startsWith('place ')), 'upright before the hiding');
+  // The wrecked spine is shown by its flag on a load: nothing falls, sparks, is thrown or is heard again.
+  for (const loaded of [a, b, c, jay]) {
+    assert.ok(!loaded.some((l) => l.startsWith('throw ') || l.startsWith('place ') || l.startsWith('sfx ') || l === 'emit fx:debris' || l === 'emit light:sparks'), 'nothing falls or is heard on a load');
+  }
   assert.ok(!jay.some((l) => l.startsWith('door D_W1_W2')), 'the fire door left as the jump put it');
 });
 
-test('the analysts take cover behind their desks at the breach PA, and a load before their deaths puts them back in cover (ep02-wing-pacing D7)', async () => {
-  // At the PA: in one parallel with the announcement, each analyst braces, then hurries to cover and cowers there.
+test('headless: the wrecked spine holds from the collapse on, through the fire and into Jay\'s act; a load before it stands the spine up', async () => {
+  const loadFlags = async (flags: Record<string, boolean>): Promise<Flags> => {
+    const t = makeHost();
+    const m = new SequenceManager(t.host, defs);
+    Object.assign(t.host.flags, flags);
+    // Twice, as after a death restart.
+    for (let i = 0; i < 2; i++) {
+      t.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+      await settle(m, t, 0.5);
+    }
+    return t.host.flags;
+  };
+  const breach = { wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true };
+  assert.equal((await loadFlags(breach))['wing_spine_wrecked'], false, 'standing at the breach checkpoint');
+  assert.equal((await loadFlags({ ...breach, wing_spine_wrecked: true }))['wing_spine_wrecked'], false, 'a wreck left from a replayed hide is cleared');
+  const later = [
+    { wing_hid: true, wing_trails: true },
+    { wing_hid: true, wing_trails: true, wing_fire: true },
+    { wing_hid: true, wing_trails: true, wing_fire: true, wing_josh_dead: true, act_jay: true },
+  ];
+  for (const f of later) assert.equal((await loadFlags({ ...breach, ...f }))['wing_spine_wrecked'], true, JSON.stringify(f));
+});
+
+test('the spine fails inside W2, under its ceiling; nothing is thrown and no cart, case or cart anchor is named', () => {
+  const raw = readFileSync(new URL('../data/episodes/ep02/sequences/wing_breach.json', import.meta.url), 'utf8');
+  for (const gone of ['propThrow', 'spine_cart', 'spine_transfer_cart', 'spine_case_', 'wing_cart_impact', 'wing_case_impact', 'cartRattle', 'propCartCrash', 'propThud']) {
+    assert.ok(!raw.includes(gone), `${gone} is gone`);
+  }
+  const ceiling = (room('W2') as { height?: number }).height ?? 4.5;
+  for (const def of defs.filter((d) => d.id === 'wing_breach_alarm' || d.id === 'wing_breach_hide')) {
+    walk(def.steps, (s) => {
+      const points: Array<{ x: number; y: number; z: number }> = [];
+      if (s['do'] === 'emit' && (s['event'] === 'fx:debris' || s['event'] === 'light:sparks')) points.push(s['payload'] as { x: number; y: number; z: number });
+      if (Array.isArray(s['at'])) {
+        const [x, y, z] = s['at'] as [number, number, number];
+        points.push({ x, y, z });
+      }
+      for (const p of points) {
+        assert.ok(inRoom('W2', p.x, p.z), `${def.id}: ${String(s['do'])} at (${p.x}, ${p.z}) is in the spine`);
+        assert.ok(p.y > 0 && p.y < ceiling, `${def.id}: ${String(s['do'])} at height ${p.y} is under the ceiling`);
+      }
+    });
+  }
+  // The wreck's flag is set once, in the hide, and restored by the load.
+  const sets = (id: string): number => {
+    let n = 0;
+    walk(defs.find((d) => d.id === id)!.steps, (s) => void (s['do'] === 'setFlag' && s['flag'] === 'wing_spine_wrecked' && s['value'] === undefined && n++));
+    return n;
+  };
+  assert.equal(sets('wing_breach_hide'), 1);
+  assert.equal(sets('wing_breach_restore'), 1);
+  assert.equal(sets('wing_breach_alarm'), 0);
+});
+
+test('the office warning is for the return trip and cover is available while Kerrigan is still running', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  const pass = () => t.host.events.emit('trigger:fired', { id: 'wing_office_alarm', event: 'wing:office_alarm', once: false });
+  pass();
+  assert.ok(!m.isRunning('wing_office_alarm'));
+  Object.assign(t.host.flags, { wing_breach: true, 'obj:obj_wing_hide': 'active' });
+  t.host.npc = action => action === 'npcMoveTo' ? new Promise<void>(() => {}) : undefined;
+  t.host.events.emit('wing:kerrigan_leaves', {});
+  pass();
+  await settle(m, t, 2);
+  assert.deepEqual(says(t), ['wing_hartley_lock', 'wing_petrakis_both', 'wing_hartley_lab']);
+  pass();
+  t.host.events.emit('room:entered', { id: 'W3' });
+  await settle(m, t, 5);
+  assert.ok(m.isRunning('wing_kerrigan_leaves'));
+  assert.equal(t.host.flags['obj:obj_wing_stay'], 'active');
+  assert.ok(t.log.includes('emit wing:take_cover'));
+  assert.equal(says(t).length, 3);
+});
+
+test('Theo finishes his last call before the impact, even for a long take', async () => {
+  const t = makeHost();
+  t.host.flags['wing_vaults_stopped'] = true;
+  const m = new SequenceManager(t.host, defs);
+  t.host.events.emit('wing:vaults_waiting', {});
+  for (let i = 0; i < 400 && !t.log.includes('say wing_pruitt_release'); i++) await settle(m, t, 0.1);
+  assert.ok(t.log.includes('say wing_pruitt_release'));
+  m.update(8);
+  assert.ok(!t.log.includes('sfx stairwellBreachBoom'));
+  await settle(m, t, 2);
+  assert.ok(t.log.includes('sfx stairwellBreachBoom'));
+});
+
+test('Kerrigan drops into plain idle before each radio call, so the talk gestures play on free arms', () => {
   const alarm = defs.find((d) => d.id === 'wing_breach_alarm')!;
-  const pa = alarm.steps.find((s) => isParallel(s) && s.parallel.some((c) => !isParallel(c) && c.do === 'say' && c['line'] === 'wing_pa_breach'));
-  assert.ok(pa && isParallel(pa), 'the PA plays in a parallel');
-  const legs: Record<string, Array<Record<string, unknown>>> = {};
-  for (const branch of pa.parallel) {
-    const steps: Array<Record<string, unknown>> = [];
-    walk([branch], (s) => steps.push(s));
-    const npc = steps.find((s) => typeof s['npc'] === 'string')?.['npc'];
-    if (typeof npc === 'string') legs[npc] = steps.filter((s) => s['npc'] === npc);
+  const flat: Array<Record<string, unknown>> = [];
+  walk(alarm.steps, (s) => flat.push(s));
+  for (const line of ['wing_pruitt_hatch', 'wing_kerrigan_theo_call']) {
+    const say = flat.findIndex((s) => s['do'] === 'say' && s['line'] === line);
+    const stance = flat[say - 1]!;
+    assert.ok(stance['do'] === 'npcAnim' && stance['npc'] === 'kerrigan', `Kerrigan takes his stance just before ${line}`);
+    // A known anim that sets plain idle as his base pose (hold 0), clearing any ambient gesture.
+    assert.equal(NPC_ANIMS[String(stance['anim'])]?.pose, 'idle');
+    assert.equal(NPC_ANIMS[String(stance['anim'])]?.hold, 0);
   }
-  for (const [npc, pose] of [['hartley', 'cowerDesk_0'], ['petrakis', 'cowerDesk_1']] as const) {
-    const leg = legs[npc] ?? [];
-    assert.deepEqual(leg.map((s) => s['do']), ['npcAnim', 'npcMoveTo'], `${npc} braces, then moves`);
-    assert.equal(leg[0]!['anim'], 'panic_brace');
-    assert.equal(leg[1]!['to'], `anchor:${npc}_cover`);
-    assert.ok((leg[1]!['speed'] as number) >= 2.5, `${npc} hurries`);
-    assert.equal(leg[1]!['settle'], pose);
-    assert.ok(!leg[1]!['wait'], 'the scene does not wait on the walk');
-  }
-  // A load during the breach puts them straight into cover; after their deaths, only their bodies.
+});
+
+test('a restore places both surviving analysts and never revives the dead', async () => {
   const loads = async (flags: Record<string, boolean>): Promise<string[]> => {
     const t = makeHost();
     const seen: string[] = [];
@@ -377,16 +499,19 @@ test('the analysts take cover behind their desks at the breach PA, and a load be
   };
   const breach = { wing_vaults_stopped: true, wing_vaults_done: true, wing_breach: true };
   const during = await loads(breach);
-  assert.ok(during.includes('npcMoveTo petrakis anchor:petrakis_cover cowerDesk_1 instant'));
-  assert.ok(during.includes('npcMoveTo hartley anchor:hartley_cover cowerDesk_0 instant'));
+  for (const id of ['petrakis', 'hartley']) {
+    assert.ok(during.some((s) => s.startsWith('npcMoveTo ' + id + ' ') && s.endsWith('instant')));
+  }
   const after = await loads({ ...breach, wing_hid: true, wing_office_dead: true });
-  assert.ok(!after.some((l) => l.includes('_cover')), 'the dead are not put in cover');
+  assert.ok(!after.some((l) => /^npcMoveTo (hartley|petrakis) /.test(l)), 'the dead are not put in cover');
 });
 
 test('the guards jog east to the keeper\'s hatch, unlocked, and Josh is never locked (ep02-wing-pacing D5, ep02-breach-hide-polish D1)', () => {
   const alarm = defs.find((d) => d.id === 'wing_breach_alarm')!;
   const flat: Array<Record<string, unknown>> = [];
   walk(alarm.steps, (s) => flat.push(s));
+  assert.equal(flat.at(-1)?.['event'], 'wing:kerrigan_leaves');
+  walk(defs.find((d) => d.id === 'wing_kerrigan_leaves')!.steps, (s) => flat.push(s));
   const at = (pred: (s: Record<string, unknown>) => boolean): number => flat.findIndex(pred);
   const say = (line: string): number => at((s) => s['do'] === 'say' && s['line'] === line);
   // The beeps put the W2 telemetry screen in a fault, and the screen exists with that id.
@@ -428,9 +553,9 @@ test('the guards jog east to the keeper\'s hatch, unlocked, and Josh is never lo
   assert.ok(!flat.slice(order + 1).some((s) => s['do'] === 'say'), 'no line after his order');
   const kLegs = flat.slice(kStart).filter((s) => s['do'] === 'npcMoveTo');
   assert.equal(kLegs[0]!['via'], 'guard_east');
-  // The PA plays in a parallel with the analysts' cover, between the scream and Kerrigan's order.
+  // The PA plays in a parallel with the analysts' cover, between the request and Kerrigan's order.
   const pa = flat.findIndex((s) => s['line'] === 'wing_pa_breach');
-  assert.ok(pa > say('wing_pruitt_scream') && pa < order);
+  assert.ok(pa > say('wing_pruitt_release') && pa < order);
 });
 
 // research-wing spec, "The keeper door is blocked to Josh while it stands open" (openspec ep02-breach-hide-polish D1).
@@ -459,7 +584,7 @@ test('headless: the player-only keeper wall stands whenever D_W5c_keeper is open
   t.host.events.emit('wing:vaults_waiting', {});
   t.host.events.emit('document:read', { id: 'wing_vault_signin' });
   let openFrames = 0;
-  for (let i = 0; i < 900 && m.isRunning('wing_breach_alarm'); i++) {
+  for (let i = 0; i < 900 && (m.isRunning('wing_breach_alarm') || m.isRunning('wing_kerrigan_leaves')); i++) {
     while (t.speech.length) t.speech.shift()!();
     for (const l of legs.splice(0)) {
       if (--l.left > 0) legs.push(l);
@@ -502,7 +627,7 @@ test('a load between the desk smash and the fire puts the lobby light back to fl
   assert.ok(!fire.includes('light W1 flicker none'), 'the fire takes over');
 });
 
-test('the lobby fire never locks or turns Josh; the door seals 0.6 s after ignition, then the PA, then freight (ep02-wing-pacing D9)', () => {
+test('the lobby fire never locks or turns Josh; the release takes effect before the PA (ep02-wing-pacing D9)', () => {
   const fire = defs.find((d) => d.id === 'wing_lobby_fire')!;
   const flat: Array<Record<string, unknown>> = [];
   walk(fire.steps, (s) => flat.push(s));
@@ -521,7 +646,7 @@ test('the lobby fire never locks or turns Josh; the door seals 0.6 s after ignit
     const i = flat.findIndex((s) => s['do'] === what || s['event'] === what);
     assert.ok(i > 0 && i < seal, `${what} before the seal`);
   }
-  assert.ok(seal > ignite && pa > seal && josh > pa && freight > josh, 'ignite, seal, PA, Josh, freight');
+  assert.ok(seal > ignite && freight > seal && josh > freight && pa > josh, 'unlock before dialogue');
   assert.ok(flat.some((s) => s['do'] === 'completeObjective' && s['id'] === 'obj_wing_trail'));
 });
 

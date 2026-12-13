@@ -1,5 +1,5 @@
 /**
- * The Security Room on stage (openspec ep02-ending-and-credits D1, D8): the office and the hallway set off-frame, both
+ * The Security Room on stage (openspec ep02-ending-and-credits D1, D8): adjoining Upper Deck rooms U05 and U04,
  * built from the level kit's pieces in the station's finishes; the dressing and the dim lights; Priya, the `priya` cast
  * body with the look of Episode 1's CAM 04 stinger (fully turned, her standing slump, her own walk); and the monitor's
  * feed, a second camera in the same scene rendered through the camera-feeds CCTV look at 10 fps and 320x180.
@@ -20,8 +20,11 @@ import { CameraFeeds, FEED_FPS, FEED_SIZE, type Feed, type FeedDraw } from '../r
 import type { Materials } from '../render/materials.ts';
 import type { KitRegistry } from '../world/registry.ts';
 import { buildShell } from '../world/shell.ts';
-import { CELL, type PieceOutput } from '../world/kit/types.ts';
+import { CELL, type PieceOutput, type PieceParams } from '../world/kit/types.ts';
+import { SECURITY_OFFICE_PROPS } from '../world/kit/securityOffice.ts';
 import type { SecurityRoomData } from './securityRoomData.ts';
+import { securityArchitecture } from './securityRoomArchitecture.ts';
+import { connectBank, watchDesk } from './securityRoomFittings.ts';
 import type { ShotSample } from './securityRoomTimeline.ts';
 
 const NO_GORE = {} as GoreSystem;
@@ -61,8 +64,10 @@ export class SecurityRoomStage {
   private readonly aim = new THREE.Vector3();
   private readonly ticks: Array<(t: number, dt: number) => void> = [];
   private readonly lights: THREE.Light[] = [];
+  private bank: THREE.Group | null = null;
+  private readonly architecture: ReturnType<typeof securityArchitecture>;
   private time = 0;
-  /** Which set she was last put in: moving her to the other is a jump, not a walk. */
+  /** Each side of the credits cut begins a new walk. */
   private placed: ShotSample['priya']['where'] | null = null;
   private readonly forward = new THREE.Vector3();
   /** The CCTV feed is live: the shot is seen through it. */
@@ -75,6 +80,11 @@ export class SecurityRoomStage {
     this.data = data;
     this.scene.background = new THREE.Color(0x000000);
     const rng = new Rng('security room');
+    // Reuse the R07 metalwork locally without loading another episode's registry.
+    const create = (id: string, params: PieceParams, seed: Rng): PieceOutput => {
+      const piece = SECURITY_OFFICE_PROPS.find((p) => p.id === id);
+      return piece ? piece.generate(params, seed, assets.materials) : assets.registry.create(id, params, seed, assets.materials);
+    };
     const add = (out: PieceOutput, matrix: THREE.Matrix4): void => {
       out.object.applyMatrix4(matrix);
       this.scene.add(out.object);
@@ -84,17 +94,31 @@ export class SecurityRoomStage {
       for (const piece of buildShell(room.layout, new Set())) {
         for (const cell of piece.cells ?? (piece.cell ? [piece.cell] : [])) {
           const params = { height: room.height, area: room.palette, ...(piece.params ?? {}) };
-          const out = assets.registry.create(piece.kit, params, rng.fork(`${room.id}:${piece.kit}:${cell.join(',')}`), assets.materials);
+          const out = create(piece.kit, params, rng.fork(`${room.id}:${piece.kit}:${cell.join(',')}`));
           add(out, new THREE.Matrix4().makeRotationY(deg(piece.rot ?? 0)).setPosition(cell[0] * CELL, 0, cell[2] * CELL));
         }
       }
     }
     for (const prop of data.dressing) {
+      const placement = new THREE.Matrix4().makeRotationY(deg(prop.rot ?? 0)).setPosition(...prop.pos);
       const room = data.rooms.find((r) => r.layout.cells.some(([x, z]) => Math.abs(prop.pos[0] - x * CELL) <= CELL / 2 && Math.abs(prop.pos[2] - z * CELL) <= CELL / 2));
       const params = { ceiling: (room?.height ?? 3.2) - prop.pos[1], ...(room ? { area: room.palette } : {}), ...(prop.params ?? {}) };
-      const out = assets.registry.create(prop.kit, params, rng.fork(`${prop.kit}:${prop.pos.join(',')}`), assets.materials);
-      add(out, new THREE.Matrix4().makeRotationY(deg(prop.rot ?? 0)).setPosition(...prop.pos));
+      if (prop.kit === 'security_monitor') {
+        const desk = watchDesk(assets.materials, data.feed.monitor);
+        desk.applyMatrix4(placement);
+        this.scene.add(desk);
+        continue;
+      }
+      const out = create(prop.kit, params, rng.fork(`${prop.kit}:${prop.pos.join(',')}`));
+      if (prop.kit === 'cctv_wall') {
+        this.bank = connectBank(out.object, String(prop.params?.id));
+        delete out.tick;
+      }
+      add(out, placement);
     }
+    this.architecture = securityArchitecture(data, assets.materials, rng);
+    this.scene.add(this.architecture.group);
+    this.ticks.push(this.architecture.tick);
     this.addLights();
 
     const ctx: HumanoidContext = {
@@ -121,7 +145,22 @@ export class SecurityRoomStage {
     this.camera.lookAt(...c.lookAt);
     this.camera.updateProjectionMatrix();
 
-    this.feeds = new CameraFeeds({ root: this.scene, draw });
+    // CAM 03 sees her enter. The empty hallway image on the desk belongs to
+    // the preceding instant, even while she is still crossing its threshold.
+    this.feeds = new CameraFeeds({ root: this.scene, draw: {
+      scene: (feed, camera) => {
+        const actor = this.priya.group;
+        const visible = actor.visible;
+        if (this.placed === 'office' && feed.id !== CCTV_FEED) actor.visible = false;
+        try {
+          draw.scene(feed, camera);
+        } finally {
+          actor.visible = visible;
+        }
+      },
+      look: (feed, time) => draw.look(feed, time),
+    } });
+    this.bankViews();
     const f = data.feed;
     this.feeds.apply(f.monitor, {
       state: 'live',
@@ -134,6 +173,12 @@ export class SecurityRoomStage {
       size: { w: FEED_SIZE.w, h: FEED_SIZE.h },
       look: 'monitor',
     });
+    // The desk practical sits directly in front of the feed. Matte black under the
+    // phosphor keeps the reflected point source off Priya during the screen cut-in.
+    const phosphor = this.feeds.get(f.monitor)!.screen;
+    phosphor.roughness = 0.95;
+    phosphor.metalness = 1;
+    phosphor.emissiveIntensity = 1;
     // The corner's view through the office's camera: off (nothing rendered) until a shot asks for it.
     const cctv = data.midRoll.cctv;
     if (cctv) {
@@ -159,7 +204,35 @@ export class SecurityRoomStage {
     }
   }
 
-  /** The dim red emergency lamp, the monitors' glow, a trace of fill, and the hallway's ceiling lights. */
+  /** Low-rate guard cameras in U04. Two feeds have lost signal.
+   * All six are hidden (and do no work) outside the wide shots. */
+  private bankViews(): void {
+    const bank = this.data.dressing.find((p) => p.kit === 'cctv_wall');
+    if (!bank) return;
+    const down = String(bank.params?.['static'] ?? '').split('|');
+    const views = [
+      [6.75, 2.46, 5.14, 8.85, 0.68, 0.37],
+      [9.32, 2.33, -5.2, 7.66, 0.64, 0.52],
+      [8.79, 2.63, 3.83, 6.71, 0.85, -0.88],
+      [6.89, 1.65, -2.66, 6.66, 1.16, 2.34],
+      [9.19, 2.67, 0.99, 8.26, 0.42, -1.59],
+      [9.37, 2.44, -1.85, 8.11, 0.46, 3.16],
+    ] as const;
+    for (const [i, [x, y, z, tx, ty, tz]] of views.entries()) {
+      const id = `security-bank-${i}`;
+      const lost = down.includes(String(i));
+      this.feeds.apply(id, {
+        state: lost ? 'static' : 'live', from: { x, y, z }, lookAt: { x: tx, y: ty, z: tz },
+        fullscreen: false, label: '', fov: 56, fps: lost ? 5 : 1.5, size: { w: 160, h: 112 }, look: 'monitor',
+      });
+      const material = this.feeds.get(id)!.screen;
+      material.roughness = 0.78;
+      material.metalness = 1;
+      material.emissiveIntensity = lost ? 0.058 : 1;
+    }
+  }
+
+  /** The articulated desk lamp and CRTs stay on after the room circuit drops. */
   private addLights(): void {
     const l = this.data.lights;
     const point = (spec: { pos: readonly number[]; color: string; candela: number }, distance: number): void => {
@@ -168,10 +241,21 @@ export class SecurityRoomStage {
       this.lights.push(light);
       this.scene.add(light);
     };
-    point(l.emergency, 9);
-    point(l.monitors, 5);
-    for (const h of l.hall) point(h, 10);
-    const fill = new THREE.HemisphereLight(0x8090a0, 0x101010, l.ambient);
+    const desk = l.desk;
+    const lamp = new THREE.SpotLight(desk.color, desk.candela, 1.65, 0.84, 0.69, 2);
+    lamp.position.fromArray(desk.pos);
+    lamp.target.position.fromArray(desk.aim);
+    this.scene.add(lamp, lamp.target);
+    this.lights.push(lamp);
+    // A short bounce off the desktop, below the shade. No overhead light.
+    point({ pos: [desk.pos[0], desk.pos[1] - 0.19, desk.pos[2]], color: desk.color, candela: desk.candela * 0.054 }, 1.05);
+    point(l.monitors, 1.55);
+    const bank = this.data.dressing.find((p) => p.kit === 'cctv_wall');
+    if (bank) point({ pos: [bank.pos[0] - 0.36, 1.46, bank.pos[2] + 1.13], color: '#98caca', candela: 0.52 }, 3.45);
+    // Leave the middle of the spine dark. The skirt emerges from the noise
+    // between the two end fixtures before Priya walks into the near pool.
+    for (const h of l.hall) point(h, 7);
+    const fill = new THREE.HemisphereLight(0x8090a0, 0x17171b, l.ambient);
     this.lights.push(fill);
     this.scene.add(fill);
   }
@@ -179,6 +263,7 @@ export class SecurityRoomStage {
   /** Pose the shot: the camera, and Priya where the timeline has her. */
   apply(sample: ShotSample, dt: number): void {
     const cam = sample.camera;
+    if (this.bank) this.bank.visible = cam.screen === undefined && (cam.from[1] > 1.3 || sample.cctv === true);
     if (cam.screen !== undefined) {
       this.camera.position.copy(this.screen.centre).addScaledVector(this.screen.normal, cam.screen);
       this.camera.lookAt(this.screen.centre);
@@ -191,9 +276,10 @@ export class SecurityRoomStage {
       this.camera.updateProjectionMatrix();
     }
     const p = sample.priya;
+    this.architecture.enter(p.where === 'office');
     const body = this.priya;
     if (p.where !== this.placed) {
-      // Into the other set: a jump with planted feet reset, never a walk across the map.
+      // Reset planted feet after the time jump across the credits.
       body.group.position.fromArray(p.at);
       body.setHeading(p.heading);
       this.placed = p.where;
