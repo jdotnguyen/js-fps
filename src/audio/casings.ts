@@ -141,7 +141,7 @@ export function resolveCasingLanding(ej: CasingEjection, world: CasingWorld, see
 
 /**
  * Jay's guns eject (in-world-audio: Spent casings land after the gun ejects them): brass on every pistol and rifle shot, and a
- * hull when the shotgun's bolt cycles after a shot (its `eject` cue), so an eject with nothing fired drops nothing. A dry
+ * hull when the shotgun pumps after a shot (its `eject` cue), so an eject with nothing fired drops nothing. A dry
  * fire or a shell inserted during a reload ejects nothing. Calls `eject` only, and emits nothing on the bus, so a casing never reaches
  * infected hearing. Returns the unsubscribe.
  */

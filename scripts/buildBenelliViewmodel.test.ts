@@ -6,16 +6,15 @@ import { NodeIO, type Document, type Mesh, type Node } from '@gltf-transform/cor
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer/meshopt_decoder.module.js';
 import * as THREE from 'three';
-import { CUES } from '../src/render/viewmodel/viewmodel.ts';
 
 /**
- * Jay's first-person shotgun as `scripts/build-benelli-viewmodel.mjs` writes it (benelli-viewmodel): the clips and gun bones
- * the viewmodel code names, Walk and Run left out, the author's licence, a size budget, and that the gun sits in the hands
+ * The retained Benelli as `scripts/build-benelli-viewmodel.mjs` writes it (benelli-viewmodel): the clips and gun bones
+ * in the original rig, Walk and Run left out, the author's licence, a size budget, and that the gun sits in the hands
  * in the rest pose, and that the per-shell loops cut from ReloadOne and ReloadOne2 repeat and hand over without a jump. Loaded as the Sketchfab file ships it, the gun is about 4.7 times too big and away from the hands; the
  * script rebuilds it from the author's FBX. The test reads the committed asset, since the sources live outside the repo.
  */
 
-const FILE = join(resolve(import.meta.dirname, '..'), 'public/assets/models/weapons/shotgun.glb');
+const FILE = join(resolve(import.meta.dirname, '..'), 'public/assets/models/weapons/benelli.glb');
 
 const load = async (): Promise<Document> => {
   await MeshoptDecoder.ready;
@@ -54,7 +53,7 @@ const boneAt = (doc: Document, name: string): THREE.Vector3 => {
   return new THREE.Vector3(...(n.getWorldTranslation() as [number, number, number]));
 };
 
-test('shotgun.glb: the clips and gun bones the viewmodel names, no movement clips, the author\'s licence', async () => {
+test('benelli.glb: the original clips and gun bones, no movement clips, the author\'s licence', async () => {
   const doc = await load();
   const clips = doc.getRoot().listAnimations().map((a) => a.getName());
   assert.deepEqual([...clips].sort(), ['Idle', 'ReloadFull', 'ReloadOne', 'ReloadOne2', 'ReloadOne2Loop', 'ReloadOneLoop', 'Shoot', 'ShootLast']);
@@ -69,13 +68,13 @@ test('shotgun.glb: the clips and gun bones the viewmodel names, no movement clip
   assert.ok(mb < 3.0, `${mb.toFixed(2)} MB`);
 });
 
-test('shotgun.glb: the arms are the pistol\'s sleeve and glove (one pair of hands)', async () => {
+test('benelli.glb: the arms are the pistol\'s sleeve and glove (one pair of hands)', async () => {
   const doc = await load();
   const mats = doc.getRoot().listMaterials().map((m) => m.getName());
   for (const m of ['sleeve_st6_generalist', 'glove_hardknuckle']) assert.ok(mats.includes(m), `material ${m}`);
 });
 
-test('shotgun.glb: the gun lies in the hands at rest, a little over a metre long', async () => {
+test('benelli.glb: the gun lies in the hands at rest, a little over a metre long', async () => {
   const doc = await load();
   const body = restBounds(doc, meshWith(doc, 'TTI_Benelli_M4')[0]!);
   const size = body.getSize(new THREE.Vector3());
@@ -130,15 +129,12 @@ const farthest = (a: Map<string, THREE.Vector3>, b: Map<string, THREE.Vector3>, 
   Math.max(...[...a].filter(([n]) => !skip.includes(n)).map(([n, p]) => p.distanceTo(b.get(n)!)));
 
 for (const clip of ['ReloadOne', 'ReloadOne2'] as const) {
-  test(`shotgun.glb: ${clip}Loop repeats without a jump and is ${clip}'s own pose where the game hands over, at the times it uses`, async () => {
+  test(`benelli.glb: ${clip}Loop repeats without a jump and is ${clip}'s own pose at the recorded handover`, async () => {
     const doc = await load();
     const loop = doc.getRoot().listAnimations().find((a) => a.getName() === `${clip}Loop`)!;
     const { loopOf, rest, enter, seat } = loop.getExtras() as { loopOf: string; rest: number; enter: number; seat: number };
-    const cues = CUES.shotgun.loops[clip];
     assert.equal(loopOf, clip);
-    assert.equal(rest, cues.at, 'viewmodel.ts CUES.shotgun.loops: the clip time of the hand-over');
-    assert.ok(Math.abs(enter - cues.enter) < 1e-3, `and the loop time of it, ${enter.toFixed(3)}`);
-    assert.ok(Math.abs(seat - 0.07 - cues.shell) < 2e-3, `and the shell cue, 0.07 s before it seats at ${seat.toFixed(3)}`);
+    assert.ok(seat > 0 && seat < enter, 'the shell seats before the hand rests');
     const len = Math.max(...loop.listSamplers().map((s) => s.getInput()!.getMax([])[0]!));
     assert.ok(len > 0.6 && len < 1.0, `one shell a pass, ${len.toFixed(2)} s`);
     // A unit is 2.4 cm: every bone within a millimetre or so.

@@ -505,6 +505,26 @@
         "url": "https://polyhaven.com/a/power_box_01"
       }
     },
+    "pump_shotgun": {
+      "url": "assets/models/props/pump_shotgun.glb",
+      "size": [
+        0.211,
+        1,
+        0.043
+      ],
+      "triangles": 2500,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 786432,
+      "bytes": 185840,
+      "parts": [],
+      "source": {
+        "title": "Animated Shotgun",
+        "author": "JUST",
+        "licence": "CC BY 4.0",
+        "url": "https://sketchfab.com/3d-models/animated-shotgun-e048ba220f9e49c29a3e808cddc22a0a"
+      }
+    },
     "rock_moss_set_01": {
       "url": "assets/models/props/rock_moss_set_01.glb",
       "size": [

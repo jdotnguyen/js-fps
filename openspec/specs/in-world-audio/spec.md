@@ -189,11 +189,15 @@ Infected SHALL groan from where they stand when they notice someone, and one inf
 - **THEN** it makes no groan until it wakes
 
 ### Requirement: Weapon sounds follow the animation
-Weapon handling sounds (magazine out and in, slide, a shotgun shell going in) SHALL be triggered by cue points in the weapon animation, not by timers, so sound and motion stay in sync at any frame rate.
+Weapon handling sounds (magazine out and in, slide, pump, a shotgun shell going in) SHALL be triggered by cue points in the weapon animation, not by timers, so sound and motion stay in sync at any frame rate.
 
 #### Scenario: Shotgun shells
-- **WHEN** Jay reloads the shotgun, in either loading style or from empty
+- **WHEN** Jay reloads the shotgun from partial or empty
 - **THEN** each shell's sound lands as the hand pushes that shell into the tube
+
+#### Scenario: Drawing, shooting and finishing a reload
+- **WHEN** Jay draws the shotgun, fires once and completes a reload
+- **THEN** each visible pump motion has its own synchronized sound and the shot, shell insertion and dry fire retain their existing samples and mix
 
 ### Requirement: Sequence sound steps
 Sequences SHALL be able to play a named sound (optionally at a world position), set the ambience, and start or stop the radio. A `music` step SHALL either control the music or be rejected when content is validated; it SHALL NOT be skipped silently at runtime. A `music` step MAY set the level its track plays at, from silent to full (the default); naming the playing track again SHALL ease it to the new level without restarting it. Pausing SHALL hold the track with the rest of the scene, and the pause menu SHALL play the menu theme at its own pause level. A sound step MAY ask to land on the score's next beat; it SHALL then play on that beat, or at once when no score is playing.
@@ -269,7 +273,7 @@ footstep followed by water dripping off Jay.
 - **THEN** a landing splash plays, and no dry landing footstep plays
 
 ### Requirement: Spent casings land after the gun ejects them
-Each pistol shot SHALL eject a spent brass casing, and each shotgun shot SHALL eject a spent hull as the semi-automatic's bolt cycles back, not at the moment of the shot. The casing SHALL be heard landing 0.35 s to 0.7 s after it leaves the gun, from a point on the floor 0.4 m to 1.5 m to the shooter's right. A dry fire SHALL eject nothing. Inserting shells during a reload SHALL eject nothing.
+Each pistol shot SHALL eject a spent brass casing, and each shotgun shot SHALL eject a spent hull as the pump moves back after firing. The casing SHALL be heard landing 0.35 s to 0.7 s after it leaves the gun, from a point on the floor 0.4 m to 1.5 m to the shooter's right. A dry fire SHALL eject nothing. Inserting shells during a reload SHALL eject nothing.
 
 #### Scenario: Pistol shot
 - **WHEN** Jay fires the pistol once while standing on a concrete floor
@@ -277,11 +281,15 @@ Each pistol shot SHALL eject a spent brass casing, and each shotgun shot SHALL e
 
 #### Scenario: Shotgun hull as the bolt cycles
 - **WHEN** Jay fires the shotgun
-- **THEN** the hull leaves the port as the bolt comes back and is heard landing after that, not at the moment of the shot
+- **THEN** the hull leaves the port as the pump moves back and is heard landing after that, not at the moment of the shot
 
 #### Scenario: Dry fire
 - **WHEN** Jay pulls the trigger on an empty pistol
 - **THEN** no casing sound plays
+
+#### Scenario: Handling without firing
+- **WHEN** Jay draws the shotgun or finishes a reload without a spent hull
+- **THEN** the pump is audible and no hull lands
 
 ### Requirement: Casing sound follows the surface it lands on
 The landing sound SHALL be chosen from the acoustic surface at the landing point, not from the surface under the shooter. Concrete and metal plate SHALL ring and bounce. Metal plate SHALL ring longest. Rubber and carpet SHALL give a short dull tick with no bounce, clearly quieter than the same casing on concrete. A point with no surface tag SHALL use metal plate, as footsteps do.

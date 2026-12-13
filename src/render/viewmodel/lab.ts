@@ -14,6 +14,7 @@ export interface Lab {
   use(weapon: GlbWeapon): GlbWeapon;
   /** Load a GLB under inspection (served path, e.g. assets/models/weapons/x.glb) with a weapon's spec, and show it. */
   load(url: string, as?: WeaponId): Promise<GlbWeapon>;
+  /** For the pump, inspect Take, Shoot, ReloadStart, Reload, ReloadEnd and Hide. */
   play(clip: ClipName, opts?: PlayOptions): void;
   cam(px: number, py: number, pz: number, tx?: number, ty?: number, tz?: number, fov?: number): void;
   weapon: GlbWeapon | null;

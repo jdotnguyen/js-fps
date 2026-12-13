@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Builds Jay's first-person shotgun from "FPS Benelli M4 Animations" by Cransh
+ * Builds the retained first-person model from "FPS Benelli M4 Animations" by Cransh
  * (https://sketchfab.com/3d-models/fps-benelli-m4-animations-225a62190f6043ca975eaa2798ab7e2c), CC BY 4.0 (credited in
  * CREDITS.md):
  *
  *   node scripts/build-benelli-viewmodel.mjs <fps_benelli_m4_animations.glb> <HandWithGloves_AnimateRDY.fbx> [out.glb]
  *
- * Writes public/assets/models/weapons/shotgun.glb by default. The sources are the Sketchfab glTF download and the author's
+ * Writes public/assets/models/weapons/benelli.glb by default. The sources are the Sketchfab glTF download and the author's
  * FBX that comes with it (source/HandWithGloves_AnimateRDY.fbx); keep your own copy outside the repo to rebuild. Its arms are the same sleeve and glove meshes as the pistol's (weapon-viewmodels, "Both
  * weapons share one pair of hands"), on a rig of the same 1142x scale, so the model drops into WEAPON_MODELS as it is.
  *
@@ -56,7 +56,7 @@ const CLIPS = {
  * opening (`back` seconds of loop time), so the next pass grabs the next shell where the last was taken. Meanwhile the
  * gun, the left arm and the body hold the fully rolled pose (from `held` on, with its seat jolt) and ease back to it on
  * the way back. The whole loop plays `speed` times as fast as its clip. It hands over to and from the clip at `rest`,
- * where the two are the same pose, the hand still. viewmodel.ts CUES.shotgun.loops holds the same times.
+ * where the two are the same pose, the hand still. The loop extras retain the timing for future use.
  */
 const LOOPS = [
   { clip: 'ReloadOne', name: 'ReloadOneLoop', grab: 0.2, held: 0.4, port: 0.6, seat: 0.692, rest: 0.8, back: 0.28, speed: 1.15 },
@@ -410,7 +410,7 @@ async function main() {
     console.error('usage: node scripts/build-benelli-viewmodel.mjs <fps_benelli_m4_animations.glb> <HandWithGloves_AnimateRDY.fbx> [out.glb]');
     process.exit(1);
   }
-  const out = outArg ?? join(ROOT, 'public/assets/models/weapons/shotgun.glb');
+  const out = outArg ?? join(ROOT, 'public/assets/models/weapons/benelli.glb');
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });

@@ -54,10 +54,10 @@ interface Live {
 const MAX_DROPS = 12;
 
 /**
- * The kit prop each weapon pickup shows: the same model as the guns hung beside it (R07a's rack Benellis), stood on
+ * The kit prop each weapon pickup shows: the same model as the guns hung beside it (R07a's rack guns), stood on
  * end with its middle at the pickup point, so it reads as one more gun on the rack.
  */
-const WEAPON_MODEL: Readonly<Record<AmmoWeapon, string | null>> = { pistol: null, shotgun: 'benelli_m4', rifle: null };
+const WEAPON_MODEL: Readonly<Record<AmmoWeapon, string | null>> = { pistol: null, shotgun: 'pump_shotgun', rifle: null };
 
 /**
  * Ammo boxes and medkits in the world (ADR-0005 step 6, ADR-0008): placed by level data or

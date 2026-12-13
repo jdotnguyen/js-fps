@@ -15,6 +15,9 @@ import { validateCredits, type EpisodeCredits } from './types/credits.ts';
  * only what it loads (src/data/creditsUsage.test.ts), so a row no episode loads stays here.
  */
 const NOT_IN_ROLL = new Set([
+  // Retained for future use. Episodes now show JUST's pump in hand and on the rack (restore-pump-shotgun).
+  'FPS Benelli M4 Animations',
+  'Shotgun Benelli M4',
   // The walkable lab sandbox: only `?level=lab` loads it, never an episode (ep02-ending-and-credits 6.3, 2026-12-05).
   'Location underground laboratory',
   // No clip in the mocap core or any character pack is baked from it (ep02-ending-and-credits 6.3, 2026-12-05).

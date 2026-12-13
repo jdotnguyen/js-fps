@@ -292,10 +292,12 @@ test('one pistol shot ejects one brass casing', () => {
   assert.deepEqual(b.ejected, ['brass']);
 });
 
-test('a shotgun shot ejects its hull as the bolt cycles, not on the shot', () => {
+test('a shotgun shot ejects its hull on the pump, not on the shot', () => {
   const b = weaponBus();
   b.send('weapon:fired', { weapon: 'shotgun' });
   assert.deepEqual(b.ejected, [], 'nothing at the shot');
+  b.send('weapon:cue', { weapon: 'shotgun', cue: 'pump' });
+  assert.deepEqual(b.ejected, [], 'a handling sound alone never ejects a hull');
   b.send('weapon:cue', { weapon: 'shotgun', cue: 'eject' });
   assert.deepEqual(b.ejected, ['hull']);
   b.send('weapon:cue', { weapon: 'shotgun', cue: 'eject' });

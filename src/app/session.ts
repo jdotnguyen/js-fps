@@ -3010,6 +3010,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         case 'magIn':
           audio.play(rifle ? 'rifleMagIn' : 'pistolReloadIn', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
           break;
+        case 'pump':
+          audio.play('shotgunPump', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
+          break;
         case 'charge':
           audio.play('rifleCharge', { bus: 'sfx', gain: 0.8, reverb: 0.2 });
           break;
