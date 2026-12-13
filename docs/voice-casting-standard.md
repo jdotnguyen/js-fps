@@ -90,6 +90,8 @@ Free-tier quota note: `gemini-2.5-flash-preview-tts` and `gemini-3.1-flash-tts-p
 
 **2.5-flash retakes**: the long-pause retake note that stops 3.1 sighing makes 2.5-flash run on into minutes of silence, so 2.5-flash retakes use the plain note. Slow `dread` lines can still run away in a batch of 8; `--batch-size 4` worked. `vo-generate.ts` rejects any raw batch longer than `max(30 s, 8 s per line)` without writing clips (`<batch>.wav.rejected`).
 
+Episode 2 synthesis lab (2026-12-13, `ep02-research-wing-polish`). The 15 lines in `wing_lab` replace the original meeting and call. Neil (Fenrir, 3.8) recorded in groups of three, three and two. Josh (Iapetus, 3.1) recorded all six replies together after the first two batches split mid-sentence. His older greeting and batch recuts are retired. `scripts/lib/voPauses.ts` limits pauses for both characters. Voss (Leda, 3.8) recorded her reply alone, with a clean onset in her normal working voice. The game applies the radio effect.
+
 ### Subtitle name rule (`src/data/dialogue/speakers.json`)
 - `DialogueLibrary.speaker(id)` looks up `src/data/dialogue/speakers.json` first and only falls back to cloning `speakers.crew` (`"name": "Crew"`) for unauthored `crew_*` IDs.
 - Any named `crew_*` speaker whose name should appear in subtitles **must** have an explicit entry in `src/data/dialogue/speakers.json` (as done for `crew_cook` -> `"Bram"`). Keep the `crew_` prefix on the speaker ID so `npcIdForSpeaker()` in `src/ai/speakerBodies.ts` continues mapping `crew_<npcId>` to `<npcId>`.

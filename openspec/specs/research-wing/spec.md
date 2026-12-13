@@ -115,6 +115,13 @@ posted there. Dressing SHALL keep the walking routes between doors clear.
 - **THEN** the vault beyond is pitch black but for one dim warm lamp hanging over the juggernaut, which sits still and
   is barely made out: the top of its head and its shoulders, the rest of it lost in the dark
 
+### Requirement: Research Wing survey art
+A wide, framed trench survey illustration SHALL occupy the west wall opposite the offices on the vault approach. The coral study SHALL appear in at most one location on this level.
+
+#### Scenario: Following the spine
+- **WHEN** Josh walks from `josh_spine` to the guard posts
+- **THEN** he sees distinct marine studies and a level panorama of a sub descending by thermal vents, clear of fixtures and the walking route
+
 ### Requirement: Carts parked in the spine
 The spine SHALL hold imported carts (`docs/imported-props.md`): one golf cart (`golf_cart`) parked parallel to the
 south wall in front of the dock decontamination room's window, facing west, and four commercial carts
@@ -328,10 +335,17 @@ Cutscene 1 (`freight_sci_a`, speaker `crew_freight_sci`), whose subtitles name h
 - **WHEN** Neil speaks, in the lab or in freight's Cutscene 1
 - **THEN** his subtitle starts "Neil:"
 
+### Requirement: Synthesis work and exit clearance
+Neil's north desk SHALL sit against the wall at approximately the depth of the neighbouring writing surface. The exit sign SHALL clear the ceiling pipes and cable tray.
+
+#### Scenario: Returning from the synthesizer
+- **WHEN** Josh walks back from the BS-03 at `josh_lab`
+- **THEN** Neil returns to his work position, the aisle is clear and both lines of the sign remain visible from the approach and below
+
 ### Requirement: Neil meets Josh and shows him the bio-synthesizer
 When Josh first enters the synthesis lab after decontamination, the objective SHALL move on to the BS-03 at once and
 the BS-03 SHALL be ready. Once Voss's first call has finished, Neil SHALL walk over and greet him, walk to the
-bio-synthesizer (BS-03), say in two lines what it does and how long he has been failing to make this batch with it,
+bio-synthesizer (BS-03), discuss what it does and how long he has been struggling with the batch,
 and go back to his bench. Neil SHALL NOT give a move count or any other number of tries. Josh SHALL never be locked,
 walked or turned by the meeting: he can move and use the BS-03 while Neil talks. The meeting SHALL play once.
 
@@ -345,9 +359,9 @@ walked or turned by the meeting: he can move and use the BS-03 while Neil talks.
 - **THEN** Neil looks up but waits for the call to end before greeting him
 
 #### Scenario: Neil's explanation
-- **WHEN** Neil explains the BS-03 at the machine
-- **THEN** he describes a three-chamber equilibrium that has to match to the line and says he has been at this batch
-  for weeks, and no line he says names a number of moves or tries
+- **WHEN** Neil explains the BS-03 at the machine in `josh_lab`
+- **THEN** he describes a three-chamber equilibrium that has to match to the line and the exchange establishes that he has been at this batch
+  for six weeks, and no line he says names a number of moves or tries
 
 #### Scenario: Josh is free during the meeting
 - **WHEN** Neil greets and explains while Josh walks about the lab or operates the BS-03
@@ -360,9 +374,9 @@ answer on the radio that he should bring it straight up to Lab B and that the tr
 point north up the spine to the stretch between the vault doors.
 
 #### Scenario: Solving the synthesizer
-- **WHEN** the batch equalizes and the synthesis finishes
-- **THEN** Batch 47 is among Josh's items, Neil congratulates him, Voss answers on the radio, and the objective points
-  north up the spine
+- **WHEN** the batch equalizes and the synthesis finishes at `josh_lab`
+- **THEN** Batch 47 is among Josh's items, Neil jokes about the six weeks, and Josh reports the result to Voss
+- **AND** Voss opens directly with “Good work, Josh” in her usual composed radio voice, gives directions to Lab B and hears Josh sign off before the objective points north up the spine
 
 #### Scenario: Reloading after Batch 47
 - **WHEN** the player reloads `cp_wing_batch47`
@@ -559,14 +573,17 @@ its vault.
 - **THEN** through the glass he sees the two analysts at their desks among racks of hardware, in the lab's dim industrial look
 
 ### Requirement: The analysts ask Josh to leave
-The first time Josh walks into the offices before the breach, the analysts SHALL be talking to each other: Petrakis
-grumbles about double shifts and the broken coffee machine, Hartley sends him back to work, and Petrakis wonders aloud about the Director's case
-and the vault readings after it, until Hartley shuts the subject down. Then Hartley SHALL notice Josh, Josh SHALL
-introduce himself, Petrakis SHALL welcome him, and Hartley SHALL tell him the office is for cleared staff and ask him
-to leave. If he stays she SHALL ask once more. Whenever Josh steps back out into the spine in his act, the conversation SHALL end (a line
-already started plays out, nothing more is said), and once the office door has shut behind him it SHALL lock and stay
-locked, whether or not he was asked to leave, so he can cut the talk short by walking out. The analysts SHALL NOT have the wordless background chatter of crowd NPCs: every word they say is a
-subtitled line. Nothing SHALL play once Josh has been asked, or after the breach.
+Before the breach Josh SHALL be able to overhear Petrakis and Hartley near their sealed office window. They SHALL address him only after physical entry. Their subtitled exchange SHALL continue across entry without repetition. They SHALL have no wordless crowd chatter. On exit the current line may finish, further talk SHALL end and the door SHALL lock once shut, even after a short visit. Once shut, the door SHALL stay locked until the breach. No new conversation SHALL start after the request to leave or the breach.
+
+#### Scenario: At the glass
+- **WHEN** Josh approaches the window from `josh_spine` and stays outside
+- **THEN** the analysts talk to each other, muffled through the glass, about double shifts, the broken coffee machine, the Director's case and the vault readings until Hartley shuts the subject down
+- **AND** nobody addresses Josh, he says nothing and the visit and lock remain available
+
+#### Scenario: Crossing the doorway
+- **WHEN** Josh physically enters from `josh_spine` before the alarm, including when his view crossed the doorway first
+- **THEN** any remaining analyst dialogue plays once, Hartley notices him, Josh introduces himself, Petrakis welcomes him and Hartley asks him to leave the restricted office
+- **AND** she reminds him once if he stays
 
 #### Scenario: Asked out
 - **WHEN** Josh walks into the offices, listens, and walks out after Hartley asks him to leave

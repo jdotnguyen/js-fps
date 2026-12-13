@@ -1,12 +1,43 @@
 [
   {
-    "id": "wing_office_josh_in",
+    "id": "wing_office_overhear",
     "trigger": {
-      "event": "room:entered",
-      "match": { "id": "W4" }
+      "event": "trigger:fired",
+      "match": { "id": "wing_office_overhear" },
+      "unless": "wing_office_banter"
     },
     "steps": [
-      { "do": "setFlag", "flag": "wing_office_josh_in", "value": true }
+      {
+        "do": "if", "flag": "running:wing_lab_meet", "is": false,
+        "then": [{
+          "do": "if", "flag": "running:wing_batch47", "is": false,
+          "then": [{
+            "do": "if", "flag": "running:wing_vaults_stop", "is": false,
+            "then": [{
+              "do": "if", "flag": "running:wing_breach_alarm", "is": false,
+              "then": [{ "do": "emit", "event": "wing:office_talk" }]
+            }]
+          }]
+        }]
+      }
+    ]
+  },
+  {
+    "id": "wing_office_josh_in",
+    "trigger": {
+      "event": "trigger:fired",
+      "match": { "id": "wing_office_visit" }
+    },
+    "steps": [
+      { "do": "setFlag", "flag": "wing_office_josh_in", "value": true },
+      {
+        "do": "if", "flag": "wing_office_dead", "is": false,
+        "then": [{
+          "do": "if", "flag": "wing_office_banter", "is": false,
+          "then": [{ "do": "emit", "event": "wing:office_talk" }],
+          "else": [{ "do": "if", "flag": "wing_office_asked", "is": false, "then": [{ "do": "emit", "event": "wing:office_notice" }] }]
+        }]
+      }
     ]
   },
   {
@@ -18,6 +49,13 @@
     },
     "steps": [
       { "do": "setFlag", "flag": "wing_office_josh_in", "value": false },
+      {
+        "do": "if", "flag": "running:wing_office_talk",
+        "then": [
+          { "do": "stopSequence", "id": "wing_office_talk", "speech": false },
+          { "do": "setFlag", "flag": "wing_office_banter" }
+        ]
+      },
       {
         "do": "if", "flag": "act_jay", "is": false,
         "then": [{
@@ -41,45 +79,36 @@
   },
   {
     "id": "wing_office_talk",
-    "room": "W4",
     "trigger": {
-      "event": "room:entered",
-      "match": { "id": "W4" },
+      "event": "wing:office_talk",
       "unless": "wing_office_banter"
     },
     "steps": [
       {
         "do": "if", "flag": "wing_office_dead", "is": false,
-        "then": [
-          { "do": "wait", "s": 0.6 },
-          { "do": "say", "line": "wing_office_petrakis_shifts" },
-          { "do": "npcLookAt", "npc": "petrakis", "target": "npc:hartley" },
-          { "do": "say", "line": "wing_office_hartley_tuesday" },
-          { "do": "say", "line": "wing_office_petrakis_coffee" },
-          { "do": "say", "line": "wing_office_hartley_ticket" },
-          { "do": "wait", "s": 0.5 },
-          { "do": "say", "line": "wing_office_petrakis_case" },
-          { "do": "npcLookAt", "npc": "hartley", "target": "npc:petrakis" },
-          { "do": "say", "line": "wing_office_hartley_berth" },
-          { "do": "say", "line": "wing_office_petrakis_trace" },
-          { "do": "say", "line": "wing_office_hartley_clearance" },
-          { "do": "setFlag", "flag": "wing_office_banter" },
-          { "do": "if", "flag": "wing_office_josh_in", "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "wing_office_back",
-    "trigger": {
-      "event": "room:entered",
-      "match": { "id": "W4" },
-      "requires": "wing_office_banter"
-    },
-    "steps": [
-      {
-        "do": "if", "flag": "wing_office_dead", "is": false,
-        "then": [{ "do": "if", "flag": "wing_office_asked", "is": false, "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }]
+        "then": [{
+          "do": "if", "flag": "wing_breach", "is": false,
+          "then": [
+            {
+              "do": "if", "flag": "running:wing_voss_call",
+              "then": [{ "do": "waitFor", "event": "wing:voss_call_done", "timeout": 30 }]
+            },
+            { "do": "wait", "s": 0.6 },
+            { "do": "say", "line": "wing_office_petrakis_shifts" },
+            { "do": "npcLookAt", "npc": "petrakis", "target": "npc:hartley" },
+            { "do": "say", "line": "wing_office_hartley_tuesday" },
+            { "do": "say", "line": "wing_office_petrakis_coffee" },
+            { "do": "say", "line": "wing_office_hartley_ticket" },
+            { "do": "wait", "s": 0.5 },
+            { "do": "say", "line": "wing_office_petrakis_case" },
+            { "do": "npcLookAt", "npc": "hartley", "target": "npc:petrakis" },
+            { "do": "say", "line": "wing_office_hartley_berth" },
+            { "do": "say", "line": "wing_office_petrakis_trace" },
+            { "do": "say", "line": "wing_office_hartley_clearance" },
+            { "do": "setFlag", "flag": "wing_office_banter" },
+            { "do": "if", "flag": "wing_office_josh_in", "then": [{ "do": "emit", "event": "wing:office_notice", "payload": {} }] }
+          ]
+        }]
       }
     ]
   },
@@ -109,6 +138,48 @@
       { "do": "say", "line": "wing_office_hartley_nag" },
       { "do": "npcLookAt", "npc": "hartley", "target": "anchor:w4_desks" }
     ]
+  },
+  {
+    "id": "wing_office_yield",
+    "trigger": { "event": "wing:office_yield" },
+    "steps": [
+      {
+        "do": "if", "flag": "running:wing_office_talk",
+        "then": [
+          { "do": "stopSequence", "id": "wing_office_talk", "speech": false },
+          { "do": "stopLine", "line": "wing_office_petrakis_shifts" },
+          { "do": "stopLine", "line": "wing_office_hartley_tuesday" },
+          { "do": "stopLine", "line": "wing_office_petrakis_coffee" },
+          { "do": "stopLine", "line": "wing_office_hartley_ticket" },
+          { "do": "stopLine", "line": "wing_office_petrakis_case" },
+          { "do": "stopLine", "line": "wing_office_hartley_berth" },
+          { "do": "stopLine", "line": "wing_office_petrakis_trace" },
+          { "do": "stopLine", "line": "wing_office_hartley_clearance" },
+          { "do": "setFlag", "flag": "wing_office_banter" }
+        ]
+      },
+      { "do": "stopSequence", "id": "wing_office_notice", "speech": false }
+    ]
+  },
+  {
+    "id": "wing_office_yield_lab",
+    "trigger": { "event": "sequence:started", "match": { "id": "wing_lab_meet" } },
+    "steps": [{ "do": "emit", "event": "wing:office_yield" }]
+  },
+  {
+    "id": "wing_office_yield_batch47",
+    "trigger": { "event": "sequence:started", "match": { "id": "wing_batch47" } },
+    "steps": [{ "do": "emit", "event": "wing:office_yield" }]
+  },
+  {
+    "id": "wing_office_yield_vaults",
+    "trigger": { "event": "sequence:started", "match": { "id": "wing_vaults_stop" } },
+    "steps": [{ "do": "emit", "event": "wing:office_yield" }]
+  },
+  {
+    "id": "wing_office_yield_breach",
+    "trigger": { "event": "sequence:started", "match": { "id": "wing_breach_alarm" } },
+    "steps": [{ "do": "emit", "event": "wing:office_yield" }]
   },
   {
     "id": "wing_office_restore",

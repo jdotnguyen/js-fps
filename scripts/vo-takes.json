@@ -6693,5 +6693,105 @@
     ],
     "at": "2026-12-10T04:36:33.457Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_crew_lab_01",
+    "speakers": [
+      "crew_lab"
+    ],
+    "voices": [
+      "Leda"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_voss_lab_b"
+    ],
+    "at": "2026-12-13T16:29:04.363Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_01",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_hello",
+      "wing_neil_name",
+      "wing_neil_show"
+    ],
+    "at": "2026-12-13T16:29:27.874Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_02",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_machine",
+      "wing_neil_valves",
+      "wing_neil_bench"
+    ],
+    "at": "2026-12-13T16:29:50.049Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_freight_sci_03",
+    "speakers": [
+      "crew_freight_sci"
+    ],
+    "voices": [
+      "Fenrir"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "wing_neil_done",
+      "wing_neil_weeks"
+    ],
+    "at": "2026-12-13T16:30:08.951Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_02",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_holds"
+    ],
+    "at": "2026-12-13T16:30:37.581Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "wing_josh_neil_hello",
+      "wing_josh_progress",
+      "wing_josh_batch",
+      "wing_josh_holds",
+      "wing_josh_radio_done",
+      "wing_josh_signoff"
+    ],
+    "at": "2026-12-13T16:31:33.571Z",
+    "source": "generated"
   }
 ]

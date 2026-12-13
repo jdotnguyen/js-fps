@@ -44,6 +44,8 @@
     { "id": "spine_siren_11", "slot": "emergency", "pattern": "steady", "color": "#ff2a1a", "intensity": 60, "range": 9, "drop": 0, "shadow": true, "backupScale": 1, "ownColor": true }
   ],
   "props": [
+    { "kit": "ep02_trench_survey", "pos": [82.32, 0, 68], "rot": 270, "params": { "y": 1.66 } },
+    { "kit": "ep02_field_plate", "pos": [82.32, 0, 81.05], "rot": 270, "params": { "y": 1.719, "subject": "vents" } },
     { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 53], "rot": 270, "params": { "phase": 0.00, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [89.73, 3.3, 53], "rot": 90, "params": { "phase": 1.57, "sweep": true, "event": "wing:sirens" } },
     { "kit": "transit_rotating_beacon", "pos": [82.27, 3.3, 59], "rot": 270, "params": { "phase": 3.14, "sweep": true, "event": "wing:sirens" } },
@@ -97,7 +99,8 @@
   "triggers": [
     { "id": "wing_vault_desk", "box": [[82.2, 0, 65.8], [89.8, 2.5, 67.6]], "on": "enter", "emit": "wing:vault_desk" },
     { "id": "wing_lobby_approach", "box": [[82.2, 0, 55.5], [89.8, 2.5, 58.5]], "on": "enter", "emit": "wing:lobby_approach" },
-    { "id": "wing_kerrigan_return", "box": [[82.2, 0, 68.8], [89.8, 2.5, 70.4]], "on": "enter", "emit": "wing:kerrigan_return", "once": false }
+    { "id": "wing_kerrigan_return", "box": [[82.2, 0, 68.8], [89.8, 2.5, 70.4]], "on": "enter", "emit": "wing:kerrigan_return", "once": false },
+    { "id": "wing_office_overhear", "box": [[88.7, 0, 67.8], [89.95, 2.5, 74.2]], "on": "enter", "emit": "wing:office_overhear", "once": false }
   ],
   "walks": [
     { "id": "guard_north", "points": [[87.0, 0, 60.6], [85.4, 0, 56.4]] },

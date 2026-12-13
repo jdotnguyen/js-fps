@@ -31,6 +31,8 @@
     { "id": "dock_l_hale", "slot": "pendant", "pattern": "steady", "color": "#ffb46e", "intensity": 26, "range": 6, "shadow": true, "backupScale": 0.6, "ownColor": true }
   ],
   "props": [
+    { "kit": "ep02_field_plate", "pos": [79.05, 0, 90.32], "rot": 180, "params": { "y": 1.9, "subject": "medusa" } },
+    { "kit": "ep02_field_plate", "pos": [94.75, 0, 101.68], "rot": 0, "params": { "y": 1.72, "subject": "isopod" } },
     { "kit": "dock_sub", "pos": [86.9, 0, 96], "rot": 180, "hiddenWhen": "act_jay" },
     { "kit": "gantry_crane", "pos": [86, 0, 96], "rot": 90, "params": { "width": 5.2, "length": 11, "height": 3.7, "ceiling": 4.5, "bridge": 1.6, "trolley": 0, "hook": 2.9 } },
 

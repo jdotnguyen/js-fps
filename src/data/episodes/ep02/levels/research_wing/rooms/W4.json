@@ -79,6 +79,9 @@
     { "id": "petrakis", "look": "petrakis", "at": [96.5, 0, 69.05], "spot": "sit_chair" },
     { "id": "hartley", "look": "hartley", "at": [96.5, 0, 71.75], "spot": "sit_chair" }
   ],
+  "triggers": [
+    { "id": "wing_office_visit", "box": [[90.4, 0, 66.1], [101.9, 2.5, 73.9]], "on": "enter", "emit": "wing:office_visit", "once": false }
+  ],
   "anchors": [
     { "id": "wing_offices_jump", "pos": [92, 0, 68], "yaw": -90 },
     { "id": "w4_archive_files", "pos": [93.1, 0.3, 70.0] },

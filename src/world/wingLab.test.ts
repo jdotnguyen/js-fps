@@ -35,7 +35,7 @@ function walk(steps: Step[], visit: (s: Record<string, unknown>) => void): void 
     else {
       const s = step as unknown as Record<string, unknown>;
       visit(s);
-      for (const branch of ['then', 'else'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
+      for (const branch of ['then', 'else', 'steps'] as const) if (Array.isArray(s[branch])) walk(s[branch] as Step[], visit);
     }
   }
 }
@@ -87,9 +87,6 @@ test('the lab names only lines, anchors, NPCs, objectives and items that exist',
     assert.equal(l.channel, l.speaker === 'crew_lab' ? 'radio' : 'local', l.id);
     assert.ok(['crew_freight_sci', 'josh', 'crew_lab'].includes(l.speaker), l.id);
   }
-  const count = (sp: string): number => [...lines.values()].filter((l) => l.speaker === sp).length;
-  assert.ok(count('crew_freight_sci') >= 4 && count('crew_freight_sci') <= 7, 'four to seven lines for Neil');
-  assert.ok(count('josh') >= 2 && count('josh') <= 4, 'two to four for Josh');
   // The objective north points between the vault doors; the next objective's targets exist.
   for (const id of ['obj_wing_batch47', 'obj_wing_to_lab_b']) {
     const target = String(objectives[id].target);
@@ -178,10 +175,8 @@ test('headless: Neil waits out Voss, meets Josh and shows him the BS-03; solving
   assert.ok(!m.isRunning('wing_lab_meet'));
   assert.equal(t.host.flags['wing_lab_met'], true);
   assert.equal(t.host.flags['obj:obj_wing_batch47'], 'active');
-  assert.deepEqual(
-    t.log.filter((l) => l.startsWith('say wing_neil') || (l.startsWith('say wing_josh') && !l.includes('voss'))),
-    ['say wing_neil_hello', 'say wing_josh_neil_hello', 'say wing_neil_name', 'say wing_neil_machine', 'say wing_neil_valves', 'say wing_josh_batch', 'say wing_neil_bench'],
-  );
+  const machine = t.log.indexOf('say wing_neil_machine');
+  assert.ok(hello < machine && machine < t.log.indexOf('say wing_neil_bench'), 'Neil introduces the machine before leaving');
   assert.equal(t.control.state.move, 'free', 'control is back');
 
   // The session sets the done flag and emits the event when the machine synthesizes (chem-synthesizer spec).
@@ -191,10 +186,13 @@ test('headless: Neil waits out Voss, meets Josh and shows him the BS-03; solving
   await settle(m, t, 10);
   assert.ok(t.held.has('batch47'));
   assert.ok(t.log.indexOf('checkpoint cp_wing_batch47') > t.log.indexOf('give batch47'), 'the checkpoint keeps the batch');
-  assert.deepEqual(
-    t.log.filter((l) => /^say wing_(neil_done|josh_radio_done|voss_lab_b)/.test(l)),
-    ['say wing_neil_done', 'say wing_josh_radio_done', 'say wing_voss_lab_b'],
-  );
+  const checkpoint = t.log.indexOf('checkpoint cp_wing_batch47');
+  const reaction = t.log.indexOf('say wing_neil_done');
+  const report = t.log.indexOf('say wing_josh_radio_done');
+  const answer = t.log.indexOf('say wing_voss_lab_b');
+  assert.ok(checkpoint < reaction && reaction < report && report < answer && answer < t.log.indexOf('say wing_josh_signoff'));
+  const labLines = t.log.filter(l => l.startsWith('say ') && lines.has(l.slice(4))).map(l => l.slice(4));
+  assert.deepEqual(labLines.sort(), [...lines.keys()].sort(), 'every lab line played once, including the walk');
   assert.equal(t.host.flags['obj:obj_wing_batch47'], 'done');
   assert.equal(t.host.flags['obj:obj_wing_to_lab_b'], 'active');
   // Once only.

@@ -55,8 +55,8 @@
     },
     {
       "id": "w3_scientist",
-      "pos": [95.5, 0, 77.8],
-      "yaw": 180
+      "pos": [94.86, 0, 75.55],
+      "yaw": 0
     },
     { "id": "josh_lab_jump", "pos": [91.1, 0, 76], "yaw": -90 },
     { "id": "neil_greet", "pos": [92.6, 0, 76.3], "yaw": 90 },
@@ -122,7 +122,8 @@
     },
     {
       "kit": "lab_bench",
-      "pos": [95.5, 0, 78.75],
+      "pos": [94.86, 0, 74.61],
+      "rot": 180,
       "params": {
         "width": 2.6,
         "clutter": 0
@@ -130,7 +131,7 @@
     },
     {
       "kit": "lab_item",
-      "pos": [94.45, 0.925, 78.55],
+      "pos": [95.91, 0.925, 74.81],
       "params": {
         "type": "flask",
         "liquid": "teal",
@@ -139,7 +140,7 @@
     },
     {
       "kit": "lab_item",
-      "pos": [94.75, 0.925, 78.6],
+      "pos": [95.61, 0.925, 74.76],
       "params": {
         "type": "flask",
         "liquid": "amber",
@@ -148,7 +149,7 @@
     },
     {
       "kit": "lab_item",
-      "pos": [95.15, 0.925, 78.5],
+      "pos": [95.21, 0.925, 74.86],
       "params": {
         "type": "beaker",
         "liquid": "teal",
@@ -157,7 +158,7 @@
     },
     {
       "kit": "lab_item",
-      "pos": [95.6, 0.925, 78.65],
+      "pos": [94.76, 0.925, 74.71],
       "params": {
         "type": "rack",
         "liquid": "amber",
@@ -166,7 +167,7 @@
     },
     {
       "kit": "lab_item",
-      "pos": [96.15, 0.925, 78.6],
+      "pos": [94.21, 0.925, 74.76],
       "params": {
         "type": "scope",
         "fixed": true
@@ -174,7 +175,7 @@
     },
     {
       "kit": "lab_item",
-      "pos": [96.55, 0.925, 78.5],
+      "pos": [93.81, 0.925, 74.86],
       "rot": 20,
       "params": {
         "type": "bottle",
@@ -189,7 +190,7 @@
     },
     {
       "kit": "console",
-      "pos": [95.2, 0, 74.6],
+      "pos": [92.62, 0, 74.6],
       "rot": 180,
       "params": {
         "screen": "log"
@@ -262,10 +263,10 @@
         "collars": "4"
       }
     },
-    { "kit": "door_sign", "pos": [90.28, 0, 76], "rot": 270, "params": { "door": "D_W2_W3", "style": "light" } },
-    { "kit": "lab_item", "pos": [94.95, 0.925, 78.95], "rot": -8, "params": { "type": "tray", "fixed": true } },
-    { "kit": "lab_item", "pos": [96.3, 0.925, 78.95], "params": { "type": "vial", "liquid": "amber", "fixed": true } },
-    { "kit": "mug", "pos": [96.75, 0.925, 78.95], "params": { "color": "white" } }
+    { "kit": "door_sign", "pos": [90.36, 0, 76], "rot": 270, "params": { "door": "D_W2_W3", "style": "light", "y": 2.8, "height": 0.48 } },
+    { "kit": "lab_item", "pos": [95.41, 0.925, 74.41], "rot": 172, "params": { "type": "tray", "fixed": true } },
+    { "kit": "lab_item", "pos": [94.06, 0.925, 74.41], "params": { "type": "vial", "liquid": "amber", "fixed": true } },
+    { "kit": "mug", "pos": [93.7, 0.925, 74.41], "params": { "color": "white" } }
   ],
   "npcs": [
     {

@@ -116,8 +116,9 @@ function makeHost() {
   const log: string[] = [];
   const control = new ControlStack();
   const speech: Array<() => void> = [];
-  // Where the player is, from the last room he entered (scene-presence: the talk belongs to the offices).
-  let room = '';
+  // Where the player's body is (scene-presence asks for the feet). `room:entered` follows the camera, which looks down
+  // through the doorway ahead of the body (the eye nod), so it does not move the body here: `walk` below does.
+  const body = { room: '' };
   const host: SequenceHost = {
     events: {
       on(name, fn) {
@@ -128,7 +129,6 @@ function makeHost() {
       },
       emit(name, payload) {
         log.push(`emit ${name}`);
-        if (name === 'room:entered') room = String((payload as { id?: unknown }).id ?? '');
         for (const fn of [...(handlers.get(name) ?? [])]) fn(payload);
       },
     },
@@ -154,10 +154,36 @@ function makeHost() {
     lookAt: () => undefined,
     fade: () => undefined,
     placePlayer: () => undefined,
-    inRoom: (who, r) => who === 'player' && r === room,
+    inRoom: (who, r) => who === 'player' && r === body.room,
+    stopLine: (line) => void log.push(`stop ${line}`),
   };
-  return { host, log, speech };
+  return { host, log, speech, body };
 }
+
+// Level.fire announces a trigger twice. Listen to just the first event, even for scenes that finish in one tick.
+function crossOfficeTrigger(t: ReturnType<typeof makeHost>, name: 'visit' | 'overhear'): void {
+  const id = 'wing_office_' + name;
+  const event = 'wing:office_' + name;
+  t.host.events.emit('trigger:fired', { id, event, once: false });
+  t.host.events.emit(event, { id });
+}
+
+/**
+ * The body walks into a room, camera and all: `room:entered`, and for the offices the visit trigger a little inside the
+ * door (W4's `wing_office_visit`), which only a body past the doorway can reach.
+ */
+function goTo(t: ReturnType<typeof makeHost>, room: 'W2' | 'W4'): void {
+  t.body.room = room;
+  t.host.events.emit('room:entered', { id: room });
+  if (room === 'W4') crossOfficeTrigger(t, 'visit');
+}
+
+const spoken = (t: ReturnType<typeof makeHost>): string[] => t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
+const BANTER = [
+  'wing_office_petrakis_shifts', 'wing_office_hartley_tuesday', 'wing_office_petrakis_coffee', 'wing_office_hartley_ticket',
+  'wing_office_petrakis_case', 'wing_office_hartley_berth', 'wing_office_petrakis_trace', 'wing_office_hartley_clearance',
+];
+const ADDRESSED = [...lines.values()].filter((l) => l.to === 'player' || l.speaker === 'josh').map((l) => l.id as string);
 
 const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, seconds: number): Promise<void> => {
   for (let s = 0; s < seconds; s += 0.1) {
@@ -170,9 +196,9 @@ const settle = async (m: SequenceManager, t: ReturnType<typeof makeHost>, second
 test('headless: the analysts talk, notice Josh, ask him out, and the door locks once it shuts behind him', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
-  t.host.events.emit('room:entered', { id: 'W2' });
+  goTo(t, 'W2');
   assert.ok(!t.log.some((l) => l.startsWith('door')), 'nothing locks before they ask');
-  t.host.events.emit('room:entered', { id: 'W4' });
+  goTo(t, 'W4');
   await settle(m, t, 10);
   const says = t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
   assert.equal(says[0], 'wing_office_petrakis_shifts');
@@ -182,7 +208,7 @@ test('headless: the analysts talk, notice Josh, ask him out, and the door locks 
   assert.ok(!t.log.includes('door D_W2_W4 locked'), 'not while he is inside');
   await settle(m, t, 16);
   assert.ok(t.log.includes('say wing_office_hartley_nag'), 'he lingered');
-  t.host.events.emit('room:entered', { id: 'W2' });
+  goTo(t, 'W2');
   await settle(m, t, 1);
   assert.ok(!t.log.includes('door D_W2_W4 locked'), 'not while the door stands open');
   t.host.events.emit('door:closed', { id: 'D_W2_W4' });
@@ -191,7 +217,7 @@ test('headless: the analysts talk, notice Josh, ask him out, and the door locks 
   assert.equal(t.host.flags['wing_office_locked'], true);
   // Played once.
   t.log.length = 0;
-  t.host.events.emit('room:entered', { id: 'W4' });
+  goTo(t, 'W4');
   await settle(m, t, 2);
   assert.ok(!t.log.some((l) => l.startsWith('say ')));
   assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
@@ -201,7 +227,7 @@ test('headless: walking in after their talk goes straight to the greeting; a loa
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   t.host.flags['wing_office_banter'] = true;
-  t.host.events.emit('room:entered', { id: 'W4' });
+  goTo(t, 'W4');
   await settle(m, t, 2);
   assert.equal(t.log.find((l) => l.startsWith('say ')), 'say wing_office_hartley_notice');
 
@@ -220,21 +246,21 @@ test('headless: walking in after their talk goes straight to the greeting; a loa
 test('headless: leaving mid-talk ends it, and the door locks once it shuts unless he comes back in', async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
-  t.host.events.emit('room:entered', { id: 'W4' });
+  goTo(t, 'W4');
   await settle(m, t, 0.8);
-  t.host.events.emit('room:entered', { id: 'W2' });
+  goTo(t, 'W2');
   await settle(m, t, 3);
   const says = t.log.filter((l) => l.startsWith('say ')).map((l) => l.slice(4));
   assert.ok(!says.includes('wing_office_hartley_clearance'), 'their talk ended when he left: ' + says.join(', '));
   assert.ok(!says.includes('wing_office_hartley_notice'), 'nobody notices an empty doorway');
   assert.equal(t.host.flags['wing_office_banter'], true, 'the ended talk counts as heard');
   // Back in before the door shuts: nothing locks.
-  t.host.events.emit('room:entered', { id: 'W4' });
+  goTo(t, 'W4');
   t.host.events.emit('door:closed', { id: 'D_W2_W4' });
   await settle(m, t, 9);
   assert.ok(!t.log.includes('door D_W2_W4 locked'), 'not while he is inside');
   // Out again: it locks once it shuts.
-  t.host.events.emit('room:entered', { id: 'W2' });
+  goTo(t, 'W2');
   await settle(m, t, 0.3);
   t.host.events.emit('door:closed', { id: 'D_W2_W4' });
   await settle(m, t, 0.3);
@@ -245,8 +271,8 @@ test("headless: in Jay's act leaving the offices locks nothing", async () => {
   const t = makeHost();
   const m = new SequenceManager(t.host, defs);
   Object.assign(t.host.flags, { wing_breach: true, wing_office_dead: true, act_jay: true });
-  t.host.events.emit('room:entered', { id: 'W4' });
-  t.host.events.emit('room:entered', { id: 'W2' });
+  goTo(t, 'W4');
+  goTo(t, 'W2');
   t.host.events.emit('door:closed', { id: 'D_W2_W4' });
   await settle(m, t, 9);
   assert.ok(!t.log.includes('door D_W2_W4 locked'));
@@ -259,13 +285,135 @@ test('headless: after the breach, walking into the offices starts no talk and no
     const t = makeHost();
     const m = new SequenceManager(t.host, defs);
     Object.assign(t.host.flags, { wing_breach: true, wing_office_dead: true, act_jay: true }, before);
-    t.host.events.emit('room:entered', { id: 'W4' });
+    goTo(t, 'W4');
     await settle(m, t, 12);
-    t.host.events.emit('room:entered', { id: 'W2' });
-    t.host.events.emit('room:entered', { id: 'W4' });
+    goTo(t, 'W2');
+    goTo(t, 'W4');
     await settle(m, t, 12);
     assert.deepEqual(t.log.filter((l) => l.startsWith('say ') || l.startsWith('door ')), [], JSON.stringify(before));
   }
+});
+
+// research-wing spec, "The analysts ask Josh to leave" (openspec ep02-research-wing-polish D1): overhearing at the glass
+// is apart from a physical visit, which a camera crossing the doorway cannot stand in for.
+
+test('the visit trigger lies inside the offices past the eye nod, and the overhear zone in the spine at their glass', () => {
+  const visit = office.triggers!.find((tr) => tr.id === 'wing_office_visit')!;
+  assert.equal(visit.emit, 'wing:office_visit');
+  assert.equal(visit.once, false, 'every visit counts');
+  // Looking down, the camera leads the body by up to the eye nod (0.16 m): a body past the door wall (x 90) is needed.
+  assert.ok(visit.box[0][0] >= 90 + 0.16 + 0.1, `starts ${visit.box[0][0]} inside`);
+  assert.ok(inOffice(visit.box[0][0] + 0.01, visit.box[0][2] + 0.01) && inOffice(visit.box[1][0] - 0.01, visit.box[1][2] - 0.01));
+  const spine = level.rooms.find((r) => r.id === 'W2')!;
+  const overhear = spine.triggers!.find((tr) => tr.id === 'wing_office_overhear')!;
+  assert.equal(overhear.emit, 'wing:office_overhear');
+  assert.equal(overhear.once, false);
+  assert.ok(overhear.box[1][0] < 90 && overhear.box[0][0] > 88, 'by the glass, east of the spine walking line');
+  // Clear of the vault desk stop, so the overheard talk never starts with Kerrigan's.
+  const desk = spine.triggers!.find((tr) => tr.id === 'wing_vault_desk')!;
+  assert.ok(overhear.box[0][2] > desk.box[1][2], 'north edge past the vault desk zone');
+});
+
+// 2026-12-13: walking into the offices looking down, the camera (x 90.011) crossed before the body (x 89.927); entry
+// fired, the room-bound talk saw his feet in the spine and was dropped, and the visit was lost.
+test('headless: a camera crossing the doorway is not a visit; the body crossing after it starts the talk and the greeting', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  goTo(t, 'W2');
+  t.host.events.emit('room:entered', { id: 'W4' });
+  await settle(m, t, 2);
+  assert.deepEqual(spoken(t), []);
+  assert.notEqual(t.host.flags['wing_office_josh_in'], true, 'not inside yet');
+  t.host.events.emit('room:entered', { id: 'W2' });
+  t.host.events.emit('door:closed', { id: 'D_W2_W4' });
+  await settle(m, t, 9);
+  assert.ok(!t.log.some((l) => l.startsWith('door ')), 'the lock waits for a real visit');
+  goTo(t, 'W4');
+  await settle(m, t, 12);
+  const said = spoken(t);
+  assert.deepEqual(said.slice(0, BANTER.length), BANTER);
+  assert.deepEqual(said.slice(BANTER.length, BANTER.length + 2), ['wing_office_hartley_notice', 'wing_office_josh_intro']);
+  assert.ok(!t.log.some((l) => l.startsWith('warn')), t.log.join('\n'));
+});
+
+test('headless: at the glass they talk to each other only, and the visit and the lock stay for later', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  goTo(t, 'W2');
+  let starts = 0;
+  t.host.events.on('sequence:started', (p) => { if ((p as { id: string }).id === 'wing_office_overhear') starts++; });
+  crossOfficeTrigger(t, 'overhear');
+  await settle(m, t, 40);
+  assert.equal(starts, 1);
+  assert.deepEqual(spoken(t), BANTER);
+  assert.equal(t.host.flags['wing_office_banter'], true);
+  assert.notEqual(t.host.flags['wing_office_asked'], true, 'nobody addressed him');
+  assert.ok(!t.log.some((l) => l.startsWith('door ')));
+  // Walking in later goes straight to the greeting, then the door locks behind him.
+  goTo(t, 'W4');
+  await settle(m, t, 10);
+  assert.equal(spoken(t)[BANTER.length], 'wing_office_hartley_notice');
+  goTo(t, 'W2');
+  t.host.events.emit('door:closed', { id: 'D_W2_W4' });
+  await settle(m, t, 0.3);
+  assert.ok(t.log.includes('door D_W2_W4 locked'));
+});
+
+test('headless: overheard talk carries on across the doorway once, then they greet him', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  goTo(t, 'W2');
+  crossOfficeTrigger(t, 'overhear');
+  await settle(m, t, 1);
+  assert.ok(spoken(t).length > 0 && spoken(t).length < BANTER.length, `under way: ${spoken(t).join(', ')}`);
+  assert.ok(!spoken(t).some((l) => ADDRESSED.includes(l)));
+  goTo(t, 'W4');
+  crossOfficeTrigger(t, 'overhear');
+  await settle(m, t, 12);
+  const said = spoken(t);
+  assert.deepEqual(said.slice(0, BANTER.length), BANTER, 'each line once, in order');
+  assert.equal(said[BANTER.length], 'wing_office_hartley_notice');
+});
+
+test('headless: a story scene starting ends the overheard talk, which is then over; before it started it is kept', async () => {
+  for (const scene of ['wing_lab_meet', 'wing_batch47', 'wing_vaults_stop', 'wing_breach_alarm']) {
+    const t = makeHost();
+    const m = new SequenceManager(t.host, defs);
+    goTo(t, 'W2');
+    crossOfficeTrigger(t, 'overhear');
+    await settle(m, t, 1);
+    const before = spoken(t).length;
+    t.host.events.emit('sequence:started', { id: scene });
+    await settle(m, t, 20);
+    assert.equal(spoken(t).length, before, `${scene}: no more talk`);
+    assert.ok(t.log.some((l) => l.startsWith('stop wing_office_')), `${scene}: the line in the air is cut`);
+    assert.equal(t.host.flags['wing_office_banter'], true, scene);
+    crossOfficeTrigger(t, 'overhear');
+    await settle(m, t, 5);
+    assert.equal(spoken(t).length, before, `${scene}: not started again`);
+  }
+  // A story scene before Josh ever reached the glass leaves the talk to be overheard.
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  t.host.events.emit('sequence:started', { id: 'wing_vaults_stop' });
+  await settle(m, t, 0.3);
+  assert.notEqual(t.host.flags['wing_office_banter'], true);
+  goTo(t, 'W2');
+  crossOfficeTrigger(t, 'overhear');
+  await settle(m, t, 40);
+  assert.deepEqual(spoken(t), BANTER);
+});
+
+test('headless: no talk starts at the glass or inside once the breach has begun', async () => {
+  const t = makeHost();
+  const m = new SequenceManager(t.host, defs);
+  t.host.flags['wing_breach'] = true;
+  goTo(t, 'W2');
+  crossOfficeTrigger(t, 'overhear');
+  await settle(m, t, 5);
+  goTo(t, 'W4');
+  await settle(m, t, 5);
+  assert.deepEqual(spoken(t), []);
 });
 
 // 2026-12-04 playtest: the files were lost among the spilled books, and the console stood across a wall pilaster.

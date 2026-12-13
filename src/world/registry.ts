@@ -6,6 +6,7 @@ import { obj, record, str, type Validator } from '../core/validate.ts';
 import type { KitIds } from '../data/types/level.ts';
 import { disposeTexture, type Materials } from '../render/materials.ts';
 import { pieces } from './episodes/ep01.ts';
+import { FIELD_ART_PIECES } from './kit/ep02/fieldArt.ts';
 import { COMMONS_WINDOW } from './kit/commonsWindow.ts';
 import { PROP_PIECES } from './kit/props.ts';
 import { STRUCTURE_PIECES } from './kit/structure.ts';
@@ -64,7 +65,7 @@ export interface KitManifest {
 export const validateKitManifest: Validator<KitManifest> = obj({ glb: record(str) });
 
 /** Every built-in kit piece (procedural generators and imported-prop stand-ins). */
-export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, COMMONS_WINDOW, ...pieces, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...STAIRWELL_PROPS, ...CONSERVATORY_PROPS, ...CONSERVATORY_MACHINES, ...FOLIAGE_SCATTER_PIECES, ...SKYBRIDGE_PROPS, ...IMPORTED_PROP_PIECES];
+export const KIT_PIECES: readonly PieceDef[] = [...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, COMMONS_WINDOW, ...pieces, ...FIELD_ART_PIECES, ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...CHEM_SYNTH_PIECES, ...DOCUMENT_PIECES, ...FIRE_PIECES, ...TAG_CASE_PIECES, ...DECON_SPRAY_PIECES, ...SPECIMEN_SCREEN_PIECES, ...TRANSIT_STRUCTURE, ...TRANSIT_PROPS, ...FREIGHT_PROPS, ...SIGNAGE_PROPS, ...STAIRWELL_PROPS, ...CONSERVATORY_PROPS, ...CONSERVATORY_MACHINES, ...FOLIAGE_SCATTER_PIECES, ...SKYBRIDGE_PROPS, ...IMPORTED_PROP_PIECES];
 
 export class KitRegistry {
   private readonly defs = new Map<string, PieceDef>();
