@@ -191,9 +191,15 @@
     ],
 
     "secroom_heins_05": [
-      { "wav": "ep02-audit-audio-vo/secroom_heins_05.wav", "from": 0, "to": 6.45 },
-      { "wav": "ep02-audit-audio-vo/secroom_heins_05.wav", "from": 13.54, "to": 14.23, "gap": 0.45 },
-      { "wav": "ep02-audit-audio-vo/secroom_heins_05.wav", "from": 14.89, "to": 16.19, "gap": 0.3 }
+      { "wav": "ep02-heins-security-dec13/secroom_heins_05.wav", "from": 0.22, "to": 7.64 },
+      { "wav": "ep02-heins-security-dec13/secroom_heins_05.wav", "from": 9.4, "to": 10.22, "gap": 0.43, "gainDb": 2.5 },
+      { "wav": "ep02-heins-security-dec13/secroom_heins_05.wav", "from": 10.52, "to": 11.52, "gainDb": 2.5 }
+    ],
+    "secroom_heins_02": [
+      { "wav": "ep02-heins-security-dec13/secroom_heins_02.wav", "from": 0.19, "to": 1.84 },
+      { "wav": "ep02-heins-security-dec13/secroom_heins_02.wav", "from": 2.24, "to": 3.22 },
+      { "wav": "ep02-heins-security-dec13/secroom_heins_02.wav", "from": 3.74, "to": 4.3 },
+      { "wav": "ep02-heins-security-dec13/secroom_heins_02.wav", "from": 4.89, "to": 7 }
     ],
     "wing_josh_wait": [
       { "wav": "ep02-audit-audio-vo/josh_wait.wav", "from": 0.31, "to": 1.61 },

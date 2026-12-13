@@ -7979,5 +7979,35 @@
     ],
     "at": "2026-12-13T20:47:45.458Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "secroom_heins_05"
+    ],
+    "at": "2026-12-13T23:16:47.921Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_02",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "secroom_heins_02"
+    ],
+    "at": "2026-12-13T23:17:06.113Z",
+    "source": "generated"
   }
 ]
