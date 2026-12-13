@@ -77,7 +77,12 @@ R01 (Docking Ring), R01w (Docking Ring Walk) and R12b (Grow Hall) SHALL have rea
 - **THEN** no water, seabed, fish or floodlight is visible through or around it
 
 ### Requirement: Ocean life at real windows only
-Fish and drifting particles SHALL appear only outside real windows, and SHALL fade with the same water fog as the rest of the exterior.
+Fish and drifting particles SHALL appear only outside real windows, and SHALL fade with the same water fog as the rest of the exterior. Ocean life and floodlight beams SHALL stay clear of other rooms. A room marked `isolatedOcean` MAY share that exterior space with a separately staged location only if the two are never visible together. Its effects SHALL follow the visibility of the source room.
+
+#### Scenario: Departure and arrival occupy separate locations
+- **WHEN** the player looks east from the departure car at `jump=r15a`
+- **THEN** the windows show fish and hull floodlight beams even where the separately staged arrival terminal occupies the same grid space
+- **AND** the departure effects disappear with R15a so they never appear inside the arrival terminal
 
 #### Scenario: Fish fade with the water
 - **WHEN** a fish swims away from a real window

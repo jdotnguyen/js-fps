@@ -346,6 +346,8 @@ const roomShape = {
   floorY: optional(numRange(-3, 0)),
   /** `false`: the room adds nothing to the station's exterior hull (the open sea tunnel the train rides through). */
   hull: optional(bool),
+  /** The water overlaps a separately staged, mutually culled location. Only this room sees its ocean effects. */
+  isolatedOcean: optional(bool),
   /**
    * Standing water over the room's whole footprint (standing-water spec): `level` is the surface height (world y, m),
    * `floor` the bottom of the water (default the room's `floorY`).

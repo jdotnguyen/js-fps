@@ -182,7 +182,7 @@
     ]
   },
   "props": [
-    { "kit": "ep01_vault", "pos": [68.5, 0, 36] },
+    { "kit": "ep01_vault", "pos": [66, 0, 36] },
     { "kit": "ep01_sunburst", "pos": [54.5, 0, 36], "rot": 270 },
     {
       "kit": "seam_header",
@@ -196,84 +196,6 @@
         "bottom": 5,
         "top": 8,
         "depth": 0.4
-      },
-      "rot": 270
-    },
-    {
-      "kit": "concourse_pillar",
-      "pos": [
-        73.5,
-        0,
-        31.2
-      ],
-      "params": {
-        "width": 1.5,
-        "height": 8
-      },
-      "rot": 270
-    },
-    {
-      "kit": "concourse_pillar",
-      "pos": [
-        73.5,
-        0,
-        40.8
-      ],
-      "params": {
-        "width": 1.5,
-        "height": 8
-      },
-      "rot": 270
-    },
-    {
-      "kit": "concourse_pillar",
-      "pos": [
-        68.5,
-        0,
-        31.2
-      ],
-      "params": {
-        "width": 1.5,
-        "height": 8
-      },
-      "rot": 270
-    },
-    {
-      "kit": "concourse_pillar",
-      "pos": [
-        68.5,
-        0,
-        40.8
-      ],
-      "params": {
-        "width": 1.5,
-        "height": 8
-      },
-      "rot": 270
-    },
-    {
-      "kit": "concourse_pillar",
-      "pos": [
-        63.5,
-        0,
-        31.2
-      ],
-      "params": {
-        "width": 1.5,
-        "height": 8
-      },
-      "rot": 270
-    },
-    {
-      "kit": "concourse_pillar",
-      "pos": [
-        63.5,
-        0,
-        40.8
-      ],
-      "params": {
-        "width": 1.5,
-        "height": 8
       },
       "rot": 270
     },
@@ -642,83 +564,11 @@
       }
     },
     {
-      "kit": "concourse_truss",
-      "pos": [
-        73.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_truss",
-      "pos": [
-        68.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_truss",
-      "pos": [
-        63.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_truss",
-      "pos": [
-        58.5,
-        0,
-        36
-      ],
-      "rot": 90,
-      "params": {
-        "span": 19.4,
-        "height": 8,
-        "depth": 0.44
-      }
-    },
-    {
-      "kit": "concourse_monument_sign",
-      "pos": [
-        54.25,
-        0,
-        36
-      ],
-      "rot": 270,
-      "params": {
-        "width": 8.6,
-        "height": 1.03,
-        "y": 2.47,
-        "title": "THALASSA TRANSIT TERMINAL",
-        "sub": "ARRIVAL CONCOURSE  //  SECTOR 01  //  CUSTOMS & DISPATCH"
-      }
-    },
-    {
       "kit": "transit_sign",
       "pos": [
         68,
         0,
-        45.74
+        45.45
       ],
       "rot": 0,
       "params": {
@@ -734,7 +584,7 @@
       "pos": [
         68,
         0,
-        26.26
+        26.45
       ],
       "rot": 180,
       "params": {
@@ -811,30 +661,6 @@
       "rot": 0,
       "params": {
         "width": 2.6
-      }
-    },
-    {
-      "kit": "concourse_bench",
-      "pos": [
-        55.1,
-        0,
-        32
-      ],
-      "rot": 270,
-      "params": {
-        "width": 2.4
-      }
-    },
-    {
-      "kit": "concourse_bench",
-      "pos": [
-        55.1,
-        0,
-        40
-      ],
-      "rot": 270,
-      "params": {
-        "width": 2.4
       }
     },
     {
@@ -3505,11 +3331,13 @@
     }
   ],
   "lights": [
-    { "slot": 30, "pattern": "flicker", "color": "#d8f7eb", "emissive": 1.16, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
-    { "slot": 31, "pattern": "steady", "color": "#ffbc71", "emissive": 1.84, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
+    { "slot": 30, "pattern": "flicker", "color": "#d8f7eb", "emissive": 0.16, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
+    { "slot": 31, "pattern": "steady", "color": "#ffbc71", "emissive": 0.72, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
     {
       "slot": 2,
       "id": "r16b_light_e1",
+      "shaft": 0,
+      "emissive": 0.4,
       "pattern": "flicker",
       "color": "#bbebef",
       "intensity": 24,
@@ -3521,6 +3349,8 @@
     {
       "slot": 7,
       "id": "r16b_light_e2",
+      "shaft": 0,
+      "emissive": 0.45,
       "pattern": "failing",
       "color": "#badbe6",
       "intensity": 24,
@@ -3532,6 +3362,8 @@
     {
       "slot": 12,
       "id": "r16b_light_m1",
+      "shaft": 0,
+      "emissive": 0.45,
       "pattern": "flicker",
       "color": "#92d3df",
       "intensity": 24,
@@ -3543,6 +3375,8 @@
     {
       "slot": 17,
       "id": "r16b_light_m2",
+      "shaft": 0,
+      "emissive": 0.56,
       "pattern": "flicker",
       "color": "#ffdfa7",
       "intensity": 24,
@@ -3554,6 +3388,8 @@
     {
       "slot": 22,
       "id": "r16b_light_w1",
+      "shaft": 0,
+      "emissive": 0.41,
       "pattern": "failing",
       "color": "#c6f2f0",
       "intensity": 24,
@@ -3565,6 +3401,8 @@
     {
       "slot": 27,
       "id": "r16b_light_w2",
+      "shaft": 0,
+      "emissive": 0.41,
       "pattern": "flicker",
       "color": "#ffcb8f",
       "intensity": 24,
@@ -3603,7 +3441,7 @@
     {
       "id": "r16_squad_giles_advance",
       "pos": [
-        75.2,
+        73.81,
         0,
         34.6
       ],
@@ -3612,7 +3450,7 @@
     {
       "id": "r16_squad_okafor_advance",
       "pos": [
-        75.2,
+        75.48,
         0,
         37.2
       ],
@@ -3621,17 +3459,17 @@
     {
       "id": "r16_cam10_pos",
       "pos": [
-        71.2,
-        2,
-        28.8
+        72.25,
+        4.12,
+        32.09
       ]
     },
     {
       "id": "r16_cam10_look",
       "pos": [
-        70,
-        1.5,
-        38.6
+        71.17,
+        3.57,
+        37.35
       ]
     },
     {
@@ -3645,26 +3483,26 @@
     {
       "id": "r16_monster_face_aim",
       "pos": [
-        68.2,
+        69.65,
         5.4,
-        34.6
+        35.95
       ]
     },
     {
       "id": "r16_monster_hide",
       "pos": [
-        64.8,
+        66.25,
         0,
-        34.6
+        35.95
       ],
       "yaw": 95
     },
     {
       "id": "r16_monster_reveal",
       "pos": [
-        68.2,
+        69.65,
         0,
-        34.6
+        35.95
       ],
       "yaw": 95
     }

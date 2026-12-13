@@ -217,9 +217,31 @@ export function createBeamConeGeometry(radius: number, length: number, radialSeg
   return g;
 }
 
+/** Beams shorter than this are left out: the stub would read as a glint on the glass. */
+const MIN_BEAM = 1;
+const BEAM_STEP = 0.1;
+const BEAM_CLEAR = 0.15;
+
+/**
+ * How far a lamp's beam cone runs before it would enter one of the `keepOut` boxes (the other rooms' cells): a room
+ * built beside the glass stands in the water the beam would light, so the beam stops at it instead of shining through
+ * its floor and walls with its marine snow (exterior-ocean: everything outside stays outside).
+ */
+export function beamLength(lamp: Pick<Floodlight, 'position' | 'direction' | 'range' | 'outer'>, keepOut: readonly THREE.Box3[]): number {
+  const full = lamp.range * 0.75;
+  if (!keepOut.length) return full;
+  const slope = Math.tan(lamp.outer * 0.85);
+  const p = new THREE.Vector3();
+  for (let t = BEAM_STEP; t <= full; t += BEAM_STEP) {
+    p.copy(lamp.position).addScaledVector(lamp.direction, t);
+    const r = slope * t + BEAM_CLEAR;
+    if (keepOut.some((box) => box.distanceToPoint(p) < r)) return t - BEAM_STEP;
+  }
+  return full;
+}
+
 /** Open cone from the lamp (apex) along `direction`; `aAlong` is 0 at the lamp and 1 at the far end. */
-function beamGeometry(lamp: Floodlight): THREE.BufferGeometry {
-  const length = lamp.range * 0.75;
+function beamGeometry(lamp: Floodlight, length: number): THREE.BufferGeometry {
   const g = createBeamConeGeometry(Math.tan(lamp.outer * 0.85) * length, length);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), lamp.direction));
   g.translate(lamp.position.x, lamp.position.y, lamp.position.z);
@@ -243,6 +265,10 @@ export interface ExteriorOptions {
   /** Painted steel for the legs and lamp housings. */
   steel: THREE.Material;
   rng: Rng;
+  /** Every room's cells: a lamp's beam stops short of any room but its own (`beamLength`). */
+  rooms?: ReadonlyArray<{ id: string; cells: readonly THREE.Box3[] }>;
+  /** Bind lamps at an isolated window to the same visibility as its fish. */
+  isolatedOcean?: ReadonlyMap<string, THREE.Group>;
 }
 
 export function buildExterior(o: ExteriorOptions): Exterior {
@@ -295,7 +321,7 @@ export function buildExterior(o: ExteriorOptions): Exterior {
     legGeoms.push(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 12).translate(c.x, top - 0.15, c.z).toNonIndexed());
     legGeoms.push(new THREE.BoxGeometry(1.1, 0.25, 1.1).translate(c.x, foot + 0.125, c.z).toNonIndexed());
   }
-  const addMesh = (name: string, geoms: THREE.BufferGeometry[], mat: THREE.Material, order = 0): void => {
+  const addMesh = (name: string, geoms: THREE.BufferGeometry[], mat: THREE.Material, order = 0, parent = group): void => {
     if (!geoms.length) return;
     const mesh = new THREE.Mesh(mergeGeometries(geoms)!, mat);
     mesh.name = name;
@@ -304,7 +330,7 @@ export function buildExterior(o: ExteriorOptions): Exterior {
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     mesh.userData['skipGtao'] = true;
-    group.add(mesh);
+    parent.add(mesh);
   };
   addMesh('exterior-legs', legGeoms, steel);
 
@@ -315,20 +341,31 @@ export function buildExterior(o: ExteriorOptions): Exterior {
   applyMist(lensSteady);
   const beamSteady = createExteriorBeamMaterial(1);
   const beamFlicker = createExteriorBeamMaterial(1);
-  const bodies: THREE.BufferGeometry[] = [];
-  const lenses = { steady: [] as THREE.BufferGeometry[], flicker: [] as THREE.BufferGeometry[] };
-  const beams = { steady: [] as THREE.BufferGeometry[], flicker: [] as THREE.BufferGeometry[] };
+  const batches = new Map<THREE.Group, Floodlight[]>();
   for (const lamp of floodlights) {
-    const { body, lens } = housingGeometry(lamp);
-    bodies.push(body);
-    (lamp.flicker ? lenses.flicker : lenses.steady).push(lens.toNonIndexed());
-    (lamp.flicker ? beams.flicker : beams.steady).push(beamGeometry(lamp).toNonIndexed());
+    const parent = o.isolatedOcean?.get(lamp.room) ?? group;
+    const batch = batches.get(parent) ?? [];
+    batch.push(lamp);
+    batches.set(parent, batch);
   }
-  addMesh('exterior-floodlight-housings', bodies, steel);
-  addMesh('exterior-floodlight-lenses', lenses.steady, lensSteady);
-  addMesh('exterior-floodlight-lenses-flicker', lenses.flicker, lensFlicker);
-  addMesh('exterior-floodlight-beams', beams.steady, beamSteady, 2);
-  addMesh('exterior-floodlight-beams-flicker', beams.flicker, beamFlicker, 2);
+  for (const [parent, lamps] of batches) {
+    const bodies: THREE.BufferGeometry[] = [];
+    const lenses = { steady: [] as THREE.BufferGeometry[], flicker: [] as THREE.BufferGeometry[] };
+    const beams = { steady: [] as THREE.BufferGeometry[], flicker: [] as THREE.BufferGeometry[] };
+    for (const lamp of lamps) {
+      const { body, lens } = housingGeometry(lamp);
+      bodies.push(body);
+      (lamp.flicker ? lenses.flicker : lenses.steady).push(lens.toNonIndexed());
+      const keepOut = parent === group ? (o.rooms ?? []).filter((r) => r.id !== lamp.room).flatMap((r) => r.cells) : [];
+      const length = beamLength(lamp, keepOut);
+      if (length >= MIN_BEAM) (lamp.flicker ? beams.flicker : beams.steady).push(beamGeometry(lamp, length).toNonIndexed());
+    }
+    addMesh('exterior-floodlight-housings', bodies, steel, 0, parent);
+    addMesh('exterior-floodlight-lenses', lenses.steady, lensSteady, 0, parent);
+    addMesh('exterior-floodlight-lenses-flicker', lenses.flicker, lensFlicker, 0, parent);
+    addMesh('exterior-floodlight-beams', beams.steady, beamSteady, 2, parent);
+    addMesh('exterior-floodlight-beams-flicker', beams.flicker, beamFlicker, 2, parent);
+  }
 
   // Flicker: a short dip every 6-14 s, seeded.
   let nextDip = 4 + rng.range(0, 4);
@@ -357,7 +394,8 @@ export function buildExterior(o: ExteriorOptions): Exterior {
       beamSteady.uniforms['uTime']!.value = t;
       beamFlicker.uniforms['uTime']!.value = t;
       all.length = 0;
-      all.push(...floodlights, ...extraLamps);
+      for (const [parent, lamps] of batches) if (parent.visible) all.push(...lamps);
+      all.push(...extraLamps);
       packLamps(all, eye);
     },
   };

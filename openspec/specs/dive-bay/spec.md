@@ -65,6 +65,10 @@ R13b SHALL contain a gantry crane on rails over the trunk area, a recovered ROV 
 - **WHEN** Jay enters R13b
 - **THEN** the ROV sits on its cradle with water dripping from it, and the gantry hook hangs above it
 
+#### Scenario: ROV tool sign-out board
+- **WHEN** Jay walks past the tool board during the Dive Bay round in R13b
+- **THEN** the full sign-out panel sits clear of the wall and the tools line up beneath its heading, even viewed from the side
+
 ### Requirement: Sample errand route
 The sample case SHALL be picked up in R13b at `dive_case_pickup` and stowed in R13e at a chain-of-custody cold store at `dive_case_locker`, with the existing "Stow sample case" prompt and the existing lines. The store SHALL be marked for Lab B and SHALL include a pressure sample cabinet labelled "HOLD AT 302 BAR". Stowing SHALL take effect on use: the round completes at once, whatever dialogue is playing, and Sung's acknowledgement follows without holding the round back.
 

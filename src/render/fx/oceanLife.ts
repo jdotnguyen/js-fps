@@ -10,7 +10,9 @@ import { EXTERIOR_GLSL, exteriorUniforms } from './exteriorLight.ts';
  *
  * Each zone is in window-frame world space: origin at window centre (y ≈ 1.5), +X along the glass,
  * +Y up, -Z outward into the water. Everything stays strictly inside `z ∈ [-depth + 0.8, -1.2]`
- * so nothing ever clips the glass or adjacent interior rooms.
+ * so nothing clips the glass. That depth (up to 8.5 m) can still reach a neighbouring room built
+ * beside the window, so a fish or speck whose whole path could enter one of the `keepOut` boxes
+ * (the other rooms' cells, given by the level) is left out (exterior-ocean: ocean life outside only).
  */
 export interface OceanZone {
   matrix: THREE.Matrix4;
@@ -189,8 +191,23 @@ const BUBBLE_FRAG = /* glsl */ `
   }
 `;
 
+const reachLocal = new THREE.Box3();
+const reachWorld = new THREE.Box3();
+
+/** Whether a zone-local box (a fish's or speck's whole path), placed by the zone's matrix, enters any keep-out box. */
+function entersKeepOut(keepOut: readonly THREE.Box3[], matrix: THREE.Matrix4, min: [number, number, number], max: [number, number, number]): boolean {
+  if (keepOut.length === 0) return false;
+  reachLocal.min.set(...min);
+  reachLocal.max.set(...max);
+  reachWorld.copy(reachLocal).applyMatrix4(matrix);
+  return keepOut.some((box) => box.intersectsBox(reachWorld));
+}
+
+/** Fish reach past their track by about their own length (0.43 m at scale 1, nose to tail fin) and wobble. */
+const FISH_REACH = 0.45;
+
 /** Build a single room-level 3D ocean life rig covering all exterior windows of a room. */
-export function createOceanLife(zones: readonly OceanZone[], rng: Rng): OceanLife {
+export function createOceanLife(zones: readonly OceanZone[], rng: Rng, keepOut: readonly THREE.Box3[] = []): OceanLife {
   const group = new THREE.Group();
   group.name = 'ocean-life';
   const uTime = { value: 0 };
@@ -241,18 +258,26 @@ export function createOceanLife(zones: readonly OceanZone[], rng: Rng): OceanLif
       const oy = member ? schoolY + rng.range(-0.35, 0.35) : rng.range(-0.9, 0.9);
       const oz = member ? schoolZ + rng.range(-0.45, 0.45) : -rng.range(1.6, Math.max(2.2, safeDepth - 0.3));
       const clampedZ = Math.min(-1.35, Math.max(-(safeDepth - 0.25), oz));
+      const span = Math.max(0.6, z.width * 0.42 - Math.abs(ox));
+      const speed = member ? schoolSpeed + rng.range(-0.04, 0.04) : rng.range(0.2, 0.48);
+      const phase = member ? schoolPhase + rng.range(-0.35, 0.35) : rng.range(0, Math.PI * 2);
+      const ampY = rng.range(0.06, 0.18);
+      const col = rng.pick(palette);
+      // The shader swings the fish `span` along X, `ampY` in Y and 0.18 in Z, all in fish units (times `scale`).
+      const rx = (span + FISH_REACH) * scale;
+      const ry = (ampY + FISH_REACH) * scale;
+      const rz = (0.18 + FISH_REACH) * scale;
+      if (entersKeepOut(keepOut, z.matrix, [ox - rx, oy - ry, clampedZ - rz], [ox + rx, oy + ry, clampedZ + rz])) continue;
       p.set(ox, oy, clampedZ);
       q.identity();
       s.setScalar(scale);
       local.compose(p, q, s);
       m.multiplyMatrices(z.matrix, local);
       fish.setMatrixAt(fi, m);
-      const span = Math.max(0.6, z.width * 0.42 - Math.abs(ox));
       trackArr[fi * 4] = span;
-      trackArr[fi * 4 + 1] = member ? schoolSpeed + rng.range(-0.04, 0.04) : rng.range(0.2, 0.48);
-      trackArr[fi * 4 + 2] = member ? schoolPhase + rng.range(-0.35, 0.35) : rng.range(0, Math.PI * 2);
-      trackArr[fi * 4 + 3] = rng.range(0.06, 0.18);
-      const col = rng.pick(palette);
+      trackArr[fi * 4 + 1] = speed;
+      trackArr[fi * 4 + 2] = phase;
+      trackArr[fi * 4 + 3] = ampY;
       tintArr[fi * 3] = col.r;
       tintArr[fi * 3 + 1] = col.g;
       tintArr[fi * 3 + 2] = col.b;
@@ -261,6 +286,7 @@ export function createOceanLife(zones: readonly OceanZone[], rng: Rng): OceanLif
   }
   geo.setAttribute('aTrack', new THREE.InstancedBufferAttribute(trackArr, 4));
   geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 3));
+  fish.count = fi;
   fish.instanceMatrix.needsUpdate = true;
   group.add(fish);
 
@@ -298,6 +324,16 @@ export function createOceanLife(zones: readonly OceanZone[], rng: Rng): OceanLif
         motArr[pi * 4 + 3] = 0;
         sizeArr[pi] = rng.range(0.035, 0.085);
       }
+      // The shader moves points in world axes: bubbles rise half their span either way and wobble 0.07 m,
+      // plankton drift 0.45 m in X, 0.25 m in Y and 0.2 m in Z.
+      if (keepOut.length) {
+        const hx = bubble ? 0.15 : 0.5;
+        const hy = bubble ? motArr[pi * 4 + 1]! / 2 + 0.1 : 0.3;
+        const hz = bubble ? 0.15 : 0.25;
+        reachWorld.min.set(wp.x - hx, wp.y - hy, wp.z - hz);
+        reachWorld.max.set(wp.x + hx, wp.y + hy, wp.z + hz);
+        if (keepOut.some((box) => box.intersectsBox(reachWorld))) continue;
+      }
       posArr[pi * 3] = wp.x;
       posArr[pi * 3 + 1] = wp.y;
       posArr[pi * 3 + 2] = wp.z;
@@ -305,9 +341,10 @@ export function createOceanLife(zones: readonly OceanZone[], rng: Rng): OceanLif
     }
   }
   const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-  pGeo.setAttribute('aMotion', new THREE.BufferAttribute(motArr, 4));
-  pGeo.setAttribute('aSize', new THREE.BufferAttribute(sizeArr, 1));
+  // Only the specks kept outside every keep-out box.
+  pGeo.setAttribute('position', new THREE.BufferAttribute(posArr.slice(0, pi * 3), 3));
+  pGeo.setAttribute('aMotion', new THREE.BufferAttribute(motArr.slice(0, pi * 4), 4));
+  pGeo.setAttribute('aSize', new THREE.BufferAttribute(sizeArr.slice(0, pi), 1));
   const pMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime,

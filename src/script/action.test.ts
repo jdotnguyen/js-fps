@@ -205,6 +205,33 @@ function inOrder(g: Game, entries: string[]): void {
 
 // ------------------------------------------------------------------------------- new actions
 
+test('both boarding routes place the squad at the radio when Jay arrives, even if dialogue is still playing', async () => {
+  for (const id of ['r13d_transit_walk', 'r15a_boarding']) {
+    const g = makeGame([id]);
+    const moves: string[] = [];
+    g.host.npc = (action, step) => {
+      const mate = String(step['npc']);
+      if (action === 'npcMoveTo' && step['to'] === 'anchor:r15a_train_' + mate) {
+        moves.push((step['instant'] ? 'place ' : 'walk ') + mate);
+      }
+    };
+    let arrive!: () => void;
+    let finishLine!: () => void;
+    g.host.walkTo = () => new Promise<void>(resolve => { arrive = resolve; });
+    g.host.say = line => ({ done: line === 'r15a_okafor_01' ? new Promise<void>(resolve => { finishLine = resolve; }) : Promise.resolve() });
+    g.m.start(id);
+    await until(g, () => !!arrive && !!finishLine);
+    await advance(g, 1);
+    assert.deepEqual(moves, ['walk giles', 'walk okafor']);
+    arrive();
+    await advance(g, 0.1);
+    assert.deepEqual(moves, ['walk giles', 'walk okafor', 'place giles', 'place okafor']);
+    finishLine();
+    await until(g, () => !g.m.isRunning(id));
+    assert.equal(count(g, 'event trigger:r15a_boarded'), 1);
+  }
+});
+
 test('waitFor match and min: waits for the payload, not just the event name', async () => {
   const d = validateSequences({
     'x.json': { id: 'wf', steps: [{ do: 'waitFor', event: 'squad:taskProgress', match: { task: 'power_restore' }, min: { progress: 0.5 } }, { do: 'setFlag', flag: 'went' }] },
@@ -959,6 +986,24 @@ test('light step forwards optional auxiliary power scale to host.light', () => {
   assert.ok(g.log.includes('namedLight r11_bank_1a steady power=1'));
   assert.ok(g.log.includes('namedLight r11_beacon_ne off power=0'));
   assert.ok(g.log.includes('namedLight r10_beacon alarm emergency'));
+});
+
+test('the Juggernaut is present on the first CAM 10 update and never on CAM 09', async () => {
+  const g = makeGame(['r16_arrival_finale']);
+  let visible = false;
+  g.host.events.on('transit:juggernaut_reveal', (payload) => {
+    const { show } = payload as { show?: boolean };
+    if (show === undefined) return;
+    visible = show;
+    if (visible) assert.match(g.feeds.at(-1)?.label ?? '', /^CAM 10/);
+  });
+  g.m.start('r16_arrival_finale');
+  await until(g, () => g.feeds.at(-1)?.label?.startsWith('CAM 09') === true);
+  assert.equal(visible, false);
+  await until(g, () => g.feeds.at(-1)?.label?.startsWith('CAM 10') === true);
+  assert.equal(visible, true);
+  await until(g, () => g.feeds.at(-1)?.state === 'off');
+  assert.equal(visible, false);
 });
 
 // transit-wing "Restoring the Arrival Terminal checkpoint starts the finale" (fix-r13d-r16-finale).

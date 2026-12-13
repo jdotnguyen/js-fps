@@ -53,7 +53,7 @@
         10
       ]
     ],
-    "ceiling": "ceiling_pipes",
+    "ceiling": "ceiling",
     "walls": [
       "wall_plain"
     ],
@@ -273,206 +273,15 @@
       }
     },
     {
-      "kit": "rib_frame",
-      "pos": [
-        84.8,
-        -0.6,
-        30.35
-      ],
-      "params": {
-        "width": 10,
-        "height": 5
-      }
-    },
-    {
-      "kit": "rib_frame",
-      "pos": [
-        84.8,
-        -0.6,
-        41.65
-      ],
-      "params": {
-        "width": 10,
-        "height": 5
-      }
-    },
-    {
-      "kit": "pipe_run",
-      "pos": [
-        81.4,
-        -0.6,
-        36
-      ],
-      "params": {
-        "length": 11.2,
-        "height": 4.55,
-        "ceiling": 5,
-        "hung": true,
-        "paint": "teal"
-      }
-    },
-    {
-      "kit": "pipe_run",
-      "pos": [
-        89.55,
-        -0.6,
-        36
-      ],
-      "params": {
-        "length": 11.2,
-        "height": 4.35,
-        "ceiling": 5,
-        "hung": true,
-        "paint": "steel"
-      }
-    },
-    {
-      "kit": "transit_depart_board",
-      "pos": [
-        82.4,
-        -0.6,
-        35
-      ],
+      "kit": "transit_sign",
+      "pos": [80.61, -0.6, 36],
       "rot": 270,
       "params": {
-        "mode": "arrival",
-        "width": 2.4,
-        "height": 1.1,
-        "y": 3.15
-      }
-    },
-    {
-      "kit": "room_sign",
-      "pos": [
-        83.2,
-        -0.6,
-        30.08
-      ],
-      "rot": 180,
-      "params": {
-        "code": "R16A",
-        "name": "ARRIVAL TRACK DOCK",
-        "sub": "DECK 0 · TRANSIT",
-        "panel": false,
-        "width": 0.52
-      }
-    },
-    {
-      "kit": "transit_sign",
-      "pos": [
-        81.2,
-        -0.6,
-        30.08
-      ],
-      "rot": 180,
-      "params": {
-        "title": "<- ARRIVAL CONCOURSE",
-        "sub": "CHECK-IN · DISPATCH · SECTOR B",
-        "y": 2.15,
-        "accent": "#e0a82e",
-        "width": 2,
-        "height": 0.5
-      }
-    },
-    {
-      "kit": "transit_sign",
-      "pos": [
-        82.6,
-        -0.6,
-        41.92
-      ],
-      "rot": 0,
-      "params": {
-        "title": "ARRIVAL CONCOURSE ->",
-        "sub": "KEEP CLEAR OF TRACK EDGE",
-        "y": 2.15,
-        "accent": "#e0a82e",
-        "width": 2,
-        "height": 0.5
-      }
-    },
-    {
-      "kit": "console",
-      "pos": [
-        83.8,
-        -0.6,
-        30.8
-      ],
-      "rot": 180,
-      "params": {}
-    },
-    {
-      "kit": "electrical_box_02",
-      "pos": [
-        81.8,
-        -0.6,
-        30.25
-      ],
-      "rot": 180,
-      "params": {}
-    },
-    {
-      "kit": "crate",
-      "pos": [
-        84.9,
-        -0.6,
-        31.2
-      ],
-      "rot": 12,
-      "params": {
-        "size": 0.65
-      }
-    },
-    {
-      "kit": "pa_speaker",
-      "pos": [
-        84.6,
-        2.9,
-        30.12
-      ],
-      "rot": 180,
-      "params": {}
-    },
-    {
-      "kit": "locker",
-      "pos": [
-        81.6,
-        -0.6,
-        41.55
-      ],
-      "rot": 0,
-      "params": {}
-    },
-    {
-      "kit": "electrical_box_02",
-      "pos": [
-        83.1,
-        -0.6,
-        41.75
-      ],
-      "rot": 0,
-      "params": {}
-    },
-    {
-      "kit": "crate_stack",
-      "pos": [
-        84.4,
-        -0.6,
-        40.6
-      ],
-      "rot": 18,
-      "params": {}
-    },
-    {
-      "kit": "crate",
-      "pos": [
-        84.7,
-        -0.6,
-        39
-      ],
-      "rot": -10,
-      "params": {
-        "size": 0.55
+        "title": "ARRIVAL CONCOURSE",
+        "sub": "CHECK-IN · DISPATCH",
+        "y": 3.94,
+        "width": 2.12,
+        "height": 0.48
       }
     },
     {
@@ -480,7 +289,7 @@
       "pos": [
         82,
         2.6,
-        30.06
+        30.69
       ],
       "rot": 180,
       "params": {
@@ -494,7 +303,7 @@
       "pos": [
         82,
         2.6,
-        41.94
+        41.31
       ],
       "rot": 0,
       "params": {
@@ -673,7 +482,7 @@
       "pos": [
         82.4,
         -0.6,
-        30.06
+        30.61
       ],
       "rot": 180,
       "params": {
@@ -689,7 +498,7 @@
       "pos": [
         80.8,
         -0.6,
-        30.06
+        30.61
       ],
       "rot": 180,
       "params": {
@@ -705,7 +514,7 @@
       "pos": [
         83.2,
         -0.6,
-        41.94
+        41.39
       ],
       "rot": 0,
       "params": {
@@ -721,7 +530,7 @@
       "pos": [
         80.9,
         -0.6,
-        41.94
+        41.39
       ],
       "rot": 0,
       "params": {
@@ -827,7 +636,7 @@
       "pos": [
         84.2,
         -0.6,
-        30.06
+        30.61
       ],
       "rot": 180,
       "params": {
@@ -843,7 +652,7 @@
       "pos": [
         84.7,
         -0.6,
-        41.94
+        41.39
       ],
       "rot": 0,
       "params": {
@@ -854,8 +663,7 @@
         "y": 1.25
       }
     },
-    { "kit": "ep01_platform", "pos": [84, -0.6, 36], "params": { "arrival": true } },
-    { "kit": "luggage_cluster", "pos": [84.75, -0.6, 32], "rot": 4, "params": { "tipped": true } }
+    { "kit": "ep01_platform", "pos": [84, -0.6, 36], "params": { "arrival": true } }
   ],
   "lights": [
     { "slot": 21, "pattern": "steady", "color": "#ffd297", "emissive": 1.33, "shaft": 0, "pool": false, "backupScale": 1, "ownColor": true },
@@ -934,7 +742,7 @@
       "ownColor": true
     },
     {
-      "slot": 17,
+      "slot": 18,
       "id": "r16a_train_aux_n",
       "pattern": "off",
       "color": "#dce8f6",
@@ -946,7 +754,7 @@
       "shaft": 0
     },
     {
-      "slot": 18,
+      "slot": 17,
       "id": "r16a_train_aux_s",
       "pattern": "off",
       "color": "#dce8f6",
@@ -1046,17 +854,17 @@
     {
       "id": "r16_cam09_pos",
       "pos": [
-        83.2,
-        3.6,
-        40.2
+        80.04,
+        2.79,
+        35.85
       ]
     },
     {
       "id": "r16_cam09_look",
       "pos": [
-        77.5,
-        1,
-        35.4
+        75.2,
+        1.23,
+        35.9
       ]
     },
     {

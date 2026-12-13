@@ -506,6 +506,16 @@ test('admin hub (R14a-R14e) props stay inside room bounds, do not overlap, and s
   level.update(1.2, 1 / 60, centre('R12b'), false);
   level.update(1.3, 1 / 60, centre('R12b'), false);
   assert.equal(ext.visible, true, 'drawn from the Grow Hall');
+  // The two ends of the ride share grid space. The arrival hall must
+  // neither suppress the departure view nor inherit its underwater effects.
+  const departure = level.roomGroup('R15a')!;
+  level.update(1.4, 1 / 60, centre('R15a'), false);
+  assert.ok(departure.visible && !level.roomVisible('R16b'));
+  const fish = departure.getObjectByName('ocean-fish');
+  assert.ok(fish instanceof THREE.InstancedMesh && fish.count > 0);
+  assert.ok(departure.getObjectByName('exterior-floodlight-beams'));
+  level.update(1.5, 1 / 60, centre('R16b'), false);
+  assert.ok(!departure.visible && level.roomVisible('R16b'));
 });
 
 test('hydroponics wing (R12a-R12e) props stay inside room bounds, do not overlap, and include all story/functional gear', () => {

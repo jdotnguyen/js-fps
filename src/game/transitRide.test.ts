@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
+import { readLevel } from '../data/levels/readLevel.ts';
+import type { LevelData } from '../data/types/level.ts';
 import { PLAYER_TUNING } from '../actors/player.ts';
 import { GLIDE_START_SPEED, RIG_GATE_FINAL_Z, TRAIN_RIDE_HEIGHT } from '../world/kit/transitCommon.ts';
 import { TransitRideController } from './transitRide.ts';
@@ -31,10 +33,12 @@ test('TransitRideController runs 3-stage hybrid ride, carries player, and resets
     applyCamera() {},
   };
 
-  const makeMate = (id: string, z: number) => ({
+  const departure = (readLevel('slice01') as LevelData).rooms.find(r => r.id === 'R15a')!;
+  const radioMark = (name: string) => departure.anchors!.find(a => a.id === 'r15a_train_' + name)!.pos;
+  const makeMate = (id: string, [x, y, z]: readonly [number, number, number]) => ({
     id,
-    motor: { x: 48, y: 0.08 + TRAIN_RIDE_HEIGHT, z },
-    body: { group: { position: new THREE.Vector3(48, 0.08 + TRAIN_RIDE_HEIGHT, z) } },
+    motor: { x, y, z },
+    body: { group: { position: new THREE.Vector3(x, y, z) } },
     rideLocked: false,
     place(p: { x: number; y: number; z: number }) {
       this.motor.x = p.x;
@@ -43,7 +47,9 @@ test('TransitRideController runs 3-stage hybrid ride, carries player, and resets
       this.body.group.position.set(p.x, p.y, p.z);
     },
   });
-  const squad = { mates: [makeMate('engineer', 36.5), makeMate('medic', 36.0)] };
+  const squad = { mates: [makeMate('engineer', radioMark('giles')), makeMate('medic', radioMark('okafor'))] };
+  const offsets = () => squad.mates.map(m => new THREE.Vector2(m.motor.x - player.body.x, m.motor.z - player.body.z));
+  const start = offsets();
 
   const ctrl = new TransitRideController({
     events,
@@ -62,6 +68,7 @@ test('TransitRideController runs 3-stage hybrid ride, carries player, and resets
   ctrl.start(2.0);
   assert.equal(ctrl.currentStage, 'gate_open');
   assert.equal(squad.mates[0]!.rideLocked, true, 'squad locked to cabin during ride');
+  assert.deepEqual(offsets(), start, 'the ride accepts both radio marks without repositioning the squad');
   // Gate lead (1.6 s) -> pullout (3.8 s)
   for (let i = 0; i < 20; i++) ctrl.update(0.1);
   assert.equal(ctrl.currentStage, 'pullout');
@@ -71,7 +78,7 @@ test('TransitRideController runs 3-stage hybrid ride, carries player, and resets
   assert.equal(props.get('r15a_train')!.pos.z, 52, 'Train Car A pulled out +14 m south');
   assert.equal(player.body.x, 128, 'player handed off seamlessly to Stage 2 tunnel cabin');
   assert.equal(player.body.z, 40);
-  assert.equal(squad.mates[0]!.motor.x, 128, 'Giles handed off to Stage 2 tunnel cabin');
+  for (const [i, offset] of offsets().entries()) assert.ok(offset.distanceTo(start[i]!) < 1e-6, 'no jump at handoff');
 
   // Sea tunnel (2.0 s) -> arrival (6.2 s)
   for (let i = 0; i < 26; i++) ctrl.update(0.1);

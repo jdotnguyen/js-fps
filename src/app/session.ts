@@ -3611,7 +3611,15 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               if (jump === 'r13d') {
                 level!.setDoor('D_R13d_R11', 'open');
                 level!.setDoor('D_R13d_R15a', 'closed');
+                // Scripted walks take ownership before the squad's first placement tick.
+                // Start at the same marks as the end of the Power Bay scene.
+                void npcs?.command('npcMoveTo', { npc: 'giles', to: 'anchor:r11_giles_task', instant: true });
+                void npcs?.command('npcMoveTo', { npc: 'okafor', to: 'anchor:r11_okafor_end', instant: true });
                 events.emit('r11:walk_to_train' as never, {} as never);
+              }
+              if (jump === 'r15a') {
+                void npcs?.command('npcMoveTo', { npc: 'giles', to: 'anchor:r15a_giles_console', instant: true });
+                void npcs?.command('npcMoveTo', { npc: 'okafor', to: 'anchor:r15a_okafor_console', instant: true });
               }
               if (jump === 'r10_ambush') {
                 // Face west toward D_R09_R10 & D_R10_R11 with the post-valve alarm active so walking forward triggers r10_ambush immediately.

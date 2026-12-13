@@ -496,12 +496,12 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
       false,
     );
     pb.add(new THREE.PlaneGeometry(W - 0.04, H - 0.04), outlines, at(0, cy, -0.031, 0, PI, 0));
-    // Tools hanging in most outlines.
-    const px = (u: number): number => -W / 2 + 0.02 + (u / 700) * (W - 0.04);
+    // Match the decal's half turn so the tools hang in their painted outlines.
+    const px = (u: number): number => W / 2 - 0.02 - (u / 700) * (W - 0.04);
     const py = (v: number): number => cy + H / 2 - 0.02 - (v / 440) * (H - 0.04);
     for (let i = 0; i < 6; i++) {
       if (i === 2 || i === 5) continue;
-      const len = (150 + (i % 3) * 30) / 440;
+      const len = (150 + (i % 3) * 30) / 440 * (H - 0.04);
       pb.add(slab(0.035, len, 0.02), P.tool(), at(px(70 + i * 100), py(80) - len / 2, -0.045));
       pb.add(slab(0.05, 0.1, 0.03), P.toolGrip(), at(px(70 + i * 100), py(80) - len + 0.05, -0.05));
     }

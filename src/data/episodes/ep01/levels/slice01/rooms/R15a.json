@@ -1,6 +1,7 @@
 {
   "id": "R15a",
   "name": "Departure Boarding Bay",
+  "isolatedOcean": true,
   "area": "transit",
   "height": 5,
   "atmosphere": {
@@ -272,23 +273,6 @@
         "sub": "DECK 0 · TRANSIT",
         "panel": false,
         "width": 0.48
-      }
-    },
-    {
-      "kit": "transit_sign",
-      "pos": [
-        42.27,
-        0,
-        39.8
-      ],
-      "rot": 270,
-      "params": {
-        "title": "PLATFORM A",
-        "sub": "BOARDING ZONE · KEEP CLEAR OF EDGE",
-        "y": 2.05,
-        "accent": "#e0a82e",
-        "width": 1.6,
-        "height": 0.48
       }
     },
     {
@@ -571,7 +555,7 @@
       "pos": [
         47.35,
         0.48,
-        34.4
+        34.65
       ],
       "yaw": 180
     },
@@ -580,7 +564,7 @@
       "pos": [
         48.65,
         0.48,
-        34.4
+        34.65
       ],
       "yaw": 225
     }

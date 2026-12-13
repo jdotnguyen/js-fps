@@ -1,17 +1,24 @@
 import * as THREE from 'three';
-import { fixtureMaterial, type Materials } from '../../render/materials.ts';
-import { at, MergeBuilder, pipe, rounded } from './geom.ts';
+import type { Rng } from '../../core/rng.ts';
+import type { Materials } from '../../render/materials.ts';
+import { at, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
 import { PieceBuilder, boolParam, type PieceDef, type PieceParams } from './types.ts';
 import { approach, bronze, coach, ink, ivory, ochre, teal, tunnel } from './ep01TransitRail.ts';
 import { dispatch } from './ep01TransitDispatch.ts';
+import { stationAssembly, wireStation } from './ep01TransitArt.ts';
+import { fittings, panelling, sign } from './ep02/arrivals-art/fittings.ts';
+import { arcade, board, pier } from './ep02/arrivals-art/hall.ts';
+import { exchange, kiosk, luggage, southArcade } from './ep02/arrivals-art/exchange.ts';
+import { platform as canopy } from './ep02/arrivals-art/platform.ts';
+import { waiting } from './ep02/arrivals-art/waiting.ts';
 
-type Draw = (pb: PieceBuilder, m: Materials, p: PieceParams) => void;
+type Draw = (pb: PieceBuilder, m: Materials, p: PieceParams, rng: Rng) => void;
 function fitting(id: string, draw: Draw): PieceDef {
-  return { id, family: 'prop', footprint: [0, 0], generate(p, _rng, m) {
+  return { id, family: 'prop', footprint: [0, 0], generate(p, rng, m) {
     const pb = new PieceBuilder();
-    draw(pb, m, p);
+    draw(pb, m, p, rng);
     return pb.build();
   } };
 }
@@ -64,55 +71,68 @@ function clock(pb: PieceBuilder, x: number, y: number, z: number, r: number) {
   disk(0.082, 0.15, -0.267, bronze);
 }
 
-const platform: Draw = (pb, m, p) => {
+const platform: Draw = (pb, materials, p, rng) => {
+  const { m, mount } = stationAssembly(pb, rng, materials);
+  const { box, enamel, yellow, tube, brass, iron, bronze: trim, ivory: plaster } = fittings(pb, m);
   const arrival = boolParam(p, 'arrival', false);
-  const len = arrival ? 11.4 : 15.4;
-  // On the track side at B, clear of CAM 09 and the board.
-  const x = arrival ? 1.02 : -1.01;
-  const lamp = fixtureMaterial(0xffd297, 1.55);
-  lamp.name = 'platform-lens';
-  const lights = new MergeBuilder();
-  pb.add(rounded(1.28, 0.41, len, 0.115, 2), ivory, at(x, 3.73, 0));
-  for (const side of [-1, 1]) {
-    for (const [h, mat] of [[3.79, ochre], [3.7, teal]] as const) {
-      pb.add(slab(0.018, 0.079, len - 0.23), mat, at(x + side * 0.644, h, 0));
-      pb.add(slab(1.07, 0.079, 0.018), mat, at(x, h, side * (len / 2 + 0.006)));
+  if (arrival) {
+    mount(canopy);
+    mount(waiting);
+    for (const s of [-1, 1]) {
+      mount(sign('dock', 'PLATFORM B', 2.56, 0.93), -3.43, 2.4, s * 3.86, -Math.PI / 2);
     }
-    pb.add(slab(0.045, 0.047, len - 0.18), bronze, at(x + side * 0.52, 3.51, 0));
-  }
-  const sections = arrival ? 4 : 5;
-  const pitch = len / sections;
-  for (let i = 0; i < sections; i++) {
-    const z = (i + 0.5 - sections / 2) * pitch;
-    pb.add(slab(0.4, 0.095, 1.93), m.steelDark, at(x, 3.48, z));
-    for (const side of [-1, 1]) {
-      lights.add(slab(0.117, 0.074, 1.79), lamp, at(x + 0.082 * side, 3.41, z));
-      pb.add(slab(0.095, 1.15, 0.12), m.steelBrushed, at(x + side * 0.35, 4.45, z));
-      const reach = !arrival && side < 0 ? 0.48 : 0.9;
-      pb.add(slab(0.128, 0.95, 0.14), teal, at(x + side * (reach - 0.15), 4.25, z, 0, 0, -side * 0.45));
-      pb.add(slab(0.35, 0.16, 0.24), m.steelDark, at(x + side * reach, 4.64, z));
+    mount(luggage, -2.43, 0, 4.73, THREE.MathUtils.degToRad(254));
+    mount(luggage, -2.49, 0, -4.57, THREE.MathUtils.degToRad(288));
+
+    // The maintenance entrance is still sealed on the first visit.
+    box(iron, 0, 1.516, 5.502, 2.47, 3.032, 0.13);
+    box(trim, 0, 1.546, 5.423, 2.21, 2.955, 0.072, 0.035);
+    box(m.steelDark, 0, 1.513, 5.373, 2.06, 2.854, 0.061, 0.028);
+    for (const s of [-1, 1]) {
+      box(iron, 0, 1.47 + s * 0.91, 5.326, 1.96, 0.102, 0.05);
+      box(brass, s * 0.93, 1.47, 5.314, 0.044, 2.66, 0.039);
     }
-    if (!arrival && i > 0) {
-      // Chamfered knees above the wall furniture. Leave the entry socket open.
-      pb.add(slab(0.19, 1.19, 0.22), m.steelDark, at(-1.39, 3.06, z, 0, 0, -0.57));
-      pb.add(slab(0.22, 0.39, 0.23), m.steelBrushed, at(-1.63, 2.61, z));
+    for (const y of [0.66, 1.82, 2.49]) box(trim, -1.04, y, 5.308, 0.26, 0.124, 0.142);
+    pb.add(new THREE.TorusGeometry(0.23, 0.021, 6, 28), trim, at(0.42, 1.54, 5.197));
+    for (let i = 0; i < 3; i++) pb.add(slab(0.46, 0.021, 0.024), trim, at(0.42, 1.54, 5.197, 0, 0, i * Math.PI / 3));
+    box(brass, 0.42, 1.54, 5.26, 0.074, 0.074, 0.17);
+  } else {
+    // Narrower departure bay. Leave the catwalk and the console clear.
+    mount(sign('departure', 'PLATFORM A', 2.56, 0.93), -1.675, 2.19, 1.27, -Math.PI / 2);
+    for (const z of [0, 4]) {
+      box(enamel, -1.69, 0.75, z, 0.081, 1.5, 3.96);
+      box(yellow, -1.686, 1.51, z, 0.097, 0.074, 3.96);
+      box(plaster, -1.69, 3.23, z, 0.081, 3.369, 3.96);
     }
-  }
-  pb.dynamic(lights.build('station-canopy-lights'));
-  pb.light([x, 3.38, 0], 'ceiling', 0, undefined, { embedded: true, emissive: lamp });
-  for (const [dx, color] of [[0.57, teal], [0.765, ochre]] as const) {
-    pb.add(slab(0.16, 0.003, len - 0.32), color, at(dx, 0.004, 0));
-  }
-  if (!arrival) {
-    // Beside the departure board, with the sightline to its front clear.
+    for (const z of [-6.47, -4.25, -1.67, 0, 2.77, 5.17, 7.42]) {
+      pb.add(slab(1.37, 0.34, 0.26), plaster, at(-1.136, 4.06, z, 0, 0, 0.79));
+      box(plaster, 2.46, 4.54, z, 6.36, 0.334, 0.26);
+      box(trim, 2.46, 4.35, z, 6.41, 0.055, 0.317);
+      box(iron, 0.21, 4.19, z, 0.5, 0.32, 1.28, 0.04);
+      for (const x of [0.12, 0.3]) box(tube, x, 4, z, 0.117, 0.07, 1.16, 0.03);
+      for (const dz of [-0.51, -0.17, 0.17, 0.51]) box(brass, 0.21, 3.96, z + dz, 0.46, 0.03, 0.03);
+    }
+    for (const x of [0.84, 1.26]) box(trim, x, 4.23, 0, 0.04, 0.2, 15.43);
+    for (let i = 0; i < 56; i++) box(iron, 1.05, 4.14, -7.52 + i * 0.273, 0.49, 0.034, 0.032);
+    for (const x of [0.93, 1.06, 1.17]) box(iron, x, 4.21, 0, 0.089, 0.086, 15.42);
+    for (const [z, len] of [[-3.85, 4.1], [4.6, 5.6]] as const) {
+      box(yellow, 1.14, 0.006, z, 0.25, 0.01, len);
+      box(m.grating, 1.46, 0.005, z, 0.28, 0.009, len);
+      pb.add(new THREE.CylinderGeometry(0.044, 0.044, len, 12), yellow, at(1.75, 1.04, z, Math.PI / 2));
+      pb.add(new THREE.CylinderGeometry(0.029, 0.029, len, 10), brass, at(1.75, 0.555, z, Math.PI / 2));
+    }
+    for (const [x, mat] of [[0.659, enamel], [0.897, yellow]] as const) box(mat, x, 0.006, 0, 0.068, 0.01, 15.36);
     clock(pb, 1.84, 3.12, -2.43, 0.54);
-    pb.add(slab(0.082, 1.43, 0.09), bronze, at(1.84, 4.28, -2.43));
-    pb.add(slab(0.34, 0.16, 0.26), m.steelDark, at(1.84, 4.89, -2.43));
+    box(brass, 1.84, 4.28, -2.43, 0.082, 1.43, 0.09);
+    box(iron, 1.84, 4.89, -2.43, 0.34, 0.16, 0.26);
     for (const s of [-1, 1]) {
       pb.add(slab(0.1, 0.003, 0.48), ivory, at(-0.035 + s * 0.127, 0.004, -3.86, 0, s * 0.65));
     }
-    pb.add(slab(0.116, 0.003, 0.49), ivory, at(-0.035, 0.004, -4.26));
+    box(ivory, -0.035, 0.004, -4.26, 0.116, 0.003, 0.49);
   }
+  tube.emissiveIntensity = arrival ? 1.33 : 1.55;
+  pb.light(arrival ? [-1.186, 4.08, 0] : [0.21, 4, 0], 'ceiling', 0, undefined, { embedded: true, emissive: tube });
+  wireStation(pb, tube);
 };
 
 const access: Draw = (pb, m, p) => {
@@ -148,105 +168,44 @@ const access: Draw = (pb, m, p) => {
   }
 };
 
-// A shallow elliptical section leaves room for the existing full-height trusses.
-// Extrusion is along X and the arch springs from the inner faces of the piers.
-function arch(web: number, depth: number, offset: number) {
-  const contour = new THREE.Shape();
-  const radius = 4.075 + offset;
-  const rise = 2.33 + offset;
-  contour.absellipse(0, 0, radius, rise, 0, Math.PI, false, 0);
-  contour.absellipse(0, 0, radius - web, rise - web, Math.PI, 0, true, 0);
-  contour.closePath();
-  return new THREE.ExtrudeGeometry(contour, { depth, bevelEnabled: false, curveSegments: 24 })
-    .translate(0, 0, -depth / 2).rotateY(Math.PI / 2);
-}
-
-const hall: Draw = (pb, m) => {
-  const glass = new MergeBuilder();
-  const clerestory = fixtureMaterial(0xd8f7eb, 1.16);
-  clerestory.name = 'vault-lens';
-  const lamp = fixtureMaterial(0xffbc71, 1.84);
-  lamp.name = 'pier-lantern';
-  // Origin on the concourse axis at the middle pair of piers.
-  for (const x of [-5, 0, 5]) {
-    pb.add(arch(0.32, 0.39, 0.18), m.steelDark, at(x, 4.4, 0));
-    pb.add(arch(0.125, 0.49, -0.085), m.steelBrushed, at(x, 4.4, 0));
-    pb.add(arch(0.07, 0.52, 0.065), bronze, at(x, 4.4, 0));
-    // Offset the glass from the original shadow lights. Mullions divide its
-    // width and a second curved glazing bar carries the centre of each pane.
-    const lightX = x + 1.44;
-    glass.add(arch(0.04, 1.27, 0.12), clerestory, at(lightX, 4.4, 0));
-    for (const dx of [-0.66, 0, 0.66]) {
-      pb.add(arch(0.15, dx === 0 ? 0.028 : 0.1, 0.16), dx === 0 ? ink : bronze, at(lightX + dx, 4.4, 0));
-    }
-    for (let i = 1; i < 20; i++) {
-      const a = i * Math.PI / 20;
-      const ny = Math.sin(a) / 2.39;
-      const nz = Math.cos(a) / 4.14;
-      pb.add(slab(1.32, 0.094, 0.035), ink, at(lightX, 4.4 + 2.38 * Math.sin(a), 4.125 * Math.cos(a), Math.atan2(nz, ny)));
-    }
-    for (const s of [-1, 1]) {
-      const z = s * 4.8;
-      pb.add(slab(1.82, 0.24, 1.82), teal, at(x, 4.32, z));
-      for (const y of [0.68, 4.18, 4.47]) {
-        pb.add(slab(1.86, 0.045, 1.86), bronze, at(x, y, z));
-      }
-      for (const dx of [-0.51, 0.51]) {
-        pb.add(slab(0.054, 3.36, 0.067), m.steelBrushed, at(x + dx, 2.42, z - s * 0.786));
-        pb.add(slab(0.065, 3.36, 0.061), bronze, at(x + 0.779, 2.42, z + dx));
-      }
-      // The lamp and guard face the arriving passenger. Stay above eye level.
-      pb.add(slab(0.35, 1.16, 0.16), ink, at(x + 0.83, 3.34, z, 0, Math.PI / 2));
-      glass.add(new THREE.CylinderGeometry(0.122, 0.122, 0.83, 12), lamp, at(x + 0.989, 3.34, z));
-      for (const dy of [-0.46, -0.16, 0.16, 0.46]) {
-        const end = Math.abs(dy) > 0.4;
-        pb.add(new THREE.CylinderGeometry(0.15, 0.15, end ? 0.108 : 0.019, 12), bronze, at(x + 0.989, 3.34 + dy, z));
-      }
-      for (const dz of [-0.087, 0.087]) pb.add(slab(0.02, 0.89, 0.022), ink, at(x + 1.102, 3.34, z + dz));
-    }
-  }
+const hall: Draw = (pb, materials, _p, rng) => {
+  const { m, mount } = stationAssembly(pb, rng, materials);
+  const { amber, skylight, box, brass } = fittings(pb, m);
+  mount(arcade);
+  mount(exchange);
+  mount(southArcade, 2, 0, 8);
+  mount(sign('west', 'T H A L A S S A', 8.66, 1.96), -11.46, 4.84, 0, -Math.PI / 2);
+  // Hoist the timetable above the 5.1 m creature's walking envelope.
+  mount(board, 2.5, 1.83, 0, -Math.PI / 2);
   for (const s of [-1, 1]) {
-    pb.add(slab(22.68, 0.003, 0.17), ochre, at(-2.6, 0.004, s * 2.12));
-    pb.add(slab(22.68, 0.003, 0.14), teal, at(-2.6, 0.004, s * 2.32));
-    pb.add(slab(22.58, 0.34, 0.45), m.steelDark, at(-2.5, 4.58, s * 4.17));
-    pb.add(slab(22.6, 0.074, 0.485), bronze, at(-2.5, 4.46, s * 4.17));
-    pb.add(slab(22.58, 0.23, 0.3), teal, at(-2.5, 4.58, s * 9.56));
-    pb.add(slab(22.6, 0.08, 0.31), ochre, at(-2.5, 4.78, s * 9.56));
+    for (const x of [-2.5, 2.5, 7.5]) mount(pier, x, 0, s * 4.8, -Math.PI / 2);
+    // Recess the eastern pair beyond the Juggernaut's full arm sweep on CAM 10.
+    mount(kiosk, 0, 0, s * 4.8, s < 0 ? Math.PI : 0);
+    mount(kiosk, 5, 0, s * 5.6, s < 0 ? Math.PI : 0);
+    for (const x of [-2, 2, 6, 10]) {
+      if (x === 2 && s > 0) continue; // Dispatch doorway.
+      mount(panelling, x, 0, s * 9.74, s < 0 ? Math.PI : 0);
+    }
+    box(brass, 0, 0.006, s * 3.24, 23.26, 0.01, 0.025);
   }
-  // These two diffusers use two glow-only slots so both obey the blackout,
-  // the lighting flashes and the scene reset without adding shadow lights.
-  pb.dynamic(glass.build('arrival-lenses'));
-  pb.light([1.44, 6.7, 0], 'ceiling', 0, undefined, { embedded: true, emissive: clerestory });
-  pb.light([0.99, 3.34, 4.8], 'wall', 0, undefined, { embedded: true, emissive: lamp });
+  mount(luggage, 7.4, 0, 3.48, THREE.MathUtils.degToRad(23));
+  mount(luggage, 6.1, 0, -3.69, THREE.MathUtils.degToRad(158));
+  mount(luggage, -0.8, 0, 3.75, THREE.MathUtils.degToRad(-14));
+  pb.light([0, 7.77, 1.06], 'ceiling', 0, undefined, { embedded: true, emissive: skylight });
+  pb.light([7.5, 4.49, 3.985], 'wall', 0, undefined, { embedded: true, emissive: amber });
+  wireStation(pb, amber, skylight);
 };
 
-const sunburst: Draw = (pb, m) => {
-  // A fluted fan of folded brass vanes. Alternate facets catch the failing
-  // lights differently as seen from the centre aisle and the two side bays.
-  clock(pb, 0, 4.91, -0.14, 0.982);
-  for (let i = 0; i < 48; i++) {
-    const a = Math.PI * i / 24;
-    const reach = (i % 4 === 0 ? 1 : i % 2 === 0 ? 0.75 : 0.52);
-    const tip = 1.02 + reach * (0.69 + 1.58 * Math.sin(a) ** 2);
-    const vane = new THREE.Shape();
-    vane.moveTo(-0.065, 0.91);
-    vane.lineTo(0.065, 0.91);
-    vane.lineTo(0, tip);
-    vane.closePath();
-    pb.add(new THREE.ExtrudeGeometry(vane, { depth: 0.055, bevelEnabled: false }), i % 2 ? bronze : ochre,
-      at(0, 4.91, -0.117, 0, 0, a));
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      pb.add(slab(0.117, 5.54, 0.093), m.steelBrushed, at(side * (4.58 + i * 0.238), 4.51, -0.02));
-    }
-    for (const y of [2.36, 2.6]) {
-      pb.add(slab(4.68, 0.154, 0.095), y > 2.5 ? ochre : teal, at(side * 6.83, y, -0.14));
-    }
+const terminalClock: Draw = (pb) => {
+  clock(pb, 0, 6.84, -0.14, 0.739);
+  for (let i = 0; i < 24; i++) {
+    const a = Math.PI * i / 12;
+    const d = 0.824;
+    pb.add(slab(0.035, 0.16, 0.049), bronze, at(-Math.sin(a) * d, 6.84 + Math.cos(a) * d, -0.16, 0, 0, a));
   }
 };
 
 export const EP01_TRANSIT_PROPS: PieceDef[] = [
   deck, coach, tunnel, approach, fitting('ep01_platform', platform), fitting('ep01_access', access),
-  fitting('ep01_vault', hall), fitting('ep01_sunburst', sunburst), dispatch,
+  fitting('ep01_vault', hall), fitting('ep01_sunburst', terminalClock), dispatch,
 ];

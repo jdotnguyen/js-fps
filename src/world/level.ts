@@ -546,6 +546,8 @@ export class Level implements World, CaptureHost {
   private readonly exteriorWindows: ExteriorWindow[] = [];
   /** Rooms with real windows: the exterior draws only while one of them is visible. */
   private readonly exteriorRooms = new Set<string>();
+  /** Ocean life waiting for every room's cells: it is kept out of the other rooms (exterior-ocean), built in `buildExteriorAndDoors`. */
+  private readonly pendingOcean: Array<{ room: RoomRuntime; zones: OceanZone[]; rng: Rng }> = [];
   /** Lamps carried by pieces (the supply sub's headlamps), lighting the exterior while shown. */
   private readonly exteriorLampMarkers: THREE.Object3D[] = [];
   private readonly movingLamps: ExteriorLamp[] = [];
@@ -740,9 +742,18 @@ export class Level implements World, CaptureHost {
   }
 
   private buildExteriorAndDoors(data: LevelData, deps: LevelDeps, rng: Rng, hull: HullBuilder): void {
+    this.buildOceanLife();
     this.hull = hull.build(data.doors, deps.materials);
     this.group.add(this.hull.group);
-    this.exterior = buildExterior({ columns: this.hull.columns, windows: this.exteriorWindows, steel: deps.materials.paintDark, rng: rng.fork('exterior') });
+    this.exterior = buildExterior({
+      columns: this.hull.columns,
+      windows: this.exteriorWindows,
+      steel: deps.materials.paintDark,
+      rng: rng.fork('exterior'),
+      // Beams stop short of other rooms, as the ocean life does (`buildOceanLife`).
+      rooms: this.rooms.map((r) => ({ id: r.data.id, cells: r.cells })),
+      isolatedOcean: new Map(this.rooms.filter(r => r.data.isolatedOcean).map(r => [r.data.id, r.group])),
+    });
     this.group.add(this.exterior.group);
     this.group.traverse((o) => {
       if (o.name === 'exterior-lamp') this.exteriorLampMarkers.push(o);
@@ -1482,11 +1493,23 @@ export class Level implements World, CaptureHost {
       oceanZones.push({ matrix: child.matrixWorld.clone(), width: meta.width, depth: meta.depth });
     }
     for (const mk of oceanMarkers) room.group.remove(mk);
-    if (oceanZones.length) {
-      const ocean = createOceanLife(oceanZones, rng.fork(`${r.id}:ocean`));
+    // Built once every room's cells are known (`buildOceanLife`); the rng is forked here so the draws stay as they were.
+    if (oceanZones.length) this.pendingOcean.push({ room, zones: oceanZones, rng: rng.fork(`${r.id}:ocean`) });
+  }
+
+  /**
+   * Fish and specks outside each windowed room's glass, kept out of every other room's cells: a window's water
+   * reaches up to 8.5 m out, and a room built beside it (the Signals Exchange beside the skybridge) would
+   * otherwise have fish swimming through it (exterior-ocean: ocean life outside real windows only).
+   */
+  private buildOceanLife(): void {
+    for (const { room, zones, rng } of this.pendingOcean) {
+      const keepOut = room.data.isolatedOcean ? [] : this.rooms.filter((o) => o !== room).flatMap((o) => o.cells);
+      const ocean = createOceanLife(zones, rng, keepOut);
       room.group.add(ocean.group);
       room.ticks.push((t) => ocean.update(t));
     }
+    this.pendingOcean.length = 0;
   }
 
   /** Activity spots (ADR-0029) in world space, optionally for one room. Read-only views: `taken` names the NPC holding it. */

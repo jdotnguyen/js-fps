@@ -74,3 +74,29 @@ test('shared exterior beam helpers produce water-fogged volumetric shader and aA
   }
   assert.ok(Math.abs(min) < 1e-4 && Math.abs(max - 1) < 1e-4, `aAlong spans [0, 1], got [${min}, ${max}]`);
 });
+
+test('a floodlight beam stops short of another room standing in the water in front of the glass, never its own', () => {
+  // Room A's 12 m of north glass; room B's cells 3 m out, across the beams' path (the Signals Exchange beside the skybridge).
+  const b = new THREE.Box3(new THREE.Vector3(-2, -0.5, -10), new THREE.Vector3(18, 3.2, -5));
+  // A's own cells reach right up to its lamps: they must not cut its beams.
+  const a = new THREE.Box3(new THREE.Vector3(2, -0.5, -2.3), new THREE.Vector3(14, 3.2, 2));
+  const windows = [north('A', 4), north('A', 8), north('A', 12)];
+  const beamPoints = (rooms: Array<{ id: string; cells: THREE.Box3[] }>): THREE.Vector3[] => {
+    const ext = buildExterior({ columns: columns(), windows, steel: new THREE.MeshStandardMaterial(), rng: new Rng('t'), rooms });
+    const mesh = ext.group.getObjectByName('exterior-floodlight-beams') as THREE.Mesh | undefined;
+    if (!mesh) return [];
+    // The cone's vertices and its triangles' centres and edge midpoints.
+    const pos = mesh.geometry.getAttribute('position');
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      const [p, q, r] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, i + k)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      pts.push(p, q, r, p.clone().add(q).add(r).divideScalar(3), p.clone().lerp(q, 0.5), q.clone().lerp(r, 0.5), r.clone().lerp(p, 0.5));
+    }
+    return pts;
+  };
+  assert.ok(beamPoints([]).some((p) => b.containsPoint(p)), 'without the rooms the beams run through B');
+  const clipped = beamPoints([{ id: 'A', cells: [a] }, { id: 'B', cells: [b] }]);
+  assert.ok(clipped.length > 0, 'the lamps still show a beam');
+  assert.ok(clipped.every((p) => !b.containsPoint(p)), 'no beam enters B');
+  assert.deepEqual(beamPoints([{ id: 'A', cells: [a] }]).length, beamPoints([]).length, "the lamp's own room never cuts its beam");
+});

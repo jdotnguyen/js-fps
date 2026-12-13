@@ -628,14 +628,12 @@
         "do": "npcMoveTo",
         "npc": "giles",
         "to": "anchor:r15a_train_giles",
-        "instant": true,
         "wait": false
        },
        {
         "do": "npcMoveTo",
         "npc": "okafor",
         "to": "anchor:r15a_train_okafor",
-        "instant": true,
         "wait": false
        },
        {
@@ -667,6 +665,20 @@
         "speed": 1.45,
         "timeout": 12,
         "wait": true
+       },
+       {
+        "do": "npcMoveTo",
+        "npc": "giles",
+        "to": "anchor:r15a_train_giles",
+        "instant": true,
+        "wait": false
+       },
+       {
+        "do": "npcMoveTo",
+        "npc": "okafor",
+        "to": "anchor:r15a_train_okafor",
+        "instant": true,
+        "wait": false
        }
       ]
      }
@@ -730,14 +742,12 @@
         "do": "npcMoveTo",
         "npc": "giles",
         "to": "anchor:r15a_train_giles",
-        "instant": true,
         "wait": false
        },
        {
         "do": "npcMoveTo",
         "npc": "okafor",
         "to": "anchor:r15a_train_okafor",
-        "instant": true,
         "wait": false
        },
        {
@@ -769,6 +779,20 @@
         "speed": 1.45,
         "timeout": 12,
         "wait": true
+       },
+       {
+        "do": "npcMoveTo",
+        "npc": "giles",
+        "to": "anchor:r15a_train_giles",
+        "instant": true,
+        "wait": false
+       },
+       {
+        "do": "npcMoveTo",
+        "npc": "okafor",
+        "to": "anchor:r15a_train_okafor",
+        "instant": true,
+        "wait": false
        }
       ]
      }
@@ -1786,7 +1810,7 @@
     "state": "live",
     "fullscreen": true,
     "label": "CAM 10  CONCOURSE",
-    "fov": 62,
+    "fov": 66,
     "fps": 24,
     "size": {
      "w": 960,
@@ -1803,10 +1827,6 @@
     }
    },
    {
-    "do": "wait",
-    "s": 1.15
-   },
-   {
     "do": "emit",
     "event": "transit:juggernaut_reveal",
     "payload": {
@@ -1815,7 +1835,7 @@
    },
    {
     "do": "wait",
-    "s": 1.5
+    "s": 2.65
    },
    {
     "do": "hush",
@@ -1855,7 +1875,7 @@
    {
     "do": "npcMoveTo",
     "npc": "giles",
-    "to": [76.8, 0, 34.6],
+    "to": [75.41, 0, 34.6],
     "speed": 0.3,
     "face": "aim",
     "wait": false
@@ -1863,7 +1883,7 @@
    {
     "do": "npcMoveTo",
     "npc": "okafor",
-    "to": [76.8, 0, 37.2],
+    "to": [77.08, 0, 37.2],
     "speed": 0.3,
     "face": "aim",
     "wait": false

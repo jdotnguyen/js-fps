@@ -154,6 +154,10 @@ Train Car A (`R15a`) and Train Car B (`R16a`) SHALL feature a finished clean tra
 - **WHEN** Jay boards Train Car A in `R15a` or stands inside Train Car B in `R16a`
 - **THEN** he sees clean slate/steel cabin walls, non-slip metal flooring, commuter bench seating, overhead grab rails, lit cabin status strips, and clear side and end windows with no rusty or dirty textures, a comms/radio terminal centred on the solid rear bulkhead, and a transit infographic / info sign on the windowless door-pocket wall that does not overlap the doorway, door-leaf travel, or any window glass
 
+#### Scenario: Cabin finishes across episodes
+- **WHEN** the player inspects the shared coach from inside at `jump=transit_ride` or on a return visit to Platform B
+- **THEN** the exterior rust stops outside the passenger compartment and each pendant has a smooth luminous dome with no grille underneath
+
 #### Scenario: Boarding door seals for departure and opens on arrival
 - **WHEN** the departure ride begins, and later Train Car B comes to rest at the `R16a` platform
 - **THEN** the boarding door leaf of Train Car A slides closed and engages its doorway collider for departure
@@ -302,6 +306,11 @@ The debug launcher SHALL support jumping directly to the departure train and tri
 - **WHEN** Jay looks west from Train Car B or the `R16a` platform across the stairs into `R16b`
 - **THEN** he sees clean `cleanSlate` walls and full-height fluted pillars framed by overhead structural ceiling trusses, the focal `THALASSA TRANSIT TERMINAL` monument sign on the far west wall, illuminated check-in booths with queue stanchions, waiting benches, and abandoned passenger luggage along the margins
 
+#### Scenario: Platform B arch across episodes
+- **WHEN** the player faces the concourse from Platform B at `jump=r16` or returns to the same entrance in a later episode
+- **THEN** the upper corners of the opening between R16a and R16b curve continuously into the lintel and the trim follows those curves
+- **AND** the centre of the arch remains open across the stairs, with no pillar or hanging bracket
+
 #### Scenario: Walking the Arrival Concourse central aisle
 - **WHEN** a player capsule walks west from the east stair landing (`x = 76, z = 36`) down the central aisle toward the west focal wall
 - **THEN** it completes the walk smoothly past the pillar colonnade and check-in bays without colliding with benches, stanchions, or luggage
@@ -430,11 +439,11 @@ Once `R11` finishes energizing and `D_R13d_R11` opens, Giles and Okafor SHALL wa
 - **THEN** each follows an authored route through the middle of `D_R13d_R11` and neither walks into the wall beside it
 
 ### Requirement: R15a Departure Boarding Bay narrative entry and squad boarding
-When Jay enters `R15a` after restoring power in `R11`, the boarding sequence SHALL trigger while keeping player movement free. Giles and Okafor SHALL comment on the powered departure car and walk across the `R15a` platform through the boarding gap into Train Car A, taking cabin positions while waiting for Jay to step aboard.
+When the departure car opens, Giles and Okafor SHALL speak their boarding lines and walk toward the rear radio through the boarding gap. Jay's controls SHALL lock for his guided walk into Train Car A. Both boarding routes SHALL place the squad at the radio when Jay finishes that walk.
 
 #### Scenario: Entering R15a from the Maintenance Corridor
 - **WHEN** Jay steps east through `D_R13d_R15a` into `R15a` with `r11_powered` set
-- **THEN** `trigger:r15a_enter` fires, Giles and Okafor speak their boarding lines and walk into Train Car A across the boarding gap, and player movement remains unlocked
+- **THEN** `trigger:r15a_enter` fires and starts boarding if the walk from R13d is not already handling it
 
 #### Scenario: Boarding Train Car A launches the 3-stage transit ride
 - **WHEN** Jay walks inside Train Car A (`trigger:r15a_boarded`) with `r11_powered` set
@@ -529,7 +538,7 @@ After the blackout, fullscreen `CAM 09  ARRIVAL DOCK` SHALL show Giles and Okafo
 - **THEN** both squadmates stay aimed down the concourse until `0.25 s` into `r16_okafor_03`, then turn right onto the northwest-most pillar (`[63.5, 1.8, 31.2]`) and open fire with boosted CCTV-readable muzzle flashes
 
 ### Requirement: CAM 10 high-aimed Juggernaut face reveal and hard blackout to cliffhanger
-After gunfire begins, fullscreen `CAM 10  CONCOURSE` (`[71.2, 2.0, 28.8]` -> `[70.0, 1.5, 38.6]`) SHALL cut in with both squadmates immediately aiming high (`r16_monster_face_aim` at `Y = 5.4`, then `juggernautHead` `+ 0.8 m`, where `juggernautHead` is the creature's aim point riding its head) so only the creature's face is lit. The `5.1 m` skinned `monster_juggernaut.glb` SHALL walk on its creature gait from `[64.8, 0, 34.6]` to `[68.2, 0, 34.6]` (`yaw: 95`, clear of the foreground right pillar) over about `5.2 s`, with its eyes, teeth and tongue in place on its head, acting its walking roar as the initial CCTV roar (`r16MonsterRoar`) plays. Giles and Okafor SHALL keep firing as it walks. Once it stops, it SHALL act its long roar on camera as the sustained angry roar (`r16MonsterRoarBlackout`) plays. The squadmates SHALL keep firing, slowly (0.65 s between shots) and quietly (0.6 of the gunshot's level as it walks, 0.4 under the long roar), and SHALL back away about 1.6 m from it while it walks out, still facing it so their lights stay on its face. As it rears up, Giles (`r16_giles_05`) and then Okafor (`r16_okafor_04`) SHALL yell "Oh God—it's huge! Back up, BACK UP!" and "Fall back!" on the radio channel, loud (line gain 1.3), before the long roar drowns them. On the roar's last beat the scene SHALL cut hard to black (`CAM 10` off, Juggernaut and lights off, ambience and sound effects hushed). At the cut the menu theme SHALL start from its first bar at once, and it SHALL be the only sound until the stinger. About a second later, `story:cliffhanger` SHALL fade in the `THALASSA` credit.
+After gunfire begins, fullscreen `CAM 10  CONCOURSE` (`[72.25, 4.12, 32.09]` -> `[71.17, 3.57, 37.35]`) SHALL cut in with both squadmates immediately aiming high (`r16_monster_face_aim` at `Y = 5.4`, then `juggernautHead` `+ 0.8 m`, where `juggernautHead` is the creature's aim point riding its head) so only the creature's face is lit. The `5.1 m` skinned `monster_juggernaut.glb` SHALL walk on its creature gait from `[66.25, 0, 35.95]` to `[69.65, 0, 35.95]` (`yaw: 95`, clear of both pillars and the ticket windows throughout the arm sweep) over about `5.2 s`, with its eyes, teeth and tongue in place on its head, acting its walking roar as the initial CCTV roar (`r16MonsterRoar`) plays. Giles and Okafor SHALL keep firing as it walks. Once it stops, it SHALL act its long roar on camera as the sustained angry roar (`r16MonsterRoarBlackout`) plays. The squadmates SHALL keep firing, slowly (0.65 s between shots) and quietly (0.6 of the gunshot's level as it walks, 0.4 under the long roar), and SHALL back away about 1.6 m from it while it walks out, still facing it so their lights stay on its face. As it rears up, Giles (`r16_giles_05`) and then Okafor (`r16_okafor_04`) SHALL yell "Oh God—it's huge! Back up, BACK UP!" and "Fall back!" on the radio channel, loud (line gain 1.3), before the long roar drowns them. On the roar's last beat the scene SHALL cut hard to black (`CAM 10` off, Juggernaut and lights off, ambience and sound effects hushed). At the cut the menu theme SHALL start from its first bar at once, and it SHALL be the only sound until the stinger. About a second later, `story:cliffhanger` SHALL fade in the `THALASSA` credit.
 
 #### Scenario: Juggernaut face reveal on CAM 10 and cliffhanger handoff
 - **WHEN** `CAM 10  CONCOURSE` cuts in during scripted gunfire
@@ -538,9 +547,13 @@ After gunfire begins, fullscreen `CAM 10  CONCOURSE` (`[71.2, 2.0, 28.8]` -> `[7
 - **AND** Giles yells "Oh God—it's huge! Back up, BACK UP!" and Okafor then yells "Fall back!", and it acts its long roar to `r16MonsterRoarBlackout` on camera over their quieter fire
 - **AND** the scene cuts hard to black as the menu theme starts, then `story:cliffhanger` -> `title_card` (`THALASSA`) -> `stinger_priya` -> `endSlice`
 
+#### Scenario: Clearance during the final roar
+- **WHEN** the player watches CAM 10 at `jump=r16_finale`
+- **THEN** the Juggernaut is visible from the first frame and both arms clear the piers and ticket windows as it raises and lowers them through the final roar
+
 #### Scenario: Juggernaut face parts and framing on CAM 10
 - **WHEN** the Juggernaut walks out on `CAM 10`
-- **THEN** its eyes, teeth and tongue show on its head, its hands and feet stay planted between steps, and it ends its walk within 5 cm of `[68.2, 0, 34.6]`
+- **THEN** its eyes, teeth and tongue show on its head, its hands and feet stay planted between steps, and it ends its walk within 5 cm of `[69.65, 0, 35.95]`
 
 #### Scenario: No roar in the dark
 - **WHEN** the scene has cut to black after the long roar
@@ -611,9 +624,11 @@ The URL `?level=slice01&debug&jump=r11` SHALL play from the Power Bay through th
 - **WHEN** the game is opened with `?level=slice01&debug&slot=scratch&jump=r13d` and play begins
 - **THEN** Jay stands at the Power Bay exit with the squad and the R13d banter and the forced boarding start by themselves, then the ride runs
 
-#### Scenario: Squad aboard when the controls lock
-- **WHEN** the boarding locks Jay's controls
-- **THEN** Giles and Okafor are placed at once beside the rear radio terminal, not walked in from the console
+#### Scenario: Squad placement follows Jay's arrival
+- **WHEN** Jay's controls lock for boarding
+- **THEN** Giles and Okafor start walking from the console and remain in motion until they arrive or Jay finishes his guided walk
+- **AND** the instant placement beside the rear radio terminal happens as Jay reaches his cabin mark, before his controls are released
+- **AND** a boarding line still playing at that moment does not delay placement, and the ride starts without moving either squadmate again
 
 #### Scenario: Lines are not cut off
 - **WHEN** the R13d banter and the ride's radio call play
