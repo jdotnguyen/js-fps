@@ -105,7 +105,8 @@
     { "kit": "door_sign", "pos": [89.64, 0, 68], "rot": 90, "params": { "door": "D_W2_W4", "y": 2.96 } },
     { "kit": "door_sign", "pos": [89.64, 0, 76], "rot": 90, "params": { "door": "D_W2_W3", "y": 2.96 } },
     { "kit": "door_sign", "pos": [89.64, 0, 52], "rot": 90, "params": { "door": "D_W2_W5c", "y": 2.96 } },
-    { "kit": "door_sign", "pos": [82.36, 0, 52], "rot": 270, "params": { "door": "D_W1_W2", "y": 2.96 } },
+    { "kit": "invisible_wall", "pos": [89.32, 0, 52], "rot": 90, "params": { "w": 2.4, "h": 3, "d": 0.3, "playerOnly": true }, "shownWhen": "wing_batch47_done", "hiddenWhen": "act_jay" },
+    { "kit": "door_sign", "pos": [82.36, 0, 52], "rot": 270, "params": { "door": "D_W1_W2", "y": 2.69, "height": 0.38 } },
     { "kit": "door_sign", "pos": [88, 0, 85.64], "rot": 180, "params": { "door": "D_W2_W9", "y": 2.96 } },
     { "kit": "pa_speaker", "pos": [87.35, 2.97, 50.34], "rot": 180, "params": { "id": "pa_wing_spine" } },
     { "kit": "spine_torn_services", "pos": [88, 0, 60.6], "shownWhen": "wing_spine_wrecked" },
@@ -125,16 +126,18 @@
     { "kit": "blood_decal", "pos": [89.74, 0, 69.64], "rot": 90, "params": { "surface": "wall", "count": 6, "width": 0.3, "height": 0.3, "spreadW": 0.2, "spreadH": 1.6, "y": 1.25, "seed": "w2_door_wall_n" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [89.0, 0, 68], "rot": 90, "params": { "variant": "pool", "width": 1.6, "height": 1.8, "seed": "w2_door_pool" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
     { "kit": "blood_decal", "pos": [88.4, 0, 68], "rot": 90, "params": { "variant": "drop", "width": 0.3, "height": 0.3, "count": 8, "spreadW": 0.6, "spreadH": 2.4, "seed": "w2_door_drops" }, "shownWhen": "wing_office_dead", "swapUnseen": true },
-    { "kit": "ep02_freight_release", "pos": [82.38, 0, 50.64], "rot": 270 },
-    { "kit": "ep02_freight_release", "pos": [82.38, 0, 50.64], "rot": 270, "params": { "part": "ready" }, "hiddenWhen": "wing_fire" },
-    { "kit": "ep02_freight_release", "pos": [82.38, 0, 50.64], "rot": 270, "params": { "part": "armed" }, "shownWhen": "wing_trails", "hiddenWhen": "wing_fire" },
-    { "kit": "ep02_freight_release", "pos": [82.38, 0, 50.64], "rot": 270, "params": { "part": "thrown" }, "shownWhen": "wing_fire" }
+    { "kit": "invisible_wall", "pos": [82.64, 0, 52], "rot": 90, "params": { "w": 2.4, "h": 3, "d": 0.3, "playerOnly": true }, "shownWhen": "wing_trails", "hiddenWhen": "act_jay" },
+    { "kit": "ep02_freight_release", "pos": [83.94, 0, 50.34], "rot": 180 },
+    { "kit": "ep02_freight_release", "pos": [83.94, 0, 50.34], "rot": 180, "params": { "part": "ready" }, "hiddenWhen": "wing_fire" },
+    { "kit": "ep02_freight_release", "pos": [83.94, 0, 50.34], "rot": 180, "params": { "part": "armed" }, "shownWhen": "wing_trails", "hiddenWhen": "wing_fire" },
+    { "kit": "ep02_freight_release", "pos": [83.94, 0, 50.34], "rot": 180, "params": { "part": "thrown" }, "shownWhen": "wing_fire" }
   ],
   "npcs": [
     { "id": "kerrigan", "look": "jay", "at": "kerrigan_post", "pose": "idle", "post": true, "talk": { "prompt": "Talk", "event": "wing:talk_kerrigan" } },
     { "id": "pruitt", "look": "jay", "at": "pruitt_post", "pose": "lean_wall", "post": true, "talk": { "prompt": "Talk", "event": "wing:talk_pruitt" } }
   ],
   "triggers": [
+    { "id": "wing_lobby_approach", "box": [[82.1, 0, 50.1], [87.6, 2.5, 53.72]], "on": "enter", "emit": "wing:lobby_approach", "once": false },
     { "id": "wing_office_alarm", "box": [[86.2, 0, 67.7], [89.95, 2.5, 72.6]], "on": "enter", "emit": "wing:office_alarm", "once": false },
     { "id": "wing_vault_desk", "box": [[86.2, 0, 65.8], [89.8, 2.5, 67.6]], "on": "enter", "emit": "wing:vault_desk" },
     { "id": "wing_kerrigan_return", "box": [[86.2, 0, 68.8], [89.8, 2.5, 70.4]], "on": "enter", "emit": "wing:kerrigan_return", "once": false },
@@ -163,7 +166,7 @@
     { "id": "wing_w5b_door", "pos": [89, 0, 60], "yaw": -90 },
     { "id": "wing_lab_door", "pos": [89, 0, 76], "yaw": -90 },
     { "id": "wing_freight_door", "pos": [83, 0, 72], "yaw": 90 },
-    { "id": "wing_freight_release", "pos": [82.54, 1.35, 50.64], "yaw": 90 },
+    { "id": "wing_freight_release", "pos": [83.94, 1.35, 50.5], "yaw": 180 },
     { "id": "wing_lobby_door", "pos": [83, 0, 52], "yaw": 90 },
     { "id": "jugg_step_1", "pos": [88.16, 0, 57.3], "yaw": 0 },
     { "id": "jugg_step_2", "pos": [87.14, 0, 53.2], "yaw": 0 },

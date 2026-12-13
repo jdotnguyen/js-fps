@@ -327,7 +327,8 @@ async function run() {
   }
   if (['full', 'lab', 'vault', 'trails', 'late'].includes(phase)) {
     await walk([88, 76], [88, 57.5], spineNorth, lobbyTurn, [83.7, 51.3]);
-    await use('Pull emergency Freight release', 'wing_lobby_fire');
+    await flag('wing_lobby_burning', 5000);
+    await use('Pull emergency Freight release', 'wing_freight_release');
     await flag('cp:cp_wing_fire');
     await walk(spineNorth, [88, 72], [84, 72], [78.5, 72]);
     await flag('cp:cp_freight_entry', 5000);

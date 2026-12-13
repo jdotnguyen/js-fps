@@ -1,9 +1,10 @@
 /**
- * Severed pieces as rigid bodies (adopt-physics-engine Block 2, design D5; spec severed-debris).
+ * Severed pieces and environmental fragments as rigid bodies (adopt-physics-engine Block 2, design D5).
  *
  * One body per piece: a capsule from its first probe to its last with the piece's radius (a ball when there is one
  * probe), CCD on so a shotgun-speed limb cannot tunnel through a wall, mass from its length. The body's origin is
- * the piece object's origin, so the body transform is written straight back to the object.
+ * the piece object's origin, so the body transform is written straight back to the object. Flat metal fragments
+ * supply half extents for a box so they bounce on their edges and come to rest on a face.
  *
  * - Impacts: the first `MAX_IMPACT_REPORTS` contacts with something that is not another piece are reported, each with
  *   the point and surface normal from a raycast along the piece's path (the engine's contact point can be a rough
@@ -166,19 +167,21 @@ export function physicsDebris(world: PhysicsWorld, landed?: (hit: DebrisImpact) 
         linearDamping: LINEAR_DAMPING,
         angularDamping: ANGULAR_DAMPING,
       });
-      const volume =
-        shape.halfHeight > 0
+      const box = piece.halfExtents;
+      const volume = box ? 8 * box.x * box.y * box.z
+        : shape.halfHeight > 0
           ? Math.PI * shape.radius ** 2 * (2 * shape.halfHeight) + (4 / 3) * Math.PI * shape.radius ** 3
           : (4 / 3) * Math.PI * shape.radius ** 3;
       _axisQ.copy(shape.rotation);
       const collider = e.createCollider(
         {
-          shape: shape.halfHeight > 0 ? { kind: 'capsule', halfHeight: shape.halfHeight, radius: shape.radius } : { kind: 'ball', radius: shape.radius },
+          shape: box ? { kind: 'cuboid', halfExtents: box }
+            : shape.halfHeight > 0 ? { kind: 'capsule', halfHeight: shape.halfHeight, radius: shape.radius } : { kind: 'ball', radius: shape.radius },
           offset: { x: shape.center.x, y: shape.center.y, z: shape.center.z },
           rotation: { x: _axisQ.x, y: _axisQ.y, z: _axisQ.z, w: _axisQ.w },
           density: shape.mass / volume,
-          friction: DEBRIS_FRICTION,
-          restitution: DEBRIS_RESTITUTION,
+          friction: box ? 0.54 : DEBRIS_FRICTION,
+          restitution: box ? 0.32 : DEBRIS_RESTITUTION,
           contactEvents: true,
         },
         body,

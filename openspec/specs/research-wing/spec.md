@@ -63,10 +63,16 @@ both vault doors SHALL stay shut until the breach forces them, and neither vault
   by one dim lamp hanging over it
 
 ### Requirement: Docking bay with the moon pool
-The docking bay SHALL have an 8 x 4 m moon pool reached from the spine only through the dock decontamination room. In
-Josh's act the TAG PS-3 SHALL fill the berth at the scale of Episode 2's Sub Descent. Its bolted steel hull SHALL
+The docking bay SHALL have a 10 x 5.2 m moon pool reached from the spine only through the dock decontamination room.
+The water SHALL show depth and moving, broken reflections. Hale's walk to decontamination SHALL clear the raised rim.
+In Josh's act the TAG PS-3 SHALL sit centred in the opening at the scale of Episode 2's Sub Descent. Its bolted steel hull SHALL
 carry the cabin's bow viewport, two port-side portholes, and aft hatch. The sub SHALL clear the pool coaming and
 gantry hook. In Jay's act the opening SHALL be empty.
+
+#### Scenario: Hale leaves the berth
+- **WHEN** Hale walks from the centred sub to decontamination
+- **THEN** he follows the deck around the rim without walking into it
+- **AND** moving reflections break up the view into the water and no mooring line crosses the hull or deck fittings
 
 #### Scenario: Judging the bay's scale
 - **WHEN** the player enters the docking bay from its decontamination room in Josh's act
@@ -511,8 +517,7 @@ taken off stage only while Josh cannot see him. From the alarm on, the Specimen 
 
 #### Scenario: Following Pruitt
 - **WHEN** Josh walks after Pruitt toward the observation room's door
-- **THEN** he can move freely, even into the observation room, but cannot pass through the keeper door after Pruitt,
-  which shuts and locks behind him
+- **THEN** he can move freely in the spine but cannot follow Pruitt through the observation door, which locks again behind him
 
 #### Scenario: Pruitt never vanishes in view
 - **WHEN** Josh watches Pruitt leave from anywhere in the spine
@@ -610,6 +615,7 @@ The synthesis lab SHALL include the illuminated specimen tank from the gallery. 
 #### Scenario: Overhead collapse in the spine
 - **WHEN** the Juggernaut breaks loose in josh_breach
 - **THEN** Josh hears a heavy roar and sees the damaged services collapse north along the spine
+- **AND** fragments fly from the vault down the spine towards the lab, tumble and hit the deck using Rapier when debris physics is enabled
 
 #### Scenario: Kerrigan finishes his report
 - **WHEN** Kerrigan reports finding Theo in josh_breach
@@ -620,19 +626,21 @@ The synthesis lab SHALL include the illuminated specimen tank from the gallery. 
 - **THEN** Heins calls and the lab opens toward the release checkpoint
 
 ### Requirement: The analysts die in the breach
-When the stalker drops into the offices, the flag `wing_office_dead` SHALL be set and the offices SHALL be left as it left
-them, laid down while Josh is in the lab and so never seen changing: the vent's grate hanging open, both analysts'
-bodies, bloodied, Petrakis slumped against the north wall and Hartley sprawled by the pod, their chairs tipped over,
-pools and spatter of blood on the floor and the desks, several hundred blood marks over the walls, and the lights flickering. The window and the door's glass SHALL stay clean, with no painted blood on them; the blood is the dark photographic decals only, and none is bright red. The offices' door SHALL stay locked in Josh's act, so he sees all of it
-only through the glass; in Jay's act it SHALL stand unlocked. Loading a save SHALL put it back the same.
+The stalker's attack SHALL set `wing_office_dead` and wreck the offices out of sight while Josh is in the lab.
+The door SHALL stay locked for Josh and unlocked for Jay. The aftermath SHALL persist across saves and the act change.
 
 #### Scenario: Past the offices after the breach
 - **WHEN** Josh walks out of the lab after the breach and past the offices
 - **THEN** through the clean glass he sees the open vent, the two bodies and the blood over every wall, and the door stays shut
+- **AND** the lights flicker over overturned chairs, paired desks and the rear writing desk
+- **AND** monitors, lamps, keyboards and paperwork lie scattered across the floor
+- **AND** dark photographic decals cover the desks and floor in pools and spatter and leave hundreds of marks on the walls
+- **AND** no bright red blood appears and both the window and the door glass stay clean
 
 #### Scenario: Jay at the offices
 - **WHEN** Jay walks into the offices
 - **THEN** the grate hangs open over the desks, and both analysts lie dead and bloodied where Josh's act left them
+- **AND** Petrakis is slumped against the north wall and Hartley is sprawled by the pod
 
 ### Requirement: Two blood trails in the spine
 Once the breach has passed the lab, the spine SHALL show two fresh blood trails, appearing only where Josh is not
@@ -647,19 +655,19 @@ shown in Josh's act but the two analysts', behind the offices' glass.
 - **THEN** he sees Neil's trail leading to the freight door and the wide trail leading north to the open lobby door
 
 ### Requirement: The lobby fire behind the fire door
-Josh SHALL activate a Freight release by Security. The damaged desk SHALL ignite, the door SHALL seal and the fire SHALL spread through the lobby furnishings with rising smoke, without taking movement or look control. The PA SHALL report the fire. Smoke and fire SHALL remain visible through the glazing and the charred aftermath SHALL persist for Jay.
+The approach to Security SHALL ignite the damaged desk and seal the door. The fire SHALL spread through the lobby furnishings with rising smoke, without taking movement or look control. Josh SHALL operate the Freight release on the wall between Security and the white doors to unlock Freight. The PA SHALL report the fire. Smoke and fire SHALL remain visible through the glazing and the charred aftermath SHALL persist for Jay.
 
 #### Scenario: Security in josh_trails
-- **WHEN** Josh operates the release
-- **THEN** the lobby erupts and seals, leaving Josh free to return to Freight
+- **WHEN** Josh rounds the corner towards the release
+- **THEN** the lobby erupts and seals in view, with Freight still locked
 
 #### Scenario: Following the wide trail
 - **WHEN** Josh follows the wide trail in josh_trails
-- **THEN** he reaches the release outside Security and the desk erupts on activation
+- **THEN** he can see the release and the Security Lobby sign below the pipes
 
 #### Scenario: Told where to go
-- **WHEN** Josh reaches the release in josh_trails
-- **THEN** the instructions change from opening Freight to finding Neil as the fire door seals
+- **WHEN** Josh pulls the release in josh_trails
+- **THEN** the instructions change from opening Freight to finding Neil
 
 #### Scenario: The smoke builds
 - **WHEN** Josh keeps watching through the fire door's window after it seals
@@ -672,7 +680,18 @@ Josh SHALL activate a Freight release by Security. The damaged desk SHALL ignite
   smoke flickers orange over the fires
 
 ### Requirement: The way into freight opens after the fire
-The Freight door SHALL remain locked until the release and fire. The objective SHALL guide Josh to Neil, save the fire checkpoint and complete on entry to the freight corridor. Reload SHALL preserve access without replaying the blast.
+The lobby fire alone SHALL leave Freight locked. Using the release SHALL lower the handle with a preloaded positional
+metal clunk. Only after the pull finishes SHALL Freight unlock, the objective direct Josh to Neil and the game save
+`cp_wing_fire`. Entering the freight corridor SHALL complete the objective.
+
+#### Scenario: Pulling the crank
+- **WHEN** Josh uses the release after Security catches fire
+- **THEN** the prompt disappears and the handle swings down and settles with one clunk at the wall
+- **AND** pressing use again cannot repeat the pull, sound or checkpoint
+
+#### Scenario: Restoring a completed pull
+- **WHEN** a save with `wing_fire` loads, including one made before `wing_lobby_burning` was recorded separately
+- **THEN** the lobby burns, the handle is already down and Freight is unlocked without replaying the blast or the pull
 
 #### Scenario: Into freight
 - **WHEN** Josh follows the trail back after the fire
@@ -686,15 +705,15 @@ The Freight door SHALL remain locked until the release and fire. The objective S
 Loading a save taken during or after the breach SHALL put the wing back as it was then: the sirens turning and red
 lights; the guards gone; once Josh has hidden, Neil gone and the Stalker Vault's door forced; once the trails are there,
 the Specimen Vault's door forced and, before the fire, the lobby door open and the lobby clear of smoke; after the fire,
-the fire door sealed with the lobby burning behind it, its smoke at full density at once with no build-up, and the
-freight door unlocked.
+the fire door sealed with the lobby burning behind it and its smoke at full density at once with no build-up.
+The Freight door SHALL be unlocked only if Josh pulled the release.
 
 #### Scenario: Loading at the trails
 - **WHEN** the save taken when the lab door unlocked is loaded from the title
-- **THEN** the sirens turn, both trails are there, the lobby door stands open, and operating the release by Security starts the fire
+- **THEN** the sirens turn, both trails are there, the lobby door stands open, and approaching the release by Security starts the fire
 
 #### Scenario: Loading after the fire
-- **WHEN** the save taken after the fire is loaded from the title
+- **WHEN** the checkpoint taken after pulling the Freight release is loaded from the title
 - **THEN** the fire door is sealed with the fire behind its glass and the freight door opens
 - **AND** the lobby is already full of smoke the moment play starts
 
@@ -715,7 +734,7 @@ Josh's body against `R16c`'s wall. The `jay_r16c` jump SHALL land in the same st
 ### Requirement: Story jumps into the breach
 The debug jump `josh_breach` SHALL land Josh just inside the synthesis lab with everything up to the alarm done (Batch 47 and
 the radio held), so the hiding plays as he lands; `josh_trails` SHALL land him in the spine outside the office door
-after the hiding, the trails there and the lobby door open, so operating the release by Security starts the fire. Both SHALL put the wing in
+after the hiding, the trails there and the lobby door open, so approaching the release by Security starts the fire. Both SHALL put the wing in
 the state a load would.
 
 #### Scenario: Jumping to the trails
@@ -893,13 +912,20 @@ In Jay's act, until Jay triggers Kerrigan's return-trip ambush from `W8`, Kerrig
 
 ### Requirement: The vault observation room
 The wing SHALL have a vault observation room off the spine's north-east corner, opposite the lobby door, with sealed
-glass in its south wall looking into the Specimen Vault. Its door SHALL be unlocked: shut in Josh's act until he opens
-it, and standing open in Jay's act. The glass SHALL be lined by a desk, the console and a second desk, each with its screen and keyboard and
+glass in its south wall looking into the Specimen Vault. Josh SHALL be able to open its door until he finishes BS-03.
+Solving BS-03 SHALL immediately lock the door and block Josh at the threshold, including during the guards' crossings.
+Each guard SHALL pass and the door SHALL lock again behind him. Jay SHALL find the door open and the passage clear.
+The glass SHALL be lined by a desk, the console and a second desk, each with its screen and keyboard and
 facing the vault, a chair behind each; the papers lie on the east desk with its terminal, the case on the console.
 
 #### Scenario: Josh at the door
-- **WHEN** Josh tries the observation room's door
+- **WHEN** Josh tries the observation room's door before solving BS-03
 - **THEN** it opens, and he can walk in and look through the glass into the Specimen Vault
+
+#### Scenario: Loading an older save inside observation
+- **WHEN** a save places Josh inside observation or trapped at its threshold after BS-03
+- **THEN** he resumes on the spine side facing the locked door with the barrier in place
+- **AND** this recovery leaves Jay and pre-BS-03 saves alone
 
 ### Requirement: The case and Hale's directive
 On the observation room's console, against the glass, SHALL lie the TAG case, open and empty, its tamper seal cut. The
@@ -1536,8 +1562,8 @@ In Josh's act, whenever `D_W5c_keeper` stands open, including while a guard jogs
 stops only the player SHALL stand across the doorway on the observation room's side, so the guards pass and Josh cannot.
 
 #### Scenario: Following a guard
-- **WHEN** Josh runs after Pruitt or Kerrigan into the observation room while the keeper door is open
-- **THEN** he is stopped at the doorway, and the guard runs through it unhindered
+- **WHEN** Josh runs after Pruitt or Kerrigan while the keeper door is open
+- **THEN** he is stopped on the spine side of the observation door and the guard runs through both doorways unhindered
 ### Requirement: The Track Maintenance workers are revealed with a hit and give chase
 The first time `D_tunnel_maint` starts opening on the active workers, the `labB` score SHALL play its ambush cue with a stab stinger and the workers SHALL turn on Jay at once. While they are active, `D_keeper_tunnel` SHALL be held open so they can follow Jay through `W12` into the Keeper's Service Hall (`W10`).
 
@@ -1601,19 +1627,30 @@ Heins SHALL direct Josh to Security for the Freight release and unlock the lab a
 - **WHEN** Heins calls
 - **THEN** the door unlocks and guidance leads to the release
 
+### Requirement: Fragments travel from the impact
+Each live burst SHALL launch harmless fragments from its source. With debris physics enabled, Rapier SHALL carry
+them through flight, collision and settling. With it disabled, fragments SHALL still fly and land on the deck.
+Restoring a burst SHALL show settled fragments without launching another batch.
+
+#### Scenario: The Juggernaut roars down the spine
+- **WHEN** Josh sees the breach from the lab
+- **THEN** fragments fly from the vault down the spine towards the lab, bounce and settle
+- **AND** the settled pieces leave the route passable
+
 ### Requirement: The lobby fire bursts out of the doorway
 As the lobby fire starts and before the fire door drops shut, an explosion SHALL sound from the lobby, the view SHALL
 shake hard with a rumble, and debris and sparks SHALL be blown out of the open fire doorway into the spine toward
 Josh. The debris SHALL never hurt him. Loading a save after the fire SHALL NOT replay the explosion or the debris.
 
 #### Scenario: Walking north to the lobby
-- **WHEN** Josh operates the Freight release outside Security after the breach
+- **WHEN** Josh approaches the Freight release outside Security after the breach
 - **THEN** an explosion booms in the lobby, the view shakes, debris and sparks fly out of the doorway, and then the fire
   door drops and seals
 
 #### Scenario: Loading after the fire
 - **WHEN** a checkpoint taken after the lobby fire is loaded
-- **THEN** the door is sealed and the lobby burns, with no explosion, shake or debris
+- **THEN** the door is sealed and the lobby burns, with settled fragments and no replay of the explosion or shake
+- **AND** Freight remains locked if Josh has yet to pull the release
 
 ### Requirement: Josh waits for Heins's call
 In the Sector Comms Post after the power drop, Heins SHALL tell Josh to stay put and wait for her call while she unlocks decon through to the Arrival Concourse, and Josh SHALL answer. Once she has gone, with `D_W0_W6` still locked, she SHALL radio that she is almost there, then that decon is open and he must go now. Only then SHALL `D_W0_W6` unlock. No line SHALL speak a room's codename.
@@ -1658,7 +1695,7 @@ The fixed corridor fittings SHALL stay in place across the breach, act change an
 - **THEN** the frame leaves the falling fragments in view as the red sweeps cross the ribs and lane lines, with no steady decorative light cancelling the power failure
 
 #### Scenario: Following the trails
-- **WHEN** Josh walks north from `josh_trails`, uses the release at Security, sees the fire door close and turns back to Freight
+- **WHEN** Josh walks north from `josh_trails`, sees the fire door close, uses the release at Security and turns back to Freight
 - **THEN** the narrow trail to Freight and wide trail to the lobby stay distinguishable from the lane paint and the existing routes between the debris and doors stay clear
 
 #### Scenario: Jay returns
@@ -1679,6 +1716,11 @@ Sector Comms SHALL show an analog route board beside the surveillance bank and a
 
 ### Requirement: The south track marks the platform route
 The tunnel SHALL frame Car B through the grille with a marked track override on the east and maintenance steps on the west. A painted guide SHALL lead through the work bay toward the platform with switchgear and a repair station off the route.
+
+#### Scenario: Leaving Keeper's Service Hall
+- **WHEN** Jay opens `D_keeper_tunnel` and walks through from `jay_keeper`
+- **THEN** he can see the tracks and reach the override terminal and the maintenance door
+- **AND** the shared platform's tunnel darkness and collision stop short of the playable route
 
 #### Scenario: Restoring the train
 - **WHEN** Jay operates the override in the `jay_tunnel` browser jump

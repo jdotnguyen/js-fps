@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { at, boxUv, pipe } from '../../geom.ts';
 import { fittings, piece } from '../../researchBay.ts';
-import { batchFittings } from './batch.ts';
+import { boolParam } from '../../types.ts';
 
 const yellow = new THREE.MeshStandardMaterial({ color: 0xe2a32f, roughness: 0.36, metalness: 0.18 });
 
 // Shallow wave normals break the reflections of the ceiling strips and side lamps.
 // Only this bounded surface shades water. The existing coaming owns all collision.
-const pool = piece('arrival_pool', (pb, m) => {
+const surface = piece('arrival_water', (pb, _m, params) => {
   const time = { value: 0 };
   const mat = new THREE.ShaderMaterial({
-    uniforms: { time },
+    uniforms: { time, docked: { value: boolParam(params, 'docked', false) } },
     vertexShader: `
       varying vec3 point;
       varying vec2 local;
@@ -21,36 +21,58 @@ const pool = piece('arrival_pool', (pb, m) => {
       }`,
     fragmentShader: `
       uniform float time;
+      uniform bool docked;
       varying vec3 point;
       varying vec2 local;
       float strip(vec2 p, vec2 offset) {
-        vec2 d = (p - offset) * vec2(1.6, .82);
-        return 1. / (1. + 5. * dot(d,d));
+        vec2 d = (p - offset) * vec2(2.8, .86);
+        float lobe = max(0., 1. - dot(d,d));
+        return lobe * lobe;
       }
       void main() {
-        vec2 q = local;
-        float t = time * 1.3;
-        vec2 slope = vec2(0.);
-        for (int i = 0; i < 5; i++) {
-          q = mat2(1.63,1.21,-1.21,1.63) * q;
-          slope += sin(q * 7. + cos(q.yx * 4. - t) + t) * .027;
-          t *= 1.31;
-        }
+        // Metres along the deck. Two crossing swells carry shorter ripples,
+        // keeping the highlights in groups instead of a uniform shimmer.
+        vec2 p = vec2(local.x,-local.y);
+        vec2 swell = sin(mat2(3.4,-1.7,1.8,5.1) * p + time * vec2(1.6,-2.1));
+        vec2 q = p + swell * .054;
+        vec2 slope = .054 * swell
+          + .033 * sin(mat2(8.,-16.,13.,7.) * q + time * vec2(-2.5,3.1))
+          + .018 * sin(mat2(23.,18.,-12.,32.) * q + time * vec2(3.7,-4.2))
+          + .009 * sin(57. * q.yx + 3. * swell - time * 4.5);
         vec3 eye = normalize(cameraPosition - point);
-        vec3 reflected = reflect(-eye, normalize(vec3(slope.x,1.,slope.y)));
+        vec3 normal = normalize(vec3(slope.x,1.,slope.y));
+        vec3 reflected = reflect(-eye, normal);
         vec2 ray = reflected.xz / max(.08,reflected.y);
-        vec2 roof = vec2(local.x,-local.y) + ray * 4.6;
+        vec2 roof = p + ray * 4.2;
         float lights = strip(roof,vec2(-3.,-.6)) + strip(roof,vec2(5.,-.6))
           + strip(roof,vec2(5.,3.4)) + strip(roof,vec2(-7.,-4.6)) + strip(roof,vec2(5.,-4.6))
           + strip(roof,vec2(-3.,3.4)) + strip(roof,vec2(-7.,-.6));
-        vec2 low = vec2(local.x,-local.y) + ray * 2.1;
+        vec2 low = p + ray * 2.1;
         float warm = strip(low,vec2(.6,4.4)) + strip(low,vec2(-2.6,4.4))
           + strip(low,vec2(7.,.85)) + strip(low,vec2(-1.28,-6.));
-        float fresnel = pow(1. - clamp(reflected.y,0.,1.), 3.);
-        vec3 col = vec3(.002,.009,.012) + vec3(.053,.044,.031) * fresnel;
-        vec2 rim = vec2(local.x,-local.y) + ray * .78;
-        float guard = exp(-14. * min(abs(abs(rim.x)-4.9), abs(abs(rim.y)-2.51)));
-        col += vec3(1.,.59,.31) * (lights * 1.23 + warm * .92 + guard * .21);
+
+        // The submerged sides catch light near the rim. Refraction breaks
+        // their outline and the return falls off into the deep centre.
+        vec2 sides = vec2(4.9,2.51) - abs(p + refract(-eye,normal,.75).xz * .55);
+        float depth = max(0., min(sides.x,sides.y) + .7 * slope.x);
+        float shelf = exp(-2.9 * depth);
+        float caustic = pow(1. - abs(sin(q.x * 8. + q.y * 11. + swell.y * 2. + time)), 5.);
+        vec3 body = vec3(.003,.014,.019) + vec3(.009,.056,.054)
+          * (shelf * (.7 + .4 * caustic) + .18 + 1.65 * slope.y + .75 * slope.x);
+        float fresnel = .02 + .98 * pow(1. - clamp(dot(eye,normal),0.,1.), 5.);
+        vec2 rim = p + ray * .78;
+        float guard = exp(-23. * min(abs(abs(rim.x)-4.9), abs(abs(rim.y)-2.51)));
+        vec3 col = mix(body, vec3(.047,.065,.076), fresnel);
+        col += vec3(1.,.69,.39) * (.10 + fresnel) * (lights * 4. + warm * 2. + guard * .48);
+        if (docked) {
+          // The sub screens the roof lights. Approximate its long keel and
+          // two stern pods at the waterline, distorted by the same normals.
+          vec2 h = p + .28 * ray + .45 * slope;
+          float keel = length(vec2(h.x - clamp(h.x,-.48,2.25), h.y)) - 1.32;
+          float pods = length(vec2(h.x - clamp(h.x,-3.28,-1.65), abs(h.y)-1.12)) - .49;
+          float shade = 1. - smoothstep(-.18,.54,min(keel,pods));
+          col = mix(col, vec3(.004,.009,.011) + .035 * col, .91 * shade);
+        }
         gl_FragColor = vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -61,7 +83,9 @@ const pool = piece('arrival_pool', (pb, m) => {
   water.rotation.x = -Math.PI / 2;
   pb.dynamic(water);
   pb.tick(t => { time.value = t; });
+});
 
+const pool = piece('arrival_pool', (pb, m) => {
   const { box, rod } = fittings(pb, m);
   for (const s of [-1, 1]) {
     const edge = s * 2.51;
@@ -113,27 +137,6 @@ const pool = piece('arrival_pool', (pb, m) => {
   rod(-4.9, 0.16, 0, -4.9, 0.943, 0, 0.034, yellow);
 });
 
-const shore = piece('arrival_shore_power', (pb, m) => {
-  const { rod } = fittings(pb, m);
-  for (const side of [-1, 1]) {
-    const reach = side < 0 ? 3.09 : 1.89;
-    const route = [[-1.21, 0.76, 1.52], [-1.21, 0.76, 1.69], [-1.01, 0.43, 1.7 + (reach - 1.7) * 0.3],
-      [-0.66, 0.214, 1.7 + (reach - 1.7) * 0.63], [-0.22, 0.41, reach - 0.1], [-0.04, 0.62, reach]];
-    const path = new THREE.CatmullRomCurve3(route.map(([x, y, z]) => new THREE.Vector3(x, y, z! * side)));
-    pb.add(new THREE.TubeGeometry(path, 44, 0.053, 9), m.rubber);
-    for (let i = 0; i < 36; i++) {
-      const t = i / 36;
-      const ring = new THREE.TorusGeometry(0.053, 0.009, 5, 12);
-      ring.lookAt(path.getTangentAt(t));
-      pb.add(ring, i % 8 ? m.steelDark : yellow, new THREE.Matrix4().setPosition(path.getPointAt(t)));
-    }
-    rod(-1.21, 0.76, 1.51 * side, -1.21, 0.76, 1.66 * side, 0.118, m.steelBrushed);
-    rod(-1.21, 0.76, 1.62 * side, -1.21, 0.76, 1.68 * side, 0.092, yellow);
-    rod(-0.04, 0.62, reach * side, -0.04, 0.17, reach * side, 0.085, yellow);
-  }
-  batchFittings(pb, 'arrival_shore_power');
-});
-
 const capstan = piece('arrival_capstan', (pb, m) => {
   const { box, rod } = fittings(pb, m);
   const hemp = new THREE.MeshStandardMaterial({ color: 0x927352, roughness: 0.92 });
@@ -154,4 +157,4 @@ const capstan = piece('arrival_capstan', (pb, m) => {
   pb.solidC(0, 0.23, 0, 0.35, 0.46, 0.35, 'metal');
 });
 
-export const berth = [pool, shore, capstan];
+export const berth = [pool, surface, capstan];

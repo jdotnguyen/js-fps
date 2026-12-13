@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { at, pipe, rounded } from '../../geom.ts';
 import { fittings, piece } from '../../researchBay.ts';
-import { boolParam } from '../../types.ts';
+import { boolParam, transformBox } from '../../types.ts';
 import { batch, brass, coat, dark, half, iron, nickel, paint, wear } from './finishes.ts';
 
 const upholstery = paint(0x513d30, 0.39);
@@ -56,6 +56,14 @@ export const desks = piece('office_desks', (pb, m, p, rng) => {
   const green = coat(m.paintBone, 0x74887a);
   const top = coat(m.concretePainted, 0xb6a584);
   const side = boolParam(p, 'side', false);
+  const wrecked = boolParam(p, 'breach', false);
+  // Separate the paired desks on impact. Move each solid with its own
+  // carcass so the gap between them and the reading aisle stay clear.
+  function topple(first: number, transform: THREE.Matrix4, width: number, z: number, depth: number) {
+    for (const part of pb.object.children.slice(first)) part.applyMatrix4(transform);
+    const bounds = transformBox({ min: [-width, 0, z - depth], max: [width, 0.775, z + depth] }, transform);
+    pb.solid(...bounds.min, ...bounds.max, 'metal');
+  }
   function drawers(x: number, z: number) {
     const offset = x < 0 ? -1 : 1;
     pb.add(rounded(0.484, 0.661, 0.704, 0.018, 1), green, at(x, 0.377, z));
@@ -96,10 +104,13 @@ export const desks = piece('office_desks', (pb, m, p, rng) => {
     for (const s of [-1, 1]) drawers(s * 0.615, 0);
     box(green, 1.64, 0.622, 0.055, 0, 0.393, 0.305);
     pb.add(rounded(1.84, 0.061, 0.778, 0.016, 1), m.woodPanel, at(0, 0.7445, 0));
-    pb.solid(-0.92, 0, -0.389, 0.92, 0.775, 0.389, 'metal');
+    if (wrecked) topple(0, at(-0.15, 0.389, -1.28, half, -0.22), 0.92, 0, 0.389);
+    else pb.solid(-0.92, 0, -0.389, 0.92, 0.775, 0.389, 'metal');
+    batch(pb, 'office-side-desk');
     return;
   }
   for (const s of [-1, 1]) {
+    const first = pb.object.children.length;
     const z = s * 0.424;
     drawers(-0.636, z);
     pb.add(rounded(1.92, 0.056, 0.838, 0.017, 1), top, at(0, 0.747, z));
@@ -114,6 +125,11 @@ export const desks = piece('office_desks', (pb, m, p, rng) => {
       pb.add(pipe([new V(x, 0.702, s * 0.029), new V(x, 0.164, s * 0.031), new V(x, 0.071, 0),
         new V(x + 0.35, 0.026, s * 0.071), new V(0.72, 0.089, s * 0.073)], 0.009, 1, 6), m.cable);
     }
+    if (wrecked) {
+      const fall = s < 0 ? at(-0.13, -0.005, -0.45, half, 0.17) : at(0.11, 0.775, 1.71, Math.PI, -0.24);
+      topple(first, fall, 0.96, z, 0.419);
+    }
   }
-  pb.solid(-0.96, 0, -0.842, 0.96, 0.775, 0.842, 'metal');
+  if (!wrecked) pb.solid(-0.96, 0, -0.842, 0.96, 0.775, 0.842, 'metal');
+  batch(pb, 'office-paired-desks');
 });

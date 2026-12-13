@@ -110,6 +110,15 @@ new pieces still land on them. A restart drops the bodies and leaves the pieces 
 Rapier averages the two colliders' friction, so a limb grips concrete, skids on bare metal and slides on glass.
 The satin `corridor_deck` has a topcoat friction of 0.45. The collider's optional `friction` overrides the substrate's grip while retaining its footstep sound. Glass still takes precedence.
 
+## Research Wing fragments (`debris`)
+
+The vault impact, Juggernaut roar and Security Lobby blast use a separate `physicsDebris` backend for metal
+impacts. The `spineDebris` set piece owns one instanced mesh per burst. Flat pieces supply centred box half
+extents so the fragments tumble on edge and settle on a face. The boxes use CCD, friction 0.54 and restitution
+0.32. Each burst releases its bodies when all pieces sleep or reach the six-second cutoff. Reset clears the
+meshes and bodies. With debris physics off, the same pieces use `floorDebris`. Skips and loads use a seeded
+resting layout without replaying impacts or the flash.
+
 ## Physical interaction (`interact`)
 
 **Pushing.** `PlayerPusher` (`src/physics/interaction.ts`) is an invisible kinematic capsule that follows the

@@ -108,7 +108,7 @@ test('the lobby is a screening point: desk, screens and sign north, gates and de
 });
 
 test('the route from the decontamination door through the detector to the fire door is clear 1.4 m wide, before the fire and in Jay\'s act', () => {
-  for (const flags of [{}, { wing_trails: true, wing_fire: true }, { wing_trails: true, wing_fire: true, act_jay: true }]) {
+  for (const flags of [{}, { wing_trails: true, wing_lobby_burning: true }, { wing_trails: true, wing_lobby_burning: true, act_jay: true }]) {
     for (const s of solids(flags)) {
       const d = routeToBox(s.min, s.max);
       assert.ok(d >= 0.7, `${s.kit} ${d.toFixed(2)} m from the route's middle (${JSON.stringify(flags)})`);
@@ -143,7 +143,7 @@ test('the burning lobby sends no more than MAX_FOG_LIGHTS fog lights, the flashl
   const materials = createMaterials(8, 4);
   const registry = new KitRegistry({ glb: {} });
   const lvl = new Level(data, { materials, registry, events: new EventBus(), scene: new THREE.Scene() });
-  lvl.setFlagSource(() => ({ wing_trails: true, wing_fire: true }));
+  lvl.setFlagSource(() => ({ wing_trails: true, wing_lobby_burning: true }));
   lvl.update(2, 0.016, new THREE.Vector3(78, 1.7, 50), false);
   const flash = new THREE.SpotLight(0xfff1dc, 50, 20, 0.4, 0.5);
   flash.position.set(78, 1.4, 50);
@@ -155,7 +155,7 @@ test('the burning lobby sends no more than MAX_FOG_LIGHTS fog lights, the flashl
   assert.equal(overlapping.length, (W1.lights ?? []).length + fires + 1, 'lamps, fires and the flashlight all reach the smoke');
   assert.ok(overlapping.length <= MAX_FOG_LIGHTS, `${overlapping.length} fog lights`);
   // In Jay's act the smouldering heaps light it faintly instead.
-  lvl.setFlagSource(() => ({ wing_trails: true, wing_fire: true, act_jay: true }));
+  lvl.setFlagSource(() => ({ wing_trails: true, wing_lobby_burning: true, wing_fire: true, act_jay: true }));
   lvl.update(2.1, 0.016, new THREE.Vector3(78, 1.7, 50), false);
   assert.ok(selectFogLights(lvl.collectFogLights(flash), vol, Infinity).length <= MAX_FOG_LIGHTS);
   lvl.dispose();

@@ -73,6 +73,9 @@ export function wear(pb: PieceBuilder, rng: Rng, width: number, matrix: THREE.Ma
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(chips, 3));
+  // Chips share untextured metal with the drawer hardware. The merged
+  // geometry still needs matching attributes for every triangle.
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(chips.length / 3 * 2), 2));
   geo.computeVertexNormals();
   pb.add(geo, rng.chance(0.6) ? brass : nickel, matrix);
 }

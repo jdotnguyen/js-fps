@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scene } from 'three';
 import '../../../headlessSlice.ts';
+import { catmullRom, clearChain } from '../../../../ai/walkPath.ts';
 import { EventBus } from '../../../../core/events.ts';
 import { readLevel } from '../../../../data/levels/readLevel.ts';
 import type { LevelData } from '../../../../data/types/level.ts';
@@ -12,7 +13,7 @@ import { disposeMergeCaches } from '../../merge.ts';
 
 // The deck can be continuous and still be pinched off by a bollard and a
 // cable drum after Recast shrinks the path for a player capsule.
-test('Jay can reach Dock Control from decon and return after collecting the pass', () => {
+test('Hale clears the pool on his way to decon and Jay can reach Dock Control and return', () => {
   const source = readLevel('research_wing') as LevelData;
   const rooms = source.rooms.filter(r => r.id === 'W8' || r.id === 'W9')
     .map(r => ({ ...r, props: r.props?.filter(p => p.kit !== 'door_sign') ?? [] }));
@@ -22,8 +23,13 @@ test('Jay can reach Dock Control from decon and return after collecting the pass
   const registry = new KitRegistry({ glb: {} });
   const level = new Level(data, { materials, registry, events: new EventBus(), scene: new Scene() });
   try {
-    level.setFlagSource(() => ({ act_jay: true }));
     assert.ok(level.setDoor('D_W9_W8', 'open'));
+    level.pryDoor('D_W9_W8', 1, 0); // finish the slide before testing the threshold
+    // A clear destination is insufficient for a scripted walk. Every leg
+    // must clear the raised coaming and the other solid deck fittings.
+    const walk = catmullRom(level.walk('hale_exit')!.points);
+    assert.ok(clearChain(level.collision, walk, 0.3), 'Hale clears the rim through the turn');
+    level.setFlagSource(() => ({ act_jay: true }));
     const nav = level.navGraph();
     const point = (x: number, z: number) => ({ x, y: 0, z });
     const gate = point(84, 88);

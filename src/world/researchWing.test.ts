@@ -75,10 +75,10 @@ test("both vault doors are locked and R16c's door to the concourse stays shut, o
     assert.equal(d.unlockBy, 'script', id);
     assert.equal(d.unlockOn, undefined, `${id}: no event unlocks it`);
   }
-  // The observation room is open to Josh too (2026-12-04 refinement): a shut door he opens himself.
+  // Josh can open it before BS-03. Once locked, using the panel cannot override the lock.
   const obs = level.doors.find((x) => x.id === 'D_W2_W5c')!;
   assert.equal(obs.state, 'closed');
-  assert.equal(obs.unlockBy, undefined);
+  assert.equal(obs.unlockBy, 'script');
 });
 
 test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry', () => {
@@ -97,7 +97,10 @@ test('the Episode 2 intro sub keeps its scale and clears the coaming and gantry'
     assert.ok(size.x >= SUB_VOLUME.to - SUB_VOLUME.from - 0.15);
     assert.ok(size.z >= 2 * SUB_VOLUME.radius - 0.15);
     assert.ok(bounds.max.y >= SUB_VOLUME.axisY + SUB_VOLUME.radius - 0.15);
-    assert.ok(bounds.min.x > 82.2 && bounds.max.x < 89.8 && bounds.min.z > 94.2 && bounds.max.z < 97.8);
+    const pool = berth.props!.find(p => p.kit === 'arrival_pool')!.pos;
+    const center = bounds.getCenter(new THREE.Vector3());
+    assert.ok(Math.hypot(center.x - pool[0], center.z - pool[2]) < 0.1, 'center the whole sub including thrusters');
+    assert.ok(bounds.min.x > 82.2 && bounds.max.x < 91.8 && bounds.min.z > 94.2 && bounds.max.z < 99);
     const hook = berth.props?.find((p) => p.kit === 'gantry_crane')?.params?.['hook'];
     assert.ok(typeof hook === 'number' && bounds.max.y < hook - 0.15);
   } finally {
@@ -192,6 +195,6 @@ test("Josh's story scenes never talk over each other: from the lab to the fire, 
   for (const s of story.filter((x) => locks(x.steps))) assert.equal(s.exclusive, 'wing_story', `${s.id} locks Josh, so it waits its turn`);
   assert.deepEqual(
     story.filter((s) => s.exclusive === 'wing_story').map((s) => s.id).sort(),
-    ['wing_batch47', 'wing_breach_alarm', 'wing_breach_hide', 'wing_lab_meet', 'wing_lobby_fire', 'wing_vaults_stop'],
+    ['wing_batch47', 'wing_breach_alarm', 'wing_breach_hide', 'wing_freight_release', 'wing_lab_meet', 'wing_lobby_fire', 'wing_vaults_stop'],
   );
 });

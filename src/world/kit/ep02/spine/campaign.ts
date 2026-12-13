@@ -38,8 +38,7 @@ const panel = piece('vault_instrument_panel', (pb, m, p, rng) => {
   pb.solid(-0.89, 0, -0.193, 0.89, 3.6, 0.087, 'metal');
 });
 
-// Torn tray and hanging looms. Geometry above head height and flat fragments
-// stay out of the motor and navigation mesh on either side of a checkpoint.
+// Torn tray and hanging looms. The loose pieces come from the spineDebris set piece.
 const damaged = piece('spine_torn_services', (pb, m, p, rng) => {
   const { box, rod } = fittings(pb, m);
   const short = boolParam(p, 'short', false);
@@ -62,12 +61,6 @@ const damaged = piece('spine_torn_services', (pb, m, p, rng) => {
       rod(-1.4 + 1.96 * u, sag + (3.04 - sag) * (1 - 2 * u) ** 2, z + len * u,
           -1.4 + 1.96 * v, sag + (3.04 - sag) * (1 - 2 * v) ** 2, z + len * v, 0.013, wire);
     }
-  }
-  for (let i = 0; i < (short ? 24 : 42); i++) {
-    const size = rng.range(0.016, 0.14);
-    const g = new THREE.DodecahedronGeometry(size, 0).scale(1, 0.18, rng.range(0.22, 0.86));
-    g.rotateY(rng.range(0, Math.PI));
-    pb.add(g, i % 4 === 0 ? m.steelScratched : m.paintBone, new THREE.Matrix4().makeTranslation(rng.range(-1.51, 1.42), 0.09 * size, rng.range(-1.6, 1.8)));
   }
 });
 

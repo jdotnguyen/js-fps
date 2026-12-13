@@ -153,6 +153,7 @@ import { PlayerHud, keyLabel } from '../ui/hud/playerHud.ts';
 import { CrosshairHud } from '../ui/hud/crosshairHud.ts';
 import type { SaveData, SaveStore } from '../game/save.ts';
 import { recoverOldCommonsEye, type RecoveredEye } from '../game/commonsRecovery.ts';
+import { recoverObservationEye } from '../game/wingRecovery.ts';
 import { clearSharedMocapLibrary, loadSharedMocapLibrary } from '../actors/mocap.ts';
 import { loadMocapPacks } from '../actors/mocapPacks.ts';
 import { sharedMotionProfiles } from '../actors/motionProfiles.ts';
@@ -409,7 +410,7 @@ const WING_DOORS = [
  */
 const WING_STORY_FLAGS = [
   'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_spine_wrecked', 'wing_trails', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
+  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_spine_wrecked', 'wing_trails', 'wing_lobby_burning', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
   // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the spine entered (the archive search starts, ep02-w4-story-archives D7),
   // the directive read, the dock reached; then the optional archive search done, which no jump's `upTo` reaches.
   'wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock',
@@ -481,15 +482,17 @@ const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Recor
 /** The anchor a freight or wing jump lands at, or null for any other jump. */
 const anchorJump = (jump: string): string | null => FREIGHT_JUMPS[jump]?.anchor ?? WING_JUMPS[jump] ?? STORY_JUMPS[jump]?.anchor ?? null;
 
-/** Where an old save left in space a level rebuild removed lands instead, or null to keep it (ep01-commons-rebuild 4.1). */
+/** Recover old saves stranded by a layout or access change. */
 function recoveredSaveEye(level: Level, save: SaveData): RecoveredEye | null {
   const at = new THREE.Vector3();
-  return recoverOldCommonsEye(save, {
-    roomAt: (x, y, z) => level.roomAt(at.set(x, y - PLAYER_TUNING.eyeHeight + 0.5, z))?.data.id ?? null,
+  const roomAt = (x: number, y: number, z: number) => level.roomAt(at.set(x, y - PLAYER_TUNING.eyeHeight + 0.5, z))?.data.id ?? null;
+  const query = {
+    roomAt,
     solids: level.collision.forPlayer,
-    anchor: (id) => level.anchor(id),
+    anchor: (id: string) => level.anchor(id),
     eyeHeight: PLAYER_TUNING.eyeHeight,
-  });
+  };
+  return recoverObservationEye(save, roomAt, PLAYER_TUNING.eyeHeight) ?? recoverOldCommonsEye(save, query);
 }
 
 /**
@@ -812,6 +815,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     delete g['__enemies'];
     delete g['__water'];
     delete g['__scene'];
+    level?.setDebris(null);
     physicsWorld?.destroy();
     physicsWorld = null;
     physicsView?.dispose();
@@ -1628,6 +1632,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         ? physicsDebris(physicsWorld, ({ piece, point, speed }) => void hits.play({ id: piece.object.uuid, material: 'flesh', x: point.x, y: point.y, z: point.z, speed }))
         : null;
       if (debris) gore.setDebrisBackend(debris);
+      if (physics.switches.debris) {
+        level?.setDebris(physicsDebris(physicsWorld, ({ piece, point, speed }) =>
+          void hits.play({ id: piece.object.uuid, material: 'metal', x: point.x, y: point.y, z: point.z, speed })));
+      }
       if (physics.switches.interact) {
         pusher = new PlayerPusher(physicsWorld, DEFAULT_MOTOR.radius);
         if (level) physicsProps = new PhysicsProps(physicsWorld, level, (impact) => {
@@ -3886,6 +3894,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               if (!heinsWaits && npcs?.has('heins')) void npcs.command('despawn', { npc: 'heins' });
               if (story) {
                 Object.assign(game.flags, story.flags);
+                if (story.flags['wing_batch47_done'] && !story.flags['act_jay']) sequences?.start('wing_observation_restore');
                 for (const it of story.items ?? []) inventory.give(it, 'debug');
                 for (const id of story.objectives ?? []) {
                   game.flags[`obj:${id}`] = 'active';

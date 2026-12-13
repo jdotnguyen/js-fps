@@ -41,6 +41,21 @@
     ]
   },
   {
+    "id": "wing_observation_lock",
+    "trigger": { "event": "chem:solved", "match": { "id": "bs03" } },
+    "steps": [{ "do": "doorState", "id": "D_W2_W5c", "state": "locked" }]
+  },
+  {
+    "id": "wing_observation_restore",
+    "trigger": {
+      "event": "game:mode",
+      "match": { "mode": "playing", "from": "title" },
+      "requires": "wing_batch47_done",
+      "unless": "act_jay"
+    },
+    "steps": [{ "do": "doorState", "id": "D_W2_W5c", "state": "locked" }]
+  },
+  {
     "id": "wing_batch47",
     "trigger": {
       "event": "chem:solved",

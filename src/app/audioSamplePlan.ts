@@ -1029,6 +1029,8 @@ export class AudioSamplePlan {
       else if (prop.kit === 'ceiling_vent' || prop.kit === 'vent_grate') addIfGameplay(out, 'grateClatter');
       else if (prop.kit === 'dehumidifier') addIfGameplay(out, 'humidityAlarm');
       else if (prop.kit === 'hydro_mister' || prop.kit === 'mist_bar') addAllGameplay(out, ['misterValve', 'misterSpray', 'misterSputter']);
+      // The lever sequence starts from the prop, so its first sound must be ready before the interaction.
+      else if (prop.kit === 'ep02_freight_release' && prop.params?.['part'] === 'armed') addIfGameplay(out, 'batteryLeverPull');
       else if (prop.kit === 'power_cell_dock' || prop.kit === 'power_cell') {
         addAllGameplay(out, ['batteryLeverPull', 'batteryDrop', 'batteryInsert', 'batteryLeverLock', 'batteryPickup']);
       } else if (prop.kit === 'intercom') addAllGameplay(out, ['intercomClick', 'intercomStatic']);

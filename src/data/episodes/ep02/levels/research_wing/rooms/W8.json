@@ -40,9 +40,10 @@
     { "id": "dock_l_hale", "slot": "pendant", "pattern": "steady", "color": "#ffca9f", "intensity": 8, "emissive": 1.4, "range": 6, "shadow": true, "backupScale": 0.6, "ownColor": true }
   ],
   "props": [
-    { "kit": "arrival_ps3", "pos": [86.9, 0, 96], "rot": 180, "hiddenWhen": "act_jay" },
-    { "kit": "arrival_shore_power", "pos": [86.9, 0, 96], "rot": 180, "hiddenWhen": "act_jay" },
+    { "kit": "arrival_ps3", "pos": [87.9, 0, 96.6], "rot": 180, "hiddenWhen": "act_jay" },
     { "kit": "arrival_pool", "pos": [87, 0, 96.6] },
+    { "kit": "arrival_water", "pos": [87, 0, 96.6], "params": { "docked": true }, "hiddenWhen": "act_jay" },
+    { "kit": "arrival_water", "pos": [87, 0, 96.6], "shownWhen": "act_jay" },
     { "kit": "gantry_crane", "pos": [88, 0, 96], "rot": 90, "params": { "width": 10.36, "length": 17.4, "height": 3.7, "ceiling": 4.5, "bridge": -0.35, "trolley": 0.65, "hook": 2.94 } },
     { "kit": "arrival_bridge", "pos": [87.65, 0, 96], "rot": 90 },
     { "kit": "arrival_portal", "pos": [81.25, 0, 96], "rot": 90 },
@@ -99,9 +100,9 @@
     { "id": "wing_dock_jump", "pos": [86, 0, 91.6], "yaw": 180 },
     { "id": "josh_arrival", "pos": [94, 0, 98.6], "yaw": 0 },
     { "id": "hale_dock", "pos": [94, 0, 97.0], "yaw": 180 },
-    { "id": "wing_sub_hatch", "pos": [84.4, 0.98, 96] }
+    { "id": "wing_sub_hatch", "pos": [85.4, 0.98, 96.6] }
   ],
   "walks": [
-    { "id": "hale_exit", "points": ["hale_dock", [93.5, 0, 95.4], [90, 0, 93.4], [85.2, 0, 92.8], [84, 0, 91.4], "wing_hale_decon"], "speed": 1.7 }
+    { "id": "hale_exit", "points": ["hale_dock", [93.3, 0, 94.6], [92.8, 0, 93.2], [91.4, 0, 92.6], [85.2, 0, 92.6], [84, 0, 91.4], "wing_hale_decon"], "speed": 1.7 }
   ]
 }

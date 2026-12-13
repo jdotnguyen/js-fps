@@ -94,6 +94,9 @@ test('freight encounter stays out of W2 until D_W2_freight unlocks, and loads im
   assert.equal(beforeAll.has('freightHallBed'), false, 'locked D_W2_freight keeps freight bank out of W2');
   assert.equal(beforeAll.has('stalkerIdlePurr'), false);
 
+  const armed = plan.resolve({ room: 'W2', flags: { wing_trails: true } });
+  assert.ok(armed.immediate.includes('batteryLeverPull'), 'the first pull is audible before the release sequence has run');
+
   const unlocked = plan.resolve({
     room: 'W2',
     flags: { wing_decon_done: true, wing_fire: true },

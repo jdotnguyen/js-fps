@@ -1174,6 +1174,8 @@ const SKIPS: Record<string, SkipFn> = {
     if (ev === 'door:rattle') return;
     // Nor does a skipped burst of debris or sparks (ep02-audit-audio-vo D4).
     if (ev === 'fx:debris' || ev === 'light:sparks') return;
+    // Physical fragments leave their settled meshes without throwing anything on skip.
+    if (ev === 'fx:fragments') return ctx.host.events.emit(ev, { ...payload, instant: true });
     // A skipped ignition leaves the fire at full (ep02-lobby-fire-redo D8).
     ctx.host.events.emit(ev, ev === 'lightFixture:break' ? { ...payload, instant: true } : ev === 'fire:ignite' ? { ...payload, delay: 0, grow: 0 } : payload);
   },

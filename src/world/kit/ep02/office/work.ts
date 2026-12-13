@@ -25,9 +25,9 @@ export const work = piece('office_telemetry', (pb, m, p, rng) => {
   const { box, rod } = fittings(pb, m);
   const sideDesk = boolParam(p, 'side', false);
   const bay = boolParam(p, 'bay', false);
+  const wrecked = boolParam(p, 'breach', false);
   const panels = coat(m.paintBone, 0x665e54);
-  function monitor(side: number) {
-    const face = monitorFace(side, bay, sideDesk);
+  function monitor(side: number, face = monitorFace(side, bay, sideDesk)) {
     const y = 1.13;
     const put = (geo: THREE.BufferGeometry, mat: THREE.Material, dx: number, dy: number, dz: number) => {
       pb.add(geo, mat, face.clone().multiply(at(dx, dy, dz)));
@@ -38,7 +38,7 @@ export const work = piece('office_telemetry', (pb, m, p, rng) => {
     put(new THREE.BoxGeometry(0.08, 0.031, 0.004), nickel, 0.138, -0.091, -0.278);
     put(rounded(0.631, 0.404, 0.066, 0.026), dark, 0, 0, -0.028);
     put(rounded(0.576, 0.341, 0.021, 0.01, 1), iron, 0, 0.008, 0.003);
-    if (side < 0) put(new THREE.PlaneGeometry(0.547, 0.315), display(0), 0, 0.008, 0.015);
+    if (wrecked || side < 0) put(new THREE.PlaneGeometry(0.547, 0.315), wrecked ? dark : display(0), 0, 0.008, 0.015);
     for (let j = 0; j < 12; j++) {
       put(new THREE.BoxGeometry(0.008, 0.137, 0.06), dark, 0.297 * side, 0.027, -0.104 - 0.01 * j);
       put(new THREE.BoxGeometry(0.005, 0.006, 0.138), iron, 0.314 * side, 0.153 - j * 0.017, -0.152);
@@ -47,13 +47,14 @@ export const work = piece('office_telemetry', (pb, m, p, rng) => {
     put(new THREE.BoxGeometry(0.065, 0.01, 0.005), brass, 0.012, -0.179, 0.006);
     put(rounded(0.31, 0.026, 0.195, 0.009, 1), iron, 0, 0.789 - y, -0.139);
     put(new THREE.CylinderGeometry(0.045, 0.06, 0.155, 10), nickel, 0, 0.866 - y, -0.139);
+    if (wrecked) return;
     for (const u of [-0.164, 0.013]) {
       put(pipe([new V(u, -0.047, -0.252), new V(u, -0.09, -0.335), new V(u, -0.249, -0.352),
         new V(u + 0.032, 0.785 - y, -0.315), new V(0, 0.78 - y, -0.128)], 0.006, 1, 5), m.cable, 0, 0, 0);
     }
   }
   function keyboard(x: number, z: number, rot: number) {
-    const key = at(x, 0.787, z, 0, rot);
+    const key = at(x, wrecked ? 0.014 : 0.787, z, 0, rot);
     pb.add(rounded(0.427, 0.024, 0.153, 0.009, 1), dark, key);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 14; j++) {
       if (i === 0 && j > 3 && j < 10) continue;
@@ -68,6 +69,27 @@ export const work = piece('office_telemetry', (pb, m, p, rng) => {
     pb.add(new THREE.BoxGeometry(0.277, 0.04, 0.203), linen, cover);
     pb.add(rounded(0.291, 0.047, 0.018, 0.008, 1), mat, cover.clone().multiply(at(0, 0, -0.096)));
     pb.add(new THREE.BoxGeometry(0.074, 0.002, 0.102), nickel, cover.clone().multiply(at(-0.049, 0.024, 0.008)));
+  }
+  if (wrecked) {
+    // The three tubes land on different faces, with their stands still
+    // attached. These offsets are local to the original desk centres.
+    if (sideDesk) {
+      monitor(1, at(-0.68, 0.317, -2.43, 0, -2.55, half));
+      keyboard(0.39, -3.09, -0.91);
+      logbook(-1.15, 0.025, -1.63, -0.87, binder);
+      logbook(0.63, 0.025, -2.75, 0.32, iron);
+      logbook(-0.38, 0.025, -3.23, 0.83, binder);
+    } else {
+      monitor(-1, at(-1.35, 0.28, -1.2, -half, -0.59));
+      monitor(1, at(2.35, 0.317, -0.51, 0, -1.17, -half));
+      keyboard(-1.19, 1.21, 1.12);
+      keyboard(1.47, -1.22, 0.72);
+      for (const [x, z, yaw] of [[-1.72, -0.4, 1.6], [1.55, 0.44, -0.51], [0.15, -1.18, -0.7],
+        [2.05, 1.92, 0.59], [3.02, -1.42, 0.07], [0.48, -2.22, 1.34], [1.24, -0.47, -0.36],
+        [-0.29, 0.61, 0.9]] as const) logbook(x, 0.025, z, yaw, x < 0 ? iron : binder);
+    }
+    batch(pb, 'office-equipment-spill');
+    return;
   }
   if (bay) {
     monitor(1);
@@ -87,6 +109,7 @@ export const work = piece('office_telemetry', (pb, m, p, rng) => {
     rod(0.458, 0.776, -0.21, 0.458, 0.9, -0.21, 0.047, linen);
     rod(0.458, 0.899, -0.21, 0.458, 0.901, -0.21, 0.042, coffee);
     pb.add(new THREE.TorusGeometry(0.032, 0.007, 6, 16), linen, at(0.518, 0.845, -0.21));
+    batch(pb, 'office-side-equipment');
     return;
   }
   for (const s of [-1, 1]) {
@@ -124,6 +147,7 @@ export const work = piece('office_telemetry', (pb, m, p, rng) => {
   for (let i = 0; i < 5; i++) {
     pb.add(new THREE.BoxGeometry(0.209, 0.003, 0.305), linen, at(-0.552, 0.778 + i * 0.003, -0.622, 0, rng.range(-0.14, 0.12)));
   }
+  batch(pb, 'office-paired-equipment');
 });
 
 // Common pivot for the three articulated task lights. The arm joints,
@@ -158,9 +182,9 @@ export const shift = piece('office_shift', (pb, m, p, rng) => {
   const after = boolParam(p, 'breach', false);
   const spare = boolParam(p, 'side', false);
   const bay = boolParam(p, 'bay', false);
-  pb.add(new THREE.PlaneGeometry(0.547, 0.315), after ? dark : display(spare ? 2 : 1),
+  if (!after || bay) pb.add(new THREE.PlaneGeometry(0.547, 0.315), after ? dark : display(spare ? 2 : 1),
     monitorFace(1, bay, spare).multiply(at(0, 0.008, 0.015)));
-  if (spare) return;
+  if (spare && !after) return;
   if (bay) {
     const cup = at(after ? -0.151 : -0.755, after ? 0.835 : 0.837, -0.215, 0, 0, after ? half : 0);
     pb.add(lathe([[0, -0.06], [0.043, -0.06], [0.049, 0.061], [0.041, 0.06], [0.038, -0.043], [0, -0.043]]), mug, cup);
@@ -175,15 +199,37 @@ export const shift = piece('office_shift', (pb, m, p, rng) => {
     batch(pb, 'office-window');
     return;
   }
-  lampHead(pb, m, -0.27, -0.222, -1, after);
-  const cup = at(-0.793, after ? 0.828 : 0.844, -0.414, 0, 0, after ? half : 0);
+  if (after) {
+    const { rod } = fittings(pb, m);
+    lampHead(pb, m, 0, 0, -1, true);
+    const fall = spare ? at(0.13, -0.773, -1.9, 0, 0.46) : at(2.17, -0.773, 1.18, 0, -0.63);
+    for (const part of pb.object.children) part.applyMatrix4(fall);
+    // A fan of loose feed sheets and pencils marks the path out of each desk.
+    for (let i = 0; i < 18; i++) {
+      const x = spare ? rng.range(-1.27, 0.61) : rng.range(1.23, 3.95);
+      const z = spare ? rng.range(-4.63, -1.68) : rng.range(-1.68, 1.84);
+      const sheet = at(x, 0.006 + i * 0.0006, z, 0, rng.range(-Math.PI, Math.PI));
+      pb.add(new THREE.BoxGeometry(0.209, 0.002, 0.294), linen, sheet);
+      for (let j = 0; j < 5; j++) pb.add(new THREE.BoxGeometry(j ? 0.142 : 0.081, 0.001, 0.004),
+        j ? iron : copper, sheet.clone().multiply(at(0, 0.0014, j * 0.023 - 0.102)));
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = rng.range(-1.48, -0.84), z = rng.range(-1.77, -1.52);
+      rod(x, 0.009, z, x + 0.15, 0.009, z + rng.range(-0.08, 0.08), 0.005, i % 2 ? copper : dark);
+    }
+    if (spare) {
+      batch(pb, 'office-side-spill');
+      return;
+    }
+  } else lampHead(pb, m, -0.27, -0.222, -1, false);
+  const cup = after ? at(-1.53, 0.051, 0.035, 0, -0.38, half) : at(-0.793, 0.844, -0.414);
   pb.add(lathe([[0, -0.06], [0.042, -0.06], [0.05, 0.053], [0.047, 0.061], [0.043, 0.061], [0.037, -0.047], [0, -0.047]]), mug, cup);
   pb.add(new THREE.TorusGeometry(0.034, 0.008, 6, 18), mug, cup.clone().multiply(at(0, 0, 0.058, 0, half)));
   if (!after) pb.add(new THREE.CircleGeometry(0.043, 16), coffee, cup.clone().multiply(at(0, 0.045, 0, -half)));
   else {
     for (let i = 0; i < 14; i++) {
       const r = i < 3 ? 0.052 : rng.range(0.003, 0.012);
-      pb.add(new THREE.CircleGeometry(r, 12), coffee, at(rng.range(-0.915, -0.834), 0.783 + i * 0.0001, rng.range(-0.501, -0.332), -half));
+      pb.add(new THREE.CircleGeometry(r, 12), coffee, at(rng.range(-1.78, -1.58), 0.003 + i * 0.0001, rng.range(-0.16, 0.016), -half));
     }
     pb.add(pipe([new V(-0.463, 3.48, -0.612), new V(-0.493, 2.95, -0.513), new V(-0.405, 2.781, -0.421),
       new V(-0.359, 3.092, -0.314), new V(-0.337, 2.981, -0.216)], 0.008, 1, 6), m.cable);
@@ -224,16 +270,20 @@ export const shift = piece('office_shift', (pb, m, p, rng) => {
       }
     }
   });
-  const wrap = new THREE.PlaneGeometry(0.337, 0.64, 1, 32);
-  const pos = wrap.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) {
-    const t = 0.32 - pos.getY(i), bend = Math.max(0, t - 0.24);
-    const angle = Math.min(half, bend / 0.041);
-    pos.setXYZ(i, -0.703 - Math.min(0.24, t) - 0.041 * Math.sin(angle) - bend * 0.079,
-      0.781 - 0.041 * (1 - Math.cos(angle)) - Math.max(0, bend - half * 0.041), pos.getX(i) - 0.414);
+  if (after) {
+    pb.add(new THREE.PlaneGeometry(0.337, 0.64), trace, at(-1.46, 0.006, 0.43, -half, -0.49));
+  } else {
+    const wrap = new THREE.PlaneGeometry(0.337, 0.64, 1, 32);
+    const pos = wrap.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const t = 0.32 - pos.getY(i), bend = Math.max(0, t - 0.24);
+      const angle = Math.min(half, bend / 0.041);
+      pos.setXYZ(i, -0.703 - Math.min(0.24, t) - 0.041 * Math.sin(angle) - bend * 0.079,
+        0.781 - 0.041 * (1 - Math.cos(angle)) - Math.max(0, bend - half * 0.041), pos.getX(i) - 0.414);
+    }
+    wrap.computeVertexNormals();
+    pb.add(wrap, trace);
   }
-  wrap.computeVertexNormals();
-  pb.add(wrap, trace);
   batch(pb, 'office-shift');
 });
 
@@ -247,6 +297,7 @@ export const task = piece('office_task', (pb, m, p) => {
     return;
   }
   lampHead(pb, m, side ? 0.591 : -0.27, side ? 0.171 : 0.222, side ? -1 : 1, false);
+  batch(pb, 'office-task-lamp');
   pb.light(side ? [0.506, 1.308, -0.218] : [-0.35, 1.31, 0.611], 'pendant', 0, undefined, {
     embedded: true, cone: 64, aim: [-0.5, -1, side ? 0.18 : -0.4], fill: true,
   });

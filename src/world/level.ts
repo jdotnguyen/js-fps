@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { DebrisBackend } from '../actors/debrisBackend.ts';
 import type { EventBus, EventName } from '../core/events.ts';
 import { Rng } from '../core/rng.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
@@ -1684,6 +1685,10 @@ export class Level implements World, CaptureHost {
   /** Hand the set pieces the physics they may use, once it has loaded with interaction on (null: none). */
   setPhysics(physics: SetPiecePhysics | null): void {
     for (const piece of this.setPieces) piece.setPhysics?.(physics);
+  }
+
+  setDebris(backend: DebrisBackend | null): void {
+    for (const piece of this.setPieces) piece.setDebris?.(backend);
   }
 
   /** Hand the set pieces ragdolls, once physics has loaded with the `ragdoll` switch on (null: none); see `SetPieceRagdolls`. */

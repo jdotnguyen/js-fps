@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { PreparedBodyModel } from '../../actors/bodyModel.ts';
+import type { DebrisBackend } from '../../actors/debrisBackend.ts';
 import type { CreatureRig } from '../../actors/creature/rig.ts';
 import type { ColliderQuery } from '../../actors/motor.ts';
 import type { KillAttacker } from '../../ai/killAttacker.ts';
@@ -151,6 +152,8 @@ export interface SetPieceRagdoll {
 
 /** A set piece wired into one built level. */
 export interface SetPieceInstance {
+  /** Independent of prop interaction. The piece owns and releases its fragments. */
+  setDebris?(backend: DebrisBackend | null): void;
   /** The physics world is ready (or gone: null); see `SetPiecePhysics`. */
   setPhysics?(physics: SetPiecePhysics | null): void;
   /** Ragdolls are available (or gone: null); see `SetPieceRagdolls`. */

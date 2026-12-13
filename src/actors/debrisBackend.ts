@@ -14,6 +14,8 @@ export interface DebrisPiece {
   spin: THREE.Vector3;
   /** Points (object-local) tested against the floor, with their radius. */
   probes: THREE.Vector3[];
+  /** Centred rigid fragments can use their exact world-space half sizes instead of a capsule. */
+  halfExtents?: THREE.Vector3;
   radius: number;
   age: number;
   asleep: boolean;

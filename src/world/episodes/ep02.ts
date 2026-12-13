@@ -16,6 +16,7 @@ import { FREIGHT_PROPS } from '../kit/freight.ts';
 import { SPECIMEN_SCREEN_PIECES } from '../kit/specimenScreen.ts';
 import { TAG_CASE_PIECES } from '../kit/tagCase.ts';
 import { freightStorage } from '../setpieces/freightStorage.ts';
+import { spineDebris } from '../setpieces/spineDebris.ts';
 import { synthesisHide } from '../setpieces/synthesisHide.ts';
 
 export const pieces = [
@@ -25,5 +26,5 @@ export const pieces = [
   ...freightPieces, ...servicePieces, ...containmentPieces, ...railPieces, ...stationPieces,
   ...FIELD_ART_PIECES,
 ];
-export const scenes = [freightStorage, synthesisHide];
+export const scenes = [freightStorage, synthesisHide, spineDebris];
 export const sessions = {};
