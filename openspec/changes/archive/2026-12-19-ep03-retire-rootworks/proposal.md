@@ -28,4 +28,4 @@ None.
 
 ## Impact
 
-Episode 03 level data, dialogue, objectives, schematic, kit, encounter scripts, squad and audio wiring, checkpoint handling, tests and playtest documentation. Coordinate with the outstanding [grates](../../ep03-under-the-grates/proposal.md) and [booth](../../ep03-hale-relay-booth/proposal.md) changes. Preserve Episode 04's radio overlap, shared creature systems and the save format.
+Episode 03 level data, dialogue, objectives, schematic, kit, encounter scripts, squad and audio wiring, checkpoint handling, tests and playtest documentation. Coordinate with the outstanding [grates](../2026-12-19-ep03-under-the-grates/proposal.md) and [booth](../../ep03-hale-relay-booth/proposal.md) changes. Preserve Episode 04's radio overlap, shared creature systems and the save format.

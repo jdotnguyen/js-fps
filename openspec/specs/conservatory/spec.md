@@ -1,16 +1,14 @@
 # conservatory Specification
 
 ## Purpose
-Defines Episode 3's Conservatory (Beat 4): a circular ocean-glass deep-sea arboretum dome with a perimeter walkway and
-wooded central forest, an open bright-light blindness-reveal cutscene, stealth in the dark against a blind Stalker that
-hunts by sound, and an exploding pressurized O2 tank climax unlocking the Skybridge bulkhead.
+Defines the safe garden crossing on Deck 9 in Episode 3. Okafor and Giles equalise the pressure lock together, can pause at the bench for two radio calls, and follow the north ramp directly to the Signals airlock.
 
 ## Requirements
 
 ### Requirement: Equalise the Deck 9 pressure lock together
 After the collapse, Okafor and Giles SHALL cross `S02_vestibule` using two interlocked doors. Giles SHALL take the
 manifold and Okafor SHALL use the amber EQUALISE switch. Pressure equalisation belongs to this entry alone.
-The dome console controls grow lights and the tank has its own valve and breaker.
+The north exit requires no second cycle.
 
 #### Scenario: Waiting for the seal
 - **WHEN** Okafor enters through `D_S01_S02` and Giles follows
@@ -18,7 +16,7 @@ The dome console controls grow lights and the tank has its own valve and breaker
 - **AND** if Okafor backs out before the seal, the outer door stays open or reopens so the pair can enter together
 
 #### Scenario: Operating the switch
-- **WHEN** Okafor uses EQUALISE with the outer door sealed
+- **WHEN** Okafor uses EQUALISE with the outer door sealed in the stairwell_top browser check
 - **THEN** his hand presses the switch, Giles works the manifold, the pressure cycle sounds and the inner door opens once the cycle completes
 - **AND** control returns after the press and the outer door stays locked
 
@@ -30,8 +28,8 @@ The dome console controls grow lights and the tank has its own valve and breaker
 
 ### Requirement: Circular ocean-glass arboretum dome with perimeter walkway and forest paths
 At Deck 9 (y = 32 m), `C01_conservatory` SHALL form a 60 m circular dome north of `S02_vestibule`. A raised,
-railed perimeter walk SHALL frame a bench clearing and dense nursery. Planting bays and partitions SHALL break the perimeter into sections so it cannot bypass the nursery. The walls SHALL be glass between solid waist panels and the cap band. An off-centre grow light and three
-caged lamps above the approach SHALL light the garden until the player cuts power.
+railed perimeter walk SHALL frame a bench clearing and dense nursery. The centre path SHALL rise by a north ramp to the Signals airlock and the rim SHALL remain walkable. The walls SHALL be glass between solid waist panels and the cap band. An off-centre grow light and three
+caged lamps above the approach SHALL light the garden throughout the visit.
 
 #### Scenario: Stepping from the stairwell vestibule into the bright forest dome
 - **WHEN** the lock opens `D_S02_C01` and the player walks from `S02_vestibule` into `C01_conservatory`
@@ -40,7 +38,7 @@ caged lamps above the approach SHALL light the garden until the player cuts powe
 #### Scenario: Looking into the garden from the lock
 - **WHEN** the inner door opens onto the widened southern terrace in the `stairwell_top` browser check
 - **THEN** a curving stone approach leads through the trees towards the benches and leaves a clear route for Giles and Okafor
-- **AND** a blue work jacket rests on a bench without obstructing the walk-past, blocking a seat marker or adding an obstacle to the hunt
+- **AND** a blue work jacket rests on a bench clear of seats and foot traffic
 
 #### Scenario: The dome is a real circle of the stated size
 - **WHEN** the dome's walkable floor and wall colliders are built
@@ -57,15 +55,19 @@ caged lamps above the approach SHALL light the garden until the player cuts powe
 
 #### Scenario: The trees keep off the ways through
 - **WHEN** the forest is planted
-- **THEN** no tree's roots reach a path, ramp or machinery pad, no low limb passes the walkway's rail, and no crown passes the glass
+- **THEN** no tree's roots reach a path, ramp or landing, no low limb passes the walkway's rail, and no crown passes the glass
 
 #### Scenario: Machinery stands on a floor of its own
-- **WHEN** the player walks up to the console from `conservatory_stealth` (browser check)
-- **THEN** it stands on a raised pad joined to a path, low enough to step onto
+- **WHEN** the player inspects the former machinery approaches on a fresh `conservatory` walk (browser check)
+- **THEN** the retired console and tank leave no raised orphan pad, blocked spur or hole in the garden floor
+
+#### Scenario: North approach
+- **WHEN** the player follows the centre path and walks back from the north door at conservatory (browser check)
+- **THEN** the ramp meets the landing without exposed soil, clipping, floor holes, service partitions or a sealed stair enclosure
 
 #### Scenario: Walking room between the trees
 - **WHEN** the forest is built
-- **THEN** every tree, bench and plant collider leaves a nav-connected route from the south entry to the clearing, the bench, the shutter window, both nursery approaches, the console and the head of the descent for a 0.4 m radius agent
+- **THEN** every tree, bench and plant collider leaves a nav-connected route from the south entry to the clearing, the bench, the café, the shed, both sides of the perimeter and the north doorway for a 0.4 m radius agent
 
 ### Requirement: Episode 3 gallery records the Conservatory approach
 The Episode 3 concept gallery SHALL include The Pressure Lock, Welcome to the Conservatory and A Garden in the Deep
@@ -74,23 +76,6 @@ with local artwork, an accessible description and a caption for each.
 #### Scenario: Inspecting the dome painting
 - **WHEN** the player selects A Garden in the Deep
 - **THEN** the gallery displays `assets/episodes/ep03/concept-art/conservatory-deep-ocean.png` with the suspended lamps, bench, overhead fish and ocean described in the gallery entry
-
-### Requirement: Accidental bright-light walk-past blindness reveal
-
-In full grow light the Stalker SHALL react to static at Giles’s radio, drive him behind a security shutter and pass close to the motionless Okafor without seeing him. Giles SHALL silently signal through the adjacent window. The handoff after Okafor shuts down his radio SHALL leave the creature nearby and free to hear his first steps.
-
-#### Scenario: Stalker walks past in full light
-- **WHEN** the lift doors give way in `conservatory_lift`
-- **THEN** the creature strikes the closed shutter, turns past Okafor, and Giles signals quiet through intact glass with the way into the nursery visible (browser check against plate 01)
-- **AND** by the time the creature walks away the player can already choose to freeze or move
-
-#### Scenario: Walk-past restores cleanly
-- **WHEN** the level resets or a checkpoint loads during the reveal
-- **THEN** camera and controls return to the restored state without a late shutter, gesture or hunt trigger
-
-#### Scenario: No unavoidable catch
-- **WHEN** control returns to a stationary player
-- **THEN** no forced movement or input carried through the shot produces an automatic alert or contact death
 
 ### Requirement: Foliage within reach of the camera dissolves
 Leaves and fronds of the scattered foliage SHALL dissolve with a fine screen pattern between about 0.8 m and 0.3 m from
@@ -101,264 +86,117 @@ shadows SHALL be unchanged.
 - **WHEN** the player walks a forest path in the conservatory with fern fronds overhanging it
 - **THEN** fronds thin out as they pass the camera instead of filling the screen, and the fern's shadow on the path stays whole
 
-### Requirement: The Stalker reaches the dome by climbing the lift shaft
-
-The climb SHALL start when Giles finishes his final line at the bench, with the first impact before the radio call. The lift indicator SHALL count from 1 through 9 with accelerating impacts as the Stalker climbs the hung lift. Giles’s two unanswered calls heard in Episode 04 SHALL play intact during the climb. The doors SHALL give way only at Deck 9.
-
-#### Scenario: The indicator counts up to the dome
-- **WHEN** the player follows Giles from `conservatory`
-- **THEN** Giles finishes “a mile of ocean on top of you” before the first impact, birdsong stops on that impact, the counter and tightening impacts accompany the call, and the doors open without a second wait for the tour to finish (browser check)
-
-#### Scenario: The radio call sounds from Giles's radio
-- **WHEN** Giles calls during `conservatory_lift`
-- **THEN** both parts of the hail and the unanswered static sound from him, unobscured by explanatory dialogue (browser check)
-
-### Requirement: The lift stands shut until it is forced
-`LIFT 01`'s doors SHALL stand shut in the dome wall, in line with the ramp and path before them, until the Stalker forces
-them. The shaft behind them SHALL be dark.
-
-#### Scenario: The lift is shut before the climb
-- **WHEN** the player walks up to the lift during the breather
-- **THEN** its doors are closed and block the way, and neither the sea nor a lit room shows past them
-
-### Requirement: Nature speakers play until the first bang
-PA speakers around the dome SHALL play recorded birdsong and a soft woodland background from where they stand during the
-breather, and SHALL fall silent at the first bang from the lift shaft.
-
-#### Scenario: The first bang silences the birds
-- **WHEN** the lift climb starts
-- **THEN** every nature speaker stops and its pilot lamp goes out, and none plays during `stealth` or after the blast
-
-### Requirement: Footstep loudness depends on the floor surface
-During `stealth`, the Stalker SHALL hear the player's footsteps at a radius set by the floor surface and the gait. Metal
-or grate walkway SHALL be loudest and forest soil quietest. Sprinting SHALL be louder than walking, and crouching
-quieter than both. No gait on the forest soil SHALL be silent, on any difficulty. A crouched step on soil SHALL be heard
-only close by, no farther than 2 m on Standard.
-
-#### Scenario: Walkway is louder than soil
-- **WHEN** the player walks at the same distance from the Stalker once on the walkway and once on the forest soil
-- **THEN** the hearing radius on the walkway is larger than on the soil
-
-#### Scenario: Gait ordering
-- **WHEN** the player crouches, walks and sprints on the same surface
-- **THEN** the hearing radius for crouching is smaller than walking, and walking is smaller than sprinting
-
-#### Scenario: Crouching across the soil
-- **WHEN** the player crouch-walks over the forest soil past the Stalker
-- **THEN** it hears the steps only within a short distance, no more than 2 m on Standard, and that distance is above zero on every difficulty
-
-### Requirement: The Stalker moves around obstacles in the dome
-During patrol, alert and the tank lure, the Stalker SHALL follow walkable paths around trees, rocks, benches and
-machinery rather than passing through them.
-
-#### Scenario: Pathing to a noise behind a tree
-- **WHEN** the Stalker is alerted to a point with a tree trunk on the straight line to it
-- **THEN** its path goes around the trunk, and no point on the path lies inside a solid collider
-
 ### Requirement: Conservatory jumps and checkpoints restore the encounter
 
-The dome, descent and escape checkpoints SHALL restore the right objective, radio, Giles, doors, light, pumps, fire and hunter on restart, old save, title load or jump. Existing jump names SHALL remain usable. Neither a stale player position nor a pending scene SHALL bypass progression or replay a completed separation.
+Entry and exit saves SHALL restore the correct goal, Giles, doors, light and radio on restart, title load or jump. Existing jumps SHALL remain usable. A load SHALL discard obsolete positions, objectives and gardener prompts without overwriting the save.
 
 #### Scenario: Restoring to before the climb
 - **WHEN** `conservatory` or `cp_conservatory_entry` loads
-- **THEN** the pressure cycle is complete, Giles is present, the lift closed, grow lights on, radio available and hunter hidden
-- **AND** `conservatory_lift` starts at the climb and retries at entry
+- **THEN** the pressure cycle is complete, Giles is present, the lift closed, grow lights on, radio available and garden safe
+- **AND** `conservatory_lift` remains a calm garden jump with retry at entry
 
 #### Scenario: Restoring to a stealth step
-- **WHEN** `conservatory_stealth`, `conservatory_dark` or `conservatory_tank` or the corresponding checkpoint loads
-- **THEN** the player starts at the lit nursery, dark descent or lower tank with closed valve respectively, separated, radio off and clear of immediate contact
-- **AND** the hunter has no old warning or noise target
+- **WHEN** a former conservatory_stealth, conservatory_dark, rootworks, rootworks_filter or conservatory_tank jump or its corresponding checkpoint loads
+- **THEN** both men stand in the Signals airlock with the approach objective active and the phone scare ahead
 
 #### Scenario: Restoring to after the blast
-- **WHEN** `conservatory_clear` or `cp_conservatory_clear` loads
-- **THEN** the player is at the lower escape route with the blast complete, garden dark, hunt over and reunion still ahead
+- **WHEN** conservatory_clear or cp_conservatory_clear loads
+- **THEN** the same safe airlock state applies without a blast, reunion, stale goals or pending garden dialogue
 
 ### Requirement: The dome's light has depth
 With the grow lights on, one lamp SHALL carry the dome's light from off its centre. Where the quality tier has shadow
-lights, trees, plants, benches and people SHALL cast its shadows on the floor, and in the blackout the emergency spots'
-shadows. On every tier the ground under trees and plants SHALL be shaded, with or without a shadow light.
+lights, trees, plants, benches and people SHALL cast its shadows on the floor. On every tier the ground under trees and plants SHALL be shaded, with or without a shadow light.
 
 #### Scenario: Switching the lamp circuits
-- **WHEN** the console cuts power or a checkpoint restores the room
-- **THEN** the three lamps on the suspended gantry, their shafts and reflections follow their shared grow circuit, and the catwalk's amber indicators fade with the main lamp
-- **AND** the lift fault beacon and the exterior survey lights remain visible in the blackout
+- **WHEN** the player walks through the former console area and exits north from `conservatory` (browser check)
+- **THEN** no switch or exit trigger cuts the garden lights or activates a blackout
+
+#### Scenario: Restoring daylight
+- **WHEN** the player restores the garden from conservatory (browser check)
+- **THEN** the gantry lamps, shafts, reflections, catwalk indicators and survey lights remain lit
 
 #### Scenario: Shadows on Medium and High
 - **WHEN** the player walks the centre path with the grow lights on
 - **THEN** tree shadows fall across the paving, benches and ferns shadow the ground beside them, and trunks have a lit and a dark side (browser check: `?jump=conservatory`)
 
 #### Scenario: Depth on Low
-- **WHEN** the same walk is made on Low, which has no shadow lights
+- **WHEN** the same walk is made at conservatory on Low (browser check), which has no shadow lights
 - **THEN** the ground is dappled under the crowns and dark round every plant's foot
-
-### Requirement: The stealth gives the player one task at a time
-
-The solo route SHALL give one concise required objective at a time, with a world landmark and a marker respecting the marker setting. The order SHALL be grow control, descent, filtration passage, oxygen valve, breaker and escape. No timed speech or optional machine SHALL be needed.
-
-#### Scenario: The steps run in order
-- **WHEN** the player completes a step
-- **THEN** only its successor becomes required, completed controls cease responding and its marker clears
-
-#### Scenario: Out of order
-- **WHEN** the player attempts the descent before cutting power or the breaker before the valve
-- **THEN** the route does not advance
-
-#### Scenario: A stuck player is helped
-- **WHEN** the player lingers with markers off in `conservatory_dark` or `rootworks`
-- **THEN** the objective remains available and the next landmark is identifiable by shape and lighting without a spoken reminder (browser check)
-
-### Requirement: Cutting the grow lights leaves two emergency spotlights
-When the player cuts the grow lights, the dome's interior area lights SHALL go out, except for one spotlight above the north
-door facing south and one above the south door facing north. The floodlights outside SHALL stay on. The grow lights
-SHALL not come back on, unless the player restarts from before the cut.
-
-#### Scenario: The lights go out
-- **WHEN** the player presses the console's button
-- **THEN** the grow lights go out around the dome, the two spotlights flicker on along the centre path, the rest of the dome is dark, and the sea outside looks as it did before (browser check: `?jump=conservatory_stealth` on High, Medium and Low)
-
-#### Scenario: The dark costs no new lights
-- **WHEN** the dome goes from lit to dark, and the tank blows
-- **THEN** the number of real lights in the scene does not change
-
-### Requirement: The Stalker can be made out in the dark
-While the dome is dark, the Stalker SHALL stay visible against its surroundings wherever the player has a clear view of
-it within 25 m, without the flashlight, on every quality tier.
-
-#### Scenario: Watching it cross the dome
-- **WHEN** the player watches the Stalker walk its loop from 25 m away with the flashlight off
-- **THEN** its outline and movement can be followed both in and out of the spotlights (browser check: `?jump=conservatory_dark` on High and on Low)
-
-### Requirement: The Stalker warns before it charges
-The Stalker SHALL stop, turn and growl for about 2.5 seconds on a first mistake. The first second of noise SHALL count
-as one mistake. Silence sends it walking to search short of the source, outside reach, before resuming patrol.
-Another noise after that first second, during the walk or in the search SHALL trigger a charge. Contact while
-walking, searching or charging SHALL kill in one hit. Turning and warning SHALL never catch the player.
-
-#### Scenario: Spending the warning allowance
-- **WHEN** the Stalker gives a warning
-- **THEN** it counts against an allowance of two for about 30 seconds on Story, one for about 50 seconds on Standard or one for about 75 seconds on Survival
-- **AND** a sound heard with no warnings left triggers a turn of under a second followed by a charge
-
-#### Scenario: Hearing more noise during a charge
-- **WHEN** the player keeps making audible noise
-- **THEN** the charge follows fresh sounds for about six seconds, runs to the last one and searches there
-
-#### Scenario: Standing still after a mistake
-- **WHEN** the player makes a noise the Stalker hears while it has a warning to give, and then stays still and silent
-- **THEN** it warns, comes to look and searches without touching the player, and goes back to its loop without charging
-
-#### Scenario: Making noise through the warning
-- **WHEN** the player makes a second noise within its hearing more than a second into the warning
-- **THEN** it charges to where that noise came from and kills the player on contact
-
-#### Scenario: A second mistake soon after the first
-- **WHEN** the player is heard on Standard, the Stalker goes back to its loop, and it hears the player again within about 50 seconds
-- **THEN** it turns to the sound for under a second, never catching the player during that turn, and charges
-
-#### Scenario: Story forgives one more mistake
-- **WHEN** the player is heard on Story, the Stalker goes back to its loop, and it hears the player again within about 30 seconds
-- **THEN** the second noise gets a full warning, and a third while both warnings are still held makes it charge
-
-#### Scenario: A mistake is forgotten with time
-- **WHEN** the player stays unheard for longer than the difficulty holds a warning
-- **THEN** the next noise gets a full warning again
-
-#### Scenario: Breaking away from a charge
-- **WHEN** the player keeps moving while the Stalker charges
-- **THEN** after about 6 seconds it stops following new noises, runs on to the last one it heard before then, and searches there
-
-### Requirement: The Stalker remembers where it heard the player
-The Stalker SHALL learn only from sound, with no knowledge of a silent player's location. It SHALL remember recent
-noise positions for about a minute. Within about 6 m of a remembered position it SHALL search closer while staying
-out of reach of the source. It SHALL revisit the latest eligible noise once. Hearing the player there again renews
-eligibility. A checkpoint restart SHALL clear both locations and warnings.
-
-#### Scenario: Returning after a listening stop
-- **WHEN** the latest heard position is at least about 18 seconds old, within about 22 m and due for a second look
-- **THEN** at the end of a listening stop the Stalker revisits it, stops short outside reach, listens for a few seconds and rejoins its loop
-
-#### Scenario: A second look
-- **WHEN** the player is heard once and then waits silently where they were
-- **THEN** after a later listening stop the Stalker comes back toward the place, stops short of it, listens, and returns to its loop without catching the player, and it does not come back to that place again unless it hears the player there again
-
-#### Scenario: Heard in the same place again
-- **WHEN** the player is heard near a place where the Stalker heard them before
-- **THEN** it stops nearer the noise than it did for the first, and does not catch a player who stays still there
-
-#### Scenario: A restart forgets
-- **WHEN** the player dies and restarts from a checkpoint
-- **THEN** the Stalker gives a full warning at the first noise it hears and goes to no remembered place
-
-### Requirement: The blackout draws the Stalker to the console
-Cutting the grow lights SHALL draw the Stalker while it walks its loop, listens, searches or takes a second look. It
-SHALL turn toward the console and growl, come to about 5 m from the console no sooner than about 6 seconds after the cut,
-search there without coming within about 3 m of the console, and return to its loop. While it warns, walks up to a noise,
-charges, or is drawn by another machine, the cut SHALL NOT draw it.
-
-#### Scenario: Cutting the lights and keeping still
-- **WHEN** the player cuts the grow lights and stays silent beside the console
-- **THEN** the Stalker growls toward the console, arrives near it no sooner than about 6 seconds later, searches without touching the player, and goes back to its loop
-
-### Requirement: The Stalker's hearing follows the difficulty
-The distance at which the Stalker hears the player in the dome SHALL be shortest on Story and longest on Survival. The
-order of surfaces and gaits by loudness SHALL be the same on every difficulty.
-
-#### Scenario: The same step on Story and Standard
-- **WHEN** the player walks on the same surface at the same distance from the Stalker
-- **THEN** the hearing radius on Story is smaller than on Standard
-
-### Requirement: The Stalker and Giles move on their feet
-
-The Stalker SHALL move with planted feet from the lift through the hunt, including turns, listening, low investigation and charges. Giles SHALL move naturally from the bench through the shutter and return on foot at reunion.
-
-#### Scenario: The Stalker walks its loop
-- **WHEN** the player watches the creature in `conservatory_stealth` or `rootworks_filter`
-- **THEN** its feet plant under load and its head and shoulders move as it listens without sliding or clipping the shelter (browser check)
-
-#### Scenario: Giles changes place
-- **WHEN** the player watches `conservatory_lift` and `conservatory_clear`
-- **THEN** Giles clears the shutter and later reaches the airlock without a visible warp or sliding crouch (browser check)
 
 ### Requirement: The dome's doors are clean
 
-The south lock and service shutter SHALL have clean, fitted frames and leaves on the dome side. Their other faces SHALL match the adjoining spaces.
+The south lock and north exit SHALL have clean, fitted frames and leaves on the dome side. Their other faces SHALL match the adjoining spaces.
 
 #### Scenario: Looking at the north door
-- **WHEN** the player inspects the former north exit and the working thresholds from `conservatory_stealth`
-- **THEN** the old shortcut is visibly sealed and clean surrounds mark the usable interfaces without stretched textures (browser check)
+- **WHEN** the player inspects the working north exit and south lock from `conservatory`
+- **THEN** clean surrounds mark the usable interfaces without stretched textures (browser check)
 
-### Requirement: Okafor switches off his radio
+### Requirement: A quiet walk with August
 
-After Giles signals silence, Okafor SHALL raise the existing station radio into view, let its green volume bars fall to one and then zero, switch off the display and lower it. No hand manipulation, spoken explanation, input prompt or separate screen overlay SHALL be required. His handheld SHALL stay silent through the solo route.
+The Conservatory SHALL remain a safe, freely explorable garden with birdsong, calm music and a closed lift. August SHALL lead Tomas to his bench. The north door SHALL be usable immediately, independently of conversation or exploration.
 
-#### Scenario: The final click
-- **WHEN** the player watches the shutter scene from `conservatory_lift`
-- **THEN** the display reads at a steady height, the level drops, the last click leaves a blank screen before the radio lowers and the garden stays in view (browser check against plate 02)
+#### Scenario: Listening at the bench
+- **WHEN** Tomas follows August from stairwell_top and stays for the conversation (browser check)
+- **THEN** August's welcome leads into Tomas's forest observation without the roots or pruning line or an empty pause
+- **AND** August settles at the bench, both unanswered hails and replies play, and the next marker points north without directions underground
 
-#### Scenario: Interrupted prop shot
-- **WHEN** the scene is skipped or interrupted by reset, death or load
-- **THEN** the prop and camera hold clear, no delayed click or input lock survives, and only a completed or skipped separation starts the silent hunt
+#### Scenario: Exploring the garden
+- **WHEN** Tomas visits the café and potting shed from conservatory and lingers (browser check)
+- **THEN** the shed and tools remain, with no gardener, seated figure, interaction prompt, conversation or pump warning
+- **AND** garden sound and daylight persist without a pursuit, blackout or machinery task
 
-### Requirement: Giles stays beyond the shutter
+#### Scenario: Leaving early
+- **WHEN** Tomas crosses the north exit before or during any bench or radio beat
+- **THEN** pending garden actions, radio presentation and follow objective end, Giles accompanies him and progression continues without a speech completion or extra switch
 
-From separation until the escape airlock Giles SHALL take the service gallery, remain unavailable as a follower or target, and make progress independently. Neither character SHALL speak during the solo hunt. It SHALL have no companion cues, radio chatter, directional threat indicator or continuous hunt score. Environmental sound and legible physical reactions SHALL convey danger.
+### Requirement: Garden paths and furniture fit the clearing
 
-#### Scenario: Alone after a warning
-- **WHEN** the player triggers a warning, freezes, waits beyond the hint delay and changes objectives in `conservatory_stealth` or `rootworks`
-- **THEN** no companion or hint appears or speaks, and footsteps, turns, breathing and nearby equipment remain distinguishable (browser check)
+The stone walks SHALL join the circular clearing continuously. The planting, seating, café and potting shed SHALL leave the paths usable and show contact with their supporting surfaces.
 
-#### Scenario: Help from elsewhere
-- **WHEN** Okafor reaches the lower service gate from `rootworks`
-- **THEN** a dead panel comes alive and a latch releases without a call or a wait for Giles to navigate (browser check)
+#### Scenario: Following the side walks
+- **WHEN** Tomas walks into the circle from either side in the `conservatory` browser check
+- **THEN** paving meets the circle without a strip of exposed soil
+- **AND** light filters through spreading branches over the path while moss, exposed roots and flower beds stay clear of his route
 
-### Requirement: Short local routes keep crossings contested
+#### Scenario: Visiting the café and shed
+- **WHEN** Tomas inspects the terrace and workbench at walking height in the `conservatory` browser check
+- **THEN** café chairs face their tables, benches open onto usable standing space and the trowel and watering can rest on the worktop
+- **AND** furniture and tools cast shadows on the surfaces beneath them
 
-A single hunter SHALL patrol short connected routes intersecting the ways forward in the nursery and below. It SHALL investigate actual disturbances, retain the existing warning and sound memory rules, and leave each necessary interaction accessible after passing. It SHALL NOT acquire a silent player, warp between zones or require a mistake to make progress.
+#### Scenario: Viewing the garden studies
+- **WHEN** the player opens The Window Bench, The Potting Shed or The Café Terrace in the Episode 3 title gallery browser check
+- **THEN** each study has its own preview, full image, caption and accessible description, including earlier ideas that no longer appear in the playable garden
 
-#### Scenario: Waiting out the first pass
-- **WHEN** the player waits at the bench for the first crossing to clear and crouches onward from `conservatory_stealth`
-- **THEN** the route offers another observable close pass or listening decision before the tank and a careful player can proceed unheard (browser check)
+### Requirement: Giles makes both calls from the bench
 
-#### Scenario: Losing the player
-- **WHEN** a diversion ends away from the next crossing
-- **THEN** the creature rejoins by a walkable route without preserving a target on the silent player
+Giles SHALL turn and sit on the bench before drawing his radio. He SHALL hold it at his mouth for both unanswered calls and put it away before rising. The player SHALL retain control throughout.
+
+#### Scenario: Watching Giles sit and stand
+- **WHEN** Tomas stays near the bench for the full exchange in the `stairwell_top` browser check
+- **THEN** Giles faces out into the clearing, steps back, braces and settles on the seat with both soles on the paving
+- **AND** he shifts his weight forward and stands before walking away
+
+#### Scenario: Hearing the two hails
+- **WHEN** Giles calls Heins and then tries Jay and Heins in the `conservatory` browser check
+- **THEN** one handset follows his hand from his belt to his mouth and stays raised through the second hail
+- **AND** static follows each unanswered hail through the handset
+- **AND** Tomas and Giles speak locally after the radio comes down, with Giles using “she” for Heins in both audio and subtitles
+
+#### Scenario: Following the HUD through the garden
+- **WHEN** Tomas stays until the exchange ends
+- **THEN** `obj_cons_follow` gives way to `obj_cons_exit` at the north door without a second active garden objective
+- **AND** entering the airlock clears the garden target even if Tomas left before the first call
+
+#### Scenario: Interrupting the exchange
+- **WHEN** Tomas walks ahead during a hail or restores a checkpoint while Giles is seated in the `conservatory` browser check
+- **THEN** no abandoned handset, seat shadow or delayed hail remains after departure or restore
+- **AND** Giles can follow Tomas without completing the remaining lines
+
+### Requirement: Both episodes share Giles's unanswered hails
+
+Episodes 3 and 4 SHALL use the same words and voice recordings for both Conservatory hails. Giles speaks locally beside Tomas. The listener in the Upper Deck hears those same calls over the radio.
+
+#### Scenario: Checking the two ends of the transmission
+- **WHEN** the Episode 3 and Episode 4 dialogue entries are resolved
+- **THEN** `cons_giles_hail_01` and `ud_giles_01` match in text and audio path, as do `cons_giles_hail_02` and `ud_giles_02`
+- **AND** both Episode 3 entries use the local channel and both Episode 4 entries use the radio channel

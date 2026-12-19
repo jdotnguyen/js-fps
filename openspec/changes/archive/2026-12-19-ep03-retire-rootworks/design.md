@@ -55,7 +55,7 @@ Repeat the distinctive scrape and flex in the existing overhead bridge pause and
 - August can outrun a cautious player → keep the chase tied to Tomas and check both a sprint and a long stop before Deck 4.
 - Shortening the walk can start seated dialogue too early → gate seated delivery on arrival and cancel cleanly on departure.
 - The airlock is only one cell deep → stage the phone across the doorway, test full-speed traversal and keep the passage unobstructed.
-- Earlier changes conflict → the [grates change](../../ep03-under-the-grates/specs/rootworks/spec.md) would reintroduce retired requirements. The [booth change](../../ep03-hale-relay-booth/specs/skybridge-relay/spec.md) still names a returning burned Stalker. Reconcile overlapping deltas before sync, preserving unrelated booth work and archive history.
+- Earlier changes conflict → the [grates change](../2026-12-19-ep03-under-the-grates/prototype/rootworks/spec.md) would reintroduce retired requirements. The [booth change](../../ep03-hale-relay-booth/specs/skybridge-relay/spec.md) still names a returning burned Stalker. Reconcile overlapping deltas before sync, preserving unrelated booth work and archive history.
 
 ## Migration Plan
 
