@@ -6,26 +6,41 @@ Keep the return to Departure, residential search and pursuit connected across ep
 ## Requirements
 
 ### Requirement: The route begins on Car B
-New Game SHALL give Jay control at Departure with Katie, who uses her existing clearance. The full-access card remains missing until Operations.
+The episode SHALL begin with Katie at Departure and keep the full-access card missing until Laundry.
 
 #### Scenario: Return to the platform
-- **WHEN** the player starts Episode 04 or restarts the initial checkpoint
-- **THEN** Jay can follow Katie off the train, through the Upper Deck door and into Muster without an earlier save
+- **WHEN** Jay starts Episode 04
+- **THEN** he can follow Katie into Muster with her existing clearance
+
+#### Scenario: The watch rises
+- **WHEN** Katie checks Ellis in Muster
+- **THEN** the survival objective waits until the first guard starts to rise
 
 ### Requirement: The voices follow the people
-The episode SHALL preserve the unanswered Conservatory hail, silent sighting, intercom-only guidance and exact overlap with Arrival. Personal dialogue must leave space for the player to move.
+
+The Conservatory hail SHALL remain unanswered from Giles’s perspective. Jay SHALL witness Katie’s failed attempt to transmit. The silent sighting, local account of Priya, remote help from Okafor, Mina’s final call and in-person reunion SHALL follow their actual locations and story order.
+
+#### Scenario: Both ends of a failed transmission
+- **WHEN** comparing the `ud_quarters` browser check with the Episode 3 Conservatory bench conversation
+- **THEN** both original calls play, Katie tries to answer, static cuts her off and she explains to Jay that they can hear Giles but he cannot hear them
+- **AND** Giles and Okafor receive no reply in Episode 3
 
 #### Scenario: Return from the window
-- **WHEN** Jay comes back to Katie after the booth goes dark in ud_quarters
-- **THEN** he can tell her who he saw before the attack, and the pair can still work the two releases
+- **WHEN** Jay returns to Katie after the silent sighting in the `ud_quarters_return` browser check
+- **THEN** Katie notices his distress, Jay describes Priya sitting by the Commons window, acknowledges witnessing her death and explains that she was in their seat
+- **AND** they can finish their account before separation on a direct route, with no hallway attack or forced camera move
+
+#### Scenario: Separate lines of communication
+- **WHEN** following `ud_release` through `ud_plant`, `ud_ring` and `ud_lock` in the browser
+- **THEN** Okafor’s intercom connects after separation, Mina’s Arrival exchange and approaching threat play in order with movement available and Katie rejoins locally only after power is committed
 
 ### Requirement: Jay can follow an opening during the call
-The campaign SHALL make the way through Service Works usable while Mina speaks. Restarting the pursuit must leave a usable route and never duplicate the card.
+Movement SHALL continue during Mina’s call. Old checkpoints beyond Laundry SHALL keep a way forward without repeating Priya or duplicating her card.
 
 #### Scenario: Move before the radio falls quiet
-- **WHEN** Priya retreats and the call starts in ud_plant
-- **THEN** Jay can move through the newly available shortcut without waiting on the voice queue or resetting a breaker
+- **WHEN** a service, Operations or railway checkpoint loads
+- **THEN** Jay retains progress, can reach the next objective and can finish with Katie and TAG
 
 #### Scenario: Leave the station together
-- **WHEN** Jay uses the recovered card and calls the lift in ud_rail
-- **THEN** Katie accompanies Jay, the surface answer finishes, and the episode hands off to its credits once
+- **WHEN** Jay walks from ud_rail in the browser
+- **THEN** Katie rejoins him for the lift and the TAG reply finishes before credits

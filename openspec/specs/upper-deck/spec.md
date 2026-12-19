@@ -7,17 +7,15 @@ Defines what Jay sees and can reach in the Upper Deck’s residential rooms, Lau
 ## Requirements
 
 ### Requirement: The four views can be visited independently
-
-Each Upper Deck art jump SHALL place Jay on foot at a safe approach to its subject. Review starts SHALL be debug-only and independent of the Plant Room prototype, campaign saves and episode progression.
+Scratch visits SHALL preserve the quiet bunks, window and Operations previews. ud_laundry SHALL enter the playable encounter and ud_armfight SHALL preserve the standalone prototype.
 
 #### Scenario: Review a room
-- **WHEN** a reviewer opens `?level=upper_deck&debug&slot=scratch&jump=` with `ud_bunks`, `ud_window`, `ud_laundry` or `ud_operations`
-- **THEN** Jay can walk into the scene and look around without triggering the prototype’s enemy, lines or completion flag
-- **AND** the review leaves the player’s saves, unlocks and episode completion unchanged
+- **WHEN** a reviewer jumps directly to Laundry
+- **THEN** the actual campaign fight runs without affecting normal saves
 
 #### Scenario: Keep the existing encounter
-- **WHEN** the reviewer opens `?level=upper_deck&debug&slot=scratch&rifle` without a jump
-- **THEN** Jay starts in the west stub with the original encounter, doors, supplies and restart behaviour, without any staged duplicate of Priya
+- **WHEN** ud_armfight starts
+- **THEN** the standalone encounter remains isolated
 
 ### Requirement: Crew quarters show an interrupted shift
 
@@ -35,7 +33,7 @@ From the landing Jay SHALL see the same booth reserved at breakfast in Episode 1
 #### Scenario: Don’t Be Late
 - **WHEN** the reviewer descends from `ud_window` and reaches the viewing position
 - **THEN** through the high pane Jay sees Priya in profile with her left side concealed, an empty opposite cushion, one lit pendant and stripes of simulated afternoon light
-- **AND** the view settles briefly, the lights dip and the booth is empty when they recover, without speech or an early transformation reveal
+- **AND** Jay keeps ordinary movement, look and field of view while Priya remains seated indefinitely until he looks away after seeing her, without speech or an early transformation reveal
 
 #### Scenario: Return to the landing
 - **WHEN** Jay leaves and looks again during the same `ud_window` visit
@@ -54,13 +52,19 @@ Laundry SHALL initially conceal Priya behind the suspended work clothes. The dif
 - **THEN** the overlapping garments reveal depth, the shoes belong to a figure and the player can pass without walking through the machinery or meeting an invisible wall in the aisle
 
 ### Requirement: Station Operations frames the duty desk
-
-Jay SHALL see the duty desk and illuminated station section from the Operations Lock and be able to descend to the low floor and circulate around the curved consoles. The room SHALL preserve access to its planned exits.
+The illuminated habitat and duty desk SHALL lead the eye from the lock across the console tiers.
 
 #### Scenario: First sight from the lock
-- **WHEN** the reviewer approaches from `ud_operations`
-- **THEN** the centre aisle leads to Priya’s still recognizable face behind the desk beneath the illuminated habitat diagram, with the later transformation concealed by the staging
+- **WHEN** the reviewer enters ud_operations in the browser
+- **THEN** the empty theatre, lit observation areas and returning routes are visible without a staged enemy
 
 #### Scenario: Leave the painted viewpoint
-- **WHEN** the reviewer walks both sides of the console tiers at `ud_operations` and looks back
-- **THEN** the stepped floor, seats, instruments and desk have depth and finished reverse sides, and clear routes reach the Muster Hall and Rail Walkway door positions
+- **WHEN** Jay walks both sides at ud_operations in the browser
+- **THEN** the console tiers and both onward routes remain accessible
+
+### Requirement: The Upper Deck has distinct landmarks
+The residences SHALL use contrasting practical light, layered fabrics and personal clutter. Wet rooms SHALL use reflected light, mist and moving machinery detail. The walk and Operations SHALL reward looking away from the objective.
+
+#### Scenario: Compare
+- **WHEN** a reviewer plays ud_quarters, ud_laundry, ud_plant, ud_lock and ud_rail in the browser
+- **THEN** the flashlight reveals materials, localized sound and light distinguish the rooms, and details leave the routes legible

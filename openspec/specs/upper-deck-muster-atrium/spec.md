@@ -43,3 +43,10 @@ The hall furnishings and stair finishes SHALL leave continuous walkable approach
 #### Scenario: Story doors become available
 - **WHEN** each story door opens in its permitted state
 - **THEN** the approaches to Security Hall and Station Operations connect to the stair entrance without crossing furniture or passing through a closed door
+
+### Requirement: The climb looks through wired glass
+The stair SHALL show a furnished, warm interior with depth behind its wired panes.
+
+#### Scenario: Ascend from Access
+- **WHEN** Jay climbs in `ud_start`
+- **THEN** lamps and furniture move relative to the wire and frames and amber light falls across the climb

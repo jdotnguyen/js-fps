@@ -7,15 +7,23 @@ Defines the stretch of Episode 4 where Jay explores the residential wing with Ka
 ## Requirements
 
 ### Requirement: A direct route through Crew Quarters
-Jay SHALL be able to reach the Commons landing, return to Katie and enter Laundry without searching any berth, operating electrical panels or collecting items. The two-person manual release SHALL be the only required mechanism in this stretch.
-
-#### Scenario: Skip every side room
-- **WHEN** a player starting at `ud_quarters` follows only the route guidance
-- **THEN** the hail, window sighting, first attack, joint release and separation can occur in order with no discovery quota, breaker objective or waiting for an exploration timer
+Jay SHALL be able to obtain the maintenance key directly from Bunk B before or after the window, with Katie accompanying searches. The key and sighting SHALL permit one use at the passage.
 
 #### Scenario: Try the passage early
-- **WHEN** Jay approaches the jammed passage before the landing
-- **THEN** he learns where to check for another way through and can return to the manual release after the first encounter without restarting
+- **WHEN** Jay skips all optional clues and tries the passage with either prerequisite missing
+- **THEN** he learns what remains and can complete it without a timed hold or waiting for a companion animation
+
+#### Scenario: Skip every side room
+- **WHEN** Jay skips all bunks
+- **THEN** the locked door identifies the key search
+
+#### Scenario: Katie leads through the hall
+- **WHEN** Jay explores at ud_quarters in the browser
+- **THEN** Katie accompanies his search, leaves the maintenance notice and Washroom lane clear and regroups at the passage
+
+#### Scenario: Search by clue
+- **WHEN** Jay has neither the key nor the sighting
+- **THEN** the window has a marker and the key objective gives directions only during a requested navigation pulse
 
 ### Requirement: Residential rooms respond to the player
 Jay SHALL be able to draw bunk and shower curtains, operate individual lockers and bedside drawers, switch reading lamps and turn the television off and back on. Each control SHALL affect its own visible or audible source.
@@ -40,43 +48,56 @@ Jay SHALL be able to examine personal objects in his and Priya’s bunk rooms, K
 - **THEN** she can respond once, without repeating the exchange or preventing Jay from moving on
 
 ### Requirement: The return walk reflects the earlier visit
-After the silent Commons sighting, a change outside Jay’s view SHALL reflect what he previously observed or operated. The first arm encounter SHALL occur once on the return, even if the player searched nothing.
+The unseen change SHALL affect the curtain, lamp and locker once, with a sound near the Washroom and no Priya attack.
 
 #### Scenario: An interrupted routine
-- **WHEN** Jay leaves a marked curtain open and its bedside light on, visits the window and returns at `ud_quarters_return` or during the full walk
-- **THEN** he can notice the curtain closed and the light out without a marker, while unrelated interactions and taken supplies retain their state
+- **WHEN** Jay returns at ud_quarters_return in the browser
+- **THEN** the booth stays empty, Jay can tell Katie, and taken supplies remain taken
 
 #### Scenario: No searches
-- **WHEN** Jay returns directly from the window without entering any optional room at `ud_quarters`
-- **THEN** a swinging locker door or ajar service entrance is visible from his route before Priya strikes and retreats
-- **AND** Priya says nothing between the window and the attack, and the Plant Room fight remains dormant
-
-### Requirement: Two people free the passage
-The jammed entrance to U11 SHALL open only while Jay operates one manual control and Katie physically operates the other. Either can start first. Jay SHALL be able to release, reposition and try again without a timed input sequence.
-
-#### Scenario: One control alone
-- **WHEN** Jay lets go before Katie engages her side or Katie is interrupted
-- **THEN** the door stays shut, input returns to Jay and another attempt remains possible
-
-#### Scenario: Work together
-- **WHEN** Jay and Katie operate the two controls together at `ud_release`
-- **THEN** the mechanism visibly moves under their hands, the door latches open once and both can walk into the passage
+- **WHEN** Jay goes straight to the stairs
+- **THEN** a changed locker is visible even without opening curtains
 
 ### Requirement: The next bulkhead separates the pair
-The Laundry bulkhead SHALL close only after Jay clears it with Katie on the passage side. Katie SHALL head back toward Muster and remain separated. Okafor’s first opportunity to help SHALL be over the Laundry intercom after the relay handoff.
+
+The Laundry bulkhead SHALL close only after Jay clears it with Katie on the passage side. The failure SHALL be audible and visible. Jay and Katie SHALL agree through the sealed door to meet in Operations via Katie’s detour through Muster. She SHALL remain separated. Okafor’s first opportunity to help SHALL be over the Laundry intercom after the relay handoff.
 
 #### Scenario: Stop in the threshold
-- **WHEN** Jay waits or backs up in the Laundry doorway at `ud_release`
+- **WHEN** Jay waits or backs up in the Laundry doorway at `ud_release` in the browser
 - **THEN** the door waits until he is clear, then separates them without trapping either actor
-- **AND** both finish their exchange before contact falls silent, without a mid-sentence radio cut
+- **AND** a slam, physical jolt, pounding and failed mechanism draw attention even while facing away, followed by Jay calling out and Katie answering audibly through steel
+
+#### Scenario: Sprint ahead
+- **WHEN** Jay goes straight to the racks from `ud_release` in the browser
+- **THEN** the exchange survives the change of room, stays intelligible without a functioning radio and gives the destination before the next conversation
+- **AND** Jay keeps movement and weapons and an already completed farewell stays complete after restore
 
 ### Requirement: Checkpoint recovery respects the route
-A restore SHALL rebuild the saved exploration and story state, release transient inputs and put the two characters on the correct sides of both doors.
+Restores SHALL preserve the key, supplies, open passage and separation as earned.
 
 #### Scenario: Resume before latching
-- **WHEN** a checkpoint from before the latch is restored after a partial attempt
-- **THEN** neither control is held, Katie can reach hers again and saved discoveries, supplies and encounters match the checkpoint
+- **WHEN** Jay resumes after opening or crossing
+- **THEN** he can continue on the correct side with no repeated requirement or duplicate companion
 
 #### Scenario: Resume after separation
-- **WHEN** a post-separation checkpoint is restored by death or title load
-- **THEN** the manual door remains open, the Laundry bulkhead stays closed, Katie does not regroup with Jay and the sighting, attack and farewell do not replay
+- **WHEN** Jay resumes in Laundry
+- **THEN** Katie stays behind the sealed door
+
+### Requirement: The key pays off twice
+Marked optional storage SHALL provide one-time supplies with the key. Ordinary infected SHALL threaten searches while the lounge remains safe.
+
+#### Scenario: Search
+- **WHEN** Jay checks the bunks, showers and lounge from ud_quarters in the browser
+- **THEN** there is an occupied curtain, a threat in Bunk B and two in the Washroom, with a safe opportunity for recovery
+
+### Requirement: Hallway signs and keepsakes are inviting
+
+The backlit side plates, lamps and high directional signs SHALL align with their frames and clear the surrounding trim. Optional local conversations SHALL let Jay and Katie tease each other naturally, and Katie SHALL give clear stair directions consistent with the key search.
+
+#### Scenario: Look both ways
+- **WHEN** walking the hall from both ends at `ud_quarters` in the browser
+- **THEN** the full Bunk A, Bunk B, Washroom and K. Heins plates, their lights and the overhead directions are legible without overlap or clipping
+
+#### Scenario: A moment between friends
+- **WHEN** examining the ship and book with Katie nearby and approaching the stairs before or after taking the key at `ud_quarters` in the browser
+- **THEN** the mast joke, admission about sleep and page-count teasing sound conversational, the stair direction carries clearly and no line asks Jay to repeat an already completed errand

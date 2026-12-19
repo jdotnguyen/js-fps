@@ -36,12 +36,11 @@ Katie’s private cabin SHALL contrast an immaculate single bed with a detailed 
 - **AND** the player can examine both keepsakes, use the lamp and drawer and leave past the furniture
 
 ### Requirement: Shared washroom and service access
-The washroom SHALL frame the secured service door down a clear wet aisle with enamel basins on one side and curtained shower stalls on the other.
+Both bunks SHALL connect through the wet Washroom with its secure service exit and existing hall approaches.
 
 #### Scenario: D4 along the aisle
-- **WHEN** the reviewer visits U09 from `ud_quarters` when the entrance is available and operates the shower curtain
-- **THEN** steam, misted mirrors, taps and gathered waterproof curtains catch the light above green and cream checks
-- **AND** the service door remains visible and secured against a shortcut, with room for the curtain to gather and the player to retreat
+- **WHEN** Jay crosses both ways at ud_quarters in the browser
+- **THEN** he can move between bunks, follow the roster and locker clues from Katie’s cabin and Bunk A, and cannot bypass Laundry
 
 ### Requirement: Continuous access from the court
 The four rooms SHALL retain their existing entrances, clear approaches for Jay and Katie and space for the scripted reveals. The cabins SHALL open directly onto the same double-height residential court.
