@@ -18,10 +18,34 @@
     "caption": "Jay asks Priya to save him a seat at lunch. “Window seat. Don’t be late.”"
   },
   {
+    "title": "Grab a Wall",
+    "image": "assets/episodes/ep01/concept-art/grab-a-wall.png",
+    "alt": "Chief Heins leans against the closed blinds of Lab B, briefing Okafor and Giles in the warm light of the Observation Gallery.",
+    "caption": "“Morning, all. Grab a wall, this’ll be quick.” A sliver of light shows under the blinds."
+  },
+  {
     "title": "The Blinds Are Up",
     "image": "assets/episodes/ep01/concept-art/observation-gallery.png",
     "alt": "A brass lamp lights the empty gallery. Through the glass, Dr. Voss clutches her arm beside a toppled stool in Lab B.",
     "caption": "When Jay gets back from his rounds, he can see all the way into Lab B."
+  },
+  {
+    "title": "The Other Side",
+    "image": "assets/episodes/ep01/concept-art/other-side.png",
+    "alt": "Dr. Voss presses both palms to the glass. Her breath fogs the pane as she meets Okafor’s eyes across it.",
+    "caption": "Okafor is close enough to see the blood on Lena’s lip. To hear her, he needs the intercom."
+  },
+  {
+    "title": "The Glass Holds",
+    "image": "assets/episodes/ep01/concept-art/glass-holds.png",
+    "alt": "A hunched creature strikes the middle window with both wrists, its curved blades upright against the red light of Lab B.",
+    "caption": "The first blow shakes the water off the glass. The reading lamp is still on."
+  },
+  {
+    "title": "Above Us",
+    "image": "assets/episodes/ep01/concept-art/above-us.png",
+    "alt": "Giles looks up as Okafor searches the lab. A ceiling grille hangs open above the overturned trolley. Two palm prints remain on the glass.",
+    "caption": "When the lights come back, Okafor is still looking for Voss. Giles is listening to the ceiling."
   },
   {
     "title": "I’ll Drink It Cold",

@@ -1,0 +1,17 @@
+{
+  "poses": {
+    "heins_brief": {
+      "extends": "idle_weight",
+      "joints": {
+        "spine": [-2, 4, -4],
+        "chest": [0, 2, 2],
+        "upperArm_L": [2, 0, -8],
+        "foreArm_L": [11, 0, 0],
+        "upperArm_R": [-53, 56, 52],
+        "foreArm_R": [84, 0, 0],
+        "hand_R": [-11, -4, 40]
+      }
+    }
+  },
+  "sequences": {}
+}

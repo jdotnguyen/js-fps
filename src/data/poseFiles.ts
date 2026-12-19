@@ -16,6 +16,7 @@ import dockGuard from './cast/dock_guard/poses.json' with { type: 'json' };
 import freightSciA from './cast/freight_sci_a/poses.json' with { type: 'json' };
 import giles from './cast/giles/poses.json' with { type: 'json' };
 import hale from './cast/hale/poses.json' with { type: 'json' };
+import heins from './cast/heins/poses.json' with { type: 'json' };
 import josh from './cast/josh/poses.json' with { type: 'json' };
 import okafor from './cast/okafor/poses.json' with { type: 'json' };
 import priya from './cast/priya/poses.json' with { type: 'json' };
@@ -48,6 +49,7 @@ export const POSE_FILES = [
   ['data/cast/freight_sci_a/poses.json', freightSciA],
   ['data/cast/giles/poses.json', giles],
   ['data/cast/hale/poses.json', hale],
+  ['data/cast/heins/poses.json', heins],
   ['data/cast/josh/poses.json', josh],
   ['data/cast/okafor/poses.json', okafor],
   ['data/cast/priya/poses.json', priya],

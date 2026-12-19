@@ -45,14 +45,34 @@
       "do": "say",
       "line": "brief_heins_02"
     },
+    { "do": "npcLookAt", "npc": "heins", "target": "npc:okafor" },
+    { "do": "npcLookAt", "npc": "okafor", "target": "npc:heins" },
     {
-      "do": "say",
-      "line": "brief_heins_03"
+      "parallel": [
+        { "do": "say", "line": "brief_heins_03" },
+        {
+          "do": "loop",
+          "count": 1,
+          "steps": [
+            { "do": "wait", "s": 1.2 },
+            { "do": "npcAnim", "npc": "okafor", "anim": "okafor_acknowledge" },
+            { "do": "wait", "s": 0.48 },
+            { "do": "npcAnim", "npc": "okafor", "anim": "idle" },
+            { "do": "wait", "s": 0.92 },
+            { "do": "npcLookAt", "npc": "heins", "target": "npc:giles" },
+            { "do": "npcLookAt", "npc": "giles", "target": "npc:heins", "turn": true }
+          ]
+        }
+      ]
     },
+    { "do": "npcLookAt", "npc": "okafor", "target": "npc:giles" },
     {
       "do": "say",
       "line": "brief_giles_01"
     },
+    { "do": "npcLookAt", "npc": "giles", "target": "none" },
+    { "do": "npcLookAt", "npc": "okafor", "target": "none" },
+    { "do": "npcLookAt", "npc": "heins", "target": "player" },
     {
       "parallel": [
         {
@@ -104,6 +124,10 @@
       "id": "consoleBeep",
       "at": "anchor:brief_screen"
     },
+    { "do": "npcLookAt", "npc": "giles", "target": "anchor:brief_screen", "turn": true },
+    { "do": "npcLookAt", "npc": "okafor", "target": "anchor:brief_screen", "turn": true },
+    { "do": "npcLookAt", "npc": "heins", "target": "anchor:brief_screen" },
+    { "do": "npcMoveTo", "npc": "heins", "to": "anchor:heins_watch", "speed": 1.35 },
     {
       "do": "emit",
       "event": "briefing:screen",
@@ -136,10 +160,10 @@
         "who": "hale"
       }
     },
-    {
-      "do": "wait",
-      "s": 0.45
-    },
+    { "do": "npcLookAt", "npc": "heins", "target": "none" },
+    { "do": "npcLookAt", "npc": "giles", "target": "npc:heins", "turn": true },
+    { "do": "npcLookAt", "npc": "okafor", "target": "npc:heins", "turn": true },
+    { "do": "wait", "s": 0.45 },
     {
       "do": "say",
       "line": "brief_heins_07"
@@ -161,6 +185,8 @@
       "do": "say",
       "line": "brief_heins_08"
     },
+    { "do": "npcLookAt", "npc": "okafor", "target": "none" },
+    { "do": "npcLookAt", "npc": "giles", "target": "none" },
     {
       "do": "doorState",
       "id": "D_R02_R03",

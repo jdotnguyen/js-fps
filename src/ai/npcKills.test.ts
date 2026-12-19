@@ -6,6 +6,7 @@ import killsJson from '../data/kills.json' with { type: 'json' };
 import type { GoreSystem } from '../actors/gore.ts';
 import { PoseLibrary } from '../actors/poses.ts';
 import { validate } from '../core/validate.ts';
+import type { EventMap } from '../core/events.ts';
 import { loadPoseFile } from '../data/types/poses.ts';
 import { validateKillTable } from '../data/types/kills.ts';
 import { NpcDirector } from './npcs.ts';
@@ -184,6 +185,28 @@ test('look: a glance at an NPC follows their head while it lasts; an unknown tar
   assert.equal(g.actor.body.lookTarget, null);
 });
 
+test('live palm contacts use the same lab-face points and frames as the prints and strikes', () => {
+  const g = setup();
+  void g.npcs.command('kill', KILL);
+  g.step(1);
+  g.say('drop_voss_01');
+  g.step(11);
+  const hits = g.emitted.filter((e) => e.name === 'kill:palm');
+  const prints = g.goreCalls.filter((c) => c.kind === 'glass:print');
+  const strikes = g.fired.filter((c) => c.name === 'sfx palm_glass_hit');
+  assert.ok(hits.length > 0);
+  assert.equal(hits.length, prints.length);
+  assert.deepEqual(hits.map((hit) => hit.at), strikes.map((strike) => strike.at));
+  for (const [i, hit] of hits.entries()) {
+    const p = hit.payload as EventMap['kill:palm'];
+    assert.equal(p.npc, KILL.npc);
+    assert.equal(p.glass, KILL.glass);
+    assert.deepEqual(p.at, prints[i]!.at);
+    assert.ok(Math.abs(p.at.z - 0.06) < 1e-6 && p.mouth.z === p.at.z);
+  }
+  assert.deepEqual(new Set(hits.map((hit) => (hit.payload as EventMap['kill:palm']).hand)), new Set(['L', 'R']));
+});
+
 test('a restored kill (instant) leaves the torn corpse and the standing creature, with no gore or sounds replayed', () => {
   const g = setup();
   void g.npcs.command('kill', { ...KILL, instant: true });
@@ -191,7 +214,11 @@ test('a restored kill (instant) leaves the torn corpse and the standing creature
   assert.equal(voss.body.alive, false);
   assert.ok(voss.body.chestTorn);
   assert.ok(g.npcs.actor('researcher_b_creature', false));
+  g.step(2);
+  assert.ok(!g.emitted.some((e) => e.name === 'creature:glassHit' || e.name === 'creature:pound'));
+  assert.ok(!g.fired.some((e) => e.name === 'sfx creature_glass_hit'));
   assert.equal(g.goreCalls.length, 0);
+  assert.ok(!g.emitted.some((e) => e.name === 'kill:palm'));
   assert.equal(g.sounds.length, 0);
   g.npcs.reset();
   const again = g.npcs.actor('researcher_b')!;

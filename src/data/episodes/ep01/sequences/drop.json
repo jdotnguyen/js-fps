@@ -164,10 +164,9 @@
         "event": "kill:panic",
         "timeout": 18
        },
-       {
-        "do": "say",
-        "line": "drop_okafor_02"
-       }
+       { "do": "npcLookAt", "npc": "okafor", "target": "npc:researcher_b", "turn": true, "eyeContact": true },
+       { "do": "npcMoveTo", "npc": "okafor", "to": "anchor:okafor_glass", "speed": 1.45, "yieldToPlayer": true },
+       { "do": "say", "line": "drop_okafor_02" }
       ]
      },
      {
@@ -205,6 +204,9 @@
         "event": "kill:glass",
         "timeout": 7.5
        },
+       { "do": "npcFollow", "npc": "okafor", "stop": true },
+       { "do": "npcLookAt", "npc": "okafor", "target": "npc:researcher_b", "turn": true, "eyeContact": true },
+       { "do": "npcAnim", "npc": "okafor", "anim": "okafor_glass_lean" },
        {
         "do": "say",
         "line": "drop_voss_02",
@@ -230,6 +232,7 @@
         "event": "kill:arch",
         "timeout": 11.1
        },
+       { "do": "npcAnim", "npc": "okafor", "anim": "okafor_glass_recoil" },
        {
         "do": "lightState",
         "room": "R04",
@@ -277,6 +280,9 @@
         "do": "emit",
         "event": "bloom:spread"
        },
+       { "do": "npcAnim", "npc": "okafor", "anim": "idle" },
+       { "do": "npcMoveTo", "npc": "okafor", "to": "anchor:brief_okafor", "face": "anchor:labb_glass" },
+       { "do": "npcLookAt", "npc": "okafor", "target": "none" },
        {
         "do": "cameraShake",
         "amount": 0.3,
@@ -360,6 +366,10 @@
       "cue": "escapeDark"
      },
      {
+      "do": "emit",
+      "event": "labb:blackout"
+     },
+     {
       "do": "fade",
       "to": 1,
       "s": 0.03
@@ -401,6 +411,10 @@
       "at": "anchor:labb_vent",
       "gain": 16
      },
+     { "do": "npcLookAt", "npc": "giles", "target": "anchor:labb_vent", "turn": true },
+     { "do": "npcAnim", "npc": "giles", "anim": "giles_duct_listen" },
+     { "do": "npcLookAt", "npc": "okafor", "target": "anchor:voss_rest", "turn": true },
+     { "do": "npcAnim", "npc": "okafor", "anim": "okafor_glass_still" },
      {
       "do": "despawn",
       "npc": "researcher_b_creature"
@@ -424,6 +438,7 @@
       "at": "anchor:duct_r04",
       "gain": 14
      },
+     { "do": "npcLookAt", "npc": "giles", "target": "anchor:duct_r04" },
      {
       "do": "setFlag",
       "flag": "gunDrawn",
@@ -467,6 +482,7 @@
       "do": "sfx",
       "id": "ambushSting"
      },
+     { "do": "emit", "event": "labb:settled" },
      {
       "do": "hush",
       "off": true,
@@ -499,6 +515,7 @@
     "at": "anchor:duct_r04",
     "gain": 10
    },
+   { "do": "npcLookAt", "npc": "giles", "target": "anchor:duct_r04", "turn": true, "turnRate": 1.1 },
    {
     "do": "wait",
     "s": 0.4
@@ -509,6 +526,7 @@
     "pattern": "alarm",
     "tint": "emergency"
    },
+   { "do": "npcLookAt", "npc": "giles", "target": "anchor:duct_r05_1" },
    {
     "do": "wait",
     "s": 0.7
@@ -519,6 +537,7 @@
     "at": "anchor:duct_r05_1",
     "gain": 8
    },
+   { "do": "npcLookAt", "npc": "giles", "target": "anchor:duct_r05_2", "turn": true, "turnRate": 0.9 },
    {
     "do": "wait",
     "s": 1.2
@@ -535,6 +554,10 @@
     "pattern": "steady",
     "tint": "emergency"
    },
+   { "do": "npcLookAt", "npc": "giles", "target": "none" },
+   { "do": "npcLookAt", "npc": "okafor", "target": "none" },
+   { "do": "npcAnim", "npc": "giles", "anim": "idle" },
+   { "do": "npcAnim", "npc": "okafor", "anim": "idle" },
    {
     "do": "npcMoveTo",
     "npc": "heins",

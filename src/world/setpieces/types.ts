@@ -40,6 +40,8 @@ export interface SetPieceLevel {
   readonly colliders?: ColliderQuery;
   /** Move a dynamic named prop and its colliders (optional for minimal test handles). */
   setPropTransform?(id: string, pos: P3, yaw: number): boolean;
+  /** Return the members of an authored aftermath group to their starting transforms on restart. */
+  resetPropGroup?(group: string): void;
   /** Switch one named light (`Level.setLight`): pattern, tint and auxiliary power (optional for minimal test handles). */
   setLight?(id: string, pattern: LightPattern, tint?: string, power?: number): boolean;
   /** Change a room's standing-water level smoothly over `seconds` (optional for minimal test handles). */

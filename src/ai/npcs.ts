@@ -1118,10 +1118,15 @@ export class NpcDirector {
     return { pos: { x: from.x + (p.x - from.x) * k, y: p.y, z: from.z + (p.z - from.z) * k }, yaw };
   }
 
-  private getter(ref: unknown): (() => THREE.Vector3 | null) | null {
+  private getter(ref: unknown, eyeContact = false): (() => THREE.Vector3 | null) | null {
     if (ref === undefined || ref === null || ref === 'none') return null;
     if (ref === 'player') return () => this.env.playerHead;
     const out = new THREE.Vector3();
+    // The movement resolver returns feet. Eye contact follows the moving head instead.
+    if (eyeContact && typeof ref === 'string' && ref.startsWith('npc:')) {
+      const id = ref.slice(4);
+      return () => this.head(id, out);
+    }
     return () => {
       const r = this.resolver?.(ref as TargetRef);
       return r ? out.set(r.pos.x, r.pos.y, r.pos.z) : null;
@@ -1236,7 +1241,7 @@ export class NpcDirector {
         // mate's scripted aim, such as the Juggernaut's head in the R16 finale); anything else is a target reference.
         const faceRef = step['face'];
         const face = faceRef === 'aim' ? () => a.body.aimTarget : faceRef !== undefined ? this.getter(faceRef) : null;
-        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), ...(chaseStop !== null ? { chase: { get: () => this.env.playerFeet, stop: chaseStop } } : {}), instant });
+        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), ...(chaseStop !== null ? { chase: { get: () => this.env.playerFeet, stop: chaseStop } } : {}), yieldToPlayer: step['yieldToPlayer'] === true, instant });
         if (!settle) return moved;
         // A walk cut short by a later command also resolves: only settle if the body actually got there.
         return moved.then(() => {
@@ -1276,15 +1281,17 @@ export class NpcDirector {
         for (const r of regions) a.body.cut(r, dir);
         return Promise.resolve();
       }
-      case 'npcLookAt':
+      case 'npcLookAt': {
         this.hold(npc);
-        a.lookAt(this.getter(step['target']));
+        const get = this.getter(step['target'], step['eyeContact'] === true);
+        a.lookAt(get);
         if (step['turn'] === true) {
-          const at = this.getter(step['target'])?.() ?? null;
+          const at = get?.() ?? null;
           const rate = typeof step['turnRate'] === 'number' ? step['turnRate'] : null;
           if (at) a.turnTo(Math.atan2(-(at.x - a.position.x), -(at.z - a.position.z)), rate);
         }
         return Promise.resolve();
+      }
       case 'npcFollow': {
         const tgt = step['target'];
         if (this.isSquad(npc)) {

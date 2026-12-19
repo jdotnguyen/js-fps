@@ -133,6 +133,8 @@ interface MoveCmd {
   turnRate?: number;
   /** Someone within this far of the target (m, beyond their own radius) does not turn it aside: it is going to them. */
   targetClear?: number;
+  /** Optional short approach. Abandon it if Jay occupies the path or destination. */
+  yieldToPlayer: boolean;
   /** Walking the planned route (ADR-0028): speed profile, steering point. Null = plan next frame. */
   follower: PathFollower | null;
   /** A preplanned polyline (attachToTrack refs) walked as given, corners rounded. */
@@ -355,7 +357,7 @@ export class NpcActor {
   }
 
   /** Walk to a point (pathing when a nav graph is present). `instant` teleports there. `face` keeps the body facing a point as it walks (backing away). */
-  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number; chase?: { get: () => P3 | null; stop: number } } = {}): Promise<void> {
+  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number; yieldToPlayer?: boolean; chase?: { get: () => P3 | null; stop: number } } = {}): Promise<void> {
     this.stopMove();
     this.pendingPlaced = null;
     this.follow = null;
@@ -385,6 +387,7 @@ export class NpcActor {
     return new Promise<void>((resolve) => {
       this.move = {
         target: new THREE.Vector3(at.x, at.y, at.z),
+        yieldToPlayer: opts.yieldToPlayer === true,
         follower: null,
         track: opts.track ? opts.track.map((p) => ({ ...p })) : null,
         curve: opts.curve?.length ? opts.curve.map((p) => ({ ...p })) : null,
@@ -639,6 +642,16 @@ export class NpcActor {
       }
     }
 
+    if (this.move?.yieldToPlayer && Math.abs(env.playerFeet.y - me.y) < 1.2) {
+      // Check the remaining segment each frame so stepping into it also cancels the
+      // walk. A normal scripted walk would steer around Jay and try again.
+      const dx = this.move.target.x - me.x;
+      const dz = this.move.target.z - me.z;
+      const x = env.playerFeet.x - me.x;
+      const z = env.playerFeet.z - me.z;
+      const t = THREE.MathUtils.clamp((x * dx + z * dz) / Math.max(1e-6, dx * dx + dz * dz), 0, 1);
+      if (Math.hypot(x - t * dx, z - t * dz) < this.body.footprint.r + PLAYER_RADIUS + 0.14) this.stopMove();
+    }
     const m = this.move;
     if (m && this.body.spec.role === 'corpse') {
       // Dead bodies dragged by script slide smoothly in their frozen corpse pose without gait or nav detours.

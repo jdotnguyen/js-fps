@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import type { EventMap } from '../core/events.ts';
 import { EARSHOT_LEVEL, OCCLUDED_CUTOFF_HZ, VOICE_CLOSED_DOOR_GAIN, voiceAudibility, wallOccluder, type Occlusion } from '../audio/occlusion.ts';
 import { frictionOf, GLASS_FRICTION } from '../physics/world.ts';
 import { labBKill } from './labBKillTestKit.ts';
@@ -43,6 +44,23 @@ async function played() {
 const run = await played();
 const sealed = run.g.level.collision.colliders.filter((c) => c.acoustic === 'sealed');
 
+
+test('a wet contact projects the striking hand onto the sealed face within reach of its palm', () => {
+  const contacts = run.g.emitted.filter((e) => e.name === 'kill:palm');
+  const strikes = run.sounds.filter((s) => s.id === 'palm_glass_hit');
+  assert.equal(contacts.length, strikes.length);
+  const face = run.gore.find((c) => c.clip)?.clip;
+  assert.ok(face);
+  for (const [i, event] of contacts.entries()) {
+    const { at, mouth } = event.payload as EventMap['kill:palm'];
+    const hand = strikes[i]!.at;
+    assert.equal(at.z, face.at);
+    assert.equal(mouth.z, face.at);
+    assert.equal(at.x, hand.x);
+    assert.equal(at.y, hand.y);
+    assert.ok(Math.abs(hand.z - at.z) < 0.1, `wrist at ${hand.z} cannot touch glass at ${at.z}`);
+  }
+});
 
 test('a sealed pane is still glass for everything but sound: its friction, and rounds stop on it', () => {
   for (const c of sealed) assert.equal(frictionOf(c), GLASS_FRICTION);

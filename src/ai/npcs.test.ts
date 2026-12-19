@@ -148,6 +148,28 @@ test('level NPCs spawn with their looks and idle poses; unknown poses warn and f
   assert.ok(npcs.actor('priya')!.position.distanceTo(spawns[0]!.pos as THREE.Vector3) < 1e-6);
 });
 
+test('a yielding approach gives up if Jay occupies the mark or steps into the path and never resumes', async () => {
+  for (const during of [false, true]) {
+    const { npcs, player } = setup();
+    npcs.spawnFromLevel([{ id: 'ruiz', look: 'ruiz', pos: new THREE.Vector3(0, 0, 1), yaw: Math.PI }]);
+    if (!during) player.body.z = 4;
+    let done = false;
+    void npcs.command('npcMoveTo', { npc: 'ruiz', to: 'anchor:a', yieldToPlayer: true }).then(() => { done = true; });
+    const actor = npcs.actor('ruiz')!;
+    for (let i = 0; i < 30; i++) npcs.update(1 / 60, null);
+    if (during) {
+      assert.ok(actor.position.z > 1);
+      player.body.z = 3;
+    }
+    npcs.update(1 / 60, null);
+    await Promise.resolve();
+    assert.ok(done);
+    player.body.z = 8;
+    for (let i = 0; i < 180; i++) npcs.update(1 / 60, null);
+    assert.ok(actor.position.z < (during ? 2.6 : 1.1));
+  }
+});
+
 test('npcMoveTo walks there and resolves for wait; it ends facing the anchor yaw; instant teleports', async () => {
   const { npcs, host } = setup();
   npcs.spawnFromLevel([{ id: 'ruiz', look: 'ruiz', pos: new THREE.Vector3(0, 0, -4), yaw: 0 }]);
@@ -190,6 +212,21 @@ test('skipping a scene mid-walk lands every NPC at its end state (teleport, fina
   assert.equal(s.body.idlePose, 'typing', 'a held pose is the end state');
   assert.equal(s.body.infection, 2, 'transform jumps to its stage');
   assert.equal(r.moving, false);
+});
+
+test('eye contact tracks the live head even with a floor-level movement resolver', () => {
+  const { npcs } = setup();
+  npcs.spawnFromLevel([
+    { id: 'priya', look: 'priya', pos: new THREE.Vector3(0, 0, 2), yaw: 0 },
+    { id: 'ruiz', look: 'ruiz', pos: new THREE.Vector3(0, 0, -2), yaw: 0 },
+  ]);
+  npcs.setResolver(() => ({ pos: { x: 0, y: 0, z: -2 } }));
+  void npcs.command('npcLookAt', { npc: 'priya', target: 'npc:ruiz', eyeContact: true, turn: true });
+  for (const x of [0, 1]) {
+    npcs.actor('ruiz')!.place({ x, y: 0, z: -2 });
+    for (let i = 0; i < 10; i++) npcs.update(1 / 60, null);
+    assert.ok(npcs.actor('priya')!.body.lookTarget!.distanceTo(npcs.head('ruiz')!) < 0.05);
+  }
 });
 
 test('npcAnim gestures time out back to the base pose; npcLookAt and npc: targets', async () => {

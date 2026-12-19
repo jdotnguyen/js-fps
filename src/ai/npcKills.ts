@@ -13,6 +13,12 @@ import type { NpcActor } from './npcActor.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {
+    /** Live wet contact on the victim's side of a partition, independent of gore and sound playback. */
+    'kill:palm': { npc: string; glass: TargetRef; hand: 'L' | 'R'; at: Vec3Like; mouth: Vec3Like };
+    /** The score ducks once at the start of a flurry. */
+    'creature:pound': { npc: string };
+    /** One landing, after posing. */
+    'creature:glassHit': { npc: string; glass: TargetRef; left: Vec3Like; right: Vec3Like };
     /** A `mauled` victim says a line (her beat's `lines`), from her own head. */
     'kill:say': { npc: string; line: string };
     /** A `mauled` victim's voice stops now (a slam impact, a toss landing, or the throw into the glass). */
@@ -79,6 +85,7 @@ interface Pounder {
   hits: number;
   rest: number;
   windup: boolean;
+  landing: boolean;
 }
 
 /** A bench `sweep`'s upward share (D9): things go off the bench across it, lifted a little so they tumble. */
@@ -88,6 +95,7 @@ const SWEEP_UP = 0.3;
 const POUND = { swing: 0.28, first: 0.2, flurry: [3, 6] as const, rest: [0.8, 2.2] as const };
 
 interface Glass {
+  ref: TargetRef;
   /** Unit normal from the pane toward the victim's side. */
   n: THREE.Vector3;
   /** A point on the pane's victim-side face. */
@@ -552,6 +560,11 @@ export class KillDirector {
    * joint onto its hand, or onto the slam surface while an impact holds), and a thrown one flies and slides.
    */
   lateUpdate(dt: number): void {
+    for (const p of this.pounders) {
+      if (!p.landing) continue;
+      p.landing = false;
+      this.landBlow(p);
+    }
     for (const k of this.active.values()) {
       if (k.thrown) this.updateThrow(k, dt);
       else if (k.tossed) this.updateToss(k, dt);
@@ -1474,7 +1487,7 @@ export class KillDirector {
     const stand = at.clone().addScaledVector(n, standOff).setY(me.y);
     // Facing the pane: looking along -n.
     const yaw = Math.atan2(n.x, n.z);
-    return { n, at, clip, stand, yaw, band };
+    return { ref: ref as TargetRef, n, at, clip, stand, yaw, band };
   }
 
   /** Reached the glass: the walk is over and she is by her spot (walks stop a little short; she leans the rest). */
@@ -1842,6 +1855,11 @@ export class KillDirector {
     // Onto the pane's face.
     if (g.clip.axis === 'z') p.z = g.at.z;
     else p.x = g.at.x;
+    if (kind === 'print' && e.hand && e.dir !== 'pull') {
+      const mouth = body.bones.head.localToWorld(body.mouthInHead(new THREE.Vector3()));
+      mouth[g.clip.axis] = g.at[g.clip.axis];
+      this.w.emit('kill:palm', { npc: k.npc, glass: g.ref, hand: e.hand, at: p.clone(), mouth });
+    }
     if (e.dir === 'pull') {
       // A hand pulled along the pane: the streak runs from it the way she is dragged, on the glass.
       const toward = k.dragTo ?? k.attacker?.position ?? null;
@@ -1887,12 +1905,15 @@ export class KillDirector {
     const body = k.actor.body;
     const chest = body.jointWorld('chest', tmpA);
     const n = k.glass?.n ?? this.forward(k, tmpB).negate();
-    // Just inside the room by the glass, high, looking down at her front.
-    const from = k.glass ? k.glass.at.clone().addScaledVector(n, 0.25) : chest.clone().addScaledVector(n, -1.2);
+    // On arrival the light over the pane would shine straight down on her hair.
+    // Aim the same key through the glass, across her face and chest.
+    const close = k.run.beatId === 'glass' && k.glass !== null;
+    const from = k.glass ? k.glass.at.clone().addScaledVector(n, close ? -0.95 : 0.25) : chest.clone().addScaledVector(n, -1.2);
+    if (close) from.addScaledVector(new THREE.Vector3(n.z, 0, -n.x), 0.46);
     this.light.position.set(from.x, chest.y + 1.1, from.z);
     this.light.target.position.copy(chest);
     this.light.target.updateMatrixWorld();
-    this.lightOn = 26;
+    this.lightOn = close ? 8 : 26;
     this.light.intensity = this.lightOn;
   }
 
@@ -1904,8 +1925,8 @@ export class KillDirector {
   private startPounding(k: ActiveKill): void {
     const c = k.creature;
     const g = k.glass;
-    if (!c || !g || this.pounding(k.creatureId)) return;
-    this.pounders.push({ id: k.creatureId, actor: c, glass: g, t: 0, hits: 0, rest: POUND.first, windup: true });
+    if (k.instant || !c || !g || this.pounding(k.creatureId)) return;
+    this.pounders.push({ id: k.creatureId, actor: c, glass: g, t: 0, hits: 0, rest: POUND.first, windup: true, landing: false });
   }
 
   /**
@@ -1926,6 +1947,8 @@ export class KillDirector {
         continue;
       }
       const body = p.actor.body;
+      // A nearby speaker would turn the chest away from the pane mid-stroke.
+      if (body.blade) p.actor.talkLook = null;
       if (body.state !== 'alive') continue; // still unfolding: a pose now would cut the get-up off for good
       if (p.rest > 0) {
         p.rest -= dt;
@@ -1937,6 +1960,12 @@ export class KillDirector {
         else if (p.rest < 0.25) body.setPose('kill_glass_1', 0.2);
         continue;
       }
+      // Finish the forward stroke on the existing sound beat. Reading the joints
+      // immediately after setPose would still give us the raised wrists.
+      const stroke = POUND.swing * 0.7;
+      if (body.blade && p.windup && p.t < stroke && p.t + dt >= stroke) {
+        body.setPose('kill_glass_0', POUND.swing - p.t);
+      }
       p.t += dt;
       if (p.t < POUND.swing) continue;
       p.t = 0;
@@ -1945,26 +1974,36 @@ export class KillDirector {
         body.setPose('kill_glass_1', POUND.swing * 0.8);
         continue;
       }
-      // The blow lands on the glass. A blade creature bangs both forearms flat on it, blades upright along the pane, in a
-      // quicker slam so the bang sounds as its wrists meet the glass (design D9).
-      body.setPose('kill_glass_0', POUND.swing * (body.blade ? 0.3 : 0.5));
-      body.killKick('chest', tmpA.set(0, 0, 1), body.blade ? 0.12 : 0.5);
-      const at = body.blade
-        ? body.bladePoint('L', 0, tmpB).clone().add(body.bladePoint('R', 0, tmpA)).multiplyScalar(0.5)
-        : body.jointWorld(Math.random() < 0.5 ? 'hand_L' : 'hand_R', tmpB).clone();
-      if (p.glass.clip.axis === 'z') at.z = p.glass.at.z;
-      else at.x = p.glass.at.x;
-      // The blow's sound sits just on the creature's side of the pane, so a room mic on that side hears it.
-      const axis = p.glass.clip.axis;
-      const side = Math.sign(p.actor.position[axis] - p.glass.at[axis]) || 1;
-      at[axis] = p.glass.at[axis] + side * 0.15;
-      this.w.sfx?.(['creature_glass_hit', 'glassThud'], at, 1.8);
-      p.hits--;
-      if (p.hits <= 0) {
-        p.rest = POUND.rest[0] + Math.random() * (POUND.rest[1] - POUND.rest[0]);
-        if (Math.random() < 0.6) this.w.sfx?.(['creature_clicks', 'zombieVoice'], body.jointWorld('head', tmpB));
-        if (Math.random() < 0.85) this.w.growl?.(body.jointWorld('head', tmpB));
+      if (!body.blade) {
+        body.setPose('kill_glass_0', POUND.swing * 0.5);
+        body.killKick('chest', tmpA.set(0, 0, 1), 0.5);
       }
+      p.landing = true;
+    }
+  }
+
+  private landBlow(p: Pounder): void {
+    const body = p.actor.body;
+    const axis = p.glass.clip.axis;
+    let at: THREE.Vector3;
+    if (body.blade) {
+      const left = body.bladePoint('L', 0);
+      const right = body.bladePoint('R', 0);
+      left[axis] = right[axis] = p.glass.at[axis];
+      this.w.emit('creature:glassHit', { npc: p.id, glass: p.glass.ref, left, right });
+      at = left.clone().lerp(right, 0.5);
+      body.killKick('chest', tmpA.set(0, 0, 1), 0.12);
+    } else {
+      at = body.jointWorld(Math.random() < 0.5 ? 'hand_L' : 'hand_R', tmpB).clone();
+    }
+    // Leave the sound just inside the creature's room so the intercom can hear it.
+    const side = Math.sign(p.actor.position[axis] - p.glass.at[axis]) || 1;
+    at[axis] = p.glass.at[axis] + side * 0.15;
+    this.w.sfx?.(['creature_glass_hit', 'glassThud'], at, 1.8);
+    if (--p.hits <= 0) {
+      p.rest = POUND.rest[0] + Math.random() * (POUND.rest[1] - POUND.rest[0]);
+      if (Math.random() < 0.6) this.w.sfx?.(['creature_clicks', 'zombieVoice'], body.jointWorld('head', tmpB));
+      if (Math.random() < 0.85) this.w.growl?.(body.jointWorld('head', tmpB));
     }
   }
 

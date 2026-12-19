@@ -604,14 +604,14 @@ export const ACTIONS: Record<string, ActionDef> = {
   /** `whenUnseen`: move off-stage the moment Jay cannot see the NPC, even mid-walk (skipped: at once). */
   /** `chase` (with `to: "player"`): follow the player as he moves and stop this many metres short of him (ep02-audit-fixes D5). */
   /** `settle`: a seated or leaning pose (`sit_chair`, `lean_counter`) to take on arrival, at the target's feet and facing; with `whenUnseen` it is taken the moment the NPC is placed. */
-  npcMoveTo: npcAct('npcMoveTo', { npc: str, to: target, via: optional(str), speed: optional(numRange(0.1, 10)), accel: optional(numRange(0.5, 20)), decel: optional(numRange(0.5, 20)), pose: optional(str), whenUnseen: optional(bool), settle: optional(str), face: optional(target), chase: optional(numRange(0.5, 4)) }),
+  npcMoveTo: npcAct('npcMoveTo', { npc: str, to: target, via: optional(str), speed: optional(numRange(0.1, 10)), accel: optional(numRange(0.5, 20)), decel: optional(numRange(0.5, 20)), pose: optional(str), whenUnseen: optional(bool), yieldToPlayer: optional(bool), settle: optional(str), face: optional(target), chase: optional(numRange(0.5, 4)) }),
   /** `by` drags the body along on a rope (lying pose, no gait); `stop` lets go. Skipped: let go. */
   npcDrag: npcAct('npcDrag', { npc: str, by: optional(str), pose: optional(str), distance: optional(numRange(0.3, 4)), stop: optional(bool) }),
   npcAnim: npcAct('npcAnim', { npc: str, anim: str, hold: optional(numRange(0, 30)) }),
   /** Cut limbs off (a door shearing its arms); the pieces fly along `dir`. */
   npcSever: npcAct('npcSever', { npc: str, regions: arr(oneOf(SEVERABLE_REGIONS)), dir: optional(vec3) }),
   /** `turn`: swing the whole body to face the target, not just the head. */
-  npcLookAt: npcAct('npcLookAt', { npc: str, target, turn: optional(bool), turnRate: optional(num) }),
+  npcLookAt: npcAct('npcLookAt', { npc: str, target, turn: optional(bool), turnRate: optional(num), eyeContact: optional(bool) }),
   npcTask: npcAct('npcTask', { npc: str, task: str, args: optional(record(scalar)) }),
   /** `stay`: hold a squadmate where he is even after the sequence ends (until a later `npcFollow`). */
   npcFollow: npcAct('npcFollow', { npc: str, target: optional(target), stop: optional(bool), stay: optional(bool) }),

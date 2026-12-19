@@ -126,7 +126,7 @@ const MAT = {
   paperPink: () => plain('paperPink', 0xd8a0a8, 0.9),
   fabric: () => plain('fabric', 0x3b4650, 0.95),
   fabricWarm: () => plain('fabricWarm', 0x6b4a3a, 0.95),
-  blind: () => plain('blind', 0xb8b2a4, 0.6, 0.2, { side: THREE.DoubleSide }),
+  blind: () => plain('blind', 0xd7bf96, 0.73, 0.12, { side: THREE.DoubleSide, vertexColors: true }),
   coffee: () => plain('coffee', 0x1a0d06, 0.2),
   foodStew: () => plain('foodStew', 0x6e3a1a, 0.5),
   foodGreens: () => plain('foodGreens', 0x3f6b25, 0.6),
@@ -963,18 +963,35 @@ const GEN: Record<string, Gen> = {
     const h = numParam(p, 'height', 2.2);
     const top = numParam(p, 'top', 2.55);
     const id = strParam(p, 'id', 'blinds');
-    pb.add(rounded(w + 0.06, 0.1, 0.1, 0.02), m.paintDark, at(0, top + 0.05, -0.05));
-    const slats: THREE.BufferGeometry[] = [];
-    for (let y = 0; y < h; y += 0.06) {
-      const g = new THREE.BoxGeometry(w, 0.05, 0.008);
-      g.rotateX(0.35);
-      g.translate(0, -y - 0.03, 0);
-      slats.push(g.toNonIndexed());
+    pb.add(rounded(w - 0.01, 0.1, 0.1, 0.02), m.paintDark, at(0, top + 0.05, -0.05));
+    // Overlap the vanes and back them with a liner. A straight gap between every
+    // pair exposed the bright lab and shimmered as Jay crossed the gallery.
+    // Shade the overlap on the vane itself so the shadow survives at aisle distance.
+    const shade = (g: THREE.BufferGeometry, high: number, low = high) => {
+      const uv = g.getAttribute('uv');
+      const colors = new THREE.BufferAttribute(new Float32Array(uv.count * 3), 3);
+      for (let i = 0; i < uv.count; i++) {
+        const light = THREE.MathUtils.lerp(low, high, uv.getY(i));
+        colors.setXYZ(i, light, light, light);
+      }
+      return g.setAttribute('color', colors);
+    };
+    const slats = [shade(new THREE.PlaneGeometry(w, h).translate(0, -h / 2, 0.024), 0.36)];
+    const count = Math.ceil(h / 0.09);
+    const pitch = h / count;
+    for (let i = 0; i < count; i++) {
+      const g = new THREE.PlaneGeometry(w, pitch * 1.12);
+      g.rotateX(0.39);
+      g.translate(0, -(i + 0.5) * pitch, 0);
+      slats.push(shade(g, 0.28, 1));
+    }
+    for (const x of [-1, 1]) {
+      slats.push(shade(new THREE.BoxGeometry(0.022, h, 0.009).translate(x * w * 0.41, -h / 2, -0.026), 0.52));
     }
     const merged = mergeGeometries(slats, false) ?? new THREE.BoxGeometry(w, h, 0.01);
     const curtain = new THREE.Mesh(merged, MAT.blind());
     curtain.position.set(0, top, -0.06);
-    const rail = new THREE.Mesh(rounded(w, 0.03, 0.03, 0.01), m.steel);
+    const rail = new THREE.Mesh(rounded(w - 0.01, 0.03, 0.03, 0.01), m.steel);
     const root = new THREE.Group();
     root.add(curtain, rail);
     pb.dynamic(root);
@@ -1083,12 +1100,25 @@ const GEN: Record<string, Gen> = {
       mesh.applyMatrix4(mx);
       return mesh;
     };
-    const slats = Math.round(s / 0.06);
-    for (let i = 0; i <= slats; i++) {
-      const z = -s / 2 + 0.03 + (i / slats) * (s - 0.06);
-      panel.add(part(slab(s - 0.04, 0.012, 0.018), m.grating, at(s / 2, -0.012, z)));
+    if (boolParam(p, 'louvres', false)) {
+      // Broad tilted fins catch the lab strips when the panel swings down.
+      const frame = new MergeBuilder();
+      for (const x of [0.026, s - 0.026]) frame.add(slab(0.05, 0.028, s), m.steelBrushed, at(x, -0.014, 0));
+      for (const z of [-s / 2 + 0.026, s / 2 - 0.026]) frame.add(slab(s - 0.1, 0.028, 0.05), m.steelBrushed, at(s / 2, -0.014, z));
+      const count = Math.round(s / 0.09);
+      const pitch = (s - 0.1) / count;
+      for (let i = 0; i < count; i++) {
+        frame.add(slab(pitch * 0.68, 0.009, s - 0.1), m.steelBrushed, at(0.05 + (i + 0.5) * pitch, -0.023, 0, 0, 0, -0.52));
+      }
+      panel.add(frame.build('vent-louvres'));
+    } else {
+      const slats = Math.round(s / 0.06);
+      for (let i = 0; i <= slats; i++) {
+        const z = -s / 2 + 0.03 + (i / slats) * (s - 0.06);
+        panel.add(part(slab(s - 0.04, 0.012, 0.018), m.grating, at(s / 2, -0.012, z)));
+      }
+      for (const dz of [-s / 2 + 0.02, s / 2 - 0.02]) panel.add(part(slab(s - 0.02, 0.02, 0.03), m.steel, at(s / 2, -0.01, dz)));
     }
-    for (const dz of [-s / 2 + 0.02, s / 2 - 0.02]) panel.add(part(slab(s - 0.02, 0.02, 0.03), m.steel, at(s / 2, -0.01, dz)));
     pivot.add(panel);
 
     let physics: LatchedPhysicsHandle | null = null;

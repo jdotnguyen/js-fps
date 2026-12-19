@@ -447,20 +447,25 @@
     {
       "id": "brief_giles",
       "pos": [
-        6.4,
+        6.15,
         0,
-        17.8
+        17.95
       ],
-      "yaw": 160
+      "yaw": 176
+    },
+    {
+      "id": "okafor_glass",
+      "pos": [9.04, 0, 20.93],
+      "yaw": 146
     },
     {
       "id": "brief_okafor",
       "pos": [
-        9.7,
+        10.1,
         0,
-        17.8
+        18.36
       ],
-      "yaw": 200
+      "yaw": 136
     },
     {
       "id": "brief_sung",
@@ -474,11 +479,16 @@
     {
       "id": "brief_heins",
       "pos": [
-        8,
+        7.75,
         0,
-        20.4
+        20.78
       ],
       "yaw": 0
+    },
+    {
+      "id": "heins_watch",
+      "pos": [5.24, 0, 20.1],
+      "yaw": -27
     },
     {
       "id": "heins_glass",
@@ -531,7 +541,8 @@
       "id": "heins",
       "look": "heins",
       "at": "brief_heins",
-      "pose": "idle_crossed"
+      "pose": "heins_brief",
+      "post": true
     }
   ]
 }

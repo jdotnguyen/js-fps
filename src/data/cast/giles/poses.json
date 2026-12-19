@@ -1,5 +1,15 @@
 {
  "poses": {
+  "giles_duct_listen": {
+   "extends": "idle",
+   "joints": {
+    "chest": [4, 0, 0],
+    "neck": [7, 0, -3],
+    "head": [5, 0, -4],
+    "upperArm_L": [9, 0, -10],
+    "foreArm_L": [29, 0, 0]
+   }
+  },
   "gallery_hush": {
    "joints": {
     "head": [-4, 0, 0],

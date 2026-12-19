@@ -1658,6 +1658,12 @@ export class Level implements World, CaptureHost {
       navGraph: () => this.navGraph(),
       colliders: this.collision,
       setPropTransform: (id, pos, yaw) => this.setPropTransform(id, pos, yaw),
+      resetPropGroup: (group) => {
+        for (const { id } of this.afterPoses.get(group) ?? []) {
+          const mp = this.movableProps.get(id);
+          if (mp) this.setPropTransform(id, mp.initialPos, mp.initialYaw);
+        }
+      },
       setLight: (id, pattern, tint, power) => this.setLight(id, pattern, tint, power),
       setWaterLevel: (room, level, seconds = 0) => {
         const body = this.water.room(room);

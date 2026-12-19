@@ -180,6 +180,21 @@ test('Lab B\'s vent from the gallery: the ceiling grate is in sight through the 
 
 const { loadSlice01 } = await import('./headlessSlice.ts');
 const built = loadSlice01();
+
+test('restarting before the escape puts the Lab B props back before Voss runs again', () => {
+  const { level, events } = built;
+  const before = new Map(level.physicsProps().map(({ id }) => [id, level.propPose(id)!]));
+  const moved = ['labb_bench', 'labb_cart', 'labb_cart_load'].flatMap((group) => level.layOut(group));
+  assert.ok(moved.length && moved.some(({ pos, id }) => before.get(id)!.pos.distanceTo(pos) > 0.01));
+  events.emit('labb:clear', {});
+  for (const { id } of moved) {
+    const start = before.get(id)!;
+    const pose = level.propPose(id)!;
+    assert.ok(start.pos.distanceTo(pose.pos) < 1e-5, id);
+    assert.ok(start.rotation.angleTo(pose.rotation) < 1e-5, id);
+  }
+});
+
 interface Box { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number; tag?: string; enabled?: boolean }
 const colliders = (built.level as unknown as { collision: { colliders: Box[] } }).collision.colliders.filter((c) => c.enabled !== false);
 const roomColliders = (id: string) => colliders.filter((c) => c.tag === `room:${id}`);

@@ -286,6 +286,53 @@ test('holster-until-the-drop: Jay is unarmed on every load until the drop raises
   noWarnings(g);
 });
 
+test('the escape releases both temporary looks and poses before the handoff', async () => {
+  const g = makeGame(['drop']);
+  g.host.flags['rounds_done'] = true;
+  fire(g, 'trigger:gallery_enter');
+  await until(g, () => g.log.includes('to heins anchor:heins_glass'), 120);
+  assert.equal(count(g, 'event labb:settled'), 1);
+  for (const npc of ['giles', 'okafor']) {
+    const actions = g.npcSteps.filter(({ step }) => step['npc'] === npc);
+    const looks = actions.filter((s) => s.action === 'npcLookAt');
+    assert.ok(looks.some(({ step }) => step['target'] !== 'none'));
+    assert.equal(looks.at(-1)?.step['target'], 'none');
+    assert.equal(actions.filter((s) => s.action === 'npcAnim').at(-1)?.step['anim'], 'idle');
+  }
+  noWarnings(g);
+});
+
+test('the drop aftermath only depends on drop_done, even on repeated restart or a legacy load', async () => {
+  const g = makeGame(['quiet_restore', 'drop']);
+  g.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  assert.equal(count(g, 'event labb:settled'), 0);
+  g.host.flags['rounds_done'] = true;
+  const before = { ...g.host.flags };
+  fire(g, 'trigger:gallery_enter');
+  await until(g, () => g.log.includes('event labb:settled'), 120);
+  assert.ok(g.m.isRunning('drop') && !g.host.flags['drop_done']);
+  g.host.events.emit('player:died', {});
+  g.host.flags = before;
+  g.log.length = 0;
+  g.host.events.emit('game:restarted', { checkpoint: 'cp_round_admin' });
+  await advance(g, 8);
+  assert.ok(!g.m.isRunning('drop') && !g.host.flags['drop_done']);
+  assert.ok(!g.log.some((e) => /^(npc npcLookAt |sfx duct|event drop:done)/.test(e)));
+  assert.equal(count(g, 'event labb:settled'), 0);
+  assert.ok(g.log.includes('event labb:clear') && g.log.includes('vent labb_vent closed instant'));
+  g.log.length = 0;
+  g.host.flags['drop_done'] = true;
+  for (const checkpoint of ['cp_drop', 'cp_drop', 'cp_first_contact']) {
+    g.host.events.emit('game:restarted', { checkpoint });
+    assert.equal(count(g, 'npc kill researcher_b instant'), 1);
+    assert.equal(count(g, 'vent labb_vent open instant'), 1);
+    assert.equal(count(g, 'event labb:settled'), 1);
+    assert.ok(!g.log.some((e) => /^(sfx |npc npcLookAt |event labb:(blackout|clear)|event drop:done)/.test(e)));
+    noWarnings(g);
+    g.log.length = 0;
+  }
+});
+
 test('the cameraFeed action: validates, fills the host call, warns without a host,', async () => {
   const ok = validateSequences({
     'x.json': { id: 'cam_ok', steps: [{ do: 'cameraFeed', id: 'a', from: 'anchor:cam04_pos', lookAt: 'anchor:cam04_look', state: 'live', fullscreen: true }] },
@@ -306,13 +353,34 @@ test('the cameraFeed action: validates, fills the host call, warns without a hos
 
 // ------------------------------------------------------------------------------- restore, walk-by, ruined room
 
+test('resuming after the briefing keeps the chief at her final mark without restarting the exchange', async () => {
+  const played = makeGame(['briefing_gallery']);
+  played.host.flags.introSeen = true;
+  fire(played, 'trigger:gallery_brief_spot');
+  await until(played, () => !!played.host.flags.briefingSeen);
+  const lastMove = (g: Game) => g.npcSteps.filter(({ action, step }) =>
+    action === 'npcMoveTo' && step['npc'] === 'heins').at(-1)?.step;
+  const destination = lastMove(played)?.['to'];
+  assert.ok(destination);
+  for (const rounds_done of [false, true]) {
+    const loaded = makeGame(['quiet_restore']);
+    Object.assign(loaded.host.flags, played.host.flags, { rounds_done });
+    loaded.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+    assert.equal(lastMove(loaded)?.['to'], destination);
+    assert.equal(lastMove(loaded)?.['instant'], true, 'no walk on load');
+    assert.ok(!loaded.npcSteps.some(({ action, step }) =>
+      action === 'npcLookAt' && step['target'] !== 'none' && ['heins', 'giles', 'okafor'].includes(String(step['npc']))));
+    noWarnings(loaded);
+  }
+});
+
 test('quiet_restore on a load: radio, commons changes and the drop aftermath come back from the flags; a fresh game does nothing', async () => {
   const fresh = makeGame(['quiet_restore']);
   fresh.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
   assert.equal(count(fresh, 'event intro:sub_docked'), 0, 'a new game plays the approach');
   assert.equal(fresh.log.filter((e) => e.startsWith('radio') || e.startsWith('npc') || e.startsWith('light') || e.startsWith('glass')).length, 0);
   const g = makeGame(['quiet_restore']);
-  Object.assign(g.host.flags, { introSeen: true, radio_place: 'commons', commons_changed_1: true, commons_changed_2: true, rounds_done: true, drop_started: true, drop_done: true });
+  Object.assign(g.host.flags, { introSeen: true, briefingSeen: true, radio_place: 'commons', commons_changed_1: true, commons_changed_2: true, rounds_done: true, drop_started: true, drop_done: true });
   g.host.events.emit('game:mode', { mode: 'title' });
   assert.equal(g.log.filter((e) => e.startsWith('radio')).length, 0, 'only on playing');
   g.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
@@ -329,6 +397,9 @@ test('quiet_restore on a load: radio, commons changes and the drop aftermath com
   Object.assign(met.host.flags, { introSeen: true, priya_met: true });
   met.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
   assert.ok(met.log.includes('to priya anchor:priya_offstage'), 'Load after the intro: Priya waits off-stage, out of every view');
+  assert.equal(met.host.flags['obj:obj_briefing'], 'active', 'cp_intro precedes commons_free, so the load must restore the briefing');
+  assert.ok(met.log.includes('to giles anchor:brief_giles') && met.log.includes('to okafor anchor:brief_okafor'));
+  assert.equal(g.host.flags['obj:obj_briefing'], undefined, 'a later checkpoint never reopens the briefing');
   const afterR08 = makeGame(['quiet_restore']);
   Object.assign(afterR08.host.flags, { introSeen: true, priya_met: true, sec_done: true });
   afterR08.host.events.emit('game:mode', { mode: 'playing', from: 'title' });

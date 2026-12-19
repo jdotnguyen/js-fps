@@ -529,6 +529,7 @@
         "bulges": [{ "path": ["chest", "spine"], "radius": 0.08, "amp": 0.03 }],
         "events": [
           { "t": 0.0, "do": "face" },
+          { "t": 0.0, "do": "light", "state": "on" },
           { "t": 0.25, "do": "touch", "part": "hand_L", "mark": "labb_palm_L", "blend": 0.12, "hold": 0.11 },
           { "t": 0.4, "do": "glass", "kind": "print", "hand": "L", "size": 0.16 },
           { "t": 0.4, "do": "stinger", "id": ["stab"] },

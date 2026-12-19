@@ -18,6 +18,7 @@ const [briefing] = validateSequences({ 'briefing_gallery.json': json('../data/ep
 
 function makeHost(opts: { playerInR03?: boolean } = {}) {
   const log: string[] = [];
+  const looking = new Map<string, unknown>();
   const control = new ControlStack();
   const inside = { player: opts.playerInR03 ?? true, giles: false, okafor: false };
   const doors: Record<string, string> = { D_R02_R03: 'closed' };
@@ -56,9 +57,16 @@ function makeHost(opts: { playerInR03?: boolean } = {}) {
     markLinePlayed: (line) => log.push(`played ${line}`),
     stopSpeech: () => log.push('stopSpeech'),
     checkpoint: (id) => log.push(`checkpoint ${id}`),
-    npc: (action, step) => void log.push(`npc ${action} ${String(step['npc'] ?? '')}`),
+    npc: (action, step) => {
+      const id = String(step['npc'] ?? '');
+      log.push(`npc ${action} ${id}`);
+      if (action === 'npcLookAt') {
+        if (step['target'] === 'none') looking.delete(id);
+        else looking.set(id, step['target']);
+      }
+    },
   };
-  return { host, log, control, doors };
+  return { host, log, control, doors, looking };
 }
 
 function assertEnd(host: SequenceHost, log: string[], control: ControlStack, doors: Record<string, string>): void {
@@ -73,7 +81,7 @@ function assertEnd(host: SequenceHost, log: string[], control: ControlStack, doo
 }
 
 test('the briefing never locks the gallery door D_R02_R03, whether Jay is inside or has stepped out', async () => {
-  const { host, log, control, doors } = makeHost({ playerInR03: false });
+  const { host, log, control, doors, looking } = makeHost({ playerInR03: false });
   const m = new SequenceManager(host, [briefing]);
   m.start('briefing_gallery');
   for (let i = 0; i < 60 * 300 && m.running().length > 0; i++) {
@@ -81,7 +89,28 @@ test('the briefing never locks the gallery door D_R02_R03, whether Jay is inside
     if (i % 4 === 0) await Promise.resolve();
   }
   assertEnd(host, log, control, doors);
+  assert.equal(looking.size, 0, 'walking out leaves no scripted looks after dismissal');
   assert.ok(!log.includes('door D_R02_R03 locked'), 'never locks the gallery door');
+});
+
+test('skipping during a live exchange releases scripted looks before the checkpoint', async () => {
+  const { host, log, control, doors, looking } = makeHost();
+  const m = new SequenceManager(host, [briefing]);
+  const checkpoint = host.checkpoint!;
+  let pending: string[] | undefined;
+  host.checkpoint = (id, label) => {
+    pending = [...looking.keys()];
+    checkpoint(id, label);
+  };
+  m.start('briefing_gallery');
+  for (let frame = 0; !looking.size && frame < 600; frame++) {
+    m.update(1 / 60);
+    await Promise.resolve();
+  }
+  assert.ok(looking.size, 'skip while a gaze target is active');
+  assert.equal(m.skip(), true);
+  assert.deepEqual(pending, [], 'no temporary gaze survives into the rounds');
+  assertEnd(host, log, control, doors);
 });
 
 test('skipping the briefing lands in the same end state with D_R02_R03 closed', () => {

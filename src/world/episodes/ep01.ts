@@ -13,6 +13,7 @@ import { height, tile } from '../kit/structure.ts';
 import { WARD_BED_PROPS } from '../kit/wardBeds.ts';
 import { WARD_STATION_PROPS } from '../kit/wardStation.ts';
 import { labBFloor } from '../setpieces/labBFloor.ts';
+import { labBPane } from '../setpieces/labBPane.ts';
 import { r06CeilingClaw } from '../setpieces/r06CeilingClaw.ts';
 
 export const pieces = [
@@ -40,6 +41,6 @@ export const pieces = [
   ...WARD_BED_PROPS,
   ...WARD_STATION_PROPS,
 ];
-export const scenes = [labBFloor, r06CeilingClaw];
+export const scenes = [labBFloor, labBPane, r06CeilingClaw];
 export const sessions = {};
 export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];

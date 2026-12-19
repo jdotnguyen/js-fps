@@ -1,5 +1,51 @@
 {
  "poses": {
+  "okafor_glass_still": {
+   "extends": "idle",
+   "joints": {
+    "spine": [-5, 0, 0],
+    "chest": [-4, 0, 0],
+    "neck": [-3, 0, 0],
+    "head": [-3, 0, 2]
+   }
+  },
+  "okafor_glass_lean": {
+   "extends": "idle",
+   "joints": {
+    "spine": [-15, 3, -2],
+    "chest": [-10, -4, 0],
+    "neck": [12, 0, 0],
+    "head": [9, 0, 0],
+    "upperArm_L": [36, 0, -11],
+    "foreArm_L": [48, 0, 0],
+    "hand_L": [15, 0, 0],
+    "upperArm_R": [17, 0, 11],
+    "foreArm_R": [20, 0, 0]
+   }
+  },
+  "okafor_glass_recoil": {
+   "extends": "idle",
+   "joints": {
+    "spine": [7, 4, 0],
+    "chest": [6, 6, -3],
+    "neck": [-8, 0, 0],
+    "head": [-6, 0, 0],
+    "upperArm_L": [42, 0, -22],
+    "foreArm_L": [69, 0, 0],
+    "hand_L": [28, 0, 0],
+    "upperArm_R": [16, 0, 18],
+    "foreArm_R": [47, 0, 0]
+   }
+  },
+  "okafor_acknowledge": {
+   "extends": "idle",
+   "joints": {
+    "spine": [-5, 0, 0],
+    "chest": [-4, 0, 0],
+    "neck": [-8, 0, 0],
+    "head": [-6, 0, 0]
+   }
+  },
   "okafor_step_rise": {
    "pelvis": [0, -0.045, -0.03],
    "joints": {
