@@ -18,3 +18,4 @@ export const pieces = [
 ];
 export const scenes = [stairwellChase, conservatoryEncounter, signalsWing, relayClimax];
 export const sessions = {};
+export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];

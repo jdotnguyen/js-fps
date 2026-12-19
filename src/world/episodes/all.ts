@@ -11,3 +11,4 @@ const episodes = [ep01, ep02, ep03, ep04];
 export const pieces = episodes.flatMap(episode => episode.pieces);
 export const scenes = episodes.flatMap(episode => episode.scenes);
 export const sessions = { ...ep01.sessions, ...ep02.sessions, ...ep03.sessions, ...ep04.sessions };
+export const sessionModules = episodes.flatMap(episode => episode.sessionModules);

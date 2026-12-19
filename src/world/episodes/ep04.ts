@@ -17,3 +17,4 @@ export const pieces = [
 ];
 export const scenes = [priyaArmFight];
 export const sessions = { upper: { storyVisit, upperVisit, load: () => import('../../app/upperDeck.ts') } };
+export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];

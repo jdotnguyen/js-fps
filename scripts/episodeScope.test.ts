@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { existsSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { episodeIds, episodeCondition, playtestLevel, scopeLevelGlob } from './episodeScope.ts';
 import { testArgs } from './run-tests.ts';
 
@@ -68,4 +71,32 @@ test('the full registry includes each episode definition once and keeps duplicat
   const defs = [...SHARED_PIECES, ...pieces];
   assert.doesNotThrow(() => new KitRegistry({ glb: {} }, defs));
   assert.throws(() => new KitRegistry({ glb: {} }, [...defs, defs[0]!]), /registered twice/);
+});
+
+/** Every source file a scoped build reaches from `entry`, following static, side-effect and dynamic imports. */
+function reachedFrom(entry: string, world: string): Set<string> {
+  const seen = new Set<string>();
+  const stack = [entry];
+  while (stack.length) {
+    const file = stack.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!file.endsWith('.ts')) continue;
+    for (const m of readFileSync(file, 'utf8').matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)) {
+      const spec = m[1]!;
+      const target = spec === '#episode-world' ? world : spec.startsWith('.') ? resolve(dirname(file), spec) : null;
+      if (target && existsSync(target)) stack.push(target);
+    }
+  }
+  return seen;
+}
+
+test('an Episode 4 scope does not reach Episode 2\'s session modules (episode-session-contract)', () => {
+  const world = (id: string) => fileURLToPath(new URL('../src/world/episodes/' + id + '.ts', import.meta.url));
+  const ep02Modules = fileURLToPath(new URL('../src/app/episodes/ep02/', import.meta.url));
+  const reached = (id: string) => [...reachedFrom(world(id), world(id))];
+  // The walk follows the lazy bodies: Episode 2's own scope reaches its freight module.
+  assert.ok(reached('ep02').some((f) => f === ep02Modules + 'freight.ts'));
+  const into = reached('ep04').filter((f) => f.startsWith(ep02Modules.endsWith(sep) ? ep02Modules : ep02Modules + sep));
+  assert.deepEqual(into, []);
 });

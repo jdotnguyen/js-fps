@@ -1,0 +1,135 @@
+/**
+ * Runs the episode session modules that apply to a level (episode-session-contract D1 to D3): selects their entries,
+ * loads and wires their bodies, calls each hook for every active module in registration order, combines their gates by
+ * the most restrictive answer, and disposes each once. The session calls it at the hook points without naming a module.
+ */
+import type { PropImpact } from '../physics/interaction.ts';
+import type {
+  SessionFrame,
+  SessionHooks,
+  SessionJump,
+  SessionJumpTable,
+  SessionLevel,
+  SessionModuleBody,
+  SessionModuleEntry,
+  SessionServices,
+  SessionView,
+} from './episodeSession.ts';
+import type { LaunchPlan } from './launch.ts';
+
+export class EpisodeSessionRunner {
+  /** The entries that apply, in registration order. */
+  readonly entries: readonly SessionModuleEntry[];
+  private bodies: readonly SessionModuleBody[] | null = null;
+  private hooks: SessionHooks[] = [];
+  private disposed = false;
+
+  constructor(entries: readonly SessionModuleEntry[]) {
+    this.entries = entries;
+  }
+
+  /** The registered entries that apply to `level` (none without a level: the sandboxes). Nothing is loaded yet. */
+  static select(registered: readonly SessionModuleEntry[], level: SessionLevel | null, launch: LaunchPlan): EpisodeSessionRunner {
+    return new EpisodeSessionRunner(level ? registered.filter((entry) => entry.applies(level, launch)) : []);
+  }
+
+  /** The debug jump `key` an active module owns, with its table; the first module that has it wins. */
+  jump(key: string): { table: SessionJumpTable; jump: SessionJump } | null {
+    for (const entry of this.entries) {
+      const jump = entry.jumps?.jumps[key];
+      if (jump && entry.jumps) return { table: entry.jumps, jump };
+    }
+    return null;
+  }
+
+  /** Load the active modules' bodies (during loading; a module that does not apply is never loaded). */
+  async load(): Promise<void> {
+    if (this.bodies) return;
+    this.bodies = await Promise.all(this.entries.map((entry) => entry.load()));
+  }
+
+  /** Wire every loaded body with the session's services, in registration order. */
+  wire(services: SessionServices): void {
+    if (!this.bodies) throw new Error('Episode session modules must be loaded before they are wired');
+    if (this.hooks.length > 0 || this.disposed) return;
+    for (const body of this.bodies) this.hooks.push(body.wire(services));
+  }
+
+  async preload(): Promise<void> {
+    await Promise.all(this.hooks.map((h) => h.preload?.()));
+  }
+
+  beforeGame(dt: number): void {
+    for (const h of this.hooks) h.beforeGame?.(dt);
+  }
+
+  physics(dt: number): void {
+    for (const h of this.hooks) h.physics?.(dt);
+  }
+
+  update(dt: number): void {
+    for (const h of this.hooks) h.update?.(dt);
+  }
+
+  afterActors(): void {
+    for (const h of this.hooks) h.afterActors?.();
+  }
+
+  /** Every module's view, in order; the first that asks for a field of view sets it. */
+  view(frame: SessionFrame): SessionView {
+    let fov: number | undefined;
+    for (const h of this.hooks) {
+      const asked = h.view?.(frame);
+      if (fov === undefined && asked && asked.fov !== undefined) fov = asked.fov;
+    }
+    return fov === undefined ? {} : { fov };
+  }
+
+  /** True when a module plays the impact's sound itself (the first to claim it). */
+  propImpact(impact: PropImpact): boolean {
+    for (const h of this.hooks) if (h.propImpact?.(impact)) return true;
+    return false;
+  }
+
+  sidearm(): boolean {
+    return this.hooks.every((h) => h.gates?.sidearm?.() ?? true);
+  }
+
+  paFree(): boolean {
+    return this.hooks.every((h) => h.gates?.paFree?.() ?? true);
+  }
+
+  /** 'hidden' when any active entry keeps the squad out, or any wired module asks for it now. */
+  squad(): 'with' | 'hidden' {
+    if (this.entries.some((entry) => entry.squad === 'hidden')) return 'hidden';
+    return this.hooks.some((h) => h.gates?.squad?.() === 'hidden') ? 'hidden' : 'with';
+  }
+
+  playerBody(): boolean {
+    return this.hooks.every((h) => h.gates?.playerBody?.() ?? true);
+  }
+
+  /** The first module overlay that is up, for controller navigation; null when none is. */
+  menuButtons(): readonly HTMLElement[] | null {
+    for (const h of this.hooks) {
+      const buttons = h.menuButtons?.();
+      if (buttons) return buttons;
+    }
+    return null;
+  }
+
+  /** Dispose every wired module once, in registration order; one that throws does not keep the others from going. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    const hooks = this.hooks;
+    this.hooks = [];
+    for (const h of hooks) {
+      try {
+        h.dispose?.();
+      } catch (err) {
+        console.error('[episode session] a module failed to dispose', err);
+      }
+    }
+  }
+}

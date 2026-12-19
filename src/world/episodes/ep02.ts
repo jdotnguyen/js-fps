@@ -27,3 +27,4 @@ export const pieces = [
 ];
 export const scenes = [freightStorage, synthesisHide, spineDebris];
 export const sessions = {};
+export { sessionModules } from '../../app/episodes/ep02/sessionModules.ts';

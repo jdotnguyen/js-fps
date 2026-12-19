@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { sessions } from '#episode-world';
+import { sessionModules, sessions } from '#episode-world';
+import type { SessionServices } from './episodeSession.ts';
+import { EpisodeSessionRunner } from './episodeSessionRunner.ts';
 import { ENEMY_VARIANT_IDS, type EnemyVariantId } from '../ai/enemyData.ts';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Action, Keymap } from '../data/types/keymap.ts';
@@ -28,7 +30,6 @@ import { validate } from '../core/validate.ts';
 import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
-import { STALKER_PURR_GAIN, STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { wireStairwellChase, wireStairwellObjectives } from './stairwellWiring.ts';
 import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
 import { signalsRestoreForCheckpoint, wireStairwellCheckpoints, stairwellJumpCheckpoint, stairwellRestoreForCheckpoint } from './stairwellCheckpoints.ts';
@@ -37,7 +38,6 @@ import { wireRelayClimax } from './relayClimaxWiring.ts';
 import { setHandedItem } from '../ai/carriedProps.ts';
 import { wireSignalsWing, type SignalsWiring } from './signalsWiring.ts';
 import { WoundScene } from './woundScene.ts';
-import { freightCuePlays, freightOwnsPa } from '../world/setpieces/freight/freightCue.ts';
 import { createRenderer, tierPixelRatio } from '../render/renderer.ts';
 import { frameTargetMs, RenderScale } from '../render/dynamicResolution.ts';
 import { GpuTimer, type TimerGl } from '../render/gpuTimer.ts';
@@ -50,7 +50,6 @@ import {
   AudioSamplePlan,
   CHEM_ENCOUNTER_SAMPLES,
   CONSERVATORY_ENCOUNTER_SAMPLES,
-  FREIGHT_ENCOUNTER_SAMPLES,
   STAIRWELL_ENCOUNTER_SAMPLES,
   TERMINAL_MENU_SAMPLES,
   resolveSandboxAudio,
@@ -116,8 +115,6 @@ import { CreatureRagdoll } from '../physics/creatureRagdoll.ts';
 import { PhysicsWorld } from '../physics/world.ts';
 import { physicsDebris, type PhysicsDebrisBackend } from '../physics/debris.ts';
 import { BodyPusher, PhysicsProps, PlayerPusher } from '../physics/interaction.ts';
-import type { FreightThrows } from '../world/setpieces/freight/freightThrows.ts';
-import type {} from '../world/setpieces/freightStorage.ts';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
 import { ScorePlayer, type RenderedScore } from '../audio/scorePlayer.ts';
 import { engineScoreAudio } from '../audio/scoreAudio.ts';
@@ -197,11 +194,10 @@ import { COMMONS_OPEN_FLAG, CommonsSounds } from '../audio/commonsSounds.ts';
 import { RoomFoleyDirector } from '../audio/roomFoley.ts';
 import { COOK_BREW_TUNING, CookBrew } from '../ai/cookBrew.ts';
 import overheardJson from '../data/episodes/ep01/overheard.json';
-import creditsJson from '../data/episodes/ep01/credits.json';
-import { validateCredits } from '../data/types/credits.ts';
 import { ActLoadout } from '../game/actLoadout.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
-import { EPISODES, episode as episodeManifest, episodeAfter, episodeForLevel } from './episodes.ts';
+import { EPISODES, episode as episodeManifest, episodeAfter, episodeForLevel, loadEpisodeCredits } from './episodes.ts';
+import { openingHeadline } from './openingHeadline.ts';
 import { OpeningRun, openingCinematicFor } from './openingCinematic.ts';
 import { createOpeningBlack, createOpeningSkip } from './openingCinematicDom.ts';
 import type { CreditsRun, CreditsShowOptions } from './creditsRun.ts';
@@ -216,8 +212,6 @@ import { DEFAULT_LEVEL, type AutoLoadPlan, type LaunchPlan } from './launch.ts';
 import { ContactShadows, contactBodies } from '../render/contactShadows.ts';
 import { snap as snapPauseLook, step as stepPauseLook } from '../ui/pauseLook.ts';
 
-/** Episode 1's credits: the intro shows its headline cards (episode-content-folders D4). */
-const episodeCredits = validate(validateCredits, creditsJson, 'data/episodes/ep01/credits.json');
 const GRAIN = 0.035;
 const TEXTURE_UPLOAD_BATCH = 8;
 
@@ -366,121 +360,10 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['relay_post_flood', 'cp_relay_post_flood', {}],
 ];
 
-/** The freight encounter's jumps (ep02-freight-storage): the anchor each lands at and the encounter flags it sets. */
-const FREIGHT_JUMPS: Readonly<Record<string, { anchor: string; flags: Record<string, boolean> }>> = {
-  freight_entry: { anchor: 'freight_entry', flags: {} },
-  freight_dark: { anchor: 'freight_drag_view', flags: { freight_blackout: true } },
-  freight_booth: { anchor: 'freight_booth', flags: { freight_blackout: true } },
-  freight_open: { anchor: 'freight_booth', flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true } },
-  freight_cover: { anchor: 'freight_cover', flags: { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true } },
-};
-
-/** The research wing's jumps (ep02-research-wing D7): the anchor each lands at, inside its room facing into it. */
-const WING_JUMPS: Readonly<Record<string, string>> = {
-  wing_dock: 'wing_dock_jump',
-  wing_lab: 'wing_lab_jump',
-  wing_offices: 'wing_offices_jump',
-  wing_vaults: 'wing_vaults_jump',
-  wing_lobby: 'wing_lobby_jump',
-  wing_service: 'wing_service_jump',
-  wing_comms: 'wing_comms_jump',
-  wing_decon: 'wing_decon_jump',
-  wing_dock_decon: 'wing_dock_decon_jump',
-  wing_r16c: 'r16_dispatch',
-  // The keeper perimeter, the cold feed room, the south track tunnel and the track maintenance room (ep02-keeper-and-track-escape D1).
-  wing_keeper: 'wing_keeper_jump',
-  wing_prep: 'wing_prep_jump',
-  wing_tunnel: 'wing_tunnel_jump',
-  wing_maint: 'wing_maint_jump',
-};
-
-/**
- * The doors a wing jump opens, so the whole blockout can be walked from any landing. The vault doors, the comms post's
- * perimeter door and the concourse door stay shut (ep02-heins-call-and-josh-end D6).
- */
-const WING_DOORS = [
-  'D_R16c_W0', 'D_W0_W1', 'D_W0_W6', 'D_W1_W2', 'D_W2_W4', 'D_W2_W3', 'D_W2_W9', 'D_W9_W8', 'D_W2_freight', 'D_freight_entry', 'D_W6_freight', 'D_W6_W7',
-  // The keeper perimeter's service doors; the vault hatch and the platform door stay shut (D_W5b_keeper, D_maint_R16a).
-  'D_W5c_keeper', 'D_keeper_prep', 'D_keeper_tunnel', 'D_tunnel_maint',
-];
-
-/**
- * Episode 2's story flags in play order (the shared vocabulary of the Episode 2 story changes; ep02-josh-arrival D7).
- * A story jump clears them all, then sets those of everything before its landing.
- */
-const WING_STORY_FLAGS = [
-  'wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met', 'wing_batch47_done',
-  'wing_vaults_stopped', 'wing_vaults_done', 'wing_breach', 'wing_hid', 'wing_office_dead', 'wing_spine_wrecked', 'wing_trails', 'wing_lobby_burning', 'wing_fire', 'wing_service', 'wing_heins_out', 'wing_comms_done', 'wing_josh_dead', 'act_jay',
-  // Jay's pass (ep02-jay-pass D11): his goal, the badge read, the spine entered (the archive search starts, ep02-w4-story-archives D7),
-  // the directive read, the dock reached; then the optional archive search done, which no jump's `upTo` reaches.
-  'wing_jay_goal', 'wing_jay_badge', 'wing_jay_spine', 'wing_case_found', 'wing_jay_dock',
-  // The escape (ep02-keeper-and-track-escape D3): the pass taken, Kerrigan risen and dealt with on the way back up the spine
-  // (ep02-jay-encounters D3), the tunnel entered, the switchboard done, the W13 workers dealt with (D4), Heins met.
-  'wing_jay_pass_taken', 'wing_kerrigan_ambush', 'wing_kerrigan_done', 'wing_jay_tunnel', 'wing_jay_switched', 'wing_jay_w13_cued', 'wing_jay_w13_revealed', 'wing_jay_w13_done', 'wing_jay_heins', 'wing_jay_archives',
-] as const;
-/**
- * The flags a wing or freight jump sets: the arrival and the lab meeting count as played, so neither replays where it
- * lands, Neil is at his bench and the bio-synthesizer is ready (ep02-josh-arrival D7, ep02-synth-lab D8).
- */
-const WING_ARRIVAL_FLAGS = ['wing_docked', 'wing_case_given', 'wing_voss_called', 'wing_hale_gone', 'wing_decon_done', 'wing_lab_met'] as const;
-/** The story's items and hand-off flags, cleared by every story jump and given back by those past them. */
-const WING_ARRIVAL_ITEMS = ['tag_case', 'station_radio', 'batch47', 'track_maint_pass'] as const;
-/** The wing story's objectives, cleared by every story jump and set again by the jump that lands on one. */
-const WING_OBJECTIVES = [
-  'obj_wing_synth_lab', 'obj_wing_batch47', 'obj_wing_to_lab_b', 'obj_wing_vault_wait', 'obj_wing_hide', 'obj_wing_stay', 'obj_wing_trail', 'obj_wing_freight', 'obj_wing_comms', 'obj_wing_dispatch', 'obj_wing_jay_dock', 'obj_wing_jay_console', 'obj_wing_jay_pass', 'obj_wing_jay_tunnel', 'obj_wing_jay_switch', 'obj_wing_jay_train', 'opt_wing_archives',
-] as const;
-/** The wing's readable papers (ep02-vault-checkpoint D4): story jumps forget they were read. */
-const WING_DOCUMENTS = [
-  'wing_vault_signin', 'wing_vault_b_record', 'wing_josh_badge', 'wing_batch47_label', 'wing_hale_directive',
-  'wing_vault_transfers', 'wing_core_segregation', 'wing_b47_acquisition', 'wing_tokyo_uplink', 'wing_dock_routes',
-] as const;
 /** Seconds after a story line ends before a tutorial pop-up may open (none between the lines of one exchange). */
 const TUTORIAL_STORY_GAP = 1.5;
-/** Freight storage played through to its escape (ep02-josh-death D9): the jumps out of freight set its four flags. */
-const FREIGHT_DONE = { freight_blackout: true, freight_hoist_parked: true, freight_grille_open: true, freight_escaped: true } as const;
-const upTo = (flag: (typeof WING_STORY_FLAGS)[number]): Record<string, boolean> =>
-  Object.fromEntries(WING_STORY_FLAGS.slice(0, WING_STORY_FLAGS.indexOf(flag) + 1).map((f) => [f, true]));
-
-/**
- * The story jumps of Episode 2's acts (ep02-josh-arrival D7): `josh_*` in Josh's act, `jay_*` in Jay's. `anchor: null`
- * restarts `restart` from its first step, which places the player itself; `then` starts a sequence (or several, in order) once he has landed
- * (ep02-wing-breach D9: the breach's restore puts the wing as it was, doors included; ep02-josh-death D6, D9).
- */
-const STORY_JUMPS: Readonly<Record<string, { anchor: string | null; flags: Record<string, boolean>; items?: readonly string[]; objectives?: readonly string[]; restart?: string; then?: string | readonly string[] }>> = {
-  josh_dock: { anchor: null, flags: {}, restart: 'wing_arrival' },
-  josh_spine: { anchor: 'josh_spine_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
-  josh_lab: { anchor: 'josh_lab_jump', flags: upTo('wing_decon_done'), items: ['station_radio'], objectives: ['obj_wing_synth_lab'] },
-  josh_batch47: { anchor: 'josh_batch47_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
-  // Batch 47 made, walking up the spine to the vault desk, whose guards stop him (ep02-vault-checkpoint D8).
-  josh_vaults: { anchor: 'josh_vaults_jump', flags: upTo('wing_batch47_done'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_to_lab_b'] },
-  // The breach (ep02-wing-breach D9): just inside the synthesis lab as the hiding starts, and on the spine once the trails are there.
-  josh_breach: { anchor: 'josh_breach_jump', flags: upTo('wing_breach'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_hide'], then: 'wing_breach_restore' },
-  josh_trails: { anchor: 'josh_trails_jump', flags: upTo('wing_trails'), items: ['station_radio', 'batch47'], objectives: ['obj_wing_trail'], then: 'wing_breach_restore' },
-  // Out of freight (ep02-josh-death D9): the service corridor as he comes out of the vestibule; just inside the comms
-  // post, where Heins's scene starts as he lands; and R16c in the dark as he steps in, his light off and held off
-  // (ep02-heins-call-and-josh-end D6).
-  josh_service: { anchor: 'wing_service_jump', flags: { ...upTo('wing_fire'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], then: 'wing_breach_restore' },
-  josh_comms: { anchor: 'josh_comms_jump', flags: { ...upTo('wing_service'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], objectives: ['obj_wing_comms'], then: 'wing_breach_restore' },
-  josh_r16c: { anchor: 'josh_r16c_jump', flags: { ...upTo('wing_comms_done'), ...FREIGHT_DONE }, items: ['station_radio', 'batch47'], objectives: ['obj_wing_dispatch'], then: 'wing_breach_restore' },
-  // The restore's `wing:jay_state` opens the wing's doors and lays down Josh's body, as the cut to Jay does (ep02-josh-death D6).
-  jay_r16c: { anchor: 'jay_act_start', flags: upTo('act_jay'), then: 'wing_breach_restore' },
-  // Jay's pass (ep02-jay-pass D11): the burnt lobby, the spine outside the open Specimen Vault, and the dock's
-  // decontamination room with the directive read; the restore's `wing:jay_state` puts the wing as a load would.
-  jay_lobby: { anchor: 'jay_lobby_jump', flags: upTo('wing_jay_goal'), objectives: ['obj_wing_jay_dock'], then: 'wing_breach_restore' },
-  // The spine has been entered by then, so the optional archive search is open (ep02-w4-story-archives D7).
-  jay_vaults: { anchor: 'jay_vaults_jump', flags: upTo('wing_jay_spine'), objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
-  // The escape (ep02-keeper-and-track-escape D3): the keeper's hall and the tunnel's switchboard with the pass in hand, and
-  // the maintenance room facing the unlocked platform door with the train lit; the restore's `wing:jay_state` puts the wing as a load would.
-  jay_keeper: { anchor: 'jay_keeper_jump', flags: { ...upTo('wing_kerrigan_done'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_tunnel', 'opt_wing_archives'], then: 'wing_breach_restore' },
-  jay_tunnel: { anchor: 'jay_tunnel_jump', flags: { ...upTo('wing_jay_tunnel'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_switch', 'opt_wing_archives'], then: 'wing_breach_restore' },
-  jay_r16a: { anchor: 'jay_r16a_jump', flags: { ...upTo('wing_jay_w13_done'), 'read:wing_hale_directive': true }, items: ['track_maint_pass'], objectives: ['obj_wing_jay_train', 'opt_wing_archives'], then: 'wing_breach_restore' },
-  // The ending (ep02-ending-and-credits D7): on the platform after the reunion, as a load at its checkpoint lands; the wing's state first.
-  jay_ending: { anchor: 'jay_ending_jump', flags: { ...upTo('wing_jay_heins'), 'read:wing_hale_directive': true, 'cp:cp_wing_jay_train': true }, items: ['track_maint_pass'], then: ['wing_breach_restore', 'wing_ep02_ending_restore'] },
-  jay_dock: { anchor: 'jay_dock_jump', flags: { ...upTo('wing_case_found'), 'read:wing_hale_directive': true }, objectives: ['obj_wing_jay_dock', 'opt_wing_archives'], then: 'wing_breach_restore' },
-};
-
-/** The anchor a freight or wing jump lands at, or null for any other jump. */
-const anchorJump = (jump: string): string | null => FREIGHT_JUMPS[jump]?.anchor ?? WING_JUMPS[jump] ?? STORY_JUMPS[jump]?.anchor ?? null;
+/** A jump past the opening: Episode 1's opening counts as played so none of it starts. */
+const OPENING_PLAYED = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true } as const;
 
 /** Recover old saves stranded by a layout or access change. */
 function recoveredSaveEye(level: Level, save: SaveData): RecoveredEye | null {
@@ -499,7 +382,7 @@ function recoveredSaveEye(level: Level, save: SaveData): RecoveredEye | null {
  * The room a session starts in (body-model-streaming "A session loads only what is near its start", openspec
  * stream-cast-body-models D8): a loaded save's position, a debug jump's landing, or the level's player start.
  */
-function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | null): string | null {
+function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | null, modules: EpisodeSessionRunner): string | null {
   const at = new THREE.Vector3();
   const roomOf = (x: number, y: number, z: number): string | null => level.roomAt(at.set(x, y + 0.5, z))?.data.id ?? null;
   if (intent.kind === 'load') {
@@ -507,7 +390,8 @@ function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | nu
     return roomOf(x, y, z) ?? level.source.playerStart.room;
   }
   if (jump) {
-    const landing = anchorJump(jump);
+    // A jump an episode session module owns lands at its anchor (episode-session-contract).
+    const landing = modules.jump(jump)?.jump.anchor ?? null;
     const ref = landing
       ? `anchor:${landing}`
       : jump === 'drop' ? 'anchor:kitchen_stand' : jump === 'hydro' ? (level.anchor('cp_round_hydro') ? 'anchor:cp_round_hydro' : 'anchor:hydro_entry') : DEBUG_JUMPS.find(([k]) => k === jump)?.[1];
@@ -529,9 +413,9 @@ function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | nu
 function resolveEntryAudioState(
   level: Level,
   intent: SessionIntent,
-  opts: { jump: string | null; seq: string | null; hasDebugEnemies: boolean; episodeStartWeapons?: readonly string[] | undefined; search: string },
+  opts: { jump: string | null; seq: string | null; hasDebugEnemies: boolean; episodeStartWeapons?: readonly string[] | undefined; search: string; modules: EpisodeSessionRunner },
 ): AudioPlanState {
-  const room = sessionStartRoom(level, intent, opts.jump);
+  const room = sessionStartRoom(level, intent, opts.jump, opts.modules);
   const flags: Record<string, string | number | boolean> = {};
   const pendingScenes: string[] = [];
   const doorStates = new Map<string, string>();
@@ -548,30 +432,16 @@ function resolveEntryAudioState(
   }
 
   const jump = opts.jump;
-  const freightOn = level.source.rooms.some((r) => r.id === 'freight_hall');
   if (jump) {
-    const landing = freightOn ? anchorJump(jump) : null;
-    const story = freightOn ? STORY_JUMPS[jump] : undefined;
-    const freight = freightOn ? FREIGHT_JUMPS[jump] : undefined;
+    const owned = opts.modules.jump(jump)?.jump;
     if (jump === 'drop') {
       Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true });
     } else if (jump === 'hydro') {
       Object.assign(flags, { introSeen: true, briefingSeen: true });
-    } else if (landing || story) {
-      Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true });
-      if (story) {
-        Object.assign(flags, story.flags);
-        if (story.restart) pendingScenes.push(story.restart);
-        for (const id of typeof story.then === 'string' ? [story.then] : (story.then ?? [])) pendingScenes.push(id);
-      } else {
-        for (const f of WING_ARRIVAL_FLAGS) flags[f] = true;
-        if (freight) {
-          Object.assign(flags, freight.flags);
-          pendingScenes.push('freight_storage_sync');
-        } else {
-          for (const id of WING_DOORS) doorStates.set(id, 'open');
-        }
-      }
+    } else if (owned) {
+      Object.assign(flags, OPENING_PLAYED, owned.flags);
+      pendingScenes.push(...(owned.scenes ?? []), ...(owned.audioScenes ?? []));
+      for (const id of owned.doors ?? []) doorStates.set(id, 'open');
     } else {
       const upto = DEBUG_JUMPS.findIndex(([key]) => key === jump);
       if (upto >= 0) {
@@ -914,6 +784,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // The shared clip library is its own chunk (startup-bundle spec); fetch it alongside every other stage.
     const mocapPromise = loadSharedMocapLibrary();
     mocapPromise.catch(() => undefined); // awaited with the cast assets below; avoids an unhandled rejection if an earlier stage throws
+    // The intro's opening credit cards are the running episode's own (episode-content-folders D4, episode-session-contract D10).
+    const openingCards = openingHeadline(sessionEpisode, loadEpisodeCredits);
     setProgress(0.02, 'Initializing renderer…');
     await yieldFrame();
 
@@ -1151,6 +1023,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // must not reposition the player after the saved checkpoint has restored.
     const restoringStairwell = intent.kind === 'load' && intent.save.level === 'stairwell';
     const entryJump = launch.debug.enabled && !restoringStairwell ? new URLSearchParams(location.search).get('jump') : null;
+    // The episode session modules that apply to this level (episode-session-contract): selected now, wired below.
+    const episodeModules = EpisodeSessionRunner.select(sessionModules, level, launch);
     const savedVisit = intent.kind === 'load' ? intent.save.flags.ud_visit : null;
     const upperJump = entryJump ?? (launch.autoLoad && new URLSearchParams(location.search).has('rifle') ? 'ud_armfight' : null);
     const visit = sessions.upper?.upperVisit(level?.source.id ?? '', launch.debug.enabled, typeof savedVisit === 'string' ? savedVisit : upperJump);
@@ -1175,7 +1049,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const liveDoorStates = (): Map<string, string> => new Map(Object.entries(level?.doorStates() ?? {}));
     if (level) {
       const lvl = level;
-      const levelSolo = lvl.source.rooms.some((r) => r.id === 'freight_hall');
+      const levelSolo = episodeModules.squad() === 'hidden';
       const epManifest = intent.kind === 'newGame' ? episodeManifest(intent.episode ?? DEFAULT_EPISODE) : null;
       const entryAudioState = resolveEntryAudioState(lvl, intent, {
         jump: entryJump,
@@ -1183,6 +1057,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         hasDebugEnemies,
         episodeStartWeapons: epManifest?.startLoadout?.weapons,
         search: location.search,
+        modules: episodeModules,
       });
       const plan = new AudioSamplePlan({
         level: lvl.source,
@@ -1274,7 +1149,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
       bodyStreaming = streaming;
       const jump = entryJump;
-      const startRoom = sessionStartRoom(lvl, intent, jump);
+      const startRoom = sessionStartRoom(lvl, intent, jump, episodeModules);
       const start = streaming.startSet(startRoom);
       if (launch.debug.seq) for (const m of range.scenes.get(launch.debug.seq) ?? []) start.add(m);
       for (const model of visitModels) start.add(model);
@@ -1618,7 +1493,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const collisionWorld = world.playerWorld.colliders instanceof CollisionWorld ? world.playerWorld.colliders : null;
     let pusher: PlayerPusher | null = null;
     let physicsProps: PhysicsProps | null = null;
-    let freightThrows: FreightThrows | null = null;
     let wakeDebris: PhysicsDebrisBackend | null = null;
     if (collisionWorld && physicsFactory) {
       loading.setProgress(0.73, 'Initializing physics world…');
@@ -1639,7 +1513,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (physics.switches.interact) {
         pusher = new PlayerPusher(physicsWorld, DEFAULT_MOTOR.radius);
         if (level) physicsProps = new PhysicsProps(physicsWorld, level, (impact) => {
-          if (!freightThrows?.impact(impact)) void hits.play(impact);
+          if (!episodeModules.propImpact(impact)) void hits.play(impact);
         });
         // A prop a scene throws lands under the scene's own designed crash (ep02-breach-hide-polish D4).
         cleanups.push(events.on('prop:thrown', ({ id }) => hits.duck(id)));
@@ -1657,36 +1531,25 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         level?.setRagdolls({ creature: (rig, root, spec, start) => new CreatureRagdoll(ragdollWorld, rig, root, spec, start) });
       }
     }
-    // Freight storage (ep02-research-wing D5): its encounter runs wherever the level has the hall. A level with the hall is
-    // Episode 2's research wing, where Josh walks alone: the squad stays out of the whole level.
-    let coverView: import('../world/setpieces/synthesisHide.ts').HideView | null = null;
-    const coverStart = new THREE.Vector3();
-    let releaseCover: (() => void) | null = null;
-    if (level?.source.id === 'research_wing') {
-      let breath: ReturnType<AudioEngine['play']> | null = null;
-      const endCover = () => {
-        breath?.stop(0.03);
-        breath = null;
-        releaseCover?.();
-        releaseCover = null;
-        coverView = null;
+    // The episode session modules (episode-session-contract D1, D4): wired here, before the warm-up, so what they add to
+    // the scene is warmed with everything else. Members made later or replaced during play are getters.
+    if (level) {
+      await episodeModules.load();
+      const services: SessionServices = {
+        events, audio, level, camera, player, game, hud, settings, interactions, flashlight, collisionWorld, physicsProps,
+        debugJump: launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null,
+        get input() { return input; },
+        get toasts() { return toasts; },
+        get ambience() { return ambience; },
+        get voicePlayer() { return voicePlayer; },
+        get dialogue() { return dialogue; },
+        get audioStreamer() { return audioStreamer; },
       };
-      cleanups.push(events.on('wing:hide_breath', ({ sound, ...opts }) => {
-        if (!coverView || game.mode !== 'playing') return;
-        breath?.stop(0.03);
-        breath = audio.play(sound, { ...opts, bus: 'voice', reverb: 0.025 });
-      }), events.on('wing:hide_view', (view) => {
-        if (!view) return endCover();
-        if (!coverView) player.eyePosition(coverStart);
-        releaseCover ??= player.control.push(
-          { move: 'locked', look: 'locked', interact: false, weapons: false, flashlight: false }, 'synthesis_cover',
-        );
-        coverView = view;
-      }), endCover);
+      episodeModules.wire(services);
+      cleanups.push(() => episodeModules.dispose());
     }
-    const freightOn = level?.source.rooms.some((r) => r.id === 'freight_hall') ?? false;
-    // Episode 4's Upper Deck (ep04-priya-arm-fight D1): Jay is alone there too.
-    const solo = freightOn || (level?.source.rooms.some((r) => r.id === 'U14') ?? false);
+    // The squad stays out where a module keeps it out, and out of Episode 4's Upper Deck, where Jay is alone (ep04-priya-arm-fight D1).
+    const solo = episodeModules.squad() === 'hidden' || (level?.source.rooms.some((r) => r.id === 'U14') ?? false);
     /** A restart: the cast back where the level has it, and the squad beside the player. */
     const resetCast = (): void => {
       npcs?.reset();
@@ -1700,204 +1563,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // A short reverse angle through the gallery pane keeps the silent sign
     // readable from anywhere in the clearing. The player's feet stay put.
     let galleryInsert: THREE.Vector3 | null = null;
-    let freightCam: { at: THREE.Vector3; lookAt: THREE.Vector3; shake: number; fov: number | null } | null = null;
-    /** A freight cutscene has zoomed the camera (`fov`): it eases back to the player's setting once the scene lets go. */
-    let freightFovOn = false;
-    let releaseFreightCam: (() => void) | null = null;
-    let freightDeathOverlay: HTMLElement | null = null;
-    let stalkerPurrLoop: ReturnType<AudioEngine['loop']> | null = null;
-
-    if (freightOn && level && collisionWorld) {
-      const freightLevel = level;
-      // Freight & Stalker samples stream when freight becomes reachable or active (openspec stream-gameplay-audio).
-      const { FreightThrows } = await import('../world/setpieces/freight/freightThrows.ts');
-      freightThrows = new FreightThrows(freightLevel, collisionWorld, physicsProps, events, interactions, camera);
-
-      let releaseFreightDead: (() => void) | null = null;
-      const hideDeathOverlay = (): void => {
-        if (freightDeathOverlay) {
-          freightDeathOverlay.remove();
-          freightDeathOverlay = null;
-        }
-        if (releaseFreightDead) {
-          releaseFreightDead();
-          releaseFreightDead = null;
-        }
-      };
-
-      const showDeathOverlay = (): void => {
-        hideDeathOverlay();
-        releaseFreightDead = player.control.push(
-          { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: false },
-          'freight_dead',
-        );
-        hud.setFade(0.88, 0.45);
-        const overlay = document.createElement('div');
-        overlay.id = 'freight-death-overlay';
-        overlay.style.cssText =
-          'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(4,9,13,0.82);backdrop-filter:blur(4px);font-family:"Segoe UI",system-ui,sans-serif;color:#eef6fa;';
-        overlay.innerHTML = `
-          <div style="letter-spacing:0.28em;font-size:13px;color:#ff4c3b;text-transform:uppercase;">BIOMONITOR FLATLINE</div>
-          <div style="font-size:38px;font-weight:700;letter-spacing:0.12em;">SIGNAL LOST</div>
-          <div style="font-size:14px;color:#9eb5c2;margin-bottom:10px;">The Stalker tracked your sound in Freight Storage.</div>
-          <div style="display:flex;gap:14px;">
-            <button data-action="restart" style="padding:12px 24px;background:#1e3a46;border:1px solid #42e4f0;color:#eef8fc;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Restart from Checkpoint</button>
-            <button data-action="title" style="padding:12px 22px;background:rgba(20,30,38,0.85);border:1px solid #5c7582;color:#c2d4de;font-size:14px;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">Return to Title</button>
-          </div>
-        `;
-        overlay.querySelector('[data-action="restart"]')?.addEventListener('click', () => {
-          hideDeathOverlay();
-          game.restartFromCheckpoint();
-          input?.requestLock();
-        });
-        overlay.querySelector('[data-action="title"]')?.addEventListener('click', () => {
-          hideDeathOverlay();
-          hud.setFade(0, 0.25);
-          game.showTitle();
-        });
-        document.body.appendChild(overlay);
-        freightDeathOverlay = overlay;
-      };
-
-      const stopIdleLoop = (): void => {
-        stalkerPurrLoop?.stop(0.25);
-        stalkerPurrLoop = null;
-      };
-
-      // Bound retained handles even during an indefinitely long hunt. The oldest transients have ended.
-      const freightVoices: ReturnType<AudioEngine['play']>[] = [];
-      const cancelFreight = (): void => {
-        stopIdleLoop();
-        for (const voice of freightVoices.splice(0)) voice.stop(0.04);
-      };
-      const offFreight = [
-        events.on('freight:cancel', cancelFreight),
-        events.on('freight:sound', (cue) => {
-          if (game.mode !== 'playing' || !audio.hasSound(cue.sound)) return;
-          // The direct sound, then its echo copies off the hall's own walls (ep02-freight-followups D6). A cue with no place
-          // (a station-wide sound) plays at the player. One take for the hit and its copies, and each cue's own distance:
-          // machinery from `FREIGHT_REF_DISTANCES`, the Stalker's `STALKER_REF_DISTANCE`, or the cue's `refDistance`
-          // (ep02-freight-sound-and-escape D4).
-          const takes = audio.variantCount(cue.sound);
-          const variant = takes > 1 ? Math.floor(Math.random() * takes) : undefined;
-          for (const p of freightCuePlays({ ...cue, listener: camera.position, ...(variant !== undefined ? { variant } : {}) })) {
-            if (freightVoices.length >= 96) freightVoices.shift();
-            freightVoices.push(audio.play(cue.sound, {
-              bus: cue.sound.startsWith('freightJosh') ? 'voice' : 'sfx',
-              ...(p.at ? { position: new THREE.Vector3(p.at.x, p.at.y, p.at.z) } : {}),
-              reverb: p.reverb,
-              gain: p.gain,
-              ...(p.cutoff !== undefined ? { cutoff: p.cutoff } : {}),
-              ...(p.delay !== undefined ? { delay: p.delay } : {}),
-              ...(p.refDistance !== undefined ? { refDistance: p.refDistance } : {}),
-              ...(p.variant !== undefined ? { variant: p.variant } : {}),
-              ...(cue.rate !== undefined ? { rate: cue.rate * (p.rateScale ?? 1) } : {}),
-              ...(cue.duration !== undefined ? { duration: cue.duration } : {}),
-              ...(p.occlude !== undefined ? { occlude: p.occlude } : cue.occlude !== undefined ? { occlude: cue.occlude } : {}),
-            }));
-          }
-        }),
-        events.on('freight:power', ({ on }) => {
-          freightLevel.setPower(on ? 'mains' : 'backup');
-        }),
-        events.on('freight:ambience', ({ preset }) => {
-          ambience?.setOverride(preset);
-        }),
-        events.on('freight:stalker_pose', ({ active, at, quiet }) => {
-          if (!active || quiet || game.mode !== 'playing') {
-            if (stalkerPurrLoop) stopIdleLoop();
-            return;
-          }
-          // Only its purr: the wet ooze bed sounded like a leak (ep02-audit-fixes D9).
-          if (!stalkerPurrLoop && audio.hasSound('stalkerIdlePurr')) {
-            stalkerPurrLoop = audio.loop('stalkerIdlePurr', {
-              bus: 'sfx',
-              position: new THREE.Vector3(at.x, at.y + 1.25, at.z),
-              gain: STALKER_PURR_GAIN * 0.5,
-              reverb: 0.88,
-              occlude: false,
-              refDistance: STALKER_REF_DISTANCE,
-            });
-          } else if (stalkerPurrLoop) {
-            stalkerPurrLoop.setPosition?.(at.x, at.y + 1.25, at.z);
-          }
-        }),
-        events.on('freight:camera', (dir) => {
-          // Look only (the cabin reveal, ep02-freight-storage design 16): the player's own view, no movement.
-          if (dir.active && dir.freeLook && !dir.lookAt) {
-            if (!releaseFreightCam) {
-              // The cabin reveal is lit by the catwalk's own lamps: his flashlight goes out and stays out until it ends.
-              if (flashlight.on) {
-                flashlight.on = false;
-                events.emit('player:flashlight', { on: false });
-              }
-              releaseFreightCam = player.control.push(
-                { move: 'locked', look: 'free', weapons: false, interact: false, flashlight: false },
-                'freight_cutscene',
-              );
-            }
-            freightCam = null;
-          } else if (dir.active && dir.lookAt) {
-            if (!releaseFreightCam) {
-              releaseFreightCam = player.control.push(
-                { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: true },
-                'freight_cutscene',
-              );
-            }
-            // No `at`: the camera stays where the player stands (their eye when the scene took it) and only turns.
-            const at = dir.at
-              ? new THREE.Vector3(dir.at.x, dir.at.y, dir.at.z)
-              : freightCam?.at ?? new THREE.Vector3(player.body.x, player.body.y + PLAYER_TUNING.eyeHeight, player.body.z);
-            freightCam = {
-              at,
-              lookAt: new THREE.Vector3(dir.lookAt.x, dir.lookAt.y, dir.lookAt.z),
-              shake: dir.shake ?? 0,
-              fov: dir.fov ?? null,
-            };
-          } else {
-            freightCam = null;
-            if (releaseFreightCam) {
-              releaseFreightCam();
-              releaseFreightCam = null;
-            }
-          }
-        }),
-        events.on('freight:interlock_denied', () => {
-          toasts?.show('Interlock active', 'Restore power & park the hoist first');
-        }),
-        // The shutters are up on the Stalker a metre away: his view jolts back, his aim stays (freight-reveal-startle D3).
-        events.on('freight:startle', () => player.startle()),
-        events.on('freight:catch_finish', () => {
-          stopIdleLoop();
-          if (releaseFreightCam) {
-            releaseFreightCam();
-            releaseFreightCam = null;
-          }
-          freightCam = null;
-          showDeathOverlay();
-        }),
-        events.on('game:restarted', () => {
-          hideDeathOverlay();
-          stopIdleLoop();
-          events.emit('freight:sync', {});
-        }),
-        events.on('level:reset', () => {
-          hideDeathOverlay();
-          stopIdleLoop();
-        }),
-      ];
-      cleanups.push(() => {
-        hideDeathOverlay();
-        cancelFreight();
-        if (releaseFreightCam) {
-          releaseFreightCam();
-          releaseFreightCam = null;
-        }
-        freightCam = null;
-        for (const off of offFreight) off();
-        freightThrows?.dispose();
-      });
-    }
     let maintainStairwellBrace: (() => void) | null = null;
     if (level && level.source.id === 'stairwell') {
       // The death screen is built below with the Conservatory's wiring; the chase's catch reaches it through here.
@@ -2305,7 +1970,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
     }
     const stepPhysics = (dt: number): void => {
-      freightThrows?.update(dt, player.alive && player.control.state.interact && (input!.locked || input!.controllerActive) && input!.wasPressed('fire'), input!.isDown('fire'));
+      episodeModules.physics(dt);
       if (!physicsWorld) return;
       if (pusher) {
         wakeDebris?.wakeNear(player.body, DEFAULT_MOTOR.radius + 0.8);
@@ -2583,7 +2248,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const actNow = () => currentAct(level?.source.acts, game.flags);
     // An unarmed act keeps the gun away the way the Episode 1 holster does (D4); the loadout still carries the pistol.
     const artReview = visit && visit !== 'ud_armfight' && !sessions.upper.storyVisit(visit);
-    const sidearmUp = (): boolean => !artReview && !(visit && interactions.focus?.target.id.startsWith('ud_pull_')) && actNow()?.armed !== false && !freightThrows?.blocksWeapon && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
+    const sidearmUp = (): boolean => !artReview && !(visit && interactions.focus?.target.id.startsWith('ud_pull_')) && actNow()?.armed !== false && episodeModules.sidearm() && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
     viewmodel = new Viewmodel({
       scene,
       camera,
@@ -2867,7 +2532,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         phase: currentStationPhase,
         introOver: commonsOpen,
         // Pause the background director and cut off a notice already playing. Scripted PA lines use say() directly.
-        freeControl: () => freeControl() && !(freightOn && freightOwnsPa(level?.currentRoomId())),
+        freeControl: () => freeControl() && episodeModules.paFree(),
         inCombat: () => guidance?.barks.inCombat ?? false,
         playerRoom: () => level?.roomAt(camera.position)?.data.id ?? null,
         sceneRunning: (room) => sequences?.runningIn(room) ?? false,
@@ -3478,10 +3143,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         audio.loadSamples({ names: ['coldOpenStatic', 'metalKnock', 'floodDoorSlam', 'squadPistolShot', 'signalsPowerUp', 'signalsHaleLock', 'signalsDeadButton'], concurrency: 2 }),
       ]);
     }
-    // A direct Freight start can hit the shutter before idle decoding reaches Josh.
-    if (freightOn && launch.debug.enabled && new URLSearchParams(location.search).get('jump')?.startsWith('freight_')) {
-      await voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('freight_') || l.id.startsWith('pa_freight_')), 3);
-    }
+    await episodeModules.preload();
     if (loadedCreature) {
       scene.add(loadedCreature.root);
       // Its footfalls and knuckle thuds (openspec juggernaut-walk-and-roar D6, D8), heard through the CCTV feed like its roars.
@@ -3545,8 +3207,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       events.on('power:changed', refreshAudio);
       events.on('game:restarted', refreshAudio);
       events.on('level:reset', refreshAudio);
-      events.on('freight:restore' as never, (() => audioStreamer?.promote(FREIGHT_ENCOUNTER_SAMPLES)) as never);
-      events.on('freight:sync' as never, (() => audioStreamer?.promote(FREIGHT_ENCOUNTER_SAMPLES)) as never);
       events.on('chem:operate' as never, (() => audioStreamer?.promote(CHEM_ENCOUNTER_SAMPLES)) as never);
       events.on('stairwell:state' as never, (() => audioStreamer?.promote(STAIRWELL_ENCOUNTER_SAMPLES)) as never);
       events.on('conservatory:state' as never, (() => audioStreamer?.promote(CONSERVATORY_ENCOUNTER_SAMPLES)) as never);
@@ -3833,15 +3493,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           );
         });
       }
-      const landing = jump && level && freightOn ? anchorJump(jump) : null;
-      const story = jump && level && freightOn ? STORY_JUMPS[jump] : undefined;
-      if (jump && level && (landing || story)) {
-        // A freight or wing jump (ep02-research-wing D5, D7): Episode 1's opening counts as played so none of it starts,
-        // the squad is left behind, and a wing jump opens every wing door but the vaults'. Every one of them first clears
-        // Episode 2's story (the arrival has already started on the dock and spawned Hale), then a story jump sets the
-        // flags before its landing, and a wing or freight jump counts the arrival as played (ep02-josh-arrival D7).
-        const freight = FREIGHT_JUMPS[jump];
-        const base: Record<string, boolean> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
+      const owned = jump && level ? episodeModules.jump(jump) : null;
+      if (jump && level && owned) {
+        // A jump an episode session module owns (episode-session-contract; ep02-research-wing D5, D7): Episode 1's opening
+        // counts as played so none of it starts. It first clears the story its table names (the episode's opening may
+        // already have started and spawned someone), then sets the flags before its landing.
+        const { table, jump: to } = owned;
         const off = events.on('game:mode', ({ mode }) => {
           if (mode !== 'playing') return;
           off();
@@ -3849,42 +3506,22 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             setTimeout(() => {
               sequences?.cancelAll();
               hud.setFade(0, 0.4);
-              Object.assign(game.flags, base);
-              delete game.flags['freight_blackout'];
-              delete game.flags['freight_sweep'];
-              delete game.flags['freight_hoist_parked'];
-              delete game.flags['freight_grille_open'];
-              delete game.flags['freight_escaped'];
-              for (const f of WING_STORY_FLAGS) delete game.flags[f];
-              for (const it of WING_ARRIVAL_ITEMS) {
-                delete game.flags[`gave:${it}`];
-                delete game.flags[`held:${it}`];
-                inventory.take(it);
+              Object.assign(game.flags, OPENING_PLAYED);
+              for (const f of table.clearFlags) delete game.flags[f];
+              for (const it of table.takeItems) inventory.take(it);
+              for (const npc of to.despawn ?? []) if (npcs?.has(npc)) void npcs.command('despawn', { npc });
+              Object.assign(game.flags, to.flags);
+              for (const id of to.before ?? []) sequences?.start(id);
+              for (const it of to.items ?? []) inventory.give(it, 'debug');
+              for (const id of to.objectives ?? []) {
+                game.flags[`obj:${id}`] = 'active';
+                events.emit('objective:set', { id });
               }
-              for (const id of WING_OBJECTIVES) delete game.flags[`obj:${id}`];
-              for (const id of WING_DOCUMENTS) delete game.flags[`read:${id}`];
-              if (npcs?.has('hale')) void npcs.command('despawn', { npc: 'hale' });
-              // Heins waits at the comms post only for a story jump in Josh's act that lands before her scene.
-              const heinsWaits = story !== undefined && !story.flags['wing_comms_done'] && !story.flags['act_jay'];
-              if (!heinsWaits && npcs?.has('heins')) void npcs.command('despawn', { npc: 'heins' });
-              if (story) {
-                Object.assign(game.flags, story.flags);
-                if (story.flags['wing_batch47_done'] && !story.flags['act_jay']) sequences?.start('wing_observation_restore');
-                for (const it of story.items ?? []) inventory.give(it, 'debug');
-                for (const id of story.objectives ?? []) {
-                  game.flags[`obj:${id}`] = 'active';
-                  events.emit('objective:set', { id });
-                }
-              } else {
-                for (const f of WING_ARRIVAL_FLAGS) game.flags[f] = true;
-                if (freight) Object.assign(game.flags, freight.flags);
-                else for (const id of WING_DOORS) level!.setDoor(id, 'open');
-              }
-              const at = landing ? level!.anchor(landing) : null;
+              for (const id of to.doors ?? []) level!.setDoor(id, 'open');
+              const at = to.anchor ? level!.anchor(to.anchor) : null;
               if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
-              if (story?.restart) sequences?.start(story.restart);
-              for (const id of typeof story?.then === 'string' ? [story.then] : (story?.then ?? [])) sequences?.start(id);
-              if (freight) events.emit('freight:sync', {});
+              for (const id of to.scenes ?? []) sequences?.start(id);
+              for (const name of to.emit ?? []) events.emit(name as never, {} as never);
               // The flags came after the landing: a creature they hide goes now, as on a load, even if it is in view.
               pacers?.snap();
             }, 200),
@@ -4094,8 +3731,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             updatePrompt();
           }
           if (!input || held) return;
-          if (freightDeathOverlay) {
-            const buttons = Array.from(freightDeathOverlay.querySelectorAll('button'));
+          const overlay = episodeModules.menuButtons();
+          if (overlay) {
+            const buttons = [...overlay];
             if (deathNavigation.read(frame)) {
               const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
               buttons[(index + 1) % buttons.length]?.focus();
@@ -4173,6 +3811,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const npcCamFwd = { x: 0, z: -1 };
     const scoreFeet = { x: 0, y: 0, z: 0 };
     let simTime = 0;
+    /** A module has zoomed the camera (its view's `fov`): it eases back to the player's setting once the module lets go. */
+    let zoomOn = false;
     loop = new Loop({
       update: (dt) => {
         tutorials.update(dt);
@@ -4191,6 +3831,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         // Examining reads the step's presses before the player does (its control layer keeps him still meanwhile).
         if (game.mode === 'playing' && !game.flying) examine.step(examineStepInput());
         if (game.mode === 'playing') upper?.placeOnEntry();
+        if (game.mode === 'playing') episodeModules.beforeGame(dt);
         game.update(dt);
         if (game.mode === 'playing' && !game.flying) {
           transitRide?.update(dt);
@@ -4206,9 +3847,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           pressureLock?.update(dt, player.body);
           maintainStairwellBrace?.();
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
+          episodeModules.afterActors();
           // After the director: it moves and animates held mates, and hides the ones out of range.
           if (solo) hideMates();
           upper?.update(dt);
+          episodeModules.update(dt);
           squad!.syncWeaponLights();
           syncAmbiencePhase();
           overheard!.update(dt);
@@ -4276,56 +3919,19 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             // The body has no crouch: it is hidden from the moment he crouches until his eye is back at full height,
             // so the lowered eye never sits inside it.
             // The bio-synthesizer's close-up takes the camera away from the eye: no body there (ep02-synth-lab D4).
-            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !coverView && !(chemOperate?.active ?? false),
+            shown: game.mode !== 'title' && player.alive && player.atFullHeight && episodeModules.playerBody() && !(chemOperate?.active ?? false),
           });
         }
-        if (coverView && !game.flying) {
-          // Ease from the actual point and stance where Josh found cover.
-          const { at, look, entry } = coverView;
-          player.body.x = THREE.MathUtils.lerp(coverStart.x, at.x, entry);
-          player.body.z = THREE.MathUtils.lerp(coverStart.z, at.z, entry);
-          const eyeY = THREE.MathUtils.lerp(coverStart.y, at.y, entry);
-          const dx = look.x - player.body.x, dz = look.z - player.body.z;
-          const blend = 1 - Math.exp(-5 * entry * sceneDt);
-          const turn = Math.atan2(-dx, -dz) - player.yaw;
-          const maxTurn = 1.4 * sceneDt;
-          player.yaw += THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * blend, -maxTurn, maxTurn);
-          player.pitch += (Math.atan2(look.y - eyeY, Math.hypot(dx, dz)) - player.pitch) * blend;
-          const bob = settings.get().reducedMotion ? null : coverView;
-          const sway = bob?.sway ?? 0;
-          camera.position.set(player.body.x + Math.cos(player.yaw) * sway,
-            eyeY + (bob?.rise ?? 0), player.body.z - Math.sin(player.yaw) * sway);
-          camera.rotation.set(player.pitch, player.yaw, bob?.roll ?? 0);
-        }
-        if (freightCam && !game.flying) {
-          const dx = freightCam.lookAt.x - freightCam.at.x;
-          const dy = freightCam.lookAt.y - freightCam.at.y;
-          const dz = freightCam.lookAt.z - freightCam.at.z;
-          const horiz = Math.hypot(dx, dz);
-          const targetYaw = Math.atan2(-dx, -dz);
-          const targetPitch = Math.max(-1.4, Math.min(1.4, Math.atan2(dy, Math.max(1e-4, horiz))));
-          const blend = Math.min(1, 1 - Math.exp(-8 * Math.max(sceneDt, 1 / 60)));
-          const dyaw = ((targetYaw - player.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-          player.yaw += dyaw * blend;
-          player.pitch += (targetPitch - player.pitch) * blend;
-          player.body.x += (freightCam.at.x - player.body.x) * blend;
-          player.body.z += (freightCam.at.z - player.body.z) * blend;
-          player.body.y += (freightCam.at.y - PLAYER_TUNING.eyeHeight - player.body.y) * blend;
-          const shake = freightCam.shake > 0 && !settings.get().reducedMotion ? freightCam.shake : 0;
-          const jx = shake ? (Math.sin(simTime * 57) * 0.6 + Math.cos(simTime * 91) * 0.4) * shake : 0;
-          const jy = shake ? (Math.cos(simTime * 63) * 0.6 + Math.sin(simTime * 83) * 0.4) * shake : 0;
-          camera.position.set(player.body.x + jx, player.body.y + PLAYER_TUNING.eyeHeight + jy, player.body.z);
-          camera.rotation.set(player.pitch + jy * 0.8, player.yaw + jx * 0.8, jx * 0.6);
-        }
+        const moduleView = episodeModules.view({ dt: sceneDt, time: simTime, flying: game.flying });
         // A cutscene's zoom eases in, and back out to the player's setting after it (never a snap).
-        const fovWant = freightCam && !game.flying && freightCam.fov !== null ? freightCam.fov : settings.get().fov;
-        if (fovWant !== settings.get().fov) freightFovOn = true;
-        if (freightFovOn) {
+        const fovWant = moduleView.fov ?? settings.get().fov;
+        if (fovWant !== settings.get().fov) zoomOn = true;
+        if (zoomOn) {
           const k = Math.min(1, 1 - Math.exp(-2.2 * Math.max(sceneDt, 1 / 60)));
           camera.fov += (fovWant - camera.fov) * k;
           if (fovWant === settings.get().fov && Math.abs(camera.fov - fovWant) < 0.05) {
             camera.fov = fovWant;
-            freightFovOn = false;
+            zoomOn = false;
           }
           camera.updateProjectionMatrix();
         }
@@ -4456,6 +4062,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     () => settings.get().frameRateCap,
     );
 
+    const headline = await openingCards;
     const gameHost = createGameHost({
       saves,
       events,
@@ -4486,7 +4093,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }),
         sceneTimers,
         events,
-        episodeCredits.headline,
+        headline,
       )),
       // The running episode's title card (add-episode-select D8): it waits for control and for any fight to end.
       episodeCard: {
@@ -4728,6 +4335,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           seq: null,
           hasDebugEnemies,
           search: location.search,
+          modules: episodeModules,
         });
         await audioStreamer.prepareImmediate(nextState);
       },

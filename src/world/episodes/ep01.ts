@@ -42,3 +42,4 @@ export const pieces = [
 ];
 export const scenes = [labBFloor, r06CeilingClaw];
 export const sessions = {};
+export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];
