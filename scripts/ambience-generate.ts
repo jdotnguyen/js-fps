@@ -3072,6 +3072,19 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     mono: true,
   },
   {
+    id: 'stairSpanSnap',
+    file: 'oneshot-stair-span-snap.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.8,
+    prompt:
+      'A single startlingly loud sharp SNAP of a heavy steel stair bracket shearing under load, immediately followed by a sustained low tortured metallic creak of bending steel, groaning and rattling to a stop. Close dry industrial foley, instant attack, no voices, no music.',
+    trim: { startThresholdDb: -40, maxSeconds: 2.4, fadeOut: 0.24 },
+    compress: true,
+    mono: true,
+  },
+  {
     id: 'stairDebrisCrumble1',
     file: 'oneshot-stair-debris-crumble-1.mp3',
     category: 'oneshot',

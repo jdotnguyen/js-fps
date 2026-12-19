@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { checkCreaturePoses, type CreatureDef, type CreaturePoseFile, type Role } from '../../data/types/creatures.ts';
 import { clampRotation, compileLimit, limitUse, swingTwist, type CompiledLimit } from './limits.ts';
-import { LimbSolver, type LimbSide } from './limbIk.ts';
+import { LimbSolver, type LimbSide, type LimbTargetOptions } from './limbIk.ts';
 import { LookAt } from './lookAt.ts';
 import { RollRig, SpringChains } from './secondary.ts';
 
@@ -63,6 +63,7 @@ export class CreatureRig {
   private targetName: string | null = null;
   private blendTime = 0;
   private blendDuration = 0;
+  private viaNeutral: RigJoint | undefined;
   private readonly face = { jaw: 0, tongueExtend: 0, tongueCurl: 0 };
   /** Per-joint adjustments on top of the base and face poses, before IK (the sandbox's chain rotation; later, motion layers). */
   private readonly adjust = new Map<RigJoint, THREE.Quaternion>();
@@ -173,13 +174,15 @@ export class CreatureRig {
     return { name: this.targetName, progress: this.blendDuration > 0 ? Math.min(1, this.blendTime / this.blendDuration) : 1 };
   }
 
-  /** Blend the base pose into a named pose (null: neutral) over `seconds`, starting from wherever it is now. */
-  setPose(name: string | null, seconds = 0): void {
+  /** Blend from the current pose. For a joint whose short arc would cross
+   * the back of its swing cone, use neutral as a spherical control point. */
+  setPose(name: string | null, seconds = 0, viaNeutral?: RigJoint): void {
     const pose = name === null ? new Map<RigJoint, Delta>() : this.poses.get(name);
     if (!pose) throw new Error(`unknown pose "${name}"`);
     const from = new Map<RigJoint, Delta>();
     for (const j of this.joints) from.set(j, this.baseDelta(j, identity()));
     this.from = from;
+    this.viaNeutral = viaNeutral;
     this.target = pose;
     this.targetName = name;
     this.blendTime = 0;
@@ -238,7 +241,7 @@ export class CreatureRig {
   }
 
   /** IK target for a hand (its root) or a foot (its sole contact point), in world metres; null releases it. */
-  setLimbTarget(side: LimbSide, target: THREE.Vector3 | null, options: { pole?: THREE.Vector3; groundNormal?: THREE.Vector3 } = {}): void {
+  setLimbTarget(side: LimbSide, target: THREE.Vector3 | null, options: LimbTargetOptions = {}): void {
     this.limbs[side].setTarget(target, options);
   }
 
@@ -251,9 +254,9 @@ export class CreatureRig {
     return this.limbs[side];
   }
 
-  /** World point for the head and eyes to look at; null releases it. */
-  setLookTarget(target: THREE.Vector3 | null): void {
-    this.look.setTarget(target);
+  /** Aim at a world point, optionally with a particular head-local axis. Null releases it. */
+  setLookTarget(target: THREE.Vector3 | null, headAxis?: THREE.Vector3): void {
+    this.look.setTarget(target, headAxis);
   }
 
   /** How much the look-at wins over the pose (0..1); a roar lowers it so its head movement shows. */
@@ -353,7 +356,11 @@ export class CreatureRig {
     const k = this.blendDuration > 0 ? smooth(Math.min(1, this.blendTime / this.blendDuration)) : 1;
     const a = from ?? IDENTITY;
     const b = this.target ? (to ?? IDENTITY) : a;
-    out.q.copy(a.q).slerp(b.q, k);
+    if (j === this.viaNeutral && k < 1) {
+      out.q.copy(a.q).slerp(IDENTITY.q, k).slerp(_q.copy(IDENTITY.q).slerp(b.q, k), k);
+    } else {
+      out.q.copy(a.q).slerp(b.q, k);
+    }
     out.t.copy(a.t).lerp(b.t, k);
     out.s.copy(a.s).lerp(b.s, k);
     return out;

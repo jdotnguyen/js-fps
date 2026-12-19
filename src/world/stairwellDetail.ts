@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { slab } from './kit/shapes.ts';
+import { lathe, slab } from './kit/shapes.ts';
 import { dressWear, weatherPaint } from './stairwellWear.ts';
 
 type Texture = (w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) => THREE.Texture;
@@ -48,7 +48,7 @@ export function lobbyPaint(texture: Texture, own: Own) {
     }));
   }
   return {
-    enamel: paint(0x78998d, 0.42), ivory: paint(0xc4bdb0, 0.56),
+    enamel: paint(0x81a698, 0.37), ivory: paint(0xc4bdb0, 0.49),
     blue: paint(0x307378, 0.61), rail: paint(0xffaf26, 0.39),
   };
 }
@@ -56,6 +56,7 @@ export function lobbyPaint(texture: Texture, own: Own) {
 /** Deck 1 service runs and finish layers. Keep moving parts out of the static batches. */
 export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: ReturnType<typeof lobbyPaint> & {
   steel: THREE.Material; dark: THREE.Material; grate: THREE.Material; own: Own; texture: Texture;
+  circuit: THREE.MeshStandardMaterial[];
 }) {
   dressWear(root, leaf, m);
   const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -68,9 +69,30 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
   }
   function rod(mat: THREE.Material, x: number, y: number, z: number, r: number, len: number, axis: 'x' | 'y' | 'z') {
     const geo = new THREE.CylinderGeometry(r, r, len, r > 0.07 ? 20 : 8);
+    // Preserve the scale of paint chips right along the service headers.
+    if (len > 1) {
+      const uv = geo.getAttribute('uv');
+      for (let i = 0; i < 2 * (geo.parameters.radialSegments + 1); i++) {
+        uv.setXY(i, uv.getX(i) * Math.PI * 2 * r, uv.getY(i) * len);
+      }
+    }
     if (axis === 'z') geo.rotateX(Math.PI / 2);
     if (axis === 'x') geo.rotateZ(Math.PI / 2);
     put(mat, geo, x, y, z);
+  }
+
+  // The relief and gasket share the moving door's local origin, even as the door lands face up.
+  for (const [r, offset, mat] of [[0.026, 0.099, m.dark], [0.014, 0.122, m.steel]] as const) {
+    const radius = 0.145;
+    for (const side of [-1, 1]) {
+      rod(mat, offset, 1.25, side * 0.756, r, 1.99, 'y');
+      rod(mat, offset, 1.25 + side * 1.14, 0, r, 1.222, 'z');
+      for (const end of [-1, 1]) {
+        const angle = Math.atan2(end, side) - Math.PI / 4;
+        put(mat, new THREE.TorusGeometry(radius, r, 6, 8, Math.PI / 2).rotateZ(angle).rotateY(-Math.PI / 2),
+          offset, 1.25 + end * 0.995, side * 0.611);
+      }
+    }
   }
   function flush(target: THREE.Group) {
     for (const [mat, batch] of parts) {
@@ -97,14 +119,16 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
 
   // Plant identification band and plates across the lift and pressure walls.
   box(m.blue, 0, 2.51, -5.976, 12, 0.74, 0.034);
-  box(m.blue, -5.976, 2.51, 2, 0.034, 0.74, 16);
+  // Split the wall's paint and framing at the hatch. Its opening must stay clear after the breach.
+  box(m.blue, -5.976, 2.51, -4.37, 0.034, 0.74, 3.26);
+  box(m.blue, -5.976, 2.51, 4.77, 0.034, 0.74, 10.46);
   box(m.blue, 0, 2.51, 9.974, 12, 0.74, 0.034);
   for (let i = -4; i <= 4; i += 2) {
     box(m.steel, i, 2.02, -5.951, 0.038, 3.98, 0.033);
     for (let j = 0; j < 8; j++) rod(m.dark, i, 0.39 + j * 0.47, -5.928, 0.012, 0.02, 'z');
   }
   for (let z = -4; z <= 8; z += 2) {
-    box(m.steel, -5.949, 1.95, z, 0.04, 3.9, 0.055);
+    if (z !== -2) box(m.steel, -5.949, 1.95, z, 0.04, 3.9, 0.055);
     box(m.dark, -5.69, 3.22, z, 0.61, 0.09, 0.09);
     box(m.steel, -5.93, 3.18, z, 0.09, 0.43, 0.21);
   }
@@ -161,10 +185,27 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
       }
     }
   }
+  // Bolted supply main above the first steps, with smaller copper lines at the turn.
+  const copper = m.own(new THREE.MeshStandardMaterial({
+    color: 0xc4693b, map: m.ivory.map, metalness: 0.53, roughness: 0.32,
+  }));
+  rod(m.ivory, 3.38, 3.43, -5.64, 0.218, 5.24, 'x');
+  for (const x of [1.36, 3.42, 5.38]) {
+    rod(m.dark, x, 3.43, -5.64, 0.27, 0.06, 'x');
+    for (const side of [-1, 1]) rod(m.ivory, x + side * 0.047, 3.43, -5.64, 0.268, 0.043, 'x');
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      rod(m.steel, x, 3.43 + 0.246 * Math.cos(a), -5.64 + 0.246 * Math.sin(a), 0.017, 0.17, 'x');
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    rod(copper, -5.895, 2.95 + i * 0.078, 2, 0.025, 16, 'z');
+    rod(copper, 3.38, 2.89 + i * 0.078, -5.848, 0.025, 5.24, 'x');
+  }
+  for (const x of [1.08, 2.63, 4.31, 5.51]) box(m.dark, x, 2.968, -5.84, 0.052, 0.305, 0.059);
   for (let i = 0; i < 4; i++) {
-    rod(m.dark, -5.895, 2.93 + i * 0.057, 2, 0.022, 16, 'z');
     rod(m.steel, -0.59 + i * 0.07, 2.85, -5.87, 0.021, 1.78, 'y');
-    rod(m.dark, -2.82, 3.74 + i * 0.058, -5.876, 0.023, 5.75, 'x');
+    rod(copper, -2.82, 3.74 + i * 0.058, -5.876, 0.023, 5.75, 'x');
   }
   for (let z = -5; z < 10; z += 1.5) box(m.steel, -5.863, 3.022, z, 0.044, 0.26, 0.055);
   for (const [x, z] of [[-5.49, -5.42], [-5.75, -5.68]] as const) {
@@ -181,6 +222,24 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
     for (const z of [-4, 0, 4, 8]) box(m.dark, x, 3.64, z, 0.09, 0.44, 0.09);
   }
   for (let z = -5.7; z < 10; z += 1.3) box(m.dark, -3.83, 3.585, z, 1.8, 0.104, 0.074);
+
+  // Support the two full-height shaft mains where they terminate above the desk.
+  // The outer one overhangs the tray, so carry both on a saddle fixed to the west wall.
+  for (const z of [-4.84, -3.46]) {
+    box(m.dark, -4.95, 3.7, z, 2.1, 0.142, 0.086);
+    box(m.steel, -5.88, 3.64, z, 0.21, 0.41, 0.181);
+    put(m.dark, slab(1.13, 0.075, 0.077).rotateZ(0.32), -5.35, 3.485, z);
+  }
+  box(m.steel, -4.75, 3.784, -4.15, 1.17, 0.061, 1.52);
+  for (const [x, z, radius] of [[-4.52, -4.36, 0.32], [-4.96, -3.84, 0.2]] as const) {
+    rod(m.ivory, x, 3.911, z, radius + 0.008, 0.212, 'y');
+    rod(m.dark, x, 3.876, z, radius + 0.05, 0.066, 'y');
+    for (const y of [3.831, 3.921]) rod(m.ivory, x, y, z, radius + 0.068, 0.043, 'y');
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      rod(m.steel, x + (radius + 0.038) * Math.cos(a), 3.887, z + (radius + 0.038) * Math.sin(a), 0.021, 0.152, 'y');
+    }
+  }
 
   // Drain, divider paint and the brushed lift casing.
   for (const x of [0.55, 0.83]) box(m.steel, x, 0.005, 2, 0.035, 0.01, 16);
@@ -203,9 +262,32 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
 
   // Recessed relays, bus wires and a caged incandescent over the breaker row.
   const glow = m.own(new THREE.MeshStandardMaterial({ color: 0xffd594, emissive: 0xff9b30, emissiveIntensity: 2.3 }));
-  const lens = m.own(new THREE.MeshStandardMaterial({ color: 0xf4ffff, emissive: 0xccecff, emissiveIntensity: 1.4 }));
+  const lens = m.own(new THREE.MeshStandardMaterial({ color: 0x779698, emissive: 0x94e2eb, emissiveIntensity: 1.35 }));
+  m.circuit.push(glow, lens);
+  // Caged marine work lights with a bolted shoe and a cast iron rain cap.
+  for (const [x, y, z, west] of [[-5.73, 2.44, -3.38, true], [-5.73, 2.44, 1.29, true], [1.17, 2.4, -5.73, false]] as const) {
+    const mount = (mat: THREE.Material, geo: THREE.BufferGeometry, dx: number, dy: number, dz: number) => {
+      geo.translate(dx, dy, dz);
+      if (west) geo.rotateY(Math.PI / 2);
+      put(mat, geo, x, y, z);
+    };
+    mount(m.dark, slab(0.23, 0.45, 0.072), 0, 0, -0.203);
+    mount(m.steel, slab(0.111, 0.09, 0.208), 0, 0.142, -0.114);
+    mount(m.dark, lathe([[0.16, 0.115], [0.16, 0.134], [0.113, 0.158], [0.082, 0.212], [0, 0.212]], 16), 0, 0, 0);
+    mount(lens, lathe([[0, -0.165], [0.054, -0.154], [0.084, -0.116], [0.088, -0.06], [0.088, 0.125]], 16), 0, 0, 0);
+    for (const dy of [0.093, -0.082]) mount(m.dark, new THREE.TorusGeometry(0.113, 0.009, 5, 16).rotateX(Math.PI / 2), 0, dy, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 4;
+      mount(m.dark, new THREE.TorusGeometry(0.11, 0.008, 5, 10, Math.PI).rotateZ(Math.PI).rotateY(a), 0, -0.08, 0);
+      for (const sign of [-1, 1]) mount(m.dark, new THREE.CylinderGeometry(0.008, 0.008, 0.205, 5),
+        sign * Math.cos(a) * 0.11, 0.02, -sign * Math.sin(a) * 0.11);
+    }
+  }
   box(lens, -2, 3.465, -5.493, 1.17, 0.057, 0.04);
-  box(glow, -2, 2.66, -5.596, 0.109, 0.034, 0.014);
+  box(glow, -2, 2.66, -5.596, 0.243, 0.049, 0.014);
+  // Recessed amber service strip illuminates the whole width of the open panel.
+  box(m.dark, -0.31, 1.962, -5.751, 0.68, 0.067, 0.238);
+  box(glow, -0.31, 1.919, -5.673, 0.525, 0.026, 0.041);
   rod(glow, -0.315, 1.849, -5.665, 0.039, 0.128, 'y');
   for (const y of [1.776, 1.918]) rod(m.steel, -0.315, y, -5.665, 0.059, 0.026, 'y');
   for (const x of [-0.371, -0.26]) rod(m.dark, x, 1.85, -5.64, 0.008, 0.15, 'y');
@@ -246,28 +328,28 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
   // Broken sheen on the worn concrete between the drain and lift. Each damp patch
   // reflects the actual lamps through a mottled roughness mask.
   const damp = m.texture(1024, 1024, (ctx) => {
-    ctx.fillStyle = '#929493';
+    ctx.fillStyle = '#8f9390';
     ctx.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 3100; i++) {
       const x = random() * 1024, y = random() * 1024;
       const r = 4 + random() ** 4 * 86;
       const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-      gradient.addColorStop(0, i % 2 === 0 ? '#21282ec7' : '#fff9e8a0');
+      gradient.addColorStop(0, i % 2 === 0 ? '#162531cf' : '#fcf8ea9b');
       gradient.addColorStop(1, '#6d726c00');
       ctx.fillStyle = gradient;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    for (let i = 0; i < 29000; i++) {
-      ctx.fillStyle = i % 2 ? '#111c2440' : '#dadbd334';
-      ctx.fillRect(random() * 1024, random() * 1024, 1 + random() * 9, 1 + random() * 2);
+    for (let i = 0; i < 38000; i++) {
+      ctx.fillStyle = i % 2 ? '#111c245a' : '#dadbd359';
+      ctx.fillRect(random() * 1024, random() * 1024, 1 + random() * 6, 1 + random() * 2);
     }
   });
   damp.wrapS = damp.wrapT = THREE.RepeatWrapping;
   damp.repeat.set(3, 4);
   damp.anisotropy = 8;
   const sheen = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), m.own(new THREE.MeshStandardMaterial({
-    color: 0x838986, map: damp, roughnessMap: damp, roughness: 0.46, metalness: 0.19,
-    bumpMap: damp, bumpScale: 0.002, transparent: true, opacity: 0.38, depthWrite: false,
+    color: 0x657176, map: damp, roughnessMap: damp, roughness: 0.39, metalness: 0.22,
+    bumpMap: damp, bumpScale: 0.006, transparent: true, opacity: 0.56, depthWrite: false,
   })));
   sheen.rotation.x = -Math.PI / 2;
   sheen.position.set(0, 0.004, 2);
@@ -278,23 +360,35 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
   // the same roughness variation as the floor. Only the gloss follows the eye.
   const spill = m.texture(512, 512, (ctx) => {
     const falloff = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-    falloff.addColorStop(0, '#ffffffc0');
-    falloff.addColorStop(0.32, '#ffffff49');
+    falloff.addColorStop(0, '#ffffffed');
+    falloff.addColorStop(0.15, '#ffffff81');
+    falloff.addColorStop(0.52, '#ffffff24');
     falloff.addColorStop(1, '#ffffff00');
     ctx.fillStyle = falloff;
     ctx.fillRect(0, 0, 512, 512);
     ctx.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 3200; i++) {
-      ctx.fillStyle = i % 2 ? '#00000075' : '#00000028';
-      ctx.fillRect(random() * 512, random() * 512, 4 + random() * 65, 1 + random() * 4);
+    for (let i = 0; i < 7000; i++) {
+      ctx.fillStyle = i % 2 ? '#000000cd' : '#00000046';
+      ctx.fillRect(random() * 512, random() * 512, 5 + random() * 40, 1 + random() * 2);
     }
   });
-  for (const [x, z, w, h, color] of [
-    [-4.47, 1.96, 1.52, 4.85, 0xffbb70], [-2, -1.95, 1.91, 7.63, 0xc4e6fa], [-0.44, -3.23, 1.06, 4.6, 0xff972b], [-4.3, -4.12, 1, 2.21, 0x7fc8af],
+  // Black metal contributes only the emissive lobe. The reflections vanish with the power.
+  const reflected = (map: THREE.Texture, color: number, opacity: number) => {
+    const mat = m.own(new THREE.MeshStandardMaterial({
+      map, color: 0, metalness: 1, emissive: color, transparent: true,
+      blending: THREE.AdditiveBlending, opacity, depthWrite: false,
+    }));
+    m.circuit.push(mat);
+    return mat;
+  };
+  const amber = reflected(spill, 0xff912d, 0.71);
+  const cool = reflected(spill, 0x88e2ee, 0.52);
+  for (const [x, z, w, h, mat] of [
+    [-4.47, 1.96, 1.12, 4.85, amber], [-2, -1.95, 1.29, 7.63, amber],
+    [-0.37, -3.23, 0.78, 4.6, amber], [-4.3, -3.05, 0.84, 4.2, cool],
+    [-4.95, -1.98, 0.66, 3.01, cool], [1.14, -3.65, 0.59, 3.7, cool],
   ] as const) {
-    const bounce = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m.own(new THREE.MeshBasicMaterial({
-      map: spill, color, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.52, depthWrite: false,
-    })));
+    const bounce = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     bounce.rotation.x = -Math.PI / 2;
     bounce.position.set(x, 0.009, z);
     bounce.renderOrder = 1;
@@ -318,9 +412,7 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
       ctx.fillRect(random() * 256, 0, 0.5 + random(), 256);
     }
   });
-  const glint = m.own(new THREE.MeshBasicMaterial({
-    map: streak, transparent: true, blending: THREE.AdditiveBlending, opacity: 0.56, depthWrite: false,
-  }));
+  const glint = reflected(streak, 0xffad54, 0.56);
   for (const x of [-2.515, -1.485]) {
     const band = new THREE.Mesh(new THREE.PlaneGeometry(1.005, 1.29), glint);
     band.position.set(x, 1.49, -5.736);

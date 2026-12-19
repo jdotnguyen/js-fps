@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shaftBatch } from './stairwellShaft.ts';
 import { slab } from './kit/shapes.ts';
 import type { lobbyPaint } from './stairwellDetail.ts';
 
@@ -11,8 +11,16 @@ export function descentSteel(texture: Texture, own: Own): THREE.MeshStandardMate
   const map = texture(1024, 1024, (c) => {
     let seed = 811;
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    c.fillStyle = '#798887';
+    c.fillStyle = '#c4beaf';
     c.fillRect(0, 0, 1024, 1024);
+    c.fillStyle = '#285e63';
+    c.fillRect(0, 236, 1024, 448);
+    // Masked stripe chipped back to the primer, particularly along the two edges.
+    for (let i = 0; i < 760; i++) {
+      const x = rand() * 1024, y = (i % 2 ? 236 : 684) + (rand() - 0.5) * 16;
+      c.fillStyle = i % 4 ? '#decbaa99' : '#723a20aa';
+      c.fillRect(x, y, 1 + rand() ** 3 * 16, 1 + rand() * 5);
+    }
     for (let i = 0; i < 650; i++) {
       const x = rand() * 1024, y = rand() * 1024, r = 16 + rand() * 85;
       const wash = c.createRadialGradient(x, y, 0, x, y, r);
@@ -32,7 +40,7 @@ export function descentSteel(texture: Texture, own: Own): THREE.MeshStandardMate
         for (let i = 0; i < 7; i++) {
           const y = 26 + i * 162;
           for (let n = 0; n < 15; n++) {
-            c.fillStyle = n % 3 ? '#582c1219' : '#28211e1f';
+            c.fillStyle = n % 3 ? '#87391036' : '#28211e29';
             c.fillRect(x + dx + rand() * 14 - 8, y, 1 + rand() * 3, 9 + rand() ** 3 * 115);
           }
           c.fillStyle = '#242726';
@@ -57,10 +65,11 @@ export function descentSteel(texture: Texture, own: Own): THREE.MeshStandardMate
 
 /** Middle courses only. No collision, no additional lights. The original circuit owns every glass diffuser. */
 export function dressDescent(root: THREE.Group, steel: THREE.MeshStandardMaterial, dark: THREE.Material,
-  rail: THREE.MeshStandardMaterial, glass: THREE.MeshStandardMaterial[], texture: Texture, own: Own): void {
+  rail: THREE.MeshStandardMaterial, glass: THREE.MeshStandardMaterial[], texture: Texture, own: Own) {
   const amber = own(rail.clone());
-  amber.color.setHex(0xec7627);
-  amber.roughness = 0.51;
+  amber.color.setHex(0xb65e32);
+  amber.roughness = 0.36;
+  amber.metalness = 0.56;
   const atlas = texture(1024, 1536, (c) => {
     c.fillStyle = '#ffb540';
     c.font = '900 346px Arial';
@@ -116,21 +125,48 @@ export function dressDescent(root: THREE.Group, steel: THREE.MeshStandardMateria
       for (const i of [-1, 0, 1]) upright(steel, x + dx * i, y, z + dz * i, 0.062, 0.13);
     }
   }
-  box(steel, 1.034, 18, -2.68, 0.21, 28, 1.18);
+  // The distant floors fall outside the shadow/fill pools. Leave a soft pool
+  // on the enamel beside each live lamp so those floors still read at range.
+  const wash = own(new THREE.MeshBasicMaterial({
+    map: texture(128, 128, c => {
+      const grad = c.createRadialGradient(64, 72, 0, 64, 64, 64);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.25, '#ffffff80');
+      grad.addColorStop(0.7, '#ffffff16');
+      grad.addColorStop(1, '#ffffff00');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, 128, 128);
+    }),
+    color: 0x70c6d9, transparent: true, opacity: 0.28, vertexColors: true,
+    fog: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  const levels = new Float32Array(glass.length).fill(-1);
+  const spill = (x: number, y: number, z: number, yaw: number) => {
+    const plane = new THREE.PlaneGeometry(2.45, 3.08);
+    plane.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 3));
+    add(wash, plane.rotateY(yaw).translate(x, y - 0.44, z));
+  };
   for (let n = 0; n < glass.length; n++) {
     const base = 4 + n * 4;
     const lens = glass[n]!;
     // From the last steps, the turn past the riser, and the lift bridge respectively.
     stamp(n, 4.46, base + 1.34, -5.992, 0, 2.53);
-    stamp(n, 1.15, base + 1.72, -2.68, east, 1.22);
+    // Leave air above and below each number for the view across the shaft.
+    box(steel, 1.034, base + 1.74, -2.68, 0.21, 0.97, 1.18);
+    stamp(n, 1.15, base + 1.74, -2.68, east, 1.22);
     stamp(n, -5.99, base + 1.34, -2.55, east, 2.99);
+    box(dark, 1.02, base + 2.6, -2.68, 0.21, 0.18, 1.18);
     lamp(lens, 1.139, base + 2.62, -2.68, east);
     lamp(lens, 4.46, base + 2.76, -5.997, 0);
     lamp(lens, -5.997, base + 2.76, -2.55, east);
     lamp(lens, 5.997, base + 3.77, 0.84, -east);
     lamp(lens, 2.42, base + 3.55, 5.997, Math.PI);
+    spill(4.46, base + 2.76, -5.96, 0);
+    spill(-5.96, base + 2.76, -2.55, east);
+    spill(5.96, base + 3.77, 0.84, -east);
+    spill(2.42, base + 3.55, 5.96, Math.PI);
     // Angle straps and bolted stringer plates at the landing. The outer flights remain free to shear.
-    for (const y of [base + 0.13, base + 2.17, base + 3.79]) {
+    for (const y of [base + 1.28, base + 2.2, base + 3.79]) {
       box(dark, 1.044, y, -2.68, 0.229, 0.084, 1.204);
       for (const z of [-3.16, -2.2]) box(steel, 1.17, y, z, 0.036, 0.049, 0.049);
     }
@@ -144,10 +180,24 @@ export function dressDescent(root: THREE.Group, steel: THREE.MeshStandardMateria
       }
     }
   }
+  let tints: THREE.BufferAttribute;
   for (const [material, parts] of batches) {
-    const mesh = new THREE.Mesh(mergeGeometries(parts), material);
-    mesh.receiveShadow = true;
+    const mesh = shaftBatch(parts, material);
+    if (material === wash) {
+      tints = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+      mesh.userData.noShadow = true;
+    } else mesh.receiveShadow = true;
     root.add(mesh);
     for (const part of parts) part.dispose();
   }
+  return () => {
+    const stride = tints.array.length / glass.length;
+    for (let i = 0; i < glass.length; i++) {
+      const power = Math.fround(glass[i]!.emissiveIntensity);
+      if (levels[i] === power) continue;
+      levels[i] = power;
+      tints.array.fill(power, i * stride, (i + 1) * stride);
+      tints.needsUpdate = true;
+    }
+  };
 }

@@ -126,6 +126,8 @@ export interface SetPieceEnemy {
 export interface SetPieceActors {
   /** The motor position, unaffected by eye height, head bob or a scripted camera. */
   playerFeet?(): Readonly<P3>;
+  /** The player's current eye height, including crouch, independent of camera effects. */
+  playerEye?(out: THREE.Vector3): THREE.Vector3;
   /** Where a named NPC or squadmate (`giles`) stands, or null when there is none. */
   feet(id: string): P3 | null;
 }

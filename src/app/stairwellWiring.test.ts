@@ -122,9 +122,31 @@ test('Giles keeps both rail contacts through squad updates and drops the lean ev
   assert.equal(body.aimTarget, null);
 });
 
-test('the collapse shot locks and releases through onCollapseFrame, and the ring muffles everything but speech', () => {
+test('the shaft echo keeps the landing strike and its audible range without changing other rack hits', () => {
   const events = new EventBus();
-  const frames: Array<string | null> = [];
+  const plays: NonNullable<Parameters<StairwellAudioTarget['play']>[1]>[] = [];
+  const audio: StairwellAudioTarget = {
+    hasSound: () => true,
+    play: (_, opts) => { if (opts) plays.push(opts); },
+  };
+  const dispose = wireStairwellChase({ events, audio, isPlaying: () => true, reducedFlashing: () => false });
+  const hit = { sound: 'stalkerHitMetalRack', at: { x: 4.2, y: 15, z: 0 } } as const;
+  events.emit('stairwell:sound', { ...hit, variant: 0, refDistance: 19 });
+  assert.ok(plays.some((play) => !play.delay));
+  assert.ok(plays.some((play) => (play.delay ?? 0) > 0));
+  for (const play of plays) {
+    assert.equal(play.variant, 0);
+    assert.equal(play.refDistance, 19);
+  }
+  plays.length = 0;
+  events.emit('stairwell:sound', hit);
+  assert.equal(plays[0]!.variant, undefined);
+  assert.ok(plays[0]!.refDistance! < 19);
+  dispose();
+});
+
+test('the collapse ring muffles everything but speech only while playing', () => {
+  const events = new EventBus();
   const muffles: Array<[number | undefined, number | undefined]> = [];
   const audio: StairwellAudioTarget = {
     hasSound: () => true,
@@ -139,18 +161,12 @@ test('the collapse shot locks and releases through onCollapseFrame, and the ring
     audio,
     isPlaying: () => playing,
     reducedFlashing: () => false,
-    onCollapseFrame: (t) => frames.push(t ? `${t.x},${t.y},${t.z}` : null),
   });
-  events.emit('stairwell:collapse_frame', { active: true, target: { x: 4.8, y: 29.4, z: 0 } });
   events.emit('stairwell:ring', { seconds: 2 });
-  events.emit('stairwell:collapse_frame', { active: false });
-  assert.deepEqual(frames, ['4.8,29.4,0', null]);
   assert.deepEqual(muffles, [[2, COLLAPSE_RING_CUTOFF]]);
-  // Out of play (paused, a menu) no lock is taken, but a release always goes through.
   playing = false;
-  events.emit('stairwell:collapse_frame', { active: true, target: { x: 0, y: 0, z: 0 } });
-  events.emit('stairwell:collapse_frame', { active: false });
-  assert.deepEqual(frames, ['4.8,29.4,0', null, null]);
+  events.emit('stairwell:ring', { seconds: 2 });
+  assert.deepEqual(muffles, [[2, COLLAPSE_RING_CUTOFF]]);
   dispose();
 });
 
@@ -194,6 +210,12 @@ test("Deck 1's alarm, the rumble and the chase's music start and stop with the c
   events.emit('stairwell:music', { cue: 'aftermath', cut: true });
   assert.equal(live('stairwellChaseMusic').length, 0, 'cut as the flight falls');
   assert.equal(live('stairwellAftermathDrone').length, 1);
+  const drone = live('stairwellAftermathDrone')[0]!;
+  const initial = drone.gains[0]!;
+  events.emit('stairwell:ring', { seconds: 2 });
+  assert.ok(drone.gains.at(-1)! < initial, 'the low drone drops under the ringing');
+  events.emit('stairwell:bark', { deck: 9, id: 'chase_giles_03' });
+  assert.equal(drone.gains.at(-1), initial, 'the same loop returns with Giles even without a voice handler');
   events.emit('stairwell:music', { cue: 'stop', cut: true });
   assert.equal(live('stairwellAftermathDrone').length, 0);
 

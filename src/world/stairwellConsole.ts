@@ -203,6 +203,13 @@ export function buildStairwellConsole(root: THREE.Object3D, m: ConsoleFinishes):
     box(m.steel, side * 0.075, 0.6, 0.286, 0.022, 0.13, 0.016);
     for (const hy of [0.55, 0.65]) box(m.dark, side * 0.075, hy, 0.274, 0.03, 0.022, 0.022);
     for (const bx of [x - 0.35, x + 0.35]) for (const by of [0.19, 0.85]) boltFront(bx, by, 0.266);
+    // The approach from the stairs sees the cabinet in profile. Bent cooling louvres
+    // and rolled trim pick out its depth before the lit face comes into view.
+    box(m.dark, side * 0.885, 0.62, -0.125, 0.012, 0.327, 0.458);
+    for (let j = 0; j < 7; j++) add(m.enamel, slab(0.037, 0.014, 0.47)
+      .rotateZ(-side * 0.63).translate(side * 0.893, 0.496 + 0.044 * j, -0.125));
+    add(m.steel, new THREE.CylinderGeometry(0.013, 0.013, 0.78, 10)
+      .rotateX(Math.PI / 2).translate(side * 0.898, 0.949, -0.09));
   }
 
   // ---------------------------------------------------------------- housing, cheeks and bezel
@@ -238,6 +245,11 @@ export function buildStairwellConsole(root: THREE.Object3D, m: ConsoleFinishes):
   // ---------------------------------------------------------------- hood and tube
   box(m.enamel, 0, 2.075, -0.06, 1.52, 0.03, 0.84);
   box(m.enamel, 0, 2.035, 0.345, 1.52, 0.11, 0.03);
+  add(m.enamel, new THREE.CylinderGeometry(0.027, 0.027, 1.523, 12)
+    .rotateZ(Math.PI / 2).translate(0, 2.084, 0.351));
+  // Lifting eye on the removable hood.
+  add(m.steel, new THREE.TorusGeometry(0.093, 0.013, 6, 16, Math.PI).translate(0, 2.104, 0.02));
+  for (const side of [-1, 1]) box(m.dark, side * 0.093, 2.102, 0.02, 0.07, 0.029, 0.072);
   box(m.steel, 0, 2.055, 0.2, 1.2, 0.008, 0.12);
   for (const tx of [-0.585, 0.585]) box(m.dark, tx, 2.03, 0.22, 0.035, 0.04, 0.045);
   for (const bx of [-0.62, -0.31, 0, 0.31, 0.62]) boltFront(bx, 2.035, 0.36);

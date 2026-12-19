@@ -3,9 +3,10 @@ import { DESK_BOX, SCREEN } from './stairwellConsole.ts';
 import { buildLobbyDetail, lobbyPaint } from './stairwellDetail.ts';
 import { buildDeckNineLanding } from './deckNineLanding.ts';
 import { descentSteel, dressDescent } from './stairwellDescent.ts';
-import { dressStairwellLobby } from './stairwellLobby.ts';
+import { dressStairwellLobby, WELDING_CART_BOX } from './stairwellLobby.ts';
+import { dressShaft, batchStructure, workLamp } from './stairwellShaft.ts';
 import { THALASSA_CYAN, type Materials } from '../render/materials.ts';
-import { slab } from './kit/shapes.ts';
+import { slab as tiledBox } from './kit/shapes.ts';
 import type { SurfaceMaterial, Vec3 } from './kit/types.ts';
 
 /**
@@ -27,6 +28,12 @@ export const DECK_HEIGHT = 4.0; // Modular DECK_H
 export const HALF_DECK_HEIGHT = 2.0;
 export const TOWER_CEILING_Y = DECK_COUNT * DECK_HEIGHT + 4.0; // 36.0 m
 
+// This tower bypasses the static kit's vertex AO bake. Keep metre UVs, but
+// don't subdivide flat faces for a bake they never receive.
+function slab(w: number, h: number, d: number, tile = 1): THREE.BoxGeometry {
+  return tiledBox(w, h, d, tile, Infinity);
+}
+
 export const STEPS_PER_FLIGHT = 10;
 export const STEP_RISE = HALF_DECK_HEIGHT / STEPS_PER_FLIGHT; // 0.20 m (<= 0.35 m player stepHeight)
 export const FLIGHT_Z_NORTH = -3.2;
@@ -42,6 +49,13 @@ export const FLIGHT_B_CENTER_X = 4.8; // Outer flight (X: +3.7..+5.9), climbs No
 export const LIFT_CENTER_X = -2.0; // Closed LIFT 01 shaft centered on North wall (Z = -6)
 export const LIFT_WALL_Z = -5.92;
 export const INNER_COLUMN_X = 1.02; // Central steel column overhanging the 7m x 9m open vertical shaft
+
+// Keep the west half of the lift bridge recessed. It leaves the pressure door in view
+// past the end of the inspection bay, even as the door comes off its hinges.
+const bayWest = -1.6;
+const bayEnd = -1.4;
+const bridgeEnd = -3.4;
+const midWest = (deck: number) => deck === 7 ? bayWest : 1.1;
 
 /** The four stacked outer Flight B spans that shear in the Deck 9 domino collapse (top-down order). */
 export const COLLAPSIBLE_FLIGHT_B_DECKS = [8, 7, 6, 5] as const;
@@ -177,6 +191,7 @@ export interface StairwellTowerOptions {
 }
 
 export interface StairwellTower {
+  readonly updateShaft: () => void;
   readonly deckNine: ReturnType<typeof buildDeckNineLanding>;
   readonly root: THREE.Group;
   readonly lights: readonly THREE.Light[];
@@ -530,6 +545,7 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
     out.push({ min: [x, 0, halfD], max: [x + 0.3, DECK_HEIGHT, south], surface: 'concrete', tag: 'stairwell:waiting_side' });
   }
   out.push({ min: [...DESK_BOX.min], max: [...DESK_BOX.max], surface: 'metal', tag: 'stairwell:desk' });
+  out.push({ min: [...WELDING_CART_BOX.min], max: [...WELDING_CART_BOX.max], surface: 'metal', tag: 'stairwell:welding_cart' });
   out.push({ min: [-6, 0, 0.44], max: [-5.08, 1.1, 4.16], surface: 'metal', tag: 'stairwell:bench' });
   out.push({ min: [-halfW - 0.3, 0, -halfD], max: [-halfW, TOWER_CEILING_Y, halfD], surface: 'concrete', tag: 'stairwell:wall_w' });
   out.push({ min: [halfW, 0, -halfD], max: [halfW + 0.3, TOWER_CEILING_Y, halfD], surface: 'concrete', tag: 'stairwell:wall_e' });
@@ -574,9 +590,13 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
       tag: `stairwell:d${d}_center_rail`,
     });
 
-    out.push({ min: [1.1, midY - SLAB_THICKNESS, FLIGHT_Z_SOUTH], max: [5.9, midY, 4.4], surface: 'grate', tag: `stairwell:d${d}_mid` });
-    out.push({ min: [1.1, midY, FLIGHT_Z_SOUTH], max: [1.1 + railT, midY + railH, 4.4], surface: 'metal', tag: `stairwell:d${d}_mid_rail_w` });
-    out.push({ min: [1.1, midY, 4.4 - railT], max: [5.9, midY + railH, 4.4], surface: 'metal', tag: `stairwell:d${d}_mid_rail_s` });
+    const west = midWest(d);
+    out.push({ min: [west, midY - SLAB_THICKNESS, FLIGHT_Z_SOUTH], max: [5.9, midY, 4.4], surface: 'grate', tag: `stairwell:d${d}_mid` });
+    out.push({ min: [west, midY, FLIGHT_Z_SOUTH], max: [west + railT, midY + railH, 4.4], surface: 'metal', tag: `stairwell:d${d}_mid_rail_w` });
+    out.push({ min: [west, midY, 4.4 - railT], max: [5.9, midY + railH, 4.4], surface: 'metal', tag: `stairwell:d${d}_mid_rail_s` });
+    if (west < 1.1) {
+      out.push({ min: [west, midY, FLIGHT_Z_SOUTH], max: [1.1, midY + railH, FLIGHT_Z_SOUTH + railT], surface: 'metal', tag: 'stairwell:d7_mid_rail_n' });
+    }
 
     const collapsibleDeck = (COLLAPSIBLE_FLIGHT_B_DECKS as readonly number[]).includes(d) ? (d as CollapsibleFlightDeck) : undefined;
     const is8B = d === DECK_COUNT;
@@ -597,7 +617,13 @@ export function stairwellTowerCollision(options: { exitOpeningDeck9?: boolean } 
     out.push({ min: [1.1, topY - SLAB_THICKNESS, -5.9], max: [5.9, topY, FLIGHT_Z_NORTH], surface: 'grate', tag: `stairwell:d${d + 1}_main` });
     out.push({ min: [-3.6, topY - SLAB_THICKNESS, -5.9], max: [1.1, topY, -3.4], surface: 'grate', tag: `stairwell:d${d + 1}_bridge` });
     out.push({ min: [-3.6, topY, -5.9], max: [-3.6 + railT, topY + railH, -3.4], surface: 'metal', tag: `stairwell:d${d + 1}_bridge_rail_w` });
-    out.push({ min: [-3.6, topY, -3.4 - railT], max: [1.1, topY + railH, -3.4], surface: 'metal', tag: `stairwell:d${d + 1}_bridge_rail_s` });
+    const overlook = d + 1 === 4;
+    out.push({ min: [-3.6, topY, bridgeEnd - railT], max: [overlook ? bayWest : 1.1, topY + railH, bridgeEnd], surface: 'metal', tag: `stairwell:d${d + 1}_bridge_rail_s` });
+    if (overlook) {
+      out.push({ min: [bayWest, topY - SLAB_THICKNESS, bridgeEnd], max: [1.1, topY, bayEnd], surface: 'grate', tag: 'stairwell:d4_bay' });
+      out.push({ min: [bayWest, topY, bridgeEnd], max: [bayWest + railT, topY + railH, bayEnd], surface: 'metal', tag: 'stairwell:d4_bay_rail_w' });
+      out.push({ min: [bayWest, topY, bayEnd - railT], max: [1.1, topY + railH, bayEnd], surface: 'metal', tag: 'stairwell:d4_bay_rail_s' });
+    }
     if (d === DECK_COUNT) {
       out.push({ min: [1.1, topY, FLIGHT_Z_NORTH - railT], max: [TOP_RAIL_TO_X, topY + railH, FLIGHT_Z_NORTH], surface: 'metal', tag: 'stairwell:d9_main_rail_s' });
     }
@@ -661,7 +687,7 @@ export function stairwellAlarmLightSlots(): StairwellLightSlotSpec[] {
 
 const lobbyLamps: { id: string; pos: Vec3; target: Vec3; color: number; intensity: number; range: number }[] = [
   { id: 'stair_d1_d', pos: [-4.56, 3.38, 2.34], target: [-5.04, 0.65, 2.32], color: 0xffdcaa, intensity: 23, range: 8 },
-  { id: 'stair_d1_e', pos: [-4.12, 3.25, -2.63], target: [-5.22, 1.22, -3.27], color: 0xffe9cb, intensity: 16, range: 7 },
+  { id: 'stair_d1_e', pos: [-4.12, 3.25, -2.63], target: [-5.22, 1.22, -3.27], color: 0xa9e0e9, intensity: 16, range: 7 },
 ];
 
 export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
@@ -709,8 +735,8 @@ export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
         aim: unitAim(pL, tL),
         cone: 54,
         range: 10.5,
-        color: 0xffeedc,
-        intensity: 21,
+        color: 0xffd8a6,
+        intensity: 24,
         shadow: true,
       });
       for (const lamp of lobbyLamps) {
@@ -738,6 +764,9 @@ export function stairwellTowerLightSlots(): StairwellLightSlotSpec[] {
       });
     }
   }
+  // The portable work lamp on the upper turn draws from the last live outlet.
+  out.push({ id: 'stair_d8_work', deck: 8, pos: workLamp.pos, aim: unitAim(workLamp.pos, workLamp.target),
+    cone: 23, range: 10, color: 0xe0eeff, intensity: 18, shadow: true });
   return out;
 }
 
@@ -753,6 +782,8 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   const includeDeck1Bulkhead = options.includeDeck1Bulkhead ?? false;
 
   const root = new THREE.Group();
+  const structure = new THREE.Group();
+  root.add(structure);
   root.name = 'main_stairwell_tower';
 
   const lights: THREE.Light[] = [];
@@ -796,6 +827,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   const texture = (w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) =>
     createOwnedCanvasTex(ownedTextures, w, h, draw);
   const paint = lobbyPaint(texture, ownMat);
+  const lobbyCircuit: THREE.MeshStandardMaterial[] = [];
   const plating = descentSteel(texture, ownMat);
   const deckNine = buildDeckNineLanding(root, { ...paint, steel: brushedSteel, dark: darkSteel, rust: rustAccentMat, texture, own: ownMat });
   const yellowRail = paint.rail;
@@ -854,7 +886,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
 
     // Upper service band (2.40 .. 4.00 m)
     const upperH = 1.6;
-    const upperMesh = new THREE.Mesh(slab(w, upperH, wallT, 1), baseY === 0 ? paint.ivory : wallUpperMat);
+    const upperMesh = new THREE.Mesh(slab(w, upperH, wallT, 1), paint.ivory);
     upperMesh.position.set(cx, baseY + 2.4 + upperH / 2, cz);
     upperMesh.rotation.y = ry;
     upperMesh.receiveShadow = true;
@@ -875,7 +907,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     railMesh.castShadow = true;
     railMesh.receiveShadow = true;
 
-    root.add(mainMesh, upperMesh, kickMesh, railMesh);
+    structure.add(mainMesh, upperMesh, kickMesh, railMesh);
   };
 
   for (let course = 0; course < DECK_COUNT + 1; course++) {
@@ -935,14 +967,14 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     pipe.position.set(px, TOWER_CEILING_Y / 2, pz);
     pipe.castShadow = true;
     pipe.receiveShadow = true;
-    root.add(pipe);
+    structure.add(pipe);
   }
 
   // Zone 2 (Decks 4..6, y = 12..24m): Horizontal manifold collars & service cross-headers across the West/South shaft wall
   for (const y of [13.4, 17.4, 21.4]) {
     const crossPipe = barBetween(new THREE.Vector3(-5.78, y, -4.8), new THREE.Vector3(-5.78, y, 5.2), 0.085, pipeAccentMat);
     const southHeader = barBetween(new THREE.Vector3(-5.4, y + 0.35, 5.76), new THREE.Vector3(0.8, y + 0.35, 5.76), 0.095, darkSteel);
-    root.add(crossPipe, southHeader);
+    structure.add(crossPipe, southHeader);
   }
 
   // Zone 3 (Decks 7..9, y = 24..36m): Upper-dome Conservatory hydro-feeder manifolds curving down from the Deck 9 ceiling
@@ -950,7 +982,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     const feederDrop = barBetween(new THREE.Vector3(-0.6, 35.85, zOff), new THREE.Vector3(-5.65, 31.2, zOff), 0.11, pipeAccentMat);
     const collar = new THREE.Mesh(slab(0.36, 0.36, 0.36, 1), brushedSteel);
     collar.position.set(-3.1, 33.5, zOff);
-    root.add(feederDrop, collar);
+    structure.add(feederDrop, collar);
   }
 
   // Central vertical steel stair-support columns anchoring the inner edge (`X = INNER_COLUMN_X = +1.02`) all the way up
@@ -960,7 +992,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     col.position.set(INNER_COLUMN_X, (TOWER_CEILING_Y + foot) / 2, cz);
     col.castShadow = true;
     col.receiveShadow = true;
-    root.add(col);
+    structure.add(col);
   }
 
   // 3. Always-closed LIFT 01 shaft column + Zone 1 hung-car hoistway inspection grille between Decks 2 & 3 ("Lift's hung halfway to Deck Three")
@@ -998,7 +1030,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       part.castShadow = true;
       part.receiveShadow = true;
     }
-    root.add(doorL, doorR, seam, lintel);
+    structure.add(doorL, doorR, seam, lintel);
 
     if (d === 1) {
       const mainSign = new THREE.Mesh(
@@ -1019,6 +1051,10 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           }),
         ),
       );
+      mainSign.material.emissiveMap = mainSign.material.map;
+      mainSign.material.emissive.setHex(0xffb45f);
+      mainSign.material.emissiveIntensity = 0.42;
+      lobbyCircuit.push(mainSign.material);
       mainSign.position.set(LIFT_CENTER_X, 3.095, -5.691);
       mainSign.receiveShadow = true;
       root.add(mainSign);
@@ -1125,7 +1161,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     beaconDome.position.set(-5.84, 2.86, -1.6);
     root.add(beaconBase, beaconDome);
 
-    buildLobbyDetail(root, doorLeaf, { ...paint, steel: brushedSteel, dark: darkSteel, grate: grateMat, own: ownMat, texture });
+    buildLobbyDetail(root, doorLeaf, { ...paint, steel: brushedSteel, dark: darkSteel, grate: grateMat, own: ownMat, texture, circuit: lobbyCircuit });
     const fittings = dressStairwellLobby(root, doorLeaf, {
       enamel: paint.enamel, ivory: paint.ivory, own: ownMat, texture,
       steel: brushedSteel, dark: darkSteel, teal: paint.blue, amber: yellowRail, hazard: hazardMat,
@@ -1235,7 +1271,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   const totalTreads = staticFlightCount * STEPS_PER_FLIGHT;
   const treadMesh = new THREE.InstancedMesh(metricPlane(FLIGHT_WIDTH - 0.14, STEP_TREAD - 0.05), grateMat, totalTreads);
   const nosingMesh = new THREE.InstancedMesh(slab(FLIGHT_WIDTH - 0.1, 0.024, 0.036, 0.5), yellowRail, totalTreads);
-  const treadFrameL = new THREE.InstancedMesh(slab(FLIGHT_WIDTH - 0.1, 0.032, STEP_TREAD - 0.06, 1), darkSteel, totalTreads);
+  const treadFrameL = new THREE.InstancedMesh(slab(FLIGHT_WIDTH - 0.1, 0.052, 0.046, 1), darkSteel, totalTreads);
   for (const im of [treadMesh, nosingMesh, treadFrameL]) {
     im.castShadow = true;
     im.receiveShadow = true;
@@ -1264,16 +1300,30 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
   const flight8BGroup = flightBGroups.get(8)!;
 
   const postTransforms: THREE.Matrix4[] = [];
+  // The sloping rail passes the centre of a tread half a rise below its top edge.
+  const postOnStep = (x: number, y: number, z: number) => {
+    const h = 1.02 - STEP_RISE / 2;
+    postTransforms.push(new THREE.Matrix4().makeScale(1, h / 1.02, 1).setPosition(x, y + h / 2, z));
+  };
   const rotXNeg90 = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
   let treadIdx = 0;
 
+  // The exposed top landing catches Giles's beam at grazing incidence. A
+  // scuffed finish keeps the reflected hotspot off the edge of the collapse.
+  const topGrate = ownMat(grateMat.clone());
+  if (topGrate instanceof THREE.MeshStandardMaterial) {
+    topGrate.color.multiplyScalar(0.66);
+    topGrate.roughness = 1;
+    topGrate.roughnessMap = null;
+    topGrate.metalness = 0.42;
+  }
   const addLandingFrameAndGrate = (
     xMin: number,
     xMax: number,
     zMin: number,
     zMax: number,
     y: number,
-    rails: { north?: boolean; south?: boolean; west?: boolean; east?: boolean; southToX?: number },
+    rails: { northToX?: number; south?: boolean; west?: boolean; east?: boolean; southToX?: number; inspection?: boolean },
   ): void => {
     const w = xMax - xMin;
     const d = zMax - zMin;
@@ -1281,12 +1331,35 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     const cz = (zMin + zMax) / 2;
 
     // Open-grate walking surface sits +6 mm proud of perimeter support beams so zero coplanar faces z-fight!
-    const grate = new THREE.Mesh(metricPlane(w - 0.12, d - 0.12), grateMat);
-    grate.rotation.x = -Math.PI / 2;
-    grate.position.set(cx, y, cz);
-    grate.castShadow = true;
-    grate.receiveShadow = true;
-    root.add(grate);
+    if (rails.inspection) {
+      // A load-rated viewing pane inset in the inspection bay. Dense grating here
+      // hides the door as soon as the player looks down at a steep angle.
+      const pane = new THREE.Mesh(metricPlane(w - 0.12, d - 0.12), ownMat(new THREE.MeshStandardMaterial({
+        color: 0x478687, roughness: 0.19, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false,
+      })));
+      pane.rotation.x = -Math.PI / 2;
+      pane.position.set(cx, y, cz);
+      structure.add(pane);
+      for (const x of [xMin + 0.18, xMax - 0.18]) {
+        const edge = new THREE.Mesh(slab(0.22, 0.046, d - 0.19), darkSteel);
+        edge.position.set(x, y - 0.018, cz);
+        const stripe = new THREE.Mesh(slab(0.034, 0.012, d - 0.19), yellowRail);
+        stripe.position.set(x, y + 0.012, cz);
+        structure.add(edge, stripe);
+      }
+      for (const z of [zMin + 0.18, zMax - 0.18]) {
+        const clamp = new THREE.Mesh(slab(w - 0.59, 0.046, 0.18), brushedSteel);
+        clamp.position.set(cx, y - 0.018, z);
+        structure.add(clamp);
+      }
+    } else {
+      const grate = new THREE.Mesh(metricPlane(w - 0.12, d - 0.12), y === DECK_COUNT * DECK_HEIGHT ? topGrate : grateMat);
+      grate.rotation.x = -Math.PI / 2;
+      grate.position.set(cx, y, cz);
+      grate.castShadow = true;
+      grate.receiveShadow = true;
+      structure.add(grate);
+    }
 
     const beamH = SLAB_THICKNESS - 0.008;
     const beamY = y - 0.008 - beamH / 2;
@@ -1303,11 +1376,11 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       b.castShadow = true;
       b.receiveShadow = true;
     }
-    root.add(nBeam, sBeam, wBeam, eBeam);
+    structure.add(nBeam, sBeam, wBeam, eBeam);
 
     const addEdgeRail = (a: THREE.Vector3, b: THREE.Vector3): void => {
-      root.add(barBetween(new THREE.Vector3(a.x, y + 1.02, a.z), new THREE.Vector3(b.x, y + 1.02, b.z), 0.028, yellowRail));
-      root.add(barBetween(new THREE.Vector3(a.x, y + 0.52, a.z), new THREE.Vector3(b.x, y + 0.52, b.z), 0.019, yellowRail));
+      structure.add(barBetween(new THREE.Vector3(a.x, y + 1.02, a.z), new THREE.Vector3(b.x, y + 1.02, b.z), 0.036, yellowRail));
+      structure.add(barBetween(new THREE.Vector3(a.x, y + 0.52, a.z), new THREE.Vector3(b.x, y + 0.52, b.z), 0.023, yellowRail));
       const dist = a.distanceTo(b);
       const segs = Math.max(1, Math.round(dist / 1.25));
       for (let i = 0; i <= segs; i++) {
@@ -1320,7 +1393,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     if (rails.west) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMin + 0.06), new THREE.Vector3(xMin + 0.06, 0, zMax - 0.06));
     if (rails.east) addEdgeRail(new THREE.Vector3(xMax - 0.06, 0, zMin + 0.06), new THREE.Vector3(xMax - 0.06, 0, zMax - 0.06));
     if (rails.south) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMax - 0.06), new THREE.Vector3((rails.southToX ?? xMax) - 0.06, 0, zMax - 0.06));
-    if (rails.north) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMin + 0.06), new THREE.Vector3(xMax - 0.06, 0, zMin + 0.06));
+    if (rails.northToX) addEdgeRail(new THREE.Vector3(xMin + 0.06, 0, zMin + 0.06), new THREE.Vector3(rails.northToX - 0.06, 0, zMin + 0.06));
   };
 
   for (let d = 1; d <= DECK_COUNT; d++) {
@@ -1338,13 +1411,13 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       // Front safety nosing sits strictly ahead of grate edge; support frame sits 6 mm below grate plane!
       m4.makeTranslation(FLIGHT_A_CENTER_X, y + 0.006, z - STEP_TREAD * 0.48);
       nosingMesh.setMatrixAt(treadIdx, m4);
-      m4.makeTranslation(FLIGHT_A_CENTER_X, y - 0.024, z);
+      m4.makeTranslation(FLIGHT_A_CENTER_X, y - 0.035, z - STEP_TREAD * 0.44);
       treadFrameL.setMatrixAt(treadIdx, m4);
       treadIdx++;
 
       if (s % 2 === 0 || s === STEPS_PER_FLIGHT - 1) {
-        if (d !== 1 || s > 0) postTransforms.push(new THREE.Matrix4().makeTranslation(FLIGHT_A_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, y + 0.51, z));
-        postTransforms.push(new THREE.Matrix4().makeTranslation(FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2 - 0.06, y + 0.51, z));
+        if (d !== 1 || s > 0) postOnStep(FLIGHT_A_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, y, z);
+        postOnStep(FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2 - 0.06, y, z);
       }
     }
     for (const edgeX of [FLIGHT_A_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, FLIGHT_A_CENTER_X + FLIGHT_WIDTH / 2 - 0.06]) {
@@ -1354,7 +1427,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       if (openStart) root.add(barBetween(
         new THREE.Vector3(edgeX, railY, railZ), new THREE.Vector3(edgeX, railY + 1.02, railZ), 0.028, yellowRail,
       ));
-      root.add(
+      structure.add(
         barBetween(
           new THREE.Vector3(edgeX, baseY - 0.06, FLIGHT_Z_NORTH),
           new THREE.Vector3(edgeX, midY - 0.06, FLIGHT_Z_SOUTH),
@@ -1364,7 +1437,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
         barBetween(
           new THREE.Vector3(edgeX, railY + 1.02, railZ),
           new THREE.Vector3(edgeX, midY + 1.02, FLIGHT_Z_SOUTH),
-          0.028,
+          0.036,
           yellowRail,
         ),
         barBetween(
@@ -1377,7 +1450,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     }
 
     // --- South Mid-Landing (y = midY, X: +1.1..+5.9, Z: +1.6..+4.4) ---
-    addLandingFrameAndGrate(1.1, 5.9, FLIGHT_Z_SOUTH, 4.4, midY, { west: true, south: true });
+    addLandingFrameAndGrate(midWest(d), 5.9, FLIGHT_Z_SOUTH, 4.4, midY, { west: true, south: true, ...(d === 7 ? { northToX: 1.1 } : {}) });
 
     // --- Flight B (outer, X = +4.8): climbs North from (Z = +1.6, midY) to (Z = -3.2, topY) ---
     const collapseGroup = flightBGroups.get(d as CollapsibleFlightDeck);
@@ -1387,8 +1460,9 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
       const pivotZ = FLIGHT_Z_NORTH;
       const treadGeoB = metricPlane(FLIGHT_WIDTH - 0.14, STEP_TREAD - 0.05);
       const nosingGeoB = slab(FLIGHT_WIDTH - 0.1, 0.024, 0.036, 0.5);
-      const frameGeoB = slab(FLIGHT_WIDTH - 0.1, 0.032, STEP_TREAD - 0.06, 1);
-      const postGeoB = new THREE.CylinderGeometry(0.018, 0.018, 1.02, 6);
+      const frameGeoB = slab(FLIGHT_WIDTH - 0.1, 0.052, 0.046, 1);
+      const postHeight = 1.02 - STEP_RISE / 2;
+      const postGeoB = new THREE.CylinderGeometry(0.026, 0.026, postHeight, 8);
       for (let s = 0; s < STEPS_PER_FLIGHT; s++) {
         const ly = midY + (s + 1) * STEP_RISE - pivotY;
         const lz = FLIGHT_Z_SOUTH - (s + 0.5) * STEP_TREAD - pivotZ;
@@ -1401,11 +1475,11 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
         nosing.position.set(0, ly + 0.006, lz + STEP_TREAD * 0.48);
         nosing.castShadow = true;
         const frame = new THREE.Mesh(frameGeoB, darkSteel);
-        frame.position.set(0, ly - 0.024, lz);
+        frame.position.set(0, ly - 0.035, lz + STEP_TREAD * 0.44);
         collapseGroup.add(tread, nosing, frame);
         if (s % 2 === 0 || s === STEPS_PER_FLIGHT - 1) {
           const post = new THREE.Mesh(postGeoB, yellowRail);
-          post.position.set(-FLIGHT_WIDTH / 2 + 0.06, ly + 0.51, lz);
+          post.position.set(-FLIGHT_WIDTH / 2 + 0.06, ly + postHeight / 2, lz);
           post.castShadow = true;
           collapseGroup.add(post);
         }
@@ -1439,7 +1513,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
         barBetween(
           new THREE.Vector3(railLx, midY + 1.02 - pivotY, FLIGHT_Z_SOUTH - pivotZ),
           new THREE.Vector3(railLx, 1.02, 0),
-          0.028,
+          0.036,
           yellowRail,
         ),
         barBetween(
@@ -1457,16 +1531,16 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
         treadMesh.setMatrixAt(treadIdx, m4);
         m4.makeTranslation(FLIGHT_B_CENTER_X, y + 0.006, z + STEP_TREAD * 0.48);
         nosingMesh.setMatrixAt(treadIdx, m4);
-        m4.makeTranslation(FLIGHT_B_CENTER_X, y - 0.024, z);
+        m4.makeTranslation(FLIGHT_B_CENTER_X, y - 0.035, z + STEP_TREAD * 0.44);
         treadFrameL.setMatrixAt(treadIdx, m4);
         treadIdx++;
 
         if (s % 2 === 0 || s === STEPS_PER_FLIGHT - 1) {
-          postTransforms.push(new THREE.Matrix4().makeTranslation(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, y + 0.51, z));
+          postOnStep(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, y, z);
         }
       }
       for (const edgeX of [FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, FLIGHT_B_CENTER_X + FLIGHT_WIDTH / 2 - 0.06]) {
-        root.add(
+        structure.add(
           barBetween(
             new THREE.Vector3(edgeX, midY - 0.06, FLIGHT_Z_SOUTH),
             new THREE.Vector3(edgeX, topY - 0.06, FLIGHT_Z_NORTH),
@@ -1475,11 +1549,11 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
           ),
         );
       }
-      root.add(
+      structure.add(
         barBetween(
           new THREE.Vector3(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, midY + 1.02, FLIGHT_Z_SOUTH),
           new THREE.Vector3(FLIGHT_B_CENTER_X - FLIGHT_WIDTH / 2 + 0.06, topY + 1.02, FLIGHT_Z_NORTH),
-          0.028,
+          0.036,
           yellowRail,
         ),
         barBetween(
@@ -1494,7 +1568,9 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     // --- Upper North Main Deck Landing (y = topY = Deck d+1) + Open-Grate Lift Access Bridge ---
     // Deck 9 is the top: no Flight A climbs on from its south edge, so that edge is railed to the centre rail (D10).
     addLandingFrameAndGrate(1.1, 5.9, -5.9, FLIGHT_Z_NORTH, topY, d === DECK_COUNT ? { south: true, southToX: TOP_RAIL_TO_X } : {});
-    addLandingFrameAndGrate(-3.6, 1.1, -5.9, -3.4, topY, { west: true, south: true });
+    const overlook = d + 1 === 4;
+    addLandingFrameAndGrate(-3.6, 1.1, -5.9, bridgeEnd, topY, { west: true, south: true, southToX: overlook ? bayWest : 1.1 });
+    if (overlook) addLandingFrameAndGrate(bayWest, 1.1, bridgeEnd, bayEnd, topY, { west: true, south: true, inspection: true });
 
     // --- Inner-Column Trunk Riser Appliance (`X = INNER_COLUMN_X`, overhanging the 7m x 9m open shaft!) ---
     const liveLedMat = ownMat(
@@ -1557,6 +1633,10 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     const deckBaseIntensities: number[] = [];
     const deckEmissives: THREE.MeshStandardMaterial[] = riserIdx >= 0 ? [tubeMat, liveLedMat] : [tubeMat];
     const deckBaseEmissives: number[] = riserIdx >= 0 ? [1.15, 1.6] : [1.15];
+    if (d === 1) for (const material of lobbyCircuit) {
+      deckEmissives.push(material);
+      deckBaseEmissives.push(material.emissiveIntensity);
+    }
 
     const addDeckSconce = (
       atPos: [number, number, number],
@@ -1642,7 +1722,16 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     deckPower.set(d, 1);
   }
 
-  dressDescent(root, plating, darkSteel, yellowRail, decks.slice(1).map((deck) => deck.emissiveMaterials[0]!), texture, ownMat);
+  const updateSpill = dressDescent(root, plating, darkSteel, yellowRail, decks.slice(1).map((deck) => deck.emissiveMaterials[0]!), texture, ownMat);
+  const workLens = decks[7]!.emissiveMaterials[0]!;
+  const haze = dressShaft(root, { ...paint, dark: darkSteel, steel: brushedSteel, rust: rustAccentMat, own: ownMat }, postTransforms, workLens);
+  const updateShaft = () => {
+    updateSpill();
+    haze.value = 0.12 * workLens.emissiveIntensity;
+  };
+  updateShaft();
+  batchStructure(structure);
+  for (const flight of flightBGroups.values()) batchStructure(flight);
   treadMesh.instanceMatrix.needsUpdate = true;
   nosingMesh.instanceMatrix.needsUpdate = true;
   treadFrameL.instanceMatrix.needsUpdate = true;
@@ -1675,6 +1764,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
     spec.emissiveMaterials.forEach((em, i) => {
       em.emissiveIntensity = spec.baseEmissives[i]! * clamped;
     });
+    updateShaft();
     const app = appliances.find((a) => a.deck === deck);
     if (app) {
       app.faultLedMaterial.emissiveIntensity = clamped <= 0.02 ? 1.35 : 0;
@@ -1698,6 +1788,7 @@ export function buildStairwellTower(options: StairwellTowerOptions = {}): Stairw
 
   return {
     root,
+    updateShaft,
     lights,
     decks,
     appliances,

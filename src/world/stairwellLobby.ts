@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { plate, slab } from './kit/shapes.ts';
 import { buildStairwellConsole } from './stairwellConsole.ts';
+import { dressWeldingCart } from './stairwellWeldingCart.ts';
+
+export { WELDING_CART_BOX } from './stairwellWeldingCart.ts';
 
 type Finish = THREE.Material;
 interface LobbyFinishes {
@@ -69,28 +72,32 @@ export function dressStairwellLobby(root: THREE.Group, leaf: THREE.Group, m: Lob
     flag.visible = false;
     flag.name = lever.name + '_flag';
     root.add(flag);
-    const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.12, 16), m.steel);
-    pivot.rotation.z = Math.PI / 2;
-    const arm = new THREE.Mesh(slab(0.076, 0.39, 0.066), m.amber);
-    arm.position.set(0.07, 0.16, 0);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.043, 0.31, 12), m.dark);
-    grip.rotation.z = Math.PI / 2;
-    grip.position.set(0.21, 0.32, 0);
-    // The broad rotating pad supports an open palm through the quarter turn.
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.069, 0.078, 0.042, 16), m.dark);
-    pad.rotation.z = Math.PI / 2;
-    pad.position.set(0.38, 0.32, 0);
-    // Offset crank on a handwheel. The hand target at the rim still follows the lever.
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.026, 8, 32), m.amber);
-    rim.rotation.y = Math.PI / 2;
-    rim.position.x = 0.07;
+    // Batch the cast wheel separately from the steel hub and the rubber palm pad.
+    // The hand still travels around a 32 cm radius as the handle turns.
+    const wheel = [
+      new THREE.TorusGeometry(0.305, 0.033, 10, 36).rotateY(Math.PI / 2).translate(0.07, 0, 0),
+      slab(0.076, 0.39, 0.066).translate(0.07, 0.16, 0),
+      new THREE.CylinderGeometry(0.092, 0.101, 0.068, 20).rotateZ(Math.PI / 2).translate(0.083, 0, 0),
+    ];
     for (let i = 1; i < 5; i++) {
-      const spoke = new THREE.Mesh(slab(0.038, 0.3, 0.031), m.amber);
-      spoke.rotation.x = i * Math.PI * 0.4;
-      spoke.position.set(0.07, 0.15 * Math.cos(spoke.rotation.x), 0.15 * Math.sin(spoke.rotation.x));
-      lever.add(spoke);
+      wheel.push(new THREE.CylinderGeometry(0.017, 0.03, 0.24, 8)
+        .translate(0.07, 0.18, 0).rotateX(i * Math.PI * 0.4));
     }
-    lever.add(pivot, arm, grip, pad, rim);
+    const hub = [
+      new THREE.CylinderGeometry(0.112, 0.112, 0.12, 16).rotateZ(Math.PI / 2),
+      new THREE.CylinderGeometry(0.056, 0.056, 0.062, 6).rotateZ(Math.PI / 2).translate(0.124, 0, 0),
+      new THREE.CylinderGeometry(0.026, 0.026, 0.045, 12).rotateZ(Math.PI / 2).translate(0.151, 0, 0),
+    ];
+    const crank = [
+      new THREE.CylinderGeometry(0.038, 0.043, 0.31, 12).rotateZ(Math.PI / 2).translate(0.21, 0.32, 0),
+      new THREE.CylinderGeometry(0.069, 0.078, 0.042, 16).rotateZ(Math.PI / 2).translate(0.38, 0.32, 0),
+    ];
+    for (const [pieces, mat] of [[wheel, m.amber], [hub, m.steel], [crank, m.dark]] as const) {
+      const mesh = new THREE.Mesh(mergeGeometries(pieces), mat);
+      mesh.receiveShadow = true;
+      lever.add(mesh);
+      for (const g of pieces) g.dispose();
+    }
     root.add(lever);
     return lever;
   });
@@ -188,12 +195,7 @@ export function dressStairwellLobby(root: THREE.Group, leaf: THREE.Group, m: Lob
     box(m.teal, 0, y, 9.68, 12, 0.15, 0.15);
     for (const x of [-4, -2, 0, 2, 4]) box(m.steel, x, y, 9.68, 0.12, 0.2, 0.2);
   }
-  // Large route numbers remain visible from the turn before each landing.
-  for (let d = 2; d <= 8; d++) {
-    const y = (d - 1) * 4;
-    box(m.teal, 4.15, y + 1.62, -5.94, 2.24, 0.72, 0.1);
-    placard(4.15, y + 1.62, -5.878, 0, 2.08, 'DECK   0' + d, '←   STAIRS    /    09   ↑');
-  }
+  dressWeldingCart(m, batches);
   for (const [mat, parts] of batches) {
     const mesh = new THREE.Mesh(mergeGeometries(parts), mat);
     mesh.receiveShadow = true;

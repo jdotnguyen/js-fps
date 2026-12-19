@@ -1279,6 +1279,39 @@ export function dressWear(root: THREE.Group, leaf: THREE.Group, m: WearFinishes)
 
 // ------------------------------------------------------------------ paint weathering
 
+/** Unwrapped Deck 9 tube. The paint wears through in islands on the crown
+ * with fine parallel cuts where tools have dragged along the handrail. */
+export function railEnamel(ctx: CanvasRenderingContext2D): void {
+  const rnd = generator(7903);
+  const { width, height } = ctx.canvas;
+  ctx.fillStyle = '#f5990b';
+  ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < 15000; i++) {
+    ctx.fillStyle = i % 2 ? '#70330c20' : '#ffedb123';
+    ctx.fillRect(rnd() * width, rnd() * height, 1 + rnd() ** 5 * 32, 0.6 + rnd() * 2);
+  }
+  for (let i = 0; i < 152; i++) {
+    const x = rnd() * width, y = rnd() * height;
+    const size = 1.5 + 17 * rnd() ** 3;
+    const seed = Math.floor(rnd() * 4294967296);
+    for (const edge of [0, y < height / 2 ? height : -height]) {
+      const roll = generator(seed);
+      for (let j = 0; j < 19; j++) {
+        const px = x + (roll() - 0.5) * 4.5 * size;
+        const py = y + edge + (roll() - 0.5) * size * 1.6;
+        const steel = roll() < 0.64 ? '#54493e' : '#793812';
+        chip(ctx, roll, px, py, 0.8 + size * roll() ** 3, steel, '#a8531888');
+      }
+    }
+  }
+  for (let i = 0; i < 380; i++) {
+    const x = rnd() * width, y = rnd() * height;
+    const cross = i < 32;
+    scratch(ctx, rnd, x, y, 4 + 76 * rnd() ** 3, (cross ? 1.2 : 0) + rnd() * 0.3 - 0.15,
+      '#ffe29dba', '#492613bb', 0.5 + rnd() * 1.6);
+  }
+}
+
 /**
  * Add grime runs, chips, scratches and grit to the lobby paint map (`lobbyPaint`, 1024 x 1024, tiled). Call it last
  * inside that texture's draw callback. Everything wraps across the tile's edges so the repeat stays seamless.

@@ -7,12 +7,21 @@
   "height": 36.0,
   "visibleFrom": ["S02_vestibule"],
   "atmosphere": {
-    "fog": "#020406",
-    "fogDensity": 0.016,
+    "fog": "#265268",
+    "fogDensity": 0.046,
     "ambient": "dock",
     "reverb": "large_hall",
     "ambience": "hull_hum",
     "capture": [-1.2, 1.8, -1.2]
+  },
+  "fogVolume": {
+    "min": [-5.93, 0, -5.93],
+    "max": [5.93, 35.8, 5.93],
+    "density": 0.014,
+    "heightFalloff": 0.33,
+    "ambient": 0.055,
+    "color": "#a1d5ef",
+    "maxOpacity": 0.29
   },
   "layout": {
     "cells": [
@@ -36,9 +45,9 @@
   "lights": [
     { "id": "stair_d1_a", "slot": "wall", "pattern": "steady", "color": "#a6d2ee", "intensity": 42, "range": 8.2, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_d1_b", "slot": "wall", "pattern": "steady", "color": "#ffd296", "intensity": 28, "range": 7.8, "shadow": true, "backupScale": 0, "ownColor": true },
-    { "id": "stair_d1_c", "slot": "wall", "pattern": "steady", "color": "#ffeedc", "intensity": 21, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d1_c", "slot": "wall", "pattern": "steady", "color": "#ffd8a6", "intensity": 24, "range": 9.0, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_d1_d", "slot": "wall", "pattern": "steady", "color": "#ffdcaa", "intensity": 23, "range": 8, "shadow": false, "backupScale": 0, "ownColor": true },
-    { "id": "stair_d1_e", "slot": "wall", "pattern": "steady", "color": "#ffe9cb", "intensity": 16, "range": 7, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d1_e", "slot": "wall", "pattern": "steady", "color": "#a9e0e9", "intensity": 16, "range": 7, "shadow": false, "backupScale": 0, "ownColor": true },
     { "id": "stair_d1_panel", "slot": "wall", "pattern": "steady", "color": "#ffa143", "intensity": 3, "range": 3.8, "shadow": false, "backupScale": 0, "ownColor": true },
     { "id": "stair_d2_a", "slot": "wall", "pattern": "steady", "color": "#79ddce", "intensity": 31, "emissive": 1.35, "range": 8.2, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_d2_b", "slot": "wall", "pattern": "steady", "color": "#ffc181", "intensity": 23, "emissive": 1.35, "range": 7.8, "shadow": true, "backupScale": 0, "ownColor": true },
@@ -61,6 +70,7 @@
     { "id": "stair_d8_a", "slot": "wall", "pattern": "steady", "color": "#79ddce", "intensity": 31, "emissive": 1.35, "range": 8.2, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_d8_b", "slot": "wall", "pattern": "steady", "color": "#ffc181", "intensity": 23, "emissive": 1.35, "range": 7.8, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_d8_c", "slot": "wall", "pattern": "steady", "color": "#8ce0d0", "intensity": 21, "emissive": 1.35, "range": 7.8, "shadow": false, "backupScale": 0, "ownColor": true },
+    { "id": "stair_d8_work", "slot": "wall", "pattern": "steady", "color": "#e0eeff", "intensity": 18, "emissive": 1.35, "range": 10, "shadow": true, "backupScale": 0, "ownColor": true },
     { "id": "stair_alarm_a", "slot": "wall", "pattern": "off", "color": "#ff2a18", "intensity": 30, "range": 9, "shadow": false, "backupScale": 0, "ownColor": true },
     { "id": "stair_alarm_b", "slot": "wall", "pattern": "off", "color": "#ff2a18", "intensity": 26, "range": 9, "shadow": false, "backupScale": 0, "ownColor": true },
     { "id": "stair_breaker_d1", "slot": "wall", "pattern": "off", "color": "#ff9a1f", "intensity": 16, "range": 5, "emissive": 2.4, "shadow": false, "backupScale": 0, "ownColor": true },

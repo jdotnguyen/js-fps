@@ -202,6 +202,7 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'stairwellBreachBoom',
   'stairwellDoorRip',
   'stairwellDoorSlam',
+  'stairwellSpanSnap',
   'stairwellDebrisCrumble',
   'stairwellAlarm',
   'stairwellBreakerFault',

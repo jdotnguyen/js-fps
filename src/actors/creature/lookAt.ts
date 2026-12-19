@@ -5,7 +5,7 @@ import type { CreatureRig, RigJoint } from './rig.ts';
  * Head and eye look-at for a creature rig (openspec rig-juggernaut, spec `creature-rig` "Head and eyes look at targets").
  * The neck takes `lookNeckShare` of the turn and the head the rest; then each eye aims at the target. Every joint is clamped,
  * so past the head's limit the head stops and the eyes carry on to theirs. "Forward" for the head and each eye is the model's
- * `forward` as it is in the neutral pose.
+ * `forward` as it is in the neutral pose, unless a target specifies a different axis on the head.
  */
 export class LookAt {
   private readonly rig: CreatureRig;
@@ -13,6 +13,7 @@ export class LookAt {
   readonly head: RigJoint;
   readonly eyes: readonly RigJoint[];
   private readonly forwardLocal = new Map<RigJoint, THREE.Vector3>();
+  private readonly headAxis = new THREE.Vector3();
   private target: THREE.Vector3 | null = null;
   /** How much the look wins over the pose (0..1). */
   weight = 1;
@@ -31,8 +32,10 @@ export class LookAt {
     }
   }
 
-  setTarget(target: THREE.Vector3 | null): void {
-    this.target = target ? target.clone() : null;
+  setTarget(target: THREE.Vector3 | null, headAxis?: THREE.Vector3): void {
+    this.target = target ? (this.target ?? new THREE.Vector3()).copy(target) : null;
+    this.headAxis.set(0, 0, 0);
+    if (target && headAxis) this.headAxis.copy(headAxis).normalize();
   }
 
   get hasTarget(): boolean {
@@ -41,7 +44,7 @@ export class LookAt {
 
   /** A joint's forward direction in the world (the head's or an eye's). */
   forward(j: RigJoint, out: THREE.Vector3): THREE.Vector3 {
-    const local = this.forwardLocal.get(j);
+    const local = j === this.head && this.headAxis.lengthSq() > 0 ? this.headAxis : this.forwardLocal.get(j);
     if (!local) throw new Error(`${j.name} has no forward`);
     return out.copy(local).applyQuaternion(j.bone.getWorldQuaternion(_q)).normalize();
   }

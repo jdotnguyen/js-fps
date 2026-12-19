@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
+import { BoxColliders, DEFAULT_MOTOR, moveBody } from '../actors/motor.ts';
 import { validate } from '../core/validate.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { levelValidator } from '../data/types/level.ts';
@@ -11,7 +12,7 @@ import { loadLevel } from './level.ts';
 import { KitRegistry } from './registry.ts';
 import { Rng } from '../core/rng.ts';
 import { deckLightIds } from './setpieces/stairwellChase.ts';
-import { RELEASE_VIEW, SHEAR_AT } from './deckNineFall.ts';
+import { FALL_END, SHEAR_AT } from './deckNineFall.ts';
 import {
   CLEAR_HEADROOM,
   COLLAPSIBLE_FLIGHT_B_DECKS,
@@ -92,6 +93,29 @@ test('stairwell tower collision supports continuous player capsule traversal, De
       STEPS_PER_FLIGHT,
       `Flight ${cd}B must tag all ${STEPS_PER_FLIGHT} step colliders`,
     );
+  }
+});
+
+test('a runner can enter each inspection bay from the stairs and is stopped by its outer rails', () => {
+  const world = new BoxColliders(stairwellTowerCollision());
+  for (const [y, z, edge] of [[12, -4.3, -1.4], [26, 2.7, 4.4]] as const) {
+    const feet = { x: FLIGHT_A_CENTER_X, y, z: Number(z), grounded: true, vy: 0 };
+    const walk = (dx: number, dz: number, steps: number) => {
+      for (let i = 0; i < steps; i++) {
+        moveBody(feet, dx, dz, 1 / 60, DEFAULT_MOTOR, world);
+        assert.equal(feet.y, y, 'continuous floor and no step onto the rail');
+      }
+    };
+    walk(-0.1, 0, 27);
+    assert.ok(feet.x < 0, 'entrance clear');
+    walk(0, 0.1, 45);
+    assert.ok(feet.z < edge && feet.z > edge - 0.65, 'can approach the south rail');
+    walk(-0.1, 0, 26);
+    assert.ok(feet.x > -1.6 && feet.x < -0.95, 'west edge is guarded');
+    if (y === 26) {
+      walk(0, -0.1, 40);
+      assert.ok(feet.z > 1.6 && feet.z < 2.25, 'north return closes the gap to the stairs');
+    }
   }
 });
 
@@ -250,7 +274,7 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
     assert.equal(flights.length, 4);
     const order: string[] = [];
     send('stairwell:collapse_8b');
-    for (let t = 0; t < RELEASE_VIEW + 1; t += 0.05) {
+    for (let t = 0; t < FALL_END + 1; t += 0.05) {
       towerOut.tick!(t, 0.05);
       for (const f of flights) {
         if (f.object.rotation.x !== 0 && !order.includes(f.id)) order.push(f.id);

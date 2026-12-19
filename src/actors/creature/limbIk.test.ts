@@ -32,6 +32,25 @@ function poleSide(rig: CreatureRig, side: LimbSide, pole: THREE.Vector3): number
   return m.addScaledVector(line, -m.dot(line)).dot(pole);
 }
 
+test('a moving support can orient a planted hand and a plain target restores the pose', async () => {
+  const { rig } = await loadJuggernaut();
+  rig.update(0);
+  const arm = rig.limb('arm.R');
+  const target = pos(arm.end.bone);
+  rig.setLimbTarget('arm.R', target);
+  rig.update(0);
+  const hand = () => arm.end.bone.getWorldQuaternion(new THREE.Quaternion());
+  const original = hand();
+  const goal = original.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.23));
+  rig.setLimbTarget('arm.R', target, { handRotation: goal });
+  rig.update(0);
+  assert.ok(hand().angleTo(goal) < 1e-5);
+  assertInside(rig, 'arm.R');
+  rig.setLimbTarget('arm.R', target);
+  rig.update(0);
+  assert.ok(hand().angleTo(original) < 1e-5);
+});
+
 for (const side of ['arm.L', 'arm.R'] as const) {
   test(`${side}: a reachable hand target is met within 1 cm, the elbow on the pole's side, no bone stretched`, async () => {
     const { rig, scene } = await loadJuggernaut();

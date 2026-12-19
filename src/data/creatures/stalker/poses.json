@@ -469,6 +469,67 @@
         "Bone_SM_Pelvis_1": [0, 0, -38]
       }
     },
+    "rail_grip": {
+      "joints": {
+        "Bone_SM_Fing_Index1_R_44": [18, 5, 40],
+        "Bone_SM_Fing_Index2_R_45": [12, 4, 69],
+        "Bone_SM_Fing_Index3_R_46": [14, -19, 21],
+        "Bone_SM_Fing_Thumb1_R_47": [-13, -32, -32],
+        "Bone_SM_Fing_Thumb2_R_48": [1, -19, 34],
+        "Bone_SM_Fing_Thumb3_R_49": [11, 0, 53],
+        "Bone_SM_Fing_Middle1_R_50": [-5, 4, 67],
+        "Bone_SM_Fing_Middle2_R_51": [4, 7, 61],
+        "Bone_SM_Fing_Middle3_R_52": [-1, 8, -26]
+      }
+    },
+    "rail_dangle": {
+      "joints": {
+        "Bone_SM_Clavicle_L_18": [0, -28, 6],
+        "_guideBn_UpperArm_L_19": [34, -56, -13],
+        "_guideBn_ForeArm_L_20": [0, 0, 22],
+        "Bone_SM_Hand_L_21": [-8, 0, -2],
+        "Bone_SM_Fing_Pinky1_L_22": [-10, -6, -22],
+        "Bone_SM_Fing_Pinky2_L_23": [-4, 19, -22],
+        "Bone_SM_Fing_Pinky3_L_24": [0, 6, -10],
+        "Bone_SM_Fing_Index1_L_25": [-4, 9, 5],
+        "Bone_SM_Fing_Index2_L_26": [-5, 0, -9],
+        "Bone_SM_Fing_Index3_L_27": [0, 12, -21],
+        "Bone_SM_Fing_Middle1_L_28": [-8, 9, -13],
+        "Bone_SM_Fing_Middle2_L_29": [-7, 7, 3],
+        "Bone_SM_Fing_Middle3_L_30": [0, 2, -9],
+        "Bone_SM_Fing_Thumb1_L_31": [-2, 4, -23],
+        "Bone_SM_Fing_Thumb2_L_32": [-3, -1, -19],
+        "Bone_SM_Fing_Thumb3_L_33": [0, 3, -11]
+      }
+    },
+    "rail_hang": {
+      "joints": {
+        "Bone_SM_Spine1_14": [4, 6, -8],
+        "Bone_SM_Spine2_15": [-8, 8, -12],
+        "Bone_SM_Neck_16": [0, 0, -24],
+        "Bone_SM_Head_17": [0, 0, -25],
+        "Bone_SM_Clavicle_R_40": [0, -6, 28],
+        "_guideBn_UpperArm_R_41": [-21, 40, 83],
+        "_guideBn_ForeArm_R_42": [0, 0, -30],
+        "Bone_SM_Hand_R_43": [52, 16, 3],
+        "Bone_SM_Fing_Index1_R_44": [0, 0, 14],
+        "Bone_SM_Fing_Index2_R_45": [0, 0, 22],
+        "Bone_SM_Fing_Middle1_R_50": [0, 0, 26],
+        "Bone_SM_Fing_Middle2_R_51": [0, 0, 18],
+        "Bone_SM_Fing_Thumb1_R_47": [0, 14, 12],
+        "Bone_SM_Clavicle_L_18": [0, 6, 8],
+        "_guideBn_UpperArm_L_19": [22, 26, -32],
+        "_guideBn_ForeArm_L_20": [0, 0, -44],
+        "Bone_SM_Fing_Index1_L_25": [0, 0, -12],
+        "Bone_SM_Fing_Middle1_L_28": [0, 0, -15],
+        "Bone_SM_Thigh_L_2": [16, 14, -9],
+        "Bone_SM_Calf_L_3": [0, 0, 12],
+        "Bone_SM_Ankle_L_4": [0, -6, -24],
+        "Bone_SM_Thigh_R_7": [-4, -10, 8],
+        "Bone_SM_Calf_R_8": [0, 0, -32],
+        "Bone_SM_Ankle_R_9": [2, 4, -38]
+      }
+    },
     "haul_reach_up": {
       "joints": {
         "Bone_SM_Spine1_14": [0, 0, -4],
@@ -573,7 +634,7 @@
         "Bone_SM_Spine1_14": [-24, 2.9, -29.4],
         "Bone_SM_Spine2_15": [2, 25.8, -35.5],
         "Bone_SM_Head_17": [37.8, -46, 3.7],
-        "_guideBn_UpperArm_L_19": [94.4, 59.9, -176.2],
+        "_guideBn_UpperArm_L_19": [94.39643, 59.92694, -176.19587],
         "_guideBn_ForeArm_L_20": [-0.1, 0, -21.4],
         "_guideBn_UpperArm_R_41": [39.3, -31.1, -109.6],
         "_guideBn_ForeArm_R_42": [-0.1, 0.1, 3.2],

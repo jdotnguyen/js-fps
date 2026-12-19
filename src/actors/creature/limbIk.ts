@@ -14,6 +14,12 @@ import type { CreatureRig, RigJoint } from './rig.ts';
  */
 
 export type LimbSide = 'arm.L' | 'arm.R' | 'leg.L' | 'leg.R';
+export interface LimbTargetOptions {
+  pole?: THREE.Vector3;
+  groundNormal?: THREE.Vector3;
+  /** World orientation of a hand planted on a moving support. */
+  handRotation?: THREE.Quaternion;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 const D2R = Math.PI / 180;
@@ -45,6 +51,7 @@ export class LimbSolver {
   private readonly rig: CreatureRig;
   private readonly poleModel: THREE.Vector3;
   private target: THREE.Vector3 | null = null;
+  private handRotation: THREE.Quaternion | null = null;
   private poleWorld: THREE.Vector3 | null = null;
   private groundNormal = UP.clone();
   // Feet, captured in the neutral pose.
@@ -109,8 +116,9 @@ export class LimbSolver {
    * pose. `pole` is a world direction for the elbow or knee (default: the data's pole, turned with the model); `groundNormal`
    * the floor's normal under a foot (default: up).
    */
-  setTarget(target: THREE.Vector3 | null, options: { pole?: THREE.Vector3; groundNormal?: THREE.Vector3 } = {}): void {
+  setTarget(target: THREE.Vector3 | null, options: LimbTargetOptions = {}): void {
     this.target = target ? target.clone() : null;
+    this.handRotation = target && options.handRotation ? options.handRotation.clone() : null;
     this.poleWorld = options.pole ? options.pole.clone().normalize() : null;
     this.groundNormal = (options.groundNormal ?? UP).clone().normalize();
     if (!target) this.lastError = 0;
@@ -180,10 +188,11 @@ export class LimbSolver {
       this.root.bone.updateMatrixWorld(true);
     }
 
-    // The foot lies on the ground.
-    if (this.isLeg) {
+    // Orient the planted end before the rig distributes the twist along the limb.
+    const orientation = this.isLeg ? footQ : this.handRotation;
+    if (orientation) {
       const parentWorld = this.end.bone.parent!.getWorldQuaternion(new THREE.Quaternion());
-      rig.writeLocal(this.end, parentWorld.invert().multiply(footQ));
+      rig.writeLocal(this.end, parentWorld.invert().multiply(orientation));
       this.end.bone.updateMatrixWorld(true);
     }
     // Part weight: each joint goes that far from its pose toward the solve (clamped, as every write is).

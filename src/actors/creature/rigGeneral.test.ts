@@ -136,6 +136,24 @@ test('two-segment leg plants on level ground and 15 degree slope without stretch
   assert.ok(slopeErr <= 5, `slope error ${slopeErr.toFixed(2)} deg`);
 });
 
+test('a head-local aim axis applies only to its own target', () => {
+  const { rig } = buildBlindTwoSegFixture();
+  const look = rig.lookAt;
+  const forward = () => look.forward(look.head, new THREE.Vector3());
+  const neutral = forward();
+  const target = new THREE.Vector3(0, 2, 4);
+  const axis = new THREE.Vector3(0, 1, 0);
+  const expected = axis.clone().applyQuaternion(look.head.bone.getWorldQuaternion(new THREE.Quaternion()));
+  rig.setLookTarget(target, axis);
+  axis.set(0, 0, 0);
+  assert.ok(forward().distanceTo(expected) < 1e-6);
+  rig.setLookTarget(target);
+  assert.ok(forward().distanceTo(neutral) < 1e-6);
+  rig.setLookTarget(target, axis.set(1, 0, 0));
+  rig.setLookTarget(null);
+  assert.ok(forward().distanceTo(neutral) < 1e-6);
+});
+
 test('blind jawless rig turns neck and head toward target, ignores face calls, and plays tremble sequence', () => {
   const { rig, poses } = buildBlindTwoSegFixture();
   assert.equal(rig.lookAt.eyes.length, 0);

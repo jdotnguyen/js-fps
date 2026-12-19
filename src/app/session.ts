@@ -1898,7 +1898,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         freightThrows?.dispose();
       });
     }
-    let releaseCollapseFrame: (() => void) | null = null;
     let maintainStairwellBrace: (() => void) | null = null;
     if (level && level.source.id === 'stairwell') {
       // The death screen is built below with the Conservatory's wiring; the chase's catch reaches it through here.
@@ -1924,33 +1923,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         openExit: () => level!.setDoor('D_S01_S02', 'open'),
         // The bulkhead's hits through the floor (D7): the player's own shake, none with reduced motion.
         rumble: (amount, seconds) => player.rumble(amount, seconds),
-        // The Flight 8B collapse shot (ep03-conservatory-overhaul D12): a short lock with the view eased onto the flight.
-        onCollapseFrame: (target) => {
-          if (!target) {
-            if (releaseCollapseFrame) player.cancelWalk();
-            releaseCollapseFrame?.();
-            releaseCollapseFrame = null;
-            return;
-          }
-          // A runner can be against the door. Take a step to the safe lip so the landing doesn't hide the drop.
-          if (!releaseCollapseFrame && (!settings.get().reducedMotion || player.body.z < -3.6 || player.body.x < 3.7)) {
-            void player.walkTo(new THREE.Vector3(4.36, 32, -3.39), settings.get().reducedMotion ? 1.4 : 1.8);
-          }
-          // Sent again as the span falls: one lock, the view eased onto each new target.
-          releaseCollapseFrame ??= player.control.push(
-            { move: 'locked', look: 'locked', weapons: false, interact: false, flashlight: true },
-            'stairwell_collapse',
-          );
-          // With reduced motion the turn is slow and gentle, never a whip.
-          const reduced = settings.get().reducedMotion;
-          player.lookAt(new THREE.Vector3(target.x, target.y, target.z), { duration: reduced ? 0.9 : 0.35, weight: reduced ? 0.6 : 1 });
-        },
       });
       cleanups.push(offStairwell);
-      cleanups.push(() => {
-        releaseCollapseFrame?.();
-        releaseCollapseFrame = null;
-      });
       // Giles releases the reunion door on the third knock.
       cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
       // The level's checkpoints save when reached, and a death restart or a load puts the stairwell chase, the Conservatory
@@ -2501,6 +2475,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // Where people stand, for set pieces that watch them (the Conservatory keeps Giles near its Stalker, D10).
     level?.setSetPieceActors({
       playerFeet: () => player.body,
+      playerEye: (out) => player.eyePosition(out),
       feet: (id) => {
         if (npcs?.isSquad(id)) return npcs.squadFeet(id === 'engineer' ? 'giles' : id === 'medic' ? 'okafor' : (id as 'giles' | 'okafor'));
         const p = npcs?.actor(id, false)?.position;
@@ -4301,8 +4276,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             // The body has no crouch: it is hidden from the moment he crouches until his eye is back at full height,
             // so the lowered eye never sits inside it.
             // The bio-synthesizer's close-up takes the camera away from the eye: no body there (ep02-synth-lab D4).
-            // During the framed fall Okafor leans over the edge. His coat would cover the shaft.
-            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !coverView && !releaseCollapseFrame && !(chemOperate?.active ?? false),
+            shown: game.mode !== 'title' && player.alive && player.atFullHeight && !coverView && !(chemOperate?.active ?? false),
           });
         }
         if (coverView && !game.flying) {

@@ -11,7 +11,7 @@ import type { StairwellGilesMove, StairwellMusicCue } from '../world/setpieces/s
  *
  * Plays positional reverberant shaft audio (pounding metal grates, electrical breaker pops, echoing Stalker roars with a
  * vertical shaft slapback copy), plays the panicked Giles/Okafor barks, and hands the session what it acts on: Giles's
- * lead run, the Deck 9 door, the collapse shot and the catch. Sounds Deck 1's alarm, the bulkhead's
+ * lead run, the Deck 9 door and the catch. Sounds Deck 1's alarm, the bulkhead's
  * rumble through the view, and the chase's music (ep03-stairwell-overhaul D7).
  */
 
@@ -28,6 +28,7 @@ export interface StairwellAudioTarget {
     opts?: {
       bus?: 'sfx' | 'ambience' | 'voice';
       position?: THREE.Vector3;
+      variant?: number;
       gain?: number;
       rate?: number;
       reverb?: number;
@@ -66,11 +67,6 @@ export interface StairwellWiringDeps {
   };
   /** Open the Deck 9 door (`D_S01_S02`) for Giles to hold. */
   openExit?: () => void;
-  /**
-   * The Flight 8B collapse shot (ep03-conservatory-overhaul D12): `target` given, lock movement and look and turn the view
-   * onto it; null, hand the view back.
-   */
-  onCollapseFrame?: (target: P3 | null) => void;
   /** Shake the player's view (`amount` radians, dying over `seconds`); the player drops it under reduced motion. */
   rumble?: (amount: number, seconds: number) => void;
 }
@@ -93,7 +89,7 @@ const ALARM_GAIN = 0.55;
  * sits at 0.3 (`BUS_BASE_LEVELS`) and the adaptive scores play at level 4.5-5 over it: these sit with them, above the
  * chase's booms and roars, not 20 dB under them as first set.
  */
-export const CHASE_MUSIC = { low: 2.6, high: 3.8, fadeIn: 0.4, ride: 0.6 } as const;
+export const CHASE_MUSIC = { low: 2.6, high: 3.2, fadeIn: 0.4, ride: 0.6 } as const;
 export const AFTERMATH_MUSIC = { gain: 2.2, fadeIn: 2.5 } as const;
 const MUSIC_FADE_OUT = 2.0;
 
@@ -119,7 +115,7 @@ export function wireStairwellObjectives(events: EventBus, flags: () => Record<st
 }
 
 export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
-  const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, onCollapseFrame, rumble } = deps;
+  const { events, audio, isPlaying, reducedFlashing, sayLine, onCaught, lead, openExit, rumble } = deps;
   let alarm: StairwellLoop | null = null;
   // The faulting riser box's alarm loop, and where the chase last said the fault is (started in play).
   let breaker: StairwellLoop | null = null;
@@ -219,6 +215,12 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       const pos = cue.at ? new THREE.Vector3(cue.at.x, cue.at.y, cue.at.z) : undefined;
       const gain = cue.gain ?? 0.85;
       const reverb = cue.reverb ?? 0.75;
+      // The shaft returns the same strike at the same range as the direct sound.
+      const refDistance = cue.refDistance ?? (isStalker ? STALKER_REF_DISTANCE : undefined);
+      const sample = {
+        ...(cue.variant !== undefined ? { variant: cue.variant } : {}),
+        ...(pos && refDistance !== undefined ? { refDistance } : {}),
+      };
       audio.play(cue.sound, {
         bus: 'sfx',
         ...(pos ? { position: pos } : {}),
@@ -226,7 +228,8 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
         reverb,
         ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
         ...(cue.delay ? { delay: cue.delay } : {}),
-        ...(pos && isStalker ? { refDistance: STALKER_REF_DISTANCE } : {}),
+        ...sample,
+        ...(pos && cue.sound === 'stairwellSpanSnap' ? { refDistance: 5 } : {}),
         ...(pos && BREACH_SOUNDS.has(cue.sound) ? { refDistance: BREACH_REF_DISTANCE } : {}),
         occlude: false,
       });
@@ -242,13 +245,17 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
           delay: SHAFT_ECHO_DELAY + (cue.delay ?? 0),
           cutoff: 1900,
           rate: (cue.rate ?? 1) * 0.96,
-          ...(isStalker ? { refDistance: STALKER_REF_DISTANCE } : {}),
+          ...sample,
           occlude: false,
         });
       }
     }),
-    events.on('stairwell:bark', ({ id }) => {
+    events.on('stairwell:bark', ({ deck, id }) => {
       if (!isPlaying()) return;
+      // Giles breaks the silence. Follow the encounter clock even with VO muted.
+      if (deck === 9 && music?.cue === 'aftermath') {
+        music.loop.setGain(AFTERMATH_MUSIC.gain, AFTERMATH_MUSIC.fadeIn / 3);
+      }
       sayLine?.(id);
     }),
     events.on('stairwell:interrupt', ({ id }) => deps.stopLine?.(id)),
@@ -265,12 +272,11 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       if (breakerAt && !breaker) setBreaker(breakerAt);
       if (music?.cue === 'chase') music.loop.setGain(CHASE_MUSIC.low + (CHASE_MUSIC.high - CHASE_MUSIC.low) * intensity, CHASE_MUSIC.ride / 3);
     }),
-    events.on('stairwell:collapse_frame', ({ active, target }) => {
-      if (active && target && isPlaying()) onCollapseFrame?.(target);
-      else if (!active) onCollapseFrame?.(null);
-    }),
     events.on('stairwell:ring', ({ seconds }) => {
       if (!isPlaying()) return;
+      // The low drone sits below the muffle cutoff. Let the impact tail ring
+      // out on its own, keeping the loop in phase for the return.
+      if (music?.cue === 'aftermath') music.loop.setGain(0, 0.06);
       audio.muffle?.(seconds, COLLAPSE_RING_CUTOFF);
     }),
     events.on('stairwell:caught', ({ at }) => {

@@ -17,6 +17,8 @@ export const samples = {
   stairwellDoorRip: ambience('oneshot-stair-door-rip'),
   /** The torn-off leaf slamming into Flight 1A's side and clattering down (D10), where it lands. */
   stairwellDoorSlam: ambience('oneshot-stair-door-slam'),
+  /** Flight 8B's bracket snaps and the loaded steel creaks as the Stalker jumps. */
+  stairwellSpanSnap: ambience('oneshot-stair-span-snap'),
   /** Concrete and grit crumbling down the wall around the bulkhead after a hit; two variants. */
   stairwellDebrisCrumble: [
     ambience('oneshot-stair-debris-crumble-1'),

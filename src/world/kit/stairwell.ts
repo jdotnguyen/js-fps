@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SHEAR_AT, RELEASE_VIEW } from '../deckNineFall.ts';
+import { SHEAR_AT, FALL_END } from '../deckNineFall.ts';
 import {
   COLLAPSIBLE_FLIGHT_B_DECKS,
   DECK_HEIGHT,
@@ -172,7 +172,7 @@ const stairwellTowerPiece: PieceDef = {
       const emissive = deckSpec?.emissiveMaterials[0];
       // `fill`: a lamp with no shadow spot (every one on Low, the far ones above it) still lights as a fill.
       b.light(slot.pos, 'wall', 0, undefined, {
-        embedded: slot.deck > 1, // The descent lamps have their own caged glass. Omit the default luminous plate.
+        embedded: true, // Lobby cowls and caged lamps already have glass. A second glowing plate obscures the guards.
         aim: slot.aim,
         cone: slot.cone,
         fill: true,
@@ -314,6 +314,7 @@ const stairwellTowerPiece: PieceDef = {
 
     const smashDeck = (deck: number, instant = false): void => {
       if (smashedDecks.has(deck)) return;
+      if (deck === 1) tower.setDeckPower(1, 0);
       smashedDecks.add(deck);
       const app = tower.appliances.find((a) => a.deck === deck);
       if (app) {
@@ -404,7 +405,7 @@ const stairwellTowerPiece: PieceDef = {
     const collapseCascade = (instant = false): void => {
       if (dominoActive && !instant) return;
       dominoActive = true;
-      dominoElapsed = instant ? RELEASE_VIEW : 0;
+      dominoElapsed = instant ? FALL_END : 0;
       tower.deckNine.setElapsed(dominoElapsed);
       if (instant) {
         for (const rec of flightRecords) {
@@ -415,6 +416,7 @@ const stairwellTowerPiece: PieceDef = {
     };
 
     const resetAll = (): void => {
+      tower.setDeckPower(1, 1);
       smashedDecks.clear();
       for (const rec of allParts) {
         rec.fallback = null;
@@ -497,6 +499,7 @@ const stairwellTowerPiece: PieceDef = {
     const spinDelta = new THREE.Quaternion();
     const spinEuler = new THREE.Euler();
     b.tick((t, dt) => {
+      tower.updateShaft();
       const step = Math.min(dt, 0.05);
       if (recoil > 0) {
         recoil = Math.max(0, recoil - step);
@@ -552,7 +555,7 @@ const stairwellTowerPiece: PieceDef = {
       }
 
       // Advance 4-tier domino stair collapse (`8B -> 7B -> 6B -> 5B`), spark flashes, and pitch-black vanish
-      if (dominoActive && dominoElapsed < RELEASE_VIEW) {
+      if (dominoActive && dominoElapsed < FALL_END) {
         // Match the set piece's simulation clock even on frames longer than the debris integration step.
         dominoElapsed += Math.min(Math.max(dt, 0), 0.1);
         tower.deckNine.setElapsed(dominoElapsed);

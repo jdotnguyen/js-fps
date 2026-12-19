@@ -148,5 +148,35 @@
     "image": "assets/episodes/ep03/concept-art/route-study.webp",
     "alt": "A cutaway traces two coloured routes through a garden dome and the machinery underneath, joining at Signals and crossing a glass bridge.",
     "caption": "A route study for Tomas and Giles. Follow the yellow line under the trees and the blue one above them."
+  },
+  {
+    "title": "Eight Decks to Go",
+    "image": "assets/episodes/ep03/concept-art/stairwell-lobby.png",
+    "alt": "Tomas sits on the bottom step with his radio. Giles works beside Lift 01 under a tall stack of yellow-railed flights. Two yellow wheels secure the pressure door.",
+    "caption": "From the bottom step Tomas can see the door, the monitor and the first few turns of the climb. The rest disappears into the blue."
+  },
+  {
+    "title": "The Second Lock",
+    "image": "assets/episodes/ep03/concept-art/stairwell-breach.png",
+    "alt": "Giles leans over the extended Deck 4 landing. Far below, the pressure door strikes the wet floor in a shower of sparks. A shape crouches in the doorway under a red lamp.",
+    "caption": "Tomas knows the sound of that lock. He put it on himself."
+  },
+  {
+    "title": "One Flight Behind",
+    "image": "assets/episodes/ep03/concept-art/stairwell-blackout.png",
+    "alt": "Giles runs upstairs with his flashlight on the painted 07. Across the dark shaft, a work light catches the Stalker climbing through a gap in the steel braces.",
+    "caption": "Giles has his light on the next turn. For a second the work lamp across the shaft shows Tomas how close it is."
+  },
+  {
+    "title": "The Weight on the Rail",
+    "image": "assets/episodes/ep03/concept-art/stairwell-collapse.png",
+    "alt": "The Stalker hangs by one hand from a yellow rail beside the amber-lit Deck 9 hatch. A broken flight of stairs falls into the blue shaft beneath it.",
+    "caption": "The stairs are gone. One hand still has a grip on the rail."
+  },
+  {
+    "title": "Only Teeth",
+    "image": "assets/episodes/ep03/concept-art/stairwell-stalker.png",
+    "alt": "The Stalker grips the yellow rail with one clawed hand above the broken stairs. Long, wet black hair hides its upturned face except for a gaping mouth lined with crooked teeth.",
+    "caption": "Tomas leans over the rail. Water drips from the ends of its hair. Then it tips its head back."
   }
 ]
