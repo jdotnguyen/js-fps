@@ -215,6 +215,9 @@ export interface HandPhysicsInput {
   /** Optional outward world surface normals for `handTargets` IK (e.g. vertical wall screens/panels). */
   ikNormalL?: THREE.Vector3 | null;
   ikNormalR?: THREE.Vector3 | null;
+  /** Scripted palm strikes already have a timed contact envelope. */
+  braceL?: number;
+  braceR?: number;
   /** Per-side smoothed contact surface info from LimbContactSolver (lap, tabletop, counter, wall). */
   contactL?: Readonly<HandContact> | null;
   contactR?: Readonly<HandContact> | null;
@@ -634,18 +637,21 @@ export class HandPhysicsSolver {
     }
   }
 
+  fingerDetailOn(cameraDist: number | null): boolean {
+    return detailPass.enabled && this.hasFingerRig && (cameraDist === null || cameraDist <= FINGER_LOD_DISTANCE);
+  }
+
   /** Advance wrist springs, forearm twist sharing, IK palm alignment, and finger biomechanics. */
   update(input: HandPhysicsInput): boolean {
     const dt = input.dt;
-    if (dt <= 0 || !detailPass.enabled) return false;
+    if (dt <= 0 || (!detailPass.enabled && input.braceL === undefined && input.braceR === undefined)) return false;
     const h = Math.min(dt, 0.05);
     this.time += h;
 
     // Static corpses keep their posed hands completely still.
     if (input.corpse && !input.alive) return false;
 
-    const fingerDetailOn =
-      this.hasFingerRig && (input.cameraDist === null || input.cameraDist <= FINGER_LOD_DISTANCE);
+    const fingerDetailOn = this.fingerDetailOn(input.cameraDist);
 
     input.group.updateMatrixWorld(true);
     let dirty = false;
@@ -743,7 +749,9 @@ export class HandPhysicsSolver {
 
       // 2. Apply bounded inertial wrist offset (skipped when IK fully locks the palm, scaled gently otherwise).
       const ikTargetW = ikTarget && input.alive && !limp ? 1 : 0;
-      st.ikAlignW += (ikTargetW - st.ikAlignW) * (1 - Math.exp(-12 * h));
+      const brace = side === 'L' ? input.braceL : input.braceR;
+      if (brace !== undefined) st.ikAlignW = limp ? 0 : brace;
+      else st.ikAlignW += (ikTargetW - st.ikAlignW) * (1 - Math.exp(-12 * h));
 
       const wx = THREE.MathUtils.clamp(st.wristSpring.x.value, -MAX_WRIST_PITCH, MAX_WRIST_PITCH) * (1 - Math.max(st.ikAlignW, contactW) * 0.65);
       const wy = THREE.MathUtils.clamp(st.wristSpring.y.value, -MAX_WRIST_TWIST, MAX_WRIST_TWIST) * (1 - Math.max(st.ikAlignW, contactW) * 0.65);
@@ -778,7 +786,7 @@ export class HandPhysicsSolver {
 
           hand.parent.getWorldQuaternion(qInv).invert();
           qIkLocal.copy(qInv).multiply(qIkWant);
-          hand.quaternion.slerp(qIkLocal, st.ikAlignW * 0.92);
+          hand.quaternion.slerp(qIkLocal, st.ikAlignW * (brace === undefined ? 0.92 : 1));
           dirty = true;
         } else {
           const sign = side === 'R' ? 1 : -1;
@@ -921,6 +929,10 @@ export class HandPhysicsSolver {
           }
         }
 
+        if (brace) {
+          c *= 1 - brace;
+          sp += ([0.34, 0.26, 0.02, -0.14, -0.36][fi]! - sp) * brace;
+        }
         st.targetCurl[fi] = THREE.MathUtils.clamp(c, -0.14, side === 'R' && input.heldRadiusR ? Math.min(1.1, wrapCurl(fi, input.heldRadiusR)) : 1.1);
         st.targetSplay[fi] = THREE.MathUtils.clamp(sp, -0.8, 0.8);
       }
@@ -944,7 +956,8 @@ export class HandPhysicsSolver {
           const def = fs.defs[pi];
           if (!bone || !def) continue;
           // Compensate gently for curl already baked into the GLB rest pose.
-          const rawAngle = curls[pi]! * maxArr[pi]! - def.restCurl * 0.65;
+          // The pane arrests the last bit of spring travel as the palm takes weight.
+          const rawAngle = curls[pi]! * (1 - (brace ?? 0)) * maxArr[pi]! - def.restCurl * 0.65;
           const angle = THREE.MathUtils.clamp(rawAngle, -0.25, maxArr[pi]!);
           qCurl.setFromAxisAngle(fs.curlAxes[pi]!, angle);
           if (pi === 0 && Math.abs(sp) > 1e-4) {

@@ -713,7 +713,7 @@ test('infection-kills "The body stays on her side": once the throw lands, no joi
  * A kill made only of the given beats, played on one victim (Voss, or `look`) standing at the origin facing -Z, with room
  * anchors at `anchors`. Her footsteps, the warnings and her joints are recorded; `fps` sets the frame rate.
  */
-function motionSetup(opts: { beats: unknown[]; style?: Record<string, unknown>; anchors?: Record<string, Spot>; look?: string; bodyModels?: BodyModelLibrary; fps?: number }) {
+function motionSetup(opts: { beats: unknown[]; style?: Record<string, unknown>; anchors?: Record<string, Spot>; glass?: string; look?: string; bodyModels?: BodyModelLibrary; fps?: number }) {
   const fps = opts.fps ?? 60;
   const anchors = opts.anchors ?? {};
   const warnings: string[] = [];
@@ -750,7 +750,7 @@ function motionSetup(opts: { beats: unknown[]; style?: Record<string, unknown>; 
       each?.();
     }
   };
-  const start = (instant = false, marks?: Record<string, string>): void => void npcs.command('kill', { npc: 'victim', kind: 'motion', ...(instant ? { instant: true } : {}), ...(marks ? { marks } : {}) });
+  const start = (instant = false, marks?: Record<string, string>): void => void npcs.command('kill', { npc: 'victim', kind: 'motion', glass: opts.glass, ...(instant ? { instant: true } : {}), ...(marks ? { marks } : {}) });
   const run = (): ReturnType<typeof npcs.kills.running> => npcs.kills.running('victim');
   const hips = (): THREE.Vector3 => actor.body.jointWorld('pelvis', new THREE.Vector3());
   return { npcs, actor, warnings, steps, step, start, run, hips, anchors, time: () => now };
@@ -897,6 +897,50 @@ test('beats with no route are unchanged: no foot lock and no footsteps through a
   g.step(6.5, () => void (on ||= g.actor.body.killFeetOn));
   assert.equal(on, false);
   assert.equal(g.steps.length, 0);
+});
+
+test('a glass brace retains the loaded foot silently and releases on exit, reset and skip', () => {
+  const approach = { ...WAIT_BEAT, route: [{ t: 0.45, mark: 'glass' }], support: [{ at: 0.32, foot: 'both' }] };
+  const brace = { ...END_BEAT, id: 'glass', needsGlass: true, braceGlass: true, convulse: 0.6, poses: ['kill_glass_0', 'kill_glass_1'], events: [{ t: 0, do: 'face' }] };
+  const setup = () => motionSetup({
+    beats: [approach, brace, END_BEAT], glass: 'anchor:pane', anchors: { pane: { x: 0, y: 1.5, z: -0.67 } },
+  });
+  const g = setup();
+  const foot = () => g.actor.body.jointWorld('foot_L', new THREE.Vector3());
+  g.start();
+  g.step(0.48);
+  const planted = foot();
+  const count = g.steps.length;
+  g.step(0.02);
+  g.step(0.95, () => {
+    assert.equal(g.run()?.beatId, 'glass');
+    assert.ok(g.actor.body.killFeetOn);
+    assert.ok(foot().distanceTo(planted) < 0.03);
+  });
+  assert.equal(g.steps.length, count);
+  g.step(0.1);
+  assert.equal(g.actor.body.killFeetOn, false);
+  const reset = setup();
+  reset.start();
+  reset.step(0.95);
+  reset.npcs.kills.reset();
+  assert.equal(reset.actor.body.killFeetOn, false);
+  assert.equal(reset.actor.body.killing, false);
+  reset.start(true);
+  assert.equal(reset.actor.body.killFeetOn, false);
+  assert.equal(reset.run(), null);
+});
+
+test('stationary glass support and travelling foot plants have distinct, ordered inputs', () => {
+  const check = (opts: Record<string, unknown>) => motionSetup({ beats: [{ ...WAIT_BEAT, ...opts }] });
+  assert.throws(() => check({ braceGlass: true }), /stationary glass/);
+  assert.throws(() => check({ track: [{ at: 0, pose: 'idle', clipTail: true }] }), /clipTail/);
+  const route = [{ mark: 'm1', t: 0.5 }];
+  assert.throws(() => check({ braceGlass: true, needsGlass: true, route }), /stationary glass/);
+  const key = { at: 0.2, foot: 'L' };
+  assert.throws(() => check({ support: [key] }), /support needs/);
+  assert.throws(() => check({ route, support: [key, key] }), /support times/);
+  assert.throws(() => check({ route, support: [{ ...key, at: 1 }] }), /support times/);
 });
 
 // voss-death-scene D4: `touch` puts a hand, a hip, a knee or the chest on a mark, on Voss's body and on a second woman's.

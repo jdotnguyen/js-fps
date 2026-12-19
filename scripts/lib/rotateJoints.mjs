@@ -62,6 +62,28 @@ export function rotateJoints(base, rotate) {
   return { ...base, joints };
 }
 
+/** Local acting accents on a grounded take. Times are seconds in the trimmed take.
+ * Leave the lower body and travel untouched so the underlying steps keep their phase. */
+export function accentClip(clip, accents) {
+  const joints = { ...clip.joints };
+  for (const { start, peak, end, rotate } of accents) {
+    if (!(0 <= start && start < peak && peak < end && end <= clip.duration)) throw new Error('Invalid accent times');
+    for (const [joint, degrees] of Object.entries(rotate)) {
+      if (!joints[joint] || LEG_JOINTS.includes(joint)) throw new Error(`Invalid upper body accent on ${joint}`);
+      const target = new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(THREE.MathUtils.degToRad)));
+      const track = joints[joint] = joints[joint].slice();
+      for (let f = 0; f < clip.frames; f++) {
+        const t = clip.duration * f / (clip.frames - 1);
+        if (t <= start || t >= end) continue;
+        const w = t < peak ? THREE.MathUtils.smoothstep(t, start, peak) : 1 - THREE.MathUtils.smoothstep(t, peak, end);
+        const q = new THREE.Quaternion().fromArray(track, f * 4).multiply(new THREE.Quaternion().slerp(target, w)).normalize();
+        track.splice(f * 4, 4, ...q.toArray().map(r4));
+      }
+    }
+  }
+  return { ...clip, joints };
+}
+
 /**
  * A clip played on the other side of the body (a bake-list clip with `from` and `mirror: true`): the left limp is the right one
  * mirrored (squad-hit-reactions D9). The shared skeleton is symmetric with no rest rotation, so mirroring across the body's

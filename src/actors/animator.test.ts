@@ -74,6 +74,11 @@ test('during a clip the convulsion clock runs at a third of its speed', () => {
   // One frame before the clip at full rate, then 60 frames under it.
   const expected = 1 / 30 + (60 / 30) * Animator.CLIP_CONVULSE_RATE;
   assert.ok(Math.abs(a.convulsePhase - expected) < 1e-6, `${a.convulsePhase} vs ${expected}`);
+  h.setPose('kill_doubled', 0.1, true);
+  h.update(1 / 30);
+  h.setPose('idle', 0.1);
+  h.update(1 / 30);
+  assert.ok(Math.abs(a.convulsePhase - expected - (Animator.CLIP_CONVULSE_RATE + 1) / 30) < 1e-6);
   h.dispose();
 });
 

@@ -1118,6 +1118,14 @@
   ],
   "anchors": [
     {
+      "id": "labb_palm_L",
+      "pos": [7.77, 1.51, 21.86]
+    },
+    {
+      "id": "labb_palm_R",
+      "pos": [8.27, 1.41, 21.86]
+    },
+    {
       "id": "labb_victim",
       "pos": [
         6.45,

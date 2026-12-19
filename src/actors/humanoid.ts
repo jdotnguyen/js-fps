@@ -331,6 +331,8 @@ export class Humanoid {
   private kill: { target: number; rate: number; screamJaw: boolean; calm: boolean } | null = null;
   /** A kill route carries the body: feet plant and step (setKillFeet). */
   private killFeet = false;
+  private killSupport: Side | 'both' | null = null;
+  private bracePlane: THREE.Plane | null = null;
   /** Parts put on world points by a kill's `touch` events, with their weights. */
   /** Parts a kill puts on a mark (`touch`): a fixed point, or (`plane`) the nearest point of a plane to where the pose puts it. */
   private readonly killTouches = new Map<TouchPart, { target: THREE.Vector3; weight: number; plane: THREE.Plane | null }>();
@@ -520,7 +522,8 @@ export class Humanoid {
     return this.idlePose === gated || (!!own && this.idlePose === own);
   }
 
-  setPose(name: string, blend = 0.4): void {
+  setPose(name: string, blend = 0.4, clipTail = false): void {
+    this.animator.clipTail = clipTail;
     if (this.poseGate) name = this.poseGate(name);
     // The character's profile or a scene variant may give it its own version of the pose (character-motion spec). Its own
     // version also blends at the character's tempo (Okafor's slow, steady glance).
@@ -776,6 +779,13 @@ export class Humanoid {
     return this.killFeet;
   }
 
+  /** Support can pass continuously from the walk to a silent brace (voss-final-moments D3). */
+  setKillSupport(foot: Side | 'both' | null, plane?: THREE.Plane): void {
+    this.killSupport = foot;
+    this.bracePlane = plane ?? null;
+    this.animator.braced = !!plane;
+  }
+
   /**
    * Put one part of the body on a world point during a kill (`touch`, voss-death-scene D4), at `weight` 0..1 (the kill
    * eases it in and out); `null` lets go of that part at once. With `plane`, the part goes onto the plane instead, at the
@@ -992,11 +1002,13 @@ export class Humanoid {
   /** The kill is over (or undone by a reload). */
   endKill(): void {
     this.kill = null;
+    this.animator.clipTail = false;
     this.animator.endScream();
     this.animator.convulse = 0;
     this.animator.setLayer(null);
     this.animator.lookPace = 1;
     this.killTouches.clear();
+    this.setKillSupport(null);
     this.setKillFeet(false);
   }
 
@@ -1919,7 +1931,7 @@ export class Humanoid {
     }
     const pulse = 0.7 + 0.3 * Math.sin(this.time * 2.3 + this.glowPhase) * Math.sin(this.time * 0.7 + this.glowPhase);
     this.materials.uniforms.uGlow.value = smooth(0.8, 3, this.infectionLevel) * pulse * (this.state === 'dead' ? 0.3 : 1) * 0.9;
-    this.solveIk(dt);
+    this.solveIk(dt, cameraDist);
     const ikTargetL = this.speed <= 0.1 && this.limbAttached('L', true) ? this.handTargets.L : null;
     const ikTargetR = this.speed <= 0.1 && this.limbAttached('R', true) ? this.handTargets.R : null;
     const handContactEligible =
@@ -1973,8 +1985,12 @@ export class Humanoid {
       limpR: !this.limbAttached('R', true) || this.animator.limp.has(JOINT_INDEX.hand_R),
       ikTargetL,
       ikTargetR,
-      ikNormalL: ikTargetL ? this.handTargetNormals.L : null,
-      ikNormalR: ikTargetR ? this.handTargetNormals.R : null,
+      ikNormalL: this.bracePlane?.normal ?? (ikTargetL ? this.handTargetNormals.L : null),
+      ikNormalR: this.bracePlane?.normal ?? (ikTargetR ? this.handTargetNormals.R : null),
+      ...(this.bracePlane ? {
+        braceL: this.killTouches.get('hand_L')?.weight ?? 0,
+        braceR: this.killTouches.get('hand_R')?.weight ?? 0,
+      } : {}),
       contactL: this.limbContact.contactOf('L'),
       contactR: this.limbContact.contactOf('R'),
       cameraDist,
@@ -2252,8 +2268,8 @@ export class Humanoid {
       return;
     }
     const lying = Humanoid.LYING_POSE.test(this.idlePose);
-    // A kill steps only while a route carries the body, from the same contacts its feet plant on (voss-death-scene D5).
-    const killSteps = this.kill !== null && this.killFeet && !this.blade;
+    // Use the original contact signal for sound. Holding both feet down is silent.
+    const killSteps = this.kill !== null && this.killFeet && this.killSupport !== 'both' && !this.blade;
     if (this.locomotion.mode !== 'walk' || lying || this.transformAnim || (this.kill && !killSteps)) {
       this.footReady = false;
       return;
@@ -2707,6 +2723,7 @@ export class Humanoid {
   releaseAllButMaterials(): THREE.MeshStandardMaterial[] {
     this.setBandage(false);
     this.bodyDisposed = true;
+    if (this.kill) this.endKill();
     bladeBodies.delete(this);
     this.unregisterCaster();
     this.unregisterContact();
@@ -3598,7 +3615,7 @@ export class Humanoid {
    * `touch` puts a part on a mark. Order: the contacts from the pose as animated, then the hips and chest (moving the
    * pelvis, bending the spine), then the feet, then the hands and knees.
    */
-  private solveKillIk(dt: number): void {
+  private solveKillIk(dt: number, cameraDist: number | null): void {
     const feet = this.killFeet && this.state === 'alive' && this.locomotion.mode === 'walk' && this.near;
     if (!feet) this.footIk.reset();
     if (!feet && this.killTouches.size === 0) return;
@@ -3613,8 +3630,11 @@ export class Humanoid {
         bones: this.bones,
         scaleY: this.geo.scale.y,
         scaleW: this.geo.scale.w,
-        contactL: this.killContacts[0],
-        contactR: this.killContacts[1],
+        // The imported ankle can sit much higher than the reference rig. Keep
+        // measured contacts for sound while the supporting foot carries the load.
+        ...(this.killSupport ? { ankleHeight: this.restAnkleHeight } : {}),
+        contactL: this.killSupport ? Number(this.killSupport !== 'R') : this.killContacts[0],
+        contactR: this.killSupport ? Number(this.killSupport !== 'L') : this.killContacts[1],
         // A knee put on a mark takes its leg off the floor lock.
         attachedL: this.limbAttached('L', false) && !this.killTouches.has('knee_L'),
         attachedR: this.limbAttached('R', false) && !this.killTouches.has('knee_R'),
@@ -3622,11 +3642,33 @@ export class Humanoid {
         forcePlant: false,
         dt,
         holdPlanted: 1,
-        releaseOverstretch: true,
+        releaseOverstretch: !this.bracePlane,
       });
     }
-    for (const [part, t] of this.killTouches) if (part === 'hand_L' || part === 'hand_R' || part === 'knee_L' || part === 'knee_R') this.touchLimb(part, t.target, t.weight);
+    for (const [part, t] of this.killTouches) {
+      if (part === 'knee_L' || part === 'knee_R' || (!this.bracePlane && (part === 'hand_L' || part === 'hand_R'))) this.touchLimb(part, t.target, t.weight);
+    }
+    if (this.bracePlane) {
+      // Wrist to skin on the imported hands. At low detail the fingers retain their extra rest curl.
+      const curl = this.handPhysics.fingerDetailOn(cameraDist) ? 0 : 0.005;
+      this.braceHand('hand_L', this.bracePlane, 0.049 + curl);
+      this.braceHand('hand_R', this.bracePlane, 0.051 + curl);
+    }
     this.group.updateMatrixWorld(true);
+  }
+
+  /** Keep even the recoiling hand behind the pane. Blend in world space so an
+   * elbow rotating towards its target cannot swing the wrist through the surface. */
+  private braceHand(part: 'hand_L' | 'hand_R', plane: THREE.Plane, pad: number): void {
+    const touch = this.killTouches.get(part);
+    const w = touch?.weight ?? 0;
+    const wrist = this.bones[part].getWorldPosition(this.killTmp.e);
+    if (touch) wrist.lerp(touch.target, w);
+    // Finger clearance as the hand opens, then the pad's depth from the wrist.
+    const gap = pad + (1 - w) * 0.125;
+    const correction = gap - plane.distanceToPoint(wrist);
+    if (correction > 0) wrist.addScaledVector(plane.normal, correction);
+    if (touch || correction > 0) this.touchLimb(part, wrist, 1);
   }
 
   /**
@@ -3740,9 +3782,9 @@ export class Humanoid {
     solveTwoBone(this.bones[`upperArm_${s}`], this.bones[`foreArm_${s}`], this.bones[`hand_${s}`], target, pole, w);
   }
 
-  private solveIk(dt: number): void {
+  private solveIk(dt: number, cameraDist: number | null): void {
     if (this.kill && !this.blade) {
-      this.solveKillIk(dt);
+      this.solveKillIk(dt, cameraDist);
       return;
     }
     // The blade creature keeps its feet planted through a kill too (rig-necromorph design D6a): its scenes are kills.

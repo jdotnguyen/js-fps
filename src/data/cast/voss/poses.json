@@ -1,5 +1,165 @@
 {
  "poses": {
+  "voss_last_step": {
+   "pelvis": [-0.02, -0.225, 0.025],
+   "joints": {
+    "pelvis": [-32, -9, -5], "spine": [-6, 0, 4], "chest": [6, 4, 6],
+    "neck": [1, 12, -6], "head": [-9, 4, 5],
+    "thigh_L": [65, 0, -5], "shin_L": [-92, 0, 0], "foot_L": [52, 0, 0],
+    "thigh_R": [90, 0, 6], "shin_R": [-75, 0, 0], "foot_R": [17, 0, 0],
+    "upperArm_L": [11, -71, -14], "foreArm_L": [93, 0, 0],
+    "upperArm_R": [72, 78, -54], "foreArm_R": [39, 0, 0]
+   }
+  },
+  "voss_gather": {
+   "extends": "voss_last_step",
+   "pelvis": [0.025, -0.18, 0.005],
+   "joints": {
+    "pelvis": [-18, -4, 2], "spine": [-10, 0, -3], "chest": [-4, 5, -5],
+    "neck": [9, 0, 3], "head": [7, -4, 3],
+    "thigh_L": [67, 0, -7], "shin_L": [-69, 0, 0], "foot_L": [20, 0, 0],
+    "thigh_R": [42, 0, 5], "shin_R": [-69, 0, 0], "foot_R": [45, 0, 0],
+    "upperArm_L": [22, -63, -13], "foreArm_L": [95, 0, 0],
+    "upperArm_R": [64, 72, -50], "foreArm_R": [44, 0, 0]
+   }
+  },
+  "voss_reach": {
+   "extends": "voss_gather",
+   "pelvis": [0.004, -0.115, -0.025],
+   "joints": {
+    "pelvis": [-10, 0, 0], "spine": [-9, 1, -4], "chest": [-6, 3, 3],
+    "neck": [10, -3, 0], "head": [9, -5, 5],
+    "upperArm_L": [64, -9, -26], "foreArm_L": [91, 0, 0], "hand_L": [9, 0, 0],
+    "upperArm_R": [46, 56, -14], "foreArm_R": [68, 0, 0]
+   }
+  },
+  "voss_glass_left": {
+   "extends": "voss_reach",
+   "pelvis": [-0.023, -0.076, -0.062],
+   "joints": {
+    "spine": [-6, -3, 1], "chest": [-4, -3, -5],
+    "neck": [11, 1, 0], "head": [5, 0, 4],
+    "shoulder_L": [0, -8, -14],
+    "upperArm_L": [89, 0, -16], "foreArm_L": [59, 0, 0], "hand_L": [45, 0, 0],
+    "upperArm_R": [49, 34, 8], "foreArm_R": [84, 0, 0], "hand_R": [12, 0, -8],
+    "thigh_L": [48, 0, -6], "shin_L": [-46, 0, 0], "foot_L": [8, 0, 0],
+    "thigh_R": [18, 0, 6], "shin_R": [-46, 0, 0], "foot_R": [38, 0, 0]
+   }
+  },
+  "voss_yield": {
+   "extends": "voss_glass_left",
+   "pelvis": [-0.031, -0.12, -0.094],
+   "joints": {
+    "spine": [-11, -3, 3], "chest": [-6, 3, -7],
+    "neck": [6, 0, 6], "head": [0, 0, -3],
+    "upperArm_L": [82, 0, -27], "foreArm_L": [82, 0, 0],
+    "upperArm_R": [55, 20, 20], "foreArm_R": [100, 0, 0]
+   }
+  },
+  "voss_recognise": {
+   "extends": "voss_glass_left",
+   "pelvis": [-0.009, -0.083, -0.05],
+   "joints": {
+    "neck": [15, -4, 4], "head": [11, -4, 0],
+    "upperArm_L": [74, -6, -21], "foreArm_L": [80, 0, 0], "hand_L": [24, 0, 0],
+    "upperArm_R": [68, 8, 30], "foreArm_R": [97, 0, 0], "hand_R": [12, 0, 0]
+   }
+  },
+  "voss_glass_right": {
+   "extends": "voss_recognise",
+   "pelvis": [0.031, -0.047, -0.08],
+   "joints": {
+    "spine": [-4, 3, 0], "chest": [-6, 6, 4],
+    "neck": [12, -2, -2], "head": [10, 0, -5],
+    "upperArm_L": [65, -7, -19], "foreArm_L": [81, 0, 0],
+    "shoulder_R": [0, 7, 8],
+    "upperArm_R": [79, 0, 21], "foreArm_R": [61, 0, 0], "hand_R": [51, 0, 0]
+   }
+  },
+  "voss_wind": {
+   "extends": "voss_glass_right",
+   "pelvis": [0.019, -0.09, -0.03],
+   "joints": {
+    "spine": [-2, 6, 6], "chest": [-4, 10, 1], "neck": [8, -7, -4],
+    "upperArm_L": [60, -5, -38], "foreArm_L": [109, 0, 0], "hand_L": [8, 0, 8],
+    "upperArm_R": [64, 3, 15], "foreArm_R": [80, 0, 0], "hand_R": [18, 0, 0]
+   }
+  },
+  "voss_strike": {
+   "extends": "voss_glass_left",
+   "pelvis": [-0.028, -0.058, -0.091],
+   "joints": {
+    "spine": [-8, -4, -3], "chest": [-6, -9, -5],
+    "neck": [14, 4, 0], "head": [6, 0, 6],
+    "upperArm_R": [62, 7, 15], "foreArm_R": [74, 0, 0], "hand_R": [31, 0, 0]
+   }
+  },
+  "voss_recoil": {
+   "extends": "voss_glass_left",
+   "pelvis": [-0.036, -0.103, -0.067],
+   "joints": {
+    "neck": [3, -3, 3], "head": [7, 0, 5],
+    "upperArm_R": [58, 8, 23], "foreArm_R": [82, 0, 0], "hand_R": [19, 0, 0]
+   }
+  },
+  "voss_last_slap": {
+   "extends": "voss_glass_left",
+   "pelvis": [0.012, -0.083, -0.083],
+   "joints": {
+    "spine": [-7, 1, 0], "chest": [-5, 2, 2], "neck": [13, -2, -4], "head": [9, 0, 0],
+    "shoulder_L": [0, 0, -8],
+    "upperArm_R": [77, 0, 13], "foreArm_R": [66, 0, 0], "hand_R": [48, 0, 0]
+   }
+  },
+  "voss_sag": {
+   "extends": "voss_last_slap",
+   "pelvis": [0.019, -0.153, -0.098],
+   "joints": {
+    "spine": [-10, -2, 2], "chest": [-7, 1, 3], "neck": [9, -2, -5], "head": [6, 0, 1],
+    "shoulder_L": [0, 0, -19], "shoulder_R": [0, 0, 12]
+   }
+  },
+  "voss_inhale": {
+   "extends": "voss_last_slap",
+   "pelvis": [-0.01, -0.105, -0.087],
+   "joints": {
+    "chest": [1, 0, -3], "neck": [10, 0, 0], "head": [13, -3, 4],
+    "shoulder_L": [0, 0, -22], "shoulder_R": [0, 0, 19]
+   }
+  },
+  "voss_catch_breath": {
+   "extends": "voss_sag",
+   "pelvis": [-0.022, -0.128, -0.099],
+   "joints": {
+    "chest": [-9, -6, -6], "neck": [3, 1, 9],
+    "shoulder_L": [0, 0, -34], "shoulder_R": [0, 0, 2]
+   }
+  },
+  "voss_sink": {
+   "extends": "voss_sag",
+   "pelvis": [-0.034, -0.19, -0.117],
+   "joints": {
+    "spine": [-11, -2, -4], "neck": [4, 0, 4], "head": [4, 0, 5],
+    "shoulder_L": [0, 0, -15]
+   }
+  },
+  "voss_resist": {
+   "extends": "voss_last_slap",
+   "pelvis": [-0.007, -0.135, -0.108],
+   "joints": {
+    "neck": [14, -3, 0], "head": [12, 0, 7], "chest": [-1, -1, -3],
+    "shoulder_L": [0, 0, -15], "shoulder_R": [0, 0, 6]
+   }
+  },
+  "voss_release": {
+   "extends": "voss_resist",
+   "pelvis": [0, -0.087, -0.073],
+   "joints": {
+    "chest": [4, 0, 0], "head": [17, 0, 4],
+    "upperArm_L": [42, 0, -34], "foreArm_L": [129, 0, 0], "hand_L": [15, 0, 4],
+    "upperArm_R": [28, 10, 32], "foreArm_R": [132, 0, 0], "hand_R": [12, 0, -4]
+   }
+  },
   "voss_hunch_hold": {
    "joints": {
     "spine": [

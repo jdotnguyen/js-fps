@@ -300,6 +300,8 @@ const trackShape = {
   at: numRange(0, 60),
   clip: optional(str),
   pose: optional(str),
+  /** Keyed continuation of the preceding clip. Keep its convulsion rate through this pose. */
+  clipTail: optional(bool),
   from: optional(numRange(0, 600)),
   to: optional(numRange(0, 600)),
   /** Playback speed (default 1): one rate, or `[t, speed]` keys over the piece (t from the piece's start). */
@@ -389,6 +391,10 @@ const beatShape = {
    * last route beat. A route warns once per leg whose speed is more than 35% off its clip's own.
    */
   route: optional(arr(obj(routeShape))),
+  /** Optional weight-bearing foot during a route, independent of the clip's audible steps. */
+  support: optional(arr(obj({ at: numRange(0, 60), foot: oneOf(['L', 'R', 'both'] as const) }))),
+  /** Retain the last foot plants and align hand touches to the pane on a stationary glass beat. */
+  braceGlass: optional(bool),
   period: optional(numRange(0.05, 5)),
   blend: optional(numRange(0, 3)),
   /** Convulsion target (0..1) and how fast it eases there (per second). */
@@ -544,6 +550,15 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
       if (seen.has(b.id)) throw new ValidationError(bp, `duplicate beat "${b.id}"`);
       seen.add(b.id);
       if (b.poses.length === 0) throw new ValidationError(`${bp} > poses`, 'at least one pose');
+      if (b.braceGlass && (!b.needsGlass || b.route)) throw new ValidationError(bp, 'braceGlass needs a stationary glass beat');
+      if (b.support) {
+        if (!b.route?.length || !b.support.length) throw new ValidationError(bp, 'support needs a route and at least one plant');
+        let last = -1;
+        for (const key of b.support) {
+          if (key.at <= last || key.at > (b.s ?? b.max)) throw new ValidationError(bp, 'support times must increase within the beat');
+          last = key.at;
+        }
+      }
       if (b.until === 'time' && b.s === undefined) throw new ValidationError(bp, '"until": "time" needs "s"');
       if (b.until === 'impacts' && b.impacts === undefined) throw new ValidationError(bp, '"until": "impacts" needs "impacts"');
       if (b.clip !== undefined && b.track !== undefined) throw new ValidationError(bp, 'give "clip" or "track", not both');
@@ -557,6 +572,7 @@ export const validateKillTable: Validator<KillTable> = (v, p) => {
       for (const [k, s] of (b.track ?? []).entries()) {
         const sp2 = `${bp} > track[${k}]`;
         if ((s.clip === undefined) === (s.pose === undefined)) throw new ValidationError(sp2, 'a track piece has a "clip" or a "pose"');
+        if (s.clipTail && (!s.pose || !b.track?.[k - 1]?.clip)) throw new ValidationError(sp2, 'clipTail needs a pose immediately after a clip');
         if (s.pose !== undefined && (s.from !== undefined || s.to !== undefined || s.speed !== undefined || s.loop !== undefined || s.inPlace !== undefined)) throw new ValidationError(sp2, '"from", "to", "speed", "loop" and "inPlace" are for a clip piece');
         if (s.from !== undefined && s.to !== undefined && s.to <= s.from) throw new ValidationError(sp2, '"to" must come after "from"');
         if (s.at > b.max) throw new ValidationError(sp2, `starts after the beat's time limit (${b.max} s)`);

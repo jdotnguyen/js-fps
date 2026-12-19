@@ -366,7 +366,7 @@
     "kind": "grownInside",
     "creature": "lab_creature",
     "clearBand": { "min": 1.1, "max": 1.8 },
-    "glassStand": 0.65,
+    "glassStand": 0.53,
     "screamJaw": true,
     "beats": [
       {
@@ -428,7 +428,15 @@
           { "at": 1.76, "pose": "kill_doubled", "blend": 0.18 },
           { "at": 1.95, "pose": "kill_push_off", "blend": 0.18 },
           { "at": 2.1, "clip": "voss_hurt_walk", "from": 0.55, "to": 4.8, "speed": 1.1, "blend": 0.3 },
-          { "at": 6.2, "pose": "kill_glass_1", "blend": 0.2 }
+          { "at": 5.97, "pose": "voss_last_step", "blend": 0.26, "clipTail": true },
+          { "at": 6.2, "pose": "voss_gather", "blend": 0.34 }
+        ],
+        "support": [
+          { "at": 2.16, "foot": "L" }, { "at": 2.59, "foot": "R" },
+          { "at": 3.22, "foot": "L" }, { "at": 3.79, "foot": "R" },
+          { "at": 4.48, "foot": "L" }, { "at": 4.98, "foot": "R" },
+          { "at": 5.56, "foot": "L" }, { "at": 6.04, "foot": "R" },
+          { "at": 6.39, "foot": "both" }
         ],
         "route": [
           { "mark": "labb_bench_edge", "t": 0.4, "face": 0 },
@@ -490,7 +498,27 @@
       },
       {
         "id": "glass",
-        "poses": ["kill_glass_0", "kill_glass_1"],
+        "poses": ["voss_gather"],
+        "braceGlass": true,
+        "gaze": "npc:okafor",
+        "headPace": 0.72,
+        "track": [
+          { "at": 0, "pose": "voss_reach", "blend": 0.29 },
+          { "at": 0.21, "pose": "voss_glass_left", "blend": 0.21 },
+          { "at": 0.4, "pose": "voss_yield", "blend": 0.14 },
+          { "at": 0.52, "pose": "voss_recognise", "blend": 0.18 },
+          { "at": 0.65, "pose": "voss_glass_right", "blend": 0.17 },
+          { "at": 0.82, "pose": "voss_wind", "blend": 0.27 },
+          { "at": 1.05, "pose": "voss_strike", "blend": 0.17 },
+          { "at": 1.21, "pose": "voss_recoil", "blend": 0.23 },
+          { "at": 1.42, "pose": "voss_last_slap", "blend": 0.21 },
+          { "at": 1.63, "pose": "voss_sag", "blend": 0.49 },
+          { "at": 2.06, "pose": "voss_inhale", "blend": 0.52 },
+          { "at": 2.51, "pose": "voss_catch_breath", "blend": 0.13 },
+          { "at": 2.65, "pose": "voss_sink", "blend": 0.48 },
+          { "at": 3.1, "pose": "voss_resist", "blend": 0.48 },
+          { "at": 3.46, "pose": "voss_release", "blend": 0.14 }
+        ],
         "period": 0.4,
         "blend": 0.12,
         "convulse": 0.5,
@@ -501,17 +529,21 @@
         "bulges": [{ "path": ["chest", "spine"], "radius": 0.08, "amp": 0.03 }],
         "events": [
           { "t": 0.0, "do": "face" },
+          { "t": 0.25, "do": "touch", "part": "hand_L", "mark": "labb_palm_L", "blend": 0.12, "hold": 0.11 },
           { "t": 0.4, "do": "glass", "kind": "print", "hand": "L", "size": 0.16 },
           { "t": 0.4, "do": "stinger", "id": ["stab"] },
           { "t": 0.4, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_L", "gain": 1.8 },
           { "t": 0.4, "do": "kick", "joint": "chest", "dir": "back", "strength": 0.5 },
+          { "t": 0.65, "do": "touch", "part": "hand_R", "mark": "labb_palm_R", "blend": 0.12, "hold": 0.11 },
           { "t": 0.8, "do": "glass", "kind": "print", "hand": "R", "size": 0.16 },
           { "t": 0.8, "do": "stinger", "id": ["stab"] },
           { "t": 0.8, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_R", "gain": 1.8 },
+          { "t": 1.05, "do": "touch", "part": "hand_L", "mark": "labb_palm_L", "blend": 0.12, "hold": 2.25 },
           { "t": 1.2, "do": "glass", "kind": "print", "hand": "L", "size": 0.15 },
           { "t": 1.2, "do": "stinger", "id": ["stab"] },
           { "t": 1.2, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_L", "gain": 1.8 },
           { "t": 1.2, "do": "kick", "joint": "chest", "dir": "back", "strength": 0.5 },
+          { "t": 1.45, "do": "touch", "part": "hand_R", "mark": "labb_palm_R", "blend": 0.12, "hold": 1.85 },
           { "t": 1.6, "do": "glass", "kind": "print", "hand": "R", "size": 0.15 },
           { "t": 1.6, "do": "stinger", "id": ["stab"] },
           { "t": 1.6, "do": "sfx", "id": ["palm_glass_hit"], "joint": "hand_R", "gain": 1.8 }

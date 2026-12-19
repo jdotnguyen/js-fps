@@ -6,7 +6,7 @@ import path from 'node:path';
 // @ts-expect-error plain ES module without types
 import { loadManifest } from './lib/mocapSources.mjs';
 // @ts-expect-error plain ES module without types
-import { groundClip, mirrorClip, rotateJoints } from './lib/rotateJoints.mjs';
+import { accentClip, groundClip, mirrorClip, rotateJoints } from './lib/rotateJoints.mjs';
 import mocapJson from '../src/data/mocap-core.json' with { type: 'json' };
 
 // A clip made from another is built by the bake, so the library must hold exactly what the bake list says: these checks need no
@@ -15,6 +15,17 @@ import mocapJson from '../src/data/mocap-core.json' with { type: 'json' };
 type Clip = { joints: Record<string, number[]> } & Record<string, unknown>;
 type Entry = { id: string; from?: string; rotate?: Record<string, number[]>; mirror?: boolean; pack?: string };
 const clips = (mocapJson as unknown as { clips: Record<string, Clip> }).clips;
+
+test('acting accents leave the source and feet intact and return to the take at the boundaries', () => {
+  const rest = Array(5).fill([0, 0, 0, 1]).flat();
+  const take = { frames: 5, duration: 2, joints: { chest: rest, shin_L: rest } };
+  const key = { start: 0.5, peak: 1, end: 1.5, rotate: { chest: [60, 0, 0] } };
+  const out = accentClip(take, [key]);
+  assert.deepEqual(out.joints.chest, [...rest.slice(0, 8), 0.5, 0, 0, 0.866, ...rest.slice(12)]);
+  assert.deepEqual(out.joints.shin_L, rest);
+  assert.throws(() => accentClip(take, [{ ...key, peak: 2 }]), /accent times/);
+  assert.throws(() => accentClip(take, [{ ...key, rotate: { shin_L: [5, 0, 0] } }]), /upper body/);
+});
 
 test('derived clips: the library holds what the bake list builds from each base', () => {
   const derived = (loadManifest().clips as Entry[]).filter((c) => c.from);

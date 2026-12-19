@@ -426,14 +426,14 @@ export class KillDirector {
         body.setKillHeadPace(style.beats[index]?.headPace ?? 1);
         this.w.emit(`kill:${id}`, { npc, beat: id, index });
       },
-      pose: (name, blend) => {
+      pose: (name, blend, clipTail) => {
         if (!this.w.ctx.poses.has(name)) return this.w.warn(`kill ${npc}: unknown pose "${name}"`);
         // A raised corpse (multi-beat converted): it is alive again, so lying poses are held as a carried body's are.
         if (style.kind === 'converted' && body.alive) {
           body.carried = LYING_KILL_POSE.test(name) ? name : null;
           if (body.carried) return;
         }
-        if (body.alive || name.startsWith('corpse')) body.setPose(name, k.instant ? 0.01 : blend);
+        if (body.alive || name.startsWith('corpse')) body.setPose(name, k.instant ? 0.01 : blend, clipTail);
       },
       // A captured clip (a raised corpse getting up): only on a living body, and never in a skipped scene.
       // The clip may move the body's origin under where it lies: the actor follows (the body is not teleported).
@@ -524,7 +524,7 @@ export class KillDirector {
         const f = Math.min(1, dt * 6);
         const x = p.x + (stand.x - p.x) * f;
         const z = p.z + (stand.z - p.z) * f;
-        if (k.stand) {
+        if (k.stand || k.run.beat?.braceGlass) {
           // On her own mark she turns onto the pane as a person does, never snapped round (D1, "Turns to the glass").
           if (Math.hypot(stand.x - p.x, stand.z - p.z) > 0.005) k.actor.place({ x, y: p.y, z });
           const h = k.actor.body.heading;
@@ -773,6 +773,14 @@ export class KillDirector {
     const a = k.actor;
     if (!r || k.instant || !a.body.alive) return;
     const t = k.run.beatTime;
+    if (beat?.support) {
+      let foot = null;
+      for (const key of beat.support) {
+        if (key.at > t + 1e-9) break;
+        foot = key.foot;
+      }
+      a.body.setKillSupport(foot);
+    }
     const p = r.pointAt(t);
     a.place({ x: p.x, y: a.position.y, z: p.z });
     const want = r.yawAt(t, p, a.body.heading);
@@ -793,6 +801,12 @@ export class KillDirector {
   private startRoute(k: ActiveKill, beat: KillBeat | null): void {
     const body = k.actor.body;
     k.route = null;
+    const brace = beat?.braceGlass && !k.instant && body.alive ? k.glass : null;
+    body.setKillSupport(brace ? 'both' : null, brace ? new THREE.Plane().setFromNormalAndCoplanarPoint(brace.n, brace.at) : undefined);
+    if (brace) {
+      body.setKillFeet(true);
+      return;
+    }
     if (!beat?.route || k.instant || !body.alive) {
       body.setKillFeet(false);
       return;
@@ -1399,6 +1413,7 @@ export class KillDirector {
     if (!k) return;
     k.actor.gripped = false;
     k.actor.body.carried = null;
+    k.actor.body.endKill();
     k.attacker?.body.stopPerformance();
     k.attacker?.body.endKill();
     for (const off of k.offs) off();
@@ -1638,7 +1653,9 @@ export class KillDirector {
           return;
         }
         k.actor.turnTo(yaw);
-        if (k.instant || !at) body.setHeading(yaw);
+        // Facing the pane is the end of the approach. A teleport would discard both foot pins.
+        if (!k.instant && !at && k.run.beat?.braceGlass) body.turnHeading(yaw);
+        else if (k.instant || !at) body.setHeading(yaw);
         if (at) k.actor.lookAt(() => at);
         return;
       }

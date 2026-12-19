@@ -1,0 +1,139 @@
+seconds	event	detail	anchor or id	beat seconds
+-7.733	kill:scratch	researcher_b
+-7.733	cue	sfx	voss_panic_breath	0
+-7.717	speech:started	drop_voss_01
+-7.133	cue	kick		0.6
+-5.933	cue	look		1.8
+-4.933	cue	sfx	voss_panic_breath	2.8
+-4.467	speech:ended	drop_voss_01
+-4.333	cue	kick		3.4
+-3.25	speech:started	drop_okafor_01
+-3.133	cue	look		4.6
+-2.133	cue	sfx	voss_panic_breath	5.6
+-1.533	cue	kick		6.2
+-0.133	cue	look		7.6
+-0.017	speech:ended	drop_okafor_01
+0	kill:panic	researcher_b
+0	cue	light	on	0
+0	cue	layout	labb_bench	0
+0	cue	layout	labb_cart	0
+0	cue	layout	labb_cart_load	0
+0	cue	kick		0
+0	cue	sfx	voss_gasp	0
+0	cue	touch	hand_L	0
+0.133	speech:started	drop_okafor_02
+0.367	cue	touch	hip_L	0.36
+0.4	cue	sfx	body_bench_hit	0.4
+0.4	cue	stinger	hit	0.4
+0.4	cue	light	dip	0.4
+0.5	cue	light	dip	0.5
+0.55	cue	sweep		0.55
+0.55	cue	sfx	bench_sweep	0.55
+0.883	step	R
+0.9	cue	kick		0.9
+0.9	cue	sfx	voss_grunt	0.9
+1.15	cue	kick		1.15
+1.15	cue	sfx	voss_cough	1.15
+1.183	cue	gore	cough	1.17
+1.567	step	R
+1.583	cue	kick		1.58
+1.583	cue	sfx	voss_cough	1.58
+1.6	cue	gore	cough	1.6
+1.75	cue	gore	drip	1.75
+1.933	cue	touch	hand_L	1.93
+2	cue	sfx	voss_grunt	2
+2.15	cue	sfx	voss_scuff	2.15
+2.167	step	L
+2.283	speech:ended	drop_okafor_02
+2.6	cue	kick		2.6
+2.6	cue	sfx	voss_gag	2.6
+2.75	cue	gore	cough	2.75
+3.7	cue	kick		3.7
+3.7	cue	sfx	voss_gag	3.7
+3.85	cue	gore	cough	3.85
+4.083	cue	touch	hand_L	4.08
+4.083	cue	touch	hand_R	4.08
+4.3	cue	sfx	body_bench_hit	4.3
+4.3	cue	sfx	voss_grunt	4.3
+4.3	cue	kick		4.3
+4.3	cue	kick		4.3
+4.3	cue	tip	labb_cart	4.3
+4.35	cue	stinger	hit	4.35
+4.35	cue	light	dip	4.35
+4.483	cue	light	dip	4.47
+4.7	cue	touch	hand_L	4.7
+4.7	cue	touch	hand_R	4.7
+4.8	cue	touch	hand_L	4.8
+4.8	cue	touch	hand_R	4.8
+4.9	cue	kick		4.9
+5.35	cue	sfx	cart_crash	5.35
+5.85	cue	sfx	voss_gasp	5.85
+6.5	kill:glass	researcher_b
+6.5	cue	face		0
+6.5	cue	light	on	0
+6.517	speech:started	drop_voss_02
+6.75	cue	touch	hand_L	0.25
+6.9	cue	glass	print	0.4
+6.9	kill:palm	L
+6.9	cue	stinger	stab	0.4
+6.9	cue	sfx	palm_glass_hit	0.4
+6.9	cue	kick		0.4
+7.15	cue	touch	hand_R	0.65
+7.3	cue	glass	print	0.8
+7.3	kill:palm	R
+7.3	cue	stinger	stab	0.8
+7.3	cue	sfx	palm_glass_hit	0.8
+7.55	cue	touch	hand_L	1.05
+7.7	cue	glass	print	1.2
+7.7	kill:palm	L
+7.7	cue	stinger	stab	1.2
+7.7	cue	sfx	palm_glass_hit	1.2
+7.7	cue	kick		1.2
+7.95	cue	touch	hand_R	1.45
+8.1	cue	glass	print	1.6
+8.1	kill:palm	R
+8.1	cue	stinger	stab	1.6
+8.1	cue	sfx	palm_glass_hit	1.6
+10.1	kill:arch	researcher_b
+10.4	cue	sfx	kill_crunch	0.3
+10.4	cue	kick		0.3
+11.1	cue	sfx	kill_crunch	1
+11.1	cue	kick		1
+11.583	speech:ended	drop_voss_02
+11.75	speech:started	drop_heins_02
+11.8	cue	sfx	kill_crunch	1.7
+11.8	cue	kick		1.7
+12.5	kill:burst	researcher_b
+12.5	cue	light	dip	0
+12.5	cue	tear		0
+12.5	cue	sfx	kill_burst	0
+12.5	cue	sfx	kill_tear	0
+12.5	cue	kick		0
+12.5	cue	gore	burst	0
+12.5	cue	gore	chunks	0
+12.5	cue	gore	spurt	0
+12.533	cue	creature		0.03
+12.55	cue	glass	splat	0.05
+12.55	cue	glass	splat	0.05
+12.583	cue	glass	splat	0.08
+12.6	cue	glass	streak	0.1
+12.633	cue	sfx	blood_splat_glass	0.12
+12.65	cue	gore	burst	0.15
+13.1	kill:still	researcher_b
+13.1	cue	die		0
+13.317	speech:ended	drop_heins_02
+13.4	cue	gore	pool	0.3
+13.483	speech:started	drop_okafor_04
+13.6	cue	sfx	blood_drip	0.5
+13.8	cue	kick		0.7
+14.35	cue	kick		1.25
+14.7	speech:ended	drop_okafor_04
+14.867	speech:started	drop_giles_01
+14.9	kill:creature	researcher_b
+14.9	cue	sfx	creature_clicks	0
+14.917	kill:done	researcher_b
+15.2	creature:pound	researcher_b_creature
+15.483	creature:glassHit	researcher_b_creature
+15.917	speech:ended	drop_giles_01
+16.05	creature:glassHit	researcher_b_creature
+16.117	end	playing		80

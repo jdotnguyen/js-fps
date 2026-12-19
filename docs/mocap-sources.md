@@ -91,6 +91,12 @@ went into her belly and coat, so the right upper arm swivels its elbow out 45° 
 stays where it was), the left upper arm lifts and swings out, and both elbows open a little. Measure such a change on the
 character's skinned mesh, not on the shared skeleton.
 
+For the Lab B approach, `accents` in the Voss take add overlapping local rotations after grounding. Each fades from
+`start` through `peak` to `end` in trimmed clip seconds. Use `0.55 + (panicSeconds - 2.10) * 1.1` to locate a cue.
+The ribs contract before the head drops on each gag. The neck lifts as she sees the rail, the shoulders compress
+on impact, then her trunk lists as the rail swings away. The take keeps its original leg tracks and travel.
+Rebuild with `node scripts/bake-mocap.mjs` and check the resulting Voss pack in **Voss's Final Moments**.
+
 ## Sizes
 
 The core library loads at start and must stay within 2 MB. Every other named character's clips are a pack of their own (`pack` in the bake list), written to `src/data/cast/<character>/mocap.json` (listed in the generated `src/data/mocap/packs.ts`) and loaded with that character's body (`src/actors/mocapPacks.ts`). The bake rewrites this table.
@@ -106,5 +112,5 @@ The core library loads at start and must stay within 2 MB. Every other named cha
 | priya | 10 | 229.5 KB |
 | ruiz | 4 | 95.3 KB |
 | sung | 4 | 67.8 KB |
-| voss | 10 | 350.8 KB |
+| voss | 10 | 351.9 KB |
 <!-- sizes:end -->

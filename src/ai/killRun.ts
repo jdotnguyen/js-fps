@@ -8,7 +8,7 @@ import { beatTrack, clipSpeedAt, type ClipSpeed, type KillBeat, type KillEvent, 
 export interface KillHooks {
   /** A beat begins (the director emits `kill:<beat>`). */
   beat(id: string, index: number): void;
-  pose(name: string, blend: number): void;
+  pose(name: string, blend: number, clipTail?: boolean): void;
   /**
    * A captured clip (a beat's `clip`, or a clip piece of its `track`) starts on the victim, blending in over `blend` s,
    * from `from` s into the take; `inPlace` (a route beat) plays it with its own travel across the floor removed.
@@ -303,10 +303,11 @@ export class KillRun {
    * its start (so pieces keep to the beat's clock). A clip the body lacks warns once and plays the beat's poses instead.
    */
   private startPiece(beat: KillBeat, s: KillTrackSegment): void {
+    const continuing = !!s.clipTail && this.clip !== null;
     this.clip = null;
     this.fallback = false;
     if (s.pose !== undefined) {
-      this.hooks.pose(s.pose, s.blend ?? 0.25);
+      this.hooks.pose(s.pose, s.blend ?? 0.25, continuing);
       return;
     }
     const id = s.clip!;

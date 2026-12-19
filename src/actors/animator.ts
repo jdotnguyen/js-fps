@@ -257,6 +257,8 @@ export class Animator {
   footfall = false;
   /** 0..1 strength of convulsion noise (transformation, writhing). */
   convulse = 0;
+  /** A braced victim's flinches come from her trunk. Keep the support chain still. */
+  braced = false;
   /** Group-local look target (head/neck/chest turn toward it), or null. */
   lookLocal: THREE.Vector3 | null = null;
   /** How fast the head and trunk turn to the look target (1 = normal; under 1 is slower). */
@@ -374,6 +376,8 @@ export class Animator {
   readonly clipShift = new THREE.Vector3();
   /** Clock the convulsion noise runs on (`update`). */
   private convulsePhase = 0;
+  /** A pose carrying on a held take must not advance the phase of later spasms. */
+  clipTail = false;
   /** Convulsion runs at this share of its speed while a one-shot clip plays: tremor and spasm, not flicker at 30 fps. */
   static readonly CLIP_CONVULSE_RATE = 1 / 3;
   private readonly overlayEuler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -1056,7 +1060,7 @@ export class Animator {
     this.time += dt;
     // Convulsion runs on its own clock: slower while a captured clip plays, so it reads as spasm over the motion
     // rather than flicker (equal to `time` for a body that never plays one).
-    this.convulsePhase += dt * (this.oneShot ? Animator.CLIP_CONVULSE_RATE : 1);
+    this.convulsePhase += dt * (this.oneShot || this.clipTail ? Animator.CLIP_CONVULSE_RATE : 1);
     const shot = this.oneShot;
     if (shot) {
       if (shot.rate > 0) this.advanceClipOnce(shot, dt);
@@ -2623,7 +2627,8 @@ export class Animator {
     const t = this.convulsePhase;
     for (let i = 1; i < N; i++) {
       const name = JOINTS[i]?.name ?? 'root';
-      const amp = (UP_CHAIN.has(name) ? 16 : name.startsWith('hand') ? 32 : 24) * c;
+      if (this.braced && name !== 'spine' && name !== 'chest' && name !== 'neck' && !name.startsWith('shoulder')) continue;
+      const amp = this.braced ? 3 * c : (UP_CHAIN.has(name) ? 16 : name.startsWith('hand') ? 32 : 24) * c;
       // Jerky: fast sines plus a gated spike.
       const jerk = Math.sin(t * 5.3 + i * 2.1) > 0.75 ? 1.8 : 1;
       this.add(name, amp * jerk * Math.sin(t * 31 + i * 1.7) * 0.5, amp * 0.6 * Math.sin(t * 23 + i * 2.9) * 0.5, amp * jerk * Math.sin(t * 17.3 + i * 3.1) * 0.5);

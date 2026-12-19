@@ -22,7 +22,7 @@ import { BONE_MAPS, bakeBvh, guessBoneMap, loadBvh } from './lib/bvhBake.mjs';
 import { clearanceProblems, fixClearance } from './lib/clipChecks.mjs';
 import { makeAdditive } from './lib/additive.mjs';
 import { crouchClip } from './lib/crouchClip.mjs';
-import { LEG_JOINTS, groundClip, mirrorClip, rotateJoints } from './lib/rotateJoints.mjs';
+import { LEG_JOINTS, accentClip, groundClip, mirrorClip, rotateJoints } from './lib/rotateJoints.mjs';
 import { groundOnContacts, keepTipsOnFloor, smoothEnds } from './lib/floorContacts.mjs';
 import { PACK_TABLE_PATH, packPath, packTable } from './lib/mocapPackFiles.mjs';
 
@@ -906,7 +906,8 @@ for (const spec of MANIFEST.clips) {
   if (!spec.rotate) continue;
   const turned = rotateJoints(outClips[spec.from ?? spec.id], spec.rotate);
   // Turned legs (a crouch) move the feet: put the lowest foot back on the floor.
-  const clip = Object.keys(spec.rotate).some((j) => LEG_JOINTS.includes(j)) ? groundClip(turned) : turned;
+  const grounded = Object.keys(spec.rotate).some((j) => LEG_JOINTS.includes(j)) ? groundClip(turned) : turned;
+  const clip = spec.accents ? accentClip(grounded, spec.accents) : grounded;
   const problems = clearanceProblems(clip);
   if (problems.length) throw new Error(`${spec.id}: ${problems.length} clearance problems (${problems[0].what} at frame ${problems[0].frame})`);
   outClips[spec.id] = clip;
