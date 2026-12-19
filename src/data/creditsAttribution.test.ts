@@ -22,6 +22,9 @@ const NOT_IN_ROLL = new Set([
   'Location underground laboratory',
   // No clip in the mocap core or any character pack is baked from it (ep02-ending-and-credits 6.3, 2026-12-05).
   '100STYLE',
+  // Still registered imported props. The research spine no longer places either cart.
+  'area 9 golf cart',
+  'Commercial Cart',
 ]);
 
 interface Row {
