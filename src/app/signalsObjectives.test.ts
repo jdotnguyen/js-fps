@@ -55,10 +55,10 @@ test('every objective of the wing has a target in the level, and every glow name
 
 test('one required objective at a time from the hall to the relay', () => {
   const r = rig();
-  r.events.emit('checkpoint:reached', { id: 'cp_conservatory_clear', label: 'The Conservatory' });
-  assert.deepEqual(r.ids(true), [], 'the blast alone does not point at Signals (ep03-rootworks-to-relay D5)');
+  r.events.emit('checkpoint:reached', { id: 'cp_conservatory_entry', label: 'The Conservatory' });
+  assert.deepEqual(r.ids(true), [], 'the garden has its own exit objective');
   r.events.emit('checkpoint:reached', { id: 'cp_skybridge_airlock', label: 'Skybridge Airlock' });
-  assert.deepEqual(r.ids(true), ['obj_sig_wing'], 'the reunion points through Signals');
+  assert.deepEqual(r.ids(true), ['obj_sig_wing'], 'the airlock points through Signals');
   r.events.emit('signals:entered', {});
   assert.deepEqual(r.ids(true), ['obj_sig_board']);
   const last = CALL_LINES[CALL_LINES.length - 1]!;

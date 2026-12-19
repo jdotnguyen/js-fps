@@ -1,6 +1,10 @@
 {
   "commit": "a97d09c",
   "clips": {
+    "cons_giles_reply": [
+      {"wav": "ep03-conservatory-bench.wav", "from": 3.79, "to": 5.38},
+      {"wav": "ep03-conservatory-bench.wav", "from": 5.96, "to": 8.47, "gap": 0.21}
+    ],
     "ud_hand": [{"wav": "ep04/retake_chief_02.wav", "from": 0.1, "to": 3.85}],
     "ud_steel": [{"wav": "ep04/retake_chief_02.wav", "from": 9.55, "to": 11.74}],
     "ud_trace": [{"wav": "ep04/retake_chief_02.wav", "from": 16.88, "to": 20.9}],

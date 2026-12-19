@@ -11,7 +11,7 @@ import { PieceBuilder, type PieceDef } from './types.ts';
  *   corner facets. Static: merged with the room.
  * - `relay_intercom_station`: Hale's desk: gooseneck intercom, manual override lever under a guard, the Halcyon
  *   departure display and a shielded work lamp, with a headset hung off its side as a waterline mark.
- * - `relay_booth_vent`: the duct grille above the booth's ocean window; it bursts when the Stalker comes through.
+ * - `relay_booth_vent`: the duct grille above the booth's ocean window; it bursts under an impact from inside the duct.
  *
  * Piece space: +z is the side a person uses (stands at, looks out of). Rotations follow the kit's `rot`.
  */
@@ -304,7 +304,7 @@ const relayBoothVentPiece: PieceDef = {
     for (const [w, h, x, y] of [[W + 0.16, 0.08, 0, H / 2 + 0.04], [W + 0.16, 0.08, 0, -H / 2 - 0.04], [0.08, H, -W / 2 - 0.04, 0], [0.08, H, W / 2 + 0.04, 0]] as const) {
       b.add(new THREE.BoxGeometry(w, h, 0.1), frame, new THREE.Matrix4().makeTranslation(x, y, 0.05));
     }
-    // The grille, hinged at its top edge; it slams open and hangs when the Stalker comes through.
+    // The grille, hinged at its top edge; it slams open and hangs under an impact from inside the duct.
     const grille = new THREE.Group();
     grille.name = 'relay_vent_grille';
     grille.position.set(0, H / 2, 0.08);

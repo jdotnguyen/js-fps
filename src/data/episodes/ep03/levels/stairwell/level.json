@@ -42,7 +42,6 @@
     "S02_vestibule",
     "C00_lift_lobby",
     "C01_conservatory",
-    "R01_rootworks",
     "B01_entry",
     "E01_signals_hall",
     "E02_signals_exchange",
@@ -82,53 +81,11 @@
       "yaw": 0
     },
     {
-      "id": "cp_conservatory_stealth",
-      "scripted": true,
-      "room": "C01_conservatory",
-      "pos": [26.2, 30.8, -41.6],
-      "yaw": 118
-    },
-    {
-      "id": "cp_conservatory_dark",
-      "scripted": true,
-      "room": "C01_conservatory",
-      "pos": [21.2, 30.8, -30.2],
-      "yaw": 90
-    },
-    {
-      "id": "cp_rootworks",
-      "scripted": true,
-      "room": "R01_rootworks",
-      "pos": [10.5, 27.5, -37.8],
-      "yaw": 0
-    },
-    {
-      "id": "cp_rootworks_filter",
-      "scripted": true,
-      "room": "R01_rootworks",
-      "pos": [10.7, 27.5, -47.0],
-      "yaw": 0
-    },
-    {
-      "id": "cp_conservatory_tank",
-      "scripted": true,
-      "room": "R01_rootworks",
-      "pos": [0.9, 27.5, -51.9],
-      "yaw": 0
-    },
-    {
-      "id": "cp_conservatory_clear",
-      "scripted": true,
-      "room": "R01_rootworks",
-      "pos": [4, 27.5, -56.4],
-      "yaw": 0
-    },
-    {
       "id": "cp_skybridge_airlock",
       "scripted": true,
       "room": "B01_entry",
       "pos": [4.0, 32.0, -72.0],
-      "yaw": 0
+      "yaw": 90
     },
     {
       "id": "cp_signals_entry",

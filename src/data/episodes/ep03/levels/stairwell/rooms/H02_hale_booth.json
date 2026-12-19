@@ -49,7 +49,6 @@
   "anchors": [
     { "id": "hale_booth_stand", "pos": [11.45, 32, -108.9], "yaw": 142 },
     { "id": "hale_booth_glass", "pos": [10.62, 32, -105.4], "yaw": 90 },
-    { "id": "hale_booth_swept", "pos": [10.9, 32, -100.8], "yaw": 0 },
-    { "id": "hale_booth_stalker_entry", "pos": [15.8, 32, -108.9], "yaw": 90 }
+    { "id": "hale_booth_swept", "pos": [10.9, 32, -100.8], "yaw": 0 }
   ]
 }

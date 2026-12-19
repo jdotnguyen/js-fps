@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
 import { ManualCaster, shadowCasters } from '../../render/shadowCasters.ts';
-import { CLEARING_RADIUS, DOME_PADS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, rampWidth } from './conservatory.ts';
+import { CLEARING_RADIUS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, rampWidth } from './conservatory.ts';
 import { gardenWalk } from './conservatoryGarden.ts';
 import { IMPORTED_PROPS } from './importedProps.ts';
 import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } from './types.ts';
@@ -216,7 +216,6 @@ export function domeZones(): ScatterZone[] {
     const ez = r.top[1] + dz * run;
     out.push({ clear: true, kind: 'rect', minX: Math.min(r.top[0], ex) - (dx === 0 ? half : 0), maxX: Math.max(r.top[0], ex) + (dx === 0 ? half : 0), minZ: Math.min(r.top[1], ez) - (dz === 0 ? half : 0), maxZ: Math.max(r.top[1], ez) + (dz === 0 ? half : 0) });
   }
-  for (const p of DOME_PADS) out.push({ clear: true, kind: 'rect', minX: p.minX - 0.4, minZ: p.minZ - 0.4, maxX: p.maxX + 0.4, maxZ: p.maxZ + 0.4 });
   return out;
 }
 

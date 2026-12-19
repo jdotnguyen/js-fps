@@ -151,12 +151,6 @@ interface WaitingBody extends BodyArgs {
 /** Names a sequence may use for the squad. */
 /** Largest push per pass on a pair with the player (he is immovable, so the other body clears him quickly). */
 const PLAYER_MAX_PUSH = 0.06;
-/** Seconds a squadmate takes over the `run` phase of `setGallery`, and the speeds (m/s) that keep it believable. */
-const GALLERY_RUN_SECONDS = 1.8;
-const GALLERY_RUN_SPEED = [1.5, 4.5] as const;
-/** Seconds the `quiet` gesture holds: the hush, then the point. */
-const GALLERY_HUSH_SECONDS = 1.1;
-const GALLERY_POINT_SECONDS = 1.3;
 /** Poses of a body lying down: not a standing obstacle for Jay. */
 const LYING_POSE = /^(corpse|squad_downed|squad_getUp|writhing|crawl|dragging|getUp)/;
 /** The held-out poses an `npcOffer` leaves an NPC in: the mug, or an open hand (ep02-josh-arrival D6). */
@@ -449,8 +443,6 @@ export class NpcDirector {
     return id in SQUAD_NAMES;
   }
 
-  /** Bumped by each `setGallery` phase and by a reset, so a gesture still running does not carry on into the next. */
-  private galleryGen = 0;
 
   private mateOf(id: string): SquadMate | null {
     const sid = SQUAD_NAMES[id];
@@ -467,8 +459,7 @@ export class NpcDirector {
 
   private release(id: string): void {
     const m = this.mateOf(id);
-    // Apart in the gallery, only `setGallery(.., 'rejoin')` or a reset gives him back.
-    if (!m || m.isolated || !this.held.has(m.id)) return;
+    if (!m || !this.held.has(m.id)) return;
     this.held.delete(m.id);
     this.parked.delete(m.id);
     m.scripted = false;
@@ -487,75 +478,6 @@ export class NpcDirector {
   }
 
   /**
-   * A squadmate apart from the squad behind the gallery glass (ep03-rootworks-to-relay, driven by the Conservatory
-   * encounter). `run`: a quick upright run to `at`. `quiet`: at `at` facing `watch`, a hand asks for silence and then
-   * points to the stairs (`stairs` only picks which arm). `hold`: stands there, for as long as it lasts and after a
-   * restore. `rejoin`: put at `at` facing `watch` and handed back to his AI. Between `run` and `rejoin` no scene's end,
-   * regroup or follow order takes him back. `at` and `watch` are floor points. False when there is no such squadmate.
-   */
-  setGallery(id: string, phase: 'run' | 'quiet' | 'hold' | 'rejoin', at: P3, watch: P3, stairs?: P3): boolean {
-    const m = this.mateOf(id);
-    const a = this.actor(id, false);
-    if (!m || !a) return false;
-    const yaw = Math.atan2(-(watch.x - at.x), -(watch.z - at.z));
-    const arrived = m.isolated && Math.hypot(a.position.x - at.x, a.position.y - at.y, a.position.z - at.z) < 0.05;
-    // A `hold` where he already stands leaves a gesture still running to finish.
-    if (phase === 'hold' && arrived) return true;
-    const gen = ++this.galleryGen;
-    if (this.leading.delete(m.id)) m.setFlashlight(false);
-    if (phase === 'rejoin') {
-      m.isolated = false;
-      a.resetPose('idle');
-      a.stopMove();
-      m.place(at, yaw);
-      a.place(at, yaw);
-      this.hold(id);
-      this.release(id);
-      return true;
-    }
-    m.isolated = true;
-    this.hold(id);
-    this.parked.add(m.id);
-    a.followTarget(null);
-    a.resetPose('idle');
-    const eyes = new THREE.Vector3(watch.x, watch.y + 1.5, watch.z);
-    if (phase === 'run') {
-      a.lookAt(null);
-      const path = this.deps.nav?.findPath(a.position, at, { radius: 0.25 }) ?? null;
-      let length = 0;
-      let prev: P3 = a.position;
-      for (const p of path?.length ? path : [at]) {
-        length += Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z);
-        prev = p;
-      }
-      const speed = THREE.MathUtils.clamp(length / GALLERY_RUN_SECONDS, ...GALLERY_RUN_SPEED);
-      void a.moveTo(at, { speed, accel: LEAD_ACCEL, turnRate: LEAD_TURN_RATE, yaw });
-      return true;
-    }
-    a.stopMove();
-    a.place(at, yaw);
-    a.lookAt(() => eyes);
-    if (phase === 'hold') return true;
-    // Facing `watch`, his left is (-fz, fx) reversed: a positive cross puts the stairs on that side.
-    const left = !!stairs && (watch.x - at.x) * (stairs.z - at.z) - (watch.z - at.z) * (stairs.x - at.x) < 0;
-    const has = (p: string): boolean => this.deps.ctx.poses.has(p);
-    void a.playAnim('gallery_hush', { has, hold: GALLERY_HUSH_SECONDS });
-    this.timers.push({
-      left: GALLERY_HUSH_SECONDS,
-      fn: () => {
-        if (gen === this.galleryGen) void a.playAnim(left ? 'gallery_point_L' : 'gallery_point_R', { has });
-      },
-    });
-    this.timers.push({
-      left: GALLERY_HUSH_SECONDS + GALLERY_POINT_SECONDS,
-      fn: () => {
-        if (gen === this.galleryGen) a.resetPose('idle');
-      },
-    });
-    return true;
-  }
-
-  /**
    * A squadmate's scripted `lead` run (ep03-stairwell-overhaul D2, set by the stairwell chase): held and parked like
    * `npcFollow { stay }`, upright, his weapon light on, running the routes `leadMove` gives him ahead of the player. Off drops
    * his light and hands him back to his AI. True when the mode changed.
@@ -565,7 +487,7 @@ export class NpcDirector {
     const a = this.actor(id, false);
     if (!m || !a) return false;
     if (on) {
-      if (this.leading.has(m.id) || m.isolated) return false;
+      if (this.leading.has(m.id)) return false;
       this.leading.add(m.id);
       this.hold(id);
       this.parked.add(m.id);
@@ -1048,11 +970,8 @@ export class NpcDirector {
     for (const d of this.dynamicChats.values()) d.group.reset();
     this.dynamicChats.clear();
     this.ambientLife?.reset();
-    // Scripted `lead` and gallery modes end with the rest: whoever wants one again after this asks for it.
-    this.galleryGen++;
     for (const id of this.leading) this.mateOf(id === 'engineer' ? 'giles' : 'okafor')?.setFlashlight(false);
     this.leading.clear();
-    for (const m of this.deps.squad?.mates ?? []) m.isolated = false;
     this.releaseAll();
   }
 

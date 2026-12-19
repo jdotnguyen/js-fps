@@ -66,6 +66,7 @@ export interface SignalsWiringDeps {
   };
   giles: {
     post(post: SquadPost | null): void;
+    watch?(at: P3 | null): void;
     position(): P3;
     /** A short scripted volley at a point: the shots that are seen and heard. */
     fireAt(at: P3, bursts: number): void;
@@ -427,7 +428,50 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     if ((live().length === 0 && stepT > 3) || stepT > POWERED_DISARM_S) disarm();
   };
 
+  let ring: ReturnType<SignalsAudio['loop']> | undefined;
+  let dread: ReturnType<SignalsAudio['loop']> | undefined;
+  let phonePost: SquadPost | null = null;
+  const phone = new THREE.Vector3(-1.06, 33.55, -73.36);
+  const phoneLook = phone.clone();
+  const caption = (text: string, duration: number) => {
+    events.emit('subtitle:hide', { id: 'signals_phone' });
+    events.emit('subtitle:show', {
+      id: 'signals_phone', speaker: 'environment', name: 'Signals', text, duration,
+      emote: null, channel: 'local', priority: 'hint',
+    });
+  };
+  const stopPhone = () => {
+    ring?.stop(0);
+    dread?.stop(0.12);
+    ring = dread = undefined;
+    if (phonePost) giles.watch?.(null);
+    phonePost = null;
+    events.emit('subtitle:hide', { id: 'signals_phone' });
+  };
   const offs = [
+    events.on('signals:phone', ({ cue }) => {
+      if (cue === 'stop') return stopPhone();
+      if (cue === 'ring') {
+        const at = deps.anchor('signals_air_giles')?.pos;
+        if (at) phonePost = { at, holdFire: true };
+        if (at) giles.watch?.(phoneLook.copy(phone));
+        if (audio.hasSound('officePhone')) ring = audio.loop('officePhone', {
+          position: phone, bus: 'sfx', gain: 1.35, offset: 0, occlude: false, refDistance: 4,
+        });
+        caption('[Telephone ringing in the hall]', 1);
+      } else if (cue === 'music') {
+        if (audio.hasSound('conservatoryDread')) dread = audio.loop('conservatoryDread', { bus: 'music', gain: 0.72, offset: 0 });
+        caption('[Scraping overhead, moving toward the phone]', 1.6);
+      } else {
+        ring?.stop(0);
+        dread?.stop(0.25);
+        ring = dread = undefined;
+        if (audio.hasSound('concourseMetalTear')) audio.play('concourseMetalTear', {
+          position: new THREE.Vector3(phone.x, 34.55, phone.z), gain: 1.1, refDistance: 5, occlude: false,
+        });
+        caption('[Ceiling buckles. Ringing stops.]', 1.8);
+      }
+    }),
     events.on('signals:step', ({ step: next, silent }) => entered(next, silent)),
     events.on('signals:door', ({ id, state }) => deps.setDoor(id, state)),
     events.on('signals:operator', ({ changes }) => {
@@ -544,8 +588,9 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       if (id === 'hale_door_open') events.emit('signals:hale_opened', {});
     }),
     events.on('signals:duct_at', ({ at }) => {
+      if (at && phonePost) phoneLook.set(at.x, at.y, at.z);
       if (!at) {
-        duct?.stop(0.6);
+        duct?.stop(phonePost ? 0 : 0.6);
         duct = null;
       } else if (duct) duct.setPosition?.(at.x, at.y, at.z);
       else if (deps.isPlaying() && audio.hasSound('signalsDuctDrag')) {
@@ -594,7 +639,7 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
   return {
     update(dt) {
       stepT += dt;
-      giles.post(post);
+      giles.post(phonePost ?? post);
       // Mina is dressed once the stitching is done, finished or skipped. Told every step, since a load or a streamed model
       // can give her a new body at any time (ep03-rootworks-to-relay, plate 08).
       npc.bandage?.('mina', signalsStepIndex(step) >= signalsStepIndex('friend'));
@@ -671,6 +716,7 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       scene++;
       dark.reset();
       rousing.clear();
+      stopPhone();
       giles.post(null);
       pending = [];
       duct?.stop(0);

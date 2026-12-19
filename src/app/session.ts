@@ -31,7 +31,7 @@ import { yieldFrame } from '../core/yieldFrame.ts';
 import { assetsSettled } from '../core/pendingAssets.ts';
 import type { SoundName } from '../audio/sounds.ts';
 import { wireStairwellChase, wireStairwellObjectives } from './stairwellWiring.ts';
-import { wireConservatory, conservatoryRestoreForCheckpoint, CONSERVATORY_JUMP_RESTORES } from './conservatoryWiring.ts';
+import { wireConservatory, conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
 import { signalsRestoreForCheckpoint, wireStairwellCheckpoints, stairwellJumpCheckpoint, stairwellRestoreForCheckpoint } from './stairwellCheckpoints.ts';
 import { reached } from './stairwellOrder.ts';
 import { wireRelayClimax } from './relayClimaxWiring.ts';
@@ -340,15 +340,14 @@ const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolea
     ['stairwell_climb', 'anchor:stair_d4_chase', {}],
     ['stairwell_top', 'cp_stairwell_top', {}],
     ['conservatory', 'cp_conservatory_entry', {}],
-    // The lift climb starts at once (ep03-conservatory-overhaul D8), at Giles's bench.
     ['conservatory_lift', 'anchor:cons_bench_player', {}],
-    // The stealth at the start of each step (ep03-conservatory-blackout D14): at the bench, at the console with the dome dark, at the tank.
-    ['conservatory_stealth', 'cp_conservatory_stealth', {}],
-    ['conservatory_dark', 'cp_conservatory_dark', {}],
-    ['rootworks', 'cp_rootworks', {}],
-    ['rootworks_filter', 'cp_rootworks_filter', {}],
-    ['conservatory_tank', 'cp_conservatory_tank', {}],
-    ['conservatory_clear', 'cp_conservatory_clear', {}],
+    ['skybridge_airlock', 'cp_skybridge_airlock', {}],
+    ['conservatory_stealth', 'cp_skybridge_airlock', {}],
+    ['conservatory_dark', 'cp_skybridge_airlock', {}],
+    ['rootworks', 'cp_skybridge_airlock', {}],
+    ['rootworks_filter', 'cp_skybridge_airlock', {}],
+    ['conservatory_tank', 'cp_skybridge_airlock', {}],
+    ['conservatory_clear', 'cp_skybridge_airlock', {}],
     // The Signals wing at each of its checkpoints (ep03-left-outside D12); from the patient on Okafor has the guard's pistol.
     ['signals', 'cp_signals_entry', {}],
     ['signals_patient', 'cp_signals_patient', { signals_pistol: true }],
@@ -1560,9 +1559,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const hideMates = (): void => {
       for (const m of squad?.mates ?? []) m.body.group.visible = false;
     };
-    // A short reverse angle through the gallery pane keeps the silent sign
-    // readable from anywhere in the clearing. The player's feet stay put.
-    let galleryInsert: THREE.Vector3 | null = null;
     let maintainStairwellBrace: (() => void) | null = null;
     if (level && level.source.id === 'stairwell') {
       // The death screen is built below with the Conservatory's wiring; the chase's catch reaches it through here.
@@ -1574,6 +1570,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         reducedFlashing: () => settings.get().reducedFlashing,
         sayLine: (lineId) => void speech?.say(lineId),
         stopLine: (lineId) => speech?.stop(lineId),
+        onFall: () => stalkerDeath.show('You fell through the broken stairs.'),
+        aim: (target) => squad?.setAim(['engineer'], () => target),
+        cover: (target) => {
+          squad?.setAim(['engineer'], target ? () => target : null);
+          squad?.scriptedFire({ ids: ['engineer'], ...(target ? { target, bursts: 1, positional: true, boost: 1.6 } : { bursts: 0 }) });
+        },
         // The Stalker reached Okafor (ep03-stairwell-overhaul D5): the view whips round onto it, then the death screen.
         onCaught: (at) => {
           stalkerDeath.show('The Stalker ran you down in the Main Stairwell.', new THREE.Vector3(at.x, at.y, at.z));
@@ -1590,8 +1592,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         rumble: (amount, seconds) => player.rumble(amount, seconds),
       });
       cleanups.push(offStairwell);
-      // Giles releases the reunion door on the third knock.
-      cleanups.push(events.on('door:unlock' as never, ((e: { id: string }) => level!.unlock(e.id, 'script')) as never));
+      // The garden's north door is available for the whole sanctuary walk.
+      cleanups.push(events.on('door:unlock', ({ id }) => level!.unlock(id, 'script')));
       // The level's checkpoints save when reached, and a death restart or a load puts the stairwell chase, the Conservatory
       // and the relay as the checkpoint had them (ep03-conservatory-overhaul D13). The cast is put back first: a restore may
       // give Giles a scripted mode of his own, which the cast's reset would end (ep03-conservatory-blackout D9).
@@ -1609,7 +1611,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       );
 
       let releaseStalkerDead: (() => void) | null = null;
-      let releaseConservatoryCutscene: (() => void) | null = null;
 
       const hideStalkerDeath = (): void => {
         if (stalkerDeathOverlay) {
@@ -1622,7 +1623,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         }
       };
 
-      /** Episode 3's death screen for a Stalker catch, in the stairwell or the dome: `message` says where; `face` turns the view onto it first. */
+      /** Episode 3's death screen for a catch or a fall: `message` says where; `face` turns the view onto it first. */
       const showStalkerDeath = (message: string, face?: THREE.Vector3): void => {
         hideStalkerDeath();
         releaseStalkerDead = player.control.push(
@@ -1664,79 +1665,23 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // A restart, a load or the title takes the screen away.
       cleanups.push(events.on('game:restarted', () => hideStalkerDeath()), events.on('level:reset' as never, (() => hideStalkerDeath()) as never), hideStalkerDeath);
 
-      // Giles's lines in the dome come from where he is (ep03-conservatory-blackout D9, D10), however far that is, as loud
-      // as from a few steps off; Okafor's are the player's own.
-      const sayFromGiles = (lineId: string, opts?: SayOptions) => {
-        if (!dialogue.hasLine(lineId) || dialogue.line(lineId).speaker !== 'engineer') return speech?.say(lineId, opts);
-        events.emit('voice:project', { npc: 'giles', at: 5, clear: true });
-        return speech?.say(lineId, { ...opts, at: () => npcs?.head('giles') ?? null });
-      };
-      let rushing = false;
-      cleanups.push(events.on('conservatory:rush', ({ at, instant }) => {
-        if (!instant) {
-          rushing = true;
-          void player.walkTo(new THREE.Vector3(at.x, at.y, at.z), 4.9);
-          return;
-        }
-        player.cancelWalk();
-        rushing = false;
-        // Only a skip or a blocked walk needs a correction at the cut.
-        if (Math.hypot(player.body.x - at.x, player.body.z - at.z) > 0.65)
-          player.placeAtEye(new THREE.Vector3(at.x, at.y + PLAYER_TUNING.eyeHeight, at.z), -Math.PI / 2);
+      // On a checkpoint load or jump the squad can still be at the foot of the stairs
+      // when the sanctuary walk takes control. Keep a live arrival through the lock.
+      cleanups.push(events.on('conservatory:sanctuary', ({ beat }) => {
+        if (beat !== 'walk') return;
+        const giles = npcs?.actor('giles');
+        const entry = level!.anchor('cons_giles_entry');
+        if (giles && entry && giles.position.y < entry.pos.y - 2) giles.place(entry.pos, entry.yaw);
+      }));
+      cleanups.push(events.on('conservatory:restore', ({ state }) => {
+        if (state !== 'cleared') return;
+        const airlock = level!.anchor('signals_air_giles');
+        if (airlock) npcs?.actor('giles')?.place(airlock.pos, airlock.yaw);
       }));
       const offConservatory = wireConservatory({
         events,
         audio,
         isPlaying: () => game.mode === 'playing',
-        sayLine: (lineId, opts) => sayFromGiles(lineId, opts)?.done,
-        // Giles's handheld on his chest (as a sequence's `say from npc:` places it): radio sound plays only from there.
-        radioAt: () => {
-          const head = npcs?.head('giles');
-          return head ? head.setY(head.y - 0.35) : null;
-        },
-        onCutsceneChange: (active) => {
-          if (active) {
-            if (!releaseConservatoryCutscene) {
-              releaseConservatoryCutscene = player.control.push(
-                { move: 'locked', look: 'free', weapons: false, interact: false, flashlight: true },
-                'conservatory_cutscene',
-              );
-            }
-          } else if (releaseConservatoryCutscene) {
-            if (rushing) player.cancelWalk();
-            rushing = false;
-            input?.discardMovement();
-            releaseConservatoryCutscene();
-            releaseConservatoryCutscene = null;
-          }
-        },
-        // The walk-past's shot stays on the Stalker as it goes by (the framing slows itself with reduced motion).
-        onWalkpastFrame: (target, ease) => {
-          player.frameView(target ? new THREE.Vector3(target.x, target.y, target.z) : null, { duration: ease, give: 0 });
-        },
-        onCaught: () => showStalkerDeath('The blind Stalker tracked your sound in the Conservatory.'),
-        onReset: () => {
-          hideStalkerDeath();
-          if (releaseConservatoryCutscene) {
-            releaseConservatoryCutscene();
-            releaseConservatoryCutscene = null;
-          }
-        },
-        onToast: (title, detail) => toasts?.show(title, detail),
-        hearingScale: () => game.preset.stalkerHearing,
-        onGallery: (phase, at, watch) => {
-          galleryInsert = phase === 'quiet' ? new THREE.Vector3(at.x, at.y + 1.46, at.z) : null;
-          npcs?.setGallery('giles', phase, at, galleryInsert ? { x: at.x - 2.8, y: at.y, z: at.z } : watch, level?.anchor('cons_descent')?.pos);
-        },
-        onRadio: (bars) => {
-          galleryInsert = null;
-          if (bars === 'lower') viewmodel?.setHeldProp(null);
-          else if (bars === null) viewmodel?.setHeldProp(null, true);
-          else {
-            viewmodel?.setRadioVolume(bars);
-            if (bars === 5) viewmodel?.setHeldProp('station_radio');
-          }
-        },
       });
       cleanups.push(offConservatory);
 
@@ -1796,6 +1741,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         },
         giles: {
           post: (p) => squad?.setPost('engineer', p),
+          watch: (at) => squad?.setAim(['engineer'], at ? () => at : null),
           position: () => squad!.mate('engineer').position,
           fireAt: (target, bursts) => squad?.scriptedFire({ ids: ['engineer'], target, bursts, interval: 0.24, boost: 1.4, positional: true }),
           light: (on) => squad?.setFlashlight(['engineer'], on),
@@ -3209,7 +3155,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       events.on('level:reset', refreshAudio);
       events.on('chem:operate' as never, (() => audioStreamer?.promote(CHEM_ENCOUNTER_SAMPLES)) as never);
       events.on('stairwell:state' as never, (() => audioStreamer?.promote(STAIRWELL_ENCOUNTER_SAMPLES)) as never);
-      events.on('conservatory:state' as never, (() => audioStreamer?.promote(CONSERVATORY_ENCOUNTER_SAMPLES)) as never);
+      events.on('conservatory:entered' as never, (() => audioStreamer?.promote(CONSERVATORY_ENCOUNTER_SAMPLES)) as never);
     }
     events.on('power:changed', () => {
       syncAmbiencePhase();
@@ -3575,10 +3521,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               const jumpCheckpoint = level!.source.id === 'stairwell' ? stairwellJumpCheckpoint(jump) : null;
               if (jumpCheckpoint && jump !== 'stairwell_climb') events.emit('stairwell:restore', stairwellRestoreForCheckpoint(jumpCheckpoint.id));
               if (jumpCheckpoint) pressureLock?.restore(jumpCheckpoint.id);
-              if (jump && CONSERVATORY_JUMP_RESTORES[jump]) events.emit('conservatory:restore' as never, CONSERVATORY_JUMP_RESTORES[jump] as never);
               if (jump === 'relay_post_flood') events.emit('relay:restore', { state: 'relay_ready' });
               // Past the dome: its scene is over, and the Signals wing is as that checkpoint has it.
-              if (jumpCheckpoint && reached(jumpCheckpoint.id, 'cp_signals_entry')) events.emit('conservatory:restore', conservatoryRestoreForCheckpoint(jumpCheckpoint.id));
+              if (jumpCheckpoint && reached(jumpCheckpoint.id, 'cp_conservatory_entry')) events.emit('conservatory:restore', conservatoryRestoreForCheckpoint(jumpCheckpoint.id));
               if (jumpCheckpoint) events.emit('signals:restore', signalsRestoreForCheckpoint(jumpCheckpoint.id));
               if (jumpCheckpoint) events.emit('checkpoint:reached', jumpCheckpoint);
               if (jump === 'r13d') {
@@ -3934,12 +3879,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             zoomOn = false;
           }
           camera.updateProjectionMatrix();
-        }
-        if (galleryInsert && !game.flying) {
-          camera.position.copy(galleryInsert);
-          camera.position.x -= 2.64;
-          camera.position.z -= 0.24;
-          camera.lookAt(galleryInsert.x, galleryInsert.y, galleryInsert.z + 0.43);
         }
         if (!game.flying) chemOperate?.update(frameDt);
         // Optional screenshot view pinning (`window.__view`).

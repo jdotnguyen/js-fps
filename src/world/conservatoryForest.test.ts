@@ -3,14 +3,11 @@ import test from 'node:test';
 import { validate } from '../core/validate.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { levelValidator } from '../data/types/level.ts';
+import { FOREST_Y, ringPoint, toWorld, type P3 } from './kit/conservatoryLayout.ts';
 import { KitRegistry } from './registry.ts';
 
-// ep03-conservatory-overhaul task 4.3 and ep03-rootworks-to-relay: with every trunk, bench, rack and machine collider in
-// place and the gates as they load (the descent, service and escape gates shut; the shutter down), a 0.4 m agent walks
-// from the south entry to every stop in the garden, and down the service ramp to every stop in the Rootworks. The north
-// vestibule stays sealed from the garden. The level also frees the forest's instanced meshes when it is disposed
-// (runtime-memory).
-test('the garden and the Rootworks leave a walkable route to every stop, and the vestibule stays sealed', async () => {
+// Test the built level, including the tree trunks and furniture, with the gates as they load.
+test('the garden connects the clearing and perimeter to the north exit', async () => {
   const g = globalThis as { document?: unknown; Path2D?: unknown };
   const prevDoc = g.document;
   const prevPath = g.Path2D;
@@ -38,17 +35,28 @@ test('the garden and the Rootworks leave a walkable route to every stop, and the
       assert.ok(a, `anchor ${id}`);
       return { x: a.pos.x, y: a.pos.y, z: a.pos.z };
     };
+    const at = (piece: P3): { x: number; y: number; z: number } => {
+      const [x, y, z] = toWorld(piece);
+      return { x, y, z };
+    };
     const from = p('cons_entry');
-    const garden = ['cons_clearing', 'cons_bench', 'cons_console', 'cons_descent', 'cons_shutter_view', 'rootworks_ramp_head'];
-    const rootworks = ['rootworks_ramp_foot', 'cons_tank', 'cons_tank_front', 'stalker_burn_end', 'cons_breaker', 'cons_escape', 'cons_filter_listen', 'cons_filter', 'cons_basin'];
-    for (const to of [...garden, ...rootworks]) {
+    for (const to of ['cons_clearing', 'cons_bench', 'cons_bench_player', 'cons_exit', 'lift_lobby_ramp_foot', 'lift_lobby_exit']) {
       const path = nav.findPath(from, p(to), { radius: 0.4 });
       assert.ok(path && path.length >= 1, `south entry -> ${to} walkable for a 0.4 m agent`);
     }
-    // Below, the oxygen room reaches the basin by the standing bypass round the filters (the tunnel is a crouch).
-    for (const to of ['cons_filter', 'cons_basin']) assert.ok(nav.findPath(p('cons_tank'), p(to), { radius: 0.4 }), `vessel -> ${to}`);
-    // The shut escape gate and the shutter keep the north vestibule out of the garden's reach.
-    assert.equal(nav.findPath(p('cons_clearing'), p('rootworks_vestibule'), { radius: 0.4 }), null, 'the vestibule is sealed from the garden');
+    const ring = (deg: number): P3 => {
+      const [x, z] = ringPoint(deg, 28);
+      return [x, 0, z];
+    };
+    const walks: Array<[string, P3]> = [
+      ['the north forest', [0, FOREST_Y, -12]],
+      ['the east walkway', ring(50)],
+      ['the west walkway', ring(290)],
+    ];
+    for (const [name, to] of walks) {
+      assert.ok(nav.findPath(from, at(to), { radius: 0.4 }), `south entry -> ${name}`);
+    }
+    assert.ok(nav.findPath(p('cons_clearing'), p('cons_exit'), { radius: 0.4 }), 'north path reaches the airlock');
     built.group.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) instanced.push(o);
     });

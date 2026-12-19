@@ -20,11 +20,12 @@ function rig() {
   const spawned: Array<{ group: string; pos: P3; hold?: P3 }> = [];
   const held = new Map<string, P3 | null>();
   const sounds: Array<{ name: string; at: P3 | undefined }> = [];
+  const loops = new Set<string>();
   const gone: string[] = [];
   const view: { beam: DarkBeam | null; feet: P3; room: string | null } = { beam: null, feet: { x: -1, y: 32, z: -73 }, room: 'E01_signals_hall' };
   const wiring = wireSignalsWing({
     events,
-    audio: { hasSound: () => true, play: (name, o) => void sounds.push({ name, at: o?.position }), loop: () => ({ stop() {} }) },
+    audio: { hasSound: () => true, play: (name, o) => void sounds.push({ name, at: o?.position }), loop: name => { loops.add(name); return { stop() { loops.delete(name); } }; } },
     isPlaying: () => true,
     flags: () => ({}),
     say: () => ({ done: new Promise(() => {}) }),
@@ -70,7 +71,7 @@ function rig() {
     const d = Math.hypot(e.x - o.x, e.y + 1.3 - o.y, e.z - o.z);
     return { origin: o, dir: { x: (e.x - o.x) / d, y: (e.y + 1.3 - o.y) / d, z: (e.z - o.z) / d } };
   };
-  return { events, wiring, spawned, held, sounds, view, run, free, beamAt, list, gone };
+  return { events, wiring, loops, spawned, held, sounds, view, run, free, beamAt, list, gone };
 }
 
 test('the standing dead come up held where they lay, the operator out of his chair, all facing the way in', () => {
@@ -145,4 +146,17 @@ test('kept waiting in the Exchange, they come one by one; a restore stands nobod
   r.run(20);
   assert.deepEqual(r.free(), []);
   r.wiring.dispose();
+});
+
+test('the phone and score cut on impact and disposal releases unfinished playback', () => {
+  const { events, loops, wiring } = rig();
+  events.emit('signals:phone', { cue: 'ring' });
+  assert.deepEqual([...loops], ['officePhone']);
+  events.emit('signals:phone', { cue: 'music' });
+  assert.ok(loops.has('conservatoryDread'));
+  events.emit('signals:phone', { cue: 'impact' });
+  assert.equal(loops.size, 0);
+  events.emit('signals:phone', { cue: 'ring' });
+  wiring.dispose();
+  assert.equal(loops.size, 0);
 });

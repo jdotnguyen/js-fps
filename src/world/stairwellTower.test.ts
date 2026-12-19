@@ -273,7 +273,16 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
     const flights = towerOut.latchedProps!.filter((f) => f.id.startsWith('stair_flight_'));
     assert.equal(flights.length, 4);
     const order: string[] = [];
+    // The lip stays traversable on intact treads, during shear and after a silent restore.
+    const canStepBack = () => {
+      const world = new BoxColliders(towerOut.colliders.filter((b) => b.enabled !== false));
+      const feet = { x: 4.8, y: 32, z: FLIGHT_Z_NORTH, grounded: true, vy: 0 };
+      for (let i = 0; i < 10; i++) moveBody(feet, 0, 0.1, 1 / 60, DEFAULT_MOTOR, world);
+      return feet.z > FLIGHT_Z_NORTH;
+    };
+    assert.ok(canStepBack());
     send('stairwell:collapse_8b');
+    assert.ok(canStepBack());
     for (let t = 0; t < FALL_END + 1; t += 0.05) {
       towerOut.tick!(t, 0.05);
       for (const f of flights) {
@@ -282,14 +291,17 @@ test('playable stairwell level validates, binds all 8 decks of lights & checkpoi
     }
     assert.deepEqual(order, COLLAPSIBLE_FLIGHT_B_DECKS.map((d) => 'stair_flight_' + d + 'b'));
     assert.ok(flights.every((f) => !f.object.visible));
+    assert.ok(canStepBack());
     const after = rail.quaternion.clone();
     assert.ok(before.angleTo(after) > 0);
     send('level:reset');
+    assert.ok(canStepBack());
     assert.ok(flights.every((f) => f.object.visible));
     assert.ok(before.angleTo(rail.quaternion) < 1e-5);
     send('stairwell:collapse_8b');
     for (let t = 0; t < SHEAR_AT[7]; t += 0.05) towerOut.tick!(t, 0.05);
     send('stairwell:collapse_8b', { instant: true });
+    assert.ok(canStepBack());
     assert.ok(flights.every((f) => !f.object.visible), 'silent restore also parks in-flight spans');
     assert.ok(after.angleTo(rail.quaternion) < 1e-5);
     // The collapsible flights and the riser boxes' parts are lifted out of the tower to latch: each is put back in the scene

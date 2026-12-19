@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
-import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
 import { HALE_GLASS, HALE_GLASS_WALK, HALE_STAND, MINA_EYE, MINA_GLASS, VENT_POS, type HaleBeat, type MinaBeat } from '../world/setpieces/relayClimax.ts';
 
 /**
@@ -169,7 +168,7 @@ export function wireRelayClimax(deps: RelayClimaxWiringDeps): () => void {
   const unsubs = [
     events.on('relay:sound', (cue) => {
       if (!isPlaying() || !audio.hasSound(cue.sound)) return;
-      const isStalker = cue.sound.startsWith('stalker');
+      const overhead = cue.sound === 'signalsDuctDrag' || cue.sound === 'concourseMetalTear';
       const pos = cue.at ? new THREE.Vector3(cue.at.x, cue.at.y, cue.at.z) : undefined;
       audio.play(cue.sound, {
         bus: 'sfx',
@@ -177,7 +176,7 @@ export function wireRelayClimax(deps: RelayClimaxWiringDeps): () => void {
         gain: cue.gain ?? 0.85,
         reverb: cue.reverb ?? 0.7,
         ...(cue.rate !== undefined ? { rate: cue.rate } : {}),
-        ...(pos && isStalker ? { refDistance: STALKER_REF_DISTANCE } : {}),
+        ...(pos && overhead ? { refDistance: 7 } : {}),
         occlude: false,
       });
     }),

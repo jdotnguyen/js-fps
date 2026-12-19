@@ -4,19 +4,41 @@
     "room": "C01_conservatory",
     "trigger": { "event": "conservatory:sanctuary", "match": { "beat": "walk" } },
     "steps": [
+      { "do": "npcFollow", "npc": "giles", "stay": true },
+      { "do": "npcAnim", "npc": "giles", "anim": "idle" },
       { "do": "npcMoveTo", "npc": "giles", "to": "anchor:cons_bench", "via": "giles_to_bench", "speed": 1.76, "wait": false },
       { "do": "wait", "s": 0.3 },
       { "do": "say", "line": "cons_giles_01" },
       { "do": "wait", "s": 0.5 },
-      { "do": "say", "line": "cons_giles_walk_01" },
-      { "do": "wait", "s": 0.5 },
       { "do": "say", "line": "cons_okafor_walk_01" },
-      { "do": "npcFollow", "npc": "giles", "stay": true },
       { "do": "npcLookAt", "npc": "giles", "target": "player" },
       { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "giles_at_bench" } },
       { "do": "waitFor", "event": "conservatory:sanctuary", "match": { "beat": "bench" }, "timeout": 60 },
       { "do": "say", "line": "cons_giles_walk_02" },
-      { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "talked" } }
+      { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "radio_up" } },
+      { "do": "wait", "s": 2 },
+      { "do": "say", "line": "cons_giles_hail_01" },
+      { "do": "sfx", "id": "conservatoryRadioStatic", "at": "npc:giles", "through": "handset", "gain": 0.8 },
+      { "do": "wait", "s": 2 },
+      { "do": "say", "line": "cons_giles_hail_02" },
+      { "do": "sfx", "id": "conservatoryRadioStatic", "at": "npc:giles", "through": "handset", "gain": 0.8 },
+      { "do": "wait", "s": 0.55 },
+      { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "radio_down" } },
+      { "do": "wait", "s": 1.1 },
+      { "do": "say", "line": "cons_okafor_reply" },
+      { "do": "wait", "s": 0.45 },
+      { "do": "say", "line": "cons_giles_reply" },
+      { "do": "emit", "event": "conservatory:sanctuary", "payload": { "beat": "directions" } }
+    ]
+  },
+  {
+    "id": "conservatory_departure",
+    "room": "C01_conservatory",
+    "trigger": { "event": "conservatory:sanctuary", "match": { "beat": "leave_bench" } },
+    "steps": [
+      { "do": "if", "flag": "running:conservatory_sanctuary", "then": [{ "do": "stopSequence", "id": "conservatory_sanctuary" }] },
+      { "do": "waitFor", "event": "conservatory:sanctuary", "match": { "beat": "follow" }, "timeout": 4 },
+      { "do": "npcFollow", "npc": "giles", "target": "player" }
     ]
   }
 ]

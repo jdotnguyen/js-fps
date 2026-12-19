@@ -14,6 +14,7 @@ import {
   BREACH_ROAR,
   STAIRWELL_CHASE_SOUNDS,
   CATCH_DISTANCE,
+  GILES_COVER,
   GILES_DOOR,
   GILES_SPEED,
   RISER_CIRCUITS,
@@ -270,6 +271,44 @@ test('sprinting away interrupts the quiet exchange without queuing the reply or 
   inst.dispose();
 });
 
+test('Giles already upstairs covers a fast charge once and a restore cancels his aim', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  const top = { x: 4.8, y: 32, z: -4.3 };
+  inst.setActors?.({ feet: () => ({ ...top, x: 2.45 }) });
+  const log: string[] = [];
+  events.on('stairwell:cover', ({ target }) => log.push(target ? 'fire' : 'release'));
+  events.on('stairwell:collapse_8b', ({ instant }) => { if (!instant) log.push('collapse'); });
+  events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 8 });
+  events.emit('stairwell:deck9_reached', {});
+  for (let i = 0; i < 100 && !log.length; i++) inst.update?.(0.1, top);
+  assert.deepEqual(log, ['fire']);
+  events.emit('stairwell:restore', { state: 'collapsed' });
+  inst.update?.(1, top);
+  assert.deepEqual(log, ['fire', 'release']);
+  inst.dispose();
+});
+
+test('Giles changes his angle when Tomas is between him and the charge', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  let giles = GILES_COVER;
+  const top = { x: giles.x, y: 32, z: -4 };
+  inst.setActors?.({ feet: () => giles });
+  events.emit('stairwell:restore', { state: 'chase', stalkerDeck: 8 });
+  events.emit('stairwell:deck9_reached', {});
+  const fired: boolean[] = [];
+  events.on('stairwell:cover', ({ target }) => fired.push(!!target));
+  events.on('stairwell:giles_move', ({ track }) => { giles = track.at(-1)!; });
+  for (let i = 0; i < 100 && giles === GILES_COVER; i++) inst.update?.(0.05, top);
+  assert.notEqual(giles.x, top.x);
+  assert.deepEqual(fired, []);
+  inst.update?.(0.05, top);
+  assert.deepEqual(fired, [true]);
+  inst.dispose();
+  assert.deepEqual(fired, [true, false]);
+});
+
 test('a delayed Giles must also clear the final flight, without losing the collapse or catching a safe player', () => {
   const { level, events } = fakeLevel();
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
@@ -283,8 +322,14 @@ test('a delayed Giles must also clear the final flight, without losing the colla
   events.emit('stairwell:deck9_reached', {});
   for (let i = 0; i < 400; i++) inst.update?.(0.05, top);
   assert.equal(collapsed, 0);
+  let shots = 0;
+  events.on('stairwell:cover', ({ target }) => { if (target) shots++; });
   giles = top;
   inst.update?.(0.05, top);
+  assert.equal(shots, 1);
+  assert.equal(collapsed, 0);
+  for (let i = 0; i < 10; i++) inst.update?.(0.05, top);
+  assert.equal(shots, 1);
   assert.equal(collapsed, 1);
   inst.dispose();
 });
@@ -399,6 +444,27 @@ test('the chase pace rises with the gap and is never slower close behind than a 
   assert.ok(stalkerChaseSpeed(4) < PLAYER_TUNING.sprintSpeed, 'a sprinting player gains on it');
 });
 
+test('Giles can sprint to Deck 9 without starting a breach for Tomas below Deck 4', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  let giles: P3 = deck4;
+  inst.setActors?.({ feet: () => giles });
+  let chasing = false;
+  events.on('stairwell:breach', () => { chasing = true; });
+  events.on('stairwell:exit_open', () => assert.fail('Giles alone cannot open the exit'));
+  events.on('stairwell:giles_move', (move) => {
+    if (move.instant) return;
+    assert.equal(move.speed, GILES_SPEED);
+    // Complete each short route immediately so the pursuer cannot catch the stationary player first.
+    giles = move.track.at(-1)!;
+  });
+  secureDoor(events);
+  for (let i = 0; i < 200 && giles !== GILES_COVER; i++) inst.update?.(0.05, { x: 2, y: 4, z: -4 });
+  assert.equal(chasing, false);
+  assert.deepEqual(giles, GILES_COVER);
+  inst.dispose();
+});
+
 test('Giles leads one loop at a time, checks the drop and clears the pressure lock before the player can enter', () => {
   const { level, events } = fakeLevel(true);
   const leads: boolean[] = [];
@@ -420,29 +486,20 @@ test('Giles leads one loop at a time, checks the drop and clears the pressure lo
   assert.deepEqual(states, ['inspect']);
   assert.equal(moves[0]?.instant, true);
   let lastY = -1;
-  let latest: P3 | null = null;
-  let breachedAt = -1;
-  events.on('stairwell:breach', () => (breachedAt = 0));
   secureDoor(events);
   for (let i = 0; i < 1600 && exits === 0; i++) {
     const feet = player.step(0.05);
     const before = moves.length;
     inst.update?.(0.05, feet);
-    if (breachedAt >= 0) breachedAt += 0.05;
     for (const m of moves.slice(before)) {
       const end = m.track.at(-1)!;
-      if (states.at(-1) === 'chase') assert.ok(m.speed >= GILES_SPEED);
+      if (states.at(-1) === 'chase' || states.at(-1) === 'secured') assert.equal(m.speed, GILES_SPEED);
       else assert.ok(m.speed <= PLAYER_TUNING.walkSpeed);
       assert.ok(end.y >= lastY, 'never sent back down');
       lastY = end.y;
-      latest = end;
-      assert.ok(end.y - feet.y <= 6.5 || end.y >= DECK_COUNT * DECK_HEIGHT, `sent ${(end.y - feet.y).toFixed(2)} m above the player`);
       // A run never passes the same spot twice: an NPC follows its route in plan, and would lose it on the repeat.
       const spots = m.track.map((q) => `${q.x.toFixed(2)},${q.z.toFixed(2)}`);
       assert.equal(new Set(spots).size, spots.length, `a run over the same spot twice: ${spots.join(' ')}`);
-    }
-    if (breachedAt > 1.5 && latest && latest.y < DECK_COUNT * DECK_HEIGHT) {
-      assert.ok(latest.y - feet.y >= 3.5, `his target only ${(latest.y - feet.y).toFixed(2)} m above the player`);
     }
   }
   assert.equal(exits, 1);
@@ -755,5 +812,26 @@ test('one riser box faults at a time from the breach, the next one up taking ove
   events.emit('stairwell:restore', { state: 'collapsed' });
   assert.equal(faults.at(-1), null);
   assert.deepEqual(lit(), []);
+  inst.dispose();
+});
+
+test('a fall through the broken edge fails once, and a restored landing is safe', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  let falls = 0;
+  events.on('stairwell:fall', () => falls++);
+  events.on('stairwell:caught', () => assert.fail('no pursuer after collapse'));
+  const below = { x: 4.8, y: 30, z: -2 };
+  events.emit('stairwell:restore', { state: 'secured' });
+  inst.update?.(0.05, below);
+  assert.equal(falls, 0);
+  for (let n = 0; n < 2; n++) {
+    events.emit('stairwell:restore', { state: 'collapsed' });
+    inst.update?.(0.05, { x: 4.8, y: 32, z: -4.3 });
+    assert.equal(falls, n);
+    inst.update?.(0.05, below);
+    inst.update?.(0.05, below);
+    assert.equal(falls, n + 1);
+  }
   inst.dispose();
 });

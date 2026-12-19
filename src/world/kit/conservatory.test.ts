@@ -10,25 +10,24 @@ import { gardenWalk } from './conservatoryGarden.ts';
 import { crownShoal } from './conservatoryShoal.ts';
 import {
   annulusBoxes,
-  BREAKER_COVER_HEIGHT,
-  BREAKER_STAND,
+  CLEARING_RADIUS,
   CONSERVATORY_PROPS,
   conservatoryDomeCollision,
   conservatoryDomeWaypoints,
-  DOME_BREAKER,
   DOME_DOORWAYS,
   DOME_HEIGHT,
   DOME_LIGHT_SLOTS,
-  DOME_O2_MANIFOLD,
-  DOME_PADS,
+  DOME_PATHS,
   DOME_RADIUS,
+  DOME_RAMPS,
   DOME_SPOTS,
   FOREST_FLOOR_Y,
   KERB_HEIGHT,
   KNEE_WALL_HEIGHT,
   LIFT_DOORS,
   liftDoorCollision,
-  PAD_HEIGHT,
+  RAMP_RUN,
+  rampWidth,
   SHELF_ROCK,
   shelfHeight,
   shelfRocks,
@@ -143,7 +142,6 @@ test('the dome lights fit every fill pool, and the sun and the emergency spots a
   assert.ok(lights.length <= RENDER_TIERS.low.fillLights, `${lights.length} pooled lights, Low pool ${RENDER_TIERS.low.fillLights}`);
   assert.deepEqual(lights.filter((l) => l.shadow).map((l) => l.id), ['cons_sun', 'cons_spot_north', 'cons_spot_south']);
   // ep03-conservatory-blackout D2: the spots start out, and take the two native shadow lights only once the sun is off.
-  // The burning vessel's light (cons_tank_glow) is the Rootworks' since ep03-rootworks-to-relay.
   assert.deepEqual(lights.filter((l) => l.pattern === 'off').map((l) => l.id), ['cons_spot_north', 'cons_spot_south']);
   assert.ok(lights.filter((l) => (l.priority ?? 0) > 0).every((l) => l.shadow));
 });
@@ -163,35 +161,63 @@ test('from the shadowed lamps of the dome, a bench-high caster still shadows the
   }
 });
 
-// ep03-conservatory-blackout D3: the breaker is far enough from the tank to be safe, with the tank in view over its shield.
-test('the breaker stands 10-16 m from the tank, behind cover to the chest, with the tank in view over it', () => {
-  const [x, y, z] = BREAKER_STAND;
-  const tank = DOME_O2_MANIFOLD.pos;
-  for (const p of [BREAKER_STAND, DOME_BREAKER.pos]) {
-    const d = Math.hypot(p[0] - tank[0], p[2] - tank[2]);
-    assert.ok(d >= 10 && d <= 16, `${d.toFixed(1)} m from the tank`);
-  }
-  const solids = [...conservatoryDomeCollision()].filter((c) => !c.tag.startsWith('conservatory:o2_tank'));
-  const crosses = (from: number, to: number): boolean => {
-    for (let i = 1; i < 400; i++) {
-      const t = i / 400;
-      const p = [x + (tank[0] + 1.2 - x) * t, y + from + (to - from) * t, z + (tank[2] - z) * t];
-      if (solids.some((c) => [0, 1, 2].every((a) => p[a]! > c.min[a]! && p[a]! < c.max[a]!))) return true;
-    }
-    return false;
-  };
-  assert.equal(crosses(1.6, 1.4), false, 'the tank is in view over the shield');
-  assert.equal(crosses(0.7, 0.7), true, 'the shield covers him below the waist');
-  assert.ok(BREAKER_COVER_HEIGHT < 1.3);
-});
-
-// D15: the machinery in the garden (the console) stands on a raised pad a player walks onto without a jump.
-test('every machinery pad is a step up from the soil and inside the forest', () => {
-  assert.ok(PAD_HEIGHT < DEFAULT_MOTOR.stepHeight, 'a pad is no more than a step');
-  for (const p of DOME_PADS) for (const x of [p.minX, p.maxX]) for (const z of [p.minZ, p.maxZ]) assert.ok(Math.hypot(x, z) < 25.7, `pad ${p.id} runs under the walkway`);
-});
-
 const piece = (id: string) => CONSERVATORY_PROPS.find((p) => p.id === id)!.generate({}, new Rng('t'), {} as Materials);
+
+test('the visible deck meets each ramp across its full width', () => {
+  // The step colliders overlap the ring even when the grate stops short of the curve.
+  const { object } = piece('conservatory_dome');
+  object.updateMatrixWorld(true);
+  const deck: THREE.Mesh[] = [];
+  object.traverse(o => {
+    if (o instanceof THREE.Mesh && ['cons_grate', 'cons_dark_steel'].includes(o.material.name)) deck.push(o);
+  });
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 0.15);
+  for (const ramp of DOME_RAMPS) {
+    const { top, dir: [dx, dz] } = ramp;
+    const half = rampWidth(ramp) / 2;
+    for (const v of [0, half - 0.02, 0.02 - half]) {
+      for (let u = 0.02; u >= -0.5; u -= 0.05) {
+        const x = top[0] + dx * u - dz * v;
+        const z = top[1] + dz * u + dx * v;
+        ray.ray.origin.set(x, WALKWAY_Y + 0.05, z);
+        assert.ok(ray.intersectObjects(deck, false).length, `gap at ${ramp.id} ramp at ${x}, ${z}`);
+      }
+    }
+  }
+});
+
+test('visible paving reaches the clearing on both edges of the lobby walk and covers the ramp mouths', () => {
+  // The collision mask includes round end caps. Raycast the actual square-ended paving instead.
+  const { object } = piece('conservatory_dome');
+  object.updateMatrixWorld(true);
+  const stone: THREE.Mesh[] = [];
+  object.traverse(o => {
+    if (o instanceof THREE.Mesh && o.material.name === 'cons_stone') stone.push(o);
+  });
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 0.1);
+  const paved = (x: number, z: number) => {
+    ray.ray.origin.set(x, FOREST_FLOOR_Y + 0.05, z);
+    assert.ok(ray.intersectObjects(stone, false).length, `bare soil at ${x}, ${z}`);
+  };
+  for (const ramp of DOME_RAMPS) {
+    const { top, dir: [dx, dz] } = ramp;
+    const half = rampWidth(ramp) / 2;
+    for (const v of [0, half - 0.05, 0.05 - half]) {
+      paved(top[0] + dx * (RAMP_RUN + 0.04) - dz * v, top[1] + dz * (RAMP_RUN + 0.04) + dx * v);
+    }
+  }
+  const path = DOME_PATHS.find(p => p.from[0] !== p.to[0] && p.from[1] !== p.to[1])!;
+  const start = new THREE.Vector2(...path.from);
+  const dir = new THREE.Vector2(...path.to).sub(start).normalize();
+  for (const side of [-1, 1]) {
+    const edge = start.clone().addScaledVector(new THREE.Vector2(dir.y, -dir.x), side * (path.width / 2 - 0.04));
+    for (let d = 0; d < start.length(); d += 0.06) {
+      if (edge.length() < CLEARING_RADIUS - 0.1) break;
+      paved(edge.x, edge.y);
+      edge.addScaledVector(dir, 0.06);
+    }
+  }
+});
 
 test('overhead fish stay outside the dome and inside their culling sphere throughout a turn', () => {
   const { fish, update } = crownShoal(DOME_RADIUS, DOME_HEIGHT, KNEE_WALL_HEIGHT);

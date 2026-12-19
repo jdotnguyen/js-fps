@@ -1,44 +1,29 @@
 # skybridge-relay Specification
 
 ## Purpose
-Defines Episode 3's final stretch north of The Conservatory on Deck 9 (`y = 32 m`): the Ocean Glass Skybridge (`B01_skybridge`), the Surface Relay Gallery (`H01_relay_gallery`), Director Hale's sealed booth (`H02_hale_booth`), the charred Stalker ocean-window breach and booth flooding climax, Episode 3 readable documents, and the stranded Relay Dome ending handoff.
+Defines Episode 3’s crossing to the Surface Relay. The unseen threat from Signals follows the ducts to Hale’s booth. After Mina answers Hale, the ocean window breaks and the booth floods. The gallery stays dry and the crew can launch the distress buoy.
 
 ## Requirements
 
 ### Requirement: Continuous Deck 9 path from The Conservatory through the Skybridge to the Relay Dome
 
-The escape stairs SHALL meet Deck 9 at `B01_entry`. A continuous walkable route at 32 m SHALL lead through Signals and the powered bridge to the gallery. Giles SHALL open the gallery door. The sealed booth SHALL have distinct observation and ocean panes.
+The Conservatory north ramp SHALL meet the existing Deck 9 door to `B01_entry`. A continuous walkable route at 32 m SHALL lead through Signals and the powered bridge to the gallery. Giles SHALL open the gallery door. The sealed booth SHALL have distinct observation and ocean panes.
 
 #### Scenario: Walking from the Conservatory exit to the Relay Gallery
-- **WHEN** the escape, Signals transfer and gallery release have each completed
+- **WHEN** the garden crossing, Signals transfer and gallery release have each completed
 - **THEN** Okafor, Giles and Mina can reach the gallery from the powered wing through `B01_skybridge` and `D_B01_H01` without snagging
 - **AND** ocean and relay glazing remain visible on the crossing (browser check from `skybridge`)
 
 #### Scenario: The bridge before the power is back
-- **WHEN** the player leaves the reunion airlock
+- **WHEN** the player leaves the north airlock
 - **THEN** the way ahead points through Signals and the bridge cannot be entered before completing the dark crossing
 
 #### Scenario: Observation booth stays sealed from the gallery
 - **WHEN** the player approaches the partition at `relay_climax`
 - **THEN** both Hale and the separate ocean window remain legible and the partition blocks entry into the booth (browser check)
 
-### Requirement: Director Hale confrontation and charred Stalker booth breach climax
-Entering `H01_relay_gallery` SHALL trigger the confrontation with Director Hale inside sealed `H02_hale_booth`, keeping the Relay Console locked until the flood interlock trips. Once Hale's cold defense fractures over Topside's *Halcyon* abandonment, the charred, wounded Stalker SHALL breach `H02_hale_booth`, shatter its exterior ocean window, and flood `H02_hale_booth` behind the intact observation glass, killing both and unlocking the Relay Console.
-
-#### Scenario: State machine gates the Relay Console until the breach completes
-- **WHEN** the encounter enters the confrontation phase before `H02_hale_booth` floods
-- **THEN** the Surface Relay Console interaction stays locked; once the breach floods `H02_hale_booth` and trips the flood interlock, the Relay Console unlocks and `H02_hale_booth`'s standing water rises to its flooded ceiling level while `H01_relay_gallery` stays dry
-
-#### Scenario: Visual and audio climax behind the observation glass
-- **WHEN** the player triggers the confrontation in `H01_relay_gallery` via browser playtest jump `?jump=relay_climax`
-- **THEN** Hale delivers his lines behind the glass, the visibly charred, limping Stalker slams and shatters the exterior ocean pane, turbulent water fills `H02_hale_booth` against the intact observation glass, and the room settles into eerie post-flood stillness
-
-#### Scenario: Checkpoint restore and reset cleanliness
-- **WHEN** the player reloads a checkpoint at `cp_skybridge_entry`, `cp_relay_gallery`, or `cp_relay_post_flood`, or triggers a level reset
-- **THEN** Hale, the charred Stalker, `H02_hale_booth`'s window crack state, `H02_hale_booth`'s water level, the flood interlock, and the distress buoy restore cleanly to the exact state for that checkpoint with no leaked listeners or orphaned meshes on dispose
-
 ### Requirement: Episode 3 readable terminals and logs
-Episode 3 SHALL ship fresh readable documents in `src/data/episodes/ep03/documents.json` placed along `B01_skybridge` and `H01_relay_gallery`, including a `kind: "map"` Skybridge/Relay structural schematic screen and terminal/paper logs covering Hale's booth override and Okafor's `"approved, pending"` Lab B history. Every document prop SHALL reference a valid unique document id across all episodes and emit `document:read` on dismissal.
+Episode 3 SHALL ship fresh readable documents in `src/data/episodes/ep03/documents.json` placed along `B01_skybridge` and `H01_relay_gallery`, including a `kind: "map"` Skybridge/Relay structural schematic screen showing the direct Conservatory passage to Signals and terminal/paper logs covering Hale's booth override and Okafor's `"approved, pending"` Lab B history. Every document prop SHALL reference a valid unique document id across all episodes and emit `document:read` on dismissal.
 
 #### Scenario: Document contracts stay valid
 - **WHEN** the content and document tests validate Episode 3's documents and level props
@@ -46,7 +31,7 @@ Episode 3 SHALL ship fresh readable documents in `src/data/episodes/ep03/documen
 
 #### Scenario: Reading the Skybridge schematic terminal
 - **WHEN** the player activates the mid-bridge CRT schematic screen during browser playtest jump `?jump=skybridge`
-- **THEN** the game pauses and shows the dark terminal map view with aligned schematic lines, and pressing `E` or `Esc` resumes play cleanly
+- **THEN** the game pauses and shows the dark terminal map view with aligned schematic lines, without a Rootworks route, and pressing `E` or `Esc` resumes play cleanly
 
 ### Requirement: Surface Relay flush, buoy launch, and stranded Episode 3 ending
 Solving the Surface Relay Signal Lock terminal in `H01_relay_gallery` SHALL drop Tokyo's `1.9 s` hold, flush all 7 queued distress packets, launch an ascending exterior distress buoy visible outside the Relay Dome glazing, play the closing conversation between Okafor, Giles and Mina followed by surface static, mark Episode 3 complete, and hand off directly into Episode 3's ambient-only credits without a vehicle transition.
@@ -85,7 +70,7 @@ The confrontation and ending SHALL advance on completion of their respective dia
 #### Scenario: Halcyon revelation precedes the breach
 
 - **WHEN** the opening exchange is underway
-- **THEN** the Stalker enters only after Okafor finishes the Halcyon line, and Hale's panic can be heard and read before the flood overtakes him. Review delivery at `?jump=relay_climax`.
+- **THEN** the unseen duct threat breaches the booth only after Okafor finishes the Halcyon line, and Hale's panic can be heard and read before the flood overtakes him. Review delivery at `?jump=relay_climax`.
 
 #### Scenario: Restoring while speech is pending
 
@@ -98,12 +83,12 @@ The gallery SHALL give the player a continuous view of the failing ocean pane be
 
 #### Scenario: Witnessing the pressure loss from the gallery
 
-- **WHEN** the Stalker strikes at `?jump=relay_climax`
-- **THEN** the player can follow it from the vent to the exterior pane, see water cross the occupied booth and rise past recognizable fixtures at the partition, and see the local interlock release on the dry gallery side.
+- **WHEN** the hidden threat strikes at `?jump=relay_climax`
+- **THEN** the player can follow the impacts from the vent to the exterior pane without seeing the attacker, see water cross the occupied booth and rise past recognizable fixtures at the partition, and see the local interlock release on the dry gallery side.
 
 #### Scenario: Fractures remain on the struck pane
 
-- **WHEN** the strikes open the impact star behind Hale
+- **WHEN** the strikes open the impact star behind Hale in the relay_climax browser check
 - **THEN** the star grows only on that ocean pane, disappears on breach, and stays absent on both an intact reset and a flooded restore. The brass lamp goes dark as the rising water reaches it.
 
 ### Requirement: The relay becomes a staffed observation post
@@ -153,17 +138,17 @@ be saved. Restarting from that checkpoint or a later one SHALL NOT play the conv
 - **THEN** the door is unlocked, and Giles and Mina are by it with no conversation starting
 
 ### Requirement: Something passes overhead towards Hale
-Part way through the conversation something slow and heavy SHALL be heard dragging through the duct over the bridge, from
-the Signals end towards the gallery. The three SHALL fall silent until it has passed. A scorched, open vent SHALL be found by
-the gallery door whether or not the conversation is skipped. The Stalker SHALL NOT be seen.
+Part way through the conversation the same unseen threat drawn to the Signals telephone SHALL be heard dragging through the duct over the bridge, from
+the Signals end towards the gallery. The three SHALL fall silent until it has passed. A buckled, open vent without scorch marks SHALL be found by
+the gallery door whether or not the conversation is skipped. The attacker SHALL stay concealed.
 
 #### Scenario: Listening to it pass
 - **WHEN** the dragging starts with the player in the middle of the bridge
-- **THEN** it comes from behind, passes overhead and goes on towards the gallery, with dust falling under it (browser check: `?jump=skybridge`)
+- **THEN** the scrape heard at the telephone comes from behind, passes overhead and goes on towards the gallery, with dust falling under it (browser check: `?jump=skybridge`)
 
 #### Scenario: A player who skips
 - **WHEN** the conversation is skipped before the dragging starts from `skybridge` (browser check)
-- **THEN** the scorched vent is there to be found by the door
+- **THEN** the bent, unburned vent is there to be found by the door
 
 ### Requirement: Mina answers Hale
 
@@ -186,14 +171,31 @@ be alive when the credits begin.
 - **WHEN** the seven calls are away and the closing conversation plays
 - **THEN** Mina has time to sit at the cameras and start writing in Okafor's notebook before the credits begin (browser check: `?jump=relay_post_flood`)
 
-### Requirement: Reunion at the head of the Rootworks stairs
+### Requirement: August accompanies Tomas into the Signals airlock
 
-After the lower blast the player SHALL hear three knocks from beyond a sealed door. Giles SHALL arrive from the service side, recognise Okafor, close the barrier behind them and question the apparent kill. The airlock SHALL save their reunion once, face the route into Signals and prevent returning to an active hunt.
+Crossing the north exit SHALL bring Giles and Okafor together into B01 without a separation, knock sequence, question about a kill or second pressure cycle. Live entry SHALL record the airlock checkpoint once and direct the player through Signals.
 
-#### Scenario: Walking out
-- **WHEN** the player climbs out from `conservatory_clear`
-- **THEN** the impacts precede the first voice, Giles appears physically in the opening, and the brief exchange leads straight to Signals without another pressure cycle (browser check)
+#### Scenario: Going straight to the door
+- **WHEN** Tomas walks past the bench from `conservatory` to the north door (browser check)
+- **THEN** August follows on foot without disappearing into a service passage or getting trapped behind a door
 
-#### Scenario: Resuming together
+#### Scenario: Resuming at the airlock
 - **WHEN** `cp_skybridge_airlock` loads
-- **THEN** the pair are together on the safe side with the Signals objective active, no repeating knocks, no radio hold and no hunter or visible body behind them
+- **THEN** both men are clear of the door with one Signals objective and no pending garden action or duplicate save
+
+### Requirement: The unseen duct threat breaches Hale's booth
+
+Entering `H01_relay_gallery` SHALL trigger the confrontation with Hale in sealed `H02_hale_booth`. After the Halcyon denial, the unseen threat from Signals SHALL breach the vent and shatter the exterior ocean window. The flood SHALL kill Hale behind intact observation glass and release the console through the flood interlock. The stairwell Stalker SHALL remain dead on 4B.
+
+#### Scenario: State machine gates the Relay Console until the breach completes
+- **WHEN** the confrontation begins
+- **THEN** the console stays locked until the flood trips the interlock, the booth fills to its ceiling and the gallery stays dry
+
+#### Scenario: Visual and audio climax behind the observation glass
+- **WHEN** the player triggers `relay_climax` (browser check)
+- **THEN** the familiar overhead scrape and deformed vent lead into Hale's panic, Mina answers before the flood and the ocean window breaks without a visible creature, burned silhouette or return of the stairwell pursuer
+- **AND** the water settles behind the intact partition
+
+#### Scenario: Checkpoint restore and reset cleanliness
+- **WHEN** the player reloads `cp_skybridge_entry`, `cp_relay_gallery` or `cp_relay_post_flood`, resets or leaves the level
+- **THEN** Hale, the vent, cracks, flood, interlock and buoy match the requested stage and no abandoned cue, listener or mesh survives disposal

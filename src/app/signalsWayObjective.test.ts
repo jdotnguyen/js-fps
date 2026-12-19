@@ -94,7 +94,6 @@ function setup() {
   return { game, events, saves, required, die, load, dispose };
 }
 
-// ep03-rootworks-to-relay D5: the way into Signals shows at the reunion airlock, not at the Rootworks escape.
 test('the reunion airlock shows the way into the wing, and a death or a load there shows it again', () => {
   const h = setup();
   h.events.emit('checkpoint:reached', { id: 'cp_conservatory_clear', label: 'Rootworks · Escape' });
@@ -143,10 +142,10 @@ test('nothing before the airlock starts it, and a debug jump to a wing checkpoin
   const h = setup();
   h.events.emit('checkpoint:reached', { id: 'cp_conservatory_entry', label: 'The Conservatory' });
   h.die();
-  assert.deepEqual(h.required(), [], 'a death in the dome before the blast');
+  assert.deepEqual(h.required(), [], 'a death in the dome before the airlock');
   h.events.emit('checkpoint:reached', { id: 'cp_conservatory_clear', label: 'Rootworks · Escape' });
   h.die();
-  assert.deepEqual(h.required(), [], 'a death at the Rootworks escape');
+  assert.deepEqual(h.required(), ['obj_sig_wing'], 'the retired escape now loads at the airlock');
 
   // The jump as the session sends it: the wing restores to the checkpoint, then the checkpoint is reached.
   for (const jump of ['conservatory_clear', 'signals', 'signals_patient', 'signals_breakers', 'skybridge', 'relay_door']) {
@@ -154,10 +153,10 @@ test('nothing before the airlock starts it, and a debug jump to a wing checkpoin
     const cp = stairwellJumpCheckpoint(jump)!;
     j.events.emit('signals:restore', signalsRestoreForCheckpoint(cp.id));
     j.events.emit('checkpoint:reached', cp);
-    assert.ok(!j.required().includes('obj_sig_wing'), jump);
+    assert.equal(j.required().includes('obj_sig_wing'), jump === 'conservatory_clear', jump);
     j.dispose();
   }
-  // A restore at the airlock (no jump lands there) says the way again.
+  // A restore at the airlock says the way again.
   const j = setup();
   const airlock = { id: 'cp_skybridge_airlock', label: 'Signals · Airlock' };
   j.events.emit('signals:restore', signalsRestoreForCheckpoint(airlock.id));

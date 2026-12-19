@@ -62,3 +62,36 @@ test('the blackout and silent restore reach the powered dressing, including simu
     assert.deepEqual(glow(p), normal.filter((key) => !key.startsWith('signals-line-')), id);
   }
 });
+
+test('the receiver remains movable after the level lifts out dynamic roots and merges the room', () => {
+  const phone = piece('signals_phone');
+  phone.object.rotation.y = Math.PI;
+  const room = new THREE.Group();
+  for (const child of [...phone.object.children]) if (child.userData.dynamic) room.attach(child);
+  const receiver = room.getObjectByName('signals-handset');
+  assert.ok(receiver);
+  const up = receiver.getWorldPosition(new THREE.Vector3());
+  send(phone, 'signals:phone_pose', { time: 10 });
+  assert.ok(receiver.getWorldPosition(new THREE.Vector3()).y < up.y);
+  send(phone, 'signals:phone_pose', { time: -1 });
+  assert.ok(receiver.getWorldPosition(new THREE.Vector3()).distanceTo(up) < 1e-5);
+});
+
+test('the bridge vent deflects into the room and restores without losing the wall transform', () => {
+  const vent = piece('signals_vent');
+  vent.object.rotation.y = Math.PI;
+  const room = new THREE.Group();
+  const hinge = vent.object.children.find(child => child.userData.dynamic)!;
+  room.attach(hinge);
+  const placement = hinge.quaternion.clone();
+  const bounds = () => new THREE.Box3().setFromObject(hinge);
+  const closed = bounds().max.z;
+  send(vent, 'signals:vent', { open: true });
+  const bent = bounds().max.z;
+  assert.ok(bent > closed);
+  send(vent, 'signals:duct_at', { at: { x: 4, y: 36, z: -95 } });
+  assert.ok(bounds().max.z > bent);
+  send(vent, 'signals:duct_at', { at: null });
+  assert.equal(bounds().max.z, bent);
+  assert.ok(placement.angleTo(hinge.quaternion) < 1e-5);
+});

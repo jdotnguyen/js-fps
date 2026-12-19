@@ -60,6 +60,9 @@ test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and th
     reducedFlashing: () => true,
     sayLine: (id) => barks.push(id),
     stopLine: (id) => barks.push('stop ' + id),
+    aim: () => acted.push('aim'),
+    cover: (at) => acted.push(at ? 'fire' : 'release'),
+    onFall: () => acted.push('fall'),
     onCaught: (at) => acted.push(`caught ${at.y}`),
     lead: { set: (on) => acted.push(`lead ${on}`), move: (m) => acted.push(`move ${m.track.length}`) },
     openExit: () => acted.push('exit'),
@@ -77,9 +80,13 @@ test('wireStairwellChase routes shaft echo audio, barks, the catch, Giles and th
 
   events.emit('stairwell:giles_lead', { on: true });
   events.emit('stairwell:giles_move', { track: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }], speed: 5.4, watch: null });
+  events.emit('stairwell:aim', { target: { x: 4.8, y: 31.2, z: 1.6 } });
+  events.emit('stairwell:cover', { target: { x: 4.8, y: 31.4, z: 1 } });
+  events.emit('stairwell:cover', { target: null });
+  events.emit('stairwell:fall', {});
   events.emit('stairwell:exit_open', {});
   events.emit('stairwell:caught', { at: { x: 2.2, y: 13.6, z: -4.3 } });
-  assert.deepEqual(acted, ['lead true', 'move 2', 'exit', 'caught 13.6']);
+  assert.deepEqual(acted, ['lead true', 'move 2', 'aim', 'fire', 'release', 'fall', 'exit', 'caught 13.6']);
 
   dispose();
   played.length = 0;

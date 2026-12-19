@@ -56,6 +56,7 @@
     }
   ],
   "props": [
+    { "kit": "signals_phone", "pos": [-1.06, 32, -73.67], "rot": 180 },
     { "kit": "signals_directory", "pos": [0.73, 32, -73.67], "rot": 180 },
     {
       "kit": "tag_poster",

@@ -4,7 +4,7 @@ import { BREAKERS, CALL_LINES, FriendFight, OPERATOR_CHANGES, OperatorWatch, pic
 import type { SetPiece, SetPieceActors, SetPieceInstance } from './types.ts';
 
 /**
- * The Signals wing (openspec ep03-left-outside D1, ep03-rootworks-to-relay D5): on the way from the reunion airlock to the
+ * The Signals wing (openspec ep03-left-outside D1, ep03-rootworks-to-relay D5): on the way from the north airlock to the
  * bridge. The held calls, the operator who turns round, Mina knocking at the waiting room glass, Elias, the one local
  * transfer and its dark crossing to the front office's bridge door, and Giles's work on Hale's door at the far end of the
  * bridge. The order and the rules are in
@@ -26,6 +26,8 @@ export interface SignalsRestorePayload {
 declare module '../../core/events.ts' {
   interface EventMap {
     /** The player came into the Signals hall (its trigger). */
+    'signals:phone_pose': { time: number };
+    'signals:phone': { cue: 'ring' | 'music' | 'impact' | 'stop' };
     'signals:entered': Record<string, never>;
     /** The player came into the waiting room (its trigger). */
     'signals:patient_seen': Record<string, never>;
@@ -37,7 +39,7 @@ declare module '../../core/events.ts' {
     'signals:restore': SignalsRestorePayload;
     /**
      * The door into the wing is the player's way on (its objective, D13): `shown` once Giles and Okafor are together in the
-     * reunion airlock (`cp_skybridge_airlock`, ep03-rootworks-to-relay D5), and on every restore, which says it again
+     * north airlock (`cp_skybridge_airlock`, ep03-rootworks-to-relay D5), and on every restore, which says it again
      * whatever the save held, true only from the airlock to the hall.
      */
     'signals:way': { shown: boolean };
@@ -79,7 +81,7 @@ declare module '../../core/events.ts' {
     /** Something drags itself along the duct over the bridge: start it, where it is now, and over. */
     'signals:duct_start': Record<string, never>;
     'signals:duct_at': { at: P3 | null };
-    /** The scorched vent by Hale's door: shut, or hanging open. */
+    /** The bent vent by Hale's door: shut, or hanging open. */
     'signals:vent': { open: boolean };
     /**
      * The wing's lamps (D8 revised): out from the hall breaker until the power is back. `silent`: a restore or a step
@@ -188,6 +190,11 @@ export const signalsWing: SetPiece = {
     let dustNext = 0;
     let dustOwed = 0;
     let dustLeft = 0;
+    const clearDust = () => {
+      dustLeft = dustOwed = dustNext = 0;
+      dustPos.fill(-999);
+      dust.visible = false;
+    };
 
     const board = (): void => {
       events.emit('signals:board', { lit: CALL_LINES.filter((l) => progress.lineLit(l)), patched: [...progress.patched], playing });
@@ -308,7 +315,46 @@ export const signalsWing: SetPiece = {
     };
     const feetNow = { x: 4, y: 32, z: -72 };
 
+    // Armed on the safe side. A hall crossing can span the whole approach in one update.
+    let phoneArmed = false;
+    let phoneTime = -1;
+    const settlePhone = (broken: boolean) => {
+      if (phoneTime >= 0) {
+        events.emit('signals:phone', { cue: 'stop' });
+        events.emit('signals:duct_at', { at: null });
+        clearDust();
+      }
+      phoneTime = -1;
+      phoneArmed = false;
+      events.emit('signals:phone_pose', { time: broken ? 10 : -1 });
+    };
+    const ring = () => {
+      if (!phoneArmed) return;
+      phoneArmed = false;
+      phoneTime = 0;
+      events.emit('signals:phone', { cue: 'ring' });
+    };
+    const updatePhone = (dt: number): P3 | null => {
+      if (phoneTime < 0 || dt <= 0) return null;
+      const prev = phoneTime;
+      phoneTime += dt;
+      events.emit('signals:phone_pose', { time: phoneTime });
+      if (prev < 0.62 && phoneTime >= 0.62) events.emit('signals:phone', { cue: 'music' });
+      if (prev < 2.25 && phoneTime >= 2.25) {
+        events.emit('signals:duct_at', { at: null });
+        events.emit('signals:phone', { cue: 'impact' });
+      }
+      if (phoneTime >= 4.5) settlePhone(true);
+      if (phoneTime < 1 || phoneTime >= 2.25) return null;
+      const at = { x: 1.42 - 2.48 * (phoneTime - 1) / 1.25, y: 34.6, z: -73.3 };
+      dustLeft = 2;
+      events.emit('signals:duct_at', { at });
+      return at;
+    };
+
     const restore = (p: SignalsRestorePayload): void => {
+      settlePhone(p.step !== 'sealed');
+      phoneArmed = p.way === true && p.step === 'sealed';
       progress.restore(p.step);
       operator.reset(signalsStepIndex(p.step) > signalsStepIndex('calls') ? OPERATOR_CHANGES : 0);
       lying.clear();
@@ -320,8 +366,7 @@ export const signalsWing: SetPiece = {
       waitingShut = null;
       rounds = null;
       finishT = -1;
-      dustLeft = 0;
-      dust.visible = false;
+      clearDust();
       stopDuct();
       showOperator();
       entered(true);
@@ -331,13 +376,17 @@ export const signalsWing: SetPiece = {
     };
 
     const offs = [
-      // The way on is shown once the two are together in the reunion airlock, never at the blast (ep03-rootworks-to-relay D5).
+      // The north threshold saves before the phone can ring.
       events.on('checkpoint:reached', ({ id }) => {
-        if (id === 'cp_skybridge_airlock' && progress.step === 'sealed') events.emit('signals:way', { shown: true });
+        if (id === 'cp_skybridge_airlock' && progress.step === 'sealed') {
+          phoneArmed = true;
+          events.emit('signals:way', { shown: true });
+        }
       }),
       events.on('relay:gallery_entered', () => events.emit('signals:crossed', {})),
       events.on('signals:entered', () => {
         if (!progress.enterWing()) return;
+        ring();
         entered(false);
         checkpoint('cp_signals_entry', 'Signals Exchange');
       }),
@@ -345,6 +394,7 @@ export const signalsWing: SetPiece = {
         if (what === 'line') {
           const line = id as CallLine;
           if (!progress.patch(line)) return;
+          if (phoneTime >= 0) settlePhone(true);
           playing = line;
           playingT = 0;
           board();
@@ -519,7 +569,8 @@ export const signalsWing: SetPiece = {
           haleT += dt;
           if (haleT > HALE_TALK_LIMIT_S) events.emit('signals:hale_talk_over', {});
         }
-        let ductAt: P3 | null = null;
+        if (phoneArmed && playerFeet && playerFeet.x < 3.4 && playerFeet.z < -70 && playerFeet.z > -74) ring();
+        let ductAt: P3 | null = updatePhone(dt);
         if (ductT >= 0) {
           ductT += dt;
           const k = ductT / DUCT.seconds;
@@ -538,6 +589,8 @@ export const signalsWing: SetPiece = {
       },
       dispose() {
         disposed = true;
+        settlePhone(false);
+        stopDuct();
         for (const off of offs) off();
         stage?.remove(dust);
         dustGeo.dispose();

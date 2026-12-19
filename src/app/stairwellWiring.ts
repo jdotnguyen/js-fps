@@ -55,7 +55,10 @@ export interface StairwellWiringDeps {
   sayLine?: (lineId: string) => void;
   /** Cancel an active or queued stairwell line, including its subtitle. */
   stopLine?: (lineId: string) => void;
-  /** The Stalker caught the player (D5): turn the view onto `at` (its head) and show the death screen. */
+  /** Draw on the empty flight, fire on the charge, then release for the brace. */
+  aim?: (target: P3) => void;
+  cover?: (target: P3 | null) => void;
+  onFall?: () => void;
   onCaught?: (at: P3) => void;
   /** Giles's scripted lead run (D2): on or off, and each run up the stairs. */
   lead?: {
@@ -279,6 +282,9 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
       if (music?.cue === 'aftermath') music.loop.setGain(0, 0.06);
       audio.muffle?.(seconds, COLLAPSE_RING_CUTOFF);
     }),
+    events.on('stairwell:aim', ({ target }) => deps.aim?.(target)),
+    events.on('stairwell:cover', ({ target }) => deps.cover?.(target)),
+    events.on('stairwell:fall', () => { if (isPlaying()) deps.onFall?.(); }),
     events.on('stairwell:caught', ({ at }) => {
       if (isPlaying()) onCaught?.(at);
     }),

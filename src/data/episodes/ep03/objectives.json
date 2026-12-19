@@ -98,51 +98,18 @@
     "startOn": { "event": "pressure_lock:ready" },
     "completeOn": { "event": "pressure_lock:pressed" }
   },
-  "obj_cons_lights": {
-    "title": "Cut the grow lights in the nursery",
-    "required": true, "area": "conservatory",
-    "target": "anchor:cons_mark_console", "highlight": "prop:cons_console_desk",
-    "startOn": { "event": "conservatory:step", "match": { "step": "lights" } },
-    "completeOn": { "event": "conservatory:step", "match": { "step": "tank" } }
+  "obj_cons_follow": {
+    "title": "Follow Giles to his bench",
+    "required": true, "area": "conservatory", "target": "anchor:cons_bench_player",
+    "startOn": { "event": "conservatory:sanctuary", "match": { "beat": "walk" } },
+    "completeOn": { "event": "conservatory:sanctuary", "match": { "beat": "directions" } },
+    "dropOn": { "event": "conservatory:sanctuary", "match": { "beat": "leave_bench" } }
   },
-  "obj_cons_descent": {
-    "title": "Take the service stairs under the garden",
-    "required": true, "area": "conservatory", "target": "anchor:cons_descent",
-    "startOn": { "event": "conservatory:route", "match": { "stage": "descent" } },
-    "completeOn": { "event": "conservatory:route", "match": { "stage": "basin" } }
-  },
-  "obj_cons_filter": {
-    "title": "Cross the pump basin to filtration",
-    "required": true, "area": "conservatory", "target": "anchor:cons_filter",
-    "startOn": { "event": "conservatory:route", "match": { "stage": "basin" } },
-    "completeOn": { "event": "conservatory:route", "match": { "stage": "filter" } }
-  },
-  "obj_cons_tank_reach": {
-    "title": "Get through the filters to the oxygen vessel",
-    "required": true, "area": "conservatory",
-    "target": "anchor:cons_mark_tank", "highlight": "prop:cons_o2_tank",
-    "startOn": { "event": "conservatory:route", "match": { "stage": "filter" } },
-    "completeOn": { "event": "conservatory:tank_reached" }
-  },
-  "obj_cons_valve": {
-    "title": "Open the oxygen valve",
-    "required": true, "area": "conservatory",
-    "target": "anchor:cons_mark_tank", "highlight": "prop:cons_o2_valve",
-    "startOn": { "event": "conservatory:tank_reached" },
-    "completeOn": { "event": "conservatory:step", "match": { "step": "breaker" } }
-  },
-  "obj_cons_breaker": {
-    "title": "Throw the breaker when it strikes the vessel",
-    "required": true, "area": "conservatory",
-    "target": "anchor:cons_mark_breaker", "highlight": "prop:cons_breaker_switch",
-    "startOn": { "event": "conservatory:step", "match": { "step": "breaker" } },
-    "completeOn": { "event": "conservatory:done", "match": { "machine": "breaker" } }
-  },
-  "obj_cons_escape": {
-    "title": "Climb to the airlock",
+  "obj_cons_exit": {
+    "title": "Take the north door to Signals",
     "required": true, "area": "conservatory", "target": "door:D_C01_B01",
-    "startOn": { "event": "conservatory:escape" },
-    "completeOn": { "event": "conservatory:reunited" }
+    "startOn": { "event": "conservatory:sanctuary", "match": { "beat": "directions" } },
+    "completeOn": { "event": "conservatory:airlock_entered" }
   },
   "obj_sig_wing": {
     "title": "Go through Signals to the Skybridge",

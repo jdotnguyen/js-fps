@@ -8,12 +8,6 @@ export const STAIRWELL_LEVEL_CHECKPOINTS = [
   'cp_stairwell_secured',
   'cp_stairwell_top',
   'cp_conservatory_entry',
-  'cp_conservatory_stealth',
-  'cp_conservatory_dark',
-  'cp_rootworks',
-  'cp_rootworks_filter',
-  'cp_conservatory_tank',
-  'cp_conservatory_clear',
   'cp_skybridge_airlock',
   'cp_signals_entry',
   'cp_signals_patient',
@@ -28,9 +22,19 @@ export const STAIRWELL_LEVEL_CHECKPOINTS = [
 
 export type StairwellCheckpoint = (typeof STAIRWELL_LEVEL_CHECKPOINTS)[number];
 
+export const LEGACY_STAIRWELL_CHECKPOINTS: Readonly<Record<string, StairwellCheckpoint>> = {
+  cp_stairwell_climb: 'cp_stairwell_start',
+  cp_conservatory_stealth: 'cp_skybridge_airlock',
+  cp_conservatory_dark: 'cp_skybridge_airlock',
+  cp_rootworks: 'cp_skybridge_airlock',
+  cp_rootworks_filter: 'cp_skybridge_airlock',
+  cp_conservatory_tank: 'cp_skybridge_airlock',
+  cp_conservatory_clear: 'cp_skybridge_airlock',
+};
+
 /** Where `checkpoint` falls in the story: -1 before any (none, or one this level does not have). */
 export function storyIndex(checkpoint: string | null | undefined): number {
-  return checkpoint ? (STAIRWELL_LEVEL_CHECKPOINTS as readonly string[]).indexOf(checkpoint) : -1;
+  return checkpoint ? (STAIRWELL_LEVEL_CHECKPOINTS as readonly string[]).indexOf(LEGACY_STAIRWELL_CHECKPOINTS[checkpoint] ?? checkpoint) : -1;
 }
 
 /** Whether `checkpoint` is `mark` or any checkpoint after it. */

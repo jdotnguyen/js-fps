@@ -193,6 +193,7 @@ export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'concourseMetalTear',
   'stalkerCatchRoar',
   'stalkerHandSlamMetal',
+  'stalkerBodyCrunch',
   'stalkerStepGrate',
   'stalkerStepBoundConcrete',
   'stalkerAlertShriek',
@@ -227,6 +228,9 @@ export const SIGNALS_WING_SAMPLES: readonly SampleName[] = [
   'signalsEliasBreath3',
   'signalsEliasExhale',
   'signalsDuctDrag',
+  'officePhone',
+  'conservatoryDread',
+  'concourseMetalTear',
   'signalsHaleLock',
   'signalsDrawer',
   'signalsPapers',
@@ -240,51 +244,18 @@ export const SIGNALS_WING_SAMPLES: readonly SampleName[] = [
   'conservatoryBreakerThrow',
 ];
 
-/** Episode 3 Conservatory encounter sample bank, shared by the garden and Rootworks. */
+/** Garden walk and bench radio. */
 export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
-  // The Stalker on its own feet (ep03-conservatory-blackout D4).
-  'stalkerCatchRoar',
-  'stalkerDistractRoar',
-  'stalkerAlertShriek',
-  'stalkerLowGrowl',
-  'stalkerCoilChitter',
-  'stalkerSnarl',
-  'stalkerArmSwing',
-  'stalkerIdlePurr',
-  'stalkerStepProwlConcrete',
-  'stalkerStepBoundConcrete',
-  'stalkerHandSlamConcrete',
-  'stalkerHandSlamMetal',
-  'stalkerStepGrate',
-  'stalkerHitMetalRack',
-  'concourseMetalTear',
-  // The encounter's own sounds (ep03-conservatory-overhaul 6.5), in place of the borrowed archAlarm, floodDoorSlam and powerDown.
-  'conservatoryShaftBang',
-  'conservatoryCableTwang',
-  'conservatoryLiftPry',
-  'conservatoryValveHiss',
-  'conservatoryConsoleCut',
-  'conservatoryLampDie',
-  'conservatorySpotStrike',
-  'pumpRoom',
-  'conservatoryPipeBurst',
-  'metalKnock',
-  'intercomClick',
-  'conservatoryBreakerThrow',
-  'conservatoryBreakerTrip',
-  'conservatoryArc',
-  'conservatoryO2Purge',
-  'conservatoryTankExplosion',
   'conservatoryRadioStatic',
   'conservatoryCalmMusic',
-  'conservatoryBlastTail',
 ];
 
 /** Episode 3 Ocean Glass Skybridge & Surface Relay climax sample bank. */
 export const RELAY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
   'hullGroan',
   'concourseMetalTear',
-  'stalkerCatchRoar',
+  'signalsDuctDrag',
+  'conservatoryRadioStatic',
   'floodDoorSlam',
   'archPass',
 ];
@@ -380,12 +351,6 @@ function roomSurfaces(room: RoomData): Set<SurfaceMaterial> {
     else if (p.kit === 'floor_carpet') surfaces.add('rubber');
     // The dome's forest floor is a `soil` collider (ep03-conservatory-overhaul D6).
     else if (p.kit === 'conservatory_dome') surfaces.add('soil');
-    else if (p.kit === 'rootworks_upper') surfaces.add('grate');
-    else if (p.kit === 'rootworks_lower') {
-      surfaces.add('grate');
-      surfaces.add('concrete');
-      surfaces.add('water');
-    }
     // The Main Stairwell's treads and landings are open grate on steel frames (ep03-stairwell-overhaul D7).
     else if (p.kit === 'stairwell_tower') {
       surfaces.add('grate');
@@ -1073,11 +1038,11 @@ export class AudioSamplePlan {
     // `D_W2_freight` keeps it out of W2 until unlocked or entered directly.
     if (roomId === 'freight_hall') addAllGameplay(out, FREIGHT_ENCOUNTER_SAMPLES);
     if (roomId === 'S01') addAllGameplay(out, STAIRWELL_ENCOUNTER_SAMPLES);
-    if (roomId === 'C01_conservatory' || roomId === 'R01_rootworks') addAllGameplay(out, CONSERVATORY_ENCOUNTER_SAMPLES);
+    if (roomId === 'C01_conservatory') addAllGameplay(out, CONSERVATORY_ENCOUNTER_SAMPLES);
     if (roomId === 'B01_skybridge' || roomId === 'H01_relay_gallery' || roomId === 'H02_hale_booth') {
       addAllGameplay(out, RELAY_ENCOUNTER_SAMPLES);
     }
-    if (/^E0\d_/.test(roomId) || roomId === 'B01_skybridge') addAllGameplay(out, SIGNALS_WING_SAMPLES);
+    if (/^E0\d_/.test(roomId) || roomId === 'B01_entry' || roomId === 'B01_skybridge') addAllGameplay(out, SIGNALS_WING_SAMPLES);
     if (this.juggernautRooms.has(roomId)) addAllGameplay(out, ['juggernautStep', 'juggernautKnuckle']);
     if (roomId === 'R15a' || roomId === 'R16a') addIfGameplay(out, 'trainTunnelCruise');
     // Room intercoms declared on `room.intercoms` (if any) or props.

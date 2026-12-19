@@ -27,11 +27,11 @@ test('both seat variants share the park bench obstacle and keep the draped coat 
   }
 });
 
-test('seats leave room to join Giles from the lobby walk and to stage the Stalker pause', () => {
+test('seats leave room to join Giles from the lobby walk', () => {
   const level = validate(levelValidator(kit.ids()), readLevel('stairwell'), 'stairwell');
   const room = level.rooms.find((r) => r.id === 'C01_conservatory')!;
   const mark = (id: string) => new THREE.Vector3(...room.anchors!.find((a) => a.id === id)!.pos).setY(30.8);
-  const pause = mark('cons_walkpast_pause');
+  const approach = mark('cons_bench_player');
   for (const prop of room.props ?? []) {
     if (prop.kit !== 'park_bench' && prop.kit !== 'sanctuary_bench') continue;
     const matrix = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(prop.rot ?? 0));
@@ -40,7 +40,7 @@ test('seats leave room to join Giles from the lobby walk and to stage the Stalke
     for (const anchor of ['cons_bench', 'cons_bench_player', 'cons_clearing']) {
       const to = mark(anchor);
       for (let i = 0; i <= 20; i++) {
-        const at = pause.clone().lerp(to, i / 20);
+        const at = approach.clone().lerp(to, i / 20);
         assert.ok(obstacle.distanceToPoint(at) > DEFAULT_MOTOR.radius, 'clear approach to ' + anchor);
       }
     }

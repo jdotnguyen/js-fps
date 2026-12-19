@@ -291,7 +291,7 @@ test('a skip in the middle of the dragging stops it', () => {
   r.inst.dispose();
 });
 
-test('the drag comes from behind a player in the middle of the bridge, passes over him and ends at the scorched vent', () => {
+test('the drag comes from behind a player in the middle of the bridge, passes over him and ends at the bent vent', () => {
   const room = (readLevel('stairwell') as LevelData).rooms.find((x) => x.id === 'B01_skybridge')!;
   const anchor = (id: string) => room.anchors!.find((a) => a.id === id)!.pos;
   const [, floor, mid] = anchor('skybridge_mid');
@@ -316,7 +316,7 @@ test('the drag comes from behind a player in the middle of the bridge, passes ov
   r.inst.dispose();
 });
 
-test('the scorched vent hangs open from the bridge opening, after a skip and after loading Hale’s door', () => {
+test('the bent vent hangs open from the bridge opening, after a skip and after loading Hale’s door', () => {
   const r = rig();
   let open: boolean | null = null;
   r.events.on('signals:vent', (e) => void (open = e.open));
@@ -374,4 +374,32 @@ test('those who stand in the dark lie in the Exchange, and every one who gets up
     assert.ok(npcs.has(id), `${id} is a body in the level`);
     assert.ok(groups.has(id), `${id} has a spawn group`);
   }
+});
+
+test('the hall crossing cannot miss or repeat the phone and the first patch can interrupt it', () => {
+  const r = rig();
+  const cues: string[] = [];
+  r.events.on('signals:phone', ({ cue }) => cues.push(cue));
+  r.events.emit('signals:restore', { step: 'sealed', hale: 'shut', way: true });
+  r.run(1);
+  assert.deepEqual(cues, []);
+  r.feet.x = 0;
+  r.run(0.1);
+  r.feet.x = 4;
+  r.inst.update?.(0, r.feet);
+  r.events.emit('signals:entered', {});
+  assert.deepEqual(cues, ['ring']);
+  r.call(1);
+  r.run(6);
+  assert.deepEqual(cues, ['ring', 'stop']);
+  assert.equal(r.of('signals:call').length, 1);
+  r.events.emit('signals:restore', { step: 'calls', hale: 'shut' });
+  r.feet.x = 0;
+  r.run(6);
+  assert.equal(cues.length, 2);
+  r.events.emit('signals:restore', { step: 'sealed', hale: 'shut', way: true });
+  r.events.emit('signals:entered', {});
+  r.run(6);
+  assert.deepEqual(cues.slice(2), ['ring', 'music', 'impact', 'stop']);
+  r.inst.dispose();
 });

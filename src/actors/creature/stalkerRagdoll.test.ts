@@ -7,7 +7,8 @@ import { createRapierEngine } from '../../physics/rapierAdapter.ts';
 import { PhysicsWorld } from '../../physics/world.ts';
 import { Stalker } from '../../render/fx/stalker.ts';
 import { CollisionWorld } from '../../world/collision.ts';
-import { TANK_BLAST } from '../../world/setpieces/conservatoryEncounter.ts';
+// Keep the recorded fall fixture independent of the playable encounter.
+const TANK_BLAST = { burnSpeed: 4.2, lie: { pose: 'dead_sprawl' } };
 import { StalkerMover } from '../../world/setpieces/conservatory/stalkerMover.ts';
 import { loadWithoutTextures } from '../castModelTestKit.ts';
 import { STALKER_RAGDOLL, stalkerFall } from './stalkerRagdoll.ts';

@@ -24,9 +24,9 @@
       "            |",
       "   [ E02 EXCHANGE ]---[ E04 WAITING ROOM ]",
       "            | E01 HALL",
-      "   [ B01 REUNION AIRLOCK ]",
+      "   [ B01 SIGNALS AIRLOCK ]",
       "            | D_C01_B01",
-      "   [ C01 CONSERVATORY / R01 ROOTWORKS ]",
+      "   [ C01 CONSERVATORY / NORTH EXIT ]",
       "            | (STAIRWELL S01 COLLAPSED)"
     ]
   },

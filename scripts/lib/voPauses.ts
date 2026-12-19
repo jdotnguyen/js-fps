@@ -97,8 +97,6 @@ export const TIGHT_LINES: Readonly<Record<string, number>> = {
   wing_train_okafor_02: PAUSE_CAP,
   // Episode 3's Conservatory (ep03-conservatory-overhaul 6.4): the takes held 2-6 s of dead air between phrases.
   cons_giles_hail_02: BEAT_CAP,
-  cons_giles_lift_01: PAUSE_CAP,
-  cons_giles_airlock_01: BEAT_CAP,
   // The held calls on the Signals board (openspec ep03-left-outside D3): each plays in under 8 s.
   sig_call_01: 0.28,
   sig_call_02: 0.4,

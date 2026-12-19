@@ -274,15 +274,19 @@ test('the Signals wing loads every recording its wiring plays, so Elias is heard
   assert.ok(recorded.includes('signalsEliasExhale'), 'the scan finds the stitching sounds');
   const level = readLevel('stairwell') as LevelData;
   const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: true });
-  for (const room of ['E02_signals_exchange', 'E04_waiting_room']) {
+  for (const room of ['B01_entry', 'E01_signals_hall', 'E02_signals_exchange', 'E04_waiting_room']) {
     const at = plan.resolve({ room, flags: {} });
     const all = new Set<string>([...at.immediate, ...at.upcoming]);
     assert.deepEqual(recorded.filter((name) => !all.has(name)), [], `ready in ${room}: add these to SIGNALS_WING_SAMPLES`);
   }
 });
 
-test('the Conservatory loads every recording its encounter and wiring name, down to the Rootworks', () => {
+test('the Conservatory loads every recording its encounter and wiring name', () => {
   const named = new Set<string>();
+  // Giles's unanswered calls now belong to the room-bound garden conversation.
+  for (const step of sequences.find(s => s.id === 'conservatory_sanctuary')!.steps) {
+    if ('do' in step && step.do === 'sfx' && typeof step['id'] === 'string') named.add(step['id']);
+  }
   for (const file of ['./conservatoryWiring.ts', '../world/setpieces/conservatoryEncounter.ts']) {
     for (const line of readFileSync(new URL(file, import.meta.url), 'utf8').split('\n')) {
       if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
@@ -290,7 +294,7 @@ test('the Conservatory loads every recording its encounter and wiring name, down
     }
   }
   const recorded = [...named].filter(isGameplaySample);
-  assert.ok(recorded.includes('pumpRoom') && recorded.includes('conservatoryRadioStatic'), 'the scan finds the pumps and the radio');
+  assert.ok(recorded.includes('conservatoryCalmMusic') && recorded.includes('conservatoryRadioStatic'), 'the scan finds the music and the radio');
   const level = readLevel('stairwell') as LevelData;
   const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: false });
   const at = plan.resolve({ room: 'C01_conservatory', flags: {} });

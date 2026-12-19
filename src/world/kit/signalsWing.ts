@@ -3,6 +3,7 @@ import { BREAKER_HOLD_S, CALL_LINES, type BreakerId, type CallLine } from '../se
 import { canvasTex, hash } from './conservatory.ts';
 import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
+import { servicePhone } from './servicePhone.ts';
 import { signalsInteriors } from './signalsInteriors.ts';
 import { PieceBuilder, type PieceDef, type PieceParams } from './types.ts';
 
@@ -501,17 +502,12 @@ function seatedPerson(p: PieceParams): ReturnType<PieceBuilder['build']> {
   return b.build();
 }
 
-/**
- * The duct's hatch over Hale's door (D9): hanging by its bottom hinge from the moment the bridge can be reached, its frame
- * scorched and a last glow in the bent edge, so it never changes in view. Nobody remarks on it.
- */
-function scorchedVent(): ReturnType<PieceBuilder['build']> {
+/** The louvres have been wrenched away from the frame. */
+function bentVent(): ReturnType<PieceBuilder['build']> {
   const b = new PieceBuilder();
   const steel = paint('vent-steel', 0x7b858a, 0.45, 0.7);
-  const soot = paint('vent-soot', 0x0a0908, 0.95, 0);
+  steel.emissive.setHex(0x132126);
   const inside = paint('vent-inside', 0x020202, 1, 0);
-  const glow = new THREE.MeshStandardMaterial({ color: 0x1a0d08, roughness: 0.9, emissive: 0xff4a14, emissiveIntensity: 0 });
-  glow.name = 'signals-vent-glow';
   const w = 1.0;
   const h = 0.56;
   for (const s of [-1, 1]) {
@@ -519,27 +515,6 @@ function scorchedVent(): ReturnType<PieceBuilder['build']> {
     b.add(rounded(0.08, h, 0.07, 0.012), steel, at(s * (w / 2 + 0.04), 0, -0.035));
   }
   b.add(new THREE.PlaneGeometry(w, h), inside, at(0, 0, -0.006, 0, Math.PI, 0));
-  // What the burning left: soot licked up the wall and over the frame.
-  const burnt = new THREE.Group();
-  const lick = (x: number, y: number, lw: number, lh: number, tilt: number): void => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), soot);
-    m.scale.set(lw, lh, 1);
-    m.position.set(x, y, -0.074);
-    m.rotation.set(0, Math.PI, tilt);
-    burnt.add(m);
-  };
-  lick(0.34, h / 2 + 0.05, 0.36, 0.16, 0.2);
-  lick(-0.2, h / 2 + 0.06, 0.5, 0.2, -0.1);
-  lick(-w / 2 - 0.03, 0.06, 0.1, 0.4, 0.1);
-  lick(0.1, -h / 2 - 0.04, 0.6, 0.1, 0.03);
-  const seam = new THREE.Mesh(rounded(w * 0.6, 0.012, 0.012, 0.004), glow);
-  seam.position.set(-0.12, h / 2 - 0.004, -0.06);
-  seam.rotation.z = 0.02;
-  const bend = new THREE.Mesh(rounded(0.012, h * 0.5, 0.012, 0.004), glow);
-  bend.position.set(-w / 2 + 0.004, 0.08, -0.06);
-  burnt.add(seam, bend);
-  burnt.visible = false;
-  b.dynamic(burnt);
   // The louvred cover, hinged along its bottom edge.
   const cover = new THREE.Group();
   const leaf = new THREE.Group();
@@ -560,13 +535,19 @@ function scorchedVent(): ReturnType<PieceBuilder['build']> {
   cover.position.set(0, -h / 2, -0.06);
   b.dynamic(cover);
   const set = (open: boolean): void => {
-    // Past hanging straight down, and twisted off one hinge pin.
-    cover.rotation.set(open ? -2.75 : 0, 0, open ? 0.1 : 0);
-    burnt.visible = open;
-    glow.emissiveIntensity = open ? 1.6 : 0;
+    // Level attaches the hinge to the room. Swing only its child so the
+    // wall's orientation survives that reparenting and a silent restore.
+    leaf.rotation.set(open ? -2.75 : 0, 0, open ? 0.1 : 0);
   };
   set(false);
   b.on('signals:vent', (payload) => set((payload as { open: boolean }).open));
+  b.on('signals:duct_at', payload => {
+    const { at } = payload as { at: { z: number } | null };
+    if (at && at.z > -94) return;
+    if (leaf.rotation.x === 0) return;
+    const pull = at ? THREE.MathUtils.smoothstep(-at.z, 94, 97) : 0;
+    leaf.rotation.x = -2.75 + Math.sin(pull * Math.PI * 2) * 0.38;
+  });
   b.on('level:reset', () => set(false));
   return b.build();
 }
@@ -580,5 +561,6 @@ export const SIGNALS_WING_PIECES: readonly PieceDef[] = [
   def('signals_lift_door', liftDoor),
   def('signals_pistol', guardPistol),
   def('signals_seated', seatedPerson),
-  def('signals_vent', scorchedVent),
+  def('signals_phone', servicePhone),
+  def('signals_vent', bentVent),
 ];

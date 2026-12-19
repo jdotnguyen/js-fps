@@ -21,7 +21,7 @@ export const samples = {
   signalsEliasBreath2: oneshot('elias-breath-2'),
   signalsEliasBreath3: oneshot('elias-breath-3'),
   signalsEliasExhale: oneshot('elias-exhale'),
-  /** The burned Stalker hauling itself through the duct over the Skybridge, heard and never seen. */
+  /** Scraping from inside the duct at Signals, across the bridge and over Hale. */
   signalsDuctDrag: [oneshot('duct-drag-1'), oneshot('duct-drag-2')],
   /** Hale's door giving up its bolts to Giles. */
   signalsHaleLock: oneshot('hale-lock'),

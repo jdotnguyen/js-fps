@@ -101,7 +101,7 @@ function sayExchange(ctx: Ctx, inst: { update?(dt: number): void }): void {
   advance(inst, 0.5);
 }
 
-const attach = (ctx: Ctx) => createRelayClimax({ loadModel: async () => null }).attach(ctx.level)!;
+const attach = (ctx: Ctx) => createRelayClimax().attach(ctx.level)!;
 
 test('relayClimax gates the Relay Console until the booth floods, then completes once on the Signal Lock flush', () => {
   const ctx = makeLevel();
@@ -115,7 +115,7 @@ test('relayClimax gates the Relay Console until the booth floods, then completes
   assert.equal(ctx.getBuoyLaunches(), 0, 'cannot launch buoy before H02 floods');
 
   sayExchange(ctx, inst);
-  assert.equal(ctx.states.at(-1), 'stalker_breach');
+  assert.equal(ctx.states.at(-1), 'duct_breach');
   assert.equal(ctx.lastAsked().id, PANIC_LINE);
   ctx.say();
   advance(inst, APPEAL_AT + 0.5);
@@ -181,7 +181,7 @@ test('each opening line waits for the one before it, however late its voice is',
   inst.dispose();
 });
 
-test('the Stalker comes only after Okafor finishes the Halcyon line, and the pane holds until Hale has begged', () => {
+test('the vent opens only after Okafor finishes the Halcyon line, and the pane holds until Hale has begged', () => {
   const ctx = makeLevel();
   const inst = attach(ctx);
   ctx.events.emit('relay:gallery_entered', {});
@@ -194,14 +194,14 @@ test('the Stalker comes only after Okafor finishes the Halcyon line, and the pan
   assert.equal(ctx.lastAsked().id, 'relay_okafor_02');
   assert.equal(ctx.hale.at(-1), 'denial', 'Hale looks down at the denied departure as Okafor reads it');
   advance(inst, 8);
-  assert.equal(ctx.states.at(-1), 'hale_confrontation', 'no Stalker while the Halcyon line is still being said');
+  assert.equal(ctx.states.at(-1), 'hale_confrontation', 'no breach while the Halcyon line is still being said');
   ctx.say();
   advance(inst, 0.5);
-  assert.equal(ctx.states.at(-1), 'stalker_breach');
+  assert.equal(ctx.states.at(-1), 'duct_breach');
 
   // Hale's panic is still being said: the pane reaches critical and holds.
   advance(inst, BREACH_MIN_DURATION + 3);
-  assert.equal(ctx.states.at(-1), 'stalker_breach');
+  assert.equal(ctx.states.at(-1), 'duct_breach');
   assert.equal(ctx.glassEvents.filter((g) => g.id === 'h02_ocean_window').at(-1)?.state, 'critical');
   ctx.say();
   advance(inst, 0.5);
@@ -233,13 +233,13 @@ test("Mina answers Hale's begging in full before the pane goes, with his eyes on
 
   // Her voice is slow, or long: the pane holds at critical however long she takes.
   advance(inst, BREACH_MIN_DURATION + 15);
-  assert.equal(ctx.states.at(-1), 'stalker_breach');
+  assert.equal(ctx.states.at(-1), 'duct_breach');
   assert.equal(ctx.glassEvents.filter((g) => g.id === 'h02_ocean_window').at(-1)?.state, 'critical');
 
   // With no voice, the subtitle's time is held to the end too.
   ctx.say(2.5);
   advance(inst, 2.3);
-  assert.equal(ctx.states.at(-1), 'stalker_breach', 'not before her subtitle has had its time');
+  assert.equal(ctx.states.at(-1), 'duct_breach', 'not before her subtitle has had its time');
   advance(inst, 0.4);
   assert.equal(ctx.states.at(-1), 'flooding');
   assert.equal(ctx.hale.at(-1), 'swept');
@@ -352,7 +352,7 @@ test('an answer from before a restore, a reset or disposal moves nothing', () =>
   const inst = attach(ctx);
   ctx.events.emit('relay:gallery_entered', {});
   sayExchange(ctx, inst);
-  assert.equal(ctx.states.at(-1), 'stalker_breach');
+  assert.equal(ctx.states.at(-1), 'duct_breach');
   const stale = ctx.lastAsked();
   assert.equal(stale.id, PANIC_LINE);
 

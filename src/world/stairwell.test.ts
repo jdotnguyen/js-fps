@@ -8,7 +8,7 @@ import { readLevel } from '../data/levels/readLevel.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { levelValidator, roomContains } from '../data/types/level.ts';
 import type { P3 } from '../ai/nav.ts';
-import { BUOY_POS, HALE_GLASS_WALK, HALE_PATH, HALE_STAND, OCEAN_WINDOW_POS, RELAY_STAGING, STALKER_PATH, VENT_POS } from './setpieces/relayClimax.ts';
+import { BUOY_POS, HALE_GLASS_WALK, HALE_PATH, HALE_STAND, OCEAN_WINDOW_POS, RELAY_STAGING, VENT_POS } from './setpieces/relayClimax.ts';
 import { WINDOW_HEAD, WINDOW_SILL } from './kit/types.ts';
 import { KitRegistry, validateKitManifest } from './registry.ts';
 
@@ -148,11 +148,10 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
     assert.equal(built.roomAt(new THREE.Vector3(shaft.x, shaft.y + 0.5, shaft.z))?.data.id, 'C00_lift_lobby');
     const from = p('lift_lobby_exit');
     assert.ok(!nav.direct(from, shaft, 0.3), 'the lift doors are shut');
-    for (const to of ['cons_entry', 'cons_shutter_view', 'cons_clearing', 'cons_bench']) {
+    for (const to of ['cons_entry', 'cons_clearing', 'cons_bench', 'cons_exit']) {
       const path = nav.findPath(from, p(to), { radius: 0.3 });
       assert.ok(path && path.length >= 1, `lift doors -> ${to} reachable on the navmesh`);
     }
-    assert.equal(nav.findPath(from, p('cons_exit'), { radius: 0.3 }), null, 'the vestibule cannot bypass the Rootworks');
     // openspec ep03-left-outside, ep03-rootworks-to-relay: a 0.4 m wide walker gets from the airlock to everything there
     // is to do in the wing (the board, Mina, the one local transfer), through the front office to the bridge, and back.
     const airlock = p('skybridge_airlock_start');
@@ -223,7 +222,6 @@ test('the relay actors stay in their rooms, the breach starts at the ocean pane 
   const runPts = run.points.map((p) => (typeof p === 'string' ? anchor(booth, p) : { x: p[0], y: p[1], z: p[2] }));
   assert.ok(Math.hypot(runPts[0]!.x - HALE_STAND.x, runPts[0]!.z - HALE_STAND.z) < 0.01 && Math.hypot(runPts.at(-1)!.x - HALE_PATH[1]!.x, runPts.at(-1)!.z - HALE_PATH[1]!.z) < 0.01, 'from his intercom to the glass');
   walk(booth, [...runPts, HALE_PATH[2]!], 'Hale');
-  walk(booth, STALKER_PATH, 'the Stalker');
   walk(gallery, ['relay_entry', 'relay_giles_spot', 'relay_giles_console', 'relay_giles_cctv'].map((id) => anchor(gallery, id)), 'Giles');
 
   // The strike and the spray start at the window behind Hale: the north pane of booth cell (3, -27), on its glass.

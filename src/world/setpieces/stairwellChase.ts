@@ -35,7 +35,7 @@ import type { SetPiece, SetPieceActors, SetPieceInstance, SetPieceLevel, SetPiec
  * - The lift inspection, discovery and two locks advance on actions. Only the north Deck 4 landing starts the failures.
  * - `chase`: the Stalker charges up the real flights after the player (`HybridGait` on the treads, D5), rubber-banded on
  *   the gap between them, and smashes each inner-column riser box it passes; a riser's smash darkens the decks it feeds,
- *   above it (D3). Every shouted line draws it on faster for a moment. Giles runs a deck or so ahead and holds the Deck 9
+ *   above it (D3). Every shouted line draws it on faster for a moment. Giles sprints straight to Deck 9 and holds the
  *   door (D2).
  * - `caught`: it reached the player (D5): the session shows the death screen and a restart goes back to Deck 1.
  * - `collapsed`: with the player on Deck 9, it charges onto Flight 8B, which shears and takes it and three flights below
@@ -67,6 +67,7 @@ export const STAIRWELL_CHASE_SOUNDS = [
   'concourseMetalTear',
   'stalkerCatchRoar',
   'stalkerHandSlamMetal',
+  'stalkerBodyCrunch',
   'stalkerStepGrate',
   'stalkerStepBoundConcrete',
   'stalkerAlertShriek',
@@ -114,6 +115,9 @@ declare module '../../core/events.ts' {
     'stairwell:bark': { deck: number; id: string };
     /** The Stalker reached the player (D5): `at` is its head, for the view to whip round onto. */
     'stairwell:caught': { at: P3 };
+    'stairwell:aim': { target: P3 };
+    'stairwell:cover': { target: P3 | null };
+    'stairwell:fall': Record<string, never>;
     'stairwell:giles_lead': { on: boolean };
     'stairwell:giles_move': StairwellGilesMove;
     'stairwell:check_drop': { active: boolean };
@@ -188,7 +192,6 @@ const DECK_4_Y = 3 * DECK_HEIGHT;
 // Leave room after the first crack to cross to the inspection rail before the door tears away.
 const SECOND_CRACK = 1.82;
 const DOOR_GIVES_WAY = 2.55;
-const WALK_SPEED = 3.2;
 const WALK_LEAD = 7;
 const CLIMB_LINES = ['climb_giles_01', 'climb_okafor_01'] as const;
 const APPROACH_FROM = approachCharge(0);
@@ -201,21 +204,18 @@ export const CATCH_HEIGHT = 1.6;
 export const SURGE_FACTOR = 1.28;
 export const SURGE_SECONDS = 1.8;
 
-/** Giles's lead (D2): his pace, and the most he runs ahead of the player's feet, in height (he keeps 3.5-6.5 m above). */
-export const GILES_SPEED = 5.4;
-/** His pace while less than 3.5 m above the player: he is never let fall behind. */
-export const GILES_CATCH_UP_SPEED = 6.8;
-export const GILES_AHEAD_MIN = 3.5;
+/** Giles runs from the first flight, including before the locks fail. */
+export const GILES_SPEED = 6.8;
 /**
  * The most spine points one run of his takes. The spine passes over the same spots on every deck, and an NPC's route is
  * followed in plan: a run longer than one deck's loop (8 points) would be lost on its own repeat.
  */
 const GILES_RUN_POINTS = 6;
-export const GILES_AHEAD_MAX = 6.5;
 /** Where Giles waits on Deck 1, and holds the Deck 9 door (`D_S01_S02`). */
 const GILES_START: P3 = { x: -0.3, y: 0, z: -5.15 };
 const SERVICE_PANEL: P3 = { x: -0.3, y: 1.25, z: -5.69 };
 export const GILES_DOOR: P3 = { x: 2.45, y: DECK_COUNT * DECK_HEIGHT, z: -4.94 };
+export const GILES_COVER: P3 = { x: 4.04, y: 32, z: -4.74 };
 const GILES_LIP: P3 = { x: 2.96, y: 32, z: -3.73 };
 const CHECK_TARGET: P3 = { x: 3.62, y: 27.7, z: -1.18 };
 const GILES_RETHINK = 0.25;
@@ -593,6 +593,16 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       let gilesIdx = -1;
       let gilesThink = 0;
       let gilesAtDoor = false;
+      let aiming = false;
+      let shotAge = -1;
+      let sideStep = 0;
+      let fell = false;
+      const endCover = (): void => {
+        if (aiming) level.events.emit('stairwell:cover', { target: null });
+        aiming = false;
+        shotAge = -1;
+        sideStep = 0;
+      };
 
       // Seconds since the start of the collapse, or -1 when no collapse is playing out.
       let collapseClock = -1;
@@ -871,18 +881,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         level.events.emit('stairwell:giles_lead', { on });
       };
 
-      /**
-       * The spine point Giles should be running to with the player's feet at `y`: the furthest no more than GILES_AHEAD_MAX m
-       * above them (the spine climbs at most 2 m a point, so it is more than 4.5 m above), or the top.
-       */
-      const gilesWant = (y: number): number => {
-        let want = 0;
-        for (let i = 0; i < lead.points.length; i++) if (lead.points[i]!.y <= y + GILES_AHEAD_MAX) want = i;
-        return want;
-      };
-
       /** Send Giles on up the spine to `want` (and, at its top, into the Deck 9 doorway), or put him there at once. */
-      const leadGiles = (want: number, watch: P3 | null, instant: boolean, player: P3 | null = null): void => {
+      const leadGiles = (want: number, watch: P3 | null, instant: boolean): void => {
         const feet = actors?.feet('giles') ?? null;
         let from = gilesIdx + 1;
         if (feet && !instant) {
@@ -897,18 +897,14 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         for (let i = start; i <= want; i++) track.push(lead.points[i]!);
         const top = want === lead.points.length - 1;
         if (top) {
-          track.push(GILES_DOOR);
+          track.push(GILES_COVER);
           gilesAtDoor = true;
+          watch = { x: FLIGHT_B_CENTER_X, y: 30, z: FLIGHT_Z_SOUTH };
         }
         gilesIdx = want;
         if (!track.length && watch && feet) track.push(feet);
         if (!track.length) return;
-        const walking = state === 'secured';
-        // Catch up if overtaken, otherwise walk within speaking distance until the door gives way.
-        const behind = feet && player && (walking
-          ? lead.progressOf(feet) < lead.progressOf(player) + 0.8
-          : feet.y < player.y + GILES_AHEAD_MIN);
-        const speed = behind ? GILES_CATCH_UP_SPEED : walking ? WALK_SPEED : GILES_SPEED;
+        const speed = GILES_SPEED;
         level.events.emit('stairwell:giles_move', { track: instant ? [track[track.length - 1]!] : track, speed, watch, instant });
       };
 
@@ -917,17 +913,11 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         gilesThink -= dt;
         if (gilesThink > 0) return;
         gilesThink = GILES_RETHINK;
-        const walking = state === 'secured';
-        let want = gilesWant(playerFeet.y);
-        if (walking) {
-          const maxS = lead.progressOf(playerFeet) + WALK_LEAD;
-          while (want > 0 && lead.at[want]! > maxS) want--;
-        }
+        const want = lead.points.length - 1;
         // Not until he is nearly at the end of the run he is on (a fresh run starts with a turn), unless he has none.
         const feet = actors?.feet('giles') ?? null;
         if (feet && gilesIdx >= 0 && lead.at[gilesIdx]! - lead.progressOf(feet) > GILES_EXTEND_WITHIN) return;
-        const watch = walking && failureClock >= 0 ? BULKHEAD : want === lead.points.length - 1 ? playerFeet : null;
-        if (want > gilesIdx) leadGiles(want, watch, false, playerFeet);
+        if (want > gilesIdx) leadGiles(want, null, false);
       };
 
       // --- Beats ------------------------------------------------------------------------------------------------------
@@ -960,7 +950,6 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         level.events.emit('stairwell:music', { cue: 'chase' });
         musicTimer = 0;
         armBreaker(nextRiser());
-        // Release the walking pace and the look back down the well.
         setGilesLead(true);
         gilesThink = 0;
       };
@@ -1000,8 +989,6 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           failureClock = 0;
           stopClimb();
           failLock('right');
-          // Giles looks back at the first crack, even when the whole exchange has already played.
-          if (gilesIdx >= 0) leadGiles(gilesIdx, BULKHEAD, false);
           return;
         }
         if (climbLine > CLIMB_LINES.length) return;
@@ -1009,7 +996,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         // Ignore a single fast sample at a turn. A sustained sprint or leaving Giles behind cuts the exchange.
         sprintTime = progress - lastProgress > dt * 4.4 ? sprintTime + dt : Math.max(0, sprintTime - dt);
         lastProgress = progress;
-        if (sprintTime >= 0.8 || (giles && progress - lead.progressOf(giles) > WALK_LEAD)) {
+        if (sprintTime >= 0.8 || (giles && Math.abs(progress - lead.progressOf(giles)) > WALK_LEAD)) {
           stopClimb();
           return;
         }
@@ -1152,6 +1139,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       };
 
       const reset = (): void => {
+        endCover();
+        fell = false;
         level.setFogVolume?.(ROOM, 1, 0);
         level.setRoomFog?.(ROOM, null, 0, null);
         stopClimb();
@@ -1216,8 +1205,10 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           placeStalker(deck > 1 ? path.distanceAtHeight((deck - 1) * DECK_HEIGHT) : 0, true);
           startLeg();
           setGilesLead(true);
-          const playerY = deck * DECK_HEIGHT;
-          leadGiles(gilesWant(playerY), null, true);
+          // Start the chase jump a deck and a half ahead, then let him run freely.
+          let start = lead.points.length - 1;
+          while (lead.points[start]!.y > (deck + 1.5) * DECK_HEIGHT) start--;
+          leadGiles(start, null, true);
           return;
         }
         announced = true;
@@ -1270,6 +1261,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           // The response and its shaft echo overlap the shouted line at full sprint.
           emitSound('stalkerAlertShriek', { x: stalkerPos.x, y: stalkerPos.y + 1.5, z: stalkerPos.z }, 0.6);
         }),
+        level.events.on('player:died', endCover),
         level.events.on('stairwell:restore', (p) => restore(p)),
         level.events.on('stairwell:reduced_flashing', (p) => {
           reducedFlashing = Boolean(p.enabled);
@@ -1360,13 +1352,49 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         // If Giles is still clearing the last tread, keep the weight on the span. Crossing the landing
         // first would lose the collapse trigger altogether. Backing down puts the player at risk again.
         const clear = (f: P3 | null): boolean => !f || (f.y >= DECK_COUNT * DECK_HEIGHT - 0.1 && f.z <= FLIGHT_Z_NORTH);
-        const onFlight8B = (): boolean =>
-          stalkerPos.y >= COLLAPSE_ON_Y && stalkerPos.x > FLIGHT_B_CENTER_X - 1.2 && stalkerPos.z > FLIGHT_Z_NORTH - 0.05;
+        // Once across the bottom tread, even an update that takes the entire
+        // flight must resolve the shot and shear before the catch.
+        const charging = () => stalkerPos.y >= 30 && stalkerPos.x > FLIGHT_B_CENTER_X - 1.2 &&
+          stalkerPos.z <= FLIGHT_Z_SOUTH + 0.1;
         const safe = deck9Reached && clear(playerFeet);
-        if (safe && onFlight8B()) {
-          if (clear(actors?.feet('giles') ?? null)) triggerCollapse(false);
-          return;
+        const giles = actors?.feet('giles') ?? null;
+        sideStep = Math.max(0, sideStep - dt);
+        if (shotAge >= 0) shotAge += dt;
+        if (!aiming && giles && clear(giles)) {
+          aiming = true;
+          level.events.emit('stairwell:aim', { target: { x: FLIGHT_B_CENTER_X, y: 31.2, z: FLIGHT_Z_SOUTH } });
         }
+        // Keep the charge and the shear separate. A late runner can reach the
+        // landing after the creature is already bearing down on the span.
+        const coverFlight = (): boolean => {
+          if (shotAge < 0 && giles && clear(giles) && charging()) {
+            const target = { x: stalkerPos.x, y: stalkerPos.y + 1.2, z: stalkerPos.z };
+            // Keep the muzzle inside the two rails. If Tomas backs into
+            // the shot, step across the landing to open another angle.
+            if (playerFeet && playerFeet.z > giles.z && playerFeet.z < target.z) {
+              const t = (playerFeet.z - giles.z) / (target.z - giles.z);
+              const x = giles.x + (target.x - giles.x) * t;
+              if (Math.abs(x - playerFeet.x) < 0.4) {
+                if (sideStep === 0) {
+                  const at = { ...GILES_COVER, x: giles.x < FLIGHT_B_CENTER_X ? 5.5 : GILES_COVER.x };
+                  level.events.emit('stairwell:giles_move', { track: [at], speed: GILES_SPEED, watch: stalkerPos.clone() });
+                  sideStep = 0.55;
+                }
+                return safe && stalkerPos.y >= COLLAPSE_ON_Y;
+              }
+            }
+            shotAge = 0;
+            level.events.emit('stairwell:cover', { target });
+            emitSound('stalkerBodyCrunch', target, 0.68);
+          }
+          if (!safe || !charging() || stalkerPos.y < COLLAPSE_ON_Y) return false;
+          if (clear(giles) && (!giles || shotAge >= 0.22)) {
+            endCover();
+            triggerCollapse(false);
+          }
+          return true;
+        };
+        if (coverFlight()) return;
         playerY = playerFeet?.y ?? 0;
         shoutCooldown = Math.max(0, shoutCooldown - dt);
         surge = Math.max(0, surge - dt);
@@ -1447,6 +1475,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           level.events.emit('stairwell:bark', { deck: 8, id: 'chase_okafor_02' });
         }
 
+        if (coverFlight()) return;
+
         // It reached the player: caught (D5).
         if (playerFeet) {
           const dy = Math.abs(stalkerPos.y - playerFeet.y);
@@ -1457,14 +1487,12 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           }
           checkLanding(playerFeet);
         }
-
-        // With the player on Deck 9 (and off the flight), Flight 8B shears under it. Never before (D5).
-        if (safe && onFlight8B() && clear(actors?.feet('giles') ?? null)) triggerCollapse(false);
       };
 
       const caught = (playerFeet: Readonly<P3>): void => {
         stopPursuitLines();
         striking = null;
+        endCover();
         enterState('caught');
         level.events.emit('stairwell:music', { cue: 'stop' });
         const chest = new THREE.Vector3(playerFeet.x, playerFeet.y + 1.2, playerFeet.z);
@@ -1489,7 +1517,12 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           const feet = playerFeet ?? null;
           stepFallout(dt);
           stepDimming(dt);
-          stepCollapseBeat(dt);
+          if (state === 'collapsed' && feet && !fell && feet.y < 30.7 && feet.x > 3 && feet.x < 6.2 &&
+              feet.z > FLIGHT_Z_NORTH - 0.4 && feet.z < FLIGHT_Z_SOUTH + 0.4) {
+            fell = true;
+            level.events.emit('stairwell:fall', {});
+          }
+          if (!fell) stepCollapseBeat(dt);
           const watching = state === 'approach' && channel === 2;
           if (watching) stepApproach(dt);
           else if (state === 'secured') stepSecured(dt, feet);
@@ -1500,6 +1533,12 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           } else if (state === 'chase') stepChase(dt, feet);
           else if (state === 'caught') stalker?.update(dt);
           if (stalker?.root.visible) {
+            // Apply the hit after gait solving. While the charge holds at the
+            // shear threshold, the rig isn't being sampled again every frame.
+            if (shotAge >= 0 && shotAge < 0.22) {
+              const recoil = Math.sin(Math.PI * shotAge / 0.22);
+              stalker.rig.lookAt.head.bone.rotateX(-recoil * dt * 1.8);
+            }
             const landed = state === 'collapsed' && !falling;
             hair?.(dt, landed ? SETTLED : collapseClock);
             if (!landed) blood?.(dt);
@@ -1512,6 +1551,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         reset,
         dispose() {
           if (disposed) return;
+          endCover();
           disposed = true;
           stopClimb();
           stopPursuitLines();

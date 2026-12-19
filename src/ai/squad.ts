@@ -247,8 +247,6 @@ export class SquadMate {
   scripted = false;
   /** Held in place on a moving train (transit ride): no follow, give-way, catch-up or regroup; only Jay's body can shove them. */
   rideLocked = false;
-  /** Scripted apart from the squad (`NpcDirector.setGallery`): no regroup, placing or catch-up until rejoined. */
-  isolated = false;
   /** Left out of the level (`Squad.bench`): hidden, parked far below it, never updated, placed or moved. */
   benched = false;
   /** Pre-allocated weapon-mounted dynamic flashlight (zero scene light count change). */
@@ -1974,7 +1972,7 @@ export class Squad {
     this.readPlayer();
     const moved: SquadId[] = [];
     for (const m of this.mates) {
-      if (m.downed || m.rideLocked || m.benched || m.isolated) continue;
+      if (m.downed || m.rideLocked || m.benched) continue;
       if (m.position.distanceTo(this.playerFeet) <= distance || this.canSee(m.position)) continue;
       m.place(this.spawnSpot(m), this.player.yaw);
       moved.push(m.id);
@@ -1990,7 +1988,7 @@ export class Squad {
     this.readPlayer();
     const moved: SquadId[] = [];
     for (const m of this.mates) {
-      if (m.rideLocked || m.benched || m.isolated || inside(m.position)) continue;
+      if (m.rideLocked || m.benched || inside(m.position)) continue;
       const spot = this.spawnSpot(m);
       m.place(spot, this.player.yaw);
       moved.push(m.id);
@@ -2013,7 +2011,7 @@ export class Squad {
     const moved: SquadId[] = [];
     const unseen = (p: P3): boolean => force || !this.canSee(tmpA.set(p.x, p.y, p.z));
     for (const m of this.mates) {
-      if (m.downed || m.rideLocked || m.benched || m.isolated || (!force && (inside(m.position) || this.canSee(m.position)))) continue;
+      if (m.downed || m.rideLocked || m.benched || (!force && (inside(m.position) || this.canSee(m.position)))) continue;
       let spot: P3 | null = null;
       if (entry && inside(entry) && unseen(entry) && this.standable(entry)) {
         const off = m.id === 'engineer' ? -0.45 : 0.45;

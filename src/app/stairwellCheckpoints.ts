@@ -3,7 +3,7 @@ import type { RelayRestorePayload } from '../world/setpieces/relayClimax.ts';
 import type { StairwellRestorePayload } from '../world/setpieces/stairwellChase.ts';
 import type { SignalsRestorePayload } from '../world/setpieces/signalsWing.ts';
 import { conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
-import { storyIndex } from './stairwellOrder.ts';
+import { LEGACY_STAIRWELL_CHECKPOINTS, storyIndex } from './stairwellOrder.ts';
 
 export { STAIRWELL_LEVEL_CHECKPOINTS } from './stairwellOrder.ts';
 
@@ -14,11 +14,7 @@ export { STAIRWELL_LEVEL_CHECKPOINTS } from './stairwellOrder.ts';
  * as that checkpoint had them, and arms again the one-shot triggers that lie ahead of it on a death restart's live level.
  */
 
-/**
- * A checkpoint the level no longer has (ep03-stairwell-overhaul D3): the mid-climb skip to Deck 4 is gone with the skip, so
- * a save taken there restarts at the foot of the stairwell, as a fresh climb.
- */
-export const LEGACY_STAIRWELL_CHECKPOINTS: Readonly<Record<string, string>> = { cp_stairwell_climb: 'cp_stairwell_start' };
+export { LEGACY_STAIRWELL_CHECKPOINTS } from './stairwellOrder.ts';
 
 /** The level's one-shot triggers, each with the last checkpoint taken before the player can reach it. */
 const TRIGGERS_AFTER: ReadonlyArray<readonly [trigger: string, after: string]> = [
@@ -26,7 +22,7 @@ const TRIGGERS_AFTER: ReadonlyArray<readonly [trigger: string, after: string]> =
   // The entry checkpoint stands inside its own trigger: armed again, the breather starts over (calm music, Giles's line).
   ['T_cons_entry', 'cp_conservatory_entry'],
   ['T_cons_clearing', 'cp_conservatory_entry'],
-  ['T_skybridge_airlock', 'cp_conservatory_clear'],
+  ['T_skybridge_airlock', 'cp_conservatory_entry'],
   ['T_signals_enter', 'cp_skybridge_airlock'],
   ['T_signals_patient', 'cp_signals_entry'],
   ['T_skybridge_enter', 'cp_signals_powered'],
@@ -87,13 +83,7 @@ export const LABELS: Readonly<Record<string, string>> = {
   cp_stairwell_secured: 'Main Stairwell · Door secured',
   cp_stairwell_top: 'Main Stairwell · Deck 9',
   cp_conservatory_entry: 'The Conservatory',
-  cp_conservatory_stealth: 'The Conservatory · Hunted',
-  cp_conservatory_dark: 'The Conservatory · Blackout',
-  cp_rootworks: 'Rootworks · Pump basin',
-  cp_rootworks_filter: 'Rootworks · Filtration',
   cp_skybridge_airlock: 'Signals · Airlock',
-  cp_conservatory_tank: 'Rootworks · Oxygen',
-  cp_conservatory_clear: 'Rootworks · Escape',
   cp_signals_entry: 'Signals Exchange',
   cp_signals_patient: 'Signals Exchange · Waiting Room',
   cp_signals_friend: 'Signals Exchange · Waiting Room',
@@ -107,8 +97,7 @@ export const LABELS: Readonly<Record<string, string>> = {
 
 /**
  * The checkpoint a debug jump on this level counts as reached (`?jump=`), so a death after it restarts there and not at
- * the bottom of the stairwell. The lift-climb jump lands mid-scene; its checkpoint is the dome's entry. The stealth's
- * jumps are its own checkpoints (ep03-conservatory-blackout D14).
+ * the bottom of the stairwell. The bench restarts at the entrance. Retired routes land safely at the airlock.
  */
 const JUMP_CHECKPOINTS: Readonly<Record<string, string>> = {
   stairwell_secured: 'cp_stairwell_secured',
@@ -116,12 +105,13 @@ const JUMP_CHECKPOINTS: Readonly<Record<string, string>> = {
   stairwell_top: 'cp_stairwell_top',
   conservatory: 'cp_conservatory_entry',
   conservatory_lift: 'cp_conservatory_entry',
-  conservatory_stealth: 'cp_conservatory_stealth',
-  conservatory_dark: 'cp_conservatory_dark',
-  rootworks: 'cp_rootworks',
-  rootworks_filter: 'cp_rootworks_filter',
-  conservatory_tank: 'cp_conservatory_tank',
-  conservatory_clear: 'cp_conservatory_clear',
+  skybridge_airlock: 'cp_skybridge_airlock',
+  conservatory_stealth: 'cp_skybridge_airlock',
+  conservatory_dark: 'cp_skybridge_airlock',
+  rootworks: 'cp_skybridge_airlock',
+  rootworks_filter: 'cp_skybridge_airlock',
+  conservatory_tank: 'cp_skybridge_airlock',
+  conservatory_clear: 'cp_skybridge_airlock',
   signals: 'cp_signals_entry',
   signals_patient: 'cp_signals_patient',
   signals_friend: 'cp_signals_friend',
@@ -162,25 +152,25 @@ export function wireStairwellCheckpoints(deps: StairwellCheckpointDeps): () => v
     events.on('conservatory:entered', () => {
       events.emit('checkpoint:reached', { id: 'cp_conservatory_entry', label: LABELS['cp_conservatory_entry']! });
     }),
-    events.on('game:restarted', ({ checkpoint }) => {
+    events.on('game:restarted', ({ checkpoint: saved }) => {
+      const checkpoint = saved ? LEGACY_STAIRWELL_CHECKPOINTS[saved] ?? saved : saved;
       const flags = deps.flags?.();
       if (flags) {
+        delete flags.cons_gardener_available;
         // Reconstruct progress from the checkpoint. A manual save can be ahead
-        // of it (valve already open), or name the previous route's objectives.
+        // of it (past the north door), or name the previous route's objectives.
         for (const key of Object.keys(flags)) {
           if (/^obj:opt_cons_/.test(key) ||
               /^obj:obj_sig_breaker_(exchange|office)$/.test(key) ||
               (/^obj:obj_sig_(breaker_hall|dark_cross)$/.test(key) && storyIndex(checkpoint) <= storyIndex('cp_signals_breakers')) ||
-              (/^obj:obj_cons_/.test(key) && (flags[key] === 'active' || storyIndex(checkpoint) < storyIndex('cp_conservatory_clear'))) ||
+              /^obj:obj_cons_/.test(key) ||
               (key === 'obj:obj_sig_wing' && storyIndex(checkpoint) < storyIndex('cp_skybridge_airlock'))) delete flags[key];
         }
       }
-      const standIn = checkpoint ? LEGACY_STAIRWELL_CHECKPOINTS[checkpoint] : undefined;
-      if (standIn) placeAtCheckpoint?.(standIn);
       // A manual save during pursuit has the player's live position. The restored door and
       // Giles are back at the foot, so the player must also start before the Deck 4 crossing.
       // Old manual positions can be inside a wall or beyond the transfer switch.
-      if (checkpoint && (checkpoint === 'cp_stairwell_secured' ||
+      if (checkpoint && (checkpoint !== saved || checkpoint === 'cp_stairwell_top' || checkpoint === 'cp_stairwell_secured' ||
           (storyIndex(checkpoint) >= storyIndex('cp_conservatory_entry') &&
            storyIndex(checkpoint) <= storyIndex('cp_relay_post_flood')))) placeAtCheckpoint?.(checkpoint);
       for (const id of triggersAheadOf(checkpoint)) rearmTrigger(id);

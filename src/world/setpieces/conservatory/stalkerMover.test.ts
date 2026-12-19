@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { loadWithoutTextures } from '../../../actors/castModelTestKit.ts';
 import { Stalker } from '../../../render/fx/stalker.ts';
-import { HUNT } from './hunter.ts';
-import { STALKER_LOOPS } from './loops.ts';
 import { StalkerMover } from './stalkerMover.ts';
 
 // openspec ep03-conservatory-blackout D4: the gait moves the Stalker, so its planted feet hold the floor. The old encounter slid
@@ -13,9 +11,9 @@ import { StalkerMover } from './stalkerMover.ts';
 const MODEL = new URL('../../../../public/assets/models/infected/rusher.glb', import.meta.url);
 const DT = 1 / 60;
 
-for (const step of ['lights', 'tank'] as const) {
-  test(`walking its ${step} loop, the Stalker's planted feet slide under 10% of the distance`, async () => {
-    const points = STALKER_LOOPS[step].map(({ pos }) => new THREE.Vector3(pos.x, 0, pos.z));
+for (const width of [4, 12]) {
+  test(`on a ${width} m circuit, the Stalker's planted feet slide under 10% of the distance`, async () => {
+    const points = [new THREE.Vector3(), new THREE.Vector3(width, 0, 0), new THREE.Vector3(width, 0, 6), new THREE.Vector3(0, 0, 6)];
     const s = new Stalker(await loadWithoutTextures(MODEL));
     const mover = new StalkerMover(() => 0);
     mover.bind(s);
@@ -24,7 +22,7 @@ for (const step of ['lights', 'tank'] as const) {
     let slid = 0;
     let steps = 0;
     for (let i = 1; i <= points.length; i++) {
-      mover.walk([points[i % points.length]!], HUNT.patrolSpeed);
+      mover.walk([points[i % points.length]!], 1.1);
       for (let n = 0; n < 60 * 60 && !mover.done; n++) {
         mover.update(DT);
         s.root.updateMatrixWorld(true);

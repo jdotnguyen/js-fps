@@ -71,10 +71,6 @@ const SQUAD_BEHAVIOURS: MotionRequest[] = [
   { look: 'okafor', source: `task:${REVIVE_TASK}`, pose: 'kneel_revive' },
   { look: 'okafor', source: 'squad:downed', pose: 'squad_downed' },
   { look: 'giles', source: 'squad:downed', pose: 'squad_downed' },
-  // Behind the gallery glass (`NpcDirector.setGallery`, ep03-rootworks-to-relay).
-  { look: 'giles', source: 'squad:gallery', pose: 'gallery_hush' },
-  { look: 'giles', source: 'squad:gallery', pose: 'gallery_point_L' },
-  { look: 'giles', source: 'squad:gallery', pose: 'gallery_point_R' },
   ...squadReactions(),
 ];
 

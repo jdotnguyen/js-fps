@@ -103,7 +103,7 @@ function setup(anchor?: SetPieceLevel['anchor']) {
   const groups = new Map([['S01', new THREE.Group()], ['C01_conservatory', new THREE.Group()]]);
   const level: SetPieceLevel = { id: 'stairwell', materials: {} as Materials, events, roomGroup: (id) => groups.get(id) ?? null, setLight: () => true, ...(anchor ? { anchor } : {}) };
   const chase = createStairwellChase({ loadModel: async () => null }).attach(level)!;
-  const encounter = createConservatoryEncounter({ loadModel: async () => null }).attach(level)!;
+  const encounter = createConservatoryEncounter().attach(level)!;
   const chaseStates: StairwellChaseState[] = [];
   const consStates: ConservatoryState[] = [];
   const relayRestores: RelayRestorePayload[] = [];
@@ -191,7 +191,7 @@ test('maps each checkpoint to the chase and relay it restores, and to the trigge
   assert.deepEqual(triggersAheadOf('cp_conservatory_entry'), ['T_cons_entry', 'T_cons_clearing', 'T_skybridge_airlock', 'T_signals_enter', 'T_signals_patient', 'T_skybridge_enter', 'T_relay_enter']);
   // In the stealth the sanctuary is behind him: its triggers stay spent.
   for (const cp of ['cp_conservatory_stealth', 'cp_conservatory_dark', 'cp_conservatory_tank']) {
-    assert.deepEqual(triggersAheadOf(cp), ['T_skybridge_airlock', 'T_signals_enter', 'T_signals_patient', 'T_skybridge_enter', 'T_relay_enter'], cp);
+    assert.deepEqual(triggersAheadOf(cp), ['T_signals_enter', 'T_signals_patient', 'T_skybridge_enter', 'T_relay_enter'], cp);
     assert.deepEqual(stairwellRestoreForCheckpoint(cp), { state: 'collapsed' }, cp);
   }
   assert.deepEqual(triggersAheadOf('cp_skybridge_entry'), ['T_relay_enter']);
@@ -202,8 +202,6 @@ test('the Signals wing is sealed until it is reached, at its own step from each 
   const steps = Object.fromEntries(STAIRWELL_LEVEL_CHECKPOINTS.map((id) => [id, signalsRestoreForCheckpoint(id)]));
   assert.deepEqual(signalsRestoreForCheckpoint(null), { step: 'sealed', hale: 'shut' });
   assert.deepEqual(steps['cp_conservatory_entry'], { step: 'sealed', hale: 'shut' });
-  // The way on to Signals opens with the reunion at the airlock, not with the blast (ep03-rootworks-to-relay D5).
-  assert.deepEqual(steps['cp_conservatory_clear'], { step: 'sealed', hale: 'shut' });
   assert.deepEqual(steps['cp_skybridge_airlock'], { step: 'sealed', hale: 'shut', way: true });
   assert.deepEqual(
     ['entry', 'patient', 'friend', 'breakers', 'powered'].map((s) => steps[`cp_signals_${s}`]!.step),
@@ -215,7 +213,7 @@ test('the Signals wing is sealed until it is reached, at its own step from each 
 });
 
 test('no checkpoint after the dome brings the Stalker back (ep03-left-outside D12)', () => {
-  const after = STAIRWELL_LEVEL_CHECKPOINTS.slice(STAIRWELL_LEVEL_CHECKPOINTS.indexOf('cp_conservatory_clear'));
+  const after = STAIRWELL_LEVEL_CHECKPOINTS.slice(STAIRWELL_LEVEL_CHECKPOINTS.indexOf('cp_skybridge_airlock'));
   assert.ok(after.length >= 10);
   for (const cp of after) assert.equal(conservatoryRestoreForCheckpoint(cp).state, 'cleared', cp);
 });
@@ -223,21 +221,21 @@ test('no checkpoint after the dome brings the Stalker back (ep03-left-outside D1
 test('a set piece checkpoint saves once, at its authored spot, and never for a dead player', () => {
   const h = setup();
   h.feet.set(3, 31, -40); // somewhere in the dome when the tank goes up
-  h.events.emit('checkpoint:reached', { id: 'cp_conservatory_clear', label: 'The Conservatory' });
-  assert.equal(h.game.checkpoint, 'cp_conservatory_clear');
+  h.events.emit('checkpoint:reached', { id: 'cp_skybridge_airlock', label: 'The Conservatory' });
+  assert.equal(h.game.checkpoint, 'cp_skybridge_airlock');
   const saved = h.saves.read(0, 'auto').data!;
-  assert.equal(saved.checkpoint, 'cp_conservatory_clear');
+  assert.equal(saved.checkpoint, 'cp_skybridge_airlock');
   assert.equal(saved.location, 'The Conservatory');
-  assert.ok(near(new THREE.Vector3().fromArray(saved.player.position), spotOf('cp_conservatory_clear')!.position), 'saved where the level authored it');
-  assert.equal(saved.flags['cp:cp_conservatory_clear'], true);
+  assert.ok(near(new THREE.Vector3().fromArray(saved.player.position), spotOf('cp_skybridge_airlock')!.position), 'saved where the level authored it');
+  assert.equal(saved.flags['cp:cp_skybridge_airlock'], true);
 
   const at = saved.savedAt;
-  h.events.emit('checkpoint:reached', { id: 'cp_conservatory_clear' });
+  h.events.emit('checkpoint:reached', { id: 'cp_skybridge_airlock' });
   assert.equal(h.saves.read(0, 'auto').data!.savedAt, at, 'taken once');
 
   h.player.alive = false;
   h.events.emit('checkpoint:reached', { id: 'cp_skybridge_entry' });
-  assert.equal(h.game.checkpoint, 'cp_conservatory_clear', 'a dead player takes no checkpoint');
+  assert.equal(h.game.checkpoint, 'cp_skybridge_airlock', 'a dead player takes no checkpoint');
   h.dispose();
 });
 
@@ -360,9 +358,6 @@ test('the dome entry saves cp_conservatory_entry; a restart there is the breathe
   h.events.emit('conservatory:entered', {});
   assert.equal(h.game.checkpoint, 'cp_conservatory_entry');
 
-  // On into the stealth, then caught under a tree in the forest.
-  h.events.emit('conservatory:restore', { state: 'stealth' });
-  assert.equal(h.consStates.at(-1), 'stealth');
   h.feet.set(-6, 30.8, -41);
   h.game.restartFromCheckpoint();
 
@@ -378,61 +373,6 @@ test('the dome entry saves cp_conservatory_entry; a restart there is the breathe
   h.dispose();
 });
 
-// ep03-conservatory-blackout D14: each stealth step has its checkpoint, and a death resumes at the start of it.
-test('a stealth death restarts at the start of its step, the Stalker at least 12 m away and the tank valve shut', () => {
-  const anchors = new Map(LEVEL.rooms.flatMap((r) => r.anchors ?? []).map((a) => [a.id, a]));
-  for (const [jump, step, reached] of [['conservatory_stealth', 'lights', 0], ['conservatory_dark', 'tank', 0], ['rootworks', 'tank', 0], ['rootworks_filter', 'tank', 0], ['conservatory_tank', 'tank', 1]] as const) {
-    const h = setup((id) => {
-      const a = anchors.get(id);
-      return a ? { pos: new THREE.Vector3(...(a.pos as [number, number, number])), yaw: 0 } : null;
-    });
-    const steps: string[] = [];
-    let tanks = 0;
-    let stalker = new THREE.Vector3();
-    h.events.on('conservatory:step', (e) => steps.push(e.step));
-    h.events.on('conservatory:tank_reached', () => tanks++);
-    h.events.on('conservatory:stalker_at', (e) => {
-      if (e.active) stalker = new THREE.Vector3(e.at.x, e.at.y, e.at.z);
-    });
-    h.events.emit('checkpoint:reached', stairwellJumpCheckpoint(jump)!);
-    assert.equal(h.game.checkpoint, `cp_${jump}`);
-    h.feet.set(-8, 30.8, -28);
-    h.events.emit('conservatory:caught', {});
-    steps.length = 0;
-    tanks = 0;
-    h.game.restartFromCheckpoint();
-    assert.ok(near(h.feet.clone().setY(h.feet.y + EYE), spotOf(`cp_${jump}`)!.position), jump);
-    assert.equal(h.consStates.at(-1), 'stealth');
-    assert.equal(steps.at(-1), step, jump);
-    assert.equal(tanks, reached, jump);
-    h.encounter.update?.(0.05, { x: h.feet.x, y: h.feet.y, z: h.feet.z });
-    const d = Math.hypot(stalker.x - h.feet.x, stalker.z - h.feet.z);
-    assert.ok(d >= 12, `${jump}: the Stalker starts ${d.toFixed(1)} m away`);
-    // Its valve is shut: the breaker has nothing to blow.
-    h.events.emit('conservatory:use', { machine: 'breaker' });
-    assert.equal(h.consStates.at(-1), 'stealth');
-    assert.equal(steps.at(-1), step);
-    h.dispose();
-  }
-});
-
-test('after the blast, a death restarts at cp_conservatory_clear with the encounter cleared; the relay gallery restores the confrontation', () => {
-  const h = setup();
-  h.events.emit('conservatory:restore', { state: 'cleared' });
-  h.events.emit('checkpoint:reached', { id: 'cp_conservatory_clear', label: 'The Conservatory' });
-  h.game.restartFromCheckpoint();
-  assert.equal(h.consStates.at(-1), 'cleared');
-  assert.ok(near(h.feet.clone().setY(h.feet.y + EYE), spotOf('cp_conservatory_clear')!.position));
-  assert.ok(h.rearmed.includes('T_skybridge_enter') && h.rearmed.includes('T_relay_enter'));
-
-  h.events.emit('checkpoint:reached', { id: 'cp_relay_gallery', label: 'Surface Relay Gallery' });
-  h.game.restartFromCheckpoint();
-  assert.deepEqual(h.relayRestores.at(-1), { state: 'hale_confrontation' });
-  assert.equal(h.consStates.at(-1), 'cleared');
-  assert.ok(near(h.feet.clone().setY(h.feet.y + EYE), spotOf('cp_relay_gallery')!.position));
-  h.dispose();
-});
-
 test('a save at the removed mid-climb checkpoint restarts at the foot of the stairwell, the climb from the start', () => {
   const events = new EventBus();
   const placed: string[] = [];
@@ -443,14 +383,14 @@ test('a save at the removed mid-climb checkpoint restarts at the foot of the sta
   assert.deepEqual(placed, ['cp_stairwell_start']);
   assert.deepEqual(restores, ['inspect']);
   events.emit('game:restarted', { checkpoint: 'cp_stairwell_top' } as never);
-  assert.deepEqual(placed, ['cp_stairwell_start'], 'a checkpoint the level has stays where the save put him');
+  assert.deepEqual(placed, ['cp_stairwell_start', 'cp_stairwell_top'], 'a fall retries on the safe landing');
   off();
 });
 
 // ep03-rootworks-to-relay D6: a manual save holds the live position, which the rebuilt route may have turned into a wall.
 test('loading a manual save from a remapped beat puts the player at its checkpoint and saves nothing', () => {
   const h = setup();
-  for (const cp of ['cp_conservatory_entry', 'cp_conservatory_dark', 'cp_rootworks', 'cp_rootworks_filter', 'cp_conservatory_clear', 'cp_signals_entry', 'cp_signals_breakers', 'cp_signals_powered', 'cp_relay_post_flood']) {
+  for (const cp of ['cp_conservatory_entry', 'cp_conservatory_stealth', 'cp_conservatory_dark', 'cp_rootworks', 'cp_rootworks_filter', 'cp_conservatory_tank', 'cp_conservatory_clear', 'cp_signals_entry', 'cp_signals_breakers', 'cp_signals_powered', 'cp_relay_post_flood']) {
     h.game.newGame(0, 'standard', 'ep03');
     h.events.emit('checkpoint:reached', { id: cp });
     h.feet.set(99, 1, 99);
@@ -459,24 +399,25 @@ test('loading a manual save from a remapped beat puts the player at its checkpoi
     const auto = h.saves.read(0, 'auto').data!.savedAt;
     h.game.showTitle();
     h.game.load(manual);
-    assert.ok(near(h.feet.clone().setY(h.feet.y + EYE), spotOf(cp)!.position), cp);
+    assert.ok(near(h.feet.clone().setY(h.feet.y + EYE), spotOf(stairwellJumpCheckpoint(cp.slice(3))?.id ?? cp)!.position), cp);
     assert.equal(h.saves.read(0, 'auto').data!.savedAt, auto, `${cp}: restoring writes no checkpoint`);
   }
   h.dispose();
 });
 
-test('old manual objective flags cannot outlive the restored valve or start Signals before reunion', () => {
+test('legacy garden flags cannot survive an airlock restore', () => {
   const h = setup();
   h.game.newGame(0, 'standard', 'ep03');
   h.events.emit('checkpoint:reached', { id: 'cp_conservatory_tank' });
   Object.assign(h.game.flags, {
+    'obj:obj_cons_lights': 'done',
     'obj:opt_cons_box': 'active', 'obj:opt_cons_irrigation': 'done',
     'obj:obj_cons_breaker': 'active', 'obj:obj_cons_valve': 'done', 'obj:obj_sig_wing': 'active',
   });
   const snap = h.game.snapshot('manual');
   h.game.showTitle();
   h.game.load(snap);
-  for (const key of ['opt_cons_box', 'opt_cons_irrigation', 'obj_cons_breaker', 'obj_sig_wing']) {
+  for (const key of ['obj_cons_lights', 'opt_cons_box', 'opt_cons_irrigation', 'obj_cons_breaker']) {
     assert.equal(h.game.flags['obj:' + key], undefined, key);
   }
   assert.notEqual(h.game.flags['obj:obj_cons_valve'], 'done');
